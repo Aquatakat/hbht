@@ -1,3 +1,4 @@
+using HBHT.Core.Characters;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
@@ -39,4 +40,49 @@ internal static class SkillCheckData
     private static SkillCheck Inverted(int perLevel, params (RecordId Stat, int Weight)[] stats) => new(PerLevel: perLevel, Stats: Weights(stats), Inverted: true);
 
     private static Dictionary<RecordId, int> Weights(params (RecordId Stat, int Weight)[] stats) => stats.ToDictionary(s => s.Stat, s => s.Weight);
+}
+
+/// <summary>
+/// The skills' actions with 1.0's numbers, as the importer writes them (<c>SkillActionFacts</c>), for the hand-made rules of the core's
+/// tests: their words the menu tests' common lines, <c>"466|%s|%s|%d"</c> for line 466, and the herb <see cref="TradeData.Herb"/>.
+/// </summary>
+internal static class SkillActionData
+{
+    public static readonly RecordId Herb = RecordId.Hex(RecordTypes.Item, 0x0900 + 901);
+
+    private static readonly RecordId Intelligence = RecordIds.Stat(0);
+
+    private static string Line(int n) => $"{n}|%s|%s|%d";
+
+    /// <summary>The actions of skill slot <paramref name="slot"/>, and their popup's title.</summary>
+    public static (IReadOnlyList<SkillAction>? Actions, string? Title) For(int slot) => slot switch
+    {
+        0 => ([new SkillAction("alchemy", Line(454), SkillActionPlaces.Menu, Craft: CraftManner.Potion)], null),
+        2 => ([LayOnHands, HealWithHerbs, Restore], Line(465)),
+        4 => ([new SkillAction("armorcraft", Line(462), SkillActionPlaces.Menu, Craft: CraftManner.Armor, None: Line(461))], null),
+        9 => ([Perform], null),
+        _ => (null, null),
+    };
+
+    public static readonly SkillAction LayOnHands = new("layOnHands", Line(466), SkillActionPlaces.Menu | SkillActionPlaces.Battle,
+        ActionTarget.OtherAlly, Offered: new SkillStamina(11, Least: 1), Stamina: new SkillStamina(3, PerLevel: 0, Paid: StaminaPaid.First),
+        Effects: [new HealEffect(Amount: new Magnitude(5, 2))]);
+
+    public static readonly SkillAction HealWithHerbs = new("healWithHerbs", Line(467), SkillActionPlaces.Menu | SkillActionPlaces.Battle,
+        ActionTarget.Ally, Uses: [new Ingredient(Herb, 1)], Offered: new SkillStamina(5, Least: 1),
+        Check: new SkillCheck(SkillCheckWho.Chosen, PerLevel: 11, Stats: new Dictionary<RecordId, int> { [Intelligence] = 4 },
+            Stamina: new SkillStamina(5, Least: 1, Paid: StaminaPaid.First)),
+        Effects: [new HealEffect(Amount: new Magnitude(0, 4))]);
+
+    public static readonly SkillAction Restore = new("restore", Line(468), SkillActionPlaces.Menu, ActionTarget.Ally, Uses: [new Ingredient(Herb, 1)],
+        Check: new SkillCheck(SkillCheckWho.Chosen, PerLevel: 5, Stats: new Dictionary<RecordId, int> { [Intelligence] = 2 },
+            Stamina: new SkillStamina(15, Paid: StaminaPaid.First)),
+        Effects: [new RestoreStatEffect(new Magnitude(0, 2), [.. new[] { 0, 1, 2, 3, 4, 5 }.Select(RecordIds.Stat)])]);
+
+    public static readonly SkillAction Perform = new("perform", "Perform", SkillActionPlaces.Battle, ActionTarget.Self,
+        Check: new SkillCheck(SkillCheckWho.Chosen, PerLevel: 10, Stats: new Dictionary<RecordId, int> { [Intelligence] = 2 }, PassesAtTotal: true),
+        Effects: [new PerformanceEffect(new ChanceScale(1.05f, 0.01f), new ChanceScale(0.95f, -0.01f), Stamina: 3, StaminaPerRound: 1)]);
+
+    /// <summary>The Healer's action <paramref name="action"/>, as a member takes it up.</summary>
+    public static SkillActionChoice Healer(SkillAction action) => new(Skill.Healer, action);
 }

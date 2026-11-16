@@ -101,7 +101,34 @@ The importer writes them as facts (`SkillCheckFacts`) and reads the step table (
 
 **A mod's own skill isn't checked.** Characters hold the original's 24 skill slots (ADR 0032), so a mod's skill records load, and can carry checks, but `SkillCheckRules.For` finds only the original's skills and weapon skills. A mod can change any of those checks, give a use to another of them, or shorten the step table.
 
-**Left for the skill-action feature:** the Healer's and the Troubadour's actions (the herb heal and the restore, Lay On Hands, Perform), whose rows, icons, Stamina, targets and effects are still code ([hardcoded content](../hardcoded-content.md#skill-checks-and-crafting)); their checks will be `SkillCheck`s, the herb heal's and the restore's `Chosen` with Stamina paid `First`.
+## Skill actions
+
+What a skill lets a member do is on its record too (ADR 0042, `SkillActions`): its `actions`, each offered in the battle's skill list (`Battle`, [combat actions](combat-actions.md#spells-potions-and-skills-in-a-turn)), the Party tab's popup of the skill (`Menu`, [pause menu](pause-menu.md#the-party-tabs-actions)) or both, with `actionsTitle` over the popup when it offers more than one. An action is used at someone (`target`: `Self`, `Ally`, `OtherAlly`), or crafts its skill's recipes (`craft`, [items](items.md#crafting)).
+
+Used at someone (`SkillActions.Use`), in 1.0's order, the one the Party tab and the battle share:
+
+1. Nothing's done, and nothing used, if its effects would do nothing for the target (`Needed`: a heal at full health, a restore of a stat that isn't hurt).
+2. What it `uses` is taken from the inventory; without it, nothing's done (`Missing`). From here it's lost whatever happens.
+3. Its check's Stamina, if paid `First`, is found; without it, it fails.
+4. If it heals and healing is barred (the Shadow's battle), it's refused (`Barred`).
+5. Its own `stamina` is found and paid; without it, it fails.
+6. Its `check` (`Chosen`, the user) is made; a failure ends it. A pass's step is the effects' level; with no check, the skill's modified level is.
+7. Its `effects` land through `EffectLanding`, as a spell's or a potion's do, at that level: `heal` with an `amount` heals that many hit points, `restoreStat` raises the chosen stat toward its base by its amount, never past it. It's done if a heal changed the hit points, counted from before step 2 (so a Healer at themselves counts the Stamina it cost, as 1.0's `Party::HerbHeal` does, and can report a loss), or a restore raised its stat.
+
+The battle lists an action (`SkillActions.InBattle`) for a member whose modified level isn't 0, with its uses in hand and the Stamina its `offered` asks at their level; the Party tab lists the skill only at a base level above 0. A `performance` is the battle's alone ([combat actions](combat-actions.md#spells-potions-and-skills-in-a-turn)).
+
+The base plugin's actions are 1.0's, written by the importer as facts (`SkillActionFacts`), their words the Common strings' and the combat menu's C strings:
+
+| Skill | Action | Where, whom | Uses, Stamina, check | Effects |
+| --- | --- | --- | --- | --- |
+| Alchemist | Perform Alchemy | Party tab | the `craft` check | its recipes in the potions' manner |
+| Healer | Lay On Hands | both, another living member | listed from max(1, 11 − Healer) Stamina; 3 Stamina, found after the bar | heals 5 + Healer × 2 |
+| Healer | Heal With Herbs | both, any living member | a herb; listed from max(1, 5 − Healer); Intelligence × 4 + Healer × 11, max(1, 5 − Healer) paid first | heals 4 × the step |
+| Healer | Restore | Party tab, any living member | a herb; Intelligence × 2 + Healer × 5, max(0, 15 − Healer) paid first | restores 2 × the step of Intelligence, Willpower, Dexterity, Endurance, Strength or Stamina, in that order |
+| Mechanic | Create Armor | Party tab | the `craft` check; "You do not have the components to create any armor." with none to make | its recipes in armor's manner |
+| Troubadour | Perform | battle, its user | (Troubadour × 5 + Intelligence) × 2, `passesAtTotal` | a `performance`: 3 Stamina, 1 a round, its side × (1.05 + 0.01 a step), the other × (0.95 − 0.01 a step) |
+
+`SkillActionParityTests` holds the imported actions to the port's code from before they came out of it, in the Party tab and the battle (barred or not), over parties of every size and many seeds. A mod can recost or reweigh any of them, move one to another of the original's skills, or give its own crafting skill an action that makes the recipes naming it.
 
 ## Joining and leaving
 

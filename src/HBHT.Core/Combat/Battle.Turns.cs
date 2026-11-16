@@ -306,7 +306,7 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// The round's end (<c>TurnOrder.EndRound</c>, <c>0x8006A62C</c>): each performer pays a Stamina point, or stops with
+    /// The round's end (<c>TurnOrder.EndRound</c>, <c>0x8006A62C</c>): each performer pays its performance's Stamina a round (1.0's 1), or stops with
     /// none left; every combatant's moves are forgotten and its effects aged; the toggle flips and the next round is built. Returns whether the
     /// battle ended, which only the Shadow's aura does (<see cref="ShadowAura"/>, first).
     /// </summary>
@@ -328,7 +328,7 @@ public sealed partial class Battle
                 if (c.Sheet.Stats.Modified(Stat.Stamina) <= 0)
                     c.StopPerforming(this);
                 else
-                    c.Sheet.DrainStamina(1);
+                    c.Sheet.DrainStamina(Performance?.StaminaPerRound ?? 0);
             }
             c.Moves = 0;
             c.Flags &= ~CombatantFlags.Moved;

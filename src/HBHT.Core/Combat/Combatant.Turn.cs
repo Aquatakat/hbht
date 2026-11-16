@@ -73,7 +73,10 @@ public sealed partial class Combatant
         Flags &= ~CombatantFlags.Performing;
         HoldNotes(false);
         if (battle is not null)
+        {
             battle.TroubadourBonus = 0;
+            battle.Performance = null;
+        }
     }
 
     /// <summary>

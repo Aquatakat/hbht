@@ -161,8 +161,14 @@ public sealed partial class Combatant
     /// </summary>
     public bool Drawn { get; internal set; }
 
-    /// <summary>Whether it's healing, by Lay On Hands or Heal With Herbs (flags 8 and 9), which session 9 sets.</summary>
-    public bool Healing => (Flags & (CombatantFlags.LayOnHands | CombatantFlags.HealWithHerbs)) != 0;
+    /// <summary>
+    /// The skill action it's aiming at an ally (ADR 0042), which C-down's skill row sets (<c>Combatant.SetHealingMode</c>): 1.0's flags 8
+    /// and 9, Lay On Hands and Heal With Herbs. Null with none.
+    /// </summary>
+    public SkillActionChoice? SkillAction { get; internal set; }
+
+    /// <summary>Whether it's aiming a skill action at an ally (<see cref="SkillAction"/>), healing in the base game, which session 9 sets.</summary>
+    public bool Healing => SkillAction is not null;
 
     /// <summary>
     /// The damage an attack on it has done and is yet to show (<c>+0x29</c>, a byte): the action stores it, and the hit takes it

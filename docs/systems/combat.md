@@ -426,7 +426,7 @@ The user found stage 4 faster than they'd expected, perhaps too fast, and asked 
 | `Battle.Reserves.cs` | `SpawnReserves` and `ChooseSpawn` |
 | `EnemyAI`, `AiScores`, `Quicksort`, `Battle.AI.cs`, `Battle.Styles.cs`, `Battle.Casters.cs`, `Battle.Morale.cs` | [combat-ai](combat-ai.md#the-port) |
 | `Battle.Spells.cs`, `Combatant.Spells.cs`, `Ui.CombatMenu` | [Spells, potions and skills in a turn](combat-actions.md#spells-potions-and-skills-in-a-turn): the held menus (`Battle.Menu`), the selected spell (`Combatant.Spell`), set B, states 10 and 11, the aim's cylinder (`Battle.Aim`), `CastCurrentSpell` |
-| `Battle.Skills.cs` | potions and flasks, the Troubadour, the Healer (over `Crafting.LayOnHands` and `HerbHeal`), Sense Aura (`Battle.Aura`), and the pause menu's Party tab ending the turn (`HoldFlaskFromMenu`, `WeaponChangedFromMenu`, state 19; the tab is `Ui.CombatPause.For(battle)`) |
+| `Battle.Skills.cs` | potions and flasks, a skill's performance (the Troubadour's) and its action at an ally (the Healer's, over `SkillActions.Use`, ADR 0042), Sense Aura (`Battle.Aura`), and the pause menu's Party tab ending the turn (`HoldFlaskFromMenu`, `WeaponChangedFromMenu`, state 19; the tab is `Ui.CombatPause.For(battle)`) |
 | `Battle.Magic.cs` | the battle as [magic](magic.md)'s `IMagicHost`: `Battle.Cast`, `Battle.Strike` (a weapon's spell), `HealingBarred` |
 | `SpellFx` | [What spells look like](combat-actions.md#what-spells-look-like): `Battle.Fx`, the three pools, the lasting scenes' turns, the glows, the sky (`Fx.Sky`) and the shown time of day (`GameClock.ShowTimeOfDay`) |
 | `Combatant.Action.cs` | `SetDefaultAction` and [What the bodies hold](combat-actions.md#what-the-bodies-hold): `EquipVisuals`, `Combatant.Held`, the Troubadour's notes |

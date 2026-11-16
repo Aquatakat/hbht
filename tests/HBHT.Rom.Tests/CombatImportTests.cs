@@ -2,6 +2,7 @@ using System.Numerics;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using HBHT.Rom.Db;
+using HBHT.Rom.Engine;
 using HBHT.Rom.Import;
 
 namespace HBHT.Rom.Tests;
@@ -128,7 +129,8 @@ public sealed class CombatImportTests(Na10Import fixture)
         var aura = c.Aura;
         Assert.Equal(text, address switch
         {
-            0x4880 => c.LayOnHands, 0x4890 => c.HealWithHerbs, 0x48A0 => c.Perform, 0x4858 => c.NoSpells, 0x4834 => c.NoItems,
+            0x4880 => BattleWords(2, "layOnHands"), 0x4890 => BattleWords(2, "healWithHerbs"), 0x48A0 => BattleWords(9, "perform"),
+            0x4858 => c.NoSpells, 0x4834 => c.NoItems,
             0x3250 => aura.Follower, 0x325C => aura.Leader, 0x3264 => aura.Hitpoints, 0x3278 => aura.Level, 0x3284 => aura.Protection,
             0x3214 => aura.Immune, 0x3224 => aura.Resistant, 0x3234 => aura.Vulnerable,
             _ => throw new ArgumentOutOfRangeException(nameof(address)),
@@ -168,15 +170,19 @@ public sealed class CombatImportTests(Na10Import fixture)
         var rom = TestRoms.Get(id);
         var text = CombatImporter.ReadText(rom);
         var na10 = Combat.Text!;
-        Assert.Equal(na10.LayOnHands, text.LayOnHands);
-        Assert.Equal(na10.HealWithHerbs, text.HealWithHerbs);
-        Assert.Equal(na10.Perform, text.Perform);
+        Assert.Equal(BattleWords(2, "layOnHands"), MenuTables.Text(rom, CodeTable.CombatLayOnHands));
+        Assert.Equal(BattleWords(2, "healWithHerbs"), MenuTables.Text(rom, CodeTable.CombatHealWithHerbs));
+        Assert.Equal(BattleWords(9, "perform"), MenuTables.Text(rom, CodeTable.CombatPerform));
         Assert.Equal(na10.NoSpells, text.NoSpells);
         Assert.Equal(na10.NoItems, text.NoItems);
         Assert.Equal(na10.Aura, text.Aura);
     }
 
     private PluginSet Set => fixture.Data.Set;
+
+    // A skill's action's row in the battle's skill list (ADR 0042), whose words were the combat text's.
+    private string BattleWords(int skill, string key) =>
+        Set.Get<SkillRecord>(RecordId.Decimal(RecordTypes.Skill, skill))!.Actions!.Single(a => a.Key == key) is var action ? action.BattleName ?? action.Name : "";
 
     [Fact]
     public void TheBossFlagsAreSetKillFlagsCasesByEntity()

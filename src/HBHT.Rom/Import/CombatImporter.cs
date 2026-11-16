@@ -183,7 +183,8 @@ internal static class CombatImporter
     internal static readonly IReadOnlyList<(int Item, int Radius)> FlaskDangers = [(0x1001, 7), (0x1000, 5), (0x1002, 4), (0x1003, 4)];
 
     /// <summary>
-    /// The combat menus' and Sense Aura's words, C strings in the code segment (<see cref="CodeTable.CombatLayOnHands"/> on); the element
+    /// The combat menus' and Sense Aura's words, C strings in the code segment (<see cref="CodeTable.CombatNoSpells"/> on; the skills'
+    /// rows' are their actions', <see cref="SkillActionFacts"/>); the element
     /// names are the elements' own (<see cref="KindImporter"/>). Sense Aura's <c>Entity.AppendResistanceLine</c> picks the resistance
     /// line by the multiplier <c>m</c> (<c>0x8006FFB0</c>): "Immune" for <c>m &lt;= 0</c>, "Resistant" for <c>0 &lt; m &lt; 2.0</c>
     /// (the float at <c>0x800D3248</c>), "Vulnerable" for <c>m &gt;= 2.0</c>.
@@ -192,8 +193,7 @@ internal static class CombatImporter
     {
         string Line(CodeTable table) => MenuTables.Text(rom, table);
         var below = rom.Table(CodeTable.AuraResistantBelow);
-        return new CombatText(Line(CodeTable.CombatLayOnHands), Line(CodeTable.CombatHealWithHerbs), Line(CodeTable.CombatPerform),
-            Line(CodeTable.CombatNoSpells), Line(CodeTable.CombatNoItems),
+        return new CombatText(Line(CodeTable.CombatNoSpells), Line(CodeTable.CombatNoItems),
             new SenseAuraText(Line(CodeTable.AuraFollower), Line(CodeTable.AuraLeader), Line(CodeTable.AuraHitpoints), Line(CodeTable.AuraLevel),
                 Line(CodeTable.AuraProtection), Line(CodeTable.AuraImmune), Line(CodeTable.AuraResistant), Line(CodeTable.AuraVulnerable),
                 Be.F32(below, 0)));

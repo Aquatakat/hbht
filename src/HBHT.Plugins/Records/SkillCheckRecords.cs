@@ -56,6 +56,7 @@ public sealed record SkillChecks(
 /// The step is the roll's less the total, and never fails: a high total gives a low step. 1.0's party checks of most skills work so,
 /// which the base plugin keeps.
 /// </param>
+/// <param name="PassesAtTotal">A roll equal to the total passes too, at a margin of 0 (1.0's Perform, <c>Combatant.StartTroubadour</c>).</param>
 /// <param name="NeedsSkill">No one makes it whose level is 0: the check is 0 (1.0's Troubadour).</param>
 /// <param name="Forgotten">
 /// A script's check: the map object that started the script doesn't remember it, so each run rolls again (1.0's Troubadour,
@@ -71,6 +72,7 @@ public sealed record SkillCheck(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Plus = 0,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Summed = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Inverted = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PassesAtTotal = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool NeedsSkill = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Forgotten = false,
     SkillStamina? Stamina = null,
@@ -93,7 +95,7 @@ public enum SkillCheckWho
     /// each as a byte. No one pays Stamina.
     /// </summary>
     Party,
-    /// <summary>The member the menu picked: a craft check's. Asked of the party, no one makes it.</summary>
+    /// <summary>The member the menu picked: a craft check's, and a skill action's (ADR 0042). Asked of the party, no one makes it.</summary>
     Chosen,
 }
 
@@ -106,7 +108,7 @@ public sealed record SkillStamina(
     int From,
     int Least = 0,
     int PerLevel = 1,
-    StaminaPaid Paid = StaminaPaid.OnPass)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] StaminaPaid Paid = StaminaPaid.OnPass)
 {
     /// <summary>What it costs at <paramref name="level"/>.</summary>
     public int Cost(int level) => Math.Max(From - PerLevel * level, Least);

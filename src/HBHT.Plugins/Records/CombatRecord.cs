@@ -128,19 +128,14 @@ public sealed record BattleRules(bool? Flee = null, bool NonLethal = false, bool
 public sealed record KeelOver(RecordId Member, int Hits);
 
 /// <summary>
-/// The combat menus' words and Sense Aura's, which 1.0 keeps as C strings in its code segment, not in a string table. A Sense Aura
-/// line's <c>%d</c>, <c>%lu</c> and <c>%s</c> are printf's, as the ROM has them.
+/// The combat menus' words and Sense Aura's, which 1.0 keeps as C strings in its code segment, not in a string table; the skills'
+/// rows are their actions' (<see cref="SkillAction.Name"/>, ADR 0042). A Sense Aura line's <c>%d</c>, <c>%lu</c> and <c>%s</c> are
+/// printf's, as the ROM has them.
 /// </summary>
-/// <param name="LayOnHands">The skill list's row for laying on hands (<c>CombatMenu.PickLayOnHands</c>), <c>0x800D4880</c>: "Lay On Hands".</param>
-/// <param name="HealWithHerbs">Its row for healing with herbs (<c>CombatMenu.PickHealWithHerbs</c>), <c>0x800D4890</c>: "Heal With Herbs".</param>
-/// <param name="Perform">The Troubadour's row (<c>CombatMenu.PickTroubadour</c>), <c>0x800D48A0</c>: "Perform".</param>
 /// <param name="NoSpells">What C-down's list says when it has no spells or skills (<c>CombatMenu.OpenSpells</c>), <c>0x800D4858</c>.</param>
 /// <param name="NoItems">What C-up's list says when it has no potions or item spells (<c>CombatMenu.OpenItems</c>), <c>0x800D4834</c>.</param>
 /// <param name="Aura">Sense Aura's popup.</param>
 public sealed record CombatText(
-    string LayOnHands,
-    string HealWithHerbs,
-    string Perform,
     string NoSpells,
     string NoItems,
     SenseAuraText Aura);

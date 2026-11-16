@@ -105,7 +105,7 @@ public sealed partial class Combatant
         EquipVisuals(battle.Rules);
         if (Performing)
             StopPerforming(battle);
-        Flags &= ~(CombatantFlags.LayOnHands | CombatantFlags.HealWithHerbs);
+        SkillAction = null;
     }
 
     /// <summary>
@@ -115,7 +115,7 @@ public sealed partial class Combatant
     /// </summary>
     internal void RevertAction(PartyInventory? inventory, CombatRecord? rules)
     {
-        Flags &= ~(CombatantFlags.LayOnHands | CombatantFlags.HealWithHerbs);
+        SkillAction = null;
         if (Action != CombatAction.Flask || Potion is not { } potion)
             return;
         if (Potions.IsFlask(potion))

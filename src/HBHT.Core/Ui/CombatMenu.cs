@@ -10,14 +10,11 @@ namespace HBHT.Core.Ui;
 /// <summary>What a row of combat's held menus does as it's chosen.</summary>
 public enum CombatMenuChoice
 {
-    /// <summary>The Healer's Lay On Hands: an ally in reach to heal (state 9).</summary>
-    LayOnHands,
-
-    /// <summary>The Healer's Heal With Herbs: the healer or an ally in reach (state 9).</summary>
-    HealWithHerbs,
-
-    /// <summary>The Troubadour's performance (state 25).</summary>
-    Perform,
+    /// <summary>
+    /// A skill's action (ADR 0042): one used at an ally aims at one in reach (state 9), the Healer's Lay On Hands and Heal With Herbs;
+    /// one used on its user prompts for A (state 25), the Troubadour's Perform.
+    /// </summary>
+    Skill,
 
     /// <summary>A spell the combatant knows (state 10 or 11).</summary>
     Spell,
@@ -35,7 +32,9 @@ public enum CombatMenuChoice
 /// </summary>
 /// <param name="Spell">The spell it selects, for <see cref="CombatMenuChoice.Spell"/> and <see cref="CombatMenuChoice.ItemSpell"/>.</param>
 /// <param name="Potion">The potion it holds, for <see cref="CombatMenuChoice.Potion"/>.</param>
-public sealed record CombatMenuRow(CombatMenuChoice Choice, string Text, RecordId? Icon, Rgba Color, SpellChoice Spell = default, Item? Potion = null);
+/// <param name="Action">The skill's action it takes up, for <see cref="CombatMenuChoice.Skill"/>.</param>
+public sealed record CombatMenuRow(CombatMenuChoice Choice, string Text, RecordId? Icon, Rgba Color, SpellChoice Spell = default, Item? Potion = null,
+    SkillActionChoice? Action = null);
 
 /// <summary>
 /// Combat's held menus (<c>CombatMenu</c>, <c>0x80087C60</c>–<c>0x80089780</c>, states 22 and 23): C-down's spells and skills, C-up's
@@ -53,8 +52,8 @@ public sealed class CombatMenu
     /// <summary>What the cursor's row pulses from (the list's default, <c>WidgetScrollMenu.Create</c>).</summary>
     public static readonly Rgba PulseFrom = new(100, 100, 100, 100);
 
-    /// <summary>The Healer's icon (a red cross), the Troubadour's (a lute), and a potion's (a flask).</summary>
-    public static readonly RecordId HealerIcon = HudSprite.Id(0x0185), PerformIcon = HudSprite.Id(0x018C), PotionIcon = HudSprite.Id(0x35E5);
+    /// <summary>A potion's icon (a flask). A skill's action shows its own, or its skill's (the Healer's red cross, the Troubadour's lute).</summary>
+    public static readonly RecordId PotionIcon = HudSprite.Id(0x35E5);
 
     /// <summary>The scroll arrows, up and down, 5 × 8.</summary>
     public static readonly RecordId UpArrow = HudSprite.Id(0x38D0), DownArrow = HudSprite.Id(0x38CF);

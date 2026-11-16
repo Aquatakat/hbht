@@ -79,8 +79,11 @@ public sealed partial class Battle : IMagicHost
             _weatherClassSet = weatherClass;
     }
 
-    /// <summary>The Troubadour's bonus (<c>+0x13</c>), which session 9 sets.</summary>
+    /// <summary>The Troubadour's bonus (<c>+0x13</c>), which session 9 sets: the performance's level, its check's step.</summary>
     public int TroubadourBonus { get; internal set; }
+
+    /// <summary>The performance in play (ADR 0042), whose scales the bonus works through; null with none.</summary>
+    public PerformanceEffect? Performance { get; internal set; }
 
     bool IMagicHost.ReservesLeft => NextReserve < Enemies.Count;
 
@@ -133,7 +136,7 @@ public sealed partial class Battle : IMagicHost
 
     /// <summary>
     /// Whether healing is barred: the Shadow is in the battle, so potions drunk heal nothing (<c>Entity.HealPercent</c>,
-    /// <c>0x800715DC</c>) and the Healer's two are refused (<c>Party.LayOnHands</c>, <c>Party.HealWithHerbs</c>). The pause menu's Party
+    /// <c>0x800715DC</c>) and a skill's action that heals is refused (<c>Party.LayOnHands</c>, <c>Party.HealWithHerbs</c>, ADR 0042). The pause menu's Party
     /// tab, game mode 3, isn't barred.
     /// </summary>
     public bool HealingBarred => Shadow is not null;
@@ -294,7 +297,7 @@ public sealed partial class Battle : IMagicHost
             SayBoth(NotEnoughStaminaLine);
             return CastRefusal.NoStamina;
         }
-        var chance = Casting.Chance(sheet, level, Magic.Record.Chance, PartOfDay, ((IMagicHost)this).MoonPhase, TroubadourBonus, caster.Hostile);
+        var chance = Casting.Chance(sheet, level, Magic.Record.Chance, PartOfDay, ((IMagicHost)this).MoonPhase, TroubadourBonus, caster.Hostile, Performance);
         var roll = Casting.AdjustRoll(random.RollD(1, 100), chance, sheet.Skills.Modified(Skill.Wizard), random);
         var known = source.Known!;
         var improvement = known.Level < 4 ? (byte)((5 - known.Level) * (5 - known.Level)) : 3;

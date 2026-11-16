@@ -162,7 +162,7 @@ public sealed class BattleActionTests(Na10Import fixture)
     {
         var run = Start();
         var alaron = run.TurnOf("Alaron");
-        Choose(run.Battle, false, r => r.Choice == CombatMenuChoice.Perform);
+        Choose(run.Battle, false, r => r.Action?.Action.Key == "perform");
         Assert.Equal(CombatState.TroubadourPrompt, run.Battle.State);
         Assert.Equal([alaron.Slot], run.Battle.TargetsA.SelectedSlots);
         Assert.True(run.Battle.Confirm());
@@ -179,7 +179,7 @@ public sealed class BattleActionTests(Na10Import fixture)
         var alaron = run.TurnOf("Alaron");
         // (Troubadour × 5 + Intelligence) × 2 of at least 100 can't fail the d100.
         alaron.Sheet.Skills.Modify(HBHT.Core.Characters.Skill.Troubadour, 10);
-        Choose(run.Battle, false, r => r.Choice == CombatMenuChoice.Perform);
+        Choose(run.Battle, false, r => r.Action?.Action.Key == "perform");
         Assert.Null(alaron.Held[Combatant.NotesSlot]);
         Assert.True(run.Battle.Confirm());
         Assert.True(alaron.Performing);
@@ -478,9 +478,9 @@ public sealed class BattleActionTests(Na10Import fixture)
         run.Built.Game.Party.Inventory.Add(herb);
         var herbs = run.Built.Game.Party.Inventory.Count(herb);
         var hp = brenna.Sheet.Hp;
-        Choose(run.Battle, false, r => r.Choice == CombatMenuChoice.HealWithHerbs);
+        Choose(run.Battle, false, r => r.Action?.Action.Key == "healWithHerbs");
         Assert.Equal(CombatState.TargetAttack, run.Battle.State);
-        Assert.True(brenna.Flags.HasFlag(CombatantFlags.HealWithHerbs));
+        Assert.Equal("healWithHerbs", brenna.SkillAction?.Action.Key);
         Assert.Contains(brenna.Slot, run.Battle.TargetsA.SelectedSlots.Concat(Enumerable.Range(0, Battle.SlotCount).Where(run.Battle.TargetsA.IsCandidate)));
         while (run.Battle.TargetsA.Cursor != brenna.Slot)
             run.Battle.StepTarget(1);

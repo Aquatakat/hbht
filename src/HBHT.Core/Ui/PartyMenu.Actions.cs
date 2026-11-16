@@ -300,33 +300,42 @@ public sealed partial class PartyMenu
         });
     }
 
-    // get_crafting_menu: the Alchemist, Healer and Mechanic have popups; other skills do nothing. In a battle's pause none opens: the
-    // user saw 1.0's Healer popup stay shut there (setup 6), so Restore is trek's alone.
+    // get_crafting_menu, from the skill's records (ADR 0042): a skill with one action in the Party tab opens it, one with more a popup of
+    // them under its ActionsTitle (the Healer's three tasks); a skill with none does nothing. In a battle's pause none opens: the user
+    // saw 1.0's Healer popup stay shut there (setup 6), so Restore is trek's alone.
     private void OpenCrafting(SkillId skill)
     {
-        if (Shown is not { } member || !skill.IsSkill || Combat is not null)
+        if (Shown is not { } member || Combat is not null)
             return;
-        switch ((Skill)skill.Slot)
+        var actions = SkillActions.InMenu(member.Rules, skill);
+        if (actions.Count == 1)
         {
-            case Skill.Alchemist:
-                Crafting = new CraftingMenu(CraftingTask.Alchemy, _text[MenuText.Alchemy], RecipeRows(member, Items.Crafting.Alchemist), Member);
-                break;
-            case Skill.Mechanic:
-                var rows = RecipeRows(member, Items.Crafting.Mechanic);
-                if (rows.Count == 0)
-                    Say(_text[MenuText.NoArmorComponents]);
-                else
-                    Crafting = new CraftingMenu(CraftingTask.Armor, _text[MenuText.CreateArmor], rows, Member);
-                break;
-            case Skill.Healer:
-                Crafting = new CraftingMenu(CraftingTask.HealerTasks, _text[MenuText.HealerTasks],
-                [
-                    new CraftingRow(_text[MenuText.LayOnHands], Task: CraftingTask.LayOnHands),
-                    new CraftingRow(_text[MenuText.HealWithHerbs], Task: CraftingTask.HealWithHerbs),
-                    new CraftingRow(_text[MenuText.Restore], Task: CraftingTask.Restore),
-                ], Member);
-                break;
+            Open(member, new SkillActionChoice(skill, actions[0]), Member, null);
         }
+        else if (actions.Count > 1)
+        {
+            var record = member.Rules[skill];
+            Crafting = new CraftingMenu(CraftingTask.Actions, record.ActionsTitle ?? record.Name,
+                [.. actions.Select(a => new CraftingRow(a.Name, Action: a))], Member) { Skill = skill };
+        }
+    }
+
+    // An action taken up: a craft's recipes (WidgetPotionCraft, WidgetArmorCraft), or with none offered what its None says (the
+    // Mechanic's makeArmorMenu); else whom to use it at. From the popup of a skill's actions, in the same popup (fade).
+    private void Open(Character member, SkillActionChoice choice, int user, PopupFade? fade)
+    {
+        var action = choice.Action;
+        if (action.Craft is not { } manner)
+        {
+            Crafting = Targets(user, choice, fade);
+            return;
+        }
+        var rows = RecipeRows(member, choice.Skill.Record);
+        if (rows.Count == 0 && action.None is { } none)
+            Say(none);
+        else
+            Crafting = new CraftingMenu(manner == CraftManner.Armor ? CraftingTask.Armor : CraftingTask.Potions, action.Name, rows, user, fade: fade)
+                { Action = choice };
     }
 
     // WidgetPotionCraft and WidgetArmorCraft list each recipe offered by its product's name.
@@ -343,44 +352,40 @@ public sealed partial class PartyMenu
         var before = Numbers;
         switch (crafting.Task)
         {
-            case CraftingTask.Alchemy:
+            case CraftingTask.Potions:
                 Brew(user, row.Recipe!, before);
                 break;
             case CraftingTask.Armor:
                 var made = Items.Crafting.MakeArmor(Party, user, row.Recipe!, Random) == CraftResult.Made;
                 Result(_text[made ? MenuText.ArmorMade : MenuText.ArmorFailed], before);
                 break;
-            case CraftingTask.HealerTasks:
-                Crafting = Targets(crafting.User, row.Task!.Value, crafting.Fade);
+            case CraftingTask.Actions when crafting.Skill is { } skill:
+                Open(user, new SkillActionChoice(skill, row.Action!), crafting.User, crafting.Fade);
                 break;
-            case CraftingTask.LayOnHands:
-                Healed(user, row.Member!.Value, Items.Crafting.LayOnHands(user, Party.Slots[row.Member.Value]!), before);
-                break;
-            case CraftingTask.HealWithHerbs:
-                Healed(user, row.Member!.Value, Items.Crafting.HerbHeal(Party, user, Party.Slots[row.Member.Value]!, Random), before);
-                break;
-            case CraftingTask.Restore:
-                Crafting = new CraftingMenu(CraftingTask.RestoreStat, _text[MenuText.Restore],
-                [
-                    .. RestoreOrder.Select(s => new CraftingRow(user.Rules[s].Name, Stat: s)),
-                ], crafting.User, row.Member, crafting.Fade);
-                break;
-            case CraftingTask.RestoreStat when Party.Slots.ElementAtOrDefault(crafting.Target ?? -1) is { } target:
-                var stat = row.Stat!.Value;
-                var restored = Items.Crafting.Restore(Party, user, target, stat, Random);
-                Result(restored.Outcome switch
+            case CraftingTask.Members when crafting.Action is { } choice:
+                var target = Party.Slots[row.Member!.Value]!;
+                if (SkillActions.StatChoice(choice.Action) is [_, ..] stats)
                 {
-                    HealOutcome.Healed => Format(MenuText.RestoredBy, target.Name, row.Text, restored.Amount),
-                    HealOutcome.AlreadyWell => Format(MenuText.StatAtMax, target.Name, row.Text),
+                    Crafting = new CraftingMenu(CraftingTask.Stats, choice.Action.Name,
+                    [
+                        .. stats.Select(StatId.TryFromRecord).OfType<Stat>().Select(s => new CraftingRow(user.Rules[s].Name, Stat: s)),
+                    ], crafting.User, row.Member, crafting.Fade) { Action = choice };
+                    break;
+                }
+                Healed(user, target, SkillActions.Use(Party, user, choice, target, Random), before);
+                break;
+            case CraftingTask.Stats when crafting.Action is { } choice && Party.Slots.ElementAtOrDefault(crafting.Target ?? -1) is { } restored:
+                var stat = row.Stat!.Value;
+                var result = SkillActions.Use(Party, user, choice, restored, Random, stat);
+                Result(result.Outcome switch
+                {
+                    HealOutcome.Healed => Format(MenuText.RestoredBy, restored.Name, row.Text, result.Amount),
+                    HealOutcome.AlreadyWell => Format(MenuText.StatAtMax, restored.Name, row.Text),
                     _ => Format(MenuText.HealFailed, user.Name),
                 }, before);
                 break;
         }
     }
-
-    /// <summary>The attributes the Healer can restore, in the popup's order (<c>WidgetMenuHealer::PrintRestore</c>).</summary>
-    public static readonly IReadOnlyList<Stat> RestoreOrder =
-        [Stat.Intelligence, Stat.Willpower, Stat.Dexterity, Stat.Endurance, Stat.Strength, Stat.Stamina];
 
     // WidgetPotionCraft::AFunc: not enough reagents, or a full stack, say so; flasks have their own lines.
     private void Brew(Character user, RecipeRecord recipe, HeaderNumbers before)
@@ -395,31 +400,24 @@ public sealed partial class PartyMenu
         }], before);
     }
 
-    // WidgetMenuHealer::LayOnHands and HealWithHerbs: the living members, but not the Healer for laying on hands, in
-    // the same popup as the tasks, its title and list rebuilt in it (Healer.ShowLayOnHandsList, 0x800038e4, and
+    // WidgetMenuHealer::LayOnHands and HealWithHerbs: the living members, but not the user for an action never at them (Lay On
+    // Hands), in the same popup as the tasks, its title and list rebuilt in it (Healer.ShowLayOnHandsList, 0x800038e4, and
     // ShowHerbList and ShowRestoreMembers), so it neither fades nor stops taking presses.
-    private CraftingMenu Targets(int user, CraftingTask task, PopupFade fade)
+    private CraftingMenu Targets(int user, SkillActionChoice choice, PopupFade? fade)
     {
         var rows = new List<CraftingRow>();
         foreach (var (member, slot) in Party.Slots.Select((m, i) => (m, i)))
         {
-            if (member is null || member.IsDead || (task == CraftingTask.LayOnHands && slot == user))
+            if (member is null || member.IsDead || (choice.Action.Target == ActionTarget.OtherAlly && slot == user))
                 continue;
             rows.Add(new CraftingRow(member.Name, Member: slot, Health: Format(MenuText.Health, member.Hp, member.MaxHp)));
         }
-        var title = task switch
-        {
-            CraftingTask.LayOnHands => MenuText.LayOnHands,
-            CraftingTask.HealWithHerbs => MenuText.HealWithHerbs,
-            _ => MenuText.Restore,
-        };
-        return new CraftingMenu(task, _text[title], rows, user, fade: fade);
+        return new CraftingMenu(CraftingTask.Members, choice.Action.Name, rows, user, fade: fade) { Action = choice };
     }
 
     // Party::PrintHeal and HerbHeal's messages.
-    private void Healed(Character healer, int target, HealResult result, HeaderNumbers before)
+    private void Healed(Character healer, Character who, HealResult result, HeaderNumbers before)
     {
-        var who = Party.Slots[target]!;
         Result(result.Outcome switch
         {
             HealOutcome.Healed => Format(MenuText.HealsBy, healer.Name, who.Name, result.Amount),

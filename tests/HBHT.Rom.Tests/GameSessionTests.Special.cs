@@ -276,10 +276,12 @@ public sealed partial class GameSessionTests
         Assert.Equal(DrinkResult.Drunk, Potions.Drink(game.Party, alaron.Sheet, game.Party.Inventory.Catalog[potion], game.Random.Combat, alaron, battle));
         Assert.Equal((hp, draws), (alaron.Sheet.Hp, game.Random.Combat.Seed));
 
-        Assert.Equal(HealOutcome.Barred, Crafting.LayOnHands(alaron.Sheet, alaron.Sheet, barred: true).Outcome);
+        var layOnHands = new SkillActionChoice(Skill.Healer,
+            Data.Set.Get<SkillRecord>(RecordId.Decimal(RecordTypes.Skill, 2))!.Actions!.Single(a => a.Key == "layOnHands"));
+        Assert.Equal(HealOutcome.Barred, SkillActions.Use(game.Party, alaron.Sheet, layOnHands, alaron.Sheet, game.Random.Combat, barred: true).Outcome);
 
         // The Healer's turn says why, rather than 1.0's "fails to perform healing" over it (the user's choice).
-        alaron.Flags |= CombatantFlags.LayOnHands;
+        alaron.SkillAction = layOnHands;
         Assert.Equal(0, battle.ResolveHealer(alaron, alaron));
         Assert.Equal((hp, "The Shadow's presence prevents all healing."), (alaron.Sheet.Hp, battle.Lines.Shown));
         Assert.Equal(battle.Lines.Shown, battle.Lines.Queued);

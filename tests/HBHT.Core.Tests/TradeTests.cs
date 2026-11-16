@@ -1554,6 +1554,17 @@ public class CraftingTests
         Assert.False(party.Inventory.Has(Armor.Id));
     }
 
+    // The Healer's actions (ADR 0042): laying on hands, with a party of the healer alone, healing with a herb, and restoring a stat.
+    private static HealResult Lay(Character healer, Character target) =>
+        SkillActions.Use(TradeData.PartyOf(TradeData.Catalog(), null, healer), healer, SkillActionData.Healer(SkillActionData.LayOnHands), target,
+            new ScriptedRandom());
+
+    private static HealResult HerbHeal(CharacterParty party, Character healer, Character target, IRandom random) =>
+        SkillActions.Use(party, healer, SkillActionData.Healer(SkillActionData.HealWithHerbs), target, random);
+
+    private static HealResult Restore(CharacterParty party, Character healer, Character target, IRandom random, Stat stat) =>
+        SkillActions.Use(party, healer, SkillActionData.Healer(SkillActionData.Restore), target, random, stat);
+
     // A target who has taken 20 damage, which comes off Stamina after the Level's point.
     private static Character Hurt(int n, int damage = 20)
     {
@@ -1568,7 +1579,7 @@ public class CraftingTests
         var healer = TradeData.Member(0, new SkillLevels(Healer: 4));
         var target = TradeData.Member(1);
 
-        Assert.Equal(new HealResult(HealOutcome.AlreadyWell), Crafting.LayOnHands(healer, target));
+        Assert.Equal(new HealResult(HealOutcome.AlreadyWell), Lay(healer, target));
 
         Assert.Equal(30, healer.Stats.Modified(Stat.Stamina));
     }
@@ -1578,8 +1589,8 @@ public class CraftingTests
     {
         var weary = TradeData.Member(0, new SkillLevels(Healer: 4), stamina: 2);
 
-        Assert.Equal(new HealResult(HealOutcome.Failed), Crafting.LayOnHands(weary, Hurt(1)));
-        Assert.Equal(new HealResult(HealOutcome.AlreadyWell), Crafting.LayOnHands(weary, TradeData.Member(2)));
+        Assert.Equal(new HealResult(HealOutcome.Failed), Lay(weary, Hurt(1)));
+        Assert.Equal(new HealResult(HealOutcome.AlreadyWell), Lay(weary, TradeData.Member(2)));
         Assert.Equal(2, weary.Stats.Modified(Stat.Stamina));
     }
 
@@ -1590,7 +1601,7 @@ public class CraftingTests
         var target = Hurt(1);
         var before = target.Hp;
 
-        var result = Crafting.LayOnHands(healer, target);
+        var result = Lay(healer, target);
 
         Assert.Equal(new HealResult(HealOutcome.Healed, 13), result);
         Assert.Equal(before + 13, target.Hp);
@@ -1603,7 +1614,7 @@ public class CraftingTests
         var healer = TradeData.Member(0, new SkillLevels(Healer: 4));
         var target = Hurt(1, damage: 5);
 
-        var result = Crafting.LayOnHands(healer, target);
+        var result = Lay(healer, target);
 
         Assert.Equal(new HealResult(HealOutcome.Healed, 5), result);
         Assert.Equal(target.MaxHp, target.Hp);
@@ -1624,7 +1635,7 @@ public class CraftingTests
     {
         var (party, healer, target) = Healing(3, damage: 0);
 
-        Assert.Equal(new HealResult(HealOutcome.AlreadyWell), Crafting.HerbHeal(party, healer, target, new ScriptedRandom()));
+        Assert.Equal(new HealResult(HealOutcome.AlreadyWell), HerbHeal(party, healer, target, new ScriptedRandom()));
 
         Assert.True(party.Inventory.Has(TradeData.Herb.Id));
     }
@@ -1634,7 +1645,7 @@ public class CraftingTests
     {
         var (party, healer, target) = Healing(3, herb: false);
 
-        Assert.Equal(new HealResult(HealOutcome.NoHerb), Crafting.HerbHeal(party, healer, target, new ScriptedRandom()));
+        Assert.Equal(new HealResult(HealOutcome.Missing), HerbHeal(party, healer, target, new ScriptedRandom()));
 
         Assert.Equal(30, healer.Stats.Modified(Stat.Stamina));
     }
@@ -1645,7 +1656,7 @@ public class CraftingTests
         // A Healer of 0 costs 5 Stamina, and this one has 1.
         var (party, healer, target) = Healing(0, stamina: 1);
 
-        Assert.Equal(new HealResult(HealOutcome.Failed), Crafting.HerbHeal(party, healer, target, new ScriptedRandom()));
+        Assert.Equal(new HealResult(HealOutcome.Failed), HerbHeal(party, healer, target, new ScriptedRandom()));
 
         Assert.False(party.Inventory.Has(TradeData.Herb.Id));
         Assert.Equal(1, healer.Stats.Modified(Stat.Stamina));
@@ -1658,7 +1669,7 @@ public class CraftingTests
         var before = target.Hp;
 
         // 18 × 4 + 3 × 11 is 105; 105 - 20 is 85, which is step 5. Healer 3 pays 2 Stamina.
-        var result = Crafting.HerbHeal(party, healer, target, new ScriptedRandom(RandomFor.D(100, 20)));
+        var result = HerbHeal(party, healer, target, new ScriptedRandom(RandomFor.D(100, 20)));
 
         Assert.Equal(new HealResult(HealOutcome.Healed, 20), result);
         Assert.Equal(before + 20, target.Hp);
@@ -1673,7 +1684,7 @@ public class CraftingTests
         var before = target.Hp;
 
         // 18 × 4 + 1 × 11 is 83; Healer 1 pays 4 Stamina.
-        var result = Crafting.HerbHeal(party, healer, target, new ScriptedRandom(RandomFor.D(100, 83)));
+        var result = HerbHeal(party, healer, target, new ScriptedRandom(RandomFor.D(100, 83)));
 
         Assert.Equal(new HealResult(HealOutcome.Failed), result);
         Assert.Equal(before, target.Hp);
@@ -1704,7 +1715,7 @@ public class CraftingTests
         var target = TradeData.Member(1);
         var (party, healer) = Restorer(4, others: target);
 
-        Assert.Equal(new HealResult(HealOutcome.AlreadyWell), Crafting.Restore(party, healer, target, Stat.Strength, new ScriptedRandom()));
+        Assert.Equal(new HealResult(HealOutcome.AlreadyWell), Restore(party, healer, target, new ScriptedRandom(), Stat.Strength));
 
         Assert.True(party.Inventory.Has(TradeData.Herb.Id));
     }
@@ -1715,7 +1726,7 @@ public class CraftingTests
         var target = Weakened(1, 5);
         var (party, healer) = Restorer(4, herb: false, others: target);
 
-        Assert.Equal(new HealResult(HealOutcome.NoHerb), Crafting.Restore(party, healer, target, Stat.Strength, new ScriptedRandom()));
+        Assert.Equal(new HealResult(HealOutcome.Missing), Restore(party, healer, target, new ScriptedRandom(), Stat.Strength));
 
         Assert.Equal(10, target.Stats.Modified(Stat.Strength));
     }
@@ -1727,7 +1738,7 @@ public class CraftingTests
         // A Healer of 4 costs 11 Stamina.
         var (party, healer) = Restorer(4, stamina: 10, others: target);
 
-        Assert.Equal(new HealResult(HealOutcome.Failed), Crafting.Restore(party, healer, target, Stat.Strength, new ScriptedRandom()));
+        Assert.Equal(new HealResult(HealOutcome.Failed), Restore(party, healer, target, new ScriptedRandom(), Stat.Strength));
 
         Assert.False(party.Inventory.Has(TradeData.Herb.Id));
         Assert.Equal(10, healer.Stats.Modified(Stat.Stamina));
@@ -1741,7 +1752,7 @@ public class CraftingTests
         var (party, healer) = Restorer(4, others: target);
 
         // 18 × 2 + 4 × 5 is 56; 56 - 10 is 46, which is step 3, so 6, but only 5 is missing.
-        var result = Crafting.Restore(party, healer, target, Stat.Strength, new ScriptedRandom(RandomFor.D(100, 10)));
+        var result = Restore(party, healer, target, new ScriptedRandom(RandomFor.D(100, 10)), Stat.Strength);
 
         Assert.Equal(new HealResult(HealOutcome.Healed, 5), result);
         Assert.Equal(15, target.Stats.Modified(Stat.Strength));
@@ -1756,7 +1767,7 @@ public class CraftingTests
         var target = Weakened(1, 8);
         var (party, healer) = Restorer(4, others: target);
 
-        var result = Crafting.Restore(party, healer, target, Stat.Strength, new ScriptedRandom(RandomFor.D(100, 10)));
+        var result = Restore(party, healer, target, new ScriptedRandom(RandomFor.D(100, 10)), Stat.Strength);
 
         Assert.Equal(new HealResult(HealOutcome.Healed, 6), result);
         Assert.Equal(13, target.Stats.Modified(Stat.Strength));
@@ -1769,7 +1780,7 @@ public class CraftingTests
         var target = Weakened(1, 5);
         var (party, healer) = Restorer(4, others: target);
 
-        var result = Crafting.Restore(party, healer, target, Stat.Strength, new ScriptedRandom(RandomFor.D(100, 56)));
+        var result = Restore(party, healer, target, new ScriptedRandom(RandomFor.D(100, 56)), Stat.Strength);
 
         Assert.Equal(new HealResult(HealOutcome.Failed), result);
         Assert.Equal(10, target.Stats.Modified(Stat.Strength));
@@ -1784,7 +1795,7 @@ public class CraftingTests
         var (party, healer) = Restorer(15, others: target);
 
         // 18 × 2 + 15 × 5 is 111; 111 - 10 is 101, which is step 6, so 12.
-        var result = Crafting.Restore(party, healer, target, Stat.Strength, new ScriptedRandom(RandomFor.D(100, 10)));
+        var result = Restore(party, healer, target, new ScriptedRandom(RandomFor.D(100, 10)), Stat.Strength);
 
         Assert.Equal(new HealResult(HealOutcome.Healed, 12), result);
         Assert.Equal(13, target.Stats.Modified(Stat.Strength));

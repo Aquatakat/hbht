@@ -208,25 +208,22 @@ public sealed partial class Battle
     private void StepMenu() => Menu?.Tick();
 
     /// <summary>
-    /// C-down's rows (<c>CombatMenu.BuildSpellsMenu</c>, <c>0x80088B58</c>): Lay On Hands and Heal With Herbs for a Healer with the
-    /// Stamina (and a herb), Perform for a Troubadour, then the spells it knows by name (the C library's ordering, capitals first) whose
-    /// reagent the party has, but a spell that heals only by day while the battle's part of the day is night.
+    /// C-down's rows (<c>CombatMenu.BuildSpellsMenu</c>, <c>0x80088B58</c>): the skills' battle actions it's offered
+    /// (<see cref="SkillActions.InBattle"/>: 1.0's Lay On Hands and Heal With Herbs for a Healer with the Stamina, and a herb, Perform
+    /// for a Troubadour), each in the skills' blue with its icon or its skill's; then the spells it knows by name (the C library's
+    /// ordering, capitals first) whose reagent the party has, but a spell that heals only by day while the battle's part of the day is
+    /// night.
     /// </summary>
     public IReadOnlyList<CombatMenuRow> SpellRows(Combatant c)
     {
         var rows = new List<CombatMenuRow>();
         var sheet = c.Sheet;
-        var healer = sheet.Skills.Modified(Skill.Healer);
-        var stamina = sheet.Stats.Modified(Stat.Stamina);
-        var text = _rules.Text;
-        // Entity.CanLayOnHands (0x80071ED0) and CanHealWithHerbs (0x80071F38).
-        if (healer != 0 && stamina >= Math.Max(1, 11 - healer))
-            rows.Add(new(CombatMenuChoice.LayOnHands, text.LayOnHands, CombatMenu.HealerIcon, CombatMenu.SkillColor));
-        var herb = Game.Party.Inventory.Catalog.Rules.Herb;
-        if (healer != 0 && Game.Party.Inventory.Has(herb) && stamina >= Math.Max(1, 5 - healer))
-            rows.Add(new(CombatMenuChoice.HealWithHerbs, text.HealWithHerbs, CombatMenu.HealerIcon, CombatMenu.SkillColor));
-        if (sheet.Skills.Modified(Skill.Troubadour) != 0)
-            rows.Add(new(CombatMenuChoice.Perform, text.Perform, CombatMenu.PerformIcon, CombatMenu.SkillColor));
+        foreach (var choice in SkillActions.InBattle(sheet, Game.Party.Inventory))
+        {
+            var action = choice.Action;
+            rows.Add(new(CombatMenuChoice.Skill, action.BattleName ?? action.Name, action.Icon ?? sheet.Rules[choice.Skill].Icon,
+                CombatMenu.SkillColor, Action: choice));
+        }
         var magic = Game.Rules.Magic;
         var known = new List<(string Name, int Index, SpellRecord Spell)>();
         for (var i = 0; i < sheet.Spells.Count; i++)
@@ -294,18 +291,18 @@ public sealed partial class Battle
                 ThrownAim = _slots[TargetsA.Cursor]?.Cell ?? c.Cell;
                 CameraOwner = _slots[TargetsA.Cursor] ?? c;
                 break;
-            case CombatMenuChoice.LayOnHands or CombatMenuChoice.HealWithHerbs:
+            case CombatMenuChoice.Skill when row.Action is { Action.Target: not ActionTarget.Self } held:
                 // Combatant.SetHealingMode: the mode, a performance stopped, set A built for it; then the ally to heal is aimed at.
-                c.Flags &= ~(CombatantFlags.LayOnHands | CombatantFlags.HealWithHerbs);
-                c.Flags |= row.Choice == CombatMenuChoice.LayOnHands ? CombatantFlags.LayOnHands : CombatantFlags.HealWithHerbs;
+                c.SkillAction = held;
                 if (c.Performing)
                     c.StopPerforming(this);
                 State = CombatState.TargetAttack;
                 TargetsA.BeginAttack(this, c);
                 CameraOwner = TargetsA.Candidates > 0 ? _slots[TargetsA.Cursor] : c;
                 break;
-            case CombatMenuChoice.Perform:
+            case CombatMenuChoice.Skill when row.Action is { } own:
                 // The Troubadour's prompt: set A holds the caster alone, and A starts the performance.
+                _prompted = own;
                 State = CombatState.TroubadourPrompt;
                 TargetsA.Rebuild(this, c);
                 break;

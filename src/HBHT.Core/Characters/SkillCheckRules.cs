@@ -120,8 +120,8 @@ public sealed class SkillCheckRules(IReadOnlyList<SkillRecord> skills, IReadOnly
     }
 
     /// <summary>
-    /// A d100 against a total, as 16 bits: below it, the step of what's left; at or over it, 0. An inverted check's step is the
-    /// roll's less the total, which never fails.
+    /// A d100 against a total, as 16 bits: below it, the step of what's left; at or over it, 0, or at it with
+    /// <see cref="SkillCheck.PassesAtTotal"/> the step of 0. An inverted check's step is the roll's less the total, which never fails.
     /// </summary>
     public int Roll(int total, SkillCheck check, IRandom random)
     {
@@ -129,7 +129,7 @@ public sealed class SkillCheckRules(IReadOnlyList<SkillRecord> skills, IReadOnly
         var roll = random.RollD(1, 100);
         if (check.Inverted)
             return Step((short)(roll - against));
-        return roll < against ? Step((short)(against - roll)) : 0;
+        return roll < against || check.PassesAtTotal && roll == against ? Step((short)(against - roll)) : 0;
     }
 
     /// <summary>A member's total: the skill's modified level × its weight, each stat's modified value × its, and the rest, as 16 bits.</summary>

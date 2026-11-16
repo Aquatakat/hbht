@@ -85,14 +85,13 @@ public class ListLayoutTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         Assert.Equal((6, 1), (barter.Pile.Cursor, barter.Pile.First));
     }
 
-    /// <summary>The crafting popup's list is 122 tall for the Alchemist and 117 for the rest, in 11s, or 28s for members.</summary>
+    /// <summary>The crafting popup's list is 122 tall for the Alchemist's potions and 117 for the rest, in 11s, or 28s for members.</summary>
     [Theory]
-    [InlineData(CraftingTask.Alchemy, 11, 11)]
+    [InlineData(CraftingTask.Potions, 11, 11)]
     [InlineData(CraftingTask.Armor, 10, 11)]
-    [InlineData(CraftingTask.HealerTasks, 10, 11)]
-    [InlineData(CraftingTask.LayOnHands, 4, 28)]
-    [InlineData(CraftingTask.Restore, 4, 28)]
-    [InlineData(CraftingTask.RestoreStat, 10, 11)]
+    [InlineData(CraftingTask.Actions, 10, 11)]
+    [InlineData(CraftingTask.Members, 4, 28)]
+    [InlineData(CraftingTask.Stats, 10, 11)]
     public void ACraftingPopupShowsTheRowsItsBoundsHold(CraftingTask task, int visible, int pitch)
     {
         var crafting = new CraftingMenu(task, "Title", [new CraftingRow("Row")], user: 0);

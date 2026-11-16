@@ -1,3 +1,4 @@
+using HBHT.Core.Characters;
 using HBHT.Core.Items;
 using HBHT.Core.Rng;
 using HBHT.Plugins;
@@ -26,6 +27,9 @@ internal sealed record Landing(RecordId Source, RecordId School, int Level, int 
     /// <summary>The cell a blast or corrosion bursts about: where a flask landed (<c>+0x5444</c>), or with none the target's.</summary>
     public (int X, int Z)? Centre { get; init; }
 
+    /// <summary>The stat a skill's action chose to restore (<see cref="RestoreStatEffect"/>); with none, a restore of one stat restores that.</summary>
+    public Stat? Stat { get; init; }
+
     /// <summary>A blast's damage, rolled already: a flask's, which its throw rolls (<c>Combatant.FlaskDamage</c>). With none, the blast rolls its dice as it lands.</summary>
     public int? Blast { get; init; }
 }
@@ -49,6 +53,9 @@ internal sealed class LandingResult
 
     /// <summary>The hit points its heals gave.</summary>
     public int Healed { get; set; }
+
+    /// <summary>The points its restores gave a stat.</summary>
+    public int Restored { get; set; }
 }
 
 /// <summary>
@@ -143,15 +150,33 @@ internal static class EffectLanding
                 break;
             case HealEffect heal:
                 // Entity.HealPercent (0x800715DC): nothing, and no draw, in a battle with the Shadow; Entity::HealByPotion's share of the
-                // maximum, worked in single precision and truncated.
+                // maximum, worked in single precision and truncated; or the Healer's hit points at the level (Party::PrintHeal, HerbHeal).
                 if (host?.HealingBarred != true)
                 {
                     var before = sheet.Hp;
-                    var share = landing.Random.Range(heal.Low, heal.High) / 100f;
-                    sheet.Heal((ushort)(share * sheet.MaxHp));
+                    if (heal.Amount is { } amount)
+                    {
+                        sheet.Heal((ushort)amount.At(landing.Level));
+                    }
+                    else
+                    {
+                        var share = landing.Random.Range(heal.Low, heal.High) / 100f;
+                        sheet.Heal((ushort)(share * sheet.MaxHp));
+                    }
                     result.Healed += sheet.Hp - before;
                 }
                 break;
+            case RestoreStatEffect restore when (landing.Stat ?? (restore.Stats is [var only] ? StatId.TryFromRecord(only) : null)) is { } stat:
+            {
+                // Party::HealingFunc2: up to the base value, and no further.
+                var amount = (short)restore.Amount.At(landing.Level);
+                var before = sheet.Stats.Modified(stat);
+                if (sheet.Stats.Base(stat) < before + amount)
+                    amount = (short)(sheet.Stats.Base(stat) - before);
+                sheet.Stats.ChangeCurrent(stat, (sbyte)amount);
+                result.Restored += sheet.Stats.Modified(stat) - before;
+                break;
+            }
             case FleeEffect when target.Combatant is { } fleeing:
                 host?.Flee(fleeing);
                 break;

@@ -71,10 +71,11 @@ No spell both deals damage and leaves a record: the damage byte of Immolation, A
 
 ## How effects land
 
-`EffectLanding.Land` is the one place a spell's, a potion's or a flask's effects land on a target (ADR 0021), so a plugin's spell that heals or potion that dispels does what the base game's carriers do. In the record's order:
+`EffectLanding.Land` is the one place a spell's, a potion's, a flask's or a skill's action's effects land on a target (ADR 0021, 0042), so a plugin's spell that heals or potion that dispels does what the base game's carriers do. A skill's action lands with no duration at its check's step, or its skill's level ([skill actions](characters.md#skill-actions)). In the record's order:
 
-- **Once:** `damage` adds its dice and `banish` the target's hit points to the d6 over the margin, which the carrier rolls (the cast through the resistances; drinking and a flask as that many d6, no margin); `dispel` (`Entity.Dispel`, `0x80071CD8`), `cure` (`Entity.CurePoison`, `0x80071A6C`) and `heal` (`Entity.HealPercent`, `0x800715DC`, none in the Shadow's battle: `Battle.HealingBarred`) act on the sheet; `flee`, `teleport`, `senseAura` and `revealPhase` ask the battle (`IMagicHost`), and do nothing in trek.
+- **Once:** `damage` adds its dice and `banish` the target's hit points to the d6 over the margin, which the carrier rolls (the cast through the resistances; drinking and a flask as that many d6, no margin); `dispel` (`Entity.Dispel`, `0x80071CD8`), `cure` (`Entity.CurePoison`, `0x80071A6C`) and `heal` (`Entity.HealPercent`, `0x800715DC`, none in the Shadow's battle: `Battle.HealingBarred`; a share of the maximum, or with an `amount` that many hit points at the level, the Healer's) act on the sheet; `restoreStat` raises a stat damage lowered toward its base by its amount at the level, never past it (`Party::HealingFunc2`), the one a skill's action chose or the only one it names; `flee`, `teleport`, `senseAura` and `revealPhase` ask the battle (`IMagicHost`), and do nothing in trek.
 - **A lasting effect on a record with no duration** starts and leaves nothing: the Stamina potion's Stamina, the base game's one.
+- **`performance`** does nothing here: it's a battle action's on its user, which the battle keeps ([combat-actions](combat-actions.md#spells-potions-and-skills-in-a-turn)).
 - **`blast` and `corrode`** burst together about a cell (`IMagicHost.Burst`, [below](#potions-and-flasks)): where a flask landed, or the target's cell for a spell or a drunk potion. A flask's blast has the damage its throw rolled; anyone else's rolls its dice as it lands.
 - **With a duration**, the lasting effects go on the target as one record (`Character.AddEffect`), Tap Stamina's gain on the caster as another.
 

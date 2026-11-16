@@ -347,8 +347,15 @@ public sealed record StatRecord(RecordId Id, string Name, string? Description, i
 /// weapons, bites and claws and the like, never do. Skills leave it out.
 /// </param>
 /// <param name="Checks">What the skill is checked for, and how (ADR 0041): a script's check of it, locks, traps and the rest.</param>
+/// <param name="Actions">
+/// What the skill lets a member do, in the battle's skill list and the Party tab (ADR 0042): the Healer's tasks, the Troubadour's
+/// Perform, the Alchemist's and the Mechanic's crafting. Characters hold the original's skill slots (ADR 0032), so only theirs are
+/// offered.
+/// </param>
+/// <param name="ActionsTitle">The title of the Party tab's popup of its actions, when it offers more than one there: "Healer Tasks".</param>
 public sealed record SkillRecord(RecordId Id, string Name, string? Description, int TrainingCost, int BaseCap, int Cap, RecordId? Icon = null,
-    bool Drops = false, SkillChecks? Checks = null);
+    bool Drops = false, SkillChecks? Checks = null,
+    [property: KeyedList(nameof(SkillAction.Key))] IReadOnlyList<SkillAction>? Actions = null, string? ActionsTitle = null);
 
 /// <summary>
 /// How characters level and train (<c>aidyn:progression/0</c>, the only one).

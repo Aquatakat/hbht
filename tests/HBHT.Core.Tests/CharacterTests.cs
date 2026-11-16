@@ -22,7 +22,8 @@ internal static class Characters
         [.. new (int BaseCap, int Cap, int? Cost)[] { (30, 40, 12), (30, 40, 12), (30, 40, 24), (40, 50, 12), (30, 40, 12), (90, 120, 4), (40, 40, null) }
             .Select((s, i) => new StatRecord(RecordId.Decimal(RecordTypes.Stat, i), ((Stat)i).ToString(), null, s.BaseCap, s.Cap, s.Cost))],
         [.. new[] { 1500, 500, 1000, 750, 500, 750, 1000, 500, 1000, 1000, 1000, 1500, 0, 0, 0, 400, 600, 400, 0, 0, 600, 400, 0, 500 }
-            .Select((cost, i) => new SkillRecord(new SkillId(i).Record, new SkillId(i).ToString(), null, cost, 10, 15, Checks: SkillCheckData.For(i)))],
+            .Select((cost, i) => new SkillRecord(new SkillId(i).Record, new SkillId(i).ToString(), null, cost, 10, 15, Checks: SkillCheckData.For(i),
+                Actions: SkillActionData.For(i).Actions, ActionsTitle: SkillActionData.For(i).Title))],
         new ProgressionRecord(RecordId.Decimal(RecordTypes.Progression, 0), Levels, 1.5f, new TrainingPrices(200, 40, 0.8f, 10), SkillCheckData.Steps))
     {
         Magic = MagicData.Rules,

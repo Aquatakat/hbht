@@ -153,7 +153,7 @@ public sealed partial class Battle
         if (PartOfDay == PartOfDay.Night)
             c = (short)(int)(c * 0.9f);
         c = AspectScale(sheet, c);
-        c = Casting.TroubadourScale((short)c, TroubadourBonus, a.Hostile);
+        c = Casting.TroubadourScale((short)c, TroubadourBonus, a.Hostile, Performance);
         return Math.Max(LeastChance, (int)(short)c);
     }
 
@@ -190,7 +190,7 @@ public sealed partial class Battle
         if (t.Moves != 0)
             c = (short)(int)(c * 0.8f);
         c = AspectScale(sheet, c);
-        c = Casting.TroubadourScale((short)c, TroubadourBonus, a.Hostile);
+        c = Casting.TroubadourScale((short)c, TroubadourBonus, a.Hostile, Performance);
         return Math.Max(LeastChance, (int)(short)c);
     }
 

@@ -13,7 +13,7 @@ public static class Combats
     /// </summary>
     public static CombatRecord Rules(RecordId fallback) => new(
         RecordId.Decimal(RecordTypes.Combat, 0), fallback, ChunkRecord.IdOf(16, 1, 1), LootGoldMultiplier: 2,
-        Text: new CombatText("", "", "", "", "", new SenseAuraText("", "", "", "", "", "", "", "", 2)));
+        Text: new CombatText("", "", new SenseAuraText("", "", "", "", "", "", "", "", 2)));
 }
 
 /// <summary>The base game's schools and elements as records (ADR 0033), for rules tests make by hand.</summary>

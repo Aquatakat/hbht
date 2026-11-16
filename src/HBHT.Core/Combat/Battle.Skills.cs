@@ -9,7 +9,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Combat;
 
 // Potions, flasks and skills in a turn: drinking (Combatant.DrinkPotion), throwing a flask and its blast (ThrowFlask, FlaskExplosion),
-// the Troubadour's performance (StartTroubadour, states 25 and 26), the Healer's Lay On Hands and Heal With Herbs (ResolveHealer), and
+// a skill's performance (StartTroubadour, states 25 and 26), a skill's action at an ally (ResolveHealer), both ADR 0042's, and
 // Sense Aura's popup. docs/systems/combat.md's "Spells, potions and skills in a turn" has the original's.
 public sealed partial class Battle
 {
@@ -121,7 +121,7 @@ public sealed partial class Battle
                 c = (short)(c - (short)(distance - 5));
         }
         c = AspectScale(sheet, c);
-        c = Casting.TroubadourScale((short)c, TroubadourBonus, a.Hostile);
+        c = Casting.TroubadourScale((short)c, TroubadourBonus, a.Hostile, Performance);
         return Math.Max(LeastChance, (int)(short)c);
     }
 
@@ -306,15 +306,21 @@ public sealed partial class Battle
 
     // ---- The Troubadour ----
 
+    /// <summary>The action the Troubadour's prompt (state 25) starts: a skill's action used on its user, 1.0's Perform.</summary>
+    private SkillActionChoice? _prompted;
+
     /// <summary>
-    /// A in the Troubadour's prompt (<c>Combatant.StartTroubadour</c>, <c>0x800662F4</c>): with no performance in the battle and
-    /// Stamina left, (Troubadour × 5 + Intelligence) × 2 against a d100; made, it performs: the battle's bonus is the margin's step
-    /// (at least 1), 3 Stamina are spent and the skill may train; failed, it may train on half. Either way the body plays and the turn
-    /// rests (state 26). Too weak, or with a performance already going, the line says so and the turn goes on.
+    /// A in the Troubadour's prompt (<c>Combatant.StartTroubadour</c>, <c>0x800662F4</c>), for the action it holds, a performance
+    /// (<see cref="PerformanceEffect"/>, ADR 0042): with a performance in the battle already, or no Stamina, the line says so and the
+    /// turn goes on. Else its check (<see cref="SkillActions.Attempt"/>; 1.0's (Troubadour × 5 + Intelligence) × 2 against a d100,
+    /// passing at it): made, it performs: the battle's bonus is the step, at least 1, the performance's Stamina is spent and the skill
+    /// may train; failed, it may train on half. Either way the body plays and the turn rests (state 26).
     /// </summary>
     internal void StartTroubadour(Combatant c)
     {
         var sheet = c.Sheet;
+        if (_prompted is not { } choice || choice.Action.Effects?.OfType<PerformanceEffect>().FirstOrDefault() is not { } performance)
+            return;
         if (TroubadourBonus != 0)
         {
             var performer = Enumerable.Range(0, Math.Min(4, SlotCount)).Select(i => _slots[i]).FirstOrDefault(p => p is { Performing: true });
@@ -328,25 +334,24 @@ public sealed partial class Battle
             State = CombatState.Turn;
             return;
         }
-        var random = Game.Random.Combat;
-        var skill = sheet.Skills.Modified(Skill.Troubadour);
-        var chance = (short)((skill * 5 + sheet.Stats.Modified(Stat.Intelligence)) * 2);
-        var roll = (short)random.RollD(1, 100);
+        var skill = sheet.Skills.Modified(choice.Skill);
+        var step = SkillActions.Attempt(sheet, choice, Game.Random.Combat);
         var points = skill < 6 ? (byte)((8 - skill) * (8 - skill)) : 8;
-        if (chance < roll)
+        if (step == 0)
         {
             SayBoth(FailsToPerformLine, sheet.Name);
-            GainPerformance(c, points >> 1);
+            GainPerformance(c, choice.Skill, points >> 1);
         }
         else
         {
-            var step = Game.Rules.Checks.Step((short)(chance - roll));
-            c.Flags = (c.Flags | CombatantFlags.Performing) & ~(CombatantFlags.LayOnHands | CombatantFlags.HealWithHerbs);
+            c.Flags |= CombatantFlags.Performing;
+            c.SkillAction = null;
             TroubadourBonus = step < 2 ? 1 : step;
+            Performance = performance;
             c.HoldNotes(true);
-            sheet.DrainStamina(3);
+            sheet.DrainStamina(performance.Stamina);
             SayBoth(PerformsLine, sheet.Name);
-            GainPerformance(c, points);
+            GainPerformance(c, choice.Skill, points);
         }
         Animate(c, CastRequest);
         // Combat.EnterRestState (0x80023FEC): 120 ticks, then the turn ends.
@@ -354,27 +359,27 @@ public sealed partial class Battle
         _rest = RestTicks;
     }
 
-    // Combatant.GainSmallExperience (0x8006620C): a d100 at or under a tenth of the points trains the Troubadour.
-    private void GainPerformance(Combatant c, int points)
+    // Combatant.GainSmallExperience (0x8006620C): a d100 at or under a tenth of the points trains the skill.
+    private void GainPerformance(Combatant c, SkillId skill, int points)
     {
         if (Game.Random.Combat.RollD(1, 100) <= (byte)points / 10)
-            c.Sheet.Skills.Train(Skill.Troubadour, 1);
+            c.Sheet.Skills.Train(skill, 1);
     }
 
     // ---- The Healer ----
 
     /// <summary>
-    /// Lay On Hands or Heal With Herbs at an ally (<c>Combatant.ResolveHealer</c>, <c>0x8006591C</c>, through the Party tab's own rules,
-    /// <see cref="Crafting.LayOnHands"/> and <see cref="Crafting.HerbHeal"/>): healed, the healer's body plays and the lines say who
+    /// A skill's action at an ally (<c>Combatant.ResolveHealer</c>, <c>0x8006591C</c>, through the Party tab's own rules,
+    /// <see cref="SkillActions.Use"/>: 1.0's Lay On Hands and Heal With Herbs): healed, the healer's body plays and the lines say who
     /// healed whom and what it gained, the number waiting on the target as healing; barred in the Shadow's battle, that the Shadow
     /// prevents it; else that the healing failed. No damage.
     /// </summary>
     internal int ResolveHealer(Combatant a, Combatant t)
     {
         var before = t.Sheet.Hp;
-        var result = a.Flags.HasFlag(CombatantFlags.LayOnHands)
-            ? Crafting.LayOnHands(a.Sheet, t.Sheet, HealingBarred)
-            : Crafting.HerbHeal(Game.Party, a.Sheet, t.Sheet, Game.Random.Combat, HealingBarred);
+        var result = a.SkillAction is { } held
+            ? SkillActions.Use(Game.Party, a.Sheet, held, t.Sheet, Game.Random.Combat, barred: HealingBarred, on: (a, t, this))
+            : new HealResult(HealOutcome.Failed);
         var gained = t.Sheet.Hp - before;
         if (result.Outcome == HealOutcome.Healed && gained > 0)
         {
@@ -426,7 +431,7 @@ public sealed partial class Battle
             return;
         if (c.Performing)
             c.StopPerforming(this);
-        c.Flags &= ~(CombatantFlags.LayOnHands | CombatantFlags.HealWithHerbs);
+        c.SkillAction = null;
         c.SetDefaultAction(_rules);
         c.Potion = null;
         c.Moves = 1;

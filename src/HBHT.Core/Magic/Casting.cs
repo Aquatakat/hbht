@@ -152,27 +152,28 @@ public static class Casting
     /// Level) × a factor, truncated, scaled by the Troubadour, at least 5. A Lunar caster's factor is by the moon's phase, anyone
     /// else's by the battle's part of the day.
     /// </summary>
-    public static int Chance(Character caster, int level, CastChance rules, PartOfDay partOfDay, int moonPhase, int troubadour, bool hostile)
+    public static int Chance(Character caster, int level, CastChance rules, PartOfDay partOfDay, int moonPhase, int troubadour, bool hostile,
+        PerformanceEffect? performance = null)
     {
         var factor = caster.Aspect == Aspect.Lunar
             ? rules.ByMoon[Math.Clamp(moonPhase, 0, rules.ByMoon.Count - 1)]
             : rules.ByPartOfDay[(int)partOfDay];
         var sum = (ushort)(caster.Stats.Modified(Stat.Intelligence) * rules.Intelligence + (byte)level * rules.Level
             + caster.Stats.Base(Stat.Level) * rules.CasterLevel);
-        var chance = TroubadourScale((short)(int)(sum * factor), troubadour, hostile);
+        var chance = TroubadourScale((short)(int)(sum * factor), troubadour, hostile, performance);
         return (ushort)chance < rules.Minimum ? rules.Minimum : (ushort)chance;
     }
 
     /// <summary>
-    /// The Troubadour's song on a chance (<c>Combatant.TroubadourScale</c>, <c>0x80062C58</c>): the party's side's × (1.05 + the
-    /// bonus × 0.01), the enemies' × (0.95 − the bonus × 0.01).
+    /// The performance in play on a chance (<c>Combatant.TroubadourScale</c>, <c>0x80062C58</c>), by its scales at the bonus
+    /// (<see cref="PerformanceEffect"/>, ADR 0042): 1.0's Troubadour the party's side's × (1.05 + the bonus × 0.01), the enemies' ×
+    /// (0.95 − the bonus × 0.01), in single precision. With no bonus, or no performance, the chance as it is.
     /// </summary>
-    public static int TroubadourScale(short chance, int troubadour, bool hostile)
+    public static int TroubadourScale(short chance, int troubadour, bool hostile, PerformanceEffect? performance)
     {
-        if ((byte)troubadour == 0)
+        if ((byte)troubadour == 0 || performance is null)
             return chance;
-        var share = (byte)troubadour * 0.01f;
-        var factor = hostile ? 0.95f - share : share + 1.05f;
+        var factor = (hostile ? performance.Opponents : performance.Allies).At(troubadour);
         return (short)(int)(chance * factor);
     }
 

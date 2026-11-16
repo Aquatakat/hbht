@@ -5,7 +5,7 @@
 - `ItemCatalog`: every item the rules can name (`Item`, over its one record) and the inventory's rules. `ItemInstance`: one held item, with its battery and charges.
 - `Equipment`: what a character wears and wields, and what that does to the sheet.
 - `PartyInventory` and `ItemPile`: the party's stacks, and a container's, beaten party's or shop's.
-- `Potions`: drinking. `Shop` and `LootWindow`: the barter and loot windows. `Containers` and `Container`: locks, traps and loot. `Crafting`: the Alchemist, Mechanic and Healer. The checks of locks, traps, the harvest and crafting are the skill records' ([skill checks](characters.md#skill-checks), ADR 0041).
+- `Potions`: drinking. `Shop` and `LootWindow`: the barter and loot windows. `Containers` and `Container`: locks, traps and loot. `Crafting`: making recipes, by the manner of their skill's craft action ([skill actions](characters.md#skill-actions), ADR 0042); the Healer's tasks are `SkillActions`. The checks of locks, traps, the harvest and crafting are the skill records' ([skill checks](characters.md#skill-checks), ADR 0041).
 
 The original's files these port: `item.cpp`, `generic.cpp`, `armor.cpp`, `weapon.cpp`, `entity.cpp` and `party.cpp`, the inventories, the barter widgets, `chestdb.cpp`, `lockpick.cpp`, `trapmenu.cpp`, `potionCraft.cpp`, `Armorcraft.cpp` and `HealMenu.cpp`.
 
@@ -110,16 +110,16 @@ The **loot window** (`LootWindow`, and the menu over it, [ui](pause-menu.md#the-
 
 ## Crafting
 
-The skills used from the pause menu (`Crafting`; in a battle the Healer's two are combat's, through the same functions). A check here rolls d100 against a bonus, and a roll below it gives the step for what's left (`gSkillCheck`); some cost Stamina only when they pass. A recipe's check is its skill's `craft` check ([skill checks](characters.md#skill-checks)), made by the member the menu picked; the Healer's three are still code, for the skill-action feature ([hardcoded content](../hardcoded-content.md#skill-checks-and-crafting)), as are which recipes each skill offers and the order the ingredients go in.
+The skills used from the pause menu, each a skill's action ([skill actions](characters.md#skill-actions), ADR 0042; in a battle the Healer's two are combat's, through the same `SkillActions.Use`). A check here rolls d100 against a bonus, and a roll below it gives the step for what's left (`gSkillCheck`); some cost Stamina only when they pass. A recipe is made by the skill it names, whose action's `craft` says the manner, `Potion` or `Armor` (`Crafting.Offered`, `Make`, `Brew`, `MakeArmor`), by the skill's `craft` check ([skill checks](characters.md#skill-checks)), made by the member the menu picked. A mod's crafting skill gives itself a craft action and names itself on its recipes. The rows below are the base plugin's.
 
 | Task | Offered | Check | Cost | Result |
 | --- | --- | --- | --- | --- |
-| **Alchemist**: a potion | Recipes up to the modified Alchemist | Intelligence × 3 + Alchemist × 6 | The reagents, whatever happens | One potion if the step reaches the recipe's (0 for all) |
-| **Mechanic**: armor | Recipes up to the base Mechanic, whose hide the party has | (Mechanic × 5 + Intelligence + Dexterity) × 2 | 5 less Mechanic Stamina, at least 1, on passing; the hide, whatever happens | The armor if the step reaches the recipe's |
+| **Alchemist**: a potion (`Potion`) | Recipes up to the modified Alchemist | Intelligence × 3 + Alchemist × 6 | The reagents, whatever happens | One potion if the step reaches the recipe's (0 for all) |
+| **Mechanic**: armor (`Armor`) | Recipes up to the base Mechanic, whose hide the party has | (Mechanic × 5 + Intelligence + Dexterity) × 2 | 5 less Mechanic Stamina, at least 1, on passing; the hide, whatever happens | The armor if the step reaches the recipe's |
 | **Healer**: lay on hands | Another living member | None | 3 Stamina | Heals Healer × 2 + 5 |
 | **Healer**: herbs | A living member | Intelligence × 4 + Healer × 11 | A herb, then 5 less Healer Stamina, at least 1 | Heals 4 × the step |
 | **Healer**: restore | A living member's attribute damage has lowered | Intelligence × 2 + Healer × 5 | A herb, then 15 less Healer Stamina, at least 0 | Restores 2 × the step, up to its base value |
 
-A potion isn't brewed while the party holds 99. The Mechanic's check rolls, and its Stamina is paid, before the hide is looked for. A herb is used up even when the Healer hasn't the Stamina.
+In the potions' manner nothing's brewed while the party holds 99, the ingredients go before the check, and a member whose modified level falls short of the recipe's fails after they're gone. In armor's the check rolls, and its Stamina is paid, before the hide is looked for, and the level isn't read again. A herb is used up even when the Healer hasn't the Stamina.
 
 The pause menu's popups for these, and what they say, are in [ui](pause-menu.md#the-party-tabs-actions). The Mechanic's popup makes each recipe's own armor; the Alchemist's messages say Flask for the flasks and Potion for the rest.

@@ -78,6 +78,8 @@ public sealed record EffectDuration(int PerLevel = 0, uint Flat = 0, bool Battle
 [JsonDerivedType(typeof(RevealPhaseEffect), "revealPhase")]
 [JsonDerivedType(typeof(BlastEffect), "blast")]
 [JsonDerivedType(typeof(CorrodeEffect), "corrode")]
+[JsonDerivedType(typeof(RestoreStatEffect), "restoreStat")]
+[JsonDerivedType(typeof(PerformanceEffect), "performance")]
 [JsonDerivedType(typeof(LuaEffect), "lua")]
 public record Effect
 {
@@ -129,8 +131,15 @@ public sealed record PoisonEffect(Magnitude Amount) : Effect;
 /// </summary>
 public sealed record HealPerRoundEffect(bool DayOnly = true) : Effect;
 
-/// <summary>Heals a share of the maximum hit points once, drawn whole from <c>Low</c>–<c>High</c> percent (<c>Entity::HealByPotion</c>). The Healing and Curing potions.</summary>
-public sealed record HealEffect(int Low, int High) : Effect;
+/// <summary>
+/// Heals once: a share of the maximum hit points, drawn whole from <c>Low</c>–<c>High</c> percent (<c>Entity::HealByPotion</c>), the
+/// Healing and Curing potions; or with <see cref="Amount"/>, that many hit points at the level, the Healer's Lay On Hands (5 + 2 a
+/// level of Healer) and Heal With Herbs (4 a step of its check). Nothing where healing is barred (the Shadow's battle).
+/// </summary>
+public sealed record HealEffect(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Low = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int High = 0,
+    Magnitude? Amount = null) : Effect;
 
 /// <summary>
 /// The target can't act while it lasts, and counts toward the most enemies disabled at once (<see cref="MagicRecord.MostDisabled"/>).
@@ -224,6 +233,23 @@ public sealed record BlastEffect(Dice Dice, bool Stamina = false) : Effect;
 /// its squared distance, until the battle ends, instead of the blast's share. The Acid flask.
 /// </summary>
 public sealed record CorrodeEffect(Dice Radius) : Effect;
+
+/// <summary>
+/// Raises a stat that damage has lowered below its base back toward it, once, by the magnitude at the level, never past the base
+/// (<c>Party::HealingFunc2</c>). The stat is one of <see cref="Stats"/>: a skill's action asks which, in this order; with one, it's
+/// that. The Healer's Restore: 2 a step of its check, Intelligence, Willpower, Dexterity, Endurance, Strength or Stamina.
+/// </summary>
+public sealed record RestoreStatEffect(Magnitude Amount, IReadOnlyList<RecordId> Stats) : Effect;
+
+/// <summary>
+/// A performance through the battle (<c>Combatant.StartTroubadour</c>, <c>0x800662F4</c>), a battle action's on its user alone: one
+/// at a time in the battle, the performer paying <see cref="Stamina"/> as it starts (from Endurance what Stamina lacks) and
+/// <see cref="StaminaPerRound"/> at each round's end, stopping with none; while it lasts every chance to hit, throw or cast is scaled,
+/// its side's by <see cref="Allies"/> and the other's by <see cref="Opponents"/>, at the level (its check's step, at least 1). It
+/// stops as the performer acts, changes weapon or action, is engaged, hurt or dies. The Troubadour's Perform: 3 Stamina and 1 a
+/// round, × (1.05 + 0.01 a step) and × (0.95 − 0.01 a step). Anywhere else it does nothing.
+/// </summary>
+public sealed record PerformanceEffect(ChanceScale Allies, ChanceScale Opponents, int Stamina = 0, int StaminaPerRound = 0) : Effect;
 
 /// <summary>Reserved for Phase 5's scripts (ADR 0008): a handler called with the cast. It does nothing until then, and loading reports it.</summary>
 public sealed record LuaEffect(string Script, string Handler) : Effect;

@@ -174,7 +174,8 @@ internal static class CharacterImporter
         ctx.WriteRecords("spells.json", BodySoundImporter.WithSounds(db, ctx.BodySounds,
             MagicImporter.WithVisuals(MagicImporter.WithEffects(BuildSpells(db, ctx.Items, ctx.Menus), ctx.Engine), ctx.SpellVisuals, ctx.Archive)));
         ctx.WriteRecords("stats.json", BuildStats(db, ctx.Characters));
-        ctx.WriteRecords("skills.json", ItemImporter.WithIcons(ctx.Items, BuildSkills(db, ctx.Characters)));
+        ctx.WriteRecords("skills.json", ItemImporter.WithIcons(ctx.Items,
+            SkillActionFacts.With(BuildSkills(db, ctx.Characters), db, ctx.Rom, ItemImporter.Reagents(db).Herb)));
         ctx.WriteRecords("weaponskills.json", BuildWeaponSkills(db, ctx.Characters));
         ctx.WriteRecords("progression.json", new[] { BuildProgression(ctx.Characters) });
     }

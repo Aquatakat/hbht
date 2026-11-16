@@ -192,4 +192,51 @@ public sealed class ValidationTests : IDisposable
             [("mymod:progression/0", "steps"), ("mymod:skill/1", "checks.lock.summed"), ("mymod:skill/1", "checks.script.stamina")],
             set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).OrderBy(p => p.Item1).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
+
+    [Fact]
+    public void ASkillsActionsReadAndShapesTheCoreCantCarryAreProblems()
+    {
+        var set = PluginSet.Load([Plugin("mymod", null, ("skills.json", """
+            [
+              { "id": "mymod:skill/0", "name": "Herbalism", "description": null, "trainingCost": 500, "baseCap": 10, "cap": 15,
+                "actionsTitle": "Herbalist's Tasks",
+                "actions": [
+                  { "key": "poultice", "name": "Poultice", "in": "Menu, Battle", "target": "OtherAlly", "uses": [{ "item": "aidyn:item/0x0112", "count": 2 }],
+                    "offered": { "from": 8, "least": 1 }, "stamina": { "from": 4, "perLevel": 0, "paid": "First" },
+                    "check": { "who": "Chosen", "perLevel": 9, "passesAtTotal": true },
+                    "effects": [{ "type": "heal", "amount": { "flat": 3, "perLevel": 2 } }, { "type": "restoreStat", "amount": { "flat": 1 }, "stats": ["aidyn:stat/4"] }] },
+                  { "key": "tinctures", "name": "Brew Tinctures", "in": "Menu", "craft": "Potion" },
+                  { "key": "song", "name": "Song", "in": "Battle", "target": "Self",
+                    "effects": [{ "type": "performance", "allies": { "flat": 1.1, "perLevel": 0.02 }, "opponents": { "flat": 0.9 }, "stamina": 2, "staminaPerRound": 1 }] } ] },
+              { "id": "mymod:skill/1", "name": "Bad", "description": null, "trainingCost": 500, "baseCap": 10, "cap": 15,
+                "actions": [
+                  { "key": "a", "name": "A", "in": "None", "target": "Ally", "effects": [{ "type": "heal", "low": 1, "high": 2 }],
+                    "check": { "who": "Best" }, "stamina": { "from": 3 } },
+                  { "key": "b", "name": "B", "in": "Battle", "craft": "Armor", "target": "Ally" },
+                  { "key": "c", "name": "C", "in": "Battle", "target": "Ally",
+                    "effects": [{ "type": "restoreStat", "amount": { "flat": 1 }, "stats": ["aidyn:stat/0", "aidyn:stat/1"] }] },
+                  { "key": "d", "name": "D", "in": "Menu", "target": "Self",
+                    "effects": [{ "type": "performance", "allies": {}, "opponents": {} }] },
+                  { "key": "d", "name": "E", "in": "Menu", "none": "Nothing." } ] },
+            ]
+            """))]);
+
+        var herbalism = set.Get<SkillRecord>(RecordId.Parse("mymod:skill/0"))!;
+        Assert.Equal("Herbalist's Tasks", herbalism.ActionsTitle);
+        var poultice = herbalism.Actions![0];
+        Assert.Equal((SkillActionPlaces.Menu | SkillActionPlaces.Battle, ActionTarget.OtherAlly), (poultice.In, poultice.Target));
+        Assert.Equal(new Ingredient(RecordId.Parse("aidyn:item/0x0112"), 2), poultice.Uses![0]);
+        Assert.True(poultice.Check!.PassesAtTotal);
+        Assert.Equal(new Magnitude(3, 2), Assert.IsType<HealEffect>(poultice.Effects![0]).Amount);
+        Assert.Equal(CraftManner.Potion, herbalism.Actions[1].Craft);
+        var song = Assert.IsType<PerformanceEffect>(herbalism.Actions[2].Effects![0]);
+        Assert.Equal((1.1f + 0.02f * 3, 0.9f), (song.Allies.At(3), song.Opponents.At(3)));
+        Assert.Equal(
+        [
+            "actions[a].check.who", "actions[a].in", "actions[a].stamina.paid", "actions[b].craft", "actions[b].in", "actions[c].in",
+            "actions[d]", "actions[d].effects", "actions[d].effects", "actions[d].none", "actions[d].target",
+        ],
+            set.Validate().Problems.Where(p => p.Record.ToString() == "mymod:skill/1").Select(p => p.Path).Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(set.Validate().Problems, p => p.Record.ToString() == "mymod:skill/0");
+    }
 }

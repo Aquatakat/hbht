@@ -132,10 +132,12 @@ public sealed partial class Battle
         }
         else
         {
-            if (t.Sheet.IsDead || t.Gone || a.Hostile != t.Hostile || t.Sheet.Hp == t.Sheet.MaxHp)
+            // A skill's action at an ally (1.0's healing modes): one its effects would do something for (hurt), and the user only if it may be.
+            if (t.Sheet.IsDead || t.Gone || a.Hostile != t.Hostile || a.SkillAction is not { } held
+                || !SkillActions.Needed(held.Action, t.Sheet))
                 return false;
             if (t == a)
-                return !a.Flags.HasFlag(CombatantFlags.LayOnHands);
+                return held.Action.Target != ActionTarget.OtherAlly;
         }
         // The target's cell as it was last read; reaching reads both bodies again, and then the attacker's.
         var (tx, tz) = (ArenaGrid.CellOf(t.Cell.X), ArenaGrid.CellOf(t.Cell.Y));
@@ -331,7 +333,7 @@ public sealed partial class Battle
     {
         State = CombatState.Turn;
         // Combatant.RevertAction: the healing modes go (a flask goes back to the held action, session 9).
-        c.Flags &= ~(CombatantFlags.LayOnHands | CombatantFlags.HealWithHerbs);
+        c.SkillAction = null;
         FocusOn(c);
         RebuildTargets(c);
         CameraOwner = c;

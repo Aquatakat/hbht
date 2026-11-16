@@ -250,10 +250,59 @@ public sealed class PluginSet
     }
 
     /// <summary>
+    /// What a skill's actions ask of their fields together (ADR 0042): a place to be offered, a target or a craft but
+    /// not both, a check the user makes, Stamina of their own paid first, effects to land, a performance its user's alone in the battle,
+    /// and a stat to restore chosen only in the Party tab.
+    /// </summary>
+    private static IEnumerable<(string Path, string Message)> SkillActionRules(SkillRecord skill)
+    {
+        var actions = skill.Actions ?? [];
+        foreach (var action in actions)
+        {
+            var at = $"actions[{action.Key}]";
+            var effects = action.Effects ?? [];
+            if (action.In == SkillActionPlaces.None)
+                yield return ($"{at}.in", "An action is offered in the Party tab (Menu), the battle (Battle) or both.");
+            if (action.Craft is not null)
+            {
+                if (action.In != SkillActionPlaces.Menu)
+                    yield return ($"{at}.in", "A craft is offered in the Party tab alone.");
+                if (action.Target is not null || effects.Count > 0 || action.Check is not null || action.Uses is not null
+                    || action.Stamina is not null || action.Offered is not null)
+                    yield return ($"{at}.craft", "A craft makes its skill's recipes by the skill's craft check: it has no target, effects, check, uses or Stamina of its own.");
+                continue;
+            }
+            if (action.None is not null)
+                yield return ($"{at}.none", "Only a craft says what it does with no recipe to offer.");
+            if (action.Target is null)
+                yield return ($"{at}.target", "An action that isn't a craft is used at someone.");
+            if (effects.Count == 0)
+                yield return ($"{at}.effects", "An action that isn't a craft does something: it has effects.");
+            if (action.Check is { } check)
+            {
+                if (check.Who != SkillCheckWho.Chosen)
+                    yield return ($"{at}.check.who", "An action's check is made by the member who uses it: Chosen.");
+                if (check.Summed || check.Inverted || check.SecondRoll is not null || check.Forgotten)
+                    yield return ($"{at}.check", "An action's check is the user's roll against their total: not summed, inverted, rolled twice or forgotten.");
+            }
+            if (action.Stamina is { Paid: StaminaPaid.OnPass })
+                yield return ($"{at}.stamina.paid", "An action's own Stamina is paid before its check (First); its check's may be paid on a pass.");
+            var performance = effects.OfType<PerformanceEffect>().Any();
+            if (performance && (action.Target != ActionTarget.Self || action.In != SkillActionPlaces.Battle || effects.Count > 1))
+                yield return ($"{at}.effects", "A performance is a battle action's alone, used on its user, with no other effect.");
+            if (!performance && action.Target == ActionTarget.Self)
+                yield return ($"{at}.target", "Only a performance is used on its user; an action that heals is used at an ally.");
+            if (effects.OfType<RestoreStatEffect>().Any(r => r.Stats.Count != 1) && action.In.HasFlag(SkillActionPlaces.Battle))
+                yield return ($"{at}.in", "The battle can't ask which stat to restore: an action that chooses one is the Party tab's alone.");
+        }
+    }
+
+    /// <summary>
     /// What a record's type asks of its fields together, which their shapes alone can't say: a weapon's own fields on a weapon alone
     /// (ADR 0031), an entity's combat traits and free training only with a sheet and training as another only without one (ADR 0032),
     /// each script or trigger op where it can run, a camera move with one target, and a range only on a trigger's condition
-    /// (ADR 0034), and a step table that rises from 0 and no Stamina or summed levels on a check the party makes together (ADR 0041).
+    /// (ADR 0034), a step table that rises from 0 and no Stamina or summed levels on a check the party makes together (ADR 0041),
+    /// and skill actions the core can carry out (ADR 0042).
     /// </summary>
     private static IEnumerable<(string Path, string Message)> Rules(object? record)
     {
@@ -327,6 +376,8 @@ public sealed class PluginSet
                     if (check is { Summed: true } && check.Who != SkillCheckWho.Party)
                         yield return ($"checks.{use}.summed", "Only the party together sums its levels.");
                 }
+                foreach (var (path, message) in SkillActionRules(skill))
+                    yield return (path, message);
                 break;
             case TriggerRecord trigger:
                 for (var i = 0; i < (trigger.If?.Count ?? 0); i++)

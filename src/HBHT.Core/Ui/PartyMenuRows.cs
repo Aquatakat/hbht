@@ -124,7 +124,11 @@ public sealed class MenuText(IReadOnlyList<string> common)
     public const int HealFailed = 438, AlreadyAtMaxHealth = 439, HealsBy = 440, OnlyWizards = 441, AlreadyKnows = 442, NeedsWizardRank = 443,
         WrongSchool = 444, Learned = 445, RestoredBy = 446;
 
-    /// <summary>The crafting popups (<c>WidgetPotionCraft</c>, <c>WidgetArmorCraft</c>, <c>WidgetMenuHealer</c>).</summary>
+    /// <summary>
+    /// The crafting popups (<c>WidgetPotionCraft</c>, <c>WidgetArmorCraft</c>, <c>WidgetMenuHealer</c>). The titles, the tasks and the
+    /// Mechanic's line with nothing to make (<see cref="Alchemy"/>, <see cref="NoArmorComponents"/>, <see cref="CreateArmor"/>,
+    /// <see cref="HealerTasks"/> to <see cref="Restore"/>) are the skills' actions' words, which the importer copies from these lines (ADR 0042).
+    /// </summary>
     public const int Alchemy = 454, PotionFailed = 455, PotionMade = 456, PotionComponents = 457, FlaskFailed = 458, FlaskMade = 459,
         FlaskComponents = 460, NoArmorComponents = 461, CreateArmor = 462, ArmorFailed = 463, ArmorMade = 464, HealerTasks = 465,
         LayOnHands = 466, HealWithHerbs = 467, Restore = 468, Health = 469, StatAtMax = 470;

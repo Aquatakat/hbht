@@ -162,8 +162,12 @@ public static class BasePlugin
     /// 85 gives the skills their checks (ADR 0041), each skill's <c>checks</c> (its script check, locks, traps, the harvest, secret
     /// doors, crafting and the battle's ambush roll), the progression record the step table (<c>steps</c>, read from the ROM), and
     /// the camping record the skill that lowers its ambush (<c>skill</c>, with <c>rangerCap</c> now <c>skillCap</c>).
+    /// 86 gives the skills their actions (ADR 0042), each skill's <c>actions</c> and <c>actionsTitle</c> (the Healer's Lay On Hands,
+    /// Heal With Herbs and Restore, the Troubadour's Perform, the Alchemist's and the Mechanic's crafting), with the <c>heal</c>
+    /// effect's <c>amount</c>, the <c>restoreStat</c> and <c>performance</c> effects and a check's <c>passesAtTotal</c>, in place of
+    /// the combat text's three skill rows.
     /// </summary>
-    public const int ImporterVersion = 85;
+    public const int ImporterVersion = 86;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

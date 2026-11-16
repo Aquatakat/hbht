@@ -47,29 +47,25 @@ public sealed record MenuChoice(string Text, int Width, int Gap, Rgba Color, Rgb
         new(text, MenuMessage.MaxWidth, 0, MenuMessage.White, Tan, new MenuList<string>(answers));
 }
 
-/// <summary>What a crafting popup is offering.</summary>
+/// <summary>What a skill's popup is offering (ADR 0042).</summary>
 public enum CraftingTask
 {
-    /// <summary>The Alchemist's recipes (<c>WidgetPotionCraft</c>).</summary>
-    Alchemy,
-    /// <summary>The Mechanic's recipes (<c>WidgetArmorCraft</c>).</summary>
+    /// <summary>A skill's recipes made in the potions' manner (<c>WidgetPotionCraft</c>), its list a row taller.</summary>
+    Potions,
+    /// <summary>A skill's recipes made in armor's manner (<c>WidgetArmorCraft</c>).</summary>
     Armor,
-    /// <summary>The Healer's three tasks (<c>WidgetMenuHealer</c>).</summary>
-    HealerTasks,
-    /// <summary>Whom to lay hands on: the living members but the Healer.</summary>
-    LayOnHands,
-    /// <summary>Whom to heal with herbs: the living members.</summary>
-    HealWithHerbs,
-    /// <summary>Whom to restore: the living members.</summary>
-    Restore,
-    /// <summary>Which of the target's attributes to restore.</summary>
-    RestoreStat,
+    /// <summary>A skill's actions, when it has more than one (<c>WidgetMenuHealer</c>, the Healer's three tasks).</summary>
+    Actions,
+    /// <summary>Whom to use an action at: the living members, but the user for one never at them (Lay On Hands).</summary>
+    Members,
+    /// <summary>Which of the target's stats to restore.</summary>
+    Stats,
 }
 
-/// <summary>A row of a crafting popup: a recipe, a Healer's task, a member or an attribute.</summary>
+/// <summary>A row of a skill's popup: a recipe, an action, a member or a stat.</summary>
 /// <param name="Member">A member's party slot, whose portrait, name and hit points the row shows.</param>
 /// <param name="Health">The member's hit points, as "Health (n / max)".</param>
-public sealed record CraftingRow(string Text, RecipeRecord? Recipe = null, CraftingTask? Task = null, int? Member = null, string? Health = null,
+public sealed record CraftingRow(string Text, RecipeRecord? Recipe = null, SkillAction? Action = null, int? Member = null, string? Health = null,
     Stat? Stat = null);
 
 /// <summary>
@@ -77,12 +73,12 @@ public sealed record CraftingRow(string Text, RecipeRecord? Recipe = null, Craft
 /// cursor. A does the row's task, C-down shows a recipe's product, and B fades it out.
 /// </summary>
 /// <remarks>
-/// The title is centred on x 93, 70 down, and the list is from x 23 to 163 under it, 122 tall for the Alchemist's recipes and
+/// The title is centred on x 93, 70 down, and the list is from x 23 to 163 under it, 122 tall for the potions' recipes and
 /// 117 for the rest (<see cref="Layout"/>). Its rows are a line of the slim font apart, 11, or a member's portrait and two
 /// lines, 28.
 /// </remarks>
 /// <param name="user">The party slot of the member using the skill.</param>
-/// <param name="target">For <see cref="CraftingTask.RestoreStat"/>, the member being restored.</param>
+/// <param name="target">For <see cref="CraftingTask.Stats"/>, the member being restored.</param>
 /// <param name="fade">
 /// The popup's fade, kept when the Healer's lists change in it, as the original rebuilds its title and list in the same
 /// popup (<c>Healer.ClearList</c>, <c>0x80004304</c>); else a new one, fading in from nothing.
@@ -113,18 +109,24 @@ public sealed class CraftingMenu(CraftingTask task, string title, IReadOnlyList<
 
     public int? Target { get; } = target;
 
+    /// <summary>The skill whose actions it lists, for <see cref="CraftingTask.Actions"/>.</summary>
+    public SkillId? Skill { get; init; }
+
+    /// <summary>The action it's for: the one whose recipes, members or stats it lists.</summary>
+    public SkillActionChoice? Action { get; init; }
+
     /// <summary>How far it's faded in or out: it opens from nothing, and takes presses only once it's open.</summary>
     public PopupFade Fade { get; } = fade ?? new();
 
     /// <summary>Whether the rows are members, with their portraits.</summary>
     public bool ListsMembers => ListsMembersOf(Task);
 
-    private static bool ListsMembersOf(CraftingTask task) => task is CraftingTask.LayOnHands or CraftingTask.HealWithHerbs or CraftingTask.Restore;
+    private static bool ListsMembersOf(CraftingTask task) => task == CraftingTask.Members;
 
     private static ListLayout LayoutOf(CraftingTask task)
     {
         var top = TitleTop + TextRow;
-        return new ListLayout(new ScreenRect(ListLeft, top, ListRight, top + (task == CraftingTask.Alchemy ? 0x7A : 0x75)),
+        return new ListLayout(new ScreenRect(ListLeft, top, ListRight, top + (task == CraftingTask.Potions ? 0x7A : 0x75)),
             ListsMembersOf(task) ? MemberRow : TextRow);
     }
 }

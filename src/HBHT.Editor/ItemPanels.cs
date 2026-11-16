@@ -521,11 +521,28 @@ public partial class RecipePanel : PagePanel
         Body.AddChild(row);
 
         Body.AddChild(LinkButton(recipe.Skill, $"Made with the {skill} skill"));
-        var level = recipe.Skill == Crafting.Mechanic ? "base" : "modified";
+        // The skill's craft action and craft check (ADR 0041, 0042).
+        var record = Plugins.Get<SkillRecord>(recipe.Skill);
+        var manner = record?.Actions?.FirstOrDefault(a => a.Craft is not null)?.Craft;
+        var level = manner == CraftManner.Armor ? "base" : "modified";
         Line($"Offered from {level} {skill} {recipe.Level}" + (recipe.Step > 0 ? $"; the check's step must reach {recipe.Step}." : "; any check that passes makes it."));
-        Line(recipe.Skill == Crafting.Mechanic
-            ? "The check is (Mechanic × 5 + Intelligence + Dexterity) × 2 on d100, and passing costs 5 less Mechanic in Stamina, at least 1. The hide is used up whatever happens."
-            : "The check is Intelligence × 3 + Alchemist × 6 on d100. The reagents are used up whatever happens.", Dim);
+        if (record?.Checks?.Craft is { } check)
+        {
+            var terms = new List<string> { $"{skill} × {check.PerLevel}" };
+            terms.AddRange((check.Stats ?? new Dictionary<RecordId, int>()).Select(s => $"{NameOf(s.Key)} × {s.Value}"));
+            if (check.Plus != 0)
+                terms.Add(check.Plus.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            var stamina = check.Stamina is { } st
+                ? $", costing {st.From} less {skill} × {st.PerLevel} in Stamina, at least {st.Least}, {(st.Paid == StaminaPaid.First ? "before the roll" : "if it passes")}"
+                : "";
+            Line($"The check is {string.Join(" + ", terms)} on d100{stamina}.", Dim);
+        }
+        Line(manner switch
+        {
+            CraftManner.Armor => "Made as armor is: the check first, then the ingredients are used up whatever happens.",
+            CraftManner.Potion => "Brewed as a potion is: the ingredients are used up first, whatever happens.",
+            _ => $"{skill} has no action that crafts, so it isn't offered.",
+        }, Dim);
 
         if (_rules is { } rules)
             ShowOnParty(rules);

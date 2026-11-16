@@ -537,7 +537,7 @@ public class PartyMenuActionTests
 
         OpenSkill(menu, Skill.Alchemist);
         var crafting = Assert.IsType<CraftingMenu>(menu.Crafting);
-        Assert.Equal((CraftingTask.Alchemy, $"{MenuText.Alchemy}|%s|%s|%d"), (crafting.Task, crafting.Title));
+        Assert.Equal((CraftingTask.Potions, $"{MenuText.Alchemy}|%s|%s|%d"), (crafting.Task, crafting.Title));
         Assert.Equal(["Strength"], crafting.Rows.Rows.Select(r => r.Text));
         Assert.Equal("Strength", menu.Details()!.Title);
 
@@ -619,7 +619,7 @@ public class PartyMenuActionTests
         menu.Accept();
         Fade(menu);
         var targets = menu.Crafting!;
-        Assert.Equal(CraftingTask.LayOnHands, targets.Task);
+        Assert.Equal(CraftingTask.Members, targets.Task);
         Assert.Equal(["Brenna"], targets.Rows.Rows.Select(r => r.Text));
         Assert.Equal($"{MenuText.Health}|{brenna.Hp}|{brenna.MaxHp}|", targets.Rows.Rows[0].Health);
 
@@ -654,15 +654,16 @@ public class PartyMenuActionTests
         var fade = menu.Crafting!.Fade;
         menu.Point(2);
         menu.Accept();
-        Assert.Equal(CraftingTask.Restore, menu.Crafting!.Task);
+        Assert.Equal(CraftingTask.Members, menu.Crafting!.Task);
         Assert.Equal(["Alaron"], menu.Crafting.Rows.Rows.Select(r => r.Text));
         Assert.Same(fade, menu.Crafting.Fade);
         Assert.Equal((PopupFadeState.Open, 255), (fade.State, fade.Alpha));
 
         menu.Accept();
-        Assert.Equal(CraftingTask.RestoreStat, menu.Crafting!.Task);
+        Assert.Equal(CraftingTask.Stats, menu.Crafting!.Task);
         Assert.Same(fade, menu.Crafting.Fade);
-        Assert.Equal(PartyMenu.RestoreOrder.Select(s => s.ToString()), menu.Crafting.Rows.Rows.Select(r => r.Text));
+        Assert.Equal(new[] { Stat.Intelligence, Stat.Willpower, Stat.Dexterity, Stat.Endurance, Stat.Strength, Stat.Stamina }.Select(s => s.ToString()),
+            menu.Crafting.Rows.Rows.Select(r => r.Text));
 
         menu.Accept();
         Assert.Equal($"{MenuText.StatAtMax}|Alaron|Intelligence|", menu.Message!.Text);
