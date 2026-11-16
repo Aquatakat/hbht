@@ -145,7 +145,12 @@ public sealed class ImportTests(Na10Import fixture)
         Assert.All(map.Pieces.Select(p => p.Image).Concat(map.Towns.Select(t => t.Image)), i => Assert.NotNull(set.FindAsset(i, "png")));
         Assert.Equal((50f, 0f), (set.Get<TerrainRecord>(RecordId.Parse("aidyn:terrain/10")).Camp, set.Get<TerrainRecord>(RecordId.Parse("aidyn:terrain/19")).Camp));
         var camping = set.Get<CampingRecord>(RecordId.Parse("aidyn:camping/0"));
-        Assert.Equal(8, camping.Scenes.Count);
+        // The camp scenes are triggers on camp.started, each about a chunk and starting one of its script objects while its flag A holds:
+        // every one of the eight flags has one.
+        var camps = set.All<TriggerRecord>(RecordTypes.Trigger).Where(t => t.On == "camp.started").ToList();
+        Assert.All(camps, t => Assert.Equal(t.Subject, ChunkRecord.ChunkOf(Assert.IsType<ScriptOp.StartScript>(Assert.Single(t.Do)).From)));
+        Assert.All(camps, t => Assert.IsType<ScriptObject>(ChunkRecord.Find(set, ((ScriptOp.StartScript)t.Do[0]).From)));
+        Assert.Equal(8, camps.Select(t => Assert.IsType<ScriptOp.CheckFlag>(Assert.Single(t.If!)).Flag).Distinct().Count());
         Assert.Equal(Ids.MapObject(6, "C05", 0), camping.Campsite);
         Assert.IsType<ScriptObject>(ChunkRecord.Find(set, camping.Campsite));
 

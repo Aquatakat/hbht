@@ -62,6 +62,8 @@ public enum OpUse
 [JsonDerivedType(typeof(CheckPartySize), "check.partySize")]
 [JsonDerivedType(typeof(CheckGold), "check.gold")]
 [JsonDerivedType(typeof(CheckSubjectKind), "check.subjectKind")]
+[JsonDerivedType(typeof(CheckOutcome), "check.outcome")]
+[JsonDerivedType(typeof(CheckName), "check.name")]
 // Effects.
 [JsonDerivedType(typeof(FlagSet), "flag.set")]
 [JsonDerivedType(typeof(FlagClear), "flag.clear")]
@@ -94,6 +96,9 @@ public enum OpUse
 [JsonDerivedType(typeof(GameOver), "game.over")]
 [JsonDerivedType(typeof(PartyLearnTrueName), "party.learnTrueName")]
 [JsonDerivedType(typeof(MessageShow), "message.show")]
+[JsonDerivedType(typeof(PartyHeal), "party.heal")]
+[JsonDerivedType(typeof(PartyRestoreStat), "party.restoreStat")]
+[JsonDerivedType(typeof(TrekReturnTo), "trek.returnTo")]
 // Reserved.
 [JsonDerivedType(typeof(Lua), "lua")]
 public record ScriptOp
@@ -252,6 +257,25 @@ public record ScriptOp
         protected override OpUse Places() => OpUse.EventCondition;
     }
 
+    /// <summary>
+    /// 1 if the battle <c>battle.ended</c> is about ended so: won, lost, spared, fled, the Shadow vanished or merged. A trigger's
+    /// alone, and 0 on any other event.
+    /// </summary>
+    public sealed record CheckOutcome(BattleOutcome Outcome) : Check
+    {
+        protected override OpUse Places() => OpUse.EventCondition;
+    }
+
+    /// <summary>
+    /// 1 if the name typed into the name entry, as <c>cheat.entered</c> is fired about, is exactly <paramref name="Text"/>, as the
+    /// entry writes it (its first letter and any after a space capitals, the rest small). A trigger's alone. A name some trigger on
+    /// <c>cheat.entered</c> checks for is a code, which isn't taken as the name.
+    /// </summary>
+    public sealed record CheckName(string Text) : Check
+    {
+        protected override OpUse Places() => OpUse.EventCondition;
+    }
+
     // ---- Effects -----------------------------------------------------------------------------------------------------------
 
     public sealed record FlagSet(RecordId Flag) : ScriptOp
@@ -276,7 +300,7 @@ public record ScriptOp
         protected override OpUse Places() => OpUse.Effect;
     }
 
-    /// <summary>Gives the party gold, up to 65,535 at a time (36).</summary>
+    /// <summary>Gives the party gold, up to 65,535 at a time in a script, the command's field (36); a trigger's is whole.</summary>
     public sealed record PartyAddGold(int Amount) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
@@ -387,8 +411,8 @@ public record ScriptOp
         protected override OpUse Places() => OpUse.Effect;
     }
 
-    /// <summary>Gives a member experience (56, the speaker).</summary>
-    public sealed record PartyAddExp(RecordId Member, int Amount) : ScriptOp
+    /// <summary>Gives a member experience (56, the speaker); in a trigger, with no member, each member (as <c>!cheater</c> does).</summary>
+    public sealed record PartyAddExp(RecordId? Member, int Amount) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
     }
@@ -445,6 +469,33 @@ public record ScriptOp
     /// closes; in trek, in the message box. An event fired where nothing can be shown passes over it, and says so.
     /// </summary>
     public sealed record MessageShow(string Text) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Trigger;
+    }
+
+    /// <summary>The party member who is <paramref name="Member"/> is healed in full, if he's in the party (as the Goblin Ambush's end heals Alaron).</summary>
+    public sealed record PartyHeal(RecordId Member) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Trigger;
+    }
+
+    /// <summary>
+    /// The stat's current value goes back to its base: <see cref="Member"/>'s, or with none the party's leader's (as the Goblin
+    /// Ambush's end gives back the Strength its second blow took).
+    /// </summary>
+    public sealed record PartyRestoreStat(RecordId Stat) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Trigger;
+
+        public RecordId? Member { get; init; }
+    }
+
+    /// <summary>
+    /// Trek comes back at <paramref name="Place"/>, a chunk, at <paramref name="Position"/> in it and facing <paramref name="Heading"/>
+    /// across the ground, rather than where it would. Only on an event after which trek comes back: <c>battle.ended</c>,
+    /// <c>script.ended</c> and <c>cinematic.ended</c>.
+    /// </summary>
+    public sealed record TrekReturnTo(RecordId Place, System.Numerics.Vector3 Position, System.Numerics.Vector2 Heading) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Trigger;
     }

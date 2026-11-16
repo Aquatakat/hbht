@@ -156,8 +156,11 @@ public static class BasePlugin
     /// 82 gives each entity from the dialogue entity table <c>trainsAs</c>, the entity DB's record at its place, which 1.0 teaches from:
     /// Fyrsil teaches as STUG02.
     /// 83 takes it away again: that was 1.0 reading the wrong table, which the user chose not to keep, so Fyrsil teaches nothing.
+    /// 84 carries the Goblin Ambush's end and the Shadow's cinematic as triggers on <c>battle.ended</c>, the camp scenes on
+    /// <c>camp.started</c> and the cheats on <c>cheat.entered</c>, in place of the battle rules' <c>end</c>, the Shadow's <c>cinematic</c>
+    /// and the camping record's <c>scenes</c>.
     /// </summary>
-    public const int ImporterVersion = 83;
+    public const int ImporterVersion = 84;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

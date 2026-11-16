@@ -37,8 +37,6 @@ internal static class CombatImporter
         return new Dictionary<int, BattleRules>
         {
             [GoblinAmbush] = new(Flee: false, NonLethal: true, QuietVictory: true, Speaker: At(AlaronPlace),
-                End: new EncounterEnd(DbRecordIds.Flag(47), MapImporter.ChunkId(Maps.MapSet.MiscInteriors, 5, 3),
-                    new System.Numerics.Vector3(5.9f, 0.5f, 3f), OrianasHutHeading, At(AlaronPlace), RestoresStrength: true),
                 HealsLeader: true, KeelOver: new KeelOver(At(AlaronPlace), KeelOverHits)),
             [5250] = new(Flee: true),
             [3749] = new(Flee: true),
@@ -49,11 +47,20 @@ internal static class CombatImporter
     internal const int GoblinAmbush = 978;
 
     /// <summary>
+    /// Where the Goblin Ambush's end takes the party, however it ends (<c>Combat.Exit</c>'s branch, <c>0x80023060</c>), which a trigger on
+    /// <c>battle.ended</c> carries (<see cref="TriggerImporter"/>): Oriana's hut, MiscInteriors E03, with flag 47 set.
+    /// </summary>
+    internal static readonly System.Numerics.Vector3 OrianasHut = new(5.9f, 0.5f, 3f);
+
+    /// <summary>The flag the Goblin Ambush's end sets.</summary>
+    internal const int GoblinAmbushEnded = 47;
+
+    /// <summary>
     /// The way Alaron faces in Oriana's hut after the Goblin Ambush, toward her: <c>Combat.Exit</c> (<c>0x80023060</c>) writes (1, 0)
     /// into trek's kept facing (<c>Zones.SavedPosition</c>'s at <c>0x800D9078</c>), which <c>InitGameTrek</c> copies into the body's
     /// own field (<c>+0x20</c>, <c>0x80020f40</c>), the original's reversed facing, so he faces (−1, 0).
     /// </summary>
-    private static readonly System.Numerics.Vector2 OrianasHutHeading = new(-1, 0);
+    internal static readonly System.Numerics.Vector2 OrianasHutHeading = new(-1, 0);
 
     /// <summary>
     /// The combat record: the Skeleton 0xBB (<c>BattleSetup.FillEnemies</c>), arena 0 as the arena a script's battle takes when it names
@@ -151,12 +158,12 @@ internal static class CombatImporter
     /// The Shadow's rules (<c>gamecombat.cpp</c>'s Shadow functions, carried as facts read in 1.0's code; docs/hardcoded-content.md's
     /// "The Shadow"): entity list place 0xAC, the Horn of Kynon (<c>Combat.PartyHasHorn</c>, <c>0x80023AA4</c>), Alaron (place 0x99,
     /// <c>Combat.AlaronSlot</c>), the radius (the float at <c>0x800CE3CC</c>), the rounds without the Horn (<c>Combat.ShadowAura</c>,
-    /// <c>0x80023AD0</c>), the merge's reach, the Dexterity it's made with when the party has the Horn, the Shadow's cinematic, and the
-    /// merge's boost (<c>Combat.ShadowMergeBoost</c>).
+    /// <c>0x80023AD0</c>), the merge's reach, the Dexterity it's made with when the party has the Horn, and the merge's boost
+    /// (<c>Combat.ShadowMergeBoost</c>). The cinematic a merge plays is a trigger's (<see cref="TriggerImporter"/>).
     /// </summary>
     private static ShadowRule Shadow(Func<int, RecordId> at) => new(
         at(ShadowPlace), RecordId.Hex(RecordTypes.Item, HornOfKynon), at(AlaronPlace), Radius: 10, VanishRounds: 4, MergeReach: 0.5f,
-        Dexterity: 30, Cinematic: RecordId.Decimal(RecordTypes.Cinematic, 1),
+        Dexterity: 30,
         new ShadowBoost(
             [Gain(4, 6), Gain(0, 3), Gain(1, 3), Gain(3, 3), Gain(5, 10)],
             Protection: 5, Least: 2, SpellCap: 10, Flag: DbRecordIds.Flag(566)));

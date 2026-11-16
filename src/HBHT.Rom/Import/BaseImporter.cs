@@ -51,8 +51,8 @@ public static class BaseImporter
         TextImporter.Import(context);
         ScriptImporter.Import(context);
         CinematicImporter.Import(context);
-        TriggerImporter.Import(context);
         MapImporter.Import(context);
+        TriggerImporter.Import(context);
         GraphicsImporter.Import(context);
         AudioImporter.Import(context);
 

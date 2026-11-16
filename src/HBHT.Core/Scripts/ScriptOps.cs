@@ -46,6 +46,14 @@ public sealed class ScriptOps
         _mapObject = mapObject;
     }
 
+    /// <summary>
+    /// Whether gold's amounts are whole, a trigger's: a script's are its command's 16-bit field (<c>DialogCallbackC</c>), and a mod's
+    /// script giving more gives the rest of 65,536.
+    /// </summary>
+    public bool WholeAmounts { get; init; }
+
+    private int Whole(int amount) => WholeAmounts ? amount : amount & 0xFFFF;
+
     /// <summary>The effect ops this runs: those that change the game's state, with no actor, camera or ending in them.</summary>
     public static bool ChangesState(ScriptOp op) => op is ScriptOp.FlagSet or ScriptOp.FlagClear or ScriptOp.PartyAddGold
         or ScriptOp.PartyTakeGold or ScriptOp.PartyAddItem or ScriptOp.PartyTakeItem or ScriptOp.PartyAddMember
@@ -110,13 +118,13 @@ public sealed class ScriptOps
             case ScriptOp.FlagClear clear:
                 return _flags.TrySet(clear.Flag, false);
             case ScriptOp.PartyAddGold add:
-                _world.Gold += (uint)(add.Amount & 0xFFFF);
+                _world.Gold += (uint)Whole(add.Amount);
                 _host?.Cue(new SoundCue(ScriptSound.GoldGained));
                 return true;
             case ScriptOp.PartyTakeGold take:
-                if (_world.Gold < (uint)(take.Amount & 0xFFFF))
+                if (_world.Gold < (uint)Whole(take.Amount))
                     return false;
-                _world.Gold -= (uint)(take.Amount & 0xFFFF);
+                _world.Gold -= (uint)Whole(take.Amount);
                 _host?.Cue(new SoundCue(ScriptSound.GoldPaid));
                 return true;
             case ScriptOp.PartyAddItem item:
@@ -129,7 +137,7 @@ public sealed class ScriptOps
             case ScriptOp.PartyRemoveMember leaving:
                 _world.RemoveMember(leaving.Entity);
                 return true;
-            case ScriptOp.PartyAddExp exp when _world.AddExp(exp.Member, exp.Amount):
+            case ScriptOp.PartyAddExp { Member: { } member } exp when _world.AddExp(member, exp.Amount):
                 _host?.Cue(new SoundCue(ScriptSound.Experience));
                 return true;
             default:

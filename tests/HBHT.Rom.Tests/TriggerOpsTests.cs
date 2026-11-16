@@ -70,21 +70,22 @@ public sealed class TriggerOpsTests(Na10Import fixture)
         var triggers = new Triggers([On(0, null,
             new ScriptOp.PartyAddGold(0x1_0019),
             new ScriptOp.PartyTakeGold(10),
-            new ScriptOp.PartyTakeGold(1000),
+            new ScriptOp.PartyTakeGold(1_000_000),
             new ScriptOp.PartyAddExp(GameState.Alaron, 50))]);
         var gold = game.Party.Gold;
         var host = new CueLog();
 
         Fire(triggers, game, host);
 
-        // AddGold's amount is a u16, as the VM masks it; the second TakeGold is more than the party has, so does nothing.
-        Assert.Equal(gold + 25 - 10, game.Party.Gold);
+        // A trigger's amounts are whole, where a script's are its command's u16; the second TakeGold is more than the party has, so
+        // does nothing.
+        Assert.Equal(gold + 0x1_0019 - 10, game.Party.Gold);
         Assert.Equal([new SoundCue(ScriptSound.GoldGained), new SoundCue(ScriptSound.GoldPaid), new SoundCue(ScriptSound.Experience)],
             host.Seen);
 
         // With no host, the ops still happen, silently.
         Fire(triggers, game);
-        Assert.Equal(gold + 2 * (25 - 10), game.Party.Gold);
+        Assert.Equal(gold + 2 * (0x1_0019 - 10), game.Party.Gold);
     }
 
     [Fact]

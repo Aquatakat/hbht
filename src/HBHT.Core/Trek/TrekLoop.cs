@@ -861,8 +861,9 @@ public sealed partial class TrekLoop : IMapObjectHost
     /// <summary>
     /// Camps where the player stands (<c>Party::CampAmbushCheck</c>): refused where the chunk's terrain allows none, as the
     /// World tab's Camp already checks; otherwise ambushed, which waits for combat, or healed by half, with the camp
-    /// scene cued: the first script object in the chunk whose enabling flag is one of the camping record's and holds
-    /// while its check flag is set, wherever it is (<c>dialoug_ref_obj_func</c>), or else the Campsite's
+    /// scene cued: the triggers on <see cref="GameEvents.CampStarted"/> about the chunk go off while the camping record's check
+    /// flag is set, and the script one starts (<c>dialoug_ref_obj_func</c>: the base plugin's start the first script object in
+    /// the chunk whose enabling flag is a camp scene's and holds, wherever it is), or else the Campsite's
     /// (<c>campfire_func</c>). Eight hours pass when the scene ends, as it's a <c>rest</c> script. Where no one ambushes
     /// the party (<see cref="BattleSetup.CampAmbushers"/>: terrain 27) there's no ambush roll, the user's choice: the original
     /// rolls and crashes setting up a battle with no enemies (<c>Combat.CreateEnemyCombatants</c>, <c>0x8005d03c</c>).
@@ -885,17 +886,12 @@ public sealed partial class TrekLoop : IMapObjectHost
         Game.Party.CampHeal(rules.Heal, rules.EffectTicks, Game.Random.Combat);
 
         Game.Flags.TrySet(rules.Checking, true);
-        var map = Chunks.MapAt(at);
-        var scene = map?.Record.Objects.OfType<ScriptObject>().FirstOrDefault(d =>
-            d.Enabled is { } gate && rules.Scenes.Contains(gate.Flag) && Game.Flags.Holds(gate));
+        var started = Game.Triggers.Fire(Game, GameEvents.CampStarted, Chunks.ChunkAt(at)?.Id, _host.Warn, _host);
         Game.Flags.TrySet(rules.Checking, false);
-        RecordId? source = scene is not null ? ChunkRecord.ObjectId(map!.Record.Id, scene.Index) : null;
-        if (scene is null && ChunkRecord.Find(Game.Plugins, rules.Campsite) is ScriptObject fire)
-        {
-            scene = fire;
-            source = rules.Campsite;
-        }
-        if (scene is not null && CutSceneLaunch.Of(Game.Plugins, scene, source) is { } launch)
+        if (started is not null and not ScriptOp.StartScript)
+            _host.Warn($"A trigger on {GameEvents.CampStarted} takes over with {started.Name}; only script.start can, and it's passed over.");
+        var source = started is ScriptOp.StartScript start ? start.From : rules.Campsite;
+        if (ChunkRecord.Find(Game.Plugins, source) is ScriptObject scene && CutSceneLaunch.Of(Game.Plugins, scene, source) is { } launch)
             Cue(launch);
         else
             _host.Transition(new Transition.Say("The party camps, but there's no camp scene to show; eight hours would pass."));

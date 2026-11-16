@@ -145,6 +145,7 @@ public sealed class QuestModel
             _ => (RecordId?)null,
         }).OfType<RecordId>().Distinct().Select(Plugins.TryGet<ScriptRecord>).OfType<ScriptRecord>().ToList();
         var explorers = new ThreadLocal<ScriptWays>(() => new ScriptWays(Plugins, Flags, triggers));
+        _events = new ScriptWays(Plugins, Flags, triggers);
         var ways = new ConcurrentDictionary<RecordId, ScriptWaysResult>();
         Parallel.ForEach(started, script => ways[script.Id] = explorers.Value!.Explore(script));
         Ways = ways;
@@ -160,6 +161,8 @@ public sealed class QuestModel
         Opening = opening;
 
         var camping = Plugins.TrySingleton<CampingRecord>();
+        // The camp scenes are the script objects the triggers on camp.started start.
+        var campScenes = triggers.On(GameEvents.CampStarted).SelectMany(t => t.Do.OfType<ScriptOp.StartScript>()).Select(s => s.From).ToHashSet();
         foreach (var (id, o, chunk) in objects)
         {
             switch (o)
@@ -167,7 +170,7 @@ public sealed class QuestModel
                 case NpcObject npc when (npc.Flags & PartyFlags.Silent) == 0:
                     AddScript(ActionKind.Talk, id, npc.Script, Presence(id, o.Visible, o.Enabled), npc.Used?.Flag, npc, shops);
                     break;
-                case ScriptObject play when camping is not null && o.Enabled is { Invert: false } scene && camping.Scenes.Contains(scene.Flag):
+                case ScriptObject play when camping is not null && o.Enabled is { Invert: false } && campScenes.Contains(id):
                     AddCamp(id, play, chunk, camping);
                     break;
                 case ScriptObject play:
@@ -194,10 +197,10 @@ public sealed class QuestModel
                         break;
                     if (encounter.Used is { } beaten)
                         presence.Add(new FlagIs(beaten.Flag, false));
-                    var effects = Battle(Sure(encounter.Enemies), encounter.Used?.Flag, encounter.Loot, encounter.BattleRules);
+                    var effects = Battle(Sure(encounter.Enemies), encounter.Used?.Flag, encounter.Loot, encounter.Used?.Flag);
                     if (effects.Count > 0 && !NeverWon(encounter.Enemies.Select(e => e.Entity)))
                         Add(ActionKind.Fight, id, null, [], presence, [Won], effects, wins: true);
-                    if (Merge(encounter.Enemies.Select(e => e.Entity)) is { } merge)
+                    if (Merge(encounter.Enemies.Select(e => e.Entity), encounter.Used?.Flag) is { } merge)
                         Add(ActionKind.Fight, id, null, [], presence, merge.Requires, merge.Effects, wins: true);
                     break;
                 }
@@ -291,17 +294,15 @@ public sealed class QuestModel
 
     /// <summary>
     /// A battle with the Shadow can end in its merging with Alaron instead, while the party carries the Horn of Kynon (the combat
-    /// record's <see cref="ShadowRule"/>): its cinematic plays and the boost's flag is set (<c>Combat.MergeShadow</c>). Null if the
-    /// Shadow isn't among the enemies.
+    /// record's <see cref="ShadowRule"/>): the boost's flag is set (<c>Combat.MergeShadow</c>), and what <c>battle.ended</c>'s triggers do
+    /// on a merge, its cinematic. Null if the Shadow isn't among the enemies.
     /// </summary>
-    private (List<Literal> Requires, List<Effect> Effects)? Merge(IEnumerable<RecordId> enemies)
+    private (List<Literal> Requires, List<Effect> Effects)? Merge(IEnumerable<RecordId> enemies, RecordId? battleFlag)
     {
         if (Plugins.TrySingleton<CombatRecord>()?.Shadow is not { } shadow || !enemies.Contains(shadow.Entity))
             return null;
-        var effects = new List<Effect>();
-        if (Plugins.TryGet<CinematicRecord>(shadow.Cinematic) is { } cinematic)
-            effects.Add(new SetFlag(cinematic.DoneFlag, true));
-        effects.Add(new SetFlag(shadow.Boost.Flag, true));
+        var effects = new List<Effect> { new SetFlag(shadow.Boost.Flag, true) };
+        effects.AddRange(BattleEnded(battleFlag, BattleOutcome.Merged));
         return ([new ItemIs(shadow.Item, true), new CodeGate("the Shadow reaching Alaron and merging") { Check = new(CodeCheckKind.Merge) }], effects);
     }
 
@@ -384,7 +385,8 @@ public sealed class QuestModel
             if (wins)
             {
                 var fighters = npc is not null ? npc.Fighters.Select(f => f.Entity) : way.Enemies;
-                if (Merge(fighters) is { } merge)
+                var battleFlag = npc is not null ? npc.BattleFlag : script.BattleFlag;
+                if (Merge(fighters, battleFlag) is { } merge)
                     Add(kind, id, scriptId, way.Choices, presence, [.. requires, .. merge.Requires], [.. effects, .. merge.Effects], true,
                         fault: way.Fault, others: way.OtherChoices, way: way);
                 if (NeverWon(fighters))
@@ -397,8 +399,8 @@ public sealed class QuestModel
                     requires.Add(Won);
                     // In a conversation with someone who wanders, the original fights their party instead (BattleSetup.Against).
                     effects.AddRange(npc is not null
-                        ? Battle(Sure(npc.Fighters), npc.BattleFlag, npc.Loot, npc.BattleRules)
-                        : Battle(way.Enemies, null, null, script.BattleRules));
+                        ? Battle(Sure(npc.Fighters), npc.BattleFlag, npc.Loot, npc.BattleFlag)
+                        : Battle(way.Enemies, null, null, script.BattleFlag));
                 }
             }
             var action = Add(kind, id, scriptId, way.Choices, presence, requires, effects, wins, fault: way.Fault, others: way.OtherChoices, way: way);
@@ -494,16 +496,16 @@ public sealed class QuestModel
     }
 
     /// <summary>
-    /// What winning a battle does: the encounter flag, the rules' end flag (set however it ends), the bosses' flags of the enemy list's
-    /// first four (<c>Combat.SetKillFlags</c>), and the key items of the party's own loot.
+    /// What winning a battle does: the encounter flag, the bosses' flags of the enemy list's first four (<c>Combat.SetKillFlags</c>),
+    /// the key items of the party's own loot, and what <c>battle.ended</c>'s triggers do on a win about its encounter flag
+    /// (<paramref name="battleFlag"/>), such as the Goblin Ambush's end.
     /// </summary>
-    private List<Effect> Battle(IEnumerable<RecordId> enemies, RecordId? encounter, RecordId? loot, BattleRules? rules)
+    private List<Effect> Battle(IEnumerable<RecordId> enemies, RecordId? encounter, RecordId? loot, RecordId? battleFlag)
     {
         var effects = new List<Effect>();
         if (encounter is { } flag)
             effects.Add(new SetFlag(flag, true));
-        if (rules?.End?.Flag is { } end)
-            effects.Add(new SetFlag(end, true));
+        effects.AddRange(BattleEnded(battleFlag, BattleOutcome.Won));
         foreach (var enemy in enemies.Take(4))
         {
             if (Plugins.TryGet<EntityRecord>(enemy)?.Combat?.BossFlag is { } boss)
@@ -513,6 +515,16 @@ public sealed class QuestModel
             effects.Add(new Gain(item));
         return effects;
     }
+
+    /// <summary>
+    /// What <c>battle.ended</c>'s triggers do as a battle about <paramref name="battleFlag"/> ends so, in every way whose conditions need
+    /// nothing of the state (the base game's need none).
+    /// </summary>
+    private IEnumerable<Effect> BattleEnded(RecordId? battleFlag, BattleOutcome outcome) =>
+        _events!.Event(GameEvents.BattleEnded, battleFlag, outcome).Where(w => w.Requires.Count == 0).SelectMany(w => w.Effects);
+
+    /// <summary>Fires the events' triggers as ways (<see cref="BattleEnded"/>).</summary>
+    private ScriptWays? _events;
 
     /// <summary>A party's enemy list before its random extras: each kind's least, in order (<c>BattleSetup.FillEnemies</c>).</summary>
     private static IEnumerable<RecordId> Sure(IEnumerable<PartyEnemy> kinds)

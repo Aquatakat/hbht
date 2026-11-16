@@ -48,10 +48,9 @@ public sealed record CombatRecord(
 /// </param>
 /// <param name="MergeReach">What its body's and the merger's radii are lengthened by for them to touch, and merge.</param>
 /// <param name="Dexterity">Its base Dexterity as it's made while the party carries the item, which gives it the turns to reach him.</param>
-/// <param name="Cinematic">What a merge plays (<c>Combat.MergeShadow</c>, <c>0x800675C0</c>, then game mode <c>0xE</c>).</param>
 /// <param name="Boost">What the merger gains.</param>
 public sealed record ShadowRule(RecordId Entity, RecordId Item, RecordId Merges, float Radius, int VanishRounds, float MergeReach,
-    int Dexterity, RecordId Cinematic, ShadowBoost Boost);
+    int Dexterity, ShadowBoost Boost);
 
 /// <summary>
 /// What merging with the Shadow gives (<c>Combat.ShadowMergeBoost</c>): <paramref name="Stats"/> added to the merger's base,
@@ -71,6 +70,34 @@ public sealed record StatGain(RecordId Stat, int Amount);
 public sealed record GameOverScene(RecordId From);
 
 /// <summary>
+/// How a battle ended: what <c>battle.ended</c>'s <see cref="ScriptOp.CheckOutcome"/> asks, and what the core carries out after it
+/// (<c>Combat.StateVictory</c>, <c>Combat.StateDefeat</c>, <c>Combat.Exit</c>).
+/// </summary>
+public enum BattleOutcome
+{
+    /// <summary>It hasn't.</summary>
+    None,
+
+    /// <summary>Won (state 12): the post-battle windows, then trek where it began.</summary>
+    Won,
+
+    /// <summary>Lost (state 13, then 21): the game over script.</summary>
+    Lost,
+
+    /// <summary>Lost, but not the game's end (<see cref="BattleRules.NonLethal"/>): trek the next morning.</summary>
+    Spared,
+
+    /// <summary>Fled (state 20): trek at the farthest breadcrumb.</summary>
+    Fled,
+
+    /// <summary>The Shadow vanished (states 29 and 30): trek where the battle began, with nothing won.</summary>
+    Vanished,
+
+    /// <summary>The Shadow merged with its merger (state 17): what follows is <c>battle.ended</c>'s triggers', its cinematic in the base game.</summary>
+    Merged,
+}
+
+/// <summary>
 /// A battle's own rules (ADR 0035), on what starts it: a script's <see cref="ScriptRecord.BattleRules"/>, an npc's or an encounter's
 /// <see cref="PartyObject.BattleRules"/>. The original keys them by the battle's encounter flag (<c>Combat.ApplyFleeRuleByFlag</c>,
 /// <c>0x800D26A0</c>; <c>Combat.NonLethal</c>, <c>0x800DA0DC</c>; <c>Combat.Exit</c>'s branch, <c>0x80023060</c>), which is the one
@@ -88,11 +115,10 @@ public sealed record GameOverScene(RecordId From);
 /// </param>
 /// <param name="QuietVictory">A win shows no victory line (<c>TurnOrder.Victory</c>).</param>
 /// <param name="Speaker">Whose portrait the non-lethal defeat line shows: Alaron.</param>
-/// <param name="End">What follows the battle however it ends, won, lost or fled.</param>
 /// <param name="HealsLeader">The party's first member is healed in full as the battle starts (<c>Combat.Init</c>, <c>0x80022D1C</c>).</param>
 /// <param name="KeelOver">A member who keels over after so many hits rather than dying (<c>Combatant.ShadowFightTrick</c>, <c>0x80065DCC</c>).</param>
 public sealed record BattleRules(bool? Flee = null, bool NonLethal = false, bool QuietVictory = false, RecordId? Speaker = null,
-    EncounterEnd? End = null, bool HealsLeader = false, KeelOver? KeelOver = null);
+    bool HealsLeader = false, KeelOver? KeelOver = null);
 
 /// <summary>
 /// A member held up in a battle with its own rules (<c>Combatant.ShadowFightTrick</c>, <c>0x80065DCC</c>, the Goblin Ambush's hold on
@@ -100,16 +126,6 @@ public sealed record BattleRules(bool? Flee = null, bool NonLethal = false, bool
 /// Strength to 0, so it can't act.
 /// </summary>
 public sealed record KeelOver(RecordId Member, int Hits);
-
-/// <summary>
-/// What follows a battle with its own rules, however it ends (<c>Combat.Exit</c>): the party's leader's Strength back to its base,
-/// <paramref name="Flag"/> set, the party taken to <paramref name="Place"/>, and <paramref name="Healed"/> healed in full.
-/// </summary>
-/// <param name="Place">The chunk trek starts again in.</param>
-/// <param name="Position">Where in the chunk trek starts again.</param>
-/// <param name="Heading">The way the player faces there, across the ground.</param>
-public sealed record EncounterEnd(RecordId? Flag, RecordId Place, System.Numerics.Vector3 Position, System.Numerics.Vector2 Heading,
-    RecordId? Healed, bool RestoresStrength);
 
 /// <summary>
 /// The combat menus' words and Sense Aura's, which 1.0 keeps as C strings in its code segment, not in a string table. A Sense Aura

@@ -511,6 +511,55 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     }
 
     [Fact]
+    public void ACheatCodeTypedAsTheNameIsntTakenAndTheEntryStaysOpenOnTheOldName()
+    {
+        var alaron = Characters.Create(Characters.Alaron());
+        var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), alaron);
+        var asked = new List<string>();
+        var system = new SystemMenu(fixture.Plugins, new Settings(), party, _saves)
+        {
+            Cheat = (name, show) =>
+            {
+                asked.Add(name);
+                if (name != "Keepbusy")
+                    return false;
+                show("Enter Imadoofus.");
+                return true;
+            },
+        };
+        system.Items.Point((int)SystemItem.Options);
+        system.Accept();
+        system.Options!.Point(4);
+        system.Accept();
+        var was = alaron.Name;
+        while (system.Rename!.Name.Length > 0)
+            Assert.True(system.RubOutName());
+        foreach (var c in "keepbusy")
+            Assert.True(system.TypeName(c));
+        Assert.True(system.ConfirmName());
+
+        // Cheats.Check: the code isn't the name, the entry goes on with the old one, and the code's message is up, taking the next press.
+        Assert.Equal(["Keepbusy"], asked);
+        Assert.Equal(was, alaron.Name);
+        Assert.Equal(SystemPage.Rename, system.Page);
+        Assert.Equal(was, system.Rename!.Name);
+        Assert.Equal("Enter Imadoofus.", system.Overlay.Message!.Text);
+        Assert.True(system.TypeName('x'));
+        Assert.Equal(was, system.Rename.Name);
+
+        // A name that's no code is taken.
+        for (var i = 0; i < 30 && system.Overlay.Message is not null; i++)
+        {
+            system.Step();
+            system.Overlay.Dismiss();
+        }
+        Assert.True(system.TypeName('o'));
+        Assert.True(system.ConfirmName());
+        Assert.Equal(was + "o", alaron.Name);
+        Assert.Equal(SystemPage.Options, system.Page);
+    }
+
+    [Fact]
     public void EachPageCrossfadesWithTheOneBeforeIn5Ticks()
     {
         var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron()));

@@ -11,8 +11,8 @@ namespace HBHT.Rom.Import;
 
 /// <summary>
 /// The base game's triggers (roadmap 2.10): what the original's engine code does when a new game begins, a cut-scene's
-/// script ends, a cinematic ends, the first spell is trained, the first potion is gained and a journal entry is told, as
-/// records a plugin can change. docs/systems/events.md has each with its address.
+/// script ends, a cinematic ends, a battle ends, the party camps, a cheat code is typed, the first spell is trained, the first
+/// potion is gained and a journal entry is told, as records a plugin can change. docs/systems/events.md has each with its address.
 /// </summary>
 internal static class TriggerImporter
 {
@@ -20,7 +20,7 @@ internal static class TriggerImporter
     internal const int OpeningScript = 0x0362, OpeningMap = 0x0FDB;
 
     /// <summary>The cinematics by their place in the table.</summary>
-    internal const int Opening = 0, Roog = 2, Ending = 3;
+    internal const int Opening = 0, Shadow = 1, Roog = 2, Ending = 3;
 
     /// <summary>The flag Roog's cinematic waits on as the Rooughah scene ends (<c>CutScene.Free</c>'s kind 3).</summary>
     internal const int RoogFlag = 3442;
@@ -40,8 +40,10 @@ internal static class TriggerImporter
         var common = ctx.Db.Strings[RomStringTable.Common];
         var messages = new Messages(DialogueText.Unescape(common[FirstSpellHelp]), DialogueText.Unescape(common[FirstPotionHelp]),
             MenuTables.Text(ctx.Rom, CodeTable.JournalNotice));
+        var chunks = ctx.ChunkRecords ?? throw new InvalidOperationException("The triggers are built after the chunks.");
+        var cheats = ctx.Db.Strings[RomStringTable.Cheats].Select(DialogueText.Unescape).ToList();
         ctx.WriteRecords("triggers.json",
-            BuildTriggers(ctx.Engine, WorldImporter.FirstScriptObject(ctx.Chunks, ctx.Archive, OpeningMap, OpeningScript), messages));
+            BuildTriggers(ctx.Engine, WorldImporter.FirstScriptObject(ctx.Chunks, ctx.Archive, OpeningMap, OpeningScript), messages, chunks, cheats));
     }
 
     /// <summary>What the triggers on the help and the notice show.</summary>
@@ -50,11 +52,15 @@ internal static class TriggerImporter
     /// <summary>
     /// The triggers, numbered from 0: a new game's opening cinematic and its script after it, each script-endings table
     /// entry (<c>CutScene.Free</c>'s kinds: the game over, Roog's cinematic with its flag, the ending's), Roog's True Name
-    /// after his cinematic, the ending's credits after its, and then the first spell's and first potion's help, each shown
-    /// while its flag is clear, which it sets, and the journal's notice.
+    /// after his cinematic, the ending's credits after its, the first spell's and first potion's help, each shown while its
+    /// flag is clear, which it sets, the journal's notice, and then the Goblin Ambush's end and the Shadow's cinematic after a
+    /// merge, the camp scenes, and the cheats. Those added later come last, so the numbers a plugin patches stay.
     /// </summary>
     /// <param name="openingObject">The script object the opening's cut-scene starts from.</param>
-    internal static List<TriggerRecord> BuildTriggers(EngineTables tables, RecordId openingObject, Messages messages)
+    /// <param name="chunks">The chunks, whose camp scenes are started by triggers on <c>camp.started</c>. None writes none.</param>
+    /// <param name="cheats">The Cheats string table, the codes and the two hints. None writes no cheats.</param>
+    internal static List<TriggerRecord> BuildTriggers(EngineTables tables, RecordId openingObject, Messages messages,
+        IReadOnlyList<ChunkRecord>? chunks = null, IReadOnlyList<string>? cheats = null)
     {
         var cinematic = (int n) => RecordId.Decimal(RecordTypes.Cinematic, n);
         var triggers = new List<(string On, RecordId? Subject, IReadOnlyList<ScriptOp>? If, IReadOnlyList<ScriptOp> Do)>
@@ -83,9 +89,61 @@ internal static class TriggerImporter
         triggers.Add(("item.gained", null, [new ScriptOp.CheckSubjectKind(ItemKind.Potion), clear(FirstPotionFlag)],
             [new ScriptOp.FlagSet(DbRecordIds.Flag(FirstPotionFlag)), new ScriptOp.MessageShow(messages.FirstPotion)]));
         triggers.Add(("journal.added", null, null, [new ScriptOp.MessageShow(messages.JournalEntry)]));
+        // Combat.Exit (0x80023060): the Goblin Ambush's end, however it ends, before the effects come off; then
+        // Combat.StateShadowMerge's game mode 0xE, the Shadow's cinematic.
+        var alaron = DbRecordIds.Required(new ItemId(Alaron));
+        triggers.Add(("battle.ended", DbRecordIds.Flag(CombatImporter.GoblinAmbush), null,
+        [
+            new ScriptOp.PartyRestoreStat(RecordId.Decimal(RecordTypes.Stat, Strength)),
+            new ScriptOp.FlagSet(DbRecordIds.Flag(CombatImporter.GoblinAmbushEnded)),
+            new ScriptOp.TrekReturnTo(MapImporter.ChunkId(MapSet.MiscInteriors, 5, 3), CombatImporter.OrianasHut, CombatImporter.OrianasHutHeading),
+            new ScriptOp.PartyHeal(alaron),
+        ]));
+        triggers.Add(("battle.ended", null, [new ScriptOp.CheckOutcome(BattleOutcome.Merged)], [new ScriptOp.CinematicPlay(cinematic(Shadow))]));
+        // dialoug_ref_obj_func (0x80004b0c): as the party camps, with the check flag set, the first script object in the player's chunk,
+        // in its map's order, whose flag A is one of the camp scenes' (Camp_CheckDialougFlags) and holds starts, however far it is.
+        var scenes = tables.CampDialogueFlags.Select(f => DbRecordIds.Flag(f)).ToHashSet();
+        foreach (var chunk in chunks ?? [])
+        {
+            foreach (var scene in chunk.Objects.OfType<ScriptObject>())
+            {
+                if (scene.Enabled is not { } gate || !scenes.Contains(gate.Flag))
+                    continue;
+                triggers.Add(("camp.started", chunk.Id,
+                    [new ScriptOp.CheckFlag(gate.Flag) { Range = gate.Invert ? new ScriptRange(0, 0) : null }],
+                    [new ScriptOp.StartScript(chunk.ObjectId(scene.Index))]));
+            }
+        }
+        if (cheats is not null)
+            triggers.AddRange(Cheats(cheats));
         return [.. triggers.Select((t, i) => new TriggerRecord(RecordId.Decimal(RecordTypes.Trigger, i), t.On, t.Subject, t.If, t.Do))];
+    }
+
+    /// <summary>
+    /// The cheats a trigger carries (<c>Cheats.Check</c>, <c>0x8003E940</c>, and its handlers), each on <c>cheat.entered</c> with the code
+    /// typed, a line of the Cheats string table: <c>!slashing</c> sets 3673 and <c>!darkside</c> 3675, again and again
+    /// (<c>Cheats.Slashing</c> <c>0x8003ED24</c>, <c>Cheats.Darkside</c> <c>0x8003ED48</c>); <c>!cheater</c> gives each member 500,000
+    /// experience and <c>!bingo</c> the party 100,000 gold, each once, by its flag (<c>Cheats.Cheater</c> <c>0x8003EE28</c>, 3693;
+    /// <c>Cheats.Bingo</c> <c>0x8003EFA4</c>, 3694); <c>Keepbusy</c> and <c>Imadoofus</c> each show the line after it, which names the other
+    /// (<c>Cheats.Keepbusy</c> <c>0x8003F030</c>, <c>Cheats.Imadoofus</c> <c>0x8003F094</c>). The toggles, the model swaps and
+    /// <c>!version</c> (lines 0–2, 5–7, 16) aren't ported; <c>!gene</c> and <c>!gotmilk</c> (14, 15) are no codes in 1.0.
+    /// </summary>
+    internal static IEnumerable<(string On, RecordId? Subject, IReadOnlyList<ScriptOp>? If, IReadOnlyList<ScriptOp> Do)> Cheats(IReadOnlyList<string> lines)
+    {
+        var typed = (int line) => new ScriptOp.CheckName(lines[line]);
+        var clear = (int flag) => new ScriptOp.CheckFlag(DbRecordIds.Flag(flag)) { Range = new ScriptRange(0, 0) };
+        var set = (int flag) => new ScriptOp.FlagSet(DbRecordIds.Flag(flag));
+        yield return ("cheat.entered", null, [typed(3)], [set(3673)]);
+        yield return ("cheat.entered", null, [typed(4)], [set(3675)]);
+        yield return ("cheat.entered", null, [typed(8), clear(3693)], [set(3693), new ScriptOp.PartyAddExp(null, 500000)]);
+        yield return ("cheat.entered", null, [typed(9), clear(3694)], [set(3694), new ScriptOp.PartyAddGold(100000)]);
+        yield return ("cheat.entered", null, [typed(10)], [new ScriptOp.MessageShow(lines[11])]);
+        yield return ("cheat.entered", null, [typed(12)], [new ScriptOp.MessageShow(lines[13])]);
     }
 
     /// <summary>Alaron's entity, who gains his True Name.</summary>
     private const ushort Alaron = 0x023F;
+
+    /// <summary>Strength's stat record, which the Goblin Ambush's end gives back.</summary>
+    private const int Strength = 4;
 }

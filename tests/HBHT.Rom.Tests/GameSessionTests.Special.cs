@@ -131,6 +131,41 @@ public sealed partial class GameSessionTests
         Assert.Equal(CombatState.DefeatWait, battle.State);
         Assert.False(leader.IsDead);
         Assert.True(battle.Lines.Locked);
+
+        // Spared, the battle's end is the triggers' on battle.ended about flag 978 (Combat.Exit's branch): his Strength back, flag 47,
+        // Alaron healed, and trek coming back in Oriana's hut, facing her.
+        Assert.Equal(SessionStep.CombatOver, TickUntil(session, SessionStep.CombatOver));
+        Assert.Equal(BattleOutcome.Spared, battle.Outcome);
+        session.EndBattle();
+        Assert.Equal(leader.Stats.RawBase(Stat.Strength), leader.Stats.Current(Stat.Strength));
+        Assert.Equal(leader.MaxHp, leader.Hp);
+        Assert.True(session.Game.Flags.IsSet(RecordId.Decimal(RecordTypes.Flag, 47)));
+        Assert.Equal(GameMode.Trek, session.Mode);
+        Assert.Equal(Ids.Chunk(6, "E03"), session.Trek.Here().Chunk);
+        Assert.Equal(new Vector2(-1, 0), session.Trek.Player.Heading);
+    }
+
+    [Fact]
+    public void ATriggerThatTakesOverAfterAWinWaitsForThePostBattleWindowsToClose()
+    {
+        var (session, host) = Start();
+        var game = session.Game;
+        var roog = RecordId.Decimal(RecordTypes.Cinematic, 2);
+        game.UseTriggers(new Core.Events.Triggers([.. Data.Set.All<TriggerRecord>(RecordTypes.Trigger),
+            new TriggerRecord(RecordId.Decimal(RecordTypes.Trigger, 9000), Core.Events.GameEvents.BattleEnded, null,
+                [new ScriptOp.CheckOutcome(BattleOutcome.Won)], [new ScriptOp.CinematicPlay(roog)])]));
+        var (battle, _, _) = RatBattle(session, host);
+        battle.Rout();
+        battle.EndTurn(battle.Current!);
+        Assert.Equal(SessionStep.CombatOver, TickUntil(session, SessionStep.CombatOver));
+        Assert.Equal(BattleOutcome.Won, battle.Outcome);
+
+        session.EndBattle();
+        Assert.Equal(GameMode.Menu, session.Mode);
+        Assert.Null(session.Cinematic);
+        session.MenuClosed(Core.Ui.PauseExit.Close);
+        Assert.Equal(GameMode.Cinematic, session.Mode);
+        Assert.Equal(roog, session.Cinematic!.Record.Id);
     }
 
     [Fact]

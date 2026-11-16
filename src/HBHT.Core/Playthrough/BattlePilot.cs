@@ -1,3 +1,4 @@
+using HBHT.Plugins.Records;
 using System.Numerics;
 using HBHT.Core.Characters;
 using HBHT.Core.Combat;

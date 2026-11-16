@@ -1,3 +1,4 @@
+using HBHT.Plugins.Records;
 using System.Diagnostics;
 using HBHT.Core.Combat;
 using HBHT.Plugins;

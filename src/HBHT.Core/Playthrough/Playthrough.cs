@@ -814,7 +814,7 @@ public sealed partial class Playthrough
             if (fought.Stalemate)
                 Entry(EntryKind.Stalemate, action, $"the battle against {name} ends", "nobody could end it; won outright");
             // A battle lost is played again from its start, which undoes its deaths: the replay's are the ones that stand.
-            if (fought.Outcome == Combat.BattleOutcome.Lost || fought.Undone)
+            if (fought.Outcome == Plugins.Records.BattleOutcome.Lost || fought.Undone)
                 continue;
             foreach (var dead in fought.Deaths)
                 Entry(EntryKind.Death, action, $"{Name(dead)} lives", $"{Name(dead)} died against {name}");
@@ -840,7 +840,7 @@ public sealed partial class Playthrough
         // A death in a battle still playing as the step ran out is told once it's over, since it may yet be played again.
         var playing = Host.BattlesFought.LastOrDefault() is { Ended: null } now ? now.Deaths : [];
         var died = Model.Members.Where(m => game.Flags.IsSet(m.Value.Died) && !before.Died.Contains(m.Key) && !playing.Contains(m.Key)).Select(m => m.Key)
-            .Union(ended.Where(b => b.Outcome != Combat.BattleOutcome.Lost && !b.Undone).SelectMany(b => b.Deaths)).Distinct();
+            .Union(ended.Where(b => b.Outcome != Plugins.Records.BattleOutcome.Lost && !b.Undone).SelectMany(b => b.Deaths)).Distinct();
         foreach (var dead in died)
             milestones.Add((MilestoneKind.Died, $"{Name(dead)} died"));
         foreach (var entry in _journal.Where(f => game.Flags.IsSet(f) && !before.Journal.Contains(f)).OrderBy(f => f.Key.Length).ThenBy(f => f.Key, StringComparer.Ordinal))
@@ -1126,7 +1126,7 @@ public sealed partial class Playthrough
             battles.Count,
             battles.Count(b => b.LostFirst),
             battles.Count(b => b.Stalemate),
-            battles.Where(b => b.Outcome != Combat.BattleOutcome.Lost && !b.Undone).Sum(b => b.Deaths.Count),
+            battles.Where(b => b.Outcome != Plugins.Records.BattleOutcome.Lost && !b.Undone).Sum(b => b.Deaths.Count),
             Trainings,
             Report.Entries.GroupBy(e => e.Kind.ToString()).OrderBy(g => g.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count()))
         {

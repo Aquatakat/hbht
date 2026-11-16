@@ -206,6 +206,13 @@ public sealed class SystemMenu
     /// <summary>Whether it's the title's menu, which starts a new game or loads one.</summary>
     public bool Title { get; }
 
+    /// <summary>
+    /// Whether a name confirmed in the name entry is a cheat code, having carried it out, its text, if any, to the message given
+    /// (<c>Cheats.Check</c>, <c>0x8003E940</c>, from <c>InputMenu.OnA</c> and <c>OnStart</c>): a code isn't taken as the name, which
+    /// is put back as it was, and the entry stays open. None takes every name.
+    /// </summary>
+    public Func<string, Action<string>, bool>? Cheat { get; init; }
+
     /// <summary>The colours its pages are drawn in.</summary>
     public SystemStyle Style { get; }
 
@@ -417,6 +424,12 @@ public sealed class SystemMenu
     {
         if (Rename is not { Closed: true } rename)
             return;
+        // Cheats.Check: a code puts the name back (strcpy of the one the entry opened on), and the entry goes on, on OK.
+        if (rename.Chosen is { } typed && Cheat?.Invoke(typed, Overlay.Say) == true)
+        {
+            Rename = new NameEntry(rename.Was);
+            return;
+        }
         if (Title)
         {
             // The title's New Game: OK starts the game with the name (IntroMenu.Confirm, 0x80043cfc, state 6), and B or the cancel key
@@ -443,7 +456,11 @@ public sealed class SystemMenu
     /// <summary>Types a character into the name entry (<see cref="NameEntry.Type"/>). False with no entry up, or a character it has no key for.</summary>
     public bool TypeName(char c)
     {
-        if (Rename is not { } entry || Ended is not null || !entry.Type(c))
+        if (Rename is null || Ended is not null)
+            return false;
+        if (Overlay.Message is not null)
+            return true;
+        if (!Rename.Type(c))
             return false;
         Settle();
         return true;
@@ -462,6 +479,11 @@ public sealed class SystemMenu
     {
         if (Rename is not { } entry || Ended is not null)
             return false;
+        if (Overlay.Message is not null)
+        {
+            Overlay.Dismiss();
+            return true;
+        }
         act(entry);
         Settle();
         return true;
@@ -668,13 +690,22 @@ public sealed class SystemMenu
     {
         public SystemPage Kind => SystemPage.Rename;
 
-        public void MoveCursor(int by) => menu.Rename!.Move(0, by);
+        public void MoveCursor(int by)
+        {
+            if (menu.Overlay.Message is null)
+                menu.Rename!.Move(0, by);
+        }
 
-        public void Sideways(int by) => menu.Rename!.Move(by, 0);
+        public void Sideways(int by)
+        {
+            if (menu.Overlay.Message is null)
+                menu.Rename!.Move(by, 0);
+        }
 
         public PauseExit? Accept()
         {
-            if (menu.Ended is not null)
+            // A cheat's message takes the press first (TextPopup, the newest widget).
+            if (menu.Ended is not null || menu.Overlay.Dismiss())
                 return null;
             menu.Rename!.Accept();
             menu.CloseRename();
@@ -683,7 +714,7 @@ public sealed class SystemMenu
 
         public bool Back()
         {
-            if (menu.Ended is not null)
+            if (menu.Ended is not null || menu.Overlay.Dismiss())
                 return true;
             menu.Rename!.Back();
             menu.CloseRename();

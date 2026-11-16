@@ -103,8 +103,11 @@ public sealed class ScriptWays
         return new ScriptWaysResult(script.Id, Merge([.. ways.Values]), truncated, runs);
     }
 
-    /// <summary>The events a game's start fires, as a way of their own (a new game's opening).</summary>
-    public IReadOnlyList<ScriptWay> Event(string name, RecordId? subject)
+    /// <summary>
+    /// An event's triggers, as ways of their own: a new game's opening, or what a battle's end does as it ended so
+    /// (<paramref name="outcome"/>).
+    /// </summary>
+    public IReadOnlyList<ScriptWay> Event(string name, RecordId? subject, BattleOutcome outcome = BattleOutcome.None)
     {
         var stack = new Stack<List<int>>();
         stack.Push([]);
@@ -113,7 +116,7 @@ public sealed class ScriptWays
         {
             var prefix = stack.Pop();
             var run = new Run(this, null, prefix, []);
-            run.Fire(name, subject);
+            run.Fire(name, subject, outcome);
             var way = run.Finish(ScriptEndKind.Ended, null, [], null);
             foreach (var (depth, options) in run.NewPoints)
             {
@@ -367,7 +370,7 @@ public sealed class ScriptWays
         private string Name(RecordId? id) => id is { } r ? owner._plugins.PeekString(r, "name") ?? r.ToString() : "?";
 
         /// <summary>Fires an event's triggers as the session does, their conditions branching as a script's do.</summary>
-        public void Fire(string name, RecordId? subject)
+        public void Fire(string name, RecordId? subject, BattleOutcome outcome = BattleOutcome.None)
         {
             foreach (var trigger in owner._triggers.On(name))
             {
@@ -375,7 +378,7 @@ public sealed class ScriptWays
                     return;
                 if (trigger.Subject is { } about && about != subject)
                     continue;
-                if (trigger.If is { } conditions && !conditions.All(c => c is ScriptOp.Check check && TriggerHolds(check, subject)))
+                if (trigger.If is { } conditions && !conditions.All(c => c is ScriptOp.Check check && TriggerHolds(check, subject, outcome)))
                     continue;
                 foreach (var op in trigger.Do)
                 {
@@ -412,10 +415,12 @@ public sealed class ScriptWays
             }
         }
 
-        private bool TriggerHolds(ScriptOp.Check check, RecordId? subject)
+        private bool TriggerHolds(ScriptOp.Check check, RecordId? subject, BattleOutcome outcome)
         {
             if (check is ScriptOp.CheckSubjectKind kind)
                 return subject is { } id && owner._plugins.TryGet<ItemRecord>(id) is { } item && item.Kind == kind.Kind;
+            if (check is ScriptOp.CheckOutcome ended)
+                return outcome != BattleOutcome.None && ended.Outcome == outcome;
             var range = check.Range ?? new ScriptRange(1, 1);
             var value = Answer(check, Breaks([range]));
             return range.Holds(value);

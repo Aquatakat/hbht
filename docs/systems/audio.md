@@ -117,4 +117,4 @@ Everything that asks for sounds goes through `ISoundOutput` (`AudioKeys`, `MapSo
 
 What makes a sound that the port doesn't do yet, each waiting for what plays it:
 
-- **Cheat codes:** 0x0718 accepted, 0x0721 rejected. The cheats aren't ported.
+- **Cheat codes:** 0x0718 accepted, 0x0721 rejected, at the Options' Rename ([events](events.md#cheats)).

@@ -151,7 +151,7 @@ public sealed class GameSession
         _savesFolder = savesFolder ?? DataPaths.Saves;
         Trek = new TrekLoop(game, new Relay(this, host), zone, player, camera);
         zone.Sky.Warn = host.Warn;
-        Menu = new PauseMenu(game, _playerSettings, _savesFolder, Where, _menuHost, Stick, FireInPlace);
+        Menu = new PauseMenu(game, _playerSettings, _savesFolder, Where, _menuHost, Stick, FireInPlace, EnterCheat);
         _settings = playing ?? SessionSettings.Original;
         Apply();
     }
@@ -604,7 +604,7 @@ public sealed class GameSession
         _trekZones = false;
         Title = new TitleScreen(Game,
             () => new SystemMenu(Game.Plugins, _playerSettings, Game.Party, _savesFolder, listSaves, Game.Flags.Get, screen: () => _menuHost.Screen,
-                title: true),
+                title: true) { Cheat = (name, _) => Triggers.IsCode(name) },
             sound => _menuHost.Cue(new MenuSoundCue(sound)), cards, skippable, place);
         Send(new Transition.ShowTitle(Title));
     }
@@ -896,12 +896,13 @@ public sealed class GameSession
     }
 
     /// <summary>
-    /// The battle is over (<c>Combat.Exit</c>, <c>0x80023060</c>): its music is cut, its arena goes, what it put on the party comes off and the dead
-    /// leave it (<see cref="Combat.Battle.Leave"/>), and a battle with an end of its own moves where trek starts again
-    /// (<see cref="EncounterEnd"/>). Then as it ended: won, the post-battle windows (<see cref="Transition.PostBattle"/>), trek
-    /// coming back once they close; lost, the game over (<see cref="PlayGameOver"/>); merged with the Shadow, its cinematic, after which
-    /// trek comes back where the battle began (<see cref="CinematicEnded"/>); otherwise trek starts again
-    /// (<see cref="TrekLoop.Resume"/>), fading in where the battle began, or having fled, at the farthest breadcrumb.
+    /// The battle is over (<c>Combat.Exit</c>, <c>0x80023060</c>): its music is cut and its arena goes, the triggers on
+    /// <see cref="GameEvents.BattleEnded"/> go off (the Goblin Ambush's end, the Shadow's cinematic after a merge), what it put on the
+    /// party comes off and the dead leave it (<see cref="Combat.Battle.Leave"/>). Then as it ended: won, the post-battle windows
+    /// (<see cref="Transition.PostBattle"/>), after which what a trigger took over with plays, or trek comes back; otherwise what a
+    /// trigger took over with plays at once; lost, the game over (<see cref="PlayGameOver"/>); else trek starts again
+    /// (<see cref="TrekLoop.Resume"/>), fading in where the battle began, where a trigger said (<see cref="ScriptOp.TrekReturnTo"/>), or
+    /// having fled, at the farthest breadcrumb.
     /// </summary>
     public void EndBattle()
     {
@@ -915,30 +916,34 @@ public sealed class GameSession
         Arena.End();
         Arena = null;
         Send(new Transition.EndBattle(battle));
+        // Combat.Exit's branch for the Goblin Ambush comes before the effects come off, and the triggers carry it.
+        var takeover = Triggers.Fire(Game, GameEvents.BattleEnded, battle.Setup.EncounterFlag, _host.Warn, _host,
+            outcome: _battleEnd, returnTo: r => Trek.Keep(r.Place, r.Position, r.Heading));
         battle.Leave();
-        if (battle.Rule?.End is { } end)
-            Trek.Keep(end.Place, end.Position, end.Heading);
-        switch (_battleEnd)
+        if (_battleEnd == BattleOutcome.Won && battle.Spoils is { } spoils)
         {
-            case BattleOutcome.Won when battle.Spoils is { } spoils:
-                // The windows are silent but for their own sounds: the map's went with the arena, nothing streams trek's again
-                // under them (StreamsTrek), and the rain loop, which the port carries on, is hushed till trek steps it again.
-                Zone.WeatherSounds.Hush();
-                PostBattle = spoils;
-                Send(new Transition.PostBattle(spoils));
-                return;
-            case BattleOutcome.Lost:
-                PlayGameOver();
-                return;
-            // Combat.StateShadowMerge returns game mode 0xE: the Shadow's cinematic, once the battle has gone, then trek where it began.
-            case BattleOutcome.Merged when Game.Plugins.Singleton<CombatRecord>().Shadow is { } shadow
-                && Game.Plugins.TryGet<CinematicRecord>(shadow.Cinematic) is { } cinematic:
-                PlayCinematic(cinematic, fromTheatre: false);
-                return;
+            // The windows are silent but for their own sounds: the map's went with the arena, nothing streams trek's again
+            // under them (StreamsTrek), and the rain loop, which the port carries on, is hushed till trek steps it again.
+            Zone.WeatherSounds.Hush();
+            PostBattle = spoils;
+            _afterWindows = takeover;
+            Send(new Transition.PostBattle(spoils));
+            return;
+        }
+        // Combat.StateShadowMerge returns game mode 0xE: the Shadow's cinematic, once the battle has gone, then trek where it began.
+        if (takeover is not null && TakeOver(takeover, GameEvents.BattleEnded))
+            return;
+        if (_battleEnd == BattleOutcome.Lost)
+        {
+            PlayGameOver();
+            return;
         }
         Trek.Resume(fled: _battleEnd == BattleOutcome.Fled);
         Send(new Transition.ResumeTrek());
     }
+
+    /// <summary>What a trigger on <see cref="GameEvents.BattleEnded"/> took over with after a win, which plays once its windows close.</summary>
+    private ScriptOp? _afterWindows;
 
     /// <summary>
     /// The game over (<c>Combat.StartGameOverScript</c>, <c>0x8001F860</c>, then mode <c>0xC</c>): its script plays as a cut-scene,
@@ -1015,8 +1020,15 @@ public sealed class GameSession
             Trek.Regate();
         if (PostBattle is not null)
         {
-            // The loot window closes to trek (PauseMenu.CloseToTrek): built again where the battle began, fading in.
+            // The loot window closes to trek (PauseMenu.CloseToTrek): built again where the battle began, fading in, unless a trigger on
+            // the battle's end took over.
             PostBattle = null;
+            if (_afterWindows is { } after)
+            {
+                _afterWindows = null;
+                if (TakeOver(after, GameEvents.BattleEnded))
+                    return;
+            }
             Trek.Resume();
             Send(new Transition.ResumeTrek());
             return;
@@ -1233,10 +1245,17 @@ public sealed class GameSession
     /// True if one did, so what would come next at the event's place, trek coming back, doesn't. Trek's world may have gone,
     /// as under a cut-scene; what takes over builds it again after.
     /// </summary>
-    private bool Fire(string name, RecordId? subject)
+    private bool Fire(string name, RecordId? subject) =>
+        Triggers.Fire(Game, name, subject, _host.Warn, _host,
+            returnTo: GameEvents.ReturnToTrek.Contains(name) ? r => Trek.Keep(r.Place, r.Position, r.Heading) : null) is { } effect
+        && TakeOver(effect, name);
+
+    /// <summary>
+    /// Carries out an op a trigger on <paramref name="name"/> took over with (<see cref="Triggers.TakesOver"/>). False if it can't be,
+    /// having said so, so what comes next at the event's place does.
+    /// </summary>
+    private bool TakeOver(ScriptOp effect, string name)
     {
-        if (Triggers.Fire(Game, name, subject, _host.Warn, _host) is not { } effect)
-            return false;
         switch (effect)
         {
             case ScriptOp.CinematicPlay { Cinematic: var id } when Game.Plugins.TryGet<CinematicRecord>(id) is { } cinematic:
@@ -1254,6 +1273,26 @@ public sealed class GameSession
         _host.Warn($"A trigger on {name} asks for {effect}, which no plugin has.");
         return false;
     }
+
+    /// <summary>
+    /// A name confirmed in the Options' Rename (<c>Cheats.Check</c>, <c>0x8003E940</c>): a cheat code, which a trigger on
+    /// <see cref="GameEvents.CheatEntered"/> checks for, fires it, and plays the accepted sound if a trigger went off, the rejected if none
+    /// did (<c>Audio.PlaySound</c> with a lifetime of 0xB4), as the pause menu is up. Whether it was a code, so the name isn't taken.
+    /// At the title's name entry a code isn't taken either, but nothing runs and no sound plays, as 1.0 runs the codes only while the
+    /// pause menu exists (<c>PauseMenu.Widget</c>, <c>0x800D9558</c>).
+    /// </summary>
+    private bool EnterCheat(string name, Action<string> show)
+    {
+        if (!Triggers.IsCode(name))
+            return false;
+        var sounds = Game.Sounds.Menu;
+        var accepted = Triggers.Cheat(Game, name, _host.Warn, show);
+        _menuHost.Cue(new MenuSoundCue(new Audio.OneShot(accepted ? sounds.CheatAccepted : sounds.CheatRejected, CheatSoundTicks)));
+        return true;
+    }
+
+    /// <summary>The cheats' sounds' lifetime (<c>Cheats.Check</c>'s <c>Audio.PlaySound</c>, 0xB4).</summary>
+    private const int CheatSoundTicks = 0xB4;
 
     /// <summary>
     /// Fires an event where nothing can take over (<see cref="GameEvents.InPlace"/>), as the pause menu's windows and trek's

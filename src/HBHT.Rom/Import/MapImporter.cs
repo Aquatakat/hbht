@@ -25,6 +25,7 @@ internal static class MapImporter
         var records = BuildChunks(ctx.Archive, chunks, cells, maps.ToDictionary(m => m.Key, m => m.Value.Objects), [.. ctx.Db.Loot.Select(l => l.Id)],
             maps.ToDictionary(m => m.Key, m => Grid(m.Value)), maps.ToDictionary(m => m.Key, m => m.Value.DrawnNeighbours),
             CombatImporter.BattleRules(ctx.Engine), ctx.Scripts);
+        ctx.ChunkRecords = records;
         foreach (var chunk in records)
             ctx.WriteRecords($"chunks/{chunk.Id.Key}.json", chunk);
         foreach (var (index, map) in maps)

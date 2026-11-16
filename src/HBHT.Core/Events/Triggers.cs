@@ -1,3 +1,4 @@
+using HBHT.Core.Characters;
 using HBHT.Core.Scripts;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -38,11 +39,35 @@ public static class GameEvents
     /// </summary>
     public const string JournalAdded = "journal.added";
 
+    /// <summary>
+    /// A battle is over, its arena gone (<c>Combat.Exit</c>, <c>0x80023060</c>), before what follows it: the post-battle windows, the game
+    /// over, trek. About the battle's encounter flag (<see cref="Combat.BattleSetup.EncounterFlag"/>), as the original keys a battle's own
+    /// rules, or nothing; <see cref="ScriptOp.CheckOutcome"/> asks how it ended. What takes over after a win waits for its windows to close.
+    /// </summary>
+    public const string BattleEnded = "battle.ended";
+
+    /// <summary>
+    /// The party camps, unambushed and healed (<c>dialoug_ref_obj_func</c>, <c>0x80004b0c</c>), with the camping record's check flag set,
+    /// which the camp scenes' flags read. About the chunk the player stands in. The one op that can take over is <c>script.start</c>,
+    /// which trek fades into; with none, the Campsite's script plays.
+    /// </summary>
+    public const string CampStarted = "camp.started";
+
+    /// <summary>
+    /// A cheat code is typed as Alaron's name in the game's name entry, the Options' Rename (<c>Cheats.Check</c>, <c>0x8003E940</c>): a name
+    /// some trigger on it checks for (<see cref="ScriptOp.CheckName"/>), which isn't taken as the name. About nothing. Fired in the
+    /// menu, where nothing can take over; at the title's name entry the game hasn't begun, and it isn't fired.
+    /// </summary>
+    public const string CheatEntered = "cheat.entered";
+
     /// <summary>Every event the core fires.</summary>
-    public static IReadOnlyList<string> All { get; } = [GameStarted, ScriptEnded, CinematicEnded, SpellTrained, ItemGained, JournalAdded];
+    public static IReadOnlyList<string> All { get; } = [GameStarted, ScriptEnded, CinematicEnded, BattleEnded, CampStarted, CheatEntered, SpellTrained, ItemGained, JournalAdded];
+
+    /// <summary>The events after which trek comes back, its world built again, so a trigger can say where (<see cref="ScriptOp.TrekReturnTo"/>).</summary>
+    public static IReadOnlyList<string> ReturnToTrek { get; } = [ScriptEnded, CinematicEnded, BattleEnded];
 
     /// <summary>The events fired where nothing can take over from what's showing: a window's, and trek's notice.</summary>
-    public static IReadOnlyList<string> InPlace { get; } = [SpellTrained, ItemGained, JournalAdded];
+    public static IReadOnlyList<string> InPlace { get; } = [SpellTrained, ItemGained, JournalAdded, CheatEntered];
 }
 
 /// <summary>
@@ -91,6 +116,10 @@ public sealed class Triggers
                     _problems.Add($"{trigger.Id} has {op.Name}, which a trigger can't run: it needs a stage, an actor or a running script.");
                 else if (TakesOver(op) && GameEvents.InPlace.Contains(trigger.On))
                     _problems.Add($"{trigger.Id} has {op.Name} on {trigger.On}, where nothing can take over, so it's passed over.");
+                else if (TakesOver(op) && op is not ScriptOp.StartScript && trigger.On == GameEvents.CampStarted)
+                    _problems.Add($"{trigger.Id} has {op.Name} on {trigger.On}, where only script.start can take over, so it's passed over.");
+                else if (op is ScriptOp.TrekReturnTo && !GameEvents.ReturnToTrek.Contains(trigger.On))
+                    _problems.Add($"{trigger.Id} has {op.Name} on {trigger.On}, after which trek doesn't come back, so it's passed over.");
             }
         }
         _byEvent = all.ToLookup(t => t.On);
@@ -109,31 +138,51 @@ public sealed class Triggers
     /// <param name="warn">Where an op that can't be carried out says so.</param>
     /// <param name="host">Where the ops' sounds go, as a script's do: the gold's and the experience's. None plays nothing.</param>
     /// <param name="show">Where a <c>message.show</c>'s text goes. None shows nothing, and says so.</param>
+    /// <param name="outcome">How the battle ended, on <see cref="GameEvents.BattleEnded"/>, for <see cref="ScriptOp.CheckOutcome"/>.</param>
+    /// <param name="returnTo">Where a <c>trek.returnTo</c> goes, where trek comes back after the event. None passes over it, and says so.</param>
     public ScriptOp? Fire(GameState game, string name, RecordId? subject, Action<string> warn, IScriptHost? host = null,
-        Action<string>? show = null)
+        Action<string>? show = null, BattleOutcome outcome = BattleOutcome.None, Action<ScriptOp.TrekReturnTo>? returnTo = null) =>
+        Run(game, name, subject, null, warn, host, show, outcome, returnTo).TakeOver;
+
+    /// <summary>Whether a name typed into the name entry is a cheat code: a trigger on <see cref="GameEvents.CheatEntered"/> checks for it.</summary>
+    public bool IsCode(string name) =>
+        _byEvent[GameEvents.CheatEntered].Any(t => t.If?.OfType<ScriptOp.CheckName>().Any(c => c.Text == name) == true);
+
+    /// <summary>
+    /// Fires <see cref="GameEvents.CheatEntered"/> about the code typed: whether any trigger went off, so it was accepted
+    /// (<c>Cheats.Check</c>'s handler returning 1), or none did, as <c>!cheater</c> a second time, and it was rejected. Its ops play
+    /// no sounds of their own; a <c>message.show</c>'s text goes to <paramref name="show"/>.
+    /// </summary>
+    public bool Cheat(GameState game, string code, Action<string> warn, Action<string> show) =>
+        Run(game, GameEvents.CheatEntered, null, code, warn, null, show, BattleOutcome.None, null).WentOff > 0;
+
+    private (ScriptOp? TakeOver, int WentOff) Run(GameState game, string name, RecordId? subject, string? text, Action<string> warn,
+        IScriptHost? host, Action<string>? show, BattleOutcome outcome, Action<ScriptOp.TrekReturnTo>? returnTo)
     {
         // Skill checks roll from the world stream as a script's do, and honour the random flag, but none is kept.
-        var ops = new ScriptOps(game.Flags, game, game.Random.World, game.StateFlagsRecord.RandomSkillChecks, host);
+        var ops = new ScriptOps(game.Flags, game, game.Random.World, game.StateFlagsRecord.RandomSkillChecks, host) { WholeAmounts = true };
         var inPlace = GameEvents.InPlace.Contains(name);
+        var wentOff = 0;
         foreach (var trigger in _byEvent[name])
         {
             if (trigger.Subject is { } about && about != subject)
                 continue;
-            if (trigger.If is { } conditions && !conditions.All(c => Holds(game, ops, subject, c)))
+            if (trigger.If is { } conditions && !conditions.All(c => Holds(game, ops, subject, outcome, text, c)))
                 continue;
+            wentOff++;
             foreach (var op in trigger.Do)
             {
                 if (TakesOver(op))
                 {
                     if (!inPlace)
-                        return op;
+                        return (op, wentOff);
                     warn($"{trigger.Id}: {op.Name} can't take over on {name}, and is passed over.");
                     continue;
                 }
-                Apply(game, ops, trigger, op, warn, show);
+                Apply(game, ops, trigger, op, warn, show, returnTo);
             }
         }
-        return null;
+        return (null, wentOff);
     }
 
     /// <summary>
@@ -149,10 +198,10 @@ public sealed class Triggers
 
     /// <summary>
     /// Evaluates a condition as a script's If or Case does (<see cref="ScriptOps.Condition"/>): it holds when the value is in
-    /// its range, or exactly 1. A check of what the event is about looks at <paramref name="subject"/>. Anything but a check
-    /// never holds.
+    /// its range, or exactly 1. A check of what the event is about looks at <paramref name="subject"/>, and a battle's outcome at
+    /// <paramref name="outcome"/>. Anything but a check never holds.
     /// </summary>
-    private static bool Holds(GameState game, ScriptOps ops, RecordId? subject, ScriptOp condition)
+    private static bool Holds(GameState game, ScriptOps ops, RecordId? subject, BattleOutcome outcome, string? text, ScriptOp condition)
     {
         if (condition is not ScriptOp.Check check)
             return false;
@@ -160,6 +209,8 @@ public sealed class Triggers
         {
             ScriptOp.CheckSubjectKind kind =>
                 subject is { } id && game.Plugins.TryGet<ItemRecord>(id) is { } item && item.Kind == kind.Kind ? 1 : 0,
+            ScriptOp.CheckOutcome ended => outcome != BattleOutcome.None && ended.Outcome == outcome ? 1 : 0,
+            ScriptOp.CheckName typed => text is not null && typed.Text == text ? 1 : 0,
             _ => ops.Condition(check),
         };
         return check.Range is { } range ? range.Holds(value) : value == 1;
@@ -167,18 +218,41 @@ public sealed class Triggers
 
     /// <summary>
     /// Does an op on the game's state: one a node's effect runs (<see cref="ScriptOps.Effect"/>), or a True Name, which the
-    /// member's sheet keeps and a save with it, or a message, shown where the event was fired.
+    /// member's sheet keeps and a save with it, a member's heal or stat put back, or a message, shown where the event was fired, or
+    /// where trek comes back, handed to <paramref name="returnTo"/>.
     /// </summary>
-    private static void Apply(GameState game, ScriptOps ops, TriggerRecord trigger, ScriptOp op, Action<string> warn, Action<string>? show)
+    private static void Apply(GameState game, ScriptOps ops, TriggerRecord trigger, ScriptOp op, Action<string> warn, Action<string>? show,
+        Action<ScriptOp.TrekReturnTo>? returnTo)
     {
         switch (op)
         {
+            case ScriptOp.PartyAddExp { Member: null } each:
+                // Each member, as !cheater gives it (Cheats.Cheater, 0x8003EE28, Character.AddExp on each slot).
+                foreach (var member in game.Party.Members.ToList())
+                    ops.Effect(each with { Member = member.Entity });
+                break;
             case var _ when ScriptOps.ChangesState(op):
                 ops.Effect(op);
                 break;
             case ScriptOp.PartyLearnTrueName name:
                 if (game.Party.Get(name.Member) is { } character)
                     character.TrueName = true;
+                break;
+            case ScriptOp.PartyHeal heal:
+                if (game.Party.Get(heal.Member) is { } healed)
+                    healed.Heal(healed.MaxHp - healed.Hp);
+                break;
+            case ScriptOp.PartyRestoreStat restore:
+                if (StatId.TryFromRecord(restore.Stat) is not { } stat)
+                    warn($"{trigger.Id}: party.restoreStat names {restore.Stat}, which isn't a stat the core plays.");
+                else if ((restore.Member is { } member ? game.Party.Get(member) : game.Party.Slots[0]) is { } restored)
+                    restored.Stats.ChangeCurrent(stat, restored.Stats.RawBase(stat) - restored.Stats.Current(stat));
+                break;
+            case ScriptOp.TrekReturnTo place:
+                if (returnTo is not null)
+                    returnTo(place);
+                else
+                    warn($"{trigger.Id}: trek.returnTo on {trigger.On}, after which trek doesn't come back, is passed over.");
                 break;
             case ScriptOp.MessageShow message:
                 if (show is not null)

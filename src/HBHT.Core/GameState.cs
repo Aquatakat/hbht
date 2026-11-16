@@ -49,6 +49,9 @@ public sealed class GameState : IScriptWorld
 
     private Events.Triggers? _triggers;
 
+    /// <summary>Plays these triggers in place of the plugins', for a test of a mod's (read before a session first fires one).</summary>
+    internal void UseTriggers(Events.Triggers triggers) => _triggers = triggers;
+
     public CharacterRules Rules { get; }
 
     public ItemCatalog Items { get; }

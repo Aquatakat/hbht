@@ -128,7 +128,6 @@ public sealed class ChunkImportTests(Na10Import fixture)
         var npcs = Data.Of<NpcObject>().Where(n => n.Object.BattleRules is not null).Select(n => n.Id.Key).Order(StringComparer.Ordinal);
         Assert.Equal(["0/E23/2", "0/H08/13", "0/H08/8", "0/I08/26"], npcs);
         Assert.Equal(Data.Set.Get<ScriptRecord>(Ids.Script(0x0365)).BattleRules, Assert.IsType<NpcObject>(Data.Objects[Ids.MapObject(0, "H08", 8)]).BattleRules);
-        Assert.Equal(Ids.Chunk(6, "E03"), Data.Set.Get<ScriptRecord>(Ids.Script(0x0365)).BattleRules!.End!.Place);
         Assert.Equal(new BattleRules(Flee: true), Assert.IsType<NpcObject>(Data.Objects[Ids.MapObject(0, "E23", 2)]).BattleRules);
         Assert.DoesNotContain(Data.Of<EncounterObject>(), e => e.Object.BattleRules is not null);
     }

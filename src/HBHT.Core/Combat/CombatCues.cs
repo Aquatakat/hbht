@@ -1,3 +1,5 @@
+using HBHT.Plugins.Records;
+
 namespace HBHT.Core.Combat;
 
 /// <summary>

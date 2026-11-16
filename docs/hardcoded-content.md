@@ -3,8 +3,8 @@
 The content the port's code still holds that should come out into the plugins, so a mod can change it without changing code: where the port has it, where 1.0 does, and what it needs to come out, by [ADR 0008](adr/0008-content-logic-layers.md)'s layers. What the importer already carries from 1.0's code, its tables and the switches and literals it holds as facts, is [code tables](formats/code-tables.md).
 
 - **1:** a record, or a field on an existing one.
-- **2:** a trigger on an event the core fires (`game.started`, `script.ended`, `cinematic.ended`, `spell.trained`, `item.gained`, `journal.added`).
-- **2+:** an event or flag that has to be designed first ([events](systems/events.md#what-else-could-move-onto-triggers)).
+- **2:** a trigger on an event the core fires (`game.started`, `script.ended`, `cinematic.ended`, `battle.ended`, `camp.started`, `cheat.entered`, `spell.trained`, `item.gained`, `journal.added`).
+- **2+:** an event or flag that has to be designed first. Every event the log named is fired now ([events](systems/events.md)); what stays off triggers, and why, is [there](systems/events.md#what-stays-off-triggers).
 - **3:** an engine feature configured by fields, which needs designing.
 - **4:** Lua, waiting for the script host.
 
@@ -149,9 +149,9 @@ ADR 0008 names six behaviours as bespoke. Brenna's Ranger check is the camp ambu
 | Each blow on Alaron deals 1; the second drops his Strength to 0 and plays his fall, so the battle is lost with him alive | `keelOver` (Alaron, 2 hits) | `Combatant.ShadowFightTrick` `0x80065DCC`, `Combat.ApplyHit` `0x80021930` |
 | No game over: the "PlotPoison" line, locked to Alaron, the fade, the flag, the clock at 6:00 the next day | `nonLethal`, `speaker` | `TurnOrder.Defeat`, `Combat.StateDefeatWait`, `Combat.StateDefeat` |
 | No victory line; boss flags and loot still come | `quietVictory` | `TurnOrder.Victory` |
-| However it ends: the leader's Strength back, Alaron healed, flag 47, the party in Oriana's hut (MiscInteriors E03) at (5.9, 0.5, 3.0) | `end` (`EncounterEnd`) | `Combat.Exit` |
+| However it ends: the leader's Strength back, Alaron healed, flag 47, the party in Oriana's hut (MiscInteriors E03) at (5.9, 0.5, 3.0) | a trigger on `battle.ended` about 978 ([events](systems/events.md#the-base-plugins)) | `Combat.Exit` |
 
-Still in code: the wake at 6:00 the next day (`GameState.WakeNextMorning`), the 120 frames the field holds (`Battle.SparedFrames`, `StateDefeatWait` `0x80022998`) and the line (`Battle.SparedLine`, `0x74`). Layer 1: fields of `BattleRules` and `EncounterEnd`.
+Still in code: the wake at 6:00 the next day (`GameState.WakeNextMorning`), the 120 frames the field holds (`Battle.SparedFrames`, `StateDefeatWait` `0x80022998`) and the line (`Battle.SparedLine`, `0x74`). Layer 1: fields of `BattleRules`.
 
 **The Shadow** (entity `0x0226`) is the combat record's `shadow` (`ShadowRule`), with the Horn of Kynon as its item:
 
@@ -162,7 +162,7 @@ Still in code: the wake at 6:00 the next day (`GameState.WakeNextMorning`), the 
 | Its aura: at each round's end, 10 − distance to each within 10 not of chaos, squared without the item | `radius` (10) | `Combat.ShadowAura` `0x80023AD0` |
 | Slowing within 10, the vortex line; the AI's paths cut at 10 | `radius` | `Combat.NearShadow` `0x80023F34`, `EnemyAI.ShadowSmoothPath` |
 | Without the item, the aura works at four round ends and it goes at the fifth, nothing won | `vanishRounds` (4) | `Combat.ShadowAura`, `Combat.ShadowDissipates`, states 29 and 30 |
-| Merging when it touches Alaron: with the item Alaron merges and its cinematic plays; without, it vanishes; with the item it has base Dexterity 30 and walks at him | `item`, `merges`, `mergeReach` (0.5), `dexterity` (30), `cinematic` | `Combat.CheckShadowMerge`, `Combatant.Init`, `EnemyAI.RunStyle` |
+| Merging when it touches Alaron: with the item Alaron merges and its cinematic plays; without, it vanishes; with the item it has base Dexterity 30 and walks at him | `item`, `merges`, `mergeReach` (0.5), `dexterity` (30); the cinematic a trigger on `battle.ended` with `check.outcome` `Merged` | `Combat.CheckShadowMerge`, `Combatant.Init`, `EnemyAI.RunStyle` |
 | The merge's boost, then flag 566 | `boost` (`ShadowBoost`) | `Combat.MergeShadow` `0x800675C0` |
 
 Still in code: who's spared the aura (category chaos, `Battle.ShadowAura`), and that healing and Teleportation are barred while it's in the battle (`Battle.HealingBarred`, `TeleportBarred`: potions heal nothing, the Healer is refused with Common line 437; `Entity.HealPercent` `0x800715DC`). Layer 1, fields of `ShadowRule`; or 3, a presence in a battle barring effect types, if mods want others.
@@ -226,31 +226,16 @@ One shape runs through them all: the best member (or the living pooled) rolls a 
 | A trapped container's fires, burst and lights: counts, lives, sizes, colours, the lights' radii ([map objects](systems/map-objects.md#containers)) | `Explosion`, `DynamicLights.FireLight`, `BurstLight` | `Containers.Explode` `0x8000ffe4`, `Explosion.Fire` `0x800174f8`, `Explosion.Burst` `0x80016c00` | 1: on `aidyn:explosion/0`, which holds only the texture |
 | The rest of the look: rain's spread, heights and splashes beyond the weather record, the sky's colour constants and fog start | `WeatherParticles`, `SkyColors`, `SkyState.ChangeTicks` | `ProcessWeather`, `Sky::SetColors` `0x8001cee0` | 3, if mods want another look. Low |
 
-## Events still in code
-
-Each is *on event, if, do*, but its event isn't fired yet ([events](systems/events.md#what-else-could-move-onto-triggers)): layer 2+.
-
-- **`camp.started`:** the camp scenes and the Campsite's script (`TrekLoop.Camp`), on the camping record.
-- **`battle.ended`** with its outcome: the Shadow's cinematic after a merge and the Goblin Ambush's end (`GameSession.EndBattle`), on the combat record.
-- **A conversation's end:** its shop, training or battle (`Transition.AfterScript`).
-- **`cheat.entered`:** the [cheats](#cheats).
-
 ## Cheats
 
-Not ported (`NameEntry`). In 1.0, cheats are typed as Alaron's name, in the title's name entry or Options' Rename (`Cheats::Check`), lowercased first, and take effect only while the pause menu exists, which keeps the XP and gold cheats from crashing the title. The codes are the `Cheats` string table; which runs which effect is code (`CheatCodes.cpp`). Their sounds are on `aidyn:sounds/0`.
+Typed as Alaron's name in the Options' Rename, the ones that set a flag, give experience or gold, or say something are the base plugin's triggers on `cheat.entered` ([events](systems/events.md#cheats)); the rest aren't ported, so the name entry takes them as names, where 1.0 puts the name back.
 
 | Code | Effect | Needs |
 | --- | --- | --- |
-| `!balloon`, `!bigw` | Toggle drawing heads, or weapons, at double size | 3: render options |
-| `!flea` | Toggles a quarter-size Alaron who jumps with A | 3: a player option |
-| `!slashing` | Sets 3673, which shows the Hockey Stick and its container in Gwernia Castle E03 | 2+: set a flag |
-| `!darkside` | Sets 3675, which shows the Lightreaver and its container in Oriana's hut (MiscInteriors E03) | 2+: set a flag |
-| `!crawdaddy`, `!fatboy`, `!tweety` | The player's model becomes the chaos trooper, ogre or gryphon, or Alaron again if it already is | 3: the player's model |
-| `!cheater` | Once (flag 3693): 500,000 XP to each member | 2+: add XP |
-| `!bingo` | Once (flag 3694): 100,000 gold | 2+: add gold |
-| `Keepbusy`, `Imadoofus` | Each says to enter the other | 2+: `message.show` on `cheat.entered`, once the name entry can show one |
-| `!version` | Shows the version, compile time and code size, and turns on the coordinate display | 3: a debug option |
-| `!gene`, `!gotmilk` | Strings with no effect | none |
+| `!balloon`, `!bigw` | Toggle drawing heads, or weapons, at double size (`Cheats.BigHeads` `0x800DA494`, `Cheats.BigWeapons` `0x800DA490`, read in `Bodies.Render`) | 3: render options |
+| `!flea` | Toggles a quarter-size Alaron who jumps with A (`Cheats.Flea` `0x800DA498`, `Bodies.Render`, `Body.ApplyInput`) | 3: a player option |
+| `!crawdaddy`, `!fatboy`, `!tweety` | The player's model becomes the chaos trooper, ogre or gryphon (actors `0x2E82`, `0x324D`, `0x3094`), or Alaron's again if it already is; rejected with no player body (`Cheats.SwapPlayerModel` `0x8003ED6C`) | 3: the player's model |
+| `!version` | Shows "Version: 02.02a-LOT-CHECK", the compile time and the code size, and turns on the map row, column and X/Z display (`Debug.ShowCoords` `0x800DACA6`, drawn in `AppProc`) | 3: a debug option |
 
 ## UI chrome
 

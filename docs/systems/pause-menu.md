@@ -273,7 +273,7 @@ Rename Character opens the name entry (`InputMenu`) over the options. It renames
 - **The keys:** the stick moves over the grid, wrapping round its rows, and writes the key into the slot being chosen. A types it and moves on, but not past the tenth (`IMNameLength`). Start goes to OK, and a second Start confirms. B cancels. The first letter and any letter after a space are capitals, the rest small. The cursor starts on OK, so Start, Start keeps the name.
 - **The letter in the slot is only shown until A types it**, the user's choice: moving onto rub out, cancel or OK puts back what the slot held, so an empty slot shows its line again and a full name's tenth letter comes back, and Start's jump to OK, rubbing out and confirming all leave it out.
 - **On a PC** the keyboard types into the name: a printable key types its character, Backspace rubs out the last letter, Enter confirms and Escape cancels, before any of them reach the menu's actions.
-- **Not ported:** the cheat codes, which the original checks the name against here (`Cheats::Check`; see [hardcoded content](../hardcoded-content.md)).
+- **Cheat codes:** a name confirmed that's a code isn't taken; the entry goes on with the name it opened on, and the code is carried out by the triggers on `cheat.entered`, its message, if any, coming up over the entry and taking the next press ([events](events.md#cheats)).
 
 ### Saving and loading
 

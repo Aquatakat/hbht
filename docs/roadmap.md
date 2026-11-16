@@ -21,7 +21,7 @@ This is the one list of what's open. A task's status is in its phase's table bel
 ### Left over from finished work
 
 - **Content still in code:** the [hardcoded content](hardcoded-content.md) log, planned in [Phase 5](#phase-5-mod-system-and-tools). Among it, a mod's own skills, stats and weapon skills load and validate, but the core holds the original's 24 skill slots and 7 stats, so a mod's isn't played (ADR 0032).
-- **2.10:** what else could move onto triggers, each with its event ([events](systems/events.md#what-else-could-move-onto-triggers)): the camp scenes (`camp.started`), the Shadow's cinematic and the Goblin Ambush's end (`battle.ended` with its outcome), and a conversation's end as `script.ended`. The editor has no view of the triggers of its own, and the quest atlas doesn't show what they read and set.
+- **2.10:** every event the hardcoded content named is fired, and what follows a battle's end, camping and a cheat code is the base plugin's triggers ([events](systems/events.md)). The editor has no view of the triggers of its own, and the quest atlas doesn't show what they read and set.
 
 ## Phases
 
@@ -118,11 +118,11 @@ The base game is a plugin, so the mod format is exercised all the time; Phase 5 
 | --- | --- | --- |
 | Plugin loader: load order, dependencies, field-level merge, conflict report | M | Done: `PluginSet`, `hbht conflicts`, `hbht schema` |
 | Flag and ID allocation for mod namespaces | S | |
-| Content out of code: the [hardcoded content](hardcoded-content.md) log, from records and fields (the protagonist read from the new game record, three code tables read rather than written as literals) to features that need designing (skill checks, combat's chance and damage formulas, an AI record, aspects and elements) and the events the cheats and the first-spell help wait on | L | |
+| Content out of code: the [hardcoded content](hardcoded-content.md) log, from records and fields (the protagonist read from the new game record, three code tables read rather than written as literals) to features that need designing (skill checks, combat's chance and damage formulas, an AI record, aspects and elements) | L | |
 | Asset overrides (glTF, PNG, OGG) and new assets | M | |
 | Scripting: a Borg13 superset for dialogue and cut-scenes, plus sandboxed Lua event handlers on the 2.10 events (ADR 0008). Mods can't load .NET assemblies. | L | |
 | **Editor.** Grow the editor into a Construction Set: record editing, dialogue graph editing, map object placement, and a quest atlas that includes mod content. It shows the HUD and the World tab too, which the runtime draws and the editor doesn't yet; its map object pages use doors, triggers and teleporters; its map shows wanderers; and how it shows a cut-scene on its map, past the reference points it already draws, is to be worked out with the user | XL | |
-| Cheat codes: not ported at all; typed as Alaron's name, they'd come in through the name entry as triggers on `cheat.entered`, with their accepted and rejected sounds (0x0718, 0x0721) ([hardcoded content](hardcoded-content.md)) | S | |
+| Cheat codes, typed as Alaron's name in the Options' Rename: those that set a flag, give experience or gold or say something are the base plugin's triggers on `cheat.entered`, with 1.0's accepted and rejected sounds ([events](systems/events.md#cheats)); the toggles, the model swaps and `!version` need engine options first ([hardcoded content](hardcoded-content.md#cheats)) | S | Done Nov 15, 2026, but those four kinds |
 | Documentation and a sample mod (a new trainer, a new quest and a rebalanced spell) | M | |
 | A bugfix mod: the content fixes the user chooses, as patches to the base plugin ([ADR 0029](adr/0029-content-fixes-wait-for-a-bugfix-mod.md)), for what crashed or softlocked the original, and wording the game is inconsistent in; cut-scenes' oddities, which are in most of them, are out of its scope. So far: script 1040's node 24, Dougal's, linked to node 25, so the harbour reunion plays with him in the party ([scripts](systems/scripts.md#faults)); Sense Aura's "%d Total Hitpoints" as "%d Total Hit Points", the combat record's `text.aura.hitpoints`, as the rest of the game writes it ([combat-actions](systems/combat-actions.md#spells-potions-and-skills-in-a-turn)) | S | |
 

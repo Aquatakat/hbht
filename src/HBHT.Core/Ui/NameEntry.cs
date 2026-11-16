@@ -20,8 +20,8 @@ namespace HBHT.Core.Ui;
 /// </para>
 /// <para>
 /// On a PC the keyboard types too: a letter, digit or one of the keys' symbols goes into the slot and moves on,
-/// Backspace rubs the last out, and Enter confirms. The original runs its cheat codes on the name here
-/// (<c>Cheats::Check</c>); they aren't ported.
+/// Backspace rubs the last out, and Enter confirms. A name confirmed that's a cheat code isn't taken: the menu puts the entry
+/// back on <see cref="Was"/> (<see cref="SystemMenu.Cheat"/>).
 /// </para>
 /// </remarks>
 public sealed class NameEntry
@@ -45,11 +45,15 @@ public sealed class NameEntry
 
     public NameEntry(string name)
     {
+        Was = name;
         _name = new StringBuilder(name.Length > MaxLength ? name[..MaxLength] : name);
         Slot = Math.Min(_name.Length, MaxLength - 1);
         Key = Keys.IndexOf(OkKey);
         Keep();
     }
+
+    /// <summary>The name it opened on.</summary>
+    public string Was { get; }
 
     /// <summary>The name as it stands, with the slot being chosen in it.</summary>
     public string Name => _name.ToString();

@@ -4,31 +4,6 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Combat;
 
-/// <summary>How a battle ended, for whoever runs it to carry out what follows.</summary>
-public enum BattleOutcome
-{
-    /// <summary>It hasn't.</summary>
-    None,
-
-    /// <summary>Won (state 12): the post-battle windows, then trek where it began.</summary>
-    Won,
-
-    /// <summary>Lost (state 13, then 21): the game over script.</summary>
-    Lost,
-
-    /// <summary>Lost, but not the game's end (<see cref="BattleRules.NonLethal"/>): trek the next morning.</summary>
-    Spared,
-
-    /// <summary>Fled (state 20): trek at the farthest breadcrumb.</summary>
-    Fled,
-
-    /// <summary>The Shadow vanished (states 29 and 30): trek where the battle began, with nothing won.</summary>
-    Vanished,
-
-    /// <summary>The Shadow merged with its merger (state 17): its cinematic, then trek where the battle began.</summary>
-    Merged,
-}
-
 /// <summary>
 /// A battle's end (<c>Combat.StateVictory</c>, <c>Combat.StateDefeat</c>, <c>Combat.StateDefeatWait</c> and <c>Combat.Exit</c>):
 /// what a win or a loss does once the screen has faded, and what leaving does to the party. docs/systems/combat.md's "In and out".
@@ -155,28 +130,14 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// The battle's end (<c>Combat.Exit</c>, <c>0x80023060</c>), however it ends. A battle with an end of its own
-    /// (<see cref="EncounterEnd"/>, the Goblin Ambush's) first puts the party's leader's Strength back to its base, sets its
-    /// flag and heals its member in full; where trek starts again is the session's to carry out. Then every combatant's effects
-    /// come off, the spells' and the potions' but Stealth's, and the worn enchantments go back on
+    /// The battle's end (<c>Combat.Exit</c>, <c>0x80023060</c>), however it ends, once <c>battle.ended</c>'s triggers have gone off (the
+    /// Goblin Ambush's put its leader's Strength back, set its flag and heal Alaron, as <c>Combat.Exit</c>'s branch for it does first):
+    /// every combatant's effects come off, the spells' and the potions' but Stealth's, and the worn enchantments go back on
     /// (<see cref="Character.EndBattleEffects"/>), hit points staying as they are; and the dead leave the party
     /// (<see cref="GameState.BringOutYourDead"/>). Its bodies and arena go with it.
     /// </summary>
-    /// <remarks>
-    /// The original adds the base Strength to the current, which puts it back after the Goblin Ambush's second hit took it to 0
-    /// but doubles it when the battle ended before; the port sets it to the base, the user's choice.
-    /// </remarks>
     public void Leave()
     {
-        if (Rule?.End is { } end)
-        {
-            if (end.RestoresStrength && Game.Party.Slots[0] is { } leader)
-                leader.Stats.ChangeCurrent(Stat.Strength, leader.Stats.RawBase(Stat.Strength) - leader.Stats.Current(Stat.Strength));
-            if (end.Flag is { } flag)
-                Game.Flags.TrySet(flag, true);
-            if (end.Healed is { } healed && Game.Party.Get(healed) is { } member)
-                member.Heal(member.MaxHp - member.Hp);
-        }
         // Combat.Exit frees the spells' visuals (CombatSpellFx.Free) before the effects come off.
         Fx.Free();
         foreach (var combatant in Combatants)

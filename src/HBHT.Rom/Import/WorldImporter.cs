@@ -213,7 +213,7 @@ internal static class WorldImporter
         new System.Numerics.Vector2(6.15f, 6.68f));
 
     /// <summary>
-    /// Camping's settings: the camp scenes' flags from the code's table, and the rest literals in the code
+    /// Camping's settings, literals in the code
     /// (<c>get_ranger_camping_bool</c>, <c>Party::CampAmbushCheck</c>, <c>campfire_func</c>), carried as facts: the Campsite is the first
     /// script object in Borg9 <see cref="CampsiteMap"/>, in the chunk of it.
     /// </summary>
@@ -228,7 +228,6 @@ internal static class WorldImporter
         // HOURS(8) ÷ daySpeed: 8 hours of the clock at trek's speed.
         EffectTicks: 8 * 60 * 60 * 60 / 72,
         DbRecordIds.Flag(EngineFlags.CampCheck),
-        [.. tables.CampDialogueFlags.Select(f => DbRecordIds.Flag(f))],
         FirstScriptObject(chunks, archive, CampsiteMap),
         AmbushLevels: [5, 10, 15, 20]);
 

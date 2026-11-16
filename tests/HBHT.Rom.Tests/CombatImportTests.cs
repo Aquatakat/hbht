@@ -1,3 +1,4 @@
+using System.Numerics;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using HBHT.Rom.Db;
@@ -205,8 +206,14 @@ public sealed class CombatImportTests(Na10Import fixture)
         var rule = script.BattleRules!;
         Assert.Equal(RecordId.Decimal(RecordTypes.Flag, 978), script.BattleFlag);
         Assert.True(rule is { Flee: false, NonLethal: true, QuietVictory: true });
-        Assert.Equal(Ids.Chunk(6, "E03"), rule.End!.Place);
-        Assert.NotNull(Set.TryGet<ChunkRecord>(rule.End.Place));
+        // However it ends, a trigger on battle.ended about its flag carries Combat.Exit's branch: the leader's Strength back, flag 47,
+        // the party in Oriana's hut, Alaron healed.
+        var end = Assert.Single(Set.All<TriggerRecord>(RecordTypes.Trigger), t => t.On == "battle.ended" && t.Subject == script.BattleFlag);
+        Assert.Null(end.If);
+        var alaron = RecordId.Hex(RecordTypes.Entity, 0x023F);
+        Assert.Equal<ScriptOp>([new ScriptOp.PartyRestoreStat(RecordId.Decimal(RecordTypes.Stat, 4)), new ScriptOp.FlagSet(RecordId.Decimal(RecordTypes.Flag, 47)),
+            new ScriptOp.TrekReturnTo(Ids.Chunk(6, "E03"), new Vector3(5.9f, 0.5f, 3f), new Vector2(-1, 0)), new ScriptOp.PartyHeal(alaron)], end.Do);
+        Assert.NotNull(Set.TryGet<ChunkRecord>(Ids.Chunk(6, "E03")));
         foreach (var (chunk, index) in new[] { ("H08", 8), ("H08", 13), ("I08", 26) })
             Assert.Equal(rule, Assert.IsType<NpcObject>(Set.Get<ChunkRecord>(Ids.Chunk(0, chunk)).Object(index)).BattleRules);
         // Lugash's fight (flag 5250) may be fled and has no more rules, and the Marquis's (3749) the same.
@@ -226,7 +233,11 @@ public sealed class CombatImportTests(Na10Import fixture)
         Assert.Equal("Horn of Kynon", Set.Get<ItemRecord>(shadow.Item).Name);
         Assert.Equal(RecordId.Hex(RecordTypes.Entity, 0x023F), shadow.Merges);
         Assert.Equal((10f, 4, 0.5f, 30), (shadow.Radius, shadow.VanishRounds, shadow.MergeReach, shadow.Dexterity));
-        Assert.Equal(RecordId.Decimal(RecordTypes.Flag, 569), Set.Get<CinematicRecord>(shadow.Cinematic).DoneFlag);
+        // A merge plays its cinematic, a trigger on battle.ended about any battle.
+        var merged = Assert.Single(Set.All<TriggerRecord>(RecordTypes.Trigger), t => t.On == "battle.ended" && t.Subject is null);
+        Assert.Equal<ScriptOp>([new ScriptOp.CheckOutcome(BattleOutcome.Merged)], merged.If!);
+        var cinematic = Assert.IsType<ScriptOp.CinematicPlay>(Assert.Single(merged.Do)).Cinematic;
+        Assert.Equal(RecordId.Decimal(RecordTypes.Flag, 569), Set.Get<CinematicRecord>(cinematic).DoneFlag);
         Assert.Equal((5, 2, 10, RecordId.Decimal(RecordTypes.Flag, 566)), (shadow.Boost.Protection, shadow.Boost.Least, shadow.Boost.SpellCap, shadow.Boost.Flag));
         Assert.Equal([("4", 6), ("0", 3), ("1", 3), ("3", 3), ("5", 10)], shadow.Boost.Stats.Select(g => (g.Stat.Key, g.Amount)));
     }

@@ -46,6 +46,7 @@ public sealed class PauseMenu
     private readonly Func<(RecordId? Place, bool Outdoors)> _where;
     private readonly IPauseMenuHost _host;
     private readonly FireEvent? _fire;
+    private readonly Func<string, Action<string>, bool>? _cheat;
     private readonly StickRepeat _stick;
     private readonly FrameGate _frame = new(Cadence.MenuFrameTicks);
     private TextLayout? _mainFont;
@@ -76,10 +77,12 @@ public sealed class PauseMenu
     /// <param name="host">What plays the menu's sounds, steps its scroll and writes saves.</param>
     /// <param name="stick">The held directions, which a volume and the journal step by, and which opening and closing forget.</param>
     /// <param name="fire">Where the training and barter windows fire their events (2.10); none fires nothing.</param>
+    /// <param name="cheat">What the name entry asks of a name confirmed, whether it's a cheat code (<see cref="SystemMenu.Cheat"/>); none takes every name.</param>
     public PauseMenu(GameState game, Settings settings, string savesFolder, Func<(RecordId? Place, bool Outdoors)> where, IPauseMenuHost host,
-        StickRepeat stick, FireEvent? fire = null)
+        StickRepeat stick, FireEvent? fire = null, Func<string, Action<string>, bool>? cheat = null)
     {
         _fire = fire;
+        _cheat = cheat;
         _game = game;
         _settings = settings;
         _savesFolder = savesFolder;
@@ -284,7 +287,7 @@ public sealed class PauseMenu
         party.Combat = rules;
         Window = party;
         System = new SystemMenu(_game.Plugins, _settings, _game.Party, _savesFolder, isSet: _game.Flags.Get, combat: _combat?.CanFlee,
-            screen: () => _host.Screen, unsaved: () => Unsaved);
+            screen: () => _host.Screen, unsaved: () => Unsaved) { Cheat = _cheat };
         var (place, outdoors) = _where();
         World = new WorldMenu(_game.Plugins, _game, _mainFont ??= new TextLayout(_game.Plugins.Get<FontRecord>(RecordId.Decimal(RecordTypes.Font, 0))),
             place, outdoors);
