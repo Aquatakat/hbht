@@ -218,7 +218,7 @@ public static class Casting
         var roll = (short)random.RollD(1, 100);
         if (roll > score)
             return margin;
-        var step = Party.SkillCheckStep((short)(score - roll));
+        var step = sheet.Rules.Checks.Step((short)(score - roll));
         castMargin = (sbyte)castMargin;
         if (step < castMargin && target.Mirror != 0)
         {

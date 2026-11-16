@@ -346,8 +346,9 @@ public sealed record StatRecord(RecordId Id, string Name, string? Description, i
 /// A weapon skill's: a beaten enemy's weapons of it can drop as loot (<c>Combat.DropWeaponClasses</c>, <c>0x800D26C8</c>). Natural
 /// weapons, bites and claws and the like, never do. Skills leave it out.
 /// </param>
+/// <param name="Checks">What the skill is checked for, and how (ADR 0041): a script's check of it, locks, traps and the rest.</param>
 public sealed record SkillRecord(RecordId Id, string Name, string? Description, int TrainingCost, int BaseCap, int Cap, RecordId? Icon = null,
-    bool Drops = false);
+    bool Drops = false, SkillChecks? Checks = null);
 
 /// <summary>
 /// How characters level and train (<c>aidyn:progression/0</c>, the only one).
@@ -360,7 +361,12 @@ public sealed record SkillRecord(RecordId Id, string Name, string? Description, 
 /// What every award of experience is multiplied by, and then truncated (<c>Entity::AddExp</c>). The
 /// original's 1.5 is why beating an entity gives 75 per point of its record's reward byte.
 /// </param>
-public sealed record ProgressionRecord(RecordId Id, IReadOnlyList<int> Levels, float ExpAward, TrainingPrices Training);
+/// <param name="Steps">
+/// The step table (<c>gSkillCheck</c>, ADR 0041): the least margin of each step, from step 1, in rising order. A margin's step is the
+/// last whose entry it reaches, and 1 below the first. A skill check's margin goes through it, and so do a strike's, a cast's and a
+/// resist roll's.
+/// </param>
+public sealed record ProgressionRecord(RecordId Id, IReadOnlyList<int> Levels, float ExpAward, TrainingPrices Training, IReadOnlyList<int> Steps);
 
 /// <summary>
 /// What training costs (<c>WidgetSkillTrain</c>, <c>WidgetSpellTrain</c>, <c>WidgetStatTrain</c>).

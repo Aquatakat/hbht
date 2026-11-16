@@ -221,8 +221,10 @@ internal static class WorldImporter
         RecordId.Decimal(RecordTypes.Camping, 0),
         "The party cannot camp here.",
         DbRecordIds.Flag(EngineFlags.CampAmbushes),
+        // Party::CampAmbushCheck reads the most skilled member's Ranger (GetMostSkilledMember with SKILL_Ranger).
+        Skill: RecordId.Decimal(RecordTypes.Skill, 6),
         AmbushBase: 15,
-        RangerCap: 10,
+        SkillCap: 10,
         AmbushScale: 0.0666667f,
         Heal: 0.5f,
         // HOURS(8) ÷ daySpeed: 8 hours of the clock at trek's speed.

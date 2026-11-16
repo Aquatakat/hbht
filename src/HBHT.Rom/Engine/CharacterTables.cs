@@ -26,6 +26,10 @@ namespace HBHT.Rom.Engine;
 /// The 11 weapon classes' multipliers, Bite to Tusk, from <c>CharSkills::GetWeaponXpMod</c>. The
 /// monsters' natural weapons cost nothing.
 /// </param>
+/// <param name="SkillSteps">
+/// The step table, the least margin of each of the 21 steps a check's margin goes through (<c>gSkillCheck</c>, read as u16s by
+/// <c>Party.SkillCheckStep</c>, <c>0x80008654</c>).
+/// </param>
 /// <remarks>
 /// The decomp's C source has Merchant at 7500 and Ranger at 750. The ROMs, and the debug build's
 /// machine code, have 750 and 1000, so the source is wrong there.
@@ -36,7 +40,8 @@ public sealed record CharacterTables(
     IReadOnlyList<int> ModdedStatCaps,
     IReadOnlyList<int> StatTrainingCosts,
     IReadOnlyList<int> SkillTrainingCosts,
-    IReadOnlyList<int> WeaponTrainingCosts)
+    IReadOnlyList<int> WeaponTrainingCosts,
+    IReadOnlyList<int> SkillSteps)
 {
     /// <summary>The attributes and the level.</summary>
     public const int StatCount = 7;
@@ -47,6 +52,9 @@ public sealed record CharacterTables(
 
     /// <summary>The highest level there is: <see cref="LevelExperience"/> has 41 entries, from level 0.</summary>
     public const int MaxLevel = 40;
+
+    /// <summary>The steps a check's margin can come to, 1 to 21.</summary>
+    public const int StepCount = 21;
 
     public static CharacterTables Read(RomImage rom)
     {
@@ -62,7 +70,16 @@ public sealed record CharacterTables(
             caps.Skip(StatCount).ToList(),
             Words(rom, CodeTable.StatTrainingCosts, StatCount),
             Words(rom, CodeTable.SkillTrainingCosts, SkillCount),
-            Words(rom, CodeTable.WeaponTrainingCosts, WeaponClassCount));
+            Words(rom, CodeTable.WeaponTrainingCosts, WeaponClassCount),
+            Steps(rom));
+    }
+
+    private static List<int> Steps(RomImage rom)
+    {
+        var steps = Be.U16s(rom.Table(CodeTable.SkillSteps)).Select(s => (int)s).ToList();
+        if (steps.Count != StepCount || steps[0] != 0 || steps.Zip(steps.Skip(1)).Any(p => p.First >= p.Second))
+            throw new InvalidDataException($"The step table isn't {StepCount} rising margins from 0: {string.Join(", ", steps)}.");
+        return steps;
     }
 
     private static List<int> Words(RomImage rom, CodeTable table, int? count = null)

@@ -340,7 +340,7 @@ public sealed partial class Battle
         }
         else
         {
-            var step = Party.SkillCheckStep((short)(chance - roll));
+            var step = Game.Rules.Checks.Step((short)(chance - roll));
             c.Flags = (c.Flags | CombatantFlags.Performing) & ~(CombatantFlags.LayOnHands | CombatantFlags.HealWithHerbs);
             TroubadourBonus = step < 2 ? 1 : step;
             c.HoldNotes(true);

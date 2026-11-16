@@ -27,6 +27,12 @@ public interface IScriptWorld
     /// </summary>
     int SkillCheck(int skill, IRandom random);
 
+    /// <summary>
+    /// Whether the map object that started a script remembers the party's check of a skill (<see cref="HBHT.Plugins.Records.SkillCheck.Forgotten"/>): all
+    /// but 1.0's Troubadour.
+    /// </summary>
+    bool RemembersSkillCheck(int skill) => true;
+
     int BestStat(int stat);
 
     int WorstStat(int stat);

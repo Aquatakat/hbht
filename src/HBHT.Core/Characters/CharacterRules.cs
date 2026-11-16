@@ -113,9 +113,12 @@ public sealed class CharacterRules
             throw new ArgumentException($"There are {SkillId.Count} skills, weapon skills and the shield.", nameof(skills));
         if (progression.Levels is not [0, ..])
             throw new ArgumentException("Level 0 starts at 0 experience.", nameof(progression));
+        if (progression.Steps is not [0, ..])
+            throw new ArgumentException("The step table starts from a margin of 0.", nameof(progression));
         Stats = stats;
         Skills = skills;
         Progression = progression;
+        Checks = new SkillCheckRules(skills, progression.Steps);
     }
 
     /// <summary>Stats 0–6 by <see cref="Stat"/>.</summary>
@@ -125,6 +128,9 @@ public sealed class CharacterRules
     public IReadOnlyList<SkillRecord> Skills { get; }
 
     public ProgressionRecord Progression { get; }
+
+    /// <summary>The skill checks and the step table (ADR 0041).</summary>
+    public SkillCheckRules Checks { get; }
 
     /// <summary>What spells, potions and enchantments are made of.</summary>
     public required Magic.MagicRules Magic { get; init; }

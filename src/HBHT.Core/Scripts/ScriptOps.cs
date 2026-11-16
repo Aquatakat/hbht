@@ -15,9 +15,6 @@ namespace HBHT.Core.Scripts;
 /// </summary>
 public sealed class ScriptOps
 {
-    /// <summary>The party skill the original doesn't remember per map object (<c>SKILL_Troubador</c>).</summary>
-    private const int Troubadour = 9;
-
     private readonly FlagNetwork _flags;
     private readonly IScriptWorld _world;
     private readonly IRandom _random;
@@ -83,14 +80,14 @@ public sealed class ScriptOps
 
     /// <summary>
     /// The party's check of a skill (<c>dialougSkillCheck</c>). The first check is kept, where checks are, and the map object
-    /// remembers it, except for Troubadour. While the random flag is set, the result is a roll instead, which isn't kept.
+    /// remembers it, unless the skill's check is forgotten (<see cref="IScriptWorld.RemembersSkillCheck"/>: 1.0's Troubadour). While the random flag is set, the result is a roll instead, which isn't kept.
     /// </summary>
     public int SkillCheck(int skill)
     {
         if (_keptChecks is null || !_keptChecks.TryGetValue(skill, out var level))
         {
             level = _world.SkillCheck(skill, _random) & 0xFF;
-            if (skill != Troubadour && _mapObject is { } source)
+            if (_mapObject is { } source && _world.RemembersSkillCheck(skill))
             {
                 var memory = new Memory(source, MemoryKind.SkillCheck, skill);
                 if (_world.TryRecall(memory, out var recalled))

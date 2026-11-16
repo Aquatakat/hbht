@@ -301,7 +301,7 @@ public sealed partial class Battle : IMagicHost
         var success = roll < chance;
         if (success)
         {
-            castMargin = Party.SkillCheckStep((short)(chance - roll));
+            castMargin = Game.Rules.Checks.Step((short)(chance - roll));
         }
         else
         {
@@ -332,7 +332,7 @@ public sealed partial class Battle : IMagicHost
             if (item.Item.Kind is ItemKind.Wand or ItemKind.Scroll && caster.Sheet.Equipment.Gear.Contains(item))
                 item.Charges--;
         }
-        castMargin = Party.SkillCheckStep((short)Game.Random.Combat.RollD(1, 100));
+        castMargin = Game.Rules.Checks.Step((short)Game.Random.Combat.RollD(1, 100));
         return CastRefusal.None;
     }
 

@@ -104,6 +104,11 @@ public enum CodeTable
     /// <summary>The camp ambush's factor for each terrain type, 30 floats; 0 refuses camping (<c>camp_float_array</c>).</summary>
     CampFactors,
     /// <summary>
+    /// The step table, the least margin of each of the 21 steps as u16s (<c>gSkillCheck</c>, <c>0x800DA348</c> in 1.0), which
+    /// <c>Party.SkillCheckStep</c> (<c>0x80008654</c>) reads.
+    /// </summary>
+    SkillSteps,
+    /// <summary>
     /// The chance of precipitation in percent for each season, six u8s and two of padding (<c>Weather.Roll</c>,
     /// <c>0x8007bdb0</c> in 1.0, reads them as <c>0x800e3040</c>).
     /// </summary>

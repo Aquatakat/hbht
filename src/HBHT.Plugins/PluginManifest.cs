@@ -159,8 +159,11 @@ public static class BasePlugin
     /// 84 carries the Goblin Ambush's end and the Shadow's cinematic as triggers on <c>battle.ended</c>, the camp scenes on
     /// <c>camp.started</c> and the cheats on <c>cheat.entered</c>, in place of the battle rules' <c>end</c>, the Shadow's <c>cinematic</c>
     /// and the camping record's <c>scenes</c>.
+    /// 85 gives the skills their checks (ADR 0041), each skill's <c>checks</c> (its script check, locks, traps, the harvest, secret
+    /// doors, crafting and the battle's ambush roll), the progression record the step table (<c>steps</c>, read from the ROM), and
+    /// the camping record the skill that lowers its ambush (<c>skill</c>, with <c>rangerCap</c> now <c>skillCap</c>).
     /// </summary>
-    public const int ImporterVersion = 84;
+    public const int ImporterVersion = 85;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

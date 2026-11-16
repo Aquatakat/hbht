@@ -20,7 +20,8 @@ This is the one list of what's open. A task's status is in its phase's table bel
 
 ### Left over from finished work
 
-- **Content still in code:** the [hardcoded content](hardcoded-content.md) log, planned in [Phase 5](#phase-5-mod-system-and-tools). Among it, a mod's own skills, stats and weapon skills load and validate, but the core holds the original's 24 skill slots and 7 stats, so a mod's isn't played (ADR 0032).
+- **Content still in code:** the [hardcoded content](hardcoded-content.md) log, planned in [Phase 5](#phase-5-mod-system-and-tools). Among it, a mod's own skills, stats and weapon skills load and validate, but the core holds the original's 24 skill slots and 7 stats, so a mod's isn't played (ADR 0032): a mod's skill can carry skill checks (ADR 0041), but only the original's are checked.
+- **The skill-action feature**, next after the skill checks (ADR 0041): the Healer's and the Troubadour's actions in the pause menu and the battle (their rows, icons, Stamina, targets and effects, their rolls as `SkillCheck`s) and which recipes a crafting skill lists ([hardcoded content](hardcoded-content.md#skill-checks-and-crafting)).
 - **2.10:** every event the hardcoded content named is fired, and what follows a battle's end, camping and a cheat code is the base plugin's triggers ([events](systems/events.md)). The editor has no view of the triggers of its own, and the quest atlas doesn't show what they read and set.
 
 ## Phases
@@ -118,7 +119,7 @@ The base game is a plugin, so the mod format is exercised all the time; Phase 5 
 | --- | --- | --- |
 | Plugin loader: load order, dependencies, field-level merge, conflict report | M | Done: `PluginSet`, `hbht conflicts`, `hbht schema` |
 | Flag and ID allocation for mod namespaces | S | |
-| Content out of code: the [hardcoded content](hardcoded-content.md) log, from records and fields (the protagonist read from the new game record, three code tables read rather than written as literals) to features that need designing (skill checks, combat's chance and damage formulas, an AI record, aspects and elements) | L | |
+| Content out of code: the [hardcoded content](hardcoded-content.md) log, from records and fields (the protagonist read from the new game record, two code tables read rather than written as literals) to features that need designing (the skill actions, combat's chance and damage formulas, an AI record, aspects and elements) | L | Skill checks done Nov 15, 2026 (ADR 0041): each skill's checks on its record, the step table on the progression record |
 | Asset overrides (glTF, PNG, OGG) and new assets | M | |
 | Scripting: a Borg13 superset for dialogue and cut-scenes, plus sandboxed Lua event handlers on the 2.10 events (ADR 0008). Mods can't load .NET assemblies. | L | |
 | **Editor.** Grow the editor into a Construction Set: record editing, dialogue graph editing, map object placement, and a quest atlas that includes mod content. It shows the HUD and the World tab too, which the runtime draws and the editor doesn't yet; its map object pages use doors, triggers and teleporters; its map shows wanderers; and how it shows a cut-scene on its map, past the reference points it already draws, is to be worked out with the user | XL | |

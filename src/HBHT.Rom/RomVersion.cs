@@ -121,6 +121,7 @@ public static class RomVersions
         new(CodeTable.CampfireScenes,             0x28,   0x00D8604, 0x00E6E14),
         // +0x40: from the fonts to the end of the ROM, but for the text that grew.
         new(CodeTable.FontFaces,                  0x18,   0x00DAF08, 0x00E9918),
+        new(CodeTable.SkillSteps,                 0x2A,   0x00DAF48, 0x00E9958),
         new(CodeTable.LensFlare,                  0x80,   0x00DE770, 0x00ED230),
         new(CodeTable.Clouds,                     0x620,  0x00DE808, 0x00ED2C8),
         new(CodeTable.SkyObjects,                 0x758,  0x00DEE48, 0x00ED908),

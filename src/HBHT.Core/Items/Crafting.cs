@@ -64,8 +64,8 @@ public static class Crafting
 
     /// <summary>
     /// Brews a potion (<c>WidgetPotionCraft::AFunc</c>, <c>Party::CraftPotion</c>): the reagents are used up, then
-    /// the Alchemist rolls d100 against Intelligence × 3 + Alchemist × 6, and makes one if the step reaches the
-    /// recipe's. Brewing costs no Stamina.
+    /// the member makes the recipe's skill's craft check (<see cref="SkillChecks.Craft"/>; 1.0's Alchemist rolls d100 against
+    /// Intelligence × 3 + Alchemist × 6, free), and makes one if the step reaches the recipe's.
     /// </summary>
     public static CraftResult Brew(Party party, Character member, RecipeRecord recipe, IRandom random)
     {
@@ -76,30 +76,25 @@ public static class Crafting
             return CraftResult.StackFull;
         foreach (var ingredient in recipe.Ingredients)
             inventory.Take(ingredient.Item, ingredient.Count);
-        var alchemist = member.Skills.Modified(Skill.Alchemist);
-        if (alchemist < recipe.Level)
+        if (SkillId.TryFromRecord(recipe.Skill) is not { } skill || member.Skills.Modified(skill) < recipe.Level)
             return CraftResult.TooLow;
-        var total = (ushort)Party.AlchemistBonus(member);
-        var roll = random.RollD(1, 100);
-        if (roll >= total || Party.SkillCheckStep((short)(total - roll)) < recipe.Step)
+        var step = CraftCheck(member, skill, random);
+        if (step == 0 || step < recipe.Step)
             return CraftResult.Failed;
         return inventory.Add(recipe.Product) ? CraftResult.Made : CraftResult.Failed;
     }
 
     /// <summary>
-    /// Makes armor from a hide (<c>WidgetArmorCraft::AFunc</c>, <c>Party::CraftArmor</c>): the Mechanic first rolls
-    /// d100 against (Mechanic × 5 + Intelligence + Dexterity) × 2 and pays 5 less their level in Stamina, at
-    /// least 1, if they pass and can (<c>ArmorCraftCheck</c>); then the hide is used up, and the armor is made
-    /// if the step reaches the recipe's.
+    /// Makes armor from a hide (<c>WidgetArmorCraft::AFunc</c>, <c>Party::CraftArmor</c>): the member first makes the recipe's
+    /// skill's craft check (<see cref="SkillChecks.Craft"/>; 1.0's Mechanic rolls d100 against (Mechanic × 5 + Intelligence +
+    /// Dexterity) × 2 and pays 5 less their level in Stamina, at least 1, if they pass and can, <c>ArmorCraftCheck</c>); then the
+    /// hide is used up, and the armor is made if the step reaches the recipe's.
     /// </summary>
     public static CraftResult MakeArmor(Party party, Character member, RecipeRecord recipe, IRandom random)
     {
         var inventory = party.Inventory;
-        var mechanic = member.Skills.Modified(Skill.Mechanic);
-        // The sum is masked to 15 bits before it's doubled. Party.SkillCheck's Mechanic check casts the doubled sum to
-        // 16 bits instead; they agree for any sum a character can reach, and are ported apart, each from its own code.
-        var bonus = ((mechanic * 5 + member.Stats.Modified(Stat.Intelligence) + member.Stats.Modified(Stat.Dexterity)) & 0x7FFF) * 2;
-        var step = Containers.CheckAndPay(member, bonus, Math.Max(5 - mechanic, 1), random);
+        // 1.0 masks the sum to 15 bits before it's doubled, which leaves the doubled sum's 16 bits, the check's total, as they are.
+        var step = SkillId.TryFromRecord(recipe.Skill) is { } skill ? CraftCheck(member, skill, random) : 0;
         var hide = recipe.Ingredients[0].Item;
         if (!inventory.Has(hide))
             return CraftResult.MissingIngredients;
@@ -109,6 +104,10 @@ public static class Crafting
         inventory.Add(recipe.Product);
         return CraftResult.Made;
     }
+
+    // The recipe's skill's craft check (SkillChecks.Craft), made by the member the menu picked; 0 for a skill with none.
+    private static int CraftCheck(Character member, SkillId skill, IRandom random) =>
+        member.Rules.Checks is var checks && checks.Of(skill, CheckUse.Craft) is { } check ? checks.Check(member, skill, check, random) : 0;
 
     /// <summary>
     /// Lays on hands (<c>Party::PrintHeal</c>): for 3 Stamina, the Healer heals another member Healer × 2 + 5.
@@ -156,7 +155,7 @@ public static class Crafting
         var roll = (short)random.RollD(1, 100);
         if (roll >= total)
             return new(HealOutcome.Failed);
-        target.Heal((ushort)(Party.SkillCheckStep((short)(total - roll)) * 4));
+        target.Heal((ushort)(healer.Rules.Checks.Step((short)(total - roll)) * 4));
         var healed = (short)(target.Hp - before);
         return healed != 0 ? new(HealOutcome.Healed, healed) : new(HealOutcome.Failed);
     }
@@ -181,7 +180,7 @@ public static class Crafting
         var roll = random.RollD(1, 100);
         if (roll >= total)
             return new(HealOutcome.Failed);
-        var amount = (short)(Party.SkillCheckStep((short)(total - roll)) * 2);
+        var amount = (short)(healer.Rules.Checks.Step((short)(total - roll)) * 2);
         var before = target.Stats.Modified(stat);
         if (target.Stats.Base(stat) < before + amount)
             amount = (short)(target.Stats.Base(stat) - before);

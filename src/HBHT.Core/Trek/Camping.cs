@@ -21,12 +21,13 @@ public static class Camping
 {
     /// <summary>
     /// The ambush's chance in percent on a terrain with this factor: trunc((15 − r) × 1/15 × factor) in single precision,
-    /// where r is the party's best modified Ranger (<c>GetMostSkilledMember</c>), 0 if it's 0 or less, at most 10.
+    /// where r is the party's best modified level in the camping record's skill, Ranger (<c>GetMostSkilledMember</c>), 0 if it's 0
+    /// or less, at most 10. A mod's own skill, which no one holds, counts 0.
     /// </summary>
     public static int AmbushChance(CampingRecord rules, float factor, Party party)
     {
-        var ranger = party.MostSkilled(Skill.Ranger)?.Skills.Modified(Skill.Ranger) ?? 0;
-        var r = Math.Clamp(ranger, 0, rules.RangerCap);
+        var level = SkillId.TryFromRecord(rules.Skill) is { } skill ? party.MostSkilled(skill)?.Skills.Modified(skill) ?? 0 : 0;
+        var r = Math.Clamp(level, 0, rules.SkillCap);
         var chance = (rules.AmbushBase - r) * rules.AmbushScale * factor;
         return (ushort)chance;
     }

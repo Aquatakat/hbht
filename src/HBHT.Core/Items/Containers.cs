@@ -60,18 +60,18 @@ public static class Containers
     }
 
     /// <summary>
-    /// The Ranger's share of a herb, spice or gem source (<c>Party::HarvestSkill</c>), rolled as a chunk's
-    /// objects are set up: the best Ranger's Intelligence + Ranger × 7, times d100 / 100, from 0 to 1.
-    /// The best Ranger is the member with the highest modified level, the later on a tie, dead or not.
+    /// The party's share of a herb, spice or gem source (<c>Party::HarvestSkill</c>), rolled as a chunk's objects are set up: the
+    /// total of the skill with a <see cref="SkillChecks.Harvest"/> check (1.0's Ranger: the most skilled's Intelligence + Ranger × 7,
+    /// the later on a tie, dead or not), times d100 / 100, from 0 to 1, in single precision. With no one, or no such check, 0.
     /// </summary>
     public static float HarvestShare(Party party, IRandom random)
     {
-        if (party.MostSkilled(Skill.Ranger) is not { } ranger)
+        if (party.Checks?.For(CheckUse.Harvest) is not var (skill, check) || SkillCheckRules.Maker(party, skill, check) is not { } ranger)
             return 0;
-        float skill = ranger.Stats.Modified(Stat.Intelligence) + ranger.Skills.Modified(Skill.Ranger) * 7;
+        float share = SkillCheckRules.Total(ranger, skill, check);
         float roll = random.RollD(1, 100);
-        skill *= roll / 100f;
-        return skill > 1f ? 1f : skill < 0f ? 0f : skill;
+        share *= roll / 100f;
+        return share > 1f ? 1f : share < 0f ? 0f : share;
     }
 
     /// <summary>How many a source of <paramref name="count"/> gives with the Ranger's share: truncated to a byte, and at least 1 (<c>get_loot_reagent</c>).</summary>
@@ -84,41 +84,43 @@ public static class Containers
     }
 
     /// <summary>
-    /// Picks a lock (<c>Party::Lockpicking</c>): the best thief can pick a lock below their Thief level,
-    /// counted up to 10, for 10 less that in Stamina, at least 1. Their Stamina pays it as damage would,
-    /// without touching Endurance. The best thief is the member with the highest modified Thief, the later
-    /// on a tie, dead or not.
+    /// Picks a lock (<c>Party::Lockpicking</c>), by the skill with a <see cref="SkillChecks.Lock"/> check, 1.0's Thief: its picker, the
+    /// most skilled, the later on a tie, dead or not, can pick a lock below their level, counted up to 10, for the check's Stamina
+    /// (10 less that level, at least 1). Their Stamina pays it as damage would, without touching Endurance. Nothing is rolled.
     /// </summary>
     public static LockResult PickLock(Party party, int level)
     {
-        if (party.MostSkilled(Skill.Thief) is not { } thief)
+        if (party.Checks?.For(CheckUse.Lock) is not var (skill, check) || SkillCheckRules.Maker(party, skill, check) is not { } thief)
             return LockResult.NoOne;
-        if (level >= 10)
+        if (level >= MostLock)
             return LockResult.FarBeyond;
-        var skill = Math.Min(thief.Skills.Modified(Skill.Thief), 10);
-        if (skill - 1 < level)
+        var picker = Math.Min(thief.Skills.Modified(skill), MostLock);
+        if (picker - 1 < level)
         {
-            var past = (sbyte)(level - skill);
+            var past = (sbyte)(level - picker);
             return past < 3 ? LockResult.JustBeyond : past < 6 ? LockResult.Beyond : LockResult.FarBeyond;
         }
-        var cost = Math.Max(10 - skill, 1);
+        var cost = check.Stamina?.Cost(picker) ?? 0;
         if (thief.Stats.Modified(Stat.Stamina) < cost)
             return LockResult.TooTired;
         thief.Stats.ChangeCurrent(Stat.Stamina, -cost);
         return LockResult.Picked;
     }
 
+    /// <summary>The level a picker's skill is counted up to, and the lock's level that's beyond anyone (<c>Party::Lockpicking</c>).</summary>
+    public const int MostLock = 10;
+
     /// <summary>
-    /// Tries to disarm a trap (<c>Party::DisarmSkill</c>). The mechanic is the member with the highest
-    /// modified Mechanic above 0, the first on a tie, who has the Stamina it costs: 10 less their level, at
-    /// least 1. They roll d100 against Intelligence × 4 + Mechanic × 10, and pay the Stamina if they pass;
-    /// the step must reach the trap's level. With no mechanic, it fails.
+    /// Tries to disarm a trap (<c>Party::DisarmSkill</c>), by the skill with a <see cref="SkillChecks.Trap"/> check, 1.0's Mechanic: its
+    /// maker (the member with the highest level above 0, the first on a tie, who has the Stamina it costs, 10 less their level, at
+    /// least 1) rolls d100 against Intelligence × 4 + Mechanic × 10, and pays the Stamina if they pass; the step must reach the
+    /// trap's level. With no one, it fails; a trap of 0 is disarmed all the same.
     /// </summary>
     public static bool Disarm(Party party, int level, IRandom random)
     {
-        if (Mechanic(party) is not var (mechanic, best))
+        if (Disarmer(party) is not var (member, skill, check))
             return false;
-        var step = CheckAndPay(mechanic, mechanic.Stats.Modified(Stat.Intelligence) * 4 + best * 10, Math.Max(10 - best, 1), random);
+        var step = party.Checks!.Check(member, skill, check, random);
         return level == 0 || step != 0 && step >= level;
     }
 
@@ -128,31 +130,16 @@ public static class Containers
     /// </summary>
     public static bool WouldDisarm(Party party, int level, Lcg random)
     {
-        if (Mechanic(party) is not var (mechanic, best))
+        if (Disarmer(party) is not var (member, skill, check))
             return false;
-        var total = (ushort)(mechanic.Stats.Modified(Stat.Intelligence) * 4 + best * 10);
-        var roll = new Lcg(random.Seed).RollD(1, 100);
-        var step = roll < total ? Party.SkillCheckStep((short)(total - roll)) : 0;
+        var step = party.Checks!.Roll(SkillCheckRules.Total(member, skill, check), check, new Lcg(random.Seed));
         return level == 0 || step != 0 && step >= level;
     }
 
-    /// <summary>
-    /// Who disarms (<c>Party::DisarmSkill</c>): the member with the highest modified Mechanic above 0, the first on a tie, who has the
-    /// Stamina it costs, 10 less their level, at least 1; with their Mechanic. Null with none.
-    /// </summary>
-    public static (Character Member, int Mechanic)? Mechanic(Party party)
-    {
-        Character? mechanic = null;
-        var best = 0;
-        foreach (var member in party.Members)
-        {
-            var skill = member.Skills.Modified(Skill.Mechanic);
-            var cost = Math.Max(10 - skill, 1);
-            if (best < skill && cost <= member.Stats.Modified(Stat.Stamina))
-                (mechanic, best) = (member, skill);
-        }
-        return mechanic is null ? null : (mechanic, best);
-    }
+    /// <summary>Who disarms (<see cref="SkillCheckWho"/> of the <see cref="SkillChecks.Trap"/> check), the skill and the check; null with no one.</summary>
+    public static (Character Member, SkillId Skill, SkillCheck Check)? Disarmer(Party party) =>
+        party.Checks?.For(CheckUse.Trap) is var (skill, check) && SkillCheckRules.Maker(party, skill, check) is { } member
+            ? (member, skill, check) : null;
 
     /// <summary>
     /// A trap going off (<c>TrapMenu::TakeDamage</c>): each living member takes the trap's level × d4, at
@@ -170,24 +157,6 @@ public static class Containers
             hurt.Add((member, damage));
         }
         return hurt;
-    }
-
-    /// <summary>
-    /// A skill check that costs Stamina (<c>Party::DisarmDamage</c>, <c>ArmorCraftCheck</c> and others): d100
-    /// against <paramref name="bonus"/>; below it, the step for what's left, if the member can pay
-    /// <paramref name="cost"/>, which they then do. Otherwise 0.
-    /// </summary>
-    internal static int CheckAndPay(Character member, int bonus, int cost, IRandom random)
-    {
-        var total = (ushort)bonus;
-        var roll = random.RollD(1, 100);
-        if (roll >= total)
-            return 0;
-        var step = Party.SkillCheckStep((short)(total - roll));
-        if (cost > member.Stats.Modified(Stat.Stamina))
-            return 0;
-        member.DrainStamina(cost);
-        return step;
     }
 }
 

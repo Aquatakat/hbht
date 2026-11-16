@@ -252,8 +252,8 @@ public sealed class PluginSet
     /// <summary>
     /// What a record's type asks of its fields together, which their shapes alone can't say: a weapon's own fields on a weapon alone
     /// (ADR 0031), an entity's combat traits and free training only with a sheet and training as another only without one (ADR 0032),
-    /// and each script or trigger op where it can run, a camera move with one target, and a range only on a trigger's condition
-    /// (ADR 0034).
+    /// each script or trigger op where it can run, a camera move with one target, and a range only on a trigger's condition
+    /// (ADR 0034), and a step table that rises from 0 and no Stamina or summed levels on a check the party makes together (ADR 0041).
     /// </summary>
     private static IEnumerable<(string Path, string Message)> Rules(object? record)
     {
@@ -308,6 +308,24 @@ public sealed class PluginSet
                         yield return ($"objects[{o.Index}]", "A teleporter needs a destination or an arrival.");
                     else if (o is TeleporterObject { Destination: { } to, Arrival: { } arrival } && ChunkRecord.ChunkOf(arrival) != to)
                         yield return ($"objects[{o.Index}]", $"The teleporter's arrival is in {ChunkRecord.ChunkOf(arrival)}, not its destination {to}.");
+                }
+                break;
+            case ProgressionRecord progression when progression.Steps is not [0, ..]
+                || progression.Steps.Zip(progression.Steps.Skip(1)).Any(p => p.First >= p.Second):
+                yield return ("steps", "The step table rises from a margin of 0, each step's least margin above the one before.");
+                break;
+            case SkillRecord skill:
+                foreach (var (use, check) in new[]
+                {
+                    ("script", skill.Checks?.Script), ("lock", skill.Checks?.Lock), ("trap", skill.Checks?.Trap),
+                    ("harvest", skill.Checks?.Harvest), ("secretDoor", skill.Checks?.SecretDoor), ("craft", skill.Checks?.Craft),
+                    ("ambush", skill.Checks?.Ambush),
+                })
+                {
+                    if (check is { Who: SkillCheckWho.Party, Stamina: not null })
+                        yield return ($"checks.{use}.stamina", "The party together pays no Stamina: only a member who makes a check does.");
+                    if (check is { Summed: true } && check.Who != SkillCheckWho.Party)
+                        yield return ($"checks.{use}.summed", "Only the party together sums its levels.");
                 }
                 break;
             case TriggerRecord trigger:

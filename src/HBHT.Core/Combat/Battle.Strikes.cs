@@ -246,7 +246,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// A hit's damage (<c>Combatant.MeleeDamage</c>, <c>0x80062AE4</c>): the weapon's dice, and a melee hit's a die more for each
-    /// Strength tier, in d6s; the margin's step (<see cref="Party.SkillCheckStep"/>) and the attacker's base Level; less the target's
+    /// Strength tier, in d6s; the margin's step (<see cref="SkillCheckRules.Step"/>) and the attacker's base Level; less the target's
     /// protection; 2 × Thief more from behind; at least 1; through the target's resistances to the weapon's element; and the
     /// weapon's spell as it strikes (<see cref="Strike(Combatant, Combatant)"/>).
     /// </summary>
@@ -255,7 +255,7 @@ public sealed partial class Battle
         var weapon = WeaponOf(a)!;
         var dice = (sbyte)(weapon.Damage + StrengthTier(a.Sheet.Stats.Modified(Stat.Strength)) * tiers);
         var sum = (ushort)Game.Random.Combat.RollD(dice, 6);
-        var step = Party.SkillCheckStep((short)(chance - adjusted));
+        var step = Game.Rules.Checks.Step((short)(chance - adjusted));
         var d = (short)(sum + (step + a.Sheet.Stats.Base(Stat.Level) - Protection(t.Sheet, behind)));
         d = (short)(d + a.Sheet.Skills.Modified(Skill.Thief) * 2 * (behind ? 1 : 0));
         d = Math.Max((short)1, d);

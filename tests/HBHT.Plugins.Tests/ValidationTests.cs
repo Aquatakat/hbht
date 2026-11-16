@@ -160,4 +160,36 @@ public sealed class ValidationTests : IDisposable
         var error = Assert.Throws<InvalidDataException>(() => PluginSet.LoadInstalledChecked(_temp.Root));
         Assert.Contains("mymod:\n  aidyn:chunk/0/I08 objects[0].radious:", error.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void ASkillsChecksReadAndAPartyCheckThatCostsStaminaIsAProblem()
+    {
+        var set = PluginSet.Load([Plugin("mymod", null, ("skills.json", """
+            [
+              { "id": "mymod:skill/0", "name": "Smithing", "description": null, "trainingCost": 500, "baseCap": 10, "cap": 15,
+                "checks": {
+                  "script": { "who": "Party", "living": true, "perLevel": 10, "stats": { "aidyn:stat/0": 3 }, "plus": 50, "summed": true,
+                    "secondRoll": { "from": 3, "below": 2 } },
+                  "trap": { "who": "Able", "perLevel": 10, "stats": { "aidyn:stat/0": 4 }, "stamina": { "from": 10, "least": 1 } },
+                  "craft": { "who": "Chosen", "perLevel": 6, "stamina": { "from": 5, "paid": "First" } } } },
+              { "id": "mymod:skill/1", "name": "Bad", "description": null, "trainingCost": 500, "baseCap": 10, "cap": 15,
+                "checks": { "script": { "who": "Party", "stamina": { "from": 3 } }, "lock": { "summed": true } } },
+            ]
+            """), ("progression.json", """
+            { "id": "mymod:progression/0", "levels": [0, 500], "expAward": 1.5,
+              "training": { "firstLevelGold": 200, "goldPerLevel": 40, "trainerExp": 0.8, "spellMaxLevel": 10 }, "steps": [0, 30, 20] }
+            """))]);
+
+        var smithing = set.Get<SkillRecord>(RecordId.Parse("mymod:skill/0")).Checks!;
+        Assert.Equal(SkillCheckWho.Party, smithing.Script!.Who);
+        Assert.Equal(3, smithing.Script.Stats![RecordId.Parse("aidyn:stat/0")]);
+        Assert.Equal(new SkillCheckSecondRoll(3, 2), smithing.Script.SecondRoll);
+        Assert.Equal(StaminaPaid.First, smithing.Craft!.Stamina!.Paid);
+        Assert.Equal(1, smithing.Trap!.Stamina!.Cost(9));
+        Assert.Equal(1, smithing.Trap.Stamina.Cost(12));
+        Assert.Equal(7, smithing.Trap.Stamina.Cost(3));
+        Assert.Equal(
+            [("mymod:progression/0", "steps"), ("mymod:skill/1", "checks.lock.summed"), ("mymod:skill/1", "checks.script.stamina")],
+            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).OrderBy(p => p.Item1).ThenBy(p => p.Path, StringComparer.Ordinal));
+    }
 }

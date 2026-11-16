@@ -797,6 +797,7 @@ public partial class ScriptPanel : VBoxContainer
         public int MemberStat(RecordId? member, int stat) => World.MemberStat(member, stat);
         public bool TryRecall(Memory memory, out int value) => World.TryRecall(memory, out value);
         public void Remember(Memory memory, int value) => World.Remember(memory, value);
+        public bool RemembersSkillCheck(int skill) => World.RemembersSkillCheck(skill);
 
         public int SkillCheck(int skill, IRandom random)
         {

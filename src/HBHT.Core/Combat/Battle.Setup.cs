@@ -313,38 +313,17 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// The Ranger's roll in an ambush (<c>Party.BattleAmbushRoll</c>, <c>0x80076C60</c>): the member with the strictly
-    /// best modified Ranger who has the Stamina for it, dead or not, rolls a d100 against Intelligence × 3 + Ranger × 10.
-    /// Under it, the step for what's left (<see cref="Party.SkillCheckStep"/>), for the Stamina it costs (5 less the Ranger,
-    /// at least 1); otherwise 0. With no one to roll, <see cref="NoAmbushRoll"/>, with no draw.
+    /// The party's roll in an ambush (<c>Party.BattleAmbushRoll</c>, <c>0x80076C60</c>): the skill with a <see cref="SkillChecks.Ambush"/>
+    /// check, 1.0's Ranger, whose maker is the member with the strictly best modified level who has the Stamina for it, dead or not,
+    /// rolling a d100 against Intelligence × 3 + Ranger × 10. Under it, the step for what's left, for the Stamina it costs (5 less
+    /// the Ranger, at least 1); otherwise 0. With no one to roll, <see cref="NoAmbushRoll"/>, with no draw.
     /// </summary>
     public static int AmbushRoll(Party party, IRandom random)
     {
-        Character? ranger = null;
-        var best = 0;
-        foreach (var member in party.Slots)
-        {
-            if (member is null)
-                continue;
-            var skill = member.Skills.Modified(Skill.Ranger);
-            if (best < skill && member.Stats.Modified(Stat.Stamina) >= Math.Max(1, 5 - skill))
-            {
-                best = skill;
-                ranger = member;
-            }
-        }
-        if (ranger is null)
+        if (party.Checks is not { } checks || checks.For(CheckUse.Ambush) is not var (skill, check)
+            || SkillCheckRules.Maker(party, skill, check) is not { } ranger)
             return NoAmbushRoll;
-        var target = (ushort)(ranger.Stats.Modified(Stat.Intelligence) * 3 + best * 10);
-        var roll = random.RollD(1, 100);
-        if (roll >= target)
-            return 0;
-        var step = Party.SkillCheckStep((short)(target - roll));
-        var cost = Math.Max(1, 5 - best);
-        if (ranger.Stats.Modified(Stat.Stamina) < cost)
-            return 0;
-        ranger.DrainStamina(cost);
-        return step;
+        return checks.Check(ranger, skill, check, random);
     }
 
     /// <summary>

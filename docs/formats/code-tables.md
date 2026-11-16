@@ -37,6 +37,7 @@ Code tables name entities, dialogue entities, spells, armor, weapons and items b
 | Camp dialogue check (4240, set while it runs) | `Camp.cpp` | Fact | camping `Checking` |
 | Camp scenes: the first script object in the player's chunk whose flag A is one of eight, and holds, however far | `CampDialogueFlags` `0xD85F0` (`Camp_CheckDialougFlags`) | `EngineTables` | triggers on `camp.started` (`TriggerImporter`) |
 | Camp ambushes only while derived 5004 holds (`FLAG_Gwernia2MembersNoBrenna`: two of Abrecan, Godric and Rheda joined) | `Party::CampCheck` | Fact | camping `Ambushes` |
+| The camp ambush is lowered by the best Ranger, up to 10 | `Party::CampAmbushCheck` `0x80078d14` | Fact | camping `Skill`, `SkillCap` |
 | The lighthouse chunks' lit scenes while 5017 holds: the dark scenes tested, the flag and the lit scenes, as immediates | `CheckToggleZoneScene` `0x8000aa14`, from `0x8000aa3c` | `ToggledScenes` | map set chunks' `swap` ([maps](maps.md)) |
 | Minimap pieces by flag: the Ehud underground (4222–4232), the Roog entrance (4233–4237), the Barrows (4286–4294) | `MinimapFlagImages` `0xE07C8` (`minimap_dats_2`); which Barrows piece each shows, `MiniMap::BarrowsFlags` `0x8004bfac` | `Minimaps`, the Barrows' as facts (`MinimapImporter`) | a map set's `minimap` |
 | The Theatre lists a cinematic once its title's flag is set | `TheatreMenu.cpp` | DB block | cinematic |
@@ -98,6 +99,8 @@ Which events the base plugin's triggers carry, with the call sites, is [events](
 | Trainers: 200 gold from level 0, (n + 1) × 40 for level n, 80% of the experience | `GetSkillTrainGoldPrice`, `WidgetSkillTrain::Confirm` | Fact | progression `Training` |
 | Spells stop at level 10, and cost their byte × 50 per level squared | `TempSpell::IsMaxRank`, `TempSpell::Init` | Fact | progression, spell |
 | Oriana trains for no gold: entity list position 144. No other trainer is special-cased; a trainer teaches from its own entity record (`init_skill_trainer`) | `shopkeepNotOriana` | Fact | progression `Training.FreeTrainers` |
+| The step table: the least margin of each of the 21 steps a check's, strike's, cast's or resist roll's margin goes through | `SkillSteps` `0xDAF48` (`gSkillCheck`, read by `Party.SkillCheckStep` `0x80008654`) | `CharacterTables` | progression `Steps` |
+| What each skill is checked for: its script check (`Party::SkillCheck`), locks, traps, the harvest, secret doors, crafting and the battle's ambush roll, each its maker, weighted total and Stamina ([characters](../systems/characters.md#skill-checks)) | `Party::SkillCheck`, `Lockpicking`, `DisarmSkill`, `HarvestSkill`, `SecretLock`, `CraftPotion`, `CraftArmor`, `Party.BattleAmbushRoll` `0x80076C60` | Fact (`SkillCheckFacts`) | skill `Checks` (ADR 0041) |
 | Members whose sheets are kept when they leave: Abrecan, Arturo, Becan, Godric, Keelin | `SaveEntity::GetSlot`, jump table `0x800CDD88` | Fact (`CharacterImporter.KeptMemberPositions`) | entity `Member.Kept` |
 | The Archmage Staff stays with a member who leaves, as when taking it off | `Party::StripMember`, `RemoveWeaponsFrom` | Fact | weapon `Fixed` |
 

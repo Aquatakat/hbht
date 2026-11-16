@@ -223,30 +223,24 @@ public static class CodeGates
     }
 
     /// <summary>
-    /// The chance the party disarms a trap of <paramref name="level"/> (<see cref="Items.Containers.Disarm"/>): its mechanic, the member with
-    /// the highest Mechanic above 0 who has the Stamina it costs, rolls d100 under Intelligence × 4 + Mechanic × 10, and the step that
-    /// leaves must reach the level. A trap the party has no chance at is a gate not met, so the step isn't played: a trap that goes off
+    /// The chance the party disarms a trap of <paramref name="level"/> (<see cref="Items.Containers.Disarm"/>): its disarmer, in 1.0 the
+    /// member with the highest Mechanic above 0 who has the Stamina it costs, rolls d100 under the trap check's total (Intelligence × 4 +
+    /// Mechanic × 10), and the step that leaves must reach the level. A trap the party has no chance at is a gate not met, so the step isn't played: a trap that goes off
     /// destroys its container, and its Opened and Used flags never come.
     /// </summary>
     public static double DisarmChance(Party party, int level)
     {
         if (level == 0)
             return 1;
-        Character? mechanic = null;
-        var best = 0;
-        foreach (var member in party.Members)
-        {
-            var skill = member.Skills.Modified(Skill.Mechanic);
-            if (best < skill && Math.Max(10 - skill, 1) <= member.Stats.Modified(Stat.Stamina))
-                (mechanic, best) = (member, skill);
-        }
-        if (mechanic is null)
+        if (Items.Containers.Disarmer(party) is not var (mechanic, skill, check))
             return 0;
-        var total = (ushort)(mechanic.Stats.Modified(Stat.Intelligence) * 4 + best * 10);
+        var checks = party.Checks!;
+        var total = SkillCheckRules.Total(mechanic, skill, check);
         var passes = 0;
         for (var roll = 1; roll <= 100; roll++)
         {
-            if (roll < total && Party.SkillCheckStep((short)(total - roll)) is var step and not 0 && step >= level)
+            var step = check.Inverted ? checks.Step((short)(roll - total)) : roll < total ? checks.Step((short)(total - roll)) : 0;
+            if (step != 0 && step >= level)
                 passes++;
         }
         return passes / 100.0;

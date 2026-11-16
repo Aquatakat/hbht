@@ -217,7 +217,7 @@ internal static class EffectRules
             {
                 var strength = i.Escape * sheet.Stats.Modified(Stat.Strength);
                 var roll = random.RollD(1, 100);
-                if (roll < strength && Party.SkillCheckStep((short)(strength - roll)) != 0)
+                if (roll < strength && sheet.Rules.Checks.Step((short)(strength - roll)) != 0)
                     return false;
                 break;
             }

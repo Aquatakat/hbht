@@ -33,6 +33,8 @@ public class ScriptRunnerTests
         public bool InParty(RecordId entity) => Members.Contains(entity);
         public bool HasItem(RecordId item) => Items.Contains(item);
         public int SkillCheck(int skill, IRandom random) => Skills.GetValueOrDefault(skill);
+        // 1.0's Troubadour check is forgotten (SkillCheck.Forgotten).
+        public bool RemembersSkillCheck(int skill) => skill != 9;
         public int BestStat(int stat) => 0;
         public int WorstStat(int stat) => 0;
         public int MemberStat(RecordId? member, int stat) => 0;

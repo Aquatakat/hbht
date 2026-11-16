@@ -226,7 +226,7 @@ public sealed class MagicTests
         var rheda = Characters.Create(Characters.Alaron().WithLevel(19).WithAttributes(new Attributes(22, 12, 15, 16, 15, 68)));
         Assert.Equal(163, Casting.Chance(rheda, 4, MagicData.Record.Chance, PartOfDay.Midday, 0, 0, hostile: false));
         Assert.Equal(98, Casting.Chance(rheda, 4, MagicData.Record.Chance, PartOfDay.Night, 0, 0, hostile: false));
-        Assert.Equal(4, CharacterParty.SkillCheckStep(163 - 100));
+        Assert.Equal(4, Characters.Rules.Checks.Step(163 - 100));
     }
 
     [Fact]

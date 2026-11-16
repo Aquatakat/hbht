@@ -11,8 +11,8 @@ They port the original's `CharStats` (`stats.cpp`), `CharSkills` (`skills.cpp`),
   - **`combat`** (`EntityCombat`) holds what combat's code keeps about one entity (ADR 0032): `fightsForParty` (Sholeh), `bystander`, `flee` (`Forbids` or `Allows`), `rooted`, `untargetable`, `bossFlag` and `bossStyle`; [combat](combat.md) has where each is in the original. `body.weaponsInModel` and `body.bowHand` are how its body holds weapons, and `trainsFree` is Oriana's.
 - **Spells** (`aidyn:spell/0x…`) carry the spell DB's fields. Their training cost is the ROM's byte × 50 (`TempSpell::Init`).
 - **Stats** (`aidyn:stat/0`–`6`): Intelligence, Willpower, Dexterity, Endurance, Strength, Stamina and Level, with their names and descriptions from the string tables, their base caps (`base_stat_cap`), caps (`modded_stat_cap`) and training costs (`stat_multiplier`). The Level has no description or cost: only experience raises it.
-- **Skills** (`aidyn:skill/0`–`11`) and **weapon skills** (`aidyn:weaponskill/0`–`10` by weapon class, and `11` the shield; ADR 0033 dropped the `WeaponClass` enum, so a weapon names its weapon skill), with names, descriptions, training costs and the caps 10 and 15 (`SKILLMAXBASE`, `SKILLMAXMOD`). Merchant costs 750 and Ranger 1000. The six monster weapon classes cost nothing and have no description; the shield's name and cost (500) are literals in code.
-- **Progression** (`aidyn:progression/0`): the experience each level starts at (`EXP_TNL`, levels 0–40), the award multiplier (1.5) and the training prices. The first spell's help is a trigger (below).
+- **Skills** (`aidyn:skill/0`–`11`) and **weapon skills** (`aidyn:weaponskill/0`–`10` by weapon class, and `11` the shield; ADR 0033 dropped the `WeaponClass` enum, so a weapon names its weapon skill), with names, descriptions, training costs and the caps 10 and 15 (`SKILLMAXBASE`, `SKILLMAXMOD`). Merchant costs 750 and Ranger 1000. The six monster weapon classes cost nothing and have no description; the shield's name and cost (500) are literals in code. A skill's `checks` are what it's checked for ([skill checks](#skill-checks)).
+- **Progression** (`aidyn:progression/0`): the experience each level starts at (`EXP_TNL`, levels 0–40), the award multiplier (1.5), the training prices, and the step table (`steps`, [skill checks](#skill-checks)). The first spell's help is a trigger (below).
 - **Schools** (`aidyn:school/0`–`5`, ADR 0033): Chaos, Elemental, Naming, Necromancy, the unschooled (4) and Star, with their icons (`Spell.SchoolIcons`, `0x800DEFC0`), `learnsEverySchool` (Chaos: a Chaos character learns any school's spells) and `dispellable` (not the unschooled: `Entity.Dispel`, `0x80071CD8`, returns at once for school 4). The names are the port's; the game never shows one.
 
 The tables are read from the code segment for each ROM version, and the literals are carried as facts from the code.
@@ -55,22 +55,53 @@ Base values read capped at the base cap, and modified ones at the cap and at lea
 
 - **Best, worst and a member's stat** read modified values. The average level reads modified Levels, so damage lowers it.
 - **The member best at a skill** is the one with the highest modified level, the later on a tie, dead or not; a member at 0, or who can't learn it, still counts. Only an empty party has none.
-- **Skill checks** (`Party::SkillCheck`) give 0 to 21. The Wizard check reads the most skilled member. Most roll d100, take away the best member's bonus and turn what's left into a step: 1 below 26, then 2 from 26, 3 from 46, 4 from 62, 5 from 81, 6 from 96, 7 from 111, and one more every 11 up to 21 from 266 (`gSkillCheck`). A high bonus there gives a low step. Loremaster, Diplomat and Troubadour work the other way: the bonus less the roll, and 0 if the roll reaches it.
+- **Skill checks** for scripts (`Party::SkillCheck`, a script's `check.skill`) give 0 to 21: each skill's `script` check ([skill checks](#skill-checks)).
 
-| Skill | Bonus |
+## Skill checks
+
+1.0 checks skills in a dozen functions; the port carries them all as one feature on the skill records (ADR 0041, `SkillCheckRules`, held by `CharacterRules.Checks`). A skill's `checks` has a check for each use the engine asks for: `script`, `lock`, `trap`, `harvest`, `secretDoor`, `craft` and `ambush`. The engine asks the first skill in slot order with the use; a recipe's craft check is its own skill's.
+
+A check (`SkillCheck`) says who makes it, the total they make it with and the Stamina it costs:
+
+- **Who** (`SkillCheck.Who`, `SkillCheckRules.Maker`): `MostSkilled`, the member with the highest modified level, the later on a tie, dead or not (`Party::GetMostSkilledMember`), so a member at 0 or who can't learn it still counts and only an empty party has none; `Able`, the highest above 0, the first on a tie, who has the Stamina it costs at their level (`Party::DisarmSkill`, `Party.BattleAmbushRoll`); `Best`, whoever's total is highest (`Party::SecretLock`); `Party`, the party together, each stat its best value and the skill its best level, or with `summed` everyone's added, each a byte; `Chosen`, whom the menu picked. `living` counts the living only, and `needsSkill` makes no one of a maker at level 0.
+- **The total**: the skill's modified level × `perLevel`, each of `stats` (by stat ID) × its weight on the modified value, and `plus`, as 16 bits. 1.0's products are written expanded: Mechanic's (Mechanic × 5 + Intelligence + Dexterity) × 2 is `perLevel` 10 with Intelligence 2 and Dexterity 2; armor's masks the sum to 15 bits before doubling, which leaves the doubled 16 bits as they are.
+- **The roll**: a d100. Below the total, the margin goes through the step table to a step; at or over it, 0. An `inverted` check's step is the roll's less the total instead, which never fails, and a high total gives a low step: 1.0's way for most skills' script checks. A `secondRoll` takes a first step under its `from` as its `below`, and from there rolls again, and the second counts.
+- **The Stamina** (`stamina`): `from` less the level × `perLevel`, at least `least`, paid `OnPass` (a maker who then can't pay fails, `Party::DisarmDamage`) or `First` (none, and nothing is rolled). The party together pays none, and `PluginSet.Validate` refuses Stamina or `summed` on such a check.
+- **The step table** (`steps` on the progression record; `gSkillCheck` at `0x800DA348`, `CodeTable.SkillSteps`, read by `Party.SkillCheckStep`, `0x80008654`): the least margin of each step, 1 below 26, then 2 from 26, 3 from 46, 4 from 62, 5 from 81, 6 from 96, 7 from 111, and one more every 11 up to 21 from 266. A strike's, a cast's and a resist roll's margins go through it too (`SkillCheckRules.Step`).
+
+What each use does with the check is the engine's, and the base plugin's checks are 1.0's:
+
+| Use | 1.0's skill | Who, total and Stamina | What it does |
+| --- | --- | --- | --- |
+| `lock` | Thief | The most skilled; max(10 − Thief, 1), paid as it's picked | No roll: it opens when the picker's level, counted up to 10, less 1 reaches its level (`Party::Lockpicking`, [items](items.md#containers)) |
+| `trap` | Mechanic | The able; Intelligence × 4 + Mechanic × 10; max(10 − Mechanic, 1) on a pass | The step must reach the trap's level (`Party::DisarmSkill`) |
+| `harvest` | Ranger | The most skilled; Intelligence + Ranger × 7 | The total × d100 ÷ 100, held to 0–1, scales a source's count (`Party::HarvestSkill`) |
+| `secretDoor` | Ranger | The best; Intelligence × 3 + Ranger × 10 | The step must reach the door's level (`Party::SecretLock`, [map objects](map-objects.md)) |
+| `craft` | Alchemist, Mechanic | The brewer: Intelligence × 3 + Alchemist × 6, free. The armorer: (Mechanic × 5 + Intelligence + Dexterity) × 2, max(5 − Mechanic, 1) on a pass | The step must reach the recipe's ([items](items.md#crafting)) |
+| `ambush` | Ranger | The able; Intelligence × 3 + Ranger × 10; max(1, 5 − Ranger) on a pass | The step moves the party's spawns ([combat](combat.md)); with no one, 2 and no draw |
+
+The camp ambush reads only a level, the camping record's `skill` ([camping](camping.md)). The `script` checks:
+
+| Skill | Who and total |
 | --- | --- |
-| Alchemist | Intelligence × 3 + Alchemist × 6 |
-| Diplomat | The living members' best Intelligence × 3 + their Diplomat levels summed × 10 + 50, the other way. Below step 3 it's 2; otherwise it's rolled again, and the second counts. |
-| Healer | Intelligence × 3 + Healer × 10 |
-| Loremaster | The living members' best Intelligence × 3 + their Loremaster levels summed × 6, the other way |
-| Mechanic | (Mechanic × 5 + Intelligence + Dexterity) × 2 |
-| Merchant | Every member's best Intelligence × 3 + the best Merchant's level × 10 |
-| Ranger | The best Ranger's level × 10 + 80 |
-| Stealth | None: the check is a stub, and always 0 |
-| Thief | Intelligence × 4 + Thief × 10 |
-| Troubadour | The best Troubadour's level + Dexterity × 3, the other way; 0 if no one has the skill |
-| Warrior | Intelligence + Warrior × 7 + Stamina |
-| Wizard | (Wizard × 5 + Intelligence) × 2 |
+| Alchemist | The most skilled's Intelligence × 3 + Alchemist × 6, inverted |
+| Diplomat | The living together: their best Intelligence × 3 + their Diplomat summed × 10 + 50. A first step under 3 gives 2; from 3 it's rolled again, and the second counts. |
+| Healer | Intelligence × 3 + Healer × 10, inverted |
+| Loremaster | The living together: their best Intelligence × 3 + their Loremaster summed × 6 |
+| Mechanic | (Mechanic × 5 + Intelligence + Dexterity) × 2, inverted |
+| Merchant | The party together, dead or not: the best Intelligence × 3 + the best Merchant × 10, inverted |
+| Ranger | The party together: the best Ranger × 10 + 80, inverted, so every check is step 1 (the roll less at least 80 leaves 20 at most) |
+| Stealth | None: 1.0's check is a stub, always 0 |
+| Thief | Intelligence × 4 + Thief × 10, inverted |
+| Troubadour | The most skilled's Troubadour + Dexterity × 3; none at 0. `forgotten`: the script object doesn't remember it (`SKILL_Troubador` in `dialougSkillCheck`) |
+| Warrior | Intelligence + Warrior × 7 + Stamina, inverted |
+| Wizard | (Wizard × 5 + Intelligence) × 2, inverted |
+
+The importer writes them as facts (`SkillCheckFacts`) and reads the step table (`CharacterTables.SkillSteps`). `SkillCheckParityTests` holds every check of the imported records to the port's code from before they came out of it, over parties of every size and many seeds.
+
+**A mod's own skill isn't checked.** Characters hold the original's 24 skill slots (ADR 0032), so a mod's skill records load, and can carry checks, but `SkillCheckRules.For` finds only the original's skills and weapon skills. A mod can change any of those checks, give a use to another of them, or shorten the step table.
+
+**Left for the skill-action feature:** the Healer's and the Troubadour's actions (the herb heal and the restore, Lay On Hands, Perform), whose rows, icons, Stamina, targets and effects are still code ([hardcoded content](../hardcoded-content.md#skill-checks-and-crafting)); their checks will be `SkillCheck`s, the herb heal's and the restore's `Chosen` with Stamina paid `First`.
 
 ## Joining and leaving
 

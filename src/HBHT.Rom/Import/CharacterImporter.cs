@@ -300,7 +300,7 @@ internal static class CharacterImporter
         ];
     }
 
-    /// <summary>The twelve skills, <c>aidyn:skill/0</c> to <c>11</c>.</summary>
+    /// <summary>The twelve skills, <c>aidyn:skill/0</c> to <c>11</c>, with what each is checked for (<see cref="SkillCheckFacts"/>).</summary>
     public static List<SkillRecord> BuildSkills(GameDb db, CharacterTables tables)
     {
         var common = db.Strings[RomStringTable.Common];
@@ -309,7 +309,7 @@ internal static class CharacterImporter
         [
             .. Enumerable.Range(0, CharacterTables.SkillCount).Select(n => new SkillRecord(
                 RecordId.Decimal(RecordTypes.Skill, n), DialogueText.Unescape(common[SkillNameLine + n]),
-                DialogueText.Unescape(descriptions[n]), tables.SkillTrainingCosts[n], SkillBaseCap, SkillCap)),
+                DialogueText.Unescape(descriptions[n]), tables.SkillTrainingCosts[n], SkillBaseCap, SkillCap, Checks: SkillCheckFacts.For(n))),
         ];
     }
 
@@ -332,8 +332,8 @@ internal static class CharacterImporter
         ];
     }
 
-    /// <summary>The progression, <c>aidyn:progression/0</c>.</summary>
+    /// <summary>The progression, <c>aidyn:progression/0</c>, with the step table.</summary>
     public static ProgressionRecord BuildProgression(CharacterTables tables) => new(
         RecordId.Decimal(RecordTypes.Progression, 0), tables.LevelExperience, ExpAward,
-        new TrainingPrices(FirstLevelGold, GoldPerLevel, TrainerExp, SpellMaxLevel));
+        new TrainingPrices(FirstLevelGold, GoldPerLevel, TrainerExp, SpellMaxLevel), tables.SkillSteps);
 }

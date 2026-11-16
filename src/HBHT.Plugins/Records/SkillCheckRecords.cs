@@ -1,0 +1,128 @@
+using System.Text.Json.Serialization;
+
+namespace HBHT.Plugins.Records;
+
+/// <summary>
+/// What a skill is checked for (ADR 0041): each a <see cref="SkillCheck"/>, named by what the engine asks it for. The engine asks the
+/// first skill that has one, in slot order (skills, then weapon skills); a recipe's craft check is its own skill's.
+/// </summary>
+/// <param name="Script">
+/// The party's check that a script's <c>check.skill</c> (and a trigger's) reads, 0 to 21 (<c>Party::SkillCheck</c>,
+/// <c>dialougSkillCheck</c>). None, and the check is 0: 1.0's Stealth check is a stub.
+/// </param>
+/// <param name="Lock">
+/// Who picks a lock and the Stamina it costs (<c>Party::Lockpicking</c>). Nothing is rolled: the lock opens when the picker's level,
+/// counted up to 10, less 1 reaches its level; a level of 10 is far beyond anyone.
+/// </param>
+/// <param name="Trap">Who disarms a trap, what they roll and its Stamina (<c>Party::DisarmSkill</c>); the step must reach the trap's level.</param>
+/// <param name="Harvest">
+/// The share of a herb, spice or gem source the party takes (<c>Party::HarvestSkill</c>): the total times d100 ÷ 100, held to 0–1, in
+/// single precision. Nothing's step is read.
+/// </param>
+/// <param name="SecretDoor">The search for a secret door (<c>Party::SecretLock</c>); the step must reach the door's level.</param>
+/// <param name="Craft">
+/// A recipe of this skill (<see cref="RecipeRecord.Skill"/>): the member the menu picked rolls it, and the step must reach the
+/// recipe's (<c>Party::CraftPotion</c>, <c>Party::CraftArmor</c>).
+/// </param>
+/// <param name="Ambush">
+/// The battle's ambush roll (<c>Party.BattleAmbushRoll</c>, <c>0x80076C60</c>): its step moves the party's spawns; with no one to
+/// roll, the spawns stay as an ambush has them.
+/// </param>
+public sealed record SkillChecks(
+    SkillCheck? Script = null,
+    SkillCheck? Lock = null,
+    SkillCheck? Trap = null,
+    SkillCheck? Harvest = null,
+    SkillCheck? SecretDoor = null,
+    SkillCheck? Craft = null,
+    SkillCheck? Ambush = null);
+
+/// <summary>
+/// A check of a skill (ADR 0041): who in the party makes it, the total they make it with, and the Stamina it costs. The total is
+/// the skill's level × <see cref="PerLevel"/>, each of <see cref="Stats"/> × its weight, and <see cref="Plus"/>, as 16 bits. The
+/// check rolls a d100: below the total, the margin (the total less the roll) goes through the progression's step table
+/// (<see cref="ProgressionRecord.Steps"/>) to a step of 1 to 21; at or above it, the check fails, 0.
+/// </summary>
+/// <param name="Who">Who makes it.</param>
+/// <param name="Living">Only the living count.</param>
+/// <param name="PerLevel">What each level of the skill adds to the total.</param>
+/// <param name="Stats">What each point of a stat adds, by stat; the modified values.</param>
+/// <param name="Plus">What's added to the total.</param>
+/// <param name="Summed">
+/// With <see cref="SkillCheckWho.Party"/>, the skill's level is everyone's summed, rather than the best (<c>Party::SkillCheck</c>'s
+/// Loremaster and Diplomat).
+/// </param>
+/// <param name="Inverted">
+/// The step is the roll's less the total, and never fails: a high total gives a low step. 1.0's party checks of most skills work so,
+/// which the base plugin keeps.
+/// </param>
+/// <param name="NeedsSkill">No one makes it whose level is 0: the check is 0 (1.0's Troubadour).</param>
+/// <param name="Forgotten">
+/// A script's check: the map object that started the script doesn't remember it, so each run rolls again (1.0's Troubadour,
+/// <c>dialougSkillCheck</c>).
+/// </param>
+/// <param name="Stamina">What it costs, and when; none, and it's free.</param>
+/// <param name="SecondRoll">A first roll can lead to a second, which counts in its place.</param>
+public sealed record SkillCheck(
+    SkillCheckWho Who = SkillCheckWho.MostSkilled,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Living = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int PerLevel = 0,
+    IReadOnlyDictionary<RecordId, int>? Stats = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Plus = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Summed = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Inverted = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool NeedsSkill = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Forgotten = false,
+    SkillStamina? Stamina = null,
+    SkillCheckSecondRoll? SecondRoll = null);
+
+/// <summary>Who in the party makes a check.</summary>
+public enum SkillCheckWho
+{
+    /// <summary>The member with the highest modified level in the skill, the later on a tie, dead or not (<c>Party::GetMostSkilledMember</c>); none in an empty party.</summary>
+    MostSkilled,
+    /// <summary>
+    /// The member with the highest modified level above 0, the first on a tie, who has the Stamina the check costs at that level
+    /// (<c>Party::DisarmSkill</c>, <c>Party.BattleAmbushRoll</c>); none if no one has.
+    /// </summary>
+    Able,
+    /// <summary>The member whose total is the highest (<c>Party::SecretLock</c>).</summary>
+    Best,
+    /// <summary>
+    /// The party together: each stat its best value, the skill its best level, or everyone's summed (<see cref="SkillCheck.Summed"/>),
+    /// each as a byte. No one pays Stamina.
+    /// </summary>
+    Party,
+    /// <summary>The member the menu picked: a craft check's. Asked of the party, no one makes it.</summary>
+    Chosen,
+}
+
+/// <summary>
+/// What a check costs in Stamina: <see cref="From"/> less the skill's level × <see cref="PerLevel"/>, at least <see cref="Least"/>.
+/// Who can't pay it fails.
+/// </summary>
+/// <param name="Paid">When it's paid.</param>
+public sealed record SkillStamina(
+    int From,
+    int Least = 0,
+    int PerLevel = 1,
+    StaminaPaid Paid = StaminaPaid.OnPass)
+{
+    /// <summary>What it costs at <paramref name="level"/>.</summary>
+    public int Cost(int level) => Math.Max(From - PerLevel * level, Least);
+}
+
+/// <summary>When a check's Stamina is paid.</summary>
+public enum StaminaPaid
+{
+    /// <summary>Once the roll passes: then, without the Stamina, the check fails after all (<c>Party::DisarmDamage</c>).</summary>
+    OnPass,
+    /// <summary>Before the roll: without it, nothing is rolled (<c>Party::HerbHeal</c>).</summary>
+    First,
+}
+
+/// <summary>
+/// A first roll whose step reaches <see cref="From"/> is rolled again, and the second counts; under it, the check gives
+/// <see cref="Below"/> (1.0's Diplomat: 3 and 2).
+/// </summary>
+public sealed record SkillCheckSecondRoll(int From, int Below);

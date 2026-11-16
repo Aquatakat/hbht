@@ -579,6 +579,7 @@ Settings.SoundVolume = 0x800e88fc; // Settings.cs: a float, 1.0 in a new game
 Settings.MusicVolume = 0x800e8900; // Settings.cs: a float, 0.65 in a new game
 gGlobals.text = 0x800e8920; // string 0x800d7ac0
 CodeTable.FontFaces = 0x800e8d18; // RomVersion.cs
+CodeTable.SkillSteps = 0x800e8d58; // RomVersion.cs: the step table, read by Party.SkillCheckStep (0x8000b480)
 Party.KeptSheets = 0x800e8f10; // docs/systems/saves.md
 PakSave.Thumbnail = 0x800e8f20; // coined; docs/systems/saves.md: pointer to the 0x1000-byte 64 x 32 RGBA5551 snapshot Weather.Pause makes and PakSave.CopyThumbnail copies
 RomLayout.MapChunkLists = 0x800e9c50; // RomVersion.cs

@@ -35,7 +35,7 @@ public sealed class GameState : IScriptWorld
         Flags = FlagNetwork.Load(plugins);
         StateFlagsRecord = plugins.Singleton<StateFlagsRecord>();
         StateFlags = new StateFlags(Flags, StateFlagsRecord);
-        Party = new Party(Items, Flags);
+        Party = new Party(Items, Flags) { Rules = Rules };
         _saves = new CharacterSaves(plugins, Rules, Items, Flags, _problems);
         Minimaps = new MinimapSeen(plugins);
         _problems.AddRange(Rules.Magic.Problems);
@@ -272,7 +272,7 @@ public sealed class GameState : IScriptWorld
     /// </summary>
     public Party CopyParty()
     {
-        var party = new Party(Items);
+        var party = new Party(Items) { Rules = Rules };
         new CharacterSaves(Plugins, Rules, Items, Flags, []).Load(party, SaveParty());
         return party;
     }
@@ -394,7 +394,10 @@ public sealed class GameState : IScriptWorld
 
     bool IScriptWorld.HasItem(RecordId item) => Party.HasItem(item);
 
-    int IScriptWorld.SkillCheck(int skill, IRandom random) => Party.SkillCheck((Skill)skill, random);
+    int IScriptWorld.SkillCheck(int skill, IRandom random) => skill is >= 0 and < SkillId.Count ? Party.SkillCheck(new SkillId(skill), random) : 0;
+
+    bool IScriptWorld.RemembersSkillCheck(int skill) =>
+        skill is not (>= 0 and < SkillId.Count) || Rules.Checks.Of(new SkillId(skill), CheckUse.Script) is not { Forgotten: true };
 
     int IScriptWorld.BestStat(int stat) => IsStat(stat) ? Party.BestStat((Stat)stat) : 0;
 
