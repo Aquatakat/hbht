@@ -239,4 +239,91 @@ public sealed class ValidationTests : IDisposable
             set.Validate().Problems.Where(p => p.Record.ToString() == "mymod:skill/1").Select(p => p.Path).Order(StringComparer.Ordinal));
         Assert.DoesNotContain(set.Validate().Problems, p => p.Record.ToString() == "mymod:skill/0");
     }
+
+    private const string CombatText = """
+        "fallback": "aidyn:entity/0x02BB", "defaultArena": "aidyn:chunk/16/A01", "lootGoldMultiplier": 2,
+        "text": { "noSpells": "", "noItems": "", "aura": { "follower": "", "leader": "", "hitpoints": "", "level": "", "protection": "",
+          "immune": "", "resistant": "", "vulnerable": "", "resistantBelow": 2 } },
+        """;
+
+    [Fact]
+    public void HittingFormulasReadAndOnesTheCoreCantEvaluateAreProblems()
+    {
+        var set = PluginSet.Load([Plugin("mymod", null, ("combat.json", $$"""
+            [
+              { "id": "mymod:combat/0", {{CombatText}}
+                "hitting": {
+                  "melee": {
+                    "chance": {
+                      "terms": [{ "stat": "aidyn:stat/4", "times": 3 }, { "of": "WeaponSkill", "times": 5 }, { "plus": 15, "when": "Behind" },
+                        { "of": "Distance", "less": 1, "times": -2, "beyond": 1 }, { "stat": "aidyn:stat/6", "base": true, "target": true, "times": -1 }],
+                      "factors": [{ "times": 1.5, "when": "TargetHeld" }, { "per": 0.01, "stat": "aidyn:stat/2" }, { "share": -0.1, "of": "Rain" }],
+                      "least": 1 },
+                    "critical": { "skill": "aidyn:skill/7", "share": 0.1 },
+                    "damage": { "dice": [{ "of": "WeaponDamage" }, { "of": "Tier", "stat": "aidyn:stat/4" }], "sides": 8,
+                      "terms": [{ "of": "Step", "times": 2 }, { "of": "Protection", "target": true, "times": -1 }], "least": 0 } },
+                  "ranged": { "chance": { "terms": [{ "plus": 50 }] }, "damage": { "dice": [{ "plus": 1 }], "sides": 6, "terms": [], "frontal": true } },
+                  "thrown": { "chance": { "terms": [{ "plus": 50 }] } },
+                  "shieldDefence": [{ "of": "Shield", "bySkill": "aidyn:weaponskill/11" }],
+                  "protection": { "terms": [{ "of": "ArmorProtection" }, { "skill": "aidyn:skill/10", "over": 4 }],
+                    "then": [{ "of": "ShieldDefence", "when": "Front" }] },
+                  "behindDot": 0.5 } },
+              { "id": "mymod:combat/1", {{CombatText}}
+                "hitting": {
+                  "melee": {
+                    "chance": {
+                      "terms": [{ "stat": "aidyn:stat/4", "skill": "aidyn:skill/1" }, { "times": 2 }, { "of": "Rain" }, { "of": "Step" },
+                        { "of": "Tier" }, { "skill": "aidyn:stat/1" }, { "of": "WeaponHit", "base": true }, { "plus": 1, "over": 0 }],
+                      "factors": [{ "times": 2, "per": 0.1, "of": "Height" }, { "per": 0.1 }, { "times": 0.5, "of": "Distance" }] },
+                    "critical": { "skill": "aidyn:stat/1", "share": -1 } },
+                  "ranged": { "chance": { "terms": [{ "plus": 50 }] }, "damage": { "dice": [], "sides": 0, "terms": [] } },
+                  "thrown": { "chance": { "terms": [{ "plus": 50 }] }, "damage": { "dice": [{ "plus": 1 }], "sides": 6, "terms": [] } },
+                  "shieldDefence": [{ "of": "ShieldDefence" }, { "skill": "aidyn:skill/10", "when": "Behind" }, { "stat": "aidyn:stat/2", "target": true }],
+                  "protection": { "terms": [{ "of": "Protection" }, { "of": "Height" }, { "plus": 1, "when": "Night" }] },
+                  "behindDot": 2 } },
+              { "id": "mymod:combat/2", {{CombatText}} "shadow": null }
+            ]
+            """), ("stats.json", """
+            [{ "id": "mymod:stat/0", "name": "Luck", "description": null, "baseCap": 30, "cap": 40, "trainingCost": 12, "tiers": [3, 5, 5] }]
+            """))]);
+
+        var good = set.Get<CombatRecord>(RecordId.Parse("mymod:combat/0"))!.Hitting!;
+        Assert.Equal(new FormulaTerm(Of: FormulaQuantity.Distance, Less: 1, Times: -2, Beyond: 1), good.Melee.Chance.Terms[3]);
+        Assert.Equal(new FormulaFactor(Share: -0.1f, Of: FormulaQuantity.Rain), good.Melee.Chance.Factors![2]);
+        Assert.Equal(new FormulaTerm(Stat: RecordId.Parse("aidyn:stat/4"), Of: FormulaQuantity.Tier), good.Melee.Damage!.Dice[1]);
+        Assert.True(good.Ranged.Damage!.Frontal);
+        Assert.Equal(HitCondition.Front, good.Protection.Then![0].When);
+        Assert.DoesNotContain(set.Validate().Problems, p => p.Record.ToString() == "mymod:combat/0");
+        Assert.Equal(
+        [
+            ("mymod:combat/1", "hitting.behindDot"),
+            ("mymod:combat/1", "hitting.melee.chance.factors[0]"),
+            ("mymod:combat/1", "hitting.melee.chance.factors[1]"),
+            ("mymod:combat/1", "hitting.melee.chance.factors[2]"),
+            ("mymod:combat/1", "hitting.melee.chance.terms[0]"),
+            ("mymod:combat/1", "hitting.melee.chance.terms[1]"),
+            ("mymod:combat/1", "hitting.melee.chance.terms[2]"),
+            ("mymod:combat/1", "hitting.melee.chance.terms[3]"),
+            ("mymod:combat/1", "hitting.melee.chance.terms[4]"),
+            ("mymod:combat/1", "hitting.melee.chance.terms[5]"),
+            ("mymod:combat/1", "hitting.melee.chance.terms[6]"),
+            ("mymod:combat/1", "hitting.melee.chance.terms[7]"),
+            ("mymod:combat/1", "hitting.melee.critical.share"),
+            ("mymod:combat/1", "hitting.melee.critical.skill"),
+            ("mymod:combat/1", "hitting.melee.damage"),
+            ("mymod:combat/1", "hitting.protection.terms[0]"),
+            ("mymod:combat/1", "hitting.protection.terms[1]"),
+            ("mymod:combat/1", "hitting.protection.terms[2]"),
+            ("mymod:combat/1", "hitting.ranged.damage.dice"),
+            ("mymod:combat/1", "hitting.ranged.damage.sides"),
+            ("mymod:combat/1", "hitting.shieldDefence[0]"),
+            ("mymod:combat/1", "hitting.shieldDefence[1]"),
+            ("mymod:combat/1", "hitting.shieldDefence[2]"),
+            ("mymod:combat/1", "hitting.thrown.damage"),
+            ("mymod:combat/2", "hitting"),
+            ("mymod:stat/0", "tiers"),
+        ],
+            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
+                .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
+    }
 }

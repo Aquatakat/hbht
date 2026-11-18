@@ -30,6 +30,10 @@ namespace HBHT.Rom.Engine;
 /// The step table, the least margin of each of the 21 steps a check's margin goes through (<c>gSkillCheck</c>, read as u16s by
 /// <c>Party.SkillCheckStep</c>, <c>0x80008654</c>).
 /// </param>
+/// <param name="StrengthTiers">
+/// The values Strength's tiers end at, a melee blow rolling a die more for each the modified Strength is above (<c>Combatant.StrengthTier</c>,
+/// <c>0x80062008</c>, reading the bytes at <c>0x800E0C30</c>): 8 rising bytes.
+/// </param>
 /// <remarks>
 /// The decomp's C source has Merchant at 7500 and Ranger at 750. The ROMs, and the debug build's
 /// machine code, have 750 and 1000, so the source is wrong there.
@@ -41,7 +45,8 @@ public sealed record CharacterTables(
     IReadOnlyList<int> StatTrainingCosts,
     IReadOnlyList<int> SkillTrainingCosts,
     IReadOnlyList<int> WeaponTrainingCosts,
-    IReadOnlyList<int> SkillSteps)
+    IReadOnlyList<int> SkillSteps,
+    IReadOnlyList<int> StrengthTiers)
 {
     /// <summary>The attributes and the level.</summary>
     public const int StatCount = 7;
@@ -55,6 +60,9 @@ public sealed record CharacterTables(
 
     /// <summary>The steps a check's margin can come to, 1 to 21.</summary>
     public const int StepCount = 21;
+
+    /// <summary>Strength's tiers: a melee blow rolls 0 to 8 dice more.</summary>
+    public const int StrengthTierCount = 8;
 
     public static CharacterTables Read(RomImage rom)
     {
@@ -71,7 +79,16 @@ public sealed record CharacterTables(
             Words(rom, CodeTable.StatTrainingCosts, StatCount),
             Words(rom, CodeTable.SkillTrainingCosts, SkillCount),
             Words(rom, CodeTable.WeaponTrainingCosts, WeaponClassCount),
-            Steps(rom));
+            Steps(rom),
+            Tiers(rom));
+    }
+
+    private static List<int> Tiers(RomImage rom)
+    {
+        var tiers = rom.Table(CodeTable.StrengthTiers).ToArray().Select(b => (int)b).ToList();
+        if (tiers.Count != StrengthTierCount || tiers.Zip(tiers.Skip(1)).Any(p => p.First >= p.Second))
+            throw new InvalidDataException($"Strength's tiers aren't {StrengthTierCount} rising bytes: {string.Join(", ", tiers)}.");
+        return tiers;
     }
 
     private static List<int> Steps(RomImage rom)

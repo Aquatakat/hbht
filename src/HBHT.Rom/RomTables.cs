@@ -305,6 +305,11 @@ public enum CodeTable
     BowKindWeapons,
     /// <summary>The weapon DB positions that are thrown, as bytes ending with 0xFF (<c>Combat.ThrownKindWeapons</c>, <c>0x800E0C14</c> in 1.0): they fly as themselves.</summary>
     ThrownKindWeapons,
+    /// <summary>
+    /// The values Strength's tiers end at, 8 bytes (<c>0x800E0C30</c> in 1.0), which <c>Combatant.StrengthTier</c> (<c>0x80062008</c>)
+    /// reads: a melee blow rolls a d6 more for each the attacker's modified Strength is above.
+    /// </summary>
+    StrengthTiers,
     /// <summary>"Lay On Hands", the combat menu's row for the skill (<c>0x800D4880</c> in 1.0, <c>CombatMenu.PickLayOnHands</c>), a C string.</summary>
     CombatLayOnHands,
     /// <summary>"Heal With Herbs", the row for the skill (<c>0x800D4890</c> in 1.0, <c>CombatMenu.PickHealWithHerbs</c>), a C string.</summary>

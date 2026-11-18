@@ -166,8 +166,11 @@ public static class BasePlugin
     /// Heal With Herbs and Restore, the Troubadour's Perform, the Alchemist's and the Mechanic's crafting), with the <c>heal</c>
     /// effect's <c>amount</c>, the <c>restoreStat</c> and <c>performance</c> effects and a check's <c>passesAtTotal</c>, in place of
     /// the combat text's three skill rows.
+    /// 87 gives the combat record its hitting (ADR 0043): each attack's chance, critical roll and damage, the shield defence, protection
+    /// and the blow from behind as terms and factors; Strength's record its <c>tiers</c>, read from the ROM; and the magic record's
+    /// cast chance its <c>critical</c>.
     /// </summary>
-    public const int ImporterVersion = 86;
+    public const int ImporterVersion = 87;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

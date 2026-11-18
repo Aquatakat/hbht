@@ -326,7 +326,13 @@ public sealed record KnownSpell(RecordId Spell, int Level);
 /// Raising it from <c>n</c> to <c>n + 1</c> costs (n + 1)² × this in experience (<c>stat_multiplier</c>).
 /// Null for the level, which only experience raises.
 /// </param>
-public sealed record StatRecord(RecordId Id, string Name, string? Description, int BaseCap, int Cap, int? TrainingCost);
+/// <param name="Tiers">
+/// The values its tiers end at, rising, which a hitting formula reads as <see cref="FormulaQuantity.Tier"/>: how many of them the
+/// modified value is above. 1.0's Strength's are a melee blow's extra dice (<c>Combatant.StrengthTier</c>, <c>0x80062008</c>, over
+/// the tiers at <c>0x800E0C30</c>): 4, 9, 17, 24, 28, 32, 36 and 39.
+/// </param>
+public sealed record StatRecord(RecordId Id, string Name, string? Description, int BaseCap, int Cap, int? TrainingCost,
+    IReadOnlyList<int>? Tiers = null);
 
 /// <summary>
 /// A skill (<c>aidyn:skill/0</c>–<c>11</c>, Alchemist to Wizard) or a weapon skill

@@ -19,7 +19,7 @@ internal static class MagicData
     public static readonly EffectDuration Cast = new(PerLevel: 1800);
 
     public static readonly MagicRecord Record = new(RecordId.Decimal(RecordTypes.Magic, 0),
-        new CastChance(4, 6, 1, 5, [0.75f, 1.25f, 1.25f, 0.75f, 0.75f], [0.5f, 0.75f, 1.25f, 1.5f]),
+        new CastChance(4, 6, 1, 5, [0.75f, 1.25f, 1.25f, 0.75f, 0.75f], [0.5f, 0.75f, 1.25f, 1.5f], HitData.CastCritical),
         new ResistRoll(3, 1, 1, 0.75f, 1.25f), RoundTicks: 600, MostDisabled: 2, Improvement: 0.1f, MaxLevel: 10);
 
     /// <summary>The inventory's record, with the reagents' items.</summary>

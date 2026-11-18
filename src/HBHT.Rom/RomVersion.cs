@@ -143,6 +143,7 @@ public static class RomVersions
         new(CodeTable.FlycamSequences,            120,    0x00E15DC, 0x00F014C),
         new(CodeTable.BowKindWeapons,             9,      0x00E1808, 0x00F0378),
         new(CodeTable.ThrownKindWeapons,          9,      0x00E1814, 0x00F0384),
+        new(CodeTable.StrengthTiers,              8,      0x00E1830, 0x00F03A0),
         new(CodeTable.ArmorList,                  68,     0x00E1850, 0x00F03C0),
         new(CodeTable.DialogEntityList,           0x25,   0x00E1900, 0x00F0470),
         new(CodeTable.EntityModels,               0x1848, 0x00E1930, 0x00F04A0),

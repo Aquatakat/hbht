@@ -65,7 +65,7 @@ internal static class CombatImporter
     /// <summary>
     /// The combat record: the Skeleton 0xBB (<c>BattleSetup.FillEnemies</c>), arena 0 as the arena a script's battle takes when it names
     /// none, the game over's script object, the first in its map (<see cref="GameOverMap"/>) that plays the script the ROM's list names
-    /// (<see cref="EngineTables.GameOverScript"/>), and the Shadow's rules. What the code keeps about one entity or item goes on it
+    /// (<see cref="EngineTables.GameOverScript"/>), the Shadow's rules, and 1.0's hitting (<see cref="HitFacts"/>, ADR 0043). What the code keeps about one entity or item goes on it
     /// (<see cref="Entities"/>, <see cref="Items"/>), and about one battle on what starts it (<see cref="BattleRules"/>).
     /// </summary>
     /// <param name="arenas">The arenas' chunks by number (<see cref="Arenas.Chunks"/>); without them, the Battlefields' A01.</param>
@@ -80,7 +80,8 @@ internal static class CombatImporter
             LootGoldMultiplier: 2,
             GameOver: gameOver is { } from ? new GameOverScene(from) : null,
             Text: text,
-            Shadow: Shadow(At));
+            Shadow: Shadow(At),
+            Hitting: HitFacts.Hitting);
     }
 
     private static RecordId EntityAt(EngineTables tables, int place) => DbRecordIds.Required(tables.EntityList[place], $"entity list place {place}");

@@ -302,7 +302,7 @@ public sealed class PluginSet
     /// (ADR 0031), an entity's combat traits and free training only with a sheet and training as another only without one (ADR 0032),
     /// each script or trigger op where it can run, a camera move with one target, and a range only on a trigger's condition
     /// (ADR 0034), a step table that rises from 0 and no Stamina or summed levels on a check the party makes together (ADR 0041),
-    /// and skill actions the core can carry out (ADR 0042).
+    /// skill actions the core can carry out (ADR 0042), and hitting formulas it can evaluate, with a stat's tiers rising (ADR 0043).
     /// </summary>
     private static IEnumerable<(string Path, string Message)> Rules(object? record)
     {
@@ -358,6 +358,16 @@ public sealed class PluginSet
                     else if (o is TeleporterObject { Destination: { } to, Arrival: { } arrival } && ChunkRecord.ChunkOf(arrival) != to)
                         yield return ($"objects[{o.Index}]", $"The teleporter's arrival is in {ChunkRecord.ChunkOf(arrival)}, not its destination {to}.");
                 }
+                break;
+            case CombatRecord { Hitting: null }:
+                yield return ("hitting", "A battle needs the hitting rules: each attack's chance and damage, the shield defence and protection.");
+                break;
+            case CombatRecord { Hitting: { } hitting }:
+                foreach (var problem in HittingRules.Problems(hitting))
+                    yield return problem;
+                break;
+            case StatRecord { Tiers: { } tiers } when tiers.Zip(tiers.Skip(1)).Any(p => p.First >= p.Second):
+                yield return ("tiers", "A stat's tiers rise, each above the one before.");
                 break;
             case ProgressionRecord progression when progression.Steps is not [0, ..]
                 || progression.Steps.Zip(progression.Steps.Skip(1)).Any(p => p.First >= p.Second):

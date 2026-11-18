@@ -23,6 +23,10 @@ namespace HBHT.Plugins.Records;
 /// The combat menus' and Sense Aura's words, which the code keeps rather than a string table.
 /// </param>
 /// <param name="Shadow">The Shadow's rules in any battle it's in (<c>gamecombat.cpp</c>'s Shadow functions). With none, no battle has them.</param>
+/// <param name="Hitting">
+/// How a blow lands (ADR 0043): each attack's chance, critical roll and damage, the shield's defence and protection. A battle needs
+/// them; the base plugin's are 1.0's.
+/// </param>
 public sealed record CombatRecord(
     RecordId Id,
     RecordId Fallback,
@@ -30,7 +34,8 @@ public sealed record CombatRecord(
     int LootGoldMultiplier,
     CombatText Text,
     GameOverScene? GameOver = null,
-    ShadowRule? Shadow = null);
+    ShadowRule? Shadow = null,
+    Hitting? Hitting = null);
 
 /// <summary>
 /// The Shadow's rules, in any battle it's in (<c>Combat.ShadowSlot</c>, <c>0x800D94CC</c>, set as its combatant is made): ADR 0008's

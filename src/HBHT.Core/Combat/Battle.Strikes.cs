@@ -30,14 +30,14 @@ public sealed partial class Battle
 {
     private const int AvoidsLine = 0x20, AttacksLine = 0x24, LosesLine = 0x30, LosesOneLine = 0x34, CriticalLine = 0x2C, MissesLine = 0x38;
 
-    /// <summary>The least any attack's chance comes to.</summary>
-    public const int LeastChance = 5;
+    private HitFormulas? _formulas;
 
     /// <summary>
-    /// The Strength tiers (<c>0x800E0C30</c>): a melee attack rolls a d6 more for each tier the attacker's modified Strength is
-    /// above (<c>Combatant.StrengthTier</c>, <c>0x80062008</c>).
+    /// How a blow lands, the combat record's hitting (<see cref="CombatRecord.Hitting"/>, ADR 0043): each attack's chance, critical roll
+    /// and damage, the shield defence and protection.
     /// </summary>
-    public static readonly IReadOnlyList<byte> StrengthTiers = [4, 9, 17, 24, 28, 32, 36, 39];
+    public HitFormulas Formulas => _formulas ??= new HitFormulas(
+        _rules.Hitting ?? throw new InvalidOperationException("The combat record has no hitting rules (ADR 0043), which every battle needs."));
 
     /// <summary>
     /// The attacker's request by its weapon's animation (<c>Combat.AnimationByWeaponClass</c>, <c>0x800D27E0</c>,
@@ -52,33 +52,23 @@ public sealed partial class Battle
     public static int AttackRequest(int animation) =>
         animation >= 0 && animation < AttackRequests.Count ? AttackRequests[animation] : OtherAttackRequest;
 
-    /// <summary>How many tiers of <see cref="StrengthTiers"/> a Strength is past (<c>Combatant.StrengthTier</c>), 0–8.</summary>
-    public static int StrengthTier(int strength)
-    {
-        for (var i = 0; i < StrengthTiers.Count; i++)
-        {
-            if (strength <= StrengthTiers[i])
-                return i;
-        }
-        return StrengthTiers.Count;
-    }
-
     /// <summary>The weapon a combatant attacks with (the sheet's <c>+0x24</c>): a party member's in hand, an enemy's natural one.</summary>
     public static WeaponStats? WeaponOf(Combatant c) => c.Sheet.Equipment.Weapon?.Item.Weapon;
 
     /// <summary>
     /// Whether <paramref name="attacker"/> strikes <paramref name="target"/> from behind (<c>Combatant.IsBehind</c>,
     /// <c>0x8005FB54</c>): it faces the target (<c>Combatant.IsAimedAt</c>, <c>0x8005FA44</c>: the point its distance away
-    /// along its facing is within half a unit of the target in X and Z, or the two stand at one point), and the target faces away,
-    /// within 45° (their facings' dot product, rounded half away from zero to six places, at least 0.7071).
+    /// along its facing is within half a unit of the target in X and Z, or the two stand at one point), and the target faces away:
+    /// their facings' dot product, rounded half away from zero to six places, at least the hitting record's
+    /// <see cref="Hitting.BehindDot"/> (1.0's 0.7071, 45°).
     /// </summary>
-    public static bool IsBehind(Combatant attacker, Combatant target)
+    public bool IsBehind(Combatant attacker, Combatant target)
     {
         if (!IsAimedAt(attacker, target.Cell))
             return false;
         var dot = Vector2.Dot(attacker.Facing, target.Facing) * 1e6f;
         dot = dot >= 0 ? MathF.Floor(dot + 0.5f) : -MathF.Floor(0.5f - dot);
-        return dot / 1e6f >= 0.7071f;
+        return dot / 1e6f >= Formulas.Rules.BehindDot;
     }
 
     private static bool IsAimedAt(Combatant attacker, Vector2 at)
@@ -89,28 +79,6 @@ public sealed partial class Battle
         var x = attacker.Facing.X * distance + attacker.Cell.X;
         var z = attacker.Facing.Y * distance + attacker.Cell.Y;
         return x >= at.X - 0.5f && x <= at.X + 0.5f && z >= at.Y - 0.5f && z <= at.Y + 0.5f;
-    }
-
-    /// <summary>
-    /// A shield's defence (<c>Combatant.ShieldDefence</c>, <c>0x8005F6B0</c>): its defence times the shield skill, plus Warrior,
-    /// which counts without a shield too, as a byte.
-    /// </summary>
-    public static int ShieldDefence(Character c) =>
-        (byte)(c.Equipment.ShieldDefense * c.Skills.Modified(SkillId.Shield) + c.Skills.Modified(Skill.Warrior));
-
-    /// <summary>
-    /// Protection against an attack (<c>Combatant.ProtectionVsAttack</c>, <c>0x8005F71C</c>, over <c>TotalProtection</c>,
-    /// <c>0x8005F570</c>): the sheet's (gear's and the spells'), body armor's, a fifth of Warrior and the potions' (the Defence
-    /// potion's and Acid's corrosion, <see cref="Character.PotionProtection"/>), none if under 1; and the shield's unless struck from
-    /// behind; as a byte.
-    /// </summary>
-    public static int Protection(Character c, bool behind)
-    {
-        var total = c.Protection + (c.Equipment.Armor?.Item.Protection ?? 0) + c.Skills.Modified(Skill.Warrior) / 5 + c.PotionProtection;
-        total = total < 1 ? 0 : total & 0xFF;
-        if (!behind && c.Equipment.Shield?.Item is { } shield)
-            total += shield.Protection;
-        return total & 0xFF;
     }
 
     /// <summary>
@@ -127,72 +95,31 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// The chance of a melee attack (<c>Combatant.MeleeChance</c>, <c>0x800622C4</c>): the attacker's modified Strength and
-    /// Endurance, base Level, its weapon's hit, 6 × its weapon skill and 2 × Warrior, less the target's 2 × Dexterity, base
-    /// Level and shield defence (no Dexterity or shield for a target held fast); 20 more from behind, and 10 × Thief; × 1.15
-    /// against a target with no Stamina; 5% a half unit the attacker stands higher; × 0.8 with no Stamina of its own, × 0.9 at
-    /// night; the aspect and the Troubadour; at least 5. Each step truncates to 16 bits, as the original's.
+    /// An attack's chance (ADR 0043): its formula's terms and factors (<see cref="HitFormulas.Chance"/>), then the attacker's aspect and
+    /// the Troubadour's performance, at least the formula's least, as 16 bits as the original's.
     /// </summary>
-    public int MeleeChance(Combatant a, Combatant t, bool behind)
+    /// <param name="distance">The cells between the two, as the attack's caller truncates it.</param>
+    public int Chance(AttackRule attack, Combatant a, Combatant t, bool behind, int distance)
     {
-        var (sheet, target) = (a.Sheet, t.Sheet);
-        var weapon = WeaponOf(a)!;
-        var s = (short)(sheet.Stats.Modified(Stat.Strength) + sheet.Stats.Modified(Stat.Endurance) + sheet.Stats.Base(Stat.Level));
-        s = (short)(s + weapon.Hit + 6 * WeaponSkill(sheet, weapon) + 2 * sheet.Skills.Modified(Skill.Warrior));
-        var held = t.IsImmobilised;
-        var defence = 2 * (held ? 0 : target.Stats.Modified(Stat.Dexterity)) + target.Stats.Base(Stat.Level) + (held ? 0 : ShieldDefence(target));
-        var raw = (short)(s - defence);
-        // Combatant.SkillTerm (0x80062ED8).
-        int c = (short)((short)(raw + 20 * (behind ? 1 : 0)) + sheet.Skills.Modified(Skill.Thief) * 10);
-        if (target.Stats.Modified(Stat.Stamina) == 0)
-            c = (short)(int)(c * 1.15f);
-        var height = HeightDifference(a, t);
-        c = (short)(int)(height * 0.05f * c + c);
-        if (sheet.Stats.Modified(Stat.Stamina) == 0)
-            c = (short)(int)(c * 0.8f);
-        if (PartOfDay == PartOfDay.Night)
-            c = (short)(int)(c * 0.9f);
-        c = AspectScale(sheet, c);
+        var c = Formulas.Chance(attack.Chance, Scene(a, t, behind, distance));
+        c = AspectScale(a.Sheet, c);
         c = Casting.TroubadourScale((short)c, TroubadourBonus, a.Hostile, Performance);
-        return Math.Max(LeastChance, (int)(short)c);
+        return Math.Max(attack.Chance.Least, (int)(short)c);
     }
 
-    /// <summary>
-    /// The chance of a ranged attack (<c>Combat.RangedChance</c>, <c>0x80062F50</c>): the attacker's modified Intelligence and
-    /// Dexterity, base Level, the weapon's hit, 6 × its skill and 2 × Warrior, less a point a cell past 6 away (less 5), the
-    /// target's base Level, and unless it's held fast its 2 × Dexterity and shield defence; 20 more from behind; × 1.2 against a
-    /// target that hasn't moved or acted, × 0.8 against one that has; × 1.15 against one with no Stamina; the height; × 0.9 with
-    /// no Stamina of its own; less 30% of the rain's intensity; × 0.7 at night; the aspect and the Troubadour; at least 5.
-    /// </summary>
-    public int RangedChance(Combatant a, Combatant t, bool behind)
-    {
-        var (sheet, target) = (a.Sheet, t.Sheet);
-        var weapon = WeaponOf(a)!;
-        var distance = (byte)(int)Vector2.Distance(a.Cell, t.Cell);
-        var s = (short)(sheet.Stats.Modified(Stat.Intelligence) + sheet.Stats.Modified(Stat.Dexterity) + sheet.Stats.Base(Stat.Level));
-        s = (short)(s + weapon.Hit + 6 * WeaponSkill(sheet, weapon) + 2 * sheet.Skills.Modified(Skill.Warrior));
-        if (distance > 6)
-            s = (short)(s - (distance - 5));
-        s = (short)(s - target.Stats.Base(Stat.Level));
-        if (!t.IsImmobilised)
-            s = (short)((short)(s - 2 * target.Stats.Modified(Stat.Dexterity)) - ShieldDefence(target));
-        int c = (short)(s + 20 * (behind ? 1 : 0));
-        if (t.Moves == 0)
-            c = (short)(int)(c * 1.2f);
-        if (target.Stats.Modified(Stat.Stamina) == 0)
-            c = (short)(int)(c * 1.15f);
-        c = (short)(int)(c * (HeightDifference(a, t) * 0.05f + 1.0f));
-        if (sheet.Stats.Modified(Stat.Stamina) == 0)
-            c = (short)(int)(c * 0.9f);
-        c = (short)(int)(c * (1.0f - Game.Weather.Intensity * 0.3f));
-        if (PartOfDay == PartOfDay.Night)
-            c = (short)(int)(c * 0.7f);
-        if (t.Moves != 0)
-            c = (short)(int)(c * 0.8f);
-        c = AspectScale(sheet, c);
-        c = Casting.TroubadourScale((short)c, TroubadourBonus, a.Hostile, Performance);
-        return Math.Max(LeastChance, (int)(short)c);
-    }
+    /// <summary>The chance of a melee attack (<c>Combatant.MeleeChance</c>, <c>0x800622C4</c>), by the hitting record's melee.</summary>
+    public int MeleeChance(Combatant a, Combatant t, bool behind) => Chance(Formulas.Rules.Melee, a, t, behind, CellsBetween(a, t));
+
+    /// <summary>The chance of a ranged attack (<c>Combat.RangedChance</c>, <c>0x80062F50</c>), by the hitting record's ranged.</summary>
+    public int RangedChance(Combatant a, Combatant t, bool behind) => Chance(Formulas.Rules.Ranged, a, t, behind, CellsBetween(a, t));
+
+    /// <summary>The cells between two combatants, truncated to a byte (<c>Combatant.DistanceTo</c>, <c>0x8006035C</c>).</summary>
+    private static int CellsBetween(Combatant a, Combatant t) => (byte)(int)Vector2.Distance(a.Cell, t.Cell);
+
+    /// <summary>What a blow's formulas read of the battle as it stands (<see cref="HitScene"/>).</summary>
+    internal HitScene Scene(Combatant a, Combatant t, bool behind, int distance, int step = 0) => new(
+        HitSide.Of(a), HitSide.Of(t), behind, PartOfDay == PartOfDay.Night, WeatherClass, Game.Weather.Intensity, HeightDifference(a, t),
+        distance, step);
 
     /// <summary>How much higher the attacker's cell is than the target's, in half units (<see cref="ArenaGrid.HeightDifference"/>).</summary>
     private int HeightDifference(Combatant a, Combatant t) =>
@@ -216,10 +143,11 @@ public sealed partial class Battle
         if (WeaponOf(a) is not { } weapon)
             return default;
         var random = Game.Random.Combat;
+        var attack = ranged ? Formulas.Rules.Ranged : Formulas.Rules.Melee;
         var behind = IsBehind(a, t);
-        var chance = ranged ? RangedChance(a, t, behind) : MeleeChance(a, t, behind);
+        var chance = Chance(attack, a, t, behind, CellsBetween(a, t));
         var roll = random.RollD(1, 100);
-        var adjusted = Casting.AdjustRoll(roll, chance, a.Sheet.Skills.Modified(Skill.Warrior), random);
+        var adjusted = HitFormulas.Turn(roll, chance, attack.Critical, a.Sheet, random);
         var skill = WeaponSkill(a.Sheet, weapon);
         var experience = skill < 6 ? (byte)((8 - skill) * (8 - skill)) : 5;
         var strike = new AttackOutcome(chance, roll, adjusted, 0, behind);
@@ -229,7 +157,7 @@ public sealed partial class Battle
             LogMiss(a, t, ranged);
             return strike;
         }
-        var damage = Damage(a, chance, adjusted, t, ranged ? 0 : 1, ranged ? false : behind);
+        var damage = Damage(a, chance, adjusted, t, attack, behind);
         if (!ranged)
             GainExperience(a, experience, weapon.Skill);
         var line = Line2(strike.Critical ? CriticalLine : AttacksLine, a, t);
@@ -245,24 +173,30 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// A hit's damage (<c>Combatant.MeleeDamage</c>, <c>0x80062AE4</c>): the weapon's dice, and a melee hit's a die more for each
-    /// Strength tier, in d6s; the margin's step (<see cref="SkillCheckRules.Step"/>) and the attacker's base Level; less the target's
-    /// protection; 2 × Thief more from behind; at least 1; through the target's resistances to the weapon's element; and the
-    /// weapon's spell as it strikes (<see cref="Strike(Combatant, Combatant)"/>).
+    /// A hit's damage (<c>Combatant.MeleeDamage</c>, <c>0x80062AE4</c>): the attack's damage formula (<see cref="BlowDamage"/>); through
+    /// the target's resistances to the weapon's element; and the weapon's spell as it strikes (<see cref="Strike(Combatant, Combatant)"/>).
     /// </summary>
-    private int Damage(Combatant a, int chance, int adjusted, Combatant t, int tiers, bool behind)
+    private int Damage(Combatant a, int chance, int adjusted, Combatant t, AttackRule attack, bool behind)
     {
         var weapon = WeaponOf(a)!;
-        var dice = (sbyte)(weapon.Damage + StrengthTier(a.Sheet.Stats.Modified(Stat.Strength)) * tiers);
-        var sum = (ushort)Game.Random.Combat.RollD(dice, 6);
-        var step = Game.Rules.Checks.Step((short)(chance - adjusted));
-        var d = (short)(sum + (step + a.Sheet.Stats.Base(Stat.Level) - Protection(t.Sheet, behind)));
-        d = (short)(d + a.Sheet.Skills.Modified(Skill.Thief) * 2 * (behind ? 1 : 0));
-        d = Math.Max((short)1, d);
+        var d = (short)BlowDamage(a, chance, adjusted, t, attack, behind);
         d = (short)ApplyResistance(t, d, weapon.DamageType);
         var proc = Strike(a, t);
         var extra = proc is { Result: CastResult.Damage, Damage: var e } ? e : 0;
         return (short)(extra + d);
+    }
+
+    /// <summary>
+    /// A hit's damage before the target's resistances, by the attack's damage formula (<see cref="HitFormulas.Damage"/>), its dice drawn on
+    /// the combat stream: the margin's step (<see cref="SkillCheckRules.Step"/>) read, and a blow from behind read as from the front where
+    /// the formula is <see cref="DamageFormula.Frontal"/>. An attack with no damage does none.
+    /// </summary>
+    internal int BlowDamage(Combatant a, int chance, int adjusted, Combatant t, AttackRule attack, bool behind)
+    {
+        if (attack.Damage is not { } formula)
+            return 0;
+        var step = Game.Rules.Checks.Step((short)(chance - adjusted));
+        return Formulas.Damage(formula, Scene(a, t, behind && !formula.Frontal, CellsBetween(a, t), step), Game.Random.Combat);
     }
 
     /// <summary>

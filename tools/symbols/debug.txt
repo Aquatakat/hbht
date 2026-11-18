@@ -604,6 +604,7 @@ CodeTable.CinematicFades = 0x800ef508; // RomVersion.cs
 MapObjectMemory.Count = 0x800ef5e0; // coined; docs/systems/saves.md: the byte before the chart: how many of its 19 entries are used
 MapObjectMemory.Chart = 0x800ef5e4; // coined; docs/systems/saves.md
 MapObjectMemory.Slots = 0x800ef6c8; // coined; docs/systems/saves.md: 19 bytes: the entries' slot numbers, those in use first; Remember takes Slots[Count], Forget puts its slot back at Slots[Count - 1]
+CodeTable.StrengthTiers = 0x800ef7a0; // RomVersion.cs: Strength's tiers, read by Combatant.StrengthTier
 CodeTable.DialogEntityList = 0x800ef870; // RomVersion.cs
 CodeTable.EntityModels = 0x800ef8a0; // RomVersion.cs
 CodeTable.DialogEntityModels = 0x800f10e8; // RomVersion.cs

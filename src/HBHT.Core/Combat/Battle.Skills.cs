@@ -65,7 +65,7 @@ public sealed partial class Battle
         var random = Game.Random.Combat;
         var distance = (byte)(float)System.Numerics.Vector2.Distance(a.Cell, t.Cell);
         var chance = ThrowChance(a, t, distance);
-        var roll = Casting.AdjustRoll(random.RollD(1, 100), chance, a.Sheet.Skills.Modified(Skill.Warrior), random);
+        var roll = HitFormulas.Turn(random.RollD(1, 100), chance, Formulas.Rules.Thrown.Critical, a.Sheet, random);
         var skill = a.Sheet.Skills.Modified(SkillId.Thrown);
         var points = skill < 6 ? (byte)((8 - skill) * (8 - skill)) : 5;
         if (chance <= roll)
@@ -90,40 +90,10 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// A flask's chance (<c>Combatant.ThrowChance</c>, <c>0x80064EFC</c>): the thrower's modified Intelligence and Dexterity, base Level,
-    /// 6 × Thrown and 2 × Warrior, and 40, less half the target's shield defence, its modified Dexterity and base Level; less a point a
-    /// cell past 6 away (less 5); 20 more from behind; 10 more at a target with no Stamina, 20 less at one that has moved or acted, 25
-    /// less having moved; the night's 30 and fog's 10 or a storm's 20, and the distance again in those (<c>Combat.WeatherPenalty</c>,
-    /// <c>0x80062D78</c>); the aspect and the Troubadour; at least 5.
+    /// A flask's chance (<c>Combatant.ThrowChance</c>, <c>0x80064EFC</c>, with <c>Combat.WeatherPenalty</c>, <c>0x80062D78</c>), by the
+    /// hitting record's thrown (<see cref="Chance"/>), from behind as <see cref="IsBehind"/> finds.
     /// </summary>
-    public int ThrowChance(Combatant a, Combatant t, int distance)
-    {
-        var (sheet, target) = (a.Sheet, t.Sheet);
-        var s = (short)(sheet.Stats.Modified(Stat.Intelligence) + sheet.Stats.Modified(Stat.Dexterity) + sheet.Stats.Base(Stat.Level));
-        s = (short)(s + sheet.Skills.Modified(SkillId.Thrown) * 6 + sheet.Skills.Modified(Skill.Warrior) * 2 + 40);
-        s = (short)(s - (((ShieldDefence(target) >> 1) & 0xFF) + target.Stats.Modified(Stat.Dexterity) + target.Stats.Base(Stat.Level)));
-        if (distance > 6)
-            s = (short)(s - (distance - 5));
-        int c = (short)(s + 20 * (IsBehind(a, t) ? 1 : 0));
-        if (target.Stats.Modified(Stat.Stamina) == 0)
-            c = (short)(c + 10);
-        if (t.Moves != 0)
-            c = (short)(c - 20);
-        if (a.Flags.HasFlag(CombatantFlags.Moved))
-            c = (short)(c - 25);
-        // Combat.WeatherPenalty: the night, then fog or a storm (World+4) with the distance once more.
-        if (PartOfDay == Calendar.PartOfDay.Night)
-            c = (short)(c - 30);
-        if (WeatherClass is 1 or 2)
-        {
-            c = (short)(c - (WeatherClass == 2 ? 20 : 10));
-            if (distance > 6)
-                c = (short)(c - (short)(distance - 5));
-        }
-        c = AspectScale(sheet, c);
-        c = Casting.TroubadourScale((short)c, TroubadourBonus, a.Hostile, Performance);
-        return Math.Max(LeastChance, (int)(short)c);
-    }
+    public int ThrowChance(Combatant a, Combatant t, int distance) => Chance(Formulas.Rules.Thrown, a, t, IsBehind(a, t), distance);
 
     /// <summary>
     /// A flask's damage (<c>Combatant.FlaskDamage</c>, <c>0x80065270</c>): the original rolls every flask's dice, in their order, and
@@ -468,7 +438,7 @@ public sealed partial class Battle
             }
         }
         if (level >= 9)
-            lines.Add(Printf(text.Protection, Protection(target.Sheet, behind: false)));
+            lines.Add(Printf(text.Protection, Formulas.Protection(target.Sheet, behind: false)));
         Aura = string.Join('\n', lines);
     }
 

@@ -339,10 +339,11 @@ public sealed record MagicPresentation(
 /// <summary>
 /// The chance to cast: (Intelligence × <c>Intelligence</c> + the cast's level × <c>Level</c> + the caster's level ×
 /// <c>CasterLevel</c>) × a factor, truncated, at least <c>Minimum</c>. A Lunar caster's factor is by the moon's phase,
-/// anyone else's by the part of the day.
+/// anyone else's by the part of the day. The roll against it is turned by <c>Critical</c> (ADR 0043), as a blow's: 1.0's Wizard, at
+/// most a fifth of the chance.
 /// </summary>
 public sealed record CastChance(int Intelligence, int Level, int CasterLevel, int Minimum,
-    IReadOnlyList<float> ByPartOfDay, IReadOnlyList<float> ByMoon);
+    IReadOnlyList<float> ByPartOfDay, IReadOnlyList<float> ByMoon, CriticalRoll? Critical = null);
 
 /// <summary>
 /// The resist roll's target: Willpower × <c>Willpower</c> + Endurance × <c>Endurance</c> + level × <c>Level</c>, plus wards; a

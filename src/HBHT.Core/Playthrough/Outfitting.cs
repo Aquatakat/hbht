@@ -293,9 +293,6 @@ public sealed class Outfitting(IMenuPolicy? inner = null) : IMenuPolicy
         };
     }
 
-    // Combatant.StrengthTier (0x80062008): the first of these the modified Strength is at or under, else 8.
-    private static readonly int[] StrengthTiers = [4, 9, 17, 24, 28, 32, 36, 39];
-
     /// <summary>
     /// What an item is worth to a member wearing it in place of <paramref name="replaced"/> (what they wear of its kind, if anything), in
     /// the rules' terms; null for what isn't weighed (a weapon that flies, a ring). The member is weighed as they'd be wearing it: their
@@ -343,7 +340,9 @@ public sealed class Outfitting(IMenuPolicy? inner = null) : IMenuPolicy
                 var chance = Stat(Characters.Stat.Strength) + Stat(Characters.Stat.Endurance) + level + weapon.Hit
                     + 6 * SkillOf(skill) + 2 * SkillOf(Skill.Warrior) - 50;
                 var strength = (int)Stat(Characters.Stat.Strength);
-                var tier = Array.FindIndex(StrengthTiers, t => strength <= t) is var i && i >= 0 ? i : StrengthTiers.Length;
+                // Strength's tiers (Combatant.StrengthTier, 0x80062008): the first the modified Strength is at or under, else past them all.
+                var tiers = member.Rules[Characters.Stat.Strength].Tiers ?? [];
+                var tier = tiers.ToList().FindIndex(t => strength <= t) is var i && i >= 0 ? i : tiers.Count;
                 var damage = 3.5f * (weapon.Damage + tier) + level;
                 return Math.Clamp(chance, 5, 95) / 100f * damage + bonuses;
             }

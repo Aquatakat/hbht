@@ -179,11 +179,12 @@ public static class Casting
 
     /// <summary>
     /// A roll against a chance, which a skill can turn (<c>Combatant.AdjustRoll</c>, <c>0x80062594</c>): a roll at or under the
-    /// skill, no more than a fifth of the chance, has a second d100 taken off it.
+    /// skill's level, and at or under <paramref name="share"/> of the chance (a <see cref="CriticalRoll"/>'s, 1.0's a fifth), has a second
+    /// d100 taken off it.
     /// </summary>
-    public static int AdjustRoll(int roll, int chance, int skill, IRandom random)
+    public static int AdjustRoll(int roll, int chance, int skill, float share, IRandom random)
     {
-        var threshold = MathF.Min(skill, (short)chance * 0.2f);
+        var threshold = MathF.Min(skill, (short)chance * share);
         return (short)roll <= threshold ? (short)(roll - (byte)random.RollD(1, 100)) : (short)roll;
     }
 

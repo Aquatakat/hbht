@@ -285,7 +285,10 @@ internal static class CharacterImporter
             Aspect: aspect);
     }
 
-    /// <summary>The seven stats, <c>aidyn:stat/0</c> to <c>6</c>.</summary>
+    /// <summary>Strength's place among the stats, whose record carries its tiers (ADR 0043).</summary>
+    private const int Strength = 4;
+
+    /// <summary>The seven stats, <c>aidyn:stat/0</c> to <c>6</c>, Strength with its tiers.</summary>
     public static List<StatRecord> BuildStats(GameDb db, CharacterTables tables)
     {
         var common = db.Strings[RomStringTable.Common];
@@ -297,7 +300,8 @@ internal static class CharacterImporter
                 RecordId.Decimal(RecordTypes.Stat, n), DialogueText.Unescape(common[StatNameLine + n]),
                 // The level has no description, and the training screen skips it.
                 n == level ? null : DialogueText.Unescape(descriptions[n]),
-                tables.BaseStatCaps[n], tables.ModdedStatCaps[n], n == level ? null : tables.StatTrainingCosts[n])),
+                tables.BaseStatCaps[n], tables.ModdedStatCaps[n], n == level ? null : tables.StatTrainingCosts[n],
+                n == Strength ? tables.StrengthTiers : null)),
         ];
     }
 

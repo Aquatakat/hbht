@@ -23,7 +23,7 @@ namespace HBHT.Plugins.Records;
 /// <param name="Protection">What wearing it adds to the wearer's protection (<c>Entity::GetArmorProtect</c>, <c>CharExp::protection</c>).</param>
 /// <param name="Defense">
 /// A shield's defense: times the wearer's shield skill, plus Warrior, it's taken off a melee or ranged hit chance against them
-/// (<c>Combatant.ShieldDefence</c>, <c>0x8005F6B0</c>; <c>Battle.ShieldDefence</c>).
+/// (<c>Combatant.ShieldDefence</c>, <c>0x8005F6B0</c>; the combat record's <c>hitting.shieldDefence</c>, ADR 0043).
 /// </param>
 /// <param name="Fixed">
 /// Once equipped, it can't be taken off (<c>Party::RemoveWeaponsFrom</c>): the Archmage Staff, which is Niesen's
