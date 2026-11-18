@@ -27,6 +27,10 @@ namespace HBHT.Plugins.Records;
 /// How a blow lands (ADR 0043): each attack's chance, critical roll and damage, the shield's defence and protection. A battle needs
 /// them; the base plugin's are 1.0's.
 /// </param>
+/// <param name="Ai">
+/// The AI every combatant it plays plays by (ADR 0044), unless its entity names its own (<see cref="EntityCombat.Ai"/>): the base
+/// plugin's <c>aidyn:ai/0</c>, 1.0's. Who leads the enemies and the arenas' flee points are this one's alone. A battle needs it.
+/// </param>
 public sealed record CombatRecord(
     RecordId Id,
     RecordId Fallback,
@@ -35,7 +39,8 @@ public sealed record CombatRecord(
     CombatText Text,
     GameOverScene? GameOver = null,
     ShadowRule? Shadow = null,
-    Hitting? Hitting = null);
+    Hitting? Hitting = null,
+    RecordId? Ai = null);
 
 /// <summary>
 /// The Shadow's rules, in any battle it's in (<c>Combat.ShadowSlot</c>, <c>0x800D94CC</c>, set as its combatant is made): ADR 0008's

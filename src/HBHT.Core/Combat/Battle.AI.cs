@@ -22,9 +22,6 @@ public sealed partial class Battle
     /// <summary>The ticks the AI rests with nothing to do, or after a weapon swap or a flight's leg (<c>Combat.RestTicks</c>, <c>0x800DB0D0</c>).</summary>
     public const int RestTicks = 120;
 
-    /// <summary>How far past touching a target the AI walks straight at it when it has no path (<c>0x800D2488</c>).</summary>
-    private const float ApproachReach = 2.25f;
-
     /// <summary>The path's cells (<c>+0x5320</c>): up to 144, the corners and the goal last.</summary>
     private readonly (int X, int Z)[] _path = new (int X, int Z)[144];
 
@@ -356,7 +353,7 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// With no path, a walk straight at the target when it's within <see cref="ApproachReach"/> of touching
+    /// With no path, a walk straight at the target when it's within its AI's reach of touching (<see cref="AiRecord.Approach"/>, 2.25)
     /// (<c>EnemyAI.ApproachTarget</c>, <c>0x8005AB14</c>): to the point its bodies' radii short of it, or on the spot at once the
     /// action. Whether it did either.
     /// </summary>
@@ -367,7 +364,7 @@ public sealed partial class Battle
             return false;
         var distance = Vector2.Distance(c.Cell, t.Cell);
         var touching = c.Body.ScaledRadius + t.Body.ScaledRadius;
-        if (distance > touching + ApproachReach)
+        if (distance > touching + ai.Rules.Approach)
             return false;
         if (distance == 0)
         {
@@ -586,7 +583,8 @@ public sealed partial class Battle
 
     /// <summary>
     /// What follows the AI's walk, or its leg's turn (<c>EnemyAI.FleeAdvance</c>, <c>0x8005B434</c>): the combatant reads its body;
-    /// not fleeing, it acts (<see cref="Execute"/>); fleeing, the flight's turns count down, and on the last, near a flee point, or not
+    /// not fleeing, it acts (<see cref="Execute"/>); fleeing, the flight's turns count down, and on the last, within its AI's
+    /// <see cref="FlightRules.LeaveWithin"/> of a flee point, or not
     /// a unit from where its turn began, it leaves (<see cref="Leave"/>); either way it rests.
     /// </summary>
     private void FleeAdvance(EnemyAI ai)
@@ -605,7 +603,7 @@ public sealed partial class Battle
             Leave(c);
             left = true;
         }
-        else if (NearestFleePoint(c) is { Distance: <= FleePointNear })
+        else if (NearestFleePoint(c) is { } near && near.Distance <= ai.Rules.Flight.LeaveWithin)
         {
             Leave(c);
             left = true;

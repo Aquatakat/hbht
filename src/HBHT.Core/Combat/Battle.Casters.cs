@@ -37,8 +37,8 @@ public sealed partial class Battle
     /// Each action slot's spell scored from each free cell of the combatant's field, as though it stood there
     /// (<c>EnemyAI.ScoreSpellCells</c>, <c>0x800581C8</c>), slot by slot, Z outer and X inner: the AI's set B
     /// (<see cref="_triesB"/>) built for it there, and with a target selected and a value (<see cref="SpellValues.Value"/>), an entry
-    /// of the value, ten for each target more than one (or for an area spell those of the other side less those of its own,
-    /// <see cref="AreaCentre"/>) and the spell's known level, as a byte, with B's cursor. The combatant's place and selected spell
+    /// scored by its AI's weights (<see cref="SpellScore"/>: the value, ten for each target more than one, or for an area spell those of
+    /// the other side less those of its own, <see cref="AreaCentre"/>, and the spell's known level, as a byte), with B's cursor. The combatant's place and selected spell
     /// aren't moved, its footprint only lifted off the grid while it tries the cells. With a field of 0 it scores only where it
     /// stands (<c>EnemyAI.ScoreSpellsInPlace</c>, <c>0x800585B0</c>).
     /// </summary>
@@ -92,8 +92,16 @@ public sealed partial class Battle
         if (value == 0)
             return;
         var level = source.Known?.Level ?? source.ItemLevel;
-        scores.Add(x, z, slot + 1, (value + count * 10 + level) & 0xFF, _slots[_triesB.Cursor]);
+        scores.Add(x, z, slot + 1, SpellScore(ai.Rules.Scores, value, count, level), _slots[_triesB.Cursor]);
     }
+
+    /// <summary>
+    /// A spell's score from a cell (<c>EnemyAI.ScoreSpellCells</c>) by <paramref name="weights"/>: its value, the target weight for each
+    /// target past the first (<paramref name="count"/>, which may be negative) and the level weight for each level it's known at, as a
+    /// byte. 1.0's: the value + 10 a target + the level.
+    /// </summary>
+    internal static int SpellScore(Plugins.Records.AiScoring weights, int value, int count, int level) =>
+        (value + count * weights.SpellTarget + level * weights.SpellLevel) & 0xFF;
 
     /// <summary>Whether a spell is one the AI centres on the opponents and the party's area danger counts (its record's <c>area</c>): Fireball (spell kind 8).</summary>
     private static bool IsAreaSpell(SpellSource source) => source.Spell.Targeting.Blast;

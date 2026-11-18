@@ -1,5 +1,6 @@
 using System.Numerics;
 using HBHT.Core.Characters;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Combat;
 
@@ -34,17 +35,17 @@ public sealed partial class Battle
     /// </summary>
     private AiScores Style(EnemyAI ai) => ai.Style switch
     {
-        0 => Nearest(ai),
-        1 or 4 => BestAttackCells(ai),
-        2 => NearestAttackCell(ai),
-        3 => Archer(ai, boss: false),
-        >= 5 and <= 10 when ChooseSpellOrAttack(ai) is { } spells => spells,
-        5 => Nearest(ai),
-        8 => BestAttackCells(ai),
-        7 => Archer(ai, boss: false),
-        6 => CollectedAttackCells(ai, orOpponents: false),
-        9 => CollectedAttackCells(ai, orOpponents: true),
-        10 => Archer(ai, boss: true),
+        AiStyle.Brute => Nearest(ai),
+        AiStyle.Clever or AiStyle.Skirmisher => BestAttackCells(ai),
+        AiStyle.Shooter => NearestAttackCell(ai),
+        AiStyle.Archer => Archer(ai, boss: false),
+        >= AiStyle.Caster and <= AiStyle.ArcherBoss when ChooseSpellOrAttack(ai) is { } spells => spells,
+        AiStyle.Caster => Nearest(ai),
+        AiStyle.SkirmisherCaster => BestAttackCells(ai),
+        AiStyle.ArcherCaster => Archer(ai, boss: false),
+        AiStyle.MeleeCaster => CollectedAttackCells(ai, orOpponents: false),
+        AiStyle.MeleeBoss => CollectedAttackCells(ai, orOpponents: true),
+        AiStyle.ArcherBoss => Archer(ai, boss: true),
         _ => Nearest(ai),
     };
 
@@ -199,13 +200,14 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// A score moved by the AI's allies within <paramref name="radius"/> of a cell (<c>EnemyAI.AreaDanger</c>, <c>0x80058A48</c>):
-    /// <paramref name="crowded"/>, 5 more each, so an opponent among them is the less sought; otherwise 5 less each, and 0 once it's
-    /// under 5, so a cell among them is the less good.
+    /// A score moved by the AI's allies within <paramref name="radius"/> of a cell (<c>EnemyAI.AreaDanger</c>, <c>0x80058A48</c>), by
+    /// its AI's ally weight (<see cref="AiScoring.Ally"/>, 1.0's 5) each (<see cref="AllyStep"/>): <paramref name="crowded"/>, more, so
+    /// an opponent among them is the less sought; otherwise less, and 0 once it's under the weight, so a cell among them is the less good.
     /// </summary>
     private int AreaDanger(EnemyAI ai, int x, int z, int score, bool crowded, int radius)
     {
         var me = ai.Combatant;
+        var weight = ai.Rules.Scores.Ally;
         for (var k = 0; k < InPlay; k++)
         {
             if (k == me.Slot || _slots[k] is not { } p || p.Sheet.IsDead || p.Hostile != me.Hostile)
@@ -213,19 +215,19 @@ public sealed partial class Battle
             var (px, pz) = Cell8(p);
             if (ArenaGrid.Distance(x, z, px, pz) > radius)
                 continue;
-            if (crowded)
-            {
-                score = (score + 5) & 0xFF;
-            }
-            else
-            {
-                if (score < 5)
-                    return 0;
-                score -= 5;
-            }
+            if (AllyStep(score, crowded, weight) is not { } next)
+                return 0;
+            score = next;
         }
         return score;
     }
+
+    /// <summary>
+    /// One ally's say in <see cref="AreaDanger"/>: crowded, the score and <paramref name="weight"/> as a byte; otherwise the score less
+    /// it, or null, the score 0, when it's under it.
+    /// </summary>
+    internal static int? AllyStep(int score, bool crowded, int weight) =>
+        crowded ? (score + weight) & 0xFF : score < weight ? null : score - weight;
 
     /// <summary>
     /// The cells within the combatant's field, free for its footprint, from which it could attack someone doing
@@ -354,14 +356,16 @@ public sealed partial class Battle
 
     /// <summary>
     /// Each entry's best cell to attack its opponent from (<c>EnemyAI.ScoreAttackCells</c>, <c>0x80058C7C</c>): of the free cells
-    /// round the opponent from which set A has it, as though the combatant stood there facing it, 25 for its own cell, 20 from the
-    /// opponent's flank or back (<see cref="IsFlanking"/>), 50 above it, up to 15 more the more it's hurt, 10 more if it holds a
-    /// ranged weapon, and less for allies near (<see cref="AreaDanger"/>); the first of the best, if any beats the entry's score. Each
+    /// round the opponent from which set A has it, as though the combatant stood there facing it, scored by its AI's weights
+    /// (<see cref="CellScore"/>: 1.0's 25 for its own cell, 20 from the opponent's flank or back, <see cref="IsFlanking"/>, 50 above it,
+    /// up to 15 more the more it's hurt, 10 more if it holds a ranged weapon), and less for allies near (<see cref="AreaDanger"/>); the
+    /// first of the best, if any beats the entry's score. Each
     /// try turns the combatant's direction toward the opponent, as the original's does, and it's left as the last turned it.
     /// </summary>
     private void ScoreAttackCells(EnemyAI ai, AiScores scores, CombatAction action)
     {
         var c = ai.Combatant;
+        var weights = ai.Rules.Scores;
         var danger = LeaderGone ? 0 : Danger;
         var saved = c.Cell;
         var (cx, cz) = Cell8(c);
@@ -384,18 +388,11 @@ public sealed partial class Battle
                     DirectionToward(c, tx, tz);
                     if (!TryAttack(c, action).IsCandidate(t.Slot))
                         continue;
-                    var s = 0;
-                    if ((x & 0xFF) == cx && (z & 0xFF) == cz)
-                        s += 25;
-                    if (IsFlanking(c, t, tx, tz))
-                        s += 20;
-                    if ((sbyte)Grid.HeightDifference(x & 0xFF, z & 0xFF, tx, tz) < 0)
-                        s += 50;
+                    var own = (x & 0xFF) == cx && (z & 0xFF) == cz;
+                    var flanking = IsFlanking(c, t, tx, tz);
+                    var above = (sbyte)Grid.HeightDifference(x & 0xFF, z & 0xFF, tx, tz) < 0;
                     var health = MathF.Min((float)t.Sheet.Hp / t.Sheet.MaxHp, 1f);
-                    s += (int)((1f - health) * 15f);
-                    s &= 0xFF;
-                    if (ranged)
-                        s = (s + 10) & 0xFF;
+                    var s = CellScore(weights, own, flanking, above, health, ranged);
                     if (danger != 0)
                         s = AreaDanger(ai, x & 0xFF, z & 0xFF, s, crowded: false, danger);
                     if (e.Score < s)
@@ -408,6 +405,27 @@ public sealed partial class Battle
         c.Cell = saved;
         // The original tries the cells in set A itself, which it leaves empty.
         TargetsA.Clear();
+    }
+
+    /// <summary>
+    /// A cell's score to attack an opponent from (<see cref="ScoreAttackCells"/>) by <paramref name="weights"/>: its own cell's, the
+    /// flank's and the height's weights, and the hurt weight times the opponent's lost share of its hit points (<paramref name="health"/>
+    /// its share left, at most 1), truncated, summed as a byte; then the ranged weight for an opponent holding a ranged weapon, as a byte.
+    /// </summary>
+    internal static int CellScore(AiScoring weights, bool own, bool flanking, bool above, float health, bool ranged)
+    {
+        var s = 0;
+        if (own)
+            s += weights.OwnCell;
+        if (flanking)
+            s += weights.Flanking;
+        if (above)
+            s += weights.Above;
+        s += (int)((1f - health) * weights.Hurt);
+        s &= 0xFF;
+        if (ranged)
+            s = (s + weights.RangedTarget) & 0xFF;
+        return s;
     }
 
     /// <summary>

@@ -23,6 +23,7 @@ internal static class CombatImporter
         ctx.Report("Combat");
         ctx.WriteRecords("combat.json", new[] { BuildCombat(ctx.Engine, ReadText(ctx.Rom), ctx.ArenaChunks,
             WorldImporter.FirstScriptObject(ctx.Chunks, ctx.Archive, GameOverMap, ctx.Engine.GameOverScript)) });
+        ctx.WriteRecords("ai.json", new[] { AiFacts.Ai });
     }
 
     /// <summary>
@@ -65,7 +66,8 @@ internal static class CombatImporter
     /// <summary>
     /// The combat record: the Skeleton 0xBB (<c>BattleSetup.FillEnemies</c>), arena 0 as the arena a script's battle takes when it names
     /// none, the game over's script object, the first in its map (<see cref="GameOverMap"/>) that plays the script the ROM's list names
-    /// (<see cref="EngineTables.GameOverScript"/>), the Shadow's rules, and 1.0's hitting (<see cref="HitFacts"/>, ADR 0043). What the code keeps about one entity or item goes on it
+    /// (<see cref="EngineTables.GameOverScript"/>), the Shadow's rules, 1.0's hitting (<see cref="HitFacts"/>, ADR 0043), and its AI, written beside it
+    /// (<see cref="AiFacts"/>, ADR 0044). What the code keeps about one entity or item goes on it
     /// (<see cref="Entities"/>, <see cref="Items"/>), and about one battle on what starts it (<see cref="BattleRules"/>).
     /// </summary>
     /// <param name="arenas">The arenas' chunks by number (<see cref="Arenas.Chunks"/>); without them, the Battlefields' A01.</param>
@@ -81,7 +83,8 @@ internal static class CombatImporter
             GameOver: gameOver is { } from ? new GameOverScene(from) : null,
             Text: text,
             Shadow: Shadow(At),
-            Hitting: HitFacts.Hitting);
+            Hitting: HitFacts.Hitting,
+            Ai: AiFacts.Id);
     }
 
     private static RecordId EntityAt(EngineTables tables, int place) => DbRecordIds.Required(tables.EntityList[place], $"entity list place {place}");
@@ -93,7 +96,8 @@ internal static class CombatImporter
     /// <c>Combatant.CanCast</c> through <c>Combat.ShadowSlot</c>); Pochanargat 0xAB, who never moves in battle
     /// (<c>Combatant.UpdateRadius</c>); the bystanders 0–0x56, 0x82–0x90 and 0x92–0x96 (<c>Combat.IsExcludedEnemy</c>); the bosses who
     /// forbid fleeing the twelve of <c>Combat.NoFleeEntities</c> (<c>0x800D2688</c>); the thirteen the AI gives the bosses' styles
-    /// (<c>EnemyAI.HasBossStyle</c>, <c>0x8005BA40</c>, by its jump table at <c>0x800D24B0</c>); the boss flags (<see cref="BossFlags"/>);
+    /// (<c>EnemyAI.HasBossStyle</c>, <c>0x8005BA40</c>, by its jump table at <c>0x800D24B0</c>), as their AI's restyling
+    /// (<see cref="AiFacts.BossRestyle"/>); the boss flags (<see cref="BossFlags"/>);
     /// and the bodies that hold their weapons in their models and their bows the other way round.
     /// </summary>
     internal static EntityFacts Entities(EngineTables tables)
@@ -114,7 +118,7 @@ internal static class CombatImporter
         foreach (var (place, flag) in BossFlags)
             Set(place, c => c with { BossFlag = DbRecordIds.Flag(flag) });
         foreach (var place in BossStylePlaces)
-            Set(place, c => c with { BossStyle = true });
+            Set(place, c => c with { Restyle = AiFacts.BossRestyle });
         return new EntityFacts(combat, UndrawnWeaponPlaces.Select(At).ToHashSet(), OtherHandPlaces.Select(At).ToHashSet());
     }
 

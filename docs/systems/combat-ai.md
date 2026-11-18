@@ -2,6 +2,8 @@
 
 The enemies' turns in a [battle](combat.md), and Sholeh's: what an enemy chooses, how it walks, why it rests, its morale and its flight. Read from 1.0's code (`0x80056E10`–`0x8005C0C0`, `aiInfo.cpp` and `aiscores.cpp`), checked by combat parity: the original's own functions run on its RAM (`tools/aivectors`, [rig](../reference-rig.md#replaying-the-originals-ai-toolsaivectors)) and the replay of the user's logged battles ([combat-parity](combat-parity.md)). Names are in the symbol map, prefixed `EnemyAI.`, `AiScores.` and `ArenaGrid.`. A spell's worth to the AI and what it may cast are [magic](magic.md#the-ais-values)'s.
 
+The numbers below are 1.0's, which the base plugin's AI record holds ([ADR 0044](../adr/0044-the-ai-is-a-record.md), [below](#the-ai-record)): the port reads them from there.
+
 ## The record
 
 0x1C bytes, a combatant's `+0x44` (`EnemyAI.Init`, `0x8005BA7C`; `EnemyAI.Free`, `0x8005BD90`). Checked in 02, 08, 09, 10 and 11, where the fleeing rat's flags went from 8 to 9.
@@ -20,9 +22,9 @@ The enemies' turns in a [battle](combat.md), and Sholeh's: what an enemy chooses
 | `+0x14` | the combatant |
 | `+0x18` | a flight's turns left: 4 as it starts |
 
-**The style** (`Init`): no weapon, 5; a melee weapon, 0, or 1 with a base Intelligence of 15 or more, or with any spell 6 (9 for the bosses, `EnemyAI.HasBossStyle`, `0x8005BA40`, a jump table at `0x800D24B0`: entity list places `0x57`–`0x59`, `0x5E`, `0x5F`, `0x7A`, `0xA7`–`0xA9`, `0xAB`, `0xAD`, `0xBA`, `0xBC`, the combat record's `BossStyles`); a ranged one, 2, or 3 clever, 4 if it strikes in melee too (`Weapon.AllowsMelee`), or with a spell 7, 8 (10 for the bosses). Rats, wolves, trolls, skeletons and Goblin `0x0215` are style 0; Goblin `0x022E` and Goblin Scout `0x024E` 2; Goblin Scout `0x0208`, the Bandit Woodsmen and the Goblin Poisoners 3.
+**The style** (`Init`, its numbers immediates in its code: `slti 0xF` at `0x8005BC34`, the styles from `0x8005BC40`): no weapon, 5; a melee weapon, 0, or 1 with a base Intelligence of 15 or more, or with any spell 6 (9 for the bosses, `EnemyAI.HasBossStyle`, `0x8005BA40`, a jump table at `0x800D24B0`: entity list places `0x57`–`0x59`, `0x5E`, `0x5F`, `0x7A`, `0xA7`–`0xA9`, `0xAB`, `0xAD`, `0xBA`, `0xBC`, their entities' `combat.restyle`); a ranged one, 2, or 3 clever, 4 if it strikes in melee too (`Weapon.AllowsMelee`), or with a spell 7, 8 (10 for the bosses). Rats, wolves, trolls, skeletons and Goblin `0x0215` are style 0; Goblin `0x022E` and Goblin Scout `0x024E` 2; Goblin Scout `0x0208`, the Bandit Woodsmen and the Goblin Poisoners 3.
 
-**An enemy's weapon** (the entity's build in its enemy mode, `0x8006E2E8` through `0x8006E434`): the third weapon slot's if it can wield it, else the first's; the second is never read. Every entity with a third weapon can, so the first is the fallback only for those without. The goblin archers hold a bow with a sword as the spare.
+**An enemy's weapon** (the entity's build in its enemy mode, `0x8006E2E8` through `0x8006E434`, the AI record's `arms`): the third weapon slot's if it can wield it, else the first's; the second is never read. Every entity with a third weapon can, so the first is the fallback only for those without. The goblin archers hold a bow with a sword as the spare.
 
 ## A turn
 
@@ -110,6 +112,25 @@ The leader's morale (`Combat+0x11`) is worked out only while it lives and isn't 
 
 **Sholeh** with an AI record plays her turns the same way; on the party's side she never counts as fleeing.
 
+## The AI record
+
+What the AI plays by is a plugin record, not the combatant's `+0x44` ([above](#the-record)): `aidyn:ai/0` for 1.0's ([ADR 0044](../adr/0044-the-ai-is-a-record.md), `AiRecord`), which the importer writes from facts (`AiFacts`). The combat record names the one every combatant plays by (`ai`), and an entity may name its own (`combat.ai`); the battle reads a combatant's through `Battle.AiFor`, and its `EnemyAI.Rules` keeps it. Who leads and how many flee points an arena may have are read from the combat record's alone.
+
+| Field | 1.0's | Read by |
+| --- | --- | --- |
+| `styles.clever` | base Intelligence 15 | `EnemyAI.Init` |
+| `styles.table` | first match of: no weapon `Caster` (5); melee and spells `MeleeCaster` (6); melee, clever `Clever` (1); melee `Brute` (0); ranged, spells, near and far `SkirmisherCaster` (8); ranged and spells `ArcherCaster` (7); ranged, near and far `Skirmisher` (4); ranged, clever `Archer` (3); ranged `Shooter` (2) | `EnemyAI.Init` (`StyleFor`), then an entity's `combat.restyle` (the bosses': `MeleeBoss`, 9, for 6, `ArcherBoss`, 10, for 7 and 8), or its `combat.style` outright |
+| `scores` | `ownCell` 25, `flanking` 20, `above` 50, `hurt` 15, `rangedTarget` 10, `ally` 5, `spellTarget` 10, `spellLevel` 1 | `Battle.CellScore`, `AllyStep` (`AreaDanger`), `SpellScore` |
+| `morale.rows` | the terms of [Morale](#morale)'s table, the leader's two `own` | `Battle.Morale` |
+| `morale.arriving` | aspect −1, the leader gone −4, the leader's morale 8–10 +1, 11 or more +2 | `Battle.ReserveFleesOnArrival` |
+| `morale.least`, `most`, `fearless`, `roll` | 2, 11, 12, 2d6 | `Morale`, `CheckFlee`, `ReserveFleesOnArrival` |
+| `leader.stat` | Intelligence | `Battle.Build` |
+| `flight` | `turns` 4, `leaveWithin` 1.5 (`0x800D2498`, `0x800D249C`), `walkWithin` 2.25 (`0x800D2480`), `points` 8 | `StartFleeing`, `BeginFleeWalk`, `FleeAdvance`, `FleeStep`, `NearestFleePoint`, `Battle.FleePoints` (the reachability check's) |
+| `approach` | 2.25 (`0x800D2488`) | `ApproachTarget` |
+| `arms` | wield `Fights`, then `Joins`; the spare `Joins` | `Battle.ArmFromList` |
+
+A morale row's condition is one of `AspectOpposed`, `HitByWeakness`, `Exhausted`, `EnemiesUnderHalf`, `Afflicted`, `PartyUnderHalf`, `TargetExhausted`, `Steady`, `LeaderGone`, `LeaderMorale` (between the row's `least` and `most`, the leader's morale read as a byte, as 1.0's 11-or-more test reads it), `Night` and `Day`; a reserve arriving is judged only by its aspect (its record's, any but Solar as Lunar), the leader and the time. The rows' sum is taken as a signed byte before the bounds in a combatant's check, and not in a reserve's, as 1.0's are. What stays code: the styles themselves, the flank's geometry, when a check is called for (`MayCheckMorale`), the party's area danger (`PartyDanger`), the rest and stuck timers and the path. `AiParityTests` holds the base plugin's record to the code from before.
+
 ## The port
 
 | Class or file | Ports |
@@ -117,6 +138,7 @@ The leader's morale (`Combat+0x11`) is worked out only while it lives and isn't 
 | `EnemyAI`, `AiScores`, `Quicksort`, `Battle.AI.cs`, `Battle.Styles.cs` | the record (`Combatant.Ai`), state 8's `StepAI`, the path, the walk (state 5, `Battle.SkipWalk` for A), `Execute`, the rest (24), styles 0–4. `AiScores` sorts on its own stream (`RandomStreams.Sort`, from 0, not saved) |
 | `Battle.Casters.cs` | styles 5–10's spells: `ChooseSpellOrAttack`, `ScoreSpellCells`, `AreaCentre`, `AimAreaSpell`, the area danger (`PartyDanger`) |
 | `Battle.Morale.cs` | morale, fleeing, `Leave`, `ReserveFleesOnArrival` with the hold (`CombatLog.HoldOn`) |
+| `AiRecord` (`HBHT.Plugins`), `AiRules`, `AiFacts` | the AI record, its validation, and 1.0's as the importer writes it ([above](#the-ai-record)) |
 
 Combat parity checked the casters and bosses, the rats, morale, the check to flee, the reserves' flight on arriving, a turn of styles 0–4 and of a flight, and `FleeAdvance` against 1.0's own functions ([combat-parity](combat-parity.md#the-formula-vectors)); those tests are retired.
 

@@ -53,14 +53,11 @@ Most of what's left. The combat record (`aidyn:combat/0`, `CombatRecord`), `aidy
 
 ### The enemy AI
 
+The AI record (`aidyn:ai/0`, [ADR 0044](adr/0044-the-ai-is-a-record.md)) took the style table, the scores' weights, morale, the leader, the flight and approach and which weapon an enemy wields; an entity may name its own AI, style or restyle. The styles themselves are engine code.
+
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
-| The style: clever at base Int 15 or more; no weapon 5; melee 0 (clever 1), with spells 6 (a boss 9); ranged 2 (clever 3), 4 if it may strike in melee, with spells 7 or 8, a boss 10 | `EnemyAI.Init`; `Battle.Style` maps the styles | `EnemyAI.Init` `0x8005BA7C`, `StyleTable` `0x800E0B80` | 1: the threshold and table on an AI record, and a style by name on the entity (`combat.bossStyle` becoming an override); the styles stay engine (3) |
-| Cell and target scores: 25 for standing, 20 flanking or behind, 50 above, up to 15 by the target's hurt, +10 against a ranged one; ±5 an ally in an area's danger; a spell's value + 10 a target past the first + its level | `Battle.ScoreAttackCells`, `AreaDanger`, `ScoreSpellAt`, `IsFlanking`, `Archer`, `FarthestCell` | `EnemyAI.ScoreAttackCells` `0x80058C7C`, `AreaDanger` `0x80058A48`, `ScoreSpellCells` `0x800581C8`, `ChooseSpellOrAttack` `0x800590B0`, `Combatant.IsFlanking` `0x8006167C` | 3: weights on an AI record |
-| Morale: the entity's, −1 for its aspect against the time, −2 once a weakness hit it, −1 no Stamina, −1 under half its side able, −1 a harmful effect, +2 under half the party able, +3 its target without Stamina, +2 steady (nothing sets it), −4 the leader gone, +1 the leader's 8–10, +2 from 11; held to 2–11; 12 never flees; flees below 2d6; a reserve arriving the same | `Battle.Morale`, `CheckFlee`, `ReserveFleesOnArrival`; `EnemyAI.Fearless` | `EnemyAI.Morale` `0x80056FA8`, `MayCheckMorale` `0x8005722C`, `CheckFlee` `0x800572AC`, `ReserveFleesOnArrival` `0x80056E18` | 3: a morale table (condition, change) on an AI record |
-| The leader: the first on the field unless a later one has more base Int; its morale seeds the others' | `Battle.Build`, `LeaderBonus` | `Combat.CreateEnemyCombatants` | 1 |
-| Flight and approach: flee points within 1.5, reached at 2.25, eight of them; flight lasts 4 turns; approach to 2.25 | `Battle.FleePointNear`, `FleePointReach`, `MaxFleePoints`, `ApproachReach`; `EnemyAI.FlightTurns` | `0x800D2498`, `0x800D2480`, `0x800D2488` | 1: an AI record |
-| Which weapon an enemy wields: its `fights` weapon if it has one, else its `joins`; with both, `joins` is what its AI swaps to, and the `spare` slot is never read in combat (the slots are named on the entity, ADR 0032) | `Battle.ArmFromList`, `SwapWeapon`; `EnemyAI.Spare` | `0x8006E2E8`–`0x8006E434` | 1: wield and spare on the entity record |
+| When a morale check is called for: a check due, no Stamina, or not fleeing with no more than half the enemies that began able; and the party's area danger the AI spreads out by, twice a Fireball's casting level (the flasks' is their items' `aiSpread`) | `Battle.MayCheckMorale`, `PartyDanger` | `EnemyAI.MayCheckMorale` `0x8005722C`, `Combat.CreatePartyCombatants` `0x8005C7C8` | 1: on the AI record, beside morale and the scores. Low |
 
 ### Setup and spawns
 

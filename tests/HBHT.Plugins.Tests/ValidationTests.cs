@@ -241,7 +241,7 @@ public sealed class ValidationTests : IDisposable
     }
 
     private const string CombatText = """
-        "fallback": "aidyn:entity/0x02BB", "defaultArena": "aidyn:chunk/16/A01", "lootGoldMultiplier": 2,
+        "fallback": "aidyn:entity/0x02BB", "defaultArena": "aidyn:chunk/16/A01", "lootGoldMultiplier": 2, "ai": "mymod:ai/0",
         "text": { "noSpells": "", "noItems": "", "aura": { "follower": "", "leader": "", "hitpoints": "", "level": "", "protection": "",
           "immune": "", "resistant": "", "vulnerable": "", "resistantBelow": 2 } },
         """;
@@ -285,7 +285,7 @@ public sealed class ValidationTests : IDisposable
             ]
             """), ("stats.json", """
             [{ "id": "mymod:stat/0", "name": "Luck", "description": null, "baseCap": 30, "cap": 40, "trainingCost": 12, "tiers": [3, 5, 5] }]
-            """))]);
+            """), ("ai.json", AiJson))]);
 
         var good = set.Get<CombatRecord>(RecordId.Parse("mymod:combat/0"))!.Hitting!;
         Assert.Equal(new FormulaTerm(Of: FormulaQuantity.Distance, Less: 1, Times: -2, Beyond: 1), good.Melee.Chance.Terms[3]);
@@ -324,6 +324,104 @@ public sealed class ValidationTests : IDisposable
             ("mymod:stat/0", "tiers"),
         ],
             set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
+                .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
+    }
+
+    /// <summary>1.0's AI (<see cref="AiData"/>) as <c>mymod:ai/0</c>, in a plugin's file.</summary>
+    private static string AiJson => System.Text.Json.JsonSerializer.Serialize(
+        new[] { AiData.Ai with { Id = RecordId.Parse("mymod:ai/0") } }, PluginJson.Options);
+
+    [Fact]
+    public void AnAiReadsAndOnesTheCoreCantPlayByAreProblems()
+    {
+        var set = PluginSet.Load([Plugin("mymod", null, ("combat.json", $$"""
+            [
+              { "id": "mymod:combat/0", {{CombatText}} "hitting": null },
+              { "id": "mymod:combat/1", {{CombatText.Replace("mymod:ai/0", "mymod:ai/9")}} "hitting": null },
+              { "id": "mymod:combat/2", {{CombatText.Replace("\"ai\": \"mymod:ai/0\",", "")}} "hitting": null }
+            ]
+            """), ("ai.json", $$"""
+            [
+              {
+                "id": "mymod:ai/1",
+                "styles": { "clever": { "stat": "aidyn:stat/0", "least": 12 }, "table": [{ "style": "Archer", "weapon": "Ranged" }, { "style": "Brute" }] },
+                "scores": { "ownCell": 25, "flanking": 40, "above": 50, "hurt": 15, "rangedTarget": 0, "ally": 5, "spellTarget": 10, "spellLevel": 2 },
+                "morale": {
+                  "rows": [{ "when": "Night", "change": 2 }, { "when": "LeaderMorale", "change": 1, "own": true, "least": 9 }],
+                  "arriving": [{ "when": "Day", "change": -1 }],
+                  "least": 0, "most": 15, "fearless": 15, "roll": { "dice": 3, "sides": 6 } },
+                "leader": { "stat": "aidyn:stat/6" },
+                "flight": { "turns": 2, "leaveWithin": 1, "walkWithin": 3, "points": 4 },
+                "approach": 1.5,
+                "arms": { "wields": ["Joins"] }
+              },
+              {
+                "id": "mymod:ai/2",
+                "styles": { "clever": { "stat": "aidyn:skill/0", "least": 12 }, "table": [{ "style": "Archer", "weapon": "Ranged" }] },
+                "scores": { "ownCell": -1, "flanking": 40, "above": 300, "hurt": 15, "rangedTarget": 0, "ally": 5, "spellTarget": 10, "spellLevel": 2 },
+                "morale": {
+                  "rows": [{ "when": "Night", "change": 2, "least": 3 }, { "when": "LeaderMorale", "change": 1 }, { "when": "LeaderGone", "change": -4 },
+                    { "when": "LeaderMorale", "change": 1, "own": true, "least": 9, "most": 8 }],
+                  "arriving": [{ "when": "Exhausted", "change": -1 }, { "when": "Day", "change": -1, "own": true }],
+                  "least": 5, "most": 4, "fearless": 15, "roll": { "dice": 0, "sides": 6 } },
+                "leader": { "stat": "aidyn:skill/6" },
+                "flight": { "turns": 0, "leaveWithin": -1, "walkWithin": 3, "points": -1 },
+                "approach": -1,
+                "arms": { "wields": [] }
+              },
+              {
+                "id": "mymod:ai/3",
+                "styles": { "clever": { "stat": "aidyn:stat/0", "least": 12 }, "table": [{ "style": "Brute" }] },
+                "scores": { "ownCell": 25, "flanking": 20, "above": 50, "hurt": 15, "rangedTarget": 10, "ally": 5, "spellTarget": 10, "spellLevel": 1 },
+                "morale": { "rows": [], "arriving": [], "least": 2, "most": 11, "fearless": 12, "roll": { "dice": 2, "sides": 6 } },
+                "leader": { "stat": "aidyn:stat/0" },
+                "flight": { "turns": 4, "leaveWithin": 1.5, "walkWithin": 2.25, "points": 8 },
+                "approach": 2.25,
+                "arms": { "wields": ["Fights", "Fights"], "spare": "Joins" }
+              }
+            ]
+            """), ("more.json", AiJson), ("entities.json", """
+            [
+              { "id": "mymod:entity/1", "name": "Odd", "combat": { "ai": "mymod:combat/0", "style": "Clever",
+                  "restyle": [{ "from": "MeleeCaster", "to": "MeleeBoss" }, { "from": "MeleeCaster", "to": "Brute" }] } }
+            ]
+            """))]);
+
+        var good = set.Get<AiRecord>(RecordId.Parse("mymod:ai/1"));
+        Assert.Equal(new MoraleRow(MoraleCondition.LeaderMorale, 1, Own: true, Least: 9), good.Morale.Rows[1]);
+        Assert.Equal([WeaponSlot.Joins], good.Arms.Wields);
+        Assert.Null(good.Arms.Spare);
+        Assert.Equal(AiStyle.Archer, good.Styles.Table[0].Style);
+        var problems = set.Validate().Problems;
+        Assert.DoesNotContain(problems, p => p.Record.ToString() is "mymod:ai/1" or "mymod:ai/0" || p.Record.ToString() == "mymod:combat/0" && p.Path != "hitting");
+        Assert.Equal(
+        [
+            ("mymod:ai/2", "approach"),
+            ("mymod:ai/2", "arms.wields"),
+            ("mymod:ai/2", "flight"),
+            ("mymod:ai/2", "flight.points"),
+            ("mymod:ai/2", "flight.turns"),
+            ("mymod:ai/2", "leader.stat"),
+            ("mymod:ai/2", "morale.arriving[0]"),
+            ("mymod:ai/2", "morale.arriving[1]"),
+            ("mymod:ai/2", "morale.least"),
+            ("mymod:ai/2", "morale.roll"),
+            ("mymod:ai/2", "morale.rows[0]"),
+            ("mymod:ai/2", "morale.rows[1]"),
+            ("mymod:ai/2", "morale.rows[2]"),
+            ("mymod:ai/2", "morale.rows[3]"),
+            ("mymod:ai/2", "scores.above"),
+            ("mymod:ai/2", "scores.ownCell"),
+            ("mymod:ai/2", "styles.clever.stat"),
+            ("mymod:ai/2", "styles.table"),
+            ("mymod:ai/3", "arms.wields"),
+            ("mymod:combat/1", "ai"),
+            ("mymod:combat/2", "ai"),
+            ("mymod:entity/1", "combat"),
+            ("mymod:entity/1", "combat.ai"),
+            ("mymod:entity/1", "combat.restyle"),
+        ],
+            problems.Where(p => p.Path != "hitting").Select(p => (p.Record.ToString(), p.Path)).Distinct()
                 .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
 }

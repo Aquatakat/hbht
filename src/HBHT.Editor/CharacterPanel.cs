@@ -219,8 +219,12 @@ public partial class CharacterPanel : PagePanel
                 traits.Add("never moves in battle");
             if (combat.Untargetable)
                 traits.Add("can't be attacked or cast at");
-            if (combat.BossStyle)
-                traits.Add("has the bosses' AI styles");
+            if (combat.Style is { } style)
+                traits.Add($"plays the {style} AI style");
+            if (combat.Restyle is { Count: > 0 } restyle)
+                traits.Add($"takes the AI style {string.Join(", ", restyle.Select(r => $"{r.To} for {r.From}"))}");
+            if (combat.Ai is { } ai)
+                traits.Add($"plays by the AI {ai}");
             if (traits.Count > 0)
                 Line(char.ToUpperInvariant(traits[0][0]) + string.Join("; ", traits)[1..] + ".");
             if (combat.BossFlag is { } boss)

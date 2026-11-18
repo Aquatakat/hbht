@@ -169,8 +169,10 @@ public static class BasePlugin
     /// 87 gives the combat record its hitting (ADR 0043): each attack's chance, critical roll and damage, the shield defence, protection
     /// and the blow from behind as terms and factors; Strength's record its <c>tiers</c>, read from the ROM; and the magic record's
     /// cast chance its <c>critical</c>.
+    /// 88 writes the AI (ADR 0044), <c>aidyn:ai/0</c>: its style table, scores' weights, morale rows, leader, flight and arms, which the
+    /// combat record names as its <c>ai</c>; the thirteen bosses' <c>bossStyle</c> becomes their <c>restyle</c>.
     /// </summary>
-    public const int ImporterVersion = 87;
+    public const int ImporterVersion = 88;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

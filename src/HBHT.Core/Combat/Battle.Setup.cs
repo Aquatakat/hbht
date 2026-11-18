@@ -99,6 +99,7 @@ public sealed partial class Battle
     {
         var random = Game.Random.Combat;
         _rules = rules;
+        _ai = Game.Plugins.Get<AiRecord>(rules.Ai ?? throw new InvalidOperationException("The combat record names no AI (ADR 0044), which every battle needs."));
         Grid.Init(Arena.Chunk);
         Grid.Fill(World, Arena.Origin, Chunks.ChunkKey.Of(Arena.Chunk));
         var roll = CollisionByte == AmbushByte ? AmbushRoll(Game.Party, random) : 0;
@@ -115,7 +116,7 @@ public sealed partial class Battle
         // Combat.CreateSholeh: after the party, always at the spawns' d.
         if (ally is { } sholeh && Game.Recruit(sholeh) is { } allySheet)
         {
-            var spare = ArmFromList(allySheet, Game.Items);
+            var spare = ArmFromList(allySheet, Game.Items, AiFor(allySheet.Record).Arms);
             GiveAi(Add(slot, allySheet, hostile: false, party: true, letter: 3, roll), spare);
             slot++;
         }
@@ -143,15 +144,15 @@ public sealed partial class Battle
                 _problems.Add($"{entity} is in no plugin.");
                 continue;
             }
-            var spare = ArmFromList(sheet, Game.Items);
+            var spare = ArmFromList(sheet, Game.Items, AiFor(sheet.Record).Arms);
             QuickenShadow(sheet);
             var enemy = Add(slot, sheet, hostile: true, party: false, letter: i, roll);
             GiveAi(enemy, spare);
             // Combat.ForbidFleeForBosses: the last on the field with a say has it.
             if (record?.Combat?.Flee is { } say)
                 CanFlee = say == FleeSay.Allows;
-            // The leader: the first enemy, unless a later one is strictly cleverer by base Intelligence.
-            if (Leader is null || sheet.Stats.Base(Stat.Intelligence) > Leader.Sheet.Stats.Base(Stat.Intelligence))
+            // The leader: the first enemy, unless a later one has strictly more of the AI's stat's base (1.0's Intelligence).
+            if (Leader is null || BaseOf(sheet, _ai.Leader.Stat) > BaseOf(Leader.Sheet, _ai.Leader.Stat))
                 Leader = enemy;
             // Combat.CreateEnemyCombatants: the leader's morale starts as its record's.
             LeaderSlot = Leader.Slot;
@@ -159,8 +160,8 @@ public sealed partial class Battle
             slot++;
         }
 
-        // Combat.FindFleePoints: whether any of flee0–flee7 is there; the AI finds them by name as it flees.
-        HasFleePoints = Enumerable.Range(0, MaxFleePoints).Any(i => Arena.Point(FleePoint(i)) is not null);
+        // Combat.FindFleePoints: whether any of flee0–flee7 (the AI's flee points) is there; the AI finds them by name as it flees.
+        HasFleePoints = Enumerable.Range(0, _ai.Flight.Points).Any(i => Arena.Point(FleePoint(i)) is not null);
         Order.Build(this, random);
         Current = Order.Current(this);
         FocusAt(Current?.Cell ?? default);
@@ -195,22 +196,47 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// What a combatant from the enemy list wields (the entity's enemy build, <c>0x8006E2E8</c>, through <c>0x8006E434</c>): its
-    /// entity's third weapon if it can, else its first; the second is never read. Returns the spare its AI keeps, the first weapon
-    /// when it has a third too.
+    /// What a combatant from the enemy list wields (the entity's enemy build, <c>0x8006E2E8</c>, through <c>0x8006E434</c>), by its
+    /// AI's <paramref name="arms"/> (ADR 0044): the first of its slots to wield it has and can hold; 1.0's tries the entity's third
+    /// weapon, then its first, and never reads the second. Returns the spare its AI keeps: the spare slot's, when a slot listed before
+    /// it has a weapon too (1.0's first weapon, when it has a third).
     /// </summary>
-    internal static Items.ItemInstance? ArmFromList(Character sheet, Items.ItemCatalog items)
+    internal static Items.ItemInstance? ArmFromList(Character sheet, Items.ItemCatalog items, ArmsRule arms)
     {
         var weapons = sheet.Sheet.Weapons;
-        var first = weapons.Joins;
-        var third = weapons.Fights;
         sheet.Equipment.RemoveWeapon();
         sheet.Spares.Clear();
-        if (third is { } t)
-            sheet.Equipment.EquipWeapon(new Items.ItemInstance(items[t]));
-        if (first is { } f && sheet.Equipment.Weapon is null)
-            sheet.Equipment.EquipWeapon(new Items.ItemInstance(items[f]));
-        return first is { } spare && third is not null ? new Items.ItemInstance(items[spare]) : null;
+        foreach (var slot in arms.Wields)
+        {
+            if (weapons.In(slot) is { } weapon && sheet.Equipment.Weapon is null)
+                sheet.Equipment.EquipWeapon(new Items.ItemInstance(items[weapon]));
+        }
+        if (arms.Spare is not { } spareSlot || weapons.In(spareSlot) is not { } spare)
+            return null;
+        var at = arms.Wields.ToList().IndexOf(spareSlot);
+        return (at < 0 ? arms.Wields : arms.Wields.Take(at)).Any(s => weapons.In(s) is not null) ? new Items.ItemInstance(items[spare]) : null;
+    }
+
+    /// <summary>A stat's base value, or 0 for a stat the core doesn't keep.</summary>
+    private static int BaseOf(Character sheet, RecordId stat) => StatId.TryFromRecord(stat) is { } s ? sheet.Stats.Base(s) : 0;
+
+    /// <summary>The combat record's AI (ADR 0044): every combatant's whose entity names none, and who leads and where the arena's flee points are.</summary>
+    private AiRecord _ai = null!;
+
+    /// <summary>The AIs entities name of their own, as they're read.</summary>
+    private readonly Dictionary<RecordId, AiRecord> _ais = [];
+
+    /// <summary>The combat record's AI (ADR 0044).</summary>
+    internal AiRecord AiRules => _ai;
+
+    /// <summary>The AI an entity plays by: its own (<see cref="EntityCombat.Ai"/>), else the combat record's.</summary>
+    internal AiRecord AiFor(EntityRecord? entity)
+    {
+        if (entity?.Combat?.Ai is not { } id)
+            return _ai;
+        if (!_ais.TryGetValue(id, out var ai))
+            _ais[id] = ai = Game.Plugins.Get<AiRecord>(id);
+        return ai;
     }
 
       /// <summary>
@@ -221,7 +247,7 @@ public sealed partial class Battle
     internal Combatant Recast(int slot, Character sheet)
     {
         var old = _slots[slot]!;
-        var spare = ArmFromList(sheet, Game.Items);
+        var spare = ArmFromList(sheet, Game.Items, AiFor(sheet.Record).Arms);
         var c = new Combatant(slot, sheet, sheet.Record.Body ?? old.Look, old.Body, old.Flags)
         {
             MagicHost = this,
@@ -247,7 +273,7 @@ public sealed partial class Battle
     private void GiveAi(Combatant c, Items.ItemInstance? spare)
     {
         c.Controlled = true;
-        c.Ai = EnemyAI.Init(c, spare, AllowsMelee, c.Sheet.Record.Combat?.BossStyle == true);
+        c.Ai = EnemyAI.Init(c, spare, AllowsMelee, AiFor(c.Sheet.Record), c.Sheet.Record.Combat);
     }
 
     /// <summary>
@@ -268,8 +294,12 @@ public sealed partial class Battle
         return true;
     }
 
-    /// <summary>The flee points' most: <c>flee0</c>–<c>flee7</c>.</summary>
-    public const int MaxFleePoints = 8;
+    /// <summary>
+    /// The flee points an arena may have, <c>flee0</c> on, by the combat record's AI (<see cref="FlightRules.Points"/>, ADR 0044): 1.0's
+    /// eight. None where the plugins have no combat record or AI.
+    /// </summary>
+    public static int FleePoints(PluginSet plugins) =>
+        plugins.TrySingleton<CombatRecord>()?.Ai is { } id && plugins.TryGet<AiRecord>(id) is { } ai ? ai.Flight.Points : 0;
 
     /// <summary>A flee point's name (the combat strings' <c>flee%d</c>).</summary>
     public static string FleePoint(int i) => string.Create(CultureInfo.InvariantCulture, $"flee{i}");

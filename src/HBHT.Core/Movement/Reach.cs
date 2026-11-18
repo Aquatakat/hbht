@@ -150,11 +150,13 @@ public sealed class Reach
 
     /// <summary>
     /// The names and places combat puts bodies in the arenas, with the arena's chunk: <see cref="ArenaStarts"/>' spawns, and the
-    /// flee points, <c>flee0</c> to <c>flee7</c>, which fleeing enemies walk to (leaving within 1.5 of one) and nothing is made at.
+    /// flee points, <c>flee0</c> to <c>flee7</c> (the combat record's AI's, <see cref="Battle.FleePoints"/>), which fleeing enemies walk to
+    /// (leaving within 1.5 of one) and nothing is made at.
     /// </summary>
     public static IEnumerable<(RecordId Arena, string Name, Vector3 At)> ArenaPlacements(PluginSet plugins)
     {
         var borgs = new HashSet<string?>();
+        var fleePoints = Battle.FleePoints(plugins);
         foreach (var id in ChunkIndex.For(plugins).In(Arena.MapSet))
         {
             if (Arena.For(plugins, id) is not { } arena || arena.Chunk.Borg is { } borg && !borgs.Add(borg))
@@ -164,7 +166,7 @@ public sealed class Reach
                 for (var set = 0; set < Battle.SpawnSets; set++)
                     for (var letter = 0; letter < Battle.OnField; letter++)
                         names.Add(Battle.SpawnPoint(good, set, letter));
-            names.AddRange(Enumerable.Range(0, Battle.MaxFleePoints).Select(Battle.FleePoint));
+            names.AddRange(Enumerable.Range(0, fleePoints).Select(Battle.FleePoint));
             foreach (var name in names)
                 if (arena.Point(name) is { } point)
                     yield return (id, name, Battle.BodyStart(arena.Origin, Battle.CellOf(point)));

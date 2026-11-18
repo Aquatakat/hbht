@@ -116,9 +116,17 @@ public sealed record EntityWeapons(RecordId? Joins = null, RecordId? Spare = nul
     [System.Text.Json.Serialization.JsonIgnore]
     public IReadOnlyList<RecordId?> Slots => [Joins, Spare, Fights];
 
-    /// <summary>What it wields as an enemy (<c>Entity::EquipFunc2</c>, then <c>EquipFunc0</c>).</summary>
+    /// <summary>What it wields as an enemy (<c>Entity::EquipFunc2</c>, then <c>EquipFunc0</c>), as 1.0's AI arms it (<see cref="ArmsRule"/>).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public RecordId? AsEnemy => Fights ?? Joins;
+
+    /// <summary>The weapon in <paramref name="slot"/>, or null.</summary>
+    public RecordId? In(WeaponSlot slot) => slot switch
+    {
+        WeaponSlot.Joins => Joins,
+        WeaponSlot.Spare => Spare,
+        _ => Fights,
+    };
 }
 
 /// <summary>What's an entity's own in combat (ADR 0032), each from a list in the original's code. docs/systems/combat.md has them.</summary>
@@ -147,9 +155,12 @@ public sealed record EntityWeapons(RecordId? Joins = null, RecordId? Spare = nul
 /// The flag a won battle sets with it among the enemy list's first four (<c>Combat.SetKillFlags</c>, <c>0x80067860</c>, by the
 /// jump table <c>0x800D2B60</c>), however the battle started and whether it fell or not.
 /// </param>
-/// <param name="BossStyle">
-/// Its AI takes the bosses' styles when it has spells (<c>EnemyAI.HasBossStyle</c>, <c>0x8005BA40</c>), 9 and 10 rather than 6
-/// and 8.
+/// <param name="Ai">The AI it plays by (ADR 0044), in place of the combat record's (<see cref="CombatRecord.Ai"/>).</param>
+/// <param name="Style">The AI style it takes whatever its weapon and spells, in place of its AI's style table's (ADR 0044).</param>
+/// <param name="Restyle">
+/// Styles its AI's table gives that it takes as others (ADR 0044): 1.0's thirteen bosses (<c>EnemyAI.HasBossStyle</c>,
+/// <c>0x8005BA40</c>) take <see cref="AiStyle.MeleeBoss"/> for <see cref="AiStyle.MeleeCaster"/> and <see cref="AiStyle.ArcherBoss"/>
+/// for <see cref="AiStyle.ArcherCaster"/> and <see cref="AiStyle.SkirmisherCaster"/>.
 /// </param>
 public sealed record EntityCombat(
     bool FightsForParty = false,
@@ -158,7 +169,9 @@ public sealed record EntityCombat(
     bool Rooted = false,
     bool Untargetable = false,
     RecordId? BossFlag = null,
-    bool BossStyle = false);
+    RecordId? Ai = null,
+    AiStyle? Style = null,
+    IReadOnlyList<StyleSwap>? Restyle = null);
 
 /// <summary>What an entity on the field says of the party's fleeing.</summary>
 public enum FleeSay

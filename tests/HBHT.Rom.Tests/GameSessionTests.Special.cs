@@ -41,7 +41,7 @@ public sealed partial class GameSessionTests
         // A cut-scene's battle can't be fled, but its encounter flag, 5250, has the last word; Lugash fights in the bosses' style.
         Assert.Equal(RecordId.Decimal(RecordTypes.Flag, 5250), battle.Setup.EncounterFlag);
         Assert.True(battle.CanFlee);
-        Assert.InRange(lugash.Ai!.Style, 9, 10);
+        Assert.Contains(lugash.Ai!.Style, (AiStyle[])[AiStyle.MeleeBoss, AiStyle.ArcherBoss]);
 
         // Won, his boss flag is set, and the encounter flag, derived, isn't.
         battle.Rout();

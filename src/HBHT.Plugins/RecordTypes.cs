@@ -185,6 +185,9 @@ public static class RecordTypes
     /// </summary>
     public const string Fill = "fill";
 
+    /// <summary>How the combat AI plays: its styles, scores, morale, leader, flight and arms (ADR 0044), keyed by a decimal number; the base game's is <c>aidyn:ai/0</c>.</summary>
+    public const string Ai = "ai";
+
     private static readonly Type[] DbViews = [typeof(DbRecord)];
 
     /// <summary>Every type, in the registry's order: the DB records, the flags, the Borgs, then the rest as they were added.</summary>
@@ -237,6 +240,7 @@ public static class RecordTypes
         new(Element, typeof(ElementRecord), KeyKind.Decimal),
         new(Request, typeof(RequestRecord), KeyKind.Decimal),
         new(Fill, null, KeyKind.Decimal),
+        new(Ai, typeof(AiRecord), KeyKind.Decimal),
     ];
 
     private static readonly Dictionary<string, RecordTypeInfo> ByName = Registry.ToDictionary(t => t.Name, StringComparer.Ordinal);

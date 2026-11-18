@@ -13,12 +13,6 @@ public sealed partial class Battle
     /// <summary>The combat strings' "Enemy reinforcements flee" (0xEC).</summary>
     private const int ReinforcementsFleeLine = 0xEC;
 
-    /// <summary>How near a flee point a fleeing combatant leaves the field (<c>0x800D2498</c>, <c>0x800D249C</c>).</summary>
-    private const float FleePointNear = 1.5f;
-
-    /// <summary>How near a flee point it walks straight there when it has no path (<c>EnemyAI.FleeStep</c>, <c>0x800D2480</c>).</summary>
-    private const float FleePointReach = 2.25f;
-
     /// <summary>
     /// The ticks a freed body, dead or fled, takes to fade from the field (<c>Body.FadeOut</c>'s <c>0x78</c>), and the last of them it
     /// fades over (<c>ProcessPlayers</c>' 60.0 at <c>0x800CDB2C</c>): it's drawn whole for the first 60.
@@ -48,48 +42,59 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// A combatant's morale (<c>EnemyAI.Morale</c>, <c>0x80056FA8</c>), which clears its check: its record's, less 1 for its aspect
-    /// against the time, 2 once a weakness has hit it, 1 with no Stamina, 1 with strictly fewer than half the enemies that began
-    /// able, and 1 under a harmful effect; 2 more with fewer than half the party able, 3 more if its target has no Stamina (but not
-    /// while it casts a friendly spell, session 11's), and 2 for the flag nothing sets; then for its own check, 4 less with the leader
-    /// gone or unable, and 1 more for the leader's morale from 8 to 10, 2 from 11. From 2 to 11. The leader's own
-    /// (<paramref name="own"/> false) is kept as <see cref="LeaderMorale"/>.
+    /// A combatant's morale (<c>EnemyAI.Morale</c>, <c>0x80056FA8</c>), which clears its check: its record's, and each of its AI's morale
+    /// rows whose condition holds (ADR 0044), those marked own only for its own check; the sum taken as a signed byte, then held to the
+    /// AI's bounds. 1.0's: less 1 for its aspect against the time, 2 once a weakness has hit it, 1 with no Stamina, 1 with strictly fewer
+    /// than half the enemies that began able, and 1 under a harmful effect; 2 more with fewer than half the party able, 3 more if its
+    /// target has no Stamina (but not while it casts a friendly spell, session 11's), and 2 for the flag nothing sets; then for its own
+    /// check, 4 less with the leader gone or unable, and 1 more for the leader's morale from 8 to 10, 2 from 11. From 2 to 11. The
+    /// leader's own (<paramref name="own"/> false) is kept as <see cref="LeaderMorale"/>.
     /// </summary>
     public int Morale(Combatant c, bool own)
     {
         var ai = c.Ai!;
         ai.Flags &= ~AiFlags.CheckDue;
+        var rules = ai.Rules.Morale;
         var m = (int)(sbyte)ai.Morale;
-        if (AspectOpposed(c.Sheet.Aspect))
-            m--;
-        if (ai.Flags.HasFlag(AiFlags.HitLately))
-            m -= 2;
-        if (c.Sheet.Stats.Modified(Stat.Stamina) == 0)
-            m--;
-        if (ActiveCounts.Enemies < EnemiesOnField >> 1)
-            m--;
-        if (c.Sheet.Effects.Any(e => e.Harmful))
-            m--;
-        if (ActiveCounts.Party < PartySize >> 1)
-            m += 2;
-        if (!IsFriendlySpell(c) && ai.Target >= 0 && _slots[ai.Target] is { } target && target.Sheet.Stats.Modified(Stat.Stamina) == 0)
-            m += 3;
-        if (ai.Flags.HasFlag(AiFlags.Steady))
-            m += 2;
-        if (own)
+        foreach (var row in rules.Rows)
         {
-            if (LeaderGone || LeaderNow is not { Active: true })
-                m -= 4;
-            m += LeaderBonus();
+            if ((own || !row.Own) && Holds(row, c))
+                m += row.Change;
         }
-        m = Math.Clamp((int)(sbyte)m, 2, 11);
+        m = Math.Clamp((int)(sbyte)m, rules.Least, rules.Most);
         if (!own)
             LeaderMorale = m;
         return m;
     }
 
-    /// <summary>The leader's morale's say in another's: 1 from 8 to 10, 2 from 11.</summary>
-    private int LeaderBonus() => LeaderMorale is >= 8 and <= 10 ? 1 : (byte)LeaderMorale >= 11 ? 2 : 0;
+    /// <summary>Whether a morale row's condition holds for an AI's combatant on the field.</summary>
+    private bool Holds(MoraleRow row, Combatant c)
+    {
+        var ai = c.Ai!;
+        return row.When switch
+        {
+            MoraleCondition.AspectOpposed => AspectOpposed(c.Sheet.Aspect),
+            MoraleCondition.HitByWeakness => ai.Flags.HasFlag(AiFlags.HitLately),
+            MoraleCondition.Exhausted => c.Sheet.Stats.Modified(Stat.Stamina) == 0,
+            MoraleCondition.EnemiesUnderHalf => ActiveCounts.Enemies < EnemiesOnField >> 1,
+            MoraleCondition.Afflicted => c.Sheet.Effects.Any(e => e.Harmful),
+            MoraleCondition.PartyUnderHalf => ActiveCounts.Party < PartySize >> 1,
+            MoraleCondition.TargetExhausted => !IsFriendlySpell(c) && ai.Target >= 0 && _slots[ai.Target] is { } target
+                && target.Sheet.Stats.Modified(Stat.Stamina) == 0,
+            MoraleCondition.Steady => ai.Flags.HasFlag(AiFlags.Steady),
+            _ => HoldsAnywhere(row),
+        };
+    }
+
+    /// <summary>Whether a row's condition holds that asks only of the battle: the leader's and the time's; any other doesn't.</summary>
+    private bool HoldsAnywhere(MoraleRow row) => row.When switch
+    {
+        MoraleCondition.LeaderGone => LeaderGone || LeaderNow is not { Active: true },
+        MoraleCondition.LeaderMorale => (byte)LeaderMorale >= (row.Least ?? 0) && (byte)LeaderMorale <= (row.Most ?? byte.MaxValue),
+        MoraleCondition.Night => PartOfDay == PartOfDay.Night,
+        MoraleCondition.Day => PartOfDay != PartOfDay.Night,
+        _ => false,
+    };
 
     /// <summary>
     /// Whether a combatant's morale is checked (<c>EnemyAI.MayCheckMorale</c>, <c>0x8005722C</c>): a check due, or no Stamina left;
@@ -105,33 +110,34 @@ public sealed partial class Battle
 
     /// <summary>
     /// The check to flee as an AI's turn begins (<c>EnemyAI.CheckFlee</c>, <c>0x800572AC</c>), for any but the leader while it
-    /// lives (<paramref name="asked"/>): with morale under 12 and a check called for (<see cref="MayCheckMorale"/>), the leader's
-    /// morale worked out first while it lives, then its own against 2d6 on the combat stream: rolled over, it flees
-    /// (<see cref="StartFleeing"/>); otherwise it stops fleeing.
+    /// lives (<paramref name="asked"/>): with morale, read as a byte, under its AI's fearless morale (1.0's 12) and a check called for
+    /// (<see cref="MayCheckMorale"/>), the leader's morale worked out first while it lives, then its own against its AI's roll (2d6) on
+    /// the combat stream: rolled over, it flees (<see cref="StartFleeing"/>); otherwise it stops fleeing.
     /// </summary>
     internal void CheckFlee(Combatant c, bool asked)
     {
         var ai = c.Ai!;
-        if (!asked || (byte)ai.Morale >= EnemyAI.Fearless || !MayCheckMorale(c))
+        var rules = ai.Rules.Morale;
+        if (!asked || (byte)ai.Morale >= rules.Fearless || !MayCheckMorale(c))
             return;
         if (!LeaderGone && LeaderNow is { Ai: not null } leader)
             Morale(leader, own: false);
         var morale = Morale(c, own: true);
-        if (morale < Game.Random.Combat.RollD(2, 6))
+        if (morale < Game.Random.Combat.RollD(rules.Roll.Dice, rules.Roll.Sides))
             StartFleeing(ai);
         else
             ai.Flags &= ~AiFlags.Fleeing;
     }
 
     /// <summary>
-    /// Sets a combatant fleeing for <see cref="EnemyAI.FlightTurns"/> turns (<c>EnemyAI.StartFleeing</c>, <c>0x8005B9E4</c>), unless
-    /// it's engaged or the arena has nowhere to flee to.
+    /// Sets a combatant fleeing for its AI's flight's turns (<see cref="FlightRules.Turns"/>, 1.0's 4; <c>EnemyAI.StartFleeing</c>,
+    /// <c>0x8005B9E4</c>), unless it's engaged or the arena has nowhere to flee to.
     /// </summary>
     private void StartFleeing(EnemyAI ai)
     {
         if (ai.Combatant.Engaged || !HasFleePoints)
             return;
-        ai.FlightLeft = EnemyAI.FlightTurns;
+        ai.FlightLeft = ai.Rules.Flight.Turns;
         ai.Flags |= AiFlags.Fleeing;
     }
 
@@ -143,7 +149,7 @@ public sealed partial class Battle
     {
         (Vector2, float)? nearest = null;
         var best = 100000f;
-        for (var i = 0; i < MaxFleePoints; i++)
+        for (var i = 0; i < _ai.Flight.Points; i++)
         {
             if (Arena.Point(FleePoint(i)) is not { } point)
                 continue;
@@ -160,7 +166,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// A fleeing combatant's choice (<c>EnemyAI.BeginFleeWalk</c>, <c>0x8005B038</c>): the nearest flee point's cell, with "%s flees",
-    /// every flight's turn; within 1.5 of it, it leaves now and rests. With no flee point, it stops fleeing and chooses as any other
+    /// every flight's turn; within its AI's reach of it (<see cref="FlightRules.LeaveWithin"/>, 1.5), it leaves now and rests. With no flee point, it stops fleeing and chooses as any other
     /// (<see cref="ChooseGoal"/>). Whether it has done what it does.
     /// </summary>
     private bool BeginFleeWalk(EnemyAI ai, out int x, out int z)
@@ -173,7 +179,7 @@ public sealed partial class Battle
         }
         Write(Line(FleesLine, c));
         (x, z) = ((byte)(int)point.X, (byte)(int)point.Y);
-        if (distance >= FleePointNear)
+        if (distance >= ai.Rules.Flight.LeaveWithin)
             return false;
         Leave(c);
         EnterRest();
@@ -181,13 +187,14 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// With no path, a straight walk to the nearest flee point when it's within 2.25 (<c>EnemyAI.FleeStep</c>, <c>0x8005AA3C</c>).
+    /// With no path, a straight walk to the nearest flee point when it's within its AI's reach (<see cref="FlightRules.WalkWithin"/>,
+    /// 2.25; <c>EnemyAI.FleeStep</c>, <c>0x8005AA3C</c>).
     /// Whether it walks.
     /// </summary>
     private bool FleeStep(EnemyAI ai)
     {
         var c = ai.Combatant;
-        if (c.Freed || NearestFleePoint(c) is not var (point, distance) || distance > FleePointReach)
+        if (c.Freed || NearestFleePoint(c) is not var (point, distance) || distance > ai.Rules.Flight.WalkWithin)
             return false;
         StartWalkTo(ai, c.Cell, point, 1f);
         return true;
@@ -212,24 +219,29 @@ public sealed partial class Battle
 
     /// <summary>
     /// Whether a reserve flees as it arrives (<c>EnemyAI.ReserveFleesOnArrival</c>, <c>0x80056E18</c>): only where there are flee
-    /// points, with morale under 12, and while more than half the enemies that began are still able (the original's test, the
-    /// opposite of what one might expect); its record's morale, less 1 for its aspect against the time (any but Solar counting as
-    /// Lunar), 4 with the leader gone or unable, and the leader's morale's say, from 2 to 11, against 2d6 on the combat stream.
+    /// points, with morale under its AI's fearless morale, and while more than half the enemies that began are still able (the
+    /// original's test, the opposite of what one might expect); its record's morale and each of its AI's arriving rows that holds
+    /// (ADR 0044), held to the AI's bounds, against its roll on the combat stream. 1.0's: less 1 for its aspect against the time (any but
+    /// Solar counting as Lunar), 4 with the leader gone or unable, and the leader's morale's say, from 2 to 11, against 2d6.
     /// </summary>
     internal bool ReserveFleesOnArrival(EntityRecord entity)
     {
         if (!HasFleePoints)
             return false;
+        var rules = AiFor(entity).Morale;
         var morale = (int)(sbyte)entity.CharacterSheet.Morale;
-        if (morale > 11 || ActiveCounts.Enemies <= EnemiesOnField >> 1)
+        if (morale >= rules.Fearless || ActiveCounts.Enemies <= EnemiesOnField >> 1)
             return false;
         var m = morale;
-        if (AspectOpposed(entity.CharacterSheet.Aspect == Aspect.Solar ? Aspect.Solar : Aspect.Lunar))
-            m--;
-        if (LeaderGone || LeaderNow is not { Active: true })
-            m -= 4;
-        m += LeaderBonus();
-        m = Math.Clamp(m, 2, 11);
-        return m < Game.Random.Combat.RollD(2, 6);
+        foreach (var row in rules.Arriving)
+        {
+            var holds = row.When == MoraleCondition.AspectOpposed
+                ? AspectOpposed(entity.CharacterSheet.Aspect == Aspect.Solar ? Aspect.Solar : Aspect.Lunar)
+                : HoldsAnywhere(row);
+            if (holds)
+                m += row.Change;
+        }
+        m = Math.Clamp(m, rules.Least, rules.Most);
+        return m < Game.Random.Combat.RollD(rules.Roll.Dice, rules.Roll.Sides);
     }
 }

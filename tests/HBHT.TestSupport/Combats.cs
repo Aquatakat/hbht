@@ -8,12 +8,12 @@ public static class Combats
 {
     /// <summary>
     /// A combat record that names nothing: <paramref name="fallback"/> as given, the Battlefields' A01 as the default arena, the menus'
-    /// words blank, gold doubled and blows landing (<see cref="HitData"/>) as 1.0's are. Tests set what they need with <c>with</c>; who fights for the party and the rest are the
+    /// words blank, gold doubled, blows landing (<see cref="HitData"/>) as 1.0's do and its AI (<see cref="AiData"/>) named. Tests set what they need with <c>with</c>; who fights for the party and the rest are the
     /// entities' own (<see cref="EntityCombat"/>), and a battle's own rules are on what starts it (<see cref="BattleRules"/>).
     /// </summary>
     public static CombatRecord Rules(RecordId fallback) => new(
         RecordId.Decimal(RecordTypes.Combat, 0), fallback, ChunkRecord.IdOf(16, 1, 1), LootGoldMultiplier: 2,
-        Text: new CombatText("", "", new SenseAuraText("", "", "", "", "", "", "", "", 2)), Hitting: HitData.Hitting);
+        Text: new CombatText("", "", new SenseAuraText("", "", "", "", "", "", "", "", 2)), Hitting: HitData.Hitting, Ai: AiData.Id);
 }
 
 /// <summary>The base game's schools and elements as records (ADR 0033), for rules tests make by hand.</summary>

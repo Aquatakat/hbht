@@ -54,7 +54,7 @@ public sealed partial class Battle
                 _problems.Add($"{entity} is in no plugin.");
                 continue;
             }
-            var spare = ArmFromList(sheet, Game.Items);
+            var spare = ArmFromList(sheet, Game.Items, AiFor(sheet.Record).Arms);
             QuickenShadow(sheet);
             var look = sheet.Record.Body ?? NoBody;
             var (cell, direction) = ChooseSpawn(Footprint(look), slot - PartySize, look);

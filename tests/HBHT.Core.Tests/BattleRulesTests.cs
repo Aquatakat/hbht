@@ -30,7 +30,6 @@ public sealed class BattleRulesTests
     {
         Assert.Equal("flee0", Battle.FleePoint(0));
         Assert.Equal("flee7", Battle.FleePoint(7));
-        Assert.Equal(8, Battle.MaxFleePoints);
     }
 
     // 0x800D27A8: pairs (dx, dz), 0 = (0, -1) north, 1 = (1, -1), 2 = (1, 0), ... 7 = (-1, -1), normalised.
