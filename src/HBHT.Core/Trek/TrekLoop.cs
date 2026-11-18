@@ -402,7 +402,13 @@ public sealed partial class TrekLoop : IMapObjectHost
         {
             foreach (var w in Wanderers.Tick(world, motion.Sphere.Position, motion.Request, Game.Party, Game.Random.Wander,
                 Game.Weather.FogTime))
-                CueBattle(Battle(BattleSource.Wanderer, w.Map, w.Party, ambush: true) with { AniByte = Wanderers.NoticedAs });
+            {
+                // A hunting npc, a mod's (ADR 0045), talks to him as it catches him, as using it would.
+                if (w.Talks)
+                    ((IMapObjectHost)this).Talk(w.Map, w.Party);
+                else
+                    CueBattle(Battle(BattleSource.Wanderer, w.Map, w.Party, ambush: true) with { AniByte = Wanderers.NoticedAs });
+            }
         }
         // ProcessPlayers: the player is the first body, then the rest move and push.
         Nearest = Wanderers.Step(world, motion.Sphere, before, Chunks.MapAt(motion.Sphere.Position)?.Key, Camera.Aim,

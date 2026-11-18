@@ -75,6 +75,7 @@ Bgm.StopIfNoPak = 0x8000e528; // coined; docs/systems/audio.md
 Bgm.Update = 0x8000e570; // coined; docs/systems/audio.md
 FreeZoneEngine = 0x8000e6c8; // the debug build's string 0x800d8984 (debug 0x80011a1c): leaves sky type 2, SetBackgroundType(2, 0, 0)
 HandleZoneEngineFrame = 0x8000e784; // the debug build's string 0x800d8b9c (debug 0x80011e54): trek's and cut-scenes' frame, RenderSky to ProcessWeather
+WanderRules.SneakFor = 0x8000ec20; // WanderRules.cs; docs/systems/wanderers.md: (most): 1 - min(the most skilled member's modified Stealth (skill 7) / 10, 1) x most in single precision, 0 with no party; Wanderer.Tick passes 0.8 (WanderRules.SneakFor)
 Wanderers.Init = 0x8000edd4; // coined; docs/systems/wanderers.md: (head, capacity): capacity slots of 0x54 bytes and the free stack 0..capacity-1, from InitGameTrek with 39
 Wanderers.Load = 0x8000eee0; // Wanderers.cs; docs/systems/wanderers.md: a built chunk's monster parties in index order, active and not remembered; none in game mode 12 or Zones.Mode 2
 Wanderers.Alloc = 0x8000f008; // coined; docs/systems/wanderers.md: a body for a monster party from the free stack's top, with no bound in 1.0 (the debug build raises "Too Many wanderers already allocated")

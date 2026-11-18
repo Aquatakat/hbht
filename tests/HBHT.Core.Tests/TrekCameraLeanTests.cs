@@ -130,7 +130,7 @@ public class TrekCameraLeanTests
         var camera = new FollowCamera(Player, Vector2.UnitX);
         var enhanced = new EnhancedTrekCamera();
         var hunter = new Vector3(0, 0.5f, 10);
-        enhanced.Sneak.Hunters = _ => [(hunter, 10)];
+        enhanced.Sneak.Hunters = _ => [(hunter, 20)];
         enhanced.Sneak.Sneaking = () => true;
         enhanced.Arrive(camera, world, null, Player, Vector2.UnitX, interior: false, kept: false);
         // The camera starts behind him at −X; the hunter is at +Z, so its place is at −Z.
@@ -158,7 +158,7 @@ public class TrekCameraLeanTests
         var world = Worlds.Flat();
         var camera = new FollowCamera(Player, Vector2.UnitX);
         var enhanced = new EnhancedTrekCamera();
-        enhanced.Sneak.Hunters = _ => [(new Vector3(0, 0.5f, 10), 10)];
+        enhanced.Sneak.Hunters = _ => [(new Vector3(0, 0.5f, 10), 20)];
         enhanced.Sneak.Sneaking = () => true;
         enhanced.Arrive(camera, world, null, Player, Vector2.UnitX, interior: false, kept: false);
         for (var i = 0; i < 10; i++)
@@ -175,7 +175,7 @@ public class TrekCameraLeanTests
         var framing = new SneakFraming { Sneaking = () => true };
         var a = new Vector3(10, 0.5f, 0);
         var b = new Vector3(0, 0.5f, 9.5f);
-        framing.Hunters = _ => [(a, 10), (b, 10)];
+        framing.Hunters = _ => [(a, 20), (b, 20)];
         framing.Step(Player, Tuning);
         // b is nearer from the first.
         Assert.Equal(b, framing.Hunter);
@@ -191,7 +191,7 @@ public class TrekCameraLeanTests
             framing.Step(Player, Tuning);
         Assert.Equal(1, framing.Weight, 3);
         // Out of twice its perception, it lets go, smoothly.
-        framing.Hunters = _ => [(new Vector3(30, 0.5f, 0), 10)];
+        framing.Hunters = _ => [(new Vector3(30, 0.5f, 0), 20)];
         for (var i = 0; i < 20; i++)
             framing.Step(Player, Tuning);
         var weight = framing.Weight;

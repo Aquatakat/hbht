@@ -28,7 +28,7 @@ public sealed partial class TrekLoop
         camera.Leans.Add(BendLean);
         camera.Leans.Add(Nudges);
         camera.Sneak.Sneaking = () => _sneaking;
-        camera.Sneak.Hunters = _ => Hunters().Select(w => (w.Body.Sphere.Position, (float)w.Perception));
+        camera.Sneak.Hunters = _ => Hunters().Select(w => (w.Body.Sphere.Position, w.Rules.Notice.Watch * w.Perception));
     }
 
     private IEnumerable<Wanderer> Hunters() => Wanderers.All.Where(w => w.Hunts && !w.Calmed);

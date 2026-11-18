@@ -205,6 +205,8 @@ internal static class MapImporter
                     // Beating it always sets the flag.
                     Used = used is null ? null : used with { Clear = false },
                     BattleRules = Rules(o.FlagB),
+                    // Wanderers.Alloc gives a party without a script moveType 1 (0x8000F0C4).
+                    Hunts = true,
                 },
                 MonsterPartyData m => Npc(o, m, enabled, used),
                 ReferencePointData r => new ReferencePointObject(o.Index, o.Position, o.Radius, visible, r.Id, r.Name,
@@ -261,6 +263,8 @@ internal static class MapImporter
                 Enabled = enabled,
                 // Talking to it always sets the flag.
                 Used = used is null ? null : used with { Clear = false },
+                // And one with a script moveType 0.
+                Hunts = false,
                 Enemies = kept ? enemies : null,
                 MinSize = kept ? m.MinSize : 0,
                 MaxSize = kept ? m.MaxSize : 0,

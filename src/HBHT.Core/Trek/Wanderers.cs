@@ -47,13 +47,23 @@ public sealed class Wanderers(PluginSet plugins)
 
     private readonly List<Wanderer> _all = [];
     private readonly List<CrowdMember?> _crowd = [];
+    private readonly Dictionary<RecordId, WanderRules> _rules = [];
+
+    /// <summary>The rules a wanderers record gives, made once (ADR 0045).</summary>
+    public WanderRules RulesOf(RecordId wanderers)
+    {
+        if (!_rules.TryGetValue(wanderers, out var rules))
+            _rules[wanderers] = rules = new WanderRules(plugins.Get<WanderersRecord>(wanderers));
+        return rules;
+    }
 
     public IReadOnlyList<Wanderer> All => _all;
 
     /// <summary>
     /// Gives the chunk's npcs and encounters their bodies (<c>look_for_monsterparties</c>, <c>AllocWanderer</c>):
     /// each that's active and not remembered as beaten, however many there are already. Its body stands at the
-    /// party's position, set down on the ground near the party's height, and makes for its home node.
+    /// party's position, set down on the ground near the party's height, and makes for its home node. It plays by the
+    /// wanderers record its party names, or the default (<see cref="WanderersRecord.Default"/>, ADR 0045).
     /// The chunk's collision must be in <paramref name="world"/>.
     /// </summary>
     /// <returns>Those added.</returns>
@@ -75,8 +85,11 @@ public sealed class Wanderers(PluginSet plugins)
             // AllocWanderer sweeps from 1 above the party to 1 below, its sphere's centre there, or failing that from on high.
             var body = Body.Spawn(world, at, look, random, near: at.Y);
             body.Bounds = Body.ChunkBounds(map.Origin, cellSize);
-            var perception = plugins.TryGet<EntityRecord>(party.Entity)?.Perception ?? DialoguePerception;
-            var wanderer = new Wanderer(map, party, look, body, perception) { Sounds = record.Sounds };
+            var rules = RulesOf(party.Wanderers ?? WanderersRecord.Default);
+            var entity = plugins.TryGet<EntityRecord>(party.Entity);
+            var perception = rules.Notice.Stat is { } stat && entity?.Sheet is { } sheet ? sheet.Attribute(stat)
+                : entity?.Perception ?? DialoguePerception;
+            var wanderer = new Wanderer(map, party, look, body, perception, rules) { Sounds = record.Sounds };
             wanderer.Take(home);
             wanderer.Resume();
             _all.Add(wanderer);
@@ -127,18 +140,21 @@ public sealed class Wanderers(PluginSet plugins)
     /// What the wanderers decide in a tick of trek (<c>WanderTick</c>, checked in 1.0's code): each
     /// counts down its timer, hunters notice the player and chase him, give up and go back, and those
     /// that don't hunt turn to face him when he's near; and each moves on to its next node when its
-    /// timer has run out and it's idle. The original skips it under a popup, the menu or a fade, and
-    /// outside trek, and so must the caller. It doesn't care how far they are from the camera.
+    /// timer has run out and it's idle, each by its rules. The original skips it under a popup, the menu
+    /// or a fade, and outside trek, and so must the caller. It doesn't care how far they are from the camera.
     /// </summary>
     /// <param name="player">The player's sphere's centre.</param>
     /// <param name="playerRequest">What he's doing: the animation he asks for.</param>
     /// <param name="party">The party, whose best Stealth hides him; null for none.</param>
     /// <param name="random">The wandering stream.</param>
     /// <param name="fogTime">How thick the weather's fog is, 0 to 1.</param>
-    /// <returns>The hunters that ambush the player, starting a battle.</returns>
+    /// <returns>
+    /// The hunters that catch the player: an encounter's ambush, starting a battle, or a hunting npc's talk (<see cref="PartyObject.Hunts"/>,
+    /// the port's own).
+    /// </returns>
     public IReadOnlyList<Wanderer> Tick(CollisionWorld world, Vector3 player, int playerRequest, Party? party, IRandom random, float fogTime = 0)
     {
-        var tick = new WanderTick(world, player, playerRequest, NoticeRanges.SneakFor(party), fogTime, random);
+        var tick = new WanderTick(world, player, playerRequest, rules => rules.SneakFor(party), fogTime, random);
         List<Wanderer>? ambushes = null;
         foreach (var w in _all)
         {

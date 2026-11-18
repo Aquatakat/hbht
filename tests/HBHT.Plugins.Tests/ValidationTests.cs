@@ -424,4 +424,66 @@ public sealed class ValidationTests : IDisposable
             problems.Where(p => p.Path != "hitting").Select(p => (p.Record.ToString(), p.Path)).Distinct()
                 .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
+
+    [Fact]
+    public void WanderersReadAndOnesTheCoreCantPlayByAreProblems()
+    {
+        var set = PluginSet.Load([Plugin("mymod", null, ("wanderers.json", """
+            [
+              {
+                "id": "mymod:wanderers/1",
+                "notice": { "ahead": 0, "watch": 3, "fog": 0.5, "ranges": [{ "request": "aidyn:request/3", "times": 2 }],
+                  "otherwise": { "times": 0.4, "sneak": true }, "lose": 2.5, "stat": "aidyn:stat/0" },
+                "sneak": { "skill": "aidyn:skill/7", "full": 12, "most": 0.9 },
+                "chase": { "within": 1, "ambush": 5, "beyond": 3, "stands": 600 },
+                "face": 2
+              },
+              {
+                "id": "mymod:wanderers/2",
+                "notice": { "ahead": 0.3, "watch": 2, "fog": 0.75,
+                  "ranges": [{ "request": "aidyn:stat/3", "times": 2 }, { "request": "aidyn:request/2", "times": 1 }, { "request": "aidyn:request/2", "times": 1.5 }],
+                  "otherwise": { "times": 0.55 }, "lose": 2, "stat": "aidyn:skill/0" },
+                "sneak": { "skill": "aidyn:stat/7", "full": 0, "most": 0.8 },
+                "chase": { "within": -1, "ambush": 7, "beyond": 2, "stands": 40000 },
+                "face": -3
+              }
+            ]
+            """), ("chunks.json", """
+            [{ "id": "mymod:chunk/isle", "mapSet": "aidyn:mapset/0", "row": 9, "column": 8, "terrain": "aidyn:terrain/1", "objects": [
+              { "type": "encounter", "index": 0, "position": [1, 0, 1], "radius": 10, "entity": "aidyn:entity/0x0301", "flags": "None",
+                "enemies": [], "minSize": 0, "maxSize": 0, "wanderers": "mymod:wanderers/1" },
+              { "type": "npc", "index": 1, "position": [1, 0, 1], "radius": 10, "entity": "aidyn:entity/0x0301", "flags": "None",
+                "script": "aidyn:script/0x0001", "hunts": true, "wanderers": "mymod:wanderers/9" },
+              { "type": "encounter", "index": 2, "position": [1, 0, 1], "radius": 10, "entity": "aidyn:entity/0x0301", "flags": "None",
+                "enemies": [], "minSize": 0, "maxSize": 0, "hunts": false, "wanderers": "mymod:ai/0" },
+              { "type": "npc", "index": 3, "position": [1, 0, 1], "radius": 10, "entity": "aidyn:entity/0x0301", "flags": "None",
+                "script": "aidyn:script/0x0001" }
+            ] }]
+            """))]);
+
+        var good = set.Get<WanderersRecord>(RecordId.Parse("mymod:wanderers/1"));
+        Assert.Equal(new NoticeShare(0.4f, Sneak: true), good.Notice.Otherwise);
+        Assert.Equal(RecordId.Parse("aidyn:stat/0"), good.Notice.Stat);
+        var objects = set.Get<ChunkRecord>(RecordId.Parse("mymod:chunk/isle")).Objects.Cast<PartyObject>().ToList();
+        // An encounter hunts and an npc doesn't unless it says otherwise.
+        Assert.Equal([true, true, false, false], objects.Select(o => o.Hunts));
+        Assert.Equal(RecordId.Parse("mymod:wanderers/1"), objects[0].Wanderers);
+        Assert.Null(objects[3].Wanderers);
+        Assert.Equal(
+        [
+            ("mymod:chunk/isle", "objects"),
+            ("mymod:chunk/isle", "objects[1].wanderers"),
+            ("mymod:chunk/isle", "objects[2].wanderers"),
+            ("mymod:wanderers/2", "chase"),
+            ("mymod:wanderers/2", "chase.stands"),
+            ("mymod:wanderers/2", "face"),
+            ("mymod:wanderers/2", "notice.ranges[0].request"),
+            ("mymod:wanderers/2", "notice.ranges[aidyn:request/2]"),
+            ("mymod:wanderers/2", "notice.stat"),
+            ("mymod:wanderers/2", "sneak.full"),
+            ("mymod:wanderers/2", "sneak.skill"),
+        ],
+            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
+                .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
+    }
 }

@@ -9,7 +9,7 @@ using HBHT.Rom.Quests;
 namespace HBHT.Rom.Import;
 
 /// <summary>
-/// The world's records: the map sets, terrains, weather, the World tab's map, camping and the sky.
+/// The world's records: the map sets, terrains, weather, the World tab's map, camping, the wanderers (<see cref="WandererFacts"/>) and the sky.
 /// </summary>
 internal static class WorldImporter
 {
@@ -23,6 +23,7 @@ internal static class WorldImporter
         ctx.WriteRecords("weather.json", new[] { BuildWeather(ctx.Weather, ctx.Gradients, ctx.ParticleSlots) });
         ctx.WriteRecords("worldmap.json", new[] { BuildWorldMap(ctx.Engine, WorldMapTowns.Read(ctx.Rom)) });
         ctx.WriteRecords("camping.json", new[] { BuildCamping(ctx.Engine, ctx.Chunks, ctx.Archive) });
+        ctx.WriteRecords("wanderers.json", new[] { WandererFacts.Wanderers });
         ctx.WriteRecords("newgame.json", new[] { BuildNewGame(ctx.Db, ctx.Chunks) });
         ctx.WriteRecords("title.json", new[] { BuildTitle(ctx.Rom, ctx.Archive) });
 

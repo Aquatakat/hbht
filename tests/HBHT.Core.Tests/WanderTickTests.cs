@@ -56,11 +56,11 @@ public class WanderRandomTests
     [Fact]
     public void TheRangesAreFixedMultiplesOfTheWalkingRange()
     {
-        var ranges = new NoticeRanges(8, 0.5f);
-        Assert.Equal(12, ranges.Running, 1e-5f);
+        var ranges = new NoticeRanges(8, 0.5f, WandererData.Rules);
+        Assert.Equal(12, ranges.For(Body.Run), 1e-5f);
         Assert.Equal(16, ranges.Most, 1e-5f);
-        Assert.Equal(8 * 0.6f * 0.5f, ranges.Sneaking, 1e-5f);
-        Assert.Equal(8 * 0.55f * 0.5f, ranges.Other, 1e-5f);
+        Assert.Equal(8 * 0.6f * 0.5f, ranges.For(Body.Sneak), 1e-5f);
+        Assert.Equal(8 * 0.55f * 0.5f, ranges.For(Body.Idle), 1e-5f);
     }
 
     [Theory]
@@ -72,17 +72,17 @@ public class WanderRandomTests
     [InlineData(4, 2.2f)]
     public void TheRangeForWhatThePlayerDoesIsPickedByHisRequest(int request, float range)
     {
-        Assert.Equal(range, new NoticeRanges(8, 0.5f).For(request), 1e-5f);
+        Assert.Equal(range, new NoticeRanges(8, 0.5f, WandererData.Rules).For(request), 1e-5f);
     }
 
     [Fact]
     public void WithNoPartyTheSneakingAndStandingRangesAreZero()
     {
-        Assert.Equal(0, NoticeRanges.SneakFor(null));
-        var ranges = new NoticeRanges(8, NoticeRanges.SneakFor(null));
-        Assert.Equal(0, ranges.Sneaking);
-        Assert.Equal(0, ranges.Other);
-        Assert.Equal(8, ranges.Walking);
+        Assert.Equal(0, WandererData.Rules.SneakFor(null));
+        var ranges = new NoticeRanges(8, WandererData.Rules.SneakFor(null), WandererData.Rules);
+        Assert.Equal(0, ranges.For(Body.Sneak));
+        Assert.Equal(0, ranges.For(Body.Idle));
+        Assert.Equal(8, ranges.For(Body.Walk));
     }
 
     [Theory]
@@ -95,7 +95,7 @@ public class WanderRandomTests
         var weak = TradeData.Member(0, new SkillLevels(Stealth: 0));
         var best = TradeData.Member(1, new SkillLevels(Stealth: stealth));
         var party = TradeData.PartyOf(TradeData.Catalog(), null, weak, best);
-        Assert.Equal(left, NoticeRanges.SneakFor(party), 1e-5f);
+        Assert.Equal(left, WandererData.Rules.SneakFor(party), 1e-5f);
     }
 }
 
@@ -128,7 +128,7 @@ public class WanderTickTests
         var map = LoadedMap.Activate(new ChunkRecord(ChunkId, Worlds.Chunk(0).MapSet, 11, 11, RecordId.Decimal(RecordTypes.Terrain, 0), [.. nodes, party]), Worlds.Chunk(0), ItemData.Flags(), new MapObjectMemory(), ItemData.NewParty(), new Lcg(), origin);
         var body = new Body(at, 0.5f) { Heading = Vector2.UnitX };
         var look = new EntityBody(RecordId.Hex(RecordTypes.Actor, 1), 0.5f, 1, 2);
-        var wanderer = new Wanderer(map, party, look, body, perception: 10);
+        var wanderer = new Wanderer(map, party, look, body, perception: 10, WandererData.Rules);
         wanderer.Take((WanderNodeObject)map[0]!);
         return new Setup(wanderer, map, world ?? Worlds.Flat());
     }
@@ -144,7 +144,7 @@ public class WanderTickTests
         Make(PartyAt(Vector3.Zero, 20, dialogue: RecordId.Hex(RecordTypes.Script, 1)), [Node(0, new Vector3(0, 0, 5))], new Vector3(0, 0.5f, 0));
 
     private static bool Tick(Setup s, Vector3 player, int request = Body.Walk, float sneak = 0.5f, float fog = 0, IRandom? random = null) =>
-        s.Wanderer.Tick(new WanderTick(s.World, player, request, sneak, fog, random ?? new ScriptedRandom()));
+        s.Wanderer.Tick(new WanderTick(s.World, player, request, _ => sneak, fog, random ?? new ScriptedRandom()));
 
     private static Vector3 Player(float x, float y = 0.5f, float z = 0) => new(x, y, z);
 
@@ -244,7 +244,7 @@ public class WanderTickTests
             Assert.False(s.Wanderer.Chasing);
 
             var near = Hunter();
-            near.Wanderer.Tick(new WanderTick(near.World, Player(3), request, 0, 0, new ScriptedRandom()));
+            near.Wanderer.Tick(new WanderTick(near.World, Player(3), request, _ => 0, 0, new ScriptedRandom()));
             Assert.True(near.Wanderer.Chasing);
         }
     }
@@ -285,10 +285,10 @@ public class WanderTickTests
         Assert.False(s.Body.Moving);
         Assert.False(s.Wanderer.Chasing);
         Assert.True(s.Wanderer.GoesBack);
-        Assert.Equal(Wanderer.GiveUpTicks, s.Wanderer.Timer);
+        Assert.Equal(WandererData.Wanderers.Chase.Stands, s.Wanderer.Timer);
 
         // The scripted stream has nothing to draw: going back picks no new node.
-        for (var i = 1; i < Wanderer.GiveUpTicks; i++)
+        for (var i = 1; i < WandererData.Wanderers.Chase.Stands; i++)
             Tick(s, Player(20));
         Assert.False(s.Body.Moving);
         Assert.True(s.Wanderer.GoesBack);
@@ -307,7 +307,7 @@ public class WanderTickTests
         s.Body.Sphere.Position.X = 12.5f;
         var random = new Lcg(777);
         Tick(s, Player(20), random: random);
-        for (var i = 0; i < Wanderer.GiveUpTicks; i++)
+        for (var i = 0; i < WandererData.Wanderers.Chase.Stands; i++)
             Tick(s, Player(20), random: random);
         Assert.True(s.Body.Moving);
         Assert.Equal(777u, random.Seed);
@@ -321,7 +321,7 @@ public class WanderTickTests
         s.Body.Sphere.Position.X = 11;
         Assert.False(Tick(s, Player(19)));
         Assert.True(s.Wanderer.GoesBack);
-        Assert.Equal(Wanderer.GiveUpTicks, s.Wanderer.Timer);
+        Assert.Equal(WandererData.Wanderers.Chase.Stands, s.Wanderer.Timer);
         Assert.True(s.Wanderer.Chasing);
         Assert.Null(s.Wanderer.Ranges);
     }
@@ -587,7 +587,7 @@ public sealed class WanderersFixture : IDisposable
         // One entity, as both its sheet (for its perception) and its body.
         var entity = (JsonObject)JsonSerializer.SerializeToNode(Characters.Alaron() with { Id = Entity, Perception = 10 }, PluginJson.Options)!;
         entity["body"] = JsonSerializer.SerializeToNode(new EntityBody(RecordId.Hex(RecordTypes.Actor, 1), 0.5f, 1, 2), PluginJson.Options);
-        Plugins = _temp.Aidyn(("entities.json", new JsonArray(entity).ToJsonString()));
+        Plugins = _temp.Aidyn(("entities.json", new JsonArray(entity).ToJsonString()), WandererData.File);
     }
 
     public PluginSet Plugins { get; }

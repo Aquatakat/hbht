@@ -335,7 +335,7 @@ public sealed class WandererTests(Na10Import fixture)
         Assert.True(ambushed);
         Assert.False(hunter.Hunts);
         Assert.False(hunter.Body.Moving);
-        Assert.True(Vector3.Distance(hunter.Body.Sphere.Position, sphere.Position) < Wanderer.AmbushDistance);
+        Assert.True(Vector3.Distance(hunter.Body.Sphere.Position, sphere.Position) < hunter.Rules.Chase.Ambush);
     }
 
     /// <summary>The wanderers of M07 and I08 that set off for their nodes on loading: chunk row and column, and party index.</summary>

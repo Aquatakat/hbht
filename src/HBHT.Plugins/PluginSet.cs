@@ -240,7 +240,7 @@ public sealed class PluginSet
                 problems.Add(new RecordProblem(id, path, Blame(id, path), TrimMessage(e.Message)));
             }
             CheckShape(id, json, type, "", problems);
-            foreach (var (path, message) in Rules(record).Concat(AiRules.Problems(record, this)))
+            foreach (var (path, message) in Rules(record).Concat(AiRules.Problems(record, this)).Concat(WandererRules.Problems(record, this)))
                 problems.Add(new RecordProblem(id, path, Blame(id, path), message));
         }
         // ADR 0035: one chunk to a cell, the later plugin's claim the problem.
@@ -304,6 +304,7 @@ public sealed class PluginSet
     /// (ADR 0034), a step table that rises from 0 and no Stamina or summed levels on a check the party makes together (ADR 0041),
     /// skill actions the core can carry out (ADR 0042), and hitting formulas it can evaluate, with a stat's tiers rising (ADR 0043).
     /// An AI record's, and an AI named where it's named, are <see cref="AiRules"/>' (ADR 0044).
+    /// A wanderers record's, and the wanderers an npc or encounter plays by, are <see cref="WandererRules"/>' (ADR 0045).
     /// </summary>
     private static IEnumerable<(string Path, string Message)> Rules(object? record)
     {

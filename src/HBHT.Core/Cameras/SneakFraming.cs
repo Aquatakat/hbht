@@ -4,7 +4,7 @@ namespace HBHT.Core.Cameras;
 
 /// <summary>
 /// Sneaking's framing for the enhanced trek camera (docs/systems/cameras.md#the-enhanced-trek-camera-camera-enhanced): while he
-/// sneaks with a hunter within twice its perception, the yaw's goal is on his far side from the hunter, so the hunter is in
+/// sneaks with a hunter within its watch (twice its perception in the base game), the yaw's goal is on his far side from the hunter, so the hunter is in
 /// the frame beyond him, with the boom a little longer and higher. Its <see cref="Weight"/> takes hold over
 /// <see cref="TrekCameraTuning.SneakIn"/> and lets go over <see cref="TrekCameraTuning.SneakOut"/>, eased, and it changes
 /// hunter only for one within <see cref="TrekCameraTuning.SneakSwitch"/> of the held one's distance. It replaces the trailing
@@ -17,8 +17,8 @@ public sealed class SneakFraming
     private float _rise;
     private Vector3 _hunter;
 
-    /// <summary>The hunters about, each where it is and how far it notices (its perception), for the player at a place.</summary>
-    public Func<Vector3, IEnumerable<(Vector3 At, float Perception)>> Hunters { get; set; } = _ => [];
+    /// <summary>The hunters about, each where it is and how far it watches for him (twice its perception in the base game), for the player at a place.</summary>
+    public Func<Vector3, IEnumerable<(Vector3 At, float Watch)>> Hunters { get; set; } = _ => [];
 
     /// <summary>Whether he's sneaking.</summary>
     public Func<bool> Sneaking { get; set; } = () => false;
@@ -42,10 +42,10 @@ public sealed class SneakFraming
         (Vector3 At, float Distance)? held = null;
         if (Sneaking())
         {
-            foreach (var (at, perception) in Hunters(player))
+            foreach (var (at, watch) in Hunters(player))
             {
                 var distance = Flat(at - player);
-                if (distance > 2 * perception || distance < 1e-3f)
+                if (distance > watch || distance < 1e-3f)
                     continue;
                 if (best is null || distance < best.Value.Distance)
                     best = (at, distance);

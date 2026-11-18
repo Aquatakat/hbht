@@ -675,6 +675,18 @@ public abstract record PartyObject(
     /// </summary>
     [JsonPropertyOrder(1)]
     public BattleRules? BattleRules { get; init; }
+
+    /// <summary>
+    /// Whether it notices the player, chases him and catches him (1.0's <c>moveType</c> 1, which <c>Wanderers.Alloc</c> gives a party
+    /// without a script at <c>0x8000F0C4</c>); otherwise (<c>moveType</c> 0) it turns to face him when he's near. The importer writes
+    /// 1.0's, an encounter's true and an npc's false, which are also what a plugin's object that leaves it out gets (ADR 0045).
+    /// </summary>
+    [JsonPropertyOrder(-1)]
+    public abstract bool Hunts { get; init; }
+
+    /// <summary>The wanderers record it notices and hunts by, or null for <see cref="WanderersRecord.Default"/> (ADR 0045).</summary>
+    [JsonPropertyOrder(1)]
+    public RecordId? Wanderers { get; init; }
 }
 
 /// <summary>
@@ -713,6 +725,10 @@ public sealed record EncounterObject(
 
     [JsonIgnore]
     public override RecordId? EncounterFlag => Used?.Flag;
+
+    /// <summary>An encounter hunts unless it says otherwise.</summary>
+    [JsonPropertyOrder(-1)]
+    public override bool Hunts { get; init; } = true;
 }
 
 /// <summary>
@@ -775,6 +791,10 @@ public sealed record NpcObject(
 
     [JsonIgnore]
     public override RecordId? EncounterFlag => BattleFlag;
+
+    /// <summary>An npc doesn't hunt unless it says so; one that does talks to the player as it catches him (ADR 0045).</summary>
+    [JsonPropertyOrder(-1)]
+    public override bool Hunts { get; init; }
 }
 
 /// <summary>A named point that teleporters, cameras and scripts refer to. Most sit in clusters where cut-scenes place their cameras.</summary>

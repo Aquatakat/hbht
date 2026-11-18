@@ -171,8 +171,10 @@ public static class BasePlugin
     /// cast chance its <c>critical</c>.
     /// 88 writes the AI (ADR 0044), <c>aidyn:ai/0</c>: its style table, scores' weights, morale rows, leader, flight and arms, which the
     /// combat record names as its <c>ai</c>; the thirteen bosses' <c>bossStyle</c> becomes their <c>restyle</c>.
+    /// 89 writes the wanderers (ADR 0045), <c>aidyn:wanderers/0</c>: how they notice, sneak is worked out, chase, ambush and face the
+    /// player; and each npc's and encounter's <c>hunts</c>.
     /// </summary>
-    public const int ImporterVersion = 88;
+    public const int ImporterVersion = 89;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

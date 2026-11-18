@@ -192,10 +192,11 @@ A mod's own skill can carry checks and actions but isn't checked or offered: cha
 
 ## Trek and the world
 
+The wanderers record (`aidyn:wanderers/0`, [ADR 0045](adr/0045-the-wanderers-are-a-record.md)) took how wanderers notice the player, what his Stealth hides, how a chase goes and ends and how near a talker faces him; an npc or encounter may name its own, and says whether it hunts (`hunts`).
+
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
-| Wanderers: a hunter notices at Perception × (1 − fog × 0.75), × 1.5 running, × 0.6 × sneak sneaking, × 0.55 × sneak otherwise, gives up past 2 × Perception, stands 300 ticks, runs to within 2 and ambushes within 7; a talker faces the player within 3; sneak is 1 − min(best Stealth ÷ 10, 1) × 0.8 | `Wanderer` (`GiveUpTicks`, `AmbushDistance`, `FaceDistance`), `NoticeRanges.SneakFor` | `Wanderer.Tick` `0x8000f6a4`, `0x8000fa38`, `0x8000fc0c`, `0x8000fc28` | 3: a wanderer settings record ([wanderers](systems/wanderers.md)) |
-| An encounter hunts and an npc doesn't | `Wanderer` (`Hunts`) | `moveType` 1 against 0 | 1: a field of the encounter and npc objects |
+| The ambush's line of sight: a sphere of 0.5 swept from 1 above the hunter's centre to 1 above the player's, under 3 apart in height | `Wanderer` (`AmbushSweepRadius`), `Crowd.Height` | `Wanderer.Tick` `0x8000FC54`–`0x8000FD0C` | 1: on the wanderers record. Low: geometry |
 | One from the dialogue entity table notices at 10, and a wanderer whose entity no plugin has | The entities' `perception`, which the importer writes 10 on those (`CharacterImporter.DialoguePerception`); `Wanderers.DialoguePerception` for none | `EntityDB::GetPerception` | Done, ADR 0032. Unsettled whether 1.0 reads it per dialogue entity |
 | Rest: 8 hours after a camp heal and 8 more for a camp scene; the heal full | `ScriptRunner` (`ScriptEnding.RestHours`), `Party.CampHeal` | `World::Lapse8Hours`, `camp_healing` (1.0, 0.5) `0x800d386c` | 1: hours on the script and camping records |
 | Map objects' memory: 19 slots; random lines, kept checks and emptied containers 10 map loads, a beaten party 3, a put-out light 16 | `MapObjectMemory` (`Slots`, `Long`, `Short`, `PutOutLoads`) | `MapObjectMemory.Write` `0x80056950` | 1. Low |

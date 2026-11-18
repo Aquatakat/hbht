@@ -15,26 +15,18 @@ namespace HBHT.Core.Trek;
 /// </summary>
 public sealed class Wanderer
 {
-    /// <summary>How long it stands where it gave up a chase before going back to its node (<c>WanderTick</c>'s 300).</summary>
-    public const int GiveUpTicks = 300;
-
-    /// <summary>How near a chasing hunter ambushes the player.</summary>
-    public const float AmbushDistance = 7;
-
-    /// <summary>How near the player a wanderer that doesn't hunt turns to face him.</summary>
-    public const float FaceDistance = 3;
-
-    /// <summary>The sphere swept from a hunter to the player to see that nothing's between them.</summary>
+    /// <summary>The sphere swept from a hunter to the player to see that nothing's between them (<c>0x8000FCFC</c>'s immediate).</summary>
     private const float AmbushSweepRadius = 0.5f;
 
-    internal Wanderer(LoadedMap map, PartyObject party, EntityBody look, Body body, int perception)
+    internal Wanderer(LoadedMap map, PartyObject party, EntityBody look, Body body, int perception, WanderRules rules)
     {
         Map = map;
         Party = party;
         Look = look;
         Body = body;
         Perception = perception;
-        Hunts = party is EncounterObject;
+        Rules = rules;
+        Hunts = party.Hunts;
         Home = new Vector2(party.Position.X, party.Position.Z) + new Vector2(map.Origin.X, map.Origin.Z);
     }
 
@@ -58,13 +50,19 @@ public sealed class Wanderer
     public bool Talks => Party is NpcObject;
 
     /// <summary>
-    /// Whether it notices and chases the player (<c>moveType</c> 1): a party without a dialogue, until
-    /// it ambushes him. Otherwise (<c>moveType</c> 0) it turns to face him when he's near.
+    /// Whether it notices and chases the player (<c>moveType</c> 1): its party's <see cref="PartyObject.Hunts"/>, an encounter's in the base
+    /// game, until it catches him. Otherwise (<c>moveType</c> 0) it turns to face him when he's near.
     /// </summary>
     public bool Hunts { get; private set; }
 
-    /// <summary>How far it notices the player: its entity's perception, and 10 for an entity with no sheet (<c>EntityDB::GetPerception</c>).</summary>
+    /// <summary>
+    /// How far it notices the player: its entity's perception, and 10 for an entity with no sheet (<c>EntityDB::GetPerception</c>), or
+    /// the stat its rules name (<see cref="NoticeRules.Stat"/>).
+    /// </summary>
     public int Perception { get; }
+
+    /// <summary>How it notices, hunts and gives up: its party's wanderers record, or the default (ADR 0045).</summary>
+    public WanderRules Rules { get; }
 
     /// <summary>The party's position, in the world's X and Z (<c>Wanderer.position</c>).</summary>
     public Vector2 Home { get; }
@@ -169,35 +167,38 @@ public sealed class Wanderer
 
     /// <summary>
     /// One tick of <c>WanderTick</c> for this wanderer, checked in 1.0's code: its timer, noticing
-    /// the player, giving up and ending a chase, turning to face him, moving on, and chasing. Returns
-    /// whether it ambushes him.
+    /// the player, giving up and ending a chase, turning to face him, moving on, and chasing, by its
+    /// <see cref="Rules"/>. Returns whether it catches him: an encounter's ambush, or a hunting npc's
+    /// talk, the port's own (ADR 0045).
     /// </summary>
     internal bool Tick(in WanderTick tick)
     {
+        var notice = Rules.Notice;
+        var chase = Rules.Chase;
         Timer--;
         var at = Body.Sphere.Position;
         var playerProx = Vector3.Distance(at, tick.Player);
         // The original measures from 0.3 × perception behind its facing, which it keeps reversed.
-        var ahead = at + new Vector3(Body.Heading.X, 0, Body.Heading.Y) * (Perception * 0.3f);
+        var ahead = at + new Vector3(Body.Heading.X, 0, Body.Heading.Y) * (Perception * notice.Ahead);
         var perceived = Vector3.Distance(ahead, tick.Player);
         var bodyOut = Vector2.Distance(Home, new Vector2(at.X, at.Z));
         // The original measures this from the party's position in its own chunk's coordinates to the
         // player's in his, so it was wrong for a wanderer in another chunk.
         var playerOut = Vector2.Distance(Home, new Vector2(tick.Player.X, tick.Player.Z));
 
-        if (perceived <= 2 * Perception && Ranges is null)
-            Ranges = new NoticeRanges(Perception * (1 - tick.FogTime * 0.75f), tick.Sneak);
+        if (perceived <= notice.Watch * Perception && Ranges is null)
+            Ranges = new NoticeRanges(Perception * (1 - tick.FogTime * notice.Fog), tick.Sneak(Rules), Rules);
         var most = Ranges?.Most ?? 0;
 
         // Giving up, and ending a chase. Both beyond the leash, it stands where it is for a while,
         // then goes back to its node; otherwise a chaser goes back at once.
         var bothOut = Leash <= bodyOut && Leash <= playerOut;
-        if (((most <= perceived || bothOut) && Chasing) || (2 * Perception <= perceived && Ranges is not null))
+        if (((most <= perceived || bothOut) && Chasing) || (notice.Watch * Perception <= perceived && Ranges is not null))
         {
             if (bothOut)
             {
                 Body.Stop();
-                Timer = GiveUpTicks;
+                Timer = (ushort)chase.Stands;
                 GoesBack = true;
             }
             else if (Chasing)
@@ -205,16 +206,16 @@ public sealed class Wanderer
                 Resume();
             }
             Ranges = null;
-            if (most <= perceived || Leash + 2 <= bodyOut)
+            if (most <= perceived || Leash + chase.Beyond <= bodyOut)
                 Chasing = false;
         }
 
         // The original keeps one "noticed" for the whole loop, so every hunter after one that notices
         // the player chases him too; as the user chose, each notices for itself.
-        var noticed = Hunts && bodyOut <= Leash && !Calmed && perceived <= (Ranges ?? default).For(tick.PlayerRequest);
+        var noticed = Hunts && bodyOut <= Leash && !Calmed && perceived <= (Ranges is { } ranges ? ranges.For(tick.PlayerRequest) : 0);
         Noticed = noticed;
 
-        if (!Hunts && playerProx < FaceDistance)
+        if (!Hunts && playerProx < Rules.Face)
         {
             Body.Request = Body.Idle;
             Body.Face(new Vector2(tick.Player.X - at.X, tick.Player.Z - at.Z));
@@ -236,10 +237,11 @@ public sealed class Wanderer
         Chasing = true;
         if (!Hunts)
             return false;
-        Body.GoTo(new Vector2(tick.Player.X, tick.Player.Z), 2, walk: false);
-        // The original also needs enemyHostileFlag, which nothing in 1.0 clears, and no dialogue,
-        // which a hunter never has.
-        if (playerProx >= AmbushDistance)
+        Body.GoTo(new Vector2(tick.Player.X, tick.Player.Z), chase.Within, walk: false);
+        // The original also needs enemyHostileFlag, which nothing in 1.0 clears, and no dialogue, which
+        // its hunters never have: a hunting npc would chase and never ambush. The port's catches the
+        // player and talks to him (ADR 0045).
+        if (playerProx >= chase.Ambush)
             return false;
         var from = at with { Y = at.Y + 1 };
         var to = tick.Player with { Y = tick.Player.Y + 1 };
@@ -247,7 +249,7 @@ public sealed class Wanderer
             || SpherePhysics.Sweep(tick.World, from, to, AmbushSweepRadius, skipSeeThrough: false, out _, out _))
             return false;
         // The battle starts here, as an ambush (collisionByte 2), and trek fades out into it; the party
-        // stops where it is and no longer hunts.
+        // stops where it is and no longer hunts. A hunting npc's talk starts instead.
         Hunts = false;
         Body.Stop();
         return true;
@@ -255,45 +257,33 @@ public sealed class Wanderer
 }
 
 /// <summary>
-/// How far a wanderer notices the player, by what he's doing, set as he first comes within twice its
-/// perception (<c>WanderTick</c>, from 1.0's code).
+/// How far a wanderer notices the player, by what he's doing, set as he first comes within its watch, twice its perception in the
+/// base game (<c>WanderTick</c>, from 1.0's code), by its rules' shares (<see cref="NoticeRules"/>).
 /// </summary>
-/// <param name="Walking">Walking (request 2): its perception, less up to three quarters in fog.</param>
-/// <param name="Sneak">What the party's best Stealth leaves of the sneaking and standing ranges (<see cref="SneakFor"/>).</param>
-public readonly record struct NoticeRanges(float Walking, float Sneak)
+/// <param name="Walking">Its perception, less up to three quarters in fog in the base game: the range the others are shares of.</param>
+/// <param name="Sneak">What the party's best Stealth leaves of the sneaking and standing ranges (<see cref="WanderRules.SneakFor"/>).</param>
+/// <param name="Rules">The rules whose shares they are.</param>
+public readonly record struct NoticeRanges(float Walking, float Sneak, WanderRules Rules)
 {
-    /// <summary>Running (request 3).</summary>
-    public float Running => Walking * 1.5f;
-
     /// <summary>The furthest: beyond it a chase ends.</summary>
-    public float Most => Walking * 2;
+    public float Most => Walking * Rules.Notice.Lose;
 
-    /// <summary>Sneaking (request 25).</summary>
-    public float Sneaking => Walking * 0.6f * Sneak;
-
-    /// <summary>Standing, or anything else.</summary>
-    public float Other => Walking * 0.55f * Sneak;
-
-    /// <summary>The range for what the player asks for.</summary>
-    public float For(int request) => request switch
+    /// <summary>The range for what the player asks for: its row's share, times <see cref="Sneak"/> where the row says.</summary>
+    public float For(int request)
     {
-        Body.Run => Running,
-        Body.Walk => Walking,
-        Body.Sneak => Sneaking,
-        _ => Other,
-    };
-
-    /// <summary>
-    /// What the party's best Stealth leaves of the sneaking and standing ranges (<c>sneak_value(0.8)</c>):
-    /// 1 − min(Stealth / 10, 1) × 0.8, or 0 with no party.
-    /// </summary>
-    public static float SneakFor(Party? party) =>
-        party?.MostSkilled(Skill.Stealth) is { } best ? 1 - MathF.Min(best.Skills.Modified(Skill.Stealth) / 10f, 1) * 0.8f : 0;
+        foreach (var (asked, times, sneak) in Rules.Ranges)
+        {
+            if (asked == request)
+                return sneak ? Walking * times * Sneak : Walking * times;
+        }
+        var otherwise = Rules.Notice.Otherwise;
+        return otherwise.Sneak ? Walking * otherwise.Times * Sneak : Walking * otherwise.Times;
+    }
 }
 
 /// <summary>What <c>WanderTick</c> weighs each wanderer against, the same for all of them in a tick.</summary>
 /// <param name="Player">The player's sphere's centre.</param>
 /// <param name="PlayerRequest">What he's doing: the animation he asks for.</param>
-/// <param name="Sneak">What the party's best Stealth leaves (<see cref="NoticeRanges.SneakFor"/>).</param>
+/// <param name="Sneak">What the party's best skill at hiding leaves, by a wanderer's rules (<see cref="WanderRules.SneakFor"/>).</param>
 /// <param name="FogTime">How thick the weather's fog is, 0 to 1.</param>
-internal readonly record struct WanderTick(CollisionWorld World, Vector3 Player, int PlayerRequest, float Sneak, float FogTime, IRandom Random);
+internal readonly record struct WanderTick(CollisionWorld World, Vector3 Player, int PlayerRequest, Func<WanderRules, float> Sneak, float FogTime, IRandom Random);
