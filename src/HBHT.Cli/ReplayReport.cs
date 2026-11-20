@@ -12,7 +12,7 @@ internal static class ReplayReport
     public const string Usage = """
           hbht camera replay <recording> [--segment <n>] [--log] [--every <ticks>]
                                                a recording made with the runtime's --record (a folder under
-                                               Documents\HBHT\Recordings, or one segment's .tape.jsonl.gz) played again
+                                               out/recordings, or one segment's .tape.jsonl.gz) played again
                                                headless, each segment checked against its tape to the bit; --log writes
                                                the camera log beside it as segment-NN.replay.jsonl, a line every tick or
                                                every n ticks

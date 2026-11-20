@@ -75,6 +75,12 @@ public sealed record SessionSettings
     /// </summary>
     public float WanderReach { get; init; } = Body.StepDistance;
 
+    /// <summary>
+    /// Peaceful, a debug setting for the camera recordings (<c>--peaceful on</c>, docs/systems/cameras.md#the-camera-recordings): no hunter
+    /// notices the player, walking into an encounter starts no battle, and camping is never ambushed. A script's battle still starts.
+    /// </summary>
+    public bool Peaceful { get; init; }
+
     /// <summary>What the core plays by of these settings: the pace is Brisk's or the original's.</summary>
     public static SessionSettings From(Settings settings) => new()
     {

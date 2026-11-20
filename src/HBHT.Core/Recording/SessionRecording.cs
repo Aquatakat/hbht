@@ -19,7 +19,7 @@ namespace HBHT.Core.Recording;
 /// </summary>
 public sealed class SessionRecording : IDisposable
 {
-    /// <summary>The environment variable that names where recordings go, over <see cref="DefaultRoot"/>.</summary>
+    /// <summary>The environment variable that names where recordings go, over <see cref="DefaultRoot"/>'s own choice.</summary>
     public const string Variable = "HBHT_RECORDINGS";
 
     /// <summary>Notes and marks, for the whole recording: a JSON line each.</summary>
@@ -42,16 +42,25 @@ public sealed class SessionRecording : IDisposable
     private SessionRecording(string folder) => Folder = folder;
 
     /// <summary>
-    /// Where recordings go: <see cref="Variable"/> if set, else the user's Documents' <c>HBHT\Recordings</c>, a folder they can open and
-    /// send, out of the virtualized application data.
+    /// Where recordings go: <see cref="Variable"/> if set; else, run from a checkout of the repository (found from
+    /// <paramref name="from"/> up, by <c>HBHT.slnx</c>), its gitignored <c>out/recordings</c>; else the data folder's <c>recordings</c>.
     /// </summary>
-    public static string DefaultRoot => Environment.GetEnvironmentVariable(Variable) is { Length: > 0 } set ? set
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "HBHT", "Recordings");
+    public static string DefaultRoot(string? from = null)
+    {
+        if (Environment.GetEnvironmentVariable(Variable) is { Length: > 0 } set)
+            return set;
+        for (var dir = new DirectoryInfo(from ?? Environment.CurrentDirectory); dir is not null; dir = dir.Parent)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "HBHT.slnx")))
+                return Path.Combine(dir.FullName, "out", "recordings");
+        }
+        return Path.Combine(DataPaths.Root, "recordings");
+    }
 
     /// <summary>A new recording in a folder of its own under <paramref name="root"/>, named by the time it started.</summary>
     public static SessionRecording Start(string? root = null)
     {
-        root ??= DefaultRoot;
+        root ??= DefaultRoot();
         var name = DateTime.Now.ToString("yyyy-MM-dd_HHmmss", System.Globalization.CultureInfo.InvariantCulture);
         var folder = Path.Combine(root, name);
         for (var n = 2; Directory.Exists(folder); n++)

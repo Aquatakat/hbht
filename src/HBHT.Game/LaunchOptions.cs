@@ -54,8 +54,23 @@ public sealed class LaunchOptions(Dictionary<string, string> values)
 
     // Where and how the game starts.
 
-    /// <summary>A save to start from.</summary>
-    public string? Save => Text("save");
+    /// <summary>
+    /// A save to start from. Godot runs from the project's folder, so a relative path that isn't there is tried from the checkout's root too,
+    /// as a command typed there means it (<c>--save out/scenarios/saves/x.sav</c>).
+    /// </summary>
+    public string? Save => Text("save") is { } path ? FromCheckout(path) : null;
+
+    private static string FromCheckout(string path)
+    {
+        if (Path.IsPathRooted(path) || File.Exists(path))
+            return path;
+        for (var dir = new DirectoryInfo(ProjectSettings.GlobalizePath("res://")); dir is not null; dir = dir.Parent)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "HBHT.slnx")))
+                return File.Exists(Path.Combine(dir.FullName, path)) ? Path.Combine(dir.FullName, path) : path;
+        }
+        return path;
+    }
 
     /// <summary>
     /// The renderer a change of renderer restarted on (<c>--restarted Mobile</c>), which the run keeps if Godot started it and says
@@ -133,8 +148,14 @@ public sealed class LaunchOptions(Dictionary<string, string> values)
         (Text("flags") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(f => int.Parse(f, CultureInfo.InvariantCulture));
 
     /// <summary>
+    /// <c>--peaceful on</c>: no hunter notices the player, walking into an encounter starts no battle, and camping isn't ambushed
+    /// (<see cref="SessionSettings.Peaceful"/>), for recording the trek camera undisturbed.
+    /// </summary>
+    public bool Peaceful => Text("peaceful") is "on" or "1" or "yes" or "true";
+
+    /// <summary>
     /// Where to record play for the camera recordings (docs/systems/cameras.md#the-camera-recordings): <c>--record on</c> for the
-    /// recordings' folder (Documents\HBHT\Recordings, or <c>HBHT_RECORDINGS</c>), <c>--record &lt;folder&gt;</c> for another; "" for the
+    /// recordings' folder (the checkout's out/recordings, or <c>HBHT_RECORDINGS</c>), <c>--record &lt;folder&gt;</c> for another; "" for the
     /// default, null for none. <c>HBHT_RECORD=on</c> in the environment records too.
     /// </summary>
     public string? Record => (Text("record") ?? System.Environment.GetEnvironmentVariable("HBHT_RECORD")) switch

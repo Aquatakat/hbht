@@ -30,6 +30,7 @@ public sealed class LaunchSettings
     private readonly Core.Cameras.TrekCameraTuning? _trekTuning;
     private float? _pace;
     private Core.Movement.MovementMode? _movement;
+    private readonly bool _peaceful;
 
     /// <summary>The player's settings as last seen, which a change is told from.</summary>
     private Settings _seen;
@@ -53,6 +54,7 @@ public sealed class LaunchSettings
         _trekTuning = options.TrekTuning;
         _pace = options.Pace;
         _movement = options.Movement;
+        _peaceful = options.Peaceful;
         _seen = player.Copy();
     }
 
@@ -90,7 +92,7 @@ public sealed class LaunchSettings
         var settings = SessionSettings.From(Over(player)) with
         {
             CameraTuning = _cameraTuning, TrekCamera = _trekCamera ?? player.Camera, TrekTuning = _trekTuning,
-            DialogueCamera = _dialogueCamera ?? player.Camera, DialogueTuning = _dialogueTuning,
+            DialogueCamera = _dialogueCamera ?? player.Camera, DialogueTuning = _dialogueTuning, Peaceful = _peaceful,
         };
         return _pace is { } pace ? settings with { Pace = pace } : settings;
     }

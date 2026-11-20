@@ -152,9 +152,11 @@ public sealed class Wanderers(PluginSet plugins)
     /// The hunters that catch the player: an encounter's ambush, starting a battle, or a hunting npc's talk (<see cref="PartyObject.Hunts"/>,
     /// the port's own).
     /// </returns>
-    public IReadOnlyList<Wanderer> Tick(CollisionWorld world, Vector3 player, int playerRequest, Party? party, IRandom random, float fogTime = 0)
+    /// <param name="peaceful">No hunter notices him (<see cref="SessionSettings.Peaceful"/>).</param>
+    public IReadOnlyList<Wanderer> Tick(CollisionWorld world, Vector3 player, int playerRequest, Party? party, IRandom random, float fogTime = 0,
+        bool peaceful = false)
     {
-        var tick = new WanderTick(world, player, playerRequest, rules => rules.SneakFor(party), fogTime, random);
+        var tick = new WanderTick(world, player, playerRequest, rules => rules.SneakFor(party), fogTime, random, peaceful);
         List<Wanderer>? ambushes = null;
         foreach (var w in _all)
         {

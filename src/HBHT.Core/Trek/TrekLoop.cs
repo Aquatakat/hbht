@@ -177,6 +177,9 @@ public sealed partial class TrekLoop : IMapObjectHost
     /// <summary>The enhanced trek camera, which steps in the follow camera's stead under <see cref="CameraStyle.Enhanced"/>.</summary>
     public EnhancedTrekCamera EnhancedCamera { get; } = new();
 
+    /// <summary>No hunter notices the player, an encounter walked into starts no battle, and camping isn't ambushed (<see cref="SessionSettings.Peaceful"/>).</summary>
+    public bool Peaceful { get; set; }
+
     /// <summary>How much of the player's model is drawn, 0 to 1: the enhanced camera's fade as it comes close, else whole.</summary>
     public float PlayerFade => CameraStyle == CameraStyle.Enhanced ? EnhancedCamera.Fade(Camera.Position, Player.Sphere.Position) : 1;
 
@@ -401,7 +404,7 @@ public sealed partial class TrekLoop : IMapObjectHost
         if (playing && Use.Popup is null && !talking)
         {
             foreach (var w in Wanderers.Tick(world, motion.Sphere.Position, motion.Request, Game.Party, Game.Random.Wander,
-                Game.Weather.FogTime))
+                Game.Weather.FogTime, Peaceful))
             {
                 // A hunting npc, a mod's (ADR 0045), talks to him as it catches him, as using it would.
                 if (w.Talks)
@@ -882,7 +885,7 @@ public sealed partial class TrekLoop : IMapObjectHost
         var factor = terrain?.Camp ?? 0;
         if (factor <= 0)
             return CampOutcome.Refused;
-        if (BattleSetup.CampAmbushers(terrain, Game.Plugins, Game.Party).Count > 0
+        if (!Peaceful && BattleSetup.CampAmbushers(terrain, Game.Plugins, Game.Party).Count > 0
             && Camping.Ambushed(rules, factor, Game.Party, Game.Flags.IsSet, Game.Random.World))
         {
             var (place, terrainIndex) = Here();
@@ -1130,6 +1133,8 @@ public sealed partial class TrekLoop : IMapObjectHost
             return;
         if (party is not NpcObject npc)
         {
+            if (Peaceful)
+                return;
             CueBattle(Battle(BattleSource.Encounter, map, party, ambush: false)
                 with { CollisionByte = TalkByte(wanderer.Body.Sphere.Position, wanderer.Body.Heading, Player.Sphere.Position) });
             return;

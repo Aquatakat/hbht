@@ -338,6 +338,23 @@ public sealed class WandererTests(Na10Import fixture)
         Assert.True(Vector3.Distance(hunter.Body.Sphere.Position, sphere.Position) < hunter.Rules.Chase.Ambush);
     }
 
+    [Fact]
+    public void UnderPeacefulTheSameHunterNeverNoticesThePlayerWalkingBesideIt()
+    {
+        // As the ambush above, but Peaceful (SessionSettings.Peaceful, for the camera recordings): it never chases or catches him.
+        var (wanderers, world, game) = LoadBlock(13, 7);
+        var (hunter, player) = HunterWithPlayerAhead(wanderers);
+        var sphere = new CollisionSphere { Radius = 0.5f, Position = player };
+        var motion = new SteadyMotion(0.03f);
+        for (var tick = 0; tick < 1500; tick++)
+        {
+            Assert.Empty(wanderers.Tick(world, sphere.Position, Body.Walk, game.Party, new Lcg(), peaceful: true));
+            Assert.False(hunter.Chasing);
+            wanderers.Step(world, sphere, sphere.Position, Far, sphere.Position, _ => motion);
+        }
+        Assert.True(hunter.Hunts);
+    }
+
     /// <summary>The wanderers of M07 and I08 that set off for their nodes on loading: chunk row and column, and party index.</summary>
     private IEnumerable<(int Row, int Column, int Party)> Heading() =>
         new[] { (13, 7), (9, 8) }.SelectMany(c => Load(c.Item1, c.Item2).Added.Where(w => w.Body.Moving).Select(w => (c.Item1, c.Item2, w.Party.Index))).ToList();

@@ -369,6 +369,7 @@ public sealed class GameSession
         Trek.Player.Pace = settings.Pace;
         Trek.Player.Movement = settings.Movement;
         Trek.Wanderers.Reach = settings.WanderReach;
+        Trek.Peaceful = settings.Peaceful;
         Trek.CameraStyle = settings.TrekCamera;
         Trek.EnhancedCamera.Tuning = settings.TrekTuning ?? TrekCameraTuning.Default;
         Trek.Wanderers.Movement = settings.Movement;

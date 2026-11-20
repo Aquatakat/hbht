@@ -212,7 +212,7 @@ public sealed class Wanderer
 
         // The original keeps one "noticed" for the whole loop, so every hunter after one that notices
         // the player chases him too; as the user chose, each notices for itself.
-        var noticed = Hunts && bodyOut <= Leash && !Calmed && perceived <= (Ranges is { } ranges ? ranges.For(tick.PlayerRequest) : 0);
+        var noticed = Hunts && !tick.Peaceful && bodyOut <= Leash && !Calmed && perceived <= (Ranges is { } ranges ? ranges.For(tick.PlayerRequest) : 0);
         Noticed = noticed;
 
         if (!Hunts && playerProx < Rules.Face)
@@ -286,4 +286,5 @@ public readonly record struct NoticeRanges(float Walking, float Sneak, WanderRul
 /// <param name="PlayerRequest">What he's doing: the animation he asks for.</param>
 /// <param name="Sneak">What the party's best skill at hiding leaves, by a wanderer's rules (<see cref="WanderRules.SneakFor"/>).</param>
 /// <param name="FogTime">How thick the weather's fog is, 0 to 1.</param>
-internal readonly record struct WanderTick(CollisionWorld World, Vector3 Player, int PlayerRequest, Func<WanderRules, float> Sneak, float FogTime, IRandom Random);
+internal readonly record struct WanderTick(CollisionWorld World, Vector3 Player, int PlayerRequest, Func<WanderRules, float> Sneak, float FogTime, IRandom Random,
+    bool Peaceful = false);

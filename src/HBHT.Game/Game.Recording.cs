@@ -36,7 +36,7 @@ public partial class Game
         _recordingDecided = true;
         if (options.Record is not { } root)
             return;
-        _recording = SessionRecording.Start(root.Length == 0 ? null : root);
+        _recording = SessionRecording.Start(root.Length == 0 ? SessionRecording.DefaultRoot(ProjectSettings.GlobalizePath("res://")) : root);
         AppDomain.CurrentDomain.ProcessExit += (_, _) => _recording?.Dispose();
         GD.Print($"Recording to {_recording.Folder}. N: a note; minus: bad; equals: good.");
     }
