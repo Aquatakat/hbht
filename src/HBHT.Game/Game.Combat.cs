@@ -230,11 +230,13 @@ public partial class Game
         // F10 routs the enemies and F11 fells the party, so the next turn's change (Z) wins or loses the battle.
         if (e.IsActionPressed("battle_rout"))
         {
+            Unreplayable("F10's rout");
             Battle!.Rout();
             return true;
         }
         if (e.IsActionPressed("battle_collapse"))
         {
+            Unreplayable("F11's collapse");
             Battle!.Collapse();
             return true;
         }

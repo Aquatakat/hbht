@@ -1,4 +1,5 @@
 using HBHT.Core;
+using HBHT.Core.Recording;
 using HBHT.Core.Controls;
 using HBHT.Core.Trek;
 using HBHT.Core.Ui;
@@ -195,7 +196,7 @@ public partial class Game
         var system = session.Mode == GameMode.Title ? session.Title!.Menu : session.Menu.System;
         if (system?.Options?.Prompt is not null)
             return;
-        if (session.Press(action) != PressOutcome.Ignored)
+        if (Pressed(session, action) != PressOutcome.Ignored)
             ShowPressed(session);
     }
 
@@ -218,7 +219,10 @@ public partial class Game
                     break;
                 choice = Views.UiPointer.BlockAt(layout.Choices, _trekScreen.ToCanvas(mouse.Position));
                 if (choice is { } said)
+                {
+                    _recording?.Event(new TapeEvent(TapeEventKind.Point, "box", said));
                     box.Point(said);
+                }
                 else
                     return click;
                 break;
@@ -227,7 +231,10 @@ public partial class Game
                     break;
                 choice = _popupView.ChoiceAt(_trekScreen.ToCanvas(mouse.Position));
                 if (choice is { } picked)
+                {
+                    _recording?.Event(new TapeEvent(TapeEventKind.Point, "popup", picked));
                     question.Choices.Point(picked);
+                }
                 else
                     return click;
                 break;
@@ -238,7 +245,10 @@ public partial class Game
                 var frame = (screen.CanvasSize - new Vector2I(320, 240)) / 2;
                 choice = Views.UiPointer.BlockAt(page.Choices, screen.ToCanvas(mouse.Position) - frame);
                 if (choice is { } row)
+                {
+                    _recording?.Event(new TapeEvent(TapeEventKind.Point, "backdrop", row));
                     backdrop.MoveCursor(row - backdrop.Highlight);
+                }
                 else
                     return click;
                 break;
@@ -274,13 +284,15 @@ public partial class Game
             var row = menu.RowAt(frame.X, frame.Y);
             if (turn != 0)
             {
+                _recording?.Event(new TapeEvent(TapeEventKind.Point, "battleScroll", turn));
                 menu.ScrollBy(turn);
                 return Handled();
             }
             if (row is not { } at)
                 return false;
+            _recording?.Event(new TapeEvent(TapeEventKind.Point, "battleMenu", at));
             menu.Point(at);
-            if (Views.UiPointer.Clicked(e) && session.Press(menu.Items ? MenuAction.AppraiseRelease : MenuAction.DetailsRelease) != PressOutcome.Ignored)
+            if (Views.UiPointer.Clicked(e) && Pressed(session, menu.Items ? MenuAction.AppraiseRelease : MenuAction.DetailsRelease) != PressOutcome.Ignored)
                 ShowPressed(session);
             return Handled();
         }
@@ -308,7 +320,7 @@ public partial class Game
             return false;
         // Right is the stick's right, which steps back through the order by angle; C-right likewise for a thrown weapon.
         var action = thrown ? step > 0 ? MenuAction.MemberRight : MenuAction.MemberLeft : step > 0 ? MenuAction.Right : MenuAction.Left;
-        if (session.Press(action) != PressOutcome.Ignored)
+        if (Pressed(session, action) != PressOutcome.Ignored)
             ShowPressed(session);
         return Handled();
 

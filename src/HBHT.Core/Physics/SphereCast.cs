@@ -166,6 +166,28 @@ public static class SphereCast
         }
     }
 
+    /// <summary>
+    /// The solid surfaces within <paramref name="reach"/> of a point, passable triangles and trigger triangles left out: how many, and
+    /// how far the nearest is, or null for none. The camera recordings log it about the camera (<c>Recording.CameraLog</c>).
+    /// </summary>
+    public static (int Count, float? Nearest) Surroundings(CollisionWorld world, Vector3 at, float reach, bool skipSeeThrough)
+    {
+        var count = 0;
+        float? nearest = null;
+        foreach (var t in Near(world, at, reach))
+        {
+            if (t.Role == CollisionRole.Trigger || !Blocks(t, skipSeeThrough))
+                continue;
+            var distance = Vector3.Distance(at, Closest(at, t));
+            if (distance > reach)
+                continue;
+            count++;
+            if (nearest is not { } n || distance < n)
+                nearest = distance;
+        }
+        return (count, nearest);
+    }
+
     private static bool Blocks(in Triangle t, bool skipSeeThrough) =>
         !t.Has(CollisionFlags.Passable) && !(skipSeeThrough && t.Has(CollisionFlags.SeeThrough));
 

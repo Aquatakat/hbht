@@ -40,6 +40,7 @@ public partial class Game
     private void StartTitle(bool cards)
     {
         var skippable = SaveSlot.List(DataPaths.Saves).Count > 0;
+        _recording?.Event(new HBHT.Core.Recording.TapeEvent(HBHT.Core.Recording.TapeEventKind.ShowTitle, Number: _titlePlace, Flag: cards, Flag2: skippable));
         _session!.ShowTitle(cards, skippable, _titlePlace);
     }
 

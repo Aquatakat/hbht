@@ -5,6 +5,7 @@ using HBHT.Core.Combat;
 using HBHT.Core.Flags;
 using HBHT.Core.Movement;
 using HBHT.Core.Physics;
+using HBHT.Core.Recording;
 using HBHT.Core.Scripts;
 using HBHT.Core.Trek;
 using HBHT.Core.Ui;
@@ -53,9 +54,9 @@ public sealed partial class PlaythroughHost
     /// A new game (<see cref="GameState.NewGame"/>), begun as the title's New Game begins one: trek built where it arrives, and the
     /// triggers on the game's start fired (<see cref="GameSession.StartNewGame"/>), the base plugin's playing the opening cinematic.
     /// </summary>
-    public static PlaythroughHost NewGame(PluginSet plugins, PlaythroughOptions? options = null)
+    public static PlaythroughHost NewGame(PluginSet plugins, PlaythroughOptions? options = null, SessionRecording? recording = null)
     {
-        var host = new PlaythroughHost(plugins, options);
+        var host = new PlaythroughHost(plugins, options) { Recording = recording };
         var game = GameState.NewGame(plugins);
         host.StartSession(game, GameStart.For(game), opening: true);
         return host;
@@ -66,9 +67,10 @@ public sealed partial class PlaythroughHost
     /// stands (<see cref="GameStart.For"/>). A save of a new game, which stands nowhere, plays the opening as the runtime's load does,
     /// unless <paramref name="opening"/> says otherwise.
     /// </summary>
-    public static PlaythroughHost From(GameState game, PlaythroughOptions? options = null, GameStart? start = null, bool? opening = null)
+    public static PlaythroughHost From(GameState game, PlaythroughOptions? options = null, GameStart? start = null, bool? opening = null,
+        SessionRecording? recording = null)
     {
-        var host = new PlaythroughHost(game.Plugins, options);
+        var host = new PlaythroughHost(game.Plugins, options) { Recording = recording };
         host.StartSession(game, start ?? GameStart.For(game), opening ?? game.StartsAsNewGame);
         return host;
     }
@@ -166,13 +168,17 @@ public sealed partial class PlaythroughHost
         _wanderers.Clear();
         _page = null;
         var streamer = new ChunkStreamer(_plugins, game, new CollisionWorld(), start.Set, new VisibleWorld());
+        Recording?.BeginSegment(game.Save(), start, Options.Playing, _plugins, [], Options.SavesFolder);
         var session = Session = GameSession.Start(game, this, new ZoneEngine(game, streamer), start, menuHost: this,
             savesFolder: Options.SavesFolder, playing: Options.Playing, combatHost: this);
         // The player's body plays the party leader's actor, as the runtime's does (Game.BuildPlayer).
         if (session.PlayerActor is { } id && _plugins.TryGet<ActorRecord>(id) is { } actor)
             session.Trek.PlayerAnimation = MotionOf(actor);
         if (opening)
+        {
+            Recording?.Event(new TapeEvent(TapeEventKind.StartNewGame));
             session.StartNewGame();
+        }
     }
 
     /// <summary>
@@ -188,7 +194,9 @@ public sealed partial class PlaythroughHost
     /// what the tick came to is carried out (a cut-scene or a battle cued begins, one over ends), trek's chunks follow the player, and the
     /// cut-scene's new actors get their animations. Null once the game has ended.
     /// </summary>
-    public SessionStep? Step()
+    public SessionStep? Step() => Step(null);
+
+    private SessionStep? Step(TapeTick? taped)
     {
         if (End != HostEnd.None)
             return null;
@@ -198,10 +206,14 @@ public sealed partial class PlaythroughHost
         try
         {
             var session = Session;
-            var stick = Deliver(session);
+            var stick = taped is null ? Deliver(session) : default;
+            if (taped is not null)
+                PlayEvents(session, taped);
             if (End != HostEnd.None)
                 return null;
-            var step = session.Tick(Options.Playing, () => stick, false, actor => _actors.GetValueOrDefault(actor));
+            var step = taped is null ? session.Tick(Options.Playing, Recording is { } recording ? recording.Read(() => stick) : () => stick, false,
+                    actor => _actors.GetValueOrDefault(actor))
+                : session.Tick(TapeSettings(taped), TapeRead(taped), taped.Frozen, actor => _actors.GetValueOrDefault(actor));
             // What Game.Tick does with the step, once the tick is drawn.
             switch (step)
             {
@@ -223,7 +235,11 @@ public sealed partial class PlaythroughHost
             if (_load is { } path)
             {
                 _load = null;
-                Load(path);
+                // On a tape, the runtime began a new segment with the game it loaded: this one ends here.
+                if (_tape is not null)
+                    End = HostEnd.TapeLoaded;
+                else
+                    Load(path);
             }
             if (_restart is var (game, then))
             {
@@ -231,7 +247,8 @@ public sealed partial class PlaythroughHost
                 RestartNow(game, then);
             }
             if (End == HostEnd.None)
-                Follow();
+                Follow(streams: _tape is null);
+            Recording?.Ticked(session, Options.Playing, false);
             return step;
         }
         finally
@@ -246,11 +263,15 @@ public sealed partial class PlaythroughHost
     /// them (<see cref="GameSession.StreamsTrek"/>, <c>Game._Process</c>), and the cut-scene's actors spawned this tick get their
     /// animations, as their views are made after the tick that spawned them (<c>Game.SyncCutScene</c>).
     /// </summary>
-    private void Follow()
+    private void Follow(bool streams = true)
     {
         var session = Session;
-        if (session.StreamsTrek)
-            session.Trek.Chunks.Update(session.Trek.Player.Sphere.Position);
+        if (streams && session.StreamsTrek)
+        {
+            var at = session.Trek.Player.Sphere.Position;
+            if (session.Trek.Chunks.Update(at))
+                Recording?.Event(new TapeEvent(TapeEventKind.Stream, WritePoint(at)));
+        }
         if (session.Scene is { } scene)
             MakeActors(scene);
     }
@@ -325,7 +346,15 @@ public sealed partial class PlaythroughHost
     public HostRun RunUntilControl(long most) => RunUntil(h => h.PlayerHasControl, most);
 
     /// <summary>A press, to the mode that runs (<see cref="GameSession.Press"/>), as the player's between ticks.</summary>
-    public PressOutcome Press(MenuAction action) => Session.Press(action);
+    public PressOutcome Press(MenuAction action) =>
+        Recording is { } recording ? recording.Press(action, false, Session.Press(action)) : Session.Press(action);
+
+    /// <summary>
+    /// A recording the host writes as it plays by its policies, as the runtime writes one under <c>--record</c> (docs/systems/cameras.md,
+    /// the camera recordings): a segment for each session it starts, its every tick and press. Set it before the session starts, by
+    /// <see cref="From"/>'s or <see cref="NewGame"/>'s <c>recording</c>.
+    /// </summary>
+    public SessionRecording? Recording { get; private set; }
 
     /// <summary>
     /// Wins the battle playing outright, if it's a turn the player plays (<see cref="Battle.ForceWin"/>), and notes that it was. Whether it
@@ -335,6 +364,7 @@ public sealed partial class PlaythroughHost
     {
         if (Session.Battle is not { } battle || !battle.ForceWin())
             return false;
+        Recording?.Event(new TapeEvent(TapeEventKind.Unreplayable, "the battle won outright"));
         if (_battles.LastOrDefault() is { Ended: null } fought)
             fought.WonOutright = true;
         return true;

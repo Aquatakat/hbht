@@ -1,0 +1,428 @@
+using System.Buffers;
+using System.Numerics;
+using System.Text.Json;
+using HBHT.Core.Cameras;
+using HBHT.Core.Combat;
+using HBHT.Core.Physics;
+using HBHT.Core.Trek;
+
+namespace HBHT.Core.Recording;
+
+/// <summary>
+/// The camera log (docs/systems/cameras.md, the camera recordings): what the camera drawn is doing and everything it has to consider,
+/// a JSON line at a time. The runtime writes it as it plays, ten lines a second (<see cref="SessionRecording"/>), and the replay as often
+/// as it's asked (<see cref="TapeReplay"/>), from the same code. <see cref="Observe"/> is called every tick, so the speeds and the peaks
+/// between lines are the camera's own from tick to tick; <see cref="Write"/> writes a line of the tick just stepped.
+/// </summary>
+public sealed class CameraLog
+{
+    /// <summary>How far round the camera the log counts the solid surfaces, and how far round the player the wanderers and actors.</summary>
+    public const float WallReach = 2, NearReach = 25;
+
+    /// <summary>The probe that stands for the camera's own body in the sweeps (the enhanced trek camera's radius).</summary>
+    public const float ProbeRadius = 0.25f;
+
+    private Vector3? _eye, _aim;
+    private Vector3 _velocity;
+    private float _acceleration, _yawRate, _pitchRate;
+    private float _peakSpeed, _peakAcceleration, _peakYawRate;
+    private bool _jumped;
+    private int _observed;
+    private PlayerInput? _input;
+
+    /// <summary>The camera drawn, and which: a cut-scene's, a battle's drawing's, or trek's; none on the title.</summary>
+    public static (Vector3 Position, Vector3 Aim, string Source)? Shown(GameSession session)
+    {
+        if (session.Title is not null)
+            return null;
+        if (session.Scene is { } scene)
+            return (scene.Camera.Position, scene.Camera.Aim, "cutscene");
+        if (session.Drawing is { } drawing)
+            return (drawing.Camera.Position, drawing.Camera.Aim, "battle");
+        return (session.Trek.Camera.Position, session.Trek.Camera.Aim, "trek");
+    }
+
+    /// <summary>
+    /// The camera after a tick: its speed and acceleration, and how fast it turns, from the tick before; the fastest of each since the last
+    /// line; and whether it jumped (a cut), which the speeds leave out.
+    /// </summary>
+    public void Observe(GameSession session, PlayerInput? input)
+    {
+        _observed++;
+        if (input is { } read)
+            _input = read;
+        if (Shown(session) is not var (eye, aim, _))
+        {
+            _eye = _aim = null;
+            return;
+        }
+        if (_eye is { } lastEye && _aim is { } lastAim)
+        {
+            var velocity = (eye - lastEye) * 60;
+            var (yaw, pitch) = Angles(eye, aim);
+            var (lastYaw, lastPitch) = Angles(lastEye, lastAim);
+            var yawRate = Wrap(yaw - lastYaw) * 60;
+            var pitchRate = (pitch - lastPitch) * 60;
+            // A cut moves the camera further in a tick than it ever glides: it's a jump, not a speed.
+            if (velocity.Length() > 600 || MathF.Abs(yawRate) > 3600)
+                _jumped = true;
+            else
+            {
+                _acceleration = (velocity - _velocity).Length() * 60;
+                _velocity = velocity;
+                _yawRate = yawRate;
+                _pitchRate = pitchRate;
+                _peakSpeed = MathF.Max(_peakSpeed, velocity.Length());
+                _peakAcceleration = MathF.Max(_peakAcceleration, _acceleration);
+                _peakYawRate = MathF.Max(_peakYawRate, MathF.Abs(yawRate));
+            }
+        }
+        _eye = eye;
+        _aim = aim;
+    }
+
+    /// <summary>The look's yaw (0 along −Z, as <see cref="GameStart.Facing"/>) and pitch above level, in degrees.</summary>
+    private static (float Yaw, float Pitch) Angles(Vector3 eye, Vector3 aim)
+    {
+        var d = aim - eye;
+        var flat = MathF.Sqrt(d.X * d.X + d.Z * d.Z);
+        return (MathF.Atan2(-d.X, -d.Z) * 180 / MathF.PI, MathF.Atan2(d.Y, flat) * 180 / MathF.PI);
+    }
+
+    private static float Wrap(float degrees) => degrees - 360 * MathF.Round(degrees / 360);
+
+    /// <summary>A line of the tick just stepped, <paramref name="tick"/> of segment <paramref name="segment"/>, and the peaks begin again.</summary>
+    public string Write(GameSession session, int segment, long tick)
+    {
+        var buffer = new ArrayBufferWriter<byte>(2048);
+        using (var w = new Utf8JsonWriter(buffer))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("seg", segment);
+            w.WriteNumber("t", tick);
+            w.WriteString("mode", session.Mode.ToString());
+            WriteSettings(w, session);
+            WriteInput(w);
+            WritePlayer(w, session);
+            WriteCamera(w, session);
+            if (session.Scene is { } scene)
+            {
+                w.WriteStartObject("scene");
+                w.WriteString("script", scene.Runner.Script.Id.ToString());
+                w.WriteNumber("actors", scene.Actors.Count);
+                w.WriteEndObject();
+            }
+            if (session.Drawing is { } drawing)
+                WriteBattle(w, drawing);
+            else if (session.Scene is null && session.Title is null)
+            {
+                WriteTrek(w, session.Trek);
+                WriteWanderers(w, session.Trek);
+            }
+            w.WriteEndObject();
+        }
+        _peakSpeed = _peakAcceleration = _peakYawRate = 0;
+        _jumped = false;
+        return System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    private static void WriteSettings(Utf8JsonWriter w, GameSession session)
+    {
+        w.WriteStartObject("style");
+        w.WriteString("trek", session.Trek.CameraStyle.ToString());
+        w.WriteString("dialogue", session.Trek.DialogueCamera.ToString());
+        if (session.Drawing is { } drawing)
+        {
+            w.WriteString("battle", drawing.Battle.CombatCamera.Style.ToString());
+            w.WriteString("turns", drawing.Turns.ToString());
+        }
+        w.WriteEndObject();
+    }
+
+    /// <summary>
+    /// The player's controls as last read: whether he's turning the camera himself (<see cref="PlayerInput.Orbit"/>, which mouse look holds
+    /// on every tick), holding it (Camera Hold), and the stick.
+    /// </summary>
+    private void WriteInput(Utf8JsonWriter w)
+    {
+        if (_input is not { } i)
+            return;
+        w.WriteStartObject("input");
+        Vec(w, "stick", i.Stick);
+        if (i.Orbit)
+        {
+            w.WriteBoolean("orbit", true);
+            Vec(w, "orbitStick", i.OrbitStick);
+        }
+        if (i.Held)
+            w.WriteBoolean("held", true);
+        if (i.Free)
+            w.WriteBoolean("free", true);
+        if (i.Sneak)
+            w.WriteBoolean("sneak", true);
+        if (i.Aim != Vector2.Zero)
+            Vec(w, "aim", i.Aim);
+        w.WriteEndObject();
+    }
+
+    private static void WritePlayer(Utf8JsonWriter w, GameSession session)
+    {
+        var player = session.Trek.Player;
+        w.WriteStartObject("player");
+        Vec(w, "pos", player.Sphere.Position);
+        Vec(w, "vel", player.Sphere.Velocity);
+        Vec(w, "heading", player.Heading);
+        w.WriteNumber("request", player.Request);
+        w.WriteBoolean("grounded", player.Grounded);
+        w.WriteEndObject();
+    }
+
+    private void WriteCamera(Utf8JsonWriter w, GameSession session)
+    {
+        if (Shown(session) is not var (eye, aim, source))
+            return;
+        var (yaw, pitch) = Angles(eye, aim);
+        w.WriteStartObject("cam");
+        w.WriteString("source", source);
+        Vec(w, "eye", eye);
+        Vec(w, "aim", aim);
+        w.WriteNumber("yaw", Round(yaw));
+        w.WriteNumber("pitch", Round(pitch));
+        w.WriteNumber("aimDist", Round(Vector3.Distance(eye, aim)));
+        Vec(w, "vel", _velocity);
+        w.WriteNumber("speed", Round(_velocity.Length()));
+        w.WriteNumber("accel", Round(_acceleration));
+        w.WriteNumber("yawRate", Round(_yawRate));
+        w.WriteNumber("pitchRate", Round(_pitchRate));
+        w.WriteStartObject("peak");
+        w.WriteNumber("speed", Round(_peakSpeed));
+        w.WriteNumber("accel", Round(_peakAcceleration));
+        w.WriteNumber("yawRate", Round(_peakYawRate));
+        w.WriteEndObject();
+        if (_jumped)
+            w.WriteBoolean("cut", true);
+        // The world the camera stands in: trek's collision, or the arena's, which a battle loads into the same.
+        var world = session.Zone.World;
+        var player = session.Drawing is null ? session.Trek.Player.Sphere.Position : (Vector3?)null;
+        if (player is { } at)
+        {
+            w.WriteNumber("playerDist", Round(Vector3.Distance(eye, at)));
+            // Whether a solid surface stands between the lens and the player's chest, as a line of sight.
+            w.WriteBoolean("playerHidden", SpherePhysics.Blocked(world, eye, at, 0.05f, skipSeeThrough: true));
+        }
+        w.WriteBoolean("aimHidden", SpherePhysics.Blocked(world, eye, aim, 0.05f, skipSeeThrough: true));
+        var (count, nearest) = SphereCast.Surroundings(world, eye, WallReach, skipSeeThrough: false);
+        w.WriteStartObject("walls");
+        w.WriteNumber("within", count);
+        if (nearest is { } n)
+        {
+            w.WriteNumber("nearest", Round(n));
+            w.WriteBoolean("touching", n <= ProbeRadius);
+        }
+        // How far the camera could move each way, level, before it touches a wall: eight ways from its own right, round.
+        w.WriteStartArray("room");
+        var (right, forward) = Flat(aim - eye);
+        for (var k = 0; k < 8; k++)
+        {
+            var angle = k * MathF.PI / 4;
+            var way = right * MathF.Cos(angle) + forward * MathF.Sin(angle);
+            var room = SpherePhysics.SweepWalls(world, eye, eye + way * 10, ProbeRadius, maxUp: 0.7f);
+            w.WriteNumberValue(Round(room ?? 10));
+        }
+        w.WriteEndArray();
+        w.WriteEndObject();
+        w.WriteEndObject();
+    }
+
+    /// <summary>The look's right and forward, level and a unit long.</summary>
+    private static (Vector3 Right, Vector3 Forward) Flat(Vector3 look)
+    {
+        var forward = new Vector3(look.X, 0, look.Z);
+        forward = forward.LengthSquared() < 1e-8f ? -Vector3.UnitZ : Vector3.Normalize(forward);
+        return (new Vector3(-forward.Z, 0, forward.X), forward);
+    }
+
+    private static void WriteTrek(Utf8JsonWriter w, TrekLoop trek)
+    {
+        w.WriteStartObject("trek");
+        w.WriteString("cameraMode", trek.Camera.Mode.ToString());
+        w.WriteBoolean("cameraHeld", trek.Camera.Held);
+        if (trek.Use.CurrentCamera is { } held)
+            w.WriteNumber("cameraObject", held.Index);
+        Vec(w, "goalEye", trek.Camera.PositionGoal);
+        Vec(w, "goalAim", trek.Camera.AimGoal);
+        w.WriteNumber("teleporting", trek.Teleporting ? 1 : 0);
+        if (trek.Conversation is not null)
+            w.WriteBoolean("talking", true);
+        if (trek.CameraStyle == CameraStyle.Enhanced)
+        {
+            var e = trek.EnhancedCamera;
+            w.WriteStartObject("enhanced");
+            Vec(w, "pivot", e.Pivot);
+            w.WriteNumber("arm", Round(e.Arm));
+            w.WriteNumber("room", Round(e.Room));
+            w.WriteNumber("yaw", Round(e.Yaw));
+            w.WriteNumber("pitch", Round(e.Pitch));
+            w.WriteNumber("slopePitch", Round(e.SlopePitch));
+            w.WriteNumber("yawOff", Round(e.YawOff));
+            w.WriteNumber("urgency", Round(e.Urgency));
+            Vec(w, "travel", e.Travel);
+            w.WriteBoolean("waiting", e.Waiting);
+            w.WriteNumber("cuts", e.Cuts);
+            var arrival = e.Arrival;
+            w.WriteStartObject("arrival");
+            w.WriteString("kind", arrival.Kind.ToString());
+            w.WriteNumber("off", Round(arrival.Off));
+            w.WriteNumber("arm", Round(arrival.Arm));
+            w.WriteBoolean("reached", arrival.Reached);
+            w.WriteBoolean("close", arrival.Close);
+            w.WriteEndObject();
+            w.WriteNumber("turnPlan", Round(e.TurnPlan));
+            w.WriteNumber("turnPlanned", e.TurnPlanned);
+            w.WriteNumber("whisker", Round(e.WhiskerPush));
+            w.WriteNumber("wedge", Round(e.WedgePush));
+            w.WriteNumber("wedgeSide", e.WedgeSide);
+            w.WriteNumber("wedgeCut", Round(e.WedgeCut));
+            w.WriteBoolean("wedgeOpen", e.WedgeOpen);
+            w.WriteNumber("bareWalls", e.BareWalls);
+            w.WriteString("drawnLimit", e.DrawnLimit);
+            w.WriteString("fitLimit", e.FitLimit);
+            w.WriteNumber("envelope", Round(e.EnvelopeLast));
+            var last = e.Last;
+            w.WriteStartObject("last");
+            w.WriteBoolean("cut", last.Cut);
+            w.WriteBoolean("sightCapped", last.SightCapped);
+            w.WriteNumber("shortened", Round(last.Shortened));
+            w.WriteNumber("whisker", Round(last.Whisker));
+            w.WriteNumber("lean", Round(last.Lean));
+            w.WriteNumber("off", Round(last.Off));
+            w.WriteBoolean("swinging", last.Swinging);
+            w.WriteEndObject();
+            w.WriteEndObject();
+        }
+        w.WriteEndObject();
+    }
+
+    private static void WriteWanderers(Utf8JsonWriter w, TrekLoop trek)
+    {
+        var player = trek.Player.Sphere.Position;
+        var near = trek.Wanderers.All
+            .Select(x => (Wanderer: x, Distance: Vector3.Distance(x.Body.Sphere.Position, player)))
+            .Where(x => x.Distance <= NearReach)
+            .OrderBy(x => x.Distance)
+            .ToList();
+        if (near.Count == 0)
+            return;
+        w.WriteStartArray("wanderers");
+        foreach (var (wanderer, distance) in near)
+        {
+            w.WriteStartObject();
+            w.WriteString("entity", wanderer.Party.Entity.ToString());
+            w.WriteNumber("object", wanderer.Party.Index);
+            Vec(w, "pos", wanderer.Body.Sphere.Position);
+            w.WriteNumber("dist", Round(distance));
+            if (wanderer.Talks)
+                w.WriteBoolean("talks", true);
+            if (wanderer.Chasing)
+                w.WriteBoolean("chasing", true);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+    }
+
+    private static void WriteBattle(Utf8JsonWriter w, BattleDrawing drawing)
+    {
+        var battle = drawing.Battle;
+        w.WriteStartObject("battle");
+        if (battle.Current is { } current)
+        {
+            w.WriteStartObject("turn");
+            w.WriteNumber("slot", current.Slot);
+            w.WriteString("name", current.Sheet.Name);
+            w.WriteBoolean("party", current.Party);
+            w.WriteBoolean("controlled", current.Controlled);
+            w.WriteEndObject();
+        }
+        w.WriteBoolean("takesPresses", drawing.TakesPresses);
+        w.WriteStartArray("combatants");
+        foreach (var c in battle.Combatants)
+        {
+            if (c.Gone)
+                continue;
+            w.WriteStartObject();
+            w.WriteNumber("slot", c.Slot);
+            w.WriteString("name", c.Sheet.Name);
+            if (c.Party)
+                w.WriteBoolean("party", true);
+            if (c.Hostile)
+                w.WriteBoolean("hostile", true);
+            if (c.Controlled)
+                w.WriteBoolean("controlled", true);
+            Vec(w, "cell", c.Cell);
+            Vec(w, "pos", c.Body.Sphere.Position);
+            if (c.Engaged)
+                w.WriteBoolean("engaged", true);
+            if (c.Fleeing)
+                w.WriteBoolean("fleeing", true);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        if (drawing.Enhanced is { } enhanced)
+        {
+            w.WriteStartObject("enhanced");
+            w.WriteString("kind", enhanced.Kind);
+            w.WriteString("status", enhanced.Status);
+            var goal = enhanced.Goal;
+            w.WriteStartObject("goal");
+            Vec(w, "aim", goal.Aim);
+            w.WriteNumber("yaw", Round(goal.Yaw));
+            w.WriteNumber("pitch", Round(goal.Pitch));
+            w.WriteNumber("distance", Round(goal.Distance));
+            w.WriteEndObject();
+            if (enhanced.Target is { } target)
+                w.WriteNumber("target", target.Slot);
+            w.WriteBoolean("panning", enhanced.Panning);
+            w.WriteBoolean("released", enhanced.Released);
+            w.WriteBoolean("walking", enhanced.Walking);
+            w.WriteBoolean("staging", enhanced.Staging);
+            w.WriteBoolean("holding", enhanced.Holding);
+            w.WriteNumber("cuts", enhanced.Cuts);
+            var intent = enhanced.Intent;
+            w.WriteStartArray("subjects");
+            foreach (var s in intent.Subjects)
+            {
+                w.WriteStartArray();
+                w.WriteNumberValue(Round(s.At.X));
+                w.WriteNumberValue(Round(s.At.Y));
+                w.WriteNumberValue(Round(s.At.Z));
+                w.WriteNumberValue(Round(s.Radius));
+                w.WriteNumberValue(Round(s.Weight));
+                w.WriteEndArray();
+            }
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        if (drawing.Turns == CombatTurns.StartEarly)
+            w.WriteString("director", drawing.Director.Status);
+        w.WriteEndObject();
+    }
+
+    private static float Round(float value) => MathF.Round(value, 3);
+
+    private static void Vec(Utf8JsonWriter w, string name, Vector3 v)
+    {
+        w.WriteStartArray(name);
+        w.WriteNumberValue(Round(v.X));
+        w.WriteNumberValue(Round(v.Y));
+        w.WriteNumberValue(Round(v.Z));
+        w.WriteEndArray();
+    }
+
+    private static void Vec(Utf8JsonWriter w, string name, Vector2 v)
+    {
+        w.WriteStartArray(name);
+        w.WriteNumberValue(Round(v.X));
+        w.WriteNumberValue(Round(v.Y));
+        w.WriteEndArray();
+    }
+}

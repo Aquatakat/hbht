@@ -55,6 +55,8 @@ public partial class Game
             return;
         _launched = true;
         _battlePlan = options.BattlePlan is { } plan ? Core.Combat.BattlePlan.Parse(plan) : null;
+        if (options.Menu is { } menu)
+            Unreplayable("--menu " + menu);
         switch (options.Menu)
         {
             case "1":
@@ -87,11 +89,20 @@ public partial class Game
         }
         var hold = Math.Max(Hold(options.Hold), Press(options.Press));
         if (options.CutScene is { } cutscene)
+        {
+            Unreplayable("--cutscene");
             CueFromCommandLine(cutscene);
+        }
         if (options.Cinematic is { } cinematic)
+        {
+            Unreplayable("--cinematic");
             CinematicFromCommandLine(cinematic);
+        }
         if (options.Battle is { } battle)
+        {
+            Unreplayable("--battle");
             BattleFromCommandLine(battle);
+        }
         if (options.Radar == "box")
             _battleScreen!.Radar = Core.Ui.RadarAnchor.LogBox;
         StartBench(options);

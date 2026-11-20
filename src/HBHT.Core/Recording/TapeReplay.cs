@@ -1,0 +1,101 @@
+using HBHT.Core.Playthrough;
+using HBHT.Plugins;
+using HBHT.Plugins.Saves;
+
+namespace HBHT.Core.Recording;
+
+/// <summary>
+/// How a replay of a segment went: how many of the tape's ticks it played, and where it first parted from the tape, if it did: the tick,
+/// the tape's check and the replay's, and how many ticks were off and by how much at most. A replay that never parts played what the
+/// player saw, to the bit.
+/// </summary>
+public sealed record TapeReplayResult(int Segment, long Played, long OnTape, long? PartedAt, TapeCheck? Expected, TapeCheck? Actual,
+    long TicksOff, float MostOff, HostEnd End, IReadOnlyList<string> Problems)
+{
+    public bool Matched => PartedAt is null;
+
+    public override string ToString()
+    {
+        var head = $"segment {Segment}: {Played} of {OnTape} ticks played";
+        if (End != HostEnd.None)
+            head += $", ended ({End})";
+        head += PartedAt is { } at ? $"; parted at tick {at}: tape {Expected}, replay {Actual}; {TicksOff} ticks off, by {MostOff} at most"
+            : "; matched the tape throughout";
+        return Problems.Count == 0 ? head : head + "\n  " + string.Join("\n  ", Problems.Take(20))
+            + (Problems.Count > 20 ? $"\n  … and {Problems.Count - 20} more" : "");
+    }
+}
+
+/// <summary>
+/// Plays a segment of a recording again headless (docs/systems/cameras.md, the camera recordings): its start loaded, its session made as
+/// the runtime made it, and each tick fed what the runtime's was (<see cref="PlaythroughHost.ReplayTape"/>), checked against the tape
+/// after it. Optionally writes the camera log (<see cref="CameraLog"/>) as it goes, as often as asked, with the player's notes in it.
+/// </summary>
+public static class TapeReplay
+{
+    /// <param name="tapePath">The segment's tape, <c>segment-NN.tape.jsonl.gz</c>, with its start beside it.</param>
+    /// <param name="log">Where to write the camera log, if anywhere.</param>
+    /// <param name="logEvery">Ticks between its lines: 1 for every tick.</param>
+    /// <param name="visit">Called after each tick with the host, for a measure of one's own.</param>
+    public static TapeReplayResult Run(PluginSet plugins, string tapePath, TextWriter? log = null, int logEvery = 1,
+        Action<PlaythroughHost, TapeTick>? visit = null)
+    {
+        var (header, ticks) = SessionTape.Read(tapePath);
+        var folder = Path.GetDirectoryName(Path.GetFullPath(tapePath))!;
+        var save = SaveFile.Read(SessionTape.File(folder, header.Segment, SessionTape.StartSuffix), plugins);
+        var game = GameState.Load(plugins, save);
+        var saves = CopySaves(header.SavesFolder);
+        try
+        {
+            var host = PlaythroughHost.ReplayTape(game, header, saves);
+            var camera = new CameraLog();
+            if (log is not null)
+                host.TapeNoted += (tick, e) => log.WriteLine($"{{\"note\":{{\"t\":{tick},\"text\":{System.Text.Json.JsonSerializer.Serialize(e.Text)}}}}}");
+            long played = 0, onTape = 0, off = 0;
+            long? partedAt = null;
+            TapeCheck? expected = null, actual = null;
+            var most = 0f;
+            foreach (var tick in ticks)
+            {
+                onTape++;
+                if (host.End != HostEnd.None)
+                    continue;
+                if (host.StepTape(tick) is null)
+                    continue;
+                played++;
+                var check = TapeCheck.Of(host.Session);
+                var distance = check.Distance(tick.Check);
+                if (check.Mode != tick.Check.Mode || distance > 0)
+                {
+                    off++;
+                    most = MathF.Max(most, check.Mode != tick.Check.Mode ? float.PositiveInfinity : distance);
+                    if (partedAt is null)
+                        (partedAt, expected, actual) = (tick.Tick, tick.Check, check);
+                }
+                camera.Observe(host.Session, tick.Reads.Count > 0 ? tick.Reads[^1] : null);
+                if (log is not null && tick.Tick % logEvery == 0)
+                    log.WriteLine(camera.Write(host.Session, header.Segment, tick.Tick));
+                visit?.Invoke(host, tick);
+            }
+            return new TapeReplayResult(header.Segment, played, onTape, partedAt, expected, actual, off, most, host.End, [.. host.TapeProblems]);
+        }
+        finally
+        {
+            if (saves is not null)
+                Directory.Delete(saves, recursive: true);
+        }
+    }
+
+    /// <summary>A copy of the folder the menus listed saves from, so the replay's lists are the same and its saves land in the copy.</summary>
+    private static string? CopySaves(string? from)
+    {
+        var to = Path.Combine(Path.GetTempPath(), "hbht-replay-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(to);
+        if (from is not null && Directory.Exists(from))
+        {
+            foreach (var file in Directory.GetFiles(from))
+                File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+        }
+        return to;
+    }
+}

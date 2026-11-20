@@ -1,5 +1,6 @@
 using System.Globalization;
 using HBHT.Core;
+using HBHT.Core.Recording;
 using HBHT.Core.Audio;
 using HBHT.Core.Cameras;
 using HBHT.Core.Chunks;
@@ -115,6 +116,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         Views.UiPointer.HostTracks = true;
         Views.UiPointer.MemberHost = steps =>
         {
+            _recording?.Event(new TapeEvent(TapeEventKind.ShowMember, Number: steps));
             if (_session is { } session && session.ShowMember(steps))
                 ShowPressed(session);
         };
@@ -127,6 +129,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         AddChild(hud);
 
         var options = LaunchOptions.Parse(CommandLine.Args());
+        DecideRecording(options);
         // A save loaded from the menu starts where it stands, and the command line's presses aren't made again; so does the title
         // the game over goes back to.
         if (_pendingSave is not null || _toTitle)
@@ -195,10 +198,15 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         _launch = new LaunchSettings(options, _settings);
         _playing = _launch.Session(_settings);
 
+        // The game as the session is about to be made on it, for the recording's new segment (Game.Recording.cs).
+        var before = _recording is null ? null : game.Save();
         var session = BuildWorld(plugins, game, start);
+        if (before is not null)
+            _recording!.BeginSegment(before, start, _playing, plugins, CommandLine.Args(), DataPaths.Saves);
         // After the first terrain and the time, which can change the weather.
         if (options.Weather is { } weather)
         {
+            Unreplayable("--weather");
             LaunchOptions.ForceWeather(game, weather);
             // Its sky too, at once.
             session.Sky.ChooseAgain();
@@ -230,7 +238,10 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         _titleLogo = false;
         RunLaunchActions(options);
         if (fresh)
+        {
+            _recording?.Event(new TapeEvent(TapeEventKind.StartNewGame));
             session.StartNewGame();
+        }
     }
 
     /// <summary>The sound bank, kept with the plugins, and the audio mixed from it and played.</summary>
@@ -632,6 +643,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
     public override void _PhysicsProcess(double delta)
     {
         BenchTick(Tick);
+        TapeTicked();
         _menu?.Sync();
     }
 
@@ -652,7 +664,13 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         var before = _player.Motion.Sphere.Position;
         // --battle-plan plays the party's turns by script, its stick over the player's.
         var planned = _battlePlan is { } plan && Drawing is { } drawing ? plan.Tick(drawing) : null;
-        var step = session.Tick(_playing, planned is { } input ? () => input : ReadInput, _camera.Flying,
+        Func<Core.Trek.PlayerInput> read = planned is { } input ? () => input : ReadInput;
+        if (_recording is { } recording)
+        {
+            read = recording.Read(read);
+            _taped = (_playing, _camera.Flying);
+        }
+        var step = session.Tick(_playing, read, _camera.Flying,
             actor => _actorViews.TryGetValue(actor, out var view) ? view.Motion : null);
         _backdrop!.Draw(session.Backdrop);
         switch (step)
@@ -923,8 +941,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
             : _player.GlobalPosition;
         // A cut-scene's and an arena's 3×3 stay as they loaded, and trek's world, which went with a battle, isn't built again
         // under the post-battle windows.
-        if (_session?.StreamsTrek ?? true)
-            chunks.Chunks.Update(focus.ToNumerics());
+        if ((_session?.StreamsTrek ?? true) && chunks.Chunks.Update(focus.ToNumerics()))
+            _recording?.Event(new TapeEvent(TapeEventKind.Stream, Core.Playthrough.PlaythroughHost.WritePoint(focus.ToNumerics())));
         StreamFurther();
         chunks.Fade(View(), _objectDistance);
         // From where the scenery is drawn this frame: between ticks, the camera interpolated.
@@ -990,13 +1008,15 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if (RecordingKey(e))
+            return;
         _stick.Situation = _session is { } playing ? Core.Controls.Situations.Of(playing.Mode) : Core.Controls.Situation.Trek;
         _stick.Track(e);
         if (_session is not { } session || BindPrompted(session, e) || UncapturedClick(session, e) || TalkPointer(session, e)
             || CombatPointer(session, e))
             return;
         var names = session.Title is { NameEntryOpen: true } title ? title.Menu : session.Menu.NameEntryOpen ? session.Menu.System : null;
-        if (names is not null && e is InputEventKey { Pressed: true } typed && TypeName(names, typed))
+        if (names is not null && e is InputEventKey { Pressed: true } typed && TypeName(names, typed, _recording))
         {
             _menu!.Redraw();
             _titleLayer?.Redraw();
@@ -1004,12 +1024,13 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         }
         if (session.Mode == GameMode.Menu && Array.FindIndex(Core.Controls.GameControls.MenuMembers, id => e.IsActionPressed(id)) is var place and >= 0)
         {
+            _recording?.Event(new TapeEvent(TapeEventKind.ShowNthMember, Number: place));
             if (session.ShowNthMember(place))
                 ShowPressed(session);
             return;
         }
         var action = _stick.Translate(e);
-        var outcome = session.Press(action, keyboard: e is InputEventKey);
+        var outcome = Pressed(session, action, keyboard: e is InputEventKey);
         if (outcome != PressOutcome.Ignored)
             ShowPressed(session);
         switch (session.Mode)
@@ -1089,13 +1110,26 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
     /// The keyboard in the pause menu's or the title's name entry: a printable key types its character, Backspace rubs out, Enter
     /// confirms and Escape cancels, before any of them reach the game's buttons. Whether the key was one of those.
     /// </summary>
-    private static bool TypeName(SystemMenu menu, InputEventKey key) => key.Keycode switch
+    private static bool TypeName(SystemMenu menu, InputEventKey key, SessionRecording? recording)
     {
-        Key.Backspace => menu.RubOutName(),
-        Key.Enter or Key.KpEnter => menu.ConfirmName(),
-        Key.Escape => menu.CancelName(),
-        _ => key.Unicode is > 31 and < 127 && menu.TypeName((char)key.Unicode),
-    };
+        var typed = key.Keycode switch
+        {
+            Key.Backspace => "rubout",
+            Key.Enter or Key.KpEnter => "confirm",
+            Key.Escape => "cancel",
+            _ => key.Unicode is > 31 and < 127 ? ((char)key.Unicode).ToString() : null,
+        };
+        if (typed is null)
+            return false;
+        recording?.Event(new TapeEvent(TapeEventKind.Name, typed));
+        return typed switch
+        {
+            "rubout" => menu.RubOutName(),
+            "confirm" => menu.ConfirmName(),
+            "cancel" => menu.CancelName(),
+            _ => menu.TypeName(typed[0]),
+        };
+    }
 
     /// <summary>
     /// Shows the conversation's page in the box trek lays it out in, or a backdrop's on its picture, or hides the box once
@@ -1332,6 +1366,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
     /// <summary>Saves the game to <c>quick.json</c> in the saves folder, with where the player stands.</summary>
     private void QuickSave()
     {
+        _recording?.Event(new TapeEvent(TapeEventKind.NotePlace));
         if (!_session!.NotePlace())
         {
             Say("Can't save: the player isn't in a chunk.");

@@ -113,6 +113,12 @@ public enum HostEnd
 
     /// <summary>Quit Game's Return to Title (<see cref="Transition.ToTitle"/>).</summary>
     ToTitle,
+
+    /// <summary>
+    /// A tape's System tab loaded a save (<see cref="PlaythroughHost.ReplayTape"/>): the runtime began a new segment on it, which its own
+    /// tape replays.
+    /// </summary>
+    TapeLoaded,
 }
 
 /// <summary>Ticks stepped, and the wall time they took.</summary>

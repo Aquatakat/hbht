@@ -76,7 +76,10 @@ public sealed partial class PlaythroughHost
     private void Hurry(CreditsRoll roll)
     {
         for (var i = 1; i < Options.CreditsPace && !roll.Ended; i++)
+        {
+            Recording?.Event(new HBHT.Core.Recording.TapeEvent(HBHT.Core.Recording.TapeEventKind.Unreplayable, "the credits hurried"));
             roll.Step();
+        }
     }
 
     /// <summary>
@@ -88,6 +91,7 @@ public sealed partial class PlaythroughHost
         if (++_menuOpen > MenuPatience && menu.IsOpen)
         {
             Warn($"The pause menu was open {MenuPatience} ticks on {menu.Window.GetType().Name}: the host closed it.");
+            Recording?.Event(new HBHT.Core.Recording.TapeEvent(HBHT.Core.Recording.TapeEventKind.Unreplayable, "the pause menu closed by the host"));
             menu.CloseNow();
             _menuOpen = 0;
             return;

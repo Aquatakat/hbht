@@ -132,6 +132,18 @@ public sealed class LaunchOptions(Dictionary<string, string> values)
     public IEnumerable<int> Flags =>
         (Text("flags") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(f => int.Parse(f, CultureInfo.InvariantCulture));
 
+    /// <summary>
+    /// Where to record play for the camera recordings (docs/systems/cameras.md#the-camera-recordings): <c>--record on</c> for the
+    /// recordings' folder (Documents\HBHT\Recordings, or <c>HBHT_RECORDINGS</c>), <c>--record &lt;folder&gt;</c> for another; "" for the
+    /// default, null for none. <c>HBHT_RECORD=on</c> in the environment records too.
+    /// </summary>
+    public string? Record => (Text("record") ?? System.Environment.GetEnvironmentVariable("HBHT_RECORD")) switch
+    {
+        null or "" or "off" or "0" or "no" => null,
+        "on" or "1" or "yes" or "true" => "",
+        var folder => folder,
+    };
+
     /// <summary>Whether bodies and actors are lit by point lights; <c>--lights off</c> leaves them lit by the sky alone, as a baseline.</summary>
     public bool PointLights => Text("lights") != "off";
 

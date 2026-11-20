@@ -82,6 +82,7 @@ public partial class Game
             title.ShowMenu().ShowRestarted(asked, running);
             return;
         }
+        Unreplayable("the menu reopened after a change of renderer");
         if (session.OpenRestarted(asked, running) || tries <= 0)
             return;
         GetTree().ProcessFrame += Retry;
