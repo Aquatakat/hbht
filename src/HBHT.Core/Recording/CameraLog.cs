@@ -271,6 +271,10 @@ public sealed class CameraLog
             w.WriteNumber("open", Round(e.Open));
             w.WriteNumber("pan", Round(e.Pan));
             w.WriteNumber("tilt", Round(e.Tilt));
+            w.WriteNumber("reach", Round(e.Reach));
+            w.WriteNumber("steady", Round(e.Steady));
+            w.WriteNumber("pathTurn", Round(e.PathTurn));
+            Vec(w, "reachPoint", e.ReachPoint);
             Vec(w, "travel", e.Travel);
             w.WriteBoolean("waiting", e.Waiting);
             w.WriteNumber("cuts", e.Cuts);

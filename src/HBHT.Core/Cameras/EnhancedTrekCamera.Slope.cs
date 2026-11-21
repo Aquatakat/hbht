@@ -9,11 +9,15 @@ public sealed partial class EnhancedTrekCamera
     private float _open = 1;
     private float _openRaw = 1;
 
+    /// <summary>Where the slope's pitch and the look's tilt are easing to: his last steps' slope.</summary>
+    private float _slopeGoal, _tiltGoal;
+
     /// <summary>The same, for the rig.</summary>
     public float Open => _open;
 
     /// <summary>
-    /// The slope he's on moves the boom's pitch and the look's tilt, eased; standing, the pitch eases back and the tilt rests.
+    /// The slope he's on moves the boom's pitch and the look's tilt, eased; standing, both keep to where his last steps put
+    /// them (he's on the slope still), so stopping moves neither.
     /// Going up, the boom lowers a little (<see cref="TrekCameraTuning.SlopeShare"/>) and the look tilts up
     /// (<see cref="TrekCameraTuning.TiltShare"/>). Going down in the open, the boom lowers
     /// (<see cref="TrekCameraTuning.DescendShare"/>), the camera resting toward the slope behind him and looking out over
@@ -23,7 +27,6 @@ public sealed partial class EnhancedTrekCamera
     private void StepSlope(CollisionWorld world, Vector3 player)
     {
         var t = Tuning;
-        var goal = 0f;
         if (_travel.Length() > t.MovingSpeed)
         {
             // The slope he's on, by how he climbs as he goes, with the ground ahead's where a probe finds it: on a winding
@@ -38,7 +41,7 @@ public sealed partial class EnhancedTrekCamera
                 _openRaw = Smooth((free - t.TiltNear) / MathF.Max(t.TiltFar - t.TiltNear, 1e-3f));
             }
             _open += (_openRaw - _open) * (1 - MathF.Exp(-Tick / 0.5f));
-            float tilt;
+            float tilt, goal;
             if (slope >= 0)
             {
                 goal = -MathF.Min(t.SlopeShare * slope, t.SlopeBound);
@@ -55,9 +58,10 @@ public sealed partial class EnhancedTrekCamera
                 goal = Lerp(MathF.Min(t.SlopeShare * down, t.SlopeBound), lower, _open);
                 tilt = -MathF.Min(t.TiltShare * down, t.TiltDown) * (1 - _open);
             }
-            _tilt += (tilt * Conviction - _tilt) * (1 - MathF.Exp(-Tick / MathF.Max(t.TiltEase, 1e-3f)));
+            (_slopeGoal, _tiltGoal) = (goal, tilt * Conviction);
         }
-        _slope += (goal - _slope) * (1 - MathF.Exp(-Tick / t.SlopeEase));
+        _tilt += (_tiltGoal - _tilt) * (1 - MathF.Exp(-Tick / MathF.Max(t.TiltEase, 1e-3f)));
+        _slope += (_slopeGoal - _slope) * (1 - MathF.Exp(-Tick / t.SlopeEase));
     }
 
     /// <summary>

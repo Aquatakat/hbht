@@ -304,10 +304,12 @@ public class EnhancedTrekCameraTests
         var (enhanced, camera) = Arrived(world, new Vector2(0, 1));
         var at = Walk(enhanced, camera, world, Player, new Vector2(0, 1), 120);
         var look = LookAngle(camera);
-        // Eight degrees off forward for a second: the view hardly turns.
+        // Eight degrees off forward for a second: the boom hardly turns. (The look itself is panned a little toward the reach
+        // along his path, which this walker holds off the view's.)
         var shallow = new Vector2(MathF.Sin(8 * MathF.PI / 180), MathF.Cos(8 * MathF.PI / 180));
+        var yaw = enhanced.Yaw;
         at = Walk(enhanced, camera, world, at, shallow, 60);
-        Assert.True(Off(LookAngle(camera), look) < 3, $"8° off forward turned the view {Off(LookAngle(camera), look):F1}°");
+        Assert.True(Off(enhanced.Yaw, yaw) < 3, $"8° off forward turned the boom {Off(enhanced.Yaw, yaw):F1}°");
         // Across it for a second: it comes well round, and no faster than the curve's top.
         look = LookAngle(camera);
         var (last, fastest) = (look, 0f);
@@ -395,15 +397,19 @@ public class EnhancedTrekCameraTests
         // A step that way and he stands, facing it.
         var facing = new Vector2(x, z);
         at = Walk(enhanced, camera, world, at, facing, 6, speed: 3);
-        var (last, fastest) = (LookAngle(camera), 0f);
+        // No faster than StandTurn, or than the boom was turning as the stick let go (it carries on, never quicker).
+        var (last, fastest, first) = (enhanced.Yaw, 0f, -1f);
         Stand(enhanced, camera, world, at, facing, 600, () =>
         {
-            fastest = MathF.Max(fastest, Off(LookAngle(camera), last) * 60);
-            last = LookAngle(camera);
+            var speed = Off(enhanced.Yaw, last) * 60;
+            if (first < 0)
+                first = speed;
+            fastest = MathF.Max(fastest, speed);
+            last = enhanced.Yaw;
         });
         var behind = MathF.Atan2(z, x) * 180 / MathF.PI;
         Assert.True(Off(LookAngle(camera), behind) < 15, $"the view rests {Off(LookAngle(camera), behind):F0}° off behind his facing");
-        Assert.True(fastest <= TrekCameraTuning.Default.StandTurn + 1, $"it came round at {fastest:F0}°/s");
+        Assert.True(fastest <= MathF.Max(TrekCameraTuning.Default.StandTurn, first) + 1, $"it came round at {fastest:F0}°/s, from {first:F0}°/s");
         Assert.Equal(0, enhanced.Pan, 0.5f);
     }
 
@@ -439,7 +445,9 @@ public class EnhancedTrekCameraTests
         leaning.Leans.Add(new Lean(30));
         Walk(plain, plainCamera, world, Player, new Vector2(0, 1), 360);
         Walk(leaning, camera, world, Player, new Vector2(0, 1), 360);
+
         Assert.InRange(Off(LookAngle(camera), LookAngle(plainCamera)), 18, 31);
+        // A lean shows where the way goes; the pan toward his trajectory, which would pull the look back off it, gives way.
         Assert.Equal(0, leaning.Pan, 1f);
         Assert.Equal(0, plain.Pan, 0.1f);
     }
@@ -451,28 +459,237 @@ public class EnhancedTrekCameraTests
         float ITrekCameraLean.Lean(Vector3 player, Vector2 travel, float yaw) => degrees;
     }
 
-    /// <summary>In a turn the look leads the boom's, within <see cref="TrekCameraTuning.LeadMost"/>, and the boom draws out; going straight again, he's back in the middle.</summary>
+    /// <summary>Standing, the reach is on him and the look isn't panned.</summary>
     [Fact]
-    public void TurningTheLookLeadsAndGoingStraightHeIsInTheMiddle()
+    public void StandingTheReachIsOnHim()
     {
         var world = Worlds.Flat();
         var (enhanced, camera) = Arrived(world, new Vector2(0, 1));
-        var at = Walk(enhanced, camera, world, Player, new Vector2(0, 1), 120);
-        Assert.Equal(0, enhanced.Pan, 0.1f);
-        var arm = enhanced.Arm;
-        // Round a circle, his way turning 60° a second, for two seconds.
-        var most = 0f;
-        for (var i = 0; i < 120; i++)
+        Stand(enhanced, camera, world, Player, new Vector2(0, 1), 120);
+        Assert.Equal(0, enhanced.Reach, 3);
+        Assert.Equal(0, enhanced.Pan, 3);
+        Assert.True(Vector3.Distance(enhanced.ReachPoint, Player + new Vector3(0, 1.05f, 0)) < 0.01f);
+    }
+
+    /// <summary>Running straight, the reach grows with how long he has held his course, to about 2.2 s of his path; the look stays on him.</summary>
+    [Fact]
+    public void RunningStraightTheReachGrowsWithTime()
+    {
+        var world = Worlds.Flat();
+        var (enhanced, camera) = Arrived(world, new Vector2(0, 1));
+        var at = Walk(enhanced, camera, world, Player, new Vector2(0, 1), 40);
+        var early = enhanced.Reach;
+        at = Walk(enhanced, camera, world, at, new Vector2(0, 1), 260);
+        var t = TrekCameraTuning.Default;
+        var most = 4.5f * (t.ReachNear + t.ReachGrow * t.ReachSteadyMost);
+        Assert.True(early < most / 3, $"early reach {early:F2}");
+        Assert.InRange(enhanced.Reach, most * 0.85f, most * 1.02f);
+        Assert.True(enhanced.ReachPoint.Z > at.Z + most * 0.8f, "the reach isn't ahead of him");
+        Assert.Equal(0, enhanced.Pan, 0.5f);
+    }
+
+    /// <summary>A steady turn: the way round a circle, at <paramref name="degrees"/> a second, a tick at a time.</summary>
+    private static Vector3 Circle(EnhancedTrekCamera enhanced, FollowCamera camera, CollisionWorld world, Vector3 at, ref float angle, float degrees, int ticks,
+        Action? each = null)
+    {
+        for (var i = 0; i < ticks; i++)
         {
-            var angle = (90 - (i + 1)) * MathF.PI / 180;
-            at = Walk(enhanced, camera, world, at, new Vector2(MathF.Cos(angle), MathF.Sin(angle)), 1);
-            most = MathF.Max(most, MathF.Abs(enhanced.Pan));
+            angle += degrees / 60;
+            var way = new Vector2(MathF.Cos(angle * MathF.PI / 180), MathF.Sin(angle * MathF.PI / 180));
+            at = Walk(enhanced, camera, world, at, way, 1);
+            each?.Invoke();
         }
-        Assert.InRange(most, 6, TrekCameraTuning.Default.LeadMost + 0.01f);
-        Assert.True(Off(LookAngle(camera), 90) > 30, "the view hasn't come round with him");
-        Assert.True(enhanced.Arm > arm + 0.3f, $"the boom is {enhanced.Arm:F2} long, from {arm:F2}");
-        Walk(enhanced, camera, world, at, new Vector2(MathF.Cos(-30 * MathF.PI / 180), MathF.Sin(-30 * MathF.PI / 180)), 240);
-        Assert.Equal(0, enhanced.Pan, 1f);
+        return at;
+    }
+
+    /// <summary>
+    /// Beginning a turn brings the reach in; holding the turn lets it out again along the arc (as steady as a straight road),
+    /// and the look frames him and the point: panned toward it, within its most, and the boom drawn out.
+    /// </summary>
+    [Fact]
+    public void BeginningATurnBringsTheReachInAndHoldingItLetsItOutAlongTheArc()
+    {
+        var world = Worlds.Flat();
+        var (enhanced, camera) = Arrived(world, new Vector2(1, 0));
+        var at = Walk(enhanced, camera, world, Player, new Vector2(1, 0), 240);
+        var straight = enhanced.Reach;
+        var angle = 0f;
+        var least = float.MaxValue;
+        at = Circle(enhanced, camera, world, at, ref angle, 60, 60, () => least = MathF.Min(least, enhanced.Reach));
+        Assert.True(least < straight * 0.7f, $"beginning the turn left the reach {least:F2} of {straight:F2}");
+        at = Circle(enhanced, camera, world, at, ref angle, 60, 240);
+        Assert.True(enhanced.Steady > 2, $"a held turn is steady for {enhanced.Steady:F1} s");
+        // Out along the arc, as far as its most round (90° of a 60°/s turn: 1.5 s).
+        Assert.True(enhanced.Reach > 4.5f * 1.3f, $"held, the reach is {enhanced.Reach:F2}");
+        var radius = 4.5f / (60 * MathF.PI / 180);
+        var centre = at + new Vector3(-MathF.Sin(angle * MathF.PI / 180), 0, MathF.Cos(angle * MathF.PI / 180)) * radius;
+        var flat = new Vector2(enhanced.ReachPoint.X - centre.X, enhanced.ReachPoint.Z - centre.Z).Length();
+        Assert.True(MathF.Abs(flat - radius) < 0.8f, $"the reach point is {flat:F2} from the turn's centre, its radius {radius:F2}");
+        // The look is panned toward it, the way he turns, and the boom drawn out.
+        Assert.InRange(enhanced.Pan, 3, TrekCameraTuning.Default.ReachPanMost + 0.01f);
+        Assert.True(enhanced.Arm > TrekCameraTuning.Default.OutdoorLength + 0.2f, $"the boom is {enhanced.Arm:F2} long");
+    }
+
+    /// <summary>A tap of the stick, a sixth of a second aside, doesn't pan the look.</summary>
+    [Fact]
+    public void ATapDoesntPanTheLook()
+    {
+        var world = Worlds.Flat();
+        var (enhanced, camera) = Arrived(world, new Vector2(0, 1));
+        Stand(enhanced, camera, world, Player, new Vector2(0, 1), 60);
+        var most = 0f;
+        var at = Walk(enhanced, camera, world, Player, new Vector2(1, 0), 10, speed: 3, each: () => most = MathF.Max(most, MathF.Abs(enhanced.Pan)));
+        Stand(enhanced, camera, world, at, new Vector2(1, 0), 120, () => most = MathF.Max(most, MathF.Abs(enhanced.Pan)));
+        Assert.True(most < 2, $"a tap panned the look {most:F1}°");
+    }
+
+    /// <summary>A wall ahead stops the reach short of it.</summary>
+    [Fact]
+    public void AWallAheadStopsTheReachShort()
+    {
+        // He runs along +X toward a wall at X = 8 for a second and a half, to 6.75: the reach, wanting several units, stops short of it.
+        var world = FlatWith(Worlds.Wall(8, 10));
+        var (enhanced, camera) = Arrived(world, new Vector2(1, 0));
+        Walk(enhanced, camera, world, Player, new Vector2(1, 0), 90);
+        Assert.True(enhanced.ReachPoint.X < 8 - TrekCameraTuning.Default.Radius + 0.01f, $"the reach point at {enhanced.ReachPoint} is past the wall");
+        Assert.True(enhanced.ReachPoint.X > 6.75f, $"the reach point at {enhanced.ReachPoint} isn't ahead of him");
+    }
+
+    /// <summary>
+    /// His path ahead (<see cref="EnhancedTrekCamera.PathAhead"/>), the model of where he's going, follows his arc in a held turn
+    /// rather than going straight on.
+    /// </summary>
+    [Fact]
+    public void ThePathAheadFollowsTheArcInABend()
+    {
+        var world = Worlds.Flat();
+        var (enhanced, camera) = Arrived(world, new Vector2(1, 0));
+        var angle = 0f;
+        var at = Circle(enhanced, camera, world, Player, ref angle, 90, 240);
+        var radius = 4.5f / (90 * MathF.PI / 180);
+        var centre = at + new Vector3(-MathF.Sin(angle * MathF.PI / 180), 0, MathF.Cos(angle * MathF.PI / 180)) * radius;
+        var ahead = enhanced.PathAhead(at, 0.6f);
+        var flat = new Vector2(ahead.X - centre.X, ahead.Z - centre.Z).Length();
+        Assert.True(MathF.Abs(flat - radius) < 0.3f, $"0.6 s ahead is {flat:F2} from the turn's centre, its radius {radius:F2}");
+        Assert.True(Vector3.Distance(ahead, at) > 2, "the path ahead didn't go anywhere");
+    }
+
+    /// <summary>
+    /// The walker the player is: the stick held <paramref name="degrees"/> off forward, forward being the view's look, for
+    /// <paramref name="ticks"/> on open ground. The view's turn rate, degrees a second, over the last half second.
+    /// </summary>
+    private static float HeldStick(TrekCameraTuning tuning, float degrees, int ticks = 300)
+    {
+        var world = Worlds.Flat();
+        var camera = new FollowCamera(Player, new Vector2(0, 1));
+        var enhanced = new EnhancedTrekCamera { Tuning = tuning };
+        enhanced.Arrive(camera, world, null, Player, new Vector2(0, 1), interior: false, kept: false);
+        var at = Player;
+        var (sin, cos) = MathF.SinCos(degrees * MathF.PI / 180);
+        var looks = new List<float>();
+        for (var i = 0; i < ticks; i++)
+        {
+            var look = Vector2.Normalize(camera.LookXZ);
+            var way = new Vector2(look.X * cos - look.Y * sin, look.X * sin + look.Y * cos);
+            at += new Vector3(way.X, 0, way.Y) * (4.5f / 60);
+            enhanced.Step(camera, world, null, at, way, interior: false, Vector2.Zero);
+            looks.Add(LookAngle(camera));
+        }
+        return Off(looks[^1], looks[^31]) * 2;
+    }
+
+    /// <summary>
+    /// The stick being the look's, the pan toward the reach sharpens a held shallow stick (the boom's error is the stick's angle
+    /// plus the pan): bounded, so a stick held 10° off turns the view under 12°/s, and 20° off under 45°/s, after five seconds.
+    /// </summary>
+    [Fact]
+    public void AHeldShallowStickStaysGentleWithTheReach()
+    {
+        var on = TrekCameraTuning.Default;
+        // Measured Nov 21, 2026 (ReachShare 0.4): held 10°, 20°, 30° turn the view 8.1, 35.0, 51.5°/s with the reach;
+        // 2.4, 12.1, 25.9°/s without it.
+        Assert.True(HeldStick(on, 10) < 12, $"held 10°: {HeldStick(on, 10):F1}°/s");
+        Assert.True(HeldStick(on, 20) < 45, $"held 20°: {HeldStick(on, 20):F1}°/s");
+    }
+
+    /// <summary>
+    /// Coming to rest is one motion: from the tick the stick lets go the boom's turn never quickens and slows by no more than its
+    /// brake a tick; the look turns back at most once, and slowly; the pan and the draw-out come home together.
+    /// </summary>
+    [Theory]
+    [InlineData(30)]
+    [InlineData(60)]
+    public void ComingToRestIsOneMotion(float degrees)
+    {
+        var world = Worlds.Flat();
+        var t = TrekCameraTuning.Default;
+        var camera = new FollowCamera(Player, new Vector2(0, 1));
+        var enhanced = new EnhancedTrekCamera();
+        enhanced.Arrive(camera, world, null, Player, new Vector2(0, 1), interior: false, kept: false);
+        var at = Player;
+        var (sin, cos) = MathF.SinCos(degrees * MathF.PI / 180);
+        var way = Vector2.UnitY;
+        for (var i = 0; i < 150; i++)
+        {
+            var look = Vector2.Normalize(camera.LookXZ);
+            way = new Vector2(look.X * cos - look.Y * sin, look.X * sin + look.Y * cos);
+            at += new Vector3(way.X, 0, way.Y) * (4.5f / 60);
+            enhanced.Step(camera, world, null, at, way, interior: false, Vector2.Zero);
+        }
+        Assert.True(MathF.Abs(enhanced.Pan) > 1, "it wasn't panned as the stick let go");
+        var (yaw, look0) = (enhanced.Yaw, LookAngle(camera));
+        float? speed = null;
+        int? sign = null;
+        var changes = 0;
+        var fastestBack = 0f;
+        for (var i = 0; i < 360; i++)
+        {
+            enhanced.Step(camera, world, null, at, way, interior: false, Vector2.Zero, walking: false);
+            var v = MathF.IEEERemainder(enhanced.Yaw - yaw, 360) * 60;
+            if (speed is { } before)
+            {
+                Assert.True(MathF.Abs(v) <= MathF.Abs(before) + 0.05f, $"tick {i}: the yaw quickened from {before:F1} to {v:F1}°/s");
+                Assert.True(MathF.Abs(v - before) <= t.TurnBrake / 60 + 0.05f, $"tick {i}: the yaw's speed stepped {MathF.Abs(v - before):F1}°/s");
+            }
+            speed = v;
+            yaw = enhanced.Yaw;
+            var l = MathF.IEEERemainder(LookAngle(camera) - look0, 360) * 60;
+            look0 = LookAngle(camera);
+            if (MathF.Abs(l) > 0.05f)
+            {
+                var s = MathF.Sign(l);
+                if (sign is { } was && s != was)
+                    changes++;
+                if (sign is not null && s != sign || changes > 0)
+                    fastestBack = MathF.Max(fastestBack, MathF.Abs(l));
+                sign = s;
+            }
+        }
+        Assert.True(changes <= 1, $"the look turned back {changes} times");
+        Assert.True(fastestBack <= t.ReachBack + 0.5f, $"it turned back at {fastestBack:F1}°/s");
+        Assert.True(MathF.Abs(enhanced.Pan) < 0.5f && enhanced.Reach < 0.1f, $"pan {enhanced.Pan:F2}°, reach {enhanced.Reach:F2} six seconds on");
+        Assert.Equal(t.OutdoorLength, enhanced.Arm, 0.1f);
+    }
+
+    /// <summary>
+    /// Standing beside furniture (a wall 2.5 off the way round), the settle behind the way he faces doesn't take the boom round
+    /// through it at the cost of its length: the view stays where it is.
+    /// </summary>
+    [Fact]
+    public void StandingBesideFurnitureTheSettleDoesntRunTheBoomThroughIt()
+    {
+        // A wall along Z = -2.5, beside the line he walks along +X; he stops facing +Z, so behind the way he faces is toward it.
+        var world = Worlds.Flat();
+        world.Add(Worlds.Chunk(1), Worlds.Wall(-2.5f, 10).Select(t => t with { A = Swap(t.A), B = Swap(t.B), C = Swap(t.C) }), Vector3.Zero);
+        var (enhanced, camera) = Arrived(world, new Vector2(1, 0));
+        var at = Walk(enhanced, camera, world, Player, new Vector2(1, 0), 120);
+        at = Walk(enhanced, camera, world, at, new Vector2(0, 1), 3, speed: 2);
+        var least = float.MaxValue;
+        Stand(enhanced, camera, world, at, new Vector2(0, 1), 300, () => least = MathF.Min(least, enhanced.Arm));
+        Assert.True(Off(enhanced.Yaw, 180) < 30, $"the view went round to {enhanced.Yaw:F0}°");
+        Assert.True(least > 3.5f, $"the arm came in to {least:F2}");
+
+        static Vector3 Swap(Vector3 v) => new(v.Z, v.Y, v.X);
     }
 
     /// <summary>A ramp falling 1 in 2 (27°) along +Z from the origin, with walls across it every 3 units or none.</summary>
