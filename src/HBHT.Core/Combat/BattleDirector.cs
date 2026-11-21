@@ -77,6 +77,12 @@ public sealed class BattleDirector
     /// <summary>How far the goal is drawn back for the walkers alone, kept while any walks (<see cref="Back"/>).</summary>
     private float? _back;
 
+    /// <summary>The drawn tick the walkers' draw-back was taken on (<see cref="CameraTuning.WalkerKeep"/>).</summary>
+    private int _backSince;
+
+    /// <summary>Whether each walker held matters (<see cref="CameraTuning.WalkerMatters"/>), so is worth a draw-back beyond a cheap one.</summary>
+    private readonly List<bool> _matters = [];
+
     private int _drawn;
 
     /// <param name="battle">The battle drawn: its arena, which the shots look across.</param>
@@ -276,6 +282,12 @@ public sealed class BattleDirector
         if (Camera.Intent.Moved is { } moved)
             Camera.Intent.Moved = moved with { Ago = moved.Ago + 1 };
         Camera.Step(_scene, facts.Original, null);
+        // A result cut to (a volley's hit, a spell landing on an ally among them) is held in its shot a whole outcome hold from the cut.
+        if (Camera.HitCut && composer.Live is null && Camera.Motion is { } hit)
+        {
+            _hold = (hit.Current, Math.Max(d + composer.Pacing.OutcomeHold, _hold?.Until ?? 0));
+            Holds++;
+        }
 
         // A beat about to strike off the shot shown or hidden in it, or one playing off it: cut to a shot holding it, and every beat
         // playing if it can, and keep that till they've played (the pin). Never while the player walks: as their turn opens, before they
@@ -297,9 +309,17 @@ public sealed class BattleDirector
                 Camera.CutTo(shot);
                 BeatCuts++;
                 _pin = shot;
-                // Cut to as it strikes, the result is held in the shot cut to.
-                _hold = struckNow.Count > 0 && composer.Live is null ? (shot, d + composer.Pacing.OutcomeHold) : null;
-                Holds += _hold is null ? 0 : 1;
+                // A result cut to is held in the shot cut to a whole outcome hold from the cut, whether it strikes now or is already
+                // playing: the hold it struck in isn't split across the cut and let go early.
+                if (composer.Live is null && (struckNow.Count > 0 || _playing.Count > 0))
+                {
+                    _hold = (shot, d + composer.Pacing.OutcomeHold);
+                    Holds++;
+                }
+                else
+                {
+                    _hold = null;
+                }
                 Camera.Intent.Moved = (_strikes.Count > 0 ? "cut to a beat about to strike" : "cut to hold the beats playing", 0);
             }
         }
@@ -317,6 +337,7 @@ public sealed class BattleDirector
     {
         var t = Tuning;
         _walkers.Clear();
+        _matters.Clear();
         foreach (var b in frame.Bodies)
         {
             var c = b.Combatant;
@@ -347,14 +368,25 @@ public sealed class BattleDirector
                 // Where it is, and where its walk ends, the recording having it, so the camera draws back once rather than chasing it; with
                 // that too far, where it will be a moment on, as the camera trails a goal that moves.
                 var radius = c.Body.ScaledRadius;
+                // Whether it matters: a walk that goes far enough, ending within WalkerMatters of one of the other side (a reserve coming
+                // on to fight, an enemy closing on the party). Else it's held only where that's cheap.
+                var ends = composer.EpisodeEnd(c);
+                var stops = ends ?? b.Centre;
+                var matters = Across(stops - w.From) >= t.WalkerWorth && frame.Bodies.Any(o => o.Combatant.Hostile != c.Hostile && o.Alpha > 0
+                    && (o.Standing & (BodyState.Freed | BodyState.Dead)) == 0 && Across(o.Centre - stops) <= t.WalkerMatters);
                 _walkers.Add(new ShotSubject(b.Centre, radius, t.WalkerWeight));
-                if (composer.EpisodeEnd(c) is { } end && Across(end - b.Centre) is > 0.5f and var way && way <= t.WalkerEndReach)
+                _matters.Add(matters);
+                if (ends is { } end && Across(end - b.Centre) is > 0.5f and var way && way <= t.WalkerEndReach)
                 {
                     _walkers.Add(new ShotSubject(end, radius, t.WalkerWeight));
+                    _matters.Add(matters);
                     EndsHeld++;
                 }
                 else if (d - w.Last <= 2)
+                {
                     _walkers.Add(new ShotSubject(b.Centre + w.Speed * (t.WalkerLead * 60), radius, t.WalkerWeight));
+                    _matters.Add(matters);
+                }
             }
         }
 
@@ -397,6 +429,16 @@ public sealed class BattleDirector
         }
         if (_extra.Count == 0 && _walkers.Count == 0 || Camera.Finder is not { } finder)
         {
+            // A draw-back for walkers is kept WalkerKeep once taken, then eased in at ZoomInTime's pace, so it never pumps, and a turn
+            // that opens in it comes in slowly rather than snapping in as the walker is let go.
+            if (_back is { } wide && _extra.Count == 0 && wide > goal.Distance * 1.02f)
+            {
+                if (_drawn - _backSince >= Tuning.WalkerKeep)
+                    wide = goal.Distance + (wide - goal.Distance) * MathF.Exp(-1f / 60 / MathF.Max(Tuning.ZoomInTime, 1e-3f));
+                _back = wide;
+                Framed = "back, easing in";
+                return goal with { Distance = wide };
+            }
             _back = null;
             return goal;
         }
@@ -429,6 +471,16 @@ public sealed class BattleDirector
         var found = Hold(goal, held, _walkers.Count > 0) ?? (_walkers.Count > 0 && _extra.Count > 0 ? Hold(goal, held, false) : null);
         if (found is { } shot)
             return shot;
+        // The shot shown, or the one it's headed for, holding the beats: kept, rather than a shot of its own taken away from it.
+        if (Camera.Motion is { } m)
+        {
+            var headed = m.Moving ? m.Rest : m.Current;
+            if (Sees(headed, _extra))
+            {
+                Framed = "shown holds the beats";
+                return headed;
+            }
+        }
         return _extra.Count > 0 ? Own(goal, held, finder) : goal;
 
         Shot Kept(Shot shot) => _walkers.Count == 0 ? shot : WithWalkers(shot, _extra);
@@ -446,18 +498,25 @@ public sealed class BattleDirector
         var t = Tuning;
         var finder = Camera.Finder!;
         var distance = goal.Distance;
-        foreach (var w in _walkers)
+        for (var i = 0; i < _walkers.Count; i++)
         {
+            var w = _walkers[i];
             _all.Clear();
             _all.AddRange(held);
             _all.Add(w);
             var back = goal with { Distance = MathF.Max(goal.Distance, ShotFraming.DistanceToHold(_all, goal.Aim, goal.Yaw, goal.Pitch, t.Lens)) };
             _all.RemoveRange(0, _all.Count - 1);
-            if (back.Distance <= t.BeatDistance && _shots.Sees(back, _all, finder.Sight))
+            // Held where it matters (WalkerMatters), up to WalkerMost; else only where that's cheap (WalkerCheap).
+            var most = goal.Distance * (_matters[i] ? t.WalkerMost : t.WalkerCheap);
+            if (back.Distance <= MathF.Min(t.BeatDistance, most) && _shots.Sees(back, _all, finder.Sight))
                 distance = MathF.Max(distance, back.Distance);
         }
         if (distance > (_back ?? goal.Distance) * 1.02f)
+        {
             Moved("drawn back to hold the walkers");
+            if (_back is null || _back <= goal.Distance * 1.02f)
+                _backSince = _drawn;
+        }
         _back = MathF.Max(distance, _back ?? 0);
         if (_back.Value <= goal.Distance * 1.001f)
         {

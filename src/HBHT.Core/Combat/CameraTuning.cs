@@ -176,9 +176,9 @@ public sealed record CameraTuning
     public float CutPitch { get; init; } = 35;
 
     /// <summary>
-    /// The player's turn begins with a cut to its shot unless that's nearer than this to the shot shown, and turned less than
-    /// <see cref="EnterCutTurn"/> degrees, or the shot shown doesn't hold the character: the turn begins with them in view, and a move
-    /// a long way from the last turn's shot swept the eye past them.
+    /// A player's turn whose shot the shot shown doesn't serve (<see cref="ShotFinder.Serves"/>) opens with a cut to it unless that's
+    /// nearer than this to the shot shown and turned less than <see cref="EnterCutTurn"/> degrees, where it's glided to: a move a long way
+    /// from the last turn's shot swept the eye past them.
     /// </summary>
     public float EnterCutDistance { get; init; } = 8;
 
@@ -581,6 +581,42 @@ public sealed record CameraTuning
 
     /// <summary>How long, seconds, a walker's speed is evened over, its stride being uneven.</summary>
     public float WalkerSmoothing { get; init; } = 0.15f;
+
+    /// <summary>The least weight a subject has for a shot to have to hold it to serve (<see cref="ShotFinder.Serves"/>).</summary>
+    public float ServeWeight { get; init; } = 0.5f;
+
+    /// <summary>
+    /// How many times as far from its main subjects as a shot of them from its own way round would stand a shot shown may be and still
+    /// serve (<see cref="ShotFinder.Serves"/>): everything on the screen but small doesn't.
+    /// </summary>
+    public float ServeStretch { get; init; } = 1.5f;
+
+    /// <summary>
+    /// How many ticks in a row the character stands still in their turn before the shot is held as it is, while it still holds them and
+    /// their target: standing still means a still camera. Long enough to pass over the stride's pauses.
+    /// </summary>
+    public int StandTicks { get; init; } = 8;
+
+    /// <summary>
+    /// How far a walker's walk must go, units across the ground, to be worth drawing back for, unless holding it is cheap
+    /// (<see cref="WalkerCheap"/>).
+    /// </summary>
+    public float WalkerWorth { get; init; } = 3;
+
+    /// <summary>A walker held where that draws the goal back by no more than this many times its distance, whether it matters or not.</summary>
+    public float WalkerCheap { get; init; } = 1.4f;
+
+    /// <summary>
+    /// How near a party member a hostile walker's walk ends, or a party member's ends near an enemy, for it to matter, and so be worth a
+    /// draw-back of up to <see cref="WalkerMost"/>.
+    /// </summary>
+    public float WalkerMatters { get; init; } = 8;
+
+    /// <summary>The most a draw-back for walkers alone widens the goal by, times its distance.</summary>
+    public float WalkerMost { get; init; } = 2.5f;
+
+    /// <summary>The fewest ticks a draw-back for walkers is kept once taken, before it eases back in at <see cref="ZoomInTime"/>'s pace.</summary>
+    public int WalkerKeep { get; init; } = 150;
 
     public MotionCaps Caps => new(AimAcceleration, TurnAcceleration, ZoomAcceleration, Settle, TurnSettle, ZoomSettle);
 

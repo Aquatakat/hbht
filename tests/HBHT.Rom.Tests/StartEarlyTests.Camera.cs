@@ -81,7 +81,7 @@ public sealed partial class StartEarlyTests
                 past.Step(d, g, s, cut || cam.Quick, what);
 
                 // A player's turn opens on its shot: once the character has stood two ticks in it with no hold on, the view is no more
-                // than the cut's angle round from the shot found. Further, it should have been cut to.
+                // than the cut's angle round from the shot found: the shot shown was kept, serving it, or it was cut to.
                 standing = cam.Walking && cam.Opening && !cam.Holding && !cam.Panning && !cam.Released ? standing + 1 : 0;
                 var round = MathF.Abs(Shot.Wrap(g.Yaw - s.Yaw)) * 180 / MathF.PI;
                 if (standing == 2 && MathF.Max(g.Pitch, s.Pitch) < 75 * MathF.PI / 180 && round > t.EnterCutTurn + 5)
@@ -135,7 +135,7 @@ public sealed partial class StartEarlyTests
     private sealed class SwingBack(float least, float back)
     {
         private float _run, _returned;
-        private int _sign, _since;
+        private int _sign, _since, _still;
         private bool _armed;
         private Shot? _last;
 
@@ -172,6 +172,11 @@ public sealed partial class StartEarlyTests
                 }
                 return;
             }
+            // Come to rest for half a second, the turn is over: a move the other way after that is a new one, not a swing back. The
+            // camera keeps still more now (a shot that serves is kept), so a rest between two turns is common.
+            _still = MathF.Abs(by) < 0.02f ? _still + 1 : 0;
+            if (_still >= 30)
+                (_run, _sign) = (0, 0);
             if (sign == 0)
                 return;
             if (sign == _sign || _sign == 0)

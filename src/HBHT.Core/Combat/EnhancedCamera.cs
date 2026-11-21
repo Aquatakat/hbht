@@ -64,6 +64,21 @@ public sealed class EnhancedCamera
     /// <summary>An action's shot, once it's under way.</summary>
     private (Combatant Who, Shot Shot)? _plan;
 
+    /// <summary>An AI whose walk the shot shown served as it began, so it's played in the plan kept rather than from near where it ends.</summary>
+    private Combatant? _walkServed;
+
+    /// <summary>The shot held once nothing is left to act.</summary>
+    private Shot? _ended;
+
+    /// <summary>Whether Start Early's director held the shot last tick.</summary>
+    private bool _wasHolding;
+
+    /// <summary>Whether the shot is held as it was because the character stands (<see cref="TurnShot"/>).</summary>
+    private bool _standHeld;
+
+    /// <summary>How many ticks in a row the character has stood still in their turn, where they were, and the shot held while they do.</summary>
+    private (int Ticks, Vector3 At, Shot? Shot) _stood;
+
     /// <summary>Where an action's body has stood and been going as its shot was planned, which a plan made again keeps in view.</summary>
     private readonly List<ShotSubject> _shown = [];
 
@@ -288,6 +303,12 @@ public sealed class EnhancedCamera
     /// <summary>How often it has cut rather than moved.</summary>
     public int Cuts { get; private set; }
 
+    /// <summary>Whether this tick cut to a result's shot (a volley's hit): Start Early's director holds it as a result (its outcome hold).</summary>
+    public bool HitCut { get; private set; }
+
+    /// <summary>What this tick's shot was found to hold, the character first.</summary>
+    public IReadOnlyList<ShotSubject> Subjects => _subjects;
+
     /// <summary>F3's line.</summary>
     public string Status
     {
@@ -474,6 +495,29 @@ public sealed class EnhancedCamera
             intent.Swung = swung with { Ago = swung.Ago + 1 };
         intent.Rail.Clear();
         var goal = Decide(originalShot, glide, aimed);
+        // A turn opening where the shot shown, or the one it's headed for, already serves the turn's: no cut and no new angle; the framing
+        // over the shoulder is taken from it as it is, and the turn's own rules take it from there as the character walks.
+        // So too as the director's hold lets go: the shot it held, where it serves what comes next, stays.
+        var served = false;
+        var letGo = _wasHolding && !Holding;
+        _wasHolding = Holding;
+        if ((entering || letGo) && !Released && _aiming is null && _motion is { } before && _subjects.Count > 0)
+        {
+            var headed = Headed(before);
+            if (_finder.Serves(headed, _subjects, goal.Distance))
+            {
+                served = true;
+                if (scene.State == CombatState.Turn)
+                {
+                    goal = KeepTurn(goal, headed);
+                }
+                else if (_plan is { } kept && _walk is null && _volley is null)
+                {
+                    _plan = (kept.Who, headed);
+                    goal = headed;
+                }
+            }
+        }
         // Start Early's director: widened, or another taken, to hold what else is happening.
         Steady = false;
         if (!Released && Reframe is { } reframe)
@@ -509,8 +553,10 @@ public sealed class EnhancedCamera
                 caps.TurnSettle * MathF.Sqrt(t.GlidePace), caps.ZoomSettle * MathF.Sqrt(t.GlidePace))
             : caps;
         // Start Early's director drawing back to hold what else is happening (a result, a walker): the view widens quicker than it
-        // closes in, so what it widens for isn't left at the frame's edge while it does.
-        if (Reframe is not null && !Released && _aiming is null && goal.Distance > _motion.Current.Distance * 1.05f)
+        // closes in, so what it widens for isn't left at the frame's edge while it does; and it brakes as quickly as it widened, so a goal
+        // that comes back while it's still drawing back isn't coasted past (the user's zoom out and back in, Nov 20).
+        if (Reframe is not null && !Released && _aiming is null
+            && (goal.Distance > _motion.Current.Distance * 1.05f || _motion.Speeds.Distance > 0 && goal.Distance < _motion.Current.Distance))
             _motion.Caps = _motion.Caps with { Zoom = _motion.Caps.Zoom * t.DrawBackPace, ZoomSettle = _motion.Caps.ZoomSettle * MathF.Sqrt(t.DrawBackPace) };
         _motion.GoalJump = t.GoalJump;
         // The director's shots are trailed, so a goal that stops isn't overshot; the player's hand is the original's shot itself (below).
@@ -520,7 +566,7 @@ public sealed class EnhancedCamera
         // the change of framing is capped, so the view never trails one who runs, and stops as they stop. It's carried by the point that
         // follows them, so their stride doesn't jolt it.
         var (carriedBy, turnedBy) = (Vector3.Zero, 0f);
-        if ((Walking || _tracking) && _followOf is { } walker && walker == _scene.Current)
+        if ((Walking || _tracking) && !_standHeld && _followOf is { } walker && walker == _scene.Current)
         {
             (carriedBy, turnedBy) = (_follow.Moved, _turnBy);
             // Gliding, the turn carried is smoothed: its speed follows the orbit's and the easing's as a critically damped spring
@@ -550,7 +596,7 @@ public sealed class EnhancedCamera
         // to unless it's near.
         var mayCut = !Released && (!Walking || entering);
         var cut = !Holding && (_cutNow || mayCut && (travel > t.CutDistance || turn > Rad(t.CutTurn) || tilt > Rad(t.CutPitch))
-            || entering && !Released && (lost || travel > t.EnterCutDistance || turn > Rad(t.EnterCutTurn)));
+            || entering && !Released && (lost || !served && (travel > t.EnterCutDistance || turn > Rad(t.EnterCutTurn))));
         if (Holding)
             _cutNow = false;
         // Into an aim, about one, or back from one to the turn, the move is a pan, not a cut, so the player sees where they're aiming. A
@@ -581,7 +627,7 @@ public sealed class EnhancedCamera
             // it again under caps carried the view past where the player stopped turning, and it swung back.
             _motion.Cut(goal);
         }
-        else if (Walking)
+        else if (Walking && !_standHeld)
         {
             // The player's turn: its goal glides after the shot found (ShotGlide), its place, speed and acceleration all continuous, so a
             // new framing, target or distance bends the view's course rather than kicking it; and the camera rides the glide at its speed,
@@ -609,7 +655,8 @@ public sealed class EnhancedCamera
             // A long way to go may be a swoop (TravelZoom): stood back by the way left, both ends in view, coming down as it arrives.
             _motion.Step(t.TravelZoom > 0 && travel * t.TravelZoom > goal.Distance ? goal with { Distance = travel * t.TravelZoom } : goal);
         }
-        _glided = Walking && _pan is null && !cut;
+        HitCut = cut && _pan is null && Kind.StartsWith("the hit", StringComparison.Ordinal);
+        _glided = Walking && !_standHeld && _pan is null && !cut;
         if (cut && Walking)
         {
             _glide.Time = t.GlideTime;
@@ -627,6 +674,58 @@ public sealed class EnhancedCamera
         (intent.Goal, intent.Shown, intent.Kind, intent.Lens) = (goal, shot, Kind, t.Lens);
         (intent.Turn, intent.Target, intent.Follow) = (_scene.Current, _scene.State == CombatState.Turn ? _behind?.Target ?? Target : Target, FollowAt);
         (intent.Vantage, intent.Field) = (_vantage, _finder.Field);
+    }
+
+    /// <summary>
+    /// A new shot of <paramref name="subjects"/> that keeps the shot shown: that shot itself, where it serves them; else it widened (or
+    /// raised to a planned pitch) the same way round, aimed at their middle, where that serves. Null where neither does, and a new angle
+    /// has to be found. The vantage's side is a preference among new angles, never a reason to leave a shot that serves.
+    /// </summary>
+    private Shot? Kept(IReadOnlyList<ShotSubject> subjects)
+    {
+        if (_motion is not { } m || _finder is not { } finder)
+            return null;
+        var headed = Headed(m);
+        if (finder.Serves(headed, subjects))
+            return headed;
+        var t = Tuning;
+        var pitch = Math.Clamp(headed.Pitch, Rad(t.PlannedPitches.Min()), Rad(t.PlannedPitches.Max()));
+        foreach (var p in (float[])[pitch, Rad(t.PlannedPitch), Rad(t.PlannedPitches.Max())])
+        {
+            var widened = finder.Framed(subjects, headed.Yaw, p);
+            if (finder.Serves(widened, subjects) && finder.HiddenWeight(widened, subjects) == 0)
+                return widened;
+        }
+        return null;
+    }
+
+    /// <summary>The shot a camera is headed for: where it comes to rest if it's still moving, else where it is.</summary>
+    private static Shot Headed(CappedMotion m) => m.Moving ? m.Rest : m.Current;
+
+    /// <summary>
+    /// The turn's shot kept as <paramref name="headed"/> has it, which serves it: its framing over the shoulder taken from its angle, or
+    /// with no enemy ahead its leash's, and its distance kept, so the turn opens on the shot shown.
+    /// </summary>
+    private Shot KeepTurn(Shot goal, Shot headed)
+    {
+        var t = Tuning;
+        var pitch = Math.Clamp(headed.Pitch, Rad(t.Pitches.Min()), Rad(t.Pitches.Max()));
+        if (_behind is { } b && _framing is not null)
+        {
+            _framing = (Shot.Wrap(headed.Yaw - b.Behind), pitch);
+            (_framingTo, _swing, _swung) = (null, null, 0);
+            var framed = FramedNow(b.Behind);
+            _shoulderDistance = MathF.Max(framed.Distance, MathF.Min(headed.Distance, t.ShoulderDistance));
+            Kind += ", the shot shown kept";
+            return framed with { Distance = _shoulderDistance.Value };
+        }
+        if (_ahead is not null)
+        {
+            _ahead = (headed.Yaw, pitch, headed.Distance);
+            Kind += ", the shot shown kept";
+            return goal with { Yaw = headed.Yaw, Pitch = pitch, Distance = MathF.Max(goal.Distance, MathF.Min(headed.Distance, t.ShoulderDistance)) };
+        }
+        return goal;
     }
 
     /// <summary>Puts the camera shown on <paramref name="shot"/>, its eye kept above the ground.</summary>
@@ -677,6 +776,14 @@ public sealed class EnhancedCamera
 
     private Shot Decide(Shot originalShot, (ShotSubject From, ShotSubject? To)? glide, (CombatState, Combatant, float)? aimed)
     {
+        // Nothing left to act (the last enemy fallen, or the battle over): the shot shown is held, the results still shown as they land.
+        if (_motion is { } over && !Released && (_scene.Current is null || !Fighting()))
+        {
+            Kind = "held, the battle over";
+            _ended ??= Headed(over);
+            return _ended.Value;
+        }
+        _ended = null;
         if (_scene.Current is not { } current)
         {
             Kind = "the original's";
@@ -694,6 +801,7 @@ public sealed class EnhancedCamera
             _plan = null;
             _volley = null;
             _walk = null;
+            _walkServed = null;
         }
         if (_scene.State != CombatState.Turn && _scene.State != CombatState.TargetSpell)
             _framing = null;
@@ -746,7 +854,27 @@ public sealed class EnhancedCamera
             if (g.To is { } to)
                 _subjects.Add(to);
         }
+        // The shot shown, where it serves whoever the original's camera follows, rather than the original's chased.
+        if (_motion is { } shown && _finder!.Serves(Headed(shown), _subjects))
+        {
+            Kind = "the shot shown, serving";
+            return Headed(shown);
+        }
         return Cleared(originalShot, _subjects, "the original's");
+    }
+
+    /// <summary>Whether both sides still have someone on the field who can act.</summary>
+    private bool Fighting()
+    {
+        var (party, enemies) = (false, false);
+        foreach (var b in _scene.Bodies)
+        {
+            if (b.Freed || b.Dead || !b.Active)
+                continue;
+            party |= !b.Hostile;
+            enemies |= b.Hostile;
+        }
+        return party && enemies;
     }
 
     // ---------------------------------------------------------------------------------------------------------------------------
@@ -795,6 +923,60 @@ public sealed class EnhancedCamera
     /// fast they go (<see cref="CameraTuning.LeadTime"/>). Its goal glides after the shot found here (<see cref="ShotGlide"/>).
     /// </summary>
     private Shot TurnShot(Combatant current, Shot originalShot)
+    {
+        var found = TurnShotFound(current, originalShot);
+        _standHeld = false;
+        // Standing still means a still camera: once the character has stood StandTicks, the shot as it was then is held while it holds
+        // them and their target, so neither the aim's lead catching up, a re-framing for a body passing between, the slow close-in nor a
+        // pack member fading moves it. Only one of them leaving the frame takes a new one.
+        var me = _scene.Centre(current);
+        var still = Flat(me - _stood.At) < 0.05f;
+        _stood = still ? _stood with { Ticks = _stood.Ticks + 1 } : (0, me, null);
+        if (_stood.Shot is null)
+            _standHeldOf = [];
+        // Only once the point the shot follows them by has caught up, so the carry it gave the view has died away.
+        if (_stood.Ticks < (_opening is null ? Tuning.StandTicks : 1) || _stood.Shot is null && _opening is null && _followOf == current && _follow.Speed.Length() > 0.3f)
+            return found;
+        var lens = Tuning.Lens with { Margin = 1, Floor = 1 };
+        if (_stood.Shot is { } held && Holds(held))
+        {
+            (_turnBy, _carried) = (0, 0);
+            // The framing over the shoulder kept as the shot held has it, so walking on the view goes on from there without a step.
+            if (_behind is { } b && _framing is not null)
+            {
+                var t = Tuning;
+                _framing = (Shot.Wrap(held.Yaw - b.Behind), Math.Clamp(held.Pitch, Rad(t.Pitches.Min()), Rad(t.Pitches.Max())));
+                (_framingTo, _swing, _swung) = (null, null, 0);
+            }
+            else if (_ahead is { } a)
+            {
+                _ahead = (held.Yaw, a.Pitch, a.Distance);
+                (_swing, _swung) = (null, 0);
+            }
+            Kind += ", standing";
+            // Moved onto under the caps rather than ridden as a glide, whose springs' tail drifts on: the camera stops where it was
+            // coming to rest.
+            _standHeld = true;
+            return held;
+        }
+        // Held where the camera comes to rest, if that holds them, so it stops as soon as it can rather than gliding on; the glide begins
+        // again from the camera as it is.
+        // Standing as the turn began, it's the turn's opening shot that's held, which the camera is already on its way to.
+        var rest = _motion is { } m && _opening is null && _ahead is null && Headed(m) is var r
+            && Vector3.Distance(r.Eye, me) <= Vector3.Distance(found.Eye, me) + 1 ? r : found;
+        _stood = _stood with { Shot = Holds(rest) ? rest : found };
+        _standHeldOf = _stood.Shot!.Value is var kept ? _subjects.Take(2).Select(s => ShotFraming.Holds(kept, s with { Radius = 0 }, lens)).ToArray() : [];
+        _glided = false;
+        return _stood.Shot!.Value;
+
+        // Holds the character, and the target where the shot held it as it was taken.
+        bool Holds(Shot shot) => _subjects.Take(2).Select((s, i) => (s, i)).All(p => (p.i < _standHeldOf.Length && !_standHeldOf[p.i]) || ShotFraming.Holds(shot, p.s with { Radius = 0 }, lens));
+    }
+
+    /// <summary>Which of the character and the target the standing shot held as it was taken.</summary>
+    private bool[] _standHeldOf = [];
+
+    private Shot TurnShotFound(Combatant current, Shot originalShot)
     {
         var t = Tuning;
         var me = _scene.Centre(current);
@@ -1260,7 +1442,17 @@ public sealed class EnhancedCamera
         var screen = Tuning.Lens with { Margin = 1, Floor = 1 };
         // An AI walking: from near where its walk ends, turned after it, and once it's there, settling with the point that follows it
         // onto the walk's end for the rest of its action. Planned again if where it's going moves.
-        if (ai && _followOf == current && (to is not null || _walk is { } held && held.Who == current))
+        // A walk the shot shown already serves (the walker, where it goes and whom it goes for all in it) is played in that shot.
+        if (ai && to is not null && _walkServed != current && (_walk is not { } fresh || fresh.Who != current)
+            && _motion is { } shownNow && _finder!.Serves(Headed(shownNow), _subjects))
+        {
+            _walkServed = current;
+            var kept = Headed(shownNow);
+            _plan = (current, kept);
+            _planMissed = _subjects.Count(s => !ShotFraming.Holds(kept, s with { Radius = 0 }, screen));
+            _sinceDecide = 0;
+        }
+        if (ai && _walkServed != current && _followOf == current && (to is not null || _walk is { } held && held.Who == current))
         {
             if (to is { } end && (_walk is not { } w || w.Who != current || Flat(w.To - end) > 1))
                 _walk = PlanWalk(current, end);
@@ -1283,7 +1475,7 @@ public sealed class EnhancedCamera
         }
         _walk = null;
         // The player's character walking, the shot is carried with them by the point that follows them, as their turn's is.
-        if (to is not null && _followOf == current)
+        if (to is not null && _followOf == current && !ai)
         {
             _tracking = true;
             if (_plan is { } carried && carried.Who == current)
@@ -1291,7 +1483,8 @@ public sealed class EnhancedCamera
         }
         var kind = ai ? "an AI's turn, planned" : to is null ? "the player's action, planned" : "the player's action, following the walk";
         if (_plan is { } p && p.Who == current
-            && (_subjects.Count(s => !ShotFraming.Holds(p.Shot, s with { Radius = 0 }, screen)) <= _planMissed || ++_sinceDecide < Tuning.DecideEvery))
+            && (_subjects.Count(s => !ShotFraming.Holds(p.Shot, s with { Radius = 0 }, screen)) <= _planMissed || ++_sinceDecide < Tuning.DecideEvery
+                || _finder!.Serves(p.Shot, _subjects)))
         {
             Kind = kind;
             return p.Shot;
@@ -1305,8 +1498,16 @@ public sealed class EnhancedCamera
         if (_plan is null)
             _shown.Clear();
         _shown.AddRange(_subjects.Take(to is null ? 1 : 2));
-        if (_finder!.Planned([.. _subjects, .. _shown], _from, NextYaw(), _pairs) is not var (shot, _))
-            return originalShot;
+        if (Kept([.. _subjects, .. _shown]) is not { } shot)
+        {
+            if (_finder!.Planned([.. _subjects, .. _shown], _from, NextYaw(), _pairs) is not var (planned, _))
+                return originalShot;
+            shot = planned;
+        }
+        else
+        {
+            kind += ", the shot shown kept";
+        }
         _plan = (current, shot);
         _sinceDecide = 0;
         _planMissed = _subjects.Count(s => !ShotFraming.Holds(shot, s with { Radius = 0 }, screen));
