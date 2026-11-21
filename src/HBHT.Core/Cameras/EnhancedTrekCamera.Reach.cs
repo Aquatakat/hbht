@@ -1,4 +1,5 @@
 using System.Numerics;
+using HBHT.Core.Movement;
 using HBHT.Core.Physics;
 
 namespace HBHT.Core.Cameras;
@@ -147,7 +148,7 @@ public sealed partial class EnhancedTrekCamera
         _reachPoint = head + Arc(_arcAngle, _curve, MathF.Min(MathF.Min(_reach, free), round));
     }
 
-    /// <summary>How far along the arc from <paramref name="head"/> is open against walls alone, up to <paramref name="length"/>, less a margin.</summary>
+    /// <summary>How far along the arc from <paramref name="head"/> is open against what stops him walking, up to <paramref name="length"/>, less a margin.</summary>
     private float WallFree(CollisionWorld world, Vector3 head, float length)
     {
         if (length < 0.05f)
@@ -158,7 +159,7 @@ public sealed partial class EnhancedTrekCamera
         {
             var s = length * k / Chords;
             var at = head + Arc(_arcAngle, _curve, s);
-            if (SpherePhysics.SweepWalls(world, last, at, Tuning.Radius, 0.45f) is { } hit)
+            if (SpherePhysics.SweepBarriers(world, last, at, Tuning.Radius, ModernRules.Default.FloorUp, ModernRules.Default.PlainLevelUp) is { } hit)
                 return MathF.Max(0, length * (k - 1 + hit) / Chords - Tuning.Radius);
             last = at;
         }

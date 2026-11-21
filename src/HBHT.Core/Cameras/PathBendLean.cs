@@ -1,11 +1,12 @@
 using System.Numerics;
+using HBHT.Core.Movement;
 using HBHT.Core.Physics;
 
 namespace HBHT.Core.Cameras;
 
 /// <summary>
 /// The enhanced trek camera's lean toward the path's bend (docs/systems/cameras.md#the-enhanced-trek-camera-camera-enhanced):
-/// a fan of level sweeps ahead of his travel, against walls alone (<see cref="SpherePhysics.SweepWalls"/>), finds how far each
+/// a fan of level sweeps ahead of his travel, against what stops him walking (<see cref="SpherePhysics.SweepBarriers"/>), finds how far each
 /// way is open; the lean is toward their mean weighed by the square of how open each is, so it moves continuously, scaled by
 /// how blocked straight ahead is, so on an open field or a straight road it's nothing. Eased, and its speed capped. The stick
 /// being camera-relative, a player holding forward then follows the path.
@@ -53,7 +54,7 @@ public sealed class PathBendLean(EnhancedTrekCamera camera, Func<CollisionWorld>
         {
             var off = t.BendSpread * Degree * k / half;
             var way = new Vector3(MathF.Cos(heading + off), 0, MathF.Sin(heading + off));
-            var share = SpherePhysics.SweepWalls(world, player, player + way * t.BendReach, t.BendRadius, 0.45f) ?? 1;
+            var share = SpherePhysics.SweepBarriers(world, player, player + way * t.BendReach, t.BendRadius, ModernRules.Default.FloorUp, ModernRules.Default.PlainLevelUp) ?? 1;
             var open = share * t.BendReach;
             if (free is not null)
                 free[k + half] = open;

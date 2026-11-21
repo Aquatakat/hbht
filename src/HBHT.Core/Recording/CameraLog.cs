@@ -174,6 +174,8 @@ public sealed class CameraLog
         Vec(w, "heading", player.Heading);
         w.WriteNumber("request", player.Request);
         w.WriteBoolean("grounded", player.Grounded);
+        // The ground's surface under him (docs/formats/maps.md's surfaces; -1 over none).
+        w.WriteNumber("surface", SpherePhysics.GroundSurface(session.Zone.World, player.Sphere.Position) ?? -1);
         w.WriteEndObject();
     }
 

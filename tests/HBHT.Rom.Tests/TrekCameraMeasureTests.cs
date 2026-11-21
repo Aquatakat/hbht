@@ -50,6 +50,17 @@ public sealed class TrekCameraMeasureTests(Na10Import fixture, ITestOutputHelper
         Assert.True(enhanced.BendSpeed95 < 2);
     }
 
+    /// <summary>
+    /// Running at an invisible wall (C14's, round its pond: surface 2, see-through, which the camera's own sweeps pass), the
+    /// bend leans the view along it: it reads what stops him, not what stops the eye (the user's pointer of Nov 21, 2026).
+    /// </summary>
+    [Fact]
+    public void AnInvisibleWallAheadLeansTheBend()
+    {
+        var (_, enhanced) = Both("pond");
+        Assert.True(enhanced.BendPeak > 5);
+    }
+
     /// <summary>Up D08's slope the boom lowers a little, looking up it; and down it, in the open, it lowers too, looking out over it.</summary>
     [Fact]
     public void ThePitchFollowsTheSlope()

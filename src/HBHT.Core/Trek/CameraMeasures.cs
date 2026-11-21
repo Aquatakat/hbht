@@ -40,7 +40,10 @@ public sealed record MeasureWalk(string Name, int MapSet, string Chunk, Vector2 
             [new(2.8f, 23.9f), new(13, 23.6f), new(20, 19.6f), new(23.4f, 21), new(28.6f, 25.6f), new(45.8f, 38.5f)], MeasureSteer.Forward),
         new("d forward C15 north", 0, "C15", new(38, 10), new(1, 0),
             [new(38, 10), new(51, 13), new(57, 22), new(57, 26), new(39.5f, 38)], MeasureSteer.Forward),
-        new("open C14", 0, "C14", new(40, 53), new(1, 0), [new(40, 53), new(70, 53)], MeasureSteer.Route),
+        // Open ground, nothing to stop him within the bend's fan all the way; and a walk that looked as open until the bend
+        // read what stops him (SpherePhysics.SweepBarriers): six units on, an invisible wall round a pond ten units down.
+        new("open D08", 0, "D08", new(48, 92), new(1, 0), [new(48, 92), new(78, 92)], MeasureSteer.Route),
+        new("pond C14", 0, "C14", new(40, 53), new(1, 0), [new(40, 53), new(70, 53)], MeasureSteer.Route),
         new("up D08", 0, "D08", new(34, 66), new(1, 0), [new(34, 66), new(58, 66)], MeasureSteer.Route),
         new("down D08", 0, "D08", new(58, 66), new(-1, 0), [new(58, 66), new(34, 66)], MeasureSteer.Route),
         new("sneak E14", 0, "E14", new(38, 27), new(1, 0), [new(38, 27), new(64, 24)], MeasureSteer.Route, 2400, Sneak: true,

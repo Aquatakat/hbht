@@ -130,6 +130,21 @@ public static class SpherePhysics
         return best != float.MaxValue;
     }
 
+    /// <summary>The surface of the ground under <paramref name="at"/> (the topmost facing up by half or more, from 2 over it to 4 under), or null.</summary>
+    public static int? GroundSurface(CollisionWorld world, Vector3 at)
+    {
+        var from = at + new Vector3(0, 2, 0);
+        var delta = new Vector3(0, -6, 0);
+        var best = float.MaxValue;
+        int? surface = null;
+        foreach (var t in Near(world, from, delta, 0.05f))
+        {
+            if (t.Normal.Y >= 0.5f && SweepPlane(from, delta, 0.05f, t, out _, out var share) && share < best)
+                (best, surface) = (share, t.Surface);
+        }
+        return surface;
+    }
+
     /// <summary>
     /// The nearest triangle a sphere moving from <paramref name="from"/> to <paramref name="to"/> touches from either side, as
     /// the share of the way it moves first, or null. The collision's triangles are one-sided, so a wall met from behind is
@@ -175,6 +190,31 @@ public static class SpherePhysics
         foreach (var t in near)
         {
             if (t.Has(CollisionFlags.Passable) || t.Has(CollisionFlags.SeeThrough) || MathF.Abs(t.Normal.Y) >= maxUp)
+                continue;
+            var facing = Vector3.Dot(delta, t.Normal) <= 0 ? t : t with { Normal = -t.Normal };
+            if (SweepPlane(from, delta, radius, facing, out _, out var share) && share < best)
+                best = share;
+        }
+        return best == float.MaxValue ? null : best;
+    }
+
+    /// <summary>
+    /// <see cref="SweepEitherSide"/> over what stops him walking, whatever it lets through to look at: every triangle that
+    /// isn't ground to him, nor a ceiling as level: ground faces up by <paramref name="floorUp"/> or more, and plain collision
+    /// (surfaces 1 and 2) only by <paramref name="plainLevelUp"/> (the movement's <c>ModernRules.Ground</c>). So plain
+    /// collision short of nearly level, which bounds an open path with banks far shallower than a wall, and the invisible
+    /// walls (surface 2, see-through), which a sweep for the camera's sake passes. The enhanced trek camera asks it where
+    /// he can go: the path's bend and the reach.
+    /// </summary>
+    public static float? SweepBarriers(CollisionWorld world, Vector3 from, Vector3 to, float radius, float floorUp, float plainLevelUp)
+    {
+        var delta = to - from;
+        var best = float.MaxValue;
+        var near = _near ??= [];
+        world.Along(new Vector2(from.X, from.Z), new Vector2(to.X, to.Z), radius + 1, near);
+        foreach (var t in near)
+        {
+            if (t.Has(CollisionFlags.Passable) || MathF.Abs(t.Normal.Y) >= (t.Surface is 1 or 2 ? plainLevelUp : floorUp))
                 continue;
             var facing = Vector3.Dot(delta, t.Normal) <= 0 ? t : t with { Normal = -t.Normal };
             if (SweepPlane(from, delta, radius, facing, out _, out var share) && share < best)
