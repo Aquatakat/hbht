@@ -267,8 +267,8 @@ public sealed class CameraLog
             w.WriteNumber("yawOff", Round(e.YawOff));
             w.WriteNumber("urgency", Round(e.Urgency));
             w.WriteNumber("conviction", Round(e.Conviction));
-            w.WriteNumber("somewhere", Round(e.Somewhere));
-            w.WriteNumber("leash", Round(e.Leash));
+            w.WriteNumber("turnCap", Round(e.TurnCap));
+            w.WriteNumber("open", Round(e.Open));
             w.WriteNumber("pan", Round(e.Pan));
             w.WriteNumber("tilt", Round(e.Tilt));
             Vec(w, "travel", e.Travel);

@@ -7,7 +7,9 @@ namespace HBHT.Core.Cameras;
 /// what the use button would pick if it reached further (<see cref="Usable"/>, which trek answers with
 /// <c>MapObjectUse.Reach</c>'s own choice), and toward the nearest hunter (<see cref="Hunter"/>). Each weighs by how near it
 /// is, falling to nothing at its reach and close by, and by how far ahead it is, to nothing beside or behind him, so it never
-/// turns the camera round and nothing pops. Not while sneaking, which frames the hunter itself.
+/// turns the camera round and nothing pops; and only by how far outside the frame's middle it is
+/// (<see cref="TrekCameraTuning.NudgeFrame"/>): a thing the view shows already draws no turn (the user's note of Nov 21, 2026).
+/// Not while sneaking, which frames the hunter itself.
 /// </summary>
 public sealed class NudgeLean(EnhancedTrekCamera camera) : ITrekCameraLean
 {
@@ -41,10 +43,11 @@ public sealed class NudgeLean(EnhancedTrekCamera camera) : ITrekCameraLean
         var goal = 0f;
         if (!Sneaking())
         {
+            var look = (yaw + 180) * Degree;
             if (Usable(player, travel) is { } usable)
-                goal += Toward(player, travel, usable, t.NudgeReach, t);
+                goal += Toward(player, travel, usable, t.NudgeReach, t, look);
             if (Hunter(player) is { } hunter)
-                goal += t.HunterShare * Toward(player, travel, hunter, t.HunterReach, t);
+                goal += t.HunterShare * Toward(player, travel, hunter, t.HunterReach, t, look);
         }
         goal = Math.Clamp(goal, -t.NudgeBound, t.NudgeBound);
         var step = (goal - _lean) * (1 - MathF.Exp(-Tick / t.NudgeEase));
@@ -56,9 +59,11 @@ public sealed class NudgeLean(EnhancedTrekCamera camera) : ITrekCameraLean
     /// <summary>
     /// One nudge's lean, in degrees: its bearing off his travel, up to 60°, times its weight, which is whole to half
     /// <paramref name="reach"/> and falls smoothly to nothing at it, to nothing within a unit, and with the square of the
-    /// bearing's cosine to nothing beside and behind him; at most the nudges' bound.
+    /// bearing's cosine to nothing beside and behind him; at most the nudges' bound. With the view's own heading,
+    /// <paramref name="look"/> (radians), it's weighed as well by how far the thing is outside the frame: nothing within
+    /// <see cref="TrekCameraTuning.NudgeFrame"/> either side of the view's middle, whole from twice that.
     /// </summary>
-    public static float Toward(Vector3 player, Vector2 travel, Vector3 at, float reach, TrekCameraTuning t)
+    public static float Toward(Vector3 player, Vector2 travel, Vector3 at, float reach, TrekCameraTuning t, float? look = null)
     {
         var to = new Vector2(at.X - player.X, at.Z - player.Z);
         var distance = to.Length();
@@ -71,6 +76,12 @@ public sealed class NudgeLean(EnhancedTrekCamera camera) : ITrekCameraLean
         var far = 1 - Smooth((distance - reach / 2) / (reach / 2));
         var near = Smooth((distance - 1) / 1.5f);
         var weight = far * near * ahead;
+        if (look is { } heading)
+        {
+            var view = MathF.Atan2(to.Y, to.X) - heading;
+            view = MathF.Abs(MathF.Atan2(MathF.Sin(view), MathF.Cos(view))) / Degree;
+            weight *= Smooth((view - t.NudgeFrame) / MathF.Max(t.NudgeFrame, 1e-3f));
+        }
         return Math.Clamp(Math.Clamp(off / Degree, -60, 60) * weight, -t.NudgeBound, t.NudgeBound);
     }
 

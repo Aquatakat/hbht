@@ -5,8 +5,8 @@ namespace HBHT.Core.Cameras;
 
 /// <summary>
 /// One lean of the enhanced trek camera's look while it trails the player: the path's bend (slice 2) or a nudge toward
-/// what he'd use or a hunter (slice 3). Each is bounded, all together by <see cref="TrekCameraTuning.LeanBound"/>, and the
-/// look's pan they go into by <see cref="TrekCameraTuning.PanMost"/>.
+/// what he'd use or a hunter (slice 3). Each is bounded, all together by <see cref="TrekCameraTuning.LeanBound"/>. A lean
+/// moves the yaw's goal, and the view comes round to it (<see cref="TrekCameraTuning.LeanFollow"/>).
 /// </summary>
 public interface ITrekCameraLean
 {
@@ -14,8 +14,9 @@ public interface ITrekCameraLean
     float Bound { get; }
 
     /// <summary>
-    /// How far to lean the look this tick, in degrees, positive turning it from +X toward +Z (the way the boom's yaw turns),
-    /// for the player at <paramref name="player"/> travelling at <paramref name="travel"/> (X and Z, units a second).
+    /// How far to lean the yaw's goal this tick, in degrees, positive turning it from +X toward +Z (the way the boom's yaw turns),
+    /// for the player at <paramref name="player"/> travelling at <paramref name="travel"/> (X and Z, units a second), the boom's
+    /// yaw being <paramref name="yaw"/> degrees (the view looks back along it).
     /// </summary>
     float Lean(Vector3 player, Vector2 travel, float yaw);
 
@@ -31,19 +32,20 @@ public interface ITrekCameraLean
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Trailing.</b> While he travels faster than <see cref="TrekCameraTuning.MovingSpeed"/>, the yaw's goal is behind his
-/// travel, and the boom turns about him by his step across the view, the camera's place staying where it is (the leash); it
-/// comes round only as far as he's really going, and standing it rests. The look pans toward the way he goes and by the
-/// leans (<see cref="StepLook"/>). Turning the camera (R, the right stick, the mouse) moves the yaw and the pitch at once,
-/// and the automatic yaw and pitch wait <see cref="TrekCameraTuning.InputWait"/> after the last turn.
+/// <b>Trailing.</b> One rule turns the view (the user's notes of Nov 21, 2026): how fast it comes round behind the way he
+/// goes is a curve of how far off forward he's going (<see cref="Follow"/>), which, the stick being the camera's, is the
+/// stick's own angle. Within <see cref="TrekCameraTuning.TurnDead"/> it doesn't turn at all, so he runs a straight line and
+/// a weave or a blip of the stick doesn't move the view; it's gentle to 20° or so, decisive by 45°, and at its fastest
+/// (<see cref="TrekCameraTuning.TurnMost"/>) from <see cref="TrekCameraTuning.TurnFull"/> on, walking at the lens included.
+/// Only as far as he's really going (<see cref="Conviction"/>); standing, it comes round behind the way he faces. Turning
+/// the camera (R, the right stick, the mouse) moves the yaw and the pitch at once, and the automatic yaw and pitch wait
+/// <see cref="TrekCameraTuning.InputWait"/> after the last turn.
 /// </para>
 /// <para>
-/// <b>Room.</b> How far the yaw may turn a second goes from <see cref="TrekCameraTuning.OpenTurn"/> with room all round to
-/// <see cref="TrekCameraTuning.TightTurn"/> with none: the room is the shorter of the arm's free length and the mean of the
-/// free lengths to either side of the pivot, against the boom's length. Walking at the lens in a corridor, it swings behind
-/// him in about a second; outdoors it backs off and drifts round. A view he didn't choose (an arrival, an authored shot
-/// let go, a conversation's end) swings behind at the tight rate as he sets off, if it's more than
-/// <see cref="TrekCameraTuning.UnchosenSwing"/> off.
+/// <b>Turning.</b> While the boom turns, the look leads it (<see cref="StepLook"/>): into a bend, and with room ahead of
+/// him in a hard turn; and the boom draws out, to see round it. Going straight or standing he's in the middle.
+/// A view he didn't choose (an arrival, an authored shot let go, a conversation's end) swings behind at the tight rate as
+/// he sets off, if it's more than <see cref="TrekCameraTuning.UnchosenSwing"/> off.
 /// </para>
 /// <para>
 /// <b>The spring arm.</b> The arm is the boom's length, or the nearest wall's distance less the camera's sphere and a margin,
@@ -94,11 +96,8 @@ public sealed partial class EnhancedTrekCamera
     /// </summary>
     private Vector2 _run;
 
-    /// <summary>The leash's turn, radians a second, smoothed.</summary>
-    private float _leash;
-
-    /// <summary>The look's pan off the boom's own look, radians, and its tilt, degrees.</summary>
-    private float _pan, _panSpeed, _panGoal, _tilt;
+    /// <summary>The look's lead of the boom's turn, radians off the boom's own look, the boom's turn it follows (eased), and the look's tilt, degrees.</summary>
+    private float _pan, _turning, _tilt;
     private float _climb;
     private Vector3 _lastPlayer;
     private bool _placed;
@@ -144,14 +143,14 @@ public sealed partial class EnhancedTrekCamera
     /// <summary>How sure it is that he's going somewhere, 0 to 1: how far he has really gone lately (<see cref="TrekCameraTuning.RunFull"/>).</summary>
     public float Conviction { get; private set; }
 
-    /// <summary>How far the look is panned off the boom's own, in degrees, the way the yaw turns.</summary>
+    /// <summary>How far the look leads the boom's turn, in degrees off the boom's own, the way the yaw turns.</summary>
     public float Pan => _pan / Degree;
+
+    /// <summary>The fastest the yaw might have turned last tick, by the follow's curve and what scales it, degrees a second.</summary>
+    public float TurnCap { get; private set; }
 
     /// <summary>How far the look is tilted off the boom's own, in degrees, up positive.</summary>
     public float Tilt => _tilt;
-
-    /// <summary>The leash's turn of the boom, degrees a second.</summary>
-    public float Leash => _leash / Degree;
 
     /// <summary>How far the yaw was off its goal last tick, in degrees.</summary>
     public float YawOff { get; private set; }
@@ -377,6 +376,8 @@ public sealed partial class EnhancedTrekCamera
         var (length, pitch) = Place(interior);
         length += Sneak.Weight * t.SneakLength;
         pitch += Sneak.Weight * t.SneakPitch;
+        // Turning, it draws out, by how far the look leads the turn: to see round the bend.
+        length += MathF.Abs(_pan) / MathF.Max(t.LeadMost * Degree, 1e-3f) * t.LeadLength;
         var ease = 1 - MathF.Exp(-Tick / t.PlaceEase);
         _length += (length - _length) * ease;
         _basePitch += (pitch - _basePitch) * ease;
@@ -406,13 +407,10 @@ public sealed partial class EnhancedTrekCamera
         // How far into close quarters, eased: the room about him changes in steps as walls come and go.
         _shortened += (Shortened - _shortened) * (1 - MathF.Exp(-Tick / MathF.Max(t.CloseEase, 1e-3f)));
         var shortened = _shortened;
-        var pivot = _pivot;
         StepPivot(world, visible, player, shortened);
         Room = JudgeRoom(world, visible);
-        // What of the pivot's step is his own going: none of an arrival's glide, a push or a jitter.
-        var carried = new Vector2(_pivot.X - pivot.X, _pivot.Z - pivot.Z) * Smooth(_run.Length() / 0.3f);
-        StepYaw(world, visible, player, heading, auto, carried);
-        StepLook(player, auto);
+        StepYaw(world, visible, player, heading, auto);
+        StepLook(auto);
         // Close quarters part him from the lens by height, not by pitching down: the pitch is capped so a point
         // AheadSight ahead of him at head height stays inside the lens's top, and the lift does the rest.
         var sightCap = SightCap(player, heading);
@@ -428,7 +426,7 @@ public sealed partial class EnhancedTrekCamera
         Fit(world, visible, at: false);
         Write(camera);
         Last = new TrekCameraTick(_pivot, _yaw / Degree, _pitch, _arm, Cuts != cutsBefore, capped, shortened, _whisker, _leanNow, _lastE / Degree,
-            _swingingBehind, Pan, _tilt, Leash, Conviction);
+            _swingingBehind, Pan, _tilt, TurnCap, Conviction);
     }
 
     /// <summary>What it did last tick, for the rig to tell its movements apart.</summary>
@@ -540,40 +538,40 @@ public sealed partial class EnhancedTrekCamera
     }
 
     /// <summary>
-    /// The yaw toward behind his travel, with the leans, while he moves and the player isn't turning it; else it holds. A
-    /// view he didn't choose, far off behind him as he sets off, swings behind at the tight rate whatever the room.
+    /// How fast the view comes round, radians a second, for a goal <paramref name="off"/> radians off: nothing within
+    /// <see cref="TrekCameraTuning.TurnDead"/>, <see cref="TrekCameraTuning.TurnMost"/> from
+    /// <see cref="TrekCameraTuning.TurnFull"/>, and between them a curve that keeps shallow angles slow
+    /// (<see cref="TrekCameraTuning.TurnPower"/>).
     /// </summary>
-    private void StepYaw(CollisionWorld world, VisibleWorld? visible, Vector3 player, Vector2 heading, bool auto, Vector2 carried)
+    public float Follow(float off)
     {
         var t = Tuning;
-        // The leash: the camera's place stays where it is as he goes across the view, the boom turning about him by as much
-        // as his step across it, as a camera drawn after him on a line turns. So his going turns the view at once and by
-        // no more than he goes: a step aside is a few degrees, a run round a corner comes round with him, and as he stops
-        // it stops. Its speed is smoothed and no faster than the follow's.
-        var leash = 0f;
-        if (auto && t.Leash > 0 && carried != Vector2.Zero)
-        {
-            var reach = MathF.Max(_arm * MathF.Cos(_pitch * Degree), t.LeashArm);
-            leash = -(carried.X * -MathF.Sin(_yaw) + carried.Y * MathF.Cos(_yaw)) / reach * t.Leash / Tick;
-        }
-        var eased = (leash - _leash) * (1 - MathF.Exp(-Tick / MathF.Max(t.LeashEase, 1e-3f)));
-        _leash += Math.Clamp(eased, -t.TightTurnAccel * Degree * Tick, t.TightTurnAccel * Degree * Tick);
-        _leash = Math.Clamp(_leash, -t.OpenTurn * Degree, t.OpenTurn * Degree);
+        var x = Math.Clamp((MathF.Abs(off) / Degree - t.TurnDead) / MathF.Max(t.TurnFull - t.TurnDead, 1e-3f), 0, 1);
+        return t.TurnMost * MathF.Pow(x, MathF.Max(t.TurnPower, 0.1f)) * Degree;
+    }
+
+    /// <summary>
+    /// The yaw toward behind his travel, with the leans, while he moves and the player isn't turning it; standing, toward
+    /// behind the way he faces. A view he didn't choose, far off behind him as he sets off, swings behind at the tight rate
+    /// whatever the room.
+    /// </summary>
+    private void StepYaw(CollisionWorld world, VisibleWorld? visible, Vector3 player, Vector2 heading, bool auto)
+    {
+        var t = Tuning;
         var from = _yaw;
-        _yaw = Wrap(_yaw + _leash * Tick);
         // Standing, the goal stays where his travel last put it; it holds only where it hasn't been given one since the view
         // was last set (an arrival, his turn).
         var goal = auto && _restGoal is { } rest ? rest : _yaw;
         _stood = _travel.Length() > t.MovingSpeed || !auto ? 0 : _stood + Tick;
-        // Standing a moment with the camera in front of him, it comes round behind the way he faces, which is what he is
-        // looking at whatever his last steps were: the short way round, gently, and only where that way has room to pass.
+        // Standing a moment, it comes round behind the way he faces, which is what he is looking at whatever his last steps
+        // were (a step toward a chest in a corner, and he's shown the corner): by the follow's own curve, gently, and only
+        // where the way round has room to pass.
         if (_restGoal is not null && _stood > t.StandWait && heading.LengthSquared() > 1e-8f)
         {
             var behind = MathF.Atan2(-heading.Y, -heading.X);
             if (!_settling)
             {
                 _settling = true;
-                // Only from in front of him, where what he faces is out of the view: a view beside or behind him shows it.
                 var round = Wrap(behind - _yaw);
                 _settleRoom = MathF.Abs(round) > t.StandFrom * Degree
                     && LeastAlong(world, visible, round >= 0 ? 1 : -1, MathF.Abs(round)) >= t.FadeFrom + 0.3f;
@@ -585,6 +583,7 @@ public sealed partial class EnhancedTrekCamera
         {
             _settling = false;
         }
+        var lean = 0f;
         if (auto && _travel.Length() > t.MovingSpeed)
         {
             // Behind the way he goes. Not on into his turn by how fast he's turning: the stick being the camera's, a view
@@ -592,14 +591,19 @@ public sealed partial class EnhancedTrekCamera
             var way = _way.LengthSquared() > 1e-6f ? _way : _travel;
             goal = MathF.Atan2(-way.Y, -way.X);
             _restGoal = goal;
+            // The leans: the path's bend and the nudges move the goal.
+            foreach (var l in Leans)
+                lean += Math.Clamp(l.Lean(player, _travel, Yaw), -l.Bound, l.Bound);
+            lean = Math.Clamp(lean, -t.LeanBound, t.LeanBound) * (1 - Sneak.Weight);
         }
+        _leanNow = lean;
         // Behind him only where behind has room: whiskers about the goal push it, smoothly, toward the nearer open side.
         var aimed = auto && (_travel.Length() > t.MovingSpeed || _restGoal is not null);
         var ideal = goal;
         // Walking, where the boom behind his travel is cut and a yaw within the wedge either side keeps it: there instead.
         var striding = Math.Clamp((_travel.Length() - t.MovingSpeed) / MathF.Max(t.MovingSpeed, 1e-3f), 0, 1);
         var wedge = StepWedge(world, visible, ideal, striding, auto && !_swingingBehind && Sneak.Weight <= 0 && _turn is not (1 or -1));
-        goal += (StepWhiskers(world, visible, ideal, aimed) + wedge) * Degree;
+        goal += (StepWhiskers(world, visible, ideal, aimed) + wedge + lean) * Degree;
         WedgeOff = MathF.Abs(Wrap(_yaw - ideal)) / Degree;
         // Sneaking past a hunter: toward his far side from it, as quickly as its weight allows.
         var sneak = auto ? Sneak.Weight : 0;
@@ -669,19 +673,24 @@ public sealed partial class EnhancedTrekCamera
         {
             _swingSide = 0;
         }
-        // How tight it turns: by the room it lacks, and only as far as it has far round to go (from 20° to 90° off), so
-        // trailing him round a bend stays calm and only walking at the lens swings; an unchosen view's swing, whatever the room.
+        // The swing's quicker settle where it lacks room and has far to go; an unchosen view's swing, whatever the room.
         var tight = (1 - Room) * Math.Clamp((MathF.Abs(e) / Degree - 20) / 70, 0, 1);
-        if (_swingingBehind)
-            tight = MathF.Max(tight, Math.Clamp((MathF.Abs(e) / Degree - 10) / 30, 0, 1));
-        // One smoothed approach, critically damped, its rate and its change capped: the follow's slow settle, and the swing's
-        // quicker one, blended by how tight it is.
-        // Walking it follows at FollowTime; as he stops it eases over to the slower SettleTime, a long tail onto its goal.
+        var swing = _swingingBehind ? Math.Clamp((MathF.Abs(e) / Degree - 10) / 30, 0, 1) : 0;
+        tight = MathF.Max(tight, swing);
+        // One smoothed approach, critically damped, its rate and its change capped. Walking it follows at FollowTime; as he
+        // stops it eases over to the slower SettleTime, a long tail onto its goal.
         var walking = Math.Clamp((_travel.Length() - t.MovingSpeed) / MathF.Max(t.MovingSpeed, 1e-3f), 0, 1);
         var follow = Lerp(SettleRate(t.SettleTime), SettleRate(t.FollowTime), walking);
         var rate = Lerp(follow, SettleRate(t.SwingTime), tight);
-        var most = (t.OpenTurn + (t.TightTurn - t.OpenTurn) * tight) * Degree;
-        var accel = (t.OpenTurnAccel + (t.TightTurnAccel - t.OpenTurnAccel) * tight) * Degree;
+        // How fast it may turn: the follow's curve of how far off it is, which with the stick the camera's is how far off
+        // forward he's holding it. A few degrees turn it not at all; a wide angle, at its fastest, and quickly.
+        var keen = Smooth((MathF.Abs(e) / Degree - 10) / 50);
+        var most = MathF.Max(Follow(e), swing * t.TightTurn * Degree);
+        // A lean is answered as it is, eased already: by the curve alone a small one would turn the view hardly at all,
+        // and a walker holding forward ran into the trees at a bend.
+        if (lean * e > 0)
+            most = MathF.Max(most, t.LeanFollow * MathF.Abs(lean) * Degree);
+        var accel = Lerp(Lerp(t.OpenTurnAccel, t.TurnAccel, keen), t.TightTurnAccel, tight) * Degree;
         rate = MathF.Max(rate, sneak * SettleRate(t.SneakTime));
         most = MathF.Max(most, sneak * t.SneakTurn * Degree);
         accel = MathF.Max(accel, sneak * t.SneakTurnAccel * Degree);
@@ -691,39 +700,19 @@ public sealed partial class EnhancedTrekCamera
         rate = Lerp(rate, MathF.Max(rate, SettleRate(t.UrgentTime)), Urgency);
         most = Lerp(most, MathF.Max(most, t.UrgentTurn * Degree), Urgency);
         accel = Lerp(accel, MathF.Max(accel, t.UrgentTurnAccel * Degree), Urgency);
-        // It comes round behind him only as far as he's really going: a step on the spot or a jitter against a wall turns
-        // it hardly at all, and as he stops it slows to rest where it is, within a second, rather than finishing a swing
-        // he's no longer making. Standing with no room behind, the whiskers' push still moves it.
+        // It comes round behind him only as far as he's really going: a jitter against a wall turns it hardly at all, and
+        // as he stops it slows. Standing with no room behind, the whiskers' push still moves it.
         var going = MathF.Max(Conviction, Math.Clamp(MathF.Abs(_whisker) / 20, 0, 1));
         if (_settling && _settleRoom)
         {
             going = MathF.Max(going, Smooth((_stood - t.StandWait) / 0.5f));
             most = MathF.Min(most, t.StandTurn * Degree);
         }
-        // Walking at the lens, it swings round behind him only where he's going somewhere: with a wall a few units on, he's
-        // there before a swing would be round, and the swing through a small room's walls is all he'd see. It stays, he
-        // comes to it, and his going across it turns it as the leash does.
-        // The way ahead is measured once, as he turns to walk at it; once he has gone further than it was open (he turned
-        // along the wall, or the way bends as a winding stair does) he is going somewhere after all.
-        var moving = auto && _travel.Length() > t.MovingSpeed && t.SwingAheadFull > 0;
-        if (!moving || MathF.Abs(e) < 90 * Degree)
-        {
-            _lensFree = null;
-        }
-        else if (_lensFree is null && MathF.Abs(e) > 120 * Degree)
-        {
-            _lensFree = AheadFree(world, new Vector3(_pivot.X, _headY, _pivot.Z), _way.LengthSquared() > 1e-6f ? _way : _travel);
-            _lensGone = 0;
-        }
-        _lensGone += _way.Length() * Tick;
-        _somewhere = _lensFree is not { } open ? 1
-            : MathF.Max(Smooth((open - t.SwingAheadNone) / MathF.Max(t.SwingAheadFull - t.SwingAheadNone, 1e-3f)), Smooth(_lensGone - open - 0.5f));
-        going *= Lerp(1, _somewhere, Smooth((MathF.Abs(e) / Degree - 110) / 40));
-        // And with the leash no faster than the swing: what the leash turns it by that way comes off the approach's rate.
-        most = MathF.Max(most - MathF.Max(0, _leash * MathF.Sign(e)), 0);
         most = MathF.Max(most * going, sneak * t.SneakTurn * Degree);
-        // The cap comes down no faster than the turn may slow, so a rule that takes hold at once never stops the view dead.
-        most = MathF.Max(most, MathF.Abs(_yawSpeed) - accel * Tick);
+        // The cap comes down no faster than the turn may slow, so a rule that takes hold at once never stops the view dead;
+        // but quickly, so the view stops with the stick: the stick being the camera's, a view that coasts on carries him round.
+        most = MathF.Max(most, MathF.Abs(_yawSpeed) - MathF.Max(accel, t.TurnBrake * Degree) * Tick);
+        TurnCap = most / Degree;
         // A planned turn waits for the arm: no faster than lets it tuck in, at its moderate rate, before the narrowest part.
         // The cap itself eases, at the turn's own change of speed, so the yaw's speed never drops at once.
         var cap = float.MaxValue;
@@ -747,32 +736,21 @@ public sealed partial class EnhancedTrekCamera
         _turned = Wrap(_yaw - from);
     }
 
-    /// <summary>How far the boom's yaw turned this tick, the leash and the approach together, radians.</summary>
+    /// <summary>How far the boom's yaw turned this tick, radians.</summary>
     private float _turned;
 
     /// <summary>How long he has stood, seconds, and whether the view is settling behind the way he faces, with room to.</summary>
     private float _stood;
     private bool _settling, _settleRoom;
 
-    /// <summary>Whether the way he goes has room ahead to be going somewhere, 0 to 1 (<see cref="TrekCameraTuning.SwingAheadNone"/>).</summary>
-    private float _somewhere = 1;
-
-    /// <summary>How far the way ahead was open as he turned to walk at the lens, and how far he has gone since; null when he isn't.</summary>
-    private float? _lensFree;
-    private float _lensGone;
-
-    /// <summary>How far the way along <paramref name="way"/> is open at head height, against walls alone, up to <see cref="TrekCameraTuning.SwingAheadFull"/>.</summary>
-    private float AheadFree(CollisionWorld world, Vector3 head, Vector2 way)
+    /// <summary>How far the way along <paramref name="way"/> is open at head height, against walls alone, up to <paramref name="reach"/>.</summary>
+    private float AheadFree(CollisionWorld world, Vector3 head, Vector2 way, float reach)
     {
-        var reach = Tuning.SwingAheadFull;
         if (way.LengthSquared() < 1e-8f)
             return reach;
         way = Vector2.Normalize(way);
         return (SpherePhysics.SweepWalls(world, head, head + new Vector3(way.X, 0, way.Y) * reach, Tuning.Radius, 0.45f) ?? 1) * reach;
     }
-
-    /// <summary>The same, for the rig.</summary>
-    public float Somewhere => _somewhere;
 
     /// <summary>
     /// How far round from <paramref name="goal"/> the room asks the goal to go, in degrees, eased in time
@@ -1425,7 +1403,7 @@ public sealed partial class EnhancedTrekCamera
     /// <summary>The look back on the boom's own, and what he was doing forgotten: an arrival, a view taken up from elsewhere.</summary>
     private void ResetLook()
     {
-        (_pan, _panSpeed, _panGoal, _tilt, _leash, _climb) = (0, 0, 0, 0, 0, 0);
+        (_pan, _turning, _tilt, _climb, _open) = (0, 0, 0, 0, 1);
         (_way, _run) = (Vector2.Zero, Vector2.Zero);
         Conviction = 0;
     }
@@ -1433,41 +1411,22 @@ public sealed partial class EnhancedTrekCamera
     private float _lastY;
 
     /// <summary>
-    /// The look, apart from the camera's place: panned off the boom's own look toward the way he goes, by a share of how far
-    /// the boom still has to come round behind him, and by the leans (the path's bend, the nudges), all within
-    /// <see cref="TrekCameraTuning.PanMost"/> so he stays well inside the frame. So the view turns to where
-    /// he's going at once while the camera's place comes round calmly, and a lean never moves the camera toward a wall. As he
-    /// stands it rests where it got to; the player's own turn of the camera takes it back to the boom's.
+    /// The look leads the boom's turn: panned off the boom's own by <see cref="TrekCameraTuning.LeadTime"/> of how fast the
+    /// boom is turning, within <see cref="TrekCameraTuning.LeadMost"/>, while he walks. So through a bend the view looks into
+    /// it, in a hard turn he sits off the middle with room ahead of him, and going straight or standing he's in the middle.
+    /// Eased slowly, and its own speed capped, so a weave doesn't move it. The player's own turn of the camera takes it back.
     /// </summary>
-    private void StepLook(Vector3 player, bool auto)
+    private void StepLook(bool auto)
     {
         var t = Tuning;
-        if (!auto)
-        {
-            _panGoal = 0;
-            _leanNow = 0;
-        }
-        else if (_travel.Length() > t.MovingSpeed)
-        {
-            float lean = 0;
-            foreach (var l in Leans)
-                lean += Math.Clamp(l.Lean(player, _travel, Yaw), -l.Bound, l.Bound);
-            lean = Math.Clamp(lean, -t.LeanBound, t.LeanBound);
-            _leanNow = lean;
-            var way = _way.LengthSquared() > 1e-6f ? _way : _travel;
-            var off = Wrap(MathF.Atan2(way.Y, way.X) - (_yaw + MathF.PI));
-            // Walking at the lens there's no way round to look: the share fades from a quarter turn off to nothing at 150°.
-            var across = 1 - Smooth((MathF.Abs(off) / Degree - 90) / 60);
-            var want = t.PanShare * off * across * Conviction * (1 - Sneak.Weight) + lean * Degree;
-            _panGoal = Math.Clamp(want, -t.PanMost * Degree, t.PanMost * Degree);
-        }
-        // The view turns no faster than the follow, the boom's turn and the pan together: the pan gives way.
-        var before = _pan;
-        Approach(ref _pan, ref _panSpeed, _panGoal, SettleRate(t.PanTime), t.PanTurn * Degree, t.PanAccel * Degree);
-        var cap = t.OpenTurn * Degree * Tick;
-        var step = Math.Clamp(_pan - before, MathF.Min(0, -cap - _turned), MathF.Max(0, cap - _turned));
-        _pan = before + step;
-        _panSpeed = step / Tick;
+        var walking = Math.Clamp((_travel.Length() - t.MovingSpeed) / MathF.Max(t.MovingSpeed, 1e-3f), 0, 1);
+        _turning += (_turned / Tick - _turning) * (1 - MathF.Exp(-Tick / MathF.Max(t.LeadEase, 1e-3f)));
+        var goal = auto ? Math.Clamp(t.LeadTime * _turning, -t.LeadMost * Degree, t.LeadMost * Degree) * walking * (1 - Sneak.Weight) : 0;
+        var most = t.LeadTurn * Degree * Tick;
+        var step = Math.Clamp((goal - _pan) * (1 - MathF.Exp(-Tick / MathF.Max(t.LeadEase / 2, 1e-3f))), -most, most);
+        // The view turns no faster than the follow, the boom's turn and the lead together: the lead gives way.
+        var cap = t.TurnMost * Degree * Tick;
+        _pan += Math.Clamp(step, MathF.Min(0, -cap - _turned), MathF.Max(0, cap - _turned));
     }
 
     private void Write(FollowCamera camera)
@@ -1539,4 +1498,4 @@ public readonly record struct TrekArrival(TrekArrivalKind Kind, float Off, float
 /// how far the yaw was off its goal, and whether an unchosen view's swing was under way.
 /// </summary>
 public readonly record struct TrekCameraTick(Vector3 Pivot, float Yaw, float Pitch, float Arm, bool Cut, bool SightCapped, float Shortened,
-    float Whisker, float Lean, float Off, bool Swinging, float Pan = 0, float Tilt = 0, float Leash = 0, float Conviction = 0);
+    float Whisker, float Lean, float Off, bool Swinging, float Pan = 0, float Tilt = 0, float TurnCap = 0, float Conviction = 0);

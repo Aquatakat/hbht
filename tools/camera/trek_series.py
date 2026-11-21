@@ -33,5 +33,5 @@ for t in range(a, b, step):
         if pl:
             pc = pl['cam']; plk = math.degrees(math.atan2(pc['aim'][2] - pc['eye'][2], pc['aim'][0] - pc['eye'][0]))
             rate = wrap(lk - plk) * 10
-        line += f'{lk:5.0f} {rate:5.0f} {e.get("arm", 0):4.1f} {e.get("pan", 0):4.0f} {e.get("tilt", 0):4.0f} {e.get("leash", 0):4.0f} {e.get("conviction", 0):3.1f} {e.get("somewhere", 1):3.1f} {e.get("last", {}).get("lean", 0):4.0f} | '
+        line += f'{lk:5.0f} {rate:5.0f} {e.get("arm", 0):4.1f} {e.get("pan", 0):4.0f} {e.get("tilt", 0):4.0f} {e.get("turnCap", e.get("leash", 0)):4.0f} {e.get("conviction", 0):3.1f} {e.get("open", e.get("somewhere", 1)):3.1f} {e.get("last", {}).get("lean", 0):4.0f} | '
     print(line)

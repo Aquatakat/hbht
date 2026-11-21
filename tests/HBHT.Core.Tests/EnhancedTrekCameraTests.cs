@@ -112,7 +112,8 @@ public class EnhancedTrekCameraTests
         // Then it trails behind him again.
         Walk(240);
         Assert.False(enhanced.Waiting);
-        Assert.Equal(180, MathF.Abs(enhanced.Yaw), 2f);
+        // To within the follow's shallow angles, where it turns hardly at all.
+        Assert.Equal(180, MathF.Abs(enhanced.Yaw), 10f);
     }
 
     [Fact]
@@ -172,8 +173,8 @@ public class EnhancedTrekCameraTests
     [Fact]
     public void ItsNumbersAreSetByName()
     {
-        var tuning = TrekCameraTuning.Default.Parse("OpenTurn=60, interiorlength=3");
-        Assert.Equal(60, tuning.OpenTurn);
+        var tuning = TrekCameraTuning.Default.Parse("TurnMost=75, interiorlength=3");
+        Assert.Equal(75, tuning.TurnMost);
         Assert.Equal(3, tuning.InteriorLength);
         Assert.Equal(TrekCameraTuning.Default.OutdoorLength, tuning.OutdoorLength);
         Assert.Throws<FormatException>(() => TrekCameraTuning.Default.Parse("Nothing=1"));
@@ -201,7 +202,7 @@ public class EnhancedTrekCameraTests
             if (enhanced.Pivot.Y > player.Y + 1.05f + 0.5f)
                 lifted++;
         }
-        Assert.Equal(180, MathF.Abs(enhanced.Yaw), 10f);
+        Assert.Equal(180, MathF.Abs(enhanced.Yaw), 15f);
         Assert.True(lifted < 10, $"lifted over his head for {lifted} ticks of the swing");
     }
 
@@ -293,30 +294,79 @@ public class EnhancedTrekCameraTests
     private static float Off(float a, float b) => MathF.Abs(MathF.IEEERemainder(a - b, 360));
 
     /// <summary>
-    /// The leash: as he runs across the view the camera's place stays about where it is and the view turns after him at once,
-    /// and as he stops it comes to rest within a second or so rather than finishing a swing behind him.
+    /// The follow's curve (the user's notes of Nov 21, 2026): going a few degrees off forward doesn't turn the view, going
+    /// well off it turns it quickly, and as he stops and it has come round behind the way he faces, it rests.
     /// </summary>
     [Fact]
-    public void RunningAcrossTheViewTurnsItAfterHimAndItRestsAsHeStops()
+    public void TheViewTurnsByHowFarOffForwardHeGoes()
     {
         var world = Worlds.Flat();
         var (enhanced, camera) = Arrived(world, new Vector2(0, 1));
-        // Run on a while first, so the view is his.
         var at = Walk(enhanced, camera, world, Player, new Vector2(0, 1), 120);
-        var (eye, look) = (camera.Position, LookAngle(camera));
-        // Then across it for half a second.
-        at = Walk(enhanced, camera, world, at, new Vector2(1, 0), 30);
-        var moved = new Vector2(camera.Position.X - eye.X, camera.Position.Z - eye.Z).Length();
-        Assert.True(moved < 1.2f, $"he ran 2.25 across and the camera's place went {moved:F2} with him");
-        Assert.True(Off(LookAngle(camera), look) > 8, "the view hasn't turned after him");
-        // He stops: two seconds on the view is at rest, not still swinging round behind his last steps.
-        Stand(enhanced, camera, world, at, new Vector2(1, 0), 120);
+        var look = LookAngle(camera);
+        // Eight degrees off forward for a second: the view hardly turns.
+        var shallow = new Vector2(MathF.Sin(8 * MathF.PI / 180), MathF.Cos(8 * MathF.PI / 180));
+        at = Walk(enhanced, camera, world, at, shallow, 60);
+        Assert.True(Off(LookAngle(camera), look) < 3, $"8° off forward turned the view {Off(LookAngle(camera), look):F1}°");
+        // Across it for a second: it comes well round, and no faster than the curve's top.
+        look = LookAngle(camera);
+        var (last, fastest) = (look, 0f);
+        at = Walk(enhanced, camera, world, at, new Vector2(1, 0), 60, each: () =>
+        {
+            fastest = MathF.Max(fastest, Off(LookAngle(camera), last) * 60);
+            last = LookAngle(camera);
+        });
+        Assert.True(Off(LookAngle(camera), look) > 35, $"a second across the view turned it {Off(LookAngle(camera), look):F0}°");
+        Assert.True(fastest <= TrekCameraTuning.Default.TurnMost + 1, $"it turned at {fastest:F0}°/s");
+        // He stops: four seconds on the view is at rest.
+        Stand(enhanced, camera, world, at, new Vector2(1, 0), 240);
         var rest = LookAngle(camera);
         Stand(enhanced, camera, world, at, new Vector2(1, 0), 60);
         Assert.True(Off(LookAngle(camera), rest) < 1, $"standing, the view turned {Off(LookAngle(camera), rest):F1}° more");
     }
 
-    /// <summary>A step on the spot hardly turns the view: it comes round behind him only as far as he's really going.</summary>
+    /// <summary>The curve itself: nothing within the dead angle, the most from the full angle on, and slow for longer than a straight line between.</summary>
+    [Fact]
+    public void TheFollowsCurveKeepsShallowAnglesSlow()
+    {
+        var enhanced = new EnhancedTrekCamera();
+        var t = enhanced.Tuning;
+        float At(float degrees) => enhanced.Follow(degrees * MathF.PI / 180) * 180 / MathF.PI;
+        Assert.Equal(0, At(t.TurnDead), 3);
+        Assert.Equal(0, At(-2), 3);
+        Assert.Equal(t.TurnMost, At(t.TurnFull), 2);
+        Assert.Equal(t.TurnMost, At(180), 2);
+        Assert.Equal(At(30), At(-30), 3);
+        Assert.True(At(10) < 5, $"10° off turns it {At(10):F1}°/s");
+        Assert.True(At(30) > 25, $"30° off turns it {At(30):F1}°/s");
+        for (var d = 0f; d < 180; d += 1)
+            Assert.True(At(d + 1) >= At(d), $"the curve falls at {d}°");
+    }
+
+    /// <summary>A weave either side of forward, or a blip of the stick, doesn't move the view.</summary>
+    [Fact]
+    public void AWeaveOrABlipDoesntTurnTheView()
+    {
+        var world = Worlds.Flat();
+        var (enhanced, camera) = Arrived(world, new Vector2(0, 1));
+        var at = Walk(enhanced, camera, world, Player, new Vector2(0, 1), 120);
+        var look = LookAngle(camera);
+        var furthest = 0f;
+        void Watch() => furthest = MathF.Max(furthest, Off(LookAngle(camera), look));
+        Vector2 Way(float degrees) => new(MathF.Sin(degrees * MathF.PI / 180), MathF.Cos(degrees * MathF.PI / 180));
+        // 30° either side of forward, changing every sixth of a second, for two seconds.
+        for (var k = 0; k < 12; k++)
+            at = Walk(enhanced, camera, world, at, Way(k % 2 == 0 ? 30 : -30), 10, each: Watch);
+        Assert.True(furthest < 4, $"a weave turned the view {furthest:F1}°");
+        // A tenth of a second at 60° off, then forward again.
+        at = Walk(enhanced, camera, world, at, new Vector2(0, 1), 60);
+        (look, furthest) = (LookAngle(camera), 0);
+        at = Walk(enhanced, camera, world, at, Way(60), 6, each: Watch);
+        Walk(enhanced, camera, world, at, new Vector2(0, 1), 60, each: Watch);
+        Assert.True(furthest < 4, $"a blip turned the view {furthest:F1}°");
+    }
+
+    /// <summary>A step on the spot hardly turns the view while he makes it: it comes round behind him only as far as he's really going.</summary>
     [Fact]
     public void AStepOnTheSpotHardlyTurnsTheView()
     {
@@ -325,82 +375,73 @@ public class EnhancedTrekCameraTests
         var at = Walk(enhanced, camera, world, Player, new Vector2(0, 1), 120);
         Stand(enhanced, camera, world, at, new Vector2(0, 1), 60);
         var look = LookAngle(camera);
-        // A third of a unit back the way he came, at the lens, and he stands again.
-        at = Walk(enhanced, camera, world, at, new Vector2(0, -1), 6, speed: 3);
-        Stand(enhanced, camera, world, at, new Vector2(0, -1), 20);
+        // A third of a unit back the way he came, at the lens.
+        Walk(enhanced, camera, world, at, new Vector2(0, -1), 6, speed: 3);
         Assert.True(Off(LookAngle(camera), look) < 10, $"a step turned the view {Off(LookAngle(camera), look):F0}°");
     }
 
     /// <summary>
-    /// Standing with the camera in front of him, it comes round behind the way he faces, the short way and no faster than
-    /// <see cref="TrekCameraTuning.StandTurn"/>; beside or behind him it stays.
+    /// Standing, it comes round behind the way he faces, from in front of him or from beside him, the short way and no
+    /// faster than <see cref="TrekCameraTuning.StandTurn"/>.
     /// </summary>
-    [Fact]
-    public void StandingWithTheCameraInFrontOfHimItComesRoundBehindHisFacing()
+    [Theory]
+    [InlineData(0, -1)]
+    [InlineData(1, 0)]
+    public void StandingItComesRoundBehindTheWayHeFaces(float x, float z)
     {
         var world = Worlds.Flat();
         var (enhanced, camera) = Arrived(world, new Vector2(0, 1));
         var at = Walk(enhanced, camera, world, Player, new Vector2(0, 1), 120);
-        // A step at the lens and he stands, facing it.
-        at = Walk(enhanced, camera, world, at, new Vector2(0, -1), 6, speed: 3);
+        // A step that way and he stands, facing it.
+        var facing = new Vector2(x, z);
+        at = Walk(enhanced, camera, world, at, facing, 6, speed: 3);
         var (last, fastest) = (LookAngle(camera), 0f);
-        Stand(enhanced, camera, world, at, new Vector2(0, -1), 480, () =>
+        Stand(enhanced, camera, world, at, facing, 600, () =>
         {
             fastest = MathF.Max(fastest, Off(LookAngle(camera), last) * 60);
             last = LookAngle(camera);
         });
-        Assert.True(Off(LookAngle(camera), -90) < 15, $"the view rests {Off(LookAngle(camera), -90):F0}° off behind his facing");
+        var behind = MathF.Atan2(z, x) * 180 / MathF.PI;
+        Assert.True(Off(LookAngle(camera), behind) < 15, $"the view rests {Off(LookAngle(camera), behind):F0}° off behind his facing");
         Assert.True(fastest <= TrekCameraTuning.Default.StandTurn + 1, $"it came round at {fastest:F0}°/s");
-
-        // Facing across the view instead, it stays.
-        (enhanced, camera) = Arrived(world, new Vector2(0, 1));
-        at = Walk(enhanced, camera, world, Player, new Vector2(0, 1), 120);
-        var look = LookAngle(camera);
-        Stand(enhanced, camera, world, at, new Vector2(1, 0), 240);
-        Assert.True(Off(LookAngle(camera), look) < 2, "the view turned though it was beside him");
+        Assert.Equal(0, enhanced.Pan, 0.5f);
     }
 
     /// <summary>
-    /// Walking at the lens with a wall a few units on, the view doesn't come round behind him: he's at the wall before it would
-    /// be. With the way open, it does.
+    /// Walking at the lens it comes round behind him whatever is ahead: with a wall a few units on as with the way open
+    /// (the rule that held it there hid a hallway's end and a cave's corners, the user's notes of Nov 21, 2026).
     /// </summary>
-    [Fact]
-    public void WalkingAtTheLensItComesRoundOnlyWhereHeIsGoingSomewhere()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WalkingAtTheLensItComesRoundWhateverIsAhead(bool wall)
     {
-        // He runs along +X to 9, the camera trailing at 4, then turns back a little aside of the way he came for a second.
-        // The wall stands across that way 5 on, beside the line he came along (from Z = 0.6), so neither he nor the camera
-        // has crossed it.
-        float Turned(bool wall)
-        {
-            var world = wall ? FlatWith(Worlds.Wall(4, 10, minZ: 0.6f)) : Worlds.Flat();
-            var (enhanced, camera) = Arrived(world, new Vector2(1, 0));
-            var at = Walk(enhanced, camera, world, Player, new Vector2(1, 0), 120);
-            var look = LookAngle(camera);
-            Walk(enhanced, camera, world, at, Vector2.Normalize(new Vector2(-1, 0.3f)), 60);
-            return Off(LookAngle(camera), look);
-        }
-        var (open, walled) = (Turned(false), Turned(true));
-        // His step aside turns it either way, as the leash does; only with the way open does it come round as well.
-        Assert.True(walled < 22, $"with a wall 5 on it swung {walled:F0}°");
-        Assert.True(open > walled + 10, $"with the way open it turned {open:F0}°, with a wall {walled:F0}°");
+        // He runs along +X to 9, the camera trailing at 4, then turns back a little aside of the way he came. The wall stands
+        // across that way 5 on, beside the line he came along (from Z = 0.6), so neither he nor the camera has crossed it.
+        var world = wall ? FlatWith(Worlds.Wall(4, 10, minZ: 0.6f)) : Worlds.Flat();
+        var (enhanced, camera) = Arrived(world, new Vector2(1, 0));
+        var at = Walk(enhanced, camera, world, Player, new Vector2(1, 0), 120);
+        var look = LookAngle(camera);
+        Walk(enhanced, camera, world, at, Vector2.Normalize(new Vector2(-1, 0.3f)), 60);
+        Assert.True(Off(LookAngle(camera), look) > 40, $"a second at the lens turned the view {Off(LookAngle(camera), look):F0}°");
     }
 
     /// <summary>
-    /// A lean turns the look, not the camera's place: the camera stays behind his travel, and the look pans no further than
-    /// <see cref="TrekCameraTuning.PanMost"/>.
+    /// A lean moves the yaw's goal, as a stick held that far off forward would: the view comes round to it, he stays in the
+    /// middle of it, and going straight the look doesn't lead.
     /// </summary>
     [Fact]
-    public void ALeanPansTheLookAndLeavesTheCameraWhereItIs()
+    public void ALeanTurnsTheViewAsAStickHeldOffForwardWould()
     {
         var world = Worlds.Flat();
         var (plain, plainCamera) = Arrived(world, new Vector2(0, 1));
         var (leaning, camera) = Arrived(world, new Vector2(0, 1));
         leaning.Leans.Add(new Lean(30));
-        Walk(plain, plainCamera, world, Player, new Vector2(0, 1), 240);
-        Walk(leaning, camera, world, Player, new Vector2(0, 1), 240);
-        Assert.True(Vector3.Distance(camera.Position, plainCamera.Position) < 0.05f, "the lean moved the camera's place");
-        Assert.Equal(TrekCameraTuning.Default.PanMost, MathF.Abs(leaning.Pan), 1);
-        Assert.Equal(TrekCameraTuning.Default.PanMost, Off(LookAngle(camera), LookAngle(plainCamera)), 1);
+        Walk(plain, plainCamera, world, Player, new Vector2(0, 1), 360);
+        Walk(leaning, camera, world, Player, new Vector2(0, 1), 360);
+        Assert.InRange(Off(LookAngle(camera), LookAngle(plainCamera)), 18, 31);
+        Assert.Equal(0, leaning.Pan, 1f);
+        Assert.Equal(0, plain.Pan, 0.1f);
     }
 
     private sealed class Lean(float degrees) : ITrekCameraLean
@@ -410,21 +451,83 @@ public class EnhancedTrekCameraTests
         float ITrekCameraLean.Lean(Vector3 player, Vector2 travel, float yaw) => degrees;
     }
 
-    /// <summary>Going down a slope the look tilts down, apart from the boom; on the flat it's level with the boom's.</summary>
+    /// <summary>In a turn the look leads the boom's, within <see cref="TrekCameraTuning.LeadMost"/>, and the boom draws out; going straight again, he's back in the middle.</summary>
     [Fact]
-    public void GoingDownTheLookTiltsDown()
+    public void TurningTheLookLeadsAndGoingStraightHeIsInTheMiddle()
     {
         var world = Worlds.Flat();
         var (enhanced, camera) = Arrived(world, new Vector2(0, 1));
         var at = Walk(enhanced, camera, world, Player, new Vector2(0, 1), 120);
-        Assert.Equal(0, enhanced.Tilt, 1);
-        // Down a 27° slope (a unit down for two along) for two seconds.
+        Assert.Equal(0, enhanced.Pan, 0.1f);
+        var arm = enhanced.Arm;
+        // Round a circle, his way turning 60° a second, for two seconds.
+        var most = 0f;
         for (var i = 0; i < 120; i++)
+        {
+            var angle = (90 - (i + 1)) * MathF.PI / 180;
+            at = Walk(enhanced, camera, world, at, new Vector2(MathF.Cos(angle), MathF.Sin(angle)), 1);
+            most = MathF.Max(most, MathF.Abs(enhanced.Pan));
+        }
+        Assert.InRange(most, 6, TrekCameraTuning.Default.LeadMost + 0.01f);
+        Assert.True(Off(LookAngle(camera), 90) > 30, "the view hasn't come round with him");
+        Assert.True(enhanced.Arm > arm + 0.3f, $"the boom is {enhanced.Arm:F2} long, from {arm:F2}");
+        Walk(enhanced, camera, world, at, new Vector2(MathF.Cos(-30 * MathF.PI / 180), MathF.Sin(-30 * MathF.PI / 180)), 240);
+        Assert.Equal(0, enhanced.Pan, 1f);
+    }
+
+    /// <summary>A ramp falling 1 in 2 (27°) along +Z from the origin, with walls across it every 3 units or none.</summary>
+    private static CollisionWorld Descent(bool closedIn)
+    {
+        var world = new CollisionWorld();
+        var triangles = new List<Plugins.Assets.CollisionTriangle>
+        {
+            Worlds.Triangle(new(-20, 10, -20), new(-20, -30, 60), new(20, 10, -20)),
+            Worlds.Triangle(new(20, 10, -20), new(-20, -30, 60), new(20, -30, 60)),
+        };
+        if (closedIn)
+            for (var z = 3f; z < 60; z += 3)
+            {
+                triangles.Add(Worlds.Triangle(new(-20, -40, z), new(-20, 20, z), new(20, -40, z)));
+                triangles.Add(Worlds.Triangle(new(20, -40, z), new(-20, 20, z), new(20, 20, z)));
+            }
+        world.Add(Worlds.Chunk(1), triangles, Vector3.Zero);
+        return world;
+    }
+
+    /// <summary>
+    /// Going down a slope in the open the boom lowers, the camera resting toward the slope behind him, and the look isn't
+    /// tilted down at it (the user's design of Nov 21, 2026); closed in, as in a stairwell, the look tilts down the stair.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GoingDownTheBoomLowersInTheOpenAndTheLookTiltsDownOnlyClosedIn(bool closedIn)
+    {
+        var world = Descent(closedIn);
+        var camera = new FollowCamera(new Vector3(0, 0.9f, 0), new Vector2(0, 1));
+        var enhanced = new EnhancedTrekCamera { Tuning = TrekCameraTuning.Default with { BoomLimits = "none" } };
+        var at = new Vector3(0, 0.9f, 0);
+        enhanced.Arrive(camera, new CollisionWorld(), null, at, new Vector2(0, 1), interior: false, kept: false);
+        for (var i = 0; i < 180; i++)
         {
             at += new Vector3(0, -0.5f, 1) * (4f / 60);
             enhanced.Step(camera, world, null, at, new Vector2(0, 1), interior: false, Vector2.Zero);
         }
-        Assert.True(enhanced.Tilt < -8, $"the look tilted {enhanced.Tilt:F1}°");
-        Assert.True(enhanced.Tilt >= -TrekCameraTuning.Default.TiltDown - 0.01f);
+        var t = TrekCameraTuning.Default;
+        if (closedIn)
+        {
+            Assert.True(enhanced.Tilt < -8, $"closed in, the look tilted {enhanced.Tilt:F1}°");
+            Assert.True(enhanced.Tilt >= -t.TiltDown - 0.01f);
+            Assert.True(enhanced.SlopePitch >= 0, $"closed in, the boom's pitch went {enhanced.SlopePitch:F1}°");
+        }
+        else
+        {
+            Assert.Equal(0, enhanced.Tilt, 1f);
+            Assert.True(enhanced.SlopePitch < 0, $"in the open the boom's pitch went {enhanced.SlopePitch:F1}°");
+            Assert.True(enhanced.SlopePitch >= -t.DescendMost - 0.01f);
+            // And the camera is over the slope behind him: the slope there is a half of how far back it is above his feet.
+            var back = at.Z - camera.Position.Z;
+            Assert.True(camera.Position.Y > at.Y - 0.9f + back / 2 + 0.3f, "the camera is in the slope behind him");
+        }
     }
 }

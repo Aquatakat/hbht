@@ -223,12 +223,12 @@ public class TrekCameraLeanTests
         }
         // Uphill it looks up a little: the pitch's goal lowered, by half the slope but no more than the bound.
         Assert.Equal(-Tuning.SlopeBound, enhanced.SlopePitch, 0.5f);
-        // Downhill, down.
+        // Downhill in the open the boom lowers too, the camera resting toward the slope behind him, by a share of the slope.
         for (var i = 0; i < 240; i++)
         {
             player -= new Vector3(0.05f, 0.0125f, 0);
             enhanced.Step(camera, world, null, player, -Vector2.UnitX, interior: false, Vector2.Zero);
         }
-        Assert.Equal(Tuning.SlopeBound, enhanced.SlopePitch, 0.5f);
+        Assert.InRange(enhanced.SlopePitch, -Tuning.DescendMost, -3);
     }
 }

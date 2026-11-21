@@ -13,7 +13,7 @@ public sealed class ConversationEndCameraTests(Na10Import fixture, ITestOutputHe
 {
     /// <summary>
     /// Over a sample of talkers across the map sets, Port Saiid's piers among them: after the end the view turns, all told,
-    /// under 230° (the half turn of walking straight off, and a little) and turns back at most once. On a pier a camera object that moves only its aim, left by the last shot a unit over
+    /// under 270° (the half turn of walking straight off, and what his way turns as he slides along a wall) and turns back at most twice. On a pier a camera object that moves only its aim, left by the last shot a unit over
     /// his shoulder, spun the view more than a full turn round him as he walked off.
     /// </summary>
     [Fact]
@@ -34,8 +34,9 @@ public sealed class ConversationEndCameraTests(Na10Import fixture, ITestOutputHe
             output.WriteLine(r.ToString());
         Assert.True(results.Count >= 25, $"only {results.Count} talks traced");
         // Walking straight off from a view behind him, the swing is a half turn from the start, and he can bump his way a
-        // little further round; a turn back the other way follows a camera object or his travel along a wall, and the look's
-        // pan easing home as the boom comes round can be one more small one (map set 6's C07 #4: two, 59° of its 161° back).
-        Assert.All(results, r => Assert.True(r.TotalTurn < 230 && r.Reversals <= 2 && r.TotalTurn - MathF.Abs(r.NetTurn) < 100, r.ToString()));
+        // little further round; a turn back the other way follows a camera object or his travel along a wall. The follow at
+        // its 90°/s gets all of that turn done within the 3 s traced (map set 10's D01 #2: 256°, the half turn and 76° more
+        // as he slides along a wall); a spin is a full turn and more.
+        Assert.All(results, r => Assert.True(r.TotalTurn < 270 && r.Reversals <= 2 && r.TotalTurn - MathF.Abs(r.NetTurn) < 100, r.ToString()));
     }
 }

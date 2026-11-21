@@ -31,10 +31,10 @@ public sealed class TrekCameraMeasureTests(Na10Import fixture, ITestOutputHelper
         Assert.True(original.Progress < 0.6f * original.PathLength);
         Assert.True(original.Pressed > 0.2f);
         Assert.True(enhanced.Progress > 0.9f * enhanced.PathLength);
-        // Nothing may steer a forward-holder off C15's path: 47.0 of 50.4 with the look panned by the bend's lean (49.5 with
-        // the lean on the boom's yaw; his route through the trees isn't quite the path's, and he's never pressed).
+        // Nothing may steer a forward-holder off C15's path: all 50.4 of it with the lean on the boom's yaw (47.0 with the
+        // look panned by it instead).
         if (walk == "c forward")
-            Assert.True(enhanced.Progress >= 46.5f, $"{enhanced.Progress:F1} of {enhanced.PathLength:F1}");
+            Assert.True(enhanced.Progress >= 49.4f, $"{enhanced.Progress:F1} of {enhanced.PathLength:F1}");
         Assert.True(enhanced.Pressed < 0.05f);
         Assert.True(enhanced.BendPeak <= TrekCameraTuning.Default.BendBound + 1e-3f);
     }
@@ -48,7 +48,7 @@ public sealed class TrekCameraMeasureTests(Na10Import fixture, ITestOutputHelper
         Assert.True(enhanced.BendSpeed95 < 2);
     }
 
-    /// <summary>Up D08's slope it looks up a little, and down it, down.</summary>
+    /// <summary>Up D08's slope the boom lowers a little, looking up it; and down it, in the open, it lowers too, looking out over it.</summary>
     [Fact]
     public void ThePitchFollowsTheSlope()
     {
@@ -57,7 +57,7 @@ public sealed class TrekCameraMeasureTests(Na10Import fixture, ITestOutputHelper
         Assert.InRange(up.SlopePitch, -TrekCameraTuning.Default.SlopeBound, -3);
         var (_, down) = Both("down");
         Assert.True(down.Slope < -6);
-        Assert.InRange(down.SlopePitch, 2, TrekCameraTuning.Default.SlopeBound);
+        Assert.InRange(down.SlopePitch, -TrekCameraTuning.Default.DescendMost, -2);
     }
 
     /// <summary>Sneaking past E14's encounter, the hunter is in the frame beyond him most of the way, where it seldom is under the original's.</summary>

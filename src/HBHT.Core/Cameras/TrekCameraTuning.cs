@@ -32,8 +32,7 @@ namespace HBHT.Core.Cameras;
 /// <param name="SightMargin">How far inside the lens's top edge the way ahead is kept.</param>
 /// <param name="FadeFrom">How near the camera may come to his head with his model whole.</param>
 /// <param name="FadeGone">How near, with his model gone.</param>
-/// <param name="OpenTurn">The fastest the yaw trails him with room all round.</param>
-/// <param name="OpenTurnAccel">How fast that turn may change.</param>
+/// <param name="OpenTurnAccel">How fast the follow's turn may change at a shallow angle.</param>
 /// <param name="TightTurn">The swing's peak rate: the fastest it swings round, an unchosen view behind him or with no room to back off into.</param>
 /// <param name="TightTurnAccel">How fast that turn may change: the swing's ease in.</param>
 /// <param name="SettleTime">The follow's settle: how long its smoothed approach takes to go 90% of the way from rest (half in about a third of it, at rest to half a degree in about twice it).</param>
@@ -108,25 +107,33 @@ namespace HBHT.Core.Cameras;
 /// <param name="TurnSlowest">The slowest a planned turn is held to while it waits for the arm, degrees a second.</param>
 /// <param name="TurnPlansSwing">Whether an unchosen view's swing behind him, once he turns back during it, is planned as a large turn too (its way round kept).</param>
 /// <param name="SneakSwitch">The share of the held hunter's distance another must be within to be framed instead.</param>
-/// <param name="Leash">The share of his step across the view the boom turns about him by, the camera's place staying where it is: 1 a camera drawn after him on a line, 0 one carried rigidly with him.</param>
-/// <param name="LeashArm">The shortest arm the leash turns by: with the arm drawn in, a step would turn it too far.</param>
-/// <param name="LeashEase">How long the leash's turn takes to ease most of the way (63%) to a new speed.</param>
 /// <param name="WayEase">How long the way he goes, which the yaw's goal is behind and the look leads toward, takes to ease most of the way to his travel.</param>
 /// <param name="RunMemory">How long his steps count toward how far he has really gone lately.</param>
 /// <param name="RunFull">How far he must have gone lately for the yaw to come round behind him at its full rate; a step on the spot hardly turns it.</param>
-/// <param name="PanShare">The share of how far the boom still has to come round behind him that the look pans by at once.</param>
-/// <param name="PanMost">The most the look pans off the boom's own, the leans among it: he stays this far inside the lens's 36° half-width.</param>
-/// <param name="PanTime">How long the pan takes to go 90% of the way.</param>
-/// <param name="PanTurn">The fastest the pan turns.</param>
-/// <param name="PanAccel">How fast that may change.</param>
-/// <param name="TiltShare">The share of the slope he's on that the look tilts by, apart from the boom.</param>
+/// <param name="TiltShare">The share of the slope he's on that the look tilts by, apart from the boom: up going uphill, and down only where the way ahead is closed in (a stairwell).</param>
 /// <param name="TiltDown">The most it tilts down, going downhill.</param>
 /// <param name="TiltUp">The most it tilts up, going uphill.</param>
 /// <param name="TiltEase">How long the tilt, and the climb it reads, take to ease most of the way.</param>
-/// <param name="SwingAheadNone">How far the way ahead of him may be open, walking at the lens, for the yaw not to come round behind him at all: he's at the wall before it would be.</param>
-/// <param name="SwingAheadFull">How far open for it to come round at its full rate; 0 turns the rule off.</param>
+/// <param name="TurnDead">How far off forward he may go (the angle between his way and the view) with the view not turning after him at all.</param>
+/// <param name="TurnFull">How far off forward for the view to turn at its fastest.</param>
+/// <param name="TurnMost">The fastest the view comes round behind the way he goes.</param>
+/// <param name="TurnAccel">How fast the follow's turn may change at a wide angle; at a shallow one, OpenTurnAccel.</param>
+/// <param name="TurnBrake">How fast the follow's turn may slow: much faster than it quickens, so the view stops with the stick and doesn't carry him on round.</param>
+/// <param name="TurnPower">The curve between: 1 a straight line from TurnDead to TurnFull, more keeping shallow angles slow for longer.</param>
+/// <param name="LeanFollow">How fast the view comes round to a lean, a second's share of it: the leans are eased already, and the follow's curve would leave a small one unanswered.</param>
+/// <param name="LeadTime">The look leads the boom's turn by this many seconds of it: into a bend, and lead room ahead of him in a hard turn. 0 turns it off.</param>
+/// <param name="LeadMost">The most the look leads, degrees off the boom's own.</param>
+/// <param name="LeadEase">How long the lead takes to ease most of the way, so weaving doesn't move it.</param>
+/// <param name="LeadTurn">The fastest the lead changes.</param>
+/// <param name="LeadLength">How much longer the boom is at the lead's most: it draws out as he turns.</param>
+/// <param name="DescendShare">The share of a slope he's going down that the boom's pitch is lowered by, where the way ahead is open: the camera rests lower toward the slope behind him and looks out over it.</param>
+/// <param name="DescendMost">The most it's lowered.</param>
+/// <param name="GroundClear">How far over the ground behind him a lowered boom keeps the camera.</param>
+/// <param name="TiltNear">How far the way ahead may be open for a descent to tilt the look down wholly (a stairwell).</param>
+/// <param name="TiltFar">How far open for it not to tilt down at all, and the boom to lower wholly instead.</param>
+/// <param name="NudgeFrame">How far off the middle of the view a thing may be with no nudge toward it: it's in the frame already. The nudge is whole from twice as far.</param>
 /// <param name="StandWait">How long he must stand before the view settles behind the way he faces.</param>
-/// <param name="StandFrom">How far round from behind the way he faces the camera must be for it to settle there as he stands: in front of him.</param>
+/// <param name="StandFrom">How far round from behind the way he faces the camera must be for it to settle there as he stands: nearer, the view shows what he faces already.</param>
 /// <param name="StandTurn">The fastest it turns settling there.</param>
 public sealed record TrekCameraTuning(
     float OutdoorLength = 5,
@@ -155,12 +162,11 @@ public sealed record TrekCameraTuning(
     float SightMargin = 4,
     float FadeFrom = 1.2f,
     float FadeGone = 0.5f,
-    float OpenTurn = 60,
     float OpenTurnAccel = 90,
     float TightTurn = 90,
     float TightTurnAccel = 240,
     float SettleTime = 2.3f,
-    float FollowTime = 1.5f,
+    float FollowTime = 0.8f,
     float SneakTime = 1,
     float SwingTime = 1.6f,
     float UrgentTurn = 150,
@@ -231,31 +237,39 @@ public sealed record TrekCameraTuning(
     float TurnArmTime = 0.6f,
     float TurnSlowest = 40,
     bool TurnPlansSwing = false,
-    float Leash = 0.85f,
-    float LeashArm = 2,
-    float LeashEase = 0.3f,
-    float WayEase = 0.15f,
+    float WayEase = 0.22f,
     float RunMemory = 0.7f,
-    float RunFull = 1.5f,
-    float PanShare = 0.4f,
-    float PanMost = 18,
-    float PanTime = 0.7f,
-    float PanTurn = 60,
-    float PanAccel = 150,
+    float RunFull = 0.8f,
     float TiltShare = 0.5f,
     float TiltDown = 14,
     float TiltUp = 8,
     float TiltEase = 0.4f,
-    float SwingAheadNone = 6,
-    float SwingAheadFull = 10,
-    float StandWait = 0.4f,
-    float StandFrom = 100,
-    float StandTurn = 45)
+    float TurnDead = 4,
+    float TurnFull = 45,
+    float TurnMost = 90,
+    float TurnAccel = 150,
+    float TurnBrake = 360,
+    float TurnPower = 1.8f,
+    float LeanFollow = 1.5f,
+    float LeadTime = 0.4f,
+    float LeadMost = 14,
+    float LeadEase = 0.5f,
+    float LeadTurn = 20,
+    float LeadLength = 1.5f,
+    float DescendShare = 0.4f,
+    float DescendMost = 8,
+    float GroundClear = 0.6f,
+    float TiltNear = 4,
+    float TiltFar = 10,
+    float NudgeFrame = 20,
+    float StandWait = 0.3f,
+    float StandFrom = 25,
+    float StandTurn = 60)
 {
     public static TrekCameraTuning Default { get; } = new();
 
     /// <summary>
-    /// These numbers with some set by name, <c>Name=value</c> joined by commas, as <c>--trek-camera enhanced,OpenTurn=60</c> gives
+    /// These numbers with some set by name, <c>Name=value</c> joined by commas, as <c>--trek-camera enhanced,TurnMost=90</c> gives
     /// them: any member of the record, found by reflection, so a new member needs no change here.
     /// </summary>
     public TrekCameraTuning Parse(string settings)
