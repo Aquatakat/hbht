@@ -30,12 +30,18 @@ public sealed partial class PlaythroughHost
     /// where the header says with the settings it played by. The pause menu lists saves from <paramref name="savesFolder"/>, a copy, as a
     /// save made in the replay writes there.
     /// </summary>
-    public static PlaythroughHost ReplayTape(GameState game, TapeHeader header, string? savesFolder)
+    /// <param name="retune">What's made of the tape's settings before they're played by (<see cref="TapeRetune"/>).</param>
+    /// <param name="samePath">Trek's stick turned by the tape's camera's look (<see cref="TapeSamePath"/>).</param>
+    public static PlaythroughHost ReplayTape(GameState game, TapeHeader header, string? savesFolder,
+        Func<SessionSettings, SessionSettings>? retune = null, bool samePath = false)
     {
-        var host = new PlaythroughHost(game.Plugins, new PlaythroughOptions(header.Playing, SavesFolder: savesFolder))
+        var playing = retune?.Invoke(header.Playing) ?? header.Playing;
+        var host = new PlaythroughHost(game.Plugins, new PlaythroughOptions(playing, SavesFolder: savesFolder))
         {
             Battles = TapedBattles.Instance,
-            _tape = new TapeState(header.Playing),
+            _tape = new TapeState(playing),
+            TapeRetune = retune,
+            TapeSamePath = samePath,
         };
         host.StartSession(game, header.Start.For(game.Plugins), opening: false);
         return host;
@@ -150,7 +156,29 @@ public sealed partial class PlaythroughHost
             float.Parse(parts[2], CultureInfo.InvariantCulture));
     }
 
-    private SessionSettings TapeSettings(TapeTick tick) => _tape!.Settings = tick.Settings ?? _tape.Settings;
+    private SessionSettings TapeSettings(TapeTick tick)
+    {
+        var tape = _tape!;
+        if (tick.Settings is { } changed)
+            tape.Settings = TapeRetune?.Invoke(changed) ?? changed;
+        // The same path under another camera: trek's stick is turned by the look the player steered by, the camera drawn after the tick
+        // as played, which is the one trek's step turned it by.
+        if (TapeSamePath)
+        {
+            var look = new Vector2(tick.Check.Aim.X - tick.Check.Eye.X, tick.Check.Aim.Z - tick.Check.Eye.Z);
+            Session.Trek.SteerBy = tick.Check.Mode == GameMode.Trek && look.LengthSquared() > 1e-8f ? Vector2.Normalize(look) : null;
+        }
+        return tape.Settings;
+    }
+
+    /// <summary>
+    /// Replaying, trek's stick is turned by the look the tape's camera had rather than the replay's own, so under a camera changed since
+    /// (or other numbers, <see cref="TapeRetune"/>) he walks the path he walked as played, and the cameras can be compared over it.
+    /// </summary>
+    public bool TapeSamePath { get; set; }
+
+    /// <summary>Replaying, what's made of the tape's settings before they're played by: another camera's numbers, to compare.</summary>
+    public Func<SessionSettings, SessionSettings>? TapeRetune { get; set; }
 
     /// <summary>The tick's reads, one a call, in order; past the last, the last again.</summary>
     private Func<PlayerInput> TapeRead(TapeTick tick) => () =>

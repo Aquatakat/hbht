@@ -1,3 +1,4 @@
+using System.Numerics;
 using HBHT.Core.Playthrough;
 using HBHT.Plugins;
 using HBHT.Plugins.Saves;
@@ -9,8 +10,10 @@ namespace HBHT.Core.Recording;
 /// the tape's check and the replay's, and how many ticks were off and by how much at most. A replay that never parts played what the
 /// player saw, to the bit.
 /// </summary>
+/// <param name="SamePath">The replay was of the same path under another camera, where only the player is held to the tape.</param>
+/// <param name="PlayerOff">The furthest the player was from the tape's, any tick.</param>
 public sealed record TapeReplayResult(int Segment, long Played, long OnTape, long? PartedAt, TapeCheck? Expected, TapeCheck? Actual,
-    long TicksOff, float MostOff, HostEnd End, IReadOnlyList<string> Problems)
+    long TicksOff, float MostOff, HostEnd End, IReadOnlyList<string> Problems, bool SamePath = false, float PlayerOff = 0)
 {
     public bool Matched => PartedAt is null;
 
@@ -19,8 +22,11 @@ public sealed record TapeReplayResult(int Segment, long Played, long OnTape, lon
         var head = $"segment {Segment}: {Played} of {OnTape} ticks played";
         if (End != HostEnd.None)
             head += $", ended ({End})";
-        head += PartedAt is { } at ? $"; parted at tick {at}: tape {Expected}, replay {Actual}; {TicksOff} ticks off, by {MostOff} at most"
-            : "; matched the tape throughout";
+        if (SamePath)
+            head += PlayerOff > 0 ? $"; the same path, but the player was off the tape's by {PlayerOff} at most" : "; the player walked the tape's path throughout";
+        else
+            head += PartedAt is { } at ? $"; parted at tick {at}: tape {Expected}, replay {Actual}; {TicksOff} ticks off, by {MostOff} at most"
+                : "; matched the tape throughout";
         return Problems.Count == 0 ? head : head + "\n  " + string.Join("\n  ", Problems.Take(20))
             + (Problems.Count > 20 ? $"\n  … and {Problems.Count - 20} more" : "");
     }
@@ -37,8 +43,13 @@ public static class TapeReplay
     /// <param name="log">Where to write the camera log, if anywhere.</param>
     /// <param name="logEvery">Ticks between its lines: 1 for every tick.</param>
     /// <param name="visit">Called after each tick with the host, for a measure of one's own.</param>
+    /// <param name="retune">What's made of the tape's settings before they're played by: another camera's numbers, to compare.</param>
+    /// <param name="samePath">
+    /// Trek's stick turned by the look the tape's camera had, so under another camera he walks the path he walked: then only the player
+    /// is checked against the tape, the camera being what's compared.
+    /// </param>
     public static TapeReplayResult Run(PluginSet plugins, string tapePath, TextWriter? log = null, int logEvery = 1,
-        Action<PlaythroughHost, TapeTick>? visit = null)
+        Action<PlaythroughHost, TapeTick>? visit = null, Func<SessionSettings, SessionSettings>? retune = null, bool samePath = false)
     {
         var (header, ticks) = SessionTape.Read(tapePath);
         var folder = Path.GetDirectoryName(Path.GetFullPath(tapePath))!;
@@ -47,7 +58,8 @@ public static class TapeReplay
         var saves = CopySaves(header.SavesFolder);
         try
         {
-            var host = PlaythroughHost.ReplayTape(game, header, saves);
+            var host = PlaythroughHost.ReplayTape(game, header, saves, retune, samePath);
+            var playerOff = 0f;
             var camera = new CameraLog();
             if (log is not null)
                 host.TapeNoted += (tick, e) => log.WriteLine($"{{\"note\":{{\"t\":{tick},\"text\":{System.Text.Json.JsonSerializer.Serialize(e.Text)}}}}}");
@@ -64,6 +76,7 @@ public static class TapeReplay
                     continue;
                 played++;
                 var check = TapeCheck.Of(host.Session);
+                playerOff = MathF.Max(playerOff, Vector3.Distance(check.Player, tick.Check.Player));
                 var distance = check.Distance(tick.Check);
                 if (check.Mode != tick.Check.Mode || distance > 0)
                 {
@@ -77,7 +90,8 @@ public static class TapeReplay
                     log.WriteLine(camera.Write(host.Session, header.Segment, tick.Tick));
                 visit?.Invoke(host, tick);
             }
-            return new TapeReplayResult(header.Segment, played, onTape, partedAt, expected, actual, off, most, host.End, [.. host.TapeProblems]);
+            return new TapeReplayResult(header.Segment, played, onTape, partedAt, expected, actual, off, most, host.End, [.. host.TapeProblems],
+                samePath, playerOff);
         }
         finally
         {

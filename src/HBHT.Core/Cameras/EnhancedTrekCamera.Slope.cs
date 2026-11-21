@@ -13,8 +13,19 @@ public sealed partial class EnhancedTrekCamera
     {
         var t = Tuning;
         var goal = 0f;
-        if (_travel.Length() > t.MovingSpeed && GroundSlope(world, player, Vector2.Normalize(_travel), t.SlopeAhead) is { } slope)
+        if (_travel.Length() > t.MovingSpeed)
+        {
+            // The slope he's on, by how he climbs as he goes, with the ground ahead's where a probe finds it: on a winding
+            // stair the point ahead of his travel is often off the stair, and the probe alone found nothing.
+            var slope = MathF.Atan2(_climb, MathF.Max(_travel.Length(), 0.5f)) / Degree;
+            if (GroundSlope(world, player, Vector2.Normalize(_travel), t.SlopeAhead) is { } ahead && MathF.Abs(ahead - slope) < 25)
+                slope = (slope + ahead) / 2;
             goal = Math.Clamp(-t.SlopeShare * slope, -t.SlopeBound, t.SlopeBound);
+            // The look tilts with it, apart from the boom: down the stairs he's going down, up a little going up. Standing,
+            // it rests where it got to.
+            var tilt = Math.Clamp(t.TiltShare * slope, -t.TiltDown, t.TiltUp) * Conviction;
+            _tilt += (tilt - _tilt) * (1 - MathF.Exp(-Tick / MathF.Max(t.TiltEase, 1e-3f)));
+        }
         _slope += (goal - _slope) * (1 - MathF.Exp(-Tick / t.SlopeEase));
     }
 

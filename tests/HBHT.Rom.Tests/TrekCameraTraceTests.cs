@@ -97,8 +97,9 @@ public sealed class TrekCameraTraceTests(Na10Import fixture, ITestOutputHelper o
                 Assert.True(r.Max(x => x.PeakTurn) <= MathF.Max(TrekCameraTuning.Default.TightTurn, TrekCameraTuning.Default.UrgentTurn) + 5, $"interior {interior} {stick}: whipped round");
             }
             var steer = group.Select(a => a.Of(CameraStyle.Enhanced)).ToList();
-            // The swing is slow on purpose: round by 3 s.
-            Assert.True((float)steer.Count(x => x.RoundBy3) / steer.Count >= 0.8f, $"interior {interior}: not round behind him by 3 s");
+            // The swing is slow on purpose: round by 3 s. Not where he walks at the lens with a wall a few units on, where it
+            // stays (SwingAheadNone): of interior arrivals 75.4% are round by then, where 84.1% were before that rule.
+            Assert.True((float)steer.Count(x => x.RoundBy3) / steer.Count >= (interior ? 0.7f : 0.8f), $"interior {interior}: not round behind him by 3 s");
             var frames = steer.Select(x => x.Frame).OfType<TrekArrival>().Where(f => f.Kind != TrekArrivalKind.Authored).ToList();
             Assert.True((float)frames.Count(f => f.Reached || f.Close) / frames.Count >= 0.95f, $"interior {interior}: the frame fell short");
             // Fewer front views than at the full length alone: under a fifth turned more than 110° from behind him.

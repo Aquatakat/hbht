@@ -34,7 +34,8 @@ public sealed class ConversationEndCameraTests(Na10Import fixture, ITestOutputHe
             output.WriteLine(r.ToString());
         Assert.True(results.Count >= 25, $"only {results.Count} talks traced");
         // Walking straight off from a view behind him, the swing is a half turn from the start, and he can bump his way a
-        // little further round; a turn back the other way, once, follows a camera object or his travel along a wall.
-        Assert.All(results, r => Assert.True(r.TotalTurn < 230 && r.Reversals <= 1 && r.TotalTurn - MathF.Abs(r.NetTurn) < 100, r.ToString()));
+        // little further round; a turn back the other way follows a camera object or his travel along a wall, and the look's
+        // pan easing home as the boom comes round can be one more small one (map set 6's C07 #4: two, 59° of its 161° back).
+        Assert.All(results, r => Assert.True(r.TotalTurn < 230 && r.Reversals <= 2 && r.TotalTurn - MathF.Abs(r.NetTurn) < 100, r.ToString()));
     }
 }

@@ -392,7 +392,7 @@ public sealed partial class TrekLoop : IMapObjectHost
             Camera.Step(world, motion.Sphere.Position, motion.Heading);
         Zone.Listen();
         var keys = Zone.Keys;
-        StepPlayer(world, motion, input, Camera, keys.Sounding(PlayerAnimation, _playerAudio, _playerSounds, motion.Sphere));
+        StepPlayer(world, motion, input, Camera, keys.Sounding(PlayerAnimation, _playerAudio, _playerSounds, motion.Sphere), SteerBy);
         if (motion.FellOut)
         {
             Rescue();
@@ -466,7 +466,9 @@ public sealed partial class TrekLoop : IMapObjectHost
     /// orbiting it about him and otherwise following, and his standing still anchoring it; then he moves, up on the
     /// stick being the way the camera looks.
     /// </summary>
-    public static void StepPlayer(CollisionWorld world, PlayerMotion player, PlayerInput input, FollowCamera camera, IRootMotion animation)
+    /// <param name="steerBy">A look to turn the stick by in place of the camera's (<see cref="SteerBy"/>).</param>
+    public static void StepPlayer(CollisionWorld world, PlayerMotion player, PlayerInput input, FollowCamera camera, IRootMotion animation,
+        Vector2? steerBy = null)
     {
         if (input.Orbit)
             camera.Orbit(player.Sphere.Position, input.OrbitStick, moving: input.Free && input.Pushed);
@@ -474,8 +476,15 @@ public sealed partial class TrekLoop : IMapObjectHost
             camera.Follow();
         if (!input.Locked && !input.Pushed)
             camera.Anchor(player.Sphere.Position);
-        player.Step(world, input.Move, camera.LookXZ, animation);
+        player.Step(world, input.Move, steerBy ?? camera.LookXZ, animation);
     }
+
+    /// <summary>
+    /// A look across the ground to turn the stick by in place of the camera's, for a tick: a recording replayed under another camera
+    /// sets it to the look the player steered by as they played, so he walks the path he walked (docs/systems/cameras.md, the camera
+    /// recordings). Null in play, where the stick is always the camera's.
+    /// </summary>
+    public Vector2? SteerBy { get; set; }
 
     /// <summary>
     /// The map's sounds follow the player and the camera, as in trek, and in the pause menu, which steps them too with

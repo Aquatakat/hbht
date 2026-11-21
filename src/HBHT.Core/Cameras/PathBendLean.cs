@@ -57,8 +57,10 @@ public sealed class PathBendLean(EnhancedTrekCamera camera, Func<CollisionWorld>
             var open = share * t.BendReach;
             if (free is not null)
                 free[k + half] = open;
-            if (Math.Abs(k) <= 1)
-                ahead = MathF.Min(ahead, open);
+            // How blocked the way is goes by straight ahead alone: with the rays either side of it too, a wall he ran
+            // alongside, within a couple of units, read as the way ahead blocked, and the lean was whole all along it.
+            if (k == 0)
+                ahead = open;
             var weight = share * share;
             sum += new Vector2(MathF.Cos(off), MathF.Sin(off)) * weight;
         }

@@ -250,8 +250,11 @@ public static class CameraTrace
                 }
             }
             // Past a wall: the boom, from what it turns about (the enhanced camera's pivot, the original's aim) to the camera.
-            var boom = trek.CameraStyle == CameraStyle.Enhanced ? trek.EnhancedCamera.Pivot : camera.Aim;
-            if (Crosses(world, visible, boom, camera.Position))
+            // Under the enhanced camera, only on the ticks it placed the camera: while a camera object does, it isn't stepped (its
+            // pivot is where it last was, the camera not at its arm's length from it), and the object's own move isn't its.
+            var enhanced = trek.EnhancedCamera;
+            var placed = trek.CameraStyle != CameraStyle.Enhanced || Vector3.Distance(camera.Position, enhanced.Pivot) <= enhanced.Arm + 0.5f;
+            if (placed && Crosses(world, visible, trek.CameraStyle == CameraStyle.Enhanced ? enhanced.Pivot : camera.Aim, camera.Position))
                 past++;
             if (Crosses(world, visible, camera.Position, player + new Vector3(0, 0.5f, 0)))
                 hidden++;

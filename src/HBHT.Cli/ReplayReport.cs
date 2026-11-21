@@ -11,11 +11,14 @@ internal static class ReplayReport
 {
     public const string Usage = """
           hbht camera replay <recording> [--segment <n>] [--log] [--every <ticks>]
+                             [--same-path] [--trek-camera <style>[,Name=value,...]] [--log-as <name>]
                                                a recording made with the runtime's --record (a folder under
                                                out/recordings, or one segment's .tape.jsonl.gz) played again
                                                headless, each segment checked against its tape to the bit; --log writes
-                                               the camera log beside it as segment-NN.replay.jsonl, a line every tick or
-                                               every n ticks
+                                               the camera log beside it as segment-NN.replay.jsonl (--log-as: .<name>.jsonl),
+                                               a line every tick or every n ticks. --same-path turns trek's stick by the
+                                               look the recording's camera had, so he walks the recorded path under the
+                                               camera as it is now, or with --trek-camera's style and numbers
         """;
 
     public static int Run(PluginSet plugins, string[] args)
@@ -26,6 +29,9 @@ internal static class ReplayReport
         int? segment = null;
         var log = false;
         var every = 1;
+        var samePath = false;
+        var logAs = "replay";
+        Func<HBHT.Core.SessionSettings, HBHT.Core.SessionSettings>? retune = null;
         for (var i = 1; i < args.Length; i++)
         {
             switch (args[i])
@@ -40,6 +46,23 @@ internal static class ReplayReport
                     break;
                 case "--log":
                     log = true;
+                    break;
+                case "--same-path":
+                    samePath = true;
+                    break;
+                case "--log-as" when i + 1 < args.Length:
+                    (log, logAs) = (true, args[++i]);
+                    break;
+                case "--trek-camera" when i + 1 < args.Length:
+                    var spec = args[++i];
+                    var comma = spec.IndexOf(',');
+                    var style = Enum.Parse<HBHT.Core.Cameras.CameraStyle>(comma < 0 ? spec : spec[..comma], ignoreCase: true);
+                    var numbers = comma < 0 ? null : spec[(comma + 1)..];
+                    retune = settings => settings with
+                    {
+                        TrekCamera = style,
+                        TrekTuning = numbers is null ? settings.TrekTuning : (settings.TrekTuning ?? HBHT.Core.Cameras.TrekCameraTuning.Default).Parse(numbers),
+                    };
                     break;
                 default:
                     return Fail(Usage);
@@ -56,13 +79,13 @@ internal static class ReplayReport
         foreach (var tape in tapes)
         {
             var name = Path.GetFileName(tape)[..^SessionTape.TapeSuffix.Length];
-            var logPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(tape))!, name + ".replay.jsonl");
+            var logPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(tape))!, name + $".{logAs}.jsonl");
             using var writer = log ? new StreamWriter(logPath, append: false, new UTF8Encoding(false)) : null;
-            var result = TapeReplay.Run(plugins, tape, writer, every);
+            var result = TapeReplay.Run(plugins, tape, writer, every, retune: retune, samePath: samePath);
             Console.WriteLine(result);
             if (log)
                 Console.WriteLine($"  log: {logPath}");
-            parted |= !result.Matched;
+            parted |= samePath ? result.PlayerOff > 0 : !result.Matched;
         }
         return parted ? 2 : 0;
     }
