@@ -277,6 +277,8 @@ public sealed class CameraLog
             w.WriteNumber("steady", Round(e.Steady));
             w.WriteNumber("pathTurn", Round(e.PathTurn));
             Vec(w, "reachPoint", e.ReachPoint);
+            w.WriteBoolean("reachHidden", e.ReachHidden);
+            w.WriteNumber("sightLean", Round(e.SightLean));
             Vec(w, "travel", e.Travel);
             w.WriteBoolean("waiting", e.Waiting);
             w.WriteNumber("cuts", e.Cuts);

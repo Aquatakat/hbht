@@ -1,6 +1,7 @@
 using System.Numerics;
 using HBHT.Core.Cameras;
 using HBHT.Core.Physics;
+using HBHT.Plugins.Assets;
 
 namespace HBHT.Core.Tests;
 
@@ -636,7 +637,7 @@ public class EnhancedTrekCameraTests
             at += new Vector3(way.X, 0, way.Y) * (4.5f / 60);
             enhanced.Step(camera, world, null, at, way, interior: false, Vector2.Zero);
         }
-        Assert.True(MathF.Abs(enhanced.Pan) > 1, "it wasn't panned as the stick let go");
+        Assert.True(MathF.Abs(enhanced.Pan) > 0.3f, $"it wasn't panned as the stick let go ({enhanced.Pan:F2})");
         var (yaw, look0) = (enhanced.Yaw, LookAngle(camera));
         float? speed = null;
         int? sign = null;
@@ -746,5 +747,194 @@ public class EnhancedTrekCameraTests
             var back = at.Z - camera.Position.Z;
             Assert.True(camera.Position.Y > at.Y - 0.9f + back / 2 + 0.3f, "the camera is in the slope behind him");
         }
+    }
+
+    /// <summary>
+    /// The pan's dead zone (the user's note of Nov 21, 2026: "two systems fighting... left and then right when I'm just running
+    /// in a straight line"): a weave of a few degrees either side of forward on a straight run barely moves the look, where the
+    /// pan as it was, a share of the reach's angle at once, swung it to and fro.
+    /// </summary>
+    [Fact]
+    public void AWeaveOnAStraightRunHardlyPansTheLook()
+    {
+        float Weave(TrekCameraTuning tuning)
+        {
+            var world = Worlds.Flat();
+            var camera = new FollowCamera(Player, new Vector2(0, 1));
+            var enhanced = new EnhancedTrekCamera { Tuning = tuning };
+            enhanced.Arrive(camera, world, null, Player, new Vector2(0, 1), interior: false, kept: false);
+            var at = Walk(enhanced, camera, world, Player, new Vector2(0, 1), 180);
+            var most = 0f;
+            for (var i = 0; i < 240; i++)
+            {
+                // Six degrees either way, a 0.7 s correction each.
+                var a = 6 * MathF.PI / 180 * MathF.Sin(i * 2 * MathF.PI / 84);
+                var look = Vector2.Normalize(camera.LookXZ);
+                var way = new Vector2(look.X * MathF.Cos(a) - look.Y * MathF.Sin(a), look.X * MathF.Sin(a) + look.Y * MathF.Cos(a));
+                at += new Vector3(way.X, 0, way.Y) * (4.5f / 60);
+                enhanced.Step(camera, world, null, at, way, interior: false, Vector2.Zero);
+                most = MathF.Max(most, MathF.Abs(enhanced.Pan));
+            }
+            return most;
+        }
+        var now = Weave(TrekCameraTuning.Default);
+        var without = Weave(TrekCameraTuning.Default with { ReachPanDead = 0, ReachPanFull = 0.001f });
+        Assert.True(now < 0.5f, $"the weave panned the look {now:F2}°");
+        Assert.True(without > 3 * now, $"without the dead zone it panned {without:F2}° against {now:F2}°");
+    }
+
+    /// <summary>The pan's curve: nothing inside the dead zone, the whole share from the full angle, rising between.</summary>
+    [Fact]
+    public void ThePansCurveHasADeadZone()
+    {
+        var enhanced = new EnhancedTrekCamera();
+        var t = enhanced.Tuning;
+        float At(float degrees) => enhanced.PanCurve(degrees * MathF.PI / 180) * 180 / MathF.PI;
+        Assert.Equal(0, At(t.ReachPanDead - 1), 3);
+        Assert.Equal(t.ReachShare * 40, At(40), 2);
+        Assert.Equal(-At(20), At(-20), 3);
+        Assert.True(At(25) >= 0.8f * t.ReachShare * 25, $"25° pans {At(25):F1}°");
+        for (var d = 0f; d < 60; d += 1)
+            Assert.True(At(d + 1) >= At(d), $"the curve falls at {d}°");
+    }
+
+    /// <summary>
+    /// The lock-in (the user's note of Nov 21, 2026: "locked into an angle following Alaron, and that lock in angle felt a tad
+    /// hard"): with the stick held and eased back to near forward after a wide turn, the boom's turn eases down to what the curve
+    /// asks rather than stopping with it, braking no harder than <see cref="TrekCameraTuning.TurnHeldBrake"/>, and doesn't turn
+    /// back past forward.
+    /// </summary>
+    [Fact]
+    public void TheBoomEasesIntoItsArrival()
+    {
+        var world = Worlds.Flat();
+        var t = TrekCameraTuning.Default;
+        var camera = new FollowCamera(Player, new Vector2(0, 1));
+        var enhanced = new EnhancedTrekCamera();
+        enhanced.Arrive(camera, world, null, Player, new Vector2(0, 1), interior: false, kept: false);
+        var at = Walk(enhanced, camera, world, Player, new Vector2(0, 1), 120);
+        Vector2 Off(float degrees)
+        {
+            var look = Vector2.Normalize(camera.LookXZ);
+            var (sin, cos) = MathF.SinCos(degrees * MathF.PI / 180);
+            return new Vector2(look.X * cos - look.Y * sin, look.X * sin + look.Y * cos);
+        }
+        // Held 60° off for a second, then eased to 2° off: the view turns quickly, then comes down to rest.
+        for (var i = 0; i < 60; i++)
+        {
+            var way = Off(60);
+            at += new Vector3(way.X, 0, way.Y) * (4.5f / 60);
+            enhanced.Step(camera, world, null, at, way, interior: false, Vector2.Zero);
+        }
+        var yaw = enhanced.Yaw;
+        float? speed = null;
+        var (fastest, hardest, fallTicks, reversed, offLater) = (0f, 0f, 0, false, 0f);
+        for (var i = 0; i < 120; i++)
+        {
+            var way = Off(2);
+            at += new Vector3(way.X, 0, way.Y) * (4.5f / 60);
+            enhanced.Step(camera, world, null, at, way, interior: false, Vector2.Zero);
+            var v = MathF.IEEERemainder(enhanced.Yaw - yaw, 360) * 60;
+            yaw = enhanced.Yaw;
+            if (speed is { } before)
+            {
+                hardest = MathF.Max(hardest, (MathF.Abs(before) - MathF.Abs(v)) * 60);
+                reversed |= MathF.Abs(before) > 1 && MathF.Sign(v) != MathF.Sign(before) && MathF.Abs(v) > 3;
+            }
+            fastest = MathF.Max(fastest, MathF.Abs(v));
+            if (fastest > 40 && MathF.Abs(v) > 5)
+                fallTicks++;
+            speed = v;
+            if (i == 40)
+                offLater = enhanced.YawOff;
+        }
+        // Two thirds of a second on it has arrived, inside the curve's dead angle: the old brake stopped it 8° short and left it there.
+        Assert.True(offLater < t.TurnDead, $"{offLater:F1}° off its goal two thirds of a second on");
+        Assert.True(fastest > 40, $"the wide turn turned at {fastest:F0}°/s");
+        Assert.True(hardest <= t.TurnHeldBrake + 2, $"it braked at {hardest:F0}°/s²");
+        Assert.True(fallTicks >= 10, $"it fell from 40°/s to under 5 in {fallTicks} ticks");
+        Assert.False(reversed, "it turned back past its goal");
+    }
+
+    /// <summary>Flat ground with a tall round hill at the origin, <paramref name="radius"/> across, its sides facing both ways.</summary>
+    private static CollisionWorld Hill(float radius, int sides = 24)
+    {
+        var world = Worlds.Flat();
+        var tris = new List<CollisionTriangle>();
+        var up = new Vector3(0, 12, 0);
+        for (var k = 0; k < sides; k++)
+        {
+            var (a0, a1) = (k * 2 * MathF.PI / sides, (k + 1) * 2 * MathF.PI / sides);
+            var p0 = new Vector3(MathF.Cos(a0) * radius, 0, MathF.Sin(a0) * radius);
+            var p1 = new Vector3(MathF.Cos(a1) * radius, 0, MathF.Sin(a1) * radius);
+            tris.Add(Worlds.Triangle(p0, p1, p0 + up));
+            tris.Add(Worlds.Triangle(p0 + up, p1, p1 + up));
+            tris.Add(Worlds.Triangle(p0, p0 + up, p1));
+            tris.Add(Worlds.Triangle(p0 + up, p1 + up, p1));
+        }
+        world.Add(Worlds.Chunk(1), tris, Vector3.Zero);
+        return world;
+    }
+
+    /// <summary>
+    /// Round a ring <paramref name="radius"/> about the origin, counter-clockwise, his path given (not steered) for
+    /// <paramref name="ticks"/>: the sight lean's most, the share of the second half the reach's point was hidden, and the lean at the end.
+    /// </summary>
+    private static (float Most, float Hidden, float Final) RoundTheHill(TrekCameraTuning tuning, CollisionWorld world, float radius, int ticks)
+    {
+        var start = new Vector3(radius, 0.5f, 0);
+        var camera = new FollowCamera(start, new Vector2(0, 1));
+        var enhanced = new EnhancedTrekCamera { Tuning = tuning };
+        enhanced.Arrive(camera, world, null, start, new Vector2(0, 1), interior: false, kept: false);
+        var (most, hidden) = (0f, 0);
+        for (var i = 0; i < ticks; i++)
+        {
+            var a = i * 4.5f / 60 / radius;
+            var at = new Vector3(MathF.Cos(a) * radius, 0.5f, MathF.Sin(a) * radius);
+            var way = new Vector2(-MathF.Sin(a), MathF.Cos(a));
+            enhanced.Step(camera, world, null, at, way, interior: false, Vector2.Zero);
+            most = MathF.Max(most, MathF.Abs(enhanced.SightLean));
+            if (i >= ticks / 2 && enhanced.ReachHidden)
+                hidden++;
+        }
+        return (most, hidden / (ticks / 2f), enhanced.SightLean);
+    }
+
+    /// <summary>
+    /// The sight lean (the user's note of Nov 21, 2026: the look ahead's point "occluded by the hill to the left... if the camera
+    /// were shifted around Alaron so that we could see where it landed"): running round a hill's foot, the hill on the inside of
+    /// his bend hides where he's going, and the boom comes round toward the outside of the bend, within its bound, so the point
+    /// is hidden less.
+    /// </summary>
+    [Fact]
+    public void RoundAHillTheBoomComesRoundToSeeWhereHesGoing()
+    {
+        var world = Hill(10);
+        var t = TrekCameraTuning.Default;
+        var without = RoundTheHill(t with { SightBound = 0.001f }, world, 12, 600);
+        var with = RoundTheHill(t, world, 12, 600);
+        Assert.True(without.Hidden > 0.3f, $"the hill hid the point {without.Hidden:P0} of the time without the lean");
+        Assert.True(with.Most > 5, $"the sight lean came to {with.Most:F1}°");
+        Assert.True(with.Most <= t.SightBound + 0.01f, $"the sight lean passed its bound: {with.Most:F1}°");
+        // Counter-clockwise his travel turns toward +angle, and the outside of the bend is the same sign.
+        Assert.True(with.Final > 0, $"it leaned {with.Final:F1}°, toward the inside of the bend");
+        Assert.True(with.Hidden < without.Hidden - 0.15f, $"hidden {with.Hidden:P0} with it, {without.Hidden:P0} without");
+    }
+
+    /// <summary>On a straight road past posts that hide the point for a moment, and round a ring in the open, the sight lean never starts.</summary>
+    [Fact]
+    public void TheSightLeanIsntAskedOnAStraightRoadOrForAPost()
+    {
+        var world = Worlds.Flat();
+        var posts = new List<CollisionTriangle>();
+        foreach (var z in new[] { 12f, 24f, 36f })
+            posts.AddRange(Worlds.Wall(0.8f, 4, z - 0.3f, z + 0.3f).Concat(Worlds.Wall(-0.8f, 4, z - 0.3f, z + 0.3f)));
+        world.Add(Worlds.Chunk(2), posts, Vector3.Zero);
+        var (enhanced, camera) = Arrived(world, new Vector2(0, 1));
+        var most = 0f;
+        Walk(enhanced, camera, world, Player, new Vector2(0, 1), 540, each: () => most = MathF.Max(most, MathF.Abs(enhanced.SightLean)));
+        Assert.Equal(0, most, 3);
+        var open = RoundTheHill(TrekCameraTuning.Default, Worlds.Flat(), 7.5f, 600);
+        Assert.Equal(0, open.Most, 3);
     }
 }

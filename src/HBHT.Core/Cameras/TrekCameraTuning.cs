@@ -73,7 +73,7 @@ namespace HBHT.Core.Cameras;
 /// <param name="BendGain">The lean's share of the open heading's angle off his travel.</param>
 /// <param name="BendBound">The most the bend leans the yaw's goal.</param>
 /// <param name="BendEase">How long the bend's lean takes to ease most of the way (63%) to a new value.</param>
-/// <param name="BendRate">The fastest the bend's lean changes.</param>
+/// <param name="BendRate">The fastest the bend's lean changes, its speed eased by <see cref="BendAccel"/>.</param>
 /// <param name="SlopeShare">The share of the ground's slope ahead the pitch follows: down a little going downhill.</param>
 /// <param name="SlopeAhead">How far ahead of him the ground's slope is measured.</param>
 /// <param name="SlopeBound">The most the slope moves the pitch's goal.</param>
@@ -118,7 +118,7 @@ namespace HBHT.Core.Cameras;
 /// <param name="TurnFull">How far off forward for the view to turn at its fastest.</param>
 /// <param name="TurnMost">The fastest the view comes round behind the way he goes.</param>
 /// <param name="TurnAccel">How fast the follow's turn may change at a wide angle; at a shallow one, OpenTurnAccel.</param>
-/// <param name="TurnBrake">How fast the follow's turn may slow: much faster than it quickens, so the view stops with the stick and doesn't carry him on round.</param>
+/// <param name="TurnBrake">How fast the follow's turn may slow: much faster than it quickens, so the view stops with the stick and doesn't carry him on round. Once the stick lets go; held, <see cref="TurnHeldBrake"/>.</param>
 /// <param name="TurnPower">The curve between: 1 a straight line from TurnDead to TurnFull, more keeping shallow angles slow for longer.</param>
 /// <param name="LeanFollow">How fast the view comes round to a lean, a second's share of it: the leans are eased already, and the follow's curve would leave a small one unanswered.</param>
 /// <param name="ReachNear">The reach: how many seconds along his path ahead it goes as soon as he moves (<see cref="EnhancedTrekCamera.Reach"/>).</param>
@@ -138,7 +138,7 @@ namespace HBHT.Core.Cameras;
 /// <param name="ReachPanAccel">How fast the pan's speed may change, degrees a second squared.</param>
 /// <param name="ReachLength">How much longer the boom is at the pan's most: it draws out to catch more of where he's going.</param>
 /// <param name="ReachBack">After the stick lets go, the fastest the look turns back against the way it was turning, degrees a second.</param>
-/// <param name="ReachLeanFull">How large a lean (degrees) takes the pan away wholly: the lean shows where the way goes, and the pan toward his trajectory would pull the look off it.</param>
+/// <param name="ReachLeanFull">How large a lean (degrees) takes the pan away wholly, by a smoothstep: the lean shows where the way goes, and the pan toward his trajectory would pull the look off it.</param>
 /// <param name="StandRoom">The share of its arm the boom must keep all along its way round for the standing settle to go.</param>
 /// <param name="StopBrake">How fast a view still turning as the stick lets go slows to rest where it doesn't settle behind the way he faces, degrees a second squared.</param>
 /// <param name="ArmConfirm">How long a dip of the arm's look ahead must last to draw the arm in, seconds; the backstop for a wall at the camera is at once.</param>
@@ -151,6 +151,23 @@ namespace HBHT.Core.Cameras;
 /// <param name="StandWait">How long he must stand before the view settles behind the way he faces.</param>
 /// <param name="StandFrom">How far round from behind the way he faces the camera must be for it to settle there as he stands: nearer, the view shows what he faces already.</param>
 /// <param name="StandTurn">The fastest it turns settling there.</param>
+/// <param name="ReachPanDead">The reach's angle (degrees, from the eye, between him and the point) under which the look isn't panned at all: a point the frame already holds close to him draws nothing, so small corrections on a straight road leave the look still.</param>
+/// <param name="ReachPanFull">The reach's angle from which the pan is the whole of <see cref="ReachShare"/> of it; between the two its share grows by a smoothstep, so the pan's curve is convex like the follow's.</param>
+/// <param name="ReachPanTime">The pan's critically damped approach to its goal, seconds to 90%: it eases in and out, its speed and change still within <see cref="ReachPanTurn"/> and <see cref="ReachPanAccel"/>.</param>
+/// <param name="BendAccel">How fast the bend's lean's speed may change, degrees a second squared, so it eases in and out of its ramps.</param>
+/// <param name="TurnEase">While the stick is held, the follow's cap comes down to what the curve asks no faster than this time constant, seconds, and the yaw brakes no harder than <see cref="TurnAccel"/>: the boom eases into its arrival rather than tracking the stick tick for tick.</param>
+/// <param name="TurnHeldBrake">How fast the follow's turn may slow while the stick is held, degrees a second squared; once it lets go, <see cref="TurnBrake"/>.</param>
+/// <param name="TurnJerk">While the stick is held and nothing urges the boom, how fast the yaw's acceleration may change, degrees a second cubed (0 turns it off): it eases into and out of each change of speed.</param>
+/// <param name="SightReach">The sight lean (<c>EnhancedTrekCamera.Sight.cs</c>) acts only with the reach further than this, units.</param>
+/// <param name="SightBend">And only in a sustained bend: his slow turn rate past this, degrees a second.</param>
+/// <param name="SightWait">How long the reach's point must have been hidden from the eye before the lean grows, seconds: a trunk or a post passing doesn't start it.</param>
+/// <param name="SightStep">The step, degrees, of the scan round him to the outside of the bend for a place the point is seen from.</param>
+/// <param name="SightScan">How far round the scan goes, degrees beyond the lean now.</param>
+/// <param name="SightInside">While the point would still be seen from this many degrees further in, the lean comes back.</param>
+/// <param name="SightRate">The fastest the sight lean changes, degrees a second.</param>
+/// <param name="SightAccel">How fast its speed changes, degrees a second squared.</param>
+/// <param name="SightBound">The most the sight lean moves the yaw's goal, degrees.</param>
+/// <param name="SightTurn">The most the sight lean adds to the follow's rate over what the rest of its error asks, degrees a second. The curve sees the whole error, so in a steady bend the eye goes out by as much as it leans; this keeps a sight lean on top of a held stick and a pan from asking for the curve's wide-angle rates.</param>
 public sealed record TrekCameraTuning(
     float OutdoorLength = 5,
     float OutdoorPitch = 15,
@@ -296,7 +313,24 @@ public sealed record TrekCameraTuning(
     float StandTurn = 60,
     float StandRoom = 0.7f,
     float StopBrake = 180,
-    float ArmConfirm = 0.1f)
+    float ArmConfirm = 0.1f,
+    float ReachPanDead = 10,
+    float ReachPanFull = 30,
+    float ReachPanTime = 0.5f,
+    float BendAccel = 80,
+    float TurnEase = 0.15f,
+    float TurnHeldBrake = 200,
+    float TurnJerk = 1500,
+    float SightReach = 3,
+    float SightBend = 8,
+    float SightWait = 0.45f,
+    float SightStep = 5,
+    float SightScan = 60,
+    float SightInside = 9,
+    float SightRate = 10,
+    float SightAccel = 30,
+    float SightBound = 30,
+    float SightTurn = 25)
 {
     public static TrekCameraTuning Default { get; } = new();
 

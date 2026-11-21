@@ -167,6 +167,18 @@ public sealed partial class EnhancedTrekCamera
     }
 
     /// <summary>
+    /// The pan's curve of the reach's angle (radians, signed): nothing under <see cref="TrekCameraTuning.ReachPanDead"/>, the whole
+    /// <see cref="TrekCameraTuning.ReachShare"/> of it from <see cref="TrekCameraTuning.ReachPanFull"/>, a smoothstep between, as
+    /// the boom answers the stick by <see cref="Follow"/>: a point the frame already holds close to him draws no pan.
+    /// </summary>
+    public float PanCurve(float angle)
+    {
+        var t = Tuning;
+        var x = (MathF.Abs(angle) / Degree - t.ReachPanDead) / MathF.Max(t.ReachPanFull - t.ReachPanDead, 1e-3f);
+        return t.ReachShare * angle * Smooth(x);
+    }
+
+    /// <summary>
     /// The look: panned off the boom's own by a share of the angle, seen from the eye, between him and the reach point, within
     /// <see cref="TrekCameraTuning.ReachPanMost"/>; the view's whole turn no faster than the follow's most. From the tick the stick
     /// lets go the look turns back at most once, and slowly: while the boom still turns the way it was going, the pan gives way
@@ -187,14 +199,15 @@ public sealed partial class EnhancedTrekCamera
             var angle = Wrap(MathF.Atan2(toPoint.Y, toPoint.X) - MathF.Atan2(toHim.Y, toHim.X));
             // Where a lean turns the view toward where the way goes (the path's bend among trees, a nudge), the lean shows it:
             // the pan toward his own trajectory would pull the look back off it, and with the stick the look's, steer a
-            // forward-holder off a forest path's bend.
-            var leaned = 1 - Math.Clamp(MathF.Abs(_leanNow) / MathF.Max(t.ReachLeanFull, 1e-3f), 0, 1);
-            goal = Math.Clamp(t.ReachShare * angle, -t.ReachPanMost * Degree, t.ReachPanMost * Degree) * (1 - Sneak.Weight) * leaned;
+            // forward-holder off a forest path's bend. The gate is a smoothstep of the lean, and the pan's own approach eases
+            // whatever it lets go, so the hand-over has no corner.
+            var leaned = 1 - Smooth(MathF.Abs(_leanNow) / MathF.Max(t.ReachLeanFull, 1e-3f));
+            goal = Math.Clamp(PanCurve(angle), -t.ReachPanMost * Degree, t.ReachPanMost * Degree) * (1 - Sneak.Weight) * leaned;
         }
-        // Its speed no more than ReachPanTurn and changing by no more than ReachPanAccel, so a goal that moves at once (a lean
-        // taking hold, the boom's turn letting the pan go) never turns the view in a step.
+        // Critically damped toward its goal (ReachPanTime), its speed no more than ReachPanTurn and changing by no more than
+        // ReachPanAccel: it eases in and out, and a goal that moves at once never turns the view in a step.
         var (pan, speed) = (_pan, _panSpeed);
-        Channel(ref pan, ref speed, goal, t.ReachPanTurn * Degree, t.ReachPanAccel * Degree, 20);
+        Approach(ref pan, ref speed, goal, SettleRate(t.ReachPanTime), t.ReachPanTurn * Degree, t.ReachPanAccel * Degree);
         var step = pan - _pan;
         // The view turns no faster than the follow, the boom's turn and the pan together: the pan gives way.
         var cap = t.TurnMost * Degree * Tick;

@@ -359,6 +359,7 @@ public sealed partial class EnhancedTrekCamera
         }
 
         _headY = player.Y + t.Height;
+        _interior = interior;
         // His travel, eased over a few ticks, unless he jumped.
         var moved = new Vector2(player.X - _lastPlayer.X, player.Z - _lastPlayer.Z);
         _lastPlayer = player;
@@ -624,13 +625,15 @@ public sealed partial class EnhancedTrekCamera
             lean = Math.Clamp(lean, -t.LeanBound, t.LeanBound) * (1 - Sneak.Weight);
         }
         _leanNow = lean;
+        // Round him toward the outside of a bend while the lens can't see the reach's point (Sight.cs).
+        var sight = StepSight(world, auto && _stick && _travel.Length() > t.MovingSpeed);
         // Behind him only where behind has room: whiskers about the goal push it, smoothly, toward the nearer open side.
         var aimed = auto && (_travel.Length() > t.MovingSpeed || _restGoal is not null);
         var ideal = goal;
         // Walking, where the boom behind his travel is cut and a yaw within the wedge either side keeps it: there instead.
         var striding = Math.Clamp((_travel.Length() - t.MovingSpeed) / MathF.Max(t.MovingSpeed, 1e-3f), 0, 1);
         var wedge = StepWedge(world, visible, ideal, striding, auto && !_swingingBehind && Sneak.Weight <= 0 && _turn is not (1 or -1));
-        goal += (StepWhiskers(world, visible, ideal, aimed) + wedge + lean) * Degree;
+        goal += (StepWhiskers(world, visible, ideal, aimed) + wedge + lean + sight) * Degree;
         WedgeOff = MathF.Abs(Wrap(_yaw - ideal)) / Degree;
         // Sneaking past a hunter: toward his far side from it, as quickly as its weight allows.
         var sneak = auto ? Sneak.Weight : 0;
@@ -715,8 +718,15 @@ public sealed partial class EnhancedTrekCamera
         var rate = Lerp(follow, SettleRate(t.SwingTime), tight);
         // How fast it may turn: the follow's curve of how far off it is, which with the stick the camera's is how far off
         // forward he's holding it. A few degrees turn it not at all; a wide angle, at its fastest, and quickly.
-        var keen = Smooth((MathF.Abs(e) / Degree - 10) / 50);
-        var most = MathF.Max(Follow(e), swing * t.TightTurn * Degree);
+        // The curve sees the whole error, so in a steady bend the sight lean moves the eye out by as much as it leans; but it
+        // turns no faster than the rest of the error asks plus SightTurn, so a sight lean on top of a held stick and a pan
+        // never asks the curve for its wide-angle rates.
+        var curved = e - sight * Degree;
+        var keen = Smooth((MathF.Abs(curved) / Degree - 10) / 50);
+        var most = Follow(e);
+        if (sight != 0)
+            most = MathF.Min(most, Follow(curved) + t.SightTurn * Degree);
+        most = MathF.Max(most, swing * t.TightTurn * Degree);
         // A lean is answered as it is, eased already: by the curve alone a small one would turn the view hardly at all,
         // and a walker holding forward ran into the trees at a bend.
         if (lean * e > 0)
@@ -744,12 +754,32 @@ public sealed partial class EnhancedTrekCamera
             most = MathF.Min(most, t.StandTurn * Degree);
         }
         most = MathF.Max(most * going, sneak * t.SneakTurn * Degree);
+        // While the stick is held, the cap comes down to what the curve asks over TurnEase rather than at once, so the boom
+        // eases into its arrival instead of tracking the stick tick for tick; it rises as the curve asks, within the accel.
+        if (!released && auto)
+        {
+            if (most < _followCap && _turn is not (1 or -1) && tight <= 0 && Urgency < 0.05f)
+            {
+                var eased = _followCap + (most - _followCap) * (1 - MathF.Exp(-Tick / MathF.Max(t.TurnEase, 1e-3f)));
+                // Never faster than lets it stop, at the held brake, before it's inside the curve's dead angle: the ease
+                // softens the arrival but doesn't carry the view past it.
+                var stop = MathF.Sqrt(2 * t.TurnHeldBrake * Degree * MathF.Max(MathF.Abs(curved) - t.TurnDead * Degree, 0));
+                most = MathF.Max(most, MathF.Min(eased, stop));
+            }
+            _followCap = most;
+        }
+        else
+        {
+            _followCap = MathF.Abs(_yawSpeed);
+        }
         // The stick let go, the view's speed never rises again, but for a settle begun from rest.
         if (released && !(_settling && _settleRoom && _settleFromRest))
             most = MathF.Min(most, MathF.Abs(_yawSpeed));
         // The cap comes down no faster than the turn may slow, so a rule that takes hold at once never stops the view dead;
         // but quickly, so the view stops with the stick: the stick being the camera's, a view that coasts on carries him round.
-        most = MathF.Max(most, MathF.Abs(_yawSpeed) - MathF.Max(accel, t.TurnBrake * Degree) * Tick);
+        // While the stick is held, it brakes no harder than it quickens.
+        var brakeBy = MathF.Max(accel, (released ? t.TurnBrake : t.TurnHeldBrake) * Degree);
+        most = MathF.Max(most, MathF.Abs(_yawSpeed) - brakeBy * Tick);
         TurnCap = most / Degree;
         // A planned turn waits for the arm: no faster than lets it tuck in, at its moderate rate, before the narrowest part.
         // The cap itself eases, at the turn's own change of speed, so the yaw's speed never drops at once.
@@ -792,8 +822,20 @@ public sealed partial class EnhancedTrekCamera
         {
             Approach(ref yaw, ref _yawSpeed, yaw + e, rate, most, accel);
         }
+        // While the stick is held and nothing urges it, its acceleration changes by no more than TurnJerk, so the boom eases
+        // into and out of each change of speed instead of going from coasting to its full accel or brake in a tick.
+        if (!released && auto && _turn is not (1 or -1) && tight <= 0 && Urgency < 0.05f && sneak <= 0 && t.TurnJerk > 0)
+        {
+            var a = (_yawSpeed - speedBefore) / Tick;
+            var j = t.TurnJerk * Degree * Tick;
+            a = Math.Clamp(a, _yawAccel - j, _yawAccel + j);
+            // Never past the cap it had: there the cap wins.
+            var v = Math.Clamp(speedBefore + a * Tick, -MathF.Max(most, MathF.Abs(speedBefore)), MathF.Max(most, MathF.Abs(speedBefore)));
+            yaw += (v - _yawSpeed) * Tick;
+            _yawSpeed = v;
+        }
         // Its speed falls by no more than the brake allows in a tick, whatever slowed it (an urgent or tight accel, a cap).
-        var brake = t.TurnBrake * Degree * Tick;
+        var brake = brakeBy * Tick;
         if (MathF.Abs(speedBefore) > brake && (MathF.Sign(_yawSpeed) != MathF.Sign(speedBefore) || MathF.Abs(_yawSpeed) < MathF.Abs(speedBefore) - brake))
         {
             var kept = MathF.Sign(speedBefore) * (MathF.Abs(speedBefore) - brake);
@@ -801,11 +843,18 @@ public sealed partial class EnhancedTrekCamera
             _yawSpeed = kept;
         }
         _yaw = Wrap(yaw);
+        _yawAccel = (_yawSpeed - speedBefore) / Tick;
         _turned = Wrap(_yaw - from);
     }
 
     /// <summary>How far the boom's yaw turned this tick, radians.</summary>
     private float _turned;
+
+    /// <summary>The follow's cap, eased down while the stick is held (<see cref="TrekCameraTuning.TurnEase"/>), radians a second.</summary>
+    private float _followCap;
+
+    /// <summary>The yaw's acceleration last tick, radians a second squared.</summary>
+    private float _yawAccel;
 
     /// <summary>How long he has stood, seconds, and whether the view is settling behind the way he faces, with room to.</summary>
     private float _stood;
@@ -1488,6 +1537,7 @@ public sealed partial class EnhancedTrekCamera
         (_pan, _panSpeed, _tilt, _tiltGoal, _slopeGoal, _climb, _open) = (0, 0, 0, 0, 0, 0, 1);
         (_reach, _reachSpeed, _steady, _turnRate, _turnSlow, _wayKnown, _arcKnown, _released) = (0, 0, 0, 0, 0, false, false, false);
         (_way, _run) = (Vector2.Zero, Vector2.Zero);
+        (_sight, _sightSpeed, _sightSide, _sightWant, _hiddenFor) = (0, 0, 0, 0, 0);
         Conviction = 0;
     }
 

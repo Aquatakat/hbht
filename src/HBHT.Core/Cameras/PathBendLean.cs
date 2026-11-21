@@ -16,7 +16,7 @@ public sealed class PathBendLean(EnhancedTrekCamera camera, Func<CollisionWorld>
     private const float Tick = 1f / 60;
     private const float Degree = MathF.PI / 180;
 
-    private float _lean, _goal;
+    private float _lean, _goal, _speed;
     private int _last = int.MinValue;
 
     public float Bound => camera.Tuning.BendBound;
@@ -30,13 +30,21 @@ public sealed class PathBendLean(EnhancedTrekCamera camera, Func<CollisionWorld>
         var now = camera.Ticks;
         // Not asked for a while (standing, or the player turned the camera): it starts again from nothing.
         if (now - _last > 15)
-            _lean = _goal = 0;
+            _lean = _goal = _speed = 0;
         if (now - _last > 1 || now % 2 == 0)
             _goal = Probe(world(), player, travel, t);
         _last = now;
-        var step = (_goal - _lean) * (1 - MathF.Exp(-Tick / t.BendEase));
-        var most = t.BendRate * Tick;
-        _lean += Math.Clamp(step, -most, most);
+        // Toward its goal at the ease's rate, its speed within BendRate and changing by no more than BendAccel, so a ramp
+        // eases in and out rather than starting at its full rate in a tick or two.
+        var want = (_goal - _lean) / MathF.Max(t.BendEase, 1e-3f);
+        var most = t.BendRate;
+        var a = MathF.Max(t.BendAccel, 1e-3f);
+        // No faster than lets it stop at the goal at its acceleration.
+        want = Math.Clamp(want, -most, most);
+        var stop = MathF.Sqrt(2 * a * MathF.Abs(_goal - _lean));
+        want = Math.Clamp(want, -stop, stop);
+        _speed += Math.Clamp(want - _speed, -a * Tick, a * Tick);
+        _lean += _speed * Tick;
         return _lean;
     }
 
