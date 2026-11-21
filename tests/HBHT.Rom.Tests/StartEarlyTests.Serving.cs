@@ -1,0 +1,176 @@
+using System.Numerics;
+using HBHT.Core.Cameras;
+using HBHT.Core.Combat;
+using HBHT.Plugins;
+using HBHT.Plugins.Records;
+using static HBHT.Rom.Tests.TestBattles;
+
+namespace HBHT.Rom.Tests;
+
+/// <summary>
+/// The director's camera keeps a shot that already serves (docs/systems/cameras.md, "A shot that serves is kept"): measured through
+/// Start Early's battles with the party waiting, walking a little, standing and then attacking each turn, as a player does.
+/// </summary>
+public sealed partial class StartEarlyTests
+{
+    private const string Looking = "*=wait:60/stick:0:1:30/wait:90/accept/wait:20/accept";
+
+    [Fact]
+    public void TheDirectorKeepsAShotThatServesThroughTheRats() => Serving("rats", host => Plain(Set, host));
+
+    [Fact]
+    public void TheDirectorKeepsAShotThatServesThroughTheBandits()
+    {
+        PartyEnemy Bandit() => new(RecordId.Hex(RecordTypes.Entity, 0x021B), 1, 1);
+        var boss = new PartyEnemy(RecordId.Hex(RecordTypes.Entity, 0x021C), 1, 1);
+        Serving("bandits", host => Plain(Set, host, [Bandit(), Bandit(), Bandit(), boss, Bandit(), Bandit(), Bandit(), Bandit()]));
+    }
+
+    [Fact]
+    public void TheDirectorKeepsAShotThatServesThroughTheSkeletonArchers() =>
+        Serving("archers", host => InArena(Set, 24, [Skeleton(), Archer(), Skeleton(), Archer()], host));
+
+    private void Serving(string name, Func<ICombatHost, Built> build)
+    {
+        var plan = BattlePlan.Parse(Looking);
+        var m = new ServingMeasure();
+        Play(build, CombatTurns.StartEarly, run => run.Input = plan.Tick(run.Drawing) is { } input ? () => input : null,
+            begun: run => run.Each = r => m.Tick(r.Drawing));
+        m.Done();
+        var minutes = m.Ticks / 3600f;
+        TestContext.Current.TestOutputHelper?.WriteLine(
+            $"{name}: {minutes:F1} min; goal changes {m.Changes} ({m.Changes / minutes:F1}/min), unneeded {m.Unneeded} ({m.Unneeded / minutes:F1}/min), " +
+            $"cuts {m.CutCount}, unneeded cuts {m.UnneededCuts}; standing ticks {m.Standing}, at rest {m.AtRest} ({100f * m.AtRest / Math.Max(1, m.Standing):F0}%); " +
+            $"pumps {m.Pumps} ({m.Pumps / minutes:F1}/min); last second: {m.LastCuts} cuts, {m.LastTurn:F0}° turned; served yet changed {m.Served} ({m.Served / minutes:F1}/min)");
+        foreach (var why in m.Why.OrderByDescending(p => p.Value).Take(30))
+            TestContext.Current.TestOutputHelper?.WriteLine($"  unneeded: {why.Key} × {why.Value}");
+        // Before the shared test (the rats, the bandits, the archers): goal changes whose subjects the shot half a second before held,
+        // 6.8, 8.8 and 8.5 a minute (cuts among them 13, 25 and 21); at rest on 61%, 66% and 65% of standing ticks; 0.7, 1.7 and 0.7
+        // pumps a minute; the archers' last second cut once and turned 27°. After: 2.9, 4.3 and 4.9 a minute (8, 11, 17 cuts), most of
+        // the rest a shot shown too wide (more than ServeStretch) or one subject hidden; at rest on 78%, 77% and 87%, most of the rest a
+        // walkers' draw-back easing in; 0.7 pumps a minute each; no last second cuts or turns.
+        Assert.True(m.Served / minutes <= 2f, $"{m.Served / minutes:F1} goal changes a minute where the shot shown served");
+        Assert.True(m.Unneeded <= m.Changes / 2, $"{m.Unneeded} of {m.Changes} goal changes held their subjects already");
+        Assert.True(m.Standing == 0 || m.AtRest >= 0.75f * m.Standing, $"at rest on {m.AtRest} of {m.Standing} standing ticks");
+        Assert.True(m.Pumps / minutes <= 1.2f, $"{m.Pumps / minutes:F1} pumps a minute");
+        Assert.True(m.LastCuts == 0 && m.LastTurn < 10, $"the last second cut {m.LastCuts} times and turned {m.LastTurn:F0}°");
+    }
+
+    /// <summary>What <see cref="Serving"/> measures, drawn tick by drawn tick.</summary>
+    private sealed class ServingMeasure
+    {
+        private readonly List<Shot> _shown = [];
+        private readonly List<(bool Cut, float Yaw)> _motion = [];
+        private Shot? _goal;
+        private int _cuts, _stood;
+        private Vector3? _at;
+        private Shot? _was;
+        public int Served, Ticks, Changes, Unneeded, CutCount, UnneededCuts, Standing, AtRest, Pumps, LastCuts;
+        public float LastTurn;
+        public Dictionary<string, int> Why { get; } = [];
+
+        public void Tick(BattleDrawing drawing)
+        {
+            var director = drawing.Director;
+            var camera = director.Camera;
+            if (camera.Motion is not { } motion)
+                return;
+            Ticks++;
+            var shot = motion.Current;
+            var goal = camera.Goal;
+            var cut = camera.Cuts != _cuts;
+            _cuts = camera.Cuts;
+            var lens = camera.Tuning.Lens;
+            var kind = camera.Kind;
+            var routine = kind.StartsWith("the hit", StringComparison.Ordinal) || kind.StartsWith("loosing", StringComparison.Ordinal)
+                || kind.StartsWith("aiming", StringComparison.Ordinal) || kind.StartsWith("placing", StringComparison.Ordinal)
+                || kind.Contains("player's hand", StringComparison.Ordinal) || camera.Quick || director.BeatCuts > 0 && director.Framed is "pin";
+            // A new goal: a cut, or a goal that jumped 10° round or 20% in distance in a tick.
+            var changed = cut || _goal is { } g && (MathF.Abs(Shot.Wrap(goal.Yaw - g.Yaw)) > ShotFinder.Rad(10)
+                || MathF.Abs(MathF.Log(goal.Distance / g.Distance)) > MathF.Log(1.2f));
+            if (changed && !routine && director.Beats.Count == 0)
+            {
+                Changes++;
+                CutCount += cut ? 1 : 0;
+                // Unneeded: half a second before, the shot shown held every subject of the new one weighing half or more.
+                if (_shown.Count >= 30 && camera.Subjects.Count > 0 && camera.Subjects.Where(s => s.Weight >= 0.5f)
+                        .All(s => ShotFraming.Holds(_shown[^30], s with { Radius = 0 }, lens)))
+                {
+                    Unneeded++;
+                    UnneededCuts += cut ? 1 : 0;
+                    var diag = "";
+                    var serves = camera.Finder is { } finder && finder.Serves(_shown[^1], camera.Subjects, goal.Distance);
+                    Served += serves ? 1 : 0;
+                    if (!serves && camera.Finder is { } f2)
+                    {
+                        var prior = _shown[^1];
+                        var main = camera.Subjects.Where(s => s.Weight >= 0.5f).ToList();
+                        var outOf = main.Count(s => !ShotFraming.Holds(prior, s with { Radius = 0 }, lens));
+                        var hidden = main.Count(s => f2.Sight.Hidden(prior.Eye, s));
+                        var ratio = Vector3.Distance(prior.Eye, ShotFraming.Middle(main)) / goal.Distance;
+                        diag = $" (out {outOf}, hidden {hidden}, ×{ratio:F1}, outside {f2.Outside(prior.Eye)}, under {f2.UnderGround(prior.Eye)})";
+                    }
+                    var key = $"{System.Text.RegularExpressions.Regex.Replace(kind, "[0-9]+", "n")}{(cut ? ", cut" : "")}" +
+                        $" {diag} [{(serves ? "served" : "not served")},{director.Framed}, {director.Camera.Intent.Moved?.Why}]";
+                    Why[key] = Why.GetValueOrDefault(key) + 1;
+                }
+            }
+            _goal = goal;
+            // Standing in the player's turn: the character hasn't moved for half a second, and nothing is being aimed.
+            var live = drawing.Composer.Live?.Current;
+            var me = live is null ? (Vector3?)null : drawing.Frame.Bodies.FirstOrDefault(b => b.Combatant == live).Centre;
+            if (live is not null && me is { } at && _at is { } before && Vector3.Distance(at, before) < 0.005f
+                && drawing.Battle.State == CombatState.Turn && !camera.Released)
+                _stood++;
+            else
+                _stood = 0;
+            _at = me;
+            if (_stood >= 30 && director.Beats.Count == 0 && _was is { } w && !cut)
+            {
+                Standing++;
+                var yawRate = MathF.Abs(Shot.Wrap(shot.Yaw - w.Yaw)) * 60 * 180 / MathF.PI;
+                var speed = Vector3.Distance(shot.Eye, w.Eye) * 60;
+                if (yawRate < 2 && speed < 0.3f)
+                    AtRest++;
+                else
+                {
+                    var k = $"moving standing: {System.Text.RegularExpressions.Regex.Replace(kind, "[0-9]+", "n")} [{director.Framed}] hold {camera.Holding}";
+                    Why[k] = Why.GetValueOrDefault(k) + 1;
+                }
+            }
+            _was = shot;
+            _shown.Add(shot);
+            _motion.Add((cut, shot.Yaw));
+        }
+
+        public void Done()
+        {
+            // A pump: the distance up by more than 20% and then back by more than 15% within 6 seconds.
+            for (var i = 0; i < _shown.Count; i++)
+            {
+                var top = -1;
+                for (var j = i + 1; j < Math.Min(_shown.Count, i + 360); j++)
+                {
+                    if (_motion[j].Cut)
+                        break;
+                    if (top < 0 && _shown[j].Distance > _shown[i].Distance * 1.2f)
+                        top = j;
+                    if (top >= 0 && _shown[j].Distance > _shown[top].Distance)
+                        top = j;
+                    if (top >= 0 && _shown[j].Distance < _shown[top].Distance / 1.15f)
+                    {
+                        Pumps++;
+                        i = j;
+                        break;
+                    }
+                }
+            }
+            for (var i = Math.Max(1, _motion.Count - 60); i < _motion.Count; i++)
+            {
+                LastCuts += _motion[i].Cut ? 1 : 0;
+                if (!_motion[i].Cut)
+                    LastTurn += MathF.Abs(Shot.Wrap(_motion[i].Yaw - _motion[i - 1].Yaw)) * 180 / MathF.PI;
+            }
+        }
+    }
+}

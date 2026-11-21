@@ -227,6 +227,41 @@ public sealed class ShotFinder(SightLines sight, CameraTuning tuning)
         return best;
     }
 
+    /// <summary>
+    /// Whether <paramref name="shown"/>, the shot already shown (or the one the camera is headed for), serves as a new shot of
+    /// <paramref name="subjects"/>: it holds every one weighing <see cref="CameraTuning.ServeWeight"/> or more within the lens's margins,
+    /// above the conversation box, and sees it; and it's near enough to read them, standing no more than
+    /// <see cref="CameraTuning.ServeStretch"/> times as far from them as a shot of them from its own way round would. The one test every
+    /// new shot is put to first: a shot that serves is kept.
+    /// </summary>
+    /// <param name="near">How far the new shot would stand from its aim, if it's known; else as near as holds them from the shown's way.</param>
+    public bool Serves(Shot shown, IReadOnlyList<ShotSubject> subjects, float? near = null)
+    {
+        var t = Tuning;
+        var main = new List<ShotSubject>(subjects.Count);
+        foreach (var s in subjects)
+        {
+            if (s.Weight >= t.ServeWeight)
+                main.Add(s);
+        }
+        if (main.Count == 0 || UnderGround(shown.Eye) || Outside(shown.Eye))
+            return false;
+        // Seen past the arena; behind another body, which moves, only one of them besides the first (the character).
+        var eye = shown.Eye;
+        var behindBodies = 0;
+        for (var i = 0; i < main.Count; i++)
+        {
+            var s = main[i];
+            if (!ShotFraming.Holds(shown, s with { Radius = 0 }, t.Lens) || Sight.HiddenByWorld(eye, s))
+                return false;
+            if (Sight.Hidden(eye, s) && (i == 0 || ++behindBodies > 1))
+                return false;
+        }
+        var middle = ShotFraming.Middle(main);
+        var wanted = MathF.Max(MathF.Max(t.MinDistance, near ?? 0), ShotFraming.DistanceToHold(main, middle, shown.Yaw, shown.Pitch, t.Lens));
+        return Vector3.Distance(eye, middle) <= t.ServeStretch * wanted;
+    }
+
     /// <summary>The weight of the subjects a shot can't see, behind the arena or a body (<see cref="SightLines.Hidden"/>).</summary>
     public float HiddenWeight(Shot shot, IReadOnlyList<ShotSubject> subjects)
     {
