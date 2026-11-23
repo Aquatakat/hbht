@@ -1556,6 +1556,7 @@ public sealed class BattleComposer
             Hold(live);
             Bring(live);
         }
+        BringBehind();
         var last = _actions.Last;
         var newest = Newest();
         var newestTick = newest is null ? last : Math.Min(newest.TickAt(_drawn), last);
@@ -1613,6 +1614,42 @@ public sealed class BattleComposer
         }
         foreach (var body in touched)
             Release(body);
+    }
+
+    /// <summary>
+    /// A turn the player played, opened early and since closed, still draws behind the present with nothing having placed it against
+    /// the earlier actions (Start Early): a search places an action whole before it starts, and <see cref="Bring"/> works only while
+    /// the turn is the one being played. As its timeline comes to an episode of a body still in an earlier action's, that action is
+    /// brought on just past the body's episode there, with what it depends on (<see cref="Forward"/>), so no body is in two actions
+    /// at once.
+    /// </summary>
+    /// <remarks>
+    /// The Bandit Boss's Tap Stamina on Brenna, whose actor plays some 400 ticks, kept her involved past the cast's tail
+    /// (<see cref="BattleActions.TailCap"/>), so the rest of it was an episode of the next action, Sholeh's turn. That had opened as the
+    /// cast drew its last tick, a tick ahead of it, and had closed (the attack chosen, the battle run ahead) before its timeline came
+    /// there: Brenna was in both on one drawn tick, and was drawn from the cast's and then a tick on.
+    /// </remarks>
+    private void BringBehind()
+    {
+        for (var i = _live; i < _unscheduled; i++)
+        {
+            var a = _actions.Actions[i];
+            if (!a.Opened || !a.Closed || a.Start is not { } s || s > _drawn)
+                continue;
+            foreach (var e in a.Episodes)
+            {
+                if (!a.Decided(e.Part) || a.TickAt(_drawn, e.Part) is var at && (at < e.From || at > e.To))
+                    continue;
+                foreach (var earlier in _actions.EpisodesOf(e.Body))
+                {
+                    var ea = earlier.Action;
+                    if (ea.Index >= a.Index)
+                        break;
+                    if (!Played(earlier))
+                        Forward(ea, ea.First + ea.Offset(earlier.To, earlier.Part) + 1);
+                }
+            }
+        }
     }
 
     /// <summary>

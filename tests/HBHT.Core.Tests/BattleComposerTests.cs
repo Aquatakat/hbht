@@ -173,6 +173,73 @@ public sealed class BattleComposerTests
         Assert.Contains(_d, frame.Jumped);
     }
 
+    [Fact]
+    public void ATailCarriedIntoAPlayersTurnSinceClosedIsDrawnInOneActionAtATime()
+    {
+        // The bandits' battle with the party split (Nov 23): the Bandit Boss's Tap Stamina on Brenna, whose actor plays some 400 ticks,
+        // kept her involved past the cast's tail (BattleActions.TailCap), so the rest was an episode of the next action, Sholeh's turn.
+        // That turn had opened while the cast still drew, ahead of it, and had closed (the attack chosen, the battle run ahead) before
+        // its timeline came to Brenna's episode: nothing placed it against the cast, and Brenna was in both on one drawn tick.
+        // Here C's turn sets B drifting, which goes on through A's turn after it.
+        var script = new Script(_a, _b, _c, _d);
+        script.Place(_a, new(-10, 0, 0)).Place(_b, new(10, 0, 0)).Place(_c, new(10, 0, 8)).Place(_d, new(0, 0, -20));
+        var drift = new Vector3(0, 0, -0.01f);
+        for (var i = 0; i < 20; i++)
+            script.Step(_c, _b, script.At(_b) + drift, CombatState.AI);
+        for (var i = 0; i < 260; i++)
+            script.Step(_a, _b, script.At(_b) + drift, CombatState.Turn);
+        script.Stand(_c, 30);
+        script.Stand(_a, 1, CombatState.Turn);
+        var frames = script.Frames;
+
+        // The battle runs to A's turn and waits on the player there; the turn opens, C's own still drawing behind it.
+        var composer = new BattleComposer(frames[0], () => true, NoHold);
+        var recorded = 1;
+        for (; recorded <= 20; recorded++)
+            composer.Record(frames[recorded]);
+        var ticks = new Dictionary<Combatant, int>();
+        OpenedAt(composer);
+        Check();
+        var (cs, turn) = (composer.Actions.Actions[0], composer.Actions.Actions[1]);
+        Assert.True(turn.Opened && cs.TickAt(composer.Drawn) < cs.Last);
+        // The player takes 50 ticks, the battle stepping with the drawing; then the battle runs ahead to A's next turn.
+        for (var i = 0; i < 50; i++, recorded++)
+        {
+            composer.Record(frames[recorded]);
+            composer.Next();
+            Check();
+        }
+        for (; recorded < frames.Count; recorded++)
+            composer.Record(frames[recorded]);
+        Assert.True(turn.Closed);
+        // B's drift past the cap is the turn's.
+        var episodes = composer.Actions.EpisodesOf(_b);
+        Assert.Equal([cs, turn], episodes.Select(e => e.Action));
+        Assert.Equal((cs.Last + BattleActions.TailCap, cs.Last + BattleActions.TailCap + 1), (episodes[0].To, episodes[1].From));
+        for (var i = 0; i < 2000 && !composer.CaughtUp; i++)
+        {
+            composer.Next();
+            Check();
+        }
+        Assert.True(composer.CaughtUp);
+
+        // No body is in two actions' episodes on one drawn tick, and none is drawn from an earlier tick than before.
+        void Check()
+        {
+            var d = composer.Drawn;
+            var now = composer.DrawingNow().ToList();
+            foreach (var body in composer.Frame.Bodies)
+            {
+                var c = body.Combatant;
+                var holding = now.Where(a => a.Episodes.Any(e => e.Body == c && a.Decided(e.Part) && e.From <= a.TickAt(d, e.Part) && a.TickAt(d, e.Part) <= e.To)).ToList();
+                Assert.True(holding.Count <= 1, $"{c} is in {string.Join(" and ", holding)} at drawn tick {d}");
+                var t = composer.DrawnTickOf(c)!.Value;
+                Assert.True(t >= ticks.GetValueOrDefault(c), $"{c} went back to tick {t} at drawn tick {d}");
+                ticks[c] = t;
+            }
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------------------------------------
     // Piece A: beats, the turn's wait, and the held stick
 

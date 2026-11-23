@@ -355,7 +355,6 @@ So the director splits its behaviour by who has the stick. **Control** (the play
   - A stop's shot doesn't prefer the vantage's side or B's planned pitches: it's `BeatShots.Find`'s, turning least from the way the camera is headed.
   - A drift blocked on a shot already drifting eases to rest and pushes in (`WatchPush`), and once the push is spent turns back the other way where that's clear; a rise in pitch wasn't built. Where both ways are blocked and the push is spent it rests till the next shot is planned.
   - A flight arrives about 55 ticks before its strike, not `WatchArrive`'s 30: the capped motion crosses faster than `Flight`'s 2√(d/a) plans for, and the composer's spacing pays for the difference.
-  - With three party members splitting (`SPLIT_WALKERS=3`), the bandits' battle fails one of the composer's own drawing checks (a body in two actions' episodes on one drawn tick), with the travel and the spacing off as well; not looked into.
   - Three bounds were loosened for battles that play differently under the watch and want looking at again once it has been played: served changes a minute (2 to 2.5), pumps a minute (1.2 to 1.6), featured through the hold (95% to 92%).
   - The drift under Original turns, with the vantage's line kept and the over-the-shoulder glide undisturbed.
   - Walkers that matter are one stop whatever place each heads for.
