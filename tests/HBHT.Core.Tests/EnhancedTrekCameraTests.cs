@@ -673,6 +673,101 @@ public class EnhancedTrekCameraTests
     }
 
     /// <summary>
+    /// A turn coming to rest lands: the stick let go with the view turning gently, the yaw's speed fades out over a quarter of
+    /// a second and more rather than stopping dead in a tick or two (the fifth round: "just needs a tad more deceleration right
+    /// at the end"), each tick's fall no more than its landing allows.
+    /// </summary>
+    [Theory]
+    [InlineData(12)]
+    [InlineData(18)]
+    public void ATurnComingToRestLands(float degrees)
+    {
+        var world = Worlds.Flat();
+        var t = TrekCameraTuning.Default;
+        var camera = new FollowCamera(Player, new Vector2(0, 1));
+        var enhanced = new EnhancedTrekCamera();
+        enhanced.Arrive(camera, world, null, Player, new Vector2(0, 1), interior: false, kept: false);
+        var at = Player;
+        var (sin, cos) = MathF.SinCos(degrees * MathF.PI / 180);
+        var way = Vector2.UnitY;
+        var yaw = enhanced.Yaw;
+        var speed = 0f;
+        for (var i = 0; i < 240; i++)
+        {
+            var look = Vector2.Normalize(camera.LookXZ);
+            way = new Vector2(look.X * cos - look.Y * sin, look.X * sin + look.Y * cos);
+            at += new Vector3(way.X, 0, way.Y) * (4.5f / 60);
+            enhanced.Step(camera, world, null, at, way, interior: false, Vector2.Zero);
+            speed = MathF.Abs(MathF.IEEERemainder(enhanced.Yaw - yaw, 360)) * 60;
+            yaw = enhanced.Yaw;
+        }
+        Assert.True(speed is > 3 and < 30, $"the view was turning at {speed:F1}°/s as the stick let go");
+        var from = speed;
+        var ticks = 0;
+        for (var i = 0; i < 180; i++)
+        {
+            enhanced.Step(camera, world, null, at, way, interior: false, Vector2.Zero, walking: false);
+            var v = MathF.Abs(MathF.IEEERemainder(enhanced.Yaw - yaw, 360)) * 60;
+            yaw = enhanced.Yaw;
+            // No harder than the landing: the stop's brake by the share its speed is of TurnLandFrom, or the least.
+            var most = MathF.Max(t.StopBrake * MathF.Min(1, speed / t.TurnLandFrom), t.TurnLandLeast);
+            Assert.True(speed - v <= most / 60 + 0.05f, $"tick {i}: from {speed:F2} to {v:F2}°/s, a fall of {(speed - v) * 60:F0}°/s² where its landing is {most:F0}");
+            Assert.True(v <= speed + 0.05f, $"tick {i}: it quickened from {speed:F2} to {v:F2}°/s");
+            if (v > 0.5f)
+                ticks++;
+            speed = v;
+        }
+        Assert.True(speed < 0.05f, $"it was still turning at {speed:F2}°/s three seconds on");
+        Assert.True(ticks >= 12, $"from {from:F1}°/s it was under half a degree a second in {ticks} ticks");
+    }
+
+    /// <summary>
+    /// Where a settle carries the boom on behind the way he faces as the stick lets go, the look slows once with it: the pan
+    /// comes home in step with the boom's turn, so the look doesn't stop while the pan is spent and then go on with the boom.
+    /// </summary>
+    [Fact]
+    public void ASettleCarriedOnSlowsTheLookOnce()
+    {
+        var world = Worlds.Flat();
+        var t = TrekCameraTuning.Default;
+        var camera = new FollowCamera(Player, new Vector2(0, 1));
+        var enhanced = new EnhancedTrekCamera();
+        enhanced.Arrive(camera, world, null, Player, new Vector2(0, 1), interior: false, kept: false);
+        var at = Player;
+        var (sin, cos) = MathF.SinCos(27 * MathF.PI / 180);
+        var way = Vector2.UnitY;
+        var yaw = enhanced.Yaw;
+        var boom = 0f;
+        for (var i = 0; i < 300; i++)
+        {
+            var look = Vector2.Normalize(camera.LookXZ);
+            way = new Vector2(look.X * cos - look.Y * sin, look.X * sin + look.Y * cos);
+            at += new Vector3(way.X, 0, way.Y) * (4.5f / 60);
+            enhanced.Step(camera, world, null, at, way, interior: false, Vector2.Zero);
+            boom = MathF.Abs(MathF.IEEERemainder(enhanced.Yaw - yaw, 360)) * 60;
+            yaw = enhanced.Yaw;
+        }
+        Assert.True(boom > 15 && MathF.Abs(enhanced.Pan) > 3, $"the boom turned at {boom:F1}°/s with the look panned {enhanced.Pan:F1}° as the stick let go");
+        var look0 = LookAngle(camera);
+        var rates = new List<float>();
+        for (var i = 0; i < 300; i++)
+        {
+            enhanced.Step(camera, world, null, at, way, interior: false, Vector2.Zero, walking: false);
+            rates.Add(MathF.Abs(MathF.IEEERemainder(LookAngle(camera) - look0, 360)) * 60);
+            look0 = LookAngle(camera);
+        }
+        // The look's speed, a tenth of a second at a time, never picks up again by more than a degree a second.
+        var least = float.MaxValue;
+        for (var i = 0; i + 6 <= rates.Count; i += 6)
+        {
+            var mean = rates.Skip(i).Take(6).Average();
+            Assert.True(mean <= least + 1, $"{i / 60f:F2} s on the look turned at {mean:F1}°/s, having slowed to {least:F1}");
+            least = MathF.Min(least, mean);
+        }
+        Assert.True(rates[^1] < 0.05f && MathF.Abs(enhanced.Pan) < 0.5f, $"five seconds on the look turned at {rates[^1]:F2}°/s, panned {enhanced.Pan:F2}°");
+    }
+
+    /// <summary>
     /// Standing beside furniture (a wall 2.5 off the way round), the settle behind the way he faces doesn't take the boom round
     /// through it at the cost of its length: the view stays where it is.
     /// </summary>

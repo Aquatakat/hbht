@@ -7,8 +7,8 @@ namespace HBHT.Core.Cameras;
 /// sneaks with a hunter within its watch (twice its perception in the base game), the yaw's goal is on his far side from the hunter, so the hunter is in
 /// the frame beyond him, with the boom a little longer and higher. Its <see cref="Weight"/> takes hold over
 /// <see cref="TrekCameraTuning.SneakIn"/> and lets go over <see cref="TrekCameraTuning.SneakOut"/>, eased, and it changes
-/// hunter only for one within <see cref="TrekCameraTuning.SneakSwitch"/> of the held one's distance. It replaces the trailing
-/// yaw while it holds; it isn't a lean.
+/// hunter only for one within <see cref="TrekCameraTuning.SneakSwitch"/> of the held one's distance. A hunter it holds it
+/// keeps past its watch, until he stops sneaking. It replaces the trailing yaw while it holds; it isn't a lean.
 /// </summary>
 public sealed class SneakFraming
 {
@@ -45,16 +45,19 @@ public sealed class SneakFraming
             foreach (var (at, watch) in Hunters(player))
             {
                 var distance = Flat(at - player);
-                if (distance > watch || distance < 1e-3f)
+                if (distance < 1e-3f)
+                    continue;
+                // The held one is followed as it moves: the nearest to where it was last tick. It's kept however far he
+                // gets from it: the player decides when he's far enough, by letting Sneak go (the user's choice, Nov 22, 2026).
+                if (Holding && Flat(at - _hunter) < 1 && (held is null || Flat(at - _hunter) < Flat(held.Value.At - _hunter)))
+                    held = (at, distance);
+                if (distance > watch)
                     continue;
                 if (best is null || distance < best.Value.Distance)
                     best = (at, distance);
-                // The held one is followed as it moves: the nearest to where it was last tick.
-                if (Holding && Flat(at - _hunter) < 1 && (held is null || Flat(at - _hunter) < Flat(held.Value.At - _hunter)))
-                    held = (at, distance);
             }
         }
-        if (held is { } h && best is { } b && b.Distance >= t.SneakSwitch * h.Distance)
+        if (held is { } h && (best is not { } b || b.Distance >= t.SneakSwitch * h.Distance))
             best = h;
         Holding = best is not null;
         if (best is { } chosen)

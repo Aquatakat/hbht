@@ -612,7 +612,9 @@ public sealed partial class EnhancedTrekCamera
             _settling = false;
         }
         var lean = 0f;
-        if (auto && _travel.Length() > t.MovingSpeed)
+        // Not once a settle has taken the goal: his eased travel outlasts the stick by most of a second and trails his facing
+        // through a bend, and a settle carried on toward the one and then handed the other changed its slowing part way.
+        if (auto && _travel.Length() > t.MovingSpeed && !(standing && _settling && _settleRoom))
         {
             // Behind the way he goes. Not on into his turn by how fast he's turning: the stick being the camera's, a view
             // that turns for his turning keeps him turning, and a walker holding forward curved on past a bend.
@@ -779,7 +781,9 @@ public sealed partial class EnhancedTrekCamera
         // but quickly, so the view stops with the stick: the stick being the camera's, a view that coasts on carries him round.
         // While the stick is held, it brakes no harder than it quickens.
         var brakeBy = MathF.Max(accel, (released ? t.TurnBrake : t.TurnHeldBrake) * Degree);
-        most = MathF.Max(most, MathF.Abs(_yawSpeed) - brakeBy * Tick);
+        // Coming to rest it lands (Landing): not while the turn reverses, the goal well round the other side of the way it turns.
+        var landing = released || MathF.Sign(e) == MathF.Sign(_yawSpeed) || MathF.Abs(e) < t.TurnLandOver * Degree;
+        most = MathF.Max(most, MathF.Abs(_yawSpeed) - (landing ? Landing(_yawSpeed, brakeBy) : brakeBy) * Tick);
         TurnCap = most / Degree;
         // A planned turn waits for the arm: no faster than lets it tuck in, at its moderate rate, before the narrowest part.
         // The cap itself eases, at the turn's own change of speed, so the yaw's speed never drops at once.
@@ -800,12 +804,14 @@ public sealed partial class EnhancedTrekCamera
             _turnCap = float.MaxValue;
         var yaw = _yaw;
         var speedBefore = _yawSpeed;
+        var carried = 0f;
         if (released && _settling && _settleRoom && !_settleFromRest)
         {
             // Carried on toward behind the way he faces, slowing evenly into it from the speed it had: never quicker.
             var v = MathF.Abs(_yawSpeed);
             var left = MathF.Sign(e) == MathF.Sign(_yawSpeed) ? MathF.Abs(e) : 0;
             v = left > 1e-4f ? MathF.Max(0, v - v * v / (2 * left) * Tick) : 0;
+            carried = left;
             _yawSpeed = MathF.Sign(_yawSpeed) * v;
             yaw += _yawSpeed * Tick;
         }
@@ -814,7 +820,7 @@ public sealed partial class EnhancedTrekCamera
             // No settle: it brakes to rest, at StopBrake or as its approach slows it if that's sooner, whatever is left of its goal.
             var (x, v) = (yaw, _yawSpeed);
             Approach(ref x, ref v, yaw + e, rate, most, accel);
-            var kept = MathF.Max(0, MathF.Abs(speedBefore) - t.StopBrake * Degree * Tick);
+            var kept = MathF.Max(0, MathF.Abs(speedBefore) - Landing(speedBefore, t.StopBrake * Degree) * Tick);
             _yawSpeed = MathF.Sign(v) == MathF.Sign(speedBefore) ? MathF.Sign(v) * MathF.Min(MathF.Abs(v), kept) : v;
             yaw += _yawSpeed * Tick;
         }
@@ -834,8 +840,10 @@ public sealed partial class EnhancedTrekCamera
             yaw += (v - _yawSpeed) * Tick;
             _yawSpeed = v;
         }
-        // Its speed falls by no more than the brake allows in a tick, whatever slowed it (an urgent or tight accel, a cap).
-        var brake = brakeBy * Tick;
+        // Its speed falls by no more than the brake allows in a tick, whatever slowed it (an urgent or tight accel, a cap), and
+        // coming to rest by no more than its landing: the last of a turn fades out rather than running at its brake into a
+        // dead stop (the user's fifth round: "just needs a tad more deceleration right at the end").
+        var brake = (landing ? Landing(speedBefore, brakeBy) : brakeBy) * Tick;
         if (MathF.Abs(speedBefore) > brake && (MathF.Sign(_yawSpeed) != MathF.Sign(speedBefore) || MathF.Abs(_yawSpeed) < MathF.Abs(speedBefore) - brake))
         {
             var kept = MathF.Sign(speedBefore) * (MathF.Abs(speedBefore) - brake);
@@ -843,9 +851,33 @@ public sealed partial class EnhancedTrekCamera
             _yawSpeed = kept;
         }
         _yaw = Wrap(yaw);
+        _turnAge = MathF.Abs(_yawSpeed) > 0.05f * Degree && MathF.Sign(_yawSpeed) == MathF.Sign(speedBefore) ? _turnAge + Tick : 0;
         _yawAccel = (_yawSpeed - speedBefore) / Tick;
         _turned = Wrap(_yaw - from);
+        _carried = carried;
     }
+
+    /// <summary>
+    /// How fast the yaw's speed may fall at <paramref name="speed"/> under <paramref name="brake"/> (radians a second squared) as
+    /// a turn comes to rest: the brake itself down to <see cref="TrekCameraTuning.TurnLandFrom"/>, and under it a share of the
+    /// brake as the speed is of that, so the speed fades out (over TurnLandFrom / brake seconds, 0.15 s at the held brake)
+    /// instead of ramping straight into a stop; never less than <see cref="TrekCameraTuning.TurnLandLeast"/>, so it does stop.
+    /// Only a turn that has run a while lands (<see cref="TrekCameraTuning.TurnLandAge"/>).
+    /// </summary>
+    private float Landing(float speed, float brake)
+    {
+        var t = Tuning;
+        // A turn that has hardly begun stops as it started: a blip of the stick is taken back at the whole brake.
+        var grown = Smooth(_turnAge / MathF.Max(t.TurnLandAge, 1e-3f));
+        var from = MathF.Max(t.TurnLandFrom * Degree * grown, 1e-4f);
+        return MathF.Max(brake * MathF.Min(1, MathF.Abs(speed) / from), MathF.Min(brake, t.TurnLandLeast * Degree));
+    }
+
+    /// <summary>How long the yaw has been turning the one way, seconds.</summary>
+    private float _turnAge;
+
+    /// <summary>How far a settle carried on from his stop has yet to turn the boom, radians; 0 with none.</summary>
+    private float _carried;
 
     /// <summary>How far the boom's yaw turned this tick, radians.</summary>
     private float _turned;

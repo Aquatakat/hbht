@@ -157,6 +157,10 @@ namespace HBHT.Core.Cameras;
 /// <param name="BendAccel">How fast the bend's lean's speed may change, degrees a second squared, so it eases in and out of its ramps.</param>
 /// <param name="TurnEase">While the stick is held, the follow's cap comes down to what the curve asks no faster than this time constant, seconds, and the yaw brakes no harder than <see cref="TurnAccel"/>: the boom eases into its arrival rather than tracking the stick tick for tick.</param>
 /// <param name="TurnHeldBrake">How fast the follow's turn may slow while the stick is held, degrees a second squared; once it lets go, <see cref="TurnBrake"/>.</param>
+/// <param name="TurnLandFrom">The yaw's speed under which a turn coming to rest lands, degrees a second: under it the brake fades with the speed itself (the brake's share speed over this), so the last of a turn fades out over about this over the brake seconds instead of running at its brake into a dead stop. Not while the turn reverses.</param>
+/// <param name="TurnLandOver">How far round the other side of the way it turns the yaw's goal must be, degrees, for the turn to count as reversing rather than coming to rest: a reversing turn brakes whole, so the view answers a stick thrown the other way as quickly as before.</param>
+/// <param name="TurnLandAge">How long the yaw has turned the one way, seconds, before its turn lands whole: a turn younger than this (a blip of the stick) is taken back nearer the whole brake.</param>
+/// <param name="TurnLandLeast">The least a landing turn slows by, degrees a second squared, so it does come to rest.</param>
 /// <param name="TurnJerk">While the stick is held and nothing urges the boom, how fast the yaw's acceleration may change, degrees a second cubed (0 turns it off): it eases into and out of each change of speed.</param>
 /// <param name="SightReach">The sight lean (<c>EnhancedTrekCamera.Sight.cs</c>) acts only with the reach further than this, units.</param>
 /// <param name="SightBend">And only in a sustained bend: his slow turn rate past this, degrees a second.</param>
@@ -321,6 +325,10 @@ public sealed record TrekCameraTuning(
     float TurnEase = 0.15f,
     float TurnHeldBrake = 200,
     float TurnJerk = 1500,
+    float TurnLandFrom = 30,
+    float TurnLandLeast = 6,
+    float TurnLandOver = 10,
+    float TurnLandAge = 0.4f,
     float SightReach = 3,
     float SightBend = 8,
     float SightWait = 0.45f,

@@ -234,7 +234,11 @@ public sealed partial class EnhancedTrekCamera
                 var s = _lookSign;
                 var forward = s * (_turned + step);
                 var stillTurning = s * _yawSpeed > 1 * Degree;
-                var low = !_reversed && stillTurning ? 0 : -back;
+                // While the boom still turns the way it was going, the look goes on with it. Where a settle carries the boom
+                // on behind the way he faces, the pan comes home over the whole of that turn, in step with it, so the look
+                // slows once with the boom; let home at once it held the look still until it was spent and then let it go on.
+                var share = _carried > MathF.Abs(_pan) ? 1 - MathF.Abs(_pan) / _carried : 0;
+                var low = !_reversed && stillTurning ? share * s * _turned : -back;
                 var high = _reversed ? (s * (goal - _pan) > 0 && !stillTurning ? back : 0) : float.MaxValue;
                 forward = Math.Clamp(forward, low, MathF.Max(low, high));
                 if (forward < -1e-5f)

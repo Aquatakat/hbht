@@ -202,6 +202,37 @@ public class TrekCameraLeanTests
         Assert.Equal(0, framing.Weight, 3);
     }
 
+    /// <summary>A hunter it holds it keeps as he sneaks away past its watch: it lets go when he stops sneaking (the user's choice).</summary>
+    [Fact]
+    public void SneakingKeepsItsHunterUntilHeStopsSneaking()
+    {
+        var sneaking = true;
+        var framing = new SneakFraming { Sneaking = () => sneaking };
+        var hunter = new Vector3(8, 0.5f, 0);
+        framing.Hunters = _ => [(hunter, 20)];
+        var at = Player;
+        for (var i = 0; i < 60; i++)
+            framing.Step(at, Tuning);
+        Assert.True(framing.Holding);
+        // He sneaks away to 40 from it, twice its watch.
+        for (var i = 0; i < 600; i++)
+        {
+            at -= new Vector3(32f / 600, 0, 0);
+            framing.Step(at, Tuning);
+        }
+        Assert.True(framing.Holding, "it let go of the hunter as he sneaked out of its watch");
+        Assert.Equal(1, framing.Weight, 3);
+        // One out of its watch that it never held isn't taken up.
+        var fresh = new SneakFraming { Sneaking = () => true, Hunters = _ => [(hunter, 20)] };
+        fresh.Step(at, Tuning);
+        Assert.False(fresh.Holding);
+        sneaking = false;
+        for (var i = 0; i < 60; i++)
+            framing.Step(at, Tuning);
+        Assert.False(framing.Holding);
+        Assert.Equal(0, framing.Weight, 3);
+    }
+
     [Fact]
     public void ThePitchFollowsTheSlopeAheadByPartOfIt()
     {
