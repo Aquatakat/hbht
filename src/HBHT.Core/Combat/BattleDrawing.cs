@@ -135,8 +135,17 @@ public sealed class BattleDrawing
     /// <summary>The enhanced camera shown, for F3: the director's under Start Early, Camera: Enhanced's under Original if it's on.</summary>
     public EnhancedCamera? Enhanced => Turns == CombatTurns.StartEarly ? Director.Camera : Battle.CombatCamera.Enhanced;
 
-    /// <summary>How long a tick may step the battle ahead under Start Early; none for no limit but <see cref="TicksAhead"/>.</summary>
+    /// <summary>
+    /// How long a tick may step the battle ahead under Start Early; none for no limit but <see cref="TicksAhead"/>. Asked after each
+    /// tick it's stepped (<see cref="TickBudget"/>).
+    /// </summary>
     public TimeSpan? Budget { get; set; } = TimeSpan.FromMilliseconds(3);
+
+    /// <summary>
+    /// What the last drawn tick's budgets came to: where running ahead and the composer's searches were cut short, which in play is the
+    /// clock's doing (<see cref="DrawnBudgets.ByClock"/>). A recording keeps it on the tape, and the replay's ticks are handed it back.
+    /// </summary>
+    public DrawnBudgets Spent { get; private set; }
 
     /// <summary>How many ticks a tick may step the battle ahead under Start Early, at most.</summary>
     public int TicksAhead { get; set; } = 600;
@@ -157,9 +166,14 @@ public sealed class BattleDrawing
     /// </summary>
     /// <param name="skyDrawn">Whether the arena's sky is drawn, for its weather.</param>
     /// <param name="readInput">The player's controls, read only in a turn the player plays.</param>
-    public BattleStep Tick(ZoneEngine arena, bool skyDrawn, Func<PlayerInput>? readInput)
+    /// <param name="taped">
+    /// A replay's: what the tick's budgets came to as played, which cut the work short where the clock did then. None in play, where
+    /// <see cref="Budget"/> and <see cref="BattleComposer.SearchBudget"/> are counted on the clock.
+    /// </param>
+    public BattleStep Tick(ZoneEngine arena, bool skyDrawn, Func<PlayerInput>? readInput, DrawnBudgets? taped = null)
     {
         BattleStep step;
+        Spent = default;
         Director.Tuning = Battle.CombatCamera.Tuning;
         if (Turns == CombatTurns.Original && CaughtUp)
         {
@@ -173,9 +187,11 @@ public sealed class BattleDrawing
         {
             if (_aimHeld)
                 _aimHeld = AimHolds();
+            TickBudget? ahead = null;
             if (Turns == CombatTurns.StartEarly && !Battle.WaitsOnPlayer)
             {
-                RunAhead(arena);
+                ahead = taped is { } played ? TickBudget.Taped(played.Ahead) : TickBudget.Timed(Budget);
+                RunAhead(arena, ahead);
             }
             else if (CaughtUp || Turns == CombatTurns.StartEarly && _composer.AtPresent && !_aimHeld)
             {
@@ -185,7 +201,9 @@ public sealed class BattleDrawing
                 _aimHeld = AimHolds();
             }
             var clock = Stopwatch.StartNew();
-            var next = _composer.Next();
+            var search = taped is { } searched ? TickBudget.Taped(searched.Search) : TickBudget.Timed(_composer.SearchBudget);
+            var next = _composer.Next(search);
+            Spent = new DrawnBudgets(ahead?.SpentAt ?? 0, search.SpentAt, ahead?.ByClock == true || search.ByClock);
             Direct(next);
             SlowestCompose = clock.Elapsed > SlowestCompose ? clock.Elapsed : SlowestCompose;
             Draw(next);
@@ -208,13 +226,12 @@ public sealed class BattleDrawing
     }
 
     /// <summary>Steps the battle ahead without drawing, till it waits on the player or the tick's budget is spent.</summary>
-    private void RunAhead(ZoneEngine arena)
+    private void RunAhead(ZoneEngine arena, TickBudget budget)
     {
-        var clock = Budget is not null ? Stopwatch.StartNew() : null;
         for (var n = 0; n < TicksAhead && _composer.Actions.Last - _composer.Slowest() < MaxAhead && !Battle.WaitsOnPlayer; n++)
         {
             Step(arena, readInput: null, live: false);
-            if (clock is not null && clock.Elapsed > Budget)
+            if (budget.Spent())
                 break;
         }
     }

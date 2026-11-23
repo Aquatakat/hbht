@@ -18,11 +18,15 @@ public sealed partial class PlaythroughHost
 {
     private TapeState? _tape;
 
-    private sealed class TapeState(SessionSettings settings)
+    private sealed class TapeState(SessionSettings settings, int format)
     {
         public SessionSettings Settings = settings;
+        public readonly int Format = format;
         public int Reads;
         public readonly List<string> Problems = [];
+
+        /// <summary>What has been said once of the battles' drawing, and isn't said again each tick.</summary>
+        public bool SaidByClock, SaidCutShort, SaidNoBattle;
     }
 
     /// <summary>
@@ -39,7 +43,7 @@ public sealed partial class PlaythroughHost
         var host = new PlaythroughHost(game.Plugins, new PlaythroughOptions(playing, SavesFolder: savesFolder))
         {
             Battles = TapedBattles.Instance,
-            _tape = new TapeState(playing),
+            _tape = new TapeState(playing, header.Format),
             TapeRetune = retune,
             TapeSamePath = samePath,
         };
@@ -61,7 +65,57 @@ public sealed partial class PlaythroughHost
         var step = Step(tick);
         if (step is not null && tape.Reads != tick.Reads.Count)
             tape.Problems.Add($"{tick.Tick}: the session read the controls {tape.Reads} times, where the tape has {tick.Reads.Count}.");
+        if (step is not null)
+            CheckBudgets(tape, tick);
         return step;
+    }
+
+    /// <summary>
+    /// What the tick's battle's budgets came to against the tape's (<see cref="TapeBattle"/>), each trouble said once: a tape that
+    /// doesn't have them, so the clock decided (a recording from before they were kept, <see cref="TapeHeader.BattlesTaped"/>); work that
+    /// ended before the budget was spent as played; and a battle's tick on the tape where the replay has none, or the other way.
+    /// </summary>
+    private void CheckBudgets(TapeState tape, TapeTick tick)
+    {
+        var spent = Session.BattleBudgets;
+        if (tick.Battle is not { } taped)
+        {
+            if (spent is { ByClock: true } && !tape.SaidByClock)
+            {
+                tape.SaidByClock = true;
+                tape.Problems.Add($"{tick.Tick}: a battle under Combat Turns: Start Early is run ahead and scheduled by this machine's clock from here: "
+                    + (tape.Format < TapeHeader.BattlesTaped
+                        ? $"the tape is format {tape.Format}, recorded before what the budgets came to was kept (format {TapeHeader.BattlesTaped}), so the replay "
+                            + "parts from it, and what it shows of the battle isn't what was played."
+                        : "the tape has no battle's tick here, so the replay parts from it."));
+            }
+            else if (spent is not null && tape.Format >= TapeHeader.BattlesTaped && !tape.SaidNoBattle)
+            {
+                tape.SaidNoBattle = true;
+                tape.Problems.Add($"{tick.Tick}: a battle's drawing ticked, where the tape has no battle's tick.");
+            }
+            return;
+        }
+        if (spent is not { } came)
+        {
+            if (!tape.SaidNoBattle)
+            {
+                tape.SaidNoBattle = true;
+                tape.Problems.Add($"{tick.Tick}: the tape has a battle's tick, where no battle's drawing ticked.");
+            }
+            return;
+        }
+        if ((came.Ahead != taped.Ahead || came.Search != taped.Search) && !tape.SaidCutShort)
+        {
+            tape.SaidCutShort = true;
+            var which = new List<string>();
+            if (came.Ahead != taped.Ahead)
+                which.Add($"running ahead was cut short at its step {taped.Ahead}");
+            if (came.Search != taped.Search)
+                which.Add($"the search for a start at its step {taped.Search}");
+            tape.Problems.Add($"{tick.Tick}: the battle's work ended before the step its budget was spent on as played ({string.Join(", and ", which)}): "
+                + "the battle has parted from the tape's.");
+        }
     }
 
     private void PlayEvents(GameSession session, TapeTick tick)
@@ -159,6 +213,9 @@ public sealed partial class PlaythroughHost
     private SessionSettings TapeSettings(TapeTick tick)
     {
         var tape = _tape!;
+        // A battle's budgets as they came to as played, in place of the clock. A tape without them leaves the clock to it, which
+        // CheckBudgets says.
+        Session.TapedBudgets = tick.Battle is { } battle ? new DrawnBudgets(battle.Ahead, battle.Search) : null;
         if (tick.Settings is { } changed)
             tape.Settings = TapeRetune?.Invoke(changed) ?? changed;
         // The same path under another camera: trek's stick is turned by the look the player steered by, the camera drawn after the tick

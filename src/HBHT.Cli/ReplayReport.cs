@@ -11,14 +11,18 @@ internal static class ReplayReport
 {
     public const string Usage = """
           hbht camera replay <recording> [--segment <n>] [--log] [--every <ticks>]
-                             [--same-path] [--trek-camera <style>[,Name=value,...]] [--log-as <name>]
+                             [--same-path] [--trek-camera <style>[,Name=value,...]]
+                             [--battle-camera [<style>,]Name=value,...] [--log-as <name>]
                                                a recording made with the runtime's --record (a folder under
                                                out/recordings, or one segment's .tape.jsonl.gz) played again
-                                               headless, each segment checked against its tape to the bit; --log writes
-                                               the camera log beside it as segment-NN.replay.jsonl (--log-as: .<name>.jsonl),
-                                               a line every tick or every n ticks. --same-path turns trek's stick by the
-                                               look the recording's camera had, so he walks the recorded path under the
-                                               camera as it is now, or with --trek-camera's style and numbers
+                                               headless, each segment checked against its tape to the bit, a battle's
+                                               rules and schedule with it; --log writes the camera log beside it as
+                                               segment-NN.replay.jsonl (--log-as: .<name>.jsonl), a line every tick or
+                                               every n ticks. --same-path turns trek's stick by the look the recording's
+                                               camera had, so he walks the recorded path under the camera as it is now,
+                                               or with --trek-camera's style and numbers; --battle-camera plays the
+                                               battles by other numbers, where --same-path holds only their rules and
+                                               schedule to the tape
         """;
 
     public static int Run(PluginSet plugins, string[] args)
@@ -58,10 +62,29 @@ internal static class ReplayReport
                     var comma = spec.IndexOf(',');
                     var style = Enum.Parse<HBHT.Core.Cameras.CameraStyle>(comma < 0 ? spec : spec[..comma], ignoreCase: true);
                     var numbers = comma < 0 ? null : spec[(comma + 1)..];
-                    retune = settings => settings with
+                    var trekFirst = retune;
+                    retune = settings => (trekFirst?.Invoke(settings) ?? settings) with
                     {
                         TrekCamera = style,
                         TrekTuning = numbers is null ? settings.TrekTuning : (settings.TrekTuning ?? HBHT.Core.Cameras.TrekCameraTuning.Default).Parse(numbers),
+                    };
+                    break;
+                case "--battle-camera" when i + 1 < args.Length:
+                    // As the runtime's: a style first, if any, then the numbers by name.
+                    var battleSpec = args[++i];
+                    var battleComma = battleSpec.IndexOf(',');
+                    var battleHead = battleComma < 0 ? battleSpec : battleSpec[..battleComma];
+                    HBHT.Core.Cameras.CameraStyle? battleStyle = battleHead.Contains('=') ? null : Enum.Parse<HBHT.Core.Cameras.CameraStyle>(battleHead, ignoreCase: true);
+                    var battleNumbers = battleStyle is null ? battleSpec : battleComma < 0 ? "" : battleSpec[(battleComma + 1)..];
+                    var battleFirst = retune;
+                    retune = settings =>
+                    {
+                        var played = battleFirst?.Invoke(settings) ?? settings;
+                        return played with
+                        {
+                            Camera = battleStyle ?? played.Camera,
+                            CameraTuning = (played.CameraTuning ?? HBHT.Core.Combat.CameraTuning.Default).Parse(battleNumbers),
+                        };
                     };
                     break;
                 default:
@@ -85,7 +108,7 @@ internal static class ReplayReport
             Console.WriteLine(result);
             if (log)
                 Console.WriteLine($"  log: {logPath}");
-            parted |= samePath ? result.PlayerOff > 0 : !result.Matched;
+            parted |= samePath ? result.PlayerOff > 0 || result.BattlePartedAt is not null : !result.Matched;
         }
         return parted ? 2 : 0;
     }

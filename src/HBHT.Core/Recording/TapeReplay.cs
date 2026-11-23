@@ -10,12 +10,20 @@ namespace HBHT.Core.Recording;
 /// the tape's check and the replay's, and how many ticks were off and by how much at most. A replay that never parts played what the
 /// player saw, to the bit.
 /// </summary>
-/// <param name="SamePath">The replay was of the same path under another camera, where only the player is held to the tape.</param>
+/// <param name="SamePath">
+/// The replay was of the same path under another camera, where only the player is held to the tape, and a battle's rules and schedule
+/// (<see cref="BattlePartedAt"/>).
+/// </param>
 /// <param name="PlayerOff">The furthest the player was from the tape's, any tick.</param>
+/// <param name="BattleTicks">How many ticks of battles were checked against the tape's (<see cref="TapeBattle"/>).</param>
+/// <param name="BattlePartedAt">The tick a battle first parted from the tape's, if one did.</param>
+/// <param name="BattleParted">How it parted there: by its rules or its schedule (<see cref="TapeBattle.Parts"/>).</param>
 public sealed record TapeReplayResult(int Segment, long Played, long OnTape, long? PartedAt, TapeCheck? Expected, TapeCheck? Actual,
-    long TicksOff, float MostOff, HostEnd End, IReadOnlyList<string> Problems, bool SamePath = false, float PlayerOff = 0)
+    long TicksOff, float MostOff, HostEnd End, IReadOnlyList<string> Problems, bool SamePath = false, float PlayerOff = 0,
+    long BattleTicks = 0, long? BattlePartedAt = null, string? BattleParted = null)
 {
-    public bool Matched => PartedAt is null;
+    /// <summary>Whether the replay was the tape's throughout: the mode, the player and the camera every tick, and every battle's rules and schedule.</summary>
+    public bool Matched => PartedAt is null && BattlePartedAt is null;
 
     public override string ToString()
     {
@@ -26,7 +34,11 @@ public sealed record TapeReplayResult(int Segment, long Played, long OnTape, lon
             head += PlayerOff > 0 ? $"; the same path, but the player was off the tape's by {PlayerOff} at most" : "; the player walked the tape's path throughout";
         else
             head += PartedAt is { } at ? $"; parted at tick {at}: tape {Expected}, replay {Actual}; {TicksOff} ticks off, by {MostOff} at most"
-                : "; matched the tape throughout";
+                : BattlePartedAt is null ? "; matched the tape throughout" : "; the camera matched the tape throughout";
+        if (BattlePartedAt is { } battleAt)
+            head += $"; a battle parted from the tape's at tick {battleAt}: {BattleParted}";
+        else if (BattleTicks > 0)
+            head += $"; {BattleTicks} ticks of battle kept the tape's rules and schedule";
         return Problems.Count == 0 ? head : head + "\n  " + string.Join("\n  ", Problems.Take(20))
             + (Problems.Count > 20 ? $"\n  … and {Problems.Count - 20} more" : "");
     }
@@ -63,8 +75,9 @@ public static class TapeReplay
             var camera = new CameraLog();
             if (log is not null)
                 host.TapeNoted += (tick, e) => log.WriteLine($"{{\"note\":{{\"t\":{tick},\"text\":{System.Text.Json.JsonSerializer.Serialize(e.Text)}}}}}");
-            long played = 0, onTape = 0, off = 0;
-            long? partedAt = null;
+            long played = 0, onTape = 0, off = 0, battleTicks = 0;
+            long? partedAt = null, battlePartedAt = null;
+            string? battleParted = null;
             TapeCheck? expected = null, actual = null;
             var most = 0f;
             foreach (var tick in ticks)
@@ -85,13 +98,19 @@ public static class TapeReplay
                     if (partedAt is null)
                         (partedAt, expected, actual) = (tick.Tick, tick.Check, check);
                 }
+                if (tick.Battle is { } taped && TapeBattle.Of(host.Session) is { } battle)
+                {
+                    battleTicks++;
+                    if (battlePartedAt is null && battle.Parts(taped) is { } how)
+                        (battlePartedAt, battleParted) = (tick.Tick, how);
+                }
                 camera.Observe(host.Session, tick.Reads.Count > 0 ? tick.Reads[^1] : null);
                 if (log is not null && tick.Tick % logEvery == 0)
                     log.WriteLine(camera.Write(host.Session, header.Segment, tick.Tick));
                 visit?.Invoke(host, tick);
             }
             return new TapeReplayResult(header.Segment, played, onTape, partedAt, expected, actual, off, most, host.End, [.. host.TapeProblems],
-                samePath, playerOff);
+                samePath, playerOff, battleTicks, battlePartedAt, battleParted);
         }
         finally
         {

@@ -1,9 +1,17 @@
+using System.Globalization;
+using System.IO.Compression;
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using HBHT.Core;
+using HBHT.Core.Combat;
 using HBHT.Core.Playthrough;
 using HBHT.Core.Recording;
 using HBHT.Core.Trek;
+using HBHT.Core.Ui;
+using HBHT.Plugins;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Rom.Tests;
 
@@ -78,6 +86,223 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
             var live = File.ReadAllLines(SessionTape.File(recording.Folder, 1, SessionTape.LogSuffix));
             Assert.InRange(live.Length, host.Clock.Ticks / SessionRecording.LogEvery, host.Clock.Ticks / SessionRecording.LogEvery + 3);
             Assert.Single(File.ReadAllLines(Path.Combine(recording.Folder, SessionRecording.NotesFile)));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Plays the party's turns as a player does, by the stick and presses alone, which go on the tape: each turn he walks forward and a
+    /// little aside for 40 ticks (if he <paramref name="walks"/>), lets go, then attacks whoever A picks, skipping a turn whose attack is
+    /// refused; and now and then A hurries an AI's walk. Before each tick it sets the drawing's two budgets
+    /// (<see cref="BattleDrawing.Budget"/>, <see cref="BattleComposer.SearchBudget"/>) to nothing, a little, the game's own or no
+    /// limit, by the tick, as <paramref name="jitter"/> says: a machine whose speed changes from tick to tick, so the clock cuts the
+    /// work short at places no replay could guess. No limit on some ticks keeps the battle well ahead whatever the machine's load, so
+    /// there are actions settled for the composer to search starts for.
+    /// </summary>
+    private sealed class Fighter(bool walks, bool jitter) : IBattlePolicy
+    {
+        private Combatant? _turn;
+        private bool _refused;
+        private int _ticks;
+
+        public PlayerInput Tick(PlaythroughHost host, Battle battle)
+        {
+            var still = new PlayerInput(Vector2.Zero);
+            var drawing = host.Session.Drawing!;
+            if (jitter)
+            {
+                var roll = (uint)host.Clock.Ticks * 2654435761u >> 24;
+                drawing.Budget = (roll % 7) switch { < 2 => TimeSpan.Zero, < 4 => TimeSpan.FromMicroseconds(40), < 5 => TimeSpan.FromMilliseconds(3), _ => null };
+                drawing.Composer.SearchBudget = (roll / 7 % 5) switch { < 4 => TimeSpan.Zero, _ => TimeSpan.FromMilliseconds(2) };
+            }
+            if (battle.Over || battle.Fade.Fading)
+                return still;
+            if (!drawing.TakesPresses || !battle.WaitsOnPlayer)
+            {
+                if (drawing.Walking && host.Clock.Ticks % 97 == 0)
+                    host.Press(MenuAction.Accept);
+                return still;
+            }
+            if (_turn != battle.Current)
+                (_turn, _refused, _ticks) = (battle.Current, false, 0);
+            switch (battle.State)
+            {
+                case CombatState.Turn when walks && _ticks < 42:
+                    return ++_ticks <= 40 ? new PlayerInput(new Vector2(0.3f, 1)) : still;
+                case CombatState.Turn when _refused || host.Press(MenuAction.Accept) != PressOutcome.Taken:
+                    host.Press(MenuAction.TabPrevious);
+                    break;
+                case CombatState.TargetAttack or CombatState.TargetThrown when host.Press(MenuAction.Accept) != PressOutcome.Taken:
+                    host.Press(MenuAction.Back);
+                    _refused = true;
+                    break;
+            }
+            return still;
+        }
+    }
+
+    /// <summary>The four Chaos Scouts of Overworld O17 (object 4), fought where the player stands, as trek fights an encounter used there.</summary>
+    private BattleSetup Scouts(PlaythroughHost host)
+    {
+        var (objectId, _, party) = Data.Of<PartyObject>().Single(p => p.Id == RecordId.Parse("aidyn:mapobject/0/O17/4"));
+        var (place, terrain) = host.Session.Trek.Here();
+        return BattleSetup.WithParty(BattleSource.Encounter, objectId, party, place, terrain, ambush: false);
+    }
+
+    /// <summary>What a tick drew of a battle: the camera, and every body where and how it's drawn, to the bit.</summary>
+    private static string Drawn(PlaythroughHost host)
+    {
+        if (host.Session.Drawing is not { } drawing)
+            return "-";
+        var f = drawing.Frame;
+        var s = new StringBuilder();
+        s.Append(CultureInfo.InvariantCulture, $"{f.Tick} {f.State} {f.Current?.Slot} {Bits(f.Camera.Position)} {Bits(f.Camera.Aim)}");
+        foreach (var b in f.Bodies)
+            s.Append(CultureInfo.InvariantCulture, $" [{b.Combatant.Slot} {Bits(b.Centre)} a{b.Alpha} s{b.ActorState} c{b.ActorClock}]");
+        foreach (var n in f.Numbers)
+            s.Append(CultureInfo.InvariantCulture, $" [{n.Number.Slot} {n.Number.Amount} {n.Ticks}]");
+        return s.ToString();
+
+        static string Bits(Vector3 v) => $"{BitConverter.SingleToInt32Bits(v.X):x8}{BitConverter.SingleToInt32Bits(v.Y):x8}{BitConverter.SingleToInt32Bits(v.Z):x8}";
+    }
+
+    /// <summary>
+    /// A recording of the party before Rooughah (story save C) fighting the Chaos Scouts under Combat Turns: Start Early, played by
+    /// <see cref="Fighter"/> till the battle is over and trek has the player again: its tape, the tick after which the battle was cued
+    /// (by the test, as the runtime's <c>--battle</c> cues one, so the replay's <c>visit</c> cues it there too), and what each tick drew.
+    /// </summary>
+    private (string Tape, long CuedAfter, List<string> Drew, long Ticks) RecordBattle(SessionRecording recording, bool walks, bool jitter)
+    {
+        var playing = SessionSettings.From(new Settings { CombatTurns = CombatTurns.StartEarly });
+        var host = PlaythroughHost.From(StorySaves.Game(Data.Set, 'C'), PlaythroughOptions.Default with { Settings = playing }, opening: false,
+            recording: recording);
+        host.Battles = new Fighter(walks, jitter);
+        Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
+        // A second of trek first, so the cue falls after a tick on the tape.
+        Assert.Equal(HostRun.OutOfTicks, host.RunUntil(_ => false, 60));
+        var cuedAfter = recording.Tick - 1;
+        host.Session.CueBattle(Scouts(host));
+        var drew = Enumerable.Repeat("-", (int)recording.Tick).ToList();
+        for (var i = 0; i < 60_000 && host.End == HostEnd.None; i++)
+        {
+            if (host.BattlesFought is [.., { Ended: not null }] && host.PlayerHasControl)
+                break;
+            if (host.Step() is null)
+                break;
+            drew.Add(Drawn(host));
+        }
+        var fought = Assert.Single(host.BattlesFought);
+        output.WriteLine($"{fought}; {host.Clock.Ticks} ticks, ended {host.End}");
+        Assert.NotNull(fought.Ended);
+        recording.Dispose();
+        return (Assert.Single(SessionTape.Segments(recording.Folder)), cuedAfter, drew, host.Clock.Ticks);
+    }
+
+    [Fact]
+    public void ABattleUnderStartEarlyRecordedPlaysAgainFromItsTapeToTheBit()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hbht-tape-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var recording = SessionRecording.Start(root);
+            var (tape, cuedAfter, drew, ticks) = RecordBattle(recording, walks: true, jitter: true);
+
+            // The clock cut both kinds of work short as it was played, many times and at different places: running the battle ahead, and
+            // the composer's searches.
+            var battle = SessionTape.Read(tape).Ticks.Where(t => t.Battle is not null).Select(t => t.Battle!.Value).ToList();
+            output.WriteLine($"{battle.Count} ticks of battle; run ahead cut short on {battle.Count(b => b.Ahead > 0)} "
+                + $"(at {string.Join(",", battle.Where(b => b.Ahead > 0).Select(b => b.Ahead).Distinct().Order().Take(12))}…), "
+                + $"searches on {battle.Count(b => b.Search > 0)} (at {string.Join(",", battle.Where(b => b.Search > 0).Select(b => b.Search).Distinct().Order().Take(12))}…)");
+            Assert.True(battle.Count > 600, "the battle is too short to say much");
+            Assert.True(battle.Count(b => b.Ahead > 0) >= 5, "running ahead was hardly cut short");
+            Assert.True(battle.Count(b => b.Search > 0) >= 5, "the composer's searches were hardly cut short");
+
+            // Played again, with the budgets as the tape has them in place of the clock: the camera, the battle's rules and schedule and
+            // every body drawn, each tick, to the bit.
+            var again = new List<string>();
+            var result = TapeReplay.Run(Data.Set, tape, visit: (host, tick) =>
+            {
+                again.Add(Drawn(host));
+                if (tick.Tick == cuedAfter)
+                    host.Session.CueBattle(Scouts(host));
+            });
+            output.WriteLine(result.ToString());
+            Assert.True(result.Matched, result.ToString());
+            Assert.Empty(result.Problems);
+            Assert.Equal((ticks, ticks), (result.OnTape, result.Played));
+            Assert.Equal(battle.Count, result.BattleTicks);
+            Assert.Equal(drew.Count, again.Count);
+            for (var i = 0; i < drew.Count; i++)
+                Assert.True(drew[i] == again[i], $"tick {i} drew\n{again[i]}\nwhere it drew as played\n{drew[i]}");
+
+            // The same tape as one from before the budgets were kept (format 1, no battle's ticks): the replay goes by this machine's
+            // clock, parts, and says why at the battle's first tick the clock decided.
+            var old = Path.Combine(root, "old");
+            Directory.CreateDirectory(old);
+            File.Copy(SessionTape.File(recording.Folder, 1, SessionTape.StartSuffix), SessionTape.File(old, 1, SessionTape.StartSuffix));
+            using (var from = new StreamReader(new GZipStream(File.OpenRead(tape), CompressionMode.Decompress)))
+            using (var to = new StreamWriter(new GZipStream(File.Create(SessionTape.File(old, 1, SessionTape.TapeSuffix)), CompressionLevel.Fastest)))
+            {
+                var header = true;
+                while (from.ReadLine() is { } line)
+                {
+                    to.Write(header ? line.Replace($"\"format\":{TapeHeader.CurrentFormat}", "\"format\":1") : Regex.Replace(line, ",\"b\":\\[[^\\]]*\\]", ""));
+                    to.Write('\n');
+                    header = false;
+                }
+            }
+            var (oldHeader, oldTicks) = SessionTape.Read(SessionTape.File(old, 1, SessionTape.TapeSuffix));
+            Assert.Equal(1, oldHeader.Format);
+            Assert.DoesNotContain(oldTicks, t => t.Battle is not null);
+            var parted = TapeReplay.Run(Data.Set, SessionTape.File(old, 1, SessionTape.TapeSuffix), visit: (host, tick) =>
+            {
+                if (tick.Tick == cuedAfter)
+                    host.Session.CueBattle(Scouts(host));
+            });
+            output.WriteLine(parted.ToString());
+            Assert.False(parted.Matched);
+            Assert.Contains(parted.Problems, p => p.Contains("by this machine's clock") && p.Contains("format 1"));
+            Assert.True(parted.PartedAt > cuedAfter);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ABattleRecordedKeepsItsRulesAndScheduleUnderAnotherCameraWhereTheStickIsNotUsed()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hbht-tape-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            // The party attacks and never walks, so nothing of its turns is read against the camera.
+            using var recording = SessionRecording.Start(root);
+            var (tape, cuedAfter, _, ticks) = RecordBattle(recording, walks: false, jitter: true);
+
+            // The same path under a director that turns and stands otherwise in the watch: numbers the composer's shot question
+            // doesn't ask (BeatShots), so the battle and when each action is drawn are the tape's, and only the camera differs.
+            var result = TapeReplay.Run(Data.Set, tape, samePath: true,
+                retune: s => s with { CameraTuning = (s.CameraTuning ?? CameraTuning.Default).Parse("WatchTurn=11,WatchEase=5,StopLeast=10,TravelRise=2") },
+                visit: (host, tick) =>
+                {
+                    if (tick.Tick == cuedAfter)
+                        host.Session.CueBattle(Scouts(host));
+                });
+            output.WriteLine(result.ToString());
+            Assert.Equal((ticks, ticks), (result.OnTape, result.Played));
+            Assert.True(result.BattleTicks > 600);
+            Assert.Null(result.BattlePartedAt);
+            Assert.Empty(result.Problems);
+            Assert.Equal(0, result.PlayerOff);
+            // The camera did differ: the numbers changed are ones it goes by.
+            Assert.NotNull(result.PartedAt);
+            Assert.True(result.TicksOff > 100, $"the camera differed on only {result.TicksOff} ticks");
         }
         finally
         {

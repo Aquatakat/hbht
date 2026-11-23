@@ -406,6 +406,7 @@ public sealed class GameSession
         // The game's audio first, its music and one-shots, and the clock what plays on is kept by (GameAudio.IsPlaying), so a session
         // with no runtime keeps it as the runtime's does.
         Zone.Audio.Step();
+        BattleBudgets = null;
         if (settings != _settings)
         {
             _settings = settings;
@@ -507,6 +508,18 @@ public sealed class GameSession
     public bool ShowNthMember(int n) => Mode == GameMode.Menu && Menu.ShowNthMember(n);
 
     /// <summary>
+    /// What the budgets of the battle's drawing came to in the tick just stepped (<see cref="BattleDrawing.Spent"/>), which a recording
+    /// keeps on its tape; null if no battle's drawing ticked in it. Kept here past the battle's end, which takes the drawing with it.
+    /// </summary>
+    public DrawnBudgets? BattleBudgets { get; private set; }
+
+    /// <summary>
+    /// A replay's: what the budgets of the battle's drawing came to as played, for the tick about to be stepped, in place of the clock
+    /// (<see cref="BattleDrawing.Tick"/>). Null in play.
+    /// </summary>
+    public DrawnBudgets? TapedBudgets { get; set; }
+
+    /// <summary>
     /// Whether a battle's spells' visuals are drawn, and with them the sky's dimming as a spell is cast: all but under the runtime's
     /// <c>--spell-fx off</c>, a baseline. Only the drawing hangs on it: the visuals play in the core either way.
     /// </summary>
@@ -557,7 +570,8 @@ public sealed class GameSession
         if (Battle is not null)
         {
             // The battle steps as Combat Turns says, and a tick of it is drawn (Start Early).
-            var ran = Drawing!.Tick(Arena!, Sky.Drawn, readInput);
+            var ran = Drawing!.Tick(Arena!, Sky.Drawn, readInput, TapedBudgets);
+            BattleBudgets = Drawing.Spent;
             // Combat's states 14 and 27: the pause menu, mode 3.
             if (ran is BattleStep.Paused pause && !MenuOpen)
                 Send(new Transition.PauseBattle(pause.PartyTab, pause.CanFlee));

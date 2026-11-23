@@ -349,10 +349,11 @@ public sealed class BattleComposer
     }
 
     /// <summary>The next drawn tick: what can start is scheduled, every timeline moves to it, and the frame composed of them is returned.</summary>
-    public BattleFrame Next()
+    /// <param name="search">What the tick's searches may spend: <see cref="SearchBudget"/> of time from now if none is given, a replay's as it came to as played.</param>
+    public BattleFrame Next(TickBudget? search = null)
     {
         _drawn++;
-        return Frame = Compose();
+        return Frame = Compose(search ?? TickBudget.Timed(SearchBudget));
     }
 
     /// <summary>
@@ -408,9 +409,8 @@ public sealed class BattleComposer
     /// yet settled (its turn still playing, or its tail still being recorded) starts only when nothing else is drawing, and everything is
     /// put at its first tick first.
     /// </summary>
-    private void Schedule(List<Moment> played)
+    private void Schedule(List<Moment> played, TickBudget budget)
     {
-        var budget = System.Diagnostics.Stopwatch.StartNew();
         while (_unscheduled < _actions.Actions.Count)
         {
             var b = _actions.Actions[_unscheduled];
@@ -916,8 +916,11 @@ public sealed class BattleComposer
         }
     }
 
-    /// <summary>How long a drawn tick may spend searching for actions' starts.</summary>
-    public static readonly TimeSpan SearchBudget = TimeSpan.FromMilliseconds(2);
+    /// <summary>
+    /// How long a drawn tick may spend searching for actions' starts; none for no limit. Asked after each start tried and turned down
+    /// (<see cref="TickBudget"/>), over all the tick's searches.
+    /// </summary>
+    public TimeSpan? SearchBudget { get; set; } = TimeSpan.FromMilliseconds(2);
 
     /// <summary>Whether all of an action's ticks are known, and all its episodes' that could carry on past it.</summary>
     private bool Settled(DrawnAction b) =>
@@ -974,7 +977,7 @@ public sealed class BattleComposer
     /// body idling, draws then, nearer than both shapes' ticks recorded them. A search past <see cref="MaxSearch"/> ticks gives up, and
     /// the action waits for every earlier one.
     /// </summary>
-    private int? Search(DrawnAction b, System.Diagnostics.Stopwatch budget)
+    private int? Search(DrawnAction b, TickBudget budget)
     {
         if (_search?.Action != b)
         {
@@ -1024,7 +1027,7 @@ public sealed class BattleComposer
             }
             if (_travelBlocked && search.FirstTravel < 0)
                 search.FirstTravel = delay;
-            if (budget.Elapsed > SearchBudget)
+            if (budget.Spent())
             {
                 search.Next = delay + 1;
                 return null;
@@ -1546,10 +1549,10 @@ public sealed class BattleComposer
     /// plays what they reach once, in the recording's order, and draws the frame composed of them. Once the newest action has reached the
     /// battle's present, everything is put there.
     /// </summary>
-    private BattleFrame Compose()
+    private BattleFrame Compose(TickBudget search)
     {
         var played = new List<Moment>();
-        Schedule(played);
+        Schedule(played, search);
         var live = Live;
         if (live is not null)
         {

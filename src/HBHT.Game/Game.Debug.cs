@@ -55,6 +55,9 @@ public partial class Game
             return;
         _launched = true;
         _battlePlan = options.BattlePlan is { } plan ? Core.Combat.BattlePlan.Parse(plan) : null;
+        // Its presses go to the drawing, not through the session's doors.
+        if (_battlePlan is not null)
+            Unreplayable("--battle-plan");
         if (options.Menu is { } menu)
             Unreplayable("--menu " + menu);
         switch (options.Menu)

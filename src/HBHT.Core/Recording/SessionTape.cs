@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using HBHT.Core.Cameras;
+using HBHT.Core.Combat;
 using HBHT.Core.Trek;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
@@ -27,11 +28,18 @@ public sealed record TapeStart(string Set, string Chunk, float[] Local, float[] 
 /// started, the settings it played by, and the command line, which says what launch options ran that the replay doesn't carry out.
 /// </summary>
 /// <param name="Segment">The segment's number in its recording, from 1: the runtime starts one each time it builds its world.</param>
+/// <param name="Format">
+/// 2 since each drawn tick of a battle says what its budgets came to (<see cref="TapeBattle"/>). A tape of format 1 reads and replays
+/// still, but a battle on it under Combat Turns: Start Early parts (<see cref="BattlesTaped"/>).
+/// </param>
 /// <param name="SavesFolder">The folder the pause menu listed saves from, which the replay copies so its menus list the same.</param>
 public sealed record TapeHeader(int Format, int Segment, DateTimeOffset Started, string[] Args, TapeStart Start, SessionSettings Playing,
     string[] Plugins, string? SavesFolder)
 {
-    public const int CurrentFormat = 1;
+    public const int CurrentFormat = 2;
+
+    /// <summary>The first format whose battles' ticks are on the tape (<see cref="TapeBattle"/>).</summary>
+    public const int BattlesTaped = 2;
 }
 
 /// <summary>What the runtime asked of the session between two ticks, in the order it asked.</summary>
@@ -109,11 +117,71 @@ public readonly record struct TapeCheck(GameMode Mode, Vector3 Player, Vector3 E
 }
 
 /// <summary>
+/// A drawn tick of a battle on the tape: what its two budgets came to, which in play the clock decides and a replay plays back
+/// (<see cref="DrawnBudgets"/>, <see cref="TickBudget"/>), and what the battle is checked by after the tick, beside the camera
+/// (<see cref="TapeCheck"/>): how far it has been stepped, and a digest each of its rules and of its schedule.
+/// </summary>
+/// <param name="Ahead">The tick of running ahead that spent the drawing's budget (<see cref="BattleDrawing.Budget"/>), from 1, or 0 if none did.</param>
+/// <param name="Search">The start tried that spent the composer's (<see cref="BattleComposer.SearchBudget"/>), from 1, or 0 if none did.</param>
+/// <param name="Present">The battle's own tick, the last it was stepped to (<see cref="BattleActions.Last"/>); -1 on the tick it ended, which has no check.</param>
+/// <param name="Rules">A digest of the battle as it stands there: its state, whose turn, and every combatant's hit points and place.</param>
+/// <param name="Schedule">A digest of the drawing: the drawn tick and the drawn tick each action starts on.</param>
+public readonly record struct TapeBattle(int Ahead, int Search, int Present, int Rules, int Schedule)
+{
+    /// <summary>The tick just stepped, if a battle's drawing ticked in it.</summary>
+    public static TapeBattle? Of(GameSession session)
+    {
+        if (session.BattleBudgets is not { } spent)
+            return null;
+        if (session.Drawing is not { } drawing)
+            return new TapeBattle(spent.Ahead, spent.Search, -1, 0, 0);
+        var battle = drawing.Battle;
+        var rules = Fold(Fold(Seed, (int)battle.State), battle.Current?.Slot ?? -1);
+        foreach (var c in battle.Combatants)
+        {
+            if (c.Gone)
+                continue;
+            var at = c.Body.Sphere.Position;
+            rules = Fold(Fold(Fold(Fold(Fold(rules, c.Slot), c.Sheet.Hp), BitConverter.SingleToInt32Bits(at.X)), BitConverter.SingleToInt32Bits(at.Y)),
+                BitConverter.SingleToInt32Bits(at.Z));
+        }
+        var schedule = Fold(Seed, drawing.Drawn);
+        foreach (var a in drawing.Actions.Actions)
+            schedule = Fold(Fold(schedule, a.Index), a.Start ?? int.MinValue);
+        return new TapeBattle(spent.Ahead, spent.Search, drawing.Actions.Last, (int)rules, (int)schedule);
+    }
+
+    /// <summary>Whether the tick has a check: all but the one the battle ended on.</summary>
+    public bool Checked => Present >= 0;
+
+    /// <summary>
+    /// How this battle has parted from <paramref name="taped"/>, the tape's, in words, or null if it hasn't: it ended on another tick, it
+    /// has been stepped to another, it stands otherwise on the same one, or it's the same battle drawn on another schedule.
+    /// </summary>
+    public string? Parts(TapeBattle taped) =>
+        !Checked || !taped.Checked ? (Checked != taped.Checked ? $"its rules (it {(Checked ? "goes on" : "ended")}, where the tape's {(taped.Checked ? "goes on" : "ended")})" : null)
+        : Present != taped.Present ? $"its rules (stepped to its tick {Present}, where the tape's was at {taped.Present})"
+        : Rules != taped.Rules ? $"its rules (at its tick {Present}: its state, whose turn, or a combatant's hit points or place)"
+        : Schedule != taped.Schedule ? $"its schedule (at its tick {Present}, where its rules are the tape's: when an action starts drawing)" : null;
+
+    // FNV-1a, which is the same in every process, as HashCode isn't.
+    private const uint Seed = 2166136261;
+
+    private static uint Fold(uint hash, int value)
+    {
+        for (var i = 0; i < 4; i++)
+            hash = (hash ^ (byte)(value >> (8 * i))) * 16777619;
+        return hash;
+    }
+}
+
+/// <summary>
 /// One tick on the tape: what happened before it (<see cref="Events"/>), the settings if they changed, each time the session read the
-/// player's controls and what they were, whether only time passed (the free camera flying), and the check after it.
+/// player's controls and what they were, whether only time passed (the free camera flying), the check after it, and a battle's drawn
+/// tick if one's drawing ticked in it (<see cref="TapeBattle"/>).
 /// </summary>
 public sealed record TapeTick(long Tick, IReadOnlyList<TapeEvent> Events, SessionSettings? Settings, IReadOnlyList<PlayerInput> Reads,
-    bool Frozen, TapeCheck Check);
+    bool Frozen, TapeCheck Check, TapeBattle? Battle = null);
 
 /// <summary>
 /// A segment of a recording of play (docs/systems/cameras.md, the camera recordings): its header, the game it starts from, and every tick's
@@ -144,8 +212,8 @@ public static class SessionTape
             throw new InvalidDataException($"{path} is empty.");
         var header = JsonSerializer.Deserialize<TapeHeader>(first, PluginJson.Options)
             ?? throw new InvalidDataException($"{path} has no header.");
-        if (header.Format != TapeHeader.CurrentFormat)
-            throw new InvalidDataException($"{path} is format {header.Format}; this reads {TapeHeader.CurrentFormat}.");
+        if (header.Format is < 1 or > TapeHeader.CurrentFormat)
+            throw new InvalidDataException($"{path} is format {header.Format}; this reads 1 to {TapeHeader.CurrentFormat}.");
         return (header, Ticks(path));
     }
 
@@ -227,7 +295,13 @@ public static class SessionTape
         var settings = e.TryGetProperty("s", out var s) ? s.Deserialize<SessionSettings>(PluginJson.Options) : null;
         var c = e.GetProperty("c").EnumerateArray().Select(x => x.GetSingle()).ToArray();
         var check = new TapeCheck((GameMode)(int)c[0], new Vector3(c[1], c[2], c[3]), new Vector3(c[4], c[5], c[6]), new Vector3(c[7], c[8], c[9]));
-        return new TapeTick(e.GetProperty("t").GetInt64(), events, settings, reads, e.TryGetProperty("z", out var z) && z.GetBoolean(), check);
+        TapeBattle? battle = null;
+        if (e.TryGetProperty("b", out var drawn))
+        {
+            var b = drawn.EnumerateArray().Select(x => x.GetInt32()).ToArray();
+            battle = new TapeBattle(b[0], b[1], b[2], b[3], b[4]);
+        }
+        return new TapeTick(e.GetProperty("t").GetInt64(), events, settings, reads, e.TryGetProperty("z", out var z) && z.GetBoolean(), check, battle);
     }
 
     internal static void WriteEvent(Utf8JsonWriter w, TapeEvent e)
@@ -247,7 +321,8 @@ public static class SessionTape
         w.WriteEndObject();
     }
 
-    internal static void WriteTick(Utf8JsonWriter w, long tick, SessionSettings? settings, IReadOnlyList<PlayerInput> reads, bool frozen, TapeCheck check)
+    internal static void WriteTick(Utf8JsonWriter w, long tick, SessionSettings? settings, IReadOnlyList<PlayerInput> reads, bool frozen, TapeCheck check,
+        TapeBattle? battle)
     {
         w.WriteStartObject();
         w.WriteNumber("t", tick);
@@ -284,6 +359,16 @@ public static class SessionTape
             w.WriteNumberValue(v.Z);
         }
         w.WriteEndArray();
+        if (battle is { } b)
+        {
+            w.WriteStartArray("b");
+            w.WriteNumberValue(b.Ahead);
+            w.WriteNumberValue(b.Search);
+            w.WriteNumberValue(b.Present);
+            w.WriteNumberValue(b.Rules);
+            w.WriteNumberValue(b.Schedule);
+            w.WriteEndArray();
+        }
         w.WriteEndObject();
     }
 }

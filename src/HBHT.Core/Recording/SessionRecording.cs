@@ -125,8 +125,8 @@ public sealed class SessionRecording : IDisposable
     };
 
     /// <summary>
-    /// The tick just stepped, played by <paramref name="settings"/>: its reads, whether only time passed, and the check, and every
-    /// <see cref="LogEvery"/> ticks a line of the camera log.
+    /// The tick just stepped, played by <paramref name="settings"/>: its reads, whether only time passed, the check, and what a
+    /// battle's drawing came to in it (<see cref="TapeBattle"/>), and every <see cref="LogEvery"/> ticks a line of the camera log.
     /// </summary>
     public void Ticked(GameSession session, SessionSettings settings, bool frozen)
     {
@@ -136,7 +136,7 @@ public sealed class SessionRecording : IDisposable
         _settings = settings;
         _line.Clear();
         using (var w = new Utf8JsonWriter(_line))
-            SessionTape.WriteTick(w, _tick, changed, _reads, frozen, TapeCheck.Of(session));
+            SessionTape.WriteTick(w, _tick, changed, _reads, frozen, TapeCheck.Of(session), TapeBattle.Of(session));
         WriteLine(_line.WrittenSpan);
         _camera.Observe(session, _reads.Count > 0 ? _reads[^1] : null);
         _reads.Clear();
