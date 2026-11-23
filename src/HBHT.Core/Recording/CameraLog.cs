@@ -485,6 +485,32 @@ public sealed class CameraLog
         w.WriteNumber("driftRate", Round(camera.DriftRate * 180 / MathF.PI));
         w.WriteNumber("driftAngle", Round(camera.DriftAngle * 180 / MathF.PI));
         w.WriteNumber("plannedYaw", Round(camera.Planned.Yaw));
+        // The stop featured (what kind, which bodies, its mark), the next and the ticks till the camera sets off for it, and the travel.
+        if (director.Stop is { } stop)
+        {
+            w.WriteStartObject("stop");
+            w.WriteString("kind", stop.Kind);
+            w.WriteStartArray("bodies");
+            foreach (var name in stop.Names.Distinct())
+                w.WriteStringValue(name);
+            w.WriteEndArray();
+            Vec(w, "mark", stop.Mark);
+            w.WriteEndObject();
+        }
+        if (director.Next is { } next)
+        {
+            w.WriteStartObject("next");
+            w.WriteString("kind", next.Stop.Kind);
+            w.WriteStartArray("bodies");
+            foreach (var name in next.Stop.Names.Distinct())
+                w.WriteStringValue(name);
+            w.WriteEndArray();
+            Vec(w, "mark", next.Stop.Mark);
+            w.WriteNumber("in", next.In);
+            w.WriteEndObject();
+        }
+        w.WriteBoolean("travelling", director.Travelling);
+        w.WriteNumber("rise", Round(director.Rise));
         w.WriteEndObject();
         w.WriteEndObject();
     }

@@ -68,4 +68,17 @@ public sealed class CameraIntent
 
     /// <summary>Start Early's director: why it last moved off the enhanced camera's own shot, and how many ticks ago.</summary>
     public (string Why, int Ago)? Moved { get; set; }
+
+    /// <summary>The watch: the stop featured (its mark and bodies), in words; null for none.</summary>
+    public (string Words, Vector3 Mark)? Stop { get; set; }
+
+    public List<ShotSubject> StopBodies { get; } = [];
+
+    /// <summary>The watch: the next stop's mark and the ticks till the camera sets off for it; null for none due.</summary>
+    public (Vector3 Mark, int In)? NextStop { get; set; }
+
+    /// <summary>The watch: the drift's rate, degrees a second (positive anticlockwise from above), and whether a travel is under way.</summary>
+    public float Drift { get; set; }
+
+    public bool Travelling { get; set; }
 }

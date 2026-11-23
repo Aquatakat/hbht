@@ -62,6 +62,58 @@ public sealed class BeatShots : IBeatFraming
         return answer;
     }
 
+    /// <summary>
+    /// The watch's travel between two results (docs/systems/cameras.md, "The watch"): none where they share a stop; else the ticks the
+    /// camera's aim takes to cross from the middle of the one's bodies to the other's (<see cref="CameraTuning.Crossing"/>), plus
+    /// <see cref="CameraTuning.WatchArrive"/>, no more than <see cref="CameraTuning.TravelMost"/>. A pure function of their places, so
+    /// the composer can ask it for every start it tries.
+    /// </summary>
+    public int Travel(FramedBeat from, FramedBeat to)
+    {
+        if (SharesStop(from, to, Tuning))
+            return 0;
+        var way = Vector2.Distance(Ground(Middle(from)), Ground(Middle(to)));
+        return Math.Min(Tuning.TravelMost, Tuning.Crossing(way) + Tuning.WatchArrive);
+    }
+
+    /// <summary>
+    /// Whether one stop holds both results: the bodies of both (each one's subject and source) spread across the ground no more than
+    /// <see cref="CameraTuning.StopWiden"/> times the wider of either alone, each counted at least <see cref="CameraTuning.StopNear"/>.
+    /// </summary>
+    public static bool SharesStop(FramedBeat a, FramedBeat b, CameraTuning t)
+    {
+        var alone = MathF.Max(t.StopNear, MathF.Max(Spread(a, null), Spread(b, null)));
+        return Spread(a, b) <= alone * t.StopWiden;
+    }
+
+    /// <summary>The middle of a result's bodies: its subject, and its source where there is one.</summary>
+    public static Vector3 Middle(FramedBeat f) => f.Source is { } s ? (f.Subject + s) / 2 : f.Subject;
+
+    /// <summary>The widest two of a result's bodies (and another's, if given) stand apart across the ground.</summary>
+    private static float Spread(FramedBeat a, FramedBeat? b)
+    {
+        Span<Vector2> points = stackalloc Vector2[4];
+        var n = 0;
+        points[n++] = Ground(a.Subject);
+        if (a.Source is { } sa)
+            points[n++] = Ground(sa);
+        if (b is { } other)
+        {
+            points[n++] = Ground(other.Subject);
+            if (other.Source is { } sb)
+                points[n++] = Ground(sb);
+        }
+        var most = 0f;
+        for (var i = 0; i < n; i++)
+        {
+            for (var j = i + 1; j < n; j++)
+                most = MathF.Max(most, Vector2.Distance(points[i], points[j]));
+        }
+        return most;
+    }
+
+    private static Vector2 Ground(Vector3 v) => new(v.X, v.Z);
+
     /// <summary>A beat's subject as a shot holds it: the body it lands on, where it's drawn.</summary>
     public static ShotSubject Subject(FramedBeat b) => new(b.Subject, b.Beat.Subject.Body.ScaledRadius);
 

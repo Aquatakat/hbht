@@ -207,11 +207,15 @@ public sealed class BattleComposerTests
     [Fact]
     public void StartEarlysShotQuestionLetsBeatsAcrossTheFieldOverlapAndKeepsFarOnesApart()
     {
-        // The director's answer (BeatShots): two beats 24 apart share a wide shot, so C's turn starts on the first drawn tick; 120 apart,
-        // none holds both, and C's beat waits. Each question it's asked again is answered as before, without looking again.
-        var shots = new BeatShots(null, null, HBHT.Core.Combat.CameraTuning.Default);
+        // The director's answer (BeatShots): two beats 24 apart share a wide shot, so without the watch's travel C's turn starts on the
+        // first drawn tick; with it (Nov 22), they don't share a stop, and C's waits for the camera to fly between them. 120 apart, none
+        // holds both, and C's beat waits. Each question it's asked again is answered as before, without looking again.
+        var shots = new BeatShots(null, null, HBHT.Core.Combat.CameraTuning.Default with { TravelMost = 0 });
         Assert.Equal(1, Draw(Beating(new(-12, 0, 5), new(12, 0, 5)), shots).Starts[1]);
-        var far = new BeatShots(null, null, HBHT.Core.Combat.CameraTuning.Default);
+        var travelling = new BeatShots(null, null, HBHT.Core.Combat.CameraTuning.Default);
+        Assert.True(Draw(Beating(new(-12, 0, 5), new(12, 0, 5)), travelling).Starts[1] > 1);
+        // Without the travel: with it, two beats this far apart are spaced by the travel before the shot question is asked at all.
+        var far = new BeatShots(null, null, HBHT.Core.Combat.CameraTuning.Default with { TravelMost = 0 });
         Assert.True(Draw(Beating(new(-60, 0, 5), new(60, 0, 5)), far).Starts[1] > 1);
         Assert.True(far.Looked < far.Asked, $"looked into {far.Looked} of {far.Asked}");
     }
@@ -252,6 +256,24 @@ public sealed class BattleComposerTests
         Assert.Equal(bStrikes + hold, dStrikes);
         // Its 60 ticks' walk began as B was hit, overlapping B's beat as before.
         Assert.True(drawn.Starts[1] <= bStrikes, $"C's walk starts at {drawn.Starts[1]}");
+    }
+
+    [Fact]
+    public void TwoActionsResultsAcrossTheFieldStrikeAHoldAndTheCamerasTravelApart()
+    {
+        // The same two beats, 24 apart, under the director's answer (the watch's travel, Nov 22): they don't share a stop, so C's strikes
+        // the outcome hold and the camera's flight from B's to it after B's, which BeatShots.Travel says.
+        var hold = new StartEarlyPacing().OutcomeHold;
+        var shots = new BeatShots(null, null, HBHT.Core.Combat.CameraTuning.Default);
+        var drawn = Draw(Beating(new(-12, 0, 5), new(12, 0, 5)), shots, new StartEarlyPacing());
+        var (b, d) = (drawn.Actions.Actions[0].Beats.Single(), drawn.Actions.Actions[1].Beats.Single());
+        var bStrikes = drawn.Starts[0] + (b.From - drawn.Actions.Actions[0].First);
+        var dStrikes = drawn.Starts[1] + (d.From - drawn.Actions.Actions[1].First);
+        var travel = shots.Travel(new FramedBeat(b, b.From, new(-12, 0, 5), null), new FramedBeat(d, d.From, new(12, 0, 5), null));
+        Assert.InRange(travel, 1, HBHT.Core.Combat.CameraTuning.Default.TravelMost);
+        Assert.True(dStrikes - bStrikes >= hold + travel - 2, $"C's beat strikes {dStrikes - bStrikes} after B's, the hold and travel {hold + travel}");
+        // Near together, one stop: no travel.
+        Assert.Equal(0, shots.Travel(new FramedBeat(b, b.From, new(-1, 0, 5), null), new FramedBeat(d, d.From, new(1, 0, 5), null)));
     }
 
     [Fact]

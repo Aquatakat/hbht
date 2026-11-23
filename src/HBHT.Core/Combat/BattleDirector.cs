@@ -38,8 +38,10 @@ namespace HBHT.Core.Combat;
 /// asks as it schedules (<see cref="BattleComposer.Framing"/>): the director frames what it said could be held.
 /// </para>
 /// <para>
-/// <b>The watch.</b> While no turn of the player's is live they only watch, and the shot it holds drifts about its aim
-/// (<see cref="EnhancedCamera.Watch"/>, docs/systems/cameras.md, "The watch"): a still camera is the player's sign that they have the stick.
+/// <b>The watch.</b> While no turn of the player's is live they only watch: the shot features what happens next stop by stop
+/// (<see cref="WatchStop"/>), flown between under the caps with a gentle rise, and drifts about its aim (<see cref="EnhancedCamera.Watch"/>,
+/// docs/systems/cameras.md, "The watch"): a still camera is the player's sign that they have the stick. The beats-first framing, the hold's
+/// and brace's shots, the pin, a shot of its own and the walkers' draw-back above are how it frames under the player's control.
 /// </para>
 /// <para>
 /// <b>The stick.</b> In a turn the player plays, drawn on the present, its camera is handed to the battle (<see cref="CombatCamera.Hand"/>),
@@ -217,7 +219,7 @@ public sealed class BattleDirector
         // The result of the action led with, while the camera stages it (an AI's walk under way, a loosing shown), is the camera's to
         // come to: the walk's end frames whom it acts on, and the loosing gives way to the hit. Planned toward from the walk's wide
         // shot, it took a shot of its own on the target seconds before the throw left the hand (the user's, Nov 11).
-        var staged = Camera.Staging ? lead : null;
+        var staged = _staged = Camera.Staging ? lead : null;
         foreach (var (f, n) in composer.Coming(t.PlanMost))
         {
             _stillComing.Add(f.Beat);
@@ -291,10 +293,14 @@ public sealed class BattleDirector
 
         if (Camera.Intent.Moved is { } moved)
             Camera.Intent.Moved = moved with { Ago = moved.Ago + 1 };
-        // The watch (docs/systems/cameras.md, "The watch"): no turn of the player's open on the present, they only watch, and the shot
-        // drifts, so long as it still holds the beats and the walkers.
+        // The watch (docs/systems/cameras.md, "The watch"): no turn of the player's open on the present, they only watch. The shot
+        // features what happens next, stop by stop, flown between, and drifts, so long as it still holds what the stop holds.
         Camera.Watch = composer.Live is null;
-        Camera.DriftSees ??= shot => Camera.Finder is null || Sees(shot, _extra) && Sees(shot, _walkers);
+        Camera.Stopped = Camera.Watch == true && !Camera.Released && PlanStop(composer, frame, d);
+        if (!Camera.Stopped)
+            (_stop, _rise) = (null, 1);
+        Camera.DriftSees ??= shot => Camera.Finder is null
+            || (Camera.Stopped && _stop is { } stop ? Sees(shot, stop.Bodies) : Sees(shot, _extra) && Sees(shot, _walkers));
         Camera.Step(_scene, facts.Original, null);
         // A result cut to (a volley's hit, a spell landing on an ally among them) is held in its shot a whole outcome hold from the cut.
         if (Camera.HitCut && composer.Live is null && Camera.Motion is { } hit)
@@ -323,6 +329,9 @@ public sealed class BattleDirector
                 Camera.CutTo(shot);
                 BeatCuts++;
                 _pin = shot;
+                // Watching, the stop goes on from the shot cut to, and the drift with it.
+                if (Camera.Stopped && _stop is { } stop)
+                    (stop.Shot, _rise) = (shot, 1);
                 // A result cut to is held in the shot cut to a whole outcome hold from the cut, whether it strikes now or is already
                 // playing: the hold it struck in isn't split across the cut and let go early.
                 if (composer.Live is null && (struckNow.Count > 0 || _playing.Count > 0))
@@ -416,8 +425,7 @@ public sealed class BattleDirector
     {
         var t = Tuning;
         var way = aim is { } a ? new Vector2(f.Subject.X - a.X, f.Subject.Z - a.Z).Length() : 0;
-        var seconds = t.PlanSlack * 2 * MathF.Sqrt(way / MathF.Max(t.AimAcceleration, 1e-3f));
-        return Math.Min(t.PlanMost, (int)MathF.Ceiling(seconds * 60) + t.PlanMargin);
+        return Math.Min(t.PlanMost, t.Crossing(way) + t.PlanMargin);
     }
 
     /// <summary>
@@ -429,8 +437,11 @@ public sealed class BattleDirector
     /// </summary>
     private Shot Reframe(Shot goal, IReadOnlyList<ShotSubject> held)
     {
-        // The outcome hold: the shot the result struck in, drawn back where that holds the walkers too.
+        // The watch: the stop's shot, which the beats' and walkers' framing below doesn't touch.
         Framed = "goal";
+        if (Camera.Stopped && _stop is { } stop)
+            return StopShot(goal, stop);
+        // The outcome hold: the shot the result struck in, drawn back where that holds the walkers too.
         if (_brace is { } brace)
         {
             Framed = "brace";
@@ -642,6 +653,262 @@ public sealed class BattleDirector
             && MathF.Abs(shot.Pitch - now.Pitch) <= ShotFinder.Rad(t.CutPitch);
     }
 
+    /// <summary>
+    /// A stop of the watch (docs/systems/cameras.md, "The watch"): what one shot features in turn while the player only watches, results
+    /// that share a stop (<see cref="BeatShots.SharesStop"/>), or the walkers that matter heading in.
+    /// </summary>
+    public sealed class WatchStop
+    {
+        /// <summary>"result", "both" (two stops with no time between, held in one) or "walkers".</summary>
+        public required string Kind { get; init; }
+
+        /// <summary>The first beat it features, which names it; null for walkers.</summary>
+        public Beat? Key { get; init; }
+
+        /// <summary>The drawn tick its first result strikes, and its last.</summary>
+        public int First { get; set; }
+
+        public int Last { get; set; }
+
+        /// <summary>The bodies it holds: each result's subject and source, or the walkers where they are and where they end.</summary>
+        public List<ShotSubject> Bodies { get; } = [];
+
+        /// <summary>Who the bodies are, for the camera log.</summary>
+        public List<string> Names { get; } = [];
+
+        /// <summary>Where it aims.</summary>
+        public Vector3 Mark { get; set; }
+
+        /// <summary>Its shot, found once as it begins and kept while it lasts; null if none holds it.</summary>
+        public Shot? Shot { get; set; }
+
+        /// <summary>How far the camera stood as it began.</summary>
+        public float From { get; set; }
+    }
+
+    /// <summary>Results grouped as one stop would hold them, ordered by when they strike.</summary>
+    private sealed class StopGroup(FramedBeat lead, int at)
+    {
+        public FramedBeat Lead { get; } = lead;
+
+        public int First { get; } = at;
+
+        public int Last { get; set; } = at;
+
+        public List<FramedBeat> Beats { get; } = [lead];
+    }
+
+    private WatchStop? _stop;
+    private DrawnAction? _staged;
+    private readonly List<(FramedBeat Beat, int At)> _items = [];
+    private readonly List<StopGroup> _groups = [];
+    private readonly FollowPoint _mark = new();
+    private float _rise = 1;
+
+    /// <summary>The stop the watch features this tick, or null.</summary>
+    public WatchStop? Stop => Camera.Stopped ? _stop : null;
+
+    /// <summary>The stop after it, and the drawn ticks till the camera sets off for it, if one is due within the horizon.</summary>
+    public (WatchStop Stop, int In)? Next { get; private set; }
+
+    /// <summary>Whether the camera is flying between stops this tick, and the rise its goal is stood back by.</summary>
+    public bool Travelling { get; private set; }
+
+    public float Rise => _rise;
+
+    /// <summary>
+    /// The watch's stop this tick: the result striking or held (its outcome hold not over) and the results sharing its stop; else the
+    /// next, once the camera must set off to arrive <see cref="CameraTuning.WatchArrive"/> before it strikes; else the walkers that matter;
+    /// else none, and the lead action's own shot is what it features. The stop goes on to the next only once its own hold is over, unless
+    /// there's no time to fly between them, nor to arrive within <see cref="CameraTuning.WatchLate"/>, where it holds both if one shot can.
+    /// False for no stop.
+    /// </summary>
+    private bool PlanStop(BattleComposer composer, BattleFrame frame, int d)
+    {
+        var t = Tuning;
+        var hold = composer.Pacing.OutcomeHold;
+        Travelling = false;
+        _items.Clear();
+        foreach (var f in composer.PlayingNow())
+        {
+            var since = f.Tick - f.Beat.From;
+            if (since < hold)
+                _items.Add((f, d - since));
+        }
+        foreach (var (f, n) in composer.Coming(t.PlanMost))
+        {
+            // The action led with, while the camera stages it (an AI's walk, a loosing), comes to its own result as it always has.
+            if (f.Beat.Action != _staged || n <= t.BeatCutAhead)
+                _items.Add((f, d + n));
+        }
+        _items.Sort((a, b) => a.At.CompareTo(b.At));
+        _groups.Clear();
+        foreach (var (f, at) in _items)
+        {
+            if (_groups.Count > 0 && BeatShots.SharesStop(_groups[^1].Lead, f, t))
+            {
+                _groups[^1].Beats.Add(f);
+                _groups[^1].Last = at;
+            }
+            else
+            {
+                _groups.Add(new StopGroup(f, at));
+            }
+        }
+        var aim = Camera.Motion?.Current.Aim ?? Vector3.Zero;
+        var cur = _groups.Count > 0 && _groups[0].First <= d ? _groups[0] : null;
+        var next = cur is null ? _groups.FirstOrDefault() : _groups.ElementAtOrDefault(1);
+        var feature = cur;
+        StopGroup? both = null;
+        Next = null;
+        if (next is not null)
+        {
+            var cross = t.Crossing(Ground(BeatShots.Middle(next.Lead) - aim));
+            var due = next.First - t.WatchArrive - cross;
+            if (cur is null)
+            {
+                if (d >= due)
+                    feature = next;
+            }
+            else if (d >= due && cur.Last + hold + cross > next.First + t.WatchLate)
+            {
+                // No time to fly between them, nor to arrive late: one stop for both, aimed at the middle of them all, if one shot holds it.
+                both = next;
+            }
+            if (feature != next)
+                Next = (Describe(next, "result"), Math.Max(0, due - d));
+        }
+        if (feature is not null)
+        {
+            var kind = both is null ? "result" : "both";
+            var stop = Describe(feature, kind);
+            if (both is not null)
+                Add(stop, both);
+            if (_stop is not { } same || same.Kind != kind || same.Key != feature.Lead.Beat)
+            {
+                stop.Shot = FindStop(stop.Bodies);
+                if (stop.Shot is null && both is not null)
+                {
+                    stop = Describe(feature, "result");
+                    stop.Shot = FindStop(stop.Bodies);
+                }
+                return Keep(stop);
+            }
+            // Results joining the stop it features: its shot found again only if it doesn't hold them.
+            if (stop.Bodies.Count != same.Bodies.Count)
+            {
+                same.Bodies.Clear();
+                same.Bodies.AddRange(stop.Bodies);
+                same.Names.Clear();
+                same.Names.AddRange(stop.Names);
+                same.Last = stop.Last;
+                if (same.Shot is { } kept && Camera.Finder is { } f && !_shots.Sees(kept, same.Bodies, f.Sight))
+                    same.Shot = FindStop(same.Bodies) ?? kept;
+            }
+            return same.Shot is not null;
+        }
+        // The walkers that matter, heading in: one stop holding where they are and where they end, its mark the middle of them, smoothed.
+        var walkers = new WatchStop { Kind = "walkers" };
+        for (var i = 0; i < _walkers.Count; i++)
+        {
+            if (_matters[i])
+                walkers.Bodies.Add(_walkers[i]);
+        }
+        if (walkers.Bodies.Count > 0)
+        {
+            var middle = ShotFraming.Middle(walkers.Bodies);
+            if (_stop is { Kind: "walkers" } going && going.Shot is { } shot)
+            {
+                _mark.Step(middle, t.StopFollow);
+                going.Bodies.Clear();
+                going.Bodies.AddRange(walkers.Bodies);
+                going.Mark = _mark.At;
+                going.Shot = shot with { Aim = _mark.At };
+                return true;
+            }
+            walkers.Shot = FindStop(walkers.Bodies);
+            if (walkers.Shot is { } found)
+            {
+                _mark.Reset(found.Aim);
+                walkers.Mark = found.Aim;
+                foreach (var b in frame.Bodies)
+                {
+                    if (walkers.Bodies.Any(w => Ground(w.At - b.Centre) < 0.5f))
+                        walkers.Names.Add(b.Combatant.Sheet.Name);
+                }
+                return Keep(walkers);
+            }
+        }
+        _stop = null;
+        return false;
+
+        bool Keep(WatchStop stop)
+        {
+            _stop = stop;
+            stop.From = Camera.Motion?.Current.Distance ?? 0;
+            return stop.Shot is not null;
+        }
+    }
+
+    /// <summary>A group of results as a stop: its bodies, their names, its first and last strikes.</summary>
+    private WatchStop Describe(StopGroup g, string kind)
+    {
+        var stop = new WatchStop { Kind = kind, Key = g.Lead.Beat, First = g.First, Last = g.Last };
+        Add(stop, g);
+        return stop;
+    }
+
+    private void Add(WatchStop stop, StopGroup g)
+    {
+        foreach (var f in g.Beats)
+        {
+            stop.Bodies.Add(BeatShots.Subject(f));
+            stop.Names.Add(f.Beat.Subject.Sheet.Name);
+            if (f.Source is { } source && f.Beat.Source is { } who)
+            {
+                stop.Bodies.Add(new ShotSubject(source, who.Body.ScaledRadius, Tuning.SourceWeight));
+                stop.Names.Add(who.Sheet.Name);
+            }
+        }
+        stop.Last = Math.Max(stop.Last, g.Last);
+        stop.Mark = ShotFraming.Middle(stop.Bodies);
+    }
+
+    /// <summary>
+    /// A stop's shot: aimed at the middle of its bodies, as near as holds them, nearest the way the camera is headed, low across the field
+    /// first (<see cref="BeatShots.Find"/>); seen past the bodies where it can be.
+    /// </summary>
+    private Shot? FindStop(List<ShotSubject> bodies)
+    {
+        if (Camera.Finder is not { } finder || bodies.Count == 0)
+            return null;
+        var yaw = Camera.Motion is { } m ? (m.Moving ? m.Rest.Yaw : m.Current.Yaw) : 0;
+        return _shots.Find(bodies, yaw, null, sight: finder.Sight) ?? _shots.Find(bodies, yaw, null);
+    }
+
+    /// <summary>
+    /// The stop's shot as the goal: flown to by the capped motion, stood back by the travel's rise while the aim has far to go
+    /// (<see cref="CameraTuning.TravelRise"/>), the rise easing in and falling away as the camera nears, so it's smooth in the goal.
+    /// </summary>
+    private Shot StopShot(Shot goal, WatchStop stop)
+    {
+        var t = Tuning;
+        if (stop.Shot is not { } shot)
+            return goal;
+        var remaining = Camera.Motion is { } m ? Ground(m.Current.Aim - shot.Aim) : 0;
+        var target = remaining < 1 || remaining > t.CutDistance ? 1 : MathF.Min(t.TravelRise, 1 + t.TravelRisePer * remaining);
+        // Never standing back past TravelRise times where the camera stood as the stop began: a stop wider already needs no rise.
+        target = MathF.Min(target, MathF.Max(1, t.TravelRise * stop.From / MathF.Max(shot.Distance, 1e-3f)));
+        _rise = target > _rise ? MathF.Min(target, _rise + (t.TravelRise - 1) * t.TravelRiseRate / 60) : target;
+        Travelling = remaining >= 1 && remaining <= t.CutDistance;
+        Framed = $"stop, {stop.Kind}";
+        // The stop's shot is the director's: the camera's own cut to a shot of its own isn't made to it.
+        Camera.Steady = true;
+        return shot with { Distance = shot.Distance * _rise };
+    }
+
+    private static float Ground(Vector3 v) => new Vector2(v.X, v.Z).Length();
+
     /// <summary>Whether a shot holds every one of <paramref name="subjects"/> on the screen and sees it past the arena and the bodies.</summary>
     private bool Sees(Shot shot, List<ShotSubject> subjects)
     {
@@ -683,6 +950,15 @@ public sealed class BattleDirector
             intent.Beats.Add((BeatShots.Subject(f), f.Beat.Kind, n));
         intent.Walkers.Clear();
         intent.Walkers.AddRange(_walkers);
+        intent.StopBodies.Clear();
+        intent.Stop = null;
+        if (Stop is { } stop)
+        {
+            intent.Stop = ($"stop: {stop.Kind} of {string.Join(", ", stop.Names.Distinct())}{(Travelling ? string.Create(CultureInfo.InvariantCulture, $", flying there, risen {Rise:F2}x") : "")}", stop.Mark);
+            intent.StopBodies.AddRange(stop.Bodies);
+        }
+        intent.NextStop = Next is { } next ? (next.Stop.Mark, next.In) : null;
+        (intent.Drift, intent.Travelling) = (Camera.DriftRate * 180 / MathF.PI, Travelling);
         intent.Director = Lead is { } a ? $"leading action {a.Index}{(a.Current is { } c ? $", {c.Sheet.Name}'s" : "")}" : "leading nothing";
         if (_hold is { } h)
             intent.Director += string.Create(CultureInfo.InvariantCulture, $"; holding the outcome {(h.Until - _drawn) / 60f:F1} s");

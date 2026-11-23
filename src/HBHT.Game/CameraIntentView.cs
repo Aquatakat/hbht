@@ -21,7 +21,7 @@ public partial class CameraIntentView : Control
         Shown = Colors.White, GoalCyan = new(0.3f, 0.95f, 1), VantageMagenta = new(1, 0.35f, 1), FollowGreen = new(0.4f, 1, 0.4f),
         Party = new(0.4f, 0.65f, 1), Enemy = new(1, 0.4f, 0.4f), Dead = new(0.5f, 0.5f, 0.5f), Frame = new(1, 1, 1, 0.5f),
         RailOrange = new(1, 0.6f, 0.2f), Legend = new(1, 1, 1, 0.7f), BeatPink = new(1, 0.3f, 0.75f), ComingViolet = new(0.7f, 0.55f, 1),
-        WalkerTeal = new(0.25f, 0.9f, 0.75f);
+        WalkerTeal = new(0.25f, 0.9f, 0.75f), StopGold = new(1, 0.8f, 0.35f);
 
     /// <summary>The map's size and margin, and the legend's text, as shares of the view's height.</summary>
     private const float MapShare = 0.32f, MarginShare = 0.012f, TextShare = 0.0135f;
@@ -276,6 +276,17 @@ public partial class CameraIntentView : Control
                 DrawArc(p, MathF.Max(6, s.Radius * scale + 4), 0, Mathf.Tau, 16, colour, 2 * _px);
             }
         }
+        // The watch's stop: its bodies and its mark, and the next stop's mark.
+        foreach (var s in intent.StopBodies)
+        {
+            var p = At3(s.At);
+            if (Inside(p))
+                DrawArc(p, MathF.Max(9, s.Radius * scale + 7), 0, Mathf.Tau, 16, StopGold, _px);
+        }
+        if (intent.Stop is { } stopped && Inside(At3(stopped.Mark)))
+            Diamond(At3(stopped.Mark), 5 * _px, StopGold);
+        if (intent.NextStop is { } nextStop && Inside(At3(nextStop.Mark)))
+            Diamond(At3(nextStop.Mark), 3 * _px, StopGold);
         if (intent.Follow is { } follow && Inside(At3(follow)))
             DrawCircle(At3(follow), 2.5f * _px, FollowGreen);
         // The goal's eye and what it would see, and the eye shown and what it sees.
@@ -302,6 +313,13 @@ public partial class CameraIntentView : Control
                 string.Create(CultureInfo.InvariantCulture, $"moved: {moved.Why}, {moved.Ago / 60f:F1} s ago"), HorizontalAlignment.Left, mapSize, text,
                 BeatPink);
         }
+        // The watch: the stop, the drift, and the next stop.
+        if (intent.Stop is { } stop || intent.NextStop is not null || intent.Drift != 0)
+        {
+            var words = string.Create(CultureInfo.InvariantCulture,
+                $"{intent.Stop?.Words ?? "no stop"}; drift {intent.Drift:+0.0;-0.0;0} deg/s{(intent.NextStop is { } n ? $"; next stop in {n.In / 60f:F1} s" : "")}");
+            DrawString(font, new Vector2(box.Position.X, box.End.Y + line * lines++), words, HorizontalAlignment.Left, mapSize, text, StopGold);
+        }
         // Why it last swung onto a new framing, for three seconds after.
         if (intent.Swung is { Ago: < 180 } swung)
         {
@@ -312,7 +330,7 @@ public partial class CameraIntentView : Control
         string[] legend = intent.Director is null
             ? ["white shown, cyan its goal", "yellow held, orange if it can be, red the target", "magenta the vantage, green the follow point"]
             : ["white shown, cyan its goal", "yellow held, orange if it can be, red the target", "magenta the vantage, green the follow point",
-                "pink a beat playing, violet one to come, teal a walker"];
+                "pink a beat playing, violet one to come, teal a walker", "gold the watch's stop and its mark, the next stop's small"];
         for (var i = 0; i < legend.Length; i++)
             DrawString(font, new Vector2(box.Position.X, box.End.Y + line * (i + lines)), legend[i], HorizontalAlignment.Left, mapSize, text - 2, Legend);
 

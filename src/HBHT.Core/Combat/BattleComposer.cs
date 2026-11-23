@@ -953,6 +953,9 @@ public sealed class BattleComposer
         public List<Placed>[] Mine { get; } = mine;
         public List<Pair> Pairs { get; } = pairs;
 
+        /// <summary>The first delay tried that only the camera's travel ruled out, or -1.</summary>
+        public int FirstTravel { get; set; } = -1;
+
         /// <summary>The earlier actions' beats that end on the search's first drawn tick or after, by the drawn ticks they play on.</summary>
         public List<(Beat Beat, int From, int To)> Beats { get; } = beats;
 
@@ -994,7 +997,7 @@ public sealed class BattleComposer
             }
             var window = Window(b);
             if (start > window)
-                return start;
+                return Spaced(b, start);
             // What the others draw on each drawn tick of the window, as if this one weren't there, and what this one draws by its own ticks.
             var n = window - start + 1;
             var theirs = new List<Placed>[n];
@@ -1004,29 +1007,23 @@ public sealed class BattleComposer
                 theirs[i] = Others(b, start + i);
                 mine[i] = Mine(b, i);
             }
-            var beats = new List<(Beat, int, int)>();
-            for (var i = _live; i < b.Index; i++)
-            {
-                var a = _actions.Actions[i];
-                foreach (var beat in a.Beats)
-                {
-                    var (from, to) = (a.DrawnAt(beat.From, beat.Part), a.DrawnAt(Shown(beat), beat.Part));
-                    if (to >= start || from + Pacing.OutcomeHold > start)
-                        beats.Add((beat, from, to));
-                }
-            }
-            _search = new Searching(b, start, window, mine, Pairs(theirs, mine), beats);
+            _search = new Searching(b, start, window, mine, Pairs(theirs, mine), BeatsNear(b, start));
         }
         var search = _search;
         var delays = Math.Min(search.Window - search.Start + 1, MaxSearch + 1);
         _shapes.Clear();
         for (var delay = Math.Max(search.Next, _drawn - search.Start); delay < delays; delay++)
         {
+            _travelBlocked = false;
             if (Clear(search, delay))
             {
                 _search = null;
+                if (search.FirstTravel >= 0)
+                    (TravelDelays, TravelDelayed) = (TravelDelays + 1, TravelDelayed + delay - search.FirstTravel);
                 return search.Start + delay;
             }
+            if (_travelBlocked && search.FirstTravel < 0)
+                search.FirstTravel = delay;
             if (budget.Elapsed > SearchBudget)
             {
                 search.Next = delay + 1;
@@ -1034,7 +1031,52 @@ public sealed class BattleComposer
             }
         }
         _search = null;
-        return Math.Max(search.Window + 1, _drawn);
+        var after = Math.Max(search.Window + 1, _drawn);
+        return Spaced(b, after);
+    }
+
+    /// <summary>
+    /// The earlier actions' beats an action starting from drawn tick <paramref name="start"/> could come near: those shown then or
+    /// after, or struck within an outcome hold and the camera's longest travel before (<see cref="StartEarlyPacing.TravelReach"/>).
+    /// </summary>
+    private List<(Beat Beat, int From, int To)> BeatsNear(DrawnAction b, int start)
+    {
+        var beats = new List<(Beat, int, int)>();
+        for (var i = _live; i < b.Index; i++)
+        {
+            var a = _actions.Actions[i];
+            foreach (var beat in a.Beats)
+            {
+                var (from, to) = (a.DrawnAt(beat.From, beat.Part), a.DrawnAt(Shown(beat), beat.Part));
+                if (to >= start || from + Pacing.OutcomeHold + Pacing.TravelReach > start)
+                    beats.Add((beat, from, to));
+            }
+        }
+        return beats;
+    }
+
+    /// <summary>
+    /// An action starting once every earlier one has drawn its last (<paramref name="start"/>, past the window searched) has nothing to
+    /// cross but the camera's travel: it starts no sooner than its results are a hold and a travel after theirs (<see cref="BeatsClear"/>).
+    /// </summary>
+    private int Spaced(DrawnAction b, int start)
+    {
+        var search = new Searching(b, start, start - 1, [], [], BeatsNear(b, start));
+        var most = Pacing.OutcomeHold + Pacing.TravelReach;
+        var first = -1;
+        for (var k = 0; k < most; k++)
+        {
+            _travelBlocked = false;
+            if (BeatsClear(search, start + k))
+            {
+                if (first >= 0)
+                    (TravelDelays, TravelDelayed) = (TravelDelays + 1, TravelDelayed + k - first);
+                return start + k;
+            }
+            if (_travelBlocked && first < 0)
+                first = k;
+        }
+        return start + most;
     }
 
     /// <summary>How many drawn ticks past its earliest an action's start is searched for, before it waits for every earlier one.</summary>
@@ -1107,9 +1149,15 @@ public sealed class BattleComposer
             var (from, to) = (start + b.Offset(mine.From, mine.Part), start + b.Offset(Shown(mine), mine.Part));
             foreach (var (theirs, theirFrom, theirTo) in search.Beats)
             {
-                // Each result is held on the screen a moment before another action's strikes (the outcome hold), either way round.
-                if (Math.Abs(from - theirFrom) < hold)
+                // Each result is held on the screen a moment before another action's strikes (the outcome hold), either way round, and
+                // the camera given the time to fly from the one to the other where one stop doesn't feature both (the watch's travel).
+                var gap = Math.Abs(from - theirFrom);
+                if (gap < hold || gap < hold + Travel(mine, theirs, from < theirFrom))
+                {
+                    if (Math.Abs(from - theirFrom) >= hold)
+                        _travelBlocked = true;
                     return false;
+                }
                 if (theirTo < from || theirFrom > to)
                     continue;
                 var d = Math.Max(from, theirFrom);
@@ -1130,6 +1178,27 @@ public sealed class BattleComposer
             }
         }
         return true;
+    }
+
+    private readonly Dictionary<(Beat, Beat), int> _travels = [];
+    private bool _travelBlocked;
+
+    /// <summary>How many actions were started later for the camera's travel alone, and by how many drawn ticks in all.</summary>
+    public int TravelDelays { get; private set; }
+
+    public int TravelDelayed { get; private set; }
+
+    /// <summary>
+    /// The camera's travel between two results of different actions (<see cref="IBeatFraming.Travel"/>), each as recorded as it strikes,
+    /// from the one striking first: asked once a pair.
+    /// </summary>
+    private int Travel(Beat mine, Beat theirs, bool mineFirst)
+    {
+        var key = mineFirst ? (mine, theirs) : (theirs, mine);
+        if (_travels.TryGetValue(key, out var known))
+            return known;
+        var travel = Framed(key.Item1, key.Item1.From) is { } a && Framed(key.Item2, key.Item2.From) is { } b ? Framing.Travel(a, b) : 0;
+        return _travels[key] = travel;
     }
 
     /// <summary>

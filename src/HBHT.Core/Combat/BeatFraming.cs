@@ -21,6 +21,13 @@ public interface IBeatFraming
     /// keep them in shot as it opens.
     /// </summary>
     bool CanHold(int drawn, IReadOnlyList<FramedBeat> beats, Vector3? turn);
+
+    /// <summary>
+    /// The drawn ticks the camera needs, beyond the outcome hold, between the result <paramref name="from"/> striking and another action's
+    /// <paramref name="to"/> striking, to fly from the one to the other while the player watches: 0 where one shot features both. Each is
+    /// as the recording has it as it strikes. Asked for every start the composer tries, so quick and the same for the same question.
+    /// </summary>
+    int Travel(FramedBeat from, FramedBeat to);
 }
 
 /// <summary>A beat as a shot would hold it on a drawn tick: the tick of its own it's drawn at then, and where its bodies are drawn.</summary>
@@ -60,6 +67,9 @@ public sealed class SpreadFraming(float spread = SpreadFraming.DefaultSpread) : 
         }
         return true;
     }
+
+    /// <summary>The stand-in has no camera to fly: no travel.</summary>
+    public int Travel(FramedBeat from, FramedBeat to) => 0;
 }
 
 /// <summary>
@@ -80,6 +90,13 @@ public sealed record StartEarlyPacing
     /// that showed it strike.
     /// </summary>
     public int OutcomeHold { get; init; } = 60;
+
+    /// <summary>
+    /// How many drawn ticks past an earlier action's result's hold the composer still asks the framing for the camera's travel from it
+    /// (<see cref="IBeatFraming.Travel"/>): no less than the longest travel the framing answers (the director's
+    /// <see cref="CameraTuning.TravelMost"/>, 150).
+    /// </summary>
+    public int TravelReach { get; init; } = 240;
 
     /// <summary>
     /// How wide an arc about its caster, in degrees, the targets of a spell cast at several at once may spread over and still be faced:

@@ -637,7 +637,46 @@ public sealed record CameraTuning
     /// The farthest the drift turns a shot from the one planned, degrees: there it eases to rest, so a shot held long isn't carried round
     /// to an angle nobody chose.
     /// </summary>
-    public float WatchMost { get; init; } = 30;
+    public float WatchMost { get; init; } = 90;
+
+    /// <summary>
+    /// The watch's stops: the ticks before a result strikes by which the camera is to have arrived at the stop featuring it, and how long a
+    /// stop's shot is flown to ahead of that (<see cref="Crossing"/>).
+    /// </summary>
+    public int WatchArrive { get; init; } = 30;
+
+    /// <summary>How many ticks after a result strikes the camera may still arrive at its stop, where there wasn't time to arrive before.</summary>
+    public int WatchLate { get; init; } = 20;
+
+    /// <summary>The most the composer delays a result for the camera's travel to it (<see cref="BeatShots.Travel"/>): two and a half seconds.</summary>
+    public int TravelMost { get; init; } = 150;
+
+    /// <summary>
+    /// Two results share a stop where the bodies of both spread across the ground no more than this many times the wider of either alone
+    /// (<see cref="BeatShots.SharesStop"/>): a pack on one party member is one stop.
+    /// </summary>
+    public float StopWiden { get; init; } = 1.35f;
+
+    /// <summary>The spread across the ground, units, any result's bodies count as at least, when two are compared for one stop.</summary>
+    public float StopNear { get; init; } = 3;
+
+    /// <summary>The most a travel between stops stands the camera back by, times the stop's distance: the user's "short gentle zoom out".</summary>
+    public float TravelRise { get; init; } = 1.3f;
+
+    /// <summary>How much the travel's rise grows for each unit the aim has left to go, till <see cref="TravelRise"/>.</summary>
+    public float TravelRisePer { get; init; } = 0.03f;
+
+    /// <summary>How quickly the rise comes in, times its whole a second, so it's an ease in the goal, not a step.</summary>
+    public float TravelRiseRate { get; init; } = 0.6f;
+
+    /// <summary>How smoothly a walkers' stop's mark follows the middle of the walkers, seconds (a <see cref="FollowPoint"/>'s).</summary>
+    public float StopFollow { get; init; } = 0.6f;
+
+    /// <summary>
+    /// The ticks the aim takes to cross <paramref name="way"/> units under its cap, starting and ending at rest (<c>2√(d / a)</c>), by
+    /// <see cref="PlanSlack"/>: what a beat to come is planned toward ahead of, and what the composer spaces results apart by.
+    /// </summary>
+    public int Crossing(float way) => way <= 0 ? 0 : (int)MathF.Ceiling(PlanSlack * 2 * MathF.Sqrt(way / MathF.Max(AimAcceleration, 1e-3f)) * 60);
 
     public MotionCaps Caps => new(AimAcceleration, TurnAcceleration, ZoomAcceleration, Settle, TurnSettle, ZoomSettle);
 

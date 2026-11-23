@@ -266,6 +266,9 @@ public sealed class EnhancedCamera
     private float _driftRate, _driftAngle;
     private int _driftSign = -1, _driftLooked, _driftTicks;
     private bool _driftBlocked;
+
+    /// <summary>Whether the drift found its way blocked and eased to rest, till the next shot is planned.</summary>
+    public bool DriftBlocked => _driftBlocked;
     private Shot? _driftPlanned, _driftGoal;
 
     /// <summary>The point it follows whoever's turn it is by (<see cref="CameraTuning.FollowSmoothing"/>), once it has one.</summary>
@@ -302,6 +305,12 @@ public sealed class EnhancedCamera
     /// user's notch of a zoom as a loosing gave way to its hit (Nov 11).
     /// </summary>
     public bool Steady { get; set; }
+
+    /// <summary>
+    /// Set by Start Early's director each tick: whether the watch features a stop of its own (docs/systems/cameras.md, "The watch"), so
+    /// the goal is the stop's shot, which an AI's walk rail doesn't carry and the drift needn't wait for.
+    /// </summary>
+    public bool Stopped { get; set; }
 
     /// <summary>
     /// Whether it's showing the first of an action's shots that end on its result: an AI's walk under way, whose end frames whom it acts
@@ -619,7 +628,7 @@ public sealed class EnhancedCamera
                 _motion.Turn(turnedBy);
         }
         // An AI's walk: carried along with its shot's own change, so the eye that moves a little and the turn after the walker don't trail.
-        if (_walkMoved is { } moved)
+        if (_walkMoved is { } moved && !Stopped)
             _motion.Follow(moved.From, moved.To);
 
         var now = _motion.Current;
@@ -771,11 +780,19 @@ public sealed class EnhancedCamera
         {
             _driftAngle = 0;
             _driftBlocked = false;
-            if (MathF.Abs(_motion.Speeds.Yaw) > Rad(1))
+            // The way the camera is about to turn to the new shot, so the drift carries the move on rather than fighting it; else the way
+            // it already turns.
+            var toward = Shot.Wrap(planned.Yaw - _motion.Current.Yaw);
+            if (MathF.Abs(toward) > Rad(5))
+                _driftSign = MathF.Sign(toward);
+            else if (MathF.Abs(_motion.Speeds.Yaw) > Rad(1))
                 _driftSign = MathF.Sign(_motion.Speeds.Yaw);
         }
         // An AI's walk shown on its rail is a moving shot already: the drift waits for it to stop.
-        var want = _walkMoved is not null || _driftBlocked ? 0 : _driftSign * turn;
+        // Only while the rail moves: once the walk's shot comes to rest, a still camera there would read as the player's (rats, Nov 22).
+        var railing = _walkMoved is { } rail && !Stopped && (Vector3.Distance(rail.From.Aim, rail.To.Aim) * 60 > 0.3f
+            || MathF.Abs(Shot.Wrap(rail.To.Yaw - rail.From.Yaw)) * 60 > Rad(2));
+        var want = railing || _driftBlocked ? 0 : _driftSign * turn;
         // Near its farthest, it eases to rest there: v²/2a short of it, slowing as fast as WatchEase lets it.
         var left = Rad(t.WatchMost) - _driftSign * _driftAngle;
         if (want != 0 && _driftRate * _driftSign > 0 && left <= _driftRate * _driftRate / (2 * Rad(t.WatchEase)) + MathF.Abs(_driftRate) / 60)
