@@ -296,6 +296,7 @@ public sealed class BattleDirector
         // The watch (docs/systems/cameras.md, "The watch"): no turn of the player's open on the present, they only watch. The shot
         // features what happens next, stop by stop, flown between, and drifts, so long as it still holds what the stop holds.
         Camera.Watch = composer.Live is null;
+        Camera.TravelCap = null;
         Camera.Stopped = Camera.Watch == true && !Camera.Released && PlanStop(composer, frame, d);
         if (!Camera.Stopped)
             (_stop, _rise) = (null, 1);
@@ -699,7 +700,7 @@ public sealed class BattleDirector
     }
 
     private WatchStop? _stop;
-    private DrawnAction? _staged;
+    private DrawnAction? _staged, _stopLead;
     private readonly List<(FramedBeat Beat, int At)> _items = [];
     private readonly List<StopGroup> _groups = [];
     private readonly FollowPoint _mark = new();
@@ -763,7 +764,7 @@ public sealed class BattleDirector
         Next = null;
         if (next is not null)
         {
-            var cross = t.Crossing(Ground(BeatShots.Middle(next.Lead) - aim));
+            var cross = t.Flight(Ground(BeatShots.Middle(next.Lead) - aim));
             var due = next.First - t.WatchArrive - cross;
             if (cur is null)
             {
@@ -802,8 +803,9 @@ public sealed class BattleDirector
                 same.Names.Clear();
                 same.Names.AddRange(stop.Names);
                 same.Last = stop.Last;
+                // Found from the kept shot's yaw, so a camera on its way there isn't sent round another way.
                 if (same.Shot is { } kept && Camera.Finder is { } f && !_shots.Sees(kept, same.Bodies, f.Sight))
-                    same.Shot = FindStop(same.Bodies) ?? kept;
+                    same.Shot = FindStop(same.Bodies, kept.Yaw) ?? kept;
             }
             return same.Shot is not null;
         }
@@ -839,12 +841,17 @@ public sealed class BattleDirector
                 return Keep(walkers);
             }
         }
+        // A result's stop over, nothing due and the action led with the same: kept, till that action's turn moves on. B's plan for
+        // it, taken up again, lay over 100° the other way and the view swung there and back (the bandits' battle, Nov 22).
+        if (_stop is { Kind: "result" or "both", Shot: not null } done && Lead == _stopLead)
+            return true;
         _stop = null;
         return false;
 
         bool Keep(WatchStop stop)
         {
             _stop = stop;
+            _stopLead = Lead;
             stop.From = Camera.Motion?.Current.Distance ?? 0;
             return stop.Shot is not null;
         }
@@ -878,12 +885,24 @@ public sealed class BattleDirector
     /// A stop's shot: aimed at the middle of its bodies, as near as holds them, nearest the way the camera is headed, low across the field
     /// first (<see cref="BeatShots.Find"/>); seen past the bodies where it can be.
     /// </summary>
-    private Shot? FindStop(List<ShotSubject> bodies)
+    private Shot? FindStop(List<ShotSubject> bodies, float? from = null)
     {
         if (Camera.Finder is not { } finder || bodies.Count == 0)
             return null;
-        var yaw = Camera.Motion is { } m ? (m.Moving ? m.Rest.Yaw : m.Current.Yaw) : 0;
-        return _shots.Find(bodies, yaw, null, sight: finder.Sight) ?? _shots.Find(bodies, yaw, null);
+        var yaw = from ?? (Camera.Motion is { } m ? (m.Moving ? m.Rest.Yaw : m.Current.Yaw) : 0);
+        // A camera still turning hard keeps its way round where the shot it comes to rest at, aimed at the stop's mark, holds the stop:
+        // a stop found nearest that yaw lay back the other way, and the view turned 100° and came back (the bandits' battle, Nov 22).
+        if (from is null && Camera.Motion is { Moving: true } turning && MathF.Abs(turning.Speeds.Yaw) > ShotFinder.Rad(20))
+        {
+            var rest = turning.Rest;
+            var mark = ShotFraming.Middle(bodies);
+            var held = rest with { Aim = mark, Distance = MathF.Max(Tuning.StopLeast, ShotFraming.DistanceToHold(bodies, mark, rest.Yaw, rest.Pitch, Tuning.Lens)) };
+            if (held.Distance <= Tuning.BeatDistance && _shots.Sees(held, bodies, finder.Sight))
+                return held;
+        }
+        var shot = _shots.Find(bodies, yaw, null, sight: finder.Sight) ?? _shots.Find(bodies, yaw, null);
+        // No nearer than StopLeast: the finder's least, 6, stood a result and its source at 36% of the screen's height (the user's 4123).
+        return shot is { } s && s.Distance < Tuning.StopLeast ? s with { Distance = Tuning.StopLeast } : shot;
     }
 
     /// <summary>
@@ -901,6 +920,10 @@ public sealed class BattleDirector
         target = MathF.Min(target, MathF.Max(1, t.TravelRise * stop.From / MathF.Max(shot.Distance, 1e-3f)));
         _rise = target > _rise ? MathF.Min(target, _rise + (t.TravelRise - 1) * t.TravelRiseRate / 60) : target;
         Travelling = remaining >= 1 && remaining <= t.CutDistance;
+        // Flown under the travel's own cap, quicker than a turn's, so a flight across the field takes a second and a half, not two.
+        // Kept the whole stop, not only while the aim is a unit off: dropped as it arrived, the camera braking under it couldn't stop in
+        // time and went past the mark.
+        Camera.TravelCap = remaining <= t.CutDistance ? t.TravelAcceleration : null;
         Framed = $"stop, {stop.Kind}";
         // The stop's shot is the director's: the camera's own cut to a shot of its own isn't made to it.
         Camera.Steady = true;

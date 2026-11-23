@@ -641,7 +641,7 @@ public sealed record CameraTuning
 
     /// <summary>
     /// The watch's stops: the ticks before a result strikes by which the camera is to have arrived at the stop featuring it, and how long a
-    /// stop's shot is flown to ahead of that (<see cref="Crossing"/>).
+    /// stop's shot is flown to ahead of that (<see cref="Flight"/>).
     /// </summary>
     public int WatchArrive { get; init; } = 30;
 
@@ -658,7 +658,19 @@ public sealed record CameraTuning
     public float StopWiden { get; init; } = 1.35f;
 
     /// <summary>The spread across the ground, units, any result's bodies count as at least, when two are compared for one stop.</summary>
-    public float StopNear { get; init; } = 3;
+    public float StopNear { get; init; } = 4.5f;
+
+    /// <summary>
+    /// The nearest a stop's shot stands, units: a result and its source at about 28% of the screen's height, where the finder's
+    /// <see cref="MinDistance"/> (6) had them at 36% (the user's note 4123, Nov 22: "could be zoomed out a tad").
+    /// </summary>
+    public float StopLeast { get; init; } = 7.5f;
+
+    /// <summary>
+    /// The aim's acceleration cap while the watch flies between stops, units a second squared: a flight of 7 units takes about 1.2 s and
+    /// one of 11 about 1.5 s (<see cref="Flight"/>), where the turn's cap (<see cref="AimAcceleration"/>, 12) took about 2.
+    /// </summary>
+    public float TravelAcceleration { get; init; } = 20;
 
     /// <summary>The most a travel between stops stands the camera back by, times the stop's distance: the user's "short gentle zoom out".</summary>
     public float TravelRise { get; init; } = 1.3f;
@@ -673,8 +685,14 @@ public sealed record CameraTuning
     public float StopFollow { get; init; } = 0.6f;
 
     /// <summary>
+    /// The ticks the watch's flight takes to cross <paramref name="way"/> units under <see cref="TravelAcceleration"/>, starting and
+    /// ending at rest (<c>2√(d / a)</c>): what a stop is set off for ahead of, and what the composer spaces results apart by.
+    /// </summary>
+    public int Flight(float way) => way <= 0 ? 0 : (int)MathF.Ceiling(2 * MathF.Sqrt(way / MathF.Max(TravelAcceleration, 1e-3f)) * 60);
+
+    /// <summary>
     /// The ticks the aim takes to cross <paramref name="way"/> units under its cap, starting and ending at rest (<c>2√(d / a)</c>), by
-    /// <see cref="PlanSlack"/>: what a beat to come is planned toward ahead of, and what the composer spaces results apart by.
+    /// <see cref="PlanSlack"/>: what a beat to come is planned toward ahead of.
     /// </summary>
     public int Crossing(float way) => way <= 0 ? 0 : (int)MathF.Ceiling(PlanSlack * 2 * MathF.Sqrt(way / MathF.Max(AimAcceleration, 1e-3f)) * 60);
 

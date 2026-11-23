@@ -64,7 +64,7 @@ public sealed class BeatShots : IBeatFraming
 
     /// <summary>
     /// The watch's travel between two results (docs/systems/cameras.md, "The watch"): none where they share a stop; else the ticks the
-    /// camera's aim takes to cross from the middle of the one's bodies to the other's (<see cref="CameraTuning.Crossing"/>), plus
+    /// camera's aim takes to cross from the middle of the one's bodies to the other's under the travel's cap (<see cref="CameraTuning.Flight"/>), plus
     /// <see cref="CameraTuning.WatchArrive"/>, no more than <see cref="CameraTuning.TravelMost"/>. A pure function of their places, so
     /// the composer can ask it for every start it tries.
     /// </summary>
@@ -73,7 +73,7 @@ public sealed class BeatShots : IBeatFraming
         if (SharesStop(from, to, Tuning))
             return 0;
         var way = Vector2.Distance(Ground(Middle(from)), Ground(Middle(to)));
-        return Math.Min(Tuning.TravelMost, Tuning.Crossing(way) + Tuning.WatchArrive);
+        return Math.Min(Tuning.TravelMost, Tuning.Flight(way) + Tuning.WatchArrive);
     }
 
     /// <summary>

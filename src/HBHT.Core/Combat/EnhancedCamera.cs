@@ -312,6 +312,9 @@ public sealed class EnhancedCamera
     /// </summary>
     public bool Stopped { get; set; }
 
+    /// <summary>Set by Start Early's director while the watch flies between stops: the aim's acceleration cap for the flight, else null.</summary>
+    public float? TravelCap { get; set; }
+
     /// <summary>
     /// Whether it's showing the first of an action's shots that end on its result: an AI's walk under way, whose end frames whom it acts
     /// on, or a volley's loosing, whose hit is cut to. Start Early's director leaves that action's own result to them rather than
@@ -602,6 +605,8 @@ public sealed class EnhancedCamera
         if (Reframe is not null && !Released && _aiming is null
             && (goal.Distance > _motion.Current.Distance * 1.05f || _motion.Speeds.Distance > 0 && goal.Distance < _motion.Current.Distance))
             _motion.Caps = _motion.Caps with { Zoom = _motion.Caps.Zoom * t.DrawBackPace, ZoomSettle = _motion.Caps.ZoomSettle * MathF.Sqrt(t.DrawBackPace) };
+        if (TravelCap is { } flight && !Walking && _aiming is null && flight > _motion.Caps.Aim)
+            _motion.Caps = _motion.Caps with { Aim = flight, Settle = _motion.Caps.Settle * MathF.Sqrt(flight / MathF.Max(_motion.Caps.Aim, 1e-3f)) };
         _motion.GoalJump = t.GoalJump;
         // The director's shots are trailed, so a goal that stops isn't overshot; the player's hand is the original's shot itself (below).
         _motion.MostFollowed = (0, 0);

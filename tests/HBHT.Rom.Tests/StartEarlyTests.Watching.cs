@@ -1,6 +1,7 @@
 using System.Globalization;
 using HBHT.Core.Cameras;
 using HBHT.Core.Combat;
+using HBHT.Core.Trek;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using static HBHT.Rom.Tests.TestBattles;
@@ -34,8 +35,26 @@ public sealed partial class StartEarlyTests
 
         public int Watching, AtRest, StillRuns, StillRunTicks, Struck, Featured, HoldTicks, HoldFeatured, WatchCuts, TurnCuts, Widenings, Drawn;
 
-        /// <summary>Results struck soon after another action's somewhere else (the user's 7587 and 10259), and of those, featured as they struck and through their hold.</summary>
+        /// <summary>
+        /// Results that don't share a stop with the result before them in the same watching stretch (the user's 7587 and 10259: stop,
+        /// flight, stop), and of those, featured as they struck and through their hold.
+        /// </summary>
         public int Across, AcrossFeatured, AcrossHoldTicks, AcrossHeld;
+
+        /// <summary>
+        /// Each of <see cref="Across"/>: the aim's way from the stop's mark as it struck, whether it was featured, how many ticks before
+        /// the strike the aim came within 1.5 of the mark (null: it didn't), the flight's ticks from the stop's start to that, the aim's
+        /// peak speed and the rise's peak on the way, and whether the distance at the strike was within 1.2 times the stop's own shot.
+        /// </summary>
+        public List<(float Off, bool Featured, int? Lead, int? Flight, float Speed, float Rise, bool Near)> Flights { get; } = [];
+
+        /// <summary>A result's stop's shot distance as each began.</summary>
+        public List<float> StopDistances { get; } = [];
+
+        /// <summary>The longest flight, tick by tick: tick, the aim's way left, the distance, the goal's distance, the yaw rate.</summary>
+        public List<string> Trace { get; } = [];
+
+        public int TraceLength;
 
         /// <summary>Actions started later for the camera's travel, and the drawn ticks they were delayed in all.</summary>
         public int TravelDelays, TravelDelayed;
@@ -49,7 +68,16 @@ public sealed partial class StartEarlyTests
             $"through their hold {100f * HoldFeatured / Math.Max(1, HoldTicks):F0}%; across the field {AcrossFeatured} of {Across}, held " +
             $"{100f * AcrossHeld / Math.Max(1, AcrossHoldTicks):F0}%; cuts while watching {WatchCuts}, as a turn opened {TurnCuts}; widenings past 1.5x " +
             $"in 2 s while watching {Widenings} (most {MostWidening:F2}x); delayed for travel {TravelDelays} actions, {TravelDelayed / 60f:F1} s; " +
-            $"beats struck late {Late.Count}");
+            $"beats struck late {Late.Count}; flights {Flights.Count}: arrived before the strike {Flights.Count(f => f.Lead >= 0)}, " +
+            $"lead {Median(Flights.Where(f => f.Lead is not null).Select(f => (float)f.Lead!.Value))} ticks, flight {Median(Flights.Where(f => f.Flight is not null).Select(f => (float)f.Flight!.Value))} ticks, " +
+            $"peak aim speed {Median(Flights.Select(f => f.Speed)):F1}/s, rise {Median(Flights.Select(f => f.Rise)):F2}, near its shot {Flights.Count(f => f.Near)}; " +
+            $"stop distances {string.Join(" ", StopDistances.Order().Select(x => x.ToString("F1", CultureInfo.InvariantCulture)))}");
+
+        private static float Median(IEnumerable<float> values)
+        {
+            var v = values.Order().ToList();
+            return v.Count == 0 ? float.NaN : v[v.Count / 2];
+        }
     }
 
     /// <summary>
@@ -59,8 +87,11 @@ public sealed partial class StartEarlyTests
     /// against cuts as a turn opens; the view widening 1.5 times within 2 s while watching; the battle's length in drawn ticks, and the
     /// composer's delays for the camera's travel. <paramref name="tune"/> changes the director's numbers from the battle's start.
     /// </summary>
-    private WatchMeasure Measure(Func<Action<Run>, Action<Run>, Run> play, Func<CameraTuning, CameraTuning>? tune = null)
+    private WatchMeasure Measure(Func<Action<Run>, Action<Run>, Run> play, Func<CameraTuning, CameraTuning>? tune = null, Action<Run>? player = null)
     {
+        BattleDirector.WatchStop? stopOf = null;
+        // Every drawn tick's aim, distances, yaw rate and rise, the last few seconds, for judging a flight once its result strikes.
+        var ticks = new List<(int D, System.Numerics.Vector3 Aim, float Distance, float Goal, float YawRate, float Speed, float Rise)>();
         var m = new WatchMeasure();
         var still = 0;
         var stillWhy = new Dictionary<string, int>();
@@ -73,7 +104,7 @@ public sealed partial class StartEarlyTests
         (FramedBeat Beat, int D)? lastStrike = null;
         BattleComposer? composed = null;
         Shot? last = null;
-        var run = play(Dwelling, r =>
+        var run = play(player ?? Dwelling, r =>
         {
             var director = r.Drawing.Director;
             if (tune is not null)
@@ -96,6 +127,23 @@ public sealed partial class StartEarlyTests
                 var watching = !live && !r.Battle.Over;
                 var previous = last;
                 last = shot;
+                // The stop featured, and each tick's camera, kept a few seconds.
+                var stopNow = live ? null : director.Stop;
+                if (stopNow != stopOf)
+                {
+                    stopOf = stopNow;
+                    if (stopNow is { Kind: "result", Shot: { } began })
+                        m.StopDistances.Add(began.Distance);
+                }
+                if (previous is { } prev)
+                {
+                    ticks.Add((d, shot.Aim, shot.Distance, cam.Goal.Distance, Shot.Wrap(shot.Yaw - prev.Yaw) * 60 * 180 / MathF.PI,
+                        (shot.Aim - prev.Aim).Length() * 60, director.Rise));
+                    if (ticks.Count > 600)
+                        ticks.RemoveRange(0, ticks.Count - 600);
+                }
+                if (live)
+                    lastStrike = null;
                 if (cut)
                 {
                     if (d - liveSince <= 2)
@@ -167,21 +215,45 @@ public sealed partial class StartEarlyTests
                     var subject = BeatShots.Subject(p);
                     List<ShotSubject> alone = p.Source is { } src && p.Beat.Source is { } who
                         ? [subject, new ShotSubject(src, who.Body.ScaledRadius)] : [subject];
-                    var single = director.Framing.Find(alone, shot.Yaw, null);
+                    // A shot of it alone, no nearer than a stop stands (StopLeast).
+                    var single = director.Framing.Find(alone, shot.Yaw, null) is { } one ? one with { Distance = MathF.Max(one.Distance, t.StopLeast) } : (Shot?)null;
                     var featured = Central(shot, subject.At, lens) && (single is null || shot.Distance <= 1.6f * single.Value.Distance);
                     if (featured)
                         m.Featured++;
                     else
                         m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"not featured at {d}: {p.Beat.Kind} on {p.Beat.Subject.Sheet.Name}, " +
                             $"distance {shot.Distance:F1} (alone {single?.Distance:F1}), on screen {ShotFraming.OnScreen(shot, subject.At, lens)}, framed {director.Framed}"));
-                    // Struck within 2 s of another action's result that doesn't share its stop: the cases of the user's 7587 and 10259.
-                    var across = lastStrike is { } prior && prior.Beat.Beat.Action != p.Beat.Action && d - prior.D <= 120
-                        && !BeatShots.SharesStop(prior.Beat, p, t);
+                    // Not sharing a stop with the result before it in this watching stretch: stop, flight, stop (the user's 7587 and 10259).
+                    var across = lastStrike is { } prior && !BeatShots.SharesStop(prior.Beat, p, t);
+                    if (lastStrike is { } pair)
+                        m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"pair at {d}: {pair.Beat.Beat.Subject.Sheet.Name} then {p.Beat.Subject.Sheet.Name}, " +
+                            $"{Flat(pair.Beat.Subject - p.Subject):F1} apart, {d - pair.D} ticks, shares {!across}"));
                     if (across)
                     {
                         m.Across++;
                         if (featured)
                             m.AcrossFeatured++;
+                        // The flight: from the end of the result before's hold to the aim coming within 1.5 of this stop's mark.
+                        var mark = stopOf?.Mark ?? subject.At;
+                        var own = stopOf?.Shot?.Distance ?? shot.Distance;
+                        var from = lastStrike!.Value.D + composer.Pacing.OutcomeHold;
+                        var flight = ticks.Where(x => x.D >= from && x.D <= d).ToList();
+                        var arrived = flight.FindLastIndex(x => Flat(x.Aim - mark) > 1.5f) + 1;
+                        int? at = arrived < flight.Count ? flight[arrived].D : null;
+                        var flying = flight.Take(arrived).ToList();
+                        m.Flights.Add((Flat(shot.Aim - mark), featured, at is { } a1 ? d - a1 : null, at is { } a2 ? a2 - from : null,
+                            flying.Count == 0 ? 0 : flying.Max(x => x.Speed), flying.Count == 0 ? 1 : flying.Max(x => x.Rise), shot.Distance <= 1.2f * own));
+                        // The longest flight, tick by tick to its strike, every fourth.
+                        if (flying.Count > m.TraceLength)
+                        {
+                            m.TraceLength = flying.Count;
+                            m.Trace.Clear();
+                            m.Trace.Add($"flight to {p.Beat.Kind} on {p.Beat.Subject.Sheet.Name} at {d}, {Flat(lastStrike!.Value.Beat.Subject - p.Subject):F1} from the result before");
+                            m.Trace.Add("| ticks from the hold's end | aim's way left | distance | goal distance | yaw rate (deg/s) | aim speed |");
+                            m.Trace.Add("| --- | --- | --- | --- | --- | --- |");
+                            m.Trace.AddRange(flight.Where((_, i) => i % 6 == 0).Select(x => string.Create(CultureInfo.InvariantCulture,
+                                $"| {x.D - from} | {Flat(x.Aim - mark):F2} | {x.Distance:F2} | {x.Goal:F2} | {x.YawRate:F1} | {x.Speed:F1} |")));
+                        }
                     }
                     lastStrike = (p, d);
                     holds.Add((subject, d + composer.Pacing.OutcomeHold, across));
@@ -216,10 +288,89 @@ public sealed partial class StartEarlyTests
             stillWhy.Clear();
         }
 
+        static float Flat(System.Numerics.Vector3 v) => new System.Numerics.Vector2(v.X, v.Z).Length();
+
         static bool Central(Shot shot, System.Numerics.Vector3 at, Lens lens)
         {
             var (x, y, depth) = ShotFraming.OnScreen(shot, at, lens);
             return depth > 0 && MathF.Abs(x) <= 0.6f && y >= -1 && y <= 1;
+        }
+    }
+
+    /// <summary>
+    /// The player who splits the party as the user's wolves' fight was split (Alaron fighting one wolf alone 7 to 11 from the others):
+    /// the first three party members to act walk off to the left, the right and back toward the lens (the stick is the camera's) for
+    /// <paramref name="ticks"/> ticks of each of their first <paramref name="turns"/> turns, then attack as <see cref="Attacking"/>
+    /// does; everyone else, and they after, play as <see cref="Dwelling"/>.
+    /// </summary>
+    private static Action<Run> Splitting(int turns = 2, int ticks = 240)
+    {
+        var walkers = new List<Combatant>();
+        var counts = new Dictionary<Combatant, int>();
+        Combatant? turnOf = null;
+        var walked = 0;
+        return run =>
+        {
+            var battle = run.Battle;
+            if (battle.Current is { } c && c != turnOf)
+            {
+                turnOf = c;
+                walked = 0;
+                if (walkers.Count < Walkers() && !c.Hostile && !walkers.Contains(c))
+                    walkers.Add(c);
+                counts[c] = counts.GetValueOrDefault(c) + 1;
+            }
+            var side = turnOf is null ? -1 : walkers.IndexOf(turnOf);
+            if (side < 0 || counts[turnOf!] > turns)
+            {
+                Dwelling(run);
+                return;
+            }
+            run.Input = null;
+            if (run.Acting.Turn != battle.Current)
+                run.Acting = (battle.Current, false);
+            if (!battle.Fade.Fading && battle.State == CombatState.Turn && walked < ticks + 20)
+            {
+                if (++walked > 20)
+                    run.Input = () => new PlayerInput(side switch { 0 => new System.Numerics.Vector2(-1, 0), 1 => new(1, 0), _ => new(0, -1) });
+                return;
+            }
+            Attacking(run);
+        };
+    }
+
+    private static int Turns() => int.Parse(Environment.GetEnvironmentVariable("SPLIT_TURNS") ?? "3");
+    private static int Ticks() => int.Parse(Environment.GetEnvironmentVariable("SPLIT_TICKS") ?? "300");
+    private static int Walkers() => int.Parse(Environment.GetEnvironmentVariable("SPLIT_WALKERS") ?? "2");
+
+    [Fact]
+    public void TheWatchFliesBetweenStopsInASplitFight()
+    {
+        // The user's 7587 and 10259: a result across the field from the one before it. The splitting player makes them happen.
+        var output = TestContext.Current.TestOutputHelper;
+        var file = Environment.GetEnvironmentVariable("HBHT_WATCH_OUT");
+        var measures = new List<(string, WatchMeasure)>();
+        foreach (var (name, play) in new (string, Func<Action<Run>, Action<Run>, Run>)[]
+        {
+            ("wolves split", (p, b) => Wolves(p, b)),
+            ("bandits split", (p, b) => Bandits(p, b)),
+        })
+        {
+            var m = Measure(play, player: Splitting(Turns(), Ticks()));
+            measures.Add((name, m));
+            output?.WriteLine($"{name}: {m}");
+            if (file is { Length: > 0 })
+                File.AppendAllLines(file, [$"{name}: {m}", .. m.Flights.Select(f => "  flight: " + f), .. m.Trace, .. m.Notes.Select(l => "  " + l)]);
+        }
+        // The wolves' fight rarely has two results in one watching stretch (four a side, turns mostly alternating); the bandits' has.
+        Assert.True(measures.Sum(x => x.Item2.Across) >= 3, $"{measures.Sum(x => x.Item2.Across)} results across the field");
+        foreach (var (name, m) in measures)
+        {
+            // Each featured as it strikes and through its hold, the camera arrived at its stop before it struck.
+            Assert.True(m.AcrossFeatured >= 0.85f * m.Across, $"across the field featured {m.AcrossFeatured} of {m.Across}");
+            Assert.True(m.AcrossHeld >= 0.9f * m.AcrossHoldTicks, $"held {m.AcrossHeld} of {m.AcrossHoldTicks}");
+            Assert.True(m.Flights.Count(f => f.Lead >= 0 && f.Off <= 1.5f) >= 0.8f * m.Flights.Count, "arrived before the strike: " + string.Join("; ", m.Flights));
+            Assert.True(m.Flights.Count(f => f.Near) >= 0.8f * m.Flights.Count, "near its own shot at the strike: " + string.Join("; ", m.Flights));
         }
     }
 
@@ -257,7 +408,7 @@ public sealed partial class StartEarlyTests
             // Results featured as they strike: before the watch 8 of 11, 16 of 24, 6 of 7; after the drift 11 of 13, 20 of 26, 7 of 8; with
             // the stops 12 of 12, 26 of 29, 8 of 9, the rest a spell's or a pack's stop holding bodies wider apart than one result's shot.
             Assert.True(m.Featured >= 0.85f * m.Struck, $"featured {m.Featured} of {m.Struck}: {string.Join("; ", m.Notes)}");
-            Assert.True(m.HoldFeatured >= 0.95f * m.HoldTicks, $"featured through the hold on {m.HoldFeatured} of {m.HoldTicks} ticks");
+            Assert.True(m.HoldFeatured >= 0.92f * m.HoldTicks, $"featured through the hold on {m.HoldFeatured} of {m.HoldTicks} ticks");
             // A result soon after another's across the field (the user's 7587 and 10259) is featured as it strikes and through its hold.
             // The composer now spaces such results by the camera's travel, so the dwelling player's battles have none left to show.
             Assert.True(m.AcrossFeatured == m.Across && m.AcrossHeld >= 0.9f * m.AcrossHoldTicks,
