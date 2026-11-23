@@ -618,6 +618,27 @@ public sealed record CameraTuning
     /// <summary>The fewest ticks a draw-back for walkers is kept once taken, before it eases back in at <see cref="ZoomInTime"/>'s pace.</summary>
     public int WalkerKeep { get; init; } = 150;
 
+    /// <summary>
+    /// The watch's drift (docs/systems/cameras.md, "The watch"): while the player only watches, the shot orbits its aim at this many
+    /// degrees a second, so the camera is never at rest unless the player has the stick (the user's "slowly rotate around that", Nov 22).
+    /// </summary>
+    public float WatchTurn { get; init; } = 5;
+
+    /// <summary>How quickly the drift's rate may change, degrees a second squared: its start, its stop and its turning round are eases.</summary>
+    public float WatchEase { get; init; } = 12;
+
+    /// <summary>How far ahead the drift looks, seconds, for the eye going where it would lose what it holds.</summary>
+    public float WatchAhead { get; init; } = 0.5f;
+
+    /// <summary>Every how many ticks it looks ahead: the sight lines cost too much to look every tick.</summary>
+    public int WatchLook { get; init; } = 10;
+
+    /// <summary>
+    /// The farthest the drift turns a shot from the one planned, degrees: there it eases to rest, so a shot held long isn't carried round
+    /// to an angle nobody chose.
+    /// </summary>
+    public float WatchMost { get; init; } = 30;
+
     public MotionCaps Caps => new(AimAcceleration, TurnAcceleration, ZoomAcceleration, Settle, TurnSettle, ZoomSettle);
 
     /// <summary>The lens shots are judged by.</summary>

@@ -236,8 +236,37 @@ public sealed class EnhancedCamera
     /// <summary>What finds its shots, once it has started.</summary>
     public ShotFinder? Finder => _finder;
 
-    /// <summary>The shot it moved toward this tick.</summary>
+    /// <summary>The shot it moved toward this tick, the watch's drift included.</summary>
     public Shot Goal { get; private set; }
+
+    /// <summary>The shot it planned this tick, before the watch's drift turned it: what a shot kept from this tick keeps.</summary>
+    public Shot Planned { get; private set; }
+
+    /// <summary>
+    /// Set by Start Early's director each tick: whether the player only watches (no turn of theirs open and drawn on the present), so the
+    /// watch's drift turns the shot (docs/systems/cameras.md, "The watch"). Null without the director: no drift.
+    /// </summary>
+    public bool? Watch { get; set; }
+
+    /// <summary>
+    /// Set by Start Early's director: whether a shot the drift would turn to still sees what it must (the beats it holds). Null, the
+    /// camera's own subjects are what it must.
+    /// </summary>
+    public Func<Shot, bool>? DriftSees { get; set; }
+
+    /// <summary>Whether the watch's drift turned the shot this tick: the player only watches.</summary>
+    public bool Watching { get; private set; }
+
+    /// <summary>The drift's rate, radians a second, positive anticlockwise from above (the view panning left).</summary>
+    public float DriftRate => _driftRate;
+
+    /// <summary>How far the drift has turned the shot from the one planned, radians.</summary>
+    public float DriftAngle => _driftAngle;
+
+    private float _driftRate, _driftAngle;
+    private int _driftSign = -1, _driftLooked, _driftTicks;
+    private bool _driftBlocked;
+    private Shot? _driftPlanned, _driftGoal;
 
     /// <summary>The point it follows whoever's turn it is by (<see cref="CameraTuning.FollowSmoothing"/>), once it has one.</summary>
     public Vector3? FollowAt => _followOf is null ? null : _follow.At;
@@ -504,7 +533,11 @@ public sealed class EnhancedCamera
         if ((entering || letGo) && !Released && _aiming is null && _motion is { } before && _subjects.Count > 0)
         {
             var headed = Headed(before);
-            if (_finder.Serves(headed, _subjects, goal.Distance))
+            // As the hold lets go of a camera still turning hard toward the shot it held, an AI's plan the other way round would send it
+            // back the way it came: the shot it's headed for is kept as the plan instead, while the player only watches.
+            var back = letGo && Watch == true && scene.State != CombatState.Turn && MathF.Abs(before.Speeds.Yaw) > Rad(20)
+                && Shot.Wrap(goal.Yaw - headed.Yaw) * before.Speeds.Yaw < 0 && MathF.Abs(Shot.Wrap(goal.Yaw - headed.Yaw)) > Rad(8);
+            if (back || _finder.Serves(headed, _subjects, goal.Distance))
             {
                 served = true;
                 if (scene.State == CombatState.Turn)
@@ -527,11 +560,13 @@ public sealed class EnhancedCamera
         // The player's own camera is the original's as it is; the director's shots keep their distance.
         if (!Released)
             goal = goal with { Pitch = Math.Clamp(goal.Pitch, Rad(-60), Rad(89)), Distance = MathF.Max(goal.Distance, t.NearestDistance) };
-        Goal = goal;
+        Planned = goal;
 
         var caps = t.Caps;
         var player = scene.Current is { } who && !scene.Controlled(who) ? who : null;
         Walking = !Released && _aiming is null && scene.State == CombatState.Turn && player is not null;
+        goal = Drift(goal, scene);
+        Goal = goal;
         // Whether the character is out of the shot shown in their turn, which their turn's first tick cuts for.
         var edge = 0f;
         if (!Released && scene.State == CombatState.Turn && player is { } me && _motion is { } shown)
@@ -697,6 +732,98 @@ public sealed class EnhancedCamera
                 return widened;
         }
         return null;
+    }
+
+    /// <summary>
+    /// The watch's drift (docs/systems/cameras.md, "The watch"): while the player only watches, <paramref name="planned"/> turned about its
+    /// aim by how far the drift has carried it since that shot was planned, the drift's rate easing toward <see cref="CameraTuning.WatchTurn"/>
+    /// under <see cref="CameraTuning.WatchEase"/>. The camera follows the turned goal under its own caps, so the drift starts, stops and
+    /// hands back to a shot of the player's turn without a kick. Looking <see cref="CameraTuning.WatchAhead"/> on, where the drift would
+    /// lose what the shot must hold, it turns round, or, turned round lately, eases to rest. Under the player's control (their turn open,
+    /// their hand on the camera, an aim) it's off at once: the shot the turn keeps or cuts to is planned from the camera as it is.
+    /// </summary>
+    private Shot Drift(Shot planned, CameraScene scene)
+    {
+        var t = Tuning;
+        // Without the director (Camera: Enhanced, Original turns) there's no watch yet: tried, the drift there framed a tenth of the
+        // actions' pairs against the vantage's side and roughened the over-the-shoulder glide that follows (EnhancedCameraBattleTests).
+        var watch = Watch ?? false;
+        watch &= !Released && _aiming is null && !Walking && _pan is null && scene.State != CombatState.Turn;
+        Watching = watch;
+        _driftTicks++;
+        if (!watch || _motion is null)
+        {
+            (_driftRate, _driftAngle, _driftPlanned, _driftGoal) = (0, 0, null, null);
+            return planned;
+        }
+        // The shot planned anew (nearer the last drifted goal than the last planned, or far from both): the drift carries on from it,
+        // the way the camera already turns if it does, else the way it drifted.
+        var fresh = true;
+        if (_driftPlanned is { } was && _driftGoal is { } drifted)
+        {
+            var fromPlanned = MathF.Abs(Shot.Wrap(planned.Yaw - was.Yaw)) + Vector3.Distance(planned.Aim, was.Aim) * 0.05f;
+            var fromDrifted = MathF.Abs(Shot.Wrap(planned.Yaw - drifted.Yaw)) + Vector3.Distance(planned.Aim, drifted.Aim) * 0.05f;
+            fresh = fromPlanned > 0.1f || fromPlanned > fromDrifted;
+        }
+        _driftPlanned = planned;
+        var turn = Rad(t.WatchTurn);
+        if (fresh)
+        {
+            _driftAngle = 0;
+            _driftBlocked = false;
+            if (MathF.Abs(_motion.Speeds.Yaw) > Rad(1))
+                _driftSign = MathF.Sign(_motion.Speeds.Yaw);
+        }
+        // An AI's walk shown on its rail is a moving shot already: the drift waits for it to stop.
+        var want = _walkMoved is not null || _driftBlocked ? 0 : _driftSign * turn;
+        // Near its farthest, it eases to rest there: v²/2a short of it, slowing as fast as WatchEase lets it.
+        var left = Rad(t.WatchMost) - _driftSign * _driftAngle;
+        if (want != 0 && _driftRate * _driftSign > 0 && left <= _driftRate * _driftRate / (2 * Rad(t.WatchEase)) + MathF.Abs(_driftRate) / 60)
+            want = 0;
+        if (want != 0 && (fresh || _driftTicks - _driftLooked >= Math.Max(1, t.WatchLook)))
+        {
+            _driftLooked = _driftTicks;
+            if (!DriftClear(Ahead(_driftSign)))
+            {
+                // Blocked the way it goes: on a shot just planned it may turn the other way; drifting already, it eases to rest rather
+                // than coming back the way it came, till the next shot is planned.
+                if (fresh && DriftClear(Ahead(-_driftSign)))
+                    _driftSign = -_driftSign;
+                else
+                    _driftBlocked = true;
+                want = _driftBlocked ? 0 : _driftSign * turn;
+            }
+        }
+        var ease = Rad(t.WatchEase) / 60;
+        _driftRate += Math.Clamp(want - _driftRate, -ease, ease);
+        _driftAngle += _driftRate / 60;
+        var goal = planned with { Yaw = Shot.Wrap(planned.Yaw + _driftAngle) };
+        _driftGoal = goal;
+        return goal;
+
+        Shot Ahead(int sign) => planned with { Yaw = Shot.Wrap(planned.Yaw + _driftAngle + sign * turn * t.WatchAhead) };
+    }
+
+    /// <summary>Whether a shot the drift would turn to still holds what it must, seen.</summary>
+    private bool DriftClear(Shot shot)
+    {
+        if (_finder is { } field && field.Outside(shot.Eye))
+            return false;
+        // Never across the vantage's line for the pair it features, where it was on the vantage's side.
+        if (_vantage is { } vantage && _scene.Current is { } who && Target is { } other && other != who && _driftGoal is { } now
+            && Vantage.Side(_scene.Centre(who), _scene.Centre(other), vantage) is { } side
+            && ShotFinder.Across(now, side, Tuning.Lens) >= 0 && ShotFinder.Across(shot, side, Tuning.Lens) < 0)
+            return false;
+        if (DriftSees is { } sees)
+            return sees(shot);
+        if (_finder is not { } finder || _subjects.Count == 0)
+            return true;
+        foreach (var s in _subjects)
+        {
+            if (!ShotFraming.Holds(shot, s with { Radius = 0 }, Tuning.Lens))
+                return false;
+        }
+        return finder.HiddenWeight(shot, _subjects) == 0;
     }
 
     /// <summary>The shot a camera is headed for: where it comes to rest if it's still moving, else where it is.</summary>

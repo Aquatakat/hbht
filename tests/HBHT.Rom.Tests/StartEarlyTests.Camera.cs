@@ -108,12 +108,13 @@ public sealed partial class StartEarlyTests
                     $"{d}\t{director.Lead?.Index}\t{(composer.Live is null ? 0 : 1)}\t{f.State}\t{cam.Kind}\t{director.Framed}\t{cam.Intent.Moved?.Why}\t{(cam.Holding ? 1 : 0)}\t{(cam.Walking ? 1 : 0)}\t{(cut ? 1 : 0)}\t{(cam.Quick ? 1 : 0)}\t")
                     .Append(CultureInfo.InvariantCulture, $"{Deg(g.Yaw):F2}\t{Deg(g.Pitch):F2}\t{g.Distance:F3}\t{g.Aim.X:F3}\t{g.Aim.Y:F3}\t{g.Aim.Z:F3}\t")
                     .Append(CultureInfo.InvariantCulture, $"{Deg(s.Yaw):F2}\t{Deg(s.Pitch):F2}\t{s.Distance:F3}\t{s.Aim.X:F3}\t{s.Aim.Y:F3}\t{s.Aim.Z:F3}\t")
-                    .Append(CultureInfo.InvariantCulture, $"{Deg(ys):F2}\t{Deg(ps):F2}\t{zs:F4}\t{m.AimSpeed.Length():F3}\t{director.Beats.Count(b => b.In <= 0)}\t{director.Beats.Count(b => b.In > 0)}\t{director.Walkers.Count}\n");
+                    .Append(CultureInfo.InvariantCulture, $"{Deg(ys):F2}\t{Deg(ps):F2}\t{zs:F4}\t{m.AimSpeed.Length():F3}\t{director.Beats.Count(b => b.In <= 0)}\t{director.Beats.Count(b => b.In > 0)}\t{director.Walkers.Count}\t")
+                    .Append(CultureInfo.InvariantCulture, $"{(cam.Watching ? 1 : 0)}\t{Deg(cam.Planned.Yaw):F2}\t{Deg(cam.DriftAngle):F2}\t{Deg(cam.DriftRate):F2}\n");
             };
         });
         if (path is not null)
         {
-            File.WriteAllText(path, "d\tlead\tlive\tstate\tkind\tframed\tmoved\tholding\twalking\tcut\tquick\tgyaw\tgpitch\tgdist\tgx\tgy\tgz\tyaw\tpitch\tdist\tx\ty\tz\tvyaw\tvpitch\tvzoom\tvaim\tplaying\tcoming\twalkers\n" + lines);
+            File.WriteAllText(path, "d\tlead\tlive\tstate\tkind\tframed\tmoved\tholding\twalking\tcut\tquick\tgyaw\tgpitch\tgdist\tgx\tgy\tgz\tyaw\tpitch\tdist\tx\ty\tz\tvyaw\tvpitch\tvzoom\tvaim\tplaying\tcoming\twalkers\twatching\tplannedyaw\tdrift\tdriftrate\n" + lines);
         }
         var output = TestContext.Current.TestOutputHelper;
         output?.WriteLine($"{early.Drawn} drawn ticks, {ticks} filmed, {early.Drawing.Director.Camera.Cuts} cuts; swung back {back.Found.Count} times, " +

@@ -38,6 +38,10 @@ namespace HBHT.Core.Combat;
 /// asks as it schedules (<see cref="BattleComposer.Framing"/>): the director frames what it said could be held.
 /// </para>
 /// <para>
+/// <b>The watch.</b> While no turn of the player's is live they only watch, and the shot it holds drifts about its aim
+/// (<see cref="EnhancedCamera.Watch"/>, docs/systems/cameras.md, "The watch"): a still camera is the player's sign that they have the stick.
+/// </para>
+/// <para>
 /// <b>The stick.</b> In a turn the player plays, drawn on the present, its camera is handed to the battle (<see cref="CombatCamera.Hand"/>),
 /// so the stick, the free cursor and a placed area are read against what the player sees (<see cref="BattleDrawing"/>).
 /// </para>
@@ -137,6 +141,12 @@ public sealed class BattleDirector
 
     /// <summary>The bodies walking in the drawing held besides this tick.</summary>
     public IReadOnlyList<ShotSubject> Walkers => _walkers;
+
+    /// <summary>Whether each of <see cref="Walkers"/> matters (<see cref="CameraTuning.WalkerMatters"/>).</summary>
+    public IReadOnlyList<bool> WalkersMatter => _matters;
+
+    /// <summary>Whether the player only watches this tick: no turn of theirs open and drawn on the present (the watch).</summary>
+    public bool Watching => Camera.Watching;
 
     /// <summary>F3's line.</summary>
     public string Status
@@ -254,7 +264,7 @@ public sealed class BattleDirector
                 // Where it's headed, if that holds them as well; else where it comes to rest, slowing from here; else where it is.
                 // Kept where it was while it moved, it slid past the shot held and came back (the user's overshoot, Nov 11).
                 var rest = shown.Rest;
-                var keep = struckNow.All(f => _shots.Sees(Camera.Goal, [BeatShots.Subject(f)], sight.Sight)) ? Camera.Goal
+                var keep = struckNow.All(f => _shots.Sees(Camera.Goal, [BeatShots.Subject(f)], sight.Sight)) ? Camera.Planned
                     : struckNow.All(f => _shots.Sees(rest, [BeatShots.Subject(f)], sight.Sight)) ? rest : shown.Current;
                 _hold = (keep, Math.Max(d + composer.Pacing.OutcomeHold, _hold?.Until ?? 0));
                 Holds++;
@@ -268,7 +278,7 @@ public sealed class BattleDirector
         {
             // Chosen once and kept: where it was headed, if that sees them too, so a move under way carries on to its end; else where
             // it comes to rest, slowing from here; else where it is.
-            _brace ??= _shots.Sees(Camera.Goal, _strikes, braceSight.Sight) ? Camera.Goal
+            _brace ??= _shots.Sees(Camera.Goal, _strikes, braceSight.Sight) ? Camera.Planned
                 : braced.Rest is var resting && _shots.Sees(resting, _strikes, braceSight.Sight) ? resting : braced.Current;
         }
         else
@@ -281,6 +291,10 @@ public sealed class BattleDirector
 
         if (Camera.Intent.Moved is { } moved)
             Camera.Intent.Moved = moved with { Ago = moved.Ago + 1 };
+        // The watch (docs/systems/cameras.md, "The watch"): no turn of the player's open on the present, they only watch, and the shot
+        // drifts, so long as it still holds the beats and the walkers.
+        Camera.Watch = composer.Live is null;
+        Camera.DriftSees ??= shot => Camera.Finder is null || Sees(shot, _extra) && Sees(shot, _walkers);
         Camera.Step(_scene, facts.Original, null);
         // A result cut to (a volley's hit, a spell landing on an ally among them) is held in its shot a whole outcome hold from the cut.
         if (Camera.HitCut && composer.Live is null && Camera.Motion is { } hit)
@@ -456,7 +470,10 @@ public sealed class BattleDirector
         }
         if (_own is { } own)
         {
-            if (_extra.Count > 0 && Sees(own, _extra))
+            // While the camera is still on its way to it, it's kept so long as it holds what strikes or plays: a beat only coming that
+            // it doesn't hold waits for it to arrive, where a new shot of its own for it sent a camera turning hard back the way it came.
+            if (_extra.Count > 0 && (Sees(own, _extra)
+                || Camera.Motion is { Moving: true } && Sees(own, _strikes) && Sees(own, _playing)))
             {
                 Framed = "own kept";
                 Camera.Steady = true;
@@ -595,8 +612,10 @@ public sealed class BattleDirector
         _must.AddRange(_extra);
         if (held.Count > 0)
             _must.Add(held[0]);
-        if ((_shots.Find(_all, goal.Yaw, _sources, sight: finder.Sight) ?? _shots.Find(_must, goal.Yaw, _sources, sight: finder.Sight)
-                ?? _shots.Find(_extra, goal.Yaw, _sources, sight: finder.Sight) ?? _shots.Find(_extra, goal.Yaw, _sources)) is { } group
+        // Nearest the way round the camera is headed, so a camera still turning isn't sent back the way it came.
+        var yaw = Camera.Motion is { Moving: true } m ? m.Rest.Yaw : goal.Yaw;
+        if ((_shots.Find(_all, yaw, _sources, sight: finder.Sight) ?? _shots.Find(_must, yaw, _sources, sight: finder.Sight)
+                ?? _shots.Find(_extra, yaw, _sources, sight: finder.Sight) ?? _shots.Find(_extra, yaw, _sources)) is { } group
             && Reachable(group))
         {
             Regrouped++;

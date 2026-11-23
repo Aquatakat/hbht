@@ -416,7 +416,76 @@ public sealed class CameraLog
             w.WriteEndObject();
         }
         if (drawing.Turns == CombatTurns.StartEarly)
+        {
             w.WriteString("director", drawing.Director.Status);
+            WriteDirector(w, drawing);
+        }
+        w.WriteEndObject();
+    }
+
+    /// <summary>
+    /// Start Early's director, field by field: each body where it's drawn (the run-ahead battle's are <c>combatants[].pos</c>), the beats
+    /// held, the walkers and whether each matters, the action led with, whether the player has control or watches, the framing's word and
+    /// why it last moved, and the watch's drift.
+    /// </summary>
+    private static void WriteDirector(Utf8JsonWriter w, BattleDrawing drawing)
+    {
+        var director = drawing.Director;
+        var composer = drawing.Composer;
+        w.WriteStartObject("drawn");
+        w.WriteNumber("tick", composer.Drawn);
+        w.WriteString("has", composer.Live is not null ? "control" : director.Watching ? "watching" : "neither");
+        if (director.Lead is { } lead)
+        {
+            w.WriteNumber("lead", lead.Index);
+            if (lead.Current is { } who)
+                w.WriteNumber("leadSlot", who.Slot);
+        }
+        w.WriteString("framed", director.Framed);
+        if (director.Camera.Intent.Moved is { } moved)
+        {
+            w.WriteString("moved", moved.Why);
+            w.WriteNumber("movedAgo", moved.Ago);
+        }
+        w.WriteStartArray("bodies");
+        foreach (var b in drawing.Frame.Bodies)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("slot", b.Combatant.Slot);
+            Vec(w, "pos", b.Centre);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("beats");
+        foreach (var (f, n) in director.Beats)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("action", f.Beat.Action.Index);
+            if (f.Beat.Source is { } source)
+                w.WriteNumber("actor", source.Slot);
+            w.WriteNumber("target", f.Beat.Subject.Slot);
+            w.WriteString("kind", f.Beat.Kind.ToString());
+            // Ticks till it strikes, or, 0 or less, since.
+            w.WriteNumber("in", n);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("walkers");
+        for (var i = 0; i < director.Walkers.Count; i++)
+        {
+            w.WriteStartObject();
+            Vec(w, "at", director.Walkers[i].At);
+            w.WriteBoolean("matters", i < director.WalkersMatter.Count && director.WalkersMatter[i]);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        var camera = director.Camera;
+        w.WriteStartObject("watch");
+        w.WriteBoolean("on", camera.Watching);
+        w.WriteNumber("driftRate", Round(camera.DriftRate * 180 / MathF.PI));
+        w.WriteNumber("driftAngle", Round(camera.DriftAngle * 180 / MathF.PI));
+        w.WriteNumber("plannedYaw", Round(camera.Planned.Yaw));
+        w.WriteEndObject();
         w.WriteEndObject();
     }
 

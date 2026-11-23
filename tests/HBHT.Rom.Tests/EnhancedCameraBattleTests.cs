@@ -441,6 +441,8 @@ public sealed class EnhancedCameraBattleTests(Na10Import fixture)
     public void AnAIsTurnIsOneShotPlannedOnceAndHeld()
     {
         // Through every AI's turn, the goal is planned once it acts and then held: planned again only if the walk or the target leaves it.
+        // Held, not still: the watch's drift turns the shot about its aim (docs/systems/cameras.md, "The watch", Nov 22), so it's the
+        // shot planned that's counted, not the goal drifted.
         Combatant? turn = null;
         Shot? planned = null;
         var (turns, plans, moved) = (0, 0, 0);
@@ -463,10 +465,10 @@ public sealed class EnhancedCameraBattleTests(Na10Import fixture)
             Assert.False(e.Finder!.Outside(e.Goal.Eye), $"{e.Goal.Eye} beyond the field");
             if (turn is not { Controlled: true })
                 return;
-            if (planned != e.Goal)
+            if (planned != e.Planned)
             {
                 plans++;
-                planned = e.Goal;
+                planned = e.Planned;
             }
             if (!e.Motion!.Moving)
                 return;
