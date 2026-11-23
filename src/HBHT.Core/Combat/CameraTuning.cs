@@ -671,10 +671,11 @@ public sealed record CameraTuning
     public float WatchMost { get; init; } = 90;
 
     /// <summary>
-    /// Where the drift is blocked both ways round, how fast the shot pushes in instead, a share of its distance a second, and the most it
+    /// Where the drift is blocked, how fast the shot pushes in instead, a share of its distance a second (at 0.05 it moved the eye
+    /// under 0.3 units a second from a stop, which is at rest by the watch's own measure), and the most it
     /// pushes in: so the camera still moves while the player watches.
     /// </summary>
-    public float WatchPush { get; init; } = 0.05f;
+    public float WatchPush { get; init; } = 0.08f;
 
     /// <inheritdoc cref="WatchPush"/>
     public float WatchPushMost { get; init; } = 0.12f;

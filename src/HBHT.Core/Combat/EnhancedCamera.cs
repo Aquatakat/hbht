@@ -805,6 +805,14 @@ public sealed class EnhancedCamera
         // Only while the rail moves: once the walk's shot comes to rest, a still camera there would read as the player's (rats, Nov 22).
         var railing = _walkMoved is { } rail && !Stopped && (Vector3.Distance(rail.From.Aim, rail.To.Aim) * 60 > 0.3f
             || MathF.Abs(Shot.Wrap(rail.To.Yaw - rail.From.Yaw)) * 60 > Rad(2));
+        // Blocked, and its push in spent: it turns back the other way where that's clear rather than rest, the push easing back out as it
+        // goes. By then it has stood two seconds and more, so this isn't the view going past a shot and coming back.
+        if (_driftBlocked && _driftPush >= t.WatchPushMost && _driftTicks - _driftLooked >= Math.Max(1, t.WatchLook))
+        {
+            _driftLooked = _driftTicks;
+            if (DriftClear(Ahead(-_driftSign)))
+                (_driftSign, _driftBlocked) = (-_driftSign, false);
+        }
         var want = railing || _driftBlocked ? 0 : _driftSign * turn;
         // Near its farthest, it eases to rest there: v²/2a short of it, slowing as fast as WatchEase lets it.
         var left = Rad(t.WatchMost) - _driftSign * _driftAngle;

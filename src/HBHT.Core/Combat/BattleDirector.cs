@@ -739,7 +739,8 @@ public sealed class BattleDirector
         foreach (var (f, n) in composer.Coming(t.PlanMost))
         {
             // The action led with, while the camera stages it (an AI's walk, a loosing), comes to its own result as it always has.
-            if (f.Beat.Action != _staged || n <= t.BeatCutAhead)
+            // One the stop featured is named by stays, whatever is staged since.
+            if (f.Beat.Action != _staged || n <= t.BeatCutAhead || _stop?.Key == f.Beat)
                 _items.Add((f, d + n));
         }
         _items.Sort((a, b) => a.At.CompareTo(b.At));
@@ -768,7 +769,10 @@ public sealed class BattleDirector
             var due = next.First - t.WatchArrive - cross;
             if (cur is null)
             {
-                if (d >= due)
+                // Once set off for, it's featured till it strikes: the crossing shortens as the camera nears, and due again each tick
+                // by what's left of it, a stop arrived at early was let go for a tick and found afresh a few degrees round (the
+                // bandits' split battle: the view turned at 24 degrees a second for a moment, half a second before the strike).
+                if (d >= due || _stop is { Kind: "result" } going && going.Key == next.Lead.Beat)
                     feature = next;
             }
             else if (d >= due && cur.Last + hold + cross > next.First + t.WatchLate)
@@ -803,9 +807,22 @@ public sealed class BattleDirector
                 same.Names.Clear();
                 same.Names.AddRange(stop.Names);
                 same.Last = stop.Last;
-                // Found from the kept shot's yaw, so a camera on its way there isn't sent round another way.
+                same.Mark = stop.Mark;
                 if (same.Shot is { } kept && Camera.Finder is { } f && !_shots.Sees(kept, same.Bodies, f.Sight))
-                    same.Shot = FindStop(same.Bodies, kept.Yaw) ?? kept;
+                {
+                    // Widened where the drift has it first: the same way round, aimed at the middle of them all, as far as holds them.
+                    // Found again on the finder's steps of yaw, it could land a step round, and the view turned at 24° a second for a
+                    // moment as it arrived (the bandits' split battle, Nov 22). Else found from the kept shot's yaw.
+                    var yaw = Shot.Wrap(kept.Yaw + Camera.DriftAngle);
+                    var wide = kept with
+                    {
+                        Yaw = yaw,
+                        Aim = stop.Mark,
+                        Distance = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(same.Bodies, stop.Mark, yaw, kept.Pitch, t.Lens)),
+                    };
+                    same.Shot = wide.Distance <= t.BeatDistance && _shots.Sees(wide, same.Bodies, f.Sight)
+                        ? wide : FindStop(same.Bodies, kept.Yaw) ?? kept;
+                }
             }
             return same.Shot is not null;
         }
