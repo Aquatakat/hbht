@@ -93,6 +93,37 @@ public sealed record CameraTuning
     public float ZoomInTime { get; init; } = 1;
 
     /// <summary>
+    /// Over the shoulder, the speed across the ground, units a second, above which the character counts as walking and the shot doesn't
+    /// close in on them (<see cref="ZoomInTime"/>): it closes once they stand (the user's note 706, Nov 22).
+    /// </summary>
+    public float WalkHoldsZoom { get; init; } = 0.3f;
+
+    /// <summary>
+    /// Over the shoulder, how much farther, times, the framing may ask to stand before the shot draws back, while everything it holds is
+    /// still on the screen where it stands: so a walk setting off or stopping doesn't pump the distance (the user's note 706, Nov 22).
+    /// </summary>
+    public float ShoulderSlack { get; init; } = 1.2f;
+
+    /// <summary>
+    /// The nearest the eye stands to the body a spell's aim or a volley's hit is about, units: about 28% of the screen's height (the user's
+    /// note 4123, Nov 22, on Brenna framed 5.2 from the eye for an Endurance cast: "could be zoomed out a tad").
+    /// </summary>
+    public float AboutLeast { get; init; } = 7.5f;
+
+    /// <summary>
+    /// Entering a blow's aim with the shot kept (it holds both already), the share of the way its aim leans toward the middle of the
+    /// attacker and the body under the cursor, how much nearer it comes, and over how many ticks: an acknowledgement in the same angle
+    /// (the user's note 8717, Nov 22: "Sometimes the camera doesn't move at all when entering targeting, which feels a little weird").
+    /// </summary>
+    public float BlowLean { get; init; } = 0.25f;
+
+    /// <inheritdoc cref="BlowLean"/>
+    public float BlowClose { get; init; } = 0.08f;
+
+    /// <inheritdoc cref="BlowLean"/>
+    public int BlowLeanTicks { get; init; } = 20;
+
+    /// <summary>
     /// How smoothly the camera follows whom it's carried with, seconds: the time of a critically damped spring drawing the point it
     /// follows after their body (<see cref="Cameras.FollowPoint"/>), so their stride, a step a frame, and a root stopping and pushing off,
     /// doesn't jolt the view. It trails a walker by twice this times their speed and settles as they stop, never past them. 0 follows the
@@ -638,6 +669,15 @@ public sealed record CameraTuning
     /// to an angle nobody chose.
     /// </summary>
     public float WatchMost { get; init; } = 90;
+
+    /// <summary>
+    /// Where the drift is blocked both ways round, how fast the shot pushes in instead, a share of its distance a second, and the most it
+    /// pushes in: so the camera still moves while the player watches.
+    /// </summary>
+    public float WatchPush { get; init; } = 0.05f;
+
+    /// <inheritdoc cref="WatchPush"/>
+    public float WatchPushMost { get; init; } = 0.12f;
 
     /// <summary>
     /// The watch's stops: the ticks before a result strikes by which the camera is to have arrived at the stop featuring it, and how long a

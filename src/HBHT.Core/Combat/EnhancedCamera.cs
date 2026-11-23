@@ -111,6 +111,9 @@ public sealed class EnhancedCamera
     /// <summary>The shot an aim at a blow keeps, and the body under the cursor it was found for (<see cref="BlowAim"/>).</summary>
     private (Combatant Cursor, Shot Shot)? _blowAim;
 
+    /// <summary>The kept blow aim's lean toward the body under the cursor: from, to, and the ticks of it done.</summary>
+    private (Shot From, Shot To, int Done)? _blowLean;
+
     /// <summary>The target the shot over the shoulder looked at last tick and the yaw over the shoulder at it; how far the view turns with it this tick.</summary>
     private (Combatant Target, float Behind)? _behind;
 
@@ -263,7 +266,7 @@ public sealed class EnhancedCamera
     /// <summary>How far the drift has turned the shot from the one planned, radians.</summary>
     public float DriftAngle => _driftAngle;
 
-    private float _driftRate, _driftAngle;
+    private float _driftRate, _driftAngle, _driftPush;
     private int _driftSign = -1, _driftLooked, _driftTicks;
     private bool _driftBlocked;
 
@@ -418,7 +421,7 @@ public sealed class EnhancedCamera
         _hiddenFor = 0;
         _lastTurn = 0;
         _framingTo = null;
-        _blowAim = null;
+        (_blowAim, _blowLean) = (null, null);
         _shoulderDistance = null;
         _glided = false;
         _letGo = 0;
@@ -645,7 +648,11 @@ public sealed class EnhancedCamera
         // to unless it's near.
         var mayCut = !Released && (!Walking || entering);
         var cut = !Holding && (_cutNow || mayCut && (travel > t.CutDistance || turn > Rad(t.CutTurn) || tilt > Rad(t.CutPitch))
-            || entering && !Released && (lost || !served && (travel > t.EnterCutDistance || turn > Rad(t.EnterCutTurn))));
+            || entering && !Released && (lost || !served && (travel > t.EnterCutDistance || turn > Rad(t.EnterCutTurn)))
+            // Under Start Early, a turn opening on a shot back the other way from a camera still drifting is cut to rather than turned
+            // back to: the watch's drift had carried the view 31° one way and the turn's shot took it 26° back (the bandits, Nov 22).
+            || entering && !Released && Watch is not null && turn > Rad(8) && Shot.Wrap(goal.Yaw - now.Yaw) * _motion.Speeds.Yaw < 0
+                && MathF.Abs(_motion.Speeds.Yaw) > Rad(1));
         if (Holding)
             _cutNow = false;
         // Into an aim, about one, or back from one to the turn, the move is a pan, not a cut, so the player sees where they're aiming. A
@@ -767,7 +774,7 @@ public sealed class EnhancedCamera
         _driftTicks++;
         if (!watch || _motion is null)
         {
-            (_driftRate, _driftAngle, _driftPlanned, _driftGoal) = (0, 0, null, null);
+            (_driftRate, _driftAngle, _driftPlanned, _driftGoal, _driftPush) = (0, 0, null, null, 0);
             return planned;
         }
         // The shot planned anew (nearer the last drifted goal than the last planned, or far from both): the drift carries on from it,
@@ -784,6 +791,7 @@ public sealed class EnhancedCamera
         if (fresh)
         {
             _driftAngle = 0;
+            _driftPush = 0;
             _driftBlocked = false;
             // The way the camera is about to turn to the new shot, so the drift carries the move on rather than fighting it; else the way
             // it already turns.
@@ -820,6 +828,11 @@ public sealed class EnhancedCamera
         _driftRate += Math.Clamp(want - _driftRate, -ease, ease);
         _driftAngle += _driftRate / 60;
         var goal = planned with { Yaw = Shot.Wrap(planned.Yaw + _driftAngle) };
+        // Blocked both ways round, it pushes in slowly instead, by proportion, so the camera still moves (WatchPush): a blocked drift at
+        // rest on a stop read as the player's turn (the wolves, Nov 22).
+        var push = _driftBlocked && MathF.Abs(_driftRate) < Rad(1) ? t.WatchPush / 60 : -t.WatchPush / 60;
+        _driftPush = Math.Clamp(_driftPush + push, 0, t.WatchPushMost);
+        goal = goal with { Distance = goal.Distance * (1 - _driftPush) };
         _driftGoal = goal;
         return goal;
 
@@ -963,7 +976,7 @@ public sealed class EnhancedCamera
         if (_scene.State != CombatState.TargetSpell)
             _spellAim = null;
         if (_scene.State != CombatState.TargetAttack)
-            _blowAim = null;
+            (_blowAim, _blowLean) = (null, null);
         if (acting)
             return ActionShot(current, originalShot);
         var t = Tuning;
@@ -1351,10 +1364,45 @@ public sealed class EnhancedCamera
         var framed = FramedNow(behind);
         // Drawn back at once to hold what it must, but come in only slowly (ZoomInTime), so the view doesn't pump in and out as the
         // bodies shift about.
-        _shoulderDistance = _shoulderDistance is { } stood && stood > framed.Distance
-            ? stood + (framed.Distance - stood) * (1 - MathF.Exp(-1f / 60 / MathF.Max(t.ZoomInTime, 1e-3f)))
+        // Not while they walk: walking toward a pack closed it 20% and it opened again as they stopped, the aim's lead and the pack's
+        // framing settling (the user's note 706, Nov 22). The shot they stop in is the one they walked in, and comes in from there.
+        // And not drawn back again for a little more room while everything it holds is still on the screen at the distance it stands:
+        // as the walk set off or stopped, the aim's lead moving took the framing out a few tenths a tick, and back again, a pump of 20%.
+        var moving = Flat(_follow.Moved) * 60 > t.WalkHoldsZoom;
+        _shoulderDistance = _shoulderDistance is not { } stood ? framed.Distance
+            : stood > framed.Distance ? moving ? stood : stood + (framed.Distance - stood) * (1 - MathF.Exp(-1f / 60 / MathF.Max(t.ZoomInTime, 1e-3f)))
+            : framed.Distance <= stood * t.ShoulderSlack && HoldsAll(framed with { Distance = stood }) ? stood
             : framed.Distance;
         return framed with { Distance = _shoulderDistance.Value };
+    }
+
+    /// <summary>
+    /// <paramref name="shot"/> stood back so <paramref name="body"/> is no nearer the eye than <see cref="CameraTuning.AboutLeast"/>: a
+    /// spell's aim and a volley's hit, the body they're about at about 28% of the screen's height rather than 36 to 42% (the user's note
+    /// 4123, Nov 22: "could be zoomed out a tad").
+    /// </summary>
+    private Shot Floored(Shot shot, Combatant body)
+    {
+        var least = Tuning.AboutLeast;
+        for (var i = 0; i < 3; i++)
+        {
+            var near = Vector3.Distance(shot.Eye, _scene.Centre(body));
+            if (near >= least - 0.01f)
+                break;
+            shot = shot with { Distance = shot.Distance + (least - near) };
+        }
+        return shot;
+    }
+
+    /// <summary>Whether a shot holds every one of its subjects on the screen, within the lens's margins.</summary>
+    private bool HoldsAll(Shot shot)
+    {
+        foreach (var s in _subjects)
+        {
+            if (!ShotFraming.Holds(shot, s with { Radius = 0 }, Tuning.Lens))
+                return false;
+        }
+        return true;
     }
 
     /// <summary>
@@ -1895,7 +1943,7 @@ public sealed class EnhancedCamera
                 _volley = null;
                 return null;
             }
-            _volley = (current, current, true, 0, 0, HitShot(current, current));
+            _volley = (current, current, true, 0, 0, Floored(HitShot(current, current), current));
             _cutNow = true;
             Kind = "the hit, at the target";
             return _volley.Value.Shot;
@@ -1924,7 +1972,7 @@ public sealed class EnhancedCamera
             var flown = facts.Flight is { Length: > 0 } f && Vector3.Distance(f.Position, f.From) >= f.Length * t.HitAt;
             if ((flown || loosed > t.ReleaseBeat) && shown >= t.LoosingTicks || _scene.State == CombatState.Result)
             {
-                shot = HitShot(current, target);
+                shot = Floored(HitShot(current, target), target);
                 hit = true;
                 _cutNow = true;
             }
@@ -2162,7 +2210,7 @@ public sealed class EnhancedCamera
         if (_blowAim is { } held && held.Cursor == cursor)
         {
             Kind = "aiming a blow, the shot held";
-            return held.Shot;
+            return _blowLean is { } leaning ? Lean(leaning) : held.Shot;
         }
         // The shot the turn was settling on, else the one shown.
         var finder = _finder!;
@@ -2170,9 +2218,14 @@ public sealed class EnhancedCamera
         {
             if (kept is { } k && _subjects.All(s => ShotFraming.Holds(k, s with { Radius = 0 }, t.Lens) && !finder.Sight.Hidden(k.Eye, s)))
             {
+                // Kept, the same angle, with a small eased lean toward the body under the cursor as an acknowledgement: entering the
+                // aim had moved nothing on 11 of 16 blows, which felt weird (the user's note 8717, Nov 22). From where a lean to another
+                // body had got to, so the cursor moving leans across.
+                var from = _blowLean is { } was ? Lean(was) : k;
                 _blowAim = (cursor, k);
+                _blowLean = (from, Leaned(k, current, cursor), 0);
                 Kind = "aiming a blow, the shot kept";
-                return k;
+                return Lean(_blowLean.Value);
             }
         }
         var (me, there) = (_scene.Centre(current), _scene.Centre(cursor));
@@ -2182,8 +2235,41 @@ public sealed class EnhancedCamera
         var shot = finder.Best(_subjects, _from, behind, _pairs, Lead(me, there), t.ShoulderDistance, t.ShoulderYaws)?.Shot
             ?? finder.Framed(_subjects, behind, Rad(t.PreferredPitch), t.ShoulderDistance, Lead(me, there));
         _blowAim = (cursor, shot);
+        _blowLean = null;
         Kind = "aiming a blow, over the shoulder";
         return shot;
+    }
+
+    /// <summary>
+    /// The kept shot leaned toward the body under the cursor: its aim <see cref="CameraTuning.BlowLean"/> of the way to the middle of the
+    /// attacker and that body, its distance closer by <see cref="CameraTuning.BlowClose"/>, the same yaw and pitch; less, or none, where
+    /// that wouldn't hold both on the screen above the conversation box.
+    /// </summary>
+    private Shot Leaned(Shot kept, Combatant me, Combatant cursor)
+    {
+        var t = Tuning;
+        var middle = (_scene.Centre(me) + _scene.Centre(cursor)) / 2;
+        foreach (var share in (float[])[1, 0.5f])
+        {
+            var leaned = kept with
+            {
+                Aim = Vector3.Lerp(kept.Aim, middle, t.BlowLean * share),
+                Distance = kept.Distance * (1 - t.BlowClose * share),
+            };
+            if (HoldsAll(leaned))
+                return leaned;
+        }
+        return kept;
+    }
+
+    /// <summary>A tick of the lean: eased from where it was to the shot leaned over <see cref="CameraTuning.BlowLeanTicks"/>, then at rest.</summary>
+    private Shot Lean((Shot From, Shot To, int Done) lean)
+    {
+        var ticks = Math.Max(1, Tuning.BlowLeanTicks);
+        var done = Math.Min(lean.Done + 1, ticks);
+        _blowLean = lean with { Done = done };
+        var x = (float)done / ticks;
+        return Blend(lean.From, lean.To, x * x * (3 - 2 * x));
     }
 
     /// <summary>A shot <paramref name="s"/> of the way from one to another: the aim along a line, the turn the short way round, the distance by proportion.</summary>
@@ -2280,7 +2366,7 @@ public sealed class EnhancedCamera
         }
         Kind = shown ? "aiming a spell, its targets and some of its reach" : "aiming a spell, its targets";
         _aiming = (_scene.State, caster, behind);
-        return shot;
+        return Floored(shot, cursor ?? caster);
     }
 
     /// <summary>What the player aims at: the body the cursor is on, or the caster's own.</summary>

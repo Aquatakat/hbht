@@ -81,8 +81,8 @@ public sealed partial class StartEarlyTests
     }
 
     /// <summary>
-    /// Measures the watch through a battle: the share of watching ticks the camera is at rest (the shot drawn moving under 0.3 units a
-    /// second and turning under 2 degrees a second), and its still stretches by cause; each result featured as it strikes (its subject within the middle 0.6 of the half-width,
+    /// Measures the watch through a battle: the share of watching ticks the camera is at rest (the shot drawn's aim and eye moving under
+    /// 0.3 units a second and turning under 2 degrees a second), and its still stretches by cause; each result featured as it strikes (its subject within the middle 0.6 of the half-width,
     /// on the screen, and the shot no farther than 1.6 times a shot of it alone), and for how much of its outcome hold; cuts while watching
     /// against cuts as a turn opens; the view widening 1.5 times within 2 s while watching; the battle's length in drawn ticks, and the
     /// composer's delays for the camera's travel. <paramref name="tune"/> changes the director's numbers from the battle's start.
@@ -155,7 +155,7 @@ public sealed partial class StartEarlyTests
                 {
                     m.Watching++;
                     // By the shot drawn, tick to tick: a camera carried along an AI's walk rail moves though its own speeds are nought.
-                    var rest = previous is { } was && (shot.Aim - was.Aim).Length() * 60 < 0.3f
+                    var rest = previous is { } was && (shot.Aim - was.Aim).Length() * 60 < 0.3f && (shot.Eye - was.Eye).Length() * 60 < 0.3f
                         && MathF.Abs(Shot.Wrap(shot.Yaw - was.Yaw)) * 60 * 180 / MathF.PI < 2;
                     if (rest)
                     {

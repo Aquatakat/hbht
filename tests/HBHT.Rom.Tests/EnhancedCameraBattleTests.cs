@@ -689,7 +689,8 @@ public sealed class EnhancedCameraBattleTests(Na10Import fixture)
     public void AnAimAtABlowKeepsTheShotThatAlreadyHoldsBoth()
     {
         // Each member walks at the enemy, stands, then aims a blow. Where the shot the turn was settling on holds the attacker and the
-        // body under the cursor and hides neither, it's kept as the aim begins, and isn't changed while the cursor stays.
+        // body under the cursor and hides neither, its angle is kept as the aim begins and while the cursor stays, with at most the lean
+        // toward that body (the user's note 8717, Nov 22): the aim BlowLean of the way toward the pair's middle, the distance BlowClose nearer.
         var t = CameraTuning.Default;
         var (aims, couldKeep, kept, changed) = (0, 0, 0, 0);
         Shot? before = null;
@@ -711,14 +712,14 @@ public sealed class EnhancedCameraBattleTests(Na10Import fixture)
                     if (both)
                     {
                         couldKeep++;
-                        if (e.Kind == "aiming a blow, the shot kept" && e.Goal == b)
+                        if (e.Kind == "aiming a blow, the shot kept" && Within(e.Goal, b))
                         {
                             kept++;
                             keeping = (cursor, b);
                         }
                     }
                 }
-                else if (keeping is { } k && k.Cursor == cursor && e.Goal != k.Shot)
+                else if (keeping is { } k && k.Cursor == cursor && !Within(e.Goal, k.Shot))
                 {
                     changed++;
                     keeping = null;
@@ -730,6 +731,12 @@ public sealed class EnhancedCameraBattleTests(Na10Import fixture)
             before = battle.State == CombatState.Turn ? e.Goal : null;
         });
         TestContext.Current.TestOutputHelper?.WriteLine($"{aims} blows aimed, {couldKeep} with the shot holding both, {kept} kept, {changed} changed after");
+
+        // The same yaw and pitch, the distance no more than BlowClose nearer, the aim no farther than BlowLean of the way it could go.
+        bool Within(Shot goal, Shot kept) =>
+            MathF.Abs(Shot.Wrap(goal.Yaw - kept.Yaw)) < 1e-3f && MathF.Abs(goal.Pitch - kept.Pitch) < 1e-3f
+            && goal.Distance <= kept.Distance + 1e-3f && goal.Distance >= kept.Distance * (1 - t.BlowClose) - 1e-3f
+            && System.Numerics.Vector3.Distance(goal.Aim, kept.Aim) <= 0.6f * kept.Distance * t.BlowLean + 1e-3f;
         Assert.True(couldKeep >= 3, $"{couldKeep} could keep");
         Assert.Equal(couldKeep, kept);
         Assert.Equal(0, changed);
