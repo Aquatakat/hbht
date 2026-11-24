@@ -184,8 +184,14 @@ public sealed class BeatShots : IBeatFraming
         if (must.Count == 0)
             return null;
         var t = Tuning;
+        // No higher than StopHigh where a shot that low holds the stop at all: short of time to go round, a nearer shot a little higher is
+        // taken, not one from above (the user's 4643 replayed went to 39° for want of time).
+        var highest = t.StopHigh;
         if (Best(must, Axis(must), false, t.StopFar) is { } near)
             return near;
+        highest = float.PositiveInfinity;
+        if (Best(must, Axis(must), false, t.StopFar) is { } nearHigh)
+            return nearHigh;
         var subjects = must.Where(s => s.Weight >= 1).ToList();
         if (subjects.Count > 0 && subjects.Count < must.Count)
         {
@@ -207,6 +213,8 @@ public sealed class BeatShots : IBeatFraming
             (Shot Shot, float Score)? best = null;
             foreach (var p in t.StopPitches)
             {
+                if (p > highest)
+                    break;
                 var pitch = ShotFinder.Rad(p);
                 var pitchCost = t.StopPitchCost * MathF.Abs(pitch - ShotFinder.Rad(t.StopPitch));
                 if (best is { } b0 && -pitchCost < b0.Score)

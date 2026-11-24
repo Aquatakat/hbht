@@ -196,6 +196,29 @@ public sealed class BattleComposer
     }
 
     /// <summary>
+    /// About how many drawn ticks till a turn the player plays opens, where one waits to (the battle's last action, the player's, not yet
+    /// opened): the end of every action already scheduled, and the outcome hold of every beat to come within <paramref name="horizon"/>.
+    /// Null where none waits, or it opens later than the horizon. The watch doesn't set off on a new move a turn's cut would cut short
+    /// (the user's note 738, Nov 23).
+    /// </summary>
+    public int? TurnOpensIn(int horizon)
+    {
+        var all = _actions.Actions;
+        if (_unscheduled >= all.Count || !PlayersTurn(all[_unscheduled]))
+            return null;
+        // Every earlier action started, the turn waits only on the beats before it: the end of the last one's outcome hold.
+        for (var i = 0; i < _unscheduled; i++)
+        {
+            if (all[i].Start is null)
+                return null;
+        }
+        var end = _drawn;
+        foreach (var (_, n) in Coming(horizon))
+            end = Math.Max(end, _drawn + n + Pacing.OutcomeHold);
+        return end - _drawn <= horizon ? end - _drawn : null;
+    }
+
+    /// <summary>
     /// Whether the player's turn is drawn up to the battle's present, so the battle steps with the drawing and takes the player's presses.
     /// </summary>
     public bool AtPresent => Live is { } live && live.TickAt(_drawn) >= _actions.Last;

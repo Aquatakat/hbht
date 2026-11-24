@@ -684,13 +684,28 @@ public sealed record CameraTuning
     /// The watch's push in (<see cref="WatchMoveKind.Push"/>): a share of the distance a second, at 7.5 enough to move the eye past the
     /// at-rest measure's 0.3 units a second with <see cref="WatchPushTurn"/>; and the most it pushes in, after which it orbits.
     /// </summary>
-    public float WatchPushRate { get; init; } = 0.05f;
+    public float WatchPushRate { get; init; } = 0.06f;
 
     /// <inheritdoc cref="WatchPushRate"/>
     public float WatchPushDeep { get; init; } = 0.18f;
 
     /// <summary>The slight turn a push in carries, degrees a second, so it isn't a zoom alone.</summary>
-    public float WatchPushTurn { get; init; } = 1.5f;
+    public float WatchPushTurn { get; init; } = 3;
+
+    /// <summary>
+    /// Drawn ticks before a turn of the player's opens (<see cref="BattleComposer.TurnOpensIn"/>) within which the watch sets off on no
+    /// new shot of its own: the turn's cut would cut it short (the user's note 738).
+    /// </summary>
+    public int WatchQuiet { get; init; } = 0;
+
+    /// <summary>
+    /// The turn into a shot, degrees, past which its move carries the turn on; within it (and the view turning no faster than a drift),
+    /// the move goes the other way from the last orbit.
+    /// </summary>
+    public float WatchArrival { get; init; } = 15;
+
+    /// <summary>The farthest round, degrees, a walkers' stop is gone to: farther, the walk is filmed by the director's own shot.</summary>
+    public float WalkersTurnMost { get; init; } = 60;
 
     /// <summary>A pan's turn with walkers, degrees a second: the aim following the walk is most of the motion.</summary>
     public float WatchPanTurn { get; init; } = 2;
@@ -763,6 +778,9 @@ public sealed record CameraTuning
     /// between the watch's stops sits as low as they do, so a stop taking over isn't a dip.
     /// </summary>
     public float[] WatchPlannedPitches { get; init; } = [10, 14, 18, 24, 30, 40];
+
+    /// <summary>The highest a stop's shot is tried first, degrees: higher only where nothing this low holds the stop within <see cref="StopFar"/>.</summary>
+    public float StopHigh { get; init; } = 28;
 
     /// <summary>The pitch a stop's shot is liked best at, degrees.</summary>
     public float StopPitch { get; init; } = 14;

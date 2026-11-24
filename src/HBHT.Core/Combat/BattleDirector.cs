@@ -171,7 +171,7 @@ public sealed class BattleDirector
     {
         var t = Tuning;
         var actions = composer.Actions;
-        var d = _drawn = composer.Drawn;
+        var d = _d = _drawn = composer.Drawn;
         // The turn the player plays while it's open; else the oldest action still drawing its own ticks, whose results come first; else
         // the newest drawing its tail.
         var lead = composer.Live;
@@ -303,6 +303,7 @@ public sealed class BattleDirector
         Camera.TurnCap = watching ? t.StopTurnAcceleration : null;
         Camera.TurnTop = watching ? t.StopTurnSpeed : null;
         Camera.Move = null;
+        _quiet = watching && composer.TurnOpensIn(t.WatchQuiet) is not null;
         Camera.Stopped = Camera.Watch == true && !Camera.Released && PlanStop(composer, frame, d);
         if (!Camera.Stopped)
             (_stop, _rise, _stopPitch) = (null, 1, null);
@@ -322,6 +323,9 @@ public sealed class BattleDirector
         if (_strikes.Count == 0 && _playing.Count == 0)
             _pin = null;
         var mayCut = !Camera.Released && (!Camera.Walking || Camera.Opening);
+        ArrivingWhy = Camera.Motion is { } am && _stop?.Shot is { } ab
+            ? $"stopped {Camera.Stopped}, moving {am.Moving}, aim {Ground(ab.Aim - am.Current.Aim):F1}, yaw {(Shot.Wrap(ab.Yaw + Camera.DriftAngle - am.Current.Yaw)) * 180 / MathF.PI:F0}, pitch {(ab.Pitch - am.Current.Pitch) * 180 / MathF.PI:F0}"
+            : "";
         if (mayCut && Camera.Motion is { } m && Camera.Finder is { } finder
             && (_strikes.Count > 0 && !_shots.Sees(m.Current, _strikes, finder.Sight) || !OnScreen(m.Current, _playing)))
         {
@@ -450,7 +454,94 @@ public sealed class BattleDirector
     /// are. With only beats to come and none about to strike, a goal so far off the shot shown that moving to it would be a cut isn't
     /// taken: the beat's own cut comes as it nears.
     /// </summary>
+    /// <summary>
+    /// The goal (<see cref="EnhancedCamera.Reframe"/>): the stop's shot, else the director's own framing (<see cref="Frame"/>); and while the
+    /// player watches with no stop featured, that shot brought under the stop's rule (<see cref="Lower"/>), its pitch eased at
+    /// <see cref="CameraTuning.StopPitchRate"/>, given a move by the same rule and memory as a stop's (<see cref="ChooseMove"/>), and held
+    /// as it was where a turn of the player's opens within <see cref="CameraTuning.WatchQuiet"/> (docs/systems/cameras.md, "The watch").
+    /// </summary>
     private Shot Reframe(Shot goal, IReadOnlyList<ShotSubject> held)
+    {
+        var shot = Frame(goal, held);
+        if (Camera.Stopped || Camera.Watch != true || Camera.Released || Camera.Motion is not { } m)
+        {
+            (_watchPitch, _watchLast, _watchKey) = (null, null, null);
+            return shot;
+        }
+        // A turn of the player's about to open, with its cut: the watch keeps doing what it was doing rather than set off on a turn the
+        // cut would cut short (the user's note 738: a wolf's walk began a swing 15 ticks before Alaron's turn cut in).
+        _quietFor = _quiet ? _quietFor + 1 : 0;
+        if (_quiet && _quietFor <= Tuning.WatchQuiet && _watchLast is { } kept)
+        {
+            Framed = "quiet, a turn opening";
+            return kept;
+        }
+        // Not a shot a result is held or braced in, nor the pin: those keep what strikes on the screen, seen.
+        if (_hold is null && _brace is null && _pin is null)
+        {
+            shot = Lower(shot, held);
+            // No nearer than a stop stands: the director's own shots cut to while watching stood at 6 (the recording's 7067, till 7190).
+            if (shot.Distance < Tuning.StopLeast && Sees(shot with { Distance = Tuning.StopLeast }, [.. held, .. _extra]))
+                shot = shot with { Distance = Tuning.StopLeast };
+        }
+        var step = ShotFinder.Rad(Tuning.StopPitchRate) / 60;
+        var from = _watchPitch ?? m.Current.Pitch;
+        _watchPitch = from + Math.Clamp(shot.Pitch - from, -step, step);
+        shot = shot with { Pitch = _watchPitch.Value };
+        // A move for the shot, chosen as it changes: the lead action and what the enhanced camera makes of it.
+        var key = (Lead?.Index ?? -1, Camera.Kind);
+        if (_watchKey != key)
+        {
+            _watchKey = key;
+            var walk = Camera.Kind.Contains("walk", StringComparison.Ordinal);
+            var melee = held.Count >= 2 && Ground(held[0].At - held[1].At) <= Tuning.WatchMelee;
+            _shotMove = ChooseMove(walk ? "walk" : "shot", melee, shot);
+        }
+        Camera.Move = _shotMove;
+        _watchLast = shot;
+        return shot;
+    }
+
+    /// <summary>For the harness: how far the camera was from the stop's shot when the watch's cut was weighed.</summary>
+    public string ArrivingWhy { get; private set; } = "";
+
+    private float? _watchPitch;
+    private Shot? _watchLast;
+    private (int, string)? _watchKey;
+    private WatchMove? _shotMove;
+    private bool _quiet;
+    private int _quietFor;
+
+    /// <summary>Whether a turn of the player's is about to open, so the watch sets off on nothing new (<see cref="CameraTuning.WatchQuiet"/>).</summary>
+    public bool Quiet => _quiet;
+
+    /// <summary>
+    /// The director's own watched shot under the stop's rule: no higher than 22° nor farther than <see cref="CameraTuning.StopFar"/>
+    /// where the same way round, aimed where it was, at 14°, 18° or 22° holds and sees what it held and the beats; else as it is.
+    /// </summary>
+    private Shot Lower(Shot shot, IReadOnlyList<ShotSubject> held)
+    {
+        var t = Tuning;
+        if ((shot.Pitch <= ShotFinder.Rad(22.5f) && shot.Distance <= t.StopFar) || Camera.Finder is not { } finder)
+            return shot;
+        _all.Clear();
+        _all.AddRange(held);
+        _all.AddRange(_extra);
+        foreach (var p in (float[])[14, 18, 22])
+        {
+            var pitch = ShotFinder.Rad(p);
+            if (pitch > shot.Pitch)
+                break;
+            var low = shot with { Pitch = pitch, Distance = MathF.Max(t.MinDistance, ShotFraming.DistanceToHold(_all, shot.Aim, shot.Yaw, pitch, t.Lens)) };
+            // Seen past the bodies too: low, one stands in front of another more often.
+            if (low.Distance <= t.StopFar && _shots.Sees(low, _all, finder.Sight) && Sees(low, _all))
+                return low;
+        }
+        return shot;
+    }
+
+    /// <summary>The director's own framing of B's goal: the hold, the brace, the pin, a shot of its own, the draw-backs.</summary>
+    private Shot Frame(Shot goal, IReadOnlyList<ShotSubject> held)
     {
         // The watch: the stop's shot, which the beats' and walkers' framing below doesn't touch.
         Framed = "goal";
@@ -783,7 +874,11 @@ public sealed class BattleDirector
         Next = null;
         if (next is not null)
         {
-            var cross = t.Flight(Ground(BeatShots.Middle(next.Lead) - aim));
+            // The flight, or the pitch's ease down to a stop's height from a higher shot, whichever is longer: a stop set off for 37 ticks
+            // before its strike from 30° was still above the target's sight line as it struck, and cut (the wolves' fight).
+            var pitchFrom = Camera.Motion?.Current.Pitch ?? 0;
+            var easing = (int)(MathF.Max(0, pitchFrom - ShotFinder.Rad(t.StopPitch)) / ShotFinder.Rad(MathF.Max(t.StopPitchRate, 1e-3f)) * 60);
+            var cross = Math.Max(t.Flight(Ground(BeatShots.Middle(next.Lead) - aim)), easing);
             var due = next.First - t.WatchArrive - cross;
             if (cur is null)
             {
@@ -864,6 +959,10 @@ public sealed class BattleDirector
                 return true;
             }
             walkers.Shot = FindStop(walkers.Bodies);
+            // Not one far round: walkers come and go within a second or two, and a stop 106° round was let go half way there, the view
+            // turning back to the walk's own shot (the bandits' fight, 2944–3027).
+            if (walkers.Shot is { } far && Camera.Motion is { } now && MathF.Abs(Shot.Wrap(far.Yaw - now.Current.Yaw)) > ShotFinder.Rad(t.WalkersTurnMost))
+                walkers.Shot = null;
             if (walkers.Shot is { } found)
             {
                 _mark.Reset(found.Aim);
@@ -888,13 +987,20 @@ public sealed class BattleDirector
             _stop = stop;
             _stopLead = Lead;
             stop.From = Camera.Motion?.Current.Distance ?? 0;
+            // A stop found again (its kind changing as a result joins, or named by the same first beat) keeps its move: chosen afresh,
+            // one stop took three moves in four ticks and the drift began again each time.
             if (stop.Shot is { } shot)
-                stop.Move = ChooseMove(stop, shot);
+            {
+                var same = stop.Key is not null ? stop.Key == _movedFor : stop.Kind == "walkers" && _movedFor is null && _stopMove is not null;
+                stop.Move = same ? _stopMove : ChooseMove(stop.Kind, Melee(stop), shot);
+                (_movedFor, _stopMove) = (stop.Key, stop.Move);
+            }
             return stop.Shot is not null;
         }
     }
 
-    private WatchMove? _lastMove;
+    private WatchMove? _lastMove, _stopMove;
+    private Beat? _movedFor;
     private int _lastOrbit = -1;
 
     /// <summary>
@@ -904,34 +1010,42 @@ public sealed class BattleDirector
     /// orbit, a pan turns the other way. Its way round continues the camera's turn into the stop, so arrival and move are one; where it
     /// came straight in, the other way from the last orbit. An orbit's rate scales with the shot's distance (a close shot turns slower).
     /// </summary>
-    internal WatchMove ChooseMove(WatchStop stop, Shot shot)
+    /// <summary>Whether a stop's result is a blow in a melee: its source within <see cref="CameraTuning.WatchMelee"/>, not an effect or a defeat.</summary>
+    private bool Melee(WatchStop stop)
+    {
+        var subject = stop.Bodies.FirstOrDefault(b => b.Weight >= 1);
+        var sources = stop.Bodies.Where(b => b.Weight < 1).ToList();
+        return sources.Count > 0 && sources.Min(s => Ground(s.At - subject.At)) <= Tuning.WatchMelee
+            && stop.Key?.Kind is not (BeatKind.Effect or BeatKind.Defeat);
+    }
+
+    /// <summary>Every move chosen through the battle, stops' and the director's own shots' alike, with the drawn tick and what it was for.</summary>
+    public List<(int D, string For, WatchMove Move)> Moves { get; } = [];
+
+    private int _d;
+
+    internal WatchMove ChooseMove(string kind, bool melee, Shot shot)
     {
         var t = Tuning;
         var sign = -_lastOrbit;
         if (Camera.Motion is { } m)
         {
+            // A turn into it worth the name (more than WatchArrival, or the view turning faster than a drift) is carried on; else the other
+            // way from the last orbit, so the orbits don't all go one way for want of a reason.
             var toward = Shot.Wrap(shot.Yaw - m.Current.Yaw);
-            if (MathF.Abs(toward) > ShotFinder.Rad(5))
+            if (MathF.Abs(toward) > ShotFinder.Rad(t.WatchArrival))
                 sign = MathF.Sign(toward);
-            else if (MathF.Abs(m.Speeds.Yaw) > ShotFinder.Rad(1))
+            else if (MathF.Abs(m.Speeds.Yaw) > ShotFinder.Rad(t.WatchTurn + 3))
                 sign = MathF.Sign(m.Speeds.Yaw);
         }
         var orbit = t.WatchTurn * Math.Clamp(shot.Distance / t.WatchOrbitAt, t.WatchOrbitScale.Least, t.WatchOrbitScale.Most);
         WatchMove Orbit(int way) => new(WatchMoveKind.Orbit, way, orbit);
         WatchMove Push(int way) => new(WatchMoveKind.Push, way, t.WatchPushRate);
         WatchMove move;
-        if (stop.Kind == "walkers")
-        {
+        if (kind is "walkers" or "walk")
             move = new WatchMove(WatchMoveKind.Pan, sign, t.WatchPanTurn);
-        }
         else
-        {
-            var subject = stop.Bodies.FirstOrDefault(b => b.Weight >= 1);
-            var sources = stop.Bodies.Where(b => b.Weight < 1).ToList();
-            var melee = sources.Count > 0 && sources.Min(s => Ground(s.At - subject.At)) <= t.WatchMelee
-                && stop.Key?.Kind is not (BeatKind.Effect or BeatKind.Defeat);
             move = melee ? Orbit(sign) : Push(sign);
-        }
         // A push repeats whichever way it carries its slight turn.
         if (_lastMove is { } last && last.Kind == move.Kind && (last.Sign == move.Sign || move.Kind == WatchMoveKind.Push))
         {
@@ -943,6 +1057,7 @@ public sealed class BattleDirector
             };
         }
         _lastMove = move;
+        Moves.Add((_d, kind, move));
         if (move.Kind != WatchMoveKind.Pan)
             _lastOrbit = move.Sign;
         return move;

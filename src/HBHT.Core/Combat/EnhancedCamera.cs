@@ -826,7 +826,7 @@ public sealed class EnhancedCamera
             (_driftRate, _driftAngle, _driftPlanned, _driftGoal, _driftPush, _movePush, MoveShown) = (0, 0, null, null, 0, 0, null);
             return planned;
         }
-        var move = Stopped ? Move : null;
+        var move = Move;
         // The shot planned anew (nearer the last drifted goal than the last planned, or far from both): the drift carries on from it,
         // the way the camera already turns if it does, else the way it drifted.
         var fresh = true;
@@ -855,13 +855,14 @@ public sealed class EnhancedCamera
             _driftBlocked = false;
             // The way the camera is about to turn to the new shot, so the drift carries the move on rather than fighting it; else the way
             // it already turns.
+            // The director's move says which way where the camera neither turns toward the shot nor turns already: against either, the
+            // drift and the camera's own turn cancelled and the camera stood still (the wolves' fight, B's shots between stops).
             var toward = Shot.Wrap(planned.Yaw - _motion.Current.Yaw);
             if (MathF.Abs(toward) > Rad(5))
                 _driftSign = MathF.Sign(toward);
             else if (MathF.Abs(_motion.Speeds.Yaw) > Rad(1))
                 _driftSign = MathF.Sign(_motion.Speeds.Yaw);
-            // The director's move says which way, continuing the arrival (or the other way from the last orbit where it came straight in).
-            if (move is { Sign: not 0 } m)
+            else if (move is { Sign: not 0 } m)
                 _driftSign = m.Sign;
         }
         // An AI's walk shown on its rail is a moving shot already: the drift waits for it to stop.
@@ -876,6 +877,10 @@ public sealed class EnhancedCamera
             if (DriftClear(Ahead(-_driftSign)))
                 (_driftSign, _driftBlocked) = (-_driftSign, false);
         }
+        // Carried along a rail, the drift that follows goes on the way the rail turned it, not back (the bandits' fight, 3027: 65° round and
+        // 8° back as a walk's rail came to rest).
+        if (railing && MathF.Abs(_motion.Speeds.Yaw) > Rad(1))
+            _driftSign = MathF.Sign(_motion.Speeds.Yaw);
         var want = railing || _driftBlocked ? 0 : _driftSign * turn;
         // Near its farthest, it eases to rest there: v²/2a short of it, slowing as fast as WatchEase lets it.
         var left = Rad(t.WatchMost) - _driftSign * _driftAngle;

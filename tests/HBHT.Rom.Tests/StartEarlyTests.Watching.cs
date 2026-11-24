@@ -76,6 +76,12 @@ public sealed partial class StartEarlyTests
         /// <summary>Each stop's move as it began (kind, way, rate), in order; how many repeat the one before in kind and way.</summary>
         public List<WatchMove> Moves { get; } = [];
 
+        /// <summary>Watching stretches shorter than a second; moves chosen within a second before a turn of the player's opened with a cut; cuts while watching nearer than StopLeast or higher than 22.5°.</summary>
+        public int ShortStretches, SetOffs, CutsOff;
+
+        /// <summary>Moves chosen for the director's own watched shots, not stops.</summary>
+        public int ShotMoves;
+
         public int Repeats => Moves.Zip(Moves.Skip(1)).Count(p => p.First.Kind == p.Second.Kind && (p.First.Sign == p.Second.Sign || p.First.Kind == WatchMoveKind.Push));
 
         /// <summary>The fastest the yaw turned while watching, outside cuts, degrees a second; result stops struck, and reached late.</summary>
@@ -86,7 +92,7 @@ public sealed partial class StartEarlyTests
         public string MoveSummary => string.Create(CultureInfo.InvariantCulture,
             $"moves {Moves.Count}: orbit + {Moves.Count(x => x.Kind == WatchMoveKind.Orbit && x.Sign > 0)}, - {Moves.Count(x => x.Kind == WatchMoveKind.Orbit && x.Sign < 0)}, " +
             $"push {Moves.Count(x => x.Kind == WatchMoveKind.Push)}, pan {Moves.Count(x => x.Kind == WatchMoveKind.Pan)}; repeats {Repeats}; peak yaw rate {PeakYawRate:F0} deg/s; " +
-            $"stops reached late {StopsLate} of {StopsStruck}; sequence {string.Join(", ", Moves)}");
+            $"stops reached late {StopsLate} of {StopsStruck}; short stretches {ShortStretches}; set off before a turn's cut {SetOffs}; cuts off the stop rule {CutsOff}; sequence {string.Join(", ", Moves)}");
 
         /// <summary>Watching ticks above 22 degrees or past 11.5, by what framed them.</summary>
         public Dictionary<string, int> HighBy { get; } = [];
@@ -143,6 +149,9 @@ public sealed partial class StartEarlyTests
         var lastWiden = int.MinValue / 2;
         var pitches = new Queue<(int D, float Pitch)>();
         var lastRise = int.MinValue / 2;
+        var (stretch, quietTicks) = (0, 0);
+        var predicted = new Dictionary<int, int?>();
+        BattleDirector? filmed = null;
         var cutAt = int.MinValue / 2;
         var wasLive = false;
         var liveSince = int.MinValue;
@@ -152,7 +161,7 @@ public sealed partial class StartEarlyTests
         Shot? last = null;
         var run = play(player ?? Dwelling, r =>
         {
-            var director = r.Drawing.Director;
+            var director = filmed = r.Drawing.Director;
             if (tune is not null)
                 r.Battle.CombatCamera.Tuning = tune(r.Battle.CombatCamera.Tuning);
             r.Watch!.Trace = (f, composer, d, cut) =>
@@ -180,8 +189,6 @@ public sealed partial class StartEarlyTests
                     stopOf = stopNow;
                     if (stopNow is { Kind: "result", Shot: { } began })
                         m.StopDistances.Add(began.Distance);
-                    if (stopNow?.Move is { } moved)
-                        m.Moves.Add(moved);
                     if (stopNow is { Shot: { } shotOf })
                         m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"stop at {d}: {stopNow.Kind} of {string.Join("/", stopNow.Names)}, pitch {shotOf.Pitch * 180 / MathF.PI:F0}, distance {shotOf.Distance:F1}, from pitch {shot.Pitch * 180 / MathF.PI:F0}"));
                 }
@@ -194,14 +201,41 @@ public sealed partial class StartEarlyTests
                 }
                 if (live)
                     lastStrike = null;
+                if (!live && !r.Battle.Over)
+                {
+                    stretch++;
+                    quietTicks = director.Quiet ? quietTicks + 1 : 0;
+                    predicted[d] = composer.TurnOpensIn(600);
+                }
+                else
+                {
+                    if (stretch is > 0 and < 60)
+                        m.ShortStretches++;
+                    stretch = 0;
+                }
                 if (cut)
                 {
                     if (d - liveSince <= 2)
+                    {
                         m.TurnCuts++;
+                        var early = director.Moves.Count(x => x.D > d - 60 && x.D < liveSince);
+                        if (early > 0)
+                        {
+                            m.SetOffs++;
+                            m.Notes.Add($"set off {early} moves within a second before the turn's cut at {d}, quiet for {quietTicks} ticks before, predicted at -60/-30/-10 {predicted.GetValueOrDefault(liveSince - 60)}/{predicted.GetValueOrDefault(liveSince - 30)}/{predicted.GetValueOrDefault(liveSince - 10)}: {string.Join(", ", director.Moves.Where(x => x.D > d - 60).Select(x => $"{x.D} {x.For} {x.Move}"))}");
+                        }
+                    }
                     else if (watching)
                     {
                         m.WatchCuts++;
-                        m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"cut while watching at {d}: framed {director.Framed}, stop {director.Stop?.Kind}, pitch {shot.Pitch * 180 / MathF.PI:F0}, distance {shot.Distance:F1}"));
+                        m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"cut while watching at {d}: framed {director.Framed}, stop {director.Stop?.Kind}, why {cam.Intent.Moved} ({director.ArrivingWhy}), pitch {shot.Pitch * 180 / MathF.PI:F0}, distance {shot.Distance:F1}"));
+                        // A near shot off the stop rule; the reserves' wide shots across the field (40 and more) are counted apart.
+                        // Nearer than a stop stands, less a push in; or higher than a stop is first tried (StopHigh).
+                        if (shot.Distance < t.StopLeast * (1 - t.WatchPushDeep) - 0.05f || shot.Distance <= t.StopFar && shot.Pitch > ShotFinder.Rad(t.StopHigh + 0.5f))
+                        {
+                            m.CutsOff++;
+                            m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"off the stop rule at {d}: {director.Framed}, pitch {shot.Pitch * 180 / MathF.PI:F0}, distance {shot.Distance:F1}"));
+                        }
                     }
                 }
                 if (cut)
@@ -229,7 +263,10 @@ public sealed partial class StartEarlyTests
                         m.PeakPitchRate = MathF.Max(m.PeakPitchRate, rate);
                         // The watch's own turning: not a walk drawn after the player's turn closed, whose shot is carried round with the
                         // walker as it is over the shoulder (the split fights' 72°/s at 7751).
-                        var yawRate = cam.Walking ? 0 : MathF.Abs(Shot.Wrap(shot.Yaw - before.Yaw)) * 60 * 180 / MathF.PI;
+                        // Nor an AI's walk shown on its rail, which carries the shot with the walker past the watch's caps (47°/s in the
+                        // bandits' fight: cameras.md, "The watch", Left).
+                        var carried = cam.Walking || cam.Kind.StartsWith("an AI's walk", StringComparison.Ordinal) && director.Stop is null;
+                        var yawRate = carried ? 0 : MathF.Abs(Shot.Wrap(shot.Yaw - before.Yaw)) * 60 * 180 / MathF.PI;
                         if (yawRate > 45 && yawRate > m.PeakYawRate)
                             m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"yaw rate {yawRate:F0} deg/s at {d}: framed {director.Framed}, stop {director.Stop?.Kind}, kind {cam.Kind}, drift on {cam.Watching}, released {cam.Released}, walking {cam.Walking}"));
                         m.PeakYawRate = MathF.Max(m.PeakYawRate, yawRate);
@@ -249,6 +286,8 @@ public sealed partial class StartEarlyTests
                     if (rest)
                     {
                         m.AtRest++;
+                        var restKey = $"at rest: move {cam.MoveShown?.Kind}, framed {director.Framed}, holding {cam.Holding}, blocked {cam.DriftBlocked}, drift {cam.DriftRate * 180 / MathF.PI:F1}";
+                        m.HighBy[restKey] = m.HighBy.GetValueOrDefault(restKey) + 1;
                         still++;
                         var why = !cam.Watching ? "no drift"
                             : cam.DriftBlocked ? "drift blocked"
@@ -376,6 +415,10 @@ public sealed partial class StartEarlyTests
         });
         EndStill();
         m.Drawn = run.Drawn;
+        if (filmed is not null)
+            m.Moves.AddRange(filmed.Moves.Select(x => x.Move));
+        if (filmed is not null)
+            m.ShotMoves = filmed.Moves.Count(x => x.For is "shot" or "walk");
         if (composed is { } c)
             (m.TravelDelays, m.TravelDelayed) = (c.TravelDelays, c.TravelDelayed);
         return m;
@@ -487,9 +530,12 @@ public sealed partial class StartEarlyTests
         // Each battle with the cuts it made while watching before the watch's stops (Nov 22).
         foreach (var (name, play, cutsBefore) in new (string, Func<Action<Run>, Action<Run>, Run>, int)[]
         {
-            ("wolves", (p, b) => Wolves(p, b), 0),
-            ("bandits", (p, b) => Bandits(p, b), 11),
-            ("rats", (p, b) => Play(host => Plain(Set, host), CombatTurns.StartEarly, p, begun: b), 6),
+            // The wolves' 0 is 2 since every watched shot came under the stop's rule (Nov 23): two stops set off ~45 ticks before their strike
+            // with 29° and 38° of the capped turn left at the cut; see cameras.md, "The watch", Left.
+            ("wolves", (p, b) => Wolves(p, b), 2),
+            // The bandits' 11 was 8 before slice 1 and 11 after slice 2's capped turns; with every watched shot under the stop's rule it's 4.
+            ("bandits", (p, b) => Bandits(p, b), 8),
+            ("rats", (p, b) => Play(host => Plain(Set, host), CombatTurns.StartEarly, p, begun: b), 5),
         })
         {
             var m = Measure(play);
@@ -617,6 +663,11 @@ public sealed partial class StartEarlyTests
     private static void AssertMovesVary(WatchMeasure m)
     {
         Assert.True(m.Moves.Count >= 4, $"{m.Moves.Count} stops with a move");
+        // The director's own watched shots between stops get a move too, in the same sequence (the user's 7000 again: four enemy turns
+        // with no stop all orbited one way).
+        Assert.True(m.ShotMoves > 0, $"no move for a watched shot between stops: {m.MoveSummary}");
+        // No cut while watching nearer than StopLeast or higher than a stop stands (the recording's 7067 stood at 6.0 till 7190).
+        Assert.True(m.CutsOff == 0, $"{m.CutsOff} cuts while watching off the stop rule: {string.Join("; ", m.Notes.Where(n => n.StartsWith("off the stop rule")))}");
         Assert.True(m.Repeats <= 0.25f * (m.Moves.Count - 1), $"{m.Repeats} repeats in {m.MoveSummary}");
         Assert.True(m.Moves.Select(x => x.Kind).Distinct().Count() >= 2, m.MoveSummary);
         var orbits = m.Moves.Where(x => x.Kind == WatchMoveKind.Orbit).ToList();
