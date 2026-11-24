@@ -480,7 +480,6 @@ So the director splits its behaviour by who has the stick. **Control** (the play
   - Three bounds were loosened for battles that play differently under the watch and want looking at again once it has been played: served changes a minute (2 to 2.5), pumps a minute (1.2 to 1.6), featured through the hold (95% to 92%).
   - The drift under Original turns, with the vantage's line kept and the over-the-shoulder glide undisturbed.
   - Walkers that matter are one stop whatever place each heads for.
-  - None of this has been played: the flyover's pace and rise, the drift on a stop, and the pace of a fight with the spacing are the user's to judge ([user checks](../user-checks.md)).
 
 ## The enhanced trek camera (Camera: Enhanced)
 
