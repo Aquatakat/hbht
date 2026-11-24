@@ -82,6 +82,20 @@ public sealed partial class StartEarlyTests
         /// <summary>Moves chosen for the director's own watched shots, not stops.</summary>
         public int ShotMoves;
 
+        /// <summary>Results on the screen and unhidden as they strike, whether central or not; and cuts spared for a move that would have them.</summary>
+        public int SeenStruck, Spared;
+
+        /// <summary>
+        /// In the player's turns: the fastest the pitch changed outside cuts and the player's hand, degrees a second; the shoulder shot's
+        /// ticks at rest, and of them those below 10°; the fastest the yaw turned while the character walked.
+        /// </summary>
+        public float ControlPitchRate, WalkYawRate;
+
+        public int ShoulderRest, ShoulderLow;
+
+        public string ControlSummary => string.Create(CultureInfo.InvariantCulture,
+            $"control: peak pitch rate {ControlPitchRate:F0} deg/s, shoulder at rest {ShoulderRest} ticks, below 10 deg {ShoulderLow}, walk yaw rate {WalkYawRate:F0} deg/s");
+
         public int Repeats => Moves.Zip(Moves.Skip(1)).Count(p => p.First.Kind == p.Second.Kind && (p.First.Sign == p.Second.Sign || p.First.Kind == WatchMoveKind.Push));
 
         /// <summary>The fastest the yaw turned while watching, outside cuts, degrees a second; result stops struck, and reached late.</summary>
@@ -92,7 +106,7 @@ public sealed partial class StartEarlyTests
         public string MoveSummary => string.Create(CultureInfo.InvariantCulture,
             $"moves {Moves.Count}: orbit + {Moves.Count(x => x.Kind == WatchMoveKind.Orbit && x.Sign > 0)}, - {Moves.Count(x => x.Kind == WatchMoveKind.Orbit && x.Sign < 0)}, " +
             $"push {Moves.Count(x => x.Kind == WatchMoveKind.Push)}, pan {Moves.Count(x => x.Kind == WatchMoveKind.Pan)}; repeats {Repeats}; peak yaw rate {PeakYawRate:F0} deg/s; " +
-            $"stops reached late {StopsLate} of {StopsStruck}; short stretches {ShortStretches}; set off before a turn's cut {SetOffs}; cuts off the stop rule {CutsOff}; sequence {string.Join(", ", Moves)}");
+            $"{ControlSummary}; stops reached late {StopsLate} of {StopsStruck}; seen as struck {SeenStruck} of {Struck}; cuts spared {Spared}; short stretches {ShortStretches}; set off before a turn's cut {SetOffs}; cuts off the stop rule {CutsOff}; sequence {string.Join(", ", Moves)}");
 
         /// <summary>Watching ticks above 22 degrees or past 11.5, by what framed them.</summary>
         public Dictionary<string, int> HighBy { get; } = [];
@@ -240,12 +254,28 @@ public sealed partial class StartEarlyTests
                 }
                 if (cut)
                     cutAt = d;
+                if (live && previous is { } was0 && d - cutAt > 1 && !cam.Released)
+                {
+                    var pr = MathF.Abs(shot.Pitch - was0.Pitch) * 60 * 180 / MathF.PI;
+                    if (pr > 20 && pr > m.ControlPitchRate)
+                        m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"control pitch rate {pr:F0} at {d}: framed {director.Framed}, kind {cam.Kind}, pitch {shot.Pitch * 180 / MathF.PI:F0}"));
+                    m.ControlPitchRate = MathF.Max(m.ControlPitchRate, pr);
+                    if (cam.Walking)
+                        m.WalkYawRate = MathF.Max(m.WalkYawRate, MathF.Abs(Shot.Wrap(shot.Yaw - was0.Yaw)) * 60 * 180 / MathF.PI);
+                    if (cam.Kind.StartsWith("over the shoulder", StringComparison.Ordinal) && (shot.Aim - was0.Aim).Length() * 60 < 0.3f
+                        && MathF.Abs(Shot.Wrap(shot.Yaw - was0.Yaw)) * 60 * 180 / MathF.PI < 2)
+                    {
+                        m.ShoulderRest++;
+                        if (shot.Pitch < ShotFinder.Rad(9.9f))
+                            m.ShoulderLow++;
+                    }
+                }
                 if (watching)
                 {
                     m.Watching++;
                     var deg = shot.Pitch * 180 / MathF.PI;
                     if (Environment.GetEnvironmentVariable("WATCH_DUMP") is { } dump && dump.Split('-') is [var lo, var hi] && d >= int.Parse(lo) && d <= int.Parse(hi) && d % 3 == 0)
-                        m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"dump {d}: pitch {deg:F1} goal {cam.Goal.Pitch * 180 / MathF.PI:F1} planned {cam.Planned.Pitch * 180 / MathF.PI:F1} stopshot {director.Stop?.Shot?.Pitch * 180 / MathF.PI:F1} dist {shot.Distance:F1} framed {director.Framed} stop {director.Stop?.Kind} of {string.Join("/", director.Stop?.Names ?? [])} holding {cam.Holding}"));
+                        m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"dump {d}: pitch {deg:F1} goal {cam.Goal.Pitch * 180 / MathF.PI:F1} planned {cam.Planned.Pitch * 180 / MathF.PI:F1} stopshot {director.Stop?.Shot?.Pitch * 180 / MathF.PI:F1} dist {shot.Distance:F1} framed {director.Framed} stop {director.Stop?.Kind} of {string.Join("/", director.Stop?.Names ?? [])} holding {cam.Holding} yaw {shot.Yaw * 180 / MathF.PI:F0} goalyaw {cam.Goal.Yaw * 180 / MathF.PI:F0} stopyaw {director.Stop?.Shot?.Yaw * 180 / MathF.PI:F0} drift {cam.DriftAngle * 180 / MathF.PI:F0} move {cam.MoveShown}"));
                     m.Pitches.Add(deg);
                     if (deg > 22 || shot.Distance > 11.5f)
                     {
@@ -356,6 +386,10 @@ public sealed partial class StartEarlyTests
                     // A shot of it alone, no nearer than a stop stands (StopLeast).
                     var single = director.Framing.Find(alone, shot.Yaw, null) is { } one ? one with { Distance = MathF.Max(one.Distance, t.StopLeast) } : (Shot?)null;
                     var featured = Central(shot, subject.At, lens) && (single is null || shot.Distance <= 1.6f * single.Value.Distance);
+                    if (director.Camera.Finder is { } seenBy && director.Framing.Sees(shot, [subject], seenBy.Sight))
+                        m.SeenStruck++;
+                    else
+                        m.Notes.Add($"struck unseen at {d}: {p.Beat.Kind} on {p.Beat.Subject.Sheet.Name}, framed {director.Framed}");
                     if (featured)
                         m.Featured++;
                     else
@@ -417,6 +451,8 @@ public sealed partial class StartEarlyTests
         m.Drawn = run.Drawn;
         if (filmed is not null)
             m.Moves.AddRange(filmed.Moves.Select(x => x.Move));
+        if (filmed is not null)
+            m.Spared = filmed.CutsSpared;
         if (filmed is not null)
             m.ShotMoves = filmed.Moves.Count(x => x.For is "shot" or "walk");
         if (composed is { } c)
@@ -518,7 +554,12 @@ public sealed partial class StartEarlyTests
             Assert.True(m.AcrossHeld >= 0.9f * m.AcrossHoldTicks, $"held {m.AcrossHeld} of {m.AcrossHoldTicks}");
             Assert.True(m.Flights.Count(f => f.Lead >= 0 && f.Off <= 1.5f) >= 0.8f * m.Flights.Count, "arrived before the strike: " + string.Join("; ", m.Flights));
             Assert.True(m.Flights.Count(f => f.Near) >= 0.8f * m.Flights.Count, "near its own shot at the strike: " + string.Join("; ", m.Flights));
+            // Cuts while watching: bandits split no more than before slice 1 (6); wolves split 6 against 5 before slice 1 (7 after slice 3),
+            // the extra a result struck as the capped turn still went round, which no shot the camera could reach in time saw.
+            Assert.True(m.WatchCuts <= 6, $"{m.WatchCuts} cuts while watching: {string.Join("; ", m.Notes.Where(n => n.StartsWith("cut while")))}");
             AssertMovesVary(m);
+            // Every result on the screen and seen as it strikes (the user's "no situations in which the player can't see an event").
+            Assert.True(m.SeenStruck == m.Struck, $"seen as struck {m.SeenStruck} of {m.Struck}: {string.Join("; ", m.Notes.Where(n => n.StartsWith("struck unseen")))}");
         }
     }
 
@@ -530,8 +571,9 @@ public sealed partial class StartEarlyTests
         // Each battle with the cuts it made while watching before the watch's stops (Nov 22).
         foreach (var (name, play, cutsBefore) in new (string, Func<Action<Run>, Action<Run>, Run>, int)[]
         {
-            // The wolves' 0 is 2 since every watched shot came under the stop's rule (Nov 23): two stops set off ~45 ticks before their strike
-            // with 29° and 38° of the capped turn left at the cut; see cameras.md, "The watch", Left.
+            // The wolves' 0 before slice 1 is 2: two results whose action is scheduled only ~47 ticks before they strike, the pair hidden
+            // from the camera's side at any pitch up to 28° and 45° round to the side that sees them; a cut is the only way to have them
+            // seen as they strike (cameras.md, "The watch", Cuts while watching).
             ("wolves", (p, b) => Wolves(p, b), 2),
             // The bandits' 11 was 8 before slice 1 and 11 after slice 2's capped turns; with every watched shot under the stop's rule it's 4.
             ("bandits", (p, b) => Bandits(p, b), 8),
@@ -570,6 +612,8 @@ public sealed partial class StartEarlyTests
             Assert.True(m.Widenings <= 4, $"{m.Widenings} widenings: {string.Join("; ", m.Notes)}");
             Assert.True(m.Late.Count == 0, string.Join("; ", m.Late));
             AssertMovesVary(m);
+            // Every result on the screen and seen as it strikes (the user's "no situations in which the player can't see an event").
+            Assert.True(m.SeenStruck == m.Struck, $"seen as struck {m.SeenStruck} of {m.Struck}: {string.Join("; ", m.Notes.Where(n => n.StartsWith("struck unseen")))}");
         }
     }
 
@@ -673,6 +717,10 @@ public sealed partial class StartEarlyTests
         var orbits = m.Moves.Where(x => x.Kind == WatchMoveKind.Orbit).ToList();
         if (orbits.Count >= 8)
             Assert.True(orbits.Count(x => x.Sign > 0) is var plus && plus >= 0.35f * orbits.Count && plus <= 0.65f * orbits.Count, m.MoveSummary);
+        // The player's own turns (the user's 2857 and 9345): the shoulder shot at rest no lower than 10° (it came to rest at 6°), and the
+        // pitch no faster than 20° a second outside cuts and the player's hand (a result's own shot rose 12° to 35° at 109°/s).
+        Assert.True(m.ShoulderLow <= 0.01f * m.ShoulderRest, m.ControlSummary);
+        Assert.True(m.ControlPitchRate <= 20.5f, $"{m.ControlSummary}: {string.Join("; ", m.Notes.Where(n => n.StartsWith("control pitch rate")).TakeLast(3))}");
         Assert.True(m.PeakYawRate <= 45, $"peak yaw rate {m.PeakYawRate:F0}: {string.Join("; ", m.Notes.Where(n => n.StartsWith("yaw rate")).TakeLast(3))}");
     }
 }

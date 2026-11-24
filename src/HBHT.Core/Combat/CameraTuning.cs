@@ -455,6 +455,15 @@ public sealed record CameraTuning
     /// </summary>
     public float[] ShoulderYaws { get; init; } = [0, 15, -15, 30, -30, 45, -45];
 
+    /// <summary>
+    /// Under Start Early's director, the lowest the shot over the shoulder stands in a turn the player plays, degrees: walking, it fell to
+    /// 6°, the arena's wall and sky filling the frame (the user's note 2857, Nov 23). The low angle they liked is the watch's.
+    /// </summary>
+    public float ShoulderLeast { get; init; } = 10;
+
+    /// <summary>The fastest the director's own shots change pitch in a turn the player plays, outside cuts, degrees a second.</summary>
+    public float ControlPitchRate { get; init; } = 20;
+
     /// <summary>The pitch liked best, degrees: over the shoulder.</summary>
     public float PreferredPitch { get; init; } = 12;
 
@@ -707,6 +716,18 @@ public sealed record CameraTuning
     /// <summary>The farthest round, degrees, a walkers' stop is gone to: farther, the walk is filmed by the director's own shot.</summary>
     public float WalkersTurnMost { get; init; } = 60;
 
+    /// <summary>
+    /// A beat about to strike that the move under way will hold within this share of the lens's margins as it strikes isn't cut to while
+    /// watching: the camera arrives in the hold instead.
+    /// </summary>
+    public float WatchCutMargin { get; init; } = 0.8f;
+
+    /// <summary>
+    /// While the player watches, how far the aim may have to go to one of the director's own shots before it's cut to rather than flown to,
+    /// units (<see cref="CutDistance"/> otherwise): a reserve walking on 40 away was cut to.
+    /// </summary>
+    public float WatchCutDistance { get; init; } = 60;
+
     /// <summary>A pan's turn with walkers, degrees a second: the aim following the walk is most of the motion.</summary>
     public float WatchPanTurn { get; init; } = 2;
 
@@ -837,6 +858,9 @@ public sealed record CameraTuning
     /// <see cref="StopPitchRate"/>) would take past the time before its first result strikes.
     /// </summary>
     public float StopRushCost { get; init; } = 0.6f;
+
+    /// <summary>What a stop's shot pays besides when its turn can't be done before its first result strikes at all.</summary>
+    public float StopLateCost { get; init; } = 2;
 
     /// <summary>The fastest a stop's goal changes pitch, degrees a second, from the camera's pitch as the stop took it to the stop's own.</summary>
     public float StopPitchRate { get; init; } = 15;

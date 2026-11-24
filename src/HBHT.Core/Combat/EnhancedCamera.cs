@@ -659,6 +659,9 @@ public sealed class EnhancedCamera
             _motion.Caps = _motion.Caps with { Turn = turning, TurnSettle = _motion.Caps.TurnSettle * MathF.Sqrt(turning / MathF.Max(_motion.Caps.Turn, 1e-3f)) };
         // And its turn cruises at TurnTop rather than whipping round: a stop 100° round went at 76°/s (the user's fight, 4370, Nov 23).
         _motion.TurnSpeedMost = _turnCapped && TurnTop is { } top && !Walking && _aiming is null ? Rad(top) : float.PositiveInfinity;
+        // Under Start Early's director the pitch never moves faster than ControlPitchRate outside a cut, an aim's pan and the player's hand:
+        // one height through the fight (a shoulder shot's glide rose 18° to 21° at 78°/s, the bandits' fight).
+        _motion.PitchSpeedMost = Watch is not null && !Released && _aiming is null ? Rad(t.ControlPitchRate) : float.PositiveInfinity;
         _motion.GoalJump = t.GoalJump;
         // The director's shots are trailed, so a goal that stops isn't overshot; the player's hand is the original's shot itself (below).
         _motion.MostFollowed = (0, 0);
@@ -696,7 +699,10 @@ public sealed class EnhancedCamera
         // Never while the player walks the character: the stick's way would turn under them. Their turn begins with them in view, cut
         // to unless it's near.
         var mayCut = !Released && (!Walking || entering);
-        var cut = !Holding && (_cutNow || mayCut && (travel > t.CutDistance || turn > Rad(t.CutTurn) || tilt > Rad(t.CutPitch))
+        // While the player watches, a shot of the director's own (Steady) is flown to rather than cut to within WatchCutDistance: a hard
+        // cut says a party member's turn is the player's.
+        var cutDistance = Watch == true && Steady ? t.WatchCutDistance : t.CutDistance;
+        var cut = !Holding && (_cutNow || mayCut && (travel > cutDistance || turn > Rad(t.CutTurn) || tilt > Rad(t.CutPitch))
             || entering && !Released && (lost || !served && (travel > t.EnterCutDistance || turn > Rad(t.EnterCutTurn)))
             // Under Start Early, a turn opening on a shot back the other way from a camera still drifting is cut to rather than turned
             // back to: the watch's drift had carried the view 31° one way and the turn's shot took it 26° back (the bandits, Nov 22).
@@ -893,8 +899,9 @@ public sealed class EnhancedCamera
             {
                 // Blocked the way it goes: on a shot just planned it may turn the other way; drifting already, it eases to rest rather
                 // than coming back the way it came, till the next shot is planned.
-                // A move the director chose hands over at once, to the other way round, rather than stopping.
-                if ((fresh || move is not null) && DriftClear(Ahead(-_driftSign)))
+                // Only on a shot just planned: drifting already, turning the other way turned the camera back on the way it came in
+                // (the bandits' fight, 6193: 57° round to a stop and 8° back).
+                if (fresh && DriftClear(Ahead(-_driftSign)))
                     _driftSign = -_driftSign;
                 else
                     _driftBlocked = true;

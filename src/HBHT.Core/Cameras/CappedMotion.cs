@@ -58,6 +58,9 @@ public sealed class CappedMotion
     /// </summary>
     public float TurnSpeedMost { get; set; } = float.PositiveInfinity;
 
+    /// <summary>The fastest the pitch moves toward its goal, radians a second, past the goal's own speed: none by default.</summary>
+    public float PitchSpeedMost { get; set; } = float.PositiveInfinity;
+
     /// <summary>The nearest the eye comes to the aim, so an overshoot never puts it on the subject.</summary>
     public float NearestDistance { get; set; } = 2;
 
@@ -93,6 +96,15 @@ public sealed class CappedMotion
             // Slowing by the cap each tick from the next: what's left of the way, a tick's half short of v²/2a.
             static float Stop(float v, float most) => most <= 0 ? 0 : MathF.Sign(v) * MathF.Max(0, v * v / (2 * most) - MathF.Abs(v) * Tick / 2);
         }
+    }
+
+    /// <summary>Where it is after <paramref name="ticks"/> more ticks toward <paramref name="goal"/>, held still, its caps and speeds as they are; it isn't moved.</summary>
+    public Shot Predict(Shot goal, int ticks)
+    {
+        var copy = (CappedMotion)MemberwiseClone();
+        for (var i = 0; i < ticks; i++)
+            copy.Step(goal);
+        return copy.Current;
     }
 
     /// <summary>Jumps to a shot at rest.</summary>
@@ -206,7 +218,7 @@ public sealed class CappedMotion
         Channel(ref yaw, ref _yawSpeed, yaw + Shot.Wrap(goal.Yaw - yaw), _goalYawSpeed, turn, caps.TurnSettle,
             lands is { } l ? yaw + Shot.Wrap(l.Yaw - yaw) : null, TurnSpeedMost);
         var pitch = c.Pitch;
-        Channel(ref pitch, ref _pitchSpeed, goal.Pitch, _goalPitchSpeed, turn, caps.TurnSettle, lands?.Pitch);
+        Channel(ref pitch, ref _pitchSpeed, goal.Pitch, _goalPitchSpeed, turn, caps.TurnSettle, lands?.Pitch, PitchSpeedMost);
         var log = MathF.Log(MathF.Max(c.Distance, 1e-3f));
         Channel(ref log, ref _distanceSpeed, MathF.Log(MathF.Max(goal.Distance, 1e-3f)), _goalDistanceSpeed, caps.Zoom, caps.ZoomSettle,
             lands is { } to ? MathF.Log(MathF.Max(to.Distance, 1e-3f)) : null);

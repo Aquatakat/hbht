@@ -246,10 +246,14 @@ public sealed class BattleDirector
 
         _strikes.Clear();
         _playing.Clear();
+        _strikeIn = int.MaxValue;
         foreach (var (f, n) in _beats)
         {
             if (n >= 0 && n <= t.BeatCutAhead)
+            {
                 _strikes.Add(BeatShots.Subject(f));
+                _strikeIn = Math.Min(_strikeIn, n);
+            }
             else if (n < 0)
                 _playing.Add(BeatShots.Subject(f));
         }
@@ -326,7 +330,16 @@ public sealed class BattleDirector
         ArrivingWhy = Camera.Motion is { } am && _stop?.Shot is { } ab
             ? $"stopped {Camera.Stopped}, moving {am.Moving}, aim {Ground(ab.Aim - am.Current.Aim):F1}, yaw {(Shot.Wrap(ab.Yaw + Camera.DriftAngle - am.Current.Yaw)) * 180 / MathF.PI:F0}, pitch {(ab.Pitch - am.Current.Pitch) * 180 / MathF.PI:F0}"
             : "";
-        if (mayCut && Camera.Motion is { } m && Camera.Finder is { } finder
+        // Watching, a beat the move under way will have on the screen and seen as it strikes isn't cut to: the camera keeps turning and
+        // arrives in the hold (a hard cut says a party member's turn is the player's). On the strike's own tick the shot shown is asked,
+        // so what strikes is still on the screen and unhidden as it strikes, cut to or not.
+        var willSee = composer.Live is null && _strikes.Count > 0 && _strikeIn >= 1 && _strikeIn != int.MaxValue
+            && Camera.Motion is { } ahead && Camera.Finder is { } aheadSight
+            && _shots.Sees(Ahead(ahead, _strikeIn), _strikes, aheadSight.Sight) && Sees(Ahead(ahead, _strikeIn), _strikes)
+            && HoldsWithin(Ahead(ahead, _strikeIn), _strikes, t.WatchCutMargin);
+        if (willSee)
+            CutsSpared++;
+        if (mayCut && !willSee && Camera.Motion is { } m && Camera.Finder is { } finder
             && (_strikes.Count > 0 && !_shots.Sees(m.Current, _strikes, finder.Sight) || !OnScreen(m.Current, _playing)))
         {
             _must.Clear();
@@ -342,6 +355,7 @@ public sealed class BattleDirector
                 low = Camera.Stopped && _stop?.Shot is { } kept && _shots.Sees(kept, _must, finder.Sight) ? kept
                     : _shots.FindStop(_must, yaw, m.Current.Pitch, null, finder.Sight);
             }
+
             if ((low ?? _shots.Find(_must, yaw, _sources, sight: finder.Sight) ?? _shots.Find(_must, yaw, _sources)
                     ?? _shots.Find(first, yaw, _sources, sight: finder.Sight) ?? _shots.Find(first, yaw, _sources)) is { } shot)
             {
@@ -463,6 +477,12 @@ public sealed class BattleDirector
     private Shot Reframe(Shot goal, IReadOnlyList<ShotSubject> held)
     {
         var shot = Frame(goal, held);
+        if (Camera.Watch == false && !Camera.Released && Camera.Motion is { } c)
+        {
+            (_watchPitch, _watchLast, _watchKey) = (null, null, null);
+            return Control(shot, c);
+        }
+        _controlPitch = null;
         if (Camera.Stopped || Camera.Watch != true || Camera.Released || Camera.Motion is not { } m)
         {
             (_watchPitch, _watchLast, _watchKey) = (null, null, null);
@@ -481,7 +501,7 @@ public sealed class BattleDirector
         {
             shot = Lower(shot, held);
             // No nearer than a stop stands: the director's own shots cut to while watching stood at 6 (the recording's 7067, till 7190).
-            if (shot.Distance < Tuning.StopLeast && Sees(shot with { Distance = Tuning.StopLeast }, [.. held, .. _extra]))
+            if (shot.Distance < Tuning.StopLeast)
                 shot = shot with { Distance = Tuning.StopLeast };
         }
         var step = ShotFinder.Rad(Tuning.StopPitchRate) / 60;
@@ -502,8 +522,53 @@ public sealed class BattleDirector
         return shot;
     }
 
+    private int _strikeIn;
+
+    /// <summary>Watching ticks a cut for a beat about to strike was spared, the move under way having it on the screen as it strikes.</summary>
+    public int CutsSpared { get; private set; }
+
+    /// <summary>The shot <paramref name="ticks"/> on, the capped motion stepped toward the goal as it stands: where the move under way has the camera then.</summary>
+    private Shot Ahead(CappedMotion m, int ticks) => m.Predict(Camera.Goal, ticks);
+
+    /// <summary>Whether every subject sits within <paramref name="margin"/> of the lens's own margins: a shot predicted a few ticks on is trusted only with room.</summary>
+    private bool HoldsWithin(Shot shot, List<ShotSubject> subjects, float margin)
+    {
+        var lens = Tuning.Lens with { Margin = Tuning.Lens.Margin * margin };
+        foreach (var s in subjects)
+        {
+            if (!ShotFraming.Holds(shot, s with { Radius = 0 }, lens))
+                return false;
+        }
+        return true;
+    }
+
     /// <summary>For the harness: how far the camera was from the stop's shot when the watch's cut was weighed.</summary>
     public string ArrivingWhy { get; private set; } = "";
+
+    /// <summary>
+    /// In a turn the player plays: the shot over the shoulder no lower than <see cref="CameraTuning.ShoulderLeast"/> (it fell to 6° as
+    /// Brenna walked, the user's note 2857), and the director's own shots (a result's hold, brace, pin or one of its own, which stood at
+    /// 35° and rose there at 109°/s, 9345) eased in pitch at <see cref="CameraTuning.ControlPitchRate"/>; B's own turn's shot, which it
+    /// cuts to as the turn opens, is left to B.
+    /// </summary>
+    private Shot Control(Shot shot, CappedMotion m)
+    {
+        var t = Tuning;
+        if (Camera.Kind.StartsWith("over the shoulder", StringComparison.Ordinal) && shot.Pitch < ShotFinder.Rad(t.ShoulderLeast))
+            shot = shot with { Pitch = ShotFinder.Rad(t.ShoulderLeast) };
+        if (Framed == "goal")
+        {
+            _controlPitch = null;
+            return shot;
+        }
+        var step = ShotFinder.Rad(t.ControlPitchRate) / 60;
+        var from = _controlPitch ?? m.Current.Pitch;
+        _controlPitch = from + Math.Clamp(shot.Pitch - from, -step, step);
+        return shot with { Pitch = _controlPitch.Value };
+    }
+
+
+    private float? _controlPitch;
 
     private float? _watchPitch;
     private Shot? _watchLast;
@@ -536,6 +601,21 @@ public sealed class BattleDirector
             // Seen past the bodies too: low, one stands in front of another more often.
             if (low.Distance <= t.StopFar && _shots.Sees(low, _all, finder.Sight) && Sees(low, _all))
                 return low;
+        }
+        // A walk too long for one near shot (a reserve coming on from the field's edge, held with where it ends at 40 to 58): a pan with
+        // the walker instead, aimed at it at a stop's height and reach, the way round kept; B's own cut to its wide shot isn't made.
+        if (held.Count > 0 && Camera.Kind.Contains("walk", StringComparison.Ordinal))
+        {
+            var walker = held[0];
+            var pitch = ShotFinder.Rad(t.StopPitch);
+            var pan = shot with { Aim = walker.At, Pitch = pitch, Distance = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold([walker], walker.At, shot.Yaw, pitch, t.Lens)) };
+            if (pan.Distance <= t.StopFar && _shots.Sees(pan, [walker], finder.Sight))
+            {
+                Framed = "pan with the walker";
+                Camera.Steady = true;
+                Camera.TravelCap = t.TravelAcceleration;
+                return pan;
+            }
         }
         return shot;
     }
@@ -731,7 +811,9 @@ public sealed class BattleDirector
             _must.Add(held[0]);
         // Nearest the way round the camera is headed, so a camera still turning isn't sent back the way it came.
         var yaw = Camera.Motion is { Moving: true } m ? m.Rest.Yaw : goal.Yaw;
-        if ((_shots.Find(_all, yaw, _sources, sight: finder.Sight) ?? _shots.Find(_must, yaw, _sources, sight: finder.Sight)
+        // A stop's kind of shot first, low and near (BeatShots.FindStop): the beats' 30° stood the player's own result at 35° (9345).
+        var pitchNow = Camera.Motion?.Current.Pitch ?? ShotFinder.Rad(Tuning.StopPitch);
+        if (((Camera.Watch == false ? _shots.FindStop(_all, yaw, pitchNow, null, finder.Sight) : null) ?? _shots.Find(_all, yaw, _sources, sight: finder.Sight) ?? _shots.Find(_must, yaw, _sources, sight: finder.Sight)
                 ?? _shots.Find(_extra, yaw, _sources, sight: finder.Sight) ?? _shots.Find(_extra, yaw, _sources)) is { } group
             && Reachable(group))
         {
@@ -1113,7 +1195,8 @@ public sealed class BattleDirector
         var seconds = ticks is { } n ? Math.Max(0, n) / 60f : (float?)null;
         var pitch = Camera.Motion?.Current.Pitch ?? ShotFinder.Rad(Tuning.StopPitch);
         var present = Camera.Motion?.Speeds.Yaw ?? 0;
-        return _shots.FindStop(bodies, yaw, pitch, seconds, finder.Sight, present) ?? _shots.FindStop(bodies, yaw, pitch, seconds, null, present);
+        var found = _shots.FindStop(bodies, yaw, pitch, seconds, finder.Sight, present) ?? _shots.FindStop(bodies, yaw, pitch, seconds, null, present);
+        return found;
     }
 
     /// <summary>

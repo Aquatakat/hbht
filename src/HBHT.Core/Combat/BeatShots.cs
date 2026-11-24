@@ -246,6 +246,10 @@ public sealed class BeatShots : IBeatFraming
                         var turnTime = TurnTime(turn, t);
                         var pitching = MathF.Abs(pitch - fromPitch) / ShotFinder.Rad(MathF.Max(t.StopPitchRate, 1e-3f));
                         score -= t.StopRushCost * MathF.Max(0, MathF.Max(turnTime, pitching) - s);
+                        // One that can't be reached before its result strikes at all pays StopLateCost besides: the watch would cut to it
+                        // or arrive after the strike, where a nearer shot a little higher is in the frame as it lands.
+                        if (turnTime > s)
+                            score -= t.StopLateCost;
                     }
                     if (best is { } b && score <= b.Score)
                         continue;
