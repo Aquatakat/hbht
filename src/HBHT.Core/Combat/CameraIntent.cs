@@ -80,5 +80,8 @@ public sealed class CameraIntent
     /// <summary>The watch: the drift's rate, degrees a second (positive anticlockwise from above), and whether a travel is under way.</summary>
     public float Drift { get; set; }
 
+    /// <summary>The watch's move this tick, in words (orbit, push or pan, its way and rate), or null.</summary>
+    public string? Move { get; set; }
+
     public bool Travelling { get; set; }
 }

@@ -168,6 +168,119 @@ public sealed class BeatShots : IBeatFraming
     }
 
     /// <summary>
+    /// A watch stop's shot (docs/systems/cameras.md, "The watch"): low, side-on and near. Tried at <see cref="CameraTuning.StopPitches"/>
+    /// and every <see cref="CameraTuning.StopYawStep"/> round, aimed at the middle of <paramref name="must"/>, no nearer than
+    /// <see cref="CameraTuning.StopLeast"/>, holding and seeing them all. Of those within <see cref="CameraTuning.StopFar"/>, the one
+    /// turning least from <paramref name="from"/>, nearest <see cref="CameraTuning.StopPitch"/>, nearest, setting the widest two bodies
+    /// side by side, and reachable in the <paramref name="seconds"/> before its first strike: the turn under
+    /// <see cref="CameraTuning.StopTurnAcceleration"/> and the pitch from <paramref name="fromPitch"/> at <see cref="CameraTuning.StopPitchRate"/>,
+    /// each second past that costing <see cref="CameraTuning.StopRushCost"/>, so a higher pitch isn't taken for want of time to go round. Where none
+    /// within that holds them, the results' subjects alone (each body weighing 1) seen from their sources' side, so a spell cast across
+    /// the field is shot along its line rather than from far above; then any within <see cref="CameraTuning.BeatDistance"/>. Null if none.
+    /// </summary>
+    /// <param name="turning">The camera's present turn, radians a second: a turn against it costs <see cref="CameraTuning.StopAgainst"/> times more.</param>
+    public Shot? FindStop(IReadOnlyList<ShotSubject> must, float from, float fromPitch, float? seconds, SightLines? sight = null, float turning = 0)
+    {
+        if (must.Count == 0)
+            return null;
+        var t = Tuning;
+        if (Best(must, Axis(must), false, t.StopFar) is { } near)
+            return near;
+        var subjects = must.Where(s => s.Weight >= 1).ToList();
+        if (subjects.Count > 0 && subjects.Count < must.Count)
+        {
+            // From the sources' side toward the subjects: the way from the subjects' middle to the sources' middle is the eye's way.
+            var sources = ShotFraming.Middle(must.Where(s => s.Weight < 1).ToList());
+            var way = new Vector2(sources.X, sources.Z) - Ground2(ShotFraming.Middle(subjects));
+            if (Best(subjects, way.LengthSquared() > 1e-4f ? Vector2.Normalize(way) : null, true, t.StopFar) is { } along)
+                return along;
+        }
+        return Best(must, Axis(must), false, t.BeatDistance);
+
+        Shot? Best(IReadOnlyList<ShotSubject> held, Vector2? axis, bool along, float far)
+        {
+            var lens = t.Lens;
+            var steps = Math.Max(1, (int)MathF.Round(360 / MathF.Max(t.StopYawStep, 1)));
+            var middle = ShotFraming.Middle(held);
+            var featured = held.Where(h => h.Weight >= 1).Select(h => h with { Radius = 0 }).ToList();
+            var centre = lens with { Margin = t.StopCentre, Floor = lens.Floor };
+            (Shot Shot, float Score)? best = null;
+            foreach (var p in t.StopPitches)
+            {
+                var pitch = ShotFinder.Rad(p);
+                var pitchCost = t.StopPitchCost * MathF.Abs(pitch - ShotFinder.Rad(t.StopPitch));
+                if (best is { } b0 && -pitchCost < b0.Score)
+                    continue;
+                for (var i = 0; i < steps; i++)
+                {
+                    var k = (i + 1) / 2 * (i % 2 == 0 ? -1 : 1);
+                    var yaw = Shot.Wrap(from + MathF.Tau * k / steps);
+                    var distance = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(held, middle, yaw, pitch, lens));
+                    // The results' subjects within the middle of the frame (StopCentre), a source beside one out toward the edge.
+                    if (featured.Count > 0 && featured.Count < held.Count)
+                        distance = MathF.Max(distance, ShotFraming.DistanceToHold(featured, middle, yaw, pitch, centre));
+                    if (distance > far)
+                        continue;
+                    var signed = Shot.Wrap(yaw - from);
+                    var turn = MathF.Abs(signed);
+                    var against = MathF.Abs(turning) > ShotFinder.Rad(2) && signed * turning < 0 ? t.StopAgainst : 1;
+                    var score = -t.TurnCost * against * turn - pitchCost - t.StopDistanceCost * (distance - t.StopLeast);
+                    if (axis is { } a)
+                    {
+                        // Across: the screen's right along the bodies' line. Along: the eye on the sources' side of the subjects.
+                        var fit = along ? Vector2.Dot(new Vector2(MathF.Sin(yaw), MathF.Cos(yaw)), a)
+                            : MathF.Abs(Vector2.Dot(new Vector2(MathF.Cos(yaw), -MathF.Sin(yaw)), a));
+                        score -= t.StopSideCost * (1 - fit);
+                    }
+                    if (seconds is { } s)
+                    {
+                        // The time to turn there from rest under the cap (2√(θ/a)), and to pitch there at the stop's rate.
+                        var turnTime = TurnTime(turn, t);
+                        var pitching = MathF.Abs(pitch - fromPitch) / ShotFinder.Rad(MathF.Max(t.StopPitchRate, 1e-3f));
+                        score -= t.StopRushCost * MathF.Max(0, MathF.Max(turnTime, pitching) - s);
+                    }
+                    if (best is { } b && score <= b.Score)
+                        continue;
+                    var shot = new Shot(middle, yaw, pitch, distance);
+                    if (Sees(shot, held, sight))
+                        best = (shot, score);
+                }
+            }
+            return best?.Shot;
+        }
+    }
+
+    /// <summary>
+    /// Seconds the watch takes to turn <paramref name="angle"/> radians about its aim from rest to rest: accelerating under
+    /// <see cref="CameraTuning.StopTurnAcceleration"/>, cruising at <see cref="CameraTuning.StopTurnSpeed"/>, braking.
+    /// </summary>
+    public static float TurnTime(float angle, CameraTuning t)
+    {
+        var a = ShotFinder.Rad(MathF.Max(t.StopTurnAcceleration, 1e-3f));
+        var v = ShotFinder.Rad(MathF.Max(t.StopTurnSpeed, 1e-3f));
+        return angle <= v * v / a ? 2 * MathF.Sqrt(angle / a) : angle / v + v / a;
+    }
+
+    /// <summary>The line through the widest two of the bodies across the ground, a unit long; null where they stand within 1.5.</summary>
+    private static Vector2? Axis(IReadOnlyList<ShotSubject> bodies)
+    {
+        var most = 1.5f;
+        Vector2? axis = null;
+        for (var i = 0; i < bodies.Count; i++)
+        {
+            for (var j = i + 1; j < bodies.Count; j++)
+            {
+                var d = Ground2(bodies[j].At) - Ground2(bodies[i].At);
+                if (d.Length() > most)
+                    (most, axis) = (d.Length(), Vector2.Normalize(d));
+            }
+        }
+        return axis;
+    }
+
+    private static Vector2 Ground2(Vector3 v) => new(v.X, v.Z);
+
+    /// <summary>
     /// Whether a shot holds every one of <paramref name="subjects"/> on the screen, its eye on the field and above the ground, and sees
     /// each past the arena's collision (and past the bodies in <paramref name="sight"/>, if given).
     /// </summary>

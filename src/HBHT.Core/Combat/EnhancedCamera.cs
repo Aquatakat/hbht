@@ -252,6 +252,12 @@ public sealed class EnhancedCamera
     public bool? Watch { get; set; }
 
     /// <summary>
+    /// The pitches an AI's turn and walk are planned at while the player watches (<see cref="CameraTuning.WatchPlannedPitches"/>, liked
+    /// at <see cref="CameraTuning.StopPitch"/>), so the shot between the watch's stops sits as low as they do; null, the tuning's own.
+    /// </summary>
+    private (float[] Tried, float Liked)? PlanPitches => Watch == true ? (Tuning.WatchPlannedPitches, Tuning.StopPitch) : null;
+
+    /// <summary>
     /// Set by Start Early's director: whether a shot the drift would turn to still sees what it must (the beats it holds). Null, the
     /// camera's own subjects are what it must.
     /// </summary>
@@ -266,7 +272,17 @@ public sealed class EnhancedCamera
     /// <summary>How far the drift has turned the shot from the one planned, radians.</summary>
     public float DriftAngle => _driftAngle;
 
-    private float _driftRate, _driftAngle, _driftPush;
+    private float _driftRate, _driftAngle, _driftPush, _movePush;
+    private bool _pushSpent;
+
+    /// <summary>
+    /// The watch's move for the stop featured, the director's choice (<see cref="BattleDirector"/>, docs/systems/cameras.md, "The watch"):
+    /// an orbit about the aim, a push in, or a pan with walkers; null outside a stop, where the drift orbits at <see cref="CameraTuning.WatchTurn"/>.
+    /// </summary>
+    public WatchMove? Move { get; set; }
+
+    /// <summary>The move the drift is making this tick: <see cref="Move"/>, or the orbit a spent push hands over to; null when not watching.</summary>
+    public WatchMove? MoveShown { get; private set; }
     private int _driftSign = -1, _driftLooked, _driftTicks;
     private bool _driftBlocked;
 
@@ -317,6 +333,24 @@ public sealed class EnhancedCamera
 
     /// <summary>Set by Start Early's director while the watch flies between stops: the aim's acceleration cap for the flight, else null.</summary>
     public float? TravelCap { get; set; }
+
+    /// <summary>
+    /// The watch's cap on the turn's and pitch's acceleration while a stop is featured, degrees a second squared, below the turn's own
+    /// (<see cref="CameraTuning.StopTurnAcceleration"/>): the turn to a stop reads as a move, not a whip. Null for the turn's own.
+    /// </summary>
+    public float? TurnCap { get; set; }
+
+    private bool _turnCapped;
+
+    /// <summary>
+    /// The watch's top turn rate about its aim while a stop is featured, degrees a second (<see cref="CameraTuning.StopTurnSpeed"/>),
+    /// taken up with <see cref="TurnCap"/>. Null for none.
+    /// </summary>
+    public float? TurnTop { get; set; }
+
+    /// <summary>Whether a turn at <paramref name="speed"/> with <paramref name="left"/> to go must brake harder than <paramref name="cap"/>.</summary>
+    private static bool Braking(float speed, float left, float cap) =>
+        speed * left < 0 || speed * speed / (2 * MathF.Max(cap, 1e-4f)) > MathF.Abs(left) * 0.9f && MathF.Abs(speed) > Rad(2);
 
     /// <summary>
     /// Whether it's showing the first of an action's shots that end on its result: an AI's walk under way, whose end frames whom it acts
@@ -610,6 +644,21 @@ public sealed class EnhancedCamera
             _motion.Caps = _motion.Caps with { Zoom = _motion.Caps.Zoom * t.DrawBackPace, ZoomSettle = _motion.Caps.ZoomSettle * MathF.Sqrt(t.DrawBackPace) };
         if (TravelCap is { } flight && !Walking && _aiming is null && flight > _motion.Caps.Aim)
             _motion.Caps = _motion.Caps with { Aim = flight, Settle = _motion.Caps.Settle * MathF.Sqrt(flight / MathF.Max(_motion.Caps.Aim, 1e-3f)) };
+        // Taken up only once the view turns and pitches slower than the cap could stop in a moment, and kept while the stop lasts: taken
+        // up while the view still climbed toward a turn's shot, the camera couldn't brake under it and went on up to 51° (the wolves'
+        // split battle).
+        if (TurnCap is null)
+            _turnCapped = false;
+        else
+            _turnCapped = true;
+        // The cap is on setting off, not on braking: where the view turns away from its goal, or couldn't stop in time under the cap,
+        // the turn's own brakes it, so a goal that moves under a capped turn isn't gone past and come back from.
+        if (_turnCapped && TurnCap is { } turning && !Walking && _aiming is null && turning < _motion.Caps.Turn
+            && !Braking(_motion.Speeds.Yaw, Shot.Wrap(goal.Yaw - _motion.Current.Yaw), Rad(turning))
+            && !Braking(_motion.Speeds.Pitch, goal.Pitch - _motion.Current.Pitch, Rad(turning)))
+            _motion.Caps = _motion.Caps with { Turn = turning, TurnSettle = _motion.Caps.TurnSettle * MathF.Sqrt(turning / MathF.Max(_motion.Caps.Turn, 1e-3f)) };
+        // And its turn cruises at TurnTop rather than whipping round: a stop 100° round went at 76°/s (the user's fight, 4370, Nov 23).
+        _motion.TurnSpeedMost = _turnCapped && TurnTop is { } top && !Walking && _aiming is null ? Rad(top) : float.PositiveInfinity;
         _motion.GoalJump = t.GoalJump;
         // The director's shots are trailed, so a goal that stops isn't overshot; the player's hand is the original's shot itself (below).
         _motion.MostFollowed = (0, 0);
@@ -774,9 +823,10 @@ public sealed class EnhancedCamera
         _driftTicks++;
         if (!watch || _motion is null)
         {
-            (_driftRate, _driftAngle, _driftPlanned, _driftGoal, _driftPush) = (0, 0, null, null, 0);
+            (_driftRate, _driftAngle, _driftPlanned, _driftGoal, _driftPush, _movePush, MoveShown) = (0, 0, null, null, 0, 0, null);
             return planned;
         }
+        var move = Stopped ? Move : null;
         // The shot planned anew (nearer the last drifted goal than the last planned, or far from both): the drift carries on from it,
         // the way the camera already turns if it does, else the way it drifted.
         var fresh = true;
@@ -787,7 +837,17 @@ public sealed class EnhancedCamera
             fresh = fromPlanned > 0.1f || fromPlanned > fromDrifted;
         }
         _driftPlanned = planned;
-        var turn = Rad(t.WatchTurn);
+        if (fresh)
+            (_movePush, _pushSpent) = (0, false);
+        // The move's turn: an orbit at its own rate, a pan's and a push's slower, a spent push handing over to an orbit.
+        var pushing = move is { Kind: WatchMoveKind.Push } && !_pushSpent;
+        var turn = Rad(move switch
+        {
+            { Kind: WatchMoveKind.Orbit } o => o.Rate,
+            { Kind: WatchMoveKind.Pan } p => p.Rate,
+            { Kind: WatchMoveKind.Push } => pushing ? t.WatchPushTurn : t.WatchTurn,
+            _ => t.WatchTurn,
+        });
         if (fresh)
         {
             _driftAngle = 0;
@@ -800,6 +860,9 @@ public sealed class EnhancedCamera
                 _driftSign = MathF.Sign(toward);
             else if (MathF.Abs(_motion.Speeds.Yaw) > Rad(1))
                 _driftSign = MathF.Sign(_motion.Speeds.Yaw);
+            // The director's move says which way, continuing the arrival (or the other way from the last orbit where it came straight in).
+            if (move is { Sign: not 0 } m)
+                _driftSign = m.Sign;
         }
         // An AI's walk shown on its rail is a moving shot already: the drift waits for it to stop.
         // Only while the rail moves: once the walk's shot comes to rest, a still camera there would read as the player's (rats, Nov 22).
@@ -825,7 +888,8 @@ public sealed class EnhancedCamera
             {
                 // Blocked the way it goes: on a shot just planned it may turn the other way; drifting already, it eases to rest rather
                 // than coming back the way it came, till the next shot is planned.
-                if (fresh && DriftClear(Ahead(-_driftSign)))
+                // A move the director chose hands over at once, to the other way round, rather than stopping.
+                if ((fresh || move is not null) && DriftClear(Ahead(-_driftSign)))
                     _driftSign = -_driftSign;
                 else
                     _driftBlocked = true;
@@ -840,7 +904,24 @@ public sealed class EnhancedCamera
         // rest on a stop read as the player's turn (the wolves, Nov 22).
         var push = _driftBlocked && MathF.Abs(_driftRate) < Rad(1) ? t.WatchPush / 60 : -t.WatchPush / 60;
         _driftPush = Math.Clamp(_driftPush + push, 0, t.WatchPushMost);
-        goal = goal with { Distance = goal.Distance * (1 - _driftPush) };
+        // A push in: a share of the distance a second, to WatchPushDeep, never so far in that the stop's bodies leave the frame; spent or
+        // blocked, it hands over to an orbit at WatchTurn, so the camera still moves.
+        if (pushing)
+        {
+            var deeper = MathF.Min(t.WatchPushDeep, _movePush + move!.Value.Rate / 60);
+            if (_driftTicks - _driftLooked >= Math.Max(1, t.WatchLook) || deeper >= t.WatchPushDeep)
+            {
+                _driftLooked = _driftTicks;
+                var ahead = goal with { Distance = goal.Distance * (1 - _driftPush) * (1 - MathF.Min(t.WatchPushDeep, deeper + move.Value.Rate * t.WatchAhead)) };
+                if (deeper >= t.WatchPushDeep || !DriftClear(ahead))
+                    _pushSpent = true;
+            }
+            if (!_pushSpent)
+                _movePush = deeper;
+        }
+        goal = goal with { Distance = goal.Distance * (1 - _driftPush) * (1 - _movePush) };
+        MoveShown = move is { Kind: WatchMoveKind.Push } && _pushSpent ? new WatchMove(WatchMoveKind.Orbit, _driftSign, t.WatchTurn)
+            : move is { } chosen ? chosen with { Sign = _driftSign } : new WatchMove(WatchMoveKind.Orbit, _driftSign, t.WatchTurn);
         _driftGoal = goal;
         return goal;
 
@@ -1705,7 +1786,7 @@ public sealed class EnhancedCamera
         _shown.AddRange(_subjects.Take(to is null ? 1 : 2));
         if (Kept([.. _subjects, .. _shown]) is not { } shot)
         {
-            if (_finder!.Planned([.. _subjects, .. _shown], _from, NextYaw(), _pairs) is not var (planned, _))
+            if (_finder!.Planned([.. _subjects, .. _shown], _from, NextYaw(), _pairs, PlanPitches) is not var (planned, _))
                 return originalShot;
             shot = planned;
         }
@@ -1749,19 +1830,20 @@ public sealed class EnhancedCamera
         var share = length > 1e-3f ? MathF.Min(t.WalkPan, t.WalkPanMost / length) : 0;
         var next = NextYaw();
         (Shot End, float Score)? best = null;
+        var (tried, liked) = PlanPitches ?? (t.PlannedPitches, t.PlannedPitch);
         foreach (var dy in t.WalkYaws)
         {
-            foreach (var p in t.PlannedPitches)
+            foreach (var p in tried)
             {
                 var end = finder.Framed(_ends, Shot.Wrap(ahead + Rad(dy)), Rad(p));
                 var start = Shot.Of(end.Eye + share * (from - to), Lead(from, to), end.Yaw);
-                var score = finder.Seen(end, _ends, t.PlannedPitch) + finder.Seen(start, _starts, t.PlannedPitch) - finder.Sides(end, _pairs)
+                var score = finder.Seen(end, _ends, liked) + finder.Seen(start, _starts, liked) - finder.Sides(end, _pairs)
                     - t.TurnCost * MathF.Abs(Shot.Wrap(start.Yaw - _from)) - t.NextTurnCost * MathF.Abs(Shot.Wrap(end.Yaw - next));
                 if (best is not { } b || score > b.Score)
                     best = (end, score);
             }
         }
-        var chosen = best?.End ?? finder.Framed(_ends, ahead, Rad(t.PlannedPitch));
+        var chosen = best?.End ?? finder.Framed(_ends, ahead, Rad(liked));
         var rail = LayRail(who, from, to);
         return new Walk(who, from, to, chosen.Eye, chosen.Aim, share, rail, 0, 0, 0, 0, null);
     }
@@ -2393,3 +2475,27 @@ public sealed class EnhancedCamera
 
     private static float Deg(float radians) => radians * 180 / MathF.PI;
 }
+
+/// <summary>What the watch does at a stop (docs/systems/cameras.md, "The watch").</summary>
+public enum WatchMoveKind
+{
+    /// <summary>A slow turn about the aim.</summary>
+    Orbit,
+
+    /// <summary>A slow move in toward the subject, with at most a slight turn, handing over to an orbit once spent.</summary>
+    Push,
+
+    /// <summary>The aim following walkers, the eye trucking alongside with little turn.</summary>
+    Pan,
+}
+
+/// <summary>A watch move: its kind, its way round (+1 anticlockwise from above, -1 the other), and its rate (degrees a second of turn; a push's, a share of the distance a second).</summary>
+public readonly record struct WatchMove(WatchMoveKind Kind, int Sign, float Rate)
+{
+    public override string ToString() => Kind switch
+    {
+        WatchMoveKind.Push => $"push {Rate * 100:F0}%/s",
+        _ => $"{Kind.ToString().ToLowerInvariant()} {(Sign >= 0 ? "+" : "-")}{Rate:F1}/s",
+    };
+}
+

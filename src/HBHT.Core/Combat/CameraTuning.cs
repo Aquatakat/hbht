@@ -681,6 +681,33 @@ public sealed record CameraTuning
     public float WatchPushMost { get; init; } = 0.12f;
 
     /// <summary>
+    /// The watch's push in (<see cref="WatchMoveKind.Push"/>): a share of the distance a second, at 7.5 enough to move the eye past the
+    /// at-rest measure's 0.3 units a second with <see cref="WatchPushTurn"/>; and the most it pushes in, after which it orbits.
+    /// </summary>
+    public float WatchPushRate { get; init; } = 0.05f;
+
+    /// <inheritdoc cref="WatchPushRate"/>
+    public float WatchPushDeep { get; init; } = 0.18f;
+
+    /// <summary>The slight turn a push in carries, degrees a second, so it isn't a zoom alone.</summary>
+    public float WatchPushTurn { get; init; } = 1.5f;
+
+    /// <summary>A pan's turn with walkers, degrees a second: the aim following the walk is most of the motion.</summary>
+    public float WatchPanTurn { get; init; } = 2;
+
+    /// <summary>
+    /// A result's source within this of its subject, units, is a blow in a melee, which the watch orbits; farther, or none, the result
+    /// lands on one body from afar, which it pushes in on.
+    /// </summary>
+    public float WatchMelee { get; init; } = 3.5f;
+
+    /// <summary>An orbit's rate scales with the shot's distance over this, within <see cref="WatchOrbitScale"/>: a close shot turns slower.</summary>
+    public float WatchOrbitAt { get; init; } = 9;
+
+    /// <inheritdoc cref="WatchOrbitAt"/>
+    public (float Least, float Most) WatchOrbitScale { get; init; } = (0.75f, 1.3f);
+
+    /// <summary>
     /// The watch's stops: the ticks before a result strikes by which the camera is to have arrived at the stop featuring it, and how long a
     /// stop's shot is flown to ahead of that (<see cref="Flight"/>).
     /// </summary>
@@ -716,11 +743,86 @@ public sealed record CameraTuning
     /// <summary>The most a travel between stops stands the camera back by, times the stop's distance: the user's "short gentle zoom out".</summary>
     public float TravelRise { get; init; } = 1.3f;
 
+    /// <summary>The farthest the travel's rise stands the camera back, units.</summary>
+    public float TravelFar { get; init; } = 13;
+
     /// <summary>How much the travel's rise grows for each unit the aim has left to go, till <see cref="TravelRise"/>.</summary>
     public float TravelRisePer { get; init; } = 0.03f;
 
     /// <summary>How quickly the rise comes in, times its whole a second, so it's an ease in the goal, not a step.</summary>
     public float TravelRiseRate { get; init; } = 0.6f;
+
+    /// <summary>
+    /// The pitches a watch stop's shot is tried at, degrees below level (<see cref="BeatShots.FindStop"/>): low first, about where the
+    /// control turns' shots sit, so beginning and ending a watch isn't a climb and a descent (the user's notes 1716, 2588 and 4643, Nov 23).
+    /// </summary>
+    public float[] StopPitches { get; init; } = [10, 14, 18, 22, 28, 35, 45, 60, 80];
+
+    /// <summary>
+    /// The pitches an AI's turn and walk are planned at while the player watches, in place of <see cref="PlannedPitches"/>: the shot
+    /// between the watch's stops sits as low as they do, so a stop taking over isn't a dip.
+    /// </summary>
+    public float[] WatchPlannedPitches { get; init; } = [10, 14, 18, 24, 30, 40];
+
+    /// <summary>The pitch a stop's shot is liked best at, degrees.</summary>
+    public float StopPitch { get; init; } = 14;
+
+    /// <summary>The yaw step a stop's shot is tried at, degrees: finer than <see cref="BeatYawStep"/>, so side-on is found near enough.</summary>
+    public float StopYawStep { get; init; } = 15;
+
+    /// <summary>
+    /// How far out from the middle of the frame a stop's shot holds a result's subject, a share of the half-height (and so of the
+    /// half-width): side-on, the source at the frame's edge left the subject outside the middle 0.6 of its width.
+    /// </summary>
+    public float StopCentre { get; init; } = 0.45f;
+
+    /// <summary>The farthest a stop's shot stands where any shot within it holds and sees the stop; past it only where none does.</summary>
+    public float StopFar { get; init; } = 11.5f;
+
+    /// <summary>
+    /// What a stop's shot pays for each radian of pitch from <see cref="StopPitch"/>: 8 degrees higher costs as much as turning about
+    /// 80 degrees round (<see cref="TurnCost"/>), so it goes round before going up.
+    /// </summary>
+    public float StopPitchCost { get; init; } = 4;
+
+    /// <summary>What a stop's shot pays for each unit it stands back past <see cref="StopLeast"/>.</summary>
+    public float StopDistanceCost { get; init; } = 0.08f;
+
+    /// <summary>
+    /// What a stop's shot pays for not setting its bodies side by side: times one less the sine of the angle between the view and the
+    /// line through its widest two (a result's source and target, or a walk's start and end). Side-on is worth a turn of about 140°.
+    /// </summary>
+    public float StopSideCost { get; init; } = 1;
+
+    /// <summary>
+    /// The cap on the turn's and pitch's acceleration while a stop is featured, degrees a second squared, where the turn's own is
+    /// <see cref="TurnAcceleration"/> (200): a turn of 45° to a stop peaks at about 52°/s and takes about 1.7 s, where under 200 it
+    /// peaked at 95°/s (the walk plan's swing the user noted at 738 is that kind).
+    /// </summary>
+    public float StopTurnAcceleration { get; init; } = 60;
+
+    /// <summary>
+    /// The fastest the watch turns about its aim to a stop, degrees a second (<see cref="CappedMotion.TurnSpeedMost"/>): it accelerates
+    /// under <see cref="StopTurnAcceleration"/>, cruises at this and brakes, so a stop 100° round takes about 3.2 s rather than whipping
+    /// round at 76°/s. <see cref="BeatShots.FindStop"/> prices the time by the same numbers.
+    /// </summary>
+    public float StopTurnSpeed { get; init; } = 42;
+
+    /// <summary>
+    /// How much more a stop's shot pays for each radian it turns against the camera's present turn than with it (times
+    /// <see cref="TurnCost"/>): the view keeps going the way it goes where a shot that way serves about as well.
+    /// </summary>
+    public float StopAgainst { get; init; } = 2;
+
+    /// <summary>
+    /// What a stop's shot pays for each second its turn (under <see cref="StopTurnAcceleration"/>) or its pitch change (at
+    /// <see cref="StopPitchRate"/>) would take past the time before its first result strikes.
+    /// </summary>
+    public float StopRushCost { get; init; } = 0.6f;
+
+    /// <summary>The fastest a stop's goal changes pitch, degrees a second, from the camera's pitch as the stop took it to the stop's own.</summary>
+    public float StopPitchRate { get; init; } = 15;
+
 
     /// <summary>How smoothly a walkers' stop's mark follows the middle of the walkers, seconds (a <see cref="FollowPoint"/>'s).</summary>
     public float StopFollow { get; init; } = 0.6f;

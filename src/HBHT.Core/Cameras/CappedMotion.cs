@@ -52,6 +52,12 @@ public sealed class CappedMotion
     /// </summary>
     public (float Units, float Turn) MostFollowed { get; set; } = (8, MathF.PI / 2);
 
+    /// <summary>
+    /// The fastest the yaw turns toward its goal, radians a second, past the goal's own speed: none by default. The watch's turn about its
+    /// aim to a stop cruises at this rather than whipping (docs/systems/cameras.md, "The watch").
+    /// </summary>
+    public float TurnSpeedMost { get; set; } = float.PositiveInfinity;
+
     /// <summary>The nearest the eye comes to the aim, so an overshoot never puts it on the subject.</summary>
     public float NearestDistance { get; set; } = 2;
 
@@ -198,7 +204,7 @@ public sealed class CappedMotion
         var turn = caps.Turn * MathF.PI / 180;
         var yaw = c.Yaw;
         Channel(ref yaw, ref _yawSpeed, yaw + Shot.Wrap(goal.Yaw - yaw), _goalYawSpeed, turn, caps.TurnSettle,
-            lands is { } l ? yaw + Shot.Wrap(l.Yaw - yaw) : null);
+            lands is { } l ? yaw + Shot.Wrap(l.Yaw - yaw) : null, TurnSpeedMost);
         var pitch = c.Pitch;
         Channel(ref pitch, ref _pitchSpeed, goal.Pitch, _goalPitchSpeed, turn, caps.TurnSettle, lands?.Pitch);
         var log = MathF.Log(MathF.Max(c.Distance, 1e-3f));
@@ -215,10 +221,11 @@ public sealed class CappedMotion
             || MathF.Abs(goal.Distance - distance) > 0.01f * MathF.Max(distance, 1) || _aimSpeed.Length() > 0.05f;
     }
 
-    private static void Channel(ref float x, ref float v, float goal, float goalSpeed, float most, float settle, float? lands = null)
+    private static void Channel(ref float x, ref float v, float goal, float goalSpeed, float most, float settle, float? lands = null,
+        float top = float.PositiveInfinity)
     {
         var e = goal - x;
-        var want = goalSpeed + MathF.Sign(e) * MathF.Min(MathF.Sqrt(2 * most * MathF.Abs(e)), settle * MathF.Abs(e));
+        var want = goalSpeed + MathF.Sign(e) * MathF.Min(MathF.Min(MathF.Sqrt(2 * most * MathF.Abs(e)), settle * MathF.Abs(e)), top);
         // Toward where the goal lands, no faster than stops there, or than the goal itself has room to: a camera a little ahead of its
         // goal isn't braked on the landing ahead of the goal's own slowing onto it.
         if (lands is { } rest && want * (rest - x) > 0)

@@ -317,7 +317,7 @@ public partial class CameraIntentView : Control
         if (intent.Stop is { } stop || intent.NextStop is not null || intent.Drift != 0)
         {
             var words = string.Create(CultureInfo.InvariantCulture,
-                $"{intent.Stop?.Words ?? "no stop"}; drift {intent.Drift:+0.0;-0.0;0} deg/s{(intent.NextStop is { } n ? $"; next stop in {n.In / 60f:F1} s" : "")}");
+                $"{intent.Stop?.Words ?? "no stop"}; drift {intent.Drift:+0.0;-0.0;0} deg/s{(intent.Move is { } mv ? $", {mv}" : "")}{(intent.NextStop is { } n ? $"; next stop in {n.In / 60f:F1} s" : "")}");
             DrawString(font, new Vector2(box.Position.X, box.End.Y + line * lines++), words, HorizontalAlignment.Left, mapSize, text, StopGold);
         }
         // Why it last swung onto a new framing, for three seconds after.

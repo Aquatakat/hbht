@@ -113,7 +113,9 @@ public sealed class ShotFinder(SightLines sight, CameraTuning tuning)
     /// seeing them best that turns least from the shot now (<paramref name="from"/>) and from the next player's turn's
     /// (<paramref name="next"/>). Null only for no subjects.
     /// </summary>
-    public (Shot Shot, float Score)? Planned(IReadOnlyList<ShotSubject> subjects, float from, float next, IReadOnlyList<ScreenSide>? sides = null)
+    /// <param name="pitches">The pitches tried and the one liked best, in place of the tuning's (the watch's, lower).</param>
+    public (Shot Shot, float Score)? Planned(IReadOnlyList<ShotSubject> subjects, float from, float next, IReadOnlyList<ScreenSide>? sides = null,
+        (float[] Tried, float Liked)? pitches = null)
     {
         if (subjects.Count == 0)
             return null;
@@ -124,10 +126,10 @@ public sealed class ShotFinder(SightLines sight, CameraTuning tuning)
         {
             // From the shot now's yaw round, so with nothing to choose between them it stays.
             var yaw = Shot.Wrap(from + MathF.Tau * i / steps);
-            foreach (var p in t.PlannedPitches)
+            foreach (var p in pitches?.Tried ?? t.PlannedPitches)
             {
                 var shot = Framed(subjects, yaw, Rad(p));
-                var score = Seen(shot, subjects, t.PlannedPitch) - Sides(shot, sides)
+                var score = Seen(shot, subjects, pitches?.Liked ?? t.PlannedPitch) - Sides(shot, sides)
                     - t.TurnCost * MathF.Abs(Shot.Wrap(yaw - from))
                     - t.NextTurnCost * MathF.Abs(Shot.Wrap(yaw - next));
                 if (best is not { } b || score > b.Item2)

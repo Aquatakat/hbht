@@ -62,6 +62,49 @@ public sealed partial class StartEarlyTests
         /// <summary>The most a watching shot widened within 2 s, times.</summary>
         public float MostWidening;
 
+        /// <summary>The pitch (degrees below level) and distance drawn on each watching tick.</summary>
+        public List<float> Pitches { get; } = [];
+
+        public List<float> Distances { get; } = [];
+
+        /// <summary>The fastest the pitch (degrees a second) and the distance (units a second) changed while watching, outside cuts.</summary>
+        public float PeakPitchRate, PeakDistanceRate;
+
+        /// <summary>Times the pitch rose more than 10 degrees within a second while watching, outside cuts.</summary>
+        public int Rises;
+
+        /// <summary>Each stop's move as it began (kind, way, rate), in order; how many repeat the one before in kind and way.</summary>
+        public List<WatchMove> Moves { get; } = [];
+
+        public int Repeats => Moves.Zip(Moves.Skip(1)).Count(p => p.First.Kind == p.Second.Kind && (p.First.Sign == p.Second.Sign || p.First.Kind == WatchMoveKind.Push));
+
+        /// <summary>The fastest the yaw turned while watching, outside cuts, degrees a second; result stops struck, and reached late.</summary>
+        public float PeakYawRate;
+
+        public int StopsStruck, StopsLate;
+
+        public string MoveSummary => string.Create(CultureInfo.InvariantCulture,
+            $"moves {Moves.Count}: orbit + {Moves.Count(x => x.Kind == WatchMoveKind.Orbit && x.Sign > 0)}, - {Moves.Count(x => x.Kind == WatchMoveKind.Orbit && x.Sign < 0)}, " +
+            $"push {Moves.Count(x => x.Kind == WatchMoveKind.Push)}, pan {Moves.Count(x => x.Kind == WatchMoveKind.Pan)}; repeats {Repeats}; peak yaw rate {PeakYawRate:F0} deg/s; " +
+            $"stops reached late {StopsLate} of {StopsStruck}; sequence {string.Join(", ", Moves)}");
+
+        /// <summary>Watching ticks above 22 degrees or past 11.5, by what framed them.</summary>
+        public Dictionary<string, int> HighBy { get; } = [];
+
+        /// <summary>The watching pitch and distance: median, 90th percentile, most, and the pitch's share above 25 and 35 degrees.</summary>
+        public string Height => string.Create(CultureInfo.InvariantCulture,
+            $"pitch {Pct(Pitches, 0.5f):F0}/{Pct(Pitches, 0.9f):F0}/{Pitches.DefaultIfEmpty().Max():F0} deg, above 25 {100f * Pitches.Count(p => p > 25) / Math.Max(1, Pitches.Count):F1}%, " +
+            $"above 35 {100f * Pitches.Count(p => p > 35.5f) / Math.Max(1, Pitches.Count):F1}%; distance {Pct(Distances, 0.5f):F1}/{Pct(Distances, 0.9f):F1}/{Distances.DefaultIfEmpty().Max():F1}; " +
+            $"peak pitch rate {PeakPitchRate:F0} deg/s, distance rate {PeakDistanceRate:F1}/s; pitch rises over 10 deg in 1 s {Rises}");
+
+        public static float Pct(List<float> values, float q)
+        {
+            if (values.Count == 0)
+                return float.NaN;
+            var v = values.Order().ToList();
+            return v[Math.Min(v.Count - 1, (int)(q * v.Count))];
+        }
+
         public override string ToString() => string.Create(CultureInfo.InvariantCulture,
             $"{Drawn} drawn ticks; watching {Watching}, at rest {100f * AtRest / Math.Max(1, Watching):F0}%, still a second or more {StillRunTicks / 60f:F1} s " +
             $"in {StillRuns} ({string.Join(", ", StillBy.Select(k => $"{k.Key} {k.Value / 60f:F1} s"))}); results featured as they struck {Featured} of {Struck}, " +
@@ -71,7 +114,7 @@ public sealed partial class StartEarlyTests
             $"beats struck late {Late.Count}; flights {Flights.Count}: arrived before the strike {Flights.Count(f => f.Lead >= 0)}, " +
             $"lead {Median(Flights.Where(f => f.Lead is not null).Select(f => (float)f.Lead!.Value))} ticks, flight {Median(Flights.Where(f => f.Flight is not null).Select(f => (float)f.Flight!.Value))} ticks, " +
             $"peak aim speed {Median(Flights.Select(f => f.Speed)):F1}/s, rise {Median(Flights.Select(f => f.Rise)):F2}, near its shot {Flights.Count(f => f.Near)}; " +
-            $"stop distances {string.Join(" ", StopDistances.Order().Select(x => x.ToString("F1", CultureInfo.InvariantCulture)))}");
+            $"stop distances {string.Join(" ", StopDistances.Order().Select(x => x.ToString("F1", CultureInfo.InvariantCulture)))}; {Height}; {MoveSummary}");
 
         private static float Median(IEnumerable<float> values)
         {
@@ -98,6 +141,9 @@ public sealed partial class StartEarlyTests
         var holds = new List<(ShotSubject Subject, int Until, bool Across)>();
         var distances = new Queue<(int D, float Distance)>();
         var lastWiden = int.MinValue / 2;
+        var pitches = new Queue<(int D, float Pitch)>();
+        var lastRise = int.MinValue / 2;
+        var cutAt = int.MinValue / 2;
         var wasLive = false;
         var liveSince = int.MinValue;
         var players = new List<DrawnAction>();
@@ -134,6 +180,10 @@ public sealed partial class StartEarlyTests
                     stopOf = stopNow;
                     if (stopNow is { Kind: "result", Shot: { } began })
                         m.StopDistances.Add(began.Distance);
+                    if (stopNow?.Move is { } moved)
+                        m.Moves.Add(moved);
+                    if (stopNow is { Shot: { } shotOf })
+                        m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"stop at {d}: {stopNow.Kind} of {string.Join("/", stopNow.Names)}, pitch {shotOf.Pitch * 180 / MathF.PI:F0}, distance {shotOf.Distance:F1}, from pitch {shot.Pitch * 180 / MathF.PI:F0}"));
                 }
                 if (previous is { } prev)
                 {
@@ -149,11 +199,50 @@ public sealed partial class StartEarlyTests
                     if (d - liveSince <= 2)
                         m.TurnCuts++;
                     else if (watching)
+                    {
                         m.WatchCuts++;
+                        m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"cut while watching at {d}: framed {director.Framed}, stop {director.Stop?.Kind}, pitch {shot.Pitch * 180 / MathF.PI:F0}, distance {shot.Distance:F1}"));
+                    }
                 }
+                if (cut)
+                    cutAt = d;
                 if (watching)
                 {
                     m.Watching++;
+                    var deg = shot.Pitch * 180 / MathF.PI;
+                    if (Environment.GetEnvironmentVariable("WATCH_DUMP") is { } dump && dump.Split('-') is [var lo, var hi] && d >= int.Parse(lo) && d <= int.Parse(hi) && d % 3 == 0)
+                        m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"dump {d}: pitch {deg:F1} goal {cam.Goal.Pitch * 180 / MathF.PI:F1} planned {cam.Planned.Pitch * 180 / MathF.PI:F1} stopshot {director.Stop?.Shot?.Pitch * 180 / MathF.PI:F1} dist {shot.Distance:F1} framed {director.Framed} stop {director.Stop?.Kind} of {string.Join("/", director.Stop?.Names ?? [])} holding {cam.Holding}"));
+                    m.Pitches.Add(deg);
+                    if (deg > 22 || shot.Distance > 11.5f)
+                    {
+                        var key = $"{(deg > 22 ? "high" : "far")}: framed {director.Framed}, stop {director.Stop?.Kind}, kind {cam.Kind}";
+                        m.HighBy[key] = m.HighBy.GetValueOrDefault(key) + 1;
+                    }
+                    m.Distances.Add(shot.Distance);
+                    if (cut)
+                        pitches.Clear();
+                    if (previous is { } before && d - cutAt > 1)
+                    {
+                        var rate = MathF.Abs(shot.Pitch - before.Pitch) * 60 * 180 / MathF.PI;
+                        if (rate > 20 && rate > m.PeakPitchRate)
+                            m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"pitch rate {rate:F0} deg/s at {d}, pitch {deg:F0}: framed {director.Framed}, stop {director.Stop?.Kind}, kind {cam.Kind}"));
+                        m.PeakPitchRate = MathF.Max(m.PeakPitchRate, rate);
+                        // The watch's own turning: not a walk drawn after the player's turn closed, whose shot is carried round with the
+                        // walker as it is over the shoulder (the split fights' 72°/s at 7751).
+                        var yawRate = cam.Walking ? 0 : MathF.Abs(Shot.Wrap(shot.Yaw - before.Yaw)) * 60 * 180 / MathF.PI;
+                        if (yawRate > 45 && yawRate > m.PeakYawRate)
+                            m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"yaw rate {yawRate:F0} deg/s at {d}: framed {director.Framed}, stop {director.Stop?.Kind}, kind {cam.Kind}, drift on {cam.Watching}, released {cam.Released}, walking {cam.Walking}"));
+                        m.PeakYawRate = MathF.Max(m.PeakYawRate, yawRate);
+                        m.PeakDistanceRate = MathF.Max(m.PeakDistanceRate, MathF.Abs(shot.Distance - before.Distance) * 60);
+                    }
+                    pitches.Enqueue((d, deg));
+                    while (pitches.Peek().D < d - 60)
+                        pitches.Dequeue();
+                    if (d - lastRise > 60 && deg - pitches.Min(x => x.Pitch) > 10)
+                    {
+                        (m.Rises, lastRise) = (m.Rises + 1, d);
+                        m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"pitch rose to {deg:F0} by {d}: framed {director.Framed}, stop {director.Stop?.Kind}"));
+                    }
                     // By the shot drawn, tick to tick: a camera carried along an AI's walk rail moves though its own speeds are nought.
                     var rest = previous is { } was && (shot.Aim - was.Aim).Length() * 60 < 0.3f && (shot.Eye - was.Eye).Length() * 60 < 0.3f
                         && MathF.Abs(Shot.Wrap(shot.Yaw - was.Yaw)) * 60 * 180 / MathF.PI < 2;
@@ -193,6 +282,7 @@ public sealed partial class StartEarlyTests
                 else
                 {
                     distances.Clear();
+                    pitches.Clear();
                     EndStill();
                 }
                 foreach (var p in composer.PlayingNow())
@@ -212,6 +302,15 @@ public sealed partial class StartEarlyTests
                     if (composer.Live is not null)
                         continue;
                     m.Struck++;
+                    if (stopOf is { Kind: "result" } struckStop && struckStop.Key == p.Beat)
+                    {
+                        m.StopsStruck++;
+                        if (Flat(shot.Aim - struckStop.Mark) > 1.5f)
+                        {
+                            m.StopsLate++;
+                            m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"stop reached late at {d}: aim {Flat(shot.Aim - struckStop.Mark):F1} from its mark"));
+                        }
+                    }
                     var subject = BeatShots.Subject(p);
                     List<ShotSubject> alone = p.Source is { } src && p.Beat.Source is { } who
                         ? [subject, new ShotSubject(src, who.Body.ScaledRadius)] : [subject];
@@ -265,6 +364,11 @@ public sealed partial class StartEarlyTests
                     var held = Central(shot, s.At, lens);
                     if (held)
                         m.HoldFeatured++;
+                    else
+                    {
+                        var key = $"hold missed: framed {director.Framed}, stop {director.Stop?.Kind}, move {cam.MoveShown}, kind {cam.Kind}, x {ShotFraming.OnScreen(shot, s.At, lens).X:F1}, in stop {director.Stop?.Bodies.Any(b => b.Weight >= 1 && (b.At - s.At).Length() < 0.5f)}, stop's own x {(director.Stop?.Shot is { } own ? ShotFraming.OnScreen(own, s.At, lens).X : float.NaN):F1}, drift {cam.DriftAngle * 180 / MathF.PI:F0}";
+                        m.HighBy[key] = m.HighBy.GetValueOrDefault(key) + 1;
+                    }
                     if (across)
                         (m.AcrossHoldTicks, m.AcrossHeld) = (m.AcrossHoldTicks + 1, m.AcrossHeld + (held ? 1 : 0));
                 }
@@ -360,7 +464,7 @@ public sealed partial class StartEarlyTests
             measures.Add((name, m));
             output?.WriteLine($"{name}: {m}");
             if (file is { Length: > 0 })
-                File.AppendAllLines(file, [$"{name}: {m}", .. m.Flights.Select(f => "  flight: " + f), .. m.Trace, .. m.Notes.Select(l => "  " + l)]);
+                File.AppendAllLines(file, [$"{name}: {m}", .. m.Flights.Select(f => "  flight: " + f), .. m.Trace, .. m.Notes.Select(l => "  " + l), .. m.HighBy.OrderByDescending(k => k.Value).Select(k => $"  {k.Value} ticks {k.Key}")]);
         }
         // The wolves' fight rarely has two results in one watching stretch (four a side, turns mostly alternating); the bandits' has.
         Assert.True(measures.Sum(x => x.Item2.Across) >= 3, $"{measures.Sum(x => x.Item2.Across)} results across the field");
@@ -371,6 +475,7 @@ public sealed partial class StartEarlyTests
             Assert.True(m.AcrossHeld >= 0.9f * m.AcrossHoldTicks, $"held {m.AcrossHeld} of {m.AcrossHoldTicks}");
             Assert.True(m.Flights.Count(f => f.Lead >= 0 && f.Off <= 1.5f) >= 0.8f * m.Flights.Count, "arrived before the strike: " + string.Join("; ", m.Flights));
             Assert.True(m.Flights.Count(f => f.Near) >= 0.8f * m.Flights.Count, "near its own shot at the strike: " + string.Join("; ", m.Flights));
+            AssertMovesVary(m);
         }
     }
 
@@ -396,7 +501,7 @@ public sealed partial class StartEarlyTests
             if (file is { Length: > 0 })
             {
                 var spaced = Measure(play, t => t with { TravelMost = 0 });
-                File.AppendAllLines(file, [$"{name}: {m}", .. m.Late.Select(l => "  late: " + l), .. m.Notes.Select(l => "  " + l),
+                File.AppendAllLines(file, [$"{name}: {m}", .. m.Late.Select(l => "  late: " + l), .. m.Notes.Select(l => "  " + l), .. m.HighBy.OrderByDescending(k => k.Value).Select(k => $"  {k.Value} ticks {k.Key}"),
                     $"  without travel's spacing: {spaced}"]);
             }
             Assert.True(m.Struck > 0);
@@ -418,6 +523,105 @@ public sealed partial class StartEarlyTests
             // end, a spell at several targets) or the enhanced camera's own shot between stops; the travel's rise alone stays under 1.3.
             Assert.True(m.Widenings <= 4, $"{m.Widenings} widenings: {string.Join("; ", m.Notes)}");
             Assert.True(m.Late.Count == 0, string.Join("; ", m.Late));
+            AssertMovesVary(m);
         }
+    }
+
+    [Fact]
+    public void AWatchedResultBetweenTwoBodiesLinedUpInDepthIsShotFromTheSideAndLow()
+    {
+        // The user's 1716 (Nov 23): Rheda's effect on Brenna, 9.6 apart, the camera looking along the line between them, climbed to 35°
+        // at 18 away. In the wolves' arena, at each party member's place as the battle is fought, a source 5 and 9 units behind them along
+        // the view: the stop's shot sets the two side by side, low and near (no higher than 18° at 5 apart, 22° at 9), where the beats'
+        // shot (20° at the lowest) kept the view along the line, stood back and climbed.
+        var checkedPairs = 0;
+        Wolves(Dwelling, r =>
+        {
+            var director = r.Drawing.Director;
+            r.Watch!.Trace = (frame, composer, d, cut) =>
+            {
+                if (checkedPairs >= 12 || d % 200 != 0 || director.Camera.Motion is not { } motion || director.Camera.Finder is not { } finder)
+                    return;
+                var view = motion.Current;
+                var ahead = System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(view.Forward.X, 0, view.Forward.Z));
+                foreach (var b in frame.Bodies.Where(b => !b.Combatant.Hostile))
+                {
+                    foreach (var apart in (float[])[5, 9])
+                    {
+                        var subject = new ShotSubject(b.Centre, b.Combatant.Body.ScaledRadius);
+                        var source = new ShotSubject(b.Centre - apart * ahead, 0.6f, director.Tuning.SourceWeight);
+                        List<ShotSubject> pair = [subject, source];
+                        if (director.Framing.FindStop(pair, view.Yaw, view.Pitch, 3, finder.Sight) is not { } stop)
+                            continue;
+                        checkedPairs++;
+                        var line = System.Numerics.Vector3.Normalize((subject.At - source.At) with { Y = 0 });
+                        var across = MathF.Abs(System.Numerics.Vector3.Dot(stop.Right, line));
+                        Assert.True(stop.Pitch <= ShotFinder.Rad(apart < 6 ? 18.5f : 22.5f), $"pitch {stop.Pitch * 180 / MathF.PI:F0} for {b.Combatant.Sheet.Name} at {d}, {apart} apart");
+                        Assert.True(stop.Distance <= director.Tuning.StopFar, $"distance {stop.Distance:F1} for {b.Combatant.Sheet.Name} at {d}, {apart} apart");
+                        Assert.True(across >= 0.7f, $"across {across:F2} for {b.Combatant.Sheet.Name} at {d}, {apart} apart");
+                        Assert.True(director.Framing.Sees(stop, pair));
+                    }
+                }
+            };
+        });
+        Assert.True(checkedPairs >= 6, $"{checkedPairs} pairs checked");
+    }
+
+    [Fact]
+    public void AWatchBeginningFromAControlShotDoesntClimb()
+    {
+        // The user's 2588 and 4643 (Nov 23): each watch began with a climb from the control turns' 12° to a stop's 35°, at up to 58° a
+        // second. Now a stop's shot sits as low as the control shots: over the first two seconds of each watch, while a stop is featured,
+        // the pitch rises no more than a few degrees above where the watch began.
+        var rises = new List<(int D, float Rise)>();
+        float? control = null;
+        var (start, from, most) = (-1, 0f, 0f);
+        Wolves(Dwelling, r =>
+        {
+            r.Watch!.Trace = (frame, composer, d, cut) =>
+            {
+                if (r.Drawing.Director.Camera.Motion is not { } motion || r.Battle.Over)
+                    return;
+                var pitch = motion.Current.Pitch * 180 / MathF.PI;
+                if (composer.Live is not null || cut)
+                {
+                    // A cut ends what's measured: it's a cut, not a climb.
+                    if (start >= 0)
+                        rises.Add((start, most));
+                    (control, start) = (composer.Live is not null ? pitch : null, -1);
+                    return;
+                }
+                if (control is { } c)
+                    (start, from, most, control) = (d, c, 0, null);
+                if (start < 0)
+                    return;
+                most = MathF.Max(most, pitch - from);
+                if (d - start >= 120)
+                {
+                    rises.Add((start, most));
+                    start = -1;
+                }
+            };
+        });
+        Assert.True(rises.Count >= 5, $"{rises.Count} watches");
+        // Before (Nov 23): every watch began with a climb of 20° or more, from about 12° to 35°.
+        Assert.True(rises.All(x => x.Rise <= 6), string.Join("; ", rises.Select(x => $"{x.D}: {x.Rise:F1}")));
+    }
+
+    /// <summary>
+    /// The user's note 7000 (Nov 23): "every time the enemy takes a turn I'm going to see the exact same slow rotation". Before, every stop
+    /// orbited, nine watched enemy actions in ten the same way at the same rate. Now consecutive stops repeat the same move the same way no
+    /// more than a quarter of the time, more than one kind of move is made, and the orbits go both ways, no more lopsided than 65/35 where
+    /// there are eight or more; and the watch turns no faster than 45° a second.
+    /// </summary>
+    private static void AssertMovesVary(WatchMeasure m)
+    {
+        Assert.True(m.Moves.Count >= 4, $"{m.Moves.Count} stops with a move");
+        Assert.True(m.Repeats <= 0.25f * (m.Moves.Count - 1), $"{m.Repeats} repeats in {m.MoveSummary}");
+        Assert.True(m.Moves.Select(x => x.Kind).Distinct().Count() >= 2, m.MoveSummary);
+        var orbits = m.Moves.Where(x => x.Kind == WatchMoveKind.Orbit).ToList();
+        if (orbits.Count >= 8)
+            Assert.True(orbits.Count(x => x.Sign > 0) is var plus && plus >= 0.35f * orbits.Count && plus <= 0.65f * orbits.Count, m.MoveSummary);
+        Assert.True(m.PeakYawRate <= 45, $"peak yaw rate {m.PeakYawRate:F0}: {string.Join("; ", m.Notes.Where(n => n.StartsWith("yaw rate")).TakeLast(3))}");
     }
 }

@@ -484,6 +484,16 @@ public sealed class CameraLog
         w.WriteBoolean("on", camera.Watching);
         w.WriteNumber("driftRate", Round(camera.DriftRate * 180 / MathF.PI));
         w.WriteNumber("driftAngle", Round(camera.DriftAngle * 180 / MathF.PI));
+        // The move the watch makes (orbit, push or pan), its way round and its rate; null outside the watch.
+        if (camera.MoveShown is { } move)
+        {
+            w.WriteStartObject("move");
+            w.WriteString("kind", move.Kind.ToString().ToLowerInvariant());
+            w.WriteNumber("sign", move.Sign);
+            w.WriteNumber("rate", Round(move.Rate));
+            w.WriteBoolean("chosen", director.Stop?.Move is not null);
+            w.WriteEndObject();
+        }
         w.WriteNumber("plannedYaw", Round(camera.Planned.Yaw));
         // The stop featured (what kind, which bodies, its mark), the next and the ticks till the camera sets off for it, and the travel.
         if (director.Stop is { } stop)

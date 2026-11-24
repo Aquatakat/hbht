@@ -119,6 +119,8 @@ public sealed partial class StartEarlyTests
         var output = TestContext.Current.TestOutputHelper;
         output?.WriteLine($"{early.Drawn} drawn ticks, {ticks} filmed, {early.Drawing.Director.Camera.Cuts} cuts; swung back {back.Found.Count} times, " +
             $"went past its goal {past.Found.Count}; turns opened uncut {uncut.Count}; staged results planned toward {staged.Count}; notches {notches.Count}");
+        foreach (var f in back.Found.Concat(past.Found).Take(10))
+            output?.WriteLine("  " + f);
         Assert.True(ticks > 5000, $"{ticks} drawn ticks filmed");
         Assert.True(back.Found.Count == 0, string.Join("\n", back.Found.Take(10)));
         Assert.True(past.Found.Count == 0, string.Join("\n", past.Found.Take(10)));
