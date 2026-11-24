@@ -342,6 +342,11 @@ public sealed class EnhancedCamera
 
     private bool _turnCapped;
 
+    /// <summary>The middle of the pack (or the target) the shot over the shoulder is named for, and the character's facing, as last framed.</summary>
+    public Vector3? ShoulderPack { get; private set; }
+
+    public Vector2 ShoulderFacing { get; private set; }
+
     /// <summary>
     /// The watch's top turn rate about its aim while a stop is featured, degrees a second (<see cref="CameraTuning.StopTurnSpeed"/>),
     /// taken up with <see cref="TurnCap"/>. Null for none.
@@ -658,7 +663,9 @@ public sealed class EnhancedCamera
             && !Braking(_motion.Speeds.Pitch, goal.Pitch - _motion.Current.Pitch, Rad(turning)))
             _motion.Caps = _motion.Caps with { Turn = turning, TurnSettle = _motion.Caps.TurnSettle * MathF.Sqrt(turning / MathF.Max(_motion.Caps.Turn, 1e-3f)) };
         // And its turn cruises at TurnTop rather than whipping round: a stop 100° round went at 76°/s (the user's fight, 4370, Nov 23).
-        _motion.TurnSpeedMost = _turnCapped && TurnTop is { } top && !Walking && _aiming is null ? Rad(top) : float.PositiveInfinity;
+        _motion.TurnSpeedMost = _turnCapped && TurnTop is { } top && !Walking && _aiming is null ? Rad(top)
+            // In the player's own turn under the director, a steady follow too: the trailing shot turned at 90°/s as a turn began.
+            : Watch == false && !Released && _aiming is null ? Rad(t.WalkTurnMost) : float.PositiveInfinity;
         // Under Start Early's director the pitch never moves faster than ControlPitchRate outside a cut, an aim's pan and the player's hand:
         // one height through the fight (a shoulder shot's glide rose 18° to 21° at 78°/s, the bandits' fight).
         _motion.PitchSpeedMost = Watch is not null && !Released && _aiming is null ? Rad(t.ControlPitchRate) : float.PositiveInfinity;
@@ -1455,9 +1462,21 @@ public sealed class EnhancedCamera
                     total = MathF.Abs(by) >= MathF.Abs(total) ? 0 : total + by;
             }
         }
+        // Under Start Early's director, walking, the shot over the shoulder turns no faster than WalkTurnMost: what it isn't turned by goes
+        // into its framing, so it's caught up as a steady follow, not a late swing (the user's 2857: 140° to 171° at up to 33°/s late in
+        // Brenna's walk; up to 112°/s in the harness's fights).
+        if (Watch is not null && Walking && MathF.Abs(total) > Rad(t.WalkTurnMost) / 60)
+        {
+            var steady = MathF.Sign(total) * Rad(t.WalkTurnMost) / 60;
+            Absorb(total - steady);
+            eased = Math.Clamp(eased, -MathF.Abs(steady), MathF.Abs(steady));
+            total = steady;
+        }
         _carried = total - eased;
         _turnBy = _lastTurn = total;
         _behind = (target, behind);
+        ShoulderPack = n == 1 ? at : ahead;
+        ShoulderFacing = _scene.Heading(current);
         Kind = n == 1 ? "over the shoulder" : near ? $"over the shoulder at a pack of {n}" : $"over the shoulder toward a pack of {n}";
         Intent.Behind = behind;
         Intent.Framing = Shot.Wrap(behind + _framing!.Value.Offset);

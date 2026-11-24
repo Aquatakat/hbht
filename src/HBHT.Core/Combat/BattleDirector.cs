@@ -556,6 +556,8 @@ public sealed class BattleDirector
         var t = Tuning;
         if (Camera.Kind.StartsWith("over the shoulder", StringComparison.Ordinal) && shot.Pitch < ShotFinder.Rad(t.ShoulderLeast))
             shot = shot with { Pitch = ShotFinder.Rad(t.ShoulderLeast) };
+        if (Camera.Kind.StartsWith("over the shoulder", StringComparison.Ordinal))
+            shot = Shoulder(shot);
         if (Framed == "goal")
         {
             _controlPitch = null;
@@ -569,6 +571,38 @@ public sealed class BattleDirector
 
 
     private float? _controlPitch;
+
+    /// <summary>
+    /// The shot over the shoulder in a turn the player plays, answering what it looks at (the user's 2857: "What is it even trying to look
+    /// at right now?", and 738, Alaron shown from the front as his turn opened):
+    /// - standing, the pack or target it's named for within <see cref="CameraTuning.ShoulderPackWithin"/> of the frame's half-width: turned
+    ///   toward it about the aim, by the least that brings it in with the character still held, at most <see cref="CameraTuning.ShoulderPackTurn"/>;
+    ///   where none does, the shot stays on the character as it is.
+    /// </summary>
+    private Shot Shoulder(Shot shot)
+    {
+        var t = Tuning;
+        var lens = t.Lens;
+        var still = Camera.FollowSpeed is not { } v || new Vector2(v.X, v.Z).Length() < 0.3f;
+        if (!still || Camera.ShoulderPack is not { } pack || !Camera.Kind.Contains("pack", StringComparison.Ordinal) || Camera.FollowAt is not { } me)
+            return shot;
+        var (x, _, depth) = ShotFraming.OnScreen(shot, pack, lens);
+        if (depth > 0 && MathF.Abs(x) <= t.ShoulderPackWithin)
+            return shot;
+        // Toward the side the pack is on: positive x is the screen's right, which a turn of the yaw the other way brings in.
+        var way = depth > 0 ? -MathF.Sign(x) : MathF.Sign(Shot.Wrap(MathF.Atan2(shot.Aim.X - pack.X, shot.Aim.Z - pack.Z) - shot.Yaw));
+        for (var dy = 3f; dy <= t.ShoulderPackTurn; dy += 3)
+        {
+            var turned = shot with { Yaw = Shot.Wrap(shot.Yaw + way * ShotFinder.Rad(dy)) };
+            var (tx, _, td) = ShotFraming.OnScreen(turned, pack, lens);
+            if (td > 0 && MathF.Abs(tx) <= t.ShoulderPackWithin && ShotFraming.Holds(turned, new ShotSubject(me), lens))
+            {
+                Framed = "turned toward its pack";
+                return turned;
+            }
+        }
+        return shot;
+    }
 
     private float? _watchPitch;
     private Shot? _watchLast;

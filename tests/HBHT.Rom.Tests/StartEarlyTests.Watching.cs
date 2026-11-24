@@ -93,8 +93,11 @@ public sealed partial class StartEarlyTests
 
         public int ShoulderRest, ShoulderLow;
 
+        /// <summary>Resting shoulder ticks with the named pack past ShoulderPackWithin of the half-width or off the frame; turn openings showing the character from the front.</summary>
+        public int PackOut, Openings, FrontOpenings;
+
         public string ControlSummary => string.Create(CultureInfo.InvariantCulture,
-            $"control: peak pitch rate {ControlPitchRate:F0} deg/s, shoulder at rest {ShoulderRest} ticks, below 10 deg {ShoulderLow}, walk yaw rate {WalkYawRate:F0} deg/s");
+            $"control: peak pitch rate {ControlPitchRate:F0} deg/s, shoulder at rest {ShoulderRest} ticks, below 10 deg {ShoulderLow}, pack out {PackOut}, walk yaw rate {WalkYawRate:F0} deg/s, openings {Openings} from the front {FrontOpenings}");
 
         public int Repeats => Moves.Zip(Moves.Skip(1)).Count(p => p.First.Kind == p.Second.Kind && (p.First.Sign == p.Second.Sign || p.First.Kind == WatchMoveKind.Push));
 
@@ -232,6 +235,17 @@ public sealed partial class StartEarlyTests
                     if (d - liveSince <= 2)
                     {
                         m.TurnCuts++;
+                        if (cam.Kind.StartsWith("over the shoulder", StringComparison.Ordinal))
+                        {
+                            m.Openings++;
+                            var facing = cam.ShoulderFacing;
+                            var fwd = new System.Numerics.Vector2(shot.Forward.X, shot.Forward.Z);
+                            if (facing.LengthSquared() > 1e-6f && fwd.LengthSquared() > 1e-6f && System.Numerics.Vector2.Dot(System.Numerics.Vector2.Normalize(facing), System.Numerics.Vector2.Normalize(fwd)) < 0)
+                            {
+                                m.FrontOpenings++;
+                                m.Notes.Add($"opened from the front at {d}: {cam.Kind}");
+                            }
+                        }
                         var early = director.Moves.Count(x => x.D > d - 60 && x.D < liveSince);
                         if (early > 0)
                         {
@@ -261,13 +275,21 @@ public sealed partial class StartEarlyTests
                         m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"control pitch rate {pr:F0} at {d}: framed {director.Framed}, kind {cam.Kind}, pitch {shot.Pitch * 180 / MathF.PI:F0}"));
                     m.ControlPitchRate = MathF.Max(m.ControlPitchRate, pr);
                     if (cam.Walking)
-                        m.WalkYawRate = MathF.Max(m.WalkYawRate, MathF.Abs(Shot.Wrap(shot.Yaw - was0.Yaw)) * 60 * 180 / MathF.PI);
+                    {
+                        var wy = MathF.Abs(Shot.Wrap(shot.Yaw - was0.Yaw)) * 60 * 180 / MathF.PI;
+                        if (wy > 45 && wy > m.WalkYawRate)
+                            m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"walk yaw rate {wy:F0} at {d}: kind {cam.Kind}, framed {director.Framed}, aiming {cam.Panning}, moving {cam.FollowSpeed?.Length():F1}"));
+                        m.WalkYawRate = MathF.Max(m.WalkYawRate, wy);
+                    }
                     if (cam.Kind.StartsWith("over the shoulder", StringComparison.Ordinal) && (shot.Aim - was0.Aim).Length() * 60 < 0.3f
                         && MathF.Abs(Shot.Wrap(shot.Yaw - was0.Yaw)) * 60 * 180 / MathF.PI < 2)
                     {
                         m.ShoulderRest++;
                         if (shot.Pitch < ShotFinder.Rad(9.9f))
                             m.ShoulderLow++;
+                        if (cam.Kind.Contains("pack", StringComparison.Ordinal) && cam.ShoulderPack is { } pack
+                            && ShotFraming.OnScreen(shot, pack, lens) is var (px, py, pd) && (pd <= 0 || MathF.Abs(px) > t.ShoulderPackWithin || MathF.Abs(py) > 1))
+                            m.PackOut++;
                     }
                 }
                 if (watching)
@@ -720,6 +742,10 @@ public sealed partial class StartEarlyTests
         // The player's own turns (the user's 2857 and 9345): the shoulder shot at rest no lower than 10° (it came to rest at 6°), and the
         // pitch no faster than 20° a second outside cuts and the player's hand (a result's own shot rose 12° to 35° at 109°/s).
         Assert.True(m.ShoulderLow <= 0.01f * m.ShoulderRest, m.ControlSummary);
+        // At rest, the pack the shot over the shoulder is named for within 0.6 of the half-width (2857: 10–15 away at the frame's right
+        // edge), and a walk followed steadily, no faster than 45° a second (2857: 33°/s late in the walk; up to 112°/s here before).
+        Assert.True(m.PackOut <= 0.05f * m.ShoulderRest, m.ControlSummary);
+        Assert.True(m.WalkYawRate <= 45.5f, $"{m.ControlSummary}: {string.Join("; ", m.Notes.Where(n => n.StartsWith("walk yaw rate")).TakeLast(3))}");
         Assert.True(m.ControlPitchRate <= 20.5f, $"{m.ControlSummary}: {string.Join("; ", m.Notes.Where(n => n.StartsWith("control pitch rate")).TakeLast(3))}");
         Assert.True(m.PeakYawRate <= 45, $"peak yaw rate {m.PeakYawRate:F0}: {string.Join("; ", m.Notes.Where(n => n.StartsWith("yaw rate")).TakeLast(3))}");
     }

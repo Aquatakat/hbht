@@ -461,6 +461,18 @@ public sealed record CameraTuning
     /// </summary>
     public float ShoulderLeast { get; init; } = 10;
 
+    /// <summary>Under Start Early's director, the fastest the shot over the shoulder turns while the character walks, degrees a second.</summary>
+    public float WalkTurnMost { get; init; } = 38;
+
+    /// <summary>
+    /// Under Start Early's director, how far out from the middle of the frame the pack or target a resting shot over the shoulder is named
+    /// for may sit, a share of the half-width: past it the shot turns toward it, or is on the character alone.
+    /// </summary>
+    public float ShoulderPackWithin { get; init; } = 0.7f;
+
+    /// <summary>The most the resting shot over the shoulder turns about its aim to bring its pack within <see cref="ShoulderPackWithin"/>, degrees.</summary>
+    public float ShoulderPackTurn { get; init; } = 45;
+
     /// <summary>The fastest the director's own shots change pitch in a turn the player plays, outside cuts, degrees a second.</summary>
     public float ControlPitchRate { get; init; } = 20;
 
