@@ -888,6 +888,31 @@ public sealed record CameraTuning
     public float StopFollow { get; init; } = 0.6f;
 
     /// <summary>
+    /// How far a walkers' stop's mark is drawn from the middle of all its bodies toward the body (or bodies) they close on, as a share:
+    /// three walkers on one side would pull a plain middle their way and leave the one walked at on the frame's edge (the user's note 6107).
+    /// </summary>
+    public float WalkedAtPull { get; init; } = 0.5f;
+
+    /// <summary>
+    /// A result's stop whose mark is within this of the aim shown, held by the shot it has, keeps that shot and its move rather than
+    /// finding a new one (the user's note 8191): units on the ground. Two is about a body's width either side, what attackers a unit or
+    /// two apart move a pair's middle by, and well short of a flight's (<see cref="TravelAcceleration"/> crosses it in 0.6 s).
+    /// </summary>
+    public float StopKeepNear { get; init; } = 2;
+
+    /// <summary>How softly a kept stop's aim eases to its new mark, seconds (a <see cref="FollowPoint"/>'s): slower than a walk's follow, so it floats.</summary>
+    public float StopKeepFollow { get; init; } = 1.2f;
+
+    /// <summary>Between stops, how far round from a result's last shot the view may be, degrees, for the next result there to keep it.</summary>
+    public float StopKeepTurn { get; init; } = 12;
+
+    /// <summary>
+    /// How long a result's stop is held past its action's end with nothing else to feature, drawn ticks: results at one place come about 50
+    /// apart (the user's 7954–8000, where the camera relaxed out 6.9 to 7.4 between two).
+    /// </summary>
+    public int StopKeepGap { get; init; } = 60;
+
+    /// <summary>
     /// The ticks the watch's flight takes to cross <paramref name="way"/> units under <see cref="TravelAcceleration"/>, starting and
     /// ending at rest (<c>2√(d / a)</c>): what a stop is set off for ahead of, and what the composer spaces results apart by.
     /// </summary>

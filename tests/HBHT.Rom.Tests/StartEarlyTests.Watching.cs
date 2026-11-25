@@ -124,6 +124,27 @@ public sealed partial class StartEarlyTests
 
         public int StopsStruck, StopsLate;
 
+        /// <summary>
+        /// Walkers' stops (the user's note 6107): their ticks, those with the body walked at (the other side's nearest a walker that
+        /// matters) inside 0.8 of the half-width, and the walkers closing on it, held and inside 0.8.
+        /// </summary>
+        public int WalkerTicks, WalkedAtIn, WalkerBodies, WalkerBodiesIn;
+
+        /// <summary>
+        /// Result stops following a stop at one place (the mark within 2 of the last's and of the aim shown as it began): the change of the goal's yaw and distance at the hand-over,
+        /// degrees and as a signed share, whether the move shown went on (or followed a walkers' pan), and the peak yaw rate drawn through it (the user's note 8191); and stops at a new place.
+        /// </summary>
+        public List<(float Yaw, float Distance, float Peak, bool SameMove)> InPlace { get; } = [];
+
+        public int NewPlaces;
+
+        public string Kept = "";
+
+        public string WatchSummary => string.Create(CultureInfo.InvariantCulture,
+            $"walkers' stops {WalkerTicks} ticks: walked at inside 0.8 {100f * WalkedAtIn / Math.Max(1, WalkerTicks):F0}%, walkers {100f * WalkerBodiesIn / Math.Max(1, WalkerBodies):F0}% of {WalkerBodies}; " +
+            $"results at one place {InPlace.Count} (new places {NewPlaces}): yaw change median/most {Pct(InPlace.Select(x => x.Yaw).ToList(), 0.5f):F1}/{InPlace.Select(x => x.Yaw).DefaultIfEmpty().Max():F1} deg, " +
+            $"distance change median/least/most {Pct(InPlace.Select(x => x.Distance).ToList(), 0.5f):P0}/{InPlace.Select(x => x.Distance).DefaultIfEmpty().Min():P0}/{InPlace.Select(x => x.Distance).DefaultIfEmpty().Max():P0}, same move {InPlace.Count(x => x.SameMove)}, peak yaw rate median/most {Pct(InPlace.Select(x => x.Peak).ToList(), 0.5f):F0}/{InPlace.Select(x => x.Peak).DefaultIfEmpty().Max():F0} deg/s; {Kept}");
+
         public string MoveSummary => string.Create(CultureInfo.InvariantCulture,
             $"moves {Moves.Count}: orbit + {Moves.Count(x => x.Kind == WatchMoveKind.Orbit && x.Sign > 0)}, - {Moves.Count(x => x.Kind == WatchMoveKind.Orbit && x.Sign < 0)}, " +
             $"push {Moves.Count(x => x.Kind == WatchMoveKind.Push)}, pan {Moves.Count(x => x.Kind == WatchMoveKind.Pan)}; repeats {Repeats}; peak yaw rate {PeakYawRate:F0} deg/s; " +
@@ -155,7 +176,7 @@ public sealed partial class StartEarlyTests
             $"beats struck late {Late.Count}; flights {Flights.Count}: arrived before the strike {Flights.Count(f => f.Lead >= 0)}, " +
             $"lead {Median(Flights.Where(f => f.Lead is not null).Select(f => (float)f.Lead!.Value))} ticks, flight {Median(Flights.Where(f => f.Flight is not null).Select(f => (float)f.Flight!.Value))} ticks, " +
             $"peak aim speed {Median(Flights.Select(f => f.Speed)):F1}/s, rise {Median(Flights.Select(f => f.Rise)):F2}, near its shot {Flights.Count(f => f.Near)}; " +
-            $"stop distances {string.Join(" ", StopDistances.Order().Select(x => x.ToString("F1", CultureInfo.InvariantCulture)))}; {Height}; {MoveSummary}");
+            $"stop distances {string.Join(" ", StopDistances.Order().Select(x => x.ToString("F1", CultureInfo.InvariantCulture)))}; {Height}; {WatchSummary}; {MoveSummary}");
 
         private static float Median(IEnumerable<float> values)
         {
@@ -197,6 +218,10 @@ public sealed partial class StartEarlyTests
         (FramedBeat Beat, int D)? lastStrike = null;
         BattleComposer? composed = null;
         Shot? last = null;
+        BattleDirector.WatchStop? lastResult = null;
+        var inPlace = false;
+        var lastGoal = default(Shot);
+        WatchMove? lastMove = null;
         var run = play(player ?? Dwelling, r =>
         {
             var director = filmed = r.Drawing.Director;
@@ -220,10 +245,34 @@ public sealed partial class StartEarlyTests
                 var watching = !live && !r.Battle.Over;
                 var previous = last;
                 last = shot;
+                var goalBefore = lastGoal;
+                lastGoal = cam.Goal;
+                var moveBefore = lastMove;
+                lastMove = cam.MoveShown;
                 // The stop featured, and each tick's camera, kept a few seconds.
                 var stopNow = live ? null : director.Stop;
                 if (stopNow != stopOf)
                 {
+                    if (stopNow is { Kind: "result" or "both", Shot: { } nowShot })
+                    {
+                        if (lastResult is { Shot: not null } wasStop && Flat(stopNow.Mark - wasStop.Mark) <= 2 && stopNow.Away <= 2)
+                        {
+                            var g = cam.Goal;
+                            m.InPlace.Add((MathF.Abs(Shot.Wrap(g.Yaw - goalBefore.Yaw)) * 180 / MathF.PI, g.Distance / MathF.Max(goalBefore.Distance, 1e-3f) - 1, 0, stopNow.Move == moveBefore || moveBefore is { Kind: WatchMoveKind.Pan }));
+                            inPlace = true;
+                            m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"in place at {d}: {stopNow.Kind} kept {stopNow.Kept} away {stopNow.Away:F1} of {string.Join("/", stopNow.Names)}, move {stopNow.Move} after {moveBefore}"));
+                        }
+                        else
+                        {
+                            m.NewPlaces++;
+                            inPlace = false;
+                        }
+                        lastResult = stopNow;
+                    }
+                    else if (stopNow is not null)
+                    {
+                        inPlace = false;
+                    }
                     stopOf = stopNow;
                     if (stopNow is { Kind: "result", Shot: { } began })
                         m.StopDistances.Add(began.Distance);
@@ -238,7 +287,7 @@ public sealed partial class StartEarlyTests
                         ticks.RemoveRange(0, ticks.Count - 600);
                 }
                 if (live)
-                    lastStrike = null;
+                    (lastStrike, lastResult, inPlace) = (null, null, false);
                 if (!live && !r.Battle.Over)
                 {
                     stretch++;
@@ -367,6 +416,15 @@ public sealed partial class StartEarlyTests
                 if (watching)
                 {
                     m.Watching++;
+                    if (inPlace && stopOf is not null && previous is { } py && d - cutAt > 1 && m.InPlace.Count > 0)
+                    {
+                        var yr = MathF.Abs(Shot.Wrap(shot.Yaw - py.Yaw)) * 60 * 180 / MathF.PI;
+                        if (yr > 20 && yr > m.InPlace[^1].Peak)
+                            m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"in place yaw rate {yr:F0} at {d}: stop {stopOf.Kind} kept {stopOf.Kept} of {string.Join("/", stopOf.Names)}, goal yaw {cam.Goal.Yaw * 180 / MathF.PI:F0}, yaw {shot.Yaw * 180 / MathF.PI:F0}, move {cam.MoveShown}"));
+                        m.InPlace[^1] = m.InPlace[^1] with { Peak = MathF.Max(m.InPlace[^1].Peak, yr) };
+                    }
+                    if (director.Stop is { Kind: "walkers" })
+                        WalkersFramed(r.Battle, director, shot, m);
                     var deg = shot.Pitch * 180 / MathF.PI;
                     if (Environment.GetEnvironmentVariable("WATCH_DUMP") is { } dump && dump.Split('-') is [var lo, var hi] && d >= int.Parse(lo) && d <= int.Parse(hi) && d % 3 == 0)
                         m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"dump {d}: pitch {deg:F1} goal {cam.Goal.Pitch * 180 / MathF.PI:F1} gd {cam.Goal.Distance:F2} speeds {director.Camera.Motion?.Speeds.Distance:F3} planned {cam.Planned.Pitch * 180 / MathF.PI:F1} stopshot {director.Stop?.Shot?.Pitch * 180 / MathF.PI:F1} dist {shot.Distance:F1} framed {director.Framed} stop {director.Stop?.Kind} of {string.Join("/", director.Stop?.Names ?? [])} holding {cam.Holding} yaw {shot.Yaw * 180 / MathF.PI:F0} goalyaw {cam.Goal.Yaw * 180 / MathF.PI:F0} stopyaw {director.Stop?.Shot?.Yaw * 180 / MathF.PI:F0} drift {cam.DriftAngle * 180 / MathF.PI:F0} move {cam.MoveShown}"));
@@ -548,6 +606,8 @@ public sealed partial class StartEarlyTests
         if (filmed is not null)
             m.Spared = filmed.CutsSpared;
         if (filmed is not null)
+            m.Kept = $"kept in place {filmed.StopsKept}, found {filmed.StopsFound} ({string.Join(", ", filmed.KeepRefused.Select(k => $"{k.Key} {k.Value}"))})";
+        if (filmed is not null)
             m.ShotMoves = filmed.Moves.Count(x => x.For is "shot" or "walk");
         if (composed is { } c)
             (m.TravelDelays, m.TravelDelayed) = (c.TravelDelays, c.TravelDelayed);
@@ -572,6 +632,48 @@ public sealed partial class StartEarlyTests
             var (x, y, depth) = ShotFraming.OnScreen(shot, at, lens);
             return depth > 0 && MathF.Abs(x) <= 0.6f && y >= -1 && y <= 1;
         }
+    }
+
+    /// <summary>
+    /// A walkers' stop's tick for <see cref="WatchMeasure.WalkerTicks"/>: the walkers are the bodies the director holds walking, the one
+    /// walked at the other side's body nearest a walker that matters, each walker closing on it one whose place is within 8 of it.
+    /// </summary>
+    private static void WalkersFramed(Battle battle, BattleDirector director, Shot shot, WatchMeasure m)
+    {
+        var lens = director.Tuning.Lens;
+        var bodies = battle.Combatants.Where(c => !c.Gone && !c.Freed && !c.Sheet.IsDead).ToList();
+        Combatant? Who(System.Numerics.Vector3 at) => bodies.FirstOrDefault(c => Ground(c.Body.Sphere.Position - at) < 0.6f);
+        var walkers = new List<Combatant>();
+        Combatant? walkedAt = null;
+        var best = float.MaxValue;
+        for (var i = 0; i < director.Walkers.Count; i++)
+        {
+            if (Who(director.Walkers[i].At) is not { } w || walkers.Contains(w))
+                continue;
+            walkers.Add(w);
+            if (!director.WalkersMatter[i])
+                continue;
+            foreach (var o in bodies.Where(o => o.Hostile != w.Hostile))
+            {
+                var far = Ground(o.Body.Sphere.Position - w.Body.Sphere.Position);
+                if (far < best)
+                    (best, walkedAt) = (far, o);
+            }
+        }
+        if (walkedAt is null)
+            return;
+        bool Inside(Combatant c) => ShotFraming.OnScreen(shot, c.Body.Sphere.Position, lens) is var (x, y, depth) && depth > 0 && MathF.Abs(x) <= 0.8f && MathF.Abs(y) <= 1;
+        m.WalkerTicks++;
+        if (Inside(walkedAt))
+            m.WalkedAtIn++;
+        foreach (var w in walkers.Where(w => w.Hostile != walkedAt.Hostile && Ground(w.Body.Sphere.Position - walkedAt.Body.Sphere.Position) <= 8))
+        {
+            m.WalkerBodies++;
+            if (Inside(w))
+                m.WalkerBodiesIn++;
+        }
+
+        static float Ground(System.Numerics.Vector3 v) => new System.Numerics.Vector2(v.X, v.Z).Length();
     }
 
     /// <summary>
@@ -655,6 +757,35 @@ public sealed partial class StartEarlyTests
             // Every result on the screen and seen as it strikes (the user's "no situations in which the player can't see an event").
             Assert.True(m.SeenStruck == m.Struck, $"seen as struck {m.SeenStruck} of {m.Struck}: {string.Join("; ", m.Notes.Where(n => n.StartsWith("struck unseen")))}");
         }
+    }
+
+    [Fact]
+    public void WalkersClosingOnABodyAreShotWithItAndResultsAtOnePlaceKeepTheShot()
+    {
+        // The user's fight of Nov 23. Note 6107: three wolves walking at Abrecan, who sat off the frame's left the whole walk; a walkers'
+        // stop now holds the body walked at with them. Note 8191: results on Abrecan from wolves a unit or two apart were each found
+        // afresh, the yaw goal 15° to 30° round and a new move each time; one at the place the camera looks now keeps its shot and move.
+        var output = TestContext.Current.TestOutputHelper;
+        var inPlace = new List<(float Yaw, float Distance, float Peak, bool SameMove)>();
+        foreach (var (name, play) in new (string, Func<Action<Run>, Action<Run>, Run>)[]
+        {
+            ("wolves", (p, b) => Wolves(p, b)),
+            ("bandits", (p, b) => Bandits(p, b)),
+            ("rats", (p, b) => Play(host => Plain(Set, host), CombatTurns.StartEarly, p, begun: b)),
+        })
+        {
+            var m = Measure(play);
+            output?.WriteLine($"{name}: {m.WatchSummary}");
+            // Before: 29%, 18%, 43% of walkers' stops' ticks had the body walked at inside 0.8 of the half-width.
+            Assert.True(m.WalkerTicks >= 100, $"{m.WalkerTicks} walkers' stop ticks");
+            Assert.True(m.WalkedAtIn >= 0.75f * m.WalkerTicks, $"walked at inside on {m.WalkedAtIn} of {m.WalkerTicks}");
+            Assert.True(m.WalkerBodiesIn >= 0.85f * m.WalkerBodies, $"walkers inside {m.WalkerBodiesIn} of {m.WalkerBodies}");
+            inPlace.AddRange(m.InPlace);
+        }
+        // Before: the yaw goal turned 18° to 45° (median) at each hand-over, and the move was chosen afresh. The distance may widen where
+        // holding the new bodies needs it (one, 13%, in the wolves' fight), never close in; a walkers' stop's pan hands over to a move of its own.
+        Assert.True(inPlace.Count >= 5, $"{inPlace.Count} results at one place");
+        Assert.All(inPlace, x => Assert.True(x.Yaw <= 5 && x.Distance >= -0.05f && x.SameMove, $"{x}"));
     }
 
     [Fact]

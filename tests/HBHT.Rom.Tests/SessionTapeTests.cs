@@ -172,10 +172,15 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
 
     /// <summary>
     /// A recording of the party before Rooughah (story save C) fighting the Chaos Scouts under Combat Turns: Start Early, played by
-    /// <see cref="Fighter"/> till the battle is over and trek has the player again: its tape, the tick after which the battle was cued
+    /// <see cref="Fighter"/> till the battle is over and trek has the player again: its tape, the ticks after which each battle was cued
     /// (by the test, as the runtime's <c>--battle</c> cues one, so the replay's <c>visit</c> cues it there too), and what each tick drew.
+    /// With <paramref name="cutsWanted"/>, the Scouts are fought again, a second of trek between, till the composer's searches and the
+    /// running ahead have each been cut short that many times, within <see cref="MostBattles"/> battles, failing past it. Whether a
+    /// search is cut short hangs on how often actions' starts collide, which hangs on how the fight plays out: one fight's coverage went
+    /// from 14 cut searches to 1 with a camera change that touched nothing here (the director's pacing moves the schedule). So the
+    /// scenario plays on until it has the coverage, by construction rather than by the length of one fight.
     /// </summary>
-    private (string Tape, long CuedAfter, List<string> Drew, long Ticks) RecordBattle(SessionRecording recording, bool walks, bool jitter)
+    private (string Tape, List<long> Cues, List<string> Drew, long Ticks) RecordBattle(SessionRecording recording, bool walks, bool jitter, int cutsWanted = 0)
     {
         var playing = SessionSettings.From(new Settings { CombatTurns = CombatTurns.StartEarly });
         var host = PlaythroughHost.From(StorySaves.Game(Data.Set, 'C'), PlaythroughOptions.Default with { Settings = playing }, opening: false,
@@ -184,23 +189,47 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
         Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
         // A second of trek first, so the cue falls after a tick on the tape.
         Assert.Equal(HostRun.OutOfTicks, host.RunUntil(_ => false, 60));
-        var cuedAfter = recording.Tick - 1;
+        var cues = new List<long> { recording.Tick - 1 };
         host.Session.CueBattle(Scouts(host));
         var drew = Enumerable.Repeat("-", (int)recording.Tick).ToList();
-        for (var i = 0; i < 60_000 && host.End == HostEnd.None; i++)
+        var (searches, aheads, trek) = (0, 0, -1);
+        for (var i = 0; i < 60_000 * MostBattles && host.End == HostEnd.None; i++)
         {
-            if (host.BattlesFought is [.., { Ended: not null }] && host.PlayerHasControl)
-                break;
+            if (trek < 0 && host.BattlesFought is [.., { Ended: not null }] && host.PlayerHasControl)
+            {
+                if (searches >= cutsWanted && aheads >= cutsWanted)
+                    break;
+                Assert.True(host.BattlesFought.Count < MostBattles,
+                    $"{host.BattlesFought.Count} battles cut the composer's searches short {searches} times and the running ahead {aheads}, short of {cutsWanted}");
+                trek = 60;
+            }
+            if (trek == 0)
+            {
+                cues.Add(recording.Tick - 1);
+                host.Session.CueBattle(Scouts(host));
+                trek = -1;
+            }
+            else if (trek > 0)
+            {
+                trek--;
+            }
             if (host.Step() is null)
                 break;
+            if (host.Session.BattleBudgets is { } spent)
+                (searches, aheads) = (searches + (spent.Search > 0 ? 1 : 0), aheads + (spent.Ahead > 0 ? 1 : 0));
             drew.Add(Drawn(host));
         }
-        var fought = Assert.Single(host.BattlesFought);
-        output.WriteLine($"{fought}; {host.Clock.Ticks} ticks, ended {host.End}");
-        Assert.NotNull(fought.Ended);
+        Assert.Equal(cues.Count, host.BattlesFought.Count);
+        foreach (var fought in host.BattlesFought)
+        {
+            output.WriteLine($"{fought}; {host.Clock.Ticks} ticks, ended {host.End}");
+            Assert.NotNull(fought.Ended);
+        }
         recording.Dispose();
-        return (Assert.Single(SessionTape.Segments(recording.Folder)), cuedAfter, drew, host.Clock.Ticks);
+        return (Assert.Single(SessionTape.Segments(recording.Folder)), cues, drew, host.Clock.Ticks);
     }
+
+    private const int MostBattles = 4;
 
     [Fact]
     public void ABattleUnderStartEarlyRecordedPlaysAgainFromItsTapeToTheBit()
@@ -209,10 +238,10 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
         try
         {
             using var recording = SessionRecording.Start(root);
-            var (tape, cuedAfter, drew, ticks) = RecordBattle(recording, walks: true, jitter: true);
+            var (tape, cues, drew, ticks) = RecordBattle(recording, walks: true, jitter: true, cutsWanted: 5);
 
             // The clock cut both kinds of work short as it was played, many times and at different places: running the battle ahead, and
-            // the composer's searches.
+            // the composer's searches. RecordBattle fights on till each has been cut short five times (see there for why).
             var battle = SessionTape.Read(tape).Ticks.Where(t => t.Battle is not null).Select(t => t.Battle!.Value).ToList();
             output.WriteLine($"{battle.Count} ticks of battle; run ahead cut short on {battle.Count(b => b.Ahead > 0)} "
                 + $"(at {string.Join(",", battle.Where(b => b.Ahead > 0).Select(b => b.Ahead).Distinct().Order().Take(12))}…), "
@@ -227,7 +256,7 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
             var result = TapeReplay.Run(Data.Set, tape, visit: (host, tick) =>
             {
                 again.Add(Drawn(host));
-                if (tick.Tick == cuedAfter)
+                if (cues.Contains(tick.Tick))
                     host.Session.CueBattle(Scouts(host));
             });
             output.WriteLine(result.ToString());
@@ -260,13 +289,13 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
             Assert.DoesNotContain(oldTicks, t => t.Battle is not null);
             var parted = TapeReplay.Run(Data.Set, SessionTape.File(old, 1, SessionTape.TapeSuffix), visit: (host, tick) =>
             {
-                if (tick.Tick == cuedAfter)
+                if (cues.Contains(tick.Tick))
                     host.Session.CueBattle(Scouts(host));
             });
             output.WriteLine(parted.ToString());
             Assert.False(parted.Matched);
             Assert.Contains(parted.Problems, p => p.Contains("by this machine's clock") && p.Contains("format 1"));
-            Assert.True(parted.PartedAt > cuedAfter);
+            Assert.True(parted.PartedAt > cues[0]);
         }
         finally
         {
@@ -283,7 +312,7 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
         {
             // The party attacks and never walks, so nothing of its turns is read against the camera.
             using var recording = SessionRecording.Start(root);
-            var (tape, cuedAfter, _, ticks) = RecordBattle(recording, walks: false, jitter: true);
+            var (tape, cues, _, ticks) = RecordBattle(recording, walks: false, jitter: true);
 
             // The same path under a director that turns and stands otherwise in the watch: numbers the composer's shot question
             // doesn't ask (BeatShots), so the battle and when each action is drawn are the tape's, and only the camera differs.
@@ -291,7 +320,7 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
                 retune: s => s with { CameraTuning = (s.CameraTuning ?? CameraTuning.Default).Parse("WatchTurn=11,WatchEase=5,StopLeast=10,TravelRise=2") },
                 visit: (host, tick) =>
                 {
-                    if (tick.Tick == cuedAfter)
+                    if (cues.Contains(tick.Tick))
                         host.Session.CueBattle(Scouts(host));
                 });
             output.WriteLine(result.ToString());

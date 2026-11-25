@@ -89,6 +89,9 @@ public sealed class BattleDirector
     /// <summary>Whether each walker held matters (<see cref="CameraTuning.WalkerMatters"/>), so is worth a draw-back beyond a cheap one.</summary>
     private readonly List<bool> _matters = [];
 
+    /// <summary>Whom each walker held closes on (the body of the other side nearest where its walk ends, within <see cref="CameraTuning.WalkerMatters"/>), and whether it's moving.</summary>
+    private readonly List<(Combatant Who, Combatant? On, bool Moving)> _closing = [];
+
     private int _drawn;
 
     /// <param name="battle">The battle drawn: its arena, which the shots look across.</param>
@@ -310,7 +313,12 @@ public sealed class BattleDirector
         _quiet = watching && composer.TurnOpensIn(t.WatchQuiet) is not null;
         Camera.Stopped = Camera.Watch == true && !Camera.Released && PlanStop(composer, frame, d);
         if (!Camera.Stopped)
+        {
+            // The last result's stop's shot is kept for the next at the same place while the player watches (KeptInPlace); a turn of
+            // theirs between lets it go.
+            _lastKept = composer.Live is not null ? null : _stop is { Shot: { } ls } ? ls : _lastKept;
             (_stop, _rise, _stopPitch) = (null, 1, null);
+        }
         Camera.DriftSees ??= shot => Camera.Finder is null
             || (Camera.Stopped && _stop is { } stop ? Sees(shot, stop.Bodies) && Central(shot, stop.Bodies) : Sees(shot, _extra) && Sees(shot, _walkers));
         Camera.Step(_scene, facts.Original, null);
@@ -394,6 +402,7 @@ public sealed class BattleDirector
         var t = Tuning;
         _walkers.Clear();
         _matters.Clear();
+        _closing.Clear();
         foreach (var b in frame.Bodies)
         {
             var c = b.Combatant;
@@ -428,20 +437,26 @@ public sealed class BattleDirector
                 // on to fight, an enemy closing on the party). Else it's held only where that's cheap.
                 var ends = composer.EpisodeEnd(c);
                 var stops = ends ?? b.Centre;
-                var matters = Across(stops - w.From) >= t.WalkerWorth && frame.Bodies.Any(o => o.Combatant.Hostile != c.Hostile && o.Alpha > 0
-                    && (o.Standing & (BodyState.Freed | BodyState.Dead)) == 0 && Across(o.Centre - stops) <= t.WalkerMatters);
+                var on = frame.Bodies.Where(o => o.Combatant.Hostile != c.Hostile && o.Alpha > 0
+                        && (o.Standing & (BodyState.Freed | BodyState.Dead)) == 0 && Across(o.Centre - stops) <= t.WalkerMatters)
+                    .OrderBy(o => Across(o.Centre - stops)).Select(o => o.Combatant).FirstOrDefault();
+                var matters = Across(stops - w.From) >= t.WalkerWorth && on is not null;
+                var closing = (c, on, d - w.Last <= 2);
                 _walkers.Add(new ShotSubject(b.Centre, radius, t.WalkerWeight));
                 _matters.Add(matters);
+                _closing.Add(closing);
                 if (ends is { } end && Across(end - b.Centre) is > 0.5f and var way && way <= t.WalkerEndReach)
                 {
                     _walkers.Add(new ShotSubject(end, radius, t.WalkerWeight));
                     _matters.Add(matters);
+                    _closing.Add(closing);
                     EndsHeld++;
                 }
                 else if (d - w.Last <= 2)
                 {
                     _walkers.Add(new ShotSubject(b.Centre + w.Speed * (t.WalkerLead * 60), radius, t.WalkerWeight));
                     _matters.Add(matters);
+                    _closing.Add(closing);
                 }
             }
         }
@@ -909,6 +924,12 @@ public sealed class BattleDirector
 
         /// <summary>What the watch does at it (<see cref="BattleDirector.ChooseMove"/>).</summary>
         public WatchMove? Move { get; set; }
+
+        /// <summary>Whether it kept the shot and the move of the stop before, at the same place (<see cref="BattleDirector.KeptInPlace"/>).</summary>
+        public bool Kept { get; set; }
+
+        /// <summary>How far its mark lay from the aim shown as it began, on the ground.</summary>
+        public float Away { get; set; }
     }
 
     /// <summary>Results grouped as one stop would hold them, ordered by when they strike.</summary>
@@ -1020,6 +1041,9 @@ public sealed class BattleDirector
                 Add(stop, both);
             if (_stop is not { } same || same.Kind != kind || same.Key != feature.Lead.Beat)
             {
+                // Where the camera already looks: the shot and the move it has, the aim easing softly to the new mark.
+                if (KeptInPlace(stop))
+                    return true;
                 stop.Shot = FindStop(stop.Bodies, ticks: stop.First - d);
                 if (stop.Shot is null && both is not null)
                 {
@@ -1053,28 +1077,37 @@ public sealed class BattleDirector
                         ? wide : FindStop(same.Bodies, Camera.Motion is { Moving: true } headed ? headed.Rest.Yaw : kept.Yaw, same.First - d) ?? kept;
                 }
             }
+            if (same.Kept && same.Shot is { } easing)
+            {
+                _keptMark.Step(same.Mark, t.StopKeepFollow);
+                same.Shot = easing with { Aim = _keptMark.At };
+            }
             return same.Shot is not null;
         }
-        // The walkers that matter, heading in: one stop holding where they are and where they end, its mark the middle of them, smoothed.
+        // The walkers closing on someone and whom they close on, as one group (the user's note 6107, Nov 23: "we could have maybe
+        // included Abrecan in the camera's follow target, then smoothed the average target"): every walker that matters, every other
+        // still moving toward one of the same bodies, and those bodies; its mark the middle of them all drawn WalkedAtPull toward the
+        // bodies walked at, smoothed.
         var walkers = new WatchStop { Kind = "walkers" };
-        for (var i = 0; i < _walkers.Count; i++)
+        if (WalkersGroup(frame, walkers))
         {
-            if (_matters[i])
-                walkers.Bodies.Add(_walkers[i]);
-        }
-        if (walkers.Bodies.Count > 0)
-        {
-            var middle = ShotFraming.Middle(walkers.Bodies);
             if (_stop is { Kind: "walkers" } going && going.Shot is { } shot)
             {
-                _mark.Step(middle, t.StopFollow);
+                _mark.Step(walkers.Mark, t.StopFollow);
                 going.Bodies.Clear();
                 going.Bodies.AddRange(walkers.Bodies);
+                going.Names.Clear();
+                going.Names.AddRange(walkers.Names);
                 going.Mark = _mark.At;
-                going.Shot = shot with { Aim = _mark.At };
+                // No nearer than it stood, and farther only as holding them all needs, within StopFar.
+                var need = MathF.Min(t.StopFar, StopDistance(going.Bodies, _mark.At, shot.Yaw, shot.Pitch));
+                going.Shot = shot with { Aim = _mark.At, Distance = MathF.Max(shot.Distance, need) };
                 return true;
             }
             walkers.Shot = FindStop(walkers.Bodies);
+            // Where they can't all be held low and near, the bodies walked at and the nearest walkers: never stood back for the rest.
+            while (walkers.Shot is null && Drop(walkers))
+                walkers.Shot = FindStop(walkers.Bodies);
             // Not one far round: walkers come and go within a second or two, and a stop 106° round was let go half way there, the view
             // turning back to the walk's own shot (the bandits' fight, 2944–3027).
             if (walkers.Shot is { } far && Camera.Motion is { } now && MathF.Abs(Shot.Wrap(far.Yaw - now.Current.Yaw)) > ShotFinder.Rad(t.WalkersTurnMost))
@@ -1082,24 +1115,29 @@ public sealed class BattleDirector
             if (walkers.Shot is { } found)
             {
                 _mark.Reset(found.Aim);
-                walkers.Mark = found.Aim;
-                foreach (var b in frame.Bodies)
-                {
-                    if (walkers.Bodies.Any(w => Ground(w.At - b.Centre) < 0.5f))
-                        walkers.Names.Add(b.Combatant.Sheet.Name);
-                }
+                _mark.Step(walkers.Mark, t.StopFollow);
+                walkers.Mark = _mark.At;
                 return Keep(walkers);
             }
         }
         // A result's stop over, nothing due and the action led with the same: kept, till that action's turn moves on. B's plan for
         // it, taken up again, lay over 100° the other way and the view swung there and back (the bandits' battle, Nov 22).
-        if (_stop is { Kind: "result" or "both", Shot: not null } done && Lead == _stopLead)
+        // Nor relaxed out between two results at one place: the next is known to be coming where the camera looks (the user's note 8191).
+        // Held a while past its lead action's end too (StopKeepGap), so a next result there finds the camera where it was.
+        if (_stop is { Kind: "result" or "both" } && Lead != _stopLead && _stopLeadSince < 0)
+            _stopLeadSince = d;
+        if (_stop is { Kind: "result" or "both", Shot: { } held } && (Lead == _stopLead
+            || Next is { } nx && Ground(nx.Stop.Mark - held.Aim) <= t.StopKeepNear || d - _stopLeadSince <= t.StopKeepGap))
             return true;
+        if (_stop is { Shot: { } ls })
+            _lastKept = ls;
         _stop = null;
         return false;
 
         bool Keep(WatchStop stop)
         {
+            _stopLeadSince = -1;
+            stop.Away = Camera.Motion is { } here ? Ground(stop.Mark - here.Current.Aim) : 0;
             _stop = stop;
             _stopLead = Lead;
             stop.From = Camera.Motion?.Current.Distance ?? 0;
@@ -1113,6 +1151,152 @@ public sealed class BattleDirector
             }
             return stop.Shot is not null;
         }
+    }
+
+    private readonly FollowPoint _keptMark = new();
+    private int _stopLeadSince = -1;
+    private Shot? _lastKept;
+
+    /// <summary>Why result stops weren't kept in place, by count (the harness's).</summary>
+    public Dictionary<string, int> KeepRefused { get; } = [];
+
+    private void Why(string why) => KeepRefused[why] = KeepRefused.GetValueOrDefault(why) + 1;
+
+    /// <summary>Result stops kept in place (<see cref="KeptInPlace"/>) and found afresh, for the harness.</summary>
+    public int StopsKept { get; private set; }
+
+    public int StopsFound { get; private set; }
+
+    /// <summary>
+    /// A result's stop where the camera already looks (the user's note 8191, Nov 23: "There's just a ton of micro-movements when
+    /// Abrecan is getting targeted by the different wolves"): where the stop before was a result's, the new mark is within
+    /// <see cref="CameraTuning.StopKeepNear"/> of its aim, and its shot, aimed at the new mark and turned as the drift has it, holds and
+    /// sees the new bodies within the stop's rule (no farther than <see cref="CameraTuning.StopFar"/>), the new stop keeps that shot's
+    /// yaw, pitch and distance (farther only as holding them needs) and its move, and its aim eases to the mark over
+    /// <see cref="CameraTuning.StopKeepFollow"/>. The move isn't chosen again, so the no-repeat rule is between places.
+    /// </summary>
+    private bool KeptInPlace(WatchStop stop)
+    {
+        var t = Tuning;
+        // The result's stop before, or, between stops, the last one's shot, no other stop since: the present view must still see the
+        // new bodies, below.
+        // Between stops the view may have moved on from that shot (the director's own shot of the next action): the goal it has now is
+        // kept, less the drift's turn, which carries on from it, and the move it makes.
+        var before = _stop is { Shot: not null } was ? was.Shot : _stop is null && _lastKept is { } lk
+            && Camera.Motion is { } look ? (MathF.Abs(Shot.Wrap(look.Current.Yaw - lk.Yaw - Camera.DriftAngle)) <= ShotFinder.Rad(t.StopKeepTurn)
+                ? lk : Camera.Goal with { Yaw = Shot.Wrap(Camera.Goal.Yaw - Camera.DriftAngle) }) : (Shot?)null;
+        if (before is not { } kept || Camera.Finder is null || Camera.Motion is not { } m)
+        {
+            Why($"no result before ({_stop?.Kind ?? "none"})");
+            StopsFound++;
+            return false;
+        }
+        if (Ground(stop.Mark - m.Current.Aim) > t.StopKeepNear)
+        {
+            Why("far");
+            StopsFound++;
+            return false;
+        }
+        var drifted = Shot.Wrap(kept.Yaw + Camera.DriftAngle);
+        var distance = MathF.Max(kept.Distance, StopDistance(stop.Bodies, stop.Mark, drifted, kept.Pitch));
+        var shot = kept with { Aim = stop.Mark, Distance = distance };
+        if (distance > t.StopFar || !Sees(shot with { Yaw = drifted }, stop.Bodies) || !Sees(shot with { Yaw = drifted, Aim = m.Current.Aim }, stop.Bodies))
+        {
+            Why(distance > t.StopFar ? "too far" : !Sees(shot with { Yaw = drifted }, stop.Bodies) ? "unseen at mark" : "unseen now");
+            StopsFound++;
+            return false;
+        }
+        StopsKept++;
+        _stopLeadSince = -1;
+        stop.Shot = kept with { Distance = distance };
+        stop.Kept = true;
+        stop.Away = Ground(stop.Mark - m.Current.Aim);
+        // A walkers' stop's pan isn't a result's move: the result there gets its own.
+        stop.Move = (Camera.MoveShown ?? _stopMove) is { Kind: not WatchMoveKind.Pan } going ? going : ChooseMove(stop.Kind, Melee(stop), stop.Shot.Value);
+        stop.From = _stop?.From ?? m.Current.Distance;
+        _keptMark.Reset(kept.Aim);
+        _stop = stop;
+        _stopLead = Lead;
+        (_movedFor, _stopMove) = (stop.Key, stop.Move);
+        return true;
+    }
+
+    /// <summary>The walkers' group dropped from, farthest walker first (<see cref="WalkersGroup"/>).</summary>
+    private readonly List<Combatant> _groupWalkers = [];
+
+    private readonly List<(Combatant Who, ShotSubject Body)> _groupBodies = [];
+    private readonly List<ShotSubject> _walkedAt = [];
+    private readonly List<string> _walkedAtNames = [];
+
+    /// <summary>
+    /// The walkers' stop's bodies (<see cref="PlanStop"/>): the walkers that matter, each other walker still moving toward a body one
+    /// of those closes on, and those bodies, at full weight; its mark. False for none.
+    /// </summary>
+    private bool WalkersGroup(BattleFrame frame, WatchStop stop)
+    {
+        _groupWalkers.Clear();
+        _groupBodies.Clear();
+        _walkedAt.Clear();
+        _walkedAtNames.Clear();
+        var on = new HashSet<Combatant>();
+        for (var i = 0; i < _walkers.Count; i++)
+        {
+            if (_matters[i] && _closing[i].On is { } o)
+                on.Add(o);
+        }
+        if (on.Count == 0)
+            return false;
+        for (var i = 0; i < _walkers.Count; i++)
+        {
+            var (who, at, moving) = _closing[i];
+            if (_matters[i] || moving && at is not null && on.Contains(at))
+            {
+                _groupBodies.Add((who, _walkers[i]));
+                if (!_groupWalkers.Contains(who))
+                    _groupWalkers.Add(who);
+            }
+        }
+        foreach (var b in frame.Bodies)
+        {
+            if (on.Contains(b.Combatant))
+            {
+                _walkedAt.Add(new ShotSubject(b.Centre, b.Combatant.Body.ScaledRadius, 1));
+                _walkedAtNames.Add(b.Combatant.Sheet.Name);
+            }
+        }
+        if (_walkedAt.Count == 0)
+            return false;
+        // Nearest the bodies walked at first, so the farthest is dropped first.
+        var middle = ShotFraming.Middle(_walkedAt);
+        _groupWalkers.Sort((a, b) => Ground(a.Body.Sphere.Position - middle).CompareTo(Ground(b.Body.Sphere.Position - middle)));
+        Fill(stop);
+        return true;
+    }
+
+    private void Fill(WatchStop stop)
+    {
+        stop.Bodies.Clear();
+        stop.Names.Clear();
+        foreach (var (who, body) in _groupBodies)
+        {
+            if (_groupWalkers.Contains(who))
+                stop.Bodies.Add(body);
+        }
+        stop.Bodies.AddRange(_walkedAt);
+        foreach (var who in _groupWalkers)
+            stop.Names.Add(who.Sheet.Name);
+        stop.Names.AddRange(_walkedAtNames);
+        stop.Mark = Vector3.Lerp(ShotFraming.Middle(stop.Bodies), ShotFraming.Middle(_walkedAt), Tuning.WalkedAtPull);
+    }
+
+    /// <summary>The farthest walker let go of the group, keeping one at least; false where there was only one.</summary>
+    private bool Drop(WatchStop stop)
+    {
+        if (_groupWalkers.Count <= 1)
+            return false;
+        _groupWalkers.RemoveAt(_groupWalkers.Count - 1);
+        Fill(stop);
+        return true;
     }
 
     private WatchMove? _lastMove, _stopMove;
@@ -1174,7 +1358,9 @@ public sealed class BattleDirector
         }
         _lastMove = move;
         Moves.Add((_d, kind, move));
-        if (move.Kind != WatchMoveKind.Pan)
+        // The last orbit's way only: counting a push's slight turn too, a push and an orbit in turn sent every orbit the same way (the rats'
+        // fight: push, orbit +, push, orbit +).
+        if (move.Kind == WatchMoveKind.Orbit)
             _lastOrbit = move.Sign;
         return move;
     }
