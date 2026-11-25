@@ -148,6 +148,7 @@ public sealed partial class FollowCamera
             if (_hold != HoldState.Holding)
                 Pitch = 0;
             AimGoal = target + new Vector3(0, Height, 0);
+            EaseTakenAim();
             Approach(ref Aim, AimGoal, 16, 0.25f);
             Orbiting(world, back, Distance, 0, 5);
             return;
@@ -214,6 +215,34 @@ public sealed partial class FollowCamera
     private Vector3 _orbitAim;
 
     /// <summary>
+    /// How long, seconds, where a camera taken over from (<see cref="TakeOver"/>) aimed off the player takes to ease out: a critically
+    /// damped spring of this time constant, gone in about three times it.
+    /// </summary>
+    public float TakeOverEase { get; set; } = 0.1f;
+
+    private bool _taken;
+    private Vector3? _takenOffset;
+    private Vector3 _takenSpeed;
+
+    /// <summary>
+    /// Taken over from another camera's shot: where that aimed off the player is an offset on the aim's goal eased out (TakeOverEase), so
+    /// the view goes on from the look it had rather than turning to the player on the first tick; the hand's turn applies on top.
+    /// </summary>
+    private void EaseTakenAim()
+    {
+        if (_taken)
+            (_takenOffset, _takenSpeed) = (Aim - AimGoal, Vector3.Zero);
+        _taken = false;
+        if (_takenOffset is not { } off)
+            return;
+        AimGoal += off;
+        var w = 1 / TakeOverEase;
+        _takenSpeed += (-w * w * off - 2 * w * _takenSpeed) / 60;
+        off += _takenSpeed / 60;
+        _takenOffset = off.LengthSquared() < 1e-8f && _takenSpeed.LengthSquared() < 1e-6f ? null : off;
+    }
+
+    /// <summary>
     /// R not held (<c>Actor::Move</c>): stop orbiting and follow again. Outdoors that puts the pitch
     /// back; in interiors it zeroes it, where it's only the orbit's.
     /// </summary>
@@ -268,6 +297,7 @@ public sealed partial class FollowCamera
         AimAt(aim);
         LookXZ = look;
         _orbitAim = aim;
+        (_taken, _takenOffset) = (true, null);
         OrbitAngle = 0;
         Pitch = 0;
         if (_hold != HoldState.None)

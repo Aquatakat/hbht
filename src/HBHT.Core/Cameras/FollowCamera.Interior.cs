@@ -51,6 +51,7 @@ public sealed partial class FollowCamera
         var back = -heading;
         var before = Position;
         AimGoal = target + new Vector3(0, Height, 0);
+        EaseTakenAim();
         Approach(ref Aim, AimGoal, aimRate, aimMost);
         if (_hold != HoldState.None)
         {

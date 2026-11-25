@@ -111,7 +111,9 @@ public sealed class MouseLookBattleTests(Na10Import fixture)
 
         Assert.True(releases > 0, "The mouse never took the camera in hand.");
         Assert.True(worstApart <= 1, $"The stick was read {worstApart:F1}° from the camera drawn.");
-        Assert.True(worstJump <= 10, $"Taking the camera in hand turned it {worstJump:F0}° from the shot shown.");
+        // The hand's own turn, 3° a tick, and nothing of the take-over: the original goes on from the shot shown, easing out where it
+        // aimed off the character (FollowCamera.TakeOverEase). It was 5.5° and 10° when it aimed at the character from the first tick.
+        Assert.True(worstJump <= 3.2f, $"Taking the camera in hand turned it {worstJump:F1}° from the shot shown.");
         Assert.True(attacks > 0, "A never began an attack under mouse look's orbit.");
         Assert.True(worstBack <= 1, $"The camera swung {worstBack:F1}° back past where the mouse left it.");
 

@@ -19,9 +19,10 @@ public readonly record struct MotionCaps(float Aim, float Turn, float Zoom, floa
 /// followed at its own speed, which is read from how it moved, unless it jumped.
 /// </summary>
 /// <remarks>
-/// Each tick, each channel's error <c>e</c> gives the speed it wants, the goal's own plus <c>min(√(2a|e|), settle·|e|)</c> toward it: the
-/// fastest from which the cap still stops it there, and near the goal a gentle close. Its velocity then changes toward that by at most
-/// the cap times the tick. So the change in velocity a tick never passes <c>a/60</c>, whatever the goal does.
+/// Each tick, each channel's error <c>e</c> gives the speed it wants, the goal's own plus <see cref="Approach"/> toward it: a curve braking
+/// at the cap, eased onto <c>settle·e</c> near the goal. Its velocity then moves toward that by a share of the difference
+/// (<see cref="Gain"/>), at most the cap times the tick. So the change in velocity a tick never passes <c>a/60</c>, whatever the goal does,
+/// and every speed ends by braking, the brake easing out as it lands (docs/systems/cameras.md, "Nothing stops dead").
 /// </remarks>
 public sealed class CappedMotion
 {
@@ -32,6 +33,9 @@ public sealed class CappedMotion
     private Shot? _lastGoal;
     private Vector3 _goalAimSpeed;
     private float _goalYawSpeed, _goalPitchSpeed, _goalDistanceSpeed;
+    // What Carry, Turn and Follow moved it by that it hasn't gone yet (CarryEase), and the speed it's going that at.
+    private Vector3 _owedAim, _carryAim;
+    private float _owedYaw, _carryYaw, _owedPitch, _carryPitch, _owedLog, _carryLog;
 
     public CappedMotion(Shot start, MotionCaps caps)
     {
@@ -53,13 +57,36 @@ public sealed class CappedMotion
     public (float Units, float Turn) MostFollowed { get; set; } = (8, MathF.PI / 2);
 
     /// <summary>
-    /// The fastest the yaw turns toward its goal, radians a second, past the goal's own speed: none by default. The watch's turn about its
+    /// The fastest the yaw turns, radians a second, whatever the goal's own speed and with the carry's turn: none by default. The watch's turn about its
     /// aim to a stop cruises at this rather than whipping (docs/systems/cameras.md, "The watch").
     /// </summary>
     public float TurnSpeedMost { get; set; } = float.PositiveInfinity;
 
     /// <summary>The fastest the pitch moves toward its goal, radians a second, past the goal's own speed: none by default.</summary>
     public float PitchSpeedMost { get; set; } = float.PositiveInfinity;
+
+    /// <summary>
+    /// How long, seconds, what <see cref="Carry"/>, <see cref="Turn"/> and <see cref="Follow"/> move it by takes to be gone: the shot is
+    /// carried at a speed that follows theirs as a critically damped spring this long (<c>1/ω</c>), trailing what carries it by
+    /// <c>2/ω</c> of its speed, so it neither starts with a kick nor stops dead as the body it's carried with does (the user's 3757 and
+    /// 4826, Nov 23). 0, the default, for at once.
+    /// </summary>
+    public float CarryEase { get; set; }
+
+    /// <summary>
+    /// Moves to <paramref name="shot"/> with the speed that took it there this tick: an aim's pan, eased by the caller, so where the pan
+    /// ends or gives way the caps brake what speed it had rather than dropping it.
+    /// </summary>
+    public void PanTo(Shot shot)
+    {
+        var c = Current;
+        Cut(shot);
+        _aimSpeed = (shot.Aim - c.Aim) / Tick;
+        _yawSpeed = Shot.Wrap(shot.Yaw - c.Yaw) / Tick;
+        _pitchSpeed = (shot.Pitch - c.Pitch) / Tick;
+        _distanceSpeed = MathF.Log(MathF.Max(shot.Distance, 1e-3f) / MathF.Max(c.Distance, 1e-3f)) / Tick;
+        Moving = true;
+    }
 
     /// <summary>The nearest the eye comes to the aim, so an overshoot never puts it on the subject.</summary>
     public float NearestDistance { get; set; } = 2;
@@ -73,12 +100,19 @@ public sealed class CappedMotion
     /// <summary>The yaw's, pitch's and distance's velocities: radians a second, and the distance's logarithm's a second.</summary>
     public (float Yaw, float Pitch, float Distance) Speeds => (_yawSpeed, _pitchSpeed, _distanceSpeed);
 
+    /// <summary>
+    /// How fast the shot moves, the carry's speed (<see cref="CarryEase"/>) with its own, as <see cref="AimSpeed"/> and <see cref="Speeds"/>
+    /// are given.
+    /// </summary>
+    public (Vector3 Aim, float Yaw, float Pitch, float Distance) Velocity =>
+        (_aimSpeed + _carryAim, _yawSpeed + _carryYaw, _pitchSpeed + _carryPitch, _distanceSpeed + _carryLog);
+
     /// <summary>Whether it's still moving, or still short of its last goal.</summary>
     public bool Moving { get; private set; }
 
     /// <summary>
-    /// Where it comes to rest if it slows from here as fast as its caps let it: each of the aim, the yaw, the pitch and the distance
-    /// <c>v²/2a</c> on the way it goes. A goal put here stops it without its going past and coming back, which one put where it is
+    /// Where it comes to rest if it slows from here along its landing curve (<see cref="Approach"/>): each of the aim, the yaw, the
+    /// pitch and the distance the way that curve needs for its speed, and what the carry still owes. A goal put here stops it without its going past and coming back, which one put where it is
     /// (a shot kept as it is while it moves) doesn't.
     /// </summary>
     public Shot Rest
@@ -86,15 +120,21 @@ public sealed class CappedMotion
         get
         {
             var caps = Caps;
-            var c = Current;
+            var c = Owing(Current, 1);
             var turn = caps.Turn * MathF.PI / 180;
             var speed = _aimSpeed.Length();
-            var aim = speed > 1e-6f ? c.Aim + _aimSpeed / speed * Stop(speed, caps.Aim) : c.Aim;
-            return new Shot(aim, Shot.Wrap(c.Yaw + Stop(_yawSpeed, turn)), c.Pitch + Stop(_pitchSpeed, turn),
-                MathF.Max(c.Distance * MathF.Exp(Stop(_distanceSpeed, caps.Zoom)), NearestDistance));
+            var aim = speed > 1e-6f ? c.Aim + _aimSpeed / speed * Stop(speed, caps.Aim, caps.Settle) : c.Aim;
+            return new Shot(aim, Shot.Wrap(c.Yaw + Stop(_yawSpeed, turn, caps.TurnSettle)), c.Pitch + Stop(_pitchSpeed, turn, caps.TurnSettle),
+                MathF.Max(c.Distance * MathF.Exp(Stop(_distanceSpeed, caps.Zoom, caps.ZoomSettle)), NearestDistance));
 
-            // Slowing by the cap each tick from the next: what's left of the way, a tick's half short of v²/2a.
-            static float Stop(float v, float most) => most <= 0 ? 0 : MathF.Sign(v) * MathF.Max(0, v * v / (2 * most) - MathF.Abs(v) * Tick / 2);
+            // Slowing along the landing curve (Approach) from here: the way it needs for the speed it has.
+            static float Stop(float v, float most, float settle)
+            {
+                if (most <= 0 || settle <= 0)
+                    return 0;
+                var u = MathF.Abs(v);
+                return MathF.Sign(v) * (u <= most / settle ? u / settle : u * u / (2 * most) + most / (2 * settle * settle));
+            }
         }
     }
 
@@ -116,6 +156,8 @@ public sealed class CappedMotion
         _lastGoal = null;
         _goalAimSpeed = Vector3.Zero;
         _goalYawSpeed = _goalPitchSpeed = _goalDistanceSpeed = 0;
+        (_owedAim, _carryAim) = (Vector3.Zero, Vector3.Zero);
+        _owedYaw = _carryYaw = _owedPitch = _carryPitch = _owedLog = _carryLog = 0;
         Moving = false;
     }
 
@@ -125,7 +167,10 @@ public sealed class CappedMotion
     /// </summary>
     public void Carry(Vector3 by)
     {
-        Current = Current with { Aim = Current.Aim + by };
+        if (CarryEase > 0)
+            _owedAim += by;
+        else
+            Current = Current with { Aim = Current.Aim + by };
         if (_lastGoal is { } last)
             _lastGoal = last with { Aim = last.Aim + by };
     }
@@ -136,7 +181,10 @@ public sealed class CappedMotion
     /// </summary>
     public void Turn(float by)
     {
-        Current = Current with { Yaw = Shot.Wrap(Current.Yaw + by) };
+        if (CarryEase > 0)
+            _owedYaw += by;
+        else
+            Current = Current with { Yaw = Shot.Wrap(Current.Yaw + by) };
         if (_lastGoal is { } last)
             _lastGoal = last with { Yaw = Shot.Wrap(last.Yaw + by) };
     }
@@ -148,7 +196,15 @@ public sealed class CappedMotion
     /// </summary>
     public void Follow(Shot from, Shot to)
     {
-        Current = Moved(Current);
+        if (CarryEase > 0)
+        {
+            _owedAim += to.Aim - from.Aim;
+            _owedYaw += Shot.Wrap(to.Yaw - from.Yaw);
+            _owedPitch += to.Pitch - from.Pitch;
+            _owedLog += MathF.Log(to.Distance / from.Distance);
+        }
+        else
+            Current = Moved(Current);
         if (_lastGoal is { } last)
             _lastGoal = Moved(last);
 
@@ -209,19 +265,31 @@ public sealed class CappedMotion
 
     private void Move(Shot goal, Shot? lands = null)
     {
+        // The channels go for the goal less what's still owed, which the carry goes.
+        goal = Owing(goal, -1);
+        lands = lands is { } l0 ? Owing(l0, -1) : null;
         var caps = Caps;
         var c = Current;
         var aim = c.Aim;
+        var (aimWas, yawWas, pitchWas, logWas) = (_aimSpeed, _yawSpeed, _pitchSpeed, _distanceSpeed);
         Channel(ref aim, ref _aimSpeed, goal.Aim, _goalAimSpeed, caps.Aim, caps.Settle, lands?.Aim);
         var turn = caps.Turn * MathF.PI / 180;
         var yaw = c.Yaw;
         Channel(ref yaw, ref _yawSpeed, yaw + Shot.Wrap(goal.Yaw - yaw), _goalYawSpeed, turn, caps.TurnSettle,
-            lands is { } l ? yaw + Shot.Wrap(l.Yaw - yaw) : null, TurnSpeedMost);
+            lands is { } l ? yaw + Shot.Wrap(l.Yaw - yaw) : null, TurnSpeedMost, true);
         var pitch = c.Pitch;
-        Channel(ref pitch, ref _pitchSpeed, goal.Pitch, _goalPitchSpeed, turn, caps.TurnSettle, lands?.Pitch, PitchSpeedMost);
+        Channel(ref pitch, ref _pitchSpeed, goal.Pitch, _goalPitchSpeed, turn, caps.TurnSettle, lands?.Pitch, PitchSpeedMost, true);
         var log = MathF.Log(MathF.Max(c.Distance, 1e-3f));
         Channel(ref log, ref _distanceSpeed, MathF.Log(MathF.Max(goal.Distance, 1e-3f)), _goalDistanceSpeed, caps.Zoom, caps.ZoomSettle,
             lands is { } to ? MathF.Log(MathF.Max(to.Distance, 1e-3f)) : null);
+        // And the carry pays what's owed out of the same budget: what the channel's speed changed by this tick, and the speed it has, the
+        // carry's can't, so the view's acceleration and its top turn and pitch hold on the sum (the user's 9833 and the walk's 38°/s).
+        if (CarryEase > 0 || _owedAim != Vector3.Zero || _owedYaw != 0 || _owedPitch != 0 || _owedLog != 0)
+        {
+            var (byAim, byYaw, byPitch, byLog) = Pay((_aimSpeed - aimWas, _yawSpeed - yawWas, _pitchSpeed - pitchWas, _distanceSpeed - logWas),
+                (caps.Aim, turn, turn, caps.Zoom));
+            (aim, yaw, pitch, log) = (aim + byAim, yaw + byYaw, pitch + byPitch, log + byLog);
+        }
         var distance = MathF.Exp(log);
         if (distance < NearestDistance)
         {
@@ -230,38 +298,86 @@ public sealed class CappedMotion
         }
         Current = new Shot(aim, Shot.Wrap(yaw), pitch, distance);
         Moving = (goal.Aim - aim).Length() > 0.01f || MathF.Abs(Shot.Wrap(goal.Yaw - yaw)) > 0.002f || MathF.Abs(goal.Pitch - pitch) > 0.002f
-            || MathF.Abs(goal.Distance - distance) > 0.01f * MathF.Max(distance, 1) || _aimSpeed.Length() > 0.05f;
+            || MathF.Abs(goal.Distance - distance) > 0.01f * MathF.Max(distance, 1) || _aimSpeed.Length() > 0.05f
+            || _owedAim.Length() > 0.01f || MathF.Abs(_owedYaw) > 0.002f || _carryAim.Length() > 0.05f;
+    }
+
+    /// <summary><paramref name="s"/> moved by what's owed, times <paramref name="sign"/>.</summary>
+    private Shot Owing(Shot s, float sign) => _owedAim == Vector3.Zero && _owedYaw == 0 && _owedPitch == 0 && _owedLog == 0 ? s
+        : new(s.Aim + sign * _owedAim, Shot.Wrap(s.Yaw + sign * _owedYaw), s.Pitch + sign * _owedPitch, s.Distance * MathF.Exp(sign * _owedLog));
+
+    /// <summary>
+    /// A tick of the carry: each of its speeds drawn toward paying off what's owed as a critically damped spring, its change no more than
+    /// what the cap leaves after the channel's own change (<paramref name="taken"/>), and the yaw and pitch no faster together with the
+    /// channel's than their tops; what it goes this tick.
+    /// </summary>
+    private (Vector3 Aim, float Yaw, float Pitch, float Log) Pay((Vector3 Aim, float Yaw, float Pitch, float Log) taken,
+        (float Aim, float Yaw, float Pitch, float Log) most)
+    {
+        if (CarryEase <= 0)
+        {
+            // Switched off with some owed (the director gone), it's gone at once.
+            var all = (_owedAim, _owedYaw, _owedPitch, _owedLog);
+            (_owedAim, _carryAim) = (Vector3.Zero, Vector3.Zero);
+            _owedYaw = _carryYaw = _owedPitch = _carryPitch = _owedLog = _carryLog = 0;
+            return all;
+        }
+        var w = 1 / CarryEase;
+        // The aim's change, scaled back to what's left of the cap once the channel's is taken.
+        var change = (w * w * _owedAim - 2 * w * _carryAim) * Tick;
+        var room = most.Aim * Tick;
+        if ((taken.Aim + change).Length() > room && change.LengthSquared() > 1e-12f)
+        {
+            // The largest k in [0, 1] with |taken + k·change| ≤ room.
+            var a = change.LengthSquared();
+            var b = 2 * Vector3.Dot(taken.Aim, change);
+            var c = taken.Aim.LengthSquared() - room * room;
+            var disc = b * b - 4 * a * c;
+            change *= disc < 0 ? 0 : Math.Clamp((-b + MathF.Sqrt(disc)) / (2 * a), 0, 1);
+        }
+        _carryAim += change;
+        var aim = _carryAim * Tick;
+        _owedAim -= aim;
+        var yaw = Spring(ref _owedYaw, ref _carryYaw, taken.Yaw, most.Yaw, _yawSpeed, TurnSpeedMost);
+        var pitch = Spring(ref _owedPitch, ref _carryPitch, taken.Pitch, most.Pitch, _pitchSpeed, PitchSpeedMost);
+        var log = Spring(ref _owedLog, ref _carryLog, taken.Log, most.Log, _distanceSpeed, float.PositiveInfinity);
+        return (aim, yaw, pitch, log);
+
+        float Spring(ref float owed, ref float speed, float used, float cap, float channel, float top)
+        {
+            var dv = (w * w * owed - 2 * w * speed) * Tick;
+            var left = cap * Tick;
+            speed += Math.Clamp(dv, MathF.Min(0, -left - used), MathF.Max(0, left - used));
+            if (!float.IsPositiveInfinity(top))
+                speed = Math.Clamp(speed, MathF.Min(0, -top - channel), MathF.Max(0, top - channel));
+            owed -= speed * Tick;
+            return speed * Tick;
+        }
     }
 
     private static void Channel(ref float x, ref float v, float goal, float goalSpeed, float most, float settle, float? lands = null,
-        float top = float.PositiveInfinity)
+        float top = float.PositiveInfinity, bool outright = false)
     {
         var e = goal - x;
-        var want = goalSpeed + MathF.Sign(e) * MathF.Min(MathF.Min(MathF.Sqrt(2 * most * MathF.Abs(e)), settle * MathF.Abs(e)), top);
-        // Toward where the goal lands, no faster than stops there, or than the goal itself has room to: a camera a little ahead of its
+        var want = goalSpeed + MathF.Sign(e) * MathF.Min(Approach(MathF.Abs(e), most, settle), top);
+        // Toward where the goal lands, no faster than lands there, or than the goal itself has room to: a camera a little ahead of its
         // goal isn't braked on the landing ahead of the goal's own slowing onto it.
         if (lands is { } rest && want * (rest - x) > 0)
             want = MathF.Sign(want) * MathF.Min(MathF.Abs(want), Stops(MathF.Max(MathF.Abs(rest - x), MathF.Abs(rest - goal)), most));
-        v += Math.Clamp(want - v, -most * Tick, most * Tick);
+        v += Math.Clamp((want - v) * Gain * settle * Tick, -most * Tick, most * Tick);
+        // The top speed holds outright, whatever the goal's own speed (a glide's pitch carried the view to 24°/s, a glide's turn the walk's
+        // past 38°/s to 53).
+        if (outright)
+            v = Math.Clamp(v, -top, top);
         x += v * Tick;
-    }
-
-    /// <summary>
-    /// The fastest from which slowing by <paramref name="most"/> a second squared, a tick at a time, still stops within
-    /// <paramref name="room"/>.
-    /// </summary>
-    private static float Stops(float room, float most)
-    {
-        var step = most * Tick;
-        return step <= 0 ? 0 : step * (MathF.Sqrt(0.25f + 2 * room / (step * Tick)) - 0.5f);
     }
 
     private static void Channel(ref Vector3 x, ref Vector3 v, Vector3 goal, Vector3 goalSpeed, float most, float settle, Vector3? lands = null)
     {
         var e = goal - x;
         var length = e.Length();
-        var want = goalSpeed + (length > 1e-6f ? e / length * MathF.Min(MathF.Sqrt(2 * most * length), settle * length) : Vector3.Zero);
-        // Toward where the goal lands, no faster than stops there, or than the goal itself has room to: only its speed that way is held
+        var want = goalSpeed + (length > 1e-6f ? e / length * Approach(length, most, settle) : Vector3.Zero);
+        // Toward where the goal lands, no faster than lands there, or than the goal itself has room to: only its speed that way is held
         // back.
         if (lands is { } rest && (rest - x).Length() is > 1e-6f and var room)
         {
@@ -271,11 +387,44 @@ public sealed class CappedMotion
             if (along > fastest)
                 want -= way * (along - fastest);
         }
-        var change = want - v;
+        var change = (want - v) * Gain * settle * Tick;
         var size = change.Length();
         if (size > most * Tick)
             change *= most * Tick / size;
         v += change;
         x += v * Tick;
+    }
+
+    /// <summary>
+    /// The fastest from which slowing by <paramref name="most"/> a second squared, a tick at a time, still stops within
+    /// <paramref name="room"/>: what a camera riding a glide goes toward where the glide lands no faster than. Not the landing curve: the
+    /// glide's own easing lands it, and held to the curve's slow last part the camera trailed a standing character's glide.
+    /// </summary>
+    private static float Stops(float room, float most)
+    {
+        var step = most * Tick;
+        return step <= 0 ? 0 : step * (MathF.Sqrt(0.25f + 2 * room / (step * Tick)) - 0.5f);
+    }
+
+    /// <summary>
+    /// How quickly the velocity is matched to the speed wanted, times the settle: four times critically damps the landing's last part
+    /// (<c>e'' + 4s·e' + 4s²·e = 0</c>), so it doesn't go past its goal, and an acceleration turns over in about a tenth of a second
+    /// rather than a tick.
+    /// </summary>
+    private const float Gain = 4;
+
+    /// <summary>
+    /// The speed toward a goal <paramref name="e"/> away: <c>settle·e</c> within <c>a/settle²</c>, and past that
+    /// <c>√(2a(e − a/(2·settle²)))</c>, the curve braking at the cap <paramref name="most"/> that meets it there with the same speed and
+    /// deceleration. So the deceleration along it is the cap on the way in and falls to none through the last part, and following it
+    /// never asks more than the cap: the old <c>min(√(2ae), settle·e)</c> crossed at twice the cap, which the camera couldn't follow, so it
+    /// braked at the cap to a tiny error and let go in a tick (the user's 10629, Nov 23).
+    /// </summary>
+    public static float Approach(float e, float most, float settle)
+    {
+        if (most <= 0 || settle <= 0)
+            return 0;
+        var inner = most / (settle * settle);
+        return e <= inner ? settle * e : MathF.Sqrt(2 * most * (e - inner / 2));
     }
 }

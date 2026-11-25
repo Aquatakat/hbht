@@ -106,7 +106,7 @@ public sealed class EnhancedCamera
     private bool _tracking;
 
     /// <summary>A pan under way, into an aim, about one or back from one: the state it's for, the shot it left, and its ticks done and in all.</summary>
-    private (CombatState State, Shot From, int Done, int Ticks)? _pan;
+    private (CombatState State, Shot From, int Done, int Ticks, (Vector3 Aim, float Yaw, float Pitch, float Distance) Speed)? _pan;
 
     /// <summary>The shot an aim at a blow keeps, and the body under the cursor it was found for (<see cref="BlowAim"/>).</summary>
     private (Combatant Cursor, Shot Shot)? _blowAim;
@@ -673,6 +673,9 @@ public sealed class EnhancedCamera
         // The director's shots are trailed, so a goal that stops isn't overshot; the player's hand is the original's shot itself (below).
         _motion.MostFollowed = (0, 0);
         _motion.NearestDistance = MathF.Min(t.NearestDistance, goal.Distance);
+        // Under Start Early's director what the shot's carried by (the walker, the turn with them, an AI's walk's shot) eases in and out,
+        // so the view neither kicks as a body sets off nor stops dead as it stops (the user's 3757 and 4826, Nov 23).
+        _motion.CarryEase = Watch is not null && !Released ? t.CarryEase : 0;
         // In the player's turn, and in an action whose body walks, the shot moves with the walker, as a third person's camera does: only
         // the change of framing is capped, so the view never trails one who runs, and stops as they stop. It's carried by the point that
         // follows them, so their stride doesn't jolt it.
@@ -724,13 +727,21 @@ public sealed class EnhancedCamera
             _pan = null;
         if (_pan is null && !Released && !_cutNow && !Holding
             && (aimingNow && (wasAiming ? cut : travel > 1 || turn > Rad(10) || tilt > Rad(10)) || wasAiming && entering && cut))
-            _pan = (_scene.State, now, 0, Math.Clamp((int)MathF.Round(t.PanTicks + travel * t.PanTicksPerUnit), t.PanTicks, Math.Max(t.PanTicks, t.PanMostTicks)));
+            _pan = (_scene.State, now, 0, Math.Clamp((int)MathF.Round(t.PanTicks + travel * t.PanTicksPerUnit), t.PanTicks, Math.Max(t.PanTicks, t.PanMostTicks)),
+                _motion.Velocity);
         Quick |= _pan is not null;
         if (_pan is { } pan)
         {
             var done = pan.Done + 1;
             var s = (float)done / pan.Ticks;
-            _motion.Cut(Blend(pan.From, goal, s * s * (3 - 2 * s)));
+            // Eased in and out to its acceleration (smootherstep), setting off at the speed the camera had (the quintic's start tangent,
+            // gone by its end), and moved with the speed it gives, so a pan neither drops the speed it began with (4975: a walk's carry, 3.6
+            // units a second to none) nor, where it ends or gives way, the speed it has (6634: the eye at 61 units a second to none).
+            var panned = Blend(pan.From, goal, s * s * s * (s * (6 * s - 15) + 10));
+            var lead = s * (1 + s * s * (-6 + s * (8 - 3 * s))) * pan.Ticks / 60f;
+            var v0 = pan.Speed;
+            _motion.PanTo(new Shot(panned.Aim + v0.Aim * lead, Shot.Wrap(panned.Yaw + v0.Yaw * lead), panned.Pitch + v0.Pitch * lead,
+                panned.Distance * MathF.Exp(v0.Distance * lead)));
             _pan = done >= pan.Ticks ? null : pan with { Done = done };
         }
         else if (cut)
@@ -1232,7 +1243,9 @@ public sealed class EnhancedCamera
         // Held where the camera comes to rest, if that holds them, so it stops as soon as it can rather than gliding on; the glide begins
         // again from the camera as it is.
         // Standing as the turn began, it's the turn's opening shot that's held, which the camera is already on its way to.
-        var rest = _motion is { } m && _opening is null && _ahead is null && Headed(m) is var r
+        // Not while a new framing is still being swung onto: held where the camera comes to rest then, the goal stepped back from the swing
+        // to a camera still easing after it (1.1° of pitch in a tick, going round a pack), so it's held where the swing has it.
+        var rest = _motion is { } m && _opening is null && _ahead is null && _swing is null && Headed(m) is var r
             && Vector3.Distance(r.Eye, me) <= Vector3.Distance(found.Eye, me) + 1 ? r : found;
         _stood = _stood with { Shot = Holds(rest) ? rest : found };
         _standHeldOf = _stood.Shot!.Value is var kept ? _subjects.Take(2).Select(s => ShotFraming.Holds(kept, s with { Radius = 0 }, lens)).ToArray() : [];

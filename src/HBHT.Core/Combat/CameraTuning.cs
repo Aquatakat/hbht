@@ -87,6 +87,12 @@ public sealed record CameraTuning
     public float TurnSmoothing { get; init; } = 0.12f;
 
     /// <summary>
+    /// Under Start Early's director, how long what the shot's carried by (a walker, the turn with them, an AI's walk's shot) takes to
+    /// be gone, seconds (<see cref="CappedMotion.CarryEase"/>): it eases in and out rather than starting and stopping with the body.
+    /// </summary>
+    public float CarryEase { get; init; } = 0.07f;
+
+    /// <summary>
     /// How slowly the shot over the shoulder comes in to stand nearer, seconds: the time over which what's left of the way in falls by e. It
     /// draws back at once to hold what it must, so the view doesn't pump in and out as the bodies shift about.
     /// </summary>

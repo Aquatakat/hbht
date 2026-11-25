@@ -502,6 +502,71 @@ public sealed class EnhancedCameraTests
     }
 
     [Fact]
+    public void AFlightsBrakeEasesOutAsItLands()
+    {
+        // The watch's flight of 11 units under the travel's cap (the user's 10629: the brake held at the cap to half a unit a second and
+        // let go in a tick). On the way in the brake comes off a little at a time, never more than a fifth of the cap in a tick, and the
+        // deceleration never passes the cap.
+        var t = T;
+        var caps = t.Caps with { Aim = t.TravelAcceleration, Settle = t.Settle * MathF.Sqrt(t.TravelAcceleration / t.AimAcceleration) };
+        var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.3f, 8), caps) { MostFollowed = (0, 0) };
+        var goal = new Shot(new Vector3(11, 0, 0), 0, 0.3f, 8);
+        var (speed, acc, top, step, decel, over) = (0f, 0f, 0f, 0f, 0f, 0f);
+        var ticks = 0;
+        for (; ticks < 600 && (motion.Moving || ticks == 0); ticks++)
+        {
+            motion.Step(goal);
+            var v = motion.AimSpeed.X;
+            var a = (v - speed) * 60;
+            top = MathF.Max(top, v);
+            // Arriving: once it's slowed under half its top speed.
+            if (v < 0.5f * top)
+                step = MathF.Max(step, MathF.Abs(a - acc));
+            decel = MathF.Max(decel, -a);
+            over = MathF.Max(over, motion.Current.Aim.X - goal.Aim.X);
+            (speed, acc) = (v, a);
+        }
+        TestContext.Current.TestOutputHelper?.WriteLine($"{ticks} ticks, {top:F1} at the most, braking at {decel:F1} at the most, the brake's largest step on arrival {step:F2}");
+        Assert.True(step <= 0.2f * caps.Aim, $"the brake let go by {step} in a tick");
+        Assert.True(decel <= caps.Aim * 1.001f, $"braked at {decel}");
+        Assert.True(over < 0.01f, $"past by {over}");
+        // 2√(11/20) is 89 ticks; the landing's tail takes some more, not much.
+        Assert.InRange(ticks, 89, 170);
+    }
+
+    [Fact]
+    public void ACarriedTurnThatStopsMidSwingIsBrakedNotDropped()
+    {
+        // The user's 3757 and 4826: Abrecan walking round his target turned the view at 36.5°/s, and as he stood it stopped in a tick. The
+        // turn carried, eased, slows over a few ticks, each no more than the turn's cap, and the view still ends on the goal.
+        var t = T;
+        var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.3f, 10), t.Caps) { MostFollowed = (0, 0), CarryEase = t.CarryEase };
+        var goal = motion.Current;
+        var turn = ShotFinder.Rad(36.5f) / 60;
+        var (rate, most, yaw) = (0f, 0f, 0f);
+        for (var tick = 0; tick < 240; tick++)
+        {
+            if (tick < 120)
+            {
+                goal = goal with { Yaw = Shot.Wrap(goal.Yaw + turn) };
+                motion.Turn(turn);
+            }
+            motion.Step(goal);
+            var r = Shot.Wrap(motion.Current.Yaw - yaw) * 60;
+            if (tick > 0)
+                most = MathF.Max(most, MathF.Abs(r - rate) * 60);
+            (rate, yaw) = (r, motion.Current.Yaw);
+            if (tick == 119)
+                Assert.InRange(rate, turn * 60 * 0.95f, turn * 60 * 1.05f);
+            if (tick == 121)
+                Assert.True(rate > 0.8f * turn * 60, $"{rate * 180 / MathF.PI:F1}°/s a tick after he stood");
+        }
+        TestContext.Current.TestOutputHelper?.WriteLine($"its turn changed by {most * 180 / MathF.PI:F0}°/s² at the most");
+        Assert.True(most <= t.TurnAcceleration * MathF.PI / 180 * 1.05f, $"{most * 180 / MathF.PI}°/s²");
+        Assert.True(MathF.Abs(Shot.Wrap(motion.Current.Yaw - goal.Yaw)) < 0.002f);
+    }
+
+    [Fact]
     public void AGoalThatWalksIsFollowedAtItsOwnSpeed()
     {
         var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.5f, 8), T.Caps);

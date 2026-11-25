@@ -686,6 +686,50 @@ public sealed class EnhancedCameraBattleTests(Na10Import fixture)
     }
 
     [Fact]
+    public void AnAimsPanNeitherDropsTheSpeedItBeganWithNorTheSpeedItEndsWith()
+    {
+        // The user's fight of Nov 23: a pan that gave way left the camera with none of its speed (6634: the eye at 61 units a second to
+        // none), and one setting off from a walk's carry dropped that (3.6 units a second to none). Across a pan's start and its end, the
+        // aim's and the yaw's speed lose no more than half of themselves in a tick.
+        var (pans, worst) = (0, "");
+        var (panning, ended, cuts, worstRatio) = (false, false, 0, 0f);
+        Shot? last = null;
+        var (aimSpeed, yawSpeed) = (0f, 0f);
+        Play(host => Plain(Set, host), CameraStyle.Enhanced,
+            "Sholeh=spell:Dispel Naming/wait:60/accept;Rheda=spell:Weakness/wait:60/accept/accept;*=accept/wait:40/accept", run =>
+            {
+                var e = run.Battle.CombatCamera.Enhanced!;
+                if (e.Motion is not { } m)
+                    return;
+                var shot = m.Current;
+                if (last is { } was && e.Cuts == cuts && !e.Released)
+                {
+                    var (a, y) = (Vector3.Distance(shot.Aim, was.Aim) * 60, Shot.Wrap(shot.Yaw - was.Yaw) * 60 * 180 / MathF.PI);
+                    // A pan's first tick against the tick before, and the tick after its last against its last.
+                    var setOff = e.Panning && !panning;
+                    if (setOff || ended)
+                    {
+                        pans += setOff ? 1 : 0;
+                        // The share of the speed lost in the tick, of a speed worth losing (a unit a second, 10°/s).
+                        var ratio = MathF.Max(aimSpeed >= 1 ? (aimSpeed - a) / aimSpeed : 0, MathF.Abs(yawSpeed) >= 10 ? (MathF.Abs(yawSpeed) - MathF.Abs(y) * (y * yawSpeed > 0 ? 1 : -1)) / MathF.Abs(yawSpeed) : 0);
+                        if (ratio > worstRatio)
+                            (worstRatio, worst) = (ratio, $"{(setOff ? "setting off" : "ending")} in {run.Battle.State}: aim {aimSpeed:F1} to {a:F1}, yaw {yawSpeed:F1} to {y:F1}");
+                    }
+                    (aimSpeed, yawSpeed) = (a, y);
+                }
+                else
+                {
+                    (aimSpeed, yawSpeed) = (0, 0);
+                }
+                ended = panning && !e.Panning;
+                (last, panning, cuts) = (shot, e.Panning, e.Cuts);
+            });
+        TestContext.Current.TestOutputHelper?.WriteLine($"{pans} pans, the most of a speed lost across a pan's ends {worstRatio:F2}: {worst}");
+        Assert.True(pans >= 4, $"{pans} pans");
+        Assert.True(worstRatio <= 0.5f, worst);
+    }
+
+    [Fact]
     public void AnAimAtABlowKeepsTheShotThatAlreadyHoldsBoth()
     {
         // Each member walks at the enemy, stands, then aims a blow. Where the shot the turn was settling on holds the attacker and the
