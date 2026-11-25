@@ -787,6 +787,109 @@ public sealed class EnhancedCameraBattleTests(Na10Import fixture)
     }
 
     [Fact]
+    public void ABlowsAimClosesInNoFurtherAsTheTargetChangesBackAndForth()
+    {
+        // Each member, two rats set down at either side ahead of them as their turn opens, aims a blow and steps the cursor between the
+        // two back and forth eight times, 30 ticks apart. Where the aim keeps the shot it was entered with, every lean is made from that
+        // one base, so the goal's distance stays within 2% of what the first target gave (it had closed 8% more on every change, 6.00 to
+        // 3.40: the user's note 9192, Nov 23), and going back to the first target returns its first shot (note 9580).
+        var aims = new List<List<(Combatant Cursor, string Kind, Shot Goal)>>();
+        Combatant? aiming = null, placed = null;
+        var (inAim, entered) = (0, "");
+        Play(host => Plain(Set, host), CameraStyle.Enhanced, "*=wait:20/accept/wait:300/accept", run =>
+        {
+            var battle = run.Battle;
+            var e = battle.CombatCamera.Enhanced!;
+            if (battle.State == CombatState.Turn && battle.Current is { Controlled: false } turn && placed != turn)
+            {
+                placed = turn;
+                var rats = battle.Slots.OfType<Combatant>().Where(c => c.Hostile && !c.Gone && !c.Freed && !c.Sheet.IsDead)
+                    .OrderBy(c => System.Numerics.Vector2.Distance(c.Cell, turn.Cell)).Take(2).ToList();
+                var ahead = battle.Origin + new System.Numerics.Vector3(turn.Cell.X, 0, turn.Cell.Y) - e.Goal.Eye;
+                var fwd = System.Numerics.Vector2.Normalize(new System.Numerics.Vector2(ahead.X, ahead.Z));
+                var side = new System.Numerics.Vector2(-fwd.Y, fwd.X);
+                for (var i = 0; i < rats.Count; i++)
+                {
+                    var rat = rats[i];
+                    var cell = turn.Cell + fwd * 1.6f + side * (i == 0 ? 1.2f : -1.2f);
+                    rat.Cell = cell;
+                    rat.Body.Field = null;
+                    var at = battle.Origin + new System.Numerics.Vector3(cell.X + rat.Body.ScaledRadius, rat.Body.Sphere.Position.Y + 2, cell.Y + rat.Body.ScaledRadius);
+                    rat.Body.Sphere.Position = Body.SetDown(battle.World, at, rat.Body.Sphere.Radius, null).Position;
+                    rat.Body.Sphere.Velocity = System.Numerics.Vector3.Zero;
+                    rat.Body.Stop();
+                }
+            }
+            if (battle.State != CombatState.TargetAttack || battle.Current is not { Controlled: false } me || EnhancedCamera.IsRanged(me))
+            {
+                aiming = null;
+                return;
+            }
+            if (aiming != me)
+            {
+                (aiming, inAim, entered) = (me, 0, e.Kind);
+                aims.Add([]);
+            }
+            var aim = aims[^1];
+            if (++inAim % 30 != 29 || aim.Count > 8 || battle.CameraOwner is not { } cursor || !e.Kind.StartsWith("aiming a blow"))
+                return;
+            aim.Add((cursor, aim.Count == 0 ? entered : e.Kind, e.Goal));
+            if (aim.Count <= 8)
+                battle.StepTarget(aim.Count % 2 == 1 ? 1 : -1);
+        });
+        var kept = aims.Where(a => a.Count == 9 && a[0].Kind == "aiming a blow, the shot kept" && a.Select(x => x.Cursor).Distinct().Count() == 2).ToList();
+        foreach (var a in aims)
+            TestContext.Current.TestOutputHelper?.WriteLine($"{a.FirstOrDefault().Kind}, {a.Select(x => x.Cursor).Distinct().Count()} bodies: {string.Join(", ", a.Select(x => x.Goal.Distance.ToString("F2")))}");
+        Assert.True(kept.Count >= 1, $"{kept.Count} aims kept their shot through eight changes");
+        foreach (var a in kept)
+        {
+            Assert.All(a, x => Assert.InRange(x.Goal.Distance / a[0].Goal.Distance, 0.98f, 1.02f));
+            foreach (var x in a.Skip(1).Where(x => x.Cursor == a[0].Cursor))
+                Assert.True(System.Numerics.Vector3.Distance(x.Goal.Aim, a[0].Goal.Aim) < 1e-3f && MathF.Abs(Shot.Wrap(x.Goal.Yaw - a[0].Goal.Yaw)) < 1e-3f
+                    && MathF.Abs(x.Goal.Distance - a[0].Goal.Distance) < 1e-3f, $"{x.Goal} against {a[0].Goal}");
+        }
+    }
+
+    [Fact]
+    public void ASpellsAimHoldsTheCasterWhenSheIsOneOfItsTargets()
+    {
+        // Rheda casts Endurance on the party, herself among them: the aim holds every body chosen and the one under the cursor, her too
+        // while she's one of them, well inside the frame (it had framed Brenna alone: the user's note 7172, Nov 23).
+        var t = CameraTuning.Default;
+        const float Inside = 0.8f;
+        var lens = t.Lens with { Margin = Inside };
+        var (withHer, held, aimTicks) = (0, 0, 0);
+        var worst = "";
+        Play(host => Plain(Set, host), CameraStyle.Enhanced, "Rheda=spell:Endurance/wait:30/accept/wait:120/accept/wait:120/accept;*=accept/accept", run =>
+        {
+            var battle = run.Battle;
+            var e = battle.CombatCamera.Enhanced!;
+            if (battle.State != CombatState.TargetSpell || battle.Current is not { } caster || !e.Kind.StartsWith("aiming a spell"))
+            {
+                aimTicks = 0;
+                return;
+            }
+            // The aim's goal, from its second tick.
+            if (++aimTicks < 2)
+                return;
+            var affected = battle.TargetsB.SelectedSlots.Select(s => battle.Slots[s]).OfType<Combatant>().ToList();
+            if (battle.CameraOwner is { } o && !affected.Contains(o))
+                affected.Add(o);
+            if (!affected.Contains(caster) || affected.Count < 2)
+                return;
+            withHer++;
+            var off = affected.Where(c => !ShotFraming.Holds(e.Goal, new ShotSubject(c.Body.Sphere.Position, 0), lens)).Select(c => c.Sheet.Name).ToList();
+            if (off.Count == 0)
+                held++;
+            else
+                worst = $"{string.Join(", ", off)} outside {Inside} of the frame ({e.Kind})";
+        });
+        TestContext.Current.TestOutputHelper?.WriteLine($"{withHer} ticks with the caster among the targets, {held} holding them all");
+        Assert.True(withHer >= 20, $"{withHer} ticks");
+        Assert.True(held == withHer, worst);
+    }
+
+    [Fact]
     public void ASpellAtAnAllyIsShownLandingOnThemHoweverNear()
     {
         // Rheda casts Endurance on the party: each who isn't her is shown from the loosing over her shoulder, then the effect on them.

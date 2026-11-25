@@ -111,6 +111,15 @@ public sealed class EnhancedCamera
     /// <summary>The shot an aim at a blow keeps, and the body under the cursor it was found for (<see cref="BlowAim"/>).</summary>
     private (Combatant Cursor, Shot Shot)? _blowAim;
 
+    /// <summary>
+    /// A blow aim's base: the shot it was entered with (or found afresh), before any lean; every lean is made from it, so a target change
+    /// re-leans from it rather than from the last lean (<see cref="BlowAim"/>).
+    /// </summary>
+    private (Shot Shot, bool Lean)? _blowBase;
+
+    /// <summary>The shot each body under the cursor has had through this blow aim, so going back to one returns its shot.</summary>
+    private readonly Dictionary<Combatant, Shot> _blowShots = [];
+
     /// <summary>The kept blow aim's lean toward the body under the cursor: from, to, and the ticks of it done.</summary>
     private (Shot From, Shot To, int Done)? _blowLean;
 
@@ -460,7 +469,7 @@ public sealed class EnhancedCamera
         _hiddenFor = 0;
         _lastTurn = 0;
         _framingTo = null;
-        (_blowAim, _blowLean) = (null, null);
+        ForgetBlowAim();
         _shoulderDistance = null;
         _glided = false;
         _letGo = 0;
@@ -1095,7 +1104,7 @@ public sealed class EnhancedCamera
         if (_scene.State != CombatState.TargetSpell)
             _spellAim = null;
         if (_scene.State != CombatState.TargetAttack)
-            (_blowAim, _blowLean) = (null, null);
+            ForgetBlowAim();
         if (acting)
             return ActionShot(current, originalShot);
         var t = Tuning;
@@ -2346,32 +2355,60 @@ public sealed class EnhancedCamera
             Kind = "aiming a blow, the shot held";
             return _blowLean is { } leaning ? Lean(leaning) : held.Shot;
         }
-        // The shot the turn was settling on, else the one shown.
         var finder = _finder!;
-        foreach (var kept in (Shot?[])[_motion is null ? null : Goal, _motion?.Current])
+        bool Fits(Shot k) => _subjects.All(s => ShotFraming.Holds(k, s with { Radius = 0 }, t.Lens) && !finder.Sight.Hidden(k.Eye, s));
+        // Where a lean had got to, else the shot held, so the cursor moving leans across from what's shown.
+        Shot? from = _blowLean is { } was ? Lean(was) : _blowAim?.Shot;
+        Shot LeanTo(Shot to, string kind)
         {
-            if (kept is { } k && _subjects.All(s => ShotFraming.Holds(k, s with { Radius = 0 }, t.Lens) && !finder.Sight.Hidden(k.Eye, s)))
+            _blowAim = (cursor, to);
+            _blowShots[cursor] = to;
+            _blowLean = (from ?? to, to, 0);
+            Kind = kind;
+            return Lean(_blowLean.Value);
+        }
+        // A body already aimed at through this aim: the same shot again (the user's note 9580, Nov 23: back out again).
+        if (_blowShots.TryGetValue(cursor, out var again) && Fits(again))
+            return LeanTo(again, "aiming a blow, the shot again");
+        // The aim's base, leaned from afresh toward this body: always from the base, never from the last lean, which had closed the shot
+        // 8% more on every target change, 6.00 to 3.40 over seven (the user's note 9192, Nov 23).
+        if (_blowBase is { } b && Fits(b.Shot))
+            return LeanTo(b.Lean ? Leaned(b.Shot, current, cursor) : b.Shot, "aiming a blow, the shot kept");
+        if (_blowBase is null)
+        {
+            // Entering the aim: the shot the turn was settling on, else the one shown, is its base.
+            foreach (var kept in (Shot?[])[_motion is null ? null : Goal, _motion?.Current])
             {
-                // Kept, the same angle, with a small eased lean toward the body under the cursor as an acknowledgement: entering the
-                // aim had moved nothing on 11 of 16 blows, which felt weird (the user's note 8717, Nov 22). From where a lean to another
-                // body had got to, so the cursor moving leans across.
-                var from = _blowLean is { } was ? Lean(was) : k;
-                _blowAim = (cursor, k);
-                _blowLean = (from, Leaned(k, current, cursor), 0);
-                Kind = "aiming a blow, the shot kept";
-                return Lean(_blowLean.Value);
+                if (kept is { } k && Fits(k))
+                {
+                    // Kept, the same angle, with a small eased lean toward the body under the cursor as an acknowledgement: entering the
+                    // aim had moved nothing on 11 of 16 blows, which felt weird (the user's note 8717, Nov 22).
+                    _blowBase = (k, true);
+                    from ??= k;
+                    return LeanTo(Leaned(k, current, cursor), "aiming a blow, the shot kept");
+                }
             }
         }
+        // The base can't hold the attacker and this body: a new one, over the attacker's shoulder at it, framed for the pair already and
+        // so not leaned, found once.
         var (me, there) = (_scene.Centre(current), _scene.Centre(cursor));
         _pairs.Clear();
         AddPair(current, cursor);
         var behind = Look(me, there);
         var shot = finder.Best(_subjects, _from, behind, _pairs, Lead(me, there), t.ShoulderDistance, t.ShoulderYaws)?.Shot
             ?? finder.Framed(_subjects, behind, Rad(t.PreferredPitch), t.ShoulderDistance, Lead(me, there));
+        _blowBase = (shot, false);
         _blowAim = (cursor, shot);
+        _blowShots[cursor] = shot;
         _blowLean = null;
         Kind = "aiming a blow, over the shoulder";
         return shot;
+    }
+
+    private void ForgetBlowAim()
+    {
+        (_blowAim, _blowLean, _blowBase) = (null, null, null);
+        _blowShots.Clear();
     }
 
     /// <summary>
@@ -2446,11 +2483,17 @@ public sealed class EnhancedCamera
         var t = Tuning;
         NewSubjects();
         _acted.Clear();
+        // Every body the spell will affect as chosen so far and the one under the cursor, the caster among them where she is one of them
+        // (an Endurance on herself and Brenna had framed Brenna alone: the user's note 7172, Nov 23), and not otherwise.
+        void Affected(Combatant? c)
+        {
+            if (c is not null && !_scene.Freed(c) && !_acted.Contains(c))
+                _acted.Add(c);
+        }
         foreach (var c in _scene.Facts.ChosenB)
-            Acted(c);
+            Affected(c);
+        Affected(Owner());
         var cursor = Owner() is { } o && o != caster ? o : null;
-        if (cursor is not null && !_acted.Contains(cursor))
-            _acted.Add(cursor);
         var me = _scene.Centre(caster);
         var middle = me;
         if (_acted.Count == 0)
@@ -2479,7 +2522,7 @@ public sealed class EnhancedCamera
             way = -(_motion?.Current.LookXZ ?? Vector2.UnitY);
         var edge = reach.Centre + Vector2.Normalize(way) * reach.Radius;
         var ring = new ShotSubject(Ground(edge, caster) + new Vector3(0, 0.5f, 0), 0, t.ReachWeight);
-        var behind = _acted.Count > 0 ? Look(me, middle) : _from;
+        var behind = Flat(middle - me) > 0.25f ? Look(me, middle) : _from;
         _frameBy = (null, null);
         // The reach is shown only where it doesn't draw the shot far back from the targets: a wide spell's ring is far beyond them.
         var pitch = Rad(t.PreferredPitch);
