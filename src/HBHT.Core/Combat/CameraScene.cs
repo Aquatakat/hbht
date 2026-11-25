@@ -144,6 +144,10 @@ public readonly record struct SceneBody(Combatant Who, Vector3 Centre, float Rad
 /// </summary>
 public sealed record SceneFacts
 {
+    /// <summary>Whether <paramref name="battle"/>'s outcome is decided: won, lost, or leaving.</summary>
+    public static bool Decided(Battle battle) => battle.State is CombatState.Victory or CombatState.Defeat or CombatState.DefeatWait
+        || battle.Over;
+
     /// <summary>A tick with nothing to say: no turn, no target.</summary>
     public static SceneFacts None { get; } = new();
 
@@ -173,6 +177,12 @@ public sealed record SceneFacts
 
     /// <summary>Whom the current combatant's AI means to act on, or null.</summary>
     public Combatant? AiTarget { get; init; }
+
+    /// <summary>
+    /// Whether the battle is over as drawn: its outcome decided (state 12, 13, 28 or leaving), and under Start Early nothing drawing but
+    /// its last action (set by <see cref="BattleDirector"/>). Not a lull with no one left on one side and reserves still to come.
+    /// </summary>
+    public bool Over { get; init; }
 
     /// <summary>Whether the current combatant flees.</summary>
     public bool Fleeing { get; init; }
@@ -264,6 +274,7 @@ public sealed record SceneFacts
             ChosenB = chosen,
             AiTarget = current?.Ai is { } ai ? Slot(ai.Target) : null,
             Fleeing = current?.Fleeing ?? false,
+            Over = Decided(battle),
             Ranged = current is not null && EnhancedCamera.IsRanged(current),
             Flask = current?.Action == CombatAction.Flask,
             SpellTargets = spellTargets,

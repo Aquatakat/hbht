@@ -202,7 +202,11 @@ public sealed class BattleDirector
             }
         }
         var tick = lead is null ? frame.Tick : Math.Clamp(lead.TickAt(d), Math.Max(lead.First, actions.Kept), actions.Last);
-        var facts = actions[tick].Facts ?? SceneFacts.None;
+        // Over as drawn: the battle run ahead has its outcome, and the action drawing is its last (or none is).
+        var facts = (actions[tick].Facts ?? SceneFacts.None) with
+        {
+            Over = SceneFacts.Decided(_battle) && (lead is null || actions.Actions.Count == 0 || ReferenceEquals(lead, actions.Actions[^1])),
+        };
         _scene.Begin(_battle.World, CameraScene.FieldOf(_battle), _battle.Origin, facts);
         foreach (var b in frame.Bodies)
             _scene.Add(new SceneBody(b.Combatant, b.Centre, b.Combatant.Body.ScaledRadius, b.Heading, b.Standing));
@@ -437,7 +441,14 @@ public sealed class BattleDirector
                 // on to fight, an enemy closing on the party). Else it's held only where that's cheap.
                 var ends = composer.EpisodeEnd(c);
                 var stops = ends ?? b.Centre;
-                var on = frame.Bodies.Where(o => o.Combatant.Hostile != c.Hostile && o.Alpha > 0
+                // Whom it walks for: its own action's target where it has one, as the camera's shot of an AI's walk holds it (the
+                // bandits' fight, 2945: a walkers' stop at Brenna, nearest where the walk ended, while the walk was at Sholeh); else
+                // the nearest of the other side to where its walk ends.
+                var aimed = WalkTarget(composer, c, d);
+                var on = aimed is not null && frame.Bodies.Any(o => o.Combatant == aimed && o.Alpha > 0 && (o.Standing & (BodyState.Freed | BodyState.Dead)) == 0
+                        && Across(o.Centre - stops) <= t.WalkerMatters)
+                    ? aimed
+                    : frame.Bodies.Where(o => o.Combatant.Hostile != c.Hostile && o.Alpha > 0
                         && (o.Standing & (BodyState.Freed | BodyState.Dead)) == 0 && Across(o.Centre - stops) <= t.WalkerMatters)
                     .OrderBy(o => Across(o.Centre - stops)).Select(o => o.Combatant).FirstOrDefault();
                 var matters = Across(stops - w.From) >= t.WalkerWorth && on is not null;
@@ -462,6 +473,23 @@ public sealed class BattleDirector
         }
 
         static float Across(Vector3 v) => new Vector2(v.X, v.Z).Length();
+    }
+
+    /// <summary>The target of the action <paramref name="walker"/> walks in now, as its frame has it (<see cref="SceneFacts.AiTarget"/>), or null.</summary>
+    private static Combatant? WalkTarget(BattleComposer composer, Combatant walker, int d)
+    {
+        var actions = composer.Actions;
+        foreach (var a in composer.DrawingNow())
+        {
+            // An AI's walk only: its shot is the camera's, which holds whom it acts on.
+            if (a.Current != walker || !walker.Controlled)
+                continue;
+            var tick = Math.Clamp(a.TickAt(d), Math.Max(a.First, actions.Kept), actions.Last);
+            // While it walks: a body stepping in its action's other states (a stagger, a turn to face) isn't walking for anyone.
+            if (actions[tick].Facts is { AiTarget: { } target, Fleeing: false, State: CombatState.Moving })
+                return target;
+        }
+        return null;
     }
 
     /// <summary>
@@ -1160,7 +1188,14 @@ public sealed class BattleDirector
     /// <summary>Why result stops weren't kept in place, by count (the harness's).</summary>
     public Dictionary<string, int> KeepRefused { get; } = [];
 
-    private void Why(string why) => KeepRefused[why] = KeepRefused.GetValueOrDefault(why) + 1;
+    private void Why(string why)
+    {
+        KeepRefused[why] = KeepRefused.GetValueOrDefault(why) + 1;
+        LastKeepRefused = why;
+    }
+
+    /// <summary>Why the last result's stop wasn't kept in place (<see cref="KeptInPlace"/>), or null where it was: for the harness.</summary>
+    public string? LastKeepRefused { get; private set; }
 
     /// <summary>Result stops kept in place (<see cref="KeptInPlace"/>) and found afresh, for the harness.</summary>
     public int StopsKept { get; private set; }
@@ -1207,6 +1242,7 @@ public sealed class BattleDirector
             return false;
         }
         StopsKept++;
+        LastKeepRefused = null;
         _stopLeadSince = -1;
         stop.Shot = kept with { Distance = distance };
         stop.Kept = true;

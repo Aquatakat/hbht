@@ -44,7 +44,8 @@ public sealed partial class StartEarlyTests
         TestContext.Current.TestOutputHelper?.WriteLine(
             $"{name}: {minutes:F1} min; goal changes {m.Changes} ({m.Changes / minutes:F1}/min), unneeded {m.Unneeded} ({m.Unneeded / minutes:F1}/min), " +
             $"cuts {m.CutCount}, unneeded cuts {m.UnneededCuts}; standing ticks {m.Standing}, at rest {m.AtRest} ({100f * m.AtRest / Math.Max(1, m.Standing):F0}%); " +
-            $"pumps {m.Pumps} ({m.Pumps / minutes:F1}/min); last second: {m.LastCuts} cuts, {m.LastTurn:F0}° turned; served yet changed {m.Served} ({m.Served / minutes:F1}/min)");
+            $"pumps {m.Pumps} ({m.Pumps / minutes:F1}/min); last second: {m.LastCuts} cuts, {m.LastTurn:F0}° turned; served yet changed {m.Served} ({m.Served / minutes:F1}/min); " +
+            $"turn openings among the changes {m.Openings}, {m.OpeningsHeld} of them held already ({m.OpeningCutsHeld} cuts)");
         foreach (var why in m.Why.OrderByDescending(p => p.Value).Take(30))
             TestContext.Current.TestOutputHelper?.WriteLine($"  unneeded: {why.Key} × {why.Value}");
         // Before the shared test (the rats, the bandits, the archers): goal changes whose subjects the shot half a second before held,
@@ -79,7 +80,7 @@ public sealed partial class StartEarlyTests
         private int _cuts, _stood;
         private Vector3? _at;
         private Shot? _was;
-        public int Served, Ticks, Changes, Unneeded, CutCount, UnneededCuts, Standing, AtRest, Pumps, LastCuts;
+        public int Openings, OpeningsHeld, OpeningCutsHeld, Served, Ticks, Changes, Unneeded, CutCount, UnneededCuts, Standing, AtRest, Pumps, LastCuts;
         public float LastTurn;
         public Dictionary<string, int> Why { get; } = [];
 
@@ -106,9 +107,18 @@ public sealed partial class StartEarlyTests
             {
                 Changes++;
                 CutCount += cut ? 1 : 0;
-                // Unneeded: half a second before, the shot shown held every subject of the new one weighing half or more.
-                if (_shown.Count >= 30 && camera.Subjects.Count > 0 && camera.Subjects.Where(s => s.Weight >= 0.5f)
-                        .All(s => ShotFraming.Holds(_shown[^30], s with { Radius = 0 }, lens)))
+                // Unneeded: half a second before, the shot shown held every subject of the new one weighing half or more. Never a turn's
+                // opening onto the character's own shot, which is needed by definition (the user's 16272, Nov 23): counted apart.
+                var opening = camera.Opened is { First: true };
+                var held = _shown.Count >= 30 && camera.Subjects.Count > 0 && camera.Subjects.Where(s => s.Weight >= 0.5f)
+                    .All(s => ShotFraming.Holds(_shown[^30], s with { Radius = 0 }, lens));
+                if (opening)
+                {
+                    Openings++;
+                    OpeningsHeld += held ? 1 : 0;
+                    OpeningCutsHeld += held && cut ? 1 : 0;
+                }
+                else if (held)
                 {
                     Unneeded++;
                     UnneededCuts += cut ? 1 : 0;

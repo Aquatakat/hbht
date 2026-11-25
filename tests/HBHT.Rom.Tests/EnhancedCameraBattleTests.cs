@@ -1194,6 +1194,36 @@ public sealed class EnhancedCameraBattleTests(Na10Import fixture)
 
     // ---------------------------------------------------------------------------------------------------------------------------
 
+    [Fact]
+    public void UnderOriginalTurnsTooATurnOpensOnItsOwnShot()
+    {
+        // As under Start Early (StartEarlyTests.EveryTurnOfThePlayersOpensOnItsOwnShotNeverAWatchingOne): the turn's first opening never
+        // keeps the shot shown, and is cut to unless its own shot is within EnterCutTurn of it.
+        var t = CameraTuning.Default;
+        var (openings, cut, eased, kept, keptFirst) = (0, 0, 0, 0, 0);
+        var cuts = 0;
+        var ds = new List<float>();
+        Play(host => Plain(Set, host), CameraStyle.Enhanced, "*=wait:60/stick:0:1:30/wait:90/accept/wait:20/accept", run =>
+        {
+            var e = run.Battle.CombatCamera.Enhanced!;
+            if (e.Opened is { } o)
+            {
+                openings++;
+                var wasCut = e.Cuts != cuts;
+                (cut, eased, kept) = (cut + (wasCut ? 1 : 0), eased + (!wasCut && !o.Kept ? 1 : 0), kept + (o.Kept ? 1 : 0));
+                keptFirst += o.First && o.Kept ? 1 : 0;
+                if (o.First)
+                    ds.Add(o.Fresh.Distance);
+                if (o.First && !wasCut)
+                    Assert.True(MathF.Abs(Shot.Wrap(o.Fresh.Yaw - o.Shown.Yaw)) <= ShotFinder.Rad(t.EnterCutTurn + 0.5f), $"glided {o}");
+            }
+            cuts = e.Cuts;
+        });
+        TestContext.Current.TestOutputHelper?.WriteLine($"{openings} openings, {cut} cut, {eased} eased, {kept} kept; first openings' distances {string.Join(" ", ds.Order().Select(d => d.ToString("F1")))}");
+        Assert.True(openings >= 5, $"{openings} openings");
+        Assert.Equal(0, keptFirst);
+    }
+
     private sealed class Run
     {
         public required Built Built { get; init; }

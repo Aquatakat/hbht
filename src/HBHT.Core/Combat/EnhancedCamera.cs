@@ -164,6 +164,15 @@ public sealed class EnhancedCamera
     /// <summary>How far the shot over the shoulder stands back, which comes in only slowly (<see cref="CameraTuning.ZoomInTime"/>).</summary>
     private float? _shoulderDistance;
 
+    /// <summary>Whether the player's turn under way hasn't yet had its opening: the first, which never keeps the shot shown.</summary>
+    private bool _openFresh;
+
+    /// <summary>
+    /// A turn of the player's opened, or come back to, this tick: the character's shot found afresh, the shot shown (where it was headed),
+    /// what that was, whether it's the turn's first opening, and whether the shot shown was kept. For the measures; null on other ticks.
+    /// </summary>
+    public TurnOpening? Opened { get; private set; }
+
     /// <summary>An AI's walk as it's shown (<see cref="WalkShot"/>), from its start.</summary>
     private Walk? _walk;
 
@@ -586,6 +595,8 @@ public sealed class EnhancedCamera
         if (intent.Swung is { } swung)
             intent.Swung = swung with { Ago = swung.Ago + 1 };
         intent.Rail.Clear();
+        var kindWas = Kind;
+        Opened = null;
         var goal = Decide(originalShot, glide, aimed);
         // A turn opening where the shot shown, or the one it's headed for, already serves the turn's: no cut and no new angle; the framing
         // over the shoulder is taken from it as it is, and the turn's own rules take it from there as the character walks.
@@ -593,7 +604,29 @@ public sealed class EnhancedCamera
         var served = false;
         var letGo = _wasHolding && !Holding;
         _wasHolding = Holding;
-        if ((entering || letGo) && !Released && _aiming is null && _motion is { } before && _subjects.Count > 0)
+        if (fresh)
+            _openFresh = true;
+        // A turn of the player's opening: the character's own shot, found afresh and cut to (the user's 16272, Nov 23: Alaron's turn opened
+        // on a watching stop from across the field, kept because it served, and widened to 13). The shot shown is kept only as a turn is
+        // come back to from a menu or an aim and it's already that shot near enough; between, it's glided to (EnterCutTurn).
+        if (entering && scene.State == CombatState.Turn && !Released && _aiming is null && _motion is { } shownAt && _subjects.Count > 0)
+        {
+            var headed = Headed(shownAt);
+            var opening = _openFresh;
+            if (!Holding)
+                _openFresh = false;
+            var freshShot = goal;
+            if (!opening && MathF.Abs(Shot.Wrap(goal.Yaw - headed.Yaw)) <= Rad(t.EnterKeepTurn)
+                && Vector3.Distance(goal.Aim, headed.Aim) <= t.EnterKeepAim
+                && MathF.Max(goal.Distance, headed.Distance) <= MathF.Min(goal.Distance, headed.Distance) * t.EnterKeepZoom)
+            {
+                served = true;
+                goal = KeepTurn(goal, headed);
+            }
+            if (!Holding)
+                Opened = new TurnOpening(freshShot, headed, kindWas, opening, served);
+        }
+        else if ((entering || letGo) && !Released && _aiming is null && _motion is { } before && _subjects.Count > 0)
         {
             var headed = Headed(before);
             // As the hold lets go of a camera still turning hard toward the shot it held, an AI's plan the other way round would send it
@@ -942,6 +975,11 @@ public sealed class EnhancedCamera
         // Blocked both ways round, it pushes in slowly instead, by proportion, so the camera still moves (WatchPush): a blocked drift at
         // rest on a stop read as the player's turn (the wolves, Nov 22).
         var push = _driftBlocked && MathF.Abs(_driftRate) < Rad(1) ? t.WatchPush / 60 : -t.WatchPush / 60;
+        // Never so far in that what it must hold leaves the frame, as the move's push in isn't: blocked both ways round on a result's
+        // stop holding four bodies across 15 units, it pushed in 12% and its target left the frame's edge (the bandits with their boss,
+        // Nov 24, Rheda struck at 1704).
+        if (push > 0 && !DriftClear(goal with { Distance = goal.Distance * (1 - MathF.Min(t.WatchPushMost, _driftPush + push)) * (1 - _movePush) }))
+            push = 0;
         _driftPush = Math.Clamp(_driftPush + push, 0, t.WatchPushMost);
         // A push in: a share of the distance a second, to WatchPushDeep, never so far in that the stop's bodies leave the frame; spent or
         // blocked, it hands over to an orbit at WatchTurn, so the camera still moves.
@@ -1069,7 +1107,12 @@ public sealed class EnhancedCamera
         // Nothing left to act (the last enemy fallen, or the battle over): the shot shown is held, the results still shown as they land.
         if (_motion is { } over && !Released && (_scene.Current is null || !Fighting()))
         {
-            Kind = "held, the battle over";
+            Kind = _scene.Facts.Over ? "held, the battle over" : "held, nothing left to act";
+            // While Start Early's director holds a shot of its own (Steady, from the tick before) for the last results, what's held is
+            // where it takes the view: let go, the view stays there rather than going back to the shot held as the battle ended (the
+            // archers' last second, 20° round and back, Nov 24).
+            if (Steady && _scene.Facts.Over)
+                _ended = Headed(over);
             _ended ??= Headed(over);
             return _ended.Value;
         }
@@ -2586,3 +2629,11 @@ public readonly record struct WatchMove(WatchMoveKind Kind, int Sign, float Rate
     };
 }
 
+
+/// <summary>A turn of the player's opening (<see cref="EnhancedCamera.Opened"/>).</summary>
+/// <param name="Fresh">The character's own shot over the shoulder, found afresh.</param>
+/// <param name="Shown">The shot shown, where it was headed.</param>
+/// <param name="ShownKind">What the shot shown was (<see cref="EnhancedCamera.Kind"/> the tick before).</param>
+/// <param name="First">The turn's first opening, rather than one come back to from a menu or an aim.</param>
+/// <param name="Kept">Whether the shot shown was kept.</param>
+public readonly record struct TurnOpening(Shot Fresh, Shot Shown, string ShownKind, bool First, bool Kept);

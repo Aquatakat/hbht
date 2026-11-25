@@ -213,14 +213,28 @@ public sealed record CameraTuning
     public float CutPitch { get; init; } = 35;
 
     /// <summary>
-    /// A player's turn whose shot the shot shown doesn't serve (<see cref="ShotFinder.Serves"/>) opens with a cut to it unless that's
-    /// nearer than this to the shot shown and turned less than <see cref="EnterCutTurn"/> degrees, where it's glided to: a move a long way
-    /// from the last turn's shot swept the eye past them.
+    /// A player's turn opens on the character's own shot over the shoulder, found afresh, cut to unless its aim is nearer than this to the
+    /// shot shown and it's turned less than <see cref="EnterCutTurn"/> degrees, where it's glided to: a cut of a few degrees reads as a
+    /// glitch, and a move a long way from the last turn's shot swept the eye past them.
     /// </summary>
     public float EnterCutDistance { get; init; } = 8;
 
     /// <inheritdoc cref="EnterCutDistance"/>
     public float EnterCutTurn { get; init; } = 30;
+
+    /// <summary>
+    /// A turn of the player's come back to (from a menu or an aim) keeps the shot shown only where it's the same character's shot over the
+    /// shoulder already: turned less than this many degrees from the one found afresh, its aim within <see cref="EnterKeepAim"/> and its
+    /// distance within the share <see cref="EnterKeepZoom"/>. A turn's first opening never keeps the shot shown: the user's 16272 (Nov 23),
+    /// Alaron's turn opened on a watching stop from across the field, kept because it served.
+    /// </summary>
+    public float EnterKeepTurn { get; init; } = 8;
+
+    /// <inheritdoc cref="EnterKeepTurn"/>
+    public float EnterKeepAim { get; init; } = 1.5f;
+
+    /// <inheritdoc cref="EnterKeepTurn"/>
+    public float EnterKeepZoom { get; init; } = 1.2f;
 
     /// <summary>How far beyond the battlefield's grid a director's shot may put its eye: the walls and cliffs round it are scenery without collision.</summary>
     public float FieldMargin { get; init; } = 1;
