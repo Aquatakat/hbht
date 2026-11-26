@@ -23,11 +23,13 @@ public sealed partial class StartEarlyTests
         })
         {
             var m = Measure(play);
-            output?.WriteLine($"{name}: far sources shown {m.FarShown} of {m.FarSources}; seen as struck {m.SeenStruck} of {m.Struck}; {m.WatchSummary}");
+            output?.WriteLine($"{name}: far sources shown {m.FarShown} of {m.FarSources}, in depth {m.DepthShots}, fallen back {m.DepthFallbacks}; seen as struck {m.SeenStruck} of {m.Struck}; stop most {m.FarStopMost:F1}; {m.WatchSummary}");
             foreach (var n in m.Notes.Where(n => n.StartsWith("far source", StringComparison.Ordinal)))
                 output?.WriteLine("  " + n);
             (far, shown) = (far + m.FarSources, shown + m.FarShown);
             Assert.True(m.SeenStruck == m.Struck, $"seen as struck {m.SeenStruck} of {m.Struck}");
+            // The near bodies set the distance: within a stop's ordinary reach.
+            Assert.True(m.FarStopMost <= t.StopFar + 0.01f, $"a far source's stop at {m.FarStopMost:F1}");
         }
         Assert.True(far >= 3, $"{far} results with a far source");
         // Before: 6 of 16 (archers 3 of 9, archers alone 3 of 7); those left mostly a camera not yet round to its stop as the arrow lands.

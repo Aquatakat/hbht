@@ -170,6 +170,9 @@ public sealed class BeatShots : IBeatFraming
     /// <summary>How many stops with a far source found no shot showing one, and fell back to the sources' side (<see cref="FindStop"/>).</summary>
     public int DepthFallbacks { get; private set; }
 
+    /// <summary>How many stops with a far source were found in depth (<see cref="FindStop"/>).</summary>
+    public int DepthShots { get; private set; }
+
     /// <summary>
     /// A watch stop's shot (docs/systems/cameras.md, "The watch"): low, side-on and near. Tried at <see cref="CameraTuning.StopPitches"/>
     /// and every <see cref="CameraTuning.StopYawStep"/> round, aimed at the middle of <paramref name="must"/>, no nearer than
@@ -182,7 +185,10 @@ public sealed class BeatShots : IBeatFraming
     /// the field is shot along its line rather than from far above; then any within <see cref="CameraTuning.BeatDistance"/>. Null if none.
     /// </summary>
     /// <param name="turning">The camera's present turn, radians a second: a turn against it costs <see cref="CameraTuning.StopAgainst"/> times more.</param>
-    public Shot? FindStop(IReadOnlyList<ShotSubject> must, float from, float fromPitch, float? seconds, SightLines? sight = null, float turning = 0)
+    /// <param name="inDepth">A result's stop: a far source is shot in depth, from the subjects' far side. Walkers' stops and the director's
+    /// own framing aren't: a body walked at past StopFar took a walkers' stop round to its far side.</param>
+    public Shot? FindStop(IReadOnlyList<ShotSubject> must, float from, float fromPitch, float? seconds, SightLines? sight = null, float turning = 0,
+        bool inDepth = false)
     {
         if (must.Count == 0)
             return null;
@@ -203,12 +209,15 @@ public sealed class BeatShots : IBeatFraming
             // can be (the user's 8111). Else as below, counted (DepthFallbacks).
             var centre = Ground2(ShotFraming.Middle(subjects));
             var depth = must.Where(s => s.Weight < 1 && Vector2.Distance(Ground2(s.At), centre) > t.StopFar).ToList();
-            if (depth.Count > 0)
+            if (inDepth && depth.Count > 0)
             {
                 var held = must.Where(s => !depth.Contains(s)).ToList();
                 var beyond = Ground2(ShotFraming.Middle(depth)) - centre;
-                if (Best(held, beyond.LengthSquared() > 1e-4f ? -Vector2.Normalize(beyond) : null, true, t.StopFar, depth) is { } inDepth)
-                    return inDepth;
+                if (Best(held, beyond.LengthSquared() > 1e-4f ? -Vector2.Normalize(beyond) : null, true, t.StopFar, depth) is { } deep)
+                {
+                    DepthShots++;
+                    return deep;
+                }
                 DepthFallbacks++;
             }
             // From the sources' side toward the subjects: the way from the subjects' middle to the sources' middle is the eye's way.

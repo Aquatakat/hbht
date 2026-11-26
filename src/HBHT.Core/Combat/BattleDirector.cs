@@ -1105,11 +1105,11 @@ public sealed class BattleDirector
                 // Where the camera already looks: the shot and the move it has, the aim easing softly to the new mark.
                 if (KeptInPlace(stop))
                     return true;
-                stop.Shot = FindStop(stop.Bodies, ticks: stop.First - d);
+                stop.Shot = FindStop(stop.Bodies, ticks: stop.First - d, inDepth: true);
                 if (stop.Shot is null && both is not null)
                 {
                     stop = Describe(feature, "result");
-                    stop.Shot = FindStop(stop.Bodies, ticks: stop.First - d);
+                    stop.Shot = FindStop(stop.Bodies, ticks: stop.First - d, inDepth: true);
                 }
                 return Keep(stop);
             }
@@ -1135,7 +1135,7 @@ public sealed class BattleDirector
                         Distance = StopDistance(same.Bodies, stop.Mark, yaw, kept.Pitch),
                     };
                     same.Shot = wide.Distance <= t.StopFar && _shots.Sees(wide, same.Bodies, f.Sight)
-                        ? wide : FindStop(same.Bodies, Camera.Motion is { Moving: true } headed ? headed.Rest.Yaw : kept.Yaw, same.First - d) ?? kept;
+                        ? wide : FindStop(same.Bodies, Camera.Motion is { Moving: true } headed ? headed.Rest.Yaw : kept.Yaw, same.First - d, inDepth: true) ?? kept;
                 }
             }
             if (same.Kept && same.Shot is { } easing)
@@ -1462,7 +1462,7 @@ public sealed class BattleDirector
     /// A stop's shot: aimed at the middle of its bodies, low, side-on and near, nearest the way the camera is headed, the turn there priced
     /// by the <paramref name="ticks"/> till its first result strikes (<see cref="BeatShots.FindStop"/>); seen past the bodies where it can be.
     /// </summary>
-    private Shot? FindStop(List<ShotSubject> bodies, float? from = null, int? ticks = null)
+    private Shot? FindStop(List<ShotSubject> bodies, float? from = null, int? ticks = null, bool inDepth = false)
     {
         if (Camera.Finder is not { } finder || bodies.Count == 0)
             return null;
@@ -1484,7 +1484,7 @@ public sealed class BattleDirector
         var seconds = ticks is { } n ? Math.Max(0, n) / 60f : (float?)null;
         var pitch = Camera.Motion?.Current.Pitch ?? ShotFinder.Rad(Tuning.StopPitch);
         var present = Camera.Motion?.Speeds.Yaw ?? 0;
-        var found = _shots.FindStop(bodies, yaw, pitch, seconds, finder.Sight, present) ?? _shots.FindStop(bodies, yaw, pitch, seconds, null, present);
+        var found = _shots.FindStop(bodies, yaw, pitch, seconds, finder.Sight, present, inDepth) ?? _shots.FindStop(bodies, yaw, pitch, seconds, null, present, inDepth);
         return found;
     }
 

@@ -696,9 +696,16 @@ public sealed class EnhancedCamera
         // Start Early's director drawing back to hold what else is happening (a result, a walker): the view widens quicker than it
         // closes in, so what it widens for isn't left at the frame's edge while it does; and it brakes as quickly as it widened, so a goal
         // that comes back while it's still drawing back isn't coasted past (the user's zoom out and back in, Nov 20).
-        if (Reframe is not null && !Released && _aiming is null
-            && (goal.Distance > _motion.Current.Distance * 1.05f || _motion.Speeds.Distance > 0 && goal.Distance < _motion.Current.Distance))
+        // The brake no quicker than stops the widening this tick: past that it's a zoom in, at the ordinary cap, not set off at the
+        // brake's (a pan with a walker taking over from B's goal of 31 zoomed in to 7.5 at three times the cap, the bandits' 10617).
+        if (Reframe is not null && !Released && _aiming is null && goal.Distance > _motion.Current.Distance * 1.05f)
             _motion.Caps = _motion.Caps with { Zoom = _motion.Caps.Zoom * t.DrawBackPace, ZoomSettle = _motion.Caps.ZoomSettle * MathF.Sqrt(t.DrawBackPace) };
+        else if (Reframe is not null && !Released && _aiming is null && _motion.Speeds.Distance > 0 && goal.Distance < _motion.Current.Distance)
+            _motion.Caps = _motion.Caps with
+            {
+                Zoom = MathF.Max(_motion.Caps.Zoom, MathF.Min(_motion.Caps.Zoom * t.DrawBackPace, _motion.Speeds.Distance * 60)),
+                ZoomSettle = _motion.Caps.ZoomSettle * MathF.Sqrt(t.DrawBackPace),
+            };
         if (TravelCap is { } flight && !Walking && _aiming is null && flight > _motion.Caps.Aim)
             _motion.Caps = _motion.Caps with { Aim = flight, Settle = _motion.Caps.Settle * MathF.Sqrt(flight / MathF.Max(_motion.Caps.Aim, 1e-3f)) };
         // Taken up only once the view turns and pitches slower than the cap could stop in a moment, and kept while the stop lasts: taken

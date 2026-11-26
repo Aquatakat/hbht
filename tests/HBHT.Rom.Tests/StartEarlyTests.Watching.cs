@@ -86,7 +86,10 @@ public sealed partial class StartEarlyTests
         public int SeenStruck, Spared;
 
         /// <summary>Result stops' strikes whose source stood past StopFar from the subject, and of those, the source in the frame and seen.</summary>
-        public int FarSources, FarShown;
+        public int FarSources, FarShown, DepthShots, DepthFallbacks;
+
+        /// <summary>The farthest a far source's result stop stood.</summary>
+        public float FarStopMost;
 
         /// <summary>
         /// In the player's turns: the fastest the pitch changed outside cuts and the player's hand, degrees a second; the shoulder shot's
@@ -154,7 +157,7 @@ public sealed partial class StartEarlyTests
         public string MoveSummary => string.Create(CultureInfo.InvariantCulture,
             $"moves {Moves.Count}: orbit + {Moves.Count(x => x.Kind == WatchMoveKind.Orbit && x.Sign > 0)}, - {Moves.Count(x => x.Kind == WatchMoveKind.Orbit && x.Sign < 0)}, " +
             $"push {Moves.Count(x => x.Kind == WatchMoveKind.Push)}, pan {Moves.Count(x => x.Kind == WatchMoveKind.Pan)}; repeats {Repeats}; peak yaw rate {PeakYawRate:F0} deg/s; " +
-            $"{ControlSummary}; {Smoothness}; stops reached late {StopsLate} of {StopsStruck}; seen as struck {SeenStruck} of {Struck}; far sources shown {FarShown} of {FarSources}; cuts spared {Spared}; short stretches {ShortStretches}; set off before a turn's cut {SetOffs}; cuts off the stop rule {CutsOff}; sequence {string.Join(", ", Moves)}");
+            $"{ControlSummary}; {Smoothness}; stops reached late {StopsLate} of {StopsStruck}; seen as struck {SeenStruck} of {Struck}; far sources shown {FarShown} of {FarSources}, stops in depth {DepthShots}, fallen back {DepthFallbacks}; cuts spared {Spared}; short stretches {ShortStretches}; set off before a turn's cut {SetOffs}; cuts off the stop rule {CutsOff}; sequence {string.Join(", ", Moves)}");
 
         /// <summary>Watching ticks above 22 degrees or past 11.5, by what framed them.</summary>
         public Dictionary<string, int> HighBy { get; } = [];
@@ -438,6 +441,7 @@ public sealed partial class StartEarlyTests
                             m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"in place yaw rate {yr:F0} at {d}: stop {stopOf.Kind} kept {stopOf.Kept} of {string.Join("/", stopOf.Names)}, goal yaw {cam.Goal.Yaw * 180 / MathF.PI:F0}, yaw {shot.Yaw * 180 / MathF.PI:F0}, move {cam.MoveShown}"));
                         m.InPlace[^1] = m.InPlace[^1] with { Peak = MathF.Max(m.InPlace[^1].Peak, yr) };
                     }
+                    (m.DepthShots, m.DepthFallbacks) = (director.Framing.DepthShots, director.Framing.DepthFallbacks);
                     if (director.Stop is { Kind: "walkers" })
                         WalkersFramed(r.Battle, director, shot, m);
                     var deg = shot.Pitch * 180 / MathF.PI;
@@ -557,6 +561,7 @@ public sealed partial class StartEarlyTests
                     if (stopOf is { Kind: "result" } && p.Source is { } far && p.Beat.Source is { } shooter && Flat(far - subject.At) > t.StopFar)
                     {
                         m.FarSources++;
+                        m.FarStopMost = MathF.Max(m.FarStopMost, stopOf.Shot?.Distance ?? 0);
                         var (fx, fy, fz) = ShotFraming.OnScreen(shot, far, lens);
                         if (fz > 0 && MathF.Abs(fx) <= 0.9f && MathF.Abs(fy) <= 0.9f && director.Camera.Finder is { } farBy
                             && !farBy.Sight.Hidden(shot.Eye, new ShotSubject(far, shooter.Body.ScaledRadius)))
@@ -988,8 +993,6 @@ public sealed partial class StartEarlyTests
         Assert.True(m.PeakYawRate <= 45, $"peak yaw rate {m.PeakYawRate:F0}: {string.Join("; ", m.Notes.Where(n => n.StartsWith("yaw rate")).TakeLast(3))}");
         // Nothing stops dead or sets off with a kick past its cap, watching or in control, outside cuts and the player's hand (the user's
         // 3757, 4826 and 10629, Nov 23: 2, 14, 6, 1 and 4 drops watching before).
-        // One kick, in the bandits' fight: at 10617 the pan with the walker (an AI's walk too long for one near shot) takes over from B's
-        // goal of 31, 44° round, and zooms in to 7.5 from rest.
-        Assert.True(m.Drops.Sum() + m.Kicks.Sum() <= 1, $"{m.Smoothness}: {string.Join("; ", m.Jolts.Take(4))}");
+        Assert.True(m.Drops.Sum() + m.Kicks.Sum() == 0, $"{m.Smoothness}: {string.Join("; ", m.Jolts.Take(4))}");
     }
 }
