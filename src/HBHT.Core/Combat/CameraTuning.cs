@@ -691,6 +691,12 @@ public sealed record CameraTuning
     public int WalkerKeep { get; init; } = 150;
 
     /// <summary>
+    /// The most degrees a goal turns from one tick to the next and still be the shot a draw-back for walkers was laid over; past it (or
+    /// its distance or aim moved by more than a quarter of its distance) it's another shot, and the draw-back is let go.
+    /// </summary>
+    public float BackSameTurn { get; init; } = 20;
+
+    /// <summary>
     /// The watch's drift (docs/systems/cameras.md, "The watch"): while the player only watches, the shot orbits its aim at this many
     /// degrees a second, so the camera is never at rest unless the player has the stick (the user's "slowly rotate around that", Nov 22).
     /// </summary>
@@ -720,6 +726,12 @@ public sealed record CameraTuning
 
     /// <inheritdoc cref="WatchPush"/>
     public float WatchPushMost { get; init; } = 0.12f;
+
+    /// <summary>
+    /// Where the drift is blocked both ways round and its push in would lose what the shot holds, the most it draws out instead, at
+    /// <see cref="WatchPush"/>'s pace, a share of its distance: a widening holds what it held, so it can go on longer than a push in.
+    /// </summary>
+    public float WatchPushOut { get; init; } = 0.4f;
 
     /// <summary>
     /// The watch's push in (<see cref="WatchMoveKind.Push"/>): a share of the distance a second, at 7.5 enough to move the eye past the

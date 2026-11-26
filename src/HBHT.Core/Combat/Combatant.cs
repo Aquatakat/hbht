@@ -85,6 +85,12 @@ public sealed partial class Combatant
     /// <summary>Its flags (<c>+0x2C</c>).</summary>
     public CombatantFlags Flags { get; internal set; }
 
+    /// <summary>
+    /// A reserve coming onto the field: from its joining (<see cref="Battle.SpawnReserves"/>) till its first turn ends. The port's, for the
+    /// enhanced camera, which doesn't draw back for its walk on (docs/systems/cameras.md); not 1.0's.
+    /// </summary>
+    public bool Joining { get; internal set; }
+
     /// <summary>Whether it's on the enemies' side (flag 4): an enemy, but not Sholeh fighting with the party.</summary>
     public bool Hostile => Flags.HasFlag(CombatantFlags.Hostile);
 

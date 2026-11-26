@@ -35,8 +35,9 @@ public sealed partial class StartEarlyTests
             ("serving archers", b => Play(host => InArena(Set, 24, [Skeleton(), Archer(), Skeleton(), Archer()], host), CombatTurns.StartEarly, LookPlan(),
                 begun: b)),
         };
-        // Measuring, all eight; else the wolves (the user's fight), the bandits and the serving rats.
-        foreach (var (name, play) in file is { Length: > 0 } ? fights : [fights[0], fights[1], fights[5]])
+        // Measuring, all eight; else the wolves (the user's fight), the bandits, the rats (six reserves, with a lull before they come on)
+        // and the serving rats.
+        foreach (var (name, play) in file is { Length: > 0 } ? fights : [fights[0], fights[1], fights[2], fights[5]])
         {
             var seen = new List<OpeningSeen>();
             var state = (Cuts: 0, Tick: 0);

@@ -86,6 +86,15 @@ public sealed class BattleDirector
     /// <summary>The drawn tick the walkers' draw-back was taken on (<see cref="CameraTuning.WalkerKeep"/>).</summary>
     private int _backSince;
 
+    /// <summary>The goal the draw-back was last laid over, a tick back: a goal not the same shot lets it go (<see cref="SameShot"/>).</summary>
+    private Shot? _backGoal;
+
+    /// <summary>
+    /// Whether a turn of the player's opens this tick (<see cref="EnhancedCamera.Entering"/>) on a shot other than the goal before: its
+    /// cut isn't widened for walkers. One opening on the same shot, eased to, keeps the draw-back it had.
+    /// </summary>
+    private bool _opening;
+
     /// <summary>Whether each walker held matters (<see cref="CameraTuning.WalkerMatters"/>), so is worth a draw-back beyond a cheap one.</summary>
     private readonly List<bool> _matters = [];
 
@@ -432,7 +441,9 @@ public sealed class BattleDirector
             w.Speed += (step - w.Speed) * MathF.Min(1, 1 / MathF.Max(t.WalkerSmoothing * 60, 1));
             w.At = b.Centre;
             _walks[c] = w;
-            if (d - w.Last <= t.WalkerAfter && Across(w.At - w.From) >= t.WalkerLeast && c != lead?.Current && c != live?.Current)
+            // A reserve walking on (Joining) isn't one: it's seen at whatever distance the fight's shot has.
+            if (d - w.Last <= t.WalkerAfter && Across(w.At - w.From) >= t.WalkerLeast && c != lead?.Current && c != live?.Current
+                && (b.Standing & BodyState.Joining) == 0)
             {
                 // Where it is, and where its walk ends, the recording having it, so the camera draws back once rather than chasing it; with
                 // that too far, where it will be a moment on, as the camera trails a goal that moves.
@@ -715,10 +726,16 @@ public sealed class BattleDirector
             Framed = "hold";
             return _walkers.Count == 0 || Camera.Finder is null ? hold.Shot : WithWalkers(hold.Shot, _playing);
         }
+        // A draw-back is the goal's it was taken over: a goal of another shot (a beat's cut, a result, a new plan) or a turn of the
+        // player's opening is never widened by it. In the player's turn the goal is the character's one shot throughout, however it
+        // turns and stands; while watching, a goal not the same shot (SameShot) is another.
+        _opening = Camera.Entering;
+        if ((_opening || Camera.Watch != false) && _backGoal is { } was && !SameShot(was, goal))
+            _back = null;
+        _backGoal = goal;
         if (_extra.Count == 0 && _walkers.Count == 0 || Camera.Finder is not { } finder)
         {
-            // A draw-back for walkers is kept WalkerKeep once taken, then eased in at ZoomInTime's pace, so it never pumps, and a turn
-            // that opens in it comes in slowly rather than snapping in as the walker is let go.
+            // A draw-back for walkers is kept WalkerKeep once taken, then eased in at ZoomInTime's pace, so it never pumps.
             if (_back is { } wide && _extra.Count == 0 && wide > goal.Distance * 1.02f)
             {
                 if (_drawn - _backSince >= Tuning.WalkerKeep)
@@ -786,6 +803,12 @@ public sealed class BattleDirector
     /// </summary>
     private Shot Back(Shot goal, IReadOnlyList<ShotSubject> held)
     {
+        // A turn of the player's opens on its own shot, its cut never widened: walkers still walking draw it back from there.
+        if (_opening)
+        {
+            Framed = "goal";
+            return goal;
+        }
         var t = Tuning;
         var finder = Camera.Finder!;
         var distance = goal.Distance;
@@ -808,16 +831,26 @@ public sealed class BattleDirector
             if (_back is null || _back <= goal.Distance * 1.02f)
                 _backSince = _drawn;
         }
+        // No nearer again while any still walks, the shot's own distance among it.
         _back = MathF.Max(distance, _back ?? 0);
-        if (_back.Value <= goal.Distance * 1.001f)
+        if (_back is not { } drawn || drawn <= goal.Distance * 1.001f)
         {
             Framed = "goal";
             return goal;
         }
         Framed = "back, walkers";
         Widened++;
-        return goal with { Distance = _back.Value };
+        return goal with { Distance = drawn };
     }
+
+    /// <summary>
+    /// Whether <paramref name="next"/> is the same shot as <paramref name="was"/>, a tick on: no more than
+    /// <see cref="CameraTuning.BackSameTurn"/> round, and its distance and aim moved by no more than a quarter of the distance.
+    /// </summary>
+    private bool SameShot(Shot was, Shot next) =>
+        MathF.Abs(Shot.Wrap(next.Yaw - was.Yaw)) <= ShotFinder.Rad(Tuning.BackSameTurn)
+        && MathF.Abs(next.Distance - was.Distance) <= was.Distance * 0.25f
+        && Vector3.Distance(next.Aim, was.Aim) <= MathF.Max(1, was.Distance * 0.25f);
 
     /// <summary>
     /// <paramref name="shot"/> drawn back the same way round, aimed where it is, to hold the walkers besides <paramref name="must"/>, if

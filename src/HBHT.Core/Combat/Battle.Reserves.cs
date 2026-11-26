@@ -61,6 +61,7 @@ public sealed partial class Battle
             var newcomer = Make(slot, sheet, hostile: true, party: false, cell, direction);
             GiveAi(newcomer, spare);
             newcomer.Flags |= CombatantFlags.Newcomer;
+            newcomer.Joining = true;
             // Combat.CreateBody: its radius, its field and its portrait.
             newcomer.UpdateRadius(this);
             newcomer.PlaceField(this);

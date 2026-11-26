@@ -173,6 +173,11 @@ public sealed class EnhancedCamera
     /// </summary>
     public TurnOpening? Opened { get; private set; }
 
+    /// <summary>
+    /// Whether a turn of the player's opens this tick, begun or come back to from a menu or an aim: the one tick of it that may cut.
+    /// </summary>
+    public bool Entering { get; private set; }
+
     /// <summary>An AI's walk as it's shown (<see cref="WalkShot"/>), from its start.</summary>
     private Walk? _walk;
 
@@ -562,6 +567,7 @@ public sealed class EnhancedCamera
         }
         // The player's turn begun, or come back to from a menu or an aim: the one tick of it that may cut.
         var entering = scene.State == CombatState.Turn && (fresh || _stateWas != CombatState.Turn);
+        Entering = entering;
         _stateWas = scene.State;
         // That tick spent in the director's hold, the cut is owed: taken as the hold ends, if the character still stands as they did.
         // Dropped, a turn that opened on a hold's last tick was glided to instead, a half-turn round in a second (the user's, Nov 11).
@@ -889,8 +895,10 @@ public sealed class EnhancedCamera
         _driftTicks++;
         if (!watch || _motion is null)
         {
-            (_driftRate, _driftAngle, _driftPlanned, _driftGoal, _driftPush, _movePush, MoveShown) = (0, 0, null, null, 0, 0, null);
-            return planned;
+            // A drift drawn out eases back in rather than letting go at once, which would close the view in with a kick.
+            var outBy = _driftPush < 0 && _motion is not null ? MathF.Min(0, _driftPush + t.WatchPush / 60) : 0;
+            (_driftRate, _driftAngle, _driftPlanned, _driftGoal, _driftPush, _movePush, MoveShown) = (0, 0, null, null, outBy, 0, null);
+            return outBy < 0 ? planned with { Distance = planned.Distance * (1 - outBy) } : planned;
         }
         var move = Move;
         // The shot planned anew (nearer the last drifted goal than the last planned, or far from both): the drift carries on from it,
@@ -917,7 +925,8 @@ public sealed class EnhancedCamera
         if (fresh)
         {
             _driftAngle = 0;
-            _driftPush = 0;
+            // A push out eases back in from where it is (the drift unblocked), rather than closing the view in with a kick.
+            _driftPush = MathF.Min(_driftPush, 0);
             _driftBlocked = false;
             // The way the camera is about to turn to the new shot, so the drift carries the move on rather than fighting it; else the way
             // it already turns.
@@ -937,7 +946,7 @@ public sealed class EnhancedCamera
             || MathF.Abs(Shot.Wrap(rail.To.Yaw - rail.From.Yaw)) * 60 > Rad(2));
         // Blocked, and its push in spent: it turns back the other way where that's clear rather than rest, the push easing back out as it
         // goes. By then it has stood two seconds and more, so this isn't the view going past a shot and coming back.
-        if (_driftBlocked && _driftPush >= t.WatchPushMost && _driftTicks - _driftLooked >= Math.Max(1, t.WatchLook))
+        if (_driftBlocked && (_driftPush >= t.WatchPushMost || _driftPush <= -t.WatchPushOut) && _driftTicks - _driftLooked >= Math.Max(1, t.WatchLook))
         {
             _driftLooked = _driftTicks;
             if (DriftClear(Ahead(-_driftSign)))
@@ -974,13 +983,27 @@ public sealed class EnhancedCamera
         var goal = planned with { Yaw = Shot.Wrap(planned.Yaw + _driftAngle) };
         // Blocked both ways round, it pushes in slowly instead, by proportion, so the camera still moves (WatchPush): a blocked drift at
         // rest on a stop read as the player's turn (the wolves, Nov 22).
-        var push = _driftBlocked && MathF.Abs(_driftRate) < Rad(1) ? t.WatchPush / 60 : -t.WatchPush / 60;
         // Never so far in that what it must hold leaves the frame, as the move's push in isn't: blocked both ways round on a result's
         // stop holding four bodies across 15 units, it pushed in 12% and its target left the frame's edge (the bandits with their boss,
         // Nov 24, Rheda struck at 1704).
-        if (push > 0 && !DriftClear(goal with { Distance = goal.Distance * (1 - MathF.Min(t.WatchPushMost, _driftPush + push)) * (1 - _movePush) }))
-            push = 0;
-        _driftPush = Math.Clamp(_driftPush + push, 0, t.WatchPushMost);
+        // Refused from rest, it draws out by as much instead (a negative push), so the camera still moves, and once out goes on out; let
+        // go, either eases back to none.
+        var step = t.WatchPush / 60;
+        float push;
+        if (_driftBlocked && MathF.Abs(_driftRate) < Rad(1))
+        {
+            if (_driftPush < 0)
+                push = -step;
+            else if (DriftClear(goal with { Distance = goal.Distance * (1 - MathF.Min(t.WatchPushMost, _driftPush + step)) * (1 - _movePush) }))
+                push = step;
+            else
+                push = _driftPush == 0 ? -step : 0;
+        }
+        else
+        {
+            push = -Math.Clamp(_driftPush, -step, step);
+        }
+        _driftPush = Math.Clamp(_driftPush + push, -t.WatchPushOut, t.WatchPushMost);
         // A push in: a share of the distance a second, to WatchPushDeep, never so far in that the stop's bodies leave the frame; spent or
         // blocked, it hands over to an orbit at WatchTurn, so the camera still moves.
         if (pushing)
@@ -1105,7 +1128,9 @@ public sealed class EnhancedCamera
     private Shot Decide(Shot originalShot, (ShotSubject From, ShotSubject? To)? glide, (CombatState, Combatant, float)? aimed)
     {
         // Nothing left to act (the last enemy fallen, or the battle over): the shot shown is held, the results still shown as they land.
-        if (_motion is { } over && !Released && (_scene.Current is null || !Fighting()))
+        // A lull with one side's field empty and reserves still to come isn't that for a turn of the player's: it's the character's, as
+        // any turn with no enemy near is.
+        if (_motion is { } over && !Released && (_scene.Current is null || !Fighting() && !PlayersLull(_scene.Current)))
         {
             Kind = _scene.Facts.Over ? "held, the battle over" : "held, nothing left to act";
             // While Start Early's director holds a shot of its own (Steady, from the tick before) for the last results, what's held is
@@ -1209,6 +1234,13 @@ public sealed class EnhancedCamera
         }
         return party && enemies;
     }
+
+    /// <summary>
+    /// Whether <paramref name="current"/> is the player's, in a lull with the enemies' field empty and reserves still to come
+    /// (<see cref="SceneFacts.ReservesToCome"/>), the battle not over, and their turn open (not only watched, under Start Early).
+    /// </summary>
+    private bool PlayersLull(Combatant current) =>
+        _scene.Facts is { Over: false, ReservesToCome: true } && Watch != true && !_scene.Controlled(current) && !_scene.Freed(current);
 
     // ---------------------------------------------------------------------------------------------------------------------------
     // The original's shot, kept clear: where nothing else is shown

@@ -66,7 +66,7 @@ public sealed class CameraScene
     /// <summary>What a combatant can do now, as the camera reads it.</summary>
     public static BodyState BodyStateOf(Combatant c) =>
         (c.Freed ? BodyState.Freed : 0) | (c.Sheet.IsDead ? BodyState.Dead : 0) | (c.Active ? BodyState.Active : 0)
-        | (c.Hostile ? BodyState.Hostile : 0) | (c.Controlled ? BodyState.Controlled : 0);
+        | (c.Hostile ? BodyState.Hostile : 0) | (c.Controlled ? BodyState.Controlled : 0) | (c.Joining ? BodyState.Joining : 0);
 
     /// <summary>A combatant's body in the scene, or null if it isn't in it (gone from the field).</summary>
     public SceneBody? Of(Combatant? c) => c is not null && _index.TryGetValue(c, out var i) ? _bodies[i] : null;
@@ -120,6 +120,9 @@ public enum BodyState : byte
 
     /// <summary>The AI plays it (<see cref="Combatant.Controlled"/>).</summary>
     Controlled = 16,
+
+    /// <summary>A reserve coming onto the field, till its first turn ends (<see cref="Combatant.Joining"/>).</summary>
+    Joining = 32,
 }
 
 /// <summary>A body as the camera reads it on a tick: where its sphere's centre is, its radius, the way it heads, and what it can do.</summary>
@@ -183,6 +186,9 @@ public sealed record SceneFacts
     /// its last action (set by <see cref="BattleDirector"/>). Not a lull with no one left on one side and reserves still to come.
     /// </summary>
     public bool Over { get; init; }
+
+    /// <summary>Whether an enemy reserve is still to come onto the field (<see cref="Battle.ReservesToCome"/>).</summary>
+    public bool ReservesToCome { get; init; }
 
     /// <summary>Whether the current combatant flees.</summary>
     public bool Fleeing { get; init; }
@@ -275,6 +281,7 @@ public sealed record SceneFacts
             AiTarget = current?.Ai is { } ai ? Slot(ai.Target) : null,
             Fleeing = current?.Fleeing ?? false,
             Over = Decided(battle),
+            ReservesToCome = battle.ReservesToCome,
             Ranged = current is not null && EnhancedCamera.IsRanged(current),
             Flask = current?.Action == CombatAction.Flask,
             SpellTargets = spellTargets,

@@ -156,6 +156,7 @@ public sealed partial class Battle
         combatant.Body.ClearPath();
         combatant.CastMargin = -1;
         combatant.Flags &= ~CombatantFlags.Acted;
+        combatant.Joining = false;
         SpendItem(combatant);
         combatant.RevertAction(Game?.Party.Inventory, _rules);
         StowHeldItem(combatant);
@@ -236,6 +237,9 @@ public sealed partial class Battle
 
     /// <summary>Whether a reserve is still to come (<c>+0x07</c> short of the list's end).</summary>
     private bool ReserveWaits => NextReserve < Math.Min(Enemies.Count, MaxEnemies);
+
+    /// <summary>Whether a reserve is still to come onto the field (<see cref="ReserveWaits"/>).</summary>
+    public bool ReservesToCome => ReserveWaits;
 
     /// <summary>
     /// The combatants able to act, all, the party's side and the enemies' (<c>TurnOrder.CountActive</c>,
