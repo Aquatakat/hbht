@@ -215,6 +215,9 @@ public sealed class EnhancedCamera
     /// </summary>
     private bool _opened;
 
+    /// <summary>The turn's height (<see cref="Height"/>): the pitch and distance it's at, and its opening's.</summary>
+    private (float Pitch, float Distance, float OpenPitch, float OpenDistance)? _height;
+
     private (Vector3 At, Vector2 Heading)? _opening;
 
     /// <summary>The cut a player's turn opens with, owed since it opened in the director's hold: where the character stood then.</summary>
@@ -475,6 +478,7 @@ public sealed class EnhancedCamera
         _walk = null;
         _opened = false;
         _opening = null;
+        _height = null;
         _ahead = null;
         _behind = null;
         _carried = 0;
@@ -1322,7 +1326,7 @@ public sealed class EnhancedCamera
             // Moved onto under the caps rather than ridden as a glide, whose springs' tail drifts on: the camera stops where it was
             // coming to rest.
             _standHeld = true;
-            return held;
+            return Stood(held);
         }
         // Held where the camera comes to rest, if that holds them, so it stops as soon as it can rather than gliding on; the glide begins
         // again from the camera as it is.
@@ -1334,10 +1338,18 @@ public sealed class EnhancedCamera
         _stood = _stood with { Shot = Holds(rest) ? rest : found };
         _standHeldOf = _stood.Shot!.Value is var kept ? _subjects.Take(2).Select(s => ShotFraming.Holds(kept, s with { Radius = 0 }, lens)).ToArray() : [];
         _glided = false;
-        return _stood.Shot!.Value;
+        return Stood(_stood.Shot!.Value);
 
         // Holds the character, and the target where the shot held it as it was taken.
         bool Holds(Shot shot) => _subjects.Take(2).Select((s, i) => (s, i)).All(p => (p.i < _standHeldOf.Length && !_standHeldOf[p.i]) || ShotFraming.Holds(shot, p.s with { Radius = 0 }, lens));
+    }
+
+    /// <summary>The shot stood in, the turn's height taken from it, so walking on goes on from there without a step (<see cref="Height"/>).</summary>
+    private Shot Stood(Shot shot)
+    {
+        if (_height is { } h)
+            _height = h with { Pitch = shot.Pitch, Distance = shot.Distance };
+        return shot;
     }
 
     /// <summary>Which of the character and the target the standing shot held as it was taken.</summary>
@@ -1447,7 +1459,7 @@ public sealed class EnhancedCamera
                 }
             }
             Kind = "no enemy ahead, trailing them";
-            return follow;
+            return Height(follow, opening, current);
         }
         // A swing onto a view cleared with no enemy ahead left, the orbit takes on its speed.
         if (_ahead is not null)
@@ -1491,7 +1503,9 @@ public sealed class EnhancedCamera
             : (0, 0);
         var carried = Math.Clamp(Math.Clamp(change, -most, most), _carried - speedUp, _carried + speedUp);
         Absorb(change - carried);
-        _frameBy = (anchor + LeadBy(Lead(anchor, ahead) - anchor), t.ShoulderDistance);
+        // In a turn walked, held no farther than about the opening's distance (TurnReach): what that can't hold is let go.
+        _frameBy = (anchor + LeadBy(Lead(anchor, ahead) - anchor),
+            !opening && _height is { } turned ? MathF.Min(t.ShoulderDistance, turned.OpenDistance * t.TurnReach) : t.ShoulderDistance);
         // Held as far as each is: a body barely in the pack is drawn in toward the aim, so it asks the framing for little room.
         foreach (var (other, held) in _pack)
         {
@@ -1590,7 +1604,42 @@ public sealed class EnhancedCamera
             : stood > framed.Distance ? moving ? stood : stood + (framed.Distance - stood) * (1 - MathF.Exp(-1f / 60 / MathF.Max(t.ZoomInTime, 1e-3f)))
             : framed.Distance <= stood * t.ShoulderSlack && HoldsAll(framed with { Distance = stood }) ? stood
             : framed.Distance;
-        return framed with { Distance = _shoulderDistance.Value };
+        return Height(framed with { Distance = _shoulderDistance.Value }, opening, current);
+    }
+
+    /// <summary>
+    /// The turn's one height (<see cref="_height"/>): the pitch and distance of the shot of a turn the player walks, whichever of the shot
+    /// over the shoulder and the trailing shot it is. Set by the turn's opening shot; after it, <paramref name="shot"/>'s pitch and distance
+    /// are goals it eases to, out at <see cref="CameraTuning.DrawBackPace"/> times <see cref="CameraTuning.ZoomInTime"/>'s pace and in at
+    /// its own, the pitch at no more than <see cref="CameraTuning.TurnPitchRate"/>, so a change of kind as the character turns never steps
+    /// the goal. And the character kept within <see cref="CameraTuning.ShoulderDistance"/> of the eye.
+    /// </summary>
+    private Shot Height(Shot shot, bool opening, Combatant current)
+    {
+        var t = Tuning;
+        if (opening || _height is not { } h)
+        {
+            _height = (shot.Pitch, shot.Distance, shot.Pitch, shot.Distance);
+            return shot;
+        }
+        const float tick = 1f / 60;
+        var zoomIn = MathF.Max(t.ZoomInTime, 1e-3f);
+        var pace = shot.Distance > h.Distance ? t.DrawBackPace / zoomIn : 1 / zoomIn;
+        var distance = h.Distance + (shot.Distance - h.Distance) * (1 - MathF.Exp(-tick * pace));
+        var rate = Rad(t.TurnPitchRate) * tick;
+        var highest = MathF.Max(h.OpenPitch, Rad(t.PreferredPitch)) + Rad(t.TurnRise);
+        var pitch = h.Pitch + Math.Clamp(MathF.Min(shot.Pitch, highest) - h.Pitch, -rate, rate);
+        var held = shot with { Pitch = pitch, Distance = distance };
+        var me = _scene.Centre(current);
+        for (var i = 0; i < 3; i++)
+        {
+            var over = Vector3.Distance(held.Eye, me) - t.ShoulderDistance;
+            if (over <= 0)
+                break;
+            held = held with { Distance = MathF.Max(t.MinDistance, held.Distance - over) };
+        }
+        _height = (held.Pitch, held.Distance, h.OpenPitch, h.OpenDistance);
+        return held;
     }
 
     /// <summary>

@@ -499,6 +499,19 @@ public sealed record CameraTuning
     /// <summary>The pitch liked best, degrees: over the shoulder.</summary>
     public float PreferredPitch { get; init; } = 12;
 
+    /// <summary>
+    /// A turn the player walks keeps one height (<c>EnhancedCamera.Height</c>): its pitch eases at no more than this many degrees a
+    /// second, to no more than <see cref="TurnRise"/> above the opening's (or <see cref="PreferredPitch"/>), and the shot over the
+    /// shoulder holds no farther than <see cref="TurnReach"/> times the opening's distance.
+    /// </summary>
+    public float TurnPitchRate { get; init; } = 10;
+
+    /// <inheritdoc cref="TurnPitchRate"/>
+    public float TurnRise { get; init; } = 6;
+
+    /// <inheritdoc cref="TurnPitchRate"/>
+    public float TurnReach { get; init; } = 1.3f;
+
     /// <summary>The nearest and farthest a framed shot goes from its aim.</summary>
     public float MinDistance { get; init; } = 6;
 
