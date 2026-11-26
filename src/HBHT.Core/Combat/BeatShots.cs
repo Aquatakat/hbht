@@ -167,6 +167,9 @@ public sealed class BeatShots : IBeatFraming
         return best?.Shot;
     }
 
+    /// <summary>How many stops with a far source found no shot showing one, and fell back to the sources' side (<see cref="FindStop"/>).</summary>
+    public int DepthFallbacks { get; private set; }
+
     /// <summary>
     /// A watch stop's shot (docs/systems/cameras.md, "The watch"): low, side-on and near. Tried at <see cref="CameraTuning.StopPitches"/>
     /// and every <see cref="CameraTuning.StopYawStep"/> round, aimed at the middle of <paramref name="must"/>, no nearer than
@@ -195,6 +198,19 @@ public sealed class BeatShots : IBeatFraming
         var subjects = must.Where(s => s.Weight >= 1).ToList();
         if (subjects.Count > 0 && subjects.Count < must.Count)
         {
+            // A source too far to hold beside its subject (past StopFar from the subjects' middle): the shot from the subjects' far side,
+            // looking past them toward it, the near bodies setting the distance and the far sources in the frame beyond, seen, as many as
+            // can be (the user's 8111). Else as below, counted (DepthFallbacks).
+            var centre = Ground2(ShotFraming.Middle(subjects));
+            var depth = must.Where(s => s.Weight < 1 && Vector2.Distance(Ground2(s.At), centre) > t.StopFar).ToList();
+            if (depth.Count > 0)
+            {
+                var held = must.Where(s => !depth.Contains(s)).ToList();
+                var beyond = Ground2(ShotFraming.Middle(depth)) - centre;
+                if (Best(held, beyond.LengthSquared() > 1e-4f ? -Vector2.Normalize(beyond) : null, true, t.StopFar, depth) is { } inDepth)
+                    return inDepth;
+                DepthFallbacks++;
+            }
             // From the sources' side toward the subjects: the way from the subjects' middle to the sources' middle is the eye's way.
             var sources = ShotFraming.Middle(must.Where(s => s.Weight < 1).ToList());
             var way = new Vector2(sources.X, sources.Z) - Ground2(ShotFraming.Middle(subjects));
@@ -203,9 +219,12 @@ public sealed class BeatShots : IBeatFraming
         }
         return Best(must, Axis(must), false, t.BeatDistance);
 
-        Shot? Best(IReadOnlyList<ShotSubject> held, Vector2? axis, bool along, float far)
+        Shot? Best(IReadOnlyList<ShotSubject> held, Vector2? axis, bool along, float far, IReadOnlyList<ShotSubject>? depth = null)
         {
+            var depthMost = depth is null ? 0 : t.StopDepthCost * depth.Count;
+            // Well inside the frame: the camera arrives near the stop, not on it, and a source at its edge goes out.
             var lens = t.Lens;
+            var inDepthLens = lens with { Margin = MathF.Min(lens.Margin, 0.6f) };
             var steps = Math.Max(1, (int)MathF.Round(360 / MathF.Max(t.StopYawStep, 1)));
             var middle = ShotFraming.Middle(held);
             var featured = held.Where(h => h.Weight >= 1).Select(h => h with { Radius = 0 }).ToList();
@@ -251,10 +270,25 @@ public sealed class BeatShots : IBeatFraming
                         if (turnTime > s)
                             score -= t.StopLateCost;
                     }
-                    if (best is { } b && score <= b.Score)
+                    if (best is { } b && score + depthMost <= b.Score)
                         continue;
                     var shot = new Shot(middle, yaw, pitch, distance);
-                    if (Sees(shot, held, sight))
+                    if (!Sees(shot, held, sight))
+                        continue;
+                    if (depth is not null)
+                    {
+                        // Each far source in the frame and seen counts StopDepthCost; one at least.
+                        var shown = 0;
+                        foreach (var d in depth)
+                        {
+                            if (ShotFraming.Holds(shot, d with { Radius = 0 }, inDepthLens) && !(sight ?? _finder.Sight).Hidden(shot.Eye, d))
+                                shown++;
+                        }
+                        if (shown == 0)
+                            continue;
+                        score += t.StopDepthCost * shown;
+                    }
+                    if (best is not { } kept || score > kept.Score)
                         best = (shot, score);
                 }
             }

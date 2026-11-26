@@ -85,6 +85,9 @@ public sealed partial class StartEarlyTests
         /// <summary>Results on the screen and unhidden as they strike, whether central or not; and cuts spared for a move that would have them.</summary>
         public int SeenStruck, Spared;
 
+        /// <summary>Result stops' strikes whose source stood past StopFar from the subject, and of those, the source in the frame and seen.</summary>
+        public int FarSources, FarShown;
+
         /// <summary>
         /// In the player's turns: the fastest the pitch changed outside cuts and the player's hand, degrees a second; the shoulder shot's
         /// ticks at rest, and of them those below 10°; the fastest the yaw turned while the character walked.
@@ -151,7 +154,7 @@ public sealed partial class StartEarlyTests
         public string MoveSummary => string.Create(CultureInfo.InvariantCulture,
             $"moves {Moves.Count}: orbit + {Moves.Count(x => x.Kind == WatchMoveKind.Orbit && x.Sign > 0)}, - {Moves.Count(x => x.Kind == WatchMoveKind.Orbit && x.Sign < 0)}, " +
             $"push {Moves.Count(x => x.Kind == WatchMoveKind.Push)}, pan {Moves.Count(x => x.Kind == WatchMoveKind.Pan)}; repeats {Repeats}; peak yaw rate {PeakYawRate:F0} deg/s; " +
-            $"{ControlSummary}; {Smoothness}; stops reached late {StopsLate} of {StopsStruck}; seen as struck {SeenStruck} of {Struck}; cuts spared {Spared}; short stretches {ShortStretches}; set off before a turn's cut {SetOffs}; cuts off the stop rule {CutsOff}; sequence {string.Join(", ", Moves)}");
+            $"{ControlSummary}; {Smoothness}; stops reached late {StopsLate} of {StopsStruck}; seen as struck {SeenStruck} of {Struck}; far sources shown {FarShown} of {FarSources}; cuts spared {Spared}; short stretches {ShortStretches}; set off before a turn's cut {SetOffs}; cuts off the stop rule {CutsOff}; sequence {string.Join(", ", Moves)}");
 
         /// <summary>Watching ticks above 22 degrees or past 11.5, by what framed them.</summary>
         public Dictionary<string, int> HighBy { get; } = [];
@@ -550,6 +553,17 @@ public sealed partial class StartEarlyTests
                     // A shot of it alone, no nearer than a stop stands (StopLeast).
                     var single = director.Framing.Find(alone, shot.Yaw, null) is { } one ? one with { Distance = MathF.Max(one.Distance, t.StopLeast) } : (Shot?)null;
                     var featured = Central(shot, subject.At, lens) && (single is null || shot.Distance <= 1.6f * single.Value.Distance);
+                    // A source past StopFar (the user's 8111): in the frame within 0.9 of its half-width and half-height, in front, and seen.
+                    if (stopOf is { Kind: "result" } && p.Source is { } far && p.Beat.Source is { } shooter && Flat(far - subject.At) > t.StopFar)
+                    {
+                        m.FarSources++;
+                        var (fx, fy, fz) = ShotFraming.OnScreen(shot, far, lens);
+                        if (fz > 0 && MathF.Abs(fx) <= 0.9f && MathF.Abs(fy) <= 0.9f && director.Camera.Finder is { } farBy
+                            && !farBy.Sight.Hidden(shot.Eye, new ShotSubject(far, shooter.Body.ScaledRadius)))
+                            m.FarShown++;
+                        else
+                            m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"far source unshown at {d}: {shooter.Sheet.Name} {Flat(far - subject.At):F1} from {p.Beat.Subject.Sheet.Name}, on screen ({fx:F1}, {fy:F1}, {fz:F1}); the stop's own shot {(stopOf.Shot is { } own ? ShotFraming.OnScreen(own, far, lens).ToString() : "none")}, framed {director.Framed}, hidden {director.Camera.Finder?.Sight.Hidden(shot.Eye, new ShotSubject(far, shooter.Body.ScaledRadius))}"));
+                    }
                     if (director.Camera.Finder is { } seenBy && director.Framing.Sees(shot, [subject], seenBy.Sight))
                         m.SeenStruck++;
                     else

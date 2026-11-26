@@ -891,6 +891,13 @@ public sealed record CameraTuning
     public float StopSideCost { get; init; } = 1;
 
     /// <summary>
+    /// A result stop whose source stands past <see cref="StopFar"/> from its subjects is shot from their far side, the source in the frame
+    /// beyond them (<c>BeatShots.FindStop</c>): each far source in the frame and seen is worth this much, against a turn's
+    /// <see cref="TurnCost"/> a radian, so the side that shows the most of them is taken. One at least must show.
+    /// </summary>
+    public float StopDepthCost { get; init; } = 3;
+
+    /// <summary>
     /// The cap on the turn's and pitch's acceleration while a stop is featured, degrees a second squared, where the turn's own is
     /// <see cref="TurnAcceleration"/> (200): a turn of 45° to a stop peaks at about 52°/s and takes about 1.7 s, where under 200 it
     /// peaked at 95°/s (the walk plan's swing the user noted at 738 is that kind).
