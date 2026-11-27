@@ -59,9 +59,7 @@ public sealed partial class StartEarlyTests
         Assert.Contains(all, o => o.First && o.Watching && o.Turn > t.EnterCutTurn);
         Assert.All(all.Where(o => o.First && o.Watching && o.Turn > t.EnterCutTurn), o => Assert.True(o.Cut, $"{o}"));
         Assert.Contains(all, o => o.Kept);
-        // base: 2646, a turn come back to cut from "the player's action, planned" to the shot shown kept, 0° round and 1.4 of aim; to come
-        // back down to no exception.
-        Assert.All(all.Where(o => o.Kept && !o.ToString().StartsWith("2646:", StringComparison.Ordinal)), o => Assert.False(o.Cut, $"{o}"));
+        Assert.All(all.Where(o => o.Kept), o => Assert.False(o.Cut, $"{o}"));
         // From behind the character toward their pack, within the shoulder's distance.
         Assert.All(all.Where(o => o.First), o => Assert.True(o.Distance <= t.ShoulderDistance + 0.01f, $"{o}"));
         Assert.All(all, o => Assert.False(o.Kept && (o.First || o.Watching), $"{o}"));

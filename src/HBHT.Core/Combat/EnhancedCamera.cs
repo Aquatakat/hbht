@@ -621,6 +621,8 @@ public sealed class EnhancedCamera
         // over the shoulder is taken from it as it is, and the turn's own rules take it from there as the character walks.
         // So too as the director's hold lets go: the shot it held, where it serves what comes next, stays.
         var served = false;
+        // A turn of the player's come back to on the shot shown, kept (EnterKeep): the last of the way is eased, never cut.
+        var keptTurn = false;
         var letGo = _wasHolding && !Holding;
         _wasHolding = Holding;
         if (fresh)
@@ -639,7 +641,7 @@ public sealed class EnhancedCamera
                 && Vector3.Distance(goal.Aim, headed.Aim) <= t.EnterKeepAim
                 && MathF.Max(goal.Distance, headed.Distance) <= MathF.Min(goal.Distance, headed.Distance) * t.EnterKeepZoom)
             {
-                served = true;
+                (served, keptTurn) = (true, true);
                 goal = KeepTurn(goal, headed);
             }
             if (!Holding)
@@ -781,7 +783,10 @@ public sealed class EnhancedCamera
         // cut says a party member's turn is the player's.
         var cutDistance = Watch == true && Steady ? t.WatchCutDistance : t.CutDistance;
         var cut = !Holding && !_intro && (_cutNow || mayCut && (travel > cutDistance || turn > Rad(t.CutTurn) || tilt > Rad(t.CutPitch))
-            || entering && !Released && (lost || !served && (travel > t.EnterCutDistance || turn > Rad(t.EnterCutTurn)))
+            // A turn come back to on the shot shown kept eases the last of the way even with the character a little past the frame's
+            // edge: the kept shot holds them, and a cut of an unturned view by a unit or so of aim is a notch while the player holds the
+            // stick (the bandits' 2646 before the walked turn's low shot: edge 1.01, 1.4 of aim, 0° round).
+            || entering && !Released && !keptTurn && (lost || !served && (travel > t.EnterCutDistance || turn > Rad(t.EnterCutTurn)))
             // Under Start Early, a turn opening on a shot back the other way from a camera still drifting is cut to rather than turned
             // back to: the watch's drift had carried the view 31° one way and the turn's shot took it 26° back (the bandits, Nov 22).
             || entering && !Released && Watch is not null && turn > Rad(8) && Shot.Wrap(goal.Yaw - now.Yaw) * _motion.Speeds.Yaw < 0
