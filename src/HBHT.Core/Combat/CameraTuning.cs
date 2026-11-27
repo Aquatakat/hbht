@@ -941,6 +941,18 @@ public sealed record CameraTuning
     /// <summary>The fastest a stop's goal changes pitch, degrees a second, from the camera's pitch as the stop took it to the stop's own.</summary>
     public float StopPitchRate { get; init; } = 15;
 
+    /// <summary>
+    /// Seconds the view's pitch trails a stop's goal easing at <see cref="StopPitchRate"/> (the capped motion following a goal that moves),
+    /// which a stop's shot is priced with: its pitch reached that long after the goal's (<see cref="BeatShots.FindStop"/>).
+    /// </summary>
+    public float StopPitchLag { get; init; } = 0.4f;
+
+    /// <summary>
+    /// How much wider than drawn the bodies are taken where a watch's cut for a beat about to strike chooses its shot, so the shot cut to
+    /// still sees the beat as a body steps in before the strike; where nothing sees it with that room, the bodies as drawn.
+    /// </summary>
+    public float CutClearance { get; init; } = 1.25f;
+
 
     /// <summary>How smoothly a walkers' stop's mark follows the middle of the walkers, seconds (a <see cref="FollowPoint"/>'s).</summary>
     public float StopFollow { get; init; } = 0.6f;

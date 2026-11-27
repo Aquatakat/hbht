@@ -197,10 +197,10 @@ public sealed class BeatShots : IBeatFraming
         // taken, not one from above (the user's 4643 replayed went to 39° for want of time).
         var highest = t.StopHigh;
         if (Best(must, Axis(must), false, t.StopFar) is { } near)
-            return near;
+            return InTime(near) ? near : Best(must, Axis(must), false, t.StopFar, fine: true) ?? near;
         highest = float.PositiveInfinity;
         if (Best(must, Axis(must), false, t.StopFar) is { } nearHigh)
-            return nearHigh;
+            return InTime(nearHigh) ? nearHigh : Best(must, Axis(must), false, t.StopFar, fine: true) ?? nearHigh;
         var subjects = must.Where(s => s.Weight >= 1).ToList();
         if (subjects.Count > 0 && subjects.Count < must.Count)
         {
@@ -228,7 +228,17 @@ public sealed class BeatShots : IBeatFraming
         }
         return Best(must, Axis(must), false, t.BeatDistance);
 
-        Shot? Best(IReadOnlyList<ShotSubject> held, Vector2? axis, bool along, float far, IReadOnlyList<ShotSubject>? depth = null)
+        // Whether a shot is reached, in turn and in pitch, before the stop's first strike (always, with no time given).
+        bool InTime(Shot shot) => seconds is not { } s || MathF.Max(TurnTime(MathF.Abs(Shot.Wrap(shot.Yaw - from)), t), PitchTime(shot.Pitch)) <= s;
+
+        // The pitch at the goal's rate, and the view's lag behind that goal (StopPitchLag) where it changes at all.
+        float PitchTime(float pitch)
+        {
+            var change = MathF.Abs(pitch - fromPitch);
+            return change / ShotFinder.Rad(MathF.Max(t.StopPitchRate, 1e-3f)) + (change > ShotFinder.Rad(1) ? t.StopPitchLag : 0);
+        }
+
+        Shot? Best(IReadOnlyList<ShotSubject> held, Vector2? axis, bool along, float far, IReadOnlyList<ShotSubject>? depth = null, bool fine = false)
         {
             var depthMost = depth is null ? 0 : t.StopDepthCost * depth.Count;
             // Well inside the frame: the camera arrives near the stop, not on it, and a source at its edge goes out.
@@ -247,10 +257,16 @@ public sealed class BeatShots : IBeatFraming
                 var pitchCost = t.StopPitchCost * MathF.Abs(pitch - ShotFinder.Rad(t.StopPitch));
                 if (best is { } b0 && -pitchCost < b0.Score)
                     continue;
-                for (var i = 0; i < steps; i++)
+                // Every StopYawStep round; and where the best of those is out of time (fine), within the first step either side a third of
+                // a step apart too: the shot a little round from where the camera looks, reachable in the time left, which the coarse steps
+                // passed over (the bandits' 12232: cut to from a 28° stop the view couldn't climb to in time).
+                for (var i = 0; i < steps + (fine ? 4 : 0); i++)
                 {
+                    var close = i >= steps;
                     var k = (i + 1) / 2 * (i % 2 == 0 ? -1 : 1);
-                    var yaw = Shot.Wrap(from + MathF.Tau * k / steps);
+                    var yaw = close
+                        ? Shot.Wrap(from + MathF.Tau / steps / 3 * ((i - steps) switch { 0 => -1, 1 => 1, 2 => -2, _ => 2 }))
+                        : Shot.Wrap(from + MathF.Tau * k / steps);
                     var distance = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(held, middle, yaw, pitch, lens));
                     // The results' subjects within the middle of the frame (StopCentre), a source beside one out toward the edge.
                     if (featured.Count > 0 && featured.Count < held.Count)
@@ -272,11 +288,12 @@ public sealed class BeatShots : IBeatFraming
                     {
                         // The time to turn there from rest under the cap (2√(θ/a)), and to pitch there at the stop's rate.
                         var turnTime = TurnTime(turn, t);
-                        var pitching = MathF.Abs(pitch - fromPitch) / ShotFinder.Rad(MathF.Max(t.StopPitchRate, 1e-3f));
+                        var pitching = PitchTime(pitch);
                         score -= t.StopRushCost * MathF.Max(0, MathF.Max(turnTime, pitching) - s);
-                        // One that can't be reached before its result strikes at all pays StopLateCost besides: the watch would cut to it
-                        // or arrive after the strike, where a nearer shot a little higher is in the frame as it lands.
-                        if (turnTime > s)
+                        // One that can't be reached before its result strikes at all, in turn or in pitch, pays StopLateCost besides: the
+                        // watch would cut to it or arrive after the strike, where a nearer shot a little higher, or lower, is in the frame
+                        // as it lands.
+                        if (MathF.Max(turnTime, pitching) > s)
                             score -= t.StopLateCost;
                     }
                     if (best is { } b && score + depthMost <= b.Score)

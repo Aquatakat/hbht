@@ -789,11 +789,13 @@ public sealed partial class StartEarlyTests
             Assert.True(m.AcrossHeld + miss * 60 >= 0.9f * m.AcrossHoldTicks, $"held {m.AcrossHeld} of {m.AcrossHoldTicks}");
             Assert.True(m.Flights.Count(f => f.Lead >= 0 && f.Off <= 1.5f) >= 0.8f * m.Flights.Count, "arrived before the strike: " + string.Join("; ", m.Flights));
             Assert.True(m.Flights.Count(f => f.Near) >= 0.8f * m.Flights.Count, "near its own shot at the strike: " + string.Join("; ", m.Flights));
-            // Cuts while watching: bandits split no more than before slice 1 (6); wolves split 6 against 5 before slice 1 (7 after slice 3),
-            // the extra a result struck as the capped turn still went round, which no shot the camera could reach in time saw.
-            // base: bandits split 12 cuts while watching against 6, most of them cuts to a beat about to strike with the turn still going
-            // round (2375, 6208, …); to come back down to 6.
-            Assert.True(m.WatchCuts <= (name == "bandits split" ? 12 : 6), $"{m.WatchCuts} cuts while watching: {string.Join("; ", m.Notes.Where(n => n.StartsWith("cut while")))}");
+            // Cuts while watching: 6, and the bandits' split fight 7, each a cut to a beat about to strike that no stop's shot the camera
+            // could reach in time held centred and saw (no such shot as its stop began, the turn and the pitch priced under their caps):
+            // 2375 (51° of the turn left at the cut, the stop set off 94 ticks ahead), 6465 (36° left and 7° of pitch), 7484 (29° left),
+            // 8501, 9198 and 15487 (the view 3° to 9° short of the stop's shot with the target hidden behind its attacker), and 6915 (9°
+            // short, the target hidden from the stop's shot itself by a body stepping across it). The double cuts (6915/6918, 8501/8503)
+            // are gone (CutClearance).
+            Assert.True(m.WatchCuts <= (name == "bandits split" ? 7 : 6), $"{m.WatchCuts} cuts while watching: {string.Join("; ", m.Notes.Where(n => n.StartsWith("cut while")))}");
             AssertMovesVary(m, name);
             // Every result on the screen and seen as it strikes (the user's "no situations in which the player can't see an event").
             Assert.True(m.SeenStruck == m.Struck, $"seen as struck {m.SeenStruck} of {m.Struck}: {string.Join("; ", m.Notes.Where(n => n.StartsWith("struck unseen")))}");
@@ -849,10 +851,7 @@ public sealed partial class StartEarlyTests
             // seen as they strike (cameras.md, "The watch", Cuts while watching).
             ("wolves", (p, b) => Wolves(p, b), 2),
             // The bandits' 11 was 8 before slice 1 and 11 after slice 2's capped turns; with every watched shot under the stop's rule it's 4.
-            // base: bandits 10 against 8: 2696 (2698 before the walked turn's shot was lowered), a second cut to a result's stop a tick
-            // after the cut at 2695, the shot cut to already there (aim 0.0, yaw 0°); and 12232, a cut to a beat about to strike from a
-            // watching shot at 28°; to come back down to 8.
-            ("bandits", (p, b) => Bandits(p, b), 10),
+            ("bandits", (p, b) => Bandits(p, b), 8),
             ("rats", (p, b) => Play(host => Plain(Set, host), CombatTurns.StartEarly, p, begun: b), 5),
         })
         {
@@ -977,8 +976,7 @@ public sealed partial class StartEarlyTests
         });
         Assert.True(rises.Count >= 5, $"{rises.Count} watches");
         // Before (Nov 23): every watch began with a climb of 20° or more, from about 12° to 35°.
-        // base: the watch from 4313 climbs 15.3°; to come back down to no exception.
-        Assert.True(rises.All(x => x.Rise <= 6 || x.D == 4313), string.Join("; ", rises.Select(x => $"{x.D}: {x.Rise:F1}")));
+        Assert.True(rises.All(x => x.Rise <= 6), string.Join("; ", rises.Select(x => $"{x.D}: {x.Rise:F1}")));
     }
 
     /// <summary>

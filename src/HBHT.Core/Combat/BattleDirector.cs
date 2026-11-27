@@ -389,7 +389,15 @@ public sealed class BattleDirector
             Shot? low = null;
             if (composer.Live is null)
             {
-                low = Camera.Stopped && _stop?.Shot is { } kept && _shots.Sees(kept, _must, finder.Sight) ? kept
+                // Seen with room: the bodies about the beat taken as wider than they're drawn (CutClearance), so a source stepping in
+                // during the ticks before the strike doesn't hide it again and send a second cut after the first (the bandits' split
+                // fight, 6915 and 6918: 15° and again 15° three ticks apart). Where nothing sees it with that room, as before.
+                var scale = finder.Sight.BodyScale;
+                finder.Sight.BodyScale = scale * Tuning.CutClearance;
+                low = Camera.Stopped && _stop?.Shot is { } roomy && _shots.Sees(roomy, _must, finder.Sight) ? roomy
+                    : _shots.FindStop(_must, yaw, m.Current.Pitch, null, finder.Sight);
+                finder.Sight.BodyScale = scale;
+                low ??= Camera.Stopped && _stop?.Shot is { } kept && _shots.Sees(kept, _must, finder.Sight) ? kept
                     : _shots.FindStop(_must, yaw, m.Current.Pitch, null, finder.Sight);
             }
 

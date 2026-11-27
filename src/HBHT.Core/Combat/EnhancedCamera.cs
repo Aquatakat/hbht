@@ -771,6 +771,8 @@ public sealed class EnhancedCamera
         if (_walkMoved is { } moved && !Stopped)
             _motion.Follow(moved.From, moved.To);
 
+        // The view's turn evened over about half a second: the way it has been turning.
+        _recentTurn += (_motion.Speeds.Yaw - _recentTurn) / 30;
         var now = _motion.Current;
         var travel = Vector3.Distance(goal.Aim, now.Aim);
         // A swing round is judged only where the yaw means something: not looking straight down.
@@ -789,8 +791,11 @@ public sealed class EnhancedCamera
             || entering && !Released && !keptTurn && (lost || !served && (travel > t.EnterCutDistance || turn > Rad(t.EnterCutTurn)))
             // Under Start Early, a turn opening on a shot back the other way from a camera still drifting is cut to rather than turned
             // back to: the watch's drift had carried the view 31° one way and the turn's shot took it 26° back (the bandits, Nov 22).
-            || entering && !Released && Watch is not null && turn > Rad(8) && Shot.Wrap(goal.Yaw - now.Yaw) * _motion.Speeds.Yaw < 0
-                && MathF.Abs(_motion.Speeds.Yaw) > Rad(1));
+            // The way it drifted is the way the view has turned over the last half second (_recentTurn), not this tick's alone: a new
+            // plan a few degrees back just before the turn opened had already turned the view round toward it, and the turn's shot 16°
+            // back was glided to (the bandits' 12951–12955).
+            || entering && !Released && Watch is not null && turn > Rad(8) && Shot.Wrap(goal.Yaw - now.Yaw) * _recentTurn < 0
+                && MathF.Abs(_recentTurn) > Rad(1));
         if (Holding)
             _cutNow = false;
         // Into an aim, about one, or back from one to the turn, the move is a pan, not a cut, so the player sees where they're aiming. A
@@ -914,6 +919,11 @@ public sealed class EnhancedCamera
     /// lose what the shot must hold, it turns round, or, turned round lately, eases to rest. Under the player's control (their turn open,
     /// their hand on the camera, an aim) it's off at once: the shot the turn keeps or cuts to is planned from the camera as it is.
     /// </summary>
+    private bool _driftBack;
+
+    /// <summary>The view's yaw speed evened over about half a second, radians a second (the turn-opening cut against a drift).</summary>
+    private float _recentTurn;
+
     private Shot Drift(Shot planned, CameraScene scene)
     {
         var t = Tuning;
@@ -1018,6 +1028,20 @@ public sealed class EnhancedCamera
                     _driftBlocked = true;
                 want = _driftBlocked ? 0 : _driftSign * turn;
             }
+        }
+        // Where what it must hold has since left the goal the drift and the move make of the shot planned (a stop's subject stepping
+        // toward the frame's edge after the drift had come to rest there, or the move's push in had closed on it), and the shot planned
+        // still holds it: the drift turns back toward the shot planned and the push eases out, till the goal holds them again, rather than
+        // resting off them through the strike and its hold (the bandits' split fight, 5767: a Miss on Alaron held at the frame's edge).
+        _driftBack = (_driftBlocked || _pushSpent) && (MathF.Abs(_driftAngle) > Rad(0.5f) || _movePush > 0 || _driftPush > 0)
+            && !DriftClear(planned with { Yaw = Shot.Wrap(planned.Yaw + _driftAngle), Distance = planned.Distance * (1 - _driftPush) * (1 - _movePush) })
+            && DriftClear(planned);
+        if (_driftBack)
+        {
+            want = MathF.Abs(_driftAngle) > Rad(0.5f) ? -MathF.Sign(_driftAngle) * turn : 0;
+            _movePush = MathF.Max(0, _movePush - t.WatchPushRate / 60);
+            _driftPush = MathF.Min(_driftPush, MathF.Max(0, _driftPush - t.WatchPush / 60));
+            _pushSpent = true;
         }
         var ease = Rad(t.WatchEase) / 60;
         _driftRate += Math.Clamp(want - _driftRate, -ease, ease);
