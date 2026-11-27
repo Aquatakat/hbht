@@ -965,6 +965,17 @@ public sealed class EnhancedCamera
                 _driftSign = MathF.Sign(_motion.Speeds.Yaw);
             else if (move is { Sign: not 0 } m)
                 _driftSign = m.Sign;
+            // A shot planned anew back the way the view has come while it still turns the other way (a stop let go for B's plan, behind
+            // where the drift had carried it): the drift starts from where the view is headed, turned about the new shot's aim, and goes
+            // on the way the view turns, where that holds what it must. So the view never turns back on itself to reach a shot that
+            // serves as well a little further on.
+            var speed = _motion.Speeds.Yaw;
+            if (MathF.Abs(speed) > Rad(1) && toward * speed < 0 && MathF.Abs(toward) > Rad(8))
+            {
+                var angle = Shot.Wrap(Headed(_motion).Yaw - planned.Yaw);
+                if (MathF.Abs(angle) <= Rad(t.WatchMost) && DriftClear(planned with { Yaw = Shot.Wrap(planned.Yaw + angle) }))
+                    (_driftAngle, _driftSign) = (angle, MathF.Sign(speed));
+            }
         }
         // An AI's walk shown on its rail is a moving shot already: the drift waits for it to stop.
         // Only while the rail moves: once the walk's shot comes to rest, a still camera there would read as the player's (rats, Nov 22).
