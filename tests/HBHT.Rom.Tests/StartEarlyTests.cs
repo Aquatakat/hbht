@@ -419,10 +419,51 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         if (battle.State == CombatState.Turn && run.TurnTicks < 42)
         {
             if (++run.TurnTicks <= 40)
-                run.Input = () => new PlayerInput(new System.Numerics.Vector2(0, 1));
+                run.Input = Steering(run, NearestEnemyWay);
             return;
         }
         Attacking(run);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------------
+    // The scripted player's stick
+
+    /// <summary>
+    /// The stick for a way to go in the world, worked out as the battle reads it (camera-relative, <see cref="Body.Drive"/>): read as the
+    /// battle reads the stick, against the camera it turns the stick by then. So a script's walk goes where it means in the world whatever
+    /// the camera does, and a change to the camera doesn't send the fight another way (docs/systems/cameras.md, "The measures").
+    /// </summary>
+    private static Func<PlayerInput> Steering(Run run, Func<Battle, System.Numerics.Vector2?> way, float tilt = 1) => () =>
+    {
+        var battle = run.Battle;
+        if (way(battle) is not { } w || w.LengthSquared() < 1e-6f)
+            return default;
+        var look = battle.Camera.LookXZ;
+        var v = HBHT.Core.Facing.Rotate(System.Numerics.Vector2.Normalize(w), -look.X, look.Y);
+        return new PlayerInput(new System.Numerics.Vector2(-v.X, v.Y) * tilt);
+    };
+
+    /// <summary>The way across the ground from whose turn it is to the nearest enemy who can still fight, in the battle as it stands.</summary>
+    private static System.Numerics.Vector2? NearestEnemyWay(Battle battle)
+    {
+        if (battle.Current is not { } me)
+            return null;
+        var at = me.Body.Sphere.Position;
+        var nearest = battle.Slots.OfType<Combatant>().Where(c => c.Hostile != me.Hostile && !c.Freed && !c.Sheet.IsDead)
+            .OrderBy(c => System.Numerics.Vector3.DistanceSquared(c.Body.Sphere.Position, at)).FirstOrDefault();
+        if (nearest is null)
+            return null;
+        var to = nearest.Body.Sphere.Position - at;
+        return new System.Numerics.Vector2(to.X, to.Z);
+    }
+
+    /// <summary>A <see cref="BattlePlan"/> played, its stick held toward the nearest enemy (the plan's stick read as forward) by <see cref="Steering"/>.</summary>
+    private static Action<Run> Planned(string script)
+    {
+        var plan = BattlePlan.Parse(script);
+        return run => run.Input = plan.Tick(run.Drawing) is { } input
+            ? input.Stick.LengthSquared() > 0 ? Steering(run, NearestEnemyWay, input.Stick.Length()) : () => input
+            : null;
     }
 
     /// <summary>A in every AI's walk the drawing shows, while the battle doesn't take presses.</summary>

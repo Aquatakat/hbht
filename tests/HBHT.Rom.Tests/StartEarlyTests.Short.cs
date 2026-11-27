@@ -68,7 +68,7 @@ public sealed partial class StartEarlyTests
         var output = TestContext.Current.TestOutputHelper;
         PartyEnemy Bandit() => new(RecordId.Hex(RecordTypes.Entity, 0x021B), 1, 1);
         var boss = new PartyEnemy(RecordId.Hex(RecordTypes.Entity, 0x021C), 1, 1);
-        Action<Run> LookPlan() { var plan = BattlePlan.Parse(Looking); return run => run.Input = plan.Tick(run.Drawing) is { } input ? () => input : null; }
+        Action<Run> LookPlan() => Planned(Looking);
         var all = new List<ShortStretch>();
         foreach (var (name, play) in new (string, Func<Action<Run>, Run>)[]
         {

@@ -35,9 +35,8 @@ public sealed partial class StartEarlyTests
 
     private (int Served, float Minutes) Serving(string name, Func<ICombatHost, Built> build)
     {
-        var plan = BattlePlan.Parse(Looking);
         var m = new ServingMeasure();
-        Play(build, CombatTurns.StartEarly, run => run.Input = plan.Tick(run.Drawing) is { } input ? () => input : null,
+        Play(build, CombatTurns.StartEarly, Planned(Looking),
             begun: run => run.Each = r => m.Tick(r.Drawing));
         m.Done();
         var minutes = m.Ticks / 3600f;

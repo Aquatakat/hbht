@@ -117,11 +117,7 @@ public sealed partial class StartEarlyTests
                 var to = new Vector2(prey.Centre.X - me.Body.Sphere.Position.X, prey.Centre.Z - me.Body.Sphere.Position.Z);
                 if (to.Length() > 0.5f && run.TurnTicks <= 600)
                 {
-                    var look = battle.Camera.LookXZ;
-                    // The stick whose way, turned by the camera as the body's drive turns it, is nearest the prey's.
-                    var best = Enumerable.Range(0, 32).Select(k => new Vector2(MathF.Cos(k * MathF.Tau / 32), MathF.Sin(k * MathF.Tau / 32)))
-                        .MaxBy(s => Vector2.Dot(Vector2.Normalize(HBHT.Core.Facing.Rotate(new Vector2(-s.X, s.Y), look.X, look.Y)), Vector2.Normalize(to)));
-                    run.Input = () => new PlayerInput(best);
+                    run.Input = Steering(run, _ => to);
                 }
                 return;
             }
