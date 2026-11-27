@@ -230,6 +230,12 @@ public sealed record SceneFacts
     /// <summary>The original's camera (<see cref="CombatCamera.Camera"/>).</summary>
     public DrawnCamera Original { get; init; }
 
+    /// <summary>
+    /// In the battle's intro (<see cref="CombatState.Intro"/>), the ticks till its first turn: the fade in's left at
+    /// <see cref="Battle.FadePerTick"/>, and the tick the intro's state takes after; 0 on its last tick and out of it.
+    /// </summary>
+    public int IntroLeft { get; init; }
+
     /// <summary>Reads them from the live battle.</summary>
     public static SceneFacts Of(Battle battle)
     {
@@ -269,6 +275,7 @@ public sealed record SceneFacts
         var original = battle.CombatCamera.Camera;
         return new SceneFacts
         {
+            IntroLeft = state == CombatState.Intro && battle.Fade.Fading ? (int)MathF.Ceiling((1 - battle.Fade.Brightness) / Battle.FadePerTick - 1e-3f) + 1 : 0,
             State = state,
             Current = current,
             CameraOwner = battle.CameraOwner,

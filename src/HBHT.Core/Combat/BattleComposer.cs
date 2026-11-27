@@ -205,6 +205,13 @@ public sealed class BattleComposer
     }
 
     /// <summary>
+    /// Whether the battle's run-ahead is still looking for what comes next (Start Early): it has reached neither a turn of the player's,
+    /// the battle's end, nor how far it may run ahead. Set by the drawing each tick; what's drawn meanwhile may be all there is till
+    /// the next turn of the player's, so the watch sets off on nothing new but a result (<see cref="BattleDirector"/>).
+    /// </summary>
+    public bool Looking { get; set; }
+
+    /// <summary>
     /// About how many drawn ticks till a turn the player plays opens, where one waits to (the battle's last action, the player's, not yet
     /// opened): the end of every action already scheduled, and the outcome hold of every beat to come within <paramref name="horizon"/>.
     /// Null where none waits, or it opens later than the horizon. The watch doesn't set off on a new move a turn's cut would cut short

@@ -741,6 +741,12 @@ public sealed record CameraTuning
     public float WatchPushMost { get; init; } = 0.12f;
 
     /// <summary>
+    /// The battle's intro, its first turn the player's: how much farther out than the turn's shot it starts, a share of the distance,
+    /// pushing in along the turn's own line to arrive at it at rest as the turn opens (<see cref="EnhancedCamera"/>).
+    /// </summary>
+    public float IntroPush { get; init; } = 0.1f;
+
+    /// <summary>
     /// Where the drift is blocked both ways round and its push in would lose what the shot holds, the most it draws out instead, at
     /// <see cref="WatchPush"/>'s pace, a share of its distance: a widening holds what it held, so it can go on longer than a push in.
     /// </summary>
@@ -763,6 +769,12 @@ public sealed record CameraTuning
     /// new shot of its own: the turn's cut would cut it short (the user's note 738).
     /// </summary>
     public int WatchQuiet { get; init; } = 0;
+
+    /// <summary>
+    /// The most drawn ticks the watch keeps quiet while the run-ahead is still looking for what comes next (<see cref="BattleComposer.Looking"/>),
+    /// and after, while the turn of the player's it found waits to open: a long search doesn't freeze the watch's way.
+    /// </summary>
+    public int LookingMost { get; init; } = 60;
 
     /// <summary>
     /// The turn into a shot, degrees, past which its move carries the turn on; within it (and the view turning no faster than a drift),

@@ -278,6 +278,12 @@ public sealed class EnhancedCamera
     public bool? Watch { get; set; }
 
     /// <summary>
+    /// Under Start Early's director, a turn of the player's is drawn but waits to open (<see cref="BattleComposer.Pending"/>): the player
+    /// only watches, so the watch's drift goes on over the turn's shot.
+    /// </summary>
+    public bool TurnPending { get; set; }
+
+    /// <summary>
     /// The pitches an AI's turn and walk are planned at while the player watches (<see cref="CameraTuning.WatchPlannedPitches"/>, liked
     /// at <see cref="CameraTuning.StopPitch"/>), so the shot between the watch's stops sits as low as they do; null, the tuning's own.
     /// </summary>
@@ -571,7 +577,6 @@ public sealed class EnhancedCamera
         }
         // The player's turn begun, or come back to from a menu or an aim: the one tick of it that may cut.
         var entering = scene.State == CombatState.Turn && (fresh || _stateWas != CombatState.Turn);
-        Entering = entering;
         _stateWas = scene.State;
         // That tick spent in the director's hold, the cut is owed: taken as the hold ends, if the character still stands as they did.
         // Dropped, a turn that opened on a hold's last tick was glided to instead, a half-turn round in a second (the user's, Nov 11).
@@ -589,6 +594,8 @@ public sealed class EnhancedCamera
             else if (_enterOwed is not null && !Holding)
                 (entering, _enterOwed) = (true, null);
         }
+        // An opening owed through the director's hold is entering as it's taken, so the director's draw-back lets it go too (the bandits' 1766).
+        Entering = entering;
         // Aiming takes the camera back from the player's hand.
         if (scene.State is CombatState.TargetAttack or CombatState.TargetSpell or CombatState.TargetThrown or CombatState.PlaceArea)
             Released = false;
@@ -659,7 +666,7 @@ public sealed class EnhancedCamera
         }
         // Start Early's director: widened, or another taken, to hold what else is happening.
         Steady = false;
-        if (!Released && Reframe is { } reframe)
+        if (!Released && !_intro && Reframe is { } reframe)
             goal = reframe(goal, _subjects);
         if (Steady)
             _cutNow = false;
@@ -771,7 +778,7 @@ public sealed class EnhancedCamera
         // While the player watches, a shot of the director's own (Steady) is flown to rather than cut to within WatchCutDistance: a hard
         // cut says a party member's turn is the player's.
         var cutDistance = Watch == true && Steady ? t.WatchCutDistance : t.CutDistance;
-        var cut = !Holding && (_cutNow || mayCut && (travel > cutDistance || turn > Rad(t.CutTurn) || tilt > Rad(t.CutPitch))
+        var cut = !Holding && !_intro && (_cutNow || mayCut && (travel > cutDistance || turn > Rad(t.CutTurn) || tilt > Rad(t.CutPitch))
             || entering && !Released && (lost || !served && (travel > t.EnterCutDistance || turn > Rad(t.EnterCutTurn)))
             // Under Start Early, a turn opening on a shot back the other way from a camera still drifting is cut to rather than turned
             // back to: the watch's drift had carried the view 31° one way and the turn's shot took it 26° back (the bandits, Nov 22).
@@ -802,6 +809,11 @@ public sealed class EnhancedCamera
             _motion.PanTo(new Shot(panned.Aim + v0.Aim * lead, Shot.Wrap(panned.Yaw + v0.Yaw * lead), panned.Pitch + v0.Pitch * lead,
                 panned.Distance * MathF.Exp(v0.Distance * lead)));
             _pan = done >= pan.Ticks ? null : pan with { Done = done };
+        }
+        else if (_intro)
+        {
+            // The intro's push in is placed along the turn's line, not chased (Intro).
+            _motion.Cut(goal);
         }
         else if (cut)
         {
@@ -901,7 +913,8 @@ public sealed class EnhancedCamera
         // Without the director (Camera: Enhanced, Original turns) there's no watch yet: tried, the drift there framed a tenth of the
         // actions' pairs against the vantage's side and roughened the over-the-shoulder glide that follows (EnhancedCameraBattleTests).
         var watch = Watch ?? false;
-        watch &= !Released && _aiming is null && !Walking && _pan is null && scene.State != CombatState.Turn;
+        // A turn of the player's drawn while it waits to open (TurnPending) is still watched: nobody has the stick yet, so it drifts.
+        watch &= !Released && _aiming is null && _pan is null && !_intro && (!Walking && scene.State != CombatState.Turn || TurnPending);
         Watching = watch;
         _driftTicks++;
         if (!watch || _motion is null)
@@ -1163,6 +1176,8 @@ public sealed class EnhancedCamera
             Kind = "the original's, the player's hand on it";
             return originalShot;
         }
+        if (Intro(current, originalShot) is { } intro)
+            return intro;
         var acting = _scene.Controlled(current) || _scene.State is CombatState.Facing or CombatState.Action or CombatState.Cast or CombatState.Result
             or CombatState.Moving or CombatState.WaitIdle;
         if (!acting)
@@ -1231,6 +1246,35 @@ public sealed class EnhancedCamera
         }
         return Cleared(originalShot, _subjects, "the original's");
     }
+
+    /// <summary>
+    /// The battle's intro, its first turn the player's: the shot that turn opens on (<see cref="TurnShot"/>, from the bodies as they
+    /// stand), from the first drawn tick, pushed out along its own line by <see cref="CameraTuning.IntroPush"/> of its distance and
+    /// closing in as the fade in runs (<see cref="SceneFacts.IntroLeft"/>), eased so it arrives at rest as the turn opens. Placed, not
+    /// chased: its yaw, pitch and aim don't move, and the turn opens on the shot already shown, with no cut and no ease. The fade in
+    /// from black is the cut that says the turn is the player's. An AI's first turn, or no intro, is null: the shot as before.
+    /// </summary>
+    private Shot? Intro(Combatant current, Shot originalShot)
+    {
+        _intro = false;
+        if (_scene.State != CombatState.Intro || _scene.Controlled(current) || _scene.Freed(current))
+        {
+            _introTotal = 0;
+            return null;
+        }
+        _intro = true;
+        var left = Math.Max(0, _scene.Facts.IntroLeft);
+        _introTotal = Math.Max(_introTotal, left);
+        var k = _introTotal <= 0 ? 0 : (float)left / _introTotal;
+        var shot = TurnShot(current, originalShot);
+        Kind = "the turn to come, pushing in";
+        return shot with { Distance = shot.Distance * (1 + Tuning.IntroPush * k * k) };
+    }
+
+    /// <summary>Whether this tick is the intro's push in (<see cref="Intro"/>), and the ticks it began with.</summary>
+    private bool _intro;
+
+    private int _introTotal;
 
     /// <summary>Whether both sides still have someone on the field who can act.</summary>
     private bool Fighting()

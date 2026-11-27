@@ -14,19 +14,23 @@ namespace HBHT.Rom.Tests;
 /// </summary>
 public sealed partial class StartEarlyTests
 {
-    /// <summary>One watching stretch ended by a turn of the player's opening: its ticks, and how far the aim and yaw went in it.</summary>
-    private sealed record ShortStretch(string Fight, int From, int Ticks, float Aim, float Yaw, bool Struck)
+    /// <summary>
+    /// One watching stretch ended by a turn of the player's opening: its ticks, how far the aim and yaw went in it, how far the goal set
+    /// off from the one it began with for what isn't a result (<see cref="EnhancedCamera.Planned"/>, before the drift: a new shot), and the
+    /// ticks the run-ahead was still looking.
+    /// </summary>
+    private sealed record ShortStretch(string Fight, int From, int Ticks, float Aim, float Yaw, bool Struck, float GoalAim, float GoalYaw, int Looked)
     {
-        public bool SetOff => Aim > 1 || Yaw > 2;
+        public bool SetOff => GoalAim > 0.5f || GoalYaw > 2;
 
-        public override string ToString() => $"{Fight} {From}+{Ticks}: aim {Aim:F1}, yaw {Yaw:F1}°{(Struck ? ", a result struck in it" : "")}";
+        public override string ToString() => $"{Fight} {From}+{Ticks}: aim {Aim:F1}, yaw {Yaw:F1}°, goal set off {GoalAim:F1} and {GoalYaw:F1}°{(Struck ? ", a result struck in it" : "")}, looking {Looked} ticks";
     }
 
     private static List<ShortStretch> Stretches(string fight, Func<Action<Run>, Run> play)
     {
         var found = new List<ShortStretch>();
         var tick = 0;
-        (int From, int Ticks, Vector3 Aim, float Yaw, float Went, float Turned, bool Struck)? cur = null;
+        (int From, int Ticks, Vector3 Aim, float Yaw, float Went, float Turned, bool Struck, Shot Goal, float GoalAim, float GoalYaw, int Looked)? cur = null;
         play(r => r.Each = run =>
         {
             tick++;
@@ -36,17 +40,23 @@ public sealed partial class StartEarlyTests
             var shot = m.Current;
             if (cam.Watch == true && !cam.Released)
             {
-                var c = cur ?? (tick, 0, shot.Aim, shot.Yaw, 0f, 0f, false);
+                var c = cur ?? (tick, 0, shot.Aim, shot.Yaw, 0f, 0f, false, cam.Planned, 0f, 0f, 0);
                 c.Ticks++;
                 c.Went += Vector3.Distance(shot.Aim, c.Aim);
                 c.Turned += MathF.Abs(Shot.Wrap(shot.Yaw - c.Yaw)) * 180 / MathF.PI;
                 (c.Aim, c.Yaw) = (shot.Aim, shot.Yaw);
                 c.Struck |= run.Drawing.Composer.PlayingNow().Any();
+                c.Looked += run.Drawing.Composer.Looking ? 1 : 0;
+                if (run.Drawing.Director.Stop is not { Kind: "result" or "both" })
+                {
+                    c.GoalAim = MathF.Max(c.GoalAim, Vector3.Distance(cam.Planned.Aim, c.Goal.Aim));
+                    c.GoalYaw = MathF.Max(c.GoalYaw, MathF.Abs(Shot.Wrap(cam.Planned.Yaw - c.Goal.Yaw)) * 180 / MathF.PI);
+                }
                 cur = c;
                 return;
             }
             if (cur is { } done && cam.Opened is { First: true })
-                found.Add(new ShortStretch(fight, done.From, done.Ticks, done.Went, done.Turned, done.Struck));
+                found.Add(new ShortStretch(fight, done.From, done.Ticks, done.Went, done.Turned, done.Struck, done.GoalAim, done.GoalYaw, done.Looked));
             cur = null;
         });
         return found;
@@ -80,9 +90,9 @@ public sealed partial class StartEarlyTests
         }
         foreach (var s in all.Where(s => s.Ticks < 90))
             output?.WriteLine("  " + s);
-        // Under 30 ticks none sets off but where a result strikes in it. Between 30 and 60 three or four do (the bandits' 7651 and 10006, the
-        // bandits split's 10887), which a quiet before the opening would stop: WatchQuiet, off (docs/systems/cameras.md, a turn's opening).
+        // Under a second, none sets off on a new shot but for a result: the run-ahead still looking for the turn, the watch is quiet
+        // (BattleComposer.Looking). The camera may still coast to rest from the shot it had.
         Assert.True(all.Count >= 40, $"{all.Count} stretches");
-        Assert.All(all.Where(s => s.Ticks < 30 && !s.Struck), s => Assert.False(s.SetOff, $"{s}"));
+        Assert.All(all.Where(s => s.Ticks < 60 && !s.Struck), s => Assert.False(s.SetOff, $"{s}"));
     }
 }

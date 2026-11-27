@@ -200,6 +200,8 @@ public sealed class BattleDrawing
                 Step(arena, readInput, live: true);
                 _aimHeld = AimHolds();
             }
+            _composer.Looking = Turns == CombatTurns.StartEarly && !Battle.WaitsOnPlayer && !SceneFacts.Decided(Battle)
+                && _composer.Actions.Last - _composer.Slowest() < MaxAhead;
             var clock = Stopwatch.StartNew();
             var search = taped is { } searched ? TickBudget.Taped(searched.Search) : TickBudget.Timed(_composer.SearchBudget);
             var next = _composer.Next(search);

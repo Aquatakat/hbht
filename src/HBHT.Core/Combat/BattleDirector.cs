@@ -316,6 +316,8 @@ public sealed class BattleDirector
         // The watch (docs/systems/cameras.md, "The watch"): no turn of the player's open on the present, they only watch. The shot
         // features what happens next, stop by stop, flown between, and drifts, so long as it still holds what the stop holds.
         Camera.Watch = composer.Live is null;
+        // Not over walkers it holds: the drift took the shot off them (the rats' walkers inside 77% of their stops, from 98%).
+        Camera.TurnPending = composer.Pending is not null && _walkers.Count == 0;
         Camera.TravelCap = null;
         // While the player only watches, every turn about the aim is a move, not a whip: B's own shots between stops (an AI's turn's,
         // its walk's) too, which swung at up to 90°/s.
@@ -323,7 +325,14 @@ public sealed class BattleDirector
         Camera.TurnCap = watching ? t.StopTurnAcceleration : null;
         Camera.TurnTop = watching ? t.StopTurnSpeed : null;
         Camera.Move = null;
-        _quiet = watching && composer.TurnOpensIn(t.WatchQuiet) is not null;
+        // While the run-ahead is still looking for what comes next (BattleComposer.Looking), or a turn of the player's opens within
+        // WatchQuiet, the watch sets off on no new shot for what isn't a result (docs/systems/cameras.md, "The watch", a turn's opening).
+        // Looking found a turn of the player's that waits to open (its walkers and beats still drawing): quiet on till it opens, within
+        // the same LookingMost of the quiet's start.
+        _lookingNow = watching && composer.Looking;
+        _lookingFor = !watching ? 0
+            : composer.Looking || _lookingFor > 0 && composer.TurnOpensIn(t.LookingMost) is not null ? _lookingFor + 1 : 0;
+        _quiet = watching && (_lookingFor is > 0 && _lookingFor <= t.LookingMost || t.WatchQuiet > 0 && composer.TurnOpensIn(t.WatchQuiet) is not null);
         Camera.Stopped = Camera.Watch == true && !Camera.Released && PlanStop(composer, frame, d);
         if (!Camera.Stopped)
         {
@@ -533,23 +542,32 @@ public sealed class BattleDirector
         var shot = Frame(goal, held);
         if (Camera.Watch == false && !Camera.Released && Camera.Motion is { } c)
         {
-            (_watchPitch, _watchLast, _watchKey) = (null, null, null);
+            (_watchPitch, _watchLast, _watchKey, _wasQuiet) = (null, null, null, false);
             return Control(shot, c);
         }
         _controlPitch = null;
         if (Camera.Stopped || Camera.Watch != true || Camera.Released || Camera.Motion is not { } m)
         {
-            (_watchPitch, _watchLast, _watchKey) = (null, null, null);
+            (_watchPitch, _watchLast, _watchKey, _wasQuiet) = (null, null, null, false);
             return shot;
         }
         // A turn of the player's about to open, with its cut: the watch keeps doing what it was doing rather than set off on a turn the
         // cut would cut short (the user's note 738: a wolf's walk began a swing 15 ticks before Alaron's turn cut in).
-        _quietFor = _quiet ? _quietFor + 1 : 0;
-        if (_quiet && _quietFor <= Tuning.WatchQuiet && _watchLast is { } kept)
+        if (_quiet)
         {
-            Framed = "quiet, a turn opening";
-            return kept;
+            // Where the camera comes to rest as the quiet begins: kept, its drift going on over it. (The watch's last shot, kept from an
+            // earlier stretch, was a cut away: the bandits' 1543.)
+            Framed = _lookingFor > 0 ? (_lookingNow ? "quiet, looking ahead" : "quiet, a turn to open") : "quiet, a turn opening";
+            Camera.Move = _shotMove;
+            // The director's own shot: B's own cut to its new plan isn't made either (the bandits' 1543).
+            Camera.Steady = true;
+            if (!_wasQuiet || _quietShot is null)
+                _quietShot = m.Moving ? m.Rest : m.Current;
+            _wasQuiet = true;
+            _watchLast = _quietShot;
+            return _quietShot.Value;
         }
+        _wasQuiet = false;
         // Not a shot a result is held or braced in, nor the pin: those keep what strikes on the screen, seen.
         if (_hold is null && _brace is null && _pin is null)
         {
@@ -663,9 +681,15 @@ public sealed class BattleDirector
     private (int, string)? _watchKey;
     private WatchMove? _shotMove;
     private bool _quiet;
-    private int _quietFor;
+    private int _lookingFor;
+    private bool _lookingNow;
+    private bool _wasQuiet;
+    private Shot? _quietShot;
 
-    /// <summary>Whether a turn of the player's is about to open, so the watch sets off on nothing new (<see cref="CameraTuning.WatchQuiet"/>).</summary>
+    /// <summary>
+    /// Whether the watch sets off on nothing new but a result: the run-ahead still looking (<see cref="BattleComposer.Looking"/>, for
+    /// <see cref="CameraTuning.LookingMost"/> at most), or a turn of the player's about to open (<see cref="CameraTuning.WatchQuiet"/>).
+    /// </summary>
     public bool Quiet => _quiet;
 
     /// <summary>
@@ -729,8 +753,10 @@ public sealed class BattleDirector
         // A draw-back is the goal's it was taken over: a goal of another shot (a beat's cut, a result, a new plan) or a turn of the
         // player's opening is never widened by it. In the player's turn the goal is the character's one shot throughout, however it
         // turns and stands; while watching, a goal not the same shot (SameShot) is another.
+        // A turn's opening lets it go whatever the goal: easing in from a draw-back taken over the shot before, the cut to the turn's
+        // own shot, the same shot near enough, landed widened (the bandits' 1766).
         _opening = Camera.Entering;
-        if ((_opening || Camera.Watch != false) && _backGoal is { } was && !SameShot(was, goal))
+        if (_opening || Camera.Watch != false && _backGoal is { } was && !SameShot(was, goal))
             _back = null;
         _backGoal = goal;
         if (_extra.Count == 0 && _walkers.Count == 0 || Camera.Finder is not { } finder)
@@ -1165,6 +1191,9 @@ public sealed class BattleDirector
                 going.Shot = shot with { Aim = _mark.At, Distance = MathF.Max(shot.Distance, need) };
                 return true;
             }
+            // Quiet, no new walkers' stop: they may be nothing next to what the run-ahead is still looking for.
+            if (_quiet)
+                return false;
             walkers.Shot = FindStop(walkers.Bodies);
             // Where they can't all be held low and near, the bodies walked at and the nearest walkers: never stood back for the rest.
             while (walkers.Shot is null && Drop(walkers))
