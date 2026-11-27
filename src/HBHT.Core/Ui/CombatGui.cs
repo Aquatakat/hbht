@@ -468,16 +468,17 @@ public sealed class CombatGui
         foreach (var bar in _bars.Where(b => !b.Hidden))
         {
             frames.Add((new HudSprite(bar.Frame, bar.FrameX, bar.FrameY, 1, bar.Tint, (bar.FrameWidth, bar.FrameHeight)), bar.Party));
-            frameSlots.Add(_portraits.FirstOrDefault(p => p.Bar == bar && p.Slot is not null)?.Slot);
+            frameSlots.Add(_portraits.FirstOrDefault(p => p.Bar == bar && p.Slot is not null && p.State is PortraitState.Party or PortraitState.Enemy)?.Slot);
         }
 
         var portraits = new List<CombatGuiPortrait>();
-        foreach (var entry in _portraits)
+        for (var i = 0; i < _portraits.Count; i++)
         {
+            var entry = _portraits[i];
             if (entry.Entity is not { } entity || entry.Bar is not { } bar)
                 continue;
             portraits.Add(new CombatGuiPortrait(entity, entry.X, entry.Y, entry.Width, entry.Height, entry.Skull, entry.SkullAlpha, bar.Party)
-                { Slot = entry.Slot });
+                { Slot = entry.Slot, Index = i, InPlay = entry.State is PortraitState.Party or PortraitState.Enemy });
         }
         // CombatGui.DrawHpBars, 0x80087168: over everything, at the frame's place at once, from the live hit points.
         var bars = new List<(HudFill, bool)>();
@@ -515,8 +516,14 @@ public readonly record struct HudFill(int X, int Y, int Width, int Height, Rgba 
 /// <summary>A portrait on the battle screen as <see cref="CombatGui.Snapshot"/> keeps it: whose, where in the original's frame, its skull, and its side.</summary>
 public readonly record struct CombatGuiPortrait(RecordId Entity, int X, int Y, int Width, int Height, bool Skull, byte SkullAlpha, bool Party)
 {
-    /// <summary>The combatant's slot it follows, once in play.</summary>
+    /// <summary>The combatant's slot it follows, once in play. A fallen or fled portrait keeps it, so a slot a reserve has taken has two.</summary>
     public int? Slot { get; init; }
+
+    /// <summary>Which of the battle's portraits it is, the same on every tick of one battle: what tells a slot's fallen portrait from its present occupant's.</summary>
+    public int Index { get; init; }
+
+    /// <summary>Whether its combatant is in play (not fallen, fled or gone), the one portrait of its slot that is.</summary>
+    public bool InPlay { get; init; }
 }
 
 /// <summary>
@@ -534,7 +541,7 @@ public sealed record CombatGuiFrame(
 {
     private static readonly Rgba White = new(255, 255, 255, 255);
 
-    /// <summary>The slot whose portrait each of <see cref="Frames"/> holds, or null for a frame no one in play has.</summary>
+    /// <summary>The slot whose portrait each of <see cref="Frames"/> holds, or null for a frame no one in play has (a fallen or fled portrait's among them).</summary>
     public IReadOnlyList<int?> FrameSlots { get; init; } = [];
 
     /// <summary>The slot each of <see cref="HpBars"/> is for, two fills a slot.</summary>

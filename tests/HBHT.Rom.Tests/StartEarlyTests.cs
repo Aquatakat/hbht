@@ -621,6 +621,9 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
             foreach (var b in f.Bodies)
             {
                 var c = b.Combatant;
+                // A body carried past its leaving fades where it was last drawn, from no tick.
+                if (composer.Departing(c))
+                    continue;
                 // Each body is drawn from its own tick, never an earlier one than before, as the recording has it there.
                 var t = composer.DrawnTickOf(c) ?? throw new Xunit.Sdk.XunitException($"{c} is drawn but has no tick");
                 if (_ticks.TryGetValue(c, out var before))
@@ -642,7 +645,9 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
                 for (var j = i + 1; j < f.Bodies.Length; j++)
                 {
                     var (x, y) = (f.Bodies[i], f.Bodies[j]);
-                    var (tx, ty) = (ticks[x.Combatant], ticks[y.Combatant]);
+                    // One fading where it was last drawn is out of the battle, and touches no one.
+                    if (!ticks.TryGetValue(x.Combatant, out var tx) || !ticks.TryGetValue(y.Combatant, out var ty))
+                        continue;
                     if (tx == ty)
                         continue;
                     var reach = x.Combatant.Body.Sphere.Radius + y.Combatant.Body.Sphere.Radius;

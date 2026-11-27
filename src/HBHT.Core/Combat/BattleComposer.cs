@@ -44,6 +44,15 @@ public sealed class BattleComposer
     private readonly Dictionary<Combatant, Track> _tracks = [];
     /// <summary>What a fast-forward passed over since the last frame composed: its cues are handed over, its sounds and emitters skipped.</summary>
     private readonly List<Moment> _skipped = [];
+
+    /// <summary>
+    /// The bodies a fast-forward carried past their leaving while they showed, each fading out where it was last drawn
+    /// (<see cref="Departing"/>): the body, the ticks it has left, and the alpha it showed at.
+    /// </summary>
+    private readonly Dictionary<Combatant, (DrawnBody Body, int Left)> _departing = [];
+
+    /// <summary>How long a body carried past its leaving fades where it's drawn: half the fading part of the battle's own (<see cref="Battle.FadeTicks"/>), as it stands still.</summary>
+    public const int DepartTicks = Battle.FadeTicks / 4;
     private readonly Func<bool> _waits;
     private int _drawn;
     private int _unscheduled = 1;
@@ -2041,8 +2050,9 @@ public sealed class BattleComposer
             }
             track.Jumped = false;
         }
-        bodies.Sort((x, y) => x.Combatant.Slot.CompareTo(y.Combatant.Slot));
         FaceCasts(bodies);
+        Departing(bodies, where);
+        bodies.Sort((x, y) => x.Combatant.Slot.CompareTo(y.Combatant.Slot));
 
         // Each number, missile and spell's actor from the action that began it; each lasting scene with its body.
         var missiles = new List<DrawnMissile>();
@@ -2115,6 +2125,48 @@ public sealed class BattleComposer
         };
     }
 
+    /// <summary>
+    /// A body that has left the battle never pops out of the drawing (Start Early): one shown on the frame before that a jump of its
+    /// timeline (<see cref="Release"/>, <see cref="SkipHold"/>, <see cref="Bring"/>, <see cref="Resolve"/>) carried past its leaving, its
+    /// fade or its fall skipped, fades out where it was last drawn, still, over <see cref="DepartTicks"/> at most (less from a fade
+    /// under way), and is gone. It's out of the battle: marked freed, so nothing aims at it or frames it, and in no timeline, so it
+    /// blocks no one. A body that plays its own fade to its end, a tick at a time, isn't one.
+    /// </summary>
+    private void Departing(List<DrawnBody> bodies, Dictionary<Combatant, (DrawnBody Body, BattleFrame Frame)> where)
+    {
+        if (Frame is { } before)
+        {
+            foreach (var was in before.Bodies)
+            {
+                var c = was.Combatant;
+                if (was.Alpha > 0 && !where.ContainsKey(c) && !_departing.ContainsKey(c)
+                    && _tracks.TryGetValue(c, out var track) && track.Gone && track.Jumped)
+                {
+                    _departing[c] = (was, Math.Max(1, (DepartTicks * was.Alpha + 254) / 255) + 1);
+                    Departed++;
+                }
+            }
+        }
+        foreach (var c in _departing.Keys.ToList())
+        {
+            var (was, left) = _departing[c];
+            if (where.ContainsKey(c) || --left <= 0)
+            {
+                _departing.Remove(c);
+                continue;
+            }
+            _departing[c] = (was, left);
+            var alpha = (byte)Math.Min(was.Alpha, 255 * left / DepartTicks);
+            bodies.Add(was with { Alpha = alpha, Standing = (was.Standing | BodyState.Freed) & ~BodyState.Active });
+        }
+    }
+
+    /// <summary>How many bodies a jump carried past their leaving, faded where they were drawn (<see cref="Departing"/>).</summary>
+    public int Departed { get; private set; }
+
+    /// <summary>Whether a body is drawn fading where it was last drawn, carried past its leaving (<see cref="Departing"/>).</summary>
+    public bool Departing(Combatant body) => _departing.ContainsKey(body);
+
     /// <summary>The drawn camera, settling over <see cref="CameraTicks"/> on a newer action's as it starts.</summary>
     private DrawnCamera Settling(DrawnCamera to)
     {
@@ -2175,7 +2227,8 @@ public sealed class BattleComposer
         foreach (var p in g.Portraits)
         {
             var mine = p;
-            if (p.Slot is { } slot)
+            // Only the slot's present occupant's portrait follows its body: a fallen or fled one beside it keeps this tick's.
+            if (p is { Slot: { } slot, InPlay: true })
             {
                 var (_, own, left) = Of(slot);
                 if (own is not null && left)
@@ -2184,7 +2237,7 @@ public sealed class BattleComposer
                 {
                     foreach (var q in own.Gui.Portraits)
                     {
-                        if (q.Slot == slot)
+                        if (q.Index == p.Index)
                         {
                             mine = p with { Skull = q.Skull, SkullAlpha = q.SkullAlpha };
                             break;
