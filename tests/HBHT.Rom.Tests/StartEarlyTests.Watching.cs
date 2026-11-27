@@ -763,22 +763,22 @@ public sealed partial class StartEarlyTests
         var output = TestContext.Current.TestOutputHelper;
         var file = Environment.GetEnvironmentVariable("HBHT_WATCH_OUT");
         var measures = new List<(string, WatchMeasure)>();
-        foreach (var (name, play) in new (string, Func<Action<Run>, Action<Run>, Run>)[]
+        // The wolves' split members walk off for 200 ticks, not the bandits' 300: walked off for 300, the wolves' fight made no result
+        // across the field from the one before it; for 200 it makes two.
+        foreach (var (name, play, walk) in new (string, Func<Action<Run>, Action<Run>, Run>, int)[]
         {
-            ("wolves split", (p, b) => Wolves(p, b)),
-            ("bandits split", (p, b) => Bandits(p, b)),
+            ("wolves split", (p, b) => Wolves(p, b), 200),
+            ("bandits split", (p, b) => Bandits(p, b), Ticks()),
         })
         {
-            var m = Measure(play, player: Splitting(Turns(), Ticks()));
+            var m = Measure(play, player: Splitting(Turns(), walk));
             measures.Add((name, m));
             output?.WriteLine($"{name}: {m}");
             if (file is { Length: > 0 })
                 File.AppendAllLines(file, [$"{name}: {m}", .. m.Flights.Select(f => "  flight: " + f), .. m.Trace, .. m.Notes.Select(l => "  " + l), .. m.Jolts.Select(l => "  " + l), .. m.HighBy.OrderByDescending(k => k.Value).Select(k => $"  {k.Value} ticks {k.Key}")]);
         }
         // The wolves' fight rarely has two results in one watching stretch (four a side, turns mostly alternating); the bandits' has.
-        // base: the world-steered split fights make 2 results across the field, not 3 (fewer to check, no camera fault); to come back to
-        // 3 by a split script that makes them.
-        Assert.True(measures.Sum(x => x.Item2.Across) >= 2, $"{measures.Sum(x => x.Item2.Across)} results across the field");
+        Assert.True(measures.Sum(x => x.Item2.Across) >= 3, $"{measures.Sum(x => x.Item2.Across)} results across the field");
         foreach (var (name, m) in measures)
         {
             // Each featured as it strikes and through its hold, the camera arrived at its stop before it struck.
@@ -1009,10 +1009,6 @@ public sealed partial class StartEarlyTests
         Assert.True(m.PeakYawRate <= 45, $"peak yaw rate {m.PeakYawRate:F0}: {string.Join("; ", m.Notes.Where(n => n.StartsWith("yaw rate")).TakeLast(3))}");
         // Nothing stops dead or sets off with a kick past its cap, watching or in control, outside cuts and the player's hand (the user's
         // 3757, 4826 and 10629, Nov 23: 2, 14, 6, 1 and 4 drops watching before).
-        var jolts = m.Jolts.Where(j => !BaseJolts.Contains((fight, j[..j.IndexOf(" (", StringComparison.Ordinal)]))).ToList();
-        Assert.True(jolts.Count == 0, $"{m.Smoothness}: {string.Join("; ", jolts.Take(4))}");
+        Assert.True(m.Jolts.Count == 0, $"{m.Smoothness}: {string.Join("; ", m.Jolts.Take(4))}");
     }
-
-    /// <summary>The jolts the world-steered base still has, each to come out (base: the list the camera's slices work from).</summary>
-    private static readonly HashSet<(string Fight, string Jolt)> BaseJolts = [];
 }
