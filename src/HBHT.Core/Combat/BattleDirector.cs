@@ -95,6 +95,13 @@ public sealed class BattleDirector
     /// </summary>
     private bool _opening;
 
+    /// <summary>The walkers a turn's opening let the draw-back go over, and when (<see cref="Back"/>).</summary>
+    private readonly HashSet<Combatant> _letGo = [];
+    private int _letGoAt = int.MinValue / 2;
+
+    /// <summary>Drawn ticks after a turn's opening within which the walkers it let the draw-back go over aren't drawn back for: two seconds.</summary>
+    private const int BackRetake = 120;
+
     /// <summary>Whether each walker held matters (<see cref="CameraTuning.WalkerMatters"/>), so is worth a draw-back beyond a cheap one.</summary>
     private readonly List<bool> _matters = [];
 
@@ -655,12 +662,26 @@ public sealed class BattleDirector
     {
         var t = Tuning;
         var lens = t.Lens;
+        // The turn toward the pack is kept as the character walks on, so a walk set off from a stand doesn't swing the view back to the
+        // shoulder's own way and the next stand round to the pack again (the user's note 921, Nov 26: 18° there and back as Alaron set
+        // off and stopped); only a new target, or a turn of the player's own steering, takes another.
+        if (Camera.Target != _packTurnOf)
+            (_packTurn, _packTurnOf) = (0, Camera.Target);
         var still = Camera.FollowSpeed is not { } v || new Vector2(v.X, v.Z).Length() < 0.3f;
+        var kept = shot with { Yaw = Shot.Wrap(shot.Yaw + _packTurn) };
         if (!still || Camera.ShoulderPack is not { } pack || !Camera.Kind.Contains("pack", StringComparison.Ordinal) || Camera.FollowAt is not { } me)
-            return shot;
-        var (x, _, depth) = ShotFraming.OnScreen(shot, pack, lens);
+        {
+            if (_packTurn != 0)
+                Framed = "turned toward its pack";
+            return kept;
+        }
+        var (x, _, depth) = ShotFraming.OnScreen(kept, pack, lens);
         if (depth > 0 && MathF.Abs(x) <= t.ShoulderPackWithin)
-            return shot;
+        {
+            if (_packTurn != 0)
+                Framed = "turned toward its pack";
+            return kept;
+        }
         // Toward the side the pack is on: positive x is the screen's right, which a turn of the yaw the other way brings in.
         var way = depth > 0 ? -MathF.Sign(x) : MathF.Sign(Shot.Wrap(MathF.Atan2(shot.Aim.X - pack.X, shot.Aim.Z - pack.Z) - shot.Yaw));
         for (var dy = 3f; dy <= t.ShoulderPackTurn; dy += 3)
@@ -670,11 +691,16 @@ public sealed class BattleDirector
             if (td > 0 && MathF.Abs(tx) <= t.ShoulderPackWithin && ShotFraming.Holds(turned, new ShotSubject(me), lens))
             {
                 Framed = "turned toward its pack";
+                _packTurn = way * ShotFinder.Rad(dy);
                 return turned;
             }
         }
-        return shot;
+        return kept;
     }
+
+    /// <summary>The turn toward its pack the shot over the shoulder keeps (<see cref="Shoulder"/>), and the target it was taken for.</summary>
+    private float _packTurn;
+    private Combatant? _packTurnOf;
 
     private float? _watchPitch;
     private Shot? _watchLast;
@@ -755,7 +781,8 @@ public sealed class BattleDirector
         // turns and stands; while watching, a goal not the same shot (SameShot) is another.
         // A turn's opening lets it go whatever the goal: easing in from a draw-back taken over the shot before, the cut to the turn's
         // own shot, the same shot near enough, landed widened (the bandits' 1766).
-        _opening = Camera.Entering;
+        // Its first opening only: a turn come back to from a menu, an aim or a hold keeps its draw-back.
+        _opening = Camera.Entering && Camera.Opened is { First: true };
         if (_opening || Camera.Watch != false && _backGoal is { } was && !SameShot(was, goal))
             _back = null;
         _backGoal = goal;
@@ -830,8 +857,14 @@ public sealed class BattleDirector
     private Shot Back(Shot goal, IReadOnlyList<ShotSubject> held)
     {
         // A turn of the player's opens on its own shot, its cut never widened: walkers still walking draw it back from there.
+        // The walkers its draw-back was let go over aren't drawn back for again within BackRetake: let go and taken again over the same
+        // walkers, the view closed in and opened out within a second (the bandits' 9265: 14 to 8.7 as Sholeh's turn opened, 9.4 after).
         if (_opening)
         {
+            _letGo.Clear();
+            foreach (var (who, _, _) in _closing)
+                _letGo.Add(who);
+            _letGoAt = _drawn;
             Framed = "goal";
             return goal;
         }
@@ -840,6 +873,8 @@ public sealed class BattleDirector
         var distance = goal.Distance;
         for (var i = 0; i < _walkers.Count; i++)
         {
+            if (_drawn - _letGoAt <= BackRetake && _letGo.Contains(_closing[i].Who))
+                continue;
             var w = _walkers[i];
             _all.Clear();
             _all.AddRange(held);

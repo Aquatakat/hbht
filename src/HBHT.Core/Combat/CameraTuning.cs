@@ -501,8 +501,8 @@ public sealed record CameraTuning
 
     /// <summary>
     /// A turn the player walks keeps one height (<c>EnhancedCamera.Height</c>): its pitch eases at no more than this many degrees a
-    /// second, to no more than <see cref="TurnRise"/> above the opening's (or <see cref="PreferredPitch"/>), and the shot over the
-    /// shoulder holds no farther than <see cref="TurnReach"/> times the opening's distance.
+    /// second, to no more than <see cref="TurnRise"/> above <see cref="PreferredPitch"/> however high the framing would go (its opening's
+    /// too), and the shot over the shoulder holds no farther than <see cref="TurnReach"/> times the opening's distance.
     /// </summary>
     public float TurnPitchRate { get; init; } = 10;
 

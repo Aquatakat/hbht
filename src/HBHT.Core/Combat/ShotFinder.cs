@@ -384,6 +384,12 @@ public sealed class TargetCone
     private int _challengerTicks;
     private int _lostTicks;
 
+    /// <summary>The target let go last, and the picks since: one taken again soon after is as one further off.</summary>
+    private (object? Who, int Ago) _left;
+
+    /// <summary>How many picks after a target's let go it counts as left (<see cref="Pick"/>): two seconds.</summary>
+    public const int LeftTicks = 120;
+
     /// <summary>The target held, or null.</summary>
     public object? Target { get; private set; }
 
@@ -396,6 +402,7 @@ public sealed class TargetCone
         Target = null;
         _challenger = null;
         _lostTicks = 0;
+        _left = (null, 0);
     }
 
     /// <summary>Holds <paramref name="who"/> as the target, whether or not it's in the cone: a turn opening on its nearest enemy.</summary>
@@ -449,10 +456,17 @@ public sealed class TargetCone
     /// <param name="me">Where the character is.</param>
     /// <param name="heading">The way it points.</param>
     /// <param name="atOnce">The likeliest is taken now, not once it has been so a while: a turn opening.</param>
-    public bool Pick(Vector3 me, Vector2 heading, IEnumerable<TargetCandidate> candidates, CameraTuning t, bool atOnce = false)
+    /// <param name="walking">
+    /// Whether the character walks. A challenger farther off than the one held, or the one let go within <see cref="LeftTicks"/>, counts
+    /// its ticks only while they do, its way settled on: standing, the one held stays (the user's note 921: a far goblin taken from the
+    /// pack's as Alaron stood).
+    /// </param>
+    public bool Pick(Vector3 me, Vector2 heading, IEnumerable<TargetCandidate> candidates, CameraTuning t, bool atOnce = false, bool walking = true)
     {
+        _left.Ago++;
         if (heading.LengthSquared() < 1e-6f)
             return false;
+        var heldDistance = float.PositiveInfinity;
         object? best = null;
         var (bestScore, bestDistance) = (float.NegativeInfinity, 0f);
         float? held = null;
@@ -463,7 +477,7 @@ public sealed class TargetCone
             if (Likelihood(me, heading, c, t) is not { } score)
                 continue;
             if (Equals(c.Who, Target))
-                held = score;
+                (held, heldDistance) = (score, new Vector2(c.At.X - me.X, c.At.Z - me.Z).Length());
             if (score > bestScore)
                 (bestScore, best, bestDistance) = (score, c.Who, new Vector2(c.At.X - me.X, c.At.Z - me.Z).Length());
         }
@@ -476,8 +490,11 @@ public sealed class TargetCone
         if (challenger is null || held is not null && !Equals(challenger, _challenger))
             _challengerTicks = 0;
         _challenger = challenger;
-        if (challenger is not null && (atOnce || ++_challengerTicks >= HoldTicks(bestDistance, t)))
+        var settled = walking || held is null || bestDistance < heldDistance && !(Equals(challenger, _left.Who) && _left.Ago <= LeftTicks);
+        if (challenger is not null && (atOnce || (settled ? ++_challengerTicks : _challengerTicks) >= HoldTicks(bestDistance, t)))
         {
+            if (Target is not null)
+                _left = (Target, 0);
             Target = challenger;
             (_challenger, _lostTicks) = (null, 0);
             return true;
@@ -485,6 +502,7 @@ public sealed class TargetCone
         // Let go once it has been out of them LoseHold, or has left the field.
         if (Target is not null && held is null && (atOnce || !present || _lostTicks >= t.LoseHold))
         {
+            _left = (Target, 0);
             Target = null;
             _lostTicks = 0;
             return true;

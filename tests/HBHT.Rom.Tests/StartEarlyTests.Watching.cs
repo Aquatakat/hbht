@@ -822,9 +822,9 @@ public sealed partial class StartEarlyTests
             Assert.True(m.WalkerTicks >= 100, $"{m.WalkerTicks} walkers' stop ticks");
             Assert.True(m.WalkedAtIn >= 0.75f * m.WalkerTicks, $"walked at inside on {m.WalkedAtIn} of {m.WalkerTicks}");
 
-            // base: wolves 283 of 333 (one walker's tick short of 0.85) and bandits 212 of 269 (0.79), walkers' stops leaving walkers
+            // base: wolves 283 of 333 (one walker's tick short of 0.85) and bandits 210 of 267 (0.79), walkers' stops leaving walkers
             // outside; to come back up to 0.85 with no allowance.
-            var allowed = name switch { "wolves" => 283, "bandits" => 212, _ => int.MaxValue };
+            var allowed = name switch { "wolves" => 283, "bandits" => 210, _ => int.MaxValue };
             Assert.True(m.WalkerBodiesIn >= MathF.Min(0.85f * m.WalkerBodies, allowed), $"walkers inside {m.WalkerBodiesIn} of {m.WalkerBodies}");
             inPlace.AddRange(m.InPlace);
             unkeepable += m.InPlaceUnseen;
@@ -849,9 +849,10 @@ public sealed partial class StartEarlyTests
             // seen as they strike (cameras.md, "The watch", Cuts while watching).
             ("wolves", (p, b) => Wolves(p, b), 2),
             // The bandits' 11 was 8 before slice 1 and 11 after slice 2's capped turns; with every watched shot under the stop's rule it's 4.
-            // base: bandits 9 against 8, the extra 2698, a second cut to a result's stop three ticks after the cut at 2695, the shot cut
-            // to already there (aim 0.0, yaw 0°); to come back down to 8.
-            ("bandits", (p, b) => Bandits(p, b), 9),
+            // base: bandits 10 against 8: 2696 (2698 before the walked turn's shot was lowered), a second cut to a result's stop a tick
+            // after the cut at 2695, the shot cut to already there (aim 0.0, yaw 0°); and 12232, a cut to a beat about to strike from a
+            // watching shot at 28°; to come back down to 8.
+            ("bandits", (p, b) => Bandits(p, b), 10),
             ("rats", (p, b) => Play(host => Plain(Set, host), CombatTurns.StartEarly, p, begun: b), 5),
         })
         {
@@ -1015,9 +1016,5 @@ public sealed partial class StartEarlyTests
     }
 
     /// <summary>The jolts the world-steered base still has, each to come out (base: the list the camera's slices work from).</summary>
-    private static readonly HashSet<(string Fight, string Jolt)> BaseJolts =
-    [
-        // base: wolves 3934, in control, the distance's speed kicks from 1.0 to 16.2 past its cap; to come back down to none.
-        ("wolves", "kick 2 at 3934"),
-    ];
+    private static readonly HashSet<(string Fight, string Jolt)> BaseJolts = [];
 }

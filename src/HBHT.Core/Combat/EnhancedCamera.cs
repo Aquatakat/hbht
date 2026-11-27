@@ -476,6 +476,8 @@ public sealed class EnhancedCamera
         _rested = (null, Vector3.Zero);
         Released = false;
         _cone.Clear();
+        _headingWas = null;
+        _meWas = null;
         _framing = null;
         _spellAim = null;
         _aiming = null;
@@ -1403,8 +1405,20 @@ public sealed class EnhancedCamera
         return shot;
     }
 
+    /// <summary>Ticks a walked turn's low shot was cleared of a hidden character or target by standing to one side (<see cref="Height"/>), and by going higher.</summary>
+    public int SideClears { get; private set; }
+
+    /// <inheritdoc cref="SideClears"/>
+    public int HighClears { get; private set; }
+
     /// <summary>Which of the character and the target the standing shot held as it was taken.</summary>
     private bool[] _standHeldOf = [];
+
+    /// <summary>The character's heading the tick before, the way it points (<see cref="TurnShotFound"/>'s carry).</summary>
+    private float? _headingWas;
+
+    /// <summary>Where the character stood the tick before (<see cref="TurnShotFound"/>).</summary>
+    private Vector3? _meWas;
 
     private Shot TurnShotFound(Combatant current, Shot originalShot)
     {
@@ -1413,6 +1427,13 @@ public sealed class EnhancedCamera
         // What the shot is placed by: the point that follows them, so their stride doesn't jolt it.
         var anchor = _followOf == current ? _follow.At : me;
         var heading = _scene.Heading(current);
+        // How far the character's heading turned since the tick before: the steering the orbit may carry (below).
+        var headingYaw = MathF.Atan2(heading.X, heading.Y);
+        var steered = _headingWas is { } hw ? MathF.Abs(Shot.Wrap(headingYaw - hw)) : 0;
+        _headingWas = headingYaw;
+        // Whether the character walks this tick, by its own body (the point the shot follows them by still moves a while after they stop).
+        var walking = _meWas is { } mw && Flat(me - mw) > 0.005f;
+        _meWas = me;
         // The most the speed the shot's turned at by itself changes in a tick.
         var speedUp = Rad(t.TurnAcceleration) / 3600;
         _candidates.Clear();
@@ -1440,7 +1461,7 @@ public sealed class EnhancedCamera
         }
         // A new target held: the shot isn't turned to it, and its framing is found again only if the one held doesn't show the character
         // and it.
-        if (_opening is null && _cone.Pick(me, heading, _candidates, t))
+        if (_opening is null && _cone.Pick(me, heading, _candidates, t, walking: walking))
             _sinceDecide = int.MaxValue / 2;
         NewSubjects();
         _subjects.Add(_scene.Sphere(current));
@@ -1548,9 +1569,13 @@ public sealed class EnhancedCamera
         // caught up later: the view never turns hard to a target. The way to the target, not to its pack's middle: walking straight at one
         // at the pack's edge doesn't turn the view.
         var behind = Look(anchor, at);
+        // Turned by the player's steering, not by the way to the target alone: the orbit carries no more of the way's turn than the
+        // character's own heading turned (the user's note 921, Nov 26: walking a steady line past a pack, the view orbited 28° to keep the
+        // target over the shoulder). Running round a pack turns the heading, and the view with it.
         var (change, most) = _behind is { } b
             ? (Shot.Wrap(behind - b.Behind),
-                b.Target != target || _cone.Losing || _letGo > 0 ? 0 : Rad(t.CarryTurn) / 60 * Fade(Flat(at - anchor) - t.StrikeRange, t.ShoulderNear))
+                b.Target != target || _cone.Losing || _letGo > 0 ? 0
+                    : MathF.Min(steered, Rad(t.CarryTurn) / 60) * Fade(Flat(at - anchor) - t.StrikeRange, t.ShoulderNear))
             : (0, 0);
         var carried = Math.Clamp(Math.Clamp(change, -most, most), _carried - speedUp, _carried + speedUp);
         Absorb(change - carried);
@@ -1668,8 +1693,45 @@ public sealed class EnhancedCamera
     private Shot Height(Shot shot, bool opening, Combatant current)
     {
         var t = Tuning;
+        // Low: never above PreferredPitch + TurnRise, the opening too. A framing that holds a pack only from higher isn't raised for: what
+        // the low shot doesn't hold is beyond the character, in depth, or not the shot's business (the bandits' 30° turns).
+        var highest = Rad(t.PreferredPitch + t.TurnRise);
+        // Where the low shot hides the target behind the character (or the character), the shot stands to one side of them rather than
+        // climbing: its aim moved across the view, the character off the frame's middle, as over the shoulder does. Only where no step
+        // to the side clears them does it go up, by another TurnRise at most.
+        if (_finder is { } finder && _subjects.Count >= 2)
+        {
+            var pair = _subjects.Take(2).ToList();
+            var low = shot with { Pitch = MathF.Min(shot.Pitch, highest) };
+            if (finder.HiddenWeight(low, pair) > 0)
+            {
+                var f = low.Forward;
+                var across = Vector3.Normalize(new Vector3(f.Z, 0, -f.X));
+                Shot? side = null;
+                foreach (var by in (float[])[0.6f, -0.6f, 1.2f, -1.2f, 1.8f, -1.8f])
+                {
+                    var moved = low with { Aim = low.Aim + across * by };
+                    if (finder.HiddenWeight(moved, pair) == 0 && pair.All(p => ShotFraming.Holds(moved, p with { Radius = 0 }, t.Lens)))
+                    {
+                        side = moved;
+                        break;
+                    }
+                }
+                if (side is { } aside)
+                {
+                    shot = shot with { Aim = aside.Aim };
+                    SideClears++;
+                }
+                else if (shot.Pitch > highest)
+                {
+                    highest = MathF.Min(shot.Pitch, Rad(t.PreferredPitch + 2 * t.TurnRise));
+                    HighClears++;
+                }
+            }
+        }
         if (opening || _height is not { } h)
         {
+            shot = shot with { Pitch = MathF.Min(shot.Pitch, highest) };
             _height = (shot.Pitch, shot.Distance, shot.Pitch, shot.Distance);
             return shot;
         }
@@ -1678,7 +1740,6 @@ public sealed class EnhancedCamera
         var pace = shot.Distance > h.Distance ? t.DrawBackPace / zoomIn : 1 / zoomIn;
         var distance = h.Distance + (shot.Distance - h.Distance) * (1 - MathF.Exp(-tick * pace));
         var rate = Rad(t.TurnPitchRate) * tick;
-        var highest = MathF.Max(h.OpenPitch, Rad(t.PreferredPitch)) + Rad(t.TurnRise);
         var pitch = h.Pitch + Math.Clamp(MathF.Min(shot.Pitch, highest) - h.Pitch, -rate, rate);
         var held = shot with { Pitch = pitch, Distance = distance };
         var me = _scene.Centre(current);
