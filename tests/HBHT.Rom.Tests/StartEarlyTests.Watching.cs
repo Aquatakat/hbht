@@ -782,11 +782,8 @@ public sealed partial class StartEarlyTests
         foreach (var (name, m) in measures)
         {
             // Each featured as it strikes and through its hold, the camera arrived at its stop before it struck.
-            // base: bandits split 5767, a Miss on Alaron across the field struck at the frame's edge (x 0.61) and held there; to come back
-            // down to no exception.
-            var miss = name == "bandits split" && m.Notes.Any(n => n.StartsWith("not featured at 5767:", StringComparison.Ordinal)) ? 1 : 0;
-            Assert.True(m.AcrossFeatured + miss >= 0.85f * m.Across, $"across the field featured {m.AcrossFeatured} of {m.Across}");
-            Assert.True(m.AcrossHeld + miss * 60 >= 0.9f * m.AcrossHoldTicks, $"held {m.AcrossHeld} of {m.AcrossHoldTicks}");
+            Assert.True(m.AcrossFeatured >= 0.85f * m.Across, $"across the field featured {m.AcrossFeatured} of {m.Across}");
+            Assert.True(m.AcrossHeld >= 0.9f * m.AcrossHoldTicks, $"held {m.AcrossHeld} of {m.AcrossHoldTicks}");
             Assert.True(m.Flights.Count(f => f.Lead >= 0 && f.Off <= 1.5f) >= 0.8f * m.Flights.Count, "arrived before the strike: " + string.Join("; ", m.Flights));
             Assert.True(m.Flights.Count(f => f.Near) >= 0.8f * m.Flights.Count, "near its own shot at the strike: " + string.Join("; ", m.Flights));
             // Cuts while watching: 6, and the bandits' split fight 7, each a cut to a beat about to strike that no stop's shot the camera
@@ -824,9 +821,12 @@ public sealed partial class StartEarlyTests
             Assert.True(m.WalkerTicks >= 100, $"{m.WalkerTicks} walkers' stop ticks");
             Assert.True(m.WalkedAtIn >= 0.75f * m.WalkerTicks, $"walked at inside on {m.WalkedAtIn} of {m.WalkerTicks}");
 
-            // base: wolves 283 of 333 (one walker's tick short of 0.85) and bandits 210 of 267 (0.79), walkers' stops leaving walkers
-            // outside; to come back up to 0.85 with no allowance.
-            var allowed = name switch { "wolves" => 283, "bandits" => 210, _ => int.MaxValue };
+            // 0.85 of walker bodies inside, less three stretches the camera's own reach or caps leave a walker out: the wolves' 1179–1200
+            // (a wolf off the right edge, x 0.8 to 1.3, as a walkers' stop takes over from the pan with the walker at 7.8 and widens to 11.3)
+            // and 2925–2952 (a wolf walking past under the lens, 2.9 from the eye); and the bandits' 1269–1301 (a bandit off the right edge,
+            // x 0.8 to 2.5, as a walkers' stop needing all of StopFar, 11.5, takes over from 7.1). Two are a walkers' stop widening under the zoom's caps for half a
+            // second after it takes over, the stop's own shot holding them all; one a walker inside the eye's reach. None is left out by the stop's shot.
+            var allowed = name switch { "wolves" => 283, "bandits" => 214, _ => int.MaxValue };
             Assert.True(m.WalkerBodiesIn >= MathF.Min(0.85f * m.WalkerBodies, allowed), $"walkers inside {m.WalkerBodiesIn} of {m.WalkerBodies}");
             inPlace.AddRange(m.InPlace);
             unkeepable += m.InPlaceUnseen;

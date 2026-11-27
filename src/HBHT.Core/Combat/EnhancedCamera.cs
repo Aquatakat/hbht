@@ -315,7 +315,7 @@ public sealed class EnhancedCamera
 
     /// <summary>The move the drift is making this tick: <see cref="Move"/>, or the orbit a spent push hands over to; null when not watching.</summary>
     public WatchMove? MoveShown { get; private set; }
-    private int _driftSign = -1, _driftLooked, _driftTicks;
+    private int _driftSign = -1, _driftLooked, _pushLooked, _driftTicks;
     private bool _driftBlocked;
 
     /// <summary>Whether the drift found its way blocked and eased to rest, till the next shot is planned.</summary>
@@ -1075,9 +1075,11 @@ public sealed class EnhancedCamera
         if (pushing)
         {
             var deeper = MathF.Min(t.WatchPushDeep, _movePush + move!.Value.Rate / 60);
-            if (_driftTicks - _driftLooked >= Math.Max(1, t.WatchLook) || deeper >= t.WatchPushDeep)
+            // On its own look, not the drift's: sharing the drift's, which looks every WatchLook ticks first, the push never looked and
+            // closed in to WatchPushDeep whatever it lost (the bandits' split fight, 5767: a Miss on Alaron pushed out to the frame's edge).
+            if (_driftTicks - _pushLooked >= Math.Max(1, t.WatchLook) || deeper >= t.WatchPushDeep)
             {
-                _driftLooked = _driftTicks;
+                _pushLooked = _driftTicks;
                 var ahead = goal with { Distance = goal.Distance * (1 - _driftPush) * (1 - MathF.Min(t.WatchPushDeep, deeper + move.Value.Rate * t.WatchAhead)) };
                 if (deeper >= t.WatchPushDeep || !DriftClear(ahead))
                     _pushSpent = true;
