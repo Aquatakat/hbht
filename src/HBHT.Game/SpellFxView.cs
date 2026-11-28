@@ -125,6 +125,9 @@ public partial class SpellFxView : Node3D
             shown = new Shown(scene, _models.Glb(visual.Id)!.Extras) { Level = new Level(scene, null) };
             shown.Scrolling = _models.Scrolls.Attach(visual.Id, scene);
             shown.Head = _bodies(visual.Owner)?.Locator(3)?.ToGodot();
+            // Hidden till a frame drawn has it (Sync): under Start Early a lasting scene is drawn from its body's own timeline, which a
+            // caster among their own spell's targets reaches seconds after the cue, and till then it stood whole at their feet.
+            shown.Level.Show(0);
         }
         else
         {
