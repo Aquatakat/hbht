@@ -121,6 +121,15 @@ public sealed record CameraTuning
     public float AimEntryPitchMost { get; init; } = 40;
 
     /// <summary>
+    /// Entering a blow's aim, how much higher than the view the nearest shot may stand, degrees (a target seen over the attacker's
+    /// shoulder), and by how many degrees of move the way round toward the shoulder shot is preferred to the other.
+    /// </summary>
+    public float AimEntryRise { get; init; } = 12;
+
+    /// <inheritdoc cref="AimEntryRise"/>
+    public float AimEntryPrefer { get; init; } = 5;
+
+    /// <summary>
     /// Where the view is already within <see cref="AimEntryTurn"/> of the shoulder, entering leans in instead: the aim this far toward the
     /// middle of the attacker and the body under the cursor, units, and the distance this share nearer, eased over
     /// <see cref="BlowLeanTicks"/> ticks. A quarter of the way and 8% nearer, the lean of Nov 22 (note 8717), was too little to see.

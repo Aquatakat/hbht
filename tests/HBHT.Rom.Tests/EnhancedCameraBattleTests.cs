@@ -753,7 +753,7 @@ public sealed class EnhancedCameraBattleTests(Na10Import fixture)
                     notes.Add($"{e.Kind}: {turn:F0} deg, distance {e.Planned.Distance / b.Distance:P0}");
                     switch (e.Kind)
                     {
-                        case "aiming a blow, turned toward the shoulder":
+                        case "aiming a blow, turned":
                             turned++;
                             Assert.True(turn >= t.AimEntryTurn - 0.01f, notes[^1]);
                             break;

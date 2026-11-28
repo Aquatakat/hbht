@@ -2654,9 +2654,15 @@ public sealed class EnhancedCamera
         _subjects.Add(_scene.Sphere(current));
         if (Owner() is not { } cursor || cursor == current)
         {
-            _blowAim = null;
+            // No other body under the cursor (the cursor on the attacker, as an aim opened from the items menu can): the entry still
+            // shows, a lean in toward the attacker, held while the cursor stays.
             Kind = "aiming a blow";
-            return _motion?.Current ?? originalShot;
+            if (_blowAim is { } self && self.Cursor == current)
+                return _blowLean is { } leaning ? Lean(leaning) : self.Shot;
+            var shown = _motion?.Current ?? originalShot;
+            var leanedIn = Leaned(shown, current, current);
+            (_blowBase, _blowAim, _blowLean) = ((shown, true), (current, leanedIn), (shown, leanedIn, 0));
+            return Lean(_blowLean.Value);
         }
         _subjects.Add(_scene.Sphere(cursor));
         if (_blowAim is { } held && held.Cursor == cursor)
@@ -2700,16 +2706,29 @@ public sealed class EnhancedCamera
             from ??= view;
             return LeanTo(leaned, "aiming a blow, leaned in");
         }
-        // The first yaw from the view toward the ideal, at least AimEntryTurn round, that holds them both and hides neither.
+        // The nearest shot that holds them both and hides neither, by the whole move: at least AimEntryTurn round either way, at the
+        // view's pitch or a little higher (AimEntryRise), which sees the target over the attacker's shoulder where a level shot has the
+        // attacker in the way. The way toward the ideal is preferred where the two ways are within AimEntryPrefer of each other.
         var pitch = Math.Clamp(view.Pitch, Rad(t.PreferredPitch), Rad(t.AimEntryPitchMost));
-        var way = toward < 0 ? -1 : 1;
-        var most = MathF.Max(MathF.Abs(toward), least);
+        var towardWay = toward < 0 ? -1 : 1;
+        var idealCost = MathF.Abs(toward) + MathF.Abs(ideal.Pitch - view.Pitch);
         Shot? turned = null;
-        for (var by = least; by < most - 1e-4f && turned is null; by += Rad(5))
+        var best = idealCost - Rad(t.AimEntryPrefer);
+        for (var by = least; by <= MathF.PI + 1e-4f && by < best + Rad(t.AimEntryPrefer); by += Rad(5))
         {
-            var k = finder.Framed(_subjects, Shot.Wrap(view.Yaw + way * by), pitch, t.ShoulderDistance, Lead(me, there));
-            if (Fits(k))
-                turned = k;
+            foreach (var way in (int[])[towardWay, -towardWay])
+            {
+                for (var rise = 0f; rise <= Rad(t.AimEntryRise) + 1e-4f; rise += Rad(4))
+                {
+                    var p = MathF.Min(pitch + rise, Rad(t.AimEntryPitchMost));
+                    var cost = by + MathF.Abs(p - view.Pitch) + (way == towardWay ? -Rad(t.AimEntryPrefer) : 0);
+                    if (cost >= best)
+                        continue;
+                    var k = finder.Framed(_subjects, Shot.Wrap(view.Yaw + way * by), p, t.ShoulderDistance, Lead(me, there));
+                    if (Fits(k))
+                        (turned, best) = (k, cost);
+                }
+            }
         }
         // Nothing nearer serves: the ideal itself. Leaned in too, so backing out to the turn lets the lean out and shows that edge.
         var shot = turned ?? ideal;
@@ -2717,7 +2736,7 @@ public sealed class EnhancedCamera
         // The pan into the aim eases the whole move, the lean with it.
         var leanedTo = Leaned(shot, current, cursor);
         from = leanedTo;
-        return LeanTo(leanedTo, turned is null ? "aiming a blow, over the shoulder" : "aiming a blow, turned toward the shoulder");
+        return LeanTo(leanedTo, turned is null ? "aiming a blow, over the shoulder" : "aiming a blow, turned");
     }
 
     private void ForgetBlowAim()

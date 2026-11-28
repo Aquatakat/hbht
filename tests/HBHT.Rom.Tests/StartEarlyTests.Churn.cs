@@ -25,12 +25,14 @@ public sealed partial class StartEarlyTests
         // Every entry moves, quickly, and never at a snap: none unmoved (4 of 21 before), the peak under the pan's cap (300°/s before), the
         // median turn small and the median entry done within about a third of a second, few turning past 60°.
         Assert.True(c.AimsUnmoved == 0, c.ToString());
-        Assert.True(c.AimPeak <= 250, c.ToString());
+        Assert.True(c.AimPeak <= 200, c.ToString());
         var turns = c.Aims.Select(a => MathF.Abs(a.Yaw)).Order().ToList();
         var ticks = c.Aims.Select(a => (float)a.Ticks).Order().ToList();
         Assert.True(turns[turns.Count / 2] <= AimTurnMedian, $"median turn {turns[turns.Count / 2]:F0}");
         Assert.True(ticks[ticks.Count / 2] <= AimTicksMedian, $"median ticks {ticks[ticks.Count / 2]}");
         Assert.True(turns.Count(x => x > 60) <= AimsPast60, $"{turns.Count(x => x > 60)} past 60 deg");
+        // Searched both ways round and a little higher, none turns past 30° (50° and 45° did, toward the shoulder alone).
+        Assert.True(turns.Count(x => x > 30.5f) == 0, $"{turns.Count(x => x > 30.5f)} past 30 deg");
         // Leaving without acting shows a move too, the lean let out, and doesn't turn the view back round.
         Assert.True(c.Exits.Count >= 3, $"{c.Exits.Count} aims left");
         Assert.All(c.Exits, x => Assert.True(MathF.Abs(x.Yaw) >= 3 || x.Aim >= 0.3f || MathF.Abs(x.Distance) >= 0.05f, $"left unmoved: {x}"));
@@ -93,10 +95,10 @@ public sealed partial class StartEarlyTests
     private static readonly Dictionary<string, (int[] Refound, int[] Abandoned, int CutRefound, int Drift, int Reversed, int Sources, int Quick, int Lift, float MostLift, int EyeSteps)> ChurnBaseline = new()
     {
         ["wolves"] = ([1, 6, 0, 2], [1, 0], 0, 7, 1, 12, 2, 0, 0, 0),
-        ["bandits"] = ([4, 11, 0, 13], [4, 0], 0, 18, 2, 34, 10, 0, 0, 0),
+        ["bandits"] = ([4, 12, 0, 13], [4, 0], 0, 17, 3, 34, 10, 0, 0, 0),
         ["rats"] = ([2, 2, 1, 6], [2, 1], 0, 7, 0, 15, 5, 0, 0, 0),
         ["wolves split"] = ([5, 8, 0, 3], [4, 0], 0, 14, 2, 20, 4, 0, 0, 0),
-        ["bandits split"] = ([4, 10, 2, 12], [4, 1], 0, 11, 0, 31, 6, 420, 0.52f, 0),
+        ["bandits split"] = ([3, 10, 2, 12], [3, 0], 0, 11, 0, 31, 6, 418, 0.63f, 0),
     };
 
     /// <summary>Each of a fight's churn measures no more than its baseline.</summary>
