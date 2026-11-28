@@ -961,6 +961,13 @@ public sealed class BattleComposer
     /// </summary>
     public TimeSpan? SearchBudget { get; set; } = TimeSpan.FromMilliseconds(2);
 
+    /// <summary>
+    /// A budget counted in work in place of <see cref="SearchBudget"/>'s time, if set: a drawn tick's searches stop on their this-many-th
+    /// start tried (0 for never), whatever the machine's speed, so a fight played twice plays the same (the Start Early tests). Null, the
+    /// game's: the clock decides.
+    /// </summary>
+    public int? SearchChecks { get; set; }
+
     /// <summary>Whether all of an action's ticks are known, and all its episodes' that could carry on past it.</summary>
     private bool Settled(DrawnAction b) =>
         b.Closed && (_actions.Last >= b.Last + BattleActions.TailCap || _waits());

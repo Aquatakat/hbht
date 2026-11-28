@@ -260,6 +260,9 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     private (Run Original, Run Early) Both(Func<ICombatHost, Built> build, Action<Run> player) =>
         (Play(build, CombatTurns.Original, player), Play(build, CombatTurns.StartEarly, player));
 
+    /// <summary>The starts the composer may try in a drawn tick of these fights (<see cref="BattleComposer.SearchChecks"/>).</summary>
+    private const int SearchChecks = 40;
+
     private sealed class Run
     {
         public required Built Built { get; init; }
@@ -325,6 +328,10 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         zone.Keys.Output = recorder;
         recorder.Keys = zone.Keys;
         var drawing = new BattleDrawing(built.Battle, recorder, null, audio) { Budget = null, TicksAhead = 97, Turns = turns, HandCamera = hand };
+        // The composer's search counted in work, not time, so a fight plays the same however busy the machine (the clock's 2 ms let it
+        // play two fights from the same code under load): stopped on its SearchChecks-th start tried in a drawn tick, about what 2 ms
+        // allows here unloaded (docs/systems/cameras.md, "The watch").
+        drawing.Composer.SearchChecks = SearchChecks;
         zone.Camera = drawing.Camera;
         var run = new Run { Built = built, Drawing = drawing, Recorder = recorder, Zone = zone, Meanwhile = meanwhile };
         var watch = turns == CombatTurns.StartEarly ? new Watch(drawing) : null;

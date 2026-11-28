@@ -203,7 +203,8 @@ public sealed class BattleDrawing
             _composer.Looking = Turns == CombatTurns.StartEarly && !Battle.WaitsOnPlayer && !SceneFacts.Decided(Battle)
                 && _composer.Actions.Last - _composer.Slowest() < MaxAhead;
             var clock = Stopwatch.StartNew();
-            var search = taped is { } searched ? TickBudget.Taped(searched.Search) : TickBudget.Timed(_composer.SearchBudget);
+            var search = taped is { } searched ? TickBudget.Taped(searched.Search)
+                : _composer.SearchChecks is { } checks ? TickBudget.Taped(checks) : TickBudget.Timed(_composer.SearchBudget);
             var next = _composer.Next(search);
             Spent = new DrawnBudgets(ahead?.SpentAt ?? 0, search.SpentAt, ahead?.ByClock == true || search.ByClock);
             Direct(next);
