@@ -31,7 +31,7 @@ public sealed class BeatShotsTests
         ShotSubject[] beats = [At(0, 0), At(8, 3), At(-4, 9)];
         var first = shots.Find(beats, 0.3f, null);
         Assert.NotNull(first);
-        Assert.True(shots.Sees(first.Value, beats));
+        Assert.True(ShotJudge.Serves(first.Value, beats, shots.Seen()));
         foreach (var b in beats)
             Assert.True(ShotFraming.Holds(first.Value, b with { Radius = 0 }, T.Lens));
         Assert.Equal(first, shots.Find(beats, 0.3f, null));

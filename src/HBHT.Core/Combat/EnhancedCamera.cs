@@ -272,10 +272,21 @@ public sealed class EnhancedCamera
     public Shot Planned { get; private set; }
 
     /// <summary>
-    /// Set by Start Early's director each tick: whether the player only watches (no turn of theirs open and drawn on the present), so the
-    /// watch's drift turns the shot (docs/systems/cameras.md, "The watch"). Null without the director: no drift.
+    /// Whose the camera is (docs/systems/cameras.md, "The camera's mode"): the player's hand on it (<see cref="Released"/>), else
+    /// watching (no turn of the player's live, <see cref="Watched"/>), else theirs to control; null without Start Early's director.
     /// </summary>
-    public bool? Watch { get; set; }
+    public ViewMode? Mode => _directed ? Released ? ViewMode.Hand : Watched ? ViewMode.Watch : ViewMode.Control : null;
+
+    /// <summary>
+    /// Set by Start Early's director each tick: whether no turn of the player's is live (open and drawn on the present), whoever's hand
+    /// is on the camera. <see cref="Mode"/> is what's asked; this alone only where the hand doesn't matter.
+    /// </summary>
+    public bool Watched { get; private set; }
+
+    private bool _directed;
+
+    /// <summary>Start Early's director, each tick: whether no turn of the player's is live (<see cref="Watched"/>).</summary>
+    public void Direct(bool watched) => (_directed, Watched) = (true, watched);
 
     /// <summary>
     /// Under Start Early's director, a turn of the player's is drawn but waits to open (<see cref="BattleComposer.Pending"/>): the player
@@ -287,7 +298,7 @@ public sealed class EnhancedCamera
     /// The pitches an AI's turn and walk are planned at while the player watches (<see cref="CameraTuning.WatchPlannedPitches"/>, liked
     /// at <see cref="CameraTuning.StopPitch"/>), so the shot between the watch's stops sits as low as they do; null, the tuning's own.
     /// </summary>
-    private (float[] Tried, float Liked)? PlanPitches => Watch == true ? (Tuning.WatchPlannedPitches, Tuning.StopPitch) : null;
+    private (float[] Tried, float Liked)? PlanPitches => Watched ? (Tuning.WatchPlannedPitches, Tuning.StopPitch) : null;
 
     /// <summary>
     /// Set by Start Early's director: whether a shot the drift would turn to still sees what it must (the beats it holds). Null, the
@@ -652,7 +663,7 @@ public sealed class EnhancedCamera
             var headed = Headed(before);
             // As the hold lets go of a camera still turning hard toward the shot it held, an AI's plan the other way round would send it
             // back the way it came: the shot it's headed for is kept as the plan instead, while the player only watches.
-            var back = letGo && Watch == true && scene.State != CombatState.Turn && MathF.Abs(before.Speeds.Yaw) > Rad(20)
+            var back = letGo && Watched && scene.State != CombatState.Turn && MathF.Abs(before.Speeds.Yaw) > Rad(20)
                 && Shot.Wrap(goal.Yaw - headed.Yaw) * before.Speeds.Yaw < 0 && MathF.Abs(Shot.Wrap(goal.Yaw - headed.Yaw)) > Rad(8);
             if (back || _finder.Serves(headed, _subjects, goal.Distance))
             {
@@ -740,17 +751,17 @@ public sealed class EnhancedCamera
         // And its turn cruises at TurnTop rather than whipping round: a stop 100° round went at 76°/s (the user's fight, 4370, Nov 23).
         _motion.TurnSpeedMost = _turnCapped && TurnTop is { } top && !Walking && _aiming is null ? Rad(top)
             // In the player's own turn under the director, a steady follow too: the trailing shot turned at 90°/s as a turn began.
-            : Watch == false && !Released && _aiming is null ? Rad(t.WalkTurnMost) : float.PositiveInfinity;
+            : Mode == ViewMode.Control && _aiming is null ? Rad(t.WalkTurnMost) : float.PositiveInfinity;
         // Under Start Early's director the pitch never moves faster than ControlPitchRate outside a cut, an aim's pan and the player's hand:
         // one height through the fight (a shoulder shot's glide rose 18° to 21° at 78°/s, the bandits' fight).
-        _motion.PitchSpeedMost = Watch is not null && !Released && _aiming is null ? Rad(t.ControlPitchRate) : float.PositiveInfinity;
+        _motion.PitchSpeedMost = Mode is ViewMode.Watch or ViewMode.Control && _aiming is null ? Rad(t.ControlPitchRate) : float.PositiveInfinity;
         _motion.GoalJump = t.GoalJump;
         // The director's shots are trailed, so a goal that stops isn't overshot; the player's hand is the original's shot itself (below).
         _motion.MostFollowed = (0, 0);
         _motion.NearestDistance = MathF.Min(t.NearestDistance, goal.Distance);
         // Under Start Early's director what the shot's carried by (the walker, the turn with them, an AI's walk's shot) eases in and out,
         // so the view neither kicks as a body sets off nor stops dead as it stops (the user's 3757 and 4826, Nov 23).
-        _motion.CarryEased = Watch is not null && !Released;
+        _motion.CarryEased = Mode is ViewMode.Watch or ViewMode.Control;
         // In the player's turn, and in an action whose body walks, the shot moves with the walker, as a third person's camera does: only
         // the change of framing is capped, so the view never trails one who runs, and stops as they stop. It's carried by the point that
         // follows them, so their stride doesn't jolt it.
@@ -788,7 +799,7 @@ public sealed class EnhancedCamera
         var mayCut = !Released && (!Walking || entering);
         // While the player watches, a shot of the director's own (Steady) is flown to rather than cut to within WatchCutDistance: a hard
         // cut says a party member's turn is the player's.
-        var cutDistance = Watch == true && Steady ? t.WatchCutDistance : t.CutDistance;
+        var cutDistance = Watched && Steady ? t.WatchCutDistance : t.CutDistance;
         var cut = !Holding && !_intro && (_cutNow || mayCut && (travel > cutDistance || turn > Rad(t.CutTurn) || tilt > Rad(t.CutPitch))
             // A turn come back to on the shot shown kept eases the last of the way even with the character a little past the frame's
             // edge: the kept shot holds them, and a cut of an unturned view by a unit or so of aim is a notch while the player holds the
@@ -799,7 +810,7 @@ public sealed class EnhancedCamera
             // The way it drifted is the way the view has turned over the last half second (_recentTurn), not this tick's alone: a new
             // plan a few degrees back just before the turn opened had already turned the view round toward it, and the turn's shot 16°
             // back was glided to (the bandits' 12951–12955).
-            || entering && !Released && Watch is not null && turn > Rad(8) && Shot.Wrap(goal.Yaw - now.Yaw) * _recentTurn < 0
+            || entering && Mode is ViewMode.Watch or ViewMode.Control && turn > Rad(8) && Shot.Wrap(goal.Yaw - now.Yaw) * _recentTurn < 0
                 && MathF.Abs(_recentTurn) > Rad(1));
         if (Holding)
             _cutNow = false;
@@ -940,9 +951,8 @@ public sealed class EnhancedCamera
         var t = Tuning;
         // Without the director (Camera: Enhanced, Original turns) there's no watch yet: tried, the drift there framed a tenth of the
         // actions' pairs against the vantage's side and roughened the over-the-shoulder glide that follows (EnhancedCameraBattleTests).
-        var watch = Watch ?? false;
         // A turn of the player's drawn while it waits to open (TurnPending) is still watched: nobody has the stick yet, so it drifts.
-        watch &= !Released && _aiming is null && _pan is null && !_intro && (!Walking && scene.State != CombatState.Turn || TurnPending);
+        var watch = Mode == ViewMode.Watch && _aiming is null && _pan is null && !_intro && (!Walking && scene.State != CombatState.Turn || TurnPending);
         Watching = watch;
         _driftTicks++;
         if (!watch || _motion is null)
@@ -1121,12 +1131,8 @@ public sealed class EnhancedCamera
             return sees(shot);
         if (_finder is not { } finder || _subjects.Count == 0)
             return true;
-        foreach (var s in _subjects)
-        {
-            if (!ShotFraming.Holds(shot, s with { Radius = 0 }, Tuning.Lens))
-                return false;
-        }
-        return finder.HiddenWeight(shot, _subjects) == 0;
+        // Framed, and seen but for what weighs nothing.
+        return ShotJudge.Serves(shot, _subjects, new SightQuestion { Lens = Tuning.Lens, Sight = finder.Sight, SeenAbove = 0 });
     }
 
     /// <summary>The shot a camera is headed for: where it comes to rest if it's still moving, else where it is.</summary>
@@ -1367,7 +1373,7 @@ public sealed class EnhancedCamera
     /// (<see cref="SceneFacts.ReservesToCome"/>), the battle not over, and their turn open (not only watched, under Start Early).
     /// </summary>
     private bool PlayersLull(Combatant current) =>
-        _scene.Facts is { Over: false, ReservesToCome: true } && Watch != true && !_scene.Controlled(current) && !_scene.Freed(current);
+        _scene.Facts is { Over: false, ReservesToCome: true } && !Watched && !_scene.Controlled(current) && !_scene.Freed(current);
 
     // ---------------------------------------------------------------------------------------------------------------------------
     // The original's shot, kept clear: where nothing else is shown
@@ -1464,7 +1470,7 @@ public sealed class EnhancedCamera
         return Stood(_stood.Shot!.Value);
 
         // Holds the character, and the target where the shot held it as it was taken.
-        bool Holds(Shot shot) => _subjects.Take(2).Select((s, i) => (s, i)).All(p => (p.i < _standHeldOf.Length && !_standHeldOf[p.i]) || ShotFraming.Holds(shot, p.s with { Radius = 0 }, lens));
+        bool Holds(Shot shot) => ShotJudge.Serves(shot, _subjects.Take(2).Where((_, i) => i >= _standHeldOf.Length || _standHeldOf[i]).ToList(), new SightQuestion { Lens = lens });
     }
 
     /// <summary>The shot stood in, the turn's height taken from it, so walking on goes on from there without a step (<see cref="Height"/>).</summary>
@@ -1722,7 +1728,7 @@ public sealed class EnhancedCamera
         // Under Start Early's director, walking, the shot over the shoulder turns no faster than WalkTurnMost: what it isn't turned by goes
         // into its framing, so it's caught up as a steady follow, not a late swing (the user's 2857: 140° to 171° at up to 33°/s late in
         // Brenna's walk; up to 112°/s in the harness's fights).
-        if (Watch is not null && Walking && MathF.Abs(total) > Rad(t.WalkTurnMost) / 60)
+        if (Mode is not null && Walking && MathF.Abs(total) > Rad(t.WalkTurnMost) / 60)
         {
             var steady = MathF.Sign(total) * Rad(t.WalkTurnMost) / 60;
             Absorb(total - steady);
@@ -1843,15 +1849,7 @@ public sealed class EnhancedCamera
     }
 
     /// <summary>Whether a shot holds every one of its subjects on the screen, within the lens's margins.</summary>
-    private bool HoldsAll(Shot shot)
-    {
-        foreach (var s in _subjects)
-        {
-            if (!ShotFraming.Holds(shot, s with { Radius = 0 }, Tuning.Lens))
-                return false;
-        }
-        return true;
-    }
+    private bool HoldsAll(Shot shot) => ShotJudge.Serves(shot, _subjects, new SightQuestion { Lens = Tuning.Lens });
 
     /// <summary>
     /// A swing of <paramref name="by"/> (turn and pitch, radians, and distance) over <see cref="CameraTuning.SwingTime"/>, or longer where
@@ -1999,10 +1997,15 @@ public sealed class EnhancedCamera
                 for (var i = 0; i < Math.Min(k, _subjects.Count); i++)
                 {
                     var who = i == 0 ? "the character" : i == 1 ? "the target" : "one held";
-                    if (!ShotFraming.Holds(shot, _subjects[i] with { Radius = 0 }, t.Lens))
-                        outOf ??= $"{who} out of frame";
-                    else if (finder.Sight.Hidden(shot.Eye, _subjects[i]))
-                        hidden ??= $"{who} hidden";
+                    switch (ShotJudge.Fault(shot, _subjects[i], new SightQuestion { Lens = t.Lens, Sight = finder.Sight }))
+                    {
+                        case "out of frame":
+                            outOf ??= $"{who} out of frame";
+                            break;
+                        case "hidden":
+                            hidden ??= $"{who} hidden";
+                            break;
+                    }
                 }
                 _hiddenFor = hidden is null ? 0 : _hiddenFor + 1;
                 _framedWhy = outOf ?? (_hiddenFor >= t.HiddenPatience ? hidden : null);
@@ -2671,7 +2674,7 @@ public sealed class EnhancedCamera
             return _blowLean is { } leaning ? Lean(leaning) : held.Shot;
         }
         var finder = _finder!;
-        bool Fits(Shot k) => _subjects.All(s => ShotFraming.Holds(k, s with { Radius = 0 }, t.Lens) && !finder.Sight.Hidden(k.Eye, s));
+        bool Fits(Shot k) => ShotJudge.Serves(k, _subjects, new SightQuestion { Lens = t.Lens, Sight = finder.Sight });
         // Where a lean had got to, else the shot held, so the cursor moving leans across from what's shown.
         Shot? from = _blowLean is { } was ? Lean(was) : _blowAim?.Shot;
         Shot LeanTo(Shot to, string kind)

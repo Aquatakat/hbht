@@ -163,6 +163,11 @@ public static class ShotFraming
 /// </summary>
 public sealed class SightLines(CollisionWorld? world)
 {
+    private SightLines(CollisionWorld? world, List<ShotSubject> bodies) : this(world) => Bodies = bodies;
+
+    /// <summary>The same sight lines, past the same bodies, with the bodies taken as <paramref name="by"/> times as wide.</summary>
+    public SightLines Wider(float by) => new(world, Bodies) { Radius = Radius, BodyScale = BodyScale * by };
+
     /// <summary>The bodies that may stand in the way, their spheres where they're drawn.</summary>
     public List<ShotSubject> Bodies { get; } = [];
 

@@ -574,7 +574,7 @@ public sealed partial class StartEarlyTests
                         else
                             m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"far source unshown at {d}: {shooter.Sheet.Name} {Flat(far - subject.At):F1} from {p.Beat.Subject.Sheet.Name}, on screen ({fx:F1}, {fy:F1}, {fz:F1}); the stop's own shot {(stopOf.Shot is { } own ? ShotFraming.OnScreen(own, far, lens).ToString() : "none")}, framed {director.Framed}, hidden {director.Camera.Finder?.Sight.Hidden(shot.Eye, new ShotSubject(far, shooter.Body.ScaledRadius))}"));
                     }
-                    if (director.Camera.Finder is { } seenBy && director.Framing.Sees(shot, [subject], seenBy.Sight))
+                    if (director.Camera.Finder is { } seenBy && ShotJudge.Serves(shot, [subject], director.Framing.Seen(seenBy.Sight)))
                         m.SeenStruck++;
                     else
                         m.Notes.Add($"struck unseen at {d}: {p.Beat.Kind} on {p.Beat.Subject.Sheet.Name}, framed {director.Framed}");
@@ -934,7 +934,7 @@ public sealed partial class StartEarlyTests
                         Assert.True(stop.Distance <= director.Tuning.StopFar, $"distance {stop.Distance:F1} for {b.Combatant.Sheet.Name} at {d}, {apart} apart");
                         // Side-on where a shot within StopFar holds both; where none does (the far pair's fallback, the target alone seen from
                         // the source's side: Alaron 9 apart at 200, every starting view's stop missing one of them), low, near and along.
-                        if (director.Framing.Sees(stop, pair))
+                        if (ShotJudge.Serves(stop, pair, director.Framing.Seen()))
                         {
                             sideOn++;
                             Assert.True(across >= 0.7f, $"across {across:F2} for {b.Combatant.Sheet.Name} at {d}, {apart} apart");

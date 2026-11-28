@@ -240,25 +240,19 @@ public sealed class ShotFinder(SightLines sight, CameraTuning tuning)
     public bool Serves(Shot shown, IReadOnlyList<ShotSubject> subjects, float? near = null)
     {
         var t = Tuning;
+        // Seen past the arena; behind another body, which moves, only one of them besides the first (the character).
+        if (!ShotJudge.Serves(shown, subjects, new SightQuestion
+            {
+                Lens = t.Lens, Sight = Sight, Field = this, LeastWeight = t.ServeWeight, AnyNeeded = true, BodyHidesAllowed = 1,
+            }))
+            return false;
         var main = new List<ShotSubject>(subjects.Count);
         foreach (var s in subjects)
         {
             if (s.Weight >= t.ServeWeight)
                 main.Add(s);
         }
-        if (main.Count == 0 || UnderGround(shown.Eye) || Outside(shown.Eye))
-            return false;
-        // Seen past the arena; behind another body, which moves, only one of them besides the first (the character).
         var eye = shown.Eye;
-        var behindBodies = 0;
-        for (var i = 0; i < main.Count; i++)
-        {
-            var s = main[i];
-            if (!ShotFraming.Holds(shown, s with { Radius = 0 }, t.Lens) || Sight.HiddenByWorld(eye, s))
-                return false;
-            if (Sight.Hidden(eye, s) && (i == 0 || ++behindBodies > 1))
-                return false;
-        }
         var middle = ShotFraming.Middle(main);
         var wanted = MathF.Max(MathF.Max(t.MinDistance, near ?? 0), ShotFraming.DistanceToHold(main, middle, shown.Yaw, shown.Pitch, t.Lens));
         return Vector3.Distance(eye, middle) <= t.ServeStretch * wanted;

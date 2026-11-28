@@ -146,7 +146,7 @@ public sealed class BeatShots : IBeatFraming
                 if (distance > t.BeatDistance)
                     continue;
                 var shot = new Shot(middle, yaw, pitch, MathF.Max(distance, t.MinDistance));
-                if (!Sees(shot, must, sight))
+                if (!ShotJudge.Serves(shot, must, Seen(sight)))
                     continue;
                 if (first)
                     return shot;
@@ -299,7 +299,7 @@ public sealed class BeatShots : IBeatFraming
                     if (best is { } b && score + depthMost <= b.Score)
                         continue;
                     var shot = new Shot(middle, yaw, pitch, distance);
-                    if (!Sees(shot, held, sight))
+                    if (!ShotJudge.Serves(shot, held, Seen(sight)))
                         continue;
                     if (depth is not null)
                     {
@@ -353,28 +353,10 @@ public sealed class BeatShots : IBeatFraming
     private static Vector2 Ground2(Vector3 v) => new(v.X, v.Z);
 
     /// <summary>
-    /// Whether a shot holds every one of <paramref name="subjects"/> on the screen, its eye on the field and above the ground, and sees
-    /// each past the arena's collision (and past the bodies in <paramref name="sight"/>, if given).
+    /// The beats' question (<see cref="ShotJudge"/>): every subject on the screen, the eye on the field and above the ground, each seen
+    /// past the arena's collision, and past the bodies in <paramref name="sight"/> if given (the beats' own sight sees past bodies).
     /// </summary>
-    public bool Sees(Shot shot, IReadOnlyList<ShotSubject> subjects, SightLines? sight = null)
-    {
-        var lens = Tuning.Lens;
-        foreach (var s in subjects)
-        {
-            if (!ShotFraming.Holds(shot, s with { Radius = 0 }, lens))
-                return false;
-        }
-        var eye = shot.Eye;
-        if (_finder.Outside(eye) || _finder.UnderGround(eye))
-            return false;
-        var lines = sight ?? _finder.Sight;
-        foreach (var s in subjects)
-        {
-            if (lines.Hidden(eye, s))
-                return false;
-        }
-        return true;
-    }
+    public SightQuestion Seen(SightLines? sight = null) => new() { Lens = Tuning.Lens, Sight = sight ?? _finder.Sight, Field = _finder };
 
     /// <summary>A question asked before: its subjects' spheres.</summary>
     private readonly struct Key : IEquatable<Key>

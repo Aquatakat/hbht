@@ -38,7 +38,7 @@ public sealed partial class StartEarlyTests
             if (cam.Motion is not { } m)
                 return;
             var shot = m.Current;
-            if (cam.Watch == true && !cam.Released)
+            if (cam.Mode == ViewMode.Watch)
             {
                 var c = cur ?? (tick, 0, shot.Aim, shot.Yaw, 0f, 0f, false, cam.Planned, 0f, 0f, 0);
                 c.Ticks++;

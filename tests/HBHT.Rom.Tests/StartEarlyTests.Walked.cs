@@ -110,7 +110,7 @@ public sealed partial class StartEarlyTests
             var cam = run.Drawing.Director.Camera;
             var who = run.Drawing.Composer.Live?.Current ?? run.Battle.Current;
             // A turn of the player's in control, at its turn's own shot (not an aim, a menu or the action).
-            var control = cam.Watch == false && who is { Controlled: false } && cam.Kind is var k
+            var control = !cam.Watched && who is { Controlled: false } && cam.Kind is var k
                 && (k.StartsWith("over the shoulder", StringComparison.Ordinal) || k.StartsWith("no enemy ahead", StringComparison.Ordinal));
             if (!control || who != of)
             {
@@ -244,7 +244,7 @@ public sealed partial class StartEarlyTests
             var yaws = new Dictionary<int, float>();
             Bandits(Pausing(elsewhere, marks), r => r.Each = run =>
             {
-                if (run.Drawing.Director.Camera is { Watch: false, Motion: { } m })
+                if (run.Drawing.Director.Camera is { Watched: false, Motion: { } m })
                     yaws[run.Drawn] = m.Current.Yaw * 180 / MathF.PI;
             });
             foreach (var (from, stand, resume, end) in marks)
@@ -400,7 +400,7 @@ public sealed partial class StartEarlyTests
         Bandits(Note921((run, tick, walkFor) =>
         {
             stand = SetOff + walkFor;
-            if (run.Drawing.Director.Camera is not { Watch: false, Motion: { } m } cam)
+            if (run.Drawing.Director.Camera is not { Watched: false, Motion: { } m } cam)
                 return;
             yaws.Add((tick, m.Current.Yaw * 180 / MathF.PI));
             pitches.Add(m.Current.Pitch * 180 / MathF.PI);

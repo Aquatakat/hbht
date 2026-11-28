@@ -72,7 +72,7 @@ public sealed partial class StartEarlyTests
                 }
                 // The draw-back never widens a cut while watching (a beat's shot, a result's, the director's own), a turn's opening cut to, or
                 // a result stop. (A cut in the player's turn back to its own shot, from an aim, keeps the walkers' draw-back that shot has.)
-                if (director.Framed is "back, walkers" or "back, easing in" &&(cut && (cam.Watch != false || cam.Opened is not null) || cam.Stopped))
+                if (director.Framed is "back, walkers" or "back, easing in" &&(cut && (cam.Watched || cam.Opened is not null) || cam.Stopped))
                     widened.Add($"{name} {tick}: framed {director.Framed}, kind {cam.Kind}, distance {cam.Goal.Distance:F1}{(cut ? ", cut" : "")}");
                 foreach (var d in due.Where(d => d.At == tick).ToList())
                 {
