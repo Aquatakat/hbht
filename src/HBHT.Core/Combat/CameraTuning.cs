@@ -636,6 +636,12 @@ public sealed record CameraTuning
     public int PlanMost { get; init; } = 240;
 
     /// <summary>
+    /// The most ticks ahead a result already scheduled is gathered into a stop's subject (<see cref="BattleDirector.WatchStop.Later"/>):
+    /// ten seconds. Which results belong to a stop looks this far; which beats are near enough to act on stays within <see cref="PlanMost"/>.
+    /// </summary>
+    public int StopLifeMost { get; init; } = 600;
+
+    /// <summary>
     /// The ticks before a beat strikes from which, if the shot shown still doesn't hold it, the director cuts to one that does, so no result
     /// is ever off the screen. The planned move usually lands first.
     /// </summary>

@@ -57,7 +57,7 @@ public sealed class BattleDirector
     /// <summary>The beats held this tick: playing (<c>In</c> 0 or less, ticks since it struck) or to come (ticks till it strikes).</summary>
     private readonly List<(FramedBeat Beat, int In)> _beats = [];
 
-    private readonly List<ShotSubject> _extra = [], _walkers = [], _sources = [], _all = [], _strikes = [], _playing = [], _must = [];
+    private readonly List<ShotSubject> _extra = [], _walkers = [], _sources = [], _all = [], _strikes = [], _playing = [], _must = [], _mustWhole = [];
 
     /// <summary>The beats to come planned toward, each held till it strikes, so whether it's held doesn't turn on where the camera is.</summary>
     private readonly HashSet<Beat> _planned = [], _stillComing = [];
@@ -393,8 +393,18 @@ public sealed class BattleDirector
                 // during the ticks before the strike doesn't hide it again and send a second cut after the first (the bandits' split
                 // fight, 6915 and 6918: 15° and again 15° three ticks apart). Where nothing sees it with that room, as before.
                 var roomier = finder.Sight.Wider(Tuning.CutClearance);
-                low = Camera.Stopped && _stop?.Shot is { } roomy && ShotJudge.Serves(roomy, _must, _shots.Seen(roomier)) ? roomy
-                    : _shots.FindStop(_must, yaw, m.Current.Pitch, null, roomier);
+                low = Camera.Stopped && _stop?.Shot is { } roomy && ShotJudge.Serves(roomy, _must, _shots.Seen(roomier)) ? roomy : null;
+                // Chosen for the stop's whole subject where one shot holds it (its results to come gathered over its lifetime), so a result
+                // joining a few ticks after the cut is already served: the user's note 3467, a cut at 3139 to a shot that left the bodies of
+                // a result known for 400 ticks, found afresh 95° back as it joined at 3153.
+                if (low is null && Camera.Stopped && _stop is { Later: > 0 } whole)
+                {
+                    _mustWhole.Clear();
+                    _mustWhole.AddRange(_must);
+                    _mustWhole.AddRange(whole.Bodies);
+                    low = _shots.FindStop(_mustWhole, yaw, m.Current.Pitch, null, roomier) ?? _shots.FindStop(_mustWhole, yaw, m.Current.Pitch, null, finder.Sight);
+                }
+                low ??= _shots.FindStop(_must, yaw, m.Current.Pitch, null, roomier);
                 low ??= Camera.Stopped && _stop?.Shot is { } kept && ShotJudge.Serves(kept, _must, _shots.Seen(finder.Sight)) ? kept
                     : _shots.FindStop(_must, yaw, m.Current.Pitch, null, finder.Sight);
             }
@@ -1047,6 +1057,18 @@ public sealed class BattleDirector
 
         /// <summary>How far its mark lay from the aim shown as it began, on the ground.</summary>
         public float Away { get; set; }
+
+        /// <summary>
+        /// The results gathered into its subject from beyond the planning window (<see cref="CameraTuning.PlanMost"/>): already scheduled,
+        /// they will fall within this stop, so its shot is chosen for them too.
+        /// </summary>
+        public int Later { get; set; }
+
+        /// <summary>The results gathered as it began (<see cref="Later"/>): one scheduled after is answered as it joins, as before.</summary>
+        public HashSet<Beat> Gathered { get; } = [];
+
+        /// <summary>Whether no shot within the stop's rule held its whole subject as it began, so it took the shot for what strikes first and gathers no later results.</summary>
+        public bool Narrow { get; set; }
     }
 
     /// <summary>Results grouped as one stop would hold them, ordered by when they strike.</summary>
@@ -1063,7 +1085,7 @@ public sealed class BattleDirector
 
     private WatchStop? _stop;
     private DrawnAction? _staged, _stopLead;
-    private readonly List<(FramedBeat Beat, int At)> _items = [];
+    private readonly List<(FramedBeat Beat, int At)> _items = [], _later = [];
     private readonly List<StopGroup> _groups = [];
     private readonly FollowPoint _mark = new();
     private float _rise = 1;
@@ -1107,6 +1129,15 @@ public sealed class BattleDirector
                 _items.Add((f, d + n));
         }
         _items.Sort((a, b) => a.At.CompareTo(b.At));
+        // What is scheduled beyond the planning window, out to the stop's own span: which results belong to a stop looks this far,
+        // though which beats are near enough to act on stays within PlanMost.
+        _later.Clear();
+        foreach (var (f, n) in composer.Coming(t.StopLifeMost))
+        {
+            if (n > t.PlanMost && (f.Beat.Action != _staged || _stop?.Key == f.Beat))
+                _later.Add((f, d + n));
+        }
+        _later.Sort((a, b) => a.At.CompareTo(b.At));
         _groups.Clear();
         foreach (var (f, at) in _items)
         {
@@ -1153,11 +1184,27 @@ public sealed class BattleDirector
         if (feature is not null)
         {
             var kind = both is null ? "result" : "both";
-            var stop = Describe(feature, kind);
-            if (both is not null)
-                Add(stop, both);
-            if (_stop is not { } same || same.Kind != kind || same.Key != feature.Lead.Beat)
+            var begins = _stop is not { } was || was.Kind != kind || was.Key != feature.Lead.Beat;
+            var stop = Whole(feature, kind, both, !begins && _stop!.Narrow ? null : both ?? feature, begins ? null : _stop!.Gathered);
+            if (begins)
             {
+                // The subject gathered over the stop's lifetime first: the incumbent as it is, the shot where the camera looks, or one found,
+                // that holds every result already scheduled to fall within it. Where none within the stop's rule does, the shot for what
+                // strikes first, as before, and the later results are answered as they join.
+                if (stop.Later > 0)
+                {
+                    if (KeptFirst(stop, Incumbent(), d) || KeptInPlace(stop, tally: false))
+                        return true;
+                    stop.Shot = FindStop(stop.Bodies, ticks: stop.First - d, inDepth: true);
+                    if (stop.Shot is not null)
+                    {
+                        StopsFound++;
+                        return Keep(stop);
+                    }
+                    LifetimeUnserved++;
+                    stop = Whole(feature, kind, both, null, null);
+                    stop.Narrow = true;
+                }
                 // The incumbent first, exactly as it is (KeptFirst); else where the camera already looks: the shot and the move it has, the
                 // aim easing softly to the new mark.
                 if (KeptFirst(stop, Incumbent(), d) || KeptInPlace(stop))
@@ -1166,10 +1213,12 @@ public sealed class BattleDirector
                 if (stop.Shot is null && both is not null)
                 {
                     stop = Describe(feature, "result");
+                    stop.Narrow = true;
                     stop.Shot = FindStop(stop.Bodies, ticks: stop.First - d, inDepth: true);
                 }
                 return Keep(stop);
             }
+            var same = _stop!;
             // Results joining the stop it features: its shot found again only if it doesn't hold them.
             if (stop.Bodies.Count != same.Bodies.Count)
             {
@@ -1179,6 +1228,10 @@ public sealed class BattleDirector
                 same.Names.AddRange(stop.Names);
                 same.Last = stop.Last;
                 same.Mark = stop.Mark;
+                same.Later = stop.Later;
+                same.Gathered.Clear();
+                same.Gathered.UnionWith(stop.Gathered);
+                Joins++;
                 // The shot it has first, where it keeps the bodies joined too (KeptFirst): kept as it is, a kept-in-place shot's aim
                 // still easing to the mark as below.
                 if (same.Shot is { } has && Serving(same, has, d))
@@ -1195,7 +1248,10 @@ public sealed class BattleDirector
                         Aim = stop.Mark,
                         Distance = StopDistance(same.Bodies, stop.Mark, yaw, kept.Pitch),
                     };
-                    same.Shot = wide.Distance <= t.StopFar && ShotJudge.Serves(wide, same.Bodies, _shots.Seen(f.Sight))
+                    var widens = wide.Distance <= t.StopFar && ShotJudge.Serves(wide, same.Bodies, _shots.Seen(f.Sight));
+                    if (!widens)
+                        JoinsRefound++;
+                    same.Shot = widens
                         ? wide : FindStop(same.Bodies, Camera.Motion is { Moving: true } headed ? headed.Rest.Yaw : kept.Yaw, same.First - d, inDepth: true) ?? kept;
                 }
             }
@@ -1302,6 +1358,12 @@ public sealed class BattleDirector
     /// <summary>Result stops that took the incumbent as it was (<see cref="KeptFirst"/>), beginning or joined, for the harness; not in <see cref="StopsKept"/> or <see cref="StopsFound"/>.</summary>
     public int KeptFirstCount { get; private set; }
 
+    /// <summary>Results joining a result's stop already begun, and of them those answered by the stop's shot found afresh, for the harness.</summary>
+    public int Joins { get; private set; }
+
+    /// <inheritdoc cref="Joins"/>
+    public int JoinsRefound { get; private set; }
+
     /// <summary>
     /// The incumbent a result's stop is asked about first (<see cref="KeptFirst"/>): the stop's own shot where one is featured, else the
     /// goal the camera has now less the drift's turn, which carries on over it (the camera's own plan, the quiet shot, an AI's walk shot,
@@ -1367,9 +1429,17 @@ public sealed class BattleDirector
     /// yaw, pitch and distance (farther only as holding them needs) and its move, and its aim eases to the mark over
     /// <see cref="CameraTuning.StopKeepFollow"/>. The move isn't chosen again, so the no-repeat rule is between places.
     /// </summary>
-    private bool KeptInPlace(WatchStop stop)
+    private bool KeptInPlace(WatchStop stop, bool tally = true)
     {
         var t = Tuning;
+        void Why(string why)
+        {
+            if (tally)
+            {
+                this.Why(why);
+                StopsFound++;
+            }
+        }
         // The result's stop before, or, between stops, the last one's shot, no other stop since: the present view must still see the
         // new bodies, below.
         // Between stops the view may have moved on from that shot (the director's own shot of the next action): the goal it has now is
@@ -1380,13 +1450,11 @@ public sealed class BattleDirector
         if (before is not { } kept || Camera.Finder is null || Camera.Motion is not { } m)
         {
             Why($"no result before ({_stop?.Kind ?? "none"})");
-            StopsFound++;
             return false;
         }
         if (Ground(stop.Mark - m.Current.Aim) > t.StopKeepNear)
         {
             Why("far");
-            StopsFound++;
             return false;
         }
         var drifted = Shot.Wrap(kept.Yaw + Camera.DriftAngle);
@@ -1395,7 +1463,6 @@ public sealed class BattleDirector
         if (distance > t.StopFar || !ShotJudge.Serves(shot with { Yaw = drifted }, stop.Bodies, Seen) || !ShotJudge.Serves(shot with { Yaw = drifted, Aim = m.Current.Aim }, stop.Bodies, Seen))
         {
             Why(distance > t.StopFar ? "too far" : !ShotJudge.Serves(shot with { Yaw = drifted }, stop.Bodies, Seen) ? "unseen at mark" : "unseen now");
-            StopsFound++;
             return false;
         }
         StopsKept++;
@@ -1559,6 +1626,48 @@ public sealed class BattleDirector
     }
 
     /// <summary>A group of results as a stop: its bodies, their names, its first and last strikes.</summary>
+    /// <summary>
+    /// A result's stop for <paramref name="feature"/> (and <paramref name="both"/>, held with it), its subject gathered over its lifetime
+    /// when <paramref name="last"/> is given: the results scheduled beyond the planning window that will fall within it, by the rule a
+    /// result joins a stop by (<see cref="BeatShots.SharesStop"/> with its lead, in order, none between at another place), where the
+    /// group <paramref name="last"/> is the last within the window. A stop already begun gathers only those it gathered as it began
+    /// (<paramref name="gathered"/>): a result scheduled since joins as it comes within the window.
+    /// </summary>
+    private WatchStop Whole(StopGroup feature, string kind, StopGroup? both, StopGroup? last, HashSet<Beat>? gathered)
+    {
+        var stop = Describe(feature, kind);
+        if (both is not null)
+            Add(stop, both);
+        if (last is null || _groups.Count == 0 || _groups[^1] != last)
+            return stop;
+        // Not for a result shot with its far source in depth beyond it: held for results to come too, the archers' stops lost the source
+        // (far sources shown 6 of 8 to 3 of 8).
+        foreach (var g in (ReadOnlySpan<StopGroup?>)[feature, both])
+            if (g is not null && g.Beats.Any(f => f.Source is { } s && Ground(s - f.Subject) > Tuning.StopNear))
+                return stop;
+        foreach (var (f, _) in _later)
+        {
+            if (!BeatShots.SharesStop(last.Lead, f, Tuning))
+                break;
+            if (gathered is not null && !gathered.Contains(f.Beat))
+                continue;
+            stop.Gathered.Add(f.Beat);
+            // Framed and seen, not featured: the result striking first is centred, as it always was.
+            stop.Later++;
+            stop.Bodies.Add(BeatShots.Subject(f) with { Weight = Tuning.SourceWeight });
+            stop.Names.Add(f.Beat.Subject.Sheet.Name);
+            if (f.Source is { } source && f.Beat.Source is { } who)
+            {
+                stop.Bodies.Add(new ShotSubject(source, who.Body.ScaledRadius, Tuning.SourceWeight));
+                stop.Names.Add(who.Sheet.Name);
+            }
+        }
+        return stop;
+    }
+
+    /// <summary>Result stops whose whole subject, gathered over their lifetime, no shot within the stop's rule held as they began (<see cref="WatchStop.Narrow"/>), for the harness.</summary>
+    public int LifetimeUnserved { get; private set; }
+
     private WatchStop Describe(StopGroup g, string kind)
     {
         var stop = new WatchStop { Kind = kind, Key = g.Lead.Beat, First = g.First, Last = g.Last };
