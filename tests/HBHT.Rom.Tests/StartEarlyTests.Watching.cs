@@ -832,7 +832,9 @@ public sealed partial class StartEarlyTests
             // and 2925–2952 (a wolf walking past under the lens, 2.9 from the eye); and the bandits' 1269–1301 (a bandit off the right edge,
             // x 0.8 to 2.5, as a walkers' stop needing all of StopFar, 11.5, takes over from 7.1). Two are a walkers' stop widening under the zoom's caps for half a
             // second after it takes over, the stop's own shot holding them all; one a walker inside the eye's reach. None is left out by the stop's shot.
-            var allowed = name switch { "wolves" => 283, "bandits" => 214, _ => int.MaxValue };
+            // With the carry in the channel (the restructure's step 1) the wolves' 1179 stretch begins at x 1.39, not 1.30, and lasts a tick
+            // longer: 282, not 283.
+            var allowed = name switch { "wolves" => 282, "bandits" => 214, _ => int.MaxValue };
             Assert.True(m.WalkerBodiesIn >= MathF.Min(0.85f * m.WalkerBodies, allowed), $"walkers inside {m.WalkerBodiesIn} of {m.WalkerBodies}");
             inPlace.AddRange(m.InPlace);
             unkeepable += m.InPlaceUnseen;

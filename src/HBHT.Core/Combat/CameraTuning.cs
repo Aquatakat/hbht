@@ -87,12 +87,6 @@ public sealed record CameraTuning
     public float TurnSmoothing { get; init; } = 0.12f;
 
     /// <summary>
-    /// Under Start Early's director, how long what the shot's carried by (a walker, the turn with them, an AI's walk's shot) takes to
-    /// be gone, seconds (<see cref="CappedMotion.CarryEase"/>): it eases in and out rather than starting and stopping with the body.
-    /// </summary>
-    public float CarryEase { get; init; } = 0.07f;
-
-    /// <summary>
     /// How slowly the shot over the shoulder comes in to stand nearer, seconds: the time over which what's left of the way in falls by e. It
     /// draws back at once to hold what it must, so the view doesn't pump in and out as the bodies shift about.
     /// </summary>
@@ -157,6 +151,12 @@ public sealed record CameraTuning
     public float PanTicksPerUnit { get; init; } = 0.5f;
 
     public int PanMostTicks { get; init; } = 40;
+
+    /// <summary>
+    /// The fastest a pan turns or tilts at its peak, degrees a second: one turning further takes longer than its travel asks for, so a
+    /// whip round into an aim is quick and plainly meant, never a snap (the user's 4769, Nov 28: 175° in 20 ticks peaked at 980°/s).
+    /// </summary>
+    public float PanTurnMost { get; init; } = 250;
 
     /// <summary>
     /// An AI's walk, or its flight, is shown from near where it ends: the eye moves with the walker by this share of the way they walk,

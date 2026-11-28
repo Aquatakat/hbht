@@ -223,14 +223,30 @@ public sealed class SightLines(CollisionWorld? world)
     }
 
     /// <summary>
-    /// The ground's height under (<paramref name="x"/>, <paramref name="z"/>): the first floor a sphere swept down from
-    /// <paramref name="top"/> meets, or null if there's none within 200 below it.
+    /// The ground's height under (<paramref name="x"/>, <paramref name="z"/>): the first floor a thin ray down from <paramref name="top"/>
+    /// meets, or null if there's none within 200 below it. Where the ray goes down a seam between two triangles, or a gap or sliver in
+    /// the arena's own collision too steep to stand on, it misses for a point or two: then the highest floor a step round it meets. A
+    /// sphere swept down instead (0.25 across) touched a slope a little to its own side of the point, so in a hollow between two slopes
+    /// it fell between the triangles, and the eye kept above the ground dropped 2.2 for a tick (the user's 8893, Nov 28).
     /// </summary>
     public float? GroundAt(float x, float z, float top)
     {
         if (world is null)
             return null;
-        return SpherePhysics.SweepNearest(world, new Vector3(x, top, z), new Vector3(x, top - 200, z), 0.25f, skipSeeThrough: true, minUp: 0.3f,
-            out var point, out _) ? point.Y : null;
+        if (Down(x, z) is { } here)
+            return here;
+        float? best = null;
+        foreach (var (dx, dz) in Round)
+        {
+            if (Down(x + dx, z + dz) is { } y && (best is null || y > best))
+                best = y;
+        }
+        return best;
+
+        float? Down(float px, float pz) => SpherePhysics.SweepNearest(world, new Vector3(px, top, pz), new Vector3(px, top - 200, pz), 0.01f,
+            skipSeeThrough: true, minUp: 0.3f, out var point, out _) ? point.Y : null;
     }
+
+    /// <summary>The steps round a point <see cref="GroundAt"/> looks at where the ray down it misses.</summary>
+    private static readonly (float X, float Z)[] Round = [(0.15f, 0), (-0.15f, 0), (0, 0.15f), (0, -0.15f), (0.3f, 0.3f), (-0.3f, -0.3f), (0.3f, -0.3f), (-0.3f, 0.3f)];
 }

@@ -670,8 +670,13 @@ public sealed class EnhancedCamera
         }
         // Start Early's director: widened, or another taken, to hold what else is happening.
         Steady = false;
+        var own = goal;
         if (!Released && !_intro && Reframe is { } reframe)
             goal = reframe(goal, _subjects);
+        // What carries the shot (the walker, an AI's walk's rail) carries only a goal still aimed where this camera's own was: a goal
+        // the director put elsewhere (a stop, the quiet's shot) doesn't move with them, and carried it ran the view past it (2.6 in the
+        // bandits' split fight).
+        var carries = Vector3.Distance(own.Aim, goal.Aim) <= 0.5f;
         if (Steady)
             _cutNow = false;
         // The player's own camera is the original's as it is; the director's shots keep their distance.
@@ -745,12 +750,12 @@ public sealed class EnhancedCamera
         _motion.NearestDistance = MathF.Min(t.NearestDistance, goal.Distance);
         // Under Start Early's director what the shot's carried by (the walker, the turn with them, an AI's walk's shot) eases in and out,
         // so the view neither kicks as a body sets off nor stops dead as it stops (the user's 3757 and 4826, Nov 23).
-        _motion.CarryEase = Watch is not null && !Released ? t.CarryEase : 0;
+        _motion.CarryEased = Watch is not null && !Released;
         // In the player's turn, and in an action whose body walks, the shot moves with the walker, as a third person's camera does: only
         // the change of framing is capped, so the view never trails one who runs, and stops as they stop. It's carried by the point that
         // follows them, so their stride doesn't jolt it.
         var (carriedBy, turnedBy) = (Vector3.Zero, 0f);
-        if ((Walking || _tracking) && !_standHeld && _followOf is { } walker && walker == _scene.Current)
+        if ((Walking || _tracking) && !_standHeld && _followOf is { } walker && walker == _scene.Current && carries)
         {
             (carriedBy, turnedBy) = (_follow.Moved, _turnBy);
             // Gliding, the turn carried is smoothed: its speed follows the orbit's and the easing's as a critically damped spring
@@ -768,7 +773,7 @@ public sealed class EnhancedCamera
                 _motion.Turn(turnedBy);
         }
         // An AI's walk: carried along with its shot's own change, so the eye that moves a little and the turn after the walker don't trail.
-        if (_walkMoved is { } moved && !Stopped)
+        if (_walkMoved is { } moved && carries)
             _motion.Follow(moved.From, moved.To);
 
         // The view's turn evened over about half a second: the way it has been turning.
@@ -805,8 +810,14 @@ public sealed class EnhancedCamera
             _pan = null;
         if (_pan is null && !Released && !_cutNow && !Holding
             && (aimingNow && (wasAiming ? cut : travel > 1 || turn > Rad(10) || tilt > Rad(10)) || wasAiming && entering && cut))
-            _pan = (_scene.State, now, 0, Math.Clamp((int)MathF.Round(t.PanTicks + travel * t.PanTicksPerUnit), t.PanTicks, Math.Max(t.PanTicks, t.PanMostTicks)),
-                _motion.Velocity);
+        {
+            // Long enough for its travel, and for its turn and tilt to peak no faster than PanTurnMost: smootherstep peaks at 1.875
+            // times its mean (a fresh shot over the shoulder 175° round took 20 ticks, 980°/s: the user's 4769, Nov 28).
+            var byTravel = Math.Clamp((int)MathF.Round(t.PanTicks + travel * t.PanTicksPerUnit), t.PanTicks, Math.Max(t.PanTicks, t.PanMostTicks));
+            var byTurn = (int)MathF.Ceiling(1.875f * 60 * MathF.Max(turn, tilt) * 180 / MathF.PI / MathF.Max(t.PanTurnMost, 1));
+            var (yawSpeed, pitchSpeed, zoomSpeed) = _motion.Speeds;
+            _pan = (_scene.State, now, 0, Math.Max(byTravel, byTurn), (_motion.AimSpeed, yawSpeed, pitchSpeed, zoomSpeed));
+        }
         Quick |= _pan is not null;
         if (_pan is { } pan)
         {
@@ -1147,11 +1158,22 @@ public sealed class EnhancedCamera
         return goal;
     }
 
-    /// <summary>Puts the camera shown on <paramref name="shot"/>, its eye kept above the ground.</summary>
+    /// <summary>The ground last found under the eye shown, and where.</summary>
+    private (Vector2 At, float Y)? _ground;
+
+    /// <summary>
+    /// Puts the camera shown on <paramref name="shot"/>, its eye kept above the ground. Where the ground isn't found under it (a gap in the
+    /// arena's collision a few tenths across), the ground last found within a unit of it stands in, so the eye doesn't drop for a tick.
+    /// </summary>
     private void Place(Shot shot)
     {
         var eye = shot.Eye;
-        if (_finder!.Sight.GroundAt(eye.X, eye.Z, MathF.Max(eye.Y, shot.Aim.Y) + 30) is { } ground && eye.Y < ground + Tuning.FloorClearance)
+        var found = _finder!.Sight.GroundAt(eye.X, eye.Z, MathF.Max(eye.Y, shot.Aim.Y) + 30);
+        if (found is { } y)
+            _ground = (new Vector2(eye.X, eye.Z), y);
+        else if (_ground is { } last && Vector2.Distance(last.At, new Vector2(eye.X, eye.Z)) <= 1)
+            found = last.Y;
+        if (found is { } ground && eye.Y < ground + Tuning.FloorClearance)
             eye.Y = ground + Tuning.FloorClearance;
         Camera.PlaceAt(eye);
         Camera.AimAt(shot.Aim);

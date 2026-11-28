@@ -33,9 +33,9 @@ public sealed class CappedMotion
     private Shot? _lastGoal;
     private Vector3 _goalAimSpeed;
     private float _goalYawSpeed, _goalPitchSpeed, _goalDistanceSpeed;
-    // What Carry, Turn and Follow moved it by that it hasn't gone yet (CarryEase), and the speed it's going that at.
-    private Vector3 _owedAim, _carryAim;
-    private float _owedYaw, _carryYaw, _owedPitch, _carryPitch, _owedLog, _carryLog;
+    // What Carry, Turn and Follow moved the goal by this tick (CarryEased): the goal's own speed, which the channels go at with their own.
+    private Vector3 _carriedAim;
+    private float _carriedYaw, _carriedPitch, _carriedLog;
 
     public CappedMotion(Shot start, MotionCaps caps)
     {
@@ -66,12 +66,13 @@ public sealed class CappedMotion
     public float PitchSpeedMost { get; set; } = float.PositiveInfinity;
 
     /// <summary>
-    /// How long, seconds, what <see cref="Carry"/>, <see cref="Turn"/> and <see cref="Follow"/> move it by takes to be gone: the shot is
-    /// carried at a speed that follows theirs as a critically damped spring this long (<c>1/ω</c>), trailing what carries it by
-    /// <c>2/ω</c> of its speed, so it neither starts with a kick nor stops dead as the body it's carried with does (the user's 3757 and
-    /// 4826, Nov 23). 0, the default, for at once.
+    /// Whether what <see cref="Carry"/>, <see cref="Turn"/> and <see cref="Follow"/> move it by is eased: taken as the goal's own speed
+    /// that tick, which each channel goes at along with its own way to the goal, under its one cap. So the view neither starts with a
+    /// kick nor stops dead as the body it's carried with does (the user's 3757 and 4826, Nov 23), its acceleration and top turn hold on
+    /// the whole of its motion (9833), and nothing it's carried by can run it past its goal unseen by the brake. False, the default, for
+    /// at once: the shot is moved as it is.
     /// </summary>
-    public float CarryEase { get; set; }
+    public bool CarryEased { get; set; }
 
     /// <summary>
     /// Moves to <paramref name="shot"/> with the speed that took it there this tick: an aim's pan, eased by the caller, so where the pan
@@ -100,13 +101,6 @@ public sealed class CappedMotion
     /// <summary>The yaw's, pitch's and distance's velocities: radians a second, and the distance's logarithm's a second.</summary>
     public (float Yaw, float Pitch, float Distance) Speeds => (_yawSpeed, _pitchSpeed, _distanceSpeed);
 
-    /// <summary>
-    /// How fast the shot moves, the carry's speed (<see cref="CarryEase"/>) with its own, as <see cref="AimSpeed"/> and <see cref="Speeds"/>
-    /// are given.
-    /// </summary>
-    public (Vector3 Aim, float Yaw, float Pitch, float Distance) Velocity =>
-        (_aimSpeed + _carryAim, _yawSpeed + _carryYaw, _pitchSpeed + _carryPitch, _distanceSpeed + _carryLog);
-
     /// <summary>Whether it's still moving, or still short of its last goal.</summary>
     public bool Moving { get; private set; }
 
@@ -120,7 +114,7 @@ public sealed class CappedMotion
         get
         {
             var caps = Caps;
-            var c = Owing(Current, 1);
+            var c = Current;
             var turn = caps.Turn * MathF.PI / 180;
             var speed = _aimSpeed.Length();
             var aim = speed > 1e-6f ? c.Aim + _aimSpeed / speed * Stop(speed, caps.Aim, caps.Settle) : c.Aim;
@@ -156,8 +150,8 @@ public sealed class CappedMotion
         _lastGoal = null;
         _goalAimSpeed = Vector3.Zero;
         _goalYawSpeed = _goalPitchSpeed = _goalDistanceSpeed = 0;
-        (_owedAim, _carryAim) = (Vector3.Zero, Vector3.Zero);
-        _owedYaw = _carryYaw = _owedPitch = _carryPitch = _owedLog = _carryLog = 0;
+        _carriedAim = Vector3.Zero;
+        _carriedYaw = _carriedPitch = _carriedLog = 0;
         Moving = false;
     }
 
@@ -167,8 +161,8 @@ public sealed class CappedMotion
     /// </summary>
     public void Carry(Vector3 by)
     {
-        if (CarryEase > 0)
-            _owedAim += by;
+        if (CarryEased)
+            _carriedAim += by;
         else
             Current = Current with { Aim = Current.Aim + by };
         if (_lastGoal is { } last)
@@ -181,8 +175,8 @@ public sealed class CappedMotion
     /// </summary>
     public void Turn(float by)
     {
-        if (CarryEase > 0)
-            _owedYaw += by;
+        if (CarryEased)
+            _carriedYaw += by;
         else
             Current = Current with { Yaw = Shot.Wrap(Current.Yaw + by) };
         if (_lastGoal is { } last)
@@ -196,12 +190,12 @@ public sealed class CappedMotion
     /// </summary>
     public void Follow(Shot from, Shot to)
     {
-        if (CarryEase > 0)
+        if (CarryEased)
         {
-            _owedAim += to.Aim - from.Aim;
-            _owedYaw += Shot.Wrap(to.Yaw - from.Yaw);
-            _owedPitch += to.Pitch - from.Pitch;
-            _owedLog += MathF.Log(to.Distance / from.Distance);
+            _carriedAim += to.Aim - from.Aim;
+            _carriedYaw += Shot.Wrap(to.Yaw - from.Yaw);
+            _carriedPitch += to.Pitch - from.Pitch;
+            _carriedLog += MathF.Log(to.Distance / from.Distance);
         }
         else
             Current = Moved(Current);
@@ -265,31 +259,26 @@ public sealed class CappedMotion
 
     private void Move(Shot goal, Shot? lands = null)
     {
-        // The channels go for the goal less what's still owed, which the carry goes.
-        goal = Owing(goal, -1);
-        lands = lands is { } l0 ? Owing(l0, -1) : null;
         var caps = Caps;
         var c = Current;
         var aim = c.Aim;
-        var (aimWas, yawWas, pitchWas, logWas) = (_aimSpeed, _yawSpeed, _pitchSpeed, _distanceSpeed);
-        Channel(ref aim, ref _aimSpeed, goal.Aim, _goalAimSpeed, caps.Aim, caps.Settle, lands?.Aim);
+        // What carried the goal this tick is its own speed too: the channels go at it with their way to the goal, under the one cap. And
+        // the goal carried may stop as the body does, so toward it each channel goes no faster than it could stop on it, as toward where
+        // a glide lands: it trails a body carried at v by v²/2a (0.67 at 4 u/s), and never runs past one that stops.
+        if (lands is null && (_carriedAim != Vector3.Zero || _carriedYaw != 0 || _carriedPitch != 0 || _carriedLog != 0))
+            lands = goal;
+        Channel(ref aim, ref _aimSpeed, goal.Aim, _goalAimSpeed + _carriedAim / Tick, caps.Aim, caps.Settle, lands?.Aim);
         var turn = caps.Turn * MathF.PI / 180;
         var yaw = c.Yaw;
-        Channel(ref yaw, ref _yawSpeed, yaw + Shot.Wrap(goal.Yaw - yaw), _goalYawSpeed, turn, caps.TurnSettle,
+        Channel(ref yaw, ref _yawSpeed, yaw + Shot.Wrap(goal.Yaw - yaw), _goalYawSpeed + _carriedYaw / Tick, turn, caps.TurnSettle,
             lands is { } l ? yaw + Shot.Wrap(l.Yaw - yaw) : null, TurnSpeedMost, true);
         var pitch = c.Pitch;
-        Channel(ref pitch, ref _pitchSpeed, goal.Pitch, _goalPitchSpeed, turn, caps.TurnSettle, lands?.Pitch, PitchSpeedMost, true);
+        Channel(ref pitch, ref _pitchSpeed, goal.Pitch, _goalPitchSpeed + _carriedPitch / Tick, turn, caps.TurnSettle, lands?.Pitch, PitchSpeedMost, true);
         var log = MathF.Log(MathF.Max(c.Distance, 1e-3f));
-        Channel(ref log, ref _distanceSpeed, MathF.Log(MathF.Max(goal.Distance, 1e-3f)), _goalDistanceSpeed, caps.Zoom, caps.ZoomSettle,
+        Channel(ref log, ref _distanceSpeed, MathF.Log(MathF.Max(goal.Distance, 1e-3f)), _goalDistanceSpeed + _carriedLog / Tick, caps.Zoom, caps.ZoomSettle,
             lands is { } to ? MathF.Log(MathF.Max(to.Distance, 1e-3f)) : null);
-        // And the carry pays what's owed out of the same budget: what the channel's speed changed by this tick, and the speed it has, the
-        // carry's can't, so the view's acceleration and its top turn and pitch hold on the sum (the user's 9833 and the walk's 38°/s).
-        if (CarryEase > 0 || _owedAim != Vector3.Zero || _owedYaw != 0 || _owedPitch != 0 || _owedLog != 0)
-        {
-            var (byAim, byYaw, byPitch, byLog) = Pay((_aimSpeed - aimWas, _yawSpeed - yawWas, _pitchSpeed - pitchWas, _distanceSpeed - logWas),
-                (caps.Aim, turn, turn, caps.Zoom));
-            (aim, yaw, pitch, log) = (aim + byAim, yaw + byYaw, pitch + byPitch, log + byLog);
-        }
+        _carriedAim = Vector3.Zero;
+        _carriedYaw = _carriedPitch = _carriedLog = 0;
         var distance = MathF.Exp(log);
         if (distance < NearestDistance)
         {
@@ -298,61 +287,7 @@ public sealed class CappedMotion
         }
         Current = new Shot(aim, Shot.Wrap(yaw), pitch, distance);
         Moving = (goal.Aim - aim).Length() > 0.01f || MathF.Abs(Shot.Wrap(goal.Yaw - yaw)) > 0.002f || MathF.Abs(goal.Pitch - pitch) > 0.002f
-            || MathF.Abs(goal.Distance - distance) > 0.01f * MathF.Max(distance, 1) || _aimSpeed.Length() > 0.05f
-            || _owedAim.Length() > 0.01f || MathF.Abs(_owedYaw) > 0.002f || _carryAim.Length() > 0.05f;
-    }
-
-    /// <summary><paramref name="s"/> moved by what's owed, times <paramref name="sign"/>.</summary>
-    private Shot Owing(Shot s, float sign) => _owedAim == Vector3.Zero && _owedYaw == 0 && _owedPitch == 0 && _owedLog == 0 ? s
-        : new(s.Aim + sign * _owedAim, Shot.Wrap(s.Yaw + sign * _owedYaw), s.Pitch + sign * _owedPitch, s.Distance * MathF.Exp(sign * _owedLog));
-
-    /// <summary>
-    /// A tick of the carry: each of its speeds drawn toward paying off what's owed as a critically damped spring, its change no more than
-    /// what the cap leaves after the channel's own change (<paramref name="taken"/>), and the yaw and pitch no faster together with the
-    /// channel's than their tops; what it goes this tick.
-    /// </summary>
-    private (Vector3 Aim, float Yaw, float Pitch, float Log) Pay((Vector3 Aim, float Yaw, float Pitch, float Log) taken,
-        (float Aim, float Yaw, float Pitch, float Log) most)
-    {
-        if (CarryEase <= 0)
-        {
-            // Switched off with some owed (the director gone), it's gone at once.
-            var all = (_owedAim, _owedYaw, _owedPitch, _owedLog);
-            (_owedAim, _carryAim) = (Vector3.Zero, Vector3.Zero);
-            _owedYaw = _carryYaw = _owedPitch = _carryPitch = _owedLog = _carryLog = 0;
-            return all;
-        }
-        var w = 1 / CarryEase;
-        // The aim's change, scaled back to what's left of the cap once the channel's is taken.
-        var change = (w * w * _owedAim - 2 * w * _carryAim) * Tick;
-        var room = most.Aim * Tick;
-        if ((taken.Aim + change).Length() > room && change.LengthSquared() > 1e-12f)
-        {
-            // The largest k in [0, 1] with |taken + k·change| ≤ room.
-            var a = change.LengthSquared();
-            var b = 2 * Vector3.Dot(taken.Aim, change);
-            var c = taken.Aim.LengthSquared() - room * room;
-            var disc = b * b - 4 * a * c;
-            change *= disc < 0 ? 0 : Math.Clamp((-b + MathF.Sqrt(disc)) / (2 * a), 0, 1);
-        }
-        _carryAim += change;
-        var aim = _carryAim * Tick;
-        _owedAim -= aim;
-        var yaw = Spring(ref _owedYaw, ref _carryYaw, taken.Yaw, most.Yaw, _yawSpeed, TurnSpeedMost);
-        var pitch = Spring(ref _owedPitch, ref _carryPitch, taken.Pitch, most.Pitch, _pitchSpeed, PitchSpeedMost);
-        var log = Spring(ref _owedLog, ref _carryLog, taken.Log, most.Log, _distanceSpeed, float.PositiveInfinity);
-        return (aim, yaw, pitch, log);
-
-        float Spring(ref float owed, ref float speed, float used, float cap, float channel, float top)
-        {
-            var dv = (w * w * owed - 2 * w * speed) * Tick;
-            var left = cap * Tick;
-            speed += Math.Clamp(dv, MathF.Min(0, -left - used), MathF.Max(0, left - used));
-            if (!float.IsPositiveInfinity(top))
-                speed = Math.Clamp(speed, MathF.Min(0, -top - channel), MathF.Max(0, top - channel));
-            owed -= speed * Tick;
-            return speed * Tick;
-        }
+            || MathF.Abs(goal.Distance - distance) > 0.01f * MathF.Max(distance, 1) || _aimSpeed.Length() > 0.05f;
     }
 
     private static void Channel(ref float x, ref float v, float goal, float goalSpeed, float most, float settle, float? lands = null,

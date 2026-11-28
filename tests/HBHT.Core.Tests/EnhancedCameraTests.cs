@@ -540,7 +540,7 @@ public sealed class EnhancedCameraTests
         // The user's 3757 and 4826: Abrecan walking round his target turned the view at 36.5°/s, and as he stood it stopped in a tick. The
         // turn carried, eased, slows over a few ticks, each no more than the turn's cap, and the view still ends on the goal.
         var t = T;
-        var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.3f, 10), t.Caps) { MostFollowed = (0, 0), CarryEase = t.CarryEase };
+        var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.3f, 10), t.Caps) { MostFollowed = (0, 0), CarryEased = true };
         var goal = motion.Current;
         var turn = ShotFinder.Rad(36.5f) / 60;
         var (rate, most, yaw) = (0f, 0f, 0f);
@@ -564,6 +564,47 @@ public sealed class EnhancedCameraTests
         TestContext.Current.TestOutputHelper?.WriteLine($"its turn changed by {most * 180 / MathF.PI:F0}°/s² at the most");
         Assert.True(most <= t.TurnAcceleration * MathF.PI / 180 * 1.05f, $"{most * 180 / MathF.PI}°/s²");
         Assert.True(MathF.Abs(Shot.Wrap(motion.Current.Yaw - goal.Yaw)) < 0.002f);
+    }
+
+    [Fact]
+    public void ACarryEndingWhileTheChannelBrakesDoesntRunPastTheGoal()
+    {
+        // The tape of Nov 28 (093806, 12802): a flight carried along an AI's walk rail while the channel crossed at its cap, then the rail
+        // ended with the goal still, 13 ahead. The carry's own speed, paid out of what the channel's brake left of the cap, froze at 6.35
+        // u/s and ran the aim 7.9 past the goal. Carried as the goal's own speed in the channel, one velocity under one cap, it lands.
+        var caps = T.Caps;
+        // The same move uncarried lands a third of a unit past at these caps (the landing curve's own, near its goal); the carry adds
+        // next to nothing to it.
+        Assert.True(Run(40) <= Run(0) + 0.1f);
+        // A body carried and stopping dead with the view already on it: the view, moving with it, brakes under the cap from its speed,
+        // so it runs on by no more than v²/2a (4 u/s at 12 u/s², 0.67) and comes back; it never stops dead (the user's 3757 and 4826).
+        Assert.True(Run(300) <= 4f * 4 / (2 * caps.Aim) + 0.05f);
+
+        float Run(int carried)
+        {
+            var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.3f, 10), caps) { MostFollowed = (0, 0), CarryEased = true };
+            var goal = motion.Current with { Aim = new Vector3(25, 0, 0) };
+            var (past, fastest, was) = (0f, 0f, motion.Current.Aim);
+            for (var tick = 0; tick < 900; tick++)
+            {
+                if (tick < carried)
+                {
+                    var by = new Vector3(4f / 60, 0, 0);
+                    goal = goal with { Aim = goal.Aim + by };
+                    motion.Follow(goal with { Aim = goal.Aim - by }, goal);
+                }
+                motion.Step(goal);
+                var aim = motion.Current.Aim;
+                past = MathF.Max(past, aim.X - goal.Aim.X);
+                // The aim drawn moves no faster than the channel's own speed says.
+                fastest = MathF.Max(fastest, (aim - was).Length() * 60 - motion.AimSpeed.Length());
+                was = aim;
+            }
+            TestContext.Current.TestOutputHelper?.WriteLine($"carried {carried} ticks: ran {past:F2} past, {fastest:F3}/s past its own speed");
+            Assert.True(fastest < 0.01f, $"moved {fastest:F2}/s faster than its own speed");
+            Assert.True((motion.Current.Aim - goal.Aim).Length() < 0.05f);
+            return past;
+        }
     }
 
     [Fact]
