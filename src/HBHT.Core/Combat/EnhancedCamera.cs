@@ -941,7 +941,7 @@ public sealed class EnhancedCamera
     /// lose what the shot must hold, it turns round, or, turned round lately, eases to rest. Under the player's control (their turn open,
     /// their hand on the camera, an aim) it's off at once: the shot the turn keeps or cuts to is planned from the camera as it is.
     /// </summary>
-    private bool _driftBack;
+    private bool _driftBack, _drawingOut;
 
     /// <summary>The view's yaw speed evened over about half a second, radians a second (the turn-opening cut against a drift).</summary>
     private float _recentTurn;
@@ -963,8 +963,11 @@ public sealed class EnhancedCamera
             return outBy < 0 ? planned with { Distance = planned.Distance * (1 - outBy) } : planned;
         }
         var move = Move;
-        // The shot planned anew (nearer the last drifted goal than the last planned, or far from both): the drift carries on from it,
-        // the way the camera already turns if it does, else the way it drifted.
+        // The drift isn't the shot's (docs/systems/cameras.md, "The watch"): on a shot kept it runs on as it was; on a shot newly adopted
+        // (nearer the last drifted goal than the last planned, or far from both) it's re-based, its angle, rate, sign and push carried
+        // over onto the new shot, which it turns about, so the view never stops or turns back because who asks for the shot changed. Only
+        // as the watch begins does it start, from rest.
+        var starting = _driftPlanned is null;
         var fresh = true;
         if (_driftPlanned is { } was && _driftGoal is { } drifted)
         {
@@ -973,8 +976,9 @@ public sealed class EnhancedCamera
             fresh = fromPlanned > 0.1f || fromPlanned > fromDrifted;
         }
         _driftPlanned = planned;
+        // A new move takes over from the push the last one had (its push in easing out below unless it pushes too), never from none.
         if (fresh)
-            (_movePush, _pushSpent) = (0, false);
+            _pushSpent = false;
         // The move's turn: an orbit at its own rate, a pan's and a push's slower, a spent push handing over to an orbit.
         var pushing = move is { Kind: WatchMoveKind.Push } && !_pushSpent;
         var turn = Rad(move switch
@@ -986,31 +990,26 @@ public sealed class EnhancedCamera
         });
         if (fresh)
         {
-            _driftAngle = 0;
-            // A push out eases back in from where it is (the drift unblocked), rather than closing the view in with a kick.
-            _driftPush = MathF.Min(_driftPush, 0);
+            // Looked at again on the new shot: blocked on the last isn't blocked on this one.
             _driftBlocked = false;
-            // The way the camera is about to turn to the new shot, so the drift carries the move on rather than fighting it; else the way
-            // it already turns.
-            // The director's move says which way where the camera neither turns toward the shot nor turns already: against either, the
-            // drift and the camera's own turn cancelled and the camera stood still (the wolves' fight, B's shots between stops).
-            var toward = Shot.Wrap(planned.Yaw - _motion.Current.Yaw);
-            if (MathF.Abs(toward) > Rad(5))
-                _driftSign = MathF.Sign(toward);
-            else if (MathF.Abs(_motion.Speeds.Yaw) > Rad(1))
-                _driftSign = MathF.Sign(_motion.Speeds.Yaw);
-            else if (move is { Sign: not 0 } m)
-                _driftSign = m.Sign;
-            // A shot planned anew back the way the view has come while it still turns the other way (a stop let go for B's plan, behind
-            // where the drift had carried it): the drift starts from where the view is headed, turned about the new shot's aim, and goes
-            // on the way the view turns, where that holds what it must. So the view never turns back on itself to reach a shot that
-            // serves as well a little further on.
-            var speed = _motion.Speeds.Yaw;
-            if (MathF.Abs(speed) > Rad(1) && toward * speed < 0 && MathF.Abs(toward) > Rad(8))
+            // Starting, the way the camera is about to turn to the shot, so the drift carries the move on rather than fighting it; else
+            // the way it already turns; else the way the director's move says: against either, the drift and the camera's own turn
+            // cancelled and the camera stood still (the wolves' fight, B's shots between stops).
+            if (starting)
             {
-                var angle = Shot.Wrap(Headed(_motion).Yaw - planned.Yaw);
-                if (MathF.Abs(angle) <= Rad(t.WatchMost) && DriftClear(planned with { Yaw = Shot.Wrap(planned.Yaw + angle) }))
-                    (_driftAngle, _driftSign) = (angle, MathF.Sign(speed));
+                var toward = Shot.Wrap(planned.Yaw - _motion.Current.Yaw);
+                if (MathF.Abs(toward) > Rad(5))
+                    _driftSign = MathF.Sign(toward);
+                else if (MathF.Abs(_motion.Speeds.Yaw) > Rad(1))
+                    _driftSign = MathF.Sign(_motion.Speeds.Yaw);
+                else if (move is { Sign: not 0 } m)
+                    _driftSign = m.Sign;
+            }
+            // Re-based, the angle is kept within its farthest about the new shot; where the shot it then makes doesn't hold what it must,
+            // the drift turns back toward the shot planned (_driftBack), as it does for a subject that steps away.
+            else
+            {
+                _driftAngle = Math.Clamp(_driftAngle, -Rad(t.WatchMost), Rad(t.WatchMost));
             }
         }
         // An AI's walk shown on its rail is a moving shot already: the drift waits for it to stop.
@@ -1079,16 +1078,19 @@ public sealed class EnhancedCamera
         float push;
         if (_driftBlocked && MathF.Abs(_driftRate) < Rad(1))
         {
-            if (_driftPush < 0)
+            // Refused part way in, it draws out from there rather than resting (the wolves' fight: 2 s still, blocked, 5% in): once
+            // drawing out it goes on out, to WatchPushOut, where it looks the other way round again.
+            if (_driftPush < 0 || _drawingOut)
                 push = -step;
             else if (DriftClear(goal with { Distance = goal.Distance * (1 - MathF.Min(t.WatchPushMost, _driftPush + step)) * (1 - _movePush) }))
                 push = step;
             else
-                push = _driftPush == 0 ? -step : 0;
+                (push, _drawingOut) = (-step, true);
         }
         else
         {
             push = -Math.Clamp(_driftPush, -step, step);
+            _drawingOut = false;
         }
         _driftPush = Math.Clamp(_driftPush + push, -t.WatchPushOut, t.WatchPushMost);
         // A push in: a share of the distance a second, to WatchPushDeep, never so far in that the stop's bodies leave the frame; spent or
@@ -1107,6 +1109,11 @@ public sealed class EnhancedCamera
             }
             if (!_pushSpent)
                 _movePush = deeper;
+        }
+        else if (_movePush > 0 && !_driftBack)
+        {
+            // A push in the last move made, eased out under the move that took over.
+            _movePush = MathF.Max(0, _movePush - t.WatchPushRate / 60);
         }
         goal = goal with { Distance = goal.Distance * (1 - _driftPush) * (1 - _movePush) };
         MoveShown = move is { Kind: WatchMoveKind.Push } && _pushSpent ? new WatchMove(WatchMoveKind.Orbit, _driftSign, t.WatchTurn)
@@ -2715,24 +2722,9 @@ public sealed class EnhancedCamera
         var pitch = Math.Clamp(view.Pitch, Rad(t.PreferredPitch), Rad(t.AimEntryPitchMost));
         var towardWay = toward < 0 ? -1 : 1;
         var idealCost = MathF.Abs(toward) + MathF.Abs(ideal.Pitch - view.Pitch);
-        Shot? turned = null;
-        var best = idealCost - Rad(t.AimEntryPrefer);
-        for (var by = least; by <= MathF.PI + 1e-4f && by < best + Rad(t.AimEntryPrefer); by += Rad(5))
-        {
-            foreach (var way in (int[])[towardWay, -towardWay])
-            {
-                for (var rise = 0f; rise <= Rad(t.AimEntryRise) + 1e-4f; rise += Rad(4))
-                {
-                    var p = MathF.Min(pitch + rise, Rad(t.AimEntryPitchMost));
-                    var cost = by + MathF.Abs(p - view.Pitch) + (way == towardWay ? -Rad(t.AimEntryPrefer) : 0);
-                    if (cost >= best)
-                        continue;
-                    var k = finder.Framed(_subjects, Shot.Wrap(view.Yaw + way * by), p, t.ShoulderDistance, Lead(me, there));
-                    if (Fits(k))
-                        (turned, best) = (k, cost);
-                }
-            }
-        }
+        var turned = LeastMove.Search(view.Yaw, view.Pitch, pitch, least, MathF.PI, Rad(t.AimEntryRise), Rad(t.AimEntryPitchMost),
+            (yaw, p) => finder.Framed(_subjects, yaw, p, t.ShoulderDistance, Lead(me, there)), Fits, towardWay, Rad(t.AimEntryPrefer),
+            idealCost - Rad(t.AimEntryPrefer))?.Shot;
         // Nothing nearer serves: the ideal itself. Leaned in too, so backing out to the turn lets the lean out and shows that edge.
         var shot = turned ?? ideal;
         _blowBase = (shot, true);

@@ -16,12 +16,6 @@ namespace HBHT.Rom.Tests;
 internal sealed class GoalSteps
 {
     /// <summary>
-    /// The keep middle: the featured subject within <see cref="CameraTuning.StopCentre"/> plus this of the frame's half-width times the
-    /// lens's margin. The keeper's slice settles it.
-    /// </summary>
-    public const float KeepMiddle = 0.15f;
-
-    /// <summary>
     /// A move's size in degrees: yaw and pitch as they are, the aim's travel at <see cref="AimDegrees"/> a unit (about what a unit
     /// subtends at the battle's distances), and the distance's change at <see cref="DistanceDegrees"/> a doubling's worth of its log.
     /// </summary>
@@ -43,17 +37,9 @@ internal sealed class GoalSteps
     public static bool Steps(Shot a, Shot b) =>
         MathF.Abs(Shot.Wrap(a.Yaw - b.Yaw)) > Rad(1.5f) || MathF.Abs(a.Distance - b.Distance) > 0.4f || Vector3.Distance(a.Aim, b.Aim) > 0.8f;
 
-    /// <summary>
-    /// The keep-question: every subject weighing <see cref="CameraTuning.ServeWeight"/> or more in frame and seen (by the arena and the
-    /// bodies), and every featured one (weighing 1 or more) within the keep middle. A shot with no subject to keep doesn't keep.
-    /// </summary>
-    public static bool Keeps(Shot shot, IReadOnlyList<ShotSubject> subjects, EnhancedCamera camera)
-    {
-        var t = camera.Tuning;
-        return camera.Finder is { } finder
-            && ShotJudge.Serves(shot, subjects, new SightQuestion { Lens = t.Lens, Sight = finder.Sight, LeastWeight = t.ServeWeight, AnyNeeded = true })
-            && ShotJudge.Serves(shot, subjects, new SightQuestion { Lens = t.Lens, LeastWeight = 1, Central = t.StopCentre + KeepMiddle });
-    }
+    /// <summary>The camera's own keep-question (<see cref="ShotJudge.Keeps"/>, the middle <see cref="CameraTuning.StopKeepMiddle"/>).</summary>
+    public static bool Keeps(Shot shot, IReadOnlyList<ShotSubject> subjects, EnhancedCamera camera) =>
+        camera.Finder is { } finder && ShotJudge.Keeps(shot, subjects, camera.Tuning, finder.Sight);
 
     /// <summary>A move's size in degrees (<see cref="AimDegrees"/>, <see cref="DistanceDegrees"/>).</summary>
     public static float Size(Shot a, Shot b) =>

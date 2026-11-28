@@ -1042,6 +1042,9 @@ public sealed class BattleDirector
         /// <summary>Whether it kept the shot and the move of the stop before, at the same place (<see cref="BattleDirector.KeptInPlace"/>).</summary>
         public bool Kept { get; set; }
 
+        /// <summary>Whether it took the incumbent exactly as it was, aim included (<see cref="BattleDirector.KeptFirst"/>): its aim doesn't ease to the mark.</summary>
+        public bool KeptFirst { get; set; }
+
         /// <summary>How far its mark lay from the aim shown as it began, on the ground.</summary>
         public float Away { get; set; }
     }
@@ -1155,8 +1158,9 @@ public sealed class BattleDirector
                 Add(stop, both);
             if (_stop is not { } same || same.Kind != kind || same.Key != feature.Lead.Beat)
             {
-                // Where the camera already looks: the shot and the move it has, the aim easing softly to the new mark.
-                if (KeptInPlace(stop))
+                // The incumbent first, exactly as it is (KeptFirst); else where the camera already looks: the shot and the move it has, the
+                // aim easing softly to the new mark.
+                if (KeptFirst(stop, Incumbent(), d) || KeptInPlace(stop))
                     return true;
                 stop.Shot = FindStop(stop.Bodies, ticks: stop.First - d, inDepth: true);
                 if (stop.Shot is null && both is not null)
@@ -1175,7 +1179,11 @@ public sealed class BattleDirector
                 same.Names.AddRange(stop.Names);
                 same.Last = stop.Last;
                 same.Mark = stop.Mark;
-                if (same.Shot is { } kept && Camera.Finder is { } f && !ShotJudge.Serves(kept, same.Bodies, _shots.Seen(f.Sight)))
+                // The shot it has first, where it keeps the bodies joined too (KeptFirst): kept as it is, a kept-in-place shot's aim
+                // still easing to the mark as below.
+                if (same.Shot is { } has && Serving(same, has, d))
+                    KeptFirstCount++;
+                else if (same.Shot is { } kept && Camera.Finder is { } f && !ShotJudge.Serves(kept, same.Bodies, _shots.Seen(f.Sight)))
                 {
                     // Widened where the drift has it first: the same way round, aimed at the middle of them all, as far as holds them.
                     // Found again on the finder's steps of yaw, it could land a step round, and the view turned at 24° a second for a
@@ -1191,7 +1199,7 @@ public sealed class BattleDirector
                         ? wide : FindStop(same.Bodies, Camera.Motion is { Moving: true } headed ? headed.Rest.Yaw : kept.Yaw, same.First - d, inDepth: true) ?? kept;
                 }
             }
-            if (same.Kept && same.Shot is { } easing)
+            if (same.Kept && !same.KeptFirst && same.Shot is { } easing)
             {
                 _keptMark.Step(same.Mark, t.StopKeepFollow);
                 same.Shot = easing with { Aim = _keptMark.At };
@@ -1290,6 +1298,66 @@ public sealed class BattleDirector
     public int StopsKept { get; private set; }
 
     public int StopsFound { get; private set; }
+
+    /// <summary>Result stops that took the incumbent as it was (<see cref="KeptFirst"/>), beginning or joined, for the harness; not in <see cref="StopsKept"/> or <see cref="StopsFound"/>.</summary>
+    public int KeptFirstCount { get; private set; }
+
+    /// <summary>
+    /// The incumbent a result's stop is asked about first (<see cref="KeptFirst"/>): the stop's own shot where one is featured, else the
+    /// goal the camera has now less the drift's turn, which carries on over it (the camera's own plan, the quiet shot, an AI's walk shot,
+    /// the own-kept shot). Null before the camera has one.
+    /// </summary>
+    private Shot? Incumbent() => _stop is { Shot: { } was } ? was
+        : Camera.Motion is null ? null : Camera.Goal with { Yaw = Shot.Wrap(Camera.Goal.Yaw - Camera.DriftAngle) };
+
+    /// <summary>
+    /// Whether <paramref name="shot"/>, exactly as it is, serves <paramref name="stop"/>: shown with the drift's turn on it, it keeps the
+    /// stop's bodies (<see cref="ShotJudge.Keeps"/>, everyone who must be seen framed and seen and the featured within
+    /// <see cref="CameraTuning.StopKeepMiddle"/>), it stands as a stop's own shot does, from <see cref="CameraTuning.StopLeast"/> to
+    /// <see cref="CameraTuning.StopFar"/>, and the view can turn and pitch to it before the stop's first strike, as
+    /// <see cref="BeatShots.FindStop"/> prices reach. Nearer, the director's own shot at 6 kept for a result left the walkers' stop that
+    /// followed to widen from 6.1 to the 11.4 it needed under the zoom's caps, a bandit off the frame's edge meanwhile (the bandits' fight
+    /// at 11479; no one walked yet as the result's stop began).
+    /// </summary>
+    private bool Serving(WatchStop stop, Shot shot, int d)
+    {
+        var t = Tuning;
+        if (Camera.Finder is not { } finder || Camera.Motion is not { } m || stop.Bodies.Count == 0
+            || shot.Distance < t.StopLeast - 0.05f || shot.Distance > t.StopFar)
+            return false;
+        var shown = shot with { Yaw = Shot.Wrap(shot.Yaw + Camera.DriftAngle) };
+        var seconds = Math.Max(0, stop.First - d) / 60f;
+        var view = m.Current;
+        var reach = MathF.Max(BeatShots.TurnTime(MathF.Abs(Shot.Wrap(shown.Yaw - view.Yaw)), t),
+            MathF.Abs(shown.Pitch - view.Pitch) / ShotFinder.Rad(MathF.Max(t.StopPitchRate, 1e-3f)));
+        return reach <= seconds && ShotJudge.Keeps(shown, stop.Bodies, t, finder.Sight);
+    }
+
+    /// <summary>
+    /// The keep-first question, asked as a result's stop begins or changes its lead beat, before <see cref="KeptInPlace"/> and the
+    /// finders: where the incumbent (<see cref="Incumbent"/>) serves the stop as it is (<see cref="Serving"/>), the stop takes it unchanged,
+    /// aim included, and keeps the move shown; else nothing is decided here and the existing keeping and finding run as before. A walkers'
+    /// stop isn't asked: it finds its own shot from the walkers.
+    /// </summary>
+    private bool KeptFirst(WatchStop stop, Shot? incumbent, int d)
+    {
+        if (incumbent is not { } shot || Camera.Motion is not { } m || !Serving(stop, shot, d))
+            return false;
+        KeptFirstCount++;
+        LastKeepRefused = null;
+        _stopLeadSince = -1;
+        stop.Shot = shot;
+        stop.Kept = true;
+        stop.KeptFirst = true;
+        stop.Away = Ground(stop.Mark - m.Current.Aim);
+        // A walkers' stop's pan isn't a result's move: the result there gets its own.
+        stop.Move = (Camera.MoveShown ?? _stopMove) is { Kind: not WatchMoveKind.Pan } going ? going : ChooseMove(stop.Kind, Melee(stop), shot);
+        stop.From = _stop?.From ?? m.Current.Distance;
+        _stop = stop;
+        _stopLead = Lead;
+        (_movedFor, _stopMove) = (stop.Key, stop.Move);
+        return true;
+    }
 
     /// <summary>
     /// A result's stop where the camera already looks (the user's note 8191, Nov 23: "There's just a ton of micro-movements when

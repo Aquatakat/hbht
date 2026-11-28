@@ -996,6 +996,13 @@ public sealed record CameraTuning
     public float StopKeepTurn { get; init; } = 12;
 
     /// <summary>
+    /// The keep middle (docs/systems/cameras.md, "Keeping a stop's shot"): a shot serves a result's stop as it is while every featured
+    /// subject (weighing 1 or more) stands within this of the frame's half-width times the lens's margin, as <see cref="StopCentre"/> is
+    /// read; <see cref="StopCentre"/> plus 0.15. The churn's yardstick (the tests' GoalSteps) asks the same question.
+    /// </summary>
+    public float StopKeepMiddle { get; init; } = 0.6f;
+
+    /// <summary>
     /// How long a result's stop is held past its action's end with nothing else to feature, drawn ticks: results at one place come about 50
     /// apart (the user's 7954–8000, where the camera relaxed out 6.9 to 7.4 between two).
     /// </summary>

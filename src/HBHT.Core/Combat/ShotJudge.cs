@@ -47,6 +47,16 @@ public readonly record struct SightQuestion
 /// <summary>Whether a shot serves its subjects, by a <see cref="SightQuestion"/>.</summary>
 public static class ShotJudge
 {
+    /// <summary>
+    /// The keep-question (docs/systems/cameras.md, "Keeping a stop's shot"), which the camera asks of a result stop's incumbent and the
+    /// churn's yardstick asks of every goal step: every subject weighing <see cref="CameraTuning.ServeWeight"/> or more in frame and seen
+    /// (by the arena and the bodies, <paramref name="sight"/>), and every featured one (weighing 1 or more) within
+    /// <see cref="CameraTuning.StopKeepMiddle"/>. A shot with no subject to keep doesn't keep.
+    /// </summary>
+    public static bool Keeps(Shot shot, IReadOnlyList<ShotSubject> subjects, CameraTuning t, SightLines sight) =>
+        Serves(shot, subjects, new SightQuestion { Lens = t.Lens, Sight = sight, LeastWeight = t.ServeWeight, AnyNeeded = true })
+        && Serves(shot, subjects, new SightQuestion { Lens = t.Lens, LeastWeight = 1, Central = t.StopKeepMiddle });
+
     /// <summary>Whether <paramref name="shot"/> holds every subject <paramref name="q"/> asks about, and sees them as it asks.</summary>
     public static bool Serves(Shot shot, IReadOnlyList<ShotSubject> subjects, in SightQuestion q)
     {

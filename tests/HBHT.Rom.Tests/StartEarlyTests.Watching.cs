@@ -643,7 +643,7 @@ public sealed partial class StartEarlyTests
         if (filmed is not null)
             m.Spared = filmed.CutsSpared;
         if (filmed is not null)
-            m.Kept = $"kept in place {filmed.StopsKept}, found {filmed.StopsFound} ({string.Join(", ", filmed.KeepRefused.Select(k => $"{k.Key} {k.Value}"))})";
+            m.Kept = $"kept first {filmed.KeptFirstCount}, kept in place {filmed.StopsKept}, found {filmed.StopsFound} ({string.Join(", ", filmed.KeepRefused.Select(k => $"{k.Key} {k.Value}"))})";
         if (filmed is not null)
             m.ShotMoves = filmed.Moves.Count(x => x.For is "shot" or "walk");
         if (composed is { } c)
@@ -761,6 +761,50 @@ public sealed partial class StartEarlyTests
     private static int Ticks() => int.Parse(Environment.GetEnvironmentVariable("SPLIT_TICKS") ?? "300");
     private static int Walkers() => int.Parse(Environment.GetEnvironmentVariable("SPLIT_WALKERS") ?? "2");
 
+    /// <summary>
+    /// The five fights the churn is measured over (<see cref="AssertChurnSums"/>): the dwelling player's wolves', bandits' and rats', and
+    /// the splitting player's wolves' and bandits'. The wolves' split members walk off for 200 ticks, not the bandits' 300: walked off for
+    /// 300, the wolves' fight made no result across the field from the one before it; for 200 it makes two.
+    /// </summary>
+    private (Func<Action<Run>, Action<Run>, Run> Play, Action<Run>? Player) ChurnPlay(string name) => name switch
+    {
+        "wolves" => ((p, b) => Wolves(p, b), null),
+        "bandits" => ((p, b) => Bandits(p, b), null),
+        "rats" => ((p, b) => Play(host => Plain(Set, host), CombatTurns.StartEarly, p, begun: b), null),
+        "wolves split" => ((p, b) => Wolves(p, b), Splitting(Turns(), 200)),
+        "bandits split" => ((p, b) => Bandits(p, b), Splitting(Turns(), Ticks())),
+        _ => throw new ArgumentException(name),
+    };
+
+    private static readonly Dictionary<string, WatchMeasure> ChurnFights = [];
+
+    /// <summary>
+    /// One of the five fights measured, once a run: the two tests that assert on them and the churn's sum read the same measure, so the
+    /// sum costs no fight of its own. A class's tests run one after another, and each fight is the same every run.
+    /// </summary>
+    private WatchMeasure ChurnFight(string name)
+    {
+        lock (ChurnFights)
+        {
+            if (!ChurnFights.TryGetValue(name, out var m))
+            {
+                var (play, player) = ChurnPlay(name);
+                ChurnFights[name] = m = Measure(play, player: player);
+            }
+            return m;
+        }
+    }
+
+    [Fact]
+    public void TheChurnSummedOverTheFiveFightsIsNoMoreThanItsBaseline()
+    {
+        var output = TestContext.Current.TestOutputHelper;
+        var fights = ChurnBaseline.Keys.Select(name => (name, ChurnFight(name).Churn)).ToList();
+        foreach (var (name, c) in fights)
+            output?.WriteLine($"{name}: {c}");
+        AssertChurnSums(fights);
+    }
+
     [Fact]
     public void TheWatchFliesBetweenStopsInASplitFight()
     {
@@ -768,15 +812,9 @@ public sealed partial class StartEarlyTests
         var output = TestContext.Current.TestOutputHelper;
         var file = Environment.GetEnvironmentVariable("HBHT_WATCH_OUT");
         var measures = new List<(string, WatchMeasure)>();
-        // The wolves' split members walk off for 200 ticks, not the bandits' 300: walked off for 300, the wolves' fight made no result
-        // across the field from the one before it; for 200 it makes two.
-        foreach (var (name, play, walk) in new (string, Func<Action<Run>, Action<Run>, Run>, int)[]
+        foreach (var name in (string[])["wolves split", "bandits split"])
         {
-            ("wolves split", (p, b) => Wolves(p, b), 200),
-            ("bandits split", (p, b) => Bandits(p, b), Ticks()),
-        })
-        {
-            var m = Measure(play, player: Splitting(Turns(), walk));
+            var m = ChurnFight(name);
             measures.Add((name, m));
             output?.WriteLine($"{name}: {m}");
             if (file is { Length: > 0 })
@@ -814,14 +852,9 @@ public sealed partial class StartEarlyTests
         var output = TestContext.Current.TestOutputHelper;
         var inPlace = new List<(float Yaw, float Distance, float Peak, bool SameMove)>();
         var unkeepable = 0;
-        foreach (var (name, play) in new (string, Func<Action<Run>, Action<Run>, Run>)[]
+        foreach (var name in (string[])["wolves", "bandits", "rats"])
         {
-            ("wolves", (p, b) => Wolves(p, b)),
-            ("bandits", (p, b) => Bandits(p, b)),
-            ("rats", (p, b) => Play(host => Plain(Set, host), CombatTurns.StartEarly, p, begun: b)),
-        })
-        {
-            var m = Measure(play);
+            var m = ChurnFight(name);
             output?.WriteLine($"{name}: {m.WatchSummary}");
             // Before: 29%, 18%, 43% of walkers' stops' ticks had the body walked at inside 0.8 of the half-width.
             Assert.True(m.WalkerTicks >= 100, $"{m.WalkerTicks} walkers' stop ticks");
@@ -833,8 +866,9 @@ public sealed partial class StartEarlyTests
             // x 0.8 to 2.5, as a walkers' stop needing all of StopFar, 11.5, takes over from 7.1). Two are a walkers' stop widening under the zoom's caps for half a
             // second after it takes over, the stop's own shot holding them all; one a walker inside the eye's reach. None is left out by the stop's shot.
             // With the carry in the channel (the restructure's step 1) the wolves' 1179 stretch begins at x 1.39, not 1.30, and lasts a tick
-            // longer: 282, not 283.
-            var allowed = name switch { "wolves" => 282, "bandits" => 214, _ => int.MaxValue };
+            // longer: 282, not 283. With the drift re-based (the restructure's step 4) the view stands a little elsewhere and the same two
+            // stretches, 1179–1201 and 2925–2953, are a tick longer between them, no new one: 281.
+            var allowed = name switch { "wolves" => 281, "bandits" => 214, _ => int.MaxValue };
             Assert.True(m.WalkerBodiesIn >= MathF.Min(0.85f * m.WalkerBodies, allowed), $"walkers inside {m.WalkerBodiesIn} of {m.WalkerBodies}");
             inPlace.AddRange(m.InPlace);
             unkeepable += m.InPlaceUnseen;
@@ -852,18 +886,19 @@ public sealed partial class StartEarlyTests
         var output = TestContext.Current.TestOutputHelper;
         var file = Environment.GetEnvironmentVariable("HBHT_WATCH_OUT");
         // Each battle with the cuts it made while watching before the watch's stops (Nov 22).
-        foreach (var (name, play, cutsBefore) in new (string, Func<Action<Run>, Action<Run>, Run>, int)[]
+        foreach (var (name, cutsBefore) in new (string, int)[]
         {
             // The wolves' 0 before slice 1 is 2: two results whose action is scheduled only ~47 ticks before they strike, the pair hidden
             // from the camera's side at any pitch up to 28° and 45° round to the side that sees them; a cut is the only way to have them
             // seen as they strike (cameras.md, "The watch", Cuts while watching).
-            ("wolves", (p, b) => Wolves(p, b), 2),
+            ("wolves", 2),
             // The bandits' 11 was 8 before slice 1 and 11 after slice 2's capped turns; with every watched shot under the stop's rule it's 4.
-            ("bandits", (p, b) => Bandits(p, b), 8),
-            ("rats", (p, b) => Play(host => Plain(Set, host), CombatTurns.StartEarly, p, begun: b), 5),
+            ("bandits", 8),
+            ("rats", 5),
         })
         {
-            var m = Measure(play);
+            var play = ChurnPlay(name).Play;
+            var m = ChurnFight(name);
             output?.WriteLine($"{name}: {m}");
             foreach (var late in m.Late)
                 output?.WriteLine("  late: " + late);
