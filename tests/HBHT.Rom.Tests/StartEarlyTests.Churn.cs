@@ -115,14 +115,18 @@ public sealed partial class StartEarlyTests
     /// stop's shot stepping (the user's note 3467 was 14 ticks after), each fight's; held by their sum. Step 5, a stop's subject gathered
     /// over its lifetime, left the fights' as they were (their three joins were all scheduled after their stop began) and took the
     /// tapes' joins refound from 12 of 21 to 9 of 16, seven of results scheduled after their stop began and two on far-source stops.
+    /// Third, a walk's distance reversed (<see cref="ChurnMeasure.WalkReversals"/>): taken at step 5's camera, 3, 2, 0, 1 and 2, and
+    /// left there by the walk's framing kept (<c>BattleDirector.Lower</c>), which took tape 092559's note 2139 from 12.1, 8.6, 10.4, 7.9
+    /// to one way down; the fights' are a walkers' stop handing over to the walk's own shot nearer (seven) and the bandits' 1269, a
+    /// walkers' stop widening from a pan at 7.4 to 11.5.
     /// </summary>
-    private static readonly Dictionary<string, (int JoinsRefound, int CutStepped30)> JoinBaseline = new()
+    private static readonly Dictionary<string, (int JoinsRefound, int CutStepped30, int WalkReversals)> JoinBaseline = new()
     {
-        ["wolves"] = (0, 0),
-        ["bandits"] = (1, 0),
-        ["rats"] = (0, 0),
-        ["wolves split"] = (0, 0),
-        ["bandits split"] = (2, 0),
+        ["wolves"] = (0, 0, 3),
+        ["bandits"] = (1, 0, 2),
+        ["rats"] = (0, 0, 0),
+        ["wolves split"] = (0, 0, 1),
+        ["bandits split"] = (2, 0, 2),
     };
 
     // The goal steps' excess over the least move that served, degrees summed (GoalSteps.ExcessSum), watching and control, each fight's to
@@ -178,7 +182,7 @@ public sealed partial class StartEarlyTests
         var rows = fights.Select(f => (f.Name, Now: Of(f.Churn), Was: Row(ChurnBaseline[f.Name], JoinBaseline[f.Name]))).ToList();
         string[] names = ["unneeded watching", "unneeded control", "needed watching", "needed control", "excess watching", "excess control",
             "abandoned watching", "abandoned control", "cuts refound", "drift restarts", "drift reversed", "source changes",
-            "source changes within 30", "lift ticks", "joins refound", "cuts then the stop's shot stepping within 30"];
+            "source changes within 30", "lift ticks", "joins refound", "cuts then the stop's shot stepping within 30", "walk distance reversed"];
         var over = new List<string>();
         for (var i = 0; i < names.Length; i++)
         {
@@ -191,13 +195,13 @@ public sealed partial class StartEarlyTests
 
         static float[] Of(ChurnMeasure c) =>
             [c.Goals.Unneeded[0], c.Goals.Unneeded[1], c.Goals.Needed[0], c.Goals.Needed[1], c.Goals.ExcessSum[0], c.Goals.ExcessSum[1],
-                c.Abandoned[0], c.Abandoned[1], c.CutRefound, c.DriftRestarts, c.DriftReversals, c.SourceChanges, c.SourceQuick, c.LiftTicks, c.JoinsRefound, c.CutStepped30];
+                c.Abandoned[0], c.Abandoned[1], c.CutRefound, c.DriftRestarts, c.DriftReversals, c.SourceChanges, c.SourceQuick, c.LiftTicks, c.JoinsRefound, c.CutStepped30, c.WalkReversals];
     }
 
     private static float[] Row((int[] Steps, float[] Excess, int[] Abandoned, int CutRefound, int Drift, int Reversed, int Sources, int Quick, int Lift, float MostLift, int EyeSteps) b,
-        (int JoinsRefound, int CutStepped30) j) =>
+        (int JoinsRefound, int CutStepped30, int WalkReversals) j) =>
         [b.Steps[0], b.Steps[1], b.Steps[2], b.Steps[3], b.Excess[0], b.Excess[1], b.Abandoned[0], b.Abandoned[1], b.CutRefound, b.Drift,
-            b.Reversed, b.Sources, b.Quick, b.Lift, j.JoinsRefound, j.CutStepped30];
+            b.Reversed, b.Sources, b.Quick, b.Lift, j.JoinsRefound, j.CutStepped30, j.WalkReversals];
 
     /// <summary>
     /// The camera's churn over one battle: goals swapped though nothing in the scene moved, goals set off toward and given up, cuts whose
@@ -368,6 +372,9 @@ public sealed partial class StartEarlyTests
                 _candidate = null;
             _goal = goal;
 
+            WalkDistance(d, next, mode == 0 && !cam.Released && !cut
+                && (stop?.Kind == "walkers" || director.Framed == "pan with the walker" || (stop is null && cam.Kind.Contains("walk", StringComparison.Ordinal))), goal.Distance, $"{stop?.Kind ?? "-"}/{director.Framed}/{cam.Kind}");
+
             if (mode == 0)
             {
                 // The drift's restarts, reversals judged once the battle's done.
@@ -469,6 +476,55 @@ public sealed partial class StartEarlyTests
             }
             _stillGoal = goal.Aim;
             _shotWas = shot;
+        }
+
+        /// <summary>
+        /// While a walkers' stop or a walk's shot is shown watching: the goal's distance going more than <see cref="WalkSwing"/> out and
+        /// then in, or in and then out, within 180 ticks (the user's note 2139: 12.4, 10.0, 8.8, 10.5, 7.9 in 150 ticks).
+        /// </summary>
+        public int WalkReversals;
+
+        private const float WalkSwing = 0.4f;
+        private int _walkDir = int.MinValue, _walkLegAt, _walkExtremeAt;
+        private float _walkExtreme;
+
+        private string _walkLabel = "";
+
+        private void WalkDistance(int d, bool next, bool walking, float distance, string label)
+        {
+            if (!walking || !next)
+            {
+                _walkDir = walking ? 0 : int.MinValue;
+                (_walkExtreme, _walkExtremeAt, _walkLegAt) = (distance, d, d);
+                if (walking)
+                    _walkDir = 0;
+                return;
+            }
+            if (_walkDir == int.MinValue)
+            {
+                (_walkDir, _walkExtreme, _walkExtremeAt, _walkLegAt) = (0, distance, d, d);
+                return;
+            }
+            if (_walkDir == 0)
+            {
+                if (MathF.Abs(distance - _walkExtreme) > WalkSwing)
+                    (_walkDir, _walkLegAt, _walkExtreme, _walkExtremeAt) = (MathF.Sign(distance - _walkExtreme), _walkExtremeAt, distance, d);
+                return;
+            }
+            if ((distance - _walkExtreme) * _walkDir > 0)
+            {
+                (_walkExtreme, _walkExtremeAt, _walkLabel) = (distance, d, label);
+                return;
+            }
+            if (MathF.Abs(distance - _walkExtreme) > WalkSwing)
+            {
+                if (d - _walkLegAt <= 180)
+                {
+                    WalkReversals++;
+                    Notes.Add(string.Create(CultureInfo.InvariantCulture, $"walk distance reversed at {d}: {_walkExtreme:F1} at {_walkExtremeAt}, now {distance:F1} ({_walkLabel} then {label})"));
+                }
+                (_walkDir, _walkLegAt, _walkExtreme, _walkExtremeAt) = (-_walkDir, _walkExtremeAt, distance, d);
+            }
         }
 
         /// <summary>Ends the battle's measure.</summary>

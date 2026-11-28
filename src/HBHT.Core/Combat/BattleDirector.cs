@@ -571,7 +571,7 @@ public sealed class BattleDirector
         _controlPitch = null;
         if (Camera.Stopped || Camera.Mode != ViewMode.Watch || Camera.Motion is not { } m)
         {
-            (_watchPitch, _watchKey, _wasQuiet) = (null, null, false);
+            (_watchPitch, _watchKey, _wasQuiet, _lowered) = (null, null, false, null);
             return shot;
         }
         // A turn of the player's about to open, with its cut: the watch keeps doing what it was doing rather than set off on a turn the
@@ -597,6 +597,10 @@ public sealed class BattleDirector
             // No nearer than a stop stands: the director's own shots cut to while watching stood at 6 (the recording's 7067, till 7190).
             if (shot.Distance < Tuning.StopLeast)
                 shot = shot with { Distance = Tuning.StopLeast };
+        }
+        else
+        {
+            _lowered = null;
         }
         var step = ShotFinder.Rad(Tuning.StopPitchRate) / 60;
         var from = _watchPitch ?? m.Current.Pitch;
@@ -727,38 +731,72 @@ public sealed class BattleDirector
     private Shot Lower(Shot shot, IReadOnlyList<ShotSubject> held)
     {
         var t = Tuning;
-        if ((shot.Pitch <= ShotFinder.Rad(22.5f) && shot.Distance <= t.StopFar) || Camera.Finder is not { } finder)
+        var within = shot.Pitch <= ShotFinder.Rad(22.5f) && shot.Distance <= t.StopFar;
+        if (Camera.Finder is not { } finder)
             return shot;
+        // The framing is chosen once for the lead action and kept while it serves (the user's note 2139: a walk's distance went 12.4,
+        // 10.0, 8.8, 10.5, 7.9 in 150 ticks, the pan with the walker and a lower shot of the held swapped each time B's eased pitch
+        // crossed 22.5°). The incumbent is asked first; a threshold crossed mid-walk doesn't swap one framing for the other.
+        var lead = Lead?.Index ?? -1;
+        if (_lowered is { } k && k.Lead != lead)
+            _lowered = null;
         _all.Clear();
         _all.AddRange(held);
         _all.AddRange(_extra);
+        var walk = held.Count > 0 && Camera.Kind.Contains("walk", StringComparison.Ordinal);
+        if (_lowered is { Choice: 1 } lowKept && LowAt(lowKept.Pitch) is { } keptLow)
+            return keptLow;
+        if (_lowered is { Choice: 2 } && walk && PanWith() is { } keptPan)
+            return keptPan;
+        if (within)
+        {
+            _lowered = (lead, 0, 0);
+            return shot;
+        }
         foreach (var p in (float[])[14, 18, 22])
         {
             var pitch = ShotFinder.Rad(p);
             if (pitch > shot.Pitch)
                 break;
-            var low = shot with { Pitch = pitch, Distance = MathF.Max(t.MinDistance, ShotFraming.DistanceToHold(_all, shot.Aim, shot.Yaw, pitch, t.Lens)) };
-            // Seen past the bodies too: low, one stands in front of another more often.
-            if (low.Distance <= t.StopFar && ShotJudge.Serves(low, _all, _shots.Seen(finder.Sight)) && ShotJudge.Serves(low, _all, Seen))
+            if (LowAt(pitch) is { } low)
+            {
+                _lowered = (lead, 1, pitch);
                 return low;
+            }
         }
         // A walk too long for one near shot (a reserve coming on from the field's edge, held with where it ends at 40 to 58): a pan with
         // the walker instead, aimed at it at a stop's height and reach, the way round kept; B's own cut to its wide shot isn't made.
-        if (held.Count > 0 && Camera.Kind.Contains("walk", StringComparison.Ordinal))
+        if (walk && PanWith() is { } pan)
+        {
+            _lowered = (lead, 2, 0);
+            return pan;
+        }
+        _lowered = (lead, 0, 0);
+        return shot;
+
+        Shot? LowAt(float pitch)
+        {
+            var low = shot with { Pitch = pitch, Distance = MathF.Max(t.MinDistance, ShotFraming.DistanceToHold(_all, shot.Aim, shot.Yaw, pitch, t.Lens)) };
+            // Seen past the bodies too: low, one stands in front of another more often.
+            return low.Distance <= t.StopFar && ShotJudge.Serves(low, _all, _shots.Seen(finder.Sight)) && ShotJudge.Serves(low, _all, Seen) ? low : null;
+        }
+
+        Shot? PanWith()
         {
             var walker = held[0];
             var pitch = ShotFinder.Rad(t.StopPitch);
             var pan = shot with { Aim = walker.At, Pitch = pitch, Distance = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold([walker], walker.At, shot.Yaw, pitch, t.Lens)) };
-            if (pan.Distance <= t.StopFar && ShotJudge.Serves(pan, [walker], _shots.Seen(finder.Sight)))
-            {
-                Framed = "pan with the walker";
-                Camera.Steady = true;
-                Camera.TravelCap = t.TravelAcceleration;
-                return pan;
-            }
+            if (pan.Distance > t.StopFar || !ShotJudge.Serves(pan, [walker], _shots.Seen(finder.Sight)))
+                return null;
+            Framed = "pan with the walker";
+            Camera.Steady = true;
+            Camera.TravelCap = t.TravelAcceleration;
+            return pan;
         }
-        return shot;
     }
+
+    /// <summary>The framing <see cref="Lower"/> chose for the lead action: 0 B's shot as it is, 1 lowered to the pitch kept, 2 the pan with the walker.</summary>
+    private (int Lead, int Choice, float Pitch)? _lowered;
 
     /// <summary>The director's own framing of B's goal: the hold, the brace, the pin, a shot of its own, the draw-backs.</summary>
     private Shot Frame(Shot goal, IReadOnlyList<ShotSubject> held)
