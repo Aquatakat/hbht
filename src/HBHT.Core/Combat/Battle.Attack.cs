@@ -696,8 +696,13 @@ public sealed partial class Battle
         {
             if (Current is { } a && a.Hostile == t.Hostile)
             {
-                Animate(t, HelpedRequest);
-                Numbers.Add(t, t.Healed, healing: true);
+                // The port's fix (the user's choice): a cast that wasn't cast, failed or refused, helps no one. The original's
+                // Combat.StateAction (0x80021774) asks an ally for request 10 whatever the cast did, and shows the number.
+                if (_cast is not { Kind: SpellVisualKind.Failed })
+                {
+                    Animate(t, HelpedRequest);
+                    Numbers.Add(t, t.Healed, healing: true);
+                }
             }
             else
             {
@@ -817,7 +822,8 @@ public sealed partial class Battle
         if (Array.IndexOf(KeptRequests, body.Request) < 0)
         {
             var held = c.OneShot.Request == body.Request ? c.OneShot.Ticks + 1 : 1;
-            if (held >= Cadence.FrameTicks)
+            // A request that lost the tie with its state's end on its last tick is held one more, to read as changed in the next state.
+            if (held >= Cadence.FrameTicks && !(held == Cadence.FrameTicks && c.Actor?.Machine.Deferred == true))
             {
                 body.Request = Body.Idle;
                 held = 0;

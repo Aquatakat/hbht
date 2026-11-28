@@ -427,7 +427,12 @@ public sealed partial class Battle
             combatant.Spell = new SpellChoice(SpellSourceKind.Known);
         // The core owns its actor's animations, which roll on the bodies' stream as the views' did (Start Early).
         if (Game.Plugins.TryGet<ActorRecord>(look.Actor) is { } actor)
+        {
             combatant.Actor = Actors.ActorMotion.AsDrawn(Game.Plugins, actor, Game.Random.Animation);
+            // A request that loses the tie with its state's end isn't dropped, as the original drops it (docs/formats/actors.md).
+            if (combatant.Actor is { } motion)
+                motion.Machine.KeepsLostRequests = true;
+        }
         _slots[slot] = combatant;
         combatant.OnField = true;
         Cue(new CombatantJoined(combatant));

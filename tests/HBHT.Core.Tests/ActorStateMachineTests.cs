@@ -159,4 +159,54 @@ public class ActorStateMachineTests
         Assert.InRange(counts[1], 500, 700);
         Assert.Equal(2000, counts[1] + counts[2]);
     }
+
+    /// <summary>
+    /// A settle state (1) that goes to idle for any request listed before its own branch for an attack (13), like Brenna's 4, 5, 9 and 10; idle
+    /// (0) takes the attack by an interrupt, and the attack (2) goes back to idle. Every animation is 4 ticks; it starts in the settle state.
+    /// </summary>
+    private static ActorStateMachine Settling(bool keeps)
+    {
+        var machine = new ActorStateMachine(new ActorRecord(RecordId.Parse("aidyn:actor/0x29E3"), Scene, 2, 1,
+        [
+            new(RecordId.Parse("aidyn:animation/0x29D2"), [new(RecordIds.Request(13), 100, true, 2), new(RecordIds.Request(0), 100, false, 0)]),
+            new(RecordId.Parse("aidyn:animation/0x29D3"), [new(null, 100, false, 0), new(RecordIds.Request(13), 100, true, 2)]),
+            new(RecordId.Parse("aidyn:animation/0x29D4"), [new(null, 100, false, 0)]),
+        ]), _ => 4, new Lcg(0)) { KeepsLostRequests = keeps };
+        return machine;
+    }
+
+    /// <summary>Asks for 13 for two ticks, the last of them as the state ends, and counts the times the attack's state (2) is entered over twelve ticks.</summary>
+    private static (int Entered, int FirstTick) AttackOnTheLastTick(bool keeps)
+    {
+        var actor = Settling(keeps);
+        for (var i = 0; i < 3; i++)
+            Assert.False(actor.Tick());
+        Assert.Equal((1, 4), (actor.State, actor.Clock));
+        var (entered, first) = (0, 0);
+        for (var i = 1; i <= 12; i++)
+        {
+            actor.Request = i <= 2 ? 13 : 0;
+            if (actor.Tick() && actor.State == 2)
+            {
+                entered++;
+                first = first == 0 ? i : first;
+            }
+        }
+        return (entered, first);
+    }
+
+    [Fact]
+    public void ARequestThatArrivesAsAStateEndsIsDroppedAsTheOriginalDropsIt()
+    {
+        // ActorStateMachine.Tick (0x80096570) tests the end of the state first: the any branch listed before 13's is taken, 13 is marked
+        // seen, and from idle it reads as unchanged, so the attack never plays.
+        Assert.Equal((0, 0), AttackOnTheLastTick(keeps: false));
+    }
+
+    [Fact]
+    public void ARequestThatLosesTheTieIsKeptWhenAskedTo()
+    {
+        // KeepsLostRequests: not marked seen, so on the next tick it reads as changed in idle and its interrupt fires, once.
+        Assert.Equal((1, 2), AttackOnTheLastTick(keeps: true));
+    }
 }

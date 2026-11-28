@@ -50,6 +50,17 @@ public sealed class ActorStateMachine
     public int Request { get; set; }
 
     /// <summary>
+    /// The port's departure for battle bodies, off by default: a request that changes on the tick its state ends, and loses it to
+    /// a branch that isn't its own (an <c>any</c> listed before it, or none), isn't marked seen, so the next tick it still reads
+    /// as changed and its interrupt branch fires from the new state. The original marks it seen (<c>0x800966f4</c>) and the
+    /// request never plays (<c>docs/formats/actors.md</c>).
+    /// </summary>
+    public bool KeepsLostRequests { get; set; }
+
+    /// <summary>Whether the last tick left the request unmarked under <see cref="KeepsLostRequests"/>, which a body's one-shot request is held a tick for.</summary>
+    public bool Deferred { get; private set; }
+
+    /// <summary>
     /// Whether the root's motion on the last tick moves the actor. The original moves nothing on a
     /// tick that enters a state, as the root jumps back to its start, or on the two ticks after.
     /// </summary>
@@ -103,10 +114,18 @@ public sealed class ActorStateMachine
     {
         var request = Taken;
         var changed = request != _lastRequest;
+        var seen = _lastRequest;
         _lastRequest = request;
+        Deferred = false;
         if (Clock >= Length(State))
         {
-            Enter(Roll(b => b.Number == request || b.Number == AnyRequest)?.State ?? State);
+            var taken = Roll(b => b.Number == request || b.Number == AnyRequest);
+            Enter(taken?.State ?? State);
+            if (KeepsLostRequests && changed && request != 0 && taken?.Number != request)
+            {
+                _lastRequest = seen;
+                Deferred = true;
+            }
             return true;
         }
         // A new request can cut the animation short through a branch that interrupts. Either way,

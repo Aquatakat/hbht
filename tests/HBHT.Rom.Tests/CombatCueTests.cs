@@ -254,14 +254,15 @@ public sealed class CombatCueTests(Na10Import fixture)
 
         PlayOut(built, host);
 
-        // The cast that failed still lands on its target with nothing, which an ally takes as help (Battle.Land).
+        // The cast that failed lands on its target with nothing, and an ally isn't helped by it: 1.0 plays its helped request (10) and
+        // shows the healing number whatever the cast did (Combat.StateAction, 0x80021774), which the port doesn't (the user's choice,
+        // Nov 28, 2026; Battle.Land). The Endurance cast that succeeds has its helped cue, above.
         var r = rheda.Slot;
         Assert.Equal(
         [
             "log Rheda fails to cast the spell",
             $"animated {r} 5",
             $"visual {r} Refused",
-            $"animated {target} 10",
             $"visual ended {r} Refused",
             Begins(battle),
         ], host.Cues);
