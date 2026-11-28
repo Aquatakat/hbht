@@ -89,26 +89,38 @@ public sealed partial class StartEarlyTests
     /// The churn's baseline per scripted fight: the camera after the restructure's step 2 (a melee aim's entry), from 89c0876f's, before the director and camera are restructured
     /// around one subject, one incumbent shot and one mover (docs/systems/cameras.md, "The measures"). These are what the restructure
     /// brings down, not what's wanted: each is tightened to the new count as a slice lowers it, so a later change bringing the churn back
-    /// fails. Refound: watching over 30 deg, the rest, control over 30, the rest; abandoned watching, control; cuts refound within 3 ticks;
-    /// drift restarts, reversed; source changes watching, within 30 ticks; ticks the ground clamp lifted the eye, its most; eye steps.
+    /// fails. Goal steps (<see cref="GoalSteps"/>): unneeded watching, control, needed watching, control; their excess over the least
+    /// move that served, degrees, watching, control; abandoned watching, control; cuts refound within 3 ticks; drift restarts, reversed;
+    /// source changes watching, within 30 ticks; ticks the ground clamp lifted the eye, its most; eye steps. The old refound (the found
+    /// shot stepping with every body within a unit of where it was) still prints beside them; before the keep-question it was asserted at
+    /// watching 1+6, 4+12, 2+2, 5+8, 3+10 and control 0+2, 0+13, 1+6, 0+3, 2+12 (over 30° + the rest).
     /// </summary>
-    private static readonly Dictionary<string, (int[] Refound, int[] Abandoned, int CutRefound, int Drift, int Reversed, int Sources, int Quick, int Lift, float MostLift, int EyeSteps)> ChurnBaseline = new()
+    private static readonly Dictionary<string, (int[] Steps, float[] Excess, int[] Abandoned, int CutRefound, int Drift, int Reversed, int Sources, int Quick, int Lift, float MostLift, int EyeSteps)> ChurnBaseline = new()
     {
-        ["wolves"] = ([1, 6, 0, 2], [1, 0], 0, 7, 1, 12, 2, 0, 0, 0),
-        ["bandits"] = ([4, 12, 0, 13], [4, 0], 0, 17, 3, 34, 10, 0, 0, 0),
-        ["rats"] = ([2, 2, 1, 6], [2, 1], 0, 7, 0, 15, 5, 0, 0, 0),
-        ["wolves split"] = ([5, 8, 0, 3], [4, 0], 0, 14, 2, 20, 4, 0, 0, 0),
-        ["bandits split"] = ([3, 10, 2, 12], [3, 0], 0, 11, 0, 31, 6, 418, 0.63f, 0),
+        ["wolves"] = ([6, 3, 7, 10], [WolvesExcess0, WolvesExcess1], [1, 0], 0, 7, 1, 12, 2, 0, 0, 0),
+        ["bandits"] = ([17, 16, 21, 32], [BanditsExcess0, BanditsExcess1], [4, 0], 0, 17, 3, 34, 10, 0, 0, 0),
+        ["rats"] = ([9, 19, 7, 37], [RatsExcess0, RatsExcess1], [2, 1], 0, 7, 0, 15, 5, 0, 0, 0),
+        ["wolves split"] = ([16, 2, 6, 15], [WolvesSplitExcess0, WolvesSplitExcess1], [4, 0], 0, 14, 2, 20, 4, 0, 0, 0),
+        ["bandits split"] = ([15, 14, 16, 36], [BanditsSplitExcess0, BanditsSplitExcess1], [3, 0], 0, 11, 0, 31, 6, 418, 0.63f, 0),
     };
+
+    // The goal steps' excess over the least move that served, degrees summed (GoalSteps.ExcessSum), watching and control, each fight's to
+    // a tenth, rounded up.
+    private const float WolvesExcess0 = 151.0f, WolvesExcess1 = 200.7f, BanditsExcess0 = 378.8f, BanditsExcess1 = 232.0f,
+        RatsExcess0 = 218.1f, RatsExcess1 = 449.7f, WolvesSplitExcess0 = 348.8f, WolvesSplitExcess1 = 851.8f,
+        BanditsSplitExcess0 = 225.7f, BanditsSplitExcess1 = 1459.7f;
 
     /// <summary>Each of a fight's churn measures no more than its baseline.</summary>
     private static void AssertChurn(ChurnMeasure c, string fight)
     {
         var b = ChurnBaseline[fight];
-        int[] refound = [c.RefoundBig[0], c.RefoundSmall[0], c.RefoundBig[1], c.RefoundSmall[1]];
-        string Why(string what) => $"{fight}: {what} past the baseline; {c}: {string.Join("; ", c.Notes.Take(12))}";
+        var g = c.Goals;
+        int[] steps = [g.Unneeded[0], g.Unneeded[1], g.Needed[0], g.Needed[1]];
+        string Why(string what) => $"{fight}: {what} past the baseline; {c}: {string.Join("; ", g.Notes.Concat(c.Notes).Take(12))}";
         for (var i = 0; i < 4; i++)
-            Assert.True(refound[i] <= b.Refound[i], Why($"refound [{i}] {refound[i]} > {b.Refound[i]}"));
+            Assert.True(steps[i] <= b.Steps[i], Why($"goal steps [{i}] {steps[i]} > {b.Steps[i]}"));
+        for (var i = 0; i < 2; i++)
+            Assert.True(g.ExcessSum[i] <= b.Excess[i], Why($"excess over the least move [{i}] {g.ExcessSum[i]:F1} > {b.Excess[i]:F1}"));
         for (var i = 0; i < 2; i++)
             Assert.True(c.Abandoned[i] <= b.Abandoned[i], Why($"abandoned [{i}] {c.Abandoned[i]} > {b.Abandoned[i]}"));
         Assert.True(c.CutRefound <= b.CutRefound, Why("cuts refound"));
@@ -202,8 +214,10 @@ public sealed partial class StartEarlyTests
         private bool _arrived;
         private float _nearest = float.MaxValue;
 
-        private static bool Steps(Shot a, Shot b) =>
-            MathF.Abs(Shot.Wrap(a.Yaw - b.Yaw)) > ShotFinder.Rad(1.5f) || MathF.Abs(a.Distance - b.Distance) > 0.4f || Vector3.Distance(a.Aim, b.Aim) > 0.8f;
+        private static bool Steps(Shot a, Shot b) => GoalSteps.Steps(a, b);
+
+        /// <summary>The found shot's steps judged by the keep-question: unneeded, and needed with their excess over the least move.</summary>
+        public GoalSteps Goals { get; } = new();
 
         /// <summary>One drawn tick. <paramref name="mode"/>: 0 watching, 1 control, -1 neither.</summary>
         public void Step(int d, int mode, bool cut, bool opening, BattleFrame frame, BattleDirector director, CombatState state)
@@ -225,6 +239,7 @@ public sealed partial class StartEarlyTests
             if (next && _found is { } was && mode >= 0 && !cam.Released && !opening && !modeChange && Steps(found, was))
             {
                 foundStep = true;
+                Goals.Step(d, mode, was, found, cam, director.Framed);
                 var moved = _lastFind is null ? float.MaxValue
                     : bodies.Where(b => _lastFind.ContainsKey(b.Key)).Select(b => Vector3.Distance(b.Value, _lastFind[b.Key])).DefaultIfEmpty().Max();
                 if (moved < 1)
@@ -436,6 +451,6 @@ public sealed partial class StartEarlyTests
             $"goals abandoned watching {Abandoned[0]}, control {Abandoned[1]}; cuts while watching refound within 3 ticks {CutRefound} of {WatchCuts}; " +
             $"drift restarts {DriftRestarts}, reversed {DriftReversals}; source changes watching {SourceChanges}, within 30 ticks {SourceQuick}; " +
             $"melee aims {Aims.Count}: no visible move {AimsUnmoved}, peak yaw rate {AimPeak:F0} deg/s, ticks {string.Join(" ", Aims.Select(a => a.Ticks))}; " +
-            $"eye lifted {LiftTicks} ticks, most {MostLift:F2}, stepped {EyeSteps}; aim past its own speed {AimExcess:F2}/s, run past a still goal {RunPast:F2}");
+            $"eye lifted {LiftTicks} ticks, most {MostLift:F2}, stepped {EyeSteps}; aim past its own speed {AimExcess:F2}/s, run past a still goal {RunPast:F2}; {Goals}");
     }
 }

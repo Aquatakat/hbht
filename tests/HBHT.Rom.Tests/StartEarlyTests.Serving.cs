@@ -127,7 +127,8 @@ public sealed partial class StartEarlyTests
                     Unneeded++;
                     UnneededCuts += cut ? 1 : 0;
                     var diag = "";
-                    var serves = camera.Finder is { } finder && finder.Serves(_shown[^1], camera.Subjects, goal.Distance);
+                    // Served: the shot shown would have kept the new goal's subjects, by the keep-question the churn's goal steps share.
+                    var serves = GoalSteps.Keeps(_shown[^1], camera.Subjects, camera);
                     Served += serves ? 1 : 0;
                     if (!serves && camera.Finder is { } f2)
                     {
