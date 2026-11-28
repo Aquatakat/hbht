@@ -25,6 +25,9 @@ internal sealed class GoalSteps
 
     public int[] Unneeded = new int[2], Needed = new int[2];
 
+    /// <summary>Of the unneeded, those changing the distance only: yaw and pitch within 1.5°, the aim within 0.8 (a kept shot pulled out to a stop's distance).</summary>
+    public int[] UnneededDistance = new int[2];
+
     /// <summary>Needed steps no move in the search would have served.</summary>
     public int[] Unreachable = new int[2];
 
@@ -92,8 +95,11 @@ internal sealed class GoalSteps
         if (Keeps(was, subjects, camera))
         {
             Unneeded[mode]++;
+            var distanceOnly = MathF.Abs(Shot.Wrap(was.Yaw - now.Yaw)) <= Rad(1.5f) && MathF.Abs(was.Pitch - now.Pitch) <= Rad(1.5f) && Vector3.Distance(was.Aim, now.Aim) <= 0.8f;
+            if (distanceOnly)
+                UnneededDistance[mode]++;
             Notes.Add(string.Create(CultureInfo.InvariantCulture,
-                $"unneeded at {d} ({(mode == 0 ? "watching" : "control")}): {Size(was, now):F0} deg moved, framed {framed}, kind {camera.Kind}"));
+                $"unneeded at {d} ({(mode == 0 ? "watching" : "control")}){(distanceOnly ? " distance only" : "")}: {Size(was, now):F0} deg moved, framed {framed}, kind {camera.Kind}"));
             return;
         }
         Needed[mode]++;
@@ -111,7 +117,7 @@ internal sealed class GoalSteps
     }
 
     public override string ToString() => string.Create(CultureInfo.InvariantCulture,
-        $"goal steps unneeded watching {Unneeded[0]}, control {Unneeded[1]}; needed watching {Needed[0]} ({Unreachable[0]} past the search), " +
+        $"goal steps unneeded watching {Unneeded[0]} ({UnneededDistance[0]} distance only), control {Unneeded[1]} ({UnneededDistance[1]}); needed watching {Needed[0]} ({Unreachable[0]} past the search), " +
         $"control {Needed[1]} ({Unreachable[1]}); excess over the least move watching {ExcessSum[0]:F2} deg, most {ExcessMost[0]:F0}, " +
         $"control {ExcessSum[1]:F2}, most {ExcessMost[1]:F0}");
 }
