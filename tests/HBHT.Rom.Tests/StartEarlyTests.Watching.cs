@@ -149,6 +149,9 @@ public sealed partial class StartEarlyTests
 
         public string Kept = "";
 
+        /// <summary>The camera's churn (<see cref="ChurnMeasure"/>).</summary>
+        public ChurnMeasure Churn { get; } = new();
+
         public string WatchSummary => string.Create(CultureInfo.InvariantCulture,
             $"walkers' stops {WalkerTicks} ticks: walked at inside 0.8 {100f * WalkedAtIn / Math.Max(1, WalkerTicks):F0}%, walkers {100f * WalkerBodiesIn / Math.Max(1, WalkerBodies):F0}% of {WalkerBodies}; " +
             $"results at one place {InPlace.Count} (new places {NewPlaces}): yaw change median/most {Pct(InPlace.Select(x => x.Yaw).ToList(), 0.5f):F1}/{InPlace.Select(x => x.Yaw).DefaultIfEmpty().Max():F1} deg, " +
@@ -185,7 +188,7 @@ public sealed partial class StartEarlyTests
             $"beats struck late {Late.Count}; flights {Flights.Count}: arrived before the strike {Flights.Count(f => f.Lead >= 0)}, " +
             $"lead {Median(Flights.Where(f => f.Lead is not null).Select(f => (float)f.Lead!.Value))} ticks, flight {Median(Flights.Where(f => f.Flight is not null).Select(f => (float)f.Flight!.Value))} ticks, " +
             $"peak aim speed {Median(Flights.Select(f => f.Speed)):F1}/s, rise {Median(Flights.Select(f => f.Rise)):F2}, near its shot {Flights.Count(f => f.Near)}; " +
-            $"stop distances {string.Join(" ", StopDistances.Order().Select(x => x.ToString("F1", CultureInfo.InvariantCulture)))}; {Height}; {WatchSummary}; {MoveSummary}");
+            $"stop distances {string.Join(" ", StopDistances.Order().Select(x => x.ToString("F1", CultureInfo.InvariantCulture)))}; {Height}; {WatchSummary}; {Churn}; {MoveSummary}");
 
         private static float Median(IEnumerable<float> values)
         {
@@ -355,6 +358,7 @@ public sealed partial class StartEarlyTests
                         }
                     }
                 }
+                m.Churn.Step(d, watching ? 0 : live ? 1 : -1, cut, live && d - liveSince <= 2, f, director, r.Battle.State);
                 if (cut)
                     cutAt = d;
                 // Drops and kicks: each quantity's rate this tick, from the shot drawn the tick before.
@@ -632,6 +636,7 @@ public sealed partial class StartEarlyTests
             };
         });
         EndStill();
+        m.Churn.Finish();
         m.Drawn = run.Drawn;
         if (filmed is not null)
             m.Moves.AddRange(filmed.Moves.Select(x => x.Move));
@@ -775,7 +780,7 @@ public sealed partial class StartEarlyTests
             measures.Add((name, m));
             output?.WriteLine($"{name}: {m}");
             if (file is { Length: > 0 })
-                File.AppendAllLines(file, [$"{name}: {m}", .. m.Flights.Select(f => "  flight: " + f), .. m.Trace, .. m.Notes.Select(l => "  " + l), .. m.Jolts.Select(l => "  " + l), .. m.HighBy.OrderByDescending(k => k.Value).Select(k => $"  {k.Value} ticks {k.Key}")]);
+                File.AppendAllLines(file, [$"{name}: {m}", .. m.Flights.Select(f => "  flight: " + f), .. m.Trace, .. m.Notes.Select(l => "  " + l), .. m.Jolts.Select(l => "  " + l), .. m.Churn.Notes.Select(l => "  churn " + l), .. m.HighBy.OrderByDescending(k => k.Value).Select(k => $"  {k.Value} ticks {k.Key}")]);
         }
         // The wolves' fight rarely has two results in one watching stretch (four a side, turns mostly alternating); the bandits' has.
         Assert.True(measures.Sum(x => x.Item2.Across) >= 3, $"{measures.Sum(x => x.Item2.Across)} results across the field");
@@ -796,6 +801,7 @@ public sealed partial class StartEarlyTests
             AssertMovesVary(m, name);
             // Every result on the screen and seen as it strikes (the user's "no situations in which the player can't see an event").
             Assert.True(m.SeenStruck == m.Struck, $"seen as struck {m.SeenStruck} of {m.Struck}: {string.Join("; ", m.Notes.Where(n => n.StartsWith("struck unseen")))}");
+            AssertChurn(m.Churn, name);
         }
     }
 
@@ -864,7 +870,7 @@ public sealed partial class StartEarlyTests
             if (file is { Length: > 0 })
             {
                 var spaced = Measure(play, t => t with { TravelMost = 0 });
-                File.AppendAllLines(file, [$"{name}: {m}", .. m.Late.Select(l => "  late: " + l), .. m.Notes.Select(l => "  " + l), .. m.Jolts.Select(l => "  " + l), .. m.HighBy.OrderByDescending(k => k.Value).Select(k => $"  {k.Value} ticks {k.Key}"),
+                File.AppendAllLines(file, [$"{name}: {m}", .. m.Late.Select(l => "  late: " + l), .. m.Notes.Select(l => "  " + l), .. m.Jolts.Select(l => "  " + l), .. m.Churn.Notes.Select(l => "  churn " + l), .. m.HighBy.OrderByDescending(k => k.Value).Select(k => $"  {k.Value} ticks {k.Key}"),
                     $"  without travel's spacing: {spaced}"]);
             }
             Assert.True(m.Struck > 0);
@@ -889,6 +895,7 @@ public sealed partial class StartEarlyTests
             AssertMovesVary(m, name);
             // Every result on the screen and seen as it strikes (the user's "no situations in which the player can't see an event").
             Assert.True(m.SeenStruck == m.Struck, $"seen as struck {m.SeenStruck} of {m.Struck}: {string.Join("; ", m.Notes.Where(n => n.StartsWith("struck unseen")))}");
+            AssertChurn(m.Churn, name);
         }
     }
 

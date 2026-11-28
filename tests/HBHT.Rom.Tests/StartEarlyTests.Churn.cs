@@ -1,0 +1,321 @@
+using System.Globalization;
+using System.Numerics;
+using HBHT.Core.Cameras;
+using HBHT.Core.Combat;
+
+namespace HBHT.Rom.Tests;
+
+public sealed partial class StartEarlyTests
+{
+    /// <summary>
+    /// The user's 992 and 4769 (Nov 28): beginning to choose a melee target always shows a quick move of the camera, the only sign the
+    /// choosing began, and never a severe one. The dwelling player accepts its target the tick the aim opens, so the bandits' fight is
+    /// played by one who holds each aim for 40 ticks first.
+    /// </summary>
+    [Fact]
+    public void MeleeAimEntriesAreMeasured()
+    {
+        var m = Measure((p, b) => Bandits(p, b), player: Aiming(40));
+        var c = m.Churn;
+        TestContext.Current.TestOutputHelper?.WriteLine($"bandits, aims held: {c}");
+        TestContext.Current.TestOutputHelper?.WriteLine(string.Join("; ", c.Aims.Select(a => string.Create(CultureInfo.InvariantCulture, $"{a.Yaw:F0} deg/{a.Aim:F2}/{a.Distance:P0} peak {a.Peak:F0} in {a.Ticks}{(a.Cut ? " cut" : "")}"))));
+        Assert.True(c.Aims.Count >= 10, $"{c.Aims.Count} melee aims");
+        // The baseline (see ChurnBaseline): aims showing no move, and the fastest an aim's entry turned.
+        Assert.True(c.AimsUnmoved <= 4, c.ToString());
+        Assert.True(c.AimPeak <= 301, c.ToString());
+    }
+
+    /// <summary>
+    /// The churn's baseline per scripted fight: the camera of Nov 28 (89c0876f's), before the director and camera are restructured
+    /// around one subject, one incumbent shot and one mover (docs/systems/cameras.md, "The measures"). These are what the restructure
+    /// brings down, not what's wanted: each is tightened to the new count as a slice lowers it, so a later change bringing the churn back
+    /// fails. Refound: watching over 30 deg, the rest, control over 30, the rest; abandoned watching, control; cuts refound within 3 ticks;
+    /// drift restarts, reversed; source changes watching, within 30 ticks; ticks the ground clamp lifted the eye, its most; eye steps.
+    /// </summary>
+    private static readonly Dictionary<string, (int[] Refound, int[] Abandoned, int CutRefound, int Drift, int Reversed, int Sources, int Quick, int Lift, float MostLift, int EyeSteps)> ChurnBaseline = new()
+    {
+        ["wolves"] = ([1, 14, 2, 5], [1, 1], 0, 8, 1, 13, 4, 0, 0, 0),
+        ["bandits"] = ([8, 21, 9, 23], [7, 5], 0, 19, 2, 36, 11, 104, 0.03f, 0),
+        ["rats"] = ([4, 3, 2, 9], [4, 2], 0, 6, 0, 15, 5, 25, 0.56f, 0),
+        ["wolves split"] = ([7, 11, 2, 9], [7, 0], 0, 13, 4, 19, 3, 0, 0, 0),
+        ["bandits split"] = ([6, 21, 6, 19], [3, 3], 1, 12, 0, 32, 7, 289, 0.34f, 0),
+    };
+
+    /// <summary>Each of a fight's churn measures no more than its baseline.</summary>
+    private static void AssertChurn(ChurnMeasure c, string fight)
+    {
+        var b = ChurnBaseline[fight];
+        int[] refound = [c.RefoundBig[0], c.RefoundSmall[0], c.RefoundBig[1], c.RefoundSmall[1]];
+        string Why(string what) => $"{fight}: {what} past the baseline; {c}: {string.Join("; ", c.Notes.Take(12))}";
+        for (var i = 0; i < 4; i++)
+            Assert.True(refound[i] <= b.Refound[i], Why($"refound [{i}] {refound[i]} > {b.Refound[i]}"));
+        for (var i = 0; i < 2; i++)
+            Assert.True(c.Abandoned[i] <= b.Abandoned[i], Why($"abandoned [{i}] {c.Abandoned[i]} > {b.Abandoned[i]}"));
+        Assert.True(c.CutRefound <= b.CutRefound, Why("cuts refound"));
+        Assert.True(c.DriftRestarts <= b.Drift && c.DriftReversals <= b.Reversed, Why("drift restarts"));
+        Assert.True(c.SourceChanges <= b.Sources && c.SourceQuick <= b.Quick, Why("source changes"));
+        Assert.True(c.LiftTicks <= b.Lift && c.MostLift <= b.MostLift + 0.005f && c.EyeSteps <= b.EyeSteps, Why("the eye lifted"));
+    }
+
+    /// <summary>The dwelling player, holding each melee aim <paramref name="hold"/> ticks before accepting its target.</summary>
+    private static Action<Run> Aiming(int hold)
+    {
+        var (held, of) = (0, (Combatant?)null);
+        return run =>
+        {
+            if (run.Battle.State == CombatState.TargetAttack && !run.Battle.Fade.Fading)
+            {
+                if (run.Battle.Current != of)
+                    (of, held) = (run.Battle.Current, 0);
+                if (++held <= hold)
+                {
+                    run.Input = null;
+                    return;
+                }
+            }
+            else if (run.Battle.State == CombatState.Turn)
+            {
+                of = null;
+            }
+            Dwelling(run);
+        };
+    }
+
+    /// <summary>
+    /// The camera's churn over one battle: goals swapped though nothing in the scene moved, goals set off toward and given up, cuts whose
+    /// shot is found again at once, drift restarts, changes of who frames the shot, melee aims' entries, and the ground clamp lifting the
+    /// eye. The definitions are those of the user's five tapes of Nov 28 (docs/systems/cameras.md, "The measures"), so the scripted
+    /// fights' numbers can be set beside the tapes'. Index 0 of a pair is watching, 1 control.
+    /// </summary>
+    private sealed class ChurnMeasure
+    {
+        /// <summary>The found shot (a stop's own, else the camera's planned) stepping with every body within a unit of where it was at the last step: more than 30° round, and the rest.</summary>
+        public int[] RefoundBig = new int[2], RefoundSmall = new int[2];
+
+        /// <summary>A goal the view set off toward replaced within 60 ticks by one more than 10° or 2 units of aim away.</summary>
+        public int[] Abandoned = new int[2];
+
+        /// <summary>Cuts while watching, and of them those followed within 3 ticks by the found shot stepping again.</summary>
+        public int WatchCuts, CutRefound;
+
+        /// <summary>The drift's angle restarting while watching, and of those, the drift turning the other way after.</summary>
+        public int DriftRestarts, DriftReversals;
+
+        /// <summary>Changes of what frames the goal while watching, and those within 30 ticks of the one before.</summary>
+        public int SourceChanges, SourceQuick;
+
+        /// <summary>Each melee aim's entry: its yaw, aim and distance change over the aim, its peak yaw rate, its ticks, and whether it cut.</summary>
+        public List<(float Yaw, float Aim, float Distance, float Peak, int Ticks, bool Cut)> Aims { get; } = [];
+
+        /// <summary>Ticks the ground clamp lifted the eye, the largest lift, and ticks the eye's height stepped more than 0.5 outside a cut.</summary>
+        public int LiftTicks, EyeSteps;
+
+        public float MostLift;
+
+        public List<string> Notes { get; } = [];
+
+        /// <summary>No visible move: under 3°, 0.3 of aim and 5% of distance, and no cut.</summary>
+        public int AimsUnmoved => Aims.Count(a => !a.Cut && MathF.Abs(a.Yaw) < 3 && a.Aim < 0.3f && MathF.Abs(a.Distance) < 0.05f);
+
+        public float AimPeak => Aims.Select(a => a.Peak).DefaultIfEmpty().Max();
+
+        private Shot? _found, _goal;
+        private (string Kind, Beat? Key, int First)? _stopWas;
+        private Dictionary<Combatant, Vector3>? _lastFind;
+        private (int D, Shot Goal, float Yaw, float Aim, bool SetOff, int Mode)? _candidate;
+        private int _cutAt = int.MinValue / 2, _cutCounted = int.MinValue / 2, _lastSource = int.MinValue / 2, _prevD = int.MinValue / 2;
+        private string? _source;
+        private float? _driftWas, _eyeWas;
+        private readonly List<int> _restarts = [];
+        private readonly Dictionary<int, float> _driftRates = [];
+        private bool _wasAiming;
+        private readonly List<(Shot Shot, bool Cut)> _aim = [];
+        private Shot? _shotWas;
+
+        private static bool Steps(Shot a, Shot b) =>
+            MathF.Abs(Shot.Wrap(a.Yaw - b.Yaw)) > ShotFinder.Rad(1.5f) || MathF.Abs(a.Distance - b.Distance) > 0.4f || Vector3.Distance(a.Aim, b.Aim) > 0.8f;
+
+        /// <summary>One drawn tick. <paramref name="mode"/>: 0 watching, 1 control, -1 neither.</summary>
+        public void Step(int d, int mode, bool cut, bool opening, BattleFrame frame, BattleDirector director, CombatState state)
+        {
+            var cam = director.Camera;
+            if (cam.Motion is not { } motion)
+                return;
+            var shot = motion.Current;
+            var next = d == _prevD + 1;
+            _prevD = d;
+            var stop = director.Stop;
+            var found = stop?.Shot ?? cam.Planned;
+            var bodies = frame.Bodies.ToDictionary(b => b.Combatant, b => b.Centre);
+            var foundStep = false;
+            if (next && _found is { } was && mode >= 0 && !cam.Released && !opening && Steps(found, was))
+            {
+                foundStep = true;
+                var moved = _lastFind is null ? float.MaxValue
+                    : bodies.Where(b => _lastFind.ContainsKey(b.Key)).Select(b => Vector3.Distance(b.Value, _lastFind[b.Key])).DefaultIfEmpty().Max();
+                if (moved < 1)
+                {
+                    var turn = MathF.Abs(Shot.Wrap(found.Yaw - was.Yaw)) * 180 / MathF.PI;
+                    (turn > 30 ? RefoundBig : RefoundSmall)[mode]++;
+                    Notes.Add(string.Create(CultureInfo.InvariantCulture, $"refound at {d} ({(mode == 0 ? "watching" : "control")}): {turn:F0} deg, distance {found.Distance - was.Distance:F1}, framed {director.Framed}, stop {stop?.Kind}, kind {cam.Kind}"));
+                }
+            }
+            if (foundStep || _lastFind is null || !next)
+                _lastFind = bodies;
+            _found = found;
+
+            // A cut while watching whose found shot steps again within 3 ticks.
+            if (cut && mode == 0)
+            {
+                WatchCuts++;
+                _cutAt = d;
+            }
+            if (foundStep && d > _cutAt && d - _cutAt <= 3 && _cutCounted != _cutAt)
+            {
+                CutRefound++;
+                _cutCounted = _cutAt;
+                Notes.Add($"cut at {_cutAt} refound at {d}: framed {director.Framed}, stop {stop?.Kind}");
+            }
+
+            // A goal set off toward and given up within 60 ticks for one far from it.
+            var goal = cam.Goal;
+            var yawSpeed = MathF.Abs(motion.Speeds.Yaw) * 180 / MathF.PI;
+            var aimSpeed = motion.AimSpeed.Length();
+            if (next && _goal is { } goalWas && mode >= 0 && !cam.Released && Steps(goal, goalWas))
+            {
+                if (_candidate is { SetOff: true } c && d - c.D <= 60 && !cut
+                    && (MathF.Abs(Shot.Wrap(goal.Yaw - c.Goal.Yaw)) > ShotFinder.Rad(10) || Vector3.Distance(goal.Aim, c.Goal.Aim) > 2))
+                {
+                    Abandoned[mode]++;
+                    Notes.Add(string.Create(CultureInfo.InvariantCulture, $"abandoned at {d} the goal of {c.D} ({(mode == 0 ? "watching" : "control")}): {Shot.Wrap(goal.Yaw - c.Goal.Yaw) * 180 / MathF.PI:F0} deg, aim {Vector3.Distance(goal.Aim, c.Goal.Aim):F1}, framed {director.Framed}, kind {cam.Kind}"));
+                }
+                _candidate = (d, goal, yawSpeed, aimSpeed, false, mode);
+            }
+            else if (_candidate is { SetOff: false } c && (yawSpeed - c.Yaw > 3 || aimSpeed - c.Aim > 0.5f))
+            {
+                _candidate = c with { SetOff = true };
+            }
+            if (mode < 0 || cam.Released)
+                _candidate = null;
+            _goal = goal;
+
+            if (mode == 0)
+            {
+                // The drift's restarts, reversals judged once the battle's done.
+                if (next && _driftWas is { } a && MathF.Abs(cam.DriftAngle - a) > ShotFinder.Rad(0.6f))
+                {
+                    DriftRestarts++;
+                    _restarts.Add(d);
+                }
+                _driftWas = cam.DriftAngle;
+                _driftRates[d] = cam.DriftRate * 180 / MathF.PI;
+
+                // What frames the goal: the hook's labels.
+                var source = Source(director);
+                var id = stop is null ? ((string, Beat?, int)?)null : (stop.Kind, stop.Key, stop.First);
+                if (_source is not null && next && (source != _source || !Equals(id, _stopWas)))
+                {
+                    SourceChanges++;
+                    if (d - _lastSource <= 30)
+                        SourceQuick++;
+                    _lastSource = d;
+                }
+                (_source, _stopWas) = (source, id);
+            }
+            else
+            {
+                (_driftWas, _source, _stopWas) = (null, null, null);
+            }
+
+            // A melee aim: from the tick before it to its end, at most 90 ticks.
+            var aiming = state == CombatState.TargetAttack;
+            if (aiming && !_wasAiming && _shotWas is { } before)
+            {
+                _aim.Clear();
+                _aim.Add((before, false));
+            }
+            if (aiming && _aim.Count is > 0 and <= 90)
+                _aim.Add((shot, cut));
+            if (!aiming && _wasAiming)
+                EndAim();
+            _wasAiming = aiming;
+
+            // The ground clamp: the eye drawn above the shot's own.
+            var eye = cam.Camera.Position.Y;
+            var lift = eye - shot.Eye.Y;
+            if (mode >= 0 && lift > 0.02f)
+            {
+                LiftTicks++;
+                MostLift = MathF.Max(MostLift, lift);
+            }
+            if (mode >= 0 && next && !cut && d - _cutAt > 1 && _eyeWas is { } e && MathF.Abs(eye - e) > 0.5f)
+            {
+                EyeSteps++;
+                Notes.Add(string.Create(CultureInfo.InvariantCulture, $"eye stepped {eye - e:F2} at {d}"));
+            }
+            _eyeWas = eye;
+            _shotWas = shot;
+        }
+
+        /// <summary>Ends the battle's measure.</summary>
+        public void Finish()
+        {
+            if (_wasAiming)
+                EndAim();
+            foreach (var d in _restarts)
+            {
+                var before = Enumerable.Range(d - 5, 5).Where(_driftRates.ContainsKey).Select(t => _driftRates[t]).Where(r => MathF.Abs(r) > 1).ToList();
+                var after = Enumerable.Range(d + 10, 31).Where(_driftRates.ContainsKey).Select(t => _driftRates[t]).Where(r => MathF.Abs(r) > 1).ToList();
+                if (before.Count > 0 && after.Count > 0 && before[^1] * after[^1] < 0)
+                    DriftReversals++;
+            }
+        }
+
+        private void EndAim()
+        {
+            if (_aim.Count >= 2)
+            {
+                var (yaw, peak) = (0f, 0f);
+                for (var i = 1; i < _aim.Count; i++)
+                {
+                    var step = Shot.Wrap(_aim[i].Shot.Yaw - _aim[i - 1].Shot.Yaw) * 180 / MathF.PI;
+                    yaw += step;
+                    if (!_aim[i].Cut)
+                        peak = MathF.Max(peak, MathF.Abs(step) * 60);
+                }
+                var (first, last) = (_aim[0].Shot, _aim[^1].Shot);
+                Aims.Add((yaw, Vector3.Distance(first.Aim, last.Aim), last.Distance / MathF.Max(first.Distance, 1e-3f) - 1, peak, _aim.Count - 1, _aim.Any(x => x.Cut)));
+            }
+            _aim.Clear();
+        }
+
+        /// <summary>The mechanism framing the goal, as the tapes' hook labelled it.</summary>
+        private static string Source(BattleDirector director)
+        {
+            var cam = director.Camera;
+            if (director.Stop is { } stop)
+                return "stop:" + stop.Kind;
+            var f = director.Framed;
+            if (f.StartsWith("quiet", StringComparison.Ordinal))
+                return "quiet";
+            if (f is "pan with the walker" or "hold" or "brace" or "pin" or "own kept" or "own" or "back, walkers" or "back, easing in" or "turned toward its pack")
+                return f;
+            if (f.StartsWith("back", StringComparison.Ordinal) || f.StartsWith("middle", StringComparison.Ordinal))
+                return "back:beats";
+            if (f.StartsWith("goal holds", StringComparison.Ordinal))
+                return "B+holds";
+            var k = cam.Kind.Replace(", the shot shown kept", "", StringComparison.Ordinal);
+            foreach (var p in (string[])["over the shoulder", "no enemy ahead", "aiming a blow", "aiming a spell", "the player's action", "an AI's turn", "an AI's walk", "an AI's flight", "loosing", "the hit", "held while", "held", "the turn to come"])
+                if (k.StartsWith(p, StringComparison.Ordinal))
+                    return "B:" + (p == "an AI's flight" ? "an AI's walk" : p);
+            return "B:" + k;
+        }
+
+        public override string ToString() => string.Create(CultureInfo.InvariantCulture,
+            $"churn: refound with nothing moved watching {RefoundBig[0]}+{RefoundSmall[0]}, control {RefoundBig[1]}+{RefoundSmall[1]} (over 30 deg + the rest); " +
+            $"goals abandoned watching {Abandoned[0]}, control {Abandoned[1]}; cuts while watching refound within 3 ticks {CutRefound} of {WatchCuts}; " +
+            $"drift restarts {DriftRestarts}, reversed {DriftReversals}; source changes watching {SourceChanges}, within 30 ticks {SourceQuick}; " +
+            $"melee aims {Aims.Count}: no visible move {AimsUnmoved}, peak yaw rate {AimPeak:F0} deg/s, ticks {string.Join(" ", Aims.Select(a => a.Ticks))}; " +
+            $"eye lifted {LiftTicks} ticks, most {MostLift:F2}, stepped {EyeSteps}");
+    }
+}
