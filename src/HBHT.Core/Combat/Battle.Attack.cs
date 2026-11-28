@@ -347,7 +347,7 @@ public sealed partial class Battle
     /// </summary>
     private void MoveAimCursor(PlayerInput input)
     {
-        if (Current is not { } c || input.CursorMove(Camera.LookXZ, AimStep) is var move && move == Vector2.Zero)
+        if (Current is not { } c || input.CursorMove(StickLook, AimStep) is var move && move == Vector2.Zero)
             return;
         var focus = ThrownAim + move;
         focus = Vector2.Clamp(focus, Vector2.Zero, new Vector2(Grid.Width, Grid.Depth));

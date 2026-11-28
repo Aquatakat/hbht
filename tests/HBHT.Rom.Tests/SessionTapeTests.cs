@@ -339,4 +339,41 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
                 Directory.Delete(root, recursive: true);
         }
     }
+
+    [Fact]
+    public void ABattleRecordedWithItsWalksKeepsItsRulesAndScheduleUnderAnotherCamera()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hbht-tape-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            // The party walks each turn, so its stick is read against the camera: the tape keeps the look it read it against
+            // (TapeBattle.Look), and a replay on its path reads the stick against that, not the camera it has now.
+            using var recording = SessionRecording.Start(root);
+            var (tape, cues, _, ticks) = RecordBattle(recording, walks: true, jitter: true);
+
+            // A director that turns and stands otherwise in the watch, and a shoulder shot nearer and higher in the player's turns.
+            var result = TapeReplay.Run(Data.Set, tape, samePath: true,
+                retune: s => s with
+                {
+                    CameraTuning = (s.CameraTuning ?? CameraTuning.Default).Parse("WatchTurn=11,WatchEase=5,StopLeast=10,TravelRise=2,ShoulderDistance=11,PreferredPitch=18"),
+                },
+                visit: (host, tick) =>
+                {
+                    if (cues.Contains(tick.Tick))
+                        host.Session.CueBattle(Scouts(host));
+                });
+            output.WriteLine(result.ToString());
+            Assert.Equal((ticks, ticks), (result.OnTape, result.Played));
+            Assert.True(result.BattleTicks > 600);
+            Assert.Null(result.BattlePartedAt);
+            Assert.Empty(result.Problems);
+            Assert.NotNull(result.PartedAt);
+            Assert.True(result.TicksOff > 100, $"the camera differed on only {result.TicksOff} ticks");
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
 }

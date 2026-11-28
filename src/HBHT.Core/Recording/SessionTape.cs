@@ -126,7 +126,7 @@ public readonly record struct TapeCheck(GameMode Mode, Vector3 Player, Vector3 E
 /// <param name="Present">The battle's own tick, the last it was stepped to (<see cref="BattleActions.Last"/>); -1 on the tick it ended, which has no check.</param>
 /// <param name="Rules">A digest of the battle as it stands there: its state, whose turn, and every combatant's hit points and place.</param>
 /// <param name="Schedule">A digest of the drawing: the drawn tick and the drawn tick each action starts on.</param>
-public readonly record struct TapeBattle(int Ahead, int Search, int Present, int Rules, int Schedule)
+public readonly record struct TapeBattle(int Ahead, int Search, int Present, int Rules, int Schedule, Vector2? Look = null)
 {
     /// <summary>The tick just stepped, if a battle's drawing ticked in it.</summary>
     public static TapeBattle? Of(GameSession session)
@@ -135,6 +135,7 @@ public readonly record struct TapeBattle(int Ahead, int Search, int Present, int
             return null;
         if (session.Drawing is not { } drawing)
             return new TapeBattle(spent.Ahead, spent.Search, -1, 0, 0);
+        var look = drawing.Battle.TakeSteered();
         var battle = drawing.Battle;
         var rules = Fold(Fold(Seed, (int)battle.State), battle.Current?.Slot ?? -1);
         foreach (var c in battle.Combatants)
@@ -148,7 +149,7 @@ public readonly record struct TapeBattle(int Ahead, int Search, int Present, int
         var schedule = Fold(Seed, drawing.Drawn);
         foreach (var a in drawing.Actions.Actions)
             schedule = Fold(Fold(schedule, a.Index), a.Start ?? int.MinValue);
-        return new TapeBattle(spent.Ahead, spent.Search, drawing.Actions.Last, (int)rules, (int)schedule);
+        return new TapeBattle(spent.Ahead, spent.Search, drawing.Actions.Last, (int)rules, (int)schedule, look);
     }
 
     /// <summary>Whether the tick has a check: all but the one the battle ended on.</summary>
@@ -299,7 +300,8 @@ public static class SessionTape
         if (e.TryGetProperty("b", out var drawn))
         {
             var b = drawn.EnumerateArray().Select(x => x.GetInt32()).ToArray();
-            battle = new TapeBattle(b[0], b[1], b[2], b[3], b[4]);
+            battle = new TapeBattle(b[0], b[1], b[2], b[3], b[4],
+                b.Length >= 7 ? new Vector2(BitConverter.Int32BitsToSingle(b[5]), BitConverter.Int32BitsToSingle(b[6])) : null);
         }
         return new TapeTick(e.GetProperty("t").GetInt64(), events, settings, reads, e.TryGetProperty("z", out var z) && z.GetBoolean(), check, battle);
     }
@@ -367,6 +369,12 @@ public static class SessionTape
             w.WriteNumberValue(b.Present);
             w.WriteNumberValue(b.Rules);
             w.WriteNumberValue(b.Schedule);
+            // The look the battle read the stick against this tick, to the bit, so a replay under another camera reads it the same.
+            if (b.Look is { } look)
+            {
+                w.WriteNumberValue(BitConverter.SingleToInt32Bits(look.X));
+                w.WriteNumberValue(BitConverter.SingleToInt32Bits(look.Y));
+            }
             w.WriteEndArray();
         }
         w.WriteEndObject();

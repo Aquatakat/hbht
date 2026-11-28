@@ -112,7 +112,7 @@ public sealed partial class Battle
         if (!input.Locked && !input.Pushed)
             original.Anchor(body.Sphere.Position);
         // The stick is read against the camera shown.
-        body.Drive(input.Move, Camera.LookXZ);
+        body.Drive(input.Move, StickLook);
         current.UpdateFromBody(this);
         _stickCentred = input.Stick == Vector2.Zero;
         _orbiting = input.Held;

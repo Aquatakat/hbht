@@ -224,7 +224,16 @@ public sealed partial class PlaythroughHost
         {
             var look = new Vector2(tick.Check.Aim.X - tick.Check.Eye.X, tick.Check.Aim.Z - tick.Check.Eye.Z);
             Session.Trek.SteerBy = tick.Check.Mode == GameMode.Trek && look.LengthSquared() > 1e-8f ? Vector2.Normalize(look) : null;
+            // A battle's stick (the walk, an aim's or an area's cursor) is read against the camera shown as the tick begins, the one
+            // drawn after the tick before: so the tape's check before this tick.
+            // The tape keeps that look to the bit (TapeBattle.Look); an older tape only its camera, whose look is near it.
+            if (Session.Battle is { } fight)
+            {
+                var drawn = _lastCheck is { } before ? new Vector2(before.Aim.X - before.Eye.X, before.Aim.Z - before.Eye.Z) : Vector2.Zero;
+                fight.SteerBy = tick.Battle?.Look ?? (_lastCheck is { Mode: GameMode.Combat } && drawn.LengthSquared() > 1e-8f ? Vector2.Normalize(drawn) : null);
+            }
         }
+        _lastCheck = tick.Check;
         return tape.Settings;
     }
 
@@ -233,6 +242,9 @@ public sealed partial class PlaythroughHost
     /// (or other numbers, <see cref="TapeRetune"/>) he walks the path he walked as played, and the cameras can be compared over it.
     /// </summary>
     public bool TapeSamePath { get; set; }
+
+    /// <summary>The tape's check of the tick before, whose camera a battle's stick was read against.</summary>
+    private TapeCheck? _lastCheck;
 
     /// <summary>Replaying, what's made of the tape's settings before they're played by: another camera's numbers, to compare.</summary>
     public Func<SessionSettings, SessionSettings>? TapeRetune { get; set; }

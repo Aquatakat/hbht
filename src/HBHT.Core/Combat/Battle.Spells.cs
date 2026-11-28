@@ -412,7 +412,7 @@ public sealed partial class Battle
     /// </summary>
     private void MoveArea(PlayerInput input)
     {
-        if (Current is not { } c || input.CursorMove(Camera.LookXZ, AreaStep) is var move && move == Vector2.Zero
+        if (Current is not { } c || input.CursorMove(StickLook, AreaStep) is var move && move == Vector2.Zero
             || c.CurrentSpell(this) is not { } source)
             return;
         var centre = AreaAim + move;

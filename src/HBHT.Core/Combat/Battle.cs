@@ -192,6 +192,26 @@ public sealed partial class Battle
     /// </summary>
     public FollowCamera Camera => CombatCamera.Shown;
 
+    /// <summary>
+    /// A look to read the stick against in place of the camera shown's (the walk, a thrown or ranged aim's cursor, an area's): a tape
+    /// replayed on its path under another camera reads it against the look the player steered by (<see cref="Playthrough.PlaythroughHost.TapeSamePath"/>).
+    /// Null, the game's: the camera shown.
+    /// </summary>
+    public Vector2? SteerBy { get; set; }
+
+    /// <summary>The look the stick is read against: <see cref="SteerBy"/>, else the camera shown's; kept for the tape (<see cref="TakeSteered"/>).</summary>
+    private Vector2 StickLook => (_steered = SteerBy ?? Camera.LookXZ).Value;
+
+    private Vector2? _steered;
+
+    /// <summary>The look the stick was last read against since this was last asked, if it was read: what a tape keeps, to the bit.</summary>
+    public Vector2? TakeSteered()
+    {
+        var look = _steered;
+        _steered = null;
+        return look;
+    }
+
     /// <summary>What moves the camera (<c>ProcessCombatCamera</c>).</summary>
     public CombatCamera CombatCamera { get; private set; } = null!;
 
