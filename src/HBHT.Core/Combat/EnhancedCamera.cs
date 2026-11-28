@@ -1264,7 +1264,13 @@ public sealed class EnhancedCamera
         if (_scene.State != CombatState.TargetSpell)
             _spellAim = null;
         if (_scene.State != CombatState.TargetAttack)
+        {
+            // Backed out of a blow's aim to the turn: the turn stands on the aim's base, so the lean is let out and a turn made into
+            // the aim isn't turned back (both edges of the mode seen, and entering again leans).
+            if (_blowBase is { } left && _scene.State == CombatState.Turn && _scene.Current is { } backing)
+                _stood = (Tuning.StandTicks, _scene.Centre(backing), left.Shot);
             ForgetBlowAim();
+        }
         if (acting)
             return ActionShot(current, originalShot);
         var t = Tuning;
@@ -2633,9 +2639,12 @@ public sealed class EnhancedCamera
     }
 
     /// <summary>
-    /// An aim at a blow (state 1, not a ranged weapon's): the shot the turn was settling on, or the one shown, is kept while it holds the
-    /// attacker and the body under the cursor and hides neither, as the player's turn's over the shoulder at it does; else over the
-    /// attacker's shoulder at that body, found once for it.
+    /// An aim at a blow (state 9, not a ranged weapon's). Entering it always shows a quick move, the only sign the choosing began (the
+    /// user's 992, Nov 28), and the least one that serves: from the view, at least <see cref="CameraTuning.AimEntryTurn"/> round toward
+    /// the shot over the attacker's shoulder at the body under the cursor, the first yaw that way that holds them both and hides neither;
+    /// where the view is already that near the shoulder, a lean in toward them instead (<see cref="Leaned"/>), so entering again and again
+    /// never walks the view round. A body the cursor moves to that the aim's shot can't hold is found the same way from that shot; one it
+    /// can is leaned to from the aim's base (<see cref="_blowBase"/>), and one aimed at before gets its shot again.
     /// </summary>
     private Shot BlowAim(Combatant current, Shot originalShot)
     {
@@ -2674,35 +2683,41 @@ public sealed class EnhancedCamera
         // 8% more on every target change, 6.00 to 3.40 over seven (the user's note 9192, Nov 23).
         if (_blowBase is { } b && Fits(b.Shot))
             return LeanTo(b.Lean ? Leaned(b.Shot, current, cursor) : b.Shot, "aiming a blow, the shot kept");
-        if (_blowBase is null)
-        {
-            // Entering the aim: the shot the turn was settling on, else the one shown, is its base.
-            foreach (var kept in (Shot?[])[_motion is null ? null : Goal, _motion?.Current])
-            {
-                if (kept is { } k && Fits(k))
-                {
-                    // Kept, the same angle, with a small eased lean toward the body under the cursor as an acknowledgement: entering the
-                    // aim had moved nothing on 11 of 16 blows, which felt weird (the user's note 8717, Nov 22).
-                    _blowBase = (k, true);
-                    from ??= k;
-                    return LeanTo(Leaned(k, current, cursor), "aiming a blow, the shot kept");
-                }
-            }
-        }
-        // The base can't hold the attacker and this body: a new one, over the attacker's shoulder at it, framed for the pair already and
-        // so not leaned, found once.
+        // Entering, or a body the base can't hold: the least move from the view toward the shoulder that serves.
+        var view = _blowBase?.Shot ?? _motion?.Current ?? originalShot;
         var (me, there) = (_scene.Centre(current), _scene.Centre(cursor));
+        // The ideal: over the attacker's shoulder at that body, a little to its side as the turn's own shot is.
         _pairs.Clear();
         AddPair(current, cursor);
-        var behind = Look(me, there);
-        var shot = finder.Best(_subjects, _from, behind, _pairs, Lead(me, there), t.ShoulderDistance, t.ShoulderYaws)?.Shot
-            ?? finder.Framed(_subjects, behind, Rad(t.PreferredPitch), t.ShoulderDistance, Lead(me, there));
-        _blowBase = (shot, false);
-        _blowAim = (cursor, shot);
-        _blowShots[cursor] = shot;
-        _blowLean = null;
-        Kind = "aiming a blow, over the shoulder";
-        return shot;
+        var ideal = finder.Best(_subjects, view.Yaw, Look(me, there), _pairs, Lead(me, there), t.ShoulderDistance, t.ShoulderYaws)?.Shot
+            ?? finder.Framed(_subjects, Look(me, there), Rad(t.PreferredPitch), t.ShoulderDistance, Lead(me, there));
+        var toward = Shot.Wrap(ideal.Yaw - view.Yaw);
+        var least = Rad(t.AimEntryTurn);
+        // At the shoulder already: the move is the lean, closing in toward them both, where that holds them; else a turn.
+        if (MathF.Abs(toward) <= least && Fits(view) && Leaned(view, current, cursor) is var leaned && !leaned.Equals(view))
+        {
+            _blowBase = (view, true);
+            from ??= view;
+            return LeanTo(leaned, "aiming a blow, leaned in");
+        }
+        // The first yaw from the view toward the ideal, at least AimEntryTurn round, that holds them both and hides neither.
+        var pitch = Math.Clamp(view.Pitch, Rad(t.PreferredPitch), Rad(t.AimEntryPitchMost));
+        var way = toward < 0 ? -1 : 1;
+        var most = MathF.Max(MathF.Abs(toward), least);
+        Shot? turned = null;
+        for (var by = least; by < most - 1e-4f && turned is null; by += Rad(5))
+        {
+            var k = finder.Framed(_subjects, Shot.Wrap(view.Yaw + way * by), pitch, t.ShoulderDistance, Lead(me, there));
+            if (Fits(k))
+                turned = k;
+        }
+        // Nothing nearer serves: the ideal itself. Leaned in too, so backing out to the turn lets the lean out and shows that edge.
+        var shot = turned ?? ideal;
+        _blowBase = (shot, true);
+        // The pan into the aim eases the whole move, the lean with it.
+        var leanedTo = Leaned(shot, current, cursor);
+        from = leanedTo;
+        return LeanTo(leanedTo, turned is null ? "aiming a blow, over the shoulder" : "aiming a blow, turned toward the shoulder");
     }
 
     private void ForgetBlowAim()
@@ -2712,20 +2727,23 @@ public sealed class EnhancedCamera
     }
 
     /// <summary>
-    /// The kept shot leaned toward the body under the cursor: its aim <see cref="CameraTuning.BlowLean"/> of the way to the middle of the
-    /// attacker and that body, its distance closer by <see cref="CameraTuning.BlowClose"/>, the same yaw and pitch; less, or none, where
-    /// that wouldn't hold both on the screen above the conversation box.
+    /// The kept shot leaned toward the body under the cursor: its aim <see cref="CameraTuning.AimLeanAim"/> toward that body, its distance closer by <see cref="CameraTuning.AimLeanClose"/>, the same yaw and pitch; half as close, or not
+    /// closer, where that wouldn't hold both on the screen above the conversation box, and none where even that wouldn't.
     /// </summary>
     private Shot Leaned(Shot kept, Combatant me, Combatant cursor)
     {
         var t = Tuning;
-        var middle = (_scene.Centre(me) + _scene.Centre(cursor)) / 2;
-        foreach (var share in (float[])[1, 0.5f])
+        // Toward the target, so the shift reads even where the shot is aimed between them already.
+        var toTarget = _scene.Centre(cursor) - kept.Aim;
+        var length = toTarget.Length();
+        var shift = length > 1e-4f ? toTarget / length * MathF.Min(t.AimLeanAim, length) : Vector3.Zero;
+        // The whole lean, else less closing in, else the aim's shift alone: each still enough to read.
+        foreach (var (aim, close) in ((float, float)[])[(1, 1), (1, 0.5f), (1, 0)])
         {
             var leaned = kept with
             {
-                Aim = Vector3.Lerp(kept.Aim, middle, t.BlowLean * share),
-                Distance = kept.Distance * (1 - t.BlowClose * share),
+                Aim = kept.Aim + shift * aim,
+                Distance = kept.Distance * (1 - t.AimLeanClose * close),
             };
             if (HoldsAll(leaned))
                 return leaned;

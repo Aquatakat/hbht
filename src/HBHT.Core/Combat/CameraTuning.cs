@@ -111,16 +111,26 @@ public sealed record CameraTuning
     public float AboutLeast { get; init; } = 7.5f;
 
     /// <summary>
-    /// Entering a blow's aim with the shot kept (it holds both already), the share of the way its aim leans toward the middle of the
-    /// attacker and the body under the cursor, how much nearer it comes, and over how many ticks: an acknowledgement in the same angle
-    /// (the user's note 8717, Nov 22: "Sometimes the camera doesn't move at all when entering targeting, which feels a little weird").
+    /// Entering a blow's aim, the least turn the view makes toward the shot over the attacker's shoulder at the body under the cursor,
+    /// degrees, and the highest it frames them from: entering always shows a quick move, the only sign the choosing began (the user's
+    /// 992, Nov 28), and the nearest one that holds them both.
     /// </summary>
-    public float BlowLean { get; init; } = 0.25f;
+    public float AimEntryTurn { get; init; } = 10;
 
-    /// <inheritdoc cref="BlowLean"/>
-    public float BlowClose { get; init; } = 0.08f;
+    /// <inheritdoc cref="AimEntryTurn"/>
+    public float AimEntryPitchMost { get; init; } = 40;
 
-    /// <inheritdoc cref="BlowLean"/>
+    /// <summary>
+    /// Where the view is already within <see cref="AimEntryTurn"/> of the shoulder, entering leans in instead: the aim this far toward the
+    /// middle of the attacker and the body under the cursor, units, and the distance this share nearer, eased over
+    /// <see cref="BlowLeanTicks"/> ticks. A quarter of the way and 8% nearer, the lean of Nov 22 (note 8717), was too little to see.
+    /// </summary>
+    public float AimLeanAim { get; init; } = 0.5f;
+
+    /// <inheritdoc cref="AimLeanAim"/>
+    public float AimLeanClose { get; init; } = 0.12f;
+
+    /// <inheritdoc cref="AimLeanAim"/>
     public int BlowLeanTicks { get; init; } = 20;
 
     /// <summary>

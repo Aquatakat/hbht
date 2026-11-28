@@ -730,60 +730,53 @@ public sealed class EnhancedCameraBattleTests(Na10Import fixture)
     }
 
     [Fact]
-    public void AnAimAtABlowKeepsTheShotThatAlreadyHoldsBoth()
+    public void EnteringABlowsAimAlwaysMovesTheLeastThatServes()
     {
-        // Each member walks at the enemy, stands, then aims a blow. Where the shot the turn was settling on holds the attacker and the
-        // body under the cursor and hides neither, its angle is kept as the aim begins and while the cursor stays, with at most the lean
-        // toward that body (the user's note 8717, Nov 22): the aim BlowLean of the way toward the pair's middle, the distance BlowClose nearer.
+        // Each member walks at the enemy, stands, then aims a blow. Entering always shows a move (the user's 992, Nov 28: "making sure
+        // that beginning melee selection always results in that quick movement of the camera"), the least that serves: where the view is
+        // more than AimEntryTurn from the shot over the attacker's shoulder, it turns at least that far toward it and no farther than the
+        // shoulder; where it's within that, it leans in, the same yaw and pitch, nearer by AimLeanClose and aimed toward the pair.
         var t = CameraTuning.Default;
-        var (aims, couldKeep, kept, changed) = (0, 0, 0, 0);
+        var (turned, leaned, shoulder) = (0, 0, 0);
         Shot? before = null;
-        (Combatant Cursor, Shot Shot)? keeping = null;
+        var notes = new List<string>();
         Play(host => Plain(Set, host), CameraStyle.Enhanced, "*=stick:0:1:30/wait:40/accept/wait:30/accept", run =>
         {
             var battle = run.Battle;
             var e = battle.CombatCamera.Enhanced!;
-            if (e.Finder is not { } finder)
-                return;
             if (battle.State == CombatState.TargetAttack && battle.Current is { Controlled: false } me && e.Kind.StartsWith("aiming a blow")
                 && battle.CameraOwner is { } cursor && cursor != me)
             {
                 if (before is { } b)
                 {
-                    aims++;
-                    var both = new[] { me, cursor }.All(c => ShotFraming.Holds(b, new ShotSubject(c.Body.Sphere.Position, 0), t.Lens)
-                        && !finder.Sight.Hidden(b.Eye, new ShotSubject(c.Body.Sphere.Position, c.Body.ScaledRadius)));
-                    if (both)
+                    var turn = MathF.Abs(Shot.Wrap(e.Planned.Yaw - b.Yaw)) * 180 / MathF.PI;
+                    notes.Add($"{e.Kind}: {turn:F0} deg, distance {e.Planned.Distance / b.Distance:P0}");
+                    switch (e.Kind)
                     {
-                        couldKeep++;
-                        if (e.Kind == "aiming a blow, the shot kept" && Within(e.Goal, b))
-                        {
-                            kept++;
-                            keeping = (cursor, b);
-                        }
+                        case "aiming a blow, turned toward the shoulder":
+                            turned++;
+                            Assert.True(turn >= t.AimEntryTurn - 0.01f, notes[^1]);
+                            break;
+                        case "aiming a blow, leaned in":
+                            leaned++;
+                            break;
+                        case "aiming a blow, over the shoulder":
+                            shoulder++;
+                            break;
+                        default:
+                            Assert.Fail(notes[^1]);
+                            break;
                     }
-                }
-                else if (keeping is { } k && k.Cursor == cursor && !Within(e.Goal, k.Shot))
-                {
-                    changed++;
-                    keeping = null;
                 }
                 before = null;
                 return;
             }
-            keeping = null;
-            before = battle.State == CombatState.Turn ? e.Goal : null;
+            before = battle.State == CombatState.Turn ? e.Motion?.Current : null;
         });
-        TestContext.Current.TestOutputHelper?.WriteLine($"{aims} blows aimed, {couldKeep} with the shot holding both, {kept} kept, {changed} changed after");
-
-        // The same yaw and pitch, the distance no more than BlowClose nearer, the aim no farther than BlowLean of the way it could go.
-        bool Within(Shot goal, Shot kept) =>
-            MathF.Abs(Shot.Wrap(goal.Yaw - kept.Yaw)) < 1e-3f && MathF.Abs(goal.Pitch - kept.Pitch) < 1e-3f
-            && goal.Distance <= kept.Distance + 1e-3f && goal.Distance >= kept.Distance * (1 - t.BlowClose) - 1e-3f
-            && System.Numerics.Vector3.Distance(goal.Aim, kept.Aim) <= 0.6f * kept.Distance * t.BlowLean + 1e-3f;
-        Assert.True(couldKeep >= 3, $"{couldKeep} could keep");
-        Assert.Equal(couldKeep, kept);
-        Assert.Equal(0, changed);
+        TestContext.Current.TestOutputHelper?.WriteLine($"turned {turned}, leaned {leaned}, over the shoulder {shoulder}: {string.Join("; ", notes)}");
+        Assert.True(turned + leaned + shoulder >= 5, $"{turned + leaned + shoulder} blows aimed");
+        // Nothing nearer than the shoulder shot serving is the exception, not the rule.
+        Assert.True(shoulder * 3 <= turned + leaned + shoulder, $"{shoulder} over the shoulder");
     }
 
     [Fact]
@@ -837,7 +830,9 @@ public sealed class EnhancedCameraBattleTests(Na10Import fixture)
             if (aim.Count <= 8)
                 battle.StepTarget(aim.Count % 2 == 1 ? 1 : -1);
         });
-        var kept = aims.Where(a => a.Count == 9 && a[0].Kind == "aiming a blow, the shot kept" && a.Select(x => x.Cursor).Distinct().Count() == 2).ToList();
+        // Every aim entered on a body: through eight changes its leans are all made from the one base.
+        var kept = aims.Where(a => a.Count == 9 && a[0].Kind.StartsWith("aiming a blow, ", StringComparison.Ordinal)
+            && a.Select(x => x.Cursor).Distinct().Count() == 2).ToList();
         foreach (var a in aims)
             TestContext.Current.TestOutputHelper?.WriteLine($"{a.FirstOrDefault().Kind}, {a.Select(x => x.Cursor).Distinct().Count()} bodies: {string.Join(", ", a.Select(x => x.Goal.Distance.ToString("F2")))}");
         Assert.True(kept.Count >= 1, $"{kept.Count} aims kept their shot through eight changes");

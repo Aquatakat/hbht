@@ -10,24 +10,81 @@ public sealed partial class StartEarlyTests
     /// <summary>
     /// The user's 992 and 4769 (Nov 28): beginning to choose a melee target always shows a quick move of the camera, the only sign the
     /// choosing began, and never a severe one. The dwelling player accepts its target the tick the aim opens, so the bandits' fight is
-    /// played by one who holds each aim for 40 ticks first.
+    /// played by one who holds each aim 40 ticks first, and backs out of each turn's first aim to the turn, so leaving shows too.
     /// </summary>
     [Fact]
     public void MeleeAimEntriesAreMeasured()
     {
         var m = Measure((p, b) => Bandits(p, b), player: Aiming(40));
         var c = m.Churn;
-        TestContext.Current.TestOutputHelper?.WriteLine($"bandits, aims held: {c}");
-        TestContext.Current.TestOutputHelper?.WriteLine(string.Join("; ", c.Aims.Select(a => string.Create(CultureInfo.InvariantCulture, $"{a.Yaw:F0} deg/{a.Aim:F2}/{a.Distance:P0} peak {a.Peak:F0} in {a.Ticks}{(a.Cut ? " cut" : "")}"))));
+        var output = TestContext.Current.TestOutputHelper;
+        output?.WriteLine($"bandits, aims held: {c}");
+        output?.WriteLine("entries: " + string.Join("; ", c.Aims.Select(a => string.Create(CultureInfo.InvariantCulture, $"{a.Yaw:F0} deg/{a.Aim:F2}/{a.Distance:P0} peak {a.Peak:F0} in {a.Ticks}{(a.Cut ? " cut" : "")}"))));
+        output?.WriteLine("exits: " + string.Join("; ", c.Exits.Select(x => string.Create(CultureInfo.InvariantCulture, $"{x.Yaw:F0} deg/{x.Aim:F2}/{x.Distance:P0}"))));
         Assert.True(c.Aims.Count >= 10, $"{c.Aims.Count} melee aims");
-        // The baseline (see ChurnBaseline): aims showing no move, and the fastest an aim's entry turned.
-        Assert.True(c.AimsUnmoved <= 4, c.ToString());
-        // 300°/s before the pan's length came from its turn as well as its travel (PanTurnMost).
+        // Every entry moves, quickly, and never at a snap: none unmoved (4 of 21 before), the peak under the pan's cap (300°/s before), the
+        // median turn small and the median entry done within about a third of a second, few turning past 60°.
+        Assert.True(c.AimsUnmoved == 0, c.ToString());
         Assert.True(c.AimPeak <= 250, c.ToString());
+        var turns = c.Aims.Select(a => MathF.Abs(a.Yaw)).Order().ToList();
+        var ticks = c.Aims.Select(a => (float)a.Ticks).Order().ToList();
+        Assert.True(turns[turns.Count / 2] <= AimTurnMedian, $"median turn {turns[turns.Count / 2]:F0}");
+        Assert.True(ticks[ticks.Count / 2] <= AimTicksMedian, $"median ticks {ticks[ticks.Count / 2]}");
+        Assert.True(turns.Count(x => x > 60) <= AimsPast60, $"{turns.Count(x => x > 60)} past 60 deg");
+        // Leaving without acting shows a move too, the lean let out, and doesn't turn the view back round.
+        Assert.True(c.Exits.Count >= 3, $"{c.Exits.Count} aims left");
+        Assert.All(c.Exits, x => Assert.True(MathF.Abs(x.Yaw) >= 3 || x.Aim >= 0.3f || MathF.Abs(x.Distance) >= 0.05f, $"left unmoved: {x}"));
+    }
+
+    // The aims held in the bandits' fight: their turns' median 7° (half the entries a lean), the median entry done in 27 ticks, none
+    // past 60° (two of 21 were past 60° before, up to 140°).
+    private const float AimTurnMedian = 10, AimTicksMedian = 27;
+    private const int AimsPast60 = 0;
+
+    /// <summary>
+    /// The dwelling player, holding each melee aim <paramref name="hold"/> ticks before accepting its target, and backing out of each
+    /// turn's first aim to the turn first.
+    /// </summary>
+    private static Action<Run> Aiming(int hold)
+    {
+        var (held, aims, of) = (0, 0, (Combatant?)null);
+        var (wasAiming, backed) = (false, 0);
+        return run =>
+        {
+            var battle = run.Battle;
+            if (battle.Current != of)
+                (of, aims, backed) = (battle.Current, 0, 0);
+            // Backed out: the turn stood in for 40 ticks, so leaving is seen, before the next aim.
+            if (backed > 0 && battle.State == CombatState.Turn && backed++ < 40)
+            {
+                run.Input = null;
+                return;
+            }
+            var aiming = battle.State == CombatState.TargetAttack && !battle.Fade.Fading;
+            if (aiming && !wasAiming)
+                (held, aims) = (0, aims + 1);
+            wasAiming = aiming;
+            if (aiming)
+            {
+                if (++held <= hold)
+                {
+                    run.Input = null;
+                    return;
+                }
+                if (aims == 1)
+                {
+                    run.Input = null;
+                    run.Drawing.Press(HBHT.Core.Ui.MenuAction.Back);
+                    backed = 1;
+                    return;
+                }
+            }
+            Dwelling(run);
+        };
     }
 
     /// <summary>
-    /// The churn's baseline per scripted fight: the camera after the restructure's step 1 (the mover's bugs), from 89c0876f's, before the director and camera are restructured
+    /// The churn's baseline per scripted fight: the camera after the restructure's step 2 (a melee aim's entry), from 89c0876f's, before the director and camera are restructured
     /// around one subject, one incumbent shot and one mover (docs/systems/cameras.md, "The measures"). These are what the restructure
     /// brings down, not what's wanted: each is tightened to the new count as a slice lowers it, so a later change bringing the churn back
     /// fails. Refound: watching over 30 deg, the rest, control over 30, the rest; abandoned watching, control; cuts refound within 3 ticks;
@@ -35,11 +92,11 @@ public sealed partial class StartEarlyTests
     /// </summary>
     private static readonly Dictionary<string, (int[] Refound, int[] Abandoned, int CutRefound, int Drift, int Reversed, int Sources, int Quick, int Lift, float MostLift, int EyeSteps)> ChurnBaseline = new()
     {
-        ["wolves"] = ([1, 14, 2, 5], [1, 0], 0, 8, 1, 13, 3, 0, 0, 0),
-        ["bandits"] = ([5, 25, 7, 25], [7, 4], 0, 20, 2, 34, 10, 0, 0, 0),
-        ["rats"] = ([5, 3, 3, 9], [5, 3], 0, 7, 0, 15, 5, 0, 0, 0),
-        ["wolves split"] = ([6, 12, 2, 9], [7, 0], 0, 14, 2, 20, 4, 0, 0, 0),
-        ["bandits split"] = ([6, 21, 6, 20], [3, 2], 0, 11, 0, 31, 6, 420, 0.52f, 0),
+        ["wolves"] = ([1, 6, 0, 2], [1, 0], 0, 7, 1, 12, 2, 0, 0, 0),
+        ["bandits"] = ([4, 11, 0, 13], [4, 0], 0, 18, 2, 34, 10, 0, 0, 0),
+        ["rats"] = ([2, 2, 1, 6], [2, 1], 0, 7, 0, 15, 5, 0, 0, 0),
+        ["wolves split"] = ([5, 8, 0, 3], [4, 0], 0, 14, 2, 20, 4, 0, 0, 0),
+        ["bandits split"] = ([4, 10, 2, 12], [4, 1], 0, 11, 0, 31, 6, 420, 0.52f, 0),
     };
 
     /// <summary>Each of a fight's churn measures no more than its baseline.</summary>
@@ -60,30 +117,6 @@ public sealed partial class StartEarlyTests
         // (the tape's 12802 ran 7.9 past on a carry the channel's brake couldn't see).
         Assert.True(c.AimExcess <= 0.05f, Why($"aim {c.AimExcess:F2}/s past its own speed"));
         Assert.True(c.RunPast <= 0.25f, Why($"run {c.RunPast:F2} past a still goal"));
-    }
-
-    /// <summary>The dwelling player, holding each melee aim <paramref name="hold"/> ticks before accepting its target.</summary>
-    private static Action<Run> Aiming(int hold)
-    {
-        var (held, of) = (0, (Combatant?)null);
-        return run =>
-        {
-            if (run.Battle.State == CombatState.TargetAttack && !run.Battle.Fade.Fading)
-            {
-                if (run.Battle.Current != of)
-                    (of, held) = (run.Battle.Current, 0);
-                if (++held <= hold)
-                {
-                    run.Input = null;
-                    return;
-                }
-            }
-            else if (run.Battle.State == CombatState.Turn)
-            {
-                of = null;
-            }
-            Dwelling(run);
-        };
     }
 
     /// <summary>
@@ -109,7 +142,7 @@ public sealed partial class StartEarlyTests
         /// <summary>Changes of what frames the goal while watching, and those within 30 ticks of the one before.</summary>
         public int SourceChanges, SourceQuick;
 
-        /// <summary>Each melee aim's entry: its yaw, aim and distance change over the aim, its peak yaw rate, its ticks, and whether it cut.</summary>
+        /// <summary>Each melee aim's entry (a blow's, not a ranged attack's): its yaw, aim and distance change over the aim, its peak yaw rate, its ticks, and whether it cut.</summary>
         public List<(float Yaw, float Aim, float Distance, float Peak, int Ticks, bool Cut)> Aims { get; } = [];
 
         /// <summary>Ticks the ground clamp lifted the eye, the largest lift, and ticks the eye's height stepped more than 0.5 outside a cut.</summary>
@@ -142,6 +175,26 @@ public sealed partial class StartEarlyTests
         private readonly Dictionary<int, float> _driftRates = [];
         private bool _wasAiming;
         private readonly List<(Shot Shot, bool Cut)> _aim = [];
+        private bool _aimBlow;
+        private int _modeAt = int.MinValue / 2;
+        private List<Shot>? _exit;
+
+        /// <summary>Each aim left back to the turn without acting: the yaw, the distance's share and the aim's change over the 40 ticks after.</summary>
+        public List<(float Yaw, float Distance, float Aim)> Exits { get; } = [];
+
+        /// <summary>A run of shots' yaw turned in all, and the ticks from its first moving tick to its last.</summary>
+        private static (float Yaw, int Ticks) Turned(List<Shot> shots)
+        {
+            var (yaw, first, last) = (0f, -1, -1);
+            for (var i = 1; i < shots.Count; i++)
+            {
+                var step = Shot.Wrap(shots[i].Yaw - shots[i - 1].Yaw) * 180 / MathF.PI;
+                yaw += step;
+                if (MathF.Abs(step) * 60 > 1 || Vector3.Distance(shots[i].Aim, shots[i - 1].Aim) * 60 > 0.3f)
+                    (first, last) = (first < 0 ? i : first, i);
+            }
+            return (yaw, first < 0 ? 0 : last - first + 1);
+        }
         private Shot? _shotWas;
         private Vector3? _stillGoal;
         private bool _arrived;
@@ -163,7 +216,11 @@ public sealed partial class StartEarlyTests
             var found = stop?.Shot ?? cam.Planned;
             var bodies = frame.Bodies.ToDictionary(b => b.Combatant, b => b.Centre);
             var foundStep = false;
-            if (next && _found is { } was && mode >= 0 && !cam.Released && !opening && Steps(found, was))
+            // A melee aim's either edge is a change of mode, which moves the shot by rule (the restructure's principle 6): not churn.
+            if ((state == CombatState.TargetAttack) != _wasAiming)
+                _modeAt = d;
+            var modeChange = d - _modeAt <= 2;
+            if (next && _found is { } was && mode >= 0 && !cam.Released && !opening && !modeChange && Steps(found, was))
             {
                 foundStep = true;
                 var moved = _lastFind is null ? float.MaxValue
@@ -196,7 +253,7 @@ public sealed partial class StartEarlyTests
             var goal = cam.Goal;
             var yawSpeed = MathF.Abs(motion.Speeds.Yaw) * 180 / MathF.PI;
             var aimSpeed = motion.AimSpeed.Length();
-            if (next && _goal is { } goalWas && mode >= 0 && !cam.Released && Steps(goal, goalWas))
+            if (next && _goal is { } goalWas && mode >= 0 && !cam.Released && !modeChange && Steps(goal, goalWas))
             {
                 if (_candidate is { SetOff: true } c && d - c.D <= 60 && !cut
                     && (MathF.Abs(Shot.Wrap(goal.Yaw - c.Goal.Yaw)) > ShotFinder.Rad(10) || Vector3.Distance(goal.Aim, c.Goal.Aim) > 2))
@@ -248,11 +305,31 @@ public sealed partial class StartEarlyTests
             {
                 _aim.Clear();
                 _aim.Add((before, false));
+                _aimBlow = false;
             }
             if (aiming && _aim.Count is > 0 and <= 90)
+            {
                 _aim.Add((shot, cut));
+                // A blow's aim, not a ranged one's, which has a reticle and its own framing.
+                _aimBlow |= cam.Kind.StartsWith("aiming a blow", StringComparison.Ordinal);
+            }
             if (!aiming && _wasAiming)
+            {
                 EndAim();
+                // Left without acting, back to the turn: the 40 ticks after, for the aim's reverse.
+                if (state == CombatState.Turn && _shotWas is { } left && _aimBlow)
+                    _exit = [left];
+            }
+            if (_exit is { } exit)
+            {
+                exit.Add(shot);
+                if (exit.Count > 40 || state != CombatState.Turn || cut)
+                {
+                    var (yawBack, _) = Turned(exit);
+                    Exits.Add((yawBack, exit[^1].Distance / MathF.Max(exit[0].Distance, 1e-3f) - 1, Vector3.Distance(exit[0].Aim, exit[^1].Aim)));
+                    _exit = null;
+                }
+            }
             _wasAiming = aiming;
 
             // The ground clamp: the eye drawn above the shot's own.
@@ -313,7 +390,7 @@ public sealed partial class StartEarlyTests
 
         private void EndAim()
         {
-            if (_aim.Count >= 2)
+            if (_aim.Count >= 2 && _aimBlow)
             {
                 var (yaw, peak) = (0f, 0f);
                 for (var i = 1; i < _aim.Count; i++)
@@ -324,7 +401,8 @@ public sealed partial class StartEarlyTests
                         peak = MathF.Max(peak, MathF.Abs(step) * 60);
                 }
                 var (first, last) = (_aim[0].Shot, _aim[^1].Shot);
-                Aims.Add((yaw, Vector3.Distance(first.Aim, last.Aim), last.Distance / MathF.Max(first.Distance, 1e-3f) - 1, peak, _aim.Count - 1, _aim.Any(x => x.Cut)));
+                var (_, moving) = Turned(_aim.Select(x => x.Shot).ToList());
+                Aims.Add((yaw, Vector3.Distance(first.Aim, last.Aim), last.Distance / MathF.Max(first.Distance, 1e-3f) - 1, peak, moving, _aim.Any(x => x.Cut)));
             }
             _aim.Clear();
         }
