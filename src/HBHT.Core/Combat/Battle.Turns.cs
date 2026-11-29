@@ -43,6 +43,9 @@ public sealed partial class Battle
     /// <summary>Whether the stick was centred as the turn last read it, which Z needs to skip and A to attack.</summary>
     private bool _stickCentred = true;
 
+    /// <summary>Whether the stick was centred on the last tick of a turn the player plays: the battle's follow camera reads it as nobody walking.</summary>
+    internal bool StickCentred => _stickCentred;
+
     /// <summary>
     /// Whether R was held as the turn last read it, which keeps A from attacking: R itself (<see cref="PlayerInput.Held"/>), not the
     /// orbit that mouse look, the second stick or the camera's keys turn without it.

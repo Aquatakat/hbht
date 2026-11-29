@@ -186,6 +186,9 @@ public sealed class BattleDirector
     /// <summary>The chain's driver, which has the picture while the player watches under <see cref="CameraTuning.Planner"/>.</summary>
     public CameraDriver Driver { get; } = new();
 
+    /// <summary>The follow camera, which has the picture in the player's free turn under <see cref="CameraTuning.Planner"/> (section 11).</summary>
+    public BattleFollow Follow { get; } = new();
+
     /// <summary>
     /// A drawn tick (Start Early): films <paramref name="frame"/>, the drawing composed, and returns the camera drawn.
     /// </summary>
@@ -296,6 +299,21 @@ public sealed class BattleDirector
         // (PlayerHasStick), not the composer's Live: Live is null through a battle's first turn (scheduled without being opened, the
         // driver orbiting while the player walked, tape 2026-11-29 session 468 to 2166), and set through the blow that ends the
         // battle (never closed, so the driver never saw the last strike, session 15282).
+        // The follow camera (section 11): the player's turn open, the character moved since it opened (the opening shot is the present
+        // camera's till then), no aim and no hand on the camera. Trek's camera writes the drawn camera, and the mover is kept on what it shows.
+        if (t.Planner != 0 && PlayerHasStick(composer) && _scene.State == CombatState.Turn && _scene.Current is { } mine && !_scene.Controlled(mine)
+            && Camera.TurnOf == mine && !Camera.Opening && !Camera.Released && Camera.Motion is { } followed)
+        {
+            Driver.End();
+            (_hold, _brace, _pin) = (null, null, null);
+            Camera.Holding = false;
+            Follow.Step(Camera.Camera, followed, _scene, mine, _scene.Centre(mine), _scene.Heading(mine), !_battle.StickCentred, t);
+            Camera.Intent.Moved = ("following", 0);
+            var placed = Camera.Camera;
+            return new DrawnCamera(placed.Position, placed.Aim, placed.LookXZ);
+        }
+        Follow.End();
+
         if (t.Planner != 0 && !PlayerHasStick(composer) && Camera.Motion is { } driven && frame.State != CombatState.Intro)
         {
             (_hold, _brace, _pin) = (null, null, null);

@@ -155,6 +155,9 @@ public sealed partial class EnhancedTrekCamera
     /// <summary>How far the yaw was off its goal last tick, in degrees.</summary>
     public float YawOff { get; private set; }
 
+    /// <summary>The yaw's goal last tick, leans and all, in degrees, the boom's way.</summary>
+    public float YawGoal { get; private set; }
+
     /// <summary>Its pitch in degrees above level.</summary>
     public float Pitch => _pitch;
 
@@ -163,7 +166,34 @@ public sealed partial class EnhancedTrekCamera
 
     /// <summary>The boom's goal length and pitch for where he is.</summary>
     private (float Length, float Pitch) Place(bool interior) =>
-        interior ? (Tuning.InteriorLength, Tuning.InteriorPitch) : (Tuning.OutdoorLength, Tuning.OutdoorPitch);
+        PlaceFixed ?? (interior ? (Tuning.InteriorLength, Tuning.InteriorPitch) : (Tuning.OutdoorLength, Tuning.OutdoorPitch));
+
+    /// <summary>
+    /// The boom's length and pitch wherever he is, in place of the tuning's outdoor and interior ones: a battle's follow camera
+    /// (<c>BattleFollow</c>) keeps the turn's opening shot's, so taking it up moves nothing while he stands. Null in trek.
+    /// </summary>
+    public (float Length, float Pitch)? PlaceFixed { get; set; }
+
+    /// <summary>
+    /// Takes up <paramref name="camera"/> where something else left it, with no cut, as the place it keeps
+    /// (<see cref="PlaceFixed"/>): the boom to its position about its aim, at rest, the player at <paramref name="player"/>
+    /// standing, his travel forgotten. A battle's follow camera, as a party member first moves in their turn.
+    /// </summary>
+    public void TakeUp(FollowCamera camera, Vector3 player)
+    {
+        Adopt(camera);
+        var offset = camera.Position - camera.Aim;
+        var pitch = offset.Length() > 1e-4f ? MathF.Asin(Math.Clamp(offset.Y / offset.Length(), -1, 1)) / Degree : Tuning.OutdoorPitch;
+        PlaceFixed = (MathF.Max(_arm, 1), pitch);
+        (_length, _basePitch) = PlaceFixed.Value;
+        _placeLength = _length;
+        _headY = player.Y + Tuning.Height;
+        _userPitch = 0;
+        _sinceInput = Tuning.InputWait;
+        (_travel, _lastPlayer, _lastY) = (Vector2.Zero, player, player.Y);
+        _wrotePosition = camera.Position;
+        _wroteAim = camera.Aim;
+    }
 
     /// <summary>
     /// The player arrived (a teleport, a fall's rescue). A teleporter's own camera point, <paramref name="kept"/>, is an
@@ -508,6 +538,10 @@ public sealed partial class EnhancedTrekCamera
         var t = Tuning;
         var head = player + new Vector3(0, t.Height, 0);
         var goal = head + new Vector3(0, t.CloseLift * shortened, 0);
+        // The follow point (ReachPivot, a battle's): the pivot along the way to the reach, so the camera follows where he's going and
+        // comes home to him as the reach does. Nothing in trek.
+        if (t.ReachPivot > 0 && _reach > 0)
+            goal += new Vector3(_reachPoint.X - head.X, 0, _reachPoint.Z - head.Z) * t.ReachPivot;
         var top = goal + new Vector3(0, t.Radius, 0);
         if (goal.Y > head.Y && visible?.RaycastSolid(head, top) is { } ceiling)
             goal.Y = MathF.Max(head.Y, head.Y + (top.Y - head.Y) * ceiling.Share - t.Radius);
@@ -643,6 +677,7 @@ public sealed partial class EnhancedTrekCamera
             goal += sneak * Wrap(Sneak.Yaw(player) - goal);
         var e = Wrap(goal - _yaw);
         YawOff = MathF.Abs(e) / Degree;
+        YawGoal = Wrap(goal) / Degree;
         _lastE = e;
         if (!auto)
         {

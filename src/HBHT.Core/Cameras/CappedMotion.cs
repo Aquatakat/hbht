@@ -144,6 +144,18 @@ public sealed class CappedMotion
     /// <summary>A copy, its speeds and caps as they are, to be stepped ahead without moving this one (the chain's driver's prediction).</summary>
     public CappedMotion Copy() => (CappedMotion)MemberwiseClone();
 
+    /// <summary>
+    /// Takes up a shot something else moved the camera to, with the speeds it was moving at (the aim's in units a second, the
+    /// yaw's and pitch's in radians a second, the distance's logarithm's a second): no cut, so the next goal is moved to from there
+    /// as from its own motion. A battle's follow camera hands the picture back so (<c>BattleFollow</c>).
+    /// </summary>
+    public void Take(Shot shot, Vector3 aimSpeed, float yawSpeed, float pitchSpeed, float distanceSpeed)
+    {
+        Cut(shot);
+        (_aimSpeed, _yawSpeed, _pitchSpeed, _distanceSpeed) = (aimSpeed, yawSpeed, pitchSpeed, distanceSpeed);
+        Moving = aimSpeed != Vector3.Zero || yawSpeed != 0 || pitchSpeed != 0 || distanceSpeed != 0;
+    }
+
     /// <summary>Jumps to a shot at rest.</summary>
     public void Cut(Shot shot)
     {

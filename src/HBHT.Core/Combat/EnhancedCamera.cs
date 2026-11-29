@@ -40,6 +40,9 @@ public sealed class EnhancedCamera
     /// <summary>The turn it last saw begin, and the state it last saw.</summary>
     private Combatant? _turnOf;
 
+    /// <summary>Whose turn it last stepped in: the battle's follow camera takes a turn only once this camera has opened it.</summary>
+    public Combatant? TurnOf => _turnOf;
+
     private CombatState? _stateWas;
 
     /// <summary>The framing held, of the player's turn or of a spell's aim: its turn from straight over the shoulder, and its pitch.</summary>

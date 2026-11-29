@@ -172,6 +172,7 @@ namespace HBHT.Core.Cameras;
 /// <param name="SightAccel">How fast its speed changes, degrees a second squared.</param>
 /// <param name="SightBound">The most the sight lean moves the yaw's goal, degrees.</param>
 /// <param name="SightTurn">The most the sight lean adds to the follow's rate over what the rest of its error asks, degrees a second. The curve sees the whole error, so in a steady bend the eye goes out by as much as it leans; this keeps a sight lean on top of a held stick and a pan from asking for the curve's wide-angle rates.</param>
+/// <param name="ReachPivot">The share of the way to the reach's point the pivot is set ahead of him, so the camera follows a point along where he's going, coming home to his feet as the reach does: a battle's follow camera's (the user's design of Nov 28, docs/battle-camera-design.md section 3). 0 in trek, whose pivot is above his head.</param>
 public sealed record TrekCameraTuning(
     float OutdoorLength = 5,
     float OutdoorPitch = 15,
@@ -338,7 +339,8 @@ public sealed record TrekCameraTuning(
     float SightRate = 10,
     float SightAccel = 30,
     float SightBound = 30,
-    float SightTurn = 25)
+    float SightTurn = 25,
+    float ReachPivot = 0)
 {
     public static TrekCameraTuning Default { get; } = new();
 
