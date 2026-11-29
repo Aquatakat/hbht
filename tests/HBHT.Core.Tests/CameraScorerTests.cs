@@ -56,7 +56,7 @@ public sealed class CameraScorerTests
         var other = Body(5);
         var at = Strike(At(2, 0), At(0, 0), 2, new CameraBody(other, At(1, 1), 0.7f));
         var pose = Pose(At(1, 0), 0, 8, 10);
-        Assert.Equal(0, Term(CameraScorer.Judge(pose, at, Arena()), CameraScorer.Bystander));
+        Assert.Equal(0, Term(CameraScorer.Judge(pose, at, Arena(t: Tuning with { TakeBystander = 0 })), CameraScorer.Bystander));
         var on = Arena(t: Tuning with { TakeBystander = 4 });
         Assert.Equal(4, Term(CameraScorer.Judge(pose, at, on), CameraScorer.Bystander));
     }

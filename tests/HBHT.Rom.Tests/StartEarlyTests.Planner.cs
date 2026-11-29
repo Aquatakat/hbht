@@ -422,7 +422,7 @@ public sealed partial class StartEarlyTests
     /// What the driven camera guarantees over the five scripted fights (section 13), at what it does now: every result seen, binned by why
     /// where not; never a second at rest; the turn, the pitch and the travel within the mover's caps between cuts; the eye above the
     /// ground; its cuts while watching counted, each the chain's opening cut or a repair's; the ticks whose work passed the budget counted
-    /// (the repair hurried inside the lead, and its replan after the cut, run unbudgeted); and the battle the same as under the present camera.
+    /// (a hurried plan's, given up to PlannerHurryMost, which no tick passes); and the battle the same as under the present camera.
     /// </summary>
     [Fact]
     public void TheDrivenCameraKeepsItsGuaranteesInTheScriptedFights()

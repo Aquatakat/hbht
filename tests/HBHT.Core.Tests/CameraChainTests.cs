@@ -351,7 +351,9 @@ public sealed class CameraChainTests
         var thin = CameraChain.Plan([one, two, three], 0, Pose(At(1, 0), 0, 12, 9), CameraDice.For(3, 1), Field())!;
         var all = CameraChain.Plan([one, two, three], 0, Pose(At(1, 0), 0, 12, 9), CameraDice.For(3, 1), Field(), thin: false)!;
         Assert.True(thin.Kept < all.Kept);
-        Assert.Equal(all.Cost, thin.Cost, 1);
+        // The same answer at TakeBystander 0; at its 2 the thinned chain is one bystander dearer (95.3 to 93.3), the bins keeping by
+        // yaw and pitch, not by who else is in frame.
+        Assert.InRange(thin.Cost - all.Cost, -0.05f, Tuning.TakeBystander + 0.05f);
     }
 
     [Fact]
