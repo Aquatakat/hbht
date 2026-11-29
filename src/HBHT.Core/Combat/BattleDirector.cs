@@ -189,6 +189,12 @@ public sealed class BattleDirector
     /// <summary>
     /// A drawn tick (Start Early): films <paramref name="frame"/>, the drawing composed, and returns the camera drawn.
     /// </summary>
+    /// <summary>
+    /// Whether the player has the stick (docs/battle-camera-design.md, section 4): the battle waits on them, not for its end, in a turn
+    /// the drawing has reached (none waits to open). Committed, or the battle decided, nobody has it: that's watching.
+    /// </summary>
+    public bool PlayerHasStick(BattleComposer composer) => _battle.WaitsOnPlayer && !_battle.Over && composer.Pending is null;
+
     public DrawnCamera Step(BattleComposer composer, BattleFrame frame)
     {
         var t = Tuning;
@@ -286,8 +292,11 @@ public sealed class BattleDirector
 
         // The chain's driver (docs/battle-camera-design.md, section 10, CameraTuning.Planner): while no turn of the player's is open it has
         // the picture, stepping the present camera's mover and showing through its FollowCamera; none of the director's shot making runs.
-        // A turn opening, the present camera takes it from whatever pose it finds.
-        if (t.Planner != 0 && composer.Live is null && Camera.Motion is { } driven && frame.State != CombatState.Intro)
+        // A turn opening, the present camera takes it from whatever pose it finds. Who has the stick is the battle's own account
+        // (PlayerHasStick), not the composer's Live: Live is null through a battle's first turn (scheduled without being opened, the
+        // driver orbiting while the player walked, tape 2026-11-29 session 468 to 2166), and set through the blow that ends the
+        // battle (never closed, so the driver never saw the last strike, session 15282).
+        if (t.Planner != 0 && !PlayerHasStick(composer) && Camera.Motion is { } driven && frame.State != CombatState.Intro)
         {
             (_hold, _brace, _pin) = (null, null, null);
             Camera.Holding = false;
@@ -369,6 +378,8 @@ public sealed class BattleDirector
         }
         Camera.DriftSees ??= shot => Camera.Finder is null
             || (Camera.Stopped && _stop is { } stop ? ShotJudge.Serves(shot, stop.Bodies, Seen) && ShotJudge.Serves(shot, stop.Bodies, Centred) : DriftKeeps(shot, _extra) && DriftKeeps(shot, _walkers));
+        // Under the planner, a turn opens on the scorer's opening shot (docs/battle-camera-design.md, section 11), chosen by the driver.
+        Camera.Opener = t.Planner == 0 ? null : (who, last, now) => Driver.Opening(who, _scene.Heading(who), last, now, composer, _battle, t);
         Camera.Step(_scene, facts.Original, null);
         // A result cut to (a volley's hit, a spell landing on an ally among them) is held in its shot a whole outcome hold from the cut.
         if (Camera.HitCut && composer.Live is null && Camera.Motion is { } hit)
