@@ -368,6 +368,9 @@ public sealed class EnhancedCamera
     /// </summary>
     public bool Steady { get; set; }
 
+    /// <summary>Set by Start Early's director for the tick: the goal is one held off for a stop to come (<c>BattleDirector.HoldOff</c>).</summary>
+    public bool HeldOff { get; set; }
+
     /// <summary>
     /// Set by Start Early's director each tick: whether the watch features a stop of its own (docs/systems/cameras.md, "The watch"), so
     /// the goal is the stop's shot, which an AI's walk rail doesn't carry and the drift needn't wait for.
@@ -681,6 +684,7 @@ public sealed class EnhancedCamera
         }
         // Start Early's director: widened, or another taken, to hold what else is happening.
         Steady = false;
+        HeldOff = false;
         var own = goal;
         if (!Released && !_intro && Reframe is { } reframe)
             goal = reframe(goal, _subjects);
@@ -1014,7 +1018,10 @@ public sealed class EnhancedCamera
         }
         // An AI's walk shown on its rail is a moving shot already: the drift waits for it to stop.
         // Only while the rail moves: once the walk's shot comes to rest, a still camera there would read as the player's (rats, Nov 22).
-        var railing = _walkMoved is { } rail && !Stopped && (Vector3.Distance(rail.From.Aim, rail.To.Aim) * 60 > 0.3f
+        // Not on a goal held off for a stop to come (HeldOff), which stands while a walk it doesn't show moves: waiting on that rail held
+        // the drift at rest (tape 093806, from 8646). The quiet's shot waits on it still (8620 to 8646 there): let go there too, the
+        // fights' walk distance reversed 8 to 11 and the walkers' bound broke.
+        var railing = _walkMoved is { } rail && !Stopped && !HeldOff && (Vector3.Distance(rail.From.Aim, rail.To.Aim) * 60 > 0.3f
             || MathF.Abs(Shot.Wrap(rail.To.Yaw - rail.From.Yaw)) * 60 > Rad(2));
         // Blocked, and its push in spent: it turns back the other way where that's clear rather than rest, the push easing back out as it
         // goes. By then it has stood two seconds and more, so this isn't the view going past a shot and coming back.

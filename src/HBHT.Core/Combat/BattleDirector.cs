@@ -349,7 +349,7 @@ public sealed class BattleDirector
             (_stop, _rise, _stopPitch) = (null, 1, null);
         }
         Camera.DriftSees ??= shot => Camera.Finder is null
-            || (Camera.Stopped && _stop is { } stop ? ShotJudge.Serves(shot, stop.Bodies, Seen) && ShotJudge.Serves(shot, stop.Bodies, Centred) : ShotJudge.Serves(shot, _extra, Seen) && ShotJudge.Serves(shot, _walkers, Seen));
+            || (Camera.Stopped && _stop is { } stop ? ShotJudge.Serves(shot, stop.Bodies, Seen) && ShotJudge.Serves(shot, stop.Bodies, Centred) : DriftKeeps(shot, _extra) && DriftKeeps(shot, _walkers));
         Camera.Step(_scene, facts.Original, null);
         // A result cut to (a volley's hit, a spell landing on an ally among them) is held in its shot a whole outcome hold from the cut.
         if (Camera.HitCut && composer.Live is null && Camera.Motion is { } hit)
@@ -682,8 +682,20 @@ public sealed class BattleDirector
         _heldOff = keep;
         Framed = "held off, a stop to come";
         Camera.Steady = true;
+        Camera.HeldOff = true;
         return keep;
     }
+
+    /// <summary>
+    /// Whether the drift keeps <paramref name="bodies"/> in <paramref name="shot"/>: on a goal held off for a stop to come, only what the
+    /// shot planned holds can be lost; elsewhere, as before, every body (judged everywhere, it drifted walkers out of B's shots in the
+    /// split fights: the walk's distance reversed 8 to 11, the eye lifted 417 to 519 ticks; on the quiet's shot too, still 11). A goal kept
+    /// that never held them (the quiet's shot or one held off, with a far reserve walking in) was blocked both ways round by them, and
+    /// the view stood at about 1° in two seconds (tape 093806, 8646–8760).
+    /// </summary>
+    private bool DriftKeeps(Shot shot, List<ShotSubject> bodies) =>
+        bodies.Count == 0 || ShotJudge.Serves(shot, bodies, Seen)
+        || Camera.HeldOff && !ShotJudge.Serves(Camera.Planned, bodies, Seen);
 
     private Shot? _heldOff, _ownLast;
     private int _heldOffUntil;
