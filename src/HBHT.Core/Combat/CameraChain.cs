@@ -281,8 +281,7 @@ public static partial class CameraChain
         List<(Group G, int K)> path;
         while (true)
         {
-            passes++;
-            var tp = CameraProfile.Now;
+            passes++;
             for (var j = redo; j < n; j++)
             {
                 foreach (var g in byEnd[j])
@@ -362,9 +361,7 @@ public static partial class CameraChain
                 var b = back[x.G][x.K];
                 at = b.G is null ? null : (b.G, b.K);
             }
-            path.Reverse();
-            CameraProfile.Add(CameraProfile.Path, tp);
-            var ts = CameraProfile.Now;
+            path.Reverse();
             var changed = new HashSet<Group>();
             foreach (var (g, k) in path)
             {
@@ -382,13 +379,11 @@ public static partial class CameraChain
                 if (j.Cost > c.Cost + 1e-3f)
                     changed.Add(g);
                 (c.Judgement, c.Cost) = (j, j.Cost);
-            }
-            CameraProfile.Add(CameraProfile.Sight, ts);
+            }
             if (changed.Count == 0)
                 break;
             // Only the groups from the first that changed on are found again: a group's bests hang on the groups before it alone.
-            redo = changed.Min(g => g.Last);
-            var tt = CameraProfile.Now;
+            redo = changed.Min(g => g.Last);
             // Thinning is lazy too: a group whose candidate rose or was refused is thinned again on the costs now, so the next in its
             // bins takes its place, and its transitions are priced afresh.
             foreach (var g in changed)
@@ -404,8 +399,7 @@ public static partial class CameraChain
                 starts.Remove(gi);
                 foreach (var key in pairs.Keys.Where(x => x.Item1 == gi || x.Item2 == gi).ToList())
                     pairs.Remove(key);
-            }
-            CameraProfile.Add(CameraProfile.Thinning, tt);
+            }
         }
 
         return Assemble([.. path.Select(x => (x.G, x.G.Candidates[x.K]))], now, present, from, t,
@@ -449,10 +443,8 @@ public static partial class CameraChain
             var key2 = (a, b);
             if (!priced.TryGetValue(key2, out var cost))
             {
-                evaluated++;
-                var tq = CameraProfile.Now;
-                priced[key2] = cost = Link(a, b).Cost;
-                CameraProfile.Add(CameraProfile.Pricing, tq);
+                evaluated++;
+                priced[key2] = cost = Link(a, b).Cost;
             }
             return cost;
         }
@@ -544,12 +536,9 @@ public static partial class CameraChain
         var bodies = m.Subjects.SelectMany(s => s.Bodies).Select(b => b.Body).Distinct().ToList();
         g.AtNow = HeldAt(now);
         var atDue = HeldAt(due);
-        var atReady = HeldAt(ready);
-        var t0 = CameraProfile.Now;
+        var atReady = HeldAt(ready);
         var bases = CameraTakes.BasePoses(m, start, present, null, dice, field, whole: ms.Count > 1);
-        var takes = CameraTakes.Moves(bases, m, start, end, field);
-        CameraProfile.Add(CameraProfile.Candidates, t0);
-        t0 = CameraProfile.Now;
+        var takes = CameraTakes.Moves(bases, m, start, end, field);
         g.Made = takes.Count;
         var all = new List<Candidate>();
         var none = new CameraInstant(0, [], [], []);
@@ -573,8 +562,7 @@ public static partial class CameraChain
             var c = all[i];
             (c.Seq, c.Pitch) = (i, (int)MathF.Round(c.Take.From.Pitch / Deg));
             (c.Entering, c.Leaving) = (Bin(c.Entry.Pose.Yaw, t), Bin(c.Exit.Pose.Yaw, t));
-        }
-        CameraProfile.Add(CameraProfile.Cheap, t0);
+        }
         g.All = all;
         g.Candidates = thin ? Thin(all, present, t) : all;
         into.Add(g);

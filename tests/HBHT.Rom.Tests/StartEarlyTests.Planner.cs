@@ -14,7 +14,7 @@ public sealed partial class StartEarlyTests
     /// <summary>What the driven camera is measured by over one battle.</summary>
     private sealed class PlannerMeasure
     {
-        public int Watching, Struck, Seen, RestLongest, CutsWatching, BelowGround, Openings, OpeningsCut, OpeningsKept, OpeningsOther;
+        public int Watching, Struck, Seen, RestLongest, CutsWatching, PresentCutsWatching, BelowGround, Openings, OpeningsCut, OpeningsKept, OpeningsOther;
         public float YawRate, PitchRate, YawAccel, PitchAccel, AimAccel;
         public readonly Dictionary<string, int> Unseen = [];
         public readonly List<string> Notes = [];
@@ -26,14 +26,15 @@ public sealed partial class StartEarlyTests
         public int Plans, Replans, Repairs;
         public List<string> Digest = [];
         public List<string> CutNotes = [];
-        public int OverBudget, Budget;
+        public int OverBudget, Budget, RanOn, TurnedBack, Predictions, PredictionsMissed;
+        public float PredictionOff;
         public CameraTuning Tuning = new();
 
         public override string ToString() => string.Create(CultureInfo.InvariantCulture,
             $"watching {Watching} ticks; struck {Struck}, seen {Seen}, unseen {string.Join(", ", Unseen.Select(k => $"{k.Key} {k.Value}"))}; "
-            + $"longest rest {RestLongest}; cuts watching {CutsWatching}; yaw rate {YawRate:F1}°/s, pitch rate {PitchRate:F1}°/s, yaw accel {YawAccel:F0}°/s², "
+            + $"longest rest {RestLongest}; cuts watching {CutsWatching} (present camera's {PresentCutsWatching}); yaw rate {YawRate:F1}°/s, pitch rate {PitchRate:F1}°/s, yaw accel {YawAccel:F0}°/s², "
             + $"pitch accel {PitchAccel:F0}°/s², aim accel {AimAccel:F1} u/s²; eye below ground {BelowGround}; openings {Openings} (cut {OpeningsCut}, kept {OpeningsKept}, glided {OpeningsOther}); "
-            + $"plans {Plans}, replans {Replans}, repairs {Repairs}; most work a tick {MostWork.Planned} work, {MostWork.Sight} sight tests; slowest tick {Slowest:F1} ms; first plans late {string.Join(" ", FirstLate.Order())}; capped {Capped}; ticks a tenth past the budget {OverBudget}");
+            + $"plans {Plans}, replans {Replans}, repairs {Repairs}; most work a tick {MostWork.Planned} work, {MostWork.Sight} sight tests; slowest tick {Slowest:F1} ms; first plans late {string.Join(" ", FirstLate.Order())}; capped {Capped}; ticks a tenth past the budget {OverBudget}; ran on {RanOn}, turned back {TurnedBack}; predictions checked {Predictions}, off {PredictionsMissed} (most {PredictionOff:F4})");
     }
 
     private static readonly Dictionary<string, PlannerMeasure> PlannerFights = [];
@@ -112,6 +113,20 @@ public sealed partial class StartEarlyTests
                     foreach (var e in director.Driver.Events)
                         m.OpeningNotes.Add("  pending event " + e);
                 }
+                if (!driving && director.Watching && !live && cut)
+                    m.PresentCutsWatching++;
+                // The pose predicted for a strike when its plan was made is the pose shown as it strikes, where neither plan nor cut came between.
+                if (driving && director.Driver.Predictions.TryGetValue(d, out var pr) && ReferenceEquals(pr.Plan, director.Driver.Plan) && pr.Cuts == director.Driver.Cuts)
+                {
+                    m.Predictions++;
+                    var off = MathF.Max(MathF.Abs(Shot.Wrap(pr.Pose.Yaw - shot.Yaw)) + MathF.Abs(pr.Pose.Pitch - shot.Pitch), Vector3.Distance(pr.Pose.Aim, shot.Aim) + MathF.Abs(pr.Pose.Distance - shot.Distance));
+                    m.PredictionOff = MathF.Max(m.PredictionOff, off);
+                    if (off > 1e-3f)
+                    {
+                        m.PredictionsMissed++;
+                        m.Notes.Add($"prediction off at {d} by {off}");
+                    }
+                }
                 if (driving)
                 {
                     m.Watching++;
@@ -178,13 +193,13 @@ public sealed partial class StartEarlyTests
         m.Digest = run.Recorded;
         (m.CutNotes, m.Tuning) = (dr.CutNotes, run.Drawing.Director.Tuning);
         m.Budget = m.Tuning.PlannerBudget;
+        (m.RanOn, m.TurnedBack) = (dr.RanOn, dr.TurnedBack);
         // The pump stops at the first unit that reaches the budget, so a tick may pass it by part of a unit (at most 457, a tenth): over it by more
         // is the hurried repair's, run unbudgeted.
         m.OverBudget = dr.PlanningTicks.Count(x => x.Work > m.Budget * 1.1);
         (m.FirstLate, m.Capped) = (dr.FirstLate, dr.Capped);
-        var phases = string.Join(", ", dr.Slowest.Phases.Select((x, i) => CameraProfile.Names[i] + " " + x.ToString("F1", CultureInfo.InvariantCulture)));
-        m.Notes.Add($"slowest driver tick {dr.Slowest.Tick}: {dr.Slowest.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms; {phases}");
-        m.Notes.Add("planning ticks slowest: " + string.Join(", ", dr.PlanningTicks.OrderByDescending(x => x.Ms).Take(8).Select(x => $"{x.Tick} {x.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms {x.Work} pump {x.Pump.ToString("F1", CultureInfo.InvariantCulture)} check {x.Check.ToString("F1", CultureInfo.InvariantCulture)}"))
+        m.Notes.Add($"slowest driver tick {dr.Slowest.Tick}: {dr.Slowest.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms");
+        m.Notes.Add("planning ticks slowest: " + string.Join(", ", dr.PlanningTicks.OrderByDescending(x => x.Ms).Take(8).Select(x => $"{x.Tick} {x.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms {x.Work} work"))
             + $"; {dr.PlanningTicks.Count} ticks, work over 6000 {dr.PlanningTicks.Count(x => x.Work > 6000)}");
         m.Notes.AddRange(dr.Events.Select(e => "event " + e));
         return m;
@@ -220,7 +235,7 @@ public sealed partial class StartEarlyTests
         // Cuts while watching, and ticks over the budget, by fight.
         var expected = new Dictionary<string, (int Cuts, int Over)>
         {
-            ["wolves"] = (2, 2), ["bandits"] = (4, 1), ["rats"] = (0, 0), ["wolves split"] = (3, 0), ["bandits split"] = (3, 1),
+            ["wolves"] = (2, 0), ["bandits"] = (3, 0), ["rats"] = (0, 0), ["wolves split"] = (3, 0), ["bandits split"] = (3, 0),
         };
         foreach (var name in PlannerFightNames)
         {
@@ -235,6 +250,7 @@ public sealed partial class StartEarlyTests
             Assert.True(m.PitchAccel <= t.StopTurnAcceleration * 1.01f, $"{name}: pitch acceleration {m.PitchAccel}°/s²");
             Assert.True(m.AimAccel <= MathF.Max(t.TravelAcceleration, t.Caps.Aim) * 1.01f, $"{name}: aim acceleration {m.AimAccel} u/s²");
             Assert.Equal(0, m.BelowGround);
+            Assert.True(m.Predictions > 0 && m.PredictionsMissed == 0, $"{name}: of {m.Predictions} strikes' predicted poses, {m.PredictionsMissed} off the pose shown (most {m.PredictionOff})");
             var bad = m.CutNotes.Where(n => !n.Contains("the chain's own cut into take 1", StringComparison.Ordinal) && !n.Contains(": cut for ", StringComparison.Ordinal)).ToList();
             Assert.True(bad.Count == 0, $"{name}: cuts not the chain's opening or a repair's: {string.Join("; ", bad)}");
             if (expected.TryGetValue(name, out var e))

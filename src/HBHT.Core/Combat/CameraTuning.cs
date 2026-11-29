@@ -1102,6 +1102,12 @@ public sealed record CameraTuning
     public int PlannerLook { get; init; } = 180;
 
     /// <summary>
+    /// A take held past its move's end runs on while its pose this many drawn ticks ahead passes the scorer's cheap judgement, judged as
+    /// it ends and this often after; else it turns into the opposite move (section 10, "a take that runs long"). 0 runs it on unjudged.
+    /// </summary>
+    public int PlannerRunOnLook { get; init; } = 60;
+
+    /// <summary>
     /// The nearest a stop's shot stands, units: a result and its source at about 28% of the screen's height, where the finder's
     /// <see cref="MinDistance"/> (6) had them at 36% (the user's note 4123, Nov 22: "could be zoomed out a tad").
     /// </summary>

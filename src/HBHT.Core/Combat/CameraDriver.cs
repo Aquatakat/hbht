@@ -111,7 +111,6 @@ public sealed class CameraDriver
     public Shot Step(BattleComposer composer, Battle battle, CappedMotion motion, CameraTuning t, out bool cut)
     {
         cut = false;
-        CameraProfile.Reset();
         var tick0 = CameraProfile.Now;
         var tl = composer.Timeline();
         var now = tl.Now;
@@ -154,10 +153,9 @@ public sealed class CameraDriver
         }
 
         // Check the next strike: where the mover will be as it strikes, along the chain, sees the target, or it's repaired.
-        var tc = CameraProfile.Now;
         priced += Check(tl, composer, motion, field, t, now, budget - priced, ref cut);
-        CameraProfile.Add(CameraProfile.Check, tc);
 
+        RunOn(tl, field, t, now);
         var plan = Plan!;
         var goal = plan.At(now) ?? motion.Current;
         var next = plan.At(now + 1) ?? goal;
@@ -188,19 +186,20 @@ public sealed class CameraDriver
         return goal;
     }
 
-    /// <summary>The slowest tick's wall time and its phases (<see cref="CameraProfile"/>), for measuring only.</summary>
-    public (int Tick, double Ms, double[] Phases) Slowest { get; private set; } = (0, 0, []);
+    /// <summary>The slowest tick's wall time (<see cref="CameraProfile"/>), for measuring only.</summary>
+    public (int Tick, double Ms) Slowest { get; private set; }
 
-    /// <summary>Every tick it spent planning work on: the tick, its wall time and its work, for measuring only.</summary>
-    public List<(int Tick, double Ms, long Work, double Pump, double Check)> PlanningTicks { get; } = [];
+    /// <summary>Every tick it spent planning work on: the tick, its wall time and its counted work, for measuring only: what a tuning
+    /// pass sets <see cref="CameraTuning.PlannerBudget"/> by, with <see cref="CameraChain.Planning.Calibration"/>'s cost of a unit.</summary>
+    public List<(int Tick, double Ms, long Work)> PlanningTicks { get; } = [];
 
     private void Profiled(int now, long since)
     {
         var ms = CameraProfile.Ms(CameraProfile.Now - since);
         if (Work.Planned > 0)
-            PlanningTicks.Add((now, ms, Work.Planned, CameraProfile.Ms(CameraProfile.Ticks[CameraProfile.Path]), CameraProfile.Ms(CameraProfile.Ticks[CameraProfile.Check])));
+            PlanningTicks.Add((now, ms, Work.Planned));
         if (ms > Slowest.Ms)
-            Slowest = (now, ms, [.. CameraProfile.Ticks.Select(CameraProfile.Ms)]);
+            Slowest = (now, ms);
     }
 
     private void Spent(CameraField field, int tests, long priced)
@@ -208,6 +207,62 @@ public sealed class CameraDriver
         Work = (priced, field.Arena.SightTests - tests);
         MostWork = (Math.Max(MostWork.Planned, Work.Planned), Math.Max(MostWork.Sight, Work.Sight));
     }
+
+    /// <summary>Takes held past their move's end (a lull, a turn slow to open, the battle over): run on, and turned back (section 10).</summary>
+    public int RanOn { get; private set; }
+
+    public int TurnedBack { get; private set; }
+
+    /// <summary>
+    /// A take that runs long (section 10): held past its move's end, the move runs on (<see cref="CameraTake.Running"/>) while the pose
+    /// <see cref="CameraTuning.PlannerRunOnLook"/> on still passes the scorer's cheap judgement (the eye, the pitch, the take's subjects in
+    /// frame), judged as it ends and every <see cref="CameraTuning.PlannerRunOnLook"/> after; else it's turned into the opposite move from
+    /// where it is, which the mover's caps ease into. It never stops.
+    /// </summary>
+    private void RunOn(BattleTimeline tl, CameraField field, CameraTuning t, int now)
+    {
+        if (Plan is not { } plan || t.PlannerRunOnLook <= 0)
+            return;
+        var i = Index(plan, now);
+        if (i < 0 || i >= plan.Takes.Count)
+            return;
+        var held = plan.Takes[i];
+        var take = held.Take;
+        var past = now - take.End;
+        if (past < 1 || (past - 1) % t.PlannerRunOnLook != 0 || i + 1 < plan.Transitions.Count && plan.Transitions[i + 1].Leave <= now)
+            return;
+        if (past == 1)
+            RanOn++;
+        var look = now + t.PlannerRunOnLook;
+        var who = i < _takeBeats.Count
+            ? tl.Actions.SelectMany(a => a.Results).Where(r => _takeBeats[i].Contains(r.Beat)).SelectMany(r => (Combatant?[])[r.Target, r.Source]).OfType<Combatant>().Distinct()
+            : [];
+        var subjects = who.Select(c => field.Place(c, look) is { } at ? new CameraSubject(c, at, 1) : null).OfType<CameraSubject>().ToList();
+        var judged = CameraScorer.Judge(take.Running(look), new CameraInstant(look, [], subjects, field.BodiesAt(look)), field.Arena, sight: false);
+        if (judged.Allowed)
+            return;
+        // The opposite move from the pose now, over the take's own length: the turn and the distance's change undone, the aim and the
+        // pitch held.
+        var pose0 = take.Running(now);
+        var span = Math.Max(1, take.End - take.Start);
+        var back = new CameraTake(Opposite(take.Move), pose0, pose0 with { Yaw = pose0.Yaw - take.Turn, Distance = MathF.Max(0.5f, pose0.Distance - (take.To.Distance - take.From.Distance)) },
+            now, now + span, -take.Turn);
+        Plan = plan with { Takes = [.. plan.Takes.Take(i), held with { Take = back }, .. plan.Takes.Skip(i + 1)] };
+        TurnedBack++;
+        Note(string.Create(CultureInfo.InvariantCulture, $"{now}: take {i + 1} ran long, its pose {t.PlannerRunOnLook} ticks on refused ({judged.Refusal}): turned into {back.Move}"));
+    }
+
+    private static TakeMove Opposite(TakeMove m) => m switch
+    {
+        TakeMove.OrbitLeft => TakeMove.OrbitRight,
+        TakeMove.OrbitRight => TakeMove.OrbitLeft,
+        TakeMove.PushInLeft => TakeMove.PullOutRight,
+        TakeMove.PushInRight => TakeMove.PullOutLeft,
+        TakeMove.PullOutLeft => TakeMove.PushInRight,
+        TakeMove.PullOutRight => TakeMove.PushInLeft,
+        TakeMove.TruckLeft => TakeMove.TruckRight,
+        _ => TakeMove.TruckLeft,
+    };
 
     /// <summary>The take index on tick <paramref name="tick"/>: the last whose transition has left, -1 before any.</summary>
     public static int Index(CameraChainPlan plan, int tick)
@@ -252,7 +307,8 @@ public sealed class CameraDriver
     private static Shot Predict(CappedMotion motion, CameraChainPlan plan, int now, int to, CameraTuning t)
     {
         var copy = motion.Copy();
-        for (var k = now; k < to; k++)
+        // Through tick to: Check runs before this tick's step, so the pose shown on the strike's tick is the one after stepping it.
+        for (var k = now; k <= to; k++)
         {
             // The caps the driver sets each tick (Caps), so the copy is the mover's path by construction.
             if (k > now)
@@ -286,7 +342,7 @@ public sealed class CameraDriver
                 _repaired[r.Beat] = 1;
                 Repairs++;
                 Note(string.Create(CultureInfo.InvariantCulture, $"{now}: repair, {r.Target.Sheet.Name} struck at {r.Strike} would go unseen ({why}): planned again from the mover"));
-                priced += Make(tl, composer, motion, field, t, keep: false, "repair", left);
+                priced += Make(tl, composer, motion, field, t, keep: false, "repair", left, r.Beat);
                 if (_pending is not null && r.Strike - now > t.ChainLead)
                     return priced;
             }
@@ -381,12 +437,17 @@ public sealed class CameraDriver
             return known;
         var pose = Predict(motion, plan, now, r.Strike, field.Arena.Tuning);
         Predicted += r.Strike - now;
+        Predictions[r.Strike] = (plan, Cuts, pose);
         return _seen[(r.Beat, r.Strike)] = field.Arena.Sees(pose, new ShotSubject(at, r.Target.Body.ScaledRadius), field.BodiesAt(r.Strike));
     }
 
     private readonly Dictionary<(Beat, int), CameraRefusal?> _seen = [];
     private CameraChainPlan? _seenPlan;
     private int _seenCuts;
+
+    /// <summary>The pose predicted for each strike tick, with the plan and the cut count it was predicted under, for the tests: the mover
+    /// is there at the strike wherever neither changed between.</summary>
+    public Dictionary<int, (CameraChainPlan Plan, int Cuts, Shot Pose)> Predictions { get; } = [];
 
     /// <summary>Mover steps predicted, in all.</summary>
     public long Predicted { get; private set; }
@@ -412,13 +473,11 @@ public sealed class CameraDriver
     /// (<see cref="Advance"/>); meanwhile the camera rides the plan it has, or keeps the aim's pose. Moments the same as those planned last
     /// aren't planned again. Returns the work spent.
     /// </summary>
-    private long Make(BattleTimeline tl, BattleComposer composer, CappedMotion motion, CameraField field, CameraTuning t, bool keep, string why, long left)
+    private long Make(BattleTimeline tl, BattleComposer composer, CappedMotion motion, CameraField field, CameraTuning t, bool keep, string why, long left, Beat? through = null)
     {
         var now = tl.Now;
         (_version, _complete) = (tl.Version, tl.Complete);
-        var tm = CameraProfile.Now;
         var moments = CameraMoments.Of(tl, composer.BodyAt, t, _battle!.Combatants);
-        CameraProfile.Add(CameraProfile.Moments, tm);
         var k = keep && Plan is { } old ? Index(old, now) + 1 : 0;
         IReadOnlyList<CameraMoment> rest = moments;
         string? dropped = null;
@@ -436,8 +495,13 @@ public sealed class CameraDriver
             else
                 k = 0;
         }
-        var first = Plan is null;
+        // Any plan from the mover, keeping no takes (a sequence's first, a repair's, a replan that dropped its takes), plans the first
+        // plan's horizon and extends behind it, so it's in place in a few ticks; the plan there was is ridden meanwhile.
+        var first = k == 0;
         var horizon = first && t.PlannerFirstHorizon > 0 ? t.PlannerFirstHorizon : t.PlannerHorizon;
+        // A repair plans at least through the moment of the strike it's for, so it can't trade that strike for a cut into an earlier one.
+        if (through is { } beat && horizon > 0)
+            horizon = Math.Max(horizon, rest.ToList().FindIndex(m => m.Strikes.Any(s => s.Beat == beat)) + 1);
         var beyond = horizon > 0 && rest.Count > horizon;
         if (beyond)
             rest = [.. rest.Take(horizon)];
@@ -474,7 +538,7 @@ public sealed class CameraDriver
             return 0;
         long spent = 0;
         if (p.Planning is { } pl && !pl.Done)
-            { var tq = CameraProfile.Now; spent = pl.Pump(t.PlannerBudget > 0 ? Math.Max(1, left) : long.MaxValue); CameraProfile.Add(CameraProfile.Path, tq); }
+            spent = pl.Pump(t.PlannerBudget > 0 ? Math.Max(1, left) : long.MaxValue);
         if (p.Planning is { Done: false })
             return spent;
         _pending = null;
