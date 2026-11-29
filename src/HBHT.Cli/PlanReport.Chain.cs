@@ -37,6 +37,9 @@ internal static partial class PlanReport
 
         // Over the segment.
         private readonly SideStats _tapePresent = new(), _tapeChain = new();
+
+        /// <summary>The chain's drivers seen (one a battle), whose first plans' lateness the summary gives under CameraTuning.Planner 1.</summary>
+        private readonly HashSet<CameraDriver> _drivers = [];
         private readonly List<int> _takesPerSeq = [], _momentsPerTake = [];
         private readonly Dictionary<TakeMove, int> _moves = [];
         private readonly Dictionary<int, int> _chainPitches = [];
@@ -169,7 +172,7 @@ internal static partial class PlanReport
                     ["target"] = Who(r.Target),
                     ["kind"] = r.Kind.ToString(),
                 });
-                _strikeLines.Add($"    strike {T(tl.Now, offset)} {source} → {Name(r.Target)}: present {Brief(present)} {Seen(pSeen)}; chain {Brief(chain)} {Seen(cSeen)}");
+                _strikeLines.Add($"    strike {T(tl.Now, offset)} {source} → {Name(r.Target)}: present {Pic(present, at)} {Seen(pSeen)}; chain {Pic(chain, at)} {Seen(cSeen)}");
                 if (cSeen is { } why)
                     _corners.Add($"{segment} {T(tl.Now, offset)}: the chain's pose {Brief(chain)} doesn't see {Name(r.Target)} ({why}) at {source}'s strike");
             }
@@ -217,6 +220,8 @@ internal static partial class PlanReport
             }
             _tapePresent.Add(_seqPresent);
             _tapeChain.Add(_seqChain);
+            if (drawing is not null)
+                _drivers.Add(drawing.Director.Driver);
             if (ChainJson is not null && _jsonSamples is not null)
                 ChainJson.Add(SequenceJson(_chainPlan));
             if (!_shown)
@@ -287,6 +292,10 @@ internal static partial class PlanReport
 
         private static string Brief(Shot? s) => s is not { } p ? "none" : string.Create(CultureInfo.InvariantCulture,
             $"[yaw {Shot.Wrap(p.Yaw) * 180 / MathF.PI:F0}° pitch {p.Pitch * 180 / MathF.PI:F0}° d {p.Distance:F1}]");
+
+        /// <summary>A pose at a strike: its yaw, pitch and distance, its aim, and the eye's distance to the target.</summary>
+        private static string Pic(Shot? s, System.Numerics.Vector3 at) => s is not { } p ? "none" : string.Create(CultureInfo.InvariantCulture,
+            $"[yaw {Shot.Wrap(p.Yaw) * 180 / MathF.PI:F0}° pitch {p.Pitch * 180 / MathF.PI:F0}° d {p.Distance:F1} aim ({p.Aim.X:F1}, {p.Aim.Y:F1}, {p.Aim.Z:F1}) aim to target {System.Numerics.Vector3.Distance(p.Aim, at):F1} eye to target {System.Numerics.Vector3.Distance(p.Eye, at):F1}]");
 
         private static string Seen(CameraRefusal? why) => why is null ? "sees it" : $"doesn't see it ({why})";
 
@@ -404,6 +413,10 @@ internal static partial class PlanReport
                 return;
             sb.AppendLine($"  present camera, while watching: {_tapePresent.Row(false)}");
             sb.AppendLine($"  chain:                          {_tapeChain.Row(true)}");
+            var late = _drivers.SelectMany(d => d.FirstLate).Order().ToList();
+            if (late.Count > 0)
+                sb.AppendLine($"  driven camera: first plans late {string.Join(" ", late)} (median {late[late.Count / 2]}); its cuts: "
+                    + string.Join(" | ", _drivers.SelectMany(d => d.CutNotes)));
             sb.AppendLine(CultureInfo.InvariantCulture, $"  chain plans {_plans} ({_replansDiffering} replanned on completing and differing); takes a sequence: {Dist(_takesPerSeq)}; moments a take: {Dist(_momentsPerTake)}");
             sb.AppendLine("  moves: " + string.Join(", ", _moves.OrderByDescending(k => k.Value).Select(k => $"{k.Key} {k.Value}")));
             sb.AppendLine("  start pitches: " + string.Join(", ", _chainPitches.OrderBy(k => k.Key).Select(k => $"{k.Key}° {k.Value}")));

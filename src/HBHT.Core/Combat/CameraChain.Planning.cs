@@ -204,6 +204,23 @@ public static partial class CameraChain
             }
         }
 
+        /// <summary>
+        /// The cheapest candidate it made, in cost order, whose pose as it runs at <paramref name="tick"/> sees <paramref name="subject"/>,
+        /// judged with sight one by one up to <paramref name="most"/> (a repair's cut lands only on a pose verified to see its strike).
+        /// </summary>
+        public (CameraTake? Take, int Tried) Seeing(ShotSubject subject, int tick, int most)
+        {
+            var tried = 0;
+            foreach (var c in _groups.SelectMany(g => g.All).Where(c => !c.Dead).OrderBy(c => c.Cost))
+            {
+                if (tried++ >= most)
+                    break;
+                if (_field.Arena.Sees(c.Take.Running(tick), subject, _field.BodiesAt(tick)) is null)
+                    return (c.Take, tried);
+            }
+            return (null, tried);
+        }
+
         /// <summary>No more candidates judged: the path is found among those it has, at once (a repair due within the lead).</summary>
         public void Hurry() => Capped = true;
 

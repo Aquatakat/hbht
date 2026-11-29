@@ -140,7 +140,14 @@ public sealed class CameraDriver
             cut = true;
             Cuts++;
             var tr = plan.Transitions.First(x => x.Cut && x.Leave == now);
-            CutNotes.Add($"{now}: the chain's own cut into take {Index(plan, now) + 1}, needing {tr.Need} ticks of {tr.There} (turn {tr.Turn:F0}°, travel {tr.Travel:F1}, pitch {tr.PitchChange:F0}°), {now - _begin} ticks into the sequence, its plan made {plan.Now - _begin} ticks in");
+            // What hid the take's first strike from the start pose.
+            var hid = "";
+            var into = Index(plan, now);
+            if (into >= 0 && plan.Start is { } start && _takeBeats.Count > into
+                && tl.Actions.SelectMany(a => a.Results).Where(x => _takeBeats[into].Contains(x.Beat)).OrderBy(x => x.Strike).FirstOrDefault() is { } first
+                && (first.TargetAt ?? field.Place(first.Target, first.Strike)) is { } fat)
+                hid = $", {first.Target.Sheet.Name} struck at {first.Strike} from the start pose {field.Arena.Sees(start, new ShotSubject(fat, first.Target.Body.ScaledRadius), field.BodiesAt(first.Strike))?.ToString() ?? "seen"}";
+            CutNotes.Add($"{now}: the chain's own cut into take {Index(plan, now) + 1}, needing {tr.Need} ticks of {tr.There} (turn {tr.Turn:F0}°, travel {tr.Travel:F1}, pitch {tr.PitchChange:F0}°), {now - _begin} ticks into the sequence, its plan made {plan.Now - _begin} ticks in{hid}");
         }
         else if (!cut)
             motion.Step(goal, Speeds(goal, next));
@@ -271,12 +278,32 @@ public sealed class CameraDriver
             var plan = Plan!;
             var own = SeenOn(plan, r, field);
             var i = Index(plan, r.Strike);
-            var to = i >= 0 ? plan.Takes[i].Take.Running(now) : plan.At(now) ?? motion.Current;
+            // The cut lands on a pose verified to see the strike: the take holding it if it does, else the cheapest candidate the repair
+            // made that does, judged with sight in cost order.
+            var subject = new ShotSubject((r.TargetAt ?? field.Place(r.Target, r.Strike))!.Value, r.Target.Body.ScaledRadius);
+            var holding = i >= 0 ? plan.Takes[i].Take : null;
+            var verified = "the take holding it";
+            if (holding is null || field.Arena.Sees(holding.Running(r.Strike), subject, field.BodiesAt(r.Strike)) is not null)
+            {
+                var (seeing, tried) = _lastPlanning?.Seeing(subject, r.Strike, t.PlannerCutTries) ?? (null, 0);
+                verified = seeing is null ? $"none of {tried} candidates sees it" : $"candidate {tried} in cost order";
+                if (seeing is not null)
+                {
+                    var k = Math.Max(i, 0);
+                    if (k < plan.Takes.Count)
+                    {
+                        plan = plan with { Takes = [.. plan.Takes.Take(k), plan.Takes[k] with { Take = seeing }, .. plan.Takes.Skip(k + 1)] };
+                        (i, holding) = (k, seeing);
+                    }
+                }
+            }
+            var to = holding?.Running(now) ?? plan.At(now) ?? motion.Current;
             motion.Cut(to);
+            Plan = plan;
             cut = true;
             Cuts++;
             var still = Unseen(r, motion, field, now);
-            CutNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: cut for {r.Target.Sheet.Name} struck at {r.Strike}, unseen ({why}) after planning again, at the chain's own pose {(own is null ? "seen" : $"unseen ({own})")}; {(still is null ? "seen from the cut" : $"still unseen from the cut ({still})")}"));
+            CutNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: cut for {r.Target.Sheet.Name} struck at {r.Strike}, unseen ({why}) after planning again, at the chain's own pose {(own is null ? "seen" : $"unseen ({own})")}; cut to {verified}; {(still is null ? "seen from the cut" : $"still unseen from the cut ({still})")}"));
             Events.Add(CutNotes[^1]);
             // Everything after is planned from the cut, riding the take cut to.
             if (i >= 0)
@@ -329,6 +356,7 @@ public sealed class CameraDriver
         string? Dropped, int Began, int Tests, long Wall, string Signature, bool Beyond);
 
     private Pending? _pending;
+    private CameraChain.Planning? _lastPlanning;
     private string _signature = "";
 
     /// <summary>Plans whose work reached <see cref="CameraTuning.PlannerMostWork"/>.</summary>
@@ -410,6 +438,7 @@ public sealed class CameraDriver
         if (p.Planning is { Done: false })
             return spent;
         _pending = null;
+        _lastPlanning = p.Planning ?? _lastPlanning;
         _beyond = p.Beyond;
         _signature = p.Signature;
         CameraChainPlan? plan;

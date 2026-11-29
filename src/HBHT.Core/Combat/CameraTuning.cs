@@ -1083,6 +1083,9 @@ public sealed record CameraTuning
     /// </summary>
     public int PlannerPathRepairs { get; init; } = 8;
 
+    /// <summary>The most candidates a repair's cut judges with sight, cheapest first, for one that sees its strike; outside the budget.</summary>
+    public int PlannerCutTries { get; init; } = 200;
+
     /// <summary>
     /// How many moments past the takes held fixed the driver plans at once (section 10, "A work budget"), the rest planned as the takes
     /// are used up. 0: every moment.
