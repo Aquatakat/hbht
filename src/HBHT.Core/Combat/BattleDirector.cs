@@ -369,6 +369,8 @@ public sealed class BattleDirector
         }
         Camera.DriftSees ??= shot => Camera.Finder is null
             || (Camera.Stopped && _stop is { } stop ? ShotJudge.Serves(shot, stop.Bodies, Seen) && ShotJudge.Serves(shot, stop.Bodies, Centred) : DriftKeeps(shot, _extra) && DriftKeeps(shot, _walkers));
+        // Under the planner, a turn opens on the scorer's opening shot (docs/battle-camera-design.md, section 11), chosen by the driver.
+        Camera.Opener = t.Planner == 0 ? null : (who, last) => Driver.Opening(who, _scene.Heading(who), last, composer, _battle, t);
         Camera.Step(_scene, facts.Original, null);
         // A result cut to (a volley's hit, a spell landing on an ally among them) is held in its shot a whole outcome hold from the cut.
         if (Camera.HitCut && composer.Live is null && Camera.Motion is { } hit)

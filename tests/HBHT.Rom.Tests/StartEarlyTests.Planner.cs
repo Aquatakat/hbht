@@ -12,7 +12,7 @@ namespace HBHT.Rom.Tests;
 public sealed partial class StartEarlyTests
 {
     /// <summary>What the driven camera is measured by over one battle.</summary>
-    private sealed class PlannerMeasure
+    private sealed partial class PlannerMeasure
     {
         public int Watching, Struck, Seen, RestLongest, CutsWatching, PresentCutsWatching, BelowGround, Openings, OpeningsCut, OpeningsKept, OpeningsOther;
         public float YawRate, PitchRate, YawAccel, PitchAccel, AimAccel;
@@ -29,7 +29,32 @@ public sealed partial class StartEarlyTests
         public int OverBudget, Budget, RanOn, TurnedBack, Predictions, PredictionsMissed;
         public float PredictionOff;
         public CameraTuning Tuning = new();
+        public readonly List<OpeningMeasure> Opened = [];
+        public string OpeningCost = "";
+        public long OpeningMostWork;
 
+        /// <summary>The turns at openings in bins: under 30°, 30° to 60°, 60° to 90°, 90° or more; of those cut.</summary>
+        public string Turns() => string.Create(CultureInfo.InvariantCulture,
+            $"openings {Opened.Count} ({Opened.Count(o => o.Chained)} straight from another's turn), cut {Opened.Count(o => o.Cut)}: turned <30° {Opened.Count(o => o.Cut && o.Turn < 30)}, 30–60° {Opened.Count(o => o.Cut && o.Turn is >= 30 and < 60)}, 60–90° {Opened.Count(o => o.Cut && o.Turn is >= 60 and < 90)}, ≥90° {Opened.Count(o => o.Cut && o.Turn >= 90)}; "
+            + $"character unseen {Opened.Count(o => !o.Seen)}; nearest within reach {Opened.Count(o => o.NearestWithin)}, unframed {Opened.Count(o => o.NearestWithin && !o.NearestFramed)}, a farther one framed in its place {Opened.Count(o => o.FartherOnly)}; "
+            + $"a second on, standing: turned ≥10° {Opened.Count(o => o.After >= 10 && o.Moved < 0.1f)} of {Opened.Count(o => o.After is not null && o.Moved < 0.1f)}");
+    }
+
+    private sealed class OpeningMeasure
+    {
+        public int Tick, Framed;
+        public string Who = "";
+        public bool Cut, Chained, Seen, NearestWithin, NearestFramed, FartherOnly;
+        public float Turn, OffMiddle, Yaw, Moved;
+        public float? After;
+        public Vector3 At;
+
+        public override string ToString() => string.Create(CultureInfo.InvariantCulture,
+            $"opened {Tick} {Who}{(Chained ? " from another's turn" : "")}: {(Cut ? "cut" : "not cut")} {Turn:F0}°, {(Seen ? "seen" : "UNSEEN")} {OffMiddle:F2} off middle, enemies framed {Framed}{(NearestWithin ? NearestFramed ? ", nearest framed" : ", NEAREST UNFRAMED" : "")}{(FartherOnly ? ", a farther framed" : "")}; a second on turned {After:F0}°, moved {Moved:F1}");
+    }
+
+    private sealed partial class PlannerMeasure
+    {
         public override string ToString() => string.Create(CultureInfo.InvariantCulture,
             $"watching {Watching} ticks; struck {Struck}, seen {Seen}, unseen {string.Join(", ", Unseen.Select(k => $"{k.Key} {k.Value}"))}; "
             + $"longest rest {RestLongest}; cuts watching {CutsWatching} (present camera's {PresentCutsWatching}); yaw rate {YawRate:F1}°/s, pitch rate {PitchRate:F1}°/s, yaw accel {YawAccel:F0}°/s², "
@@ -62,6 +87,7 @@ public sealed partial class StartEarlyTests
         (float Yaw, float Pitch, Vector3 Aim)? speed = null;
         var (run0, wasDriving, wasLive) = (0, false, false);
         Shot? beforeOpen = null;
+        DrawnAction? liveWas = null;
         var kindWas = "";
         // HBHT_PLANNER_PROBE=name:tick,tick… notes the pose, the plan's start and the coming results at those drawn ticks.
         var probe = (Environment.GetEnvironmentVariable("HBHT_PLANNER_PROBE") ?? "").Split(';').Where(p => p.StartsWith(name + ":", StringComparison.Ordinal))
@@ -78,6 +104,42 @@ public sealed partial class StartEarlyTests
                 var shot = motion.Current;
                 var driving = director.Driver.Active;
                 var live = composer.Live is not null;
+                // Every turn opening, a turn straight into another's among them: the turn shown, the character seen, the nearest enemy
+                // within PlannerOpenFall framed, a farther one framed where the nearest isn't; and a second on, how far the view has turned.
+                var liveNow = composer.Live;
+                if (liveNow is { Current: { } opener } && (!wasLive || !ReferenceEquals(liveNow, liveWas)) && beforeOpen is { } b0)
+                {
+                    arena ??= new CameraArena(r.Battle.World, CameraScene.FieldOf(r.Battle), director.Tuning);
+                    var of = new CameraField(arena, composer.BodyAt, r.Battle.Combatants);
+                    var bodies = of.BodiesAt(d);
+                    var drawnNow = Shot.Of(f.Camera.Position, f.Camera.Aim, shot.Yaw);
+                    var turned = MathF.Abs(Shot.Wrap(shot.Yaw - b0.Yaw)) * 180 / MathF.PI;
+                    var o = new OpeningMeasure { Tick = d, Who = opener.Sheet.Name, Cut = cut, Chained = wasLive, Turn = turned };
+                    if (bodies.FirstOrDefault(x => x.Body == opener) is { Body: not null } me)
+                    {
+                        o.Seen = arena.Sees(drawnNow, me.Sphere, bodies) is null;
+                        o.OffMiddle = ShotFraming.OnScreen(drawnNow, me.At, arena.Lens) is var (x, y, _) ? MathF.Max(MathF.Abs(x), MathF.Abs(y)) : 0;
+                        var enemies = bodies.Where(x => x.Body.Hostile && !x.Body.Sheet.IsDead && !x.Body.Freed)
+                            .OrderBy(x => Vector2.Distance(new(x.At.X, x.At.Z), new(me.At.X, me.At.Z))).ToList();
+                        if (enemies.Count > 0 && Vector2.Distance(new(enemies[0].At.X, enemies[0].At.Z), new(me.At.X, me.At.Z)) < director.Tuning.PlannerOpenFall)
+                        {
+                            o.NearestWithin = true;
+                            o.NearestFramed = arena.Framed(drawnNow, enemies[0].Sphere);
+                            o.FartherOnly = !o.NearestFramed && enemies.Skip(1).Any(x => arena.Framed(drawnNow, x.Sphere));
+                        }
+                        o.Framed = enemies.Count(x => arena.Framed(drawnNow, x.Sphere));
+                        o.At = me.At;
+                    }
+                    o.Yaw = shot.Yaw;
+                    m.Opened.Add(o);
+                }
+                foreach (var o in m.Opened.Where(o => o.After is null && d == o.Tick + 60))
+                {
+                    o.After = MathF.Abs(Shot.Wrap(shot.Yaw - o.Yaw)) * 180 / MathF.PI;
+                    o.Moved = r.Battle.Combatants.FirstOrDefault(c => c.Sheet.Name == o.Who) is { } w && composer.BodyAt(w, d) is { } wAt
+                        ? Vector2.Distance(new(wAt.X, wAt.Z), new(o.At.X, o.At.Z)) : 0;
+                }
+                liveWas = liveNow;
                 if (live && !wasLive && beforeOpen is { } b)
                 {
                     m.Openings++;
@@ -202,6 +264,10 @@ public sealed partial class StartEarlyTests
         m.Notes.Add("planning ticks slowest: " + string.Join(", ", dr.PlanningTicks.OrderByDescending(x => x.Ms).Take(8).Select(x => $"{x.Tick} {x.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms {x.Work} work"))
             + $"; {dr.PlanningTicks.Count} ticks, work over 6000 {dr.PlanningTicks.Count(x => x.Work > 6000)}");
         m.Notes.AddRange(dr.Events.Select(e => "event " + e));
+        var chosen = dr.Openings.Where(o => o.Choice is not null).ToList();
+        m.OpeningMostWork = chosen.Count == 0 ? 0 : chosen.Max(o => o.Choice!.Work);
+        m.OpeningCost = chosen.Count == 0 ? $"opening shots chosen 0 of {dr.Openings.Count}" : string.Create(CultureInfo.InvariantCulture,
+            $"opening shots chosen {chosen.Count} of {dr.Openings.Count}: work median {chosen.Select(o => o.Choice!.Work).Order().ElementAt(chosen.Count / 2)}, most {m.OpeningMostWork}; sight tests most {chosen.Max(o => o.Choice!.SightTests)}; wall ms median {chosen.Select(o => o.Ms).Order().ElementAt(chosen.Count / 2):F1}, most {chosen.Max(o => o.Ms):F1}");
         return m;
 
         static bool Near(Shot a, Shot b) => Vector3.Distance(a.Aim, b.Aim) <= 8 && MathF.Abs(Shot.Wrap(a.Yaw - b.Yaw)) <= 30 * MathF.PI / 180;
@@ -217,8 +283,9 @@ public sealed partial class StartEarlyTests
         {
             var m = PlannerFight(name);
             output?.WriteLine($"{name}: {m}");
+            output?.WriteLine($"{name}: {m.Turns()}; {m.OpeningCost}");
             if (file is { Length: > 0 })
-                File.AppendAllLines(file, [$"{name}: {m}", .. m.OpeningNotes.Select(n => "  " + n), .. m.Notes.Select(n => "  " + n)]);
+                File.AppendAllLines(file, [$"{name}: {m}", $"{name}: {m.Turns()}; {m.OpeningCost}", .. m.Opened.Select(o => "  " + o), .. m.OpeningNotes.Select(n => "  " + n), .. m.Notes.Select(n => "  " + n)]);
         }
         if (file is { Length: > 0 })
             File.AppendAllLines(file, [.. CameraChain.Planning.Calibration.Select(x => $"calibration {x.Key}: {x.Value.Ms:F0} ms, {x.Value.Work} work")]);

@@ -174,6 +174,12 @@ public sealed class EnhancedCamera
     public TurnOpening? Opened { get; private set; }
 
     /// <summary>
+    /// Under <see cref="CameraTuning.Planner"/>, the turn's opening shot (docs/battle-camera-design.md, section 11): given the character
+    /// and the pose shown, the pose a turn's first opening cuts to in place of its own; null keeps its own. Set by the director.
+    /// </summary>
+    public Func<Combatant, Shot, Shot?>? Opener { get; set; }
+
+    /// <summary>
     /// Whether a turn of the player's opens this tick, begun or come back to from a menu or an aim: the one tick of it that may cut.
     /// </summary>
     public bool Entering { get; private set; }
@@ -650,6 +656,13 @@ public sealed class EnhancedCamera
             var opening = _openFresh;
             if (!Holding)
                 _openFresh = false;
+            // Under the planner, a turn's first opening cuts to the scorer's opening shot (CameraOpening), chosen from the view shown.
+            if (opening && !Holding && Opener is { } opener && scene.Current is { } opensFor && opener(opensFor, shownAt.Current) is { } chosen)
+            {
+                goal = chosen;
+                _cutNow = Vector3.Distance(chosen.Aim, shownAt.Current.Aim) > 1e-3f || MathF.Abs(Shot.Wrap(chosen.Yaw - shownAt.Current.Yaw)) > 1e-3f
+                    || MathF.Abs(chosen.Pitch - shownAt.Current.Pitch) > 1e-3f || MathF.Abs(chosen.Distance - shownAt.Current.Distance) > 1e-3f;
+            }
             var freshShot = goal;
             if (!opening && MathF.Abs(Shot.Wrap(goal.Yaw - headed.Yaw)) <= Rad(t.EnterKeepTurn)
                 && Vector3.Distance(goal.Aim, headed.Aim) <= t.EnterKeepAim
@@ -1389,6 +1402,9 @@ public sealed class EnhancedCamera
         _introTotal = Math.Max(_introTotal, left);
         var k = _introTotal <= 0 ? 0 : (float)left / _introTotal;
         var shot = TurnShot(current, originalShot);
+        // Under the planner, the push in is along the opening shot the turn will open on (Opener).
+        if (Opener is { } opener && opener(current, _motion?.Current ?? shot) is { } chosen)
+            shot = chosen;
         Kind = "the turn to come, pushing in";
         return shot with { Distance = shot.Distance * (1 + Tuning.IntroPush * k * k) };
     }

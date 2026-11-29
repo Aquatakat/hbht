@@ -122,6 +122,7 @@ public sealed class CameraDriver
         {
             (Active, _begin, Plan, _pending, _signature) = (true, now, null, null, "");
             _repaired.Clear();
+            _opening = null;
         }
         Caps(motion, t);
 
@@ -632,6 +633,32 @@ public sealed class CameraDriver
         var turn = MathF.Max(MathF.Abs(yaw), MathF.Abs(pitch)) / MathF.Max(caps.Turn * Deg, 1e-3f);
         var aim = motion.AimSpeed.Length() / MathF.Max(caps.Aim, 1e-3f);
         return (motion.Rest, (int)MathF.Ceiling(MathF.Max(turn, aim) * 60));
+    }
+
+    private (Combatant Who, CameraOpeningChoice? Choice)? _opening;
+
+    /// <summary>Every opening shot chosen: the drawn tick, whose, the choice (null: none sees them), and its wall time, for the tests and the log.</summary>
+    public List<(int Tick, Combatant Who, CameraOpeningChoice? Choice, double Ms)> Openings { get; } = [];
+
+    /// <summary>
+    /// The opening shot of <paramref name="who"/>'s turn (section 11, <see cref="CameraOpening"/>), from the view last had,
+    /// <paramref name="last"/>; chosen once a turn, on the tick it's first asked for, and kept till another's turn or a sequence of
+    /// watching. Null where no candidate sees them, which leaves the present camera's own.
+    /// </summary>
+    public Shot? Opening(Combatant who, Vector2 heading, Shot last, BattleComposer composer, Battle battle, CameraTuning t)
+    {
+        if (_opening is { } o && o.Who == who)
+            return o.Choice?.Pose;
+        var at = CameraProfile.Now;
+        var field = Field(battle, composer, t);
+        var tick = composer.Timeline().Now;
+        var choice = CameraOpening.Choose(who, heading, last, tick, field);
+        _opening = (who, choice);
+        Openings.Add((tick, who, choice, CameraProfile.Ms(CameraProfile.Now - at)));
+        Note(choice is { } c
+            ? FormattableString.Invariant($"{tick}: {who.Sheet.Name}'s turn opens, turned {Shot.Wrap(c.Pose.Yaw - last.Yaw) / Deg:F0}°, cost {c.Judgement.Cost:F0}, work {c.Work} ({c.Candidates} poses, {c.Judged} judged)")
+            : FormattableString.Invariant($"{tick}: {who.Sheet.Name}'s turn opens, no opening shot sees them"));
+        return choice?.Pose;
     }
 
     private CameraField Field(Battle battle, BattleComposer composer, CameraTuning t)

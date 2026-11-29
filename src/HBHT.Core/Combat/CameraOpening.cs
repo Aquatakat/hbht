@@ -1,0 +1,147 @@
+using System.Numerics;
+using HBHT.Core.Cameras;
+
+namespace HBHT.Core.Combat;
+
+/// <summary>An opening shot chosen (<see cref="CameraOpening.Choose"/>): the pose, its judgement, and the work spent choosing it.</summary>
+/// <param name="Candidates">Poses made.</param>
+/// <param name="Judged">Poses judged with sight.</param>
+/// <param name="SightTests">Sight tests spent.</param>
+/// <param name="Work">The work counted as the driver counts it (<see cref="CameraTuning.PlannerCheapWork"/>, <see cref="CameraTuning.PlannerSightWork"/>).</param>
+public sealed record CameraOpeningChoice(Shot Pose, CameraJudgement Judgement, int Candidates, int Judged, int SightTests, long Work,
+    Combatant? Nearest);
+
+/// <summary>
+/// The opening shot of a party member's turn (docs/battle-camera-design.md, section 11), under <see cref="CameraTuning.Planner"/>:
+/// candidates round the character, judged by the one scorer (<see cref="CameraScorer.Judge"/>) with the character as the one target, so
+/// it must see them; each enemy a subject by its nearness (<see cref="CameraTuning.PlannerOpenFall"/>), a reserve like any other; and
+/// the opening's own terms: from behind the character more than in front (<see cref="Front"/>), and near the view the player last had
+/// (<see cref="Turned"/>, <see cref="Side"/>). A cut is free of the mover, so the whole circle is open.
+/// </summary>
+public static class CameraOpening
+{
+    private const float Deg = MathF.PI / 180;
+
+    // The opening's own terms, by name.
+    public const string Front = "front", Turned = "turned", Side = "side";
+
+    /// <summary>
+    /// The opening pose for <paramref name="who"/> facing <paramref name="heading"/> at drawn tick <paramref name="tick"/>, from the view
+    /// last had, <paramref name="last"/>; null where no candidate sees them.
+    /// </summary>
+    public static CameraOpeningChoice? Choose(Combatant who, Vector2 heading, Shot last, int tick, CameraField field)
+    {
+        var t = field.Arena.Tuning;
+        var tests = field.Arena.SightTests;
+        var bodies = field.BodiesAt(tick);
+        if (bodies.FirstOrDefault(b => b.Body == who) is not { Body: not null } me)
+            return null;
+
+        // Each enemy on the field by its nearness: 1 for the nearest, nothing at PlannerOpenFall from the character.
+        var enemies = bodies.Where(b => b.Body.Hostile && !b.Body.Sheet.IsDead && !b.Body.Freed)
+            .Select(b => (b, Far: Flat(b.At - me.At))).Where(e => e.Far < t.PlannerOpenFall).OrderBy(e => e.Far).ToList();
+        var subjects = new List<CameraSubject> { new(who, me.At, 1) };
+        Combatant? nearest = null;
+        if (enemies.Count > 0)
+        {
+            var near = enemies[0].Far;
+            nearest = enemies[0].b.Body;
+            foreach (var (b, far) in enemies)
+            {
+                var w = far <= near ? 1 : Math.Clamp((t.PlannerOpenFall - far) / MathF.Max(1e-3f, t.PlannerOpenFall - near), 0, 1);
+                if (w > 0)
+                    subjects.Add(new(b.Body, b.At, w));
+            }
+        }
+        var instant = new CameraInstant(tick, [new CameraBeat(who, null, 0)], subjects, bodies);
+
+        // Aimed at the subjects' weighted middle, at the nearest distance holding the character and the nearest enemy, and every subject
+        // weighed; and TakeWider times the first.
+        var aim = Vector3.Zero;
+        var weights = 0f;
+        foreach (var s in subjects)
+            (aim, weights) = (aim + s.At * s.Weight, weights + s.Weight);
+        aim /= weights;
+        var lens = field.Arena.Lens;
+        var pair = subjects.Take(2).Select(s => new ShotSubject(s.At, RadiusOf(s.Body, bodies), s.Weight)).ToList();
+        var all = subjects.Select(s => new ShotSubject(s.At, RadiusOf(s.Body, bodies), s.Weight)).ToList();
+        var yaws = new List<float> { last.Yaw };
+        for (var i = 0; i < t.PlannerOpenYaws; i++)
+            yaws.Add(i * MathF.Tau / t.PlannerOpenYaws);
+        var poses = new List<Shot>();
+        foreach (var yaw in yaws)
+        {
+            foreach (var p in t.PlannerOpenPitches)
+            {
+                var pitch = p * Deg;
+                var d = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(pair, aim, yaw, pitch, lens));
+                var dAll = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(all, aim, yaw, pitch, lens));
+                poses.Add(new Shot(aim, yaw, pitch, d));
+                poses.Add(new Shot(aim, yaw, pitch, d * t.TakeWider));
+                if (dAll > d * t.TakeWider * 1.05f)
+                    poses.Add(new Shot(aim, yaw, pitch, dAll));
+            }
+        }
+
+        // Cheap first, with the opening's own terms; then judged with sight cheapest first, till the cheap cost alone passes the best.
+        var side = nearest is null ? 0 : SideOf(me.At, enemies[0].b.At, last.Eye);
+        var cheap = new List<(Shot Pose, CameraJudgement J, float Cost)>();
+        foreach (var pose in poses)
+        {
+            var j = CameraScorer.Judge(pose, instant, field.Arena, sight: false);
+            if (!j.Allowed)
+                continue;
+            var own = Own(pose, heading, last, side, me.At, nearest is null ? null : enemies[0].b.At, t);
+            var judged = j with { Terms = [.. j.Terms, .. own] };
+            cheap.Add((pose, judged, judged.Cost));
+        }
+        cheap.Sort((a, b) => a.Cost.CompareTo(b.Cost));
+        (Shot Pose, CameraJudgement J)? best = null;
+        var judgedCount = 0;
+        foreach (var (pose, cj, cost) in cheap)
+        {
+            if (best is { } bb && cost >= bb.J.Cost)
+                break;
+            judgedCount++;
+            var j = CameraScorer.Judge(pose, instant, field.Arena);
+            if (!j.Allowed)
+                continue;
+            var full = j with { Terms = [.. j.Terms, .. cj.Terms.Where(x => x.Name is Front or Turned or Side)] };
+            if (best is null || full.Cost < best.Value.J.Cost)
+                best = (pose, full);
+        }
+        var sight = field.Arena.SightTests - tests;
+        var work = (long)poses.Count * t.PlannerCheapWork + (long)sight * t.PlannerSightWork;
+        return best is { } won ? new CameraOpeningChoice(won.Pose, won.J, poses.Count, judgedCount, sight, work, nearest) : null;
+    }
+
+    // The opening's own terms for a pose.
+    private static IEnumerable<CameraTerm> Own(Shot pose, Vector2 heading, Shot last, int side, Vector3 me, Vector3? nearest, CameraTuning t)
+    {
+        if (heading.LengthSquared() > 1e-6f)
+        {
+            // The look along the heading is from behind: (1 + cos) / 2 of the angle between the look and the way they face, flipped.
+            var cos = Vector2.Dot(Vector2.Normalize(heading), pose.LookXZ);
+            var front = (1 - cos) / 2 * t.PlannerOpenFront;
+            if (front > 0)
+                yield return new(Front, front);
+        }
+        var turned = MathF.Abs(Shot.Wrap(pose.Yaw - last.Yaw)) / Deg * t.PlannerOpenTurn;
+        if (turned > 0)
+            yield return new(Turned, turned);
+        if (nearest is { } n && side != 0 && SideOf(me, n, pose.Eye) == -side)
+            yield return new(Side, t.PlannerOpenSide);
+    }
+
+    // Which side of the line from a to b across the ground the eye is on: 1, -1, or 0 on it.
+    private static int SideOf(Vector3 a, Vector3 b, Vector3 eye)
+    {
+        var cross = (b.X - a.X) * (eye.Z - a.Z) - (b.Z - a.Z) * (eye.X - a.X);
+        return MathF.Abs(cross) < 1e-4f ? 0 : MathF.Sign(cross);
+    }
+
+    private static float Flat(Vector3 v) => MathF.Sqrt(v.X * v.X + v.Z * v.Z);
+
+    private static float RadiusOf(Combatant c, IReadOnlyList<CameraBody> bodies) =>
+        bodies.FirstOrDefault(b => b.Body == c) is { Body: not null } b ? b.Radius : c.Body.ScaledRadius;
+}

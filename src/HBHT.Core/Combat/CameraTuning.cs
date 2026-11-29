@@ -1108,6 +1108,30 @@ public sealed record CameraTuning
     public int PlannerRunOnLook { get; init; } = 60;
 
     /// <summary>
+    /// The opening shot (docs/battle-camera-design.md, section 11; <see cref="CameraOpening"/>), under <see cref="Planner"/>: the evenly
+    /// spaced yaws round the character its candidates stand at, each at <see cref="PlannerOpenPitches"/>, besides the view last had.
+    /// </summary>
+    public int PlannerOpenYaws { get; init; } = 24;
+
+    /// <summary>The opening shot's candidate pitches, degrees.</summary>
+    public float[] PlannerOpenPitches { get; init; } = [8, 14, 20];
+
+    /// <summary>The distance from the character, units, at which an enemy's weight in the opening shot has fallen to nothing; the nearest's is 1.</summary>
+    public float PlannerOpenFall { get; init; } = 30;
+
+    /// <summary>The opening shot's cost a degree of yaw from the view the player last had, degrees of turn.</summary>
+    public float PlannerOpenTurn { get; init; } = 0.3f;
+
+    /// <summary>The opening shot's cost for looking from the other side of the line from the character to the nearest enemy than the view last had.</summary>
+    public float PlannerOpenSide { get; init; } = 45;
+
+    /// <summary>
+    /// The opening shot's cost for looking at the character's face rather than from behind them, degrees of turn at straight in front,
+    /// falling as (1 + cos) / 2 to nothing straight behind: pushing the stick forward walks into the picture.
+    /// </summary>
+    public float PlannerOpenFront { get; init; } = 30;
+
+    /// <summary>
     /// The nearest a stop's shot stands, units: a result and its source at about 28% of the screen's height, where the finder's
     /// <see cref="MinDistance"/> (6) had them at 36% (the user's note 4123, Nov 22: "could be zoomed out a tad").
     /// </summary>
