@@ -831,11 +831,20 @@ public sealed record CameraTuning
     /// </summary>
     public float WatchMelee { get; init; } = 3.5f;
 
-    /// <summary>An orbit's rate scales with the shot's distance over this, within <see cref="WatchOrbitScale"/>: a close shot turns slower.</summary>
+    /// <summary>
+    /// An orbit's rate scales with the shot's distance over this, within <see cref="WatchOrbitScaleLeast"/> and
+    /// <see cref="WatchOrbitScaleMost"/>: a close shot turns slower.
+    /// </summary>
     public float WatchOrbitAt { get; init; } = 9;
 
-    /// <inheritdoc cref="WatchOrbitAt"/>
-    public (float Least, float Most) WatchOrbitScale { get; init; } = (0.75f, 1.3f);
+    /// <summary>
+    /// The least and the most an orbit's rate is scaled by its shot's distance (<see cref="WatchOrbitAt"/>). Two numbers and not a pair:
+    /// a tape keeps the tuning as JSON, which wrote a pair as nothing, so every replay orbited at no rate where the game orbited.
+    /// </summary>
+    public float WatchOrbitScaleLeast { get; init; } = 0.75f;
+
+    /// <inheritdoc cref="WatchOrbitScaleLeast"/>
+    public float WatchOrbitScaleMost { get; init; } = 1.3f;
 
     /// <summary>
     /// The watch's stops: the ticks before a result strikes by which the camera is to have arrived at the stop featuring it, and how long a

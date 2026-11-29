@@ -210,7 +210,7 @@ public static class CameraTakes
 
     /// <summary>
     /// Every move from each base pose over the span: orbits either way at <see cref="CameraTuning.WatchTurn"/> degrees a second scaled by
-    /// distance (<see cref="CameraTuning.WatchOrbitAt"/>, <see cref="CameraTuning.WatchOrbitScale"/>); pushes in and pulls out at
+    /// distance (<see cref="CameraTuning.WatchOrbitAt"/>, <see cref="CameraTuning.WatchOrbitScaleLeast"/>); pushes in and pulls out at
     /// <see cref="CameraTuning.WatchPushRate"/> of the distance a second, at most <see cref="CameraTuning.WatchPushDeep"/> in all, spread
     /// over the whole take, turning <see cref="CameraTuning.WatchPushTurn"/> a second either way; and with a walk in the span, trucks with
     /// its walker turning <see cref="CameraTuning.WatchPanTurn"/> a second either way. Each turn is capped to
@@ -240,7 +240,7 @@ public static class CameraTakes
         }
         foreach (var p in bases)
         {
-            var scale = Math.Clamp(p.Distance / t.WatchOrbitAt, t.WatchOrbitScale.Least, t.WatchOrbitScale.Most);
+            var scale = Math.Clamp(p.Distance / t.WatchOrbitAt, t.WatchOrbitScaleLeast, t.WatchOrbitScaleMost);
             var orbit = Sweep(t.WatchTurn * scale);
             var turn = Sweep(t.WatchPushTurn);
             var push = MathF.Min(t.WatchPushRate * seconds, t.WatchPushDeep);

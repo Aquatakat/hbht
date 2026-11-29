@@ -214,7 +214,7 @@ A take covers one moment, or two or three consecutive moments when one setup can
 
 | Move | What changes over the take | Rate (today's values, which the user liked) |
 | --- | --- | --- |
-| Orbit, either way | yaw | 3.75° to 6.5° a second, faster from farther back: `WatchTurn` times the distance over `WatchOrbitAt`, within `WatchOrbitScale` |
+| Orbit, either way | yaw | 3.75° to 6.5° a second, faster from farther back: `WatchTurn` times the distance over `WatchOrbitAt`, within `WatchOrbitScaleLeast` and `WatchOrbitScaleMost` |
 | Push in, turning either way | distance down, with a slight turn | 6% of the distance a second, at most 18% in all (`WatchPushRate`, `WatchPushDeep`); 3° a second (`WatchPushTurn`) |
 | Pull out, turning either way | distance up, with a slight turn | the same, reversed |
 | Truck, turning either way, with a walk in the span | the aim moves by the longest walk's own move over the span | the walker's own speed; 2° a second (`WatchPanTurn`) |
