@@ -339,6 +339,10 @@ public sealed class CameraDriver
             var state = _repaired.GetValueOrDefault(r.Beat);
             if (state >= 2)
                 continue;
+            // Only a strike the plan was made for: one past its horizon is planned as the plan is extended, not repaired from a take
+            // running on past its end.
+            if (_beyond && !_takeBeats.Any(b => b.Contains(r.Beat)))
+                continue;
             if (Unseen(r, motion, field, now) is not { } why)
                 continue;
             if (state == 0)
@@ -461,6 +465,9 @@ public sealed class CameraDriver
         string? Dropped, int Began, int Tests, long Wall, string Signature, bool Beyond);
 
     private Pending? _pending;
+
+    /// <summary>Replans behind takes held fixed hurried as the last of them could be left (<see cref="Advance"/>).</summary>
+    public int Hurried { get; private set; }
     private CameraChain.Planning? _lastPlanning;
     private string _signature = "";
 
@@ -544,8 +551,16 @@ public sealed class CameraDriver
         if (_pending is not { } p)
             return 0;
         long spent = 0;
+        // A replan behind takes held fixed is needed by the time the last of them may be left: the camera sets off from it then for
+        // what's next. Finished later, its transitions out are already gone by and the camera is short for the next strike.
+        if (p.Kept > 0 && p.Planning is { Done: false } late && now >= Math.Max(p.Over!.Takes[p.Kept - 1].Ready, p.Over.Transitions[p.Kept - 1].Arrive))
+        {
+            late.Hurry();
+            left = long.MaxValue;
+            Hurried++;
+        }
         if (p.Planning is { } pl && !pl.Done)
-            spent = pl.Pump(t.PlannerBudget > 0 ? Math.Max(1, left) : long.MaxValue);
+            spent = pl.Pump(t.PlannerBudget > 0 && left != long.MaxValue ? Math.Max(1, left) : long.MaxValue);
         if (p.Planning is { Done: false })
             return spent;
         _pending = null;
