@@ -313,9 +313,11 @@ public sealed partial class StartEarlyTests
         // Cuts while watching, and ticks over the budget, by fight.
         var expected = new Dictionary<string, (int Cuts, int Over)>
         {
-            // Moved with the opening shot (slice 6), which changes the pose each sequence begins from: bandits split's three new cuts are repairs
-            // of a Human Bandit hidden by a body, its three ticks over the budget their hurried repairs.
-            ["wolves"] = (1, 0), ["bandits"] = (4, 0), ["rats"] = (0, 0), ["wolves split"] = (1, 0), ["bandits split"] = (4, 3),
+            // Moved with the opening shot (slice 6), which changes the pose each sequence begins from, every one the chain's own cut into a
+            // sequence's first take: wolves 2 to 1 and wolves split's 1, the wolf hidden by a body from the opening pose at commit; bandits 4 to 3
+            // and bandits split 4 to 2 with PlannerOpenTurn 0.6, the opening nearer the view had; bandits split's repairs, a Human Bandit hidden
+            // where the chain's blend saw it but the mover lagging it wouldn't, gone once Finish judges the strikes from the mover predicted.
+            ["wolves"] = (1, 0), ["bandits"] = (3, 0), ["rats"] = (0, 0), ["wolves split"] = (1, 0), ["bandits split"] = (2, 0),
         };
         foreach (var name in PlannerFightNames)
         {
@@ -339,11 +341,12 @@ public sealed partial class StartEarlyTests
                 Assert.True(e.Over == m.OverBudget, $"{name}: {m.OverBudget} ticks over a tenth past the budget {m.Budget}, expected {e.Over}");
             }
             // The opening shot (section 11): the character seen, the nearest enemy within reach framed, and no farther one framed in its
-            // place, but at the openings found (bandits: Sholeh at 2964 kept unseen, 8772 the nearest unframed; rats: Rheda at 12004, 13063 and
-            // 13516); and the view still a second on with the character standing.
+            // place, but at the openings found (rats: Rheda at 12004 and 13516, the nearest rat behind a rise in the ground from every follow
+            // pose, seen only from 24 units back at 30 degrees up, the high shot rule 8 rules out); and the view still a second on with the
+            // character standing.
             var opened = new Dictionary<string, (int Unseen, int Unframed, int Farther, int Turned)>
             {
-                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (1, 1, 1, 6), ["rats"] = (0, 3, 0, 1), ["wolves split"] = (0, 0, 0, 0), ["bandits split"] = (0, 0, 0, 1),
+                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 1), ["rats"] = (0, 2, 0, 1), ["wolves split"] = (0, 0, 0, 0), ["bandits split"] = (0, 0, 0, 1),
             };
             if (opened.TryGetValue(name, out var oe))
             {
