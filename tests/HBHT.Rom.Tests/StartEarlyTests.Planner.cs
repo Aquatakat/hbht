@@ -21,7 +21,8 @@ public sealed partial class StartEarlyTests
         public readonly List<string> OpeningNotes = [];
         public (long Planned, int Sight) MostWork;
         public List<int> FirstLate = [];
-        public int Capped;
+        public int Capped, Hurried;
+        public List<int> HurriedLate = [];
         public double Slowest;
         public int Plans, Replans, Repairs;
         public List<string> Digest = [];
@@ -96,7 +97,7 @@ public sealed partial class StartEarlyTests
             $"watching {Watching} ticks (in the player's turn {StickDriven}); last strike {LastStrike}; struck {Struck}, seen {Seen}, unseen {string.Join(", ", Unseen.Select(k => $"{k.Key} {k.Value}"))}; "
             + $"longest rest {RestLongest}; cuts watching {CutsWatching} (present camera's {PresentCutsWatching}); yaw rate {YawRate:F1}°/s, pitch rate {PitchRate:F1}°/s, yaw accel {YawAccel:F0}°/s², "
             + $"pitch accel {PitchAccel:F0}°/s², aim accel {AimAccel:F1} u/s²; eye below ground {BelowGround}; openings {Openings} (cut {OpeningsCut}, kept {OpeningsKept}, glided {OpeningsOther}); "
-            + $"plans {Plans}, replans {Replans}, repairs {Repairs}; most work a tick {MostWork.Planned} work, {MostWork.Sight} sight tests; slowest tick {Slowest:F1} ms; first plans late {string.Join(" ", FirstLate.Order())}; capped {Capped}; ticks a tenth past the budget {OverBudget}; ran on {RanOn}, turned back {TurnedBack}; predictions checked {Predictions}, off {PredictionsMissed} (most {PredictionOff:F4})");
+            + $"plans {Plans}, replans {Replans}, repairs {Repairs}; most work a tick {MostWork.Planned} work, {MostWork.Sight} sight tests; slowest tick {Slowest:F1} ms; first plans late {string.Join(" ", FirstLate.Order())}; capped {Capped}; hurried {Hurried} (replans late by {string.Join(" ", HurriedLate.Order())}); ticks a tenth past the budget {OverBudget}; ran on {RanOn}, turned back {TurnedBack}; predictions checked {Predictions}, off {PredictionsMissed} (most {PredictionOff:F4})");
     }
 
     private static readonly Dictionary<string, PlannerMeasure> PlannerFights = [];
@@ -377,9 +378,10 @@ public sealed partial class StartEarlyTests
         (m.RanOn, m.TurnedBack, m.JoinedDropped) = (dr.RanOn, dr.TurnedBack, dr.JoinedDropped);
         m.Notes.AddRange(m.ReversalNotes);
         // The pump stops at the first unit that reaches the budget, so a tick may pass it by part of a unit (at most 457, a tenth): over it by more
-        // is the hurried repair's, run unbudgeted.
+        // is a hurried plan's, given up to PlannerHurryMost in the tick it's needed.
         m.OverBudget = dr.PlanningTicks.Count(x => x.Work > m.Budget * 1.1);
         (m.FirstLate, m.Capped) = (dr.FirstLate, dr.Capped);
+        (m.Hurried, m.HurriedLate) = (dr.Hurried, dr.HurriedLate);
         m.Notes.Add($"slowest driver tick {dr.Slowest.Tick}: {dr.Slowest.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms");
         m.Notes.Add("planning ticks slowest: " + string.Join(", ", dr.PlanningTicks.OrderByDescending(x => x.Ms).Take(8).Select(x => $"{x.Tick} {x.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms {x.Work} work"))
             + $"; {dr.PlanningTicks.Count} ticks, work over 6000 {dr.PlanningTicks.Count(x => x.Work > 6000)}");
@@ -448,6 +450,8 @@ public sealed partial class StartEarlyTests
             // 4 to 11 in all, each paying the term.
             // A replan behind kept takes hurried as the last may be left (section 10): bandits split's cuts 3 to 2, reversals 11 to 15
             // (wolves 3 to 5, bandits split 1 to 3), 3 of them on arrival; ChainAgainstInto 40: on arrival 2, wolves 5 to 4, bandits split 3 to 4, and bandits split's tick over the budget (the repair hurried at 7480) gone.
+            // A replan behind kept takes sized to the ticks till it's needed (PlannerReplanHorizon), extensions begun by their expected
+            // work, and a hurried plan held to PlannerHurryMost a tick (section 10): no pin moved; bandits hurried once, 1 tick late.
             ["wolves"] = (1, 0, 4), ["bandits"] = (2, 0, 5), ["rats"] = (0, 0, 1), ["wolves split"] = (1, 0, 1), ["bandits split"] = (2, 0, 4),
         };
         foreach (var name in PlannerFightNames)
@@ -463,6 +467,8 @@ public sealed partial class StartEarlyTests
             Assert.True(m.PitchAccel <= t.StopTurnAcceleration * 1.01f, $"{name}: pitch acceleration {m.PitchAccel}°/s²");
             Assert.True(m.AimAccel <= MathF.Max(t.TravelAcceleration, t.Caps.Aim) * 1.01f, $"{name}: aim acceleration {m.AimAccel} u/s²");
             Assert.Equal(0, m.BelowGround);
+            // Section 10: no tick spends more than PlannerHurryMost planning, a hurried plan's tick among them.
+            Assert.True(m.MostWork.Planned <= t.PlannerHurryMost, $"{name}: most work a tick {m.MostWork.Planned}, past {t.PlannerHurryMost}");
             // Section 4: the driver has the picture only while nobody has the stick, and the battle's last blow is watched under it.
             Assert.True(m.StickDriven == 0, $"{name}: driven {m.StickDriven} ticks of the player's turn, {m.StickNote}");
             Assert.True(m.LastStrike.Driven && m.LastStrike.Seen, $"{name}: the last strike at {m.LastStrike.Tick}, driven {m.LastStrike.Driven}, seen {m.LastStrike.Seen}");

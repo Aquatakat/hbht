@@ -1125,6 +1125,23 @@ public sealed record CameraTuning
     /// </summary>
     public int PlannerHorizon { get; init; } = 4;
 
+    /// <summary>
+    /// The fewest moments a replan behind takes held fixed (or an extension past the horizon) covers. It covers more, up to
+    /// <see cref="PlannerHorizon"/>, only as their expected work (<see cref="PlannerMomentWork"/> a moment, or what plans so far have
+    /// spent a moment) fits in the budget over the ticks till the last kept take may be left; the rest are planned as it's ridden.
+    /// </summary>
+    public int PlannerReplanHorizon { get; init; } = 1;
+
+    /// <summary>The work a moment is expected to cost until the battle's plans have measured it (see <see cref="PlannerReplanHorizon"/>).</summary>
+    public int PlannerMomentWork { get; init; } = 40_000;
+
+    /// <summary>
+    /// The most work any tick spends planning, ever. A plan not done on the tick it's needed (a replan as its last kept take may be left,
+    /// a repair within the lead) is given up to this in that tick and judges no more candidates, finding its path among those it has; one
+    /// still not done goes on at this a tick. The old unbudgeted repair's 17 to 26 thousand is the scale: about 25 ms in a Debug build.
+    /// </summary>
+    public int PlannerHurryMost { get; init; } = 25_000;
+
     /// <summary>The driver's orbit where the timeline holds nothing to show, degrees a second, so the camera is never at rest (rule 4).</summary>
     public float PlannerIdleTurn { get; init; } = 3;
 
