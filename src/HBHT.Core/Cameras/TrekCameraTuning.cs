@@ -173,6 +173,9 @@ namespace HBHT.Core.Cameras;
 /// <param name="SightBound">The most the sight lean moves the yaw's goal, degrees.</param>
 /// <param name="SightTurn">The most the sight lean adds to the follow's rate over what the rest of its error asks, degrees a second. The curve sees the whole error, so in a steady bend the eye goes out by as much as it leans; this keeps a sight lean on top of a held stick and a pan from asking for the curve's wide-angle rates.</param>
 /// <param name="ReachPivot">The share of the way to the reach's point the pivot is set ahead of him, so the camera follows a point along where he's going, coming home to his feet as the reach does: a battle's follow camera's (the user's design of Nov 28, docs/battle-camera-design.md section 3). 0 in trek, whose pivot is above his head.</param>
+/// <param name="ReachPanWalking">Whether the look pans toward the reach only while the stick walks him, coming home once he stops: a
+/// battle's follow camera's, whose pivot already leads to the reach, where the pan catching up once the boom slowed turned the view on 11
+/// degrees past a stop and back (docs/battle-camera-design.md section 11). False in trek.</param>
 public sealed record TrekCameraTuning(
     float OutdoorLength = 5,
     float OutdoorPitch = 15,
@@ -340,7 +343,8 @@ public sealed record TrekCameraTuning(
     float SightAccel = 30,
     float SightBound = 30,
     float SightTurn = 25,
-    float ReachPivot = 0)
+    float ReachPivot = 0,
+    bool ReachPanWalking = false)
 {
     public static TrekCameraTuning Default { get; } = new();
 

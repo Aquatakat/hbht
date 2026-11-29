@@ -194,7 +194,7 @@ public sealed partial class EnhancedTrekCamera
         // gliding onto its place over him doesn't pan the look.
         var point = _pivot + (_reachPoint - new Vector3(_lastPlayer.X, _headY, _lastPlayer.Z));
         var toPoint = new Vector2(point.X - eye.X, point.Z - eye.Z);
-        if (auto && toHim.LengthSquared() > 1e-4f && toPoint.LengthSquared() > 1e-4f)
+        if (auto && (_stick || !t.ReachPanWalking) && toHim.LengthSquared() > 1e-4f && toPoint.LengthSquared() > 1e-4f)
         {
             var angle = Wrap(MathF.Atan2(toPoint.Y, toPoint.X) - MathF.Atan2(toHim.Y, toHim.X));
             // Where a lean turns the view toward where the way goes (the path's bend among trees, a nudge), the lean shows it:
