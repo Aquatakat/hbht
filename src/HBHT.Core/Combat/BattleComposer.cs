@@ -795,6 +795,11 @@ public sealed partial class BattleComposer
                     next++;
                     continue;
                 }
+                if (at >= e.From && SelfStruck(e, next + 1 < episodes.Count ? episodes[next + 1] : null, d))
+                {
+                    next++;
+                    continue;
+                }
                 if (at >= e.From)
                 {
                     to = Math.Min(at, last);
@@ -1885,6 +1890,14 @@ public sealed partial class BattleComposer
                     episode++;
                     continue;
                 }
+                if (at >= e.From && SelfStruck(e, episode + 1 < episodes.Count ? episodes[episode + 1] : null, d))
+                {
+                    // A caster that's a later part's target: that part's strike on it lands, so it leaves the own timeline for the
+                    // part's, its idle after the cast cut short, and plays the reaction from its start (Alaron's Strength at Abrecan and
+                    // himself, tape 2026-11-28_092559).
+                    episode++;
+                    continue;
+                }
                 if (at >= e.From)
                 {
                     to = Math.Min(at, last);
@@ -1904,6 +1917,17 @@ public sealed partial class BattleComposer
         }
         return Math.Max(cursor, to);
     }
+
+    /// <summary>
+    /// Whether a caster's episode <paramref name="e"/> on its action's own timeline gives way on drawn tick <paramref name="d"/> to
+    /// <paramref name="next"/>, its episode as a later part's target in the same action: once that part's clock reaches its strike.
+    /// The own timeline holds the first part's ticks till the second part begins, so a part shifted ahead strikes on the caster while
+    /// the own timeline still draws it idling after its first cast; drawn on, it reached the part only as the own episode ended, past
+    /// the reaction's start.
+    /// </summary>
+    private static bool SelfStruck(Episode e, Episode? next, int d) =>
+        e.Part == DrawnAction.OwnPart && next is { Part: > 0 } n && n.Action == e.Action && n.Action.Decided(n.Part)
+        && n.Action.Parts[n.Part].Strike is { } strike && n.Action.TickAt(d, n.Part) >= Math.Max(strike, n.From);
 
     /// <summary>
     /// The body fading behind that one drawn at tick <paramref name="tick"/> would come within reach of, nearer than either's tick
