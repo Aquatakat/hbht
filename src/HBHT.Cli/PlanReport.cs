@@ -21,7 +21,7 @@ internal static partial class PlanReport
                                                known when it began and each time the timeline changed them; every
                                                tick as session/drawn. --from and --to are session ticks.
                                                --battle-camera's numbers set the moments' thresholds (MomentClose,
-                                               MomentWalk, MomentFar, MomentJoin, MomentWiden). --verify holds the
+                                               MomentWalk, MomentFar, MomentWiden). --verify holds the
                                                timeline against what the tape then draws: every result in a bin,
                                                BodyAt at each strike, the version's rises, every result in one moment.
                                                --score prints for each moment taken alone the best candidate take

@@ -120,12 +120,12 @@ public sealed class CameraArena
 public static class CameraScorer
 {
     // The terms, by name.
-    // The terms, by name.
     public const string Pitch = "pitch", Distance = "distance", SubjectUnseen = "subject unseen", OffMiddle = "off middle", Angle = "angle",
-        WalkerUnseen = "walker unseen";
+        WalkerUnseen = "walker unseen", Bystander = "bystander";
 
-    /// <summary>Terms of the pose itself, which a take counts once at their most rather than at each tick it's judged.</summary>
-    public static bool OfPose(string term) => term is Pitch or Distance;
+    /// <summary>Terms of the pose itself, which a take counts once at their most rather than at each tick it's judged. Distance isn't:
+    /// it's measured at each strike against that strike's bodies, and a take pays it at each.</summary>
+    public static bool OfPose(string term) => term is Pitch;
 
     /// <summary>
     /// Judges <paramref name="pose"/> at <paramref name="at"/>. With <paramref name="sight"/> false, only the cheap tests: the eye, the
@@ -162,7 +162,12 @@ public static class CameraScorer
         }
 
         // Distance beyond the nearest that fits every subject from this aim, yaw and pitch.
-        var nearest = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(sphere.Values, pose.Aim, pose.Yaw, pose.Pitch, arena.Lens));
+        // At a strike, against the nearest that holds that strike's own bodies (its target and source), so a wide take over several
+        // strikes pays at each for standing far from the body struck (the user's notes 5140 and 8449).
+        var own = at.Beats.Count > 0
+            ? sphere.Where(kv => at.Beats.Any(b => b.Target == kv.Key || b.Source == kv.Key)).Select(kv => kv.Value).ToList()
+            : [.. sphere.Values];
+        var nearest = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(own.Count > 0 ? own : sphere.Values, pose.Aim, pose.Yaw, pose.Pitch, arena.Lens));
         if (pose.Distance > nearest * 1.001f)
             terms.Add(new(Distance, MathF.Log2(pose.Distance / nearest) * t.TakeDistance));
 
@@ -196,6 +201,16 @@ public static class CameraScorer
             {
                 var actual = MathF.Acos(Math.Clamp(Vector2.Dot(Vector2.Normalize(line), pose.LookXZ), -1, 1)) * 180 / MathF.PI;
                 terms.Add(new(Angle, MathF.Abs(actual - Wanted(b.Reach, t)) * t.TakeAngle));
+            }
+        }
+        // The user's "shots that frame irrelevant actors": at each strike, every body in frame that's neither its target nor its source.
+        if (t.TakeBystander > 0)
+        {
+            foreach (var b in at.Beats)
+            {
+                var n = at.Bodies.Count(x => x.Body != b.Target && x.Body != b.Source && arena.Framed(pose, new ShotSubject(x.At, x.Radius)));
+                if (n > 0)
+                    terms.Add(new(Bystander, n * t.TakeBystander));
             }
         }
         return new(null, terms);

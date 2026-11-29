@@ -56,11 +56,17 @@ public static partial class CameraChain
         /// <summary>The drawn tick it was begun on, which its groups' spans and dues are measured from.</summary>
         public int Now => _now;
 
-        /// <summary>Spends up to <paramref name="budget"/> work (at least one step); returns the work spent.</summary>
-        public long Pump(long budget)
+        /// <summary>The most work one step has taken.</summary>
+        public long Largest { get; private set; }
+
+        /// <summary>
+        /// Spends up to <paramref name="budget"/> work (at least one step); returns the work spent. With <paramref name="within"/>, it stops
+        /// short where a step as large as the largest yet would pass the budget, and may take none.
+        /// </summary>
+        public long Pump(long budget, bool within = false)
         {
             long spent = 0;
-            while (!Done && (spent == 0 || spent < budget))
+            while (!Done && (within ? spent + Largest < budget : spent == 0 || spent < budget))
             {
                 var t0 = CameraProfile.Now;
                 var phase = _phase;
@@ -70,6 +76,7 @@ public static partial class CameraChain
                     break;
                 }
                 spent += _steps.Current;
+                Largest = Math.Max(Largest, _steps.Current);
                 lock (Calibration)
                 {
                     var (ms, w) = Calibration.GetValueOrDefault(phase);

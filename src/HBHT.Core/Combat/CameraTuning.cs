@@ -897,8 +897,6 @@ public sealed record CameraTuning
     /// <summary>An arc is far where its source stands more than this many units from its target at the strike, with a missile or spell flying.</summary>
     public float MomentFar { get; init; } = 11.5f;
 
-    /// <summary>Two arcs at one place join one moment where they overlap or follow within this many drawn ticks.</summary>
-    public int MomentJoin { get; init; } = 60;
 
     /// <summary>
     /// Two arcs are at one place where their bodies together spread across the ground no more than this many times the wider of either
@@ -936,6 +934,16 @@ public sealed record CameraTuning
     public float TakeSubjectUnseen { get; init; } = 60;
 
     /// <summary>
+    /// At each strike, every body in frame that's neither its target nor its source costs this (the user's "negative scoring for shots that
+    /// frame irrelevant actors", note 8449 of tape 2026-11-29_110041, turned on Nov 29 as a lever beside <see cref="TakeDistance"/>). At 2,
+    /// over the five fights reversals 15 to 6 (on arrival 2 to 1) and bystanders in frame at strikes much as they were (medians 3, 3, 2, 1, 2 both; most 5, 6, 4, 4, 4 to 6, 5, 4, 4, 6), but cuts
+    /// while watching 6 to 9, the bandits' 2 to 5, each the chain's own cut into a sequence's first take from the pose the last left; at 4
+    /// cuts 12 and at 6 cuts 13. Tape 190122 largest turn between strikes 30° to 21°, its three notes kept; tape 110041's 8364 the dry chain
+    /// 7.5 from Alaron at his strike (16.2 at 0).
+    /// </summary>
+    public float TakeBystander { get; init; } = 2;
+
+    /// <summary>
     /// At a strike, the target away from the middle costs up to <see cref="TakeOffMiddle"/>, growing from <see cref="TakeMiddle"/> of the
     /// lens's margins to their edge. It began at 30, which with travel at 3 a unit had the chain hold a struck party member at the
     /// back of a wider shot rather than go to them (rule 11; the user's note 5140 on tape 2026-11-28_190122).
@@ -957,8 +965,12 @@ public sealed record CameraTuning
     /// </summary>
     public float TakeAngle { get; init; } = 0.3f;
 
-    /// <summary>Distance beyond the nearest that fits the subjects (never under <see cref="StopLeast"/>), a doubling.</summary>
-    public float TakeDistance { get; init; } = 10;
+    /// <summary>
+    /// Distance beyond the nearest that fits the subjects (never under <see cref="StopLeast"/>), a doubling; at a strike, the nearest that
+    /// fits that strike's target and source, paid at each strike. It was 10: at 10 a take over Alaron's strike and Abrecan's, aimed between
+    /// them 11.8 back, still beat going to each in turn on tape 190122 (note 5140); at 20 the chain goes to each.
+    /// </summary>
+    public float TakeDistance { get; init; } = 20;
 
     /// <summary>The most a take turns in all, degrees: a longer one turns slower, down to <see cref="TakeRateLeast"/> degrees a second.</summary>
     public float TakeSweepMost { get; init; } = 45;
@@ -1021,6 +1033,22 @@ public sealed record CameraTuning
 
     /// <summary>The same kind of move, the same way, as the take before (rule 14).</summary>
     public float ChainSameMove { get; init; } = 20;
+
+    /// <summary>
+    /// A transition turning against the move of the take it arrives into: the pan arrives and the picture comes back (the user's note
+    /// 6982 of tape 2026-11-29_110041, section 13's "no going past a goal and coming back"). Once a transition, where it turns more than
+    /// <see cref="ChainAgainstLeast"/>. Twice <see cref="ChainAgainstFrom"/>, so of a take's left and right variants, about the same
+    /// cost, the one carrying on the pan's way wins: over the five fights reversals on arrival 3 at 20, 2 at 40, 1 at 60 (whose wolves
+    /// gain a cut while watching at 2549, so 40), the others 12, 13 and 13.
+    /// </summary>
+    public float ChainAgainstInto { get; init; } = 40;
+
+    /// <summary>A transition turning against the move of the take it leaves: a slow move that a pan then leaves the other way, a new move
+    /// beginning, which the eye minds less than a pan arriving and coming back.</summary>
+    public float ChainAgainstFrom { get; init; } = 20;
+
+    /// <inheritdoc cref="ChainAgainstInto"/>
+    public float ChainAgainstLeast { get; init; } = 2;
 
     /// <summary>The pitch's speed in a transition, degrees a second, beside the yaw's rest-to-rest time and the aim's flight.</summary>
     public float ChainPitchSpeed { get; init; } = 15;
@@ -1100,6 +1128,23 @@ public sealed record CameraTuning
     /// are used up. 0: every moment.
     /// </summary>
     public int PlannerHorizon { get; init; } = 4;
+
+    /// <summary>
+    /// The fewest moments a replan behind takes held fixed (or an extension past the horizon) covers. It covers more, up to
+    /// <see cref="PlannerHorizon"/>, only as their expected work (<see cref="PlannerMomentWork"/> a moment, or what plans so far have
+    /// spent a moment) fits in the budget over the ticks till the last kept take may be left; the rest are planned as it's ridden.
+    /// </summary>
+    public int PlannerReplanHorizon { get; init; } = 1;
+
+    /// <summary>The work a moment is expected to cost until the battle's plans have measured it (see <see cref="PlannerReplanHorizon"/>).</summary>
+    public int PlannerMomentWork { get; init; } = 40_000;
+
+    /// <summary>
+    /// The most work any tick spends planning, ever. A plan not done on the tick it's needed (a replan as its last kept take may be left,
+    /// a repair within the lead) is given up to this in that tick and judges no more candidates, finding its path among those it has; one
+    /// still not done goes on at this a tick. The old unbudgeted repair's 17 to 26 thousand is the scale: about 25 ms in a Debug build.
+    /// </summary>
+    public int PlannerHurryMost { get; init; } = 25_000;
 
     /// <summary>The driver's orbit where the timeline holds nothing to show, degrees a second, so the camera is never at rest (rule 4).</summary>
     public float PlannerIdleTurn { get; init; } = 3;

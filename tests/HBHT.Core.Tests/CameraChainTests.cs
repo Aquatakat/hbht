@@ -251,6 +251,42 @@ public sealed class CameraChainTests
         Assert.Equal(0, Term(other.Terms, CameraChain.SameMove));
     }
 
+    [Fact]
+    public void ATurnAgainstTheMovesEitherSideCosts()
+    {
+        // A pan of 30° the yaw rising (left), into a take turning right, from one turning right: both terms.
+        var against = CameraChain.Transition(End(Pose(At(0, 0), 0, 12, 9), 0, TakeMove.OrbitRight), End(Pose(At(0, 0), 30, 12, 9), 600, TakeMove.PushInRight), Tuning);
+        Assert.Equal(Tuning.ChainAgainstInto, Term(against.Terms, CameraChain.AgainstInto));
+        Assert.Equal(Tuning.ChainAgainstFrom, Term(against.Terms, CameraChain.AgainstFrom));
+        // The same pan with both moves turning left: neither.
+        var with = CameraChain.Transition(End(Pose(At(0, 0), 0, 12, 9), 0, TakeMove.OrbitLeft), End(Pose(At(0, 0), 30, 12, 9), 600, TakeMove.PushInLeft), Tuning);
+        Assert.Equal(0, Term(with.Terms, CameraChain.AgainstInto) + Term(with.Terms, CameraChain.AgainstFrom));
+        // Hardly a turn between: the move arrived into reversing the one left.
+        var flip = CameraChain.Transition(End(Pose(At(0, 0), 0, 12, 9), 0, TakeMove.OrbitLeft), End(Pose(At(0, 0), 1, 12, 9), 600, TakeMove.PullOutRight), Tuning);
+        Assert.Equal(Tuning.ChainAgainstInto, Term(flip.Terms, CameraChain.AgainstInto));
+        Assert.Equal(0, Term(flip.Terms, CameraChain.AgainstFrom));
+    }
+
+    [Fact]
+    public void TheBlendRidesTheCapsRestToRest()
+    {
+        // A turn needing its whole time at the caps eases over the share that keeps it at the speed cap, and the blend's acceleration
+        // is the caps' own: no more than StopTurnAcceleration, where a smoothstep asked half as much again.
+        const float turn = 90;
+        var need = (int)MathF.Ceiling(BeatShots.TurnTime(turn * MathF.PI / 180, Tuning) * 60);
+        var p = CameraChain.Ease(turn, need, Tuning);
+        Assert.InRange(p, 0.05f, 0.5f);
+        var most = 0f;
+        for (var i = 1; i < need; i++)
+        {
+            var a = (CameraChain.Blend((i + 1) / (float)need, p) - 2 * CameraChain.Blend(i / (float)need, p) + CameraChain.Blend((i - 1) / (float)need, p)) * turn * 3600;
+            most = MathF.Max(most, MathF.Abs(a));
+        }
+        Assert.True(most <= Tuning.StopTurnAcceleration * 1.05f, $"blend acceleration {most}°/s²");
+        Assert.Equal(1, CameraChain.Blend(1, p), 4);
+        Assert.Equal(0.5f, CameraChain.Blend(0.5f, 0.5f), 4);
+    }
+
     // Two blows at places 14 units apart, the first's pair along X and the second's along Z, so their side-on views are 90° round.
     private (CameraMoment One, CameraMoment Two) Apart(int second)
     {
@@ -315,7 +351,9 @@ public sealed class CameraChainTests
         var thin = CameraChain.Plan([one, two, three], 0, Pose(At(1, 0), 0, 12, 9), CameraDice.For(3, 1), Field())!;
         var all = CameraChain.Plan([one, two, three], 0, Pose(At(1, 0), 0, 12, 9), CameraDice.For(3, 1), Field(), thin: false)!;
         Assert.True(thin.Kept < all.Kept);
-        Assert.Equal(all.Cost, thin.Cost, 1);
+        // The same answer at TakeBystander 0; at its 2 the thinned chain is one bystander dearer (95.3 to 93.3), the bins keeping by
+        // yaw and pitch, not by who else is in frame.
+        Assert.InRange(thin.Cost - all.Cost, -0.05f, Tuning.TakeBystander + 0.05f);
     }
 
     [Fact]

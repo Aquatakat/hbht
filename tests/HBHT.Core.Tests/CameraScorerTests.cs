@@ -51,6 +51,29 @@ public sealed class CameraScorerTests
     private static float Term(CameraJudgement j, string name) => j.Terms.Where(t => t.Name == name).Sum(t => t.Cost);
 
     [Fact]
+    public void ABystanderInFrameCostsOnlyWhenTheTermIsOn()
+    {
+        var other = Body(5);
+        var at = Strike(At(2, 0), At(0, 0), 2, new CameraBody(other, At(1, 1), 0.7f));
+        var pose = Pose(At(1, 0), 0, 8, 10);
+        Assert.Equal(0, Term(CameraScorer.Judge(pose, at, Arena(t: Tuning with { TakeBystander = 0 })), CameraScorer.Bystander));
+        var on = Arena(t: Tuning with { TakeBystander = 4 });
+        Assert.Equal(4, Term(CameraScorer.Judge(pose, at, on), CameraScorer.Bystander));
+    }
+
+    [Fact]
+    public void AStrikesDistanceIsMeasuredAgainstItsOwnBodies()
+    {
+        // Another subject of the take 10 units off: the pose that holds all three stands far back from the strike, and pays for it.
+        var other = Body(5);
+        var near = Strike(At(2, 0), At(0, 0), 2);
+        var wide = near with { Subjects = [.. near.Subjects, new CameraSubject(other, At(1, 10), 1)], Bodies = [.. near.Bodies, new CameraBody(other, At(1, 10), 0.7f)] };
+        var pose = Pose(At(1, 5), 90, 8, 20);
+        Assert.True(Term(CameraScorer.Judge(pose, wide, Arena(), sight: false), CameraScorer.Distance) > 0);
+        Assert.False(CameraScorer.OfPose(CameraScorer.Distance));
+    }
+
+    [Fact]
     public void ATargetBehindAWallIsNotAllowed()
     {
         var at = Strike(At(2, 0), At(0, 0), 2);

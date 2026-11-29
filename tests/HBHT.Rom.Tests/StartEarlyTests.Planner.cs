@@ -21,7 +21,8 @@ public sealed partial class StartEarlyTests
         public readonly List<string> OpeningNotes = [];
         public (long Planned, int Sight) MostWork;
         public List<int> FirstLate = [];
-        public int Capped;
+        public int Capped, Hurried;
+        public List<int> HurriedLate = [];
         public double Slowest;
         public int Plans, Replans, Repairs;
         public List<string> Digest = [];
@@ -65,11 +66,38 @@ public sealed partial class StartEarlyTests
         /// <summary>The battle's last strike: whether the driver had it, and seen.</summary>
         public (int Tick, bool Driven, bool Seen) LastStrike;
 
+        /// <summary>
+        /// Section 13's "no going past a goal and coming back": a turn of <see cref="ReverseRun"/>° or more one way while watching, then
+        /// more than <see cref="ReverseBack"/>° back within half a second. And the most the pose shown stood past the goal, the way it was
+        /// turning, with the goal turning the other way or still.
+        /// </summary>
+        public int Reversals;
+
+        /// <summary>Of <see cref="Reversals"/>, those whose run ended within half a second of the driver arriving into a take: a pan that
+        /// arrives and comes back (note 6982's overshoot). The rest are a slow move that a pan then leaves the other way.</summary>
+        public int ReversalsArriving;
+
+        /// <summary>At each strike, the bodies in frame that are neither its target nor its source (section 8's bystander term).</summary>
+        public readonly List<int> Bystanders = [];
+        public readonly List<string> ReversalNotes = [];
+        public float PastGoal;
+        public const float ReverseRun = 4, ReverseBack = 0.5f;
+
+        /// <summary>Replans that kept nothing because a moment of their takes joined one after.</summary>
+        public int JoinedDropped;
+
+        /// <summary>The whole yaw turned while watching, the largest turn between two strikes in a sequence, and the eye's distance to the target at strikes.</summary>
+        public float YawWhole, StrikeTurnMost;
+        public readonly List<float> EyeToTarget = [];
+
+        public string Watch() => string.Create(CultureInfo.InvariantCulture,
+            $"reversals {Reversals} (on arrival {ReversalsArriving}), bystanders at strikes median {Median(Bystanders.Select(b => (float)b).ToList()):F0}, most {Bystanders.DefaultIfEmpty().Max()}, past the goal most {PastGoal:F2}°; joined drops {JoinedDropped}; yaw whole {YawWhole:F0}°, most between strikes {StrikeTurnMost:F0}°; eye to target median {Median(EyeToTarget):F0}, most {EyeToTarget.DefaultIfEmpty().Max():F1}");
+
         public override string ToString() => string.Create(CultureInfo.InvariantCulture,
             $"watching {Watching} ticks (in the player's turn {StickDriven}); last strike {LastStrike}; struck {Struck}, seen {Seen}, unseen {string.Join(", ", Unseen.Select(k => $"{k.Key} {k.Value}"))}; "
             + $"longest rest {RestLongest}; cuts watching {CutsWatching} (present camera's {PresentCutsWatching}); yaw rate {YawRate:F1}°/s, pitch rate {PitchRate:F1}°/s, yaw accel {YawAccel:F0}°/s², "
             + $"pitch accel {PitchAccel:F0}°/s², aim accel {AimAccel:F1} u/s²; eye below ground {BelowGround}; openings {Openings} (cut {OpeningsCut}, kept {OpeningsKept}, glided {OpeningsOther}); "
-            + $"plans {Plans}, replans {Replans}, repairs {Repairs}; most work a tick {MostWork.Planned} work, {MostWork.Sight} sight tests; slowest tick {Slowest:F1} ms; first plans late {string.Join(" ", FirstLate.Order())}; capped {Capped}; ticks a tenth past the budget {OverBudget}; ran on {RanOn}, turned back {TurnedBack}; predictions checked {Predictions}, off {PredictionsMissed} (most {PredictionOff:F4})");
+            + $"plans {Plans}, replans {Replans}, repairs {Repairs}; most work a tick {MostWork.Planned} work, {MostWork.Sight} sight tests; slowest tick {Slowest:F1} ms; first plans late {string.Join(" ", FirstLate.Order())}; capped {Capped}; hurried {Hurried} (replans late by {string.Join(" ", HurriedLate.Order())}); ticks a tenth past the budget {OverBudget}; ran on {RanOn}, turned back {TurnedBack}; predictions checked {Predictions}, off {PredictionsMissed} (most {PredictionOff:F4})");
     }
 
     private static readonly Dictionary<string, PlannerMeasure> PlannerFights = [];
@@ -99,6 +127,12 @@ public sealed partial class StartEarlyTests
         Shot? beforeOpen = null;
         DrawnAction? liveWas = null;
         var kindWas = "";
+        (int Way, float Run, (int From, float Deg, float RunDeg)? Back) rev = (0, 0, null);
+        Shot? goalWas = null;
+        float? strikeYaw = null;
+        // The last tick the driver arrived into a take from travelling to it, for reversals on arrival.
+        var arrived = int.MinValue / 2;
+        var travelling = false;
         // HBHT_PLANNER_PROBE=name:tick,tick… notes the pose, the plan's start and the coming results at those drawn ticks.
         var probe = (Environment.GetEnvironmentVariable("HBHT_PLANNER_PROBE") ?? "").Split(';').Where(p => p.StartsWith(name + ":", StringComparison.Ordinal))
             .SelectMany(p => p[(name.Length + 1)..].Split(',')).Select(int.Parse).ToHashSet();
@@ -216,6 +250,10 @@ public sealed partial class StartEarlyTests
                 if (driving)
                 {
                     m.Watching++;
+                    var nowTravelling = director.Driver.Where.Travelling;
+                    if (travelling && !nowTravelling)
+                        arrived = d;
+                    travelling = nowTravelling;
                     if (cut)
                     {
                         m.CutsWatching++;
@@ -239,9 +277,55 @@ public sealed partial class StartEarlyTests
                             m.AimAccel = MathF.Max(m.AimAccel, (aims - s.Aim).Length() * 60);
                         }
                         speed = (ys, ps, aims);
+                        // A turn one way and back: the run's way, how far it went, and, once it's turned, how far back since.
+                        var dy = Shot.Wrap(shot.Yaw - p.Yaw) * 180 / MathF.PI;
+                        m.YawWhole += MathF.Abs(dy);
+                        var way = MathF.Abs(dy) < 0.3f / 60 ? 0 : MathF.Sign(dy);
+                        if (way != 0 && way == rev.Way)
+                            rev.Run += MathF.Abs(dy);
+                        else if (way != 0)
+                        {
+                            if (rev.Run >= PlannerMeasure.ReverseRun)
+                                rev.Back = (d, 0f, rev.Run);
+                            rev.Way = way;
+                            rev.Run = MathF.Abs(dy);
+                        }
+                        if (rev.Back is { } bk)
+                        {
+                            if (d - bk.From > 30)
+                                rev.Back = null;
+                            else if (way == rev.Way)
+                            {
+                                var got = bk.Deg + MathF.Abs(dy);
+                                if (got > PlannerMeasure.ReverseBack)
+                                {
+                                    m.Reversals++;
+                                    var onArrival = Math.Abs(bk.From - arrived) <= 30;
+                                    if (onArrival)
+                                        m.ReversalsArriving++;
+                                    m.ReversalNotes.Add(string.Create(CultureInfo.InvariantCulture, $"reversal{(onArrival ? $" on arrival ({arrived})" : "")} at {bk.From}: {bk.RunDeg:F1}° then back; {director.Driver.Line}; {(director.Driver.Plan is { } rp && director.Driver.Where.Take is var wt and >= 0 && wt < rp.Transitions.Count ? $"into it {rp.Transitions[wt].Turn:F1}° leaving {rp.Transitions[wt].Leave} need {rp.Transitions[wt].Need} ease {rp.Transitions[wt].Ease:F2}: {string.Join(", ", rp.Transitions[wt].Terms.Select(x => $"{x.Name} {x.Cost:F0}"))}" : "")}"));
+                                    rev.Back = null;
+                                }
+                                else
+                                    rev.Back = bk with { Deg = got };
+                            }
+                        }
+                        var goal = director.Driver.Goal;
+                        if (goalWas is { } gw)
+                        {
+                            var gway = MathF.Sign(Shot.Wrap(goal.Yaw - gw.Yaw));
+                            var ahead = Shot.Wrap(shot.Yaw - goal.Yaw) * 180 / MathF.PI * way;
+                            if (way != 0 && gway != way && ahead > 0)
+                                m.PastGoal = MathF.Max(m.PastGoal, ahead);
+                        }
+                        goalWas = goal;
                     }
                     else
+                    {
                         speed = null;
+                        rev = (0, 0, null);
+                        goalWas = null;
+                    }
                     var eye = shot.Eye;
                     if (finder.Sight.GroundAt(eye.X, eye.Z, MathF.Max(eye.Y, shot.Aim.Y) + 30) is { } ground && f.Camera.Position.Y < ground + 0.05f)
                         m.BelowGround++;
@@ -250,6 +334,9 @@ public sealed partial class StartEarlyTests
                 {
                     speed = null;
                     run0 = 0;
+                    rev = (0, 0, null);
+                    goalWas = null;
+                    strikeYaw = null;
                 }
                 wasDriving = driving;
                 last = shot;
@@ -264,6 +351,14 @@ public sealed partial class StartEarlyTests
                     m.Struck++;
                     var why = arena.Sees(drawn, new ShotSubject(at, res.Target.Body.ScaledRadius), field.BodiesAt(d));
                     m.LastStrike = (d, driving, why is null);
+                    if (driving)
+                    {
+                        m.EyeToTarget.Add(Vector3.Distance(drawn.Eye, at));
+                        m.Bystanders.Add(field.BodiesAt(d).Count(x => x.Body != res.Target && x.Body != res.Source && arena.Framed(drawn, new ShotSubject(x.At, x.Radius))));
+                        if (strikeYaw is { } sy)
+                            m.StrikeTurnMost = MathF.Max(m.StrikeTurnMost, MathF.Abs(Shot.Wrap(shot.Yaw - sy)) * 180 / MathF.PI);
+                        strikeYaw = shot.Yaw;
+                    }
                     if (why is null)
                     {
                         m.Seen++;
@@ -280,11 +375,13 @@ public sealed partial class StartEarlyTests
         m.Digest = run.Recorded;
         (m.CutNotes, m.Tuning) = (dr.CutNotes, run.Drawing.Director.Tuning);
         m.Budget = m.Tuning.PlannerBudget;
-        (m.RanOn, m.TurnedBack) = (dr.RanOn, dr.TurnedBack);
+        (m.RanOn, m.TurnedBack, m.JoinedDropped) = (dr.RanOn, dr.TurnedBack, dr.JoinedDropped);
+        m.Notes.AddRange(m.ReversalNotes);
         // The pump stops at the first unit that reaches the budget, so a tick may pass it by part of a unit (at most 457, a tenth): over it by more
-        // is the hurried repair's, run unbudgeted.
+        // is a hurried plan's, given up to PlannerHurryMost in the tick it's needed.
         m.OverBudget = dr.PlanningTicks.Count(x => x.Work > m.Budget * 1.1);
         (m.FirstLate, m.Capped) = (dr.FirstLate, dr.Capped);
+        (m.Hurried, m.HurriedLate) = (dr.Hurried, dr.HurriedLate);
         m.Notes.Add($"slowest driver tick {dr.Slowest.Tick}: {dr.Slowest.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms");
         m.Notes.Add("planning ticks slowest: " + string.Join(", ", dr.PlanningTicks.OrderByDescending(x => x.Ms).Take(8).Select(x => $"{x.Tick} {x.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms {x.Work} work"))
             + $"; {dr.PlanningTicks.Count} ticks, work over 6000 {dr.PlanningTicks.Count(x => x.Work > 6000)}");
@@ -314,8 +411,9 @@ public sealed partial class StartEarlyTests
             var m = PlannerFight(name);
             output?.WriteLine($"{name}: {m}");
             output?.WriteLine($"{name}: {m.Turns()}; {m.OpeningCost}");
+            output?.WriteLine($"{name}: {m.Watch()}");
             if (file is { Length: > 0 })
-                File.AppendAllLines(file, [$"{name}: {m}", $"{name}: {m.Turns()}; {m.OpeningCost}", .. m.Opened.Select(o => "  " + o), .. m.OpeningNotes.Select(n => "  " + n), .. m.Notes.Select(n => "  " + n)]);
+                File.AppendAllLines(file, [$"{name}: {m}", $"{name}: {m.Turns()}; {m.OpeningCost}", $"{name}: {m.Watch()}", .. m.Opened.Select(o => "  " + o), .. m.OpeningNotes.Select(n => "  " + n), .. m.Notes.Select(n => "  " + n)]);
         }
         if (file is { Length: > 0 })
             File.AppendAllLines(file, [.. CameraChain.Planning.Calibration.Select(x => $"calibration {x.Key}: {x.Value.Ms:F0} ms, {x.Value.Work} work")]);
@@ -324,13 +422,13 @@ public sealed partial class StartEarlyTests
     /// What the driven camera guarantees over the five scripted fights (section 13), at what it does now: every result seen, binned by why
     /// where not; never a second at rest; the turn, the pitch and the travel within the mover's caps between cuts; the eye above the
     /// ground; its cuts while watching counted, each the chain's opening cut or a repair's; the ticks whose work passed the budget counted
-    /// (the repair hurried inside the lead, and its replan after the cut, run unbudgeted); and the battle the same as under the present camera.
+    /// (a hurried plan's, given up to PlannerHurryMost, which no tick passes); and the battle the same as under the present camera.
     /// </summary>
     [Fact]
     public void TheDrivenCameraKeepsItsGuaranteesInTheScriptedFights()
     {
         // Cuts while watching, and ticks over the budget, by fight.
-        var expected = new Dictionary<string, (int Cuts, int Over)>
+        var expected = new Dictionary<string, (int Cuts, int Over, int Reversals)>
         {
             // Moved with the opening shot (slice 6), which changes the pose each sequence begins from, every one the chain's own cut into a
             // sequence's first take: wolves 2 to 1 and wolves split's 1, the wolf hidden by a body from the opening pose at commit; bandits 4 to 3
@@ -341,7 +439,23 @@ public sealed partial class StartEarlyTests
             // enemy weight by distance (slice 6's tip), the last blow's own cut at 13601 and two sequences after a committed blow begun from
             // the aim's pose rather than the present camera's strike, at 4864 and 5324.
             // Bandits split's one tick over the budget is the hurried repair at 7480 (a Human Bandit hidden by a body at 7485), run unbudgeted.
-            ["wolves"] = (1, 0), ["bandits"] = (4, 0), ["rats"] = (0, 0), ["wolves split"] = (1, 0), ["bandits split"] = (2, 1),
+            // A turn against the moves either side priced, and the blend shaped inside the caps (section 9): each sequence begins on another
+            // pose, so the chain's opening cuts move, all still its own: wolves 1 to 2 (4338), bandits 4 to 3 (5324 gone), bandits split 2
+            // to 3 (15073, a strike 4 ticks after the plan).
+            // Reversals, a turn of 4° one way and back within half a second (section 13): 4, 11, 3, 1 and 2 before; what's left pays the
+            // term, cheaper than every way round it judged.
+            // Arcs that follow one another made moments of their own (section 6): bandits 1 to 2, bandits split 3 to 1.
+            // A strike's distance measured against its own bodies and TakeDistance 20 (section 8): the chain goes to each body struck in
+            // turn rather than hold two from between them, so it moves more: cuts wolves 2 to 1 (4338 gone), bandits 3 to 2; reversals
+            // 4 to 11 in all, each paying the term.
+            // A replan behind kept takes hurried as the last may be left (section 10): bandits split's cuts 3 to 2, reversals 11 to 15
+            // (wolves 3 to 5, bandits split 1 to 3), 3 of them on arrival; ChainAgainstInto 40: on arrival 2, wolves 5 to 4, bandits split 3 to 4, and bandits split's tick over the budget (the repair hurried at 7480) gone.
+            // A replan behind kept takes sized to the ticks till it's needed (PlannerReplanHorizon), extensions begun by their expected
+            // work, and a hurried plan held to PlannerHurryMost a tick (section 10): no pin moved; bandits hurried once, 1 tick late.
+            // TakeBystander 2 (section 8, the user's): reversals 4, 5, 1, 1, 4 to 2, 2, 1, 0, 1, on arrival 2 to 1; cuts bandits 2 to 5
+            // (3131, 4596, 13601), bandits split's 14283 gone and 7469 come, every one the chain's own cut into a sequence's first take
+            // from the pose the last sequence left, the strike's target hidden by a body from it.
+            ["wolves"] = (1, 0, 2), ["bandits"] = (5, 0, 2), ["rats"] = (0, 0, 1), ["wolves split"] = (1, 0, 0), ["bandits split"] = (2, 0, 1),
         };
         foreach (var name in PlannerFightNames)
         {
@@ -356,6 +470,8 @@ public sealed partial class StartEarlyTests
             Assert.True(m.PitchAccel <= t.StopTurnAcceleration * 1.01f, $"{name}: pitch acceleration {m.PitchAccel}°/s²");
             Assert.True(m.AimAccel <= MathF.Max(t.TravelAcceleration, t.Caps.Aim) * 1.01f, $"{name}: aim acceleration {m.AimAccel} u/s²");
             Assert.Equal(0, m.BelowGround);
+            // Section 10: no tick spends more than PlannerHurryMost planning, a hurried plan's tick among them.
+            Assert.True(m.MostWork.Planned <= t.PlannerHurryMost, $"{name}: most work a tick {m.MostWork.Planned}, past {t.PlannerHurryMost}");
             // Section 4: the driver has the picture only while nobody has the stick, and the battle's last blow is watched under it.
             Assert.True(m.StickDriven == 0, $"{name}: driven {m.StickDriven} ticks of the player's turn, {m.StickNote}");
             Assert.True(m.LastStrike.Driven && m.LastStrike.Seen, $"{name}: the last strike at {m.LastStrike.Tick}, driven {m.LastStrike.Driven}, seen {m.LastStrike.Seen}");
@@ -366,6 +482,7 @@ public sealed partial class StartEarlyTests
             {
                 Assert.True(e.Cuts == m.CutsWatching && m.CutNotes.Count == m.CutsWatching, $"{name}: cuts while watching {m.CutsWatching} ({m.CutNotes.Count} noted), expected {e.Cuts}: {string.Join("; ", m.CutNotes)}");
                 Assert.True(e.Over == m.OverBudget, $"{name}: {m.OverBudget} ticks over a tenth past the budget {m.Budget}, expected {e.Over}");
+                Assert.True(e.Reversals == m.Reversals, $"{name}: reversals {m.Reversals}, expected {e.Reversals}: {string.Join("; ", m.ReversalNotes)}");
             }
             // The opening shot (section 11): the character seen, the nearest enemy within reach framed, and no farther one framed in its
             // place where one is within PlannerOpenFall and a follow pose (6 to 14 units back, 10 to 18 degrees up) sees it: rats' Rheda at
@@ -378,7 +495,15 @@ public sealed partial class StartEarlyTests
                 // 7583, reframed too). Bandits split's Brenna at 6535, the Bandit Boss near and unframed, is the weights as found: the pose
                 // chosen pays 45 and 39 for the bandits unseen and 30 for her face, cheaper than any pose framing them that was judged.
                 // Turned standing: bandits' and wolves split's one each.
-                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 1), ["rats"] = (0, 0, 0, 0), ["wolves split"] = (0, 0, 0, 1), ["bandits split"] = (0, 1, 0, 0),
+                // Bandits split's Rheda at 15137 joins Brenna's 6535 with the turn against the moves priced, opening from where watching
+                // now ends with every enemy unframed: the opening's weights again.
+                // Wolves' 0 to 2 with the transitions' turn against the moves priced: Sholeh at 3333 and Brenna at 4159 open on cuts of
+                // 35° and 28° from where watching now ends, and the present camera's follow shot (slice 7's to replace) turns 12° and 21° after.
+                // Back to 0 with the per-strike distance, watching ending elsewhere again.
+                // TakeBystander 2: wolves split's Rheda at 4598 opens with the nearest wolf unframed and its one turned standing gone, the
+                // opening's weights from where watching now ends; bandits split's unframed 1 to 2 (Brenna's 6535 and one more) and its
+                // turned standing gone, the same way.
+                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 0), ["rats"] = (0, 0, 0, 1), ["wolves split"] = (0, 1, 0, 0), ["bandits split"] = (0, 2, 0, 0),
             };
             if (opened.TryGetValue(name, out var oe))
             {
