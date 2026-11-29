@@ -747,6 +747,9 @@ public sealed class CameraDriver
         return _opening.Value.Pose is { } q ? (q, keep) : null;
     }
 
+    /// <summary>The field the planner judges on, for the aim's camera (<see cref="BattleAim"/>).</summary>
+    internal CameraField FieldFor(Battle battle, BattleComposer composer, CameraTuning t) => Field(battle, composer, t);
+
     private CameraField Field(Battle battle, BattleComposer composer, CameraTuning t)
     {
         if (_field is { } f && ReferenceEquals(_battle, battle) && ReferenceEquals(_fieldTuning, t))

@@ -1297,6 +1297,59 @@ public sealed record CameraTuning
     /// </summary>
     public float PlannerOpenFront { get; init; } = 30;
 
+    // The aim (docs/battle-camera-design.md, section 12, BattleAim): one pose a target, chosen as the menu opens and fixed till it closes.
+
+    /// <summary>The aim's view round from straight behind the attacker at their target: the band wanted, degrees, either side.</summary>
+    public float PlannerAimRoundLeast { get; init; } = 45;
+
+    /// <summary><see cref="PlannerAimRoundLeast"/>'s other end.</summary>
+    public float PlannerAimRoundMost { get; init; } = 90;
+
+    /// <summary>The round liked best inside the band, degrees.</summary>
+    public float PlannerAimRoundBest { get; init; } = 67;
+
+    /// <summary>The aim's cost a degree of round from <see cref="PlannerAimRoundBest"/> inside the band.</summary>
+    public float PlannerAimRound { get; init; } = 0.5f;
+
+    /// <summary>The aim's cost a degree of round outside the band (poses are made from 25° to 115° round).</summary>
+    public float PlannerAimOutside { get; init; } = 4;
+
+    /// <summary>The move into the aim wanted for the body the cursor starts on, from the view the player had: degrees, its least.</summary>
+    public float PlannerAimEntryLeast { get; init; } = 30;
+
+    /// <summary><see cref="PlannerAimEntryLeast"/>'s other end.</summary>
+    public float PlannerAimEntryMost { get; init; } = 50;
+
+    /// <summary>The aim's cost a degree of the entry's move outside its band, for the body the cursor starts on.</summary>
+    public float PlannerAimEntry { get; init; } = 1.5f;
+
+    /// <summary>The farthest an aim's pose stands, units.</summary>
+    public float PlannerAimFarthest { get; init; } = 14;
+
+    /// <summary>The aim's pitches, degrees.</summary>
+    public float[] PlannerAimPitches { get; init; } = [8, 12, 16, 20];
+
+    /// <summary>The aim's rounds either side made, at this step, degrees, from 25° to 115°.</summary>
+    public float PlannerAimStep { get; init; } = 5;
+
+    /// <summary>
+    /// The aim's distances, units: those that hold attacker and target, no farther than <see cref="PlannerAimFarthest"/>; the nearest
+    /// that holds them (never under <see cref="TakeNearest"/>) where none does.
+    /// </summary>
+    public float[] PlannerAimDistances { get; init; } = [6, 8, 10, 12];
+
+    /// <summary>
+    /// The pan between an aim's poses, its yaw and pitch at their fastest, degrees a second: above the watch's and the follow's limits,
+    /// near half the old aim's 250 (<see cref="PanTurnMost"/>).
+    /// </summary>
+    public float PlannerAimPanTurn { get; init; } = 125;
+
+    /// <summary>The aim's pan at its quickest, ticks, and a tick more a unit the aim travels.</summary>
+    public int PlannerAimPanTicks { get; init; } = 12;
+
+    /// <summary><see cref="PlannerAimPanTicks"/> a unit of aim travelled.</summary>
+    public float PlannerAimPanPerUnit { get; init; } = 2;
+
     /// <summary>
     /// The nearest a stop's shot stands, units: a result and its source at about 28% of the screen's height, where the finder's
     /// <see cref="MinDistance"/> (6) had them at 36% (the user's note 4123, Nov 22: "could be zoomed out a tad").

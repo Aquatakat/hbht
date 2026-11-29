@@ -1254,6 +1254,29 @@ public sealed class EnhancedCamera
     }
 
     /// <summary>
+    /// The aim's camera (<see cref="BattleAim"/>) has the picture this tick, the mover on <paramref name="shown"/>: placed as every other
+    /// shot is and the intent filled. None of this camera's own state is stepped, so the turn it opened goes on when the aim gives the
+    /// picture back. Aiming takes the camera from the player's hand, as here.
+    /// </summary>
+    internal void Aimed(Shot shown, string line, IEnumerable<ShotSubject> subjects)
+    {
+        if (_motion is not { } m)
+            return;
+        Released = false;
+        (Goal, Planned, MoveShown, HitCut) = (shown, shown, null, false);
+        Kind = line;
+        Place(m.Current);
+        var intent = Intent;
+        intent.Subjects.Clear();
+        intent.Subjects.AddRange(subjects);
+        (intent.Goal, intent.Shown, intent.Kind, intent.Lens) = (shown, m.Current, Kind, Tuning.Lens);
+        (intent.Behind, intent.Framing, intent.FramingTo, intent.EyeRail, intent.Along, intent.Move) = (null, null, null, null, null, line);
+        intent.Rail.Clear();
+        intent.Moved = (line, 0);
+        _recentTurn += (m.Speeds.Yaw - _recentTurn) / 30;
+    }
+
+    /// <summary>
     /// Cuts to <paramref name="shot"/> now, from outside its own choosing: Start Early's director keeping a beat about to strike in shot
     /// (<see cref="BattleDirector"/>). Its own shot moves on from there.
     /// </summary>

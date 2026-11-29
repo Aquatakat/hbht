@@ -462,7 +462,12 @@ public sealed partial class StartEarlyTests
             // Reversals 2, 2, 1, 0, 1 to 1, 3, 1, 1, 3 with the follow camera, every one the driver's while watching (a take travelled
             // into, or on arrival), as sequences now begin from the pose the follow camera leaves: wolves' 2659 left, bandits' 2776, 5883
             // and 11489, wolves split's 3129 (13.8° into a 39° turn), bandits split's 4352, 5494 and 5676.
-            ["wolves"] = (2, 0, 1), ["bandits"] = (7, 0, 3), ["rats"] = (2, 0, 1), ["wolves split"] = (1, 0, 1), ["bandits split"] = (5, 0, 3),
+            // The aim (slice 8, BattleAim): cuts 2, 7, 2, 1, 5 to 2, 5, 0, 1, 3, reversals bandits 3 to 1 and rats 1 to 0. The scripted
+            // bot commits a blow one tick into its aim, so every sequence begins a tick into the aim's pan, near the follow pose; the
+            // fall is B's aim no longer running. With the aim's pose reached before the commit, as for a player who waits for it
+            // (HBHT_PLANNER_TUNING=PlannerAimPanTurn=100000,PlannerAimPanTicks=1,PlannerAimPanPerUnit=0), they're 0, 1, 0, 0, 0, the one
+            // left an enemy's blow on Alaron after the bandits' 4852.
+            ["wolves"] = (2, 0, 1), ["bandits"] = (5, 0, 1), ["rats"] = (0, 0, 0), ["wolves split"] = (1, 0, 1), ["bandits split"] = (3, 0, 3),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();
@@ -517,7 +522,8 @@ public sealed partial class StartEarlyTests
                 // The follow camera: turned standing rats 1 to 0, and bandits split 0 to 3 (Rheda at 15137 and 15557 among them, each
                 // with the nearest within 15 unframed and the view turning 46° to 52° a second after they first move): moved with the
                 // follow camera, not traced further.
-                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 0), ["rats"] = (0, 0, 0, 0), ["wolves split"] = (0, 1, 0, 0), ["bandits split"] = (0, 2, 0, 3),
+                // The aim (slice 8): bandits split's unframed 2 to 1, watching ending elsewhere; Sholeh's 10070 is the one left.
+                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 0), ["rats"] = (0, 0, 0, 0), ["wolves split"] = (0, 1, 0, 0), ["bandits split"] = (0, 1, 0, 3),
             };
             if (opened.TryGetValue(name, out var oe))
             {

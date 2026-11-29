@@ -189,6 +189,9 @@ public sealed class BattleDirector
     /// <summary>The follow camera, which has the picture in the player's free turn under <see cref="CameraTuning.Planner"/> (section 11).</summary>
     public BattleFollow Follow { get; } = new();
 
+    /// <summary>The aim's camera, which has the picture while a party member aims a blow under <see cref="CameraTuning.Planner"/> (section 12).</summary>
+    public BattleAim Aim { get; } = new();
+
     /// <summary>
     /// A drawn tick (Start Early): films <paramref name="frame"/>, the drawing composed, and returns the camera drawn.
     /// </summary>
@@ -301,6 +304,39 @@ public sealed class BattleDirector
         // battle (never closed, so the driver never saw the last strike, session 15282).
         // The follow camera (section 11): the player's turn open, the character moved since it opened (the opening shot is the present
         // camera's till then), no aim and no hand on the camera. Trek's camera writes the drawn camera, and the mover is kept on what it shows.
+        // The aim (section 12): a party member aiming a blow, one pose a target chosen as the menu opens, fixed till it closes; backed
+        // out, it pans back to the pose it opened from before the follow camera or the opening takes the picture again.
+        if (t.Planner != 0 && PlayerHasStick(composer) && _scene.Current is { } aimer && !_scene.Controlled(aimer) && Camera.Motion is { } aiming)
+        {
+            if (_scene.State == CombatState.TargetAttack && !_scene.Facts.Ranged && _scene.CameraOwner is { } cursor)
+            {
+                Driver.End();
+                Follow.End();
+                (_hold, _brace, _pin) = (null, null, null);
+                Camera.Holding = false;
+                var targets = new List<Combatant>();
+                foreach (var slot in _battle.TargetsA.Order.Append(_battle.TargetsA.Cursor))
+                {
+                    if (slot >= 0 && slot < _battle.Slots.Count && _battle.Slots[slot] is { } c && !targets.Contains(c))
+                        targets.Add(c);
+                }
+                if (!targets.Contains(cursor))
+                    targets.Add(cursor);
+                var aimShown = Aim.Step(aimer, targets, cursor, aiming, () => Driver.FieldFor(_battle, composer, t), composer.Timeline().Now, t);
+                Camera.Aimed(aimShown, Aim.Line, [_scene.Sphere(aimer), _scene.Sphere(cursor)]);
+                var placed = Camera.Camera;
+                return new DrawnCamera(placed.Position, placed.Aim, placed.LookXZ);
+            }
+            if (_scene.State == CombatState.Turn && Aim.Active && Aim.Of == aimer && Aim.Return(aiming, !_battle.StickCentred, t, out var back))
+            {
+                Follow.End();
+                Camera.Aimed(back, Aim.Line, [_scene.Sphere(aimer)]);
+                var placed = Camera.Camera;
+                return new DrawnCamera(placed.Position, placed.Aim, placed.LookXZ);
+            }
+        }
+        Aim.End();
+
         if (t.Planner != 0 && PlayerHasStick(composer) && _scene.State == CombatState.Turn && _scene.Current is { } mine && !_scene.Controlled(mine)
             && Camera.TurnOf == mine && !Camera.Opening && !Camera.Released && Camera.Motion is { } followed)
         {

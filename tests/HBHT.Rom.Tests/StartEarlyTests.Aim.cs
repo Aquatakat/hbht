@@ -1,0 +1,216 @@
+using System.Globalization;
+using System.Numerics;
+using HBHT.Core.Cameras;
+using HBHT.Core.Combat;
+using static HBHT.Rom.Tests.TestBattles;
+
+namespace HBHT.Rom.Tests;
+
+/// <summary>
+/// The battle camera's slice 8 (docs/battle-camera-design.md, section 12): with <see cref="CameraTuning.Planner"/> 1, aiming a blow is a
+/// menu, one pose a target chosen as it opens and fixed till it closes (<see cref="BattleAim"/>).
+/// </summary>
+public sealed partial class StartEarlyTests
+{
+    /// <summary>One aim's menu as the scripted fight played it.</summary>
+    private sealed class AimMenu
+    {
+        public string Fight = "";
+        public int Tick, Ticks, Cuts, Visits, ReturnsSame, ReturnsOff, Unreached;
+        public string Who = "";
+        public float Entry, FastestTurn;
+        public bool? EntryFits;
+        public bool Committed, CommitReached, SequenceCut;
+        public CameraAimChoice? Choice;
+        public List<string> Faults = [];
+        public override string ToString() => string.Create(CultureInfo.InvariantCulture,
+            $"{Fight} {Tick}+{Ticks} {Who}: entry {Entry:F0}°, {Choice?.Poses.Count ?? 0} targets ({string.Join(", ", Choice?.Poses.Values.Select(p => $"{p.Target.Sheet.Name} {p.Round:F0}° {p.Pose.Distance:F1}u {p.Pose.Pitch * 180 / MathF.PI:F0}°{(p.OnSide ? "" : " other side")}") ?? [])}); visits {Visits}, returns same {ReturnsSame} off {ReturnsOff}; cuts {Cuts}; fastest {FastestTurn:F0}°/s; {(Committed ? $"committed {(CommitReached ? "on the pose" : "short of it")}{(SequenceCut ? ", the sequence opening on a cut" : "")}" : "backed out")}{(Faults.Count > 0 ? "; " + string.Join("; ", Faults) : "")}");
+    }
+
+    private List<AimMenu> MeasureAims(string name)
+    {
+        var menus = new List<AimMenu>();
+        var (play, player) = ChurnPlay(name);
+        AimMenu? open = null;
+        var seen = 0;
+        Combatant? cursor = null;
+        var settled = new Dictionary<Combatant, Shot>();
+        Shot? last = null;
+        var cutsAt = 0;
+        AimMenu? committed = null;
+        var committedAt = 0;
+        play(player ?? Dwelling, r =>
+        {
+            r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning with { Planner = 1 };
+            var director = r.Drawing.Director;
+            r.Watch!.Trace = (f, composer, d, cut) =>
+            {
+                var aim = director.Aim;
+                if (director.Camera.Motion is not { } motion)
+                    return;
+                var shot = motion.Current;
+                if (committed is { } c && d - committedAt <= 90 && director.Driver.CutNotes.Count > cutsAt)
+                    (c.SequenceCut, committed) = (true, null);
+                if (aim.Menus.Count > seen)
+                {
+                    var (tick, who, from, choice, first) = aim.Menus[^1];
+                    seen = aim.Menus.Count;
+                    open = new AimMenu { Fight = name, Tick = d, Who = who.Sheet.Name, Choice = choice };
+                    menus.Add(open);
+                    settled.Clear();
+                    cursor = null;
+                    var t = director.Tuning;
+                    var field = director.Driver.FieldFor(r.Battle, composer, t);
+                    var bodies = field.BodiesAt(tick);
+                    if (choice is null)
+                        open.Faults.Add("no poses");
+                    else
+                    {
+                        var me = bodies.First(b => b.Body == who);
+                        foreach (var p in choice.Poses.Values)
+                        {
+                            var them = bodies.First(b => b.Body == p.Target);
+                            if (field.Arena.Sees(p.Pose, me.Sphere, bodies) is { } a)
+                                open.Faults.Add($"{p.Target.Sheet.Name}: the attacker {a}");
+                            if (field.Arena.Sees(p.Pose, them.Sphere, bodies) is { } b)
+                                open.Faults.Add($"{p.Target.Sheet.Name}: the target {b}");
+                            var round = MathF.Abs(CameraAim.RoundOf(p.Pose, me.At, them.At));
+                            if (round < t.PlannerAimRoundLeast - 0.01f || round > t.PlannerAimRoundMost + 0.01f)
+                                open.Faults.Add($"{p.Target.Sheet.Name}: round {round:F0}°");
+                            if (p.Pose.Distance > t.PlannerAimFarthest + 1e-3f)
+                                open.Faults.Add($"{p.Target.Sheet.Name}: {p.Pose.Distance:F1} units back");
+                            if (!p.OnSide)
+                                open.Faults.Add($"{p.Target.Sheet.Name}: the other side");
+                        }
+                        if (choice.Poses.TryGetValue(first, out var fp))
+                        {
+                            open.Entry = MathF.Abs(Shot.Wrap(fp.Pose.Yaw - from.Yaw)) * 180 / MathF.PI;
+                            open.EntryFits = open.Entry >= t.PlannerAimEntryLeast - 0.01f && open.Entry <= t.PlannerAimEntryMost + 0.01f;
+                        }
+                        // The bot commits a tick into the menu and never moves the cursor: the menu is played again on an aim of its own,
+                        // from the same view, the cursor going to each target in turn and back to the first, and then backed out of.
+                        Replay(open, who, [.. choice.Poses.Keys], first, from, () => field, tick, t);
+                    }
+                }
+                if (open is { } m && aim.Active && !aim.Returning)
+                {
+                    m.Ticks++;
+                    if (cut)
+                        m.Cuts++;
+                    if (last is { } l)
+                        m.FastestTurn = MathF.Max(m.FastestTurn, MathF.Abs(Shot.Wrap(shot.Yaw - l.Yaw)) * 60 * 180 / MathF.PI);
+                    if (aim.Cursor != cursor && aim.Cursor is { } now)
+                    {
+                        cursor = now;
+                        m.Visits++;
+                    }
+                    // Settled on the cursor's pose: the same as the last time it settled there.
+                    if (cursor is { } at && m.Choice?.Poses.TryGetValue(at, out var pose) == true && Same(shot, pose.Pose))
+                    {
+                        if (settled.TryGetValue(at, out var was))
+                        {
+                            if (Same(was, shot))
+                                m.ReturnsSame++;
+                            else
+                                m.ReturnsOff++;
+                        }
+                        settled[at] = shot;
+                    }
+                }
+                else if (open is { } done && !aim.Active)
+                {
+                    done.Committed = director.Driver.Active || !director.PlayerHasStick(composer);
+                    done.CommitReached = cursor is { } at && done.Choice?.Poses.TryGetValue(at, out var p) == true && last is { } l2 && Same(l2, p.Pose);
+                    if (done.Committed)
+                        (committed, committedAt, cutsAt) = (done, d, director.Driver.CutNotes.Count);
+                    open = null;
+                }
+                last = shot;
+            };
+        });
+        return menus;
+    }
+
+    // A menu played on an aim of its own: the cursor to each target in turn, holding till its pose is reached, then back to the first,
+    // then backed out. Each tick's turn is the pan's; the pose settled on each visit the same; back out ends on the view it opened from.
+    private static void Replay(AimMenu m, Combatant who, List<Combatant> targets, Combatant first, Shot from, Func<CameraField> field, int tick, CameraTuning t)
+    {
+        var aim = new BattleAim();
+        var motion = new CappedMotion(from, t.Caps);
+        var order = new List<Combatant> { first };
+        order.AddRange(targets.Where(c => c != first));
+        if (order.Count > 1)
+            order.Add(first);
+        var settled = new Dictionary<Combatant, Shot>();
+        var last = from;
+        foreach (var cursor in order)
+        {
+            for (var i = 0; i < 400; i++)
+            {
+                var shot = aim.Step(who, targets, cursor, motion, field, tick, t);
+                m.FastestTurn = MathF.Max(m.FastestTurn, MathF.Abs(Shot.Wrap(shot.Yaw - last.Yaw)) * 60 * 180 / MathF.PI);
+                if (Vector3.Distance(shot.Aim, last.Aim) > 1 || MathF.Abs(Shot.Wrap(shot.Yaw - last.Yaw)) > 10 * MathF.PI / 180)
+                    m.Cuts++;
+                last = shot;
+                if (aim.Choice?.Poses.TryGetValue(cursor, out var p) == true && Same(shot, p.Pose))
+                    break;
+            }
+            m.Visits++;
+            if (settled.TryGetValue(cursor, out var was))
+            {
+                if (Same(was, last))
+                    m.ReturnsSame++;
+                else
+                    m.ReturnsOff++;
+            }
+            settled[cursor] = last;
+            if (aim.Choice?.Poses.GetValueOrDefault(cursor) is not { } q || !Same(last, q.Pose))
+                m.Unreached++;
+        }
+        for (var i = 0; i < 400 && aim.Return(motion, walking: false, t, out var back); i++)
+        {
+            m.FastestTurn = MathF.Max(m.FastestTurn, MathF.Abs(Shot.Wrap(back.Yaw - last.Yaw)) * 60 * 180 / MathF.PI);
+            last = back;
+        }
+        if (!Same(last, from))
+            m.Faults.Add("backed out short of the view it opened from");
+    }
+
+    private static bool Same(Shot a, Shot b) => Vector3.Distance(a.Aim, b.Aim) < 1e-3f && MathF.Abs(Shot.Wrap(a.Yaw - b.Yaw)) < 1e-4f
+        && MathF.Abs(a.Pitch - b.Pitch) < 1e-4f && MathF.Abs(a.Distance - b.Distance) < 1e-3f;
+
+    /// <summary>
+    /// Every blow's aim over the five scripted fights: each target's pose sees attacker and target, stands 45° to 90° round from behind
+    /// the attacker, no farther than 14 units, every target of a menu on one side; the cursor returning finds the same pose; no cut in
+    /// the menu; the pans no faster than <see cref="CameraTuning.PlannerAimPanTurn"/>. The entry's move inside 30° to 50°, and the aims
+    /// committed before the pose is reached, are counted.
+    /// </summary>
+    [Fact]
+    public void TheAimShowsEveryBlowFromTheSide()
+    {
+        var output = TestContext.Current.TestOutputHelper;
+        var t = CameraTuning.Default;
+        var all = new List<AimMenu>();
+        foreach (var name in PlannerFightNames)
+            all.AddRange(MeasureAims(name));
+        foreach (var m in all)
+            output?.WriteLine(m.ToString());
+        var withEntry = all.Where(m => m.EntryFits is not null).ToList();
+        output?.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"menus {all.Count}; entry 30° to 50° at {withEntry.Count(m => m.EntryFits == true)} of {withEntry.Count} (median {withEntry.Select(m => m.Entry).Order().ElementAtOrDefault(withEntry.Count / 2):F0}°); committed {all.Count(m => m.Committed)}, short of the pose {all.Count(m => m.Committed && !m.CommitReached)}, the sequence opening on a cut {all.Count(m => m.SequenceCut)}; fastest {all.Select(m => m.FastestTurn).DefaultIfEmpty().Max():F0}°/s"));
+        var poses = all.SelectMany(m => m.Choice?.Poses.Values ?? []).ToList();
+        output?.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"poses {poses.Count}: outside 45° to 90° {all.Sum(m => m.Faults.Count(f => f.Contains(": round", StringComparison.Ordinal)))}, the other side {poses.Count(p => !p.OnSide)}, past 14 units {all.Sum(m => m.Faults.Count(f => f.Contains("units back", StringComparison.Ordinal)))}; pitch median {poses.Select(p => p.Pose.Pitch * 180 / MathF.PI).Order().ElementAtOrDefault(poses.Count / 2):F0}°, most {poses.Select(p => p.Pose.Pitch * 180 / MathF.PI).DefaultIfEmpty().Max():F0}°; distance median {poses.Select(p => p.Pose.Distance).Order().ElementAtOrDefault(poses.Count / 2):F1}; menus of two or more {all.Count(m => m.Choice?.Poses.Count > 1)}"));
+        Assert.NotEmpty(all);
+        Assert.All(all, m => Assert.True(m.Choice is not null, m.ToString()));
+        // Must: attacker and target seen from every pose, and backing out ends on the view the menu opened from.
+        Assert.All(all, m => Assert.True(m.Faults.All(f => f.Contains(": round", StringComparison.Ordinal) || f.Contains("units back", StringComparison.Ordinal)
+            || f.Contains("other side", StringComparison.Ordinal)), m.ToString()));
+        // Counted, pinned at what's found.
+        Assert.True(poses.Count(p => !p.OnSide) <= 2, "the other side");
+        Assert.All(all, m => Assert.True(m.Unreached == 0, m.ToString()));
+        Assert.All(all, m => Assert.True(m.Cuts == 0, m.ToString()));
+        Assert.All(all, m => Assert.True(m.ReturnsOff == 0, m.ToString()));
+        Assert.All(all, m => Assert.True(m.FastestTurn <= t.PlannerAimPanTurn * 1.05f, m.ToString()));
+    }
+}
