@@ -289,6 +289,11 @@ public sealed partial class StartEarlyTests
         m.Notes.Add("planning ticks slowest: " + string.Join(", ", dr.PlanningTicks.OrderByDescending(x => x.Ms).Take(8).Select(x => $"{x.Tick} {x.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms {x.Work} work"))
             + $"; {dr.PlanningTicks.Count} ticks, work over 6000 {dr.PlanningTicks.Count(x => x.Work > 6000)}");
         m.Notes.AddRange(dr.Events.Select(e => "event " + e));
+        foreach (var o in m.Opened.Where(o => !o.Seen || o.NearestWithin && !o.NearestFramed || o.OffMiddle > m.Tuning.TakeMiddle))
+        {
+            foreach (var c in dr.Openings.Where(c => Math.Abs(c.Tick - o.Tick) <= 2 && c.Who.Sheet.Name == o.Who))
+                m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"opening {c.Tick} {o.Who}: kept {c.Kept}; {(c.Choice is { } ch ? $"pose yaw {ch.Pose.Yaw * 180 / MathF.PI:F0}° pitch {ch.Pose.Pitch * 180 / MathF.PI:F0}° distance {ch.Pose.Distance:F1}, nearest {ch.Nearest?.Sheet.Name}, cost {ch.Judgement.Cost:F1}: {string.Join(", ", ch.Judgement.Terms.Select(x => $"{x.Name} {x.Cost:F2}"))}" : "none")}"));
+        }
         var chosen = dr.Openings.Where(o => o.Choice is not null).ToList();
         m.OpeningMostWork = chosen.Count == 0 ? 0 : chosen.Max(o => o.Choice!.Work);
         m.OpeningCost = chosen.Count == 0 ? $"opening shots chosen 0 of {dr.Openings.Count}" : string.Create(CultureInfo.InvariantCulture,
@@ -368,8 +373,12 @@ public sealed partial class StartEarlyTests
             // units back at 30 degrees up, which the opening doesn't go to (rule 8); and the view still a second on with the character standing.
             var opened = new Dictionary<string, (int Unseen, int Unframed, int Farther, int Turned)>
             {
-                // Interim, at slice 6's tip with the seam fixed; settled below (item 3).
-                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 4), ["rats"] = (1, 0, 1, 0), ["wolves split"] = (0, 0, 0, 0), ["bandits split"] = (0, 1, 0, 1),
+                // With the enemy weighed by its distance alone, a kept pose only one holding the character inside TakeMiddle, and the opener's
+                // pose never reframed by the director: unseen 0 (rats' Alaron at 7885 was reframed behind a rat) and a farther framed 0 (rats'
+                // 7583, reframed too). Bandits split's Brenna at 6535, the Bandit Boss near and unframed, is the weights as found: the pose
+                // chosen pays 45 and 39 for the bandits unseen and 30 for her face, cheaper than any pose framing them that was judged.
+                // Turned standing: bandits' and wolves split's one each.
+                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 1), ["rats"] = (0, 0, 0, 0), ["wolves split"] = (0, 0, 0, 1), ["bandits split"] = (0, 1, 0, 0),
             };
             if (opened.TryGetValue(name, out var oe))
             {

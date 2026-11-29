@@ -106,7 +106,8 @@ public static class CameraOpening
     /// <summary>
     /// Whether the opening keeps <paramref name="shown"/> rather than cutting to <paramref name="chosen"/> (section 10, "Ending a
     /// sequence"): within <see cref="CameraTuning.PlannerOpenKeepAim"/> and <see cref="CameraTuning.PlannerOpenKeepTurn"/> of it, seeing
-    /// the character, and framing the nearest enemy within <see cref="CameraTuning.PlannerOpenFall"/>.
+    /// the character, holding them inside <see cref="CameraTuning.TakeMiddle"/> of the middle, and framing the nearest enemy within
+    /// <see cref="CameraTuning.PlannerOpenFall"/>.
     /// </summary>
     public static bool Keeps(Shot shown, CameraOpeningChoice chosen, Combatant who, int tick, CameraField field)
     {
@@ -116,6 +117,11 @@ public static class CameraOpening
         var bodies = field.BodiesAt(tick);
         if (bodies.FirstOrDefault(b => b.Body == who) is not { Body: not null } me || field.Arena.Sees(shown, me.Sphere, bodies) is not null
             || !field.Arena.Framed(shown, me.Sphere))
+            return false;
+        // Held about where a follow shot would hold them: inside the middle zone the scorer charges nothing for (TakeMiddle), not merely
+        // in frame (tape 190122's 2391 kept Abrecan at 0.99 off the middle).
+        var (x, y, _) = ShotFraming.OnScreen(shown, me.At, field.Arena.Lens);
+        if (MathF.Max(MathF.Abs(x), MathF.Abs(y)) > t.TakeMiddle)
             return false;
         return chosen.Nearest is not { } n || bodies.FirstOrDefault(b => b.Body == n) is not { Body: not null } e || field.Arena.Framed(shown, e.Sphere);
     }

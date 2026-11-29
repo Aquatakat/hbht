@@ -703,7 +703,9 @@ public sealed class EnhancedCamera
         Steady = false;
         HeldOff = false;
         var own = goal;
-        if (!Released && !_intro && Reframe is { } reframe)
+        // Not the opener's pose: the scorer chose it whole, the character's sight a refusal, and reframed it hid them (rats 7885, Alaron
+        // cut to yaw 96° pitch 10° from the 90° and 14° chosen, behind a rat).
+        if (!Released && !_intro && !openerDecides && Reframe is { } reframe)
             goal = reframe(goal, _subjects);
         // What carries the shot (the walker, an AI's walk's rail) carries only a goal still aimed where this camera's own was: a goal
         // the director put elsewhere (a stop, the quiet's shot) doesn't move with them, and carried it ran the view past it (2.6 in the
