@@ -58,8 +58,15 @@ public sealed partial class StartEarlyTests
 
     private sealed partial class PlannerMeasure
     {
+        /// <summary>Ticks the driver had the picture while the player had the stick: the drawing in a turn the battle waits in.</summary>
+        public int StickDriven;
+        public string StickNote = "";
+
+        /// <summary>The battle's last strike: whether the driver had it, and seen.</summary>
+        public (int Tick, bool Driven, bool Seen) LastStrike;
+
         public override string ToString() => string.Create(CultureInfo.InvariantCulture,
-            $"watching {Watching} ticks; struck {Struck}, seen {Seen}, unseen {string.Join(", ", Unseen.Select(k => $"{k.Key} {k.Value}"))}; "
+            $"watching {Watching} ticks (in the player's turn {StickDriven}); last strike {LastStrike}; struck {Struck}, seen {Seen}, unseen {string.Join(", ", Unseen.Select(k => $"{k.Key} {k.Value}"))}; "
             + $"longest rest {RestLongest}; cuts watching {CutsWatching} (present camera's {PresentCutsWatching}); yaw rate {YawRate:F1}°/s, pitch rate {PitchRate:F1}°/s, yaw accel {YawAccel:F0}°/s², "
             + $"pitch accel {PitchAccel:F0}°/s², aim accel {AimAccel:F1} u/s²; eye below ground {BelowGround}; openings {Openings} (cut {OpeningsCut}, kept {OpeningsKept}, glided {OpeningsOther}); "
             + $"plans {Plans}, replans {Replans}, repairs {Repairs}; most work a tick {MostWork.Planned} work, {MostWork.Sight} sight tests; slowest tick {Slowest:F1} ms; first plans late {string.Join(" ", FirstLate.Order())}; capped {Capped}; ticks a tenth past the budget {OverBudget}; ran on {RanOn}, turned back {TurnedBack}; predictions checked {Predictions}, off {PredictionsMissed} (most {PredictionOff:F4})");
@@ -201,6 +208,11 @@ public sealed partial class StartEarlyTests
                         m.Notes.Add($"prediction off at {d} by {off}");
                     }
                 }
+                if (driving && f.State == CombatState.Turn && r.Battle.State == CombatState.Turn)
+                {
+                    if (m.StickDriven++ == 0)
+                        m.StickNote = $"first at {d}: {director.Driver.Line}";
+                }
                 if (driving)
                 {
                     m.Watching++;
@@ -251,6 +263,7 @@ public sealed partial class StartEarlyTests
                         continue;
                     m.Struck++;
                     var why = arena.Sees(drawn, new ShotSubject(at, res.Target.Body.ScaledRadius), field.BodiesAt(d));
+                    m.LastStrike = (d, driving, why is null);
                     if (why is null)
                     {
                         m.Seen++;
@@ -318,7 +331,12 @@ public sealed partial class StartEarlyTests
             // sequence's first take: wolves 2 to 1 and wolves split's 1, the wolf hidden by a body from the opening pose at commit; bandits 4 to 3
             // and bandits split 4 to 2 with PlannerOpenTurn 0.6, the opening nearer the view had; bandits split's repairs, a Human Bandit hidden
             // where the chain's blend saw it but the mover lagging it wouldn't, gone once Finish judges the strikes from the mover predicted.
-            ["wolves"] = (1, 0), ["bandits"] = (3, 0), ["rats"] = (0, 0), ["wolves split"] = (1, 0), ["bandits split"] = (2, 0),
+            // The driver given the picture by who has the stick (section 10, the seam): each fight's first sequence, the battle's first
+            // turn, gone, and the player's committed blows the driver's from the commit, the battle's last among them: bandits 1 to 4 at the
+            // enemy weight by distance (slice 6's tip), the last blow's own cut at 13601 and two sequences after a committed blow begun from
+            // the aim's pose rather than the present camera's strike, at 4864 and 5324.
+            // Bandits split's one tick over the budget is the hurried repair at 7480 (a Human Bandit hidden by a body at 7485), run unbudgeted.
+            ["wolves"] = (1, 0), ["bandits"] = (4, 0), ["rats"] = (0, 0), ["wolves split"] = (1, 0), ["bandits split"] = (2, 1),
         };
         foreach (var name in PlannerFightNames)
         {
@@ -333,6 +351,9 @@ public sealed partial class StartEarlyTests
             Assert.True(m.PitchAccel <= t.StopTurnAcceleration * 1.01f, $"{name}: pitch acceleration {m.PitchAccel}°/s²");
             Assert.True(m.AimAccel <= MathF.Max(t.TravelAcceleration, t.Caps.Aim) * 1.01f, $"{name}: aim acceleration {m.AimAccel} u/s²");
             Assert.Equal(0, m.BelowGround);
+            // Section 4: the driver has the picture only while nobody has the stick, and the battle's last blow is watched under it.
+            Assert.True(m.StickDriven == 0, $"{name}: driven {m.StickDriven} ticks of the player's turn, {m.StickNote}");
+            Assert.True(m.LastStrike.Driven && m.LastStrike.Seen, $"{name}: the last strike at {m.LastStrike.Tick}, driven {m.LastStrike.Driven}, seen {m.LastStrike.Seen}");
             Assert.True(m.Predictions > 0 && m.PredictionsMissed == 0, $"{name}: of {m.Predictions} strikes' predicted poses, {m.PredictionsMissed} off the pose shown (most {m.PredictionOff})");
             var bad = m.CutNotes.Where(n => !n.Contains("the chain's own cut into take 1", StringComparison.Ordinal) && !n.Contains(": cut for ", StringComparison.Ordinal)).ToList();
             Assert.True(bad.Count == 0, $"{name}: cuts not the chain's opening or a repair's: {string.Join("; ", bad)}");
@@ -347,7 +368,8 @@ public sealed partial class StartEarlyTests
             // units back at 30 degrees up, which the opening doesn't go to (rule 8); and the view still a second on with the character standing.
             var opened = new Dictionary<string, (int Unseen, int Unframed, int Farther, int Turned)>
             {
-                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 1), ["rats"] = (0, 2, 0, 1), ["wolves split"] = (0, 0, 0, 0), ["bandits split"] = (0, 0, 0, 1),
+                // Interim, at slice 6's tip with the seam fixed; settled below (item 3).
+                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 4), ["rats"] = (1, 0, 1, 0), ["wolves split"] = (0, 0, 0, 0), ["bandits split"] = (0, 1, 0, 1),
             };
             if (opened.TryGetValue(name, out var oe))
             {
