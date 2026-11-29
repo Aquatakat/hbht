@@ -1202,6 +1202,32 @@ public sealed class EnhancedCamera
     }
 
     /// <summary>
+    /// The chain's driver (<see cref="CameraDriver"/>) has the picture this tick, having stepped <see cref="Motion"/> toward
+    /// <paramref name="goal"/>: the shot is placed as every other is, a cut counted, and the intent filled from the driver's take.
+    /// </summary>
+    internal void Driven(Shot goal, bool cut, CameraDriver driver)
+    {
+        if (_motion is not { } m)
+            return;
+        if (cut)
+        {
+            Camera.Cut();
+            Cuts++;
+        }
+        (Goal, Planned, Watching, MoveShown, HitCut) = (goal, goal, true, null, false);
+        Kind = driver.Line;
+        Place(m.Current);
+        var intent = Intent;
+        intent.Subjects.Clear();
+        intent.Subjects.AddRange(driver.Subjects);
+        (intent.Goal, intent.Shown, intent.Kind, intent.Lens) = (goal, m.Current, Kind, Tuning.Lens);
+        (intent.Behind, intent.Framing, intent.FramingTo, intent.EyeRail, intent.Along, intent.Move) = (null, null, null, null, null, driver.Line);
+        intent.Rail.Clear();
+        intent.Moved = (driver.Line, 0);
+
+    }
+
+    /// <summary>
     /// Cuts to <paramref name="shot"/> now, from outside its own choosing: Start Early's director keeping a beat about to strike in shot
     /// (<see cref="BattleDirector"/>). Its own shot moves on from there.
     /// </summary>

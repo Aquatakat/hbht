@@ -3,6 +3,13 @@ using HBHT.Core.Cameras;
 
 namespace HBHT.Core.Combat;
 
+/// <summary>
+/// Where a chain's start pose is left from, when it isn't the present pose standing as the plan is made (section 10): the tick it may be
+/// left on (a camera still moving, where it comes to rest; a take held fixed, its <c>Ready</c>), the move it runs on till then, and its
+/// pose for each tick (<see cref="CameraTake.Running"/>).
+/// </summary>
+public sealed record ChainStart(int Tick, TakeMove? Move = null, Func<int, Shot>? Running = null);
+
 /// <summary>A body a take holds, where it's drawn at the tick the take is left or reached.</summary>
 public readonly record struct HeldBody(Combatant Body, Vector3 At, float Radius);
 
@@ -191,6 +198,17 @@ public static class CameraChain
     private static bool Framed(Shot pose, HeldBody h, Lens lens) =>
         ShotJudge.Fault(pose, new ShotSubject(h.At, h.Radius), new SightQuestion { Lens = lens }) is null;
 
+    /// <summary>Pairs of candidates compared by reference.</summary>
+    private sealed class ReferenceEqualityComparer2 : IEqualityComparer<(Candidate, Candidate)>
+    {
+        public static readonly ReferenceEqualityComparer2 Instance = new();
+
+        public bool Equals((Candidate, Candidate) x, (Candidate, Candidate) y) => ReferenceEquals(x.Item1, y.Item1) && ReferenceEquals(x.Item2, y.Item2);
+
+        public int GetHashCode((Candidate, Candidate) x) => HashCode.Combine(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(x.Item1),
+            System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(x.Item2));
+    }
+
     private sealed class Candidate(CameraTake take, CameraJudgement cheap, ChainEnd entry, ChainEnd exit)
     {
         public CameraTake Take { get; } = take;
@@ -221,7 +239,10 @@ public static class CameraChain
     /// <see cref="CameraTuning.ChainBin"/> degrees of yaw and each pitch, both by the yaw it's reached at and the yaw it's left at, so a
     /// candidate a little worse for its moment and well placed for the next stays. Null where there are no moments.
     /// </summary>
-    public static CameraChainPlan? Plan(IReadOnlyList<CameraMoment> moments, int now, Shot? present, CameraDice dice, CameraField field, bool thin = true)
+    /// <param name="from">Where the start pose is left from (section 10): the tick it may be left on, and the move it runs on meanwhile
+    /// (a take held fixed as a replan keeps it); null, the present pose left as the plan is made, standing.</param>
+    public static CameraChainPlan? Plan(IReadOnlyList<CameraMoment> moments, int now, Shot? present, CameraDice dice, CameraField field, bool thin = true,
+        ChainStart? from = null)
     {
         var n = moments.Count;
         if (n == 0)
@@ -239,6 +260,10 @@ public static class CameraChain
         var index = groups.Select((g, i) => (g, i)).ToDictionary(x => x.g, x => x.i);
         var pairs = new Dictionary<(int, int), float[]>();
         var starts = new Dictionary<int, float[]>();
+        // Every transition priced, by its two candidates (a pure function of them): a group thinned again keeps the prices of the pairs
+        // it still holds, so the lazy path's passes price each pair once (a plan of 128 passes priced 5.9 million without it).
+        var priced = new Dictionary<(Candidate, Candidate), float>(ReferenceEqualityComparer2.Instance);
+        var pricedFromStart = new Dictionary<Candidate, float>(ReferenceEqualityComparer.Instance);
         var evaluated = 0;
         var best = groups.ToDictionary(g => g, g => new float[g.Candidates.Count]);
         var back = groups.ToDictionary(g => g, g => new (Group? G, int K)[g.Candidates.Count]);
@@ -351,8 +376,8 @@ public static class CameraChain
             // A take isn't left before it's reached: where the one before was arrived at after its Ready, it's left from then.
             if (i > 0 && transitions[^1].Arrive > tr.Leave && path[i - 1].G.Candidates[path[i - 1].K] is { } a && transitions[^1].Arrive > a.Exit.Tick)
             {
-                var from = transitions[^1].Arrive;
-                tr = Transition(a.Exit with { Tick = from, Pose = a.Take.Running(from) }, c.Entry, t, a.Take.Running, c.Take.Running, c.Take.Start);
+                var arrived = transitions[^1].Arrive;
+                tr = Transition(a.Exit with { Tick = arrived, Pose = a.Take.Running(arrived) }, c.Entry, t, a.Take.Running, c.Take.Running, c.Take.Start);
             }
             transitions.Add(tr);
             // An approach's due the transition couldn't meet gave way to the strike's.
@@ -371,7 +396,7 @@ public static class CameraChain
         {
             var c = g.Candidates[k];
             return present is { } p
-                ? Transition(new ChainEnd(p, now, null, g.AtNow), c.Entry, t, null, c.Take.Running)
+                ? Transition(new ChainEnd(p, from?.Tick ?? now, from?.Move, g.AtNow), c.Entry, t, from?.Running, c.Take.Running)
                 : new CameraTransition(0, 0, 0, 0, c.Entry.Tick - now, false, now, []);
         }
 
@@ -382,8 +407,13 @@ public static class CameraChain
                 starts[gi] = row = Enumerable.Repeat(float.NaN, g.Candidates.Count).ToArray();
             if (float.IsNaN(row[k]))
             {
-                evaluated++;
-                row[k] = FromStart(g, k).Cost;
+                var c = g.Candidates[k];
+                if (!pricedFromStart.TryGetValue(c, out var cost))
+                {
+                    evaluated++;
+                    pricedFromStart[c] = cost = FromStart(g, k).Cost;
+                }
+                row[k] = cost;
             }
             return row[k];
         }
@@ -396,8 +426,13 @@ public static class CameraChain
             var at = ka * b.Candidates.Count + kb;
             if (float.IsNaN(row[at]))
             {
-                evaluated++;
-                row[at] = Link(a.Candidates[ka], b.Candidates[kb]).Cost;
+                var key2 = (a.Candidates[ka], b.Candidates[kb]);
+                if (!priced.TryGetValue(key2, out var cost))
+                {
+                    evaluated++;
+                    priced[key2] = cost = Link(key2.Item1, key2.Item2).Cost;
+                }
+                row[at] = cost;
             }
             return row[at];
         }

@@ -111,6 +111,9 @@ public sealed class CameraDice(ulong seed)
     /// <summary>Dice of their own for the <paramref name="n"/>th of something (a chain's group of moments), from the same seed.</summary>
     public CameraDice Fork(int n) => n == 0 ? new(_seed) : new(_seed ^ ((ulong)n * 0xD1B54A32D192ED03));
 
+    /// <summary>The driver's (<see cref="CameraDriver.SeedOf"/>): a battle's cosmetic seed and its sequence's first action.</summary>
+    public static CameraDice For(ulong battleSeed, int firstAction) => new(battleSeed ^ ((ulong)(uint)firstAction * 0xD1B54A32D192ED03) ^ 0x9E3779B97F4A7C15);
+
     public static CameraDice For(int battleSeed, int firstAction) => new(((ulong)(uint)battleSeed << 32) ^ (uint)firstAction ^ 0x9E3779B97F4A7C15);
 
     /// <summary>A number from 0 up to 1.</summary>

@@ -141,6 +141,9 @@ public sealed class CappedMotion
         return copy.Current;
     }
 
+    /// <summary>A copy, its speeds and caps as they are, to be stepped ahead without moving this one (the chain's driver's prediction).</summary>
+    public CappedMotion Copy() => (CappedMotion)MemberwiseClone();
+
     /// <summary>Jumps to a shot at rest.</summary>
     public void Cut(Shot shot)
     {

@@ -183,6 +183,9 @@ public sealed class BattleDirector
         }
     }
 
+    /// <summary>The chain's driver, which has the picture while the player watches under <see cref="CameraTuning.Planner"/>.</summary>
+    public CameraDriver Driver { get; } = new();
+
     /// <summary>
     /// A drawn tick (Start Early): films <paramref name="frame"/>, the drawing composed, and returns the camera drawn.
     /// </summary>
@@ -280,6 +283,22 @@ public sealed class BattleDirector
             else if (n < 0)
                 _playing.Add(BeatShots.Subject(f));
         }
+
+        // The chain's driver (docs/battle-camera-design.md, section 10, CameraTuning.Planner): while no turn of the player's is open it has
+        // the picture, stepping the present camera's mover and showing through its FollowCamera; none of the director's shot making runs.
+        // A turn opening, the present camera takes it from whatever pose it finds.
+        if (t.Planner != 0 && composer.Live is null && Camera.Motion is { } driven && frame.State != CombatState.Intro)
+        {
+            (_hold, _brace, _pin) = (null, null, null);
+            Camera.Holding = false;
+            Camera.Direct(true);
+            var goal = Driver.Step(composer, _battle, driven, t, out var cutNow);
+            Camera.Driven(goal, cutNow, Driver);
+            FillIntent();
+            var placed = Camera.Camera;
+            return new DrawnCamera(placed.Position, placed.Aim, placed.LookXZ);
+        }
+        Driver.End();
 
         if (_hold is { } h && h.Until < d)
             _hold = null;

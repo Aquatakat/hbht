@@ -295,9 +295,9 @@ best[j][k] = min over i (j-2 ≤ i ≤ j), and over every candidate k' of takes 
                  best[i-1][k']  +  transition(k' → k)  +  cost(k for moments i..j)
 ```
 
-The start is the pose the camera has when the plan is made. Its speed isn't used yet: the first transition is priced from rest.
+The start is the pose the camera has when the plan is made, left as it's made (the dry run). The driver passes a `ChainStart` instead: a camera still moving starts from where its mover comes to rest (`CappedMotion.Rest`), left on the tick it gets there, and a replan behind takes held fixed starts from the last of them, left at its `Ready` and running its move till then.
 
-It's `CameraChain.Plan` (`CameraChain.cs`), returning a `CameraChainPlan`: the takes (`ChainTake`), the transition into each (`CameraTransition`, the first from the start), the cost by term, and the work spent. Every number is a `Chain…` value in `CameraTuning`.
+Every transition priced is kept by its two candidates for the plan's life, so a group thinned again on a later pass of the lazy path doesn't price its pairs again: a plan of 128 passes priced 5.9 million transitions before, 153 thousand with it, the same chain. It's `CameraChain.Plan` (`CameraChain.cs`), returning a `CameraChainPlan`: the takes (`ChainTake`), the transition into each (`CameraTransition`, the first from the start), the cost by term, and the work spent. Every number is a `Chain…` value in `CameraTuning`.
 
 **A take over several moments.** The moments are joined into one (`CameraTakes.Join`): one span from the first's start to the last's end, every strike, walk and subject. Its base poses aim at the weighted middle of every subject at every subject tick, at the nearest distance that fits them all. It's judged against all the strikes.
 
@@ -335,6 +335,8 @@ Each tick while watching:
 5. **Check the next strike.** Predict the mover to the next strike's tick (`CappedMotion.Predict`). If the predicted pose doesn't see the target, repair (below).
 6. **Step the mover and place the eye**, as now.
 
+**As built (slice 5, in progress).** `CameraDriver` (`CameraDriver.cs`), owned by `BattleDirector` as `Driver`. `BattleDirector.Step` hands it the picture on every drawn tick with `Tuning.Planner` 1, no turn of the player's open (`composer.Live` null), the mover started and the battle past its intro; the director's hold, brace and pin are dropped and none of its shot making runs. The driver steps the present camera's own `CappedMotion` and `EnhancedCamera.Driven` places the shot, counts a cut and fills `Intent`, so `Director.Camera`, `Cuts`, the `FollowCamera` and the hand are untouched. As a turn opens the director runs again and the present camera opens it from the pose it finds, as it did before. Inside a take and between takes the goal is the chain's pose for the tick (`CameraChainPlan.At`, whose blend between two running takes keeps the velocity continuous) with its velocity from the pose a tick on; the mover runs under the watch's caps (`StopTurnAcceleration`, `StopTurnSpeed`, `TravelAcceleration`, `ControlPitchRate`). Where the timeline holds no moment, the plan is a slow orbit (`PlannerIdleTurn`) from where the mover comes to rest. The driver plans `PlannerHorizon` moments past the takes it keeps, and plans the rest as it enters its last take. Not yet built: the work budget's limit on one tick (`PlannerBudget` is declared and unused), the repair's first step (re-fitting distance and aim), the take that runs long judged by the scorer (a take's move simply runs on, `CameraTake.Running`), and the log block.
+
 **Replanning** happens when a sequence begins, when the timeline's version changes (in practice: the player pressed A to skip, or one of the rare catch-ups of section 5), and when a repair asks. The take being shown, and the take being travelled to, stay as they are unless a strike in them would go unseen. That's rule 9. Everything after them is planned afresh from where they end.
 
 **Repair**, in order, when a strike would go unseen:
@@ -342,6 +344,8 @@ Each tick while watching:
 1. Re-fit the take's distance and aim at the same yaw and pitch.
 2. Choose again for that take alone, from the present pose, with the transition priced as in section 9.
 3. Cut to the best candidate. Count it. A cut while watching is a failure to be looked into, not a mechanism.
+
+As built, the check predicts a copy of the mover (`CappedMotion.Copy`) along the chain to each strike within `PlannerLook` ticks. Step 1 isn't built. Step 2 plans everything again from the mover, once a strike. Step 3, if that still leaves it unseen, cuts `ChainLead` ticks before the strike to the take holding it, as that take runs then, and plans what follows from there.
 
 **Beginning a sequence.** The player commits an action. The timeline is complete a median of 7 ticks later, and the player's own result is at least 40 ticks off when it's first known (section 5). The camera keeps the aim's pose until the timeline says it's complete, or for 12 ticks, whichever comes first, and then makes the first plan from that pose. A plan made before the timeline was complete is made again when it is. Rule 10 says this moment may hold or move as the next shot needs, which is exactly what a transition out of the aim's pose is.
 

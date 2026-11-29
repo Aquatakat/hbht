@@ -1041,6 +1041,39 @@ public sealed record CameraTuning
     public int ChainBinKeep { get; init; } = 1;
 
     /// <summary>
+    /// The battle camera's slice 5 (docs/battle-camera-design.md, section 10): 1, the chain drives the picture while the player watches
+    /// (<see cref="CameraDriver"/>); 0, the present camera does. The player's turn, aiming and the hand are the present camera's either way.
+    /// </summary>
+    public int Planner { get; init; }
+
+    /// <summary>
+    /// The most drawn ticks the driver keeps the aim's pose after the player commits before it plans, if the timeline isn't complete by
+    /// then (section 10, "Beginning a sequence"): it's complete a median of 7 ticks later.
+    /// </summary>
+    public int PlannerWait { get; init; } = 12;
+
+    /// <summary>
+    /// The most transitions one plan of the driver's may price (section 10, "A work budget"), counted in work so a replay is the same on
+    /// any machine: past it the path is found on the moments planned so far and the rest go on the next plan. 0: no limit.
+    /// </summary>
+    public int PlannerBudget { get; init; }
+
+    /// <summary>
+    /// How many moments past the takes held fixed the driver plans at once (section 10, "A work budget"), the rest planned as the takes
+    /// are used up. 0: every moment.
+    /// </summary>
+    public int PlannerHorizon { get; init; } = 4;
+
+    /// <summary>The driver's orbit where the timeline holds nothing to show, degrees a second, so the camera is never at rest (rule 4).</summary>
+    public float PlannerIdleTurn { get; init; } = 3;
+
+    /// <summary>
+    /// How far ahead, drawn ticks, the driver predicts its mover along the chain to the next strike to see whether the target is seen as
+    /// it strikes (section 10's step 5), and repairs if not.
+    /// </summary>
+    public int PlannerLook { get; init; } = 180;
+
+    /// <summary>
     /// The nearest a stop's shot stands, units: a result and its source at about 28% of the screen's height, where the finder's
     /// <see cref="MinDistance"/> (6) had them at 36% (the user's note 4123, Nov 22: "could be zoomed out a tad").
     /// </summary>
