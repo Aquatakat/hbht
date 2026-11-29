@@ -265,7 +265,7 @@ It's `CameraScorer.Judge(pose, instant, arena)` (`CameraScorer.cs`). A `CameraIn
 | Term | Starting cost | Rule |
 | --- | --- | --- |
 | At a tick judged, any subject but a strike's target out of frame or hidden: a source, a walker, another arc's body in a joined moment | 60° × its weight (`TakeSubjectUnseen`) | 12, 13 |
-| At a strike, the target away from the middle; with no strike, the heaviest subject | up to 30°, growing past the middle 45% of the frame (`TakeOffMiddle`, `TakeMiddle`) | 11 |
+| At a strike, the target away from the middle; with no strike, the heaviest subject | up to 60°, growing past the middle 45% of the frame (`TakeOffMiddle`, `TakeMiddle`). It began at 30° (section 9, the travel) | 11 |
 | A walk that matters: the share of its last two seconds the walker is out of frame | up to 40° (`TakeWalkUnseen`, `TakeWalkWindow`) | 13 |
 | The view's angle round from the source-target line, against the angle the arc's reach asks for: side-on (90°) at a reach of 4.5 or less, along the line with the source behind the target (0°) at 11.5 or more, in proportion between. Nothing for a result on its own source. | 0.3° per degree (`TakeAngle`) | "how much we like an angle for an attack" |
 | Distance beyond the nearest that fits | 10° per doubling (`TakeDistance`) | 8, 16 |
@@ -306,7 +306,7 @@ It's `CameraChain.Plan` (`CameraChain.cs`), returning a `CameraChainPlan`: the t
 **The transition's cost** (`CameraChain.Transition`, a pure function of the two ends, `ChainEnd`):
 
 - *The turn*: 1° per degree of yaw between the pose the take is left at and the pose the next is reached at.
-- *The travel*: 3° per unit the aim moves.
+- *The travel*: 1° per unit the aim moves (`ChainTravel`). It began at 3°. With that and 30° for a target off the middle, the chain held a struck character at the back of a wider shot sooner than go to them: at the user's note 5140 it kept Alaron 19 units from the eye and off-centre at his strike, where the present camera, in the stretch the user liked, went to him and then slid its aim 9 units to Abrecan without turning. Rule 11 asks for the eye to be led to what happens next, not for it to be somewhere in frame. At 1° and 60° the chain does there what the camera did (yaws 151°, 156° and 165° at the three strikes to the camera's 149°, 154° and 163°, the aim on each in turn).
 - *Sides*: 45° where a pair of bodies both takes hold swaps order across the screen (rule 15). A body is held when it's a subject of the take and in frame in that pose. Only a pair at least a tenth of the half-width apart in both poses counts (`ChainSidesApart`), so two near poses can't fire it, and a body alone has no side. It's counted once a transition.
 - *The same move*: 20° where the next take makes the same kind of move the same way (rule 14).
 - *The time it needs against the time there is.* The time needed is the longest of: the yaw's rest-to-rest time at 60°/s² and 42°/s (`BeatShots.TurnTime`), the aim's flight at 20 units/s² (`CameraTuning.Flight`), and the pitch at 15°/s. The camera leaves as soon as it may (section 10's "setting off"), and the time there is runs from then to `Due` in the next. The time needed is measured once more from the pose the take left has run to as it leaves, to the next take's pose for the tick it arrives.
@@ -433,7 +433,7 @@ One slice at a time. Each ends with the fast suite passing (`dotnet test --filte
 | 2 | Moments, and `hbht camera plan` | Done: `CameraMoment.cs`, `TimelineCheck.cs`, `PlanReport.cs` |
 | 2b | The composer draws a caster's own part of a spell cast at several (section 5) | Done: `BattleComposer.SelfStruck` |
 | 3 | The scorer and candidates | Done: `CameraScorer.cs`, `CameraTake.cs`, `camera plan --score` |
-| 4 | The chain, dry | Built: `CameraChain.cs`, `camera plan --chain`. Being corrected: when the camera leaves a take (section 10's "setting off") |
+| 4 | The chain, dry | Done: `CameraChain.cs`, `camera plan --chain` and `--chain-json`. Waiting on the user's reading of the comparison |
 | 5 | The chain drives watching | |
 | 6 | The opening shot | |
 | 7 | The follow camera | |

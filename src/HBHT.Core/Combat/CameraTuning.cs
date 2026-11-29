@@ -928,9 +928,10 @@ public sealed record CameraTuning
 
     /// <summary>
     /// At a strike, the target away from the middle costs up to <see cref="TakeOffMiddle"/>, growing from <see cref="TakeMiddle"/> of the
-    /// lens's margins to their edge.
+    /// lens's margins to their edge. It began at 30, which with travel at 3 a unit had the chain hold a struck party member at the
+    /// back of a wider shot rather than go to them (rule 11; the user's note 5140 on tape 2026-11-28_190122).
     /// </summary>
-    public float TakeOffMiddle { get; init; } = 30;
+    public float TakeOffMiddle { get; init; } = 60;
 
     /// <inheritdoc cref="TakeOffMiddle"/>
     public float TakeMiddle { get; init; } = 0.45f;
@@ -994,8 +995,11 @@ public sealed record CameraTuning
     /// <summary>The transition's turn, a degree of yaw from one take's pose as it's left to the next's as it's reached.</summary>
     public float ChainTurn { get; init; } = 1;
 
-    /// <summary>The transition's travel, a unit the aim moves.</summary>
-    public float ChainTravel { get; init; } = 3;
+    /// <summary>
+    /// The transition's travel, a unit the aim moves. It began at 3: a slide of the aim at a steady yaw is what the user liked between
+    /// two results at two places (<see cref="TakeOffMiddle"/>), and the time it needs is priced apart.
+    /// </summary>
+    public float ChainTravel { get; init; } = 1;
 
     /// <summary>
     /// A pair of bodies both takes hold (in frame in both poses, at least <see cref="ChainSidesApart"/> of the screen's half-width apart

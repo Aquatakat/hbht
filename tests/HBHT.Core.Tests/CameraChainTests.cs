@@ -95,7 +95,7 @@ public sealed class CameraChainTests
         Assert.Equal(30, Term(tr.Terms, CameraChain.Turn), 2);
         Assert.Equal(2 * Tuning.ChainTravel, Term(tr.Terms, CameraChain.Travel), 2);
         Assert.Equal(0, Term(tr.Terms, CameraChain.ShortOfTime));
-        Assert.Equal(30 + 6, tr.Cost, 2);
+        Assert.Equal(30 * Tuning.ChainTurn + 2 * Tuning.ChainTravel, tr.Cost, 2);
         Assert.Equal((int)MathF.Ceiling(BeatShots.TurnTime(30 * Deg, Tuning) * 60), tr.Need);
         // It leaves as soon as it may: at once, or as the next take's span begins, less the time it needs.
         Assert.Equal(0, tr.Leave);
