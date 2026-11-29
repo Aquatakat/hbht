@@ -448,7 +448,7 @@ One slice at a time. Each ends with the fast suite passing (`dotnet test --filte
 | 2b | The composer draws a caster's own part of a spell cast at several (section 5) | Done: `BattleComposer.SelfStruck` |
 | 3 | The scorer and candidates | Done: `CameraScorer.cs`, `CameraTake.cs`, `camera plan --score` |
 | 4 | The chain, dry | Done: `CameraChain.cs`, `camera plan --chain` and `--chain-json`. The user read the comparison (Nov 29): "the movement decisions it's making look good" |
-| 5 | The chain drives watching | Done, behind `Planner=1`: `CameraDriver.cs`, `CameraChain.Planning.cs`, `StartEarlyTests.Planner.cs`, `camera plan --chain --battle-camera Planner=1`. Waiting on the user's recording |
+| 5 | The chain drives watching | Done, behind `Planner=1`: `CameraDriver.cs`, `CameraChain.Planning.cs`, `StartEarlyTests.Planner.cs`, `camera plan --chain --battle-camera Planner=1`. The user's first tape under it is read (section 15): two faults in the seam and two in what the chain chose, being fixed |
 | 6 | The opening shot | |
 | 7 | The follow camera | |
 | 8 | Targeting as a menu | |
@@ -550,6 +550,23 @@ So six of the ten are in the player's own turn, one is an aim, and three are wat
 
 **The five earlier tapes** (`2026-11-28_09…`) hold their recorded path only for their first thousand to five thousand ticks (the handoff has the ticks). They're still useful for the timeline, moments and the dry chain, which need the schedule and not the player's path.
 
+**The first tape under `Planner=1`.** `out/recordings/2026-11-29_110041`, four party members against four wolves, recorded at `ff427162` (slice 5, the old opening shot, follow shot and aim). Its ten notes, by session tick:
+
+| Tick | The user's note | What the log shows | Whose |
+| --- | --- | --- | --- |
+| 1412 | "Oh we just rotatin'." | The driver had the picture from 468 to 2166, the whole of the battle's first turn and the wolf's after it, on its slow orbit (`Idle`), while the player walked Abrecan 7 units. `composer.Live` is null through a battle's first turn, and the seam asked only that. | The seam: a fault |
+| 4128 | "The camera is fighting doing a soft glide behind him and trying to frame a wolf I think? I would also expect the camera to more closely follow where Alaron is moving to, rather than where he's just left." | Control, the old follow shot ("over the shoulder at a pack of 2"). | Slice 7: the follow point on its leash is exactly "where he's moving to" |
+| 4641 | "Little bit of a herky-jerky motion when Rheda stopped here." | Control, the old follow shot. | Slice 7 |
+| 6519 | "You can feel the camera trying to settle on different things as Brenna approaches, even though her movement was pretty simple." | Control. The kind goes "toward a pack of 3", "over the shoulder", "at a pack of 3" in 130 ticks. | Slice 7 |
+| 6982 | "Little bit of an overshoot at the end of the pans between Alaron and Abrecan." | Watching. Travelling into take 2 (a push in turning left) the yaw goes 142° to 134°, a pan right, and then the take's own move turns it left, 134° to 137°: the pan arrives and reverses. | The chain: a transition isn't priced for running against the move it arrives into |
+| 8449 | "The distant shot of Alaron getting attacked felt a bit surprising after having been looking at Abrecan getting attacked. I was thinking about this one: We might want to apply some amount of negative scoring for shots that frame irrelevant actors." | Watching, 7668 to 8454. One take held 700 ticks, aimed at the wolf Brenna had struck, pulling out and orbiting 36°, through three wolves' attacks on Abrecan and one on Alaron: each wolf's action joined the one moment, and the plan was made again three times in 50 ticks as it did. | Moments: arcs that follow one another shouldn't be one moment. The scorer: the user's new term, bodies in frame that a strike isn't about |
+| 9423 | "Lots of peculiar movement here while moving Rheda." | Control. The yaw goes -144° to -174° to -157° as she walks. | Slice 7 |
+| 11656 | "I would expect a more aggressive turn into the melee targeting. I think I'd mentioned between 45 and 90 degrees from the direction that the attacker is facing, on either side." | Brenna aiming a blow, the old aim's shot: the yaw goes 56° to 46°. | Slice 8, which section 12 already has at 45° to 90° |
+| 14756 | "Every player-controlled movement is just a little peculiar and wobbly as they approach their stop." | Control, the old follow shot. | Slice 7 |
+| 15391 | "A shot here where Brenna wasn't occluding the attack would have been better." | Abrecan's blow ends the battle. The action never closes, so `composer.Live` stays set, the driver never has the picture, and the old camera holds the aim's shot through the strike with Brenna in front. | The seam: a fault |
+
+Five of the ten are the old follow shot in the player's turn, which slice 7 replaces; one is the old aim. Of the four that are the new camera's, two are the seam taking or not taking the picture and two are what the chain chose. None is about a cut while watching or a strike unseen: the driver cut once (a repair, the mover behind the plan's blend, since cured by judging a plan's strikes from the mover's predicted pose) and repaired three times. A replay of this tape holds to the game through session tick 5838 and departs at a menu the player opened in the battle, which closes 5 drawn ticks sooner replayed; the game's own log is the record of the rest.
+
 ## 16. How to work on it
 
 From the handoff's lessons and this session's:
@@ -573,4 +590,4 @@ From the handoff's lessons and this session's:
 - **Whether `BodyAt` can match the drawing exactly.** Without presses it did, every comparison. In the fights where A skips holds, a body was drawn one recorded tick behind the forecast with no press since the forecast was made (rats skipping holds at drawn tick 341, a Giant Rat drawn from 2411, foretold 2412, forecast made at 218; Alaron at 1626, 1645 and 2164). The version rises then, so a planner sees it, but the cause isn't found. A skip leaves some state the forecast doesn't read.
 - **Travel between takes.** The mover goes straight from pose to pose and the eye is lifted over ground it meets. The user once proposed a high bridge between two far subjects: up, between and to the side, then turning and coming down. The chain may make it unnecessary by never asking for such a transition. If it's still wanted, it's a kind of take, not a patch on the mover.
 - **The ranged aim's 55° shot** against rule 8 (section 12).
-- **Whether a strike's own source standing in front of its target hides it.** Rule 3 as built says yes: the opening cut on record (section 10) is Alaron hiding the bandit he strikes from the aim's shot behind him. An over-the-shoulder shot of one's own attack is ordinary film grammar, and the user hasn't been asked.
+- **Whether a strike's own source standing in front of its target hides it.** Rule 3 as built says yes: the opening cut on record (section 10) is Alaron hiding the bandit he strikes from the aim's shot behind him. Answered by the user's tape of Nov 29 (section 15): a melee aim should stand 45° to 90° round from the attacker's facing (note 11656), and a blow seen past another body "would have been better" unhidden (note 15391). So it hides it, rule 3 stands as built, and slice 8's menu shot is what keeps the attacker out of the way.
