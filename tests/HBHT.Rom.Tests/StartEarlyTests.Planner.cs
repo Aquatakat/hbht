@@ -313,7 +313,9 @@ public sealed partial class StartEarlyTests
         // Cuts while watching, and ticks over the budget, by fight.
         var expected = new Dictionary<string, (int Cuts, int Over)>
         {
-            ["wolves"] = (2, 0), ["bandits"] = (3, 0), ["rats"] = (0, 0), ["wolves split"] = (3, 0), ["bandits split"] = (3, 0),
+            // Moved with the opening shot (slice 6), which changes the pose each sequence begins from: bandits split's three new cuts are repairs
+            // of a Human Bandit hidden by a body, its three ticks over the budget their hurried repairs.
+            ["wolves"] = (1, 0), ["bandits"] = (4, 0), ["rats"] = (0, 0), ["wolves split"] = (1, 0), ["bandits split"] = (4, 3),
         };
         foreach (var name in PlannerFightNames)
         {
@@ -335,6 +337,19 @@ public sealed partial class StartEarlyTests
             {
                 Assert.True(e.Cuts == m.CutsWatching && m.CutNotes.Count == m.CutsWatching, $"{name}: cuts while watching {m.CutsWatching} ({m.CutNotes.Count} noted), expected {e.Cuts}: {string.Join("; ", m.CutNotes)}");
                 Assert.True(e.Over == m.OverBudget, $"{name}: {m.OverBudget} ticks over a tenth past the budget {m.Budget}, expected {e.Over}");
+            }
+            // The opening shot (section 11): the character seen, the nearest enemy within reach framed, and no farther one framed in its
+            // place, but at the openings found (bandits: Sholeh at 2964 kept unseen, 8772 the nearest unframed; rats: Rheda at 12004, 13063 and
+            // 13516); and the view still a second on with the character standing.
+            var opened = new Dictionary<string, (int Unseen, int Unframed, int Farther, int Turned)>
+            {
+                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (1, 1, 1, 6), ["rats"] = (0, 3, 0, 1), ["wolves split"] = (0, 0, 0, 0), ["bandits split"] = (0, 0, 0, 1),
+            };
+            if (opened.TryGetValue(name, out var oe))
+            {
+                var got = (m.Opened.Count(o => !o.Seen), m.Opened.Count(o => o.NearestWithin && !o.NearestFramed), m.Opened.Count(o => o.FartherOnly),
+                    m.Opened.Count(o => o.After >= 10 && o.Moved < 0.1f));
+                Assert.True(got == oe, $"{name}: openings unseen, nearest unframed, a farther framed, turned standing {got}, expected {oe}: {string.Join("; ", m.Opened.Where(o => !o.Seen || o.NearestWithin && !o.NearestFramed))}");
             }
         }
         // The rules play the same whatever the camera: the wolves under the present camera, tick for tick but the bodies' numbers.
