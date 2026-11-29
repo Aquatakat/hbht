@@ -70,7 +70,7 @@ public sealed record CameraMoment(int Start, int End, CameraShape Shape, IReadOn
 /// <summary>Arcs and moments from a timeline: pure functions, no camera, composer or clock inside.</summary>
 public static class CameraMoments
 {
-    public const float TargetWeight = 1f, SourceWeight = 0.5f, WalkerWeight = 0.5f;
+    public const float TargetWeight = 1f, SourceWeight = 0.5f, WalkerWeight = 0.5f, WalkedAtWeight = 1f;
 
     /// <summary>Each scheduled action with something left to show from the timeline's now as an arc, in the order of their landing ticks.</summary>
     public static IReadOnlyList<CameraArc> Arcs(BattleTimeline timeline, CameraTuning tuning)
@@ -126,8 +126,10 @@ public static class CameraMoments
     /// expected to open (<see cref="BattleTimeline.TurnOpensBy"/>). What is past is left out (<see cref="Arc"/>); every result left
     /// is in exactly one moment.
     /// </summary>
-    public static IReadOnlyList<CameraMoment> Of(BattleTimeline timeline, BodyPlace place, CameraTuning tuning)
+    /// <param name="bodies">The bodies on the field, among which an approach's walked-at body is found (<see cref="WalkedAt"/>); none, none is.</param>
+    public static IReadOnlyList<CameraMoment> Of(BattleTimeline timeline, BodyPlace place, CameraTuning tuning, IEnumerable<Combatant>? bodies = null)
     {
+        var field = bodies?.ToList() ?? [];
         var arcs = Arcs(timeline, tuning);
         var groups = new List<List<CameraArc>>();
         foreach (var arc in arcs.Where(x => x.Strikes.Count > 0))
@@ -138,11 +140,11 @@ public static class CameraMoments
             else
                 groups.Add([arc]);
         }
-        var moments = groups.Select(g => Make(g, place)).ToList();
+        var moments = groups.Select(g => Make(g, place, field, tuning)).ToList();
         foreach (var arc in arcs.Where(x => x.Strikes.Count == 0 && x.Walks.Count > 0))
         {
             if (!moments.Any(m => m.Start <= arc.End && arc.Start <= m.End))
-                moments.Add(Make([arc], place));
+                moments.Add(Make([arc], place, field, tuning));
         }
         moments.Sort((x, y) => x.Start != y.Start ? x.Start.CompareTo(y.Start) : x.End.CompareTo(y.End));
         if (timeline.TurnOpensBy is { } opens)
@@ -152,16 +154,16 @@ public static class CameraMoments
             {
                 var from = Math.Max(lastEnd + 1, timeline.Now);
                 var before = moments.Count > 0 ? moments.MaxBy(m => m.End)! : null;
-                var bodies = new List<CameraSubject>();
+                var lull = new List<CameraSubject>();
                 if (before is not null)
                 {
                     foreach (var (body, weight) in Weights(before.Subjects))
                     {
                         if (place(body, from) is { } at)
-                            bodies.Add(new CameraSubject(body, at, weight));
+                            lull.Add(new CameraSubject(body, at, weight));
                     }
                 }
-                moments.Add(new CameraMoment(from, opens, CameraShape.None, [], [], [], [new CameraSubjects(from, bodies)], Lull: true));
+                moments.Add(new CameraMoment(from, opens, CameraShape.None, [], [], [], [new CameraSubjects(from, lull)], Lull: true));
             }
         }
         return moments;
@@ -194,7 +196,28 @@ public static class CameraMoments
     private static float? Apart(CameraStrike s) =>
         s.TargetAt is { } t && s.SourceAt is { } src && s.Source != s.Target ? Vector2.Distance(new(t.X, t.Z), new(src.X, src.Z)) : null;
 
-    private static CameraMoment Make(List<CameraArc> arcs, BodyPlace place)
+    /// <summary>
+    /// Who a walk is walked at: the body hostile to the walker nearest the walk's end, across the ground, within
+    /// <see cref="CameraTuning.MomentWalkedAt"/> of it, placed where it's drawn at <paramref name="tick"/>; null for none (a flee, a reserve
+    /// walking on with nobody there).
+    /// </summary>
+    public static (Combatant Body, Vector3 At)? WalkedAt(ScheduledWalk w, int tick, BodyPlace place, IReadOnlyList<Combatant> bodies, CameraTuning tuning)
+    {
+        (Combatant, Vector3)? best = null;
+        var most = tuning.MomentWalkedAt;
+        var end = new Vector2(w.To.X, w.To.Z);
+        foreach (var b in bodies)
+        {
+            if (b == w.Body || b.Hostile == w.Body.Hostile || place(b, tick) is not { } at)
+                continue;
+            var d = Vector2.Distance(end, new Vector2(at.X, at.Z));
+            if (d <= most)
+                (best, most) = ((b, at), d);
+        }
+        return best;
+    }
+
+    private static CameraMoment Make(List<CameraArc> arcs, BodyPlace place, IReadOnlyList<Combatant> field, CameraTuning tuning)
     {
         var strikes = arcs.SelectMany(x => x.Strikes).OrderBy(s => s.Tick).ToList();
         var walks = arcs.SelectMany(x => x.Walks).OrderBy(w => w.Start).ToList();
@@ -218,7 +241,11 @@ public static class CameraMoments
                     Add(src, s.SourceAt, SourceWeight);
             }
             foreach (var w in walks.Where(w => w.Start <= tick))
+            {
                 Add(w.Body, place(w.Body, tick) ?? (w.End <= tick ? w.To : null), WalkerWeight);
+                if (WalkedAt(w, tick, place, field, tuning) is { } at)
+                    Add(at.Body, at.At, WalkedAtWeight);
+            }
             subjects.Add(new CameraSubjects(tick, [.. bodies.Values]));
         }
         return new CameraMoment(start, end, shape, arcs, strikes, walks, subjects);

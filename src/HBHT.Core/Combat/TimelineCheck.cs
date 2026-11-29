@@ -126,7 +126,7 @@ public sealed class TimelineCheck(string fight)
         // The moments, asked as the version rises.
         if (Moments is { } tuning && (Plan is null || _was is null || _was.Version != tl.Version))
         {
-            Plan = CameraMoments.Of(tl, c.BodyAt, tuning);
+            Plan = CameraMoments.Of(tl, c.BodyAt, tuning, drawing.Battle.Combatants);
             // Every result listed to strike from now on in exactly one moment, and none in several.
             var listed = tl.Actions.SelectMany(a => a.Results).Select(r => (r.Beat, Ahead: r.Strike >= tl.Now));
             if (listed.Any(r => Plan.Sum(m => m.Strikes.Count(s => s.Beat == r.Beat)) is var n && (n > 1 || r.Ahead && n != 1)))

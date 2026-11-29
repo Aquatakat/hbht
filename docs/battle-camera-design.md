@@ -196,7 +196,7 @@ A moment (`CameraMoment`) records:
 - its span: from its earliest arc's start (the action's start, or a walk's if sooner) to the last result's hold ending (an arc with no result: its last walk's end). It can begin in the past (for the player's own action, when their turn opened): the camera's time for it begins at the later of that and now;
 - its **strikes** (`CameraStrike`): drawn tick, kind, target, source, where both are drawn then, and the hold's end, for each result. These are the hard deadlines;
 - its **approach**: each walk of its arcs (`ScheduledWalk`: body, start tick, end tick, path);
-- its **subjects** at each strike tick (`CameraSubjects`), with weights: targets 1, sources 0.5, walkers 0.5. A walker counts from its walk's start, where `BodyAt` places it. A body that is two of these weighs the most of them. A moment with no strikes has its subjects at its last walk's end.
+- its **subjects** at each strike tick (`CameraSubjects`), with weights: targets 1, sources 0.5, walkers 0.5, and whoever a walk is walked at 1. A walker counts from its walk's start, where `BodyAt` places it. Who a walk is walked at is the body hostile to the walker nearest the walk's end within 8 units across the ground (`MomentWalkedAt`, the present director's test), placed where it's drawn at the subjects' tick; a flee or a reserve walking on with nobody there adds nobody. `CameraMoments.Of` takes the bodies on the field for this. A body that is two of these weighs the most of them. A moment with no strikes has its subjects at its last walk's end.
 
 Every result listed to strike from now on is in exactly one moment. Over the eight scripted fights and the six tapes of Nov 28, every result was in exactly one moment of the plan standing on the drawn tick the timeline had it strike, and no plan split one.
 
@@ -206,35 +206,41 @@ Every result listed to strike from now on is in exactly one moment. Over the eig
 
 ## 7. Takes and their candidates
 
-A take covers one moment, or two or three consecutive moments when one setup can show them all (the user's "a wider shot first").
+A take covers one moment, or two or three consecutive moments when one setup can show them all (the user's "a wider shot first"). Slice 3 builds the take for one moment, in `CameraTake.cs`: `CameraTakes.BasePoses`, `Moves`, `Instants`, `Judge` and `Choose`, with `CameraTake` (a `TakeMove`, its start and end pose, its span and its turn), `CameraChoice` and `CameraDice`.
 
-**A candidate take is a move, not a pose.** It's a base pose, a kind of slow move, and a direction:
+**Its span.** A take for one moment runs from the later of the moment's start and the timeline's now to the moment's end, and at least `TakeLeast` (60) drawn ticks. The turn's opening is only a lower bound, and the take runs on past it, so a lull a tick long still has a take that moves.
+
+**A candidate take is a move, not a pose.** It's a base pose, which is its start pose, a kind of slow move, and a direction:
 
 | Move | What changes over the take | Rate (today's values, which the user liked) |
 | --- | --- | --- |
-| Orbit, either way | yaw | 3.75° to 6.5° a second, faster from farther back |
-| Push in | distance down, with a slight turn | 6% of the distance a second, at most 18% in all; 3° a second |
-| Pull out | distance up | the same, reversed |
-| Truck | the aim moves with a walker; yaw nearly fixed | the walker's own speed; 2° a second |
+| Orbit, either way | yaw | 3.75° to 6.5° a second, faster from farther back: `WatchTurn` times the distance over `WatchOrbitAt`, within `WatchOrbitScale` |
+| Push in, turning either way | distance down, with a slight turn | 6% of the distance a second, at most 18% in all (`WatchPushRate`, `WatchPushDeep`); 3° a second (`WatchPushTurn`) |
+| Pull out, turning either way | distance up, with a slight turn | the same, reversed |
+| Truck, turning either way, with a walk in the span | the aim moves by the longest walk's own move over the span | the walker's own speed; 2° a second (`WatchPanTurn`) |
 
-From those and the take's length come its start pose and end pose. A candidate is judged at its start, at every strike tick, and at its end, with every body where the timeline says it will be drawn at that tick. Rule 4 falls out: a take with no move isn't a candidate.
+Every part of a move runs at an even rate the whole take, so no take ends in a rest: a push in or pull out spreads its distance change over the whole take, and its slight turn runs the whole take. A take's whole turn is at most `TakeSweepMost` (45°): a longer take turns slower, but not below `TakeRateLeast` (1° a second). At the table's rates a 17-second take would otherwise orbit about 90°; the take the user liked turned 16° in 500 ticks.
 
-**Base poses.** For each take, about a hundred, made from:
+From those and the take's length come its start pose and end pose. A candidate is judged at its start, at every strike tick in its span, at a moment with no strike its subjects' tick, and at its end, with every body where the timeline says it will be drawn at that tick. Its cost is those judgements' terms together with the take's own (the walker's), the pose's own terms (pitch, distance) counted once at their most and the rest summed. Rule 4 falls out: a take with no move isn't a candidate.
 
-- *Yaw*: twelve evenly spaced; the two side-on to the line from source to target; the two looking along that line; the yaw the camera has now and the yaw it's coming to rest on; and eight drawn at random.
-- *Pitch*: 8°, 14°, 20°, 28°, and for each random yaw a random pitch between 6° and 30°.
-- *Aim*: the weighted middle of the subjects at the first strike tick. For an approach, the destination.
-- *Distance*: the nearest that fits every subject at every strike tick (`ShotFraming.DistanceToHold`), and that times 1.25. Never under 7.5 while watching.
+**Base poses.** For each take, about 150, made from:
 
-The pose the camera is on now is always among them, so keeping a shot is one of the choices and needs no rule of its own.
+- *Yaw*: `TakeYaws` (twelve) evenly spaced; the two side-on to the first strike's line from source to target; the two along it, with the source behind the target and the other way; the yaw the camera has now and the yaw it's coming to rest on, where there is one; and `TakeRandom` (eight) drawn at random.
+- *Pitch*: `TakePitches` (8°, 14°, 20°, 28°), and for each random yaw a random pitch from `TakeRandomLow` to `TakeRandomHigh` (6° to 30°).
+- *Aim*: the weighted middle of the subjects at the take's first subject tick. For an approach alone, that's between the destination and whoever is walked at, weighted to the latter.
+- *Distance*: the nearest that fits every subject at every subject tick (`ShotFraming.DistanceToHold`), and that times `TakeWider` (1.25). Never under `StopLeast` (7.5) while watching.
 
-**The random draws** come from the planner's own generator, seeded from the battle's seed and the index of the sequence's first action. Not from the battle's dice: the rules must play the same whether or not a camera is watching, which several tests hold. Seeded this way, a replayed tape makes the same choices.
+The pose the camera is on now is always among them, so keeping a shot is one of the choices and needs no rule of its own. On the six tapes of Nov 28 that makes 830 to 900 candidates a moment.
 
-**Work is counted, never timed.** Sight tests against the arena are the cost. The planner checks the cheap things first (in frame, eye on the field, pitch) and sight only for candidates still in the running. If a replan needs spreading over several ticks, its budget is a count of sight tests per tick, as the composer's `SearchChecks` is, so a replay is exact.
+**The random draws** come from the planner's own generator (`CameraDice`, SplitMix64), seeded from a number for the battle and the index of the sequence's first action. Not from the battle's dice: the rules must play the same whether or not a camera is watching, which several tests hold. Seeded this way, a replayed tape makes the same choices. A battle has no seed of its own; `camera plan` uses the battle's number in its segment. Zero random draws works.
+
+**Work is counted, never timed.** Sight tests against the arena are the cost. The planner runs the cheap tests (the eye, the pitch, targets in frame) on every candidate, then judges with sight those passing, in order of their cheap cost, stopping once a cheap cost can't beat the best found, since sight only adds. On the tapes that's 20 to 172 sight tests a moment, against 1,600 to 2,100 to judge every candidate. If a replan needs spreading over several ticks, its budget is a count of sight tests per tick, as the composer's `SearchChecks` is, so a replay is exact.
 
 ## 8. The scorer
 
 One function: is this pose allowed for these subjects at this tick, and what does it cost. Costs are in **degrees of turn**: each preference is priced by how many degrees the camera should be willing to turn to satisfy it. That makes the weights something the user can reason about.
+
+It's `CameraScorer.Judge(pose, instant, arena)` (`CameraScorer.cs`). A `CameraInstant` holds the strikes at the tick with their arc's reach, the subjects with their weights, and every body where it's drawn then. Bodies that aren't subjects still hide subjects. It returns a `CameraJudgement`: a `CameraRefusal` or none, and the cost as named terms, so each can be tuned. `CameraArena` holds the arena: the sight test (`Sees`, which counts its sight tests), the framing alone (`Framed`), and the eye off the field or under the ground, which `ShotFinder.Outside` and `UnderGround` answer. Every number is a `Take…` value in `CameraTuning`, or one of the watch's or the stop's it shares.
 
 **Not allowed** (the never-broken rules, and physical sense):
 
@@ -242,14 +248,15 @@ One function: is this pose allowed for these subjects at this tick, and what doe
 | --- | --- |
 | At a strike tick, the target isn't in the frame or is hidden by terrain or a body | 3 |
 | The take's start and end pose are the same | 4 |
-| The eye is off the field, under the ground, or nearer than 3 units to its aim | |
-| The pitch is above 45° | 8 |
+| The eye is off the field, under the ground, or nearer than 3 units to its aim (`TakeNearest`) | |
+| The pitch is above 45° (`TakePitchMost`) | 8 |
 
 **Large costs** (the strong rules):
 
 | Term | Starting cost | Rule |
 | --- | --- | --- |
-| Pitch above 20° | 4° per degree above | 8 |
+| Pitch above 12° | 1° per degree above, up to 20° (`TakePitchLiked`, `TakePitchLow`) | 8 |
+| Pitch above 20° | 4° per degree above, in place of the 1° (`TakePitchFrom`, `TakePitchCost`): 14° costs 2, 20° 8, 28° 40 | 8 |
 | A cut to reach this take while watching | 400° | 7 |
 | A transition that can't be made in time under the yaw limits | see section 9 | 6 |
 
@@ -257,18 +264,26 @@ One function: is this pose allowed for these subjects at this tick, and what doe
 
 | Term | Starting cost | Rule |
 | --- | --- | --- |
-| At a strike, the source out of frame or hidden | 60° × its weight | 12 |
-| At a strike, the target away from the middle | up to 30°, growing past the middle 45% of the frame | 11 |
-| A walk that matters: the share of its last two seconds the walker is out of frame | up to 40° | 13 |
-| The view's angle round from the source-target line, against the angle the arc's reach asks for: side-on (90°) at a reach of 4.5 or less, along the line with the source behind the target (0°) at 11.5 or more, in proportion between. Nothing for a result on its own source. | 0.3° per degree | "how much we like an angle for an attack" |
-| The pair on the wrong sides of the screen for the battle's vantage | 45° | 15 |
-| Distance beyond the nearest that fits | 10° per doubling | 8, 16 |
+| At a tick judged, any subject but a strike's target out of frame or hidden: a source, a walker, another arc's body in a joined moment | 60° × its weight (`TakeSubjectUnseen`) | 12, 13 |
+| At a strike, the target away from the middle; with no strike, the heaviest subject | up to 30°, growing past the middle 45% of the frame (`TakeOffMiddle`, `TakeMiddle`) | 11 |
+| A walk that matters: the share of its last two seconds the walker is out of frame | up to 40° (`TakeWalkUnseen`, `TakeWalkWindow`) | 13 |
+| The view's angle round from the source-target line, against the angle the arc's reach asks for: side-on (90°) at a reach of 4.5 or less, along the line with the source behind the target (0°) at 11.5 or more, in proportion between. Nothing for a result on its own source. | 0.3° per degree (`TakeAngle`) | "how much we like an angle for an attack" |
+| Distance beyond the nearest that fits | 10° per doubling (`TakeDistance`) | 8, 16 |
 | The same kind of move, the same way, as the take before | 20° | 14 |
+
+The side of the screen (rule 15) is a transition cost now, in section 9. A fixed vantage for the battle, a side of the line from the party's middle to the enemies', ran through the pairs in a melee. Two near poses on neighbouring pairs fell on opposite sides of it.
+
+How each is measured:
+
+- Pitch and distance are the pose's own terms. A take counts them once, at their most.
+- "Away from the middle" is the greater of across and up, as a share of the lens's margins.
+- The nearest that fits is `ShotFraming.DistanceToHold` of the tick's subjects from the pose's aim, yaw and pitch, never under `StopLeast` (7.5).
+- The angle is measured across the ground, between the way the camera looks and the way from the target to the source. Its bounds are `MomentClose` and `MomentFar`.
+- At a take's start and end, only the eye and the pitch are judged.
 
 Every number above is a place to start, in `CameraTuning` so that `--battle-camera` can set it.
 
-**The one sight test.** A body is seen when its centre is inside the lens's margins (85% of the half-width and upper half-height, 55% of the lower half-height) and neither the arena nor any other body, taken at 1.2 times its radius, crosses the line from the eye to the body's middle or its top. `ShotJudge` and `SightLines` do this already. The new camera asks it this one way.
-
+**The one sight test.** A body is seen when its centre is inside the lens's margins (85% of the half-width and upper half-height, 55% of the lower half-height) and neither the arena nor any other body, taken at 1.2 times its radius, crosses the line from the eye to the body's middle or its top. `ShotJudge` and `SightLines` do this already. The new camera asks it this one way. A target hidden is put down to a body where the bodies alone hide it, else to the arena.
 ## 9. The chain
 
 **It isn't expensive.** The cost of going from one take to the next depends only on those two takes. So the best chain is a shortest path. With N moments and K candidates each, that's about N × K² small sums. Looking further ahead costs nothing extra.
@@ -286,6 +301,7 @@ The start is the pose the camera has when the sequence begins, with the speed it
 
 - *The turn*: 1° per degree of yaw between the end pose of one take and the start pose of the next.
 - *The travel*: 3° per unit the aim moves.
+- *Sides*: 45° where a body both takes hold changes sides of the screen (rule 15).
 - *The time it needs against the time there is.* The time needed is the longest of: the yaw's rest-to-rest time at 60°/s² and 42°/s (`BeatShots.TurnTime`), the aim's flight at 20 units/s² (`CameraTuning.Flight`), and the pitch at 15°/s. The time there is runs from the last strike's hold ending in one take to half a second before the first strike in the next.
   - Enough time: nothing more.
   - Short by up to a second: 120° per second short. (This stands in for "delay the result" until a later slice lets the planner ask the composer for it.)
@@ -405,7 +421,7 @@ One slice at a time. Each ends with the fast suite passing (`dotnet test --filte
 | 1 | The timeline | Done: `BattleComposer.Timeline.cs`, checked by `StartEarlyTests.Timeline.cs` |
 | 2 | Moments, and `hbht camera plan` | Done: `CameraMoment.cs`, `TimelineCheck.cs`, `PlanReport.cs` |
 | 2b | The composer draws a caster's own part of a spell cast at several (section 5) | |
-| 3 | The scorer and candidates | |
+| 3 | The scorer and candidates | Done: `CameraScorer.cs`, `CameraTake.cs`, `camera plan --score` |
 | 4 | The chain, dry | |
 | 5 | The chain drives watching | |
 | 6 | The opening shot | |

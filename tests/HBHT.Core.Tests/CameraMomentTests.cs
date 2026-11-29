@@ -186,4 +186,49 @@ public sealed class CameraMomentTests
         var done = new BattleTimeline(1, 100, 100, [Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50)])], true, null, null);
         Assert.Empty(CameraMoments.Of(done, Nowhere, Tuning));
     }
+
+    // ---- Who an approach is walked at
+
+    private static Combatant Foe(int slot)
+    {
+        var entity = Characters.Alaron() with { Id = Entity(0x2100 + slot) };
+        var look = new EntityBody(RecordId.Hex(RecordTypes.Actor, 0x33DB), 0.7f, 1, 1);
+        return new Combatant(slot, Characters.Create(entity), look, new Body(Vector3.Zero, 0.7f), CombatantFlags.Active | CombatantFlags.Hostile);
+    }
+
+    [Fact]
+    public void AnApproachWithNoStrikeHoldsWhoItsWalkedAt()
+    {
+        var wolf = Foe(5);
+        var tl = Timeline(null, Action(0, wolf, 0, walks: [Walk(wolf, At(0, 0), At(9, 0), 5, 60)]));
+        Vector3? Place(Combatant b, int t) => b == wolf ? At(9, 0) : b == _a ? At(11, 0) : b == _b ? At(15, 0) : null;
+        var m = Assert.Single(CameraMoments.Of(tl, Place, Tuning, [wolf, _a, _b]));
+        var s = Assert.Single(m.Subjects);
+        Assert.Equal(1f, s.Bodies.Single(x => x.Body == _a).Weight);
+        Assert.Equal(At(11, 0), s.Bodies.Single(x => x.Body == _a).At);
+        // Only the nearest is walked at.
+        Assert.DoesNotContain(s.Bodies, x => x.Body == _b);
+    }
+
+    [Fact]
+    public void AWalkEndingFarFromAnyoneIsWalkedAtNobody()
+    {
+        var wolf = Foe(5);
+        var tl = Timeline(null, Action(0, wolf, 0, walks: [Walk(wolf, At(0, 0), At(9, 0), 5, 60)]));
+        Vector3? Place(Combatant b, int t) => b == wolf ? At(9, 0) : b == _a ? At(30, 0) : null;
+        var m = Assert.Single(CameraMoments.Of(tl, Place, Tuning, [wolf, _a]));
+        Assert.Equal([wolf], m.Subjects.Single().Bodies.Select(x => x.Body));
+    }
+
+    [Fact]
+    public void OneWalkedAtWhoIsAlsoTheTargetAppearsOnce()
+    {
+        var wolf = Foe(5);
+        var tl = Timeline(null, Action(0, wolf, 0, [Hit(wolf, At(9, 0), _a, At(10, 0), 80)], [Walk(wolf, At(0, 0), At(9, 0), 5, 60)]));
+        Vector3? Place(Combatant b, int t) => b == wolf ? At(9, 0) : b == _a ? At(10, 0) : null;
+        var m = Assert.Single(CameraMoments.Of(tl, Place, Tuning, [wolf, _a]));
+        var s = Assert.Single(m.Subjects);
+        Assert.Single(s.Bodies, x => x.Body == _a);
+        Assert.Equal(1f, s.Bodies.Single(x => x.Body == _a).Weight);
+    }
 }

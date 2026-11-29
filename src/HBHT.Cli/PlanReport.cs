@@ -9,10 +9,10 @@ using HBHT.Plugins;
 /// sequence of watching the moments the camera must show (docs/battle-camera-design.md, section 6), as known when it began and again
 /// each time the timeline changed them. With <c>--verify</c>, the timeline's checks over the tape (<see cref="TimelineCheck"/>).
 /// </summary>
-internal static class PlanReport
+internal static partial class PlanReport
 {
     public const string Usage = """
-          hbht camera plan <recording> [--segment <n>] [--from <tick>] [--to <tick>] [--verify]
+          hbht camera plan <recording> [--segment <n>] [--from <tick>] [--to <tick>] [--verify] [--score]
                            [--trek-camera ...] [--battle-camera ...]
                                                a recording replayed as camera replay --same-path does, printing for
                                                each stretch of watching (from the player committing an action to
@@ -22,7 +22,12 @@ internal static class PlanReport
                                                --battle-camera's numbers set the moments' thresholds (MomentClose,
                                                MomentWalk, MomentFar, MomentJoin, MomentWiden). --verify holds the
                                                timeline against what the tape then draws: every result in a bin,
-                                               BodyAt at each strike, the version's rises, every result in one moment
+                                               BodyAt at each strike, the version's rises, every result in one moment.
+                                               --score prints for each moment taken alone the best candidate take
+                                               (its move, start and end pose, cost by term), the candidates made and
+                                               allowed and the sight tests spent; at each strike how the pose the
+                                               present camera had scores beside the best candidate's; and a summary.
+                                               --battle-camera's Take* numbers set the scorer's
         """;
 
     public static int Run(PluginSet plugins, string[] args)
@@ -33,6 +38,7 @@ internal static class PlanReport
         int? segment = null;
         long from = long.MinValue, to = long.MaxValue;
         var verify = false;
+        var score = false;
         var tuning = CameraTuning.Default;
         Func<HBHT.Core.SessionSettings, HBHT.Core.SessionSettings>? retune = null;
         for (var i = 1; i < args.Length; i++)
@@ -54,6 +60,9 @@ internal static class PlanReport
                 case "--verify":
                     verify = true;
                     break;
+                case "--score":
+                    score = true;
+                    break;
                 case "--trek-camera" or "--battle-camera" when i + 1 < args.Length:
                     if (args[i] == "--battle-camera")
                         tuning = tuning.Parse(ReplayReport.BattleSpec(args[i + 1]).Numbers);
@@ -69,7 +78,7 @@ internal static class PlanReport
         var failed = false;
         foreach (var tape in tapes)
         {
-            var plan = new Planner(Path.GetFileName(tape)[..^SessionTape.TapeSuffix.Length], tuning, from, to, verify);
+            var plan = new Planner(Path.GetFileName(tape)[..^SessionTape.TapeSuffix.Length], tuning, from, to, verify) { Score = score };
             var result = TapeReplay.Run(plugins, tape, visit: plan.Visit, retune: retune, samePath: true);
             plan.Done();
             Console.WriteLine(result);
@@ -86,7 +95,7 @@ internal static class PlanReport
     }
 
     /// <summary>One segment's sequences and moments, a session tick at a time.</summary>
-    private sealed class Planner(string segment, CameraTuning tuning, long from, long to, bool verify)
+    private sealed partial class Planner(string segment, CameraTuning tuning, long from, long to, bool verify)
     {
         private BattleDrawing? _drawing;
         private TimelineCheck? _check;
@@ -146,7 +155,7 @@ internal static class PlanReport
                 _sequence++;
                 _changes = 0;
                 _version = tl.Version;
-                _plan = CameraMoments.Of(tl, c.BodyAt, tuning);
+                _plan = CameraMoments.Of(tl, c.BodyAt, tuning, drawing.Battle.Combatants);
                 _sign = Sign(_plan);
                 _shown = shown;
                 // The player's own action, walked in their turn: an approach only if its walks still counted.
@@ -158,11 +167,12 @@ internal static class PlanReport
                         + $"{(tl.Complete ? ", complete" : "")}{Ending(tl)}");
                     Print(_plan, offset);
                 }
+                ScorePlan(drawing, tl, _plan, offset, _shown);
             }
             else if (watching && tl.Version != _version)
             {
                 _version = tl.Version;
-                var plan = CameraMoments.Of(tl, c.BodyAt, tuning);
+                var plan = CameraMoments.Of(tl, c.BodyAt, tuning, drawing.Battle.Combatants);
                 var sign = Sign(plan);
                 if (sign != _sign)
                 {
@@ -175,6 +185,7 @@ internal static class PlanReport
                             + $"{(tl.Complete ? ", complete" : "")}{Ending(tl)}");
                         Print(plan, offset);
                     }
+                    ScorePlan(drawing, tl, plan, offset, _shown);
                     (_plan, _sign) = (plan, sign);
                 }
                 _skipsAtPlan = drawing.Skips;
@@ -197,6 +208,8 @@ internal static class PlanReport
                     var moment = _plan.FirstOrDefault(m => m.Strikes.Any(s => s.Beat == r.Beat));
                     if (moment is not null && moment.Arcs.Count(a => a.Strikes.Count > 0) > 1)
                         _joined++;
+                    if (moment is not null)
+                        ScoreStrike(drawing, tl, moment, r, offset);
                 }
             }
         }
@@ -222,6 +235,7 @@ internal static class PlanReport
         {
             if (_watching && _drawing is not null)
                 EndSequence(_drawing.Composer.Drawn, 0);
+            _arena = null;
             if (_check is { } check)
             {
                 check.Finish();
@@ -251,6 +265,7 @@ internal static class PlanReport
                 if (check.Failures.Count > 30)
                     sb.AppendLine($"    … and {check.Failures.Count - 30} more");
             }
+            ScoreSummary(sb);
             return sb.ToString().TrimEnd();
         }
 

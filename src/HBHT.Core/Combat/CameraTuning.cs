@@ -897,6 +897,86 @@ public sealed record CameraTuning
     /// </summary>
     public float MomentWiden { get; init; } = 1.35f;
 
+    /// <summary>An approach is walked at the body hostile to the walker nearest its end within this many units across the ground: a subject at weight 1.</summary>
+    public float MomentWalkedAt { get; init; } = 8;
+
+    // ---- The scorer and takes (docs/battle-camera-design.md, sections 7 and 8). Costs are degrees of turn.
+
+    /// <summary>The eye nearer its aim than this, units, isn't allowed.</summary>
+    public float TakeNearest { get; init; } = 3;
+
+    /// <summary>A pitch above this, degrees, isn't allowed.</summary>
+    public float TakePitchMost { get; init; } = 45;
+
+    /// <summary>
+    /// A pitch above <see cref="TakePitchLiked"/> degrees costs <see cref="TakePitchLow"/> a degree up to <see cref="TakePitchFrom"/>, and
+    /// <see cref="TakePitchCost"/> a degree above that: 14° costs 2, 20° 8, 28° 40.
+    /// </summary>
+    public float TakePitchLiked { get; init; } = 12;
+
+    /// <inheritdoc cref="TakePitchLiked"/>
+    public float TakePitchLow { get; init; } = 1;
+
+    /// <inheritdoc cref="TakePitchLiked"/>
+    public float TakePitchFrom { get; init; } = 20;
+
+    /// <inheritdoc cref="TakePitchFrom"/>
+    public float TakePitchCost { get; init; } = 4;
+
+    /// <summary>At a tick a pose is judged, each subject but a strike's target out of frame or hidden costs this times its weight.</summary>
+    public float TakeSubjectUnseen { get; init; } = 60;
+
+    /// <summary>
+    /// At a strike, the target away from the middle costs up to <see cref="TakeOffMiddle"/>, growing from <see cref="TakeMiddle"/> of the
+    /// lens's margins to their edge.
+    /// </summary>
+    public float TakeOffMiddle { get; init; } = 30;
+
+    /// <inheritdoc cref="TakeOffMiddle"/>
+    public float TakeMiddle { get; init; } = 0.45f;
+
+    /// <summary>A walk's last <see cref="TakeWalkWindow"/> drawn ticks: the share of them its walker is out of frame costs up to this.</summary>
+    public float TakeWalkUnseen { get; init; } = 40;
+
+    /// <inheritdoc cref="TakeWalkUnseen"/>
+    public int TakeWalkWindow { get; init; } = 120;
+
+    /// <summary>
+    /// The view's angle round from the source-target line against the one the arc's reach asks for (side-on at <see cref="MomentClose"/>
+    /// or less, along the line with the source behind the target at <see cref="MomentFar"/> or more): this a degree.
+    /// </summary>
+    public float TakeAngle { get; init; } = 0.3f;
+
+    /// <summary>Distance beyond the nearest that fits the subjects (never under <see cref="StopLeast"/>), a doubling.</summary>
+    public float TakeDistance { get; init; } = 10;
+
+    /// <summary>The most a take turns in all, degrees: a longer one turns slower, down to <see cref="TakeRateLeast"/> degrees a second.</summary>
+    public float TakeSweepMost { get; init; } = 45;
+
+    /// <inheritdoc cref="TakeSweepMost"/>
+    public float TakeRateLeast { get; init; } = 1;
+
+    /// <summary>The least span of a take, drawn ticks: its end is at least this after its start, however soon its moment ends.</summary>
+    public int TakeLeast { get; init; } = 60;
+
+    /// <summary>The evenly spaced yaws among a take's base poses.</summary>
+    public int TakeYaws { get; init; } = 12;
+
+    /// <summary>The pitches, degrees, each yaw that isn't random is tried at.</summary>
+    public float[] TakePitches { get; init; } = [8, 14, 20, 28];
+
+    /// <summary>The random yaws among a take's base poses, each at a random pitch from <see cref="TakeRandomLow"/> to <see cref="TakeRandomHigh"/> degrees.</summary>
+    public int TakeRandom { get; init; } = 8;
+
+    /// <inheritdoc cref="TakeRandom"/>
+    public float TakeRandomLow { get; init; } = 6;
+
+    /// <inheritdoc cref="TakeRandom"/>
+    public float TakeRandomHigh { get; init; } = 30;
+
+    /// <summary>Each base pose is tried at the nearest distance that fits and at this many times it.</summary>
+    public float TakeWider { get; init; } = 1.25f;
+
     /// <summary>
     /// The nearest a stop's shot stands, units: a result and its source at about 28% of the screen's height, where the finder's
     /// <see cref="MinDistance"/> (6) had them at 36% (the user's note 4123, Nov 22: "could be zoomed out a tad").

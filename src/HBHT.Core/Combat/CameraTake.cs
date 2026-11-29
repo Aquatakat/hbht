@@ -1,0 +1,365 @@
+using System.Numerics;
+using HBHT.Core.Cameras;
+
+namespace HBHT.Core.Combat;
+
+/// <summary>A take's kind of slow move and its direction (docs/battle-camera-design.md, section 7).</summary>
+public enum TakeMove
+{
+    OrbitLeft,
+    OrbitRight,
+
+    /// <summary>Distance down, with a slight turn, the turn's way.</summary>
+    PushInLeft,
+    PushInRight,
+
+    /// <summary>Distance up, with a slight turn, the turn's way.</summary>
+    PullOutLeft,
+    PullOutRight,
+
+    /// <summary>The aim moves with a walker; the yaw turns slightly, the turn's way.</summary>
+    TruckLeft,
+    TruckRight,
+}
+
+/// <summary>
+/// A candidate take: a move from a start pose to an end pose over drawn ticks <see cref="Start"/> to <see cref="End"/>, each of aim, yaw
+/// and distance going at an even rate the whole take, so it never ends in a rest. <see cref="Turn"/> is the yaw's change, radians, which
+/// <see cref="To"/>'s yaw is <see cref="From"/>'s plus, unwrapped.
+/// </summary>
+public sealed record CameraTake(TakeMove Move, Shot From, Shot To, int Start, int End, float Turn)
+{
+    /// <summary>The pose on drawn tick <paramref name="tick"/>, held at the ends outside the take.</summary>
+    public Shot At(int tick)
+    {
+        var f = End <= Start ? 0 : Math.Clamp((tick - Start) / (float)(End - Start), 0, 1);
+        return new Shot(Vector3.Lerp(From.Aim, To.Aim, f), From.Yaw + Turn * f, From.Pitch + (To.Pitch - From.Pitch) * f,
+            From.Distance + (To.Distance - From.Distance) * f);
+    }
+
+    /// <summary>Whether it moves at all (rule 4).</summary>
+    public bool Moves => MathF.Abs(Turn) > 1e-5f || MathF.Abs(To.Distance - From.Distance) > 1e-4f || Vector3.DistanceSquared(From.Aim, To.Aim) > 1e-8f
+        || MathF.Abs(To.Pitch - From.Pitch) > 1e-5f;
+}
+
+/// <summary>A candidate take judged: allowed or why not, its cost by term, and whether its sight lines were asked (<see cref="Seen"/>).</summary>
+public sealed record CameraCandidate(CameraTake Take, CameraJudgement Judgement, bool Seen)
+{
+    public bool Allowed => Judgement.Allowed;
+
+    public float Cost => Judgement.Cost;
+}
+
+/// <summary>
+/// The candidates for one moment and the best of them (<see cref="CameraTakes.Choose"/>), with the work spent.
+/// </summary>
+/// <param name="Candidates">How many takes were made.</param>
+/// <param name="Cheap">How many passed the cheap tests (the eye, the pitch, the targets in frame).</param>
+/// <param name="Judged">How many had their sight lines asked.</param>
+/// <param name="Allowed">How many of those judged are allowed; with every candidate judged, how many are allowed in all.</param>
+/// <param name="SightTests">The sight tests spent.</param>
+/// <param name="Refused">The candidates refused, by the test that refused them.</param>
+public sealed record CameraChoice(CameraCandidate? Best, int Start, int End, int Candidates, int Cheap, int Judged, int Allowed, int SightTests,
+    IReadOnlyDictionary<CameraRefusal, int> Refused);
+
+/// <summary>What candidates are made and judged with: the arena, where bodies are drawn, which bodies there are.</summary>
+public sealed record CameraField(CameraArena Arena, BodyPlace Place, IEnumerable<Combatant> Bodies)
+{
+    /// <summary>Every body on the field at a drawn tick, where it's drawn then.</summary>
+    public IReadOnlyList<CameraBody> BodiesAt(int tick)
+    {
+        var list = new List<CameraBody>();
+        foreach (var c in Bodies)
+        {
+            if (Place(c, tick) is { } at)
+                list.Add(new CameraBody(c, at, c.Body.ScaledRadius));
+        }
+        return list;
+    }
+}
+
+/// <summary>
+/// The planner's own dice (SplitMix64), seeded from the battle's seed and the index of the sequence's first action: never the battle's,
+/// so the rules play the same whether or not a camera watches, and a replay makes the same choices.
+/// </summary>
+public sealed class CameraDice(ulong seed)
+{
+    private ulong _state = seed;
+
+    public static CameraDice For(int battleSeed, int firstAction) => new(((ulong)(uint)battleSeed << 32) ^ (uint)firstAction ^ 0x9E3779B97F4A7C15);
+
+    /// <summary>A number from 0 up to 1.</summary>
+    public float Next()
+    {
+        var z = _state += 0x9E3779B97F4A7C15;
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EB;
+        z ^= z >> 31;
+        return (z >> 40) / (float)(1 << 24);
+    }
+}
+
+/// <summary>Candidate takes for one moment (docs/battle-camera-design.md, section 7), and the best of them by the scorer.</summary>
+public static class CameraTakes
+{
+    private const float Deg = MathF.PI / 180;
+
+    /// <summary>
+    /// The take's span for a moment alone: from the later of its start and <paramref name="now"/> to its end, and at least
+    /// <see cref="CameraTuning.TakeLeast"/> ticks long: the turn's opening is a lower bound, and the take runs on.
+    /// </summary>
+    public static (int Start, int End) Span(CameraMoment m, int now, CameraTuning t)
+    {
+        var start = Math.Max(m.Start, now);
+        return (start, Math.Max(m.End, start + t.TakeLeast));
+    }
+
+    /// <summary>
+    /// The base poses for a moment's take (section 7): <see cref="CameraTuning.TakeYaws"/> evenly spaced yaws, the two side-on to the
+    /// first strike's source-target line and the two along it, <paramref name="present"/>'s and <paramref name="rest"/>'s yaws, each at
+    /// <see cref="CameraTuning.TakePitches"/>; and <see cref="CameraTuning.TakeRandom"/> random yaws each at a random pitch. Each is aimed
+    /// at the weighted middle of the subjects at the take's first subject tick, at the nearest distance that fits every subject at every
+    /// subject tick (at least <see cref="CameraTuning.StopLeast"/>) and <see cref="CameraTuning.TakeWider"/> times it. And
+    /// <paramref name="present"/> itself.
+    /// </summary>
+    public static IReadOnlyList<Shot> BasePoses(CameraMoment m, int start, Shot? present, Shot? rest, CameraDice dice, CameraField field)
+    {
+        var t = field.Arena.Tuning;
+        var lens = field.Arena.Lens;
+        var groups = SubjectTicks(m, start);
+        var aim = Middle(groups.Count > 0 ? groups[0].Bodies : []);
+        var spheres = groups.Select(g => g.Bodies.Select(b => new ShotSubject(b.At, b.Body.Body.ScaledRadius, b.Weight)).ToList()).ToList();
+        var poses = new List<Shot>();
+        if (present is { } p)
+            poses.Add(p);
+        if (aim is not { } a)
+            return poses;
+
+        var yaws = new List<float>();
+        for (var i = 0; i < t.TakeYaws; i++)
+            yaws.Add(i * MathF.Tau / t.TakeYaws);
+        if (m.Strikes.FirstOrDefault(s => s.Tick >= start && s.Source is not null && s.Source != s.Target && s.SourceAt is not null && s.TargetAt is not null)
+            is { } strike)
+        {
+            var line = strike.SourceAt!.Value - strike.TargetAt!.Value;
+            if (line.X * line.X + line.Z * line.Z > 1e-6f)
+            {
+                // The eye toward the source from the target looks along the line with the source behind; the opposite way; and side-on.
+                var along = MathF.Atan2(-line.X, -line.Z);
+                yaws.AddRange([along, along + MathF.PI, along + MathF.PI / 2, along - MathF.PI / 2]);
+            }
+        }
+        if (present is { } pr)
+            yaws.Add(pr.Yaw);
+        if (rest is { } re)
+            yaws.Add(re.Yaw);
+        foreach (var yaw in yaws)
+        {
+            foreach (var pitch in t.TakePitches)
+                AddAt(yaw, pitch * Deg);
+        }
+        for (var i = 0; i < t.TakeRandom; i++)
+        {
+            var yaw = dice.Next() * MathF.Tau;
+            var pitch = (t.TakeRandomLow + dice.Next() * (t.TakeRandomHigh - t.TakeRandomLow)) * Deg;
+            AddAt(yaw, pitch);
+        }
+        return poses;
+
+        void AddAt(float yaw, float pitch)
+        {
+            var d = t.StopLeast;
+            foreach (var s in spheres)
+                d = MathF.Max(d, ShotFraming.DistanceToHold(s, a, yaw, pitch, lens));
+            poses.Add(new Shot(a, yaw, pitch, d));
+            poses.Add(new Shot(a, yaw, pitch, d * t.TakeWider));
+        }
+    }
+
+    /// <summary>
+    /// Every move from each base pose over the span: orbits either way at <see cref="CameraTuning.WatchTurn"/> degrees a second scaled by
+    /// distance (<see cref="CameraTuning.WatchOrbitAt"/>, <see cref="CameraTuning.WatchOrbitScale"/>); pushes in and pulls out at
+    /// <see cref="CameraTuning.WatchPushRate"/> of the distance a second, at most <see cref="CameraTuning.WatchPushDeep"/> in all, spread
+    /// over the whole take, turning <see cref="CameraTuning.WatchPushTurn"/> a second either way; and with a walk in the span, trucks with
+    /// its walker turning <see cref="CameraTuning.WatchPanTurn"/> a second either way. Each turn is capped to
+    /// <see cref="CameraTuning.TakeSweepMost"/> in all, its rate lowered to fit but not below <see cref="CameraTuning.TakeRateLeast"/>.
+    /// A move that doesn't move isn't made.
+    /// </summary>
+    public static IReadOnlyList<CameraTake> Moves(IReadOnlyList<Shot> bases, CameraMoment m, int start, int end, CameraField field)
+    {
+        var t = field.Arena.Tuning;
+        var takes = new List<CameraTake>();
+        if (end <= start)
+            return takes;
+        var seconds = (end - start) / 60f;
+        // The longest walk in the span, for a truck: where its walker is drawn as the span (or the walk) begins and ends.
+        Vector3? shift = null;
+        if (m.Approach.Where(w => w.End > start && w.Start < end).OrderByDescending(w => w.Length).FirstOrDefault() is { } walk)
+        {
+            var (a, b) = (Math.Max(start, walk.Start), Math.Min(end, walk.End));
+            if (field.Place(walk.Body, a) is { } from && field.Place(walk.Body, b) is { } to)
+                shift = to - from;
+        }
+        foreach (var p in bases)
+        {
+            var scale = Math.Clamp(p.Distance / t.WatchOrbitAt, t.WatchOrbitScale.Least, t.WatchOrbitScale.Most);
+            var orbit = Sweep(t.WatchTurn * scale);
+            var turn = Sweep(t.WatchPushTurn);
+            var push = MathF.Min(t.WatchPushRate * seconds, t.WatchPushDeep);
+            Add(TakeMove.OrbitLeft, p, orbit, 1, null);
+            Add(TakeMove.OrbitRight, p, -orbit, 1, null);
+            Add(TakeMove.PushInLeft, p, turn, 1 - push, null);
+            Add(TakeMove.PushInRight, p, -turn, 1 - push, null);
+            Add(TakeMove.PullOutLeft, p, turn, 1 + push, null);
+            Add(TakeMove.PullOutRight, p, -turn, 1 + push, null);
+            if (shift is { } s)
+            {
+                var pan = Sweep(t.WatchPanTurn);
+                Add(TakeMove.TruckLeft, p, pan, 1, s);
+                Add(TakeMove.TruckRight, p, -pan, 1, s);
+            }
+        }
+        return takes;
+
+        // A turn at a rate, degrees a second, over the span, capped in all: radians.
+        float Sweep(float rate)
+        {
+            var all = rate * seconds;
+            if (all > t.TakeSweepMost)
+                all = MathF.Max(t.TakeSweepMost, t.TakeRateLeast * seconds);
+            return MathF.Min(all, rate * seconds) * Deg;
+        }
+
+        void Add(TakeMove move, Shot from, float turn, float distance, Vector3? aim)
+        {
+            var to = new Shot(from.Aim + (aim ?? Vector3.Zero), from.Yaw + turn, from.Pitch, from.Distance * distance);
+            var take = new CameraTake(move, from, to, start, end, turn);
+            if (take.Moves)
+                takes.Add(take);
+        }
+    }
+
+    /// <summary>
+    /// The drawn ticks a take is judged at, with what is judged then: its start, each strike tick in its span and each subject tick of a
+    /// moment with no strikes, and its end.
+    /// </summary>
+    public static IReadOnlyList<CameraInstant> Instants(CameraMoment m, int start, int end, CameraField field)
+    {
+        var ticks = new SortedSet<int> { start, end };
+        foreach (var s in m.Subjects.Where(s => s.Tick >= start && s.Tick <= end))
+            ticks.Add(s.Tick);
+        var list = new List<CameraInstant>();
+        foreach (var tick in ticks)
+        {
+            var beats = new List<CameraBeat>();
+            foreach (var s in m.Strikes.Where(s => s.Tick == tick && s.TargetAt is not null))
+                beats.Add(new CameraBeat(s.Target, s.Source, m.Arcs.FirstOrDefault(a => a.Strikes.Contains(s))?.Reach ?? 0));
+            var subjects = m.Subjects.FirstOrDefault(s => s.Tick == tick && s.Tick >= start)?.Bodies ?? [];
+            list.Add(new CameraInstant(tick, beats, subjects, field.BodiesAt(tick)));
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// Judges a take: at each instant, by the scorer, and its walks' last <see cref="CameraTuning.TakeWalkWindow"/> ticks for the share
+    /// its walker is out of frame (<see cref="CameraTuning.TakeWalkUnseen"/>). Its cost is every judgement's terms together, those of the
+    /// pose at their most (<see cref="CameraScorer.Together"/>).
+    /// </summary>
+    public static CameraJudgement Judge(CameraTake take, CameraMoment m, IReadOnlyList<CameraInstant> instants, CameraField field, bool sight)
+    {
+        if (!take.Moves)
+            return new(CameraRefusal.NoMove, []);
+        var terms = new List<CameraTerm>();
+        foreach (var at in instants)
+        {
+            var j = CameraScorer.Judge(take.At(at.Tick), at, field.Arena, sight);
+            if (!j.Allowed)
+                return j;
+            terms.AddRange(j.Terms);
+        }
+        var t = field.Arena.Tuning;
+        foreach (var w in m.Approach)
+        {
+            var (a, b) = (Math.Max(Math.Max(w.Start, w.End - t.TakeWalkWindow), take.Start), Math.Min(w.End, take.End));
+            if (b < a)
+                continue;
+            var (outside, samples) = (0, 0);
+            for (var tick = a; ; tick = Math.Min(b, tick + 6))
+            {
+                if (field.Place(w.Body, tick) is { } at)
+                {
+                    samples++;
+                    if (!field.Arena.Framed(take.At(tick), new ShotSubject(at, w.Body.Body.ScaledRadius)))
+                        outside++;
+                }
+                if (tick >= b)
+                    break;
+            }
+            if (outside > 0)
+                terms.Add(new(CameraScorer.WalkerUnseen, t.TakeWalkUnseen * outside / samples));
+        }
+        return new(null, CameraScorer.Together(terms));
+    }
+
+    /// <summary>
+    /// The best take for one moment alone, from drawn tick <paramref name="now"/>: every candidate through the cheap tests, then in order
+    /// of their cheap cost through the sight lines, stopping once a cheap cost can't beat the best found (unless
+    /// <paramref name="exhaustive"/>, which judges every one). <paramref name="present"/> is the pose the camera has now, always among the
+    /// base poses; <paramref name="rest"/> the one it's coming to rest on, if it is.
+    /// </summary>
+    public static CameraChoice Choose(CameraMoment m, int now, Shot? present, Shot? rest, CameraDice dice, CameraField field, bool exhaustive = false)
+    {
+        var (start, end) = Span(m, now, field.Arena.Tuning);
+        var refused = new Dictionary<CameraRefusal, int>();
+        var bases = BasePoses(m, start, present, rest, dice, field);
+        var takes = Moves(bases, m, start, end, field);
+        if (takes.Count == 0)
+        {
+            refused[CameraRefusal.NoMove] = bases.Count;
+            return new(null, start, end, 0, 0, 0, 0, 0, refused);
+        }
+        var instants = Instants(m, start, end, field);
+        var tests = field.Arena.SightTests;
+        var cheap = new List<(CameraTake Take, CameraJudgement J)>();
+        foreach (var take in takes)
+        {
+            var j = Judge(take, m, instants, field, sight: false);
+            if (j.Allowed)
+                cheap.Add((take, j));
+            else
+                refused[j.Refusal!.Value] = refused.GetValueOrDefault(j.Refusal!.Value) + 1;
+        }
+        cheap.Sort((x, y) => x.J.Cost.CompareTo(y.J.Cost));
+        CameraCandidate? best = null;
+        var (judged, allowed) = (0, 0);
+        foreach (var (take, cj) in cheap)
+        {
+            if (!exhaustive && best is not null && cj.Cost >= best.Cost)
+                break;
+            judged++;
+            var j = Judge(take, m, instants, field, sight: true);
+            if (!j.Allowed)
+            {
+                refused[j.Refusal!.Value] = refused.GetValueOrDefault(j.Refusal!.Value) + 1;
+                continue;
+            }
+            allowed++;
+            if (best is null || j.Cost < best.Cost)
+                best = new CameraCandidate(take, j, true);
+        }
+        return new(best, start, end, takes.Count, cheap.Count, judged, allowed, field.Arena.SightTests - tests, refused);
+    }
+
+    /// <summary>A moment's subject groups from <paramref name="start"/> on; with none left, its last (a strike already struck, still held).</summary>
+    private static List<CameraSubjects> SubjectTicks(CameraMoment m, int start)
+    {
+        var left = m.Subjects.Where(s => s.Tick >= start).OrderBy(s => s.Tick).ToList();
+        return left.Count > 0 ? left : m.Subjects.Count > 0 ? [m.Subjects.MaxBy(s => s.Tick)!] : [];
+    }
+
+    private static Vector3? Middle(IReadOnlyList<CameraSubject> bodies)
+    {
+        var w = bodies.Sum(b => b.Weight);
+        return w <= 0 ? null : bodies.Aggregate(Vector3.Zero, (sum, b) => sum + b.At * b.Weight) / w;
+    }
+}
