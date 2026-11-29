@@ -23,7 +23,7 @@ namespace HBHT.Core.Combat;
 /// up to <see cref="TailCap"/> ticks past that end, so it's drawn at the pace it began at.
 /// </para>
 /// <para>
-/// What plays once (each cue, sound call and emitter start) is a <see cref="Moment"/> on a timeline: a body's, for what's about one
+/// What plays once (each cue, sound call and emitter start) is a <see cref="OneOff"/> on a timeline: a body's, for what's about one
 /// body (its cues, its keys' sounds, its actor's emitters, the lasting scene over its head), or an action's, for what that action began
 /// (its numbers, missile and spells' actors, their cues and emitters) and what's about the battle (the log's lines, the pause, the end,
 /// a sound no body's keys made). A body's timeline runs with the action it's in an episode of, and on its own between them.
@@ -47,7 +47,7 @@ public sealed class BattleActions
     private int _base;
     private readonly List<DrawnAction> _actions = [];
     private readonly Dictionary<Combatant, List<Episode>> _episodes = [];
-    private readonly Dictionary<Combatant, List<Moment>> _bodyItems = [];
+    private readonly Dictionary<Combatant, List<OneOff>> _bodyItems = [];
     private readonly Dictionary<object, DrawnAction> _births = [];
     private readonly Dictionary<Audio.SoundHandle, Timeline> _soundTimelines = [];
     private readonly Dictionary<ActorRecord, HashSet<int>> _idle = [];
@@ -90,7 +90,7 @@ public sealed class BattleActions
     public IReadOnlyList<Episode> EpisodesOf(Combatant body) => _episodes.TryGetValue(body, out var list) ? list : [];
 
     /// <summary>What plays on a body's timeline, in order.</summary>
-    internal List<Moment> MomentsOf(Combatant body) => _bodyItems.TryGetValue(body, out var list) ? list : [];
+    internal List<OneOff> OneOffsOf(Combatant body) => _bodyItems.TryGetValue(body, out var list) ? list : [];
 
     /// <summary>The action a number, missile or spell's actor began in, whose timeline it's drawn on; null for a lasting scene.</summary>
     public DrawnAction? BirthOf(object thing) => _births.GetValueOrDefault(thing);
@@ -549,7 +549,7 @@ public sealed class BattleActions
 
     private void Place(int t, object payload, Timeline timeline)
     {
-        var item = new Moment(_seq++, t, payload);
+        var item = new OneOff(_seq++, t, payload);
         if (timeline.Body is { } body)
         {
             Know(body);
@@ -557,7 +557,7 @@ public sealed class BattleActions
         }
         else
         {
-            timeline.Action!.Parts[timeline.Part].Moments.Add(item);
+            timeline.Action!.Parts[timeline.Part].OneOffs.Add(item);
         }
     }
 
@@ -838,10 +838,10 @@ public sealed class ActionPart(int index, int first)
     public int? Shift { get; internal set; }
 
     /// <summary>What plays on its timeline, in order.</summary>
-    internal List<Moment> Moments { get; } = [];
+    internal List<OneOff> OneOffs { get; } = [];
 
-    /// <summary>How many of <see cref="Moments"/> have played.</summary>
-    internal int MomentsPlayed { get; set; }
+    /// <summary>How many of <see cref="OneOffs"/> have played.</summary>
+    internal int OneOffsPlayed { get; set; }
 
     public override string ToString() => $"part {Index} from {First}{(Target is { } t ? $" at {t}" : "")}, shift {Shift?.ToString() ?? "?"}";
 }
@@ -917,4 +917,4 @@ public sealed class Beat(DrawnAction action, Combatant subject, BeatKind kind, i
 }
 
 /// <summary>Something a frame plays once (a cue, a sound call or an emitter start), with its tick and its place in the recording's order.</summary>
-internal readonly record struct Moment(int Seq, int Tick, object Payload);
+internal readonly record struct OneOff(int Seq, int Tick, object Payload);

@@ -309,6 +309,9 @@ public sealed class BattleDrawing
     private bool AimHolds() =>
         Turns == CombatTurns.StartEarly && _composer.Live is not null && Pickable().Any(c => !_composer.Free(c));
 
+    /// <summary>How many presses have skipped or fast-forwarded the drawing (<see cref="Press"/>): what moves a drawn tick the timeline gave.</summary>
+    public int Skips { get; private set; }
+
     /// <summary>
     /// A press, as the setting has it: Start fast-forwards the drawing to the battle first, whatever is drawing (the Party tab reads the
     /// live sheets), then goes to the battle; the rest go to the battle while it takes presses (<see cref="TakesPresses"/>). Otherwise,
@@ -321,6 +324,7 @@ public sealed class BattleDrawing
     {
         if (action == MenuAction.Start && !CaughtUp)
         {
+            Skips++;
             FastForward();
             _aimHeld = false;
             return Battle.Press(action);
@@ -331,14 +335,19 @@ public sealed class BattleDrawing
             return false;
         if (_aimHeld)
         {
+            Skips++;
             _composer.Release(Pickable().Where(c => !_composer.Free(c)).ToList());
             _aimHeld = AimHolds();
             return true;
         }
         if (_composer.Pending is not null && _composer.SkipHold())
+        {
+            Skips++;
             return true;
+        }
         if (Walking)
         {
+            Skips++;
             _composer.SkipWalks();
             return true;
         }

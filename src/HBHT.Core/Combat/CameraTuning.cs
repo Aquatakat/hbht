@@ -874,6 +874,29 @@ public sealed record CameraTuning
     /// <summary>The spread across the ground, units, any result's bodies count as at least, when two are compared for one stop.</summary>
     public float StopNear { get; init; } = 4.5f;
 
+    // ---- Moments (docs/battle-camera-design.md, section 6)
+
+    /// <summary>
+    /// An arc is close where its source stands within this many units of its target at the strike, and it walks less than
+    /// <see cref="MomentWalk"/>. Also the spread, units, any arc's bodies count as at least when two are compared for one moment.
+    /// </summary>
+    public float MomentClose { get; init; } = 4.5f;
+
+    /// <summary>An arc is an approach where its actor walks this many units or more.</summary>
+    public float MomentWalk { get; init; } = 3f;
+
+    /// <summary>An arc is far where its source stands more than this many units from its target at the strike, with a missile or spell flying.</summary>
+    public float MomentFar { get; init; } = 11.5f;
+
+    /// <summary>Two arcs at one place join one moment where they overlap or follow within this many drawn ticks.</summary>
+    public int MomentJoin { get; init; } = 60;
+
+    /// <summary>
+    /// Two arcs are at one place where their bodies together spread across the ground no more than this many times the wider of either
+    /// alone, each counted at least <see cref="MomentClose"/>: the test of <see cref="BeatShots.SharesStop"/>, with the same numbers.
+    /// </summary>
+    public float MomentWiden { get; init; } = 1.35f;
+
     /// <summary>
     /// The nearest a stop's shot stands, units: a result and its source at about 28% of the screen's height, where the finder's
     /// <see cref="MinDistance"/> (6) had them at 36% (the user's note 4123, Nov 22: "could be zoomed out a tad").

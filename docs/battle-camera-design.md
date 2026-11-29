@@ -161,6 +161,8 @@ And beside the list:
 
 **The composer keeps asking `BeatShots` its two questions** (`IBeatFraming.CanHold` and `Travel`, in `BeatsBefore` and `BeatsClear`) exactly as now, whichever camera is on. On tape 092200 those answers delayed seven actions by 796 ticks in all, so they matter to the schedule. Leaving them alone keeps the schedule identical under both cameras, so one tape replays under either, and it avoids a loop in which the schedule depends on shots that depend on the schedule. Both answers are pure functions of where the results' bodies stand, the arena and the tuning.
 
+**Where a strike isn't what's seen: a caster who is one of its own spell's targets.** `Strike` is the drawn tick the result's part reaches it. A spell cast at several targets has a part a target, each drawn ahead by its shift so the strikes land together. The caster's body is drawn on the action's own clock until its own episode ends, so when the caster is itself a later part's target, that part runs ahead without it: the effect shows nothing at `Strike`, and about 110 drawn ticks later the body jumps onto the part's clock near the end of its reaction. On tape 092559, Alaron's Strength at Abrecan and himself (action 7): Abrecan's lands at drawn 2543; Alaron's `Strike` is 2553, his body is drawn idle from his own clock till 2663, and at 2664 it jumps from recorded tick 2870 to 3136, past the reaction's start at 3025, with the buff's visual first showing then. Five results on four of the six tapes of Nov 28 are this (Strength, Air Shield, Endurance), and they are the only failures `camera plan --verify` reports on them. It's the composer's drawing that is wrong, not the timeline, and the present camera features the result at the same early tick (the user's note on that tape at 2848, "peculiar camera movement while Abrecan received his Strength buff", falls between the two ticks). Slice 2b fixes the drawing. Until then such a result's `Strike` is early.
+
 **Traps.**
 
 - Frames the drawing has passed are forgotten (`Retire`, `Forget`): a place asked for before the slowest body's present tick comes back null. Future ticks are always kept.
@@ -169,31 +171,38 @@ And beside the list:
 
 ## 6. Moments
 
-A pure function from the timeline to a list of moments. No camera state goes in.
+A pure function from the timeline to a list of moments. No camera state goes in. It's `CameraMoments.Of(timeline, place, tuning)` (`CameraMoment.cs`): `place` says where a body is drawn on a drawn tick, which the composer's `BodyAt` answers, and the thresholds are `CameraTuning`'s `MomentClose`, `MomentWalk`, `MomentFar`, `MomentJoin` and `MomentWiden`. `hbht camera plan <recording>` prints the moments of each sequence of a tape, and `--verify` runs slice 1's checks over it (`TimelineCheck`, which the scripted fights' test shares).
 
-**Arcs first.** Each scheduled action becomes one arc, classified by its geometry at the tick it lands:
+**Arcs first.** Each scheduled action becomes one arc (`CameraArc`), from what is left of it to show from the timeline's `Now`: a strike whose hold ended before `Now`, and a walk that ended before it, are dropped before its shape is decided, so the player's own action doesn't read as an approach for a walk in their turn (20 of the player's actions across the six tapes of Nov 28 would have). An arc with nothing left makes nothing. An action whose results land on several drawn ticks (a spell's part a target, a later defeat) is one arc with several strikes. A walk counts when it's 3 units or more, by any body in the action. An arc's **reach** (`Reach`) is the greatest distance across the ground from a source to its target at their strike, over its strikes; a result with no source, or on its own source (a self-cast, a potion), has reach 0. Every arc with a strike has exactly one distance class from its reach, and Approach and Many beside it:
 
 | Shape | Test (starting values) | What must be shown |
 | --- | --- | --- |
-| **Close** | Source within 4.5 units of the target at the strike; no walk of 3 units or more. | Source and target together at the strike. |
-| **Approach** | The actor walks 3 units or more. It may end in a strike or not (closing in, fleeing, a reserve arriving). | The destination and whoever is there. The walker entering the frame for at least the last part of the walk. The strike, if there is one, in the same take. |
-| **Far** | Source more than 11.5 units from the target at the strike, with a missile or spell flying. | The target at the strike. The source too, either small in the background of the same take, or in a take of its own before it. The chain chooses. |
-| **Many** | More than one result on one drawn tick. | Every target at the strike. The source if it fits. |
+| **Close** | Reach up to 4.5 units (`MomentClose`). | Source and target together at the strike. |
+| **Mid** | Reach over 4.5, up to 11.5 (`MomentFar`). A spell on an ally a few units off, a short throw. | The target at the strike, and the source in the same take: the two fit one frame from a normal distance. |
+| **Far** | Reach over 11.5. Something flying isn't needed; `Flies` stays a fact on the arc. | The target at the strike. The source too, either small in the background of the same take, or in a take of its own before it. The chain chooses. |
+| **Approach** | Beside the class: a body walks 3 units or more (`MomentWalk`), whether or not it ends in a strike (closing in, fleeing, a reserve arriving). A walk and a blow is Approach and Close; the bandit who walks and hits from 10.9 is Approach and Mid. | The destination and whoever is there. The walker entering the frame for at least the last part of the walk. The strike, if there is one, in the same take. |
+| **Many** | Beside the class: results on two or more different targets, whatever ticks they land on. | Every target at its strike. The source if it fits. |
 
-The player's own committed action is an arc like any other (rule 10).
+The reach is a number because the scorer will use it continuously (the preferred angle going from side-on when close to along the line when far); the classes are for reading.
 
-A reserve walking on with nobody at the end of its walk, and a flee, are arcs with no result. They make a moment only where no other moment overlaps them in time. Otherwise they're bodies a take may happen to see.
+The player's own committed action is an arc like any other (rule 10). The player's turn still open isn't in the timeline, so a result in it isn't in any moment.
 
-**Moments from arcs.** Arcs are walked in the order of their landing ticks. An arc joins the moment before it when the two overlap or follow within 60 ticks, and their bodies together spread no more than 1.35 times what the wider of the two spreads alone (taking 4.5 units as the least). That is `BeatShots.SharesStop`, the test the composer already spaces results by, so the camera and the schedule agree about what "one place" is.
+A reserve walking on with nobody at the end of its walk, and a flee, are arcs with no result. They make a moment only where no other moment overlaps them in time. Otherwise they're bodies a take may happen to see. An arc with neither a result nor a walk makes nothing.
 
-A moment records:
+**Moments from arcs.** Arcs are walked in the order of their landing ticks (the first strike; with none, the end of the longest walk). An arc joins the moment before it when it starts no more than 60 ticks after that moment ends, and the moment's places and the arc's together spread no more than 1.35 times what the wider of the two spreads alone (taking 4.5 units as the least). An arc's places are its targets and sources at their strikes and its walks' ends. That is `BeatShots.SharesStop` over any number of bodies, the test the composer already spaces results by, so the camera and the schedule agree about what "one place" is; `MomentWiden` and `MomentClose` start at `StopWiden` and `StopNear`'s values, and should move with them.
 
-- its span: from the earliest walk's start or wind-up to the last result's hold ending;
-- its **strikes**: (drawn tick, target, source) for each result. These are the hard deadlines;
-- its **approach**: (body, start tick, end tick, path) for each walk that matters;
-- its **subjects** at each strike tick, with weights: targets 1, sources 0.5, walkers 0.5.
+A moment (`CameraMoment`) records:
 
-**The lull.** If the last moment ends before the player's turn is expected to open, a final moment with no strikes covers the gap. Its subjects are the last moment's. It exists so there's always a take, and rule 4 holds.
+- its span: from its earliest arc's start (the action's start, or a walk's if sooner) to the last result's hold ending (an arc with no result: its last walk's end). It can begin in the past (for the player's own action, when their turn opened): the camera's time for it begins at the later of that and now;
+- its **strikes** (`CameraStrike`): drawn tick, kind, target, source, where both are drawn then, and the hold's end, for each result. These are the hard deadlines;
+- its **approach**: each walk of its arcs (`ScheduledWalk`: body, start tick, end tick, path);
+- its **subjects** at each strike tick (`CameraSubjects`), with weights: targets 1, sources 0.5, walkers 0.5. A walker counts from its walk's start, where `BodyAt` places it. A body that is two of these weighs the most of them. A moment with no strikes has its subjects at its last walk's end.
+
+Every result listed to strike from now on is in exactly one moment. Over the eight scripted fights and the six tapes of Nov 28, every result was in exactly one moment of the plan standing on the drawn tick the timeline had it strike, and no plan split one.
+
+**The lull.** If the last moment ends before the player's turn is expected to open (`TurnOpensBy`), a final moment with no strikes covers the gap, from the tick after it to that one. Its subjects are the last moment's, placed at the lull's start, each by the most it weighed. It exists so there's always a take, and rule 4 holds. With `TurnOpensBy` the lower bound of section 5, the lull is usually a single tick and the turn opens tens of ticks later (60 at 4147 on tape 190122), so the last take runs on past the plan's end.
+
+**How a plan changes inside a sequence.** On the tapes the moments change a few times a sequence, mostly as the run-ahead records a walk or a hold lengthening (`Recorded`, a tick at a time while a walk is recorded) and as the next action is scheduled. A sequence's first plan can be empty: the commit opens watching a few ticks before the rules have recorded anything of the action.
 
 ## 7. Takes and their candidates
 
@@ -251,8 +260,7 @@ One function: is this pose allowed for these subjects at this tick, and what doe
 | At a strike, the source out of frame or hidden | 60° × its weight | 12 |
 | At a strike, the target away from the middle | up to 30°, growing past the middle 45% of the frame | 11 |
 | A walk that matters: the share of its last two seconds the walker is out of frame | up to 40° | 13 |
-| Close: the view's angle from side-on to the source-target line | 0.3° per degree | "how much we like an angle for an attack" |
-| Far, in one take: the view's angle from looking along the line with the source behind | 0.3° per degree | the same |
+| The view's angle round from the source-target line, against the angle the arc's reach asks for: side-on (90°) at a reach of 4.5 or less, along the line with the source behind the target (0°) at 11.5 or more, in proportion between. Nothing for a result on its own source. | 0.3° per degree | "how much we like an angle for an attack" |
 | The pair on the wrong sides of the screen for the battle's vantage | 45° | 15 |
 | Distance beyond the nearest that fits | 10° per doubling | 8, 16 |
 | The same kind of move, the same way, as the take before | 20° | 14 |
@@ -395,7 +403,8 @@ One slice at a time. Each ends with the fast suite passing (`dotnet test --filte
 | # | Slice | Status |
 | --- | --- | --- |
 | 1 | The timeline | Done: `BattleComposer.Timeline.cs`, checked by `StartEarlyTests.Timeline.cs` |
-| 2 | Moments, and `hbht camera plan` | |
+| 2 | Moments, and `hbht camera plan` | Done: `CameraMoment.cs`, `TimelineCheck.cs`, `PlanReport.cs` |
+| 2b | The composer draws a caster's own part of a spell cast at several (section 5) | |
 | 3 | The scorer and candidates | |
 | 4 | The chain, dry | |
 | 5 | The chain drives watching | |
@@ -418,6 +427,14 @@ One slice at a time. Each ends with the fast suite passing (`dotnet test --filte
 - **Check**: every result falls in exactly one moment. Read the printout for tape `2026-11-28_190122` against what happened on it. Unit tests for the shapes on hand-made timelines.
 - **And slice 1's checks over a tape**: `camera plan --verify` holds the timeline against what the tape then draws, as `StartEarlyTests.Timeline.cs` does for the scripted fights (every result in a bin, `BodyAt` at each strike, rises once complete). The scripted fights compare only 8 forecasts made after an A press, and a tape has real presses.
 - **Not this slice's**: poses.
+
+### Slice 2b: a caster's own part of a spell
+
+Found by slice 2's `--verify` (section 5). It's the composer's and changes what's drawn, so it's apart from the camera's slices and can be built beside them.
+
+- **Build**: when a spell is cast at several targets and the caster is one of them, the caster's reaction to its own part is drawn whole, with the part's visual, as that part's strike lands. Settle how from `Decide` (the parts' shifts), the action's own clock (`DrawnAction.At`, `Offset`) and `Idle`; whatever is chosen, a body's drawn tick still never goes back.
+- **Check**: a ROM-free composer test with a caster who buffs another and itself, which fails today: the caster's body is drawn from the result's tick on the drawn tick the timeline gives as its `Strike`, and plays the reaction through. `camera plan --verify` reports no failure on the four tapes. The scripted fights' churn sums don't move, since none of them has such a cast.
+- **Not this slice's**: what A's skips do to a target's reaction (section 5's bins 5 and 6).
 
 ### Slice 3: the scorer and candidates
 

@@ -44,6 +44,7 @@ const string Usage = $"""
     {CameraReport.Usage}
     {CameraMeasureReport.Usage}
     {ReplayReport.Usage}
+    {PlanReport.Usage}
       hbht schema <dir>                      a JSON Schema per record type, for records (<type>.schema.json) and for
                                            patches to them (<type>.patch.schema.json), which editors validate mods by
       hbht strings <rom> <table>             one string table, numbered by line
@@ -89,6 +90,7 @@ try
         ["camera", "trace", .. var rest] => CameraReport.Run(InstalledPlugins(), rest),
         ["camera", "measure", .. var rest] => CameraMeasureReport.Run(InstalledPlugins(), rest),
         ["camera", "replay", .. var rest] => ReplayReport.Run(InstalledPlugins(), rest),
+        ["camera", "plan", .. var rest] => PlanReport.Run(InstalledPlugins(), rest),
         ["schema", var dir] => Schema(dir),
         ["strings", var rom, .. var rest] when OutOnly(rest, out var dir) => AllStrings(rom, dir),
         ["strings", var rom, var table] => Strings(rom, table),

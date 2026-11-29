@@ -43,7 +43,7 @@ public sealed partial class BattleComposer
     private readonly BattleActions _actions;
     private readonly Dictionary<Combatant, Track> _tracks = [];
     /// <summary>What a fast-forward passed over since the last frame composed: its cues are handed over, its sounds and emitters skipped.</summary>
-    private readonly List<Moment> _skipped = [];
+    private readonly List<OneOff> _skipped = [];
 
     /// <summary>
     /// The bodies a fast-forward carried past their leaving while they showed, each fading out where it was last drawn
@@ -435,12 +435,12 @@ public sealed partial class BattleComposer
             a.Start = _drawn - (last - a.First);
             a.Played = last;
             foreach (var part in a.Parts)
-                part.MomentsPlayed = part.Moments.Count;
+                part.OneOffsPlayed = part.OneOffs.Count;
         }
         foreach (var (body, track) in _tracks)
         {
             track.Cursor = last;
-            track.MomentsPlayed = _actions.MomentsOf(body).Count;
+            track.OneOffsPlayed = _actions.OneOffsOf(body).Count;
             track.Episode = _actions.EpisodesOf(body).Count;
         }
         Retire();
@@ -454,7 +454,7 @@ public sealed partial class BattleComposer
     /// yet settled (its turn still playing, or its tail still being recorded) starts only when nothing else is drawing, and everything is
     /// put at its first tick first.
     /// </summary>
-    private void Schedule(List<Moment> played, TickBudget budget)
+    private void Schedule(List<OneOff> played, TickBudget budget)
     {
         while (_unscheduled < _actions.Actions.Count)
         {
@@ -1604,7 +1604,7 @@ public sealed partial class BattleComposer
     /// </summary>
     private BattleFrame Compose(TickBudget search)
     {
-        var played = new List<Moment>();
+        var played = new List<OneOff>();
         Schedule(played, search);
         var live = Live;
         if (live is not null)
@@ -1780,7 +1780,7 @@ public sealed partial class BattleComposer
         newest is not null && newest != live && newest.Base(d) >= _actions.Last && _unscheduled == _actions.Actions.Count;
 
     /// <summary>Plays each of an action's parts decided to the tick it has now, no further than the battle's present.</summary>
-    private void Advance(DrawnAction a, List<Moment> played)
+    private void Advance(DrawnAction a, List<OneOff> played)
     {
         var last = _actions.Last;
         a.Played = Math.Max(a.Played, Math.Min(a.Base(_drawn), last));
@@ -1789,8 +1789,8 @@ public sealed partial class BattleComposer
             if (part.Shift is null)
                 continue;
             var tick = Math.Min(a.TickAt(_drawn, part.Index), last);
-            while (part.MomentsPlayed < part.Moments.Count && part.Moments[part.MomentsPlayed].Tick <= tick)
-                played.Add(part.Moments[part.MomentsPlayed++]);
+            while (part.OneOffsPlayed < part.OneOffs.Count && part.OneOffs[part.OneOffsPlayed].Tick <= tick)
+                played.Add(part.OneOffs[part.OneOffsPlayed++]);
         }
     }
 
@@ -1853,7 +1853,7 @@ public sealed partial class BattleComposer
     /// action. While the player's turn (<paramref name="live"/>) draws on the present, a body with nothing left to draw before it is
     /// drawn there too, its pose blending from where it idled.
     /// </summary>
-    private void Move(Combatant body, Track track, int newestTick, DrawnAction? live, List<Moment> played)
+    private void Move(Combatant body, Track track, int newestTick, DrawnAction? live, List<OneOff> played)
     {
         var episode = track.Episode;
         var to = Idle(body, _drawn, track.Cursor, ref episode, newestTick, live);
@@ -1931,15 +1931,15 @@ public sealed partial class BattleComposer
     }
 
     /// <summary>Moves a body's timeline to <paramref name="tick"/>, playing what it passes, and notes a jump.</summary>
-    private void Go(Combatant body, Track track, int tick, List<Moment> played)
+    private void Go(Combatant body, Track track, int tick, List<OneOff> played)
     {
         if (tick > track.Cursor + 1)
             track.Jumped = true;
         track.Cursor = tick;
-        var items = _actions.MomentsOf(body);
-        while (track.MomentsPlayed < items.Count && items[track.MomentsPlayed].Tick <= tick)
+        var items = _actions.OneOffsOf(body);
+        while (track.OneOffsPlayed < items.Count && items[track.OneOffsPlayed].Tick <= tick)
         {
-            var item = items[track.MomentsPlayed++];
+            var item = items[track.OneOffsPlayed++];
             played.Add(item);
             if (item.Payload is CombatantGone)
                 track.Gone = true;
@@ -1950,7 +1950,7 @@ public sealed partial class BattleComposer
     /// Puts every timeline at <paramref name="tick"/> at least: each started action as if it had started that much earlier, each body's
     /// cursor there, what they pass played.
     /// </summary>
-    private void Snap(int tick, List<Moment> played)
+    private void Snap(int tick, List<OneOff> played)
     {
         for (var i = _live; i < _unscheduled; i++)
         {
@@ -1980,7 +1980,7 @@ public sealed partial class BattleComposer
         {
             var a = _actions.Actions[_live];
             if (a.Start > _drawn || a.EndOffset is not { } end || _drawn <= a.Start + end
-                || a.Parts.Any(p => p.MomentsPlayed < p.Moments.Count)
+                || a.Parts.Any(p => p.OneOffsPlayed < p.OneOffs.Count)
                 || a.Beats.Any(beat => a.TickAt(_drawn, beat.Part) <= beat.End(_actions.Last)))
                 break;
             _live++;
@@ -2014,9 +2014,9 @@ public sealed partial class BattleComposer
     /// The frame composed of the actions and bodies where they are now, with <paramref name="played"/>'s one-offs, and those a
     /// fast-forward passed over (<see cref="_skipped"/>): their cues handed over in the recording's order, their sounds and emitters skipped.
     /// </summary>
-    private BattleFrame Composed(List<Moment> played)
+    private BattleFrame Composed(List<OneOff> played)
     {
-        var all = new List<(Moment Item, bool Skipped)>(played.Count + _skipped.Count);
+        var all = new List<(OneOff Item, bool Skipped)>(played.Count + _skipped.Count);
         foreach (var m in _skipped)
             all.Add((m, true));
         foreach (var m in played)
@@ -2376,7 +2376,7 @@ public sealed partial class BattleComposer
 
         public int Episode { get; set; }
 
-        public int MomentsPlayed { get; set; }
+        public int OneOffsPlayed { get; set; }
 
         public bool Jumped { get; set; }
 

@@ -57,45 +57,14 @@ internal static class ReplayReport
                 case "--log-as" when i + 1 < args.Length:
                     (log, logAs) = (true, args[++i]);
                     break;
-                case "--trek-camera" when i + 1 < args.Length:
-                    var spec = args[++i];
-                    var comma = spec.IndexOf(',');
-                    var style = Enum.Parse<HBHT.Core.Cameras.CameraStyle>(comma < 0 ? spec : spec[..comma], ignoreCase: true);
-                    var numbers = comma < 0 ? null : spec[(comma + 1)..];
-                    var trekFirst = retune;
-                    retune = settings => (trekFirst?.Invoke(settings) ?? settings) with
-                    {
-                        TrekCamera = style,
-                        TrekTuning = numbers is null ? settings.TrekTuning : (settings.TrekTuning ?? HBHT.Core.Cameras.TrekCameraTuning.Default).Parse(numbers),
-                    };
-                    break;
-                case "--battle-camera" when i + 1 < args.Length:
-                    // As the runtime's: a style first, if any, then the numbers by name.
-                    var battleSpec = args[++i];
-                    var battleComma = battleSpec.IndexOf(',');
-                    var battleHead = battleComma < 0 ? battleSpec : battleSpec[..battleComma];
-                    HBHT.Core.Cameras.CameraStyle? battleStyle = battleHead.Contains('=') ? null : Enum.Parse<HBHT.Core.Cameras.CameraStyle>(battleHead, ignoreCase: true);
-                    var battleNumbers = battleStyle is null ? battleSpec : battleComma < 0 ? "" : battleSpec[(battleComma + 1)..];
-                    var battleFirst = retune;
-                    retune = settings =>
-                    {
-                        var played = battleFirst?.Invoke(settings) ?? settings;
-                        return played with
-                        {
-                            Camera = battleStyle ?? played.Camera,
-                            CameraTuning = (played.CameraTuning ?? HBHT.Core.Combat.CameraTuning.Default).Parse(battleNumbers),
-                        };
-                    };
+                case "--trek-camera" or "--battle-camera" when i + 1 < args.Length:
+                    retune = Retune(retune, args[i], args[++i]);
                     break;
                 default:
                     return Fail(Usage);
             }
         }
-        IReadOnlyList<string> tapes = File.Exists(path) ? [path]
-            : Directory.Exists(path) ? SessionTape.Segments(path)
-            : throw new FileNotFoundException($"{path} is neither a recording's folder nor a tape.");
-        if (segment is { } only)
-            tapes = [.. tapes.Where(t => Path.GetFileName(t) == $"segment-{only:D2}{SessionTape.TapeSuffix}")];
+        var tapes = Tapes(path, segment);
         if (tapes.Count == 0)
             return Fail($"{path} has no tapes{(segment is null ? "" : $" for segment {segment}")}.");
         var parted = false;
@@ -111,6 +80,52 @@ internal static class ReplayReport
             parted |= samePath ? result.PlayerOff > 0 || result.BattlePartedAt is not null : !result.Matched;
         }
         return parted ? 2 : 0;
+    }
+
+    /// <summary>The settings a tape is replayed by, with <c>--trek-camera</c>'s or <c>--battle-camera</c>'s spec applied over <paramref name="first"/>.</summary>
+    internal static Func<HBHT.Core.SessionSettings, HBHT.Core.SessionSettings> Retune(Func<HBHT.Core.SessionSettings, HBHT.Core.SessionSettings>? first,
+        string flag, string spec)
+    {
+        if (flag == "--trek-camera")
+        {
+            var comma = spec.IndexOf(',');
+            var style = Enum.Parse<HBHT.Core.Cameras.CameraStyle>(comma < 0 ? spec : spec[..comma], ignoreCase: true);
+            var numbers = comma < 0 ? null : spec[(comma + 1)..];
+            return settings => (first?.Invoke(settings) ?? settings) with
+            {
+                TrekCamera = style,
+                TrekTuning = numbers is null ? settings.TrekTuning : (settings.TrekTuning ?? HBHT.Core.Cameras.TrekCameraTuning.Default).Parse(numbers),
+            };
+        }
+        // As the runtime's: a style first, if any, then the numbers by name.
+        var (battleStyle, battleNumbers) = BattleSpec(spec);
+        return settings =>
+        {
+            var played = first?.Invoke(settings) ?? settings;
+            return played with
+            {
+                Camera = battleStyle ?? played.Camera,
+                CameraTuning = (played.CameraTuning ?? HBHT.Core.Combat.CameraTuning.Default).Parse(battleNumbers),
+            };
+        };
+    }
+
+    /// <summary><c>--battle-camera</c>'s style, if it names one, and its numbers.</summary>
+    internal static (HBHT.Core.Cameras.CameraStyle? Style, string Numbers) BattleSpec(string spec)
+    {
+        var comma = spec.IndexOf(',');
+        var head = comma < 0 ? spec : spec[..comma];
+        HBHT.Core.Cameras.CameraStyle? style = head.Contains('=') ? null : Enum.Parse<HBHT.Core.Cameras.CameraStyle>(head, ignoreCase: true);
+        return (style, style is null ? spec : comma < 0 ? "" : spec[(comma + 1)..]);
+    }
+
+    /// <summary>A recording's tapes (a folder, or one tape), or only one segment's.</summary>
+    internal static IReadOnlyList<string> Tapes(string path, int? segment)
+    {
+        IReadOnlyList<string> tapes = File.Exists(path) ? [path]
+            : Directory.Exists(path) ? SessionTape.Segments(path)
+            : throw new FileNotFoundException($"{path} is neither a recording's folder nor a tape.");
+        return segment is { } only ? [.. tapes.Where(t => Path.GetFileName(t) == $"segment-{only:D2}{SessionTape.TapeSuffix}")] : tapes;
     }
 
     private static int Fail(string message)

@@ -1,0 +1,230 @@
+using System.Numerics;
+
+namespace HBHT.Core.Combat;
+
+/// <summary>Where a body is drawn on a drawn tick, now or to come, or null where it isn't (<see cref="BattleComposer.BodyAt"/> fits).</summary>
+public delegate Vector3? BodyPlace(Combatant body, int drawnTick);
+
+/// <summary>
+/// An arc's or a moment's shape (docs/battle-camera-design.md, section 6). Every arc with a strike has one distance class (Close, Mid,
+/// Far) from its reach, and Approach and Many beside it.
+/// </summary>
+[Flags]
+public enum CameraShape
+{
+    None = 0,
+
+    /// <summary>A reach of <see cref="CameraTuning.MomentClose"/> or less: a blow, a self-cast, a result with no source.</summary>
+    Close = 1,
+
+    /// <summary>A body walks <see cref="CameraTuning.MomentWalk"/> or more, ending in a strike or not.</summary>
+    Approach = 2,
+
+    /// <summary>A reach of more than <see cref="CameraTuning.MomentFar"/>.</summary>
+    Far = 4,
+
+    /// <summary>Results on two or more different targets, whatever ticks they land on.</summary>
+    Many = 8,
+
+    /// <summary>A reach of more than <see cref="CameraTuning.MomentClose"/>, up to <see cref="CameraTuning.MomentFar"/>.</summary>
+    Mid = 16,
+}
+
+/// <summary>A result as the camera must show it: a hard deadline.</summary>
+/// <param name="Tick">The drawn tick it strikes on.</param>
+/// <param name="HoldEnd">The last drawn tick it must be shown on.</param>
+public sealed record CameraStrike(Beat Beat, int Tick, BeatKind Kind, Combatant Target, Combatant? Source, Vector3? TargetAt, Vector3? SourceAt, int HoldEnd);
+
+/// <summary>A body the camera should hold at a tick, by how much it matters: a target 1, a source or a walker 0.5.</summary>
+public sealed record CameraSubject(Combatant Body, Vector3 At, float Weight);
+
+/// <summary>A moment's subjects at one drawn tick: a strike's, or for a moment with none, its start's.</summary>
+public sealed record CameraSubjects(int Tick, IReadOnlyList<CameraSubject> Bodies);
+
+/// <summary>
+/// One scheduled action as the camera sees it (docs/battle-camera-design.md, section 6): its results, its walks of
+/// <see cref="CameraTuning.MomentWalk"/> or more, whether something flies, and its shape. An action whose results land on several
+/// drawn ticks (a part a target, a later defeat) is one arc with several strikes.
+/// </summary>
+/// <param name="Action">The action's index (<see cref="ScheduledAction.Index"/>).</param>
+/// <param name="Start">
+/// The first drawn tick to show: its earliest walk's start, or the action's start, whichever is sooner. It can be in the past: the
+/// camera's time for the arc begins at the later of it and now.
+/// </param>
+/// <param name="Land">The drawn tick it lands on: its first strike, or with none, its longest walk's end, or its start.</param>
+/// <param name="End">The last drawn tick to show: its last result's hold, or with none, its last walk's end.</param>
+/// <param name="Reach">The greatest distance across the ground from a source to its target at their strike, over its strikes: 0 for a result with no source or on its own.</param>
+/// <param name="Places">Where it happens, across which its spread is measured: its targets and sources at their strikes, and its walks' ends.</param>
+public sealed record CameraArc(int Action, Combatant? Body, CameraShape Shape, int Start, int Land, int End, IReadOnlyList<CameraStrike> Strikes,
+    IReadOnlyList<ScheduledWalk> Walks, bool Flies, float Reach, IReadOnlyList<Vector3> Places);
+
+/// <summary>
+/// Something the camera must show (docs/battle-camera-design.md, section 6): one arc, or several at one place, with its span, its
+/// strikes, the walks into it and its subjects at each strike.
+/// </summary>
+/// <param name="Shape">Its arcs' shapes together.</param>
+/// <param name="Lull">The moment that covers the gap from the last one's end to the player's turn opening: no arcs, no strikes.</param>
+public sealed record CameraMoment(int Start, int End, CameraShape Shape, IReadOnlyList<CameraArc> Arcs, IReadOnlyList<CameraStrike> Strikes,
+    IReadOnlyList<ScheduledWalk> Approach, IReadOnlyList<CameraSubjects> Subjects, bool Lull = false);
+
+/// <summary>Arcs and moments from a timeline: pure functions, no camera, composer or clock inside.</summary>
+public static class CameraMoments
+{
+    public const float TargetWeight = 1f, SourceWeight = 0.5f, WalkerWeight = 0.5f;
+
+    /// <summary>Each scheduled action with something left to show from the timeline's now as an arc, in the order of their landing ticks.</summary>
+    public static IReadOnlyList<CameraArc> Arcs(BattleTimeline timeline, CameraTuning tuning)
+    {
+        var arcs = new List<CameraArc>();
+        foreach (var a in timeline.Actions)
+        {
+            if (Arc(a, tuning, timeline.Now) is { } arc)
+                arcs.Add(arc);
+        }
+        return [.. arcs.OrderBy(x => x.Land).ThenBy(x => x.Action)];
+    }
+
+    /// <summary>
+    /// One action as an arc, from drawn tick <paramref name="now"/>: a strike whose hold ended before it and a walk that ended before it
+    /// are left out before its shape is decided. Null if nothing is left.
+    /// </summary>
+    public static CameraArc? Arc(ScheduledAction a, CameraTuning tuning, int now)
+    {
+        var strikes = a.Results.Where(r => r.HoldEnd >= now).OrderBy(r => r.Strike)
+            .Select(r => new CameraStrike(r.Beat, r.Strike, r.Kind, r.Target, r.Source, r.TargetAt, r.SourceAt, r.HoldEnd)).ToList();
+        var walks = a.Walks.Where(w => w.Length >= tuning.MomentWalk && w.End >= now).ToList();
+        if (strikes.Count == 0 && walks.Count == 0)
+            return null;
+        var flies = a.Flights.Count > 0;
+        var reach = strikes.Count == 0 ? 0 : strikes.Max(s => Apart(s) ?? 0);
+        var shape = CameraShape.None;
+        if (strikes.Count > 0)
+            shape |= reach <= tuning.MomentClose ? CameraShape.Close : reach <= tuning.MomentFar ? CameraShape.Mid : CameraShape.Far;
+        if (walks.Count > 0)
+            shape |= CameraShape.Approach;
+        if (strikes.Select(s => s.Target).Distinct().Count() > 1)
+            shape |= CameraShape.Many;
+        var start = walks.Count > 0 ? Math.Min(a.Start, walks.Min(w => w.Start)) : a.Start;
+        var land = strikes.Count > 0 ? strikes[0].Tick : walks.Count > 0 ? walks.MaxBy(w => w.Length)!.End : a.Start;
+        var end = strikes.Count > 0 ? strikes.Max(s => s.HoldEnd) : walks.Count > 0 ? walks.Max(w => w.End) : a.End ?? a.Start;
+        var places = new List<Vector3>();
+        foreach (var s in strikes)
+        {
+            if (s.TargetAt is { } t)
+                places.Add(t);
+            if (s.SourceAt is { } src)
+                places.Add(src);
+        }
+        places.AddRange(walks.Select(w => w.To));
+        return new CameraArc(a.Index, a.Body, shape, start, land, Math.Max(end, land), strikes, walks, flies, reach, places);
+    }
+
+    /// <summary>
+    /// The moments of a timeline: its arcs walked in order of their landing ticks, each joining the moment before it where they overlap
+    /// or follow within <see cref="CameraTuning.MomentJoin"/> and stand at one place (<see cref="OnePlace"/>). An arc with no result
+    /// makes a moment only where no other moment overlaps it in time. Then the lull, if the last moment ends before the player's turn is
+    /// expected to open (<see cref="BattleTimeline.TurnOpensBy"/>). What is past is left out (<see cref="Arc"/>); every result left
+    /// is in exactly one moment.
+    /// </summary>
+    public static IReadOnlyList<CameraMoment> Of(BattleTimeline timeline, BodyPlace place, CameraTuning tuning)
+    {
+        var arcs = Arcs(timeline, tuning);
+        var groups = new List<List<CameraArc>>();
+        foreach (var arc in arcs.Where(x => x.Strikes.Count > 0))
+        {
+            if (groups.Count > 0 && groups[^1] is var last && arc.Start <= last.Max(x => x.End) + tuning.MomentJoin
+                && OnePlace([.. last.SelectMany(x => x.Places)], arc.Places, tuning))
+                last.Add(arc);
+            else
+                groups.Add([arc]);
+        }
+        var moments = groups.Select(g => Make(g, place)).ToList();
+        foreach (var arc in arcs.Where(x => x.Strikes.Count == 0 && x.Walks.Count > 0))
+        {
+            if (!moments.Any(m => m.Start <= arc.End && arc.Start <= m.End))
+                moments.Add(Make([arc], place));
+        }
+        moments.Sort((x, y) => x.Start != y.Start ? x.Start.CompareTo(y.Start) : x.End.CompareTo(y.End));
+        if (timeline.TurnOpensBy is { } opens)
+        {
+            var lastEnd = moments.Count > 0 ? moments.Max(m => m.End) : timeline.Now - 1;
+            if (lastEnd < opens)
+            {
+                var from = Math.Max(lastEnd + 1, timeline.Now);
+                var before = moments.Count > 0 ? moments.MaxBy(m => m.End)! : null;
+                var bodies = new List<CameraSubject>();
+                if (before is not null)
+                {
+                    foreach (var (body, weight) in Weights(before.Subjects))
+                    {
+                        if (place(body, from) is { } at)
+                            bodies.Add(new CameraSubject(body, at, weight));
+                    }
+                }
+                moments.Add(new CameraMoment(from, opens, CameraShape.None, [], [], [], [new CameraSubjects(from, bodies)], Lull: true));
+            }
+        }
+        return moments;
+    }
+
+    /// <summary>
+    /// Whether two arcs' places are one place: together they spread across the ground no more than <see cref="CameraTuning.MomentWiden"/>
+    /// times the wider of either alone, each counted at least <see cref="CameraTuning.MomentClose"/>. <see cref="BeatShots.SharesStop"/>'s
+    /// test, over any number of bodies.
+    /// </summary>
+    public static bool OnePlace(IReadOnlyList<Vector3> a, IReadOnlyList<Vector3> b, CameraTuning tuning)
+    {
+        var alone = MathF.Max(tuning.MomentClose, MathF.Max(Spread(a, []), Spread(b, [])));
+        return Spread(a, b) <= alone * tuning.MomentWiden;
+    }
+
+    /// <summary>The widest two of the bodies stand apart across the ground.</summary>
+    private static float Spread(IReadOnlyList<Vector3> a, IReadOnlyList<Vector3> b)
+    {
+        var points = a.Concat(b).Select(v => new Vector2(v.X, v.Z)).ToList();
+        var most = 0f;
+        for (var i = 0; i < points.Count; i++)
+        {
+            for (var j = i + 1; j < points.Count; j++)
+                most = MathF.Max(most, Vector2.Distance(points[i], points[j]));
+        }
+        return most;
+    }
+
+    private static float? Apart(CameraStrike s) =>
+        s.TargetAt is { } t && s.SourceAt is { } src && s.Source != s.Target ? Vector2.Distance(new(t.X, t.Z), new(src.X, src.Z)) : null;
+
+    private static CameraMoment Make(List<CameraArc> arcs, BodyPlace place)
+    {
+        var strikes = arcs.SelectMany(x => x.Strikes).OrderBy(s => s.Tick).ToList();
+        var walks = arcs.SelectMany(x => x.Walks).OrderBy(w => w.Start).ToList();
+        var start = arcs.Min(x => x.Start);
+        var end = arcs.Max(x => x.End);
+        var shape = arcs.Aggregate(CameraShape.None, (s, x) => s | x.Shape);
+        var subjects = new List<CameraSubjects>();
+        IEnumerable<int> ticks = strikes.Count > 0 ? strikes.Select(s => s.Tick).Distinct() : [walks.Count > 0 ? walks.Max(w => w.End) : start];
+        foreach (var tick in ticks)
+        {
+            var bodies = new Dictionary<Combatant, CameraSubject>();
+            void Add(Combatant body, Vector3? at, float weight)
+            {
+                if (at is { } p && (!bodies.TryGetValue(body, out var had) || had.Weight < weight))
+                    bodies[body] = new CameraSubject(body, p, weight);
+            }
+            foreach (var s in strikes.Where(s => s.Tick == tick))
+            {
+                Add(s.Target, s.TargetAt, TargetWeight);
+                if (s.Source is { } src)
+                    Add(src, s.SourceAt, SourceWeight);
+            }
+            foreach (var w in walks.Where(w => w.Start <= tick))
+                Add(w.Body, place(w.Body, tick) ?? (w.End <= tick ? w.To : null), WalkerWeight);
+            subjects.Add(new CameraSubjects(tick, [.. bodies.Values]));
+        }
+        return new CameraMoment(start, end, shape, arcs, strikes, walks, subjects);
+    }
+
+    /// <summary>Each body of some subjects, by the most it weighed.</summary>
+    private static IEnumerable<(Combatant Body, float Weight)> Weights(IReadOnlyList<CameraSubjects> subjects) =>
+        subjects.SelectMany(s => s.Bodies).GroupBy(b => b.Body).Select(g => (g.Key, g.Max(b => b.Weight)));
+}

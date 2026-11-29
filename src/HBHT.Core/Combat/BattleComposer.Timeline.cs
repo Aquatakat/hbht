@@ -209,7 +209,7 @@ public sealed partial class BattleComposer
             if (!a.Decided(e.Part))
                 continue;
             Walks(a, e, walks);
-            foreach (var m in _actions.MomentsOf(e.Body))
+            foreach (var m in _actions.OneOffsOf(e.Body))
             {
                 if (m.Tick < e.From || m.Tick > e.To)
                     continue;
@@ -321,7 +321,7 @@ public sealed partial class BattleComposer
     /// <summary>The tick a missile or spell's actor an action began was begun on.</summary>
     private static int? Born(DrawnAction a, int part, object thing)
     {
-        foreach (var m in a.Parts[part].Moments)
+        foreach (var m in a.Parts[part].OneOffs)
         {
             if (m.Payload is MissileLaunched l && ReferenceEquals(l.Flight, thing) || m.Payload is SpellVisualStarted v && ReferenceEquals(v.Visual, thing))
                 return m.Tick;
@@ -396,12 +396,12 @@ public sealed partial class BattleComposer
         foreach (var (body, track) in _tracks)
         {
             var goneAt = int.MaxValue;
-            var moments = _actions.MomentsOf(body);
-            for (var m = track.MomentsPlayed; m < moments.Count; m++)
+            var oneOffs = _actions.OneOffsOf(body);
+            for (var m = track.OneOffsPlayed; m < oneOffs.Count; m++)
             {
-                if (moments[m].Payload is CombatantGone)
+                if (oneOffs[m].Payload is CombatantGone)
                 {
-                    goneAt = moments[m].Tick;
+                    goneAt = oneOffs[m].Tick;
                     break;
                 }
             }

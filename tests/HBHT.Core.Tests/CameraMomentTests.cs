@@ -1,0 +1,189 @@
+using System.Numerics;
+using HBHT.Core.Characters;
+using HBHT.Core.Combat;
+using HBHT.Core.Movement;
+using HBHT.Plugins;
+using HBHT.Plugins.Records;
+
+namespace HBHT.Core.Tests;
+
+/// <summary>Arcs and moments from hand-made timelines (docs/battle-camera-design.md, section 6).</summary>
+public sealed class CameraMomentTests
+{
+    private static readonly CameraTuning Tuning = CameraTuning.Default;
+
+    private static Combatant Body(int slot)
+    {
+        var entity = Characters.Alaron() with { Id = Entity(0x2000 + slot) };
+        var look = new EntityBody(RecordId.Hex(RecordTypes.Actor, 0x33DB), 0.7f, 1, 1);
+        return new Combatant(slot, Characters.Create(entity), look, new Body(Vector3.Zero, 0.7f), CombatantFlags.Active);
+    }
+
+    private readonly Combatant _a = Body(0), _b = Body(1), _c = Body(2), _d = Body(3), _e = Body(4);
+
+    private static Vector3 At(float x, float z) => new(x, 0, z);
+
+    private static ScheduledResult Hit(Combatant source, Vector3 from, Combatant target, Vector3 at, int strike, int index = 0)
+    {
+        var beat = new Beat(new DrawnAction(index, source, 0), target, BeatKind.Damage, strike);
+        return new ScheduledResult(beat, 0, BeatKind.Damage, target, source, strike, at, from, strike + 30, strike + 30);
+    }
+
+    private static ScheduledWalk Walk(Combatant body, Vector3 from, Vector3 to, int start, int end) =>
+        new(body, 0, start, end, from, to, Vector3.Distance(from, to), [from, to]);
+
+    private static ScheduledAction Action(int index, Combatant body, int start, ScheduledResult[]? results = null, ScheduledWalk[]? walks = null,
+        bool flies = false) =>
+        new(index, body, start, start + 200, false, walks ?? [], results ?? [], flies ? [new ScheduledFlight(new object(), start + 10, start + 40, [])] : [], []);
+
+    private static BattleTimeline Timeline(int? opens, params ScheduledAction[] actions) => new(1, 0, 0, actions, true, null, opens);
+
+    private static ScheduledResult Self(Combatant body, Vector3 at, int strike)
+    {
+        var beat = new Beat(new DrawnAction(0, body, 0), body, BeatKind.Effect, strike);
+        return new ScheduledResult(beat, 0, BeatKind.Effect, body, body, strike, at, at, strike + 30, strike + 30);
+    }
+
+    private static Vector3? Nowhere(Combatant body, int tick) => null;
+
+    [Fact]
+    public void AStrikeWithinReachAndNoWalkIsClose()
+    {
+        var tl = Timeline(null, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50)]));
+        var m = Assert.Single(CameraMoments.Of(tl, Nowhere, Tuning));
+        Assert.Equal(CameraShape.Close, m.Shape);
+        var s = Assert.Single(m.Subjects);
+        Assert.Equal(50, s.Tick);
+        Assert.Equal(1f, s.Bodies.Single(b => b.Body == _b).Weight);
+        Assert.Equal(0.5f, s.Bodies.Single(b => b.Body == _a).Weight);
+    }
+
+    [Fact]
+    public void AWalkEndingInAStrikeIsOneApproachMoment()
+    {
+        var tl = Timeline(null, Action(0, _a, 0, [Hit(_a, At(9, 0), _b, At(10, 0), 80)], [Walk(_a, At(0, 0), At(9, 0), 5, 60)]));
+        var m = Assert.Single(CameraMoments.Of(tl, (b, t) => b == _a ? At(9, 0) : null, Tuning));
+        Assert.Equal(CameraShape.Approach | CameraShape.Close, m.Shape);
+        Assert.Single(m.Strikes);
+        Assert.Single(m.Approach);
+        Assert.Equal(0, m.Start);
+    }
+
+    [Fact]
+    public void AStrikeFromAfarWithAFlightIsFar()
+    {
+        var tl = Timeline(null, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(15, 0), 60)], flies: true));
+        Assert.Equal(CameraShape.Far, Assert.Single(CameraMoments.Of(tl, Nowhere, Tuning)).Shape);
+    }
+
+    [Fact]
+    public void SeveralResultsOnOneTickAreMany()
+    {
+        var tl = Timeline(null, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(15, 0), 60), Hit(_a, At(0, 0), _c, At(15, 2), 60)], flies: true));
+        var m = Assert.Single(CameraMoments.Of(tl, Nowhere, Tuning));
+        Assert.Equal(CameraShape.Many | CameraShape.Far, m.Shape);
+        Assert.Equal(2, m.Strikes.Count);
+    }
+
+    [Fact]
+    public void TwoArcsAtOnePlaceWithinTheJoinAreOneMomentAndApartTwo()
+    {
+        // Two wolves on one body, a second apart.
+        var near = Timeline(null, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50)]),
+            Action(1, _c, 60, [Hit(_c, At(4, 0), _b, At(2, 0), 120, 1)]));
+        var m = Assert.Single(CameraMoments.Of(near, Nowhere, Tuning));
+        Assert.Equal(2, m.Arcs.Count);
+        // The same, the second across the field.
+        var apart = Timeline(null, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50)]),
+            Action(1, _c, 60, [Hit(_c, At(30, 0), _d, At(32, 0), 120, 1)]));
+        Assert.Equal(2, CameraMoments.Of(apart, Nowhere, Tuning).Count);
+        // At one place, but long after.
+        var later = Timeline(null, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50)]),
+            Action(1, _c, 400, [Hit(_c, At(4, 0), _b, At(2, 0), 460, 1)]));
+        Assert.Equal(2, CameraMoments.Of(later, Nowhere, Tuning).Count);
+    }
+
+    [Fact]
+    public void AReservesWalkMakesAMomentOnlyWhereNoneOverlapsIt()
+    {
+        var strike = Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50)]);
+        var overlapped = Action(1, _e, 10, walks: [Walk(_e, At(40, 0), At(30, 0), 20, 70)]);
+        var m = Assert.Single(CameraMoments.Of(Timeline(null, strike, overlapped), Nowhere, Tuning));
+        Assert.Single(m.Arcs);
+        var alone = Action(1, _e, 300, walks: [Walk(_e, At(40, 0), At(30, 0), 300, 360)]);
+        var both = CameraMoments.Of(Timeline(null, strike, alone), Nowhere, Tuning);
+        Assert.Equal(2, both.Count);
+        Assert.Equal(CameraShape.Approach, both[1].Shape);
+        Assert.Empty(both[1].Strikes);
+        Assert.Equal(_e, Assert.Single(Assert.Single(both[1].Subjects).Bodies).Body);
+    }
+
+    [Fact]
+    public void TheLullCoversTheGapToTheTurnWithTheLastMomentsSubjects()
+    {
+        var tl = Timeline(200, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50)]));
+        var moments = CameraMoments.Of(tl, (b, t) => b == _a ? At(0, 0) : b == _b ? At(2, 0) : null, Tuning);
+        Assert.Equal(2, moments.Count);
+        var lull = moments[1];
+        Assert.True(lull.Lull);
+        Assert.Equal((81, 200), (lull.Start, lull.End));
+        Assert.Empty(lull.Strikes);
+        Assert.Equal(2, Assert.Single(lull.Subjects).Bodies.Count);
+        // None where the last moment runs past the turn's opening.
+        Assert.Single(CameraMoments.Of(Timeline(60, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50)])), Nowhere, Tuning));
+    }
+
+    [Fact]
+    public void AStrikeBetweenCloseAndFarIsMidAndAWalkSitsBesideTheClass()
+    {
+        var mid = Timeline(null, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(8, 0), 50)]));
+        var arc = Assert.Single(CameraMoments.Of(mid, Nowhere, Tuning)).Arcs.Single();
+        Assert.Equal(CameraShape.Mid, arc.Shape);
+        Assert.Equal(8f, arc.Reach, 3);
+        // The bandit who walks, then hits from 10.9.
+        var walked = Timeline(null, Action(0, _a, 0, [Hit(_a, At(5, 0), _b, At(15.9f, 0), 80)], [Walk(_a, At(0, 0), At(5, 0), 5, 60)]));
+        Assert.Equal(CameraShape.Approach | CameraShape.Mid, Assert.Single(CameraMoments.Of(walked, Nowhere, Tuning)).Shape);
+        // Far needs nothing flying.
+        var far = Timeline(null, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(15, 0), 50)]));
+        Assert.Equal(CameraShape.Far, Assert.Single(CameraMoments.Of(far, Nowhere, Tuning)).Shape);
+    }
+
+    [Fact]
+    public void ResultsOnTwoTargetsOnDifferentTicksAreMany()
+    {
+        var tl = Timeline(null, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50), Hit(_a, At(0, 0), _c, At(0, 2), 62)]));
+        Assert.Equal(CameraShape.Many | CameraShape.Close, Assert.Single(CameraMoments.Of(tl, Nowhere, Tuning)).Shape);
+        // Two results on one target are not.
+        var one = Timeline(null, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50), Hit(_a, At(0, 0), _b, At(2, 0), 62)]));
+        Assert.Equal(CameraShape.Close, Assert.Single(CameraMoments.Of(one, Nowhere, Tuning)).Shape);
+    }
+
+    [Fact]
+    public void ASelfCastIsClose()
+    {
+        var tl = Timeline(null, Action(0, _a, 0, [Self(_a, At(3, 3), 50)]));
+        var arc = Assert.Single(CameraMoments.Of(tl, Nowhere, Tuning)).Arcs.Single();
+        Assert.Equal(CameraShape.Close, arc.Shape);
+        Assert.Equal(0f, arc.Reach);
+    }
+
+    [Fact]
+    public void APastWalkAndAPastStrikeAreLeftOut()
+    {
+        // The player walked in their turn, ended at 60; now is 100, the blow to come at 150: not an approach.
+        var walkedBefore = new BattleTimeline(1, 100, 100, [Action(0, _a, 0, [Hit(_a, At(9, 0), _b, At(10, 0), 150)], [Walk(_a, At(0, 0), At(9, 0), 5, 60)])],
+            true, null, null);
+        var m = Assert.Single(CameraMoments.Of(walkedBefore, Nowhere, Tuning));
+        Assert.Equal(CameraShape.Close, m.Shape);
+        Assert.Empty(m.Approach);
+        // A strike whose hold ended (50 + 30) before now is gone; the one to come stays.
+        var struck = new BattleTimeline(1, 100, 100, [Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50), Hit(_a, At(0, 0), _c, At(14, 0), 150)])],
+            true, null, null);
+        var arc = Assert.Single(CameraMoments.Of(struck, Nowhere, Tuning)).Arcs.Single();
+        Assert.Equal(_c, Assert.Single(arc.Strikes).Target);
+        Assert.Equal(CameraShape.Far, arc.Shape);
+        // Nothing left: nothing made.
+        var done = new BattleTimeline(1, 100, 100, [Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50)])], true, null, null);
+        Assert.Empty(CameraMoments.Of(done, Nowhere, Tuning));
+    }
+}
