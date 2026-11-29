@@ -571,7 +571,7 @@ public sealed class CameraDriver
         {
             // Priced from the camera's real speed now: from where it comes to rest, as it gets there.
             var (pose, tick) = Stopping(motion);
-            plan = p.Planning?.Finish(new ChainStart(now + tick)) ?? Idle(motion, pose, now + tick, t);
+            plan = p.Planning?.Finish(new ChainStart(now + tick), (q, at) => Predict(motion, q, now, at, t)) ?? Idle(motion, pose, now + tick, t);
             if (plan.Takes.Count == 0)
             {
                 // A plan that found no path (a hurried one, its groups cut short) is never put in place: the plan there was is kept, and

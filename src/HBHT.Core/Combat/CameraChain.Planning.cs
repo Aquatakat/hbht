@@ -247,7 +247,7 @@ public static partial class CameraChain
         /// The chain: the rest planned at once if it isn't done, then the start's transitions priced from <paramref name="from"/> (the tick
         /// the plan is really left on), the cheapest first take with its way on chosen. Null where there are no moments.
         /// </summary>
-        public CameraChainPlan? Finish(ChainStart? from)
+        public CameraChainPlan? Finish(ChainStart? from, Func<CameraChainPlan, int, Shot?>? shown = null)
         {
             while (!Done)
                 Pump(long.MaxValue);
@@ -262,7 +262,7 @@ public static partial class CameraChain
                 var path = Choose(from);
                 plan = Assemble(path, _now, _present, from, _t, _groups.Sum(g => g.Made), _groups.Sum(g => g.Candidates.Count),
                     _field.Arena.SightTests - _tests, _evaluated, round + 1);
-                if (round >= _t.PlannerPathRepairs || path.Count == 0 || Hidden(plan) is not { } tick)
+                if (round >= _t.PlannerPathRepairs || path.Count == 0 || Hidden(plan, shown) is not { } tick)
                     break;
                 PathRepairs++;
                 var i = -1;
@@ -291,11 +291,11 @@ public static partial class CameraChain
         /// <summary>The times a found path left a strike unseen and was found again.</summary>
         public int PathRepairs { get; private set; }
 
-        private int? Hidden(CameraChainPlan plan)
+        private int? Hidden(CameraChainPlan plan, Func<CameraChainPlan, int, Shot?>? shown)
         {
             foreach (var s in _moments.SelectMany(m => m.Strikes).OrderBy(s => s.Tick))
             {
-                if ((s.TargetAt ?? _field.Place(s.Target, s.Tick)) is not { } at || plan.At(s.Tick) is not { } pose)
+                if ((s.TargetAt ?? _field.Place(s.Target, s.Tick)) is not { } at || (shown is null ? plan.At(s.Tick) : shown(plan, s.Tick)) is not { } pose)
                     continue;
                 Work += _t.PlannerSightWork;
                 if (_field.Arena.Sees(pose, new ShotSubject(at, s.Target.Body.ScaledRadius), _field.BodiesAt(s.Tick)) is not null)
