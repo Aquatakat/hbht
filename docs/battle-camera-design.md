@@ -466,8 +466,8 @@ One slice at a time. Each ends with the fast suite passing (`dotnet test --filte
 | 2b | The composer draws a caster's own part of a spell cast at several (section 5) | Done: `BattleComposer.SelfStruck` |
 | 3 | The scorer and candidates | Done: `CameraScorer.cs`, `CameraTake.cs`, `camera plan --score` |
 | 4 | The chain, dry | Done: `CameraChain.cs`, `camera plan --chain` and `--chain-json`. The user read the comparison (Nov 29): "the movement decisions it's making look good" |
-| 5 | The chain drives watching | Done, behind `Planner=1`: `CameraDriver.cs`, `CameraChain.Planning.cs`, `StartEarlyTests.Planner.cs`, `camera plan --chain --battle-camera Planner=1`. The user's first tape under it is read (section 15): two faults in the seam and two in what the chain chose, being fixed |
-| 6 | The opening shot | |
+| 5 | The chain drives watching | Done, behind `Planner=1`: `CameraDriver.cs`, `CameraChain.Planning.cs`, `StartEarlyTests.Planner.cs`, `camera plan --chain --battle-camera Planner=1`. The user's first tape under it is read (section 15): the seam's two faults are fixed (the driver has the picture by who has the stick), and the two in what the chain chose are being fixed |
+| 6 | The opening shot | Done, behind `Planner=1`: `CameraOpening.cs`, `CameraDriver.Opening`, `camera plan`'s line an opening. Merged Nov 29 with the seam's two faults from the user's tape; not yet played |
 | 7 | The follow camera | |
 | 8 | Targeting as a menu | |
 | 9 | Deleting the old camera | |
