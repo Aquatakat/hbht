@@ -156,6 +156,7 @@ internal static partial class PlanReport
                 if (drawing is null)
                     return;
                 _battles++;
+                (_liveWas, _shownWas) = (null, null);
                 _lastDrawn = int.MinValue;
                 _skips = drawing.Skips;
                 if (verify)
@@ -178,6 +179,7 @@ internal static partial class PlanReport
             var offset = tick.Tick - tl.Now;
             var watching = c.Live is null && !(tl.Ending?.Turn is not null && c.Actions.Actions[^1].Start is not null);
             var shown = tick.Tick >= from && tick.Tick <= to;
+            OpeningTick(drawing, tl, offset, shown);
             if (watching && !_watching)
             {
                 _watching = true;
@@ -300,6 +302,7 @@ internal static partial class PlanReport
             }
             ScoreSummary(sb);
             ChainSummary(sb);
+            OpeningSummary(sb);
             return sb.ToString().TrimEnd();
         }
 
