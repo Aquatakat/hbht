@@ -199,6 +199,12 @@ public sealed partial class StartEarlyTests
         ("wolves pausing", b => Wolves(Pausing(false, []), b)),
         ("bandits pausing", b => Bandits(Pausing(false, []), b)),
         ("bandits pausing elsewhere", b => Bandits(Pausing(true, []), b)),
+        // The driven camera's five scripted fights (StartEarlyTests.Planner.cs), whose players walk to their blows.
+        .. new[] { "wolves", "bandits", "rats", "wolves split", "bandits split" }.Select(f => ($"{f} scripted", (Func<Action<Run>, Run>)(b =>
+        {
+            var (play, player) = ChurnPlay(f);
+            return play(player ?? Dwelling, b);
+        }))),
     ];
 
     [Fact]

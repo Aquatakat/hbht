@@ -457,32 +457,35 @@ public sealed partial class StartEarlyTests
             // from the pose the last sequence left, the strike's target hidden by a body from it.
             ["wolves"] = (1, 0, 2), ["bandits"] = (5, 0, 2), ["rats"] = (0, 0, 1), ["wolves split"] = (1, 0, 0), ["bandits split"] = (2, 0, 1),
         };
+        // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
+        var misses = new List<string>();
+        void Check(bool ok, string why) { if (!ok) misses.Add(why); }
         foreach (var name in PlannerFightNames)
         {
             var m = PlannerFight(name);
             var t = m.Tuning;
-            Assert.True(m.Struck == m.Seen + m.Unseen.Values.Sum(), $"{name}: the bins don't add up: {m}");
-            Assert.True(m.Unseen.Count == 0, $"{name}: unseen {string.Join(", ", m.Unseen)}; {string.Join("; ", m.Notes.Where(n => n.StartsWith("struck", StringComparison.Ordinal)))}");
-            Assert.True(m.RestLongest < 60, $"{name}: at rest {m.RestLongest} ticks while watching");
-            Assert.True(m.YawRate <= t.StopTurnSpeed * 1.01f, $"{name}: yaw rate {m.YawRate}°/s");
-            Assert.True(m.PitchRate <= t.ControlPitchRate * 1.01f, $"{name}: pitch rate {m.PitchRate}°/s");
-            Assert.True(m.YawAccel <= t.StopTurnAcceleration * 1.01f, $"{name}: yaw acceleration {m.YawAccel}°/s²");
-            Assert.True(m.PitchAccel <= t.StopTurnAcceleration * 1.01f, $"{name}: pitch acceleration {m.PitchAccel}°/s²");
-            Assert.True(m.AimAccel <= MathF.Max(t.TravelAcceleration, t.Caps.Aim) * 1.01f, $"{name}: aim acceleration {m.AimAccel} u/s²");
-            Assert.Equal(0, m.BelowGround);
+            Check(m.Struck == m.Seen + m.Unseen.Values.Sum(), $"{name}: the bins don't add up: {m}");
+            Check(m.Unseen.Count == 0, $"{name}: unseen {string.Join(", ", m.Unseen)}; {string.Join("; ", m.Notes.Where(n => n.StartsWith("struck", StringComparison.Ordinal)))}");
+            Check(m.RestLongest < 60, $"{name}: at rest {m.RestLongest} ticks while watching");
+            Check(m.YawRate <= t.StopTurnSpeed * 1.01f, $"{name}: yaw rate {m.YawRate}°/s");
+            Check(m.PitchRate <= t.ControlPitchRate * 1.01f, $"{name}: pitch rate {m.PitchRate}°/s");
+            Check(m.YawAccel <= t.StopTurnAcceleration * 1.01f, $"{name}: yaw acceleration {m.YawAccel}°/s²");
+            Check(m.PitchAccel <= t.StopTurnAcceleration * 1.01f, $"{name}: pitch acceleration {m.PitchAccel}°/s²");
+            Check(m.AimAccel <= MathF.Max(t.TravelAcceleration, t.Caps.Aim) * 1.01f, $"{name}: aim acceleration {m.AimAccel} u/s²");
+            Check(m.BelowGround == 0, $"{name}: below ground {m.BelowGround}");
             // Section 10: no tick spends more than PlannerHurryMost planning, a hurried plan's tick among them.
-            Assert.True(m.MostWork.Planned <= t.PlannerHurryMost, $"{name}: most work a tick {m.MostWork.Planned}, past {t.PlannerHurryMost}");
+            Check(m.MostWork.Planned <= t.PlannerHurryMost, $"{name}: most work a tick {m.MostWork.Planned}, past {t.PlannerHurryMost}");
             // Section 4: the driver has the picture only while nobody has the stick, and the battle's last blow is watched under it.
-            Assert.True(m.StickDriven == 0, $"{name}: driven {m.StickDriven} ticks of the player's turn, {m.StickNote}");
-            Assert.True(m.LastStrike.Driven && m.LastStrike.Seen, $"{name}: the last strike at {m.LastStrike.Tick}, driven {m.LastStrike.Driven}, seen {m.LastStrike.Seen}");
-            Assert.True(m.Predictions > 0 && m.PredictionsMissed == 0, $"{name}: of {m.Predictions} strikes' predicted poses, {m.PredictionsMissed} off the pose shown (most {m.PredictionOff})");
+            Check(m.StickDriven == 0, $"{name}: driven {m.StickDriven} ticks of the player's turn, {m.StickNote}");
+            Check(m.LastStrike.Driven && m.LastStrike.Seen, $"{name}: the last strike at {m.LastStrike.Tick}, driven {m.LastStrike.Driven}, seen {m.LastStrike.Seen}");
+            Check(m.Predictions > 0 && m.PredictionsMissed == 0, $"{name}: of {m.Predictions} strikes' predicted poses, {m.PredictionsMissed} off the pose shown (most {m.PredictionOff})");
             var bad = m.CutNotes.Where(n => !n.Contains("the chain's own cut into take 1", StringComparison.Ordinal) && !n.Contains(": cut for ", StringComparison.Ordinal)).ToList();
-            Assert.True(bad.Count == 0, $"{name}: cuts not the chain's opening or a repair's: {string.Join("; ", bad)}");
+            Check(bad.Count == 0, $"{name}: cuts not the chain's opening or a repair's: {string.Join("; ", bad)}");
             if (expected.TryGetValue(name, out var e))
             {
-                Assert.True(e.Cuts == m.CutsWatching && m.CutNotes.Count == m.CutsWatching, $"{name}: cuts while watching {m.CutsWatching} ({m.CutNotes.Count} noted), expected {e.Cuts}: {string.Join("; ", m.CutNotes)}");
-                Assert.True(e.Over == m.OverBudget, $"{name}: {m.OverBudget} ticks over a tenth past the budget {m.Budget}, expected {e.Over}");
-                Assert.True(e.Reversals == m.Reversals, $"{name}: reversals {m.Reversals}, expected {e.Reversals}: {string.Join("; ", m.ReversalNotes)}");
+                Check(e.Cuts == m.CutsWatching && m.CutNotes.Count == m.CutsWatching, $"{name}: cuts while watching {m.CutsWatching} ({m.CutNotes.Count} noted), expected {e.Cuts}: {string.Join("; ", m.CutNotes)}");
+                Check(e.Over == m.OverBudget, $"{name}: {m.OverBudget} ticks over a tenth past the budget {m.Budget}, expected {e.Over}");
+                Check(e.Reversals == m.Reversals, $"{name}: reversals {m.Reversals}, expected {e.Reversals}: {string.Join("; ", m.ReversalNotes)}");
             }
             // The opening shot (section 11): the character seen, the nearest enemy within reach framed, and no farther one framed in its
             // place where one is within PlannerOpenFall and a follow pose (6 to 14 units back, 10 to 18 degrees up) sees it: rats' Rheda at
@@ -509,9 +512,10 @@ public sealed partial class StartEarlyTests
             {
                 var got = (m.Opened.Count(o => !o.Seen), m.Opened.Count(o => o.NearestNear && !o.NearestFramed), m.Opened.Count(o => o.FartherOnly),
                     m.Opened.Count(o => o.After >= 10 && o.Moved < 0.1f));
-                Assert.True(got == oe, $"{name}: openings unseen, nearest unframed, a farther framed, turned standing {got}, expected {oe}: {string.Join("; ", m.Opened.Where(o => !o.Seen || o.NearestWithin && !o.NearestFramed))}");
+                Check(got == oe, $"{name}: openings unseen, nearest unframed, a farther framed, turned standing {got}, expected {oe}: {string.Join("; ", m.Opened.Where(o => !o.Seen || o.NearestWithin && !o.NearestFramed))}");
             }
         }
+        Assert.True(misses.Count == 0, string.Join("\n", misses));
         // The rules play the same whatever the camera: the wolves under the present camera, tick for tick but the bodies' numbers.
         if (PlannerFightNames.Contains("wolves"))
         {
