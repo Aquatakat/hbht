@@ -1,0 +1,510 @@
+# The battle camera: design and plan
+
+Written Nov 28, 2026, at commit `bda63c16`, for whoever builds the battle camera next. It holds the user's rules for the camera, their design for a new one, how that design can be built on what exists, and a plan in slices to take one at a time.
+
+Read in this order:
+
+1. This document.
+2. [The battle camera, explained](battle-camera-explained.md), sections 1 to 10: what the present camera does and why it's hard to steer. The names used below (B, the director, the composer, the mover, a beat, a stop) are defined there.
+3. [The handoff](battle-camera-handoff.md), for its tools and its lessons on briefing agents. Its "What's left" (the restructure's steps 6 to 9) is replaced by this plan.
+
+Sections 2 and 3 are the user's. The rest is a proposal: change it where building shows it wrong, and say so here. Keep the slice table in section 14 current. When the last slice is done, fold what's true into [cameras.md](systems/cameras.md) and delete this file, the explainer and the handoff.
+
+## 1. Why a new camera and not more fixes
+
+The present camera is two brains. `EnhancedCamera` ("B") was built for one action at a time and makes a whole shot for whatever state the battle is in. `BattleDirector` was added for Start Early and can only keep, widen or replace B's shot through one callback. Between them about 36 rules can write the camera's goal, and when the rule in charge changes, the shot changes though nothing on the field moved.
+
+The restructure of Nov 28 put better questions in front of those rules without removing them, so the code grew. The user has since said what unlocks a different approach:
+
+> B's shots are likely not going to be kept by the end of the project at all, and as such, we should not trust them to be the backbone of any camera decisionmaking. [...] We shouldn't overindex on it, and shouldn't be reticent to throw something it's doing out.
+
+So the new camera is built beside the present one, switched on by one tuning value, and takes over one mode at a time. The present camera is left alone until the new one replaces it. Nothing is added to `BattleDirector` or to `EnhancedCamera`'s shot makers.
+
+## 2. The rules (the user's, Nov 28)
+
+In the user's words. Every camera change is judged against this list before any tape is. It changes only on the user's word.
+
+**Never broken.**
+
+1. The stick is always relative to the camera.
+2. No fast turns while I'm walking my character. A cut isn't as disastrous as you might think, but it's not ideal, and we'd have to create mitigations for it. Unintuitively, a cut is better than a turn that's too fast.
+3. Every result is on-screen and not occluded when it strikes.
+4. While I'm watching, the camera may never start at rest.
+5. Entering targeting is entering a three-dimensional menu with no other physical indicators, and should behave like one. The camera should move moderately faster than usual to get into position, and target shots should stay consistent until the menu has been closed.
+
+**Strong rules.**
+
+6. The view has hard limits on yaw, broken only rarely by targeting.
+7. A hard cut means a party member is now ready to be controlled; avoid cutting while watching.
+8. A low shot is better than an aerial one. Wide aerial shots not pointing downwards are also nice.
+9. A move is made once, until it ends.
+10. My own committed action is neither control nor watching: the camera may hold or move, whichever serves the next shot.
+
+**Preferences.**
+
+11. Motion directs the eye to what happens next, not just "it's somewhere in frame".
+12. The attacker is in the shot with the target.
+13. I see an approach coming.
+14. Slow camera movements vary.
+15. Avoid flipping sides (the 180° rule).
+16. A control shot is legible about what it's looking at.
+
+**What the user added when asked** (Nov 28):
+
+| Question | Answer |
+| --- | --- |
+| On rule 2's cut | "I'm mostly thinking out loud. There's no actual situation during combat where it would make sense for a hard camera cut" while walking. So in practice: never cut while the player walks, and never turn fast either. |
+| On rule 4, whether a watched shot may settle | Undecided: "I'm kind of afraid of what it might feel like if the camera ever stops moving." A version with every shot completely still "was so strange". Chosen for now: **every watched shot is a slow move** from a start framing to an end framing, both checked in advance. |
+| When two results are too close in time to travel between smoothly | A wider shot that holds both first. Then delaying the later result. A cut last. |
+| What the cut that opens a party member's turn shows | The character and their nearest threats. "Reserves can be ignored up until they become the nearest threat." |
+| Enemies still walking during the player's turn | "Let's try a nudge with the same rules as the pack from before, but a tad stronger. It's a weird amount of importance - we don't necessarily need to see everyone moving everywhere, but it would be weird to not see them at all and not know where they've stopped." |
+| Random candidates and the battle's dice | Fine either way. "I kind of like the idea of a more limited set of random choices because it might make for some interesting choices. Or it might end up looking weird." |
+| How far ahead the camera may know | "The obvious solution is just always having the entire schedule always available to the director." |
+| Targeting | Not a worry for now: small, simple, and of little consequence to the rest. |
+
+Earlier words of the user's that still stand and aren't in the list: high shots looking down are unwelcome (35° from 19 units away was "very weird"; a 6° shot they "like a lot"). The same slow rotation every enemy turn gets "uncanny". Reserves walking on are "probably fine to be seen at a distance". Players steer correctly by instinct whatever the camera does "unless it's whipping around at an unreasonable speed".
+
+## 3. The design (the user's, Nov 28)
+
+**Scored candidates, chained.** Finding a goal shot by fixed rules works fairly well but "backs itself up into a corner and we end up with a situation where it's forced to do a 160 degree pan immediately". Instead, each shot wanted gets a handful of candidates, some random, scored on:
+
+- which actors are visible;
+- actors hiding other actors;
+- actors hidden by terrain;
+- how much a given angle suits a given kind of attack;
+- how easy it is to move from this shot into the next one, and the ones after that. Done right, the camera gets a "rail" chained through every shot from one player-controlled section to the next.
+
+**Following a party member.**
+
+- *A nudge, not a magnet.* Shots shouldn't force a targeted enemy into the frame. The pull is "an adjustment that slides that way while the camera is already moving". With only a nudge at stake, the cone that picks a target can be wider.
+- *The opening cut is where enemies get framed.* A hard cut into a party member's turn is free to be aggressive about it.
+- *The camera follows a point ahead of the character.* The point is on a smoothed, delayed leash: fully extended after about two seconds of running, returning gently to the character's feet as they stop. It has a speed limit. On a quick reversal at full speed it can't swing round the character, so it stays where they were facing for a moment and then slides under their feet until it agrees with the new heading.
+- *A long settle.* The camera needn't be at rest when the stick stops. Five seconds or more is fine.
+- *A pack is one target.* "If we're not looking at the far edge of a group of wolves, that's probably fine." As the character approaches, the target bends toward them, elastically, staying inside the pack's radius.
+
+**Aiming a blow.** The ideal shot is 45° to 90° behind and to the side of the character, best in the middle of that band. The entry should move 30° to 50°, where today's least is 10°. The camera's move stands in for a menu. Once a shot is chosen for a target, it's that target's shot until the player backs out or attacks.
+
+## 4. The shape of it
+
+Four states, by who has the stick. Each has one thing that decides the picture.
+
+| State | When | Decided by | Section |
+| --- | --- | --- | --- |
+| **Watching** | No turn of the player's is open. This begins a few ticks after the player commits an action. | The **plan**: a chain of takes through everything scheduled until the player's next turn. | 6 to 10 |
+| **Mine, free** | The player's turn, before an action is chosen. | The **follow camera**: trek's camera with a nudge. | 11 |
+| **Mine, aiming** | Any targeting state. | The **menu**: one shot per target, fixed while the menu is open. | 12 |
+| **Hand** | The player is orbiting with R or the camera stick. | The original's camera, as today. | |
+
+Under them, shared by all:
+
+- **One scorer.** Given a pose, some subjects and a moment in time, it says whether the pose is allowed and what it costs. The rules list is its structure (section 8).
+- **One sight test.** Whether a pose sees a body, asked one way everywhere.
+- **One mover.** `CappedMotion`, as it is.
+
+The words used from here on:
+
+| Word | Means |
+| --- | --- |
+| **Pose** | The four numbers of a `Shot`: aim, yaw, pitch, distance. |
+| **Timeline** | Everything the composer has scheduled from now to the player's next turn, with drawn ticks (section 5). |
+| **Arc** | One action as the camera sees it: where it starts, what travels (the actor walks, or something flies), where and when it lands. |
+| **Moment** | Something the camera must show, with a span of ticks and the bodies involved. One arc, or several at one place. |
+| **Take** | One held camera setup covering one or more moments: a start pose, an end pose, and the slow move between them. |
+| **Chain** | The sequence of takes chosen for a whole stretch of watching. |
+| **Sequence** | One stretch of watching, from the player committing an action to their next turn opening. |
+
+## 5. The timeline
+
+The plan needs the whole of what will be drawn, with times. The user's position is that the director should simply always have the entire schedule. Measured on the five tapes of Nov 28, that is already nearly true inside the composer. What's missing is a way to ask.
+
+**What was measured** (188 actions, 90 sequences, 153 results; drawn ticks):
+
+| | |
+| --- | --- |
+| From the player committing to the rules having run ahead to their next turn | median 7 ticks, nine in ten within 31, at most 63 |
+| From then to every action in between having a drawn start | 0 ticks in 85 of 90 sequences, at most 9 |
+| An enemy's action, once placed: how far off its first result is | at least 100 ticks, median 351 |
+| The player's own committed action: how far off its result is when first known | 40 to 154 ticks, median 57 |
+| Watching ticks on which some finished action has no drawn start yet | 0.6% |
+| A result's drawn tick changing while the player only watches | never seen (0 of 153), except as below |
+
+So a tenth of a second after the player commits, the whole sequence is scheduled. The short notice the explainer reported for some results is the player's own action, which lands within a second or two of being chosen. It isn't the schedule being late.
+
+**Most sequences are short.** In 53 of the 90, no enemy acts between one party member's turn and the next: the sequence is the player's own action, about two seconds, and the next turn. 25 have one enemy action, and 12 have two to six. The chain matters for those 37, and they are where the complaints are.
+
+**What can move a time already given.** Only these:
+
+- *The player pressing A* to skip a wait or a walk, or Start. It re-places several actions at once, hundreds of ticks earlier (`Forward`, through `Release`, `SkipWalks`, `SkipHold`, `FastForward`). Seen on 4 ticks across the five tapes.
+- *Rare automatic catch-ups*, once or twice a battle: a body drawn from two different ticks touching another (`Resolve`), an opened turn closing behind (`BringBehind`), the battle's last action starting (`Snap`).
+- *The player's own open turn*, which is drawn on the present and whose clock is held while an aim is held (`Hold`).
+
+Each is a write to a `DrawnAction.Start`. A counter raised on every such write is the whole of what the plan needs to know that it must look again.
+
+**The query.** The composer gets one new read-only query, here called `Timeline()`. Nothing about how it schedules changes. For each action that has a drawn start, in drawn order:
+
+| Field | Where it is today |
+| --- | --- |
+| The acting body, the drawn ticks it starts and ends | `DrawnAction.Current`, `Start`, `DrawnAt`. The end is unknown for the few actions whose spell or missile is still alive in the recording (`EndOffset` null: 4 of 66 on the tapes). |
+| Each walk: the body, drawn start and end ticks, where it sets off and ends, points along the path | `DrawnAction.Episodes` (`Body`, `From`, `To`, `Part`), public. The walk is the ticks in that range where the recorded frame's `State` is `Moving` and its `Current` is the body (`BattleFrame.Walking`). Places are `Actions[tick].Bodies[].Centre`. |
+| Each result: kind, target, source, drawn strike tick, where target and source are drawn then, the tick its hold ends | `DrawnAction.Beats`, public. The strike is `DrawnAt(beat.From, beat.Part)`, valid only once the part's shift is decided (`Decided(part)`, as `Coming` checks). Places come from `Framed(beat, tick)`, private. The hold's end is `Shown(beat)`. |
+| Each flight: a missile's or spell's drawn start and landing ticks and path | `DrawnAction.Things`, with places in the recorded frames' `Missile`, `Missiles` and `Visuals` |
+| Reserves joining, bodies dying or fleeing | `DrawnBody.Standing` (`Joining`, `Freed`, `Dead`) per frame; the `CombatantDied` and `CombatantGone` cues |
+
+And beside the list:
+
+- **Where any body is drawn on any drawn tick to come.** No public function answers this, and the private ones each answer part of it. `Place` holds an idle body still. The drawing in fact lets an idle body's clock run on, one recorded tick per drawn tick, up to its next episode (`Move`). `Projected` models that, but only stepping forward from now and only for `Walkers`. The new `BodyAt(body, drawnTick)` should go through the body's episodes in scheduled actions, and between them apply the drawing's own idle rule. The scorer depends on it: it judges a pose at the tick a result strikes, with every body where it will be.
+- **Whether the list is complete**: true once the recording has reached the player's next turn or the battle's end, and every action has a start.
+- **How the sequence ends**: the player's next turn (which body), or the battle being over.
+- **When the player's next turn is expected to open.** `TurnOpensIn` is a lower bound from results alone: on the tapes the turn opened a median of 6 ticks after it, and 76 or more after it one time in ten, because it ignores walkers still in reach. An exact forecast is possible, since four of the five conditions in `Opens` only ever become true as time passes once the schedule is fixed. It means giving those conditions a tick to be asked about, where they read the present one now. Do that only if the lull turns out to matter. Until then the lower bound is enough, and the last take simply runs long (section 10).
+- **A version number**, raised on every write to a `Start` and whenever an action or a result is added.
+
+**The composer keeps asking `BeatShots` its two questions** (`IBeatFraming.CanHold` and `Travel`, in `BeatsBefore` and `BeatsClear`) exactly as now, whichever camera is on. On tape 092200 those answers delayed seven actions by 796 ticks in all, so they matter to the schedule. Leaving them alone keeps the schedule identical under both cameras, so one tape replays under either, and it avoids a loop in which the schedule depends on shots that depend on the schedule. Both answers are pure functions of where the results' bodies stand, the arena and the tuning.
+
+**Traps.**
+
+- Frames the drawing has passed are forgotten (`Retire`, `Forget`): a place asked for before the slowest body's present tick comes back null. Future ticks are always kept.
+- The composer caches travel times per pair of results and never clears the cache (`_travels`). A tuning change mid-battle leaves stale ones.
+- How fast the rules run ahead is the machine's (about 39 recorded ticks per drawn tick on the user's). A replay takes it from the tape. A test sets it (`TicksAhead = 97`, `Budget = null`).
+
+## 6. Moments
+
+A pure function from the timeline to a list of moments. No camera state goes in.
+
+**Arcs first.** Each scheduled action becomes one arc, classified by its geometry at the tick it lands:
+
+| Shape | Test (starting values) | What must be shown |
+| --- | --- | --- |
+| **Close** | Source within 4.5 units of the target at the strike; no walk of 3 units or more. | Source and target together at the strike. |
+| **Approach** | The actor walks 3 units or more. It may end in a strike or not (closing in, fleeing, a reserve arriving). | The destination and whoever is there. The walker entering the frame for at least the last part of the walk. The strike, if there is one, in the same take. |
+| **Far** | Source more than 11.5 units from the target at the strike, with a missile or spell flying. | The target at the strike. The source too, either small in the background of the same take, or in a take of its own before it. The chain chooses. |
+| **Many** | More than one result on one drawn tick. | Every target at the strike. The source if it fits. |
+
+The player's own committed action is an arc like any other (rule 10).
+
+A reserve walking on with nobody at the end of its walk, and a flee, are arcs with no result. They make a moment only where no other moment overlaps them in time. Otherwise they're bodies a take may happen to see.
+
+**Moments from arcs.** Arcs are walked in the order of their landing ticks. An arc joins the moment before it when the two overlap or follow within 60 ticks, and their bodies together spread no more than 1.35 times what the wider of the two spreads alone (taking 4.5 units as the least). That is `BeatShots.SharesStop`, the test the composer already spaces results by, so the camera and the schedule agree about what "one place" is.
+
+A moment records:
+
+- its span: from the earliest walk's start or wind-up to the last result's hold ending;
+- its **strikes**: (drawn tick, target, source) for each result. These are the hard deadlines;
+- its **approach**: (body, start tick, end tick, path) for each walk that matters;
+- its **subjects** at each strike tick, with weights: targets 1, sources 0.5, walkers 0.5.
+
+**The lull.** If the last moment ends before the player's turn is expected to open, a final moment with no strikes covers the gap. Its subjects are the last moment's. It exists so there's always a take, and rule 4 holds.
+
+## 7. Takes and their candidates
+
+A take covers one moment, or two or three consecutive moments when one setup can show them all (the user's "a wider shot first").
+
+**A candidate take is a move, not a pose.** It's a base pose, a kind of slow move, and a direction:
+
+| Move | What changes over the take | Rate (today's values, which the user liked) |
+| --- | --- | --- |
+| Orbit, either way | yaw | 3.75° to 6.5° a second, faster from farther back |
+| Push in | distance down, with a slight turn | 6% of the distance a second, at most 18% in all; 3° a second |
+| Pull out | distance up | the same, reversed |
+| Truck | the aim moves with a walker; yaw nearly fixed | the walker's own speed; 2° a second |
+
+From those and the take's length come its start pose and end pose. A candidate is judged at its start, at every strike tick, and at its end, with every body where the timeline says it will be drawn at that tick. Rule 4 falls out: a take with no move isn't a candidate.
+
+**Base poses.** For each take, about a hundred, made from:
+
+- *Yaw*: twelve evenly spaced; the two side-on to the line from source to target; the two looking along that line; the yaw the camera has now and the yaw it's coming to rest on; and eight drawn at random.
+- *Pitch*: 8°, 14°, 20°, 28°, and for each random yaw a random pitch between 6° and 30°.
+- *Aim*: the weighted middle of the subjects at the first strike tick. For an approach, the destination.
+- *Distance*: the nearest that fits every subject at every strike tick (`ShotFraming.DistanceToHold`), and that times 1.25. Never under 7.5 while watching.
+
+The pose the camera is on now is always among them, so keeping a shot is one of the choices and needs no rule of its own.
+
+**The random draws** come from the planner's own generator, seeded from the battle's seed and the index of the sequence's first action. Not from the battle's dice: the rules must play the same whether or not a camera is watching, which several tests hold. Seeded this way, a replayed tape makes the same choices.
+
+**Work is counted, never timed.** Sight tests against the arena are the cost. The planner checks the cheap things first (in frame, eye on the field, pitch) and sight only for candidates still in the running. If a replan needs spreading over several ticks, its budget is a count of sight tests per tick, as the composer's `SearchChecks` is, so a replay is exact.
+
+## 8. The scorer
+
+One function: is this pose allowed for these subjects at this tick, and what does it cost. Costs are in **degrees of turn**: each preference is priced by how many degrees the camera should be willing to turn to satisfy it. That makes the weights something the user can reason about.
+
+**Not allowed** (the never-broken rules, and physical sense):
+
+| Test | Rule |
+| --- | --- |
+| At a strike tick, the target isn't in the frame or is hidden by terrain or a body | 3 |
+| The take's start and end pose are the same | 4 |
+| The eye is off the field, under the ground, or nearer than 3 units to its aim | |
+| The pitch is above 45° | 8 |
+
+**Large costs** (the strong rules):
+
+| Term | Starting cost | Rule |
+| --- | --- | --- |
+| Pitch above 20° | 4° per degree above | 8 |
+| A cut to reach this take while watching | 400° | 7 |
+| A transition that can't be made in time under the yaw limits | see section 9 | 6 |
+
+**Small costs** (the preferences):
+
+| Term | Starting cost | Rule |
+| --- | --- | --- |
+| At a strike, the source out of frame or hidden | 60° × its weight | 12 |
+| At a strike, the target away from the middle | up to 30°, growing past the middle 45% of the frame | 11 |
+| A walk that matters: the share of its last two seconds the walker is out of frame | up to 40° | 13 |
+| Close: the view's angle from side-on to the source-target line | 0.3° per degree | "how much we like an angle for an attack" |
+| Far, in one take: the view's angle from looking along the line with the source behind | 0.3° per degree | the same |
+| The pair on the wrong sides of the screen for the battle's vantage | 45° | 15 |
+| Distance beyond the nearest that fits | 10° per doubling | 8, 16 |
+| The same kind of move, the same way, as the take before | 20° | 14 |
+
+Every number above is a place to start, in `CameraTuning` so that `--battle-camera` can set it.
+
+**The one sight test.** A body is seen when its centre is inside the lens's margins (85% of the half-width and upper half-height, 55% of the lower half-height) and neither the arena nor any other body, taken at 1.2 times its radius, crosses the line from the eye to the body's middle or its top. `ShotJudge` and `SightLines` do this already. The new camera asks it this one way.
+
+## 9. The chain
+
+**It isn't expensive.** The cost of going from one take to the next depends only on those two takes. So the best chain is a shortest path. With N moments and K candidates each, that's about N × K² small sums. Looking further ahead costs nothing extra.
+
+**The graph.** Because a take may cover one, two or three consecutive moments, a path is a way of cutting the moments into consecutive groups and picking a candidate for each. `best[j][k]` is the cheapest way to have shown moments 1 to j, ending in candidate k of a take that ends at moment j:
+
+```
+best[j][k] = min over i (j-2 ≤ i ≤ j), and over every candidate k' of takes ending at i-1:
+                 best[i-1][k']  +  transition(k' → k)  +  cost(k for moments i..j)
+```
+
+The start is the pose the camera has when the sequence begins, with the speed it has.
+
+**The transition's cost.**
+
+- *The turn*: 1° per degree of yaw between the end pose of one take and the start pose of the next.
+- *The travel*: 3° per unit the aim moves.
+- *The time it needs against the time there is.* The time needed is the longest of: the yaw's rest-to-rest time at 60°/s² and 42°/s (`BeatShots.TurnTime`), the aim's flight at 20 units/s² (`CameraTuning.Flight`), and the pitch at 15°/s. The time there is runs from the last strike's hold ending in one take to half a second before the first strike in the next.
+  - Enough time: nothing more.
+  - Short by up to a second: 120° per second short. (This stands in for "delay the result" until a later slice lets the planner ask the composer for it.)
+  - Short by more: it would be a cut, 400°.
+
+Because a wider take over both moments is another path through the same graph, "a wider shot first, then delay, then a cut" is simply the order these costs put things in.
+
+**The far attack.** For a far arc the graph holds both grammars: one take in depth, or a take on the source and then a take on the target. Whichever chain is cheaper wins.
+
+**Why this cures the corner.** The 160° pan happens today because each shot is chosen for its own moment, as near the present view as possible, with no idea what comes next. In a chain, a pose that's a little worse for this moment and well placed for the next two wins.
+
+## 10. Driving the camera from the chain
+
+Each tick while watching:
+
+1. **Look at the timeline's version.** If it changed, replan (below).
+2. **Find where the chain is.** Either inside a take or travelling to the next.
+3. **Inside a take**: the goal is the take's pose for this tick, with its velocity, handed to the mover with that velocity (`CappedMotion.Step(goal, speeds, lands)`), so the camera rides the slow move without lagging.
+4. **Setting off**: the camera leaves a take for the next at the next take's first strike, less half a second, less the transition's time. The goal becomes the next take's pose for the tick, already moving, so the camera arrives into the slow move and not onto a stop (rule 4).
+5. **Check the next strike.** Predict the mover to the next strike's tick (`CappedMotion.Predict`). If the predicted pose doesn't see the target, repair (below).
+6. **Step the mover and place the eye**, as now.
+
+**Replanning** happens when a sequence begins, when the timeline's version changes (in practice: the player pressed A to skip, or one of the rare catch-ups of section 5), and when a repair asks. The take being shown, and the take being travelled to, stay as they are unless a strike in them would go unseen. That's rule 9. Everything after them is planned afresh from where they end.
+
+**Repair**, in order, when a strike would go unseen:
+
+1. Re-fit the take's distance and aim at the same yaw and pitch.
+2. Choose again for that take alone, from the present pose, with the transition priced as in section 9.
+3. Cut to the best candidate. Count it. A cut while watching is a failure to be looked into, not a mechanism.
+
+**Beginning a sequence.** The player commits an action. The timeline is complete a median of 7 ticks later, and the player's own result is at least 40 ticks off when it's first known (section 5). The camera keeps the aim's pose until the timeline says it's complete, or for 12 ticks, whichever comes first, and then makes the first plan from that pose. A plan made before the timeline was complete is made again when it is. Rule 10 says this moment may hold or move as the next shot needs, which is exactly what a transition out of the aim's pose is.
+
+**Ending a sequence.** The player's next turn opens. The picture cuts to the turn's opening shot (section 11) unless the camera is already within 8 units and 30° of it, as now. Or the battle is over, and the last take runs on.
+
+**The common sequence is one moment.** In more than half of sequences no enemy acts (section 5): the player's own action, its hold, the next turn. The plan for those is one take chosen for the action from the aim's pose. It must be good on its own, with no chain to help it.
+
+**A take that runs long.** If a take is still held when its move reaches its end (a lull longer than expected), the move continues the same way if the next few degrees still pass the scorer. Otherwise it eases into the opposite move. It never stops.
+
+**What this replaces while watching**: stops, the walkers' stop, the hold, the brace, the pin, the director's own shots, the draw-backs, the quiet, the hold-off, `Lower`, the drift and its blocked pushes, the rise, the beat cut, and B's plans, rail and volley.
+
+## 11. The follow camera
+
+For a party member's turn before an action is chosen.
+
+**It is trek's camera.** The user's follow point on a leash is the reach they designed for trek on Nov 21 (`EnhancedTrekCamera.Reach`): a point along where the character is going, further out the longer they hold their course, coming home as they stop. Trek's camera is the one the user calls done. Its other parts are also what's wanted here: a turn rate that's a curve of the stick's angle with a dead zone, a spring arm that keeps the eye this side of walls, and a slow coming to rest.
+
+`EnhancedTrekCamera.Step` needs a `FollowCamera` to write, the arena's `CollisionWorld`, the character's place and heading, the camera stick, and whether the stick is moving them. Nothing ties it to the zone engine. Its trek-only parts are the leans wired in by `TrekLoop.WireEnhancedCamera`, which are simply absent in a battle, and `Arrive`, which a battle uses to start from a given shot.
+
+**The nudge is a lean.** Trek's camera already nudges toward a hunter chasing the player (`NudgeLean`, an `ITrekCameraLean`): a small lean of the yaw's goal, weighted by how near the thing is and how far ahead of the character's travel, bounded, eased, and nothing at all when the thing is already inside the middle of the frame. That is the user's "nudge, not a magnet" and "while the camera is already moving", already built. The battle adds two leans of its own:
+
+- **The pack.** One target for the whole pack (below), in the hunter's place.
+- **Walkers.** Each enemy drawn walking, and for 2.5 seconds after it stops, at 1.25 times the pack's share. This is the user's answer on walkers: seen enough to know where they stopped, never chased.
+
+**A pack as one target.** Take the enemy nearest the character's heading inside a wide cone (start at 45° either side; today's is 20°). Its pack is every enemy within 8 units of it. The target is the pack's middle, pulled toward the character by a spring, never outside the pack's radius. It needs no stickiness rules: it's a continuous function of where bodies stand, and the lean's own easing smooths a change of nearest enemy.
+
+**Battle's numbers.** Trek's tuning is sized for trek. The battle wants a lower, nearer camera (today's follow shot is 6 to 14 units back and at most 18° up). Give the battle its own `TrekCameraTuning` values and adjust from play.
+
+**The opening shot.** When a turn opens, the picture cuts. The shot it cuts to is chosen by the scorer from candidates round the character, because a cut costs nothing here and this is the one moment to be aggressive:
+
+- must hold the character;
+- then each enemy by nearness: weight 1 for the nearest, falling to nothing at 30 units;
+- a reserve counts like any enemy, by its nearness alone (the user's answer: ignored until it's the nearest threat);
+- low, from behind the character more than in front, so pushing the stick forward walks into the picture.
+
+Trek's camera then starts from that pose (`Arrive`) and takes over.
+
+**What this replaces**: `TurnShot`, `TurnShotFound`, the target cone and its stickiness, framings and swings, `Height` and its side steps, the standing freeze, `Shoulder`, the director's draw-backs in control. About 45 tuning values.
+
+## 12. Targeting as a menu
+
+The user isn't worried about this one, so it's late in the plan. The design is theirs (section 3).
+
+When a targeting state opens:
+
+1. List every body the cursor could go to.
+2. For each, choose one pose with the scorer. Must: attacker and target both seen. Wanted: the view 45° to 90° round from straight behind the attacker, best at 67°; the same side for every target in the list, so moving the cursor doesn't flip sides; low; no farther than 14 units; and for the body the cursor starts on, a move of 30° to 50° from the present view.
+3. Those poses are fixed until the menu closes.
+
+Moving the cursor moves the camera to that body's pose, at a rate above the usual limits (today's pan peaks at 250°/s; start near half that). Backing out returns to the follow camera's pose. Attacking begins a sequence from the pose shown.
+
+Ranged attacks, throws and spells get the same treatment, with the spell's affected bodies as the targets. The present 55° reticle shot sits badly with rule 8, but the user hasn't asked for it to change. Ask before changing it.
+
+## 13. Plugging it in
+
+What the new camera has to connect to. File and line references are as of `bda63c16`.
+
+**Where it's stepped.** `BattleDrawing.Direct` (`BattleDrawing.cs`, about line 364) is the only call that moves the director: `frame.Camera = Director.Step(_composer, frame)`, then a cut is signalled if `Director.Camera.Cuts` rose. The new camera needs the same: a step that returns a `DrawnCamera`, and a count of cuts.
+
+**The switch.** A new `int` on `CameraTuning`, say `Planner`, 0 or 1. `CameraTuning.Parse` sets `int`, `float` and `float[]` properties by name, so `--battle-camera enhanced,Planner=1` works at once in the game, in `hbht camera replay` and in tests. A new `CameraStyle` is the wrong lever: the director never reads it and trek does.
+
+**A trap in the order of construction.** The director is built in `BattleDrawing`'s constructor, before `GameSession` sets the tuning. `BattleDrawing.Tick` re-applies the tuning every tick. So the new camera can't be chosen at construction. Choose it on the first tick, or have `BattleDirector.Step` hand over to it when `Tuning.Planner` isn't 0. The second is the smaller change and keeps everything that reads `Director` working.
+
+**The stick.** In a live turn `BattleDrawing.Step` hands the drawn camera to the battle (`CombatCamera.Hand(Director.Camera)`), and every stick read goes through `Battle.StickLook`. `Hand` takes an `EnhancedCamera`, and uses its `FollowCamera` and its `TakeHand`. The simplest path is for the new camera to write the same `FollowCamera` that `Director.Camera.Camera` is.
+
+**The composer's two questions.** `_composer.Framing = Director.Framing`, a `BeatShots`. Leave it exactly so (section 5).
+
+**F3 and the log.** `CameraIntentView` (HBHT.Game) draws `drawing.Enhanced.Intent`. `CameraLog.WriteBattle` and `WriteDirector` write `battle.enhanced`, `battle.director` and `battle.drawn` from the director's and B's readouts. The new camera should fill `CameraIntent` (subjects, goal, shown, kind, and a line saying which take and why) and add its own block to the log: the chain, the current take, its candidate's cost by term. That block is what makes a tape readable afterwards.
+
+**A cut may not be a cut on screen.** `BattleDrawing` calls `FollowCamera.Cut()` when the director cuts, but in the runtime only trek and cut-scenes read that flag (`TakeCut`) and reset Godot's physics interpolation. `Game.Combat.cs`'s `SyncBattle` doesn't. So a battle's hard cut may be blended across one physics step. Check it by eye and fix it in the first slice that touches the runtime.
+
+**The tests.** `tests/HBHT.Rom.Tests/StartEarlyTests*.cs` hold the director, through a per-tick hook (`Run.Watch.Trace`) that reads `r.Drawing.Director`. They divide in two.
+
+- *What the player sees, which any camera must pass*: every result seen as it strikes; no result striking after a later turn of the player's has opened; never at rest for a second while watching; yaw rate within its limit watching and walking; pitch rate within its limit; acceleration within the mover's caps between cuts; no going past a goal and coming back; the eye above the ground; a turn opening on its own shot; the rules unchanged by the camera (`TheScriptedFightIsTheSameBattleWhateverTheCamera`). Cuts while watching, counted.
+- *The present camera's insides, which are replaced*: the churn counts (`ChurnMeasure`, `GoalSteps`), stops kept and found, the keep-refused reasons, the quiet, `Lower`.
+
+`EnhancedCameraTests`' mover tests and `BattleComposerTests` don't depend on the director and stay.
+
+**Replaying a tape under both cameras.** `hbht camera replay <recording> --same-path --log --log-as planner --battle-camera enhanced,Planner=1` writes `segment-01.planner.jsonl` beside the tape, and the plain replay writes `segment-01.replay.jsonl`. With `--same-path` the player's stick goes where it went on the tape whatever the camera does. That works to the bit only for tapes recorded since commit `0390bec9` (Nov 28, 13:53).
+
+## 14. The plan, in slices
+
+One slice at a time. Each ends with the fast suite passing (`dotnet test --filter-not-trait "Category=Slow"`), the game and editor building, its part of this document corrected, and a commit. Slices 1 to 4 change nothing the player sees.
+
+| # | Slice | Status |
+| --- | --- | --- |
+| 1 | The timeline | |
+| 2 | Moments, and `hbht camera plan` | |
+| 3 | The scorer and candidates | |
+| 4 | The chain, dry | |
+| 5 | The chain drives watching | |
+| 6 | The opening shot | |
+| 7 | The follow camera | |
+| 8 | Targeting as a menu | |
+| 9 | Deleting the old camera | |
+| 10 | Later: the planner and the schedule; the original turns | |
+
+### Slice 1: the timeline
+
+- **Build**: `BattleComposer.Timeline()` and the types it returns (section 5); `BodyAt(body, drawnTick)` with the drawing's idle rule; the version counter, raised at every write to a `Start`.
+- **Check**: tests over the scripted fights in `StartEarlyTests`. Every result that strikes was in the timeline, with the tick it struck on and the place its target was drawn, from the tick its action was scheduled, and neither changed afterwards unless the version did. Every walk of 3 units or more was in it before its first drawn step. `BodyAt` asked ahead agrees with where the body is then drawn, to a hundredth of a unit, for every body at every strike. The version changes exactly when the contents do.
+- **Not this slice's**: any use of it.
+
+### Slice 2: moments, and a tool to read them
+
+- **Build**: arcs and moments (section 6) as pure functions in `src/HBHT.Core/Combat/`. A CLI command, `hbht camera plan <recording> [--segment n] [--from t] [--to t]`, beside `camera replay` in `src/HBHT.Cli`. It replays the tape and prints, for each sequence, the moments as they were known at the sequence's start and each time the timeline changed.
+- **Check**: every result falls in exactly one moment. Read the printout for tape `2026-11-28_190122` against what happened on it. Unit tests for the shapes on hand-made timelines.
+- **Not this slice's**: poses.
+
+### Slice 3: the scorer and candidates
+
+- **Build**: the one sight test, the scorer (section 8), the candidate maker (section 7), the seeded generator. `camera plan` prints, for each moment taken alone, the best candidate and its cost by term, and how the pose the present camera actually had at each strike scores.
+- **Check**: unit tests on small collision worlds (`Worlds` in `HBHT.TestSupport`): a pose with the target behind a wall or a body isn't allowed; side-on beats end-on for a close pair; low beats high. On the tapes, no moment is left without an allowed candidate. Report how many there are and why if some are.
+- **Not this slice's**: transitions.
+
+### Slice 4: the chain, dry
+
+- **Build**: the shortest path (section 9). `camera plan` prints the chain for each sequence, planned only from what the timeline held at each moment, replanned as the driver would. Beside it, what the present camera did: the yaw turned between consecutive results, the largest single turn, transitions that would not fit their time, cuts.
+- **Check**: this is the proof of the idea. On tape `190122`, look at the user's notes at 2900 ("what I would have expected to see here: a gradual pan around to the left") and 3446 ("the rotations on the subsequent wolf turns attacking Abrecan are a big regression"). The chain should show one turn where the camera made several, and consecutive attacks on Abrecan as one take or as takes a few degrees apart.
+- **Stop here and show the user the comparison** before slice 5. If the chain has corners of its own, the weights or the moments are wrong, and that's cheaper to find now.
+
+### Slice 5: the chain drives watching
+
+- **Build**: the driver (section 10), switched on by `Planner=1`, for the Watching state only. B and the director keep the player's turn, aiming and the hand. The handover both ways. `CameraIntent` and the log block. The runtime's cut fix if it's needed (section 13).
+- **Check**: a new test file holding the player-visible guarantees of section 13, run over the scripted fights with `Planner=1`. The fast suite with `Planner=0` unchanged. Tape `190122` replayed under both, logs compared at each note.
+- **Then the user plays it.** Ask for a recording with `--battle-camera enhanced,Planner=1`.
+- **Not this slice's**: deleting anything.
+
+### Slice 6: the opening shot
+
+- **Build**: the turn's opening pose chosen by the scorer (section 11), under `Planner=1`, with B's follow shot still taking over after it.
+- **Check**: on the scripted fights, the nearest enemy is in the frame at every opening where one is within 30 units and a pose exists. No opening looks at a reserve farther off than the nearest enemy.
+
+### Slice 7: the follow camera
+
+- **Build first, as a spike**: step an `EnhancedTrekCamera` for a party member's turn in a scripted fight and read its trace. Settle whether trek's camera can be used whole. If not, say why here, and build the leash and the lean from its parts.
+- **Build**: the follow camera (section 11), the pack target, the two leans, the battle's numbers.
+- **Check**: the walked-turn tests in `StartEarlyTests.Walked.cs` restated for it: one continuous view, yaw rate within its limit, no reversal. Tape `190122`'s notes at 2036 ("overzealous decisions to point at the distant wolves") and 7065 ("it really wants to frame that wolf on the left even though it's irrelevant").
+- **Then the user plays it.** This is feel, and only they can judge it.
+
+### Slice 8: targeting as a menu
+
+- **Build**: section 12, for a blow first.
+- **Check**: `MeleeAimEntriesAreMeasured` restated: every entry moves 30° to 50° where a pose allows it, every target's pose is the same each time the cursor returns to it, neither attacker nor target hidden. Tape `190122`'s note at 4032 ("it occluded most of Rheda behind the rock and Rheda occluded Brenna").
+
+### Slice 9: deleting the old camera
+
+Only once the user has played slices 5 to 8 and prefers them.
+
+- Make `Planner=1` the default under Start Early, then remove the switch.
+- Delete `BattleDirector`'s shot making, `BeatShots.Find` and `FindStop` except what the composer's two questions need, B's `Decide` and everything under it, and their tuning values. Keep `CappedMotion`, `Shot`, `Lens`, `ShotJudge`, `SightLines`, `ShotFraming`, `CameraScene`.
+- Replace the director-internal tests. Keep the player-visible ones.
+- Rewrite cameras.md's battle sections from this document. Delete this file, the explainer and the handoff, and their lines in the roadmap.
+
+### Slice 10, later
+
+- **The planner asks for time.** Where a chain still needs a cut, let the composer's `Travel` question be answered from the chain. This creates the loop section 5 avoids, so it needs care: answer from places and the yaw limit only, never from the chosen poses.
+- **The original turns.** Camera: Enhanced without Start Early has no foresight. The same camera runs there with a timeline one action long. B goes when it does.
+
+## 15. How to tell whether it's working
+
+**The rules list first.** Most of the top ten can be tested on any fight without anyone's taste: no result unseen, no take at rest, no yaw past its limit, no cut while watching, pitch under its ceiling. A change that passes those and that the user dislikes has taught a new line for section 2 or a new weight for section 8. It isn't a reason for a special case.
+
+**The user's tape of the present camera.** `out/recordings/2026-11-28_190122` was recorded on the build this document was written at, so it keeps its path under any camera. Its notes are the first things to read the new camera against:
+
+| Tick | The user's note | What should answer it |
+| --- | --- | --- |
+| 883 | "The swing to and from the wolves on the right back to the wolf near Alaron was a bit odd." | the chain |
+| 2036 | "a lack of a smooth brake, but it also makes overzealous decisions to point at the distant wolves" | the follow camera's nudge; the mover |
+| 2350 | "Whoa alright the camera is just over here now ok" | the chain; cuts counted |
+| 2900 | "What I would have expected to see here: a gradual pan around to the left." | the chain |
+| 3446 | "The rotations on the subsequent wolf turns attacking Abrecan are a big regression." | moments at one place sharing a take |
+| 4032 | "The angle chosen during targeting between Rheda and Brenna was a bit peculiar. It occluded most of Rheda behind the rock and Rheda occluded Brenna." | the menu's scorer |
+| 5140 | "Those shots between Alaron and Abrecan getting attacked back and forth between the two cadres of wolves is still nice." | keep: find what the camera did there and make sure the chain does as well |
+| 7065 | "It really wants to frame that wolf on the left even though it's irrelevant to anything Rheda might be doing right now." | the follow camera's nudge |
+| 11061 | "I usually really appreciate a low shot like this but there's something about this one that's kind of unpleasant." | unknown. Look at the frame before guessing. |
+| 12909 | "Just some more weird movement." | unknown |
+
+Nobody has read this tape's log yet. Do that before slice 4's comparison, so the notes are tied to what the camera was doing.
+
+**The five earlier tapes** (`2026-11-28_09…`) hold their recorded path only for their first thousand to five thousand ticks (the handoff has the ticks). They're still useful for the timeline, moments and the dry chain, which need the schedule and not the player's path.
+
+## 16. How to work on it
+
+From the handoff's lessons and this session's:
+
+- **One slice per agent, briefed narrowly.** This document's section for the slice, the named files, and "stop at half your context and hand back". Four of six agents on the restructure ran out of context reading too much.
+- **Check a claim about behaviour on a tape before building on it.** While writing the explainer I read the code as saying the player's committed action stays in control mode. A five-line script over a tape's log showed it's watching within five ticks. The logs are cheap to ask.
+- **Don't patch the old camera to make a comparison fairer.** It's the baseline. Leave it.
+- **A bridge between two mechanisms is another patch.** The restructure's clean wins were a mechanism removed or information used that was already there. If the new camera needs a flag set on the old one to work, the seam is in the wrong place.
+- **The scripted fights are deterministic** (`SearchChecks` 40, the player steering by the world). A number that moves is the camera's doing. The asserts stop at the first failing fight, so soften them when surveying.
+- **Don't run the suite in the main checkout while an agent's run is going there.**
+- **The user judges feel from their own recordings.** Don't add camera items to `docs/user-checks.md`.
+
+## 17. Open questions
+
+- **Whether a watched shot may ever rest** (rule 4). Built as never. The take's move amount is one number, so the user can try less.
+- **How wild the random candidates should be.** Eight per take, anywhere round, 6° to 30° up, is a guess. The user is curious whether they make "interesting choices" or look weird. Make the count a tuning value, and make zero work.
+- **Whether trek's camera can be stepped in a battle as it is** (slice 7's spike).
+- **Whether `BodyAt` can match the drawing exactly.** The drawing's idle rule depends on what else is scheduled, and an A press rewrites it. If it can't be exact, the scorer needs to know how far off it may be and leave that much room.
+- **Travel between takes.** The mover goes straight from pose to pose and the eye is lifted over ground it meets. The user once proposed a high bridge between two far subjects: up, between and to the side, then turning and coming down. The chain may make it unnecessary by never asking for such a transition. If it's still wanted, it's a kind of take, not a patch on the mover.
+- **The ranged aim's 55° shot** against rule 8 (section 12).

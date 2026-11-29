@@ -282,6 +282,8 @@ Through the skeleton archers' battle, every arrow is loosed and then cut to its 
 
 ## The battle camera's restructure: one subject, one shot, one mover
 
+Stopped after step 5 (Nov 28, 2026): the user's rules and a design for a new camera, built beside this one, are in [the design and plan](../battle-camera-design.md), which replaces steps 6 to 9 below.
+
 The battle camera (`EnhancedCamera`, Start Early's `BattleDirector`, `BeatShots`, `ShotFinder`, `CappedMotion`) grew a rule at a time from the user's recordings: 36 mechanisms write its goal, whether to cut is decided in five places, "is the player watching" has four tests and "does this shot see these bodies" eleven. What reads as weird on the tapes of Nov 28 is rarely the view reversing; it's the goal being swapped, each mechanism proposing a whole shot of its own, so a change of who asks becomes a change of shot. The restructure moves each decision to one place, a step at a time. Each step leaves the fast suite passing, the game playable and the churn measures (`ChurnMeasure`, "The churn" under The watch) no higher, tightens their baseline where it brings a number down, and deletes from the rest of this doc the entries its concepts replace.
 
 **The user's rules it serves.** A still camera means "I have the stick"; cinematic motion means "I'm watching"; a hard cut means "a party member is now mine". Cameras keep moving and never lock while watching. The stick is always camera-relative. Beginning to choose a melee target always shows a quick move of the camera, never a severe one.

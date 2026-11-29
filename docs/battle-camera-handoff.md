@@ -2,9 +2,9 @@
 
 Written Nov 28, 2026, at commit `06ab2e01`, for whoever takes the battle camera next. It says where the restructure stands, what worked, what was tried and set aside, and how to work on it without repeating the session's mistakes. The design itself is in [cameras.md](systems/cameras.md#the-battle-cameras-restructure-one-subject-one-shot-one-mover) ("The battle camera's restructure: one subject, one shot, one mover"), with the nine steps and their status. Read that section first; this document is the account around it.
 
-[The battle camera, explained](battle-camera-explained.md) describes what the camera does today, mode by mode, for a reader who hasn't seen the code: read it for the picture before the detail here. Its section 11 is the user's ranked rules for the camera, which every change is judged against before any tape, and section 12 their design for what replaces the present shot making (scored candidates chained through a scene, a follow point on a leash, targeting as a menu). The camera's own shots (B) aren't the backbone and aren't to be protected.
+**The restructure stops here.** After this was written the user set out their own rules for the camera and a design for a new one, built beside the present camera and not in front of it: [the design and plan](battle-camera-design.md). It replaces "What's left" below, so steps 6 to 9 aren't to be taken. What stays useful here is what landed, what was tried and set aside, and how to work on it (the tapes, the tools, briefing agents). [The battle camera, explained](battle-camera-explained.md) describes what the present camera does, mode by mode.
 
-Delete this file once the restructure is finished or abandoned, and take its line out of the roadmap.
+Delete this file with the design's last slice, and take its line out of the roadmap.
 
 ## Why the restructure
 

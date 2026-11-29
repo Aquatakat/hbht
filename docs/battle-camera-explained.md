@@ -2,7 +2,7 @@
 
 Written Nov 28, 2026, at commit `806d7427`, for someone who plays the game and has never read the camera's code. It describes what the battle camera does today, mode by mode, and why it is hard to steer. It's a map, not a plan: [the handoff](battle-camera-handoff.md) says where the restructure stands, and [cameras.md](systems/cameras.md) has the history behind each rule.
 
-Four agents each read one part of the code (the camera's own shots, the per-tick pipeline and the mover, the director, the composer), and I checked their accounts against the code wherever a claim carries weight here. Methods are named rather than line numbers, so the text survives small edits. Sections 1 to 9 describe the code. Sections 11 and 12 are the user's: their ranked rules, and their design for what replaces the present shot making. Sections 10 and 13 are my opinion, and say so. When the restructure is finished, delete this or fold what's still true into cameras.md.
+Four agents each read one part of the code (the camera's own shots, the per-tick pipeline and the mover, the director, the composer), and I checked their accounts against the code wherever a claim carries weight here. Methods are named rather than line numbers, so the text survives small edits. Sections 1 to 9 describe the code. Section 10 is my opinion, and says so. The user's rules and their design for a new camera are in [the design and plan](battle-camera-design.md). When the restructure is finished, delete this or fold what's still true into cameras.md.
 
 Units: a tick is 1/60 of a second. Distances are world units; a character's body is a sphere about 0.6 units in radius, and the camera treats 5 units as striking range. Angles are degrees.
 
@@ -27,7 +27,7 @@ Almost everything that reads as weird comes from the first two disagreeing. B ma
 | Spell targeting | From behind the caster, looking at the middle of the bodies the spell would affect (those chosen so far and the one under the cursor). The caster is in the frame only if the spell affects her. Section 5.4. |
 | What the director is trying to do | While you watch: be on the next result half a second before it strikes, hold it for a second, go to the next, and never stop moving in between. While you have the stick: leave your shot alone, except to widen it for something happening elsewhere. Section 7. |
 | What the director knows ahead | Less than you'd think. The rules know everything up to your next turn. The schedule knows a part of that. The director asks only about results, up to 4 seconds ahead (10 for one purpose), and doesn't know a walk is coming until the walker has visibly moved. Section 6. |
-| What modes there should be | Group by who has the stick, then by the shape of the action being shown, not by who is acting. Several of the situations you listed can't happen under the composer's rules. Section 10. |
+| What modes there should be | Group by who has the stick, then by the shape of the action being shown, not by who is acting. Several of the situations you listed can't happen under the composer's rules. Section 10, and [the design](battle-camera-design.md). |
 
 **Three findings worth knowing before the detail.**
 
@@ -256,7 +256,7 @@ When none of the above applies, B keeps the shot shown if it serves whoever the 
 **Three tiers of knowledge**, each smaller than the last:
 
 1. **The recording** holds everything up to your next turn: every body's place on every tick, every hit, miss and death, every walk from first step to last.
-2. **The schedule** holds the part of the recording that has been given a drawn start time. The composer places one action at a time, each on the earliest drawn tick where it doesn't collide with anything already placed, and has 2 milliseconds a frame to search. An action can't be placed until the one before it is. So the schedule's edge is sometimes seconds ahead of the picture and sometimes only a few ticks.
+2. **The schedule** holds the part of the recording that has been given a drawn start time. The composer places each action on the earliest drawn tick where it doesn't collide with anything already placed. Measured on the tapes, it keeps up: every action has its start within a median of 7 ticks of the player committing, and on 99.4% of watching ticks nothing recorded is waiting to be placed.
 3. **The director's questions** reach only part of the schedule: results playing now, results coming within 240 ticks (600 ticks for one purpose, gathering a stop's later results), where a body that is *already drawn walking* will end up, and an estimate of when your turn will open if it's within a second.
 
 **What the director doesn't ask.**
@@ -265,7 +265,7 @@ When none of the above applies, B keeps the shot shown if it serves whoever the 
 - **What will happen that isn't yet timed.** An action recorded but not yet placed is complete: who, whom, where, what result. Only its drawn time is missing. The director can't see it at all.
 - **When your turn opens**, beyond that one-second estimate. The inputs are all known; nothing computes it.
 
-**Measured**, on your five tapes of Nov 28: of the 199 results a stop began for, half were in the schedule more than 1.5 seconds before the stop began, a tenth more than 6.8 seconds, and a tenth only as it began. In the scripted fights the middle case is 11 ticks. So the foresight is real but uneven, and a camera rule that assumes it will be surprised sometimes.
+**Measured**, on your five tapes of Nov 28: of the 199 results a stop began for, half were in the schedule more than 1.5 seconds before the stop began, a tenth more than 6.8 seconds, and a tenth only as it began. The short notices aren't the schedule being late. They're your own committed action, whose result lands 40 to 154 ticks after you choose it, and the first enemy action after it. An enemy's result is at least 100 ticks off, and 351 at the median, when it's first scheduled.
 
 **How results are spaced.** The composer keeps results of *different* actions at least a second apart. It adds flight time for the camera when one shot can't show both: it asks the director's own shot finder "can you hold these together?" and "how long to travel between them?". Results of *one* action aren't spaced, so a Fireball's hits all land on one frame. Walks aren't spaced at all: any number can go at once if they don't collide. A walk can start while an earlier result is still being held. Only the strike at its end is pushed back.
 
@@ -482,91 +482,6 @@ And one more state, **the lull**: nothing scheduled, the rules still working out
 
 This isn't far from where the restructure was already heading. The handoff's own conclusion was that the walk and its strike must become "one subject with one shot from the moment it's scheduled". What I'm adding is that this is the general case, not a special one, and that the *grouping* should be decided by you before any more code is.
 
-## 11. The rules (the user's, Nov 28)
+## 11. What came next
 
-The user read a draft of this list and corrected it. What follows is theirs, in their words. Every camera change is judged against it before any tape is, and it changes only on their word.
-
-**Never broken.**
-
-1. The stick is always relative to the camera.
-2. No fast turns while I'm walking my character. A cut isn't as disastrous as you might think, but it's not ideal, and we'd have to create mitigations for it. Unintuitively, a cut is better than a turn that's too fast.
-3. Every result is on-screen and not occluded when it strikes.
-4. While I'm watching, the camera may never start at rest.
-5. Entering targeting is entering a three-dimensional menu with no other physical indicators, and should behave like one. The camera should move moderately faster than usual to get into position, and target shots should stay consistent until the menu has been closed.
-
-**Strong rules.**
-
-6. The view has hard limits on yaw, broken only rarely by targeting.
-7. A hard cut means a party member is now ready to be controlled; avoid cutting while watching.
-8. A low shot is better than an aerial one. Wide aerial shots not pointing downwards are also nice.
-9. A move is made once, until it ends.
-10. My own committed action is neither control nor watching: the camera may hold or move, whichever serves the next shot.
-
-**Preferences.**
-
-11. Motion directs the eye to what happens next, not just "it's somewhere in frame".
-12. The attacker is in the shot with the target.
-13. I see an approach coming.
-14. Slow camera movements vary.
-15. Avoid flipping sides (the 180° rule).
-16. A control shot is legible about what it's looking at.
-
-**What the corrections change in the code.** The draft had been assembled from earlier notes, and four of its lines turned out not to be rules.
-
-- *"When I stand still, the camera is still" is gone.* The user: the camera "doesn't necessarily have to come to a complete rest when the stick stops moving. It can take a long time to settle, 5+ seconds." So the follow shot's standing freeze (section 5.1) isn't required.
-- *"A shot that still shows what it should is kept" is gone as a rule of its own.* "A move is made once" stays. Keeping a shot is then a cost (what it costs to move), weighed with everything else, and not a gate in front of everything else.
-- *A cut while walking is allowed where the only other choice is a turn that's too fast.* B's "never cut while the player walks" was written as absolute (section 7, cuts). Mitigations are still to be designed, and they can only be on the camera's side, since rule 1 stands. My suggestion: a cut made while the player walks keeps its rotation close to the old one, so the stick means nearly the same thing after it.
-- *The melee aim's entry rule now covers all targeting*, as a menu. That reaches the ranged aim's 55° shot too, which rule 8 also disfavours.
-
-Open, asked of the user: rule 4 says "may never *start* at rest". Whether a watched shot that arrives moving may then settle decides how much of the drift's blocked-push machinery (section 7) is needed.
-
-## 12. The user's design (Nov 28)
-
-Written by the user after reading sections 1 to 10. These are their ideas, summarised; their words are quoted.
-
-**B is not the backbone.** "B's shots are likely not going to be kept by the end of the project at all, and as such, we should not trust them to be the backbone of any camera decisionmaking." It's a better camera than the original, but its shot selection isn't what the user wants, and nothing it does is to be protected.
-
-**Scored candidates, chained.** The present way of finding a goal shot works fairly well but "backs itself up into a corner and we end up with a situation where it's forced to do a 160 degree pan immediately". Instead, each shot wanted gets a handful of candidate shots, some of them random, and they're scored on:
-
-- which actors are visible;
-- actors hiding other actors;
-- actors hidden by terrain;
-- how much a given angle suits a given kind of attack;
-- how easy it is to move from this shot into the next one, and into the ones after that. Done right, the camera gets a "rail" chained through every shot of a scene, up to the next player-controlled section.
-
-**Following a party member.**
-
-- *A nudge, not a magnet.* Shots shouldn't force the targeted enemy into the frame. The pull toward an enemy is "an adjustment that slides that way while the camera is already moving". With only a nudge at stake, the target cone can be wider.
-- *The opening cut is where an enemy gets framed.* A hard cut into a new party member's turn is free to be aggressive about it. In particular, reserves spawn and "you'd never know because a new turn comes up not facing them". The original has that problem too.
-- *The camera follows a point ahead of the character, not the character.* The point is on a smoothed, delayed leash. It moves ahead as they run, fully extended after about two seconds, and returns gently to their feet as they stop. It has a speed limit: on a quick reversal at full speed it can't swing round the character, so it stays where they were facing for a moment and then slides under their feet until it agrees with the new heading.
-- *A long settle.* The camera needn't be at rest when the stick stops. Five seconds or more to settle is fine.
-- *A pack is one target.* "If we're not looking at the far edge of a group of wolves, that's probably fine." As the character approaches, the target bends toward them, elastically, staying inside the pack's radius.
-
-**Aiming a blow.** The ideal shot is 45° to 90° behind and to the side of the character, scoring best in the middle of that band. The entry should move more: "10 degrees is too small, 30-50 would probably be ideal." The camera's move is standing in for a menu and should feel like one. Once a shot is chosen for a target, it's that target's shot until the player backs out or attacks.
-
-## 13. Opinion: how I'd build that
-
-**The chain isn't expensive.** The user worried it was "walking straight into O^n". It isn't, because the cost of moving between two shots depends only on those two shots. With N shots wanted in a scene and K candidates for each, the best whole chain is a shortest path through N layers of K points: about N × K² comparisons. Six shots with 64 candidates each is some 25,000 small sums, once per replan. Looking any number of shots ahead costs the same.
-
-**Most of the parts exist.** Every finder in the camera already scores a grid of candidates (`ShotFinder.Best` and `Planned`, `BeatShots.Find` and `FindStop`). B's plan for an AI's turn already charges for turning away from where the next player's shot will want to be, which is the chain, one link long. What's missing is one scorer in place of four, and the chain.
-
-**The list in section 11 is the scorer's shape.** A never-broken rule makes a candidate invalid. A strong rule is a large cost. A preference is a small one. Then a change of taste is a change to one weight, and "which vibes are rules" is answered by which tier a line sits in.
-
-**Five cautions.**
-
-1. *Random, but from the battle's own dice.* A tape replays to the bit, and the composer's schedule depends on answers the director gives it, so a candidate set that differs between runs would change the fight. Seed the candidates from the action's index, or use a fixed scattered set that isn't a grid. Either gives what randomness is wanted for: not being stuck on 15° steps.
-2. *Choose once per shot, not once per tick.* Fresh candidates every tick would bring the churn back. A chain is planned when the schedule grows, the shot the camera is on or heading for is always one of the candidates, and a shot already set off for is changed only if it has become invalid. That's rule 9.
-3. *The chain is as long as the schedule.* A tenth of results are scheduled only as their stop begins (section 6). The plan should take what is recorded but not yet timed (who, whom, where) as a last soft link, and expect to be extended.
-4. *Score each candidate at its own moment.* The recording knows where every body will be drawn on the tick a result strikes. Scoring there ends the disagreement in which the composer is promised a shot that a body then blocks (section 9).
-5. *What a "shot wanted" is has to come first.* It's section 10's action arcs: a walk and the strike that ends it as one thing. That needs the composer to answer for scheduled walks, which it can cheaply (section 6).
-
-**The follow camera is trek's.** A point ahead of the character on an eased leash, further out the longer they hold their course, coming home as they stop, is the reach the user designed for trek on Nov 21 (`EnhancedTrekCamera.Reach`), on the camera they call done. So the first thing to find out is whether a party member's free turn can be trek's camera, with the nudge toward a condensed pack and a low pitch laid over it, in place of `TurnShot` and its 45 tuning values.
-
-**What this deletes when it's in.** B's turn shot with its cone, framings, swings, side steps and standing freeze. B's action plans, rail and volley while watching. The director's chain of keeps, its three finders, `Lower`, the draw-backs and the hold-off. Most of the flags between the two. What stays: the mover, the drift in some form, the lens and sight tests reduced to one, the composer.
-
-**An order.**
-
-1. *A dry run of the chain over the five tapes*, changing nothing in the game. At each moment, plan with only what the schedule held then, and print the chain beside what the camera did: the largest turn between consecutive shots, and how many transitions couldn't be made in the time there was. If the chain has no corners where the camera had them, the idea is proved before anything is replaced.
-2. *Targeting as a menu.* Small, self-contained and felt at once. The user's numbers are specific enough to build from.
-3. *The follow camera*, starting with whether trek's can be used.
-4. *The chain takes over watching*, behind a `--battle-camera` switch so one tape can be replayed under both. B is left as it is for Camera: Enhanced with the original turns until the new camera can replace it there too.
+The user read this, corrected a draft list of rules into their own, and wrote a design for a new camera. Both are in [the design and plan](battle-camera-design.md), with how to build it in slices.
