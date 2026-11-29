@@ -118,15 +118,17 @@ public sealed partial class StartEarlyTests
     /// Third, a walk's distance reversed (<see cref="ChurnMeasure.WalkReversals"/>): taken at step 5's camera, 3, 2, 0, 1 and 2, and
     /// left there by the walk's framing kept (<c>BattleDirector.Lower</c>), which took tape 092559's note 2139 from 12.1, 8.6, 10.4, 7.9
     /// to one way down; the fights' are a walkers' stop handing over to the walk's own shot nearer (seven) and the bandits' 1269, a
-    /// walkers' stop widening from a pan at 7.4 to 11.5.
+    /// walkers' stop widening from a pan at 7.4 to 11.5. Fourth, a quiet's end followed within 3 ticks by a cut while watching
+    /// (<see cref="ChurnMeasure.QuietCuts"/>, the user's note 8893): none in the fights at e806d2e6's camera or since; on tape 093806 the
+    /// quiet's end at 8646 cut to a reserve wolf 56 units off, which B's shot held off for the stop to come now spares.
     /// </summary>
-    private static readonly Dictionary<string, (int JoinsRefound, int CutStepped30, int WalkReversals)> JoinBaseline = new()
+    private static readonly Dictionary<string, (int JoinsRefound, int CutStepped30, int WalkReversals, int QuietCuts)> JoinBaseline = new()
     {
-        ["wolves"] = (0, 0, 3),
-        ["bandits"] = (1, 0, 2),
-        ["rats"] = (0, 0, 0),
-        ["wolves split"] = (0, 0, 1),
-        ["bandits split"] = (2, 0, 2),
+        ["wolves"] = (0, 0, 3, 0),
+        ["bandits"] = (1, 0, 2, 0),
+        ["rats"] = (0, 0, 0, 0),
+        ["wolves split"] = (0, 0, 1, 0),
+        ["bandits split"] = (2, 0, 2, 0),
     };
 
     // The goal steps' excess over the least move that served, degrees summed (GoalSteps.ExcessSum), watching and control, each fight's to
@@ -182,7 +184,7 @@ public sealed partial class StartEarlyTests
         var rows = fights.Select(f => (f.Name, Now: Of(f.Churn), Was: Row(ChurnBaseline[f.Name], JoinBaseline[f.Name]))).ToList();
         string[] names = ["unneeded watching", "unneeded control", "needed watching", "needed control", "excess watching", "excess control",
             "abandoned watching", "abandoned control", "cuts refound", "drift restarts", "drift reversed", "source changes",
-            "source changes within 30", "lift ticks", "joins refound", "cuts then the stop's shot stepping within 30", "walk distance reversed"];
+            "source changes within 30", "lift ticks", "joins refound", "cuts then the stop's shot stepping within 30", "walk distance reversed", "quiet ends then a cut within 3"];
         var over = new List<string>();
         for (var i = 0; i < names.Length; i++)
         {
@@ -195,13 +197,13 @@ public sealed partial class StartEarlyTests
 
         static float[] Of(ChurnMeasure c) =>
             [c.Goals.Unneeded[0], c.Goals.Unneeded[1], c.Goals.Needed[0], c.Goals.Needed[1], c.Goals.ExcessSum[0], c.Goals.ExcessSum[1],
-                c.Abandoned[0], c.Abandoned[1], c.CutRefound, c.DriftRestarts, c.DriftReversals, c.SourceChanges, c.SourceQuick, c.LiftTicks, c.JoinsRefound, c.CutStepped30, c.WalkReversals];
+                c.Abandoned[0], c.Abandoned[1], c.CutRefound, c.DriftRestarts, c.DriftReversals, c.SourceChanges, c.SourceQuick, c.LiftTicks, c.JoinsRefound, c.CutStepped30, c.WalkReversals, c.QuietCuts];
     }
 
     private static float[] Row((int[] Steps, float[] Excess, int[] Abandoned, int CutRefound, int Drift, int Reversed, int Sources, int Quick, int Lift, float MostLift, int EyeSteps) b,
-        (int JoinsRefound, int CutStepped30, int WalkReversals) j) =>
+        (int JoinsRefound, int CutStepped30, int WalkReversals, int QuietCuts) j) =>
         [b.Steps[0], b.Steps[1], b.Steps[2], b.Steps[3], b.Excess[0], b.Excess[1], b.Abandoned[0], b.Abandoned[1], b.CutRefound, b.Drift,
-            b.Reversed, b.Sources, b.Quick, b.Lift, j.JoinsRefound, j.CutStepped30, j.WalkReversals];
+            b.Reversed, b.Sources, b.Quick, b.Lift, j.JoinsRefound, j.CutStepped30, j.WalkReversals, j.QuietCuts];
 
     /// <summary>
     /// The camera's churn over one battle: goals swapped though nothing in the scene moved, goals set off toward and given up, cuts whose
@@ -222,6 +224,15 @@ public sealed partial class StartEarlyTests
 
         /// <summary>Cuts while watching followed within 30 ticks by the stop's shot stepping (the user's note 3467: 14 ticks after).</summary>
         public int CutStepped30;
+
+        /// <summary>A quiet's end followed within 3 ticks by a cut while watching.</summary>
+        public int QuietCuts;
+
+        /// <summary>B's changed shot held off for a stop known to come (<see cref="BattleDirector.HeldOff"/>), and the ticks held off.</summary>
+        public int HeldOff, HeldOffTicks;
+
+        private bool _quietWas;
+        private int _quietEnd = int.MinValue / 2, _quietCounted = int.MinValue / 2;
 
         /// <summary>Results joining a stop already begun answered by its shot found afresh, and all joins (<see cref="BattleDirector.JoinsRefound"/>).</summary>
         public int JoinsRefound, Joins;
@@ -336,6 +347,17 @@ public sealed partial class StartEarlyTests
                 WatchCuts++;
                 _cutAt = d;
             }
+            // A quiet ending, and a cut while watching within 3 ticks of it (the user's note 8893: the quiet ended onto B's shot of a far
+            // reserve, a cut, and the camera flew back for a stop due a tick later).
+            if (_quietWas && !director.Quiet)
+                _quietEnd = d;
+            _quietWas = director.Quiet;
+            if (cut && mode == 0 && d - _quietEnd <= 3 && _quietCounted != _quietEnd)
+            {
+                QuietCuts++;
+                _quietCounted = _quietEnd;
+                Notes.Add($"quiet ended at {_quietEnd}, cut at {d}: framed {director.Framed}, kind {cam.Kind}");
+            }
             if (foundStep && d > _cutAt && d - _cutAt <= 3 && _cutCounted != _cutAt)
             {
                 CutRefound++;
@@ -349,6 +371,7 @@ public sealed partial class StartEarlyTests
                 Notes.Add($"cut at {_cutAt}, the stop's shot stepped at {d}");
             }
             (JoinsRefound, Joins) = (director.JoinsRefound, director.Joins);
+            (HeldOff, HeldOffTicks) = (director.HeldOff, director.HeldOffTicks);
 
             // A goal set off toward and given up within 60 ticks for one far from it.
             var goal = cam.Goal;
@@ -584,7 +607,7 @@ public sealed partial class StartEarlyTests
 
         public override string ToString() => string.Create(CultureInfo.InvariantCulture,
             $"churn: refound with nothing moved watching {RefoundBig[0]}+{RefoundSmall[0]}, control {RefoundBig[1]}+{RefoundSmall[1]} (over 30 deg + the rest); " +
-            $"goals abandoned watching {Abandoned[0]}, control {Abandoned[1]}; cuts while watching refound within 3 ticks {CutRefound} of {WatchCuts}, the stop's shot stepping within 30 {CutStepped30}; joins refound {JoinsRefound} of {Joins}; " +
+            $"goals abandoned watching {Abandoned[0]}, control {Abandoned[1]}; cuts while watching refound within 3 ticks {CutRefound} of {WatchCuts}, the stop's shot stepping within 30 {CutStepped30}; quiet ends then a cut {QuietCuts}; held off {HeldOff} for {HeldOffTicks} ticks; joins refound {JoinsRefound} of {Joins}; " +
             $"drift restarts {DriftRestarts}, reversed {DriftReversals}; source changes watching {SourceChanges}, within 30 ticks {SourceQuick}; " +
             $"melee aims {Aims.Count}: no visible move {AimsUnmoved}, peak yaw rate {AimPeak:F0} deg/s, ticks {string.Join(" ", Aims.Select(a => a.Ticks))}; " +
             $"eye lifted {LiftTicks} ticks, most {MostLift:F2}, stepped {EyeSteps}; aim past its own speed {AimExcess:F2}/s, run past a still goal {RunPast:F2}; {Goals}");

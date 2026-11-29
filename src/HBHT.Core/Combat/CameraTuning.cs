@@ -846,6 +846,22 @@ public sealed record CameraTuning
     /// <summary>How many ticks after a result strikes the camera may still arrive at its stop, where there wasn't time to arrive before.</summary>
     public int WatchLate { get; init; } = 20;
 
+    /// <summary>
+    /// While the player only watches, the ticks beyond the view's reach of B's changed shot within which a result's stop already known to
+    /// come has the goal the camera has kept rather than B's shot set off toward (<c>BattleDirector.HoldOff</c>); 0 adopts B's shot as it
+    /// changes, as before.
+    /// </summary>
+    public int HoldOffDwell { get; init; } = 60;
+
+    /// <summary>
+    /// The least change of B's shot, degrees round and units of aim, that is held off for a stop to come (<see cref="HoldOffDwell"/>): a
+    /// smaller one is adopted as before, the move to it no greater than the stop's own from there. The churn's measure of a goal
+    /// abandoned uses the same 10° and 2 units.
+    /// </summary>
+    public float HoldOffTurn { get; init; } = 10;
+
+    public float HoldOffAim { get; init; } = 2;
+
     /// <summary>The most the composer delays a result for the camera's travel to it (<see cref="BeatShots.Travel"/>): two and a half seconds.</summary>
     public int TravelMost { get; init; } = 150;
 

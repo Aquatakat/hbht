@@ -589,9 +589,16 @@ public sealed class BattleDirector
             _wasQuiet = true;
             return _quietShot.Value;
         }
+        var quietEnded = _wasQuiet;
         _wasQuiet = false;
+        var heldOff = HoldOff(goal, shot, m, quietEnded);
+        if (heldOff is { } incumbent)
+        {
+            shot = incumbent;
+            _lowered = null;
+        }
         // Not a shot a result is held or braced in, nor the pin: those keep what strikes on the screen, seen.
-        if (_hold is null && _brace is null && _pin is null)
+        else if (_hold is null && _brace is null && _pin is null)
         {
             shot = Lower(shot, held);
             // No nearer than a stop stands: the director's own shots cut to while watching stood at 6 (the recording's 7067, till 7190).
@@ -618,6 +625,74 @@ public sealed class BattleDirector
         Camera.Move = _shotMove;
         return shot;
     }
+
+    /// <summary>
+    /// Foresight before commitment (docs/systems/cameras.md, "The watch", what is already known to come): where B's own shot would become
+    /// the goal changed (its kind or shot stepping, or the quiet ending onto it) while a result's stop is already known to begin within
+    /// the time the view would take to reach B's new shot plus <see cref="CameraTuning.HoldOffDwell"/>, the goal the camera has is kept,
+    /// drifting, till the stop begins and asks its keep-first question of it. Not where it no longer holds the bodies playing now. Null
+    /// for B's shot as today.
+    /// </summary>
+    private Shot? HoldOff(Shot own, Shot shot, CappedMotion m, bool quietEnded)
+    {
+        var t = Tuning;
+        var kind = Camera.Kind;
+        var changed = quietEnded || _ownKind != kind || _ownLast is not { } last || !SameShot(last, own);
+        (_ownLast, _ownKind) = (own, kind);
+        // B's shot as the goal, drawn back for walkers or easing in from that or not.
+        var b = Framed is "goal" or "goal holds the beats" or "back, walkers" or "back, easing in";
+        if (!b || t.HoldOffDwell <= 0 || Camera.Opening || Camera.Entering || Next is not { } next
+            || Camera.Finder is null || _hold is not null || _brace is not null || _pin is not null)
+        {
+            _heldOff = null;
+            return null;
+        }
+        if (_heldOff is null && !changed)
+            return null;
+        var keep = _heldOff ?? Camera.Planned;
+        // The bodies playing now are in the shot kept: the user never watches an empty shot while something happens off it.
+        if (_playing.Count > 0 && !ShotJudge.Serves(keep, _playing, Seen))
+        {
+            _heldOff = null;
+            return null;
+        }
+        if (_heldOff is null)
+        {
+            // B's new shot already showing the stop to come is set off toward: the camera goes there anyway.
+            if (ShotJudge.Serves(shot, next.Stop.Bodies, Seen))
+                return null;
+            // Nor a change too small to set off on: the stop's own move from there is no greater.
+            if (MathF.Abs(Shot.Wrap(shot.Yaw - keep.Yaw)) <= ShotFinder.Rad(t.HoldOffTurn) && Ground(shot.Aim - keep.Aim) <= t.HoldOffAim)
+                return null;
+            var now = m.Current;
+            var turn = MathF.Max(now.Pitch, shot.Pitch) < ShotFinder.Rad(75) ? MathF.Abs(Shot.Wrap(shot.Yaw - now.Yaw)) : 0;
+            var reach = Math.Max(t.Flight(Ground(shot.Aim - now.Aim)), (int)MathF.Ceiling(BeatShots.TurnTime(turn, t) * 60));
+            if (next.In > reach + t.HoldOffDwell || next.In <= 2)
+                return null;
+            // Kept till the stop begins, so long as it is still known to come by then: a stop a tick later is no reason to let go.
+            _heldOffUntil = _drawn + next.In + t.HoldOffDwell;
+            HeldOff++;
+        }
+        else if (_drawn > _heldOffUntil)
+        {
+            _heldOff = null;
+            return null;
+        }
+        HeldOffTicks++;
+        _heldOff = keep;
+        Framed = "held off, a stop to come";
+        Camera.Steady = true;
+        return keep;
+    }
+
+    private Shot? _heldOff, _ownLast;
+    private int _heldOffUntil;
+    private string? _ownKind;
+
+    /// <summary>Times B's changed shot was held off for a stop known to come, and the ticks it was held off.</summary>
+    public int HeldOff { get; private set; }
+
+    public int HeldOffTicks { get; private set; }
 
     private int _strikeIn;
 
