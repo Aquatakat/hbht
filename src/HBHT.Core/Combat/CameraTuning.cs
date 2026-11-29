@@ -897,8 +897,6 @@ public sealed record CameraTuning
     /// <summary>An arc is far where its source stands more than this many units from its target at the strike, with a missile or spell flying.</summary>
     public float MomentFar { get; init; } = 11.5f;
 
-    /// <summary>Two arcs at one place join one moment where they overlap or follow within this many drawn ticks.</summary>
-    public int MomentJoin { get; init; } = 60;
 
     /// <summary>
     /// Two arcs are at one place where their bodies together spread across the ground no more than this many times the wider of either

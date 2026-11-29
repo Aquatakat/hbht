@@ -424,7 +424,8 @@ public sealed partial class StartEarlyTests
             // to 3 (15073, a strike 4 ticks after the plan).
             // Reversals, a turn of 4° one way and back within half a second (section 13): 4, 11, 3, 1 and 2 before; what's left pays the
             // term, cheaper than every way round it judged.
-            ["wolves"] = (2, 0, 0), ["bandits"] = (3, 0, 1), ["rats"] = (0, 0, 0), ["wolves split"] = (1, 0, 1), ["bandits split"] = (3, 1, 3),
+            // Arcs that follow one another made moments of their own (section 6): bandits 1 to 2, bandits split 3 to 1.
+            ["wolves"] = (2, 0, 0), ["bandits"] = (3, 0, 2), ["rats"] = (0, 0, 0), ["wolves split"] = (1, 0, 1), ["bandits split"] = (3, 1, 1),
         };
         foreach (var name in PlannerFightNames)
         {

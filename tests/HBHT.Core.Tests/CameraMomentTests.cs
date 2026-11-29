@@ -86,16 +86,20 @@ public sealed class CameraMomentTests
     }
 
     [Fact]
-    public void TwoArcsAtOnePlaceWithinTheJoinAreOneMomentAndApartTwo()
+    public void TwoArcsAtOnePlaceOverlappingAreOneMomentAndFollowingTwo()
     {
-        // Two wolves on one body, a second apart.
+        // Two wolves on one body, the second striking before the first's hold ends.
         var near = Timeline(null, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50)]),
-            Action(1, _c, 60, [Hit(_c, At(4, 0), _b, At(2, 0), 120, 1)]));
+            Action(1, _c, 0, [Hit(_c, At(4, 0), _b, At(2, 0), 52, 1)]));
         var m = Assert.Single(CameraMoments.Of(near, Nowhere, Tuning));
         Assert.Equal(2, m.Arcs.Count);
-        // The same, the second across the field.
+        // A second apart, one after the other: two moments, which the chain may cover with one take.
+        var follow = Timeline(null, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50)]),
+            Action(1, _c, 60, [Hit(_c, At(4, 0), _b, At(2, 0), 120, 1)]));
+        Assert.Equal(2, CameraMoments.Of(follow, Nowhere, Tuning).Count);
+        // Overlapping, the second across the field.
         var apart = Timeline(null, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50)]),
-            Action(1, _c, 60, [Hit(_c, At(30, 0), _d, At(32, 0), 120, 1)]));
+            Action(1, _c, 0, [Hit(_c, At(30, 0), _d, At(32, 0), 52, 1)]));
         Assert.Equal(2, CameraMoments.Of(apart, Nowhere, Tuning).Count);
         // At one place, but long after.
         var later = Timeline(null, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50)]),

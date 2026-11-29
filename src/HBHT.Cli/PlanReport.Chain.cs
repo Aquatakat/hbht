@@ -415,7 +415,8 @@ internal static partial class PlanReport
             sb.AppendLine($"  chain:                          {_tapeChain.Row(true)}");
             var late = _drivers.SelectMany(d => d.FirstLate).Order().ToList();
             if (late.Count > 0)
-                sb.AppendLine($"  driven camera: first plans late {string.Join(" ", late)} (median {late[late.Count / 2]}); its cuts: "
+                sb.AppendLine($"  driven camera: first plans late {string.Join(" ", late)} (median {late[late.Count / 2]}); plans {_drivers.Sum(d => d.Plans)}, "
+                    + $"none kept for a moment joined to one after {_drivers.Sum(d => d.JoinedDropped)}; most work a tick {(_drivers.Count > 0 ? _drivers.Max(d => d.MostWork.Planned) : 0)}; its cuts: "
                     + string.Join(" | ", _drivers.SelectMany(d => d.CutNotes)));
             sb.AppendLine(CultureInfo.InvariantCulture, $"  chain plans {_plans} ({_replansDiffering} replanned on completing and differing); takes a sequence: {Dist(_takesPerSeq)}; moments a take: {Dist(_momentsPerTake)}");
             sb.AppendLine("  moves: " + string.Join(", ", _moves.OrderByDescending(k => k.Value).Select(k => $"{k.Key} {k.Value}")));

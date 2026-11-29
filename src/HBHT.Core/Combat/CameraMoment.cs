@@ -120,8 +120,8 @@ public static class CameraMoments
     }
 
     /// <summary>
-    /// The moments of a timeline: its arcs walked in order of their landing ticks, each joining the moment before it where they overlap
-    /// or follow within <see cref="CameraTuning.MomentJoin"/> and stand at one place (<see cref="OnePlace"/>). An arc with no result
+    /// The moments of a timeline: its arcs walked in order of their landing ticks, each joining the moment before it where its first strike
+    /// lands before that moment's last hold ends and they stand at one place (<see cref="OnePlace"/>). An arc with no result
     /// makes a moment only where no other moment overlaps it in time. Then the lull, if the last moment ends before the player's turn is
     /// expected to open (<see cref="BattleTimeline.TurnOpensBy"/>), holding the last moment's bodies of weight 1 (its targets and whoever
     /// was walked at), not its sources and walkers. What is past is left out (<see cref="Arc"/>); every result left
@@ -135,7 +135,9 @@ public static class CameraMoments
         var groups = new List<List<CameraArc>>();
         foreach (var arc in arcs.Where(x => x.Strikes.Count > 0))
         {
-            if (groups.Count > 0 && groups[^1] is var last && arc.Start <= last.Max(x => x.End) + tuning.MomentJoin
+            // Only arcs that overlap: the later's first strike lands before the moment's last hold ends. Arcs that follow one another
+            // are moments of their own, which the chain may cover with one take where that's cheaper.
+            if (groups.Count > 0 && groups[^1] is var last && arc.Strikes.Min(s => s.Tick) < last.Max(x => x.End)
                 && OnePlace([.. last.SelectMany(x => x.Places)], arc.Places, tuning))
                 last.Add(arc);
             else
