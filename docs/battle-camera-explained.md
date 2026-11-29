@@ -78,7 +78,7 @@ B never reads the battle's rules directly. It reads a `CameraScene`: each body's
 **The mode** (`ViewMode`) exists only under the director:
 
 - **Watch**: no turn of yours is open. You only watch.
-- **Control**: a turn of yours is open, from its opening until the rules begin the next turn. That includes your own chosen action playing out.
+- **Control**: a turn of yours is open and waiting on you. It ends a few ticks after you commit an action. The rules stop waiting, run ahead through your action and into the enemies' turns, and your turn is no longer the open one. From then your own action is played back from the recording like anyone's, in Watch. On tape 092200, Abrecan's blow is committed at tick 5151, and by 5156 the drift is on and a result's stop is featured on him and the wolf.
 - **Hand**: you pressed R or the camera stick and are orbiting. The original's camera is shown as it is until you aim or the turn ends.
 
 ## 4. One tick
@@ -251,7 +251,7 @@ When none of the above applies, B keeps the shot shown if it serves whoever the 
 
 **What Start Early is.** The rules are untouched. They play every turn in order, one tick at a time, with the same dice as the original. What changes is the drawing. The rules run ahead silently, recording every tick, and the composer plays the recorded turns back with overlaps where two turns share no body and don't cross paths.
 
-**How far the rules run ahead.** To the start of your next turn, and no further, because your turn needs your input. In practice that's every enemy turn between two of yours, recorded within a few frames.
+**How far the rules run ahead.** To the start of your next turn, and no further, because your turn needs your input. In practice that's every enemy turn between two of yours, recorded within a few frames. It starts the moment you commit an action: how your own blow or spell turns out is recorded before you see it, and so is what the enemies do after.
 
 **Three tiers of knowledge**, each smaller than the last:
 
@@ -439,7 +439,7 @@ You listed eight situations: players controlled, enemies walking, enemies castin
 
 ### First: who has the stick?
 
-This is your own rule and it should stay the top split. I'd make it four states where the code has three:
+This is your own rule and it should stay the top split. The code has three states (Watch, Control, Hand). I'd split Control in two, since the contracts differ:
 
 | State | When | The camera's contract |
 | --- | --- | --- |
@@ -448,7 +448,7 @@ This is your own rule and it should stay the top split. I'd make it four states 
 | **Watching** | No turn of yours open | Always in gentle motion. Results are the subject. No cuts if avoidable. |
 | **Hand** | You're orbiting | Yours entirely. |
 
-The difference from the code is one question I can't settle for you. **Once you've committed an action, are you watching?** The code says no: the mode stays Control until the rules begin the next turn, so your own swing or spell plays with no drift, in a shot that is still or that cuts (the volley). By "a still camera means I have the stick", those seconds read as control when you have none. By "a hard cut means a party member is now mine", the volley's two cuts are cuts that don't mean that. Under the original turns you found the release-and-hit cuts right. Either answer is fine; the code should know which one it is.
+**Your own committed action** is the seam between the two. The code treats it as watching from a few ticks after you commit (section 3): your blow gets a result's stop and the drift like an enemy's would. The user's answer (Nov 28): it's a hybrid of control and watching. The camera needn't be still for it and needn't move for it. It should do whatever serves the next shot. That fits what is known at that moment, because the rules have just run ahead: how your action ends and what the enemies do next are both in the recording, so "the next shot" can be chosen then. One thing I haven't checked on a tape: for your own arrow or spell at range, the camera's release-and-hit cuts (section 5.5) are B's and still come from inside its own shot maker.
 
 ### Second: what shape is the action?
 
@@ -472,7 +472,7 @@ And one more state, **the lull**: nothing scheduled, the rules still working out
 | You listed | Becomes |
 | --- | --- |
 | Players controlled | Mine, free |
-| Players casting, players attacking | Mine, aiming; then your committed action, whichever way you decide it |
+| Players casting, players attacking | Mine, aiming; then your committed action, an action like any other, free to hold or move as the next shot needs |
 | Enemies attacking | Watching: close. Usually the end of an approach, so the same shot. |
 | Enemies walking | Watching: approach |
 | Enemies casting | Watching: close, far or many, by geometry |
@@ -502,20 +502,21 @@ You said the data becomes the oracle and nobody knows which vibes are rules. I t
 9. Low shots. Nothing aerial. (You called 35° from 19 away "very weird" and liked 6°.)
 10. A shot that still shows what it should is kept, not replaced by a similar one.
 11. A move is made once, to where it ends.
+12. My own committed action is neither control nor watching: the camera may hold or move, whichever serves the next shot. (Your answer of Nov 28. It relaxes 4 and 5 for those seconds.)
 
 **Preferences, in rough order.**
 
-12. Motion directs my eye to what happens next, not just "it's somewhere in frame".
-13. The attacker is in the shot with the target.
-14. I see an approach coming.
-15. The slow moves vary.
-16. Don't flip sides.
-17. A control shot is legible about what it's looking at.
+13. Motion directs my eye to what happens next, not just "it's somewhere in frame".
+14. The attacker is in the shot with the target.
+15. I see an approach coming.
+16. The slow moves vary.
+17. Don't flip sides.
+18. A control shot is legible about what it's looking at.
 
 Two things follow from having such a list.
 
 **Collisions among the top seven go to the schedule, not the camera.** If the camera can't reach a result in time without a cut or a whip, the composer can make the result later. It already does this for travel between places, and you offered it yourself ("adjusting the speed at which events happen in order to frame them"). The remaining cuts while watching are cases where the composer was told a shot exists and the director then found a body in the way. That's a disagreement between two versions of one test, and fixing the test is better than adding a camera rule.
 
-**The tests can then check the list, not the tapes.** Most of the top eleven are checkable on any fight, scripted or recorded, without anyone judging taste: no result unseen, no rest while watching, no turn past the ceiling, no cut except at a turn's opening, pitch under a ceiling, no goal replaced by one that shows the same bodies. A change that passes those and that you dislike has taught us a new line for the list. That's a better outcome than a new `if`.
+**The tests can then check the list, not the tapes.** Most of the top twelve are checkable on any fight, scripted or recorded, without anyone judging taste: no result unseen, no rest while watching, no turn past the ceiling, no cut except at a turn's opening, pitch under a ceiling, no goal replaced by one that shows the same bodies. A change that passes those and that you dislike has taught us a new line for the list. That's a better outcome than a new `if`.
 
-If this is useful, the next thing I'd want isn't a tape. It's your edits to that list, and your answer to the question in section 10 about your own committed action.
+If this is useful, the next thing I'd want isn't a tape. It's your edits to that list.
