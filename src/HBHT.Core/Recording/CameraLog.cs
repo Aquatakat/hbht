@@ -420,7 +420,10 @@ public sealed class CameraLog
             w.WriteString("director", drawing.Director.Status);
             WriteDirector(w, drawing);
             if (drawing.Director.Tuning.Planner != 0)
+            {
                 WriteDriver(w, drawing.Director.Driver);
+                WriteFollow(w, drawing.Director.Follow);
+            }
         }
         w.WriteEndObject();
     }
@@ -527,11 +530,6 @@ public sealed class CameraLog
         w.WriteEndObject();
     }
 
-    /// <summary>
-    /// The chain's driver (docs/battle-camera-design.md, section 13), whenever Planner is on: whether it has the picture, the take shown
-    /// (of how many, its move, travelling or in it, its moments, its cost by term), the goal and the pose shown, a plan being made and its
-    /// work, and every event since the last line written, which the driver holds till read.
-    /// </summary>
     /// <summary>The follow camera (docs/battle-camera-design.md, section 11): whether it has the picture, and its goal, leans and reach.</summary>
     private static void WriteFollow(Utf8JsonWriter w, BattleFollow f)
     {
@@ -559,6 +557,11 @@ public sealed class CameraLog
         w.WriteEndObject();
     }
 
+    /// <summary>
+    /// The chain's driver (docs/battle-camera-design.md, section 13), whenever Planner is on: whether it has the picture, the take shown
+    /// (of how many, its move, travelling or in it, its moments, its cost by term), the goal and the pose shown, a plan being made and its
+    /// work, and every event since the last line written, which the driver holds till read.
+    /// </summary>
     private static void WriteDriver(Utf8JsonWriter w, CameraDriver d)
     {
         w.WriteStartObject("driver");
