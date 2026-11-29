@@ -5,8 +5,8 @@ using HBHT.Core.Cameras;
 namespace HBHT.Core.Combat;
 
 /// <summary>One target's pose in an aim (<see cref="CameraAim.Choose"/>): the pose, its judgement, its round from behind the attacker
-/// (degrees, signed by side), and whether it's on the menu's side.</summary>
-public sealed record CameraAimPose(Combatant Target, Shot Pose, CameraJudgement Judgement, float Round, bool OnSide);
+/// (degrees, signed by side), whether it's on the menu's side, and how far apart attacker and target stand across the ground.</summary>
+public sealed record CameraAimPose(Combatant Target, Shot Pose, CameraJudgement Judgement, float Round, bool OnSide, float Apart = 0);
 
 /// <summary>An aim's poses chosen, one a target, with the side chosen and the work spent.</summary>
 public sealed record CameraAimChoice(IReadOnlyDictionary<Combatant, CameraAimPose> Poses, int Side, int Candidates, int SightTests);
@@ -26,7 +26,8 @@ public static class CameraAim
     // The aim's own terms, by name.
     public const string Round = "round", Entry = "entry";
 
-    public static CameraAimChoice? Choose(Combatant attacker, IReadOnlyList<Combatant> targets, Combatant first, Shot view, int tick, CameraField field)
+    public static CameraAimChoice? Choose(Combatant attacker, IReadOnlyList<Combatant> targets, Combatant first, Shot view, int tick, CameraField field,
+        IReadOnlyList<Combatant>? alsoAffected = null)
     {
         var t = field.Arena.Tuning;
         var tests = field.Arena.SightTests;
@@ -38,11 +39,18 @@ public static class CameraAim
         var best = new Dictionary<(Combatant, int), CameraAimPose>();
         foreach (var target in targets.Distinct())
         {
-            if (target == attacker || bodies.FirstOrDefault(b => b.Body == target) is not { Body: not null } them)
+            // A spell's: the target and the bodies chosen besides, the caster left out (on themselves, the others chosen alone).
+            var others = new List<CameraBody>();
+            foreach (var c in (alsoAffected ?? []).Prepend(target).Distinct())
+            {
+                if (c != attacker && bodies.FirstOrDefault(b => b.Body == c) is { Body: not null } o)
+                    others.Add(o);
+            }
+            if (others.Count == 0 || alsoAffected is null && others[0].Body != target)
                 continue;
             foreach (var side in (int[])[1, -1])
             {
-                if (Best(me, them, side, target == first, view, bodies, field, ref made) is { } p)
+                if (Best(me, target, others, side, target == first, view, bodies, field, ref made) is { } p)
                     best[(target, side)] = p;
             }
         }
@@ -66,20 +74,26 @@ public static class CameraAim
         return line.LengthSquared() < 1e-8f ? 0 : Shot.Wrap(pose.Yaw - Shot.YawOf(Vector2.Normalize(line))) / Deg;
     }
 
-    private static CameraAimPose? Best(CameraBody me, CameraBody them, int side, bool first, Shot view, IReadOnlyList<CameraBody> bodies,
+    private static CameraAimPose? Best(CameraBody me, Combatant key, IReadOnlyList<CameraBody> others, int side, bool first, Shot view, IReadOnlyList<CameraBody> bodies,
         CameraField field, ref int made)
     {
         var arena = field.Arena;
         var t = arena.Tuning;
-        var line = new Vector2(them.At.X - me.At.X, them.At.Z - me.At.Z);
+        // The round is from behind the one aiming toward the middle of the others; the aim the middle of them all.
+        var middle = others.Aggregate(Vector3.Zero, (a, o) => a + o.At) / others.Count;
+        var line = new Vector2(middle.X - me.At.X, middle.Z - me.At.Z);
         if (line.LengthSquared() < 1e-8f)
             return null;
         var behind = Shot.YawOf(Vector2.Normalize(line));
-        var aim = (me.At + them.At) / 2;
-        var pair = new[] { me.Sphere, them.Sphere };
-        var instant = new CameraInstant(0, [new CameraBeat(them.Body, me.Body, 0)], [new(me.Body, me.At, 1), new(them.Body, them.At, 1)], bodies);
+        var aim = (me.At + others.Aggregate(Vector3.Zero, (a, o) => a + o.At)) / (others.Count + 1);
+        // A far pair's aim leans toward the one aiming, who stands nearer the lens, so the shot needn't stand as far back to hold them.
+        aim = Vector3.Lerp(aim, me.At, t.PlannerAimFarLean * FarShare(line.Length(), t));
+        var pair = others.Select(o => o.Sphere).Prepend(me.Sphere).ToArray();
+        var instant = new CameraInstant(0, [.. others.Select(o => new CameraBeat(o.Body, me.Body, 0))],
+            [new(me.Body, me.At, 1), .. others.Select(o => new CameraSubject(o.Body, o.At, 1))], bodies);
+        var band = Band(line.Length(), t);
         var cheap = new List<(Shot Pose, IReadOnlyList<CameraTerm> Own, float Cost, float Round)>();
-        for (var round = 25f; round <= 115.01f; round += MathF.Max(1, t.PlannerAimStep))
+        for (var round = MathF.Max(0, MathF.Min(25, band.Least - 20)); round <= 115.01f; round += MathF.Max(1, t.PlannerAimStep))
         {
             var yaw = Shot.Wrap(behind + side * round * Deg);
             foreach (var pitch in t.PlannerAimPitches)
@@ -97,7 +111,7 @@ public static class CameraAim
                     var j = CameraScorer.Judge(pose, instant, arena, sight: false);
                     if (!j.Allowed)
                         continue;
-                    var own = Own(round, first ? MathF.Abs(Shot.Wrap(yaw - view.Yaw)) / Deg : null, t).ToList();
+                    var own = Own(round, band, first ? MathF.Abs(Shot.Wrap(yaw - view.Yaw)) / Deg : null, t).ToList();
                     var terms = j.Terms.Where(x => x.Name != CameraScorer.Angle).Concat(own).ToList();
                     cheap.Add((pose, own, terms.Sum(x => x.Cost), side * round));
                 }
@@ -115,15 +129,31 @@ public static class CameraAim
                 continue;
             var full = new CameraJudgement(null, [.. j.Terms.Where(x => x.Name != CameraScorer.Angle), .. own]);
             if (won is null || full.Cost < won.Judgement.Cost)
-                won = new CameraAimPose(them.Body, pose, full, round, true);
+                won = new CameraAimPose(key, pose, full, round, true, line.Length());
         }
         return won;
     }
 
-    private static IEnumerable<CameraTerm> Own(float round, float? entry, CameraTuning t)
+    /// <summary>
+    /// The round wanted for a pair <paramref name="apart"/> units apart across the ground: the blow's band at <see cref="CameraTuning.MomentClose"/>
+    /// or less, the far pair's (<see cref="CameraTuning.PlannerAimFarLeast"/>) at <see cref="CameraTuning.MomentFar"/> or more, each end in
+    /// proportion between, as the scorer's angle by reach goes (section 8).
+    /// </summary>
+    public static (float Least, float Best, float Most) Band(float apart, CameraTuning t)
     {
-        var outside = MathF.Max(0, MathF.Max(t.PlannerAimRoundLeast - round, round - t.PlannerAimRoundMost));
-        var inside = MathF.Abs(Math.Clamp(round, t.PlannerAimRoundLeast, t.PlannerAimRoundMost) - t.PlannerAimRoundBest);
+        var s = Math.Clamp((apart - t.MomentClose) / MathF.Max(1e-3f, t.MomentFar - t.MomentClose), 0, 1);
+        static float Lerp(float a, float b, float s) => a + (b - a) * s;
+        return (Lerp(t.PlannerAimRoundLeast, t.PlannerAimFarLeast, s), Lerp(t.PlannerAimRoundBest, t.PlannerAimFarBest, s),
+            Lerp(t.PlannerAimRoundMost, t.PlannerAimFarMost, s));
+    }
+
+    /// <summary>How far a pair <paramref name="apart"/> units apart is toward a far one: 0 at <see cref="CameraTuning.MomentClose"/> or less, 1 at <see cref="CameraTuning.MomentFar"/> or more.</summary>
+    public static float FarShare(float apart, CameraTuning t) => Math.Clamp((apart - t.MomentClose) / MathF.Max(1e-3f, t.MomentFar - t.MomentClose), 0, 1);
+
+    private static IEnumerable<CameraTerm> Own(float round, (float Least, float Best, float Most) band, float? entry, CameraTuning t)
+    {
+        var outside = MathF.Max(0, MathF.Max(band.Least - round, round - band.Most));
+        var inside = MathF.Abs(Math.Clamp(round, band.Least, band.Most) - band.Best);
         var r = inside * t.PlannerAimRound + outside * t.PlannerAimOutside;
         if (r > 0)
             yield return new(Round, r);
@@ -160,6 +190,9 @@ public sealed class BattleAim
     /// <summary>Whose aim, and the state it's for.</summary>
     public Combatant? Of { get; private set; }
 
+    /// <summary>The targeting state the menu is open in.</summary>
+    public CombatState For { get; private set; }
+
     /// <summary>The body whose pose it shows or pans to.</summary>
     public Combatant? Cursor { get; private set; }
 
@@ -170,7 +203,7 @@ public sealed class BattleAim
     public Shot? Back { get; private set; }
 
     /// <summary>Every menu opened (for the tests): who, the view it opened from, the poses chosen, the body the cursor started on.</summary>
-    public List<(int Tick, Combatant Who, Shot From, CameraAimChoice? Choice, Combatant First)> Menus { get; } = [];
+    public List<(int Tick, Combatant Who, Shot From, CameraAimChoice? Choice, Combatant First, CombatState State)> Menus { get; } = [];
 
     /// <summary>The fastest yaw the aim's pans reached, degrees a second.</summary>
     public float FastestTurn { get; private set; }
@@ -182,18 +215,20 @@ public sealed class BattleAim
     /// Opens or goes on with the aim of <paramref name="who"/> over <paramref name="targets"/>, the cursor on <paramref name="cursor"/>:
     /// returns the pose to show this tick, and keeps <paramref name="motion"/> on it.
     /// </summary>
-    public Shot Step(Combatant who, IReadOnlyList<Combatant> targets, Combatant cursor, CappedMotion motion, Func<CameraField> field, int tick, CameraTuning t)
+    public Shot Step(Combatant who, CombatState state, IReadOnlyList<Combatant> targets, Combatant cursor, CappedMotion motion, Func<CameraField> field,
+        int tick, CameraTuning t, IReadOnlyList<Combatant>? alsoAffected = null)
     {
-        if (!Active || Returning || Of != who)
+        if (!Active || Returning || Of != who || For != state)
         {
             var from = motion.Current;
             if (!Active || Of != who)
                 Back = from;
             Returning = false;
             Of = who;
+            For = state;
             var f = field();
-            _choice = CameraAim.Choose(who, targets, cursor, from, tick, f);
-            Menus.Add((tick, who, from, _choice, cursor));
+            _choice = CameraAim.Choose(who, targets, cursor, from, tick, f, alsoAffected);
+            Menus.Add((tick, who, from, _choice, cursor, state));
             Cursor = null;
             _shown = from;
         }
