@@ -1224,7 +1224,11 @@ public sealed class EnhancedCamera
         (intent.Behind, intent.Framing, intent.FramingTo, intent.EyeRail, intent.Along, intent.Move) = (null, null, null, null, null, driver.Line);
         intent.Rail.Clear();
         intent.Moved = (driver.Line, 0);
-
+        // The handover's state kept current, so the turn that opens next judges its cut from the driven camera, not from the pose and
+        // the turn it had before the sequence: the view's turn evened over half a second (the drift-reversal cut reads it), and no turn
+        // of the player's open while the driver has the picture (so the next is a fresh one, its opening judged and TurnEnded run).
+        _recentTurn += (m.Speeds.Yaw - _recentTurn) / 30;
+        (_turnOf, _stateWas) = (null, null);
     }
 
     /// <summary>

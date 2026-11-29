@@ -18,18 +18,22 @@ public sealed partial class StartEarlyTests
         public float YawRate, PitchRate, YawAccel, PitchAccel, AimAccel;
         public readonly Dictionary<string, int> Unseen = [];
         public readonly List<string> Notes = [];
+        public readonly List<string> OpeningNotes = [];
         public (long Planned, int Sight) MostWork;
         public List<int> FirstLate = [];
         public int Capped;
         public double Slowest;
         public int Plans, Replans, Repairs;
         public List<string> Digest = [];
+        public List<string> CutNotes = [];
+        public int OverBudget, Budget;
+        public CameraTuning Tuning = new();
 
         public override string ToString() => string.Create(CultureInfo.InvariantCulture,
             $"watching {Watching} ticks; struck {Struck}, seen {Seen}, unseen {string.Join(", ", Unseen.Select(k => $"{k.Key} {k.Value}"))}; "
             + $"longest rest {RestLongest}; cuts watching {CutsWatching}; yaw rate {YawRate:F1}°/s, pitch rate {PitchRate:F1}°/s, yaw accel {YawAccel:F0}°/s², "
             + $"pitch accel {PitchAccel:F0}°/s², aim accel {AimAccel:F1} u/s²; eye below ground {BelowGround}; openings {Openings} (cut {OpeningsCut}, kept {OpeningsKept}, glided {OpeningsOther}); "
-            + $"plans {Plans}, replans {Replans}, repairs {Repairs}; most work a tick {MostWork.Planned} work, {MostWork.Sight} sight tests; slowest tick {Slowest:F1} ms; first plans late {string.Join(" ", FirstLate.Order())}; capped {Capped}");
+            + $"plans {Plans}, replans {Replans}, repairs {Repairs}; most work a tick {MostWork.Planned} work, {MostWork.Sight} sight tests; slowest tick {Slowest:F1} ms; first plans late {string.Join(" ", FirstLate.Order())}; capped {Capped}; ticks a tenth past the budget {OverBudget}");
     }
 
     private static readonly Dictionary<string, PlannerMeasure> PlannerFights = [];
@@ -57,6 +61,10 @@ public sealed partial class StartEarlyTests
         (float Yaw, float Pitch, Vector3 Aim)? speed = null;
         var (run0, wasDriving, wasLive) = (0, false, false);
         Shot? beforeOpen = null;
+        var kindWas = "";
+        // HBHT_PLANNER_PROBE=name:tick,tick… notes the pose, the plan's start and the coming results at those drawn ticks.
+        var probe = (Environment.GetEnvironmentVariable("HBHT_PLANNER_PROBE") ?? "").Split(';').Where(p => p.StartsWith(name + ":", StringComparison.Ordinal))
+            .SelectMany(p => p[(name.Length + 1)..].Split(',')).Select(int.Parse).ToHashSet();
         var run = play(player ?? Dwelling, r =>
         {
             r.Battle.CombatCamera.Tuning = (r.Battle.CombatCamera.Tuning with { Planner = 1 }).Parse(Environment.GetEnvironmentVariable("HBHT_PLANNER_TUNING") ?? "");
@@ -72,6 +80,10 @@ public sealed partial class StartEarlyTests
                 if (live && !wasLive && beforeOpen is { } b)
                 {
                     m.Openings++;
+                    var to = cam.Goal;
+                    var near = Near(to, b);
+                    m.OpeningNotes.Add(string.Create(CultureInfo.InvariantCulture,
+                        $"opening at {d}: from {(wasDriving ? "driven" : "present")} pose, {Vector3.Distance(to.Aim, b.Aim):F1} u, {MathF.Abs(Shot.Wrap(to.Yaw - b.Yaw)) * 180 / MathF.PI:F0}°, {(near ? "inside" : "outside")} the keep range, {(cut ? "cut" : "not cut")}"));
                     if (cut)
                         m.OpeningsCut++;
                     else if (Near(shot, b))
@@ -81,6 +93,25 @@ public sealed partial class StartEarlyTests
                 }
                 wasLive = live;
                 beforeOpen = shot;
+                if (driving && !wasDriving)
+                    m.OpeningNotes.Add(string.Create(CultureInfo.InvariantCulture, $"sequence at {d} from {kindWas}: pose yaw {shot.Yaw * 180 / MathF.PI:F0}°, pitch {shot.Pitch * 180 / MathF.PI:F0}°, distance {shot.Distance:F1}, aim {shot.Aim:F1}, speeds {motion.Speeds}"));
+                kindWas = cam.Kind;
+                if (probe.Contains(d))
+                {
+                    var tl = composer.Timeline();
+                    var pf = new CameraField(arena ??= new CameraArena(r.Battle.World, CameraScene.FieldOf(r.Battle), director.Tuning), composer.BodyAt, r.Battle.Combatants);
+                    var from = director.Driver.Plan?.Start ?? shot;
+                    m.OpeningNotes.Add(string.Create(CultureInfo.InvariantCulture, $"probe {d}: shown yaw {shot.Yaw * 180 / MathF.PI:F0}° pitch {shot.Pitch * 180 / MathF.PI:F0}° distance {shot.Distance:F1} aim {shot.Aim:F1}; plan start yaw {from.Yaw * 180 / MathF.PI:F0}° pitch {from.Pitch * 180 / MathF.PI:F0}° distance {from.Distance:F1} eye {from.Eye:F1}; {director.Driver.Line}"));
+                    foreach (var res in tl.Actions.SelectMany(a => a.Results).Where(x => x.Strike >= d && x.Strike <= d + 60))
+                    {
+                        var at = res.TargetAt ?? composer.BodyAt(res.Target, res.Strike);
+                        var bodies = pf.BodiesAt(res.Strike);
+                        var hiders = at is { } a0 ? bodies.Where(bd => bd.Body != res.Target && pf.Arena.Sees(from, new ShotSubject(a0, res.Target.Body.ScaledRadius), [bd]) is CameraRefusal.TargetHiddenByBody).Select(bd => bd.Body.Sheet.Name + (bd.Body == res.Source ? " (the attacker)" : "")) : [];
+                        m.OpeningNotes.Add(string.Create(CultureInfo.InvariantCulture, $"  result {res.Kind} at {res.Strike}: {res.Source?.Sheet.Name ?? "-"} ({(res.Source?.Hostile == true ? "enemy" : "party")}) at {res.SourceAt?.ToString("F1", CultureInfo.InvariantCulture) ?? "-"} on {res.Target.Sheet.Name} ({(res.Target.Hostile ? "enemy" : "party")}) at {at?.ToString("F1", CultureInfo.InvariantCulture) ?? "-"}; from the plan's start {(at is { } a1 ? pf.Arena.Sees(from, new ShotSubject(a1, res.Target.Body.ScaledRadius), bodies)?.ToString() ?? "seen" : "-")}, hidden by {string.Join(", ", hiders)}"));
+                    }
+                    foreach (var e in director.Driver.Events)
+                        m.OpeningNotes.Add("  pending event " + e);
+                }
                 if (driving)
                 {
                     m.Watching++;
@@ -145,6 +176,11 @@ public sealed partial class StartEarlyTests
         var dr = run.Drawing.Director.Driver;
         (m.MostWork, m.Slowest, m.Plans, m.Replans, m.Repairs) = (dr.MostWork, run.Slowest, dr.Plans, dr.Replans, dr.Repairs);
         m.Digest = run.Recorded;
+        (m.CutNotes, m.Tuning) = (dr.CutNotes, run.Drawing.Director.Tuning);
+        m.Budget = m.Tuning.PlannerBudget;
+        // The pump stops at the first unit that reaches the budget, so a tick may pass it by part of a unit (at most 457, a tenth): over it by more
+        // is the hurried repair's, run unbudgeted.
+        m.OverBudget = dr.PlanningTicks.Count(x => x.Work > m.Budget * 1.1);
         (m.FirstLate, m.Capped) = (dr.FirstLate, dr.Capped);
         var phases = string.Join(", ", dr.Slowest.Phases.Select((x, i) => CameraProfile.Names[i] + " " + x.ToString("F1", CultureInfo.InvariantCulture)));
         m.Notes.Add($"slowest driver tick {dr.Slowest.Tick}: {dr.Slowest.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms; {phases}");
@@ -167,9 +203,62 @@ public sealed partial class StartEarlyTests
             var m = PlannerFight(name);
             output?.WriteLine($"{name}: {m}");
             if (file is { Length: > 0 })
-                File.AppendAllLines(file, [$"{name}: {m}", .. m.Notes.Select(n => "  " + n)]);
+                File.AppendAllLines(file, [$"{name}: {m}", .. m.OpeningNotes.Select(n => "  " + n), .. m.Notes.Select(n => "  " + n)]);
         }
         if (file is { Length: > 0 })
             File.AppendAllLines(file, [.. CameraChain.Planning.Calibration.Select(x => $"calibration {x.Key}: {x.Value.Ms:F0} ms, {x.Value.Work} work")]);
+    }
+    /// <summary>
+    /// What the driven camera guarantees over the five scripted fights (section 13), at what it does now: every result seen, binned by why
+    /// where not; never a second at rest; the turn, the pitch and the travel within the mover's caps between cuts; the eye above the
+    /// ground; its cuts while watching counted, each the chain's opening cut or a repair's; the ticks whose work passed the budget counted
+    /// (the repair hurried inside the lead, and its replan after the cut, run unbudgeted); and the battle the same as under the present camera.
+    /// </summary>
+    [Fact]
+    public void TheDrivenCameraKeepsItsGuaranteesInTheScriptedFights()
+    {
+        // Cuts while watching, and ticks over the budget, by fight.
+        var expected = new Dictionary<string, (int Cuts, int Over)>
+        {
+            ["wolves"] = (2, 2), ["bandits"] = (4, 1), ["rats"] = (0, 0), ["wolves split"] = (3, 0), ["bandits split"] = (3, 1),
+        };
+        foreach (var name in PlannerFightNames)
+        {
+            var m = PlannerFight(name);
+            var t = m.Tuning;
+            Assert.True(m.Struck == m.Seen + m.Unseen.Values.Sum(), $"{name}: the bins don't add up: {m}");
+            Assert.True(m.Unseen.Count == 0, $"{name}: unseen {string.Join(", ", m.Unseen)}; {string.Join("; ", m.Notes.Where(n => n.StartsWith("struck", StringComparison.Ordinal)))}");
+            Assert.True(m.RestLongest < 60, $"{name}: at rest {m.RestLongest} ticks while watching");
+            Assert.True(m.YawRate <= t.StopTurnSpeed * 1.01f, $"{name}: yaw rate {m.YawRate}°/s");
+            Assert.True(m.PitchRate <= t.ControlPitchRate * 1.01f, $"{name}: pitch rate {m.PitchRate}°/s");
+            Assert.True(m.YawAccel <= t.StopTurnAcceleration * 1.01f, $"{name}: yaw acceleration {m.YawAccel}°/s²");
+            Assert.True(m.PitchAccel <= t.StopTurnAcceleration * 1.01f, $"{name}: pitch acceleration {m.PitchAccel}°/s²");
+            Assert.True(m.AimAccel <= MathF.Max(t.TravelAcceleration, t.Caps.Aim) * 1.01f, $"{name}: aim acceleration {m.AimAccel} u/s²");
+            Assert.Equal(0, m.BelowGround);
+            var bad = m.CutNotes.Where(n => !n.Contains("the chain's own cut into take 1", StringComparison.Ordinal) && !n.Contains(": cut for ", StringComparison.Ordinal)).ToList();
+            Assert.True(bad.Count == 0, $"{name}: cuts not the chain's opening or a repair's: {string.Join("; ", bad)}");
+            if (expected.TryGetValue(name, out var e))
+            {
+                Assert.True(e.Cuts == m.CutsWatching && m.CutNotes.Count == m.CutsWatching, $"{name}: cuts while watching {m.CutsWatching} ({m.CutNotes.Count} noted), expected {e.Cuts}: {string.Join("; ", m.CutNotes)}");
+                Assert.True(e.Over == m.OverBudget, $"{name}: {m.OverBudget} ticks over a tenth past the budget {m.Budget}, expected {e.Over}");
+            }
+        }
+        // The rules play the same whatever the camera: the wolves under the present camera, tick for tick but the bodies' numbers.
+        if (PlannerFightNames.Contains("wolves"))
+        {
+            var (play, player) = ChurnPlay("wolves");
+            var plain = play(player ?? Dwelling, _ => { }).Recorded;
+            var driven = PlannerFight("wolves").Digest;
+            Assert.Equal(plain.Count, driven.Count);
+            for (var i = 0; i < plain.Count; i++)
+                Assert.True(Rules(plain[i]) == Rules(driven[i]), $"tick {i} apart: {Rules(plain[i])} / {Rules(driven[i])}");
+        }
+
+        static string Rules(string digest)
+        {
+            var d = digest[..digest.IndexOf(" | emitters", StringComparison.Ordinal)];
+            var (from, to) = (d.IndexOf("| bodies", StringComparison.Ordinal), d.IndexOf("| visuals", StringComparison.Ordinal));
+            return d[..from] + System.Text.RegularExpressions.Regex.Replace(d[from..to], @"-?\d+\.\d+(E-?\d+)?", "#") + d[to..];
+        }
     }
 }

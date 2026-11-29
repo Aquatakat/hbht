@@ -552,8 +552,9 @@ public sealed class CameraLog
                     w.WriteNumber("last", take.Last + 1);
                     w.WriteNumber("cost", Round(take.Judgement.Cost));
                     w.WriteStartObject("terms");
-                    foreach (var term in take.Judgement.Terms)
-                        w.WriteNumber(term.Name, Round(term.Cost));
+                    // A term may come more than once (a subject unseen at each tick judged): summed by name, so a name is written once.
+                    foreach (var term in take.Judgement.Terms.GroupBy(x => x.Name))
+                        w.WriteNumber(term.Key, Round(term.Sum(x => x.Cost)));
                     w.WriteEndObject();
                 }
             }

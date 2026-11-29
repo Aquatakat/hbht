@@ -507,12 +507,14 @@ public sealed class CameraDriver
             // Priced from the camera's real speed now: from where it comes to rest, as it gets there.
             var (pose, tick) = Stopping(motion);
             plan = p.Planning?.Finish(new ChainStart(now + tick)) ?? Idle(motion, pose, now + tick, t);
-            if (p.Why == "repair" && Plan is not null && plan.Takes.Count == 0)
+            if (plan.Takes.Count == 0)
             {
-                // A hurried repair that found no path (its groups cut short) leaves the plan as it was; the cut that follows lands on a
-                // candidate verified to see the strike.
-                Note(string.Create(CultureInfo.InvariantCulture, $"{now}: repair, begun at {p.Began}, found no path in work {p.Planning?.Work ?? 0}{(p.Planning?.Capped == true ? " (capped)" : "")}: the plan kept"));
-                return spent;
+                // A plan that found no path (a hurried one, its groups cut short) is never put in place: the plan there was is kept, and
+                // a repair's cut that follows lands on a candidate verified to see the strike; with none, the slow orbit (rule 4).
+                Note(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, found no path in work {p.Planning?.Work ?? 0}{(p.Planning?.Capped == true ? " (capped)" : "")}: {(Plan is null ? "the slow orbit" : "the plan kept")}"));
+                if (Plan is not null)
+                    return spent;
+                plan = Idle(motion, pose, now + tick, t);
             }
             _takeBeats = Beats(plan, rest);
             _takeSubjects = SubjectsOf(plan, rest);
