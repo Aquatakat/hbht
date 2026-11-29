@@ -523,7 +523,7 @@ One slice at a time. Each ends with the fast suite passing (`dotnet test --filte
 | 5 | The chain drives watching | Done, behind `Planner=1`: `CameraDriver.cs`, `CameraChain.Planning.cs`, `StartEarlyTests.Planner.cs`, `camera plan --chain --battle-camera Planner=1`. The user's first tape under it is read (section 15): all four of the new camera's notes are answered: the driver has the picture by who has the stick, a pan is priced for running against the move it arrives into, an arc that follows another is a moment of its own, distance is paid at each strike, and the user's cost for bodies a strike isn't about is on (`TakeBystander` 2). Not yet played |
 | 6 | The opening shot | Done, behind `Planner=1`: `CameraOpening.cs`, `CameraDriver.Opening`, `camera plan`'s line an opening. Merged Nov 29 with the seam's two faults from the user's tape; not yet played |
 | 7 | The follow camera | Done, behind `Planner=1`: `BattleFollow.cs`, trek's camera stepped in a party member's free turn, `StartEarlyTests.Follow.cs`. Merged Nov 29; not yet played. It raised the chain's opening cuts over the five fights from 9 to 17, the follow pose standing behind an attacker on the line to their target: slice 8's measure is to bring them back |
-| 8 | Targeting as a menu | |
+| 8 | Targeting as a menu | A blow's aim done and merged Nov 29, behind `Planner=1`: `BattleAim.cs`, `StartEarlyTests.Aim.cs`; a commit rides a pan in flight to the pose chosen. The chain's opening cuts over the five fights fell from 17 to 3. The ranged attack's, the throw's and the one-body spell's aims are being built; the area reticle's shot stays the old camera's until the user is asked |
 | 9 | Deleting the old camera | |
 | 10 | Later: the planner and the schedule; the original turns | |
 
