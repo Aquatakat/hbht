@@ -935,9 +935,13 @@ public sealed record CameraTuning
 
     /// <summary>
     /// At each strike, every body in frame that's neither its target nor its source costs this (the user's "negative scoring for shots that
-    /// frame irrelevant actors", note 8449 of tape 2026-11-29_110041). 0, off, until the user settles it.
+    /// frame irrelevant actors", note 8449 of tape 2026-11-29_110041, turned on Nov 29 as a lever beside <see cref="TakeDistance"/>). At 2,
+    /// over the five fights reversals 15 to 6 (on arrival 2 to 1) and bystanders in frame at strikes much as they were (medians 3, 3, 2, 1, 2 both; most 5, 6, 4, 4, 4 to 6, 5, 4, 4, 6), but cuts
+    /// while watching 6 to 9, the bandits' 2 to 5, each the chain's own cut into a sequence's first take from the pose the last left; at 4
+    /// cuts 12 and at 6 cuts 13. Tape 190122 largest turn between strikes 30° to 21°, its three notes kept; tape 110041's 8364 the dry chain
+    /// 7.5 from Alaron at his strike (16.2 at 0).
     /// </summary>
-    public float TakeBystander { get; init; } = 0;
+    public float TakeBystander { get; init; } = 2;
 
     /// <summary>
     /// At a strike, the target away from the middle costs up to <see cref="TakeOffMiddle"/>, growing from <see cref="TakeMiddle"/> of the

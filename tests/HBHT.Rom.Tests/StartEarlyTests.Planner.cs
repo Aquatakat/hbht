@@ -452,7 +452,10 @@ public sealed partial class StartEarlyTests
             // (wolves 3 to 5, bandits split 1 to 3), 3 of them on arrival; ChainAgainstInto 40: on arrival 2, wolves 5 to 4, bandits split 3 to 4, and bandits split's tick over the budget (the repair hurried at 7480) gone.
             // A replan behind kept takes sized to the ticks till it's needed (PlannerReplanHorizon), extensions begun by their expected
             // work, and a hurried plan held to PlannerHurryMost a tick (section 10): no pin moved; bandits hurried once, 1 tick late.
-            ["wolves"] = (1, 0, 4), ["bandits"] = (2, 0, 5), ["rats"] = (0, 0, 1), ["wolves split"] = (1, 0, 1), ["bandits split"] = (2, 0, 4),
+            // TakeBystander 2 (section 8, the user's): reversals 4, 5, 1, 1, 4 to 2, 2, 1, 0, 1, on arrival 2 to 1; cuts bandits 2 to 5
+            // (3131, 4596, 13601), bandits split's 14283 gone and 7469 come, every one the chain's own cut into a sequence's first take
+            // from the pose the last sequence left, the strike's target hidden by a body from it.
+            ["wolves"] = (1, 0, 2), ["bandits"] = (5, 0, 2), ["rats"] = (0, 0, 1), ["wolves split"] = (1, 0, 0), ["bandits split"] = (2, 0, 1),
         };
         foreach (var name in PlannerFightNames)
         {
@@ -497,7 +500,10 @@ public sealed partial class StartEarlyTests
                 // Wolves' 0 to 2 with the transitions' turn against the moves priced: Sholeh at 3333 and Brenna at 4159 open on cuts of
                 // 35° and 28° from where watching now ends, and the present camera's follow shot (slice 7's to replace) turns 12° and 21° after.
                 // Back to 0 with the per-strike distance, watching ending elsewhere again.
-                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 0), ["rats"] = (0, 0, 0, 1), ["wolves split"] = (0, 0, 0, 1), ["bandits split"] = (0, 1, 0, 1),
+                // TakeBystander 2: wolves split's Rheda at 4598 opens with the nearest wolf unframed and its one turned standing gone, the
+                // opening's weights from where watching now ends; bandits split's unframed 1 to 2 (Brenna's 6535 and one more) and its
+                // turned standing gone, the same way.
+                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 0), ["rats"] = (0, 0, 0, 1), ["wolves split"] = (0, 1, 0, 0), ["bandits split"] = (0, 2, 0, 0),
             };
             if (opened.TryGetValue(name, out var oe))
             {
