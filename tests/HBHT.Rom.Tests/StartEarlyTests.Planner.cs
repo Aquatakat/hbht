@@ -71,6 +71,13 @@ public sealed partial class StartEarlyTests
         /// turning, with the goal turning the other way or still.
         /// </summary>
         public int Reversals;
+
+        /// <summary>Of <see cref="Reversals"/>, those whose run ended within half a second of the driver arriving into a take: a pan that
+        /// arrives and comes back (note 6982's overshoot). The rest are a slow move that a pan then leaves the other way.</summary>
+        public int ReversalsArriving;
+
+        /// <summary>At each strike, the bodies in frame that are neither its target nor its source (section 8's bystander term).</summary>
+        public readonly List<int> Bystanders = [];
         public readonly List<string> ReversalNotes = [];
         public float PastGoal;
         public const float ReverseRun = 4, ReverseBack = 0.5f;
@@ -83,7 +90,7 @@ public sealed partial class StartEarlyTests
         public readonly List<float> EyeToTarget = [];
 
         public string Watch() => string.Create(CultureInfo.InvariantCulture,
-            $"reversals {Reversals}, past the goal most {PastGoal:F2}°; joined drops {JoinedDropped}; yaw whole {YawWhole:F0}°, most between strikes {StrikeTurnMost:F0}°; eye to target median {Median(EyeToTarget):F0}, most {EyeToTarget.DefaultIfEmpty().Max():F1}");
+            $"reversals {Reversals} (on arrival {ReversalsArriving}), bystanders at strikes median {Median(Bystanders.Select(b => (float)b).ToList()):F0}, most {Bystanders.DefaultIfEmpty().Max()}, past the goal most {PastGoal:F2}°; joined drops {JoinedDropped}; yaw whole {YawWhole:F0}°, most between strikes {StrikeTurnMost:F0}°; eye to target median {Median(EyeToTarget):F0}, most {EyeToTarget.DefaultIfEmpty().Max():F1}");
 
         public override string ToString() => string.Create(CultureInfo.InvariantCulture,
             $"watching {Watching} ticks (in the player's turn {StickDriven}); last strike {LastStrike}; struck {Struck}, seen {Seen}, unseen {string.Join(", ", Unseen.Select(k => $"{k.Key} {k.Value}"))}; "
@@ -122,6 +129,9 @@ public sealed partial class StartEarlyTests
         (int Way, float Run, (int From, float Deg, float RunDeg)? Back) rev = (0, 0, null);
         Shot? goalWas = null;
         float? strikeYaw = null;
+        // The last tick the driver arrived into a take from travelling to it, for reversals on arrival.
+        var arrived = int.MinValue / 2;
+        var travelling = false;
         // HBHT_PLANNER_PROBE=name:tick,tick… notes the pose, the plan's start and the coming results at those drawn ticks.
         var probe = (Environment.GetEnvironmentVariable("HBHT_PLANNER_PROBE") ?? "").Split(';').Where(p => p.StartsWith(name + ":", StringComparison.Ordinal))
             .SelectMany(p => p[(name.Length + 1)..].Split(',')).Select(int.Parse).ToHashSet();
@@ -239,6 +249,10 @@ public sealed partial class StartEarlyTests
                 if (driving)
                 {
                     m.Watching++;
+                    var nowTravelling = director.Driver.Where.Travelling;
+                    if (travelling && !nowTravelling)
+                        arrived = d;
+                    travelling = nowTravelling;
                     if (cut)
                     {
                         m.CutsWatching++;
@@ -285,7 +299,10 @@ public sealed partial class StartEarlyTests
                                 if (got > PlannerMeasure.ReverseBack)
                                 {
                                     m.Reversals++;
-                                    m.ReversalNotes.Add(string.Create(CultureInfo.InvariantCulture, $"reversal at {bk.From}: {bk.RunDeg:F1}° then back; {director.Driver.Line}; {(director.Driver.Plan is { } rp && director.Driver.Where.Take is var wt and >= 0 && wt < rp.Transitions.Count ? $"into it {rp.Transitions[wt].Turn:F1}° leaving {rp.Transitions[wt].Leave} need {rp.Transitions[wt].Need} ease {rp.Transitions[wt].Ease:F2}: {string.Join(", ", rp.Transitions[wt].Terms.Select(x => $"{x.Name} {x.Cost:F0}"))}" : "")}"));
+                                    var onArrival = Math.Abs(bk.From - arrived) <= 30;
+                                    if (onArrival)
+                                        m.ReversalsArriving++;
+                                    m.ReversalNotes.Add(string.Create(CultureInfo.InvariantCulture, $"reversal{(onArrival ? $" on arrival ({arrived})" : "")} at {bk.From}: {bk.RunDeg:F1}° then back; {director.Driver.Line}; {(director.Driver.Plan is { } rp && director.Driver.Where.Take is var wt and >= 0 && wt < rp.Transitions.Count ? $"into it {rp.Transitions[wt].Turn:F1}° leaving {rp.Transitions[wt].Leave} need {rp.Transitions[wt].Need} ease {rp.Transitions[wt].Ease:F2}: {string.Join(", ", rp.Transitions[wt].Terms.Select(x => $"{x.Name} {x.Cost:F0}"))}" : "")}"));
                                     rev.Back = null;
                                 }
                                 else
@@ -336,6 +353,7 @@ public sealed partial class StartEarlyTests
                     if (driving)
                     {
                         m.EyeToTarget.Add(Vector3.Distance(drawn.Eye, at));
+                        m.Bystanders.Add(field.BodiesAt(d).Count(x => x.Body != res.Target && x.Body != res.Source && arena.Framed(drawn, new ShotSubject(x.At, x.Radius))));
                         if (strikeYaw is { } sy)
                             m.StrikeTurnMost = MathF.Max(m.StrikeTurnMost, MathF.Abs(Shot.Wrap(shot.Yaw - sy)) * 180 / MathF.PI);
                         strikeYaw = shot.Yaw;
@@ -428,7 +446,9 @@ public sealed partial class StartEarlyTests
             // A strike's distance measured against its own bodies and TakeDistance 20 (section 8): the chain goes to each body struck in
             // turn rather than hold two from between them, so it moves more: cuts wolves 2 to 1 (4338 gone), bandits 3 to 2; reversals
             // 4 to 11 in all, each paying the term.
-            ["wolves"] = (1, 0, 3), ["bandits"] = (2, 0, 5), ["rats"] = (0, 0, 1), ["wolves split"] = (1, 0, 1), ["bandits split"] = (3, 1, 1),
+            // A replan behind kept takes hurried as the last may be left (section 10): bandits split's cuts 3 to 2, reversals 11 to 15
+            // (wolves 3 to 5, bandits split 1 to 3), 3 of them on arrival; ChainAgainstInto 40: on arrival 2, wolves 5 to 4, bandits split 3 to 4, and bandits split's tick over the budget (the repair hurried at 7480) gone.
+            ["wolves"] = (1, 0, 4), ["bandits"] = (2, 0, 5), ["rats"] = (0, 0, 1), ["wolves split"] = (1, 0, 1), ["bandits split"] = (2, 0, 4),
         };
         foreach (var name in PlannerFightNames)
         {

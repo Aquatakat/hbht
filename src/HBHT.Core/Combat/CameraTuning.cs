@@ -1033,11 +1033,14 @@ public sealed record CameraTuning
     /// <summary>
     /// A transition turning against the move of the take it arrives into: the pan arrives and the picture comes back (the user's note
     /// 6982 of tape 2026-11-29_110041, section 13's "no going past a goal and coming back"). Once a transition, where it turns more than
-    /// <see cref="ChainAgainstLeast"/>.
+    /// <see cref="ChainAgainstLeast"/>. Twice <see cref="ChainAgainstFrom"/>, so of a take's left and right variants, about the same
+    /// cost, the one carrying on the pan's way wins: over the five fights reversals on arrival 3 at 20, 2 at 40, 1 at 60 (whose wolves
+    /// gain a cut while watching at 2549, so 40), the others 12, 13 and 13.
     /// </summary>
-    public float ChainAgainstInto { get; init; } = 20;
+    public float ChainAgainstInto { get; init; } = 40;
 
-    /// <summary>A transition turning against the move of the take it leaves.</summary>
+    /// <summary>A transition turning against the move of the take it leaves: a slow move that a pan then leaves the other way, a new move
+    /// beginning, which the eye minds less than a pan arriving and coming back.</summary>
     public float ChainAgainstFrom { get; init; } = 20;
 
     /// <inheritdoc cref="ChainAgainstInto"/>
