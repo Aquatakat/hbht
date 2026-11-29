@@ -108,6 +108,9 @@ public sealed partial class EnhancedTrekCamera
     /// <summary>What leans the yaw's goal as he travels, summed: trek adds the path's bend and the nudges.</summary>
     public List<ITrekCameraLean> Leans { get; } = [];
 
+    /// <summary>The leans' sum on the last tick he travelled, degrees, which <see cref="TrekCameraTuning.LeanHolds"/> keeps as he stands.</summary>
+    private float _restLean;
+
     /// <summary>Sneaking's framing, which replaces the trailing yaw while it holds.</summary>
     public SneakFraming Sneak { get; } = new();
 
@@ -155,6 +158,9 @@ public sealed partial class EnhancedTrekCamera
     /// <summary>How far the yaw was off its goal last tick, in degrees.</summary>
     public float YawOff { get; private set; }
 
+    /// <summary>The yaw's goal last tick, leans and all, in degrees, the boom's way.</summary>
+    public float YawGoal { get; private set; }
+
     /// <summary>Its pitch in degrees above level.</summary>
     public float Pitch => _pitch;
 
@@ -163,7 +169,34 @@ public sealed partial class EnhancedTrekCamera
 
     /// <summary>The boom's goal length and pitch for where he is.</summary>
     private (float Length, float Pitch) Place(bool interior) =>
-        interior ? (Tuning.InteriorLength, Tuning.InteriorPitch) : (Tuning.OutdoorLength, Tuning.OutdoorPitch);
+        PlaceFixed ?? (interior ? (Tuning.InteriorLength, Tuning.InteriorPitch) : (Tuning.OutdoorLength, Tuning.OutdoorPitch));
+
+    /// <summary>
+    /// The boom's length and pitch wherever he is, in place of the tuning's outdoor and interior ones: a battle's follow camera
+    /// (<c>BattleFollow</c>) keeps the turn's opening shot's, so taking it up moves nothing while he stands. Null in trek.
+    /// </summary>
+    public (float Length, float Pitch)? PlaceFixed { get; set; }
+
+    /// <summary>
+    /// Takes up <paramref name="camera"/> where something else left it, with no cut, as the place it keeps
+    /// (<see cref="PlaceFixed"/>): the boom to its position about its aim, at rest, the player at <paramref name="player"/>
+    /// standing, his travel forgotten. A battle's follow camera, as a party member first moves in their turn.
+    /// </summary>
+    public void TakeUp(FollowCamera camera, Vector3 player)
+    {
+        Adopt(camera);
+        var offset = camera.Position - camera.Aim;
+        var pitch = offset.Length() > 1e-4f ? MathF.Asin(Math.Clamp(offset.Y / offset.Length(), -1, 1)) / Degree : Tuning.OutdoorPitch;
+        PlaceFixed = (MathF.Max(_arm, 1), pitch);
+        (_length, _basePitch) = PlaceFixed.Value;
+        _placeLength = _length;
+        _headY = player.Y + Tuning.Height;
+        _userPitch = 0;
+        _sinceInput = Tuning.InputWait;
+        (_travel, _lastPlayer, _lastY) = (Vector2.Zero, player, player.Y);
+        _wrotePosition = camera.Position;
+        _wroteAim = camera.Aim;
+    }
 
     /// <summary>
     /// The player arrived (a teleport, a fall's rescue). A teleporter's own camera point, <paramref name="kept"/>, is an
@@ -368,7 +401,7 @@ public sealed partial class EnhancedTrekCamera
         if (moved.Length() > 1 || MathF.Abs(climbed) > 1 || !walking)
             (moved, climbed) = (Vector2.Zero, 0);
         _travel += (moved / Tick - _travel) * TravelEase;
-        _way += (moved / Tick - _way) * (1 - MathF.Exp(-Tick / MathF.Max(t.WayEase, 1e-3f)));
+        _way += (WayOf(moved / Tick, heading, t) - _way) * (1 - MathF.Exp(-Tick / MathF.Max(t.WayEase, 1e-3f)));
         _climb += (climbed / Tick - _climb) * (1 - MathF.Exp(-Tick / MathF.Max(t.TiltEase, 1e-3f)));
         _run = (_run + moved) * MathF.Exp(-Tick / MathF.Max(t.RunMemory, 1e-3f));
         _stick = walking;
@@ -448,6 +481,23 @@ public sealed partial class EnhancedTrekCamera
     /// <see cref="TrekCameraTuning.SightMargin"/> inside the top of a lens <see cref="TrekCameraTuning.LensHeight"/> high,
     /// from where the camera is now.
     /// </summary>
+    /// <summary>
+    /// The way he goes this tick for <see cref="_way"/>: his travel, or under <see cref="TrekCameraTuning.WayFacingFull"/> its direction
+    /// blended toward his facing by how far short of that speed he moves, at his travel's speed. Continuous: no threshold flips.
+    /// </summary>
+    private static Vector2 WayOf(Vector2 travel, Vector2 heading, TrekCameraTuning t)
+    {
+        if (t.WayFacingFull <= 0 || heading.LengthSquared() < 1e-8f)
+            return travel;
+        var speed = travel.Length();
+        var w = Math.Clamp(speed / t.WayFacingFull, 0, 1);
+        w = w * w * (3 - 2 * w);
+        var facing = Vector2.Normalize(heading);
+        var along = speed > 1e-6f ? travel / speed : facing;
+        var dir = along * w + facing * (1 - w);
+        return dir.LengthSquared() < 1e-8f ? travel : Vector2.Normalize(dir) * speed;
+    }
+
     private float SightCap(Vector3 player, Vector2 heading)
     {
         var t = Tuning;
@@ -508,6 +558,10 @@ public sealed partial class EnhancedTrekCamera
         var t = Tuning;
         var head = player + new Vector3(0, t.Height, 0);
         var goal = head + new Vector3(0, t.CloseLift * shortened, 0);
+        // The follow point (ReachPivot, a battle's): the pivot along the way to the reach, so the camera follows where he's going and
+        // comes home to him as the reach does. Nothing in trek.
+        if (t.ReachPivot > 0 && _reach > 0)
+            goal += new Vector3(_reachPoint.X - head.X, 0, _reachPoint.Z - head.Z) * t.ReachPivot;
         var top = goal + new Vector3(0, t.Radius, 0);
         if (goal.Y > head.Y && visible?.RaycastSolid(head, top) is { } ceiling)
             goal.Y = MathF.Max(head.Y, head.Y + (top.Y - head.Y) * ceiling.Share - t.Radius);
@@ -625,6 +679,13 @@ public sealed partial class EnhancedTrekCamera
             foreach (var l in Leans)
                 lean += Math.Clamp(l.Lean(player, _travel, Yaw), -l.Bound, l.Bound);
             lean = Math.Clamp(lean, -t.LeanBound, t.LeanBound) * (1 - Sneak.Weight);
+            _restLean = lean;
+        }
+        // A battle's follow camera keeps the lean the travel last had as he stands (LeanHolds): dropped at once, it stepped the goal
+        // by up to 2 degrees a few ticks after the stop.
+        else if (auto && t.LeanHolds && _restGoal is not null && !(standing && _settling && _settleRoom))
+        {
+            lean = _restLean;
         }
         _leanNow = lean;
         // Round him toward the outside of a bend while the lens can't see the reach's point (Sight.cs).
@@ -643,6 +704,7 @@ public sealed partial class EnhancedTrekCamera
             goal += sneak * Wrap(Sneak.Yaw(player) - goal);
         var e = Wrap(goal - _yaw);
         YawOff = MathF.Abs(e) / Degree;
+        YawGoal = Wrap(goal) / Degree;
         _lastE = e;
         if (!auto)
         {

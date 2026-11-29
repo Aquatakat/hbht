@@ -420,7 +420,10 @@ public sealed class CameraLog
             w.WriteString("director", drawing.Director.Status);
             WriteDirector(w, drawing);
             if (drawing.Director.Tuning.Planner != 0)
+            {
                 WriteDriver(w, drawing.Director.Driver);
+                WriteFollow(w, drawing.Director.Follow);
+            }
         }
         w.WriteEndObject();
     }
@@ -524,6 +527,33 @@ public sealed class CameraLog
         w.WriteBoolean("travelling", director.Travelling);
         w.WriteNumber("rise", Round(director.Rise));
         w.WriteEndObject();
+        w.WriteEndObject();
+    }
+
+    /// <summary>The follow camera (docs/battle-camera-design.md, section 11): whether it has the picture, and its goal, leans and reach.</summary>
+    private static void WriteFollow(Utf8JsonWriter w, BattleFollow f)
+    {
+        w.WriteStartObject("follow");
+        w.WriteBoolean("active", f.Active);
+        if (f.Active)
+        {
+            var t = f.Trek;
+            w.WriteString("line", f.Line);
+            w.WriteBoolean("walking", f.Walking);
+            w.WriteNumber("yaw", MathF.Round(t.Yaw, 2));
+            w.WriteNumber("yawGoal", MathF.Round(t.YawGoal, 2));
+            w.WriteNumber("leanPack", MathF.Round(f.Leaning.Pack, 2));
+            w.WriteNumber("leanWalkers", MathF.Round(f.Leaning.Walkers, 2));
+            if (f.PackAt is { } p)
+            {
+                w.WriteStartArray("packAt");
+                w.WriteNumberValue(MathF.Round(p.X, 2));
+                w.WriteNumberValue(MathF.Round(p.Z, 2));
+                w.WriteEndArray();
+            }
+            w.WriteNumber("reach", MathF.Round(t.Reach, 2));
+            w.WriteNumber("pan", MathF.Round(t.Pan, 2));
+        }
         w.WriteEndObject();
     }
 

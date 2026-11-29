@@ -1083,6 +1083,87 @@ public sealed record CameraTuning
     /// </summary>
     public int Planner { get; init; }
 
+    // The follow camera (docs/battle-camera-design.md, section 11; BattleFollow), under Planner 1: trek's camera in a party member's turn
+    // before an action is chosen. Its boom keeps the opening shot's length and pitch (FollowLength and FollowPitch only where there's none);
+    // the rest is trek's tuning with these in place of its own. Set once from the old follow shot's range and the walk's yaw limit, for
+    // the user to adjust from play.
+
+    /// <summary>The boom's length where the turn has no opening shot to keep, units (trek's 5; the old follow shot 6 to 14).</summary>
+    public float FollowLength { get; init; } = 9;
+
+    /// <summary>The boom's pitch where the turn has no opening shot to keep, degrees (trek's 15; the old follow shot at most 18).</summary>
+    public float FollowPitch { get; init; } = 14;
+
+    /// <summary>The fastest the view comes round behind the way the character goes, degrees a second: under <see cref="WalkTurnMost"/> (trek's 90).</summary>
+    public float FollowTurnMost { get; init; } = 34;
+
+    /// <summary>The look's lead of the boom toward where they're going, at most, degrees (trek's 16).</summary>
+    public float FollowReachPan { get; init; } = 12;
+
+    /// <summary>The share of the way to the reach's point the follow camera's pivot is set ahead of the character (trek's 0): the follow point.</summary>
+    public float FollowReachPivot { get; init; } = 0.4f;
+
+    /// <summary>How long the pivot takes to close on its place, seconds (trek's 0.3): it trailed a walking character by most of a unit.</summary>
+    public float FollowPivotTime { get; init; } = 0.2f;
+
+    /// <summary>How long the way the character goes is eased over for the yaw's goal, seconds (trek's 0.22): a body sliding along another as the stick turns swung trek's goal 50° and back with the facing steady.</summary>
+    public float FollowWayEase { get; init; } = 0.5f;
+
+    /// <summary>The speed, units a second, at which the way the yaw's goal follows is all the character's travel (trek's 0, always): slower, it leans to their facing, all facing when they get nowhere, as against a body the stick's way is the player's and the travel is noise (bandits split scripted 181 slowed from 4.6 to 0.7 against a body and swung the goal 80°).</summary>
+    public float FollowWayFull { get; init; } = 4;
+
+    /// <summary>The most the leans together turn the yaw's goal, degrees (trek's nudges' 12).</summary>
+    public float FollowNudgeBound { get; init; } = 8;
+
+    /// <summary>The pack's lean's share of its bearing off the character's travel (trek's hunter's 0.3).</summary>
+    public float FollowPackShare { get; init; } = 0.3f;
+
+    /// <summary>A walker's share, against the pack's (the user's "a tad stronger", Nov 28).</summary>
+    public float FollowWalkerShare { get; init; } = 1.25f;
+
+    /// <summary>How far a lean's target is felt, units: whole to half of it, nothing past it (trek's hunter's 15).</summary>
+    public float FollowPackReach { get; init; } = 18;
+
+    /// <summary>Either side of the character's travel an enemy may be to pick their pack, degrees.</summary>
+    public float FollowPackCone { get; init; } = 45;
+
+    /// <summary>How far from the enemy picked another may be to be in its pack, units.</summary>
+    public float FollowPackRadius { get; init; } = 8;
+
+    /// <summary>The share of the way from the pack's middle to the character the target is pulled, never past the pack's radius.</summary>
+    public float FollowPackPull { get; init; } = 0.5f;
+
+    /// <summary>How long an enemy that stopped walking is still leaned toward, seconds.</summary>
+    public float FollowWalkerHold { get; init; } = 2.5f;
+
+    /// <summary>Trek's camera tuning for the battle's follow camera: trek's own with the values above in place.</summary>
+    public TrekCameraTuning FollowTrek() => TrekCameraTuning.Default with
+    {
+        OutdoorLength = FollowLength,
+        OutdoorPitch = FollowPitch,
+        InteriorLength = FollowLength,
+        InteriorPitch = FollowPitch,
+        // The pivot is the body's centre, which the opening shot aims at: nothing rises as the camera is taken up.
+        Height = 0,
+        TurnMost = FollowTurnMost,
+        TightTurn = FollowTurnMost,
+        UrgentTurn = FollowTurnMost,
+        StandTurn = FollowTurnMost,
+        ReachPanMost = FollowReachPan,
+        ReachPivot = FollowReachPivot,
+        ReachPanWalking = true,
+        LeanHolds = true,
+        PivotTime = FollowPivotTime,
+        WayEase = FollowWayEase,
+        WayFacingFull = FollowWayFull,
+        NudgeBound = FollowNudgeBound,
+        LeanBound = FollowNudgeBound,
+        HunterReach = FollowPackReach,
+        HunterShare = FollowPackShare,
+        // Standing is still: the view doesn't come round behind the way the character faces once they stop (trek's settle).
+        StandFrom = 360,
+    };
+
     /// <summary>
     /// The most drawn ticks the driver keeps the aim's pose after the player commits before it plans, if the timeline isn't complete by
     /// then (section 10, "Beginning a sequence"): it's complete a median of 7 ticks later.
