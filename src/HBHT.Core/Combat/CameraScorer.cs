@@ -120,9 +120,8 @@ public sealed class CameraArena
 public static class CameraScorer
 {
     // The terms, by name.
-    // The terms, by name.
     public const string Pitch = "pitch", Distance = "distance", SubjectUnseen = "subject unseen", OffMiddle = "off middle", Angle = "angle",
-        WalkerUnseen = "walker unseen";
+        WalkerUnseen = "walker unseen", Bystander = "bystander";
 
     /// <summary>Terms of the pose itself, which a take counts once at their most rather than at each tick it's judged.</summary>
     public static bool OfPose(string term) => term is Pitch or Distance;
@@ -196,6 +195,16 @@ public static class CameraScorer
             {
                 var actual = MathF.Acos(Math.Clamp(Vector2.Dot(Vector2.Normalize(line), pose.LookXZ), -1, 1)) * 180 / MathF.PI;
                 terms.Add(new(Angle, MathF.Abs(actual - Wanted(b.Reach, t)) * t.TakeAngle));
+            }
+        }
+        // The user's "shots that frame irrelevant actors": at each strike, every body in frame that's neither its target nor its source.
+        if (t.TakeBystander > 0)
+        {
+            foreach (var b in at.Beats)
+            {
+                var n = at.Bodies.Count(x => x.Body != b.Target && x.Body != b.Source && arena.Framed(pose, new ShotSubject(x.At, x.Radius)));
+                if (n > 0)
+                    terms.Add(new(Bystander, n * t.TakeBystander));
             }
         }
         return new(null, terms);
