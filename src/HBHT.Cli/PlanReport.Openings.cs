@@ -7,7 +7,7 @@ using HBHT.Core.Combat;
 /// <summary>
 /// <c>camera plan</c>'s openings (docs/battle-camera-design.md, section 11): a line for each party member's turn opening, a turn straight
 /// into another's among them, with the cut or that it was kept, the enemies framed, how far the character is from the middle, and the
-/// view's turn in the second after with the character standing; and the tape's totals.
+/// view's turn in the second after with the character standing (up to the tick an aim takes the picture, if one does); and the tape's totals.
 /// </summary>
 internal static partial class PlanReport
 {
@@ -20,7 +20,7 @@ internal static partial class PlanReport
             public string Who = "";
             public bool Cut, Chained, Seen, NearestWithin, NearestFramed;
             public float Turn, OffMiddle, Yaw;
-            public float? After;
+            public float? After, AimedAt;
             public Vector3 At;
             public Combatant? Body;
         }
@@ -63,10 +63,17 @@ internal static partial class PlanReport
             }
             if (pose is { } p)
             {
+                // The ticks an aim has the picture aren't the turn's: a player opening targeting within the second is measured to the
+                // tick before the aim took it (its entry pan isn't a swing).
+                if (drawing.Director.Aim.Active && _shownWas is { } was)
+                {
+                    foreach (var o in _openings.Where(o => o.After is null && o.AimedAt is null && tl.Now > o.Tick && tl.Now <= o.Tick + 60))
+                        o.AimedAt = was.Yaw;
+                }
                 foreach (var o in _openings.Where(o => o.After is null && tl.Now == o.Tick + 60))
                 {
                     var moved = o.Body is { } b && c.BodyAt(b, tl.Now) is { } at ? Vector2.Distance(new(at.X, at.Z), new(o.At.X, o.At.Z)) : 0;
-                    o.After = moved > 0.05f ? -1 : MathF.Abs(Shot.Wrap(p.Yaw - o.Yaw)) * 180 / MathF.PI;
+                    o.After = moved > 0.05f ? -1 : MathF.Abs(Shot.Wrap((o.AimedAt ?? p.Yaw) - o.Yaw)) * 180 / MathF.PI;
                 }
             }
             if (shown && _openings.Count > 0 && _openings[^1].Tick == tl.Now)

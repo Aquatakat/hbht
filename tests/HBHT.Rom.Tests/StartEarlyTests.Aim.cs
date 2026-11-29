@@ -17,14 +17,15 @@ public sealed partial class StartEarlyTests
     {
         public string Fight = "";
         public int Tick, Ticks, Cuts, Visits, ReturnsSame, ReturnsOff, Unreached;
-        public string Who = "";
+        public string Who = "", Kind = "";
         public float Entry, FastestTurn;
         public bool? EntryFits;
         public bool Committed, CommitReached, SequenceCut;
         public CameraAimChoice? Choice;
         public List<string> Faults = [];
+        public List<(float Apart, CameraAimPose? Pose, string? Fault)> Pairs = [];
         public override string ToString() => string.Create(CultureInfo.InvariantCulture,
-            $"{Fight} {Tick}+{Ticks} {Who}: entry {Entry:F0}°, {Choice?.Poses.Count ?? 0} targets ({string.Join(", ", Choice?.Poses.Values.Select(p => $"{p.Target.Sheet.Name} {p.Round:F0}° {p.Pose.Distance:F1}u {p.Pose.Pitch * 180 / MathF.PI:F0}°{(p.OnSide ? "" : " other side")}") ?? [])}); visits {Visits}, returns same {ReturnsSame} off {ReturnsOff}; cuts {Cuts}; fastest {FastestTurn:F0}°/s; {(Committed ? $"committed {(CommitReached ? "on the pose" : "short of it")}{(SequenceCut ? ", the sequence opening on a cut" : "")}" : "backed out")}{(Faults.Count > 0 ? "; " + string.Join("; ", Faults) : "")}");
+            $"{Fight} {Tick}+{Ticks} {Kind} {Who}: entry {Entry:F0}°, {Choice?.Poses.Count ?? 0} targets ({string.Join(", ", Choice?.Poses.Values.Select(p => $"{p.Target.Sheet.Name} {p.Round:F0}° ({p.Apart:F1} apart) {p.Pose.Distance:F1}u {p.Pose.Pitch * 180 / MathF.PI:F0}°{(p.OnSide ? "" : " other side")}") ?? [])}); visits {Visits}, returns same {ReturnsSame} off {ReturnsOff}; cuts {Cuts}; fastest {FastestTurn:F0}°/s; {(Committed ? $"committed {(CommitReached ? "on the pose" : "short of it")}{(SequenceCut ? ", the sequence opening on a cut" : "")}" : "backed out")}{(Faults.Count > 0 ? "; " + string.Join("; ", Faults) : "")}");
     }
 
     private List<AimMenu> MeasureAims(string name)
@@ -53,9 +54,9 @@ public sealed partial class StartEarlyTests
                     (c.SequenceCut, committed) = (true, null);
                 if (aim.Menus.Count > seen)
                 {
-                    var (tick, who, from, choice, first) = aim.Menus[^1];
+                    var (tick, who, from, choice, first, state) = aim.Menus[^1];
                     seen = aim.Menus.Count;
-                    open = new AimMenu { Fight = name, Tick = d, Who = who.Sheet.Name, Choice = choice };
+                    open = new AimMenu { Fight = name, Tick = d, Who = who.Sheet.Name, Choice = choice, Kind = KindOf(r.Battle, state) };
                     menus.Add(open);
                     settled.Clear();
                     cursor = null;
@@ -75,7 +76,8 @@ public sealed partial class StartEarlyTests
                             if (field.Arena.Sees(p.Pose, them.Sphere, bodies) is { } b)
                                 open.Faults.Add($"{p.Target.Sheet.Name}: the target {b}");
                             var round = MathF.Abs(CameraAim.RoundOf(p.Pose, me.At, them.At));
-                            if (round < t.PlannerAimRoundLeast - 0.01f || round > t.PlannerAimRoundMost + 0.01f)
+                            var band = CameraAim.Band(new Vector2(them.At.X - me.At.X, them.At.Z - me.At.Z).Length(), t);
+                            if (round < band.Least - 0.01f || round > band.Most + 0.01f)
                                 open.Faults.Add($"{p.Target.Sheet.Name}: round {round:F0}°");
                             if (p.Pose.Distance > t.PlannerAimFarthest + 1e-3f)
                                 open.Faults.Add($"{p.Target.Sheet.Name}: {p.Pose.Distance:F1} units back");
@@ -89,7 +91,25 @@ public sealed partial class StartEarlyTests
                         }
                         // The bot commits a tick into the menu and never moves the cursor: the menu is played again on an aim of its own,
                         // from the same view, the cursor going to each target in turn and back to the first, and then backed out of.
-                        Replay(open, who, [.. choice.Poses.Keys], first, from, () => field, tick, t);
+                        Replay(open, who, state, [.. choice.Poses.Keys], first, from, () => field, tick, t);
+                        // The aims the bots don't play (a ranged attack, a throw, a spell): from the same tick and view, the one aiming at
+                        // every other body on the field, friend or foe, near or far, alone.
+                        foreach (var other in bodies.Where(x => x.Body is { } o && o != who && !o.Sheet.IsDead && !o.Freed))
+                        {
+                            var one = CameraAim.Choose(who, [other.Body], other.Body, from, tick, field);
+                            var apart = new Vector2(other.At.X - me.At.X, other.At.Z - me.At.Z).Length();
+                            if (one?.Poses.GetValueOrDefault(other.Body) is not { } q)
+                            {
+                                open.Pairs.Add((apart, null, "no pose"));
+                                continue;
+                            }
+                            var band = CameraAim.Band(apart, t);
+                            var round = MathF.Abs(CameraAim.RoundOf(q.Pose, me.At, other.At));
+                            var fault = field.Arena.Sees(q.Pose, me.Sphere, bodies) is { } x1 ? $"the one aiming {x1}"
+                                : field.Arena.Sees(q.Pose, other.Sphere, bodies) is { } x2 ? $"the target {x2}"
+                                : round < band.Least - 0.01f || round > band.Most + 0.01f ? $"round {round:F0}° outside {band.Least:F0}° to {band.Most:F0}°" : null;
+                            open.Pairs.Add((apart, q, fault));
+                        }
                     }
                 }
                 if (open is { } m && aim.Active && !aim.Returning)
@@ -121,7 +141,7 @@ public sealed partial class StartEarlyTests
 
     // A menu played on an aim of its own: the cursor to each target in turn, holding till its pose is reached, then back to the first,
     // then backed out. Each tick's turn is the pan's; the pose settled on each visit the same; back out ends on the view it opened from.
-    private static void Replay(AimMenu m, Combatant who, List<Combatant> targets, Combatant first, Shot from, Func<CameraField> field, int tick, CameraTuning t)
+    private static void Replay(AimMenu m, Combatant who, CombatState state, List<Combatant> targets, Combatant first, Shot from, Func<CameraField> field, int tick, CameraTuning t)
     {
         var aim = new BattleAim();
         var motion = new CappedMotion(from, t.Caps);
@@ -135,7 +155,7 @@ public sealed partial class StartEarlyTests
         {
             for (var i = 0; i < 400; i++)
             {
-                var shot = aim.Step(who, targets, cursor, motion, field, tick, t);
+                var shot = aim.Step(who, state, targets, cursor, motion, field, tick, t);
                 m.FastestTurn = MathF.Max(m.FastestTurn, MathF.Abs(Shot.Wrap(shot.Yaw - last.Yaw)) * 60 * 180 / MathF.PI);
                 if (Vector3.Distance(shot.Aim, last.Aim) > 1 || MathF.Abs(Shot.Wrap(shot.Yaw - last.Yaw)) > 10 * MathF.PI / 180)
                     m.Cuts++;
@@ -164,6 +184,14 @@ public sealed partial class StartEarlyTests
             m.Faults.Add("backed out short of the view it opened from");
     }
 
+    private static string KindOf(Battle battle, CombatState state) => state switch
+    {
+        CombatState.TargetSpell => "spell",
+        CombatState.TargetThrown => "throw",
+        _ when battle.Current is { } c && EnhancedCamera.IsRanged(c) => "ranged",
+        _ => "blow",
+    };
+
     private static bool Same(Shot a, Shot b) => Vector3.Distance(a.Aim, b.Aim) < 1e-3f && MathF.Abs(Shot.Wrap(a.Yaw - b.Yaw)) < 1e-3f
         && MathF.Abs(a.Pitch - b.Pitch) < 1e-3f && MathF.Abs(a.Distance - b.Distance) < 1e-2f;
 
@@ -186,9 +214,22 @@ public sealed partial class StartEarlyTests
         var withEntry = all.Where(m => m.EntryFits is not null).ToList();
         output?.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"menus {all.Count}; entry 30° to 50° at {withEntry.Count(m => m.EntryFits == true)} of {withEntry.Count} (median {withEntry.Select(m => m.Entry).Order().ElementAtOrDefault(withEntry.Count / 2):F0}°); committed {all.Count(m => m.Committed)}, short of the pose {all.Count(m => m.Committed && !m.CommitReached)}, the sequence opening on a cut {all.Count(m => m.SequenceCut)}; fastest {all.Select(m => m.FastestTurn).DefaultIfEmpty().Max():F0}°/s"));
+        foreach (var kind in all.GroupBy(m => m.Kind))
+            output?.WriteLine($"{kind.Key}: {kind.Count()} menus, {kind.Sum(m => m.Choice?.Poses.Count ?? 0)} poses");
         var poses = all.SelectMany(m => m.Choice?.Poses.Values ?? []).ToList();
         output?.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"poses {poses.Count}: outside 45° to 90° {all.Sum(m => m.Faults.Count(f => f.Contains(": round", StringComparison.Ordinal)))}, the other side {poses.Count(p => !p.OnSide)}, past 14 units {all.Sum(m => m.Faults.Count(f => f.Contains("units back", StringComparison.Ordinal)))}; pitch median {poses.Select(p => p.Pose.Pitch * 180 / MathF.PI).Order().ElementAtOrDefault(poses.Count / 2):F0}°, most {poses.Select(p => p.Pose.Pitch * 180 / MathF.PI).DefaultIfEmpty().Max():F0}°; distance median {poses.Select(p => p.Pose.Distance).Order().ElementAtOrDefault(poses.Count / 2):F1}; menus of two or more {all.Count(m => m.Choice?.Poses.Count > 1)}"));
+        // Every pair, by how far apart: the round wanted for it, both seen, how far back.
+        var pairs = all.SelectMany(m => m.Pairs).ToList();
+        foreach (var (lo, hi) in (ValueTuple<float, float>[])[(0, 4.5f), (4.5f, 8), (8, 11.5f), (11.5f, 99)])
+        {
+            var these = pairs.Where(p => p.Apart >= lo && p.Apart < hi).ToList();
+            var posed = these.Where(p => p.Pose is not null).ToList();
+            output?.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"pairs {lo:F1} to {hi:F1} apart: {these.Count}, no pose {these.Count - posed.Count}, faults {posed.Count(p => p.Fault is not null)}; round median {posed.Select(p => MathF.Abs(p.Pose!.Round)).Order().ElementAtOrDefault(posed.Count / 2):F0}°, distance median {posed.Select(p => p.Pose!.Pose.Distance).Order().ElementAtOrDefault(posed.Count / 2):F1}, past 14 units {posed.Count(p => p.Pose!.Pose.Distance > t.PlannerAimFarthest + 1e-3f)}, pitch median {posed.Select(p => p.Pose!.Pose.Pitch * 180 / MathF.PI).Order().ElementAtOrDefault(posed.Count / 2):F0}°"));
+        }
+        foreach (var p in pairs.Where(p => p.Fault is not null || p.Pose is null).Take(20))
+            output?.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  pair {p.Apart:F1} apart: {p.Fault ?? "no pose"}"));
         Assert.NotEmpty(all);
         Assert.All(all, m => Assert.True(m.Choice is not null, m.ToString()));
         // Must: attacker and target seen from every pose, and backing out ends on the view the menu opened from.

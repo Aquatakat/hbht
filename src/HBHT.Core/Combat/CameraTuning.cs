@@ -1308,6 +1308,26 @@ public sealed record CameraTuning
     /// <summary>The round liked best inside the band, degrees.</summary>
     public float PlannerAimRoundBest { get; init; } = 67;
 
+    /// <summary>
+    /// A far pair's band and best round (section 12): with attacker and target <see cref="MomentFar"/> or more apart, the band wanted is
+    /// this least to <see cref="PlannerAimFarMost"/>, best at <see cref="PlannerAimFarBest"/>, near the line with the attacker nearer the
+    /// lens; at <see cref="MomentClose"/> or less, the blow's (<see cref="PlannerAimRoundLeast"/> to <see cref="PlannerAimRoundMost"/>);
+    /// each end in proportion between. Not 0: straight down the line the attacker hides the target (note 4032 of tape 190122).
+    /// </summary>
+    public float PlannerAimFarLeast { get; init; } = 10;
+
+    /// <summary><see cref="PlannerAimFarLeast"/>'s other end.</summary>
+    public float PlannerAimFarMost { get; init; } = 35;
+
+    /// <summary>
+    /// How far a far pair's aim leans from the middle of the two toward the one aiming, a share of the way, in proportion as the band
+    /// goes: the one aiming stands nearer the lens, so the shot needn't stand as far back to hold both.
+    /// </summary>
+    public float PlannerAimFarLean { get; init; } = 0.5f;
+
+    /// <summary>A far pair's round liked best, degrees.</summary>
+    public float PlannerAimFarBest { get; init; } = 20;
+
     /// <summary>The aim's cost a degree of round from <see cref="PlannerAimRoundBest"/> inside the band.</summary>
     public float PlannerAimRound { get; init; } = 0.5f;
 

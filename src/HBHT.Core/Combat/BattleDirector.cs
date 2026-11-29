@@ -201,6 +201,34 @@ public sealed class BattleDirector
     /// </summary>
     public bool PlayerHasStick(BattleComposer composer) => _battle.WaitsOnPlayer && !_battle.Over && composer.Pending is null;
 
+    /// <summary>
+    /// The body the aim's cursor is on, where the state drawn is one the aim takes (section 12): an attack's (a blow, a ranged attack, a
+    /// potion or a healing skill on an ally), the camera's owner; a throw's free cursor (state 18), the body it sits on (set A's selection),
+    /// else the one it last sat on, so the pose holds while the cursor is between bodies; a spell's (state 10, on one body or
+    /// several, the cursor stepping through set B), the camera's owner, the caster on themselves having no pose of their own (the last
+    /// shown holds). Not an area placed (state 11), whose reticle keeps the present camera's shot.
+    /// </summary>
+    private Combatant? AimCursor(Combatant aimer)
+    {
+        switch (_scene.State)
+        {
+            case CombatState.TargetAttack:
+                return _scene.CameraOwner;
+            case CombatState.TargetSpell:
+                return _scene.CameraOwner;
+            case CombatState.TargetThrown:
+                foreach (var slot in _battle.TargetsA.SelectedSlots.Reverse())
+                {
+                    if (_battle.Slots[slot] is { } on)
+                        return on;
+                }
+                return Aim.Active && Aim.Of == aimer && Aim.For == CombatState.TargetThrown && Aim.Cursor is { } last ? last
+                    : _battle.TargetsA.Cursor is var c && c >= 0 && c < _battle.Slots.Count ? _battle.Slots[c] : null;
+            default:
+                return null;
+        }
+    }
+
     public DrawnCamera Step(BattleComposer composer, BattleFrame frame)
     {
         var t = Tuning;
@@ -304,25 +332,28 @@ public sealed class BattleDirector
         // battle (never closed, so the driver never saw the last strike, session 15282).
         // The follow camera (section 11): the player's turn open, the character moved since it opened (the opening shot is the present
         // camera's till then), no aim and no hand on the camera. Trek's camera writes the drawn camera, and the mover is kept on what it shows.
-        // The aim (section 12): a party member aiming a blow, one pose a target chosen as the menu opens, fixed till it closes; backed
+        // The aim (section 12): a party member aiming at one body (a blow, a ranged attack, a throw, a spell on one; AimCursor), one pose a target chosen as the menu opens, fixed till it closes; backed
         // out, it pans back to the pose it opened from before the follow camera or the opening takes the picture again.
         if (t.Planner != 0 && PlayerHasStick(composer) && _scene.Current is { } aimer && !_scene.Controlled(aimer) && Camera.Motion is { } aiming)
         {
-            if (_scene.State == CombatState.TargetAttack && !_scene.Facts.Ranged && _scene.CameraOwner is { } cursor)
+            if (AimCursor(aimer) is { } cursor)
             {
                 Driver.End();
                 Follow.End();
                 (_hold, _brace, _pin) = (null, null, null);
                 Camera.Holding = false;
+                var set = _scene.State == CombatState.TargetSpell ? _battle.TargetsB : _battle.TargetsA;
                 var targets = new List<Combatant>();
-                foreach (var slot in _battle.TargetsA.Order.Append(_battle.TargetsA.Cursor))
+                foreach (var slot in set.Order.Append(set.Cursor))
                 {
                     if (slot >= 0 && slot < _battle.Slots.Count && _battle.Slots[slot] is { } c && !targets.Contains(c))
                         targets.Add(c);
                 }
                 if (!targets.Contains(cursor))
                     targets.Add(cursor);
-                var aimShown = Aim.Step(aimer, targets, cursor, aiming, () => Driver.FieldFor(_battle, composer, t), composer.Timeline().Now, t);
+                // A spell's pose sees the bodies chosen as the menu opens too, its affected (section 12).
+                var affected = _scene.State == CombatState.TargetSpell ? _scene.Facts.ChosenB : null;
+                var aimShown = Aim.Step(aimer, _scene.State, targets, cursor, aiming, () => Driver.FieldFor(_battle, composer, t), composer.Timeline().Now, t, affected);
                 Camera.Aimed(aimShown, Aim.Line, [_scene.Sphere(aimer), _scene.Sphere(cursor)]);
                 var placed = Camera.Camera;
                 return new DrawnCamera(placed.Position, placed.Aim, placed.LookXZ);
