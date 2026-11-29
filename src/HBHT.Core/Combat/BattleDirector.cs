@@ -1742,7 +1742,7 @@ public sealed class BattleDirector
             else if (MathF.Abs(m.Speeds.Yaw) > ShotFinder.Rad(t.WatchTurn + 3))
                 sign = MathF.Sign(m.Speeds.Yaw);
         }
-        var orbit = t.WatchTurn * Math.Clamp(shot.Distance / t.WatchOrbitAt, t.WatchOrbitScale.Least, t.WatchOrbitScale.Most);
+        var orbit = t.WatchTurn * Math.Clamp(shot.Distance / t.WatchOrbitAt, t.WatchOrbitScaleLeast, t.WatchOrbitScaleMost);
         WatchMove Orbit(int way) => new(WatchMoveKind.Orbit, way, orbit);
         WatchMove Push(int way) => new(WatchMoveKind.Push, way, t.WatchPushRate);
         WatchMove move;
