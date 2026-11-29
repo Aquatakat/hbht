@@ -6,7 +6,7 @@ Read in this order:
 
 1. This document.
 2. [The battle camera, explained](battle-camera-explained.md), sections 1 to 10: what the present camera does and why it's hard to steer. The names used below (B, the director, the composer, the mover, a beat, a stop) are defined there.
-3. [The handoff](battle-camera-handoff.md), for its tools and its lessons on briefing agents. Its "What's left" (the restructure's steps 6 to 9) is replaced by this plan.
+3. [The handoff](battle-camera-handoff.md): where the work stands, what waits on the user, what's known wrong, and how to work on it with agents and tapes.
 
 Sections 2 and 3 are the user's. The rest is a proposal: change it where building shows it wrong, and say so here. Keep the slice table in section 14 current. When the last slice is done, fold what's true into [cameras.md](systems/cameras.md) and delete this file, the explainer and the handoff.
 
@@ -520,7 +520,7 @@ The driven camera's own are in `StartEarlyTests.Planner.cs`, over the five scrip
 
 ## 14. The plan, in slices
 
-One slice at a time. Each ends with the fast suite passing (`dotnet test --filter-not-trait "Category=Slow"`), the game and editor building, its part of this document corrected, and a commit. Slices 1 to 4 change nothing the player sees.
+One slice at a time. Each ends with the fast suite passing (`dotnet test --filter-not-trait "Category=Slow"`), the game and editor building, its part of this document corrected, and a commit.
 
 | # | Slice | Status |
 | --- | --- | --- |
@@ -536,63 +536,7 @@ One slice at a time. Each ends with the fast suite passing (`dotnet test --filte
 | 9 | Deleting the old camera | |
 | 10 | Later: the planner and the schedule; the original turns | |
 
-### Slice 1: the timeline
-
-- **Build**: `BattleComposer.Timeline()` and the types it returns (section 5); `BodyAt(body, drawnTick)` with the drawing's idle rule; the version counter, raised at every write to a `Start`.
-- **Check**: tests over the scripted fights in `StartEarlyTests`. Every result that strikes was in the timeline, with the tick it struck on and the place its target was drawn, from the tick its action was scheduled, and neither changed afterwards unless the version did. Every walk of 3 units or more was in it before its first drawn step. `BodyAt` asked ahead agrees with where the body is then drawn, to a hundredth of a unit, for every body at every strike. The version changes exactly when the contents do.
-- **Not this slice's**: any use of it.
-
-### Slice 2: moments, and a tool to read them
-
-- **Build**: arcs and moments (section 6) as pure functions in `src/HBHT.Core/Combat/`. A CLI command, `hbht camera plan <recording> [--segment n] [--from t] [--to t]`, beside `camera replay` in `src/HBHT.Cli`. It replays the tape and prints, for each sequence, the moments as they were known at the sequence's start and each time the timeline changed.
-- **First, the word**: the composer has an internal `Moment` already, something a frame plays once (a cue, a sound call, an emitter start). Rename it, so the camera's moment has the word to itself.
-- **Check**: every result falls in exactly one moment. Read the printout for tape `2026-11-28_190122` against what happened on it. Unit tests for the shapes on hand-made timelines.
-- **And slice 1's checks over a tape**: `camera plan --verify` holds the timeline against what the tape then draws, as `StartEarlyTests.Timeline.cs` does for the scripted fights (every result in a bin, `BodyAt` at each strike, rises once complete). The scripted fights compare only 8 forecasts made after an A press, and a tape has real presses.
-- **Not this slice's**: poses.
-
-### Slice 2b: a caster's own part of a spell
-
-**Done.** The caster's body leaves the action's own clock for its self-part's once that part's clock reaches its strike (`SelfStruck`, in `Idle` and `Projected`); capping the self-part's shift instead was rejected, as it would break the strikes landing together. Tested by `BattleComposerTests.ACasterThatsOneOfItsSpellsTargetsReactsAsTheStrikesLand` (the caster as the last part's target and as a middle one's); the four tapes verify with none off the forecast.
-
-Found by slice 2's `--verify` (section 5). It's the composer's and changes what's drawn, so it was built apart from the camera's slices. On the tapes the reaction now plays from its first tick as the strike lands (Alaron's Strength on tape 092559: his body on the result's tick at drawn 2553, the helped reaction through all its ticks, the buff's visual showing from 2553, ten drawn ticks after Abrecan's), and nothing more plays on the jump than on any strike. Not fixed, and not this slice's: what A's skips do to a target's reaction (section 5's bins 5 and 6).
-
-### Slice 3: the scorer and candidates
-
-- **Build**: the one sight test, the scorer (section 8), the candidate maker (section 7), the seeded generator. `camera plan` prints, for each moment taken alone, the best candidate and its cost by term, and how the pose the present camera actually had at each strike scores.
-- **Check**: unit tests on small collision worlds (`Worlds` in `HBHT.TestSupport`): a pose with the target behind a wall or a body isn't allowed; side-on beats end-on for a close pair; low beats high. On the tapes, no moment is left without an allowed candidate. Report how many there are and why if some are.
-- **Not this slice's**: transitions.
-
-### Slice 4: the chain, dry
-
-- **Build**: the shortest path (section 9). `camera plan` prints the chain for each sequence, planned only from what the timeline held at each moment, replanned as the driver would. Beside it, what the present camera did: the yaw turned between consecutive results, the largest single turn, transitions that would not fit their time, cuts.
-- **Check**: this is the proof of the idea. On tape `190122`, look at the user's notes at 2900 ("what I would have expected to see here: a gradual pan around to the left") and 3446 ("the rotations on the subsequent wolf turns attacking Abrecan are a big regression"). The chain should show one turn where the camera made several, and consecutive attacks on Abrecan as one take or as takes a few degrees apart.
-- **Stop here and show the user the comparison** before slice 5. If the chain has corners of its own, the weights or the moments are wrong, and that's cheaper to find now.
-
-### Slice 5: the chain drives watching
-
-- **Build**: the driver (section 10), switched on by `Planner=1`, for the Watching state only. B and the director keep the player's turn, aiming and the hand. The handover both ways. `CameraIntent` and the log block. The runtime's cut fix if it's needed (section 13).
-- **Check**: a new test file holding the player-visible guarantees of section 13, run over the scripted fights with `Planner=1`. The fast suite with `Planner=0` unchanged. Tape `190122` replayed under both, logs compared at each note.
-- **Then the user plays it.** Ask for a recording with `--battle-camera enhanced,Planner=1`.
-- **Not this slice's**: deleting anything.
-
-**Done**, as section 10 has it. On tape `190122` while watching, the driven camera does what the dry chain does: largest turn between strikes 57° to the present camera's 118°, whole yaw 459° to 988°, no cut of its own to 12, none of 38 strikes unseen, the dry chain's takes at the three watching notes. Two things it leaves worse than the present camera, each a later slice's: turns open on a cut more often and by more (section 10, "Ending a sequence"; slice 6), and an attack made from an aim shot behind the attacker opens on a cut (section 10, "The opening cut"; slice 8).
-
-### Slice 6: the opening shot
-
-- **Build**: the turn's opening pose chosen by the scorer (section 11), under `Planner=1`, with B's follow shot still taking over after it.
-- **Check**: on the scripted fights, the nearest enemy is in the frame at every opening where one is within 30 units and a pose exists. No opening looks at a reserve farther off than the nearest enemy. Turns that open on a cut of 60° or more: fewer than the present camera's 9 of 109 over the five fights, where slice 5 left 25 (`StartEarlyTests.Planner.cs` notes each opening's turn).
-
-### Slice 7: the follow camera
-
-- **Build first, as a spike**: step an `EnhancedTrekCamera` for a party member's turn in a scripted fight and read its trace. Settle whether trek's camera can be used whole. If not, say why here, and build the leash and the lean from its parts.
-- **Build**: the follow camera (section 11), the pack target, the two leans, the battle's numbers.
-- **Check**: the walked-turn tests in `StartEarlyTests.Walked.cs` restated for it: one continuous view, yaw rate within its limit, no reversal. Tape `190122`'s notes at 2036 ("overzealous decisions to point at the distant wolves") and 7065 ("it really wants to frame that wolf on the left even though it's irrelevant").
-- **Then the user plays it.** This is feel, and only they can judge it.
-
-### Slice 8: targeting as a menu
-
-- **Build**: section 12, for a blow first.
-- **Check**: `MeleeAimEntriesAreMeasured` restated: every entry moves 30° to 50° where a pose allows it, every target's pose is the same each time the cursor returns to it, neither attacker nor target hidden. Tape `190122`'s note at 4032 ("it occluded most of Rheda behind the rock and Rheda occluded Brenna").
+Slices 1 to 8 are built; what each built is in its section above (5 to 12, "As built"), and its measures are in the tests (`StartEarlyTests.{Timeline,Planner,Follow,Aim}.cs`) with their reasons beside the pinned counts. What's left:
 
 ### Slice 9: deleting the old camera
 
