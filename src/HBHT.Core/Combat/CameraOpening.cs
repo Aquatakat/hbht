@@ -114,7 +114,8 @@ public static class CameraOpening
         if (Vector3.Distance(shown.Aim, chosen.Pose.Aim) > t.PlannerOpenKeepAim || MathF.Abs(Shot.Wrap(shown.Yaw - chosen.Pose.Yaw)) > t.PlannerOpenKeepTurn * Deg)
             return false;
         var bodies = field.BodiesAt(tick);
-        if (bodies.FirstOrDefault(b => b.Body == who) is not { Body: not null } me || field.Arena.Sees(shown, me.Sphere, bodies) is not null)
+        if (bodies.FirstOrDefault(b => b.Body == who) is not { Body: not null } me || field.Arena.Sees(shown, me.Sphere, bodies) is not null
+            || !field.Arena.Framed(shown, me.Sphere))
             return false;
         return chosen.Nearest is not { } n || bodies.FirstOrDefault(b => b.Body == n) is not { Body: not null } e || field.Arena.Framed(shown, e.Sphere);
     }

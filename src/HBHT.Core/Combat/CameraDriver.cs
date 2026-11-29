@@ -645,7 +645,7 @@ public sealed class CameraDriver
     /// <paramref name="last"/>; chosen once a turn, on the tick it's first asked for, and kept till another's turn or a sequence of
     /// watching. Null where no candidate sees them, which leaves the present camera's own.
     /// </summary>
-    public (Shot Pose, bool Keep)? Opening(Combatant who, Vector2 heading, Shot last, BattleComposer composer, Battle battle, CameraTuning t)
+    public (Shot Pose, bool Keep)? Opening(Combatant who, Vector2 heading, Shot last, Shot now, BattleComposer composer, Battle battle, CameraTuning t)
     {
         if (_opening is { } o && o.Who == who)
             return o.Pose is { } p ? (p, o.Keep) : null;
@@ -653,8 +653,9 @@ public sealed class CameraDriver
         var field = Field(battle, composer, t);
         var tick = composer.Timeline().Now;
         var choice = CameraOpening.Choose(who, heading, last, tick, field);
-        // Kept: the pose shown is near enough the one chosen and serves, so the turn opens on it with no cut, and B holds it.
-        var keep = choice is not null && CameraOpening.Keeps(last, choice, who, tick, field);
+        // Kept: the pose shown, both as drawn now and where the mover comes to rest, is near enough the one chosen and serves, so the
+        // turn opens on it with no cut, and B holds it. Judging the rest alone kept a view drawn short of it that left the character out.
+        var keep = choice is not null && CameraOpening.Keeps(last, choice, who, tick, field) && CameraOpening.Keeps(now, choice, who, tick, field);
         _opening = (who, choice, keep ? last : choice?.Pose, keep);
         Openings.Add((tick, who, choice, keep, CameraProfile.Ms(CameraProfile.Now - at)));
         Note(choice is { } c

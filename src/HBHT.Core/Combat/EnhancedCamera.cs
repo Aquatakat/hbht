@@ -177,7 +177,7 @@ public sealed class EnhancedCamera
     /// Under <see cref="CameraTuning.Planner"/>, the turn's opening shot (docs/battle-camera-design.md, section 11): given the character
     /// and the pose shown, the pose a turn's first opening cuts to in place of its own; null keeps its own. Set by the director.
     /// </summary>
-    public Func<Combatant, Shot, (Shot Pose, bool Keep)?>? Opener { get; set; }
+    public Func<Combatant, Shot, Shot, (Shot Pose, bool Keep)?>? Opener { get; set; }
 
     /// <summary>
     /// Whether a turn of the player's opens this tick, begun or come back to from a menu or an aim: the one tick of it that may cut.
@@ -660,7 +660,7 @@ public sealed class EnhancedCamera
                 _openFresh = false;
             // Under the planner, a turn's first opening cuts to the scorer's opening shot (CameraOpening), chosen from the view shown.
             // Its turn shot (TurnShot) is already that pose; the cut is the opener's alone: none where it kept the pose shown.
-            if (opening && !Holding && Opener is { } opener && scene.Current is { } opensFor && opener(opensFor, headed) is { } chosen)
+            if (opening && !Holding && Opener is { } opener && scene.Current is { } opensFor && opener(opensFor, headed, shownAt.Current) is { } chosen)
             {
                 goal = chosen.Pose;
                 (_cutNow, openerDecides) = (!chosen.Keep, true);
@@ -1486,7 +1486,7 @@ public sealed class EnhancedCamera
         var found = TurnShotFound(current, originalShot);
         // Under the planner, the turn's opening shot is the opener's (docs/battle-camera-design.md, section 11): from the turn opening till
         // the character first moves or turns (_opening), B's own found shot is that pose, so the cut and the shot held standing are both it.
-        if (_opening is not null && Opener is { } opener && opener(current, _motion is { } shownBy ? Headed(shownBy) : found) is { } chosen)
+        if (_opening is not null && Opener is { } opener && opener(current, _motion is { } shownBy ? Headed(shownBy) : found, _motion?.Current ?? found) is { } chosen)
             found = chosen.Pose;
         _standHeld = false;
         // Standing still means a still camera: once the character has stood StandTicks, the shot as it was then is held while it holds
