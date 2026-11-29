@@ -18,7 +18,9 @@ public sealed partial class StartEarlyTests
         public float YawRate, PitchRate, YawAccel, PitchAccel, AimAccel;
         public readonly Dictionary<string, int> Unseen = [];
         public readonly List<string> Notes = [];
-        public (int Transitions, int Sight) MostWork;
+        public (long Planned, int Sight) MostWork;
+        public List<int> FirstLate = [];
+        public int Capped;
         public double Slowest;
         public int Plans, Replans, Repairs;
         public List<string> Digest = [];
@@ -27,7 +29,7 @@ public sealed partial class StartEarlyTests
             $"watching {Watching} ticks; struck {Struck}, seen {Seen}, unseen {string.Join(", ", Unseen.Select(k => $"{k.Key} {k.Value}"))}; "
             + $"longest rest {RestLongest}; cuts watching {CutsWatching}; yaw rate {YawRate:F1}°/s, pitch rate {PitchRate:F1}°/s, yaw accel {YawAccel:F0}°/s², "
             + $"pitch accel {PitchAccel:F0}°/s², aim accel {AimAccel:F1} u/s²; eye below ground {BelowGround}; openings {Openings} (cut {OpeningsCut}, kept {OpeningsKept}, glided {OpeningsOther}); "
-            + $"plans {Plans}, replans {Replans}, repairs {Repairs}; most work a tick {MostWork.Transitions} transitions, {MostWork.Sight} sight tests; slowest tick {Slowest:F1} ms");
+            + $"plans {Plans}, replans {Replans}, repairs {Repairs}; most work a tick {MostWork.Planned} work, {MostWork.Sight} sight tests; slowest tick {Slowest:F1} ms; first plans late {string.Join(" ", FirstLate.Order())}; capped {Capped}");
     }
 
     private static readonly Dictionary<string, PlannerMeasure> PlannerFights = [];
@@ -57,7 +59,7 @@ public sealed partial class StartEarlyTests
         Shot? beforeOpen = null;
         var run = play(player ?? Dwelling, r =>
         {
-            r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning with { Planner = 1 };
+            r.Battle.CombatCamera.Tuning = (r.Battle.CombatCamera.Tuning with { Planner = 1 }).Parse(Environment.GetEnvironmentVariable("HBHT_PLANNER_TUNING") ?? "");
             var director = r.Drawing.Director;
             r.Watch!.Trace = (f, composer, d, cut) =>
             {
@@ -143,8 +145,11 @@ public sealed partial class StartEarlyTests
         var dr = run.Drawing.Director.Driver;
         (m.MostWork, m.Slowest, m.Plans, m.Replans, m.Repairs) = (dr.MostWork, run.Slowest, dr.Plans, dr.Replans, dr.Repairs);
         m.Digest = run.Recorded;
+        (m.FirstLate, m.Capped) = (dr.FirstLate, dr.Capped);
         var phases = string.Join(", ", dr.Slowest.Phases.Select((x, i) => CameraProfile.Names[i] + " " + x.ToString("F1", CultureInfo.InvariantCulture)));
         m.Notes.Add($"slowest driver tick {dr.Slowest.Tick}: {dr.Slowest.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms; {phases}");
+        m.Notes.Add("planning ticks slowest: " + string.Join(", ", dr.PlanningTicks.OrderByDescending(x => x.Ms).Take(8).Select(x => $"{x.Tick} {x.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms {x.Work} pump {x.Pump.ToString("F1", CultureInfo.InvariantCulture)} check {x.Check.ToString("F1", CultureInfo.InvariantCulture)}"))
+            + $"; {dr.PlanningTicks.Count} ticks, work over 6000 {dr.PlanningTicks.Count(x => x.Work > 6000)}");
         m.Notes.AddRange(dr.Events.Select(e => "event " + e));
         return m;
 
@@ -156,6 +161,7 @@ public sealed partial class StartEarlyTests
     {
         var output = TestContext.Current.TestOutputHelper;
         var file = Environment.GetEnvironmentVariable("HBHT_PLANNER_OUT");
+        CameraChain.Planning.Calibration.Clear();
         foreach (var name in PlannerFightNames)
         {
             var m = PlannerFight(name);
@@ -163,5 +169,7 @@ public sealed partial class StartEarlyTests
             if (file is { Length: > 0 })
                 File.AppendAllLines(file, [$"{name}: {m}", .. m.Notes.Select(n => "  " + n)]);
         }
+        if (file is { Length: > 0 })
+            File.AppendAllLines(file, [.. CameraChain.Planning.Calibration.Select(x => $"calibration {x.Key}: {x.Value.Ms:F0} ms, {x.Value.Work} work")]);
     }
 }

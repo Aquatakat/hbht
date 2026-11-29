@@ -89,7 +89,7 @@ public sealed record CameraChainPlan(int Now, Shot? Start, IReadOnlyList<ChainTa
 }
 
 /// <summary>The chain (docs/battle-camera-design.md, section 9): the cheapest path through candidate takes for a sequence's moments.</summary>
-public static class CameraChain
+public static partial class CameraChain
 {
     private const float Deg = MathF.PI / 180;
 
@@ -245,11 +245,13 @@ public static class CameraChain
     /// <param name="from">Where the start pose is left from (section 10): the tick it may be left on, and the move it runs on meanwhile
     /// (a take held fixed as a replan keeps it); null, the present pose left as the plan is made, standing.</param>
     public static CameraChainPlan? Plan(IReadOnlyList<CameraMoment> moments, int now, Shot? present, CameraDice dice, CameraField field, bool thin = true,
-        ChainStart? from = null)
+        ChainStart? from = null, bool upfront = true)
     {
         var n = moments.Count;
         if (n == 0)
             return null;
+        if (thin && upfront)
+            return Begin(moments, now, present, dice, field).Finish(from);
         var t = field.Arena.Tuning;
         var tests = field.Arena.SightTests;
         var groups = new List<Group>();
@@ -406,40 +408,12 @@ public static class CameraChain
             CameraProfile.Add(CameraProfile.Thinning, tt);
         }
 
-        var takes = new List<ChainTake>();
-        var transitions = new List<CameraTransition>();
-        var terms = new Dictionary<string, float>();
-        for (var i = 0; i < path.Count; i++)
-        {
-            var (g, k) = path[i];
-            var c = g.Candidates[k];
-            var tr = i == 0 ? FromStart(g, k) : Link(path[i - 1].G.Candidates[path[i - 1].K], c);
-            // A take isn't left before it's reached: where the one before was arrived at after its Ready, it's left from then.
-            if (i > 0 && transitions[^1].Arrive > tr.Leave && path[i - 1].G.Candidates[path[i - 1].K] is { } a && transitions[^1].Arrive > a.Exit.Tick)
-            {
-                var arrived = transitions[^1].Arrive;
-                tr = Transition(a.Exit with { Tick = arrived, Pose = a.Take.Running(arrived) }, c.Entry, t, a.Take.Running, c.Take.Running, c.Take.Start);
-            }
-            transitions.Add(tr);
-            // An approach's due the transition couldn't meet gave way to the strike's.
-            var due = c.Entry.Otherwise is { } later && !tr.Cut && tr.Leave + tr.Need > g.Due ? later : g.Due;
-            takes.Add(new ChainTake(c.Take, g.First, g.Last, c.Judgement, Math.Max(g.Ready, due), due));
-            foreach (var term in c.Judgement.Terms.Concat(tr.Terms))
-                terms[term.Name] = terms.GetValueOrDefault(term.Name) + term.Cost;
-        }
-        return new CameraChainPlan(now, present, takes, transitions,
-            [.. terms.Select(x => new CameraTerm(x.Key, x.Value)).OrderByDescending(x => x.Cost)],
+        return Assemble([.. path.Select(x => (x.G, x.G.Candidates[x.K]))], now, present, from, t,
             groups.Sum(g => g.Made), groups.Sum(g => g.Candidates.Count), field.Arena.SightTests - tests, evaluated, passes);
 
         CameraTransition Link(Candidate a, Candidate b) => Transition(a.Exit, b.Entry, t, a.Take.Running, b.Take.Running, b.Take.Start);
 
-        CameraTransition FromStart(Group g, int k)
-        {
-            var c = g.Candidates[k];
-            return present is { } p
-                ? Transition(new ChainEnd(p, from?.Tick ?? now, from?.Move, g.AtNow), c.Entry, t, from?.Running, c.Take.Running)
-                : new CameraTransition(0, 0, 0, 0, c.Entry.Tick - now, false, now, []);
-        }
+        CameraTransition FromStart(Group g, int k) => StartOf(g, g.Candidates[k], now, present, from, t);
 
         float StartCost(Group g, int k)
         {
@@ -484,6 +458,41 @@ public static class CameraChain
         }
     }
 
+    private static CameraTransition Link(Candidate a, Candidate b, CameraTuning t) => Transition(a.Exit, b.Entry, t, a.Take.Running, b.Take.Running, b.Take.Start);
+
+    /// <summary>The transition from the plan's start pose into candidate <paramref name="c"/> of the first group.</summary>
+    private static CameraTransition StartOf(Group g, Candidate c, int now, Shot? present, ChainStart? from, CameraTuning t) => present is { } p
+        ? Transition(new ChainEnd(p, from?.Tick ?? now, from?.Move, g.AtNow), c.Entry, t, from?.Running, c.Take.Running)
+        : new CameraTransition(0, 0, 0, 0, c.Entry.Tick - now, false, now, []);
+
+    /// <summary>The plan from the path found: each take with the transition into it, priced again where the one before was reached late.</summary>
+    private static CameraChainPlan Assemble(List<(Group G, Candidate C)> path, int now, Shot? present, ChainStart? from, CameraTuning t,
+        int made, int kept, int sight, int evaluated, int passes)
+    {
+        var takes = new List<ChainTake>();
+        var transitions = new List<CameraTransition>();
+        var terms = new Dictionary<string, float>();
+        for (var i = 0; i < path.Count; i++)
+        {
+            var (g, c) = path[i];
+            var tr = i == 0 ? StartOf(g, c, now, present, from, t) : Link(path[i - 1].C, c, t);
+            // A take isn't left before it's reached: where the one before was arrived at after its Ready, it's left from then.
+            if (i > 0 && transitions[^1].Arrive > tr.Leave && path[i - 1].C is { } a && transitions[^1].Arrive > a.Exit.Tick)
+            {
+                var arrived = transitions[^1].Arrive;
+                tr = Transition(a.Exit with { Tick = arrived, Pose = a.Take.Running(arrived) }, c.Entry, t, a.Take.Running, c.Take.Running, c.Take.Start);
+            }
+            transitions.Add(tr);
+            // An approach's due the transition couldn't meet gave way to the strike's.
+            var due = c.Entry.Otherwise is { } later && !tr.Cut && tr.Leave + tr.Need > g.Due ? later : g.Due;
+            takes.Add(new ChainTake(c.Take, g.First, g.Last, c.Judgement, Math.Max(g.Ready, due), due));
+            foreach (var term in c.Judgement.Terms.Concat(tr.Terms))
+                terms[term.Name] = terms.GetValueOrDefault(term.Name) + term.Cost;
+        }
+        return new CameraChainPlan(now, present, takes, transitions,
+            [.. terms.Select(x => new CameraTerm(x.Key, x.Value)).OrderByDescending(x => x.Cost)], made, kept, sight, evaluated, passes);
+    }
+
     /// <summary>
     /// A group of moments <paramref name="first"/> to <paramref name="last"/> as one take: its span (slice 3's for a moment alone, from
     /// the later of its first's start and now to its last's end, at least <see cref="CameraTuning.TakeLeast"/>), the tick it may be left
@@ -493,6 +502,18 @@ public static class CameraChain
     /// candidates through the cheap tests, the eye and pitch at those two ticks too, thinned.
     /// </summary>
     private static Group Make(IReadOnlyList<CameraMoment> moments, int first, int last, int now, Shot? present, CameraDice dice, CameraField field, bool thin)
+    {
+        var into = new List<Group>();
+        foreach (var _ in Making(moments, first, last, now, present, dice, field, thin, into))
+        {
+        }
+        return into[0];
+    }
+
+    /// <summary><see cref="Make"/> a take at a time, yielding the work of each (<see cref="CameraTuning.PlannerCheapWork"/>); the group
+    /// lands in <paramref name="into"/> at the end. <paramref name="stop"/> true, no more takes are judged (a plan's work at its most).</summary>
+    private static IEnumerable<int> Making(IReadOnlyList<CameraMoment> moments, int first, int last, int now, Shot? present, CameraDice dice,
+        CameraField field, bool thin, List<Group> into, Func<bool>? stop = null)
     {
         var t = field.Arena.Tuning;
         var ms = moments.Skip(first).Take(last - first + 1).ToList();
@@ -534,6 +555,9 @@ public static class CameraChain
         var none = new CameraInstant(0, [], [], []);
         foreach (var take in takes)
         {
+            if (stop?.Invoke() == true)
+                break;
+            yield return t.PlannerCheapWork;
             var j = CameraTakes.Judge(take, m, g.Instants, field, sight: false);
             if (!j.Allowed)
                 continue;
@@ -553,7 +577,7 @@ public static class CameraChain
         CameraProfile.Add(CameraProfile.Cheap, t0);
         g.All = all;
         g.Candidates = thin ? Thin(all, present, t) : all;
-        return g;
+        into.Add(g);
 
         List<HeldBody> HeldAt(int tick)
         {

@@ -1053,10 +1053,35 @@ public sealed record CameraTuning
     public int PlannerWait { get; init; } = 12;
 
     /// <summary>
-    /// The most transitions one plan of the driver's may price (section 10, "A work budget"), counted in work so a replay is the same on
-    /// any machine: past it the path is found on the moments planned so far and the rest go on the next plan. 0: no limit.
+    /// The work the driver spends planning in one drawn tick (section 10, "A work budget"; <see cref="CameraChain.Planning"/>), counted so a
+    /// replay plans the same on any machine: a unit is about a microsecond in a Debug build, so this is about 4.5 ms. 0: no limit, every
+    /// plan made in the tick it's begun.
     /// </summary>
-    public int PlannerBudget { get; init; }
+    public int PlannerBudget { get; init; } = 4500;
+
+    /// <summary>The most work one plan may spend, past which it finds the path among the candidates it has judged so far. 0: no limit.</summary>
+    public int PlannerMostWork { get; init; } = 600_000;
+
+    /// <summary>The work counted a candidate judged cheaply (about 25 µs in Debug, the making of it with it).</summary>
+    public int PlannerCheapWork { get; init; } = 25;
+
+    /// <summary>The work counted a sight test (about 14 µs in Debug).</summary>
+    public int PlannerSightWork { get; init; } = 14;
+
+    /// <summary>The work counted a transition priced (about 1 µs in Debug).</summary>
+    public int PlannerPriceWork { get; init; } = 1;
+
+    /// <summary>The work counted a pair of candidates the path's search looks at.</summary>
+    public int PlannerStepWork { get; init; } = 1;
+
+    /// <summary>How many moments a sequence's first plan covers, the rest planned as it rides them (a first plan due in few ticks). 0: <see cref="PlannerHorizon"/>.</summary>
+    public int PlannerFirstHorizon { get; init; } = 1;
+
+    /// <summary>
+    /// How many times a found path that leaves a strike unseen from the pose the chain has as it falls (a blend, or a take reached late)
+    /// is priced out and found again (<see cref="CameraChain.Planning.Finish"/>).
+    /// </summary>
+    public int PlannerPathRepairs { get; init; } = 8;
 
     /// <summary>
     /// How many moments past the takes held fixed the driver plans at once (section 10, "A work budget"), the rest planned as the takes
