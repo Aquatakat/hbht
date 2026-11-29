@@ -420,7 +420,7 @@ One slice at a time. Each ends with the fast suite passing (`dotnet test --filte
 | --- | --- | --- |
 | 1 | The timeline | Done: `BattleComposer.Timeline.cs`, checked by `StartEarlyTests.Timeline.cs` |
 | 2 | Moments, and `hbht camera plan` | Done: `CameraMoment.cs`, `TimelineCheck.cs`, `PlanReport.cs` |
-| 2b | The composer draws a caster's own part of a spell cast at several (section 5) | |
+| 2b | The composer draws a caster's own part of a spell cast at several (section 5) | Done: `BattleComposer.SelfStruck` |
 | 3 | The scorer and candidates | Done: `CameraScorer.cs`, `CameraTake.cs`, `camera plan --score` |
 | 4 | The chain, dry | |
 | 5 | The chain drives watching | |
@@ -448,11 +448,7 @@ One slice at a time. Each ends with the fast suite passing (`dotnet test --filte
 
 **Done.** The caster's body leaves the action's own clock for its self-part's once that part's clock reaches its strike (`SelfStruck`, in `Idle` and `Projected`); capping the self-part's shift instead was rejected, as it would break the strikes landing together. Tested by `BattleComposerTests.ACasterThatsOneOfItsSpellsTargetsReactsAsTheStrikesLand` (the caster as the last part's target and as a middle one's); the four tapes verify with none off the forecast.
 
-Found by slice 2's `--verify` (section 5). It's the composer's and changes what's drawn, so it's apart from the camera's slices and can be built beside them.
-
-- **Build**: when a spell is cast at several targets and the caster is one of them, the caster's reaction to its own part is drawn whole, with the part's visual, as that part's strike lands. Settle how from `Decide` (the parts' shifts), the action's own clock (`DrawnAction.At`, `Offset`) and `Idle`; whatever is chosen, a body's drawn tick still never goes back.
-- **Check**: a ROM-free composer test with a caster who buffs another and itself, which fails today: the caster's body is drawn from the result's tick on the drawn tick the timeline gives as its `Strike`, and plays the reaction through. `camera plan --verify` reports no failure on the four tapes. The scripted fights' churn sums don't move, since none of them has such a cast.
-- **Not this slice's**: what A's skips do to a target's reaction (section 5's bins 5 and 6).
+Found by slice 2's `--verify` (section 5). It's the composer's and changes what's drawn, so it was built apart from the camera's slices. On the tapes the reaction now plays from its first tick as the strike lands (Alaron's Strength on tape 092559: his body on the result's tick at drawn 2553, the helped reaction through all its ticks, the buff's visual showing from 2553, ten drawn ticks after Abrecan's), and nothing more plays on the jump than on any strike. Not fixed, and not this slice's: what A's skips do to a target's reaction (section 5's bins 5 and 6).
 
 ### Slice 3: the scorer and candidates
 
