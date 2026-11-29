@@ -84,6 +84,8 @@ public sealed class CameraDriver
     public Shot Step(BattleComposer composer, Battle battle, CappedMotion motion, CameraTuning t, out bool cut)
     {
         cut = false;
+        CameraProfile.Reset();
+        var tick0 = CameraProfile.Now;
         var tl = composer.Timeline();
         var now = tl.Now;
         var field = Field(battle, composer, t);
@@ -117,11 +119,14 @@ public sealed class CameraDriver
             motion.Step(rest);
             Line = $"driver: keeping the aim's pose, {now - _begin} ticks into the sequence, the timeline {(tl.Complete ? "complete" : "not complete")}";
             Spent(field, tests, priced);
+            Profiled(now, tick0);
             return rest;
         }
 
         // Check the next strike: where the mover will be as it strikes, along the chain, sees the target, or it's repaired.
+        var tc = CameraProfile.Now;
         priced += Check(tl, composer, motion, field, t, now, ref cut);
+        CameraProfile.Add(CameraProfile.Check, tc);
 
         var plan = Plan!;
         var goal = plan.At(now) ?? motion.Current;
@@ -140,7 +145,18 @@ public sealed class CameraDriver
         Line = Where.Take < 0 ? "driver: leaving the start pose" : string.Create(CultureInfo.InvariantCulture,
             $"driver: {(Where.Travelling ? "travelling into" : "in")} take {Where.Take + 1} of {plan.Takes.Count}, {plan.Takes[Where.Take].Take.Move}, moments {plan.Takes[Where.Take].First + 1}–{plan.Takes[Where.Take].Last + 1}, cost {plan.Takes[Where.Take].Judgement.Cost:F0}");
         Spent(field, tests, priced);
+        Profiled(now, tick0);
         return goal;
+    }
+
+    /// <summary>The slowest tick's wall time and its phases (<see cref="CameraProfile"/>), for measuring only.</summary>
+    public (int Tick, double Ms, double[] Phases) Slowest { get; private set; } = (0, 0, []);
+
+    private void Profiled(int now, long since)
+    {
+        var ms = CameraProfile.Ms(CameraProfile.Now - since);
+        if (ms > Slowest.Ms)
+            Slowest = (now, ms, [.. CameraProfile.Ticks.Select(CameraProfile.Ms)]);
     }
 
     private void Spent(CameraField field, int tests, int priced)
@@ -258,13 +274,33 @@ public sealed class CameraDriver
         return priced;
     }
 
+    /// <summary>
+    /// Whether the mover, stepped along the plan, would leave <paramref name="r"/>'s target unseen. The mover follows the plan exactly as
+    /// the prediction steps it, so the answer is kept while the plan and the mover's last cut are the same (it changed only if a plan or a
+    /// cut did): one prediction a strike a plan, not one a tick.
+    /// </summary>
     private CameraRefusal? Unseen(ScheduledResult r, CappedMotion motion, CameraField field, int now)
     {
         if (Plan is not { } plan || (r.TargetAt ?? field.Place(r.Target, r.Strike)) is not { } at)
             return null;
+        if (!ReferenceEquals(_seenPlan, plan) || _seenCuts != Cuts)
+        {
+            _seen.Clear();
+            (_seenPlan, _seenCuts) = (plan, Cuts);
+        }
+        if (_seen.TryGetValue((r.Beat, r.Strike), out var known))
+            return known;
         var pose = Predict(motion, plan, now, r.Strike);
-        return field.Arena.Sees(pose, new ShotSubject(at, r.Target.Body.ScaledRadius), field.BodiesAt(r.Strike));
+        Predicted += r.Strike - now;
+        return _seen[(r.Beat, r.Strike)] = field.Arena.Sees(pose, new ShotSubject(at, r.Target.Body.ScaledRadius), field.BodiesAt(r.Strike));
     }
+
+    private readonly Dictionary<(Beat, int), CameraRefusal?> _seen = [];
+    private CameraChainPlan? _seenPlan;
+    private int _seenCuts;
+
+    /// <summary>Mover steps predicted, in all.</summary>
+    public long Predicted { get; private set; }
 
     /// <summary>
     /// Plans (section 10, "Replanning"): with <paramref name="keep"/>, the takes shown and travelled to stay, unless a strike in them would
@@ -274,9 +310,12 @@ public sealed class CameraDriver
     private int Make(BattleTimeline tl, BattleComposer composer, CappedMotion motion, CameraField field, CameraTuning t, bool keep, string why)
     {
         var now = tl.Now;
+        var began = CameraProfile.Now;
         (_version, _complete) = (tl.Version, tl.Complete);
         Plans++;
+        var tm = CameraProfile.Now;
         var moments = CameraMoments.Of(tl, composer.BodyAt, t, _battle!.Combatants);
+        CameraProfile.Add(CameraProfile.Moments, tm);
         var dice = CameraDice.For(_seed, tl.Actions.Count > 0 ? tl.Actions[0].Index : 0).Fork(Plans);
         var k = keep && Plan is { } old ? Index(old, now) + 1 : 0;
         IReadOnlyList<CameraMoment> rest = moments;
@@ -327,7 +366,7 @@ public sealed class CameraDriver
         }
         Plan = plan;
         Events.Add(string.Create(CultureInfo.InvariantCulture,
-            $"{now}: {why}; {(k > 0 ? $"{k} takes kept, " : dropped is not null ? $"none kept ({dropped}), " : "")}{rest.Count} moments planned, {plan?.Takes.Count ?? 0} takes, cost {plan?.Cost ?? 0:F0}, {plan?.TransitionsEvaluated ?? 0} transitions priced, {field.Arena.SightTests - tests} sight tests, {plan?.Made ?? 0} made, {plan?.Kept ?? 0} kept, {plan?.Passes ?? 0} passes"));
+            $"{now}: {why}; {(k > 0 ? $"{k} takes kept, " : dropped is not null ? $"none kept ({dropped}), " : "")}{rest.Count} moments planned, {plan?.Takes.Count ?? 0} takes, cost {plan?.Cost ?? 0:F0}, {plan?.TransitionsEvaluated ?? 0} transitions priced, {field.Arena.SightTests - tests} sight tests, {plan?.Made ?? 0} made, {plan?.Kept ?? 0} kept, {plan?.Passes ?? 0} passes, {CameraProfile.Ms(CameraProfile.Now - began):F1} ms"));
         return plan?.TransitionsEvaluated ?? 0;
     }
 

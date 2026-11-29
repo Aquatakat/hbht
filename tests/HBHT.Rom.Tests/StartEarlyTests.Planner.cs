@@ -143,6 +143,8 @@ public sealed partial class StartEarlyTests
         var dr = run.Drawing.Director.Driver;
         (m.MostWork, m.Slowest, m.Plans, m.Replans, m.Repairs) = (dr.MostWork, run.Slowest, dr.Plans, dr.Replans, dr.Repairs);
         m.Digest = run.Recorded;
+        var phases = string.Join(", ", dr.Slowest.Phases.Select((x, i) => CameraProfile.Names[i] + " " + x.ToString("F1", CultureInfo.InvariantCulture)));
+        m.Notes.Add($"slowest driver tick {dr.Slowest.Tick}: {dr.Slowest.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms; {phases}");
         m.Notes.AddRange(dr.Events.Select(e => "event " + e));
         return m;
 

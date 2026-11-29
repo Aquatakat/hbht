@@ -218,6 +218,9 @@ public static class CameraChain
         public bool Dead { get; set; }
         public ChainEnd Entry { get; } = entry;
         public ChainEnd Exit { get; } = exit;
+
+        /// <summary>Its place in its group's candidates sorted by cheap cost, and its thinning bins: reached at, left at, by pitch.</summary>
+        public int Seq, Entering, Leaving, Pitch;
     }
 
     private sealed class Group
@@ -268,20 +271,27 @@ public static class CameraChain
         var best = groups.ToDictionary(g => g, g => new float[g.Candidates.Count]);
         var back = groups.ToDictionary(g => g, g => new (Group? G, int K)[g.Candidates.Count]);
         var passes = 0;
+        // Each group's candidates in order of their best so far, so a candidate's search over the group before can stop at the first whose
+        // best alone is past the least found: a transition never costs less than nothing. Ties go as a plain scan would have them, to the
+        // first group before and the first candidate in it.
+        var order = groups.ToDictionary(g => g, g => Array.Empty<int>());
+        var redo = 0;
         List<(Group G, int K)> path;
         while (true)
         {
             passes++;
-            for (var j = 0; j < n; j++)
+            var tp = CameraProfile.Now;
+            for (var j = redo; j < n; j++)
             {
                 foreach (var g in byEnd[j])
                 {
+                    var bg = best[g];
                     for (var k = 0; k < g.Candidates.Count; k++)
                     {
                         var c = g.Candidates[k];
                         if (c.Dead)
                         {
-                            best[g][k] = float.PositiveInfinity;
+                            bg[k] = float.PositiveInfinity;
                             continue;
                         }
                         var (v, via) = (float.PositiveInfinity, ((Group?)null, -1));
@@ -289,22 +299,46 @@ public static class CameraChain
                             v = StartCost(g, k);
                         else
                         {
-                            foreach (var p in byEnd[g.First - 1])
+                            var before = byEnd[g.First - 1];
+                            var (vp, vk) = (int.MaxValue, int.MaxValue);
+                            for (var pi = 0; pi < before.Count; pi++)
                             {
+                                var p = before[pi];
                                 var bp = best[p];
-                                for (var kp = 0; kp < bp.Length; kp++)
+                                var row = Row(p, g);
+                                var width = g.Candidates.Count;
+                                foreach (var kp in order[p])
                                 {
-                                    if (float.IsPositiveInfinity(bp[kp]))
-                                        continue;
-                                    var s = bp[kp] + PairCost(p, kp, g, k);
-                                    if (s < v)
-                                        (v, via) = (s, (p, kp));
+                                    var b = bp[kp];
+                                    if (b > v || float.IsPositiveInfinity(b))
+                                        break;
+                                    var at = kp * width + k;
+                                    var cost = row[at];
+                                    if (float.IsNaN(cost))
+                                        row[at] = cost = Price(p.Candidates[kp], g.Candidates[k]);
+                                    var sum = b + cost;
+                                    if (sum < v || sum == v && (pi < vp || pi == vp && kp < vk))
+                                        (v, via, vp, vk) = (sum, (p, kp), pi, kp);
                                 }
                             }
                         }
-                        best[g][k] = v + c.Cost;
+                        bg[k] = v + c.Cost;
                         back[g][k] = via;
                     }
+                    var o = new int[bg.Length];
+                    for (var i = 0; i < o.Length; i++)
+                        o[i] = i;
+                    Array.Sort((float[])bg.Clone(), o);
+                    // Array.Sort isn't stable: equal bests back in index order.
+                    for (var a = 0; a < o.Length;)
+                    {
+                        var e = a + 1;
+                        while (e < o.Length && bg[o[e]] == bg[o[a]])
+                            e++;
+                        Array.Sort(o, a, e - a);
+                        a = e;
+                    }
+                    order[g] = o;
                 }
             }
             (Group G, int K)? end = null;
@@ -327,6 +361,8 @@ public static class CameraChain
                 at = b.G is null ? null : (b.G, b.K);
             }
             path.Reverse();
+            CameraProfile.Add(CameraProfile.Path, tp);
+            var ts = CameraProfile.Now;
             var changed = new HashSet<Group>();
             foreach (var (g, k) in path)
             {
@@ -345,8 +381,12 @@ public static class CameraChain
                     changed.Add(g);
                 (c.Judgement, c.Cost) = (j, j.Cost);
             }
+            CameraProfile.Add(CameraProfile.Sight, ts);
             if (changed.Count == 0)
                 break;
+            // Only the groups from the first that changed on are found again: a group's bests hang on the groups before it alone.
+            redo = changed.Min(g => g.Last);
+            var tt = CameraProfile.Now;
             // Thinning is lazy too: a group whose candidate rose or was refused is thinned again on the costs now, so the next in its
             // bins takes its place, and its transitions are priced afresh.
             foreach (var g in changed)
@@ -363,6 +403,7 @@ public static class CameraChain
                 foreach (var key in pairs.Keys.Where(x => x.Item1 == gi || x.Item2 == gi).ToList())
                     pairs.Remove(key);
             }
+            CameraProfile.Add(CameraProfile.Thinning, tt);
         }
 
         var takes = new List<ChainTake>();
@@ -418,23 +459,28 @@ public static class CameraChain
             return row[k];
         }
 
-        float PairCost(Group a, int ka, Group b, int kb)
+        float[] Row(Group a, Group b)
         {
             var key = (index[a], index[b]);
             if (!pairs.TryGetValue(key, out var row))
-                pairs[key] = row = Enumerable.Repeat(float.NaN, a.Candidates.Count * b.Candidates.Count).ToArray();
-            var at = ka * b.Candidates.Count + kb;
-            if (float.IsNaN(row[at]))
             {
-                var key2 = (a.Candidates[ka], b.Candidates[kb]);
-                if (!priced.TryGetValue(key2, out var cost))
-                {
-                    evaluated++;
-                    priced[key2] = cost = Link(key2.Item1, key2.Item2).Cost;
-                }
-                row[at] = cost;
+                pairs[key] = row = new float[a.Candidates.Count * b.Candidates.Count];
+                Array.Fill(row, float.NaN);
             }
-            return row[at];
+            return row;
+        }
+
+        float Price(Candidate a, Candidate b)
+        {
+            var key2 = (a, b);
+            if (!priced.TryGetValue(key2, out var cost))
+            {
+                evaluated++;
+                var tq = CameraProfile.Now;
+                priced[key2] = cost = Link(a, b).Cost;
+                CameraProfile.Add(CameraProfile.Pricing, tq);
+            }
+            return cost;
         }
     }
 
@@ -478,8 +524,11 @@ public static class CameraChain
         g.AtNow = HeldAt(now);
         var atDue = HeldAt(due);
         var atReady = HeldAt(ready);
+        var t0 = CameraProfile.Now;
         var bases = CameraTakes.BasePoses(m, start, present, null, dice, field, whole: ms.Count > 1);
         var takes = CameraTakes.Moves(bases, m, start, end, field);
+        CameraProfile.Add(CameraProfile.Candidates, t0);
+        t0 = CameraProfile.Now;
         g.Made = takes.Count;
         var all = new List<Candidate>();
         var none = new CameraInstant(0, [], [], []);
@@ -495,6 +544,13 @@ public static class CameraChain
             all.Add(new Candidate(take, j, new ChainEnd(entry, due, take.Move, atDue, ms[0].Lull, otherwise), new ChainEnd(exit, ready, take.Move, atReady)));
         }
         all.Sort((x, y) => x.Cost.CompareTo(y.Cost));
+        for (var i = 0; i < all.Count; i++)
+        {
+            var c = all[i];
+            (c.Seq, c.Pitch) = (i, (int)MathF.Round(c.Take.From.Pitch / Deg));
+            (c.Entering, c.Leaving) = (Bin(c.Entry.Pose.Yaw, t), Bin(c.Exit.Pose.Yaw, t));
+        }
+        CameraProfile.Add(CameraProfile.Cheap, t0);
         g.All = all;
         g.Candidates = thin ? Thin(all, present, t) : all;
         return g;
@@ -519,31 +575,37 @@ public static class CameraChain
     /// </summary>
     private static List<Candidate> Thin(List<Candidate> all, Shot? present, CameraTuning t)
     {
-        var live = all.Where(c => !c.Dead).OrderBy(c => c.Cost).ToList();
+        var live = new List<Candidate>(all.Count);
+        foreach (var c in all)
+        {
+            if (!c.Dead)
+                live.Add(c);
+        }
+        live.Sort((x, y) => x.Cost != y.Cost ? x.Cost.CompareTo(y.Cost) : x.Seq.CompareTo(y.Seq));
         var keep = new List<Candidate>();
-        var bins = new Dictionary<(int, int, int), int>();
+        var bins = new Dictionary<long, int>();
         for (var i = 0; i < live.Count; i++)
         {
             var c = live[i];
             var yes = i < t.ChainKeepBest;
             if (present is { } p && c.Take.From.Yaw == p.Yaw && c.Take.From.Pitch == p.Pitch)
                 yes = true;
-            var pitch = (int)MathF.Round(c.Take.From.Pitch / Deg);
-            yes |= Room((0, Bin(c.Entry.Pose.Yaw), pitch));
-            yes |= Room((1, Bin(c.Exit.Pose.Yaw), pitch));
+            yes |= Room(Key(0, c.Entering, c.Pitch));
+            yes |= Room(Key(1, c.Leaving, c.Pitch));
             if (yes)
                 keep.Add(c);
         }
         return keep;
 
-        bool Room((int, int, int) key)
+        static long Key(int side, int bin, int pitch) => ((long)side << 62) | ((long)(uint)bin << 32) | (uint)pitch;
+
+        bool Room(long key)
         {
             var had = bins.GetValueOrDefault(key);
             bins[key] = had + 1;
             return had < t.ChainBinKeep;
         }
-
-        int Bin(float yaw) => (int)MathF.Floor((Shot.Wrap(yaw) / Deg + 180) / MathF.Max(1, t.ChainBin));
-
     }
+
+    private static int Bin(float yaw, CameraTuning t) => (int)MathF.Floor((Shot.Wrap(yaw) / Deg + 180) / MathF.Max(1, t.ChainBin));
 }
