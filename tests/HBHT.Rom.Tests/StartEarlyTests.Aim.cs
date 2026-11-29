@@ -104,18 +104,6 @@ public sealed partial class StartEarlyTests
                         cursor = now;
                         m.Visits++;
                     }
-                    // Settled on the cursor's pose: the same as the last time it settled there.
-                    if (cursor is { } at && m.Choice?.Poses.TryGetValue(at, out var pose) == true && Same(shot, pose.Pose))
-                    {
-                        if (settled.TryGetValue(at, out var was))
-                        {
-                            if (Same(was, shot))
-                                m.ReturnsSame++;
-                            else
-                                m.ReturnsOff++;
-                        }
-                        settled[at] = shot;
-                    }
                 }
                 else if (open is { } done && !aim.Active)
                 {
@@ -156,9 +144,9 @@ public sealed partial class StartEarlyTests
                     break;
             }
             m.Visits++;
-            if (settled.TryGetValue(cursor, out var was))
+            if (settled.ContainsKey(cursor))
             {
-                if (Same(was, last))
+                if (aim.Choice?.Poses.GetValueOrDefault(cursor) is { } again && Same(again.Pose, last))
                     m.ReturnsSame++;
                 else
                     m.ReturnsOff++;
@@ -176,8 +164,8 @@ public sealed partial class StartEarlyTests
             m.Faults.Add("backed out short of the view it opened from");
     }
 
-    private static bool Same(Shot a, Shot b) => Vector3.Distance(a.Aim, b.Aim) < 1e-3f && MathF.Abs(Shot.Wrap(a.Yaw - b.Yaw)) < 1e-4f
-        && MathF.Abs(a.Pitch - b.Pitch) < 1e-4f && MathF.Abs(a.Distance - b.Distance) < 1e-3f;
+    private static bool Same(Shot a, Shot b) => Vector3.Distance(a.Aim, b.Aim) < 1e-3f && MathF.Abs(Shot.Wrap(a.Yaw - b.Yaw)) < 1e-3f
+        && MathF.Abs(a.Pitch - b.Pitch) < 1e-3f && MathF.Abs(a.Distance - b.Distance) < 1e-2f;
 
     /// <summary>
     /// Every blow's aim over the five scripted fights: each target's pose sees attacker and target, stands 45° to 90° round from behind

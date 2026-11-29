@@ -335,6 +335,9 @@ public sealed class BattleDirector
                 return new DrawnCamera(placed.Position, placed.Aim, placed.LookXZ);
             }
         }
+        // Committed mid-pan: the pan isn't broken off (rules 9 and 10). The sequence rides it to the aim's pose chosen and plans from there.
+        if (t.Planner != 0 && Aim.Active && !Aim.Returning && !PlayerHasStick(composer))
+            Driver.Offer(Aim.Lead());
         Aim.End();
 
         if (t.Planner != 0 && PlayerHasStick(composer) && _scene.State == CombatState.Turn && _scene.Current is { } mine && !_scene.Controlled(mine)

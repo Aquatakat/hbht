@@ -14,6 +14,8 @@ public sealed partial class StartEarlyTests
     /// <summary>What the driven camera is measured by over one battle.</summary>
     private sealed partial class PlannerMeasure
     {
+        public string LeadNote = "";
+        public int Rode;
         public int Watching, Struck, Seen, RestLongest, CutsWatching, PresentCutsWatching, BelowGround, Openings, OpeningsCut, OpeningsKept, OpeningsOther;
         public float YawRate, PitchRate, YawAccel, PitchAccel, AimAccel;
         public readonly Dictionary<string, int> Unseen = [];
@@ -133,6 +135,7 @@ public sealed partial class StartEarlyTests
         // The last tick the driver arrived into a take from travelling to it, for reversals on arrival.
         var arrived = int.MinValue / 2;
         var travelling = false;
+        var rodeWas = false;
         // HBHT_PLANNER_PROBE=name:tick,tick… notes the pose, the plan's start and the coming results at those drawn ticks.
         var probe = (Environment.GetEnvironmentVariable("HBHT_PLANNER_PROBE") ?? "").Split(';').Where(p => p.StartsWith(name + ":", StringComparison.Ordinal))
             .SelectMany(p => p[(name.Length + 1)..].Split(',')).Select(int.Parse).ToHashSet();
@@ -259,6 +262,9 @@ public sealed partial class StartEarlyTests
                         m.CutsWatching++;
                         m.Notes.Add($"cut while watching at {d}: {director.Driver.CutNotes.LastOrDefault()}");
                     }
+                    // Riding the aim's pan, committed mid-way (section 12), is the pan's rate, not the watch's.
+                    if (director.Driver.Riding)
+                        m.Rode++;
                     if (last is { } p && wasDriving && !cut)
                     {
                         var still = MathF.Abs(Shot.Wrap(shot.Yaw - p.Yaw)) < 1e-4f && MathF.Abs(shot.Pitch - p.Pitch) < 1e-4f
@@ -268,9 +274,13 @@ public sealed partial class StartEarlyTests
                         var ys = Shot.Wrap(shot.Yaw - p.Yaw) * 60 / (MathF.PI / 180);
                         var ps = (shot.Pitch - p.Pitch) * 60 / (MathF.PI / 180);
                         var aims = (shot.Aim - p.Aim) * 60;
-                        m.YawRate = MathF.Max(m.YawRate, MathF.Abs(ys));
-                        m.PitchRate = MathF.Max(m.PitchRate, MathF.Abs(ps));
-                        if (speed is { } s)
+                        var capped = !director.Driver.Riding && !rodeWas;
+                        if (capped)
+                        {
+                            m.YawRate = MathF.Max(m.YawRate, MathF.Abs(ys));
+                            m.PitchRate = MathF.Max(m.PitchRate, MathF.Abs(ps));
+                        }
+                        if (speed is { } s && capped)
                         {
                             m.YawAccel = MathF.Max(m.YawAccel, MathF.Abs(ys - s.Yaw) * 60);
                             m.PitchAccel = MathF.Max(m.PitchAccel, MathF.Abs(ps - s.Pitch) * 60);
@@ -339,6 +349,7 @@ public sealed partial class StartEarlyTests
                     strikeYaw = null;
                 }
                 wasDriving = driving;
+                rodeWas = director.Driver.Riding;
                 last = shot;
                 // Every result as it strikes, by the one sight test: seen, or why not, and whose camera had it.
                 arena ??= new CameraArena(r.Battle.World, CameraScene.FieldOf(r.Battle), director.Tuning);
@@ -371,6 +382,7 @@ public sealed partial class StartEarlyTests
             };
         });
         var dr = run.Drawing.Director.Driver;
+        m.LeadNote = $"lead-ins {dr.LeadIns.Count}, ending after the first strike {dr.LeadIns.Count(x => x.Strike is { } s && s <= x.End)}, longest {dr.LeadIns.Select(x => x.End - x.Tick + 1).DefaultIfEmpty().Max()} ticks";
         (m.MostWork, m.Slowest, m.Plans, m.Replans, m.Repairs) = (dr.MostWork, run.Slowest, dr.Plans, dr.Replans, dr.Repairs);
         m.Digest = run.Recorded;
         (m.CutNotes, m.Tuning) = (dr.CutNotes, run.Drawing.Director.Tuning);
@@ -467,7 +479,13 @@ public sealed partial class StartEarlyTests
             // fall is B's aim no longer running. With the aim's pose reached before the commit, as for a player who waits for it
             // (HBHT_PLANNER_TUNING=PlannerAimPanTurn=100000,PlannerAimPanTicks=1,PlannerAimPanPerUnit=0), they're 0, 1, 0, 0, 0, the one
             // left an enemy's blow on Alaron after the bandits' 4852.
-            ["wolves"] = (2, 0, 1), ["bandits"] = (5, 0, 1), ["rats"] = (0, 0, 0), ["wolves split"] = (1, 0, 1), ["bandits split"] = (3, 0, 3),
+            // A blow committed mid-pan rides the pan to the aim's pose chosen and plans from there, the pan's way priced as a move
+            // (rules 9 and 10): cuts 2, 5, 0, 1, 3 to 1, 2, 0, 0, 0 (wolves 2571 and bandits 6202 a body hiding the struck; bandits 4852 an
+            // enemy's blow on Alaron); reversals wolves 1 to 0, bandits 1 to 3, wolves split 1 to 2 (the pan's turn and the chain's back,
+            // 2769 and 4266 in the bandits, after the pan has come to rest). Sequences begun on a pan: wolves 8, bandits 21, wolves split 8,
+            // bandits split 19, the pan ending after the first strike is due at 1, 4, 1 and 2. The pan's ticks are exempt from the watch's caps. Bandits split's four ticks past the budget are two extensions hurried late (5489 to 5492), within
+            // PlannerHurryMost.
+            ["wolves"] = (1, 0, 0), ["bandits"] = (2, 0, 3), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 2), ["bandits split"] = (0, 4, 3),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();
@@ -479,7 +497,7 @@ public sealed partial class StartEarlyTests
             Check(m.Struck == m.Seen + m.Unseen.Values.Sum(), $"{name}: the bins don't add up: {m}");
             Check(m.Unseen.Count == 0, $"{name}: unseen {string.Join(", ", m.Unseen)}; {string.Join("; ", m.Notes.Where(n => n.StartsWith("struck", StringComparison.Ordinal)))}");
             Check(m.RestLongest < 60, $"{name}: at rest {m.RestLongest} ticks while watching");
-            Check(m.YawRate <= t.StopTurnSpeed * 1.01f, $"{name}: yaw rate {m.YawRate}°/s");
+            Check(m.YawRate <= t.StopTurnSpeed * 1.01f, $"{name}: yaw rate {m.YawRate}°/s (rode {m.Rode}, {m.LeadNote})");
             Check(m.PitchRate <= t.ControlPitchRate * 1.01f, $"{name}: pitch rate {m.PitchRate}°/s");
             Check(m.YawAccel <= t.StopTurnAcceleration * 1.01f, $"{name}: yaw acceleration {m.YawAccel}°/s²");
             Check(m.PitchAccel <= t.StopTurnAcceleration * 1.01f, $"{name}: pitch acceleration {m.PitchAccel}°/s²");
@@ -496,7 +514,7 @@ public sealed partial class StartEarlyTests
             Check(bad.Count == 0, $"{name}: cuts not the chain's opening or a repair's: {string.Join("; ", bad)}");
             if (expected.TryGetValue(name, out var e))
             {
-                Check(e.Cuts == m.CutsWatching && m.CutNotes.Count == m.CutsWatching, $"{name}: cuts while watching {m.CutsWatching} ({m.CutNotes.Count} noted), expected {e.Cuts}: {string.Join("; ", m.CutNotes)}");
+                Check(e.Cuts == m.CutsWatching && m.CutNotes.Count == m.CutsWatching, $"{name}: cuts while watching {m.CutsWatching} ({m.CutNotes.Count} noted), expected {e.Cuts} ({m.LeadNote}): {string.Join("; ", m.CutNotes)}");
                 Check(e.Over == m.OverBudget, $"{name}: {m.OverBudget} ticks over a tenth past the budget {m.Budget}, expected {e.Over}");
                 Check(e.Reversals == m.Reversals, $"{name}: reversals {m.Reversals}, expected {e.Reversals}: {string.Join("; ", m.ReversalNotes)}");
             }
@@ -522,8 +540,9 @@ public sealed partial class StartEarlyTests
                 // The follow camera: turned standing rats 1 to 0, and bandits split 0 to 3 (Rheda at 15137 and 15557 among them, each
                 // with the nearest within 15 unframed and the view turning 46° to 52° a second after they first move): moved with the
                 // follow camera, not traced further.
-                // The aim (slice 8): bandits split's unframed 2 to 1, watching ending elsewhere; Sholeh's 10070 is the one left.
-                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 0), ["rats"] = (0, 0, 0, 0), ["wolves split"] = (0, 1, 0, 0), ["bandits split"] = (0, 1, 0, 3),
+                // The aim (slice 8): bandits split's unframed 2 to 0 and turned standing 3 to 2, wolves split's unframed 1 to 2 (Rheda at
+                // 4598 and 5826), watching ending elsewhere.
+                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 0), ["rats"] = (0, 0, 0, 0), ["wolves split"] = (0, 2, 0, 0), ["bandits split"] = (0, 0, 0, 2),
             };
             if (opened.TryGetValue(name, out var oe))
             {

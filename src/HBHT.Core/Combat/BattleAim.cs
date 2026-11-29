@@ -242,6 +242,26 @@ public sealed class BattleAim
         Line = "";
     }
 
+    /// <summary>
+    /// The pan in flight, if it has one, as the rest of its course: its pose <c>j</c> ticks after the last shown (1 the next), and the
+    /// ticks till it ends. Committed mid-pan, the driver rides it to its end and plans from the pose chosen (section 12).
+    /// </summary>
+    public (Func<int, Shot> At, int Left)? Lead()
+    {
+        if (_pan is not { } p)
+            return null;
+        return (j => PanPose(p, Math.Min(p.Ticks, p.Done + Math.Max(0, j))), p.Ticks - p.Done);
+    }
+
+    private static Shot PanPose((Shot From, Shot To, int Done, int Ticks, Vector3 Aim, float Yaw, float Pitch) p, int done)
+    {
+        var s = (float)done / p.Ticks;
+        var e = s * s * s * (s * (6 * s - 15) + 10);
+        var lead = s * (1 + s * s * (-6 + s * (8 - 3 * s))) * p.Ticks / 60f;
+        return new Shot(Vector3.Lerp(p.From.Aim, p.To.Aim, e) + p.Aim * lead, Shot.Wrap(p.From.Yaw + Shot.Wrap(p.To.Yaw - p.From.Yaw) * e + p.Yaw * lead),
+            p.From.Pitch + (p.To.Pitch - p.From.Pitch) * e + p.Pitch * lead, p.From.Distance * MathF.Pow(p.To.Distance / p.From.Distance, e));
+    }
+
     // A pan from the pose shown, eased in and out (smootherstep) and setting off at the speed it has, its yaw and pitch peaking near
     // PlannerAimPanTurn.
     private void PanTo(Shot to, CameraTuning t)
@@ -263,12 +283,8 @@ public sealed class BattleAim
         if (_pan is { } p)
         {
             var done = p.Done + 1;
-            var s = (float)done / p.Ticks;
-            var e = s * s * s * (s * (6 * s - 15) + 10);
-            // The quintic's start tangent, gone by its end, so the speed it set off with isn't dropped.
-            var lead = s * (1 + s * s * (-6 + s * (8 - 3 * s))) * p.Ticks / 60f;
-            shot = new Shot(Vector3.Lerp(p.From.Aim, p.To.Aim, e) + p.Aim * lead, Shot.Wrap(p.From.Yaw + Shot.Wrap(p.To.Yaw - p.From.Yaw) * e + p.Yaw * lead),
-                p.From.Pitch + (p.To.Pitch - p.From.Pitch) * e + p.Pitch * lead, p.From.Distance * MathF.Pow(p.To.Distance / p.From.Distance, e));
+            // Eased, with the quintic's start tangent, gone by its end, so the speed it set off with isn't dropped.
+            shot = PanPose(p, done);
             ended = done >= p.Ticks;
             _pan = ended ? null : p with { Done = done };
         }
