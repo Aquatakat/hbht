@@ -1138,6 +1138,17 @@ public sealed record CameraTuning
     /// <summary>The opening shot's cost a degree of yaw from the view the player last had, degrees of turn. 0.6 over 0.3 left fewer cuts of 60° or more over the five fights (16 to 19) with the nearest enemy held as often (2 unframed to 3).</summary>
     public float PlannerOpenTurn { get; init; } = 0.6f;
 
+    /// <summary>
+    /// <see cref="PlannerOpenTurn"/> for a turn opening straight from another party member's turn, with nothing watched between. Left at
+    /// <see cref="PlannerOpenTurn"/>'s: at 1.2 the five fights' straight openings cut 60° or more at 7 of 126 (8 at 0.6) with the nearest
+    /// held as often, but tape 190122's 2087 (note 2350) opens on no enemy at all; at 2.0, 1 cut that large and the nearest unframed at 7.
+    /// </summary>
+    public float PlannerOpenTurnStraight { get; init; } = 0.6f;
+
+    /// <summary><see cref="PlannerOpenFront"/> for a turn opening straight from another party member's turn. Not charging it (0) changed little:
+    /// at 1.2, 6 large cuts of 126 and the nearest unframed at 2; at 2.0 as without.</summary>
+    public float PlannerOpenFrontStraight { get; init; } = 30;
+
     /// <summary>The opening shot's cost for looking from the other side of the line from the character to the nearest enemy than the view last had.</summary>
     public float PlannerOpenSide { get; init; } = 45;
 

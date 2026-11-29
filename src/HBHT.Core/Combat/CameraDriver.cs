@@ -652,7 +652,9 @@ public sealed class CameraDriver
         var at = CameraProfile.Now;
         var field = Field(battle, composer, t);
         var tick = composer.Timeline().Now;
-        var choice = CameraOpening.Choose(who, heading, last, tick, field);
+        // Straight from another party member's turn, with no sequence of watching between (which clears the opening).
+        var straight = _opening is not null;
+        var choice = CameraOpening.Choose(who, heading, last, tick, field, straight: straight);
         // Kept: the pose shown, both as drawn now and where the mover comes to rest, is near enough the one chosen and serves, so the
         // turn opens on it with no cut, and B holds it. Judging the rest alone kept a view drawn short of it that left the character out.
         var keep = choice is not null && CameraOpening.Keeps(last, choice, who, tick, field) && CameraOpening.Keeps(now, choice, who, tick, field);

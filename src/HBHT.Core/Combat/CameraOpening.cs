@@ -29,7 +29,7 @@ public static class CameraOpening
     /// The opening pose for <paramref name="who"/> facing <paramref name="heading"/> at drawn tick <paramref name="tick"/>, from the view
     /// last had, <paramref name="last"/>; null where no candidate sees them.
     /// </summary>
-    public static CameraOpeningChoice? Choose(Combatant who, Vector2 heading, Shot last, int tick, CameraField field)
+    public static CameraOpeningChoice? Choose(Combatant who, Vector2 heading, Shot last, int tick, CameraField field, bool straight = false)
     {
         var t = field.Arena.Tuning;
         var tests = field.Arena.SightTests;
@@ -79,7 +79,7 @@ public static class CameraOpening
             var j = CameraScorer.Judge(pose, instant, field.Arena, sight: false);
             if (!j.Allowed)
                 continue;
-            var own = Own(pose, heading, last, side, me.At, nearest is null ? null : enemies[0].b.At, t);
+            var own = Own(pose, heading, last, side, me.At, nearest is null ? null : enemies[0].b.At, t, straight);
             var judged = j with { Terms = [.. j.Terms, .. own] };
             cheap.Add((pose, judged, judged.Cost));
         }
@@ -121,17 +121,20 @@ public static class CameraOpening
     }
 
     // The opening's own terms for a pose.
-    private static IEnumerable<CameraTerm> Own(Shot pose, Vector2 heading, Shot last, int side, Vector3 me, Vector3? nearest, CameraTuning t)
+    private static IEnumerable<CameraTerm> Own(Shot pose, Vector2 heading, Shot last, int side, Vector3 me, Vector3? nearest, CameraTuning t, bool straight)
     {
+        // Straight from another party member's turn the player's picture of the field is the last view's compass direction, so the turn
+        // from it may weigh more there, and the face less (PlannerOpenTurnStraight, PlannerOpenFrontStraight).
+        var (turnW, frontW) = straight ? (t.PlannerOpenTurnStraight, t.PlannerOpenFrontStraight) : (t.PlannerOpenTurn, t.PlannerOpenFront);
         if (heading.LengthSquared() > 1e-6f)
         {
             // The look along the heading is from behind: (1 + cos) / 2 of the angle between the look and the way they face, flipped.
             var cos = Vector2.Dot(Vector2.Normalize(heading), pose.LookXZ);
-            var front = (1 - cos) / 2 * t.PlannerOpenFront;
+            var front = (1 - cos) / 2 * frontW;
             if (front > 0)
                 yield return new(Front, front);
         }
-        var turned = MathF.Abs(Shot.Wrap(pose.Yaw - last.Yaw)) / Deg * t.PlannerOpenTurn;
+        var turned = MathF.Abs(Shot.Wrap(pose.Yaw - last.Yaw)) / Deg * turnW;
         if (turned > 0)
             yield return new(Turned, turned);
         if (nearest is { } n && side != 0 && SideOf(me, n, pose.Eye) == -side)

@@ -254,7 +254,8 @@ public static partial class CameraChain
             if (_moments.Count == 0)
                 return null;
             // Every strike judged from the pose the assembled chain has as it falls, a blend between two takes or a take reached late
-            // among them: where one is unseen, what showed it is priced out (the transition blending then, or the take) and the path
+            // among them, or, given shown, from where the mover following the chain will really be then (its caps make a glide lag the
+            // blend): where one is unseen, what showed it is priced out (the transition blending then, or the take) and the path
             // found again, up to PlannerPathRepairs times.
             CameraChainPlan plan;
             for (var round = 0; ; round++)

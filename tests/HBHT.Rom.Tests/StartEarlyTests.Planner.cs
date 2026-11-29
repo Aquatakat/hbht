@@ -341,9 +341,9 @@ public sealed partial class StartEarlyTests
                 Assert.True(e.Over == m.OverBudget, $"{name}: {m.OverBudget} ticks over a tenth past the budget {m.Budget}, expected {e.Over}");
             }
             // The opening shot (section 11): the character seen, the nearest enemy within reach framed, and no farther one framed in its
-            // place, but at the openings found (rats: Rheda at 12004 and 13516, the nearest rat behind a rise in the ground from every follow
-            // pose, seen only from 24 units back at 30 degrees up, the high shot rule 8 rules out); and the view still a second on with the
-            // character standing.
+            // place where one is within PlannerOpenFall and a follow pose (6 to 14 units back, 10 to 18 degrees up) sees it: rats' Rheda at
+            // 12004 and 13516 have none, the nearest rat 27 units off behind a rise in the ground from every follow pose and seen only from 24
+            // units back at 30 degrees up, which the opening doesn't go to (rule 8); and the view still a second on with the character standing.
             var opened = new Dictionary<string, (int Unseen, int Unframed, int Farther, int Turned)>
             {
                 ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 1), ["rats"] = (0, 2, 0, 1), ["wolves split"] = (0, 0, 0, 0), ["bandits split"] = (0, 0, 0, 1),
