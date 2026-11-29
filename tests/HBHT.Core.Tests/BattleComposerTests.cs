@@ -103,6 +103,48 @@ public sealed class BattleComposerTests
         Assert.True(composer.Drawn < 300);
     }
 
+    [Fact]
+    public void TheTimelineForetellsWhereEveryBodyIsDrawnTillItsVersionRises()
+    {
+        // The idle body's script, recorded whole: asked on the first drawn tick, BodyAt says where each body is drawn on every drawn
+        // tick to come, idle bodies by the drawing's own rule, exactly, and the version stays while nothing is recorded or re-timed.
+        var script = new Script(_a, _b, _c, _d);
+        script.Place(_a, new(-10, 0, -5)).Place(_b, new(0, 0, 20)).Place(_c, new(10, 0, -5)).Place(_d, new(0, 0, -20));
+        script.Walk(_a, new(-10, 0, 5), 100);
+        script.Walk(_c, new(10, 0, 5), 100);
+        script.Walk(_a, new(-10, 0, -5), 100);
+        script.Stand(_d, 10);
+
+        var composer = Recorded(script);
+        composer.Next();
+        var timeline = composer.Timeline();
+        Assert.True(timeline.Complete || timeline.Ending is null);
+        // Every action but the last is scheduled on the first tick, and A's two walks and C's are in it.
+        var walks = timeline.Actions.SelectMany(a => a.Walks).Where(w => w.Length > 3).ToList();
+        Assert.Equal(3, walks.Count);
+        var bodies = new[] { _a, _b, _c, _d };
+        var foretold = new Dictionary<(Combatant, int), Vector3?>();
+        for (var d = composer.Drawn + 1; d < composer.Drawn + 400; d++)
+        {
+            foreach (var body in bodies)
+                foretold[(body, d)] = composer.BodyAt(body, d);
+        }
+        var version = timeline.Version;
+        var compared = 0;
+        while (!composer.CaughtUp)
+        {
+            var frame = composer.Next();
+            if (composer.TimelineVersion != version)
+                break;
+            foreach (var b in frame.Bodies)
+            {
+                Assert.Equal(foretold[(b.Combatant, composer.Drawn)], b.Centre);
+                compared++;
+            }
+        }
+        Assert.True(compared > 400, $"{compared} places compared");
+    }
+
     // ---------------------------------------------------------------------------------------------------------------------------
     // Stage 4: the player's turns open early
 

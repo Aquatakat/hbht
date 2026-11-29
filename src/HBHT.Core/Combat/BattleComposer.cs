@@ -26,7 +26,7 @@ namespace HBHT.Core.Combat;
 /// (<see cref="BattleFrame.Jumped"/>). Once the newest action reaches the battle's present, every timeline is put there.
 /// </para>
 /// </remarks>
-public sealed class BattleComposer
+public sealed partial class BattleComposer
 {
     /// <summary>How many ticks a body's pose blends over when it's drawn from a tick other than the one after its last.</summary>
     public const int BlendTicks = 8;
@@ -104,6 +104,7 @@ public sealed class BattleComposer
     /// <summary>Takes the frame the battle just recorded.</summary>
     public void Record(BattleFrame frame)
     {
+        _stamp++;
         // The battle's first line is on its first frame, before the battle screen has a portrait for it: it takes its next tick's.
         if (_logPortrait is null && frame.Gui.Log == _log)
             _logPortrait = frame.Gui.LogPortrait;
@@ -279,6 +280,7 @@ public sealed class BattleComposer
     /// </summary>
     public void Release(IEnumerable<Combatant> bodies)
     {
+        _stamp++;
         foreach (var body in bodies)
             Release(body);
     }
@@ -326,6 +328,7 @@ public sealed class BattleComposer
     /// </summary>
     public void SkipWalks()
     {
+        _stamp++;
         var live = Live;
         foreach (var a in DrawingNow().ToList())
         {
@@ -392,6 +395,7 @@ public sealed class BattleComposer
     public BattleFrame Next(TickBudget? search = null)
     {
         _drawn++;
+        _stamp++;
         return Frame = Compose(search ?? TickBudget.Timed(SearchBudget));
     }
 
@@ -401,6 +405,7 @@ public sealed class BattleComposer
     /// </summary>
     public BattleFrame FastForward()
     {
+        _stamp++;
         _search = null;
         for (var i = _unscheduled; i < _actions.Actions.Count; i++)
             _actions.Actions[i].Start = _drawn;
@@ -416,6 +421,7 @@ public sealed class BattleComposer
     public void Settle(BattleFrame drawn)
     {
         _drawn++;
+        _stamp++;
         Frame = drawn;
         (_log, _logPortrait) = (drawn.Gui.Log, drawn.Gui.LogPortrait);
         _search = null;
@@ -853,6 +859,7 @@ public sealed class BattleComposer
     /// </summary>
     public bool SkipHold()
     {
+        _stamp++;
         if (Pending is not { } b)
             return false;
         var any = false;
@@ -1624,7 +1631,7 @@ public sealed class BattleComposer
 
         // Once the newest action reaches the present, everything is put there; but the player's turn draws on the present while the
         // earlier actions draw on behind it.
-        if (newest is not null && newest != live && newest.Base(_drawn) >= last && _unscheduled == _actions.Actions.Count)
+        if (SnapsAt(newest, live, _drawn))
             Snap(last, played);
         var frame = Composed(played);
         Retire();
@@ -1750,20 +1757,27 @@ public sealed class BattleComposer
     public int Resolved { get; private set; }
 
     /// <summary>The newest action drawing its own ticks now, or the newest started.</summary>
-    private DrawnAction? Newest()
+    private DrawnAction? Newest() => NewestAt(_drawn);
+
+    /// <summary><see cref="Newest"/> on drawn tick <paramref name="d"/>, the schedule as it stands: the drawing's now, the timeline's forecast to come.</summary>
+    private DrawnAction? NewestAt(int d)
     {
         DrawnAction? started = null;
         for (var i = _unscheduled - 1; i >= _live; i--)
         {
             var a = _actions.Actions[i];
-            if (a.Start is not { } s || s > _drawn)
+            if (a.Start is not { } s || s > d)
                 continue;
-            if (a.TickAt(_drawn) <= a.Last || !a.Closed)
+            if (a.TickAt(d) <= a.Last || !a.Closed)
                 return a;
             started ??= a;
         }
         return started ?? _actions.Actions[Math.Max(0, _unscheduled - 1)];
     }
+
+    /// <summary>Whether everything is put at the battle's present on drawn tick <paramref name="d"/>: the newest action, not the player's turn, has reached it, and every action is scheduled.</summary>
+    private bool SnapsAt(DrawnAction? newest, DrawnAction? live, int d) =>
+        newest is not null && newest != live && newest.Base(d) >= _actions.Last && _unscheduled == _actions.Actions.Count;
 
     /// <summary>Plays each of an action's parts decided to the tick it has now, no further than the battle's present.</summary>
     private void Advance(DrawnAction a, List<Moment> played)
@@ -1841,41 +1855,54 @@ public sealed class BattleComposer
     /// </summary>
     private void Move(Combatant body, Track track, int newestTick, DrawnAction? live, List<Moment> played)
     {
+        var episode = track.Episode;
+        var to = Idle(body, _drawn, track.Cursor, ref episode, newestTick, live);
+        track.Episode = episode;
+        Go(body, track, to, played);
+    }
+
+    /// <summary>
+    /// <see cref="Move"/>'s rule on drawn tick <paramref name="d"/> for a body drawn from <paramref name="cursor"/> the tick before, its
+    /// next episode <paramref name="episode"/>: the tick it's drawn from. The drawing and the timeline's forecast (<see cref="BodyAt"/>)
+    /// both move bodies by it.
+    /// </summary>
+    private int Idle(Combatant body, int d, int cursor, ref int episode, int newestTick, DrawnAction? live)
+    {
         var episodes = _actions.EpisodesOf(body);
-        var cap = Math.Min(newestTick, _actions.Last);
+        var last = _actions.Last;
+        var cap = Math.Min(newestTick, last);
         var to = -1;
-        while (track.Episode < episodes.Count)
+        while (episode < episodes.Count)
         {
-            var e = episodes[track.Episode];
-            if (e.Action.Start is { } s && s <= _drawn && e.Action.Decided(e.Part))
+            var e = episodes[episode];
+            if (e.Action.Start is { } s && s <= d && e.Action.Decided(e.Part))
             {
-                var at = e.Action.TickAt(_drawn, e.Part);
+                var at = e.Action.TickAt(d, e.Part);
                 if (at > e.To)
                 {
                     // Its episode has played: it rests where that left it.
-                    to = Math.Max(to, Math.Min(e.To, _actions.Last));
-                    track.Episode++;
+                    to = Math.Max(to, Math.Min(e.To, last));
+                    episode++;
                     continue;
                 }
                 if (at >= e.From)
                 {
-                    to = Math.Min(at, _actions.Last);
+                    to = Math.Min(at, last);
                     break;
                 }
             }
             cap = Math.Min(cap, e.From - 1);
             break;
         }
-        if (to < 0 || track.Episode >= episodes.Count || to < episodes[track.Episode].From)
+        if (to < 0 || episode >= episodes.Count || to < episodes[episode].From)
         {
             // Free of every action but the player's turn, it's drawn where the turn is, but a body fading out plays its fade: the turn's
             // own timeline jumps to a spell's last target as it goes to it, and took a target fading behind with it (the battle won on a
             // cast at several rats, Nov 11).
-            var free = live is not null && (track.Episode >= episodes.Count || episodes[track.Episode].Action == live)
-                && !FreedAt(body, track.Cursor);
-            to = Math.Max(to, free ? cap : Math.Min(track.Cursor + 1, cap));
+            var free = live is not null && (episode >= episodes.Count || episodes[episode].Action == live) && !FreedAt(body, cursor);
+            to = Math.Max(to, free ? cap : Math.Min(cursor + 1, cap));
         }
-        Go(body, track, Math.Max(track.Cursor, to), played);
+        return Math.Max(cursor, to);
     }
 
     /// <summary>

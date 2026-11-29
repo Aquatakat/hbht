@@ -138,25 +138,26 @@ So a tenth of a second after the player commits, the whole sequence is scheduled
 - *Rare automatic catch-ups*, once or twice a battle: a body drawn from two different ticks touching another (`Resolve`), an opened turn closing behind (`BringBehind`), the battle's last action starting (`Snap`).
 - *The player's own open turn*, which is drawn on the present and whose clock is held while an aim is held (`Hold`).
 
-Each is a write to a `DrawnAction.Start`. A counter raised on every such write is the whole of what the plan needs to know that it must look again.
+Each is a write to a `DrawnAction.Start`, and a release (`Release`) can also carry a body on without one. The version below catches both.
 
-**The query.** The composer gets one new read-only query, here called `Timeline()`. Nothing about how it schedules changes. For each action that has a drawn start, in drawn order:
+**The query.** `BattleComposer.Timeline()` (`BattleComposer.Timeline.cs`) returns a `BattleTimeline`. Nothing about how the composer schedules changes. It lists a `ScheduledAction` for each action that has a drawn start and that the drawing hasn't retired, in drawn order. The player's turn that ends the sequence isn't listed while it's open: it's drawn on the present, and a result in it while the battle still waits on the player there (5 on the scripted fights) is not the timeline's. Once the player commits and the recording runs past the turn, it's listed. Each field, and what it's built from:
 
-| Field | Where it is today |
+| Field | Built from |
 | --- | --- |
 | The acting body, the drawn ticks it starts and ends | `DrawnAction.Current`, `Start`, `DrawnAt`. The end is unknown for the few actions whose spell or missile is still alive in the recording (`EndOffset` null: 4 of 66 on the tapes). |
-| Each walk: the body, drawn start and end ticks, where it sets off and ends, points along the path | `DrawnAction.Episodes` (`Body`, `From`, `To`, `Part`), public. The walk is the ticks in that range where the recorded frame's `State` is `Moving` and its `Current` is the body (`BattleFrame.Walking`). Places are `Actions[tick].Bodies[].Centre`. |
-| Each result: kind, target, source, drawn strike tick, where target and source are drawn then, the tick its hold ends | `DrawnAction.Beats`, public. The strike is `DrawnAt(beat.From, beat.Part)`, valid only once the part's shift is decided (`Decided(part)`, as `Coming` checks). Places come from `Framed(beat, tick)`, private. The hold's end is `Shown(beat)`. |
-| Each flight: a missile's or spell's drawn start and landing ticks and path | `DrawnAction.Things`, with places in the recorded frames' `Missile`, `Missiles` and `Visuals` |
-| Reserves joining, bodies dying or fleeing | `DrawnBody.Standing` (`Joining`, `Freed`, `Dead`) per frame; the `CombatantDied` and `CombatantGone` cues |
+| `Walks` (`ScheduledWalk`): the body, drawn start and end ticks, where it sets off and ends, its length, a point every 4 drawn ticks | Each episode in a decided part (`DrawnAction.Episodes`). A walk is any run of the episode's ticks on which the body's recorded centre moves more than `MoveEpsilon`, stills of up to `Gap` ticks bridged, so a push, a flee or a reserve walking on counts, not only `State` `Moving`. |
+| `Results` (`ScheduledResult`): the beat, kind, target, source, drawn strike tick, where target and source are drawn then, the drawn tick its hold ends, its end | `DrawnAction.Beats` in decided parts. The strike is `DrawnAt(beat.From, beat.Part)`, places `Framed(beat, beat.From)`, the hold's end `Shown(beat)`. A beat's kind can still gain `Defeat`, and its end is null while it plays on. |
+| `Flights` (`ScheduledFlight`): a missile's or spell's actor's drawn start and landing ticks, path | `DrawnAction.Things`; the start from the part's `MissileLaunched` or `SpellVisualStarted` cue, the path from the frames' `Missile` and `Visuals`. Numbers aren't listed. |
+| `Standing` (`ScheduledStanding`): a body joining, dying, fleeing or gone, on its drawn tick | The `CombatantJoined`, `CombatantDied` and `CombatantGone` cues on the body's own timeline, inside an episode of the action. |
 
 And beside the list:
 
-- **Where any body is drawn on any drawn tick to come.** No public function answers this, and the private ones each answer part of it. `Place` holds an idle body still. The drawing in fact lets an idle body's clock run on, one recorded tick per drawn tick, up to its next episode (`Move`). `Projected` models that, but only stepping forward from now and only for `Walkers`. The new `BodyAt(body, drawnTick)` should go through the body's episodes in scheduled actions, and between them apply the drawing's own idle rule. The scorer depends on it: it judges a pose at the tick a result strikes, with every body where it will be.
-- **Whether the list is complete**: true once the recording has reached the player's next turn or the battle's end, and every action has a start.
-- **How the sequence ends**: the player's next turn (which body), or the battle being over.
-- **When the player's next turn is expected to open.** `TurnOpensIn` is a lower bound from results alone: on the tapes the turn opened a median of 6 ticks after it, and 76 or more after it one time in ten, because it ignores walkers still in reach. An exact forecast is possible, since four of the five conditions in `Opens` only ever become true as time passes once the schedule is fixed. It means giving those conditions a tick to be asked about, where they read the present one now. Do that only if the lull turns out to matter. Until then the lower bound is enough, and the last take simply runs long (section 10).
-- **A version number**, raised on every write to a `Start` and whenever an action or a result is added.
+- **Where any body is drawn on any drawn tick to come**: `BodyAt(body, drawnTick)`, and `DrawnTickAt` for the recorded tick it's drawn from. Each time the version rises, the composer steps every body's timeline from now to where it rests by `Move`'s rule (`Idle`, the same code with the drawn tick as an argument) and the snap once the newest action reaches the present, and keeps the cursors. A call is a lookup. On the five scripted fights it matched the drawing exactly (worst error 0) for every body at every strike, 862 comparisons, each against the earliest forecast made under the version standing at the strike: 33 to 629 drawn ticks ahead, about 50 at the median. It is null for a tick passed, a body gone, or a frame forgotten.
+- **Whether the list is complete** (`Complete`): true once the recording has reached the player's next turn or the battle's end, every action before it has a start, and every listed action's parts have their shifts decided. A part undecided has its results and walks left out. On the scripted fights no tick was ending-reached with a part undecided.
+- **Every result, accounted for.** A result is struck, in the drawing, on the first drawn tick its target is drawn from the result's recorded tick or past it. On the five scripted fights, 96 results: 91 struck on the drawn tick the timeline forecast, with their target where it said, and 5 struck in the player's turn still open. Those five are the player's own blow landing in a turn the drawing has open on the present (Turn, TargetAttack, Facing, Action, Result, with the battle still waiting on the player when the hit is recorded): drawn as it's recorded, never ahead. Pressing A changes this. A skip can carry the forecast strike onto a tick already passed, and in 13 results of the 27 in the three skip fights it carried the target past its result while the result's own action was still to reach it: the target is drawn past its reaction, and the action's timeline strikes later on a body already gone on. Two results' targets were gone before they were struck.
+- **How the sequence ends** (`Ending`, a `TimelineEnd`): the player's next turn (which body), or the battle over. Null while the recording hasn't reached either.
+- **When the player's next turn is expected to open** (`TurnOpensBy`, a drawn tick, asked afresh on each call and outside the version). `TurnOpensIn` is a lower bound from results alone: on the tapes the turn opened a median of 6 ticks after it, and 76 or more after it one time in ten, because it ignores walkers still in reach. An exact forecast is possible, since four of the five conditions in `Opens` only ever become true as time passes once the schedule is fixed. It means giving those conditions a tick to be asked about, where they read the present one now. Do that only if the lull turns out to matter. Until then the lower bound is enough, and the last take simply runs long (section 10).
+- **A version number** (`TimelineVersion`, with `TimelineChanged` saying why). It isn't raised at each write to a `Start`: more than that moves a drawn tick (a part's shift decided, an episode's `To` growing, a beat's end, a thing ending) and several writes are the drawing's own catch-ups. Instead each call after the composer changed (a frame recorded, a drawn tick, a press) compares a cheap signature of each listed action, rebuilds the entries whose signature moved, and raises the version only if an entry, the recording's last tick, the ending or completeness differs, or a body is drawn other than `BodyAt` said (`Departed`, a press or a catch-up). An entry dropping out as the drawing retires it doesn't raise it. On the five scripted fights it rose on 1.5 to 2.6% of watching ticks, all as the run-ahead recorded or scheduled, and never with nothing reported changed. **Once the timeline is complete it doesn't rise without a press**: on those five fights, none. In the fights where A skips holds or walks, 11 a fight rose with no press while complete before and after: 8 to 11 are one sequence ending as the next is scheduled (`Scheduled`, `Recorded`, `Ending` together), and 2 or 3 are `Departed`, a body drawn a tick behind what `BodyAt` foretold, more than a hundred ticks after the last press (an open question, below).
 
 **The composer keeps asking `BeatShots` its two questions** (`IBeatFraming.CanHold` and `Travel`, in `BeatsBefore` and `BeatsClear`) exactly as now, whichever camera is on. On tape 092200 those answers delayed seven actions by 796 ticks in all, so they matter to the schedule. Leaving them alone keeps the schedule identical under both cameras, so one tape replays under either, and it avoids a loop in which the schedule depends on shots that depend on the schedule. Both answers are pure functions of where the results' bodies stand, the arena and the tuning.
 
@@ -339,7 +340,8 @@ For a party member's turn before an action is chosen.
 - must hold the character;
 - then each enemy by nearness: weight 1 for the nearest, falling to nothing at 30 units;
 - a reserve counts like any enemy, by its nearness alone (the user's answer: ignored until it's the nearest threat);
-- low, from behind the character more than in front, so pushing the stick forward walks into the picture.
+- low, from behind the character more than in front, so pushing the stick forward walks into the picture;
+- near the view the player last had, as a small cost per degree of yaw (start at 0.3° per degree, with the vantage's 45° for changing sides). The cut is free of the mover, but not of the player: on tape `190122` a 64° cut from one party member's turn straight into the next drew "the camera is just over here now" (note 2350), and a 34° one into a turn read as a swing (883). Seeing the nearest threats still outweighs it.
 
 Trek's camera then starts from that pose (`Arrive`) and takes over.
 
@@ -392,7 +394,7 @@ One slice at a time. Each ends with the fast suite passing (`dotnet test --filte
 
 | # | Slice | Status |
 | --- | --- | --- |
-| 1 | The timeline | |
+| 1 | The timeline | Done: `BattleComposer.Timeline.cs`, checked by `StartEarlyTests.Timeline.cs` |
 | 2 | Moments, and `hbht camera plan` | |
 | 3 | The scorer and candidates | |
 | 4 | The chain, dry | |
@@ -412,7 +414,9 @@ One slice at a time. Each ends with the fast suite passing (`dotnet test --filte
 ### Slice 2: moments, and a tool to read them
 
 - **Build**: arcs and moments (section 6) as pure functions in `src/HBHT.Core/Combat/`. A CLI command, `hbht camera plan <recording> [--segment n] [--from t] [--to t]`, beside `camera replay` in `src/HBHT.Cli`. It replays the tape and prints, for each sequence, the moments as they were known at the sequence's start and each time the timeline changed.
+- **First, the word**: the composer has an internal `Moment` already, something a frame plays once (a cue, a sound call, an emitter start). Rename it, so the camera's moment has the word to itself.
 - **Check**: every result falls in exactly one moment. Read the printout for tape `2026-11-28_190122` against what happened on it. Unit tests for the shapes on hand-made timelines.
+- **And slice 1's checks over a tape**: `camera plan --verify` holds the timeline against what the tape then draws, as `StartEarlyTests.Timeline.cs` does for the scripted fights (every result in a bin, `BodyAt` at each strike, rises once complete). The scripted fights compare only 8 forecasts made after an A press, and a tape has real presses.
 - **Not this slice's**: poses.
 
 ### Slice 3: the scorer and candidates
@@ -471,20 +475,20 @@ Only once the user has played slices 5 to 8 and prefers them.
 
 **The user's tape of the present camera.** `out/recordings/2026-11-28_190122` was recorded on the build this document was written at, so it keeps its path under any camera. Its notes are the first things to read the new camera against:
 
-| Tick | The user's note | What should answer it |
-| --- | --- | --- |
-| 883 | "The swing to and from the wolves on the right back to the wolf near Alaron was a bit odd." | the chain |
-| 2036 | "a lack of a smooth brake, but it also makes overzealous decisions to point at the distant wolves" | the follow camera's nudge; the mover |
-| 2350 | "Whoa alright the camera is just over here now ok" | the chain; cuts counted |
-| 2900 | "What I would have expected to see here: a gradual pan around to the left." | the chain |
-| 3446 | "The rotations on the subsequent wolf turns attacking Abrecan are a big regression." | moments at one place sharing a take |
-| 4032 | "The angle chosen during targeting between Rheda and Brenna was a bit peculiar. It occluded most of Rheda behind the rock and Rheda occluded Brenna." | the menu's scorer |
-| 5140 | "Those shots between Alaron and Abrecan getting attacked back and forth between the two cadres of wolves is still nice." | keep: find what the camera did there and make sure the chain does as well |
-| 7065 | "It really wants to frame that wolf on the left even though it's irrelevant to anything Rheda might be doing right now." | the follow camera's nudge |
-| 11061 | "I usually really appreciate a low shot like this but there's something about this one that's kind of unpleasant." | unknown. Look at the frame before guessing. |
-| 12909 | "Just some more weird movement." | unknown |
+| Tick | The user's note | What the log shows (session ticks) | What should answer it |
+| --- | --- | --- | --- |
+| 883 | "The swing to and from the wolves on the right back to the wolf near Alaron was a bit odd." | Control. Alaron's turn opens at 708 with a 34° cut from the pack of four on the right to the wolf beside him, then the view swings 104° to 123° to 118° with nobody moving. Walking about afterwards, the yaw went 133° to 79° between 1146 and 1308 with the stick at rest. | the opening shot; the follow camera coming to rest |
+| 2036 | "a lack of a smooth brake, but it also makes overzealous decisions to point at the distant wolves" | Control, 1728 to 1990. Alaron stops and the yaw goes on: 22° to 25° a second, then back at 10°, through 83°, 95°, 93°, 101°, 96°. The kind flips between "no enemy ahead" and "a pack of 2" on a far wolf. | the follow camera's nudge and its long settle |
+| 2350 | "Whoa alright the camera is just over here now ok" | Control. At 2088 the view cuts 64° from Alaron's turn straight into Rheda's, every body at rest, and 42° again into Abrecan's at 2394. | the opening shot: a cost for turning far from the view the player last had (section 11) |
+| 2900 | "What I would have expected to see here: a gradual pan around to the left." | Watching, 2778 to 2870. A 5° a second orbit, then at 2778 the goal is swapped 57° while bodies moved 0.19 units, and the yaw goes 121° to 64° in about 100 ticks at the 42° a second ceiling. | the chain |
+| 3446 | "The rotations on the subsequent wolf turns attacking Abrecan are a big regression." | Watching, 2964 to 3450. One turn of 122° across two wolves' attacks on Abrecan (strikes at 3091 and 3380), at 23° to 42° a second, a 44° cut at 3372, and a 176° cut into Brenna's turn at 3444. | moments at one place sharing a take |
+| 4032 | "The angle chosen during targeting between Rheda and Brenna was a bit peculiar. It occluded most of Rheda behind the rock and Rheda occluded Brenna." | Rheda's spell aim, 3810 to 3924. The yaw goes 152° to −78° in about 60 ticks. At 3870 the eye is straight behind Rheda on the line to Brenna, 7.2 units from one and 13.0 from the other, so the two overlap. | the menu's scorer |
+| 5140 | "Those shots between Alaron and Abrecan getting attacked back and forth between the two cadres of wolves is still nice." | Watching, 4540 to 5040, no cut. The yaw goes 145° to 161° in 500 ticks, never faster than 6.6° a second; the pitch is 14° throughout and the distance 7 to 9.7. Between consecutive strikes (4620, 4788, 4968) it turns 5.0° and 8.7°. The aim slides 9 units from Alaron to Abrecan in about a second while the yaw changes half a degree. | keep: the chain should do as well. This is the mark for slice 4. |
+| 7065 | "It really wants to frame that wolf on the left even though it's irrelevant to anything Rheda might be doing right now." | Control, 6708 to 7100, Rheda walking into a pack of 3. The yaw is steady. The wolf isn't a subject: it stands 26° left of centre at 15.6 units in a frame 7 units back, with Brenna 29° right. | the follow camera: how wide it stands |
+| 11061 | "I usually really appreciate a low shot like this but there's something about this one that's kind of unpleasant." | Control, Brenna's turn. The pitch is 12°, the eye about 1.5 units up and 6.0 back. The frame is a side-on line of five or six bodies overlapping, a dark crouched wolf in front, three shield bubbles across it, and the arena's edge and sky at the top. The pose itself matches shots the user didn't mind. | unknown. A guess: bodies in a line across the lens, which the scorer's "actors hiding actors" would charge. |
+| 12909 | "Just some more weird movement." | Control, 12516 to 12830, Abrecan walking to a wolf. Before he moves the camera draws out 6.4 to 9.3 and tips 14° to 18°; after he stops the yaw goes on 18° at 35° to 38° a second. The kind flips five times. | the follow camera |
 
-Nobody has read this tape's log yet. Do that before slice 4's comparison, so the notes are tied to what the camera was doing.
+So six of the ten are in the player's own turn, one is an aim, and three are watching (one of them the good one). In five the goal was swapped while nothing on the field moved, and in four the camera went on turning after the player stopped. The log is sampled every 6 ticks, so a peak between samples is unseen. The full reading, with its scripts, is `out/camera-restructure/d23/notes-190122.md`.
 
 **The five earlier tapes** (`2026-11-28_09…`) hold their recorded path only for their first thousand to five thousand ticks (the handoff has the ticks). They're still useful for the timeline, moments and the dry chain, which need the schedule and not the player's path.
 
@@ -495,6 +499,7 @@ From the handoff's lessons and this session's:
 - **One slice per agent, briefed narrowly.** This document's section for the slice, the named files, and "stop at half your context and hand back". Four of six agents on the restructure ran out of context reading too much.
 - **Check a claim about behaviour on a tape before building on it.** While writing the explainer I read the code as saying the player's committed action stays in control mode. A five-line script over a tape's log showed it's watching within five ticks. The logs are cheap to ask.
 - **Don't patch the old camera to make a comparison fairer.** It's the baseline. Leave it.
+- **A check counts everything it's about, in bins that add up.** Slice 1's first test counted a result only on the tick the composer showed it striking, and so checked none of the nine in the fight that skips holds. Binning every recorded result (struck as forecast, in the open turn, carried past by a press, never drawn) left nothing to be missed.
 - **A bridge between two mechanisms is another patch.** The restructure's clean wins were a mechanism removed or information used that was already there. If the new camera needs a flag set on the old one to work, the seam is in the wrong place.
 - **The scripted fights are deterministic** (`SearchChecks` 40, the player steering by the world). A number that moves is the camera's doing. The asserts stop at the first failing fight, so soften them when surveying.
 - **Don't run the suite in the main checkout while an agent's run is going there.**
@@ -505,6 +510,6 @@ From the handoff's lessons and this session's:
 - **Whether a watched shot may ever rest** (rule 4). Built as never. The take's move amount is one number, so the user can try less.
 - **How wild the random candidates should be.** Eight per take, anywhere round, 6° to 30° up, is a guess. The user is curious whether they make "interesting choices" or look weird. Make the count a tuning value, and make zero work.
 - **Whether trek's camera can be stepped in a battle as it is** (slice 7's spike).
-- **Whether `BodyAt` can match the drawing exactly.** The drawing's idle rule depends on what else is scheduled, and an A press rewrites it. If it can't be exact, the scorer needs to know how far off it may be and leave that much room.
+- **Whether `BodyAt` can match the drawing exactly.** Without presses it did, every comparison. In the fights where A skips holds, a body was drawn one recorded tick behind the forecast with no press since the forecast was made (rats skipping holds at drawn tick 341, a Giant Rat drawn from 2411, foretold 2412, forecast made at 218; Alaron at 1626, 1645 and 2164). The version rises then, so a planner sees it, but the cause isn't found. A skip leaves some state the forecast doesn't read.
 - **Travel between takes.** The mover goes straight from pose to pose and the eye is lifted over ground it meets. The user once proposed a high bridge between two far subjects: up, between and to the side, then turning and coming down. The chain may make it unnecessary by never asking for such a transition. If it's still wanted, it's a kind of take, not a patch on the mover.
 - **The ranged aim's 55° shot** against rule 8 (section 12).
