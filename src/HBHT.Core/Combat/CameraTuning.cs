@@ -1106,6 +1106,9 @@ public sealed record CameraTuning
     /// <summary>How long the pivot takes to close on its place, seconds (trek's 0.3): it trailed a walking character by most of a unit.</summary>
     public float FollowPivotTime { get; init; } = 0.2f;
 
+    /// <summary>How long the way the character goes is eased over for the yaw's goal, seconds (trek's 0.22): a body sliding along another as the stick turns swung trek's goal 50° and back with the facing steady.</summary>
+    public float FollowWayEase { get; init; } = 0.5f;
+
     /// <summary>The most the leans together turn the yaw's goal, degrees (trek's nudges' 12).</summary>
     public float FollowNudgeBound { get; init; } = 8;
 
@@ -1146,6 +1149,7 @@ public sealed record CameraTuning
         ReachPanMost = FollowReachPan,
         ReachPivot = FollowReachPivot,
         PivotTime = FollowPivotTime,
+        WayEase = FollowWayEase,
         NudgeBound = FollowNudgeBound,
         LeanBound = FollowNudgeBound,
         HunterReach = FollowPackReach,

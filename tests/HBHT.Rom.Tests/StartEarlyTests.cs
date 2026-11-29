@@ -287,6 +287,9 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         /// <summary>The player's controls the drawing steps the battle with, if the script holds any.</summary>
         public Func<PlayerInput>? Input { get; set; }
 
+        /// <summary>The controls the drawing last read, if it read any this tick (null where it didn't).</summary>
+        public PlayerInput? LastInput { get; set; }
+
         /// <summary>Ticks of the player's turn the script has walked in.</summary>
         public int TurnTicks { get; set; }
 
@@ -358,7 +361,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
                 run.Meanwhile?.Invoke(run);
             }
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            var step = drawing.Tick(zone, skyDrawn: false, readInput: run.Input);
+            var step = drawing.Tick(zone, skyDrawn: false, readInput: run.Input is { } read ? () => (run.LastInput = read()).Value : null);
             run.Slowest = Math.Max(run.Slowest, clock.Elapsed.TotalMilliseconds);
             run.MostAhead = Math.Max(run.MostAhead, drawing.Ahead);
             run.Drawn++;
