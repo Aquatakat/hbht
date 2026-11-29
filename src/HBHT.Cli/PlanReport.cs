@@ -13,7 +13,7 @@ internal static partial class PlanReport
 {
     public const string Usage = """
           hbht camera plan <recording> [--segment <n>] [--from <tick>] [--to <tick>] [--verify] [--score]
-                           [--chain [--thin-check]]
+                           [--chain [--thin-check] [--chain-json <file>]]
                            [--trek-camera ...] [--battle-camera ...]
                                                a recording replayed as camera replay --same-path does, printing for
                                                each stretch of watching (from the player committing an action to
@@ -36,7 +36,11 @@ internal static partial class PlanReport
                                                strike both cameras' poses and whether each sees the target, a
                                                summary for both and the chain's corners (turns over 60°, short of
                                                time, cuts, targets unseen). --battle-camera's Chain* numbers set
-                                               it. --thin-check plans each unthinned too and counts differences
+                                               it. --thin-check plans each unthinned too and counts differences.
+                                               --chain-json <file> (implies --chain) writes for each sequence
+                                               shown (--from/--to) its strikes, takes and transitions and a
+                                               sample every 6 drawn ticks of every body and both cameras' poses
+                                               (aim, yaw, pitch, distance, eye), for a picture from above
         """;
 
     public static int Run(PluginSet plugins, string[] args)
@@ -50,6 +54,7 @@ internal static partial class PlanReport
         var score = false;
         var chain = false;
         var thinCheck = false;
+        string? chainJson = null;
         var tuning = CameraTuning.Default;
         Func<HBHT.Core.SessionSettings, HBHT.Core.SessionSettings>? retune = null;
         for (var i = 1; i < args.Length; i++)
@@ -77,6 +82,10 @@ internal static partial class PlanReport
                 case "--chain":
                     chain = true;
                     break;
+                case "--chain-json" when i + 1 < args.Length:
+                    chain = true;
+                    chainJson = args[++i];
+                    break;
                 case "--thin-check":
                     thinCheck = true;
                     break;
@@ -93,15 +102,18 @@ internal static partial class PlanReport
         if (tapes.Count == 0)
             return Fail($"{path} has no tapes{(segment is null ? "" : $" for segment {segment}")}.");
         var failed = false;
+        var json = chainJson is null ? null : new System.Text.Json.Nodes.JsonArray();
         foreach (var tape in tapes)
         {
-            var plan = new Planner(Path.GetFileName(tape)[..^SessionTape.TapeSuffix.Length], tuning, from, to, verify) { Score = score, Chain = chain, ThinCheck = thinCheck };
+            var plan = new Planner(Path.GetFileName(tape)[..^SessionTape.TapeSuffix.Length], tuning, from, to, verify) { Score = score, Chain = chain, ThinCheck = thinCheck, ChainJson = json };
             var result = TapeReplay.Run(plugins, tape, visit: plan.Visit, retune: retune, samePath: true);
             plan.Done();
             Console.WriteLine(result);
             Console.WriteLine(plan.Summary());
             failed |= plan.Failed || result.PlayerOff > 0;
         }
+        if (json is not null)
+            Planner.WriteChainJson(json, chainJson!);
         return failed ? 2 : 0;
     }
 

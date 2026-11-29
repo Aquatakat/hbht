@@ -7,12 +7,14 @@ namespace HBHT.Core.Combat;
 public readonly record struct HeldBody(Combatant Body, Vector3 At, float Radius);
 
 /// <summary>
-/// One end of a transition (docs/battle-camera-design.md, section 9): the pose a take has as it's left (from its last strike's hold
-/// ending) or reached (half a second before its first strike), the drawn tick, its move, and the bodies it holds there. The chain's start
+/// One end of a transition (docs/battle-camera-design.md, section 9): the pose a take has at the tick it may be left from (its last
+/// strike's hold ending, <c>Ready</c>) or must be reached by (<c>Due</c>), the drawn tick, its move, and the bodies it holds there. The chain's start
 /// is one too: the pose the camera has when the plan is made, with no move.
 /// </summary>
 /// <param name="Free">A take beginning with a lull: nothing strikes in it, so it has no deadline, and the transition into it has all the time it needs.</param>
-public sealed record ChainEnd(Shot Pose, int Tick, TakeMove? Move, IReadOnlyList<HeldBody> Held, bool Free = false);
+/// <param name="Otherwise">An approach's due (<see cref="Tick"/>) is only a deadline the transition can meet: where it can't, the take is
+/// due by this, its first strike less the lead, instead.</param>
+public sealed record ChainEnd(Shot Pose, int Tick, TakeMove? Move, IReadOnlyList<HeldBody> Held, bool Free = false, int? Otherwise = null);
 
 /// <summary>
 /// A transition from one take to the next, priced (section 9): the turn (degrees), the travel (units), the pitch's change (degrees),
@@ -32,7 +34,7 @@ public sealed record CameraTransition(float Turn, float Travel, float PitchChang
 /// <summary>
 /// A take of a chain: the candidate, the moments it covers (indices into the plan's moments, first to last), its judgement (with sight),
 /// the drawn tick its last strike's hold ends (<see cref="Ready"/>, when it may be left) and the one it's due by (<see cref="Due"/>, half a
-/// second before its first strike).
+/// second before its first strike, or sooner for an approach's last two seconds).
 /// </summary>
 public sealed record ChainTake(CameraTake Take, int First, int Last, CameraJudgement Judgement, int Ready, int Due);
 
@@ -47,7 +49,8 @@ public sealed record CameraChainPlan(int Now, Shot? Start, IReadOnlyList<ChainTa
     public float Cost => Terms.Sum(t => t.Cost);
 
     /// <summary>
-    /// The chain's pose on drawn tick <paramref name="tick"/>: the start pose until the first transition leaves; inside a take, its move
+    /// The chain's pose on drawn tick <paramref name="tick"/>: the start pose until the first transition leaves (as the plan is made,
+    /// unless the first take's span hasn't begun); inside a take, its move
     /// running (<see cref="CameraTake.Running"/>); between two, the two blended with an ease over the transition's time, a stand-in for
     /// the mover; a cut jumps.
     /// </summary>
@@ -91,25 +94,33 @@ public static class CameraChain
     /// (<see cref="CameraTuning.ChainTurn"/>), <see cref="CameraTuning.ChainTravel"/> a unit of the aim's travel, sides
     /// (<see cref="SidesSwap"/>), the same move twice, and time. The time needed is the longest of the yaw's rest-to-rest time
     /// (<see cref="BeatShots.TurnTime"/>), the aim's flight (<see cref="CameraTuning.Flight"/>) and the pitch at
-    /// <see cref="CameraTuning.ChainPitchSpeed"/>; the time there is runs from <paramref name="left"/>'s tick to <paramref name="reached"/>'s.
+    /// <see cref="CameraTuning.ChainPitchSpeed"/>; the time there is runs from the tick the camera leaves to <paramref name="reached"/>'s.
     /// Short by up to <see cref="CameraTuning.ChainShortMost"/>, <see cref="CameraTuning.ChainShort"/> a second; by more, a cut
-    /// (<see cref="CameraTuning.ChainCut"/>) in place of the turn, the travel and the time. With <paramref name="running"/>, the pose the
-    /// take left runs on as it's held past its tick, and the time needed is measured again once from where it is as the camera leaves.
+    /// (<see cref="CameraTuning.ChainCut"/>) in place of the turn, the travel and the time.
+    /// <para>
+    /// The camera leaves as soon as it may (section 10's "setting off"): at <paramref name="left"/>'s tick (<c>Ready</c>), unless the next
+    /// take's span hasn't begun (<paramref name="begins"/>), then that less the time needed; never later than <paramref name="reached"/>'s
+    /// tick (<c>Due</c>) less the time needed, unless that's before <c>Ready</c> (then it leaves at <c>Ready</c>, short), and a free end
+    /// has no such limit. With <paramref name="running"/>, the pose the take left runs on as it's held past its tick; with
+    /// <paramref name="into"/>, the camera arrives into the next take's pose for the tick it arrives. The time needed is measured once
+    /// from the stored poses, and once more from those two.
+    /// </para>
     /// </summary>
-    public static CameraTransition Transition(ChainEnd left, ChainEnd reached, CameraTuning t, Func<int, Shot>? running = null)
+    public static CameraTransition Transition(ChainEnd left, ChainEnd reached, CameraTuning t, Func<int, Shot>? running = null,
+        Func<int, Shot>? into = null, int begins = int.MinValue)
     {
         var (turn, travel, pitch, need) = Needs(left.Pose, reached.Pose, t);
-        var there = reached.Free ? Math.Max(reached.Tick - left.Tick, need) : reached.Tick - left.Tick;
-        var leave = left.Tick + Math.Max(0, there - need);
-        var pose = left.Pose;
-        if (running is not null && leave > left.Tick)
+        var leave = Leave(need);
+        var pose = running is not null && leave > left.Tick ? running(leave) : left.Pose;
+        var goal = into is not null ? into(leave + need) : reached.Pose;
+        if (running is not null || into is not null)
         {
-            pose = running(leave);
-            (turn, travel, pitch, need) = Needs(pose, reached.Pose, t);
-            if (reached.Free)
-                there = Math.Max(there, need);
-            leave = left.Tick + Math.Max(0, there - need);
+            (turn, travel, pitch, need) = Needs(pose, goal, t);
+            leave = Leave(need);
         }
+        if (reached.Otherwise is { } later && !reached.Free && leave + need > reached.Tick)
+            return Transition(left, reached with { Tick = later, Otherwise = null }, t, running, into, begins);
+        var there = reached.Free ? Math.Max(reached.Tick - leave, need) : reached.Tick - leave;
         var shortBy = need - Math.Max(0, there);
         var cut = shortBy > t.ChainShortMost;
         var terms = new List<CameraTerm>();
@@ -124,11 +135,17 @@ public static class CameraChain
             if (shortBy > 0)
                 terms.Add(new(ShortOfTime, shortBy / 60f * t.ChainShort));
         }
-        if (SidesSwap(left with { Pose = pose }, reached, t))
+        if (SidesSwap(left with { Pose = pose }, reached with { Pose = goal }, t))
             terms.Add(new(Sides, t.ChainSides));
         if (left.Move is { } m && m == reached.Move)
             terms.Add(new(SameMove, t.ChainSameMove));
         return new CameraTransition(turn, travel, pitch, need, there, cut, cut ? Math.Max(left.Tick, reached.Tick) : leave, terms);
+
+        int Leave(int needed)
+        {
+            var at = Math.Max(left.Tick, begins == int.MinValue ? left.Tick : begins - needed);
+            return reached.Free ? at : Math.Max(left.Tick, Math.Min(at, reached.Tick - needed));
+        }
     }
 
     private static (float Turn, float Travel, float Pitch, int Need) Needs(Shot a, Shot b, CameraTuning t)
@@ -330,9 +347,17 @@ public static class CameraChain
         {
             var (g, k) = path[i];
             var c = g.Candidates[k];
-            takes.Add(new ChainTake(c.Take, g.First, g.Last, c.Judgement, g.Ready, g.Due));
             var tr = i == 0 ? FromStart(g, k) : Link(path[i - 1].G.Candidates[path[i - 1].K], c);
+            // A take isn't left before it's reached: where the one before was arrived at after its Ready, it's left from then.
+            if (i > 0 && transitions[^1].Arrive > tr.Leave && path[i - 1].G.Candidates[path[i - 1].K] is { } a && transitions[^1].Arrive > a.Exit.Tick)
+            {
+                var from = transitions[^1].Arrive;
+                tr = Transition(a.Exit with { Tick = from, Pose = a.Take.Running(from) }, c.Entry, t, a.Take.Running, c.Take.Running, c.Take.Start);
+            }
             transitions.Add(tr);
+            // An approach's due the transition couldn't meet gave way to the strike's.
+            var due = c.Entry.Otherwise is { } later && !tr.Cut && tr.Leave + tr.Need > g.Due ? later : g.Due;
+            takes.Add(new ChainTake(c.Take, g.First, g.Last, c.Judgement, Math.Max(g.Ready, due), due));
             foreach (var term in c.Judgement.Terms.Concat(tr.Terms))
                 terms[term.Name] = terms.GetValueOrDefault(term.Name) + term.Cost;
         }
@@ -340,13 +365,13 @@ public static class CameraChain
             [.. terms.Select(x => new CameraTerm(x.Key, x.Value)).OrderByDescending(x => x.Cost)],
             groups.Sum(g => g.Made), groups.Sum(g => g.Candidates.Count), field.Arena.SightTests - tests, evaluated, passes);
 
-        CameraTransition Link(Candidate a, Candidate b) => Transition(a.Exit, b.Entry, t, a.Take.Running);
+        CameraTransition Link(Candidate a, Candidate b) => Transition(a.Exit, b.Entry, t, a.Take.Running, b.Take.Running, b.Take.Start);
 
         CameraTransition FromStart(Group g, int k)
         {
             var c = g.Candidates[k];
             return present is { } p
-                ? Transition(new ChainEnd(p, now, null, g.AtNow), c.Entry, t)
+                ? Transition(new ChainEnd(p, now, null, g.AtNow), c.Entry, t, null, c.Take.Running)
                 : new CameraTransition(0, 0, 0, 0, c.Entry.Tick - now, false, now, []);
         }
 
@@ -382,7 +407,8 @@ public static class CameraChain
     /// A group of moments <paramref name="first"/> to <paramref name="last"/> as one take: its span (slice 3's for a moment alone, from
     /// the later of its first's start and now to its last's end, at least <see cref="CameraTuning.TakeLeast"/>), the tick it may be left
     /// (its last strike's hold ending; with none, its end) and the one it's due by (its first strike less
-    /// <see cref="CameraTuning.ChainLead"/>; with none, a lull's end or a walk's subject tick less it; never before now), and its
+    /// <see cref="CameraTuning.ChainLead"/>; with none, a lull's end or a walk's subject tick less it; sooner for an approach, by the start
+    /// of its walk's last <see cref="CameraTuning.TakeWalkWindow"/> ticks; never before now), and its
     /// candidates through the cheap tests, the eye and pitch at those two ticks too, thinned.
     /// </summary>
     private static Group Make(IReadOnlyList<CameraMoment> moments, int first, int last, int now, Shot? present, CameraDice dice, CameraField field, bool thin)
@@ -400,7 +426,16 @@ public static class CameraChain
             due = ms[0].End - t.ChainLead;
         else
             due = (ms[0].Subjects.Count > 0 ? ms[0].Subjects.Max(s => s.Tick) : ms[0].End) - t.ChainLead;
+        // An approach is due by the start of its walk's last TakeWalkWindow ticks, which the scorer judges against the take's pose.
+        // where the window hasn't begun as the plan is made; where the transition can't get there by then, the strike's stands (Otherwise).
         due = Math.Max(due, now);
+        int? otherwise = null;
+        foreach (var w in m.Approach)
+        {
+            var window = Math.Max(w.Start, w.End - t.TakeWalkWindow);
+            if (w.End > start && window > now && window < due)
+                (otherwise, due) = (otherwise ?? due, window);
+        }
         ready = Math.Max(ready, due);
         var g = new Group { First = first, Last = last, Moment = m, Start = start, End = end, Ready = ready, Due = due };
         g.Instants = CameraTakes.Instants(m, start, end, field);
@@ -422,7 +457,7 @@ public static class CameraChain
             var exit = take.Running(ready);
             if (!CameraScorer.Judge(entry, none, field.Arena, false).Allowed || !CameraScorer.Judge(exit, none, field.Arena, false).Allowed)
                 continue;
-            all.Add(new Candidate(take, j, new ChainEnd(entry, due, take.Move, atDue, ms[0].Lull), new ChainEnd(exit, ready, take.Move, atReady)));
+            all.Add(new Candidate(take, j, new ChainEnd(entry, due, take.Move, atDue, ms[0].Lull, otherwise), new ChainEnd(exit, ready, take.Move, atReady)));
         }
         all.Sort((x, y) => x.Cost.CompareTo(y.Cost));
         g.All = all;

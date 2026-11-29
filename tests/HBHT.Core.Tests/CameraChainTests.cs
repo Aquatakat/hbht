@@ -97,7 +97,122 @@ public sealed class CameraChainTests
         Assert.Equal(0, Term(tr.Terms, CameraChain.ShortOfTime));
         Assert.Equal(30 + 6, tr.Cost, 2);
         Assert.Equal((int)MathF.Ceiling(BeatShots.TurnTime(30 * Deg, Tuning) * 60), tr.Need);
-        Assert.Equal(600 - tr.Need, tr.Leave);
+        // It leaves as soon as it may: at once, or as the next take's span begins, less the time it needs.
+        Assert.Equal(0, tr.Leave);
+        var later = CameraChain.Transition(End(Pose(At(0, 0), 0, 12, 9), 0), End(Pose(At(2, 0), 30, 12, 9), 600), Tuning, begins: 300);
+        Assert.Equal(300 - later.Need, later.Leave);
+        Assert.Equal(300, later.Arrive);
+    }
+
+    [Fact]
+    public void ATransitionThatCantBeMadeInTimeLeavesAtOnceAndIsShortAsBefore()
+    {
+        var need = (int)MathF.Ceiling(BeatShots.TurnTime(120 * Deg, Tuning) * 60);
+        var to = Pose(At(0, 0), 120, 12, 9);
+        var tr = CameraChain.Transition(End(Pose(At(0, 0), 0, 12, 9), 0), End(to, need - 30), Tuning, _ => Pose(At(0, 0), 0, 12, 9), _ => to, -100);
+        Assert.Equal(0, tr.Leave);
+        Assert.False(tr.Cut);
+        Assert.Equal(30, tr.Short);
+        Assert.Equal(0.5f * Tuning.ChainShort, Term(tr.Terms, CameraChain.ShortOfTime), 2);
+    }
+
+    [Fact]
+    public void WithTheFirstStrikeFarOffTheCameraSetsOffAtOnce()
+    {
+        var t = Tuning with { TakeRandom = 0 };
+        var one = Blow(_a, At(2, 0), _b, At(0, 0), 900, 0);
+        var start = Pose(At(1, 0), 70, 12, 9);
+        var plan = CameraChain.Plan([one], 0, start, CameraDice.For(1, 0), Field(t))!;
+        var tr = plan.Transitions[0];
+        Assert.False(tr.Cut);
+        Assert.Equal(0, tr.Leave);
+        Assert.NotEqual(start, plan.At(2));
+        // In the take's own pose, riding its move, long before the old leaving tick (its due less the time needed).
+        var oldLeave = plan.Takes[0].Due - tr.Need;
+        Assert.True(tr.Arrive < oldLeave - 300, $"arrives {tr.Arrive}, the old leaving {oldLeave}");
+        Assert.Equal(plan.Takes[0].Take.Running(tr.Arrive + 10), plan.At(tr.Arrive + 10));
+    }
+
+    [Fact]
+    public void APlanMadeInsideAnApproachsWindowIsNotShortForTheWalk()
+    {
+        var t = Tuning with { TakeRandom = 0 };
+        var walk = new ScheduledWalk(_a, 0, 0, 600, At(-20, 0), At(-1, 0), 19, [At(-20, 0), At(-1, 0)]);
+        var blow = Blow(_a, At(-1, 0), _b, At(0, 0), 700, 0) with { Approach = [walk] };
+        var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50), Bounds, t),
+            (c, tick) => c == _a ? Vector3.Lerp(At(-20, 0), At(-1, 0), Math.Clamp(tick / 600f, 0, 1)) : c == _b ? At(0, 0) : null, [_a, _b]);
+        var plan = CameraChain.Plan([blow], 500, Pose(At(-3, 0), 120, 12, 9), CameraDice.For(1, 0), field)!;
+        Assert.Equal(700 - t.ChainLead, plan.Takes[0].Due);
+        Assert.Equal(0, plan.Transitions[0].Short);
+        // Just before the window, with a turn too far to make by its start: the strike's due stands, and it isn't short.
+        var before = CameraChain.Plan([blow], 470, Pose(At(-3, 0), 300, 12, 9), CameraDice.For(1, 0), field)!;
+        Assert.Equal(0, before.Transitions[0].Short);
+    }
+
+    [Fact]
+    public void FromTheStartPoseTheCameraLeavesAtOnceEvenBeforeTheFirstTakesSpan()
+    {
+        var t = Tuning with { TakeRandom = 0 };
+        var one = Blow(_a, At(2, 0), _b, At(0, 0), 900, 400);
+        var start = Pose(At(1, 0), 70, 12, 9);
+        var plan = CameraChain.Plan([one], 0, start, CameraDice.For(1, 0), Field(t))!;
+        var tr = plan.Transitions[0];
+        Assert.True(plan.Takes[0].Take.Start >= 400);
+        Assert.Equal(0, tr.Leave);
+        Assert.True(tr.Arrive < 200, $"arrives {tr.Arrive}");
+        var x = tr.Arrive + 5;
+        Assert.Equal(plan.Takes[0].Take.Running(x), plan.At(x));
+        Assert.NotEqual(plan.At(x), plan.At(x + 1));
+    }
+
+    [Fact]
+    public void ATakeReachedLateIsNotLeftBeforeItsReached()
+    {
+        var t = Tuning with { TakeRandom = 0, ChainGroupMost = 1 };
+        // A short hold: the first take may be left at 45, and is due by 10.
+        var blow = Blow(_a, At(2, 0), _b, At(0, 0), 40, 0);
+        var one = blow with { Strikes = [blow.Strikes[0] with { HoldEnd = 45 }] };
+        var two = Blow(_c, At(14, 2), _d, At(14, 0), 400, 20);
+        var late = 0;
+        for (var yaw = 0; yaw < 360; yaw += 15)
+        {
+            var plan = CameraChain.Plan([one, two], 0, Pose(At(1, 0), yaw, 12, 9), CameraDice.For(1, 0), Field(t))!;
+            if (plan.Takes.Count < 2)
+                continue;
+            if (!plan.Transitions[0].Cut && plan.Transitions[0].Arrive > plan.Takes[0].Ready)
+                late++;
+            Assert.True(plan.Transitions[1].Leave >= plan.Transitions[0].Arrive, $"yaw {yaw}: leaves {plan.Transitions[1].Leave}, the one before arrived {plan.Transitions[0].Arrive}");
+        }
+        Assert.True(late > 0, "no start pose had the first take reached after its Ready");
+    }
+
+    [Fact]
+    public void ATakeIsLeftAtItsLastHoldsEndWhenTheNextHasBegun()
+    {
+        var t = Tuning with { TakeRandom = 0, ChainGroupMost = 1 };
+        var one = Blow(_a, At(2, 0), _b, At(0, 0), 100, 0);
+        var two = Blow(_c, At(14, 2), _d, At(14, 0), 700, 50);
+        var plan = CameraChain.Plan([one, two], 0, Pose(At(1, 0), 0, 12, 9), CameraDice.For(1, 0), Field(t))!;
+        Assert.Equal(2, plan.Takes.Count);
+        Assert.Equal(plan.Takes[0].Ready, plan.Transitions[1].Leave);
+        // Where the next hasn't begun, it's left so as to arrive as the next's span begins.
+        var (a, b) = Apart(700);
+        var later = CameraChain.Plan([a, b], 0, Pose(At(1, 0), 0, 12, 9), CameraDice.For(1, 0), Field(t))!;
+        Assert.Equal(later.Takes[1].Take.Start, later.Transitions[1].Arrive);
+    }
+
+    [Fact]
+    public void ATakeWithAnApproachIsReachedBeforeTheWalksLastTwoSeconds()
+    {
+        var t = Tuning with { TakeRandom = 0 };
+        var walk = new ScheduledWalk(_a, 0, 0, 600, At(-20, 0), At(-1, 0), 19, [At(-20, 0), At(-1, 0)]);
+        var blow = Blow(_a, At(-1, 0), _b, At(0, 0), 700, 0) with { Approach = [walk] };
+        var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50), Bounds, t),
+            (c, tick) => c == _a ? Vector3.Lerp(At(-20, 0), At(-1, 0), Math.Clamp(tick / 600f, 0, 1)) : c == _b ? At(0, 0) : null, [_a, _b]);
+        var plan = CameraChain.Plan([blow], 0, Pose(At(-10, 0), 120, 12, 9), CameraDice.For(1, 0), field)!;
+        Assert.Equal(600 - t.TakeWalkWindow, plan.Takes[0].Due);
+        Assert.False(plan.Transitions[0].Cut);
+        Assert.True(plan.Transitions[0].Arrive <= 600 - t.TakeWalkWindow, $"arrives {plan.Transitions[0].Arrive}");
     }
 
     [Fact]

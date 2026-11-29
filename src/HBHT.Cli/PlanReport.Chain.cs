@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using HBHT.Core.Cameras;
 using HBHT.Core.Combat;
 
@@ -16,6 +18,9 @@ internal static partial class PlanReport
         /// <summary>Plan each chain unthinned too, and count where the two differ.</summary>
         public bool ThinCheck { get; init; }
 
+        /// <summary>With <c>--chain-json</c>: the sequences written for a picture, shared by every tape's planner.</summary>
+        public JsonArray? ChainJson { get; init; }
+
         // The sequence open.
         private int _chainBegin, _cutsAtBegin;
         private CameraChainPlan? _chainPlan;
@@ -24,6 +29,11 @@ internal static partial class PlanReport
         private float? _presentStrikeYaw, _chainStrikeYaw;
         private readonly List<string> _strikeLines = [];
         private SideStats _seqPresent = new(), _seqChain = new();
+        private Shot? _presentLast, _chainLast;
+        private int _presentRun, _chainRun;
+        private JsonArray? _jsonStrikes, _jsonSamples;
+        private int _jsonBegin;
+        private long _jsonOffset;
 
         // Over the segment.
         private readonly SideStats _tapePresent = new(), _tapeChain = new();
@@ -42,20 +52,40 @@ internal static partial class PlanReport
             public float Whole;
             public int Cuts, Short, Strikes, Unseen;
 
+            /// <summary>Drawn ticks at rest while watching (the pose as the tick before's, <see cref="Still"/>), and the longest stretch of them.</summary>
+            public int Rest, Longest;
+
             public void Add(SideStats s)
             {
                 BetweenStrikes.AddRange(s.BetweenStrikes);
                 (Whole, Cuts, Short, Strikes, Unseen) = (Whole + s.Whole, Cuts + s.Cuts, Short + s.Short, Strikes + s.Strikes, Unseen + s.Unseen);
+                (Rest, Longest) = (Rest + s.Rest, Math.Max(Longest, s.Longest));
             }
 
             public string Line(bool shorts) => string.Create(CultureInfo.InvariantCulture,
                 $"yaw between strikes {(BetweenStrikes.Count == 0 ? "-" : string.Join(" ", BetweenStrikes.Select(x => x.ToString("F0", CultureInfo.InvariantCulture))))}"
                 + $" (largest {(BetweenStrikes.Count == 0 ? 0 : BetweenStrikes.Max()):F0}°); whole yaw {Whole:F0}°; cuts {Cuts}; "
-                + $"{(shorts ? $"short of time {Short}; " : "")}strikes {Strikes}, target unseen {Unseen}");
+                + $"{(shorts ? $"short of time {Short}; " : "")}strikes {Strikes}, target unseen {Unseen}; at rest {Rest} ticks, longest {Longest}");
 
             public string Row(bool shorts) => string.Create(CultureInfo.InvariantCulture,
                 $"strike pairs {BetweenStrikes.Count}, median {Median(BetweenStrikes):F0}°, largest {(BetweenStrikes.Count == 0 ? 0 : BetweenStrikes.Max()):F0}°, "
-                + $"over 30° {BetweenStrikes.Count(x => x > 30)}; whole yaw {Whole:F0}°; cuts {Cuts}; {(shorts ? $"short of time {Short}; " : "")}strikes {Strikes}, target unseen {Unseen}");
+                + $"over 30° {BetweenStrikes.Count(x => x > 30)}; whole yaw {Whole:F0}°; cuts {Cuts}; {(shorts ? $"short of time {Short}; " : "")}strikes {Strikes}, target unseen {Unseen}; at rest {Rest} ticks, longest {Longest}");
+        }
+
+        // At rest: yaw and pitch within 1e-4 rad (0.006°) of the tick before's, the distance and the aim within 0.001 units.
+        private static bool Still(Shot a, Shot b) => MathF.Abs(Shot.Wrap(a.Yaw - b.Yaw)) < 1e-4f && MathF.Abs(a.Pitch - b.Pitch) < 1e-4f
+            && MathF.Abs(a.Distance - b.Distance) < 1e-3f && System.Numerics.Vector3.Distance(a.Aim, b.Aim) < 1e-3f;
+
+        private static void Rest(SideStats s, Shot? pose, ref Shot? last, ref int run)
+        {
+            if (pose is { } p && last is { } l && Still(p, l))
+            {
+                s.Rest++;
+                s.Longest = Math.Max(s.Longest, ++run);
+            }
+            else
+                run = 0;
+            last = pose;
         }
 
         private void ChainBegin(BattleDrawing drawing, BattleTimeline tl)
@@ -69,6 +99,8 @@ internal static partial class PlanReport
             _presentYaw = _chainYaw = _presentStrikeYaw = _chainStrikeYaw = null;
             _strikeLines.Clear();
             (_seqPresent, _seqChain) = (new(), new());
+            (_presentLast, _chainLast, _presentRun, _chainRun) = (null, null, 0, 0);
+            _jsonStrikes = _jsonSamples = null;
         }
 
         private void ChainTick(BattleDrawing drawing, BattleTimeline tl, long offset)
@@ -95,6 +127,16 @@ internal static partial class PlanReport
             }
             var present = Shown(drawing);
             var chain = _chainPlan?.At(tl.Now) ?? present;
+            Rest(_seqPresent, present, ref _presentLast, ref _presentRun);
+            if (_chainPlan is not null)
+                Rest(_seqChain, chain, ref _chainLast, ref _chainRun);
+            if (ChainJson is not null && _shown)
+            {
+                if (_jsonSamples is null)
+                    (_jsonSamples, _jsonStrikes, _jsonBegin, _jsonOffset) = ([], [], tl.Now, offset);
+                if ((tl.Now - _jsonBegin) % 6 == 0)
+                    _jsonSamples.Add(Sample(drawing, tl, offset, present, chain));
+            }
             if (present is { } p)
             {
                 if (_presentYaw is { } y)
@@ -120,6 +162,13 @@ internal static partial class PlanReport
                 Count(_seqPresent, present, pSeen, ref _presentStrikeYaw);
                 Count(_seqChain, chain, cSeen, ref _chainStrikeYaw);
                 var source = r.Source is null ? "-" : Name(r.Source);
+                _jsonStrikes?.Add(new JsonObject
+                {
+                    ["tick"] = Ticks(tl.Now, offset),
+                    ["source"] = r.Source is null ? null : Who(r.Source),
+                    ["target"] = Who(r.Target),
+                    ["kind"] = r.Kind.ToString(),
+                });
                 _strikeLines.Add($"    strike {T(tl.Now, offset)} {source} → {Name(r.Target)}: present {Brief(present)} {Seen(pSeen)}; chain {Brief(chain)} {Seen(cSeen)}");
                 if (cSeen is { } why)
                     _corners.Add($"{segment} {T(tl.Now, offset)}: the chain's pose {Brief(chain)} doesn't see {Name(r.Target)} ({why}) at {source}'s strike");
@@ -168,6 +217,8 @@ internal static partial class PlanReport
             }
             _tapePresent.Add(_seqPresent);
             _tapeChain.Add(_seqChain);
+            if (ChainJson is not null && _jsonSamples is not null)
+                ChainJson.Add(SequenceJson(_chainPlan));
             if (!_shown)
                 return;
             foreach (var line in _strikeLines)
@@ -238,6 +289,114 @@ internal static partial class PlanReport
             $"[yaw {Shot.Wrap(p.Yaw) * 180 / MathF.PI:F0}° pitch {p.Pitch * 180 / MathF.PI:F0}° d {p.Distance:F1}]");
 
         private static string Seen(CameraRefusal? why) => why is null ? "sees it" : $"doesn't see it ({why})";
+
+        // --chain-json: what a picture of both cameras from above needs. Ticks are {session, drawn}; yaw and pitch in degrees; takes
+        // numbered from 1 as the printout does, 0 the pose the plan starts from.
+        private static JsonObject Ticks(int drawn, long offset) => new() { ["session"] = drawn + offset, ["drawn"] = drawn };
+
+        private static JsonObject Who(Combatant c) => new() { ["name"] = c.Sheet.Name, ["slot"] = c.Slot };
+
+        private static JsonArray Vec(System.Numerics.Vector3 v) => [Math.Round(v.X, 3), Math.Round(v.Y, 3), Math.Round(v.Z, 3)];
+
+        private static JsonObject? PoseJson(Shot? s) => s is not { } p ? null : new JsonObject
+        {
+            ["aim"] = Vec(p.Aim),
+            ["yaw"] = Math.Round(Shot.Wrap(p.Yaw) * 180 / MathF.PI, 2),
+            ["pitch"] = Math.Round(p.Pitch * 180 / MathF.PI, 2),
+            ["distance"] = Math.Round(p.Distance, 3),
+            ["eye"] = Vec(p.Eye),
+        };
+
+        private JsonObject Sample(BattleDrawing drawing, BattleTimeline tl, long offset, Shot? present, Shot? chain)
+        {
+            var bodies = new JsonArray();
+            foreach (var b in drawing.Battle.Combatants)
+            {
+                if (drawing.Composer.BodyAt(b, tl.Now) is not { } at)
+                    continue;
+                bodies.Add(new JsonObject
+                {
+                    ["name"] = b.Sheet.Name, ["slot"] = b.Slot, ["party"] = b.Party,
+                    ["x"] = Math.Round(at.X, 3), ["z"] = Math.Round(at.Z, 3), ["y"] = Math.Round(at.Y, 3),
+                });
+            }
+            var c = PoseJson(chain);
+            if (c is not null && _chainPlan is { } plan)
+            {
+                var n = -1;
+                for (var i = 0; i < plan.Transitions.Count; i++)
+                {
+                    if (plan.Transitions[i].Leave <= tl.Now)
+                        n = i;
+                }
+                if (n < 0)
+                    c["in"] = 0;
+                else if (!plan.Transitions[n].Cut && tl.Now < plan.Transitions[n].Arrive)
+                    c["between"] = new JsonArray(n, n + 1);
+                else
+                    c["in"] = n + 1;
+            }
+            else if (c is not null)
+                c["unplanned"] = true;
+            return new JsonObject { ["tick"] = Ticks(tl.Now, offset), ["bodies"] = bodies, ["present"] = PoseJson(present), ["chain"] = c };
+        }
+
+        private JsonObject SequenceJson(CameraChainPlan? plan)
+        {
+            var o = _jsonOffset;
+            var takes = new JsonArray();
+            var transitions = new JsonArray();
+            if (plan is not null)
+            {
+                for (var i = 0; i < plan.Takes.Count; i++)
+                {
+                    var take = plan.Takes[i];
+                    var (held, to) = plan.Held(i);
+                    takes.Add(new JsonObject
+                    {
+                        ["take"] = i + 1,
+                        ["moments"] = new JsonArray(take.First + 1, take.Last + 1),
+                        ["move"] = take.Take.Move.ToString(),
+                        ["span"] = new JsonArray(Ticks(take.Take.Start, o), Ticks(take.Take.End, o)),
+                        ["held"] = new JsonArray(Ticks(held, o), to is { } x ? Ticks(x, o) : null),
+                        ["ready"] = Ticks(take.Ready, o),
+                        ["due"] = Ticks(take.Due, o),
+                        ["from"] = PoseJson(take.Take.From),
+                        ["to"] = PoseJson(take.Take.To),
+                        ["cost"] = Math.Round(take.Judgement.Cost, 2),
+                    });
+                    var tr = plan.Transitions[i];
+                    transitions.Add(new JsonObject
+                    {
+                        ["into"] = i + 1,
+                        ["leaves"] = Ticks(tr.Leave, o),
+                        ["arrives"] = Ticks(tr.Arrive, o),
+                        ["turn"] = Math.Round(tr.Turn, 2),
+                        ["travel"] = Math.Round(tr.Travel, 3),
+                        ["needs"] = tr.Need,
+                        ["there"] = tr.There,
+                        ["cut"] = tr.Cut,
+                        ["cost"] = Math.Round(tr.Cost, 2),
+                    });
+                }
+            }
+            return new JsonObject
+            {
+                ["segment"] = segment,
+                ["sequence"] = _sequence,
+                ["begins"] = Ticks(_chainBegin, o),
+                ["ends"] = _jsonSamples is { Count: > 0 } s ? s[^1]!["tick"]!.DeepClone() : null,
+                ["planned"] = plan is null ? null : Ticks(plan.Now, o),
+                ["start"] = PoseJson(plan?.Start),
+                ["strikes"] = _jsonStrikes,
+                ["takes"] = takes,
+                ["transitions"] = transitions,
+                ["samples"] = _jsonSamples,
+            };
+        }
+
+        public static void WriteChainJson(JsonArray sequences, string file) =>
+            File.WriteAllText(file, new JsonObject { ["sequences"] = sequences, ["sampleEvery"] = 6 }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
 
         private void ChainSummary(StringBuilder sb)
         {
