@@ -16,7 +16,7 @@ A new battle camera is built beside the old one, on behind `--battle-camera enha
 | Aiming at a body | `BattleAim`: one pose a target, fixed while the menu is open, panned between | 8 |
 | The hand, the menus, a throw's free cursor, the area reticle | the old camera (`EnhancedCamera`) | |
 
-All of it is merged on local `main`, 132 commits ahead of origin and **not pushed**: the user hasn't asked for a push. The fast suite passes (3,358 passed, 16 skipped) and the game, the editor and the CLI build.
+All of it is merged on local `main`, more than 130 commits ahead of origin and **not pushed**: the user hasn't asked for a push. The fast suite passes (3,358 passed, 16 skipped) and the game, the editor and the CLI build.
 
 **What the user has seen.** The dry chain's comparison (slice 4: "the movement decisions it's making look good") and one tape under slice 5 alone (`out/recordings/2026-11-29_110041`, ten notes, read in the plan's section 15). Every one of its notes is answered in code since. Slices 6 to 8 and those fixes are **unplayed**.
 
