@@ -635,30 +635,32 @@ public sealed class CameraDriver
         return (motion.Rest, (int)MathF.Ceiling(MathF.Max(turn, aim) * 60));
     }
 
-    private (Combatant Who, CameraOpeningChoice? Choice)? _opening;
+    private (Combatant Who, CameraOpeningChoice? Choice, Shot? Pose, bool Keep)? _opening;
 
-    /// <summary>Every opening shot chosen: the drawn tick, whose, the choice (null: none sees them), and its wall time, for the tests and the log.</summary>
-    public List<(int Tick, Combatant Who, CameraOpeningChoice? Choice, double Ms)> Openings { get; } = [];
+    /// <summary>Every opening shot chosen: the drawn tick, whose, the choice (null: none sees them), whether the pose shown was kept, and its wall time.</summary>
+    public List<(int Tick, Combatant Who, CameraOpeningChoice? Choice, bool Kept, double Ms)> Openings { get; } = [];
 
     /// <summary>
     /// The opening shot of <paramref name="who"/>'s turn (section 11, <see cref="CameraOpening"/>), from the view last had,
     /// <paramref name="last"/>; chosen once a turn, on the tick it's first asked for, and kept till another's turn or a sequence of
     /// watching. Null where no candidate sees them, which leaves the present camera's own.
     /// </summary>
-    public Shot? Opening(Combatant who, Vector2 heading, Shot last, BattleComposer composer, Battle battle, CameraTuning t)
+    public (Shot Pose, bool Keep)? Opening(Combatant who, Vector2 heading, Shot last, BattleComposer composer, Battle battle, CameraTuning t)
     {
         if (_opening is { } o && o.Who == who)
-            return o.Choice?.Pose;
+            return o.Pose is { } p ? (p, o.Keep) : null;
         var at = CameraProfile.Now;
         var field = Field(battle, composer, t);
         var tick = composer.Timeline().Now;
         var choice = CameraOpening.Choose(who, heading, last, tick, field);
-        _opening = (who, choice);
-        Openings.Add((tick, who, choice, CameraProfile.Ms(CameraProfile.Now - at)));
+        // Kept: the pose shown is near enough the one chosen and serves, so the turn opens on it with no cut, and B holds it.
+        var keep = choice is not null && CameraOpening.Keeps(last, choice, who, tick, field);
+        _opening = (who, choice, keep ? last : choice?.Pose, keep);
+        Openings.Add((tick, who, choice, keep, CameraProfile.Ms(CameraProfile.Now - at)));
         Note(choice is { } c
-            ? FormattableString.Invariant($"{tick}: {who.Sheet.Name}'s turn opens, turned {Shot.Wrap(c.Pose.Yaw - last.Yaw) / Deg:F0}°, cost {c.Judgement.Cost:F0}, work {c.Work} ({c.Candidates} poses, {c.Judged} judged)")
+            ? FormattableString.Invariant($"{tick}: {who.Sheet.Name}'s turn opens{(keep ? " on the pose shown" : "")}, the pose chosen turned {Shot.Wrap(c.Pose.Yaw - last.Yaw) / Deg:F0}°, cost {c.Judgement.Cost:F0}, work {c.Work} ({c.Candidates} poses, {c.Judged} judged)")
             : FormattableString.Invariant($"{tick}: {who.Sheet.Name}'s turn opens, no opening shot sees them"));
-        return choice?.Pose;
+        return _opening.Value.Pose is { } q ? (q, keep) : null;
     }
 
     private CameraField Field(Battle battle, BattleComposer composer, CameraTuning t)

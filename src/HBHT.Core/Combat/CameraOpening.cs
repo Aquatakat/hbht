@@ -55,16 +55,9 @@ public static class CameraOpening
         }
         var instant = new CameraInstant(tick, [new CameraBeat(who, null, 0)], subjects, bodies);
 
-        // Aimed at the subjects' weighted middle, at the nearest distance holding the character and the nearest enemy, and every subject
-        // weighed; and TakeWider times the first.
-        var aim = Vector3.Zero;
-        var weights = 0f;
-        foreach (var s in subjects)
-            (aim, weights) = (aim + s.At * s.Weight, weights + s.Weight);
-        aim /= weights;
-        var lens = field.Arena.Lens;
-        var pair = subjects.Take(2).Select(s => new ShotSubject(s.At, RadiusOf(s.Body, bodies), s.Weight)).ToList();
-        var all = subjects.Select(s => new ShotSubject(s.At, RadiusOf(s.Body, bodies), s.Weight)).ToList();
+        // A follow pose: aimed at the character, at the follow shot's own pitches and distances, the yaw free. Enemies are held by where
+        // it looks and how far back it stands; the character is in the middle by construction.
+        var aim = me.At;
         var yaws = new List<float> { last.Yaw };
         for (var i = 0; i < t.PlannerOpenYaws; i++)
             yaws.Add(i * MathF.Tau / t.PlannerOpenYaws);
@@ -73,13 +66,8 @@ public static class CameraOpening
         {
             foreach (var p in t.PlannerOpenPitches)
             {
-                var pitch = p * Deg;
-                var d = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(pair, aim, yaw, pitch, lens));
-                var dAll = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(all, aim, yaw, pitch, lens));
-                poses.Add(new Shot(aim, yaw, pitch, d));
-                poses.Add(new Shot(aim, yaw, pitch, d * t.TakeWider));
-                if (dAll > d * t.TakeWider * 1.05f)
-                    poses.Add(new Shot(aim, yaw, pitch, dAll));
+                foreach (var d in t.PlannerOpenDistances)
+                    poses.Add(new Shot(aim, yaw, p * Deg, d));
             }
         }
 
@@ -113,6 +101,22 @@ public static class CameraOpening
         var sight = field.Arena.SightTests - tests;
         var work = (long)poses.Count * t.PlannerCheapWork + (long)sight * t.PlannerSightWork;
         return best is { } won ? new CameraOpeningChoice(won.Pose, won.J, poses.Count, judgedCount, sight, work, nearest) : null;
+    }
+
+    /// <summary>
+    /// Whether the opening keeps <paramref name="shown"/> rather than cutting to <paramref name="chosen"/> (section 10, "Ending a
+    /// sequence"): within <see cref="CameraTuning.PlannerOpenKeepAim"/> and <see cref="CameraTuning.PlannerOpenKeepTurn"/> of it, seeing
+    /// the character, and framing the nearest enemy within <see cref="CameraTuning.PlannerOpenFall"/>.
+    /// </summary>
+    public static bool Keeps(Shot shown, CameraOpeningChoice chosen, Combatant who, int tick, CameraField field)
+    {
+        var t = field.Arena.Tuning;
+        if (Vector3.Distance(shown.Aim, chosen.Pose.Aim) > t.PlannerOpenKeepAim || MathF.Abs(Shot.Wrap(shown.Yaw - chosen.Pose.Yaw)) > t.PlannerOpenKeepTurn * Deg)
+            return false;
+        var bodies = field.BodiesAt(tick);
+        if (bodies.FirstOrDefault(b => b.Body == who) is not { Body: not null } me || field.Arena.Sees(shown, me.Sphere, bodies) is not null)
+            return false;
+        return chosen.Nearest is not { } n || bodies.FirstOrDefault(b => b.Body == n) is not { Body: not null } e || field.Arena.Framed(shown, e.Sphere);
     }
 
     // The opening's own terms for a pose.

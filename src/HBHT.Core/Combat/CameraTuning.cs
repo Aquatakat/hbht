@@ -1113,8 +1113,24 @@ public sealed record CameraTuning
     /// </summary>
     public int PlannerOpenYaws { get; init; } = 24;
 
-    /// <summary>The opening shot's candidate pitches, degrees.</summary>
-    public float[] PlannerOpenPitches { get; init; } = [8, 14, 20];
+    /// <summary>
+    /// The opening shot's candidate pitches, degrees, and distances: the follow shot's own range, as it is a follow pose aimed at the
+    /// character (<see cref="ShoulderLeast"/> to <see cref="PreferredPitch"/> plus <see cref="TurnRise"/>; <see cref="MinDistance"/> to
+    /// <see cref="ShoulderDistance"/>).
+    /// </summary>
+    public float[] PlannerOpenPitches { get; init; } = [10, 14, 18];
+
+    /// <inheritdoc cref="PlannerOpenPitches"/>
+    public float[] PlannerOpenDistances { get; init; } = [6, 9, 14];
+
+    /// <summary>
+    /// The opening keeps the pose shown rather than cutting where it's within this many units of aim and <see cref="PlannerOpenKeepTurn"/>
+    /// degrees of yaw of the pose chosen, and itself sees the character and frames the nearest enemy within <see cref="PlannerOpenFall"/>.
+    /// </summary>
+    public float PlannerOpenKeepAim { get; init; } = 8;
+
+    /// <inheritdoc cref="PlannerOpenKeepAim"/>
+    public float PlannerOpenKeepTurn { get; init; } = 30;
 
     /// <summary>The distance from the character, units, at which an enemy's weight in the opening shot has fallen to nothing; the nearest's is 1.</summary>
     public float PlannerOpenFall { get; init; } = 30;

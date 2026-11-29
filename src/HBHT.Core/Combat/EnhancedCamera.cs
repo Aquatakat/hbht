@@ -177,7 +177,7 @@ public sealed class EnhancedCamera
     /// Under <see cref="CameraTuning.Planner"/>, the turn's opening shot (docs/battle-camera-design.md, section 11): given the character
     /// and the pose shown, the pose a turn's first opening cuts to in place of its own; null keeps its own. Set by the director.
     /// </summary>
-    public Func<Combatant, Shot, Shot?>? Opener { get; set; }
+    public Func<Combatant, Shot, (Shot Pose, bool Keep)?>? Opener { get; set; }
 
     /// <summary>
     /// Whether a turn of the player's opens this tick, begun or come back to from a menu or an aim: the one tick of it that may cut.
@@ -643,6 +643,8 @@ public sealed class EnhancedCamera
         var served = false;
         // A turn of the player's come back to on the shot shown, kept (EnterKeep): the last of the way is eased, never cut.
         var keptTurn = false;
+        // Under the planner, a turn's first opening is cut or kept by the opener alone (Opener).
+        var openerDecides = false;
         var letGo = _wasHolding && !Holding;
         _wasHolding = Holding;
         if (fresh)
@@ -657,11 +659,13 @@ public sealed class EnhancedCamera
             if (!Holding)
                 _openFresh = false;
             // Under the planner, a turn's first opening cuts to the scorer's opening shot (CameraOpening), chosen from the view shown.
-            if (opening && !Holding && Opener is { } opener && scene.Current is { } opensFor && opener(opensFor, shownAt.Current) is { } chosen)
+            // Its turn shot (TurnShot) is already that pose; the cut is the opener's alone: none where it kept the pose shown.
+            if (opening && !Holding && Opener is { } opener && scene.Current is { } opensFor && opener(opensFor, headed) is { } chosen)
             {
-                goal = chosen;
-                _cutNow = Vector3.Distance(chosen.Aim, shownAt.Current.Aim) > 1e-3f || MathF.Abs(Shot.Wrap(chosen.Yaw - shownAt.Current.Yaw)) > 1e-3f
-                    || MathF.Abs(chosen.Pitch - shownAt.Current.Pitch) > 1e-3f || MathF.Abs(chosen.Distance - shownAt.Current.Distance) > 1e-3f;
+                goal = chosen.Pose;
+                (_cutNow, openerDecides) = (!chosen.Keep, true);
+                if (chosen.Keep)
+                    (served, keptTurn) = (true, true);
             }
             var freshShot = goal;
             if (!opening && MathF.Abs(Shot.Wrap(goal.Yaw - headed.Yaw)) <= Rad(t.EnterKeepTurn)
@@ -817,7 +821,7 @@ public sealed class EnhancedCamera
         // While the player watches, a shot of the director's own (Steady) is flown to rather than cut to within WatchCutDistance: a hard
         // cut says a party member's turn is the player's.
         var cutDistance = Watched && Steady ? t.WatchCutDistance : t.CutDistance;
-        var cut = !Holding && !_intro && (_cutNow || mayCut && (travel > cutDistance || turn > Rad(t.CutTurn) || tilt > Rad(t.CutPitch))
+        var cut = !Holding && !_intro && (_cutNow || !openerDecides && (mayCut && (travel > cutDistance || turn > Rad(t.CutTurn) || tilt > Rad(t.CutPitch))
             // A turn come back to on the shot shown kept eases the last of the way even with the character a little past the frame's
             // edge: the kept shot holds them, and a cut of an unturned view by a unit or so of aim is a notch while the player holds the
             // stick (the bandits' 2646 before the walked turn's low shot: edge 1.01, 1.4 of aim, 0° round).
@@ -828,7 +832,7 @@ public sealed class EnhancedCamera
             // plan a few degrees back just before the turn opened had already turned the view round toward it, and the turn's shot 16°
             // back was glided to (the bandits' 12951–12955).
             || entering && Mode is ViewMode.Watch or ViewMode.Control && turn > Rad(8) && Shot.Wrap(goal.Yaw - now.Yaw) * _recentTurn < 0
-                && MathF.Abs(_recentTurn) > Rad(1));
+                && MathF.Abs(_recentTurn) > Rad(1)));
         if (Holding)
             _cutNow = false;
         // Into an aim, about one, or back from one to the turn, the move is a pan, not a cut, so the player sees where they're aiming. A
@@ -1402,9 +1406,6 @@ public sealed class EnhancedCamera
         _introTotal = Math.Max(_introTotal, left);
         var k = _introTotal <= 0 ? 0 : (float)left / _introTotal;
         var shot = TurnShot(current, originalShot);
-        // Under the planner, the push in is along the opening shot the turn will open on (Opener).
-        if (Opener is { } opener && opener(current, _motion?.Current ?? shot) is { } chosen)
-            shot = chosen;
         Kind = "the turn to come, pushing in";
         return shot with { Distance = shot.Distance * (1 + Tuning.IntroPush * k * k) };
     }
@@ -1483,6 +1484,10 @@ public sealed class EnhancedCamera
     private Shot TurnShot(Combatant current, Shot originalShot)
     {
         var found = TurnShotFound(current, originalShot);
+        // Under the planner, the turn's opening shot is the opener's (docs/battle-camera-design.md, section 11): from the turn opening till
+        // the character first moves or turns (_opening), B's own found shot is that pose, so the cut and the shot held standing are both it.
+        if (_opening is not null && Opener is { } opener && opener(current, _motion is { } shownBy ? Headed(shownBy) : found) is { } chosen)
+            found = chosen.Pose;
         _standHeld = false;
         // Standing still means a still camera: once the character has stood StandTicks, the shot as it was then is held while it holds
         // them and their target, so neither the aim's lead catching up, a re-framing for a body passing between, the slow close-in nor a

@@ -37,7 +37,9 @@ public sealed partial class StartEarlyTests
         public string Turns() => string.Create(CultureInfo.InvariantCulture,
             $"openings {Opened.Count} ({Opened.Count(o => o.Chained)} straight from another's turn), cut {Opened.Count(o => o.Cut)}: turned <30° {Opened.Count(o => o.Cut && o.Turn < 30)}, 30–60° {Opened.Count(o => o.Cut && o.Turn is >= 30 and < 60)}, 60–90° {Opened.Count(o => o.Cut && o.Turn is >= 60 and < 90)}, ≥90° {Opened.Count(o => o.Cut && o.Turn >= 90)}; "
             + $"character unseen {Opened.Count(o => !o.Seen)}; nearest within reach {Opened.Count(o => o.NearestWithin)}, unframed {Opened.Count(o => o.NearestWithin && !o.NearestFramed)}, a farther one framed in its place {Opened.Count(o => o.FartherOnly)}; "
-            + $"a second on, standing: turned ≥10° {Opened.Count(o => o.After >= 10 && o.Moved < 0.1f)} of {Opened.Count(o => o.After is not null && o.Moved < 0.1f)}");
+            + $"a second on, standing: turned ≥10° {Opened.Count(o => o.After >= 10 && o.Moved < 0.1f)} of {Opened.Count(o => o.After is not null && o.Moved < 0.1f)}, median {Median(Opened.Where(o => o.After is not null && o.Moved < 0.1f).Select(o => o.After!.Value))}°; the second after first moving: median {Median(Opened.Where(o => o.AfterMove is not null).Select(o => o.AfterMove!.Value))}°, ≥30° {Opened.Count(o => o.AfterMove >= 30)} of {Opened.Count(o => o.AfterMove is not null)}, most {Opened.Select(o => o.AfterMove ?? 0).DefaultIfEmpty().Max():F0}°");
+
+        private static float Median(IEnumerable<float> xs) => xs.Order().ToList() is { Count: > 0 } l ? MathF.Round(l[l.Count / 2]) : 0;
     }
 
     private sealed class OpeningMeasure
@@ -46,11 +48,12 @@ public sealed partial class StartEarlyTests
         public string Who = "";
         public bool Cut, Chained, Seen, NearestWithin, NearestFramed, FartherOnly;
         public float Turn, OffMiddle, Yaw, Moved;
-        public float? After;
+        public float? After, MoveYaw, AfterMove;
+        public int? MovedAt;
         public Vector3 At;
 
         public override string ToString() => string.Create(CultureInfo.InvariantCulture,
-            $"opened {Tick} {Who}{(Chained ? " from another's turn" : "")}: {(Cut ? "cut" : "not cut")} {Turn:F0}°, {(Seen ? "seen" : "UNSEEN")} {OffMiddle:F2} off middle, enemies framed {Framed}{(NearestWithin ? NearestFramed ? ", nearest framed" : ", NEAREST UNFRAMED" : "")}{(FartherOnly ? ", a farther framed" : "")}; a second on turned {After:F0}°, moved {Moved:F1}");
+            $"opened {Tick} {Who}{(Chained ? " from another's turn" : "")}: {(Cut ? "cut" : "not cut")} {Turn:F0}°, {(Seen ? "seen" : "UNSEEN")} {OffMiddle:F2} off middle, enemies framed {Framed}{(NearestWithin ? NearestFramed ? ", nearest framed" : ", NEAREST UNFRAMED" : "")}{(FartherOnly ? ", a farther framed" : "")}; a second on turned {After:F0}°, moved {Moved:F1}; first moved at {MovedAt}, a second after turned {AfterMove:F0}°");
     }
 
     private sealed partial class PlannerMeasure
@@ -138,6 +141,14 @@ public sealed partial class StartEarlyTests
                     o.After = MathF.Abs(Shot.Wrap(shot.Yaw - o.Yaw)) * 180 / MathF.PI;
                     o.Moved = r.Battle.Combatants.FirstOrDefault(c => c.Sheet.Name == o.Who) is { } w && composer.BodyAt(w, d) is { } wAt
                         ? Vector2.Distance(new(wAt.X, wAt.Z), new(o.At.X, o.At.Z)) : 0;
+                }
+                foreach (var o in m.Opened.Where(o => o.MovedAt is null || o.AfterMove is null))
+                {
+                    if (o.MovedAt is null && d > o.Tick && d <= o.Tick + 1200 && r.Battle.Combatants.FirstOrDefault(c => c.Sheet.Name == o.Who) is { } mw
+                        && composer.BodyAt(mw, d) is { } mAt && Vector2.Distance(new(mAt.X, mAt.Z), new(o.At.X, o.At.Z)) > 0.05f && ReferenceEquals(liveNow, composer.Live) && liveNow is not null)
+                        (o.MovedAt, o.MoveYaw) = (d, shot.Yaw);
+                    else if (o.MovedAt is { } ma && o.AfterMove is null && d == ma + 60)
+                        o.AfterMove = MathF.Abs(Shot.Wrap(shot.Yaw - o.MoveYaw!.Value)) * 180 / MathF.PI;
                 }
                 liveWas = liveNow;
                 if (live && !wasLive && beforeOpen is { } b)
