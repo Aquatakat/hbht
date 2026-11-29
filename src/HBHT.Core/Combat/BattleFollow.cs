@@ -88,7 +88,15 @@ public sealed class BattleFollow
         }
         _shown = shot;
         Active = true;
+        Walking = walking;
     }
+
+    /// <summary>Whether the stick walked the character on its last tick.</summary>
+    public bool Walking { get; private set; }
+
+    /// <summary>F3's line and the log's: what it follows and what leans it.</summary>
+    public string Line => !Active ? "" : string.Create(System.Globalization.CultureInfo.InvariantCulture,
+        $"following {_of}{(Walking ? ", walking" : ", standing")}; yaw {_trek.Yaw:F0}° to {_trek.YawGoal:F0}°; reach {_trek.Reach:F1}; lean pack {_pack.Value:F1}°{(PackAt is { } p ? $" at ({p.X:F1}, {p.Z:F1})" : "")}, walkers {_walkers.Value:F1}° ({_field.Count(e => e.Walking)})");
 
     /// <summary>A tick without the picture: the next is taken up afresh from the camera as it's found.</summary>
     public void End()

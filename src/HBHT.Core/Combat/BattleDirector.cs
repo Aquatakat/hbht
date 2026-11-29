@@ -308,7 +308,7 @@ public sealed class BattleDirector
             (_hold, _brace, _pin) = (null, null, null);
             Camera.Holding = false;
             Follow.Step(Camera.Camera, followed, _scene, mine, _scene.Centre(mine), _scene.Heading(mine), !_battle.StickCentred, t);
-            Camera.Intent.Moved = ("following", 0);
+            Camera.Intent.Moved = (Follow.Line, 0);
             var placed = Camera.Camera;
             return new DrawnCamera(placed.Position, placed.Aim, placed.LookXZ);
         }

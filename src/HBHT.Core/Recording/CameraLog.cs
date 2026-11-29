@@ -532,6 +532,33 @@ public sealed class CameraLog
     /// (of how many, its move, travelling or in it, its moments, its cost by term), the goal and the pose shown, a plan being made and its
     /// work, and every event since the last line written, which the driver holds till read.
     /// </summary>
+    /// <summary>The follow camera (docs/battle-camera-design.md, section 11): whether it has the picture, and its goal, leans and reach.</summary>
+    private static void WriteFollow(Utf8JsonWriter w, BattleFollow f)
+    {
+        w.WriteStartObject("follow");
+        w.WriteBoolean("active", f.Active);
+        if (f.Active)
+        {
+            var t = f.Trek;
+            w.WriteString("line", f.Line);
+            w.WriteBoolean("walking", f.Walking);
+            w.WriteNumber("yaw", MathF.Round(t.Yaw, 2));
+            w.WriteNumber("yawGoal", MathF.Round(t.YawGoal, 2));
+            w.WriteNumber("leanPack", MathF.Round(f.Leaning.Pack, 2));
+            w.WriteNumber("leanWalkers", MathF.Round(f.Leaning.Walkers, 2));
+            if (f.PackAt is { } p)
+            {
+                w.WriteStartArray("packAt");
+                w.WriteNumberValue(MathF.Round(p.X, 2));
+                w.WriteNumberValue(MathF.Round(p.Z, 2));
+                w.WriteEndArray();
+            }
+            w.WriteNumber("reach", MathF.Round(t.Reach, 2));
+            w.WriteNumber("pan", MathF.Round(t.Pan, 2));
+        }
+        w.WriteEndObject();
+    }
+
     private static void WriteDriver(Utf8JsonWriter w, CameraDriver d)
     {
         w.WriteStartObject("driver");
