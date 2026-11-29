@@ -416,7 +416,7 @@ What the new camera has to connect to. File and line references are as of `bda63
 
 **F3 and the log.** `CameraIntentView` (HBHT.Game) draws `drawing.Enhanced.Intent`. `CameraLog.WriteBattle` and `WriteDirector` write `battle.enhanced`, `battle.director` and `battle.drawn` from the director's and B's readouts. The new camera should fill `CameraIntent` (subjects, goal, shown, kind, and a line saying which take and why) and add its own block to the log: the chain, the current take, its candidate's cost by term. That block is what makes a tape readable afterwards.
 
-**A cut may not be a cut on screen.** `BattleDrawing` calls `FollowCamera.Cut()` when the director cuts, but in the runtime only trek and cut-scenes read that flag (`TakeCut`) and reset Godot's physics interpolation. `Game.Combat.cs`'s `SyncBattle` doesn't. So a battle's hard cut may be blended across one physics step. Check it by eye and fix it in the first slice that touches the runtime.
+**A cut is a cut on screen.** `BattleDrawing` calls `FollowCamera.Cut()` when the director cuts, and `Game.Combat.cs`'s `SyncBattle` reads that flag (`TakeCut`) and resets Godot's physics interpolation, as trek and cut-scenes do. Before slice 5 it didn't, and a battle's hard cut was blended across one physics step. Unjudged by eye.
 
 **The tests.** `tests/HBHT.Rom.Tests/StartEarlyTests*.cs` hold the director, through a per-tick hook (`Run.Watch.Trace`) that reads `r.Drawing.Director`. They divide in two.
 

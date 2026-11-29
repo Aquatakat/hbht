@@ -154,7 +154,12 @@ public partial class Game
         _particles?.Head.Room = Drawing is { Turns: Core.Combat.CombatTurns.StartEarly } ? Core.Combat.BattleDrawing.ParticleRoom : default;
         _spellFxView?.Sync(frame, frame.Fade, _camera!.Current.GlobalPosition);
         _ringView?.Sync(frame);
+        // A cut jumps the view rather than blending it over the tick, as trek's and a cut-scene's do. Godot resets interpolation from
+        // where the camera is when it's called, so after the camera has moved.
+        var cut = Drawing.Camera.TakeCut();
         _camera!.Sync();
+        if (cut)
+            _camera.ResetPhysicsInterpolation();
         ShowFade(frame.Fade);
         _battleScreen!.QueueRedraw();
 
