@@ -401,7 +401,7 @@ public sealed partial class EnhancedTrekCamera
         if (moved.Length() > 1 || MathF.Abs(climbed) > 1 || !walking)
             (moved, climbed) = (Vector2.Zero, 0);
         _travel += (moved / Tick - _travel) * TravelEase;
-        _way += (moved / Tick - _way) * (1 - MathF.Exp(-Tick / MathF.Max(t.WayEase, 1e-3f)));
+        _way += (WayOf(moved / Tick, heading, t) - _way) * (1 - MathF.Exp(-Tick / MathF.Max(t.WayEase, 1e-3f)));
         _climb += (climbed / Tick - _climb) * (1 - MathF.Exp(-Tick / MathF.Max(t.TiltEase, 1e-3f)));
         _run = (_run + moved) * MathF.Exp(-Tick / MathF.Max(t.RunMemory, 1e-3f));
         _stick = walking;
@@ -481,6 +481,23 @@ public sealed partial class EnhancedTrekCamera
     /// <see cref="TrekCameraTuning.SightMargin"/> inside the top of a lens <see cref="TrekCameraTuning.LensHeight"/> high,
     /// from where the camera is now.
     /// </summary>
+    /// <summary>
+    /// The way he goes this tick for <see cref="_way"/>: his travel, or under <see cref="TrekCameraTuning.WayFacingFull"/> its direction
+    /// blended toward his facing by how far short of that speed he moves, at his travel's speed. Continuous: no threshold flips.
+    /// </summary>
+    private static Vector2 WayOf(Vector2 travel, Vector2 heading, TrekCameraTuning t)
+    {
+        if (t.WayFacingFull <= 0 || heading.LengthSquared() < 1e-8f)
+            return travel;
+        var speed = travel.Length();
+        var w = Math.Clamp(speed / t.WayFacingFull, 0, 1);
+        w = w * w * (3 - 2 * w);
+        var facing = Vector2.Normalize(heading);
+        var along = speed > 1e-6f ? travel / speed : facing;
+        var dir = along * w + facing * (1 - w);
+        return dir.LengthSquared() < 1e-8f ? travel : Vector2.Normalize(dir) * speed;
+    }
+
     private float SightCap(Vector3 player, Vector2 heading)
     {
         var t = Tuning;

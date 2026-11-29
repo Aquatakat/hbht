@@ -107,6 +107,7 @@ namespace HBHT.Core.Cameras;
 /// <param name="TurnSlowest">The slowest a planned turn is held to while it waits for the arm, degrees a second.</param>
 /// <param name="TurnPlansSwing">Whether an unchosen view's swing behind him, once he turns back during it, is planned as a large turn too (its way round kept).</param>
 /// <param name="SneakSwitch">The share of the held hunter's distance another must be within to be framed instead.</param>
+/// <param name="WayFacingFull">The speed, units a second, at and above which the way he goes is all his travel; below it the way leans to his facing by how far short he falls, all facing when he gets nowhere (the battle's follow camera: a body blocked or sliding along another goes off where the stick points). 0, trek's, is all travel.</param>
 /// <param name="WayEase">How long the way he goes, which the yaw's goal is behind and the look leads toward, takes to ease most of the way to his travel.</param>
 /// <param name="RunMemory">How long his steps count toward how far he has really gone lately.</param>
 /// <param name="RunFull">How far he must have gone lately for the yaw to come round behind him at its full rate; a step on the spot hardly turns it.</param>
@@ -281,6 +282,7 @@ public sealed record TrekCameraTuning(
     float TurnSlowest = 40,
     bool TurnPlansSwing = false,
     float WayEase = 0.22f,
+    float WayFacingFull = 0,
     float RunMemory = 0.7f,
     float RunFull = 0.8f,
     float TiltShare = 0.5f,

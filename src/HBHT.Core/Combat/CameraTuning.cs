@@ -1109,6 +1109,9 @@ public sealed record CameraTuning
     /// <summary>How long the way the character goes is eased over for the yaw's goal, seconds (trek's 0.22): a body sliding along another as the stick turns swung trek's goal 50° and back with the facing steady.</summary>
     public float FollowWayEase { get; init; } = 0.5f;
 
+    /// <summary>The speed, units a second, at which the way the yaw's goal follows is all the character's travel (trek's 0, always): slower, it leans to their facing, all facing when they get nowhere, as against a body the stick's way is the player's and the travel is noise (bandits split scripted 181 slowed from 4.6 to 0.7 against a body and swung the goal 80°).</summary>
+    public float FollowWayFull { get; init; } = 4;
+
     /// <summary>The most the leans together turn the yaw's goal, degrees (trek's nudges' 12).</summary>
     public float FollowNudgeBound { get; init; } = 8;
 
@@ -1152,6 +1155,7 @@ public sealed record CameraTuning
         LeanHolds = true,
         PivotTime = FollowPivotTime,
         WayEase = FollowWayEase,
+        WayFacingFull = FollowWayFull,
         NudgeBound = FollowNudgeBound,
         LeanBound = FollowNudgeBound,
         HunterReach = FollowPackReach,

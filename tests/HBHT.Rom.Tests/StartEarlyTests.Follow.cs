@@ -250,11 +250,12 @@ public sealed partial class StartEarlyTests
         Assert.True(follow.Count >= 10, $"{follow.Count} stretches");
         Assert.All(follow, s => Assert.True(s.Cuts == 0, $"{s}"));
         Assert.All(follow, s => Assert.True(s.YawRate <= t.WalkTurnMost + 1, $"{s}"));
-        // Two stand, unfixed: rats circling's 4205, where after a U-turn toward the lens the goal runs on past the half turn and trek's
-        // 200° rule hands the boom the short way back (11°); and bandits split scripted's 181, where the character, the stick held and
-        // the facing steady, slows against a body and their eased way swings the goal 80° (−52° to −132°), which the boom first lags
-        // and then turns back after (18° and 11°). Both appear or go with small changes upstream (LeanHolds brought the first).
-        string[] known = ["rats circling 3898", "bandits split scripted 83"];
+        // One stands, unfixed: bandits circling's 2979, where the character, slowed against a body, turns the stick through a U-turn
+        // toward the lens; their facing (which the way leans to when they get nowhere, FollowWayFull) takes the goal past the half turn
+        // and trek's 200° rule hands the boom the short way back (12°). It is trek's own U-turn, the one rats circling's 4205 showed
+        // before the way leaned to the facing; the blend also took bandits split scripted's 181 (the eased way swinging the goal 80°
+        // against a body with the facing steady).
+        string[] known = ["bandits circling 2689"];
         Assert.All(follow, s => Assert.True(s.Reversal is null || known.Any(k => $"{s.Fight} {s.From}" == k), $"{s}"));
         Assert.All(follow, s => Assert.True(s.RestLate == 0, $"{s}"));
         // Standing is still: the yaw's goal doesn't move from half a second after the character last moved. Before LeanHolds the lean
