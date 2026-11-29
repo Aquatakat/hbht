@@ -419,6 +419,8 @@ public sealed class CameraLog
         {
             w.WriteString("director", drawing.Director.Status);
             WriteDirector(w, drawing);
+            if (drawing.Director.Tuning.Planner != 0)
+                WriteDriver(w, drawing.Director.Driver);
         }
         w.WriteEndObject();
     }
@@ -522,6 +524,68 @@ public sealed class CameraLog
         w.WriteBoolean("travelling", director.Travelling);
         w.WriteNumber("rise", Round(director.Rise));
         w.WriteEndObject();
+        w.WriteEndObject();
+    }
+
+    /// <summary>
+    /// The chain's driver (docs/battle-camera-design.md, section 13), whenever Planner is on: whether it has the picture, the take shown
+    /// (of how many, its move, travelling or in it, its moments, its cost by term), the goal and the pose shown, a plan being made and its
+    /// work, and every event since the last line written, which the driver holds till read.
+    /// </summary>
+    private static void WriteDriver(Utf8JsonWriter w, CameraDriver d)
+    {
+        w.WriteStartObject("driver");
+        w.WriteBoolean("active", d.Active);
+        if (d.Active)
+        {
+            w.WriteString("line", d.Line);
+            if (d.Plan is { } plan)
+            {
+                w.WriteNumber("takes", plan.Takes.Count);
+                w.WriteNumber("take", d.Where.Take + 1);
+                w.WriteBoolean("travelling", d.Where.Travelling);
+                if (d.Where.Take >= 0 && d.Where.Take < plan.Takes.Count)
+                {
+                    var take = plan.Takes[d.Where.Take];
+                    w.WriteString("move", take.Take.Move.ToString());
+                    w.WriteNumber("first", take.First + 1);
+                    w.WriteNumber("last", take.Last + 1);
+                    w.WriteNumber("cost", Round(take.Judgement.Cost));
+                    w.WriteStartObject("terms");
+                    foreach (var term in take.Judgement.Terms)
+                        w.WriteNumber(term.Name, Round(term.Cost));
+                    w.WriteEndObject();
+                }
+            }
+            DriverShot(w, "goal", d.Goal);
+            DriverShot(w, "shown", d.Shown);
+            if (d.Making is { } making)
+            {
+                w.WriteStartObject("making");
+                w.WriteString("why", making.Why);
+                w.WriteNumber("began", making.Began);
+                w.WriteNumber("work", making.Work);
+                w.WriteEndObject();
+            }
+            w.WriteNumber("work", d.Work.Planned);
+        }
+        w.WriteNumber("plans", d.Plans);
+        w.WriteNumber("repairs", d.Repairs);
+        w.WriteNumber("cuts", d.Cuts);
+        w.WriteStartArray("events");
+        foreach (var e in d.TakeEvents())
+            w.WriteStringValue(e);
+        w.WriteEndArray();
+        w.WriteEndObject();
+    }
+
+    private static void DriverShot(Utf8JsonWriter w, string name, Shot s)
+    {
+        w.WriteStartObject(name);
+        Vec(w, "aim", s.Aim);
+        w.WriteNumber("yaw", Round(s.Yaw * 180 / MathF.PI));
+        w.WriteNumber("pitch", Round(s.Pitch * 180 / MathF.PI));
+        w.WriteNumber("distance", Round(s.Distance));
         w.WriteEndObject();
     }
 

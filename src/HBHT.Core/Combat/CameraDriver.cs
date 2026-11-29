@@ -60,8 +60,35 @@ public sealed class CameraDriver
 
     private IReadOnlyList<List<ShotSubject>> _takeSubjects = [];
 
-    /// <summary>What happened since the log last read it: plans, replans and repairs with their reasons, drawn tick first.</summary>
+    /// <summary>What happened since the log last read it (<see cref="TakeEvents"/>): plans, replans, repairs and cuts with their reasons,
+    /// drawn tick first. Bounded at <see cref="EventsKept"/>, the oldest dropped, so it can't grow while no log reads it.</summary>
     public List<string> Events { get; } = [];
+
+    /// <summary>The most events kept unread.</summary>
+    public const int EventsKept = 512;
+
+    /// <summary>The events since the last call, which are then cleared: the log carries them to the next line it writes.</summary>
+    public IReadOnlyList<string> TakeEvents()
+    {
+        var all = Events.ToArray();
+        Events.Clear();
+        return all;
+    }
+
+    private void Note(string e)
+    {
+        Events.Add(e);
+        if (Events.Count > EventsKept)
+            Events.RemoveRange(0, Events.Count - EventsKept);
+    }
+
+    /// <summary>The goal this tick and the pose shown after stepping to it.</summary>
+    public Shot Goal { get; private set; }
+
+    public Shot Shown { get; private set; }
+
+    /// <summary>A plan being made: why, the tick it was begun and its work so far; null when none is.</summary>
+    public (string Why, int Began, long Work)? Making => _pending is { } p ? (p.Why, p.Began, p.Planning?.Work ?? 0) : null;
 
     /// <summary>The cuts it made while watching, each with its cause, for the tests.</summary>
     public List<string> CutNotes { get; } = [];
@@ -122,6 +149,7 @@ public sealed class CameraDriver
             Line = $"driver: keeping the aim's pose, {now - _begin} ticks into the sequence, the timeline {(tl.Complete ? "complete" : "not complete")}";
             Spent(field, tests, priced);
             Profiled(now, tick0);
+            (Goal, Shown) = (rest, motion.Current);
             return rest;
         }
 
@@ -156,6 +184,7 @@ public sealed class CameraDriver
             $"driver: {(Where.Travelling ? "travelling into" : "in")} take {Where.Take + 1} of {plan.Takes.Count}, {plan.Takes[Where.Take].Take.Move}, moments {plan.Takes[Where.Take].First + 1}–{plan.Takes[Where.Take].Last + 1}, cost {plan.Takes[Where.Take].Judgement.Cost:F0}");
         Spent(field, tests, priced);
         Profiled(now, tick0);
+        (Goal, Shown) = (goal, motion.Current);
         return goal;
     }
 
@@ -256,7 +285,7 @@ public sealed class CameraDriver
             {
                 _repaired[r.Beat] = 1;
                 Repairs++;
-                Events.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: repair, {r.Target.Sheet.Name} struck at {r.Strike} would go unseen ({why}): planned again from the mover"));
+                Note(string.Create(CultureInfo.InvariantCulture, $"{now}: repair, {r.Target.Sheet.Name} struck at {r.Strike} would go unseen ({why}): planned again from the mover"));
                 priced += Make(tl, composer, motion, field, t, keep: false, "repair", left);
                 if (_pending is not null && r.Strike - now > t.ChainLead)
                     return priced;
@@ -290,11 +319,22 @@ public sealed class CameraDriver
                 if (seeing is not null)
                 {
                     var k = Math.Max(i, 0);
-                    if (k < plan.Takes.Count)
-                    {
+                    if (k < plan.Takes.Count && i >= 0)
                         plan = plan with { Takes = [.. plan.Takes.Take(k), plan.Takes[k] with { Take = seeing }, .. plan.Takes.Skip(k + 1)] };
-                        (i, holding) = (k, seeing);
+                    else
+                    {
+                        // No take of the plan holds the strike (the plan's first leaves after it, or it has none): the take cut to is
+                        // the plan's first, holding the strike.
+                        k = 0;
+                        plan = plan with
+                        {
+                            Takes = [new ChainTake(seeing, 0, -1, new CameraJudgement(null, []), now, now)],
+                            Transitions = [new CameraTransition(0, 0, 0, 0, 0, true, now, [])],
+                        };
+                        _takeBeats = [[r.Beat]];
+                        _takeSubjects = [[subject]];
                     }
+                    (i, holding) = (k, seeing);
                 }
             }
             var to = holding?.Running(now) ?? plan.At(now) ?? motion.Current;
@@ -304,7 +344,7 @@ public sealed class CameraDriver
             Cuts++;
             var still = Unseen(r, motion, field, now);
             CutNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: cut for {r.Target.Sheet.Name} struck at {r.Strike}, unseen ({why}) after planning again, at the chain's own pose {(own is null ? "seen" : $"unseen ({own})")}; cut to {verified}; {(still is null ? "seen from the cut" : $"still unseen from the cut ({still})")}"));
-            Events.Add(CutNotes[^1]);
+            Note(CutNotes[^1]);
             // Everything after is planned from the cut, riding the take cut to.
             if (i >= 0)
             {
@@ -467,6 +507,13 @@ public sealed class CameraDriver
             // Priced from the camera's real speed now: from where it comes to rest, as it gets there.
             var (pose, tick) = Stopping(motion);
             plan = p.Planning?.Finish(new ChainStart(now + tick)) ?? Idle(motion, pose, now + tick, t);
+            if (p.Why == "repair" && Plan is not null && plan.Takes.Count == 0)
+            {
+                // A hurried repair that found no path (its groups cut short) leaves the plan as it was; the cut that follows lands on a
+                // candidate verified to see the strike.
+                Note(string.Create(CultureInfo.InvariantCulture, $"{now}: repair, begun at {p.Began}, found no path in work {p.Planning?.Work ?? 0}{(p.Planning?.Capped == true ? " (capped)" : "")}: the plan kept"));
+                return spent;
+            }
             _takeBeats = Beats(plan, rest);
             _takeSubjects = SubjectsOf(plan, rest);
             if (Plan is null)
@@ -475,7 +522,7 @@ public sealed class CameraDriver
         if (p.Planning?.Capped == true)
             Capped++;
         Plan = plan;
-        Events.Add(string.Create(CultureInfo.InvariantCulture,
+        Note(string.Create(CultureInfo.InvariantCulture,
             $"{now}: {p.Why}, begun at {p.Began}; {(p.Kept > 0 ? $"{p.Kept} takes kept, " : p.Dropped is not null ? $"none kept ({p.Dropped}), " : "")}{rest.Count} moments planned, {plan?.Takes.Count ?? 0} takes, cost {plan?.Cost ?? 0:F0}, work {p.Planning?.Work ?? 0}{(p.Planning?.Capped == true ? " (capped)" : "")}, {plan?.TransitionsEvaluated ?? 0} transitions priced, {field.Arena.SightTests - p.Tests} sight tests, {plan?.Made ?? 0} made, {plan?.Kept ?? 0} kept, {CameraProfile.Ms(CameraProfile.Now - p.Wall):F1} ms over {now - p.Began + 1} ticks"));
         return spent;
     }
