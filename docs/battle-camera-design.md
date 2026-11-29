@@ -200,7 +200,7 @@ A moment (`CameraMoment`) records:
 
 Every result listed to strike from now on is in exactly one moment. Over the eight scripted fights and the six tapes of Nov 28, every result was in exactly one moment of the plan standing on the drawn tick the timeline had it strike, and no plan split one.
 
-**The lull.** If the last moment ends before the player's turn is expected to open (`TurnOpensBy`), a final moment with no strikes covers the gap, from the tick after it to that one. Its subjects are the last moment's, placed at the lull's start, each by the most it weighed. It exists so there's always a take, and rule 4 holds. With `TurnOpensBy` the lower bound of section 5, the lull is usually a single tick and the turn opens tens of ticks later (60 at 4147 on tape 190122), so the last take runs on past the plan's end.
+**The lull.** If the last moment ends before the player's turn is expected to open (`TurnOpensBy`), a final moment with no strikes covers the gap, from the tick after it to that one. Its subjects are whom the last moment was about: its bodies of weight 1 (its targets and whoever was walked at), placed at the lull's start. Not its sources and walkers: once everything has struck, a body standing behind someone isn't something to turn the camera for. It exists so there's always a take, and rule 4 holds. With `TurnOpensBy` the lower bound of section 5, the lull is usually a single tick and the turn opens tens of ticks later (60 at 4147 on tape 190122), so the last take runs on past the plan's end.
 
 **How a plan changes inside a sequence.** On the tapes the moments change a few times a sequence, mostly as the run-ahead records a walk or a hold lengthening (`Recorded`, a tick at a time while a walk is recorded) and as the next action is scheduled. A sequence's first plan can be empty: the commit opens watching a few ticks before the rules have recorded anything of the action.
 
@@ -295,21 +295,32 @@ best[j][k] = min over i (j-2 ≤ i ≤ j), and over every candidate k' of takes 
                  best[i-1][k']  +  transition(k' → k)  +  cost(k for moments i..j)
 ```
 
-The start is the pose the camera has when the sequence begins, with the speed it has.
+The start is the pose the camera has when the plan is made. Its speed isn't used yet: the first transition is priced from rest.
 
-**The transition's cost.**
+It's `CameraChain.Plan` (`CameraChain.cs`), returning a `CameraChainPlan`: the takes (`ChainTake`), the transition into each (`CameraTransition`, the first from the start), the cost by term, and the work spent. Every number is a `Chain…` value in `CameraTuning`.
 
-- *The turn*: 1° per degree of yaw between the end pose of one take and the start pose of the next.
+**A take over several moments.** The moments are joined into one (`CameraTakes.Join`): one span from the first's start to the last's end, every strike, walk and subject. Its base poses aim at the weighted middle of every subject at every subject tick, at the nearest distance that fits them all. It's judged against all the strikes.
+
+**Where a take is left and reached.** A take may be left once its last strike's hold ends (`Ready`), and must be reached half a second before its first strike (`Due`, `ChainLead`). With no strike, a walk is due by its subject tick, less the half second. A lull has no deadline: the transition into a take that begins with one has all the time it needs, and is never short of time or a cut for it. A take keeps the span its candidate was made for, but in a chain it's held from when the camera arrives to when it leaves, and its move runs on at the same rates outside that span (`CameraTake.Running`; the aim stops at its end). The pose at `Ready` and at `Due` must pass the eye and pitch tests.
+
+**The transition's cost** (`CameraChain.Transition`, a pure function of the two ends, `ChainEnd`):
+
+- *The turn*: 1° per degree of yaw between the pose the take is left at and the pose the next is reached at.
 - *The travel*: 3° per unit the aim moves.
-- *Sides*: 45° where a body both takes hold changes sides of the screen (rule 15).
-- *The time it needs against the time there is.* The time needed is the longest of: the yaw's rest-to-rest time at 60°/s² and 42°/s (`BeatShots.TurnTime`), the aim's flight at 20 units/s² (`CameraTuning.Flight`), and the pitch at 15°/s. The time there is runs from the last strike's hold ending in one take to half a second before the first strike in the next.
+- *Sides*: 45° where a pair of bodies both takes hold swaps order across the screen (rule 15). A body is held when it's a subject of the take and in frame in that pose. Only a pair at least a tenth of the half-width apart in both poses counts (`ChainSidesApart`), so two near poses can't fire it, and a body alone has no side. It's counted once a transition.
+- *The same move*: 20° where the next take makes the same kind of move the same way (rule 14).
+- *The time it needs against the time there is.* The time needed is the longest of: the yaw's rest-to-rest time at 60°/s² and 42°/s (`BeatShots.TurnTime`), the aim's flight at 20 units/s² (`CameraTuning.Flight`), and the pitch at 15°/s. The time there is runs from `Ready` in one take to `Due` in the next. The camera leaves as late as it can, so the take runs on until then; the time needed is measured once more from the pose it has as it leaves.
   - Enough time: nothing more.
   - Short by up to a second: 120° per second short. (This stands in for "delay the result" until a later slice lets the planner ask the composer for it.)
-  - Short by more: it would be a cut, 400°.
+  - Short by more: it's a cut, 400°, in place of the turn, the travel and the time.
 
 Because a wider take over both moments is another path through the same graph, "a wider shot first, then delay, then a cut" is simply the order these costs put things in.
 
-**The far attack.** For a far arc the graph holds both grammars: one take in depth, or a take on the source and then a take on the target. Whichever chain is cheaper wins.
+**Sight is lazy.** The path is found on the cheap judgements, which are a lower bound. The takes on it are judged with sight. Where one cost more or was refused, the path is found again, until the path found is judged in full.
+
+**Thinning.** A group of moments has 900 to 5,000 candidates, too many to price every pair. Each keeps for the path its cheapest 24, every one from the present pose, and the cheapest in each 15° of yaw and each pitch, both by the yaw it's reached at and by the yaw it's left at (`ChainKeepBest`, `ChainBin`, `ChainBinKeep`). Thinning is lazy too: where a kept candidate rose or was refused, its group is thinned again on the costs then, so the next in its bins takes its place. On tape 190122, 23 of 26 plans came out the same unthinned, and the other three at most 1.9° dearer.
+
+**The far attack.** For a far arc the graph could hold two grammars: one take in depth, or a take on the source and then a take on the target. Only the first is built.
 
 **Why this cures the corner.** The 160° pan happens today because each shot is chosen for its own moment, as near the present view as possible, with no idea what comes next. In a chain, a pose that's a little worse for this moment and well placed for the next two wins.
 
@@ -422,7 +433,7 @@ One slice at a time. Each ends with the fast suite passing (`dotnet test --filte
 | 2 | Moments, and `hbht camera plan` | Done: `CameraMoment.cs`, `TimelineCheck.cs`, `PlanReport.cs` |
 | 2b | The composer draws a caster's own part of a spell cast at several (section 5) | Done: `BattleComposer.SelfStruck` |
 | 3 | The scorer and candidates | Done: `CameraScorer.cs`, `CameraTake.cs`, `camera plan --score` |
-| 4 | The chain, dry | |
+| 4 | The chain, dry | Built: `CameraChain.cs`, `camera plan --chain`. Being corrected: when the camera leaves a take (section 10's "setting off") |
 | 5 | The chain drives watching | |
 | 6 | The opening shot | |
 | 7 | The follow camera | |

@@ -119,7 +119,7 @@ public sealed class CameraMomentTests
     }
 
     [Fact]
-    public void TheLullCoversTheGapToTheTurnWithTheLastMomentsSubjects()
+    public void TheLullCoversTheGapToTheTurnWithTheLastMomentsTargets()
     {
         var tl = Timeline(200, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50)]));
         var moments = CameraMoments.Of(tl, (b, t) => b == _a ? At(0, 0) : b == _b ? At(2, 0) : null, Tuning);
@@ -128,7 +128,9 @@ public sealed class CameraMomentTests
         Assert.True(lull.Lull);
         Assert.Equal((81, 200), (lull.Start, lull.End));
         Assert.Empty(lull.Strikes);
-        Assert.Equal(2, Assert.Single(lull.Subjects).Bodies.Count);
+        // Only whom the last moment was about, its target at weight 1: not its source at 0.5.
+        var held = Assert.Single(Assert.Single(lull.Subjects).Bodies);
+        Assert.Equal((_b, 1f), (held.Body, held.Weight));
         // None where the last moment runs past the turn's opening.
         Assert.Single(CameraMoments.Of(Timeline(60, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50)])), Nowhere, Tuning));
     }

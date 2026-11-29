@@ -123,7 +123,8 @@ public static class CameraMoments
     /// The moments of a timeline: its arcs walked in order of their landing ticks, each joining the moment before it where they overlap
     /// or follow within <see cref="CameraTuning.MomentJoin"/> and stand at one place (<see cref="OnePlace"/>). An arc with no result
     /// makes a moment only where no other moment overlaps it in time. Then the lull, if the last moment ends before the player's turn is
-    /// expected to open (<see cref="BattleTimeline.TurnOpensBy"/>). What is past is left out (<see cref="Arc"/>); every result left
+    /// expected to open (<see cref="BattleTimeline.TurnOpensBy"/>), holding the last moment's bodies of weight 1 (its targets and whoever
+    /// was walked at), not its sources and walkers. What is past is left out (<see cref="Arc"/>); every result left
     /// is in exactly one moment.
     /// </summary>
     /// <param name="bodies">The bodies on the field, among which an approach's walked-at body is found (<see cref="WalkedAt"/>); none, none is.</param>
@@ -157,7 +158,8 @@ public static class CameraMoments
                 var lull = new List<CameraSubject>();
                 if (before is not null)
                 {
-                    foreach (var (body, weight) in Weights(before.Subjects))
+                    // Only whom the last moment was about: its bodies of weight 1 (targets, whoever was walked at).
+                    foreach (var (body, weight) in Weights(before.Subjects).Where(x => x.Weight >= TargetWeight))
                     {
                         if (place(body, from) is { } at)
                             lull.Add(new CameraSubject(body, at, weight));

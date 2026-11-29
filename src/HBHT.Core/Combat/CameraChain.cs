@@ -1,0 +1,479 @@
+using System.Numerics;
+using HBHT.Core.Cameras;
+
+namespace HBHT.Core.Combat;
+
+/// <summary>A body a take holds, where it's drawn at the tick the take is left or reached.</summary>
+public readonly record struct HeldBody(Combatant Body, Vector3 At, float Radius);
+
+/// <summary>
+/// One end of a transition (docs/battle-camera-design.md, section 9): the pose a take has as it's left (from its last strike's hold
+/// ending) or reached (half a second before its first strike), the drawn tick, its move, and the bodies it holds there. The chain's start
+/// is one too: the pose the camera has when the plan is made, with no move.
+/// </summary>
+/// <param name="Free">A take beginning with a lull: nothing strikes in it, so it has no deadline, and the transition into it has all the time it needs.</param>
+public sealed record ChainEnd(Shot Pose, int Tick, TakeMove? Move, IReadOnlyList<HeldBody> Held, bool Free = false);
+
+/// <summary>
+/// A transition from one take to the next, priced (section 9): the turn (degrees), the travel (units), the pitch's change (degrees),
+/// the time it needs against the time there is (drawn ticks), whether it's a cut, the drawn tick the camera leaves on, and its cost by term.
+/// </summary>
+public sealed record CameraTransition(float Turn, float Travel, float PitchChange, int Need, int There, bool Cut, int Leave, IReadOnlyList<CameraTerm> Terms)
+{
+    public float Cost => Terms.Sum(t => t.Cost);
+
+    /// <summary>How many drawn ticks it's short of time.</summary>
+    public int Short => Math.Max(0, Need - Math.Max(0, There));
+
+    /// <summary>The drawn tick the camera is in the next take: a cut's is its leaving.</summary>
+    public int Arrive => Cut ? Leave : Leave + Need;
+}
+
+/// <summary>
+/// A take of a chain: the candidate, the moments it covers (indices into the plan's moments, first to last), its judgement (with sight),
+/// the drawn tick its last strike's hold ends (<see cref="Ready"/>, when it may be left) and the one it's due by (<see cref="Due"/>, half a
+/// second before its first strike).
+/// </summary>
+public sealed record ChainTake(CameraTake Take, int First, int Last, CameraJudgement Judgement, int Ready, int Due);
+
+/// <summary>
+/// A chain of takes through a sequence's moments (section 9), the transition into each (the first from <see cref="Start"/>), and the
+/// work spent: candidates made and kept for the path, sight tests, transitions priced, and the passes of the path made before the path
+/// found was judged in full.
+/// </summary>
+public sealed record CameraChainPlan(int Now, Shot? Start, IReadOnlyList<ChainTake> Takes, IReadOnlyList<CameraTransition> Transitions,
+    IReadOnlyList<CameraTerm> Terms, int Made, int Kept, int SightTests, int TransitionsEvaluated, int Passes)
+{
+    public float Cost => Terms.Sum(t => t.Cost);
+
+    /// <summary>
+    /// The chain's pose on drawn tick <paramref name="tick"/>: the start pose until the first transition leaves; inside a take, its move
+    /// running (<see cref="CameraTake.Running"/>); between two, the two blended with an ease over the transition's time, a stand-in for
+    /// the mover; a cut jumps.
+    /// </summary>
+    public Shot? At(int tick)
+    {
+        if (Takes.Count == 0)
+            return Start;
+        var n = -1;
+        for (var i = 0; i < Transitions.Count; i++)
+        {
+            if (Transitions[i].Leave <= tick)
+                n = i;
+        }
+        if (n < 0)
+            return Start ?? Takes[0].Take.Running(tick);
+        var into = Takes[n].Take.Running(tick);
+        var tr = Transitions[n];
+        if (tr.Cut || tick >= tr.Arrive || tr.Need <= 0)
+            return into;
+        var was = n == 0 ? Start ?? into : Takes[n - 1].Take.Running(tick);
+        var f = Math.Clamp((tick - tr.Leave) / (float)tr.Need, 0, 1);
+        var e = f * f * (3 - 2 * f);
+        return new Shot(Vector3.Lerp(was.Aim, into.Aim, e), was.Yaw + Shot.Wrap(into.Yaw - was.Yaw) * e,
+            was.Pitch + (into.Pitch - was.Pitch) * e, was.Distance + (into.Distance - was.Distance) * e);
+    }
+
+    /// <summary>The drawn ticks take <paramref name="n"/> is held: from the camera arriving to its leaving for the next (or null, on).</summary>
+    public (int From, int? To) Held(int n) => (Transitions[n].Arrive, n + 1 < Transitions.Count ? Transitions[n + 1].Leave : null);
+}
+
+/// <summary>The chain (docs/battle-camera-design.md, section 9): the cheapest path through candidate takes for a sequence's moments.</summary>
+public static class CameraChain
+{
+    private const float Deg = MathF.PI / 180;
+
+    // The transition's terms, by name.
+    public const string Turn = "turn", Travel = "travel", Sides = "sides", SameMove = "same move", ShortOfTime = "short of time", Cut = "cut";
+
+    /// <summary>
+    /// Prices going from <paramref name="left"/> to <paramref name="reached"/> (section 9): a degree a degree of yaw
+    /// (<see cref="CameraTuning.ChainTurn"/>), <see cref="CameraTuning.ChainTravel"/> a unit of the aim's travel, sides
+    /// (<see cref="SidesSwap"/>), the same move twice, and time. The time needed is the longest of the yaw's rest-to-rest time
+    /// (<see cref="BeatShots.TurnTime"/>), the aim's flight (<see cref="CameraTuning.Flight"/>) and the pitch at
+    /// <see cref="CameraTuning.ChainPitchSpeed"/>; the time there is runs from <paramref name="left"/>'s tick to <paramref name="reached"/>'s.
+    /// Short by up to <see cref="CameraTuning.ChainShortMost"/>, <see cref="CameraTuning.ChainShort"/> a second; by more, a cut
+    /// (<see cref="CameraTuning.ChainCut"/>) in place of the turn, the travel and the time. With <paramref name="running"/>, the pose the
+    /// take left runs on as it's held past its tick, and the time needed is measured again once from where it is as the camera leaves.
+    /// </summary>
+    public static CameraTransition Transition(ChainEnd left, ChainEnd reached, CameraTuning t, Func<int, Shot>? running = null)
+    {
+        var (turn, travel, pitch, need) = Needs(left.Pose, reached.Pose, t);
+        var there = reached.Free ? Math.Max(reached.Tick - left.Tick, need) : reached.Tick - left.Tick;
+        var leave = left.Tick + Math.Max(0, there - need);
+        var pose = left.Pose;
+        if (running is not null && leave > left.Tick)
+        {
+            pose = running(leave);
+            (turn, travel, pitch, need) = Needs(pose, reached.Pose, t);
+            if (reached.Free)
+                there = Math.Max(there, need);
+            leave = left.Tick + Math.Max(0, there - need);
+        }
+        var shortBy = need - Math.Max(0, there);
+        var cut = shortBy > t.ChainShortMost;
+        var terms = new List<CameraTerm>();
+        if (cut)
+            terms.Add(new(Cut, t.ChainCut));
+        else
+        {
+            if (turn * t.ChainTurn > 0)
+                terms.Add(new(Turn, turn * t.ChainTurn));
+            if (travel * t.ChainTravel > 0)
+                terms.Add(new(Travel, travel * t.ChainTravel));
+            if (shortBy > 0)
+                terms.Add(new(ShortOfTime, shortBy / 60f * t.ChainShort));
+        }
+        if (SidesSwap(left with { Pose = pose }, reached, t))
+            terms.Add(new(Sides, t.ChainSides));
+        if (left.Move is { } m && m == reached.Move)
+            terms.Add(new(SameMove, t.ChainSameMove));
+        return new CameraTransition(turn, travel, pitch, need, there, cut, cut ? Math.Max(left.Tick, reached.Tick) : leave, terms);
+    }
+
+    private static (float Turn, float Travel, float Pitch, int Need) Needs(Shot a, Shot b, CameraTuning t)
+    {
+        var turn = MathF.Abs(Shot.Wrap(b.Yaw - a.Yaw)) / Deg;
+        var travel = Vector3.Distance(a.Aim, b.Aim);
+        var pitch = MathF.Abs(b.Pitch - a.Pitch) / Deg;
+        var need = Math.Max(Math.Max((int)MathF.Ceiling(BeatShots.TurnTime(turn * Deg, t) * 60), t.Flight(travel)),
+            (int)MathF.Ceiling(pitch / MathF.Max(t.ChainPitchSpeed, 1e-3f) * 60));
+        return (turn, travel, pitch, need);
+    }
+
+    /// <summary>
+    /// Whether the 180° rule is broken (rule 15): two bodies both ends hold, each in frame in both poses, stand in one order across the
+    /// screen in one and the other order in the other, at least <see cref="CameraTuning.ChainSidesApart"/> of the half-width apart in
+    /// both. Two near poses can't swap a pair that far apart, and a body alone has no side.
+    /// </summary>
+    public static bool SidesSwap(ChainEnd a, ChainEnd b, CameraTuning t)
+    {
+        var lens = t.Lens;
+        var xs = new List<(float A, float B)>();
+        foreach (var h in a.Held)
+        {
+            var other = b.Held.FirstOrDefault(x => x.Body == h.Body);
+            if (other.Body is null || !Framed(a.Pose, h, lens) || !Framed(b.Pose, other, lens))
+                continue;
+            var (xa, _, _) = ShotFraming.OnScreen(a.Pose, h.At, lens);
+            var (xb, _, _) = ShotFraming.OnScreen(b.Pose, other.At, lens);
+            xs.Add((xa, xb));
+        }
+        for (var i = 0; i < xs.Count; i++)
+        {
+            for (var j = i + 1; j < xs.Count; j++)
+            {
+                var (da, db) = (xs[i].A - xs[j].A, xs[i].B - xs[j].B);
+                if (MathF.Abs(da) >= t.ChainSidesApart && MathF.Abs(db) >= t.ChainSidesApart && MathF.Sign(da) != MathF.Sign(db))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool Framed(Shot pose, HeldBody h, Lens lens) =>
+        ShotJudge.Fault(pose, new ShotSubject(h.At, h.Radius), new SightQuestion { Lens = lens }) is null;
+
+    private sealed class Candidate(CameraTake take, CameraJudgement cheap, ChainEnd entry, ChainEnd exit)
+    {
+        public CameraTake Take { get; } = take;
+        public CameraJudgement Judgement { get; set; } = cheap;
+        public float Cost { get; set; } = cheap.Cost;
+        public bool Judged { get; set; }
+        public bool Dead { get; set; }
+        public ChainEnd Entry { get; } = entry;
+        public ChainEnd Exit { get; } = exit;
+    }
+
+    private sealed class Group
+    {
+        public int First, Last, Start, End, Ready, Due, Made;
+        public CameraMoment Moment = null!;
+        public IReadOnlyList<CameraInstant> Instants = [];
+        public List<Candidate> Candidates = [], All = [];
+        public IReadOnlyList<HeldBody> AtNow = [];
+    }
+
+    /// <summary>
+    /// The chain for <paramref name="moments"/> from drawn tick <paramref name="now"/>, starting from <paramref name="present"/> (section
+    /// 9's recurrence): every way of cutting the moments into consecutive groups of one to <see cref="CameraTuning.ChainGroupMost"/>, each
+    /// group a take over its moments joined (<see cref="CameraTakes.Join"/>), and a candidate for each. Sight is lazy: the path is found on
+    /// the cheap judgements, which are a lower bound; the takes on it are judged with sight, and where one cost more or was refused the
+    /// path is found again, until the path found is judged in full. With <paramref name="thin"/>, each group keeps for the path its
+    /// cheapest <see cref="CameraTuning.ChainKeepBest"/>, every candidate from the present pose, and the cheapest at each
+    /// <see cref="CameraTuning.ChainBin"/> degrees of yaw and each pitch, both by the yaw it's reached at and the yaw it's left at, so a
+    /// candidate a little worse for its moment and well placed for the next stays. Null where there are no moments.
+    /// </summary>
+    public static CameraChainPlan? Plan(IReadOnlyList<CameraMoment> moments, int now, Shot? present, CameraDice dice, CameraField field, bool thin = true)
+    {
+        var n = moments.Count;
+        if (n == 0)
+            return null;
+        var t = field.Arena.Tuning;
+        var tests = field.Arena.SightTests;
+        var groups = new List<Group>();
+        var most = Math.Max(1, t.ChainGroupMost);
+        for (var i = 0; i < n; i++)
+        {
+            for (var len = 1; len <= most && i + len <= n; len++)
+                groups.Add(Make(moments, i, i + len - 1, now, present, dice.Fork(i * most + len - 1), field, thin));
+        }
+        var byEnd = Enumerable.Range(0, n).Select(j => groups.Where(g => g.Last == j).ToList()).ToList();
+        var index = groups.Select((g, i) => (g, i)).ToDictionary(x => x.g, x => x.i);
+        var pairs = new Dictionary<(int, int), float[]>();
+        var starts = new Dictionary<int, float[]>();
+        var evaluated = 0;
+        var best = groups.ToDictionary(g => g, g => new float[g.Candidates.Count]);
+        var back = groups.ToDictionary(g => g, g => new (Group? G, int K)[g.Candidates.Count]);
+        var passes = 0;
+        List<(Group G, int K)> path;
+        while (true)
+        {
+            passes++;
+            for (var j = 0; j < n; j++)
+            {
+                foreach (var g in byEnd[j])
+                {
+                    for (var k = 0; k < g.Candidates.Count; k++)
+                    {
+                        var c = g.Candidates[k];
+                        if (c.Dead)
+                        {
+                            best[g][k] = float.PositiveInfinity;
+                            continue;
+                        }
+                        var (v, via) = (float.PositiveInfinity, ((Group?)null, -1));
+                        if (g.First == 0)
+                            v = StartCost(g, k);
+                        else
+                        {
+                            foreach (var p in byEnd[g.First - 1])
+                            {
+                                var bp = best[p];
+                                for (var kp = 0; kp < bp.Length; kp++)
+                                {
+                                    if (float.IsPositiveInfinity(bp[kp]))
+                                        continue;
+                                    var s = bp[kp] + PairCost(p, kp, g, k);
+                                    if (s < v)
+                                        (v, via) = (s, (p, kp));
+                                }
+                            }
+                        }
+                        best[g][k] = v + c.Cost;
+                        back[g][k] = via;
+                    }
+                }
+            }
+            (Group G, int K)? end = null;
+            var least = float.PositiveInfinity;
+            foreach (var g in byEnd[n - 1])
+            {
+                for (var k = 0; k < g.Candidates.Count; k++)
+                {
+                    if (best[g][k] < least)
+                        (least, end) = (best[g][k], (g, k));
+                }
+            }
+            path = [];
+            if (end is null)
+                break;
+            for (var at = end; at is { } x && x.G is not null;)
+            {
+                path.Add((x.G, x.K));
+                var b = back[x.G][x.K];
+                at = b.G is null ? null : (b.G, b.K);
+            }
+            path.Reverse();
+            var changed = new HashSet<Group>();
+            foreach (var (g, k) in path)
+            {
+                var c = g.Candidates[k];
+                if (c.Judged)
+                    continue;
+                c.Judged = true;
+                var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, field, sight: true);
+                if (!j.Allowed)
+                {
+                    c.Dead = true;
+                    changed.Add(g);
+                    continue;
+                }
+                if (j.Cost > c.Cost + 1e-3f)
+                    changed.Add(g);
+                (c.Judgement, c.Cost) = (j, j.Cost);
+            }
+            if (changed.Count == 0)
+                break;
+            // Thinning is lazy too: a group whose candidate rose or was refused is thinned again on the costs now, so the next in its
+            // bins takes its place, and its transitions are priced afresh.
+            foreach (var g in changed)
+            {
+                if (!thin)
+                    continue;
+                var next = Thin(g.All, present, t);
+                if (next.SequenceEqual(g.Candidates))
+                    continue;
+                g.Candidates = next;
+                (best[g], back[g]) = (new float[next.Count], new (Group?, int)[next.Count]);
+                var gi = index[g];
+                starts.Remove(gi);
+                foreach (var key in pairs.Keys.Where(x => x.Item1 == gi || x.Item2 == gi).ToList())
+                    pairs.Remove(key);
+            }
+        }
+
+        var takes = new List<ChainTake>();
+        var transitions = new List<CameraTransition>();
+        var terms = new Dictionary<string, float>();
+        for (var i = 0; i < path.Count; i++)
+        {
+            var (g, k) = path[i];
+            var c = g.Candidates[k];
+            takes.Add(new ChainTake(c.Take, g.First, g.Last, c.Judgement, g.Ready, g.Due));
+            var tr = i == 0 ? FromStart(g, k) : Link(path[i - 1].G.Candidates[path[i - 1].K], c);
+            transitions.Add(tr);
+            foreach (var term in c.Judgement.Terms.Concat(tr.Terms))
+                terms[term.Name] = terms.GetValueOrDefault(term.Name) + term.Cost;
+        }
+        return new CameraChainPlan(now, present, takes, transitions,
+            [.. terms.Select(x => new CameraTerm(x.Key, x.Value)).OrderByDescending(x => x.Cost)],
+            groups.Sum(g => g.Made), groups.Sum(g => g.Candidates.Count), field.Arena.SightTests - tests, evaluated, passes);
+
+        CameraTransition Link(Candidate a, Candidate b) => Transition(a.Exit, b.Entry, t, a.Take.Running);
+
+        CameraTransition FromStart(Group g, int k)
+        {
+            var c = g.Candidates[k];
+            return present is { } p
+                ? Transition(new ChainEnd(p, now, null, g.AtNow), c.Entry, t)
+                : new CameraTransition(0, 0, 0, 0, c.Entry.Tick - now, false, now, []);
+        }
+
+        float StartCost(Group g, int k)
+        {
+            var gi = index[g];
+            if (!starts.TryGetValue(gi, out var row))
+                starts[gi] = row = Enumerable.Repeat(float.NaN, g.Candidates.Count).ToArray();
+            if (float.IsNaN(row[k]))
+            {
+                evaluated++;
+                row[k] = FromStart(g, k).Cost;
+            }
+            return row[k];
+        }
+
+        float PairCost(Group a, int ka, Group b, int kb)
+        {
+            var key = (index[a], index[b]);
+            if (!pairs.TryGetValue(key, out var row))
+                pairs[key] = row = Enumerable.Repeat(float.NaN, a.Candidates.Count * b.Candidates.Count).ToArray();
+            var at = ka * b.Candidates.Count + kb;
+            if (float.IsNaN(row[at]))
+            {
+                evaluated++;
+                row[at] = Link(a.Candidates[ka], b.Candidates[kb]).Cost;
+            }
+            return row[at];
+        }
+    }
+
+    /// <summary>
+    /// A group of moments <paramref name="first"/> to <paramref name="last"/> as one take: its span (slice 3's for a moment alone, from
+    /// the later of its first's start and now to its last's end, at least <see cref="CameraTuning.TakeLeast"/>), the tick it may be left
+    /// (its last strike's hold ending; with none, its end) and the one it's due by (its first strike less
+    /// <see cref="CameraTuning.ChainLead"/>; with none, a lull's end or a walk's subject tick less it; never before now), and its
+    /// candidates through the cheap tests, the eye and pitch at those two ticks too, thinned.
+    /// </summary>
+    private static Group Make(IReadOnlyList<CameraMoment> moments, int first, int last, int now, Shot? present, CameraDice dice, CameraField field, bool thin)
+    {
+        var t = field.Arena.Tuning;
+        var ms = moments.Skip(first).Take(last - first + 1).ToList();
+        var m = CameraTakes.Join(ms);
+        var start = Math.Max(ms[0].Start, now);
+        var end = Math.Max(ms[^1].End, start + t.TakeLeast);
+        var ready = m.Strikes.Count > 0 ? m.Strikes.Max(s => s.HoldEnd) : ms[^1].End;
+        int due;
+        if (m.Strikes.Count > 0)
+            due = m.Strikes.Min(s => s.Tick) - t.ChainLead;
+        else if (ms[0].Lull)
+            due = ms[0].End - t.ChainLead;
+        else
+            due = (ms[0].Subjects.Count > 0 ? ms[0].Subjects.Max(s => s.Tick) : ms[0].End) - t.ChainLead;
+        due = Math.Max(due, now);
+        ready = Math.Max(ready, due);
+        var g = new Group { First = first, Last = last, Moment = m, Start = start, End = end, Ready = ready, Due = due };
+        g.Instants = CameraTakes.Instants(m, start, end, field);
+        var bodies = m.Subjects.SelectMany(s => s.Bodies).Select(b => b.Body).Distinct().ToList();
+        g.AtNow = HeldAt(now);
+        var atDue = HeldAt(due);
+        var atReady = HeldAt(ready);
+        var bases = CameraTakes.BasePoses(m, start, present, null, dice, field, whole: ms.Count > 1);
+        var takes = CameraTakes.Moves(bases, m, start, end, field);
+        g.Made = takes.Count;
+        var all = new List<Candidate>();
+        var none = new CameraInstant(0, [], [], []);
+        foreach (var take in takes)
+        {
+            var j = CameraTakes.Judge(take, m, g.Instants, field, sight: false);
+            if (!j.Allowed)
+                continue;
+            var entry = take.Running(due);
+            var exit = take.Running(ready);
+            if (!CameraScorer.Judge(entry, none, field.Arena, false).Allowed || !CameraScorer.Judge(exit, none, field.Arena, false).Allowed)
+                continue;
+            all.Add(new Candidate(take, j, new ChainEnd(entry, due, take.Move, atDue, ms[0].Lull), new ChainEnd(exit, ready, take.Move, atReady)));
+        }
+        all.Sort((x, y) => x.Cost.CompareTo(y.Cost));
+        g.All = all;
+        g.Candidates = thin ? Thin(all, present, t) : all;
+        return g;
+
+        List<HeldBody> HeldAt(int tick)
+        {
+            var list = new List<HeldBody>();
+            foreach (var b in bodies)
+            {
+                if (field.Place(b, tick) is { } at)
+                    list.Add(new HeldBody(b, at, b.Body.ScaledRadius));
+            }
+            return list;
+        }
+    }
+
+    /// <summary>
+    /// The candidates kept for the path from <paramref name="all"/>, in order of their cost now (cheap, or full once judged), the dead
+    /// left out: the cheapest <see cref="CameraTuning.ChainKeepBest"/>, every one from <paramref name="present"/>, and the cheapest
+    /// <see cref="CameraTuning.ChainBinKeep"/> in each bin of <see cref="CameraTuning.ChainBin"/> degrees of yaw and each pitch, by the
+    /// yaw it's reached at and by the yaw it's left at.
+    /// </summary>
+    private static List<Candidate> Thin(List<Candidate> all, Shot? present, CameraTuning t)
+    {
+        var live = all.Where(c => !c.Dead).OrderBy(c => c.Cost).ToList();
+        var keep = new List<Candidate>();
+        var bins = new Dictionary<(int, int, int), int>();
+        for (var i = 0; i < live.Count; i++)
+        {
+            var c = live[i];
+            var yes = i < t.ChainKeepBest;
+            if (present is { } p && c.Take.From.Yaw == p.Yaw && c.Take.From.Pitch == p.Pitch)
+                yes = true;
+            var pitch = (int)MathF.Round(c.Take.From.Pitch / Deg);
+            yes |= Room((0, Bin(c.Entry.Pose.Yaw), pitch));
+            yes |= Room((1, Bin(c.Exit.Pose.Yaw), pitch));
+            if (yes)
+                keep.Add(c);
+        }
+        return keep;
+
+        bool Room((int, int, int) key)
+        {
+            var had = bins.GetValueOrDefault(key);
+            bins[key] = had + 1;
+            return had < t.ChainBinKeep;
+        }
+
+        int Bin(float yaw) => (int)MathF.Floor((Shot.Wrap(yaw) / Deg + 180) / MathF.Max(1, t.ChainBin));
+
+    }
+}

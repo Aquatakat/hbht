@@ -978,6 +978,65 @@ public sealed record CameraTuning
     public float TakeWider { get; init; } = 1.25f;
 
     /// <summary>
+    /// A truck's aim ends on the base aim as its walk ends, and starts back along the walk by the lesser of this share of the walk
+    /// still to go and <see cref="TakeTruckBackMost"/> units.
+    /// </summary>
+    public float TakeTruckBack { get; init; } = 0.3f;
+
+    /// <inheritdoc cref="TakeTruckBack"/>
+    public float TakeTruckBackMost { get; init; } = 8;
+
+    // ---- The chain (docs/battle-camera-design.md, section 9): the transition from one take to the next, in degrees of turn.
+
+    /// <summary>The most consecutive moments one take of a chain covers.</summary>
+    public int ChainGroupMost { get; init; } = 3;
+
+    /// <summary>The transition's turn, a degree of yaw from one take's pose as it's left to the next's as it's reached.</summary>
+    public float ChainTurn { get; init; } = 1;
+
+    /// <summary>The transition's travel, a unit the aim moves.</summary>
+    public float ChainTravel { get; init; } = 3;
+
+    /// <summary>
+    /// A pair of bodies both takes hold (in frame in both poses, at least <see cref="ChainSidesApart"/> of the screen's half-width apart
+    /// across it in both) swapping their order across the screen (rule 15): once a transition.
+    /// </summary>
+    public float ChainSides { get; init; } = 45;
+
+    /// <inheritdoc cref="ChainSides"/>
+    public float ChainSidesApart { get; init; } = 0.1f;
+
+    /// <summary>The same kind of move, the same way, as the take before (rule 14).</summary>
+    public float ChainSameMove { get; init; } = 20;
+
+    /// <summary>The pitch's speed in a transition, degrees a second, beside the yaw's rest-to-rest time and the aim's flight.</summary>
+    public float ChainPitchSpeed { get; init; } = 15;
+
+    /// <summary>The camera arrives in a take this many drawn ticks before its first strike.</summary>
+    public int ChainLead { get; init; } = 30;
+
+    /// <summary>A transition short of time by up to <see cref="ChainShortMost"/> drawn ticks costs this a second short.</summary>
+    public float ChainShort { get; init; } = 120;
+
+    /// <inheritdoc cref="ChainShort"/>
+    public int ChainShortMost { get; init; } = 60;
+
+    /// <summary>A transition short of time by more than <see cref="ChainShortMost"/> is a cut, which costs this (rule 7).</summary>
+    public float ChainCut { get; init; } = 400;
+
+    /// <summary>
+    /// Thinning a group's candidates before the path: its cheapest this many, every one from the present pose, and the cheapest at each
+    /// <see cref="ChainBin"/> degrees of yaw and each pitch, by the yaw it's reached at and by the yaw it's left at.
+    /// </summary>
+    public int ChainKeepBest { get; init; } = 24;
+
+    /// <inheritdoc cref="ChainKeepBest"/>
+    public float ChainBin { get; init; } = 15;
+
+    /// <summary>How many of the cheapest <see cref="ChainKeepBest"/>'s thinning keeps in each bin.</summary>
+    public int ChainBinKeep { get; init; } = 1;
+
+    /// <summary>
     /// The nearest a stop's shot stands, units: a result and its source at about 28% of the screen's height, where the finder's
     /// <see cref="MinDistance"/> (6) had them at 36% (the user's note 4123, Nov 22: "could be zoomed out a tad").
     /// </summary>

@@ -27,14 +27,35 @@ public enum TakeMove
 /// and distance going at an even rate the whole take, so it never ends in a rest. <see cref="Turn"/> is the yaw's change, radians, which
 /// <see cref="To"/>'s yaw is <see cref="From"/>'s plus, unwrapped.
 /// </summary>
-public sealed record CameraTake(TakeMove Move, Shot From, Shot To, int Start, int End, float Turn)
+public sealed record CameraTake(TakeMove Move, Shot From, Shot To, int Start, int End, float Turn, int? AimBy = null)
 {
     /// <summary>The pose on drawn tick <paramref name="tick"/>, held at the ends outside the take.</summary>
     public Shot At(int tick)
     {
         var f = End <= Start ? 0 : Math.Clamp((tick - Start) / (float)(End - Start), 0, 1);
-        return new Shot(Vector3.Lerp(From.Aim, To.Aim, f), From.Yaw + Turn * f, From.Pitch + (To.Pitch - From.Pitch) * f,
+        return new Shot(AimAt(tick), From.Yaw + Turn * f, From.Pitch + (To.Pitch - From.Pitch) * f,
             From.Distance + (To.Distance - From.Distance) * f);
+    }
+
+    /// <summary>
+    /// The pose on drawn tick <paramref name="tick"/> with the move running on past its ends at the same rates (section 10's "a take
+    /// that runs long"), as a take in a chain is held from when the camera arrives to when it leaves. The aim still stops at its end
+    /// (a truck's at <see cref="AimBy"/>), and the distance runs on at most half its change again either way.
+    /// </summary>
+    public Shot Running(int tick)
+    {
+        var f = End <= Start ? 0 : (tick - Start) / (float)(End - Start);
+        var fd = Math.Clamp(f, -0.5f, 1.5f);
+        return new Shot(AimAt(tick), From.Yaw + Turn * f, From.Pitch + (To.Pitch - From.Pitch) * Math.Clamp(f, 0, 1),
+            From.Distance + (To.Distance - From.Distance) * fd);
+    }
+
+    // The aim moves from From's to To's over the take, a truck's by AimBy (its walk's end), and holds after.
+    private System.Numerics.Vector3 AimAt(int tick)
+    {
+        var by = AimBy ?? End;
+        var f = by <= Start ? 1 : Math.Clamp((tick - Start) / (float)(by - Start), 0, 1);
+        return Vector3.Lerp(From.Aim, To.Aim, f);
     }
 
     /// <summary>Whether it moves at all (rule 4).</summary>
@@ -85,6 +106,10 @@ public sealed record CameraField(CameraArena Arena, BodyPlace Place, IEnumerable
 public sealed class CameraDice(ulong seed)
 {
     private ulong _state = seed;
+    private readonly ulong _seed = seed;
+
+    /// <summary>Dice of their own for the <paramref name="n"/>th of something (a chain's group of moments), from the same seed.</summary>
+    public CameraDice Fork(int n) => n == 0 ? new(_seed) : new(_seed ^ ((ulong)n * 0xD1B54A32D192ED03));
 
     public static CameraDice For(int battleSeed, int firstAction) => new(((ulong)(uint)battleSeed << 32) ^ (uint)firstAction ^ 0x9E3779B97F4A7C15);
 
@@ -122,12 +147,16 @@ public static class CameraTakes
     /// subject tick (at least <see cref="CameraTuning.StopLeast"/>) and <see cref="CameraTuning.TakeWider"/> times it. And
     /// <paramref name="present"/> itself.
     /// </summary>
-    public static IReadOnlyList<Shot> BasePoses(CameraMoment m, int start, Shot? present, Shot? rest, CameraDice dice, CameraField field)
+    /// <param name="whole">
+    /// Aim at the weighted middle of the subjects at every subject tick from <paramref name="start"/> on, not only the first's: a take
+    /// over several moments (<see cref="Join"/>).
+    /// </param>
+    public static IReadOnlyList<Shot> BasePoses(CameraMoment m, int start, Shot? present, Shot? rest, CameraDice dice, CameraField field, bool whole = false)
     {
         var t = field.Arena.Tuning;
         var lens = field.Arena.Lens;
         var groups = SubjectTicks(m, start);
-        var aim = Middle(groups.Count > 0 ? groups[0].Bodies : []);
+        var aim = Middle(whole ? [.. groups.SelectMany(g => g.Bodies)] : groups.Count > 0 ? groups[0].Bodies : []);
         var spheres = groups.Select(g => g.Bodies.Select(b => new ShotSubject(b.At, b.Body.Body.ScaledRadius, b.Weight)).ToList()).ToList();
         var poses = new List<Shot>();
         if (present is { } p)
@@ -192,13 +221,19 @@ public static class CameraTakes
         if (end <= start)
             return takes;
         var seconds = (end - start) / 60f;
-        // The longest walk in the span, for a truck: where its walker is drawn as the span (or the walk) begins and ends.
-        Vector3? shift = null;
+        // The longest walk in the span, for a truck: its aim ends on the base aim as the walk ends (or the span does), and starts back
+        // along the walk by the lesser of TakeTruckBack of the walk still to go and TakeTruckBackMost.
+        (Vector3 Back, int By)? truck = null;
         if (m.Approach.Where(w => w.End > start && w.Start < end).OrderByDescending(w => w.Length).FirstOrDefault() is { } walk)
         {
             var (a, b) = (Math.Max(start, walk.Start), Math.Min(end, walk.End));
             if (field.Place(walk.Body, a) is { } from && field.Place(walk.Body, b) is { } to)
-                shift = to - from;
+            {
+                var d = new Vector3(to.X - from.X, 0, to.Z - from.Z);
+                var length = d.Length();
+                if (length > 1e-3f)
+                    truck = (d / length * MathF.Min(t.TakeTruckBack * length, t.TakeTruckBackMost), b);
+            }
         }
         foreach (var p in bases)
         {
@@ -212,11 +247,12 @@ public static class CameraTakes
             Add(TakeMove.PushInRight, p, -turn, 1 - push, null);
             Add(TakeMove.PullOutLeft, p, turn, 1 + push, null);
             Add(TakeMove.PullOutRight, p, -turn, 1 + push, null);
-            if (shift is { } s)
+            if (truck is { } k)
             {
                 var pan = Sweep(t.WatchPanTurn);
-                Add(TakeMove.TruckLeft, p, pan, 1, s);
-                Add(TakeMove.TruckRight, p, -pan, 1, s);
+                var back = p with { Aim = p.Aim - k.Back };
+                Add(TakeMove.TruckLeft, back, pan, 1, k.Back, k.By);
+                Add(TakeMove.TruckRight, back, -pan, 1, k.Back, k.By);
             }
         }
         return takes;
@@ -230,10 +266,10 @@ public static class CameraTakes
             return MathF.Min(all, rate * seconds) * Deg;
         }
 
-        void Add(TakeMove move, Shot from, float turn, float distance, Vector3? aim)
+        void Add(TakeMove move, Shot from, float turn, float distance, Vector3? aim, int? by = null)
         {
             var to = new Shot(from.Aim + (aim ?? Vector3.Zero), from.Yaw + turn, from.Pitch, from.Distance * distance);
-            var take = new CameraTake(move, from, to, start, end, turn);
+            var take = new CameraTake(move, from, to, start, end, turn, by);
             if (take.Moves)
                 takes.Add(take);
         }
@@ -348,6 +384,23 @@ public static class CameraTakes
                 best = new CameraCandidate(take, j, true);
         }
         return new(best, start, end, takes.Count, cheap.Count, judged, allowed, field.Arena.SightTests - tests, refused);
+    }
+
+    /// <summary>
+    /// Consecutive moments as one, for a take over them all (section 7's "a wider shot first"): one span from the first's start to the
+    /// last's end, every arc, strike, walk and subject, the subjects of one tick together (each body at the most it weighed). A lull
+    /// joined to a moment isn't a lull.
+    /// </summary>
+    public static CameraMoment Join(IReadOnlyList<CameraMoment> ms)
+    {
+        if (ms.Count == 1)
+            return ms[0];
+        var subjects = ms.SelectMany(m => m.Subjects).GroupBy(s => s.Tick).OrderBy(g => g.Key)
+            .Select(g => new CameraSubjects(g.Key, [.. g.SelectMany(s => s.Bodies).GroupBy(b => b.Body).Select(b => b.MaxBy(x => x.Weight)!)]))
+            .ToList();
+        return new CameraMoment(ms.Min(m => m.Start), ms.Max(m => m.End), ms.Aggregate(CameraShape.None, (s, m) => s | m.Shape),
+            [.. ms.SelectMany(m => m.Arcs)], [.. ms.SelectMany(m => m.Strikes).OrderBy(s => s.Tick)], [.. ms.SelectMany(m => m.Approach).OrderBy(w => w.Start)],
+            subjects, ms.All(m => m.Lull));
     }
 
     /// <summary>A moment's subject groups from <paramref name="start"/> on; with none left, its last (a strike already struck, still held).</summary>

@@ -13,6 +13,7 @@ internal static partial class PlanReport
 {
     public const string Usage = """
           hbht camera plan <recording> [--segment <n>] [--from <tick>] [--to <tick>] [--verify] [--score]
+                           [--chain [--thin-check]]
                            [--trek-camera ...] [--battle-camera ...]
                                                a recording replayed as camera replay --same-path does, printing for
                                                each stretch of watching (from the player committing an action to
@@ -27,7 +28,15 @@ internal static partial class PlanReport
                                                (its move, start and end pose, cost by term), the candidates made and
                                                allowed and the sight tests spent; at each strike how the pose the
                                                present camera had scores beside the best candidate's; and a summary.
-                                               --battle-camera's Take* numbers set the scorer's
+                                               --battle-camera's Take* numbers set the scorer's.
+                                               --chain plans the chain for each sequence (section 9 of
+                                               docs/battle-camera-design.md) once the timeline is complete or 12
+                                               ticks in, from the present camera's pose then, and again when it
+                                               completes if it wasn't; prints its takes and transitions, at each
+                                               strike both cameras' poses and whether each sees the target, a
+                                               summary for both and the chain's corners (turns over 60°, short of
+                                               time, cuts, targets unseen). --battle-camera's Chain* numbers set
+                                               it. --thin-check plans each unthinned too and counts differences
         """;
 
     public static int Run(PluginSet plugins, string[] args)
@@ -39,6 +48,8 @@ internal static partial class PlanReport
         long from = long.MinValue, to = long.MaxValue;
         var verify = false;
         var score = false;
+        var chain = false;
+        var thinCheck = false;
         var tuning = CameraTuning.Default;
         Func<HBHT.Core.SessionSettings, HBHT.Core.SessionSettings>? retune = null;
         for (var i = 1; i < args.Length; i++)
@@ -63,6 +74,12 @@ internal static partial class PlanReport
                 case "--score":
                     score = true;
                     break;
+                case "--chain":
+                    chain = true;
+                    break;
+                case "--thin-check":
+                    thinCheck = true;
+                    break;
                 case "--trek-camera" or "--battle-camera" when i + 1 < args.Length:
                     if (args[i] == "--battle-camera")
                         tuning = tuning.Parse(ReplayReport.BattleSpec(args[i + 1]).Numbers);
@@ -78,7 +95,7 @@ internal static partial class PlanReport
         var failed = false;
         foreach (var tape in tapes)
         {
-            var plan = new Planner(Path.GetFileName(tape)[..^SessionTape.TapeSuffix.Length], tuning, from, to, verify) { Score = score };
+            var plan = new Planner(Path.GetFileName(tape)[..^SessionTape.TapeSuffix.Length], tuning, from, to, verify) { Score = score, Chain = chain, ThinCheck = thinCheck };
             var result = TapeReplay.Run(plugins, tape, visit: plan.Visit, retune: retune, samePath: true);
             plan.Done();
             Console.WriteLine(result);
@@ -168,6 +185,7 @@ internal static partial class PlanReport
                     Print(_plan, offset);
                 }
                 ScorePlan(drawing, tl, _plan, offset, _shown);
+                ChainBegin(drawing, tl);
             }
             else if (watching && tl.Version != _version)
             {
@@ -194,6 +212,8 @@ internal static partial class PlanReport
             {
                 EndSequence(tl.Now, offset);
             }
+            if (watching)
+                ChainTick(drawing, tl, offset);
             if (watching)
             {
                 // Each result on the drawn tick the timeline has it strike: in exactly one moment of the plan standing.
@@ -227,6 +247,7 @@ internal static partial class PlanReport
                 var shape = m.Lull ? "lull" : m.Shape == CameraShape.None ? "none" : m.Shape.ToString();
                 _shapes[shape] = _shapes.GetValueOrDefault(shape) + 1;
             }
+            ChainEnd(_drawing, offset);
             if (_shown)
                 Console.WriteLine($"  ends at {T(now, offset)}; {_changes} changes\n");
         }
@@ -266,6 +287,7 @@ internal static partial class PlanReport
                     sb.AppendLine($"    … and {check.Failures.Count - 30} more");
             }
             ScoreSummary(sb);
+            ChainSummary(sb);
             return sb.ToString().TrimEnd();
         }
 
