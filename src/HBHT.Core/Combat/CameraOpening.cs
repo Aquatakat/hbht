@@ -37,18 +37,18 @@ public static class CameraOpening
         if (bodies.FirstOrDefault(b => b.Body == who) is not { Body: not null } me)
             return null;
 
-        // Each enemy on the field by its nearness: 1 for the nearest, nothing at PlannerOpenFall from the character.
+        // Each enemy on the field by its distance alone: 1 within PlannerOpenNear of the character, falling in a line to nothing at
+        // PlannerOpenFall. A far enemy, even the nearest, isn't a threat to turn the player's view for (tape 190122's 2087, note 7065).
         var enemies = bodies.Where(b => b.Body.Hostile && !b.Body.Sheet.IsDead && !b.Body.Freed)
             .Select(b => (b, Far: Flat(b.At - me.At))).Where(e => e.Far < t.PlannerOpenFall).OrderBy(e => e.Far).ToList();
         var subjects = new List<CameraSubject> { new(who, me.At, 1) };
         Combatant? nearest = null;
         if (enemies.Count > 0)
         {
-            var near = enemies[0].Far;
             nearest = enemies[0].b.Body;
             foreach (var (b, far) in enemies)
             {
-                var w = far <= near ? 1 : Math.Clamp((t.PlannerOpenFall - far) / MathF.Max(1e-3f, t.PlannerOpenFall - near), 0, 1);
+                var w = Math.Clamp((t.PlannerOpenFall - far) / MathF.Max(1e-3f, t.PlannerOpenFall - t.PlannerOpenNear), 0, 1);
                 if (w > 0)
                     subjects.Add(new(b.Body, b.At, w));
             }

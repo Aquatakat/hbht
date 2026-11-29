@@ -1135,6 +1135,10 @@ public sealed record CameraTuning
     /// <summary>The distance from the character, units, at which an enemy's weight in the opening shot has fallen to nothing; the nearest's is 1.</summary>
     public float PlannerOpenFall { get; init; } = 30;
 
+    /// <summary>The distance from the character, units, within which an enemy weighs a full 1 in the opening shot (the plan's pack radius);
+    /// past it the weight falls in a line to nothing at <see cref="PlannerOpenFall"/>.</summary>
+    public float PlannerOpenNear { get; init; } = 8;
+
     /// <summary>The opening shot's cost a degree of yaw from the view the player last had, degrees of turn. 0.6 over 0.3 left fewer cuts of 60° or more over the five fights (16 to 19) with the nearest enemy held as often (2 unframed to 3).</summary>
     public float PlannerOpenTurn { get; init; } = 0.6f;
 
