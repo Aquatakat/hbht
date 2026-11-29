@@ -108,6 +108,9 @@ public sealed partial class EnhancedTrekCamera
     /// <summary>What leans the yaw's goal as he travels, summed: trek adds the path's bend and the nudges.</summary>
     public List<ITrekCameraLean> Leans { get; } = [];
 
+    /// <summary>The leans' sum on the last tick he travelled, degrees, which <see cref="TrekCameraTuning.LeanHolds"/> keeps as he stands.</summary>
+    private float _restLean;
+
     /// <summary>Sneaking's framing, which replaces the trailing yaw while it holds.</summary>
     public SneakFraming Sneak { get; } = new();
 
@@ -659,6 +662,13 @@ public sealed partial class EnhancedTrekCamera
             foreach (var l in Leans)
                 lean += Math.Clamp(l.Lean(player, _travel, Yaw), -l.Bound, l.Bound);
             lean = Math.Clamp(lean, -t.LeanBound, t.LeanBound) * (1 - Sneak.Weight);
+            _restLean = lean;
+        }
+        // A battle's follow camera keeps the lean the travel last had as he stands (LeanHolds): dropped at once, it stepped the goal
+        // by up to 2 degrees a few ticks after the stop.
+        else if (auto && t.LeanHolds && _restGoal is not null && !(standing && _settling && _settleRoom))
+        {
+            lean = _restLean;
         }
         _leanNow = lean;
         // Round him toward the outside of a bend while the lens can't see the reach's point (Sight.cs).

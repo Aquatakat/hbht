@@ -1149,6 +1149,7 @@ public sealed record CameraTuning
         ReachPanMost = FollowReachPan,
         ReachPivot = FollowReachPivot,
         ReachPanWalking = true,
+        LeanHolds = true,
         PivotTime = FollowPivotTime,
         WayEase = FollowWayEase,
         NudgeBound = FollowNudgeBound,

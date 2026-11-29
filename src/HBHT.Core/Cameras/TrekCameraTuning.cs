@@ -176,6 +176,8 @@ namespace HBHT.Core.Cameras;
 /// <param name="ReachPanWalking">Whether the look pans toward the reach only while the stick walks him, coming home once he stops: a
 /// battle's follow camera's, whose pivot already leads to the reach, where the pan catching up once the boom slowed turned the view on 11
 /// degrees past a stop and back (docs/battle-camera-design.md section 11). False in trek.</param>
+/// <param name="LeanHolds">Whether the leans' sum the travel last had stays in the yaw's goal as he stands, rather than leaving it at once: a
+/// battle's follow camera's, where standing is still (section 3). False in trek.</param>
 public sealed record TrekCameraTuning(
     float OutdoorLength = 5,
     float OutdoorPitch = 15,
@@ -344,7 +346,8 @@ public sealed record TrekCameraTuning(
     float SightBound = 30,
     float SightTurn = 25,
     float ReachPivot = 0,
-    bool ReachPanWalking = false)
+    bool ReachPanWalking = false,
+    bool LeanHolds = false)
 {
     public static TrekCameraTuning Default { get; } = new();
 
