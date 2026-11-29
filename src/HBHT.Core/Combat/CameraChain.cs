@@ -25,9 +25,11 @@ public sealed record ChainEnd(Shot Pose, int Tick, TakeMove? Move, IReadOnlyList
 
 /// <summary>
 /// A transition from one take to the next, priced (section 9): the turn (degrees), the travel (units), the pitch's change (degrees),
-/// the time it needs against the time there is (drawn ticks), whether it's a cut, the drawn tick the camera leaves on, and its cost by term.
+/// the time it needs against the time there is (drawn ticks), whether it's a cut, the drawn tick the camera leaves on, its cost by term,
+/// and the share of its time its blend speeds up and slows down over (<see cref="CameraChain.Ease"/>).
 /// </summary>
-public sealed record CameraTransition(float Turn, float Travel, float PitchChange, int Need, int There, bool Cut, int Leave, IReadOnlyList<CameraTerm> Terms)
+public sealed record CameraTransition(float Turn, float Travel, float PitchChange, int Need, int There, bool Cut, int Leave, IReadOnlyList<CameraTerm> Terms,
+    float Ease = 0.5f)
 {
     public float Cost => Terms.Sum(t => t.Cost);
 
@@ -78,8 +80,7 @@ public sealed record CameraChainPlan(int Now, Shot? Start, IReadOnlyList<ChainTa
         if (tr.Cut || tick >= tr.Arrive || tr.Need <= 0)
             return into;
         var was = n == 0 ? Start ?? into : Takes[n - 1].Take.Running(tick);
-        var f = Math.Clamp((tick - tr.Leave) / (float)tr.Need, 0, 1);
-        var e = f * f * (3 - 2 * f);
+        var e = CameraChain.Blend((tick - tr.Leave) / (float)tr.Need, tr.Ease);
         return new Shot(Vector3.Lerp(was.Aim, into.Aim, e), was.Yaw + Shot.Wrap(into.Yaw - was.Yaw) * e,
             was.Pitch + (into.Pitch - was.Pitch) * e, was.Distance + (into.Distance - was.Distance) * e);
     }
@@ -94,7 +95,8 @@ public static partial class CameraChain
     private const float Deg = MathF.PI / 180;
 
     // The transition's terms, by name.
-    public const string Turn = "turn", Travel = "travel", Sides = "sides", SameMove = "same move", ShortOfTime = "short of time", Cut = "cut";
+    public const string Turn = "turn", Travel = "travel", Sides = "sides", SameMove = "same move", ShortOfTime = "short of time", Cut = "cut",
+        AgainstInto = "against the move into", AgainstFrom = "against the move left";
 
     /// <summary>
     /// Prices going from <paramref name="left"/> to <paramref name="reached"/> (section 9): a degree a degree of yaw
@@ -146,13 +148,61 @@ public static partial class CameraChain
             terms.Add(new(Sides, t.ChainSides));
         if (left.Move is { } m && m == reached.Move)
             terms.Add(new(SameMove, t.ChainSameMove));
-        return new CameraTransition(turn, travel, pitch, need, there, cut, cut ? Math.Max(left.Tick, reached.Tick) : leave, terms);
+        // A turn against the move it arrives into, or the move it leaves: the picture goes one way and comes back. With hardly a turn
+        // between, a move arrived into that turns against the one left.
+        if (!cut)
+        {
+            var way = turn > t.ChainAgainstLeast ? MathF.Sign(Shot.Wrap(goal.Yaw - pose.Yaw)) : 0;
+            if (way == 0)
+            {
+                if (left.Move is { } lm0 && reached.Move is { } rm0 && Way(lm0) != Way(rm0))
+                    terms.Add(new(AgainstInto, t.ChainAgainstInto));
+            }
+            else
+            {
+                if (reached.Move is { } rm && Way(rm) != way)
+                    terms.Add(new(AgainstInto, t.ChainAgainstInto));
+                if (left.Move is { } lm && Way(lm) != way)
+                    terms.Add(new(AgainstFrom, t.ChainAgainstFrom));
+            }
+        }
+        return new CameraTransition(turn, travel, pitch, need, there, cut, cut ? Math.Max(left.Tick, reached.Tick) : leave, terms,
+            Ease(turn, need, t));
 
         int Leave(int needed)
         {
             var at = Math.Max(left.Tick, begins == int.MinValue ? left.Tick : begins - needed);
             return reached.Free ? at : Math.Max(left.Tick, Math.Min(at, reached.Tick - needed));
         }
+    }
+
+    /// <summary>The way a move turns the yaw: 1 for a left (the yaw rising), -1 for a right.</summary>
+    public static int Way(TakeMove m) => (int)m % 2 == 0 ? 1 : -1;
+
+    /// <summary>
+    /// The share of a transition's time spent speeding up (and again slowing down) in its blend (<see cref="CameraChainPlan.At"/>): a half,
+    /// the gentlest even push, unless that would turn the yaw faster than <see cref="CameraTuning.StopTurnSpeed"/>, then as much as keeps
+    /// it at that speed between. Over the time a turn needs at the caps that is the caps' own rest-to-rest, so the mover can ride it; a
+    /// smoothstep there asks half as much again of the acceleration, and the mover lagged it and went past where it arrived.
+    /// </summary>
+    public static float Ease(float turnDeg, int need, CameraTuning t)
+    {
+        if (need <= 0 || turnDeg <= 0)
+            return 0.5f;
+        var seconds = need / 60f;
+        return 2 * turnDeg / seconds <= t.StopTurnSpeed ? 0.5f : Math.Clamp(1 - turnDeg / (t.StopTurnSpeed * seconds), 0.05f, 0.5f);
+    }
+
+    /// <summary>A blend's share at <paramref name="f"/> of its time, speeding up evenly over <paramref name="p"/> of it, even between, slowing evenly over the last <paramref name="p"/>.</summary>
+    public static float Blend(float f, float p)
+    {
+        f = Math.Clamp(f, 0, 1);
+        var top = 1 / (1 - p);
+        if (f < p)
+            return 0.5f * top / p * f * f;
+        if (f > 1 - p)
+            return 1 - 0.5f * top / p * (1 - f) * (1 - f);
+        return top * (f - p / 2);
     }
 
     private static (float Turn, float Travel, float Pitch, int Need) Needs(Shot a, Shot b, CameraTuning t)
@@ -281,7 +331,7 @@ public static partial class CameraChain
         List<(Group G, int K)> path;
         while (true)
         {
-            passes++;
+            passes++;
             for (var j = redo; j < n; j++)
             {
                 foreach (var g in byEnd[j])
@@ -361,7 +411,7 @@ public static partial class CameraChain
                 var b = back[x.G][x.K];
                 at = b.G is null ? null : (b.G, b.K);
             }
-            path.Reverse();
+            path.Reverse();
             var changed = new HashSet<Group>();
             foreach (var (g, k) in path)
             {
@@ -379,11 +429,11 @@ public static partial class CameraChain
                 if (j.Cost > c.Cost + 1e-3f)
                     changed.Add(g);
                 (c.Judgement, c.Cost) = (j, j.Cost);
-            }
+            }
             if (changed.Count == 0)
                 break;
             // Only the groups from the first that changed on are found again: a group's bests hang on the groups before it alone.
-            redo = changed.Min(g => g.Last);
+            redo = changed.Min(g => g.Last);
             // Thinning is lazy too: a group whose candidate rose or was refused is thinned again on the costs now, so the next in its
             // bins takes its place, and its transitions are priced afresh.
             foreach (var g in changed)
@@ -399,7 +449,7 @@ public static partial class CameraChain
                 starts.Remove(gi);
                 foreach (var key in pairs.Keys.Where(x => x.Item1 == gi || x.Item2 == gi).ToList())
                     pairs.Remove(key);
-            }
+            }
         }
 
         return Assemble([.. path.Select(x => (x.G, x.G.Candidates[x.K]))], now, present, from, t,
@@ -443,8 +493,8 @@ public static partial class CameraChain
             var key2 = (a, b);
             if (!priced.TryGetValue(key2, out var cost))
             {
-                evaluated++;
-                priced[key2] = cost = Link(a, b).Cost;
+                evaluated++;
+                priced[key2] = cost = Link(a, b).Cost;
             }
             return cost;
         }
@@ -536,9 +586,9 @@ public static partial class CameraChain
         var bodies = m.Subjects.SelectMany(s => s.Bodies).Select(b => b.Body).Distinct().ToList();
         g.AtNow = HeldAt(now);
         var atDue = HeldAt(due);
-        var atReady = HeldAt(ready);
+        var atReady = HeldAt(ready);
         var bases = CameraTakes.BasePoses(m, start, present, null, dice, field, whole: ms.Count > 1);
-        var takes = CameraTakes.Moves(bases, m, start, end, field);
+        var takes = CameraTakes.Moves(bases, m, start, end, field);
         g.Made = takes.Count;
         var all = new List<Candidate>();
         var none = new CameraInstant(0, [], [], []);
@@ -562,7 +612,7 @@ public static partial class CameraChain
             var c = all[i];
             (c.Seq, c.Pitch) = (i, (int)MathF.Round(c.Take.From.Pitch / Deg));
             (c.Entering, c.Leaving) = (Bin(c.Entry.Pose.Yaw, t), Bin(c.Exit.Pose.Yaw, t));
-        }
+        }
         g.All = all;
         g.Candidates = thin ? Thin(all, present, t) : all;
         into.Add(g);

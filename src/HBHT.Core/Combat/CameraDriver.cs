@@ -44,6 +44,9 @@ public sealed class CameraDriver
 
     public int Cuts { get; private set; }
 
+    /// <summary>Replans that kept no takes because a moment of theirs joined one after (rule 9's exception, for the tests).</summary>
+    public int JoinedDropped { get; private set; }
+
     /// <summary>The work spent this tick (transitions priced, sight tests made) and the most in any one tick so far.</summary>
     public (long Planned, int Sight) Work { get; private set; }
 
@@ -488,7 +491,10 @@ public sealed class CameraDriver
             var beats = _takeBeats.Take(k).SelectMany(b => b).ToHashSet();
             var fixedEnd = old2.Takes[k - 1].Ready;
             if (moments.Any(m => m.Strikes.Any(s => beats.Contains(s.Beat)) && !m.Strikes.All(s => beats.Contains(s.Beat))))
+            {
                 dropped = "a moment of theirs joined to one after";
+                JoinedDropped++;
+            }
             else if (tl.Actions.SelectMany(a => a.Results).FirstOrDefault(r => beats.Contains(r.Beat) && r.Strike >= now && SeenOn(old2, r, field) is not null) is { } unseen)
                 dropped = $"{unseen.Target.Sheet.Name} struck at {unseen.Strike} would go unseen in them (rule 9's exception)";
             if (dropped is null)

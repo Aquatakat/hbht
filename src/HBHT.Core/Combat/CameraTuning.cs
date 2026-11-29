@@ -936,6 +936,12 @@ public sealed record CameraTuning
     public float TakeSubjectUnseen { get; init; } = 60;
 
     /// <summary>
+    /// At each strike, every body in frame that's neither its target nor its source costs this (the user's "negative scoring for shots that
+    /// frame irrelevant actors", note 8449 of tape 2026-11-29_110041). 0, off, until the user settles it.
+    /// </summary>
+    public float TakeBystander { get; init; } = 0;
+
+    /// <summary>
     /// At a strike, the target away from the middle costs up to <see cref="TakeOffMiddle"/>, growing from <see cref="TakeMiddle"/> of the
     /// lens's margins to their edge. It began at 30, which with travel at 3 a unit had the chain hold a struck party member at the
     /// back of a wider shot rather than go to them (rule 11; the user's note 5140 on tape 2026-11-28_190122).
@@ -1021,6 +1027,19 @@ public sealed record CameraTuning
 
     /// <summary>The same kind of move, the same way, as the take before (rule 14).</summary>
     public float ChainSameMove { get; init; } = 20;
+
+    /// <summary>
+    /// A transition turning against the move of the take it arrives into: the pan arrives and the picture comes back (the user's note
+    /// 6982 of tape 2026-11-29_110041, section 13's "no going past a goal and coming back"). Once a transition, where it turns more than
+    /// <see cref="ChainAgainstLeast"/>.
+    /// </summary>
+    public float ChainAgainstInto { get; init; } = 20;
+
+    /// <summary>A transition turning against the move of the take it leaves.</summary>
+    public float ChainAgainstFrom { get; init; } = 20;
+
+    /// <inheritdoc cref="ChainAgainstInto"/>
+    public float ChainAgainstLeast { get; init; } = 2;
 
     /// <summary>The pitch's speed in a transition, degrees a second, beside the yaw's rest-to-rest time and the aim's flight.</summary>
     public float ChainPitchSpeed { get; init; } = 15;
