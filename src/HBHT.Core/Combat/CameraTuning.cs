@@ -961,8 +961,12 @@ public sealed record CameraTuning
     /// </summary>
     public float TakeAngle { get; init; } = 0.3f;
 
-    /// <summary>Distance beyond the nearest that fits the subjects (never under <see cref="StopLeast"/>), a doubling.</summary>
-    public float TakeDistance { get; init; } = 10;
+    /// <summary>
+    /// Distance beyond the nearest that fits the subjects (never under <see cref="StopLeast"/>), a doubling; at a strike, the nearest that
+    /// fits that strike's target and source, paid at each strike. It was 10: at 10 a take over Alaron's strike and Abrecan's, aimed between
+    /// them 11.8 back, still beat going to each in turn on tape 190122 (note 5140); at 20 the chain goes to each.
+    /// </summary>
+    public float TakeDistance { get; init; } = 20;
 
     /// <summary>The most a take turns in all, degrees: a longer one turns slower, down to <see cref="TakeRateLeast"/> degrees a second.</summary>
     public float TakeSweepMost { get; init; } = 45;

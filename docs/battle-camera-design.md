@@ -268,7 +268,7 @@ It's `CameraScorer.Judge(pose, instant, arena)` (`CameraScorer.cs`). A `CameraIn
 | At a strike, the target away from the middle; with no strike, the heaviest subject | up to 60°, growing past the middle 45% of the frame (`TakeOffMiddle`, `TakeMiddle`). It began at 30° (section 9, the travel) | 11 |
 | A walk that matters: the share of its last two seconds the walker is out of frame | up to 40° (`TakeWalkUnseen`, `TakeWalkWindow`) | 13 |
 | The view's angle round from the source-target line, against the angle the arc's reach asks for: side-on (90°) at a reach of 4.5 or less, along the line with the source behind the target (0°) at 11.5 or more, in proportion between. Nothing for a result on its own source. | 0.3° per degree (`TakeAngle`) | "how much we like an angle for an attack" |
-| Distance beyond the nearest that fits | 10° per doubling (`TakeDistance`) | 8, 16 |
+| Distance beyond the nearest that fits; at a strike, the nearest that fits that strike's target and source, paid at each strike (not once at its most) | 20° per doubling (`TakeDistance`; at 10 a take aimed between Alaron and Abrecan 11.8 back beat going to each in turn, tape 190122's note 5140) | 8, 16 |
 | The same kind of move, the same way, as the take before | 20° | 14 |
 | At each strike, each body in frame that's neither its target nor its source (the user's "shots that frame irrelevant actors", note 8449) | `TakeBystander` a body, 0 (off) until the user settles it | |
 

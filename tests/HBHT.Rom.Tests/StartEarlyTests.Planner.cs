@@ -425,7 +425,10 @@ public sealed partial class StartEarlyTests
             // Reversals, a turn of 4° one way and back within half a second (section 13): 4, 11, 3, 1 and 2 before; what's left pays the
             // term, cheaper than every way round it judged.
             // Arcs that follow one another made moments of their own (section 6): bandits 1 to 2, bandits split 3 to 1.
-            ["wolves"] = (2, 0, 0), ["bandits"] = (3, 0, 2), ["rats"] = (0, 0, 0), ["wolves split"] = (1, 0, 1), ["bandits split"] = (3, 1, 1),
+            // A strike's distance measured against its own bodies and TakeDistance 20 (section 8): the chain goes to each body struck in
+            // turn rather than hold two from between them, so it moves more: cuts wolves 2 to 1 (4338 gone), bandits 3 to 2; reversals
+            // 4 to 11 in all, each paying the term.
+            ["wolves"] = (1, 0, 3), ["bandits"] = (2, 0, 5), ["rats"] = (0, 0, 1), ["wolves split"] = (1, 0, 1), ["bandits split"] = (3, 1, 1),
         };
         foreach (var name in PlannerFightNames)
         {
@@ -467,7 +470,8 @@ public sealed partial class StartEarlyTests
                 // now ends with every enemy unframed: the opening's weights again.
                 // Wolves' 0 to 2 with the transitions' turn against the moves priced: Sholeh at 3333 and Brenna at 4159 open on cuts of
                 // 35° and 28° from where watching now ends, and the present camera's follow shot (slice 7's to replace) turns 12° and 21° after.
-                ["wolves"] = (0, 0, 0, 2), ["bandits"] = (0, 0, 0, 1), ["rats"] = (0, 0, 0, 0), ["wolves split"] = (0, 0, 0, 1), ["bandits split"] = (0, 2, 0, 0),
+                // Back to 0 with the per-strike distance, watching ending elsewhere again.
+                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 0), ["rats"] = (0, 0, 0, 1), ["wolves split"] = (0, 0, 0, 1), ["bandits split"] = (0, 1, 0, 1),
             };
             if (opened.TryGetValue(name, out var oe))
             {
