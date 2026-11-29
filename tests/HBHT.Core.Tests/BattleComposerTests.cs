@@ -461,6 +461,53 @@ public sealed class BattleComposerTests
     }
 
     [Theory]
+    // A at B, then at itself: the last part's target (Alaron's Strength at Abrecan and himself, tape 2026-11-28_092559).
+    [InlineData(false)]
+    // A at B, itself, then C: a middle part's.
+    [InlineData(true)]
+    public void ACasterThatsOneOfItsSpellsTargetsReactsAsTheStrikesLand(bool middle)
+    {
+        // D's turn, then A casts at each target in turn: each cast 40 ticks before its hit, 60 after it before the next.
+        var script = new Script(_d, _a, _b, _c);
+        script.Place(_a, Vector3.Zero).Place(_b, new(-3, 0, 5)).Place(_c, new(0, 0, 6)).Place(_d, new(3, 0, 5));
+        script.Stand(_d, 10);
+        script.Stand(_a, 20);
+        var handle = 0;
+        Combatant[] targets = middle ? [_b, _a, _c] : [_b, _a];
+        foreach (var target in targets)
+        {
+            var visual = new SpellFxVisual(handle++, SpellFxRole.Caster, HBHT.Plugins.RecordId.Hex(HBHT.Plugins.RecordTypes.Actor, 1), _a, 0) { Other = target };
+            script.Cue(new SpellVisualStarted(visual));
+            script.Cue(new CombatantAnimated(_a, Battle.CastRequest));
+            script.Stand(_a, 40);
+            script.Cue(new SpellVisualEnded(visual));
+            script.Cue(new CombatantAnimated(target, Battle.HitRequest));
+            script.Stand(_a, 60);
+        }
+        script.Stand(_b, 10);
+
+        var composer = Recorded(script);
+        var action = composer.Actions.Actions[1];
+        Assert.Equal(targets, action.Parts.Select(p => p.Target ?? _b));
+        ScheduledResult? result = null;
+        var ticks = new Dictionary<int, int>();
+        for (var i = 0; i < 2000 && !composer.CaughtUp; i++)
+        {
+            composer.Next();
+            ticks[composer.Drawn] = composer.DrawnTickOf(_a)!.Value;
+            result ??= composer.Timeline().Actions.SingleOrDefault(a => a.Index == 1)?.Results.SingleOrDefault(r => r.Target == _a);
+        }
+        Assert.True(composer.CaughtUp);
+        Assert.NotNull(result);
+        Assert.True(result.Part > 0);
+        var self = action.Episodes.Single(e => e.Body == _a && e.Part == result.Part);
+        // As the strike on it lands, A is drawn from the strike's tick, and then a tick a drawn tick through the reaction.
+        Assert.Equal(result.Beat.From, ticks[result.Strike]);
+        for (var t = result.Beat.From + 1; t <= self.To; t++)
+            Assert.Equal(t, ticks[result.Strike + (t - result.Beat.From)]);
+    }
+
+    [Theory]
     // Three targets within 44° of each other to the caster's right: it faces the middle of them.
     [InlineData(5f, -2f, 6f, 0f, 5f, 2f, 1f, 0f)]
     // Three all round it, an arc of 180°: it casts as it stood.
