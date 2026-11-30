@@ -356,7 +356,10 @@ public static class CameraTakes
     /// its walker is out of frame (<see cref="CameraTuning.TakeWalkUnseen"/>). Its cost is every judgement's terms together, those of the
     /// pose at their most (<see cref="CameraScorer.Together"/>).
     /// </summary>
-    public static CameraJudgement Judge(CameraTake take, CameraMoment m, IReadOnlyList<CameraInstant> instants, CameraField field, bool sight)
+    /// <param name="attackers">Where given, rule 12's cost at each instant that judges an attacker, as judged here (the chain's late
+    /// arrivals take it back, <c>CameraChain.LateWindUp</c>).</param>
+    public static CameraJudgement Judge(CameraTake take, CameraMoment m, IReadOnlyList<CameraInstant> instants, CameraField field, bool sight,
+        Dictionary<CameraInstant, float>? attackers = null)
     {
         if (!take.Moves)
             return new(CameraRefusal.NoMove, []);
@@ -367,6 +370,8 @@ public static class CameraTakes
             if (!j.Allowed)
                 return j;
             terms.AddRange(j.Terms);
+            if (attackers is not null && at.Attackers is { Count: > 0 })
+                attackers[at] = j.Terms.Where(x => x.Name is CameraScorer.AttackerUnseen or CameraScorer.AttackerHidden).Sum(x => x.Cost);
         }
         var t = field.Arena.Tuning;
         foreach (var w in m.Approach)

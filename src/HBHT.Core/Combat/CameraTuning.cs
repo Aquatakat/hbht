@@ -1099,6 +1099,16 @@ public sealed record CameraTuning
     /// <inheritdoc cref="ChainAgainstInto"/>
     public float ChainAgainstLeast { get; init; } = 2;
 
+    /// <summary>
+    /// The chain's start with no move to run on remembers the way the camera last moved, its yaw and its aim, for this many drawn ticks
+    /// after it last did, as a viewer still reads it as one motion (<see cref="ChainStart.Last"/>); turning back against it more than
+    /// <see cref="ChainStartAgainstLeast"/> degrees, or arriving into a take turning back, costs <see cref="ChainAgainstInto"/> (rule 9).
+    /// </summary>
+    public int ChainStartMemory { get; init; } = 30;
+
+    /// <inheritdoc cref="ChainStartMemory"/>
+    public float ChainStartAgainstLeast { get; init; } = 0.5f;
+
     /// <summary>The pitch's speed in a transition, degrees a second, beside the yaw's rest-to-rest time and the aim's flight.</summary>
     public float ChainPitchSpeed { get; init; } = 15;
 

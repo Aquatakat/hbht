@@ -130,7 +130,7 @@ public static partial class CameraChain
                             break;
                         c.Judged = true;
                         var tests = _field.Arena.SightTests;
-                        var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true);
+                        var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true, c.Own);
                         if (!j.Allowed)
                             (c.Dead, changed) = (true, true);
                         else
@@ -177,7 +177,7 @@ public static partial class CameraChain
                 if (spent)
                     path = seen!;
                 seen = path;
-                var plan = Assemble(path, _now, _present, _from, _t, _groups.Sum(g => g.Made), _groups.Sum(g => g.Candidates.Count),
+                var plan = Assemble(path, _now, _present, _from, _field.Arena, _groups.Sum(g => g.Made), _groups.Sum(g => g.Candidates.Count),
                     _field.Arena.SightTests - _tests, _evaluated, passes);
                 var (hidden, judged) = spent || round >= _t.PlannerPathRepairs || passes > _t.PlannerPathRepairs + starts || path.Count == 0 ? (null, 0) : Hidden(plan, _shown);
                 var w = Math.Max(1, priced * _t.PlannerPriceWork + judged * _t.PlannerSightWork);
@@ -219,7 +219,7 @@ public static partial class CameraChain
         }
 
         private ChainStart? _from;
-        private readonly Dictionary<(Candidate, int, TakeMove?), float> _starts = [];
+        private readonly Dictionary<(Candidate, int, TakeMove?, ChainWay?), float> _starts = [];
         private Func<CameraChainPlan, int, Shot?>? _shown;
         private long _last;
 
@@ -322,7 +322,7 @@ public static partial class CameraChain
                 (sg[k], ng[k]) = (float.PositiveInfinity, (null, -1));
                 return 0;
             }
-            var (v, via, looked, priced) = (float.PositiveInfinity, ((Group?)null, -1), 0, _evaluated);
+            var (v, via, looked, priced, sight) = (float.PositiveInfinity, ((Group?)null, -1), 0, _evaluated, _field.Arena.SightTests);
             if (g.Last == n - 1)
                 v = 0;
             else
@@ -346,7 +346,8 @@ public static partial class CameraChain
                 }
             }
             (sg[k], ng[k]) = (v + c.Cost, via);
-            var w = Math.Max(1, looked * _t.PlannerStepWork + (_evaluated - priced) * _t.PlannerPriceWork);
+            // A late arrival's wind-up judged on the chain (LateWindUp) is sight tests too.
+            var w = Math.Max(1, looked * _t.PlannerStepWork + (_evaluated - priced) * _t.PlannerPriceWork + (_field.Arena.SightTests - sight) * _t.PlannerSightWork);
             _total += w;
             return w;
         }
@@ -385,7 +386,7 @@ public static partial class CameraChain
             if (!_priced.TryGetValue((a, b), out var cost))
             {
                 _evaluated++;
-                _priced[(a, b)] = cost = Link(a, b, _t).Cost;
+                _priced[(a, b)] = cost = Link(a, b, _field.Arena).Cost;
             }
             return cost;
         }
@@ -429,12 +430,12 @@ public static partial class CameraChain
                 {
                     if (float.IsPositiveInfinity(sg[k]) || _bannedFromStart.Contains(g.Candidates[k]))
                         continue;
-                    var key = (g.Candidates[k], from?.Tick ?? _now, from?.Move);
+                    var key = (g.Candidates[k], from?.Tick ?? _now, from?.Move, from?.Last);
                     if (!_starts.TryGetValue(key, out var start))
                     {
                         _evaluated++;
                         priced++;
-                        _starts[key] = start = StartOf(g, g.Candidates[k], _now, _present, from, _t).Cost;
+                        _starts[key] = start = StartOf(g, g.Candidates[k], _now, _present, from, _field.Arena).Cost;
                     }
                     var v = start + sg[k];
                     if (v < least)

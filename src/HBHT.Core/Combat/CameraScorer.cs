@@ -289,6 +289,37 @@ public static class CameraScorer
     public static bool OfPose(string term) => term is Pitch;
 
     /// <summary>
+    /// Rule 12 at one instant: the shares of its attackers unseen from <paramref name="pose"/> (out of frame, or under
+    /// <see cref="CameraTuning.SightShowsLeast"/>) and hidden (the share hidden of those seen, with <paramref name="sight"/>).
+    /// </summary>
+    public static (float Unseen, float Hidden) Attackers(Shot pose, CameraInstant at, CameraArena arena, bool sight = true)
+    {
+        var (unseen, hidden) = (0f, 0f);
+        foreach (var a in at.Attackers ?? [])
+        {
+            var s = new ShotSubject(a.At, RadiusOf(a.Body, at));
+            if (!arena.Framed(pose, s))
+                unseen += a.Share;
+            else if (sight)
+            {
+                var g = arena.Showing(pose, s, at.Bodies);
+                if (g.Shows < arena.Tuning.SightShowsLeast)
+                    unseen += a.Share;
+                else if (g.Shows < 1)
+                    hidden += a.Share * (1 - g.Shows);
+            }
+        }
+        return (unseen, hidden);
+    }
+
+    /// <summary>What <see cref="Attackers"/> costs, in degrees.</summary>
+    public static float AttackerCost(Shot pose, CameraInstant at, CameraArena arena, bool sight = true)
+    {
+        var (u, h) = Attackers(pose, at, arena, sight);
+        return u * arena.Tuning.TakeAttackerUnseen + h * arena.Tuning.TakeStruckHidden;
+    }
+
+    /// <summary>
     /// Judges <paramref name="pose"/> at <paramref name="at"/>. With <paramref name="sight"/> false, only the cheap tests: the eye, the
     /// pitch, the targets within frame, and every cost but a subject's being hidden (a subject out of frame is still costed). The full
     /// judgement only adds to a cheap one's refusals and costs, so the cheap cost is a lower bound. With subjects and no strikes (a
@@ -311,23 +342,9 @@ public static class CameraScorer
             terms.Add(new(Pitch, pitchCost));
         // Rule 12: the attacker seen making the attack, from the wind-up to the blow. Unseen, a strong rule's cost; partly hidden, its
         // share hidden as the struck body's is. Each tick judged carries its share, so an attacker hidden throughout pays it once.
-        if (at.Attackers is { Count: > 0 } attackers)
+        if (at.Attackers is { Count: > 0 })
         {
-            var (unseen, hidden) = (0f, 0f);
-            foreach (var a in attackers)
-            {
-                var s = new ShotSubject(a.At, RadiusOf(a.Body, at));
-                if (!arena.Framed(pose, s))
-                    unseen += a.Share;
-                else if (sight)
-                {
-                    var g = arena.Showing(pose, s, at.Bodies);
-                    if (g.Shows < t.SightShowsLeast)
-                        unseen += a.Share;
-                    else if (g.Shows < 1)
-                        hidden += a.Share * (1 - g.Shows);
-                }
-            }
+            var (unseen, hidden) = Attackers(pose, at, arena, sight);
             if (unseen > 0)
                 terms.Add(new(AttackerUnseen, unseen * t.TakeAttackerUnseen));
             if (hidden > 0)

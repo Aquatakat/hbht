@@ -339,6 +339,9 @@ public sealed class BattleDirector
         // camera's till then), no aim and no hand on the camera. Trek's camera writes the drawn camera, and the mover is kept on what it shows.
         // The aim (section 12): a party member aiming at one body (a blow, a ranged attack, a throw, a spell on one; AimCursor), one pose a target chosen as the menu opens, fixed till it closes; backed
         // out, it pans back to the pose it opened from before the follow camera or the opening takes the picture again.
+        // The way the camera last moved, watching or not, for the next plan's start (rule 9).
+        if (t.Planner != 0 && Camera.Motion is { } seen)
+            Driver.Saw(seen, d);
         if (t.Planner != 0 && PlayerHasStick(composer) && _scene.Current is { } aimer && !_scene.Controlled(aimer) && Camera.Motion is { } aiming)
         {
             if (AimCursor(aimer) is { } cursor)

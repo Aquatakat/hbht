@@ -200,6 +200,7 @@ public sealed class CameraDriver
             (_drawnOf, _bridge, _ahead) = (null, null, null);
         }
         _offer = null;
+        Saw(motion, now);
         if (_lead is { } led && now > led.End)
             _lead = null;
         Caps(motion, t);
@@ -890,7 +891,7 @@ public sealed class CameraDriver
                 // Priced from the camera's real speed now: from where it comes to rest, as it gets there. Every strike is judged on the
                 // plan's own path, which is the pose drawn.
                 var (_, ticks) = StartOf(motion, now, t);
-                pl.Leaving(new ChainStart(now + ticks, _lead is not null && now <= _lead.Value.End ? _leadMove : null));
+                pl.Leaving(new ChainStart(now + ticks, _lead is not null && now <= _lead.Value.End ? _leadMove : null) { Last = LastWay(now, ticks) });
             }
             spent = pl.Pump(left, within: bound);
             MostStep = Math.Max(MostStep, pl.Largest);
@@ -1007,6 +1008,41 @@ public sealed class CameraDriver
     private static CameraRefusal? SeenOn(CameraChainPlan plan, ScheduledResult r, CameraField field) =>
         (r.TargetAt ?? field.Place(r.Target, r.Strike)) is { } at && plan.At(r.Strike) is { } pose
             ? field.Arena.Sees(pose, new ShotSubject(at, r.Target.Body.ScaledRadius), field.BodiesAt(r.Strike)) : null;
+
+    // The way the camera last moved (rule 9), from the pose drawn tick to tick: the yaw's way and the aim's slide, each with the tick.
+    private (Shot Pose, int Tick)? _drawnLast;
+    private (int Way, int Tick) _yawWay;
+    private (Vector3 Slide, int Tick) _slideWay;
+
+    /// <summary>The pose drawn as of drawn tick <paramref name="now"/>, every tick the planner is on, watching or not: the way the camera last
+    /// moved, which a plan's start remembers (rule 9, <see cref="ChainStart.Last"/>).</summary>
+    public void Saw(CappedMotion motion, int now)
+    {
+        if (_drawnLast is { } same && same.Tick == now)
+            return;
+        var c = motion.Current;
+        if (_drawnLast is { } s && s.Tick == now - 1)
+        {
+            var dy = Shot.Wrap(c.Yaw - s.Pose.Yaw);
+            if (MathF.Abs(dy) > 0.3f / 60 * Deg)
+                _yawWay = (MathF.Sign(dy), now);
+            var da = c.Aim - s.Pose.Aim;
+            if (da.Length() > 0.05f / 60)
+                _slideWay = (Vector3.Normalize(da), now);
+        }
+        else if (MathF.Abs(motion.Speeds.Yaw) > 0.3f * Deg)
+            _yawWay = (MathF.Sign(motion.Speeds.Yaw), now);
+        _drawnLast = (c, now);
+    }
+
+    // The way it last moved as of the start of a plan from the camera, which comes to rest <paramref name="ticks"/> on: still moving
+    // till then, it moves the way it goes now.
+    private ChainWay? LastWay(int now, int ticks)
+    {
+        var yawTick = _yawWay.Tick == now && ticks > 0 ? now + ticks : _yawWay.Tick;
+        var slideTick = _slideWay.Tick == now && ticks > 0 ? now + ticks : _slideWay.Tick;
+        return _yawWay.Way == 0 && _slideWay.Slide == Vector3.Zero ? null : new ChainWay(_yawWay.Way, yawTick, _slideWay.Slide, slideTick);
+    }
 
     // Where a plan from the camera starts: where the lead-in ends, while it's ridden; else where the camera comes to rest.
     private (Shot Pose, int Ticks) StartOf(CappedMotion motion, int now, CameraTuning t) =>

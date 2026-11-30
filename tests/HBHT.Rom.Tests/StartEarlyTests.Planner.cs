@@ -576,10 +576,13 @@ public sealed partial class StartEarlyTests
             // (cuts while watching, ticks over a tenth past the budget, reversals), with the camera drawn on the plan (section 10):
             // cuts: wolves' the chain's own cut into a sequence's first take at 3680 (the wolf struck at 3685 hidden by a body from the
             // pose held), bandits' the chain's own at 4856 (Alaron); ticks over the budget: every one a hurried plan's within
-            // PlannerHurryMost (bandits' extension at 11478 to 11484, bandits split's at 5489 to 5492); reversals: every one the chain's
-            // own small turn (1° to 3°) into a take against the way the camera came, the hold of the aim's pan or the take left (wolves
-            // 2136, 3964, 4653; bandits 2674, 2769, 13321; wolves split 3131, 5232; bandits split 4358, 5498, 6203), none a bridge's.
-            ["wolves"] = (1, 0, 3), ["bandits"] = (1, 7, 3), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 2), ["bandits split"] = (0, 5, 3),
+            // PlannerHurryMost (bandits' extension at 11478 to 11484, bandits split's at 5489 to 5492); reversals: 11 to 5 once a plan's
+            // start remembers the way the camera last moved (ChainStartMemory) and a turn of half a degree to 2° against a move either
+            // side is priced as rule 9's (wolves' 3964 and 4653, bandits' 2674, 2769 and 13321, bandits split's 4358 and 5498 gone); those
+            // left, none a bridge's: wolves' 2136 and wolves split's 3131 the chain's turn into a sequence's first take, priced against and
+            // still the cheapest; wolves split's 5232 a turn back against the pan ridden (the take left's price, 20); bandits split's 3673, new,
+            // arriving into a truck after a 50° turn priced against, and 6203, a replan's arrival.
+            ["wolves"] = (1, 0, 1), ["bandits"] = (1, 7, 0), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 2), ["bandits split"] = (0, 5, 2),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();
