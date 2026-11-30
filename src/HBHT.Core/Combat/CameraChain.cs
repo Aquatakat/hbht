@@ -92,10 +92,10 @@ public sealed record CameraChainPlan(int Now, Shot? Start, IReadOnlyList<ChainTa
         var tr = Transitions[n];
         var take = Takes[n].Take;
         Func<int, Shot> was = n == 0 ? Start is { } s ? _ => s : take.Running : Takes[n - 1].Take.Running;
-        var (a0, a1) = (was(tr.Leave), was(tr.Leave + 1));
+        var (a, a0) = (was(tr.Leave - 1), was(tr.Leave));
         var arrive = tr.Leave + tr.Need;
         var (b0, b1) = (take.Running(arrive), take.Running(arrive + 1));
-        return CameraPath.Between(a0, PoseAxes.Between(a0, a1) * 60, b0, PoseAxes.Between(b0, b1) * 60, tr.Need, Limits);
+        return CameraPath.Between(a0, PoseAxes.Between(a, a0) * 60, b0, PoseAxes.Between(b0, b1) * 60, tr.Need, Limits);
     }
 
     /// <summary>The drawn ticks take <paramref name="n"/> is held: from the camera arriving to its leaving for the next (or null, on).</summary>
@@ -149,7 +149,7 @@ public static partial class CameraChain
             for (var i = 0; i < 12; i++)
             {
                 var (a0, b0) = (from(leave), into(leave + need));
-                if (CameraPath.Between(a0, PoseAxes.Between(a0, from(leave + 1)) * 60, b0, PoseAxes.Between(b0, into(leave + need + 1)) * 60, need, l).Fits)
+                if (CameraPath.Between(a0, PoseAxes.Between(from(leave - 1), a0) * 60, b0, PoseAxes.Between(b0, into(leave + need + 1)) * 60, need, l).Fits)
                     break;
                 need += Math.Max(2, need / 6);
                 leave = Leave(need);

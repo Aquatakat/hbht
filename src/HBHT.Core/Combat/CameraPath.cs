@@ -294,6 +294,9 @@ public readonly struct CameraPath
     public bool Fits => _aim.Fits && _yaw.Fits && _pitch.Fits && _log.Fits;
 
     /// <summary>The axes that didn't fit, for the log.</summary>
+    public string Dbg => $"yaw[{G(_yaw)}] pitch[{G(_pitch)}] log[{G(_log)}] aim[{_aim.T} te {_aim.Te} late {_aim.Late} fits {_aim.Fits} v0 {_aim.V0} vp {_aim.Vp} p {_aim.P}]";
+    private static string G(Glide g) => $"x0 {g.X0:F3} v0 {g.V0:F3} x1 {g.X1:F3} v1 {g.V1:F3} T {g.T:F3} r {g.R1:F3}/{g.R2:F3} vp {g.Vp:F3} late {g.Late:F3} te {g.Te:F3} fits {g.Fits}";
+
     public string Misfits => $"{(_aim.Fits ? "" : "aim ")}{(_yaw.Fits ? "" : "yaw ")}{(_pitch.Fits ? "" : "pitch ")}{(_log.Fits ? "" : "distance")}".Trim();
 
     private CameraPath(AimGlide aim, Glide yaw, Glide pitch, Glide log, int ticks)
@@ -365,8 +368,12 @@ public readonly struct CameraPath
         var s = ticks / 60f;
         if (ticks < Ticks)
             return new Shot(_aim.At(s), _yaw.At(s), _pitch.At(s), MathF.Exp(_log.At(s)));
+        // The ease off as what's left of the axis's lag behind the take's own pose, taken to nothing: (Te - τ)²/2Te of the move's speed,
+        // so the take's own move (a soft stop among them) carries on under it and nothing jumps where the ease ends.
         var tau = s - Ticks / 60f;
-        return new Shot(_aim.Te > tau ? _aim.At(s) : into.Aim, _yaw.Te > tau ? into.Yaw + Shot.Wrap(_yaw.At(s) - into.Yaw) : into.Yaw,
-            _pitch.Te > tau ? _pitch.At(s) : into.Pitch, _log.Te > tau ? MathF.Exp(_log.At(s)) : into.Distance);
+        return new Shot(into.Aim + _aim.Late * Lag(_aim.Te), into.Yaw + _yaw.Late * Lag(_yaw.Te), into.Pitch + _pitch.Late * Lag(_pitch.Te),
+            into.Distance * MathF.Exp(_log.Late * Lag(_log.Te)));
+
+        float Lag(float te) => te > tau ? (te - tau) * (te - tau) / (2 * te) : 0;
     }
 }

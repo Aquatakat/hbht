@@ -453,8 +453,10 @@ public sealed class CameraDriver
         // A transition whose own path wouldn't fit the watch's limits (its time given was short for the moves either end) is taken
         // over by a bridge into the take, given the time it needs: more time, never a limit broken.
         if (!cut && _bridge is null && Plan is { } fp && ReferenceEquals(on, fp) && Index(fp, now) is var fi and >= 0 && fp.Transitions[fi] is { Cut: false, Need: > 0 } ft
-            && now == ft.Leave && !fp.Path(fi).Fits)
+            && now >= ft.Leave && now < ft.Arrive && !fp.Path(fi).Fits)
             Bridge(motion, now, t, "a transition short of the limits", ft.Arrive - now);
+        if (Environment.GetEnvironmentVariable("HBHT_DBG") is { } dbg && dbg.Split(',').Contains(now.ToString()) && Plan is { } dp && Index(dp, now) is var di and >= 0 && dp.Transitions[di] is { Cut: false, Need: > 0 } dt)
+            System.IO.File.AppendAllText(Environment.GetEnvironmentVariable("HBHT_DBG_OUT")!, $"{now}: tr {di} leave {dt.Leave} need {dt.Need} there {dt.There} limits {dp.Limits} pl {PathLimits.Of(t)} fits {dp.Path(di).Fits} {dp.Path(di).Dbg} bridge {_bridge is not null}" + Environment.NewLine);
         _drawnOf = on;
         Riding = on == Leading;
         var goal = DrawnAt(now);
@@ -503,6 +505,9 @@ public sealed class CameraDriver
         // least ticks that fit without passing where it's headed, else (the camera already moving past it) the least that fit at all;
         // so a slow move goes on onto the path's.
         var l = PathLimits.Of(t);
+        var unfit = Plan is { } up
+            ? up.Transitions.Select((tr, i) => (tr, i)).Where(x => x.tr is { Cut: false, Need: > 0 } && x.tr.Arrive > now && !up.Path(x.i).Fits).Select(x => (x.tr.Leave, x.tr.Arrive)).ToList()
+            : [];
         CameraPath? found = null;
         // Without passing where it's headed within a second; else (a hair of speed the other way, or the camera already going past) the
         // least that fits at all.
@@ -517,6 +522,10 @@ public sealed class CameraDriver
 
         bool Try(int n, bool once, out CameraPath? fit)
         {
+            fit = null;
+            // Never joining inside a transition whose own path doesn't fit the limits: past its arrival.
+            if (unfit.Any(u => now + n > u.Leave && now + n < u.Arrive))
+                return false;
             var c = Path(n, once);
             fit = c.Fits ? c : null;
             return c.Fits;
