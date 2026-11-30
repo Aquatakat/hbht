@@ -48,6 +48,35 @@ public class ModernMovementTests
         return world;
     }
 
+    /// <summary>
+    /// A gentle tilt of grass, its normal a Battle arena's that a run stalled on: a move tilted into the face he stands on went into
+    /// it by a rounding's worth about as often as not, which stopped him for the tick.
+    /// </summary>
+    [Fact]
+    public void RunsAcrossATiltedFaceAsFarAsAcrossFlatGround()
+    {
+        var n = Vector3.Normalize(new Vector3(-0.10632432f, 0.99380577f, 0.03233261f));
+        Vector3 On(float x, float z) => new(x, -(n.X * x + n.Z * z) / n.Y, z);
+        var tilted = new CollisionWorld();
+        tilted.Add(Worlds.Chunk(Worlds.OwnParts), [
+            Worlds.Triangle(On(-40, -40), On(-40, 40), On(40, -40)),
+            Worlds.Triangle(On(40, -40), On(-40, 40), On(40, 40)),
+        ], Vector3.Zero);
+        for (var i = 0; i < 16; i++)
+        {
+            var way = new Vector2(MathF.Cos(i * MathF.Tau / 16), MathF.Sin(i * MathF.Tau / 16));
+            float Travel(CollisionWorld world, Vector3 at)
+            {
+                var player = Player(at, way, SessionSettings.BriskPace);
+                Hold(world, player, way, 120);
+                return Vector2.Distance(new(player.Sphere.Position.X, player.Sphere.Position.Z), new(at.X, at.Z));
+            }
+            var flat = Travel(Worlds.Flat(), new Vector3(3, 0.5f, 4));
+            var across = Travel(tilted, On(3, 4) + n * 0.5f);
+            Assert.True(across > 0.9f * flat, $"heading {i}: {across} across the tilt against {flat} across flat ground");
+        }
+    }
+
     [Fact]
     public void SlidesAlongAPlainWall()
     {
