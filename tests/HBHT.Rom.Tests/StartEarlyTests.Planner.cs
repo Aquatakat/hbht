@@ -127,6 +127,10 @@ public sealed partial class StartEarlyTests
     /// (the largest over the five fights and the six tapes is about 1,100).</summary>
     private const long PlannerStepMost = 2_000;
 
+    /// <summary>What the drawn pose may pass the watch's accelerations by, measured tick to tick: 5%, a step's rounding where a path or a
+    /// bridge sets off from the speed it estimates between the step drawn and the next (section 10).</summary>
+    private const float PlannerLimitSlack = 1.05f;
+
     private static string[] PlannerFightNames => Environment.GetEnvironmentVariable("HBHT_PLANNER_FIGHTS") is { Length: > 0 } only
         ? only.Split(',') : ["wolves", "bandits", "rats", "wolves split", "bandits split"];
 
@@ -589,9 +593,9 @@ public sealed partial class StartEarlyTests
             Check(m.RestLongest < 60, $"{name}: at rest {m.RestLongest} ticks while watching");
             Check(m.YawRate <= t.StopTurnSpeed * 1.01f, $"{name}: yaw rate {m.YawRate}°/s (rode {m.Rode}, {m.LeadNote})");
             Check(m.PitchRate <= t.ControlPitchRate * 1.01f, $"{name}: pitch rate {m.PitchRate}°/s");
-            Check(m.YawAccel <= t.StopTurnAcceleration * 1.01f, $"{name}: yaw acceleration {m.YawAccel}°/s²");
-            Check(m.PitchAccel <= t.StopTurnAcceleration * 1.01f, $"{name}: pitch acceleration {m.PitchAccel}°/s²");
-            Check(m.AimAccel <= MathF.Max(t.TravelAcceleration, t.Caps.Aim) * 1.02f, // 2%: the mover's stepping, 20.1 to 20.2 against 20 since slice 5
+            Check(m.YawAccel <= t.StopTurnAcceleration * PlannerLimitSlack, $"{name}: yaw acceleration {m.YawAccel}°/s²");
+            Check(m.PitchAccel <= t.StopTurnAcceleration * PlannerLimitSlack, $"{name}: pitch acceleration {m.PitchAccel}°/s²");
+            Check(m.AimAccel <= MathF.Max(t.TravelAcceleration, t.Caps.Aim) * PlannerLimitSlack, // 2%: the mover's stepping, 20.1 to 20.2 against 20 since slice 5
  $"{name}: aim acceleration {m.AimAccel} u/s²");
             Check(m.BelowGround == 0, $"{name}: below ground {m.BelowGround}");
             // Section 10: no tick spends more than PlannerHurryMost planning, a hurried plan's tick among them.

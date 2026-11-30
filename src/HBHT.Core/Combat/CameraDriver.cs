@@ -450,6 +450,11 @@ public sealed class CameraDriver
             }
             Bridge(motion, now, t, on == Leading ? "the lead-in" : on == Holding ? "the hold" : _drawnOf is CameraChainPlan ? "a new plan" : "the first plan");
         }
+        // A transition whose own path wouldn't fit the watch's limits (its time given was short for the moves either end) is taken
+        // over by a bridge into the take, given the time it needs: more time, never a limit broken.
+        if (!cut && _bridge is null && Plan is { } fp && ReferenceEquals(on, fp) && Index(fp, now) is var fi and >= 0 && fp.Transitions[fi] is { Cut: false, Need: > 0 } ft
+            && now == ft.Leave && !fp.Path(fi).Fits)
+            Bridge(motion, now, t, "a transition short of the limits", ft.Arrive - now);
         _drawnOf = on;
         Riding = on == Leading;
         var goal = DrawnAt(now);
@@ -468,7 +473,7 @@ public sealed class CameraDriver
 
     // A bridge from where the camera was going this tick, at the speeds it had, onto the path now, if they're apart by more than a hair;
     // a path the same where the camera is (a replan keeping the takes it's in) keeps any bridge in flight.
-    private void Bridge(CappedMotion motion, int now, CameraTuning t, string why)
+    private void Bridge(CappedMotion motion, int now, CameraTuning t, string why, int least = 1)
     {
         Shot on;
         PoseAxes v;
@@ -492,7 +497,7 @@ public sealed class CameraDriver
         var (p, p1) = (PathAt(now), PathAt(now + 1));
         var e = PoseAxes.Between(p, on);
         var ev = v + PoseAxes.Between(p, p1) * -60;
-        if (Hair(on, p, v * (1 / 60f), PoseAxes.Between(p, p1)))
+        if (least <= 1 && Hair(on, p, v * (1 / 60f), PoseAxes.Between(p, p1)))
             return;
         // A path of its own from the pose and speeds drawn to the path's pose and speeds some ticks on, within the watch's limits: the
         // least ticks that fit without passing where it's headed, else (the camera already moving past it) the least that fit at all;
@@ -501,10 +506,10 @@ public sealed class CameraDriver
         CameraPath? found = null;
         // Without passing where it's headed within a second; else (a hair of speed the other way, or the camera already going past) the
         // least that fits at all.
-        for (var n = 1; n <= 60 && found is null; n++)
+        for (var n = least; n <= Math.Max(60, least + 60) && found is null; n++)
             Try(n, true, out found);
         var most = Math.Max(BridgeMost, Plan is { } bp && Index(bp, now) is var bi and >= 0 && bi < bp.Transitions.Count ? bp.Transitions[bi].Arrive - now + 60 : 0);
-        for (var n = 1; n <= most && found is null; n++)
+        for (var n = least; n <= Math.Max(most, least + 60) && found is null; n++)
             Try(n, false, out found);
         var path = found ?? Path(BridgeMost, false);
         _bridge = (now, path, (PathAt(now + path.Ticks), PathAt(now + path.Ticks + 1)));
