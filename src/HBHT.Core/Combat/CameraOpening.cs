@@ -10,9 +10,10 @@ namespace HBHT.Core.Combat;
 /// <param name="Work">The work counted as the driver counts it (<see cref="CameraTuning.PlannerCheapWork"/>, <see cref="CameraTuning.PlannerSightWork"/>).</param>
 /// <param name="Nearest">The nearest living enemy across the ground, whose bearing the look is held to; null with none.</param>
 /// <param name="Nearer">Brought nearer than <see cref="CameraTuning.PlannerOpenDistance"/>, as no pose in the band at it was allowed.</param>
+/// <param name="Why">Where brought nearer or unseen, what refused the poses at the set distance, by refusal.</param>
 /// <param name="Unseen">No pose in the band saw the character even brought nearer: the band's middle at the set distance, unseen.</param>
 public sealed record CameraOpeningChoice(Shot Pose, CameraJudgement Judgement, int Candidates, int Judged, int SightTests, long Work,
-    Combatant? Nearest, bool Nearer = false, bool Unseen = false);
+    Combatant? Nearest, bool Nearer = false, bool Unseen = false, string? Why = null);
 
 /// <summary>
 /// The opening shot of a party member's turn (docs/battle-camera-design.md, section 11, rule 17), under <see cref="CameraTuning.Planner"/>:
@@ -65,6 +66,8 @@ public static class CameraOpening
         var judged = 0;
         var distances = new List<float> { t.PlannerOpenDistance };
         distances.AddRange(t.PlannerOpenNearer.Where(d => d < t.PlannerOpenDistance));
+        // What refused the poses at the set distance, for the log where it's brought nearer.
+        var refused = new Dictionary<CameraRefusal, int>();
         foreach (var distance in distances)
         {
             (Shot Pose, List<CameraTerm> Terms, float Cost)? best = null;
@@ -72,8 +75,11 @@ public static class CameraOpening
             {
                 candidates++;
                 var pose = new Shot(me.At, yaw, pitch, distance);
-                if (arena.EyeFault(pose.Eye) is not null)
+                if (arena.EyeFault(pose.Eye) is { } fault)
+                {
+                    Refuse(fault, distance);
                     continue;
+                }
                 // The cheap terms first, the turn and the others out of frame, so a pose that can't win isn't sight-tested.
                 var terms = new List<CameraTerm>();
                 var turned = MathF.Abs(Shot.Wrap(yaw - last.Yaw)) / Deg * t.PlannerOpenTurnCost;
@@ -91,8 +97,11 @@ public static class CameraOpening
                 if (best is { } bb && cheap >= bb.Cost)
                     continue;
                 judged++;
-                if (arena.Sees(pose, me.Sphere, bodies) is not null)
+                if (arena.Sees(pose, me.Sphere, bodies) is { } hidden)
+                {
+                    Refuse(hidden, distance);
                     continue;
+                }
                 if (nearest is { } ne && arena.Sees(pose, ne.Sphere, bodies) is CameraRefusal.TargetOutOfFrame or CameraRefusal.TargetHiddenByBody)
                     terms.Add(new(NearestHidden, t.PlannerOpenNearestHidden));
                 var cost = terms.Sum(x => x.Cost);
@@ -105,11 +114,18 @@ public static class CameraOpening
         // Nothing in the band sees them even brought nearer: the band's middle at the set distance all the same, pointing them at the enemy.
         return Made(new Shot(me.At, centre, pitch, t.PlannerOpenDistance), [], false, true);
 
+        void Refuse(CameraRefusal r, float distance)
+        {
+            if (distance >= t.PlannerOpenDistance)
+                refused[r] = refused.GetValueOrDefault(r) + 1;
+        }
+
         CameraOpeningChoice Made(Shot pose, List<CameraTerm> terms, bool nearer, bool unseen)
         {
             var sight = arena.SightTests - tests;
             var work = (long)candidates * t.PlannerCheapWork + (long)sight * t.PlannerSightWork;
-            return new CameraOpeningChoice(pose, new CameraJudgement(null, terms), candidates, judged, sight, work, nearest?.Body, nearer, unseen);
+            var why = nearer || unseen ? string.Join(", ", refused.Select(r => $"{r.Key} {r.Value}")) : null;
+            return new CameraOpeningChoice(pose, new CameraJudgement(null, terms), candidates, judged, sight, work, nearest?.Body, nearer, unseen, why);
         }
     }
 

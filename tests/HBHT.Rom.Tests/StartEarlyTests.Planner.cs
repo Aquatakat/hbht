@@ -40,23 +40,28 @@ public sealed partial class StartEarlyTests
         public string Turns() => string.Create(CultureInfo.InvariantCulture,
             $"openings {Opened.Count} ({Opened.Count(o => o.Chained)} straight from another's turn), cut {Opened.Count(o => o.Cut)}: turned <30° {Opened.Count(o => o.Cut && o.Turn < 30)}, 30–60° {Opened.Count(o => o.Cut && o.Turn is >= 30 and < 60)}, 60–90° {Opened.Count(o => o.Cut && o.Turn is >= 60 and < 90)}, ≥90° {Opened.Count(o => o.Cut && o.Turn >= 90)}; "
             + $"character unseen {Opened.Count(o => !o.Seen)}; nearest within reach {Opened.Count(o => o.NearestWithin)}, unframed {Opened.Count(o => o.NearestWithin && !o.NearestFramed)} (within 15 {Opened.Count(o => o.NearestNear)}, unframed {Opened.Count(o => o.NearestNear && !o.NearestFramed)}), a farther one framed in its place {Opened.Count(o => o.FartherOnly)}; "
-            + $"a second on, standing: turned ≥10° {Opened.Count(o => o.After >= 10 && o.Moved < 0.1f)} of {Opened.Count(o => o.After is not null && o.Moved < 0.1f)}, median {Median(Opened.Where(o => o.After is not null && o.Moved < 0.1f).Select(o => o.After!.Value))}°; the second after first moving: median {Median(Opened.Where(o => o.AfterMove is not null).Select(o => o.AfterMove!.Value))}°, ≥30° {Opened.Count(o => o.AfterMove >= 30)} of {Opened.Count(o => o.AfterMove is not null)}, most {Opened.Select(o => o.AfterMove ?? 0).DefaultIfEmpty().Max():F0}°");
+            + $"a second on, standing: turned ≥10° {Opened.Count(o => o.After >= 10 && o.Moved < 0.1f)} of {Opened.Count(o => o.After is not null && o.Moved < 0.1f)}, median {Median(Opened.Where(o => o.After is not null && o.Moved < 0.1f).Select(o => o.After!.Value))}°; the second after first moving: median {Median(Opened.Where(o => o.AfterMove is not null).Select(o => o.AfterMove!.Value))}°, ≥30° {Opened.Count(o => o.AfterMove >= 30)} of {Opened.Count(o => o.AfterMove is not null)}, most {Opened.Select(o => o.AfterMove ?? 0).DefaultIfEmpty().Max():F0}°; "
+            + $"off nearest >30° {Opened.Count(o => o.OffNearest > 30.5f)}, >90° {Opened.Count(o => o.OffNearest > 90)}; eye median {Median(Opened.Select(o => o.Eye)):F0}, least {Opened.Select(o => o.Eye).DefaultIfEmpty().Min():F1}, most {Opened.Select(o => o.Eye).DefaultIfEmpty().Max():F1}; pitch {Opened.Select(o => o.Pitch).DefaultIfEmpty().Min():F0}° to {Opened.Select(o => o.Pitch).DefaultIfEmpty().Max():F0}°; cut under 20° {Opened.Count(o => o.Cut && o.Turn < 20)}");
 
         private static float Median(IEnumerable<float> xs) => xs.Order().ToList() is { Count: > 0 } l ? MathF.Round(l[l.Count / 2]) : 0;
     }
+
+    /// <summary>How far off the nearest enemy is counted as within reach in the opening's survey (the measure's, not the camera's).</summary>
+    private const float OpeningReach = 30;
 
     private sealed class OpeningMeasure
     {
         public int Tick, Framed;
         public string Who = "";
         public bool Cut, Chained, Seen, NearestWithin, NearestNear, NearestFramed, FartherOnly;
-        public float Turn, OffMiddle, Yaw, Moved;
+        public float Turn, OffMiddle, Yaw, Moved, Eye, Pitch;
+        public float? OffNearest;
         public float? After, MoveYaw, AfterMove;
         public int? MovedAt;
         public Vector3 At;
 
         public override string ToString() => string.Create(CultureInfo.InvariantCulture,
-            $"opened {Tick} {Who}{(Chained ? " from another's turn" : "")}: {(Cut ? "cut" : "not cut")} {Turn:F0}°, {(Seen ? "seen" : "UNSEEN")} {OffMiddle:F2} off middle, enemies framed {Framed}{(NearestWithin ? NearestFramed ? ", nearest framed" : NearestNear ? ", NEAR NEAREST UNFRAMED" : ", NEAREST UNFRAMED" : "")}{(FartherOnly ? ", a farther framed" : "")}; a second on turned {After:F0}°, moved {Moved:F1}; first moved at {MovedAt}, a second after turned {AfterMove:F0}°");
+            $"opened {Tick} {Who}{(Chained ? " from another's turn" : "")}: {(Cut ? "cut" : "not cut")} {Turn:F0}°, {(Seen ? "seen" : "UNSEEN")} {OffMiddle:F2} off middle, enemies framed {Framed}{(NearestWithin ? NearestFramed ? ", nearest framed" : NearestNear ? ", NEAR NEAREST UNFRAMED" : ", NEAREST UNFRAMED" : "")}{(FartherOnly ? ", a farther framed" : "")}; a second on turned {After:F0}°, moved {Moved:F1}; first moved at {MovedAt}, a second after turned {AfterMove:F0}°; off nearest {OffNearest:F0}°, eye {Eye:F1} at {Pitch:F0}°");
     }
 
     private sealed partial class PlannerMeasure
@@ -152,7 +157,8 @@ public sealed partial class StartEarlyTests
                 var driving = director.Driver.Active;
                 var live = composer.Live is not null;
                 // Every turn opening, a turn straight into another's among them: the turn shown, the character seen, the nearest enemy
-                // within PlannerOpenFall framed, a farther one framed where the nearest isn't; and a second on, how far the view has turned.
+                // within OpeningReach framed, a farther one framed where the nearest isn't; the look's angle from the nearest's bearing, the
+                // eye's distance from the character and its pitch; and a second on, how far the view has turned.
                 var liveNow = composer.Live;
                 if (liveNow is { Current: { } opener } && (!wasLive || !ReferenceEquals(liveNow, liveWas)) && beforeOpen is { } b0)
                 {
@@ -168,7 +174,15 @@ public sealed partial class StartEarlyTests
                         o.OffMiddle = ShotFraming.OnScreen(drawnNow, me.At, arena.Lens) is var (x, y, _) ? MathF.Max(MathF.Abs(x), MathF.Abs(y)) : 0;
                         var enemies = bodies.Where(x => x.Body.Hostile && !x.Body.Sheet.IsDead && !x.Body.Freed)
                             .OrderBy(x => Vector2.Distance(new(x.At.X, x.At.Z), new(me.At.X, me.At.Z))).ToList();
-                        if (enemies.Count > 0 && Vector2.Distance(new(enemies[0].At.X, enemies[0].At.Z), new(me.At.X, me.At.Z)) < director.Tuning.PlannerOpenFall)
+                        if (enemies.Count > 0)
+                        {
+                            var to = new Vector2(enemies[0].At.X - me.At.X, enemies[0].At.Z - me.At.Z);
+                            if (to.Length() > 1e-3f)
+                                o.OffNearest = MathF.Abs(Shot.Wrap(drawnNow.Yaw - Shot.YawOf(Vector2.Normalize(to)))) * 180 / MathF.PI;
+                        }
+                        o.Eye = Vector3.Distance(drawnNow.Eye, me.At);
+                        o.Pitch = drawnNow.Pitch * 180 / MathF.PI;
+                        if (enemies.Count > 0 && Vector2.Distance(new(enemies[0].At.X, enemies[0].At.Z), new(me.At.X, me.At.Z)) < OpeningReach)
                         {
                             o.NearestWithin = true;
                             o.NearestNear = Vector2.Distance(new(enemies[0].At.X, enemies[0].At.Z), new(me.At.X, me.At.Z)) < 15;

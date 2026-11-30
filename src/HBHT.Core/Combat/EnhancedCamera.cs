@@ -667,6 +667,11 @@ public sealed class EnhancedCamera
             {
                 goal = chosen.Pose;
                 (_cutNow, openerDecides) = (!chosen.Keep, true);
+                // Held from here till the character first moves or turns (TurnShot). A battle's first turn had its opening taken in the
+                // intro, and the shot the character stood in there (_stood) was held after the cut: B's own, 3 units off them and 5.9
+                // back, glided to with nobody moving (tape 181521's 268, 173347's 276). The standing shot is taken afresh from the pose.
+                (_opened, _opening) = (true, (scene.Centre(opensFor), scene.Heading(opensFor)));
+                _stood = (0, scene.Centre(opensFor), null);
                 if (chosen.Keep)
                     (served, keptTurn) = (true, true);
             }
@@ -708,7 +713,8 @@ public sealed class EnhancedCamera
         var own = goal;
         // Not the opener's pose: the scorer chose it whole, the character's sight a refusal, and reframed it hid them (rats 7885, Alaron
         // cut to yaw 96° pitch 10° from the 90° and 14° chosen, behind a rat).
-        if (!Released && !_intro && !openerDecides && Reframe is { } reframe)
+        // Nor while the opener's pose is held, standing (Opening): reframed, it turned 18° with nobody moving (tape 180651's 7024).
+        if (!Released && !_intro && !openerDecides && !(Opener is not null && Opening) && Reframe is { } reframe)
             goal = reframe(goal, _subjects);
         // What carries the shot (the walker, an AI's walk's rail) carries only a goal still aimed where this camera's own was: a goal
         // the director put elsewhere (a stop, the quiet's shot) doesn't move with them, and carried it ran the view past it (2.6 in the

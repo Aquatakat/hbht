@@ -21,6 +21,7 @@ internal static partial class PlanReport
             public long Session;
             public int Tick, Framed, Enemies;
             public string Who = "";
+            public string? Why;
             public bool Cut, Chained, First, Seen, NearestFramed, Nearer, Unseen;
             public float Turn, OffMiddle, Yaw, Eye, Pitch, AimMoved, DistanceWas, PitchWas;
             public float? OffNearest, NearestFar, After, AimedAt;
@@ -70,7 +71,7 @@ internal static partial class PlanReport
                 _firstPending = false;
                 _chainPending = false;
                 if (drawing.Director.Driver.Openings is { Count: > 0 } chosen && chosen[^1].Who == who && chosen[^1].Choice is { } ch)
-                    (o.Nearer, o.Unseen) = (ch.Nearer, ch.Unseen);
+                    (o.Nearer, o.Unseen, o.Why) = (ch.Nearer, ch.Unseen, ch.Why);
                 if (bodies.FirstOrDefault(x => x.Body == who) is { Body: not null } me)
                 {
                     var arena = field.Arena;
@@ -139,6 +140,13 @@ internal static partial class PlanReport
                         o.MoveDone = true;
                 }
             }
+            if (Environment.GetEnvironmentVariable("HBHT_OPEN_TRACE") is { } tr && tr.Split('-') is [var a0, var a1] && tl.Now + offset >= long.Parse(a0) && tl.Now + offset <= long.Parse(a1) && _openings.Count > 0 && _openings[^1].Body is { } tb
+                && Field(drawing).BodiesAt(tl.Now).FirstOrDefault(x => x.Body == tb) is { Body: not null } tm)
+            {
+                var sh = Shot.Of(cam.Camera.Position, cam.Camera.Aim, pose?.Yaw ?? 0);
+                var off = sh.Aim - tm.At;
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"trace {tl.Now + offset}: at {tm.At.X:F2},{tm.At.Z:F2} aim-me {off.X:F2},{off.Y:F2},{off.Z:F2} eye-me {Vector3.Distance(sh.Eye, tm.At):F2} yaw {sh.Yaw * 180 / MathF.PI:F1} pitch {sh.Pitch * 180 / MathF.PI:F1} follow {drawing.Director.Follow.Active} kind {cam.Kind} state {c.Live is null}"));
+            }
             if (shown && _openings.Count > 0 && _openings[^1].Tick == tl.Now)
                 Console.WriteLine("  " + Line(_openings[^1]));
             (_liveWas, _shownWas, _cutsWas) = (c.Live, pose, cam.Cuts);
@@ -148,7 +156,7 @@ internal static partial class PlanReport
 
         private static string Line(Opening o) => string.Create(CultureInfo.InvariantCulture,
             $"opened {o.Session} (drawn {o.Tick}) {o.Who}{(o.First ? " first turn" : o.Chained ? " from another's turn" : "")}: {(o.Cut ? "cut" : "kept")} {o.Turn:F0}° (aim {o.AimMoved:F1}, from {o.DistanceWas:F1} at {o.PitchWas:F0}°), "
-            + $"off nearest {(o.OffNearest is { } a ? a.ToString("F0", CultureInfo.InvariantCulture) + "°" : "-")} ({o.NearestFar:F1} off{(o.NearestFramed ? ", framed" : "")}), eye {o.Eye:F1} at {o.Pitch:F0}°{(o.Nearer ? " BROUGHT NEARER" : "")}{(o.Unseen ? " NO POSE SEES THEM" : "")}, "
+            + $"off nearest {(o.OffNearest is { } a ? a.ToString("F0", CultureInfo.InvariantCulture) + "°" : "-")} ({o.NearestFar:F1} off{(o.NearestFramed ? ", framed" : "")}), eye {o.Eye:F1} at {o.Pitch:F0}°{(o.Nearer ? $" BROUGHT NEARER ({o.Why})" : "")}{(o.Unseen ? " NO POSE SEES THEM" : "")}, "
             + $"{(o.Seen ? "seen" : "UNSEEN")} {o.OffMiddle:F2} off middle, enemies framed {o.Framed} of {o.Enemies}");
 
         private static string MoveText(Opening o) => o.MovedAt is { } m
