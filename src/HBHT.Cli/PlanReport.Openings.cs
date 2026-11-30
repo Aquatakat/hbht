@@ -23,6 +23,9 @@ internal static partial class PlanReport
             public string Who = "";
             public string? Why;
             public bool Cut, Chained, First, Seen, NearestFramed, Nearer, Unseen;
+            public bool? SameSide;
+            public string? NearestHid;
+            public string Terms = "";
             public float Turn, OffMiddle, Yaw, Eye, Pitch, AimMoved, DistanceWas, PitchWas;
             public float? OffNearest, NearestFar, After, AimedAt;
             public Vector3 At;
@@ -71,7 +74,10 @@ internal static partial class PlanReport
                 _firstPending = false;
                 _chainPending = false;
                 if (drawing.Director.Driver.Openings is { Count: > 0 } chosen && chosen[^1].Who == who && chosen[^1].Choice is { } ch)
+                    {
                     (o.Nearer, o.Unseen, o.Why) = (ch.Nearer || ch.Outside, ch.Unseen, ch.Why);
+                    o.Terms = string.Join("+", ch.Judgement.Terms.Select(x => string.Create(CultureInfo.InvariantCulture, $"{x.Name} {x.Cost:F2}")));
+                }
                 if (bodies.FirstOrDefault(x => x.Body == who) is { Body: not null } me)
                 {
                     var arena = field.Arena;
@@ -88,6 +94,12 @@ internal static partial class PlanReport
                         if (to.Length() > 1e-3f)
                             o.OffNearest = MathF.Abs(Shot.Wrap(drawn.Yaw - Shot.YawOf(Vector2.Normalize(to)))) * 180 / MathF.PI;
                         o.NearestFramed = arena.Framed(drawn, enemies[0].Sphere);
+                        if (to.Length() > 1e-3f)
+                        {
+                            var bearing = Shot.YawOf(Vector2.Normalize(to));
+                            o.SameSide = MathF.Sign(Shot.Wrap(drawn.Yaw - bearing)) == MathF.Sign(Shot.Wrap(before.Yaw - bearing));
+                        }
+                        o.NearestHid = arena.Sees(drawn, enemies[0].Sphere, bodies)?.ToString();
                     }
                     o.Framed = enemies.Count(x => arena.Framed(drawn, x.Sphere));
                     o.Enemies = enemies.Count;
@@ -156,7 +168,7 @@ internal static partial class PlanReport
 
         private static string Line(Opening o) => string.Create(CultureInfo.InvariantCulture,
             $"opened {o.Session} (drawn {o.Tick}) {o.Who}{(o.First ? " first turn" : o.Chained ? " from another's turn" : "")}: {(o.Cut ? "cut" : "kept")} {o.Turn:F0}° (aim {o.AimMoved:F1}, from {o.DistanceWas:F1} at {o.PitchWas:F0}°), "
-            + $"off nearest {(o.OffNearest is { } a ? a.ToString("F0", CultureInfo.InvariantCulture) + "°" : "-")} ({o.NearestFar:F1} off{(o.NearestFramed ? ", framed" : "")}), eye {o.Eye:F1} at {o.Pitch:F0}°{(o.Nearer ? $" FELL BACK to {o.OffNearest:F0} off, {o.Eye:F1} ({o.Why})" : "")}{(o.Unseen ? " NO POSE SEES THEM" : "")}, "
+            + $"off nearest {(o.OffNearest is { } a ? a.ToString("F0", CultureInfo.InvariantCulture) + "°" : "-")} ({o.NearestFar:F1} off{(o.NearestFramed ? ", framed" : "")}{(o.NearestHid is { } nh ? ", nearest " + nh : "")}{(o.SameSide is { } ss ? ss ? ", side kept" : ", side changed" : "")}{(o.Terms == "" ? "" : ", costs " + o.Terms)}), eye {o.Eye:F1} at {o.Pitch:F0}°{(o.Nearer ? $" FELL BACK to {o.OffNearest:F0} off, {o.Eye:F1} ({o.Why})" : "")}{(o.Unseen ? " NO POSE SEES THEM" : "")}, "
             + $"{(o.Seen ? "seen" : "UNSEEN")} {o.OffMiddle:F2} off middle, enemies framed {o.Framed} of {o.Enemies}");
 
         private static string MoveText(Opening o) => o.MovedAt is { } m

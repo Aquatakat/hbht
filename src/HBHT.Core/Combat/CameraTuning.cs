@@ -1290,6 +1290,15 @@ public sealed record CameraTuning
     public int PlannerOpenBandYaws { get; init; } = 7;
 
     /// <summary>
+    /// Where inside <see cref="PlannerOpenBand"/> the opening shot would rather look, degrees off the nearest enemy's bearing on either side:
+    /// over the character's shoulder, the enemy just beside them in the picture (straight down the line their own body hides a near one).
+    /// </summary>
+    public float PlannerOpenShoulder { get; init; } = 12;
+
+    /// <summary>The opening shot's cost a degree off <see cref="PlannerOpenShoulder"/> inside the band, either way.</summary>
+    public float PlannerOpenShoulderCost { get; init; } = 0.1f;
+
+    /// <summary>
     /// The nearer distances, units, the opening shot comes in to at the same yaws, in order, where no pose in the band at
     /// <see cref="PlannerOpenDistance"/> is allowed (the eye off the field or under the ground, the character hidden), as a spring arm would.
     /// </summary>

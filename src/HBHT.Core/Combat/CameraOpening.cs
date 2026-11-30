@@ -20,7 +20,8 @@ public sealed record CameraOpeningChoice(Shot Pose, CameraJudgement Judgement, i
 /// one constructed shot, the follow camera's own pose, aimed at the character's centre from <see cref="CameraTuning.PlannerOpenDistance"/>
 /// back and <see cref="CameraTuning.PlannerOpenPitch"/> up, looking within <see cref="CameraTuning.PlannerOpenBand"/> of the nearest living
 /// enemy's bearing at any distance (no enemy: the yaw of the view last had). The yaw inside the band is the one free number: the pose must
-/// see the character; then the nearest enemy out of frame or behind a body (<see cref="NearestHidden"/>), the others out of frame by
+/// see the character; it would rather look over the character's shoulder, <see cref="CameraTuning.PlannerOpenShoulder"/> off the bearing
+/// on either side, paying <see cref="CameraTuning.PlannerOpenShoulderCost"/> a degree off that (<see cref="Shoulder"/>); then the nearest enemy out of frame or behind a body (<see cref="NearestHidden"/>), the others out of frame by
 /// nearness (<see cref="OthersOut"/>), and the turn from the view last had (<see cref="Turned"/>) are small costs. Terrain between the eye
 /// and an enemy costs nothing. Seeing the character outranks the band: yaws all the way round and the nearer distances
 /// (<see cref="CameraTuning.PlannerOpenNearer"/>) are candidates too, at <see cref="CameraTuning.PlannerOpenOutside"/> a degree past
@@ -31,7 +32,7 @@ public static class CameraOpening
     private const float Deg = MathF.PI / 180;
 
     // The opening's terms, by name.
-    public const string NearestHidden = "nearest hidden", OthersOut = "others out", Turned = "turned", Outside = "outside", Nearer = "nearer";
+    public const string NearestHidden = "nearest hidden", Shoulder = "shoulder", OthersOut = "others out", Turned = "turned", Outside = "outside", Nearer = "nearer";
 
     /// <summary>
     /// The opening pose for <paramref name="who"/> at drawn tick <paramref name="tick"/>, from the view last had, <paramref name="last"/>;
@@ -70,6 +71,13 @@ public static class CameraOpening
         }
         if (MathF.Abs(Shot.Wrap(last.Yaw - centre)) <= band)
             yaws.Add((last.Yaw, 0));
+        // Over either shoulder: the nearest enemy just beside the character in the picture, where the shot would rather stand.
+        var shoulder = Math.Clamp(t.PlannerOpenShoulder, 0, t.PlannerOpenBand) * Deg;
+        if (nearest is not null && shoulder > 0)
+        {
+            yaws.Add((Shot.Wrap(centre + shoulder), 0));
+            yaws.Add((Shot.Wrap(centre - shoulder), 0));
+        }
 
         // Every pose, at the set distance and nearer: coming nearer costs PlannerOpenNearerCost a unit. Cheap terms first; sight
         // tested cheapest first, till the cheap cost alone passes the best seen.
@@ -95,6 +103,11 @@ public static class CameraOpening
                 var turned = MathF.Abs(Shot.Wrap(yaw - last.Yaw)) / Deg * t.PlannerOpenTurnCost;
                 if (turned > 0)
                     terms.Add(new(Turned, turned));
+                // Inside the band, each degree off the shoulder (PlannerOpenShoulder), further out or nearer the line, costs; the turn
+                // from the view last had then only picks the side.
+                if (nearest is not null && past == 0
+                    && MathF.Abs(MathF.Abs(Shot.Wrap(yaw - centre)) - shoulder) / Deg * t.PlannerOpenShoulderCost is var sh and > 1e-4f)
+                    terms.Add(new(Shoulder, sh));
                 var others = 0f;
                 for (var i = 1; i < enemies.Count; i++)
                 {
@@ -138,7 +151,8 @@ public static class CameraOpening
 
         int Tie(Shot a, Shot b)
         {
-            var off = MathF.Abs(Shot.Wrap(a.Yaw - centre)).CompareTo(MathF.Abs(Shot.Wrap(b.Yaw - centre)));
+            var mid = nearest is null ? 0 : shoulder;
+            var off = MathF.Abs(MathF.Abs(Shot.Wrap(a.Yaw - centre)) - mid).CompareTo(MathF.Abs(MathF.Abs(Shot.Wrap(b.Yaw - centre)) - mid));
             if (off != 0)
                 return off;
             var far = b.Distance.CompareTo(a.Distance);
