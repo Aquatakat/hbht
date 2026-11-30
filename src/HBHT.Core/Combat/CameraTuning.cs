@@ -1307,6 +1307,15 @@ public sealed record CameraTuning
     public int PlannerOpenBandYaws { get; init; } = 7;
 
     /// <summary>
+    /// Where inside <see cref="PlannerOpenBand"/> the opening shot would rather look, degrees off the nearest enemy's bearing on either side:
+    /// over the character's shoulder, the enemy just beside them in the picture (straight down the line their own body hides a near one).
+    /// </summary>
+    public float PlannerOpenShoulder { get; init; } = 12;
+
+    /// <summary>The opening shot's cost a degree off <see cref="PlannerOpenShoulder"/> inside the band, either way.</summary>
+    public float PlannerOpenShoulderCost { get; init; } = 0.1f;
+
+    /// <summary>
     /// The nearer distances, units, the opening shot comes in to at the same yaws, in order, where no pose in the band at
     /// <see cref="PlannerOpenDistance"/> is allowed (the eye off the field or under the ground, the character hidden), as a spring arm would.
     /// </summary>
@@ -1426,10 +1435,16 @@ public sealed record CameraTuning
     public float[] PlannerAimDistances { get; init; } = [6, 8, 10, 12];
 
     /// <summary>
-    /// The pan between an aim's poses, its yaw and pitch at their fastest, degrees a second: above the watch's and the follow's limits,
-    /// near half the old aim's 250 (<see cref="PanTurnMost"/>).
+    /// A short pan between an aim's poses, ticks a degree of yaw or pitch (0.9, the 125°/s peak the pans first had): the length before
+    /// <see cref="PlannerAimPanMost"/> eases it.
     /// </summary>
-    public float PlannerAimPanTurn { get; init; } = 125;
+    public float PlannerAimPanPerDegree { get; init; } = 0.9f;
+
+    /// <summary>
+    /// The longest a pan inside the menu takes, ticks, however far it turns (rule 5: two-thirds of a second at most); the length from
+    /// <see cref="PlannerAimPanPerDegree"/>, <see cref="PlannerAimPanTicks"/> and <see cref="PlannerAimPanPerUnit"/> is eased under it.
+    /// </summary>
+    public float PlannerAimPanMost { get; init; } = 40;
 
     /// <summary>The aim's pan at its quickest, ticks, and a tick more a unit the aim travels.</summary>
     public int PlannerAimPanTicks { get; init; } = 12;

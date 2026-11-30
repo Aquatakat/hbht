@@ -19,6 +19,7 @@ public sealed partial class StartEarlyTests
         public int Tick, Ticks, Cuts, Visits, ReturnsSame, ReturnsOff, Unreached;
         public string Who = "", Kind = "";
         public float Entry, FastestTurn;
+        public int LongestPan;
         public bool? EntryFits;
         public bool Committed, CommitReached, SequenceCut;
         public CameraAimChoice? Choice;
@@ -161,7 +162,10 @@ public sealed partial class StartEarlyTests
                     m.Cuts++;
                 last = shot;
                 if (aim.Choice?.Poses.TryGetValue(cursor, out var p) == true && Same(shot, p.Pose))
+                {
+                    m.LongestPan = Math.Max(m.LongestPan, i + 1);
                     break;
+                }
             }
             m.Visits++;
             if (settled.ContainsKey(cursor))
@@ -177,6 +181,7 @@ public sealed partial class StartEarlyTests
         }
         for (var i = 0; i < 400 && aim.Return(motion, walking: false, t, out var back); i++)
         {
+            m.LongestPan = Math.Max(m.LongestPan, i + 1);
             m.FastestTurn = MathF.Max(m.FastestTurn, MathF.Abs(Shot.Wrap(back.Yaw - last.Yaw)) * 60 * 180 / MathF.PI);
             last = back;
         }
@@ -198,7 +203,7 @@ public sealed partial class StartEarlyTests
     /// <summary>
     /// Every blow's aim over the five scripted fights: each target's pose sees attacker and target, stands 45° to 90° round from behind
     /// the attacker, no farther than 14 units, every target of a menu on one side; the cursor returning finds the same pose; no cut in
-    /// the menu; the pans no faster than <see cref="CameraTuning.PlannerAimPanTurn"/>. The entry's move inside 30° to 50°, and the aims
+    /// the menu; every pan done within <see cref="CameraTuning.PlannerAimPanMost"/> ticks, however far (rule 5). The entry's move inside 30° to 50°, and the aims
     /// committed before the pose is reached, are counted.
     /// </summary>
     [Fact]
@@ -213,7 +218,7 @@ public sealed partial class StartEarlyTests
             output?.WriteLine(m.ToString());
         var withEntry = all.Where(m => m.EntryFits is not null).ToList();
         output?.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"menus {all.Count}; entry 30° to 50° at {withEntry.Count(m => m.EntryFits == true)} of {withEntry.Count} (median {withEntry.Select(m => m.Entry).Order().ElementAtOrDefault(withEntry.Count / 2):F0}°); committed {all.Count(m => m.Committed)}, short of the pose {all.Count(m => m.Committed && !m.CommitReached)}, the sequence opening on a cut {all.Count(m => m.SequenceCut)}; fastest {all.Select(m => m.FastestTurn).DefaultIfEmpty().Max():F0}°/s"));
+            $"menus {all.Count}; entry 30° to 50° at {withEntry.Count(m => m.EntryFits == true)} of {withEntry.Count} (median {withEntry.Select(m => m.Entry).Order().ElementAtOrDefault(withEntry.Count / 2):F0}°); committed {all.Count(m => m.Committed)}, short of the pose {all.Count(m => m.Committed && !m.CommitReached)}, the sequence opening on a cut {all.Count(m => m.SequenceCut)}; fastest {all.Select(m => m.FastestTurn).DefaultIfEmpty().Max():F0}°/s, longest pan {all.Select(m => m.LongestPan).DefaultIfEmpty().Max()} ticks"));
         foreach (var kind in all.GroupBy(m => m.Kind))
             output?.WriteLine($"{kind.Key}: {kind.Count()} menus, {kind.Sum(m => m.Choice?.Poses.Count ?? 0)} poses");
         var poses = all.SelectMany(m => m.Choice?.Poses.Values ?? []).ToList();
@@ -240,6 +245,6 @@ public sealed partial class StartEarlyTests
         Assert.All(all, m => Assert.True(m.Unreached == 0, m.ToString()));
         Assert.All(all, m => Assert.True(m.Cuts == 0, m.ToString()));
         Assert.All(all, m => Assert.True(m.ReturnsOff == 0, m.ToString()));
-        Assert.All(all, m => Assert.True(m.FastestTurn <= t.PlannerAimPanTurn * 1.05f, m.ToString()));
+        Assert.All(all, m => Assert.True(m.LongestPan <= t.PlannerAimPanMost, m.ToString()));
     }
 }

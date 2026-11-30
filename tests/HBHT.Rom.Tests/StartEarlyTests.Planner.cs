@@ -529,7 +529,12 @@ public sealed partial class StartEarlyTests
             // 1, 1, 2 / 0 / 1, 0, 1 / 1, 0, 3) the graded one moves all that moves: other takes win where a body partly hidden is refused or
             // paid for, wolves split's 5222 repair gone, bandits' plans hurried more often. Bandits split's third reversal, at 5623 under
             // either test, is the repair for Alaron struck at 5767, whose moment a replan behind that cut's take found no path for.
-            ["wolves"] = (1, 0, 4), ["bandits"] = (1, 6, 3), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 3), ["bandits split"] = (1, 1, 3),
+            // With the opening over the shoulder and the aim's pans done within 40 ticks (so the bot's commit a tick in rides a shorter
+            // pan): wolves' one cut is now the repair at 3655 (a body hiding the wolf struck at 3685), its tick the one over the budget
+            // (5521 work); bandits' reversals 3 to 1, only 2772's left (the pan's turn and the chain's turn back as it comes to rest);
+            // bandits split's 5407 repair and its cut gone, and its hurried extension's ticks 5489 to 5493 over a tenth (they were 1),
+            // within PlannerHurryMost. Bandits' 6 are its extension at 11478 to 11483, as before.
+            ["wolves"] = (1, 1, 4), ["bandits"] = (1, 6, 1), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 3), ["bandits split"] = (0, 5, 3),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();

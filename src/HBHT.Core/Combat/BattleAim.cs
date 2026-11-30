@@ -173,7 +173,8 @@ public static class CameraAim
 /// <summary>
 /// The aim's camera (section 12), under <see cref="CameraTuning.Planner"/>: it has the picture while a party member aims a blow. The
 /// poses are chosen as the menu opens (<see cref="CameraAim.Choose"/>) and fixed till it closes; the cursor moving pans to its body's
-/// pose, eased in and out, quicker than the watch's and the follow's limits (<see cref="CameraTuning.PlannerAimPanTurn"/>), never cut.
+/// pose, quick off the mark and landing softly, in about the same short time however far (<see cref="PanTicks"/>, never past
+/// <see cref="CameraTuning.PlannerAimPanMost"/>), never cut.
 /// Backed out, it pans back to the pose the menu opened from, unless the stick walks first. It keeps the present camera's mover on the
 /// pose shown with its speeds, as the follow camera does, so the driver takes a committed blow from there.
 /// </summary>
@@ -295,24 +296,37 @@ public sealed class BattleAim
     private static Shot PanPose((Shot From, Shot To, int Done, int Ticks, Vector3 Aim, float Yaw, float Pitch) p, int done)
     {
         var s = (float)done / p.Ticks;
-        var e = s * s * s * (s * (6 * s - 15) + 10);
+        // Quick off the mark and landing softly: the speed s(1-s)³, at its peak a quarter of the way, at rest at the end with no
+        // acceleration left. Smootherstep's slow start read as lag after the press.
+        var e = s * s * (10 + s * (-20 + s * (15 - 4 * s)));
         var lead = s * (1 + s * s * (-6 + s * (8 - 3 * s))) * p.Ticks / 60f;
         return new Shot(Vector3.Lerp(p.From.Aim, p.To.Aim, e) + p.Aim * lead, Shot.Wrap(p.From.Yaw + Shot.Wrap(p.To.Yaw - p.From.Yaw) * e + p.Yaw * lead),
             p.From.Pitch + (p.To.Pitch - p.From.Pitch) * e + p.Pitch * lead, p.From.Distance * MathF.Pow(p.To.Distance / p.From.Distance, e));
     }
 
-    // A pan from the pose shown, eased in and out (smootherstep) and setting off at the speed it has, its yaw and pitch peaking near
-    // PlannerAimPanTurn.
+    // A pan from the pose shown, setting off at the speed it has, over a time that grows only gently with how far it goes (rule 5):
+    // PanTicks of the turn and the travel, as before for a short pan, eased toward PlannerAimPanMost and never past it, the rate whatever
+    // that takes.
     private void PanTo(Shot to, CameraTuning t)
     {
         var from = _shown ?? to;
-        var turn = MathF.Max(MathF.Abs(Shot.Wrap(to.Yaw - from.Yaw)), MathF.Abs(to.Pitch - from.Pitch)) / Deg;
-        var travel = Vector3.Distance(from.Aim, to.Aim);
-        var byTurn = (int)MathF.Ceiling(1.875f * 60 * turn / MathF.Max(1, t.PlannerAimPanTurn));
-        var byTravel = (int)MathF.Round(t.PlannerAimPanTicks + travel * t.PlannerAimPanPerUnit);
         var (aim, yaw, pitch) = _was is { } w && _shown is { } s
             ? ((s.Aim - w.Aim) * 60, Shot.Wrap(s.Yaw - w.Yaw) * 60, (s.Pitch - w.Pitch) * 60) : (Vector3.Zero, 0f, 0f);
-        _pan = (from, to, 0, Math.Max(t.PlannerAimPanTicks, Math.Max(byTurn, byTravel)), aim, yaw, pitch);
+        _pan = (from, to, 0, PanTicks(from, to, t), aim, yaw, pitch);
+    }
+
+    /// <summary>
+    /// The ticks a pan in the menu takes from <paramref name="from"/> to <paramref name="to"/>: <see cref="CameraTuning.PlannerAimPanTicks"/>
+    /// and <see cref="CameraTuning.PlannerAimPanPerUnit"/> a unit of aim, or <see cref="CameraTuning.PlannerAimPanPerDegree"/> a degree
+    /// of yaw or pitch, whichever is more, eased under <see cref="CameraTuning.PlannerAimPanMost"/> (n/(1 + (n/most)³)^⅓).
+    /// </summary>
+    public static int PanTicks(Shot from, Shot to, CameraTuning t)
+    {
+        var turn = MathF.Max(MathF.Abs(Shot.Wrap(to.Yaw - from.Yaw)), MathF.Abs(to.Pitch - from.Pitch)) / Deg;
+        var travel = Vector3.Distance(from.Aim, to.Aim);
+        var n = MathF.Max(t.PlannerAimPanTicks, MathF.Max(turn * t.PlannerAimPanPerDegree,t.PlannerAimPanTicks + travel * t.PlannerAimPanPerUnit));
+        var most = MathF.Max(t.PlannerAimPanTicks, t.PlannerAimPanMost);
+        return Math.Clamp((int)MathF.Round(n / MathF.Cbrt(1 + MathF.Pow(n / most, 3))), 1, (int)most);
     }
 
     private Shot Show(CappedMotion motion)
