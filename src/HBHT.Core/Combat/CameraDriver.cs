@@ -81,8 +81,14 @@ public sealed class CameraDriver
         return all;
     }
 
+    private readonly List<string> _history = [];
+    private BattleComposer? _composer;
+
     private void Note(string e)
     {
+        _history.Add(e);
+        if (_history.Count > 8)
+            _history.RemoveAt(0);
         Events.Add(e);
         if (Events.Count > EventsKept)
             Events.RemoveRange(0, Events.Count - EventsKept);
@@ -146,6 +152,7 @@ public sealed class CameraDriver
         var tick0 = CameraProfile.Now;
         var tl = composer.Timeline();
         var now = tl.Now;
+        _composer = composer;
         var field = Field(battle, composer, t);
         var tests = field.Arena.SightTests;
         long priced = 0;
@@ -207,6 +214,7 @@ public sealed class CameraDriver
             Spent(field, tests, priced);
             Profiled(now, tick0);
             (Goal, Shown) = (rest, motion.Current);
+            Unplanned(tl, now);
             return rest;
         }
 
@@ -243,12 +251,30 @@ public sealed class CameraDriver
         if (cut)
             _lead = null;
         Where = (Index(plan, now), Travelling(plan, now));
+        Unplanned(tl, now);
         Line = Where.Take < 0 ? "driver: leaving the start pose" : string.Create(CultureInfo.InvariantCulture,
             $"driver: {(Where.Travelling ? "travelling into" : "in")} take {Where.Take + 1} of {plan.Takes.Count}, {plan.Takes[Where.Take].Take.Move}, moments {plan.Takes[Where.Take].First + 1}–{plan.Takes[Where.Take].Last + 1}, cost {plan.Takes[Where.Take].Judgement.Cost:F0}");
         Spent(field, tests, priced);
         Profiled(now, tick0);
         (Goal, Shown) = (goal, motion.Current);
         return goal;
+    }
+
+    /// <summary>Strikes while it had the picture that no take of the plan was for as they struck, each with why, for the tests.</summary>
+    public List<string> UnplannedNotes { get; } = [];
+
+    /// <summary>Plans put in place over moments with no take, or with a take over no moments (the idle orbit, with no moments, aside).</summary>
+    public List<string> EmptyNotes { get; } = [];
+
+    private void Unplanned(BattleTimeline tl, int now)
+    {
+        foreach (var r in tl.Actions.SelectMany(a => a.Results).Where(r => r.Strike == now))
+        {
+            if (Plan is not null && _takeBeats.Any(b => b.Contains(r.Beat)))
+                continue;
+            UnplannedNotes.Add(string.Create(CultureInfo.InvariantCulture,
+                $"{now}: {r.Target.Sheet.Name} struck, {(Plan is null ? "no plan yet" : $"no take for it among {Plan.Takes.Count}")}, {now - _begin} ticks into the sequence{(_pending is { } p ? $", a plan being made since {p.Began} ({p.Why})" : "")}; plan made {Plan?.Now}, beyond {_beyond}, takes' moments {(Plan is null ? "" : string.Join(",", Plan.Takes.Select(x => $"{x.First}-{x.Last}")))}, take beats {string.Join(",", _takeBeats.Select(b => b.Count))}, moments now {string.Join(",", CameraMoments.Of(tl, _composer!.BodyAt, _fieldTuning!, _battle!.Combatants).Select(m => $"{m.Start}-{m.End}[{string.Join(" ", m.Strikes.Select(s => $"{s.Tick}{(s.Beat == r.Beat ? "*" : "")}{(_takeBeats.Any(b => b.Contains(s.Beat)) ? "k" : "")}"))}]"))}, version {tl.Version}/{_version} complete {tl.Complete}; last events: {string.Join(" / ", _history.TakeLast(4))}"));
+        }
     }
 
     /// <summary>The slowest tick's wall time (<see cref="CameraProfile"/>), for measuring only.</summary>
@@ -474,6 +500,7 @@ public sealed class CameraDriver
                         };
                         _takeBeats = [[r.Beat]];
                         _takeSubjects = [[subject]];
+                        EmptyNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: a repair's cut for {r.Target.Sheet.Name} struck at {r.Strike} to a candidate as the plan's only take, over no moments"));
                     }
                     (i, holding) = (k, seeing);
                 }
@@ -539,10 +566,13 @@ public sealed class CameraDriver
 
     /// <summary>A plan being made a budget a tick (<see cref="CameraChain.Planning"/>): what it was begun from and for.</summary>
     private sealed record Pending(CameraChain.Planning? Planning, CameraChainPlan? Over, int Kept, IReadOnlyList<CameraMoment> Moments, string Why,
-        string? Dropped, int Began, int Tests, long Wall, string Signature, bool Beyond)
+        string? Dropped, int Began, int Tests, long Wall, string Signature)
     {
         /// <summary>Not done on the tick it's needed: given up to <see cref="CameraTuning.PlannerHurryMost"/> a tick, judging no more candidates.</summary>
         public bool Rushed { get; set; }
+
+        /// <summary>Whether moments past its horizon wait, as the timeline now holds them: a version risen with the same moments in the horizon may add some.</summary>
+        public bool Beyond { get; set; }
 
         /// <summary>The tick it's needed by, or none (a plan from the mover, needed as soon as it can be).</summary>
         public int? Due { get; init; }
@@ -627,10 +657,18 @@ public sealed class CameraDriver
             rest = [.. rest.Take(horizon)];
         // A replan with nothing new to plan isn't one: the same moments after the same kept takes, or none after them all.
         var signature = Signature(rest, k);
+        // Either way what lies past the horizon is as the timeline holds it now: a version risen with the same moments in the horizon
+        // can add moments after it, which only an extension plans (tape 180651's 3970 to 4307, four strikes no take was for).
         if (_pending is { } going && going.Signature == signature)
+        {
+            going.Beyond = beyond;
             return Advance(motion, field, t, now, left);
+        }
         if (keep && Plan is not null && _pending is null && (signature == _signature || rest.Count == 0 && k == Plan.Takes.Count))
+        {
+            _beyond = beyond;
             return 0;
+        }
         Plans++;
         if (why.StartsWith("replanned", StringComparison.Ordinal))
             Replans++;
@@ -644,8 +682,9 @@ public sealed class CameraDriver
         else
             present = StartOf(motion, now).Pose;
         var planning = rest.Count == 0 ? null : CameraChain.Begin(rest, now, present, dice, field, t.PlannerMostWork);
-        _pending = new Pending(planning, k > 0 ? Plan : null, k, rest, why, dropped, now, field.Arena.SightTests, CameraProfile.Now, signature, beyond)
+        _pending = new Pending(planning, k > 0 ? Plan : null, k, rest, why, dropped, now, field.Arena.SightTests, CameraProfile.Now, signature)
         {
+            Beyond = beyond,
             Due = k > 0 ? Due(Plan!, k) : null,
         };
         return Advance(motion, field, t, now, left);
@@ -738,6 +777,8 @@ public sealed class CameraDriver
         spent += Finished(p, before);
         if (p.Planning?.Capped == true)
             Capped++;
+        if (rest.Count > 0 && plan is not null && (plan.Takes.Count <= p.Kept || plan.Takes.Any(x => x.Last < x.First)))
+            EmptyNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, put in place with {plan.Takes.Count - p.Kept} takes for {rest.Count} moments{(plan.Takes.Any(x => x.Last < x.First) ? ", a take over no moments among them" : "")}"));
         Plan = plan;
         Note(string.Create(CultureInfo.InvariantCulture,
             $"{now}: {p.Why}, begun at {p.Began}; {(p.Kept > 0 ? $"{p.Kept} takes kept, " : p.Dropped is not null ? $"none kept ({p.Dropped}), " : "")}{rest.Count} moments planned, {plan?.Takes.Count ?? 0} takes, cost {plan?.Cost ?? 0:F0}, work {p.Planning?.Work ?? 0}{(p.Planning?.Capped == true ? " (capped)" : "")}, {plan?.TransitionsEvaluated ?? 0} transitions priced, {field.Arena.SightTests - p.Tests} sight tests, {plan?.Made ?? 0} made, {plan?.Kept ?? 0} kept, {CameraProfile.Ms(CameraProfile.Now - p.Wall):F1} ms over {now - p.Began + 1} ticks"));

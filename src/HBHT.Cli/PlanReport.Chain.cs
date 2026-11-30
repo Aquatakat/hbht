@@ -475,7 +475,10 @@ internal static partial class PlanReport
                 sb.AppendLine($"  driven camera: first plans late {string.Join(" ", late)} (median {late[late.Count / 2]}); plans {_drivers.Sum(d => d.Plans)}, "
                     + $"none kept for a moment joined to one after {_drivers.Sum(d => d.JoinedDropped)}; most work a tick {(_drivers.Count > 0 ? _drivers.Max(d => d.MostWork.Planned) : 0)} (finishing {(_drivers.Count > 0 ? _drivers.Max(d => d.MostFinish) : 0)}); "
                     + $"hurried {_drivers.Sum(d => d.Hurried)} (replans finished late by {string.Join(" ", _drivers.SelectMany(d => d.HurriedLate).Order())}); its cuts: "
-                    + string.Join(" | ", _drivers.SelectMany(d => d.CutNotes)));
+                    + string.Join(" | ", _drivers.SelectMany(d => d.CutNotes))
+                    + $"; strikes no take was for {_drivers.Sum(d => d.UnplannedNotes.Count)}: " + string.Join(" | ", _drivers.SelectMany(d => d.UnplannedNotes))
+                    + $"; plans in place empty {_drivers.Sum(d => d.EmptyNotes.Count)}: " + string.Join(" | ", _drivers.SelectMany(d => d.EmptyNotes))
+                    + $"; hurried late {string.Join(" ", _drivers.SelectMany(d => d.HurriedLate))}");
             sb.AppendLine(CultureInfo.InvariantCulture, $"  chain plans {_plans} ({_replansDiffering} replanned on completing and differing); takes a sequence: {Dist(_takesPerSeq)}; moments a take: {Dist(_momentsPerTake)}");
             sb.AppendLine("  moves: " + string.Join(", ", _moves.OrderByDescending(k => k.Value).Select(k => $"{k.Key} {k.Value}")));
             sb.AppendLine("  start pitches: " + string.Join(", ", _chainPitches.OrderBy(k => k.Key).Select(k => $"{k.Key}° {k.Value}")));
