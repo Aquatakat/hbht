@@ -534,7 +534,15 @@ public sealed partial class StartEarlyTests
             // (5521 work); bandits' reversals 3 to 1, only 2772's left (the pan's turn and the chain's turn back as it comes to rest);
             // bandits split's 5407 repair and its cut gone, and its hurried extension's ticks 5489 to 5493 over a tenth (they were 1),
             // within PlannerHurryMost. Bandits' 6 are its extension at 11478 to 11483, as before.
-            ["wolves"] = (1, 1, 4), ["bandits"] = (1, 6, 1), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 3), ["bandits split"] = (0, 5, 3),
+            // The driver's planning slice (section 10): every strike planned for (an extension now comes where a version rose with the
+            // same moments in the horizon), finishing a step at a time, and a strike hidden on the way from the start trying every first
+            // take. Cuts unchanged: wolves' repair at 3655, bandits' chain's own cut. Ticks over a tenth: every one a hurried plan's,
+            // within PlannerHurryMost (bandits' extension at 11478, which before spent 431,758 in a tick finishing unbudgeted, now 6 ticks
+            // at the most with hurried paths over judged candidates; bandits split's after-a-repair's-cut replan at 5489, given the
+            // time to its strike's hold now, still 4 ticks late on 3 moments). Reversals 4, 1, 0, 3, 3 to 5, 5, 0, 3, 5, each the
+            // driver's travel into or arrival at a take: the plans' timing moved with finishing spread over ticks and the extensions
+            // that now come, so there are more takes to travel into; the next slice's, the mover following the plan.
+            ["wolves"] = (1, 1, 5), ["bandits"] = (1, 6, 5), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 3), ["bandits split"] = (0, 5, 5),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();
