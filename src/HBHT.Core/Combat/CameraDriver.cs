@@ -24,6 +24,9 @@ public sealed class CameraDriver
     /// <summary>Whether the plan stopped at the horizon (<see cref="CameraTuning.PlannerHorizon"/>) with moments after it.</summary>
     private bool _beyond;
     private bool _complete;
+
+    /// <summary>A replan behind kept takes found no path: moments with no take, whose strikes the check takes even past the horizon.</summary>
+    private bool _unplanned;
     private IReadOnlyList<HashSet<Beat>> _takeBeats = [];
 
     /// <summary>Each strike's repair so far: 1, planned again for it; 2, cut for it.</summary>
@@ -152,6 +155,7 @@ public sealed class CameraDriver
         {
             (Active, _begin, Plan, _pending, _signature) = (true, now, null, null, "");
             _repaired.Clear();
+            _unplanned = false;
             _opening = null;
             _lead = null;
             if (_offer is { } offer && offer.Left > 0)
@@ -414,7 +418,7 @@ public sealed class CameraDriver
                 continue;
             // Only a strike the plan was made for: one past its horizon is planned as the plan is extended, not repaired from a take
             // running on past its end.
-            if (_beyond && !_takeBeats.Any(b => b.Contains(r.Beat)))
+            if (_beyond && !_unplanned && !_takeBeats.Any(b => b.Contains(r.Beat)))
                 continue;
             if (Unseen(r, motion, field, now) is not { } why)
                 continue;
@@ -681,6 +685,7 @@ public sealed class CameraDriver
             _measured = (_measured.Work + done.Work, _measured.Moments + p.Moments.Count);
         var before = p.Planning?.Work ?? 0;
         _pending = null;
+        _unplanned = false;
         _lastPlanning = p.Planning ?? _lastPlanning;
         _beyond = p.Beyond;
         _signature = p.Signature;
@@ -693,6 +698,12 @@ public sealed class CameraDriver
             var last = old3.Takes[p.Kept - 1];
             var leave = Math.Max(Math.Max(last.Ready, old3.Transitions[p.Kept - 1].Arrive), now);
             var after = p.Planning?.Finish(new ChainStart(leave, last.Take.Move, last.Take.Running));
+            // Behind a kept take that may be left at once (a repair's cut's, ready as it's cut to), the plan is hurried before it has
+            // made a candidate and finds no path: the kept take runs on through the moments it was for, which have no take. Their
+            // strikes are then checked, and repaired, like any other, not left to an extension (bandits split's 5767 went unseen so).
+            _unplanned = rest.Count > 0 && (after is null || after.Takes.Count == 0);
+            if (_unplanned)
+                Note(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, found no path behind {p.Kept} kept takes in work {p.Planning?.Work ?? 0}: their strikes checked as the kept take runs on"));
             plan = old3 with
             {
                 Takes = [.. old3.Takes.Take(p.Kept), .. after?.Takes ?? []],

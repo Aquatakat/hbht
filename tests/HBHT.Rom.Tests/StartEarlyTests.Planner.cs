@@ -507,7 +507,10 @@ public sealed partial class StartEarlyTests
             // against the move), bandits 3 to 2 (2769 and 13604 left), wolves split 2 to 1 (3128 left), bandits split 3 to 2 (4352 and
             // 5158 left): the takes travelled into from the new commit pose. Ticks over the budget: bandits 0 to 1 and bandits split 4 to
             // 0 (the hurried extensions at 5489 to 5492 gone), the plans begun from that pose. All the pose at the commit's.
-            ["wolves"] = (1, 0, 2), ["bandits"] = (1, 1, 2), ["rats"] = (0, 0, 0), ["wolves split"] = (1, 0, 1), ["bandits split"] = (1, 0, 2),
+            // A replan behind kept takes that found no path leaves its strikes to the check (section 10): bandits split's reversals 2 to 3,
+            // the third at 5623 the repair for Alaron struck at 5767 (unseen before, the cut's take at 5404 running on through it), turning
+            // from that take's orbit into its PushInLeft.
+            ["wolves"] = (1, 0, 2), ["bandits"] = (1, 1, 2), ["rats"] = (0, 0, 0), ["wolves split"] = (1, 0, 1), ["bandits split"] = (1, 0, 3),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();

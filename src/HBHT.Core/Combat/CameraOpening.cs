@@ -110,7 +110,9 @@ public static class CameraOpening
                 cheap.Add((pose, terms, terms.Sum(x => x.Cost), past > 0));
             }
         }
-        cheap.Sort((a, b) => a.Cost.CompareTo(b.Cost));
+        // Equal costs (most in a band where nothing costs) broken by what they mean, the band's middle first, then the set distance,
+        // so the same field gives the same shot: List.Sort isn't stable, and the first judged at a cost is the one kept.
+        cheap.Sort((a, b) => a.Cost != b.Cost ? a.Cost.CompareTo(b.Cost) : Tie(a.Pose, b.Pose));
         (Shot Pose, List<CameraTerm> Terms, float Cost, bool Outside)? best = null;
         foreach (var c in cheap)
         {
@@ -126,13 +128,22 @@ public static class CameraOpening
             if (nearest is { } ne && arena.Sees(c.Pose, ne.Sphere, bodies) is CameraRefusal.TargetOutOfFrame or CameraRefusal.TargetHiddenByBody)
                 terms = [.. terms, new(NearestHidden, t.PlannerOpenNearestHidden)];
             var cost = terms.Sum(x => x.Cost);
-            if (best is null || cost < best.Value.Cost)
+            if (best is null || cost < best.Value.Cost || cost == best.Value.Cost && Tie(c.Pose, best.Value.Pose) < 0)
                 best = (c.Pose, terms, cost, c.Outside);
         }
         if (best is { } won)
             return Made(won.Pose, won.Terms, won.Pose.Distance < t.PlannerOpenDistance, won.Outside, false);
         // No pose at any yaw down to the nearest distance sees them: the band's middle at the set distance, unseen, and logged.
         return Made(new Shot(me.At, centre, pitch, t.PlannerOpenDistance), [], false, false, true);
+
+        int Tie(Shot a, Shot b)
+        {
+            var off = MathF.Abs(Shot.Wrap(a.Yaw - centre)).CompareTo(MathF.Abs(Shot.Wrap(b.Yaw - centre)));
+            if (off != 0)
+                return off;
+            var far = b.Distance.CompareTo(a.Distance);
+            return far != 0 ? far : Shot.Wrap(a.Yaw - centre).CompareTo(Shot.Wrap(b.Yaw - centre));
+        }
 
         void Refuse(CameraRefusal r, float distance)
         {
