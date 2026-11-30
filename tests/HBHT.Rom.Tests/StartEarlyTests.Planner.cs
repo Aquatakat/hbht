@@ -492,7 +492,12 @@ public sealed partial class StartEarlyTests
             // within PlannerHurryMost. Reversals 0, 3, 0, 2, 3 to 3, 6, 0, 3, 4, each the driver's travel into or arrival at a take; they
             // come with the graded test, not the clutter (with TakeBystander 0 both ways: 1, 4, 0, 2, 4 under the old test, 2, 5, 0, 3, 6
             // under the new), as other takes win when a body partly hidden is refused or paid for. Rule 9's arrival is a later slice.
-            ["wolves"] = (2, 1, 3), ["bandits"] = (2, 7, 6), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 3), ["bandits split"] = (0, 5, 4),
+            // Rule 12's attacker through its wind-up and the distance from the struck (Nov 29, section 8): cuts unchanged. Ticks past the
+            // budget 1, 7, 0, 0, 5 to 0, 8, 0, 0, 4, every one a hurried plan's, the plans timed differently by the work of the wind-up's
+            // sight tests. Reversals 3, 6, 0, 3, 4 to 4, 8, 1, 6, 6, every one the driver's travel into a take (wolves 2835, rats 1906,
+            // wolves split 3129 and 3921, bandits split 4281 and 5458 among them): the chain goes to each struck body in turn more often,
+            // so there are more takes to travel into, and the mover lagging the blend is the arrival slice's.
+            ["wolves"] = (2, 0, 4), ["bandits"] = (2, 8, 8), ["rats"] = (0, 0, 1), ["wolves split"] = (0, 0, 6), ["bandits split"] = (0, 4, 6),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();
@@ -552,7 +557,10 @@ public sealed partial class StartEarlyTests
                 // The graded sight test (Nov 29's rule 3): wolves split's unframed 2 to 0 and turned standing 0 to 1, the openings' weights
                 // from where watching now ends, the opening's own subjects seen or not by the stricter test. Not traced further: the opening
                 // is being rebuilt to rule 17's one shot.
-                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 0), ["rats"] = (0, 0, 0, 0), ["wolves split"] = (0, 0, 0, 1), ["bandits split"] = (0, 0, 0, 2),
+                // Rule 12's attacker and the distance from the struck (section 8): bandits' turned standing 0 to 4 (Rheda at 13691 among them,
+                // the nearest unframed), wolves split's Rheda at 4598 unframed again and its one turned standing gone, each from where watching
+                // now ends. Not traced further: the opening is being rebuilt.
+                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 4), ["rats"] = (0, 0, 0, 0), ["wolves split"] = (0, 1, 0, 0), ["bandits split"] = (0, 0, 0, 2),
             };
             if (opened.TryGetValue(name, out var oe))
             {

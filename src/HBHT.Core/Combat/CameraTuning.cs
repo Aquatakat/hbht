@@ -972,7 +972,18 @@ public sealed record CameraTuning
     public float TakeBystanderShare { get; init; } = 0.035f;
 
     /// <summary>At a strike, what the struck body's hidden share costs, above <see cref="SightShowsLeast"/> (rule 3): all of it, this.</summary>
-    public float TakeStruckHidden { get; init; } = 30;
+    public float TakeStruckHidden { get; init; } = 60;
+
+    /// <summary>
+    /// Rule 12, a strong rule: a strike's source (not a result on its own source) out of frame or under <see cref="SightShowsLeast"/>
+    /// costs this, half a cut (<see cref="ChainCut"/>), so the chain turns a long way to show it and never cuts for it; above that, its
+    /// hidden share costs <see cref="TakeStruckHidden"/> as the struck body's does. It's judged through the wind-up, on the strike's tick
+    /// and <see cref="TakeWindUp"/> ticks before it across <see cref="ChainLead"/>, each sample its share of it.
+    /// </summary>
+    public float TakeAttackerUnseen { get; init; } = 200;
+
+    /// <inheritdoc cref="TakeAttackerUnseen"/>
+    public int TakeWindUp { get; init; } = 2;
 
     /// <summary>
     /// At a strike, the target away from the middle costs up to <see cref="TakeOffMiddle"/>, growing from <see cref="TakeMiddle"/> of the
@@ -1001,7 +1012,13 @@ public sealed record CameraTuning
     /// fits that strike's target and source, paid at each strike. It was 10: at 10 a take over Alaron's strike and Abrecan's, aimed between
     /// them 11.8 back, still beat going to each in turn on tape 190122 (note 5140); at 20 the chain goes to each.
     /// </summary>
-    public float TakeDistance { get; init; } = 20;
+    public float TakeDistance { get; init; } = 30;
+
+    /// <summary>
+    /// 1: at a strike, <see cref="TakeDistance"/> measures the eye from the strike's own bodies against the nearest that holds them
+    /// aimed at them. 0 brings back the measure before Nov 29's rule 11, from the pose's own aim, for measuring against.
+    /// </summary>
+    public int TakeDistanceFromStruck { get; init; } = 1;
 
     /// <summary>The most a take turns in all, degrees: a longer one turns slower, down to <see cref="TakeRateLeast"/> degrees a second.</summary>
     public float TakeSweepMost { get; init; } = 45;

@@ -287,6 +287,28 @@ public static class CameraTakes
         var ticks = new SortedSet<int> { start, end };
         foreach (var s in m.Subjects.Where(s => s.Tick >= start && s.Tick <= end))
             ticks.Add(s.Tick);
+        // Rule 12: each strike's source through its wind-up, from when the camera is due in the take (ChainLead before the strike) to the
+        // blow, at TakeWindUp ticks evenly spread and the strike's own; those before the span are past, and the rest share the cost.
+        var t = field.Arena.Tuning;
+        var attackers = new Dictionary<int, List<CameraAttacker>>();
+        foreach (var s in m.Strikes.Where(s => t.TakeAttackerUnseen > 0 && s.Tick >= start && s.Tick <= end && s.Source is { } src && src != s.Target && s.TargetAt is not null))
+        {
+            var samples = new List<int> { s.Tick };
+            for (var k = 1; k <= t.TakeWindUp; k++)
+            {
+                var tick = s.Tick - (int)MathF.Round(t.ChainLead * k / (float)t.TakeWindUp);
+                if (tick >= start && !samples.Contains(tick))
+                    samples.Add(tick);
+            }
+            foreach (var tick in samples)
+            {
+                var place = (tick == s.Tick ? s.SourceAt : null) ?? field.Place(s.Source!, tick) ?? s.SourceAt;
+                if (place is not { } at)
+                    continue;
+                ticks.Add(tick);
+                (attackers.TryGetValue(tick, out var l) ? l : attackers[tick] = []).Add(new CameraAttacker(s.Source!, at, 1f / samples.Count));
+            }
+        }
         var list = new List<CameraInstant>();
         foreach (var tick in ticks)
         {
@@ -294,7 +316,7 @@ public static class CameraTakes
             foreach (var s in m.Strikes.Where(s => s.Tick == tick && s.TargetAt is not null))
                 beats.Add(new CameraBeat(s.Target, s.Source, m.Arcs.FirstOrDefault(a => a.Strikes.Contains(s))?.Reach ?? 0));
             var subjects = m.Subjects.FirstOrDefault(s => s.Tick == tick && s.Tick >= start)?.Bodies ?? [];
-            list.Add(new CameraInstant(tick, beats, subjects, field.BodiesAt(tick)));
+            list.Add(new CameraInstant(tick, beats, subjects, field.BodiesAt(tick), attackers.GetValueOrDefault(tick)));
         }
         return list;
     }
