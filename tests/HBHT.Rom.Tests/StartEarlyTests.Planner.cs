@@ -22,6 +22,10 @@ public sealed partial class StartEarlyTests
         public readonly List<string> Notes = [];
         public readonly List<string> OpeningNotes = [];
         public (long Planned, int Sight) MostWork;
+        public long MostOrdinary, MostStep;
+        public string OverNote = "";
+        public List<string> HurriedNotes = [];
+        public List<string> UnplannedNotes = [], EmptyNotes = [];
         public List<int> FirstLate = [];
         public int Capped, Hurried;
         public List<int> HurriedLate = [];
@@ -110,6 +114,10 @@ public sealed partial class StartEarlyTests
     private static readonly Dictionary<string, PlannerMeasure> PlannerFights = [];
 
     /// <summary>The scripted fights the driven camera is measured over; HBHT_PLANNER_FIGHTS (comma-separated) narrows them while surveying.</summary>
+    /// <summary>The most work one step of a plan may take: a candidate judged with sight through its instants, or one found its way on
+    /// (the largest over the five fights and the six tapes is about 1,100).</summary>
+    private const long PlannerStepMost = 2_000;
+
     private static string[] PlannerFightNames => Environment.GetEnvironmentVariable("HBHT_PLANNER_FIGHTS") is { Length: > 0 } only
         ? only.Split(',') : ["wolves", "bandits", "rats", "wolves split", "bandits split"];
 
@@ -401,11 +409,14 @@ public sealed partial class StartEarlyTests
         m.Digest = run.Recorded;
         (m.CutNotes, m.Tuning) = (dr.CutNotes, run.Drawing.Director.Tuning);
         m.Budget = m.Tuning.PlannerBudget;
+        (m.MostOrdinary, m.MostStep, m.UnplannedNotes, m.EmptyNotes) = (dr.MostOrdinary, dr.MostStep, dr.UnplannedNotes, dr.EmptyNotes);
         (m.RanOn, m.TurnedBack, m.JoinedDropped) = (dr.RanOn, dr.TurnedBack, dr.JoinedDropped);
         m.Notes.AddRange(m.ReversalNotes);
         // The pump stops at the first unit that reaches the budget, so a tick may pass it by part of a unit (at most 457, a tenth): over it by more
         // is a hurried plan's, given up to PlannerHurryMost in the tick it's needed.
         m.OverBudget = dr.PlanningTicks.Count(x => x.Work > m.Budget * 1.1);
+        m.HurriedNotes = dr.HurriedNotes;
+        m.OverNote = string.Join(" ", dr.PlanningTicks.Where(x => x.Work > m.Budget * 1.1).Select(x => $"{x.Tick}:{x.Work}"));
         (m.FirstLate, m.Capped) = (dr.FirstLate, dr.Capped);
         (m.Hurried, m.HurriedLate) = (dr.Hurried, dr.HurriedLate);
         m.Notes.Add($"slowest driver tick {dr.Slowest.Tick}: {dr.Slowest.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms");
@@ -539,6 +550,13 @@ public sealed partial class StartEarlyTests
             Check(m.BelowGround == 0, $"{name}: below ground {m.BelowGround}");
             // Section 10: no tick spends more than PlannerHurryMost planning, a hurried plan's tick among them.
             Check(m.MostWork.Planned <= t.PlannerHurryMost, $"{name}: most work a tick {m.MostWork.Planned}, past {t.PlannerHurryMost}");
+            // A plan hands back inside a step, finishing among them, so a tick nothing is hurried in passes the budget by one step at
+            // most, and a step is never more than PlannerStepMost (section 10).
+            Check(m.MostStep <= PlannerStepMost, $"{name}: a step of {m.MostStep} work, past {PlannerStepMost}");
+            Check(m.MostOrdinary <= t.PlannerBudget + m.MostStep, $"{name}: {m.MostOrdinary} work in a tick nothing was hurried in, past the budget {t.PlannerBudget} and a step {m.MostStep}");
+            // Every strike while watching has a take planned for it as it strikes, and no plan is put in place without one (section 10).
+            Check(m.UnplannedNotes.Count == 0, $"{name}: strikes no take was for: {string.Join("; ", m.UnplannedNotes)}");
+            Check(m.EmptyNotes.Count == 0, $"{name}: plans put in place empty: {string.Join("; ", m.EmptyNotes)}");
             // Section 4: the driver has the picture only while nobody has the stick, and the battle's last blow is watched under it.
             Check(m.StickDriven == 0, $"{name}: driven {m.StickDriven} ticks of the player's turn, {m.StickNote}");
             Check(m.LastStrike.Driven && m.LastStrike.Seen, $"{name}: the last strike at {m.LastStrike.Tick}, driven {m.LastStrike.Driven}, seen {m.LastStrike.Seen}");
@@ -548,7 +566,7 @@ public sealed partial class StartEarlyTests
             if (expected.TryGetValue(name, out var e))
             {
                 Check(e.Cuts == m.CutsWatching && m.CutNotes.Count == m.CutsWatching, $"{name}: cuts while watching {m.CutsWatching} ({m.CutNotes.Count} noted), expected {e.Cuts} ({m.LeadNote}): {string.Join("; ", m.CutNotes)}");
-                Check(e.Over == m.OverBudget, $"{name}: {m.OverBudget} ticks over a tenth past the budget {m.Budget}, expected {e.Over}");
+                Check(e.Over == m.OverBudget, $"{name}: {m.OverBudget} ticks over a tenth past the budget {m.Budget}, expected {e.Over}: {m.OverNote}; hurried {m.Hurried} late {string.Join(" ", m.HurriedLate)} ({string.Join("; ", m.HurriedNotes)}); most ordinary {m.MostOrdinary}, step {m.MostStep}; first late median {(m.FirstLate.Count > 0 ? m.FirstLate.Order().ElementAt(m.FirstLate.Count / 2) : 0)}");
                 Check(e.Reversals == m.Reversals, $"{name}: reversals {m.Reversals}, expected {e.Reversals}: {string.Join("; ", m.ReversalNotes)}");
             }
             // The opening shot (section 11): the character seen, the nearest enemy within reach framed, and no farther one framed in its

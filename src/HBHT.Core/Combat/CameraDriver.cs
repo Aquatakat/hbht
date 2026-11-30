@@ -25,8 +25,6 @@ public sealed class CameraDriver
     private bool _beyond;
     private bool _complete;
 
-    /// <summary>A replan behind kept takes found no path: moments with no take, whose strikes the check takes even past the horizon.</summary>
-    private bool _unplanned;
     private IReadOnlyList<HashSet<Beat>> _takeBeats = [];
 
     /// <summary>Each strike's repair so far: 1, planned again for it; 2, cut for it.</summary>
@@ -157,12 +155,12 @@ public sealed class CameraDriver
         var tests = field.Arena.SightTests;
         long priced = 0;
         _tickWork = 0;
+        _tickRushed = false;
         var budget = t.PlannerBudget > 0 ? (long)t.PlannerBudget : long.MaxValue;
         if (!Active)
         {
             (Active, _begin, Plan, _pending, _signature) = (true, now, null, null, "");
             _repaired.Clear();
-            _unplanned = false;
             _opening = null;
             _lead = null;
             if (_offer is { } offer && offer.Left > 0)
@@ -297,7 +295,14 @@ public sealed class CameraDriver
     {
         Work = (priced, field.Arena.SightTests - tests);
         MostWork = (Math.Max(MostWork.Planned, Work.Planned), Math.Max(MostWork.Sight, Work.Sight));
+        if (!_tickRushed)
+            MostOrdinary = Math.Max(MostOrdinary, priced);
     }
+
+    private bool _tickRushed;
+
+    /// <summary>The most work in a tick no hurried plan was given work in: the budget, passed by at most one step (<see cref="MostStep"/>).</summary>
+    public long MostOrdinary { get; private set; }
 
     /// <summary>Takes held past their move's end (a lull, a turn slow to open, the battle over): run on, and turned back (section 10).</summary>
     public int RanOn { get; private set; }
@@ -444,7 +449,7 @@ public sealed class CameraDriver
                 continue;
             // Only a strike the plan was made for: one past its horizon is planned as the plan is extended, not repaired from a take
             // running on past its end.
-            if (_beyond && !_unplanned && !_takeBeats.Any(b => b.Contains(r.Beat)))
+            if (_beyond && !_takeBeats.Any(b => b.Contains(r.Beat)))
                 continue;
             if (Unseen(r, motion, field, now) is not { } why)
                 continue;
@@ -491,16 +496,15 @@ public sealed class CameraDriver
                     else
                     {
                         // No take of the plan holds the strike (the plan's first leaves after it, or it has none): the take cut to is
-                        // the plan's first, holding the strike.
+                        // the plan's first, for the strike's moment, held through its hold, so the replan behind it has till then.
                         k = 0;
                         plan = plan with
                         {
-                            Takes = [new ChainTake(seeing, 0, -1, new CameraJudgement(null, []), now, now)],
+                            Takes = [new ChainTake(seeing, 0, 0, new CameraJudgement(null, []), Math.Max(now, r.HoldEnd), Math.Max(now, r.Strike - t.ChainLead))],
                             Transitions = [new CameraTransition(0, 0, 0, 0, 0, true, now, [])],
                         };
                         _takeBeats = [[r.Beat]];
                         _takeSubjects = [[subject]];
-                        EmptyNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: a repair's cut for {r.Target.Sheet.Name} struck at {r.Strike} to a candidate as the plan's only take, over no moments"));
                     }
                     (i, holding) = (k, seeing);
                 }
@@ -596,6 +600,9 @@ public sealed class CameraDriver
 
     /// <summary>For each replan behind kept takes that was hurried, the ticks it was finished past the tick it was needed by.</summary>
     public List<int> HurriedLate { get; } = [];
+
+    /// <summary>Each hurried replan: when, why, and its work by phase.</summary>
+    public List<string> HurriedNotes { get; } = [];
     private CameraChain.Planning? _lastPlanning;
     private string _signature = "";
 
@@ -710,39 +717,68 @@ public sealed class CameraDriver
         }
         var most = t.PlannerHurryMost > 0 && t.PlannerBudget > 0 ? t.PlannerHurryMost : long.MaxValue;
         if (p.Rushed)
+        {
+            _tickRushed = true;
             left = Math.Max(left, most - _tickWork);
+        }
         var bound = left >= most - _tickWork;
         left = Math.Min(left, most - _tickWork);
         if (p.Planning is { } pl && !pl.Done && left > 0)
+        {
+            // Where the plan is left from, as of this tick, for its finishing: priced from the tick it's really left on, never one gone by.
+            if (p.Kept > 0)
+            {
+                var old = p.Over!;
+                var last = old.Takes[p.Kept - 1];
+                pl.Leaving(new ChainStart(Math.Max(Math.Max(last.Ready, old.Transitions[p.Kept - 1].Arrive), now), last.Take.Move, last.Take.Running));
+            }
+            else
+            {
+                // Priced from the camera's real speed now: from where it comes to rest, as it gets there; every strike judged from where
+                // the mover following the chain will be.
+                var (_, ticks) = StartOf(motion, now);
+                pl.Leaving(new ChainStart(now + ticks, _lead is not null && now <= _lead.Value.End ? _leadMove : null), (q, at) => Predict(motion, q, now, at, t));
+            }
             spent = pl.Pump(left, within: bound);
+            MostStep = Math.Max(MostStep, pl.Largest);
+        }
         _tickWork += spent;
         if (p.Planning is { Done: false })
             return spent;
         if (p.Rushed && p.Due is { } d)
+        {
             HurriedLate.Add(now - d);
+            HurriedNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why} begun {p.Began}, due {d}, {p.Moments.Count} moments, work by phase {string.Join("/", p.Planning?.ByPhase ?? [])}, path repairs {p.Planning?.PathRepairs}"));
+        }
         if (p.Planning is { } done)
             _measured = (_measured.Work + done.Work, _measured.Moments + p.Moments.Count);
-        var before = p.Planning?.Work ?? 0;
         _pending = null;
-        _unplanned = false;
         _lastPlanning = p.Planning ?? _lastPlanning;
+        CameraChainPlan plan;
+        var rest = p.Moments;
+        var found = p.Planning?.Result;
+        if (rest.Count > 0 && (found is null || found.Takes.Count == 0))
+        {
+            // A plan that found no path (a hurried one, its groups cut short) is never put in place. Behind kept takes the moments after
+            // them are planned again from the mover, keeping none; from the mover, the plan there was is kept, and a repair's cut that
+            // follows lands on a candidate verified to see the strike; with none, the slow orbit (rule 4).
+            Note(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, found no path{(p.Kept > 0 ? $" behind {p.Kept} kept takes" : "")} in work {p.Planning?.Work ?? 0}{(p.Planning?.Capped == true ? " (capped)" : "")}: {(p.Kept > 0 ? "planned again from the mover" : Plan is null ? "the slow orbit" : "the plan kept")}"));
+            if (p.Kept > 0 && _composer is { } composer)
+            {
+                NoPath++;
+                return spent + Make(composer.Timeline(), composer, motion, field, t, keep: false, "planned again from the mover, no path behind the kept takes", Math.Max(0, left - spent));
+            }
+            if (Plan is not null)
+                return spent;
+            found = null;
+        }
         _beyond = p.Beyond;
         _signature = p.Signature;
-        CameraChainPlan? plan;
-        var rest = p.Moments;
         if (p.Kept > 0)
         {
-            // The kept takes are as they were begun from; the start's transitions priced from the tick the plan is left on, never one gone by.
+            // The kept takes are as they were begun from, the start's transitions priced from the tick the plan is left on.
             var old3 = p.Over!;
-            var last = old3.Takes[p.Kept - 1];
-            var leave = Math.Max(Math.Max(last.Ready, old3.Transitions[p.Kept - 1].Arrive), now);
-            var after = p.Planning?.Finish(new ChainStart(leave, last.Take.Move, last.Take.Running));
-            // Behind a kept take that may be left at once (a repair's cut's, ready as it's cut to), the plan is hurried before it has
-            // made a candidate and finds no path: the kept take runs on through the moments it was for, which have no take. Their
-            // strikes are then checked, and repaired, like any other, not left to an extension (bandits split's 5767 went unseen so).
-            _unplanned = rest.Count > 0 && (after is null || after.Takes.Count == 0);
-            if (_unplanned)
-                Note(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, found no path behind {p.Kept} kept takes in work {p.Planning?.Work ?? 0}: their strikes checked as the kept take runs on"));
+            var after = found;
             plan = old3 with
             {
                 Takes = [.. old3.Takes.Take(p.Kept), .. after?.Takes ?? []],
@@ -757,45 +793,28 @@ public sealed class CameraDriver
         }
         else
         {
-            // Priced from the camera's real speed now: from where it comes to rest, as it gets there.
             var (pose, tick) = StartOf(motion, now);
-            plan = p.Planning?.Finish(new ChainStart(now + tick, _lead is not null && now <= _lead.Value.End ? _leadMove : null), (q, at) => Predict(motion, q, now, at, t)) ?? Idle(motion, pose, now + tick, t);
-            if (plan.Takes.Count == 0)
-            {
-                // A plan that found no path (a hurried one, its groups cut short) is never put in place: the plan there was is kept, and
-                // a repair's cut that follows lands on a candidate verified to see the strike; with none, the slow orbit (rule 4).
-                Note(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, found no path in work {p.Planning?.Work ?? 0}{(p.Planning?.Capped == true ? " (capped)" : "")}: {(Plan is null ? "the slow orbit" : "the plan kept")}"));
-                if (Plan is not null)
-                    return spent + Finished(p, before);
-                plan = Idle(motion, pose, now + tick, t);
-            }
+            plan = found ?? Idle(motion, pose, now + tick, t);
             _takeBeats = Beats(plan, rest);
             _takeSubjects = SubjectsOf(plan, rest);
             if (Plan is null)
                 FirstLate.Add(now - _begin);
         }
-        spent += Finished(p, before);
         if (p.Planning?.Capped == true)
             Capped++;
-        if (rest.Count > 0 && plan is not null && (plan.Takes.Count <= p.Kept || plan.Takes.Any(x => x.Last < x.First)))
+        if (rest.Count > 0 && (plan.Takes.Count <= p.Kept || plan.Takes.Any(x => x.Last < x.First)))
             EmptyNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, put in place with {plan.Takes.Count - p.Kept} takes for {rest.Count} moments{(plan.Takes.Any(x => x.Last < x.First) ? ", a take over no moments among them" : "")}"));
         Plan = plan;
         Note(string.Create(CultureInfo.InvariantCulture,
-            $"{now}: {p.Why}, begun at {p.Began}; {(p.Kept > 0 ? $"{p.Kept} takes kept, " : p.Dropped is not null ? $"none kept ({p.Dropped}), " : "")}{rest.Count} moments planned, {plan?.Takes.Count ?? 0} takes, cost {plan?.Cost ?? 0:F0}, work {p.Planning?.Work ?? 0}{(p.Planning?.Capped == true ? " (capped)" : "")}, {plan?.TransitionsEvaluated ?? 0} transitions priced, {field.Arena.SightTests - p.Tests} sight tests, {plan?.Made ?? 0} made, {plan?.Kept ?? 0} kept, {CameraProfile.Ms(CameraProfile.Now - p.Wall):F1} ms over {now - p.Began + 1} ticks"));
+            $"{now}: {p.Why}, begun at {p.Began}; {(p.Kept > 0 ? $"{p.Kept} takes kept, " : p.Dropped is not null ? $"none kept ({p.Dropped}), " : "")}{rest.Count} moments planned, {plan.Takes.Count} takes, cost {plan.Cost:F0}, work {p.Planning?.Work ?? 0}{(p.Planning?.Capped == true ? " (capped)" : "")}, {plan.TransitionsEvaluated} transitions priced, {field.Arena.SightTests - p.Tests} sight tests, {plan.Made} made, {plan.Kept} kept, {CameraProfile.Ms(CameraProfile.Now - p.Wall):F1} ms over {now - p.Began + 1} ticks"));
         return spent;
     }
 
-    /// <summary>The most work one <see cref="CameraChain.Planning.Finish"/> has spent.</summary>
-    public long MostFinish { get; private set; }
+    /// <summary>The most work one step of a plan has taken: how far past its budget a tick can go (section 10).</summary>
+    public long MostStep { get; private set; }
 
-    /// <summary>The work <see cref="CameraChain.Planning.Finish"/> spent (pricing the start, the path's repairs), counted to the tick.</summary>
-    private long Finished(Pending p, long before)
-    {
-        var w = (p.Planning?.Work ?? 0) - before;
-        _tickWork += w;
-        MostFinish = Math.Max(MostFinish, w);
-        return w;
-    }
+    /// <summary>Replans behind kept takes that found no path, and so planned again from the mover.</summary>
+    public int NoPath { get; private set; }
 
     /// <summary>
     /// Nothing to show (no moment in the timeline): a slow orbit from where the mover comes to rest, the way it was turning, at

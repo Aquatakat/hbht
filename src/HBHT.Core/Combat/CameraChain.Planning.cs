@@ -70,17 +70,19 @@ public static partial class CameraChain
             {
                 var t0 = CameraProfile.Now;
                 var phase = _phase;
-                if (!_steps.MoveNext())
-                {
-                    Done = true;
-                    break;
-                }
-                spent += _steps.Current;
-                Largest = Math.Max(Largest, _steps.Current);
+                long step;
+                if (_steps.MoveNext())
+                    step = _steps.Current;
+                else
+                    (step, _last, Done) = (_last, 0, true);
+                spent += step;
+                ByPhase[phase] += step;
+                Largest = Math.Max(Largest, step);
                 lock (Calibration)
                 {
                     var (ms, w) = Calibration.GetValueOrDefault(phase);
-                    Calibration[phase] = (ms + CameraProfile.Ms(CameraProfile.Now - t0), w + _steps.Current);
+                    Calibration[phase] = (ms + CameraProfile.Ms(CameraProfile.Now - t0), w + step);
+                    LargestStep[phase] = Math.Max(LargestStep.GetValueOrDefault(phase), step);
                 }
             }
             Work += spent;
@@ -89,8 +91,14 @@ public static partial class CameraChain
 
         private int _phase;
 
+        /// <summary>This plan's work by phase (0 making, 1 sight, 2 path, 3 finishing), and its path's repairs.</summary>
+        public long[] ByPhase { get; } = new long[4];
+
         /// <summary>Wall ms and work counted by phase (0 making, 1 sight, 2 path), over every plan: for sizing the work's units only.</summary>
         public static readonly Dictionary<int, (double Ms, long Work)> Calibration = [];
+
+        /// <summary>The largest single step by phase, over every plan: what bounds how far a tick may pass its budget.</summary>
+        public static readonly Dictionary<int, long> LargestStep = [];
 
         private IEnumerable<int> Steps()
         {
@@ -146,69 +154,188 @@ public static partial class CameraChain
             // that, so the search over the groups after stops at the first that can't better the least found (a transition never costs
             // less than nothing).
             _phase = 2;
-            foreach (var w in Path())
+            foreach (var w in Path(n - 1))
                 yield return w;
+            Searched = true;
+            if (n == 0)
+                yield break;
+            // Finishing (section 10): the start's transitions priced from the tick the plan is really left on, as the last Leaving said,
+            // and every strike judged from the chain assembled; where one is unseen, what showed it is priced out and the path found
+            // again behind it, a candidate a step like the search, so finishing keeps to the budget too.
+            _phase = 3;
+            for (var round = 0; ; round++)
+            {
+                var (path, priced) = Choose(_from);
+                var plan = Assemble(path, _now, _present, _from, _t, _groups.Sum(g => g.Made), _groups.Sum(g => g.Candidates.Count),
+                    _field.Arena.SightTests - _tests, _evaluated, round + 1);
+                var (hidden, judged) = round >= _t.PlannerPathRepairs || path.Count == 0 ? (null, 0) : Hidden(plan, _shown);
+                var w = Math.Max(1, priced * _t.PlannerPriceWork + judged * _t.PlannerSightWork);
+                if (hidden is not { } tick)
+                {
+                    // Put in place on the step that made it, so the start it's priced from is the one this step was given.
+                    Result = plan;
+                    _last = w;
+                    yield break;
+                }
+                yield return w;
+                PathRepairs++;
+                var i = -1;
+                for (var x = 0; x < plan.Transitions.Count; x++)
+                {
+                    if (plan.Transitions[x].Leave <= tick)
+                        i = x;
+                }
+                // Only the groups the change reaches are found again: a group's way on hangs only on the groups after it.
+                (Group G, Candidate C)? again = null;
+                if (i < 0)
+                    _bannedFromStart.Add(path[0].C);
+                else if (!plan.Transitions[i].Cut && tick < plan.Transitions[i].Arrive)
+                {
+                    if (i == 0)
+                        _bannedFromStart.Add(path[0].C);
+                    else
+                        (_, again) = (_banned.Add((path[i - 1].C, path[i].C)), path[i - 1]);
+                }
+                else
+                    (path[i].C.Dead, again) = (true, path[i]);
+                if (again is { } seed)
+                {
+                    foreach (var pw in Repath(seed.G, seed.C))
+                        yield return pw;
+                }
+            }
         }
+
+        private ChainStart? _from;
+        private Func<CameraChainPlan, int, Shot?>? _shown;
+        private long _last;
+
+        /// <summary>Whether the search is done and only finishing is left (the start's transitions, the strikes judged on the chain).</summary>
+        public bool Searched { get; private set; }
+
+        /// <summary>The chain, once <see cref="Done"/>; null where there were no moments.</summary>
+        public CameraChainPlan? Result { get; private set; }
+
+        /// <summary>
+        /// Where the plan will be left from (the tick it's really left on) and, given <paramref name="shown"/>, where the mover following
+        /// it will be: what finishing prices the start from and judges the strikes by. Set before each <see cref="Pump"/> that may finish.
+        /// </summary>
+        public void Leaving(ChainStart? from, Func<CameraChainPlan, int, Shot?>? shown = null) => (_from, _shown) = (from, shown);
+
+        private List<List<Group>>? _byStart;
+        private readonly Dictionary<Group, int[]> _order = [];
 
         private readonly HashSet<(Candidate, Candidate)> _banned = new(ReferenceEqualityComparer2.Instance);
         private readonly HashSet<Candidate> _bannedFromStart = new(ReferenceEqualityComparer.Instance);
 
-        /// <summary>The path backward, from the last moment.</summary>
-        private IEnumerable<int> Path()
+        /// <summary>The path backward, from the groups beginning at moment <paramref name="from"/> to the first.</summary>
+        private IEnumerable<int> Path(int from)
         {
             var n = _moments.Count;
-            var byStart = Enumerable.Range(0, n).Select(j => _groups.Where(g => g.First == j).ToList()).ToList();
-            var order = new Dictionary<Group, int[]>();
-            for (var j = n - 1; j >= 0; j--)
+            var byStart = _byStart ??= Enumerable.Range(0, n).Select(j => _groups.Where(g => g.First == j).ToList()).ToList();
+            for (var j = from; j >= 0; j--)
             {
                 foreach (var g in byStart[j])
                 {
                     var cs = g.Candidates;
                     var sg = new float[cs.Count];
                     var ng = new (Group? G, int K)[cs.Count];
+                    (_suffix[g], _next[g]) = (sg, ng);
+                    var unjudged = Unjudged(g);
                     for (var k = 0; k < cs.Count; k++)
                     {
-                        var c = cs[k];
-                        if (c.Dead || !c.Judged && !Capped)
-                        {
-                            sg[k] = float.PositiveInfinity;
-                            continue;
-                        }
-                        var (v, via, looked, priced) = (float.PositiveInfinity, ((Group?)null, -1), 0, _evaluated);
-                        if (g.Last == n - 1)
-                            v = 0;
-                        else
-                        {
-                            var after = byStart[g.Last + 1];
-                            var (vq, vk) = (int.MaxValue, int.MaxValue);
-                            for (var qi = 0; qi < after.Count; qi++)
-                            {
-                                var q = after[qi];
-                                var sq = _suffix[q];
-                                foreach (var kq in order[q])
-                                {
-                                    var b = sq[kq];
-                                    if (b > v || float.IsPositiveInfinity(b))
-                                        break;
-                                    looked++;
-                                    var sum = b + Price(c, q.Candidates[kq]);
-                                    if (sum < v || sum == v && (qi < vq || qi == vq && kq < vk))
-                                        (v, via, vq, vk) = (sum, (q, kq), qi, kq);
-                                }
-                            }
-                        }
-                        sg[k] = v + c.Cost;
-                        ng[k] = via;
-                        var w = Math.Max(1, looked * _t.PlannerStepWork + (_evaluated - priced) * _t.PlannerPriceWork);
-                        _total += w;
-                        yield return w;
+                        var w = WayOn(g, k, unjudged);
+                        if (w > 0)
+                            yield return w;
                     }
-                    (_suffix[g], _next[g]) = (sg, ng);
-                    var o = Enumerable.Range(0, sg.Length).ToArray();
-                    Array.Sort(o, (x, y) => sg[x] != sg[y] ? sg[x].CompareTo(sg[y]) : x.CompareTo(y));
-                    order[g] = o;
+                    Sort(g);
                 }
             }
+        }
+
+        /// <summary>
+        /// The path found again after <paramref name="seed"/>'s way on was priced out (a transition banned, or it dead): a suffix only rises
+        /// as ways are taken away, so only the seed and the candidates whose way on ran through one that rose can change. Exactly what
+        /// <see cref="Path"/> from the seed's group finds, at a fraction of its work.
+        /// </summary>
+        private IEnumerable<int> Repath(Group seedGroup, Candidate seed)
+        {
+            var byStart = _byStart!;
+            var risen = new HashSet<Candidate>(ReferenceEqualityComparer.Instance) { seed };
+            for (var j = seedGroup.First; j >= 0; j--)
+            {
+                foreach (var g in byStart[j])
+                {
+                    var (cs, sg, ng) = (g.Candidates, _suffix[g], _next[g]);
+                    var unjudged = Unjudged(g);
+                    var any = false;
+                    for (var k = 0; k < cs.Count; k++)
+                    {
+                        if (!ReferenceEquals(cs[k], seed) && !(ng[k].G is { } q && ng[k].K >= 0 && risen.Contains(q.Candidates[ng[k].K])))
+                            continue;
+                        var was = sg[k];
+                        var w = WayOn(g, k, unjudged);
+                        if (sg[k] != was || ReferenceEquals(cs[k], seed))
+                            (_, any) = (risen.Add(cs[k]), true);
+                        yield return Math.Max(1, w);
+                    }
+                    if (any)
+                        Sort(g);
+                }
+            }
+        }
+
+        // Hurried, a group's candidates not yet judged with sight are taken only where it has none that were: unjudged, they may hide a
+        // strike, which finishing then prices out a round at a time (the bandits' hurried extension at 11478 took eight rounds over every
+        // candidate, 27 ticks at PlannerHurryMost).
+        private bool Unjudged(Group g) => Capped && !g.Candidates.Any(c => c.Judged && !c.Dead);
+
+        private void Sort(Group g)
+        {
+            var sg = _suffix[g];
+            var o = Enumerable.Range(0, sg.Length).ToArray();
+            Array.Sort(o, (x, y) => sg[x] != sg[y] ? sg[x].CompareTo(sg[y]) : x.CompareTo(y));
+            _order[g] = o;
+        }
+
+        /// <summary>The cheapest way on from <paramref name="g"/>'s <paramref name="k"/>th candidate to the last moment, into its suffix and
+        /// next; returns the work (0 for one not taken).</summary>
+        private int WayOn(Group g, int k, bool unjudged)
+        {
+            var n = _moments.Count;
+            var (c, sg, ng) = (g.Candidates[k], _suffix[g], _next[g]);
+            if (c.Dead || !c.Judged && !unjudged)
+            {
+                (sg[k], ng[k]) = (float.PositiveInfinity, (null, -1));
+                return 0;
+            }
+            var (v, via, looked, priced) = (float.PositiveInfinity, ((Group?)null, -1), 0, _evaluated);
+            if (g.Last == n - 1)
+                v = 0;
+            else
+            {
+                var after = _byStart![g.Last + 1];
+                var (vq, vk) = (int.MaxValue, int.MaxValue);
+                for (var qi = 0; qi < after.Count; qi++)
+                {
+                    var q = after[qi];
+                    var sq = _suffix[q];
+                    foreach (var kq in _order[q])
+                    {
+                        var b = sq[kq];
+                        if (b > v || float.IsPositiveInfinity(b))
+                            break;
+                        looked++;
+                        var sum = b + Price(c, q.Candidates[kq]);
+                        if (sum < v || sum == v && (qi < vq || qi == vq && kq < vk))
+                            (v, via, vq, vk) = (sum, (q, kq), qi, kq);
+                    }
+                }
+            }
+            (sg[k], ng[k]) = (v + c.Cost, via);
+            var w = Math.Max(1, looked * _t.PlannerStepWork + (_evaluated - priced) * _t.PlannerPriceWork);
+            _total += w;
+            return w;
         }
 
         /// <summary>
@@ -256,65 +383,32 @@ public static partial class CameraChain
         /// </summary>
         public CameraChainPlan? Finish(ChainStart? from, Func<CameraChainPlan, int, Shot?>? shown = null)
         {
+            Leaving(from, shown);
             while (!Done)
                 Pump(long.MaxValue);
-            if (_moments.Count == 0)
-                return null;
-            // Every strike judged from the pose the assembled chain has as it falls, a blend between two takes or a take reached late
-            // among them, or, given shown, from where the mover following the chain will really be then (its caps make a glide lag the
-            // blend): where one is unseen, what showed it is priced out (the transition blending then, or the take) and the path
-            // found again, up to PlannerPathRepairs times.
-            CameraChainPlan plan;
-            for (var round = 0; ; round++)
-            {
-                var path = Choose(from);
-                plan = Assemble(path, _now, _present, from, _t, _groups.Sum(g => g.Made), _groups.Sum(g => g.Candidates.Count),
-                    _field.Arena.SightTests - _tests, _evaluated, round + 1);
-                if (round >= _t.PlannerPathRepairs || path.Count == 0 || Hidden(plan, shown) is not { } tick)
-                    break;
-                PathRepairs++;
-                var i = -1;
-                for (var x = 0; x < plan.Transitions.Count; x++)
-                {
-                    if (plan.Transitions[x].Leave <= tick)
-                        i = x;
-                }
-                if (i < 0)
-                    _bannedFromStart.Add(path[0].C);
-                else if (!plan.Transitions[i].Cut && tick < plan.Transitions[i].Arrive)
-                {
-                    if (i == 0)
-                        _bannedFromStart.Add(path[0].C);
-                    else
-                        _banned.Add((path[i - 1].C, path[i].C));
-                }
-                else
-                    path[i].C.Dead = true;
-                foreach (var w in Path())
-                    Work += w;
-            }
-            return plan;
+            return Result;
         }
 
         /// <summary>The times a found path left a strike unseen and was found again.</summary>
         public int PathRepairs { get; private set; }
 
-        private int? Hidden(CameraChainPlan plan, Func<CameraChainPlan, int, Shot?>? shown)
+        private (int? Tick, int Judged) Hidden(CameraChainPlan plan, Func<CameraChainPlan, int, Shot?>? shown)
         {
+            var judged = 0;
             foreach (var s in _moments.SelectMany(m => m.Strikes).OrderBy(s => s.Tick))
             {
                 if ((s.TargetAt ?? _field.Place(s.Target, s.Tick)) is not { } at || (shown is null ? plan.At(s.Tick) : shown(plan, s.Tick)) is not { } pose)
                     continue;
-                Work += _t.PlannerSightWork;
+                judged++;
                 if (_field.Arena.Sees(pose, new ShotSubject(at, s.Target.Body.ScaledRadius), _field.BodiesAt(s.Tick)) is not null)
-                    return s.Tick;
+                    return (s.Tick, judged);
             }
-            return null;
+            return (null, judged);
         }
 
-        private List<(Group G, Candidate C)> Choose(ChainStart? from)
+        private (List<(Group G, Candidate C)> Path, int Priced) Choose(ChainStart? from)
         {
-            var (least, first) = (float.PositiveInfinity, ((Group?)null, -1));
+            var (least, first, priced) = (float.PositiveInfinity, ((Group?)null, -1), 0);
             foreach (var g in _groups.Where(g => g.First == 0))
             {
                 var sg = _suffix[g];
@@ -323,6 +417,7 @@ public static partial class CameraChain
                     if (float.IsPositiveInfinity(sg[k]) || _bannedFromStart.Contains(g.Candidates[k]))
                         continue;
                     _evaluated++;
+                    priced++;
                     var v = StartOf(g, g.Candidates[k], _now, _present, from, _t).Cost + sg[k];
                     if (v < least)
                         (least, first) = (v, (g, k));
@@ -334,7 +429,7 @@ public static partial class CameraChain
                 path.Add((g, g.Candidates[at.Item2]));
                 at = _next[g][at.Item2];
             }
-            return path;
+            return (path, priced);
         }
     }
 }
