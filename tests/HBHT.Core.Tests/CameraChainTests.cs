@@ -410,9 +410,10 @@ public sealed class CameraChainTests
         var thin = CameraChain.Plan([one, two, three], 0, Pose(At(1, 0), 0, 12, 9), CameraDice.For(3, 1), Field())!;
         var all = CameraChain.Plan([one, two, three], 0, Pose(At(1, 0), 0, 12, 9), CameraDice.For(3, 1), Field(), thin: false)!;
         Assert.True(thin.Kept < all.Kept);
-        // The same answer at TakeBystander 0; at its 2 the thinned chain is one bystander dearer (95.3 to 93.3), the bins keeping by
-        // yaw and pitch, not by who else is in frame.
-        Assert.InRange(thin.Cost - all.Cost, -0.05f, Tuning.TakeBystander + 0.05f);
+        // The thinned chain may be dearer by a turn against the take left (ChainAgainstFrom): since a turn of half a degree to 2°
+        // against a move costs rule 9's, the unthinned chain's last turn of 1.1° goes the way the takes move from a candidate the bins
+        // didn't keep, and the thinned one turns 6.8° against the take left (116.2 to 110.2). Before, one bystander dearer at most.
+        Assert.InRange(thin.Cost - all.Cost, -0.05f, Tuning.ChainAgainstFrom + 0.05f);
     }
 
     [Fact]

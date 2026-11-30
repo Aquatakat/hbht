@@ -475,7 +475,7 @@ public static partial class CameraChain
                 if (c.Judged)
                     continue;
                 c.Judged = true;
-                var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, field, sight: true);
+                var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, field, sight: true, c.Own);
                 if (!j.Allowed)
                 {
                     c.Dead = true;
