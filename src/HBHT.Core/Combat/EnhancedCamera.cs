@@ -1514,7 +1514,8 @@ public sealed class EnhancedCamera
         var found = TurnShotFound(current, originalShot);
         // Under the planner, the turn's opening shot is the opener's (docs/battle-camera-design.md, section 11): from the turn opening till
         // the character first moves or turns (_opening), B's own found shot is that pose, so the cut and the shot held standing are both it.
-        if (_opening is not null && Opener is { } opener && opener(current, _motion is { } shownBy ? Headed(shownBy) : found, _motion?.Current ?? found) is { } chosen)
+        // Not in the intro, whose push in is this camera's own: the opener chooses as the turn opens, from the intro's shot shown.
+        if (_opening is not null && _scene.State != CombatState.Intro && Opener is { } opener && opener(current, _motion is { } shownBy ? Headed(shownBy) : found, _motion?.Current ?? found) is { } chosen)
             found = chosen.Pose;
         _standHeld = false;
         // Standing still means a still camera: once the character has stood StandTicks, the shot as it was then is held while it holds

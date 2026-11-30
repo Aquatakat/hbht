@@ -1243,59 +1243,60 @@ public sealed record CameraTuning
     public int PlannerRunOnLook { get; init; } = 60;
 
     /// <summary>
-    /// The opening shot (docs/battle-camera-design.md, section 11; <see cref="CameraOpening"/>), under <see cref="Planner"/>: the evenly
-    /// spaced yaws round the character its candidates stand at, each at <see cref="PlannerOpenPitches"/>, besides the view last had.
+    /// The opening shot (docs/battle-camera-design.md, section 11, rule 17; <see cref="CameraOpening"/>), under <see cref="Planner"/>: the
+    /// eye's distance back from the character's centre, units, and its pitch, degrees. The follow camera's own pose, so taking it up as
+    /// the character first moves re-places nothing. The user's start, Nov 29.
     /// </summary>
-    public int PlannerOpenYaws { get; init; } = 24;
+    public float PlannerOpenDistance { get; init; } = 8;
+
+    /// <inheritdoc cref="PlannerOpenDistance"/>
+    public float PlannerOpenPitch { get; init; } = 12;
+
+    /// <summary>The opening shot looks within this many degrees either side of the bearing from the character to the nearest living enemy.</summary>
+    public float PlannerOpenBand { get; init; } = 30;
+
+    /// <summary>The yaws tried across <see cref="PlannerOpenBand"/>, edge to edge, besides the view last had's where it's inside.</summary>
+    public int PlannerOpenBandYaws { get; init; } = 7;
 
     /// <summary>
-    /// The opening shot's candidate pitches, degrees, and distances: the follow shot's own range, as it is a follow pose aimed at the
-    /// character (<see cref="ShoulderLeast"/> to <see cref="PreferredPitch"/> plus <see cref="TurnRise"/>; <see cref="MinDistance"/> to
-    /// <see cref="ShoulderDistance"/>).
+    /// The nearer distances, units, the opening shot comes in to at the same yaws, in order, where no pose in the band at
+    /// <see cref="PlannerOpenDistance"/> is allowed (the eye off the field or under the ground, the character hidden), as a spring arm would.
     /// </summary>
-    public float[] PlannerOpenPitches { get; init; } = [10, 14, 18];
+    public float[] PlannerOpenNearer { get; init; } = [6.5f, 5, 4, 3];
 
-    /// <inheritdoc cref="PlannerOpenPitches"/>
-    public float[] PlannerOpenDistances { get; init; } = [6, 9, 14];
+    /// <summary>The opening shot's cost where the nearest enemy is out of frame or behind a body (terrain costs nothing).</summary>
+    public float PlannerOpenNearestHidden { get; init; } = 4;
 
     /// <summary>
-    /// The opening keeps the pose shown rather than cutting where it's within this many units of aim and <see cref="PlannerOpenKeepTurn"/>
-    /// degrees of yaw of the pose chosen, and itself sees the character and frames the nearest enemy within <see cref="PlannerOpenFall"/>.
+    /// The opening shot's cost for each other enemy out of frame, times <see cref="PlannerOpenNear"/> / (<see cref="PlannerOpenNear"/> + its
+    /// distance from the character), so the nearer count more.
     /// </summary>
-    public float PlannerOpenKeepAim { get; init; } = 8;
+    public float PlannerOpenOthers { get; init; } = 1;
 
-    /// <inheritdoc cref="PlannerOpenKeepAim"/>
-    public float PlannerOpenKeepTurn { get; init; } = 30;
-
-    /// <summary>The distance from the character, units, at which an enemy's weight in the opening shot has fallen to nothing; the nearest's is 1.</summary>
-    public float PlannerOpenFall { get; init; } = 30;
-
-    /// <summary>The distance from the character, units, within which an enemy weighs a full 1 in the opening shot (the plan's pack radius);
-    /// past it the weight falls in a line to nothing at <see cref="PlannerOpenFall"/>.</summary>
+    /// <summary>The distance, units, at which another enemy out of the opening shot's frame costs half <see cref="PlannerOpenOthers"/>.</summary>
     public float PlannerOpenNear { get; init; } = 8;
 
-    /// <summary>The opening shot's cost a degree of yaw from the view the player last had, degrees of turn. 0.6 over 0.3 left fewer cuts of 60° or more over the five fights (16 to 19) with the nearest enemy held as often (2 unframed to 3).</summary>
-    public float PlannerOpenTurn { get; init; } = 0.6f;
+    /// <summary>The opening shot's cost a degree of yaw from the view the player last had: 30° costs 0.6, under one enemy out of frame.</summary>
+    public float PlannerOpenTurnCost { get; init; } = 0.02f;
 
     /// <summary>
-    /// <see cref="PlannerOpenTurn"/> for a turn opening straight from another party member's turn, with nothing watched between. Left at
-    /// <see cref="PlannerOpenTurn"/>'s: at 1.2 the five fights' straight openings cut 60° or more at 7 of 126 (8 at 0.6) with the nearest
-    /// held as often, but tape 190122's 2087 (note 2350) opens on no enemy at all; at 2.0, 1 cut that large and the nearest unframed at 7.
+    /// The opening keeps the pose shown rather than cutting only where it's that shot to within what the eye can't tell: yaw within this
+    /// many degrees, aim and distance within <see cref="PlannerOpenSameAim"/> and <see cref="PlannerOpenSameDistance"/> units, pitch within
+    /// <see cref="PlannerOpenSamePitch"/> degrees.
     /// </summary>
-    public float PlannerOpenTurnStraight { get; init; } = 0.6f;
+    public float PlannerOpenSameYaw { get; init; } = 10;
 
-    /// <summary><see cref="PlannerOpenFront"/> for a turn opening straight from another party member's turn. Not charging it (0) changed little:
-    /// at 1.2, 6 large cuts of 126 and the nearest unframed at 2; at 2.0 as without.</summary>
-    public float PlannerOpenFrontStraight { get; init; } = 30;
+    /// <inheritdoc cref="PlannerOpenSameYaw"/>
+    public float PlannerOpenSameAim { get; init; } = 1;
 
-    /// <summary>The opening shot's cost for looking from the other side of the line from the character to the nearest enemy than the view last had.</summary>
+    /// <inheritdoc cref="PlannerOpenSameYaw"/>
+    public float PlannerOpenSameDistance { get; init; } = 1;
+
+    /// <inheritdoc cref="PlannerOpenSameYaw"/>
+    public float PlannerOpenSamePitch { get; init; } = 4;
+
+    /// <summary>The aim's cost (<see cref="BattleAim"/>) for looking from the other side of the line from the character to the target than the view last had.</summary>
     public float PlannerOpenSide { get; init; } = 45;
-
-    /// <summary>
-    /// The opening shot's cost for looking at the character's face rather than from behind them, degrees of turn at straight in front,
-    /// falling as (1 + cos) / 2 to nothing straight behind: pushing the stick forward walks into the picture.
-    /// </summary>
-    public float PlannerOpenFront { get; init; } = 30;
 
     // The aim (docs/battle-camera-design.md, section 12, BattleAim): one pose a target, chosen as the menu opens and fixed till it closes.
 

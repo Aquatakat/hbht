@@ -807,16 +807,14 @@ public sealed class CameraDriver
         var at = CameraProfile.Now;
         var field = Field(battle, composer, t);
         var tick = composer.Timeline().Now;
-        // Straight from another party member's turn, with no sequence of watching between (which clears the opening).
-        var straight = _opening is not null;
-        var choice = CameraOpening.Choose(who, heading, last, tick, field, straight: straight);
-        // Kept: the pose shown, both as drawn now and where the mover comes to rest, is near enough the one chosen and serves, so the
-        // turn opens on it with no cut, and B holds it. Judging the rest alone kept a view drawn short of it that left the character out.
-        var keep = choice is not null && CameraOpening.Keeps(last, choice, who, tick, field) && CameraOpening.Keeps(now, choice, who, tick, field);
+        var choice = CameraOpening.Choose(who, last, tick, field);
+        // Kept only where the pose shown, both as drawn now and where the mover comes to rest, already is the one chosen to within what
+        // the eye can't tell; every other opening cuts, the battle's first turn and a turn straight from another's included.
+        var keep = choice is not null && CameraOpening.Keeps(last, choice, t) && CameraOpening.Keeps(now, choice, t);
         _opening = (who, choice, keep ? last : choice?.Pose, keep);
         Openings.Add((tick, who, choice, keep, CameraProfile.Ms(CameraProfile.Now - at)));
         Note(choice is { } c
-            ? FormattableString.Invariant($"{tick}: {who.Sheet.Name}'s turn opens{(keep ? " on the pose shown" : "")}, the pose chosen turned {Shot.Wrap(c.Pose.Yaw - last.Yaw) / Deg:F0}°, cost {c.Judgement.Cost:F0}, work {c.Work} ({c.Candidates} poses, {c.Judged} judged)")
+            ? FormattableString.Invariant($"{tick}: {who.Sheet.Name}'s turn opens{(keep ? " on the pose shown" : "")}, the pose chosen turned {Shot.Wrap(c.Pose.Yaw - last.Yaw) / Deg:F0}°, cost {c.Judgement.Cost:F1}{(c.Nearer ? FormattableString.Invariant($", brought in to {c.Pose.Distance:F1}") : "")}{(c.Unseen ? ", NO POSE IN THE BAND SEES THEM" : "")}, work {c.Work} ({c.Candidates} poses, {c.Judged} judged)")
             : FormattableString.Invariant($"{tick}: {who.Sheet.Name}'s turn opens, no opening shot sees them"));
         return _opening.Value.Pose is { } q ? (q, keep) : null;
     }

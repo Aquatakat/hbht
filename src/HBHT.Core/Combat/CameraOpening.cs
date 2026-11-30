@@ -3,159 +3,129 @@ using HBHT.Core.Cameras;
 
 namespace HBHT.Core.Combat;
 
-/// <summary>An opening shot chosen (<see cref="CameraOpening.Choose"/>): the pose, its judgement, and the work spent choosing it.</summary>
+/// <summary>An opening shot chosen (<see cref="CameraOpening.Choose"/>): the pose, its costs, and the work spent choosing it.</summary>
 /// <param name="Candidates">Poses made.</param>
 /// <param name="Judged">Poses judged with sight.</param>
 /// <param name="SightTests">Sight tests spent.</param>
 /// <param name="Work">The work counted as the driver counts it (<see cref="CameraTuning.PlannerCheapWork"/>, <see cref="CameraTuning.PlannerSightWork"/>).</param>
+/// <param name="Nearest">The nearest living enemy across the ground, whose bearing the look is held to; null with none.</param>
+/// <param name="Nearer">Brought nearer than <see cref="CameraTuning.PlannerOpenDistance"/>, as no pose in the band at it was allowed.</param>
+/// <param name="Unseen">No pose in the band saw the character even brought nearer: the band's middle at the set distance, unseen.</param>
 public sealed record CameraOpeningChoice(Shot Pose, CameraJudgement Judgement, int Candidates, int Judged, int SightTests, long Work,
-    Combatant? Nearest);
+    Combatant? Nearest, bool Nearer = false, bool Unseen = false);
 
 /// <summary>
-/// The opening shot of a party member's turn (docs/battle-camera-design.md, section 11), under <see cref="CameraTuning.Planner"/>:
-/// candidates round the character, judged by the one scorer (<see cref="CameraScorer.Judge"/>) with the character as the one target, so
-/// it must see them; each enemy a subject by its nearness (<see cref="CameraTuning.PlannerOpenFall"/>), a reserve like any other; and
-/// the opening's own terms: from behind the character more than in front (<see cref="Front"/>), and near the view the player last had
-/// (<see cref="Turned"/>, <see cref="Side"/>). A cut is free of the mover, so the whole circle is open.
+/// The opening shot of a party member's turn (docs/battle-camera-design.md, section 11, rule 17), under <see cref="CameraTuning.Planner"/>:
+/// one constructed shot, the follow camera's own pose, aimed at the character's centre from <see cref="CameraTuning.PlannerOpenDistance"/>
+/// back and <see cref="CameraTuning.PlannerOpenPitch"/> up, looking within <see cref="CameraTuning.PlannerOpenBand"/> of the nearest living
+/// enemy's bearing at any distance (no enemy: the yaw of the view last had). The yaw inside the band is the one free number: the pose must
+/// see the character; then the nearest enemy out of frame or behind a body (<see cref="NearestHidden"/>), the others out of frame by
+/// nearness (<see cref="OthersOut"/>), and the turn from the view last had (<see cref="Turned"/>) are small costs. Terrain between the eye
+/// and an enemy costs nothing. Where no yaw at the set distance is allowed, the same yaws nearer (<see cref="CameraTuning.PlannerOpenNearer"/>).
 /// </summary>
 public static class CameraOpening
 {
     private const float Deg = MathF.PI / 180;
 
-    // The opening's own terms, by name.
-    public const string Front = "front", Turned = "turned", Side = "side";
+    // The opening's terms, by name.
+    public const string NearestHidden = "nearest hidden", OthersOut = "others out", Turned = "turned";
 
     /// <summary>
-    /// The opening pose for <paramref name="who"/> facing <paramref name="heading"/> at drawn tick <paramref name="tick"/>, from the view
-    /// last had, <paramref name="last"/>; null where no candidate sees them.
+    /// The opening pose for <paramref name="who"/> at drawn tick <paramref name="tick"/>, from the view last had, <paramref name="last"/>;
+    /// null only where the character isn't on the field.
     /// </summary>
-    public static CameraOpeningChoice? Choose(Combatant who, Vector2 heading, Shot last, int tick, CameraField field, bool straight = false)
+    public static CameraOpeningChoice? Choose(Combatant who, Shot last, int tick, CameraField field)
     {
         var t = field.Arena.Tuning;
-        var tests = field.Arena.SightTests;
+        var arena = field.Arena;
+        var tests = arena.SightTests;
         var bodies = field.BodiesAt(tick);
         if (bodies.FirstOrDefault(b => b.Body == who) is not { Body: not null } me)
             return null;
 
-        // Each enemy on the field by its distance alone: 1 within PlannerOpenNear of the character, falling in a line to nothing at
-        // PlannerOpenFall. A far enemy, even the nearest, isn't a threat to turn the player's view for (tape 190122's 2087, note 7065).
+        // Every living enemy by its distance across the ground, a reserve like any other.
         var enemies = bodies.Where(b => b.Body.Hostile && !b.Body.Sheet.IsDead && !b.Body.Freed)
-            .Select(b => (b, Far: Flat(b.At - me.At))).Where(e => e.Far < t.PlannerOpenFall).OrderBy(e => e.Far).ToList();
-        var subjects = new List<CameraSubject> { new(who, me.At, 1) };
-        Combatant? nearest = null;
-        if (enemies.Count > 0)
-        {
-            nearest = enemies[0].b.Body;
-            foreach (var (b, far) in enemies)
-            {
-                var w = Math.Clamp((t.PlannerOpenFall - far) / MathF.Max(1e-3f, t.PlannerOpenFall - t.PlannerOpenNear), 0, 1);
-                if (w > 0)
-                    subjects.Add(new(b.Body, b.At, w));
-            }
-        }
-        var instant = new CameraInstant(tick, [new CameraBeat(who, null, 0)], subjects, bodies);
+            .Select(b => (b, Far: Flat(b.At - me.At))).OrderBy(e => e.Far).ToList();
+        var nearest = enemies.Count > 0 ? enemies[0].b : (CameraBody?)null;
+        var centre = nearest is { } n && Flat(n.At - me.At) > 1e-3f
+            ? Shot.YawOf(Vector2.Normalize(new Vector2(n.At.X - me.At.X, n.At.Z - me.At.Z)))
+            : last.Yaw;
 
-        // A follow pose: aimed at the character, at the follow shot's own pitches and distances, the yaw free. Enemies are held by where
-        // it looks and how far back it stands; the character is in the middle by construction.
-        var aim = me.At;
-        var yaws = new List<float> { last.Yaw };
-        for (var i = 0; i < t.PlannerOpenYaws; i++)
-            yaws.Add(i * MathF.Tau / t.PlannerOpenYaws);
-        var poses = new List<Shot>();
-        foreach (var yaw in yaws)
-        {
-            foreach (var p in t.PlannerOpenPitches)
-            {
-                foreach (var d in t.PlannerOpenDistances)
-                    poses.Add(new Shot(aim, yaw, p * Deg, d));
-            }
-        }
+        // The band's yaws, evenly from one edge to the other, and the view last had's where it's inside.
+        var band = t.PlannerOpenBand * Deg;
+        var yaws = new List<float>();
+        var count = Math.Max(1, t.PlannerOpenBandYaws);
+        for (var i = 0; i < count; i++)
+            yaws.Add(Shot.Wrap(centre + (count == 1 ? 0 : -band + 2 * band * i / (count - 1))));
+        if (MathF.Abs(Shot.Wrap(last.Yaw - centre)) <= band)
+            yaws.Add(last.Yaw);
 
-        // Cheap first, with the opening's own terms; then judged with sight cheapest first, till the cheap cost alone passes the best.
-        var side = nearest is null ? 0 : SideOf(me.At, enemies[0].b.At, last.Eye);
-        var cheap = new List<(Shot Pose, CameraJudgement J, float Cost)>();
-        foreach (var pose in poses)
+        var pitch = t.PlannerOpenPitch * Deg;
+        var candidates = 0;
+        var judged = 0;
+        var distances = new List<float> { t.PlannerOpenDistance };
+        distances.AddRange(t.PlannerOpenNearer.Where(d => d < t.PlannerOpenDistance));
+        foreach (var distance in distances)
         {
-            var j = CameraScorer.Judge(pose, instant, field.Arena, sight: false);
-            if (!j.Allowed)
-                continue;
-            var own = Own(pose, heading, last, side, me.At, nearest is null ? null : enemies[0].b.At, t, straight);
-            var judged = j with { Terms = [.. j.Terms, .. own] };
-            cheap.Add((pose, judged, judged.Cost));
+            (Shot Pose, List<CameraTerm> Terms, float Cost)? best = null;
+            foreach (var yaw in yaws)
+            {
+                candidates++;
+                var pose = new Shot(me.At, yaw, pitch, distance);
+                if (arena.EyeFault(pose.Eye) is not null)
+                    continue;
+                // The cheap terms first, the turn and the others out of frame, so a pose that can't win isn't sight-tested.
+                var terms = new List<CameraTerm>();
+                var turned = MathF.Abs(Shot.Wrap(yaw - last.Yaw)) / Deg * t.PlannerOpenTurnCost;
+                if (turned > 0)
+                    terms.Add(new(Turned, turned));
+                var others = 0f;
+                for (var i = 1; i < enemies.Count; i++)
+                {
+                    if (!arena.Framed(pose, enemies[i].b.Sphere))
+                        others += t.PlannerOpenOthers * t.PlannerOpenNear / (t.PlannerOpenNear + enemies[i].Far);
+                }
+                if (others > 0)
+                    terms.Add(new(OthersOut, others));
+                var cheap = turned + others;
+                if (best is { } bb && cheap >= bb.Cost)
+                    continue;
+                judged++;
+                if (arena.Sees(pose, me.Sphere, bodies) is not null)
+                    continue;
+                if (nearest is { } ne && arena.Sees(pose, ne.Sphere, bodies) is CameraRefusal.TargetOutOfFrame or CameraRefusal.TargetHiddenByBody)
+                    terms.Add(new(NearestHidden, t.PlannerOpenNearestHidden));
+                var cost = terms.Sum(x => x.Cost);
+                if (best is null || cost < best.Value.Cost)
+                    best = (pose, terms, cost);
+            }
+            if (best is { } won)
+                return Made(won.Pose, won.Terms, distance < t.PlannerOpenDistance, false);
         }
-        cheap.Sort((a, b) => a.Cost.CompareTo(b.Cost));
-        (Shot Pose, CameraJudgement J)? best = null;
-        var judgedCount = 0;
-        foreach (var (pose, cj, cost) in cheap)
+        // Nothing in the band sees them even brought nearer: the band's middle at the set distance all the same, pointing them at the enemy.
+        return Made(new Shot(me.At, centre, pitch, t.PlannerOpenDistance), [], false, true);
+
+        CameraOpeningChoice Made(Shot pose, List<CameraTerm> terms, bool nearer, bool unseen)
         {
-            if (best is { } bb && cost >= bb.J.Cost)
-                break;
-            judgedCount++;
-            var j = CameraScorer.Judge(pose, instant, field.Arena);
-            if (!j.Allowed)
-                continue;
-            var full = j with { Terms = [.. j.Terms, .. cj.Terms.Where(x => x.Name is Front or Turned or Side)] };
-            if (best is null || full.Cost < best.Value.J.Cost)
-                best = (pose, full);
+            var sight = arena.SightTests - tests;
+            var work = (long)candidates * t.PlannerCheapWork + (long)sight * t.PlannerSightWork;
+            return new CameraOpeningChoice(pose, new CameraJudgement(null, terms), candidates, judged, sight, work, nearest?.Body, nearer, unseen);
         }
-        var sight = field.Arena.SightTests - tests;
-        var work = (long)poses.Count * t.PlannerCheapWork + (long)sight * t.PlannerSightWork;
-        return best is { } won ? new CameraOpeningChoice(won.Pose, won.J, poses.Count, judgedCount, sight, work, nearest) : null;
     }
 
     /// <summary>
-    /// Whether the opening keeps <paramref name="shown"/> rather than cutting to <paramref name="chosen"/> (section 10, "Ending a
-    /// sequence"): within <see cref="CameraTuning.PlannerOpenKeepAim"/> and <see cref="CameraTuning.PlannerOpenKeepTurn"/> of it, seeing
-    /// the character, holding them inside <see cref="CameraTuning.TakeMiddle"/> of the middle, and framing the nearest enemy within
-    /// <see cref="CameraTuning.PlannerOpenFall"/>.
+    /// Whether the opening keeps <paramref name="shown"/> rather than cutting to <paramref name="chosen"/>: only where the picture already is
+    /// that shot to within what the eye can't tell (<see cref="CameraTuning.PlannerOpenSameYaw"/>, <see cref="CameraTuning.PlannerOpenSameAim"/>,
+    /// <see cref="CameraTuning.PlannerOpenSameDistance"/>, <see cref="CameraTuning.PlannerOpenSamePitch"/>).
     /// </summary>
-    public static bool Keeps(Shot shown, CameraOpeningChoice chosen, Combatant who, int tick, CameraField field)
+    public static bool Keeps(Shot shown, CameraOpeningChoice chosen, CameraTuning t)
     {
-        var t = field.Arena.Tuning;
-        if (Vector3.Distance(shown.Aim, chosen.Pose.Aim) > t.PlannerOpenKeepAim || MathF.Abs(Shot.Wrap(shown.Yaw - chosen.Pose.Yaw)) > t.PlannerOpenKeepTurn * Deg)
-            return false;
-        var bodies = field.BodiesAt(tick);
-        if (bodies.FirstOrDefault(b => b.Body == who) is not { Body: not null } me || field.Arena.Sees(shown, me.Sphere, bodies) is not null
-            || !field.Arena.Framed(shown, me.Sphere))
-            return false;
-        // Held about where a follow shot would hold them: inside the middle zone the scorer charges nothing for (TakeMiddle), not merely
-        // in frame (tape 190122's 2391 kept Abrecan at 0.99 off the middle).
-        var (x, y, _) = ShotFraming.OnScreen(shown, me.At, field.Arena.Lens);
-        if (MathF.Max(MathF.Abs(x), MathF.Abs(y)) > t.TakeMiddle)
-            return false;
-        return chosen.Nearest is not { } n || bodies.FirstOrDefault(b => b.Body == n) is not { Body: not null } e || field.Arena.Framed(shown, e.Sphere);
-    }
-
-    // The opening's own terms for a pose.
-    private static IEnumerable<CameraTerm> Own(Shot pose, Vector2 heading, Shot last, int side, Vector3 me, Vector3? nearest, CameraTuning t, bool straight)
-    {
-        // Straight from another party member's turn the player's picture of the field is the last view's compass direction, so the turn
-        // from it may weigh more there, and the face less (PlannerOpenTurnStraight, PlannerOpenFrontStraight).
-        var (turnW, frontW) = straight ? (t.PlannerOpenTurnStraight, t.PlannerOpenFrontStraight) : (t.PlannerOpenTurn, t.PlannerOpenFront);
-        if (heading.LengthSquared() > 1e-6f)
-        {
-            // The look along the heading is from behind: (1 + cos) / 2 of the angle between the look and the way they face, flipped.
-            var cos = Vector2.Dot(Vector2.Normalize(heading), pose.LookXZ);
-            var front = (1 - cos) / 2 * frontW;
-            if (front > 0)
-                yield return new(Front, front);
-        }
-        var turned = MathF.Abs(Shot.Wrap(pose.Yaw - last.Yaw)) / Deg * turnW;
-        if (turned > 0)
-            yield return new(Turned, turned);
-        if (nearest is { } n && side != 0 && SideOf(me, n, pose.Eye) == -side)
-            yield return new(Side, t.PlannerOpenSide);
-    }
-
-    // Which side of the line from a to b across the ground the eye is on: 1, -1, or 0 on it.
-    private static int SideOf(Vector3 a, Vector3 b, Vector3 eye)
-    {
-        var cross = (b.X - a.X) * (eye.Z - a.Z) - (b.Z - a.Z) * (eye.X - a.X);
-        return MathF.Abs(cross) < 1e-4f ? 0 : MathF.Sign(cross);
+        var c = chosen.Pose;
+        return MathF.Abs(Shot.Wrap(shown.Yaw - c.Yaw)) <= t.PlannerOpenSameYaw * Deg
+            && Vector3.Distance(shown.Aim, c.Aim) <= t.PlannerOpenSameAim
+            && MathF.Abs(shown.Distance - c.Distance) <= t.PlannerOpenSameDistance
+            && MathF.Abs(shown.Pitch - c.Pitch) <= t.PlannerOpenSamePitch * Deg;
     }
 
     private static float Flat(Vector3 v) => MathF.Sqrt(v.X * v.X + v.Z * v.Z);
-
-    private static float RadiusOf(Combatant c, IReadOnlyList<CameraBody> bodies) =>
-        bodies.FirstOrDefault(b => b.Body == c) is { Body: not null } b ? b.Radius : c.Body.ScaledRadius;
 }
