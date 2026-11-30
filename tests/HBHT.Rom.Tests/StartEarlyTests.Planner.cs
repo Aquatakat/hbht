@@ -485,7 +485,14 @@ public sealed partial class StartEarlyTests
             // 2769 and 4266 in the bandits, after the pan has come to rest). Sequences begun on a pan: wolves 8, bandits 21, wolves split 8,
             // bandits split 19, the pan ending after the first strike is due at 1, 4, 1 and 2. The pan's ticks are exempt from the watch's caps. Bandits split's four ticks past the budget are two extensions hurried late (5489 to 5492), within
             // PlannerHurryMost.
-            ["wolves"] = (1, 0, 0), ["bandits"] = (2, 0, 3), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 2), ["bandits split"] = (0, 4, 3),
+            // The graded sight test and the clutter by size (Nov 29's rules 3 and 18, section 8): cuts 1, 2, 0, 0, 0 to 2, 2, 0, 0, 0, the
+            // wolves' new one a repair at 3655 (the Wolf struck at 3685 under 4 of 7 points from the mover's pose after planning again; the
+            // old test passed its middle line), the chain's own cut at 2568 as before. Ticks past the budget 0, 0, 0, 0, 4 to 1, 7, 0, 0, 5:
+            // every one a hurried plan or repair (wolves hurried 0 to 2 with that repair, bandits 3 to 2 but later, bandits split 2 to 3),
+            // within PlannerHurryMost. Reversals 0, 3, 0, 2, 3 to 3, 6, 0, 3, 4, each the driver's travel into or arrival at a take; they
+            // come with the graded test, not the clutter (with TakeBystander 0 both ways: 1, 4, 0, 2, 4 under the old test, 2, 5, 0, 3, 6
+            // under the new), as other takes win when a body partly hidden is refused or paid for. Rule 9's arrival is a later slice.
+            ["wolves"] = (2, 1, 3), ["bandits"] = (2, 7, 6), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 3), ["bandits split"] = (0, 5, 4),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();
@@ -542,7 +549,10 @@ public sealed partial class StartEarlyTests
                 // follow camera, not traced further.
                 // The aim (slice 8): bandits split's unframed 2 to 0 and turned standing 3 to 2, wolves split's unframed 1 to 2 (Rheda at
                 // 4598 and 5826), watching ending elsewhere.
-                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 0), ["rats"] = (0, 0, 0, 0), ["wolves split"] = (0, 2, 0, 0), ["bandits split"] = (0, 0, 0, 2),
+                // The graded sight test (Nov 29's rule 3): wolves split's unframed 2 to 0 and turned standing 0 to 1, the openings' weights
+                // from where watching now ends, the opening's own subjects seen or not by the stricter test. Not traced further: the opening
+                // is being rebuilt to rule 17's one shot.
+                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 0), ["rats"] = (0, 0, 0, 0), ["wolves split"] = (0, 0, 0, 1), ["bandits split"] = (0, 0, 0, 2),
             };
             if (opened.TryGetValue(name, out var oe))
             {
