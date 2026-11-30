@@ -180,6 +180,13 @@ internal static partial class PlanReport
                     ["kind"] = r.Kind.ToString(),
                 });
                 _strikeLines.Add($"    strike {T(tl.Now, offset)} {source} → {Name(r.Target)}: present {Pic(present, at)} {Seen(pSeen)}{(present is { } pv ? $" shows {field.Arena.Showing(pv, subject, bodies).Shows * 7:F0}/7, bystanders {Clutter(pv, bodies, r):F1}°" : "")}; chain {Pic(chain, at)} {Seen(cSeen)}");
+                if (cSeen is not null && chain is { } cp2 && _judgedAs.TryGetValue(r.Beat, out var ja))
+                {
+                    var asPlanned = ja.At is { } pat ? field.Arena.Sees(cp2, new ShotSubject(pat, r.Target.Body.ScaledRadius), ja.Bodies) : null;
+                    var moved = string.Join(", ", ja.Bodies.Select(b => (b, now: bodies.FirstOrDefault(x => x.Body == b.Body))).Where(p => p.now.Body is not null && System.Numerics.Vector3.Distance(p.b.At, p.now.At) > 0.05f)
+                        .Select(p => string.Create(CultureInfo.InvariantCulture, $"{Name(p.b.Body)} {System.Numerics.Vector3.Distance(p.b.At, p.now.At):F2}")));
+                    _strikeLines.Add(string.Create(CultureInfo.InvariantCulture, $"    as planned at {T(ja.Now, offset)} ({ja.Passes} passes): target {(ja.At is { } qa ? System.Numerics.Vector3.Distance(qa, at) : -1):F2} from where it is, {(asPlanned is null ? "seen" : $"unseen ({asPlanned})")} with the bodies as planned; bodies moved since: {moved}"));
+                }
                 if (cSeen is { } why)
                     _corners.Add($"{segment} {T(tl.Now, offset)}: the chain's pose {Brief(chain)} doesn't see {Name(r.Target)} ({why}) at {source}'s strike");
             }
@@ -187,6 +194,8 @@ internal static partial class PlanReport
 
         // The present poses and the bodies of the last ChainLead ticks, for the attacker through its wind-up.
         private readonly Queue<(int Tick, Shot? Present, Shot? Chain, IReadOnlyList<CameraBody> Bodies)> _recent = new();
+
+        private readonly Dictionary<Beat, (System.Numerics.Vector3? At, IReadOnlyList<CameraBody> Bodies, int Passes, int Now)> _judgedAs = [];
 
         /// <summary>
         /// A strike as the present camera showed it, for the survey: the eye's distance from the struck, how much of it showed, the
@@ -301,6 +310,9 @@ internal static partial class PlanReport
             if (plan is null)
                 return null;
             _plans++;
+            // As the plan judged each strike: its target and the bodies where the composer had them then.
+            foreach (var s in moments.SelectMany(m => m.Strikes))
+                _judgedAs[s.Beat] = (s.TargetAt ?? field.Place(s.Target, s.Tick), field.BodiesAt(s.Tick), plan.Passes, plan.Now);
             _chainSight.Add(plan.SightTests);
             _chainEvaluated.Add(plan.TransitionsEvaluated);
             _chainPasses.Add(plan.Passes);

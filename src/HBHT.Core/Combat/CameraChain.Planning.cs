@@ -163,12 +163,23 @@ public static partial class CameraChain
             // and every strike judged from the chain assembled; where one is unseen, what showed it is priced out and the path found
             // again behind it, a candidate a step like the search, so finishing keeps to the budget too.
             _phase = 3;
-            for (var round = 0; ; round++)
+            // A strike unseen on the way from the start bans only that first take's start, which needs no path found again, so those
+            // don't use up PlannerPathRepairs: every first take may be tried (tape 181521's 3386, Abrecan on Goblin Scout 4, hidden on
+            // every one of the nine first takes eight rounds allowed, all glides from a start that hid it).
+            var starts = _groups.Where(g => g.First == 0).Sum(g => g.Candidates.Count);
+            List<(Group G, Candidate C)>? seen = null;
+            for (var (round, passes) = (0, 1); ; passes++)
             {
                 var (path, priced) = Choose(_from);
+                // Every way priced out: the last path found stands, its strike unseen, for the driver's repair to take (bandits split's
+                // 5417, which tried every first take and none saw the Human Bandit struck at 5430).
+                var spent = path.Count == 0 && seen is not null;
+                if (spent)
+                    path = seen!;
+                seen = path;
                 var plan = Assemble(path, _now, _present, _from, _t, _groups.Sum(g => g.Made), _groups.Sum(g => g.Candidates.Count),
-                    _field.Arena.SightTests - _tests, _evaluated, round + 1);
-                var (hidden, judged) = round >= _t.PlannerPathRepairs || path.Count == 0 ? (null, 0) : Hidden(plan, _shown);
+                    _field.Arena.SightTests - _tests, _evaluated, passes);
+                var (hidden, judged) = spent || round >= _t.PlannerPathRepairs || passes > _t.PlannerPathRepairs + starts || path.Count == 0 ? (null, 0) : Hidden(plan, _shown);
                 var w = Math.Max(1, priced * _t.PlannerPriceWork + judged * _t.PlannerSightWork);
                 if (hidden is not { } tick)
                 {
@@ -200,6 +211,7 @@ public static partial class CameraChain
                     (path[i].C.Dead, again) = (true, path[i]);
                 if (again is { } seed)
                 {
+                    round++;
                     foreach (var pw in Repath(seed.G, seed.C))
                         yield return pw;
                 }
@@ -207,6 +219,7 @@ public static partial class CameraChain
         }
 
         private ChainStart? _from;
+        private readonly Dictionary<(Candidate, int, TakeMove?), float> _starts = [];
         private Func<CameraChainPlan, int, Shot?>? _shown;
         private long _last;
 
@@ -416,9 +429,14 @@ public static partial class CameraChain
                 {
                     if (float.IsPositiveInfinity(sg[k]) || _bannedFromStart.Contains(g.Candidates[k]))
                         continue;
-                    _evaluated++;
-                    priced++;
-                    var v = StartOf(g, g.Candidates[k], _now, _present, from, _t).Cost + sg[k];
+                    var key = (g.Candidates[k], from?.Tick ?? _now, from?.Move);
+                    if (!_starts.TryGetValue(key, out var start))
+                    {
+                        _evaluated++;
+                        priced++;
+                        _starts[key] = start = StartOf(g, g.Candidates[k], _now, _present, from, _t).Cost;
+                    }
+                    var v = start + sg[k];
                     if (v < least)
                         (least, first) = (v, (g, k));
                 }
