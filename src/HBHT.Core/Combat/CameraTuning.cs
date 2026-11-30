@@ -1264,6 +1264,16 @@ public sealed record CameraTuning
     /// </summary>
     public float[] PlannerOpenNearer { get; init; } = [6.5f, 5, 4, 3];
 
+    /// <summary>
+    /// Seeing the character outranks the band: a pose past <see cref="PlannerOpenBand"/>'s edge costs this a degree past it, and one
+    /// nearer than <see cref="PlannerOpenDistance"/> <see cref="PlannerOpenNearerCost"/> a unit, so the view turns 20° past the band
+    /// before it comes 1.5 units nearer.
+    /// </summary>
+    public float PlannerOpenOutside { get; init; } = 1;
+
+    /// <inheritdoc cref="PlannerOpenOutside"/>
+    public float PlannerOpenNearerCost { get; init; } = 20;
+
     /// <summary>The opening shot's cost where the nearest enemy is out of frame or behind a body (terrain costs nothing).</summary>
     public float PlannerOpenNearestHidden { get; init; } = 4;
 

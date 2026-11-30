@@ -41,7 +41,7 @@ public sealed partial class StartEarlyTests
             $"openings {Opened.Count} ({Opened.Count(o => o.Chained)} straight from another's turn), cut {Opened.Count(o => o.Cut)}: turned <30° {Opened.Count(o => o.Cut && o.Turn < 30)}, 30–60° {Opened.Count(o => o.Cut && o.Turn is >= 30 and < 60)}, 60–90° {Opened.Count(o => o.Cut && o.Turn is >= 60 and < 90)}, ≥90° {Opened.Count(o => o.Cut && o.Turn >= 90)}; "
             + $"character unseen {Opened.Count(o => !o.Seen)}; nearest within reach {Opened.Count(o => o.NearestWithin)}, unframed {Opened.Count(o => o.NearestWithin && !o.NearestFramed)} (within 15 {Opened.Count(o => o.NearestNear)}, unframed {Opened.Count(o => o.NearestNear && !o.NearestFramed)}), a farther one framed in its place {Opened.Count(o => o.FartherOnly)}; "
             + $"a second on, standing: turned ≥10° {Opened.Count(o => o.After >= 10 && o.Moved < 0.1f)} of {Opened.Count(o => o.After is not null && o.Moved < 0.1f)}, median {Median(Opened.Where(o => o.After is not null && o.Moved < 0.1f).Select(o => o.After!.Value))}°; the second after first moving: median {Median(Opened.Where(o => o.AfterMove is not null).Select(o => o.AfterMove!.Value))}°, ≥30° {Opened.Count(o => o.AfterMove >= 30)} of {Opened.Count(o => o.AfterMove is not null)}, most {Opened.Select(o => o.AfterMove ?? 0).DefaultIfEmpty().Max():F0}°; "
-            + $"off nearest >30° {Opened.Count(o => o.OffNearest > 30.5f)}, >90° {Opened.Count(o => o.OffNearest > 90)}; eye median {Median(Opened.Select(o => o.Eye)):F0}, least {Opened.Select(o => o.Eye).DefaultIfEmpty().Min():F1}, most {Opened.Select(o => o.Eye).DefaultIfEmpty().Max():F1}; pitch {Opened.Select(o => o.Pitch).DefaultIfEmpty().Min():F0}° to {Opened.Select(o => o.Pitch).DefaultIfEmpty().Max():F0}°; cut under 20° {Opened.Count(o => o.Cut && o.Turn < 20)}");
+            + $"off nearest >30° {Opened.Count(o => o.OffNearest > 30.5f)}, >90° {Opened.Count(o => o.OffNearest > 90)}; eye median {Median(Opened.Select(o => o.Eye)):F0}, least {Opened.Select(o => o.Eye).DefaultIfEmpty().Min():F1}, most {Opened.Select(o => o.Eye).DefaultIfEmpty().Max():F1}; pitch {Opened.Select(o => o.Pitch).DefaultIfEmpty().Min():F0}° to {Opened.Select(o => o.Pitch).DefaultIfEmpty().Max():F0}°; cuts barely changing the picture (under 20°, the aim under 3, the distance changing under 3) {Opened.Count(o => o.Cut && o.Turn < 20 && o.AimMoved < 3 && MathF.Abs(o.DistanceWas - o.Eye) < 3)}");
 
         private static float Median(IEnumerable<float> xs) => xs.Order().ToList() is { Count: > 0 } l ? MathF.Round(l[l.Count / 2]) : 0;
     }
@@ -54,7 +54,7 @@ public sealed partial class StartEarlyTests
         public int Tick, Framed;
         public string Who = "";
         public bool Cut, Chained, Seen, NearestWithin, NearestNear, NearestFramed, FartherOnly;
-        public float Turn, OffMiddle, Yaw, Moved, Eye, Pitch;
+        public float Turn, OffMiddle, Yaw, Moved, Eye, Pitch, AimMoved, DistanceWas;
         public float? OffNearest;
         public float? After, MoveYaw, AfterMove;
         public int? MovedAt;
@@ -167,7 +167,7 @@ public sealed partial class StartEarlyTests
                     var bodies = of.BodiesAt(d);
                     var drawnNow = Shot.Of(f.Camera.Position, f.Camera.Aim, shot.Yaw);
                     var turned = MathF.Abs(Shot.Wrap(shot.Yaw - b0.Yaw)) * 180 / MathF.PI;
-                    var o = new OpeningMeasure { Tick = d, Who = opener.Sheet.Name, Cut = cut, Chained = wasLive, Turn = turned };
+                    var o = new OpeningMeasure { Tick = d, Who = opener.Sheet.Name, Cut = cut, Chained = wasLive, Turn = turned, AimMoved = Vector3.Distance(shot.Aim, b0.Aim), DistanceWas = b0.Distance };
                     if (bodies.FirstOrDefault(x => x.Body == opener) is { Body: not null } me)
                     {
                         o.Seen = arena.Sees(drawnNow, me.Sphere, bodies) is null;
@@ -499,7 +499,15 @@ public sealed partial class StartEarlyTests
             // 2769 and 4266 in the bandits, after the pan has come to rest). Sequences begun on a pan: wolves 8, bandits 21, wolves split 8,
             // bandits split 19, the pan ending after the first strike is due at 1, 4, 1 and 2. The pan's ticks are exempt from the watch's caps. Bandits split's four ticks past the budget are two extensions hurried late (5489 to 5492), within
             // PlannerHurryMost.
-            ["wolves"] = (1, 0, 0), ["bandits"] = (2, 0, 3), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 2), ["bandits split"] = (0, 4, 3),
+            // The opening shot to rule 17 (8 back, 12° up, within 30° of the nearest enemy, always cut): every sequence after a turn
+            // begins from another pose at the commit, so: cuts bandits 2 to 1 (6202 gone, the struck no longer behind a body from the
+            // commit's pose); wolves split 0 to 1 (5222, a repair: the Wolf struck at 5252 hidden by a body after planning again) and
+            // bandits split 0 to 1 (5404, a repair: a Human Bandit struck at 5430 hidden by a body from the chain's own pose), both
+            // body-hidden calls a stricter sight test would touch. Reversals wolves 0 to 2 (2659 into an OrbitLeft, 3965 into a PushInLeft
+            // against the move), bandits 3 to 2 (2769 and 13604 left), wolves split 2 to 1 (3128 left), bandits split 3 to 2 (4352 and
+            // 5158 left): the takes travelled into from the new commit pose. Ticks over the budget: bandits 0 to 1 and bandits split 4 to
+            // 0 (the hurried extensions at 5489 to 5492 gone), the plans begun from that pose. All the pose at the commit's.
+            ["wolves"] = (1, 0, 2), ["bandits"] = (1, 1, 2), ["rats"] = (0, 0, 0), ["wolves split"] = (1, 0, 1), ["bandits split"] = (1, 0, 2),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();
@@ -556,7 +564,9 @@ public sealed partial class StartEarlyTests
                 // follow camera, not traced further.
                 // The aim (slice 8): bandits split's unframed 2 to 0 and turned standing 3 to 2, wolves split's unframed 1 to 2 (Rheda at
                 // 4598 and 5826), watching ending elsewhere.
-                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 0), ["rats"] = (0, 0, 0, 0), ["wolves split"] = (0, 2, 0, 0), ["bandits split"] = (0, 0, 0, 2),
+                // Rule 17's opening: wolves split's unframed 2 to 0 (the look within 30° of the nearest wolf), bandits split's turned
+                // standing 2 to 0 (the opener's pose held standing without the director's reframe).
+                ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 0), ["rats"] = (0, 0, 0, 0), ["wolves split"] = (0, 0, 0, 0), ["bandits split"] = (0, 0, 0, 0),
             };
             if (opened.TryGetValue(name, out var oe))
             {

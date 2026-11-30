@@ -71,7 +71,7 @@ internal static partial class PlanReport
                 _firstPending = false;
                 _chainPending = false;
                 if (drawing.Director.Driver.Openings is { Count: > 0 } chosen && chosen[^1].Who == who && chosen[^1].Choice is { } ch)
-                    (o.Nearer, o.Unseen, o.Why) = (ch.Nearer, ch.Unseen, ch.Why);
+                    (o.Nearer, o.Unseen, o.Why) = (ch.Nearer || ch.Outside, ch.Unseen, ch.Why);
                 if (bodies.FirstOrDefault(x => x.Body == who) is { Body: not null } me)
                 {
                     var arena = field.Arena;
@@ -156,7 +156,7 @@ internal static partial class PlanReport
 
         private static string Line(Opening o) => string.Create(CultureInfo.InvariantCulture,
             $"opened {o.Session} (drawn {o.Tick}) {o.Who}{(o.First ? " first turn" : o.Chained ? " from another's turn" : "")}: {(o.Cut ? "cut" : "kept")} {o.Turn:F0}° (aim {o.AimMoved:F1}, from {o.DistanceWas:F1} at {o.PitchWas:F0}°), "
-            + $"off nearest {(o.OffNearest is { } a ? a.ToString("F0", CultureInfo.InvariantCulture) + "°" : "-")} ({o.NearestFar:F1} off{(o.NearestFramed ? ", framed" : "")}), eye {o.Eye:F1} at {o.Pitch:F0}°{(o.Nearer ? $" BROUGHT NEARER ({o.Why})" : "")}{(o.Unseen ? " NO POSE SEES THEM" : "")}, "
+            + $"off nearest {(o.OffNearest is { } a ? a.ToString("F0", CultureInfo.InvariantCulture) + "°" : "-")} ({o.NearestFar:F1} off{(o.NearestFramed ? ", framed" : "")}), eye {o.Eye:F1} at {o.Pitch:F0}°{(o.Nearer ? $" FELL BACK to {o.OffNearest:F0} off, {o.Eye:F1} ({o.Why})" : "")}{(o.Unseen ? " NO POSE SEES THEM" : "")}, "
             + $"{(o.Seen ? "seen" : "UNSEEN")} {o.OffMiddle:F2} off middle, enemies framed {o.Framed} of {o.Enemies}");
 
         private static string MoveText(Opening o) => o.MovedAt is { } m
@@ -175,7 +175,7 @@ internal static partial class PlanReport
             var offs = _openings.Where(o => o.OffNearest is not null).Select(o => o.OffNearest!.Value).ToList();
             var eyes = _openings.Select(o => o.Eye).Order().ToList();
             sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                $"openings {_openings.Count} ({_openings.Count(o => o.First)} first turns, {_openings.Count(o => o.Chained)} straight from another's turn), cut {cut.Count} (under 20° {cut.Count(o => o.Turn < 20)}, of them with the aim within 1 and the distance within 2 {cut.Count(o => o.Turn < 20 && o.AimMoved < 1 && MathF.Abs(o.DistanceWas - o.Eye) < 2)}), kept {_openings.Count - cut.Count}; "
+                $"openings {_openings.Count} ({_openings.Count(o => o.First)} first turns, {_openings.Count(o => o.Chained)} straight from another's turn), cut {cut.Count} (under 20° {cut.Count(o => o.Turn < 20)}, barely changing the picture, the aim under 3 and the distance changing under 3: {cut.Count(o => o.Turn < 20 && o.AimMoved < 3 && MathF.Abs(o.DistanceWas - o.Eye) < 3)}), kept {_openings.Count - cut.Count}; "
                 + $"off nearest >30° {offs.Count(x => x > 30.5f)}, >90° {offs.Count(x => x > 90)}, most {(offs.Count == 0 ? 0 : offs.Max()):F0}°; "
                 + $"eye median {eyes[eyes.Count / 2]:F1}, 90th {eyes[Math.Min(eyes.Count - 1, eyes.Count * 9 / 10)]:F1}, least {eyes[0]:F1}, most {eyes[^1]:F1}; brought nearer {_openings.Count(o => o.Nearer)}, none seeing {_openings.Count(o => o.Unseen)}; "
                 + $"pitch least {_openings.Min(o => o.Pitch):F0}°, most {_openings.Max(o => o.Pitch):F0}°; "

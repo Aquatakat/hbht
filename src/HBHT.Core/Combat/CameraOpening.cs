@@ -13,7 +13,7 @@ namespace HBHT.Core.Combat;
 /// <param name="Why">Where brought nearer or unseen, what refused the poses at the set distance, by refusal.</param>
 /// <param name="Unseen">No pose in the band saw the character even brought nearer: the band's middle at the set distance, unseen.</param>
 public sealed record CameraOpeningChoice(Shot Pose, CameraJudgement Judgement, int Candidates, int Judged, int SightTests, long Work,
-    Combatant? Nearest, bool Nearer = false, bool Unseen = false, string? Why = null);
+    Combatant? Nearest, bool Nearer = false, bool Unseen = false, string? Why = null, bool Outside = false);
 
 /// <summary>
 /// The opening shot of a party member's turn (docs/battle-camera-design.md, section 11, rule 17), under <see cref="CameraTuning.Planner"/>:
@@ -22,14 +22,16 @@ public sealed record CameraOpeningChoice(Shot Pose, CameraJudgement Judgement, i
 /// enemy's bearing at any distance (no enemy: the yaw of the view last had). The yaw inside the band is the one free number: the pose must
 /// see the character; then the nearest enemy out of frame or behind a body (<see cref="NearestHidden"/>), the others out of frame by
 /// nearness (<see cref="OthersOut"/>), and the turn from the view last had (<see cref="Turned"/>) are small costs. Terrain between the eye
-/// and an enemy costs nothing. Where no yaw at the set distance is allowed, the same yaws nearer (<see cref="CameraTuning.PlannerOpenNearer"/>).
+/// and an enemy costs nothing. Seeing the character outranks the band: yaws all the way round and the nearer distances
+/// (<see cref="CameraTuning.PlannerOpenNearer"/>) are candidates too, at <see cref="CameraTuning.PlannerOpenOutside"/> a degree past
+/// the band and <see cref="CameraTuning.PlannerOpenNearerCost"/> a unit nearer.
 /// </summary>
 public static class CameraOpening
 {
     private const float Deg = MathF.PI / 180;
 
     // The opening's terms, by name.
-    public const string NearestHidden = "nearest hidden", OthersOut = "others out", Turned = "turned";
+    public const string NearestHidden = "nearest hidden", OthersOut = "others out", Turned = "turned", Outside = "outside", Nearer = "nearer";
 
     /// <summary>
     /// The opening pose for <paramref name="who"/> at drawn tick <paramref name="tick"/>, from the view last had, <paramref name="last"/>;
@@ -52,26 +54,35 @@ public static class CameraOpening
             ? Shot.YawOf(Vector2.Normalize(new Vector2(n.At.X - me.At.X, n.At.Z - me.At.Z)))
             : last.Yaw;
 
-        // The band's yaws, evenly from one edge to the other, and the view last had's where it's inside.
+        // The yaws all the way round in the band's step, from its middle: those inside it free, those past its edge costing
+        // PlannerOpenOutside a degree past it; and the view last had's where it's inside.
         var band = t.PlannerOpenBand * Deg;
-        var yaws = new List<float>();
-        var count = Math.Max(1, t.PlannerOpenBandYaws);
-        for (var i = 0; i < count; i++)
-            yaws.Add(Shot.Wrap(centre + (count == 1 ? 0 : -band + 2 * band * i / (count - 1))));
+        var count = Math.Max(2, t.PlannerOpenBandYaws);
+        var step = 2 * band / (count - 1);
+        var yaws = new List<(float Yaw, float Past)>();
+        for (var k = 0; k * step < MathF.PI + 1e-4f; k++)
+        {
+            var off = k * step;
+            var past = MathF.Max(0, off - band - 1e-4f) / Deg;
+            yaws.Add((Shot.Wrap(centre + off), past));
+            if (k > 0 && off < MathF.PI - 1e-4f)
+                yaws.Add((Shot.Wrap(centre - off), past));
+        }
         if (MathF.Abs(Shot.Wrap(last.Yaw - centre)) <= band)
-            yaws.Add(last.Yaw);
+            yaws.Add((last.Yaw, 0));
 
+        // Every pose, at the set distance and nearer: coming nearer costs PlannerOpenNearerCost a unit. Cheap terms first; sight
+        // tested cheapest first, till the cheap cost alone passes the best seen.
         var pitch = t.PlannerOpenPitch * Deg;
-        var candidates = 0;
         var judged = 0;
         var distances = new List<float> { t.PlannerOpenDistance };
         distances.AddRange(t.PlannerOpenNearer.Where(d => d < t.PlannerOpenDistance));
-        // What refused the poses at each distance, for the log where it's brought nearer or none sees them.
         var refused = new Dictionary<(CameraRefusal, float), int>();
+        var cheap = new List<(Shot Pose, List<CameraTerm> Terms, float Cost, bool Outside)>();
+        var candidates = 0;
         foreach (var distance in distances)
         {
-            (Shot Pose, List<CameraTerm> Terms, float Cost)? best = null;
-            foreach (var yaw in yaws)
+            foreach (var (yaw, past) in yaws)
             {
                 candidates++;
                 var pose = new Shot(me.At, yaw, pitch, distance);
@@ -80,7 +91,6 @@ public static class CameraOpening
                     Refuse(fault, distance);
                     continue;
                 }
-                // The cheap terms first, the turn and the others out of frame, so a pose that can't win isn't sight-tested.
                 var terms = new List<CameraTerm>();
                 var turned = MathF.Abs(Shot.Wrap(yaw - last.Yaw)) / Deg * t.PlannerOpenTurnCost;
                 if (turned > 0)
@@ -93,38 +103,48 @@ public static class CameraOpening
                 }
                 if (others > 0)
                     terms.Add(new(OthersOut, others));
-                var cheap = turned + others;
-                if (best is { } bb && cheap >= bb.Cost)
-                    continue;
-                judged++;
-                if (arena.Sees(pose, me.Sphere, bodies) is { } hidden)
-                {
-                    Refuse(hidden, distance);
-                    continue;
-                }
-                if (nearest is { } ne && arena.Sees(pose, ne.Sphere, bodies) is CameraRefusal.TargetOutOfFrame or CameraRefusal.TargetHiddenByBody)
-                    terms.Add(new(NearestHidden, t.PlannerOpenNearestHidden));
-                var cost = terms.Sum(x => x.Cost);
-                if (best is null || cost < best.Value.Cost)
-                    best = (pose, terms, cost);
+                if (past > 0)
+                    terms.Add(new(Outside, past * t.PlannerOpenOutside));
+                if (distance < t.PlannerOpenDistance)
+                    terms.Add(new(Nearer, (t.PlannerOpenDistance - distance) * t.PlannerOpenNearerCost));
+                cheap.Add((pose, terms, terms.Sum(x => x.Cost), past > 0));
             }
-            if (best is { } won)
-                return Made(won.Pose, won.Terms, distance < t.PlannerOpenDistance, false);
         }
-        // Nothing in the band sees them even brought nearer: the band's middle at the set distance all the same, pointing them at the enemy.
-        return Made(new Shot(me.At, centre, pitch, t.PlannerOpenDistance), [], false, true);
+        cheap.Sort((a, b) => a.Cost.CompareTo(b.Cost));
+        (Shot Pose, List<CameraTerm> Terms, float Cost, bool Outside)? best = null;
+        foreach (var c in cheap)
+        {
+            if (best is { } bb && c.Cost >= bb.Cost)
+                break;
+            judged++;
+            if (arena.Sees(c.Pose, me.Sphere, bodies) is { } hidden)
+            {
+                Refuse(hidden, c.Pose.Distance);
+                continue;
+            }
+            var terms = c.Terms;
+            if (nearest is { } ne && arena.Sees(c.Pose, ne.Sphere, bodies) is CameraRefusal.TargetOutOfFrame or CameraRefusal.TargetHiddenByBody)
+                terms = [.. terms, new(NearestHidden, t.PlannerOpenNearestHidden)];
+            var cost = terms.Sum(x => x.Cost);
+            if (best is null || cost < best.Value.Cost)
+                best = (c.Pose, terms, cost, c.Outside);
+        }
+        if (best is { } won)
+            return Made(won.Pose, won.Terms, won.Pose.Distance < t.PlannerOpenDistance, won.Outside, false);
+        // No pose at any yaw down to the nearest distance sees them: the band's middle at the set distance, unseen, and logged.
+        return Made(new Shot(me.At, centre, pitch, t.PlannerOpenDistance), [], false, false, true);
 
         void Refuse(CameraRefusal r, float distance)
         {
             refused[(r, distance)] = refused.GetValueOrDefault((r, distance)) + 1;
         }
 
-        CameraOpeningChoice Made(Shot pose, List<CameraTerm> terms, bool nearer, bool unseen)
+        CameraOpeningChoice Made(Shot pose, List<CameraTerm> terms, bool nearer, bool outside, bool unseen)
         {
             var sight = arena.SightTests - tests;
             var work = (long)candidates * t.PlannerCheapWork + (long)sight * t.PlannerSightWork;
-            var why = nearer || unseen ? string.Join(", ", refused.Select(r => FormattableString.Invariant($"{r.Key.Item1} at {r.Key.Item2:F1} {r.Value}"))) : null;
-            return new CameraOpeningChoice(pose, new CameraJudgement(null, terms), candidates, judged, sight, work, nearest?.Body, nearer, unseen, why);
+            var why = nearer || outside || unseen ? string.Join(", ", refused.Select(r => FormattableString.Invariant($"{r.Key.Item1} at {r.Key.Item2:F1} {r.Value}"))) : null;
+            return new CameraOpeningChoice(pose, new CameraJudgement(null, terms), candidates, judged, sight, work, nearest?.Body, nearer, unseen, why, outside);
         }
     }
 
