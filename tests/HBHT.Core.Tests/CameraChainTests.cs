@@ -87,6 +87,41 @@ public sealed class CameraChainTests
 
     private static ChainEnd End(Shot pose, int tick, TakeMove? move = null, params HeldBody[] held) => new(pose, tick, move, held);
 
+    /// <summary>
+    /// Section 10's budget: a plan pumped a small budget a tick hands back inside a step, its finishing among them, so no pump passes the
+    /// budget by more than its largest step; and the chain it ends on is the one made at once.
+    /// </summary>
+    [Fact]
+    public void APlanPumpedABudgetATickPassesItByAStepAtMost()
+    {
+        var moments = new[] { Blow(_a, At(2, 0), _b, At(0, 0), 100, 0), Blow(_c, At(6, 4), _d, At(6, 2), 260, 140), Blow(_b, At(0, 0), _a, At(2, 0), 420, 300) };
+        var field = Field();
+        var present = Pose(At(1, 0), 30, 12, 8);
+        var whole = CameraChain.Plan(moments, 0, present, CameraDice.For(1, 0), field);
+        Assert.NotNull(whole);
+        // Within, it takes no step that would pass the budget by as much as its largest yet, so the budget must outsize a step.
+        foreach (var (budget, within) in new[] { (300L, false), (4000L, true) })
+        {
+            var planning = CameraChain.Begin(moments, 0, present, CameraDice.For(1, 0), field);
+            planning.Leaving(null);
+            var (pumps, most) = (0, 0L);
+            var trace = new List<long>();
+            while (!planning.Done)
+            {
+                var spent = planning.Pump(budget, within);
+                most = Math.Max(most, spent);
+                Assert.True(spent <= budget + planning.Largest, $"a pump spent {spent} of {budget}, its largest step {planning.Largest}");
+                trace.Add(spent);
+                Assert.True(++pumps < 100_000, $"it never finished at {budget}, its largest step {planning.Largest}, work {planning.Work}: {string.Join(" ", trace.Take(40))} ... {string.Join(" ", trace.TakeLast(10))}");
+            }
+            Assert.True(pumps > 3, $"the plan should take several pumps at {budget}, took {pumps}");
+            Assert.True(planning.Searched);
+            Assert.NotNull(planning.Result);
+            Assert.Equal(whole!.Cost, planning.Result!.Cost, 3);
+            Assert.Equal(whole.Takes.Count, planning.Result.Takes.Count);
+        }
+    }
+
     [Fact]
     public void TheTransitionPricesItsTurnAndTravel()
     {
