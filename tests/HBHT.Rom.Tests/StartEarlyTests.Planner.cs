@@ -44,6 +44,12 @@ public sealed partial class StartEarlyTests
         public string Arrivals() => string.Create(CultureInfo.InvariantCulture,
             $"arrivals {Past.Count}: yaw past 1° {Past.Values.Count(p => p.Yaw > 1)}, aim past a quarter {Past.Values.Count(p => p.Aim > 0.25f)}; most yaw {Past.Values.Select(p => p.Yaw).DefaultIfEmpty().Max():F2}°, aim {Past.Values.Select(p => p.Aim).DefaultIfEmpty().Max():F2}");
         public int BridgeLongest;
+        /// <summary>Ticks drawn on a bridge while watching, rule 10's hold apart; and the hold's.</summary>
+        public int BridgeTicks, HoldTicks;
+        /// <summary>Bridges that don't fit the limits; an axis of a bridge turned back with the plan not going that way; a strike seen
+        /// from a bridge worse than its plan has it (farther from the struck by more than a unit, or the attacker hidden where the plan
+        /// shows it).</summary>
+        public List<string> BridgeUnfit = [], BridgeReversals = [], BridgeStrikesWorse = [];
         public CameraTuning Tuning = new();
         public readonly List<OpeningMeasure> Opened = [];
         public string OpeningCost = "";
@@ -150,6 +156,8 @@ public sealed partial class StartEarlyTests
         var (play, player) = ChurnPlay(name);
         CameraArena? arena = null;
         Shot? last = null;
+        // The bridge in flight: its begin tick, and the last step drawn and the plan's, an axis each (yaw, pitch, distance's log, aim).
+        (int Begin, float[] Was, float[] PlanWas)? bridgeAt = null;
         (float Yaw, float Pitch, Vector3 Aim)? speed = null;
         var (run0, wasDriving, wasLive) = (0, false, false);
         Shot? beforeOpen = null;
@@ -268,6 +276,56 @@ public sealed partial class StartEarlyTests
                 }
                 if (!driving && director.Watching && !live && cut)
                     m.PresentCutsWatching++;
+                // A bridge's every axis (yaw, pitch, the distance's log, the aim along its step) moves one way, unless the plan it joins goes
+                // the other way there.
+                var drv = director.Driver;
+                if (driving && drv.Bridging && drv.Bridges.Count > 0)
+                {
+                    if (drv.Bridges[^1].Kind == BridgeKind.Hold)
+                        m.HoldTicks++;
+                    else
+                        m.BridgeTicks++;
+                }
+                if (driving && drv.Bridging && !cut && drv.Bridges.Count > 0 && last is { } lb && drv.Plan?.At(d) is { } pb && drv.Plan.At(d - 1) is { } pb0)
+                {
+                    var kind = drv.Bridges[^1].Kind;
+                    float[] Steps(Shot a, Shot b) => [Shot.Wrap(b.Yaw - a.Yaw) * 60, (b.Pitch - a.Pitch) * 60, MathF.Log(b.Distance / a.Distance) * 60, 0];
+                    var step = Steps(lb, shot);
+                    var planStep = Steps(pb0, pb);
+                    var aimStep = (shot.Aim - lb.Aim) * 60;
+                    var planAim = (pb.Aim - pb0.Aim) * 60;
+                    if (bridgeAt is not { } ba || ba.Begin != drv.Bridges[^1].Tick)
+                        bridgeAt = (drv.Bridges[^1].Tick, [.. step, aimStep.X, aimStep.Y, aimStep.Z], [.. planStep, planAim.X, planAim.Y, planAim.Z]);
+                    else
+                    {
+                        // Under a degree a second, a twenty-fifth of the distance or a quarter unit a second either way is a hair of speed: a
+                        // bridge set off already a hair past the path it joins.
+                        var least = new[] { MathF.PI / 180, MathF.PI / 180, 0.04f, 0.25f };
+                        var names = new[] { "yaw", "pitch", "distance", "aim" };
+                        for (var i = 0; i < 4; i++)
+                        {
+                            float was, now0, plan0;
+                            if (i < 3)
+                                (was, now0, plan0) = (ba.Was[i], step[i], planStep[i]);
+                            else
+                            {
+                                var w = new Vector3(ba.Was[4], ba.Was[5], ba.Was[6]);
+                                var u = w.LengthSquared() > 1e-8f ? Vector3.Normalize(w) : Vector3.Zero;
+                                (was, now0, plan0) = (w.Length(), Vector3.Dot(aimStep, u), Vector3.Dot(planAim, u));
+                            }
+                            if (MathF.Abs(was) > least[i] && now0 * was < 0 && MathF.Abs(now0) > least[i] && plan0 * was >= 0)
+                                m.BridgeReversals.Add(string.Create(CultureInfo.InvariantCulture, $"{kind} from {ba.Begin}: the {names[i]} turned back at {d}"));
+                        }
+                        // Only the axes moving count as the way they went.
+                        for (var i = 0; i < 3; i++)
+                            if (MathF.Abs(step[i]) > least[i])
+                                ba.Was[i] = step[i];
+                        if (aimStep.Length() > least[3])
+                            (ba.Was[4], ba.Was[5], ba.Was[6]) = (aimStep.X, aimStep.Y, aimStep.Z);
+                    }
+                }
+                else
+                    bridgeAt = null;
                 // What's drawn is the plan (section 10): every tick the driver has the picture on a plan, riding no lead-in and no bridge in
                 // flight, the pose shown is the plan's pose for the tick.
                 if (driving && !director.Driver.Bridging && !director.Driver.Riding && director.Driver.Plan?.At(d) is { } planned)
@@ -426,6 +484,16 @@ public sealed partial class StartEarlyTests
                             m.StrikeTurnMost = MathF.Max(m.StrikeTurnMost, MathF.Abs(Shot.Wrap(shot.Yaw - sy)) * 180 / MathF.PI);
                         strikeYaw = shot.Yaw;
                     }
+                    // A strike seen from a bridge in flight no worse than the plan has it.
+                    if (driving && director.Driver.Bridging && director.Driver.Bridges.Count > 0 && director.Driver.Bridges[^1].Kind != BridgeKind.Hold && director.Driver.Plan?.At(d) is { } pl)
+                    {
+                        var farther = Vector3.Distance(drawn.Eye, at) - Vector3.Distance(pl.Eye, at);
+                        var src = res.Source is { } sc && sc != res.Target && composer.BodyAt(sc, d) is { } sat ? new ShotSubject(sat, sc.Body.ScaledRadius) : (ShotSubject?)null;
+                        var hidden = src is { } ss && arena.Sees(drawn, ss, field.BodiesAt(d)) is not null && arena.Sees(pl, ss, field.BodiesAt(d)) is null;
+                        var targetWorse = why is not null && arena.Sees(pl, new ShotSubject(at, res.Target.Body.ScaledRadius), field.BodiesAt(d)) is null;
+                        if (farther > 1 || hidden || targetWorse)
+                            m.BridgeStrikesWorse.Add(string.Create(CultureInfo.InvariantCulture, $"{director.Driver.Bridges[^1].Kind} from {director.Driver.Bridges[^1].Tick}: {res.Target.Sheet.Name} struck at {d}, {farther:F1} farther{(hidden ? ", the attacker hidden" : "")}{(targetWorse ? ", the struck unseen" : "")}"));
+                    }
                     if (why is null)
                     {
                         m.Seen++;
@@ -446,8 +514,12 @@ public sealed partial class StartEarlyTests
         (m.MostOrdinary, m.MostStep, m.UnplannedNotes, m.EmptyNotes) = (dr.MostOrdinary, dr.MostStep, dr.UnplannedNotes, dr.EmptyNotes);
         (m.RanOn, m.TurnedBack, m.JoinedDropped) = (dr.RanOn, dr.TurnedBack, dr.JoinedDropped);
         m.BridgeLongest = dr.Bridges.Select(b => b.Ticks).DefaultIfEmpty().Max();
-        m.BridgeNote = $"bridges {dr.Bridges.Count}, longest {m.BridgeLongest} ticks ({string.Join(", ", dr.Bridges.GroupBy(b => b.Why).Select(g => $"{g.Key} {g.Count()}"))})";
-        m.Notes.Add("bridges: " + string.Join(", ", dr.Bridges.Select(b => $"{b.Tick}+{b.Ticks} {b.Why}")));
+        m.BridgeNote = $"bridges {dr.Bridges.Count(b => b.Kind != BridgeKind.Hold)} over {m.BridgeTicks} ticks of {m.Watching} watching, holds {dr.Bridges.Count(b => b.Kind == BridgeKind.Hold)} over {m.HoldTicks}; "
+            + string.Join(", ", dr.Bridges.GroupBy(b => b.Kind).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()} (ticks median {g.Select(b => b.Ticks).Order().ElementAt(g.Count() / 2)}, most {g.Max(b => b.Ticks)})"));
+        m.BridgeUnfit = [.. dr.Bridges.Where(b => !b.Fits).Select(b => $"{b.Kind} at {b.Tick}")];
+        m.Notes.Add("bridges: " + string.Join(", ", dr.Bridges.Select(b => $"{b.Tick}+{b.Ticks} {b.Kind}{(b.Fits ? "" : " unfit")}")));
+        m.Notes.AddRange(m.BridgeReversals.Select(x => "bridge reversal: " + x));
+        m.Notes.AddRange(m.BridgeStrikesWorse.Select(x => "bridge strike worse: " + x));
         m.Notes.AddRange(m.ReversalNotes);
         // The pump stops at the first unit that reaches the budget, so a tick may pass it by part of a unit (at most 457, a tenth): over it by more
         // is a hurried plan's, given up to PlannerHurryMost in the tick it's needed.
@@ -611,8 +683,11 @@ public sealed partial class StartEarlyTests
             Check(m.StickDriven == 0, $"{name}: driven {m.StickDriven} ticks of the player's turn, {m.StickNote}");
             Check(m.LastStrike.Driven && m.LastStrike.Seen, $"{name}: the last strike at {m.LastStrike.Tick}, driven {m.LastStrike.Driven}, seen {m.LastStrike.Seen}");
             Check(m.Predictions > 0 && m.PredictionsMissed == 0, $"{name}: of {m.Predictions} ticks drawn on a plan, {m.PredictionsMissed} off the plan's pose (most {m.PredictionOff})");
-            // Every change of plan under the camera is bridged within a second (section 10).
-            Check(m.BridgeLongest <= 60, $"{name}: {m.BridgeNote}");
+            // Every change of path under the camera is bridged within the limits, moving each axis one way unless its new plan goes the
+            // other, and no strike is seen from a bridge worse than its plan has it (section 10).
+            Check(m.BridgeUnfit.Count == 0, $"{name}: bridges not fitting the limits: {string.Join(", ", m.BridgeUnfit)}");
+            Check(m.BridgeReversals.Count == 0, $"{name}: bridges turning back: {string.Join("; ", m.BridgeReversals)}");
+            Check(m.BridgeStrikesWorse.Count == 0, $"{name}: strikes seen worse from a bridge: {string.Join("; ", m.BridgeStrikesWorse)}");
             // Rule 9: a move arrives once, neither the turn nor the slide past where it's headed.
             Check(!m.Past.Values.Any(p => p.Yaw > 1 || p.Aim > 0.25f), $"{name}: {m.Arrivals()}: {string.Join("; ", m.Past.Where(p => p.Value.Yaw > 1 || p.Value.Aim > 0.25f).Select(p => $"arriving {p.Value.Arrive}: {p.Value.Yaw:F2}°, {p.Value.Aim:F2} of {p.Value.Slide:F1}"))}");
             var bad = m.CutNotes.Where(n => !n.Contains("the chain's own cut into take 1", StringComparison.Ordinal) && !n.Contains(": cut for ", StringComparison.Ordinal)).ToList();

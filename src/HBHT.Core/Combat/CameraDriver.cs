@@ -4,6 +4,27 @@ using HBHT.Core.Cameras;
 
 namespace HBHT.Core.Combat;
 
+/// <summary>What a bridge takes the camera onto (section 10).</summary>
+public enum BridgeKind
+{
+    /// <summary>Rule 10's hold: from the commit onto where the camera comes to rest while the first plan is made. Not a change of path.</summary>
+    Hold,
+    /// <summary>From the pose held onto the first plan.</summary>
+    FirstPlan,
+    /// <summary>Onto the aim's pan ridden in.</summary>
+    LeadIn,
+    /// <summary>A replan mid-take, as the timeline's version rose or it completed.</summary>
+    Replan,
+    /// <summary>A plan extended past the horizon.</summary>
+    Extension,
+    /// <summary>A repair's plan, for a strike the path would leave unseen.</summary>
+    Repair,
+    /// <summary>A take turned back where running on would hide its subjects.</summary>
+    TurnedBack,
+    /// <summary>A transition whose own path doesn't fit the limits in the time it was given, taken over to its arrival.</summary>
+    Short,
+}
+
 /// <summary>
 /// The chain's driver (docs/battle-camera-design.md, section 10): while the player watches, under <see cref="CameraTuning.Planner"/>, it
 /// plans a chain of takes through what the timeline holds (<see cref="CameraChain.Plan"/>) and steps the present camera's own mover along
@@ -331,6 +352,7 @@ public sealed class CameraDriver
         var back = new CameraTake(Opposite(take.Move), pose0, pose0 with { Yaw = pose0.Yaw - take.Turn, Distance = MathF.Max(0.5f, pose0.Distance - (take.To.Distance - take.From.Distance)) },
             now, now + span, -take.Turn);
         Plan = plan with { Takes = [.. plan.Takes.Take(i), held with { Take = back }, .. plan.Takes.Skip(i + 1)] };
+        _change = "turned back";
         TurnedBack++;
         Note(string.Create(CultureInfo.InvariantCulture, $"{now}: take {i + 1} ran long, its pose {t.PlannerRunOnLook} ticks on refused ({judged.Refusal}): turned into {back.Move}"));
     }
@@ -403,8 +425,12 @@ public sealed class CameraDriver
     /// <summary>Whether the pose drawn this tick is on a bridge, not the path itself.</summary>
     public bool Bridging { get; private set; }
 
-    /// <summary>Every bridge: the drawn tick it began, its ticks, and why (what the path under the camera changed to).</summary>
-    public List<(int Tick, int Ticks, string Why)> Bridges { get; } = [];
+    /// <summary>Every bridge: the drawn tick it began, its ticks, its kind (what the path under the camera changed to), and whether it
+    /// fit the watch's limits.</summary>
+    public List<(int Tick, int Ticks, BridgeKind Kind, bool Fits)> Bridges { get; } = [];
+
+    // What last put a plan in place: the planning's reason, or a take turned back.
+    private string _change = "";
 
     // The path on drawn tick k: the lead-in while it's ridden, the plan, or the pose held.
     private Shot PathAt(int k) => LeadAt(k, Plan) ?? Plan?.At(k) ?? _hold;
@@ -448,13 +474,15 @@ public sealed class CameraDriver
                     break;
                 }
             }
-            Bridge(motion, now, t, on == Leading ? "the lead-in" : on == Holding ? "the hold" : _drawnOf is CameraChainPlan ? "a new plan" : "the first plan");
+            Bridge(motion, now, t, on == Leading ? BridgeKind.LeadIn : on == Holding ? BridgeKind.Hold : _drawnOf is not CameraChainPlan ? BridgeKind.FirstPlan
+                : _change.StartsWith("repair", StringComparison.Ordinal) || _change.Contains("from the mover", StringComparison.Ordinal) ? BridgeKind.Repair
+                : _change == "turned back" ? BridgeKind.TurnedBack : _change.StartsWith("extended", StringComparison.Ordinal) ? BridgeKind.Extension : BridgeKind.Replan);
         }
         // A transition whose own path wouldn't fit the watch's limits (its time given was short for the moves either end) is taken
         // over by a bridge into the take, given the time it needs: more time, never a limit broken.
         if (!cut && _bridge is null && Plan is { } fp && ReferenceEquals(on, fp) && Index(fp, now) is var fi and >= 0 && fp.Transitions[fi] is { Cut: false, Need: > 0 } ft
             && now >= ft.Leave && now < ft.Arrive && !fp.Path(fi).Fits)
-            Bridge(motion, now, t, "a transition short of the limits", ft.Arrive - now);
+            Bridge(motion, now, t, BridgeKind.Short, ft.Arrive - now);
         if (Environment.GetEnvironmentVariable("HBHT_DBG") is { } dbg && dbg.Split(',').Contains(now.ToString()) && Plan is { } dp && Index(dp, now) is var di and >= 0 && dp.Transitions[di] is { Cut: false, Need: > 0 } dt)
             System.IO.File.AppendAllText(Environment.GetEnvironmentVariable("HBHT_DBG_OUT")!, $"{now}: tr {di} leave {dt.Leave} need {dt.Need} there {dt.There} limits {dp.Limits} pl {PathLimits.Of(t)} fits {dp.Path(di).Fits} {dp.Path(di).Dbg} bridge {_bridge is not null}" + Environment.NewLine);
         _drawnOf = on;
@@ -475,7 +503,7 @@ public sealed class CameraDriver
 
     // A bridge from where the camera was going this tick, at the speeds it had, onto the path now, if they're apart by more than a hair;
     // a path the same where the camera is (a replan keeping the takes it's in) keeps any bridge in flight.
-    private void Bridge(CappedMotion motion, int now, CameraTuning t, string why, int least = 1)
+    private void Bridge(CappedMotion motion, int now, CameraTuning t, BridgeKind why, int least = 1)
     {
         Shot on;
         PoseAxes v;
@@ -497,8 +525,6 @@ public sealed class CameraDriver
         }
         _bridge = null;
         var (p, p1) = (PathAt(now), PathAt(now + 1));
-        var e = PoseAxes.Between(p, on);
-        var ev = v + PoseAxes.Between(p, p1) * -60;
         if (least <= 1 && Hair(on, p, v * (1 / 60f), PoseAxes.Between(p, p1)))
             return;
         // A path of its own from the pose and speeds drawn to the path's pose and speeds some ticks on, within the watch's limits: the
@@ -508,6 +534,8 @@ public sealed class CameraDriver
         var unfit = Plan is { } up
             ? up.Transitions.Select((tr, i) => (tr, i)).Where(x => x.tr is { Cut: false, Need: > 0 } && x.tr.Arrive > now && !up.Path(x.i).Fits).Select(x => (x.tr.Leave, x.tr.Arrive)).ToList()
             : [];
+        // A cut ahead ends any bridge: one joins before it or not at all.
+        var barrier = Plan?.Transitions.Where(x => x.Cut && x.Leave > now).Select(x => x.Leave).DefaultIfEmpty(int.MaxValue).Min() ?? int.MaxValue;
         CameraPath? found = null;
         // Without passing where it's headed within a second; else (a hair of speed the other way, or the camera already going past) the
         // least that fits at all.
@@ -516,15 +544,26 @@ public sealed class CameraDriver
         var most = Math.Max(BridgeMost, Plan is { } bp && Index(bp, now) is var bi and >= 0 && bi < bp.Transitions.Count ? bp.Transitions[bi].Arrive - now + 60 : 0);
         for (var n = least; n <= Math.Max(most, least + 60) && found is null; n++)
             Try(n, false, out found);
+        // Nothing joins the path before the plan cuts: the camera slows to rest at the limits, and the cut takes it from there.
+        if (found is null && barrier < int.MaxValue)
+        {
+            var ticks = (int)MathF.Ceiling(MathF.Max(MathF.Max(v.Aim.Length() / l.Aim, MathF.Abs(v.Yaw) / l.Turn), MathF.Max(MathF.Abs(v.Pitch) / l.Pitch, MathF.Abs(v.Log) / l.Zoom)) * 60) + 1;
+            // Every axis slowing evenly over the slowest's time: each within its limit, and none turning back.
+            var rest = (v * (ticks / 120f)).Onto(on);
+            for (var n = ticks; n <= ticks + 30 && found is null; n++)
+                found = CameraPath.Between(on, v, rest, default, n, l, true, exact: true) is { Fits: true } c ? c : null;
+        }
         var path = found ?? Path(BridgeMost, false);
+        if (Environment.GetEnvironmentVariable("HBHT_DBG") is { } dbg && dbg.Split(',').Contains(now.ToString()))
+            System.IO.File.AppendAllText(Environment.GetEnvironmentVariable("HBHT_DBG_OUT")!, $"bridge {now} {why} ticks {path.Ticks} on yaw {on.Yaw:F4} v {v.Yaw:F4} path yaws {string.Join(" ", Enumerable.Range(-2, 12).Select(i => PathAt(now + i).Yaw.ToString("F4")))} drawn was {string.Join(" ", Enumerable.Range(0, 6).Select(i => DrawnAt(now + i).Yaw.ToString("F4")))} {path.Dbg}" + Environment.NewLine);
         _bridge = (now, path, (PathAt(now + path.Ticks), PathAt(now + path.Ticks + 1)));
-        Bridges.Add((now, path.Ticks, why + string.Create(CultureInfo.InvariantCulture, $" [e {e.Aim.Length():F2} {e.Yaw / Deg:F1}° {e.Pitch / Deg:F1}° {e.Log:F2}; v {ev.Aim.Length():F2} {ev.Yaw / Deg:F1} {ev.Pitch / Deg:F1} {ev.Log:F2}]{(found is null ? " NOT FITTING" : "")}")));
+        Bridges.Add((now, path.Ticks, why, found is not null));
 
         bool Try(int n, bool once, out CameraPath? fit)
         {
             fit = null;
             // Never joining inside a transition whose own path doesn't fit the limits: past its arrival.
-            if (unfit.Any(u => now + n > u.Leave && now + n < u.Arrive))
+            if (now + n >= barrier || unfit.Any(u => now + n > u.Leave && now + n < u.Arrive))
                 return false;
             var c = Path(n, once);
             fit = c.Fits ? c : null;
@@ -929,6 +968,7 @@ public sealed class CameraDriver
         if (rest.Count > 0 && (plan.Takes.Count <= p.Kept || plan.Takes.Any(x => x.Last < x.First)))
             EmptyNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, put in place with {plan.Takes.Count - p.Kept} takes for {rest.Count} moments{(plan.Takes.Any(x => x.Last < x.First) ? ", a take over no moments among them" : "")}"));
         Plan = plan;
+        _change = p.Why;
         Note(string.Create(CultureInfo.InvariantCulture,
             $"{now}: {p.Why}, begun at {p.Began}; {(p.Kept > 0 ? $"{p.Kept} takes kept, " : p.Dropped is not null ? $"none kept ({p.Dropped}), " : "")}{rest.Count} moments planned, {plan.Takes.Count} takes, cost {plan.Cost:F0}, work {p.Planning?.Work ?? 0}{(p.Planning?.Capped == true ? " (capped)" : "")}, {plan.TransitionsEvaluated} transitions priced, {field.Arena.SightTests - p.Tests} sight tests, {plan.Made} made, {plan.Kept} kept, {CameraProfile.Ms(CameraProfile.Now - p.Wall):F1} ms over {now - p.Began + 1} ticks"));
         return spent;
