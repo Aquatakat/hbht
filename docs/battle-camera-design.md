@@ -20,34 +20,50 @@ The restructure of Nov 28 put better questions in front of those rules without r
 
 So the new camera is built beside the present one, switched on by one tuning value, and takes over one mode at a time. The present camera is left alone until the new one replaces it. Nothing is added to `BattleDirector` or to `EnhancedCamera`'s shot makers.
 
-## 2. The rules (the user's, Nov 28)
+## 2. The rules (the user's, Nov 28, changed Nov 29)
 
-In the user's words. Every camera change is judged against this list before any tape is. It changes only on the user's word.
+In the user's words. Every camera change is judged against this list before any tape is. It changes only on the user's word. A rule's number is its name, which the code and the docs cite, so a rule keeps its number when it moves between the three ranks.
 
 **Never broken.**
 
 1. The stick is always relative to the camera.
 2. No fast turns while I'm walking my character. A cut isn't as disastrous as you might think, but it's not ideal, and we'd have to create mitigations for it. Unintuitively, a cut is better than a turn that's too fast.
-3. Every result is on-screen and not occluded when it strikes.
+3. Every result is on-screen and plain to see when it strikes: most of the struck body showing, not a head over a rock or a shoulder past someone in front.
 4. While I'm watching, the camera may never start at rest.
-5. Entering targeting is entering a three-dimensional menu with no other physical indicators, and should behave like one. The camera should move moderately faster than usual to get into position, and target shots should stay consistent until the menu has been closed.
+5. Entering targeting is entering a three-dimensional menu with no other physical indicators, and should behave like one. The camera should move moderately faster than usual to get into position, and target shots should stay consistent until the menu has been closed. A move inside the menu takes about the same short time however far it turns, two-thirds of a second at most.
+17. My turn opens on a hard cut to one shot, always the same: a set distance and height behind my character, looking toward the nearest enemy. It doesn't have to see them, a hill in the way is fine, but it has to point me at them, however far off. The watching camera's picture is never carried into my turn, and the battle's first turn opens the same way.
 
 **Strong rules.**
 
 6. The view has hard limits on yaw, broken only rarely by targeting.
 7. A hard cut means a party member is now ready to be controlled; avoid cutting while watching.
 8. A low shot is better than an aerial one. Wide aerial shots not pointing downwards are also nice.
-9. A move is made once, until it ends.
+9. A move is made once, until it ends, and it arrives once: neither the turn nor the slide goes past where it's headed and comes back.
 10. My own committed action is neither control nor watching: the camera may hold or move, whichever serves the next shot.
+12. The attacker is seen making the attack, from the wind-up to the blow, not hidden behind its target or anyone else. It ranks under rule 7: the camera turns a long way to show the attacker, and doesn't cut for it.
 
 **Preferences.**
 
-11. Motion directs the eye to what happens next, not just "it's somewhere in frame".
-12. The attacker is in the shot with the target.
+11. Motion directs the eye to what happens next, not just "it's somewhere in frame". The camera goes to a strike and shows it near. A wide shot is for a strike whose two ends are far apart, like an arrow, or for several strikes at one place. Two strikes at two places get the camera going to each in turn, when there's time.
 13. I see an approach coming.
 14. Slow camera movements vary.
 15. Avoid flipping sides (the 180° rule).
 16. A control shot is legible about what it's looking at.
+18. A shot isn't cluttered by actors it isn't about. One close to the lens counts for far more than one in the background.
+
+**What changed on Nov 29.** The user recorded six tapes under `Planner=1` (`out/recordings/2026-11-29_173347` to `_181521`, 40 notes, read against their logs in the gitignored `out/camera-restructure/d24/notes-1129b.md`). Rather than answer each note with a fix, the notes were turned into changes to this list, drafted from them and approved by the user as written: rules 3, 5, 9 and 11 reworded, 12 raised from a preference to a strong rule, 17 and 18 new (18 is the user's own cost for bodies a strike isn't about, from the tape before). What each answers:
+
+| Rule | The notes behind it | What the logs showed |
+| --- | --- | --- |
+| 17 | Thirteen on the opening shot: too far or too wide, facing away from the enemies, and "a hard cut with a specific distance to the character means I can control them" | Of 142 openings, 33 looked more than 90° from the nearest enemy's bearing and 27 stood 12 units or more back; the two farthest (21.7 and 24.6 units) were the watching camera's picture kept; a battle's first turn kept the intro's shot |
+| 3 | Brenna behind a rock as a spell lands; Abrecan behind Alaron in an aim | The sight test passes a body whose middle or top is clear, so the struck counted as seen at all 189 strikes |
+| 12 | "The wolf was occluded, making it impossible to see that it was attacking Rheda until the attack had completed", and two like it | A hidden attacker cost 30 or nothing, and was hidden at 22 of 177 strikes |
+| 11 | "Pull the camera towards him, and replicate the alternating pan"; "we could have closed in"; against a wide shot round three strikes at one place that "works well" | Distance was priced from where the pose aims, so a shot aimed 12 units from the struck paid nothing for standing 18 from him |
+| 9 | Three pans that "overshot by a tad" | The aim point passing its goal by 0.8 to 1.6 units and coming back, on 13 of 31 slides of 2 units or more; the yaw barely reverses |
+| 5 | "The flip into melee aiming does not have to be so gentle" | Both notes were their tape's largest turn, about 100° in 1.4 to 1.6 s; the aims called right turned 18° to 33° in under half a second |
+| 18 | "Other actors aren't in the way or creating confusion", of a shot that worked | A flat 2° a body in frame, whatever its size on the screen |
+
+Three calls inside them, put to the user and approved with the list: rule 17 **reverses the answer to note 2350** of tape `190122` ("the camera is just over here now"), which had stopped a far enemy from turning the opening, so some openings cut far round again, the bet being that a shot of always the same shape reads where that one didn't; rule 17's numbers start at 8 units back and 12° up, within 30° of the nearest enemy's bearing; and rule 12 ranks under rule 7. The user asked that the follow camera's getting ahead of the character, and its boom cut short against a wall, be left for now and approaches considered.
 
 **What the user added when asked** (Nov 28):
 
@@ -56,7 +72,7 @@ In the user's words. Every camera change is judged against this list before any 
 | On rule 2's cut | "I'm mostly thinking out loud. There's no actual situation during combat where it would make sense for a hard camera cut" while walking. So in practice: never cut while the player walks, and never turn fast either. |
 | On rule 4, whether a watched shot may settle | Undecided: "I'm kind of afraid of what it might feel like if the camera ever stops moving." A version with every shot completely still "was so strange". Chosen for now: **every watched shot is a slow move** from a start framing to an end framing, both checked in advance. |
 | When two results are too close in time to travel between smoothly | A wider shot that holds both first. Then delaying the later result. A cut last. |
-| What the cut that opens a party member's turn shows | The character and their nearest threats. "Reserves can be ignored up until they become the nearest threat." |
+| What the cut that opens a party member's turn shows | The character and their nearest threats. "Reserves can be ignored up until they become the nearest threat." Superseded by rule 17 (Nov 29): it points at the nearest enemy from a set distance, and doesn't stand back to fit the others. |
 | Enemies still walking during the player's turn | "Let's try a nudge with the same rules as the pack from before, but a tad stronger. It's a weird amount of importance - we don't necessarily need to see everyone moving everywhere, but it would be weird to not see them at all and not know where they've stopped." |
 | Random candidates and the battle's dice | Fine either way. "I kind of like the idea of a more limited set of random choices because it might make for some interesting choices. Or it might end up looking weird." |
 | How far ahead the camera may know | "The obvious solution is just always having the entire schedule always available to the director." |
