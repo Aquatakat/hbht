@@ -66,8 +66,8 @@ public static class CameraOpening
         var judged = 0;
         var distances = new List<float> { t.PlannerOpenDistance };
         distances.AddRange(t.PlannerOpenNearer.Where(d => d < t.PlannerOpenDistance));
-        // What refused the poses at the set distance, for the log where it's brought nearer.
-        var refused = new Dictionary<CameraRefusal, int>();
+        // What refused the poses at each distance, for the log where it's brought nearer or none sees them.
+        var refused = new Dictionary<(CameraRefusal, float), int>();
         foreach (var distance in distances)
         {
             (Shot Pose, List<CameraTerm> Terms, float Cost)? best = null;
@@ -116,15 +116,14 @@ public static class CameraOpening
 
         void Refuse(CameraRefusal r, float distance)
         {
-            if (distance >= t.PlannerOpenDistance)
-                refused[r] = refused.GetValueOrDefault(r) + 1;
+            refused[(r, distance)] = refused.GetValueOrDefault((r, distance)) + 1;
         }
 
         CameraOpeningChoice Made(Shot pose, List<CameraTerm> terms, bool nearer, bool unseen)
         {
             var sight = arena.SightTests - tests;
             var work = (long)candidates * t.PlannerCheapWork + (long)sight * t.PlannerSightWork;
-            var why = nearer || unseen ? string.Join(", ", refused.Select(r => $"{r.Key} {r.Value}")) : null;
+            var why = nearer || unseen ? string.Join(", ", refused.Select(r => FormattableString.Invariant($"{r.Key.Item1} at {r.Key.Item2:F1} {r.Value}"))) : null;
             return new CameraOpeningChoice(pose, new CameraJudgement(null, terms), candidates, judged, sight, work, nearest?.Body, nearer, unseen, why);
         }
     }
