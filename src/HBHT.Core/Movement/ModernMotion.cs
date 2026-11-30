@@ -309,7 +309,7 @@ internal sealed class ModernMotion(Body body)
         for (var i = 0; i < Slides && across.LengthSquared() > 1e-10f; i++)
         {
             var move = AlongGround(across, normal);
-            if (!Cast(world, position, move, out var hit))
+            if (!CastAlong(world, position, move, out var hit))
             {
                 position += move;
                 break;
@@ -350,7 +350,7 @@ internal sealed class ModernMotion(Body body)
         for (var i = 0; i < Slides && across.LengthSquared() > 1e-10f; i++)
         {
             var move = AlongGround(across, normal);
-            if (!Cast(world, at, move, out var hit, soft: true))
+            if (!CastAlong(world, at, move, out var hit, soft: true))
             {
                 at += move;
                 break;
@@ -504,6 +504,26 @@ internal sealed class ModernMotion(Body body)
     /// <param name="soft">Whether he may pass nearer walls' edges and corners than his radius, slipping (<see cref="Slip"/>).</param>
     private bool Cast(CollisionWorld world, Vector3 from, Vector3 move, out SphereCast.Hit hit, bool soft = false) =>
         SphereCast.Cast(world, from, move, Radius, Sphere.IgnoresSeeThrough, _ground ??= Ground, out hit, edges: soft ? Edges : null);
+
+    /// <summary>
+    /// <see cref="Cast"/> for a move along the ground, which passes a face it lies in: standing on a face, a move tilted into its
+    /// plane goes into it by a rounding's worth as often as not, which would stop him where he stands.
+    /// </summary>
+    private bool CastAlong(CollisionWorld world, Vector3 from, Vector3 move, out SphereCast.Hit hit, bool soft = false)
+    {
+        if (!Cast(world, from, move, out hit, soft))
+            return false;
+        if (!InPlane(hit, move))
+            return true;
+        return SphereCast.Cast(world, from, move, Radius, Sphere.IgnoresSeeThrough, _ground ??= Ground, out hit,
+            only: h => !InPlane(h, move), edges: soft ? Edges : null);
+    }
+
+    /// <summary>Whether a hit is of a face the move lies in, going into it by no more than rounding (<see cref="Flush"/>).</summary>
+    private static bool InPlane(SphereCast.Hit hit, Vector3 move) => hit.OnFace && Vector3.Dot(move, hit.Normal) > -Flush * move.Length();
+
+    /// <summary>How far into a face, as a share of a move's length, a move may go and still lie in its plane: rounding's.</summary>
+    private const float Flush = 1e-4f;
 
     private void Touch(SphereCast.Hit hit) => (Sphere.Touching, Sphere.ContactNormal) = (true, hit.Normal);
 
