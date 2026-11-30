@@ -416,7 +416,7 @@ public sealed class CameraDriver
 
     private static readonly object Leading = new(), Holding = new();
 
-    /// <summary>The bridge in flight: the tick it began and the error it takes to nothing (<see cref="CameraPath.Settle"/>).</summary>
+    /// <summary>The bridge in flight: the tick it began, its path, and the path's pose and the next where it joins.</summary>
     private (int Begin, CameraPath Path, (Shot Pose, Shot Next) Joins)? _bridge;
 
     /// <summary>The longest a bridge is looked for over, drawn ticks.</summary>
@@ -483,8 +483,6 @@ public sealed class CameraDriver
         if (!cut && _bridge is null && Plan is { } fp && ReferenceEquals(on, fp) && Index(fp, now) is var fi and >= 0 && fp.Transitions[fi] is { Cut: false, Need: > 0 } ft
             && now >= ft.Leave && now < ft.Arrive && !fp.Path(fi).Fits)
             Bridge(motion, now, t, BridgeKind.Short, ft.Arrive - now);
-        if (Environment.GetEnvironmentVariable("HBHT_DBG") is { } dbg && dbg.Split(',').Contains(now.ToString()) && Plan is { } dp && Index(dp, now) is var di and >= 0 && dp.Transitions[di] is { Cut: false, Need: > 0 } dt)
-            System.IO.File.AppendAllText(Environment.GetEnvironmentVariable("HBHT_DBG_OUT")!, $"{now}: tr {di} leave {dt.Leave} need {dt.Need} there {dt.There} limits {dp.Limits} pl {PathLimits.Of(t)} fits {dp.Path(di).Fits} {dp.Path(di).Dbg} bridge {_bridge is not null}" + Environment.NewLine);
         _drawnOf = on;
         Riding = on == Leading;
         var goal = DrawnAt(now);
@@ -554,8 +552,6 @@ public sealed class CameraDriver
                 found = CameraPath.Between(on, v, rest, default, n, l, true, exact: true) is { Fits: true } c ? c : null;
         }
         var path = found ?? Path(BridgeMost, false);
-        if (Environment.GetEnvironmentVariable("HBHT_DBG") is { } dbg && dbg.Split(',').Contains(now.ToString()))
-            System.IO.File.AppendAllText(Environment.GetEnvironmentVariable("HBHT_DBG_OUT")!, $"bridge {now} {why} ticks {path.Ticks} on yaw {on.Yaw:F4} v {v.Yaw:F4} path yaws {string.Join(" ", Enumerable.Range(-2, 12).Select(i => PathAt(now + i).Yaw.ToString("F4")))} drawn was {string.Join(" ", Enumerable.Range(0, 6).Select(i => DrawnAt(now + i).Yaw.ToString("F4")))} {path.Dbg}" + Environment.NewLine);
         _bridge = (now, path, (PathAt(now + path.Ticks), PathAt(now + path.Ticks + 1)));
         Bridges.Add((now, path.Ticks, why, found is not null));
 

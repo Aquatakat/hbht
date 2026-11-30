@@ -293,12 +293,6 @@ public readonly struct CameraPath
     /// <summary>Whether every axis fit within its limits.</summary>
     public bool Fits => _aim.Fits && _yaw.Fits && _pitch.Fits && _log.Fits;
 
-    /// <summary>The axes that didn't fit, for the log.</summary>
-    public string Dbg => $"yaw[{G(_yaw)}] pitch[{G(_pitch)}] log[{G(_log)}] aim[{_aim.T} te {_aim.Te} late {_aim.Late} fits {_aim.Fits} v0 {_aim.V0} vp {_aim.Vp} p {_aim.P}]";
-    private static string G(Glide g) => $"x0 {g.X0:F3} v0 {g.V0:F3} x1 {g.X1:F3} v1 {g.V1:F3} T {g.T:F3} r {g.R1:F3}/{g.R2:F3} vp {g.Vp:F3} late {g.Late:F3} te {g.Te:F3} fits {g.Fits}";
-
-    public string Misfits => $"{(_aim.Fits ? "" : "aim ")}{(_yaw.Fits ? "" : "yaw ")}{(_pitch.Fits ? "" : "pitch ")}{(_log.Fits ? "" : "distance")}".Trim();
-
     private CameraPath(AimGlide aim, Glide yaw, Glide pitch, Glide log, int ticks)
     {
         (_aim, _yaw, _pitch, _log, Ticks) = (aim, yaw, pitch, log, ticks);
@@ -316,42 +310,6 @@ public readonly struct CameraPath
             Glide.Make(from.Yaw, v0.Yaw, from.Yaw + d.Yaw, v1.Yaw, s, l.Turn, l.TurnSpeed, once, exact),
             Glide.Make(from.Pitch, v0.Pitch, to.Pitch, v1.Pitch, s, l.Pitch, l.PitchSpeed, once, exact),
             Glide.Make(x0.Log, v0.Log, x0.Log + d.Log, v1.Log, s, l.Zoom, float.PositiveInfinity, once, exact), ticks);
-    }
-
-    /// <summary>An error <paramref name="e"/> moving at <paramref name="v"/> (a second) taken to nothing at rest, over the least time the
-    /// limits allow: the driver's bridge onto a new path.</summary>
-    public static CameraPath Settle(PoseAxes e, PoseAxes v, PathLimits l)
-    {
-        var need = MathF.Max(MathF.Max(Time(e.Aim.Length(), v.Aim.Length(), Vector3.Dot(e.Aim, v.Aim) > 0, l.Aim, float.PositiveInfinity),
-            Of(e.Yaw, v.Yaw, l.Turn, l.TurnSpeed)), MathF.Max(Of(e.Pitch, v.Pitch, l.Pitch, l.PitchSpeed), Of(e.Log, v.Log, l.Zoom, float.PositiveInfinity)));
-        // The least ticks every axis fits in, from the time its speed alone takes to stop up to that bound.
-        var most = Math.Max(1, (int)MathF.Ceiling(need * 60 - 1e-3f));
-        var least = Math.Max(1, (int)MathF.Floor(MathF.Max(MathF.Max(v.Aim.Length() / l.Aim, MathF.Abs(v.Yaw) / l.Turn),
-            MathF.Max(MathF.Abs(v.Pitch) / l.Pitch, MathF.Abs(v.Log) / l.Zoom)) * 60));
-        CameraPath path = default;
-        for (var ticks = Math.Min(least, most); ticks <= most; ticks++)
-        {
-            var s = ticks / 60f;
-            path = new CameraPath(AimGlide.Make(e.Aim, v.Aim, Vector3.Zero, Vector3.Zero, s, l.Aim, false), Glide.Make(e.Yaw, v.Yaw, 0, 0, s, l.Turn, l.TurnSpeed, false),
-                Glide.Make(e.Pitch, v.Pitch, 0, 0, s, l.Pitch, l.PitchSpeed, false), Glide.Make(e.Log, v.Log, 0, 0, s, l.Zoom, float.PositiveInfinity, false), ticks);
-            if (path.Fits)
-                break;
-        }
-        return path;
-
-        static float Of(float x, float u, float a, float vmax) => Time(MathF.Abs(x), MathF.Abs(u), x * u > 0, a, vmax);
-    }
-
-    // Seconds to take an error x moving at u (away from nothing, or toward it) to nothing at rest: stop the speed, then cross what's left.
-    private static float Time(float x, float u, bool away, float a, float vmax)
-    {
-        if (a <= 0)
-            return 0;
-        var stop = u * u / (2 * a);
-        var left = away ? x + stop : MathF.Abs(x - stop);
-        // Toward nothing and stopping short of it or past it: the stop's time and the rest's, a little more than least, which the glide
-        // fits within.
-        return u / a + PathLimits.RestToRest(left, a, vmax);
     }
 
     /// <summary>The axes <paramref name="ticks"/> drawn ticks from leaving, past the end the eases off (as axes; the yaw unwrapped).</summary>

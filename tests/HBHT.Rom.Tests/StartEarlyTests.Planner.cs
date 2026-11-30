@@ -396,9 +396,6 @@ public sealed partial class StartEarlyTests
                             m.YawAccel = MathF.Max(m.YawAccel, MathF.Abs(ys - s.Yaw) * 60);
                             m.PitchAccel = MathF.Max(m.PitchAccel, MathF.Abs(ps - s.Pitch) * 60);
                             m.AimAccel = MathF.Max(m.AimAccel, (aims - s.Aim).Length() * 60);
-                            var (ya, pa, aa) = (MathF.Abs(ys - s.Yaw) * 60, MathF.Abs(ps - s.Pitch) * 60, (aims - s.Aim).Length() * 60);
-                            if (ya > m.Tuning.StopTurnAcceleration * 1.01f || pa > m.Tuning.StopTurnAcceleration * 1.01f || aa > 20.4f)
-                                m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"over the limits at {d}: yaw {ya:F0}°/s² ({s.Yaw:F1} to {ys:F1}°/s), pitch {pa:F0}, aim {aa:F1}; bridging {director.Driver.Bridging}; {director.Driver.Line}"));
                         }
                         speed = (ys, ps, aims);
                         // A turn one way and back: the run's way, how far it went, and, once it's turned, how far back since.
