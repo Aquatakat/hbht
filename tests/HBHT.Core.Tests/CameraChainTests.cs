@@ -304,24 +304,46 @@ public sealed class CameraChainTests
         Assert.Equal(0, Term(flip.Terms, CameraChain.AgainstFrom));
     }
 
-    [Fact]
-    public void TheBlendRidesTheCapsRestToRest()
+    [Theory]
+    [InlineData(90, 5, 0.3f)]
+    [InlineData(30, 4, 0)]
+    [InlineData(12, -6, 0.2f)]
+    [InlineData(140, 0, 0)]
+    public void ThePathKeepsTheWatchsLimitsAndArrivesOnce(float turn, float takeDeg, float slide)
     {
-        // A turn needing its whole time at the caps eases over the share that keeps it at the speed cap, and the blend's acceleration
-        // is the caps' own: no more than StopTurnAcceleration, where a smoothstep asked half as much again.
-        const float turn = 90;
-        var need = (int)MathF.Ceiling(BeatShots.TurnTime(turn * MathF.PI / 180, Tuning) * 60);
-        var p = CameraChain.Ease(turn, need, Tuning);
-        Assert.InRange(p, 0.05f, 0.5f);
-        var most = 0f;
-        for (var i = 1; i < need; i++)
+        // A transition from rest into a take turning takeDeg a second (and its aim sliding), over the time its turn needs at the
+        // watch's limits: the yaw's speed and acceleration within them, never past where it's headed, and into the take's own move where
+        // it goes on the way the pan came; where it doesn't, at rest and the move eased off from there.
+        const float Deg = MathF.PI / 180;
+        var l = PathLimits.Of(Tuning);
+        var need = (int)MathF.Ceiling(BeatShots.TurnTime(turn * Deg, Tuning) * 60) + 1;
+        need = Math.Max(need, Tuning.Flight(slide * 3));
+        var from = Pose(At(0, 0), 0, 12, 9);
+        var to = Pose(At(slide * 3, 0), turn, 12, 9);
+        var v1 = new PoseAxes(new System.Numerics.Vector3(slide, 0, 0), takeDeg * Deg, 0, 0);
+        var path = CameraPath.Between(from, default, to, v1, need, l);
+        Assert.True(path.Fits);
+        Shot Into(int k) => new(to.Aim + v1.Aim * ((k - need) / 60f), to.Yaw + v1.Yaw * (k - need) / 60f, to.Pitch, to.Distance);
+        var (was, speed) = (from, 0f);
+        var (most, accel, back) = (0f, 0f, 0f);
+        for (var k = 1; k <= need + 30; k++)
         {
-            var a = (CameraChain.Blend((i + 1) / (float)need, p) - 2 * CameraChain.Blend(i / (float)need, p) + CameraChain.Blend((i - 1) / (float)need, p)) * turn * 3600;
-            most = MathF.Max(most, MathF.Abs(a));
+            var at = path.At(k, Into(k));
+            var v = Shot.Wrap(at.Yaw - was.Yaw) * 60;
+            most = MathF.Max(most, MathF.Abs(v));
+            accel = MathF.Max(accel, MathF.Abs(v - speed) * 60);
+            if (k <= need && v < 0)
+                back = MathF.Max(back, -v);
+            (was, speed) = (at, v);
         }
-        Assert.True(most <= Tuning.StopTurnAcceleration * 1.05f, $"blend acceleration {most}°/s²");
-        Assert.Equal(1, CameraChain.Blend(1, p), 4);
-        Assert.Equal(0.5f, CameraChain.Blend(0.5f, 0.5f), 4);
+        Assert.True(most <= l.TurnSpeed * 1.01f, $"yaw speed {most / Deg}°/s");
+        Assert.True(accel <= l.Turn * 1.05f, $"yaw acceleration {accel / Deg}°/s²");
+        Assert.True(back == 0, $"turned back {back / Deg}°/s on the way");
+        Assert.Equal(to.Yaw, path.At(need, Into(need)).Yaw, takeDeg < 0 ? 0.01f : 1e-3f);
+        // Arrived, it's on the take's own pose once any ease off is done.
+        var late = need + path.EaseTicks;
+        Assert.Equal(Into(late).Yaw, path.At(late, Into(late)).Yaw, 1e-3f);
+        Assert.Equal(Into(late).Aim.X, path.At(late, Into(late)).Aim.X, 1e-3f);
     }
 
     // Two blows at places 14 units apart, the first's pair along X and the second's along Z, so their side-on views are 90° round.

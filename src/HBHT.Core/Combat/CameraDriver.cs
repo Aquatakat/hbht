@@ -174,6 +174,9 @@ public sealed class CameraDriver
                 var turned = Shot.Wrap(offer.At(offer.Left).Yaw - offer.At(0).Yaw);
                 _leadMove = MathF.Abs(turned) < 2 * Deg ? null : turned > 0 ? TakeMove.OrbitLeft : TakeMove.OrbitRight;
             }
+            // Held till the first plan: the lead-in's end, or where the camera comes to rest under the watch's limits.
+            _hold = _lead is { } l0 ? l0.At(l0.End) : Stop(motion, t).Pose;
+            (_drawnOf, _bridge, _ahead) = (null, null, null);
         }
         _offer = null;
         if (_lead is { } led && now > led.End)
@@ -200,33 +203,23 @@ public sealed class CameraDriver
         if (Plan is null)
         {
             // Kept: slowing onto where it comes to rest, so nothing jolts (rule 10); or riding the aim's pan on to its end.
-            var rest = motion.Rest;
-            if (LeadAt(now, null) is { } riding)
-            {
-                Ride(motion, riding, now);
-                rest = riding;
-            }
-            else
-                motion.Step(rest);
+            var held = Draw(motion, now, false, t);
             Line = $"driver: keeping the aim's pose, {now - _begin} ticks into the sequence, the timeline {(tl.Complete ? "complete" : "not complete")}";
             Spent(field, tests, priced);
             Profiled(now, tick0);
-            (Goal, Shown) = (rest, motion.Current);
+            (Goal, Shown) = (held, motion.Current);
             Unplanned(tl, now);
-            return rest;
+            return held;
         }
 
-        // Check the next strike: where the mover will be as it strikes, along the chain, sees the target, or it's repaired.
+        // Check the next strike: where the camera will be as it strikes, along the path drawn, sees the target, or it's repaired.
         priced += Check(tl, composer, motion, field, t, now, budget - priced, ref cut);
 
         RunOn(tl, field, t, now);
         var plan = Plan!;
-        var goal = plan.At(now) ?? motion.Current;
-        var next = plan.At(now + 1) ?? goal;
         var planCut = plan.Transitions.Any(x => x.Cut && x.Leave == now);
         if (planCut && !cut)
         {
-            motion.Cut(goal);
             cut = true;
             Cuts++;
             var tr = plan.Transitions.First(x => x.Cut && x.Leave == now);
@@ -239,15 +232,9 @@ public sealed class CameraDriver
                 hid = $", {first.Target.Sheet.Name} struck at {first.Strike} from the start pose {field.Arena.Sees(start, new ShotSubject(fat, first.Target.Body.ScaledRadius), field.BodiesAt(first.Strike))?.ToString() ?? "seen"}";
             CutNotes.Add($"{now}: the chain's own cut into take {Index(plan, now) + 1}, needing {tr.Need} ticks of {tr.There} (turn {tr.Turn:F0}°, travel {tr.Travel:F1}, pitch {tr.PitchChange:F0}°), {now - _begin} ticks into the sequence, its plan made {plan.Now - _begin} ticks in{hid}");
         }
-        else if (!cut && LeadAt(now, plan) is { } riding)
-        {
-            goal = riding;
-            Ride(motion, riding, now);
-        }
-        else if (!cut)
-            motion.Step(goal, Speeds(goal, next));
         if (cut)
             _lead = null;
+        var goal = Draw(motion, now, cut, t);
         Where = (Index(plan, now), Travelling(plan, now));
         Unplanned(tl, now);
         Line = Where.Take < 0 ? "driver: leaving the start pose" : string.Create(CultureInfo.InvariantCulture,
@@ -399,39 +386,165 @@ public sealed class CameraDriver
     private static (Vector3 Aim, float Yaw, float Pitch, float Distance) Speeds(Shot a, Shot b) =>
         ((b.Aim - a.Aim) * 60, Shot.Wrap(b.Yaw - a.Yaw) * 60, (b.Pitch - a.Pitch) * 60, MathF.Log(MathF.Max(b.Distance, 1e-3f) / MathF.Max(a.Distance, 1e-3f)) * 60);
 
-    // The mover put on the lead-in's pose for tick k, at the pan's own speed (its pose a tick on), at rest at its end.
-    private void Ride(CappedMotion motion, Shot pose, int k)
+    /// <summary>The pose held while no plan is in place: the lead-in's end, or where the camera came to rest as the sequence began.</summary>
+    private Shot _hold;
+
+    /// <summary>What the pose drawn last tick was on (the plan, the lead-in, the hold): a change under the camera bridges.</summary>
+    private object? _drawnOf;
+
+    private static readonly object Leading = new(), Holding = new();
+
+    /// <summary>The bridge in flight: the tick it began and the error it takes to nothing (<see cref="CameraPath.Settle"/>).</summary>
+    private (int Begin, CameraPath Path, (Shot Pose, Shot Next) Joins)? _bridge;
+
+    /// <summary>The longest a bridge is looked for over, drawn ticks.</summary>
+    private const int BridgeMost = 180;
+
+    /// <summary>Whether the pose drawn this tick is on a bridge, not the path itself.</summary>
+    public bool Bridging { get; private set; }
+
+    /// <summary>Every bridge: the drawn tick it began, its ticks, and why (what the path under the camera changed to).</summary>
+    public List<(int Tick, int Ticks, string Why)> Bridges { get; } = [];
+
+    // The path on drawn tick k: the lead-in while it's ridden, the plan, or the pose held.
+    private Shot PathAt(int k) => LeadAt(k, Plan) ?? Plan?.At(k) ?? _hold;
+
+    /// <summary>The pose drawn on drawn tick <paramref name="k"/> as things stand: the path, and the bridge onto it while one is in flight.</summary>
+    private Shot DrawnAt(int k) => _bridge is { } b && k - b.Begin < b.Path.Ticks + b.Path.EaseTicks ? b.Path.At(k - b.Begin, PathAt(k)) : PathAt(k);
+
+    /// <summary>
+    /// Draws this tick (section 10): the pose is the path's, the plan's pose for the tick (<see cref="CameraChainPlan.At"/>), the lead-in's
+    /// or the pose held, put on the old camera's mover with its speeds (<see cref="CappedMotion.Take"/>) as the follow camera and the aim
+    /// put theirs, so nothing chases it. Where the path under the camera changed since the last tick (a first plan, a replan or repair
+    /// that changed the take shown or the transition in flight, a take turned back), a bridge takes the pose and speeds drawn onto it
+    /// within the watch's limits; a cut is a cut.
+    /// </summary>
+    private Shot Draw(CappedMotion motion, int now, bool cut, CameraTuning t)
     {
-        Riding = true;
-        var next = _lead is { } l && k < l.End ? l.At(k + 1) : pose;
-        var (aim, yaw, pitch, distance) = Speeds(pose, next);
-        motion.Take(pose, aim, yaw, pitch, distance);
+        object on = LeadAt(now, Plan) is not null ? Leading : (object?)Plan ?? Holding;
+        // The aim's pan ridden in is the aim's own path going on (section 12): taken up as it is, at its own rate, as before.
+        if (cut || on == Leading && _drawnOf is null)
+            _bridge = null;
+        else if (!ReferenceEquals(on, _drawnOf))
+        {
+            // A plan from the camera, not yet left: it starts where the camera comes to rest, so its first transition leaves once the
+            // bridge has slowed it there (never both moving it at once, which no bridge onto a path speeding up at the limit can join).
+            if (Plan is { Start: { } start } pl && ReferenceEquals(on, pl) && pl.Transitions.Count > 0 && pl.Transitions[0] is { Cut: false } tr0 && now <= tr0.Leave)
+            {
+                var l = PathLimits.Of(t);
+                var (y0, p0, d0) = motion.Speeds;
+                var v = new PoseAxes(motion.AimSpeed, y0, p0, d0);
+                var c = (v * (1 / 60f)).Onto(motion.Current);
+                for (var n = 1; n <= 60; n++)
+                {
+                    if (!CameraPath.Between(c, v, start, default, n, l).Fits)
+                        continue;
+                    var later = now + n;
+                    if (later > tr0.Leave && later + tr0.Need <= (pl.Transitions.Count > 1 ? pl.Transitions[1].Leave : int.MaxValue))
+                    {
+                        Plan = pl with { Transitions = [tr0 with { Leave = later, There = tr0.There - (later - tr0.Leave) }, .. pl.Transitions.Skip(1)] };
+                        on = Plan;
+                    }
+                    break;
+                }
+            }
+            Bridge(motion, now, t, on == Leading ? "the lead-in" : on == Holding ? "the hold" : _drawnOf is CameraChainPlan ? "a new plan" : "the first plan");
+        }
+        _drawnOf = on;
+        Riding = on == Leading;
+        var goal = DrawnAt(now);
+        var next = DrawnAt(now + 1);
+        Bridging = _bridge is { } b && now - b.Begin < b.Path.Ticks + b.Path.EaseTicks;
+        if (_bridge is { } e && now + 1 - e.Begin >= e.Path.Ticks + e.Path.EaseTicks)
+            _bridge = null;
+        var (aim, yaw, pitch, distance) = Speeds(goal, next);
+        motion.Take(goal, aim, yaw, pitch, distance);
+        _ahead = (now + 1, next, DrawnAt(now + 2));
+        return goal;
     }
 
-    /// <summary>The mover stepped along the chain to drawn tick <paramref name="to"/>, from a copy: where it will be then.</summary>
-    private Shot Predict(CappedMotion motion, CameraChainPlan plan, int now, int to, CameraTuning t)
+    /// <summary>Where the camera would have been drawn next tick and the tick after, as things stood: what a change of path bridges from.</summary>
+    private (int Tick, Shot Pose, Shot Next)? _ahead;
+
+    // A bridge from where the camera was going this tick, at the speeds it had, onto the path now, if they're apart by more than a hair;
+    // a path the same where the camera is (a replan keeping the takes it's in) keeps any bridge in flight.
+    private void Bridge(CappedMotion motion, int now, CameraTuning t, string why)
     {
-        var copy = motion.Copy();
-        // Through tick to: Check runs before this tick's step, so the pose shown on the strike's tick is the one after stepping it.
-        for (var k = now; k <= to; k++)
+        Shot on;
+        PoseAxes v;
+        if (_ahead is { } a && a.Tick == now)
+            // Its speed at this tick, between the step drawn and the one it was to take.
+            (on, v) = (a.Pose, PoseAxes.Between(motion.Current, a.Next) * 30);
+        else
         {
-            // The caps the driver sets each tick (Caps), so the copy is the mover's path by construction.
-            if (k > now)
-                copy.NearestDistance = MathF.Min(t.NearestDistance, copy.Current.Distance);
-            if (LeadAt(k, plan) is { } riding)
-            {
-                var ahead = _lead is { } l && k < l.End ? l.At(k + 1) : riding;
-                var (a, y, p, d) = Speeds(riding, ahead);
-                copy.Take(riding, a, y, p, d);
-                continue;
-            }
-            var g = plan.At(k) ?? copy.Current;
-            if (plan.Transitions.Any(x => x.Cut && x.Leave == k))
-                copy.Cut(g);
-            else
-                copy.Step(g, Speeds(g, plan.At(k + 1) ?? g));
+            var (y0, p0, d0) = motion.Speeds;
+            v = new PoseAxes(motion.AimSpeed, y0, p0, d0);
+            on = (v * (1 / 60f)).Onto(motion.Current);
         }
-        return copy.Current;
+        // A bridge in flight goes on where the path it joins is the same where it joins it.
+        if (_bridge is { } inFlight && now - inFlight.Begin < inFlight.Path.Ticks + inFlight.Path.EaseTicks)
+        {
+            var end = inFlight.Begin + inFlight.Path.Ticks;
+            if (Hair(inFlight.Joins.Pose, PathAt(end), PoseAxes.Between(inFlight.Joins.Pose, inFlight.Joins.Next), PoseAxes.Between(PathAt(end), PathAt(end + 1))))
+                return;
+        }
+        _bridge = null;
+        var (p, p1) = (PathAt(now), PathAt(now + 1));
+        var e = PoseAxes.Between(p, on);
+        var ev = v + PoseAxes.Between(p, p1) * -60;
+        if (Hair(on, p, v * (1 / 60f), PoseAxes.Between(p, p1)))
+            return;
+        // A path of its own from the pose and speeds drawn to the path's pose and speeds some ticks on, within the watch's limits: the
+        // least ticks that fit without passing where it's headed, else (the camera already moving past it) the least that fit at all;
+        // so a slow move goes on onto the path's.
+        var l = PathLimits.Of(t);
+        CameraPath? found = null;
+        // Without passing where it's headed within a second; else (a hair of speed the other way, or the camera already going past) the
+        // least that fits at all.
+        for (var n = 1; n <= 60 && found is null; n++)
+            Try(n, true, out found);
+        var most = Math.Max(BridgeMost, Plan is { } bp && Index(bp, now) is var bi and >= 0 && bi < bp.Transitions.Count ? bp.Transitions[bi].Arrive - now + 60 : 0);
+        for (var n = 1; n <= most && found is null; n++)
+            Try(n, false, out found);
+        var path = found ?? Path(BridgeMost, false);
+        _bridge = (now, path, (PathAt(now + path.Ticks), PathAt(now + path.Ticks + 1)));
+        Bridges.Add((now, path.Ticks, why + string.Create(CultureInfo.InvariantCulture, $" [e {e.Aim.Length():F2} {e.Yaw / Deg:F1}° {e.Pitch / Deg:F1}° {e.Log:F2}; v {ev.Aim.Length():F2} {ev.Yaw / Deg:F1} {ev.Pitch / Deg:F1} {ev.Log:F2}]{(found is null ? " NOT FITTING" : "")}")));
+
+        bool Try(int n, bool once, out CameraPath? fit)
+        {
+            var c = Path(n, once);
+            fit = c.Fits ? c : null;
+            return c.Fits;
+        }
+
+        CameraPath Path(int n, bool once)
+        {
+            var (to, to1) = (PathAt(now + n), PathAt(now + n + 1));
+            return CameraPath.Between(on, v, to, PoseAxes.Between(to, to1) * 60, n, l, once, exact: true);
+        }
+    }
+
+    // Two poses and their steps a tick apart within a hair of each other.
+    private static bool Hair(Shot a, Shot b, PoseAxes va, PoseAxes vb)
+    {
+        var e = PoseAxes.Between(b, a);
+        var ev = va + vb * -1;
+        return e.Aim.Length() < 1e-3f && MathF.Abs(e.Yaw) < 1e-4f && MathF.Abs(e.Pitch) < 1e-4f && MathF.Abs(e.Log) < 1e-4f
+            && ev.Aim.Length() < 0.02f / 60 && MathF.Abs(ev.Yaw) < 2e-3f / 60 && MathF.Abs(ev.Pitch) < 2e-3f / 60 && MathF.Abs(ev.Log) < 2e-3f / 60;
+    }
+
+    /// <summary>Where the camera comes to rest from the pose drawn and its speeds, each axis slowing at the watch's limit, and the ticks it takes.</summary>
+    private static (Shot Pose, int Ticks) Stop(CappedMotion motion, CameraTuning t)
+    {
+        var l = PathLimits.Of(t);
+        // From where it goes on to next tick, as the bridge sets off from there.
+        var (y, p, d) = motion.Speeds;
+        var a = motion.AimSpeed;
+        var c = (new PoseAxes(a, y, p, d) * (1 / 60f)).Onto(motion.Current);
+        var pose = new Shot(c.Aim + a * (a.Length() / (2 * l.Aim)), c.Yaw + y * MathF.Abs(y) / (2 * l.Turn), c.Pitch + p * MathF.Abs(p) / (2 * l.Pitch),
+            c.Distance * MathF.Exp(d * MathF.Abs(d) / (2 * l.Zoom)));
+        var ticks = (int)MathF.Ceiling(MathF.Max(MathF.Max(a.Length() / l.Aim, MathF.Abs(y) / l.Turn), MathF.Max(MathF.Abs(p) / l.Pitch, MathF.Abs(d) / l.Zoom)) * 60) + 1;
+        return (pose, ticks);
     }
 
     /// <summary>
@@ -451,7 +564,7 @@ public sealed class CameraDriver
             // running on past its end.
             if (_beyond && !_takeBeats.Any(b => b.Contains(r.Beat)))
                 continue;
-            if (Unseen(r, motion, field, now) is not { } why)
+            if (Unseen(r, field) is not { } why)
                 continue;
             if (state == 0)
             {
@@ -470,7 +583,7 @@ public sealed class CameraDriver
                 _pending.Rushed = true;
                 priced += Advance(motion, field, t, now, left - priced);
             }
-            if (state <= 1 && _repaired[r.Beat] == 1 && Unseen(r, motion, field, now) is null)
+            if (state <= 1 && _repaired[r.Beat] == 1 && Unseen(r, field) is null)
                 continue;
             if (r.Strike - now > t.ChainLead)
                 return priced;
@@ -512,9 +625,10 @@ public sealed class CameraDriver
             var to = holding?.Running(now) ?? plan.At(now) ?? motion.Current;
             motion.Cut(to);
             Plan = plan;
+            _bridge = null;
             cut = true;
             Cuts++;
-            var still = Unseen(r, motion, field, now);
+            var still = Unseen(r, field);
             CutNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: cut for {r.Target.Sheet.Name} struck at {r.Strike}, unseen ({why}) after planning again, at the chain's own pose {(own is null ? "seen" : $"unseen ({own})")}; cut to {verified}; {(still is null ? "seen from the cut" : $"still unseen from the cut ({still})")}"));
             Note(CutNotes[^1]);
             // Everything after is planned from the cut, riding the take cut to.
@@ -536,37 +650,27 @@ public sealed class CameraDriver
     }
 
     /// <summary>
-    /// Whether the mover, stepped along the plan, would leave <paramref name="r"/>'s target unseen. The mover follows the plan exactly as
-    /// the prediction steps it, so the answer is kept while the plan and the mover's last cut are the same (it changed only if a plan or a
-    /// cut did): one prediction a strike a plan, not one a tick.
+    /// Whether the pose drawn as <paramref name="r"/> strikes (<see cref="DrawnAt"/>: the plan's, or a bridge onto it) leaves its target
+    /// unseen. Kept while the plan, the cuts and the bridge are the same: one sight test a strike a plan, not one a tick.
     /// </summary>
-    private CameraRefusal? Unseen(ScheduledResult r, CappedMotion motion, CameraField field, int now)
+    private CameraRefusal? Unseen(ScheduledResult r, CameraField field)
     {
         if (Plan is not { } plan || (r.TargetAt ?? field.Place(r.Target, r.Strike)) is not { } at)
             return null;
-        if (!ReferenceEquals(_seenPlan, plan) || _seenCuts != Cuts)
+        var bridge = _bridge?.Begin ?? int.MinValue;
+        if (!ReferenceEquals(_seenPlan, plan) || _seenCuts != Cuts || _seenBridge != bridge)
         {
             _seen.Clear();
-            (_seenPlan, _seenCuts) = (plan, Cuts);
+            (_seenPlan, _seenCuts, _seenBridge) = (plan, Cuts, bridge);
         }
         if (_seen.TryGetValue((r.Beat, r.Strike), out var known))
             return known;
-        var pose = Predict(motion, plan, now, r.Strike, field.Arena.Tuning);
-        Predicted += r.Strike - now;
-        Predictions[r.Strike] = (plan, Cuts, pose);
-        return _seen[(r.Beat, r.Strike)] = field.Arena.Sees(pose, new ShotSubject(at, r.Target.Body.ScaledRadius), field.BodiesAt(r.Strike));
+        return _seen[(r.Beat, r.Strike)] = field.Arena.Sees(DrawnAt(r.Strike), new ShotSubject(at, r.Target.Body.ScaledRadius), field.BodiesAt(r.Strike));
     }
 
     private readonly Dictionary<(Beat, int), CameraRefusal?> _seen = [];
     private CameraChainPlan? _seenPlan;
-    private int _seenCuts;
-
-    /// <summary>The pose predicted for each strike tick, with the plan and the cut count it was predicted under, for the tests: the mover
-    /// is there at the strike wherever neither changed between.</summary>
-    public Dictionary<int, (CameraChainPlan Plan, int Cuts, Shot Pose)> Predictions { get; } = [];
-
-    /// <summary>Mover steps predicted, in all.</summary>
-    public long Predicted { get; private set; }
+    private int _seenCuts, _seenBridge;
 
     /// <summary>A plan being made a budget a tick (<see cref="CameraChain.Planning"/>): what it was begun from and for.</summary>
     private sealed record Pending(CameraChain.Planning? Planning, CameraChainPlan? Over, int Kept, IReadOnlyList<CameraMoment> Moments, string Why,
@@ -687,7 +791,7 @@ public sealed class CameraDriver
             present = last.Take.Running(Math.Max(last.Ready, Plan.Transitions[k - 1].Arrive));
         }
         else
-            present = StartOf(motion, now).Pose;
+            present = StartOf(motion, now, t).Pose;
         var planning = rest.Count == 0 ? null : CameraChain.Begin(rest, now, present, dice, field, t.PlannerMostWork);
         _pending = new Pending(planning, k > 0 ? Plan : null, k, rest, why, dropped, now, field.Arena.SightTests, CameraProfile.Now, signature)
         {
@@ -734,10 +838,10 @@ public sealed class CameraDriver
             }
             else
             {
-                // Priced from the camera's real speed now: from where it comes to rest, as it gets there; every strike judged from where
-                // the mover following the chain will be.
-                var (_, ticks) = StartOf(motion, now);
-                pl.Leaving(new ChainStart(now + ticks, _lead is not null && now <= _lead.Value.End ? _leadMove : null), (q, at) => Predict(motion, q, now, at, t));
+                // Priced from the camera's real speed now: from where it comes to rest, as it gets there. Every strike is judged on the
+                // plan's own path, which is the pose drawn.
+                var (_, ticks) = StartOf(motion, now, t);
+                pl.Leaving(new ChainStart(now + ticks, _lead is not null && now <= _lead.Value.End ? _leadMove : null));
             }
             spent = pl.Pump(left, within: bound);
             MostStep = Math.Max(MostStep, pl.Largest);
@@ -777,7 +881,9 @@ public sealed class CameraDriver
         if (p.Kept > 0)
         {
             // The kept takes are as they were begun from, the start's transitions priced from the tick the plan is left on.
-            var old3 = p.Over!;
+            // The kept takes as they're drawn now: the plan in place, which may have changed under the replan (its first transition left
+            // once a bridge had slowed the camera, a take turned back), not as it was when the replan was begun.
+            var old3 = Plan is { } cur && cur.Takes.Count >= p.Kept ? cur : p.Over!;
             var after = found;
             plan = old3 with
             {
@@ -793,8 +899,12 @@ public sealed class CameraDriver
         }
         else
         {
-            var (pose, tick) = StartOf(motion, now);
-            plan = found ?? Idle(motion, pose, now + tick, t);
+            // From the camera as it is now, which went on along the plan it rode while this one was made: its start where the camera
+            // comes to rest from here, which the bridge slows it onto.
+            var (pose, tick) = StartOf(motion, now, t);
+            // Kept as priced where the path from there wouldn't fit the time its transition was given.
+            plan = found is { } f0 ? f0 with { Start = pose } is var moved && (moved.Transitions.Count == 0 || moved.Transitions[0].Cut || moved.Path(0).Fits) ? moved : f0
+                : Idle(motion, pose, now + tick, t);
             _takeBeats = Beats(plan, rest);
             _takeSubjects = SubjectsOf(plan, rest);
             if (Plan is null)
@@ -826,8 +936,9 @@ public sealed class CameraDriver
         const int span = 600;
         var turn = way * t.PlannerIdleTurn * Deg * span / 60;
         var take = new CameraTake(way > 0 ? TakeMove.OrbitLeft : TakeMove.OrbitRight, pose, pose with { Yaw = pose.Yaw + turn }, start, start + span, turn);
+        // Set off from rest into the orbit over a half second, within the watch's limits, rather than at its speed at once.
         return new CameraChainPlan(start, pose, [new ChainTake(take, 0, -1, new CameraJudgement(null, []), start, start)],
-            [new CameraTransition(0, 0, 0, 0, 0, false, start, [])], [], 0, 0, 0, 0, 0);
+            [new CameraTransition(0, 0, 0, 30, 30, false, start, [])], [], 0, 0, 0, 0, 0) { Limits = PathLimits.Of(t) };
     }
 
     /// <summary>The moments planned at once: the first <see cref="CameraTuning.PlannerHorizon"/>, or all.</summary>
@@ -847,19 +958,9 @@ public sealed class CameraDriver
         (r.TargetAt ?? field.Place(r.Target, r.Strike)) is { } at && plan.At(r.Strike) is { } pose
             ? field.Arena.Sees(pose, new ShotSubject(at, r.Target.Body.ScaledRadius), field.BodiesAt(r.Strike)) : null;
 
-    // Where a plan from the mover starts: where the lead-in ends, while it's ridden; else where the mover comes to rest.
-    private (Shot Pose, int Ticks) StartOf(CappedMotion motion, int now) =>
-        _lead is { } l && now <= l.End ? (l.At(l.End), l.End - now) : Stopping(motion);
-
-    /// <summary>Where the mover comes to rest from its speeds (<see cref="CappedMotion.Rest"/>), and about how many ticks it takes.</summary>
-    private static (Shot Pose, int Ticks) Stopping(CappedMotion motion)
-    {
-        var caps = motion.Caps;
-        var (yaw, pitch, _) = motion.Speeds;
-        var turn = MathF.Max(MathF.Abs(yaw), MathF.Abs(pitch)) / MathF.Max(caps.Turn * Deg, 1e-3f);
-        var aim = motion.AimSpeed.Length() / MathF.Max(caps.Aim, 1e-3f);
-        return (motion.Rest, (int)MathF.Ceiling(MathF.Max(turn, aim) * 60));
-    }
+    // Where a plan from the camera starts: where the lead-in ends, while it's ridden; else where the camera comes to rest.
+    private (Shot Pose, int Ticks) StartOf(CappedMotion motion, int now, CameraTuning t) =>
+        _lead is { } l && now <= l.End ? (l.At(l.End), l.End - now) : Stop(motion, t);
 
     private (Combatant Who, CameraOpeningChoice? Choice, Shot? Pose, bool Keep)? _opening;
 

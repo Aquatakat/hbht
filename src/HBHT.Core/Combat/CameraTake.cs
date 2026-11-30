@@ -45,16 +45,46 @@ public sealed record CameraTake(TakeMove Move, Shot From, Shot To, int Start, in
     public Shot Running(int tick)
     {
         var f = End <= Start ? 0 : (tick - Start) / (float)(End - Start);
-        var fd = Math.Clamp(f, -0.5f, 1.5f);
-        return new Shot(AimAt(tick), From.Yaw + Turn * f, From.Pitch + (To.Pitch - From.Pitch) * Math.Clamp(f, 0, 1),
-            From.Distance + (To.Distance - From.Distance) * fd);
+        var span = Math.Max(1, End - Start) / 60f;
+        // Where the pitch and the distance start and stop moving, they ease in and out within the watch's limits, so the pose drawn
+        // riding the take never jolts (section 10: what's drawn is the plan).
+        var l = PathLimits.Default;
+        var dp = To.Pitch - From.Pitch;
+        var dd = To.Distance - From.Distance;
+        var fd = Soft(f, -0.5f, 1.5f, MathF.Abs(dd) / (span * span * 2 * l.Zoom * MathF.Max(MathF.Min(From.Distance, To.Distance), 0.5f)));
+        return new Shot(AimAt(tick, true), From.Yaw + Turn * f, From.Pitch + dp * Soft(f, 0, 1, MathF.Abs(dp) / (span * span * 2 * l.Pitch)),
+            From.Distance + dd * fd);
     }
 
-    // The aim moves from From's to To's over the take, a truck's by AimBy (its walk's end), and holds after.
-    private System.Numerics.Vector3 AimAt(int tick)
+    /// <summary>
+    /// <paramref name="f"/> held within <paramref name="lo"/> to <paramref name="hi"/>, easing onto each bound over <paramref name="w"/>
+    /// either side of it (a constant slowing, <c>1/(2w)</c> in <paramref name="f"/>'s units), so a move stops and starts without a jolt.
+    /// </summary>
+    internal static float Soft(float f, float lo, float hi, float w)
+    {
+        w = MathF.Min(w, (hi - lo) / 2);
+        if (w <= 1e-6f)
+            return Math.Clamp(f, lo, hi);
+        if (f >= hi + w)
+            return hi;
+        if (f > hi - w)
+            return f - (f - hi + w) * (f - hi + w) / (4 * w);
+        if (f <= lo - w)
+            return lo;
+        if (f < lo + w)
+            return f + (lo + w - f) * (lo + w - f) / (4 * w);
+        return f;
+    }
+
+    // The aim moves from From's to To's over the take, a truck's by AimBy (its walk's end), and holds after; riding, it eases in and out.
+    private System.Numerics.Vector3 AimAt(int tick, bool soft = false)
     {
         var by = AimBy ?? End;
-        var f = by <= Start ? 1 : Math.Clamp((tick - Start) / (float)(by - Start), 0, 1);
+        if (by <= Start)
+            return To.Aim;
+        var raw = (tick - Start) / (float)(by - Start);
+        var span = (by - Start) / 60f;
+        var f = soft ? Soft(raw, 0, 1, Vector3.Distance(From.Aim, To.Aim) / (span * span * 2 * PathLimits.Default.Aim)) : Math.Clamp(raw, 0, 1);
         return Vector3.Lerp(From.Aim, To.Aim, f);
     }
 

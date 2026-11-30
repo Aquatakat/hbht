@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using HBHT.Core.Cameras;
 using HBHT.Core.Combat;
 
@@ -35,6 +36,14 @@ public sealed partial class StartEarlyTests
         public List<string> CutNotes = [];
         public int OverBudget, Budget, RanOn, TurnedBack, Predictions, PredictionsMissed;
         public float PredictionOff;
+        public string BridgeNote = "";
+
+        /// <summary>Each transition driven, by its take and leaving: the most the pose shown stood past the take's own, yaw (°) and aim (units), its arrival and its slide.</summary>
+        public readonly Dictionary<(int, int), (float Yaw, float Aim, int Arrive, float Slide)> Past = [];
+
+        public string Arrivals() => string.Create(CultureInfo.InvariantCulture,
+            $"arrivals {Past.Count}: yaw past 1° {Past.Values.Count(p => p.Yaw > 1)}, aim past a quarter {Past.Values.Count(p => p.Aim > 0.25f)}; most yaw {Past.Values.Select(p => p.Yaw).DefaultIfEmpty().Max():F2}°, aim {Past.Values.Select(p => p.Aim).DefaultIfEmpty().Max():F2}");
+        public int BridgeLongest;
         public CameraTuning Tuning = new();
         public readonly List<OpeningMeasure> Opened = [];
         public string OpeningCost = "";
@@ -108,7 +117,7 @@ public sealed partial class StartEarlyTests
             $"watching {Watching} ticks (in the player's turn {StickDriven}); last strike {LastStrike}; struck {Struck}, seen {Seen}, unseen {string.Join(", ", Unseen.Select(k => $"{k.Key} {k.Value}"))}; "
             + $"longest rest {RestLongest}; cuts watching {CutsWatching} (present camera's {PresentCutsWatching}); yaw rate {YawRate:F1}°/s, pitch rate {PitchRate:F1}°/s, yaw accel {YawAccel:F0}°/s², "
             + $"pitch accel {PitchAccel:F0}°/s², aim accel {AimAccel:F1} u/s²; eye below ground {BelowGround}; openings {Openings} (cut {OpeningsCut}, kept {OpeningsKept}, glided {OpeningsOther}); "
-            + $"plans {Plans}, replans {Replans}, repairs {Repairs}; most work a tick {MostWork.Planned} work, {MostWork.Sight} sight tests; slowest tick {Slowest:F1} ms; first plans late {string.Join(" ", FirstLate.Order())}; capped {Capped}; hurried {Hurried} (replans late by {string.Join(" ", HurriedLate.Order())}); ticks a tenth past the budget {OverBudget}; ran on {RanOn}, turned back {TurnedBack}; predictions checked {Predictions}, off {PredictionsMissed} (most {PredictionOff:F4})");
+            + $"plans {Plans}, replans {Replans}, repairs {Repairs}; most work a tick {MostWork.Planned} work, {MostWork.Sight} sight tests; slowest tick {Slowest:F1} ms; first plans late {string.Join(" ", FirstLate.Order())}; capped {Capped}; hurried {Hurried} (replans late by {string.Join(" ", HurriedLate.Order())}); ticks a tenth past the budget {OverBudget}; ran on {RanOn}, turned back {TurnedBack}; ticks drawn on the plan checked {Predictions}, off {PredictionsMissed} (most {PredictionOff:F4}); {BridgeNote}");
     }
 
     private static readonly Dictionary<string, PlannerMeasure> PlannerFights = [];
@@ -255,17 +264,35 @@ public sealed partial class StartEarlyTests
                 }
                 if (!driving && director.Watching && !live && cut)
                     m.PresentCutsWatching++;
-                // The pose predicted for a strike when its plan was made is the pose shown as it strikes, where neither plan nor cut came between.
-                if (driving && director.Driver.Predictions.TryGetValue(d, out var pr) && ReferenceEquals(pr.Plan, director.Driver.Plan) && pr.Cuts == director.Driver.Cuts)
+                // What's drawn is the plan (section 10): every tick the driver has the picture on a plan, riding no lead-in and no bridge in
+                // flight, the pose shown is the plan's pose for the tick.
+                if (driving && !director.Driver.Bridging && !director.Driver.Riding && director.Driver.Plan?.At(d) is { } planned)
                 {
                     m.Predictions++;
-                    var off = MathF.Max(MathF.Abs(Shot.Wrap(pr.Pose.Yaw - shot.Yaw)) + MathF.Abs(pr.Pose.Pitch - shot.Pitch), Vector3.Distance(pr.Pose.Aim, shot.Aim) + MathF.Abs(pr.Pose.Distance - shot.Distance));
+                    var off = MathF.Max(MathF.Abs(Shot.Wrap(planned.Yaw - shot.Yaw)) + MathF.Abs(planned.Pitch - shot.Pitch), Vector3.Distance(planned.Aim, shot.Aim) + MathF.Abs(planned.Distance - shot.Distance));
                     m.PredictionOff = MathF.Max(m.PredictionOff, off);
                     if (off > 1e-3f)
                     {
                         m.PredictionsMissed++;
-                        m.Notes.Add($"prediction off at {d} by {off}");
+                        m.Notes.Add($"drawn off the plan at {d} by {off}");
                     }
+                }
+                // Rule 9's arrival: from leaving to a second after arriving, how far the pose shown stands past the take's own pose for the
+                // tick, the way the transition went (the yaw's turn, the aim's slide).
+                if (driving && director.Driver.Plan is { } ap && director.Driver.Where.Take is var an and >= 0 && an < ap.Transitions.Count
+                    && ap.Transitions[an] is { Cut: false } atr && d >= atr.Leave && d <= atr.Arrive + 60 && ap.At(atr.Leave) is { } from0)
+                {
+                    var into = ap.Takes[an].Take;
+                    var to0 = into.Running(atr.Arrive);
+                    // Travelling, against where it's headed; arrived, against the take's pose running on.
+                    var now0 = d < atr.Arrive ? to0 : into.Running(d);
+                    var turnWay = Shot.Wrap(to0.Yaw - from0.Yaw);
+                    var yawPast = MathF.Abs(turnWay) > MathF.PI / 180 ? Shot.Wrap(shot.Yaw - now0.Yaw) * MathF.Sign(turnWay) * 180 / MathF.PI : 0;
+                    var slide = to0.Aim - from0.Aim;
+                    var aimPast = slide.Length() > 0.5f ? Vector3.Dot(shot.Aim - now0.Aim, Vector3.Normalize(slide)) : 0;
+                    var key = (RuntimeHelpers.GetHashCode(ap.Takes[an]), atr.Leave);
+                    var was0 = m.Past.GetValueOrDefault(key);
+                    m.Past[key] = (MathF.Max(was0.Yaw, yawPast), MathF.Max(was0.Aim, aimPast), atr.Arrive, slide.Length());
                 }
                 if (driving && f.State == CombatState.Turn && r.Battle.State == CombatState.Turn)
                 {
@@ -307,6 +334,9 @@ public sealed partial class StartEarlyTests
                             m.YawAccel = MathF.Max(m.YawAccel, MathF.Abs(ys - s.Yaw) * 60);
                             m.PitchAccel = MathF.Max(m.PitchAccel, MathF.Abs(ps - s.Pitch) * 60);
                             m.AimAccel = MathF.Max(m.AimAccel, (aims - s.Aim).Length() * 60);
+                            var (ya, pa, aa) = (MathF.Abs(ys - s.Yaw) * 60, MathF.Abs(ps - s.Pitch) * 60, (aims - s.Aim).Length() * 60);
+                            if (ya > m.Tuning.StopTurnAcceleration * 1.01f || pa > m.Tuning.StopTurnAcceleration * 1.01f || aa > 20.4f)
+                                m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"over the limits at {d}: yaw {ya:F0}°/s² ({s.Yaw:F1} to {ys:F1}°/s), pitch {pa:F0}, aim {aa:F1}; bridging {director.Driver.Bridging}; {director.Driver.Line}"));
                         }
                         speed = (ys, ps, aims);
                         // A turn one way and back: the run's way, how far it went, and, once it's turned, how far back since.
@@ -335,7 +365,7 @@ public sealed partial class StartEarlyTests
                                     var onArrival = Math.Abs(bk.From - arrived) <= 30;
                                     if (onArrival)
                                         m.ReversalsArriving++;
-                                    m.ReversalNotes.Add(string.Create(CultureInfo.InvariantCulture, $"reversal{(onArrival ? $" on arrival ({arrived})" : "")} at {bk.From}: {bk.RunDeg:F1}° then back; {director.Driver.Line}; {(director.Driver.Plan is { } rp && director.Driver.Where.Take is var wt and >= 0 && wt < rp.Transitions.Count ? $"into it {rp.Transitions[wt].Turn:F1}° leaving {rp.Transitions[wt].Leave} need {rp.Transitions[wt].Need} ease {rp.Transitions[wt].Ease:F2}: {string.Join(", ", rp.Transitions[wt].Terms.Select(x => $"{x.Name} {x.Cost:F0}"))}" : "")}"));
+                                    m.ReversalNotes.Add(string.Create(CultureInfo.InvariantCulture, $"reversal{(onArrival ? $" on arrival ({arrived})" : "")} at {bk.From}: {bk.RunDeg:F1}° then back; {director.Driver.Line}; {(director.Driver.Plan is { } rp && director.Driver.Where.Take is var wt and >= 0 && wt < rp.Transitions.Count ? $"into it {rp.Transitions[wt].Turn:F1}° leaving {rp.Transitions[wt].Leave} need {rp.Transitions[wt].Need}: {string.Join(", ", rp.Transitions[wt].Terms.Select(x => $"{x.Name} {x.Cost:F0}"))}" : "")}"));
                                     rev.Back = null;
                                 }
                                 else
@@ -411,6 +441,9 @@ public sealed partial class StartEarlyTests
         m.Budget = m.Tuning.PlannerBudget;
         (m.MostOrdinary, m.MostStep, m.UnplannedNotes, m.EmptyNotes) = (dr.MostOrdinary, dr.MostStep, dr.UnplannedNotes, dr.EmptyNotes);
         (m.RanOn, m.TurnedBack, m.JoinedDropped) = (dr.RanOn, dr.TurnedBack, dr.JoinedDropped);
+        m.BridgeLongest = dr.Bridges.Select(b => b.Ticks).DefaultIfEmpty().Max();
+        m.BridgeNote = $"bridges {dr.Bridges.Count}, longest {m.BridgeLongest} ticks ({string.Join(", ", dr.Bridges.GroupBy(b => b.Why).Select(g => $"{g.Key} {g.Count()}"))})";
+        m.Notes.Add("bridges: " + string.Join(", ", dr.Bridges.Select(b => $"{b.Tick}+{b.Ticks} {b.Why}")));
         m.Notes.AddRange(m.ReversalNotes);
         // The pump stops at the first unit that reaches the budget, so a tick may pass it by part of a unit (at most 457, a tenth): over it by more
         // is a hurried plan's, given up to PlannerHurryMost in the tick it's needed.
@@ -448,9 +481,9 @@ public sealed partial class StartEarlyTests
             var m = PlannerFight(name);
             output?.WriteLine($"{name}: {m}");
             output?.WriteLine($"{name}: {m.Turns()}; {m.OpeningCost}");
-            output?.WriteLine($"{name}: {m.Watch()}");
+            output?.WriteLine($"{name}: {m.Watch()}; {m.Arrivals()}");
             if (file is { Length: > 0 })
-                File.AppendAllLines(file, [$"{name}: {m}", $"{name}: {m.Turns()}; {m.OpeningCost}", $"{name}: {m.Watch()}", .. m.Opened.Select(o => "  " + o), .. m.OpeningNotes.Select(n => "  " + n), .. m.Notes.Select(n => "  " + n)]);
+                File.AppendAllLines(file, [$"{name}: {m}", $"{name}: {m.Turns()}; {m.OpeningCost}", $"{name}: {m.Watch()}; {m.Arrivals()}", .. m.Opened.Select(o => "  " + o), .. m.OpeningNotes.Select(n => "  " + n), .. m.Notes.Select(n => "  " + n)]);
         }
         if (file is { Length: > 0 })
             File.AppendAllLines(file, [.. CameraChain.Planning.Calibration.Select(x => $"calibration {x.Key}: {x.Value.Ms:F0} ms, {x.Value.Work} work")]);
@@ -573,7 +606,11 @@ public sealed partial class StartEarlyTests
             // Section 4: the driver has the picture only while nobody has the stick, and the battle's last blow is watched under it.
             Check(m.StickDriven == 0, $"{name}: driven {m.StickDriven} ticks of the player's turn, {m.StickNote}");
             Check(m.LastStrike.Driven && m.LastStrike.Seen, $"{name}: the last strike at {m.LastStrike.Tick}, driven {m.LastStrike.Driven}, seen {m.LastStrike.Seen}");
-            Check(m.Predictions > 0 && m.PredictionsMissed == 0, $"{name}: of {m.Predictions} strikes' predicted poses, {m.PredictionsMissed} off the pose shown (most {m.PredictionOff})");
+            Check(m.Predictions > 0 && m.PredictionsMissed == 0, $"{name}: of {m.Predictions} ticks drawn on a plan, {m.PredictionsMissed} off the plan's pose (most {m.PredictionOff})");
+            // Every change of plan under the camera is bridged within a second (section 10).
+            Check(m.BridgeLongest <= 60, $"{name}: {m.BridgeNote}");
+            // Rule 9: a move arrives once, neither the turn nor the slide past where it's headed.
+            Check(!m.Past.Values.Any(p => p.Yaw > 1 || p.Aim > 0.25f), $"{name}: {m.Arrivals()}: {string.Join("; ", m.Past.Where(p => p.Value.Yaw > 1 || p.Value.Aim > 0.25f).Select(p => $"arriving {p.Value.Arrive}: {p.Value.Yaw:F2}°, {p.Value.Aim:F2} of {p.Value.Slide:F1}"))}");
             var bad = m.CutNotes.Where(n => !n.Contains("the chain's own cut into take 1", StringComparison.Ordinal) && !n.Contains(": cut for ", StringComparison.Ordinal)).ToList();
             Check(bad.Count == 0, $"{name}: cuts not the chain's opening or a repair's: {string.Join("; ", bad)}");
             if (expected.TryGetValue(name, out var e))

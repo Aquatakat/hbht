@@ -25,11 +25,10 @@ public sealed record ChainEnd(Shot Pose, int Tick, TakeMove? Move, IReadOnlyList
 
 /// <summary>
 /// A transition from one take to the next, priced (section 9): the turn (degrees), the travel (units), the pitch's change (degrees),
-/// the time it needs against the time there is (drawn ticks), whether it's a cut, the drawn tick the camera leaves on, its cost by term,
-/// and the share of its time its blend speeds up and slows down over (<see cref="CameraChain.Ease"/>).
+/// the time it needs against the time there is (drawn ticks), whether it's a cut, the drawn tick the camera leaves on, and its cost by
+/// term. Its path over that time is the plan's (<see cref="CameraChainPlan.Path"/>).
 /// </summary>
-public sealed record CameraTransition(float Turn, float Travel, float PitchChange, int Need, int There, bool Cut, int Leave, IReadOnlyList<CameraTerm> Terms,
-    float Ease = 0.5f)
+public sealed record CameraTransition(float Turn, float Travel, float PitchChange, int Need, int There, bool Cut, int Leave, IReadOnlyList<CameraTerm> Terms)
 {
     public float Cost => Terms.Sum(t => t.Cost);
 
@@ -57,11 +56,14 @@ public sealed record CameraChainPlan(int Now, Shot? Start, IReadOnlyList<ChainTa
 {
     public float Cost => Terms.Sum(t => t.Cost);
 
+    /// <summary>The watch's limits its paths between takes are made within (<see cref="CameraPath"/>).</summary>
+    public PathLimits Limits { get; init; } = PathLimits.Default;
+
     /// <summary>
-    /// The chain's pose on drawn tick <paramref name="tick"/>: the start pose until the first transition leaves (as the plan is made,
-    /// unless the first take's span hasn't begun); inside a take, its move
-    /// running (<see cref="CameraTake.Running"/>); between two, the two blended with an ease over the transition's time, a stand-in for
-    /// the mover; a cut jumps.
+    /// The chain's pose on drawn tick <paramref name="tick"/>, which is the pose drawn: the start pose until the first transition leaves
+    /// (as the plan is made, unless the first take's span hasn't begun); inside a take, its move running (<see cref="CameraTake.Running"/>);
+    /// between two, the path (<see cref="Path"/>) from the pose the take is left at, at its move's speeds, into the next take's pose for the
+    /// tick it's reached, at its, each axis within the watch's limits and never passing where it's headed; a cut jumps.
     /// </summary>
     public Shot? At(int tick)
     {
@@ -77,12 +79,23 @@ public sealed record CameraChainPlan(int Now, Shot? Start, IReadOnlyList<ChainTa
             return Start ?? Takes[0].Take.Running(tick);
         var into = Takes[n].Take.Running(tick);
         var tr = Transitions[n];
-        if (tr.Cut || tick >= tr.Arrive || tr.Need <= 0)
+        if (tr.Cut || tr.Need <= 0)
             return into;
-        var was = n == 0 ? Start ?? into : Takes[n - 1].Take.Running(tick);
-        var e = CameraChain.Blend((tick - tr.Leave) / (float)tr.Need, tr.Ease);
-        return new Shot(Vector3.Lerp(was.Aim, into.Aim, e), was.Yaw + Shot.Wrap(into.Yaw - was.Yaw) * e,
-            was.Pitch + (into.Pitch - was.Pitch) * e, was.Distance + (into.Distance - was.Distance) * e);
+        var path = Path(n);
+        return tick - tr.Leave >= path.Ticks + path.EaseTicks ? into : path.At(tick - tr.Leave, into);
+    }
+
+    /// <summary>The path of transition <paramref name="n"/> (not a cut): from the pose left, moving at the speeds it has, to the next
+    /// take's pose as it's reached, moving at its move's.</summary>
+    public CameraPath Path(int n)
+    {
+        var tr = Transitions[n];
+        var take = Takes[n].Take;
+        Func<int, Shot> was = n == 0 ? Start is { } s ? _ => s : take.Running : Takes[n - 1].Take.Running;
+        var (a0, a1) = (was(tr.Leave), was(tr.Leave + 1));
+        var arrive = tr.Leave + tr.Need;
+        var (b0, b1) = (take.Running(arrive), take.Running(arrive + 1));
+        return CameraPath.Between(a0, PoseAxes.Between(a0, a1) * 60, b0, PoseAxes.Between(b0, b1) * 60, tr.Need, Limits);
     }
 
     /// <summary>The drawn ticks take <paramref name="n"/> is held: from the camera arriving to its leaving for the next (or null, on).</summary>
@@ -127,6 +140,23 @@ public static partial class CameraChain
             (turn, travel, pitch, need) = Needs(pose, goal, t);
             leave = Leave(need);
         }
+        // The time each axis needs from rest to rest, longer where the moves either end ask more (a take left turning the other way, a
+        // short turn into a quick move): what the path over it (CameraChainPlan.Path) follows within the watch's limits.
+        if (into is not null)
+        {
+            var from = running ?? (_ => left.Pose);
+            var l = PathLimits.Of(t);
+            for (var i = 0; i < 12; i++)
+            {
+                var (a0, b0) = (from(leave), into(leave + need));
+                if (CameraPath.Between(a0, PoseAxes.Between(a0, from(leave + 1)) * 60, b0, PoseAxes.Between(b0, into(leave + need + 1)) * 60, need, l).Fits)
+                    break;
+                need += Math.Max(2, need / 6);
+                leave = Leave(need);
+            }
+            pose = running is not null && leave > left.Tick ? running(leave) : left.Pose;
+            goal = into(leave + need);
+        }
         if (reached.Otherwise is { } later && !reached.Free && leave + need > reached.Tick)
             return Transition(left, reached with { Tick = later, Otherwise = null }, t, running, into, begins);
         var there = reached.Free ? Math.Max(reached.Tick - leave, need) : reached.Tick - leave;
@@ -153,21 +183,26 @@ public static partial class CameraChain
         if (!cut)
         {
             var way = turn > t.ChainAgainstLeast ? MathF.Sign(Shot.Wrap(goal.Yaw - pose.Yaw)) : 0;
+            var against = false;
             if (way == 0)
-            {
-                if (left.Move is { } lm0 && reached.Move is { } rm0 && Way(lm0) != Way(rm0))
-                    terms.Add(new(AgainstInto, t.ChainAgainstInto));
-            }
+                against = left.Move is { } lm0 && reached.Move is { } rm0 && Way(lm0) != Way(rm0);
             else
             {
-                if (reached.Move is { } rm && Way(rm) != way)
-                    terms.Add(new(AgainstInto, t.ChainAgainstInto));
+                against = reached.Move is { } rm && Way(rm) != way;
                 if (left.Move is { } lm && Way(lm) != way)
                     terms.Add(new(AgainstFrom, t.ChainAgainstFrom));
             }
+            // The aim's slide as the yaw's: arriving into a take whose aim moves back along the way it slid (a truck the other way).
+            if (!against && into is not null && travel > t.ChainAgainstAimLeast)
+            {
+                var arrive = leave + need;
+                var slide = (into(arrive + 1).Aim - into(arrive).Aim) * 60;
+                against = slide.Length() > 0.05f && Vector3.Dot(slide, goal.Aim - pose.Aim) < 0;
+            }
+            if (against)
+                terms.Add(new(AgainstInto, t.ChainAgainstInto));
         }
-        return new CameraTransition(turn, travel, pitch, need, there, cut, cut ? Math.Max(left.Tick, reached.Tick) : leave, terms,
-            Ease(turn, need, t));
+        return new CameraTransition(turn, travel, pitch, need, there, cut, cut ? Math.Max(left.Tick, reached.Tick) : leave, terms);
 
         int Leave(int needed)
         {
@@ -179,39 +214,17 @@ public static partial class CameraChain
     /// <summary>The way a move turns the yaw: 1 for a left (the yaw rising), -1 for a right.</summary>
     public static int Way(TakeMove m) => (int)m % 2 == 0 ? 1 : -1;
 
-    /// <summary>
-    /// The share of a transition's time spent speeding up (and again slowing down) in its blend (<see cref="CameraChainPlan.At"/>): a half,
-    /// the gentlest even push, unless that would turn the yaw faster than <see cref="CameraTuning.StopTurnSpeed"/>, then as much as keeps
-    /// it at that speed between. Over the time a turn needs at the caps that is the caps' own rest-to-rest, so the mover can ride it; a
-    /// smoothstep there asks half as much again of the acceleration, and the mover lagged it and went past where it arrived.
-    /// </summary>
-    public static float Ease(float turnDeg, int need, CameraTuning t)
-    {
-        if (need <= 0 || turnDeg <= 0)
-            return 0.5f;
-        var seconds = need / 60f;
-        return 2 * turnDeg / seconds <= t.StopTurnSpeed ? 0.5f : Math.Clamp(1 - turnDeg / (t.StopTurnSpeed * seconds), 0.05f, 0.5f);
-    }
-
-    /// <summary>A blend's share at <paramref name="f"/> of its time, speeding up evenly over <paramref name="p"/> of it, even between, slowing evenly over the last <paramref name="p"/>.</summary>
-    public static float Blend(float f, float p)
-    {
-        f = Math.Clamp(f, 0, 1);
-        var top = 1 / (1 - p);
-        if (f < p)
-            return 0.5f * top / p * f * f;
-        if (f > 1 - p)
-            return 1 - 0.5f * top / p * (1 - f) * (1 - f);
-        return top * (f - p / 2);
-    }
-
     private static (float Turn, float Travel, float Pitch, int Need) Needs(Shot a, Shot b, CameraTuning t)
     {
         var turn = MathF.Abs(Shot.Wrap(b.Yaw - a.Yaw)) / Deg;
         var travel = Vector3.Distance(a.Aim, b.Aim);
         var pitch = MathF.Abs(b.Pitch - a.Pitch) / Deg;
+        // The pitch and the distance from rest to rest under the watch's limits too, so the path over the time can keep every axis within them.
+        var l = PathLimits.Of(t);
+        var zoom = MathF.Abs(MathF.Log(MathF.Max(b.Distance, 1e-3f) / MathF.Max(a.Distance, 1e-3f)));
         var need = Math.Max(Math.Max((int)MathF.Ceiling(BeatShots.TurnTime(turn * Deg, t) * 60), t.Flight(travel)),
-            (int)MathF.Ceiling(pitch / MathF.Max(t.ChainPitchSpeed, 1e-3f) * 60));
+            Math.Max((int)MathF.Ceiling(PathLimits.RestToRest(pitch * Deg, l.Pitch, l.PitchSpeed) * 60),
+                (int)MathF.Ceiling(PathLimits.RestToRest(zoom, l.Zoom, float.PositiveInfinity) * 60)));
         return (turn, travel, pitch, need);
     }
 
@@ -532,7 +545,8 @@ public static partial class CameraChain
                 terms[term.Name] = terms.GetValueOrDefault(term.Name) + term.Cost;
         }
         return new CameraChainPlan(now, present, takes, transitions,
-            [.. terms.Select(x => new CameraTerm(x.Key, x.Value)).OrderByDescending(x => x.Cost)], made, kept, sight, evaluated, passes);
+            [.. terms.Select(x => new CameraTerm(x.Key, x.Value)).OrderByDescending(x => x.Cost)], made, kept, sight, evaluated, passes)
+        { Limits = PathLimits.Of(t) };
     }
 
     /// <summary>
