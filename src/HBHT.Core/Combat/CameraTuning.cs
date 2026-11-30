@@ -1418,10 +1418,16 @@ public sealed record CameraTuning
     public float[] PlannerAimDistances { get; init; } = [6, 8, 10, 12];
 
     /// <summary>
-    /// The pan between an aim's poses, its yaw and pitch at their fastest, degrees a second: above the watch's and the follow's limits,
-    /// near half the old aim's 250 (<see cref="PanTurnMost"/>).
+    /// A short pan between an aim's poses, ticks a degree of yaw or pitch (0.9, the 125°/s peak the pans first had): the length before
+    /// <see cref="PlannerAimPanMost"/> eases it.
     /// </summary>
-    public float PlannerAimPanTurn { get; init; } = 125;
+    public float PlannerAimPanPerDegree { get; init; } = 0.9f;
+
+    /// <summary>
+    /// The longest a pan inside the menu takes, ticks, however far it turns (rule 5: two-thirds of a second at most); the length from
+    /// <see cref="PlannerAimPanPerDegree"/>, <see cref="PlannerAimPanTicks"/> and <see cref="PlannerAimPanPerUnit"/> is eased under it.
+    /// </summary>
+    public float PlannerAimPanMost { get; init; } = 40;
 
     /// <summary>The aim's pan at its quickest, ticks, and a tick more a unit the aim travels.</summary>
     public int PlannerAimPanTicks { get; init; } = 12;

@@ -22,7 +22,9 @@ internal static partial class PlanReport
             public float Turn, Round, Apart, Pitch, Distance, FromActor, FromTarget;
             public bool ActorSeen, TargetSeen, Cut, Reached;
             public string Pose = "", Visited = "";
-            public int CutsWas, NotesWas, Closed = -1;
+            public int CutsWas, NotesWas, Closed = -1, ReachedAt = -1;
+            public float Peak;
+            public Shot? Was;
             public string? ActorHid, TargetHid;
             public Shot? Before;
         }
@@ -79,6 +81,9 @@ internal static partial class PlanReport
                 a.Ticks++;
                 var placed = cam.Camera;
                 var drawn = Shot.Of(placed.Position, placed.Aim, now.Yaw);
+                if (a.Was is { } was)
+                    a.Peak = MathF.Max(a.Peak, MathF.Abs(Shot.Wrap(now.Yaw - was.Yaw)) * 60 * 180 / MathF.PI);
+                a.Was = now;
                 if (a.Before is { } before)
                     a.Turn = MathF.Abs(Shot.Wrap(now.Yaw - before.Yaw)) * 180 / MathF.PI;
                 var field = Field(drawing);
@@ -107,6 +112,8 @@ internal static partial class PlanReport
                     {
                         var ps = cp.Pose;
                         a.Reached = Vector3.Distance(ps.Aim, now.Aim) < 0.05f && MathF.Abs(Shot.Wrap(ps.Yaw - now.Yaw)) < 0.01f;
+                        if (a.Reached && a.ReachedAt < 0)
+                            a.ReachedAt = a.Ticks;
                         a.Pose = string.Create(CultureInfo.InvariantCulture, $"pose {cp.Round:F0}° {ps.Pitch * 180 / MathF.PI:F0}° {ps.Distance:F1} back, eye {Vector3.Distance(ps.Eye, me.At):F1}/{Vector3.Distance(ps.Eye, them.At):F1}, {(field.Arena.Sees(ps, me.Sphere, bodies) is null ? "seen" : "HIDDEN")}/{(field.Arena.Sees(ps, them.Sphere, bodies) is null ? "seen" : "HIDDEN")}, shows {field.Arena.Showing(ps, me.Sphere, bodies).Shows * 7:F0}/7 and {field.Arena.Showing(ps, them.Sphere, bodies).Shows * 7:F0}/7, bystanders {string.Join("+", bodies.Where(x => x.Body != me.Body && x.Body != them.Body).Select(x => CameraScorer.Clutter(field.Arena.ShareOfPicture(ps, x), field.Arena.Tuning)).Where(c => c > 0.05f).OrderByDescending(c => c).Select(c => c.ToString("F1", CultureInfo.InvariantCulture)))}{(a.Reached ? ", reached" : ", short of it")}");
                     }
                     else if (aim.Active)
@@ -125,7 +132,7 @@ internal static partial class PlanReport
         }
 
         private static string AimText(AimLine a) => string.Create(CultureInfo.InvariantCulture,
-            $"aim {a.Session}+{a.Ticks} {a.Kind} {a.Who} at {(a.At == "" ? "-" : a.At)} ({a.Apart:F1} apart): turn {a.Turn:F0}°, round {a.Round:F0}°, pitch {a.Pitch:F0}°, {a.Distance:F1} back, eye {a.FromActor:F1} from {a.Who} and {a.FromTarget:F1} from the target; {a.Who} {(a.ActorSeen ? "seen" : "HIDDEN by " + a.ActorHid)}, target {(a.TargetSeen ? "seen" : "HIDDEN by " + a.TargetHid)}; [{a.Visited}] {a.Pose}; {(a.End == nameof(CombatState.Turn) ? "backed out" : "committed" + (a.Cut ? ", the sequence opening on a CUT" : ""))}");
+            $"aim {a.Session}+{a.Ticks} {a.Kind} {a.Who} at {(a.At == "" ? "-" : a.At)} ({a.Apart:F1} apart): turn {a.Turn:F1}° in {(a.ReachedAt < 0 ? "-" : a.ReachedAt.ToString(CultureInfo.InvariantCulture))} ticks at most {a.Peak:F0}°/s, round {a.Round:F0}°, pitch {a.Pitch:F0}°, {a.Distance:F1} back, eye {a.FromActor:F1} from {a.Who} and {a.FromTarget:F1} from the target; {a.Who} {(a.ActorSeen ? "seen" : "HIDDEN by " + a.ActorHid)}, target {(a.TargetSeen ? "seen" : "HIDDEN by " + a.TargetHid)}; [{a.Visited}] {a.Pose}; {(a.End == nameof(CombatState.Turn) ? "backed out" : "committed" + (a.Cut ? ", the sequence opening on a CUT" : ""))}");
 
         private void AimSummary(StringBuilder sb)
         {
