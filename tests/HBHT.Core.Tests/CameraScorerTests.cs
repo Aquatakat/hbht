@@ -58,7 +58,39 @@ public sealed class CameraScorerTests
         var pose = Pose(At(1, 0), 0, 8, 10);
         Assert.Equal(0, Term(CameraScorer.Judge(pose, at, Arena(t: Tuning with { TakeBystander = 0 })), CameraScorer.Bystander));
         var on = Arena(t: Tuning with { TakeBystander = 4 });
-        Assert.Equal(4, Term(CameraScorer.Judge(pose, at, on), CameraScorer.Bystander));
+        var share = on.ShareOfPicture(pose, at.Bodies.Single(b => b.Body == other));
+        Assert.Equal(4 * share / Tuning.TakeBystanderShare, Term(CameraScorer.Judge(pose, at, on), CameraScorer.Bystander), 3);
+        // The flat cost before rule 18.
+        Assert.Equal(4, Term(CameraScorer.Judge(pose, at, Arena(t: Tuning with { TakeBystander = 4, SightGraded = 0 })), CameraScorer.Bystander));
+    }
+
+    [Fact]
+    public void ABystanderNearTheLensCostsManyTimesOneFarOff()
+    {
+        var near = Body(5);
+        var pose = Pose(At(0, 0), 0, 8, 10);
+        var eye = pose.Eye;
+        CameraBody Along(float share) => new(near, new Vector3(MathF.Round(eye.X + (0 - eye.X) * share, 3), 1, MathF.Round(eye.Z + (0 - eye.Z) * share, 3)), 0.7f);
+        var arena = Arena();
+        var close = arena.ShareOfPicture(pose, Along(0.3f));
+        var far = arena.ShareOfPicture(pose, Along(0.9f));
+        Assert.True(close > 5 * far, $"{close} against {far}");
+    }
+
+    [Fact]
+    public void ABodyHalfBehindAnotherShowsLessThanOneInTheClear()
+    {
+        var pose = Pose(At(0, 0), 0, 8, 10);
+        var target = new CameraBody(_target, At(0, 0), 0.7f);
+        var eye = pose.Eye;
+        // Another body half across the line from the eye, a third of the way out, its centre off to the lens's right.
+        var mid = Vector3.Lerp(eye, target.At, 0.35f) + pose.Right * 0.6f;
+        var front = new CameraBody(Body(5), mid, 0.7f);
+        var arena = Arena();
+        var clear = arena.Showing(pose, target.Sphere, [target]);
+        var behind = arena.Showing(pose, target.Sphere, [target, front]);
+        Assert.Equal(1, clear.Shows);
+        Assert.True(behind.Shows < 1 && behind.Hider == CameraRefusal.TargetHiddenByBody, $"{behind}");
     }
 
     [Fact]

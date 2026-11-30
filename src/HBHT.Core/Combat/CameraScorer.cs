@@ -47,7 +47,16 @@ public sealed record CameraJudgement(CameraRefusal? Refusal, IReadOnlyList<Camer
 public readonly record struct CameraBody(Combatant Body, Vector3 At, float Radius)
 {
     public ShotSubject Sphere => new(At, Radius);
+
+    /// <summary>How tall it's drawn, from its feet (the bottom of its sphere): its look's height at its scale, never under its sphere.</summary>
+    public float Height => MathF.Max(2 * Radius, Body?.Look is { } l ? l.Height * l.Scale : 0);
 }
+
+/// <summary>
+/// How much of a body a pose shows (<see cref="CameraArena.Showing"/>): the share of its sight points the arena and the other bodies
+/// leave clear, and what hid the most of the rest (a body or the arena), null where nothing did.
+/// </summary>
+public readonly record struct CameraSight(float Shows, CameraRefusal? Hider);
 
 /// <summary>A result striking at a tick, with its arc's reach (<see cref="CameraArc.Reach"/>), which the angle term follows.</summary>
 public readonly record struct CameraBeat(Combatant Target, Combatant? Source, float Reach);
@@ -61,21 +70,23 @@ public sealed record CameraInstant(int Tick, IReadOnlyList<CameraBeat> Beats, IR
 
 /// <summary>
 /// The arena as the scorer asks it, and the one sight test (docs/battle-camera-design.md, section 8): a body is seen when its centre is
-/// within the lens's margins and neither the arena nor another body (<see cref="CameraTuning.BodyOcclusion"/> times its radius) crosses
-/// the line from the eye to its middle or its top. That is <see cref="ShotJudge"/> over <see cref="SightLines"/>, asked one way. It
-/// counts the sight tests it makes (<see cref="SightTests"/>), which are the planner's work.
+/// within the lens's margins and most of it shows past the arena and the other bodies (<see cref="Showing"/>, rule 3). It counts the
+/// sight tests it makes (<see cref="SightTests"/>), which are the planner's work, and measures the share of the picture a body takes
+/// (<see cref="ShareOfPicture"/>, rule 18).
 /// </summary>
 public sealed class CameraArena
 {
-    private readonly SightLines _sight, _bodiesOnly;
+    private readonly CollisionWorld? _world;
+    private readonly SightLines _before, _beforeBodies;
     private readonly ShotFinder _field;
 
     public CameraArena(CollisionWorld? world, (Vector2 Min, Vector2 Max)? field, CameraTuning tuning)
     {
         Tuning = tuning;
-        _sight = new SightLines(world) { Radius = tuning.SightRadius, BodyScale = tuning.BodyOcclusion };
-        _bodiesOnly = new SightLines(null) { Radius = tuning.SightRadius, BodyScale = tuning.BodyOcclusion };
-        _field = new ShotFinder(_sight, tuning) { Field = field };
+        _world = world;
+        _before = new SightLines(world) { Radius = tuning.SightRadius, BodyScale = tuning.BodyOcclusion };
+        _beforeBodies = new SightLines(null) { Radius = tuning.SightRadius, BodyScale = tuning.BodyOcclusion };
+        _field = new ShotFinder(_before, tuning) { Field = field };
     }
 
     public CameraTuning Tuning { get; }
@@ -100,16 +111,151 @@ public sealed class CameraArena
     {
         if (!Framed(shot, s))
             return CameraRefusal.TargetOutOfFrame;
+        if (Tuning.SightGraded == 0)
+            return Before(shot, s, bodies);
+        var g = Showing(shot, s, bodies);
+        return g.Shows >= Tuning.SightShowsLeast ? null : g.Hider ?? CameraRefusal.TargetHiddenByTerrain;
+    }
+
+    /// <summary>The test before Nov 29's rule 3 (<see cref="CameraTuning.SightGraded"/> 0): <see cref="ShotJudge"/> over <see cref="SightLines"/>.</summary>
+    private CameraRefusal? Before(Shot shot, ShotSubject s, IReadOnlyList<CameraBody> bodies)
+    {
         SightTests++;
-        _sight.Bodies.Clear();
+        _before.Bodies.Clear();
         foreach (var b in bodies)
-            _sight.Bodies.Add(b.Sphere);
-        if (ShotJudge.Fault(shot, s, new SightQuestion { Lens = Lens, Sight = _sight }) is null)
+            _before.Bodies.Add(b.Sphere);
+        if (ShotJudge.Fault(shot, s, new SightQuestion { Lens = Lens, Sight = _before }) is null)
             return null;
-        // Hidden: by a body where the bodies alone hide it, else by the arena.
-        _bodiesOnly.Bodies.Clear();
-        _bodiesOnly.Bodies.AddRange(_sight.Bodies);
-        return _bodiesOnly.Hidden(shot.Eye, s) ? CameraRefusal.TargetHiddenByBody : CameraRefusal.TargetHiddenByTerrain;
+        _beforeBodies.Bodies.Clear();
+        _beforeBodies.Bodies.AddRange(_before.Bodies);
+        return _beforeBodies.Hidden(shot.Eye, s) ? CameraRefusal.TargetHiddenByBody : CameraRefusal.TargetHiddenByTerrain;
+    }
+
+    /// <summary>
+    /// How much of <paramref name="s"/> <paramref name="shot"/> shows, framing aside: the share of its sight points (<see cref="Points"/>,
+    /// over its outline as the lens sees it, from its feet to near its head) that neither another body nor the arena hides. Its height
+    /// is the body's standing at it in <paramref name="bodies"/>, else its sphere's. Once too few points are left for it to show
+    /// <see cref="CameraTuning.SightShowsLeast"/>, it stops, the share so far standing. Each sight test counts
+    /// <see cref="CameraTuning.SightTestCount"/> toward <see cref="SightTests"/>, the planner's work, for the sweeps it makes.
+    /// </summary>
+    public CameraSight Showing(Shot shot, ShotSubject s, IReadOnlyList<CameraBody> bodies)
+    {
+        SightTests += Tuning.SightTestCount;
+        var eye = shot.Eye;
+        var height = 2 * s.Radius;
+        foreach (var b in bodies)
+        {
+            if (Vector3.Distance(b.At, s.At) <= s.Radius + 0.05f)
+            {
+                height = MathF.Max(height, b.Height);
+                break;
+            }
+        }
+        var feet = s.At.Y - s.Radius;
+        var right = shot.Right;
+        var (clear, byBody, byWorld) = (0, 0, 0);
+        var needed = (int)MathF.Ceiling(Tuning.SightShowsLeast * Points.Length - 1e-4f);
+        for (var i = 0; i < Points.Length; i++)
+        {
+            // Under the share seen whatever the rest show: the share so far stands, a lower bound, under it all the same.
+            if (clear + Points.Length - i < needed)
+                break;
+            var (across, up) = Points[i];
+            var p = new Vector3(s.At.X, feet + up * height, s.At.Z) + right * (across * s.Radius);
+            // Just inside the body's near side, so a wall it stands against doesn't hide its own far half.
+            var way = p - eye;
+            var length = way.Length();
+            if (length > 1e-3f)
+                p -= way / length * MathF.Min(s.Radius * 0.6f, length * 0.5f);
+            if (BodyAcross(eye, p, s, bodies))
+                byBody++;
+            else if (_world is not null && Vector3.Distance(eye, p) > Tuning.SightRadius * 2
+                && SpherePhysics.Blocked(_world, eye, p, Tuning.SightRadius, skipSeeThrough: true))
+                byWorld++;
+            else
+                clear++;
+        }
+        var shows = clear / (float)Points.Length;
+        return new(shows, byBody + byWorld == 0 ? null : byBody >= byWorld ? CameraRefusal.TargetHiddenByBody : CameraRefusal.TargetHiddenByTerrain);
+    }
+
+    /// <summary>
+    /// A body's sight points: across, as parts of its radius along the lens's right, and up, as parts of its height from its feet. The
+    /// middle column low, middle and high, and either side at its middle and its chest.
+    /// </summary>
+    private static readonly (float Across, float Up)[] Points =
+        [(0, 0.5f), (0, 0.82f), (0, 0.2f), (-0.7f, 0.45f), (0.7f, 0.45f), (-0.6f, 0.72f), (0.6f, 0.72f)];
+
+    /// <summary>
+    /// Whether another body, taken as an upright capsule from its sphere up to its height, <see cref="CameraTuning.SightBodyWidth"/>
+    /// times its radius across, is drawn across the line from the eye to <paramref name="p"/>. The subject itself, or one standing where
+    /// it does, doesn't hide it.
+    /// </summary>
+    private bool BodyAcross(Vector3 eye, Vector3 p, ShotSubject s, IReadOnlyList<CameraBody> bodies)
+    {
+        var width = Tuning.SightBodyWidth;
+        if (width <= 0)
+            return false;
+        foreach (var b in bodies)
+        {
+            if (Vector3.Distance(b.At, s.At) <= s.Radius + 0.05f)
+                continue;
+            var r = b.Radius * width;
+            var top = b.At + new Vector3(0, MathF.Max(0, b.Height - 2 * b.Radius), 0);
+            if (SegmentDistanceSquared(eye, p, b.At, top) < r * r)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>The least squared distance between segments <paramref name="p0"/>–<paramref name="p1"/> and <paramref name="q0"/>–<paramref name="q1"/>.</summary>
+    private static float SegmentDistanceSquared(Vector3 p0, Vector3 p1, Vector3 q0, Vector3 q1)
+    {
+        var (d1, d2, r) = (p1 - p0, q1 - q0, p0 - q0);
+        var (a, e, f) = (Vector3.Dot(d1, d1), Vector3.Dot(d2, d2), Vector3.Dot(d2, r));
+        float s, t;
+        if (a < 1e-8f && e < 1e-8f)
+            return r.LengthSquared();
+        if (a < 1e-8f)
+            (s, t) = (0, Math.Clamp(f / e, 0, 1));
+        else
+        {
+            var c = Vector3.Dot(d1, r);
+            if (e < 1e-8f)
+                (s, t) = (Math.Clamp(-c / a, 0, 1), 0);
+            else
+            {
+                var b = Vector3.Dot(d1, d2);
+                var denom = a * e - b * b;
+                s = denom > 1e-8f ? Math.Clamp((b * f - c * e) / denom, 0, 1) : 0;
+                t = (b * s + f) / e;
+                if (t < 0)
+                    (t, s) = (0, Math.Clamp(-c / a, 0, 1));
+                else if (t > 1)
+                    (t, s) = (1, Math.Clamp((b - c) / a, 0, 1));
+            }
+        }
+        return (p0 + d1 * s - (q0 + d2 * t)).LengthSquared();
+    }
+
+    /// <summary>
+    /// The share of the picture <paramref name="b"/> takes from <paramref name="shot"/>: the box round it (its radius either side, its
+    /// height from its feet) as the lens sees it at its depth, clipped to the whole picture, over the picture.
+    /// </summary>
+    public float ShareOfPicture(Shot shot, CameraBody b)
+    {
+        var v = b.At - shot.Eye;
+        var depth = Vector3.Dot(v, shot.Forward);
+        if (depth <= 0)
+            return 0;
+        depth = MathF.Max(depth, ShotFraming.Near);
+        var tan = MathF.Tan(Lens.FieldOfView * MathF.PI / 360);
+        var (half, halfH) = (tan * depth, tan * Lens.Aspect * depth);
+        var x = Vector3.Dot(v, shot.Right);
+        var y = Vector3.Dot(v, shot.Up) - b.Radius;
+        var w = MathF.Max(0, MathF.Min(x + b.Radius, halfH) - MathF.Max(x - b.Radius, -halfH));
+        var h = MathF.Max(0, MathF.Min(y + b.Height, half) - MathF.Max(y, -half));
+        return w * h / (4 * half * halfH);
     }
 }
 
@@ -121,7 +267,13 @@ public static class CameraScorer
 {
     // The terms, by name.
     public const string Pitch = "pitch", Distance = "distance", SubjectUnseen = "subject unseen", OffMiddle = "off middle", Angle = "angle",
-        WalkerUnseen = "walker unseen", Bystander = "bystander";
+        WalkerUnseen = "walker unseen", Bystander = "bystander", StruckHidden = "struck hidden";
+
+    /// <summary>
+    /// What a body a strike isn't about costs for taking <paramref name="share"/> of the picture (rule 18): <see cref="CameraTuning.TakeBystander"/>
+    /// at <see cref="CameraTuning.TakeBystanderShare"/>, an ordinary body at an ordinary take's distance, in proportion to its share.
+    /// </summary>
+    public static float Clutter(float share, CameraTuning t) => share <= 0 ? 0 : t.TakeBystander * share / MathF.Max(1e-4f, t.TakeBystanderShare);
 
     /// <summary>Terms of the pose itself, which a take counts once at their most rather than at each tick it's judged. Distance isn't:
     /// it's measured at each strike against that strike's bodies, and a take pays it at each.</summary>
@@ -176,8 +328,20 @@ public static class CameraScorer
         foreach (var body in middled)
         {
             var target = sphere[body];
-            if (sight && targets.Contains(body) && arena.Sees(pose, target, at.Bodies) is { } hidden)
-                return new(hidden, terms);
+            if (sight && targets.Contains(body) && t.SightGraded == 0)
+            {
+                if (arena.Sees(pose, target, at.Bodies) is { } hidden)
+                    return new(hidden, terms);
+            }
+            else if (sight && targets.Contains(body))
+            {
+                // Rule 3: most of the struck body showing, and what of it is hidden paid for above that.
+                var g = arena.Showing(pose, target, at.Bodies);
+                if (g.Shows < t.SightShowsLeast)
+                    return new(g.Hider ?? CameraRefusal.TargetHiddenByTerrain, terms);
+                if (g.Shows < 1)
+                    terms.Add(new(StruckHidden, (1 - g.Shows) * t.TakeStruckHidden));
+            }
             var (x, y, _) = ShotFraming.OnScreen(pose, target.At, lens);
             var off = MathF.Max(MathF.Abs(x), MathF.Abs(y));
             if (off > t.TakeMiddle)
@@ -203,14 +367,24 @@ public static class CameraScorer
                 terms.Add(new(Angle, MathF.Abs(actual - Wanted(b.Reach, t)) * t.TakeAngle));
             }
         }
-        // The user's "shots that frame irrelevant actors": at each strike, every body in frame that's neither its target nor its source.
+        // Rule 18, the user's "shots that frame irrelevant actors": at each strike, every body that's neither its target nor its source,
+        // by the share of the picture it takes, so one near the lens costs many times one in the background.
         if (t.TakeBystander > 0)
         {
             foreach (var b in at.Beats)
             {
-                var n = at.Bodies.Count(x => x.Body != b.Target && x.Body != b.Source && arena.Framed(pose, new ShotSubject(x.At, x.Radius)));
-                if (n > 0)
-                    terms.Add(new(Bystander, n * t.TakeBystander));
+                var cost = 0f;
+                foreach (var x in at.Bodies)
+                {
+                    if (x.Body == b.Target || x.Body == b.Source)
+                        continue;
+                    if (t.SightGraded == 0)
+                        cost += arena.Framed(pose, new ShotSubject(x.At, x.Radius)) ? t.TakeBystander : 0;
+                    else
+                        cost += Clutter(arena.ShareOfPicture(pose, x), t);
+                }
+                if (cost > 0)
+                    terms.Add(new(Bystander, cost));
             }
         }
         return new(null, terms);

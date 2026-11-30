@@ -124,10 +124,14 @@ public static class CameraAim
             if (won is { } w && cost >= w.Judgement.Cost)
                 break;
             var j = CameraScorer.Judge(pose, instant, arena);
-            // Must: the attacker seen too, not only the target the scorer refuses for.
-            if (!j.Allowed || arena.Sees(pose, me.Sphere, bodies) is not null)
+            // Must: the attacker seen too, not only the target the scorer refuses for, and the part of them hidden paid as the target's.
+            if (!j.Allowed)
                 continue;
-            var full = new CameraJudgement(null, [.. j.Terms.Where(x => x.Name != CameraScorer.Angle), .. own]);
+            var mine = t.SightGraded == 0 ? new CameraSight(arena.Sees(pose, me.Sphere, bodies) is null ? 1 : 0, null) : arena.Showing(pose, me.Sphere, bodies);
+            if (mine.Shows < t.SightShowsLeast)
+                continue;
+            CameraTerm[] hidden = mine.Shows < 1 ? [new(CameraScorer.StruckHidden, (1 - mine.Shows) * t.TakeStruckHidden)] : [];
+            var full = new CameraJudgement(null, [.. j.Terms.Where(x => x.Name != CameraScorer.Angle), .. own, .. hidden]);
             if (won is null || full.Cost < won.Judgement.Cost)
                 won = new CameraAimPose(key, pose, full, round, true, line.Length());
         }

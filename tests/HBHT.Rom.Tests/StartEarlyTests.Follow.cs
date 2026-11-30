@@ -262,6 +262,7 @@ public sealed partial class StartEarlyTests
         // left the goal at once as their eased way died away, 2 to 19 ticks after the stop (bandits pausing 2931, 0.22°; bandits
         // scripted 1916, 1.96°).
         Assert.All(follow, s => Assert.True(s.GoalMoves == 0, $"{s}"));
+        // The character never leaves the frame: the opening at 8 units ended the scripted circles at 1309 that left it from 6.
         Assert.All(follow, s => Assert.True(s.Unframed == 0, $"{s}"));
         Assert.All(follow, s => Assert.True(s.BelowGround == 0, $"{s}"));
         Assert.True(follow.Sum(s => s.Lead) > 0, "the aim leads the character along a steady course");

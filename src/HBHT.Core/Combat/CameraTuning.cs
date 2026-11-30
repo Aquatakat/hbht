@@ -270,6 +270,28 @@ public sealed record CameraTuning
     public float BodyOcclusion { get; init; } = 1.2f;
 
     /// <summary>
+    /// The new camera's sight test (<see cref="CameraArena.Showing"/>, docs/battle-camera-design.md section 8): a body is seen when at
+    /// least this share of its sight points show (rule 3, "most of the struck body showing"): 4 of 7.
+    /// </summary>
+    public float SightShowsLeast { get; init; } = 0.55f;
+
+    /// <summary>In the new camera's sight test, a body across a sight line is an upright capsule this times its radius across.</summary>
+    public float SightBodyWidth { get; init; } = 1;
+
+    /// <summary>
+    /// What one of the new camera's sight tests counts toward <see cref="CameraArena.SightTests"/>, the planner's work: its seven sight
+    /// points' sweeps cost about this many of the old test's, which a unit of <see cref="PlannerSightWork"/> was measured by.
+    /// </summary>
+    public int SightTestCount { get; init; } = 2;
+
+    /// <summary>
+    /// 1 for the graded sight test and the clutter by size (Nov 29's rules 3 and 18); 0 for the test before them (a body seen while
+    /// neither the arena nor another body at <see cref="BodyOcclusion"/> crosses the line to its middle or its top) and a flat
+    /// <see cref="TakeBystander"/> a body in frame, kept to measure the change against.
+    /// </summary>
+    public int SightGraded { get; init; } = 1;
+
+    /// <summary>
     /// Taken off a shot's score, times a subject's weight, for each subject it holds but can't see. A body is seen while its upper half is:
     /// the sight lines to its middle and its top are both clear (<see cref="SightLines.Hidden"/>), its legs hidden or not.
     /// </summary>
@@ -942,6 +964,15 @@ public sealed record CameraTuning
     /// 7.5 from Alaron at his strike (16.2 at 0).
     /// </summary>
     public float TakeBystander { get; init; } = 2;
+
+    /// <summary>
+    /// The share of the picture at which a body a strike isn't about costs <see cref="TakeBystander"/>, in proportion above and below
+    /// (rule 18, <see cref="CameraScorer.Clutter"/>): a body 1.4 wide and 1.9 tall 9 units from the lens takes about 0.036.
+    /// </summary>
+    public float TakeBystanderShare { get; init; } = 0.035f;
+
+    /// <summary>At a strike, what the struck body's hidden share costs, above <see cref="SightShowsLeast"/> (rule 3): all of it, this.</summary>
+    public float TakeStruckHidden { get; init; } = 30;
 
     /// <summary>
     /// At a strike, the target away from the middle costs up to <see cref="TakeOffMiddle"/>, growing from <see cref="TakeMiddle"/> of the

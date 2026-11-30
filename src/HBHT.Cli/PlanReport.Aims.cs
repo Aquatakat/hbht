@@ -107,7 +107,7 @@ internal static partial class PlanReport
                     {
                         var ps = cp.Pose;
                         a.Reached = Vector3.Distance(ps.Aim, now.Aim) < 0.05f && MathF.Abs(Shot.Wrap(ps.Yaw - now.Yaw)) < 0.01f;
-                        a.Pose = string.Create(CultureInfo.InvariantCulture, $"pose {cp.Round:F0}° {ps.Pitch * 180 / MathF.PI:F0}° {ps.Distance:F1} back, eye {Vector3.Distance(ps.Eye, me.At):F1}/{Vector3.Distance(ps.Eye, them.At):F1}, {(field.Arena.Sees(ps, me.Sphere, bodies) is null ? "seen" : "HIDDEN")}/{(field.Arena.Sees(ps, them.Sphere, bodies) is null ? "seen" : "HIDDEN")}{(a.Reached ? ", reached" : ", short of it")}");
+                        a.Pose = string.Create(CultureInfo.InvariantCulture, $"pose {cp.Round:F0}° {ps.Pitch * 180 / MathF.PI:F0}° {ps.Distance:F1} back, eye {Vector3.Distance(ps.Eye, me.At):F1}/{Vector3.Distance(ps.Eye, them.At):F1}, {(field.Arena.Sees(ps, me.Sphere, bodies) is null ? "seen" : "HIDDEN")}/{(field.Arena.Sees(ps, them.Sphere, bodies) is null ? "seen" : "HIDDEN")}, shows {field.Arena.Showing(ps, me.Sphere, bodies).Shows * 7:F0}/7 and {field.Arena.Showing(ps, them.Sphere, bodies).Shows * 7:F0}/7, bystanders {string.Join("+", bodies.Where(x => x.Body != me.Body && x.Body != them.Body).Select(x => CameraScorer.Clutter(field.Arena.ShareOfPicture(ps, x), field.Arena.Tuning)).Where(c => c > 0.05f).OrderByDescending(c => c).Select(c => c.ToString("F1", CultureInfo.InvariantCulture)))}{(a.Reached ? ", reached" : ", short of it")}");
                     }
                     else if (aim.Active)
                         a.Pose = "no pose (held)";

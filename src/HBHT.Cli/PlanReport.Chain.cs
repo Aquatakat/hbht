@@ -172,11 +172,15 @@ internal static partial class PlanReport
                     ["target"] = Who(r.Target),
                     ["kind"] = r.Kind.ToString(),
                 });
-                _strikeLines.Add($"    strike {T(tl.Now, offset)} {source} → {Name(r.Target)}: present {Pic(present, at)} {Seen(pSeen)}; chain {Pic(chain, at)} {Seen(cSeen)}");
+                _strikeLines.Add($"    strike {T(tl.Now, offset)} {source} → {Name(r.Target)}: present {Pic(present, at)} {Seen(pSeen)}{(present is { } pv ? $" shows {field.Arena.Showing(pv, subject, bodies).Shows * 7:F0}/7, bystanders {Clutter(pv, bodies, r):F1}°" : "")}; chain {Pic(chain, at)} {Seen(cSeen)}");
                 if (cSeen is { } why)
                     _corners.Add($"{segment} {T(tl.Now, offset)}: the chain's pose {Brief(chain)} doesn't see {Name(r.Target)} ({why}) at {source}'s strike");
             }
         }
+
+        private string Clutter(Shot pose, IReadOnlyList<CameraBody> bodies, ScheduledResult r) =>
+            string.Join("+", bodies.Where(x => x.Body != r.Target && x.Body != r.Source).Select(x => CameraScorer.Clutter(_arena!.Arena.ShareOfPicture(pose, x), _arena.Arena.Tuning))
+                .Where(c => c > 0.05f).OrderByDescending(c => c).Select(c => c.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)));
 
         private static void Count(SideStats s, Shot? pose, CameraRefusal? seen, ref float? last)
         {
