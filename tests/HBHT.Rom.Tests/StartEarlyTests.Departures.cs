@@ -123,6 +123,10 @@ public sealed partial class StartEarlyTests
             }
             Attacking(run);
         }
+        // A leave drawn in full: from the first tick it's drawn freed to the first it isn't drawn, the fade's length (the user's
+        // goblin scout of Nov 29, note 6005, walked into as it faded, was brought on past its leave and gone in 94).
+        var leftAt = new Dictionary<Combatant, int>();
+        var cut = new List<string>();
         routed = Routed(Walk, r =>
         {
             tick++;
@@ -131,16 +135,27 @@ public sealed partial class StartEarlyTests
             {
                 if (alpha == 255 && !bodies.Any(b => b.Combatant == c))
                     popped.Add($"tick {tick}: {c.Sheet.Name} in slot {c.Slot}");
+                if (!bodies.Any(b => b.Combatant == c) && leftAt.Remove(c, out var from) && tick - from != Battle.FadeTicks)
+                    cut.Add($"{c.Sheet.Name} in slot {c.Slot}: drawn {tick - from} ticks from its leave to gone");
             }
-            foreach (var b in bodies.Where(b => r.Drawing.Composer.Departing(b.Combatant) && !b.Combatant.Sheet.IsDead))
-                fledAway.Add(b.Combatant);
+            foreach (var b in bodies)
+            {
+                if ((b.Standing & BodyState.Freed) == 0)
+                    continue;
+                leftAt.TryAdd(b.Combatant, tick);
+                // A party member walked up against it as it faded.
+                if (!b.Combatant.Sheet.IsDead && bodies.Any(o => o.Combatant.Party && (o.Standing & BodyState.Freed) == 0
+                        && Vector3.Distance(o.Centre, b.Centre) < o.Combatant.Body.Sphere.Radius + b.Combatant.Body.Sphere.Radius))
+                    fledAway.Add(b.Combatant);
+            }
             shown.Clear();
             foreach (var b in bodies)
                 shown[b.Combatant] = b.Alpha;
         });
         var composer = routed.Drawing.Composer;
-        TestContext.Current.TestOutputHelper?.WriteLine($"{composer.Resolved} bodies brought on by the last word, {composer.Departed} faded where drawn");
+        TestContext.Current.TestOutputHelper?.WriteLine($"{fledAway.Count} fleeing bodies walked up against; {composer.Resolved} bodies brought on by the last word, {composer.Departed} faded where drawn");
         Assert.True(popped.Count == 0, string.Join("; ", popped.Take(10)));
-        Assert.True(fledAway.Count > 0, "no fled body was carried past its leaving");
+        Assert.True(fledAway.Count > 0, "no party member walked up against a fleeing body");
+        Assert.True(cut.Count == 0, string.Join("; ", cut.Take(10)));
     }
 }

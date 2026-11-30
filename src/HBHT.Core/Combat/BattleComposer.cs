@@ -51,8 +51,6 @@ public sealed partial class BattleComposer
     /// </summary>
     private readonly Dictionary<Combatant, (DrawnBody Body, int Left)> _departing = [];
 
-    /// <summary>How long a body carried past its leaving fades where it's drawn: half the fading part of the battle's own (<see cref="Battle.FadeTicks"/>), as it stands still.</summary>
-    public const int DepartTicks = Battle.FadeTicks / 4;
     private readonly Func<bool> _waits;
     private int _drawn;
     private int _unscheduled = 1;
@@ -1727,8 +1725,10 @@ public sealed partial class BattleComposer
             var drawn = new List<(Combatant Body, int Tick, Vector3 At)>();
             foreach (var (body, track) in _tracks)
             {
-                if (!track.Gone && track.Cursor >= _actions.Kept && Centre(body, Math.Min(track.Cursor, _actions.Last)) is { } at)
-                    drawn.Add((body, Math.Min(track.Cursor, _actions.Last), at));
+                // A body drawn freed (dead or fled, fading) is out of the battle: it blocks nobody, and bringing it on would cut its fade short.
+                var t = Math.Min(track.Cursor, _actions.Last);
+                if (!track.Gone && track.Cursor >= _actions.Kept && !FreedAt(body, t) && Centre(body, t) is { } at)
+                    drawn.Add((body, t, at));
             }
             Combatant? behind = null;
             for (var i = 0; i < drawn.Count && behind is null; i++)
@@ -2193,8 +2193,8 @@ public sealed partial class BattleComposer
     /// <summary>
     /// A body that has left the battle never pops out of the drawing (Start Early): one shown on the frame before that a jump of its
     /// timeline (<see cref="Release"/>, <see cref="SkipHold"/>, <see cref="Bring"/>, <see cref="Resolve"/>) carried past its leaving, its
-    /// fade or its fall skipped, fades out where it was last drawn, still, over <see cref="DepartTicks"/> at most (less from a fade
-    /// under way), and is gone. It's out of the battle: marked freed, so nothing aims at it or frames it, and in no timeline, so it
+    /// fade or its fall skipped, fades out where it was last drawn, still, at the leave's own rate: the whole leave
+    /// (<see cref="Battle.FadeTicks"/>) if its fade hadn't begun, else the rest of it, and is gone. It's out of the battle: marked freed, so nothing aims at it or frames it, and in no timeline, so it
     /// blocks no one. A body that plays its own fade to its end, a tick at a time, isn't one.
     /// </summary>
     private void Departing(List<DrawnBody> bodies, Dictionary<Combatant, (DrawnBody Body, BattleFrame Frame)> where)
@@ -2207,7 +2207,10 @@ public sealed partial class BattleComposer
                 if (was.Alpha > 0 && !where.ContainsKey(c) && !_departing.ContainsKey(c)
                     && _tracks.TryGetValue(c, out var track) && track.Gone && track.Jumped)
                 {
-                    _departing[c] = (was, Math.Max(1, (DepartTicks * was.Alpha + 254) / 255) + 1);
+                    // Taken over before its fade began, the leave is played whole; from a fade under way, the rest of it at its rate.
+                    var left = (was.Standing & BodyState.Freed) == 0 || was.Alpha == 255
+                        ? Battle.FadeTicks : (Battle.FadeShownTicks * was.Alpha + 254) / 255;
+                    _departing[c] = (was, Math.Max(1, left) + 1);
                     Departed++;
                 }
             }
@@ -2221,7 +2224,7 @@ public sealed partial class BattleComposer
                 continue;
             }
             _departing[c] = (was, left);
-            var alpha = (byte)Math.Min(was.Alpha, 255 * left / DepartTicks);
+            var alpha = (byte)Math.Min(was.Alpha, left < Battle.FadeShownTicks ? 255 * left / Battle.FadeShownTicks : 255);
             bodies.Add(was with { Alpha = alpha, Standing = (was.Standing | BodyState.Freed) & ~BodyState.Active });
         }
     }

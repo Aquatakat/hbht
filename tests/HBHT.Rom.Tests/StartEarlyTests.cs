@@ -701,6 +701,9 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
                         continue;
                     if (tx == ty)
                         continue;
+                    // Nor does one drawn freed, dead or fled and fading: the last word leaves it alone, its fade drawn in full.
+                    if ((x.Standing & BodyState.Freed) != 0 || (y.Standing & BodyState.Freed) != 0)
+                        continue;
                     var reach = x.Combatant.Body.Sphere.Radius + y.Combatant.Body.Sphere.Radius;
                     var apart = System.Numerics.Vector3.Distance(x.Centre, y.Centre);
                     if (apart >= reach)
