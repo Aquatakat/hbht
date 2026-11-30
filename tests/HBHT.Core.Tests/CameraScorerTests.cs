@@ -51,6 +51,38 @@ public sealed class CameraScorerTests
     private static float Term(CameraJudgement j, string name) => j.Terms.Where(t => t.Name == name).Sum(t => t.Cost);
 
     [Fact]
+    public void AnAttackerHiddenCostsTheStrongRulesShareAtEachTickJudged()
+    {
+        // Rule 12: the source behind another body from the eye, at a tick carrying half the rule's cost.
+        var blocker = Body(5);
+        var pose = Pose(At(0, 0), 0, 8, 10);
+        var eye = pose.Eye;
+        var source = At(2, 0);
+        var toEye = Vector3.Normalize(new Vector3(eye.X - source.X, 0, eye.Z - source.Z));
+        var mid = source + toEye * 1.6f;
+        var at = Strike(source, At(-2, 0), 4, new CameraBody(blocker, mid, 0.7f)) with { Attackers = [new CameraAttacker(_source, source, 0.5f)] };
+        var j = CameraScorer.Judge(pose, at, Arena());
+        Assert.Equal(0.5f * Tuning.TakeAttackerUnseen, Term(j, CameraScorer.AttackerUnseen), 3);
+        // Charged by rule 12's term, not again as a subject unseen.
+        Assert.Equal(0, Term(j, CameraScorer.SubjectUnseen));
+        // In plain sight, nothing.
+        var clear = Strike(source, At(-2, 0), 4) with { Attackers = [new CameraAttacker(_source, source, 0.5f)] };
+        Assert.Equal(0, Term(CameraScorer.Judge(pose, clear, Arena()), CameraScorer.AttackerUnseen));
+    }
+
+    [Fact]
+    public void DistanceIsMeasuredFromTheStrikesOwnBodies()
+    {
+        // Two poses the same distance from their aims, one aimed at the pair and one aimed 2.5 units to its side: the second's eye stands
+        // farther from the pair, and pays for it.
+        var at = Strike(At(1, 0), At(-1, 0), 2);
+        var near = CameraScorer.Judge(Pose(At(0, 0), 0, 8, 9), at, Arena());
+        var away = CameraScorer.Judge(Pose(At(2.5f, 0), 0, 8, 9), at, Arena());
+        Assert.True(away.Allowed);
+        Assert.True(Term(away, CameraScorer.Distance) > Term(near, CameraScorer.Distance) + 1);
+    }
+
+    [Fact]
     public void ABystanderInFrameCostsOnlyWhenTheTermIsOn()
     {
         var other = Body(5);

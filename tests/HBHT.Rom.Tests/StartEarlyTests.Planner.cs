@@ -456,6 +456,61 @@ public sealed partial class StartEarlyTests
         // Cuts while watching, and ticks over the budget, by fight.
         var expected = new Dictionary<string, (int Cuts, int Over, int Reversals)>
         {
+            // Moved with the opening shot (slice 6), which changes the pose each sequence begins from, every one the chain's own cut into a
+            // sequence's first take: wolves 2 to 1 and wolves split's 1, the wolf hidden by a body from the opening pose at commit; bandits 4 to 3
+            // and bandits split 4 to 2 with PlannerOpenTurn 0.6, the opening nearer the view had; bandits split's repairs, a Human Bandit hidden
+            // where the chain's blend saw it but the mover lagging it wouldn't, gone once Finish judges the strikes from the mover predicted.
+            // The driver given the picture by who has the stick (section 10, the seam): each fight's first sequence, the battle's first
+            // turn, gone, and the player's committed blows the driver's from the commit, the battle's last among them: bandits 1 to 4 at the
+            // enemy weight by distance (slice 6's tip), the last blow's own cut at 13601 and two sequences after a committed blow begun from
+            // the aim's pose rather than the present camera's strike, at 4864 and 5324.
+            // Bandits split's one tick over the budget is the hurried repair at 7480 (a Human Bandit hidden by a body at 7485), run unbudgeted.
+            // A turn against the moves either side priced, and the blend shaped inside the caps (section 9): each sequence begins on another
+            // pose, so the chain's opening cuts move, all still its own: wolves 1 to 2 (4338), bandits 4 to 3 (5324 gone), bandits split 2
+            // to 3 (15073, a strike 4 ticks after the plan).
+            // Reversals, a turn of 4° one way and back within half a second (section 13): 4, 11, 3, 1 and 2 before; what's left pays the
+            // term, cheaper than every way round it judged.
+            // Arcs that follow one another made moments of their own (section 6): bandits 1 to 2, bandits split 3 to 1.
+            // A strike's distance measured against its own bodies and TakeDistance 20 (section 8): the chain goes to each body struck in
+            // turn rather than hold two from between them, so it moves more: cuts wolves 2 to 1 (4338 gone), bandits 3 to 2; reversals
+            // 4 to 11 in all, each paying the term.
+            // A replan behind kept takes hurried as the last may be left (section 10): bandits split's cuts 3 to 2, reversals 11 to 15
+            // (wolves 3 to 5, bandits split 1 to 3), 3 of them on arrival; ChainAgainstInto 40: on arrival 2, wolves 5 to 4, bandits split 3 to 4, and bandits split's tick over the budget (the repair hurried at 7480) gone.
+            // A replan behind kept takes sized to the ticks till it's needed (PlannerReplanHorizon), extensions begun by their expected
+            // work, and a hurried plan held to PlannerHurryMost a tick (section 10): no pin moved; bandits hurried once, 1 tick late.
+            // TakeBystander 2 (section 8, the user's): reversals 4, 5, 1, 1, 4 to 2, 2, 1, 0, 1, on arrival 2 to 1; cuts bandits 2 to 5
+            // (3131, 4596, 13601), bandits split's 14283 gone and 7469 come, every one the chain's own cut into a sequence's first take
+            // from the pose the last sequence left, the strike's target hidden by a body from it.
+            // The follow camera (slice 7): cuts 1, 5, 0, 1, 2 to 2, 7, 2, 1, 5, every one the chain's own cut into a sequence's first take,
+            // the struck body hidden by a body from the pose at commit: the follow camera stands behind the character on their way, which
+            // for a melee blow is on the line to the target, and the aim barely turns from it (note 11656 asks for 45° to 90°). Slice 8's
+            // menu shot, framing attacker and target both, is their cure: back to 1, 5, 0, 1, 2 or under.
+            // Reversals 2, 2, 1, 0, 1 to 1, 3, 1, 1, 3 with the follow camera, every one the driver's while watching (a take travelled
+            // into, or on arrival), as sequences now begin from the pose the follow camera leaves: wolves' 2659 left, bandits' 2776, 5883
+            // and 11489, wolves split's 3129 (13.8° into a 39° turn), bandits split's 4352, 5494 and 5676.
+            // The aim (slice 8, BattleAim): cuts 2, 7, 2, 1, 5 to 2, 5, 0, 1, 3, reversals bandits 3 to 1 and rats 1 to 0. The scripted
+            // bot commits a blow one tick into its aim, so every sequence begins a tick into the aim's pan, near the follow pose; the
+            // fall is B's aim no longer running. With the aim's pose reached before the commit, as for a player who waits for it
+            // (HBHT_PLANNER_TUNING=PlannerAimPanTurn=100000,PlannerAimPanTicks=1,PlannerAimPanPerUnit=0), they're 0, 1, 0, 0, 0, the one
+            // left an enemy's blow on Alaron after the bandits' 4852.
+            // A blow committed mid-pan rides the pan to the aim's pose chosen and plans from there, the pan's way priced as a move
+            // (rules 9 and 10): cuts 2, 5, 0, 1, 3 to 1, 2, 0, 0, 0 (wolves 2571 and bandits 6202 a body hiding the struck; bandits 4852 an
+            // enemy's blow on Alaron); reversals wolves 1 to 0, bandits 1 to 3, wolves split 1 to 2 (the pan's turn and the chain's back,
+            // 2769 and 4266 in the bandits, after the pan has come to rest). Sequences begun on a pan: wolves 8, bandits 21, wolves split 8,
+            // bandits split 19, the pan ending after the first strike is due at 1, 4, 1 and 2. The pan's ticks are exempt from the watch's caps. Bandits split's four ticks past the budget are two extensions hurried late (5489 to 5492), within
+            // PlannerHurryMost.
+            // The graded sight test and the clutter by size (Nov 29's rules 3 and 18, section 8): cuts 1, 2, 0, 0, 0 to 2, 2, 0, 0, 0, the
+            // wolves' new one a repair at 3655 (the Wolf struck at 3685 under 4 of 7 points from the mover's pose after planning again; the
+            // old test passed its middle line), the chain's own cut at 2568 as before. Ticks past the budget 0, 0, 0, 0, 4 to 1, 7, 0, 0, 5:
+            // every one a hurried plan or repair (wolves hurried 0 to 2 with that repair, bandits 3 to 2 but later, bandits split 2 to 3),
+            // within PlannerHurryMost. Reversals 0, 3, 0, 2, 3 to 3, 6, 0, 3, 4, each the driver's travel into or arrival at a take; they
+            // come with the graded test, not the clutter (with TakeBystander 0 both ways: 1, 4, 0, 2, 4 under the old test, 2, 5, 0, 3, 6
+            // under the new), as other takes win when a body partly hidden is refused or paid for. Rule 9's arrival is a later slice.
+            // Rule 12's attacker through its wind-up and the distance from the struck (Nov 29, section 8): cuts unchanged. Ticks past the
+            // budget 1, 7, 0, 0, 5 to 0, 8, 0, 0, 4, every one a hurried plan's, the plans timed differently by the work of the wind-up's
+            // sight tests. Reversals 3, 6, 0, 3, 4 to 4, 8, 1, 6, 6, every one the driver's travel into a take (wolves 2835, rats 1906,
+            // wolves split 3129 and 3921, bandits split 4281 and 5458 among them): the chain goes to each struck body in turn more often,
+            // so there are more takes to travel into, and the mover lagging the blend is the arrival slice's.
             // As they stand (cuts while watching, ticks past a tenth over the budget, reversals): every cut is the chain's own into a
             // sequence's first take or a repair's, its strike hidden from the pose at the commit (wolves 2567, bandits 4856's Alaron, bandits
             // split's repair at 5407); every tick over the budget is a hurried plan's, within PlannerHurryMost; every reversal is the driver's
@@ -463,7 +518,8 @@ public sealed partial class StartEarlyTests
             // 1, 1, 2 / 0 / 1, 0, 1 / 1, 0, 3) the graded one moves all that moves: other takes win where a body partly hidden is refused or
             // paid for, wolves split's 5222 repair gone, bandits' plans hurried more often. Bandits split's third reversal, at 5623 under
             // either test, is the repair for Alaron struck at 5767, whose moment a replan behind that cut's take found no path for.
-            ["wolves"] = (1, 0, 4), ["bandits"] = (1, 6, 3), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 3), ["bandits split"] = (1, 1, 3),        };
+            ["wolves"] = (1, 0, 4), ["bandits"] = (1, 6, 3), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 3), ["bandits split"] = (1, 1, 3),
+        };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();
         void Check(bool ok, string why) { if (!ok) misses.Add(why); }
@@ -519,6 +575,12 @@ public sealed partial class StartEarlyTests
                 // follow camera, not traced further.
                 // The aim (slice 8): bandits split's unframed 2 to 0 and turned standing 3 to 2, wolves split's unframed 1 to 2 (Rheda at
                 // 4598 and 5826), watching ending elsewhere.
+                // The graded sight test (Nov 29's rule 3): wolves split's unframed 2 to 0 and turned standing 0 to 1, the openings' weights
+                // from where watching now ends, the opening's own subjects seen or not by the stricter test. Not traced further: the opening
+                // is being rebuilt to rule 17's one shot.
+                // Rule 12's attacker and the distance from the struck (section 8): bandits' turned standing 0 to 4 (Rheda at 13691 among them,
+                // the nearest unframed), wolves split's Rheda at 4598 unframed again and its one turned standing gone, each from where watching
+                // now ends. Not traced further: the opening is being rebuilt.
                 // Rule 17's opening: wolves split's unframed 2 to 0 (the look within 30° of the nearest wolf), bandits split's turned
                 // standing 2 to 0 (the opener's pose held standing without the director's reframe).
                 ["wolves"] = (0, 0, 0, 0), ["bandits"] = (0, 0, 0, 0), ["rats"] = (0, 0, 0, 0), ["wolves split"] = (0, 0, 0, 0), ["bandits split"] = (0, 0, 0, 0),

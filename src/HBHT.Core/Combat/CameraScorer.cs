@@ -66,7 +66,15 @@ public readonly record struct CameraBeat(Combatant Target, Combatant? Source, fl
 /// field where it's drawn then, which hide subjects whether or not they're subjects themselves. With no beats and no subjects only the
 /// eye and the pitch are judged (a take's start and end).
 /// </summary>
-public sealed record CameraInstant(int Tick, IReadOnlyList<CameraBeat> Beats, IReadOnlyList<CameraSubject> Subjects, IReadOnlyList<CameraBody> Bodies);
+/// <param name="Attackers">
+/// The strikes' sources to be seen making their attacks at this tick (rule 12): on a strike's tick and through its wind-up
+/// (<see cref="CameraTakes.Instants"/>), each with its share of <see cref="CameraTuning.TakeAttackerUnseen"/>.
+/// </param>
+public sealed record CameraInstant(int Tick, IReadOnlyList<CameraBeat> Beats, IReadOnlyList<CameraSubject> Subjects, IReadOnlyList<CameraBody> Bodies,
+    IReadOnlyList<CameraAttacker>? Attackers = null);
+
+/// <summary>A strike's source at a tick of its wind-up or its strike, where it's drawn then, and the share of rule 12's cost this tick carries.</summary>
+public readonly record struct CameraAttacker(Combatant Body, Vector3 At, float Share);
 
 /// <summary>
 /// The arena as the scorer asks it, and the one sight test (docs/battle-camera-design.md, section 8): a body is seen when its centre is
@@ -267,7 +275,8 @@ public static class CameraScorer
 {
     // The terms, by name.
     public const string Pitch = "pitch", Distance = "distance", SubjectUnseen = "subject unseen", OffMiddle = "off middle", Angle = "angle",
-        WalkerUnseen = "walker unseen", Bystander = "bystander", StruckHidden = "struck hidden";
+        WalkerUnseen = "walker unseen", Bystander = "bystander", StruckHidden = "struck hidden", AttackerUnseen = "attacker unseen",
+        AttackerHidden = "attacker hidden";
 
     /// <summary>
     /// What a body a strike isn't about costs for taking <paramref name="share"/> of the picture (rule 18): <see cref="CameraTuning.TakeBystander"/>
@@ -300,6 +309,30 @@ public static class CameraScorer
         var pitchCost = PitchCost(pitch, t);
         if (pitchCost > 0)
             terms.Add(new(Pitch, pitchCost));
+        // Rule 12: the attacker seen making the attack, from the wind-up to the blow. Unseen, a strong rule's cost; partly hidden, its
+        // share hidden as the struck body's is. Each tick judged carries its share, so an attacker hidden throughout pays it once.
+        if (at.Attackers is { Count: > 0 } attackers)
+        {
+            var (unseen, hidden) = (0f, 0f);
+            foreach (var a in attackers)
+            {
+                var s = new ShotSubject(a.At, RadiusOf(a.Body, at));
+                if (!arena.Framed(pose, s))
+                    unseen += a.Share;
+                else if (sight)
+                {
+                    var g = arena.Showing(pose, s, at.Bodies);
+                    if (g.Shows < t.SightShowsLeast)
+                        unseen += a.Share;
+                    else if (g.Shows < 1)
+                        hidden += a.Share * (1 - g.Shows);
+                }
+            }
+            if (unseen > 0)
+                terms.Add(new(AttackerUnseen, unseen * t.TakeAttackerUnseen));
+            if (hidden > 0)
+                terms.Add(new(AttackerHidden, hidden * t.TakeStruckHidden));
+        }
         if (at.Subjects.Count == 0)
             return new(null, terms);
 
@@ -316,12 +349,33 @@ public static class CameraScorer
         // Distance beyond the nearest that fits every subject from this aim, yaw and pitch.
         // At a strike, against the nearest that holds that strike's own bodies (its target and source), so a wide take over several
         // strikes pays at each for standing far from the body struck (the user's notes 5140 and 8449).
+        // At a strike, the eye's distance from that strike's own bodies (its target and source) against the nearest that would hold them
+        // aimed at their middle from this yaw and pitch, whatever this pose aims at: a pose aimed away from the body struck pays for
+        // standing far from it (rule 11, the user's notes 3742 of tape 173347 and 3312 of 180651). Two ends far apart, or large bodies,
+        // need a far eye to hold, and pay nothing for it.
         var own = at.Beats.Count > 0
             ? sphere.Where(kv => at.Beats.Any(b => b.Target == kv.Key || b.Source == kv.Key)).Select(kv => kv.Value).ToList()
-            : [.. sphere.Values];
-        var nearest = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(own.Count > 0 ? own : sphere.Values, pose.Aim, pose.Yaw, pose.Pitch, arena.Lens));
-        if (pose.Distance > nearest * 1.001f)
-            terms.Add(new(Distance, MathF.Log2(pose.Distance / nearest) * t.TakeDistance));
+            : [];
+        float nearest, from;
+        if (own.Count > 0 && t.TakeDistanceFromStruck == 0)
+        {
+            nearest = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(own, pose.Aim, pose.Yaw, pose.Pitch, arena.Lens));
+            from = pose.Distance;
+        }
+        else if (own.Count > 1)
+        {
+            var mid = own.Aggregate(Vector3.Zero, (sum, s) => sum + s.At) / own.Count;
+            nearest = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(own, mid, pose.Yaw, pose.Pitch, arena.Lens));
+            from = Vector3.Distance(eye, mid);
+        }
+        else
+        {
+            // A result on one body alone (an opening's character, a self-cast) and a moment with no strike: from the pose's own aim.
+            nearest = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(own.Count > 0 ? own : sphere.Values, pose.Aim, pose.Yaw, pose.Pitch, arena.Lens));
+            from = pose.Distance;
+        }
+        if (from > nearest * 1.001f)
+            terms.Add(new(Distance, MathF.Log2(from / nearest) * t.TakeDistance));
 
         var lens = arena.Lens;
         var middled = targets.Count > 0 ? targets.ToList() : [at.Subjects.MaxBy(s => s.Weight)!.Body];
@@ -350,7 +404,7 @@ public static class CameraScorer
         // Every other subject (a source, a walker, another arc's body) unseen costs its weight.
         foreach (var (body, s) in sphere)
         {
-            if (targets.Contains(body))
+            if (targets.Contains(body) || at.Attackers?.Any(a => a.Body == body) == true)
                 continue;
             var unseen = sight ? arena.Sees(pose, s, at.Bodies) is not null : !arena.Framed(pose, s);
             if (unseen)

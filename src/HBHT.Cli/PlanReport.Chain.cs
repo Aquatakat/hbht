@@ -154,12 +154,19 @@ internal static partial class PlanReport
             }
             if (_arena is not { } field)
                 return;
-            foreach (var r in tl.Actions.SelectMany(a => a.Results).Where(r => r.Strike == tl.Now))
+            var strikesNow = tl.Actions.SelectMany(a => a.Results).Where(r => r.Strike == tl.Now).ToList();
+            var lead = field.Arena.Tuning.ChainLead;
+            _recent.Enqueue((tl.Now, present, chain, field.BodiesAt(tl.Now)));
+            while (_recent.Count > lead + 1)
+                _recent.Dequeue();
+            foreach (var r in strikesNow)
             {
                 if ((r.TargetAt ?? c.BodyAt(r.Target, tl.Now)) is not { } at)
                     continue;
                 var subject = new ShotSubject(at, r.Target.Body.ScaledRadius);
                 var bodies = field.BodiesAt(tl.Now);
+                _strikeLines.Add(Watch(field, r, at, present, bodies, offset, tl.Now, false));
+                if (_chainPlan is not null) _strikeLines.Add(Watch(field, r, at, chain, bodies, offset, tl.Now, true));
                 var pSeen = present is { } ps ? field.Arena.Sees(ps, subject, bodies) : CameraRefusal.TargetOutOfFrame;
                 var cSeen = chain is { } cs ? field.Arena.Sees(cs, subject, bodies) : CameraRefusal.TargetOutOfFrame;
                 Count(_seqPresent, present, pSeen, ref _presentStrikeYaw);
@@ -176,6 +183,52 @@ internal static partial class PlanReport
                 if (cSeen is { } why)
                     _corners.Add($"{segment} {T(tl.Now, offset)}: the chain's pose {Brief(chain)} doesn't see {Name(r.Target)} ({why}) at {source}'s strike");
             }
+        }
+
+        // The present poses and the bodies of the last ChainLead ticks, for the attacker through its wind-up.
+        private readonly Queue<(int Tick, Shot? Present, Shot? Chain, IReadOnlyList<CameraBody> Bodies)> _recent = new();
+
+        /// <summary>
+        /// A strike as the present camera showed it, for the survey: the eye's distance from the struck, how much of it showed, the
+        /// attacker's showing at the strike, and the share of the lead before it (<see cref="CameraTuning.ChainLead"/>) it was unseen.
+        /// </summary>
+        private string Watch(CameraField field, ScheduledResult r, System.Numerics.Vector3 at, Shot? present, IReadOnlyList<CameraBody> bodies, long offset, int now, bool ofChain)
+        {
+            var a = field.Arena;
+            var I = CultureInfo.InvariantCulture;
+            if (present is not { } p)
+                return $"    {(ofChain ? "chainwatch" : "watch")} {T(now, offset)} no pose";
+            var tShows = a.Showing(p, new ShotSubject(at, r.Target.Body.ScaledRadius), bodies).Shows * 7;
+            var line = string.Create(I, $"    {(ofChain ? "chainwatch" : "watch")} {T(now, offset)} {(r.Source is null ? "-" : Name(r.Source))} > {Name(r.Target)}: eye-target {System.Numerics.Vector3.Distance(p.Eye, at):F1} target {tShows:F0}/7");
+            if (r.Source is not { } src || src == r.Target)
+                return line + " self";
+            var srcAt = r.SourceAt ?? field.Place(src, now);
+            if (srcAt is not { } s)
+                return line + " source -";
+            var apart = new System.Numerics.Vector2(s.X - at.X, s.Z - at.Z).Length();
+            var radius = src.Body.ScaledRadius;
+            string Of(Shot pose, System.Numerics.Vector3 where, IReadOnlyList<CameraBody> bs)
+            {
+                var sub = new ShotSubject(where, radius);
+                if (!a.Framed(pose, sub))
+                    return "out";
+                return (a.Showing(pose, sub, bs).Shows * 7).ToString("F0", I);
+            }
+            var atStrike = Of(p, s, bodies);
+            var (unseen, n) = (0, 0);
+            foreach (var (tick, pp, cp, bs) in _recent)
+            {
+                if (tick >= now || tick < now - field.Arena.Tuning.ChainLead || (ofChain ? cp : pp) is not { } q)
+                    continue;
+                var w = bs.FirstOrDefault(b => b.Body == src);
+                if (w.Body is null)
+                    continue;
+                n++;
+                var k = Of(q, w.At, bs);
+                if (k == "out" || int.Parse(k, I) < 4)
+                    unseen++;
+            }
+            return line + string.Create(I, $" apart {apart:F1} source {atStrike} lead-unseen {(n == 0 ? 0 : unseen / (float)n):F2}");
         }
 
         private string Clutter(Shot pose, IReadOnlyList<CameraBody> bodies, ScheduledResult r) =>
