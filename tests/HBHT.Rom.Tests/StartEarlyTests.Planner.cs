@@ -615,7 +615,9 @@ public sealed partial class StartEarlyTests
             // 3642): wolves' cut at 3680 is gone, the sequence no longer begun again from the old camera's pose, and in its place two of
             // the chain's own turns into a take, 3668 (45.5°, priced against and short of time) and 3751 (9.6°); rats' 12681, new, a turn
             // of 9.6° on arriving into a push-in, downstream of the same change.
-            ["wolves"] = (0, 0, 3), ["bandits"] = (1, 7, 0), ["rats"] = (0, 0, 1), ["wolves split"] = (0, 0, 2), ["bandits split"] = (0, 5, 2),
+            // With that and rule 19's soft landing together (Float 1; either alone, or Float 0 on this tree, leaves it 5): bandits split's
+            // hurried extension, due at 5489, finishes a tick later, 5489 to 5494, the sixth tick its last 7,037 of work.
+            ["wolves"] = (0, 0, 3), ["bandits"] = (1, 7, 0), ["rats"] = (0, 0, 1), ["wolves split"] = (0, 0, 2), ["bandits split"] = (0, 6, 2),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();
