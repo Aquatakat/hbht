@@ -121,6 +121,8 @@ public sealed class BattleActions
             action = new DrawnAction(_actions.Count, frame.Current, t);
             _actions.Add(action);
         }
+        if (frame.Facts is { } facts)
+            action.Flight = facts.Fleeing;
 
         Split(frame, action, t);
 
@@ -665,6 +667,12 @@ public sealed class DrawnAction
     /// battle's present while it waits on the player, the earlier actions drawing on behind it.
     /// </summary>
     public bool Opened { get; internal set; }
+
+    /// <summary>
+    /// Whether it's a flight: its combatant fleeing (<see cref="Combatant.Fleeing"/>) as the battle last recorded it in the action, so its
+    /// walk is away from the fight and its leaving, if it leaves, the end of it. The rules' word, read from the frame's facts.
+    /// </summary>
+    public bool Flight { get; internal set; }
 
     /// <summary>The last base tick its timelines have played to.</summary>
     public int Played { get; internal set; }
