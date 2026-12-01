@@ -197,9 +197,14 @@ public sealed class BattleDirector
     /// </summary>
     /// <summary>
     /// Whether the player has the stick (docs/battle-camera-design.md, section 4): the battle waits on them, not for its end, in a turn
-    /// the drawing has reached (none waits to open). Committed, or the battle decided, nobody has it: that's watching.
+    /// the drawing has reached (none waits to open, and the drawing has caught up or the turn is drawn up to the present, as
+    /// <see cref="BattleDrawing.TakesPresses"/> asks). Committed, or the battle decided, nobody has it: that's watching. The battle run
+    /// ahead waiting on the player isn't their turn on the screen: a character's turn straight after their own is the composer's
+    /// <see cref="BattleComposer.Live"/> with no <see cref="BattleComposer.Pending"/>, and Pending is null while an action before the
+    /// turn is still unscheduled.
     /// </summary>
-    public bool PlayerHasStick(BattleComposer composer) => _battle.WaitsOnPlayer && !_battle.Over && composer.Pending is null;
+    public bool PlayerHasStick(BattleComposer composer) =>
+        _battle.WaitsOnPlayer && !_battle.Over && composer.Pending is null && (composer.CaughtUp || composer.AtPresent);
 
     /// <summary>
     /// The body the aim's cursor is on, where the state drawn is one the aim takes (section 12): an attack's (a blow, a ranged attack, a

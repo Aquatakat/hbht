@@ -112,10 +112,13 @@ public sealed partial class BattleComposer
         var complete = ending is not null;
         var listed = new List<ScheduledAction>();
         var seen = new HashSet<DrawnAction>();
+        // The player's turn is no entry, but a turn of theirs opened before and not yet drawn up to the present is: a character's turn
+        // straight after their own is the same action (an action ends as its combatant changes), and what the first drew is still to show.
+        var reopened = turn is { Opened: true, Start: not null } && !AtPresent;
         for (var i = _live; i < all.Count; i++)
         {
             var a = all[i];
-            if (a == turn)
+            if (a == turn && !reopened)
                 continue;
             if (a.Start is null)
             {
