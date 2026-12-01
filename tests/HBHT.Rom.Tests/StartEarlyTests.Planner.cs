@@ -581,8 +581,9 @@ public sealed partial class StartEarlyTests
             // side is priced as rule 9's (wolves' 3964 and 4653, bandits' 2674, 2769 and 13321, bandits split's 4358 and 5498 gone); those
             // left, none a bridge's: wolves' 2136 and wolves split's 3131 the chain's turn into a sequence's first take, priced against and
             // still the cheapest; wolves split's 5232 a turn back against the pan ridden (the take left's price, 20); bandits split's 3673, new,
-            // arriving into a truck after a 50° turn priced against, and 6203, a replan's arrival.
-            ["wolves"] = (1, 0, 1), ["bandits"] = (1, 7, 0), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 2), ["bandits split"] = (0, 5, 2),
+            // arriving into a truck after a 50° turn priced against, and 6203, a replan's arrival. Rule 20's follow camera (the yaw's goal
+            // on the destination, Nov 30) moved the pose at bandits split's commit before 3673, whose reversal went; 6203 stands.
+            ["wolves"] = (1, 0, 1), ["bandits"] = (1, 7, 0), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 2), ["bandits split"] = (0, 5, 1),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();

@@ -179,6 +179,23 @@ namespace HBHT.Core.Cameras;
 /// degrees past a stop and back (docs/battle-camera-design.md section 11). False in trek.</param>
 /// <param name="LeanHolds">Whether the leans' sum the travel last had stays in the yaw's goal as he stands, rather than leaving it at once: a
 /// battle's follow camera's, where standing is still (section 3). False in trek.</param>
+/// <param name="DestinationTime">The yaw's goal follows the bearing to a destination rather than coming round behind his eased way: the
+/// point this many seconds of his speed ahead along his way, leaning on into his arc, seen from him, its pull scaled by how straight
+/// his course has been and how far off the point is (<c>EnhancedTrekCamera.Destination</c>), so a circle or a jink hardly moves the
+/// view and a run or a steady arc brings it round. A battle's follow camera's (rule 20, docs/battle-camera-design.md section 11). 0, off: trek's goal, behind his way.</param>
+/// <param name="DestinationSpan">How long his course remembers his steps, seconds: its straightness, the steps summed against their
+/// lengths, both fading over this, is 1/sqrt(1 + (turn rate x span)^2) on a held arc.</param>
+/// <param name="DestinationCircle">The course's straightness at or under which the destination pulls nothing.</param>
+/// <param name="DestinationStraight">And at or over which it pulls whole, a smoothstep between.</param>
+/// <param name="DestinationNear">How far off the destination is, units, from which it pulls whole: nearer, as at the edge of his range, less.</param>
+/// <param name="DestinationLean">The most the destination leans the goal into his arc off behind his way, degrees.</param>
+/// <param name="DestinationBend">The share of how far his way has come round off his course that the destination leans on into his arc.</param>
+/// <param name="DestinationForget">What standing fades his course over as well, seconds, so a walk begun outweighs the last course sooner. 0, nothing more.</param>
+/// <param name="LensTurn">Walking at the lens on a destination pulling whole, the fastest the view comes round, degrees a second, over
+/// <see cref="TurnMost"/>: a share of it as the goal is off from <see cref="LensFrom"/> to <see cref="TurnFrom"/>. 0, off.</param>
+/// <param name="LensFrom">How far off the goal is, degrees, from which <see cref="LensTurn"/> begins to take hold.</param>
+/// <param name="ReachInRange">Whether the reach's point (and so the pivot's lead and the look's pan) is kept inside the range he can
+/// still walk (<c>EnhancedTrekCamera.Range</c>): a battle's follow camera's. False in trek.</param>
 public sealed record TrekCameraTuning(
     float OutdoorLength = 5,
     float OutdoorPitch = 15,
@@ -349,7 +366,18 @@ public sealed record TrekCameraTuning(
     float SightTurn = 25,
     float ReachPivot = 0,
     bool ReachPanWalking = false,
-    bool LeanHolds = false)
+    bool LeanHolds = false,
+    float DestinationTime = 0,
+    float DestinationSpan = 3,
+    float DestinationCircle = 0.4f,
+    float DestinationStraight = 0.85f,
+    float DestinationNear = 1.5f,
+    float DestinationLean = 15,
+    float DestinationBend = 0.5f,
+    float DestinationForget = 0.5f,
+    float LensTurn = 0,
+    float LensFrom = 60,
+    bool ReachInRange = false)
 {
     public static TrekCameraTuning Default { get; } = new();
 

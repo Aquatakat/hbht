@@ -544,6 +544,9 @@ public sealed class CameraLog
             w.WriteNumber("yawGoal", MathF.Round(t.YawGoal, 2));
             w.WriteNumber("leanPack", MathF.Round(f.Leaning.Pack, 2));
             w.WriteNumber("leanWalkers", MathF.Round(f.Leaning.Walkers, 2));
+            w.WriteNumber("pull", MathF.Round(t.DestinationPull, 3));
+            w.WriteNumber("coming", MathF.Round(t.Coming, 3));
+            w.WriteNumber("straight", MathF.Round(t.Straightness, 3));
             if (f.PackAt is { } p)
             {
                 w.WriteStartArray("packAt");

@@ -74,6 +74,8 @@ public sealed class BattleFollow
             _of = who;
             _shown = null;
         }
+        // The range they can still walk this turn, which the point followed ahead of them stays inside (rule 20).
+        _trek.Range = who.Body.Field;
         _trek.Step(camera, scene.World, null, centre, heading, interior: false, Vector2.Zero, walking);
         // The mover on the pose shown, at its speeds, so the aim's camera, the hand and the chain's driver go on from it.
         var shot = Shot.Of(camera.Position, camera.Aim, motion.Current.Yaw);

@@ -146,6 +146,32 @@ public sealed partial class EnhancedTrekCamera
         var round = MathF.Abs(_curve) > 1e-4f ? t.ReachArc * Degree / MathF.Abs(_curve) : float.MaxValue;
         // No further than the wall: the pan's capped change of speed keeps a trunk coming into the sweep from moving the look in a step.
         _reachPoint = head + Arc(_arcAngle, _curve, MathF.Min(MathF.Min(_reach, free), round));
+        if (t.ReachInRange)
+            _reachPoint = InRange(_reachPoint, player);
+    }
+
+    /// <summary>
+    /// The range he can still walk, a sphere (a battle's turn: <c>Body.Field</c>), or none: with <see cref="TrekCameraTuning.ReachInRange"/>,
+    /// the reach's point and the destination are kept inside it.
+    /// </summary>
+    public (Vector3 Centre, float Radius)? Range { get; set; }
+
+    /// <summary>
+    /// <paramref name="point"/> put back across the ground inside <see cref="Range"/> at <paramref name="player"/>'s height, as the body is
+    /// held in it (its X and Z onto the sphere along the way it's off); as it is with no range.
+    /// </summary>
+    private Vector3 InRange(Vector3 point, Vector3 player)
+    {
+        if (Range is not var (centre, radius))
+            return point;
+        var dy = player.Y - centre.Y;
+        var across = MathF.Sqrt(MathF.Max(0, radius * radius - dy * dy));
+        var off = new Vector2(point.X - centre.X, point.Z - centre.Z);
+        var length = off.Length();
+        if (length <= across)
+            return point;
+        off *= across / length;
+        return new Vector3(centre.X + off.X, point.Y, centre.Z + off.Y);
     }
 
     /// <summary>How far along the arc from <paramref name="head"/> is open against what stops him walking, up to <paramref name="length"/>, less a margin.</summary>
