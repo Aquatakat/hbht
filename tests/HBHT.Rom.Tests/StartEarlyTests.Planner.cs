@@ -19,6 +19,7 @@ public sealed partial class StartEarlyTests
         public int Rode;
         public int Watching, Struck, Seen, RestLongest, CutsWatching, PresentCutsWatching, BelowGround, Openings, OpeningsCut, OpeningsKept, OpeningsOther;
         public float YawRate, PitchRate, YawAccel, PitchAccel, AimAccel;
+        public int YawAccelAt;
         public readonly Dictionary<string, int> Unseen = [];
         public readonly List<string> Notes = [];
         public readonly List<string> OpeningNotes = [];
@@ -414,10 +415,13 @@ public sealed partial class StartEarlyTests
                         }
                         if (speed is { } s && capped)
                         {
-                            m.YawAccel = MathF.Max(m.YawAccel, MathF.Abs(ys - s.Yaw) * 60);
+                            if (MathF.Abs(ys - s.Yaw) * 60 > m.YawAccel)
+                                (m.YawAccel, m.YawAccelAt) = (MathF.Abs(ys - s.Yaw) * 60, d);
                             m.PitchAccel = MathF.Max(m.PitchAccel, MathF.Abs(ps - s.Pitch) * 60);
                             m.AimAccel = MathF.Max(m.AimAccel, (aims - s.Aim).Length() * 60);
                         }
+                        if (Environment.GetEnvironmentVariable("HBHT_TRACE_YAW") is { } yawFile)
+                            File.AppendAllText(yawFile, $"{name} {d} yaw/s {ys:F3} bridging {director.Driver.Bridging} planyaw {(director.Driver.Plan?.At(d)?.Yaw ?? 0) * 180 / MathF.PI:F4} drawn {shot.Yaw * 180 / MathF.PI:F4} fits {(director.Driver.Plan is { } yp && director.Driver.Where.Take >= 0 && !yp.Transitions[director.Driver.Where.Take].Cut ? yp.Path(director.Driver.Where.Take).Fits : null)} {director.Driver.Line}{Environment.NewLine}");
                         speed = (ys, ps, aims);
                         // A turn one way and back: the run's way, how far it went, and, once it's turned, how far back since.
                         var dy = Shot.Wrap(shot.Yaw - p.Yaw) * 180 / MathF.PI;
@@ -623,7 +627,10 @@ public sealed partial class StartEarlyTests
             // takes priced against the player's turn's way and still the cheapest; and rule 20's follow camera (the destination;
             // FollowDestination, FollowLensTurn and FollowInRange at 0 give the old one back), which moves the pose each walked turn hands
             // the driver at its commit. Bandits split's 5505 (51.7°, the hurried extension's arrival into its take 2 of 3) stays.
-            ["wolves"] = (0, 0, 3), ["bandits"] = (1, 7, 0), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 2), ["bandits split"] = (0, 6, 1),
+            // A plan keeping its sight tests and testing the struck first (PlannerSightMemo, PlannerRefuseFirst; HBHT_SAVINGS_OFF gives 7
+            // back): bandits' hurried extension begun at 11405 has judged 1,571 candidates by its due rather than 1,314, so its path among
+            // them takes a tick more, 11478 to 11485 (7 to 8); the chain it finds is the same take at the same cost (70.2).
+            ["wolves"] = (0, 0, 3), ["bandits"] = (1, 8, 0), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 2), ["bandits split"] = (0, 6, 1),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();
@@ -637,7 +644,7 @@ public sealed partial class StartEarlyTests
             Check(m.RestLongest < 60, $"{name}: at rest {m.RestLongest} ticks while watching");
             Check(m.YawRate <= t.StopTurnSpeed * 1.01f, $"{name}: yaw rate {m.YawRate}°/s (rode {m.Rode}, {m.LeadNote})");
             Check(m.PitchRate <= t.ControlPitchRate * 1.01f, $"{name}: pitch rate {m.PitchRate}°/s");
-            Check(m.YawAccel <= t.StopTurnAcceleration * PlannerLimitSlack, $"{name}: yaw acceleration {m.YawAccel}°/s²");
+            Check(m.YawAccel <= t.StopTurnAcceleration * PlannerLimitSlack, $"{name}: yaw acceleration {m.YawAccel}°/s² at {m.YawAccelAt}");
             Check(m.PitchAccel <= t.StopTurnAcceleration * PlannerLimitSlack, $"{name}: pitch acceleration {m.PitchAccel}°/s²");
             Check(m.AimAccel <= MathF.Max(t.TravelAcceleration, t.Caps.Aim) * PlannerLimitSlack, // 2%: the mover's stepping, 20.1 to 20.2 against 20 since slice 5
  $"{name}: aim acceleration {m.AimAccel} u/s²");

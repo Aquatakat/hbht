@@ -1319,6 +1319,19 @@ public sealed record CameraTuning
     /// <summary>The work counted a candidate judged cheaply (about 25 µs in Debug, the making of it with it).</summary>
     public int PlannerCheapWork { get; init; } = 25;
 
+    /// <summary>
+    /// 1: a plan keeps every sight test it makes (<see cref="CameraArena.Memo"/>), and one asked again is answered from there for no work.
+    /// 0, as before: each asked is made again. The chain found is the same either way; only the work falls.
+    /// </summary>
+    public int PlannerSightMemo { get; init; } = 1;
+
+    /// <summary>
+    /// 1: a candidate judged with sight first has every strike's target tested, which alone can refuse it, so one refused spends no sight
+    /// on its attackers and other subjects; the rest are answered from <see cref="PlannerSightMemo"/>'s memo after. 0, as before: each
+    /// instant judged whole in turn. The chain found is the same either way.
+    /// </summary>
+    public int PlannerRefuseFirst { get; init; } = 1;
+
     /// <summary>The work counted a sight test (about 14 µs in Debug).</summary>
     public int PlannerSightWork { get; init; } = 14;
 

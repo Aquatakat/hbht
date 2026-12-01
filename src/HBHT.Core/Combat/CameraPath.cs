@@ -233,6 +233,11 @@ public readonly struct Glide
             if (MathF.Abs(peak) > 1e-3f * (1 + MathF.Abs(v0) + MathF.Abs(v1)))
                 return null;
             peak = 0;
+            // Resting covers only what the two changes do: where that isn't the distance (a speed to arrive at needing more room to
+            // reach than there is, bandits split's 13441: 0.1° into an orbit at 4.2°/s, which needs 0.145° from rest), the shape
+            // would stand and then jump onto the move's speed in a tick; none fits, and the move is eased onto past the arrival instead.
+            if (MathF.Abs(Area(0) - d) > 1e-4f * (1 + MathF.Abs(d)))
+                return null;
         }
         return (MathF.Abs(peak - v0) / a, MathF.Abs(peak - v1) / a, peak);
 

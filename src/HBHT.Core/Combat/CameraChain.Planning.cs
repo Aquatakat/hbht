@@ -71,12 +71,19 @@ public static partial class CameraChain
                 var t0 = CameraProfile.Now;
                 var phase = _phase;
                 long step;
+                // Every Showing this plan asks is kept for it (CameraArena.Memo): one asked again counts no work.
+                var arena = _field.Arena;
+                var had = arena.Memo;
+                if (_t.PlannerSightMemo != 0 && !SavingsOff)
+                    arena.Memo = _memo;
                 if (_steps.MoveNext())
                     step = _steps.Current;
                 else
                     (step, _last, Done) = (_last, 0, true);
+                arena.Memo = had;
                 spent += step;
                 ByPhase[phase] += step;
+                PlanMs[phase] += CameraProfile.Ms(CameraProfile.Now - t0);
                 Largest = Math.Max(Largest, step);
                 lock (Calibration)
                 {
@@ -93,6 +100,9 @@ public static partial class CameraChain
 
         /// <summary>This plan's work by phase (0 making, 1 sight, 2 path, 3 finishing), and its path's repairs.</summary>
         public long[] ByPhase { get; } = new long[4];
+
+        /// <summary>This plan's wall ms by phase, for measuring only.</summary>
+        public double[] PlanMs { get; } = new double[4];
 
         /// <summary>Wall ms and work counted by phase (0 making, 1 sight, 2 path), over every plan: for sizing the work's units only.</summary>
         public static readonly Dictionary<int, (double Ms, long Work)> Calibration = [];
@@ -130,7 +140,7 @@ public static partial class CameraChain
                             break;
                         c.Judged = true;
                         var tests = _field.Arena.SightTests;
-                        var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true, c.Own);
+                        var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true, c.Own, refuseFirst: _t.PlannerRefuseFirst != 0 && !SavingsOff);
                         if (!j.Allowed)
                             (c.Dead, changed) = (true, true);
                         else
@@ -138,6 +148,13 @@ public static partial class CameraChain
                             changed |= j.Cost > c.Cost + 1e-3f;
                             (c.Judgement, c.Cost) = (j, j.Cost);
                         }
+                        if (CheckExact)
+                            Check(c, g, j);
+                        _judged++;
+                        if (c.Dead)
+                            (_died, _testsDead) = (_died + 1, _testsDead + _field.Arena.SightTests - tests);
+                        else
+                            _testsLive += _field.Arena.SightTests - tests;
                         var w = Math.Max(1, (_field.Arena.SightTests - tests) * _t.PlannerSightWork);
                         _total += w;
                         yield return w;
@@ -185,6 +202,8 @@ public static partial class CameraChain
                 {
                     // Put in place on the step that made it, so the start it's priced from is the one this step was given.
                     Result = plan;
+                    if (PlansFile is not null)
+                        TracePlan(plan);
                     _last = w;
                     yield break;
                 }
@@ -339,6 +358,8 @@ public static partial class CameraChain
                         if (b > v || float.IsPositiveInfinity(b))
                             break;
                         looked++;
+                        if (PlansFile is not null)
+                            _looked.Add(q.Candidates[kq]);
                         var sum = b + Price(c, q.Candidates[kq]);
                         if (sum < v || sum == v && (qi < vq || qi == vq && kq < vk))
                             (v, via, vq, vk) = (sum, (q, kq), qi, kq);
@@ -346,6 +367,7 @@ public static partial class CameraChain
                 }
             }
             (sg[k], ng[k]) = (v + c.Cost, via);
+            _pairs += looked;
             // A late arrival's wind-up judged on the chain (LateWindUp) is sight tests too.
             var w = Math.Max(1, looked * _t.PlannerStepWork + (_evaluated - priced) * _t.PlannerPriceWork + (_field.Arena.SightTests - sight) * _t.PlannerSightWork);
             _total += w;
@@ -386,7 +408,11 @@ public static partial class CameraChain
             if (!_priced.TryGetValue((a, b), out var cost))
             {
                 _evaluated++;
+                var t0 = PlansFile is null ? 0 : CameraProfile.Now;
+                var sight = _field.Arena.SightTests;
                 _priced[(a, b)] = cost = Link(a, b, _field.Arena).Cost;
+                if (PlansFile is not null)
+                    (_linkMs, _linkSight) = (_linkMs + CameraProfile.Ms(CameraProfile.Now - t0), _linkSight + _field.Arena.SightTests - sight);
             }
             return cost;
         }
@@ -418,6 +444,66 @@ public static partial class CameraChain
                     return (s.Tick, judged);
             }
             return (null, judged);
+        }
+
+        /// <summary>For measuring (env <c>HBHT_TRACE_PLANS</c>): every plan finished, appended to the file it names: what it was asked
+        /// (its tick, moments, start pose and where it's left from), its work by phase and what was judged, and the chain it found take
+        /// for take, so two builds' plans can be set side by side.</summary>
+        private static readonly string? PlansFile = Environment.GetEnvironmentVariable("HBHT_TRACE_PLANS");
+
+        /// <summary>Counts for <see cref="TracePlan"/>: candidates judged with sight, those refused, and the sight tests each took.</summary>
+        private int _judged, _died, _testsDead, _testsLive;
+
+        private readonly HashSet<Candidate> _looked = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<SightKey, CameraSight> _memo = [];
+        private double _linkMs;
+        private long _pairs;
+        private long _linkSight;
+
+        /// <summary>For measuring (env <c>HBHT_CHECK_EXACT</c>): each judgement with sight made again as before the savings, without the
+        /// memo or the targets first, and set beside it; <see cref="Inexact"/> counts those that differ in what's allowed, a term or rule
+        /// 12's cost at an instant.</summary>
+        /// <summary>For measuring (env <c>HBHT_SAVINGS_OFF</c>): the planner's exact savings switched off whatever the tuning says, so a
+        /// test's pins can be found again as they were.</summary>
+        private static readonly bool SavingsOff = Environment.GetEnvironmentVariable("HBHT_SAVINGS_OFF") is not null;
+
+        private static readonly bool CheckExact = Environment.GetEnvironmentVariable("HBHT_CHECK_EXACT") is not null;
+
+        public static int Inexact, Checked;
+
+        private void Check(Candidate c, Group g, CameraJudgement j)
+        {
+            var arena = _field.Arena;
+            var (memo, tests) = (arena.Memo, arena.SightTests);
+            arena.Memo = null;
+            var own = new Dictionary<CameraInstant, float>(ReferenceEqualityComparer.Instance);
+            var was = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true, own);
+            (arena.Memo, arena.SightTests) = (memo, tests);
+            Checked++;
+            var same = was.Allowed == j.Allowed;
+            if (same && was.Allowed)
+            {
+                same = was.Terms.Count == j.Terms.Count && was.Terms.Zip(j.Terms).All(x => x.First.Name == x.Second.Name
+                    && BitConverter.SingleToInt32Bits(x.First.Cost) == BitConverter.SingleToInt32Bits(x.Second.Cost))
+                    && own.Count == c.Own.Count && own.All(kv => c.Own.TryGetValue(kv.Key, out var v) && BitConverter.SingleToInt32Bits(v) == BitConverter.SingleToInt32Bits(kv.Value));
+            }
+            if (!same)
+                Inexact++;
+        }
+
+        private void TracePlan(CameraChainPlan plan)
+        {
+            static string P(Shot s) => string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{s.Aim.X:F4},{s.Aim.Y:F4},{s.Aim.Z:F4},{s.Yaw:F5},{s.Pitch:F5},{s.Distance:F4}");
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            var key = string.Create(ic, $"now {_now} n {_moments.Count} m {string.Join(";", _moments.Select(m => $"{m.Start}-{m.End}:{string.Join(".", m.Strikes.Select(s => s.Tick))}"))} present {(_present is { } p ? P(p) : "-")} from {_from?.Tick}/{_from?.Move} most {_most}");
+            var kept = _groups.Sum(g => g.Candidates.Count);
+            var judgedLooked = _groups.SelectMany(g => g.Candidates).Count(c => c.Judged && !c.Dead && _looked.Contains(c));
+            var work = string.Create(ic, $"capped {Capped} work {Work + _last} phases {string.Join(",", ByPhase)} made {_groups.Sum(g => g.Made)} all {_groups.Sum(g => g.All.Count)} kept {kept} judged {_judged} died {_died} testsDead {_testsDead} testsLive {_testsLive} looked {judgedLooked} priced {_evaluated} repairs {PathRepairs} pairs {_pairs} linkms {_linkMs:F1} linksight {_linkSight} pathms {PlanMs[2]:F1} sightms {PlanMs[1]:F1} makems {PlanMs[0]:F1} memo {_memo.Count} checked {Checked} inexact {Inexact}");
+            var chain = string.Join(" | ", plan.Takes.Select((x, i) => string.Create(ic,
+                $"{x.First}-{x.Last} {x.Take.Move} {P(x.Take.From)} {x.Take.Start}-{x.Take.End} [{string.Join(" ", x.Judgement.Terms.Select(t => $"{t.Name}={t.Cost:F4}"))}] tr [{string.Join(" ", plan.Transitions[i].Terms.Select(t => $"{t.Name}={t.Cost:F4}"))}] at {plan.Transitions[i].Leave}+{plan.Transitions[i].Need}/{plan.Transitions[i].Early}->{plan.Transitions[i].Arrive} land {plan.Transitions[i].Land}")));
+            lock (PlansFile!)
+                File.AppendAllText(PlansFile, $"PLAN {key} || {work} || {chain}{Environment.NewLine}");
         }
 
         /// <summary>For research (env <c>HBHT_TRACE_MEMORY</c>): every first take the start's memory of the way the camera came (rule 9)
@@ -462,6 +548,8 @@ public static partial class CameraChain
                 {
                     if (float.IsPositiveInfinity(sg[k]) || _bannedFromStart.Contains(g.Candidates[k]))
                         continue;
+                    if (PlansFile is not null)
+                        _looked.Add(g.Candidates[k]);
                     var key = (g.Candidates[k], from?.Tick ?? _now, from?.Move, from?.Last);
                     if (!_starts.TryGetValue(key, out var start))
                     {
