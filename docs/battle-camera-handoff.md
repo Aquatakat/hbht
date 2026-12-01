@@ -1,6 +1,6 @@
 # The battle camera: handoff
 
-Written the night of Nov 29, 2026, by the session that turned the user's first full run-through of the new camera into rule changes and built them, for whoever takes the battle camera next. The user's next tapes come with you. [The design and plan](battle-camera-design.md) is the living doc: its section 2 has the rules, sections 5 to 12 say what's built, and section 14 has the slices. This is the account around it: where it stands, what waits on the user, what's known wrong, and how to work on it. [The battle camera, explained](battle-camera-explained.md) and [cameras.md](systems/cameras.md) describe the old camera, which is still the default.
+Written the night of Nov 30, 2026, by the session that turned the user's four tapes on the round of Nov 29 into six rule changes and built them, for whoever takes the battle camera next. The user's next tapes come with you. [The design and plan](battle-camera-design.md) is the living doc: its section 2 has the rules, sections 5 to 12 say what's built, and section 14 has the slices. This is the account around it: where it stands, what waits on the user, what's known wrong, and how to work on it. [The battle camera, explained](battle-camera-explained.md) and [cameras.md](systems/cameras.md) describe the old camera, which is still the default.
 
 Delete this file with the plan's last slice, and take its mention out of the roadmap.
 
@@ -10,119 +10,124 @@ A new battle camera is built beside the old one, on behind `--battle-camera enha
 
 | State (plan's section 4) | Who has the picture under `Planner=1` | Built to |
 | --- | --- | --- |
-| Watching: nobody has the stick | `CameraDriver`, drawing the pose of a chain of takes planned from the composer's timeline | Rules 3, 9, 11, 12, 18 |
+| Watching: nobody has the stick, by what's drawn | `CameraDriver`, drawing the pose of a chain of takes planned from the composer's timeline, each move landing softly | Rules 3, 9, 10, 11, 12, 13, 18, 19 |
 | A party member's turn opening | `CameraOpening`'s one shot, cut to, through the old camera's opening hold while the character stands | Rule 17 |
-| Their turn, from the first move | `BattleFollow`: trek's camera with the battle's numbers and two leans | Section 11 |
+| Their turn, from the first move | `BattleFollow`: trek's camera with the battle's numbers, its yaw's goal a destination ahead of the character | Rules 2, 20, section 11 |
 | Aiming at a body | `BattleAim`: one pose a target, fixed while the menu is open, panned between | Rule 5 |
 | The hand, the menus, a throw's free cursor, the area reticle | the old camera (`EnhancedCamera`) | |
 
-All of it is merged on local main, more than 160 commits ahead of origin and **not pushed**: the user hasn't asked for a push. The whole suite passes with the slow reachability check, and the game, the editor and the CLI build.
+All of it is merged on local main, more than 180 commits ahead of origin and **not pushed**: the user hasn't asked for a push. The whole suite passes with the slow reachability check, and the game, the editor and the CLI build.
 
-**Nothing of this round has been seen drawn.** The user recorded six tapes (`out/recordings/2026-11-29_173347`, `_174659`, `_175307`, `_180323`, `_180651`, `_181521`, 40 notes) on the camera as the last handoff left it, approved seven changes to their rules, and went to bed while the changes were built. Their next tapes are the first look at any of it.
+**The user's verdict on the round of Nov 29**, from four tapes (`out/recordings/2026-11-30_180223`, `_181225`, `_181708`, `_182209`, 13 notes; `_182142` was aborted after 540 ticks): "no actual serious problems with feel or functionality", with adjustments to poke at. **Nothing of this round's has been seen drawn.** Their next tapes are the first look.
 
-## The round of Nov 29
+## The round of Nov 30
 
-The user asked that their notes not be patched one by one: "sit down and think about what each of these rules means coherently", change the rules of the plan's section 2, and brief agents from the rules. So a Sonnet read every note against its tape's log (`out/camera-restructure/d24/notes-1129b.md`, with a table of every opening, aim, strike and arrival), the notes were sorted by what they said of a rule, seven changes were drafted and the user approved them as written (section 2, "What changed on Nov 29"), and each was built as a slice by its rule. The measures are over the six tapes, from the pose shown.
+The notes were read against their logs by two Sonnets (`out/camera-restructure/d29/notes-1130-watching.md` and `notes-1130-turn.md`), sorted by the rule each spoke to, and six changes drafted and approved as written (section 2, "What changed on Nov 30"): a sentence added to rules 2, 5, 10 and 13, and rules 19 and 20 new. Each was built as a slice by its rule. "As recorded" is the tapes' own logs; "now" is main replayed along the tapes' paths.
 
-| Rule | What was built | Before | After |
+| Rule | What was built | As recorded | Now |
 | --- | --- | --- | --- |
-| 17, the opening | One constructed shot: 8 back, 12° up, looking 12° off the nearest living enemy's bearing over the character's shoulder, inside a band of 30°; seeing the character outranks the band; every turn cuts to it, a battle's first included (`CameraOpening`) | Of 148 openings, 34 looked more than 90° from the nearest enemy and 94 more than 30°; the eye 6 to 24.6 from the character; 18 kept the watching camera's picture | None past 30°; the eye 8.0 at all but one; 1 kept |
-| 5, the aim's speed | A pan in the menu takes a time that grows gently with its turn and never passes 40 ticks, peaking a quarter of the way in (`BattleAim.PanTicks`) | The longest 94 ticks; 19 of 119 over 40 | The longest 32 |
-| 3, plain to see | The one sight test grades how much of a body shows, from seven points over its outline, other bodies hiding as upright shapes; seen is 4 of 7, and the hidden share is charged (`CameraArena.Showing`, `TakeStruckHidden` 60) | 9 strikes with the struck under 4 of 7, which the old test passed; the one aiming under it at 3 aims | None; none |
-| 18, clutter | A bystander costs by its share of the picture (`Clutter`): about 2° at 9 units, 19° for a third of the frame | A flat 2° | |
-| 12, the attacker | A strike's attacker unseen costs 200°, judged at the blow and through its wind-up, from where the chain really is at those ticks (`TakeAttackerUnseen`, `TakeWindUp`, `LateWindUp`) | Hidden at the blow at 11 of 189 by the collation's rougher test | 3 of 175 (the dry chain 1) |
-| 11, near | Distance priced from the eye to the strike's pair, whatever the pose aims at (`TakeDistance` 30) | 28 strikes seen from past 12 units, 12 from 16 or more | 17, and 6 |
-| 9, arrives once | The pose drawn is the plan's, placed, not chased by a capped mover; the path between takes is made per axis inside the watch's limits and monotone (`CameraPath`); one bridge for a change of plan; arriving against a move costs 200° (`ChainAgainstInto`), and a plan's start carries the way the camera last moved | The aim past its take's and back on 20 arrivals, the yaw on 3 | None |
+| 19, a watched move lands softly | Each axis of a transition lands as its lag behind the take it's going into: the closing speed rises for a third of the move, then the lag falls as a cube to nothing, running on past the arrival as a tail under the take's own move where there's time (`SoftLanding`, `CameraPath.cs`; `Float` 1, and 0 gives the old path). What a transition needs and costs is unchanged, so no plan changes | Every one of 143 moves peaked at its middle and stopped slowing on its last tick | The peak a quarter of the way in at the median, three quarters of the move spent slowing, 106 of 143 with a tail (median 17 ticks, most 121). The zoom-out of tape `181225` (from 260) peaks at half the speed and eases in over two seconds more |
+| 13, a flight isn't an approach | The battle's own word for a flight is carried on the action (`DrawnAction.Flight`, `ScheduledAction.Flight`) and `CameraMoments.Arc` drops its walks | Two flights, each a moment | None. A sequence that's only a flight has the driver's slow orbit |
+| 4, 7, 10, 17, who has the picture | `BattleDirector.PlayerHasStick` also asks that the drawing has caught up with the turn the rules wait on, and the timeline lists a player's turn opened again before it's drawn | A stand of 278 ticks through Rheda's own blow and her next turn opened with no cut (`180223`, 11442); one cut while watching (`182209`, 1594); the old camera with the picture for a few ticks while watching at six places | None of the three; the battle's intro is the one place left |
+| 10, the view a turn left isn't a shot to keep | A plan's start remembers only moves the watching camera made (`PlannerMemoryWatched` 1): the follow camera's slide in the player's turn had priced every take aimed elsewhere at 200 | 6 strikes seen from over 3 units farther than the dry chain has them | None. The sequence the user praised (`180223` from 5391) goes to each strike, a little nearer than recorded |
+| 20 and 2, the follow camera | The yaw's goal is behind the bearing to a destination a second ahead along the character's way, leaning into an arc, pulled by how straight the course has really been, in place of the eased way; the followed point held inside the range still walkable; the view coming round at up to 60° a second from a run at the lens (`EnhancedTrekCamera.Destination.cs`, the `FollowDestination…` and `FollowLens…` values; all off in trek) | Circling for 44 s, the yaw at its cap on 47% of walking ticks and 725° of travel; the aim running on 0.75 units past a stop at the range's edge | 21% and 435°; 0.06. 121 ticks over 40° a second, every one coming round from a run at the lens, none over 60. The backstab the user praised turns the view the same net 16°, at half the rate |
 
-Under those, the driver's planning was mended: a plan begun before the timeline was complete never learned of moments past it (15 strikes over the six tapes had no take planned for them; now none), a plan that finds no path is never put in place, and the planner hands back inside a step (the most work in an ordinary tick went from 121,664 to about 5,100).
+Over the four tapes while watching, as recorded and now: cuts 1 and 0; reversals 4 and 2; strikes unseen 0 and 0; strikes with the attacker under 4 of 7 at the blow or over half its wind-up unseen 7 and 8 of 121 (below).
 
-Over the five scripted fights (wolves, bandits, rats, wolves split, bandits split), `StartEarlyTests.Planner.cs` pins cuts while watching 1, 1, 0, 0, 0 (1, 2, 0, 0, 0 before the round), reversals 1, 0, 0, 2, 2 (8 in all before), and ticks over the ordinary budget 0, 7, 0, 0, 5 (4 before), every one a hurried plan's.
-
-Two notes weren't the camera's, and both are fixed: Modern movement lost whole ticks of a run on some ground, a move tilted into the face stood on being stopped by that face ([movement](systems/movement.md), `ModernMotion.CastAlong`), and a leave's fade was cut short when a party member walked into the body (`BattleComposer.Resolve` never brings on a body drawn freed).
+Built and switched off: **the leftover view isn't a take to keep** (`PlannerLeftoverAim` 0; 0.5 to try, with `PlannerLeftoverYaw` 10°). Where a plan is made again, a first take still on the view the turn left would be planned again from the mover. On the tapes its plans for two to four moments landed 40 to 215 ticks late, bringing six to ten cuts while watching and taking reversals from 2 to 19. It waits on cheaper plans.
 
 ## What comes next
 
-1. **The user's next tapes.** Read them the way this round did (below). Expect notes on what's listed under "Known wrong".
-2. **The planner's throughput**, which is what I'd build first. Every slice of the round made a plan dearer (a sight test counts 2, a strike is judged at three ticks, transitions are paths), and the budget a tick didn't move. A sequence's first plan now rides a median 23 to 32 ticks after the commit by the tape, 66 at the worst (15 before the round), the camera holding the aim's pose meanwhile. The driver plans one moment first (`PlannerFirstHorizon` 1), so where two strikes are too close to travel between it can't choose the wider take that holds both, and cuts: 6 cuts while watching over the six tapes, where the dry chain, planning the whole sequence at once, makes 2. Raising the horizon alone is worse (at 2 and 3 the longest hold goes from 49 ticks to 141 and 183, and the cuts are 5 and 11: `out/camera-restructure/d28`). Known levers: `CameraScorer.Judge` allocates a dictionary, a set and lists a call; a group has 900 to 5,000 candidates; the frame's test could rule out more before sight is asked.
-3. **Slice 9, deleting the old camera**, only on the user's word that they prefer the new one. `SightGraded` 0 and `TakeDistanceFromStruck` 0 bring back the old sight test and distance, kept through the round as baselines: they go then, and `ATakeReachedLateIsNotLeftBeforeItsReached`, which runs under the old test, is rewritten.
-4. **Slice 10**, later: the planner asking the composer to delay a result (the user's second answer for two results too close in time, after the wider shot and before the cut), and the original turns.
+1. **The user's next tapes.** Read them the way this round did (below). Expect notes on what's listed under "Waiting on the user".
+2. **The planner's throughput**, still, and now measured. A plan for one moment costs 50 to 125 thousand units of work and lands 20 to 30 ticks after a commit; for three moments 560 to 800 thousand, about 160 ticks, capped. A fifth is making candidates, three fifths sight, a fifth the path's search. What was learned, so it isn't learned again:
+   - **Attackers are 73% of sight tests** (rule 12: one test a wind-up sample a candidate), struck targets 20%, other subjects 7%.
+   - **The order of judging doesn't matter**: every candidate ever kept is judged whatever the order, so "judge what the search needs first" saves nothing exactly.
+   - **A unit of path work costs about 2.6 µs against 0.8 to 0.9** for the rest (a transition priced counts one and tries up to 12 paths). Weighted honestly a plan's count goes up, not down.
+   - **Exact savings are small.** Two are built (`PlannerSightMemo`, a plan's repeated sight tests answered once; `PlannerRefuseFirst`, the struck targets tested first since only they refuse a candidate): 16% to 31% off sight, 10% to 15% off a plan, the same chain at every plan compared. One more is estimated at 25% to 35% of sight: judging an instant at a time against a lower bound.
+   - **The target needs changed answers**: a three-moment plan inside 40 ticks is about 180 thousand units. That takes fewer wind-up samples, attackers judged more cheaply, or fewer candidates made (a group judges about four times what it keeps).
+   - **Raising the horizon alone is still worse**: at `PlannerFirstHorizon` 2 first plans land a median 57 to 66 ticks after the commit and there are 2 cuts; at 3, 8 cuts and 11 capped plans.
+   Then switch `PlannerLeftoverAim` on and measure; then the horizon.
+3. **Slice 9, deleting the old camera**, only on the user's word that they prefer the new one. `SightGraded` 0, `TakeDistanceFromStruck` 0, `Float` 0, `PlannerMemoryWatched` 0 and the follow camera's three switches bring back what each replaced, kept as baselines: they go then.
+4. **Slice 10**, later: the planner asking the composer to delay a result, and the original turns.
 
 ## Waiting on the user
 
-- **The follow camera getting ahead of the character, and its boom cut short.** Theirs (tape 173347's notes 6884 and 8258): "I can too easily get ahead of the camera, and when the camera is forced into a new position because its boom is cut short by something occluding it, the effect isn't super great", and "leave it be for now and consider some approaches". Circling, the yaw sits at its 34° a second cap and the aim trails the character by a median 1.1 units (0.05 in the stretch they called smooth, tape 175307's 12630 to 12970); against a wall the boom pulls in at 7 to 12 units a second and comes back at 2.5, and twice sat 1 unit from the character for over 100 ticks with her out of frame. Nothing was changed. Bring them approaches before building. The opening now starts the follow camera 8 back, where it was 6 to 14, which changes how soon a run reaches the frame's edge.
-- **Rule 17's reversal of an older answer.** The opening now cuts far round to face a far enemy, which undoes the fix for their note 2350 of tape `190122` ("the camera is just over here now"). They approved it knowingly; listen for it.
-- **Openings that barely change the picture.** 5 of 148 cut by under 20° with the aim moving under 3 units and the distance under 3. They were left as cuts, since a glide with nobody moving reads as watching. If they read as a glitch, the cure is a cut that lands at least 30° round when the camera is already near.
-- **How strict "most" is.** Seen is 4 of 7 points. Abrecan behind Alaron, their own example, was exactly 4 of 7; the charge for the hidden share is what moved that aim.
-- **A throw's aim** (`TargetThrown`, built and off, `PlannerAimThrown` 0) and **the area reticle's shot** (`PlaceArea`, the old 55° one). Ask before either changes.
-- **Whether they prefer the new camera**, which is slice 9's word.
+- **How soon the follow camera forgets a circle** (`FollowDestinationForget`, 1 s). At 0 the circle is calmest (189° of travel on the circling against 435°), but a deliberate run at the lens after a pause waits about 1.2 s before the view answers. Kept at 1; it's theirs to turn.
+- **A run at the lens that turns into a circle** turns the view back once (`180223`, 3134): the way round is let go past 200°, the view by then at rest, and it returns at the walk's cap. Never letting go would wheel past a half turn on a later straight run.
+- **A fresh tight circle's first second** comes round at up to 60° a second, the short arc reading as a run at the lens; after it the view hardly moves.
+- **The follow camera's boom cut short** against a wall or a body, which they asked be left and approaches considered. The worst on the tapes: `181708` at 6615, the boom at 1 unit and 145 ticks growing back, the character's middle past the lens's bottom edge for four of them. No note mentions it.
+- **Float's amount.** `FloatTailMost` (2 s) and `FloatShare` (a tenth left at the tick due). On the zoom-out the distance carries most of it, 6.5 units still to come on arriving.
+- **Openings that barely change the picture.** 8 of 117 cut by under 20° with the aim under 3 units and the distance under 3. Left as cuts.
+- **How strict "most" is** (seen is 4 of 7 points), **a throw's aim** (`TargetThrown`, built and off), **the area reticle's shot** (`PlaceArea`), and **whether they prefer the new camera**, as before.
+- Settled this round: rule 17's reversal of note 2350. Of an opening that cut 147° round to wolves 37 units off they wrote "a really good example of the shot we want to see".
+- Not the camera's: "Did I just push Alaron?" Yes, by a quarter unit as Abrecan brushed past. It's the original's rule that bodies push apart ([wanderers](systems/wanderers.md)), party members among them, and it was left.
 
 ## Known wrong, or never checked
 
-- **The driver cuts while watching about once a fight.** On the six tapes at session ticks 8797 (173347), 7500 and 10162 (175307), 100 (180323), 3649 and 9516 (181521). The dry chain cuts at two of those sequences (175307's from 7570, 181521's from 3679, a shot at Brenna from 18 units with no time before it); the other four are the driver's one-moment first plan. 9516 is a cut 4 ticks before the strike, the plan made late.
-- **The hold after a commit** is half a second at the median and up to a second, at rest. Rule 10 allows it; the user once called a still camera while watching "super weird".
-- **Five reversals stand in the fights**, each named beside its pin: two priced against and still the cheapest, one a turn back against the aim's pan as it's ridden (priced only as leaving a take, 20°), one an arrival into a truck after a 50° turn, one a replan's arrival.
-- **A hurried plan may spend up to `PlannerHurryMost` (25,000) work in a tick**, 40 to 50 ms in a Debug build, which the user plays: 12 such ticks over the five fights.
-- **A wind-up on the path between takes is judged by the frame alone**, so an attacker hidden by a body mid-path costs nothing; with the sight test there a step passed its bound.
-- **The wide shot the user liked** (tape 180323's three strikes) is still one take, now at 20° of pitch where it was 12°.
-- **The opening**: 35 of 148 still look 30° off, most with the nearest enemy within 2.6 units, where the character's own body hides it nearer the line; at 21 nothing in the band clears it and it stays hidden at 12°. In one scripted fight a party member 1.35 units behind the character forces the look 40° off.
-- **The aim**: a long turn now peaks near 350° a second, unseen by anyone. One target sat under 4 of 7 through a 483-tick menu (tape 173347's 4246), the wolf having moved since its pose was chosen: poses are fixed while a menu is open, by rule 5. Ranged attacks, throws and spells on one body still have no scripted fight.
-- **The fade**: a creature walked into while still running away is brought on past its leave, and fades in full where it was last drawn, not along its run.
-- **`ThinningKeepsTheAnswerOnHandMadeMoments`** allows the thinned chain 20° over the unthinned, where it allowed 2°: with small turns priced, a candidate the thinning drops is 5.8° cheaper there.
-- **Composer faults found earlier, not fixed** (plan's sections 5 and 17): an A press can carry a target past its reaction before its attacker's action strikes; after a skip a body can be drawn one recorded tick off its forecast.
+- **Note 6778's own case stands**: the wolf behind Abrecan at `180223`'s 6839 is still hidden through its wind-up. The first plan is for one moment, its take the leftover view pushed in, and the extension behind it is capped. The leftover fix and cheaper plans are its cure.
+- **Eight strikes of 121 have the attacker hidden** where the dry chain shows it: `180223` 6839 and 10358, `181225` 1793 and 1882 (a capped, hurried replan that made 5,662 sight tests), `181708` 6434 and 6523 (seen at the blow, over half the wind-up missed, from a capped extension), `182209` 3939 and 5656.
+- **Two reversals while watching** on the tapes: `181708` 6425 (a push-in one way into a push-in the other, the same capped extension) and `182209` 5647.
+- **The hold after a commit** is unchanged: at rest while watching for 510, 374, 501 and 715 ticks by tape.
+- **A change of plan's bridge** still joins at the limits; it doesn't land softly.
+- **Not tested but on the tapes**: a party member acting twice running (`180223` 11442, `181708` 10068). No scripted fight stages it. The leftover fix has no test, being off.
+- **The composer's `Live` spans two of the player's turns** where a character acts twice running (one `DrawnAction`). The planner's side is mended; anything under `Planner=0` that assumes a turn an action is open to the same confusion.
+- **The aim**: moving the cursor between two wolves turned 175° in 53 ticks at 648° a second (`182209`, 2985 to 3050), past rule 5's two-thirds of a second by `camera plan`'s measure; whether that's two pans counted as one wasn't checked. The user called the aim's speed "about right" ten seconds later.
+- **In a battle's intro** the old camera has the picture while the drawing says watching (61 ticks on `181225`).
+- From before, still so: a hurried plan may spend up to `PlannerHurryMost` in a tick; a wind-up on the path between takes is judged by the frame alone; the opening's 30° cases; composer faults (an A press carrying a target past its reaction; a body a recorded tick off its forecast after a skip).
 
 ## The tapes
 
-- **The six of Nov 29 evening replay along their recorded paths only up to commit `fc77e522`**, the last before the walk's and the leave's fixes. With the walk's fix the player's path parts from three of them within a hundred ticks and every battle parts from its schedule (from session 146 to 1892). To measure a camera change against them, work in a worktree with those two merges reverted and not committed (`77883ebb`, `61ebb4c7`); otherwise they're a record, and the user's next tapes are the measure.
-- A tape's own `segment-01.log.jsonl` is what the user saw, a line every 6 session ticks. The six also have a log a tick beside them (`segment-01.d24.jsonl`), which agreed with the tape's own at every shared tick, on the camera as it was before the round.
-- In the gitignored `out/camera-restructure/`: `d24` the collation and its scripts (`arrivals.py`, `overshoot.py`, `openings.py`), `d24b` the two bugs' probes, `d25` and `d27` `camera plan`'s output mid-round with `stats.py` (sums the strike lines), `d28/h1` the same at `fc77e522`, with `cuts.py` and the horizon's trial in `h2` and `h3`.
-- Earlier tapes: `2026-11-28_190122` (the old camera's, ten notes) and `2026-11-29_110041` (slice 5 alone). Neither replays along its path now.
+- **The four of Nov 30 replay to the bit only up to `0eeae09a`**, the commit that wrote the rules, as they were recorded on `3edaa12d`. Since the seam's fix the rules' own timing differs, so replay with `--same-path`: the player walks the recorded path under the camera as it is, and every battle keeps the tape's rules and schedule, on all four at main's tip.
+- Each has `segment-01.d29.jsonl` beside it: the log a tick as the user saw it.
+- In the gitignored `out/camera-restructure/`: `d29` the collations, their scripts (`w_*.py` watching, `t_*.py` the player's turn) and the plan reports as recorded; `d30/m12`, `m3` and `m4` the logs and plan reports at each merge, with `cmp.py` (cuts, rests, reversals, tables and state changes over a span), `gap.py` (the driven camera against the dry chain at every strike), `drv.py` (the driver's plans and takes over a span) and `follow.py`; `d30/s1` to `s4b` each agent's scripts.
+- The six of Nov 29 evening replay only up to `fc77e522`. Earlier tapes don't replay along their paths.
 
 ## The code
 
-All in `src/HBHT.Core/Combat/` unless said. Every number is in `CameraTuning` (`Moment…`, `Take…`, `Chain…`, `Planner…`, `PlannerOpen…`, `PlannerAim…`, `Follow…`, `Sight…`).
+All in `src/HBHT.Core/Combat/` unless said. Every number is in `CameraTuning` (`Moment…`, `Take…`, `Chain…`, `Float…`, `Planner…`, `PlannerOpen…`, `PlannerAim…`, `Follow…`, `Sight…`).
 
 | File | What |
 | --- | --- |
-| `BattleComposer.Timeline.cs` | What's scheduled till the player's next turn, with drawn ticks and a version (`Timeline()`, `BodyAt`) |
-| `CameraMoment.cs` | Arcs and moments from the timeline |
-| `CameraScorer.cs` | The one scorer (`Judge`: refusals, and costs by named term in degrees of turn) and the one sight test (`CameraArena.Showing`, `Sees`), with `Clutter` |
-| `CameraTake.cs` | Takes, base poses and moves, the ticks a take is judged at (`Instants`), the seeded dice |
-| `CameraPath.cs` | The path between two poses, an axis at a time inside `PathLimits`: `Glide`, `AimGlide`, `Between` |
-| `CameraChain.cs`, `CameraChain.Planning.cs` | The transition's cost (`Transition`, `LateWindUp`, `ChainStart`), the plan's pose for a tick (`At`, `Path`), the path over groups of moments, the plan pumped a budget a tick and handing back inside a step |
-| `CameraDriver.cs` | Draws the plan (`Draw`), bridges a change of it (`Bridge`, `BridgeKind`), plans, replans, extends, repairs, hurries; chooses the opening (`Opening`) |
-| `CameraOpening.cs` | The opening shot (`Choose`), and whether the picture already is it (`Keeps`) |
-| `BattleFollow.cs` | Trek's camera in a turn, the pack's and the walkers' leans |
-| `BattleAim.cs` | The aim's poses and pans (`PanTicks`); a commit rides a pan in flight (`Lead`) |
-| `BattleDirector.cs` (`Step`) | The seam: `PlayerHasStick`, then the aim, the follow camera and the driver in turn, else the old camera |
+| `BattleComposer.Timeline.cs` | What's scheduled till the player's next turn, with drawn ticks and a version; a flight marked on its action |
+| `CameraMoment.cs` | Arcs and moments from the timeline; a flight makes none |
+| `CameraScorer.cs` | The one scorer (`Judge`) and the one sight test (`CameraArena.Showing`, `Sees`, a plan's memo), with `Clutter` |
+| `CameraTake.cs` | Takes, base poses and moves, the ticks a take is judged at, the seeded dice |
+| `CameraPath.cs` | The path between two poses, an axis at a time inside `PathLimits`: `Glide`, `AimGlide`, `Between`, and the soft landing (`SoftLanding`, `PathLanding`) |
+| `CameraChain.cs`, `CameraChain.Planning.cs` | The transition's cost and its early leaving, the plan's pose for a tick, the path over groups of moments, the plan pumped a budget a tick; env-gated traces (`HBHT_TRACE_CHOOSE`, `_SUM`, `_MEMORY`, `_PLANS`) |
+| `CameraDriver.cs` | Draws the plan, bridges a change of it, plans, replans, extends, repairs, hurries; what a plan's start remembers (`Saw`); chooses the opening |
+| `CameraOpening.cs` | The opening shot |
+| `BattleFollow.cs`, `../Cameras/EnhancedTrekCamera.Destination.cs` | Trek's camera in a turn; the destination its yaw follows, the course's straightness, coming round from a run at the lens |
+| `BattleAim.cs` | The aim's poses and pans |
+| `BattleDirector.cs` (`Step`, `PlayerHasStick`) | The seam: who has the picture, by what's drawn |
 | `Recording/CameraLog.cs` | `battle.driver` and `battle.follow` blocks whenever `Planner` is on |
 
-Tests: `tests/HBHT.Core.Tests/Camera{Moment,Scorer,Chain}Tests.cs` (hand-made cases) and `tests/HBHT.Rom.Tests/StartEarlyTests.{Timeline,Planner,Follow,Aim}.cs` over the scripted fights. `StartEarlyTests.Planner.cs` holds the guarantees: the pose drawn is the plan's on every tick without a bridge, every bridge fits the limits, turns no axis back and shows no strike worse than its plan, every arrival within 1° and a quarter unit, no strike without a take, no empty plan, a tick within its budget and a step; and the pinned counts, each with its reason beside it. Its survey reads `HBHT_PLANNER_FIGHTS` (narrow the fights), `HBHT_PLANNER_OUT` (write its notes), `HBHT_PLANNER_TUNING` (`Name=value`) and `HBHT_PLANNER_PROBE` (`name:tick`).
+Tests: `tests/HBHT.Core.Tests/Camera{Moment,Scorer,Chain}Tests.cs` (hand-made cases) and `tests/HBHT.Rom.Tests/StartEarlyTests.{Timeline,Planner,Follow,Held,Aim}.cs` over the scripted fights. `StartEarlyTests.Planner.cs` holds the driven camera's guarantees and the pinned counts, each with its reason beside it; `Held` holds the stick held still under the follow camera, a hand-made circle and a jink. The survey reads `HBHT_PLANNER_FIGHTS`, `HBHT_PLANNER_OUT`, `HBHT_PLANNER_TUNING` (`Name=value`) and `HBHT_PLANNER_PROBE`.
 
 ## Reading a tape
 
-- **What it would do now:** `dotnet run --project src/HBHT.Cli -- camera plan <tape> --chain --battle-camera "Planner=1"` prints each sequence's moments and dry chain, and for each strike a `watch` line (the pose shown: the eye's distance from the struck, how much of it shows, the attacker, the share of its wind-up unseen) and a `chainwatch` line (the same from the dry chain); a line an opening (the cut, the angle off the nearest enemy, the side, the costs) and a line an aim (the turn, its ticks and peak rate, both bodies' showing); and totals (largest turn between strikes, whole yaw, cuts, strikes unseen, ticks at rest, first plans' lateness, the most work in a tick). Add `Name=value` after `Planner=1` to try a weight. `--chain-json <file>` writes poses for a picture from above.
-- **A log a tick:** `camera replay <tape> --same-path --log --log-as <name> --battle-camera enhanced,Planner=1` writes `segment-01.<name>.jsonl` beside the tape.
-- **The dry chain isn't the driver's plan.** The dry chain plans a whole sequence at once with no budget; the driver plans a moment, then the rest behind it, in work counted a tick. A fault that's in `watch` and not in `chainwatch` is the driver's planning or its bridge, not the scorer's.
-- **Build `src/HBHT.Cli` before a tape run after changing a tuning default.** `dotnet run --no-build` after a test run uses a stale core.
-- A tape keeps the camera's tuning as JSON, and names it no longer knows are ignored. Keep tuning values to numbers and arrays: a tuple didn't round-trip.
+- **What it would do now:** `dotnet run --project src/HBHT.Cli -- camera plan <tape> --chain --battle-camera "Planner=1"` prints each sequence's moments, the driver's plans and the dry chain, a `watch` line a strike (the pose shown) beside a `chainwatch` line (the dry chain's), a line an opening and a line an aim, and totals. Add `Name=value` after `Planner=1` to try a number.
+- **A log a tick:** `camera replay <tape> --same-path --log --log-as <name> --battle-camera enhanced,Planner=1` writes `segment-01.<name>.jsonl` beside the tape. Copy the tape's folder first and run on the copy.
+- **The dry chain isn't the driver's plan.** It plans a whole sequence at once with no budget and no memory of the way the camera came. A fault in `watch` and not in `chainwatch` is the driver's: its start, its horizon, its cap or its bridge. `gap.py` lists them.
+- **Build `src/HBHT.Cli` before a tape run after changing a tuning default.**
+- Wall time by phase is skewed by running tapes side by side; measure one alone.
 
 ## Working on it with agents
 
-The user asked for Opus agents to build and a Sonnet to collate (never Fable subagents, never a fork). What held this round:
+The user asked for Opus agents to build and Sonnets to collate (never Fable subagents, never a fork). What held this round, beside the last handoff's account (rules before fixes; one job an agent; "stop and bring me the case"):
 
-- **Rules before fixes.** Sort the notes by the rule each speaks to, draft the rule's change in the user's voice with the notes and the measured fault behind it, and get their word before any code. Then one slice a rule, briefed with the rule's text, the notes' words, the fault as measured with its ticks, what to build as a term's definition or a mechanism's, what's not the slice's, the measures with their present numbers, and when to stop and bring the case. No slice named a note as a case to fix.
-- **Read each merged slice on a tape yourself.** Two faults of the round were found that way and by no agent: the opening sitting at its band's edge at 22 of 24 openings, and the chain cutting a tick before a strike because a take was charged for a wind-up the camera wasn't there for. An agent reports its measures; the totals it wasn't asked about are where the next fault shows.
-- **Check a collation's cause before building on it.** The Sonnet put strikes seen from afar down to the mover lagging its plan; one plan printout showed the pose aimed 12 units from the struck and paying nothing for it, which was the scorer's distance term.
-- **An agent's context is the budget.** Opus agents ran out between 250 and 420 thousand tokens, twice mid-slice. What kept that cheap: "hand back at half your context with everything committed, saying exactly what's done"; a fresh agent briefed with "read only this" and the list left, starting from the branch's tip; and one job an agent.
-- **The pinned counts move with everything.** Every slice changes the pose at some commit, and with it the fights' cuts, reversals and budget ticks. Run slices that share pins one after another, or have the second merge main and pin from its own run on the merged tree, a reason beside each count found by switching one change off. A count pinned from one parent's run on a merged tree is wrong.
-- **Worktrees.** `isolation: "worktree"` gives one cut from origin/main, far behind: the brief's first step is `git merge --ff-only <the tip to start from>`. Set `HBHT_ROMS` to the checkout's `roms`; read tapes by absolute path and copy a tape's folder into the worktree's `out/` before `--log`; never make junctions. The agent commits on its branch and doesn't merge; fast-forward main to it when its suite is green on main's tip, build the three projects, and replay a tape.
-- **"Stop and bring me the case"** where a fix would change what the player sees in a way the rules don't settle. This round's: seeing the character outranks the opening's band; a cut that barely changes the picture stays a cut; a bridge is judged by what it shows, not its length.
-- **Don't run the suite in a checkout an agent is running in.**
+- **Replay and report the tapes yourself before briefing anyone.** The per-tick logs and plan reports took two commands, showed the totals were clean, and gave both Sonnets ready data.
+- **Compare every merge with the dry chain.** Closing the seam's fault made the sequence the user had praised worse: the fault had been restarting its plan two ticks in, by accident, onto a better one. No agent's measures showed it; `gap.py` on the merged tree did.
+- **A diagnosis-only run before a build.** The slice for the leftover shot was going to be briefed as the planner's horizon and speed. A six-minute run that printed both plans' candidates found the cause was last round's memory of the way the camera came. Ask for the trace, check a line of it, then send the same agent on.
+- **An agent's guesses are leads.** The first follow-camera agent ran out with two guesses at its failing guarantee; the fresh agent given them as unverified found neither was right.
+- **A fresh agent from the branch's tip** with the list left and "read only this" finished five items the first couldn't start. Agents ran out between 260 and 280 thousand tokens.
+- **Pins on a merged tree.** Two slices each green alone moved a third count together; `Float=0` on the merged tree named the cause. Where two slices move the same pin for different reasons, the comment says both.
+- **An isolated worktree can't write into the main checkout.** Agents keep their scripts in their worktree's `out/`; copy them out before the worktree goes.
+- **Worktrees** as before: the brief's first step is `git merge --ff-only <the tip to start from>`; `HBHT_ROMS` set to the checkout's `roms`; tapes copied in before `--log`; never junctions. The agent commits on its branch and doesn't merge.
 
-About forty merged worktrees are left under `.claude/worktrees/` with their `worktree-agent-…` branches; none holds a junction. The app's worktree clean-up can take them.
+About fifty merged worktrees are left under `.claude/worktrees/` with their `worktree-agent-…` branches; none holds a junction. The app's worktree clean-up can take them.
 
 ## From the old camera's restructure, still of use
 
 - **Its lesson**, which the new camera was built by: a bridge between two mechanisms, a carried value or a flag, is another patch. The clean wins were a mechanism removed, or information used that was already there.
-- **Tools** in `out/camera-restructure/`: `d12/inventory.md` (the old camera's mechanisms, for slice 9's deleting), `d23/notes-190122.md` (tape 190122's notes read against its log).
+- **Tools** in `out/camera-restructure/`: `d12/inventory.md` (the old camera's mechanisms, for slice 9's deleting), `d23/notes-190122.md`, `d24` (the round of Nov 29's collation).
 - **The old camera's tests** (`StartEarlyTests.Watching.cs`, `.Churn.cs`, `.Walked.cs` and the rest) hold it under `Planner=0` and divide in two for slice 9: what the player sees, which any camera must pass, and its insides, which go (the plan's section 13).
