@@ -574,6 +574,9 @@ public sealed class CameraLog
                 w.WriteNumber("takes", plan.Takes.Count);
                 w.WriteNumber("take", d.Where.Take + 1);
                 w.WriteBoolean("travelling", d.Where.Travelling);
+                w.WriteBoolean("landing", d.Landing);
+                w.WriteNumber("lagYaw", Round(d.Lag.Yaw));
+                w.WriteNumber("lagAim", Round(d.Lag.Aim));
                 if (d.Where.Take >= 0 && d.Where.Take < plan.Takes.Count)
                 {
                     var take = plan.Takes[d.Where.Take];

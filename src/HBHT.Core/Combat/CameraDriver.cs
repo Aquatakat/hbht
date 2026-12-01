@@ -80,6 +80,13 @@ public sealed class CameraDriver
     /// <summary>The take shown (an index into <see cref="Plan"/>'s takes; -1 the start pose), and whether it's travelling into it.</summary>
     public (int Take, bool Travelling) Where { get; private set; } = (-1, false);
 
+    /// <summary>Arrived, but the path's lag behind the take's own pose not yet run out: a soft landing's tail (rule 19), or the ease
+    /// onto a move going back.</summary>
+    public bool Landing { get; private set; }
+
+    /// <summary>In a take, how far the pose drawn is from the take's own: the yaw, degrees, and the aim, units.</summary>
+    public (float Yaw, float Aim) Lag { get; private set; }
+
     /// <summary>Whom the take shown is about: its strikes' targets and sources, where they're drawn as they strike.</summary>
     public IReadOnlyList<ShotSubject> Subjects => Plan is { } p && Where.Take >= 0 && Where.Take < _takeSubjects.Count ? _takeSubjects[Where.Take] : [];
 
@@ -258,6 +265,10 @@ public sealed class CameraDriver
             _lead = null;
         var goal = Draw(motion, now, cut, t);
         Where = (Index(plan, now), Travelling(plan, now));
+        Landing = Where is { Take: >= 0, Travelling: false } && plan.Transitions[Where.Take] is { Cut: false, Need: > 0 } la
+            && now < la.Arrive + plan.Path(Where.Take).EaseTicks;
+        Lag = Where.Take >= 0 && !Where.Travelling && plan.Takes[Where.Take].Take.Running(now) is var own
+            ? (MathF.Abs(Shot.Wrap(goal.Yaw - own.Yaw)) / Deg, Vector3.Distance(goal.Aim, own.Aim)) : default;
         Unplanned(tl, now);
         Line = Where.Take < 0 ? "driver: leaving the start pose" : string.Create(CultureInfo.InvariantCulture,
             $"driver: {(Where.Travelling ? "travelling into" : "in")} take {Where.Take + 1} of {plan.Takes.Count}, {plan.Takes[Where.Take].Take.Move}, moments {plan.Takes[Where.Take].First + 1}–{plan.Takes[Where.Take].Last + 1}, cost {plan.Takes[Where.Take].Judgement.Cost:F0}");
@@ -467,7 +478,7 @@ public sealed class CameraDriver
                     if (!CameraPath.Between(c, v, start, default, n, l).Fits)
                         continue;
                     var later = now + n;
-                    if (later > tr0.Leave && later + tr0.Need <= (pl.Transitions.Count > 1 ? pl.Transitions[1].Leave : int.MaxValue))
+                    if (later > tr0.Leave && later + tr0.Ticks <= (pl.Transitions.Count > 1 ? pl.Transitions[1].Leave : int.MaxValue))
                     {
                         Plan = pl with { Transitions = [tr0 with { Leave = later, There = tr0.There - (later - tr0.Leave) }, .. pl.Transitions.Skip(1)] };
                         on = Plan;

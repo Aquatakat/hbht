@@ -1121,6 +1121,35 @@ public sealed record CameraTuning
     /// <inheritdoc cref="ChainShort"/>
     public int ChainShortMost { get; init; } = 60;
 
+    /// <summary>
+    /// Rule 19, a watched move lands softly (docs/battle-camera-design.md, section 9's "the path"): 1, the path between two takes is
+    /// quick off the mark and spends most of its time slowing, its slowing tapering to nothing as a tail under the next take's own move,
+    /// from time the camera has to spare; 0, the even glide, exactly as before.
+    /// </summary>
+    public int Float { get; init; } = 1;
+
+    /// <summary>By the tick a take is due, what's left of each axis's change is no more than this share of it.</summary>
+    public float FloatShare { get; init; } = 0.1f;
+
+    /// <summary>The share of a soft move spent speeding up (the peak's place), at most <see cref="FloatRiseMost"/> seconds.</summary>
+    public float FloatRise { get; init; } = 0.3f;
+
+    /// <inheritdoc cref="FloatRise"/>
+    public float FloatRiseMost { get; init; } = 0.75f;
+
+    /// <summary>The longest a soft move's tail runs past the tick the chain has it arrive, seconds.</summary>
+    public float FloatTailMost { get; init; } = 2;
+
+    /// <summary>What's left of the tail at a strike: the yaw's and the pitch's, degrees, and the aim's (and the eye's along the distance), units.</summary>
+    public float FloatStrikeTurn { get; init; } = 1.5f;
+
+    /// <inheritdoc cref="FloatStrikeTurn"/>
+    public float FloatStrikeAim { get; init; } = 0.3f;
+
+    /// <summary>Where the camera would wait in the take it's leaving for the next's span to begin, it leaves up to this share of the
+    /// time the move needs sooner, so the move has longer.</summary>
+    public float FloatEarly { get; init; } = 0.5f;
+
     /// <summary>A transition short of time by more than <see cref="ChainShortMost"/> is a cut, which costs this (rule 7).</summary>
     public float ChainCut { get; init; } = 400;
 

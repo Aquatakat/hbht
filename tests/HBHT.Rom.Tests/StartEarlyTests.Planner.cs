@@ -41,8 +41,14 @@ public sealed partial class StartEarlyTests
         /// <summary>Each transition driven, by its take and leaving: the most the pose shown stood past the take's own, yaw (°) and aim (units), its arrival and its slide.</summary>
         public readonly Dictionary<(int, int), (float Yaw, float Aim, int Arrive, float Slide)> Past = [];
 
+        /// <summary>Rule 19: the most left of a change at the tick its take is due (a share of it) and where, and of a tail at a strike.</summary>
+        public (float Share, int Tick) LeftAtDue;
+
+        /// <inheritdoc cref="LeftAtDue"/>
+        public (float Yaw, float Aim) LeftAtStrike;
+
         public string Arrivals() => string.Create(CultureInfo.InvariantCulture,
-            $"arrivals {Past.Count}: yaw past 1° {Past.Values.Count(p => p.Yaw > 1)}, aim past a quarter {Past.Values.Count(p => p.Aim > 0.25f)}; most yaw {Past.Values.Select(p => p.Yaw).DefaultIfEmpty().Max():F2}°, aim {Past.Values.Select(p => p.Aim).DefaultIfEmpty().Max():F2}");
+            $"left at due most {LeftAtDue.Share:F3} at {LeftAtDue.Tick}, at a strike most {LeftAtStrike.Yaw:F2}° {LeftAtStrike.Aim:F3}; arrivals {Past.Count}:yaw past 1° {Past.Values.Count(p => p.Yaw > 1)}, aim past a quarter {Past.Values.Count(p => p.Aim > 0.25f)}; most yaw {Past.Values.Select(p => p.Yaw).DefaultIfEmpty().Max():F2}°, aim {Past.Values.Select(p => p.Aim).DefaultIfEmpty().Max():F2}");
         public int BridgeLongest;
         /// <summary>Ticks drawn on a bridge while watching, rule 10's hold apart; and the hold's.</summary>
         public int BridgeTicks, HoldTicks;
@@ -356,6 +362,21 @@ public sealed partial class StartEarlyTests
                     var was0 = m.Past.GetValueOrDefault(key);
                     m.Past[key] = (MathF.Max(was0.Yaw, yawPast), MathF.Max(was0.Aim, aimPast), atr.Arrive, slide.Length());
                 }
+                // Rule 19's arriving: by the tick a take is due, what's left of the change is no more than FloatShare of it (and the
+                // strike's hair, the aim's least slide, beside it for a change too small to share).
+                if (driving && !director.Driver.Bridging && director.Driver.Plan is { } dp && director.Driver.Where.Take is var dn and >= 0 && dn < dp.Transitions.Count
+                    && dp.Transitions[dn] is { Cut: false, Need: > 0 } dtr && d == Math.Max(dp.Takes[dn].Due, dtr.Arrive) && dp.At(dtr.Leave) is { } dfrom)
+                {
+                    var own = dp.Takes[dn].Take.Running(d);
+                    var to1 = dp.Takes[dn].Take.Running(dtr.Arrive);
+                    var turn = MathF.Abs(Shot.Wrap(to1.Yaw - dfrom.Yaw));
+                    var yawLeft = MathF.Abs(Shot.Wrap(shot.Yaw - own.Yaw));
+                    var aimLeft = Vector3.Distance(shot.Aim, own.Aim);
+                    var share = MathF.Max(yawLeft / MathF.Max(turn, m.Tuning.FloatStrikeTurn * MathF.PI / 180 / m.Tuning.FloatShare),
+                        aimLeft / MathF.Max(Vector3.Distance(to1.Aim, dfrom.Aim), m.Tuning.FloatStrikeAim / m.Tuning.FloatShare));
+                    if (share > m.LeftAtDue.Share)
+                        m.LeftAtDue = (share, d);
+                }
                 if (driving && f.State == CombatState.Turn && r.Battle.State == CombatState.Turn)
                 {
                     if (m.StickDriven++ == 0)
@@ -471,6 +492,13 @@ public sealed partial class StartEarlyTests
                     if ((res.TargetAt ?? composer.BodyAt(res.Target, d)) is not { } at)
                         continue;
                     m.Struck++;
+                    // Rule 19: what's left of a soft landing's tail at the strike, against the take's own pose.
+                    if (driving && !director.Driver.Bridging && !director.Driver.Where.Travelling && director.Driver.Plan is { } lp && director.Driver.Where.Take is var lt and >= 0 && lt < lp.Takes.Count)
+                    {
+                        var own = lp.Takes[lt].Take.Running(d);
+                        m.LeftAtStrike = (MathF.Max(m.LeftAtStrike.Yaw, MathF.Abs(Shot.Wrap(shot.Yaw - own.Yaw)) * 180 / MathF.PI),
+                            MathF.Max(m.LeftAtStrike.Aim, Vector3.Distance(shot.Aim, own.Aim)));
+                    }
                     var why = arena.Sees(drawn, new ShotSubject(at, res.Target.Body.ScaledRadius), field.BodiesAt(d));
                     m.LastStrike = (d, driving, why is null);
                     if (driving)
@@ -621,6 +649,10 @@ public sealed partial class StartEarlyTests
             Check(m.BridgeStrikesWorse.Count == 0, $"{name}: strikes seen worse from a bridge: {string.Join("; ", m.BridgeStrikesWorse)}");
             // Rule 9: a move arrives once, neither the turn nor the slide past where it's headed.
             Check(!m.Past.Values.Any(p => p.Yaw > 1 || p.Aim > 0.25f), $"{name}: {m.Arrivals()}: {string.Join("; ", m.Past.Where(p => p.Value.Yaw > 1 || p.Value.Aim > 0.25f).Select(p => $"arriving {p.Value.Arrive}: {p.Value.Yaw:F2}°, {p.Value.Aim:F2} of {p.Value.Slide:F1}"))}");
+            // Rule 19: arriving is in substance by the tick due (what's left no more than FloatShare of the change), and what a soft
+            // landing leaves at a strike is too little to tell. Slack for the mover's stepping, as the limits'.
+            Check(m.LeftAtDue.Share <= t.FloatShare * PlannerLimitSlack, $"{name}: {m.Arrivals()}");
+            Check(m.LeftAtStrike.Yaw <= t.FloatStrikeTurn * PlannerLimitSlack && m.LeftAtStrike.Aim <= t.FloatStrikeAim * PlannerLimitSlack, $"{name}: {m.Arrivals()}");
             var bad = m.CutNotes.Where(n => !n.Contains("the chain's own cut into take 1", StringComparison.Ordinal) && !n.Contains(": cut for ", StringComparison.Ordinal)).ToList();
             Check(bad.Count == 0, $"{name}: cuts not the chain's opening or a repair's: {string.Join("; ", bad)}");
             if (expected.TryGetValue(name, out var e))
