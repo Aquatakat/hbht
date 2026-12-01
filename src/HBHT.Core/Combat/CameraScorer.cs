@@ -77,6 +77,56 @@ public sealed record CameraInstant(int Tick, IReadOnlyList<CameraBeat> Beats, IR
 public readonly record struct CameraAttacker(Combatant Body, Vector3 At, float Share);
 
 /// <summary>
+/// A <see cref="CameraArena.Showing"/> asked: the pose, the subject's place and radius (its weight isn't asked), and the bodies, by their
+/// contents, each float by its bits, so two keys are equal only where the answer must be.
+/// </summary>
+public readonly struct SightKey(Shot shot, ShotSubject s, IReadOnlyList<CameraBody> bodies) : IEquatable<SightKey>
+{
+    private readonly Shot _shot = shot;
+    private readonly Vector3 _at = s.At;
+    private readonly float _radius = s.Radius;
+    private readonly IReadOnlyList<CameraBody> _bodies = bodies;
+
+    private static bool Same(float a, float b) => BitConverter.SingleToInt32Bits(a) == BitConverter.SingleToInt32Bits(b);
+
+    private static bool Same(Vector3 a, Vector3 b) => Same(a.X, b.X) && Same(a.Y, b.Y) && Same(a.Z, b.Z);
+
+    public bool Equals(SightKey o)
+    {
+        if (!Same(_shot.Aim, o._shot.Aim) || !Same(_shot.Yaw, o._shot.Yaw) || !Same(_shot.Pitch, o._shot.Pitch) || !Same(_shot.Distance, o._shot.Distance)
+            || !Same(_at, o._at) || !Same(_radius, o._radius))
+            return false;
+        if (ReferenceEquals(_bodies, o._bodies))
+            return true;
+        if (_bodies.Count != o._bodies.Count)
+            return false;
+        for (var i = 0; i < _bodies.Count; i++)
+        {
+            var (a, b) = (_bodies[i], o._bodies[i]);
+            if (!ReferenceEquals(a.Body, b.Body) || !Same(a.At, b.At) || !Same(a.Radius, b.Radius))
+                return false;
+        }
+        return true;
+    }
+
+    public override bool Equals(object? obj) => obj is SightKey k && Equals(k);
+
+    public override int GetHashCode()
+    {
+        var h = new HashCode();
+        h.Add(BitConverter.SingleToInt32Bits(_shot.Aim.X));
+        h.Add(BitConverter.SingleToInt32Bits(_shot.Aim.Z));
+        h.Add(BitConverter.SingleToInt32Bits(_shot.Yaw));
+        h.Add(BitConverter.SingleToInt32Bits(_shot.Pitch));
+        h.Add(BitConverter.SingleToInt32Bits(_shot.Distance));
+        h.Add(BitConverter.SingleToInt32Bits(_at.X));
+        h.Add(BitConverter.SingleToInt32Bits(_at.Z));
+        h.Add(_bodies.Count);
+        return h.ToHashCode();
+    }
+}
+
+/// <summary>
 /// The arena as the scorer asks it, and the one sight test (docs/battle-camera-design.md, section 8): a body is seen when its centre is
 /// within the lens's margins and most of it shows past the arena and the other bodies (<see cref="Showing"/>, rule 3). It counts the
 /// sight tests it makes (<see cref="SightTests"/>), which are the planner's work, and measures the share of the picture a body takes
@@ -146,7 +196,30 @@ public sealed class CameraArena
     /// <see cref="CameraTuning.SightShowsLeast"/>, it stops, the share so far standing. Each sight test counts
     /// <see cref="CameraTuning.SightTestCount"/> toward <see cref="SightTests"/>, the planner's work, for the sweeps it makes.
     /// </summary>
+    /// <summary>
+    /// Where set (a plan being made sets its own as it's pumped), what <see cref="Showing"/> found for each pose, subject and bodies asked
+    /// already: asked again, it's answered from here and counts no sight tests. Showing is a pure function of those, so the answer is the
+    /// same to the bit; only the work counted falls.
+    /// </summary>
+    public Dictionary<SightKey, CameraSight>? Memo { get; set; }
+
+    /// <summary>Showings answered from <see cref="Memo"/>, for measuring.</summary>
+    public long MemoHits { get; set; }
+
     public CameraSight Showing(Shot shot, ShotSubject s, IReadOnlyList<CameraBody> bodies)
+    {
+        if (Memo is null)
+            return Show(shot, s, bodies);
+        var key = new SightKey(shot, s, bodies);
+        if (Memo.TryGetValue(key, out var known))
+        {
+            MemoHits++;
+            return known;
+        }
+        return Memo[key] = Show(shot, s, bodies);
+    }
+
+    private CameraSight Show(Shot shot, ShotSubject s, IReadOnlyList<CameraBody> bodies)
     {
         SightTests += Tuning.SightTestCount;
         var eye = shot.Eye;
@@ -459,6 +532,50 @@ public static class CameraScorer
             }
         }
         return new(null, terms);
+    }
+
+    /// <summary>
+    /// Whether sight alone refuses <paramref name="pose"/> at <paramref name="at"/> (rule 3: a struck target hidden), tested in the order
+    /// <see cref="Judge"/> tests them, so the refusal is the one it would find; null where none is. It judges nothing else.
+    /// </summary>
+    public static CameraRefusal? TargetRefusal(Shot pose, CameraInstant at, CameraArena arena)
+    {
+        var t = arena.Tuning;
+        if (at.Beats.Count == 0 || at.Subjects.Count == 0)
+            return null;
+        var targets = new List<ShotSubject>(at.Beats.Count);
+        var seen = new List<Combatant>(at.Beats.Count);
+        foreach (var b in at.Beats)
+        {
+            var target = b.Target;
+            if (seen.Contains(target))
+                continue;
+            seen.Add(target);
+            CameraSubject? subject = null;
+            foreach (var x in at.Subjects)
+            {
+                if (x.Body == target)
+                    subject = x;
+            }
+            if (subject is not null)
+                targets.Add(new ShotSubject(subject.At, RadiusOf(target, at), subject.Weight));
+        }
+        foreach (var sphere in targets)
+        {
+            if (!arena.Framed(pose, sphere))
+                return CameraRefusal.TargetOutOfFrame;
+        }
+        foreach (var sphere in targets)
+        {
+            if (t.SightGraded == 0)
+            {
+                if (arena.Sees(pose, sphere, at.Bodies) is { } hidden)
+                    return hidden;
+            }
+            else if (arena.Showing(pose, sphere, at.Bodies) is var g && g.Shows < t.SightShowsLeast)
+                return g.Hider ?? CameraRefusal.TargetHiddenByTerrain;
+        }
+        return null;
     }
 
     /// <summary>

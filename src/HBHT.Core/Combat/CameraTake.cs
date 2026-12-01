@@ -359,10 +359,20 @@ public static class CameraTakes
     /// <param name="attackers">Where given, rule 12's cost at each instant that judges an attacker, as judged here (the chain's late
     /// arrivals take it back, <c>CameraChain.LateWindUp</c>).</param>
     public static CameraJudgement Judge(CameraTake take, CameraMoment m, IReadOnlyList<CameraInstant> instants, CameraField field, bool sight,
-        Dictionary<CameraInstant, float>? attackers = null)
+        Dictionary<CameraInstant, float>? attackers = null, bool refuseFirst = false)
     {
         if (!take.Moves)
             return new(CameraRefusal.NoMove, []);
+        // A take its cheap judgement allowed is refused with sight only for a struck target hidden: those tested first, at every instant
+        // in turn, find the refusal the whole judgement would, and spend nothing on the rest; the arena's memo answers them again after.
+        if (refuseFirst && sight && field.Arena.Memo is not null && field.Arena.Tuning.SightGraded != 0)
+        {
+            foreach (var at in instants)
+            {
+                if (CameraScorer.TargetRefusal(take.At(at.Tick), at, field.Arena) is { } no)
+                    return new(no, []);
+            }
+        }
         var terms = new List<CameraTerm>();
         foreach (var at in instants)
         {
