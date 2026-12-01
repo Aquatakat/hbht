@@ -44,11 +44,17 @@ public sealed partial class EnhancedTrekCamera
             return rest;
         var speed = _travel.Length();
         if (speed <= t.MovingSpeed || _coursePath < 1e-3f)
+        {
+            _pullEased = 0;
             return _yaw;
+        }
         var straight = Straightness = _course.Length() / _coursePath;
         var pull = Smooth((straight - t.DestinationCircle) / MathF.Max(t.DestinationStraight - t.DestinationCircle, 1e-3f));
         // Where he's going: along his way, leaning on into an arc by a share of how far his way has come round off his course.
         var along = wayGoal - MathF.PI;
+        // A run at the lens: his way within LensAt of straight at the camera begins one, and it lasts till the view has come round.
+        if (MathF.Abs(Wrap(along - _yaw)) < LensAt * Degree)
+            _lensRun = true;
         var bend = Math.Clamp(t.DestinationBend * Wrap(along - MathF.Atan2(_course.Y, _course.X)), -t.DestinationLean * Degree, t.DestinationLean * Degree);
         var head = new Vector3(player.X, _headY, player.Z);
         var (sin, cos) = MathF.SinCos(along + bend);
@@ -57,28 +63,42 @@ public sealed partial class EnhancedTrekCamera
             point = InRange(point, player);
         var off = new Vector2(point.X - head.X, point.Z - head.Z);
         pull *= Smooth(off.Length() / MathF.Max(t.DestinationNear, 1e-3f));
-        if (pull <= 0)
+        // Eased over PullEase: his travel, which sets how far off the point is, swings with the 30 fps cadence his body steps at, and
+        // taken as it is the pull did too, by up to 0.4 a tick as he set off, stepping the goal 20 degrees each way and the yaw's
+        // rate with it.
+        pull = _pullEased += (pull - _pullEased) * (1 - MathF.Exp(-Tick / PullEase));
+        if (pull <= 1e-3f)
             return _yaw;
         // Behind the bearing, leaning into his arc no more than DestinationLean off behind the arc's own direction.
         var behindArc = along + MathF.PI;
         var bearing = MathF.Atan2(-off.Y, -off.X);
         var lean = Math.Clamp(Wrap(bearing - behindArc), -t.DestinationLean * Degree, t.DestinationLean * Degree);
         var d = Wrap(behindArc + lean - _yaw);
-        // Near dead ahead of the camera, the way round is chosen once (the way it's turning, else the roomier side) and kept.
-        if (MathF.Abs(d) > 150 * Degree)
+        // Near dead ahead of the camera, the way round is chosen once (the way it's turning, else the roomier side) and kept: the
+        // kept way's own angle decides when it's let go, under 150 degrees once the view has come most of the way round, or past 200
+        // where he has turned on so far that it would wheel the view past a half turn. Read off the short way's angle, a bearing
+        // that crossed dead ahead let the side go at once and took the short way back, the other way round.
+        var keptSide = _destSide > 0 && d < 0 ? d + 2 * MathF.PI : _destSide < 0 && d > 0 ? d - 2 * MathF.PI : d;
+        if (_destSide != 0 && MathF.Abs(keptSide) >= 150 * Degree && MathF.Abs(keptSide) < 200 * Degree)
         {
-            if (_destSide == 0)
+            d = keptSide;
+        }
+        else if (MathF.Abs(d) > 150 * Degree)
+        {
+            if (_destSide != 0)
             {
-                if (MathF.Abs(_yawSpeed) > 0.05f)
-                {
-                    _destSide = MathF.Sign(_yawSpeed);
-                }
-                else
-                {
-                    var left = new Vector3(MathF.Cos(_yaw + MathF.PI / 3), 0, MathF.Sin(_yaw + MathF.PI / 3));
-                    var right = new Vector3(MathF.Cos(_yaw - MathF.PI / 3), 0, MathF.Sin(_yaw - MathF.PI / 3));
-                    _destSide = Free(world, visible, left, _length) >= Free(world, visible, right, _length) ? 1 : -1;
-                }
+                // Past 200 the kept way: the short way now, and it's kept in its turn.
+                _destSide = MathF.Sign(d);
+            }
+            else if (MathF.Abs(_yawSpeed) > 0.05f)
+            {
+                _destSide = MathF.Sign(_yawSpeed);
+            }
+            else
+            {
+                var left = new Vector3(MathF.Cos(_yaw + MathF.PI / 3), 0, MathF.Sin(_yaw + MathF.PI / 3));
+                var right = new Vector3(MathF.Cos(_yaw - MathF.PI / 3), 0, MathF.Sin(_yaw - MathF.PI / 3));
+                _destSide = Free(world, visible, left, _length) >= Free(world, visible, right, _length) ? 1 : -1;
             }
             if (_destSide > 0 && d < 0)
                 d += 2 * MathF.PI;
@@ -129,21 +149,44 @@ public sealed partial class EnhancedTrekCamera
     private float LensMost(float e, float most)
     {
         var t = Tuning;
+        // Still faster than the curve allows after coming round (the stick let go, or the pull gone), the view is still coming round,
+        // braking out of it: by the share of its speed over the curve's.
+        var carry = _comingWas > 0 && t.LensTurn * Degree > most
+            ? Math.Clamp((MathF.Abs(_yawSpeed) - most) / (t.LensTurn * Degree - most), 0, 1) : 0;
+        Coming = _comingWas = carry;
+        if (MathF.Abs(e) < t.LensFrom * Degree || DestinationPull <= 0)
+            _lensRun = false;
+        // Only a run at the lens comes round faster: a stick held well off forward, or a circle, also leaves the goal far off the view,
+        // and coming round for those fed back through the camera-relative stick, turning a held 90 degrees from 34 to 50 a second with
+        // the view at 55. Eased in, so the allowance never steps.
+        _lensGate += ((_lensRun ? 1 : 0) - _lensGate) * (1 - MathF.Exp(-Tick / PullEase));
         if (t.LensTurn <= 0 || DestinationPull <= 0)
             return most;
-        var k = Smooth((MathF.Abs(e) / Degree - t.LensFrom) / MathF.Max(t.TurnFrom - t.LensFrom, 1e-3f)) * DestinationPull;
-        Coming = k;
+        var k = Smooth((MathF.Abs(e) / Degree - t.LensFrom) / MathF.Max(t.TurnFrom - t.LensFrom, 1e-3f)) * DestinationPull * _lensGate;
+        Coming = _comingWas = MathF.Max(k, carry);
         return MathF.Max(most, most + (t.LensTurn * Degree - most) * k);
     }
 
-    /// <summary>How far the view was coming round faster than the follow's curve for a run at the lens last tick, 0 to 1.</summary>
+    /// <summary>
+    /// How far the view was coming round faster than the follow's curve for a run at the lens last tick, 0 to 1, and on while its
+    /// speed is still over the curve's after it.
+    /// </summary>
     public float Coming { get; private set; }
+
+    private float _comingWas, _pullEased, _lensGate;
+    private bool _lensRun;
+
+    /// <summary>How near straight at the camera his way must come to begin a run at the lens, degrees.</summary>
+    private const float LensAt = 45;
+
+    /// <summary>How long the destination's pull eases over, seconds: a few of the body's 30 fps steps.</summary>
+    private const float PullEase = 0.12f;
 
     /// <summary>A fresh character's turn, at <paramref name="player"/>: their course begins again from them (with the destination on).</summary>
     private void ForgetPath(Vector3 player)
     {
         if (Tuning.DestinationTime <= 0)
             return;
-        (_course, _coursePath, _courseLast, _destSide) = (Vector2.Zero, 0, player, 0);
+        (_course, _coursePath, _courseLast, _destSide, _comingWas, _pullEased, _lensGate, _lensRun) = (Vector2.Zero, 0, player, 0, 0, 0, 0, false);
     }
 }

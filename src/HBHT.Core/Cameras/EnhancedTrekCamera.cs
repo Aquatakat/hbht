@@ -749,6 +749,9 @@ public sealed partial class EnhancedTrekCamera
         // Walking at the lens, the way round is chosen once, by the way it's turning or else the side with more room, and kept.
         else if (MathF.Abs(e) > 150 * Degree)
         {
+            // The destination's way round, which the goal's wrap here would lose past a half turn, is this one (0 with it off).
+            if (_destSide != 0)
+                _swingSide = _destSide;
             if (_swingSide == 0)
             {
                 if (MathF.Abs(_yawSpeed) > 0.05f)

@@ -162,10 +162,10 @@ public sealed partial class StartEarlyTests
                 }
                 lookWas = fc.LookXZ;
                 if (planner != 0 && Environment.GetEnvironmentVariable("HBHT_FOLLOW_PROBE") is { } probe && probe.Split('-') is [var a, var z]
-                    && tick >= int.Parse(a) && tick <= int.Parse(z) && fight == (Environment.GetEnvironmentVariable("HBHT_FOLLOW_PROBE_FIGHT") ?? "wolves circling") && tick % 3 == 0)
+                    && tick >= int.Parse(a) && tick <= int.Parse(z) && fight == (Environment.GetEnvironmentVariable("HBHT_FOLLOW_PROBE_FIGHT") ?? "wolves circling"))
                 {
                     var tr = director.Follow.Trek;
-                    TestContext.Current.TestOutputHelper?.WriteLine($"probe {tick}: yaw {shot.Yaw * deg:F1} goal {tr.YawGoal:F1} boom {tr.Yaw:F1} lean {director.Follow.Leaning.Pack:F2}/{director.Follow.Leaning.Walkers:F2} pan {tr.Pan:F1} reach {tr.Reach:F2} heading {heading:F0} way {wayNow:F0} step {stepXZ.Length():F4} stick {stick} travel {tr.Travel.Length():F2}");
+                    TestContext.Current.TestOutputHelper?.WriteLine($"probe {tick}: rate {yawStep * 60:F1} coming {coming:F2} pull {tr.DestinationPull:F2} straight {tr.Straightness:F2} cap {tr.TurnCap:F1} off {tr.YawOff:F1} yaw {shot.Yaw * deg:F1} goal {tr.YawGoal:F1} boom {tr.Yaw:F1} lean {director.Follow.Leaning.Pack:F2}/{director.Follow.Leaning.Walkers:F2} pan {tr.Pan:F1} reach {tr.Reach:F2} heading {heading:F0} way {wayNow:F0} step {stepXZ.Length():F4} stick {stick} travel {tr.Travel.Length():F2}");
                 }
                 cur = c;
                 (last, meWas) = (shot, me);
