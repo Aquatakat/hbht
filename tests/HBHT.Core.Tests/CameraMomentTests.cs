@@ -217,6 +217,28 @@ public sealed class CameraMomentTests
     }
 
     [Fact]
+    public void AFlightMakesNoMomentAndTheLullHoldsWhomTheLastWasAbout()
+    {
+        // Rule 13: a body running away isn't an approach. The bandit's blow on _a, then a wolf's flight of 6 units ending 2 from _b, with
+        // nothing else overlapping it: no arc, no moment, nobody walked at; the lull covers it with the blow's target.
+        var wolf = Foe(5);
+        var blow = Action(0, _c, 0, [Hit(_c, At(0, 0), _a, At(2, 0), 50)]);
+        var flight = Action(1, wolf, 120, walks: [Walk(wolf, At(3, 0), At(9, 0), 125, 180)]) with { Flight = true };
+        Vector3? Place(Combatant b, int t) => b == wolf ? At(9, 0) : b == _a ? At(2, 0) : b == _b ? At(11, 0) : null;
+        var tl = Timeline(240, blow, flight);
+        Assert.Null(CameraMoments.Arc(flight, Tuning, 0));
+        var moments = CameraMoments.Of(tl, Place, Tuning, [wolf, _a, _b, _c]);
+        Assert.Equal(2, moments.Count);
+        Assert.DoesNotContain(moments, m => m.Arcs.Any(x => x.Action == 1));
+        var lull = moments[^1];
+        Assert.True(lull.Lull);
+        Assert.Equal([_a], lull.Subjects.Single().Bodies.Select(b => b.Body));
+        // The same walk, not a flight, is an approach walked at _b.
+        var approach = CameraMoments.Of(Timeline(240, blow, flight with { Flight = false }), Place, Tuning, [wolf, _a, _b, _c]);
+        Assert.Contains(approach, m => m.Arcs.Any(x => x.Action == 1) && m.Subjects.Single().Bodies.Any(b => b.Body == _b));
+    }
+
+    [Fact]
     public void AWalkEndingFarFromAnyoneIsWalkedAtNobody()
     {
         var wolf = Foe(5);

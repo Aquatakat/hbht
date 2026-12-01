@@ -86,13 +86,15 @@ public static class CameraMoments
 
     /// <summary>
     /// One action as an arc, from drawn tick <paramref name="now"/>: a strike whose hold ended before it and a walk that ended before it
-    /// are left out before its shape is decided. Null if nothing is left.
+    /// are left out before its shape is decided, and a flight's walks are left out whole (<see cref="ScheduledAction.Flight"/>). Null if
+    /// nothing is left.
     /// </summary>
     public static CameraArc? Arc(ScheduledAction a, CameraTuning tuning, int now)
     {
         var strikes = a.Results.Where(r => r.HoldEnd >= now).OrderBy(r => r.Strike)
             .Select(r => new CameraStrike(r.Beat, r.Strike, r.Kind, r.Target, r.Source, r.TargetAt, r.SourceAt, r.HoldEnd)).ToList();
-        var walks = a.Walks.Where(w => w.Length >= tuning.MomentWalk && w.End >= now).ToList();
+        // A flight isn't an approach (rule 13): its walk, and its leaving, make nothing; a result in it is shown as any.
+        var walks = a.Flight ? [] : a.Walks.Where(w => w.Length >= tuning.MomentWalk && w.End >= now).ToList();
         if (strikes.Count == 0 && walks.Count == 0)
             return null;
         var flies = a.Flights.Count > 0;

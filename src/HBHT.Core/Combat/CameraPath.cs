@@ -47,6 +47,91 @@ public readonly record struct PoseAxes(Vector3 Aim, float Yaw, float Pitch, floa
 }
 
 /// <summary>
+/// What a watched move's soft landing (rule 19) is made within, in seconds from leaving: the tick the take is due by (what's left then
+/// no more than <see cref="Share"/> of the change), its first strike (what's left then within <see cref="StrikeTurn"/> radians or
+/// <see cref="StrikeAim"/> units), and the latest the tail may run to (the take's leaving at its soonest); with the share of the move
+/// spent speeding up (<see cref="Rise"/>, at most <see cref="RiseMost"/> seconds) and the most the tail runs past the arrival.
+/// </summary>
+public readonly record struct PathLanding(float Due, float Strike, float Until, float Share, float Rise, float RiseMost, float TailMost,
+    float StrikeTurn, float StrikeAim)
+{
+    /// <summary>The landing of a transition from <paramref name="leave"/> (drawn ticks), as <paramref name="t"/>'s <c>Float…</c> values have it; null where they're off.</summary>
+    public static PathLanding? Of(CameraTuning t, int leave, int due, int strike, int until) => t.Float <= 0 ? null
+        : new((due - leave) / 60f, strike == int.MaxValue ? float.PositiveInfinity : (strike - leave) / 60f, (until - leave) / 60f, t.FloatShare,
+            t.FloatRise, t.FloatRiseMost, t.FloatTailMost, t.FloatStrikeTurn * MathF.PI / 180, t.FloatStrikeAim);
+}
+
+/// <summary>
+/// A soft landing (rule 19) on one axis, as its lag behind the take arrived into: the take's pose run back linearly from the arrival
+/// (<c>Y1 + VT (s - T)</c>) plus a lag <c>e</c> from the pose left to nothing. The lag's closing speed rises evenly over <c>R</c> to a
+/// peak, then the lag falls as <c>E (1 - u)³</c> over the rest to <c>D</c>, so its speed and its slowing come to nothing together, and
+/// past the arrival what's left of it is added to the take's own pose as it runs. The lag never changes sign, so the camera never passes
+/// the take's pose and comes back (rule 9), and the arrival is as the chain priced it; the tail is only where there's time for it.
+/// </summary>
+internal readonly struct SoftLanding
+{
+    public readonly Vector3 Y1, VT, E0, W0, E, Wp;
+    public readonly float T, R, D;
+
+    private SoftLanding(Vector3 y1, Vector3 vt, Vector3 e0, Vector3 w0, Vector3 e, Vector3 wp, float t, float r, float d) =>
+        (Y1, VT, E0, W0, E, Wp, T, R, D) = (y1, vt, e0, w0, e, wp, t, r, d);
+
+    /// <summary>The lag <paramref name="s"/> seconds from leaving.</summary>
+    public Vector3 Lag(float s)
+    {
+        if (s >= D)
+            return Vector3.Zero;
+        if (s <= R)
+            return E0 + W0 * s + (Wp - W0) * (s * s / (2 * R));
+        var k = 1 - (s - R) / (D - R);
+        return E * (k * k * k);
+    }
+
+    /// <summary>The axis <paramref name="s"/> seconds from leaving, the take's pose run on linearly.</summary>
+    public Vector3 At(float s) => Y1 + VT * (s - T) + Lag(s);
+
+    /// <summary>
+    /// The softest landing from <paramref name="x0"/> moving at <paramref name="v0"/> onto <paramref name="x1"/> moving at
+    /// <paramref name="vt"/> as reached after <paramref name="t"/> seconds, within acceleration <paramref name="a"/> and top speed
+    /// <paramref name="vmax"/> and <paramref name="l"/>'s deadlines (<paramref name="strikeTol"/> what's left at the strike): the
+    /// longest that fits of a handful from the most the tail may run down to the arrival itself; null where none does, or where the
+    /// take's move goes back the way the camera came (the even glide's own case).
+    /// </summary>
+    public static SoftLanding? Make(Vector3 x0, Vector3 v0, Vector3 x1, Vector3 vt, float t, float a, float vmax, PathLanding l, float strikeTol)
+    {
+        var d = x1 - x0;
+        var change = d.Length();
+        if (t <= 0 || a <= 0 || change < 1e-4f || Vector3.Dot(vt, d) < -1e-6f)
+            return null;
+        var e0 = x0 - (x1 - vt * t);
+        var w0 = v0 - vt;
+        var most = MathF.Max(t, MathF.Min(l.Until, t + l.TailMost));
+        const int tries = 12;
+        for (var i = 0; i < tries; i++)
+        {
+            var dd = most - (most - t) * i / (tries - 1);
+            var r = MathF.Min(l.Rise * dd, l.RiseMost);
+            if (r <= 0 || dd - r <= 1e-4f)
+                continue;
+            var e = (e0 + w0 * (r / 2)) / (1 + 1.5f * r / (dd - r));
+            var wp = e * (-3 / (dd - r));
+            if (Vector3.Dot(e, e0) <= 0 || Vector3.Dot(vt + wp, d) < 0)
+                continue;
+            if ((wp - w0).Length() / r > a * 1.001f || 6 * e.Length() / ((dd - r) * (dd - r)) > a * 1.001f || (vt + wp).Length() > vmax * 1.001f)
+                continue;
+            var f = new SoftLanding(x1, vt, e0, w0, e, wp, t, r, dd);
+            var due = MathF.Max(l.Due, t);
+            if (due < dd && f.Lag(due).Length() > l.Share * change)
+                continue;
+            if (l.Strike < dd && (l.Strike < t ? dd > t : f.Lag(l.Strike).Length() > strikeTol))
+                continue;
+            return f;
+        }
+        return null;
+    }
+}
+
+/// <summary>
 /// One axis's glide between two states over a fixed time (section 9, "the path"): its velocity speeds or slows evenly from where it
 /// starts to a peak, holds it and changes evenly to where it ends, over the largest share (a half at most) that keeps the peak within the
 /// top speed and both changes within the acceleration, and the peak never the other way from the change (so it never passes where it's
@@ -59,13 +144,31 @@ public readonly struct Glide
     public readonly float X0, V0, X1, V1, T, R1, R2, Vp, Late, Te;
     public readonly bool Fits;
 
+    private readonly SoftLanding? _land;
+
     private Glide(float x0, float v0, float x1, float v1, float t, float r1, float r2, float vp, float late, float te, bool fits) =>
-        (X0, V0, X1, V1, T, R1, R2, Vp, Late, Te, Fits) = (x0, v0, x1, v1, t, r1, r2, vp, late, te, fits);
+        (X0, V0, X1, V1, T, R1, R2, Vp, Late, Te, Fits, _land) = (x0, v0, x1, v1, t, r1, r2, vp, late, te, fits, null);
+
+    private Glide(SoftLanding f, float x0, float v0) =>
+        (X0, V0, X1, V1, T, R1, R2, Vp, Late, Te, Fits, _land) = (x0, v0, f.Y1.X, f.VT.X, f.T, f.R, f.D - f.R, (f.VT + f.Wp).X, 0, f.D - f.T, true, f);
+
+    /// <summary>What's left of the axis's lag behind the take's own pose <paramref name="tau"/> seconds past the arrival: a soft
+    /// soft landing's tail, or the ease off onto a move that went back the way the camera came, (Te - τ)²/2Te of its speed.</summary>
+    public float After(float tau)
+    {
+        if (_land is { } f)
+            return f.Lag(T + tau).X;
+        return Te > tau ? Late * (Te - tau) * (Te - tau) / (2 * Te) : 0;
+    }
 
     /// <summary>From <paramref name="x0"/> moving at <paramref name="v0"/> to <paramref name="x1"/> over <paramref name="t"/> seconds,
-    /// arriving into a move at <paramref name="vTake"/>.</summary>
-    public static Glide Make(float x0, float v0, float x1, float vTake, float t, float a, float vmax, bool once = true, bool exact = false)
+    /// arriving into a move at <paramref name="vTake"/>; with <paramref name="land"/>, landing softly where it can
+    /// (<see cref="SoftLanding"/>, <paramref name="strikeTol"/> what's left at the strike).</summary>
+    public static Glide Make(float x0, float v0, float x1, float vTake, float t, float a, float vmax, bool once = true, bool exact = false,
+        PathLanding? land = null, float strikeTol = 0)
     {
+        if (land is { } l && !exact && SoftLanding.Make(new(x0, 0, 0), new(v0, 0, 0), new(x1, 0, 0), new(vTake, 0, 0), t, a, vmax, l, strikeTol) is { } f)
+            return new Glide(f, x0, v0);
         if (t <= 0)
             return new(x0, v0, x1, vTake, 0, 0, 0, 0, 0, 0, true);
         if ((exact || vTake * (x1 - x0) > 0) && Fit(x0, v0, x1, vTake, t, a, vmax, once) is { } with)
@@ -155,6 +258,8 @@ public readonly struct Glide
     /// <summary>Its value <paramref name="s"/> seconds from leaving; past the end, the ease off onto the move (or held where none).</summary>
     public float At(float s)
     {
+        if (_land is { } f)
+            return f.At(s).X;
         if (T <= 0)
             return X1;
         if (s >= T)
@@ -203,8 +308,27 @@ public readonly struct AimGlide
         (_split, _x, _y, _z) = (true, x, y, z);
     }
 
-    public static AimGlide Make(Vector3 x0, Vector3 v0, Vector3 x1, Vector3 vTake, float t, float a, bool once = true, bool exact = false)
+    private readonly SoftLanding? _land;
+
+    private AimGlide(SoftLanding f, Vector3 x0, Vector3 v0)
     {
+        (X0, V0, X1, V1, T, P, Vp, Late, Te, Fits) = (x0, v0, f.Y1, f.VT, f.T, f.R / f.D, f.VT + f.Wp, Vector3.Zero, f.D - f.T, true);
+        (_split, _x, _y, _z, _land) = (false, default, default, default, f);
+    }
+
+    /// <summary>What's left of the aim's lag behind the take's own pose <paramref name="tau"/> seconds past the arrival (<see cref="Glide.After"/>).</summary>
+    public Vector3 After(float tau)
+    {
+        if (_land is { } f)
+            return f.Lag(T + tau);
+        return Te > tau ? Late * ((Te - tau) * (Te - tau) / (2 * Te)) : Vector3.Zero;
+    }
+
+    public static AimGlide Make(Vector3 x0, Vector3 v0, Vector3 x1, Vector3 vTake, float t, float a, bool once = true, bool exact = false,
+        PathLanding? land = null)
+    {
+        if (land is { } l && !exact && SoftLanding.Make(x0, v0, x1, vTake, t, a, float.PositiveInfinity, l, l.StrikeAim) is { } f)
+            return new AimGlide(f, x0, v0);
         if (t <= 0)
             return new(x0, v0, x1, vTake, 0, 0.5f, Vector3.Zero, Vector3.Zero, 0, true);
         var d = x1 - x0;
@@ -255,6 +379,8 @@ public readonly struct AimGlide
 
     public Vector3 At(float s)
     {
+        if (_land is { } f)
+            return f.At(s);
         if (T <= 0)
             return X1;
         if (s >= T)
@@ -301,15 +427,18 @@ public readonly struct CameraPath
 
     /// <summary>From <paramref name="from"/> moving at <paramref name="v0"/> (a second) to <paramref name="to"/> moving at
     /// <paramref name="v1"/>, over <paramref name="ticks"/>: the yaw the short way round.</summary>
-    public static CameraPath Between(Shot from, PoseAxes v0, Shot to, PoseAxes v1, int ticks, PathLimits l, bool once = true, bool exact = false)
+    public static CameraPath Between(Shot from, PoseAxes v0, Shot to, PoseAxes v1, int ticks, PathLimits l, bool once = true, bool exact = false,
+        PathLanding? land = null)
     {
         var s = ticks / 60f;
         var d = PoseAxes.Between(from, to);
         var x0 = PoseAxes.Of(from);
-        return new CameraPath(AimGlide.Make(from.Aim, v0.Aim, to.Aim, v1.Aim, s, l.Aim, once, exact),
-            Glide.Make(from.Yaw, v0.Yaw, from.Yaw + d.Yaw, v1.Yaw, s, l.Turn, l.TurnSpeed, once, exact),
-            Glide.Make(from.Pitch, v0.Pitch, to.Pitch, v1.Pitch, s, l.Pitch, l.PitchSpeed, once, exact),
-            Glide.Make(x0.Log, v0.Log, x0.Log + d.Log, v1.Log, s, l.Zoom, float.PositiveInfinity, once, exact), ticks);
+        // What's left of the distance at a strike, as the eye's own move along it.
+        var logTol = (land?.StrikeAim ?? 0) / MathF.Max(to.Distance, 1);
+        return new CameraPath(AimGlide.Make(from.Aim, v0.Aim, to.Aim, v1.Aim, s, l.Aim, once, exact, land),
+            Glide.Make(from.Yaw, v0.Yaw, from.Yaw + d.Yaw, v1.Yaw, s, l.Turn, l.TurnSpeed, once, exact, land, land?.StrikeTurn ?? 0),
+            Glide.Make(from.Pitch, v0.Pitch, to.Pitch, v1.Pitch, s, l.Pitch, l.PitchSpeed, once, exact, land, land?.StrikeTurn ?? 0),
+            Glide.Make(x0.Log, v0.Log, x0.Log + d.Log, v1.Log, s, l.Zoom, float.PositiveInfinity, once, exact, land, logTol), ticks);
     }
 
     /// <summary>The axes <paramref name="ticks"/> drawn ticks from leaving, past the end the eases off (as axes; the yaw unwrapped).</summary>
@@ -326,12 +455,10 @@ public readonly struct CameraPath
         var s = ticks / 60f;
         if (ticks < Ticks)
             return new Shot(_aim.At(s), _yaw.At(s), _pitch.At(s), MathF.Exp(_log.At(s)));
-        // The ease off as what's left of the axis's lag behind the take's own pose, taken to nothing: (Te - τ)²/2Te of the move's speed,
-        // so the take's own move (a soft stop among them) carries on under it and nothing jumps where the ease ends.
+        // What's left of each axis's lag behind the take's own pose, taken to nothing (a soft landing's tail, or the ease off onto a move
+        // going back), so the take's own move (a soft stop among them) carries on under it and nothing jumps where it ends.
         var tau = s - Ticks / 60f;
-        return new Shot(into.Aim + _aim.Late * Lag(_aim.Te), into.Yaw + _yaw.Late * Lag(_yaw.Te), into.Pitch + _pitch.Late * Lag(_pitch.Te),
-            into.Distance * MathF.Exp(_log.Late * Lag(_log.Te)));
-
-        float Lag(float te) => te > tau ? (te - tau) * (te - tau) / (2 * te) : 0;
+        return new Shot(into.Aim + _aim.After(tau), into.Yaw + _yaw.After(tau), into.Pitch + _pitch.After(tau),
+            into.Distance * MathF.Exp(_log.After(tau)));
     }
 }

@@ -139,6 +139,89 @@ public sealed class CameraChainTests
         Assert.Equal(300, later.Arrive);
     }
 
+    /// <summary>
+    /// Rule 19: a watched move lands softly. The yaw's speed drawn tick by tick along a 30° turn from rest onto a take orbiting the same
+    /// way at 4°/s: soft, it peaks early and spends most of its time slowing, its slowing tapering to nothing as the tail runs out under
+    /// the take's move, in substance there by the tick due and within a hair at the strike; even (as before), it peaks at the middle
+    /// and brakes hard to its last tick.
+    /// </summary>
+    [Fact]
+    public void AWatchedMoveLandsSoftlyWhereThereIsTime()
+    {
+        var l = PathLimits.Default;
+        var from = Pose(At(0, 0), 0, 12, 9);
+        var orbit = 4 * Deg;
+        Shot Take(int tick) => Pose(At(2, 0), 30 + 4 * (tick - 90) / 60f, 12, 9);
+        var (ticks, due, strike, until) = (90, 90, 120, 400);
+        var land = PathLanding.Of(Tuning, 0, due, strike, until);
+        Assert.NotNull(land);
+        var soft = CameraPath.Between(from, default, Take(90), new PoseAxes(Vector3.Zero, orbit, 0, 0), ticks, l, land: land);
+        var even = CameraPath.Between(from, default, Take(90), new PoseAxes(Vector3.Zero, orbit, 0, 0), ticks, l);
+        Assert.True(soft.Fits && even.Fits);
+        Assert.True(soft.EaseTicks > 20, $"the tail runs {soft.EaseTicks} ticks past the arrival");
+        // The yaw relative to the take's own move: the lag behind it, its speed and its slowing.
+        float Yaw(CameraPath p, int k) => p.At(k, Take(k)).Yaw;
+        float[] Lag(CameraPath p, int n) => [.. Enumerable.Range(0, n).Select(k => Take(k).Yaw - Yaw(p, k))];
+        var (s, e) = (Lag(soft, ticks + soft.EaseTicks + 2), Lag(even, ticks + 2));
+        int Peak(float[] lag) => Enumerable.Range(1, lag.Length - 2).MaxBy(k => lag[k - 1] - lag[k]);
+        float Brake(float[] lag, int k) => (lag[k - 1] - lag[k]) - (lag[k] - lag[k + 1]);
+        var (sPeak, ePeak) = (Peak(s), Peak(e));
+        Assert.InRange(sPeak / (float)(s.Length - 2), 0.15f, 0.35f);
+        Assert.InRange(ePeak / (float)ticks, 0.45f, 0.55f);
+        // Slowing: the even path's last tick brakes near its hardest; the soft one's tail has all but stopped braking.
+        var sMost = Enumerable.Range(sPeak + 1, s.Length - sPeak - 3).Max(k => Brake(s, k));
+        var eMost = Enumerable.Range(ePeak + 1, ticks - ePeak - 2).Max(k => Brake(e, k));
+        Assert.True(Brake(e, ticks - 1) > 0.7f * eMost, "the even glide brakes to its last tick");
+        Assert.True(Brake(s, s.Length - 3) < 0.1f * sMost, $"the tail's slowing tapers: {Brake(s, s.Length - 3)} against {sMost}");
+        // Never past where it's headed, and the lag (what's left) never grows once it closes.
+        Assert.All(s, x => Assert.True(x >= -1e-4f, $"passed the take by {x / Deg}°"));
+        for (var k = sPeak; k < s.Length - 1; k++)
+            Assert.True(s[k + 1] <= s[k] + 1e-5f);
+        // In substance there by the tick due, a hair at the strike, within the limits.
+        Assert.True(s[due] <= Tuning.FloatShare * 30 * Deg + 1e-4f, $"{s[due] / Deg}° left at due");
+        Assert.True(s[strike] <= Tuning.FloatStrikeTurn * Deg + 1e-4f, $"{s[strike] / Deg}° left at the strike");
+        for (var k = 1; k < s.Length - 2; k++)
+            Assert.True(MathF.Abs(Brake(s, k)) * 3600 <= l.Turn * 1.02f, $"tick {k}: {MathF.Abs(Brake(s, k)) * 3600 / Deg}°/s²");
+        // Off, the even glide exactly.
+        Assert.Null(PathLanding.Of(Tuning with { Float = 0 }, 0, due, strike, until));
+    }
+
+    [Fact]
+    public void AStrikeSoonAfterLeavesNoTailToSee()
+    {
+        // Due as it arrives and the strike 30 ticks on, as tape 180223's praised move at 5653: what's left at the strike is a hair.
+        var l = PathLimits.Default;
+        var from = Pose(At(0, 0), 0, 12, 9);
+        var to = Pose(At(9.7f, 0), 29.7f, 12, 9);
+        var land = PathLanding.Of(Tuning, 0, 85, 115, 400);
+        var p = CameraPath.Between(from, default, to, new PoseAxes(Vector3.Zero, 3 * Deg, 0, 0), 85, l, land: land);
+        Assert.True(p.Fits);
+        Shot Take(int k) => to with { Yaw = to.Yaw + 3 * Deg * (k - 85) / 60f };
+        var at = p.At(115, Take(115));
+        Assert.True(MathF.Abs(Shot.Wrap(Take(115).Yaw - at.Yaw)) <= Tuning.FloatStrikeTurn * Deg + 1e-4f);
+        Assert.True(Vector3.Distance(Take(115).Aim, at.Aim) <= Tuning.FloatStrikeAim + 1e-4f);
+        // And at the tick due it's within a tenth of the change.
+        var due = p.At(85, Take(85));
+        Assert.True(Vector3.Distance(to.Aim, due.Aim) <= 0.1f * 9.7f + 1e-3f);
+    }
+
+    [Fact]
+    public void WhereItWouldWaitTheCameraLeavesSoonerAndNeedsNoMore()
+    {
+        Shot Left(int _) => Pose(At(0, 0), 0, 12, 9);
+        Shot Into(int _) => Pose(At(2, 0), 30, 12, 9);
+        var reached = End(Into(0), 600);
+        var soft = CameraChain.Transition(End(Left(0), 0), reached, Tuning, Left, Into, begins: 300, until: 650);
+        var even = CameraChain.Transition(End(Left(0), 0), reached, Tuning with { Float = 0 }, Left, Into, begins: 300, until: 650);
+        Assert.Equal(even.Need, soft.Need);
+        Assert.Equal(even.Cost, soft.Cost, 3);
+        Assert.Equal(even.Arrive, soft.Arrive);
+        Assert.Equal((int)(even.Need * Tuning.FloatEarly), soft.Early);
+        Assert.Equal(even.Leave - soft.Early, soft.Leave);
+        Assert.Null(even.Land);
+        Assert.Equal((600, 630, 650), soft.Land);
+    }
+
     [Fact]
     public void ATransitionThatCantBeMadeInTimeLeavesAtOnceAndIsShortAsBefore()
     {
@@ -165,7 +248,8 @@ public sealed class CameraChainTests
         // In the take's own pose, riding its move, long before the old leaving tick (its due less the time needed).
         var oldLeave = plan.Takes[0].Due - tr.Need;
         Assert.True(tr.Arrive < oldLeave - 300, $"arrives {tr.Arrive}, the old leaving {oldLeave}");
-        Assert.Equal(plan.Takes[0].Take.Running(tr.Arrive + 10), plan.At(tr.Arrive + 10));
+        var landed = tr.Arrive + plan.Path(0).EaseTicks + 10;
+        Assert.Equal(plan.Takes[0].Take.Running(landed), plan.At(landed));
     }
 
     [Fact]
@@ -195,7 +279,8 @@ public sealed class CameraChainTests
         Assert.True(plan.Takes[0].Take.Start >= 400);
         Assert.Equal(0, tr.Leave);
         Assert.True(tr.Arrive < 200, $"arrives {tr.Arrive}");
-        var x = tr.Arrive + 5;
+        // In the take's own pose once a soft landing's tail (rule 19) has run out under its move.
+        var x = tr.Arrive + plan.Path(0).EaseTicks + 5;
         Assert.Equal(plan.Takes[0].Take.Running(x), plan.At(x));
         Assert.NotEqual(plan.At(x), plan.At(x + 1));
     }

@@ -54,7 +54,18 @@ public sealed record CameraTransition(float Turn, float Travel, float PitchChang
     public int Short => Math.Max(0, Need - Math.Max(0, There));
 
     /// <summary>The drawn tick the camera is in the next take: a cut's is its leaving.</summary>
-    public int Arrive => Cut ? Leave : Leave + Need;
+    public int Arrive => Cut ? Leave : Leave + Ticks;
+
+    /// <summary>The drawn ticks its path takes: the time it needs, and the time it left sooner than that from spare time (rule 19).</summary>
+    public int Ticks => Need + Early;
+
+    /// <summary>How many drawn ticks sooner than it needed the camera leaves, where it would otherwise have waited in the take it's
+    /// leaving for the next's span to begin (<see cref="CameraTuning.FloatEarly"/>). What it needs, and so whether there's time, is as before.</summary>
+    public int Early { get; init; }
+
+    /// <summary>The drawn ticks a soft landing is made within (<see cref="PathLanding"/>): the next take's due, its first strike (none,
+    /// <see cref="int.MaxValue"/>) and its soonest leaving. Null, the even glide.</summary>
+    public (int Due, int Strike, int Until)? Land { get; init; }
 }
 
 /// <summary>
@@ -110,11 +121,11 @@ public sealed record CameraChainPlan(int Now, Shot? Start, IReadOnlyList<ChainTa
         var tr = Transitions[n];
         var take = Takes[n].Take;
         Func<int, Shot> was = n == 0 ? Start is { } s ? _ => s : take.Running : Takes[n - 1].Take.Running;
-        var (a, a0) = (was(tr.Leave - 1), was(tr.Leave));
-        var arrive = tr.Leave + tr.Need;
-        var (b0, b1) = (take.Running(arrive), take.Running(arrive + 1));
-        return CameraPath.Between(a0, PoseAxes.Between(a, a0) * 60, b0, PoseAxes.Between(b0, b1) * 60, tr.Need, Limits);
+        return CameraChain.PathOf(tr, was, take.Running, Limits, Float);
     }
+
+    /// <summary>The <c>Float…</c> values its paths land softly by (rule 19); null, the even glide.</summary>
+    public CameraTuning? Float { get; init; }
 
     /// <summary>The drawn ticks take <paramref name="n"/> is held: from the camera arriving to its leaving for the next (or null, on).</summary>
     public (int From, int? To) Held(int n) => (Transitions[n].Arrive, n + 1 < Transitions.Count ? Transitions[n + 1].Leave : null);
@@ -147,7 +158,7 @@ public static partial class CameraChain
     /// </para>
     /// </summary>
     public static CameraTransition Transition(ChainEnd left, ChainEnd reached, CameraTuning t, Func<int, Shot>? running = null,
-        Func<int, Shot>? into = null, int begins = int.MinValue)
+        Func<int, Shot>? into = null, int begins = int.MinValue, int until = int.MinValue)
     {
         var (turn, travel, pitch, need) = Needs(left.Pose, reached.Pose, t);
         var leave = Leave(need);
@@ -176,7 +187,7 @@ public static partial class CameraChain
             goal = into(leave + need);
         }
         if (reached.Otherwise is { } later && !reached.Free && leave + need > reached.Tick)
-            return Transition(left, reached with { Tick = later, Otherwise = null }, t, running, into, begins);
+            return Transition(left, reached with { Tick = later, Otherwise = null }, t, running, into, begins, until);
         var there = reached.Free ? Math.Max(reached.Tick - leave, need) : reached.Tick - leave;
         var shortBy = need - Math.Max(0, there);
         var cut = shortBy > t.ChainShortMost;
@@ -238,7 +249,28 @@ public static partial class CameraChain
             if (against)
                 terms.Add(new(AgainstInto, t.ChainAgainstInto));
         }
-        return new CameraTransition(turn, travel, pitch, need, there, cut, cut ? Math.Max(left.Tick, reached.Tick) : leave, terms);
+        var made = new CameraTransition(turn, travel, pitch, need, there, cut, cut ? Math.Max(left.Tick, reached.Tick) : leave, terms);
+        if (cut || into is null || need <= 0 || t.Float <= 0)
+            return made;
+        // Rule 19: a watched move lands softly, from time the camera has to spare. Where it would wait in the take it's leaving for the
+        // next's span to begin, it leaves up to FloatEarly of the time it needs sooner (where the even path still fits from there); and
+        // it may land past its arrival as a tail under the next take's move, done by the take's soonest leaving. What it needs is as
+        // priced, so the softness changes no plan's feasibility.
+        var early = Math.Min(leave - left.Tick, (int)(need * t.FloatEarly));
+        if (early > 0 && running is not null)
+        {
+            var at = leave - early;
+            var (a0, b0) = (running(at), into(leave + need));
+            if (!CameraPath.Between(a0, PoseAxes.Between(running(at - 1), a0) * 60, b0, PoseAxes.Between(b0, into(leave + need + 1)) * 60, need + early, PathLimits.Of(t)).Fits)
+                early = 0;
+        }
+        var strike = reached.Free ? int.MaxValue : (reached.Otherwise ?? reached.Tick) + t.ChainLead;
+        return made with
+        {
+            Leave = leave - Math.Max(0, early),
+            Early = Math.Max(0, early),
+            Land = (reached.Tick, strike, Math.Max(until, leave + need)),
+        };
 
         int Leave(int needed)
         {
@@ -560,7 +592,7 @@ public static partial class CameraChain
     public const string WindUpMissed = "wind-up missed";
 
     private static CameraTransition Link(Candidate a, Candidate b, CameraArena arena) =>
-        LateWindUp(Transition(a.Exit, b.Entry, arena.Tuning, a.Take.Running, b.Take.Running, b.Take.Start), b, a.Take.Running,
+        LateWindUp(Transition(a.Exit, b.Entry, arena.Tuning, a.Take.Running, b.Take.Running, b.Take.Start, b.Exit.Tick), b, a.Take.Running,
             i => Cached(a.AsLeft, i, () => a.Take.Running(i.Tick), arena), arena);
 
     /// <summary>
@@ -574,16 +606,20 @@ public static partial class CameraChain
     {
         var extra = 0f;
         CameraPath? path = null;
+        // A soft landing's tail runs on past the arrival, and the pose there is the chain's too.
+        var soft = arena.Tuning.Float > 0 && tr.Land is not null ? arena.Tuning : null;
         foreach (var i in b.WindUps)
         {
-            if (i.Tick >= tr.Arrive)
+            if (i.Tick >= tr.Arrive && (soft is null || tr.Cut))
                 break;
             float chain;
             if (i.Tick < tr.Leave)
                 chain = before(i);
             else
             {
-                path ??= PathOf(tr, was, b.Take.Running, PathLimits.Of(arena.Tuning));
+                path ??= PathOf(tr, was, b.Take.Running, PathLimits.Of(arena.Tuning), soft);
+                if (i.Tick - tr.Leave >= path.Value.Ticks + path.Value.EaseTicks)
+                    break;
                 chain = CameraScorer.AttackerCost(path.Value.At(i.Tick - tr.Leave, b.Take.Running(i.Tick)), i, arena, sight: false);
             }
             // Its own cost as its judgement with sight found it; not yet judged (a hurried plan's), by the frame alone, as its cheap judgement.
@@ -595,12 +631,13 @@ public static partial class CameraChain
 
     /// <summary>The path of a transition (not a cut) from a pose running as <paramref name="was"/> to one as <paramref name="into"/>,
     /// as <see cref="CameraChainPlan.Path"/> makes it.</summary>
-    internal static CameraPath PathOf(CameraTransition tr, Func<int, Shot> was, Func<int, Shot> into, PathLimits limits)
+    internal static CameraPath PathOf(CameraTransition tr, Func<int, Shot> was, Func<int, Shot> into, PathLimits limits, CameraTuning? soft)
     {
         var (a, a0) = (was(tr.Leave - 1), was(tr.Leave));
-        var arrive = tr.Leave + tr.Need;
+        var arrive = tr.Leave + tr.Ticks;
         var (b0, b1) = (into(arrive), into(arrive + 1));
-        return CameraPath.Between(a0, PoseAxes.Between(a, a0) * 60, b0, PoseAxes.Between(b0, b1) * 60, tr.Need, limits);
+        var land = soft is not null && tr.Land is { } l ? PathLanding.Of(soft, tr.Leave, l.Due, l.Strike, l.Until) : null;
+        return CameraPath.Between(a0, PoseAxes.Between(a, a0) * 60, b0, PoseAxes.Between(b0, b1) * 60, tr.Ticks, limits, land: land);
     }
 
     private static float Cached(Dictionary<CameraInstant, float> cache, CameraInstant i, Func<Shot> pose, CameraArena arena)
@@ -620,7 +657,7 @@ public static partial class CameraChain
         var start = new ChainEnd(p, tick, from?.Move, g.AtNow) { Last = from?.Last is { } w && tick - w.Tick <= t.ChainStartMemory ? w : null };
         var running = from?.Running;
         // Drawn, the start pose stands till the plan leaves it (CameraChainPlan.At).
-        return LateWindUp(Transition(start, c.Entry, t, running, c.Take.Running), c, _ => p, i => CameraScorer.AttackerCost(p, i, arena), arena);
+        return LateWindUp(Transition(start, c.Entry, t, running, c.Take.Running, until: c.Exit.Tick), c, _ => p, i => CameraScorer.AttackerCost(p, i, arena), arena);
     }
 
     /// <summary>The plan from the path found: each take with the transition into it, priced again where the one before was reached late.</summary>
@@ -639,19 +676,19 @@ public static partial class CameraChain
             if (i > 0 && transitions[^1].Arrive > tr.Leave && path[i - 1].C is { } a && transitions[^1].Arrive > a.Exit.Tick)
             {
                 var arrived = transitions[^1].Arrive;
-                tr = LateWindUp(Transition(a.Exit with { Tick = arrived, Pose = a.Take.Running(arrived) }, c.Entry, t, a.Take.Running, c.Take.Running, c.Take.Start), c,
+                tr = LateWindUp(Transition(a.Exit with { Tick = arrived, Pose = a.Take.Running(arrived) }, c.Entry, t, a.Take.Running, c.Take.Running, c.Take.Start, c.Exit.Tick), c,
                     a.Take.Running, x => Cached(a.AsLeft, x, () => a.Take.Running(x.Tick), arena), arena);
             }
             transitions.Add(tr);
             // An approach's due the transition couldn't meet gave way to the strike's.
-            var due = c.Entry.Otherwise is { } later && !tr.Cut && tr.Leave + tr.Need > g.Due ? later : g.Due;
+            var due = c.Entry.Otherwise is { } later && !tr.Cut && tr.Arrive > g.Due ? later : g.Due;
             takes.Add(new ChainTake(c.Take, g.First, g.Last, c.Judgement, Math.Max(g.Ready, due), due));
             foreach (var term in c.Judgement.Terms.Concat(tr.Terms))
                 terms[term.Name] = terms.GetValueOrDefault(term.Name) + term.Cost;
         }
         return new CameraChainPlan(now, present, takes, transitions,
             [.. terms.Select(x => new CameraTerm(x.Key, x.Value)).OrderByDescending(x => x.Cost)], made, kept, sight, evaluated, passes)
-        { Limits = PathLimits.Of(t) };
+        { Limits = PathLimits.Of(t), Float = t.Float > 0 ? t : null };
     }
 
     /// <summary>

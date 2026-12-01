@@ -112,10 +112,13 @@ public sealed partial class BattleComposer
         var complete = ending is not null;
         var listed = new List<ScheduledAction>();
         var seen = new HashSet<DrawnAction>();
+        // The player's turn is no entry, but a turn of theirs opened before and not yet drawn up to the present is: a character's turn
+        // straight after their own is the same action (an action ends as its combatant changes), and what the first drew is still to show.
+        var reopened = turn is { Opened: true, Start: not null } && !AtPresent;
         for (var i = _live; i < all.Count; i++)
         {
             var a = all[i];
-            if (a == turn)
+            if (a == turn && !reopened)
                 continue;
             if (a.Start is null)
             {
@@ -259,7 +262,7 @@ public sealed partial class BattleComposer
         }
 
         return new ScheduledAction(a.Index, a.Current, start, a.EndOffset is { } o ? start + o : null, a.Opened, new Items<ScheduledWalk>(walks),
-            new Items<ScheduledResult>(results), new Items<ScheduledFlight>(flights), new Items<ScheduledStanding>(standing));
+            new Items<ScheduledResult>(results), new Items<ScheduledFlight>(flights), new Items<ScheduledStanding>(standing), a.Flight);
     }
 
     /// <summary>
@@ -496,8 +499,9 @@ public sealed record TimelineEnd(Combatant? Turn)
 /// <param name="Start">The drawn tick it starts drawing on.</param>
 /// <param name="End">The drawn tick its last timeline plays its last tick on; null while a number, missile or spell's actor it began lives on in the recording.</param>
 /// <param name="Opened">Whether it's a turn the player played, opened early (<see cref="DrawnAction.Opened"/>).</param>
+/// <param name="Flight">Whether it's its body's flight (<see cref="DrawnAction.Flight"/>): its walks are away from the fight.</param>
 public sealed record ScheduledAction(int Index, Combatant? Body, int Start, int? End, bool Opened, IReadOnlyList<ScheduledWalk> Walks,
-    IReadOnlyList<ScheduledResult> Results, IReadOnlyList<ScheduledFlight> Flights, IReadOnlyList<ScheduledStanding> Standing);
+    IReadOnlyList<ScheduledResult> Results, IReadOnlyList<ScheduledFlight> Flights, IReadOnlyList<ScheduledStanding> Standing, bool Flight = false);
 
 /// <summary>
 /// A walk: a run of an episode's ticks its body moves on, stills of up to <see cref="BattleActions.Gap"/> ticks bridged, from the drawn
