@@ -547,4 +547,32 @@ public sealed class CameraChainTests
         Assert.False(plan.Transitions[1].Cut);
         Assert.Equal(0, Term(plan.Transitions[1].Terms, CameraChain.ShortOfTime));
     }
+
+    [Theory]
+    // Bandits split's 13441: 0.1° into an orbit at 4.2°/s the same way, too little room to reach its speed from rest; and the move the
+    // other way, none, a larger turn, and a fast one.
+    [InlineData(0.1f, 4.17f)]
+    [InlineData(0.1f, -4.17f)]
+    [InlineData(0f, -4.17f)]
+    [InlineData(2f, -10f)]
+    [InlineData(0.1f, -20f)]
+    public void AGlideHandsOntoATakesMoveWithinTheLimitsAndNeverStandsFirst(float turn, float rate)
+    {
+        // Drawn a tick at a time, from rest over 90 ticks into the take's own turn and 30 ticks on, landing softly by its strike.
+        var t = new CameraTuning();
+        var l = PathLimits.Of(t);
+        const float Deg = MathF.PI / 180;
+        var land = PathLanding.Of(t, 0, 60, 90, 149);
+        var g = Glide.Make(0, 0, turn * Deg, rate * Deg, 1.5f, l.Turn, l.TurnSpeed, true, false, land, land?.StrikeTurn ?? 0);
+        float At(int k) => k <= 90 ? g.At(k / 60f) : turn * Deg + rate * Deg * (k - 90) / 60f + g.After((k - 90) / 60f);
+        var still = 0;
+        for (var k = 2; k < 120; k++)
+        {
+            var (v1, v2) = ((At(k - 1) - At(k - 2)) * 60, (At(k) - At(k - 1)) * 60);
+            Assert.True(MathF.Abs(v2 - v1) * 60 <= l.Turn * 1.05f, $"tick {k}: {MathF.Abs(v2 - v1) * 60 / Deg:F0}°/s² past {l.Turn / Deg:F0}");
+            if (MathF.Abs(v2) < 1e-5f)
+                still++;
+        }
+        Assert.Equal(0, still);
+    }
 }

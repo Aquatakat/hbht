@@ -1321,19 +1321,16 @@ public sealed record CameraTuning
 
     /// <summary>
     /// 1: a plan keeps every sight test it makes (<see cref="CameraArena.Memo"/>), and one asked again is answered from there for no work.
-    /// 0, as before: each asked is made again. The chain found is the same either way; only the work falls. Off for now with
-    /// <see cref="PlannerRefuseFirst"/>: on, plans land sooner, and bandits split's plan at 13337, left at 13355 rather than 13358,
-    /// arrives on its strike at 13445 by an even glide of 0.1° into an orbit turning the other way, which passes the watch's yaw
-    /// acceleration (201°/s² at 13441, the path's shape, not the chain's).
+    /// 0, as before: each asked is made again. The chain found is the same either way; only the work falls.
     /// </summary>
-    public int PlannerSightMemo { get; init; }
+    public int PlannerSightMemo { get; init; } = 1;
 
     /// <summary>
     /// 1: a candidate judged with sight first has every strike's target tested, which alone can refuse it, so one refused spends no sight
     /// on its attackers and other subjects; the rest are answered from <see cref="PlannerSightMemo"/>'s memo after. 0, as before: each
     /// instant judged whole in turn. The chain found is the same either way.
     /// </summary>
-    public int PlannerRefuseFirst { get; init; }
+    public int PlannerRefuseFirst { get; init; } = 1;
 
     /// <summary>The work counted a sight test (about 14 µs in Debug).</summary>
     public int PlannerSightWork { get; init; } = 14;
