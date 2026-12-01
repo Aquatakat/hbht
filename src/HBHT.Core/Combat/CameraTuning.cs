@@ -1224,6 +1224,43 @@ public sealed record CameraTuning
     /// <summary>How long an enemy that stopped walking is still leaned toward, seconds.</summary>
     public float FollowWalkerHold { get; init; } = 2.5f;
 
+    // Rule 20 (section 11, "Where they're going"): the yaw's goal answers where the character is going, not every step. Set to 0, each
+    // gives the camera of Nov 29 back: FollowDestination 0 the goal behind the eased way, FollowLensTurn 0 no quicker coming round,
+    // FollowInRange 0 the reach's point free of the range.
+
+    /// <summary>How far ahead along the character's way the destination the yaw's goal follows is, seconds of their speed (0, off: behind their eased way).</summary>
+    public float FollowDestination { get; init; } = 1;
+
+    /// <summary>How long the character's course remembers their steps, seconds: its straightness (the steps summed against their lengths) scales the destination's pull.</summary>
+    public float FollowDestinationSpan { get; init; } = 1.5f;
+
+    /// <summary>The arc's straightness (chord over length across the span) at or under which the destination pulls nothing: a 90°/s circle is 0.3, 60°/s 0.64.</summary>
+    public float FollowDestinationCircle { get; init; } = 0.4f;
+
+    /// <summary>The straightness from which it pulls whole: 45°/s is 0.79, 30°/s 0.90.</summary>
+    public float FollowDestinationStraight { get; init; } = 0.85f;
+
+    /// <summary>How far off the destination is, units, from which it pulls whole; nearer (the edge of the range), less.</summary>
+    public float FollowDestinationNear { get; init; } = 1.5f;
+
+    /// <summary>The most the destination leans the goal into the character's arc off behind the arc's direction, degrees.</summary>
+    public float FollowDestinationLean { get; init; } = 15;
+
+    /// <summary>The share of how far the character's way has come round off their course that the destination leans on into their arc.</summary>
+    public float FollowDestinationBend { get; init; } = 0.5f;
+
+    /// <summary>What standing fades the character's course over as well, seconds, so a walk begun outweighs the last course sooner (forgetting it at once, a circle's pauses each began a fresh run).</summary>
+    public float FollowDestinationForget { get; init; } = 1;
+
+    /// <summary>Run at the lens, the fastest the view comes round behind the character, degrees a second (rule 2: up to about 60); 0, off.</summary>
+    public float FollowLensTurn { get; init; } = 60;
+
+    /// <summary>How far off the goal is, degrees, from which <see cref="FollowLensTurn"/> eases in, whole by trek's TurnFrom (100).</summary>
+    public float FollowLensFrom { get; init; } = 60;
+
+    /// <summary>1: the point the camera follows ahead of the character stays inside the range they can still walk this turn; 0, it may leave it.</summary>
+    public int FollowInRange { get; init; } = 1;
+
     /// <summary>Trek's camera tuning for the battle's follow camera: trek's own with the values above in place.</summary>
     public TrekCameraTuning FollowTrek() => TrekCameraTuning.Default with
     {
@@ -1250,6 +1287,17 @@ public sealed record CameraTuning
         HunterShare = FollowPackShare,
         // Standing is still: the view doesn't come round behind the way the character faces once they stop (trek's settle).
         StandFrom = 360,
+        DestinationTime = FollowDestination,
+        DestinationSpan = FollowDestinationSpan,
+        DestinationCircle = FollowDestinationCircle,
+        DestinationStraight = FollowDestinationStraight,
+        DestinationNear = FollowDestinationNear,
+        DestinationLean = FollowDestinationLean,
+        DestinationBend = FollowDestinationBend,
+        DestinationForget = FollowDestinationForget,
+        LensTurn = FollowLensTurn,
+        LensFrom = FollowLensFrom,
+        ReachInRange = FollowInRange != 0,
     };
 
     /// <summary>

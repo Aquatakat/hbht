@@ -185,6 +185,7 @@ public sealed partial class EnhancedTrekCamera
     public void TakeUp(FollowCamera camera, Vector3 player)
     {
         Adopt(camera);
+        ForgetPath(player);
         var offset = camera.Position - camera.Aim;
         var pitch = offset.Length() > 1e-4f ? MathF.Asin(Math.Clamp(offset.Y / offset.Length(), -1, 1)) / Degree : Tuning.OutdoorPitch;
         PlaceFixed = (MathF.Max(_arm, 1), pitch);
@@ -405,6 +406,7 @@ public sealed partial class EnhancedTrekCamera
         _climb += (climbed / Tick - _climb) * (1 - MathF.Exp(-Tick / MathF.Max(t.TiltEase, 1e-3f)));
         _run = (_run + moved) * MathF.Exp(-Tick / MathF.Max(t.RunMemory, 1e-3f));
         _stick = walking;
+        StepCourse(player);
         Conviction = Smooth(_run.Length() / MathF.Max(t.RunFull, 1e-3f));
         Ticks++;
         Sneak.Step(player, t);
@@ -666,6 +668,7 @@ public sealed partial class EnhancedTrekCamera
             _settling = false;
         }
         var lean = 0f;
+        (Coming, DestinationPull) = (0, 0);
         // Not once a settle has taken the goal: his eased travel outlasts the stick by most of a second and trails his facing
         // through a bend, and a settle carried on toward the one and then handed the other changed its slowing part way.
         if (auto && _travel.Length() > t.MovingSpeed && !(standing && _settling && _settleRoom))
@@ -673,7 +676,8 @@ public sealed partial class EnhancedTrekCamera
             // Behind the way he goes. Not on into his turn by how fast he's turning: the stick being the camera's, a view
             // that turns for his turning keeps him turning, and a walker holding forward curved on past a bend.
             var way = _way.LengthSquared() > 1e-6f ? _way : _travel;
-            goal = MathF.Atan2(-way.Y, -way.X);
+            // With the destination on, behind the bearing to where he's going instead, by how surely he's going there.
+            goal = Destination(world, visible, player, MathF.Atan2(-way.Y, -way.X));
             _restGoal = goal;
             // The leans: the path's bend and the nudges move the goal.
             foreach (var l in Leans)
@@ -745,6 +749,9 @@ public sealed partial class EnhancedTrekCamera
         // Walking at the lens, the way round is chosen once, by the way it's turning or else the side with more room, and kept.
         else if (MathF.Abs(e) > 150 * Degree)
         {
+            // The destination's way round, which the goal's wrap here would lose past a half turn, is this one (0 with it off).
+            if (_destSide != 0)
+                _swingSide = _destSide;
             if (_swingSide == 0)
             {
                 if (MathF.Abs(_yawSpeed) > 0.05f)
@@ -787,7 +794,7 @@ public sealed partial class EnhancedTrekCamera
         // never asks the curve for its wide-angle rates.
         var curved = e - sight * Degree;
         var keen = Smooth((MathF.Abs(curved) / Degree - 10) / 50);
-        var most = Follow(e);
+        var most = LensMost(e, Follow(e));
         if (sight != 0)
             most = MathF.Min(most, Follow(curved) + t.SightTurn * Degree);
         most = MathF.Max(most, swing * t.TightTurn * Degree);
