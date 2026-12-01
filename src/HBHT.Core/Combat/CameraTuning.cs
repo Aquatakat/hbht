@@ -1284,6 +1284,24 @@ public sealed record CameraTuning
     public int PlannerFirstHorizon { get; init; } = 1;
 
     /// <summary>
+    /// The view the player's turn left (rule 10): a plan's first take whose aim stays within <see cref="PlannerLeftoverAim"/> units of
+    /// the pose the sequence began from and which begins within <see cref="PlannerLeftoverYaw"/> degrees of its yaw is still that view,
+    /// which a replan or extension doesn't keep: it plans everything the timeline holds from the mover (section 10).
+    /// Off (0) by default: on the four tapes of Nov 30 at 0.5 it fired on most sequences, and the plans from the mover it made landed
+    /// 40 to 215 ticks late, after cuts and reversals the kept take hadn't had (section 10, "Replanning"); it waits on plans being cheaper.
+    /// </summary>
+    public float PlannerLeftoverAim { get; init; } = 0;
+
+    /// <inheritdoc cref="PlannerLeftoverAim"/>
+    public float PlannerLeftoverYaw { get; init; } = 10;
+
+    /// <summary>
+    /// 1: a plan's start remembers only the ways the watching camera moved (the driver's plan, or the aim's pan it rides), not the
+    /// follow camera's in the player's turn nor the hold slowing onto rest after it (rule 10). 0: every way the camera moved, as on Nov 29.
+    /// </summary>
+    public int PlannerMemoryWatched { get; init; } = 1;
+
+    /// <summary>
     /// How many times a found path that leaves a strike unseen from the pose the chain has as it falls (a blend, or a take reached late)
     /// is priced out and found again (<see cref="CameraChain.Planning.Finish"/>).
     /// </summary>

@@ -389,6 +389,40 @@ public sealed class CameraChainTests
         Assert.Equal(0, Term(flip.Terms, CameraChain.AgainstFrom));
     }
 
+    /// <summary>
+    /// Rule 10: the way the camera slid in the player's own turn (the follow camera, the hold slowing onto rest after it) isn't a move
+    /// the player watched, so a plan's start doesn't remember it, and a take across it costs no more than from rest. Remembered (as on
+    /// Nov 29, <see cref="CameraTuning.PlannerMemoryWatched"/> 0), the same take is priced as turning back (tape 180223's 5403: every take
+    /// aimed at Alaron paid 200).
+    /// </summary>
+    [Fact]
+    public void ASlideInThePlayersTurnIsNotRememberedByAPlansStart()
+    {
+        foreach (var remember in new[] { false, true })
+        {
+            var t = Tuning with { PlannerMemoryWatched = remember ? 0 : 1 };
+            var driver = new CameraDriver();
+            var motion = new CappedMotion(Pose(At(0, 0), 0, 12, 9), t.Caps);
+            // The follow camera slides the aim along +x for half a second, no sequence begun.
+            for (var k = 0; k <= 30; k++)
+            {
+                motion.Take(Pose(At(k * 0.05f, 0), 0, 12, 9), new Vector3(3, 0, 0), 0, 0, 0);
+                driver.Saw(motion, k, t);
+            }
+            var memory = driver.StartMemory(31);
+            var from = new ChainEnd(motion.Current, 40, null, []) { Last = memory };
+            // A take back across the slide: the aim to -x and along z, 109° to the way it slid.
+            var tr = CameraChain.Transition(from, End(Pose(At(-1.5f, 4.5f), 0, 12, 9), 600), t);
+            if (remember)
+                Assert.Equal(t.ChainAgainstInto, Term(tr.Terms, CameraChain.AgainstInto));
+            else
+            {
+                Assert.Null(memory);
+                Assert.Equal(0, Term(tr.Terms, CameraChain.AgainstInto));
+            }
+        }
+    }
+
     [Theory]
     [InlineData(90, 5, 0.3f)]
     [InlineData(30, 4, 0)]

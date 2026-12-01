@@ -188,6 +188,8 @@ public sealed class CameraDriver
         if (!Active)
         {
             (Active, _begin, Plan, _pending, _signature) = (true, now, null, null, "");
+            if (t.PlannerMemoryWatched != 0)
+                (_yawWay, _slideWay) = (default, default);
             _repaired.Clear();
             _opening = null;
             _lead = null;
@@ -204,10 +206,11 @@ public sealed class CameraDriver
             }
             // Held till the first plan: the lead-in's end, or where the camera comes to rest under the watch's limits.
             _hold = _lead is { } l0 ? l0.At(l0.End) : Stop(motion, t).Pose;
+            _leftover = _lead is null ? _hold : null;
             (_drawnOf, _bridge, _ahead) = (null, null, null);
         }
         _offer = null;
-        Saw(motion, now);
+        Saw(motion, now, t);
         if (_lead is { } led && now > led.End)
             _lead = null;
         Caps(motion, t);
@@ -792,6 +795,14 @@ public sealed class CameraDriver
         var k = keep && Plan is { } old ? all ? old.Takes.Count : Index(old, now) + 1 : 0;
         IReadOnlyList<CameraMoment> rest = moments;
         string? dropped = null;
+        // The view the player's turn left isn't a take to keep (rule 10): where the plan's first take is still it, its aim where the
+        // sequence began and its yaw near, rule 9's keep doesn't hold it, and everything the timeline holds is planned from the mover.
+        var leftover = k > 0 && t.PlannerLeftoverAim > 0 && Leftover(Plan!.Takes[0].Take, t);
+        if (leftover)
+        {
+            (k, dropped) = (0, "the first take is the view the turn left (rule 10)");
+            LeftoverDropped++;
+        }
         if (k > 0)
         {
             var old2 = Plan!;
@@ -814,7 +825,7 @@ public sealed class CameraDriver
         // Behind kept takes, what must be ready as the last may be left is the next take: the plan covers PlannerReplanHorizon moments,
         // more only as their expected work fits the budget over the ticks till then, the rest extended behind it as it's ridden.
         var first = k == 0;
-        var horizon = first && t.PlannerFirstHorizon > 0 ? t.PlannerFirstHorizon : t.PlannerHorizon;
+        var horizon = first && !leftover && t.PlannerFirstHorizon > 0 ? t.PlannerFirstHorizon : t.PlannerHorizon;
         if (!first && t.PlannerReplanHorizon > 0 && t.PlannerBudget > 0)
         {
             var fits = (long)Math.Max(0, Due(Plan!, k) - now) * t.PlannerBudget / Math.Max(1, MomentWork(t));
@@ -861,6 +872,17 @@ public sealed class CameraDriver
         };
         return Advance(motion, field, t, now, left);
     }
+
+    /// <summary>Replans and extensions whose first take was the view the turn left, planned from the mover instead (rule 10).</summary>
+    public int LeftoverDropped { get; private set; }
+
+    // The view the turn left: the pose the sequence began from (where the camera came to rest), with no aim's pan ridden in. A take is
+    // still it while its aim stays within LeftoverAim of that pose's and it begins within LeftoverYaw of its yaw, however long it's run.
+    private Shot? _leftover;
+
+    private bool Leftover(CameraTake take, CameraTuning t) => _leftover is { } v
+        && Vector3.Distance(take.From.Aim, v.Aim) <= t.PlannerLeftoverAim && Vector3.Distance(take.To.Aim, v.Aim) <= t.PlannerLeftoverAim
+        && MathF.Abs(Shot.Wrap(take.From.Yaw - v.Yaw)) <= t.PlannerLeftoverYaw * Deg;
 
     private static string Signature(IReadOnlyList<CameraMoment> rest, int k) => string.Create(CultureInfo.InvariantCulture,
         $"{k}|{string.Join(";", rest.Select(m => $"{m.Start},{m.End},{m.Lull},{string.Join(".", m.Strikes.Select(x => $"{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(x.Beat)}@{x.Tick}"))}"))}");
@@ -1025,14 +1047,17 @@ public sealed class CameraDriver
     private (int Way, int Tick) _yawWay;
     private (Vector3 Slide, int Tick) _slideWay;
 
-    /// <summary>The pose drawn as of drawn tick <paramref name="now"/>, every tick the planner is on, watching or not: the way the camera last
+    /// <summary>The pose drawn as of drawn tick <paramref name="now"/>, every tick the planner is on: the way the watching camera last
     /// moved, which a plan's start remembers (rule 9, <see cref="ChainStart.Last"/>).</summary>
-    public void Saw(CappedMotion motion, int now)
+    public void Saw(CappedMotion motion, int now, CameraTuning t)
     {
         if (_drawnLast is { } same && same.Tick == now)
             return;
         var c = motion.Current;
-        if (_drawnLast is { } s && s.Tick == now - 1)
+        // Only moves the watching camera makes are remembered (rule 9): the driver's plan or the aim's pan it rides. The follow camera in
+        // the player's turn and the hold slowing onto rest after it are the view the turn left, only where the camera starts from (rule 10).
+        var watched = t.PlannerMemoryWatched == 0 || Active && (Plan is not null || _lead is { } ld && now <= ld.End);
+        if (watched && _drawnLast is { } s && s.Tick == now - 1)
         {
             var dy = Shot.Wrap(c.Yaw - s.Pose.Yaw);
             if (MathF.Abs(dy) > 0.3f / 60 * Deg)
@@ -1041,10 +1066,13 @@ public sealed class CameraDriver
             if (da.Length() > 0.05f / 60)
                 _slideWay = (Vector3.Normalize(da), now);
         }
-        else if (MathF.Abs(motion.Speeds.Yaw) > 0.3f * Deg)
+        else if (watched && MathF.Abs(motion.Speeds.Yaw) > 0.3f * Deg)
             _yawWay = (MathF.Sign(motion.Speeds.Yaw), now);
         _drawnLast = (c, now);
     }
+
+    /// <summary>The way the camera last moved as a plan from the mover begun on drawn tick <paramref name="now"/>, at rest, would remember it.</summary>
+    internal ChainWay? StartMemory(int now) => LastWay(now, 0);
 
     // The way it last moved as of the start of a plan from the camera, which comes to rest <paramref name="ticks"/> on: still moving
     // till then, it moves the way it goes now.
