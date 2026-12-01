@@ -20,17 +20,17 @@ The restructure of Nov 28 put better questions in front of those rules without r
 
 So the new camera is built beside the present one, switched on by one tuning value, and takes over one mode at a time. The present camera is left alone until the new one replaces it. Nothing is added to `BattleDirector` or to `EnhancedCamera`'s shot makers.
 
-## 2. The rules (the user's, Nov 28, changed Nov 29)
+## 2. The rules (the user's, Nov 28, changed Nov 29 and Nov 30)
 
 In the user's words. Every camera change is judged against this list before any tape is. It changes only on the user's word. A rule's number is its name, which the code and the docs cite, so a rule keeps its number when it moves between the three ranks.
 
 **Never broken.**
 
 1. The stick is always relative to the camera.
-2. No fast turns while I'm walking my character. A cut isn't as disastrous as you might think, but it's not ideal, and we'd have to create mitigations for it. Unintuitively, a cut is better than a turn that's too fast.
+2. No fast turns while I'm walking my character. A cut isn't as disastrous as you might think, but it's not ideal, and we'd have to create mitigations for it. Unintuitively, a cut is better than a turn that's too fast. Coming round behind me when I've run at the camera isn't a fast turn, up to about 60° a second.
 3. Every result is on-screen and plain to see when it strikes: most of the struck body showing, not a head over a rock or a shoulder past someone in front.
 4. While I'm watching, the camera may never start at rest.
-5. Entering targeting is entering a three-dimensional menu with no other physical indicators, and should behave like one. The camera should move moderately faster than usual to get into position, and target shots should stay consistent until the menu has been closed. A move inside the menu takes about the same short time however far it turns, two-thirds of a second at most.
+5. Entering targeting is entering a three-dimensional menu with no other physical indicators, and should behave like one. The camera should move moderately faster than usual to get into position, and target shots should stay consistent until the menu has been closed. A move inside the menu takes about the same short time however far it turns, two-thirds of a second at most. No float here: a menu's moves stop crisply.
 17. My turn opens on a hard cut to one shot, always the same: a set distance and height behind my character, looking toward the nearest enemy. It doesn't have to see them, a hill in the way is fine, but it has to point me at them, however far off. The watching camera's picture is never carried into my turn, and the battle's first turn opens the same way.
 
 **Strong rules.**
@@ -39,17 +39,19 @@ In the user's words. Every camera change is judged against this list before any 
 7. A hard cut means a party member is now ready to be controlled; avoid cutting while watching.
 8. A low shot is better than an aerial one. Wide aerial shots not pointing downwards are also nice.
 9. A move is made once, until it ends, and it arrives once: neither the turn nor the slide goes past where it's headed and comes back.
-10. My own committed action is neither control nor watching: the camera may hold or move, whichever serves the next shot.
+10. My own committed action is neither control nor watching: the camera may hold or move, whichever serves the next shot. The view my turn left behind is only where the camera starts from, not a shot to keep: once my character is done, the picture is about what happens next.
 12. The attacker is seen making the attack, from the wind-up to the blow, not hidden behind its target or anyone else. It ranks under rule 7: the camera turns a long way to show the attacker, and doesn't cut for it.
 
 **Preferences.**
 
 11. Motion directs the eye to what happens next, not just "it's somewhere in frame". The camera goes to a strike and shows it near. A wide shot is for a strike whose two ends are far apart, like an arrow, or for several strikes at one place. Two strikes at two places get the camera going to each in turn, when there's time.
-13. I see an approach coming.
+13. I see an approach coming. A creature running away isn't an approach: the camera doesn't go to it or hold a shot for it, for now.
 14. Slow camera movements vary.
 15. Avoid flipping sides (the 180° rule).
 16. A control shot is legible about what it's looking at.
 18. A shot isn't cluttered by actors it isn't about. One close to the lens counts for far more than one in the background.
+19. A move I'm watching lands softly: quick off the mark, then most of its time spent slowing, with a little of the original camera's float. Where the camera is going to dwell, it can take seconds to finish arriving. Subtle, and never in targeting.
+20. While I walk my character, the camera answers where I'm going, not every step. It leans toward the way I'm facing and where an arc is taking me, ahead of any pull toward an enemy. A tight circle or a jink hardly moves it; a run or a steady arc brings it round. When I run at the camera it comes round promptly. The test: a move I make without thinking about the camera.
 
 **What changed on Nov 29.** The user recorded six tapes under `Planner=1` (`out/recordings/2026-11-29_173347` to `_181521`, 40 notes, read against their logs in the gitignored `out/camera-restructure/d24/notes-1129b.md`). Rather than answer each note with a fix, the notes were turned into changes to this list, drafted from them and approved by the user as written: rules 3, 5, 9 and 11 reworded, 12 raised from a preference to a strong rule, 17 and 18 new (18 is the user's own cost for bodies a strike isn't about, from the tape before). What each answers:
 
@@ -64,6 +66,19 @@ In the user's words. Every camera change is judged against this list before any 
 | 18 | "Other actors aren't in the way or creating confusion", of a shot that worked | A flat 2° a body in frame, whatever its size on the screen |
 
 Three calls inside them, put to the user and approved with the list: rule 17 **reverses the answer to note 2350** of tape `190122` ("the camera is just over here now"), which had stopped a far enemy from turning the opening, so some openings cut far round again, the bet being that a shot of always the same shape reads where that one didn't; rule 17's numbers start at 8 units back and 12° up, within 30° of the nearest enemy's bearing; and rule 12 ranks under rule 7. The user asked that the follow camera's getting ahead of the character, and its boom cut short against a wall, be left for now and approaches considered.
+
+**What changed on Nov 30.** The user played the round of Nov 29 on four tapes (`out/recordings/2026-11-30_180223`, `_181225`, `_181708`, `_182209`, 13 notes, read against their logs in the gitignored `out/camera-restructure/d29/notes-1130-watching.md` and `notes-1130-turn.md`) and found "no actual serious problems with feel or functionality": no cut of the driver's own while watching, no strike unseen, every one of 117 openings a cut to the one shot inside its band. The notes became six changes, drafted from them and approved as written: a sentence added to rules 2, 5, 10 and 13, and rules 19 and 20 new. What each answers:
+
+| Rule | The notes behind it | What the logs showed |
+| --- | --- | --- |
+| 19, and 5's sentence | "These pans between movements could use a tad more deceleration. Actually, most movements could use a little more smoothing. The original's camera is a little floaty"; "we could have spent a ton of time just decelerating to this spot"; "I'd keep the floatiness away from any type of targeting" | Each of 143 watched moves took the least time its limits allow, its speed peaking halfway and its slowing ending on the last tick; spare time was spent waiting in the take before. 37 of 96 then dwelt a second or more before the strike. The zoom-out of tape `181225` (260 to 383) took 2.05 s and sat 248 ticks before the walk it was for ended. The original's camera closes a share of the gap a tick, 95% there in 0.8 s for its aim and 1.6 s for its eye |
+| 10 | "We probably could have slid the camera over to better frame Abrecan and the wolves in this shot rather than using Brenna's leftover shot after she was done moving" | Tape `180223`'s 6839: the wolf striking Abrecan hidden behind him at the blow and through its wind-up, the kept view priced 224 against 24 for the best take. Not the scorer: the driver plans a sequence's first moment alone and fixes that take before the next is known. 7 of 121 strikes had the attacker hidden so, and the dry chain shows all seven |
+| 13 | "Do we want to watch someone flee? [...] Not featuring it is probably fine for now" | Two flights on the tapes, each given a moment by its walk of 3 units, in the picture by accident and never aimed at |
+| 20, and 2's sentence | "The camera is a little too touchy in its wanting to point at an enemy [...] there's very little reason for a character to ever run straight at the camera, but when he does, the camera doesn't respond as well as you might like it to [...] there should probably also be a little bit of a pull towards the direction Alaron is facing, including a presumed direction that Alaron might be facing soon if he's moving in an arc"; and of running round behind an enemy for a backstab, "I made the movement without even thinking about it, which is exactly what the camera ought to do" | Circling for 44 s (tape `180223`, 719 to 3372), the yaw sat at its 34° a second cap on 53% of walking ticks and the view stood a median 110° from his way of travel; the pull toward enemies was 0.01° at the median and never over 2.2°. The backstab (tape `182209`, 2628 to 2800) turned the view at a median 11° a second while his heading turned at 102. A half turn at the lens takes 5.3 s at the battle's cap, 2 s in trek |
+
+Rules 5, 11 and 17 were confirmed as they stand: "the rotation speed for the melee targeting is about right" (30° in 19 ticks, about 150° a second at its peak), "good shots framing the two different attacks on Alaron then Abrecan", and of an opening that cut 147° round to wolves 37 units off, "a really good example of the shot we want to see after we've dealt with a cadre of nearby enemies", which settles rule 17's reversal of note 2350.
+
+Four calls inside them, put to the user and approved with the list. **The pull toward enemies is left as it is**: it wasn't what turned the camera, so rule 20 changes what the camera chases; if the user did mean that pull, it's switched off outright. **Rule 2's number**, 60° a second, is for running at the lens alone, and ordinary following stays at 34. **Float is for watching only**: the follow camera keeps trek's settle, which the user called "probably fine" at a stop. And **trek doesn't steer by an arc**: its arc only pans the look, so rule 20's lean toward one is new work. With rule 20 came a change to the design (section 3): the point the camera follows stays inside the range the character can still walk this turn, the user's own idea ("most hard runs are going to be to the edge of that radius"); 17 of 41 runs ended at that edge, the aim running on up to 1.47 units past the stop and sliding back.
 
 **What the user added when asked** (Nov 28):
 
@@ -94,7 +109,7 @@ Earlier words of the user's that still stand and aren't in the list: high shots 
 
 - *A nudge, not a magnet.* Shots shouldn't force a targeted enemy into the frame. The pull is "an adjustment that slides that way while the camera is already moving". With only a nudge at stake, the cone that picks a target can be wider.
 - *The opening cut is where enemies get framed.* A hard cut into a party member's turn is free to be aggressive about it.
-- *The camera follows a point ahead of the character.* The point is on a smoothed, delayed leash: fully extended after about two seconds of running, returning gently to the character's feet as they stop. It has a speed limit. On a quick reversal at full speed it can't swing round the character, so it stays where they were facing for a moment and then slides under their feet until it agrees with the new heading.
+- *The camera follows a point ahead of the character.* The point is on a smoothed, delayed leash: fully extended after about two seconds of running, returning gently to the character's feet as they stop. It has a speed limit. On a quick reversal at full speed it can't swing round the character, so it stays where they were facing for a moment and then slides under their feet until it agrees with the new heading. It never leaves the range the character can still walk this turn (Nov 30): "most hard runs are going to be to the edge of that radius, after all."
 - *A long settle.* The camera needn't be at rest when the stick stops. Five seconds or more is fine.
 - *A pack is one target.* "If we're not looking at the far edge of a group of wolves, that's probably fine." As the character approaches, the target bends toward them, elastically, staying inside the pack's radius.
 
