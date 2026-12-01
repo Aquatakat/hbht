@@ -14,10 +14,10 @@ public sealed partial class StartEarlyTests
 {
     /// <summary>One free stretch of a turn, from the character's first move to an aim, the hand or the commit.</summary>
     private sealed record FollowStretch(string Fight, int From, int Ticks, int Cuts, float YawRate, string? Reversal, int RestLate, int StillMoves,
-        int StillTicks, int GoalMoves, float OffMiddle, int Unframed, int BelowGround, float Lead, int LeadTicks)
+        int StillTicks, int GoalMoves, float OffMiddle, int Unframed, int BelowGround, float Lead, int LeadTicks, float LensRate = 0)
     {
         public override string ToString() =>
-            $"{Fight} {From}+{Ticks}: cuts {Cuts}, yaw rate {YawRate:F0}°/s, rest {RestLate} ticks past a second after a stop, " +
+            $"{Fight} {From}+{Ticks}: cuts {Cuts}, yaw rate {YawRate:F0}°/s ({LensRate:F0} coming round from a run at the lens), rest {RestLate} ticks past a second after a stop, " +
             $"yaw moved {StillMoves} and its goal {GoalMoves} of {StillTicks} still ticks, off the middle {OffMiddle:F2}, unframed {Unframed}, below ground {BelowGround}, " +
             $"aim ahead along the way {(LeadTicks > 0 ? Lead / LeadTicks : 0):F2} over {LeadTicks}{(Reversal is { } r ? $"; {r}" : "")}";
     }
@@ -58,6 +58,7 @@ public sealed partial class StartEarlyTests
         Vector2? lookWas = null;
         float? wayAngleWas = null;
         var wayHeld = 0;
+        var comingWas = 0f;
         var movedAt = int.MinValue / 2;
         int cutsWas = 0, stoppedAt = -1, restLate = 0;
         Vector3 meWas = default;
@@ -108,8 +109,11 @@ public sealed partial class StartEarlyTests
                 path.Add(path.Count == 0 ? (shot.Yaw * deg, heading, wayNow)
                     : (path[^1].Yaw + Unwrap(shot.Yaw * deg - path[^1].Yaw), path[^1].Heading + Unwrap(heading - path[^1].Heading), path[^1].Way + Unwrap(wayNow - path[^1].Way)));
                 var yawStep = last is { } l ? MathF.Abs(Shot.Wrap(shot.Yaw - l.Yaw)) * deg : 0;
+                // Coming round behind a run at the lens (FollowLensTurn) on this tick or the last, which may be faster than the follow's cap.
+                var coming = planner != 0 ? director.Follow.Trek.Coming : 0;
                 if (c.Ticks > 1)
-                    c = c with { YawRate = MathF.Max(c.YawRate, yawStep * 60) };
+                    c = coming > 0 || comingWas > 0 ? c with { LensRate = MathF.Max(c.LensRate, yawStep * 60) } : c with { YawRate = MathF.Max(c.YawRate, yawStep * 60) };
+                comingWas = coming;
                 // Nobody walks and the stick's at rest: the yaw shouldn't move.
                 var stick = !run.Battle.StickCentred;
                 var anyMoved = bodies.Any(b => bodiesWas.TryGetValue(b.Combatant, out var w) && Vector3.Distance(w, b.Centre) > 0.002f);
@@ -158,10 +162,10 @@ public sealed partial class StartEarlyTests
                 }
                 lookWas = fc.LookXZ;
                 if (planner != 0 && Environment.GetEnvironmentVariable("HBHT_FOLLOW_PROBE") is { } probe && probe.Split('-') is [var a, var z]
-                    && tick >= int.Parse(a) && tick <= int.Parse(z) && fight == (Environment.GetEnvironmentVariable("HBHT_FOLLOW_PROBE_FIGHT") ?? "wolves circling") && tick % 3 == 0)
+                    && tick >= int.Parse(a) && tick <= int.Parse(z) && fight == (Environment.GetEnvironmentVariable("HBHT_FOLLOW_PROBE_FIGHT") ?? "wolves circling"))
                 {
                     var tr = director.Follow.Trek;
-                    TestContext.Current.TestOutputHelper?.WriteLine($"probe {tick}: yaw {shot.Yaw * deg:F1} goal {tr.YawGoal:F1} boom {tr.Yaw:F1} lean {director.Follow.Leaning.Pack:F2}/{director.Follow.Leaning.Walkers:F2} pan {tr.Pan:F1} reach {tr.Reach:F2} heading {heading:F0} way {wayNow:F0} step {stepXZ.Length():F4} stick {stick} travel {tr.Travel.Length():F2}");
+                    TestContext.Current.TestOutputHelper?.WriteLine($"probe {tick}: rate {yawStep * 60:F1} coming {coming:F2} pull {tr.DestinationPull:F2} straight {tr.Straightness:F2} cap {tr.TurnCap:F1} off {tr.YawOff:F1} yaw {shot.Yaw * deg:F1} goal {tr.YawGoal:F1} boom {tr.Yaw:F1} lean {director.Follow.Leaning.Pack:F2}/{director.Follow.Leaning.Walkers:F2} pan {tr.Pan:F1} reach {tr.Reach:F2} heading {heading:F0} way {wayNow:F0} step {stepXZ.Length():F4} stick {stick} travel {tr.Travel.Length():F2}");
                 }
                 cur = c;
                 (last, meWas) = (shot, me);
@@ -249,7 +253,9 @@ public sealed partial class StartEarlyTests
         Assert.True(StickSpread(1).P95 <= 3 && StickSpread(1).Most <= StickSpread(0).Most + 1, $"the stick's screen direction against the way gone: {StickSpread(1)} against {StickSpread(0)}");
         Assert.True(follow.Count >= 10, $"{follow.Count} stretches");
         Assert.All(follow, s => Assert.True(s.Cuts == 0, $"{s}"));
-        Assert.All(follow, s => Assert.True(s.YawRate <= t.WalkTurnMost + 1, $"{s}"));
+        // No fast turns while the player walks the character (rule 2): within the walk's cap, but for the view coming round behind a run at
+        // the lens, which may reach FollowLensTurn, about 60°/s ("coming round behind me when I've run at the camera isn't a fast turn").
+        Assert.All(follow, s => Assert.True(s.YawRate <= t.WalkTurnMost + 1 && s.LensRate <= t.FollowLensTurn + 1, $"{s}"));
         // One stands, unfixed: bandits circling's 2979, where the character, slowed against a body, turns the stick through a U-turn
         // toward the lens; their facing (which the way leans to when they get nowhere, FollowWayFull) takes the goal past the half turn
         // and trek's 200° rule hands the boom the short way back (12°). It is trek's own U-turn, the one rats circling's 4205 showed

@@ -617,11 +617,12 @@ public sealed partial class StartEarlyTests
             // of 9.6° on arriving into a push-in, downstream of the same change.
             // With that and rule 19's soft landing together (Float 1; either alone, or Float 0 on this tree, leaves it 5): bandits split's
             // hurried extension, due at 5489, finishes a tick later, 5489 to 5494, the sixth tick its last 7,037 of work.
-            // Once the start remembers only what the watching camera did (PlannerMemoryWatched 1, rule 10), not the follow camera's
-            // slide in the player's turn nor the hold slowing onto rest after it: rats' 12681 (9.6° on arriving into a push-in) and
-            // bandits split's 3673 (a 50° turn into a truck), both first takes priced against the player's turn's way and still the
-            // cheapest, are gone, the first plans now taking a take the memory had priced out; bandits split's 5505 (51.7°, the hurried
-            // extension's arrival) stays. With PlannerMemoryWatched 0 the three are back.
+            // Rats' 12681 (9.6° on arriving into a push-in) and bandits split's 3673 (a 50° turn into a truck) are gone, by either of two
+            // changes alone, each found so on its own tree: the start remembering only what the watching camera did (PlannerMemoryWatched 1,
+            // rule 10), not the follow camera's slide in the player's turn nor the hold slowing onto rest after it, where both were first
+            // takes priced against the player's turn's way and still the cheapest; and rule 20's follow camera (the destination;
+            // FollowDestination, FollowLensTurn and FollowInRange at 0 give the old one back), which moves the pose each walked turn hands
+            // the driver at its commit. Bandits split's 5505 (51.7°, the hurried extension's arrival into its take 2 of 3) stays.
             ["wolves"] = (0, 0, 3), ["bandits"] = (1, 7, 0), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 2), ["bandits split"] = (0, 6, 1),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
