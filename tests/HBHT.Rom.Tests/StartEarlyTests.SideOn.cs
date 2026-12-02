@@ -69,5 +69,6 @@ public sealed partial class StartEarlyTests
         // After a wander that came near full circle (note 1's 1200 to 1275), the side-on walk's course still remembers it, and the view
         // used to sit still for most of a second: 2° turned by its 52nd tick and 5° by a second, 57° in all, under a FollowDestinationCircle
         // of 0.4. At 0.35 it begins a few ticks sooner and has turned 8° by a second, 60° in all: a little sooner and a little more.
-        Assert.True(Begins(walk) is >= 0 and <= 50 && MathF.Abs(TurnBy(walk, 60)) >= 7, Measures(walk));    }
+        Assert.True(Begins(walk) is >= 0 and <= 50 && MathF.Abs(TurnBy(walk, 60)) >= 7, Measures(walk));
+    }
 }
