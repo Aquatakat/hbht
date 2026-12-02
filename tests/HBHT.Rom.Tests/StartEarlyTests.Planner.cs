@@ -157,7 +157,7 @@ public sealed partial class StartEarlyTests
         }
     }
 
-    private PlannerMeasure MeasurePlanner(string name)
+    private PlannerMeasure MeasurePlanner(string name, string? tuning = null)
     {
         var m = new PlannerMeasure();
         var (play, player) = ChurnPlay(name);
@@ -182,7 +182,7 @@ public sealed partial class StartEarlyTests
             .SelectMany(p => p[(name.Length + 1)..].Split(',')).Select(int.Parse).ToHashSet();
         var run = play(player ?? Dwelling, r =>
         {
-            r.Battle.CombatCamera.Tuning = (r.Battle.CombatCamera.Tuning with { Planner = 1 }).Parse(Environment.GetEnvironmentVariable("HBHT_PLANNER_TUNING") ?? "");
+            r.Battle.CombatCamera.Tuning = (r.Battle.CombatCamera.Tuning with { Planner = 1 }).Parse(tuning ?? Environment.GetEnvironmentVariable("HBHT_PLANNER_TUNING") ?? "");
             var director = r.Drawing.Director;
             r.Watch!.Trace = (f, composer, d, cut) =>
             {
@@ -594,6 +594,22 @@ public sealed partial class StartEarlyTests
             File.AppendAllLines(file, [.. CameraChain.Planning.Calibration.Select(x => $"calibration {x.Key}: {x.Value.Ms:F0} ms, {x.Value.Work} work")]);
     }
     /// <summary>
+    /// A plan that runs out of work (section 10, "A work budget"): every plan of the bandits' fight capped at 20,000 work, a tenth or less
+    /// of what one of a few moments spends, still has a take that sees every strike's target, its path found among each group's
+    /// PlannerCappedTake judged with sight rather than every pair of two whole groups, and no tick spends more than PlannerHurryMost.
+    /// </summary>
+    [Fact]
+    public void APlanOutOfWorkStillSeesEveryStrike()
+    {
+        var m = MeasurePlanner("bandits", "PlannerMostWork=20000");
+        var t = m.Tuning;
+        Assert.True(m.Capped > 0, $"no plan capped: {m}");
+        Assert.True(m.Unseen.Count == 0, $"unseen {string.Join(", ", m.Unseen)}; {string.Join("; ", m.Notes.Where(n => n.StartsWith("struck", StringComparison.Ordinal)))}");
+        Assert.True(m.UnplannedNotes.Count == 0 && m.EmptyNotes.Count == 0, $"strikes no take was for: {string.Join("; ", m.UnplannedNotes)}; plans put in place empty: {string.Join("; ", m.EmptyNotes)}");
+        Assert.True(m.MostWork.Planned <= t.PlannerHurryMost, $"most work a tick {m.MostWork.Planned}, past {t.PlannerHurryMost}");
+    }
+
+    /// <summary>
     /// What the driven camera guarantees over the five scripted fights (section 13), at what it does now: every result seen, binned by why
     /// where not; never a second at rest; the turn, the pitch and the travel within the mover's caps between cuts; the eye above the
     /// ground; its cuts while watching counted, each the chain's opening cut or a repair's; the ticks whose work passed the budget counted
@@ -630,7 +646,12 @@ public sealed partial class StartEarlyTests
             // A plan keeping its sight tests and testing the struck first (PlannerSightMemo, PlannerRefuseFirst; HBHT_SAVINGS_OFF gives 7
             // back): bandits' hurried extension begun at 11405 has judged 1,571 candidates by its due rather than 1,314, so its path among
             // them takes a tick more, 11478 to 11485 (7 to 8); the chain it finds is the same take at the same cost (70.2).
-            ["wolves"] = (0, 0, 3), ["bandits"] = (1, 8, 0), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 2), ["bandits split"] = (0, 6, 1),
+            // A capped plan's path among each group's PlannerCappedTake judged with sight, at PlannerHurryMost 9,000 (section 10): the
+            // hurried extensions are done sooner, bandits' 11478 to 11481 (8 to 5, with 4856) and bandits split's 5489 to 5491 (6 to 3).
+            // Bandits split's 5505 (51.7°, that extension's arrival into its take) is gone, and bandits' extension, landing 4 ticks
+            // sooner, arrives at 11485 into its take 2 of 2 with a 67° turn against the way the camera was going (0 to 1): the same
+            // kind of turn back, moved from one fight to the other.
+            ["wolves"] = (0, 0, 3), ["bandits"] = (1, 5, 1), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 2), ["bandits split"] = (0, 3, 0),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();

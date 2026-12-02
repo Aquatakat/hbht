@@ -114,10 +114,17 @@ public static partial class CameraChain
         {
             var n = _moments.Count;
             var most = Math.Max(1, _t.ChainGroupMost);
-            for (var i = 0; i < n; i++)
+            // Each moment's own group first, then those joining two, then three: a plan capped while making (a hurried replan) has a
+            // group for every moment, so its path needn't run through a joined take, made first, that spans moments made too late to have
+            // any (tape 201640's hurried replan at 1255 chose a wide orbit over three moments, the struck 23 from the eye where the chain
+            // has 12). Each group is made as it was, so a plan not capped is the same.
+            for (var len = 1; len <= most; len++)
             {
-                for (var len = 1; len <= most && i + len <= n; len++)
+                for (var i = 0; i + len <= n; i++)
                 {
+                    // Capped, a joined group isn't begun: its making's setup counts no work, and a moment's own group covers it.
+                    if (len > 1 && Over())
+                        break;
                     foreach (var w in Making(_moments, i, i + len - 1, _now, _present, _dice.Fork(i * most + len - 1), _field, true, _groups, Over))
                     {
                         _total += w;
@@ -125,6 +132,7 @@ public static partial class CameraChain
                     }
                 }
             }
+            _groups.Sort((a, b) => a.First != b.First ? a.First.CompareTo(b.First) : a.Last.CompareTo(b.Last));
             // Sight up front.
             _phase = 1;
             foreach (var g in _groups)
@@ -171,6 +179,36 @@ public static partial class CameraChain
             // that, so the search over the groups after stops at the first that can't better the least found (a transition never costs
             // less than nothing).
             _phase = 2;
+            // Capped (out of work, or hurried), each group is judged with sight, cheapest first, until it has PlannerCappedTake alive
+            // (or has none left): past the cap but bounded, so the path is found among candidates looked through the lens, as ever, and
+            // never among a whole group judged only cheaply, about 150, whose every pair with the next group's was priced (80 to 119
+            // thousand transitions, metered out at PlannerHurryMost a tick: the hitch of the Dec 1 tapes). A group judged in full before
+            // the cap keeps all it judged.
+            if (Capped)
+            {
+                foreach (var g in _groups)
+                {
+                    var alive = g.Candidates.Count(c => c.Judged && !c.Dead);
+                    foreach (var c in g.Candidates.ToList())
+                    {
+                        if (alive >= Math.Max(1, _t.PlannerCappedTake))
+                            break;
+                        if (c.Judged)
+                            continue;
+                        c.Judged = true;
+                        var tests = _field.Arena.SightTests;
+                        var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true, c.Own, refuseFirst: _t.PlannerRefuseFirst != 0 && !SavingsOff);
+                        if (!j.Allowed)
+                            (c.Dead, _died, _testsDead) = (true, _died + 1, _testsDead + _field.Arena.SightTests - tests);
+                        else
+                            (c.Judgement, c.Cost, _testsLive, alive) = (j, j.Cost, _testsLive + _field.Arena.SightTests - tests, alive + 1);
+                        _judged++;
+                        var w = Math.Max(1, (_field.Arena.SightTests - tests) * _t.PlannerSightWork);
+                        _total += w;
+                        yield return w;
+                    }
+                }
+            }
             foreach (var w in Path(n - 1))
                 yield return w;
             Searched = true;
@@ -273,10 +311,9 @@ public static partial class CameraChain
                     var sg = new float[cs.Count];
                     var ng = new (Group? G, int K)[cs.Count];
                     (_suffix[g], _next[g]) = (sg, ng);
-                    var unjudged = Unjudged(g);
                     for (var k = 0; k < cs.Count; k++)
                     {
-                        var w = WayOn(g, k, unjudged);
+                        var w = WayOn(g, k);
                         if (w > 0)
                             yield return w;
                     }
@@ -299,14 +336,13 @@ public static partial class CameraChain
                 foreach (var g in byStart[j])
                 {
                     var (cs, sg, ng) = (g.Candidates, _suffix[g], _next[g]);
-                    var unjudged = Unjudged(g);
                     var any = false;
                     for (var k = 0; k < cs.Count; k++)
                     {
                         if (!ReferenceEquals(cs[k], seed) && !(ng[k].G is { } q && ng[k].K >= 0 && risen.Contains(q.Candidates[ng[k].K])))
                             continue;
                         var was = sg[k];
-                        var w = WayOn(g, k, unjudged);
+                        var w = WayOn(g, k);
                         if (sg[k] != was || ReferenceEquals(cs[k], seed))
                             (_, any) = (risen.Add(cs[k]), true);
                         yield return Math.Max(1, w);
@@ -316,11 +352,6 @@ public static partial class CameraChain
                 }
             }
         }
-
-        // Hurried, a group's candidates not yet judged with sight are taken only where it has none that were: unjudged, they may hide a
-        // strike, which finishing then prices out a round at a time (the bandits' hurried extension at 11478 took eight rounds over every
-        // candidate, 27 ticks at PlannerHurryMost).
-        private bool Unjudged(Group g) => Capped && !g.Candidates.Any(c => c.Judged && !c.Dead);
 
         private void Sort(Group g)
         {
@@ -332,11 +363,11 @@ public static partial class CameraChain
 
         /// <summary>The cheapest way on from <paramref name="g"/>'s <paramref name="k"/>th candidate to the last moment, into its suffix and
         /// next; returns the work (0 for one not taken).</summary>
-        private int WayOn(Group g, int k, bool unjudged)
+        private int WayOn(Group g, int k)
         {
             var n = _moments.Count;
             var (c, sg, ng) = (g.Candidates[k], _suffix[g], _next[g]);
-            if (c.Dead || !c.Judged && !unjudged)
+            if (c.Dead || !c.Judged)
             {
                 (sg[k], ng[k]) = (float.PositiveInfinity, (null, -1));
                 return 0;
