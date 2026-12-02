@@ -171,6 +171,33 @@ public static partial class CameraChain
             // that, so the search over the groups after stops at the first that can't better the least found (a transition never costs
             // less than nothing).
             _phase = 2;
+            // Capped before every group had one judged: a group with none has its cheapest few judged with sight now, past the cap but
+            // bounded, so the path is made from candidates looked through the lens, not from a whole unjudged group (about 150 a group,
+            // 80-119k pairs priced; tape 201640's replan at 1255 kept a plan of 8 sight tests that framed its strikes from twice as far).
+            if (Capped)
+            {
+                foreach (var g in _groups)
+                {
+                    if (!Unjudged(g))
+                        continue;
+                    foreach (var c in Cheapest(g))
+                    {
+                        if (c.Judged)
+                            continue;
+                        c.Judged = true;
+                        var tests = _field.Arena.SightTests;
+                        var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true, c.Own, refuseFirst: _t.PlannerRefuseFirst != 0 && !SavingsOff);
+                        if (!j.Allowed)
+                            c.Dead = true;
+                        else
+                            (c.Judgement, c.Cost) = (j, j.Cost);
+                        _judged++;
+                        var w = Math.Max(1, (_field.Arena.SightTests - tests) * _t.PlannerSightWork);
+                        _total += w;
+                        yield return w;
+                    }
+                }
+            }
             foreach (var w in Path(n - 1))
                 yield return w;
             Searched = true;
@@ -320,7 +347,19 @@ public static partial class CameraChain
         // Hurried, a group's candidates not yet judged with sight are taken only where it has none that were: unjudged, they may hide a
         // strike, which finishing then prices out a round at a time (the bandits' hurried extension at 11478 took eight rounds over every
         // candidate, 27 ticks at PlannerHurryMost).
+        // Then only its cheapest few are taken (Cheapest), so the pairs priced stay near an ordinary plan's.
         private bool Unjudged(Group g) => Capped && !g.Candidates.Any(c => c.Judged && !c.Dead);
+
+        private readonly Dictionary<Group, HashSet<Candidate>> _cheapest = [];
+
+        /// <summary>A group's <see cref="CameraTuning.PlannerCappedTake"/> cheapest candidates not dead, by their cheap cost.</summary>
+        private HashSet<Candidate> Cheapest(Group g)
+        {
+            if (!_cheapest.TryGetValue(g, out var set))
+                _cheapest[g] = set = new HashSet<Candidate>(g.Candidates.Where(c => !c.Dead).OrderBy(c => c.Cost)
+                    .Take(Math.Max(1, _t.PlannerCappedTake)), ReferenceEqualityComparer.Instance);
+            return set;
+        }
 
         private void Sort(Group g)
         {
@@ -336,7 +375,7 @@ public static partial class CameraChain
         {
             var n = _moments.Count;
             var (c, sg, ng) = (g.Candidates[k], _suffix[g], _next[g]);
-            if (c.Dead || !c.Judged && !unjudged)
+            if (c.Dead || !c.Judged && !(unjudged && Cheapest(g).Contains(c)))
             {
                 (sg[k], ng[k]) = (float.PositiveInfinity, (null, -1));
                 return 0;

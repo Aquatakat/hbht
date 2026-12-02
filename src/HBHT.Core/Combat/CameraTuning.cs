@@ -1402,6 +1402,12 @@ public sealed record CameraTuning
     /// </summary>
     public int PlannerHurryMost { get; init; } = 25_000;
 
+    /// <summary>
+    /// A plan capped before a group had a candidate judged with sight judges that group's this many cheapest, and takes only those into
+    /// its path (CameraChain.Planning.Cheapest), so a capped plan's path costs about an ordinary one's and is made from candidates seen.
+    /// </summary>
+    public int PlannerCappedTake { get; init; } = 6;
+
     /// <summary>The driver's orbit where the timeline holds nothing to show, degrees a second, so the camera is never at rest (rule 4).</summary>
     public float PlannerIdleTurn { get; init; } = 3;
 
