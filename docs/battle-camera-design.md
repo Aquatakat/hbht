@@ -27,16 +27,16 @@ In the user's words. Every camera change is judged against this list before any 
 **Never broken.**
 
 1. The stick is always relative to the camera.
-2. No fast turns while I'm walking my character. A cut isn't as disastrous as you might think, but it's not ideal, and we'd have to create mitigations for it. Unintuitively, a cut is better than a turn that's too fast. Coming round behind me when I've run at the camera isn't a fast turn, up to about 60° a second.
+2. No fast turns while I'm walking my character. Coming round behind me when I've run at the camera isn't a fast turn, up to about 60° a second.
 3. Every result is on-screen and plain to see when it strikes: most of the struck body showing, not a head over a rock or a shoulder past someone in front.
-4. While I'm watching, the camera may never start at rest.
+4. While I'm watching non-player-controlled actions play out, the camera may never start at rest.
 5. Entering targeting is entering a three-dimensional menu with no other physical indicators, and should behave like one. The camera should move moderately faster than usual to get into position, and target shots should stay consistent until the menu has been closed. A move inside the menu takes about the same short time however far it turns, two-thirds of a second at most. No float here: a menu's moves stop crisply.
-17. My turn opens on a hard cut to one shot, always the same: a set distance and height behind my character, looking toward the nearest enemy. It doesn't have to see them, a hill in the way is fine, but it has to point me at them, however far off. The watching camera's picture is never carried into my turn, and the battle's first turn opens the same way.
+17. My turn opens on a hard cut to one shot, always the same: a set distance and height behind my character, looking toward the nearest enemy. The enemy may be occluded, a hill in front is fine. The watching camera's shot never carries into my turn, and the battle's first turn opens the same way.
 
 **Strong rules.**
 
 6. The view has hard limits on yaw, broken only rarely by targeting.
-7. A hard cut means a party member is now ready to be controlled; avoid cutting while watching.
+7. A hard cut means a party member is now ready to be controlled; avoid cutting to similar angles for watching, cutting to wider angles is okay.
 8. A low shot is better than an aerial one. Wide aerial shots not pointing downwards are also nice.
 9. A move is made once, until it ends, and it arrives once: neither the turn nor the slide goes past where it's headed and comes back.
 10. My own committed action is neither control nor watching: the camera may hold or move, whichever serves the next shot. The view my turn left behind is only where the camera starts from, not a shot to keep: once my character is done, the picture is about what happens next.
