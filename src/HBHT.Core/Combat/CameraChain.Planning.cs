@@ -35,6 +35,7 @@ public static partial class CameraChain
         private readonly Dictionary<Group, (Group? G, int K)[]> _next = [];
         private readonly Dictionary<(Candidate, Candidate), float> _priced = new(ReferenceEqualityComparer2.Instance);
         private readonly int _tests;
+        private readonly LinkScratch _scratch = new();
         private long _total;
         private int _evaluated;
 
@@ -441,7 +442,7 @@ public static partial class CameraChain
                 _evaluated++;
                 var t0 = PlansFile is null ? 0 : CameraProfile.Now;
                 var sight = _field.Arena.SightTests;
-                _priced[(a, b)] = cost = Link(a, b, _field.Arena).Cost;
+                _priced[(a, b)] = cost = LinkCost(a, b, _field.Arena, _scratch);
                 if (PlansFile is not null)
                     (_linkMs, _linkSight) = (_linkMs + CameraProfile.Ms(CameraProfile.Now - t0), _linkSight + _field.Arena.SightTests - sight);
             }
@@ -552,7 +553,7 @@ public static partial class CameraChain
                 {
                     if (float.IsPositiveInfinity(_suffix[g][k]) || _bannedFromStart.Contains(g.Candidates[k]))
                         continue;
-                    var v = StartOf(g, g.Candidates[k], _now, _present, bare, _field.Arena).Cost + _suffix[g][k];
+                    var v = StartCost(g, g.Candidates[k], _now, _present, bare, _field.Arena, _scratch) + _suffix[g][k];
                     if (v < alt)
                         (alt, altC) = (v, g.Candidates[k]);
                 }
@@ -586,7 +587,7 @@ public static partial class CameraChain
                     {
                         _evaluated++;
                         priced++;
-                        _starts[key] = start = StartOf(g, g.Candidates[k], _now, _present, from, _field.Arena).Cost;
+                        _starts[key] = start = StartCost(g, g.Candidates[k], _now, _present, from, _field.Arena, _scratch);
                     }
                     var v = start + sg[k];
                     if (v < least)

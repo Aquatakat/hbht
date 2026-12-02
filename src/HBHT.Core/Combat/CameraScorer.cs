@@ -40,7 +40,7 @@ public sealed record CameraJudgement(CameraRefusal? Refusal, IReadOnlyList<Camer
 {
     public bool Allowed => Refusal is null;
 
-    public float Cost => Terms.Sum(t => t.Cost);
+    public float Cost => CameraScorer.Total(Terms);
 }
 
 /// <summary>A body on the field at a tick, where it's drawn.</summary>
@@ -601,6 +601,18 @@ public static class CameraScorer
                 return b.Radius;
         }
         return body.Body.ScaledRadius;
+    }
+
+    /// <summary>
+    /// Terms' costs summed as <c>Terms.Sum(t => t.Cost)</c> sums them (in a double, in their order, the total then a float), to the bit,
+    /// without an enumerator: what <see cref="CameraJudgement.Cost"/> and a transition's cost are.
+    /// </summary>
+    public static float Total(IReadOnlyList<CameraTerm> terms)
+    {
+        var sum = 0d;
+        for (var i = 0; i < terms.Count; i++)
+            sum += terms[i].Cost;
+        return (float)sum;
     }
 
     /// <summary>Terms summed by name, those of the pose (<see cref="OfPose"/>) at their most.</summary>
