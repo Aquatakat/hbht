@@ -1397,16 +1397,20 @@ public sealed record CameraTuning
 
     /// <summary>
     /// The most work any tick spends planning, ever. A plan not done on the tick it's needed (a replan as its last kept take may be left,
-    /// a repair within the lead) is given up to this in that tick and judges no more candidates, finding its path among those it has; one
-    /// still not done goes on at this a tick. The old unbudgeted repair's 17 to 26 thousand is the scale: about 25 ms in a Debug build.
+    /// a repair within the lead) is given up to this in that tick and is capped (<see cref="PlannerCappedTake"/>); one still not done goes
+    /// on at this a tick. Twice <see cref="PlannerBudget"/>: a capped plan's path is no longer every pair of two whole groups, so a hurried
+    /// plan is done in a few ticks at this, each costing at most twice an ordinary one. It was 25,000, which with whole groups metered
+    /// out 80 to 119 thousand transitions over 7 to 10 ticks of 25 to 50 ms each: the hitch the player felt.
     /// </summary>
-    public int PlannerHurryMost { get; init; } = 25_000;
+    public int PlannerHurryMost { get; init; } = 9_000;
 
     /// <summary>
-    /// A plan capped before a group had a candidate judged with sight judges that group's this many cheapest, and takes only those into
-    /// its path (CameraChain.Planning.Cheapest), so a capped plan's path costs about an ordinary one's and is made from candidates seen.
+    /// A capped plan (out of work, or hurried) judges each group with sight, cheapest first, until it has this many alive, and finds its
+    /// path among those judged, as an uncapped one does, never among a whole group judged only cheaply (whose every pair with the next
+    /// group's was priced: 80 to 119 thousand transitions). 24 is ChainKeepBest, what thinning keeps first; 6 and 12 left attackers
+    /// hidden on the tapes that 24 shows.
     /// </summary>
-    public int PlannerCappedTake { get; init; } = 6;
+    public int PlannerCappedTake { get; init; } = 24;
 
     /// <summary>The driver's orbit where the timeline holds nothing to show, degrees a second, so the camera is never at rest (rule 4).</summary>
     public float PlannerIdleTurn { get; init; } = 3;
