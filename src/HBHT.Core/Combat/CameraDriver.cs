@@ -301,13 +301,19 @@ public sealed class CameraDriver
     /// <summary>The slowest tick's wall time (<see cref="CameraProfile"/>), for measuring only.</summary>
     public (int Tick, double Ms) Slowest { get; private set; }
 
+    /// <summary>The last tick's wall time in <see cref="Step"/> (<see cref="CameraProfile"/>), and whether a hurried plan was given work
+    /// in it, for measuring only.</summary>
+    public double TickMs { get; private set; }
+
+    public bool TickRushed => _tickRushed;
+
     /// <summary>Every tick it spent planning work on: the tick, its wall time and its counted work, for measuring only: what a tuning
     /// pass sets <see cref="CameraTuning.PlannerBudget"/> by, with <see cref="CameraChain.Planning.Calibration"/>'s cost of a unit.</summary>
     public List<(int Tick, double Ms, long Work)> PlanningTicks { get; } = [];
 
     private void Profiled(int now, long since)
     {
-        var ms = CameraProfile.Ms(CameraProfile.Now - since);
+        var ms = TickMs = CameraProfile.Ms(CameraProfile.Now - since);
         if (Work.Planned > 0)
             PlanningTicks.Add((now, ms, Work.Planned));
         if (ms > Slowest.Ms)

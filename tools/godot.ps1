@@ -21,5 +21,8 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'godot-pin.ps1')
 $exe = Install-Godot
 if ($printPath) { return $exe }
+# The hot code reaches the optimizing JIT (docs/systems/runtime.md, "How the core is built"): the editor binary hosts .NET with its
+# own runtimeconfig, so the apps' setting is given in the environment, which every host honours.
+if (-not $env:DOTNET_TC_CallCountingDelayMs) { $env:DOTNET_TC_CallCountingDelayMs = '0' }
 & $exe @godotArgs
 exit $LASTEXITCODE

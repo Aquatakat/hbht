@@ -1,5 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The core is built with the JIT's optimizer on in every configuration, Debug and Godot's ExportDebug among them: the game and the
+    editor run under Godot's editor binary load the Debug assemblies, and the battle camera's planner costs about 3.7 times as much
+    unoptimized (docs/systems/runtime.md, "How the core is built"). The code it runs is the same to the bit, as the tapes replay. What it
+    costs is stepping through the core in a debugger, where locals are optimized away; for a debugging session, build with
+    -p:CoreOptimize=false.
+  -->
+  <PropertyGroup>
+    <CoreOptimize Condition="'$(CoreOptimize)' == ''">true</CoreOptimize>
+    <Optimize Condition="'$(CoreOptimize)' == 'true'">true</Optimize>
+    <!-- A constant, so that turning it on or off builds the core again: the compiler's inputs follow the constants, not Optimize. -->
+    <DefineConstants Condition="'$(CoreOptimize)' == 'true'">$(DefineConstants);CORE_OPTIMIZED</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="HBHT.Core.Tests" />
     <InternalsVisibleTo Include="HBHT.Rom.Tests" />
