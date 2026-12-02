@@ -109,6 +109,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
     public override void _Ready()
     {
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        GD.Print(JitReport.Line());
         if (HandOffToEditor())
             return;
         AddInputs();
