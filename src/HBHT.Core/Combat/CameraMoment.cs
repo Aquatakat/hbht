@@ -199,7 +199,8 @@ public static class CameraMoments
         return most;
     }
 
-    private static float? Apart(CameraStrike s) =>
+    /// <summary>The distance across the ground between a strike's two ends at the blow; null for a result with no source or on its own.</summary>
+    public static float? Apart(CameraStrike s) =>
         s.TargetAt is { } t && s.SourceAt is { } src && s.Source != s.Target ? Vector2.Distance(new(t.X, t.Z), new(src.X, src.Z)) : null;
 
     /// <summary>
@@ -222,6 +223,13 @@ public static class CameraMoments
         }
         return best;
     }
+
+    /// <summary>
+    /// The strike a walk ends in: the first of <paramref name="strikes"/> its walker makes on someone else from the walk's start on;
+    /// null for a walk with no strike of its own (a reserve walking on, a walk in someone else's action).
+    /// </summary>
+    public static CameraStrike? OwnStrike(IEnumerable<CameraStrike> strikes, ScheduledWalk w) =>
+        strikes.Where(s => s.Source == w.Body && s.Target != w.Body && s.Tick >= w.Start).OrderBy(s => s.Tick).FirstOrDefault();
 
     private static CameraMoment Make(List<CameraArc> arcs, BodyPlace place, IReadOnlyList<Combatant> field, CameraTuning tuning)
     {
@@ -249,7 +257,10 @@ public static class CameraMoments
             foreach (var w in walks.Where(w => w.Start <= tick))
             {
                 Add(w.Body, place(w.Body, tick) ?? (w.End <= tick ? w.To : null), WalkerWeight);
-                if (WalkedAt(w, tick, place, field, tuning) is { } at)
+                // A walk ending in the walker's own strike is at whom it strikes; the nearest hostile is the guess for one without.
+                if (tuning.TakeWalkFramings != 0 && OwnStrike(strikes, w) is { } own)
+                    Add(own.Target, own.Tick == tick ? own.TargetAt : place(own.Target, tick), WalkedAtWeight);
+                else if (WalkedAt(w, tick, place, field, tuning) is { } at)
                     Add(at.Body, at.At, WalkedAtWeight);
             }
             subjects.Add(new CameraSubjects(tick, [.. bodies.Values]));

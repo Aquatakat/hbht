@@ -67,6 +67,48 @@ public sealed class CameraChainTests
         Assert.Equal(-Tuning.TakeTruckBackMost, CameraTakes.Moves([basePose], mf, 0, 200, ff).First(x => x.Move == TakeMove.TruckRight).At(0).Aim.X, 3);
     }
 
+    /// <summary>
+    /// Dec 1's note 858: an archer walks 8 units toward his target and looses from 10 apart, a third body of the party standing near
+    /// his walk's end. Before, she was who the walk was at, a subject at weight 1 dragging the aim off the two, and the take chosen, made
+    /// on one framing at the strike, pulled out while he walked in. With <see cref="CameraTuning.TakeWalkFramings"/> 0 it fails both on the bystander and
+    /// on the eye: a PullOutLeft, 24.4 from the archer as he sets off and 17.9 at the blow but 6.8 from his target then and 8.2 at it.
+    /// </summary>
+    [Fact]
+    public void AWalkIntoAnArrowClosesInFromWhereTheTwoStoodToWhereTheyStandAtTheStrike()
+    {
+        var t = Tuning with { TakeRandom = 0, TakeWalkFramings = 1 };
+        var archer = new Combatant(9, Characters.Create(Characters.Alaron() with { Id = Entity(0x2109) }),
+            new EntityBody(RecordId.Hex(RecordTypes.Actor, 0x33DB), 0.7f, 1, 1), new Body(Vector3.Zero, 0.7f), CombatantFlags.Active | CombatantFlags.Hostile);
+        var (from, to, target, bystander) = (At(-18, 0), At(-10, 0), At(0, 0), At(-9, 4.5f));
+        var walk = new ScheduledWalk(archer, 0, 0, 240, from, to, 8, [from, to]);
+        var beat = new Beat(new DrawnAction(0, archer, 0), _a, BeatKind.Damage, 340);
+        var loose = new ScheduledResult(beat, 0, BeatKind.Damage, _a, archer, 340, target, to, 370, 370);
+        var action = new ScheduledAction(0, archer, 0, 370, false, [walk], [loose], [], []);
+        Vector3? Place(Combatant c, int tick) =>
+            c == archer ? Vector3.Lerp(from, to, Math.Clamp(tick / 240f, 0, 1)) : c == _a ? target : c == _b ? bystander : null;
+        var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50), Bounds, t), Place, [archer, _a, _b]);
+        var m = Assert.Single(CameraMoments.Of(new BattleTimeline(1, 0, 0, [action], true, null, null), Place, t, [archer, _a, _b]));
+
+        // The walk is at whom the arrow is for; the bystander isn't a subject.
+        Assert.DoesNotContain(m.Subjects.SelectMany(s => s.Bodies), b => b.Body == _b);
+
+        var best = CameraTakes.Choose(m, 0, Pose(from, 90, 12, 6), null, CameraDice.For(1, 0), field).Best!.Take;
+        float Eye(int tick, Vector3 body) => Vector3.Distance(best.At(tick).Eye, body);
+        Assert.True(Eye(340, to) <= Eye(0, from) && Eye(340, target) <= Eye(0, target),
+            $"{best.Move}: the eye {Eye(0, from):F1}/{Eye(0, target):F1} from the archer and his target as he sets off, {Eye(340, to):F1}/{Eye(340, target):F1} at the blow");
+        for (var tick = 6; tick <= 240; tick += 6)
+            Assert.True(best.At(tick).Distance <= best.At(tick - 6).Distance + 1e-4f, $"{best.Move}: the distance grows at {tick}");
+        // No wider at the blow than the two need: within the wider base pose of the nearest that holds them.
+        var lens = field.Arena.Lens;
+        var pose = best.At(340);
+        var need = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold([new(to, 0.7f, 0.5f), new(target, 0.7f, 1)], pose.Aim, pose.Yaw, pose.Pitch, lens));
+        Assert.True(pose.Distance <= need * t.TakeWider + 1e-3f, $"{best.Move}: {pose.Distance:F1} at the blow, the two need {need:F1}");
+        // Both seen at the blow, the archer along his walk.
+        Assert.True(field.Arena.Framed(pose, new ShotSubject(to, 0.7f)) && field.Arena.Framed(pose, new ShotSubject(target, 0.7f)));
+        for (var tick = 0; tick <= 240; tick += 12)
+            Assert.True(field.Arena.Framed(best.At(tick), new ShotSubject(Place(archer, tick)!.Value, 0.7f)), $"{best.Move}: the archer out of frame at {tick}");
+    }
+
     [Fact]
     public void ATakeOverTwoMomentsHoldsBothTargetsAtTheirStrikes()
     {

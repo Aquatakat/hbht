@@ -20,27 +20,37 @@ public enum TakeMove
     /// <summary>The aim moves with a walker; the yaw turns slightly, the turn's way.</summary>
     TruckLeft,
     TruckRight,
+
+    /// <summary>
+    /// From the two ends of a walker's strike framed where they stand as the take begins to them framed at the strike: the aim and the
+    /// distance arrive as the walk ends; the yaw turns slightly, the turn's way, the whole take.
+    /// </summary>
+    CloseInLeft,
+    CloseInRight,
 }
 
 /// <summary>
 /// A candidate take: a move from a start pose to an end pose over drawn ticks <see cref="Start"/> to <see cref="End"/>, each of aim, yaw
 /// and distance going at an even rate the whole take, so it never ends in a rest. <see cref="Turn"/> is the yaw's change, radians, which
-/// <see cref="To"/>'s yaw is <see cref="From"/>'s plus, unwrapped.
+/// <see cref="To"/>'s yaw is <see cref="From"/>'s plus, unwrapped. Where <see cref="By"/> is given (a walk's end), the aim and the
+/// distance arrive by it and hold after, while the yaw turns on to <see cref="End"/>.
 /// </summary>
-public sealed record CameraTake(TakeMove Move, Shot From, Shot To, int Start, int End, float Turn, int? AimBy = null)
+public sealed record CameraTake(TakeMove Move, Shot From, Shot To, int Start, int End, float Turn, int? By = null)
 {
     /// <summary>The pose on drawn tick <paramref name="tick"/>, held at the ends outside the take.</summary>
     public Shot At(int tick)
     {
         var f = End <= Start ? 0 : Math.Clamp((tick - Start) / (float)(End - Start), 0, 1);
+        var fd = By is { } by && by > Start ? Math.Clamp((tick - Start) / (float)(by - Start), 0, 1) : f;
         return new Shot(AimAt(tick), From.Yaw + Turn * f, From.Pitch + (To.Pitch - From.Pitch) * f,
-            From.Distance + (To.Distance - From.Distance) * f);
+            From.Distance + (To.Distance - From.Distance) * fd);
     }
 
     /// <summary>
     /// The pose on drawn tick <paramref name="tick"/> with the move running on past its ends at the same rates (section 10's "a take
     /// that runs long"), as a take in a chain is held from when the camera arrives to when it leaves. The aim still stops at its end
-    /// (a truck's at <see cref="AimBy"/>), and the distance runs on at most half its change again either way.
+    /// (<see cref="By"/>, where given), and the distance runs on at most half its change again either way, but never past
+    /// <see cref="By"/> (rule 9: a close-in doesn't pass its end framing).
     /// </summary>
     public Shot Running(int tick)
     {
@@ -51,7 +61,8 @@ public sealed record CameraTake(TakeMove Move, Shot From, Shot To, int Start, in
         var l = PathLimits.Default;
         var dp = To.Pitch - From.Pitch;
         var dd = To.Distance - From.Distance;
-        var fd = Soft(f, -0.5f, 1.5f, MathF.Abs(dd) / (span * span * 2 * l.Zoom * MathF.Max(MathF.Min(From.Distance, To.Distance), 0.5f)));
+        var (fz, hi, spanZ) = By is { } by && by > Start ? ((tick - Start) / (float)(by - Start), 1f, (by - Start) / 60f) : (f, 1.5f, span);
+        var fd = Soft(fz, -0.5f, hi, MathF.Abs(dd) / (spanZ * spanZ * 2 * l.Zoom * MathF.Max(MathF.Min(From.Distance, To.Distance), 0.5f)));
         return new Shot(AimAt(tick, true), From.Yaw + Turn * f, From.Pitch + dp * Soft(f, 0, 1, MathF.Abs(dp) / (span * span * 2 * l.Pitch)),
             From.Distance + dd * fd);
     }
@@ -76,10 +87,10 @@ public sealed record CameraTake(TakeMove Move, Shot From, Shot To, int Start, in
         return f;
     }
 
-    // The aim moves from From's to To's over the take, a truck's by AimBy (its walk's end), and holds after; riding, it eases in and out.
+    // The aim moves from From's to To's over the take, a truck's by By (its walk's end), and holds after; riding, it eases in and out.
     private System.Numerics.Vector3 AimAt(int tick, bool soft = false)
     {
-        var by = AimBy ?? End;
+        var by = By ?? End;
         if (by <= Start)
             return To.Aim;
         var raw = (tick - Start) / (float)(by - Start);
@@ -268,6 +279,7 @@ public static class CameraTakes
                     truck = (d / length * MathF.Min(t.TakeTruckBack * length, t.TakeTruckBackMost), b);
             }
         }
+        var close = CloseIn(m, start, end, field);
         foreach (var p in bases)
         {
             var scale = Math.Clamp(p.Distance / t.WatchOrbitAt, t.WatchOrbitScaleLeast, t.WatchOrbitScaleMost);
@@ -287,8 +299,29 @@ public static class CameraTakes
                 Add(TakeMove.TruckLeft, back, pan, 1, k.Back, k.By);
                 Add(TakeMove.TruckRight, back, -pan, 1, k.Back, k.By);
             }
+            if (close is { } c)
+            {
+                // The base pose is the end framing; the start framing looks the same way at the same pitch, aimed at the two where they
+                // stand as the take begins, as much wider than the nearest that holds them as the base pose is than its own.
+                var lens = field.Arena.Lens;
+                var held = t.StopLeast;
+                foreach (var g in c.Groups)
+                    held = MathF.Max(held, ShotFraming.DistanceToHold(g, p.Aim, p.Yaw, p.Pitch, lens));
+                var wider = MathF.Max(1, p.Distance / held);
+                var from = new Shot(c.Aim, p.Yaw, p.Pitch, MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(c.Bodies, c.Aim, p.Yaw, p.Pitch, lens) * wider));
+                var pan = Sweep(t.WatchPanTurn);
+                AddBetween(TakeMove.CloseInLeft, from, p, pan, c.By);
+                AddBetween(TakeMove.CloseInRight, from, p, -pan, c.By);
+            }
         }
         return takes;
+
+        void AddBetween(TakeMove move, Shot from, Shot to, float turn, int by)
+        {
+            var take = new CameraTake(move, from, to with { Yaw = from.Yaw + turn }, start, end, turn, by);
+            if (take.Moves)
+                takes.Add(take);
+        }
 
         // A turn at a rate, degrees a second, over the span, capped in all: radians.
         float Sweep(float rate)
@@ -471,6 +504,38 @@ public static class CameraTakes
         return new CameraMoment(ms.Min(m => m.Start), ms.Max(m => m.End), ms.Aggregate(CameraShape.None, (s, m) => s | m.Shape),
             [.. ms.SelectMany(m => m.Arcs)], [.. ms.SelectMany(m => m.Strikes).OrderBy(s => s.Tick)], [.. ms.SelectMany(m => m.Approach).OrderBy(w => w.Start)],
             subjects, ms.All(m => m.Lull));
+    }
+
+    /// <summary>
+    /// A close-in's start framing (<see cref="TakeMove.CloseInLeft"/>), for a moment whose walker walks into a strike of his own from more
+    /// than <see cref="CameraTuning.MomentClose"/> apart (the first such strike from <paramref name="start"/> on): the walker and whom he
+    /// strikes where they stand at <paramref name="start"/>, weighted as at the strike, their weighted middle, and the tick the move
+    /// arrives by, his last walk's end before the strike. Also the moment's subject groups, which a base pose holds. Null for a moment
+    /// with no such walk in the span, one with another's strike left in the span (a take over several moments of different
+    /// attackers), or with <see cref="CameraTuning.TakeWalkFramings"/> 0.
+    /// </summary>
+    private static (List<ShotSubject> Bodies, Vector3 Aim, int By, List<List<ShotSubject>> Groups)? CloseIn(CameraMoment m, int start, int end, CameraField field)
+    {
+        var t = field.Arena.Tuning;
+        if (t.TakeWalkFramings == 0)
+            return null;
+        var left = m.Strikes.Where(s => s.Tick >= start).ToList();
+        foreach (var s in left.Where(s => s.Source is not null && CameraMoments.Apart(s) > t.MomentClose))
+        {
+            // A take of one walker's approach into his own strikes: a take over others' strikes too frames them, not his walk.
+            if (left.Any(x => x.Source != s.Source))
+                return null;
+            var walks = m.Approach.Where(w => w.Body == s.Source && w.End > start && w.End <= s.Tick && CameraMoments.OwnStrike(m.Strikes, w) == s).ToList();
+            if (walks.Count == 0)
+                continue;
+            var by = Math.Min(end, walks.Max(w => w.End));
+            if (field.Place(s.Source!, start) is not { } walker || field.Place(s.Target, start) is not { } struck)
+                continue;
+            List<CameraSubject> two = [new(s.Source!, walker, CameraMoments.WalkerWeight), new(s.Target, struck, CameraMoments.TargetWeight)];
+            var groups = SubjectTicks(m, start).Select(g => g.Bodies.Select(b => new ShotSubject(b.At, b.Body.Body.ScaledRadius, b.Weight)).ToList()).ToList();
+            return ([.. two.Select(b => new ShotSubject(b.At, b.Body.Body.ScaledRadius, b.Weight))], Middle(two)!.Value, by, groups);
+        }
+        return null;
     }
 
     /// <summary>A moment's subject groups from <paramref name="start"/> on; with none left, its last (a strike already struck, still held).</summary>

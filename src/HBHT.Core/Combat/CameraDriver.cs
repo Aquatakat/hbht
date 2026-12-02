@@ -381,6 +381,8 @@ public sealed class CameraDriver
         TakeMove.PullOutLeft => TakeMove.PushInRight,
         TakeMove.PullOutRight => TakeMove.PushInLeft,
         TakeMove.TruckLeft => TakeMove.TruckRight,
+        TakeMove.CloseInLeft => TakeMove.PullOutRight,
+        TakeMove.CloseInRight => TakeMove.PullOutLeft,
         _ => TakeMove.TruckLeft,
     };
 
