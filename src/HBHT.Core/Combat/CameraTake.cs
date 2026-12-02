@@ -400,25 +400,40 @@ public static class CameraTakes
         // in turn, find the refusal the whole judgement would, and spend nothing on the rest; the arena's memo answers them again after.
         if (refuseFirst && sight && field.Arena.Memo is not null && field.Arena.Tuning.SightGraded != 0)
         {
-            foreach (var at in instants)
+            for (var i = 0; i < instants.Count; i++)
             {
+                var at = instants[i];
                 if (CameraScorer.TargetRefusal(take.At(at.Tick), at, field.Arena) is { } no)
                     return new(no, []);
             }
         }
-        var terms = new List<CameraTerm>();
-        foreach (var at in instants)
+        // The arena's own lists: the take's terms, and each instant's as the scorer finds them.
+        var scratch = field.Arena.Scratch;
+        var (terms, one) = (scratch.Take, scratch.Instant);
+        terms.Clear();
+        for (var i = 0; i < instants.Count; i++)
         {
-            var j = CameraScorer.Judge(take.At(at.Tick), at, field.Arena, sight);
-            if (!j.Allowed)
-                return j;
-            terms.AddRange(j.Terms);
+            var at = instants[i];
+            one.Clear();
+            if (CameraScorer.Judge(take.At(at.Tick), at, field.Arena, sight, one) is { } refused)
+                return new(refused, [.. one]);
+            terms.AddRange(one);
             if (attackers is not null && at.Attackers is { Count: > 0 })
-                attackers[at] = j.Terms.Where(x => x.Name is CameraScorer.AttackerUnseen or CameraScorer.AttackerHidden).Sum(x => x.Cost);
+            {
+                // As Where(...).Sum(...) sums: in a double, in order.
+                var sum = 0d;
+                for (var k = 0; k < one.Count; k++)
+                {
+                    if (one[k].Name is CameraScorer.AttackerUnseen or CameraScorer.AttackerHidden)
+                        sum += one[k].Cost;
+                }
+                attackers[at] = (float)sum;
+            }
         }
         var t = field.Arena.Tuning;
-        foreach (var w in m.Approach)
+        for (var wi = 0; wi < m.Approach.Count; wi++)
         {
+            var w = m.Approach[wi];
             var (a, b) = (Math.Max(Math.Max(w.Start, w.End - t.TakeWalkWindow), take.Start), Math.Min(w.End, take.End));
             if (b < a)
                 continue;
@@ -437,7 +452,7 @@ public static class CameraTakes
             if (outside > 0)
                 terms.Add(new(CameraScorer.WalkerUnseen, t.TakeWalkUnseen * outside / samples));
         }
-        return new(null, CameraScorer.Together(terms));
+        return new(null, CameraScorer.Together(terms, scratch.Groups));
     }
 
     /// <summary>

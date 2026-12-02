@@ -101,18 +101,35 @@ public static class ShotFraming
     {
         var shot = new Shot(aim, yaw, pitch, 0);
         var (f, r, u) = (shot.Forward, shot.Right, shot.Up);
-        var (tanH, tanV, tanDown) = (lens.TanH, lens.TanV, lens.TanDown);
+        var tan = (lens.TanH, lens.TanV, lens.TanDown);
         var most = 0f;
         foreach (var s in subjects)
-        {
-            var q = s.At - aim;
-            var depth = Vector3.Dot(q, f);
-            var up = Vector3.Dot(q, u);
-            // The eye at D back along f sees q at depth D + depth, across x and up y; each must fit its tangent there.
-            var need = MathF.Max((MathF.Abs(Vector3.Dot(q, r)) + s.Radius) / tanH, MathF.Max((up + s.Radius) / tanV, (s.Radius - up) / tanDown)) - depth;
-            most = MathF.Max(most, MathF.Max(need, Near + s.Radius - depth));
-        }
+            most = Hold(most, s, aim, f, r, u, tan);
         return most;
+    }
+
+    /// <summary><see cref="DistanceToHold(IEnumerable{ShotSubject}, Vector3, float, float, Lens)"/> over a list, in its order, with no
+    /// enumerator made.</summary>
+    public static float DistanceToHold(List<ShotSubject> subjects, Vector3 aim, float yaw, float pitch, Lens lens)
+    {
+        var shot = new Shot(aim, yaw, pitch, 0);
+        var (f, r, u) = (shot.Forward, shot.Right, shot.Up);
+        var tan = (lens.TanH, lens.TanV, lens.TanDown);
+        var most = 0f;
+        for (var i = 0; i < subjects.Count; i++)
+            most = Hold(most, subjects[i], aim, f, r, u, tan);
+        return most;
+    }
+
+    private static float Hold(float most, ShotSubject s, Vector3 aim, Vector3 f, Vector3 r, Vector3 u, (float H, float V, float Down) tan)
+    {
+        var (tanH, tanV, tanDown) = tan;
+        var q = s.At - aim;
+        var depth = Vector3.Dot(q, f);
+        var up = Vector3.Dot(q, u);
+        // The eye at D back along f sees q at depth D + depth, across x and up y; each must fit its tangent there.
+        var need = MathF.Max((MathF.Abs(Vector3.Dot(q, r)) + s.Radius) / tanH, MathF.Max((up + s.Radius) / tanV, (s.Radius - up) / tanDown)) - depth;
+        return MathF.Max(most, MathF.Max(need, Near + s.Radius - depth));
     }
 
     /// <summary>
