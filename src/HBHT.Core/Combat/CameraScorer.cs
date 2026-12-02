@@ -151,6 +151,19 @@ public sealed class CameraArena
 
     public Lens Lens => Tuning.Lens;
 
+    /// <summary>The lists the scorer judges with (<see cref="CameraScorer.Judge(Shot, CameraInstant, CameraArena, bool, List{CameraTerm})"/>,
+    /// <see cref="CameraTakes.Judge"/>), cleared by each use: the arena's own, as its sight lines are, so never shared between battles.</summary>
+    internal JudgeScratch Scratch { get; } = new();
+
+    internal sealed class JudgeScratch
+    {
+        public readonly List<(Combatant Body, ShotSubject S)> Sphere = new(8);
+        public readonly List<Combatant> Targets = new(4);
+        public readonly List<ShotSubject> Own = new(4), Values = new(8);
+        public readonly List<CameraTerm> Instant = new(16), Take = new(32);
+        public readonly List<(string Name, double Sum, float Most)> Groups = new(16);
+    }
+
     /// <summary>The sight tests made: each a subject's sight lines against the arena and the bodies.</summary>
     public int SightTests { get; set; }
 
@@ -180,8 +193,8 @@ public sealed class CameraArena
     {
         SightTests++;
         _before.Bodies.Clear();
-        foreach (var b in bodies)
-            _before.Bodies.Add(b.Sphere);
+        for (var i = 0; i < bodies.Count; i++)
+            _before.Bodies.Add(bodies[i].Sphere);
         if (ShotJudge.Fault(shot, s, new SightQuestion { Lens = Lens, Sight = _before }) is null)
             return null;
         _beforeBodies.Bodies.Clear();
@@ -224,8 +237,9 @@ public sealed class CameraArena
         SightTests += Tuning.SightTestCount;
         var eye = shot.Eye;
         var height = 2 * s.Radius;
-        foreach (var b in bodies)
+        for (var k = 0; k < bodies.Count; k++)
         {
+            var b = bodies[k];
             if (Vector3.Distance(b.At, s.At) <= s.Radius + 0.05f)
             {
                 height = MathF.Max(height, b.Height);
@@ -277,8 +291,9 @@ public sealed class CameraArena
         var width = Tuning.SightBodyWidth;
         if (width <= 0)
             return false;
-        foreach (var b in bodies)
+        for (var k = 0; k < bodies.Count; k++)
         {
+            var b = bodies[k];
             if (Vector3.Distance(b.At, s.At) <= s.Radius + 0.05f)
                 continue;
             var r = b.Radius * width;
@@ -368,8 +383,10 @@ public static class CameraScorer
     public static (float Unseen, float Hidden) Attackers(Shot pose, CameraInstant at, CameraArena arena, bool sight = true)
     {
         var (unseen, hidden) = (0f, 0f);
-        foreach (var a in at.Attackers ?? [])
+        var attackers = at.Attackers ?? [];
+        for (var i = 0; i < attackers.Count; i++)
         {
+            var a = attackers[i];
             var s = new ShotSubject(a.At, RadiusOf(a.Body, at));
             if (!arena.Framed(pose, s))
                 unseen += a.Share;
@@ -400,16 +417,26 @@ public static class CameraScorer
     /// </summary>
     public static CameraJudgement Judge(Shot pose, CameraInstant at, CameraArena arena, bool sight = true)
     {
-        var t = arena.Tuning;
         var terms = new List<CameraTerm>();
+        return new(Judge(pose, at, arena, sight, terms), terms);
+    }
+
+    /// <summary>
+    /// <see cref="Judge(Shot, CameraInstant, CameraArena, bool)"/>, its terms added to <paramref name="terms"/> in their order (those
+    /// found before a refusal too), and its refusal returned: null, allowed. What it works with is the arena's own lists
+    /// (<see cref="CameraArena.Scratch"/>), so it makes nothing.
+    /// </summary>
+    internal static CameraRefusal? Judge(Shot pose, CameraInstant at, CameraArena arena, bool sight, List<CameraTerm> terms)
+    {
+        var t = arena.Tuning;
         var pitch = pose.Pitch * 180 / MathF.PI;
         if (pitch > t.TakePitchMost)
-            return new(CameraRefusal.TooSteep, terms);
+            return CameraRefusal.TooSteep;
         if (pose.Distance < t.TakeNearest)
-            return new(CameraRefusal.EyeTooNear, terms);
+            return CameraRefusal.EyeTooNear;
         var eye = pose.Eye;
         if (arena.EyeFault(eye) is { } fault)
-            return new(fault, terms);
+            return fault;
         var pitchCost = PitchCost(pitch, t);
         if (pitchCost > 0)
             terms.Add(new(Pitch, pitchCost));
@@ -424,16 +451,37 @@ public static class CameraScorer
                 terms.Add(new(AttackerHidden, hidden * t.TakeStruckHidden));
         }
         if (at.Subjects.Count == 0)
-            return new(null, terms);
+            return null;
 
-        var sphere = new Dictionary<Combatant, ShotSubject>();
-        foreach (var s in at.Subjects)
-            sphere[s.Body] = new ShotSubject(s.At, RadiusOf(s.Body, at), s.Weight);
-        var targets = new HashSet<Combatant>(at.Beats.Select(b => b.Target).Where(sphere.ContainsKey));
-        foreach (var target in targets)
+        // The subjects by body, in the order first met, a body met again taking its last place and weight (as a dictionary's would);
+        // the targets struck among them, in the order first struck; the arena's lists, cleared, hold them.
+        var scratch = arena.Scratch;
+        var sphere = scratch.Sphere;
+        sphere.Clear();
+        var subjects = at.Subjects;
+        for (var i = 0; i < subjects.Count; i++)
         {
-            if (!arena.Framed(pose, sphere[target]))
-                return new(CameraRefusal.TargetOutOfFrame, terms);
+            var s = subjects[i];
+            var sub = new ShotSubject(s.At, RadiusOf(s.Body, at), s.Weight);
+            var k = IndexOf(sphere, s.Body);
+            if (k < 0)
+                sphere.Add((s.Body, sub));
+            else
+                sphere[k] = (s.Body, sub);
+        }
+        var beats = at.Beats;
+        var targets = scratch.Targets;
+        targets.Clear();
+        for (var i = 0; i < beats.Count; i++)
+        {
+            var target = beats[i].Target;
+            if (IndexOf(sphere, target) >= 0 && !targets.Contains(target))
+                targets.Add(target);
+        }
+        for (var i = 0; i < targets.Count; i++)
+        {
+            if (!arena.Framed(pose, sphere[IndexOf(sphere, targets[i])].S))
+                return CameraRefusal.TargetOutOfFrame;
         }
 
         // Distance beyond the nearest that fits every subject from this aim, yaw and pitch.
@@ -443,9 +491,23 @@ public static class CameraScorer
         // aimed at their middle from this yaw and pitch, whatever this pose aims at: a pose aimed away from the body struck pays for
         // standing far from it (rule 11, the user's notes 3742 of tape 173347 and 3312 of 180651). Two ends far apart, or large bodies,
         // need a far eye to hold, and pay nothing for it.
-        var own = at.Beats.Count > 0
-            ? sphere.Where(kv => at.Beats.Any(b => b.Target == kv.Key || b.Source == kv.Key)).Select(kv => kv.Value).ToList()
-            : [];
+        var own = scratch.Own;
+        own.Clear();
+        if (beats.Count > 0)
+        {
+            for (var i = 0; i < sphere.Count; i++)
+            {
+                var key = sphere[i].Body;
+                for (var j = 0; j < beats.Count; j++)
+                {
+                    if (beats[j].Target == key || beats[j].Source == key)
+                    {
+                        own.Add(sphere[i].S);
+                        break;
+                    }
+                }
+            }
+        }
         float nearest, from;
         if (own.Count > 0 && t.TakeDistanceFromStruck == 0)
         {
@@ -454,35 +516,60 @@ public static class CameraScorer
         }
         else if (own.Count > 1)
         {
-            var mid = own.Aggregate(Vector3.Zero, (sum, s) => sum + s.At) / own.Count;
+            var sum = Vector3.Zero;
+            for (var i = 0; i < own.Count; i++)
+                sum += own[i].At;
+            var mid = sum / own.Count;
             nearest = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(own, mid, pose.Yaw, pose.Pitch, arena.Lens));
             from = Vector3.Distance(eye, mid);
         }
         else
         {
             // A result on one body alone (an opening's character, a self-cast) and a moment with no strike: from the pose's own aim.
-            nearest = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(own.Count > 0 ? own : sphere.Values, pose.Aim, pose.Yaw, pose.Pitch, arena.Lens));
+            var held = own;
+            if (own.Count == 0)
+            {
+                held = scratch.Values;
+                held.Clear();
+                for (var i = 0; i < sphere.Count; i++)
+                    held.Add(sphere[i].S);
+            }
+            nearest = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(held, pose.Aim, pose.Yaw, pose.Pitch, arena.Lens));
             from = pose.Distance;
         }
         if (from > nearest * 1.001f)
             terms.Add(new(Distance, MathF.Log2(from / nearest) * t.TakeDistance));
 
         var lens = arena.Lens;
-        var middled = targets.Count > 0 ? targets.ToList() : [at.Subjects.MaxBy(s => s.Weight)!.Body];
-        foreach (var body in middled)
+        // The targets, or with none the heaviest subject (the first of the heaviest, as MaxBy has it).
+        var middled = targets.Count > 0 ? targets.Count : 1;
+        Combatant? heaviest = null;
+        if (targets.Count == 0)
         {
-            var target = sphere[body];
-            if (sight && targets.Contains(body) && t.SightGraded == 0)
+            var most = subjects[0];
+            for (var i = 1; i < subjects.Count; i++)
+            {
+                if (subjects[i].Weight.CompareTo(most.Weight) > 0)
+                    most = subjects[i];
+            }
+            heaviest = most.Body;
+        }
+        for (var m = 0; m < middled; m++)
+        {
+            var body = heaviest ?? targets[m];
+            var target = sphere[IndexOf(sphere, body)].S;
+            var struck = heaviest is null;
+            if (sight && struck && t.SightGraded == 0)
             {
                 if (arena.Sees(pose, target, at.Bodies) is { } hidden)
-                    return new(hidden, terms);
+                    return hidden;
             }
-            else if (sight && targets.Contains(body))
+            else if (sight && struck)
             {
                 // Rule 3: most of the struck body showing, and what of it is hidden paid for above that.
                 var g = arena.Showing(pose, target, at.Bodies);
                 if (g.Shows < t.SightShowsLeast)
-                    return new(g.Hider ?? CameraRefusal.TargetHiddenByTerrain, terms);
+                    return g.Hider ?? CameraRefusal.TargetHiddenByTerrain;
                 if (g.Shows < 1)
                     terms.Add(new(StruckHidden, (1 - g.Shows) * t.TakeStruckHidden));
             }
@@ -492,18 +579,25 @@ public static class CameraScorer
                 terms.Add(new(OffMiddle, t.TakeOffMiddle * MathF.Min(1, (off - t.TakeMiddle) / (1 - t.TakeMiddle))));
         }
         // Every other subject (a source, a walker, another arc's body) unseen costs its weight.
-        foreach (var (body, s) in sphere)
+        var attackers = at.Attackers;
+        for (var i = 0; i < sphere.Count; i++)
         {
-            if (targets.Contains(body) || at.Attackers?.Any(a => a.Body == body) == true)
+            var (body, s) = sphere[i];
+            if (targets.Contains(body) || attackers is not null && Attacks(attackers, body))
                 continue;
             var unseen = sight ? arena.Sees(pose, s, at.Bodies) is not null : !arena.Framed(pose, s);
             if (unseen)
                 terms.Add(new(SubjectUnseen, t.TakeSubjectUnseen * s.Weight));
         }
-        foreach (var b in at.Beats)
+        for (var i = 0; i < beats.Count; i++)
         {
-            if (b.Source is not { } src || src == b.Target || !sphere.TryGetValue(src, out var source) || !sphere.TryGetValue(b.Target, out var target))
+            var b = beats[i];
+            if (b.Source is not { } src || src == b.Target)
                 continue;
+            var (si, ti) = (IndexOf(sphere, src), IndexOf(sphere, b.Target));
+            if (si < 0 || ti < 0)
+                continue;
+            var (source, target) = (sphere[si].S, sphere[ti].S);
             var line = new Vector2(source.At.X - target.At.X, source.At.Z - target.At.Z);
             if (line.LengthSquared() > 1e-6f)
             {
@@ -515,11 +609,14 @@ public static class CameraScorer
         // by the share of the picture it takes, so one near the lens costs many times one in the background.
         if (t.TakeBystander > 0)
         {
-            foreach (var b in at.Beats)
+            var bodies = at.Bodies;
+            for (var i = 0; i < beats.Count; i++)
             {
+                var b = beats[i];
                 var cost = 0f;
-                foreach (var x in at.Bodies)
+                for (var j = 0; j < bodies.Count; j++)
                 {
+                    var x = bodies[j];
                     if (x.Body == b.Target || x.Body == b.Source)
                         continue;
                     if (t.SightGraded == 0)
@@ -531,7 +628,27 @@ public static class CameraScorer
                     terms.Add(new(Bystander, cost));
             }
         }
-        return new(null, terms);
+        return null;
+    }
+
+    private static int IndexOf(List<(Combatant Body, ShotSubject S)> sphere, Combatant body)
+    {
+        for (var i = 0; i < sphere.Count; i++)
+        {
+            if (sphere[i].Body == body)
+                return i;
+        }
+        return -1;
+    }
+
+    private static bool Attacks(IReadOnlyList<CameraAttacker> attackers, Combatant body)
+    {
+        for (var i = 0; i < attackers.Count; i++)
+        {
+            if (attackers[i].Body == body)
+                return true;
+        }
+        return false;
     }
 
     /// <summary>
@@ -543,30 +660,34 @@ public static class CameraScorer
         var t = arena.Tuning;
         if (at.Beats.Count == 0 || at.Subjects.Count == 0)
             return null;
-        var targets = new List<ShotSubject>(at.Beats.Count);
-        var seen = new List<Combatant>(at.Beats.Count);
-        foreach (var b in at.Beats)
+        var targets = arena.Scratch.Own;
+        var seen = arena.Scratch.Targets;
+        targets.Clear();
+        seen.Clear();
+        for (var i = 0; i < at.Beats.Count; i++)
         {
-            var target = b.Target;
+            var target = at.Beats[i].Target;
             if (seen.Contains(target))
                 continue;
             seen.Add(target);
             CameraSubject? subject = null;
-            foreach (var x in at.Subjects)
+            for (var k = 0; k < at.Subjects.Count; k++)
             {
+                var x = at.Subjects[k];
                 if (x.Body == target)
                     subject = x;
             }
             if (subject is not null)
                 targets.Add(new ShotSubject(subject.At, RadiusOf(target, at), subject.Weight));
         }
-        foreach (var sphere in targets)
+        for (var i = 0; i < targets.Count; i++)
         {
-            if (!arena.Framed(pose, sphere))
+            if (!arena.Framed(pose, targets[i]))
                 return CameraRefusal.TargetOutOfFrame;
         }
-        foreach (var sphere in targets)
+        for (var i = 0; i < targets.Count; i++)
         {
+            var sphere = targets[i];
             if (t.SightGraded == 0)
             {
                 if (arena.Sees(pose, sphere, at.Bodies) is { } hidden)
@@ -595,10 +716,11 @@ public static class CameraScorer
 
     private static float RadiusOf(Combatant body, CameraInstant at)
     {
-        foreach (var b in at.Bodies)
+        var bodies = at.Bodies;
+        for (var i = 0; i < bodies.Count; i++)
         {
-            if (b.Body == body)
-                return b.Radius;
+            if (bodies[i].Body == body)
+                return bodies[i].Radius;
         }
         return body.Body.ScaledRadius;
     }
@@ -616,6 +738,44 @@ public static class CameraScorer
     }
 
     /// <summary>Terms summed by name, those of the pose (<see cref="OfPose"/>) at their most.</summary>
+    /// <summary>
+    /// <see cref="Together(IEnumerable{CameraTerm})"/> to the bit, without LINQ: the names in the order first met, each summed as
+    /// <c>Sum</c> sums (a double, in order) or at its most as <c>Max</c> has it (a NaN first giving way to the next), then ordered by cost,
+    /// most first, ties as met (a stable sort, as <c>OrderByDescending</c>). <paramref name="groups"/> is a list to reuse.
+    /// </summary>
+    internal static CameraTerm[] Together(List<CameraTerm> terms, List<(string Name, double Sum, float Most)> groups)
+    {
+        groups.Clear();
+        for (var i = 0; i < terms.Count; i++)
+        {
+            var (name, cost) = (terms[i].Name, terms[i].Cost);
+            var k = 0;
+            while (k < groups.Count && !string.Equals(groups[k].Name, name))
+                k++;
+            if (k == groups.Count)
+                groups.Add((name, 0d + cost, cost));
+            else
+            {
+                var g = groups[k];
+                groups[k] = (name, g.Sum + cost, float.IsNaN(g.Most) || cost > g.Most ? cost : g.Most);
+            }
+        }
+        var all = new CameraTerm[groups.Count];
+        for (var i = 0; i < groups.Count; i++)
+        {
+            var (name, sum, most) = groups[i];
+            var x = new CameraTerm(name, OfPose(name) ? most : (float)sum);
+            var j = i;
+            while (j > 0 && all[j - 1].Cost.CompareTo(x.Cost) < 0)
+            {
+                all[j] = all[j - 1];
+                j--;
+            }
+            all[j] = x;
+        }
+        return all;
+    }
+
     public static IReadOnlyList<CameraTerm> Together(IEnumerable<CameraTerm> terms) =>
         [.. terms.GroupBy(x => x.Name).Select(g => new CameraTerm(g.Key, OfPose(g.Key) ? g.Max(x => x.Cost) : g.Sum(x => x.Cost)))
             .OrderByDescending(x => x.Cost)];

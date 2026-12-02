@@ -149,7 +149,7 @@ public static partial class CameraChain
                             break;
                         c.Judged = true;
                         var tests = _field.Arena.SightTests;
-                        var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true, c.Own, refuseFirst: _t.PlannerRefuseFirst != 0 && !SavingsOff);
+                        var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true, c.OwnToFill, refuseFirst: _t.PlannerRefuseFirst != 0 && !SavingsOff);
                         if (!j.Allowed)
                             (c.Dead, changed) = (true, true);
                         else
@@ -198,7 +198,7 @@ public static partial class CameraChain
                             continue;
                         c.Judged = true;
                         var tests = _field.Arena.SightTests;
-                        var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true, c.Own, refuseFirst: _t.PlannerRefuseFirst != 0 && !SavingsOff);
+                        var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true, c.OwnToFill, refuseFirst: _t.PlannerRefuseFirst != 0 && !SavingsOff);
                         if (!j.Allowed)
                             (c.Dead, _died, _testsDead) = (true, _died + 1, _testsDead + _field.Arena.SightTests - tests);
                         else

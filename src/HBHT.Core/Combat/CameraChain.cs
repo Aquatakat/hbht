@@ -383,7 +383,15 @@ public static partial class CameraChain
 
         /// <summary>Rule 12's cost at an instant from its own pose (<see cref="Own"/>), and from its pose running as it's left for another
         /// group's (<see cref="AsLeft"/>), each judged once.</summary>
-        public readonly Dictionary<CameraInstant, float> Own = new(ReferenceEqualityComparer.Instance), AsLeft = new(ReferenceEqualityComparer.Instance);
+        public Dictionary<CameraInstant, float> Own => _own ??= new(ReferenceEqualityComparer.Instance);
+
+        public Dictionary<CameraInstant, float> AsLeft => _asLeft ??= new(ReferenceEqualityComparer.Instance);
+
+        private Dictionary<CameraInstant, float>? _own, _asLeft;
+
+        /// <summary><see cref="Own"/> for a judgement to fill, where its group has an instant judging an attacker; else null, as it would
+        /// stay empty, and none is made.</summary>
+        public Dictionary<CameraInstant, float>? OwnToFill => WindUps.Count > 0 ? Own : null;
 
         public CameraTake Take { get; } = take;
 
@@ -550,7 +558,7 @@ public static partial class CameraChain
                 if (c.Judged)
                     continue;
                 c.Judged = true;
-                var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, field, sight: true, c.Own);
+                var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, field, sight: true, c.OwnToFill);
                 if (!j.Allowed)
                 {
                     c.Dead = true;
@@ -861,7 +869,7 @@ public static partial class CameraChain
                 continue;
             var entry = take.Running(due);
             var exit = take.Running(ready);
-            if (!CameraScorer.Judge(entry, none, field.Arena, false).Allowed || !CameraScorer.Judge(exit, none, field.Arena, false).Allowed)
+            if (!Bare(entry) || !Bare(exit))
                 continue;
             all.Add(new Candidate(take, j, new ChainEnd(entry, due, take.Move, atDue, ms[0].Lull, otherwise), new ChainEnd(exit, ready, take.Move, atReady), windUps));
         }
@@ -875,6 +883,14 @@ public static partial class CameraChain
         g.All = all;
         g.Candidates = thin ? Thin(all, present, t) : all;
         into.Add(g);
+
+        // The eye and the pitch alone allow a pose (the scorer at an instant with nothing in it), judged into the arena's own list.
+        bool Bare(Shot pose)
+        {
+            var spare = field.Arena.Scratch.Instant;
+            spare.Clear();
+            return CameraScorer.Judge(pose, none, field.Arena, false, spare) is null;
+        }
 
         List<HeldBody> HeldAt(int tick)
         {
