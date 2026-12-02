@@ -17,7 +17,7 @@ public sealed partial class StartEarlyTests
     private sealed record Hold(string Name, int Ticks, Func<Run, int, Vector2, Vector2, Func<PlayerInput>> Stick);
 
     /// <summary>A held stick's measures over its hold: the yaw's and the heading's rates, degrees a second, a tick each.</summary>
-    private sealed record Held(string Name, List<float> Yaw, List<float> Heading, List<bool> Moving, bool Done = false)
+    private sealed record Held(string Name, List<float> Yaw, List<float> Heading, List<bool> Moving, bool Done = false, List<Vector2>? At = null)
     {
         float Mean(List<float> xs, int a, int b) => xs.Skip(a).Take(b - a).DefaultIfEmpty(0).Average();
 
@@ -130,7 +130,7 @@ public sealed partial class StartEarlyTests
                     (cur, last, headingWas) = (null, null, null);
                     return;
                 }
-                cur ??= new Held(holds[index].Name, [], [], []);
+                cur ??= new Held(holds[index].Name, [], [], [], At: []);
                 var fc = director.Camera.Camera;
                 var shot = Shot.Of(fc.Position, fc.Aim, last?.Yaw ?? 0);
                 var body = run.Drawing.Frame.Bodies.First(b => b.Combatant == who);
@@ -147,6 +147,7 @@ public sealed partial class StartEarlyTests
                     cur.Yaw.Add(Shot.Wrap(shot.Yaw - l.Yaw) * deg * 60);
                     cur.Heading.Add((heading - hw - 360 * MathF.Round((heading - hw) / 360)) * 60);
                     cur.Moving.Add(Vector3.Distance(body.Centre, meWas) > 0.002f);
+                    cur.At?.Add(new Vector2(body.Centre.X, body.Centre.Z));
                 }
                 (last, headingWas, meWas) = (shot, heading, body.Centre);
             };

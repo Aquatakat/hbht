@@ -1235,7 +1235,7 @@ public sealed record CameraTuning
     public float FollowDestinationSpan { get; init; } = 1.5f;
 
     /// <summary>The arc's straightness (chord over length across the span) at or under which the destination pulls nothing: a 90°/s circle is 0.3, 60°/s 0.64.</summary>
-    public float FollowDestinationCircle { get; init; } = 0.4f;
+    public float FollowDestinationCircle { get; init; } = 0.35f;
 
     /// <summary>The straightness from which it pulls whole: 45°/s is 0.79, 30°/s 0.90.</summary>
     public float FollowDestinationStraight { get; init; } = 0.85f;
