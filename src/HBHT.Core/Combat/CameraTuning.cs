@@ -1412,6 +1412,15 @@ public sealed record CameraTuning
     /// </summary>
     public int PlannerCappedTake { get; init; } = 24;
 
+    /// <summary>
+    /// Where a plan's search runs (docs/battle-camera-design.md, section 10, "Planning on another thread"). 0: pumped on the main
+    /// thread <see cref="PlannerBudget"/> work a tick, as ever. 1: on a worker thread, against where the bodies are drawn and an arena
+    /// of its own frozen on the tick it's begun; the main thread finishes it and puts it in place on the first tick it finds the search
+    /// done, never waiting on it. 2: the same path run at once on the main thread, its search to the end on the tick it's begun: the
+    /// limit of an infinitely fast worker, the same every run, for tests and replays.
+    /// </summary>
+    public int PlannerThread { get; init; }
+
     /// <summary>The driver's orbit where the timeline holds nothing to show, degrees a second, so the camera is never at rest (rule 4).</summary>
     public float PlannerIdleTurn { get; init; } = 3;
 

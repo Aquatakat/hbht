@@ -73,6 +73,30 @@ public sealed partial class BattleComposer
         return CentreAt(body, Math.Min(tick, _actions.Last));
     }
 
+    /// <summary>
+    /// <see cref="BodyAt"/> for <paramref name="bodies"/> frozen as it answers on the drawn tick now, for a plan searched on another
+    /// thread (<see cref="CameraTuning.PlannerThread"/>): a table a body from now to the last tick its forecast moves, after which it
+    /// answers as on that tick (the forecast's cursors stop there), null before now and for a body not among them. It reads nothing of
+    /// the composer once made.
+    /// </summary>
+    public BodyPlace Frozen(IReadOnlyList<Combatant> bodies)
+    {
+        Refresh();
+        var from = _drawn;
+        var table = new Dictionary<Combatant, Vector3?[]>(bodies.Count, ReferenceEqualityComparer.Instance);
+        foreach (var b in bodies)
+        {
+            var last = from + 1;
+            if (_index.TryGetValue(b, out var index))
+                last = Math.Max(last, _indexAt + index.Cursors.Count);
+            var places = new Vector3?[last - from + 1];
+            for (var d = from; d <= last; d++)
+                places[d - from] = BodyAt(b, d);
+            table[b] = places;
+        }
+        return (body, tick) => tick < from || !table.TryGetValue(body, out var p) ? null : p[Math.Min(tick - from, p.Length - 1)];
+    }
+
     /// <summary>The tick of the recording <paramref name="body"/> is drawn from on drawn tick <paramref name="drawnTick"/>, now or to come (<see cref="BodyAt"/>).</summary>
     public int? DrawnTickAt(Combatant body, int drawnTick)
     {

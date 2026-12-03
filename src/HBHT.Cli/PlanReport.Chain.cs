@@ -491,6 +491,12 @@ internal static partial class PlanReport
                     + $"; strikes no take was for {_drivers.Sum(d => d.UnplannedNotes.Count)}: " + string.Join(" | ", _drivers.SelectMany(d => d.UnplannedNotes))
                     + $"; plans in place empty {_drivers.Sum(d => d.EmptyNotes.Count)}: " + string.Join(" | ", _drivers.SelectMany(d => d.EmptyNotes))
                     + $"; hurried late {string.Join(" ", _drivers.SelectMany(d => d.HurriedLate))}");
+            // Plans searched apart (PlannerThread 1 and 2): a line each as it landed, for measuring.
+            foreach (var x in _drivers.SelectMany(d => d.Landings))
+                sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                    $"  LANDED began {x.Began} landed {x.Landed} moments {x.Moments} search {x.SearchMs:F2} ms finish {x.FinishMs:F3} ms since {x.SinceMs:F2} ms capped {x.Capped}"));
+            if (_drivers.Any(d => d.FreezeMs.Count > 0))
+                sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"  apart: searches cancelled {_drivers.Sum(d => d.SearchesCancelled)}, capped {_drivers.Sum(d => d.Capped)}; FREEZE ms {string.Join(" ", _drivers.SelectMany(d => d.FreezeMs).Select(m => m.ToString("F3", CultureInfo.InvariantCulture)))}"));
             lock (CameraChain.Planning.Calibration)
                 sb.AppendLine("  planning: largest step by phase " + string.Join(", ", CameraChain.Planning.LargestStep.OrderBy(k => k.Key).Select(k => $"{k.Key}: {k.Value}"))
                     + "; ms by phase " + string.Join(", ", CameraChain.Planning.Calibration.OrderBy(k => k.Key).Select(k => string.Create(CultureInfo.InvariantCulture, $"{k.Key}: {k.Value.Ms:F0} ms {k.Value.Work} work")))

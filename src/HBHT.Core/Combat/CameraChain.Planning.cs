@@ -9,8 +9,9 @@ public static partial class CameraChain
     /// budget of counted work, never wall time, so a replay plans the same on any machine; <see cref="Finish"/> prices the start's
     /// transitions from the tick the plan is really left on and returns the chain.
     /// </summary>
-    public static Planning Begin(IReadOnlyList<CameraMoment> moments, int now, Shot? present, CameraDice dice, CameraField field, long most = 0) =>
-        new(moments, now, present, dice, field, most);
+    public static Planning Begin(IReadOnlyList<CameraMoment> moments, int now, Shot? present, CameraDice dice, CameraField field, long most = 0,
+        bool apart = false) =>
+        new(moments, now, present, dice, field, most) { Apart = apart };
 
     /// <summary>
     /// The work counted is <see cref="CameraTuning.PlannerCheapWork"/> a candidate judged cheaply, <see cref="CameraTuning.PlannerSightWork"/>
@@ -52,7 +53,10 @@ public static partial class CameraChain
         public bool Done { get; private set; }
 
         /// <summary>Whether it reached its most work and found the path among the candidates it had.</summary>
-        public bool Capped { get; private set; }
+        public bool Capped { get => _capped; private set => _capped = value; }
+
+        // Set by Hurry on the main thread while a worker searches: volatile, so the worker's next step sees it.
+        private volatile bool _capped;
 
         /// <summary>The drawn tick it was begun on, which its groups' spans and dues are measured from.</summary>
         public int Now => _now;
@@ -68,34 +72,91 @@ public static partial class CameraChain
         {
             long spent = 0;
             while (!Done && (within ? spent + Largest < budget : spent == 0 || spent < budget))
-            {
-                var t0 = CameraProfile.Now;
-                var phase = _phase;
-                long step;
-                // Every Showing this plan asks is kept for it (CameraArena.Memo): one asked again counts no work.
-                var arena = _field.Arena;
-                var had = arena.Memo;
-                if (_t.PlannerSightMemo != 0 && !SavingsOff)
-                    arena.Memo = _memo;
-                if (_steps.MoveNext())
-                    step = _steps.Current;
-                else
-                    (step, _last, Done) = (_last, 0, true);
-                arena.Memo = had;
-                spent += step;
-                ByPhase[phase] += step;
-                PlanMs[phase] += CameraProfile.Ms(CameraProfile.Now - t0);
-                Largest = Math.Max(Largest, step);
-                lock (Calibration)
-                {
-                    var (ms, w) = Calibration.GetValueOrDefault(phase);
-                    Calibration[phase] = (ms + CameraProfile.Ms(CameraProfile.Now - t0), w + step);
-                    LargestStep[phase] = Math.Max(LargestStep.GetValueOrDefault(phase), step);
-                }
-            }
+                spent += Step();
             Work += spent;
             return spent;
         }
+
+        /// <summary>One step of the search or the finishing: its work.</summary>
+        private long Step()
+        {
+            var t0 = CameraProfile.Now;
+            var phase = _phase;
+            long step;
+            // Every Showing this plan asks is kept for it (CameraArena.Memo): one asked again counts no work.
+            var arena = _field.Arena;
+            var had = arena.Memo;
+            if (_t.PlannerSightMemo != 0 && !SavingsOff)
+                arena.Memo = _memo;
+            if (_steps.MoveNext())
+                step = _steps.Current;
+            else
+                (step, _last, Done) = (_last, 0, true);
+            arena.Memo = had;
+            ByPhase[phase] += step;
+            PlanMs[phase] += CameraProfile.Ms(CameraProfile.Now - t0);
+            Largest = Math.Max(Largest, step);
+            lock (Calibration)
+            {
+                var (ms, w) = Calibration.GetValueOrDefault(phase);
+                Calibration[phase] = (ms + CameraProfile.Ms(CameraProfile.Now - t0), w + step);
+                LargestStep[phase] = Math.Max(LargestStep.GetValueOrDefault(phase), step);
+            }
+            return step;
+        }
+
+        /// <summary>
+        /// Set before the first step, for a plan searched apart from its finishing (<see cref="CameraTuning.PlannerThread"/> 1 and 2): the
+        /// search stops as the path is found (<see cref="Searched"/>), and finishing waits for <see cref="Finish"/> or a <see cref="Pump"/>
+        /// on the tick it lands. Unset, the search runs on into finishing within a step, as ever.
+        /// </summary>
+        public bool Apart { get; init; }
+
+        private volatile bool _cancelled, _searchOver;
+        private Exception? _fault;
+
+        /// <summary>
+        /// The search, making, sight and path, run to its end in one call, on whatever thread calls it: stops between steps once
+        /// <see cref="Cancel"/> is called, and sees <see cref="Hurry"/> at its next step. It touches only what the plan was begun with
+        /// (its field's arena and places, which the caller gives it alone) and the locked statics. <see cref="SearchOver"/> is set last,
+        /// so all it wrote is seen by the thread that reads it true.
+        /// </summary>
+        public void Search()
+        {
+            var t0 = CameraProfile.Now;
+            try
+            {
+                if (!Apart)
+                    throw new InvalidOperationException("a plan searched apart is begun with Apart");
+                long spent = 0;
+                while (!Searched && !Done && !_cancelled)
+                    spent += Step();
+                Work += spent;
+            }
+            catch (Exception e)
+            {
+                _fault = e;
+            }
+            finally
+            {
+                SearchMs = CameraProfile.Ms(CameraProfile.Now - t0);
+                _searchOver = true;
+            }
+        }
+
+        /// <summary>The wall ms <see cref="Search"/> took, for measuring only.</summary>
+        public double SearchMs { get; private set; }
+
+        /// <summary>Whether <see cref="Search"/> has returned: searched, cancelled or faulted.</summary>
+        public bool SearchOver => _searchOver;
+
+        /// <summary>Stops the search at its next step; a cancelled plan is never finished (<see cref="Finish"/> refuses it).</summary>
+        public void Cancel() => _cancelled = true;
+
+        public bool Cancelled => _cancelled;
+
+        /// <summary>What the search threw, given back on the thread that finishes it.</summary>
+        public Exception? Fault => _fault;
 
         private int _phase;
 
@@ -213,6 +274,9 @@ public static partial class CameraChain
             foreach (var w in Path(n - 1))
                 yield return w;
             Searched = true;
+            // Searched apart, finishing waits for the tick the plan lands, on the main thread.
+            if (Apart)
+                yield return 0;
             if (n == 0)
                 yield break;
             // Finishing (section 10): the start's transitions priced from the tick the plan is really left on, as the last Leaving said,
@@ -282,7 +346,9 @@ public static partial class CameraChain
         private long _last;
 
         /// <summary>Whether the search is done and only finishing is left (the start's transitions, the strikes judged on the chain).</summary>
-        public bool Searched { get; private set; }
+        public bool Searched { get => _searched; private set => _searched = value; }
+
+        private volatile bool _searched;
 
         /// <summary>The chain, once <see cref="Done"/>; null where there were no moments.</summary>
         public CameraChainPlan? Result { get; private set; }
@@ -410,14 +476,16 @@ public static partial class CameraChain
         /// The cheapest candidate it made, in cost order, whose pose as it runs at <paramref name="tick"/> sees <paramref name="subject"/>,
         /// judged with sight one by one up to <paramref name="most"/> (a repair's cut lands only on a pose verified to see its strike).
         /// </summary>
-        public (CameraTake? Take, int Tried) Seeing(ShotSubject subject, int tick, int most)
+        public (CameraTake? Take, int Tried) Seeing(ShotSubject subject, int tick, int most, CameraField? on = null)
         {
+            // A plan searched apart judged on places frozen as it was begun: the driver's cut asks the field as it is now.
+            var field = on ?? _field;
             var tried = 0;
             foreach (var c in _groups.SelectMany(g => g.All).Where(c => !c.Dead).OrderBy(c => c.Cost))
             {
                 if (tried++ >= most)
                     break;
-                if (_field.Arena.Sees(c.Take.Running(tick), subject, _field.BodiesAt(tick)) is null)
+                if (field.Arena.Sees(c.Take.Running(tick), subject, field.BodiesAt(tick)) is null)
                     return (c.Take, tried);
             }
             return (null, tried);
@@ -455,6 +523,8 @@ public static partial class CameraChain
         /// </summary>
         public CameraChainPlan? Finish(ChainStart? from, Func<CameraChainPlan, int, Shot?>? shown = null)
         {
+            if (_cancelled)
+                throw new InvalidOperationException("a cancelled plan is never finished");
             Leaving(from, shown);
             while (!Done)
                 Pump(long.MaxValue);
@@ -511,7 +581,7 @@ public static partial class CameraChain
             var own = new Dictionary<CameraInstant, float>(ReferenceEqualityComparer.Instance);
             var was = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true, own);
             (arena.Memo, arena.SightTests) = (memo, tests);
-            Checked++;
+            Interlocked.Increment(ref Checked);
             var same = was.Allowed == j.Allowed;
             if (same && was.Allowed)
             {
@@ -520,7 +590,7 @@ public static partial class CameraChain
                     && own.Count == c.Own.Count && own.All(kv => c.Own.TryGetValue(kv.Key, out var v) && BitConverter.SingleToInt32Bits(v) == BitConverter.SingleToInt32Bits(kv.Value));
             }
             if (!same)
-                Inexact++;
+                Interlocked.Increment(ref Inexact);
         }
 
         private void TracePlan(CameraChainPlan plan)
