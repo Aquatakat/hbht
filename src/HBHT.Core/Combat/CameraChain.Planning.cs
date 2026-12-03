@@ -496,10 +496,12 @@ public static partial class CameraChain
 
         private bool Over()
         {
-            Hurried();
+            // What this check answers is what Hurried found, never the flag read again: a hurry set between the two would cap the search
+            // here and be counted at the next check, and a replay capped there would part from it.
+            var capped = Hurried();
             if (_most > 0 && _total >= _most)
-                Capped = true;
-            return Capped;
+                Capped = capped = true;
+            return capped;
         }
 
         /// <summary>
@@ -511,10 +513,12 @@ public static partial class CameraChain
         {
             _checks++;
             if (CapAt is { } at && _checks >= at)
-                Capped = true;
-            else if (Capped && HurriedAt is null)
+                return Capped = true;
+            // The flag is another thread's to set: read once, so the check that answers capped is the check counted.
+            var capped = Capped;
+            if (capped && HurriedAt is null)
                 HurriedAt = _checks;
-            return Capped;
+            return capped;
         }
 
         private int _checks;
