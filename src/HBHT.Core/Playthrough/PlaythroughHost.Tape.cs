@@ -36,8 +36,14 @@ public sealed partial class PlaythroughHost
     /// </summary>
     /// <param name="retune">What's made of the tape's settings before they're played by (<see cref="TapeRetune"/>).</param>
     /// <param name="samePath">Trek's stick turned by the tape's camera's look (<see cref="TapeSamePath"/>).</param>
+    /// <param name="searches">
+    /// The tape's plans searched on the worker as they landed (<see cref="SessionTape.Searches"/>), which a replay under
+    /// <see cref="Combat.CameraTuning.PlannerThread"/> 1 lands by; needed where the header says it carries them.
+    /// </param>
+    /// <param name="recording">A recording the replay writes as it plays, as the runtime would have: a re-record.</param>
     public static PlaythroughHost ReplayTape(GameState game, TapeHeader header, string? savesFolder,
-        Func<SessionSettings, SessionSettings>? retune = null, bool samePath = false)
+        Func<SessionSettings, SessionSettings>? retune = null, bool samePath = false, IReadOnlyDictionary<int, TapedSearch>? searches = null,
+        SessionRecording? recording = null)
     {
         var playing = retune?.Invoke(header.Playing) ?? header.Playing;
         var host = new PlaythroughHost(game.Plugins, new PlaythroughOptions(playing, SavesFolder: savesFolder))
@@ -46,10 +52,26 @@ public sealed partial class PlaythroughHost
             _tape = new TapeState(playing, header.Format),
             TapeRetune = retune,
             TapeSamePath = samePath,
+            _tapeSteers = header.SteersTaped,
+            Recording = recording,
         };
+        // The worker's plans: landed as they were where the tape carries them and the replay plays under the worker too; a tape recorded
+        // under the worker that carries none (none such is written; a damaged or hand-made one) has each searched and landed at once
+        // (mode 2), which is said. Under 0 or 2, or a tape recorded under them replayed under the worker, nothing is taped: the worker runs.
+        var thread = (playing.CameraTuning ?? Combat.CameraTuning.Default).PlannerThread;
+        if (thread == 1 && header.SearchesTaped)
+            host._tapeSearches = searches ?? throw new ArgumentException("The tape carries the worker's landings: give them (SessionTape.Searches).", nameof(searches));
+        else if (thread == 1 && (header.Playing.CameraTuning ?? Combat.CameraTuning.Default).PlannerThread == 1)
+        {
+            host._searchesAtOnce = true;
+            host._tape.Problems.Add("the tape was recorded under PlannerThread 1 but carries no landings of its plans: each is searched and landed at once (PlannerThread 2), so its camera isn't what was played.");
+        }
         host.StartSession(game, header.Start.For(game.Plugins), opening: false);
         return host;
     }
+
+    private IReadOnlyDictionary<int, TapedSearch>? _tapeSearches;
+    private bool _searchesAtOnce, _tapeSteers;
 
     /// <summary>Where the replay asked the session differently from the tape, each with its tick.</summary>
     public IReadOnlyList<string> TapeProblems => _tape?.Problems ?? [];
@@ -123,6 +145,7 @@ public sealed partial class PlaythroughHost
         var tape = _tape!;
         foreach (var e in tick.Events)
         {
+            Recording?.Event(e);
             switch (e.Kind)
             {
                 case TapeEventKind.Press:
@@ -220,7 +243,14 @@ public sealed partial class PlaythroughHost
             tape.Settings = TapeRetune?.Invoke(changed) ?? changed;
         // The same path under another camera: trek's stick is turned by the look the player steered by, the camera drawn after the tick
         // as played, which is the one trek's step turned it by.
-        if (TapeSamePath)
+        if (_tapeSteers)
+        {
+            // A tape recorded along another's path keeps the looks it steered by, to the bit.
+            Session.Trek.SteerBy = tick.Steer;
+            if (Session.Battle is { } steered)
+                steered.SteerBy = tick.Battle?.Look;
+        }
+        else if (TapeSamePath)
         {
             var look = new Vector2(tick.Check.Aim.X - tick.Check.Eye.X, tick.Check.Aim.Z - tick.Check.Eye.Z);
             Session.Trek.SteerBy = tick.Check.Mode == GameMode.Trek && look.LengthSquared() > 1e-8f ? Vector2.Normalize(look) : null;

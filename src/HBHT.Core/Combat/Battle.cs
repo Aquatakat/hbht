@@ -57,6 +57,10 @@ public sealed partial class Battle
     /// </summary>
     public ICombatHost? Host { get; set; }
 
+    /// <summary>The session's account of plans the camera searched on the worker, which a tape keeps and a replay lands by; none, as
+    /// played without a session (<see cref="SearchTape"/>).</summary>
+    public SearchTape? Searches { get; set; }
+
     /// <summary>
     /// How many animation ticks the body the player steers in a turn plays per tick (<see cref="Body.Pace"/>), 1 being the
     /// original's: the Pace setting's, which the session gives it as trek's player's. Every other body, and the steered one once

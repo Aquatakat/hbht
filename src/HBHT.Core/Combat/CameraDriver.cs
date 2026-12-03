@@ -127,7 +127,8 @@ public sealed class CameraDriver
     public Shot Shown { get; private set; }
 
     /// <summary>A plan being made: why, the tick it was begun and its work so far; null when none is.</summary>
-    public (string Why, int Began, long Work)? Making => _pending is { } p ? (p.Why, p.Began, p.Planning?.Work ?? 0) : null;
+    // A plan searched apart shows none till it lands: what the worker has done is the machine's, which a replay of its tape can't know.
+    public (string Why, int Began, long Work)? Making => _pending is { } p ? (p.Why, p.Began, p.Planning is { Apart: true, Done: false } ? 0 : p.Planning?.Work ?? 0) : null;
 
     /// <summary>The cuts it made while watching, each with its cause, for the tests.</summary>
     public List<string> CutNotes { get; } = [];
@@ -768,6 +769,15 @@ public sealed class CameraDriver
 
         /// <summary>Searched apart (<see cref="CameraTuning.PlannerThread"/>): the field it was begun with, its own arena and places frozen.</summary>
         public CameraField? Own { get; init; }
+
+        /// <summary>Searched apart: its number among the session's (<see cref="SearchTape.Begun"/>), or -1 with no session's account.</summary>
+        public int Number { get; init; } = -1;
+
+        /// <summary>Replaying a tape's landings: the times it's found not yet done before it lands, as played (never, for one with none).</summary>
+        public int? TapedPolls { get; init; }
+
+        /// <summary>The times it has been found not yet done.</summary>
+        public int Polls { get; set; }
     }
 
     private Pending? _pending;
@@ -1062,15 +1072,33 @@ public sealed class CameraDriver
             Cancel(going);
         var t0 = CameraProfile.Now;
         var own = FrozenField(t);
-        var planning = CameraChain.Begin(rest, now, present, dice, own, t.PlannerMostWork, apart: true);
+        // Replaying a tape that carries the worker's landings: this plan's, by its number in the session, searched here at once and
+        // capped where it was found hurried as played; with none (cancelled as played, or in flight as the tape ended) it never lands.
+        var log = _battle!.Searches;
+        var number = log is null ? -1 : log.Begun++;
+        TapedSearch? taped = null;
+        if (log?.Replay is { } replay && replay.TryGetValue(number, out var found))
+        {
+            if (found.Began != now)
+                throw new InvalidDataException($"The tape's plan searched on the worker {number} was begun on drawn tick {found.Began}, where the replay begins it on {now}: the replay has parted from the tape.");
+            taped = found;
+        }
+        var planning = CameraChain.Begin(rest, now, present, dice, own, t.PlannerMostWork, apart: true, capAt: taped?.CapAt);
         FreezeMs.Add(CameraProfile.Ms(CameraProfile.Now - t0));
         _pending = new Pending(planning, k > 0 ? Plan : null, k, rest, why, dropped, now, 0, CameraProfile.Now, signature)
         {
             Beyond = beyond,
             Due = k > 0 ? Due(Plan!, k) : null,
             Own = own,
+            Number = number,
+            TapedPolls = log?.Replay is null ? null : taped?.Polls ?? int.MaxValue,
         };
-        if (t.PlannerThread == 2)
+        if (log?.Replay is not null)
+        {
+            if (taped is not null)
+                planning.Search();
+        }
+        else if (t.PlannerThread == 2 || log is { AtOnce: true })
             planning.Search();
         else
             ThreadPool.UnsafeQueueUserWorkItem(static pl => pl.Search(), planning, preferLocal: false);
@@ -1107,8 +1135,10 @@ public sealed class CameraDriver
     private bool Landed(Pending p, CameraChain.Planning apart, CappedMotion motion, CameraTuning t, int now, out long spent)
     {
         spent = 0;
-        if (!apart.SearchOver)
+        // Replaying a tape's landings, it's done when it was found done as played: the same look, not the machine's.
+        if (!(p.TapedPolls is { } polls ? p.Polls >= polls : apart.SearchOver))
         {
+            p.Polls++;
             if (p.Due is { } due && now >= due)
                 p.Rushed = true;
             if (p.Rushed && !apart.Capped)
@@ -1130,12 +1160,15 @@ public sealed class CameraDriver
             spent = apart.Pump(long.MaxValue);
             Landings.Add((p.Began, now, p.Moments.Count, apart.SearchMs, CameraProfile.Ms(CameraProfile.Now - t0), CameraProfile.Ms(CameraProfile.Now - p.Wall),
                 apart.Capped));
+            // On the worker, as recorded: what a replay needs to land it the same.
+            if (_battle!.Searches is { Recording: true, Replay: null, AtOnce: false } log && t.PlannerThread == 1 && p.Number >= 0)
+                log.Landed.Add(new TapedSearch(p.Number, p.Began, p.Polls, apart.HurriedAt));
         }
         return true;
     }
 
     /// <summary>Whether a search apart is in flight on a worker, for a headless run to pace its ticks by (measuring and tests only).</summary>
-    public bool Searching => _pending?.Planning is { Apart: true, SearchOver: false };
+    public bool Searching => _pending is { TapedPolls: null, Planning: { Apart: true, SearchOver: false } };
 
     /// <summary>Searches apart cancelled in flight (a plan begun again, the sequence over).</summary>
     public int SearchesCancelled { get; private set; }

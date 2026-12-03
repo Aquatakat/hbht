@@ -33,8 +33,16 @@ public sealed record TapeStart(string Set, string Chunk, float[] Local, float[] 
 /// still, but a battle on it under Combat Turns: Start Early parts (<see cref="BattlesTaped"/>).
 /// </param>
 /// <param name="SavesFolder">The folder the pause menu listed saves from, which the replay copies so its menus list the same.</param>
+/// <param name="SearchesTaped">
+/// Whether the battle camera's plans searched on the worker (<see cref="CameraTuning.PlannerThread"/> 1) are on its ticks as they landed
+/// (<see cref="TapeTick.Searches"/>), which a replay lands them by: true for every tape recorded under 1 since they were kept.
+/// </param>
+/// <param name="SteersTaped">
+/// Whether each tick carries the look trek's stick was turned by (<see cref="TapeTick.Steer"/>): a tape recorded while replaying another
+/// along its path (<c>--same-path</c>), which a replay then steers by as recorded, so it walks the path the recording walked.
+/// </param>
 public sealed record TapeHeader(int Format, int Segment, DateTimeOffset Started, string[] Args, TapeStart Start, SessionSettings Playing,
-    string[] Plugins, string? SavesFolder)
+    string[] Plugins, string? SavesFolder, bool SearchesTaped = false, bool SteersTaped = false)
 {
     public const int CurrentFormat = 2;
 
@@ -181,8 +189,10 @@ public readonly record struct TapeBattle(int Ahead, int Search, int Present, int
 /// player's controls and what they were, whether only time passed (the free camera flying), the check after it, and a battle's drawn
 /// tick if one's drawing ticked in it (<see cref="TapeBattle"/>).
 /// </summary>
+/// <param name="Searches">The battle camera's plans searched on the worker that landed in the tick (<see cref="TapeHeader.SearchesTaped"/>).</param>
+/// <param name="Steer">The look trek's stick was turned by in the tick, to the bit, on a tape that keeps it (<see cref="TapeHeader.SteersTaped"/>).</param>
 public sealed record TapeTick(long Tick, IReadOnlyList<TapeEvent> Events, SessionSettings? Settings, IReadOnlyList<PlayerInput> Reads,
-    bool Frozen, TapeCheck Check, TapeBattle? Battle = null);
+    bool Frozen, TapeCheck Check, TapeBattle? Battle = null, IReadOnlyList<TapedSearch>? Searches = null, Vector2? Steer = null);
 
 /// <summary>
 /// A segment of a recording of play (docs/systems/cameras.md, the camera recordings): its header, the game it starts from, and every tick's
@@ -303,7 +313,39 @@ public static class SessionTape
             battle = new TapeBattle(b[0], b[1], b[2], b[3], b[4],
                 b.Length >= 7 ? new Vector2(BitConverter.Int32BitsToSingle(b[5]), BitConverter.Int32BitsToSingle(b[6])) : null);
         }
-        return new TapeTick(e.GetProperty("t").GetInt64(), events, settings, reads, e.TryGetProperty("z", out var z) && z.GetBoolean(), check, battle);
+        List<TapedSearch>? searches = null;
+        if (e.TryGetProperty("l", out var landed))
+        {
+            searches = [];
+            foreach (var l in landed.EnumerateArray())
+            {
+                var v = l.EnumerateArray().Select(x => x.GetInt32()).ToArray();
+                searches.Add(new TapedSearch(v[0], v[1], v[2], v[3] < 0 ? null : v[3]));
+            }
+        }
+        Vector2? steer = null;
+        if (e.TryGetProperty("k", out var k))
+        {
+            var v = k.EnumerateArray().Select(x => x.GetInt32()).ToArray();
+            steer = new Vector2(BitConverter.Int32BitsToSingle(v[0]), BitConverter.Int32BitsToSingle(v[1]));
+        }
+        return new TapeTick(e.GetProperty("t").GetInt64(), events, settings, reads, e.TryGetProperty("z", out var z) && z.GetBoolean(), check, battle,
+            searches, steer);
+    }
+
+    /// <summary>Every plan searched on the worker that landed on a tape, by its number (<see cref="TapeHeader.SearchesTaped"/>).</summary>
+    public static IReadOnlyDictionary<int, TapedSearch> Searches(string path)
+    {
+        var all = new Dictionary<int, TapedSearch>();
+        foreach (var tick in Read(path).Ticks)
+        {
+            foreach (var s in tick.Searches ?? [])
+            {
+                if (!all.TryAdd(s.Plan, s))
+                    throw new InvalidDataException($"{path} lands the plan searched on the worker {s.Plan} twice.");
+            }
+        }
+        return all;
     }
 
     internal static void WriteEvent(Utf8JsonWriter w, TapeEvent e)
@@ -324,7 +366,7 @@ public static class SessionTape
     }
 
     internal static void WriteTick(Utf8JsonWriter w, long tick, SessionSettings? settings, IReadOnlyList<PlayerInput> reads, bool frozen, TapeCheck check,
-        TapeBattle? battle)
+        TapeBattle? battle, IReadOnlyList<TapedSearch>? searches = null, Vector2? steer = null)
     {
         w.WriteStartObject();
         w.WriteNumber("t", tick);
@@ -375,6 +417,27 @@ public static class SessionTape
                 w.WriteNumberValue(BitConverter.SingleToInt32Bits(look.X));
                 w.WriteNumberValue(BitConverter.SingleToInt32Bits(look.Y));
             }
+            w.WriteEndArray();
+        }
+        if (searches is { Count: > 0 })
+        {
+            w.WriteStartArray("l");
+            foreach (var s in searches)
+            {
+                w.WriteStartArray();
+                w.WriteNumberValue(s.Plan);
+                w.WriteNumberValue(s.Began);
+                w.WriteNumberValue(s.Polls);
+                w.WriteNumberValue(s.CapAt ?? -1);
+                w.WriteEndArray();
+            }
+            w.WriteEndArray();
+        }
+        if (steer is { } turned)
+        {
+            w.WriteStartArray("k");
+            w.WriteNumberValue(BitConverter.SingleToInt32Bits(turned.X));
+            w.WriteNumberValue(BitConverter.SingleToInt32Bits(turned.Y));
             w.WriteEndArray();
         }
         w.WriteEndObject();
