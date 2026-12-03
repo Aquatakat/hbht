@@ -192,7 +192,8 @@ public readonly record struct TapeBattle(int Ahead, int Search, int Present, int
 /// <param name="Searches">The battle camera's plans searched on the worker that landed in the tick (<see cref="TapeHeader.SearchesTaped"/>).</param>
 /// <param name="Steer">The look trek's stick was turned by in the tick, to the bit, on a tape that keeps it (<see cref="TapeHeader.SteersTaped"/>).</param>
 public sealed record TapeTick(long Tick, IReadOnlyList<TapeEvent> Events, SessionSettings? Settings, IReadOnlyList<PlayerInput> Reads,
-    bool Frozen, TapeCheck Check, TapeBattle? Battle = null, IReadOnlyList<TapedSearch>? Searches = null, Vector2? Steer = null);
+    bool Frozen, TapeCheck Check, TapeBattle? Battle = null, IReadOnlyList<TapedSearch>? Searches = null, Vector2? Steer = null,
+    (int Frame, int Length)? Scroll = null);
 
 /// <summary>
 /// A segment of a recording of play (docs/systems/cameras.md, the camera recordings): its header, the game it starts from, and every tick's
@@ -329,8 +330,14 @@ public static class SessionTape
             var v = k.EnumerateArray().Select(x => x.GetInt32()).ToArray();
             steer = new Vector2(BitConverter.Int32BitsToSingle(v[0]), BitConverter.Int32BitsToSingle(v[1]));
         }
+        (int, int)? scroll = null;
+        if (e.TryGetProperty("m", out var m))
+        {
+            var v = m.EnumerateArray().Select(x => x.GetInt32()).ToArray();
+            scroll = (v[0], v[1]);
+        }
         return new TapeTick(e.GetProperty("t").GetInt64(), events, settings, reads, e.TryGetProperty("z", out var z) && z.GetBoolean(), check, battle,
-            searches, steer);
+            searches, steer, scroll);
     }
 
     /// <summary>Every plan searched on the worker that landed on a tape, by its number (<see cref="TapeHeader.SearchesTaped"/>).</summary>
@@ -366,7 +373,7 @@ public static class SessionTape
     }
 
     internal static void WriteTick(Utf8JsonWriter w, long tick, SessionSettings? settings, IReadOnlyList<PlayerInput> reads, bool frozen, TapeCheck check,
-        TapeBattle? battle, IReadOnlyList<TapedSearch>? searches = null, Vector2? steer = null)
+        TapeBattle? battle, IReadOnlyList<TapedSearch>? searches = null, Vector2? steer = null, (int Frame, int Length)? scroll = null)
     {
         w.WriteStartObject();
         w.WriteNumber("t", tick);
@@ -438,6 +445,13 @@ public static class SessionTape
             w.WriteStartArray("k");
             w.WriteNumberValue(BitConverter.SingleToInt32Bits(turned.X));
             w.WriteNumberValue(BitConverter.SingleToInt32Bits(turned.Y));
+            w.WriteEndArray();
+        }
+        if (scroll is { } clock)
+        {
+            w.WriteStartArray("m");
+            w.WriteNumberValue(clock.Frame);
+            w.WriteNumberValue(clock.Length);
             w.WriteEndArray();
         }
         w.WriteEndObject();

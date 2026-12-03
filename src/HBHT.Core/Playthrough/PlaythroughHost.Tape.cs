@@ -264,6 +264,9 @@ public sealed partial class PlaythroughHost
             }
         }
         _lastCheck = tick.Check;
+        // The pause menu rolls up by the scroll actor's clock, which the runtime's view keeps: the tick's as it was read, or past any state's end.
+        var scroll = tick.Scroll ?? (1000, 1);
+        Session.ScrollClock = () => scroll;
         return tape.Settings;
     }
 

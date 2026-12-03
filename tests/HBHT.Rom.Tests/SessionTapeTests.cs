@@ -376,4 +376,86 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
                 Directory.Delete(root, recursive: true);
         }
     }
+
+    /// <summary>
+    /// The pause menu rolls up by the scroll actor's clock, which the runtime's view keeps and the replay has none of: the tape keeps what
+    /// the session read, so a replay closes the menu on the tick it closed as played; a tape without it (older ones) closes it at once.
+    /// </summary>
+    [Fact]
+    public void AMenuThatRollsUpByTheScrollsClockClosesOnTheSameTickWhenTheTapeKeepsIt()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hbht-tape-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var recording = SessionRecording.Start(root);
+            var host = PlaythroughHost.NewGame(Data.Set, PlaythroughOptions.Default, recording);
+            Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
+            // A clock as the scroll actor's: from 1 in each phase, 53 frames long.
+            var session = host.Session;
+            var (phase, frame) = (PauseScrollPhase.Closed, 0);
+            session.ScrollClock = () =>
+            {
+                if (session.Menu.Scroll.Phase != phase)
+                    (phase, frame) = (session.Menu.Scroll.Phase, 0);
+                return (Math.Min(++frame, 53), 53);
+            };
+            Assert.Equal(PressOutcome.MenuOpened, host.Press(MenuAction.Start));
+            Assert.Equal(HostRun.Done, host.RunUntil(h => h.Session.Menu.Taking, 500));
+            host.RunUntil(_ => false, 20);
+            Assert.Equal(PressOutcome.Taken, host.Press(MenuAction.Back));
+            Assert.Equal(HostRun.Done, host.RunUntil(h => !h.Session.Menu.IsOpen, 500));
+            var closedAt = host.Clock.Ticks;
+            host.RunUntil(_ => false, 30);
+            recording.Dispose();
+
+            var tape = Assert.Single(SessionTape.Segments(recording.Folder));
+            var ticks = SessionTape.Read(tape).Ticks.ToList();
+            var press = ticks.Last(t => t.Events.Any(e => e.Kind == TapeEventKind.Press && e.Text == "Back")).Tick;
+            Assert.True(closedAt - press > 40, $"the menu rolled up in {closedAt - press} ticks");
+            Assert.Contains(ticks, t => t.Scroll is { Length: 53 });
+
+            var result = TapeReplay.Run(Data.Set, tape);
+            output.WriteLine(result.ToString());
+            Assert.True(result.Matched, result.ToString());
+            Assert.Empty(result.Problems);
+
+            // The same tape without the field closes the menu sooner, as every tape did before it was kept.
+            var bare = Path.Combine(root, "bare");
+            Directory.CreateDirectory(bare);
+            foreach (var file in Directory.GetFiles(recording.Folder, "segment-01*"))
+                if (!file.EndsWith(SessionTape.TapeSuffix, StringComparison.Ordinal))
+                    File.Copy(file, Path.Combine(bare, Path.GetFileName(file)));
+            string text;
+            using (var read = new StreamReader(new GZipStream(File.OpenRead(tape), CompressionMode.Decompress)))
+                text = ReadToEndLenient(read);
+            using (var write = new GZipStream(File.Create(Path.Combine(bare, Path.GetFileName(tape))), CompressionLevel.Fastest))
+                write.Write(Encoding.UTF8.GetBytes(Regex.Replace(text, @",""m"":\[[-0-9,]*\]", "")));
+            var stripped = TapeReplay.Run(Data.Set, Assert.Single(SessionTape.Segments(bare)));
+            output.WriteLine(stripped.ToString());
+            Assert.NotNull(stripped.PartedAt);
+            Assert.True(stripped.PartedAt < closedAt, "the menu, opening and closing by the default clock, takes no time");
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>A tape's gzip may end without its trailer: what could be read.</summary>
+    private static string ReadToEndLenient(StreamReader reader)
+    {
+        var text = new StringBuilder();
+        var buffer = new char[8192];
+        try
+        {
+            int n;
+            while ((n = reader.Read(buffer, 0, buffer.Length)) > 0)
+                text.Append(buffer, 0, n);
+        }
+        catch (InvalidDataException)
+        {
+        }
+        return text.ToString();
+    }
 }

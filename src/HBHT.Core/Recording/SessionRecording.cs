@@ -147,7 +147,7 @@ public sealed class SessionRecording : IDisposable
             // The plans the battle camera searched on the worker that landed in the tick, which a replay lands by.
             session.Searches.Recording = true;
             SessionTape.WriteTick(w, _tick, changed, _reads, frozen, TapeCheck.Of(session), TapeBattle.Of(session), session.Searches.Take(),
-                _steers ? session.Trek.SteerBy : null);
+                _steers ? session.Trek.SteerBy : null, session.ScrollRead);
         }
         WriteLine(_line.WrittenSpan);
         _camera.Observe(session, _reads.Count > 0 ? _reads[^1] : null);

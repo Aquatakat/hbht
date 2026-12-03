@@ -267,6 +267,9 @@ public sealed class GameSession
     /// </summary>
     public Func<(int Frame, int Length)> ScrollClock { get; set; } = () => (1000, 1);
 
+    /// <summary>What <see cref="ScrollClock"/> returned on the tick just stepped, which the menu was stepped by; null on a tick the menu wasn't open. A tape keeps it, since the clock is the runtime's view's.</summary>
+    public (int Frame, int Length)? ScrollRead { get; private set; }
+
     /// <summary>
     /// What the battle just won gave, while its post-battle windows are up or about to be (game mode 6,
     /// <see cref="Transition.PostBattle"/>): the world is held, and trek is built again as they close.
@@ -423,7 +426,14 @@ public sealed class GameSession
         StepStick();
         // The menu's tick, every tick, before the mode's: a frame of it while it's open, and once it has closed, how it ended,
         // carried out here.
-        var (scrollFrame, scrollLength) = ScrollClock();
+        // Read only while the menu is open, which is when it steps by it; what was read is kept for a recording (ScrollRead).
+        ScrollRead = null;
+        var (scrollFrame, scrollLength) = (1000, 1);
+        if (Menu.IsOpen)
+        {
+            (scrollFrame, scrollLength) = ScrollClock();
+            ScrollRead = (scrollFrame, scrollLength);
+        }
         if (Menu.Step(scrollFrame, scrollLength) is { } exit)
         {
             MenuClosed(exit);
