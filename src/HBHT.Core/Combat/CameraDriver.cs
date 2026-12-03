@@ -894,6 +894,9 @@ public sealed class CameraDriver
                 CameraProfile.Now, signature) { Beyond = beyond, Due = k > 0 ? Due(Plan!, k) : null, Own = own };
             return Advance(motion, field, t, now, left);
         }
+        // Nothing left to plan: a search apart for what there was is stopped, as one begun again is.
+        if (_pending?.Planning is { Apart: true } gone)
+            Cancel(gone);
         var planning = rest.Count == 0 ? null : CameraChain.Begin(rest, now, present, dice, field, t.PlannerMostWork);
         _pending = new Pending(planning, k > 0 ? Plan : null, k, rest, why, dropped, now, field.Arena.SightTests, CameraProfile.Now, signature)
         {
@@ -930,29 +933,29 @@ public sealed class CameraDriver
         }
         else
         {
-        // A replan behind takes held fixed is needed by the time the last of them may be left: the camera sets off from it then for
-        // what's next. Not done by then, it's hurried: it judges no more candidates, and has up to PlannerHurryMost in a tick, never more.
-        if (p.Planning is { Done: false } && p.Due is { } due && now >= due)
-            p.Rushed = true;
-        if (p.Rushed && p.Planning is { Done: false, Capped: false } late)
-        {
-            late.Hurry();
-            Hurried++;
-        }
-        var most = t.PlannerHurryMost > 0 && t.PlannerBudget > 0 ? t.PlannerHurryMost : long.MaxValue;
-        if (p.Rushed)
-        {
-            _tickRushed = true;
-            left = Math.Max(left, most - _tickWork);
-        }
-        var bound = left >= most - _tickWork;
-        left = Math.Min(left, most - _tickWork);
-        if (p.Planning is { } pl && !pl.Done && left > 0)
-        {
-            Leave(p, pl, motion, now, t);
-            spent = pl.Pump(left, within: bound);
-            MostStep = Math.Max(MostStep, pl.Largest);
-        }
+            // A replan behind takes held fixed is needed by the time the last of them may be left: the camera sets off from it then for
+            // what's next. Not done by then, it's hurried: it judges no more candidates, and has up to PlannerHurryMost in a tick, never more.
+            if (p.Planning is { Done: false } && p.Due is { } due && now >= due)
+                p.Rushed = true;
+            if (p.Rushed && p.Planning is { Done: false, Capped: false } late)
+            {
+                late.Hurry();
+                Hurried++;
+            }
+            var most = t.PlannerHurryMost > 0 && t.PlannerBudget > 0 ? t.PlannerHurryMost : long.MaxValue;
+            if (p.Rushed)
+            {
+                _tickRushed = true;
+                left = Math.Max(left, most - _tickWork);
+            }
+            var bound = left >= most - _tickWork;
+            left = Math.Min(left, most - _tickWork);
+            if (p.Planning is { } pl && !pl.Done && left > 0)
+            {
+                Leave(p, pl, motion, now, t);
+                spent = pl.Pump(left, within: bound);
+                MostStep = Math.Max(MostStep, pl.Largest);
+            }
         }
         _tickWork += spent;
         if (p.Planning is { Done: false })

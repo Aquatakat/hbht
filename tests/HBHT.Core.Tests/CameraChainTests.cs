@@ -199,15 +199,23 @@ public sealed class CameraChainTests
         before.Search();
         Assert.True(before.SearchOver && before.Cancelled && !before.Searched && before.Work == 0);
         Assert.Throws<InvalidOperationException>(() => before.Finish(null));
-        var during = CameraChain.Begin(moments, 0, present, CameraDice.For(1, 0), Field(), apart: true);
-        var running = new Thread(during.Search) { IsBackground = true };
-        running.Start();
-        while (during.Work == 0 && !during.SearchOver)
-            Thread.Yield();
-        during.Cancel();
-        Assert.True(running.Join(TimeSpan.FromSeconds(60)));
-        Assert.True(during.SearchOver && during.Cancelled && during.Result is null);
-        Assert.Throws<InvalidOperationException>(() => during.Finish(null));
+        // Work is only counted as the search returns, so its first step is watched for instead; a thread held up until the search is
+        // over catches nothing, so it's tried until one is caught mid-search.
+        var caught = false;
+        for (var attempt = 0; attempt < 20 && !caught; attempt++)
+        {
+            var during = CameraChain.Begin(moments, 0, present, CameraDice.For(1, 0), Field(), apart: true);
+            var running = new Thread(during.Search) { IsBackground = true };
+            running.Start();
+            while (Volatile.Read(ref during.ByPhase[0]) == 0 && !during.SearchOver)
+                Thread.Yield();
+            during.Cancel();
+            Assert.True(running.Join(TimeSpan.FromSeconds(60)));
+            Assert.True(during.SearchOver && during.Cancelled && during.Result is null);
+            Assert.Throws<InvalidOperationException>(() => during.Finish(null));
+            caught = !during.Searched;
+        }
+        Assert.True(caught, "no search of twenty was cancelled before it found its path");
     }
 
     [Fact]
