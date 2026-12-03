@@ -10,8 +10,8 @@ public static partial class CameraChain
     /// transitions from the tick the plan is really left on and returns the chain.
     /// </summary>
     public static Planning Begin(IReadOnlyList<CameraMoment> moments, int now, Shot? present, CameraDice dice, CameraField field, long most = 0,
-        bool apart = false) =>
-        new(moments, now, present, dice, field, most) { Apart = apart };
+        bool apart = false, int? capAt = null) =>
+        new(moments, now, present, dice, field, most) { Apart = apart, CapAt = capAt };
 
     /// <summary>
     /// The work counted is <see cref="CameraTuning.PlannerCheapWork"/> a candidate judged cheaply, <see cref="CameraTuning.PlannerSightWork"/>
@@ -246,7 +246,7 @@ public static partial class CameraChain
             // never among a whole group judged only cheaply, about 150, whose every pair with the next group's was priced (80 to 119
             // thousand transitions, metered out at PlannerHurryMost a tick: the hitch of the Dec 1 tapes). A group judged in full before
             // the cap keeps all it judged.
-            if (Capped)
+            if (Hurried())
             {
                 foreach (var g in _groups)
                 {
@@ -496,10 +496,34 @@ public static partial class CameraChain
 
         private bool Over()
         {
+            Hurried();
             if (_most > 0 && _total >= _most)
                 Capped = true;
             return Capped;
         }
+
+        /// <summary>
+        /// Every check the search makes of whether it's capped, counted: the first that finds it hurried (<see cref="Hurry"/>, set on the main
+        /// thread while a worker searches) is <see cref="HurriedAt"/>, which a tape keeps; replaying, <see cref="CapAt"/> caps it at that
+        /// same check, so the same search capped at the same point finds the same path. Unhurried and untaped, it changes nothing.
+        /// </summary>
+        private bool Hurried()
+        {
+            _checks++;
+            if (CapAt is { } at && _checks >= at)
+                Capped = true;
+            else if (Capped && HurriedAt is null)
+                HurriedAt = _checks;
+            return Capped;
+        }
+
+        private int _checks;
+
+        /// <summary>The check at which the search first found itself capped (hurried, or out of work at the check before), if any.</summary>
+        public int? HurriedAt { get; private set; }
+
+        /// <summary>Replaying a tape (<see cref="CameraTuning.PlannerThread"/> 1): the check at which the search as played found itself hurried.</summary>
+        public int? CapAt { get; init; }
 
         private float Price(Candidate a, Candidate b)
         {

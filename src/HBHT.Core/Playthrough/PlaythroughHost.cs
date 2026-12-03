@@ -168,9 +168,11 @@ public sealed partial class PlaythroughHost
         _wanderers.Clear();
         _page = null;
         var streamer = new ChunkStreamer(_plugins, game, new CollisionWorld(), start.Set, new VisibleWorld());
-        Recording?.BeginSegment(game.Save(), start, Options.Playing, _plugins, [], Options.SavesFolder);
+        Recording?.BeginSegment(game.Save(), start, Options.Playing, _plugins, [], Options.SavesFolder, steers: _tape is not null && (TapeSamePath || _tapeSteers));
         var session = Session = GameSession.Start(game, this, new ZoneEngine(game, streamer), start, menuHost: this,
             savesFolder: Options.SavesFolder, playing: Options.Playing, combatHost: this);
+        session.Searches.Replay = _tapeSearches;
+        session.Searches.AtOnce = _searchesAtOnce;
         // The player's body plays the party leader's actor, as the runtime's does (Game.BuildPlayer).
         if (session.PlayerActor is { } id && _plugins.TryGet<ActorRecord>(id) is { } actor)
             session.Trek.PlayerAnimation = MotionOf(actor);
@@ -213,7 +215,8 @@ public sealed partial class PlaythroughHost
                 return null;
             var step = taped is null ? session.Tick(Options.Playing, Recording is { } recording ? recording.Read(() => stick) : () => stick, false,
                     actor => _actors.GetValueOrDefault(actor))
-                : session.Tick(TapeSettings(taped), TapeRead(taped), taped.Frozen, actor => _actors.GetValueOrDefault(actor));
+                : session.Tick(TapeSettings(taped), Recording is { } rerecord ? rerecord.Read(TapeRead(taped)) : TapeRead(taped), taped.Frozen,
+                    actor => _actors.GetValueOrDefault(actor));
             // What Game.Tick does with the step, once the tick is drawn.
             switch (step)
             {
@@ -248,7 +251,7 @@ public sealed partial class PlaythroughHost
             }
             if (End == HostEnd.None)
                 Follow(streams: _tape is null);
-            Recording?.Ticked(session, Options.Playing, false);
+            Recording?.Ticked(session, taped is null ? Options.Playing : _tape!.Settings, taped?.Frozen ?? false);
             return step;
         }
         finally

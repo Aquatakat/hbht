@@ -856,6 +856,53 @@ public sealed partial class StartEarlyTests
     }
 
     /// <summary>
+    /// A tape's account of the worker (section 10, <see cref="SearchTape"/>): a scripted fight under PlannerThread 1, its plans searched on
+    /// the worker and landed as the machine got to them, recorded with its landings; played again twice from them, every search run at once
+    /// and landed on the look it landed on, it draws the same pose every tick, to the bit, with no wall time in it.
+    /// </summary>
+    [Fact]
+    public void AFightOnTheWorkerReplaysToTheBitFromItsLandings()
+    {
+        var (play, player) = ChurnPlay("bandits");
+        List<(Vector3 Aim, float Yaw, float Pitch, float Distance)> Run(SearchTape log, bool paced)
+        {
+            var poses = new List<(Vector3, float, float, float)>();
+            var frame = System.Diagnostics.Stopwatch.GetTimestamp();
+            play(player ?? Dwelling, r =>
+            {
+                r.Battle.CombatCamera.Tuning = (r.Battle.CombatCamera.Tuning with { Planner = 1 }).Parse("PlannerThread=1");
+                r.Battle.Searches = log;
+                var director = r.Drawing.Director;
+                r.Watch!.Trace = (f, composer, d, cut) =>
+                {
+                    // As played: a frame's time for the worker while a search is in flight (APlanSearchedOnAWorkerKeepsTheGuarantees).
+                    if (paced)
+                    {
+                        var next = frame + System.Diagnostics.Stopwatch.Frequency / 60;
+                        while (director.Driver.Searching && System.Diagnostics.Stopwatch.GetTimestamp() < next)
+                            Thread.Yield();
+                        frame = System.Diagnostics.Stopwatch.GetTimestamp();
+                    }
+                    if (director.Camera.Motion is { } m)
+                        poses.Add((m.Current.Aim, m.Current.Yaw, m.Current.Pitch, m.Current.Distance));
+                };
+            });
+            return poses;
+        }
+        var recorded = new SearchTape { Recording = true };
+        var played = Run(recorded, paced: true);
+        var landed = recorded.Take().ToDictionary(s => s.Plan);
+        Assert.True(landed.Count > 10, $"only {landed.Count} plans landed");
+        for (var again = 0; again < 2; again++)
+        {
+            var replayed = Run(new SearchTape { Replay = landed }, paced: false);
+            Assert.Equal(played.Count, replayed.Count);
+            var apart = Enumerable.Range(0, played.Count).FirstOrDefault(i => played[i] != replayed[i], -1);
+            Assert.True(apart < 0, $"replay {again + 1} parts from the fight as played at its {apart}th pose: {(apart < 0 ? "" : $"{played[apart]} / {replayed[apart]}")}");
+        }
+    }
+
+    /// <summary>
     /// A scripted fight with every plan searched on a worker thread (PlannerThread 1), which lands a plan on whichever tick the search is
     /// found done, so nothing is pinned to a tick: it runs through with the guarantees kept and the battle the same.
     /// </summary>

@@ -61,7 +61,7 @@ public static class TapeReplay
     /// is checked against the tape, the camera being what's compared.
     /// </param>
     public static TapeReplayResult Run(PluginSet plugins, string tapePath, TextWriter? log = null, int logEvery = 1,
-        Action<PlaythroughHost, TapeTick>? visit = null, Func<SessionSettings, SessionSettings>? retune = null, bool samePath = false)
+        Action<PlaythroughHost, TapeTick>? visit = null, Func<SessionSettings, SessionSettings>? retune = null, bool samePath = false, SessionRecording? recording = null)
     {
         var (header, ticks) = SessionTape.Read(tapePath);
         var folder = Path.GetDirectoryName(Path.GetFullPath(tapePath))!;
@@ -70,7 +70,7 @@ public static class TapeReplay
         var saves = CopySaves(header.SavesFolder);
         try
         {
-            var host = PlaythroughHost.ReplayTape(game, header, saves, retune, samePath);
+            var host = PlaythroughHost.ReplayTape(game, header, saves, retune, samePath, header.SearchesTaped ? SessionTape.Searches(tapePath) : null, recording);
             var playerOff = 0f;
             var camera = new CameraLog();
             if (log is not null)

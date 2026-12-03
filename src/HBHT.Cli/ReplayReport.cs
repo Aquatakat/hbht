@@ -12,7 +12,7 @@ internal static class ReplayReport
     public const string Usage = """
           hbht camera replay <recording> [--segment <n>] [--log] [--every <ticks>]
                              [--same-path] [--trek-camera <style>[,Name=value,...]]
-                             [--battle-camera [<style>,]Name=value,...] [--log-as <name>]
+                             [--battle-camera [<style>,]Name=value,...] [--log-as <name>] [--record <folder>]
                                                a recording made with the runtime's --record (a folder under
                                                out/recordings, or one segment's .tape.jsonl.gz) played again
                                                headless, each segment checked against its tape to the bit, a battle's
@@ -22,7 +22,11 @@ internal static class ReplayReport
                                                camera had, so he walks the recorded path under the camera as it is now,
                                                or with --trek-camera's style and numbers; --battle-camera plays the
                                                battles by other numbers, where --same-path holds only their rules and
-                                               schedule to the tape
+                                               schedule to the tape. --record writes a new recording of the replay
+                                               in a folder of its own under <folder>, as the runtime's --record would
+                                               (with --same-path it keeps the looks it steered by, so it replays plainly
+                                               along the same path); under PlannerThread=1 with HBHT_REPLAY_PACE set,
+                                               its plans land when the worker got to them, and it keeps each landing
         """;
 
     public static int Run(PluginSet plugins, string[] args)
@@ -35,6 +39,7 @@ internal static class ReplayReport
         var every = 1;
         var samePath = false;
         var logAs = "replay";
+        string? record = null;
         Func<HBHT.Core.SessionSettings, HBHT.Core.SessionSettings>? retune = null;
         for (var i = 1; i < args.Length; i++)
         {
@@ -53,6 +58,9 @@ internal static class ReplayReport
                     break;
                 case "--same-path":
                     samePath = true;
+                    break;
+                case "--record" when i + 1 < args.Length:
+                    record = args[++i];
                     break;
                 case "--log-as" when i + 1 < args.Length:
                     (log, logAs) = (true, args[++i]);
@@ -73,7 +81,10 @@ internal static class ReplayReport
             var name = Path.GetFileName(tape)[..^SessionTape.TapeSuffix.Length];
             var logPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(tape))!, name + $".{logAs}.jsonl");
             using var writer = log ? new StreamWriter(logPath, append: false, new UTF8Encoding(false)) : null;
-            var result = TapeReplay.Run(plugins, tape, writer, every, ReplayPace.Wrap(null), retune: retune, samePath: samePath);
+            using var recording = record is null ? null : SessionRecording.Start(record);
+            var result = TapeReplay.Run(plugins, tape, writer, every, ReplayPace.Wrap(null), retune: retune, samePath: samePath, recording: recording);
+            if (recording is not null)
+                Console.WriteLine($"  recorded: {recording.Folder}");
             Console.WriteLine(result);
             if (log)
                 Console.WriteLine($"  log: {logPath}");

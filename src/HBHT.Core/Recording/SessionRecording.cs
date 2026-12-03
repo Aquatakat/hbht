@@ -7,6 +7,8 @@ using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Saves;
 
+using HBHT.Core.Combat;
+
 namespace HBHT.Core.Recording;
 
 /// <summary>
@@ -81,7 +83,8 @@ public sealed class SessionRecording : IDisposable
     /// A new segment, the last closed: the runtime has made a session on <paramref name="start"/>'s game, which is saved beside the tape as
     /// it stood before the session was made (<paramref name="before"/>, taken before anything of the session drew on it).
     /// </summary>
-    public void BeginSegment(SaveGame before, GameStart start, SessionSettings playing, PluginSet plugins, string[] args, string? savesFolder)
+    public void BeginSegment(SaveGame before, GameStart start, SessionSettings playing, PluginSet plugins, string[] args, string? savesFolder,
+        bool steers = false)
     {
         Close();
         Segment++;
@@ -90,7 +93,9 @@ public sealed class SessionRecording : IDisposable
         _camera = new CameraLog();
         SaveFile.Write(SessionTape.File(Folder, Segment, SessionTape.StartSuffix), before);
         var header = new TapeHeader(TapeHeader.CurrentFormat, Segment, DateTimeOffset.Now, args, TapeStart.Of(start), playing,
-            [.. plugins.Plugins.Select(p => $"{p.Manifest.Id} {p.Manifest.Version}")], savesFolder);
+            [.. plugins.Plugins.Select(p => $"{p.Manifest.Id} {p.Manifest.Version}")], savesFolder,
+            SearchesTaped: (playing.CameraTuning ?? CameraTuning.Default).PlannerThread == 1, SteersTaped: steers);
+        _steers = steers;
         _tape = new GZipStream(File.Create(SessionTape.File(Folder, Segment, SessionTape.TapeSuffix)), CompressionLevel.Fastest);
         WriteLine(JsonSerializer.SerializeToUtf8Bytes(header, SessionTape.Compact));
         _tape.Flush();
@@ -128,6 +133,8 @@ public sealed class SessionRecording : IDisposable
     /// The tick just stepped, played by <paramref name="settings"/>: its reads, whether only time passed, the check, and what a
     /// battle's drawing came to in it (<see cref="TapeBattle"/>), and every <see cref="LogEvery"/> ticks a line of the camera log.
     /// </summary>
+    private bool _steers;
+
     public void Ticked(GameSession session, SessionSettings settings, bool frozen)
     {
         if (_tape is null)
@@ -136,7 +143,12 @@ public sealed class SessionRecording : IDisposable
         _settings = settings;
         _line.Clear();
         using (var w = new Utf8JsonWriter(_line))
-            SessionTape.WriteTick(w, _tick, changed, _reads, frozen, TapeCheck.Of(session), TapeBattle.Of(session));
+        {
+            // The plans the battle camera searched on the worker that landed in the tick, which a replay lands by.
+            session.Searches.Recording = true;
+            SessionTape.WriteTick(w, _tick, changed, _reads, frozen, TapeCheck.Of(session), TapeBattle.Of(session), session.Searches.Take(),
+                _steers ? session.Trek.SteerBy : null);
+        }
         WriteLine(_line.WrittenSpan);
         _camera.Observe(session, _reads.Count > 0 ? _reads[^1] : null);
         _reads.Clear();

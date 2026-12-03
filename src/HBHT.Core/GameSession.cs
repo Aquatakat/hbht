@@ -119,6 +119,9 @@ public enum SessionStep
 /// </remarks>
 public sealed class GameSession
 {
+    /// <summary>The plans the battle camera searched on the worker, for a tape: what's recorded, or what a replay lands by.</summary>
+    public SearchTape Searches { get; } = new();
+
     private readonly ITrekHost _host;
     private readonly ICombatHost? _combatHost;
     private readonly IPauseMenuHost _menuHost;
@@ -899,6 +902,7 @@ public sealed class GameSession
         var drawing = Drawing = BattleDrawing.Begin(zone, _combatHost, host => Combat.Battle.Begin(Game, setup, arena, zone.World, host));
         var battle = Battle = drawing.Battle;
         battle.Fx.Turns = _settings.SpellAuras;
+        battle.Searches = Searches;
         battle.Pace = _settings.Pace;
         battle.Movement = _settings.Movement;
         battle.Turns = _settings.CombatTurns;
