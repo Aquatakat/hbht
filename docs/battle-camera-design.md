@@ -40,7 +40,7 @@ In the user's words. Every camera change is judged against this list before any 
 8. A low shot is better than an aerial one. Wide aerial shots not pointing downwards are also nice.
 9. A move is made once, until it ends, and it arrives once: neither the turn nor the slide goes past where it's headed and comes back.
 10. My own committed action is neither control nor watching: the camera may hold or move, whichever serves the next shot. The view my turn left behind is only where the camera starts from, not a shot to keep: once my character is done, the picture is about what happens next.
-12. The attacker is seen making the attack, from the wind-up to the blow, not hidden behind its target or anyone else. It ranks under rule 7: the camera turns a long way to show the attacker, and doesn't cut for it.
+12. The attacker is seen making the attack, from the wind-up to the blow, not hidden behind its target or anyone else. It ranks under rule 7: the camera turns a long way to show the attacker, and cuts only if the cut does not visually match rule 7 - a centred player-controllable character at a low-medium angle.
 
 **Preferences.**
 
