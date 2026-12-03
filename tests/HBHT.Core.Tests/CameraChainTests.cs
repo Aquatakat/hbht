@@ -164,6 +164,52 @@ public sealed class CameraChainTests
         }
     }
 
+    /// <summary>
+    /// A plan searched apart (PlannerThread 1 and 2, section 10): its search stops at the path, on another thread or this, and finishing
+    /// on the tick it lands gives the chain a pumped plan gives; one cancelled, before or during its search, stops and is never finished.
+    /// </summary>
+    [Fact]
+    public void APlanSearchedApartFinishesAsAPumpedOneAndACancelledOneNever()
+    {
+        var moments = new[] { Blow(_a, At(2, 0), _b, At(0, 0), 100, 0), Blow(_c, At(6, 4), _d, At(6, 2), 260, 140), Blow(_b, At(0, 0), _a, At(2, 0), 420, 300) };
+        var present = Pose(At(1, 0), 30, 12, 8);
+        var pumped = CameraChain.Begin(moments, 0, present, CameraDice.For(1, 0), Field()).Finish(null);
+        Assert.NotNull(pumped);
+        foreach (var worker in new[] { false, true })
+        {
+            var apart = CameraChain.Begin(moments, 0, present, CameraDice.For(1, 0), Field(), apart: true);
+            if (worker)
+            {
+                var thread = new Thread(apart.Search) { IsBackground = true };
+                thread.Start();
+                Assert.True(thread.Join(TimeSpan.FromSeconds(60)), "the worker's search never returned");
+            }
+            else
+                apart.Search();
+            Assert.True(apart.SearchOver && apart.Searched && !apart.Done && apart.Fault is null, $"searched {apart.Searched}, done {apart.Done}, {apart.Fault}");
+            Assert.Null(apart.Result);
+            var found = apart.Finish(null);
+            Assert.NotNull(found);
+            Assert.Equal(pumped!.Cost, found!.Cost);
+            Assert.Equal(pumped.Takes.Select(x => (x.First, x.Last, x.Take.Move, x.Take.From)), found.Takes.Select(x => (x.First, x.Last, x.Take.Move, x.Take.From)));
+        }
+        // Cancelled before it begins, and while it runs on another thread: it stops between steps, unsearched, and is never finished.
+        var before = CameraChain.Begin(moments, 0, present, CameraDice.For(1, 0), Field(), apart: true);
+        before.Cancel();
+        before.Search();
+        Assert.True(before.SearchOver && before.Cancelled && !before.Searched && before.Work == 0);
+        Assert.Throws<InvalidOperationException>(() => before.Finish(null));
+        var during = CameraChain.Begin(moments, 0, present, CameraDice.For(1, 0), Field(), apart: true);
+        var running = new Thread(during.Search) { IsBackground = true };
+        running.Start();
+        while (during.Work == 0 && !during.SearchOver)
+            Thread.Yield();
+        during.Cancel();
+        Assert.True(running.Join(TimeSpan.FromSeconds(60)));
+        Assert.True(during.SearchOver && during.Cancelled && during.Result is null);
+        Assert.Throws<InvalidOperationException>(() => during.Finish(null));
+    }
+
     [Fact]
     public void TheTransitionPricesItsTurnAndTravel()
     {

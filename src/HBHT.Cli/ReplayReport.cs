@@ -73,7 +73,7 @@ internal static class ReplayReport
             var name = Path.GetFileName(tape)[..^SessionTape.TapeSuffix.Length];
             var logPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(tape))!, name + $".{logAs}.jsonl");
             using var writer = log ? new StreamWriter(logPath, append: false, new UTF8Encoding(false)) : null;
-            var result = TapeReplay.Run(plugins, tape, writer, every, retune: retune, samePath: samePath);
+            var result = TapeReplay.Run(plugins, tape, writer, every, ReplayPace.Wrap(null), retune: retune, samePath: samePath);
             Console.WriteLine(result);
             if (log)
                 Console.WriteLine($"  log: {logPath}");

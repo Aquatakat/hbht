@@ -106,7 +106,7 @@ internal static partial class PlanReport
         foreach (var tape in tapes)
         {
             var plan = new Planner(Path.GetFileName(tape)[..^SessionTape.TapeSuffix.Length], tuning, from, to, verify) { Score = score, Chain = chain, ThinCheck = thinCheck, ChainJson = json };
-            var result = TapeReplay.Run(plugins, tape, visit: plan.Visit, retune: retune, samePath: true);
+            var result = TapeReplay.Run(plugins, tape, visit: ReplayPace.Wrap(plan.Visit), retune: retune, samePath: true);
             plan.Done();
             Console.WriteLine(result);
             Console.WriteLine(plan.Summary());

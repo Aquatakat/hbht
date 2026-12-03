@@ -30,6 +30,9 @@ public sealed partial class StartEarlyTests
         public List<string> UnplannedNotes = [], EmptyNotes = [];
         public List<int> FirstLate = [];
         public int Capped, Hurried;
+
+        /// <summary>Plans searched apart that landed, and searches cancelled in flight (PlannerThread 1 and 2).</summary>
+        public int Landed, SearchesCancelled;
         public List<int> HurriedLate = [];
         public double Slowest;
         public int Plans, Replans, Repairs;
@@ -180,12 +183,23 @@ public sealed partial class StartEarlyTests
         // HBHT_PLANNER_PROBE=name:tick,tick… notes the pose, the plan's start and the coming results at those drawn ticks.
         var probe = (Environment.GetEnvironmentVariable("HBHT_PLANNER_PROBE") ?? "").Split(';').Where(p => p.StartsWith(name + ":", StringComparison.Ordinal))
             .SelectMany(p => p[(name.Length + 1)..].Split(',')).Select(int.Parse).ToHashSet();
+        var paced = (tuning ?? "").Contains("PlannerThread=1", StringComparison.Ordinal);
+        var frame = System.Diagnostics.Stopwatch.GetTimestamp();
         var run = play(player ?? Dwelling, r =>
         {
             r.Battle.CombatCamera.Tuning = (r.Battle.CombatCamera.Tuning with { Planner = 1 }).Parse(tuning ?? Environment.GetEnvironmentVariable("HBHT_PLANNER_TUNING") ?? "");
             var director = r.Drawing.Director;
             r.Watch!.Trace = (f, composer, d, cut) =>
             {
+                // A worker's search (PlannerThread 1) is given a frame's time, as it has in play, rather than the run's own pace, which
+                // steps hundreds of ticks while one search runs: a tick waits up to 1/60 s from the last while a search is in flight.
+                if (paced)
+                {
+                    var next = frame + System.Diagnostics.Stopwatch.Frequency / 60;
+                    while (director.Driver.Searching && System.Diagnostics.Stopwatch.GetTimestamp() < next)
+                        Thread.Yield();
+                    frame = System.Diagnostics.Stopwatch.GetTimestamp();
+                }
                 var cam = director.Camera;
                 if (cam.Motion is not { } motion || cam.Finder is not { } finder)
                     return;
@@ -557,6 +571,7 @@ public sealed partial class StartEarlyTests
         m.OverNote = string.Join(" ", dr.PlanningTicks.Where(x => x.Work > m.Budget * 1.1).Select(x => $"{x.Tick}:{x.Work}"));
         (m.FirstLate, m.Capped) = (dr.FirstLate, dr.Capped);
         (m.Hurried, m.HurriedLate) = (dr.Hurried, dr.HurriedLate);
+        (m.Landed, m.SearchesCancelled) = (dr.Landings.Count, dr.SearchesCancelled);
         m.Notes.Add($"slowest driver tick {dr.Slowest.Tick}: {dr.Slowest.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms");
         m.Notes.Add("planning ticks slowest: " + string.Join(", ", dr.PlanningTicks.OrderByDescending(x => x.Ms).Take(8).Select(x => $"{x.Tick} {x.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms {x.Work} work"))
             + $"; {dr.PlanningTicks.Count} ticks, work over 6000 {dr.PlanningTicks.Count(x => x.Work > 6000)}");
@@ -610,6 +625,56 @@ public sealed partial class StartEarlyTests
     }
 
     /// <summary>
+    /// The driven camera's guarantees over one scripted fight, whatever thread plans (section 10): every result seen as it strikes, never at
+    /// rest for a second while watching, the watch's caps, the eye above ground, every strike planned for, the bridges and arrivals in
+    /// the limits; with <paramref name="pinned"/>, the budget's bounds too, which hold only for plans pumped a budget a tick.
+    /// </summary>
+    private static void Guarantees(string name, PlannerMeasure m, Action<bool, string> Check, bool pinned)
+    {
+        var t = m.Tuning;
+        Check(m.Struck == m.Seen + m.Unseen.Values.Sum(), $"{name}: the bins don't add up: {m}");
+        Check(m.Unseen.Count == 0, $"{name}: unseen {string.Join(", ", m.Unseen)}; {string.Join("; ", m.Notes.Where(n => n.StartsWith("struck", StringComparison.Ordinal)))}");
+        Check(m.RestLongest < 60, $"{name}: at rest {m.RestLongest} ticks while watching");
+        Check(m.YawRate <= t.StopTurnSpeed * 1.01f, $"{name}: yaw rate {m.YawRate}°/s (rode {m.Rode}, {m.LeadNote})");
+        Check(m.PitchRate <= t.ControlPitchRate * 1.01f, $"{name}: pitch rate {m.PitchRate}°/s");
+        Check(m.YawAccel <= t.StopTurnAcceleration * PlannerLimitSlack, $"{name}: yaw acceleration {m.YawAccel}°/s² at {m.YawAccelAt}");
+        Check(m.PitchAccel <= t.StopTurnAcceleration * PlannerLimitSlack, $"{name}: pitch acceleration {m.PitchAccel}°/s²");
+        Check(m.AimAccel <= MathF.Max(t.TravelAcceleration, t.Caps.Aim) * PlannerLimitSlack, // 2%: the mover's stepping, 20.1 to 20.2 against 20 since slice 5
+ $"{name}: aim acceleration {m.AimAccel} u/s²");
+        Check(m.BelowGround == 0, $"{name}: below ground {m.BelowGround}");
+        // The budget's bounds hold only where plans are pumped a budget a tick (PlannerThread 0).
+        if (pinned)
+        {
+            // Section 10: no tick spends more than PlannerHurryMost planning, a hurried plan's tick among them.
+            Check(m.MostWork.Planned <= t.PlannerHurryMost, $"{name}: most work a tick {m.MostWork.Planned}, past {t.PlannerHurryMost}");
+            // A plan hands back inside a step, finishing among them, so a tick nothing is hurried in passes the budget by one step at
+            // most, and a step is never more than PlannerStepMost (section 10).
+            Check(m.MostStep <= PlannerStepMost, $"{name}: a step of {m.MostStep} work, past {PlannerStepMost}");
+            Check(m.MostOrdinary <= t.PlannerBudget + m.MostStep, $"{name}: {m.MostOrdinary} work in a tick nothing was hurried in, past the budget {t.PlannerBudget} and a step {m.MostStep}");
+        }
+        // Every strike while watching has a take planned for it as it strikes, and no plan is put in place without one (section 10).
+        Check(m.UnplannedNotes.Count == 0, $"{name}: strikes no take was for: {string.Join("; ", m.UnplannedNotes)}");
+        Check(m.EmptyNotes.Count == 0, $"{name}: plans put in place empty: {string.Join("; ", m.EmptyNotes)}");
+        // Section 4: the driver has the picture only while nobody has the stick, and the battle's last blow is watched under it.
+        Check(m.StickDriven == 0, $"{name}: driven {m.StickDriven} ticks of the player's turn, {m.StickNote}");
+        Check(m.LastStrike.Driven && m.LastStrike.Seen, $"{name}: the last strike at {m.LastStrike.Tick}, driven {m.LastStrike.Driven}, seen {m.LastStrike.Seen}");
+        Check(m.Predictions > 0 && m.PredictionsMissed == 0, $"{name}: of {m.Predictions} ticks drawn on a plan, {m.PredictionsMissed} off the plan's pose (most {m.PredictionOff})");
+        // Every change of path under the camera is bridged within the limits, moving each axis one way unless its new plan goes the
+        // other, and no strike is seen from a bridge worse than its plan has it (section 10).
+        Check(m.BridgeUnfit.Count == 0, $"{name}: bridges not fitting the limits: {string.Join(", ", m.BridgeUnfit)}");
+        Check(m.BridgeReversals.Count == 0, $"{name}: bridges turning back: {string.Join("; ", m.BridgeReversals)}");
+        Check(m.BridgeStrikesWorse.Count == 0, $"{name}: strikes seen worse from a bridge: {string.Join("; ", m.BridgeStrikesWorse)}");
+        // Rule 9: a move arrives once, neither the turn nor the slide past where it's headed.
+        Check(!m.Past.Values.Any(p => p.Yaw > 1 || p.Aim > 0.25f), $"{name}: {m.Arrivals()}: {string.Join("; ", m.Past.Where(p => p.Value.Yaw > 1 || p.Value.Aim > 0.25f).Select(p => $"arriving {p.Value.Arrive}: {p.Value.Yaw:F2}°, {p.Value.Aim:F2} of {p.Value.Slide:F1}"))}");
+        // Rule 19: arriving is in substance by the tick due (what's left no more than FloatShare of the change), and what a soft
+        // landing leaves at a strike is too little to tell. Slack for the mover's stepping, as the limits'.
+        Check(m.LeftAtDue.Share <= t.FloatShare * PlannerLimitSlack, $"{name}: {m.Arrivals()}");
+        Check(m.LeftAtStrike.Yaw <= t.FloatStrikeTurn * PlannerLimitSlack && m.LeftAtStrike.Aim <= t.FloatStrikeAim * PlannerLimitSlack, $"{name}: {m.Arrivals()}");
+        var bad = m.CutNotes.Where(n => !n.Contains("the chain's own cut into take 1", StringComparison.Ordinal) && !n.Contains(": cut for ", StringComparison.Ordinal)).ToList();
+        Check(bad.Count == 0, $"{name}: cuts not the chain's opening or a repair's: {string.Join("; ", bad)}");
+    }
+
+    /// <summary>
     /// What the driven camera guarantees over the five scripted fights (section 13), at what it does now: every result seen, binned by why
     /// where not; never a second at rest; the turn, the pitch and the travel within the mover's caps between cuts; the eye above the
     /// ground; its cuts while watching counted, each the chain's opening cut or a repair's; the ticks whose work passed the budget counted
@@ -659,43 +724,7 @@ public sealed partial class StartEarlyTests
         foreach (var name in PlannerFightNames)
         {
             var m = PlannerFight(name);
-            var t = m.Tuning;
-            Check(m.Struck == m.Seen + m.Unseen.Values.Sum(), $"{name}: the bins don't add up: {m}");
-            Check(m.Unseen.Count == 0, $"{name}: unseen {string.Join(", ", m.Unseen)}; {string.Join("; ", m.Notes.Where(n => n.StartsWith("struck", StringComparison.Ordinal)))}");
-            Check(m.RestLongest < 60, $"{name}: at rest {m.RestLongest} ticks while watching");
-            Check(m.YawRate <= t.StopTurnSpeed * 1.01f, $"{name}: yaw rate {m.YawRate}°/s (rode {m.Rode}, {m.LeadNote})");
-            Check(m.PitchRate <= t.ControlPitchRate * 1.01f, $"{name}: pitch rate {m.PitchRate}°/s");
-            Check(m.YawAccel <= t.StopTurnAcceleration * PlannerLimitSlack, $"{name}: yaw acceleration {m.YawAccel}°/s² at {m.YawAccelAt}");
-            Check(m.PitchAccel <= t.StopTurnAcceleration * PlannerLimitSlack, $"{name}: pitch acceleration {m.PitchAccel}°/s²");
-            Check(m.AimAccel <= MathF.Max(t.TravelAcceleration, t.Caps.Aim) * PlannerLimitSlack, // 2%: the mover's stepping, 20.1 to 20.2 against 20 since slice 5
- $"{name}: aim acceleration {m.AimAccel} u/s²");
-            Check(m.BelowGround == 0, $"{name}: below ground {m.BelowGround}");
-            // Section 10: no tick spends more than PlannerHurryMost planning, a hurried plan's tick among them.
-            Check(m.MostWork.Planned <= t.PlannerHurryMost, $"{name}: most work a tick {m.MostWork.Planned}, past {t.PlannerHurryMost}");
-            // A plan hands back inside a step, finishing among them, so a tick nothing is hurried in passes the budget by one step at
-            // most, and a step is never more than PlannerStepMost (section 10).
-            Check(m.MostStep <= PlannerStepMost, $"{name}: a step of {m.MostStep} work, past {PlannerStepMost}");
-            Check(m.MostOrdinary <= t.PlannerBudget + m.MostStep, $"{name}: {m.MostOrdinary} work in a tick nothing was hurried in, past the budget {t.PlannerBudget} and a step {m.MostStep}");
-            // Every strike while watching has a take planned for it as it strikes, and no plan is put in place without one (section 10).
-            Check(m.UnplannedNotes.Count == 0, $"{name}: strikes no take was for: {string.Join("; ", m.UnplannedNotes)}");
-            Check(m.EmptyNotes.Count == 0, $"{name}: plans put in place empty: {string.Join("; ", m.EmptyNotes)}");
-            // Section 4: the driver has the picture only while nobody has the stick, and the battle's last blow is watched under it.
-            Check(m.StickDriven == 0, $"{name}: driven {m.StickDriven} ticks of the player's turn, {m.StickNote}");
-            Check(m.LastStrike.Driven && m.LastStrike.Seen, $"{name}: the last strike at {m.LastStrike.Tick}, driven {m.LastStrike.Driven}, seen {m.LastStrike.Seen}");
-            Check(m.Predictions > 0 && m.PredictionsMissed == 0, $"{name}: of {m.Predictions} ticks drawn on a plan, {m.PredictionsMissed} off the plan's pose (most {m.PredictionOff})");
-            // Every change of path under the camera is bridged within the limits, moving each axis one way unless its new plan goes the
-            // other, and no strike is seen from a bridge worse than its plan has it (section 10).
-            Check(m.BridgeUnfit.Count == 0, $"{name}: bridges not fitting the limits: {string.Join(", ", m.BridgeUnfit)}");
-            Check(m.BridgeReversals.Count == 0, $"{name}: bridges turning back: {string.Join("; ", m.BridgeReversals)}");
-            Check(m.BridgeStrikesWorse.Count == 0, $"{name}: strikes seen worse from a bridge: {string.Join("; ", m.BridgeStrikesWorse)}");
-            // Rule 9: a move arrives once, neither the turn nor the slide past where it's headed.
-            Check(!m.Past.Values.Any(p => p.Yaw > 1 || p.Aim > 0.25f), $"{name}: {m.Arrivals()}: {string.Join("; ", m.Past.Where(p => p.Value.Yaw > 1 || p.Value.Aim > 0.25f).Select(p => $"arriving {p.Value.Arrive}: {p.Value.Yaw:F2}°, {p.Value.Aim:F2} of {p.Value.Slide:F1}"))}");
-            // Rule 19: arriving is in substance by the tick due (what's left no more than FloatShare of the change), and what a soft
-            // landing leaves at a strike is too little to tell. Slack for the mover's stepping, as the limits'.
-            Check(m.LeftAtDue.Share <= t.FloatShare * PlannerLimitSlack, $"{name}: {m.Arrivals()}");
-            Check(m.LeftAtStrike.Yaw <= t.FloatStrikeTurn * PlannerLimitSlack && m.LeftAtStrike.Aim <= t.FloatStrikeAim * PlannerLimitSlack, $"{name}: {m.Arrivals()}");
-            var bad = m.CutNotes.Where(n => !n.Contains("the chain's own cut into take 1", StringComparison.Ordinal) && !n.Contains(": cut for ", StringComparison.Ordinal)).ToList();
-            Check(bad.Count == 0, $"{name}: cuts not the chain's opening or a repair's: {string.Join("; ", bad)}");
+            Guarantees(name, m, Check, pinned: true);
             if (expected.TryGetValue(name, out var e))
             {
                 Check(e.Cuts == m.CutsWatching && m.CutNotes.Count == m.CutsWatching, $"{name}: cuts while watching {m.CutsWatching} ({m.CutNotes.Count} noted), expected {e.Cuts} ({m.LeadNote}): {string.Join("; ", m.CutNotes)}");
@@ -752,14 +781,95 @@ public sealed partial class StartEarlyTests
             var driven = PlannerFight("wolves").Digest;
             Assert.Equal(plain.Count, driven.Count);
             for (var i = 0; i < plain.Count; i++)
-                Assert.True(Rules(plain[i]) == Rules(driven[i]), $"tick {i} apart: {Rules(plain[i])} / {Rules(driven[i])}");
+                Assert.True(RulesAlone(plain[i]) == RulesAlone(driven[i]), $"tick {i} apart: {RulesAlone(plain[i])} / {RulesAlone(driven[i])}");
         }
+    }
 
-        static string Rules(string digest)
+    /// <summary>A tick's digest with the bodies' numbers masked: the rules alone.</summary>
+    private static string RulesAlone(string digest)
+    {
+        var d = digest[..digest.IndexOf(" | emitters", StringComparison.Ordinal)];
+        var (from, to) = (d.IndexOf("| bodies", StringComparison.Ordinal), d.IndexOf("| visuals", StringComparison.Ordinal));
+        return d[..from] + System.Text.RegularExpressions.Regex.Replace(d[from..to], @"-?\d+\.\d+(E-?\d+)?", "#") + d[to..];
+    }
+
+    /// <summary>
+    /// The same guarantees with every plan searched apart and at once (PlannerThread 2, section 10's planning on another thread, at the
+    /// limit of an infinitely fast worker): every result seen as it strikes, never at rest for a second while watching, the caps, the eye
+    /// above ground, and the same battle whatever the camera. The pinned counts and the budget's bounds are the pumped planner's.
+    /// </summary>
+    [Fact]
+    public void APlanSearchedApartKeepsTheGuaranteesInTheScriptedFights()
+    {
+        var misses = new List<string>();
+        void Check(bool ok, string why) { if (!ok) misses.Add(why); }
+        foreach (var name in PlannerFightNames)
         {
-            var d = digest[..digest.IndexOf(" | emitters", StringComparison.Ordinal)];
-            var (from, to) = (d.IndexOf("| bodies", StringComparison.Ordinal), d.IndexOf("| visuals", StringComparison.Ordinal));
-            return d[..from] + System.Text.RegularExpressions.Regex.Replace(d[from..to], @"-?\d+\.\d+(E-?\d+)?", "#") + d[to..];
+            var m = MeasurePlanner(name, "PlannerThread=2");
+            Check(m.Tuning.PlannerThread == 2 && m.Landed > 0, $"{name}: no plan searched apart landed");
+            // At once, a search is never in flight to be cancelled, nor late to be hurried.
+            Check(m.SearchesCancelled == 0 && m.Hurried == 0, $"{name}: cancelled {m.SearchesCancelled}, hurried {m.Hurried}");
+            Guarantees(name, m, Check, pinned: false);
+            if (name == "wolves")
+            {
+                var (play, player) = ChurnPlay(name);
+                var plain = play(player ?? Dwelling, _ => { }).Recorded;
+                Check(plain.Count == m.Digest.Count && plain.Zip(m.Digest).All(x => RulesAlone(x.First) == RulesAlone(x.Second)), $"{name}: the battle differs from the present camera's");
+            }
         }
+        Assert.True(misses.Count == 0, string.Join("\n", misses));
+    }
+
+    /// <summary>
+    /// Where the bodies are drawn, frozen for a plan searched apart (<see cref="BattleComposer.Frozen"/>), is what the composer forecasts
+    /// on the tick it's frozen, for every tick to come and long past the forecast's end, and nothing for a tick gone by.
+    /// </summary>
+    [Fact]
+    public void PlacesFrozenAreTheComposersForecastOnTheTickFrozen()
+    {
+        var (play, player) = ChurnPlay("wolves");
+        var (asked, frozen, misses) = (0, 0, new List<string>());
+        play(player ?? Dwelling, r =>
+        {
+            var bodies = r.Battle.Combatants;
+            r.Watch!.Trace = (f, composer, d, cut) =>
+            {
+                if (d % 37 != 0)
+                    return;
+                var now = composer.Timeline().Now;
+                var place = composer.Frozen([.. bodies]);
+                frozen++;
+                foreach (var b in bodies)
+                {
+                    for (var k = now - 3; k < now + 900; k++)
+                    {
+                        asked++;
+                        var (want, got) = (k < now ? null : composer.BodyAt(b, k), place(b, k));
+                        if (want != got && misses.Count < 10)
+                            misses.Add($"{b} at {k} frozen on {now}: {got}, forecast {want}");
+                    }
+                }
+            };
+        });
+        Assert.True(frozen > 20 && asked > 100_000, $"frozen {frozen} times, {asked} asked");
+        Assert.True(misses.Count == 0, string.Join("\n", misses));
+    }
+
+    /// <summary>
+    /// A scripted fight with every plan searched on a worker thread (PlannerThread 1), which lands a plan on whichever tick the search is
+    /// found done, so nothing is pinned to a tick: it runs through with the guarantees kept and the battle the same.
+    /// </summary>
+    [Fact]
+    public void APlanSearchedOnAWorkerKeepsTheGuarantees()
+    {
+        var misses = new List<string>();
+        void Check(bool ok, string why) { if (!ok) misses.Add(why); }
+        var m = MeasurePlanner("bandits", "PlannerThread=1");
+        Check(m.Tuning.PlannerThread == 1 && m.Landed > 0, "no plan searched on the worker landed");
+        Guarantees("bandits", m, Check, pinned: false);
+        var (play, player) = ChurnPlay("bandits");
+        var plain = play(player ?? Dwelling, _ => { }).Recorded;
+        Check(plain.Count == m.Digest.Count && plain.Zip(m.Digest).All(x => RulesAlone(x.First) == RulesAlone(x.Second)), "the battle differs from the present camera's");
+        Assert.True(misses.Count == 0, string.Join("\n", misses));
     }
 }
