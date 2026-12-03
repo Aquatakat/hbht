@@ -1421,6 +1421,30 @@ public sealed record CameraTuning
     /// </summary>
     public int PlannerThread { get; init; }
 
+    /// <summary>
+    /// The rail (docs/battle-camera-design.md, section 10): where the search is apart (<see cref="PlannerThread"/> 1 or 2), every plan, a
+    /// sequence's first and a replan behind kept takes alike, covers what the timeline holds up to <see cref="PlannerHorizon"/>, in place of
+    /// <see cref="PlannerFirstHorizon"/> and the budget's sizing of <see cref="PlannerReplanHorizon"/>. 0 gives those back. Under
+    /// <see cref="PlannerThread"/> 0 it means nothing.
+    /// </summary>
+    public int PlannerRail { get; init; } = 1;
+
+    /// <summary>
+    /// The most work a plan on the rail may spend (<see cref="PlannerRail"/>), in place of <see cref="PlannerMostWork"/>, which was sized for
+    /// a main thread metered a budget a tick and capped 22 of the rail's 326 plans over the ten tapes, two of them leaving attackers
+    /// hidden that the uncapped plan shows. The most an uncapped plan of the rail spends there is 1.86 million; on the worker the clock is
+    /// the real limit, a plan not done when it's due being hurried as ever.
+    /// </summary>
+    public int PlannerRailMostWork { get; init; } = 2_400_000;
+
+    /// <summary>
+    /// On the rail (<see cref="PlannerRail"/>), <see cref="PlannerLeftoverAim"/>'s place: a replan or an extension whose first take is still
+    /// the view the turn left plans everything the timeline holds from the mover rather than keep it (rule 10). A first plan on the rail
+    /// covers the whole, but one begun before the timeline was complete is replanned behind the take it's travelling to, which is often
+    /// that view, so it isn't moot: over the ten tapes under PlannerThread 2 it leaves 4 attackers hidden where 7 are without it.
+    /// </summary>
+    public float PlannerRailLeftoverAim { get; init; } = 0.5f;
+
     /// <summary>The driver's orbit where the timeline holds nothing to show, degrees a second, so the camera is never at rest (rule 4).</summary>
     public float PlannerIdleTurn { get; init; } = 3;
 

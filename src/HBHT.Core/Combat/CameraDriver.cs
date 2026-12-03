@@ -827,7 +827,7 @@ public sealed class CameraDriver
         string? dropped = null;
         // The view the player's turn left isn't a take to keep (rule 10): where the plan's first take is still it, its aim where the
         // sequence began and its yaw near, rule 9's keep doesn't hold it, and everything the timeline holds is planned from the mover.
-        var leftover = k > 0 && t.PlannerLeftoverAim > 0 && Leftover(Plan!.Takes[0].Take, t);
+        var leftover = k > 0 && LeftoverAim(t) > 0 && Leftover(Plan!.Takes[0].Take, t);
         if (leftover)
         {
             (k, dropped) = (0, "the first take is the view the turn left (rule 10)");
@@ -856,7 +856,12 @@ public sealed class CameraDriver
         // more only as their expected work fits the budget over the ticks till then, the rest extended behind it as it's ridden.
         var first = k == 0;
         var horizon = first && !leftover && t.PlannerFirstHorizon > 0 ? t.PlannerFirstHorizon : t.PlannerHorizon;
-        if (!first && t.PlannerReplanHorizon > 0 && t.PlannerBudget > 0)
+        // The rail (PlannerRail, where the search is apart): every plan, a sequence's first and a replan behind kept takes alike, covers
+        // what the timeline holds up to PlannerHorizon, so the take before a strike is chosen knowing the strike; the budget's sizing
+        // below is the pumped planner's.
+        if (Rail(t))
+            horizon = t.PlannerHorizon;
+        else if (!first && t.PlannerReplanHorizon > 0 && t.PlannerBudget > 0)
         {
             var fits = (long)Math.Max(0, Due(Plan!, k) - now) * t.PlannerBudget / Math.Max(1, MomentWork(t));
             var most = t.PlannerHorizon > 0 ? t.PlannerHorizon : int.MaxValue;
@@ -866,8 +871,11 @@ public sealed class CameraDriver
         if (through is { } beat && horizon > 0)
             horizon = Math.Max(horizon, rest.ToList().FindIndex(m => m.Strikes.Any(s => s.Beat == beat)) + 1);
         var beyond = horizon > 0 && rest.Count > horizon;
+        var held = rest.Count;
         if (beyond)
             rest = [.. rest.Take(horizon)];
+        if (first && Plan is null)
+            FirstCovers.Add((now, rest.Count, held));
         // A replan with nothing new to plan isn't one: the same moments after the same kept takes, or none after them all.
         var signature = Signature(rest, k);
         // Either way what lies past the horizon is as the timeline holds it now: a version risen with the same moments in the horizon
@@ -916,6 +924,17 @@ public sealed class CameraDriver
         return Advance(motion, field, t, now, left);
     }
 
+    /// <summary>Each plan from the mover begun before the sequence had one: the drawn tick, the moments it covers and the moments the
+    /// timeline held then, for the tests and measuring.</summary>
+    public List<(int Tick, int Covers, int Held)> FirstCovers { get; } = [];
+
+    /// <summary>Whether plans are made on the rail: searched apart (<see cref="CameraTuning.PlannerThread"/> 1 or 2) with
+    /// <see cref="CameraTuning.PlannerRail"/> on.</summary>
+    private static bool Rail(CameraTuning t) => t.PlannerThread != 0 && t.PlannerRail != 0;
+
+    // The view the turn left, not kept as a take (rule 10): on the rail, PlannerRailLeftoverAim; else PlannerLeftoverAim (off).
+    private static float LeftoverAim(CameraTuning t) => Rail(t) ? t.PlannerRailLeftoverAim : t.PlannerLeftoverAim;
+
     /// <summary>Replans and extensions whose first take was the view the turn left, planned from the mover instead (rule 10).</summary>
     public int LeftoverDropped { get; private set; }
 
@@ -924,7 +943,7 @@ public sealed class CameraDriver
     private Shot? _leftover;
 
     private bool Leftover(CameraTake take, CameraTuning t) => _leftover is { } v
-        && Vector3.Distance(take.From.Aim, v.Aim) <= t.PlannerLeftoverAim && Vector3.Distance(take.To.Aim, v.Aim) <= t.PlannerLeftoverAim
+        && Vector3.Distance(take.From.Aim, v.Aim) <= LeftoverAim(t) && Vector3.Distance(take.To.Aim, v.Aim) <= LeftoverAim(t)
         && MathF.Abs(Shot.Wrap(take.From.Yaw - v.Yaw)) <= t.PlannerLeftoverYaw * Deg;
 
     private static string Signature(IReadOnlyList<CameraMoment> rest, int k) => string.Create(CultureInfo.InvariantCulture,
@@ -1083,7 +1102,7 @@ public sealed class CameraDriver
                 throw new InvalidDataException($"The tape's plan searched on the worker {number} was begun on drawn tick {found.Began}, where the replay begins it on {now}: the replay has parted from the tape.");
             taped = found;
         }
-        var planning = CameraChain.Begin(rest, now, present, dice, own, t.PlannerMostWork, apart: true, capAt: taped?.CapAt);
+        var planning = CameraChain.Begin(rest, now, present, dice, own, Rail(t) ? t.PlannerRailMostWork : t.PlannerMostWork, apart: true, capAt: taped?.CapAt);
         FreezeMs.Add(CameraProfile.Ms(CameraProfile.Now - t0));
         _pending = new Pending(planning, k > 0 ? Plan : null, k, rest, why, dropped, now, 0, CameraProfile.Now, signature)
         {
