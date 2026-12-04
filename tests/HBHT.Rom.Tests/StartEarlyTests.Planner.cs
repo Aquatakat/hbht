@@ -33,6 +33,9 @@ public sealed partial class StartEarlyTests
 
         /// <summary>Plans searched apart that landed, and searches cancelled in flight (PlannerThread 1 and 2).</summary>
         public int Landed, SearchesCancelled;
+
+        /// <summary>Each sequence's first plan: the drawn tick, the moments it covers and the moments the timeline held.</summary>
+        public List<(int Tick, int Covers, int Held)> FirstCovers = [];
         public List<int> HurriedLate = [];
         public double Slowest;
         public int Plans, Replans, Repairs;
@@ -571,7 +574,7 @@ public sealed partial class StartEarlyTests
         m.OverNote = string.Join(" ", dr.PlanningTicks.Where(x => x.Work > m.Budget * 1.1).Select(x => $"{x.Tick}:{x.Work}"));
         (m.FirstLate, m.Capped) = (dr.FirstLate, dr.Capped);
         (m.Hurried, m.HurriedLate) = (dr.Hurried, dr.HurriedLate);
-        (m.Landed, m.SearchesCancelled) = (dr.Landings.Count, dr.SearchesCancelled);
+        (m.Landed, m.SearchesCancelled, m.FirstCovers) = (dr.Landings.Count, dr.SearchesCancelled, dr.FirstCovers);
         m.Notes.Add($"slowest driver tick {dr.Slowest.Tick}: {dr.Slowest.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms");
         m.Notes.Add("planning ticks slowest: " + string.Join(", ", dr.PlanningTicks.OrderByDescending(x => x.Ms).Take(8).Select(x => $"{x.Tick} {x.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms {x.Work} work"))
             + $"; {dr.PlanningTicks.Count} ticks, work over 6000 {dr.PlanningTicks.Count(x => x.Work > 6000)}");
@@ -803,6 +806,7 @@ public sealed partial class StartEarlyTests
     {
         var misses = new List<string>();
         void Check(bool ok, string why) { if (!ok) misses.Add(why); }
+        var covered = 0;
         foreach (var name in PlannerFightNames)
         {
             var m = MeasurePlanner(name, "PlannerThread=2");
@@ -810,6 +814,11 @@ public sealed partial class StartEarlyTests
             // At once, a search is never in flight to be cancelled, nor late to be hurried.
             Check(m.SearchesCancelled == 0 && m.Hurried == 0, $"{name}: cancelled {m.SearchesCancelled}, hurried {m.Hurried}");
             Guarantees(name, m, Check, pinned: false);
+            // The rail (PlannerRail, on by default where the search is apart): a sequence's first plan covers what the timeline holds, up
+            // to PlannerHorizon, never one moment alone where it holds more.
+            var short_ = m.FirstCovers.Where(c => c.Covers != Math.Min(c.Held, m.Tuning.PlannerHorizon)).ToList();
+            Check(short_.Count == 0, $"{name}: first plans not covering what the timeline holds: {string.Join(", ", short_)}");
+            covered = Math.Max(covered, m.FirstCovers.Select(c => c.Covers).DefaultIfEmpty().Max());
             if (name == "wolves")
             {
                 var (play, player) = ChurnPlay(name);
@@ -817,6 +826,7 @@ public sealed partial class StartEarlyTests
                 Check(plain.Count == m.Digest.Count && plain.Zip(m.Digest).All(x => RulesAlone(x.First) == RulesAlone(x.Second)), $"{name}: the battle differs from the present camera's");
             }
         }
+        Check(covered > 1, $"no first plan covered more than one moment (most {covered})");
         Assert.True(misses.Count == 0, string.Join("\n", misses));
     }
 
