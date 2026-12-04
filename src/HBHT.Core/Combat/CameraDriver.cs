@@ -776,6 +776,9 @@ public sealed class CameraDriver
         /// <summary>Replaying a tape's landings: the times it's found not yet done before it lands, as played (never, for one with none).</summary>
         public int? TapedPolls { get; init; }
 
+        /// <summary>Planned again after a plan that landed late didn't join the camera: it stands.</summary>
+        public bool Again { get; init; }
+
         /// <summary>The times it has been found not yet done.</summary>
         public int Polls { get; set; }
     }
@@ -860,7 +863,9 @@ public sealed class CameraDriver
         // what the timeline holds up to PlannerHorizon, so the take before a strike is chosen knowing the strike; the budget's sizing
         // below is the pumped planner's.
         if (Rail(t))
-            horizon = t.PlannerHorizon;
+            // Planned again after a late plan didn't join the camera: one moment, so it lands in a tick or two from where the camera is,
+            // the rest extended behind it.
+            horizon = _again ? 1 : t.PlannerHorizon;
         else if (!first && t.PlannerReplanHorizon > 0 && t.PlannerBudget > 0)
         {
             var fits = (long)Math.Max(0, Due(Plan!, k) - now) * t.PlannerBudget / Math.Max(1, MomentWork(t));
@@ -1016,6 +1021,18 @@ public sealed class CameraDriver
                 return spent;
             found = null;
         }
+        // A plan from the mover searched apart that lands after the tick it was begun (the worker took a while) was priced from where the
+        // camera was then: put in place only where it joins the camera where it is now and as it's moving, its way from where the camera
+        // comes to rest fitting and no cut in its first transitions; else it's planned again from the mover on this tick, once, and that
+        // one stands (rules 7 and 9: a late plan doesn't jump the picture, tape 181708's 1450 and 1488 under PlannerThread 1).
+        if (!MendOff && p.Kept == 0 && p.Planning is { Apart: true } && now > p.Began && !p.Again && found is { Takes.Count: > 0 } landedLate
+            && Unjoined(landedLate, motion, now, t) is { } unjoined && _composer is { } again)
+        {
+            Note(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, landed {now - p.Began} ticks on and doesn't join the camera ({unjoined}): planned again from the mover"));
+            LateAgain++;
+            _again = true;
+            return spent + Make(again.Timeline(), again, motion, field, t, keep: false, "planned again from the mover, the plan landed late", Math.Max(0, left - spent));
+        }
         _beyond = p.Beyond;
         _signature = p.Signature;
         if (p.Kept > 0)
@@ -1098,9 +1115,16 @@ public sealed class CameraDriver
         TapedSearch? taped = null;
         if (log?.Replay is { } replay && replay.TryGetValue(number, out var found))
         {
-            if (found.Began != now)
-                throw new InvalidDataException($"The tape's plan searched on the worker {number} was begun on drawn tick {found.Began}, where the replay begins it on {now}: the replay has parted from the tape.");
-            taped = found;
+            if (found.Began >= 0 && found.Began != now)
+            {
+                // The replay's camera has parted from the tape's (a camera changed since, replayed along the tape's path): its plans from
+                // here are searched and landed at once, and it says where.
+                log.Parted = $"the tape's plan searched on the worker {number} was begun on drawn tick {found.Began}, where the replay begins it on {now}: its plans from there are landed at once";
+                Note($"{now}: {log.Parted}");
+                (log.Replay, log.AtOnce) = (null, true);
+            }
+            else
+                taped = found;
         }
         var planning = CameraChain.Begin(rest, now, present, dice, own, Rail(t) ? t.PlannerRailMostWork : t.PlannerMostWork, apart: true, capAt: taped?.CapAt);
         FreezeMs.Add(CameraProfile.Ms(CameraProfile.Now - t0));
@@ -1110,8 +1134,10 @@ public sealed class CameraDriver
             Due = k > 0 ? Due(Plan!, k) : null,
             Own = own,
             Number = number,
+            Again = _again,
             TapedPolls = log?.Replay is null ? null : taped?.Polls ?? int.MaxValue,
         };
+        _again = false;
         if (log?.Replay is not null)
         {
             if (taped is not null)
@@ -1188,6 +1214,32 @@ public sealed class CameraDriver
 
     /// <summary>Whether a search apart is in flight on a worker, for a headless run to pace its ticks by (measuring and tests only).</summary>
     public bool Searching => _pending is { TapedPolls: null, Planning: { Apart: true, SearchOver: false } };
+
+    /// <summary>
+    /// Why a plan from the mover that landed late doesn't join the camera, or null where it does: from where the camera comes to rest
+    /// now, its first transition's way doesn't fit the time it was given, or one of its first two transitions is a cut.
+    /// </summary>
+    private string? Unjoined(CameraChainPlan late, CappedMotion motion, int now, CameraTuning t)
+    {
+        var moved = late with { Start = StartOf(motion, now, t).Pose };
+        if (moved.Transitions.Count > 0 && !moved.Transitions[0].Cut && !moved.Path(0).Fits)
+            return "its way from where the camera comes to rest doesn't fit";
+        for (var i = 0; i < Math.Min(2, moved.Transitions.Count); i++)
+        {
+            if (moved.Transitions[i].Cut)
+                return $"its transition {i + 1} is a cut";
+        }
+        return null;
+    }
+
+    /// <summary>Plans from the mover that landed late and didn't join the camera, so were planned again (<see cref="Unjoined"/>).</summary>
+    public int LateAgain { get; private set; }
+
+    /// <summary>For measuring (env <c>HBHT_LATE_MEND_OFF</c>): a late plan put in place as before, joined to the camera or not.</summary>
+    private static readonly bool MendOff = Environment.GetEnvironmentVariable("HBHT_LATE_MEND_OFF") is not null;
+
+    // The next plan begun is one planned again after a late one didn't join: it stands, whatever it lands on.
+    private bool _again;
 
     /// <summary>Searches apart cancelled in flight (a plan begun again, the sequence over).</summary>
     public int SearchesCancelled { get; private set; }

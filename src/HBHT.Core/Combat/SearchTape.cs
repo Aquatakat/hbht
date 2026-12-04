@@ -6,6 +6,7 @@ namespace HBHT.Core.Combat;
 /// (<see cref="CameraDriver"/>'s <c>Landed</c>, which may look more than once a tick), and the check its search was first found hurried at
 /// (<see cref="CameraChain.Planning.HurriedAt"/>), if it was.
 /// </summary>
+/// <remarks>A <see cref="Began"/> under 0 matches any tick (a test's late landings).</remarks>
 public readonly record struct TapedSearch(int Plan, int Began, int Polls, int? CapAt);
 
 /// <summary>
@@ -31,6 +32,9 @@ public sealed class SearchTape
 
     /// <summary>Replaying a tape recorded under the worker that carries no landings: each plan searched and landed at once (mode 2).</summary>
     public bool AtOnce { get; set; }
+
+    /// <summary>Where a replay's plans parted from the tape's (its camera changed since), after which they're landed at once; null if none did.</summary>
+    public string? Parted { get; set; }
 
     /// <summary>The plans landed since the last call, which are then cleared.</summary>
     public IReadOnlyList<TapedSearch> Take()

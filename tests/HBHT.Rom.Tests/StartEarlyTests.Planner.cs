@@ -913,6 +913,49 @@ public sealed partial class StartEarlyTests
     }
 
     /// <summary>
+    /// A plan searched apart that lands late (section 10, the rail): every plan of a scripted fight landed 40 looks after it's begun, through
+    /// a tape's landings (<see cref="SearchTape.Replay"/>, any tick begun), as a slow worker would. A plan from the mover that lands so
+    /// doesn't jump the picture: the camera never moves a cut's worth in a tick it didn't count as a cut (tape 181708's 1450 and 1488 under
+    /// PlannerThread 1, a plan priced from where the camera was 75 ticks before), and some late plans were planned again for it.
+    /// </summary>
+    [Fact]
+    public void APlanThatLandsLateJoinsTheCameraOrIsPlannedAgain()
+    {
+        var (play, player) = ChurnPlay("bandits");
+        var late = Enumerable.Range(0, 5000).ToDictionary(n => n, n => new TapedSearch(n, -1, 150, null));
+        var jumps = new List<string>();
+        CameraDriver? driver = null;
+        play(player ?? Dwelling, r =>
+        {
+            r.Battle.CombatCamera.Tuning = (r.Battle.CombatCamera.Tuning with { Planner = 1 }).Parse("PlannerThread=1");
+            r.Battle.Searches = new SearchTape { Replay = late };
+            var director = r.Drawing.Director;
+            driver = director.Driver;
+            (Shot Pose, int Cuts, int Tick)? was = null;
+            r.Watch!.Trace = (f, composer, d, cut) =>
+            {
+                if (director.Camera.Motion is not { } m || !director.Driver.Active)
+                {
+                    was = null;
+                    return;
+                }
+                var now = (m.Current, director.Driver.Cuts, d);
+                if (was is { } w && w.Tick == d - 1 && now.Cuts == w.Cuts)
+                {
+                    var turn = MathF.Abs(Shot.Wrap(now.Current.Yaw - w.Pose.Yaw)) * 180 / MathF.PI;
+                    var moved = Math.Max(Vector3.Distance(now.Current.Eye, w.Pose.Eye), Vector3.Distance(now.Current.Aim, w.Pose.Aim));
+                    if (turn > 5 || moved > 2)
+                        jumps.Add($"{d}: {turn:F1}° {moved:F2} units, no cut counted");
+                }
+                was = now;
+            };
+        });
+        Assert.True(driver is { Landings.Count: > 10 }, $"plans landed: {driver?.Landings.Count}");
+        Assert.True(jumps.Count == 0, string.Join("\n", jumps));
+        Assert.True(driver!.LateAgain > 0, "no late plan was planned again");
+    }
+
+    /// <summary>
     /// A scripted fight with every plan searched on a worker thread (PlannerThread 1), which lands a plan on whichever tick the search is
     /// found done, so nothing is pinned to a tick: it runs through with the guarantees kept and the battle the same.
     /// </summary>
