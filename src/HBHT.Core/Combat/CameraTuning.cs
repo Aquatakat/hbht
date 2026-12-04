@@ -1423,11 +1423,18 @@ public sealed record CameraTuning
 
     /// <summary>
     /// The rail (docs/battle-camera-design.md, section 10): where the search is apart (<see cref="PlannerThread"/> 1 or 2), every plan, a
-    /// sequence's first and a replan behind kept takes alike, covers what the timeline holds up to <see cref="PlannerHorizon"/>, in place of
+    /// sequence's first and a replan behind kept takes alike, covers what the timeline holds up to <see cref="PlannerRailHorizon"/>, in place of
     /// <see cref="PlannerFirstHorizon"/> and the budget's sizing of <see cref="PlannerReplanHorizon"/>. 0 gives those back. Under
     /// <see cref="PlannerThread"/> 0 it means nothing.
     /// </summary>
     public int PlannerRail { get; init; } = 1;
+
+    /// <summary>
+    /// The moments a plan on the rail covers (<see cref="PlannerRail"/>), in place of <see cref="PlannerHorizon"/>, which the pumped
+    /// planner's sizing also reads. 4: at 3, over the ten tapes searched at once, one attacker more is hidden (5 for 4: `181708`'s 6434)
+    /// for one reversal fewer; under the worker the two hide the same five (docs/battle-camera-design.md, section 10).
+    /// </summary>
+    public int PlannerRailHorizon { get; init; } = 4;
 
     /// <summary>
     /// The most work a plan on the rail may spend (<see cref="PlannerRail"/>), in place of <see cref="PlannerMostWork"/>, which was sized for
@@ -1435,13 +1442,6 @@ public sealed record CameraTuning
     /// hidden that the uncapped plan shows. The most an uncapped plan of the rail spends there is 1.86 million; on the worker the clock is
     /// the real limit, a plan not done when it's due being hurried as ever.
     /// </summary>
-    /// <summary>
-    /// The moments a plan on the rail covers (<see cref="PlannerRail"/>), in place of <see cref="PlannerHorizon"/>, which the pumped
-    /// planner's sizing also reads. 4: at 3, over the ten tapes searched at once, one attacker more is hidden (5 for 4: `202340`'s 3259 and
-    /// `181708`'s 6434 hidden, `181708`'s 6523 seen) for one reversal fewer (docs/battle-camera-design.md, section 10).
-    /// </summary>
-    public int PlannerRailHorizon { get; init; } = 4;
-
     public int PlannerRailMostWork { get; init; } = 2_400_000;
 
     /// <summary>
