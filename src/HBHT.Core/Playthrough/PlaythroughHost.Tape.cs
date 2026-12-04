@@ -26,7 +26,7 @@ public sealed partial class PlaythroughHost
         public readonly List<string> Problems = [];
 
         /// <summary>What has been said once of the battles' drawing, and isn't said again each tick.</summary>
-        public bool SaidByClock, SaidCutShort, SaidNoBattle;
+        public bool SaidByClock, SaidCutShort, SaidNoBattle, SaidSearchesParted;
     }
 
     /// <summary>
@@ -89,6 +89,13 @@ public sealed partial class PlaythroughHost
             tape.Problems.Add($"{tick.Tick}: the session read the controls {tape.Reads} times, where the tape has {tick.Reads.Count}.");
         if (step is not null)
             CheckBudgets(tape, tick);
+        // The battle camera's plans beginning on other ticks than the tape's landings were kept for: said once, as a problem, so a plain
+        // replay that parts there doesn't pass for one that matched.
+        if (!tape.SaidSearchesParted && Session.Searches.Parted is { } parted)
+        {
+            tape.SaidSearchesParted = true;
+            tape.Problems.Add($"{tick.Tick}: {parted}.");
+        }
         return step;
     }
 

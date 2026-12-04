@@ -1031,7 +1031,10 @@ public sealed class CameraDriver
             Note(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, landed {now - p.Began} ticks on and doesn't join the camera ({unjoined}): planned again from the mover"));
             LateAgain++;
             _again = true;
-            return spent + Make(again.Timeline(), again, motion, field, t, keep: false, "planned again from the mover, the plan landed late", Math.Max(0, left - spent));
+            var made = Make(again.Timeline(), again, motion, field, t, keep: false, "planned again from the mover, the plan landed late", Math.Max(0, left - spent));
+            // Whether or not that began a search (nothing may be left to plan): the next plan begun isn't this one.
+            _again = false;
+            return spent + made;
         }
         _beyond = p.Beyond;
         _signature = p.Signature;
