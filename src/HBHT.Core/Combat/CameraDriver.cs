@@ -860,12 +860,12 @@ public sealed class CameraDriver
         var first = k == 0;
         var horizon = first && !leftover && t.PlannerFirstHorizon > 0 ? t.PlannerFirstHorizon : t.PlannerHorizon;
         // The rail (PlannerRail, where the search is apart): every plan, a sequence's first and a replan behind kept takes alike, covers
-        // what the timeline holds up to PlannerHorizon, so the take before a strike is chosen knowing the strike; the budget's sizing
+        // what the timeline holds up to PlannerRailHorizon, so the take before a strike is chosen knowing the strike; the budget's sizing
         // below is the pumped planner's.
         if (Rail(t))
             // Planned again after a late plan didn't join the camera: one moment, so it lands in a tick or two from where the camera is,
             // the rest extended behind it.
-            horizon = _again ? 1 : t.PlannerHorizon;
+            horizon = _again ? 1 : t.PlannerRailHorizon;
         else if (!first && t.PlannerReplanHorizon > 0 && t.PlannerBudget > 0)
         {
             var fits = (long)Math.Max(0, Due(Plan!, k) - now) * t.PlannerBudget / Math.Max(1, MomentWork(t));

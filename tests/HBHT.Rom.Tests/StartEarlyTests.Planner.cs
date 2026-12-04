@@ -815,8 +815,8 @@ public sealed partial class StartEarlyTests
             Check(m.SearchesCancelled == 0 && m.Hurried == 0, $"{name}: cancelled {m.SearchesCancelled}, hurried {m.Hurried}");
             Guarantees(name, m, Check, pinned: false);
             // The rail (PlannerRail, on by default where the search is apart): a sequence's first plan covers what the timeline holds, up
-            // to PlannerHorizon, never one moment alone where it holds more.
-            var short_ = m.FirstCovers.Where(c => c.Covers != Math.Min(c.Held, m.Tuning.PlannerHorizon)).ToList();
+            // to PlannerRailHorizon, never one moment alone where it holds more.
+            var short_ = m.FirstCovers.Where(c => c.Covers != Math.Min(c.Held, m.Tuning.PlannerRailHorizon)).ToList();
             Check(short_.Count == 0, $"{name}: first plans not covering what the timeline holds: {string.Join(", ", short_)}");
             covered = Math.Max(covered, m.FirstCovers.Select(c => c.Covers).DefaultIfEmpty().Max());
             if (name == "wolves")
