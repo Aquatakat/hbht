@@ -60,7 +60,11 @@ public sealed partial class PlaythroughHost
         // and landed at once, which is said. Replayed under any other PlannerThread, each is searched at once; a tape recorded at once and
         // replayed under the worker runs the worker, which means something only paced (HBHT_REPLAY_PACE).
         var thread = (playing.CameraTuning ?? Combat.CameraTuning.Default).PlannerThread;
-        if (thread == 1 && header.SearchesTaped)
+        if (thread == 1 && WorkerLive)
+        {
+            // Measuring: the worker runs whatever the tape carries (with HBHT_REPLAY_PACE, landing times on this machine).
+        }
+        else if (thread == 1 && header.SearchesTaped)
             host._tapeSearches = searches ?? throw new ArgumentException("The tape carries the worker's landings: give them (SessionTape.Searches).", nameof(searches));
         else if (thread == 1 && (header.Playing.CameraTuning ?? Combat.CameraTuning.Default).PlannerThread == 1)
         {
@@ -70,6 +74,9 @@ public sealed partial class PlaythroughHost
         host.StartSession(game, header.Start.For(game.Plugins), opening: false);
         return host;
     }
+
+    /// <summary>For measuring (env <c>HBHT_REPLAY_WORKER</c>): a replay under PlannerThread 1 runs the worker even where the tape carries landings.</summary>
+    private static readonly bool WorkerLive = Environment.GetEnvironmentVariable("HBHT_REPLAY_WORKER") is not null;
 
     private IReadOnlyDictionary<int, TapedSearch>? _tapeSearches;
     private bool _searchesAtOnce, _tapeSteers;
