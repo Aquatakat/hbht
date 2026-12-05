@@ -70,11 +70,6 @@ public sealed class CameraDriver
     /// <summary>Replans that kept no takes because a moment of theirs joined one after (rule 9's exception, for the tests).</summary>
     public int JoinedDropped { get; private set; }
 
-    /// <summary>The work spent this tick (transitions priced, sight tests made) and the most in any one tick so far.</summary>
-    public (long Planned, int Sight) Work { get; private set; }
-
-    public (long Planned, int Sight) MostWork { get; private set; }
-
     /// <summary>What it did this tick in a line: which take and why, for F3 and the log.</summary>
     public string Line { get; private set; } = "";
 
@@ -126,9 +121,8 @@ public sealed class CameraDriver
 
     public Shot Shown { get; private set; }
 
-    /// <summary>A plan being made: why, the tick it was begun and its work so far; null when none is.</summary>
-    // A plan searched apart shows none till it lands: what the worker has done is the machine's, which a replay of its tape can't know.
-    public (string Why, int Began, long Work)? Making => _pending is { } p ? (p.Why, p.Began, p.Planning is { Apart: true, Done: false } ? 0 : p.Planning?.Work ?? 0) : null;
+    /// <summary>A plan being made: why, and the tick it was begun; null when none is.</summary>
+    public (string Why, int Began)? Making => _pending is { } p ? (p.Why, p.Began) : null;
 
     /// <summary>The cuts it made while watching, each with its cause, for the tests.</summary>
     public List<string> CutNotes { get; } = [];
@@ -161,7 +155,7 @@ public sealed class CameraDriver
     public void End()
     {
         // A search on another thread isn't left running once the sequence it was for is over (the battle may end with it).
-        if (_pending?.Planning is { Apart: true } searching)
+        if (_pending?.Planning is { } searching)
         {
             Cancel(searching);
             _pending = null;
@@ -183,19 +177,13 @@ public sealed class CameraDriver
     {
         cut = false;
         Riding = false;
-        var tick0 = CameraProfile.Now;
         var tl = composer.Timeline();
         var now = tl.Now;
         _composer = composer;
         var field = Field(battle, composer, t);
-        var tests = field.Arena.SightTests;
-        long priced = 0;
-        _tickWork = 0;
-        _tickRushed = false;
-        var budget = t.PlannerBudget > 0 ? (long)t.PlannerBudget : long.MaxValue;
         if (!Active)
         {
-            if (_pending?.Planning is { Apart: true } stale)
+            if (_pending?.Planning is { } stale)
                 Cancel(stale);
             (Active, _begin, Plan, _pending, _signature) = (true, now, null, null, "");
             if (t.PlannerMemoryWatched != 0)
@@ -226,36 +214,34 @@ public sealed class CameraDriver
         Caps(motion, t);
 
         // Beginning a sequence: the aim's pose kept till the timeline is complete, or PlannerWait; then planned, and planned again as
-        // it completes or its version rises. A plan is made a budget a tick; one being made is begun again only if its moments changed.
+        // it completes or its version rises. One being made is begun again only if its moments changed.
         var risen = tl.Version != _version || tl.Complete && !_complete;
         if (_pending is not null && !risen)
-            priced += Advance(motion, field, t, now, budget);
+            Advance(motion, field, t, now);
         else if (Plan is null)
         {
             if (_pending is not null || tl.Complete || now - _begin >= t.PlannerWait)
-                priced += Make(tl, composer, motion, field, t, keep: false, tl.Complete ? "planned, the timeline complete" : "planned, the timeline not yet complete", budget);
+                Make(tl, composer, motion, field, t, keep: false, tl.Complete ? "planned, the timeline complete" : "planned, the timeline not yet complete");
         }
         else if (risen)
-            priced += Make(tl, composer, motion, field, t, keep: true, tl.Version != _version ? $"replanned, version {_version} to {tl.Version}" : "replanned, the timeline complete", budget);
-        else if (_beyond && (Index(Plan, now) >= Plan.Takes.Count - 1 || (long)(Due(Plan, Plan.Takes.Count) - now) * budget <= MomentWork(t) * t.PlannerHorizon))
-            // Extended behind every take there is, begun once the ticks till the last may be left hold no more than a full horizon's
-            // expected work at the budget, so it's in place before it's needed.
-            priced += Make(tl, composer, motion, field, t, keep: true, "extended past the horizon", budget - priced, all: true);
+            Make(tl, composer, motion, field, t, keep: true, tl.Version != _version ? $"replanned, version {_version} to {tl.Version}" : "replanned, the timeline complete");
+        else if (_beyond && (Index(Plan, now) >= Plan.Takes.Count - 1 || (long)(Due(Plan, Plan.Takes.Count) - now) * t.PlannerExtendRate <= MomentWork(t) * t.PlannerHorizon))
+            // Extended behind every take there is, begun as the camera reaches the last, or once the ticks till it may be left, at
+            // PlannerExtendRate work a tick, hold no more than a horizon's expected work.
+            Make(tl, composer, motion, field, t, keep: true, "extended past the horizon", all: true);
 
         if (Plan is null)
         {
             // Kept: slowing onto where it comes to rest, so nothing jolts (rule 10); or riding the aim's pan on to its end.
             var held = Draw(motion, now, false, t);
             Line = $"driver: keeping the aim's pose, {now - _begin} ticks into the sequence, the timeline {(tl.Complete ? "complete" : "not complete")}";
-            Spent(field, tests, priced);
-            Profiled(now, tick0);
             (Goal, Shown) = (held, motion.Current);
             Unplanned(tl, now);
             return held;
         }
 
         // Check the next strike: where the camera will be as it strikes, along the path drawn, sees the target, or it's repaired.
-        priced += Check(tl, composer, motion, field, t, now, budget - priced, ref cut);
+        Check(tl, composer, motion, field, t, now, ref cut);
 
         RunOn(tl, field, t, now);
         var plan = Plan!;
@@ -285,8 +271,6 @@ public sealed class CameraDriver
         Unplanned(tl, now);
         Line = Where.Take < 0 ? "driver: leaving the start pose" : string.Create(CultureInfo.InvariantCulture,
             $"driver: {(Where.Travelling ? "travelling into" : "in")} take {Where.Take + 1} of {plan.Takes.Count}, {plan.Takes[Where.Take].Take.Move}, moments {plan.Takes[Where.Take].First + 1}–{plan.Takes[Where.Take].Last + 1}, cost {plan.Takes[Where.Take].Judgement.Cost:F0}");
-        Spent(field, tests, priced);
-        Profiled(now, tick0);
         (Goal, Shown) = (goal, motion.Current);
         return goal;
     }
@@ -307,41 +291,6 @@ public sealed class CameraDriver
                 $"{now}: {r.Target.Sheet.Name} struck, {(Plan is null ? "no plan yet" : $"no take for it among {Plan.Takes.Count}")}, {now - _begin} ticks into the sequence{(_pending is { } p ? $", a plan being made since {p.Began} ({p.Why})" : "")}; plan made {Plan?.Now}, beyond {_beyond}, takes' moments {(Plan is null ? "" : string.Join(",", Plan.Takes.Select(x => $"{x.First}-{x.Last}")))}, take beats {string.Join(",", _takeBeats.Select(b => b.Count))}, moments now {string.Join(",", CameraMoments.Of(tl, _composer!.BodyAt, _fieldTuning!, _battle!.Combatants).Select(m => $"{m.Start}-{m.End}[{string.Join(" ", m.Strikes.Select(s => $"{s.Tick}{(s.Beat == r.Beat ? "*" : "")}{(_takeBeats.Any(b => b.Contains(s.Beat)) ? "k" : "")}"))}]"))}, version {tl.Version}/{_version} complete {tl.Complete}; last events: {string.Join(" / ", _history.TakeLast(4))}"));
         }
     }
-
-    /// <summary>The slowest tick's wall time (<see cref="CameraProfile"/>), for measuring only.</summary>
-    public (int Tick, double Ms) Slowest { get; private set; }
-
-    /// <summary>The last tick's wall time in <see cref="Step"/> (<see cref="CameraProfile"/>), and whether a hurried plan was given work
-    /// in it, for measuring only.</summary>
-    public double TickMs { get; private set; }
-
-    public bool TickRushed => _tickRushed;
-
-    /// <summary>Every tick it spent planning work on: the tick, its wall time and its counted work, for measuring only: what a tuning
-    /// pass sets <see cref="CameraTuning.PlannerBudget"/> by, with <see cref="CameraChain.Planning.Calibration"/>'s cost of a unit.</summary>
-    public List<(int Tick, double Ms, long Work)> PlanningTicks { get; } = [];
-
-    private void Profiled(int now, long since)
-    {
-        var ms = TickMs = CameraProfile.Ms(CameraProfile.Now - since);
-        if (Work.Planned > 0)
-            PlanningTicks.Add((now, ms, Work.Planned));
-        if (ms > Slowest.Ms)
-            Slowest = (now, ms);
-    }
-
-    private void Spent(CameraField field, int tests, long priced)
-    {
-        Work = (priced, field.Arena.SightTests - tests);
-        MostWork = (Math.Max(MostWork.Planned, Work.Planned), Math.Max(MostWork.Sight, Work.Sight));
-        if (!_tickRushed)
-            MostOrdinary = Math.Max(MostOrdinary, priced);
-    }
-
-    private bool _tickRushed;
-
-    /// <summary>The most work in a tick no hurried plan was given work in: the budget, passed by at most one step (<see cref="MostStep"/>).</summary>
-    public long MostOrdinary { get; private set; }
 
     /// <summary>Takes held past their move's end (a lull, a turn slow to open, the battle over): run on, and turned back (section 10).</summary>
     public int RanOn { get; private set; }
@@ -634,9 +583,8 @@ public sealed class CameraDriver
     /// planned for again from the mover as it is, once; if that still leaves it unseen, a cut to the take that holds it, counted, once it's
     /// within <see cref="CameraTuning.ChainLead"/>.
     /// </summary>
-    private long Check(BattleTimeline tl, BattleComposer composer, CappedMotion motion, CameraField field, CameraTuning t, int now, long left, ref bool cut)
+    private void Check(BattleTimeline tl, BattleComposer composer, CappedMotion motion, CameraField field, CameraTuning t, int now, ref bool cut)
     {
-        long priced = 0;
         foreach (var r in tl.Actions.SelectMany(a => a.Results).Where(r => r.Strike > now && r.Strike - now <= t.PlannerLook).OrderBy(r => r.Strike))
         {
             var state = _repaired.GetValueOrDefault(r.Beat);
@@ -653,22 +601,22 @@ public sealed class CameraDriver
                 _repaired[r.Beat] = 1;
                 Repairs++;
                 Note(string.Create(CultureInfo.InvariantCulture, $"{now}: repair, {r.Target.Sheet.Name} struck at {r.Strike} would go unseen ({why}): planned again from the mover"));
-                priced += Make(tl, composer, motion, field, t, keep: false, "repair", left, r.Beat);
+                Make(tl, composer, motion, field, t, keep: false, "repair", r.Beat);
                 if (_pending is not null && r.Strike - now > t.ChainLead)
-                    return priced;
+                    return;
             }
-            // A repair still being made is finished at once only when the strike is within the lead.
+            // A repair still being made is due now only when the strike is within the lead.
             if (_pending is { Why: "repair" })
             {
                 if (r.Strike - now > t.ChainLead)
-                    return priced;
-                _pending.Rushed = true;
-                priced += Advance(motion, field, t, now, left - priced);
+                    return;
+                _pending.Due = now;
+                Advance(motion, field, t, now);
             }
             if (state <= 1 && _repaired[r.Beat] == 1 && Unseen(r, field) is null)
                 continue;
             if (r.Strike - now > t.ChainLead)
-                return priced;
+                return;
             // A cut, last: to the take that holds the strike, as it runs then.
             _repaired[r.Beat] = 2;
             var plan = Plan!;
@@ -681,7 +629,7 @@ public sealed class CameraDriver
             var verified = "the take holding it";
             if (holding is null || field.Arena.Sees(holding.Running(r.Strike), subject, field.BodiesAt(r.Strike)) is not null)
             {
-                var (seeing, tried) = _lastPlanning?.Seeing(subject, r.Strike, t.PlannerCutTries, _lastPlanning.Apart ? field : null) ?? (null, 0);
+                var (seeing, tried) = _lastPlanning?.Seeing(subject, r.Strike, t.PlannerCutTries, field) ?? (null, 0);
                 verified = seeing is null ? $"none of {tried} candidates sees it" : $"candidate {tried} in cost order";
                 if (seeing is not null)
                 {
@@ -724,11 +672,10 @@ public sealed class CameraDriver
                 };
                 _takeBeats = [.. _takeBeats.Take(i + 1)];
                 _takeSubjects = [.. _takeSubjects.Take(i + 1)];
-                priced += Make(tl, composer, motion, field, t, keep: true, "after a repair's cut", left - priced);
+                Make(tl, composer, motion, field, t, keep: true, "after a repair's cut");
             }
-            return priced;
+            return;
         }
-        return priced;
     }
 
     /// <summary>
@@ -754,23 +701,23 @@ public sealed class CameraDriver
     private CameraChainPlan? _seenPlan;
     private int _seenCuts, _seenBridge;
 
-    /// <summary>A plan being made a budget a tick (<see cref="CameraChain.Planning"/>): what it was begun from and for.</summary>
+    /// <summary>A plan being made (<see cref="CameraChain.Planning"/>): what it was begun from and for.</summary>
     private sealed record Pending(CameraChain.Planning? Planning, CameraChainPlan? Over, int Kept, IReadOnlyList<CameraMoment> Moments, string Why,
-        string? Dropped, int Began, int Tests, long Wall, string Signature)
+        string? Dropped, int Began, string Signature)
     {
-        /// <summary>Not done on the tick it's needed: given up to <see cref="CameraTuning.PlannerHurryMost"/> a tick, judging no more candidates.</summary>
-        public bool Rushed { get; set; }
-
         /// <summary>Whether moments past its horizon wait, as the timeline now holds them: a version risen with the same moments in the horizon may add some.</summary>
         public bool Beyond { get; set; }
 
-        /// <summary>The tick it's needed by, or none (a plan from the mover, needed as soon as it can be).</summary>
-        public int? Due { get; init; }
+        /// <summary>
+        /// The tick it's needed by: a replan's, as its last kept take may be left; a repair's, now, once its strike is within the lead; none
+        /// for any other plan from the mover. Not done by then, it's hurried (<see cref="CameraChain.Planning.Hurry"/>).
+        /// </summary>
+        public int? Due { get; set; }
 
-        /// <summary>Searched apart (<see cref="CameraTuning.PlannerThread"/>): the field it was begun with, its own arena and places frozen.</summary>
+        /// <summary>The field it was begun with, its own arena and places frozen.</summary>
         public CameraField? Own { get; init; }
 
-        /// <summary>Searched apart: its number among the session's (<see cref="SearchTape.Begun"/>), or -1 with no session's account.</summary>
+        /// <summary>Its number among the session's (<see cref="SearchTape.Begun"/>), or -1 with no session's account.</summary>
         public int Number { get; init; } = -1;
 
         /// <summary>Replaying a tape's landings: the times it's found not yet done before it lands, as played (never, for one with none).</summary>
@@ -785,10 +732,7 @@ public sealed class CameraDriver
 
     private Pending? _pending;
 
-    /// <summary>The work spent planning in the drawn tick being stepped, which never passes <see cref="CameraTuning.PlannerHurryMost"/>.</summary>
-    private long _tickWork;
-
-    /// <summary>Work and moments over every plan finished, for the work a moment is expected to cost.</summary>
+    /// <summary>Work and moments over every plan finished, for the work a moment is expected to cost (<see cref="CameraChain.Planning.Work"/>).</summary>
     private (long Work, int Moments) _measured;
 
     private long MomentWork(CameraTuning t) => _measured.Moments > 0 ? Math.Max(1, _measured.Work / _measured.Moments) : t.PlannerMomentWork;
@@ -796,19 +740,11 @@ public sealed class CameraDriver
     /// <summary>The tick the <paramref name="k"/>th take of <paramref name="plan"/> may be left on, its last kept.</summary>
     private static int Due(CameraChainPlan plan, int k) => k <= 0 ? int.MinValue : Math.Max(plan.Takes[k - 1].Ready, plan.Transitions[k - 1].Arrive);
 
-    /// <summary>Plans hurried, not done on the tick they were needed (a replan as its last kept take could be left, a repair within the lead).</summary>
+    /// <summary>Plans hurried, not done on the tick they were due (<see cref="Pending.Due"/>).</summary>
     public int Hurried { get; private set; }
 
-    /// <summary>For each replan behind kept takes that was hurried, the ticks it was finished past the tick it was needed by.</summary>
-    public List<int> HurriedLate { get; } = [];
-
-    /// <summary>Each hurried replan: when, why, and its work by phase.</summary>
-    public List<string> HurriedNotes { get; } = [];
     private CameraChain.Planning? _lastPlanning;
     private string _signature = "";
-
-    /// <summary>Plans whose work reached <see cref="CameraTuning.PlannerMostWork"/>.</summary>
-    public int Capped { get; private set; }
 
     /// <summary>Each sequence's first plan: drawn ticks from the sequence's beginning to its riding, for the tests and the tape.</summary>
     public List<int> FirstLate { get; } = [];
@@ -816,11 +752,11 @@ public sealed class CameraDriver
     /// <summary>
     /// Begins a plan (section 10, "Replanning"): with <paramref name="keep"/>, the takes shown and travelled to stay, unless a strike in
     /// them would go unseen, and the moments after them are planned from where the last ends; else everything from the mover, from where
-    /// it comes to rest, priced from the tick it gets there. The plan is made <see cref="CameraTuning.PlannerBudget"/> work a tick
-    /// (<see cref="Advance"/>); meanwhile the camera rides the plan it has, or keeps the aim's pose. Moments the same as those planned last
-    /// aren't planned again. Returns the work spent.
+    /// it comes to rest, priced from the tick it gets there. The plan is searched apart (<see cref="Searched"/>) and put in place as it
+    /// lands (<see cref="Advance"/>); meanwhile the camera rides the plan it has, or keeps the aim's pose. Moments the same as those planned
+    /// last aren't planned again.
     /// </summary>
-    private long Make(BattleTimeline tl, BattleComposer composer, CappedMotion motion, CameraField field, CameraTuning t, bool keep, string why, long left, Beat? through = null, bool all = false)
+    private void Make(BattleTimeline tl, BattleComposer composer, CappedMotion motion, CameraField field, CameraTuning t, bool keep, string why, Beat? through = null, bool all = false)
     {
         var now = tl.Now;
         (_version, _complete) = (tl.Version, tl.Complete);
@@ -830,7 +766,7 @@ public sealed class CameraDriver
         string? dropped = null;
         // The view the player's turn left isn't a take to keep (rule 10): where the plan's first take is still it, its aim where the
         // sequence began and its yaw near, rule 9's keep doesn't hold it, and everything the timeline holds is planned from the mover.
-        var leftover = k > 0 && LeftoverAim(t) > 0 && Leftover(Plan!.Takes[0].Take, t);
+        var leftover = k > 0 && t.PlannerLeftoverWithin > 0 && Leftover(Plan!.Takes[0].Take, t);
         if (leftover)
         {
             (k, dropped) = (0, "the first take is the view the turn left (rule 10)");
@@ -853,25 +789,11 @@ public sealed class CameraDriver
             else
                 k = 0;
         }
-        // Any plan from the mover, keeping no takes (a sequence's first, a repair's, a replan that dropped its takes), plans the first
-        // plan's horizon and extends behind it, so it's in place in a few ticks; the plan there was is ridden meanwhile.
-        // Behind kept takes, what must be ready as the last may be left is the next take: the plan covers PlannerReplanHorizon moments,
-        // more only as their expected work fits the budget over the ticks till then, the rest extended behind it as it's ridden.
+        // Every plan, a sequence's first and a replan behind kept takes alike, covers what the timeline holds up to PlannerHorizon, so the
+        // take before a strike is chosen knowing the strike, the rest extended behind it as it's ridden. Planned again after a late plan
+        // didn't join the camera: one moment, so it lands in a tick or two from where the camera is.
         var first = k == 0;
-        var horizon = first && !leftover && t.PlannerFirstHorizon > 0 ? t.PlannerFirstHorizon : t.PlannerHorizon;
-        // The rail (PlannerRail, where the search is apart): every plan, a sequence's first and a replan behind kept takes alike, covers
-        // what the timeline holds up to PlannerRailHorizon, so the take before a strike is chosen knowing the strike; the budget's sizing
-        // below is the pumped planner's.
-        if (Rail(t))
-            // Planned again after a late plan didn't join the camera: one moment, so it lands in a tick or two from where the camera is,
-            // the rest extended behind it.
-            horizon = _again ? 1 : t.PlannerRailHorizon;
-        else if (!first && t.PlannerReplanHorizon > 0 && t.PlannerBudget > 0)
-        {
-            var fits = (long)Math.Max(0, Due(Plan!, k) - now) * t.PlannerBudget / Math.Max(1, MomentWork(t));
-            var most = t.PlannerHorizon > 0 ? t.PlannerHorizon : int.MaxValue;
-            horizon = (int)Math.Clamp(fits, Math.Min(t.PlannerReplanHorizon, most), most);
-        }
+        var horizon = _again ? 1 : t.PlannerHorizon;
         // A repair plans at least through the moment of the strike it's for, so it can't trade that strike for a cut into an earlier one.
         if (through is { } beat && horizon > 0)
             horizon = Math.Max(horizon, rest.ToList().FindIndex(m => m.Strikes.Any(s => s.Beat == beat)) + 1);
@@ -888,12 +810,13 @@ public sealed class CameraDriver
         if (_pending is { } going && going.Signature == signature)
         {
             going.Beyond = beyond;
-            return Advance(motion, field, t, now, left);
+            Advance(motion, field, t, now);
+            return;
         }
         if (keep && Plan is not null && _pending is null && (signature == _signature || rest.Count == 0 && k == Plan.Takes.Count))
         {
             _beyond = beyond;
-            return 0;
+            return;
         }
         Plans++;
         if (why.StartsWith("replanned", StringComparison.Ordinal))
@@ -907,98 +830,43 @@ public sealed class CameraDriver
         }
         else
             present = StartOf(motion, now, t).Pose;
-        if (t.PlannerThread != 0 && rest.Count > 0)
-            return Searched(rest, now, present, dice, k, why, dropped, signature, beyond, motion, field, t, left);
-        if (FreezePumped && rest.Count > 0)
+        if (rest.Count > 0)
         {
-            // For measuring only: pumped as ever, on places frozen as it's begun, which sets apart what freezing alone changes.
-            var own = FrozenField(t);
-            _pending = new Pending(CameraChain.Begin(rest, now, present, dice, own, t.PlannerMostWork), k > 0 ? Plan : null, k, rest, why, dropped, now, 0,
-                CameraProfile.Now, signature) { Beyond = beyond, Due = k > 0 ? Due(Plan!, k) : null, Own = own };
-            return Advance(motion, field, t, now, left);
+            Searched(rest, now, present, dice, k, why, dropped, signature, beyond, motion, field, t);
+            return;
         }
-        // Nothing left to plan: a search apart for what there was is stopped, as one begun again is.
-        if (_pending?.Planning is { Apart: true } gone)
+        // Nothing left to plan: a search for what there was is stopped, as one begun again is.
+        if (_pending?.Planning is { } gone)
             Cancel(gone);
-        var planning = rest.Count == 0 ? null : CameraChain.Begin(rest, now, present, dice, field, t.PlannerMostWork);
-        _pending = new Pending(planning, k > 0 ? Plan : null, k, rest, why, dropped, now, field.Arena.SightTests, CameraProfile.Now, signature)
-        {
-            Beyond = beyond,
-            Due = k > 0 ? Due(Plan!, k) : null,
-        };
-        return Advance(motion, field, t, now, left);
+        _pending = new Pending(null, k > 0 ? Plan : null, k, rest, why, dropped, now, signature) { Beyond = beyond, Due = k > 0 ? Due(Plan!, k) : null };
+        Advance(motion, field, t, now);
     }
 
     /// <summary>Each plan from the mover begun before the sequence had one: the drawn tick, the moments it covers and the moments the
     /// timeline held then, for the tests and measuring.</summary>
     public List<(int Tick, int Covers, int Held)> FirstCovers { get; } = [];
 
-    /// <summary>Whether plans are made on the rail: searched apart (<see cref="CameraTuning.PlannerThread"/> 1 or 2) with
-    /// <see cref="CameraTuning.PlannerRail"/> on.</summary>
-    private static bool Rail(CameraTuning t) => t.PlannerThread != 0 && t.PlannerRail != 0;
-
-    // The view the turn left, not kept as a take (rule 10): on the rail, PlannerRailLeftoverAim; else PlannerLeftoverAim (off).
-    private static float LeftoverAim(CameraTuning t) => Rail(t) ? t.PlannerRailLeftoverAim : t.PlannerLeftoverAim;
-
     /// <summary>Replans and extensions whose first take was the view the turn left, planned from the mover instead (rule 10).</summary>
     public int LeftoverDropped { get; private set; }
 
     // The view the turn left: the pose the sequence began from (where the camera came to rest), with no aim's pan ridden in. A take is
-    // still it while its aim stays within LeftoverAim of that pose's and it begins within LeftoverYaw of its yaw, however long it's run.
+    // still it while its aim stays within LeftoverWithin of that pose's and it begins within LeftoverYaw of its yaw, however long it's run.
     private Shot? _leftover;
 
     private bool Leftover(CameraTake take, CameraTuning t) => _leftover is { } v
-        && Vector3.Distance(take.From.Aim, v.Aim) <= LeftoverAim(t) && Vector3.Distance(take.To.Aim, v.Aim) <= LeftoverAim(t)
+        && Vector3.Distance(take.From.Aim, v.Aim) <= t.PlannerLeftoverWithin && Vector3.Distance(take.To.Aim, v.Aim) <= t.PlannerLeftoverWithin
         && MathF.Abs(Shot.Wrap(take.From.Yaw - v.Yaw)) <= t.PlannerLeftoverYaw * Deg;
 
     private static string Signature(IReadOnlyList<CameraMoment> rest, int k) => string.Create(CultureInfo.InvariantCulture,
         $"{k}|{string.Join(";", rest.Select(m => $"{m.Start},{m.End},{m.Lull},{string.Join(".", m.Strikes.Select(x => $"{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(x.Beat)}@{x.Tick}"))}"))}");
 
-    /// <summary>Pumps the plan being made up to <paramref name="left"/> work, and puts it in place once it's done. Returns the work spent.</summary>
-    private long Advance(CappedMotion motion, CameraField field, CameraTuning t, int now, long left)
+    /// <summary>Puts the plan being made in place once it has landed (<see cref="Landed"/>).</summary>
+    private void Advance(CappedMotion motion, CameraField field, CameraTuning t, int now)
     {
         if (_pending is not { } p)
-            return 0;
-        long spent = 0;
-        if (p.Planning is { Apart: true } apart)
-        {
-            if (!Landed(p, apart, motion, t, now, out spent))
-                return 0;
-        }
-        else
-        {
-            // A replan behind takes held fixed is needed by the time the last of them may be left: the camera sets off from it then for
-            // what's next. Not done by then, it's hurried: it judges no more candidates, and has up to PlannerHurryMost in a tick, never more.
-            if (p.Planning is { Done: false } && p.Due is { } due && now >= due)
-                p.Rushed = true;
-            if (p.Rushed && p.Planning is { Done: false, Capped: false } late)
-            {
-                late.Hurry();
-                Hurried++;
-            }
-            var most = t.PlannerHurryMost > 0 && t.PlannerBudget > 0 ? t.PlannerHurryMost : long.MaxValue;
-            if (p.Rushed)
-            {
-                _tickRushed = true;
-                left = Math.Max(left, most - _tickWork);
-            }
-            var bound = left >= most - _tickWork;
-            left = Math.Min(left, most - _tickWork);
-            if (p.Planning is { } pl && !pl.Done && left > 0)
-            {
-                Leave(p, pl, motion, now, t);
-                spent = pl.Pump(left, within: bound);
-                MostStep = Math.Max(MostStep, pl.Largest);
-            }
-        }
-        _tickWork += spent;
-        if (p.Planning is { Done: false })
-            return spent;
-        if (p.Rushed && p.Due is { } d)
-        {
-            HurriedLate.Add(now - d);
-            HurriedNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why} begun {p.Began}, due {d}, {p.Moments.Count} moments, work by phase {string.Join("/", p.Planning?.ByPhase ?? [])}, path repairs {p.Planning?.PathRepairs}"));
-        }
+            return;
+        if (p.Planning is { } searched && !Landed(p, searched, motion, t, now))
+            return;
         if (p.Planning is { } done)
             _measured = (_measured.Work + done.Work, _measured.Moments + p.Moments.Count);
         _pending = null;
@@ -1011,30 +879,31 @@ public sealed class CameraDriver
             // A plan that found no path (a hurried one, its groups cut short) is never put in place. Behind kept takes the moments after
             // them are planned again from the mover, keeping none; from the mover, the plan there was is kept, and a repair's cut that
             // follows lands on a candidate verified to see the strike; with none, the slow orbit (rule 4).
-            Note(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, found no path{(p.Kept > 0 ? $" behind {p.Kept} kept takes" : "")} in work {p.Planning?.Work ?? 0}{(p.Planning?.Capped == true ? " (capped)" : "")}: {(p.Kept > 0 ? "planned again from the mover" : Plan is null ? "the slow orbit" : "the plan kept")}"));
+            Note(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, found no path{(p.Kept > 0 ? $" behind {p.Kept} kept takes" : "")}{(p.Planning?.Capped == true ? " (hurried)" : "")}: {(p.Kept > 0 ? "planned again from the mover" : Plan is null ? "the slow orbit" : "the plan kept")}"));
             if (p.Kept > 0 && _composer is { } composer)
             {
                 NoPath++;
-                return spent + Make(composer.Timeline(), composer, motion, field, t, keep: false, "planned again from the mover, no path behind the kept takes", Math.Max(0, left - spent));
+                Make(composer.Timeline(), composer, motion, field, t, keep: false, "planned again from the mover, no path behind the kept takes");
+                return;
             }
             if (Plan is not null)
-                return spent;
+                return;
             found = null;
         }
-        // A plan from the mover searched apart that lands after the tick it was begun (the worker took a while) was priced from where the
+        // A plan from the mover that lands after the tick it was begun (the worker took a while) was priced from where the
         // camera was then: put in place only where it joins the camera where it is now and as it's moving, its way from where the camera
         // comes to rest fitting and no cut in its first transitions; else it's planned again from the mover on this tick, once, and that
         // one stands (rules 7 and 9: a late plan doesn't jump the picture, tape 181708's 1450 and 1488 under PlannerThread 1).
-        if (!MendOff && p.Kept == 0 && p.Planning is { Apart: true } && now > p.Began && !p.Again && found is { Takes.Count: > 0 } landedLate
+        if (!MendOff && p.Kept == 0 && p.Planning is not null && now > p.Began && !p.Again && found is { Takes.Count: > 0 } landedLate
             && Unjoined(landedLate, motion, now, t) is { } unjoined && _composer is { } again)
         {
             Note(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, landed {now - p.Began} ticks on and doesn't join the camera ({unjoined}): planned again from the mover"));
             LateAgain++;
             _again = true;
-            var made = Make(again.Timeline(), again, motion, field, t, keep: false, "planned again from the mover, the plan landed late", Math.Max(0, left - spent));
+            Make(again.Timeline(), again, motion, field, t, keep: false, "planned again from the mover, the plan landed late");
             // Whether or not that began a search (nothing may be left to plan): the next plan begun isn't this one.
             _again = false;
-            return spent + made;
+            return;
         }
         _beyond = p.Beyond;
         _signature = p.Signature;
@@ -1070,46 +939,39 @@ public sealed class CameraDriver
             if (Plan is null)
                 FirstLate.Add(now - _begin);
         }
-        if (p.Planning?.Capped == true)
-            Capped++;
         if (rest.Count > 0 && (plan.Takes.Count <= p.Kept || plan.Takes.Any(x => x.Last < x.First)))
             EmptyNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, put in place with {plan.Takes.Count - p.Kept} takes for {rest.Count} moments{(plan.Takes.Any(x => x.Last < x.First) ? ", a take over no moments among them" : "")}"));
         Plan = plan;
         _change = p.Why;
         Note(string.Create(CultureInfo.InvariantCulture,
-            $"{now}: {p.Why}, begun at {p.Began}; {(p.Kept > 0 ? $"{p.Kept} takes kept, " : p.Dropped is not null ? $"none kept ({p.Dropped}), " : "")}{rest.Count} moments planned, {plan.Takes.Count} takes, cost {plan.Cost:F0}, work {p.Planning?.Work ?? 0}{(p.Planning?.Capped == true ? " (capped)" : "")}, {plan.TransitionsEvaluated} transitions priced, {(p.Own ?? field).Arena.SightTests - p.Tests} sight tests, {plan.Made} made, {plan.Kept} kept, {CameraProfile.Ms(CameraProfile.Now - p.Wall):F1} ms over {now - p.Began + 1} ticks"));
-        return spent;
+            $"{now}: {p.Why}, begun at {p.Began}; {(p.Kept > 0 ? $"{p.Kept} takes kept, " : p.Dropped is not null ? $"none kept ({p.Dropped}), " : "")}{rest.Count} moments planned, {plan.Takes.Count} takes, cost {plan.Cost:F0}{(p.Planning?.Capped == true ? " (hurried)" : "")}, {plan.TransitionsEvaluated} transitions priced, {p.Own?.Arena.SightTests ?? 0} sight tests, {plan.Made} made, {plan.Kept} kept, over {now - p.Began + 1} ticks"));
     }
 
     // Where the plan is left from, as of this tick, for its finishing: priced from the tick it's really left on, never one gone by.
-    private void Leave(Pending p, CameraChain.Planning pl, CappedMotion motion, int now, CameraTuning t)
+    private ChainStart Leave(Pending p, CappedMotion motion, int now, CameraTuning t)
     {
         if (p.Kept > 0)
         {
             var old = p.Over!;
             var last = old.Takes[p.Kept - 1];
-            pl.Leaving(new ChainStart(Math.Max(Math.Max(last.Ready, old.Transitions[p.Kept - 1].Arrive), now), last.Take.Move, last.Take.Running));
+            return new ChainStart(Math.Max(Math.Max(last.Ready, old.Transitions[p.Kept - 1].Arrive), now), last.Take.Move, last.Take.Running);
         }
-        else
-        {
-            // Priced from the camera's real speed now: from where it comes to rest, as it gets there. Every strike is judged on the
-            // plan's own path, which is the pose drawn.
-            var (_, ticks) = StartOf(motion, now, t);
-            pl.Leaving(new ChainStart(now + ticks, _lead is not null && now <= _lead.Value.End ? _leadMove : null) { Last = LastWay(now, ticks) });
-        }
+        // Priced from the camera's real speed now: from where it comes to rest, as it gets there. Every strike is judged on the
+        // plan's own path, which is the pose drawn.
+        var (_, ticks) = StartOf(motion, now, t);
+        return new ChainStart(now + ticks, _lead is not null && now <= _lead.Value.End ? _leadMove : null) { Last = LastWay(now, ticks) };
     }
 
     /// <summary>
-    /// Begins a plan searched apart (<see cref="CameraTuning.PlannerThread"/> 1 and 2): where every body is drawn frozen as of this tick
-    /// and an arena of its own, so the search reads nothing the main thread writes; under 1 searched on the thread pool, under 2 here and
-    /// now. The one in flight, if any, is cancelled. Returns the work spent finishing it, if it lands this tick.
+    /// Begins a plan's search: where every body is drawn frozen as of this tick and an arena of its own, so the search reads nothing the
+    /// main thread writes; under <see cref="CameraTuning.PlannerThread"/> 1 searched on the thread pool, else here and now. The one in
+    /// flight, if any, is cancelled. It's put in place at once if it lands this tick.
     /// </summary>
-    private long Searched(IReadOnlyList<CameraMoment> rest, int now, Shot present, CameraDice dice, int k, string why, string? dropped, string signature,
-        bool beyond, CappedMotion motion, CameraField field, CameraTuning t, long left)
+    private void Searched(IReadOnlyList<CameraMoment> rest, int now, Shot present, CameraDice dice, int k, string why, string? dropped, string signature,
+        bool beyond, CappedMotion motion, CameraField field, CameraTuning t)
     {
-        if (_pending?.Planning is { Apart: true } going)
+        if (_pending?.Planning is { } going)
             Cancel(going);
-        var t0 = CameraProfile.Now;
         var own = FrozenField(t);
         // Replaying a tape that carries the worker's landings: this plan's, by its number in the session, searched here at once and
         // capped where it was found hurried as played; with none (cancelled as played, or in flight as the tape ended) it never lands.
@@ -1129,9 +991,8 @@ public sealed class CameraDriver
             else
                 taped = found;
         }
-        var planning = CameraChain.Begin(rest, now, present, dice, own, Rail(t) ? t.PlannerRailMostWork : t.PlannerMostWork, apart: true, capAt: taped?.CapAt);
-        FreezeMs.Add(CameraProfile.Ms(CameraProfile.Now - t0));
-        _pending = new Pending(planning, k > 0 ? Plan : null, k, rest, why, dropped, now, 0, CameraProfile.Now, signature)
+        var planning = CameraChain.Begin(rest, now, present, dice, own, taped?.CapAt);
+        _pending = new Pending(planning, k > 0 ? Plan : null, k, rest, why, dropped, now, signature)
         {
             Beyond = beyond,
             Due = k > 0 ? Due(Plan!, k) : null,
@@ -1146,11 +1007,11 @@ public sealed class CameraDriver
             if (taped is not null)
                 planning.Search();
         }
-        else if (t.PlannerThread == 2 || log is { AtOnce: true })
+        else if (t.PlannerThread != 1 || log is { AtOnce: true })
             planning.Search();
         else
             ThreadPool.UnsafeQueueUserWorkItem(static pl => pl.Search(), planning, preferLocal: false);
-        return Advance(motion, field, t, now, left);
+        Advance(motion, field, t, now);
     }
 
     /// <summary>
@@ -1163,10 +1024,6 @@ public sealed class CameraDriver
         return new CameraField(new CameraArena(_battle.World, _bounds, t), _composer!.Frozen(bodies), bodies);
     }
 
-    /// <summary>For measuring (env <c>HBHT_FREEZE_PUMPED</c>): under <see cref="CameraTuning.PlannerThread"/> 0, plans pumped as ever on
-    /// a field of their own frozen as they're begun, to count the plans freezing alone changes.</summary>
-    private static readonly bool FreezePumped = Environment.GetEnvironmentVariable("HBHT_FREEZE_PUMPED") is not null;
-
     private void Cancel(CameraChain.Planning searching)
     {
         if (searching.SearchOver)
@@ -1176,25 +1033,21 @@ public sealed class CameraDriver
     }
 
     /// <summary>
-    /// A plan searched apart, on a tick of its making: not done searching, it's hurried once it's due (it judges no more candidates and
-    /// finds its path among those it has, <see cref="CameraTuning.PlannerCappedTake"/>, as a pumped plan does) and false, the main thread
-    /// never waiting on it; done, it's finished here, its start priced from this tick, and true.
+    /// A plan on a tick of its making: not done searching, it's hurried once it's due (it judges no more candidates and finds its path
+    /// among those it has, <see cref="CameraTuning.PlannerCappedTake"/>) and false, the main thread never waiting on it; done, it's
+    /// finished here, its start priced from this tick, and true.
     /// </summary>
-    private bool Landed(Pending p, CameraChain.Planning apart, CappedMotion motion, CameraTuning t, int now, out long spent)
+    private bool Landed(Pending p, CameraChain.Planning apart, CappedMotion motion, CameraTuning t, int now)
     {
-        spent = 0;
         // Replaying a tape's landings, it's done when it was found done as played: the same look, not the machine's.
         if (!(p.TapedPolls is { } polls ? p.Polls >= polls : apart.SearchOver))
         {
             p.Polls++;
-            if (p.Due is { } due && now >= due)
-                p.Rushed = true;
-            if (p.Rushed && !apart.Capped)
+            if (p.Due is { } due && now >= due && !apart.Capped)
             {
                 apart.Hurry();
                 Hurried++;
             }
-            _tickRushed |= p.Rushed;
             return false;
         }
         if (apart.Cancelled)
@@ -1203,11 +1056,8 @@ public sealed class CameraDriver
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(fault);
         if (!apart.Done)
         {
-            var t0 = CameraProfile.Now;
-            Leave(p, apart, motion, now, t);
-            spent = apart.Pump(long.MaxValue);
-            Landings.Add((p.Began, now, p.Moments.Count, apart.SearchMs, CameraProfile.Ms(CameraProfile.Now - t0), CameraProfile.Ms(CameraProfile.Now - p.Wall),
-                apart.Capped));
+            apart.Finish(Leave(p, motion, now, t));
+            Landings.Add((p.Began, now, p.Moments.Count, apart.Capped));
             // On the worker, as recorded: what a replay needs to land it the same.
             if (_battle!.Searches is { Recording: true, Replay: null, AtOnce: false } log && t.PlannerThread == 1 && p.Number >= 0)
                 log.Landed.Add(new TapedSearch(p.Number, p.Began, p.Polls, apart.HurriedAt));
@@ -1216,7 +1066,7 @@ public sealed class CameraDriver
     }
 
     /// <summary>Whether a search apart is in flight on a worker, for a headless run to pace its ticks by (measuring and tests only).</summary>
-    public bool Searching => _pending is { TapedPolls: null, Planning: { Apart: true, SearchOver: false } };
+    public bool Searching => _pending is { TapedPolls: null, Planning.SearchOver: false };
 
     /// <summary>
     /// Why a plan from the mover that landed late doesn't join the camera, or null where it does: from where the camera comes to rest
@@ -1247,15 +1097,8 @@ public sealed class CameraDriver
     /// <summary>Searches apart cancelled in flight (a plan begun again, the sequence over).</summary>
     public int SearchesCancelled { get; private set; }
 
-    /// <summary>Each plan searched apart that landed: the tick begun, the tick landed, its moments, the search's wall ms, finishing's on
-    /// the tick it landed, the wall ms from begun to landed, and whether it was capped. For measuring only.</summary>
-    public List<(int Began, int Landed, int Moments, double SearchMs, double FinishMs, double SinceMs, bool Capped)> Landings { get; } = [];
-
-    /// <summary>The main thread's wall ms freezing each plan searched apart (its places and arena), for measuring only.</summary>
-    public List<double> FreezeMs { get; } = [];
-
-    /// <summary>The most work one step of a plan has taken: how far past its budget a tick can go (section 10).</summary>
-    public long MostStep { get; private set; }
+    /// <summary>Each plan that landed: the tick begun, the tick landed, its moments, and whether it was hurried. For measuring only.</summary>
+    public List<(int Began, int Landed, int Moments, bool Hurried)> Landings { get; } = [];
 
     /// <summary>Replans behind kept takes that found no path, and so planned again from the mover.</summary>
     public int NoPath { get; private set; }
@@ -1274,10 +1117,6 @@ public sealed class CameraDriver
         return new CameraChainPlan(start, pose, [new ChainTake(take, 0, -1, new CameraJudgement(null, []), start, start)],
             [new CameraTransition(0, 0, 0, 30, 30, false, start, [])], [], 0, 0, 0, 0, 0) { Limits = PathLimits.Of(t) };
     }
-
-    /// <summary>The moments planned at once: the first <see cref="CameraTuning.PlannerHorizon"/>, or all.</summary>
-    private static IReadOnlyList<CameraMoment> Horizon(IReadOnlyList<CameraMoment> moments, CameraTuning t) =>
-        t.PlannerHorizon > 0 && moments.Count > t.PlannerHorizon ? [.. moments.Take(t.PlannerHorizon)] : moments;
 
     private static List<HashSet<Beat>> Beats(CameraChainPlan? plan, IReadOnlyList<CameraMoment> moments) =>
         plan is null ? [] : [.. plan.Takes.Select(x => moments.Skip(x.First).Take(x.Last - x.First + 1).SelectMany(m => m.Strikes).Select(s => s.Beat).ToHashSet())];
@@ -1340,7 +1179,7 @@ public sealed class CameraDriver
     private (Combatant Who, CameraOpeningChoice? Choice, Shot? Pose, bool Keep)? _opening;
 
     /// <summary>Every opening shot chosen: the drawn tick, whose, the choice (null: none sees them), whether the pose shown was kept, and its wall time.</summary>
-    public List<(int Tick, Combatant Who, CameraOpeningChoice? Choice, bool Kept, double Ms)> Openings { get; } = [];
+    public List<(int Tick, Combatant Who, CameraOpeningChoice? Choice, bool Kept)> Openings { get; } = [];
 
     /// <summary>
     /// The opening shot of <paramref name="who"/>'s turn (section 11, <see cref="CameraOpening"/>), from the view last had,
@@ -1351,7 +1190,6 @@ public sealed class CameraDriver
     {
         if (_opening is { } o && o.Who == who)
             return o.Pose is { } p ? (p, o.Keep) : null;
-        var at = CameraProfile.Now;
         var field = Field(battle, composer, t);
         var tick = composer.Timeline().Now;
         var choice = CameraOpening.Choose(who, last, tick, field);
@@ -1359,9 +1197,9 @@ public sealed class CameraDriver
         // the eye can't tell; every other opening cuts, the battle's first turn and a turn straight from another's included.
         var keep = choice is not null && CameraOpening.Keeps(last, choice, t) && CameraOpening.Keeps(now, choice, t);
         _opening = (who, choice, keep ? last : choice?.Pose, keep);
-        Openings.Add((tick, who, choice, keep, CameraProfile.Ms(CameraProfile.Now - at)));
+        Openings.Add((tick, who, choice, keep));
         Note(choice is { } c
-            ? FormattableString.Invariant($"{tick}: {who.Sheet.Name}'s turn opens{(keep ? " on the pose shown" : "")}, the pose chosen turned {Shot.Wrap(c.Pose.Yaw - last.Yaw) / Deg:F0}°, cost {c.Judgement.Cost:F1}{(c.Nearer || c.Outside ? FormattableString.Invariant($", fell back to {c.Pose.Distance:F1} at {Shot.Wrap(c.Pose.Yaw - last.Yaw) / Deg:F0}° ({c.Why})") : "")}{(c.Unseen ? $", NO POSE IN THE BAND SEES THEM ({c.Why})" : "")}, work {c.Work} ({c.Candidates} poses, {c.Judged} judged)")
+            ? FormattableString.Invariant($"{tick}: {who.Sheet.Name}'s turn opens{(keep ? " on the pose shown" : "")}, the pose chosen turned {Shot.Wrap(c.Pose.Yaw - last.Yaw) / Deg:F0}°, cost {c.Judgement.Cost:F1}{(c.Nearer || c.Outside ? FormattableString.Invariant($", fell back to {c.Pose.Distance:F1} at {Shot.Wrap(c.Pose.Yaw - last.Yaw) / Deg:F0}° ({c.Why})") : "")}{(c.Unseen ? $", NO POSE IN THE BAND SEES THEM ({c.Why})" : "")} ({c.Candidates} poses, {c.Judged} judged)")
             : FormattableString.Invariant($"{tick}: {who.Sheet.Name}'s turn opens, no opening shot sees them"));
         return _opening.Value.Pose is { } q ? (q, keep) : null;
     }

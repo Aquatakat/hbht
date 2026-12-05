@@ -12,7 +12,7 @@ public readonly record struct TapedSearch(int Plan, int Began, int Polls, int? C
 /// <summary>
 /// The session's account of plans searched on the worker, for a tape (docs/systems/cameras.md, the camera recordings): recording, every
 /// plan that landed, which the recorder takes each tick; replaying a tape that carries them, each plan's landing, so the search is run at
-/// once on the main thread (the <see cref="CameraTuning.PlannerThread"/> 2 path), hurried where it was, and landed on the look it landed on
+/// once on the main thread, hurried where it was, and landed on the look it landed on
 /// as played. No wall time enters a replay.
 /// </summary>
 public sealed class SearchTape

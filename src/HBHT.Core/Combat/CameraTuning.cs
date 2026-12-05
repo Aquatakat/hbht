@@ -279,12 +279,6 @@ public sealed record CameraTuning
     public float SightBodyWidth { get; init; } = 1;
 
     /// <summary>
-    /// What one of the new camera's sight tests counts toward <see cref="CameraArena.SightTests"/>, the planner's work: its seven sight
-    /// points' sweeps cost about this many of the old test's, which a unit of <see cref="PlannerSightWork"/> was measured by.
-    /// </summary>
-    public int SightTestCount { get; init; } = 2;
-
-    /// <summary>
     /// 1 for the graded sight test and the clutter by size (Nov 29's rules 3 and 18); 0 for the test before them (a body seen while
     /// neither the arena nor another body at <see cref="BodyOcclusion"/> crosses the line to its middle or its top) and a flat
     /// <see cref="TakeBystander"/> a body in frame, kept to measure the change against.
@@ -1315,21 +1309,8 @@ public sealed record CameraTuning
     public int PlannerWait { get; init; } = 12;
 
     /// <summary>
-    /// The work the driver spends planning in one drawn tick (section 10, "A work budget"; <see cref="CameraChain.Planning"/>), counted so a
-    /// replay plans the same on any machine: a unit is about a microsecond in a Debug build, so this is about 4.5 ms. 0: no limit, every
-    /// plan made in the tick it's begun.
-    /// </summary>
-    public int PlannerBudget { get; init; } = 4500;
-
-    /// <summary>The most work one plan may spend, past which it finds the path among the candidates it has judged so far. 0: no limit.</summary>
-    public int PlannerMostWork { get; init; } = 600_000;
-
-    /// <summary>The work counted a candidate judged cheaply (about 25 µs in Debug, the making of it with it).</summary>
-    public int PlannerCheapWork { get; init; } = 25;
-
-    /// <summary>
-    /// 1: a plan keeps every sight test it makes (<see cref="CameraArena.Memo"/>), and one asked again is answered from there for no work.
-    /// 0, as before: each asked is made again. The chain found is the same either way; only the work falls.
+    /// 1: a plan keeps every sight test it makes (<see cref="CameraArena.Memo"/>), and one asked again is answered from there.
+    /// 0, as before: each asked is made again. The chain found is the same either way.
     /// </summary>
     public int PlannerSightMemo { get; init; } = 1;
 
@@ -1340,28 +1321,35 @@ public sealed record CameraTuning
     /// </summary>
     public int PlannerRefuseFirst { get; init; } = 1;
 
-    /// <summary>The work counted a sight test (about 14 µs in Debug).</summary>
-    public int PlannerSightWork { get; init; } = 14;
-
-    /// <summary>The work counted a transition priced (about 1 µs in Debug).</summary>
-    public int PlannerPriceWork { get; init; } = 1;
-
-    /// <summary>The work counted a pair of candidates the path's search looks at.</summary>
-    public int PlannerStepWork { get; init; } = 1;
-
-    /// <summary>How many moments a sequence's first plan covers, the rest planned as it rides them (a first plan due in few ticks). 0: <see cref="PlannerHorizon"/>.</summary>
-    public int PlannerFirstHorizon { get; init; } = 1;
+    /// <summary>
+    /// How many moments a plan covers (docs/battle-camera-design.md, section 10), a sequence's first and a replan behind kept takes
+    /// alike, so the take before a strike is chosen knowing the strike; the rest are planned as it's ridden. 0: every moment. 4: at 3,
+    /// over the ten tapes searched at once, one attacker more is hidden (5 for 4: `181708`'s 6434) for one reversal fewer; under the
+    /// worker the two hide the same five.
+    /// </summary>
+    public int PlannerHorizon { get; init; } = 4;
 
     /// <summary>
-    /// The view the player's turn left (rule 10): a plan's first take whose aim stays within <see cref="PlannerLeftoverAim"/> units of
-    /// the pose the sequence began from and which begins within <see cref="PlannerLeftoverYaw"/> degrees of its yaw is still that view,
-    /// which a replan or extension doesn't keep: it plans everything the timeline holds from the mover (section 10).
-    /// Off (0) by default: on the four tapes of Nov 30 at 0.5 it fired on most sequences, and the plans from the mover it made landed
-    /// 40 to 215 ticks late, after cuts and reversals the kept take hadn't had (section 10, "Replanning"); it waits on plans being cheaper.
+    /// A plan stopped at the horizon is extended behind its last take as the camera reaches that take, or once the ticks till it may be
+    /// left, at this much work a tick, hold no more than <see cref="PlannerHorizon"/> moments' expected work: what the battle's plans have
+    /// counted a moment (<see cref="CameraChain.Planning.Work"/>), <see cref="PlannerMomentWork"/> till one is done. Both are the pumped
+    /// planner's budget and estimate, kept so the extensions begin where the tapes of Dec 4 had them; slice 21 removes extensions.
     /// </summary>
-    public float PlannerLeftoverAim { get; init; } = 0;
+    public int PlannerExtendRate { get; init; } = 4500;
 
-    /// <inheritdoc cref="PlannerLeftoverAim"/>
+    /// <inheritdoc cref="PlannerExtendRate"/>
+    public int PlannerMomentWork { get; init; } = 40_000;
+
+    /// <summary>
+    /// The view the player's turn left (rule 10): a plan's first take whose aim stays within <see cref="PlannerLeftoverWithin"/> units of
+    /// the pose the sequence began from and which begins within <see cref="PlannerLeftoverYaw"/> degrees of its yaw is still that view,
+    /// which a replan or extension doesn't keep: it plans everything the timeline holds from the mover (section 10). A first plan covers
+    /// the horizon, but one begun before the timeline was complete is replanned behind the take it's travelling to, which is often that
+    /// view: over the ten tapes searched at once it leaves 4 attackers hidden where 7 are without it. 0: the view kept as any take.
+    /// </summary>
+    public float PlannerLeftoverWithin { get; init; } = 0.5f;
+
+    /// <inheritdoc cref="PlannerLeftoverWithin"/>
     public float PlannerLeftoverYaw { get; init; } = 10;
 
     /// <summary>
@@ -1376,81 +1364,25 @@ public sealed record CameraTuning
     /// </summary>
     public int PlannerPathRepairs { get; init; } = 8;
 
-    /// <summary>The most candidates a repair's cut judges with sight, cheapest first, for one that sees its strike; outside the budget.</summary>
+    /// <summary>The most candidates a repair's cut judges with sight, cheapest first, for one that sees its strike.</summary>
     public int PlannerCutTries { get; init; } = 200;
 
     /// <summary>
-    /// How many moments past the takes held fixed the driver plans at once (section 10, "A work budget"), the rest planned as the takes
-    /// are used up. 0: every moment.
-    /// </summary>
-    public int PlannerHorizon { get; init; } = 4;
-
-    /// <summary>
-    /// The fewest moments a replan behind takes held fixed (or an extension past the horizon) covers. It covers more, up to
-    /// <see cref="PlannerHorizon"/>, only as their expected work (<see cref="PlannerMomentWork"/> a moment, or what plans so far have
-    /// spent a moment) fits in the budget over the ticks till the last kept take may be left; the rest are planned as it's ridden.
-    /// </summary>
-    public int PlannerReplanHorizon { get; init; } = 1;
-
-    /// <summary>The work a moment is expected to cost until the battle's plans have measured it (see <see cref="PlannerReplanHorizon"/>).</summary>
-    public int PlannerMomentWork { get; init; } = 40_000;
-
-    /// <summary>
-    /// The most work any tick spends planning, ever. A plan not done on the tick it's needed (a replan as its last kept take may be left,
-    /// a repair within the lead) is given up to this in that tick and is capped (<see cref="PlannerCappedTake"/>); one still not done goes
-    /// on at this a tick. Twice <see cref="PlannerBudget"/>: a capped plan's path is no longer every pair of two whole groups, so a hurried
-    /// plan is done in a few ticks at this, each costing at most twice an ordinary one. It was 25,000, which with whole groups metered
-    /// out 80 to 119 thousand transitions over 7 to 10 ticks of 25 to 50 ms each: the hitch the player felt.
-    /// </summary>
-    public int PlannerHurryMost { get; init; } = 9_000;
-
-    /// <summary>
-    /// A capped plan (out of work, or hurried) judges each group with sight, cheapest first, until it has this many alive, and finds its
-    /// path among those judged, as an uncapped one does, never among a whole group judged only cheaply (whose every pair with the next
-    /// group's was priced: 80 to 119 thousand transitions). 24 is ChainKeepBest, what thinning keeps first; 6 and 12 left attackers
-    /// hidden on the tapes that 24 shows.
+    /// A plan hurried (not done when it's due) judges each group with sight, cheapest first, until it has this many alive, and finds its
+    /// path among those judged, never among a whole group judged only cheaply (whose every pair with the next group's would be priced: 80
+    /// to 119 thousand transitions). 24 is ChainKeepBest, what thinning keeps first; 6 and 12 left attackers hidden on the tapes that 24
+    /// shows.
     /// </summary>
     public int PlannerCappedTake { get; init; } = 24;
 
     /// <summary>
-    /// Where a plan's search runs (docs/battle-camera-design.md, section 10, "Planning on another thread"). 0: pumped on the main
-    /// thread <see cref="PlannerBudget"/> work a tick, as ever. 1: on a worker thread, against where the bodies are drawn and an arena
-    /// of its own frozen on the tick it's begun; the main thread finishes it and puts it in place on the first tick it finds the search
-    /// done, never waiting on it. 2: the same path run at once on the main thread, its search to the end on the tick it's begun: the
-    /// limit of an infinitely fast worker, the same every run, for tests and replays.
+    /// Where a plan's search runs (docs/battle-camera-design.md, section 10). 1, as played: on a worker thread, against where the bodies
+    /// are drawn and an arena of its own frozen on the tick it's begun; the main thread finishes it and puts it in place on the first tick
+    /// it finds the search done, never waiting on it. 2 (or any other): the same path run at once on the main thread, its search to the
+    /// end on the tick it's begun: the limit of an infinitely fast worker, the same every run, for tests and replays. A tape's header
+    /// from before the worker says 0, which replays at once.
     /// </summary>
-    public int PlannerThread { get; init; }
-
-    /// <summary>
-    /// The rail (docs/battle-camera-design.md, section 10): where the search is apart (<see cref="PlannerThread"/> 1 or 2), every plan, a
-    /// sequence's first and a replan behind kept takes alike, covers what the timeline holds up to <see cref="PlannerRailHorizon"/>, in place of
-    /// <see cref="PlannerFirstHorizon"/> and the budget's sizing of <see cref="PlannerReplanHorizon"/>. 0 gives those back. Under
-    /// <see cref="PlannerThread"/> 0 it means nothing.
-    /// </summary>
-    public int PlannerRail { get; init; } = 1;
-
-    /// <summary>
-    /// The moments a plan on the rail covers (<see cref="PlannerRail"/>), in place of <see cref="PlannerHorizon"/>, which the pumped
-    /// planner's sizing also reads. 4: at 3, over the ten tapes searched at once, one attacker more is hidden (5 for 4: `181708`'s 6434)
-    /// for one reversal fewer; under the worker the two hide the same five (docs/battle-camera-design.md, section 10).
-    /// </summary>
-    public int PlannerRailHorizon { get; init; } = 4;
-
-    /// <summary>
-    /// The most work a plan on the rail may spend (<see cref="PlannerRail"/>), in place of <see cref="PlannerMostWork"/>, which was sized for
-    /// a main thread metered a budget a tick and capped 22 of the rail's 326 plans over the ten tapes, two of them leaving attackers
-    /// hidden that the uncapped plan shows. The most an uncapped plan of the rail spends there is 1.86 million; on the worker the clock is
-    /// the real limit, a plan not done when it's due being hurried as ever.
-    /// </summary>
-    public int PlannerRailMostWork { get; init; } = 2_400_000;
-
-    /// <summary>
-    /// On the rail (<see cref="PlannerRail"/>), <see cref="PlannerLeftoverAim"/>'s place: a replan or an extension whose first take is still
-    /// the view the turn left plans everything the timeline holds from the mover rather than keep it (rule 10). A first plan on the rail
-    /// covers the whole, but one begun before the timeline was complete is replanned behind the take it's travelling to, which is often
-    /// that view, so it isn't moot: over the ten tapes under PlannerThread 2 it leaves 4 attackers hidden where 7 are without it.
-    /// </summary>
-    public float PlannerRailLeftoverAim { get; init; } = 0.5f;
+    public int PlannerThread { get; init; } = 1;
 
     /// <summary>The driver's orbit where the timeline holds nothing to show, degrees a second, so the camera is never at rest (rule 4).</summary>
     public float PlannerIdleTurn { get; init; } = 3;

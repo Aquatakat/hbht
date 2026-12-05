@@ -206,11 +206,10 @@ public sealed class CameraArena
     /// How much of <paramref name="s"/> <paramref name="shot"/> shows, framing aside: the share of its sight points (<see cref="Points"/>,
     /// over its outline as the lens sees it, from its feet to near its head) that neither another body nor the arena hides. Its height
     /// is the body's standing at it in <paramref name="bodies"/>, else its sphere's. Once too few points are left for it to show
-    /// <see cref="CameraTuning.SightShowsLeast"/>, it stops, the share so far standing. Each sight test counts
-    /// <see cref="CameraTuning.SightTestCount"/> toward <see cref="SightTests"/>, the planner's work, for the sweeps it makes.
+    /// <see cref="CameraTuning.SightShowsLeast"/>, it stops, the share so far standing. Each counts one toward <see cref="SightTests"/>.
     /// </summary>
     /// <summary>
-    /// Where set (a plan being made sets its own as it's pumped), what <see cref="Showing"/> found for each pose, subject and bodies asked
+    /// Where set (a plan being made sets its own), what <see cref="Showing"/> found for each pose, subject and bodies asked
     /// already: asked again, it's answered from here and counts no sight tests. Showing is a pure function of those, so the answer is the
     /// same to the bit; only the work counted falls.
     /// </summary>
@@ -234,7 +233,7 @@ public sealed class CameraArena
 
     private CameraSight Show(Shot shot, ShotSubject s, IReadOnlyList<CameraBody> bodies)
     {
-        SightTests += Tuning.SightTestCount;
+        SightTests++;
         var eye = shot.Eye;
         var height = 2 * s.Radius;
         for (var k = 0; k < bodies.Count; k++)

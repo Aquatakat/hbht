@@ -485,22 +485,15 @@ internal static partial class PlanReport
             var late = _drivers.SelectMany(d => d.FirstLate).Order().ToList();
             if (late.Count > 0)
                 sb.AppendLine($"  driven camera: first plans late {string.Join(" ", late)} (median {late[late.Count / 2]}); plans {_drivers.Sum(d => d.Plans)}, "
-                    + $"none kept for a moment joined to one after {_drivers.Sum(d => d.JoinedDropped)}; most work a tick {(_drivers.Count > 0 ? _drivers.Max(d => d.MostWork.Planned) : 0)} (in a tick nothing hurried {(_drivers.Count > 0 ? _drivers.Max(d => d.MostOrdinary) : 0)}, a step at most {(_drivers.Count > 0 ? _drivers.Max(d => d.MostStep) : 0)}, no path behind kept takes {_drivers.Sum(d => d.NoPath)}); "
-                    + $"hurried {_drivers.Sum(d => d.Hurried)} (replans finished late by {string.Join(" ", _drivers.SelectMany(d => d.HurriedLate).Order())}); its cuts: "
+                    + $"none kept for a moment joined to one after {_drivers.Sum(d => d.JoinedDropped)}; no path behind kept takes {_drivers.Sum(d => d.NoPath)}; "
+                    + $"hurried {_drivers.Sum(d => d.Hurried)}; its cuts: "
                     + string.Join(" | ", _drivers.SelectMany(d => d.CutNotes))
                     + $"; strikes no take was for {_drivers.Sum(d => d.UnplannedNotes.Count)}: " + string.Join(" | ", _drivers.SelectMany(d => d.UnplannedNotes))
-                    + $"; plans in place empty {_drivers.Sum(d => d.EmptyNotes.Count)}: " + string.Join(" | ", _drivers.SelectMany(d => d.EmptyNotes))
-                    + $"; hurried late {string.Join(" ", _drivers.SelectMany(d => d.HurriedLate))}");
-            // Plans searched apart (PlannerThread 1 and 2): a line each as it landed, for measuring.
+                    + $"; plans in place empty {_drivers.Sum(d => d.EmptyNotes.Count)}: " + string.Join(" | ", _drivers.SelectMany(d => d.EmptyNotes)));
+            // A line each plan as it landed, for measuring.
             foreach (var x in _drivers.SelectMany(d => d.Landings))
-                sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                    $"  LANDED began {x.Began} landed {x.Landed} moments {x.Moments} search {x.SearchMs:F2} ms finish {x.FinishMs:F3} ms since {x.SinceMs:F2} ms capped {x.Capped}"));
-            if (_drivers.Any(d => d.FreezeMs.Count > 0))
-                sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"  apart: searches cancelled {_drivers.Sum(d => d.SearchesCancelled)}, capped {_drivers.Sum(d => d.Capped)}; FREEZE ms {string.Join(" ", _drivers.SelectMany(d => d.FreezeMs).Select(m => m.ToString("F3", CultureInfo.InvariantCulture)))}"));
-            lock (CameraChain.Planning.Calibration)
-                sb.AppendLine("  planning: largest step by phase " + string.Join(", ", CameraChain.Planning.LargestStep.OrderBy(k => k.Key).Select(k => $"{k.Key}: {k.Value}"))
-                    + "; ms by phase " + string.Join(", ", CameraChain.Planning.Calibration.OrderBy(k => k.Key).Select(k => string.Create(CultureInfo.InvariantCulture, $"{k.Key}: {k.Value.Ms:F0} ms {k.Value.Work} work")))
-                    + string.Create(CultureInfo.InvariantCulture, $"; slowest tick {(_drivers.Count > 0 ? _drivers.Max(d => d.Slowest.Ms) : 0):F1} ms; planning ticks over 20 ms {_drivers.Sum(d => d.PlanningTicks.Count(x => x.Ms > 20))} of {_drivers.Sum(d => d.PlanningTicks.Count)}"));
+                sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"  LANDED began {x.Began} landed {x.Landed} moments {x.Moments} hurried {x.Hurried}"));
+            sb.AppendLine(CultureInfo.InvariantCulture, $"  searches cancelled {_drivers.Sum(d => d.SearchesCancelled)}");
             sb.AppendLine(CultureInfo.InvariantCulture, $"  chain plans {_plans} ({_replansDiffering} replanned on completing and differing); takes a sequence: {Dist(_takesPerSeq)}; moments a take: {Dist(_momentsPerTake)}");
             sb.AppendLine("  moves: " + string.Join(", ", _moves.OrderByDescending(k => k.Value).Select(k => $"{k.Key} {k.Value}")));
             sb.AppendLine("  start pitches: " + string.Join(", ", _chainPitches.OrderBy(k => k.Key).Select(k => $"{k.Key}° {k.Value}")));
