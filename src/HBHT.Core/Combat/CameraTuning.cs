@@ -1395,6 +1395,10 @@ public sealed record CameraTuning
     /// <summary>A plan from the mover is due at most this many ticks after it's begun: the camera holds its pose till then (rule 4).</summary>
     public int PlannerFirstMost { get; init; } = 30;
 
+    /// <summary>A plan from the mover is never due sooner than this many ticks after it's begun unless the camera must be in its first
+    /// strike's take sooner: a machine that searches a plan in full in a few ticks isn't hurried.</summary>
+    public int PlannerFirstLeast { get; init; } = 8;
+
     /// <summary>
     /// Where a plan's search runs (docs/battle-camera-design.md, section 10). 1, as played: on a worker thread, against where the bodies
     /// are drawn and an arena of its own frozen on the tick it's begun; the main thread finishes it and puts it in place on the first tick

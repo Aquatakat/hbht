@@ -748,9 +748,12 @@ public sealed class CameraDriver
     /// </summary>
     private static int FromTheMoverDue(IReadOnlyList<CameraMoment> rest, int now, CameraTuning t)
     {
-        var strikes = rest.SelectMany(m => m.Strikes).ToList();
+        // Strikes still to come: a moment's strike already struck, held, has no deadline (it made every such plan due on its first tick).
+        var strikes = rest.SelectMany(m => m.Strikes).Where(s => s.Tick > now).ToList();
+        // With none, by the first moment's end, as a lull's take is due.
         var by = strikes.Count > 0 ? strikes.Min(s => s.Tick) : rest[0].End;
-        return Math.Max(now, Math.Min(now + t.PlannerFirstMost, by - t.ChainLead - t.PlannerFirstLead));
+        var due = Math.Clamp(by - t.ChainLead - t.PlannerFirstLead, now + t.PlannerFirstLeast, now + t.PlannerFirstMost);
+        return Math.Max(now, Math.Min(due, by - t.ChainLead));
     }
 
     /// <summary>Plans hurried, not done on the tick they were due (<see cref="Pending.Due"/>).</summary>
@@ -1008,7 +1011,8 @@ public sealed class CameraDriver
         _pending = new Pending(planning, k > 0 ? Plan : null, k, rest, why, dropped, now, signature)
         {
             Beyond = beyond,
-            Due = k > 0 ? Due(Plan!, k) : FromTheMoverDue(rest, now, t),
+            // Planned again after a late plan didn't join: due at once, one moment from where the camera is.
+            Due = k > 0 ? Due(Plan!, k) : _again ? now : FromTheMoverDue(rest, now, t),
             Own = own,
             Number = number,
             Again = _again,
@@ -1075,6 +1079,7 @@ public sealed class CameraDriver
             {
                 apart.Hurry();
                 Hurried++;
+                Note(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, hurried: due {due}{(p.Kept > 0 ? $" as its last kept take may be left" : "")}, first strike {p.Moments.SelectMany(m => m.Strikes).Where(s => s.Tick > p.Began).Select(s => (int?)s.Tick).Min()}"));
             }
             return false;
         }
