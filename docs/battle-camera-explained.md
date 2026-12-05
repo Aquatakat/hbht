@@ -1,6 +1,6 @@
 # The battle camera, explained
 
-Written Nov 28, 2026, at commit `806d7427`, for someone who plays the game and has never read the camera's code. It describes what the battle camera does today, mode by mode, and why it is hard to steer. It's a map, not a plan: [the handoff](battle-camera-handoff.md) says where the new camera stands, and [cameras.md](systems/cameras.md) has the history behind each rule.
+Written Nov 28, 2026, at commit `806d7427`, for someone who plays the game and has never read the camera's code. It describes what the battle camera does today, mode by mode, and why it is hard to steer. It's a map, not a plan: [the design](battle-camera-design.md) says where the new camera stands, and [cameras.md](systems/cameras.md) has the history behind each rule.
 
 Four agents each read one part of the code (the camera's own shots, the per-tick pipeline and the mover, the director, the composer), and I checked their accounts against the code wherever a claim carries weight here. Methods are named rather than line numbers, so the text survives small edits. Sections 1 to 9 describe the code. Section 10 is my opinion, and says so. The user's rules and their design for a new camera are in [the design and plan](battle-camera-design.md). It describes the old camera, which is the default till the plan's last slice deletes it; delete this then, or fold what's still true into cameras.md.
 
