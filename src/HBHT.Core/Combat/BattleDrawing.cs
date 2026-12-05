@@ -369,6 +369,17 @@ public sealed class BattleDrawing
     }
 
 
+    /// <summary>Whether a frame draws a body.</summary>
+    private static bool Draws(BattleFrame frame, Combatant body)
+    {
+        foreach (var b in frame.Bodies)
+        {
+            if (b.Combatant == body)
+                return true;
+        }
+        return false;
+    }
+
     /// <summary>Under Start Early, the director films a frame composed: its camera is the director's.</summary>
     private void Direct(BattleFrame frame)
     {
@@ -380,11 +391,31 @@ public sealed class BattleDrawing
             Camera.Cut();
     }
 
+    /// <summary>
+    /// The goings kept from the host, each of a body the frame still draws: one a jump of its timeline carried past its leaving, fading
+    /// out where it was last drawn (<see cref="BattleComposer.Departing"/>).
+    /// </summary>
+    private readonly List<CombatantGone> _going = [];
+
     private void Draw(BattleFrame frame)
     {
         Frame = frame;
         foreach (var cue in frame.Cues)
-            _host?.Cue(cue);
+        {
+            // A body's going is the host's once it's drawn no more: the runtime frees the body's view on it, so one handed over as the
+            // jump landed took the body off the screen whole, the fade the composer drew for it never seen (the user's bear, Dec 4).
+            if (cue is CombatantGone gone && Draws(frame, gone.Combatant))
+                _going.Add(gone);
+            else
+                _host?.Cue(cue);
+        }
+        for (var i = 0; i < _going.Count; i++)
+        {
+            if (Draws(frame, _going[i].Combatant))
+                continue;
+            _host?.Cue(_going[i]);
+            _going.RemoveAt(i--);
+        }
         Camera.Position = frame.Camera.Position;
         Camera.Aim = frame.Camera.Aim;
         Camera.LookXZ = frame.Camera.LookXZ;

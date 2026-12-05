@@ -330,14 +330,15 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         var zone = new ZoneEngine(built.Game, built.Streamer);
         zone.Keys.Output = recorder;
         recorder.Keys = zone.Keys;
-        var drawing = new BattleDrawing(built.Battle, recorder, null, audio) { Budget = null, TicksAhead = 97, Turns = turns, HandCamera = hand };
+        var views = new Views();
+        var drawing = new BattleDrawing(built.Battle, recorder, views, audio) { Budget = null, TicksAhead = 97, Turns = turns, HandCamera = hand };
         // The composer's search counted in work, not time, so a fight plays the same however busy the machine (the clock's 2 ms let it
         // play two fights from the same code under load): stopped on its SearchChecks-th start tried in a drawn tick, about what 2 ms
         // allows here unloaded (docs/systems/cameras.md, "The watch").
         drawing.Composer.SearchChecks = SearchChecks;
         zone.Camera = drawing.Camera;
         var run = new Run { Built = built, Drawing = drawing, Recorder = recorder, Zone = zone, Meanwhile = meanwhile };
-        var watch = turns == CombatTurns.StartEarly ? new Watch(drawing) : null;
+        var watch = turns == CombatTurns.StartEarly ? new Watch(drawing, views) : null;
         run.Watch = watch;
         begun?.Invoke(run);
         run.Recorded.Add(Digest(drawing.Frame));
@@ -504,12 +505,35 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     // What's checked of the drawing under Start Early
 
     /// <summary>
+    /// The bodies' views as the runtime keeps them (<c>Game.Combat.cs</c>): one made as the drawing hands it a body's coming, freed as
+    /// it hands it the body's going. A body drawn with none isn't seen.
+    /// </summary>
+    private sealed class Views : ICombatHost
+    {
+        public HashSet<Combatant> Shown { get; } = [];
+
+        public void Cue(CombatCue cue)
+        {
+            switch (cue)
+            {
+                case CombatantJoined joined:
+                    Shown.Add(joined.Combatant);
+                    break;
+                case CombatantGone gone:
+                    Shown.Remove(gone.Combatant);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
     /// Checks a battle's drawing under Start Early as it's drawn (Start Early): every body is drawn from a tick of the recording
     /// no earlier than the last it was drawn from, as the recording has it there; no body is in two actions' episodes at once; no two
     /// bodies drawn from different ticks come nearer than either tick recorded them, where they touch; a turn the player plays shows only
-    /// once the drawing has caught up; and every cue, sound call and emitter start recorded is played once.
+    /// once the drawing has caught up; every body drawn has its view, its going handed to the host only once it's drawn no more; and
+    /// every cue, sound call and emitter start recorded is played once.
     /// </summary>
-    private sealed class Watch(BattleDrawing drawing)
+    private sealed class Watch(BattleDrawing drawing, Views views)
     {
         private readonly Dictionary<int, Dictionary<Combatant, System.Numerics.Vector3>> _places = [];
         private readonly Dictionary<object, int> _recorded = new(ReferenceEqualityComparer.Instance);
@@ -517,6 +541,9 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         private readonly Dictionary<(object, int), int> _emittersRecorded = [], _emittersDrawn = [];
         private readonly Dictionary<Combatant, int> _ticks = [];
         private readonly HashSet<DrawnAction> _started = [];
+
+        /// <summary>Drawn ticks on which a body faded where it was last drawn, a jump having carried it past its leaving (<see cref="BattleComposer.Departing"/>).</summary>
+        public int FadedInPlace { get; private set; }
 
         /// <summary>Drawn ticks on which two actions drew their own ticks at once.</summary>
         public int Overlapping { get; private set; }
@@ -672,9 +699,14 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
             foreach (var b in f.Bodies)
             {
                 var c = b.Combatant;
+                // The host has a view for each body drawn: one fading where it was last drawn too, its going kept back till it's gone.
+                Assert.True(views.Shown.Contains(c), $"{c} is drawn at alpha {b.Alpha} at drawn tick {d}, but the host was handed its going");
                 // A body carried past its leaving fades where it was last drawn, from no tick.
                 if (composer.Departing(c))
+                {
+                    FadedInPlace++;
                     continue;
+                }
                 // Each body is drawn from its own tick, never an earlier one than before, as the recording has it there.
                 var t = composer.DrawnTickOf(c) ?? throw new Xunit.Sdk.XunitException($"{c} is drawn but has no tick");
                 if (_ticks.TryGetValue(c, out var before))
@@ -701,8 +733,9 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
                         continue;
                     if (tx == ty)
                         continue;
-                    // Nor does one drawn freed, dead or fled and fading: the last word leaves it alone, its fade drawn in full.
-                    if ((x.Standing & BodyState.Freed) != 0 || (y.Standing & BodyState.Freed) != 0)
+                    // Nor does one drawn leaving, dead and falling or freed and fading: the last word leaves it alone, its fall and
+                    // its fade drawn in full.
+                    if ((x.Standing & (BodyState.Freed | BodyState.Dead)) != 0 || (y.Standing & (BodyState.Freed | BodyState.Dead)) != 0)
                         continue;
                     var reach = x.Combatant.Body.Sphere.Radius + y.Combatant.Body.Sphere.Radius;
                     var apart = System.Numerics.Vector3.Distance(x.Centre, y.Centre);

@@ -501,8 +501,9 @@ public sealed partial class BattleComposer
 
     /// <summary>
     /// Whether no body the player's turn <paramref name="b"/> brings on as it opens (a reserve, joining as the round turns) would stand
-    /// on one still fading behind it. In 1.0 the dead one had faded before the reserve came; drawn together, the last word brought the
-    /// dead one on, and it went at once, without its fade. Those fading are added to <paramref name="holding"/>, if given.
+    /// on one still falling or fading behind it. In 1.0 the dead one had faded before the reserve came; drawn together, the last word
+    /// brought the dead one on, and it went at once, without its fade. The last word leaves a body drawn leaving alone now
+    /// (<see cref="Resolve"/>), so this is all that keeps the two apart. Those leaving are added to <paramref name="holding"/>, if given.
     /// </summary>
     private bool Unburied(DrawnAction b, List<Combatant>? holding)
     {
@@ -1528,6 +1529,22 @@ public sealed partial class BattleComposer
         return false;
     }
 
+    /// <summary>
+    /// Whether a body is drawn leaving the battle on tick <paramref name="t"/>: dead, falling or lying where it fell till the battle
+    /// frees it, or freed (<see cref="FreedAt"/>). All that's left of its timeline is its fall and its fade.
+    /// </summary>
+    private bool LeavingAt(Combatant c, int t)
+    {
+        if (t < _actions.Kept || t > _actions.Last)
+            return false;
+        foreach (var b in _actions[t].Bodies)
+        {
+            if (b.Combatant == c)
+                return (b.Standing & (BodyState.Freed | BodyState.Dead)) != 0;
+        }
+        return false;
+    }
+
     private Vector3? Centre(Combatant c, int t)
     {
         foreach (var b in _actions[t].Bodies)
@@ -1725,9 +1742,11 @@ public sealed partial class BattleComposer
             var drawn = new List<(Combatant Body, int Tick, Vector3 At)>();
             foreach (var (body, track) in _tracks)
             {
-                // A body drawn freed (dead or fled, fading) is out of the battle: it blocks nobody, and bringing it on would cut its fade short.
+                // A body drawn leaving, dead (falling, or lying where it fell) or freed (dead or fled, fading), blocks nobody: a death
+                // takes its footprint off the grid (Combatant.Death), and the battle may have let the body go since. Bringing it on
+                // would cut its fall and its fade short: the corpse a walker closed on stopped mid-fall and went (the user's bear, Dec 4).
                 var t = Math.Min(track.Cursor, _actions.Last);
-                if (!track.Gone && track.Cursor >= _actions.Kept && !FreedAt(body, t) && Centre(body, t) is { } at)
+                if (!track.Gone && track.Cursor >= _actions.Kept && !LeavingAt(body, t) && Centre(body, t) is { } at)
                     drawn.Add((body, t, at));
             }
             Combatant? behind = null;
@@ -1930,8 +1949,8 @@ public sealed partial class BattleComposer
         && n.Action.Parts[n.Part].Strike is { } strike && n.Action.TickAt(d, n.Part) >= Math.Max(strike, n.From);
 
     /// <summary>
-    /// The body fading behind that one drawn at tick <paramref name="tick"/> would come within reach of, nearer than either's tick
-    /// recorded them (<see cref="Resolve"/>'s test), if any.
+    /// The body leaving behind, falling or fading (<see cref="LeavingAt"/>), that one drawn at tick <paramref name="tick"/> would come
+    /// within reach of, nearer than either's tick recorded them (<see cref="Resolve"/>'s test), if any.
     /// </summary>
     private Combatant? FadingUnder(Combatant body, int tick)
     {
@@ -1939,7 +1958,7 @@ public sealed partial class BattleComposer
             return null;
         foreach (var (other, track) in _tracks)
         {
-            if (other == body || track.Gone || track.Cursor >= tick || !FreedAt(other, track.Cursor) || CentreAt(other, track.Cursor) is not { } there)
+            if (other == body || track.Gone || track.Cursor >= tick || !LeavingAt(other, track.Cursor) || CentreAt(other, track.Cursor) is not { } there)
                 continue;
             var apart = Vector3.Distance(at, there);
             if (apart >= body.Body.Sphere.Radius + other.Body.Sphere.Radius)
