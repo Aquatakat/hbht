@@ -1004,8 +1004,15 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
     /// for; a cut-scene and a battle let the free camera's and the overlay's keys through; and in trek anything the press
     /// didn't do.
     /// </summary>
-    /// <summary>Every event, before the views take theirs: which the player is using in the menus, the mouse or a controller (<see cref="TrackPointer"/>).</summary>
-    public override void _Input(InputEvent e) => TrackPointer(e);
+    /// <summary>
+    /// Every event, before the views take theirs: whether the pointer moved (<see cref="Views.UiPointer.Watch"/>), and which the
+    /// player is using in the menus, the mouse or a controller (<see cref="TrackPointer"/>).
+    /// </summary>
+    public override void _Input(InputEvent e)
+    {
+        Views.UiPointer.Watch(e);
+        TrackPointer(e);
+    }
 
     public override void _UnhandledInput(InputEvent e)
     {

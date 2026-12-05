@@ -40,6 +40,47 @@ public static class UiPointer
             InUse = false;
     }
 
+    /// <summary>
+    /// Whether the motion event last watched (<see cref="Watch"/>) left the pointer where it was, so it isn't the hand's and
+    /// hovers nothing. Godot sends a motion event with the pointer where it lies whenever what's under it may have changed, a
+    /// menu redrawn after a press among them, and a mouse at rest shakes a pixel: hovering by either gave the cursor back to the
+    /// row a resting mouse lay over each time the keys or a controller moved it.
+    /// </summary>
+    public static bool Still { get; private set; }
+
+    /// <summary>How far, in the window's pixels, the pointer must go from where a key or a controller's press found it to hover again.</summary>
+    public const float RestSlack = 4;
+
+    private static Vector2? _at;
+    private static Vector2? _rested;
+
+    /// <summary>
+    /// Keeps <see cref="Still"/> by an event, before a view takes it: a motion event that leaves the pointer where the last one
+    /// did is still, and so is one within <see cref="RestSlack"/> of where a key's or a controller's press found the pointer,
+    /// until the mouse leaves that or presses a button.
+    /// </summary>
+    public static void Watch(InputEvent e)
+    {
+        switch (e)
+        {
+            case InputEventMouseMotion motion:
+                var at = motion.GlobalPosition;
+                if (_rested is { } rest && at.DistanceTo(rest) > RestSlack)
+                    _rested = null;
+                Still = _rested is not null || at == _at;
+                _at = at;
+                break;
+            case InputEventMouseButton:
+                _rested = null;
+                Still = false;
+                break;
+            case InputEventKey { Pressed: true } or InputEventJoypadButton { Pressed: true }
+                or InputEventJoypadMotion { AxisValue: > 0.5f or < -0.5f }:
+                _rested = _at;
+                break;
+        }
+    }
+
     /// <summary>Whether an event is the left button going down.</summary>
     public static bool Clicked(InputEvent e) => e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left };
 

@@ -100,7 +100,7 @@ public partial class SystemTabView : Control
             return;
         var handled = @event switch
         {
-            InputEventMouseMotion motion => Hover(motion.Position),
+            InputEventMouseMotion motion => !UiPointer.Still && Hover(motion.Position),
             InputEventMouseButton button when UiPointer.Wheel(button) is var turn and not 0 => Wheel(turn, button.Position),
             InputEventMouseButton button when UiPointer.Clicked(button) => Click(button.Position),
             _ => false,

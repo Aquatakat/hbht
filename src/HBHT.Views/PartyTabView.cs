@@ -207,10 +207,13 @@ public partial class PartyTabView : Control
     {
         // The game tracks it for the menus' events (Game.TrackPointer); the editor's panels have only this.
         if (!UiPointer.HostTracks)
+        {
+            UiPointer.Watch(@event);
             UiPointer.Track(@event);
+        }
         if (@event is InputEventMouseMotion motion)
         {
-            if (!Hover(motion.Position))
+            if (UiPointer.Still || !Hover(motion.Position))
                 return;
         }
         else if (UiPointer.Wheel(@event) is var turn and not 0 && @event is InputEventMouseButton wheel)

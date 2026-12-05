@@ -90,7 +90,7 @@ public partial class WorldTabView : Control
             if (!click)
                 return;
         }
-        else if (@event is InputEventMouseMotion || click)
+        else if (@event is InputEventMouseMotion && !UiPointer.Still || click)
         {
             var size = new Vector2I((int)Size.X, (int)Size.Y);
             var at = mouse.Position - (Vector2)((size - new Vector2I(FrameWidth, FrameHeight)) / 2);

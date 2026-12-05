@@ -209,7 +209,7 @@ public partial class Game
     private bool TalkPointer(GameSession session, InputEvent e)
     {
         var click = Views.UiPointer.Clicked(e);
-        if (e is not InputEventMouse mouse || !click && e is not InputEventMouseMotion)
+        if (e is not InputEventMouse mouse || !click && (e is not InputEventMouseMotion || Views.UiPointer.Still))
             return false;
         int? choice = null;
         switch (session.Mode)
@@ -288,7 +288,8 @@ public partial class Game
                 menu.ScrollBy(turn);
                 return Handled();
             }
-            if (row is not { } at)
+            // A pointer that hasn't moved hovers nothing, so a mouse left lying over a row doesn't take the cursor back from the keys.
+            if (row is not { } at || e is InputEventMouseMotion && Views.UiPointer.Still)
                 return false;
             _recording?.Event(new TapeEvent(TapeEventKind.Point, "battleMenu", at));
             menu.Point(at);
