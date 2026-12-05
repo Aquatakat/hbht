@@ -812,15 +812,13 @@ public static partial class CameraChain
     private static Group Make(IReadOnlyList<CameraMoment> moments, int first, int last, int now, Shot? present, CameraDice dice, CameraField field, bool thin)
     {
         var into = new List<Group>();
-        foreach (var _ in Making(moments, first, last, now, present, dice, field, thin, into))
-        {
-        }
+        Making(moments, first, last, now, present, dice, field, thin, into);
         return into[0];
     }
 
-    /// <summary><see cref="Make"/> a take at a time, yielding the work of each (<see cref="CameraTuning.PlannerCheapWork"/>); the group
-    /// lands in <paramref name="into"/> at the end. <paramref name="stop"/> true, no more takes are judged (a plan's work at its most).</summary>
-    private static IEnumerable<int> Making(IReadOnlyList<CameraMoment> moments, int first, int last, int now, Shot? present, CameraDice dice,
+    /// <summary><see cref="Make"/>, the group landing in <paramref name="into"/>. <paramref name="stop"/> true, no more takes are judged (a
+    /// plan hurried). Returns how many takes were judged cheaply.</summary>
+    private static int Making(IReadOnlyList<CameraMoment> moments, int first, int last, int now, Shot? present, CameraDice dice,
         CameraField field, bool thin, List<Group> into, Func<bool>? stop = null)
     {
         var t = field.Arena.Tuning;
@@ -859,11 +857,12 @@ public static partial class CameraChain
         g.Made = takes.Count;
         var all = new List<Candidate>();
         var none = new CameraInstant(0, [], [], []);
+        var cheap = 0;
         foreach (var take in takes)
         {
             if (stop?.Invoke() == true)
                 break;
-            yield return t.PlannerCheapWork;
+            cheap++;
             var j = CameraTakes.Judge(take, m, g.Instants, field, sight: false);
             if (!j.Allowed)
                 continue;
@@ -883,6 +882,7 @@ public static partial class CameraChain
         g.All = all;
         g.Candidates = thin ? Thin(all, present, t) : all;
         into.Add(g);
+        return cheap;
 
         // The eye and the pitch alone allow a pose (the scorer at an instant with nothing in it), judged into the arena's own list.
         bool Bare(Shot pose)

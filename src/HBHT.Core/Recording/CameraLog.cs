@@ -601,10 +601,8 @@ public sealed class CameraLog
                 w.WriteStartObject("making");
                 w.WriteString("why", making.Why);
                 w.WriteNumber("began", making.Began);
-                w.WriteNumber("work", making.Work);
                 w.WriteEndObject();
             }
-            w.WriteNumber("work", d.Work.Planned);
         }
         w.WriteNumber("plans", d.Plans);
         w.WriteNumber("repairs", d.Repairs);

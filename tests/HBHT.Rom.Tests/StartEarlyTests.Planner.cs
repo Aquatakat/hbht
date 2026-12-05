@@ -23,25 +23,20 @@ public sealed partial class StartEarlyTests
         public readonly Dictionary<string, int> Unseen = [];
         public readonly List<string> Notes = [];
         public readonly List<string> OpeningNotes = [];
-        public (long Planned, int Sight) MostWork;
-        public long MostOrdinary, MostStep;
-        public string OverNote = "";
-        public List<string> HurriedNotes = [];
         public List<string> UnplannedNotes = [], EmptyNotes = [];
         public List<int> FirstLate = [];
-        public int Capped, Hurried;
+        public int Hurried;
 
-        /// <summary>Plans searched apart that landed, and searches cancelled in flight (PlannerThread 1 and 2).</summary>
+        /// <summary>Plans that landed, and searches cancelled in flight.</summary>
         public int Landed, SearchesCancelled;
 
         /// <summary>Each sequence's first plan: the drawn tick, the moments it covers and the moments the timeline held.</summary>
         public List<(int Tick, int Covers, int Held)> FirstCovers = [];
-        public List<int> HurriedLate = [];
         public double Slowest;
         public int Plans, Replans, Repairs;
         public List<string> Digest = [];
         public List<string> CutNotes = [];
-        public int OverBudget, Budget, RanOn, TurnedBack, Predictions, PredictionsMissed;
+        public int RanOn, TurnedBack, Predictions, PredictionsMissed;
         public float PredictionOff;
         public string BridgeNote = "";
 
@@ -66,7 +61,6 @@ public sealed partial class StartEarlyTests
         public CameraTuning Tuning = new();
         public readonly List<OpeningMeasure> Opened = [];
         public string OpeningCost = "";
-        public long OpeningMostWork;
 
         /// <summary>The turns at openings in bins: under 30°, 30° to 60°, 60° to 90°, 90° or more; of those cut.</summary>
         public string Turns() => string.Create(CultureInfo.InvariantCulture,
@@ -136,20 +130,19 @@ public sealed partial class StartEarlyTests
             $"watching {Watching} ticks (in the player's turn {StickDriven}); last strike {LastStrike}; struck {Struck}, seen {Seen}, unseen {string.Join(", ", Unseen.Select(k => $"{k.Key} {k.Value}"))}; "
             + $"longest rest {RestLongest}; cuts watching {CutsWatching} (present camera's {PresentCutsWatching}); yaw rate {YawRate:F1}°/s, pitch rate {PitchRate:F1}°/s, yaw accel {YawAccel:F0}°/s², "
             + $"pitch accel {PitchAccel:F0}°/s², aim accel {AimAccel:F1} u/s²; eye below ground {BelowGround}; openings {Openings} (cut {OpeningsCut}, kept {OpeningsKept}, glided {OpeningsOther}); "
-            + $"plans {Plans}, replans {Replans}, repairs {Repairs}; most work a tick {MostWork.Planned} work, {MostWork.Sight} sight tests; slowest tick {Slowest:F1} ms; first plans late {string.Join(" ", FirstLate.Order())}; capped {Capped}; hurried {Hurried} (replans late by {string.Join(" ", HurriedLate.Order())}); ticks a tenth past the budget {OverBudget}; ran on {RanOn}, turned back {TurnedBack}; ticks drawn on the plan checked {Predictions}, off {PredictionsMissed} (most {PredictionOff:F4}); {BridgeNote}");
+            + $"plans {Plans}, replans {Replans}, repairs {Repairs}; slowest tick {Slowest:F1} ms; first plans late {string.Join(" ", FirstLate.Order())}; hurried {Hurried}; ran on {RanOn}, turned back {TurnedBack}; ticks drawn on the plan checked {Predictions}, off {PredictionsMissed} (most {PredictionOff:F4}); {BridgeNote}");
     }
 
     private static readonly Dictionary<string, PlannerMeasure> PlannerFights = [];
-
-    /// <summary>The scripted fights the driven camera is measured over; HBHT_PLANNER_FIGHTS (comma-separated) narrows them while surveying.</summary>
-    /// <summary>The most work one step of a plan may take: a candidate judged with sight through its instants, or one found its way on
-    /// (the largest over the five fights and the six tapes is about 1,100).</summary>
-    private const long PlannerStepMost = 2_000;
 
     /// <summary>What the drawn pose may pass the watch's accelerations by, measured tick to tick: 5%, a step's rounding where a path or a
     /// bridge sets off from the speed it estimates between the step drawn and the next (section 10).</summary>
     private const float PlannerLimitSlack = 1.05f;
 
+    /// <summary>For proving a change exact (env <c>HBHT_PLANNER_POSES</c>): every drawn tick's pose of each fight measured, appended to the file it names.</summary>
+    private static readonly string? PosesFile = Environment.GetEnvironmentVariable("HBHT_PLANNER_POSES");
+
+    /// <summary>The scripted fights the driven camera is measured over; HBHT_PLANNER_FIGHTS (comma-separated) narrows them while surveying.</summary>
     private static string[] PlannerFightNames => Environment.GetEnvironmentVariable("HBHT_PLANNER_FIGHTS") is { Length: > 0 } only
         ? only.Split(',') : ["wolves", "bandits", "rats", "wolves split", "bandits split"];
 
@@ -186,11 +179,14 @@ public sealed partial class StartEarlyTests
         // HBHT_PLANNER_PROBE=name:tick,tick… notes the pose, the plan's start and the coming results at those drawn ticks.
         var probe = (Environment.GetEnvironmentVariable("HBHT_PLANNER_PROBE") ?? "").Split(';').Where(p => p.StartsWith(name + ":", StringComparison.Ordinal))
             .SelectMany(p => p[(name.Length + 1)..].Split(',')).Select(int.Parse).ToHashSet();
-        var paced = (tuning ?? "").Contains("PlannerThread=1", StringComparison.Ordinal);
+        // Every plan searched at once (PlannerThread 2), unless the tuning given says otherwise.
+        tuning = "PlannerThread=2," + (tuning ?? Environment.GetEnvironmentVariable("HBHT_PLANNER_TUNING") ?? "");
+        var paced = tuning.Contains("PlannerThread=1", StringComparison.Ordinal);
         var frame = System.Diagnostics.Stopwatch.GetTimestamp();
+        var poses = new List<string>();
         var run = play(player ?? Dwelling, r =>
         {
-            r.Battle.CombatCamera.Tuning = (r.Battle.CombatCamera.Tuning with { Planner = 1 }).Parse(tuning ?? Environment.GetEnvironmentVariable("HBHT_PLANNER_TUNING") ?? "");
+            r.Battle.CombatCamera.Tuning = (r.Battle.CombatCamera.Tuning with { Planner = 1 }).Parse(tuning);
             var director = r.Drawing.Director;
             r.Watch!.Trace = (f, composer, d, cut) =>
             {
@@ -207,6 +203,8 @@ public sealed partial class StartEarlyTests
                 if (cam.Motion is not { } motion || cam.Finder is not { } finder)
                     return;
                 var shot = motion.Current;
+                if (PosesFile is not null)
+                    poses.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name} {d} {cut} {shot.Aim.X:R},{shot.Aim.Y:R},{shot.Aim.Z:R},{shot.Yaw:R},{shot.Pitch:R},{shot.Distance:R}"));
                 var driving = director.Driver.Active;
                 var live = composer.Live is not null;
                 // Every turn opening, a turn straight into another's among them: the turn shown, the character seen, the nearest enemy
@@ -551,13 +549,15 @@ public sealed partial class StartEarlyTests
                 }
             };
         });
+        if (PosesFile is not null)
+            lock (PlannerFights)
+                File.AppendAllLines(PosesFile, poses);
         var dr = run.Drawing.Director.Driver;
         m.LeadNote = $"lead-ins {dr.LeadIns.Count}, ending after the first strike {dr.LeadIns.Count(x => x.Strike is { } s && s <= x.End)}, longest {dr.LeadIns.Select(x => x.End - x.Tick + 1).DefaultIfEmpty().Max()} ticks";
-        (m.MostWork, m.Slowest, m.Plans, m.Replans, m.Repairs) = (dr.MostWork, run.Slowest, dr.Plans, dr.Replans, dr.Repairs);
+        (m.Slowest, m.Plans, m.Replans, m.Repairs) = (run.Slowest, dr.Plans, dr.Replans, dr.Repairs);
         m.Digest = run.Recorded;
         (m.CutNotes, m.Tuning) = (dr.CutNotes, run.Drawing.Director.Tuning);
-        m.Budget = m.Tuning.PlannerBudget;
-        (m.MostOrdinary, m.MostStep, m.UnplannedNotes, m.EmptyNotes) = (dr.MostOrdinary, dr.MostStep, dr.UnplannedNotes, dr.EmptyNotes);
+        (m.UnplannedNotes, m.EmptyNotes) = (dr.UnplannedNotes, dr.EmptyNotes);
         (m.RanOn, m.TurnedBack, m.JoinedDropped) = (dr.RanOn, dr.TurnedBack, dr.JoinedDropped);
         m.BridgeLongest = dr.Bridges.Select(b => b.Ticks).DefaultIfEmpty().Max();
         m.BridgeNote = $"bridges {dr.Bridges.Count(b => b.Kind != BridgeKind.Hold)} over {m.BridgeTicks} ticks of {m.Watching} watching, holds {dr.Bridges.Count(b => b.Kind == BridgeKind.Hold)} over {m.HoldTicks}; "
@@ -567,17 +567,8 @@ public sealed partial class StartEarlyTests
         m.Notes.AddRange(m.BridgeReversals.Select(x => "bridge reversal: " + x));
         m.Notes.AddRange(m.BridgeStrikesWorse.Select(x => "bridge strike worse: " + x));
         m.Notes.AddRange(m.ReversalNotes);
-        // The pump stops at the first unit that reaches the budget, so a tick may pass it by part of a unit (at most 457, a tenth): over it by more
-        // is a hurried plan's, given up to PlannerHurryMost in the tick it's needed.
-        m.OverBudget = dr.PlanningTicks.Count(x => x.Work > m.Budget * 1.1);
-        m.HurriedNotes = dr.HurriedNotes;
-        m.OverNote = string.Join(" ", dr.PlanningTicks.Where(x => x.Work > m.Budget * 1.1).Select(x => $"{x.Tick}:{x.Work}"));
-        (m.FirstLate, m.Capped) = (dr.FirstLate, dr.Capped);
-        (m.Hurried, m.HurriedLate) = (dr.Hurried, dr.HurriedLate);
+        (m.FirstLate, m.Hurried) = (dr.FirstLate, dr.Hurried);
         (m.Landed, m.SearchesCancelled, m.FirstCovers) = (dr.Landings.Count, dr.SearchesCancelled, dr.FirstCovers);
-        m.Notes.Add($"slowest driver tick {dr.Slowest.Tick}: {dr.Slowest.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms");
-        m.Notes.Add("planning ticks slowest: " + string.Join(", ", dr.PlanningTicks.OrderByDescending(x => x.Ms).Take(8).Select(x => $"{x.Tick} {x.Ms.ToString("F1", CultureInfo.InvariantCulture)} ms {x.Work} work"))
-            + $"; {dr.PlanningTicks.Count} ticks, work over 6000 {dr.PlanningTicks.Count(x => x.Work > 6000)}");
         m.Notes.AddRange(dr.Events.Select(e => "event " + e));
         foreach (var o in m.Opened.Where(o => !o.Seen || o.NearestWithin && !o.NearestFramed || o.OffMiddle > m.Tuning.TakeMiddle))
         {
@@ -585,9 +576,8 @@ public sealed partial class StartEarlyTests
                 m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"opening {c.Tick} {o.Who}: kept {c.Kept}; {(c.Choice is { } ch ? $"pose yaw {ch.Pose.Yaw * 180 / MathF.PI:F0}° pitch {ch.Pose.Pitch * 180 / MathF.PI:F0}° distance {ch.Pose.Distance:F1}, nearest {ch.Nearest?.Sheet.Name}, cost {ch.Judgement.Cost:F1}: {string.Join(", ", ch.Judgement.Terms.Select(x => $"{x.Name} {x.Cost:F2}"))}" : "none")}"));
         }
         var chosen = dr.Openings.Where(o => o.Choice is not null).ToList();
-        m.OpeningMostWork = chosen.Count == 0 ? 0 : chosen.Max(o => o.Choice!.Work);
         m.OpeningCost = chosen.Count == 0 ? $"opening shots chosen 0 of {dr.Openings.Count}" : string.Create(CultureInfo.InvariantCulture,
-            $"opening shots chosen {chosen.Count} of {dr.Openings.Count}: work median {chosen.Select(o => o.Choice!.Work).Order().ElementAt(chosen.Count / 2)}, most {m.OpeningMostWork}; sight tests most {chosen.Max(o => o.Choice!.SightTests)}; wall ms median {chosen.Select(o => o.Ms).Order().ElementAt(chosen.Count / 2):F1}, most {chosen.Max(o => o.Ms):F1}");
+            $"opening shots chosen {chosen.Count} of {dr.Openings.Count}: sight tests most {chosen.Max(o => o.Choice!.SightTests)}");
         return m;
 
         static bool Near(Shot a, Shot b) => Vector3.Distance(a.Aim, b.Aim) <= 8 && MathF.Abs(Shot.Wrap(a.Yaw - b.Yaw)) <= 30 * MathF.PI / 180;
@@ -598,7 +588,6 @@ public sealed partial class StartEarlyTests
     {
         var output = TestContext.Current.TestOutputHelper;
         var file = Environment.GetEnvironmentVariable("HBHT_PLANNER_OUT");
-        CameraChain.Planning.Calibration.Clear();
         foreach (var name in PlannerFightNames)
         {
             var m = PlannerFight(name);
@@ -608,31 +597,14 @@ public sealed partial class StartEarlyTests
             if (file is { Length: > 0 })
                 File.AppendAllLines(file, [$"{name}: {m}", $"{name}: {m.Turns()}; {m.OpeningCost}", $"{name}: {m.Watch()}; {m.Arrivals()}", .. m.Opened.Select(o => "  " + o), .. m.OpeningNotes.Select(n => "  " + n), .. m.Notes.Select(n => "  " + n)]);
         }
-        if (file is { Length: > 0 })
-            File.AppendAllLines(file, [.. CameraChain.Planning.Calibration.Select(x => $"calibration {x.Key}: {x.Value.Ms:F0} ms, {x.Value.Work} work")]);
-    }
-    /// <summary>
-    /// A plan that runs out of work (section 10, "A work budget"): every plan of the bandits' fight capped at 20,000 work, a tenth or less
-    /// of what one of a few moments spends, still has a take that sees every strike's target, its path found among each group's
-    /// PlannerCappedTake judged with sight rather than every pair of two whole groups, and no tick spends more than PlannerHurryMost.
-    /// </summary>
-    [Fact]
-    public void APlanOutOfWorkStillSeesEveryStrike()
-    {
-        var m = MeasurePlanner("bandits", "PlannerMostWork=20000");
-        var t = m.Tuning;
-        Assert.True(m.Capped > 0, $"no plan capped: {m}");
-        Assert.True(m.Unseen.Count == 0, $"unseen {string.Join(", ", m.Unseen)}; {string.Join("; ", m.Notes.Where(n => n.StartsWith("struck", StringComparison.Ordinal)))}");
-        Assert.True(m.UnplannedNotes.Count == 0 && m.EmptyNotes.Count == 0, $"strikes no take was for: {string.Join("; ", m.UnplannedNotes)}; plans put in place empty: {string.Join("; ", m.EmptyNotes)}");
-        Assert.True(m.MostWork.Planned <= t.PlannerHurryMost, $"most work a tick {m.MostWork.Planned}, past {t.PlannerHurryMost}");
     }
 
     /// <summary>
     /// The driven camera's guarantees over one scripted fight, whatever thread plans (section 10): every result seen as it strikes, never at
     /// rest for a second while watching, the watch's caps, the eye above ground, every strike planned for, the bridges and arrivals in
-    /// the limits; with <paramref name="pinned"/>, the budget's bounds too, which hold only for plans pumped a budget a tick.
+    /// the limits.
     /// </summary>
-    private static void Guarantees(string name, PlannerMeasure m, Action<bool, string> Check, bool pinned)
+    private static void Guarantees(string name, PlannerMeasure m, Action<bool, string> Check)
     {
         var t = m.Tuning;
         Check(m.Struck == m.Seen + m.Unseen.Values.Sum(), $"{name}: the bins don't add up: {m}");
@@ -645,16 +617,6 @@ public sealed partial class StartEarlyTests
         Check(m.AimAccel <= MathF.Max(t.TravelAcceleration, t.Caps.Aim) * PlannerLimitSlack, // 2%: the mover's stepping, 20.1 to 20.2 against 20 since slice 5
  $"{name}: aim acceleration {m.AimAccel} u/s²");
         Check(m.BelowGround == 0, $"{name}: below ground {m.BelowGround}");
-        // The budget's bounds hold only where plans are pumped a budget a tick (PlannerThread 0).
-        if (pinned)
-        {
-            // Section 10: no tick spends more than PlannerHurryMost planning, a hurried plan's tick among them.
-            Check(m.MostWork.Planned <= t.PlannerHurryMost, $"{name}: most work a tick {m.MostWork.Planned}, past {t.PlannerHurryMost}");
-            // A plan hands back inside a step, finishing among them, so a tick nothing is hurried in passes the budget by one step at
-            // most, and a step is never more than PlannerStepMost (section 10).
-            Check(m.MostStep <= PlannerStepMost, $"{name}: a step of {m.MostStep} work, past {PlannerStepMost}");
-            Check(m.MostOrdinary <= t.PlannerBudget + m.MostStep, $"{name}: {m.MostOrdinary} work in a tick nothing was hurried in, past the budget {t.PlannerBudget} and a step {m.MostStep}");
-        }
         // Every strike while watching has a take planned for it as it strikes, and no plan is put in place without one (section 10).
         Check(m.UnplannedNotes.Count == 0, $"{name}: strikes no take was for: {string.Join("; ", m.UnplannedNotes)}");
         Check(m.EmptyNotes.Count == 0, $"{name}: plans put in place empty: {string.Join("; ", m.EmptyNotes)}");
@@ -678,60 +640,46 @@ public sealed partial class StartEarlyTests
     }
 
     /// <summary>
-    /// What the driven camera guarantees over the five scripted fights (section 13), at what it does now: every result seen, binned by why
-    /// where not; never a second at rest; the turn, the pitch and the travel within the mover's caps between cuts; the eye above the
-    /// ground; its cuts while watching counted, each the chain's opening cut or a repair's; the ticks whose work passed the budget counted
-    /// (a hurried plan's, given up to PlannerHurryMost, which no tick passes); and the battle the same as under the present camera.
+    /// What the driven camera guarantees over the five scripted fights (section 13), every plan searched at once (PlannerThread 2), at
+    /// what it does now: every result seen, binned by why where not; never a second at rest; the turn, the pitch and the travel within the
+    /// mover's caps between cuts; the eye above the ground; its cuts while watching counted, each the chain's opening cut or a repair's;
+    /// reversals counted; a sequence's first plan covering what the timeline holds up to the horizon; and the battle the same as under the
+    /// present camera.
     /// </summary>
     [Fact]
     public void TheDrivenCameraKeepsItsGuaranteesInTheScriptedFights()
     {
-        // Cuts while watching, and ticks over the budget, by fight.
-        var expected = new Dictionary<string, (int Cuts, int Over, int Reversals)>
+        // Cuts while watching, and reversals, by fight, every plan searched at once (re-derived so on Dec 4, the pumped planner gone).
+        var expected = new Dictionary<string, (int Cuts, int Reversals)>
         {
-            // (cuts while watching, ticks over a tenth past the budget, reversals), with the camera drawn on the plan (section 10):
-            // cuts: wolves' the chain's own cut into a sequence's first take at 3680 (the wolf struck at 3685 hidden by a body from the
-            // pose held), bandits' the chain's own at 4856 (Alaron); ticks over the budget: every one a hurried plan's within
-            // PlannerHurryMost (bandits' extension at 11478 to 11484, bandits split's at 5489 to 5492); reversals: 11 to 5 once a plan's
-            // start remembers the way the camera last moved (ChainStartMemory) and a turn of half a degree to 2° against a move either
-            // side is priced as rule 9's (wolves' 3964 and 4653, bandits' 2674, 2769 and 13321, bandits split's 4358 and 5498 gone); those
-            // left, none a bridge's: wolves' 2136 and wolves split's 3131 the chain's turn into a sequence's first take, priced against and
-            // still the cheapest; wolves split's 5232 a turn back against the pan ridden (the take left's price, 20); bandits split's 3673, new,
-            // arriving into a truck after a 50° turn priced against, and 6203, a replan's arrival.
-            // Since the driver keeps the picture till the drawing reaches the player's turn (BattleDirector.PlayerHasStick), not handing it
-            // to the old camera for the ticks the run-ahead waits on the player behind an AI's action not yet scheduled (wolves' 3640 to
-            // 3642): wolves' cut at 3680 is gone, the sequence no longer begun again from the old camera's pose, and in its place two of
-            // the chain's own turns into a take, 3668 (45.5°, priced against and short of time) and 3751 (9.6°); rats' 12681, new, a turn
-            // of 9.6° on arriving into a push-in, downstream of the same change.
-            // With that and rule 19's soft landing together (Float 1; either alone, or Float 0 on this tree, leaves it 5): bandits split's
-            // hurried extension, due at 5489, finishes a tick later, 5489 to 5494, the sixth tick its last 7,037 of work.
-            // Rats' 12681 (9.6° on arriving into a push-in) and bandits split's 3673 (a 50° turn into a truck) are gone, by either of two
-            // changes alone, each found so on its own tree: the start remembering only what the watching camera did (PlannerMemoryWatched 1,
-            // rule 10), not the follow camera's slide in the player's turn nor the hold slowing onto rest after it, where both were first
-            // takes priced against the player's turn's way and still the cheapest; and rule 20's follow camera (the destination;
-            // FollowDestination, FollowLensTurn and FollowInRange at 0 give the old one back), which moves the pose each walked turn hands
-            // the driver at its commit. Bandits split's 5505 (51.7°, the hurried extension's arrival into its take 2 of 3) stays.
-            // A plan keeping its sight tests and testing the struck first (PlannerSightMemo, PlannerRefuseFirst; HBHT_SAVINGS_OFF gives 7
-            // back): bandits' hurried extension begun at 11405 has judged 1,571 candidates by its due rather than 1,314, so its path among
-            // them takes a tick more, 11478 to 11485 (7 to 8); the chain it finds is the same take at the same cost (70.2).
-            // A capped plan's path among each group's PlannerCappedTake judged with sight, at PlannerHurryMost 9,000 (section 10): the
-            // hurried extensions are done sooner, bandits' 11478 to 11481 (8 to 5, with 4856) and bandits split's 5489 to 5491 (6 to 3).
-            // Bandits split's 5505 (51.7°, that extension's arrival into its take) is gone, and bandits' extension, landing 4 ticks
-            // sooner, arrives at 11485 into its take 2 of 2 with a 67° turn against the way the camera was going (0 to 1): the same
-            // kind of turn back, moved from one fight to the other.
-            ["wolves"] = (0, 0, 3), ["bandits"] = (1, 5, 1), ["rats"] = (0, 0, 0), ["wolves split"] = (0, 0, 2), ["bandits split"] = (0, 3, 0),
+            // Cuts: bandits' the chain's own cut into a sequence's first take at 4847, 10 ticks in (Alaron struck at 4877 hidden by a body
+            // from the start pose, the take that sees him 164° round). Reversals, none a bridge's: wolves' 2135, 3668 and 4645 (turns of
+            // 2° to 4° into a first take, priced against the move left and still the cheapest), 3751 (12° into a push-in) and 3958 (on
+            // arriving into a push-in over two moments); bandits' 11170 (a replan's push-in) and 11482 (a 63° turn into a take over three
+            // moments, priced against); wolves split's 3108 (31° into a push-in) and 5232 (the pan ridden, turned back into a pull-out);
+            // bandits split's 5154 (2° into a push-in, short of time). Pumped, the same fights had 3, 1, 0, 2 and 0, with bandits' cut at
+            // 4856: a plan searched at once lands on the tick it's begun and covers the horizon, so the sequences open and replan otherwise
+            // from their first plan on.
+            ["wolves"] = (0, 5), ["bandits"] = (1, 2), ["rats"] = (0, 0), ["wolves split"] = (0, 2), ["bandits split"] = (0, 1),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();
         void Check(bool ok, string why) { if (!ok) misses.Add(why); }
+        var covered = 0;
         foreach (var name in PlannerFightNames)
         {
             var m = PlannerFight(name);
-            Guarantees(name, m, Check, pinned: true);
+            Guarantees(name, m, Check);
+            Check(m.Tuning.PlannerThread == 2 && m.Landed > 0, $"{name}: no plan landed");
+            // At once, a search is never in flight to be cancelled, nor late to be hurried.
+            Check(m.SearchesCancelled == 0 && m.Hurried == 0, $"{name}: cancelled {m.SearchesCancelled}, hurried {m.Hurried}");
+            // A sequence's first plan covers what the timeline holds, up to PlannerHorizon, never one moment alone where it holds more.
+            var short_ = m.FirstCovers.Where(c => c.Covers != Math.Min(c.Held, m.Tuning.PlannerHorizon)).ToList();
+            Check(short_.Count == 0, $"{name}: first plans not covering what the timeline holds: {string.Join(", ", short_)}");
+            covered = Math.Max(covered, m.FirstCovers.Select(c => c.Covers).DefaultIfEmpty().Max());
             if (expected.TryGetValue(name, out var e))
             {
                 Check(e.Cuts == m.CutsWatching && m.CutNotes.Count == m.CutsWatching, $"{name}: cuts while watching {m.CutsWatching} ({m.CutNotes.Count} noted), expected {e.Cuts} ({m.LeadNote}): {string.Join("; ", m.CutNotes)}");
-                Check(e.Over == m.OverBudget, $"{name}: {m.OverBudget} ticks over a tenth past the budget {m.Budget}, expected {e.Over}: {m.OverNote}; hurried {m.Hurried} late {string.Join(" ", m.HurriedLate)} ({string.Join("; ", m.HurriedNotes)}); most ordinary {m.MostOrdinary}, step {m.MostStep}; first late median {(m.FirstLate.Count > 0 ? m.FirstLate.Order().ElementAt(m.FirstLate.Count / 2) : 0)}");
                 Check(e.Reversals == m.Reversals, $"{name}: reversals {m.Reversals}, expected {e.Reversals}: {string.Join("; ", m.ReversalNotes)}");
             }
             // The opening shot (section 11): the character seen, the nearest enemy within reach framed, and no farther one framed in its
@@ -775,6 +723,7 @@ public sealed partial class StartEarlyTests
                 Check(got == oe, $"{name}: openings unseen, nearest unframed, a farther framed, turned standing {got}, expected {oe}: {string.Join("; ", m.Opened.Where(o => !o.Seen || o.NearestWithin && !o.NearestFramed))}");
             }
         }
+        Check(covered > 1, $"no first plan covered more than one moment (most {covered})");
         Assert.True(misses.Count == 0, string.Join("\n", misses));
         // The rules play the same whatever the camera: the wolves under the present camera, tick for tick but the bodies' numbers.
         if (PlannerFightNames.Contains("wolves"))
@@ -794,40 +743,6 @@ public sealed partial class StartEarlyTests
         var d = digest[..digest.IndexOf(" | emitters", StringComparison.Ordinal)];
         var (from, to) = (d.IndexOf("| bodies", StringComparison.Ordinal), d.IndexOf("| visuals", StringComparison.Ordinal));
         return d[..from] + System.Text.RegularExpressions.Regex.Replace(d[from..to], @"-?\d+\.\d+(E-?\d+)?", "#") + d[to..];
-    }
-
-    /// <summary>
-    /// The same guarantees with every plan searched apart and at once (PlannerThread 2, section 10's planning on another thread, at the
-    /// limit of an infinitely fast worker): every result seen as it strikes, never at rest for a second while watching, the caps, the eye
-    /// above ground, and the same battle whatever the camera. The pinned counts and the budget's bounds are the pumped planner's.
-    /// </summary>
-    [Fact]
-    public void APlanSearchedApartKeepsTheGuaranteesInTheScriptedFights()
-    {
-        var misses = new List<string>();
-        void Check(bool ok, string why) { if (!ok) misses.Add(why); }
-        var covered = 0;
-        foreach (var name in PlannerFightNames)
-        {
-            var m = MeasurePlanner(name, "PlannerThread=2");
-            Check(m.Tuning.PlannerThread == 2 && m.Landed > 0, $"{name}: no plan searched apart landed");
-            // At once, a search is never in flight to be cancelled, nor late to be hurried.
-            Check(m.SearchesCancelled == 0 && m.Hurried == 0, $"{name}: cancelled {m.SearchesCancelled}, hurried {m.Hurried}");
-            Guarantees(name, m, Check, pinned: false);
-            // The rail (PlannerRail, on by default where the search is apart): a sequence's first plan covers what the timeline holds, up
-            // to PlannerRailHorizon, never one moment alone where it holds more.
-            var short_ = m.FirstCovers.Where(c => c.Covers != Math.Min(c.Held, m.Tuning.PlannerRailHorizon)).ToList();
-            Check(short_.Count == 0, $"{name}: first plans not covering what the timeline holds: {string.Join(", ", short_)}");
-            covered = Math.Max(covered, m.FirstCovers.Select(c => c.Covers).DefaultIfEmpty().Max());
-            if (name == "wolves")
-            {
-                var (play, player) = ChurnPlay(name);
-                var plain = play(player ?? Dwelling, _ => { }).Recorded;
-                Check(plain.Count == m.Digest.Count && plain.Zip(m.Digest).All(x => RulesAlone(x.First) == RulesAlone(x.Second)), $"{name}: the battle differs from the present camera's");
-            }
-        }
-        Check(covered > 1, $"no first plan covered more than one moment (most {covered})");
-        Assert.True(misses.Count == 0, string.Join("\n", misses));
     }
 
     /// <summary>
@@ -966,7 +881,7 @@ public sealed partial class StartEarlyTests
         void Check(bool ok, string why) { if (!ok) misses.Add(why); }
         var m = MeasurePlanner("bandits", "PlannerThread=1");
         Check(m.Tuning.PlannerThread == 1 && m.Landed > 0, "no plan searched on the worker landed");
-        Guarantees("bandits", m, Check, pinned: false);
+        Guarantees("bandits", m, Check);
         var (play, player) = ChurnPlay("bandits");
         var plain = play(player ?? Dwelling, _ => { }).Recorded;
         Check(plain.Count == m.Digest.Count && plain.Zip(m.Digest).All(x => RulesAlone(x.First) == RulesAlone(x.Second)), "the battle differs from the present camera's");

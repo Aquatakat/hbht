@@ -130,54 +130,19 @@ public sealed class CameraChainTests
     private static ChainEnd End(Shot pose, int tick, TakeMove? move = null, params HeldBody[] held) => new(pose, tick, move, held);
 
     /// <summary>
-    /// Section 10's budget: a plan pumped a small budget a tick hands back inside a step, its finishing among them, so no pump passes the
-    /// budget by more than its largest step; and the chain it ends on is the one made at once.
+    /// A plan's search (section 10) stops at the path, on another thread or this, and finishing on the tick it lands gives the chain made
+    /// at once; one cancelled, before or during its search, stops and is never finished.
     /// </summary>
     [Fact]
-    public void APlanPumpedABudgetATickPassesItByAStepAtMost()
-    {
-        var moments = new[] { Blow(_a, At(2, 0), _b, At(0, 0), 100, 0), Blow(_c, At(6, 4), _d, At(6, 2), 260, 140), Blow(_b, At(0, 0), _a, At(2, 0), 420, 300) };
-        var field = Field();
-        var present = Pose(At(1, 0), 30, 12, 8);
-        var whole = CameraChain.Plan(moments, 0, present, CameraDice.For(1, 0), field);
-        Assert.NotNull(whole);
-        // Within, it takes no step that would pass the budget by as much as its largest yet, so the budget must outsize a step.
-        foreach (var (budget, within) in new[] { (300L, false), (4000L, true) })
-        {
-            var planning = CameraChain.Begin(moments, 0, present, CameraDice.For(1, 0), field);
-            planning.Leaving(null);
-            var (pumps, most) = (0, 0L);
-            var trace = new List<long>();
-            while (!planning.Done)
-            {
-                var spent = planning.Pump(budget, within);
-                most = Math.Max(most, spent);
-                Assert.True(spent <= budget + planning.Largest, $"a pump spent {spent} of {budget}, its largest step {planning.Largest}");
-                trace.Add(spent);
-                Assert.True(++pumps < 100_000, $"it never finished at {budget}, its largest step {planning.Largest}, work {planning.Work}: {string.Join(" ", trace.Take(40))} ... {string.Join(" ", trace.TakeLast(10))}");
-            }
-            Assert.True(pumps > 3, $"the plan should take several pumps at {budget}, took {pumps}");
-            Assert.True(planning.Searched);
-            Assert.NotNull(planning.Result);
-            Assert.Equal(whole!.Cost, planning.Result!.Cost, 3);
-            Assert.Equal(whole.Takes.Count, planning.Result.Takes.Count);
-        }
-    }
-
-    /// <summary>
-    /// A plan searched apart (PlannerThread 1 and 2, section 10): its search stops at the path, on another thread or this, and finishing
-    /// on the tick it lands gives the chain a pumped plan gives; one cancelled, before or during its search, stops and is never finished.
-    /// </summary>
-    [Fact]
-    public void APlanSearchedApartFinishesAsAPumpedOneAndACancelledOneNever()
+    public void APlanSearchedApartFinishesAsOneMadeAtOnceAndACancelledOneNever()
     {
         var moments = new[] { Blow(_a, At(2, 0), _b, At(0, 0), 100, 0), Blow(_c, At(6, 4), _d, At(6, 2), 260, 140), Blow(_b, At(0, 0), _a, At(2, 0), 420, 300) };
         var present = Pose(At(1, 0), 30, 12, 8);
-        var pumped = CameraChain.Begin(moments, 0, present, CameraDice.For(1, 0), Field()).Finish(null);
-        Assert.NotNull(pumped);
+        var atOnce = CameraChain.Begin(moments, 0, present, CameraDice.For(1, 0), Field()).Finish(null);
+        Assert.NotNull(atOnce);
         foreach (var worker in new[] { false, true })
         {
-            var apart = CameraChain.Begin(moments, 0, present, CameraDice.For(1, 0), Field(), apart: true);
+            var apart = CameraChain.Begin(moments, 0, present, CameraDice.For(1, 0), Field());
             if (worker)
             {
                 var thread = new Thread(apart.Search) { IsBackground = true };
@@ -190,25 +155,23 @@ public sealed class CameraChainTests
             Assert.Null(apart.Result);
             var found = apart.Finish(null);
             Assert.NotNull(found);
-            Assert.Equal(pumped!.Cost, found!.Cost);
-            Assert.Equal(pumped.Takes.Select(x => (x.First, x.Last, x.Take.Move, x.Take.From)), found.Takes.Select(x => (x.First, x.Last, x.Take.Move, x.Take.From)));
+            Assert.Equal(atOnce!.Cost, found!.Cost);
+            Assert.Equal(atOnce.Takes.Select(x => (x.First, x.Last, x.Take.Move, x.Take.From)), found.Takes.Select(x => (x.First, x.Last, x.Take.Move, x.Take.From)));
         }
-        // Cancelled before it begins, and while it runs on another thread: it stops between steps, unsearched, and is never finished.
-        var before = CameraChain.Begin(moments, 0, present, CameraDice.For(1, 0), Field(), apart: true);
+        // Cancelled before it begins, and while it runs on another thread: it stops at its next check, unsearched, and is never finished.
+        var before = CameraChain.Begin(moments, 0, present, CameraDice.For(1, 0), Field());
         before.Cancel();
         before.Search();
-        Assert.True(before.SearchOver && before.Cancelled && !before.Searched && before.Work == 0);
+        Assert.True(before.SearchOver && before.Cancelled && !before.Searched && before.Fault is null);
         Assert.Throws<InvalidOperationException>(() => before.Finish(null));
-        // Work is only counted as the search returns, so its first step is watched for instead; a thread held up until the search is
-        // over catches nothing, so it's tried until one is caught mid-search.
+        // Tried until one is caught mid-search: a thread held up until the search is over catches nothing.
         var caught = false;
         for (var attempt = 0; attempt < 20 && !caught; attempt++)
         {
-            var during = CameraChain.Begin(moments, 0, present, CameraDice.For(1, 0), Field(), apart: true);
+            var during = CameraChain.Begin(moments, 0, present, CameraDice.For(1, 0), Field());
             var running = new Thread(during.Search) { IsBackground = true };
             running.Start();
-            while (Volatile.Read(ref during.ByPhase[0]) == 0 && !during.SearchOver)
-                Thread.Yield();
+            Thread.Sleep(attempt);
             during.Cancel();
             Assert.True(running.Join(TimeSpan.FromSeconds(60)));
             Assert.True(during.SearchOver && during.Cancelled && during.Result is null);

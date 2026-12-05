@@ -56,15 +56,16 @@ public sealed partial class PlaythroughHost
             Recording = recording,
         };
         // The worker's plans: landed as they were where the tape carries them and the replay plays under the worker too; a tape recorded
-        // under the worker that carries none (none such is written; a damaged or hand-made one) has each searched and landed at once
-        // (mode 2), which is said. Under 0 or 2, or a tape recorded under them replayed under the worker, nothing is taped: the worker runs.
+        // under the worker that carries none (a tape from before the worker, whose header names none, or a damaged one) has each searched
+        // and landed at once, which is said. Replayed under any other PlannerThread, each is searched at once; a tape recorded at once and
+        // replayed under the worker runs the worker, which means something only paced (HBHT_REPLAY_PACE).
         var thread = (playing.CameraTuning ?? Combat.CameraTuning.Default).PlannerThread;
         if (thread == 1 && header.SearchesTaped)
             host._tapeSearches = searches ?? throw new ArgumentException("The tape carries the worker's landings: give them (SessionTape.Searches).", nameof(searches));
         else if (thread == 1 && (header.Playing.CameraTuning ?? Combat.CameraTuning.Default).PlannerThread == 1)
         {
             host._searchesAtOnce = true;
-            host._tape.Problems.Add("the tape was recorded under PlannerThread 1 but carries no landings of its plans: each is searched and landed at once (PlannerThread 2), so its camera isn't what was played.");
+            host._tape.Problems.Add("the tape carries no landings of plans searched on the worker (PlannerThread 1): each is searched and landed at once, so if it was played under the worker its camera isn't what was played.");
         }
         host.StartSession(game, header.Start.For(game.Plugins), opening: false);
         return host;

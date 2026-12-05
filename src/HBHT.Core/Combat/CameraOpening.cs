@@ -3,16 +3,15 @@ using HBHT.Core.Cameras;
 
 namespace HBHT.Core.Combat;
 
-/// <summary>An opening shot chosen (<see cref="CameraOpening.Choose"/>): the pose, its costs, and the work spent choosing it.</summary>
+/// <summary>An opening shot chosen (<see cref="CameraOpening.Choose"/>): the pose, its costs, and what choosing it judged.</summary>
 /// <param name="Candidates">Poses made.</param>
 /// <param name="Judged">Poses judged with sight.</param>
 /// <param name="SightTests">Sight tests spent.</param>
-/// <param name="Work">The work counted as the driver counts it (<see cref="CameraTuning.PlannerCheapWork"/>, <see cref="CameraTuning.PlannerSightWork"/>).</param>
 /// <param name="Nearest">The nearest living enemy across the ground, whose bearing the look is held to; null with none.</param>
 /// <param name="Nearer">Brought nearer than <see cref="CameraTuning.PlannerOpenDistance"/>, as no pose in the band at it was allowed.</param>
 /// <param name="Why">Where brought nearer or unseen, what refused the poses at the set distance, by refusal.</param>
 /// <param name="Unseen">No pose in the band saw the character even brought nearer: the band's middle at the set distance, unseen.</param>
-public sealed record CameraOpeningChoice(Shot Pose, CameraJudgement Judgement, int Candidates, int Judged, int SightTests, long Work,
+public sealed record CameraOpeningChoice(Shot Pose, CameraJudgement Judgement, int Candidates, int Judged, int SightTests,
     Combatant? Nearest, bool Nearer = false, bool Unseen = false, string? Why = null, bool Outside = false);
 
 /// <summary>
@@ -167,9 +166,8 @@ public static class CameraOpening
         CameraOpeningChoice Made(Shot pose, List<CameraTerm> terms, bool nearer, bool outside, bool unseen)
         {
             var sight = arena.SightTests - tests;
-            var work = (long)candidates * t.PlannerCheapWork + (long)sight * t.PlannerSightWork;
             var why = nearer || outside || unseen ? string.Join(", ", refused.Select(r => FormattableString.Invariant($"{r.Key.Item1} at {r.Key.Item2:F1} {r.Value}"))) : null;
-            return new CameraOpeningChoice(pose, new CameraJudgement(null, terms), candidates, judged, sight, work, nearest?.Body, nearer, unseen, why, outside);
+            return new CameraOpeningChoice(pose, new CameraJudgement(null, terms), candidates, judged, sight, nearest?.Body, nearer, unseen, why, outside);
         }
     }
 
