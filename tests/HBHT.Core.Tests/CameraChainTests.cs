@@ -92,7 +92,7 @@ public sealed class CameraChainTests
         // The walk is at whom the arrow is for; the bystander isn't a subject.
         Assert.DoesNotContain(m.Subjects.SelectMany(s => s.Bodies), b => b.Body == _b);
 
-        var best = CameraTakes.Choose(m, 0, Pose(from, 90, 12, 6), null, CameraDice.For(1, 0), field).Best!.Take;
+        var best = CameraChain.Plan([m], 0, Pose(from, 90, 12, 6), CameraDice.For(1, 0), field)!.Takes[0].Take;
         float Eye(int tick, Vector3 body) => Vector3.Distance(best.At(tick).Eye, body);
         Assert.True(Eye(340, to) <= Eye(0, from) && Eye(340, target) <= Eye(0, target),
             $"{best.Move}: the eye {Eye(0, from):F1}/{Eye(0, target):F1} from the archer and his target as he sets off, {Eye(340, to):F1}/{Eye(340, target):F1} at the blow");
@@ -563,11 +563,11 @@ public sealed class CameraChainTests
         var two = Blow(_c, At(0, 2), _d, At(0, 0), 260, 200);
         var field = Field(t);
         var present = Pose(At(1, 0), 0, 12, 9);
-        var alone = CameraTakes.Choose(one, 0, present, null, CameraDice.For(1, 0), field).Best!;
+        var alone = CameraChain.Plan([one], 0, present, CameraDice.For(1, 0), field)!.Takes[0];
         var plan = CameraChain.Plan([one, two], 0, present, CameraDice.For(1, 0), field)!;
         Assert.Equal(2, plan.Takes.Count);
         Assert.NotEqual(alone.Take, plan.Takes[0].Take);
-        Assert.True(plan.Takes[0].Judgement.Cost > alone.Cost, $"chain's first {plan.Takes[0].Judgement.Cost}, alone {alone.Cost}");
+        Assert.True(plan.Takes[0].Judgement.Cost > alone.Judgement.Cost, $"chain's first {plan.Takes[0].Judgement.Cost}, alone {alone.Judgement.Cost}");
     }
 
     [Fact]
@@ -578,20 +578,6 @@ public sealed class CameraChainTests
         var b = CameraChain.Plan([one, two], 0, Pose(At(1, 0), 0, 12, 9), CameraDice.For(3, 1), Field())!;
         Assert.Equal(a.Takes.Select(x => x.Take), b.Takes.Select(x => x.Take));
         Assert.Equal(a.Cost, b.Cost);
-    }
-
-    [Fact]
-    public void ThinningKeepsTheAnswerOnHandMadeMoments()
-    {
-        var (one, two) = Apart(400);
-        var three = Blow(_a, At(2, 6), _b, At(0, 6), 600, 540);
-        var thin = CameraChain.Plan([one, two, three], 0, Pose(At(1, 0), 0, 12, 9), CameraDice.For(3, 1), Field())!;
-        var all = CameraChain.Plan([one, two, three], 0, Pose(At(1, 0), 0, 12, 9), CameraDice.For(3, 1), Field(), thin: false)!;
-        Assert.True(thin.Kept < all.Kept);
-        // The thinned chain may be dearer by a turn against the take left (ChainAgainstFrom): since a turn of half a degree to 2°
-        // against a move costs rule 9's, the unthinned chain's last turn of 1.1° goes the way the takes move from a candidate the bins
-        // didn't keep, and the thinned one turns 6.8° against the take left (116.2 to 110.2). Before, one bystander dearer at most.
-        Assert.InRange(thin.Cost - all.Cost, -0.05f, Tuning.ChainAgainstFrom + 0.05f);
     }
 
     [Fact]

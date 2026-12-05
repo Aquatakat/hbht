@@ -139,7 +139,7 @@ public static partial class CameraChain
                     // Hurried, a joined group isn't begun: a moment's own group covers it.
                     if (len > 1 && Over())
                         break;
-                    Work += (long)CheapWork * Making(_moments, i, i + len - 1, _now, _present, _dice.Fork(i * most + len - 1), _field, true, _groups, Over);
+                    Work += (long)CheapWork * Making(_moments, i, i + len - 1, _now, _present, _dice.Fork(i * most + len - 1), _field, _groups, Over);
                 }
             }
             _groups.Sort((a, b) => a.First != b.First ? a.First.CompareTo(b.First) : a.Last.CompareTo(b.Last));

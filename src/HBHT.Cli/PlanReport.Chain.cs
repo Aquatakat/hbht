@@ -15,9 +15,6 @@ internal static partial class PlanReport
     {
         public bool Chain { get; init; }
 
-        /// <summary>Plan each chain unthinned too, and count where the two differ.</summary>
-        public bool ThinCheck { get; init; }
-
         /// <summary>With <c>--chain-json</c>: the sequences written for a picture, shared by every tape's planner.</summary>
         public JsonArray? ChainJson { get; init; }
 
@@ -46,8 +43,7 @@ internal static partial class PlanReport
         private readonly Dictionary<string, float> _chainTerms = [];
         private readonly List<int> _chainSight = [], _chainEvaluated = [], _chainPasses = [];
         private readonly List<string> _corners = [];
-        private int _plans, _replansDiffering, _thinSame, _thinDiffer;
-        private float _thinWorst;
+        private int _plans, _replansDiffering;
 
         private sealed class SideStats
         {
@@ -316,19 +312,6 @@ internal static partial class PlanReport
             _chainSight.Add(plan.SightTests);
             _chainEvaluated.Add(plan.TransitionsEvaluated);
             _chainPasses.Add(plan.Passes);
-            if (ThinCheck)
-            {
-                var all = CameraChain.Plan(moments, tl.Now, present, CameraDice.For(_battles, first), field, thin: false);
-                if (all is not null && MathF.Abs(all.Cost - plan.Cost) < 0.5f)
-                    _thinSame++;
-                else if (all is not null)
-                {
-                    _thinDiffer++;
-                    _thinWorst = MathF.Max(_thinWorst, plan.Cost - all.Cost);
-                    if (_shown)
-                        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"    thinning changed the chain: {plan.Cost:F0} thinned, {all.Cost:F0} with all {all.Kept}"));
-                }
-            }
             if (print is not null && _shown)
                 PrintChain(plan, offset, $"chain planned at {T(tl.Now, offset)}{(tl.Complete ? ", the timeline complete" : ", the timeline not yet complete")}");
             return plan;
@@ -502,8 +485,6 @@ internal static partial class PlanReport
                 .Select(k => string.Create(CultureInfo.InvariantCulture, $"{k.Key} {k.Value:F0}"))));
             sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"  a plan: sight tests median {Median([.. _chainSight.Select(x => (float)x)]):F0}, most {(_chainSight.Count == 0 ? 0 : _chainSight.Max())}; ")
                 + string.Create(CultureInfo.InvariantCulture, $"transitions priced median {Median([.. _chainEvaluated.Select(x => (float)x)]):F0}, most {(_chainEvaluated.Count == 0 ? 0 : _chainEvaluated.Max())}; passes most {(_chainPasses.Count == 0 ? 0 : _chainPasses.Max())}"));
-            if (ThinCheck)
-                sb.AppendLine(CultureInfo.InvariantCulture, $"  thinning: the same chain cost in {_thinSame} plans, different in {_thinDiffer} (worst {_thinWorst:F1} more)");
             sb.AppendLine($"  the chain's corners ({_corners.Count}):");
             foreach (var c in _corners)
                 sb.AppendLine("    " + c);

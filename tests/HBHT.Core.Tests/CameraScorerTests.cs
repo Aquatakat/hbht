@@ -240,9 +240,9 @@ public sealed class CameraScorerTests
         var takes = CameraTakes.Moves(bases, m, 0, m.End, field);
         Assert.NotEmpty(takes);
         Assert.All(takes, x => Assert.True(x.Moves && x.From != x.To));
-        var choice = CameraTakes.Choose(m, 0, Pose(At(0, 0), 30, 12, 9), null, CameraDice.For(1, 0), field);
-        Assert.NotNull(choice.Best);
-        Assert.True(choice.SightTests > 0);
+        var plan = CameraChain.Plan([m], 0, Pose(At(0, 0), 30, 12, 9), CameraDice.For(1, 0), field);
+        Assert.NotEmpty(plan!.Takes);
+        Assert.True(plan.SightTests > 0);
     }
 
     [Fact]
@@ -263,8 +263,7 @@ public sealed class CameraScorerTests
     {
         var t = Tuning with { TakeRandom = 0 };
         var (m, field) = OneBlow(100, t);
-        var choice = CameraTakes.Choose(m, 0, null, null, CameraDice.For(1, 0), field);
-        Assert.NotNull(choice.Best);
+        Assert.NotEmpty(CameraChain.Plan([m], 0, null, CameraDice.For(1, 0), field)!.Takes);
     }
 
     [Fact]
@@ -320,10 +319,7 @@ public sealed class CameraScorerTests
     {
         // A strike whose hold ends a tick after now still gets a take TakeLeast long, with moves.
         var (m, field) = OneBlow(100);
-        var (start, end) = CameraTakes.Span(m, m.End - 1, Tuning);
-        Assert.Equal(start + Tuning.TakeLeast, end);
-        var choice = CameraTakes.Choose(m, m.End - 1, Pose(At(0, 0), 0, 12, 9), null, CameraDice.For(1, 0), field);
-        Assert.NotNull(choice.Best);
-        Assert.Equal(Tuning.TakeLeast, choice.Best!.Take.End - choice.Best.Take.Start);
+        var take = Assert.Single(CameraChain.Plan([m], m.End - 1, Pose(At(0, 0), 0, 12, 9), CameraDice.For(1, 0), field)!.Takes).Take;
+        Assert.Equal(Tuning.TakeLeast, take.End - take.Start);
     }
 }

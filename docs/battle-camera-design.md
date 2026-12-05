@@ -117,7 +117,7 @@ Shared by all: **one scorer** (section 8), **one sight test** (`CameraArena.Show
 | **Take** | One camera setup over one to three moments: a start pose, an end pose and the slow move between. |
 | **Chain** | The takes chosen for a stretch of watching, and the paths between them. |
 | **Sequence** | One stretch of watching, from a commit to the next turn opening. |
-| **Dry chain** | The chain `camera plan --chain` finds for a whole sequence at once, with no horizon or memory. Not the driver's plan. |
+| **Dry chain** | The chain `camera plan --chain` finds for a whole sequence: the driver's planner searched at once, with no horizon or memory. |
 
 ## 5. The timeline
 
@@ -199,9 +199,9 @@ Every part of a move runs evenly over the whole take, so no take ends at rest, a
 
 **What a take is judged at** (`Instants`): its span's start and end, each strike, each subject tick of a moment with no strike, and each strike's wind-up ticks (section 8). At start and end only the eye and pitch are judged. A take's cost is the sum of its instants' terms, with the pose's own terms (pitch, distance) counted once at their most. A take with no move isn't a candidate.
 
-**Work is counted, never timed.** Sight tests are the cost. The cheap tests (eye, pitch, targets in frame) run on every candidate; sight is judged on those passing, cheapest first, until a cheap cost can't beat the best, since sight only adds.
+**Sight is the cost.** The cheap tests (eye, pitch, targets in frame) run on every candidate; sight is judged only on those the chain keeps (section 9).
 
-**Tests.** `CameraScorerTests.cs` (candidates and the scorer on small collision worlds); `camera plan --score <tape>` prints a moment's candidates by term.
+**Tests.** `CameraScorerTests.cs` (candidates and the scorer on small collision worlds); `camera plan --score <tape>` prints the take the planner chooses for each moment alone, by term.
 
 ## 8. The scorer
 
@@ -237,7 +237,7 @@ The cut (`ChainCut` 400), the same move again (`ChainSameMove` 20), the sides (r
 
 ## 9. The chain
 
-`CameraChain.cs` and `CameraChain.Planning.cs`. The cost of going from one take to the next depends only on those two takes, so the best chain is a shortest path.
+`CameraChain.cs` and `CameraChain.Planning.cs`, one search: the driver's, which `CameraChain.Plan` runs at once for the dry chain and the tests. The cost of going from one take to the next depends only on those two takes, so the best chain is a shortest path.
 
 **The graph.** A path cuts the sequence's moments into consecutive groups of one to `ChainGroupMost` (3) and picks a candidate for each; a group of several is one joined moment (`CameraTakes.Join`) aimed at the middle of all it holds. `best[j][k]` is the cheapest way to have shown moments 1 to j ending in candidate k of a group ending at j:
 
@@ -404,10 +404,8 @@ What the new camera connects to, which slice 9 will rework.
 
 [The roadmap's table](roadmap.md#the-battle-cameras-slices) has the order, what each waits on and its status; this is why each is there and what done looks like. Each is one job for one run, ending with the fast suite passing, the game, editor and CLI building, this doc corrected and a commit. The figures are an audit's over the eight tapes of Nov 30 and Dec 1, from before the rail (slice 13), unless said to be the six tapes' of Dec 4, which were recorded on the rail under the worker.
 
-**The order, and why.** On the six tapes of Dec 4 the camera pleased, no strike's target went unseen in 187, and the faults found had one cause: a plan landing late. An extension that landed 22 ticks on with a cut as its first transition was refused and planned again for one moment (`201451`'s 7210 to 7467, the camera out, in and out again with two attackers outside the frame; `200421`'s cut at 305 likewise), on a fast machine. A slower one lands every plan later. So the search was first made small (16, built, and 17) and cheap (19), then asked for the whole sequence at once (21), and the nets and patches for late plans are judged after that, when fewer should be needed.
+**The order, and why.** On the six tapes of Dec 4 the camera pleased, no strike's target went unseen in 187, and the faults found had one cause: a plan landing late. An extension that landed 22 ticks on with a cut as its first transition was refused and planned again for one moment (`201451`'s 7210 to 7467, the camera out, in and out again with two attackers outside the frame; `200421`'s cut at 305 likewise), on a fast machine. A slower one lands every plan later. So the search was first made small (16 and 17, built) and cheap (19), then asked for the whole sequence at once (21), and the nets and patches for late plans are judged after that, when fewer should be needed.
 
-
-**17, one search.** The forward lazy search (`CameraChain.Plan(..., thin: false)`, about 200 lines) and `CameraTakes.Choose` are reached only by the CLI and tests. The dry chain becomes the planner with no cap. Done: `camera plan --chain` prints the same chains, or the differences are explained.
 
 **19, a cheaper search.** A group makes 918 takes from 153 base poses and judges about 473 with sight to choose, 64% of the time, a take beginning on the pose the camera already had; only 8 of 351 chosen were random. It's a grid with a pinch of dice, not the handful section 3 asks for, and what it costs is no longer the main thread's time but how late a plan lands: on Dec 4, on the user's machine, a plan of four moments landed a median 26 ticks after it was begun (35 at most), three a median 9, and on an E-core four take 41 to 54. A diagnosis by counted work under mode 2, which no other load on the machine disturbs, comes first: where a plan's work goes by its size on the rail, which candidates ever win, how far down the cheap order the winner lies, and each cut tried alone (the second distance, the random poses, twelve even yaws against eight, fewer pitches, fewer kept a bin). Done: a plan's work cut several times over, a four-moment plan landing within a few ticks on an E-core, no strike's picture worse, each strike that moves listed.
 
@@ -457,7 +455,7 @@ Tests: `tests/HBHT.Core.Tests/Camera{Moment,Scorer,Chain}Tests.cs`, and `tests/H
 
 - *What it would do now*: `dotnet run --project src/HBHT.Cli -- camera plan <tape> --chain --battle-camera "Planner=1,…"` prints each sequence's moments, the driver's plans and the dry chain, a `watch` line a strike beside a `chainwatch` line, a line an opening and an aim, and totals. Add `Name=value` to try a number.
 - *A log a tick*: `camera replay <tape> --same-path --log --log-as <name> --battle-camera enhanced,Planner=1,…` writes `segment-01.<name>.jsonl` beside the tape. Copy the tape's folder first. `--same-path` matters: the stick is camera-relative, so a plain replay under a changed camera walks the player elsewhere and the battle diverges.
-- *The dry chain isn't the driver's plan.* It plans a whole sequence with no horizon and no memory of the way the camera came. A fault in `watch` and not `chainwatch` is the driver's: its start, horizon, cap or bridge.
+- *The dry chain is the driver's planner asked for a whole sequence at once*, with no horizon and no memory of the way the camera came. A fault in `watch` and not `chainwatch` is the driver's: its start, horizon, hurry or bridge.
 - *The tuning a tape was recorded with* is in its header; a default changed since must be given. Every tape up to Dec 1 replays with `--battle-camera enhanced,Planner=1,FollowDestinationCircle=0.35`; later tapes carry it. Tapes recorded pumped (every tape before the six of Dec 4) replay to the bit only up to `1c3cfcda`, the planner they were played under gone since; searched at once (`--same-path`, `PlannerThread=2`) they read the same as there. Tapes of Nov 30 replay to the bit only up to `0eeae09a`, those of Nov 29 evening up to `fc77e522`.
 - *A tape recorded under `PlannerThread=1`* replays plainly to the bit by its plans' landings: the six of Dec 4 do, eye and yaw the same as the live log on every line, so a replay's log a tick is what the user saw. Read them under mode 1 as recorded; `--same-path` under a changed camera as before.
 - *Counting hidden attackers*: use `out/camera-restructure/d04/w/w_plan.py`. The earlier rounds' copy dropped every `watch` line with `source out` (the attacker outside the frame), so their counts are low. The totals also skip ticks the log marks `has=control` while the driver draws a committed action (about 3,100 on the six tapes), and the dry chain prints no sequence there (a potion's result among them).

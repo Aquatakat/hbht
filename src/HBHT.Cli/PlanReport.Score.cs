@@ -12,11 +12,11 @@ internal static partial class PlanReport
         public bool Score { get; init; }
 
         private CameraField? _arena;
-        private readonly Dictionary<CameraMoment, CameraChoice> _choices = [];
+        private readonly Dictionary<CameraMoment, ChainTake> _choices = [];
 
         // Counts over the segment.
-        private int _scored, _noneAllowed, _noneLulls, _candidates, _allowed, _sightPruned, _sightAll, _strikes, _presentRefused;
-        private readonly Dictionary<CameraRefusal, int> _noneWhy = [], _presentWhy = [];
+        private int _scored, _noneAllowed, _noneLulls, _made, _kept, _sight, _strikes, _presentRefused;
+        private readonly Dictionary<CameraRefusal, int> _presentWhy = [];
         private readonly List<float> _bestCosts = [], _presentCosts = [], _bestAtStrike = [];
         private readonly Dictionary<string, float> _bestTerms = [], _presentTerms = [];
         private readonly Dictionary<int, int> _pitches = [];
@@ -47,17 +47,16 @@ internal static partial class PlanReport
             foreach (var m in plan)
             {
                 i++;
-                var pruned = CameraTakes.Choose(m, tl.Now, present, null, CameraDice.For(_battles, first), field);
-                var all = CameraTakes.Choose(m, tl.Now, present, null, CameraDice.For(_battles, first), field, exhaustive: true);
-                _choices[m] = pruned;
+                // The planner asked for this moment alone.
+                var alone = CameraChain.Plan([m], tl.Now, present, CameraDice.For(_battles, first), field);
                 _scored++;
-                _candidates += all.Candidates;
-                _allowed += all.Allowed;
-                _sightPruned += pruned.SightTests;
-                _sightAll += all.SightTests;
-                if (pruned.Best is { } best)
+                _made += alone?.Made ?? 0;
+                _kept += alone?.Kept ?? 0;
+                _sight += alone?.SightTests ?? 0;
+                if (alone is { Takes: [var best, ..] })
                 {
-                    _bestCosts.Add(best.Cost);
+                    _choices[m] = best;
+                    _bestCosts.Add(best.Judgement.Cost);
                     var deg = (int)MathF.Round(best.Take.From.Pitch * 180 / MathF.PI);
                     _pitches[deg] = _pitches.GetValueOrDefault(deg) + 1;
                     foreach (var term in best.Judgement.Terms)
@@ -68,20 +67,17 @@ internal static partial class PlanReport
                     _noneAllowed++;
                     if (m.Lull && m.End - Math.Max(m.Start, tl.Now) <= 1)
                         _noneLulls++;
-                    foreach (var (why, n) in all.Refused)
-                        _noneWhy[why] = _noneWhy.GetValueOrDefault(why) + n;
                 }
                 if (!shown)
                     continue;
-                var counts = string.Create(CultureInfo.InvariantCulture,
-                    $"{all.Candidates} candidates, {all.Cheap} past the cheap tests, {all.Allowed} allowed; sight tests {pruned.SightTests} ({all.SightTests} judging all)");
-                if (pruned.Best is not { } b)
+                var counts = $"{alone?.Made ?? 0} candidates made, {alone?.Kept ?? 0} kept, {alone?.SightTests ?? 0} sight tests";
+                if (alone is not { Takes: [var b, ..] })
                 {
-                    Console.WriteLine($"       take {i}: none allowed; {counts}; refused {Refusals(all.Refused)}");
+                    Console.WriteLine($"       take {i}: none allowed; {counts}");
                     continue;
                 }
                 Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                    $"       take {i}: {b.Take.Move} {T(b.Take.Start, offset)} to {T(b.Take.End, offset)}, {Pose(b.Take.From)} → {Pose(b.Take.To)}; cost {b.Cost:F0}: {Terms(b.Judgement.Terms)}"));
+                    $"       take {i}: {b.Take.Move} {T(b.Take.Start, offset)} to {T(b.Take.End, offset)}, {Pose(b.Take.From)} → {Pose(b.Take.To)}; cost {b.Judgement.Cost:F0}: {Terms(b.Judgement.Terms)}"));
                 Console.WriteLine($"              {counts}");
             }
         }
@@ -107,7 +103,7 @@ internal static partial class PlanReport
                 _presentWhy[j.Refusal!.Value] = _presentWhy.GetValueOrDefault(j.Refusal!.Value) + 1;
             }
             CameraJudgement? bj = null;
-            if (_choices.GetValueOrDefault(m)?.Best is { } best)
+            if (_choices.GetValueOrDefault(m) is { } best)
             {
                 bj = CameraScorer.Judge(best.Take.At(tl.Now), at, field.Arena);
                 if (j.Allowed && bj.Allowed)
@@ -140,9 +136,9 @@ internal static partial class PlanReport
             if (!Score)
                 return;
             sb.AppendLine(CultureInfo.InvariantCulture,
-                $"  scored {_scored} moments (each plan's, taken alone): {(_scored == 0 ? 0 : _candidates / _scored)} candidates a moment, {(_scored == 0 ? 0 : _allowed / _scored)} allowed; "
-                + $"sight tests a moment {(_scored == 0 ? 0 : _sightPruned / _scored)} ({(_scored == 0 ? 0 : _sightAll / _scored)} judging all)");
-            sb.AppendLine($"  moments with no allowed candidate: {_noneAllowed} ({_noneLulls} of them lulls a tick long){(_noneAllowed == 0 ? "" : $", refused by {Refusals(_noneWhy)}")}");
+                $"  scored {_scored} moments (each plan's, taken alone): {(_scored == 0 ? 0 : _made / _scored)} candidates made a moment, {(_scored == 0 ? 0 : _kept / _scored)} kept; "
+                + $"sight tests a moment {(_scored == 0 ? 0 : _sight / _scored)}");
+            sb.AppendLine($"  moments with no take: {_noneAllowed} ({_noneLulls} of them lulls a tick long)");
             sb.AppendLine(CultureInfo.InvariantCulture, $"  best candidates' costs: median {Median(_bestCosts):F0}, worst {(_bestCosts.Count == 0 ? 0 : _bestCosts.Max()):F0}; by term in all: {Share(_bestTerms)}");
             sb.AppendLine(CultureInfo.InvariantCulture, $"  the present camera at {_strikes} strikes: not allowed at {_presentRefused} ({Refusals(_presentWhy)}); "
                 + $"allowed, cost median {Median(_presentCosts):F0}, worst {(_presentCosts.Count == 0 ? 0 : _presentCosts.Max()):F0}, by term {Share(_presentTerms)}");

@@ -13,7 +13,7 @@ internal static partial class PlanReport
 {
     public const string Usage = """
           hbht camera plan <recording> [--segment <n>] [--from <tick>] [--to <tick>] [--verify] [--score]
-                           [--chain [--thin-check] [--chain-json <file>]]
+                           [--chain [--chain-json <file>]]
                            [--trek-camera ...] [--battle-camera ...]
                                                a recording replayed as camera replay --same-path does, printing for
                                                each stretch of watching (from the player committing an action to
@@ -24,9 +24,9 @@ internal static partial class PlanReport
                                                MomentWalk, MomentFar, MomentWiden). --verify holds the
                                                timeline against what the tape then draws: every result in a bin,
                                                BodyAt at each strike, the version's rises, every result in one moment.
-                                               --score prints for each moment taken alone the best candidate take
-                                               (its move, start and end pose, cost by term), the candidates made and
-                                               allowed and the sight tests spent; at each strike how the pose the
+                                               --score prints for each moment the take the planner chooses for it
+                                               alone (its move, start and end pose, cost by term), the candidates
+                                               made and kept and the sight tests spent; at each strike how the pose the
                                                present camera had scores beside the best candidate's; and a summary.
                                                --battle-camera's Take* numbers set the scorer's.
                                                --chain plans the chain for each sequence (section 9 of
@@ -36,7 +36,7 @@ internal static partial class PlanReport
                                                strike both cameras' poses and whether each sees the target, a
                                                summary for both and the chain's corners (turns over 60°, short of
                                                time, cuts, targets unseen). --battle-camera's Chain* numbers set
-                                               it. --thin-check plans each unthinned too and counts differences.
+                                               it.
                                                --chain-json <file> (implies --chain) writes for each sequence
                                                shown (--from/--to) its strikes, takes and transitions and a
                                                sample every 6 drawn ticks of every body and both cameras' poses
@@ -53,7 +53,6 @@ internal static partial class PlanReport
         var verify = false;
         var score = false;
         var chain = false;
-        var thinCheck = false;
         string? chainJson = null;
         var tuning = CameraTuning.Default;
         Func<HBHT.Core.SessionSettings, HBHT.Core.SessionSettings>? retune = null;
@@ -86,9 +85,6 @@ internal static partial class PlanReport
                     chain = true;
                     chainJson = args[++i];
                     break;
-                case "--thin-check":
-                    thinCheck = true;
-                    break;
                 case "--trek-camera" or "--battle-camera" when i + 1 < args.Length:
                     if (args[i] == "--battle-camera")
                         tuning = tuning.Parse(ReplayReport.BattleSpec(args[i + 1]).Numbers);
@@ -105,7 +101,7 @@ internal static partial class PlanReport
         var json = chainJson is null ? null : new System.Text.Json.Nodes.JsonArray();
         foreach (var tape in tapes)
         {
-            var plan = new Planner(Path.GetFileName(tape)[..^SessionTape.TapeSuffix.Length], tuning, from, to, verify) { Score = score, Chain = chain, ThinCheck = thinCheck, ChainJson = json };
+            var plan = new Planner(Path.GetFileName(tape)[..^SessionTape.TapeSuffix.Length], tuning, from, to, verify) { Score = score, Chain = chain, ChainJson = json };
             var result = TapeReplay.Run(plugins, tape, visit: ReplayPace.Wrap(plan.Visit), retune: retune, samePath: true);
             plan.Done();
             Console.WriteLine(result);

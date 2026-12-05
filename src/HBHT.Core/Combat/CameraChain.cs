@@ -421,219 +421,14 @@ public static partial class CameraChain
     }
 
     /// <summary>
-    /// The chain for <paramref name="moments"/> from drawn tick <paramref name="now"/>, starting from <paramref name="present"/> (section
-    /// 9's recurrence): every way of cutting the moments into consecutive groups of one to <see cref="CameraTuning.ChainGroupMost"/>, each
-    /// group a take over its moments joined (<see cref="CameraTakes.Join"/>), and a candidate for each. Sight is lazy: the path is found on
-    /// the cheap judgements, which are a lower bound; the takes on it are judged with sight, and where one cost more or was refused the
-    /// path is found again, until the path found is judged in full. With <paramref name="thin"/>, each group keeps for the path its
-    /// cheapest <see cref="CameraTuning.ChainKeepBest"/>, every candidate from the present pose, and the cheapest at each
-    /// <see cref="CameraTuning.ChainBin"/> degrees of yaw and each pitch, both by the yaw it's reached at and the yaw it's left at, so a
-    /// candidate a little worse for its moment and well placed for the next stays. Null where there are no moments.
+    /// The chain for <paramref name="moments"/> from drawn tick <paramref name="now"/>, starting from <paramref name="present"/>: the
+    /// driver's planner (<see cref="Planning"/>) searched at once, with no horizon. Null where there are no moments.
     /// </summary>
     /// <param name="from">Where the start pose is left from (section 10): the tick it may be left on, and the move it runs on meanwhile
     /// (a take held fixed as a replan keeps it); null, the present pose left as the plan is made, standing.</param>
-    public static CameraChainPlan? Plan(IReadOnlyList<CameraMoment> moments, int now, Shot? present, CameraDice dice, CameraField field, bool thin = true,
-        ChainStart? from = null, bool upfront = true)
-    {
-        var n = moments.Count;
-        if (n == 0)
-            return null;
-        if (thin && upfront)
-            return Begin(moments, now, present, dice, field).Finish(from);
-        var t = field.Arena.Tuning;
-        var tests = field.Arena.SightTests;
-        var groups = new List<Group>();
-        var most = Math.Max(1, t.ChainGroupMost);
-        for (var i = 0; i < n; i++)
-        {
-            for (var len = 1; len <= most && i + len <= n; len++)
-                groups.Add(Make(moments, i, i + len - 1, now, present, dice.Fork(i * most + len - 1), field, thin));
-        }
-        var byEnd = Enumerable.Range(0, n).Select(j => groups.Where(g => g.Last == j).ToList()).ToList();
-        var index = groups.Select((g, i) => (g, i)).ToDictionary(x => x.g, x => x.i);
-        var pairs = new Dictionary<(int, int), float[]>();
-        var starts = new Dictionary<int, float[]>();
-        // Every transition priced, by its two candidates (a pure function of them): a group thinned again keeps the prices of the pairs
-        // it still holds, so the lazy path's passes price each pair once (a plan of 128 passes priced 5.9 million without it).
-        var priced = new Dictionary<(Candidate, Candidate), float>(ReferenceEqualityComparer2.Instance);
-        var pricedFromStart = new Dictionary<Candidate, float>(ReferenceEqualityComparer.Instance);
-        var evaluated = 0;
-        var scratch = new LinkScratch();
-        var best = groups.ToDictionary(g => g, g => new float[g.Candidates.Count]);
-        var back = groups.ToDictionary(g => g, g => new (Group? G, int K)[g.Candidates.Count]);
-        var passes = 0;
-        // Each group's candidates in order of their best so far, so a candidate's search over the group before can stop at the first whose
-        // best alone is past the least found: a transition never costs less than nothing. Ties go as a plain scan would have them, to the
-        // first group before and the first candidate in it.
-        var order = groups.ToDictionary(g => g, g => Array.Empty<int>());
-        var redo = 0;
-        List<(Group G, int K)> path;
-        while (true)
-        {
-            passes++;
-            for (var j = redo; j < n; j++)
-            {
-                foreach (var g in byEnd[j])
-                {
-                    var bg = best[g];
-                    for (var k = 0; k < g.Candidates.Count; k++)
-                    {
-                        var c = g.Candidates[k];
-                        if (c.Dead)
-                        {
-                            bg[k] = float.PositiveInfinity;
-                            continue;
-                        }
-                        var (v, via) = (float.PositiveInfinity, ((Group?)null, -1));
-                        if (g.First == 0)
-                            v = StartCost(g, k);
-                        else
-                        {
-                            var before = byEnd[g.First - 1];
-                            var (vp, vk) = (int.MaxValue, int.MaxValue);
-                            for (var pi = 0; pi < before.Count; pi++)
-                            {
-                                var p = before[pi];
-                                var bp = best[p];
-                                var row = Row(p, g);
-                                var width = g.Candidates.Count;
-                                foreach (var kp in order[p])
-                                {
-                                    var b = bp[kp];
-                                    if (b > v || float.IsPositiveInfinity(b))
-                                        break;
-                                    var at = kp * width + k;
-                                    var cost = row[at];
-                                    if (float.IsNaN(cost))
-                                        row[at] = cost = Price(p.Candidates[kp], g.Candidates[k]);
-                                    var sum = b + cost;
-                                    if (sum < v || sum == v && (pi < vp || pi == vp && kp < vk))
-                                        (v, via, vp, vk) = (sum, (p, kp), pi, kp);
-                                }
-                            }
-                        }
-                        bg[k] = v + c.Cost;
-                        back[g][k] = via;
-                    }
-                    var o = new int[bg.Length];
-                    for (var i = 0; i < o.Length; i++)
-                        o[i] = i;
-                    Array.Sort((float[])bg.Clone(), o);
-                    // Array.Sort isn't stable: equal bests back in index order.
-                    for (var a = 0; a < o.Length;)
-                    {
-                        var e = a + 1;
-                        while (e < o.Length && bg[o[e]] == bg[o[a]])
-                            e++;
-                        Array.Sort(o, a, e - a);
-                        a = e;
-                    }
-                    order[g] = o;
-                }
-            }
-            (Group G, int K)? end = null;
-            var least = float.PositiveInfinity;
-            foreach (var g in byEnd[n - 1])
-            {
-                for (var k = 0; k < g.Candidates.Count; k++)
-                {
-                    if (best[g][k] < least)
-                        (least, end) = (best[g][k], (g, k));
-                }
-            }
-            path = [];
-            if (end is null)
-                break;
-            for (var at = end; at is { } x && x.G is not null;)
-            {
-                path.Add((x.G, x.K));
-                var b = back[x.G][x.K];
-                at = b.G is null ? null : (b.G, b.K);
-            }
-            path.Reverse();
-            var changed = new HashSet<Group>();
-            foreach (var (g, k) in path)
-            {
-                var c = g.Candidates[k];
-                if (c.Judged)
-                    continue;
-                c.Judged = true;
-                var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, field, sight: true, c.OwnToFill);
-                if (!j.Allowed)
-                {
-                    c.Dead = true;
-                    changed.Add(g);
-                    continue;
-                }
-                if (j.Cost > c.Cost + 1e-3f)
-                    changed.Add(g);
-                (c.Judgement, c.Cost) = (j, j.Cost);
-            }
-            if (changed.Count == 0)
-                break;
-            // Only the groups from the first that changed on are found again: a group's bests hang on the groups before it alone.
-            redo = changed.Min(g => g.Last);
-            // Thinning is lazy too: a group whose candidate rose or was refused is thinned again on the costs now, so the next in its
-            // bins takes its place, and its transitions are priced afresh.
-            foreach (var g in changed)
-            {
-                if (!thin)
-                    continue;
-                var next = Thin(g.All, present, t);
-                if (next.SequenceEqual(g.Candidates))
-                    continue;
-                g.Candidates = next;
-                (best[g], back[g]) = (new float[next.Count], new (Group?, int)[next.Count]);
-                var gi = index[g];
-                starts.Remove(gi);
-                foreach (var key in pairs.Keys.Where(x => x.Item1 == gi || x.Item2 == gi).ToList())
-                    pairs.Remove(key);
-            }
-        }
-
-        return Assemble([.. path.Select(x => (x.G, x.G.Candidates[x.K]))], now, present, from, field.Arena,
-            groups.Sum(g => g.Made), groups.Sum(g => g.Candidates.Count), field.Arena.SightTests - tests, evaluated, passes);
-
-        float StartCost(Group g, int k)
-        {
-            var gi = index[g];
-            if (!starts.TryGetValue(gi, out var row))
-                starts[gi] = row = Enumerable.Repeat(float.NaN, g.Candidates.Count).ToArray();
-            if (float.IsNaN(row[k]))
-            {
-                var c = g.Candidates[k];
-                if (!pricedFromStart.TryGetValue(c, out var cost))
-                {
-                    evaluated++;
-                    pricedFromStart[c] = cost = CameraChain.StartCost(g, c, now, present, from, field.Arena, scratch);
-                }
-                row[k] = cost;
-            }
-            return row[k];
-        }
-
-        float[] Row(Group a, Group b)
-        {
-            var key = (index[a], index[b]);
-            if (!pairs.TryGetValue(key, out var row))
-            {
-                pairs[key] = row = new float[a.Candidates.Count * b.Candidates.Count];
-                Array.Fill(row, float.NaN);
-            }
-            return row;
-        }
-
-        float Price(Candidate a, Candidate b)
-        {
-            var key2 = (a, b);
-            if (!priced.TryGetValue(key2, out var cost))
-            {
-                evaluated++;
-                priced[key2] = cost = LinkCost(a, b, field.Arena, scratch);
-            }
-            return cost;
-        }
-    }
+    public static CameraChainPlan? Plan(IReadOnlyList<CameraMoment> moments, int now, Shot? present, CameraDice dice, CameraField field,
+        ChainStart? from = null) =>
+        moments.Count == 0 ? null : Begin(moments, now, present, dice, field).Finish(from);
 
     /// <summary>Rule 12's term for a take reached after its wind-up began (<see cref="LateWindUp"/>).</summary>
     public const string WindUpMissed = "wind-up missed";
@@ -807,19 +602,11 @@ public static partial class CameraChain
     /// (its last strike's hold ending; with none, its end) and the one it's due by (its first strike less
     /// <see cref="CameraTuning.ChainLead"/>; with none, a lull's end or a walk's subject tick less it; sooner for an approach, by the start
     /// of its walk's last <see cref="CameraTuning.TakeWalkWindow"/> ticks; never before now), and its
-    /// candidates through the cheap tests, the eye and pitch at those two ticks too, thinned.
+    /// candidates through the cheap tests, the eye and pitch at those two ticks too, thinned; the group lands in <paramref name="into"/>.
+    /// <paramref name="stop"/> true, no more takes are judged (a plan hurried). Returns how many takes were judged cheaply.
     /// </summary>
-    private static Group Make(IReadOnlyList<CameraMoment> moments, int first, int last, int now, Shot? present, CameraDice dice, CameraField field, bool thin)
-    {
-        var into = new List<Group>();
-        Making(moments, first, last, now, present, dice, field, thin, into);
-        return into[0];
-    }
-
-    /// <summary><see cref="Make"/>, the group landing in <paramref name="into"/>. <paramref name="stop"/> true, no more takes are judged (a
-    /// plan hurried). Returns how many takes were judged cheaply.</summary>
     private static int Making(IReadOnlyList<CameraMoment> moments, int first, int last, int now, Shot? present, CameraDice dice,
-        CameraField field, bool thin, List<Group> into, Func<bool>? stop = null)
+        CameraField field, List<Group> into, Func<bool>? stop = null)
     {
         var t = field.Arena.Tuning;
         var ms = moments.Skip(first).Take(last - first + 1).ToList();
@@ -880,7 +667,7 @@ public static partial class CameraChain
             (c.Entering, c.Leaving) = (Bin(c.Entry.Pose.Yaw, t), Bin(c.Exit.Pose.Yaw, t));
         }
         g.All = all;
-        g.Candidates = thin ? Thin(all, present, t) : all;
+        g.Candidates = Thin(all, present, t);
         into.Add(g);
         return cheap;
 

@@ -104,26 +104,6 @@ public sealed record CameraTake(TakeMove Move, Shot From, Shot To, int Start, in
         || MathF.Abs(To.Pitch - From.Pitch) > 1e-5f;
 }
 
-/// <summary>A candidate take judged: allowed or why not, its cost by term, and whether its sight lines were asked (<see cref="Seen"/>).</summary>
-public sealed record CameraCandidate(CameraTake Take, CameraJudgement Judgement, bool Seen)
-{
-    public bool Allowed => Judgement.Allowed;
-
-    public float Cost => Judgement.Cost;
-}
-
-/// <summary>
-/// The candidates for one moment and the best of them (<see cref="CameraTakes.Choose"/>), with the work spent.
-/// </summary>
-/// <param name="Candidates">How many takes were made.</param>
-/// <param name="Cheap">How many passed the cheap tests (the eye, the pitch, the targets in frame).</param>
-/// <param name="Judged">How many had their sight lines asked.</param>
-/// <param name="Allowed">How many of those judged are allowed; with every candidate judged, how many are allowed in all.</param>
-/// <param name="SightTests">The sight tests spent.</param>
-/// <param name="Refused">The candidates refused, by the test that refused them.</param>
-public sealed record CameraChoice(CameraCandidate? Best, int Start, int End, int Candidates, int Cheap, int Judged, int Allowed, int SightTests,
-    IReadOnlyDictionary<CameraRefusal, int> Refused);
-
 /// <summary>What candidates are made and judged with: the arena, where bodies are drawn, which bodies there are.</summary>
 public sealed record CameraField(CameraArena Arena, BodyPlace Place, IEnumerable<Combatant> Bodies)
 {
@@ -168,20 +148,10 @@ public sealed class CameraDice(ulong seed)
     }
 }
 
-/// <summary>Candidate takes for one moment (docs/battle-camera-design.md, section 7), and the best of them by the scorer.</summary>
+/// <summary>Candidate takes for one moment (docs/battle-camera-design.md, section 7), and how the scorer judges them.</summary>
 public static class CameraTakes
 {
     private const float Deg = MathF.PI / 180;
-
-    /// <summary>
-    /// The take's span for a moment alone: from the later of its start and <paramref name="now"/> to its end, and at least
-    /// <see cref="CameraTuning.TakeLeast"/> ticks long: the turn's opening is a lower bound, and the take runs on.
-    /// </summary>
-    public static (int Start, int End) Span(CameraMoment m, int now, CameraTuning t)
-    {
-        var start = Math.Max(m.Start, now);
-        return (start, Math.Max(m.End, start + t.TakeLeast));
-    }
 
     /// <summary>
     /// The base poses for a moment's take (section 7): <see cref="CameraTuning.TakeYaws"/> evenly spaced yaws, the two side-on to the
@@ -453,55 +423,6 @@ public static class CameraTakes
                 terms.Add(new(CameraScorer.WalkerUnseen, t.TakeWalkUnseen * outside / samples));
         }
         return new(null, CameraScorer.Together(terms, scratch.Groups));
-    }
-
-    /// <summary>
-    /// The best take for one moment alone, from drawn tick <paramref name="now"/>: every candidate through the cheap tests, then in order
-    /// of their cheap cost through the sight lines, stopping once a cheap cost can't beat the best found (unless
-    /// <paramref name="exhaustive"/>, which judges every one). <paramref name="present"/> is the pose the camera has now, always among the
-    /// base poses; <paramref name="rest"/> the one it's coming to rest on, if it is.
-    /// </summary>
-    public static CameraChoice Choose(CameraMoment m, int now, Shot? present, Shot? rest, CameraDice dice, CameraField field, bool exhaustive = false)
-    {
-        var (start, end) = Span(m, now, field.Arena.Tuning);
-        var refused = new Dictionary<CameraRefusal, int>();
-        var bases = BasePoses(m, start, present, rest, dice, field);
-        var takes = Moves(bases, m, start, end, field);
-        if (takes.Count == 0)
-        {
-            refused[CameraRefusal.NoMove] = bases.Count;
-            return new(null, start, end, 0, 0, 0, 0, 0, refused);
-        }
-        var instants = Instants(m, start, end, field);
-        var tests = field.Arena.SightTests;
-        var cheap = new List<(CameraTake Take, CameraJudgement J)>();
-        foreach (var take in takes)
-        {
-            var j = Judge(take, m, instants, field, sight: false);
-            if (j.Allowed)
-                cheap.Add((take, j));
-            else
-                refused[j.Refusal!.Value] = refused.GetValueOrDefault(j.Refusal!.Value) + 1;
-        }
-        cheap.Sort((x, y) => x.J.Cost.CompareTo(y.J.Cost));
-        CameraCandidate? best = null;
-        var (judged, allowed) = (0, 0);
-        foreach (var (take, cj) in cheap)
-        {
-            if (!exhaustive && best is not null && cj.Cost >= best.Cost)
-                break;
-            judged++;
-            var j = Judge(take, m, instants, field, sight: true);
-            if (!j.Allowed)
-            {
-                refused[j.Refusal!.Value] = refused.GetValueOrDefault(j.Refusal!.Value) + 1;
-                continue;
-            }
-            allowed++;
-            if (best is null || j.Cost < best.Cost)
-                best = new CameraCandidate(take, j, true);
-        }
-        return new(best, start, end, takes.Count, cheap.Count, judged, allowed, field.Arena.SightTests - tests, refused);
     }
 
     /// <summary>
