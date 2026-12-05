@@ -155,7 +155,7 @@ public static class CameraTakes
 
     /// <summary>
     /// The base poses for a moment's take (section 7): <see cref="CameraTuning.TakeYaws"/> evenly spaced yaws, the two side-on to the
-    /// first strike's source-target line and the two along it, <paramref name="present"/>'s and <paramref name="rest"/>'s yaws, each at
+    /// first strike's source-target line and the two along it, and <paramref name="present"/>'s yaw, each at
     /// <see cref="CameraTuning.TakePitches"/>; and <see cref="CameraTuning.TakeRandom"/> random yaws each at a random pitch. Each is aimed
     /// at the weighted middle of the subjects at the take's first subject tick, at the nearest distance that fits every subject at every
     /// subject tick (at least <see cref="CameraTuning.StopLeast"/>) and <see cref="CameraTuning.TakeWider"/> times it. And
@@ -167,7 +167,7 @@ public static class CameraTakes
     /// </param>
     /// <param name="near">Degrees of yaw round <paramref name="present"/>'s the random yaws are drawn within (<see cref="CameraTuning.TakeNear"/>);
     /// 180 or more, all the way round.</param>
-    public static IReadOnlyList<Shot> BasePoses(CameraMoment m, int start, Shot? present, Shot? rest, CameraDice dice, CameraField field, bool whole = false,
+    public static IReadOnlyList<Shot> BasePoses(CameraMoment m, int start, Shot? present, CameraDice dice, CameraField field, bool whole = false,
         float near = 180)
     {
         var t = field.Arena.Tuning;
@@ -197,8 +197,6 @@ public static class CameraTakes
         }
         if (present is { } pr)
             yaws.Add(pr.Yaw);
-        if (rest is { } re)
-            yaws.Add(re.Yaw);
         foreach (var yaw in yaws)
         {
             foreach (var pitch in t.TakePitches)

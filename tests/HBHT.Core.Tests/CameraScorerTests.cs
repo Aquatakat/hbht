@@ -236,7 +236,7 @@ public sealed class CameraScorerTests
     public void EveryCandidateMoves()
     {
         var (m, field) = OneBlow(100);
-        var bases = CameraTakes.BasePoses(m, 0, Pose(At(0, 0), 30, 12, 9), null, CameraDice.For(1, 0), field);
+        var bases = CameraTakes.BasePoses(m, 0, Pose(At(0, 0), 30, 12, 9), CameraDice.For(1, 0), field);
         var takes = CameraTakes.Moves(bases, m, 0, m.End, field);
         Assert.NotEmpty(takes);
         Assert.All(takes, x => Assert.True(x.Moves && x.From != x.To));
@@ -270,9 +270,9 @@ public sealed class CameraScorerTests
     public void TheSameSeedGivesTheSameCandidates()
     {
         var (m, field) = OneBlow(100);
-        var a = CameraTakes.BasePoses(m, 0, null, null, CameraDice.For(5, 3), field);
-        var b = CameraTakes.BasePoses(m, 0, null, null, CameraDice.For(5, 3), field);
-        var c = CameraTakes.BasePoses(m, 0, null, null, CameraDice.For(5, 4), field);
+        var a = CameraTakes.BasePoses(m, 0, null, CameraDice.For(5, 3), field);
+        var b = CameraTakes.BasePoses(m, 0, null, CameraDice.For(5, 3), field);
+        var c = CameraTakes.BasePoses(m, 0, null, CameraDice.For(5, 4), field);
         Assert.Equal(a, b);
         Assert.NotEqual(a, c);
     }

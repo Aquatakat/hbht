@@ -645,7 +645,7 @@ public static partial class CameraChain
         var bodies = m.Subjects.SelectMany(s => s.Bodies).Select(b => b.Body).Distinct().ToList();
         (g.AtNow, g.AtDue, g.AtReady) = (HeldAt(now), HeldAt(due), HeldAt(ready));
         var near = first == 0 ? t.TakeNear : t.TakeNearLater;
-        var bases = CameraTakes.BasePoses(m, start, present, null, dice, field, whole: ms.Count > 1, near: present is null ? 180 : near);
+        var bases = CameraTakes.BasePoses(m, start, present, dice, field, whole: ms.Count > 1, near: present is null ? 180 : near);
         var takes = CameraTakes.Moves(bases, m, start, end, field);
         if (near < 180 && present is { } p)
         {

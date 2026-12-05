@@ -118,7 +118,7 @@ public sealed class CameraChainTests
         Assert.Equal(2, joined.Strikes.Count);
         Assert.Equal((0, 230), (joined.Start, joined.End));
         var field = Field();
-        var bases = CameraTakes.BasePoses(joined, 0, null, null, CameraDice.For(1, 0), field, whole: true);
+        var bases = CameraTakes.BasePoses(joined, 0, null, CameraDice.For(1, 0), field, whole: true);
         var takes = CameraTakes.Moves(bases, joined, 0, 230, field);
         var instants = CameraTakes.Instants(joined, 0, 230, field);
         var best = takes.Select(x => (x, j: CameraTakes.Judge(x, joined, instants, field, true))).Where(x => x.j.Allowed).MinBy(x => x.j.Cost);
