@@ -156,7 +156,7 @@ public sealed partial class StartEarlyTests
         }
     }
 
-    private PlannerMeasure MeasurePlanner(string name, string? tuning = null)
+    private PlannerMeasure MeasurePlanner(string name, string? tuning = null, SearchTape? searches = null)
     {
         var m = new PlannerMeasure();
         var (play, player) = ChurnPlay(name);
@@ -187,6 +187,8 @@ public sealed partial class StartEarlyTests
         var run = play(player ?? Dwelling, r =>
         {
             r.Battle.CombatCamera.Tuning = (r.Battle.CombatCamera.Tuning with { Planner = 1 }).Parse(tuning);
+            if (searches is not null)
+                r.Battle.Searches = searches;
             var director = r.Drawing.Director;
             r.Watch!.Trace = (f, composer, d, cut) =>
             {
@@ -660,7 +662,9 @@ public sealed partial class StartEarlyTests
             // bandits split's 5154 (2° into a push-in, short of time). Pumped, the same fights had 3, 1, 0, 2 and 0, with bandits' cut at
             // 4856: a plan searched at once lands on the tick it's begun and covers the horizon, so the sequences open and replan otherwise
             // from their first plan on.
-            ["wolves"] = (0, 5), ["bandits"] = (1, 2), ["rats"] = (0, 0), ["wolves split"] = (0, 2), ["bandits split"] = (0, 1),
+            // Slice 19's near-first search (Dec 4): bandits' 11170 is gone, its replan choosing another
+            // take; bandits split gains 7710, a 70° run ending as the camera leaves for a pull-out turned 0.2° the other way at 7692.
+            ["wolves"] = (0, 5), ["bandits"] = (1, 1), ["rats"] = (0, 0), ["wolves split"] = (0, 2), ["bandits split"] = (0, 2),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();
@@ -868,6 +872,25 @@ public sealed partial class StartEarlyTests
         Assert.True(driver is { Landings.Count: > 10 }, $"plans landed: {driver?.Landings.Count}");
         Assert.True(jumps.Count == 0, string.Join("\n", jumps));
         Assert.True(driver!.LateAgain > 0, "no late plan was planned again");
+    }
+
+    /// <summary>
+    /// The slowest worker (<see cref="SearchTape.Stalled"/>): no plan searched at all until it's due, then hurried from its first check and
+    /// landed on that tick, with no wall time in it. A sequence's first plan is due before its first strike (bandits' strike 45 ticks after
+    /// a commit), so every strike still has a take, every result is seen, and every other guarantee holds, the scripted fights over.
+    /// </summary>
+    [Fact]
+    public void APlanOnTheSlowestWorkerLandsATakeForEveryStrike()
+    {
+        var misses = new List<string>();
+        void Check(bool ok, string why) { if (!ok) misses.Add(why); }
+        foreach (var name in PlannerFightNames)
+        {
+            var m = MeasurePlanner(name, "PlannerThread=1", new SearchTape { Stalled = true });
+            Check(m.Landed > 0 && m.Hurried == m.Landed, $"{name}: landed {m.Landed}, hurried {m.Hurried}");
+            Guarantees(name, m, Check);
+        }
+        Assert.True(misses.Count == 0, string.Join("\n", misses));
     }
 
     /// <summary>

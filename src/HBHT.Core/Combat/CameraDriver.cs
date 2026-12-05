@@ -740,6 +740,19 @@ public sealed class CameraDriver
     /// <summary>The tick the <paramref name="k"/>th take of <paramref name="plan"/> may be left on, its last kept.</summary>
     private static int Due(CameraChainPlan plan, int k) => k <= 0 ? int.MinValue : Math.Max(plan.Takes[k - 1].Ready, plan.Transitions[k - 1].Arrive);
 
+    /// <summary>
+    /// A plan from the mover is due <see cref="CameraTuning.PlannerFirstLead"/> before the camera must be in its first strike's take
+    /// (<see cref="CameraTuning.ChainLead"/> before the strike), so the camera has time to get there; with no strike, before the first
+    /// moment's end less the lead. And at most <see cref="CameraTuning.PlannerFirstMost"/> after it's begun, so the camera isn't left at
+    /// rest waiting on it (rule 4). Never before it's begun.
+    /// </summary>
+    private static int FromTheMoverDue(IReadOnlyList<CameraMoment> rest, int now, CameraTuning t)
+    {
+        var strikes = rest.SelectMany(m => m.Strikes).ToList();
+        var by = strikes.Count > 0 ? strikes.Min(s => s.Tick) : rest[0].End;
+        return Math.Max(now, Math.Min(now + t.PlannerFirstMost, by - t.ChainLead - t.PlannerFirstLead));
+    }
+
     /// <summary>Plans hurried, not done on the tick they were due (<see cref="Pending.Due"/>).</summary>
     public int Hurried { get; private set; }
 
@@ -995,7 +1008,7 @@ public sealed class CameraDriver
         _pending = new Pending(planning, k > 0 ? Plan : null, k, rest, why, dropped, now, signature)
         {
             Beyond = beyond,
-            Due = k > 0 ? Due(Plan!, k) : null,
+            Due = k > 0 ? Due(Plan!, k) : FromTheMoverDue(rest, now, t),
             Own = own,
             Number = number,
             Again = _again,
@@ -1006,6 +1019,10 @@ public sealed class CameraDriver
         {
             if (taped is not null)
                 planning.Search();
+        }
+        else if (log is { Stalled: true })
+        {
+            // Searched only once it's due (Landed).
         }
         else if (t.PlannerThread != 1 || log is { AtOnce: true })
             planning.Search();
@@ -1039,6 +1056,17 @@ public sealed class CameraDriver
     /// </summary>
     private bool Landed(Pending p, CameraChain.Planning apart, CappedMotion motion, CameraTuning t, int now)
     {
+        if (_battle!.Searches is { Stalled: true, Replay: null } && !apart.SearchOver && !apart.Cancelled)
+        {
+            if (p.Due is not { } at || now < at)
+            {
+                p.Polls++;
+                return false;
+            }
+            apart.Hurry();
+            Hurried++;
+            apart.Search();
+        }
         // Replaying a tape's landings, it's done when it was found done as played: the same look, not the machine's.
         if (!(p.TapedPolls is { } polls ? p.Polls >= polls : apart.SearchOver))
         {

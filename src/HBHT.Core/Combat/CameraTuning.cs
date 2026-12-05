@@ -1027,7 +1027,7 @@ public sealed record CameraTuning
     public int TakeYaws { get; init; } = 12;
 
     /// <summary>The pitches, degrees, each yaw that isn't random is tried at.</summary>
-    public float[] TakePitches { get; init; } = [8, 14, 20, 28];
+    public float[] TakePitches { get; init; } = [8, 14, 20];
 
     /// <summary>The random yaws among a take's base poses, each at a random pitch from <see cref="TakeRandomLow"/> to <see cref="TakeRandomHigh"/> degrees.</summary>
     public int TakeRandom { get; init; } = 8;
@@ -1040,6 +1040,17 @@ public sealed record CameraTuning
 
     /// <summary>Each base pose is tried at the nearest distance that fits and at this many times it.</summary>
     public float TakeWider { get; init; } = 1.25f;
+
+    /// <summary>
+    /// Near first (section 7): a group's candidates are made from base poses within this many degrees of yaw of the plan's start pose for
+    /// the group beginning at the plan's first moment, and within <see cref="TakeNearLater"/> for the rest; the random yaws are drawn
+    /// inside it. The rest of the grid is made only for a group whose near candidates leave a strike's target or its attacker unseen
+    /// (rules 3 and 12). 180 or more makes every pose at once.
+    /// </summary>
+    public float TakeNear { get; init; } = 15;
+
+    /// <inheritdoc cref="TakeNear"/>
+    public float TakeNearLater { get; init; } = 90;
 
     /// <summary>
     /// A truck's aim ends on the base aim as its walk ends, and starts back along the walk by the lesser of this share of the walk
@@ -1159,10 +1170,10 @@ public sealed record CameraTuning
     /// Thinning a group's candidates before the path: its cheapest this many, every one from the present pose, and the cheapest at each
     /// <see cref="ChainBin"/> degrees of yaw and each pitch, by the yaw it's reached at and by the yaw it's left at.
     /// </summary>
-    public int ChainKeepBest { get; init; } = 24;
+    public int ChainKeepBest { get; init; } = 8;
 
     /// <inheritdoc cref="ChainKeepBest"/>
-    public float ChainBin { get; init; } = 15;
+    public float ChainBin { get; init; } = 45;
 
     /// <summary>How many of the cheapest <see cref="ChainKeepBest"/>'s thinning keeps in each bin.</summary>
     public int ChainBinKeep { get; init; } = 1;
@@ -1370,10 +1381,19 @@ public sealed record CameraTuning
     /// <summary>
     /// A plan hurried (not done when it's due) judges each group with sight, cheapest first, until it has this many alive, and finds its
     /// path among those judged, never among a whole group judged only cheaply (whose every pair with the next group's would be priced: 80
-    /// to 119 thousand transitions). 24 is ChainKeepBest, what thinning keeps first; 6 and 12 left attackers hidden on the tapes that 24
+    /// to 119 thousand transitions). 24 was ChainKeepBest once; 6 and 12 left attackers hidden on the tapes that 24
     /// shows.
     /// </summary>
     public int PlannerCappedTake { get; init; } = 24;
+
+    /// <summary>
+    /// A plan from the mover is due this many ticks before the camera must be in its first strike's take, and hurried if it isn't done
+    /// by then, so a slow machine still lands a take for every strike with time to travel to the first (section 10).
+    /// </summary>
+    public int PlannerFirstLead { get; init; } = 15;
+
+    /// <summary>A plan from the mover is due at most this many ticks after it's begun: the camera holds its pose till then (rule 4).</summary>
+    public int PlannerFirstMost { get; init; } = 30;
 
     /// <summary>
     /// Where a plan's search runs (docs/battle-camera-design.md, section 10). 1, as played: on a worker thread, against where the bodies

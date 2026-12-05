@@ -136,35 +136,29 @@ public static partial class CameraChain
             {
                 for (var i = 0; i + len <= n; i++)
                 {
-                    // Hurried, a joined group isn't begun: a moment's own group covers it.
+                    // Hurried, a joined group isn't begun: a moment's own group covers it. A moment's own is made whatever, near
+                    // candidates only, which are few.
                     if (len > 1 && Over())
                         break;
-                    Work += (long)CheapWork * Making(_moments, i, i + len - 1, _now, _present, _dice.Fork(i * most + len - 1), _field, _groups, Over);
+                    Work += (long)CheapWork * Making(_moments, i, i + len - 1, _now, _present, _dice.Fork(i * most + len - 1), _field, _groups);
                 }
             }
             _groups.Sort((a, b) => a.First != b.First ? a.First.CompareTo(b.First) : a.Last.CompareTo(b.Last));
-            // Sight up front.
+            // Sight up front, near first: a group whose near candidates leave a strike's target or attacker unseen is widened to the
+            // rest of its grid and judged again (rules 3 and 12: the camera turns a long way where it must).
             foreach (var g in _groups)
             {
-                while (!Over())
-                {
-                    var changed = false;
-                    foreach (var c in g.Candidates)
-                    {
-                        if (c.Judged)
-                            continue;
-                        if (Over())
-                            break;
-                        c.Judged = true;
-                        changed |= JudgeWithSight(c, g);
-                    }
-                    if (!changed)
-                        break;
-                    var next = Thin(g.All, _present, _t);
-                    if (next.SequenceEqual(g.Candidates))
-                        break;
-                    g.Candidates = next;
-                }
+                Settle(g);
+                if (g.Wide.Count == 0 || Over())
+                    continue;
+                var tests = _field.Arena.SightTests;
+                var shows = Shows(g, _field.Arena);
+                Work += (long)(_field.Arena.SightTests - tests) * SightWork;
+                if (shows)
+                    continue;
+                Widened++;
+                Work += (long)CheapWork * Widen(g, _present, _field);
+                Settle(g);
             }
             // Hurried, each group is judged with sight, cheapest first, until it has PlannerCappedTake alive (or has none left), so the path
             // is found among candidates looked through the lens, never among a whole group judged only cheaply, about 150, whose every pair
@@ -172,6 +166,27 @@ public static partial class CameraChain
             if (Hurried())
             {
                 foreach (var g in _groups)
+                {
+                    var alive = Alive(g);
+                    // A group none of whose near candidates is allowed is widened even hurried: a plan with no take for a moment has no path.
+                    if (alive == 0 && g.Wide.Count > 0)
+                    {
+                        Widened++;
+                        Work += (long)CheapWork * Widen(g, _present, _field);
+                        Alive(g);
+                    }
+                }
+            }
+            // The path backward: the cheapest way on from each candidate to the last moment. Each group's candidates are kept in order of
+            // that, so the search over the groups after stops at the first that can't better the least found (a transition never costs
+            // less than nothing).
+            Path(n - 1);
+            _searched = true;
+
+            // Judged with sight cheapest first till PlannerCappedTake are alive; where every one kept died, thinned again for more.
+            int Alive(Group g)
+            {
+                while (true)
                 {
                     var alive = g.Candidates.Count(c => c.Judged && !c.Dead);
                     foreach (var c in g.Candidates.ToList())
@@ -185,14 +200,45 @@ public static partial class CameraChain
                         if (!c.Dead)
                             alive++;
                     }
+                    if (alive > 0)
+                        return alive;
+                    var next = Thin(g.All, _present, _t);
+                    if (next.SequenceEqual(g.Candidates))
+                        return 0;
+                    g.Candidates = next;
                 }
             }
-            // The path backward: the cheapest way on from each candidate to the last moment. Each group's candidates are kept in order of
-            // that, so the search over the groups after stops at the first that can't better the least found (a transition never costs
-            // less than nothing).
-            Path(n - 1);
-            _searched = true;
         }
+
+        /// <summary>
+        /// A group's kept candidates judged with sight and the group thinned again where one rose or was refused, judging only those newly
+        /// kept, to a fixed point; stopped where hurried.
+        /// </summary>
+        private void Settle(Group g)
+        {
+            while (!Over())
+            {
+                var changed = false;
+                foreach (var c in g.Candidates)
+                {
+                    if (c.Judged)
+                        continue;
+                    if (Over())
+                        break;
+                    c.Judged = true;
+                    changed |= JudgeWithSight(c, g);
+                }
+                if (!changed)
+                    break;
+                var next = Thin(g.All, _present, _t);
+                if (next.SequenceEqual(g.Candidates))
+                    break;
+                g.Candidates = next;
+            }
+        }
+
+        /// <summary>Groups whose near candidates didn't show their strikes, made from the whole grid.</summary>
+        public int Widened { get; private set; }
 
         /// <summary>A candidate judged with sight: refused, it's dead. Whether it was refused or rose.</summary>
         private bool JudgeWithSight(Candidate c, Group g)
@@ -545,7 +591,7 @@ public static partial class CameraChain
             var key = string.Create(ic, $"now {_now} n {_moments.Count} m {string.Join(";", _moments.Select(m => $"{m.Start}-{m.End}:{string.Join(".", m.Strikes.Select(s => s.Tick))}"))} present {(_present is { } p ? P(p) : "-")} from {_from?.Tick}/{_from?.Move}");
             var kept = _groups.Sum(g => g.Candidates.Count);
             var judgedLooked = _groups.SelectMany(g => g.Candidates).Count(c => c.Judged && !c.Dead && _looked.Contains(c));
-            var work = string.Create(ic, $"capped {Capped} made {_groups.Sum(g => g.Made)} all {_groups.Sum(g => g.All.Count)} kept {kept} judged {_judged} died {_died} testsDead {_testsDead} testsLive {_testsLive} looked {judgedLooked} priced {_evaluated} repairs {PathRepairs} pairs {_pairs} memo {_memo.Count} checked {Checked} inexact {Inexact}");
+            var work = string.Create(ic, $"work {Work} capped {Capped} widened {Widened} made {_groups.Sum(g => g.Made)} all {_groups.Sum(g => g.All.Count)} kept {kept} judged {_judged} died {_died} testsDead {_testsDead} testsLive {_testsLive} looked {judgedLooked} priced {_evaluated} repairs {PathRepairs} pairs {_pairs} memo {_memo.Count} checked {Checked} inexact {Inexact}");
             var chain = string.Join(" | ", plan.Takes.Select((x, i) => string.Create(ic,
                 $"{x.First}-{x.Last} {x.Take.Move} {P(x.Take.From)} {x.Take.Start}-{x.Take.End} [{string.Join(" ", x.Judgement.Terms.Select(t => $"{t.Name}={t.Cost:F4}"))}] tr [{string.Join(" ", plan.Transitions[i].Terms.Select(t => $"{t.Name}={t.Cost:F4}"))}] at {plan.Transitions[i].Leave}+{plan.Transitions[i].Need}/{plan.Transitions[i].Early}->{plan.Transitions[i].Arrive} land {plan.Transitions[i].Land}")));
             lock (PlansFile!)

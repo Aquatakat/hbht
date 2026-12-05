@@ -33,6 +33,12 @@ public sealed class SearchTape
     /// <summary>Replaying a tape recorded under the worker that carries no landings: each plan searched and landed at once (mode 2).</summary>
     public bool AtOnce { get; set; }
 
+    /// <summary>
+    /// The slowest worker, for tests: a plan isn't searched at all until it's due (<see cref="CameraChain.Planning.Hurry"/>); then it's
+    /// searched at once, hurried from its first check, and lands on that tick. What a hurried plan does with no time is what's drawn.
+    /// </summary>
+    public bool Stalled { get; set; }
+
     /// <summary>Where a replay's plans parted from the tape's (its camera changed since), after which they're landed at once; null if none did.</summary>
     public string? Parted { get; set; }
 

@@ -165,7 +165,10 @@ public static class CameraTakes
     /// Aim at the weighted middle of the subjects at every subject tick from <paramref name="start"/> on, not only the first's: a take
     /// over several moments (<see cref="Join"/>).
     /// </param>
-    public static IReadOnlyList<Shot> BasePoses(CameraMoment m, int start, Shot? present, Shot? rest, CameraDice dice, CameraField field, bool whole = false)
+    /// <param name="near">Degrees of yaw round <paramref name="present"/>'s the random yaws are drawn within (<see cref="CameraTuning.TakeNear"/>);
+    /// 180 or more, all the way round.</param>
+    public static IReadOnlyList<Shot> BasePoses(CameraMoment m, int start, Shot? present, Shot? rest, CameraDice dice, CameraField field, bool whole = false,
+        float near = 180)
     {
         var t = field.Arena.Tuning;
         var lens = field.Arena.Lens;
@@ -203,7 +206,7 @@ public static class CameraTakes
         }
         for (var i = 0; i < t.TakeRandom; i++)
         {
-            var yaw = dice.Next() * MathF.Tau;
+            var yaw = near < 180 && present is { } c ? c.Yaw + (2 * dice.Next() - 1) * near * Deg : dice.Next() * MathF.Tau;
             var pitch = (t.TakeRandomLow + dice.Next() * (t.TakeRandomHigh - t.TakeRandomLow)) * Deg;
             AddAt(yaw, pitch);
         }

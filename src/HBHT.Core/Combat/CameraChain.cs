@@ -417,7 +417,13 @@ public static partial class CameraChain
         public CameraMoment Moment = null!;
         public IReadOnlyList<CameraInstant> Instants = [];
         public List<Candidate> Candidates = [], All = [];
-        public IReadOnlyList<HeldBody> AtNow = [];
+        public IReadOnlyList<HeldBody> AtNow = [], AtDue = [], AtReady = [];
+        public IReadOnlyList<CameraInstant> WindUps = [];
+        public int? Otherwise;
+        public bool Lull;
+
+        /// <summary>The takes outside the near window (<see cref="CameraTuning.TakeNear"/>), made into candidates only if it widens.</summary>
+        public List<CameraTake> Wide = [];
     }
 
     /// <summary>
@@ -603,10 +609,11 @@ public static partial class CameraChain
     /// <see cref="CameraTuning.ChainLead"/>; with none, a lull's end or a walk's subject tick less it; sooner for an approach, by the start
     /// of its walk's last <see cref="CameraTuning.TakeWalkWindow"/> ticks; never before now), and its
     /// candidates through the cheap tests, the eye and pitch at those two ticks too, thinned; the group lands in <paramref name="into"/>.
-    /// <paramref name="stop"/> true, no more takes are judged (a plan hurried). Returns how many takes were judged cheaply.
+    /// Only the takes from base poses near <paramref name="present"/>'s yaw are made into candidates (<see cref="CameraTuning.TakeNear"/>);
+    /// the rest wait in the group's <see cref="Group.Wide"/> for <see cref="Widen"/>. Returns how many takes were judged cheaply.
     /// </summary>
     private static int Making(IReadOnlyList<CameraMoment> moments, int first, int last, int now, Shot? present, CameraDice dice,
-        CameraField field, List<Group> into, Func<bool>? stop = null)
+        CameraField field, List<Group> into)
     {
         var t = field.Arena.Tuning;
         var ms = moments.Skip(first).Take(last - first + 1).ToList();
@@ -632,52 +639,23 @@ public static partial class CameraChain
                 (otherwise, due) = (otherwise ?? due, window);
         }
         ready = Math.Max(ready, due);
-        var g = new Group { First = first, Last = last, Moment = m, Start = start, End = end, Ready = ready, Due = due };
+        var g = new Group { First = first, Last = last, Moment = m, Start = start, End = end, Ready = ready, Due = due, Otherwise = otherwise, Lull = ms[0].Lull };
         g.Instants = CameraTakes.Instants(m, start, end, field);
-        var windUps = g.Instants.Where(x => x.Attackers is { Count: > 0 }).ToList();
+        g.WindUps = g.Instants.Where(x => x.Attackers is { Count: > 0 }).ToList();
         var bodies = m.Subjects.SelectMany(s => s.Bodies).Select(b => b.Body).Distinct().ToList();
-        g.AtNow = HeldAt(now);
-        var atDue = HeldAt(due);
-        var atReady = HeldAt(ready);
-        var bases = CameraTakes.BasePoses(m, start, present, null, dice, field, whole: ms.Count > 1);
+        (g.AtNow, g.AtDue, g.AtReady) = (HeldAt(now), HeldAt(due), HeldAt(ready));
+        var near = first == 0 ? t.TakeNear : t.TakeNearLater;
+        var bases = CameraTakes.BasePoses(m, start, present, null, dice, field, whole: ms.Count > 1, near: present is null ? 180 : near);
         var takes = CameraTakes.Moves(bases, m, start, end, field);
-        g.Made = takes.Count;
-        var all = new List<Candidate>();
-        var none = new CameraInstant(0, [], [], []);
-        var cheap = 0;
-        foreach (var take in takes)
+        if (near < 180 && present is { } p)
         {
-            if (stop?.Invoke() == true)
-                break;
-            cheap++;
-            var j = CameraTakes.Judge(take, m, g.Instants, field, sight: false);
-            if (!j.Allowed)
-                continue;
-            var entry = take.Running(due);
-            var exit = take.Running(ready);
-            if (!Bare(entry) || !Bare(exit))
-                continue;
-            all.Add(new Candidate(take, j, new ChainEnd(entry, due, take.Move, atDue, ms[0].Lull, otherwise), new ChainEnd(exit, ready, take.Move, atReady), windUps));
+            var within = near * Deg + 1e-4f;
+            g.Wide = [.. takes.Where(k => MathF.Abs(Shot.Wrap(k.From.Yaw - p.Yaw)) > within)];
+            takes = [.. takes.Where(k => MathF.Abs(Shot.Wrap(k.From.Yaw - p.Yaw)) <= within)];
         }
-        all.Sort((x, y) => x.Cost.CompareTo(y.Cost));
-        for (var i = 0; i < all.Count; i++)
-        {
-            var c = all[i];
-            (c.Seq, c.Pitch) = (i, (int)MathF.Round(c.Take.From.Pitch / Deg));
-            (c.Entering, c.Leaving) = (Bin(c.Entry.Pose.Yaw, t), Bin(c.Exit.Pose.Yaw, t));
-        }
-        g.All = all;
-        g.Candidates = Thin(all, present, t);
+        var cheap = Candidates(g, takes, present, field);
         into.Add(g);
         return cheap;
-
-        // The eye and the pitch alone allow a pose (the scorer at an instant with nothing in it), judged into the arena's own list.
-        bool Bare(Shot pose)
-        {
-            var spare = field.Arena.Scratch.Instant;
-            spare.Clear();
-            return CameraScorer.Judge(pose, none, field.Arena, false, spare) is null;
-        }
 
         List<HeldBody> HeldAt(int tick)
         {
@@ -689,6 +667,81 @@ public static partial class CameraChain
             }
             return list;
         }
+    }
+
+    /// <summary>
+    /// <paramref name="takes"/> judged cheaply, the eye and pitch at the group's due and ready ticks too, those allowed added to its
+    /// candidates after those it has, and the group thinned. Returns how many were judged.
+    /// </summary>
+    private static int Candidates(Group g, IReadOnlyList<CameraTake> takes, Shot? present, CameraField field)
+    {
+        var t = field.Arena.Tuning;
+        var none = new CameraInstant(0, [], [], []);
+        var added = new List<Candidate>();
+        foreach (var take in takes)
+        {
+            var j = CameraTakes.Judge(take, g.Moment, g.Instants, field, sight: false);
+            if (!j.Allowed)
+                continue;
+            var entry = take.Running(g.Due);
+            var exit = take.Running(g.Ready);
+            if (!Bare(entry) || !Bare(exit))
+                continue;
+            added.Add(new Candidate(take, j, new ChainEnd(entry, g.Due, take.Move, g.AtDue, g.Lull, g.Otherwise), new ChainEnd(exit, g.Ready, take.Move, g.AtReady), g.WindUps));
+        }
+        added.Sort((x, y) => x.Cost.CompareTo(y.Cost));
+        var had = g.All.Count;
+        for (var i = 0; i < added.Count; i++)
+        {
+            var c = added[i];
+            (c.Seq, c.Pitch) = (had + i, (int)MathF.Round(c.Take.From.Pitch / Deg));
+            (c.Entering, c.Leaving) = (Bin(c.Entry.Pose.Yaw, t), Bin(c.Exit.Pose.Yaw, t));
+        }
+        g.All = [.. g.All, .. added];
+        g.Made += takes.Count;
+        g.Candidates = Thin(g.All, present, t);
+        return takes.Count;
+
+        // The eye and the pitch alone allow a pose (the scorer at an instant with nothing in it), judged into the arena's own list.
+        bool Bare(Shot pose)
+        {
+            var spare = field.Arena.Scratch.Instant;
+            spare.Clear();
+            return CameraScorer.Judge(pose, none, field.Arena, false, spare) is null;
+        }
+    }
+
+    /// <summary>
+    /// Whether a group's near candidates will do (section 9's widening): one of them alive sees, at each strike, its target (a refusal
+    /// otherwise) and its attacker. A group with none alive won't.
+    /// </summary>
+    private static bool Shows(Group g, CameraArena arena)
+    {
+        foreach (var c in g.Candidates)
+        {
+            if (!c.Judged || c.Dead)
+                continue;
+            var all = true;
+            foreach (var i in g.WindUps)
+            {
+                if (i.Beats.Count > 0 && CameraScorer.Attackers(c.Take.At(i.Tick), i, arena).Unseen > 0)
+                {
+                    all = false;
+                    break;
+                }
+            }
+            if (all)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>The rest of a group's grid, its <see cref="Group.Wide"/>, made into candidates. Returns how many were judged cheaply.</summary>
+    private static int Widen(Group g, Shot? present, CameraField field)
+    {
+        var wide = g.Wide;
+        g.Wide = [];
+        return Candidates(g, wide, present, field);
     }
 
     /// <summary>
