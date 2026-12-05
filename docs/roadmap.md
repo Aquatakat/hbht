@@ -26,13 +26,13 @@ This is the one list of what's open. A task's status is in its phase's table bel
 
 ### The battle camera's slices
 
-Slices 1 to 8d, 11 to 13, 16 and 17 are built; plans are searched on a worker in play and at once in tests and replays, the user records under `--battle-camera enhanced,Planner=1`, and their six tapes of Dec 4 under it replay to the bit. What's left, in the order to take them; [the design](battle-camera-design.md#14-whats-left-the-open-slices) says why each is there and what done looks like. Each is one job for one run, ending with the fast suite passing, the game, editor and CLI building, the design corrected and a commit. **Exact** means no picture changes and the tapes prove it (the same chain at every plan, every replay to the bit). **Pictures** means the camera's choices move: the slice lists each strike, cut and reversal that changes, and the user plays it before the next is judged.
+Slices 1 to 8d, 11 to 13, 16 and 17 are built; plans are searched on a worker in play and at once in tests and replays, the user records under `--battle-camera enhanced,Planner=1`, and their six tapes of Dec 4 under it replay to the bit (`195247` to tick 7350, where the fix to a dead body's fall changes its schedule). What's left, in the order to take them; [the design](battle-camera-design.md#14-whats-left-the-open-slices) says why each is there and what done looks like. Each is one job for one run, ending with the fast suite passing, the game, editor and CLI building, the design corrected and a commit. **Exact** means no picture changes and the tapes prove it (the same chain at every plan, every replay to the bit). **Pictures** means the camera's choices move: the slice lists each strike, cut and reversal that changes, and the user plays it before the next is judged.
 
 The order follows the tapes of Dec 4, on which the camera pleased and the faults found were plans landing late: first the code made smaller (16 and 17, built), then the search made cheap enough to plan a whole sequence at once (19, 21), then what that leaves.
 
 | # | Slice | What it does | Kind | Waits on | Status |
 | --- | --- | --- | --- | --- | --- |
-| 19 | A cheaper search | What a group makes and judges cut to what earns its place, each cut tried alone on the tapes, so a plan lands in a few ticks on a slow core. | Pictures | The diagnosis under way | Diagnosis, next |
+| 19 | A cheaper search | Candidates near where the camera is first, the wider grid only where those leave a strike or its attacker unseen; what never wins made less of; a first plan due before its first strike. | Pictures | | Next |
 | 21 | The whole sequence in one plan | Every plan covers all the timeline holds, so extensions and the mend for a plan that lands late go. | Pictures | 19 | Not begun |
 | 15 | One net for a strike unseen | One cut to a wider take that sees the strike, in place of the four repair layers. | Pictures, rarely | 21 | Not begun |
 | 18 | The driver in parts | A `PlanReason` enum, the measuring lists in an opt-in log, `Draw` and `Check` not rewriting the plan, `CameraDriver` and `CameraChain` split. | Exact | 15 | Not begun |
