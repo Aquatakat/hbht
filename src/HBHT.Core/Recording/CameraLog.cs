@@ -599,7 +599,7 @@ public sealed class CameraLog
             if (d.Making is { } making)
             {
                 w.WriteStartObject("making");
-                w.WriteString("why", making.Why);
+                w.WriteString("why", making.Why.ToString());
                 w.WriteNumber("began", making.Began);
                 w.WriteEndObject();
             }

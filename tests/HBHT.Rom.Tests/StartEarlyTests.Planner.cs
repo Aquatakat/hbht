@@ -31,12 +31,12 @@ public sealed partial class StartEarlyTests
         public int Landed, SearchesCancelled;
 
         /// <summary>Each plan that landed: the drawn tick begun and landed, the moments it planned, and whether it was hurried.</summary>
-        public List<(int Began, int Landed, int Moments, bool Hurried)> Landings = [];
+        public List<(int Began, int Landed, int Moments, bool Hurried, PlanReason Why)> Landings = [];
 
         public double Slowest;
         public int Plans, Replans;
         public List<string> Digest = [];
-        public List<string> CutNotes = [];
+        public List<DriverCut> CutNotes = [];
         public int RanOn, TurnedBack, Predictions, PredictionsMissed;
         public float PredictionOff;
         public string BridgeNote = "";
@@ -638,7 +638,7 @@ public sealed partial class StartEarlyTests
         // landing leaves at a strike is too little to tell. Slack for the mover's stepping, as the limits'.
         Check(m.LeftAtDue.Share <= t.FloatShare * PlannerLimitSlack, $"{name}: {m.Arrivals()}");
         Check(m.LeftAtStrike.Yaw <= t.FloatStrikeTurn * PlannerLimitSlack && m.LeftAtStrike.Aim <= t.FloatStrikeAim * PlannerLimitSlack, $"{name}: {m.Arrivals()}");
-        var bad = m.CutNotes.Where(n => !n.Contains("the chain's own cut into take 1", StringComparison.Ordinal) && !n.Contains(": cut for ", StringComparison.Ordinal)).ToList();
+        var bad = m.CutNotes.Where(n => !n.ByTheNet && n.Into != 1).ToList();
         Check(bad.Count == 0, $"{name}: cuts not the chain's opening or the net's: {string.Join("; ", bad)}");
     }
 
@@ -894,8 +894,8 @@ public sealed partial class StartEarlyTests
                 arena ??= new CameraArena(r.Battle.World, CameraScene.FieldOf(r.Battle), director.Tuning);
                 tuning = director.Tuning;
                 var notes = director.Driver.CutNotes;
-                if (was is { } w && notes.Count > w.Notes && notes[^1].Contains(": cut for ", StringComparison.Ordinal))
-                    cuts.Add((d, w.Pose, m.Current, int.Parse(System.Text.RegularExpressions.Regex.Match(notes[^1], @"struck at (\d+)").Groups[1].Value, CultureInfo.InvariantCulture), notes[^1]));
+                if (was is { } w && notes.Count > w.Notes && notes[^1] is { ByTheNet: true, Strike: { } struck } note)
+                    cuts.Add((d, w.Pose, m.Current, struck, note.Note));
                 was = (m.Current, notes.Count);
                 foreach (var res in composer.Timeline().Actions.SelectMany(a => a.Results).Where(x => x.Strike == d && cuts.Any(c => c.Strike == d)))
                 {
@@ -929,9 +929,8 @@ public sealed partial class StartEarlyTests
         {
             var m = PlannerFight(name);
             most = Math.Max(most, m.Landings.Select(l => l.Moments).DefaultIfEmpty().Max());
-            var others = m.Notes.Where(n => n.StartsWith("event ", StringComparison.Ordinal) && n.Contains(", begun at ", StringComparison.Ordinal)
-                && !n.Contains(": planned, the timeline", StringComparison.Ordinal) && !n.Contains(": replanned, ", StringComparison.Ordinal)
-                && !n.Contains(": after the net's cut, ", StringComparison.Ordinal) && !n.Contains("hurried", StringComparison.Ordinal)).ToList();
+            var others = m.Landings.Where(l => l.Why.Cause is not (PlanCause.Begun or PlanCause.Replanned or PlanCause.AfterTheNetsCut))
+                .Select(l => $"{l.Why} begun at {l.Began}").ToList();
             Assert.True(others.Count == 0, $"{name}: plans begun for other reasons: {string.Join("; ", others)}");
         }
         // The scripted fights' sequences hold four moments at most, which the old horizon planned whole too; the tapes hold the longer

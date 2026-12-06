@@ -23,6 +23,43 @@ public enum BridgeKind
     Short,
 }
 
+/// <summary>What a plan was begun for (section 10).</summary>
+public enum PlanCause
+{
+    /// <summary>A sequence's first plan, from the mover: the timeline complete, or <see cref="CameraTuning.PlannerWait"/> passed.</summary>
+    Begun,
+    /// <summary>The timeline's version rose or it completed: what's ahead planned again behind the takes kept.</summary>
+    Replanned,
+    /// <summary>What follows the net's cut, planned behind the take cut to.</summary>
+    AfterTheNetsCut,
+    /// <summary>Behind kept takes no path was found: everything planned again from the mover.</summary>
+    AgainFromTheMover,
+}
+
+/// <summary>Why a plan was begun, with what the timeline was then; its text is what the notes and the log say.</summary>
+/// <param name="Complete">Whether the timeline was complete.</param>
+/// <param name="Version">A replan's version risen, from and to; null where it completed.</param>
+public readonly record struct PlanReason(PlanCause Cause, bool Complete = false, (int From, int To)? Version = null)
+{
+    public override string ToString() => Cause switch
+    {
+        PlanCause.Begun => Complete ? "planned, the timeline complete" : "planned, the timeline not yet complete",
+        PlanCause.Replanned => Version is { } v ? string.Create(CultureInfo.InvariantCulture, $"replanned, version {v.From} to {v.To}") : "replanned, the timeline complete",
+        PlanCause.AfterTheNetsCut => "after the net's cut",
+        _ => "planned again from the mover, no path behind the kept takes",
+    };
+}
+
+/// <summary>A cut the driver made while watching: the drawn tick, the take it cut into (counted from 1), the strike the net cut for
+/// (null for the chain's own cut), and its note.</summary>
+public sealed record DriverCut(int Tick, int Into, int? Strike, string Note)
+{
+    /// <summary>The net's (<see cref="CameraDriver"/>'s Check), not the chain's own.</summary>
+    public bool ByTheNet => Strike is not null;
+
+    public override string ToString() => Note;
+}
+
 /// <summary>
 /// The chain's driver (docs/battle-camera-design.md, section 10): while the player watches, under <see cref="CameraTuning.Planner"/>, it
 /// plans a chain of takes through what the timeline holds (<see cref="CameraChain.Plan"/>) and steps the present camera's own mover along
@@ -116,10 +153,10 @@ public sealed class CameraDriver
     public Shot Shown { get; private set; }
 
     /// <summary>A plan being made: why, and the tick it was begun; null when none is.</summary>
-    public (string Why, int Began)? Making => _pending is { } p ? (p.Why, p.Began) : null;
+    public (PlanReason Why, int Began)? Making => _pending is { } p ? (p.Why, p.Began) : null;
 
     /// <summary>The cuts it made while watching, each with its cause, for the tests.</summary>
-    public List<string> CutNotes { get; } = [];
+    public List<DriverCut> CutNotes { get; } = [];
 
     /// <summary>The aim's pan offered as the sequence's lead-in, taken by the next tick that begins one (<see cref="Offer"/>).</summary>
     private (Func<int, Shot> At, int Left)? _offer;
@@ -216,10 +253,10 @@ public sealed class CameraDriver
         else if (Plan is null)
         {
             if (_pending is not null || tl.Complete || now - _begin >= t.PlannerWait)
-                Make(tl, composer, motion, field, t, keep: false, tl.Complete ? "planned, the timeline complete" : "planned, the timeline not yet complete");
+                Make(tl, composer, motion, field, t, keep: false, new PlanReason(PlanCause.Begun, tl.Complete));
         }
         else if (risen)
-            Make(tl, composer, motion, field, t, keep: true, tl.Version != _version ? $"replanned, version {_version} to {tl.Version}" : "replanned, the timeline complete");
+            Make(tl, composer, motion, field, t, keep: true, new PlanReason(PlanCause.Replanned, tl.Complete, tl.Version != _version ? (_version, tl.Version) : null));
 
         if (Plan is null)
         {
@@ -249,7 +286,7 @@ public sealed class CameraDriver
                 && tl.Actions.SelectMany(a => a.Results).Where(x => _takeBeats[into].Contains(x.Beat)).OrderBy(x => x.Strike).FirstOrDefault() is { } first
                 && (first.TargetAt ?? field.Place(first.Target, first.Strike)) is { } fat)
                 hid = $", {first.Target.Sheet.Name} struck at {first.Strike} from the start pose {field.Arena.Sees(start, new ShotSubject(fat, first.Target.Body.ScaledRadius), field.BodiesAt(first.Strike))?.ToString() ?? "seen"}";
-            CutNotes.Add($"{now}: the chain's own cut into take {Index(plan, now) + 1}, needing {tr.Need} ticks of {tr.There} (turn {tr.Turn:F0}°, travel {tr.Travel:F1}, pitch {tr.PitchChange:F0}°), {now - _begin} ticks into the sequence, its plan made {plan.Now - _begin} ticks in{hid}");
+            CutNotes.Add(new DriverCut(now, Index(plan, now) + 1, null, $"{now}: the chain's own cut into take {Index(plan, now) + 1}, needing {tr.Need} ticks of {tr.There} (turn {tr.Turn:F0}°, travel {tr.Travel:F1}, pitch {tr.PitchChange:F0}°), {now - _begin} ticks into the sequence, its plan made {plan.Now - _begin} ticks in{hid}"));
         }
         if (cut)
             _lead = null;
@@ -323,7 +360,7 @@ public sealed class CameraDriver
         var back = new CameraTake(Opposite(take.Move), pose0, pose0 with { Yaw = pose0.Yaw - take.Turn, Distance = MathF.Max(0.5f, pose0.Distance - (take.To.Distance - take.From.Distance)) },
             now, now + span, -take.Turn);
         Plan = plan with { Takes = [.. plan.Takes.Take(i), held with { Take = back }, .. plan.Takes.Skip(i + 1)] };
-        _change = "turned back";
+        _change = BridgeKind.TurnedBack;
         TurnedBack++;
         Note(string.Create(CultureInfo.InvariantCulture, $"{now}: take {i + 1} ran long, its pose {t.PlannerRunOnLook} ticks on refused ({judged.Refusal}): turned into {back.Move}"));
     }
@@ -403,7 +440,7 @@ public sealed class CameraDriver
     public List<(int Tick, int Ticks, BridgeKind Kind, bool Fits)> Bridges { get; } = [];
 
     // What last put a plan in place: the planning's reason, or a take turned back.
-    private string _change = "";
+    private BridgeKind _change;
 
     // The path on drawn tick k: the lead-in while it's ridden, the plan, or the pose held.
     private Shot PathAt(int k) => LeadAt(k, Plan) ?? Plan?.At(k) ?? _hold;
@@ -448,8 +485,7 @@ public sealed class CameraDriver
                 }
             }
             Bridge(motion, now, t, on == Leading ? BridgeKind.LeadIn : on == Holding ? BridgeKind.Hold : _drawnOf is not CameraChainPlan ? BridgeKind.FirstPlan
-                : _change.Contains("from the mover", StringComparison.Ordinal) ? BridgeKind.FromTheMover
-                : _change == "turned back" ? BridgeKind.TurnedBack : BridgeKind.Replan);
+                : _change);
         }
         // A transition whose own path wouldn't fit the watch's limits (its time given was short for the moves either end) is taken
         // over by a bridge into the take, given the time it needs: more time, never a limit broken.
@@ -620,9 +656,9 @@ public sealed class CameraDriver
         _bridge = null;
         cut = true;
         Cuts++;
-        CutNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: cut for {r.Target.Sheet.Name} struck at {r.Strike}, unseen ({why}), to {(ReferenceEquals(to, i >= 0 ? plan.Takes[i].Take : null) ? "the take holding it" : "a candidate")}, {(wider ? "wider" : "the fallback, none wider")}: {shown.Distance:F1} to {landed.Distance:F1} units, turned {MathF.Abs(Shot.Wrap(landed.Yaw - shown.Yaw)) / Deg:F0}°, the aim it left {(field.Arena.Framed(landed, new ShotSubject(shown.Aim)) ? "in frame" : "out of frame")}, the strike {(field.Arena.Sees(to.Running(r.Strike), subject, bodies) is null ? "seen" : "unseen")}"));
-        Note(CutNotes[^1]);
-        Make(tl, composer, motion, field, t, keep: true, "after the net's cut");
+        CutNotes.Add(new DriverCut(now, k + 1, r.Strike, string.Create(CultureInfo.InvariantCulture, $"{now}: cut for {r.Target.Sheet.Name} struck at {r.Strike}, unseen ({why}), to {(ReferenceEquals(to, i >= 0 ? plan.Takes[i].Take : null) ? "the take holding it" : "a candidate")}, {(wider ? "wider" : "the fallback, none wider")}: {shown.Distance:F1} to {landed.Distance:F1} units, turned {MathF.Abs(Shot.Wrap(landed.Yaw - shown.Yaw)) / Deg:F0}°, the aim it left {(field.Arena.Framed(landed, new ShotSubject(shown.Aim)) ? "in frame" : "out of frame")}, the strike {(field.Arena.Sees(to.Running(r.Strike), subject, bodies) is null ? "seen" : "unseen")}")));
+        Note(CutNotes[^1].Note);
+        Make(tl, composer, motion, field, t, keep: true, new PlanReason(PlanCause.AfterTheNetsCut, tl.Complete));
     }
 
     /// <summary>
@@ -649,7 +685,7 @@ public sealed class CameraDriver
     private int _seenCuts, _seenBridge;
 
     /// <summary>A plan being made (<see cref="CameraChain.Planning"/>): what it was begun from and for.</summary>
-    private sealed record Pending(CameraChain.Planning? Planning, CameraChainPlan? Over, int Kept, IReadOnlyList<CameraMoment> Moments, string Why,
+    private sealed record Pending(CameraChain.Planning? Planning, CameraChainPlan? Over, int Kept, IReadOnlyList<CameraMoment> Moments, PlanReason Why,
         string? Dropped, int Began, string Signature)
     {
         /// <summary>
@@ -709,7 +745,7 @@ public sealed class CameraDriver
     /// lands (<see cref="Advance"/>); meanwhile the camera rides the plan it has, or keeps the aim's pose. Moments the same as those planned
     /// last aren't planned again.
     /// </summary>
-    private void Make(BattleTimeline tl, BattleComposer composer, CappedMotion motion, CameraField field, CameraTuning t, bool keep, string why)
+    private void Make(BattleTimeline tl, BattleComposer composer, CappedMotion motion, CameraField field, CameraTuning t, bool keep, PlanReason why)
     {
         var now = tl.Now;
         (_version, _complete) = (tl.Version, tl.Complete);
@@ -754,7 +790,7 @@ public sealed class CameraDriver
         if (keep && Plan is not null && _pending is null && (signature == _signature || rest.Count == 0 && k == Plan.Takes.Count))
             return;
         Plans++;
-        if (why.StartsWith("replanned", StringComparison.Ordinal))
+        if (why.Cause == PlanCause.Replanned)
             Replans++;
         var dice = CameraDice.For(_seed, tl.Actions.Count > 0 ? tl.Actions[0].Index : 0).Fork(Plans);
         Shot present;
@@ -812,7 +848,7 @@ public sealed class CameraDriver
             if (p.Kept > 0 && _composer is { } composer)
             {
                 NoPath++;
-                Make(composer.Timeline(), composer, motion, field, t, keep: false, "planned again from the mover, no path behind the kept takes");
+                Make(composer.Timeline(), composer, motion, field, t, keep: false, new PlanReason(PlanCause.AgainFromTheMover, composer.Timeline().Complete));
                 return;
             }
             if (Plan is not null)
@@ -855,7 +891,7 @@ public sealed class CameraDriver
         if (rest.Count > 0 && (plan.Takes.Count <= p.Kept || plan.Takes.Any(x => x.Last < x.First)))
             EmptyNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, put in place with {plan.Takes.Count - p.Kept} takes for {rest.Count} moments{(plan.Takes.Any(x => x.Last < x.First) ? ", a take over no moments among them" : "")}"));
         Plan = plan;
-        _change = p.Why;
+        _change = p.Why.Cause == PlanCause.AgainFromTheMover ? BridgeKind.FromTheMover : BridgeKind.Replan;
         Note(string.Create(CultureInfo.InvariantCulture,
             $"{now}: {p.Why}, begun at {p.Began}; {(p.Kept > 0 ? $"{p.Kept} takes kept, " : p.Dropped is not null ? $"none kept ({p.Dropped}), " : "")}{rest.Count} moments planned, {plan.Takes.Count} takes, cost {plan.Cost:F0}{(p.Planning?.Capped == true ? " (hurried)" : "")}, {plan.TransitionsEvaluated} transitions priced, {p.Own?.Arena.SightTests ?? 0} sight tests, {plan.Made} made, {plan.Kept} kept, over {now - p.Began + 1} ticks"));
     }
@@ -880,7 +916,7 @@ public sealed class CameraDriver
     /// main thread writes; under <see cref="CameraTuning.PlannerThread"/> 1 searched on the thread pool, else here and now. The one in
     /// flight, if any, is cancelled. It's put in place at once if it lands this tick.
     /// </summary>
-    private void Searched(IReadOnlyList<CameraMoment> rest, int now, Shot present, CameraDice dice, int k, string why, string? dropped, string signature,
+    private void Searched(IReadOnlyList<CameraMoment> rest, int now, Shot present, CameraDice dice, int k, PlanReason why, string? dropped, string signature,
         CappedMotion motion, CameraField field, CameraTuning t)
     {
         if (_pending?.Planning is { } going)
@@ -983,7 +1019,7 @@ public sealed class CameraDriver
         if (!apart.Done)
         {
             apart.Finish(Leave(p, motion, now, t));
-            Landings.Add((p.Began, now, p.Moments.Count, apart.Capped));
+            Landings.Add((p.Began, now, p.Moments.Count, apart.Capped, p.Why));
             // On the worker, as recorded: what a replay needs to land it the same.
             if (_battle!.Searches is { Recording: true, Replay: null, AtOnce: false } log && t.PlannerThread == 1 && p.Number >= 0)
                 log.Landed.Add(new TapedSearch(p.Number, p.Began, p.Polls, apart.HurriedAt));
@@ -998,7 +1034,7 @@ public sealed class CameraDriver
     public int SearchesCancelled { get; private set; }
 
     /// <summary>Each plan that landed: the tick begun, the tick landed, its moments, and whether it was hurried. For measuring only.</summary>
-    public List<(int Began, int Landed, int Moments, bool Hurried)> Landings { get; } = [];
+    public List<(int Began, int Landed, int Moments, bool Hurried, PlanReason Why)> Landings { get; } = [];
 
     /// <summary>Replans behind kept takes that found no path, and so planned again from the mover.</summary>
     public int NoPath { get; private set; }
