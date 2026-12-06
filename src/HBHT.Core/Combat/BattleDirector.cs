@@ -239,8 +239,16 @@ public sealed class BattleDirector
         }
     }
 
+    /// <summary>
+    /// Whether this tick's picture went through the present camera's own shot making (<see cref="EnhancedCamera"/>'s step and the
+    /// director's shots around it), which slice 9 deletes (docs/battle-camera-design.md, section 14). Under the planner only a party
+    /// member's turn opening and its standing hold still pass through it, showing the opener's pose.
+    /// </summary>
+    public bool OldShotMaking { get; private set; }
+
     public DrawnCamera Step(BattleComposer composer, BattleFrame frame)
     {
+        OldShotMaking = false;
         var t = Tuning;
         var actions = composer.Actions;
         var d = _d = _drawn = composer.Drawn;
@@ -397,7 +405,34 @@ public sealed class BattleDirector
         }
         Follow.End();
 
-        if (t.Planner != 0 && !PlayerHasStick(composer) && Camera.Motion is { } driven && frame.State != CombatState.Intro)
+        // The battle's intro (sections 10 and 11): under the planner its first picture is the planner's, nothing of the shot making below.
+        // A party member's first turn: one push in onto the turn's opening, chosen now, arriving at rest as the fade in ends, so the
+        // turn opens on it uncut. Any other first action: the driver's first plan, from a free start, drawn from this tick.
+        if (t.Planner != 0 && frame.State == CombatState.Intro && _scene.Current is { } firstTurn && !_scene.Controlled(firstTurn) && !_scene.Freed(firstTurn))
+        {
+            Driver.End();
+            if (Driver.Intro(firstTurn, _scene.Facts.IntroLeft, composer, _battle, t) is { } intro)
+            {
+                (_hold, _brace, _pin) = (null, null, null);
+                Camera.Holding = false;
+                Camera.Start(_scene, intro.Pose);
+                var (aimSpeed, yawSpeed, pitchSpeed, distanceSpeed) = CameraDriver.Speeds(intro.Pose, intro.Next);
+                Camera.Motion!.Take(intro.Pose, aimSpeed, yawSpeed, pitchSpeed, distanceSpeed);
+                Camera.Aimed(intro.Pose, $"intro: pushing in onto {firstTurn.Sheet.Name}'s opening, {_scene.Facts.IntroLeft} ticks left", [_scene.Sphere(firstTurn)]);
+                var placed = Camera.Camera;
+                return new DrawnCamera(placed.Position, placed.Aim, placed.LookXZ);
+            }
+        }
+        // A battle whose first action is watched: the driver's first plan from a free start, on the first drawn tick its timeline holds a
+        // moment. Before that (the run ahead fills in the first action's parts over the intro's first five or six drawn ticks, the fade
+        // in from black at 2% to 8%), there's nothing to plan and the original's camera is shown as it is, as Camera: Original would.
+        if (t.Planner != 0 && Camera.Motion is null && !PlayerHasStick(composer))
+        {
+            if (Driver.Open(composer, _battle, t) is not { } opened)
+                return facts.Original;
+            Camera.Start(_scene, opened);
+        }
+        if (t.Planner != 0 && !PlayerHasStick(composer) && Camera.Motion is { } driven)
         {
             (_hold, _brace, _pin) = (null, null, null);
             Camera.Holding = false;
@@ -481,6 +516,7 @@ public sealed class BattleDirector
             || (Camera.Stopped && _stop is { } stop ? ShotJudge.Serves(shot, stop.Bodies, Seen) && ShotJudge.Serves(shot, stop.Bodies, Centred) : DriftKeeps(shot, _extra) && DriftKeeps(shot, _walkers));
         // Under the planner, a turn opens on the scorer's opening shot (docs/battle-camera-design.md, section 11), chosen by the driver.
         Camera.Opener = t.Planner == 0 ? null : (who, last, now) => Driver.Opening(who, last, now, composer, _battle, t);
+        OldShotMaking = true;
         Camera.Step(_scene, facts.Original, null);
         // A result cut to (a volley's hit, a spell landing on an ally among them) is held in its shot a whole outcome hold from the cut.
         if (Camera.HitCut && composer.Live is null && Camera.Motion is { } hit)

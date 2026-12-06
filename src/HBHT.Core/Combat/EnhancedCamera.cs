@@ -1230,6 +1230,24 @@ public sealed class EnhancedCamera
     }
 
     /// <summary>
+    /// Under the planner the battle's first shot is the planner's, from its first drawn tick (docs/battle-camera-design.md, sections 10
+    /// and 11): the mover is made on <paramref name="first"/> and cut to, as this camera's own first shot is, with the arena's sight for
+    /// placing the eye over the ground. Nothing where the mover is already made.
+    /// </summary>
+    internal void Start(CameraScene scene, Shot first)
+    {
+        if (_motion is not null)
+            return;
+        if (!ReferenceEquals(_world, scene.World) || _finder is null)
+        {
+            _world = scene.World;
+            _finder = new ShotFinder(new SightLines(_world), Tuning);
+        }
+        _motion = new CappedMotion(first, Tuning.Caps);
+        Camera.Cut();
+    }
+
+    /// <summary>
     /// The chain's driver (<see cref="CameraDriver"/>) has the picture this tick, having stepped <see cref="Motion"/> toward
     /// <paramref name="goal"/>: the shot is placed as every other is, a cut counted, and the intent filled from the driver's take.
     /// </summary>

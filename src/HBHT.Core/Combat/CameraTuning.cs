@@ -1432,6 +1432,14 @@ public sealed record CameraTuning
     /// </summary>
     public float PlannerOpenDistance { get; init; } = 8;
 
+    /// <summary>
+    /// A battle whose first turn is a party member's (docs/battle-camera-design.md, section 11): its intro starts this share of the opening
+    /// shot's distance farther back along the opening's own line and pushes in, landing softly (rule 19) on the opening's pose as the turn
+    /// opens, so the turn opens on it with no cut. Where the eye that far back is refused, it starts less far back, then as far nearer
+    /// (a pull out onto it); with none allowed, on the pose itself.
+    /// </summary>
+    public float PlannerIntroPush { get; init; } = 0.1f;
+
     /// <inheritdoc cref="PlannerOpenDistance"/>
     public float PlannerOpenPitch { get; init; } = 12;
 

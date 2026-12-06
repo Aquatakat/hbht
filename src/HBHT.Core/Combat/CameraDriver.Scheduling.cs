@@ -177,6 +177,49 @@ public sealed partial class CameraDriver
     private string _signature = "";
 
     /// <summary>
+    /// A battle whose first action is watched (an enemy's, or a party member's the AI plays) begins on its first plan's first take
+    /// (section 10): the battle's start is a cut, so there's no pose to price a transition from, and the plan is chosen with a free start
+    /// (<see cref="CameraChain.Plan"/> with none) and searched here and now on the battle's first drawn tick, its first take drawn from
+    /// that tick, the intro's ticks part of it and moving (rule 4). Returns the pose for this tick; null where the timeline holds no
+    /// moment yet, or the driver already has the picture.
+    /// </summary>
+    public Shot? Open(BattleComposer composer, Battle battle, CameraTuning t)
+    {
+        if (Active)
+            return null;
+        var tl = composer.Timeline();
+        var now = tl.Now;
+        _composer = composer;
+        // The field (and the battle's seed and bounds, which the frozen field reads) as of this battle.
+        _ = Field(battle, composer, t);
+        var moments = CameraMoments.Of(tl, composer.BodyAt, t, battle.Combatants);
+        if (moments.Count == 0)
+            return null;
+        Plans++;
+        var planning = CameraChain.Begin(moments, now, null, CameraDice.For(_seed, tl.Actions.Count > 0 ? tl.Actions[0].Index : 0).Fork(Plans), FrozenField(t));
+        planning.Search();
+        if (planning.Fault is { } fault)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(fault);
+        if (planning.Finish(null) is not { Takes.Count: > 0 } plan)
+            return null;
+        var why = new PlanReason(PlanCause.Begun, tl.Complete);
+        (Active, _begin, _pending, _signature, _version, _complete) = (true, now, null, Signature(moments, 0), tl.Version, tl.Complete);
+        if (t.PlannerMemoryWatched != 0)
+            (_yawWay, _slideWay) = (default, default);
+        _cutFor.Clear();
+        (_opening, _lead, _offer, _leftover) = (null, null, null, null);
+        _lastPlanning = planning;
+        Place(plan, Beats(plan, moments), SubjectsOf(plan, moments));
+        _change = BridgeKind.Replan;
+        _hold = plan.At(now)!.Value;
+        (_drawnOf, _bridge, _ahead) = (plan, null, null);
+        Log?.Landings.Add((now, now, moments.Count, false, why));
+        Log?.Note(string.Create(CultureInfo.InvariantCulture,
+            $"{now}: {why}, the battle's first, from a free start; {moments.Count} moments planned, {plan.Takes.Count} takes, cost {plan.Cost:F0}, {plan.TransitionsEvaluated} transitions priced, {plan.SightTests} sight tests, {plan.Made} made, {plan.Kept} kept"));
+        return _hold;
+    }
+
+    /// <summary>
     /// Begins a plan (section 10, "Replanning"): with <paramref name="keep"/>, the takes shown and travelled to stay, unless a strike in
     /// them would go unseen, and the moments after them are planned from where the last ends; else everything from the mover, from where
     /// it comes to rest, priced from the tick it gets there. The plan is searched apart (<see cref="Searched"/>) and put in place as it

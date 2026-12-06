@@ -35,9 +35,10 @@ public static class CameraOpening
 
     /// <summary>
     /// The opening pose for <paramref name="who"/> at drawn tick <paramref name="tick"/>, from the view last had, <paramref name="last"/>;
-    /// null only where the character isn't on the field.
+    /// null only where the character isn't on the field. With no view had (<paramref name="last"/> null: the battle's first turn, chosen
+    /// in its intro), nothing is paid for turning, so the shoulder's own cost picks the side.
     /// </summary>
-    public static CameraOpeningChoice? Choose(Combatant who, Shot last, int tick, CameraField field)
+    public static CameraOpeningChoice? Choose(Combatant who, Shot? last, int tick, CameraField field)
     {
         var t = field.Arena.Tuning;
         var arena = field.Arena;
@@ -52,7 +53,7 @@ public static class CameraOpening
         var nearest = enemies.Count > 0 ? enemies[0].b : (CameraBody?)null;
         var centre = nearest is { } n && Flat(n.At - me.At) > 1e-3f
             ? Shot.YawOf(Vector2.Normalize(new Vector2(n.At.X - me.At.X, n.At.Z - me.At.Z)))
-            : last.Yaw;
+            : last?.Yaw ?? 0;
 
         // The yaws all the way round in the band's step, from its middle: those inside it free, those past its edge costing
         // PlannerOpenOutside a degree past it; and the view last had's where it's inside.
@@ -68,8 +69,8 @@ public static class CameraOpening
             if (k > 0 && off < MathF.PI - 1e-4f)
                 yaws.Add((Shot.Wrap(centre - off), past));
         }
-        if (MathF.Abs(Shot.Wrap(last.Yaw - centre)) <= band)
-            yaws.Add((last.Yaw, 0));
+        if (last is { } had && MathF.Abs(Shot.Wrap(had.Yaw - centre)) <= band)
+            yaws.Add((had.Yaw, 0));
         // Over either shoulder: the nearest enemy just beside the character in the picture, where the shot would rather stand.
         var shoulder = Math.Clamp(t.PlannerOpenShoulder, 0, t.PlannerOpenBand) * Deg;
         if (nearest is not null && shoulder > 0)
@@ -99,7 +100,7 @@ public static class CameraOpening
                     continue;
                 }
                 var terms = new List<CameraTerm>();
-                var turned = MathF.Abs(Shot.Wrap(yaw - last.Yaw)) / Deg * t.PlannerOpenTurnCost;
+                var turned = last is { } from ? MathF.Abs(Shot.Wrap(yaw - from.Yaw)) / Deg * t.PlannerOpenTurnCost : 0;
                 if (turned > 0)
                     terms.Add(new(Turned, turned));
                 // Inside the band, each degree off the shoulder (PlannerOpenShoulder), further out or nearer the line, costs; the turn

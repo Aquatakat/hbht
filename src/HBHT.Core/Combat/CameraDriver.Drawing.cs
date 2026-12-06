@@ -67,7 +67,7 @@ public sealed partial class CameraDriver
     };
 
     /// <summary>The goal's speeds from its pose this tick to the next's, as <see cref="CappedMotion.Step(Shot, ValueTuple{Vector3, float, float, float}, Shot?)"/> takes them.</summary>
-    private static (Vector3 Aim, float Yaw, float Pitch, float Distance) Speeds(Shot a, Shot b) =>
+    internal static (Vector3 Aim, float Yaw, float Pitch, float Distance) Speeds(Shot a, Shot b) =>
         ((b.Aim - a.Aim) * 60, Shot.Wrap(b.Yaw - a.Yaw) * 60, (b.Pitch - a.Pitch) * 60, MathF.Log(MathF.Max(b.Distance, 1e-3f) / MathF.Max(a.Distance, 1e-3f)) * 60);
 
     /// <summary>The pose held while no plan is in place: the lead-in's end, or where the camera came to rest as the sequence began.</summary>

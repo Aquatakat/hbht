@@ -83,7 +83,9 @@ public static partial class CameraChain
         var t = field.Arena.Tuning;
         var ms = moments.Skip(first).Take(last - first + 1).ToList();
         var m = CameraTakes.Join(ms);
-        var start = Math.Max(ms[0].Start, now);
+        // From a free start (the battle's own first plan, section 10) the first take is drawn from now, so its span begins now: the
+        // ticks before its moment (the intro's) are judged as part of it, not run back from it unjudged.
+        var start = present is null && first == 0 ? now : Math.Max(ms[0].Start, now);
         var end = Math.Max(ms[^1].End, start + t.TakeLeast);
         var ready = m.Strikes.Count > 0 ? m.Strikes.Max(s => s.HoldEnd) : ms[^1].End;
         int due;
