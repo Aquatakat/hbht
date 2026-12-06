@@ -74,6 +74,45 @@ public sealed partial class BattleComposer
     }
 
     /// <summary>
+    /// The way <paramref name="body"/> faces on drawn tick <paramref name="drawnTick"/>, as <see cref="BodyAt"/> places it: the recording's
+    /// heading on the tick it's drawn from. A caster turned to its targets is drawn otherwise (<c>FaceCasts</c>), but never for a result
+    /// on itself alone, which is what this is asked for.
+    /// </summary>
+    public Vector2? FacingAt(Combatant body, int drawnTick)
+    {
+        if (DrawnTickAt(body, drawnTick) is not { } tick)
+            return null;
+        var t = Math.Min(tick, _actions.Last);
+        if (t < _actions.Kept)
+            return null;
+        foreach (var b in _actions[t].Bodies)
+        {
+            if (b.Combatant == body)
+                return b.Heading;
+        }
+        return null;
+    }
+
+    /// <summary><see cref="FacingAt"/> frozen as <see cref="Frozen"/> freezes <see cref="BodyAt"/>.</summary>
+    public BodyFacing FrozenFacing(IReadOnlyList<Combatant> bodies)
+    {
+        Refresh();
+        var from = _drawn;
+        var table = new Dictionary<Combatant, Vector2?[]>(bodies.Count, ReferenceEqualityComparer.Instance);
+        foreach (var b in bodies)
+        {
+            var last = from + 1;
+            if (_index.TryGetValue(b, out var index))
+                last = Math.Max(last, _indexAt + index.Cursors.Count);
+            var facings = new Vector2?[last - from + 1];
+            for (var d = from; d <= last; d++)
+                facings[d - from] = FacingAt(b, d);
+            table[b] = facings;
+        }
+        return (body, tick) => tick < from || !table.TryGetValue(body, out var p) ? null : p[Math.Min(tick - from, p.Length - 1)];
+    }
+
+    /// <summary>
     /// <see cref="BodyAt"/> for <paramref name="bodies"/> frozen as it answers on the drawn tick now, for a plan searched on another
     /// thread (<see cref="CameraTuning.PlannerThread"/>): a table a body from now to the last tick its forecast moves, after which it
     /// answers as on that tick (the forecast's cursors stop there), null before now and for a body not among them. It reads nothing of

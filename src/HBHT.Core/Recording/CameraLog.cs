@@ -458,6 +458,7 @@ public sealed class CameraLog
             w.WriteStartObject();
             w.WriteNumber("slot", b.Combatant.Slot);
             Vec(w, "pos", b.Centre);
+            Vec(w, "heading", b.Heading);
             w.WriteEndObject();
         }
         w.WriteEndArray();

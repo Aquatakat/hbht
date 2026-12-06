@@ -71,6 +71,44 @@ public sealed class CameraScorerTests
     }
 
     [Fact]
+    public void AResultWithNoLineIsPricedBySideOffTheStrucksFront()
+    {
+        // A potion drunk at the origin, the drinker facing +X. The angle term has no line to price; the face term prices the eye's
+        // bearing from the struck past TakeFaceBand off its front.
+        var facing = Vector2.UnitX;
+        CameraInstant Drink(Vector2? f) => new(100, [new CameraBeat(_target, _target, 0, f)], [new CameraSubject(_target, At(0, 0), 1)],
+            [new CameraBody(_target, At(0, 0), 0.7f)]);
+        // Yaw: the eye sits at aim + (sin yaw, cos yaw) * horizontal distance, so yaw 90° puts it on +X, in front; -90° behind.
+        var front = Pose(At(0, 0), 90, 10, 8);
+        var behind = Pose(At(0, 0), -90, 10, 8);
+        var side = Pose(At(0, 0), 0, 10, 8);
+        var arena = Arena();
+        Assert.Equal(0, Term(CameraScorer.Judge(front, Drink(facing), arena), CameraScorer.Face));
+        Assert.Equal(0, Term(CameraScorer.Judge(front, Drink(facing), arena), CameraScorer.Angle));
+        var back = CameraScorer.Judge(behind, Drink(facing), arena);
+        Assert.Equal((180 - Tuning.TakeFaceBand) * Tuning.TakeFace, Term(back, CameraScorer.Face), 2);
+        Assert.True(back.Cost > CameraScorer.Judge(front, Drink(facing), arena).Cost);
+        Assert.Equal((90 - Tuning.TakeFaceBand) * Tuning.TakeFace, Term(CameraScorer.Judge(side, Drink(facing), arena), CameraScorer.Face), 2);
+        // Inside the band, nothing: 50° off the front.
+        Assert.Equal(0, Term(CameraScorer.Judge(Pose(At(0, 0), 40, 10, 8), Drink(facing), arena), CameraScorer.Face));
+        // No heading known, or the term off: nothing.
+        Assert.Equal(0, Term(CameraScorer.Judge(behind, Drink(null), arena), CameraScorer.Face));
+        Assert.Equal(0, Term(CameraScorer.Judge(behind, Drink(facing), Arena(t: Tuning with { TakeFace = 0 })), CameraScorer.Face));
+
+        // A strike with a line is priced exactly as before, whatever heading it's handed.
+        var at = Strike(At(2, 0), At(0, 0), 2);
+        foreach (var yaw in new[] { -90f, 0, 45, 90 })
+        {
+            var pose = Pose(At(1, 0), yaw, 10, 9);
+            var plain = CameraScorer.Judge(pose, at, arena);
+            var faced = CameraScorer.Judge(pose, at with { Beats = [at.Beats[0] with { Facing = -facing }] }, arena);
+            Assert.Equal(plain.Refusal, faced.Refusal);
+            Assert.Equal(plain.Terms, faced.Terms);
+            Assert.Equal(0, Term(faced, CameraScorer.Face));
+        }
+    }
+
+    [Fact]
     public void DistanceIsMeasuredFromTheStrikesOwnBodies()
     {
         // Two poses the same distance from their aims, one aimed at the pair and one aimed 2.5 units to its side: the second's eye stands

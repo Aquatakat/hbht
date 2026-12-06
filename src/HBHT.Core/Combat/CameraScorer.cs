@@ -58,8 +58,12 @@ public readonly record struct CameraBody(Combatant Body, Vector3 At, float Radiu
 /// </summary>
 public readonly record struct CameraSight(float Shows, CameraRefusal? Hider);
 
-/// <summary>A result striking at a tick, with its arc's reach (<see cref="CameraArc.Reach"/>), which the angle term follows.</summary>
-public readonly record struct CameraBeat(Combatant Target, Combatant? Source, float Reach);
+/// <summary>
+/// A result striking at a tick, with its arc's reach (<see cref="CameraArc.Reach"/>), which the angle term follows; and for a result with
+/// no line (no source, or the struck its own source), the way the struck faces as it lands, which the face term follows (null where
+/// unknown).
+/// </summary>
+public readonly record struct CameraBeat(Combatant Target, Combatant? Source, float Reach, Vector2? Facing = null);
 
 /// <summary>
 /// What a pose is judged against at one drawn tick: the results striking then, the subjects with their weights, and every body on the
@@ -363,7 +367,7 @@ public static class CameraScorer
     // The terms, by name.
     public const string Pitch = "pitch", Distance = "distance", SubjectUnseen = "subject unseen", OffMiddle = "off middle", Angle = "angle",
         WalkerUnseen = "walker unseen", Bystander = "bystander", StruckHidden = "struck hidden", AttackerUnseen = "attacker unseen",
-        AttackerHidden = "attacker hidden";
+        AttackerHidden = "attacker hidden", Face = "face";
 
     /// <summary>
     /// What a body a strike isn't about costs for taking <paramref name="share"/> of the picture (rule 18): <see cref="CameraTuning.TakeBystander"/>
@@ -592,7 +596,22 @@ public static class CameraScorer
         {
             var b = beats[i];
             if (b.Source is not { } src || src == b.Target)
+            {
+                // A result with no line (a potion drunk, a spell on oneself): the side it's seen from, by the way the struck faces as it
+                // lands, priced past a band off its front (the user's note of 195247 9551: a healing potion watched from behind).
+                if (t.TakeFace > 0 && b.Facing is { } facing && facing.LengthSquared() > 1e-6f && IndexOf(sphere, b.Target) is var fi and >= 0)
+                {
+                    var struckAt = sphere[fi].S.At;
+                    var bearing = new Vector2(eye.X - struckAt.X, eye.Z - struckAt.Z);
+                    if (bearing.LengthSquared() > 1e-6f)
+                    {
+                        var off = MathF.Acos(Math.Clamp(Vector2.Dot(Vector2.Normalize(bearing), Vector2.Normalize(facing)), -1, 1)) * 180 / MathF.PI;
+                        if (off > t.TakeFaceBand)
+                            terms.Add(new(Face, (off - t.TakeFaceBand) * t.TakeFace));
+                    }
+                }
                 continue;
+            }
             var (si, ti) = (IndexOf(sphere, src), IndexOf(sphere, b.Target));
             if (si < 0 || ti < 0)
                 continue;

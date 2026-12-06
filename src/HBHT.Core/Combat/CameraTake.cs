@@ -104,8 +104,11 @@ public sealed record CameraTake(TakeMove Move, Shot From, Shot To, int Start, in
         || MathF.Abs(To.Pitch - From.Pitch) > 1e-5f;
 }
 
-/// <summary>What candidates are made and judged with: the arena, where bodies are drawn, which bodies there are.</summary>
-public sealed record CameraField(CameraArena Arena, BodyPlace Place, IEnumerable<Combatant> Bodies)
+/// <summary>
+/// What candidates are made and judged with: the arena, where bodies are drawn, which bodies there are, and where given, the way they
+/// face (for a result with no line, <see cref="CameraTuning.TakeFace"/>).
+/// </summary>
+public sealed record CameraField(CameraArena Arena, BodyPlace Place, IEnumerable<Combatant> Bodies, BodyFacing? Facing = null)
 {
     /// <summary>Every body on the field at a drawn tick, where it's drawn then.</summary>
     public IReadOnlyList<CameraBody> BodiesAt(int tick)
@@ -348,7 +351,8 @@ public static class CameraTakes
         {
             var beats = new List<CameraBeat>();
             foreach (var s in m.Strikes.Where(s => s.Tick == tick && s.TargetAt is not null))
-                beats.Add(new CameraBeat(s.Target, s.Source, m.Arcs.FirstOrDefault(a => a.Strikes.Contains(s))?.Reach ?? 0));
+                beats.Add(new CameraBeat(s.Target, s.Source, m.Arcs.FirstOrDefault(a => a.Strikes.Contains(s))?.Reach ?? 0,
+                    s.Source is null || s.Source == s.Target ? field.Facing?.Invoke(s.Target, tick) : null));
             var subjects = m.Subjects.FirstOrDefault(s => s.Tick == tick && s.Tick >= start)?.Bodies ?? [];
             list.Add(new CameraInstant(tick, beats, subjects, field.BodiesAt(tick), attackers.GetValueOrDefault(tick)));
         }

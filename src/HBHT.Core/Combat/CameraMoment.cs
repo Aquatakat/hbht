@@ -5,6 +5,9 @@ namespace HBHT.Core.Combat;
 /// <summary>Where a body is drawn on a drawn tick, now or to come, or null where it isn't (<see cref="BattleComposer.BodyAt"/> fits).</summary>
 public delegate Vector3? BodyPlace(Combatant body, int drawnTick);
 
+/// <summary>The way a body faces across the ground on a drawn tick, now or to come; null where it isn't drawn then.</summary>
+public delegate Vector2? BodyFacing(Combatant body, int drawnTick);
+
 /// <summary>
 /// An arc's or a moment's shape (docs/battle-camera-design.md, section 6). Every arc with a strike has one distance class (Close, Mid,
 /// Far) from its reach, and Approach and Many beside it.

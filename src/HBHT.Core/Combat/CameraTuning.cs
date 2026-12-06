@@ -1002,6 +1002,16 @@ public sealed record CameraTuning
     public float TakeAngle { get; init; } = 0.3f;
 
     /// <summary>
+    /// A result with no line (no source, or the struck its own: a potion drunk, a spell on oneself), which the angle term can't price:
+    /// this a degree that the bearing from the struck to the eye is past <see cref="TakeFaceBand"/> off the way it faces as it lands
+    /// (the user, of a potion watched from behind: a positive effect seen from the front). 0 turns it off.
+    /// </summary>
+    public float TakeFace { get; init; } = 1;
+
+    /// <summary>How far off the struck's front the eye may be before <see cref="TakeFace"/> is paid, degrees.</summary>
+    public float TakeFaceBand { get; init; } = 60;
+
+    /// <summary>
     /// Distance beyond the nearest that fits the subjects (never under <see cref="StopLeast"/>), a doubling; at a strike, the nearest that
     /// fits that strike's target and source, paid at each strike. It was 10: at 10 a take over Alaron's strike and Abrecan's, aimed between
     /// them 11.8 back, still beat going to each in turn on tape 190122 (note 5140); at 20 the chain goes to each.
