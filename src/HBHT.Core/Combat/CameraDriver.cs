@@ -1098,7 +1098,7 @@ public sealed class CameraDriver
     /// <paramref name="last"/>; chosen once a turn, on the tick it's first asked for, and kept till another's turn or a sequence of
     /// watching. Null where no candidate sees them, which leaves the present camera's own.
     /// </summary>
-    public (Shot Pose, bool Keep)? Opening(Combatant who, Vector2 heading, Shot last, Shot now, BattleComposer composer, Battle battle, CameraTuning t)
+    public (Shot Pose, bool Keep)? Opening(Combatant who, Shot last, Shot now, BattleComposer composer, Battle battle, CameraTuning t)
     {
         if (_opening is { } o && o.Who == who)
             return o.Pose is { } p ? (p, o.Keep) : null;
