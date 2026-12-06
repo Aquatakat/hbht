@@ -14,7 +14,7 @@ So the new camera is built beside the old, behind one tuning value, and nothing 
 
 ## 2. The rules
 
-In the user's words. Every camera change is judged against this list before any tape is, and it changes only on the user's word. A rule's number is its name, which the code and docs cite, so a rule keeps its number when it moves between ranks. The list stands as worded on Dec 1, with the user's answers of Dec 3.
+In the user's words. Every camera change is judged against this list before any tape is, and it changes only on the user's word. A rule's number is its name, which the code and docs cite, so a rule keeps its number when it moves between ranks. The list stands as worded on Dec 1, with the user's answers of Dec 3 and rule 21, which they added on Dec 6.
 
 **Never broken.**
 
@@ -33,6 +33,7 @@ In the user's words. Every camera change is judged against this list before any 
 9. A move is made once, until it ends, and it arrives once: neither the turn nor the slide goes past where it's headed and comes back.
 10. My own committed action is neither control nor watching: the camera may hold or move, whichever serves the next shot. The view my turn left behind is only where the camera starts from, not a shot to keep: once my character is done, the picture is about what happens next.
 12. The attacker is seen making the attack, from the wind-up to the blow, not hidden behind its target or anyone else. It ranks under rule 7: the camera turns a long way to show the attacker, and cuts only if the cut does not visually match rule 7 - a centred player-controllable character at a low-medium angle.
+21. The watch camera chooses shots that would avoid it colliding with the arena's visible geometry.
 
 **Preferences.**
 
@@ -451,7 +452,7 @@ What the new camera connects to, which slice 9 will rework.
 
 **9, deleting the old camera**, on the user's word that they prefer the new. `Planner=1` the default under Start Early, then the switch gone; `BattleDirector`'s shot making, `BeatShots.Find` and `FindStop` but what the composer's two questions need, B's `Decide` and all under it, and their tuning (about 7,000 lines and half of `CameraTuning`'s values). Keep `CappedMotion`, `Shot`, `Lens`, `ShotJudge`, `SightLines`, `ShotFraming`, `CameraScene`. The baselines go (`SightGraded`, `TakeDistanceFromStruck`, `Float`, `PlannerMemoryWatched`, `TakeWalkFramings`, the follow camera's three), and the exact savings stop being switches (`PlannerSightMemo`, `PlannerRefuseFirst`). The tests divide as section 13 says. `out/camera-restructure/d12/inventory.md` lists the old camera's mechanisms. This doc and the explainer fold into cameras.md.
 
-**10, later.** *The planner asks for time*: where a chain still needs a cut, the composer's `Travel` answered from the chain. That makes the loop section 5 avoids, so answer from places and the yaw limit only, never chosen poses. *The original turns*: Camera: Enhanced without Start Early has no foresight; the same camera runs there with a timeline one action long.
+**10, the original turns.** Camera: Enhanced without Start Early has no foresight, and its camera is the old one (`EnhancedCamera`, which `CombatCamera.Step` runs as the whole camera there), so slice 9 can't delete that till this is built: the new camera's work brought to the original turns, on the user's word (Dec 6), with a timeline one action long where it needs one. The slice's other half, the planner asking the composer to delay a result it can't reach, is dropped on their word the same day: no tape's fault was for want of time.
 
 **Not slices, the user's to ask for**: the side-on follow's strength, the follow camera's numbers, a throw's aim and the area reticle's shot (section 16). A one-moment plan judged best first is left out: under the worker a search costs the main thread nothing, and few plans cover one moment.
 

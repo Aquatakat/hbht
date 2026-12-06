@@ -36,8 +36,8 @@ The order follows the tapes of Dec 4, on which the camera pleased and the faults
 | 23 | A face for a result with no line | A scorer term: a potion or a spell landing on one body with no attacker's line is better seen from the body's front. | Pictures | | Built |
 | 14 | A cut to a wider shot | The chain prices a cut by what it lands on: wider than what it left is cheaper, and never what reads as rule 17's opening. | Pictures | | Built (one new cut, `200758` 14235; two attackers still hidden) |
 | 20 | Code run for the first time | A short plan made while a battle loads, or ReadyToRun for the core. | Exact | The user still feeling an early hitch | Waiting |
-| 9 | Deleting the old camera | `Planner=1` the default and the switch gone; the old shot making, its tuning and the baselines deleted; the design and the explainer folded into [cameras](systems/cameras.md). | Exact under `Planner=1` | The user preferring the new camera | Waiting |
-| 10 | Later: the planner and the schedule; the original turns | The planner asking the composer to delay a result it can't reach; the new camera under Original turns. | Pictures | | Later |
+| 9 | Deleting the old camera | `Planner=1` the default and the switch gone; the old shot making, its tuning and the baselines deleted; the design and the explainer folded into [cameras](systems/cameras.md). | Exact under `Planner=1` | Slice 10, the old camera being Camera: Enhanced's under Original turns | The user's word given (Dec 6) |
+| 10 | The original turns | The new camera's work under Camera: Enhanced with Original turns, where the old camera is still the whole camera. The planner asking the composer for time is dropped (the user, Dec 6). | Pictures | | Before 9 |
 
 Not slices, and the user's to ask for: the side-on follow's strength, the follow camera's numbers, a throw's aim and the area reticle's shot ([the design's list](battle-camera-design.md#16-open-known-wrong-and-waiting-on-the-user)).
 
