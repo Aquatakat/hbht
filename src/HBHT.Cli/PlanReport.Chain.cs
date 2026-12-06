@@ -465,16 +465,16 @@ internal static partial class PlanReport
                 return;
             sb.AppendLine($"  present camera, while watching: {_tapePresent.Row(false)}");
             sb.AppendLine($"  chain:                          {_tapeChain.Row(true)}");
-            var late = _drivers.SelectMany(d => d.FirstLate).Order().ToList();
+            var late = _drivers.SelectMany(d => d.Log!.FirstLate).Order().ToList();
             if (late.Count > 0)
                 sb.AppendLine($"  driven camera: first plans late {string.Join(" ", late)} (median {late[late.Count / 2]}); plans {_drivers.Sum(d => d.Plans)}, "
                     + $"none kept for a moment joined to one after {_drivers.Sum(d => d.JoinedDropped)}; no path behind kept takes {_drivers.Sum(d => d.NoPath)}; "
                     + $"hurried {_drivers.Sum(d => d.Hurried)}; its cuts: "
-                    + string.Join(" | ", _drivers.SelectMany(d => d.CutNotes))
-                    + $"; strikes no take was for {_drivers.Sum(d => d.UnplannedNotes.Count)}: " + string.Join(" | ", _drivers.SelectMany(d => d.UnplannedNotes))
-                    + $"; plans in place empty {_drivers.Sum(d => d.EmptyNotes.Count)}: " + string.Join(" | ", _drivers.SelectMany(d => d.EmptyNotes)));
+                    + string.Join(" | ", _drivers.SelectMany(d => d.Log!.Cuts))
+                    + $"; strikes no take was for {_drivers.Sum(d => d.Log!.UnplannedNotes.Count)}: " + string.Join(" | ", _drivers.SelectMany(d => d.Log!.UnplannedNotes))
+                    + $"; plans in place empty {_drivers.Sum(d => d.Log!.EmptyNotes.Count)}: " + string.Join(" | ", _drivers.SelectMany(d => d.Log!.EmptyNotes)));
             // A line each plan as it landed, for measuring.
-            foreach (var x in _drivers.SelectMany(d => d.Landings))
+            foreach (var x in _drivers.SelectMany(d => d.Log!.Landings))
                 sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"  LANDED began {x.Began} landed {x.Landed} moments {x.Moments} hurried {x.Hurried}"));
             sb.AppendLine(CultureInfo.InvariantCulture, $"  searches cancelled {_drivers.Sum(d => d.SearchesCancelled)}");
             sb.AppendLine(CultureInfo.InvariantCulture, $"  chain plans {_plans} ({_replansDiffering} replanned on completing and differing); takes a sequence: {Dist(_takesPerSeq)}; moments a take: {Dist(_momentsPerTake)}");

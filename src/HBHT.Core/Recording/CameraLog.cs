@@ -607,7 +607,8 @@ public sealed class CameraLog
         w.WriteNumber("plans", d.Plans);
         w.WriteNumber("cuts", d.Cuts);
         w.WriteStartArray("events");
-        foreach (var e in d.TakeEvents())
+        // The driver's log is asked for on the battle's first line, which its intro puts before any sequence: what it noted since.
+        foreach (var e in (d.Log ??= new CameraDriverLog()).TakeEvents())
             w.WriteStringValue(e);
         w.WriteEndArray();
         w.WriteEndObject();

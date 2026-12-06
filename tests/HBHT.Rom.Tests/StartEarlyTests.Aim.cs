@@ -51,7 +51,7 @@ public sealed partial class StartEarlyTests
                 if (director.Camera.Motion is not { } motion)
                     return;
                 var shot = motion.Current;
-                if (committed is { } c && d - committedAt <= 90 && director.Driver.CutNotes.Count > cutsAt)
+                if (committed is { } c && d - committedAt <= 90 && director.Driver.Log!.Cuts.Count > cutsAt)
                     (c.SequenceCut, committed) = (true, null);
                 if (aim.Menus.Count > seen)
                 {
@@ -131,7 +131,7 @@ public sealed partial class StartEarlyTests
                     done.Committed = director.Driver.Active || !director.PlayerHasStick(composer);
                     done.CommitReached = cursor is { } at && done.Choice?.Poses.TryGetValue(at, out var p) == true && last is { } l2 && Same(l2, p.Pose);
                     if (done.Committed)
-                        (committed, committedAt, cutsAt) = (done, d, director.Driver.CutNotes.Count);
+                        (committed, committedAt, cutsAt) = (done, d, director.Driver.Log!.Cuts.Count);
                     open = null;
                 }
                 last = shot;

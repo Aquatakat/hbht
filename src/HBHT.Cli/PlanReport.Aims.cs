@@ -119,14 +119,14 @@ internal static partial class PlanReport
                     else if (aim.Active)
                         a.Pose = "no pose (held)";
                 }
-                (a.CutsWas, a.NotesWas) = (cam.Cuts, drawing.Director.Driver.CutNotes.Count);
+                (a.CutsWas, a.NotesWas) = (cam.Cuts, drawing.Director.Driver.Log!.Cuts.Count);
             }
             // A committed aim: the sequence's first 90 ticks after it, a cut among them.
             foreach (var done in _aims.Where(x => x.Closed >= 0 && tl.Now > x.Closed && tl.Now <= x.Closed + 90 && x.End != nameof(CombatState.Turn)))
             {
-                if (cam.Cuts != done.CutsWas || drawing.Director.Driver.CutNotes.Count != done.NotesWas)
+                if (cam.Cuts != done.CutsWas || drawing.Director.Driver.Log!.Cuts.Count != done.NotesWas)
                     done.Cut = true;
-                (done.CutsWas, done.NotesWas) = (cam.Cuts, drawing.Director.Driver.CutNotes.Count);
+                (done.CutsWas, done.NotesWas) = (cam.Cuts, drawing.Director.Driver.Log!.Cuts.Count);
             }
             _aimStateWas = state;
         }

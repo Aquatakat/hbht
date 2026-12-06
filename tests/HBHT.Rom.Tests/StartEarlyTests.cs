@@ -332,6 +332,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         recorder.Keys = zone.Keys;
         var views = new Views();
         var drawing = new BattleDrawing(built.Battle, recorder, views, audio) { Budget = null, TicksAhead = 97, Turns = turns, HandCamera = hand };
+        drawing.Director.Driver.Log = new CameraDriverLog();
         // The composer's search counted in work, not time, so a fight plays the same however busy the machine (the clock's 2 ms let it
         // play two fights from the same code under load): stopped on its SearchChecks-th start tried in a drawn tick, about what 2 ms
         // allows here unloaded (docs/systems/cameras.md, "The watch").

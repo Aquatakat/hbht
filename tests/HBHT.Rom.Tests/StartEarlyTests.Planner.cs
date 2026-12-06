@@ -296,7 +296,7 @@ public sealed partial class StartEarlyTests
                         var hiders = at is { } a0 ? bodies.Where(bd => bd.Body != res.Target && pf.Arena.Sees(from, new ShotSubject(a0, res.Target.Body.ScaledRadius), [bd]) is CameraRefusal.TargetHiddenByBody).Select(bd => bd.Body.Sheet.Name + (bd.Body == res.Source ? " (the attacker)" : "")) : [];
                         m.OpeningNotes.Add(string.Create(CultureInfo.InvariantCulture, $"  result {res.Kind} at {res.Strike}: {res.Source?.Sheet.Name ?? "-"} ({(res.Source?.Hostile == true ? "enemy" : "party")}) at {res.SourceAt?.ToString("F1", CultureInfo.InvariantCulture) ?? "-"} on {res.Target.Sheet.Name} ({(res.Target.Hostile ? "enemy" : "party")}) at {at?.ToString("F1", CultureInfo.InvariantCulture) ?? "-"}; from the plan's start {(at is { } a1 ? pf.Arena.Sees(from, new ShotSubject(a1, res.Target.Body.ScaledRadius), bodies)?.ToString() ?? "seen" : "-")}, hidden by {string.Join(", ", hiders)}"));
                     }
-                    foreach (var e in director.Driver.Events)
+                    foreach (var e in director.Driver.Log!.Events)
                         m.OpeningNotes.Add("  pending event " + e);
                 }
                 if (!driving && director.Watching && !live && cut)
@@ -304,23 +304,23 @@ public sealed partial class StartEarlyTests
                 // A bridge's every axis (yaw, pitch, the distance's log, the aim along its step) moves one way, unless the plan it joins goes
                 // the other way there.
                 var drv = director.Driver;
-                if (driving && drv.Bridging && drv.Bridges.Count > 0)
+                if (driving && drv.Bridging && drv.Log!.Bridges.Count > 0)
                 {
-                    if (drv.Bridges[^1].Kind == BridgeKind.Hold)
+                    if (drv.Log!.Bridges[^1].Kind == BridgeKind.Hold)
                         m.HoldTicks++;
                     else
                         m.BridgeTicks++;
                 }
-                if (driving && drv.Bridging && !cut && drv.Bridges.Count > 0 && last is { } lb && drv.Plan?.At(d) is { } pb && drv.Plan.At(d - 1) is { } pb0)
+                if (driving && drv.Bridging && !cut && drv.Log!.Bridges.Count > 0 && last is { } lb && drv.Plan?.At(d) is { } pb && drv.Plan.At(d - 1) is { } pb0)
                 {
-                    var kind = drv.Bridges[^1].Kind;
+                    var kind = drv.Log!.Bridges[^1].Kind;
                     float[] Steps(Shot a, Shot b) => [Shot.Wrap(b.Yaw - a.Yaw) * 60, (b.Pitch - a.Pitch) * 60, MathF.Log(b.Distance / a.Distance) * 60, 0];
                     var step = Steps(lb, shot);
                     var planStep = Steps(pb0, pb);
                     var aimStep = (shot.Aim - lb.Aim) * 60;
                     var planAim = (pb.Aim - pb0.Aim) * 60;
-                    if (bridgeAt is not { } ba || ba.Begin != drv.Bridges[^1].Tick)
-                        bridgeAt = (drv.Bridges[^1].Tick, [.. step, aimStep.X, aimStep.Y, aimStep.Z], [.. planStep, planAim.X, planAim.Y, planAim.Z]);
+                    if (bridgeAt is not { } ba || ba.Begin != drv.Log!.Bridges[^1].Tick)
+                        bridgeAt = (drv.Log!.Bridges[^1].Tick, [.. step, aimStep.X, aimStep.Y, aimStep.Z], [.. planStep, planAim.X, planAim.Y, planAim.Z]);
                     else
                     {
                         // Under a degree a second, a twenty-fifth of the distance or a quarter unit a second either way is a hair of speed: a
@@ -411,7 +411,7 @@ public sealed partial class StartEarlyTests
                     if (cut)
                     {
                         m.CutsWatching++;
-                        m.Notes.Add($"cut while watching at {d}: {director.Driver.CutNotes.LastOrDefault()}");
+                        m.Notes.Add($"cut while watching at {d}: {director.Driver.Log!.Cuts.LastOrDefault()}");
                     }
                     // Riding the aim's pan, committed mid-way (section 12), is the pan's rate, not the watch's.
                     if (director.Driver.Riding)
@@ -532,14 +532,14 @@ public sealed partial class StartEarlyTests
                         strikeYaw = shot.Yaw;
                     }
                     // A strike seen from a bridge in flight no worse than the plan has it.
-                    if (driving && director.Driver.Bridging && director.Driver.Bridges.Count > 0 && director.Driver.Bridges[^1].Kind != BridgeKind.Hold && director.Driver.Plan?.At(d) is { } pl)
+                    if (driving && director.Driver.Bridging && director.Driver.Log!.Bridges.Count > 0 && director.Driver.Log!.Bridges[^1].Kind != BridgeKind.Hold && director.Driver.Plan?.At(d) is { } pl)
                     {
                         var farther = Vector3.Distance(drawn.Eye, at) - Vector3.Distance(pl.Eye, at);
                         var src = res.Source is { } sc && sc != res.Target && composer.BodyAt(sc, d) is { } sat ? new ShotSubject(sat, sc.Body.ScaledRadius) : (ShotSubject?)null;
                         var hidden = src is { } ss && arena.Sees(drawn, ss, field.BodiesAt(d)) is not null && arena.Sees(pl, ss, field.BodiesAt(d)) is null;
                         var targetWorse = why is not null && arena.Sees(pl, new ShotSubject(at, res.Target.Body.ScaledRadius), field.BodiesAt(d)) is null;
                         if (farther > 1 || hidden || targetWorse)
-                            m.BridgeStrikesWorse.Add(string.Create(CultureInfo.InvariantCulture, $"{director.Driver.Bridges[^1].Kind} from {director.Driver.Bridges[^1].Tick}: {res.Target.Sheet.Name} struck at {d}, {farther:F1} farther{(hidden ? ", the attacker hidden" : "")}{(targetWorse ? ", the struck unseen" : "")}"));
+                            m.BridgeStrikesWorse.Add(string.Create(CultureInfo.InvariantCulture, $"{director.Driver.Log!.Bridges[^1].Kind} from {director.Driver.Log!.Bridges[^1].Tick}: {res.Target.Sheet.Name} struck at {d}, {farther:F1} farther{(hidden ? ", the attacker hidden" : "")}{(targetWorse ? ", the struck unseen" : "")}"));
                     }
                     if (why is null)
                     {
@@ -556,31 +556,31 @@ public sealed partial class StartEarlyTests
             lock (PlannerFights)
                 File.AppendAllLines(PosesFile, poses);
         var dr = run.Drawing.Director.Driver;
-        m.LeadNote = $"lead-ins {dr.LeadIns.Count}, ending after the first strike {dr.LeadIns.Count(x => x.Strike is { } s && s <= x.End)}, longest {dr.LeadIns.Select(x => x.End - x.Tick + 1).DefaultIfEmpty().Max()} ticks";
+        m.LeadNote = $"lead-ins {dr.Log!.LeadIns.Count}, ending after the first strike {dr.Log!.LeadIns.Count(x => x.Strike is { } s && s <= x.End)}, longest {dr.Log!.LeadIns.Select(x => x.End - x.Tick + 1).DefaultIfEmpty().Max()} ticks";
         (m.Slowest, m.Plans, m.Replans) = (run.Slowest, dr.Plans, dr.Replans);
         m.Digest = run.Recorded;
-        (m.CutNotes, m.Tuning) = (dr.CutNotes, run.Drawing.Director.Tuning);
-        (m.UnplannedNotes, m.EmptyNotes) = (dr.UnplannedNotes, dr.EmptyNotes);
+        (m.CutNotes, m.Tuning) = (dr.Log!.Cuts, run.Drawing.Director.Tuning);
+        (m.UnplannedNotes, m.EmptyNotes) = (dr.Log!.UnplannedNotes, dr.Log!.EmptyNotes);
         (m.RanOn, m.TurnedBack, m.JoinedDropped) = (dr.RanOn, dr.TurnedBack, dr.JoinedDropped);
-        m.BridgeLongest = dr.Bridges.Select(b => b.Ticks).DefaultIfEmpty().Max();
-        m.BridgeNote = $"bridges {dr.Bridges.Count(b => b.Kind != BridgeKind.Hold)} over {m.BridgeTicks} ticks of {m.Watching} watching, holds {dr.Bridges.Count(b => b.Kind == BridgeKind.Hold)} over {m.HoldTicks}; "
-            + string.Join(", ", dr.Bridges.GroupBy(b => b.Kind).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()} (ticks median {g.Select(b => b.Ticks).Order().ElementAt(g.Count() / 2)}, most {g.Max(b => b.Ticks)})"));
-        m.BridgeUnfit = [.. dr.Bridges.Where(b => !b.Fits).Select(b => $"{b.Kind} at {b.Tick}")];
-        m.Notes.Add("bridges: " + string.Join(", ", dr.Bridges.Select(b => $"{b.Tick}+{b.Ticks} {b.Kind}{(b.Fits ? "" : " unfit")}")));
+        m.BridgeLongest = dr.Log!.Bridges.Select(b => b.Ticks).DefaultIfEmpty().Max();
+        m.BridgeNote = $"bridges {dr.Log!.Bridges.Count(b => b.Kind != BridgeKind.Hold)} over {m.BridgeTicks} ticks of {m.Watching} watching, holds {dr.Log!.Bridges.Count(b => b.Kind == BridgeKind.Hold)} over {m.HoldTicks}; "
+            + string.Join(", ", dr.Log!.Bridges.GroupBy(b => b.Kind).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()} (ticks median {g.Select(b => b.Ticks).Order().ElementAt(g.Count() / 2)}, most {g.Max(b => b.Ticks)})"));
+        m.BridgeUnfit = [.. dr.Log!.Bridges.Where(b => !b.Fits).Select(b => $"{b.Kind} at {b.Tick}")];
+        m.Notes.Add("bridges: " + string.Join(", ", dr.Log!.Bridges.Select(b => $"{b.Tick}+{b.Ticks} {b.Kind}{(b.Fits ? "" : " unfit")}")));
         m.Notes.AddRange(m.BridgeReversals.Select(x => "bridge reversal: " + x));
         m.Notes.AddRange(m.BridgeStrikesWorse.Select(x => "bridge strike worse: " + x));
         m.Notes.AddRange(m.ReversalNotes);
-        (m.FirstLate, m.Hurried) = (dr.FirstLate, dr.Hurried);
-        (m.Landed, m.SearchesCancelled, m.Landings) = (dr.Landings.Count, dr.SearchesCancelled, [.. dr.Landings]);
-        m.Notes.AddRange(dr.Events.Select(e => "event " + e));
+        (m.FirstLate, m.Hurried) = (dr.Log!.FirstLate, dr.Hurried);
+        (m.Landed, m.SearchesCancelled, m.Landings) = (dr.Log!.Landings.Count, dr.SearchesCancelled, [.. dr.Log!.Landings]);
+        m.Notes.AddRange(dr.Log!.Events.Select(e => "event " + e));
         foreach (var o in m.Opened.Where(o => !o.Seen || o.NearestWithin && !o.NearestFramed || o.OffMiddle > m.Tuning.TakeMiddle))
         {
-            foreach (var c in dr.Openings.Where(c => Math.Abs(c.Tick - o.Tick) <= 2 && c.Who.Sheet.Name == o.Who))
+            foreach (var c in dr.Log!.Openings.Where(c => Math.Abs(c.Tick - o.Tick) <= 2 && c.Who.Sheet.Name == o.Who))
                 m.Notes.Add(string.Create(CultureInfo.InvariantCulture, $"opening {c.Tick} {o.Who}: kept {c.Kept}; {(c.Choice is { } ch ? $"pose yaw {ch.Pose.Yaw * 180 / MathF.PI:F0}° pitch {ch.Pose.Pitch * 180 / MathF.PI:F0}° distance {ch.Pose.Distance:F1}, nearest {ch.Nearest?.Sheet.Name}, cost {ch.Judgement.Cost:F1}: {string.Join(", ", ch.Judgement.Terms.Select(x => $"{x.Name} {x.Cost:F2}"))}" : "none")}"));
         }
-        var chosen = dr.Openings.Where(o => o.Choice is not null).ToList();
-        m.OpeningCost = chosen.Count == 0 ? $"opening shots chosen 0 of {dr.Openings.Count}" : string.Create(CultureInfo.InvariantCulture,
-            $"opening shots chosen {chosen.Count} of {dr.Openings.Count}: sight tests most {chosen.Max(o => o.Choice!.SightTests)}");
+        var chosen = dr.Log!.Openings.Where(o => o.Choice is not null).ToList();
+        m.OpeningCost = chosen.Count == 0 ? $"opening shots chosen 0 of {dr.Log!.Openings.Count}" : string.Create(CultureInfo.InvariantCulture,
+            $"opening shots chosen {chosen.Count} of {dr.Log!.Openings.Count}: sight tests most {chosen.Max(o => o.Choice!.SightTests)}");
         return m;
 
         static bool Near(Shot a, Shot b) => Vector3.Distance(a.Aim, b.Aim) <= 8 && MathF.Abs(Shot.Wrap(a.Yaw - b.Yaw)) <= 30 * MathF.PI / 180;
@@ -865,7 +865,7 @@ public sealed partial class StartEarlyTests
                 was = now;
             };
         });
-        Assert.True(driver is { Landings.Count: > 10 }, $"plans landed: {driver?.Landings.Count}");
+        Assert.True(driver is { Log.Landings.Count: > 10 }, $"plans landed: {driver?.Log?.Landings.Count}");
         Assert.True(jumps.Count == 0, string.Join("\n", jumps));
     }
 
@@ -893,7 +893,7 @@ public sealed partial class StartEarlyTests
                     return;
                 arena ??= new CameraArena(r.Battle.World, CameraScene.FieldOf(r.Battle), director.Tuning);
                 tuning = director.Tuning;
-                var notes = director.Driver.CutNotes;
+                var notes = director.Driver.Log!.Cuts;
                 if (was is { } w && notes.Count > w.Notes && notes[^1] is { ByTheNet: true, Strike: { } struck } note)
                     cuts.Add((d, w.Pose, m.Current, struck, note.Note));
                 was = (m.Current, notes.Count);

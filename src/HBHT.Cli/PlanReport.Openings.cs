@@ -57,7 +57,7 @@ internal static partial class PlanReport
                 (_battleWas, _liveWas, _chainPending, _firstPending) = (drawing.Battle, null, false, true);
             if (c.Live is { } liveNow && !ReferenceEquals(liveNow, _liveWas))
                 _chainPending = _liveWas is not null;
-            var opener = c.Live?.Current ?? (drawing.Director.Driver.Openings is { Count: > 0 } dl && Math.Abs(dl[^1].Tick - tl.Now) <= 2 ? dl[^1].Who : null);
+            var opener = c.Live?.Current ?? (drawing.Director.Driver.Log!.Openings is { Count: > 0 } dl && Math.Abs(dl[^1].Tick - tl.Now) <= 2 ? dl[^1].Who : null);
             if (cam.Opened is { First: true } && opener is { } who && _shownWas is { } before && pose is { } now)
             {
                 var field = Field(drawing);
@@ -73,7 +73,7 @@ internal static partial class PlanReport
                 };
                 _firstPending = false;
                 _chainPending = false;
-                if (drawing.Director.Driver.Openings is { Count: > 0 } chosen && chosen[^1].Who == who && chosen[^1].Choice is { } ch)
+                if (drawing.Director.Driver.Log!.Openings is { Count: > 0 } chosen && chosen[^1].Who == who && chosen[^1].Choice is { } ch)
                     {
                     (o.Nearer, o.Unseen, o.Why) = (ch.Nearer || ch.Outside, ch.Unseen, ch.Why);
                     o.Terms = string.Join("+", ch.Judgement.Terms.Select(x => string.Create(CultureInfo.InvariantCulture, $"{x.Name} {x.Cost:F2}")));

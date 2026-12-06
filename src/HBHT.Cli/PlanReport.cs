@@ -155,6 +155,8 @@ internal static partial class PlanReport
                 (_liveWas, _shownWas, _aimOpen) = (null, null, null);
                 _lastDrawn = int.MinValue;
                 _skips = drawing.Skips;
+                // The driver's log, asked for on the battle's first tick, which its intro puts before any sequence.
+                drawing.Director.Driver.Log ??= new CameraDriverLog();
                 if (verify)
                     _check = new TimelineCheck($"{segment} battle {_battles}") { Moments = tuning };
             }
