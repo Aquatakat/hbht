@@ -1350,9 +1350,9 @@ public sealed record CameraTuning
     /// </summary>
     public int PlannerMemoryWatched { get; init; } = 1;
 
-    /// <summary>The most candidates the net's cut tries, the take holding the strike first, then the last plan's cheapest first, for one
-    /// that sees its strike (<see cref="CameraDriver"/>'s Check).</summary>
-    public int PlannerCutTries { get; init; } = 200;
+    /// <summary>How much farther than the pose drawn a take the net cuts to must be, as a ratio of its distance, to count as wider: a
+    /// pull-back that reads as one, not the similar angle rule 7 avoids. <see cref="TakeWider"/> is the candidates' own step, a separate number.</summary>
+    public float PlannerCutWider { get; init; } = 1.25f;
 
     /// <summary>
     /// A plan hurried (not done when it's due) judges each group with sight, cheapest first, until it has this many alive, and finds its

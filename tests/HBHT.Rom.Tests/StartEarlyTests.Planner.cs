@@ -909,7 +909,7 @@ public sealed partial class StartEarlyTests
         foreach (var c in cuts)
         {
             Assert.True(c.Strike > c.Tick && c.Strike - c.Tick <= tuning!.ChainLead, $"cut at {c.Tick} for a strike at {c.Strike}");
-            Assert.True(c.Now.Distance >= c.Was.Distance, $"cut at {c.Tick} nearer: {c.Was.Distance:F2} to {c.Now.Distance:F2} units ({c.Note})");
+            Assert.True(c.Now.Distance >= c.Was.Distance * tuning.PlannerCutWider, $"cut at {c.Tick} not wider by PlannerCutWider: {c.Was.Distance:F2} to {c.Now.Distance:F2} units ({c.Note})");
             Assert.True(arena!.Framed(c.Now, new ShotSubject(c.Was.Aim)), $"cut at {c.Tick} loses the aim it left ({c.Note})");
             Assert.True(seen.GetValueOrDefault(c.Strike) == "seen", $"the strike at {c.Strike} after the cut at {c.Tick}: {seen.GetValueOrDefault(c.Strike) ?? "not drawn"}");
         }

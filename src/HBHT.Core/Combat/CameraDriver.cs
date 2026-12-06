@@ -572,7 +572,7 @@ public sealed class CameraDriver
     /// <summary>
     /// The net (section 10): a strike within <see cref="CameraTuning.ChainLead"/> whose target the pose drawn would leave unseen is cut
     /// for, once. The cut lands on a take that sees the strike, wider than the pose drawn and keeping its aim in frame, so it reads as a
-    /// pull-back (rule 7): the take holding the strike, else the cheapest the last plan made, up to <see cref="CameraTuning.PlannerCutTries"/>;
+    /// pull-back (rule 7): the take holding the strike, else the cheapest the last plan made that is (only those wider and framing the aim are judged with sight);
     /// with no wider one, the first that sees it. What comes after is planned from the take cut to.
     /// </summary>
     private void Check(BattleTimeline tl, BattleComposer composer, CappedMotion motion, CameraField field, CameraTuning t, int now, ref bool cut)
@@ -587,9 +587,9 @@ public sealed class CameraDriver
         var shown = motion.Current;
         var (subject, bodies) = (new ShotSubject((r.TargetAt ?? field.Place(r.Target, r.Strike))!.Value, r.Target.Body.ScaledRadius), field.BodiesAt(r.Strike));
         CameraTake? to = null, seeing = null;
-        foreach (var c in (i >= 0 ? [plan.Takes[i].Take] : Enumerable.Empty<CameraTake>()).Concat(_lastPlanning?.ByCost() ?? []).Take(t.PlannerCutTries))
+        foreach (var c in (i >= 0 ? [plan.Takes[i].Take] : Enumerable.Empty<CameraTake>()).Concat(_lastPlanning?.ByCost() ?? []))
         {
-            if (c.Running(now) is var p && p.Distance >= shown.Distance && field.Arena.Framed(p, new ShotSubject(shown.Aim))
+            if (c.Running(now) is var p && p.Distance >= shown.Distance * t.PlannerCutWider && field.Arena.Framed(p, new ShotSubject(shown.Aim))
                 && field.Arena.Sees(c.Running(r.Strike), subject, bodies) is null)
             {
                 to = c;
@@ -604,7 +604,8 @@ public sealed class CameraDriver
             Note(string.Create(CultureInfo.InvariantCulture, $"{now}: {r.Target.Sheet.Name} struck at {r.Strike} would go unseen ({why}), and nothing tried sees it: no cut"));
             return;
         }
-        var wider = to.Running(now).Distance >= shown.Distance;
+        var landed = to.Running(now);
+        var wider = landed.Distance >= shown.Distance * t.PlannerCutWider && field.Arena.Framed(landed, new ShotSubject(shown.Aim));
         // The take cut to holds the strike's moment, or, where no take of the plan does, is the plan's first, held through its hold.
         var take = i >= 0 ? plan.Takes[i] with { Take = to } : new ChainTake(to, 0, 0, new CameraJudgement(null, []), Math.Max(now, r.HoldEnd), Math.Max(now, r.Strike - t.ChainLead));
         var k = Math.Max(i, 0);
@@ -619,7 +620,7 @@ public sealed class CameraDriver
         _bridge = null;
         cut = true;
         Cuts++;
-        CutNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: cut for {r.Target.Sheet.Name} struck at {r.Strike}, unseen ({why}), to {(ReferenceEquals(to, i >= 0 ? plan.Takes[i].Take : null) ? "the take holding it" : "a candidate")}, {(wider ? "wider" : "nearer")}: {shown.Distance:F1} to {to.Running(now).Distance:F1} units"));
+        CutNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: cut for {r.Target.Sheet.Name} struck at {r.Strike}, unseen ({why}), to {(ReferenceEquals(to, i >= 0 ? plan.Takes[i].Take : null) ? "the take holding it" : "a candidate")}, {(wider ? "wider" : "the fallback, none wider")}: {shown.Distance:F1} to {landed.Distance:F1} units, turned {MathF.Abs(Shot.Wrap(landed.Yaw - shown.Yaw)) / Deg:F0}°, the aim it left {(field.Arena.Framed(landed, new ShotSubject(shown.Aim)) ? "in frame" : "out of frame")}, the strike {(field.Arena.Sees(to.Running(r.Strike), subject, bodies) is null ? "seen" : "unseen")}"));
         Note(CutNotes[^1]);
         Make(tl, composer, motion, field, t, keep: true, "after the net's cut");
     }
