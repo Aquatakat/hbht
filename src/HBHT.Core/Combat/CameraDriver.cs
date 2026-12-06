@@ -80,8 +80,6 @@ public sealed class CameraDriver
 
     private bool _complete;
 
-    private IReadOnlyList<HashSet<Beat>> _takeBeats = [];
-
     /// <summary>The strikes the net has cut for (<see cref="Check"/>), each once.</summary>
     private readonly HashSet<Beat> _cutFor = [];
 
@@ -89,7 +87,29 @@ public sealed class CameraDriver
     public bool Active { get; private set; }
 
     /// <summary>The chain it rides; null before the sequence's first plan.</summary>
-    public CameraChainPlan? Plan { get; private set; }
+    public CameraChainPlan? Plan => _placed?.Plan;
+
+    /// <summary>
+    /// The plan in place and what rides with it take by take: the strikes each take is for (<see cref="Beats"/>) and whom each is about
+    /// (<see cref="Subjects"/>). Only <see cref="Place"/> and <see cref="Reshape"/> change it, each replacing it whole, so the three
+    /// can't part.
+    /// </summary>
+    private sealed record Placed(CameraChainPlan Plan, IReadOnlyList<HashSet<Beat>> Beats, IReadOnlyList<List<ShotSubject>> Subjects);
+
+    private Placed? _placed;
+
+    private IReadOnlyList<HashSet<Beat>> TakeBeats => _placed?.Beats ?? [];
+
+    /// <summary>Puts <paramref name="plan"/> in place with its takes' strikes and subjects; null for none.</summary>
+    private void Place(CameraChainPlan? plan, IReadOnlyList<HashSet<Beat>>? beats = null, IReadOnlyList<List<ShotSubject>>? subjects = null) =>
+        _placed = plan is null ? null : new Placed(plan, beats!, subjects!);
+
+    /// <summary>The plan in place changed in its takes' moves or its transitions, the takes the same moments: what rides with them kept.</summary>
+    private void Reshape(CameraChainPlan plan)
+    {
+        System.Diagnostics.Debug.Assert(_placed is { } p && p.Plan.Takes.Count == plan.Takes.Count);
+        _placed = _placed! with { Plan = plan };
+    }
 
     /// <summary>Plans made, replans among them (a version risen, the timeline completing), and cuts made while it drove.</summary>
     public int Plans { get; private set; }
@@ -115,9 +135,7 @@ public sealed class CameraDriver
     public (float Yaw, float Aim) Lag { get; private set; }
 
     /// <summary>Whom the take shown is about: its strikes' targets and sources, where they're drawn as they strike.</summary>
-    public IReadOnlyList<ShotSubject> Subjects => Plan is { } p && Where.Take >= 0 && Where.Take < _takeSubjects.Count ? _takeSubjects[Where.Take] : [];
-
-    private IReadOnlyList<List<ShotSubject>> _takeSubjects = [];
+    public IReadOnlyList<ShotSubject> Subjects => _placed is { } p && Where.Take >= 0 && Where.Take < p.Subjects.Count ? p.Subjects[Where.Take] : [];
 
     /// <summary>What it gathers for measuring, only where asked for (<see cref="CameraDriverLog"/>): null in play.</summary>
     public CameraDriverLog? Log { get; set; }
@@ -166,7 +184,7 @@ public sealed class CameraDriver
         if (!Active)
             return;
         Active = false;
-        Plan = null;
+        Place(null);
         _cutFor.Clear();
         Where = (-1, false);
     }
@@ -187,7 +205,8 @@ public sealed class CameraDriver
         {
             if (_pending?.Planning is { } stale)
                 Cancel(stale);
-            (Active, _begin, Plan, _pending, _signature) = (true, now, null, null, "");
+            (Active, _begin, _pending, _signature) = (true, now, null, "");
+            Place(null);
             if (t.PlannerMemoryWatched != 0)
                 (_yawWay, _slideWay) = (default, default);
             _cutFor.Clear();
@@ -272,8 +291,8 @@ public sealed class CameraDriver
         var tr = plan.Transitions.First(x => x.Cut && x.Leave == now);
         var hid = "";
         var into = Index(plan, now);
-        if (into >= 0 && plan.Start is { } start && _takeBeats.Count > into
-            && tl.Actions.SelectMany(a => a.Results).Where(x => _takeBeats[into].Contains(x.Beat)).OrderBy(x => x.Strike).FirstOrDefault() is { } first
+        if (into >= 0 && plan.Start is { } start && TakeBeats.Count > into
+            && tl.Actions.SelectMany(a => a.Results).Where(x => TakeBeats[into].Contains(x.Beat)).OrderBy(x => x.Strike).FirstOrDefault() is { } first
             && (first.TargetAt ?? field.Place(first.Target, first.Strike)) is { } fat)
             hid = $", {first.Target.Sheet.Name} struck at {first.Strike} from the start pose {field.Arena.Sees(start, new ShotSubject(fat, first.Target.Body.ScaledRadius), field.BodiesAt(first.Strike))?.ToString() ?? "seen"}";
         Log!.Cuts.Add(new DriverCut(now, into + 1, null, $"{now}: the chain's own cut into take {into + 1}, needing {tr.Need} ticks of {tr.There} (turn {tr.Turn:F0}°, travel {tr.Travel:F1}, pitch {tr.PitchChange:F0}°), {now - _begin} ticks into the sequence, its plan made {plan.Now - _begin} ticks in{hid}"));
@@ -286,10 +305,10 @@ public sealed class CameraDriver
             return;
         foreach (var r in tl.Actions.SelectMany(a => a.Results).Where(r => r.Strike == now))
         {
-            if (Plan is not null && _takeBeats.Any(b => b.Contains(r.Beat)))
+            if (Plan is not null && TakeBeats.Any(b => b.Contains(r.Beat)))
                 continue;
             log.UnplannedNotes.Add(string.Create(CultureInfo.InvariantCulture,
-                $"{now}: {r.Target.Sheet.Name} struck, {(Plan is null ? "no plan yet" : $"no take for it among {Plan.Takes.Count}")}, {now - _begin} ticks into the sequence{(_pending is { } p ? $", a plan being made since {p.Began} ({p.Why})" : "")}; plan made {Plan?.Now}, takes' moments {(Plan is null ? "" : string.Join(",", Plan.Takes.Select(x => $"{x.First}-{x.Last}")))}, take beats {string.Join(",", _takeBeats.Select(b => b.Count))}, moments now {string.Join(",", CameraMoments.Of(tl, _composer!.BodyAt, _fieldTuning!, _battle!.Combatants).Select(m => $"{m.Start}-{m.End}[{string.Join(" ", m.Strikes.Select(s => $"{s.Tick}{(s.Beat == r.Beat ? "*" : "")}{(_takeBeats.Any(b => b.Contains(s.Beat)) ? "k" : "")}"))}]"))}, version {tl.Version}/{_version} complete {tl.Complete}; last events: {string.Join(" / ", log.Recent.TakeLast(4))}"));
+                $"{now}: {r.Target.Sheet.Name} struck, {(Plan is null ? "no plan yet" : $"no take for it among {Plan.Takes.Count}")}, {now - _begin} ticks into the sequence{(_pending is { } p ? $", a plan being made since {p.Began} ({p.Why})" : "")}; plan made {Plan?.Now}, takes' moments {(Plan is null ? "" : string.Join(",", Plan.Takes.Select(x => $"{x.First}-{x.Last}")))}, take beats {string.Join(",", TakeBeats.Select(b => b.Count))}, moments now {string.Join(",", CameraMoments.Of(tl, _composer!.BodyAt, _fieldTuning!, _battle!.Combatants).Select(m => $"{m.Start}-{m.End}[{string.Join(" ", m.Strikes.Select(s => $"{s.Tick}{(s.Beat == r.Beat ? "*" : "")}{(TakeBeats.Any(b => b.Contains(s.Beat)) ? "k" : "")}"))}]"))}, version {tl.Version}/{_version} complete {tl.Complete}; last events: {string.Join(" / ", log.Recent.TakeLast(4))}"));
         }
     }
 
@@ -319,8 +338,8 @@ public sealed class CameraDriver
         if (past == 1)
             RanOn++;
         var look = now + t.PlannerRunOnLook;
-        var who = i < _takeBeats.Count
-            ? tl.Actions.SelectMany(a => a.Results).Where(r => _takeBeats[i].Contains(r.Beat)).SelectMany(r => (Combatant?[])[r.Target, r.Source]).OfType<Combatant>().Distinct()
+        var who = i < TakeBeats.Count
+            ? tl.Actions.SelectMany(a => a.Results).Where(r => TakeBeats[i].Contains(r.Beat)).SelectMany(r => (Combatant?[])[r.Target, r.Source]).OfType<Combatant>().Distinct()
             : [];
         var subjects = who.Select(c => field.Place(c, look) is { } at ? new CameraSubject(c, at, 1) : null).OfType<CameraSubject>().ToList();
         var judged = CameraScorer.Judge(take.Running(look), new CameraInstant(look, [], subjects, field.BodiesAt(look)), field.Arena, sight: false);
@@ -332,7 +351,7 @@ public sealed class CameraDriver
         var span = Math.Max(1, take.End - take.Start);
         var back = new CameraTake(Opposite(take.Move), pose0, pose0 with { Yaw = pose0.Yaw - take.Turn, Distance = MathF.Max(0.5f, pose0.Distance - (take.To.Distance - take.From.Distance)) },
             now, now + span, -take.Turn);
-        Plan = plan with { Takes = [.. plan.Takes.Take(i), held with { Take = back }, .. plan.Takes.Skip(i + 1)] };
+        Reshape(plan with { Takes = [.. plan.Takes.Take(i), held with { Take = back }, .. plan.Takes.Skip(i + 1)] });
         _change = BridgeKind.TurnedBack;
         TurnedBack++;
         Log?.Note(string.Create(CultureInfo.InvariantCulture, $"{now}: take {i + 1} ran long, its pose {t.PlannerRunOnLook} ticks on refused ({judged.Refusal}): turned into {back.Move}"));
@@ -447,7 +466,7 @@ public sealed class CameraDriver
                     var later = now + n;
                     if (later > tr0.Leave && later + tr0.Ticks <= (pl.Transitions.Count > 1 ? pl.Transitions[1].Leave : int.MaxValue))
                     {
-                        Plan = pl with { Transitions = [tr0 with { Leave = later, There = tr0.There - (later - tr0.Leave) }, .. pl.Transitions.Skip(1)] };
+                        Reshape(pl with { Transitions = [tr0 with { Leave = later, There = tr0.There - (later - tr0.Leave) }, .. pl.Transitions.Skip(1)] });
                         on = Plan;
                     }
                     break;
@@ -612,13 +631,11 @@ public sealed class CameraDriver
         // The take cut to holds the strike's moment, or, where no take of the plan does, is the plan's first, held through its hold.
         var take = i >= 0 ? plan.Takes[i] with { Take = to } : new ChainTake(to, 0, 0, new CameraJudgement(null, []), Math.Max(now, r.HoldEnd), Math.Max(now, r.Strike - t.ChainLead));
         var k = Math.Max(i, 0);
-        Plan = plan with
+        Place(plan with
         {
             Takes = [.. plan.Takes.Take(k), take],
             Transitions = [.. plan.Transitions.Take(k), new CameraTransition(0, 0, 0, 0, 0, true, now, [new(CameraChain.Cut, t.ChainCut)])],
-        };
-        _takeBeats = i >= 0 ? [.. _takeBeats.Take(k + 1)] : [[r.Beat]];
-        _takeSubjects = i >= 0 ? [.. _takeSubjects.Take(k + 1)] : [[subject]];
+        }, i >= 0 ? [.. _placed!.Beats.Take(k + 1)] : [[r.Beat]], i >= 0 ? [.. _placed!.Subjects.Take(k + 1)] : [[subject]]);
         motion.Cut(to.Running(now));
         _bridge = null;
         cut = true;
@@ -732,7 +749,7 @@ public sealed class CameraDriver
         if (k > 0)
         {
             var old2 = Plan!;
-            var beats = _takeBeats.Take(k).SelectMany(b => b).ToHashSet();
+            var beats = TakeBeats.Take(k).SelectMany(b => b).ToHashSet();
             var fixedEnd = old2.Takes[k - 1].Ready;
             if (moments.Any(m => m.Strikes.Any(s => beats.Contains(s.Beat)) && !m.Strikes.All(s => beats.Contains(s.Beat))))
             {
@@ -802,6 +819,8 @@ public sealed class CameraDriver
         _pending = null;
         _lastPlanning = p.Planning ?? _lastPlanning;
         CameraChainPlan plan;
+        List<HashSet<Beat>> beats;
+        List<List<ShotSubject>> subjects;
         var rest = p.Moments;
         var found = p.Planning?.Result;
         if (rest.Count > 0 && (found is null || found.Takes.Count == 0))
@@ -837,8 +856,7 @@ public sealed class CameraDriver
                 SightTests = after?.SightTests ?? 0,
                 Passes = after?.Passes ?? 0,
             };
-            _takeBeats = [.. _takeBeats.Take(p.Kept), .. Beats(after, rest)];
-            _takeSubjects = [.. _takeSubjects.Take(p.Kept), .. SubjectsOf(after, rest)];
+            (beats, subjects) = ([.. _placed!.Beats.Take(p.Kept), .. Beats(after, rest)], [.. _placed!.Subjects.Take(p.Kept), .. SubjectsOf(after, rest)]);
         }
         else
         {
@@ -848,14 +866,13 @@ public sealed class CameraDriver
             // Kept as priced where the path from there wouldn't fit the time its transition was given.
             plan = found is { } f0 ? f0 with { Start = pose } is var moved && (moved.Transitions.Count == 0 || moved.Transitions[0].Cut || moved.Path(0).Fits) ? moved : f0
                 : Idle(motion, pose, now + tick, t);
-            _takeBeats = Beats(plan, rest);
-            _takeSubjects = SubjectsOf(plan, rest);
+            (beats, subjects) = (Beats(plan, rest), SubjectsOf(plan, rest));
             if (Plan is null)
                 Log?.FirstLate.Add(now - _begin);
         }
         if (rest.Count > 0 && (plan.Takes.Count <= p.Kept || plan.Takes.Any(x => x.Last < x.First)))
             Log?.EmptyNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, put in place with {plan.Takes.Count - p.Kept} takes for {rest.Count} moments{(plan.Takes.Any(x => x.Last < x.First) ? ", a take over no moments among them" : "")}"));
-        Plan = plan;
+        Place(plan, beats, subjects);
         _change = p.Why.Cause == PlanCause.AgainFromTheMover ? BridgeKind.FromTheMover : BridgeKind.Replan;
         Log?.Note(string.Create(CultureInfo.InvariantCulture,
             $"{now}: {p.Why}, begun at {p.Began}; {(p.Kept > 0 ? $"{p.Kept} takes kept, " : p.Dropped is not null ? $"none kept ({p.Dropped}), " : "")}{rest.Count} moments planned, {plan.Takes.Count} takes, cost {plan.Cost:F0}{(p.Planning?.Capped == true ? " (hurried)" : "")}, {plan.TransitionsEvaluated} transitions priced, {p.Own?.Arena.SightTests ?? 0} sight tests, {plan.Made} made, {plan.Kept} kept, over {now - p.Began + 1} ticks"));
