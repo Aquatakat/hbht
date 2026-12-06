@@ -1,0 +1,253 @@
+using System.Numerics;
+using HBHT.Core.Cameras;
+
+namespace HBHT.Core.Combat;
+
+// The chain's candidates (section 9): each moment's group of takes made, judged cheaply, widened and thinned.
+public static partial class CameraChain
+{
+    /// <summary>Pairs of candidates compared by reference.</summary>
+    private sealed class ReferenceEqualityComparer2 : IEqualityComparer<(Candidate, Candidate)>
+    {
+        public static readonly ReferenceEqualityComparer2 Instance = new();
+
+        public bool Equals((Candidate, Candidate) x, (Candidate, Candidate) y) => ReferenceEquals(x.Item1, y.Item1) && ReferenceEquals(x.Item2, y.Item2);
+
+        public int GetHashCode((Candidate, Candidate) x) => HashCode.Combine(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(x.Item1),
+            System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(x.Item2));
+    }
+
+    private sealed class Candidate(CameraTake take, CameraJudgement cheap, ChainEnd entry, ChainEnd exit, IReadOnlyList<CameraInstant>? windUps = null)
+    {
+        /// <summary>Its group's instants that judge an attacker (rule 12), in tick order.</summary>
+        public IReadOnlyList<CameraInstant> WindUps { get; } = windUps ?? [];
+
+        /// <summary>Rule 12's cost at an instant from its own pose (<see cref="Own"/>), and from its pose running as it's left for another
+        /// group's (<see cref="AsLeft"/>), each judged once.</summary>
+        public Dictionary<CameraInstant, float> Own => _own ??= new(ReferenceEqualityComparer.Instance);
+
+        public Dictionary<CameraInstant, float> AsLeft => _asLeft ??= new(ReferenceEqualityComparer.Instance);
+
+        private Dictionary<CameraInstant, float>? _own, _asLeft;
+
+        /// <summary><see cref="Own"/> for a judgement to fill, where its group has an instant judging an attacker; else null, as it would
+        /// stay empty, and none is made.</summary>
+        public Dictionary<CameraInstant, float>? OwnToFill => WindUps.Count > 0 ? Own : null;
+
+        public CameraTake Take { get; } = take;
+
+        /// <summary><see cref="CameraTake.Running"/> as a delegate, made once for every transition priced from or into it.</summary>
+        public Func<int, Shot> Running => _running ??= Take.Running;
+
+        private Func<int, Shot>? _running;
+
+        public CameraJudgement Judgement { get; set; } = cheap;
+        public float Cost { get; set; } = cheap.Cost;
+        public bool Judged { get; set; }
+        public bool Dead { get; set; }
+        public ChainEnd Entry { get; } = entry;
+        public ChainEnd Exit { get; } = exit;
+
+        /// <summary>Its place in its group's candidates sorted by cheap cost, and its thinning bins: reached at, left at, by pitch.</summary>
+        public int Seq, Entering, Leaving, Pitch;
+    }
+
+    private sealed class Group
+    {
+        public int First, Last, Start, End, Ready, Due, Made;
+        public CameraMoment Moment = null!;
+        public IReadOnlyList<CameraInstant> Instants = [];
+        public List<Candidate> Candidates = [], All = [];
+        public IReadOnlyList<HeldBody> AtNow = [], AtDue = [], AtReady = [];
+        public IReadOnlyList<CameraInstant> WindUps = [];
+        public int? Otherwise;
+        public bool Lull;
+
+        /// <summary>The takes outside the near window (<see cref="CameraTuning.TakeNear"/>), made into candidates only if it widens.</summary>
+        public List<CameraTake> Wide = [];
+    }
+
+    /// <summary>
+    /// A group of moments <paramref name="first"/> to <paramref name="last"/> as one take: its span (slice 3's for a moment alone, from
+    /// the later of its first's start and now to its last's end, at least <see cref="CameraTuning.TakeLeast"/>), the tick it may be left
+    /// (its last strike's hold ending; with none, its end) and the one it's due by (its first strike less
+    /// <see cref="CameraTuning.ChainLead"/>; with none, a lull's end or a walk's subject tick less it; sooner for an approach, by the start
+    /// of its walk's last <see cref="CameraTuning.TakeWalkWindow"/> ticks; never before now), and its
+    /// candidates through the cheap tests, the eye and pitch at those two ticks too, thinned; the group lands in <paramref name="into"/>.
+    /// Only the takes from base poses near <paramref name="present"/>'s yaw are made into candidates (<see cref="CameraTuning.TakeNear"/>);
+    /// the rest wait in the group's <see cref="Group.Wide"/> for <see cref="Widen"/>. Returns how many takes were judged cheaply.
+    /// </summary>
+    private static int Making(IReadOnlyList<CameraMoment> moments, int first, int last, int now, Shot? present, CameraDice dice,
+        CameraField field, List<Group> into)
+    {
+        var t = field.Arena.Tuning;
+        var ms = moments.Skip(first).Take(last - first + 1).ToList();
+        var m = CameraTakes.Join(ms);
+        var start = Math.Max(ms[0].Start, now);
+        var end = Math.Max(ms[^1].End, start + t.TakeLeast);
+        var ready = m.Strikes.Count > 0 ? m.Strikes.Max(s => s.HoldEnd) : ms[^1].End;
+        int due;
+        if (m.Strikes.Count > 0)
+            due = m.Strikes.Min(s => s.Tick) - t.ChainLead;
+        else if (ms[0].Lull)
+            due = ms[0].End - t.ChainLead;
+        else
+            due = (ms[0].Subjects.Count > 0 ? ms[0].Subjects.Max(s => s.Tick) : ms[0].End) - t.ChainLead;
+        // An approach is due by the start of its walk's last TakeWalkWindow ticks, which the scorer judges against the take's pose.
+        // where the window hasn't begun as the plan is made; where the transition can't get there by then, the strike's stands (Otherwise).
+        due = Math.Max(due, now);
+        int? otherwise = null;
+        foreach (var w in m.Approach)
+        {
+            var window = Math.Max(w.Start, w.End - t.TakeWalkWindow);
+            if (w.End > start && window > now && window < due)
+                (otherwise, due) = (otherwise ?? due, window);
+        }
+        ready = Math.Max(ready, due);
+        var g = new Group { First = first, Last = last, Moment = m, Start = start, End = end, Ready = ready, Due = due, Otherwise = otherwise, Lull = ms[0].Lull };
+        g.Instants = CameraTakes.Instants(m, start, end, field);
+        g.WindUps = g.Instants.Where(x => x.Attackers is { Count: > 0 }).ToList();
+        var bodies = m.Subjects.SelectMany(s => s.Bodies).Select(b => b.Body).Distinct().ToList();
+        (g.AtNow, g.AtDue, g.AtReady) = (HeldAt(now), HeldAt(due), HeldAt(ready));
+        var near = first == 0 ? t.TakeNear : t.TakeNearLater;
+        var bases = CameraTakes.BasePoses(m, start, present, dice, field, whole: ms.Count > 1, near: present is null ? 180 : near);
+        var takes = CameraTakes.Moves(bases, m, start, end, field);
+        if (near < 180 && present is { } p)
+        {
+            var within = near * Deg + 1e-4f;
+            g.Wide = [.. takes.Where(k => MathF.Abs(Shot.Wrap(k.From.Yaw - p.Yaw)) > within)];
+            takes = [.. takes.Where(k => MathF.Abs(Shot.Wrap(k.From.Yaw - p.Yaw)) <= within)];
+        }
+        var cheap = Candidates(g, takes, present, field);
+        into.Add(g);
+        return cheap;
+
+        List<HeldBody> HeldAt(int tick)
+        {
+            var list = new List<HeldBody>();
+            foreach (var b in bodies)
+            {
+                if (field.Place(b, tick) is { } at)
+                    list.Add(new HeldBody(b, at, b.Body.ScaledRadius));
+            }
+            return list;
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="takes"/> judged cheaply, the eye and pitch at the group's due and ready ticks too, those allowed added to its
+    /// candidates after those it has, and the group thinned. Returns how many were judged.
+    /// </summary>
+    private static int Candidates(Group g, IReadOnlyList<CameraTake> takes, Shot? present, CameraField field)
+    {
+        var t = field.Arena.Tuning;
+        var none = new CameraInstant(0, [], [], []);
+        var added = new List<Candidate>();
+        foreach (var take in takes)
+        {
+            var j = CameraTakes.Judge(take, g.Moment, g.Instants, field, sight: false);
+            if (!j.Allowed)
+                continue;
+            var entry = take.Running(g.Due);
+            var exit = take.Running(g.Ready);
+            if (!Bare(entry) || !Bare(exit))
+                continue;
+            added.Add(new Candidate(take, j, new ChainEnd(entry, g.Due, take.Move, g.AtDue, g.Lull, g.Otherwise), new ChainEnd(exit, g.Ready, take.Move, g.AtReady), g.WindUps));
+        }
+        added.Sort((x, y) => x.Cost.CompareTo(y.Cost));
+        var had = g.All.Count;
+        for (var i = 0; i < added.Count; i++)
+        {
+            var c = added[i];
+            (c.Seq, c.Pitch) = (had + i, (int)MathF.Round(c.Take.From.Pitch / Deg));
+            (c.Entering, c.Leaving) = (Bin(c.Entry.Pose.Yaw, t), Bin(c.Exit.Pose.Yaw, t));
+        }
+        g.All = [.. g.All, .. added];
+        g.Made += takes.Count;
+        g.Candidates = Thin(g.All, present, t);
+        return takes.Count;
+
+        // The eye and the pitch alone allow a pose (the scorer at an instant with nothing in it), judged into the arena's own list.
+        bool Bare(Shot pose)
+        {
+            var spare = field.Arena.Scratch.Instant;
+            spare.Clear();
+            return CameraScorer.Judge(pose, none, field.Arena, false, spare) is null;
+        }
+    }
+
+    /// <summary>
+    /// Whether a group's near candidates will do (section 9's widening): one of them alive sees, at each strike, its target (a refusal
+    /// otherwise) and its attacker. A group with none alive won't.
+    /// </summary>
+    private static bool Shows(Group g, CameraArena arena)
+    {
+        foreach (var c in g.Candidates)
+        {
+            if (!c.Judged || c.Dead)
+                continue;
+            var all = true;
+            foreach (var i in g.WindUps)
+            {
+                if (i.Beats.Count > 0 && CameraScorer.Attackers(c.Take.At(i.Tick), i, arena).Unseen > 0)
+                {
+                    all = false;
+                    break;
+                }
+            }
+            if (all)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>The rest of a group's grid, its <see cref="Group.Wide"/>, made into candidates. Returns how many were judged cheaply.</summary>
+    private static int Widen(Group g, Shot? present, CameraField field)
+    {
+        var wide = g.Wide;
+        g.Wide = [];
+        return Candidates(g, wide, present, field);
+    }
+
+    /// <summary>
+    /// The candidates kept for the path from <paramref name="all"/>, in order of their cost now (cheap, or full once judged), the dead
+    /// left out: the cheapest <see cref="CameraTuning.ChainKeepBest"/>, every one from <paramref name="present"/>, and the cheapest
+    /// <see cref="CameraTuning.ChainBinKeep"/> in each bin of <see cref="CameraTuning.ChainBin"/> degrees of yaw and each pitch, by the
+    /// yaw it's reached at and by the yaw it's left at.
+    /// </summary>
+    private static List<Candidate> Thin(List<Candidate> all, Shot? present, CameraTuning t)
+    {
+        var live = new List<Candidate>(all.Count);
+        foreach (var c in all)
+        {
+            if (!c.Dead)
+                live.Add(c);
+        }
+        live.Sort((x, y) => x.Cost != y.Cost ? x.Cost.CompareTo(y.Cost) : x.Seq.CompareTo(y.Seq));
+        var keep = new List<Candidate>();
+        var bins = new Dictionary<long, int>();
+        for (var i = 0; i < live.Count; i++)
+        {
+            var c = live[i];
+            var yes = i < t.ChainKeepBest;
+            if (present is { } p && c.Take.From.Yaw == p.Yaw && c.Take.From.Pitch == p.Pitch)
+                yes = true;
+            yes |= Room(Key(0, c.Entering, c.Pitch));
+            yes |= Room(Key(1, c.Leaving, c.Pitch));
+            if (yes)
+                keep.Add(c);
+        }
+        return keep;
+
+        static long Key(int side, int bin, int pitch) => ((long)side << 62) | ((long)(uint)bin << 32) | (uint)pitch;
+
+        bool Room(long key)
+        {
+            var had = bins.GetValueOrDefault(key);
+            bins[key] = had + 1;
+            return had < t.ChainBinKeep;
+        }
+    }
+
+    private static int Bin(float yaw, CameraTuning t) => (int)MathF.Floor((Shot.Wrap(yaw) / Deg + 180) / MathF.Max(1, t.ChainBin));
+}
