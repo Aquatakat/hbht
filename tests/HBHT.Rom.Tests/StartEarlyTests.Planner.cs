@@ -34,7 +34,7 @@ public sealed partial class StartEarlyTests
         public List<(int Began, int Landed, int Moments, bool Hurried)> Landings = [];
 
         public double Slowest;
-        public int Plans, Replans, Repairs;
+        public int Plans, Replans;
         public List<string> Digest = [];
         public List<string> CutNotes = [];
         public int RanOn, TurnedBack, Predictions, PredictionsMissed;
@@ -131,7 +131,7 @@ public sealed partial class StartEarlyTests
             $"watching {Watching} ticks (in the player's turn {StickDriven}); last strike {LastStrike}; struck {Struck}, seen {Seen}, unseen {string.Join(", ", Unseen.Select(k => $"{k.Key} {k.Value}"))}; "
             + $"longest rest {RestLongest}; cuts watching {CutsWatching} (present camera's {PresentCutsWatching}); yaw rate {YawRate:F1}°/s, pitch rate {PitchRate:F1}°/s, yaw accel {YawAccel:F0}°/s², "
             + $"pitch accel {PitchAccel:F0}°/s², aim accel {AimAccel:F1} u/s²; eye below ground {BelowGround}; openings {Openings} (cut {OpeningsCut}, kept {OpeningsKept}, glided {OpeningsOther}); "
-            + $"plans {Plans}, replans {Replans}, repairs {Repairs}; slowest tick {Slowest:F1} ms; first plans late {string.Join(" ", FirstLate.Order())}; hurried {Hurried}; ran on {RanOn}, turned back {TurnedBack}; ticks drawn on the plan checked {Predictions}, off {PredictionsMissed} (most {PredictionOff:F4}); {BridgeNote}");
+            + $"plans {Plans}, replans {Replans}; slowest tick {Slowest:F1} ms; first plans late {string.Join(" ", FirstLate.Order())}; hurried {Hurried}; ran on {RanOn}, turned back {TurnedBack}; ticks drawn on the plan checked {Predictions}, off {PredictionsMissed} (most {PredictionOff:F4}); {BridgeNote}");
     }
 
     private static readonly Dictionary<string, PlannerMeasure> PlannerFights = [];
@@ -557,7 +557,7 @@ public sealed partial class StartEarlyTests
                 File.AppendAllLines(PosesFile, poses);
         var dr = run.Drawing.Director.Driver;
         m.LeadNote = $"lead-ins {dr.LeadIns.Count}, ending after the first strike {dr.LeadIns.Count(x => x.Strike is { } s && s <= x.End)}, longest {dr.LeadIns.Select(x => x.End - x.Tick + 1).DefaultIfEmpty().Max()} ticks";
-        (m.Slowest, m.Plans, m.Replans, m.Repairs) = (run.Slowest, dr.Plans, dr.Replans, dr.Repairs);
+        (m.Slowest, m.Plans, m.Replans) = (run.Slowest, dr.Plans, dr.Replans);
         m.Digest = run.Recorded;
         (m.CutNotes, m.Tuning) = (dr.CutNotes, run.Drawing.Director.Tuning);
         (m.UnplannedNotes, m.EmptyNotes) = (dr.UnplannedNotes, dr.EmptyNotes);
@@ -639,13 +639,13 @@ public sealed partial class StartEarlyTests
         Check(m.LeftAtDue.Share <= t.FloatShare * PlannerLimitSlack, $"{name}: {m.Arrivals()}");
         Check(m.LeftAtStrike.Yaw <= t.FloatStrikeTurn * PlannerLimitSlack && m.LeftAtStrike.Aim <= t.FloatStrikeAim * PlannerLimitSlack, $"{name}: {m.Arrivals()}");
         var bad = m.CutNotes.Where(n => !n.Contains("the chain's own cut into take 1", StringComparison.Ordinal) && !n.Contains(": cut for ", StringComparison.Ordinal)).ToList();
-        Check(bad.Count == 0, $"{name}: cuts not the chain's opening or a repair's: {string.Join("; ", bad)}");
+        Check(bad.Count == 0, $"{name}: cuts not the chain's opening or the net's: {string.Join("; ", bad)}");
     }
 
     /// <summary>
     /// What the driven camera guarantees over the five scripted fights (section 13), every plan searched at once (PlannerThread 2), at
     /// what it does now: every result seen, binned by why where not; never a second at rest; the turn, the pitch and the travel within the
-    /// mover's caps between cuts; the eye above the ground; its cuts while watching counted, each the chain's opening cut or a repair's;
+    /// mover's caps between cuts; the eye above the ground; its cuts while watching counted, each the chain's opening cut or the net's;
     /// reversals counted; a sequence's first plan covering what the timeline holds up to the horizon; and the battle the same as under the
     /// present camera.
     /// </summary>
@@ -870,10 +870,56 @@ public sealed partial class StartEarlyTests
     }
 
     /// <summary>
+    /// The net (section 10): bandits' Alaron, struck at 4877, is hidden by a body from the pose the camera rests at after the commit, and
+    /// the take that sees him is too far round to reach; the plan lands leaving him unseen. Within <see cref="CameraTuning.ChainLead"/> of
+    /// the strike the driver cuts, once, to a pose wider than the one it leaves, the aim it left still in frame, that sees him as he's struck.
+    /// </summary>
+    [Fact]
+    public void TheNetCutsWiderForAStrikeThePlanLeavesUnseen()
+    {
+        var (play, player) = ChurnPlay("bandits");
+        var cuts = new List<(int Tick, Shot Was, Shot Now, int Strike, string Note)>();
+        var seen = new Dictionary<int, string>();
+        CameraArena? arena = null;
+        CameraTuning? tuning = null;
+        play(player ?? Dwelling, r =>
+        {
+            r.Battle.CombatCamera.Tuning = (r.Battle.CombatCamera.Tuning with { Planner = 1 }).Parse("PlannerThread=2");
+            var director = r.Drawing.Director;
+            (Shot Pose, int Notes)? was = null;
+            r.Watch!.Trace = (f, composer, d, cut) =>
+            {
+                if (director.Camera.Motion is not { } m)
+                    return;
+                arena ??= new CameraArena(r.Battle.World, CameraScene.FieldOf(r.Battle), director.Tuning);
+                tuning = director.Tuning;
+                var notes = director.Driver.CutNotes;
+                if (was is { } w && notes.Count > w.Notes && notes[^1].Contains(": cut for ", StringComparison.Ordinal))
+                    cuts.Add((d, w.Pose, m.Current, int.Parse(System.Text.RegularExpressions.Regex.Match(notes[^1], @"struck at (\d+)").Groups[1].Value, CultureInfo.InvariantCulture), notes[^1]));
+                was = (m.Current, notes.Count);
+                foreach (var res in composer.Timeline().Actions.SelectMany(a => a.Results).Where(x => x.Strike == d && cuts.Any(c => c.Strike == d)))
+                {
+                    var at = (res.TargetAt ?? composer.BodyAt(res.Target, d))!.Value;
+                    var field = new CameraField(arena, composer.BodyAt, r.Battle.Combatants);
+                    seen[d] = arena.Sees(Shot.Of(f.Camera.Position, f.Camera.Aim, m.Current.Yaw), new ShotSubject(at, res.Target.Body.ScaledRadius), field.BodiesAt(d))?.ToString() ?? "seen";
+                }
+            };
+        });
+        Assert.True(cuts.Count == 1, $"the net's cuts: {string.Join("; ", cuts.Select(c => c.Note))}");
+        foreach (var c in cuts)
+        {
+            Assert.True(c.Strike > c.Tick && c.Strike - c.Tick <= tuning!.ChainLead, $"cut at {c.Tick} for a strike at {c.Strike}");
+            Assert.True(c.Now.Distance >= c.Was.Distance, $"cut at {c.Tick} nearer: {c.Was.Distance:F2} to {c.Now.Distance:F2} units ({c.Note})");
+            Assert.True(arena!.Framed(c.Now, new ShotSubject(c.Was.Aim)), $"cut at {c.Tick} loses the aim it left ({c.Note})");
+            Assert.True(seen.GetValueOrDefault(c.Strike) == "seen", $"the strike at {c.Strike} after the cut at {c.Tick}: {seen.GetValueOrDefault(c.Strike) ?? "not drawn"}");
+        }
+    }
+
+    /// <summary>
     /// A long sequence planned whole (section 10, slice 21): a plan covers all the timeline holds, so a sequence of more moments than the
     /// four a plan once stopped at is one search, every take after the fourth chosen in it from where the takes before leave the camera,
     /// not extended behind them as the camera reaches the last, from a pose it has left. Over the scripted fights every plan is begun for
-    /// a sequence's start, the timeline's version rising or completing, or a repair, never to extend one.
+    /// a sequence's start, the timeline's version rising or completing, or the net's cut, never to extend one.
     /// </summary>
     [Fact]
     public void ALongSequenceIsPlannedWhole()
@@ -885,7 +931,7 @@ public sealed partial class StartEarlyTests
             most = Math.Max(most, m.Landings.Select(l => l.Moments).DefaultIfEmpty().Max());
             var others = m.Notes.Where(n => n.StartsWith("event ", StringComparison.Ordinal) && n.Contains(", begun at ", StringComparison.Ordinal)
                 && !n.Contains(": planned, the timeline", StringComparison.Ordinal) && !n.Contains(": replanned, ", StringComparison.Ordinal)
-                && !n.Contains(": repair, ", StringComparison.Ordinal) && !n.Contains("hurried", StringComparison.Ordinal)).ToList();
+                && !n.Contains(": after the net's cut, ", StringComparison.Ordinal) && !n.Contains("hurried", StringComparison.Ordinal)).ToList();
             Assert.True(others.Count == 0, $"{name}: plans begun for other reasons: {string.Join("; ", others)}");
         }
         // The scripted fights' sequences hold four moments at most, which the old horizon planned whole too; the tapes hold the longer
@@ -908,6 +954,8 @@ public sealed partial class StartEarlyTests
             var m = MeasurePlanner(name, "PlannerThread=1", new SearchTape { Stalled = true });
             Check(m.Landed > 0 && m.Hurried == m.Landed, $"{name}: landed {m.Landed}, hurried {m.Hurried}");
             Guarantees(name, m, Check);
+            if (Environment.GetEnvironmentVariable("HBHT_PLANNER_OUT") is { Length: > 0 } file)
+                File.AppendAllLines(file, [$"stalled {name}: {m}", .. m.CutNotes.Select(n => "  " + n)]);
         }
         Assert.True(misses.Count == 0, string.Join("\n", misses));
     }

@@ -15,8 +15,8 @@ public enum BridgeKind
     LeadIn,
     /// <summary>A replan mid-take, as the timeline's version rose or it completed.</summary>
     Replan,
-    /// <summary>A repair's plan, for a strike the path would leave unseen.</summary>
-    Repair,
+    /// <summary>A plan from the mover begun again mid-sequence (behind kept takes that found no path).</summary>
+    FromTheMover,
     /// <summary>A take turned back where running on would hide its subjects.</summary>
     TurnedBack,
     /// <summary>A transition whose own path doesn't fit the limits in the time it was given, taken over to its arrival.</summary>
@@ -45,8 +45,8 @@ public sealed class CameraDriver
 
     private IReadOnlyList<HashSet<Beat>> _takeBeats = [];
 
-    /// <summary>Each strike's repair so far: 1, planned again for it; 2, cut for it.</summary>
-    private readonly Dictionary<Beat, int> _repaired = [];
+    /// <summary>The strikes the net has cut for (<see cref="Check"/>), each once.</summary>
+    private readonly HashSet<Beat> _cutFor = [];
 
     /// <summary>Whether it has the picture: a sequence of watching is open.</summary>
     public bool Active { get; private set; }
@@ -54,12 +54,10 @@ public sealed class CameraDriver
     /// <summary>The chain it rides; null before the sequence's first plan.</summary>
     public CameraChainPlan? Plan { get; private set; }
 
-    /// <summary>Plans made, replans among them (a version risen, the timeline completing), repairs, and cuts made while it drove.</summary>
+    /// <summary>Plans made, replans among them (a version risen, the timeline completing), and cuts made while it drove.</summary>
     public int Plans { get; private set; }
 
     public int Replans { get; private set; }
-
-    public int Repairs { get; private set; }
 
     public int Cuts { get; private set; }
 
@@ -84,7 +82,7 @@ public sealed class CameraDriver
 
     private IReadOnlyList<List<ShotSubject>> _takeSubjects = [];
 
-    /// <summary>What happened since the log last read it (<see cref="TakeEvents"/>): plans, replans, repairs and cuts with their reasons,
+    /// <summary>What happened since the log last read it (<see cref="TakeEvents"/>): plans, replans and cuts with their reasons,
     /// drawn tick first. Bounded at <see cref="EventsKept"/>, the oldest dropped, so it can't grow while no log reads it.</summary>
     public List<string> Events { get; } = [];
 
@@ -161,12 +159,12 @@ public sealed class CameraDriver
             return;
         Active = false;
         Plan = null;
-        _repaired.Clear();
+        _cutFor.Clear();
         Where = (-1, false);
     }
 
     /// <summary>
-    /// A drawn tick of watching: plans or replans as section 10 says, repairs a strike the mover would leave unseen, and steps
+    /// A drawn tick of watching: plans or replans as section 10 says, cuts for a strike the pose drawn would leave unseen, and steps
     /// <paramref name="motion"/> along the chain. Returns the goal; <paramref name="cut"/> says whether it cut.
     /// </summary>
     public Shot Step(BattleComposer composer, Battle battle, CappedMotion motion, CameraTuning t, out bool cut)
@@ -184,7 +182,7 @@ public sealed class CameraDriver
             (Active, _begin, Plan, _pending, _signature) = (true, now, null, null, "");
             if (t.PlannerMemoryWatched != 0)
                 (_yawWay, _slideWay) = (default, default);
-            _repaired.Clear();
+            _cutFor.Clear();
             _opening = null;
             _lead = null;
             if (_offer is { } offer && offer.Left > 0)
@@ -233,7 +231,7 @@ public sealed class CameraDriver
             return held;
         }
 
-        // Check the next strike: where the camera will be as it strikes, along the path drawn, sees the target, or it's repaired.
+        // Check the next strike: where the camera will be as it strikes, along the path drawn, sees the target, or the net cuts for it.
         Check(tl, composer, motion, field, t, now, ref cut);
 
         RunOn(tl, field, t, now);
@@ -416,7 +414,7 @@ public sealed class CameraDriver
     /// <summary>
     /// Draws this tick (section 10): the pose is the path's, the plan's pose for the tick (<see cref="CameraChainPlan.At"/>), the lead-in's
     /// or the pose held, put on the old camera's mover with its speeds (<see cref="CappedMotion.Take"/>) as the follow camera and the aim
-    /// put theirs, so nothing chases it. Where the path under the camera changed since the last tick (a first plan, a replan or repair
+    /// put theirs, so nothing chases it. Where the path under the camera changed since the last tick (a first plan, a replan
     /// that changed the take shown or the transition in flight, a take turned back), a bridge takes the pose and speeds drawn onto it
     /// within the watch's limits; a cut is a cut.
     /// </summary>
@@ -450,7 +448,7 @@ public sealed class CameraDriver
                 }
             }
             Bridge(motion, now, t, on == Leading ? BridgeKind.LeadIn : on == Holding ? BridgeKind.Hold : _drawnOf is not CameraChainPlan ? BridgeKind.FirstPlan
-                : _change.StartsWith("repair", StringComparison.Ordinal) || _change.Contains("from the mover", StringComparison.Ordinal) ? BridgeKind.Repair
+                : _change.Contains("from the mover", StringComparison.Ordinal) ? BridgeKind.FromTheMover
                 : _change == "turned back" ? BridgeKind.TurnedBack : BridgeKind.Replan);
         }
         // A transition whose own path wouldn't fit the watch's limits (its time given was short for the moves either end) is taken
@@ -572,99 +570,58 @@ public sealed class CameraDriver
     }
 
     /// <summary>
-    /// Repair (section 10): the next strike within <see cref="CameraTuning.PlannerLook"/> the mover would have unseen along the chain is
-    /// planned for again from the mover as it is, once; if that still leaves it unseen, a cut to the take that holds it, counted, once it's
-    /// within <see cref="CameraTuning.ChainLead"/>.
+    /// The net (section 10): a strike within <see cref="CameraTuning.ChainLead"/> whose target the pose drawn would leave unseen is cut
+    /// for, once. The cut lands on a take that sees the strike, wider than the pose drawn and keeping its aim in frame, so it reads as a
+    /// pull-back (rule 7): the take holding the strike, else the cheapest the last plan made, up to <see cref="CameraTuning.PlannerCutTries"/>;
+    /// with no wider one, the first that sees it. What comes after is planned from the take cut to.
     /// </summary>
     private void Check(BattleTimeline tl, BattleComposer composer, CappedMotion motion, CameraField field, CameraTuning t, int now, ref bool cut)
     {
-        foreach (var r in tl.Actions.SelectMany(a => a.Results).Where(r => r.Strike > now && r.Strike - now <= t.PlannerLook).OrderBy(r => r.Strike))
+        var r = tl.Actions.SelectMany(a => a.Results).Where(r => r.Strike > now && r.Strike - now <= t.ChainLead && !_cutFor.Contains(r.Beat))
+            .OrderBy(r => r.Strike).FirstOrDefault(r => Unseen(r, field) is not null);
+        if (r is null)
+            return;
+        _cutFor.Add(r.Beat);
+        var plan = Plan!;
+        var i = Index(plan, r.Strike);
+        var shown = motion.Current;
+        var (subject, bodies) = (new ShotSubject((r.TargetAt ?? field.Place(r.Target, r.Strike))!.Value, r.Target.Body.ScaledRadius), field.BodiesAt(r.Strike));
+        CameraTake? to = null, seeing = null;
+        foreach (var c in (i >= 0 ? [plan.Takes[i].Take] : Enumerable.Empty<CameraTake>()).Concat(_lastPlanning?.ByCost() ?? []).Take(t.PlannerCutTries))
         {
-            var state = _repaired.GetValueOrDefault(r.Beat);
-            if (state >= 2)
-                continue;
-            if (Unseen(r, field) is not { } why)
-                continue;
-            if (state == 0)
+            if (c.Running(now) is var p && p.Distance >= shown.Distance && field.Arena.Framed(p, new ShotSubject(shown.Aim))
+                && field.Arena.Sees(c.Running(r.Strike), subject, bodies) is null)
             {
-                _repaired[r.Beat] = 1;
-                Repairs++;
-                Note(string.Create(CultureInfo.InvariantCulture, $"{now}: repair, {r.Target.Sheet.Name} struck at {r.Strike} would go unseen ({why}): planned again from the mover"));
-                Make(tl, composer, motion, field, t, keep: false, "repair");
-                if (_pending is not null && r.Strike - now > t.ChainLead)
-                    return;
+                to = c;
+                break;
             }
-            // A repair still being made is due now only when the strike is within the lead.
-            if (_pending is { Why: "repair" })
-            {
-                if (r.Strike - now > t.ChainLead)
-                    return;
-                _pending.Due = now;
-                Advance(motion, field, t, now);
-            }
-            if (state <= 1 && _repaired[r.Beat] == 1 && Unseen(r, field) is null)
-                continue;
-            if (r.Strike - now > t.ChainLead)
-                return;
-            // A cut, last: to the take that holds the strike, as it runs then.
-            _repaired[r.Beat] = 2;
-            var plan = Plan!;
-            var own = SeenOn(plan, r, field);
-            var i = Index(plan, r.Strike);
-            // The cut lands on a pose verified to see the strike: the take holding it if it does, else the cheapest candidate the repair
-            // made that does, judged with sight in cost order.
-            var subject = new ShotSubject((r.TargetAt ?? field.Place(r.Target, r.Strike))!.Value, r.Target.Body.ScaledRadius);
-            var holding = i >= 0 ? plan.Takes[i].Take : null;
-            var verified = "the take holding it";
-            if (holding is null || field.Arena.Sees(holding.Running(r.Strike), subject, field.BodiesAt(r.Strike)) is not null)
-            {
-                var (seeing, tried) = _lastPlanning?.Seeing(subject, r.Strike, t.PlannerCutTries, field) ?? (null, 0);
-                verified = seeing is null ? $"none of {tried} candidates sees it" : $"candidate {tried} in cost order";
-                if (seeing is not null)
-                {
-                    var k = Math.Max(i, 0);
-                    if (k < plan.Takes.Count && i >= 0)
-                        plan = plan with { Takes = [.. plan.Takes.Take(k), plan.Takes[k] with { Take = seeing }, .. plan.Takes.Skip(k + 1)] };
-                    else
-                    {
-                        // No take of the plan holds the strike (the plan's first leaves after it, or it has none): the take cut to is
-                        // the plan's first, for the strike's moment, held through its hold, so the replan behind it has till then.
-                        k = 0;
-                        plan = plan with
-                        {
-                            Takes = [new ChainTake(seeing, 0, 0, new CameraJudgement(null, []), Math.Max(now, r.HoldEnd), Math.Max(now, r.Strike - t.ChainLead))],
-                            Transitions = [new CameraTransition(0, 0, 0, 0, 0, true, now, [])],
-                        };
-                        _takeBeats = [[r.Beat]];
-                        _takeSubjects = [[subject]];
-                    }
-                    (i, holding) = (k, seeing);
-                }
-            }
-            var to = holding?.Running(now) ?? plan.At(now) ?? motion.Current;
-            motion.Cut(to);
-            Plan = plan;
-            _bridge = null;
-            cut = true;
-            Cuts++;
-            var still = Unseen(r, field);
-            CutNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: cut for {r.Target.Sheet.Name} struck at {r.Strike}, unseen ({why}) after planning again, at the chain's own pose {(own is null ? "seen" : $"unseen ({own})")}; cut to {verified}; {(still is null ? "seen from the cut" : $"still unseen from the cut ({still})")}"));
-            Note(CutNotes[^1]);
-            // Everything after is planned from the cut, riding the take cut to.
-            if (i >= 0)
-            {
-                var take = plan.Takes[i];
-                Plan = plan with
-                {
-                    Takes = [.. plan.Takes.Take(i + 1)],
-                    Transitions = [.. plan.Transitions.Take(i), new CameraTransition(0, 0, 0, 0, 0, true, now, [new(CameraChain.Cut, t.ChainCut)]), ],
-                };
-                _takeBeats = [.. _takeBeats.Take(i + 1)];
-                _takeSubjects = [.. _takeSubjects.Take(i + 1)];
-                Make(tl, composer, motion, field, t, keep: true, "after a repair's cut");
-            }
+            seeing ??= field.Arena.Sees(c.Running(r.Strike), subject, bodies) is null ? c : null;
+        }
+        to ??= seeing;
+        var why = Unseen(r, field);
+        if (to is null)
+        {
+            Note(string.Create(CultureInfo.InvariantCulture, $"{now}: {r.Target.Sheet.Name} struck at {r.Strike} would go unseen ({why}), and nothing tried sees it: no cut"));
             return;
         }
+        var wider = to.Running(now).Distance >= shown.Distance;
+        // The take cut to holds the strike's moment, or, where no take of the plan does, is the plan's first, held through its hold.
+        var take = i >= 0 ? plan.Takes[i] with { Take = to } : new ChainTake(to, 0, 0, new CameraJudgement(null, []), Math.Max(now, r.HoldEnd), Math.Max(now, r.Strike - t.ChainLead));
+        var k = Math.Max(i, 0);
+        Plan = plan with
+        {
+            Takes = [.. plan.Takes.Take(k), take],
+            Transitions = [.. plan.Transitions.Take(k), new CameraTransition(0, 0, 0, 0, 0, true, now, [new(CameraChain.Cut, t.ChainCut)])],
+        };
+        _takeBeats = i >= 0 ? [.. _takeBeats.Take(k + 1)] : [[r.Beat]];
+        _takeSubjects = i >= 0 ? [.. _takeSubjects.Take(k + 1)] : [[subject]];
+        motion.Cut(to.Running(now));
+        _bridge = null;
+        cut = true;
+        Cuts++;
+        CutNotes.Add(string.Create(CultureInfo.InvariantCulture, $"{now}: cut for {r.Target.Sheet.Name} struck at {r.Strike}, unseen ({why}), to {(ReferenceEquals(to, i >= 0 ? plan.Takes[i].Take : null) ? "the take holding it" : "a candidate")}, {(wider ? "wider" : "nearer")}: {shown.Distance:F1} to {to.Running(now).Distance:F1} units"));
+        Note(CutNotes[^1]);
+        Make(tl, composer, motion, field, t, keep: true, "after the net's cut");
     }
 
     /// <summary>
@@ -695,7 +652,7 @@ public sealed class CameraDriver
         string? Dropped, int Began, string Signature)
     {
         /// <summary>
-        /// The tick it's needed by: a replan's, as its last kept take may be left; a repair's, now, once its strike is within the lead;
+        /// The tick it's needed by: a replan's, as its last kept take may be left;
         /// any other from the mover's, by its first strike to come (<see cref="FromTheMoverDue"/>). Not done by then, it's hurried
         /// (<see cref="CameraChain.Planning.Hurry"/>).
         /// </summary>
@@ -848,7 +805,7 @@ public sealed class CameraDriver
         if (rest.Count > 0 && (found is null || found.Takes.Count == 0))
         {
             // A plan that found no path (a hurried one, its groups cut short) is never put in place. Behind kept takes the moments after
-            // them are planned again from the mover, keeping none; from the mover, the plan there was is kept, and a repair's cut that
+            // them are planned again from the mover, keeping none; from the mover, the plan there was is kept, and the net's cut that
             // follows lands on a candidate verified to see the strike; with none, the slow orbit (rule 4).
             Note(string.Create(CultureInfo.InvariantCulture, $"{now}: {p.Why}, begun at {p.Began}, found no path{(p.Kept > 0 ? $" behind {p.Kept} kept takes" : "")}{(p.Planning?.Capped == true ? " (hurried)" : "")}: {(p.Kept > 0 ? "planned again from the mover" : Plan is null ? "the slow orbit" : "the plan kept")}"));
             if (p.Kept > 0 && _composer is { } composer)

@@ -605,7 +605,6 @@ public sealed class CameraLog
             }
         }
         w.WriteNumber("plans", d.Plans);
-        w.WriteNumber("repairs", d.Repairs);
         w.WriteNumber("cuts", d.Cuts);
         w.WriteStartArray("events");
         foreach (var e in d.TakeEvents())

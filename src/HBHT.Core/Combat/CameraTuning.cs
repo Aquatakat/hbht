@@ -1350,13 +1350,8 @@ public sealed record CameraTuning
     /// </summary>
     public int PlannerMemoryWatched { get; init; } = 1;
 
-    /// <summary>
-    /// How many times a found path that leaves a strike unseen from the pose the chain has as it falls (a blend, or a take reached late)
-    /// is priced out and found again (<see cref="CameraChain.Planning.Finish"/>).
-    /// </summary>
-    public int PlannerPathRepairs { get; init; } = 8;
-
-    /// <summary>The most candidates a repair's cut judges with sight, cheapest first, for one that sees its strike.</summary>
+    /// <summary>The most candidates the net's cut tries, the take holding the strike first, then the last plan's cheapest first, for one
+    /// that sees its strike (<see cref="CameraDriver"/>'s Check).</summary>
     public int PlannerCutTries { get; init; } = 200;
 
     /// <summary>
@@ -1392,11 +1387,6 @@ public sealed record CameraTuning
     /// <summary>The driver's orbit where the timeline holds nothing to show, degrees a second, so the camera is never at rest (rule 4).</summary>
     public float PlannerIdleTurn { get; init; } = 3;
 
-    /// <summary>
-    /// How far ahead, drawn ticks, the driver predicts its mover along the chain to the next strike to see whether the target is seen as
-    /// it strikes (section 10's step 5), and repairs if not.
-    /// </summary>
-    public int PlannerLook { get; init; } = 180;
 
     /// <summary>
     /// A take held past its move's end runs on while its pose this many drawn ticks ahead passes the scorer's cheap judgement, judged as

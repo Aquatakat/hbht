@@ -271,57 +271,13 @@ public static partial class CameraChain
         {
             if (_moments.Count == 0)
                 return;
-            // A strike unseen on the way from the start bans only that first take's start, which needs no path found again, so those
-            // don't use up PlannerPathRepairs: every first take may be tried (tape 181521's 3386, Abrecan on Goblin Scout 4, hidden on
-            // every one of the nine first takes eight rounds allowed, all glides from a start that hid it).
-            var starts = _groups.Where(g => g.First == 0).Sum(g => g.Candidates.Count);
-            List<(Group G, Candidate C)>? seen = null;
-            for (var (round, passes) = (0, 1); ; passes++)
-            {
-                var (path, priced) = Choose(_from);
-                // Every way priced out: the last path found stands, its strike unseen, for the driver's repair to take (bandits split's
-                // 5417, which tried every first take and none saw the Human Bandit struck at 5430).
-                var spent = path.Count == 0 && seen is not null;
-                if (spent)
-                    path = seen!;
-                seen = path;
-                var plan = Assemble(path, _now, Present, _from, _field.Arena, _groups.Sum(g => g.Made), _groups.Sum(g => g.Candidates.Count),
-                    _field.Arena.SightTests - _tests, _evaluated, passes);
-                var (hidden, judged) = spent || round >= _t.PlannerPathRepairs || passes > _t.PlannerPathRepairs + starts || path.Count == 0 ? (null, 0) : Hidden(plan, _shown);
-                Work += Math.Max(1, priced + judged * SightWork / 2);
-                if (hidden is not { } tick)
-                {
-                    Result = plan;
-                    if (PlansFile is not null)
-                        TracePlan(plan);
-                    return;
-                }
-                PathRepairs++;
-                var i = -1;
-                for (var x = 0; x < plan.Transitions.Count; x++)
-                {
-                    if (plan.Transitions[x].Leave <= tick)
-                        i = x;
-                }
-                // Only the groups the change reaches are found again: a group's way on hangs only on the groups after it.
-                (Group G, Candidate C)? again = null;
-                if (i < 0)
-                    _bannedFromStart.Add(path[0].C);
-                else if (!plan.Transitions[i].Cut && tick < plan.Transitions[i].Arrive)
-                {
-                    if (i == 0)
-                        _bannedFromStart.Add(path[0].C);
-                    else
-                        (_, again) = (_banned.Add((path[i - 1].C, path[i].C)), path[i - 1]);
-                }
-                else
-                    (path[i].C.Dead, again) = (true, path[i]);
-                if (again is { } seed)
-                {
-                    round++;
-                    Repath(seed.G, seed.C);
-                }
-            }
+            // A strike the path leaves unseen (a take reached late, a glide past a body) is the driver's net's to cut for (section 10).
+            var (path, priced) = Choose(_from);
+            Result = Assemble(path, _now, Present, _from, _field.Arena, _groups.Sum(g => g.Made), _groups.Sum(g => g.Candidates.Count),
+                _field.Arena.SightTests - _tests, _evaluated, 1);
+            Work += Math.Max(1, priced);
+            if (PlansFile is not null)
+                TracePlan(Result);
         }
 
         private ChainStart? _from;
@@ -330,13 +286,9 @@ public static partial class CameraChain
         /// Only the first take's choice and the path into it read it; every candidate was made and judged from the pose begun with.</summary>
         private Shot? Present => _from?.Pose ?? _present;
         private readonly Dictionary<(Candidate, int, TakeMove?, ChainWay?, Shot?), float> _starts = [];
-        private Func<CameraChainPlan, int, Shot?>? _shown;
 
         private List<List<Group>>? _byStart;
         private readonly Dictionary<Group, int[]> _order = [];
-
-        private readonly HashSet<(Candidate, Candidate)> _banned = new(ReferenceEqualityComparer2.Instance);
-        private readonly HashSet<Candidate> _bannedFromStart = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>The path backward, from the groups beginning at moment <paramref name="from"/> to the first.</summary>
         private void Path(int from)
@@ -354,36 +306,6 @@ public static partial class CameraChain
                     for (var k = 0; k < cs.Count; k++)
                         Work += WayOn(g, k);
                     Sort(g);
-                }
-            }
-        }
-
-        /// <summary>
-        /// The path found again after <paramref name="seed"/>'s way on was priced out (a transition banned, or it dead): a suffix only rises
-        /// as ways are taken away, so only the seed and the candidates whose way on ran through one that rose can change. Exactly what
-        /// <see cref="Path"/> from the seed's group finds, at a fraction of its work.
-        /// </summary>
-        private void Repath(Group seedGroup, Candidate seed)
-        {
-            var byStart = _byStart!;
-            var risen = new HashSet<Candidate>(ReferenceEqualityComparer.Instance) { seed };
-            for (var j = seedGroup.First; j >= 0; j--)
-            {
-                foreach (var g in byStart[j])
-                {
-                    var (cs, sg, ng) = (g.Candidates, _suffix[g], _next[g]);
-                    var any = false;
-                    for (var k = 0; k < cs.Count; k++)
-                    {
-                        if (!ReferenceEquals(cs[k], seed) && !(ng[k].G is { } q && ng[k].K >= 0 && risen.Contains(q.Candidates[ng[k].K])))
-                            continue;
-                        var was = sg[k];
-                        Work += Math.Max(1, WayOn(g, k));
-                        if (sg[k] != was || ReferenceEquals(cs[k], seed))
-                            (_, any) = (risen.Add(cs[k]), true);
-                    }
-                    if (any)
-                        Sort(g);
                 }
             }
         }
@@ -438,24 +360,8 @@ public static partial class CameraChain
             return Math.Max(1, looked + (_evaluated - priced) + (long)(_field.Arena.SightTests - sight) * SightWork);
         }
 
-        /// <summary>
-        /// The cheapest candidate it made, in cost order, whose pose as it runs at <paramref name="tick"/> sees <paramref name="subject"/>,
-        /// judged with sight one by one up to <paramref name="most"/> (a repair's cut lands only on a pose verified to see its strike).
-        /// </summary>
-        public (CameraTake? Take, int Tried) Seeing(ShotSubject subject, int tick, int most, CameraField? on = null)
-        {
-            // A plan judged on places frozen as it was begun: the driver's cut asks the field as it is now.
-            var field = on ?? _field;
-            var tried = 0;
-            foreach (var c in _groups.SelectMany(g => g.All).Where(c => !c.Dead).OrderBy(c => c.Cost))
-            {
-                if (tried++ >= most)
-                    break;
-                if (field.Arena.Sees(c.Take.Running(tick), subject, field.BodiesAt(tick)) is null)
-                    return (c.Take, tried);
-            }
-            return (null, tried);
-        }
+        /// <summary>Every candidate it made and didn't price out, cheapest first: where the driver's net looks for a pose to cut to.</summary>
+        public IEnumerable<CameraTake> ByCost() => _groups.SelectMany(g => g.All).Where(c => !c.Dead).OrderBy(c => c.Cost).Select(c => c.Take);
 
         /// <summary>No more candidates judged: the path is found among those it has (a plan not done when it's due).</summary>
         public void Hurry() => Capped = true;
@@ -494,8 +400,6 @@ public static partial class CameraChain
 
         private float Price(Candidate a, Candidate b)
         {
-            if (_banned.Contains((a, b)))
-                return float.PositiveInfinity;
             if (!_priced.TryGetValue((a, b), out var cost))
             {
                 _evaluated++;
@@ -506,16 +410,16 @@ public static partial class CameraChain
 
         /// <summary>
         /// The chain: the search run here if it hasn't been, then the start's transitions priced from <paramref name="from"/> (the tick the
-        /// plan is really left on, and the move it runs on meanwhile) and, given <paramref name="shown"/>, every strike judged from where the
-        /// mover following it will be; the cheapest first take with its way on chosen. Null where there are no moments.
+        /// plan is really left on, and the move it runs on meanwhile); the cheapest first take with its way on chosen. Null where there are
+        /// no moments.
         /// </summary>
-        public CameraChainPlan? Finish(ChainStart? from, Func<CameraChainPlan, int, Shot?>? shown = null)
+        public CameraChainPlan? Finish(ChainStart? from)
         {
             if (_cancelled)
                 throw new InvalidOperationException("a cancelled plan is never finished");
             if (Done)
                 return Result;
-            (_from, _shown) = (from, shown);
+            _from = from;
             WithMemo(() =>
             {
                 if (!_searched)
@@ -524,23 +428,6 @@ public static partial class CameraChain
             });
             Done = true;
             return Result;
-        }
-
-        /// <summary>The times a found path left a strike unseen and was found again.</summary>
-        public int PathRepairs { get; private set; }
-
-        private (int? Tick, int Judged) Hidden(CameraChainPlan plan, Func<CameraChainPlan, int, Shot?>? shown)
-        {
-            var judged = 0;
-            foreach (var s in _moments.SelectMany(m => m.Strikes).OrderBy(s => s.Tick))
-            {
-                if ((s.TargetAt ?? _field.Place(s.Target, s.Tick)) is not { } at || (shown is null ? plan.At(s.Tick) : shown(plan, s.Tick)) is not { } pose)
-                    continue;
-                judged++;
-                if (_field.Arena.Sees(pose, new ShotSubject(at, s.Target.Body.ScaledRadius), _field.BodiesAt(s.Tick)) is not null)
-                    return (s.Tick, judged);
-            }
-            return (null, judged);
         }
 
         /// <summary>For measuring (env <c>HBHT_TRACE_PLANS</c>): every plan finished, appended to the file it names: what it was asked
@@ -594,7 +481,7 @@ public static partial class CameraChain
             var key = string.Create(ic, $"now {_now} n {_moments.Count} m {string.Join(";", _moments.Select(m => $"{m.Start}-{m.End}:{string.Join(".", m.Strikes.Select(s => s.Tick))}"))} present {(_present is { } p ? P(p) : "-")} from {_from?.Tick}/{_from?.Move}");
             var kept = _groups.Sum(g => g.Candidates.Count);
             var judgedLooked = _groups.SelectMany(g => g.Candidates).Count(c => c.Judged && !c.Dead && _looked.Contains(c));
-            var work = string.Create(ic, $"work {Work} capped {Capped} widened {Widened} made {_groups.Sum(g => g.Made)} all {_groups.Sum(g => g.All.Count)} kept {kept} judged {_judged} died {_died} testsDead {_testsDead} testsLive {_testsLive} looked {judgedLooked} priced {_evaluated} repairs {PathRepairs} pairs {_pairs} memo {_memo.Count} checked {Checked} inexact {Inexact}");
+            var work = string.Create(ic, $"work {Work} capped {Capped} widened {Widened} made {_groups.Sum(g => g.Made)} all {_groups.Sum(g => g.All.Count)} kept {kept} judged {_judged} died {_died} testsDead {_testsDead} testsLive {_testsLive} looked {judgedLooked} priced {_evaluated} pairs {_pairs} memo {_memo.Count} checked {Checked} inexact {Inexact}");
             var chain = string.Join(" | ", plan.Takes.Select((x, i) => string.Create(ic,
                 $"{x.First}-{x.Last} {x.Take.Move} {P(x.Take.From)} {x.Take.Start}-{x.Take.End} [{string.Join(" ", x.Judgement.Terms.Select(t => $"{t.Name}={t.Cost:F4}"))}] tr [{string.Join(" ", plan.Transitions[i].Terms.Select(t => $"{t.Name}={t.Cost:F4}"))}] at {plan.Transitions[i].Leave}+{plan.Transitions[i].Need}/{plan.Transitions[i].Early}->{plan.Transitions[i].Arrive} land {plan.Transitions[i].Land}")));
             lock (PlansFile!)
@@ -614,7 +501,7 @@ public static partial class CameraChain
             {
                 for (var k = 0; k < _suffix[g].Length; k++)
                 {
-                    if (float.IsPositiveInfinity(_suffix[g][k]) || _bannedFromStart.Contains(g.Candidates[k]))
+                    if (float.IsPositiveInfinity(_suffix[g][k]))
                         continue;
                     var v = StartCost(g, g.Candidates[k], _now, Present, bare, _field.Arena, _scratch) + _suffix[g][k];
                     if (v < alt)
@@ -641,7 +528,7 @@ public static partial class CameraChain
                 var sg = _suffix[g];
                 for (var k = 0; k < sg.Length; k++)
                 {
-                    if (float.IsPositiveInfinity(sg[k]) || _bannedFromStart.Contains(g.Candidates[k]))
+                    if (float.IsPositiveInfinity(sg[k]))
                         continue;
                     if (PlansFile is not null)
                         _looked.Add(g.Candidates[k]);
