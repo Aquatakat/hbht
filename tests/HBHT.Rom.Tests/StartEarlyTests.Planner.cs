@@ -883,7 +883,7 @@ public sealed partial class StartEarlyTests
         {
             var m = PlannerFight(name);
             most = Math.Max(most, m.Landings.Select(l => l.Moments).DefaultIfEmpty().Max());
-                        var others = m.Notes.Where(n => n.StartsWith("event ", StringComparison.Ordinal) && n.Contains(", begun at ", StringComparison.Ordinal)
+            var others = m.Notes.Where(n => n.StartsWith("event ", StringComparison.Ordinal) && n.Contains(", begun at ", StringComparison.Ordinal)
                 && !n.Contains(": planned, the timeline", StringComparison.Ordinal) && !n.Contains(": replanned, ", StringComparison.Ordinal)
                 && !n.Contains(": repair, ", StringComparison.Ordinal) && !n.Contains("hurried", StringComparison.Ordinal)).ToList();
             Assert.True(others.Count == 0, $"{name}: plans begun for other reasons: {string.Join("; ", others)}");

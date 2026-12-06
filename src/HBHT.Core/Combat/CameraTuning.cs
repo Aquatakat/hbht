@@ -1332,7 +1332,6 @@ public sealed record CameraTuning
     /// </summary>
     public int PlannerRefuseFirst { get; init; } = 1;
 
-
     /// <summary>
     /// The view the player's turn left (rule 10): a plan's first take whose aim stays within <see cref="PlannerLeftoverWithin"/> units of
     /// the pose the sequence began from and which begins within <see cref="PlannerLeftoverYaw"/> degrees of its yaw is still that view,
