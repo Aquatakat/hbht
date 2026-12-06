@@ -665,7 +665,8 @@ public sealed partial class StartEarlyTests
             // from their first plan on.
             // Slice 19's near-first search (Dec 4): bandits' 11170 is gone, its replan choosing another
             // take; bandits split gains 7710, a 70° run ending as the camera leaves for a pull-out turned 0.2° the other way at 7692.
-            ["wolves"] = (0, 5), ["bandits"] = (1, 1), ["rats"] = (0, 0), ["wolves split"] = (0, 2), ["bandits split"] = (0, 2),
+            // Slice 22 (Dec 6): wolves' 3751 and bandits split's 7710 are gone, with the moves the turn's opening would cut off no longer begun (plans and strikes unchanged).
+            ["wolves"] = (0, 4), ["bandits"] = (1, 1), ["rats"] = (0, 0), ["wolves split"] = (0, 2), ["bandits split"] = (0, 1),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();
@@ -913,6 +914,47 @@ public sealed partial class StartEarlyTests
             Assert.True(arena!.Framed(c.Now, new ShotSubject(c.Was.Aim)), $"cut at {c.Tick} loses the aim it left ({c.Note})");
             Assert.True(seen.GetValueOrDefault(c.Strike) == "seen", $"the strike at {c.Strike} after the cut at {c.Tick}: {seen.GetValueOrDefault(c.Strike) ?? "not drawn"}");
         }
+    }
+
+    /// <summary>
+    /// No move the turn's opening would cut off (section 10, slice 22): over the scripted fights, with the timeline complete, every move
+    /// into a take the camera sets off on arrives by the soonest the turn may open (<see cref="BattleTimeline.TurnOpensBy"/>), and moves
+    /// that can arrive by then are still begun; a move that can't isn't, and the camera goes on moving instead.
+    /// </summary>
+    [Fact]
+    public void AMoveTheTurnsOpeningWouldCutOffIsNotBegun()
+    {
+        var (begun, late, stopped) = (0, new List<string>(), 0);
+        foreach (var name in PlannerFightNames)
+        {
+            var (play, player) = ChurnPlay(name);
+            CameraDriver? driver = null;
+            play(player ?? Dwelling, r =>
+            {
+                r.Battle.CombatCamera.Tuning = (r.Battle.CombatCamera.Tuning with { Planner = 1 }).Parse("PlannerThread=2");
+                var director = r.Drawing.Director;
+                driver = director.Driver;
+                r.Watch!.Trace = (f, composer, d, cut) =>
+                {
+                    if (director.Driver.Plan is not { } plan || !director.Driver.Active)
+                        return;
+                    var tl = composer.Timeline();
+                    for (var i = 0; i < plan.Transitions.Count; i++)
+                    {
+                        if (plan.Transitions[i] is not { Cut: false, Need: > 0 } x || x.Leave != d || plan.Takes[i].Last < plan.Takes[i].First || !tl.Complete || tl.TurnOpensBy is not { } opens)
+                            continue;
+                        begun++;
+                        if (x.Arrive > opens)
+                            late.Add($"{name} {d}: a move into take {i + 1} needing {x.Need} ticks begun, arriving {x.Arrive}, the turn opening by {opens}");
+                    }
+                };
+            });
+            stopped += driver!.Log!.NotBegun.Count;
+            Assert.All(driver.Log.NotBegun, n => Assert.True(n.Need > n.Had, $"{name} {n.Tick}: a move needing {n.Need} ticks with {n.Had} left not begun"));
+        }
+        Assert.True(late.Count == 0, string.Join("; ", late));
+        Assert.True(begun > 0, "no move begun with the timeline complete");
+        Assert.True(stopped > 0, "no move the turn's opening would cut off in the scripted fights");
     }
 
     /// <summary>

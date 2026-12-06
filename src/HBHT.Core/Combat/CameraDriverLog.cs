@@ -29,6 +29,10 @@ public sealed class CameraDriverLog
     /// <summary>Each sequence's first plan: drawn ticks from the sequence's beginning to its landing.</summary>
     public List<int> FirstLate { get; } = [];
 
+    /// <summary>Every move not begun because the turn's opening would cut it off: the drawn tick, the ticks it needed, and the ticks
+    /// till the turn may open (<see cref="BattleTimeline.TurnOpensBy"/>).</summary>
+    public List<(int Tick, int Need, int Had)> NotBegun { get; } = [];
+
     /// <summary>Every opening shot chosen: the drawn tick, whose, the choice (null: none sees them), and whether the pose shown was kept.</summary>
     public List<(int Tick, Combatant Who, CameraOpeningChoice? Choice, bool Kept)> Openings { get; } = [];
 

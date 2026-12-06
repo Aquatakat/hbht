@@ -64,6 +64,44 @@ public sealed partial class CameraDriver
         Make(tl, composer, motion, field, t, keep: true, new PlanReason(PlanCause.AfterTheNetsCut, tl.Complete));
     }
 
+    /// <summary>Transitions not begun because the turn's opening would cut them off (<see cref="NotBegun"/>).</summary>
+    public int NotBegun { get; private set; }
+
+    /// <summary>
+    /// Setting off (section 10), a move the turn's opening would cut off isn't begun (rule 17's cut ends whatever the camera is doing,
+    /// and a move begun with too little time reads as a twitch). With the timeline complete, the turn opens no sooner than
+    /// <see cref="BattleTimeline.TurnOpensBy"/>, and once every result's hold is past it may open on any tick; a transition leaving
+    /// now that arrives after that, into a take with no strike still to come, is dropped with every take after it, so the take the
+    /// camera is in runs on (<see cref="RunOn"/>); from the start pose, the slow orbit (rule 4). A take with a strike to come is always
+    /// travelled to (rule 3).
+    /// </summary>
+    private void TooLate(BattleTimeline tl, CappedMotion motion, CameraTuning t, int now)
+    {
+        if (Plan is not { } plan || !tl.Complete || tl.TurnOpensBy is not { } opens)
+            return;
+        var i = -1;
+        for (var n = 0; n < plan.Transitions.Count; n++)
+        {
+            // The slow orbit's own setting off (a take for no moment) is no move to anything.
+            if (plan.Transitions[n] is { Cut: false, Need: > 0 } x && x.Leave == now && x.Arrive > opens && plan.Takes[n].Last >= plan.Takes[n].First)
+                i = n;
+        }
+        if (i < 0 || i < TakeBeats.Count && tl.Actions.SelectMany(a => a.Results).Any(r => r.Strike >= now && TakeBeats[i].Contains(r.Beat)))
+            return;
+        var tr = plan.Transitions[i];
+        NotBegun++;
+        Log?.NotBegun.Add((now, tr.Need, opens - now));
+        Log?.Note(string.Create(CultureInfo.InvariantCulture, $"{now}: the move into take {i + 1} not begun: it needs {tr.Need} ticks and the turn may open in {opens - now} (rule 17); {(i > 0 ? $"take {i} runs on" : "the slow orbit")}"));
+        if (i > 0)
+            Place(plan with { Takes = [.. plan.Takes.Take(i)], Transitions = [.. plan.Transitions.Take(i)] }, [.. _placed!.Beats.Take(i)], [.. _placed.Subjects.Take(i)]);
+        else
+        {
+            var (pose, tick) = StartOf(motion, now, t);
+            Place(Idle(motion, pose, now + tick, t), [[]], [[]]);
+            _change = BridgeKind.FromTheMover;
+        }
+    }
+
     /// <summary>
     /// Whether the pose drawn as <paramref name="r"/> strikes (<see cref="DrawnAt"/>: the plan's, or a bridge onto it) leaves its target
     /// unseen. Kept while the plan, the cuts and the bridge are the same: one sight test a strike a plan, not one a tick.

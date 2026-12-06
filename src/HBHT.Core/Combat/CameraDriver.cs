@@ -259,6 +259,7 @@ public sealed partial class CameraDriver
 
         // Check the next strike: where the camera will be as it strikes, along the path drawn, sees the target, or the net cuts for it.
         Check(tl, composer, motion, field, t, now, ref cut);
+        TooLate(tl, motion, t, now);
 
         RunOn(tl, field, t, now);
         var plan = Plan!;
