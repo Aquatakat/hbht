@@ -233,8 +233,47 @@ public sealed class CameraLog
         }
         w.WriteEndArray();
         w.WriteEndObject();
+        // In a battle, what the lens takes as solid (docs/battle-camera-design.md, section 8): the nearest drawn solid surface within
+        // DrawnReach, whether the eye is under what's drawn, and whether collision stands between the aim and the eye (the eye beyond it,
+        // out of the arena's tub).
+        if (session.Battle?.Lens is { } lens)
+        {
+            long tested = 0;
+            w.WriteStartObject("drawn");
+            w.WriteNumber("nearest", Round(lens.Nearest(eye, DrawnReach, ref tested)));
+            if (lens.Under(eye, ref tested))
+                w.WriteBoolean("under", true);
+            if (SpherePhysics.Blocked(world, aim, eye, 0.05f, skipSeeThrough: false))
+                w.WriteBoolean("beyondCollision", true);
+            if (Combat.CameraScene.FieldOf(session.Battle) is var (min, max) && (eye.X < min.X || eye.Z < min.Y || eye.X > max.X || eye.Z > max.Y))
+                w.WriteBoolean("offField", true);
+            // The share of the picture (a 45° lens at 4:3, rays on a 9 × 7 grid) that drawn solid surfaces nearer than PictureReach take.
+            var look = Vector3.Normalize(aim - eye);
+            var side = Vector3.Cross(look, Vector3.UnitY);
+            side = side.LengthSquared() < 1e-8f ? Vector3.UnitX : Vector3.Normalize(side);
+            var upward = Vector3.Cross(side, look);
+            var (tan, hits) = (MathF.Tan(22.5f * MathF.PI / 180), 0);
+            for (var i = 0; i < 9; i++)
+            {
+                for (var j = 0; j < 7; j++)
+                {
+                    var ray = Vector3.Normalize(look + side * ((i - 4) / 4f * tan * 4 / 3) + upward * ((j - 3) / 3f * tan));
+                    if (lens.Blocked(eye, eye + ray * PictureReach, ref tested))
+                        hits++;
+                }
+            }
+            if (hits > 0)
+                w.WriteNumber("nearShare", Round(hits / 63f));
+            w.WriteEndObject();
+        }
         w.WriteEndObject();
     }
+
+    /// <summary>How far the battle log looks for a drawn surface near the eye.</summary>
+    private const float DrawnReach = 2;
+
+    /// <summary>How near the lens a drawn surface takes a share of the picture the battle log counts (<c>nearShare</c>).</summary>
+    private const float PictureReach = 3;
 
     /// <summary>The look's right and forward, level and a unit long.</summary>
     private static (Vector3 Right, Vector3 Forward) Flat(Vector3 look)

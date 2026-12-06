@@ -448,7 +448,7 @@ public sealed partial class CameraDriver
     private CameraField FrozenField(CameraTuning t)
     {
         var bodies = _battle!.Combatants.ToArray();
-        return new CameraField(new CameraArena(_battle.World, _bounds, t), _composer!.Frozen(bodies), bodies, _composer.FrozenFacing(bodies));
+        return new CameraField(new CameraArena(_battle.Lens, _bounds, t), _composer!.Frozen(bodies), bodies, _composer.FrozenFacing(bodies));
     }
 
     private void Cancel(CameraChain.Planning searching)
@@ -514,17 +514,41 @@ public sealed partial class CameraDriver
     public int NoPath { get; private set; }
 
     /// <summary>
-    /// Nothing to show (no moment in the timeline): a slow orbit from where the mover comes to rest, the way it was turning, at
-    /// <see cref="CameraTuning.PlannerIdleTurn"/>, so it's never at rest (rule 4). It may be left at once.
+    /// Nothing to show (no moment in the timeline): a slow orbit from where the mover comes to rest at
+    /// <see cref="CameraTuning.PlannerIdleTurn"/>, so it's never at rest (rule 4), the way it was turning unless the other way keeps the
+    /// eye clear of what's drawn longer (rule 21), and only as long as it stays clear, at least a second: past that it runs on as any take
+    /// does, turned back where it would meet what's drawn (<see cref="RunOn"/>). It may be left at once.
     /// </summary>
-    private static CameraChainPlan Idle(CappedMotion motion, Shot pose, int start, CameraTuning t)
+    private CameraChainPlan Idle(CappedMotion motion, Shot pose, int start, CameraTuning t)
     {
         var way = motion.Speeds.Yaw < 0 ? -1 : 1;
         const int span = 600;
-        var turn = way * t.PlannerIdleTurn * Deg * span / 60;
-        var take = new CameraTake(way > 0 ? TakeMove.OrbitLeft : TakeMove.OrbitRight, pose, pose with { Yaw = pose.Yaw + turn }, start, start + span, turn);
+        CameraTake Orbit(int w, int ticks)
+        {
+            var turn = w * t.PlannerIdleTurn * Deg * ticks / 60;
+            return new CameraTake(w > 0 ? TakeMove.OrbitLeft : TakeMove.OrbitRight, pose, pose with { Yaw = pose.Yaw + turn }, start, start + ticks, turn);
+        }
+        var ticks = span;
+        if (_field?.Arena is { } arena)
+        {
+            int Clear(int w)
+            {
+                var take = Orbit(w, span);
+                for (var k = start; k < start + span; k += CameraTakes.SweepTicks)
+                {
+                    if (CameraTakes.Sweep(take, arena, k, k + CameraTakes.SweepTicks) is not null)
+                        return k - start;
+                }
+                return span;
+            }
+            var (mine, other) = (Clear(way), 0);
+            if (mine < span && (other = Clear(-way)) > mine)
+                (way, mine) = (-way, other);
+            ticks = Math.Max(60, mine);
+        }
+        var orbit = Orbit(way, ticks);
         // Set off from rest into the orbit over a half second, within the watch's limits, rather than at its speed at once.
-        return new CameraChainPlan(start, pose, [new ChainTake(take, 0, -1, new CameraJudgement(null, []), start, start)],
+        return new CameraChainPlan(start, pose, [new ChainTake(orbit, 0, -1, new CameraJudgement(null, []), start, start)],
             [new CameraTransition(0, 0, 0, 30, 30, false, start, [])], [], 0, 0, 0, 0, 0) { Limits = PathLimits.Of(t) };
     }
 

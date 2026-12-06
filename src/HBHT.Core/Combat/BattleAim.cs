@@ -112,6 +112,9 @@ public static class CameraAim
                     if (!j.Allowed)
                         continue;
                     var own = Own(round, band, first ? MathF.Abs(Shot.Wrap(yaw - view.Yaw)) / Deg : null, t).ToList();
+                    // Rule 21 on the pan in from the view shown, as on the chain's paths (section 9): priced out, not refused.
+                    if (first && t.ChainScenery > 0 && arena.FaultBetween(view, pose, end: false) is not null)
+                        own.Add(new(CameraChain.ThroughScenery, t.ChainScenery));
                     var terms = j.Terms.Where(x => x.Name != CameraScorer.Angle).Concat(own).ToList();
                     cheap.Add((pose, own, terms.Sum(x => x.Cost), side * round));
                 }

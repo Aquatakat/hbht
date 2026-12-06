@@ -15,7 +15,8 @@ public sealed partial class CameraDriver
     /// <summary>
     /// A take that runs long (section 10): held past its move's end, the move runs on (<see cref="CameraTake.Running"/>) while the pose
     /// <see cref="CameraTuning.PlannerRunOnLook"/> on still passes the scorer's cheap judgement (the eye, the pitch, the take's subjects in
-    /// frame), judged as it ends and every <see cref="CameraTuning.PlannerRunOnLook"/> after; else it's turned into the opposite move from
+    /// frame) and the eye stays clear of what's drawn on the way there (rule 21, <see cref="CameraTakes.Sweep"/>), judged as it ends and
+    /// every <see cref="CameraTuning.PlannerRunOnLook"/> after; else it's turned into the opposite move from
     /// where it is, which the mover's caps ease into. It never stops.
     /// </summary>
     private void RunOn(BattleTimeline tl, CameraField field, CameraTuning t, int now)
@@ -38,7 +39,9 @@ public sealed partial class CameraDriver
             : [];
         var subjects = who.Select(c => field.Place(c, look) is { } at ? new CameraSubject(c, at, 1) : null).OfType<CameraSubject>().ToList();
         var judged = CameraScorer.Judge(take.Running(look), new CameraInstant(look, [], subjects, field.BodiesAt(look)), field.Arena, sight: false);
-        if (judged.Allowed)
+        // And the eye clear of what's drawn the whole way there (rule 21), not only where it ends.
+        var refusal = judged.Refusal ?? CameraTakes.Sweep(take, field.Arena, now, look);
+        if (refusal is null)
             return;
         // The opposite move from the pose now, over the take's own length: the turn and the distance's change undone, the aim and the
         // pitch held.
@@ -49,7 +52,7 @@ public sealed partial class CameraDriver
         Reshape(plan with { Takes = [.. plan.Takes.Take(i), held with { Take = back }, .. plan.Takes.Skip(i + 1)] });
         _change = BridgeKind.TurnedBack;
         TurnedBack++;
-        Log?.Note(string.Create(CultureInfo.InvariantCulture, $"{now}: take {i + 1} ran long, its pose {t.PlannerRunOnLook} ticks on refused ({judged.Refusal}): turned into {back.Move}"));
+        Log?.Note(string.Create(CultureInfo.InvariantCulture, $"{now}: take {i + 1} ran long, its pose {t.PlannerRunOnLook} ticks on refused ({refusal}): turned into {back.Move}"));
     }
 
     private static TakeMove Opposite(TakeMove m) => m switch

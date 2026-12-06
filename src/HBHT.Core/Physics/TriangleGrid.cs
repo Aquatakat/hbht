@@ -112,6 +112,9 @@ internal sealed class TriangleGrid<T> where T : struct, IGridTriangle
         _parts.Clear();
     }
 
+    /// <summary>Every part's triangles, part by part in the grid's order.</summary>
+    public IEnumerable<T> All() => Ordered.SelectMany(p => p.Value.Triangles);
+
     /// <summary>The triangles under <paramref name="key"/>, which the caller may change in place, or null.</summary>
     public T[]? Triangles(ChunkKey key) => _parts.TryGetValue(key, out var part) ? part.Triangles : null;
 

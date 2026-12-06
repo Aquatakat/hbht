@@ -29,6 +29,9 @@ public static class Worlds
     public static IEnumerable<DrawnTriangle> Drawn(this IEnumerable<CollisionTriangle> triangles, bool absorbs = false) =>
         triangles.Select(t => new DrawnTriangle(t.A, t.B, t.C, absorbs));
 
+    /// <summary>A collision world's triangles as the battle camera's lens takes them, drawn solid where they collide.</summary>
+    public static LensWorld Lens(this CollisionWorld world) => new(world.Corners().Select(c => new DrawnTriangle(c.A, c.B, c.C)));
+
     /// <summary>A level rectangle facing up.</summary>
     public static IEnumerable<CollisionTriangle> Floor(float y, float minX, float maxX, float minZ, float maxZ, int surface = Grass)
     {

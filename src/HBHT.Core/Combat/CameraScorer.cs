@@ -16,11 +16,11 @@ public enum CameraRefusal
     /// <summary>At a strike tick, another body hides the target (rule 3).</summary>
     TargetHiddenByBody,
 
-    /// <summary>The eye is beyond the battlefield.</summary>
-    EyeOffField,
-
-    /// <summary>The eye is under the ground.</summary>
+    /// <summary>The eye is under what's drawn: a ground seen from below, or water's surface (<see cref="LensWorld.Under"/>).</summary>
     EyeUnderGround,
+
+    /// <summary>The eye is nearer a drawn solid surface than <see cref="CameraTuning.TakeClearance"/> (rule 21).</summary>
+    EyeAgainstScenery,
 
     /// <summary>The eye is nearer its aim than <see cref="CameraTuning.TakeNearest"/>.</summary>
     EyeTooNear,
@@ -132,24 +132,37 @@ public readonly struct SightKey(Shot shot, ShotSubject s, IReadOnlyList<CameraBo
 
 /// <summary>
 /// The arena as the scorer asks it, and the one sight test (docs/battle-camera-design.md, section 8): a body is seen when its centre is
-/// within the lens's margins and most of it shows past the arena and the other bodies (<see cref="Showing"/>, rule 3). It counts the
-/// sight tests it makes (<see cref="SightTests"/>), which are the planner's work, and measures the share of the picture a body takes
-/// (<see cref="ShareOfPicture"/>, rule 18).
+/// within the lens's margins and most of it shows past the drawn arena and the other bodies (<see cref="Showing"/>, rule 3), and an eye
+/// is allowed where it's clear of what's drawn (<see cref="EyeFault"/>, rule 21). What's solid to it is the arena's drawn world
+/// (<see cref="LensWorld"/>), never its collision: bare collision, the tub of walls round the playable ground, neither hides a body nor
+/// holds the eye in. It counts the sight tests it makes (<see cref="SightTests"/>), which are the planner's work, and the drawn triangles
+/// tested (<see cref="LensTested"/>), and measures the share of the picture a body takes (<see cref="ShareOfPicture"/>, rule 18).
 /// </summary>
 public sealed class CameraArena
 {
-    private readonly CollisionWorld? _world;
-    private readonly SightLines _before, _beforeBodies;
-    private readonly ShotFinder _field;
+    private readonly LensWorld? _lens;
+    private readonly SightLines _beforeBodies;
+    private long _tested;
 
-    public CameraArena(CollisionWorld? world, (Vector2 Min, Vector2 Max)? field, CameraTuning tuning)
+    /// <summary>How far past the battlefield the drawn world is kept for the lens (<see cref="Battle.Lens"/>): farther than an eye stands
+    /// from its aim on the field.</summary>
+    public const float Reach = 40;
+
+    /// <param name="lens">What's solid to the lens; null where nothing is (no surface hides a body or stands near the eye).</param>
+    /// <param name="field">The battlefield across the ground, for the opening and the aim's own reckoning (<see cref="Field"/>).</param>
+    public CameraArena(LensWorld? lens, (Vector2 Min, Vector2 Max)? field, CameraTuning tuning)
     {
         Tuning = tuning;
-        _world = world;
-        _before = new SightLines(world) { Radius = tuning.SightRadius, BodyScale = tuning.BodyOcclusion };
+        _lens = lens;
+        Field = field;
         _beforeBodies = new SightLines(null) { Radius = tuning.SightRadius, BodyScale = tuning.BodyOcclusion };
-        _field = new ShotFinder(_before, tuning) { Field = field };
     }
+
+    /// <summary>The battlefield across the ground, its least and most corners, or null.</summary>
+    public (Vector2 Min, Vector2 Max)? Field { get; }
+
+    /// <summary>The drawn triangles tested, by sight and by the eye's faults: the lens's share of the planner's work.</summary>
+    public long LensTested => _tested;
 
     public CameraTuning Tuning { get; }
 
@@ -171,9 +184,72 @@ public sealed class CameraArena
     /// <summary>The sight tests made: each a subject's sight lines against the arena and the bodies.</summary>
     public int SightTests { get; set; }
 
-    /// <summary>Whether the eye is beyond the battlefield, or under the ground; null where it's neither.</summary>
-    public CameraRefusal? EyeFault(Vector3 eye) =>
-        _field.Outside(eye) ? CameraRefusal.EyeOffField : _field.UnderGround(eye) ? CameraRefusal.EyeUnderGround : null;
+    /// <summary>
+    /// Whether the eye is under what's drawn, or within <see cref="CameraTuning.TakeClearance"/> of a drawn solid surface (rule 21); null
+    /// where it's neither. Nothing else holds it: it may stand beyond the battlefield and its tub of bare collision.
+    /// </summary>
+    public CameraRefusal? EyeFault(Vector3 eye)
+    {
+        if (_lens is null)
+            return null;
+        if (_lens.Under(eye, ref _tested))
+            return CameraRefusal.EyeUnderGround;
+        var clear = Tuning.TakeClearance;
+        return clear > 0 && _lens.LeastClearance(eye, ref _tested) < clear && _lens.Nearest(eye, clear, ref _tested) < clear
+            ? CameraRefusal.EyeAgainstScenery : null;
+    }
+
+    /// <summary>
+    /// The first fault of the eye on the way from <paramref name="a"/> to <paramref name="b"/>, each axis going evenly (the aim and the
+    /// pitch straight, the yaw the short way round, the distance by its log): <paramref name="b"/> judged in full (<see cref="EyeFault"/>),
+    /// and the way there for the clearance alone, since the eye can't pass under a surface without coming within it. The way is halved
+    /// until a stretch's middle stands clear of everything by more than the stretch's reach (its eyes' distance apart, with room for the
+    /// yaw's arc), or it's shorter than <see cref="SweepStep"/>; <paramref name="a"/> itself isn't judged. Null where it's clear.
+    /// </summary>
+    /// <param name="end">Whether <paramref name="b"/> is judged too: not where it's a take's pose its own judgement swept already.</param>
+    public CameraRefusal? FaultBetween(Shot a, Shot b, bool end = true)
+    {
+        if (_lens is null)
+            return null;
+        if (end && EyeFault(b.Eye) is { } atEnd)
+            return atEnd;
+        var clear = Tuning.TakeClearance;
+        if (clear <= 0)
+            return null;
+        var turn = Shot.Wrap(b.Yaw - a.Yaw);
+        var zoom = MathF.Log(MathF.Max(b.Distance, 1e-3f) / MathF.Max(a.Distance, 1e-3f));
+        Vector3 EyeAt(float f) => new Shot(Vector3.Lerp(a.Aim, b.Aim, f), a.Yaw + turn * f, a.Pitch + (b.Pitch - a.Pitch) * f, a.Distance * MathF.Exp(zoom * f)).Eye;
+        return Span(0, 1, a.Eye, b.Eye, 0) ? CameraRefusal.EyeAgainstScenery : null;
+
+        bool Span(float f0, float f1, Vector3 e0, Vector3 e1, int depth)
+        {
+            var length = Vector3.Distance(e0, e1);
+            var fm = (f0 + f1) / 2;
+            var em = EyeAt(fm);
+            var reach = clear + length * 0.6f + Vector3.Distance(em, (e0 + e1) / 2);
+            // A stretch too long for the lattice to clear at once is halved first; the lattice's bound, where it clears the stretch,
+            // spares listing what's near.
+            if (reach > LensWorld.LatticeCap - 1 && length > SweepStep && depth < 12)
+                return Span(f0, fm, e0, em, depth + 1) || Span(fm, f1, em, e1, depth + 1);
+            if (_lens.LeastClearance(em, ref _tested) >= reach)
+                return false;
+            var d = _lens.Nearest(em, reach, ref _tested);
+            if (d >= reach)
+                return false;
+            if (d < clear)
+                return true;
+            if (length <= SweepStep || depth >= 12)
+                return false;
+            return Span(f0, fm, e0, em, depth + 1) || Span(fm, f1, em, e1, depth + 1);
+        }
+    }
+
+    /// <summary>How near the eye's places along a move are judged at the finest, units: half <see cref="CameraTuning.TakeClearance"/>,
+    /// so nothing as thick as the clearance slips between.</summary>
+    public float SweepStep => MathF.Max(0.1f, Tuning.TakeClearance * 0.5f);
+
+    /// <summary>The distance from the eye to the nearest drawn solid surface, at most <paramref name="within"/>.</summary>
+    public float Clearance(Vector3 eye, float within) => _lens is null ? within : _lens.Nearest(eye, within, ref _tested);
 
     /// <summary>Whether <paramref name="s"/>'s centre is within the lens's margins.</summary>
     public bool Framed(Shot shot, ShotSubject s) => ShotJudge.Fault(shot, s, new SightQuestion { Lens = Lens }) is null;
@@ -192,18 +268,21 @@ public sealed class CameraArena
         return g.Shows >= Tuning.SightShowsLeast ? null : g.Hider ?? CameraRefusal.TargetHiddenByTerrain;
     }
 
-    /// <summary>The test before Nov 29's rule 3 (<see cref="CameraTuning.SightGraded"/> 0): <see cref="ShotJudge"/> over <see cref="SightLines"/>.</summary>
+    /// <summary>
+    /// The test before Nov 29's rule 3 (<see cref="CameraTuning.SightGraded"/> 0): <see cref="ShotJudge"/> over the bodies'
+    /// <see cref="SightLines"/>, and the drawn arena hiding a body where it crosses both its middle and its top line.
+    /// </summary>
     private CameraRefusal? Before(Shot shot, ShotSubject s, IReadOnlyList<CameraBody> bodies)
     {
         SightTests++;
-        _before.Bodies.Clear();
-        for (var i = 0; i < bodies.Count; i++)
-            _before.Bodies.Add(bodies[i].Sphere);
-        if (ShotJudge.Fault(shot, s, new SightQuestion { Lens = Lens, Sight = _before }) is null)
-            return null;
         _beforeBodies.Bodies.Clear();
-        _beforeBodies.Bodies.AddRange(_before.Bodies);
-        return _beforeBodies.Hidden(shot.Eye, s) ? CameraRefusal.TargetHiddenByBody : CameraRefusal.TargetHiddenByTerrain;
+        for (var i = 0; i < bodies.Count; i++)
+            _beforeBodies.Bodies.Add(bodies[i].Sphere);
+        var eye = shot.Eye;
+        var drawn = _lens is not null && _lens.Blocked(eye, s.At, ref _tested) && _lens.Blocked(eye, s.At + new Vector3(0, s.Radius, 0), ref _tested);
+        if (!drawn && ShotJudge.Fault(shot, s, new SightQuestion { Lens = Lens, Sight = _beforeBodies }) is null)
+            return null;
+        return _beforeBodies.Hidden(eye, s) ? CameraRefusal.TargetHiddenByBody : CameraRefusal.TargetHiddenByTerrain;
     }
 
     /// <summary>
@@ -267,8 +346,7 @@ public sealed class CameraArena
                 p -= way / length * MathF.Min(s.Radius * 0.6f, length * 0.5f);
             if (BodyAcross(eye, p, s, bodies))
                 byBody++;
-            else if (_world is not null && Vector3.Distance(eye, p) > Tuning.SightRadius * 2
-                && SpherePhysics.Blocked(_world, eye, p, Tuning.SightRadius, skipSeeThrough: true))
+            else if (_lens is not null && Vector3.Distance(eye, p) > Tuning.SightRadius * 2 && _lens.Blocked(eye, p, ref _tested))
                 byWorld++;
             else
                 clear++;

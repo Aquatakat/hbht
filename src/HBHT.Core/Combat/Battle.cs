@@ -105,6 +105,13 @@ public sealed partial class Battle
     public CollisionWorld World { get; }
 
     /// <summary>
+    /// What the battle camera's lens takes as solid: the arena's drawn surfaces as the battle began, within
+    /// <see cref="CameraArena.Reach"/> of the battlefield (docs/battle-camera-design.md, section 8). Null where the battle was begun with
+    /// none (tests of the rules), where the lens sees nothing.
+    /// </summary>
+    public LensWorld? Lens { get; private set; }
+
+    /// <summary>
     /// The enemy list (<c>+0x28</c>, the setup block's): the first four start on the field, the rest are reserves, in order.
     /// </summary>
     public IReadOnlyList<RecordId> Enemies { get; }

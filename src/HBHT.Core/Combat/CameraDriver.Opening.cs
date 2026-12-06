@@ -62,7 +62,8 @@ public sealed partial class CameraDriver
             foreach (var share in (ReadOnlySpan<float>)[1, 0.75f, 0.5f, 0.25f, -1, -0.75f, -0.5f, -0.25f])
             {
                 var back = to with { Distance = to.Distance * (1 + t.PlannerIntroPush * share) };
-                if (field.Arena.EyeFault(back.Eye) is { } fault)
+                // The eye clear of what's drawn there and the whole way in (rule 21).
+                if ((field.Arena.EyeFault(back.Eye) ?? field.Arena.FaultBetween(back, to)) is { } fault)
                 {
                     refused.Add(fault);
                     continue;

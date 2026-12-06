@@ -359,7 +359,7 @@ public sealed partial class CameraDriver
             _seed = SeedOf(battle);
         (_battle, _fieldTuning) = (battle, t);
         _bounds = CameraScene.FieldOf(battle);
-        return _field = new CameraField(new CameraArena(battle.World, _bounds, t), composer.BodyAt, battle.Combatants, composer.FacingAt);
+        return _field = new CameraField(new CameraArena(battle.Lens, _bounds, t), composer.BodyAt, battle.Combatants, composer.FacingAt);
     }
 
     /// <summary>

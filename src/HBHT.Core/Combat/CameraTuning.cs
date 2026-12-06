@@ -928,6 +928,12 @@ public sealed record CameraTuning
     /// <summary>The eye nearer its aim than this, units, isn't allowed.</summary>
     public float TakeNearest { get; init; } = 3;
 
+    /// <summary>
+    /// The least distance, units, the watch camera's eye keeps from a drawn solid surface (rule 21): nearer, a pose isn't allowed
+    /// (<see cref="CameraArena.EyeFault"/>), and a take, path or bridge that would carry the eye there isn't drawn. 0 turns it off.
+    /// </summary>
+    public float TakeClearance { get; init; } = 1;
+
     /// <summary>A pitch above this, degrees, isn't allowed.</summary>
     public float TakePitchMost { get; init; } = 45;
 
@@ -1175,6 +1181,10 @@ public sealed record CameraTuning
 
     /// <summary>A transition short of time by more than <see cref="ChainShortMost"/> is a cut, which costs this (rule 7).</summary>
     public float ChainCut { get; init; } = 400;
+
+    /// <summary>A path between takes that carries the eye within <see cref="TakeClearance"/> of what's drawn, or under it (rule 21): a cut's worth, so
+    /// gliding through scenery is never cheaper than cutting past it.</summary>
+    public float ChainScenery { get; init; } = 400;
 
     /// <summary>
     /// A cut priced by what it lands on (rule 7, <see cref="CameraChain.CutCost"/>): one that <see cref="CameraChain.Widens"/> the shot

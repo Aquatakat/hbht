@@ -28,7 +28,7 @@ public sealed class CameraScorerTests
 
     private static Vector3 At(float x, float z) => new(x, 1, z);
 
-    private static CameraArena Arena(CollisionWorld? world = null, CameraTuning? t = null) => new(world ?? Worlds.Ground(-40, 40), Field, t ?? Tuning);
+    private static CameraArena Arena(CollisionWorld? world = null, CameraTuning? t = null) => new((world ?? Worlds.Ground(-40, 40)).Lens(), Field, t ?? Tuning);
 
     private static CameraArena Walled()
     {
@@ -248,12 +248,22 @@ public sealed class CameraScorerTests
     }
 
     [Fact]
-    public void AnEyeUnderTheGroundOffTheFieldOrTooNearIsNotAllowed()
+    public void AnEyeUnderTheGroundAgainstWhatIsDrawnOrTooNearIsNotAllowed()
     {
         var at = Strike(At(2, 0), At(0, 0), 2);
         Assert.Equal(CameraRefusal.EyeUnderGround, CameraScorer.Judge(Pose(At(0, 0), 0, -30, 9), at, Arena()).Refusal);
-        Assert.Equal(CameraRefusal.EyeOffField, CameraScorer.Judge(Pose(At(25, 0), 90, 8, 12), at, Arena()).Refusal);
         Assert.Equal(CameraRefusal.EyeTooNear, CameraScorer.Judge(Pose(At(0, 0), 0, 8, 2), at, Arena()).Refusal);
+        // Rule 21: within the clearance of a drawn surface, the wall at X = -5 or the ground; not beyond the battlefield, which holds nothing.
+        var walled = Walled();
+        Assert.Equal(CameraRefusal.EyeAgainstScenery, walled.EyeFault(new Vector3(-4.5f, 3, 0)));
+        Assert.Equal(CameraRefusal.EyeAgainstScenery, walled.EyeFault(new Vector3(10, 0.5f, 0)));
+        Assert.Null(walled.EyeFault(new Vector3(-3.5f, 3, 0)));
+        Assert.Null(Arena().EyeFault(new Vector3(35, 3, 0)));
+        Assert.Null(Arena().EyeFault(Pose(At(25, 0), 90, 8, 12).Eye));
+        // Past the wall, where the move from one side to the other would cross it.
+        var pose = Pose(At(0, 0), 0, 8, 9);
+        var off = pose.Eye.X - pose.Aim.X;
+        Assert.Equal(CameraRefusal.EyeAgainstScenery, walled.FaultBetween(pose with { Aim = pose.Aim with { X = -3 - off } }, pose with { Aim = pose.Aim with { X = -7 - off } }));
     }
 
     // ---- Candidates

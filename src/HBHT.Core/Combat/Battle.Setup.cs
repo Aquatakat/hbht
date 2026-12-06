@@ -42,7 +42,9 @@ public sealed partial class Battle
     /// the original's order: the enemy list, the Ranger's roll, each combatant's direction, the turn order.
     /// </summary>
     /// <param name="host">What presents its one-offs (<see cref="Host"/>), from the first bodies made; none headless.</param>
-    public static Battle Begin(GameState game, BattleSetup setup, Arena arena, CollisionWorld world, ICombatHost? host = null)
+    /// <param name="drawn">The surfaces the arena's chunks draw, loaded with <paramref name="world"/>: what the battle camera's lens takes
+    /// as solid (<see cref="Lens"/>), copied once here.</param>
+    public static Battle Begin(GameState game, BattleSetup setup, Arena arena, CollisionWorld world, ICombatHost? host = null, VisibleWorld? drawn = null)
     {
         var plugins = game.Plugins;
         var rules = plugins.Singleton<CombatRecord>();
@@ -64,6 +66,8 @@ public sealed partial class Battle
             StartPartOfDay = game.Weather.PartOfDay ?? game.Clock.Date.PartOfDay,
         };
         battle.Build(rules, ally);
+        if (drawn is not null)
+            battle.Lens = LensWorld.Of(drawn, CameraScene.FieldOf(battle), CameraArena.Reach);
         return battle;
     }
 

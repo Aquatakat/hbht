@@ -909,7 +909,7 @@ public sealed class GameSession
         _battleEnd = BattleOutcome.None;
         // It's drawn from its recording (Start Early): the battle's one-offs reach the host, and the bodies' sounds the audio, as each tick
         // is drawn.
-        var drawing = Drawing = BattleDrawing.Begin(zone, _combatHost, host => Combat.Battle.Begin(Game, setup, arena, zone.World, host));
+        var drawing = Drawing = BattleDrawing.Begin(zone, _combatHost, host => Combat.Battle.Begin(Game, setup, arena, zone.World, host, zone.Visible));
         var battle = Battle = drawing.Battle;
         battle.Fx.Turns = _settings.SpellAuras;
         battle.Searches = Searches;

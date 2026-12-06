@@ -311,6 +311,7 @@ public static partial class CameraChain
         var extra = LateWindUp(tr, b, a.Running, default, a, arena);
         if (extra > 0)
             terms.Add(new CameraTerm(WindUpMissed, extra));
+        Scenery(tr, a.Running(tr.Leave), b, arena, terms);
         return tr;
     }
 
@@ -417,6 +418,22 @@ public static partial class CameraChain
         var extra = LateWindUp(tr, c, null, p, null, arena);
         if (extra > 0)
             terms.Add(new CameraTerm(WindUpMissed, extra));
+        Scenery(tr, p, c, arena, terms);
         return tr;
+    }
+
+    /// <summary>Rule 21's term for a path between takes that would carry the eye against what's drawn (<see cref="Scenery"/>).</summary>
+    public const string ThroughScenery = "through scenery";
+
+    /// <summary>
+    /// Rule 21 on the way between two takes: where the eye, going from <paramref name="left"/> as the transition leaves to the take's pose
+    /// as it arrives, each axis evenly (<see cref="CameraArena.FaultBetween"/>, the path's own shape near enough: each of its axes goes
+    /// one way), would come within the clearance of what's drawn or under it, <see cref="CameraTuning.ChainScenery"/>. Priced out rather
+    /// than refused, as a cut onto the opening is: a refused transition can leave a sequence with no path. A cut has no way between.
+    /// </summary>
+    private static void Scenery(in Moved tr, Shot left, Candidate into, CameraArena arena, List<CameraTerm> terms)
+    {
+        if (!tr.Cut && arena.Tuning.ChainScenery > 0 && arena.FaultBetween(left, into.Take.Running(tr.Arrive), end: false) is not null)
+            terms.Add(new CameraTerm(ThroughScenery, arena.Tuning.ChainScenery));
     }
 }

@@ -28,7 +28,7 @@ internal static partial class PlanReport
             if (_arena is { } f)
                 return f;
             var battle = drawing.Battle;
-            var arena = new CameraArena(battle.World, CameraScene.FieldOf(battle), tuning);
+            var arena = new CameraArena(battle.Lens, CameraScene.FieldOf(battle), tuning);
             var c = drawing.Composer;
             return _arena = new CameraField(arena, c.BodyAt, battle.Combatants);
         }

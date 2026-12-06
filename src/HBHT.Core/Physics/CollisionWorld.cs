@@ -47,6 +47,9 @@ public sealed class CollisionWorld
 
     public bool Remove(ChunkKey key) => _grid.Remove(key);
 
+    /// <summary>Every triangle's corners, part by part.</summary>
+    public IEnumerable<(Vector3 A, Vector3 B, Vector3 C)> Corners() => _grid.All().Select(t => (t.A, t.B, t.C));
+
     /// <summary>Removes every part, as changing map set does.</summary>
     public void Clear() => _grid.Clear();
 

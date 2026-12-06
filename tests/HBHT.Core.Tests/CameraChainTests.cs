@@ -33,7 +33,7 @@ public sealed class CameraChainTests
     private readonly Dictionary<Combatant, Vector3> _places = [];
 
     private CameraField Field(CameraTuning? t = null) =>
-        new(new CameraArena(Worlds.Ground(-50, 50), Bounds, t ?? Tuning), (c, _) => _places.TryGetValue(c, out var p) ? p : null, [_a, _b, _c, _d]);
+        new(new CameraArena(Worlds.Ground(-50, 50).Lens(), Bounds, t ?? Tuning), (c, _) => _places.TryGetValue(c, out var p) ? p : null, [_a, _b, _c, _d]);
 
     /// <summary>A blow from <paramref name="source"/> on <paramref name="target"/> striking at <paramref name="tick"/>, as a moment alone.</summary>
     private CameraMoment Blow(Combatant source, Vector3 from, Combatant target, Vector3 to, int tick, int start)
@@ -51,7 +51,7 @@ public sealed class CameraChainTests
     {
         var walk = new ScheduledWalk(_a, 0, 0, 120, At(-10, 0), At(0, 0), 10, [At(-10, 0), At(0, 0)]);
         var m = new CameraMoment(0, 200, CameraShape.Approach, [], [], [walk], [new CameraSubjects(120, [new CameraSubject(_a, At(0, 0), 0.5f)])]);
-        var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50), Bounds, Tuning),
+        var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50).Lens(), Bounds, Tuning),
             (c, tick) => c == _a ? Vector3.Lerp(At(-10, 0), At(0, 0), Math.Clamp(tick / 120f, 0, 1)) : null, [_a]);
         var basePose = Pose(At(0, 0), 0, 12, 9);
         var truck = CameraTakes.Moves([basePose], m, 0, 200, field).First(x => x.Move == TakeMove.TruckLeft);
@@ -86,7 +86,7 @@ public sealed class CameraChainTests
         var action = new ScheduledAction(0, archer, 0, 370, false, [walk], [loose], [], []);
         Vector3? Place(Combatant c, int tick) =>
             c == archer ? Vector3.Lerp(from, to, Math.Clamp(tick / 240f, 0, 1)) : c == _a ? target : c == _b ? bystander : null;
-        var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50), Bounds, t), Place, [archer, _a, _b]);
+        var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50).Lens(), Bounds, t), Place, [archer, _a, _b]);
         var m = Assert.Single(CameraMoments.Of(new BattleTimeline(1, 0, 0, [action], true, null, null), Place, t, [archer, _a, _b]));
 
         // The walk is at whom the arrow is for; the bystander isn't a subject.
@@ -317,7 +317,7 @@ public sealed class CameraChainTests
         var t = Tuning with { TakeRandom = 0 };
         var walk = new ScheduledWalk(_a, 0, 0, 600, At(-20, 0), At(-1, 0), 19, [At(-20, 0), At(-1, 0)]);
         var blow = Blow(_a, At(-1, 0), _b, At(0, 0), 700, 0) with { Approach = [walk] };
-        var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50), Bounds, t),
+        var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50).Lens(), Bounds, t),
             (c, tick) => c == _a ? Vector3.Lerp(At(-20, 0), At(-1, 0), Math.Clamp(tick / 600f, 0, 1)) : c == _b ? At(0, 0) : null, [_a, _b]);
         var plan = CameraChain.Plan([blow], 500, Pose(At(-3, 0), 120, 12, 9), CameraDice.For(1, 0), field)!;
         Assert.Equal(700 - t.ChainLead, plan.Takes[0].Due);
@@ -388,7 +388,7 @@ public sealed class CameraChainTests
         var t = Tuning with { TakeRandom = 0 };
         var walk = new ScheduledWalk(_a, 0, 0, 600, At(-20, 0), At(-1, 0), 19, [At(-20, 0), At(-1, 0)]);
         var blow = Blow(_a, At(-1, 0), _b, At(0, 0), 700, 0) with { Approach = [walk] };
-        var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50), Bounds, t),
+        var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50).Lens(), Bounds, t),
             (c, tick) => c == _a ? Vector3.Lerp(At(-20, 0), At(-1, 0), Math.Clamp(tick / 600f, 0, 1)) : c == _b ? At(0, 0) : null, [_a, _b]);
         var plan = CameraChain.Plan([blow], 0, Pose(At(-10, 0), 120, 12, 9), CameraDice.For(1, 0), field)!;
         Assert.Equal(600 - t.TakeWalkWindow, plan.Takes[0].Due);
@@ -453,7 +453,7 @@ public sealed class CameraChainTests
         // The band at 10°: at 18° every candidate this one-blow scene makes near the struck reads as the opening, so the chain pays for one (priced out, never refused).
         var t = Tuning with { ChainCutWider = 0.5f, ChainCutOpening = 400, ChainOpeningPitch = 10 };
         var blow = Blow(_b, At(-1.5f, 0), hero, At(0, 0), 20, 0);
-        var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50), Bounds, t), (c, _) => _places.TryGetValue(c, out var p) ? p : null, [_b, hero]);
+        var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50).Lens(), Bounds, t), (c, _) => _places.TryGetValue(c, out var p) ? p : null, [_b, hero]);
         var plan = CameraChain.Plan([blow], 0, Pose(At(35, 35), 180, 12, 8), CameraDice.For(1, 0), field)!;
         Assert.True(plan.Transitions[0].Cut);
         var landed = plan.Takes[0].Take.Running(plan.Transitions[0].Leave);

@@ -31,6 +31,7 @@ public static partial class CameraChain
         private readonly Dictionary<Group, (Group? G, int K)[]> _next = [];
         private readonly Dictionary<(Candidate, Candidate), float> _priced = new(ReferenceEqualityComparer2.Instance);
         private readonly int _tests;
+        private readonly long _lensTested;
         private readonly LinkScratch _scratch = new();
         private int _evaluated;
 
@@ -38,6 +39,7 @@ public static partial class CameraChain
         {
             (_moments, _now, _present, _dice, _field, _t) = (moments, now, present, dice, field, field.Arena.Tuning);
             _tests = field.Arena.SightTests;
+            _lensTested = field.Arena.LensTested;
         }
 
         /// <summary>
@@ -481,7 +483,7 @@ public static partial class CameraChain
             var key = string.Create(ic, $"now {_now} n {_moments.Count} m {string.Join(";", _moments.Select(m => $"{m.Start}-{m.End}:{string.Join(".", m.Strikes.Select(s => s.Tick))}"))} present {(_present is { } p ? P(p) : "-")} from {_from?.Tick}/{_from?.Move}");
             var kept = _groups.Sum(g => g.Candidates.Count);
             var judgedLooked = _groups.SelectMany(g => g.Candidates).Count(c => c.Judged && !c.Dead && _looked.Contains(c));
-            var work = string.Create(ic, $"work {Work} capped {Capped} widened {Widened} made {_groups.Sum(g => g.Made)} all {_groups.Sum(g => g.All.Count)} kept {kept} judged {_judged} died {_died} testsDead {_testsDead} testsLive {_testsLive} looked {judgedLooked} priced {_evaluated} pairs {_pairs} memo {_memo.Count} checked {Checked} inexact {Inexact}");
+            var work = string.Create(ic, $"work {Work} capped {Capped} widened {Widened} made {_groups.Sum(g => g.Made)} all {_groups.Sum(g => g.All.Count)} kept {kept} judged {_judged} died {_died} testsDead {_testsDead} testsLive {_testsLive} looked {judgedLooked} priced {_evaluated} pairs {_pairs} memo {_memo.Count} checked {Checked} inexact {Inexact} sight {_field.Arena.SightTests - _tests} lens {_field.Arena.LensTested - _lensTested}");
             var chain = string.Join(" | ", plan.Takes.Select((x, i) => string.Create(ic,
                 $"{x.First}-{x.Last} {x.Take.Move} {P(x.Take.From)} {x.Take.Start}-{x.Take.End} [{string.Join(" ", x.Judgement.Terms.Select(t => $"{t.Name}={t.Cost:F4}"))}] tr [{string.Join(" ", plan.Transitions[i].Terms.Select(t => $"{t.Name}={t.Cost:F4}"))}] at {plan.Transitions[i].Leave}+{plan.Transitions[i].Need}/{plan.Transitions[i].Early}->{plan.Transitions[i].Arrive} land {plan.Transitions[i].Land}")));
             lock (PlansFile!)

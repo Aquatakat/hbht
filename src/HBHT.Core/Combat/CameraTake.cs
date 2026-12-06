@@ -360,6 +360,29 @@ public static class CameraTakes
     }
 
     /// <summary>
+    /// The first fault of the eye (<see cref="CameraArena.EyeFault"/>) along <paramref name="take"/>'s move as it runs
+    /// (<see cref="CameraTake.Running"/>) from its start to <see cref="CameraTuning.PlannerRunOnLook"/> past its end, or from
+    /// <paramref name="from"/> where given to <paramref name="to"/>, every <see cref="SweepTicks"/>; null where the eye stays clear.
+    /// </summary>
+    public static CameraRefusal? Sweep(CameraTake take, CameraArena arena, int? from = null, int? to = null)
+    {
+        var (a, b) = (from ?? take.Start, to ?? take.End + Math.Max(0, arena.Tuning.PlannerRunOnLook));
+        var was = take.Running(a);
+        for (var k = a; k < b;)
+        {
+            k = Math.Min(b, k + SweepTicks);
+            var now = take.Running(k);
+            if (arena.FaultBetween(was, now) is { } fault)
+                return fault;
+            was = now;
+        }
+        return null;
+    }
+
+    /// <summary>The ticks between the poses a move is judged at for the eye's clearance (<see cref="Sweep"/>), the eye judged between them too.</summary>
+    public const int SweepTicks = 30;
+
+    /// <summary>
     /// Judges a take: at each instant, by the scorer, and its walks' last <see cref="CameraTuning.TakeWalkWindow"/> ticks for the share
     /// its walker is out of frame (<see cref="CameraTuning.TakeWalkUnseen"/>). Its cost is every judgement's terms together, those of the
     /// pose at their most (<see cref="CameraScorer.Together"/>).
@@ -371,6 +394,10 @@ public static class CameraTakes
     {
         if (!take.Moves)
             return new(CameraRefusal.NoMove, []);
+        // Rule 21: the eye clear of what's drawn the whole way the take may be drawn, its span and on past it as far as the driver runs a
+        // take on before it looks again (section 10's RunOn), judged with the cheap tests.
+        if (!sight && Sweep(take, field.Arena) is { } against)
+            return new(against, []);
         // A take its cheap judgement allowed is refused with sight only for a struck target hidden: those tested first, at every instant
         // in turn, find the refusal the whole judgement would, and spend nothing on the rest; the arena's memo answers them again after.
         if (refuseFirst && sight && field.Arena.Memo is not null && field.Arena.Tuning.SightGraded != 0)

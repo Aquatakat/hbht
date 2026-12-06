@@ -8,7 +8,8 @@ namespace HBHT.Core.Physics;
 /// (<see cref="Absorbs"/>).
 /// </summary>
 /// <param name="Scrolls">Whether it is opaque and its texture scrolls (lava, a magic item's glow): absorbing, but solid to the enhanced trek camera's drawn limits; a translucent scrolling one (water, a light shaft) isn't.</param>
-public readonly record struct DrawnTriangle(Vector3 A, Vector3 B, Vector3 C, bool Absorbs = false, bool Scrolls = false);
+/// <param name="Flows">Whether its texture scrolls, opaque or not: with <paramref name="Absorbs"/> and not <paramref name="Scrolls"/>, water's surface (the sea round the boat, a river) or a light shaft, which the battle camera's eye mustn't go under (<see cref="LensWorld"/>).</param>
+public readonly record struct DrawnTriangle(Vector3 A, Vector3 B, Vector3 C, bool Absorbs = false, bool Scrolls = false, bool Flows = false);
 
 /// <summary>
 /// The surfaces the loaded chunks draw, in world coordinates, with a grid to find the triangles near a
@@ -21,7 +22,7 @@ public sealed class VisibleWorld
     private readonly TriangleGrid<Triangle> _grid = new();
     private readonly List<Triangle> _near = [];
 
-    private readonly record struct Triangle(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal, bool Absorbs, bool Scrolls) : IGridTriangle;
+    private readonly record struct Triangle(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal, bool Absorbs, bool Scrolls, bool Flows) : IGridTriangle;
 
     public int Count => _grid.Count;
 
@@ -32,18 +33,21 @@ public sealed class VisibleWorld
     public void Add(ChunkKey key, IEnumerable<DrawnTriangle> triangles, Vector3 offset)
     {
         var list = new List<Triangle>();
-        foreach (var (a, b, c, absorbs, scrolls) in triangles)
+        foreach (var (a, b, c, absorbs, scrolls, flows) in triangles)
         {
             var normal = Vector3.Cross(b - a, c - a);
             if (normal.Length() < 1e-6f)
                 continue;
-            list.Add(new Triangle(a + offset, b + offset, c + offset, Vector3.Normalize(normal), absorbs, scrolls));
+            list.Add(new Triangle(a + offset, b + offset, c + offset, Vector3.Normalize(normal), absorbs, scrolls, flows));
         }
 
         _grid.Add(key, list);
     }
 
     public bool Remove(ChunkKey key) => _grid.Remove(key);
+
+    /// <summary>Every triangle of every part, in world coordinates, as it was added: what a <see cref="LensWorld"/> is made from.</summary>
+    public IEnumerable<DrawnTriangle> All() => _grid.All().Select(t => new DrawnTriangle(t.A, t.B, t.C, t.Absorbs, t.Scrolls, t.Flows));
 
     /// <summary>Removes every part, as changing map set does.</summary>
     public void Clear() => _grid.Clear();
