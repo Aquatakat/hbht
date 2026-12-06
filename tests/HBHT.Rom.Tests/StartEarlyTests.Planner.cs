@@ -30,8 +30,9 @@ public sealed partial class StartEarlyTests
         /// <summary>Plans that landed, and searches cancelled in flight.</summary>
         public int Landed, SearchesCancelled;
 
-        /// <summary>Each sequence's first plan: the drawn tick, the moments it covers and the moments the timeline held.</summary>
-        public List<(int Tick, int Covers, int Held)> FirstCovers = [];
+        /// <summary>Each plan that landed: the drawn tick begun and landed, the moments it planned, and whether it was hurried.</summary>
+        public List<(int Began, int Landed, int Moments, bool Hurried)> Landings = [];
+
         public double Slowest;
         public int Plans, Replans, Repairs;
         public List<string> Digest = [];
@@ -570,7 +571,7 @@ public sealed partial class StartEarlyTests
         m.Notes.AddRange(m.BridgeStrikesWorse.Select(x => "bridge strike worse: " + x));
         m.Notes.AddRange(m.ReversalNotes);
         (m.FirstLate, m.Hurried) = (dr.FirstLate, dr.Hurried);
-        (m.Landed, m.SearchesCancelled, m.FirstCovers) = (dr.Landings.Count, dr.SearchesCancelled, dr.FirstCovers);
+        (m.Landed, m.SearchesCancelled, m.Landings) = (dr.Landings.Count, dr.SearchesCancelled, [.. dr.Landings]);
         m.Notes.AddRange(dr.Events.Select(e => "event " + e));
         foreach (var o in m.Opened.Where(o => !o.Seen || o.NearestWithin && !o.NearestFramed || o.OffMiddle > m.Tuning.TakeMiddle))
         {
@@ -669,7 +670,6 @@ public sealed partial class StartEarlyTests
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();
         void Check(bool ok, string why) { if (!ok) misses.Add(why); }
-        var covered = 0;
         foreach (var name in PlannerFightNames)
         {
             var m = PlannerFight(name);
@@ -677,10 +677,6 @@ public sealed partial class StartEarlyTests
             Check(m.Tuning.PlannerThread == 2 && m.Landed > 0, $"{name}: no plan landed");
             // At once, a search is never in flight to be cancelled, nor late to be hurried.
             Check(m.SearchesCancelled == 0 && m.Hurried == 0, $"{name}: cancelled {m.SearchesCancelled}, hurried {m.Hurried}");
-            // A sequence's first plan covers what the timeline holds, up to PlannerHorizon, never one moment alone where it holds more.
-            var short_ = m.FirstCovers.Where(c => c.Covers != Math.Min(c.Held, m.Tuning.PlannerHorizon)).ToList();
-            Check(short_.Count == 0, $"{name}: first plans not covering what the timeline holds: {string.Join(", ", short_)}");
-            covered = Math.Max(covered, m.FirstCovers.Select(c => c.Covers).DefaultIfEmpty().Max());
             if (expected.TryGetValue(name, out var e))
             {
                 Check(e.Cuts == m.CutsWatching && m.CutNotes.Count == m.CutsWatching, $"{name}: cuts while watching {m.CutsWatching} ({m.CutNotes.Count} noted), expected {e.Cuts} ({m.LeadNote}): {string.Join("; ", m.CutNotes)}");
@@ -727,7 +723,6 @@ public sealed partial class StartEarlyTests
                 Check(got == oe, $"{name}: openings unseen, nearest unframed, a farther framed, turned standing {got}, expected {oe}: {string.Join("; ", m.Opened.Where(o => !o.Seen || o.NearestWithin && !o.NearestFramed))}");
             }
         }
-        Check(covered > 1, $"no first plan covered more than one moment (most {covered})");
         Assert.True(misses.Count == 0, string.Join("\n", misses));
         // The rules play the same whatever the camera: the wolves under the present camera, tick for tick but the bodies' numbers.
         if (PlannerFightNames.Contains("wolves"))
@@ -834,11 +829,12 @@ public sealed partial class StartEarlyTests
     /// <summary>
     /// A plan searched apart that lands late (section 10, the rail): every plan of a scripted fight landed 40 looks after it's begun, through
     /// a tape's landings (<see cref="SearchTape.Replay"/>, any tick begun), as a slow worker would. A plan from the mover that lands so
-    /// doesn't jump the picture: the camera never moves a cut's worth in a tick it didn't count as a cut (tape 181708's 1450 and 1488 under
-    /// PlannerThread 1, a plan priced from where the camera was 75 ticks before), and some late plans were planned again for it.
+    /// starts from where the camera is as it lands, its first take chosen from there (<see cref="ChainStart.Pose"/>), so it doesn't jump
+    /// the picture: the camera never moves a cut's worth in a tick it didn't count as a cut (tape 181708's 1450 and 1488 under
+    /// PlannerThread 1, a plan priced from where the camera was 75 ticks before).
     /// </summary>
     [Fact]
-    public void APlanThatLandsLateJoinsTheCameraOrIsPlannedAgain()
+    public void APlanThatLandsLateStartsFromWhereTheCameraIs()
     {
         var (play, player) = ChurnPlay("bandits");
         var late = Enumerable.Range(0, 5000).ToDictionary(n => n, n => new TapedSearch(n, -1, 150, null));
@@ -871,7 +867,30 @@ public sealed partial class StartEarlyTests
         });
         Assert.True(driver is { Landings.Count: > 10 }, $"plans landed: {driver?.Landings.Count}");
         Assert.True(jumps.Count == 0, string.Join("\n", jumps));
-        Assert.True(driver!.LateAgain > 0, "no late plan was planned again");
+    }
+
+    /// <summary>
+    /// A long sequence planned whole (section 10, slice 21): a plan covers all the timeline holds, so a sequence of more moments than the
+    /// four a plan once stopped at is one search, every take after the fourth chosen in it from where the takes before leave the camera,
+    /// not extended behind them as the camera reaches the last, from a pose it has left. Over the scripted fights every plan is begun for
+    /// a sequence's start, the timeline's version rising or completing, or a repair, never to extend one.
+    /// </summary>
+    [Fact]
+    public void ALongSequenceIsPlannedWhole()
+    {
+        var most = 0;
+        foreach (var name in PlannerFightNames)
+        {
+            var m = PlannerFight(name);
+            most = Math.Max(most, m.Landings.Select(l => l.Moments).DefaultIfEmpty().Max());
+                        var others = m.Notes.Where(n => n.StartsWith("event ", StringComparison.Ordinal) && n.Contains(", begun at ", StringComparison.Ordinal)
+                && !n.Contains(": planned, the timeline", StringComparison.Ordinal) && !n.Contains(": replanned, ", StringComparison.Ordinal)
+                && !n.Contains(": repair, ", StringComparison.Ordinal) && !n.Contains("hurried", StringComparison.Ordinal)).ToList();
+            Assert.True(others.Count == 0, $"{name}: plans begun for other reasons: {string.Join("; ", others)}");
+        }
+        // The scripted fights' sequences hold four moments at most, which the old horizon planned whole too; the tapes hold the longer
+        // ones (201451's five from 6768, one plan).
+        Assert.True(most >= 4, $"the longest plan covered {most} moments");
     }
 
     /// <summary>

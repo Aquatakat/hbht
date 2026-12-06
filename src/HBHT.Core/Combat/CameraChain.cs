@@ -13,6 +13,12 @@ public sealed record ChainStart(int Tick, TakeMove? Move = null, Func<int, Shot>
     /// <summary>The way the camera last moved, with no move to run on (<see cref="ChainWay"/>): priced against for
     /// <see cref="CameraTuning.ChainStartMemory"/> ticks after it.</summary>
     public ChainWay? Last { get; init; }
+
+    /// <summary>
+    /// The pose the chain starts from, where it isn't the one its search was begun with: a plan from the mover finished ticks after it was
+    /// begun (searched on the worker) starts from where the camera comes to rest as it lands, so its first take is chosen from there.
+    /// </summary>
+    public Shot? Pose { get; init; }
 }
 
 /// <summary>

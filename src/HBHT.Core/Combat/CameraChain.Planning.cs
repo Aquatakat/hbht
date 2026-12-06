@@ -42,8 +42,7 @@ public static partial class CameraChain
 
         /// <summary>
         /// The work it counted: a candidate judged cheaply <see cref="CheapWork"/>, a sight test <see cref="SightWork"/>, a transition priced
-        /// or a pair the path looks at 1. Not a budget: the driver's estimate of a moment's work, which begins its extensions
-        /// (<see cref="CameraTuning.PlannerExtendRate"/>), reads it, so the plans are the ones the tapes were played with.
+        /// or a pair the path looks at 1. Not a budget: for measuring what a plan costs (<c>HBHT_TRACE_PLANS</c>).
         /// </summary>
         public long Work { get; private set; }
 
@@ -286,7 +285,7 @@ public static partial class CameraChain
                 if (spent)
                     path = seen!;
                 seen = path;
-                var plan = Assemble(path, _now, _present, _from, _field.Arena, _groups.Sum(g => g.Made), _groups.Sum(g => g.Candidates.Count),
+                var plan = Assemble(path, _now, Present, _from, _field.Arena, _groups.Sum(g => g.Made), _groups.Sum(g => g.Candidates.Count),
                     _field.Arena.SightTests - _tests, _evaluated, passes);
                 var (hidden, judged) = spent || round >= _t.PlannerPathRepairs || passes > _t.PlannerPathRepairs + starts || path.Count == 0 ? (null, 0) : Hidden(plan, _shown);
                 Work += Math.Max(1, priced + judged * SightWork / 2);
@@ -326,7 +325,11 @@ public static partial class CameraChain
         }
 
         private ChainStart? _from;
-        private readonly Dictionary<(Candidate, int, TakeMove?, ChainWay?), float> _starts = [];
+
+        /// <summary>The pose the chain starts from: where finishing says (<see cref="ChainStart.Pose"/>), else the one it was begun with.
+        /// Only the first take's choice and the path into it read it; every candidate was made and judged from the pose begun with.</summary>
+        private Shot? Present => _from?.Pose ?? _present;
+        private readonly Dictionary<(Candidate, int, TakeMove?, ChainWay?, Shot?), float> _starts = [];
         private Func<CameraChainPlan, int, Shot?>? _shown;
 
         private List<List<Group>>? _byStart;
@@ -613,12 +616,12 @@ public static partial class CameraChain
                 {
                     if (float.IsPositiveInfinity(_suffix[g][k]) || _bannedFromStart.Contains(g.Candidates[k]))
                         continue;
-                    var v = StartCost(g, g.Candidates[k], _now, _present, bare, _field.Arena, _scratch) + _suffix[g][k];
+                    var v = StartCost(g, g.Candidates[k], _now, Present, bare, _field.Arena, _scratch) + _suffix[g][k];
                     if (v < alt)
                         (alt, altC) = (v, g.Candidates[k]);
                 }
             }
-            if (altC is null || ReferenceEquals(altC, chosen) || _present is not { } p)
+            if (altC is null || ReferenceEquals(altC, chosen) || Present is not { } p)
                 return;
             var slide = altC.Take.From.Aim - p.Aim;
             var angle = slide.Length() > 1e-3f && way.Slide != System.Numerics.Vector3.Zero
@@ -642,12 +645,12 @@ public static partial class CameraChain
                         continue;
                     if (PlansFile is not null)
                         _looked.Add(g.Candidates[k]);
-                    var key = (g.Candidates[k], from?.Tick ?? _now, from?.Move, from?.Last);
+                    var key = (g.Candidates[k], from?.Tick ?? _now, from?.Move, from?.Last, from?.Pose);
                     if (!_starts.TryGetValue(key, out var start))
                     {
                         _evaluated++;
                         priced++;
-                        _starts[key] = start = StartCost(g, g.Candidates[k], _now, _present, from, _field.Arena, _scratch);
+                        _starts[key] = start = StartCost(g, g.Candidates[k], _now, Present, from, _field.Arena, _scratch);
                     }
                     var v = start + sg[k];
                     if (v < least)

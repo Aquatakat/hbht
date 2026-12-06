@@ -1332,24 +1332,6 @@ public sealed record CameraTuning
     /// </summary>
     public int PlannerRefuseFirst { get; init; } = 1;
 
-    /// <summary>
-    /// How many moments a plan covers (docs/battle-camera-design.md, section 10), a sequence's first and a replan behind kept takes
-    /// alike, so the take before a strike is chosen knowing the strike; the rest are planned as it's ridden. 0: every moment. 4: at 3,
-    /// over the ten tapes searched at once, one attacker more is hidden (5 for 4: `181708`'s 6434) for one reversal fewer; under the
-    /// worker the two hide the same five.
-    /// </summary>
-    public int PlannerHorizon { get; init; } = 4;
-
-    /// <summary>
-    /// A plan stopped at the horizon is extended behind its last take as the camera reaches that take, or once the ticks till it may be
-    /// left, at this much work a tick, hold no more than <see cref="PlannerHorizon"/> moments' expected work: what the battle's plans have
-    /// counted a moment (<see cref="CameraChain.Planning.Work"/>), <see cref="PlannerMomentWork"/> till one is done. Both are the pumped
-    /// planner's budget and estimate, kept so the extensions begin where the tapes of Dec 4 had them; slice 21 removes extensions.
-    /// </summary>
-    public int PlannerExtendRate { get; init; } = 4500;
-
-    /// <inheritdoc cref="PlannerExtendRate"/>
-    public int PlannerMomentWork { get; init; } = 40_000;
 
     /// <summary>
     /// The view the player's turn left (rule 10): a plan's first take whose aim stays within <see cref="PlannerLeftoverWithin"/> units of
