@@ -410,6 +410,57 @@ public sealed class CameraChainTests
     }
 
     [Fact]
+    public void ACutIsPricedByWhatItLandsOn()
+    {
+        // Rule 7 (slice 14): a cut to a wider shot holding the aim it left is cheaper than one to a like angle, and one landing on what
+        // reads as the turn's opening (a party member centred at about its distance and height) is dearest, wider or not.
+        var t = Tuning with { ChainCutWider = 0.5f, ChainCutOpening = 400, ChainOpeningPitch = 18 };
+        var need = (int)MathF.Ceiling(BeatShots.TurnTime(120 * Deg, t) * 60);
+        var hero = new Combatant(7, Characters.Create(Characters.Alaron() with { Id = Entity(0x2107) }),
+            new EntityBody(RecordId.Hex(RecordTypes.Actor, 0x33DB), 0.7f, 1, 1), new Body(Vector3.Zero, 0.7f), CombatantFlags.Active) { Party = true };
+        HeldBody[] foe = [new(_b, At(0, 0), 0.7f)], mine = [new(hero, At(0, 0), 0.7f)];
+        var from = End(Pose(At(0, 0), 0, 12, 8), 0);
+        float Cut(Shot to, HeldBody[] held, CameraTuning tuning)
+        {
+            var x = CameraChain.Transition(from, End(to, need - 61, null, held), tuning);
+            Assert.True(x.Cut);
+            return Term(x.Terms, CameraChain.Cut);
+        }
+        var wider = Pose(At(0, 0), 120, 12, 12);
+        var like = Pose(At(0, 0), 120, 12, 8);
+        var widerOff = wider with { Aim = wider.Aim - 40 * wider.Back };
+        Assert.Equal(t.ChainCut * 0.5f, Cut(wider, foe, t), 2);
+        Assert.Equal(t.ChainCut, Cut(like, foe, t), 2);
+        // Wider but no longer holding what was shown is a like angle's price.
+        Assert.Equal(t.ChainCut, Cut(widerOff, foe, t), 2);
+        Assert.True(CameraChain.ReadsAsOpening(Pose(At(0, 0), 120, 12, 10), mine, t));
+        Assert.Equal(t.ChainCut + 400, Cut(Pose(At(0, 0), 120, 12, 10), mine, t), 2);
+        Assert.False(CameraChain.ReadsAsOpening(Pose(At(0, 0), 120, 12, 20), mine, t));
+        Assert.False(CameraChain.ReadsAsOpening(Pose(At(0, 0), 120, 12, 10), foe, t));
+        // The baseline prices every cut as before.
+        var b = Tuning with { ChainCutWider = 1, ChainCutOpening = 0 };
+        foreach (var (to, held) in new[] { (wider, foe), (like, foe), (widerOff, foe), (Pose(At(0, 0), 120, 12, 10), mine) })
+            Assert.Equal(b.ChainCut, Cut(to, held, b), 2);
+    }
+
+    [Fact]
+    public void ACutForAPartyMembersStrikeDoesNotLandOnWhatReadsAsTheOpening()
+    {
+        // No time to turn: the chain cuts into the first take. With the opening priced out, it doesn't land centred on the party member
+        // struck at the opening's distance and height.
+        var hero = new Combatant(7, Characters.Create(Characters.Alaron() with { Id = Entity(0x2107) }),
+            new EntityBody(RecordId.Hex(RecordTypes.Actor, 0x33DB), 0.7f, 1, 1), new Body(Vector3.Zero, 0.7f), CombatantFlags.Active) { Party = true };
+        // The band at 10°: at 18° every candidate this one-blow scene makes near the struck reads as the opening, so the chain pays for one (priced out, never refused).
+        var t = Tuning with { ChainCutWider = 0.5f, ChainCutOpening = 400, ChainOpeningPitch = 10 };
+        var blow = Blow(_b, At(-1.5f, 0), hero, At(0, 0), 20, 0);
+        var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50), Bounds, t), (c, _) => _places.TryGetValue(c, out var p) ? p : null, [_b, hero]);
+        var plan = CameraChain.Plan([blow], 0, Pose(At(35, 35), 180, 12, 8), CameraDice.For(1, 0), field)!;
+        Assert.True(plan.Transitions[0].Cut);
+        var landed = plan.Takes[0].Take.Running(plan.Transitions[0].Leave);
+        Assert.False(CameraChain.ReadsAsOpening(landed, [new(hero, At(0, 0), 0.7f)], t), $"landed {landed}");
+    }
+
+    [Fact]
     public void SidesFireForASwapAndNotForNearPoses()
     {
         HeldBody[] held = [new(_a, At(-2, 0), 0.7f), new(_b, At(2, 0), 0.7f)];

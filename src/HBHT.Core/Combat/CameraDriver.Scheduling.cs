@@ -27,7 +27,7 @@ public sealed partial class CameraDriver
         CameraTake? to = null, seeing = null;
         foreach (var c in (i >= 0 ? [plan.Takes[i].Take] : Enumerable.Empty<CameraTake>()).Concat(_lastPlanning?.ByCost() ?? []))
         {
-            if (c.Running(now) is var p && p.Distance >= shown.Distance * t.PlannerCutWider && field.Arena.Framed(p, new ShotSubject(shown.Aim))
+            if (CameraChain.Widens(shown, c.Running(now), t)
                 && field.Arena.Sees(c.Running(r.Strike), subject, bodies) is null)
             {
                 to = c;
@@ -57,7 +57,7 @@ public sealed partial class CameraDriver
         if (Log is { } log)
         {
             var landed = to.Running(now);
-            var wider = landed.Distance >= shown.Distance * t.PlannerCutWider && field.Arena.Framed(landed, new ShotSubject(shown.Aim));
+            var wider = CameraChain.Widens(shown, landed, t);
             log.Cuts.Add(new DriverCut(now, k + 1, r.Strike, string.Create(CultureInfo.InvariantCulture, $"{now}: cut for {r.Target.Sheet.Name} struck at {r.Strike}, unseen ({why}), to {(ReferenceEquals(to, i >= 0 ? plan.Takes[i].Take : null) ? "the take holding it" : "a candidate")}, {(wider ? "wider" : "the fallback, none wider")}: {shown.Distance:F1} to {landed.Distance:F1} units, turned {MathF.Abs(Shot.Wrap(landed.Yaw - shown.Yaw)) / Deg:F0}°, the aim it left {(field.Arena.Framed(landed, new ShotSubject(shown.Aim)) ? "in frame" : "out of frame")}, the strike {(field.Arena.Sees(to.Running(r.Strike), subject, bodies) is null ? "seen" : "unseen")}")));
             log.Note(log.Cuts[^1].Note);
         }

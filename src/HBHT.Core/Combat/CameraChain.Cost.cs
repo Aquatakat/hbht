@@ -80,7 +80,12 @@ public static partial class CameraChain
         var shortBy = need - Math.Max(0, there);
         var cut = shortBy > t.ChainShortMost;
         if (cut)
-            terms.Add(new(Cut, t.ChainCut));
+        {
+            // Rule 7: a cut is priced by what it lands on, as drawn on the tick it's made (a cut's Leave below).
+            var at = Math.Max(left.Tick, reachedTick);
+            terms.Add(new(Cut, CutCost(running is not null && at > left.Tick ? running(at) : left.Pose, into is not null ? into(at) : reached.Pose,
+                reached.Held, t)));
+        }
         else
         {
             if (turn * t.ChainTurn > 0)
@@ -166,6 +171,55 @@ public static partial class CameraChain
         }
 
         Shot From(int tick) => running is null ? left.Pose : running(tick);
+    }
+
+    /// <summary>
+    /// A cut's price by what it lands on (rule 7, slice 14): <see cref="CameraTuning.ChainCut"/>, times
+    /// <see cref="CameraTuning.ChainCutWider"/> where <paramref name="landed"/> <see cref="Widens"/> <paramref name="shown"/> and doesn't
+    /// read as the turn's opening; <see cref="CameraTuning.ChainCutOpening"/> more where it reads as the opening (<see cref="ReadsAsOpening"/>),
+    /// wider or not. At 1 and 0 every cut costs <see cref="CameraTuning.ChainCut"/>, as before.
+    /// </summary>
+    public static float CutCost(Shot shown, Shot landed, IReadOnlyList<HeldBody> held, CameraTuning t)
+    {
+        if (t.ChainCutWider == 1 && t.ChainCutOpening == 0)
+            return t.ChainCut;
+        if (ReadsAsOpening(landed, held, t))
+            return t.ChainCut + t.ChainCutOpening;
+        return Widens(shown, landed, t) ? t.ChainCut * t.ChainCutWider : t.ChainCut;
+    }
+
+    /// <summary>
+    /// Whether a cut from <paramref name="shown"/> to <paramref name="landed"/> reads as a pull-back and not the similar angle rule 7
+    /// avoids: at least <see cref="CameraTuning.PlannerCutWider"/> times as far back, with the aim it left still in frame, so it holds
+    /// what the camera was showing. The chain's pricing and the driver's net both ask this.
+    /// </summary>
+    public static bool Widens(Shot shown, Shot landed, CameraTuning t) =>
+        landed.Distance >= shown.Distance * t.PlannerCutWider
+        && ShotJudge.Fault(landed, new ShotSubject(shown.Aim), new SightQuestion { Lens = t.Lens }) is null;
+
+    /// <summary>
+    /// Whether <paramref name="pose"/> reads as rule 17's opening, the shot that tells the player a character is theirs (rule 7 as the
+    /// user read it, Dec 3): a party member among <paramref name="held"/> in the middle of the frame (across and up within
+    /// <see cref="CameraTuning.ChainOpeningMiddle"/> of the margins), the eye within <see cref="CameraTuning.ChainOpeningNear"/> times
+    /// either way of <see cref="CameraTuning.PlannerOpenDistance"/> from it, and the pitch at most
+    /// <see cref="CameraTuning.ChainOpeningPitch"/> degrees from <see cref="CameraTuning.PlannerOpenPitch"/>.
+    /// </summary>
+    public static bool ReadsAsOpening(Shot pose, IReadOnlyList<HeldBody> held, CameraTuning t)
+    {
+        if (MathF.Abs(pose.Pitch / Deg - t.PlannerOpenPitch) > t.ChainOpeningPitch)
+            return false;
+        for (var i = 0; i < held.Count; i++)
+        {
+            var h = held[i];
+            if (!h.Body.Party)
+                continue;
+            var (x, y, _) = ShotFraming.OnScreen(pose, h.At, t.Lens);
+            var d = Vector3.Distance(pose.Eye, h.At);
+            if (MathF.Abs(x) <= t.ChainOpeningMiddle && MathF.Abs(y) <= t.ChainOpeningMiddle
+                && d >= t.PlannerOpenDistance / t.ChainOpeningNear && d <= t.PlannerOpenDistance * t.ChainOpeningNear)
+                return true;
+        }
+        return false;
     }
 
     /// <summary>The way a move turns the yaw: 1 for a left (the yaw rising), -1 for a right.</summary>

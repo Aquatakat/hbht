@@ -1177,6 +1177,27 @@ public sealed record CameraTuning
     public float ChainCut { get; init; } = 400;
 
     /// <summary>
+    /// A cut priced by what it lands on (rule 7, <see cref="CameraChain.CutCost"/>): one that <see cref="CameraChain.Widens"/> the shot
+    /// it leaves costs <see cref="ChainCut"/> times this. 1 prices it as a cut to a like angle, the baseline before slice 14.
+    /// </summary>
+    public float ChainCutWider { get; init; } = 0.375f;
+
+    /// <summary>A cut landing on what reads as the turn's opening (<see cref="CameraChain.ReadsAsOpening"/>) costs this more than
+    /// <see cref="ChainCut"/>, wider or not, so the chain cuts there only where nothing else will do. 0 is the baseline before slice 14.</summary>
+    public float ChainCutOpening { get; init; } = 400;
+
+    /// <summary>What reads as the opening (<see cref="CameraChain.ReadsAsOpening"/>): a party member within this share of the margins
+    /// of the middle, across and up.</summary>
+    public float ChainOpeningMiddle { get; init; } = 0.25f;
+
+    /// <summary>What reads as the opening: the eye within this ratio either way of <see cref="PlannerOpenDistance"/> from the party member.</summary>
+    public float ChainOpeningNear { get; init; } = 1.4f;
+
+    /// <summary>What reads as the opening: the pitch within this many degrees of <see cref="PlannerOpenPitch"/>, 2° to 30°, the user's "low-medium
+    /// angle" (the chain's pitches run to <see cref="TakePitchMost"/> 45). At 10 a cut 23° down onto Brenna from behind her (`200758` 14235) passed.</summary>
+    public float ChainOpeningPitch { get; init; } = 18;
+
+    /// <summary>
     /// Thinning a group's candidates before the path: its cheapest this many, every one from the present pose, and the cheapest at each
     /// <see cref="ChainBin"/> degrees of yaw and each pitch, by the yaw it's reached at and by the yaw it's left at.
     /// </summary>
