@@ -487,7 +487,7 @@ Tests: `tests/HBHT.Core.Tests/Camera{Moment,Scorer,Chain}Tests.cs`, and `tests/H
 
 **Working with agents.** Tapes become rule changes the user approves, then briefs from the rules, never note by note. One slice an agent, starting with `git merge --ff-only <tip>`, `HBHT_ROMS` set to the checkout's `roms`, no junctions; copy its scripts out before its worktree goes. A diagnosis-only run before a build has paid twice. An exact slice proves itself by the same chain at every plan (`HBHT_TRACE_PLANS` diffed); a slice that changes pictures lists each strike before and after, measured on the merged tree. Don't patch the old camera to make a comparison fairer. A bridge between two mechanisms, a carried value or a flag, is another patch; the clean wins have been a mechanism removed or information already there used. No camera items in `docs/user-checks.md`: the user judges feel from their own recordings.
 
-**The test host's crash.** `dotnet test` sometimes dies with exit code -1073741819 and 0 failed. It's the user's machine, which they're replacing: run it again.
+**The test host's crash.** `dotnet test` sometimes dies with exit code -1073741819 and 0 failed. It's the user's machine, which they're replacing: run it again. The same fault can show as a `StartEarlyTests` test failing on an exception its code can't throw (a `NullReferenceException` in `BattleComposer.Index` or `Slowest`, a dictionary's "concurrent update" in `Bring`), a different test each run and none when the class runs alone; `TheTimelineForetellsWhatIsDrawn` was one, which runs no planner and so no second thread. The only thread but the game's is a plan's search, which reads frozen tables (`FrozenField`).
 
 ## 16. Open, known wrong and waiting on the user
 
