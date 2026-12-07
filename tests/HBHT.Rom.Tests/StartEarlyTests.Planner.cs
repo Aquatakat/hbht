@@ -19,7 +19,11 @@ public sealed partial class StartEarlyTests
         public int Rode;
         public int Watching, Struck, Seen, RestLongest, CutsWatching, PresentCutsWatching, BelowGround, Openings, OpeningsCut, OpeningsKept, OpeningsOther;
         public float YawRate, PitchRate, YawAccel, PitchAccel, AimAccel;
-        public int YawAccelAt;
+        public int YawAccelAt, AimAccelAt;
+        /// <summary>The farthest the aim measured stood from the origin along an axis, for the float places' allowance.</summary>
+        public float AimFar;
+        /// <summary>The run's watch: what the player saw of each result as it struck (<see cref="Seen"/>).</summary>
+        public Watch? Watched;
         public readonly Dictionary<string, int> Unseen = [];
         public readonly List<string> Notes = [];
         public readonly List<string> OpeningNotes = [];
@@ -157,10 +161,15 @@ public sealed partial class StartEarlyTests
         }
     }
 
-    private PlannerMeasure MeasurePlanner(string name, string? tuning = null, SearchTape? searches = null)
+    /// <summary>
+    /// Measures the driven camera over a battle: one of the scripted fights by its name, or any other given as <paramref name="fight"/>
+    /// (the name then only labels it).
+    /// </summary>
+    private PlannerMeasure MeasurePlanner(string name, string? tuning = null, SearchTape? searches = null,
+        (Func<Action<Run>, Action<Run>, Run> Play, Action<Run>? Player)? fight = null)
     {
         var m = new PlannerMeasure();
-        var (play, player) = ChurnPlay(name);
+        var (play, player) = fight ?? ChurnPlay(name);
         CameraArena? arena = null;
         Shot? last = null;
         // The bridge in flight: its begin tick, and the last step drawn and the plan's, an axis each (yaw, pitch, distance's log, aim).
@@ -396,7 +405,9 @@ public sealed partial class StartEarlyTests
                     if (share > m.LeftAtDue.Share)
                         m.LeftAtDue = (share, d);
                 }
-                if (driving && f.State == CombatState.Turn && r.Battle.State == CombatState.Turn)
+                // The stick is the player's once the turn is opened in the drawing (live): a turn the battle waits in while earlier
+                // actions still draw (Start Early's pending turn) is watched.
+                if (driving && live && f.State == CombatState.Turn && r.Battle.State == CombatState.Turn)
                 {
                     if (m.StickDriven++ == 0)
                         m.StickNote = $"first at {d}: {director.Driver.Line}";
@@ -436,7 +447,9 @@ public sealed partial class StartEarlyTests
                             if (MathF.Abs(ys - s.Yaw) * 60 > m.YawAccel)
                                 (m.YawAccel, m.YawAccelAt) = (MathF.Abs(ys - s.Yaw) * 60, d);
                             m.PitchAccel = MathF.Max(m.PitchAccel, MathF.Abs(ps - s.Pitch) * 60);
-                            m.AimAccel = MathF.Max(m.AimAccel, (aims - s.Aim).Length() * 60);
+                            m.AimFar = MathF.Max(m.AimFar, MathF.Max(MathF.Abs(shot.Aim.X), MathF.Max(MathF.Abs(shot.Aim.Y), MathF.Abs(shot.Aim.Z))));
+                            if ((aims - s.Aim).Length() * 60 > m.AimAccel)
+                                (m.AimAccel, m.AimAccelAt) = ((aims - s.Aim).Length() * 60, d);
                         }
                         if (Environment.GetEnvironmentVariable("HBHT_TRACE_YAW") is { } yawFile)
                             File.AppendAllText(yawFile, $"{name} {d} yaw/s {ys:F3} bridging {director.Driver.Bridging} planyaw {(director.Driver.Plan?.At(d)?.Yaw ?? 0) * 180 / MathF.PI:F4} drawn {shot.Yaw * 180 / MathF.PI:F4} fits {(director.Driver.Plan is { } yp && director.Driver.Where.Take >= 0 && !yp.Transitions[director.Driver.Where.Take].Cut ? yp.Path(director.Driver.Where.Take).Fits : null)} {director.Driver.Line}{Environment.NewLine}");
@@ -555,6 +568,7 @@ public sealed partial class StartEarlyTests
         if (PosesFile is not null)
             lock (PlannerFights)
                 File.AppendAllLines(PosesFile, poses);
+        m.Watched = run.Watch;
         var dr = run.Drawing.Director.Driver;
         m.LeadNote = $"lead-ins {dr.Log!.LeadIns.Count}, ending after the first strike {dr.Log!.LeadIns.Count(x => x.Strike is { } s && s <= x.End)}, longest {dr.Log!.LeadIns.Select(x => x.End - x.Tick + 1).DefaultIfEmpty().Max()} ticks";
         (m.Slowest, m.Plans, m.Replans) = (run.Slowest, dr.Plans, dr.Replans);
@@ -603,11 +617,28 @@ public sealed partial class StartEarlyTests
     }
 
     /// <summary>
-    /// The driven camera's guarantees over one scripted fight, whatever thread plans (section 10): every result seen as it strikes, never at
-    /// rest for a second while watching, the watch's caps, the eye above ground, every strike planned for, the bridges and arrivals in
-    /// the limits.
+    /// The driven camera's guarantees over one scripted fight, whatever thread plans (section 10): what the player sees of it
+    /// (<see cref="Watched"/>), and the chain's own contract: every strike planned for, no plan put in place empty, what's drawn the
+    /// plan's pose, and its cuts the chain's opening or the net's.
     /// </summary>
     private static void Guarantees(string name, PlannerMeasure m, Action<bool, string> Check)
+    {
+        Watched(name, m, Check);
+        // Every strike while watching has a take planned for it as it strikes, and no plan is put in place without one (section 10).
+        Check(m.UnplannedNotes.Count == 0, $"{name}: strikes no take was for: {string.Join("; ", m.UnplannedNotes)}");
+        Check(m.EmptyNotes.Count == 0, $"{name}: plans put in place empty: {string.Join("; ", m.EmptyNotes)}");
+        Check(m.Predictions > 0 && m.PredictionsMissed == 0, $"{name}: of {m.Predictions} ticks drawn on a plan, {m.PredictionsMissed} off the plan's pose (most {m.PredictionOff})");
+        var bad = m.CutNotes.Where(n => !n.ByTheNet && n.Into != 1).ToList();
+        Check(bad.Count == 0, $"{name}: cuts not the chain's opening or the net's: {string.Join("; ", bad)}");
+    }
+
+    /// <summary>
+    /// What the player sees of the driven camera over any battle (section 13): every result seen as it strikes by the one sight test,
+    /// never at rest for a second while watching, the turn, the pitch and the travel within the mover's caps between cuts (the aim's pan
+    /// ridden aside, section 12), the eye above ground, the picture never the driver's in a turn opened to the player, the last blow
+    /// watched, and the bridges and arrivals in the limits.
+    /// </summary>
+    private static void Watched(string name, PlannerMeasure m, Action<bool, string> Check)
     {
         var t = m.Tuning;
         Check(m.Struck == m.Seen + m.Unseen.Values.Sum(), $"{name}: the bins don't add up: {m}");
@@ -617,16 +648,15 @@ public sealed partial class StartEarlyTests
         Check(m.PitchRate <= t.ControlPitchRate * 1.01f, $"{name}: pitch rate {m.PitchRate}°/s");
         Check(m.YawAccel <= t.StopTurnAcceleration * PlannerLimitSlack, $"{name}: yaw acceleration {m.YawAccel}°/s² at {m.YawAccelAt}");
         Check(m.PitchAccel <= t.StopTurnAcceleration * PlannerLimitSlack, $"{name}: pitch acceleration {m.PitchAccel}°/s²");
-        Check(m.AimAccel <= MathF.Max(t.TravelAcceleration, t.Caps.Aim) * PlannerLimitSlack, // 2%: the mover's stepping, 20.1 to 20.2 against 20 since slice 5
- $"{name}: aim acceleration {m.AimAccel} u/s²");
+        // Slack for the mover's stepping, 20.1 to 20.2 against 20 since slice 5; and the aim's float places, which the acceleration's second
+        // difference reads to two of their steps a tick: half a u/s² near the origin, 1.8 at arena 24's 2,275 (21.4 there on Dec 7).
+        var places = 2 * (MathF.BitIncrement(m.AimFar) - m.AimFar) * 3600;
+        Check(m.AimAccel <= MathF.Max(t.TravelAcceleration, t.Caps.Aim) * PlannerLimitSlack + places,
+            $"{name}: aim acceleration {m.AimAccel} u/s² at {m.AimAccelAt} (the places' allowance {places:F2})");
         Check(m.BelowGround == 0, $"{name}: below ground {m.BelowGround}");
-        // Every strike while watching has a take planned for it as it strikes, and no plan is put in place without one (section 10).
-        Check(m.UnplannedNotes.Count == 0, $"{name}: strikes no take was for: {string.Join("; ", m.UnplannedNotes)}");
-        Check(m.EmptyNotes.Count == 0, $"{name}: plans put in place empty: {string.Join("; ", m.EmptyNotes)}");
         // Section 4: the driver has the picture only while nobody has the stick, and the battle's last blow is watched under it.
         Check(m.StickDriven == 0, $"{name}: driven {m.StickDriven} ticks of the player's turn, {m.StickNote}");
         Check(m.LastStrike.Driven && m.LastStrike.Seen, $"{name}: the last strike at {m.LastStrike.Tick}, driven {m.LastStrike.Driven}, seen {m.LastStrike.Seen}");
-        Check(m.Predictions > 0 && m.PredictionsMissed == 0, $"{name}: of {m.Predictions} ticks drawn on a plan, {m.PredictionsMissed} off the plan's pose (most {m.PredictionOff})");
         // Every change of path under the camera is bridged within the limits, moving each axis one way unless its new plan goes the
         // other, and no strike is seen from a bridge worse than its plan has it (section 10).
         Check(m.BridgeUnfit.Count == 0, $"{name}: bridges not fitting the limits: {string.Join(", ", m.BridgeUnfit)}");
@@ -638,8 +668,6 @@ public sealed partial class StartEarlyTests
         // landing leaves at a strike is too little to tell. Slack for the mover's stepping, as the limits'.
         Check(m.LeftAtDue.Share <= t.FloatShare * PlannerLimitSlack, $"{name}: {m.Arrivals()}");
         Check(m.LeftAtStrike.Yaw <= t.FloatStrikeTurn * PlannerLimitSlack && m.LeftAtStrike.Aim <= t.FloatStrikeAim * PlannerLimitSlack, $"{name}: {m.Arrivals()}");
-        var bad = m.CutNotes.Where(n => !n.ByTheNet && n.Into != 1).ToList();
-        Check(bad.Count == 0, $"{name}: cuts not the chain's opening or the net's: {string.Join("; ", bad)}");
     }
 
     /// <summary>

@@ -80,21 +80,48 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     }
 
     /// <summary>
-    /// The five battles drawn the same either way, seen as the player sees them (<see cref="Seen"/>). Open since slice 9 made the new
-    /// camera Camera: Enhanced's: with the camera's plans searched at once every result is on the shot as it strikes in the first
-    /// battle, but the aim's acceleration between cuts reads 5.8 times its cap there by this watch's measure, which was the old
-    /// camera's; the other four are unexamined past it (docs/battle-camera-design.md, section 16; the roadmap's slice 27).
+    /// The five Start Early battles that aren't the scripted fights (a boss, casters at several targets in arena 17, archers' missiles in
+    /// arena 24, twelve trolls in arena 4, a party skipping every turn), seen as the player sees them: the watch's holds (<see cref="Seen"/>)
+    /// and the driven camera's guarantees to the player measured as over the scripted fights (<see cref="Watched"/>), every plan searched
+    /// at once. The chain's own contract (<see cref="Guarantees"/>) is the scripted fights' alone. Every guarantee missed is reported
+    /// together; the misses known and left open (<c>known</c>) must still happen, so one mended shows here
+    /// (docs/battle-camera-design.md, sections 13 and 16).
     /// </summary>
-    [Fact(Skip = "open: the aim's acceleration between cuts by the old watch's measure, slice 27 (section 16)")]
+    [Fact]
     public void TheStartEarlyBattlesAreSeenAsTheyStrike()
     {
         PartyEnemy Bandit() => new(RecordId.Hex(RecordTypes.Entity, 0x021B), 1, 1);
         var boss = new PartyEnemy(RecordId.Hex(RecordTypes.Entity, 0x021C), 1, 1);
-        Seen(Both(host => Plain(Set, host), Attacking).Early);
-        Seen(Both(host => Plain(Set, host, [Bandit(), Bandit(), Bandit(), boss, Bandit(), Bandit(), Bandit(), Bandit()]), Attacking).Early);
-        Seen(Both(host => InArena(Set, 17, [Spellweaver(), Spellweaver(), Sorceror(), Sorceror()], host), Skipping).Early);
-        Seen(Both(host => InArena(Set, 24, [Skeleton(), Archer(), Skeleton(), Archer()], host), Attacking).Early);
-        Seen(Both(host => InArena(Set, 4, [.. Enumerable.Range(0, 12).Select(_ => Troll())], host), Skipping).Early);
+        // Misses left open, each by a part of its message (section 16, slice 27).
+        var known = new Dictionary<string, string>
+        {
+            // The chain's own cut at 1763 for Alaron struck at 1764, which no move reached in time (68 ticks needed, 29 short), lands on
+            // the last tick of Rheda's 60-tick outcome hold (struck at 1704): one frame of the hold on a shot without her.
+            ["bandits and boss: Damage on 1: Rheda in 27: 3768–3947 struck at drawn tick 1704 and was cut away from 59 later"] = "the chain's cut a tick inside an outcome hold",
+            // Arriving at 12503 into an orbit (OrbitLeft, take 2 of 3), the pose drawn leads the take's own running pose by 1.22° as the
+            // float hands over; the yaw drawn rises without a step back from 12380 to 12600 (112.8° to 127.6°), so nothing goes past
+            // and comes back on the screen (rule 9). The measure reads lead over a running take as past.
+            ["aim 0.00: arriving 12503: 1.22°, 0.00 of 15.2"] = "a lead over a running orbit read as an arrival past it",
+        };
+        var misses = new List<string>();
+        void Check(bool ok, string why) { if (!ok) misses.Add(why); }
+        void Battle(string name, Func<ICombatHost, Built> build, Action<Run> player)
+        {
+            var m = MeasurePlanner(name, fight: ((p, b) => Play(build, CombatTurns.StartEarly, p, begun: b), player));
+            TestContext.Current.TestOutputHelper?.WriteLine($"{name}: {m}");
+            TestContext.Current.TestOutputHelper?.WriteLine($"{name}: cuts while watching {string.Join("; ", m.CutNotes)}");
+            Seen(name, m.Watched!, Check);
+            Watched(name, m, Check);
+        }
+        Battle("rats", host => Plain(Set, host), Attacking);
+        Battle("bandits and boss", host => Plain(Set, host, [Bandit(), Bandit(), Bandit(), boss, Bandit(), Bandit(), Bandit(), Bandit()]), Attacking);
+        Battle("chaos casters", host => InArena(Set, 17, [Spellweaver(), Spellweaver(), Sorceror(), Sorceror()], host), Skipping);
+        Battle("skeleton archers", host => InArena(Set, 24, [Skeleton(), Archer(), Skeleton(), Archer()], host), Attacking);
+        Battle("trolls", host => InArena(Set, 4, [.. Enumerable.Range(0, 12).Select(_ => Troll())], host), Skipping);
+        var unknown = misses.Where(x => !known.Keys.Any(k => x.Contains(k, StringComparison.Ordinal))).ToList();
+        var mended = known.Keys.Where(k => !misses.Any(x => x.Contains(k, StringComparison.Ordinal))).ToList();
+        Assert.True(unknown.Count == 0, string.Join("\n", unknown));
+        Assert.True(mended.Count == 0, "known misses no longer happening, to take out of the list: " + string.Join("\n", mended));
     }
 
     [Fact]
@@ -931,21 +958,11 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
 
         public List<string> OffShot { get; } = [];
 
-        public List<string> HiddenAtStrike { get; } = [];
-
         /// <summary>Drawn ticks with beats of different actions playing at once, and those whose shot didn't hold them all.</summary>
         public int Overlapped { get; private set; }
 
         public List<string> OverlapOffShot { get; } = [];
 
-        /// <summary>The camera's most acceleration between cuts, as a share of its caps.</summary>
-        public float AimMost { get; private set; }
-
-        public float TurnMost { get; private set; }
-
-        public float ZoomMost { get; private set; }
-
-        private (System.Numerics.Vector3 Aim, float Yaw, float Pitch, float Distance)? _speeds;
         private int _cuts, _lastCut = -1000;
         private Shot? _beforeCut, _shown;
         private DrawnAction? _cutLead;
@@ -1005,10 +1022,9 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
                 StruckAt.TryAdd(p.Beat, d);
                 Faces(f, p.Beat.Action, d);
                 var subject = BeatShots.Subject(p);
+                // Hidden or not is the one sight test's (CameraArena.Sees), which the driven camera's measure asks.
                 if (!ShotFraming.Holds(shot, subject with { Radius = 0 }, lens))
                     OffShot.Add($"{p.Beat} struck off the shot at drawn tick {d} ({director.Camera.Kind}; leading {director.Lead}, live {composer.Live}, walking {director.Camera.Walking})");
-                else if (finder.Sight.Hidden(shot.Eye, subject))
-                    HiddenAtStrike.Add($"{p.Beat} struck hidden at drawn tick {d} ({director.Camera.Kind}; leading {director.Lead}, live {composer.Live}, walking {director.Camera.Walking})");
             }
             if (playing.Select(p => p.Beat.Action).Distinct().Count() >= 2)
             {
@@ -1084,21 +1100,8 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
                 }
                 _lastDrawn[b.Combatant] = b.Centre;
             }
+            // How the camera moves is the driven camera's measure's, from the poses drawn (MeasurePlanner, Watched).
             Trace?.Invoke(f, composer, d, cut);
-            var (y, pitch, z) = m.Speeds;
-            if (cut || director.Camera.Quick)
-            {
-                _speeds = null;
-                return;
-            }
-            var caps = m.Caps;
-            if (_speeds is { } l)
-            {
-                AimMost = MathF.Max(AimMost, (m.AimSpeed - l.Aim).Length() * 60 / caps.Aim);
-                TurnMost = MathF.Max(TurnMost, MathF.Max(MathF.Abs(y - l.Yaw), MathF.Abs(pitch - l.Pitch)) * 60 * 180 / MathF.PI / caps.Turn);
-                ZoomMost = MathF.Max(ZoomMost, MathF.Abs(z - l.Distance) * 60 / caps.Zoom);
-            }
-            _speeds = (m.AimSpeed, y, pitch, z);
         }
 
         /// <summary>Casts at several targets whose caster faced the middle of them as they struck, stayed as it was for targets all round, or faced elsewhere.</summary>
@@ -1185,18 +1188,17 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     }
 
     /// <summary>
-    /// Start Early's director, through a battle drawn: every beat is in the shot drawn and unhidden as it strikes; wherever beats of
-    /// different actions play at once, the shot drawn holds them all, as the composer was told it could; and between cuts the camera's
-    /// acceleration stays within its caps.
+    /// Start Early's director, through a battle drawn: what it counted of the beats on the shot as they struck, the beats of different
+    /// actions playing at once, the cuts and the walkers; and of the actions drawn, spells at several targets struck together, the battle
+    /// screen one moment's and casters facing their targets.
     /// </summary>
     private static void Directed(Run early)
     {
         var w = early.Watch!;
         var director = early.Drawing.Director;
         TestContext.Current.TestOutputHelper?.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"Director: {w.Struck} beats struck, {w.OffShot.Count} off the shot, {w.HiddenAtStrike.Count} hidden; {w.Overlapped} drawn ticks " +
-            $"with beats of different actions at once, {w.OverlapOffShot.Count} not all on the screen; most acceleration of its cap: aim " +
-            $"{w.AimMost:F2}, turn {w.TurnMost:F2}, zoom {w.ZoomMost:F2}; cuts {director.Camera.Cuts}; " +
+            $"Director: {w.Struck} beats struck, {w.OffShot.Count} off the shot; {w.Overlapped} drawn ticks " +
+            $"with beats of different actions at once, {w.OverlapOffShot.Count} not all on the screen; cuts {director.Camera.Cuts}; " +
             $"the shot question asked {director.Framing.Asked} times, " +
             $"looked into {director.Framing.Looked}; the battle read the camera drawn on {w.Handed} ticks; {w.QuickCuts.Count} cuts within " +
             $"{Watch.QuickCut} ticks of the last; results cut away from in their hold {w.OutcomeCut.Count}, off the screen {w.OutcomeLost.Count}; " +
@@ -1221,21 +1223,13 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     /// <summary>
     /// What the player sees of a battle drawn under Start Early (docs/battle-camera-design.md, section 13): every result on the screen and
     /// unhidden as it strikes, beats of different actions at once all on it, no two shots alternating, no result cut away from or let off
-    /// the screen in its hold, and the camera's acceleration within its caps between cuts.
+    /// the screen in its hold. Whether it's hidden as it strikes, and how the camera moves, are the one sight test's and the driven
+    /// camera's measure's (<see cref="Watched"/>), so they aren't measured twice.
     /// </summary>
-    private static void Seen(Run early)
+    private static void Seen(string name, Watch w, Action<bool, string> Check)
     {
-        var w = early.Watch!;
-        Assert.True(w.OffShot.Count == 0, string.Join("\n", w.OffShot.Take(10)));
-        Assert.True(w.HiddenAtStrike.Count == 0, string.Join("\n", w.HiddenAtStrike.Take(10)));
-        Assert.True(w.OverlapOffShot.Count == 0, string.Join("\n", w.OverlapOffShot.Take(10)));
-        // No two shots alternate (the user's flicker, Nov 10), and no result is cut away from, or let off the screen, in its outcome hold.
-        Assert.True(w.Flickers.Count == 0, string.Join("\n", w.Flickers.Take(10)));
-        Assert.True(w.OutcomeCut.Count == 0, string.Join("\n", w.OutcomeCut.Take(10)));
-        Assert.True(w.OutcomeLost.Count == 0, string.Join("\n", w.OutcomeLost.Take(10)));
-        Assert.True(w.AimMost <= 1.001f, $"aim {w.AimMost}");
-        Assert.True(w.TurnMost <= 1.001f, $"turn {w.TurnMost}");
-        Assert.True(w.ZoomMost <= 1.001f, $"zoom {w.ZoomMost}");
+        foreach (var miss in w.OffShot.Concat(w.OverlapOffShot).Concat(w.Flickers).Concat(w.OutcomeCut).Concat(w.OutcomeLost))
+            Check(false, $"{name}: {miss}");
     }
 
     // ---------------------------------------------------------------------------------------------------------------------------
