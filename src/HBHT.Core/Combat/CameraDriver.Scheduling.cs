@@ -204,8 +204,7 @@ public sealed partial class CameraDriver
             return null;
         var why = new PlanReason(PlanCause.Begun, tl.Complete);
         (Active, _begin, _pending, _signature, _version, _complete) = (true, now, null, Signature(moments, 0), tl.Version, tl.Complete);
-        if (t.PlannerMemoryWatched != 0)
-            (_yawWay, _slideWay) = (default, default);
+        (_yawWay, _slideWay) = (default, default);
         _cutFor.Clear();
         (_opening, _lead, _offer, _leftover) = (null, null, null, null);
         _lastPlanning = planning;
@@ -576,14 +575,14 @@ public sealed partial class CameraDriver
 
     /// <summary>The pose drawn as of drawn tick <paramref name="now"/>, every tick the planner is on: the way the watching camera last
     /// moved, which a plan's start remembers (rule 9, <see cref="ChainStart.Last"/>).</summary>
-    public void Saw(CappedMotion motion, int now, CameraTuning t)
+    public void Saw(CappedMotion motion, int now)
     {
         if (_drawnLast is { } same && same.Tick == now)
             return;
         var c = motion.Current;
         // Only moves the watching camera makes are remembered (rule 9): the driver's plan or the aim's pan it rides. The follow camera in
         // the player's turn and the hold slowing onto rest after it are the view the turn left, only where the camera starts from (rule 10).
-        var watched = t.PlannerMemoryWatched == 0 || Active && (Plan is not null || _lead is { } ld && now <= ld.End);
+        var watched = Active &&(Plan is not null || _lead is { } ld && now <= ld.End);
         if (watched && _drawnLast is { } s && s.Tick == now - 1)
         {
             var dy = Shot.Wrap(c.Yaw - s.Pose.Yaw);

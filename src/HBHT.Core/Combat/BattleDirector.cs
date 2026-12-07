@@ -159,7 +159,7 @@ public sealed class BattleDirector
         // camera or the opening takes the picture again.
         // The way the camera last moved, while the driver has the picture, for the next plan's start (rule 9).
         if (Camera.Motion is { } seen)
-            Driver.Saw(seen, d, t);
+            Driver.Saw(seen, d);
         if (PlayerHasStick(composer) && _scene.Current is { } aimer && !_scene.Controlled(aimer) && Camera.Motion is { } aiming)
         {
             if (AimCursor(aimer) is { } cursor)

@@ -916,12 +916,6 @@ public sealed record CameraTuning
     /// <inheritdoc cref="PlannerLeftoverWithin"/>
     public float PlannerLeftoverYaw { get; init; } = 10;
 
-    /// <summary>
-    /// 1: a plan's start remembers only the ways the watching camera moved (the driver's plan, or the aim's pan it rides), not the
-    /// follow camera's in the player's turn nor the hold slowing onto rest after it (rule 10). 0: every way the camera moved, as on Nov 29.
-    /// </summary>
-    public int PlannerMemoryWatched { get; init; } = 1;
-
     /// <summary>How much farther than the pose drawn a take the net cuts to must be, as a ratio of its distance, to count as wider: a
     /// pull-back that reads as one, not the similar angle rule 7 avoids. <see cref="TakeWider"/> is the candidates' own step, a separate number.</summary>
     public float PlannerCutWider { get; init; } = 1.25f;

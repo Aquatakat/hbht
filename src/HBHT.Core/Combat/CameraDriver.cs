@@ -207,8 +207,7 @@ public sealed partial class CameraDriver
                 Cancel(stale);
             (Active, _begin, _pending, _signature) = (true, now, null, "");
             Place(null);
-            if (t.PlannerMemoryWatched != 0)
-                (_yawWay, _slideWay) = (default, default);
+            (_yawWay, _slideWay) = (default, default);
             _cutFor.Clear();
             _opening = null;
             _lead = null;
@@ -228,7 +227,7 @@ public sealed partial class CameraDriver
             (_drawnOf, _bridge, _ahead) = (null, null, null);
         }
         _offer = null;
-        Saw(motion, now, t);
+        Saw(motion, now);
         if (_lead is { } led && now > led.End)
             _lead = null;
         Caps(motion, t);
