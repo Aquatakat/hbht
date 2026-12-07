@@ -34,6 +34,18 @@ Godot's .NET export publishes each project self-contained, so each app's data fo
 
 The trim warnings are about our own assemblies' reflection, which partial trimming leaves alone, so they're suppressed (`TreatWarningsAsErrors` would fail the export on them). After publishing, the props delete what only a debugger or a crash dump uses (the DAC `mscordaccore`, `mscordbi`, `createdump`, the PDB writer `Microsoft.DiaSymReader.Native`) and HTTP/3's `msquic.dll`, which trimming turns off: about 7 MB a platform.
 
+**ReadyToRun.** The export is published ReadyToRun (`PublishReadyToRun`): each assembly carries precompiled code beside its IL, so a battle's first ticks don't wait on the JIT ([runtime](runtime.md#how-the-core-is-built)). Trimming rewrites the framework's assemblies without the precompiled code the runtime pack ships them with (28 of the 34 `System.*` the game keeps have it in the pack, 27.5 MB; trimmed, 4.7 MB with none), so without this the packages JIT-compiled the framework as well as ours. Godot's export publishes with the runtime identifier, so crossgen runs. GodotSharp is left out (`PublishReadyToRunExclude`), as its code alone would be 9 MB an app; start-up with it was no quicker. Measured on Windows, the game's data folder against the trimmed one before:
+
+| Variant | Ours (HBHT.*) | GodotSharp | Framework | Portable zip | Unpacked | MSI |
+| --- | --- | --- | --- | --- | --- | --- |
+| None (before) | 4.4 MB | 5.7 | 4.7 | 53.0 MB | 135.3 | 34.6 |
+| Ours only | 11.6 | 5.7 | 4.7 | 60.9 | 151.0 | 39.0 |
+| **Ours and the framework (shipped)** | 11.6 | 5.7 | 11.6 | 67.7 | 164.8 | 44.2 |
+| Everything | 11.6 | 14.8 | 11.6 | 74.0 | 183.0 | 46.6 |
+| Composite, everything | 42.6 (one 38 MB `HBHT.Game.r2r.dll`) | 5.7 | 4.9 | 88.4 | 218.4 | 66.3 |
+
+The editor's own assemblies are 1.0 MB larger, 2.4 with it. Every variant exported, and the game started into a battle and the editor ran. From launch to the screenshot of a battle (`--battle aidyn:mapobject/0/F09/3 --screenshot`), three runs each, 6.1 to 6.5 s before, 5.5 to 5.7 shipped, 5.5 everything, 5.9 composite. No command line times a battle's ticks in a package, so the hitch is the CLI's (cold, a session's first battle: 4 to 10 ticks past 16.7 ms under the JIT, 1 to 3 with ReadyToRun, 0 to 2 composite), whose JIT run had the framework's code precompiled as the packages before didn't. **Composite** isn't on: over the trimmed set it's larger, not smaller, than the rest (crossgen compiles the generics it sees across the whole image), for one or two ticks fewer. The exports' runtimeconfig carries `CallCountingDelayMs` 0, and the game's `JitReport` says it took. Crossgen for Linux on the `ubuntu-latest` runner is untested (NuGet fetches the Linux crossgen package; it should be the same).
+
 What's left is mostly the engine, HBHT's own template ([the engine](#the-engine)), and the two executables are the same but for their icon and version resources. On Linux they're byte for byte the same, and so are most of the two data folders, so the script hard-links each of the editor's files to the game's where they match (`Join-SameFiles`), which tar keeps: the tarball holds them once and unpacks them once.
 
 ### The engine
