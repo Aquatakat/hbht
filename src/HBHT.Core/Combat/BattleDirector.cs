@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using HBHT.Core.Cameras;
+using HBHT.Core.Recording;
 
 namespace HBHT.Core.Combat;
 
@@ -374,7 +375,9 @@ public sealed class BattleDirector
                     targets.Add(cursor);
                 // A spell's pose sees the bodies chosen as the menu opens too, its affected (section 12).
                 var affected = _scene.State == CombatState.TargetSpell ? _scene.Facts.ChosenB : null;
+                var aimed = WallTimes.Start();
                 var aimShown = Aim.Step(aimer, _scene.State, targets, cursor, aiming, () => Driver.FieldFor(_battle, composer, t), composer.Timeline().Now, t, affected);
+                WallTimes.Stop(WallTimes.Part.Aim, aimed);
                 Camera.Aimed(aimShown, Aim.Line, [_scene.Sphere(aimer), _scene.Sphere(cursor)]);
                 var placed = Camera.Camera;
                 return new DrawnCamera(placed.Position, placed.Aim, placed.LookXZ);
@@ -398,7 +401,9 @@ public sealed class BattleDirector
             Driver.End();
             (_hold, _brace, _pin) = (null, null, null);
             Camera.Holding = false;
+            var followedAt = WallTimes.Start();
             Follow.Step(Camera.Camera, followed, _scene, mine, _scene.Centre(mine), _scene.Heading(mine), !_battle.StickCentred, t);
+            WallTimes.Stop(WallTimes.Part.Follow, followedAt);
             Camera.Intent.Moved = (Follow.Line, 0);
             var placed = Camera.Camera;
             return new DrawnCamera(placed.Position, placed.Aim, placed.LookXZ);
@@ -411,7 +416,10 @@ public sealed class BattleDirector
         if (t.Planner != 0 && frame.State == CombatState.Intro && _scene.Current is { } firstTurn && !_scene.Controlled(firstTurn) && !_scene.Freed(firstTurn))
         {
             Driver.End();
-            if (Driver.Intro(firstTurn, _scene.Facts.IntroLeft, composer, _battle, t) is { } intro)
+            var introAt = WallTimes.Start();
+            var pushed = Driver.Intro(firstTurn, _scene.Facts.IntroLeft, composer, _battle, t);
+            WallTimes.Stop(WallTimes.Part.Intro, introAt);
+            if (pushed is { } intro)
             {
                 (_hold, _brace, _pin) = (null, null, null);
                 Camera.Holding = false;
@@ -428,8 +436,12 @@ public sealed class BattleDirector
         // in from black at 2% to 8%), there's nothing to plan and the original's camera is shown as it is, as Camera: Original would.
         if (t.Planner != 0 && Camera.Motion is null && !PlayerHasStick(composer))
         {
-            if (Driver.Open(composer, _battle, t) is not { } opened)
+            var openAt = WallTimes.Start();
+            var first = Driver.Open(composer, _battle, t);
+            WallTimes.Stop(WallTimes.Part.Open, openAt);
+            if (first is not { } opened)
                 return facts.Original;
+            WallTimes.Once("the first plan at once", openAt);
             Camera.Start(_scene, opened);
         }
         if (t.Planner != 0 && !PlayerHasStick(composer) && Camera.Motion is { } driven)
@@ -437,7 +449,9 @@ public sealed class BattleDirector
             (_hold, _brace, _pin) = (null, null, null);
             Camera.Holding = false;
             Camera.Direct(true);
+            var drivenAt = WallTimes.Start();
             var goal = Driver.Step(composer, _battle, driven, t, out var cutNow);
+            WallTimes.Stop(WallTimes.Part.Driver, drivenAt);
             Camera.Driven(goal, cutNow, Driver);
             FillIntent();
             var placed = Camera.Camera;
@@ -515,7 +529,13 @@ public sealed class BattleDirector
         Camera.DriftSees ??= shot => Camera.Finder is null
             || (Camera.Stopped && _stop is { } stop ? ShotJudge.Serves(shot, stop.Bodies, Seen) && ShotJudge.Serves(shot, stop.Bodies, Centred) : DriftKeeps(shot, _extra) && DriftKeeps(shot, _walkers));
         // Under the planner, a turn opens on the scorer's opening shot (docs/battle-camera-design.md, section 11), chosen by the driver.
-        Camera.Opener = t.Planner == 0 ? null : (who, last, now) => Driver.Opening(who, last, now, composer, _battle, t);
+        Camera.Opener = t.Planner == 0 ? null : (who, last, now) =>
+        {
+            var openingAt = WallTimes.Start();
+            var opening = Driver.Opening(who, last, now, composer, _battle, t);
+            WallTimes.Stop(WallTimes.Part.Opening, openingAt);
+            return opening;
+        };
         OldShotMaking = true;
         Camera.Step(_scene, facts.Original, null);
         // A result cut to (a volley's hit, a spell landing on an ally among them) is held in its shot a whole outcome hold from the cut.

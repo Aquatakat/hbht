@@ -3,6 +3,7 @@ using System.Numerics;
 using HBHT.Core.Audio;
 using HBHT.Core.Cameras;
 using HBHT.Core.Chunks;
+using HBHT.Core.Recording;
 using HBHT.Core.Ui;
 using HBHT.Core.Trek;
 
@@ -173,6 +174,7 @@ public sealed class BattleDrawing
     public BattleStep Tick(ZoneEngine arena, bool skyDrawn, Func<PlayerInput>? readInput, DrawnBudgets? taped = null)
     {
         BattleStep step;
+        var whole = WallTimes.Start();
         Spent = default;
         Director.Tuning = Battle.CombatCamera.Tuning;
         if (Turns == CombatTurns.Original && CaughtUp)
@@ -191,13 +193,17 @@ public sealed class BattleDrawing
             if (Turns == CombatTurns.StartEarly && !Battle.WaitsOnPlayer)
             {
                 ahead = taped is { } played ? TickBudget.Taped(played.Ahead) : TickBudget.Timed(Budget);
+                var ran = WallTimes.Start();
                 RunAhead(arena, ahead);
+                WallTimes.Stop(WallTimes.Part.Rules, ran);
             }
             else if (CaughtUp || Turns == CombatTurns.StartEarly && _composer.AtPresent && !_aimHeld)
             {
                 // The battle waits on the player: it steps with the drawing once the drawing has caught up, or under Start Early once
                 // the player's turn is drawn up to the present and its aim isn't held (Start Early).
+                var ran = WallTimes.Start();
                 Step(arena, readInput, live: true);
+                WallTimes.Stop(WallTimes.Part.Rules, ran);
                 _aimHeld = AimHolds();
             }
             _composer.Looking = Turns == CombatTurns.StartEarly && !Battle.WaitsOnPlayer && !SceneFacts.Decided(Battle)
@@ -205,9 +211,13 @@ public sealed class BattleDrawing
             var clock = Stopwatch.StartNew();
             var search = taped is { } searched ? TickBudget.Taped(searched.Search)
                 : _composer.SearchChecks is { } checks ? TickBudget.Taped(checks) : TickBudget.Timed(_composer.SearchBudget);
+            var composed = WallTimes.Start();
             var next = _composer.Next(search);
+            WallTimes.Stop(WallTimes.Part.Compose, composed);
             Spent = new DrawnBudgets(ahead?.SpentAt ?? 0, search.SpentAt, ahead?.ByClock == true || search.ByClock);
+            var directed = WallTimes.Start();
             Direct(next);
+            WallTimes.Stop(WallTimes.Part.Camera, directed);
             SlowestCompose = clock.Elapsed > SlowestCompose ? clock.Elapsed : SlowestCompose;
             Draw(next);
             if (_aimHeld)
@@ -225,6 +235,7 @@ public sealed class BattleDrawing
         arena.Audio.HoldMusic = Frame.MusicHeld;
         arena.StepSounds(Camera.Aim);
         arena.StepWeather(skyDrawn, arena.Precipitation, Frame.FogLifted);
+        WallTimes.EndTick(whole);
         return step;
     }
 

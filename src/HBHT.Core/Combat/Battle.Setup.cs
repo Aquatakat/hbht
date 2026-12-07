@@ -67,7 +67,11 @@ public sealed partial class Battle
         };
         battle.Build(rules, ally);
         if (drawn is not null)
+        {
+            var lens = Recording.WallTimes.Start();
             battle.Lens = LensWorld.Of(drawn, CameraScene.FieldOf(battle), CameraArena.Reach);
+            Recording.WallTimes.Once("LensWorld.Of", lens);
+        }
         return battle;
     }
 
