@@ -81,10 +81,11 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
 
     /// <summary>
     /// The five battles drawn the same either way, seen as the player sees them (<see cref="Seen"/>). Open since slice 9 made the new
-    /// camera Camera: Enhanced's: in each the driver keeps the aim's pose through a sequence (85 to 589 ticks in) while results strike off
-    /// it, and the trolls' aim passes its cap (docs/battle-camera-design.md, section 16).
+    /// camera Camera: Enhanced's: with the camera's plans searched at once every result is on the shot as it strikes in the first
+    /// battle, but the aim's acceleration between cuts reads 5.8 times its cap there by this watch's measure, which was the old
+    /// camera's; the other four are unexamined past it (docs/battle-camera-design.md, section 16; the roadmap's slice 27).
     /// </summary>
-    [Fact(Skip = "open: the new camera keeps the aim's pose through a sequence in these battles (section 16)")]
+    [Fact(Skip = "open: the aim's acceleration between cuts by the old watch's measure, slice 27 (section 16)")]
     public void TheStartEarlyBattlesAreSeenAsTheyStrike()
     {
         PartyEnemy Bandit() => new(RecordId.Hex(RecordTypes.Entity, 0x021B), 1, 1);
@@ -362,6 +363,10 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         var built = build(recorder);
         if (measuredOriginal)
             built.Battle.CombatCamera.Style = CameraStyle.Enhanced;
+        // The camera's plans searched at once, not on the worker, whose landings hang on the clock: a run here steps ticks as fast as
+        // it can, so a worker's plan would land hundreds of ticks late. A test of the worker sets PlannerThread itself as its fight
+        // begins (MeasurePlanner).
+        built.Battle.CombatCamera.Tuning = built.Battle.CombatCamera.Tuning.Parse("PlannerThread=2");
         var zone = new ZoneEngine(built.Game, built.Streamer);
         zone.Keys.Output = recorder;
         recorder.Keys = zone.Keys;
