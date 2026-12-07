@@ -82,10 +82,16 @@ public sealed class CinematicPlayer
     /// <summary>Whether it has ended, so its done flag is set and the game goes on.</summary>
     public bool Ended => _state == State.Ended;
 
-    /// <summary>Whether B or Start has skipped the rest.</summary>
+    /// <summary>Whether it's still playing, and so can be skipped (<see cref="Skip"/>).</summary>
+    public bool Skippable => _state == State.Playing;
+
+    /// <summary>Whether B or the short pause's Skip has skipped the rest.</summary>
     public bool Skipped { get; private set; }
 
-    /// <summary>B or Start: the rest is skipped (<c>Cinematic.ReadInput</c>, <c>0x80053d18</c>). Nothing else is taken.</summary>
+    /// <summary>
+    /// B or Start in 1.0 (<c>Cinematic.ReadInput</c>, <c>0x80053d18</c>): the rest is skipped. In the port B does it, and the short pause's
+    /// Skip, which Start brings up (<see cref="GameSession.ShortPause"/>).
+    /// </summary>
     public void Skip()
     {
         if (_state != State.Playing)

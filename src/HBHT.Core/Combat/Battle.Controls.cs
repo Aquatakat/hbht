@@ -7,7 +7,7 @@ public sealed partial class Battle
     /// <summary>
     /// A press in combat (<c>Combat.Controls</c>), before the tick reads the stick: any press closes Sense Aura's popup first
     /// (<see cref="DismissAura"/>); a held menu takes only up and down, and its button let go chooses (<see cref="CloseMenu"/>);
-    /// otherwise C-up and C-down open the item and spell menus, Start asks for the pause menu (combat's state 27, then 14), Z
+    /// otherwise C-up and C-down open the item and spell menus, Start in a turn asks for the pause menu (state 14; elsewhere Start is the session's short pause), Z
     /// (the left trigger) skips a turn the player plays or puts an aimed attack away (<see cref="Skip"/>), A attacks in a turn,
     /// confirms an aimed attack's target and skips the AI's walk (state 5, <c>Combat.InputMoving</c>), B puts an aim away, left and
     /// right step an attack's or a spell's cursor (state 9), and C-left and C-right a bow's or thrown weapon's (state 18). Whether

@@ -88,8 +88,7 @@ public enum CombatState
     /// <summary>120 ticks, then the turn ends: a performance begun.</summary>
     Perform = 26,
 
-    /// <summary>Start from any state, keeping it to come back to (<c>Combat.StatePauseRequested</c>, <c>0x800D94D4</c>).</summary>
-    PauseRequested = 27,
+    // 27, 1.0's Start in any state but a turn (Combat.StatePauseRequested, keeping the state at 0x800D94D4), is the port's short pause, outside the rules.
 
     /// <summary>120 frames, then <see cref="Defeat"/> (<c>Combat.StateDefeatWait</c>).</summary>
     DefeatWait = 28,

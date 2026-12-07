@@ -280,7 +280,7 @@ public sealed partial class Battle
     private void CheckShadowMerge()
     {
         if (State is CombatState.ShadowMerge or CombatState.ShadowVanish or CombatState.ShadowVanishLeave
-            or CombatState.Pause or CombatState.PauseRequested || Over)
+            or CombatState.Pause || Over)
             return;
         if (Shadow is not { } shadow || Merger is not { } merger)
             return;

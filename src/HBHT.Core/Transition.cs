@@ -56,7 +56,8 @@ public abstract record Transition
 
     /// <summary>
     /// The battle's pause asks for its pause menu (combat's mode 3): from a turn (state 14) with the Party tab, and Flee if
-    /// <paramref name="CanFlee"/>; from any other state (27), the System tab alone.
+    /// <paramref name="CanFlee"/>. <paramref name="PartyTab"/> is always so now: 1.0's state 27, the System tab alone, is the short
+    /// pause's (<see cref="GameSession.ShortPause"/>).
     /// </summary>
     public sealed record PauseBattle(bool PartyTab, bool CanFlee) : Transition;
 

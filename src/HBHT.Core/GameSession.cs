@@ -54,6 +54,12 @@ public enum GameMode
 
     /// <summary>The title screen, its cards and its menu, with trek's world gone (game mode 0xF): over everything, as nothing else runs.</summary>
     Title,
+
+    /// <summary>
+    /// The short pause (<see cref="GameSession.ShortPause"/>), over a battle off the player's turn, a cinematic or a cut-scene, which it
+    /// holds as it's drawn: over what it holds.
+    /// </summary>
+    ShortPause,
 }
 
 /// <summary>What a tick of the game came to, for whoever draws it.</summary>
@@ -100,6 +106,9 @@ public enum SessionStep
     /// gated again, and whoever draws the menu hides it.
     /// </summary>
     MenuClosed,
+
+    /// <summary>The short pause is up, and what's under it is held as it was drawn: nothing of it steps or is drawn onward.</summary>
+    ShortPaused,
 }
 
 /// <summary>
@@ -327,6 +336,7 @@ public sealed class GameSession
     /// </summary>
     public GameMode Mode =>
         Title is not null ? GameMode.Title
+        : ShortPause is not null ? GameMode.ShortPause
         : Cinematic is not null ? GameMode.Cinematic
         : CreditsRolling ? GameMode.Credits
         : MenuOpen || PostBattle is not null ? GameMode.Menu
@@ -338,7 +348,8 @@ public sealed class GameSession
         : GameMode.Trek;
 
     /// <summary>Whether the world is held still: under the pause menu, a backdrop's page, the credits or a cinematic.</summary>
-    public bool Held => Mode is GameMode.Menu or GameMode.Backdrop or GameMode.Credits or GameMode.Cinematic or GameMode.Title;
+    public bool Held => Mode is GameMode.Menu or GameMode.Backdrop or GameMode.Credits or GameMode.Cinematic or GameMode.Title
+        or GameMode.ShortPause;
 
     /// <summary>Whether trek steps this tick: nothing holds the world and no cut-scene or battle plays in its place.</summary>
     public bool TrekRuns => !Held && Scene is null && Battle is null;
@@ -461,6 +472,9 @@ public sealed class GameSession
             case GameMode.Title when Title!.Repeats:
                 Stick.Tick(Title.Repeat);
                 break;
+            case GameMode.ShortPause when ShortPause!.Repeats:
+                Stick.Tick(ShortPause.Repeat);
+                break;
             case GameMode.Menu:
                 if (Menu.Repeats)
                     Stick.Tick(Menu.Repeat);
@@ -492,9 +506,17 @@ public sealed class GameSession
         {
             case GameMode.Title:
                 return Title!.Press(action, keyboard) ? PressOutcome.Taken : PressOutcome.Ignored;
+            case GameMode.ShortPause:
+                var taken = ShortPause!.Press(action);
+                if (ShortPause.Ended is { } ended)
+                    CloseShortPause(ended);
+                return taken ? PressOutcome.Taken : PressOutcome.Ignored;
             case GameMode.Cinematic:
-                if (action is MenuAction.Back or MenuAction.Start)
+                // B skips at once; Start brings up the short pause, its cursor on Skip.
+                if (action == MenuAction.Back)
                     Cinematic!.Player.Skip();
+                else if (action == MenuAction.Start && Cinematic!.Player.Skippable)
+                    OpenShortPause(ShortPauseOver.Cinematic);
                 return PressOutcome.Taken;
             case GameMode.Credits:
                 if (action is MenuAction.Accept or MenuAction.Back or MenuAction.Start)
@@ -503,8 +525,19 @@ public sealed class GameSession
             case GameMode.Menu:
                 return Menu.Press(action, keyboard) ? PressOutcome.Taken : PressOutcome.Ignored;
             case GameMode.Combat:
+                if (action == MenuAction.Start && Drawing!.PausesShort)
+                {
+                    OpenShortPause(ShortPauseOver.Battle);
+                    return PressOutcome.Taken;
+                }
                 return Drawing!.Press(action) ? PressOutcome.Taken : PressOutcome.Ignored;
             case GameMode.CutScene:
+                // The cut-scene's box takes no Start (1.0's cutScene_control_func has none): it brings up the short pause.
+                if (action == MenuAction.Start)
+                {
+                    OpenShortPause(ShortPauseOver.CutScene);
+                    return PressOutcome.Taken;
+                }
                 return Scene!.Press(action) ? PressOutcome.Taken : PressOutcome.Ignored;
             default:
                 var outcome = Trek.Press(action, _frozen);
@@ -561,6 +594,9 @@ public sealed class GameSession
             case GameMode.Title:
                 StepTitle();
                 return SessionStep.Title;
+            case GameMode.ShortPause:
+                ShortPause!.Step(Stick.Held);
+                return SessionStep.ShortPaused;
             case GameMode.Cinematic:
                 StepCinematic();
                 return SessionStep.Cinematic;
@@ -993,6 +1029,46 @@ public sealed class GameSession
             return;
         }
         Send(new Transition.GameOver());
+    }
+
+    /// <summary>
+    /// The short pause, while it's up (<see cref="Ui.ShortPause"/>): the port's, the user's (Dec 6, 2026), Start where the pause menu has
+    /// nothing to offer, in a battle drawn off the player's turn, a cinematic or a cut-scene. What it's over isn't stepped while it's up,
+    /// and isn't drawn onward, and the sounds timed to it hold with it (<see cref="Audio.GameAudio.Hold"/>); the music plays on, as under
+    /// the pause menu, but a cinematic's, which is its own sound. The rules never see it.
+    /// </summary>
+    public ShortPause? ShortPause { get; private set; }
+
+    /// <summary>Brings the short pause up over what runs, holding it and its sounds where they are.</summary>
+    private void OpenShortPause(ShortPauseOver over)
+    {
+        ShortPause = new ShortPause(over,
+            rows => new SystemMenu(Game.Plugins, _playerSettings, Game.Party, _savesFolder, isSet: Game.Flags.Get, screen: () => _menuHost.Screen,
+                rows: rows) { Cheat = (name, show) => EnterCheat(name, show) },
+            Game.Sounds.Menu, sound => _menuHost.Cue(new MenuSoundCue(sound)));
+        Zone.Audio.Hold();
+    }
+
+    /// <summary>
+    /// The short pause has closed: what it held goes on from the tick it was up on, its sounds with it; Skip skips the cinematic, and
+    /// Quit Game's answer leaves the game or goes to the title, as the pause menu's does.
+    /// </summary>
+    private void CloseShortPause(PauseExit exit)
+    {
+        ShortPause = null;
+        Zone.Audio.Release();
+        switch (exit.Code)
+        {
+            case PauseExitCode.Skip:
+                Cinematic?.Player.Skip();
+                break;
+            case PauseExitCode.Quit:
+                Send(new Transition.Quit());
+                break;
+            case PauseExitCode.ToTitle:
+                Send(new Transition.ToTitle());
+                break;
+        }
     }
 
     /// <summary>

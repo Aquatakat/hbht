@@ -172,6 +172,31 @@ public sealed class AudioEngine
         }
     }
 
+    /// <summary>
+    /// Holds every sequence playing now but <paramref name="except"/> where it is, the port's, for the short pause: a held sequence's
+    /// sequencer doesn't step and its notes aren't heard or moved on, till <see cref="Release"/>. Sequences started while it holds play.
+    /// </summary>
+    public void Hold(SoundHandle except)
+    {
+        for (var i = 0; i < MaxPlayers; i++)
+        {
+            if (_players[i] is not { Playing: true } p || i == except.Player && p.Stamp == except.Stamp)
+                continue;
+            p.Held = true;
+            for (var t = 0; t < p.Sequence.Tracks; t++)
+                VoiceOf(p.Tracks[t])?.Held = true;
+        }
+    }
+
+    /// <summary>Lets every held sequence play on from where it was held.</summary>
+    public void Release()
+    {
+        foreach (var p in _players)
+            p.Held = false;
+        foreach (var v in _voices)
+            v.Held = false;
+    }
+
     /// <summary>Mixes the next frames into <paramref name="stereo"/>, interleaved left and right.</summary>
     public void Render(Span<short> stereo)
     {
@@ -187,7 +212,7 @@ public sealed class AudioEngine
 
             float left = 0, right = 0;
             foreach (var v in _voices)
-                if (v.Sounding)
+                if (v is { Sounding: true, Held: false })
                     v.Mix(ref left, ref right);
             stereo[f] = (short)Math.Clamp(MathF.Round(left), short.MinValue, short.MaxValue);
             stereo[f + 1] = (short)Math.Clamp(MathF.Round(right), short.MinValue, short.MaxValue);
@@ -256,7 +281,7 @@ public sealed class AudioEngine
     private void StepPlayers()
     {
         for (var i = 0; i < MaxPlayers; i++)
-            if (_players[i] is { Playing: true } p)
+            if (_players[i] is { Playing: true, Held: false } p)
                 StepPlayer(i, p);
     }
 
@@ -389,6 +414,7 @@ public sealed class AudioEngine
         v.Instrument = instrument;
         v.Position = track.StartOffset;
         v.Sounding = true;
+        v.Held = false;
         v.Left = v.Right = 0;
         SetRatio(v, track.Pitch);
         SetGains(v, volume, pan);
@@ -462,7 +488,7 @@ public sealed class AudioEngine
 
     private sealed class Player
     {
-        public bool Playing;
+        public bool Playing, Held;
         public int Stamp;
         public Sequence Sequence = null!;
         public int Position, Elapsed, Duration;
@@ -480,7 +506,7 @@ public sealed class AudioEngine
 
     private sealed class Voice
     {
-        public bool Allocated, Sounding;
+        public bool Allocated, Sounding, Held;
         public int Stamp;
         public Instrument Instrument = null!;
         public double Position;

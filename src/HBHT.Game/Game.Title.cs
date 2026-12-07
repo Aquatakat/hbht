@@ -16,6 +16,9 @@ namespace HBHT.Game;
 public partial class Game
 {
     private TitleLayer? _titleLayer;
+
+    /// <summary>The short pause's layer (<see cref="Core.GameSession.ShortPause"/>).</summary>
+    private ShortPauseLayer? _shortPause;
     /// <summary>The fly-through's scenery: the Overworld's chunks about its camera.</summary>
     private ChunkStreamerView? _sceneryView;
     /// <summary>The fly-through's scene, posed by its animation, whose camera the view is moved to.</summary>

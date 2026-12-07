@@ -239,13 +239,19 @@ public sealed partial class GameSessionTests
         Assert.True(scene.Accepts && scene.Page is not null, "the cut-scene shows a page that takes presses");
         Assert.NotNull(scene.Box.Layout);
         var before = scene.Runner.Page;
-        Assert.Equal(PressOutcome.Ignored, session.Press(MenuAction.Start));
+        // Start doesn't reach the box: it brings up the short pause, which Start closes again.
+        Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Start));
+        Assert.Equal(GameMode.ShortPause, session.Mode);
+        for (var i = 0; i < 20; i++)
+            Tick(session);
+        Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Start));
+        Assert.Equal(GameMode.CutScene, session.Mode);
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Accept));
         Assert.True(scene.Runner.Page != before || scene.Runner.Status != ScriptStatus.Showing, "A moved the script on");
     }
 
     [Fact]
-    public void ACinematicSkipsOnBOrStartAndTheCreditsOnAToo()
+    public void ACinematicSkipsOnBAndTheCreditsOnAToo()
     {
         var (session, _) = Start("G14", 40, 40);
         var cinematic = Data.Set.Get<CinematicRecord>(RecordId.Decimal(RecordTypes.Cinematic, 0));
@@ -253,7 +259,7 @@ public sealed partial class GameSessionTests
         var player = session.Cinematic!.Player;
         for (var i = 0; i < 10; i++)
             Tick(session);
-        // A cinematic takes every press; only B and Start skip it, and it ends within a few ticks.
+        // A cinematic takes every press; B skips it at once (Start brings up the short pause, whose Skip skips it), and it ends soon after.
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Accept));
         Assert.False(player.Skipped);
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Back));

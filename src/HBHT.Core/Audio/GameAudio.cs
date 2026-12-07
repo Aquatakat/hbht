@@ -176,7 +176,9 @@ public sealed class GameAudio : ISoundOutput
         {
             if (!_heard.TryGetValue(handle, out var heard))
                 return false;
-            if (Now < Math.Min(heard.Out, heard.Cut))
+            // A sound held stands at the time it was held till it is let go.
+            var now = _heldAt is { } at && Array.IndexOf(_heldHeard, heard) >= 0 ? at : Now;
+            if (now < Math.Min(heard.Out, heard.Cut))
                 return true;
             _heard.Remove(handle);
             return false;
@@ -230,7 +232,7 @@ public sealed class GameAudio : ISoundOutput
             StepMusic();
             for (var i = 0; i < MaxSounds; i++)
             {
-                if (_sounds[i] is not { } sound)
+                if (_sounds[i] is not { Held: false } sound)
                     continue;
                 sound.Fade = MathF.Min(1, sound.Fade + 1f / AudioLevels.FadeTicks);
                 if (--sound.Delay <= 0)
@@ -293,6 +295,53 @@ public sealed class GameAudio : ISoundOutput
         }
     }
 
+    /// <summary>
+    /// Holds every sound playing now where it is, all but the music (<see cref="AudioEngine.Hold"/>): the short pause's, over what's timed
+    /// to the picture it holds, a battle's, a cut-scene's or a cinematic's sounds. Their game clock stands still with them, so they play
+    /// out as long after <see cref="Release"/> as they would have, and the one-shots playing keep their lifetimes. Sounds started while it
+    /// holds, the menu's, play. Holding again before a release does nothing.
+    /// </summary>
+    public void Hold()
+    {
+        lock (_sync)
+        {
+            if (_heldAt is not null)
+                return;
+            _heldAt = Now;
+            Engine.Hold(_music);
+            _heldHeard = [.. _heard.Values];
+            for (var i = 0; i < MaxSounds; i++)
+                _sounds[i]?.Held = true;
+        }
+    }
+
+    /// <summary>Lets what <see cref="Hold"/> held play on, its clock moved on by the time it was held.</summary>
+    public void Release()
+    {
+        lock (_sync)
+        {
+            if (_heldAt is not { } at)
+                return;
+            var by = Now - at;
+            foreach (var heard in _heldHeard)
+            {
+                heard.Out += by;
+                heard.Cut += by;
+            }
+            _heldHeard = [];
+            _heldAt = null;
+            Engine.Release();
+            for (var i = 0; i < MaxSounds; i++)
+                _sounds[i]?.Held = false;
+        }
+    }
+
+    /// <summary>Whether <see cref="Hold"/> holds the sounds.</summary>
+    public bool Holding => _heldAt is not null;
+
+    private double? _heldAt;
+    private Heard[] _heldHeard = [];
+
     /// <summary>Mixes the next frames, interleaved left and right. Safe to call from an audio thread.</summary>
     public void Render(Span<short> stereo)
     {
@@ -327,6 +376,7 @@ public sealed class GameAudio : ISoundOutput
     private sealed class Slot(OneShot sound) : KeptSound(sound.Sequence, 1, false)
     {
         public int Lifetime, Delay;
+        public bool Held;
     }
 }
 

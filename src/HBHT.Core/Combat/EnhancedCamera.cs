@@ -1413,7 +1413,7 @@ public sealed class EnhancedCamera
             case CombatState.Turn:
                 return TurnShot(current, originalShot);
             case CombatState.MenuSpells or CombatState.MenuItems or CombatState.TroubadourPrompt or CombatState.Pause
-                or CombatState.PauseRequested when _motion is { } m:
+                when _motion is { } m:
                 // The player choosing: the view holds where it is, rather than going to the original's close shot.
                 Kind = "held while the player chooses";
                 return m.Current;

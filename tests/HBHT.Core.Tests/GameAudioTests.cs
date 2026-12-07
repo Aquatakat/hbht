@@ -28,6 +28,31 @@ public class GameAudioTests
     }
 
     [Fact]
+    public void HoldingHoldsTheSoundsPlayingButNotWhatStartsWhileItHolds()
+    {
+        var audio = Audio();
+        audio.Music = Tune;
+        audio.Step();
+        var held = audio.Start(Other, 0xFF, 0x80, loop: false, durationMs: 100);
+        audio.Hold();
+        Assert.True(audio.Holding);
+        // Its clock stands still: held for a second, it plays on past its 100 ms.
+        for (var i = 0; i < 60; i++)
+            audio.Step();
+        Assert.True(audio.IsPlaying(held));
+        var menu = audio.Start(Other, 0xFF, 0x80, loop: false, durationMs: 50);
+        audio.Release();
+        Assert.False(audio.Holding);
+        for (var i = 0; i < 4; i++)
+            audio.Step();
+        Assert.True(audio.IsPlaying(held));
+        Assert.False(audio.IsPlaying(menu));
+        for (var i = 0; i < 4; i++)
+            audio.Step();
+        Assert.False(audio.IsPlaying(held));
+    }
+
+    [Fact]
     public void MusicAdvancedBeforeItStartsStartsAsFarIn()
     {
         // A saw that never repeats within the test, so where in it the music is shows.

@@ -61,6 +61,9 @@ public enum PauseExitCode
     /// title (<see cref="Transition.Restart"/>). The port's own.
     /// </summary>
     Restart = 10,
+
+    /// <summary>The short pause's Skip, over a cinematic: the cinematic is skipped, as B skips it. The port's own.</summary>
+    Skip = 11,
 }
 
 /// <summary>
@@ -89,6 +92,8 @@ public sealed record PauseExit(PauseExitCode Code, CinematicRecord? Cinematic = 
     public static readonly PauseExit Quit = new(PauseExitCode.Quit);
 
     public static readonly PauseExit ToTitle = new(PauseExitCode.ToTitle);
+
+    public static readonly PauseExit Skip = new(PauseExitCode.Skip);
 
     /// <summary>The Theatre chose <paramref name="cinematic"/>.</summary>
     public static PauseExit Theatre(CinematicRecord cinematic) => new(PauseExitCode.Theatre, cinematic);

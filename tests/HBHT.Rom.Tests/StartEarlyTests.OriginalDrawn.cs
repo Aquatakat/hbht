@@ -59,15 +59,18 @@ public sealed partial class StartEarlyTests
     }
 
     [Fact]
-    public void UnderTheOriginalTurnsDrawnFromTheRecordingStartPausesAtThePlayersTurn()
+    public void UnderTheOriginalTurnsDrawnFromTheRecordingStartInAnAisWalkIsTheShortPauses()
     {
+        // Start off the player's drawn turn is the session's short pause: the drawing doesn't take it, nor run the battle on.
         var run = Play(host => Plain(Set, host), CombatTurns.Original, Skipping, stopAtWalk: true, begun: NewCamera);
         var drawing = run.Drawing;
         Assert.False(drawing.CaughtUp);
-        Assert.True(drawing.Press(MenuAction.Start));
-        Assert.True(drawing.CaughtUp);
-        Assert.Equal(CombatState.Pause, run.Battle.State);
-        Assert.Equal(CombatState.Turn, run.Battle.NextState);
+        Assert.True(drawing.PausesShort);
+        var (state, last, frame) = (run.Battle.State, drawing.Actions.Last, drawing.Frame);
+        Assert.False(drawing.Press(MenuAction.Start));
+        Assert.False(drawing.CaughtUp);
+        Assert.Equal((state, last), (run.Battle.State, drawing.Actions.Last));
+        Assert.Same(frame, drawing.Frame);
     }
 
     private static void NewCamera(Run run)

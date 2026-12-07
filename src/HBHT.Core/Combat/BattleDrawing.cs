@@ -18,7 +18,7 @@ namespace HBHT.Core.Combat;
 /// <para>Under Original each tick's frame is drawn on the tick it's made, and the battle plays as it always has. But under Camera: Enhanced
 /// with the new camera on (<see cref="FromRecording"/>) it's run ahead as under Start Early and its actions drawn one after another, each
 /// as the one before ends, a tick drawn for a tick recorded (<see cref="BattleComposer.Overlaps"/>), so the director films it knowing how
-/// each turn ends; Start in another's action then means what it means under Start Early. In every setting A in a walk skips only the
+/// each turn ends. In every setting Start off the player's drawn turn brings up the short pause (<see cref="PausesShort"/>), and A in a walk skips only the
 /// drawing (<see cref="Press"/>).</para>
 /// <para>
 /// Under Start Early, while the battle doesn't wait on the player (<see cref="Battle.WaitsOnPlayer"/>), it's stepped ahead of the drawing,
@@ -339,8 +339,18 @@ public sealed class BattleDrawing
     public int Skips { get; private set; }
 
     /// <summary>
-    /// A press, as the setting has it: Start fast-forwards the drawing to the battle first, whatever is drawing (the Party tab reads the
-    /// live sheets), then goes to the battle; the rest go to the battle while it takes presses (<see cref="TakesPresses"/>). Otherwise,
+    /// Whether Start brings up the short pause (<see cref="GameSession.ShortPause"/>) rather than the pause menu from a turn: what's drawn
+    /// isn't a turn the player holds, decided by the drawing, not by how far the battle has run (the drawing is behind it, or the battle
+    /// isn't in a turn it would pause, <see cref="Battle.TurnPausable"/>), and Start isn't dead there (<see cref="Battle.StartDead"/>, which
+    /// counts only where the battle is drawn as it stands). The rules never see it, stepped live or drawn from the recording, so the fight
+    /// goes on tick for tick as with no press (the user's fix of 1.0's state 27, Dec 6).
+    /// </summary>
+    public bool PausesShort => !TakesPresses || !Battle.TurnPausable && !Battle.StartDead;
+
+    /// <summary>
+    /// A press, as the setting has it: Start on the player's turn drawn on the present goes to the battle, the drawing behind it drawn to
+    /// its end first (the Party tab reads the live sheets), and elsewhere does nothing here (<see cref="PausesShort"/>); the rest go to the
+    /// battle while it takes presses (<see cref="TakesPresses"/>). Otherwise,
     /// under Start Early, A skips what holds the player: while the aim is held, the actions drawing what it could pick are fast-forwarded
     /// to the ends of those parts (<see cref="AimHeld"/>); while the player's turn waits to open, whatever holds it
     /// (<see cref="BattleComposer.SkipHold"/>); else, in an AI's walk, the walks drawing go to their ends
@@ -348,15 +358,19 @@ public sealed class BattleDrawing
     /// </summary>
     public bool Press(MenuAction action)
     {
-        if (action == MenuAction.Start && !CaughtUp)
+        if (action == MenuAction.Start)
         {
-            Skips++;
-            // The original turns drawn from the recording pause in the player's turn: the battle is run on to it first.
-            while (Turns == CombatTurns.Original && _arena is { } arena && !Battle.WaitsOnPlayer
-                && _composer.Actions.Last - _composer.Slowest() < MaxAhead)
-                RunAhead(arena, TickBudget.Timed(null));
-            FastForward();
-            _aimHeld = false;
+            // Start on the player's turn drawn on the present opens the pause menu from the turn; under Start Early, earlier actions still
+            // drawing behind it are drawn to their ends first, so the Party tab's sheets are those drawn. Elsewhere it's the short pause's
+            // (PausesShort), which the session brings up before the press gets here.
+            if (!TakesPresses || !Battle.TurnPausable)
+                return false;
+            if (!CaughtUp)
+            {
+                Skips++;
+                FastForward();
+                _aimHeld = false;
+            }
             return Battle.Press(action);
         }
         if (action == MenuAction.Accept && !FromRecording && CaughtUp && Battle.WalkSkippable)

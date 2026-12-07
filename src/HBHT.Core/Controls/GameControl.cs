@@ -195,7 +195,7 @@ public static class Situations
     public static Situation Of(GameMode mode) => mode switch
     {
         GameMode.Trek => Situation.Trek,
-        GameMode.Menu or GameMode.Title => Situation.Menus,
+        GameMode.Menu or GameMode.Title or GameMode.ShortPause => Situation.Menus,
         GameMode.Combat => Situation.Combat | Situation.Aiming,
         _ => Situation.Talking,
     };

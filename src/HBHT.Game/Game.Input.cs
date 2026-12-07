@@ -177,7 +177,7 @@ public partial class Game
     /// </summary>
     private void TrackPointer(InputEvent e)
     {
-        if (_session is not { Mode: GameMode.Menu })
+        if (_session is not { Mode: GameMode.Menu or GameMode.ShortPause })
             return;
         if (e is InputEventMouseMotion && Time.GetTicksMsec() - _mouseModeAt < MouseModeSettleMsec)
             return;
@@ -191,9 +191,14 @@ public partial class Game
     private void PointerPress(MenuAction action)
     {
         if (_session is not { } session || session.Mode is not (GameMode.Menu or GameMode.Title or GameMode.Conversation or GameMode.Popup
-            or GameMode.Backdrop or GameMode.CutScene))
+            or GameMode.Backdrop or GameMode.CutScene or GameMode.ShortPause))
             return;
-        var system = session.Mode == GameMode.Title ? session.Title!.Menu : session.Menu.System;
+        var system = session.Mode switch
+        {
+            GameMode.Title => session.Title!.Menu,
+            GameMode.ShortPause => session.ShortPause!.Menu,
+            _ => session.Menu.System,
+        };
         if (system?.Options?.Prompt is not null)
             return;
         if (Pressed(session, action) != PressOutcome.Ignored)
@@ -377,6 +382,7 @@ public partial class Game
         {
             GameMode.Menu => session.Menu.System,
             GameMode.Title => session.Title!.Menu,
+            GameMode.ShortPause => session.ShortPause!.Menu,
             _ => null,
         };
         if (system is not { Page: SystemPage.Options, Options: { Prompt: not null } options })
@@ -385,6 +391,7 @@ public partial class Game
             options.Bind(binding);
         _menu!.Redraw();
         _titleLayer?.Redraw();
+        _shortPause?.Redraw();
         GetViewport().SetInputAsHandled();
         return true;
     }

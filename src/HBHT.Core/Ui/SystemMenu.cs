@@ -24,6 +24,9 @@ public enum SystemItem
     /// The port's, last in every list: the title's quits at once, and the pause menu's asks where to go (<see cref="SystemMenu.Quitting"/>).
     /// </summary>
     Quit,
+
+    /// <summary>The short pause's over a cinematic, first in its list: the cinematic is skipped (<see cref="PauseExit.Skip"/>). The port's.</summary>
+    Skip,
 }
 
 /// <summary>
@@ -123,7 +126,7 @@ public sealed class SystemMenu
     public static readonly Rgba TextColor = PartyMenu.TextColor;
 
     /// <summary>The rows' strings, by <see cref="SystemItem"/>: common lines, but Credits, which the code spells out.</summary>
-    private static readonly int[] Lines = [160, 377, 161, 162, -1, 173, 378, 159, -1];
+    private static readonly int[] Lines = [160, 377, 161, 162, -1, 173, 378, 159, -1, -1];
 
     /// <summary>The quit box's choices, and what it says above them while there's progress to lose.</summary>
     public const string QuitToDesktop = "Quit to Desktop", ReturnToTitle = "Return to Title", Unsaved = "Unsaved progress will be lost.";
@@ -175,16 +178,23 @@ public sealed class SystemMenu
     /// tick (<c>IntroMenu.Step</c>, <c>0x80042d0c</c>). Its options have no Rename Character, and its load screen loads.
     /// </param>
     /// <param name="unsaved">Whether quitting would lose progress, which the quit box warns of; always, by default.</param>
+    /// <param name="rows">
+    /// The short pause's rows (<see cref="ShortPause"/>): its list is these, drawn as the title's is, on its feathered box in
+    /// <see cref="SystemStyle.Title"/>, while its options and its Quit Game are the pause menu's, in the game. No Renderer: a restart
+    /// needs a save, which a battle, a cut-scene or a cinematic can't be.
+    /// </param>
     public SystemMenu(PluginSet plugins, Settings settings, Party party, string savesFolder, Func<string, IReadOnlyList<SaveSlot>>? listSaves = null,
-        Func<RecordId, bool>? isSet = null, bool? combat = null, Func<ScreenInfo>? screen = null, bool title = false, Func<bool>? unsaved = null)
+        Func<RecordId, bool>? isSet = null, bool? combat = null, Func<ScreenInfo>? screen = null, bool title = false, Func<bool>? unsaved = null,
+        IReadOnlyList<SystemItem>? rows = null)
     {
         Title = title;
-        Style = title ? SystemStyle.Title : SystemStyle.Pause;
+        Boxed = title || rows is not null;
+        Style = Boxed ? SystemStyle.Title : SystemStyle.Pause;
         _isSet = isSet ?? (_ => false);
         _screen = screen ?? (() => ScreenInfo.Default);
         _unsaved = unsaved ?? (() => true);
         // A change of renderer restarts the game from a save, which a battle can't be.
-        _renderer = combat is null;
+        _renderer = combat is null && rows is null;
         _plugins = plugins;
         _text = MenuText.From(plugins);
         Settings = settings;
@@ -194,7 +204,8 @@ public sealed class SystemMenu
         Items = new MenuList<SystemItem>(combat switch
         {
             null when title => [SystemItem.NewGame, SystemItem.LoadGame, SystemItem.Options, SystemItem.Quit],
-            null => [.. Enum.GetValues<SystemItem>().Where(i => i is not (SystemItem.Flee or SystemItem.NewGame))],
+            null when rows is not null => rows,
+            null => [.. Enum.GetValues<SystemItem>().Where(i => i is not (SystemItem.Flee or SystemItem.NewGame or SystemItem.Skip))],
             true => [SystemItem.Options, SystemItem.Flee, SystemItem.Quit],
             false => [SystemItem.Options, SystemItem.Quit],
         });
@@ -205,6 +216,9 @@ public sealed class SystemMenu
 
     /// <summary>Whether it's the title's menu, which starts a new game or loads one.</summary>
     public bool Title { get; }
+
+    /// <summary>Whether it's drawn as the title's is, each page on a feathered black box: the title's menu and the short pause's.</summary>
+    public bool Boxed { get; }
 
     /// <summary>
     /// Whether a name confirmed in the name entry is a cheat code, having carried it out, its text, if any, to the message given
@@ -217,7 +231,7 @@ public sealed class SystemMenu
     public SystemStyle Style { get; }
 
     /// <summary>How much a page's alpha changes a tick as it crossfades: the pause menu's 60, the title's 20.</summary>
-    public int FadeStep => Title ? 20 : WidgetFade.Step;
+    public int FadeStep => Boxed ? 20 : WidgetFade.Step;
 
     /// <summary>
     /// The title's New Game, once its name is confirmed, or its Quit Game: how the menu ends (<see cref="PauseExit.NewGame"/>,
@@ -268,7 +282,8 @@ public sealed class SystemMenu
     public MenuChoice? Quitting => Overlay.Choice;
 
     /// <summary>A row's text: common lines, but Credits, which the code spells out, and Quit Game, the port's.</summary>
-    public string Label(SystemItem item) => Lines[(int)item] is var line and >= 0 ? _text[line] : item == SystemItem.Quit ? "Quit Game" : "Credits";
+    public string Label(SystemItem item) => Lines[(int)item] is var line and >= 0 ? _text[line]
+        : item switch { SystemItem.Quit => "Quit Game", SystemItem.Skip => "Skip", _ => "Credits" };
 
     /// <summary>The help menu's script, which Help starts (<c>0x054B</c>).</summary>
     public static readonly RecordId HelpScript = RecordId.Hex(RecordTypes.Script, 0x054B);
@@ -556,6 +571,8 @@ public sealed class SystemMenu
                     return PauseExit.Help;
                 case SystemItem.Flee:
                     return PauseExit.Flee;
+                case SystemItem.Skip:
+                    return PauseExit.Skip;
                 case SystemItem.Quit when menu.Title:
                     return menu.Ended = PauseExit.Quit;
                 case SystemItem.Quit:

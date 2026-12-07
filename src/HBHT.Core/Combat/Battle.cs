@@ -35,8 +35,6 @@ public sealed partial class Battle
 
     private readonly Combatant?[] _slots = new Combatant?[SlotCount];
     private readonly List<string> _problems = [];
-    /// <summary>The state the pause menu returns to (<c>0x800D94D4</c>).</summary>
-    private CombatState _paused;
 
     private Battle(GameState game, BattleSetup setup, Arena arena, CollisionWorld world, IReadOnlyList<RecordId> enemies)
     {
@@ -95,7 +93,7 @@ public sealed partial class Battle
     public bool WaitsOnPlayer => Over || Aura is not null || Menu is not null
         || State is CombatState.Turn or CombatState.TargetAttack or CombatState.TargetThrown or CombatState.TargetSpell
             or CombatState.PlaceArea or CombatState.TroubadourPrompt or CombatState.MenuSpells or CombatState.MenuItems
-            or CombatState.Pause or CombatState.PauseRequested;
+            or CombatState.Pause;
 
     /// <summary>A one-off to whatever presents the battle.</summary>
     internal void Cue(CombatCue cue) => Host?.Cue(cue);
@@ -257,14 +255,25 @@ public sealed partial class Battle
     /// <summary>Whether the party fled (<c>Zones.Fled</c>, <c>0x800D9376</c>), which trek reads as it's built again.</summary>
     public bool Fled => State == CombatState.LeaveFled;
 
-    /// <summary>
-    /// Whether the pause menu is due, from a turn (state 14, with the Party tab and Flee) or from any other state (27, the
-    /// System tab alone), once its two frames have passed (<c>Combat.IdleFrames</c>).
-    /// </summary>
-    private bool PauseDue => State is CombatState.Pause or CombatState.PauseRequested && _idle >= Cadence.Frames(PauseFrames);
+    /// <summary>Whether the pause menu is due, from a turn (state 14), once its two frames have passed (<c>Combat.IdleFrames</c>).</summary>
+    private bool PauseDue => State == CombatState.Pause && _idle >= Cadence.Frames(PauseFrames);
 
-    /// <summary>Whether the pause menu has the Party tab and offers Flee: it came from a turn (state 14).</summary>
+    /// <summary>Whether the pause menu from a turn (state 14) is up or due.</summary>
     public bool PausedFromTurn => State == CombatState.Pause;
+
+    /// <summary>
+    /// Whether Start now opens the pause menu from a turn (<see cref="Pause"/>): in a turn or aiming in one, the screen not fading, no held
+    /// menu or Sense Aura's popup up. Elsewhere Start brings up the short pause, which the rules never see (<see cref="BattleDrawing.PausesShort"/>).
+    /// </summary>
+    public bool TurnPausable => !Fade.Fading && !Over && Menu is null && Aura is null
+        && State is CombatState.Turn or CombatState.TargetAttack or CombatState.TargetThrown or CombatState.TargetSpell
+            or CombatState.PlaceArea or CombatState.TroubadourPrompt;
+
+    /// <summary>
+    /// Whether Start does nothing at all, the battle being drawn as it stands: a held menu takes no Start (its handler's default), nor
+    /// does Sense Aura's popup, which any press closes first; nor the pause menu from a turn, up or due.
+    /// </summary>
+    public bool StartDead => Menu is not null || Aura is not null || State == CombatState.Pause;
 
     /// <summary>The frames the pause waits before the menu (<c>Combat.IdleFrames</c>, <c>0x800DB0AC</c>).</summary>
     public const int PauseFrames = 2;
@@ -276,35 +285,25 @@ public sealed partial class Battle
     internal void Write(string line) => Lines.Show(line);
 
     /// <summary>
-    /// Start (<c>Combat.HandleCancelAndPause</c>, <c>0x80083D34</c>): from a turn, the pause menu with the Party tab and
-    /// Flee (state 14), to come back to a turn; from any other state, the System tab alone (state 27, which keeps the state
-    /// to come back to, <c>Combat.RequestPause</c>). Not while the screen fades, nor once it's leaving or paused.
+    /// Start in a turn (<c>Combat.HandleCancelAndPause</c>, <c>0x80083D34</c>): the pause menu with the Party tab and Flee (state 14),
+    /// to come back to the turn (<see cref="TurnPausable"/>). 1.0's Start from any other state, its state 27 (<c>Combat.RequestPause</c>),
+    /// which changed the fight, is the short pause's, outside the rules (docs/systems/combat.md, Start outside a turn).
     /// </summary>
     public bool Pause()
     {
-        // A held menu takes no Start (its handler's default), nor does Sense Aura's popup, which any press closes first.
-        if (Fade.Fading || Over || State is CombatState.Pause or CombatState.PauseRequested || Menu is not null || Aura is not null)
+        if (!TurnPausable)
             return false;
-        if (State is CombatState.Turn or CombatState.TargetAttack or CombatState.TargetThrown or CombatState.TargetSpell
-            or CombatState.PlaceArea or CombatState.TroubadourPrompt)
+        // Combat.HandleCancelAndPause: from aiming too, the camera back on the combatant, and the pause comes back to the turn.
+        if (State != CombatState.Turn)
         {
-            // Combat.HandleCancelAndPause: from aiming too, the camera back on the combatant, and the pause comes back to the turn.
-            if (State != CombatState.Turn)
-            {
-                CameraOwner = Current;
-                _aimTurn = null;
-                if (Current is { } aiming)
-                    FocusOn(aiming);
-                State = CombatState.Turn;
-            }
-            State = CombatState.Pause;
-            NextState = CombatState.Turn;
+            CameraOwner = Current;
+            _aimTurn = null;
+            if (Current is { } aiming)
+                FocusOn(aiming);
+            State = CombatState.Turn;
         }
-        else
-        {
-            _paused = State;
-            State = CombatState.PauseRequested;
-        }
+        State = CombatState.Pause;
+        NextState = CombatState.Turn;
         _idle = 0;
         return true;
     }
@@ -320,8 +319,6 @@ public sealed partial class Battle
             EndAs(BattleOutcome.Fled, CombatState.LeaveFled);
         else if (State == CombatState.Pause)
             State = NextState;
-        else if (State == CombatState.PauseRequested)
-            State = _paused;
     }
 
     /// <summary>
@@ -409,7 +406,7 @@ public sealed partial class Battle
         Fade.Step();
         Gui.Tick(this);
         return Over ? new BattleStep.Ended(Outcome)
-            : PauseDue ? new BattleStep.Paused(PausedFromTurn, PausedFromTurn && CanFlee)
+            : PauseDue ? new BattleStep.Paused(PartyTab: true, CanFlee)
             : BattleStep.Ran;
     }
 
@@ -483,10 +480,10 @@ public sealed partial class Battle
             case CombatState.DefeatWait:
                 StepDefeatWait();
                 break;
-            case CombatState.Pause or CombatState.PauseRequested:
+            case CombatState.Pause:
                 // Combat.IdleFrames: the menu comes once its two frames have passed.
                 if (++_idle == Cadence.Frames(PauseFrames))
-                    Cue(new BattlePaused(PausedFromTurn, PausedFromTurn && CanFlee));
+                    Cue(new BattlePaused(PartyTab: true, CanFlee));
                 break;
             case CombatState.ShadowMerge:
                 StepShadowMerge();

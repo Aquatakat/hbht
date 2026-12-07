@@ -430,6 +430,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         AddChild(_credits);
         _titleLayer = new TitleLayer(plugins, _models!);
         AddChild(_titleLayer);
+        _shortPause = new ShortPauseLayer(plugins);
+        AddChild(_shortPause);
     }
 
     /// <summary>
@@ -470,7 +472,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         _objectDistance = new ObjectDistance(s.ObjectDistance, s.NearestDetail);
         _extendedDrawDistance = s.ExtendedDrawDistance;
         ApplyMsaa();
-        foreach (var screen in new[] { _menu?.Screen, _backdrop?.Screen, _cinematic?.Screen, _credits?.Screen, _titleLayer?.Screen, _trekScreen })
+        foreach (var screen in new[] { _menu?.Screen, _backdrop?.Screen, _cinematic?.Screen, _credits?.Screen, _titleLayer?.Screen, _shortPause?.Screen, _trekScreen })
         {
             if (screen is null)
                 continue;
@@ -611,6 +613,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
             return;
         session.Menu.System?.ScreenChanged();
         session.Title?.Menu?.ScreenChanged();
+        session.ShortPause?.Menu.ScreenChanged();
         _menu?.Redraw();
         _titleLayer?.Redraw();
     }
@@ -674,8 +677,12 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         var step = session.Tick(_playing, read, _camera.Flying,
             actor => _actorViews.TryGetValue(actor, out var view) ? view.Motion : null);
         _backdrop!.Draw(session.Backdrop);
+        // The short pause over what it holds: nothing under it is drawn onward while it's up.
+        _shortPause!.Draw(session.ShortPause);
         switch (step)
         {
+            case SessionStep.ShortPaused:
+                return;
             case SessionStep.Title:
                 DrawTitle();
                 _particles!.Step();
@@ -1043,7 +1050,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
             ShowPressed(session);
         switch (session.Mode)
         {
-            case GameMode.Cinematic or GameMode.Credits or GameMode.Backdrop or GameMode.Popup or GameMode.Conversation or GameMode.Title:
+            case GameMode.Cinematic or GameMode.Credits or GameMode.Backdrop or GameMode.Popup or GameMode.Conversation or GameMode.Title
+                or GameMode.ShortPause:
                 return;
             case GameMode.Menu:
                 if (outcome == PressOutcome.Taken)
@@ -1112,6 +1120,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         _menu!.Redraw();
         _battleScreen?.QueueRedraw();
         _titleLayer?.Redraw();
+        _shortPause?.Draw(session.ShortPause);
     }
 
     /// <summary>

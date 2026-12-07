@@ -207,7 +207,7 @@ public partial class SystemTabView : Control
         if (!Hover(point))
         {
             // The arrow under the list, or the tab beside, slides to the Party tab.
-            if (Question is not null || Menu.Title || Menu.Page != SystemPage.List)
+            if (Question is not null || Menu.Boxed || Menu.Page != SystemPage.List)
                 return false;
             var arrow = new Rect2(ListArrow, _ui.Size(MenuImages.SliderRight)).GrowIndividual(2, 3, 2, 3);
             if ((arrow.HasPoint(at) ? 1 : UiPointer.TabBeside(at)) is not { } way)
@@ -362,13 +362,13 @@ public partial class SystemTabView : Control
     private static readonly ScreenRect NameBox = new(52, 43, 268, 179);
 
     /// <summary>The list's title's top: the pause menu's is centred down the frame with the rows, the title's at 75.</summary>
-    private int ListTop() => Menu.Title ? TitleListTop
+    private int ListTop() => Menu.Boxed ? TitleListTop
         : (FrameHeight - (24 + Menu.Items.Rows.Count * 11 + (Menu.Items.Rows.Count - 1) * 5 + 16)) / 2;
 
     /// <summary>The first row's top: 16 under the title in the pause menu, at 115 in the title's.</summary>
-    private int RowsTop() => Menu.Title ? TitleRowsTop : ListTop() + 24 + 16;
+    private int RowsTop() => Menu.Boxed ? TitleRowsTop : ListTop() + 24 + 16;
 
-    private int RowPitch => Menu.Title ? TitleRowPitch : ListPitch;
+    private int RowPitch => Menu.Boxed ? TitleRowPitch : ListPitch;
 
     private void List()
     {
@@ -382,7 +382,7 @@ public partial class SystemTabView : Control
             CentredText(Menu.Label(item), ListCentre, y + i * RowPitch, color);
         }
         // The arrow to the Party tab; the title has no tabs.
-        if (!Menu.Title)
+        if (!Menu.Boxed)
             _ui.Image(this, MenuImages.SliderRight, ListArrow.X, ListArrow.Y, color: Style.Text);
     }
 
