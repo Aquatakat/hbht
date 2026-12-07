@@ -6,7 +6,7 @@ using HBHT.Core.Combat;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The battle camera's slice 24 (docs/systems/battle-camera.md, sections 10 and 11): under the planner a battle begins on the new camera's
+/// The battle camera's slice 24 (docs/systems/battle-camera.md, sections 10 and 11): a battle begins on the enhanced camera's
 /// first shot. Its intro is a push in onto the first turn's opening where that turn is a party member's, so the turn opens on it with no
 /// cut and no jump; else the driver's first plan from a free start. No drawn tick is the old shot making's but a turn's opening and its
 /// standing hold, which show the opener's pose.

@@ -13,9 +13,6 @@ public sealed class BattleCameraTests
 {
     private static readonly CameraTuning T = CameraTuning.Default;
 
-    // ---- The target cone
-
-    // The character at the origin pointing +Z; two enemies ahead, a near one slightly off the middle and a far one nearer it.
     [Fact]
     public void TheFollowPointMovesEvenlyWhereTheBodyStridesAndSettlesWithoutPassingIt()
     {
@@ -46,9 +43,7 @@ public sealed class BattleCameraTests
         Assert.True(body.X - point.At.X < 0.01f);
     }
 
-    // ---- Shots that hide neither
-
-    // ---- The vantage
+    // ---- The composer's sight lines
 
     [Fact]
     public void ABodyWhoseUpperHalfIsSeenIsntHidden()
@@ -146,7 +141,7 @@ public sealed class BattleCameraTests
     [Fact]
     public void AFlightsBrakeEasesOutAsItLands()
     {
-        // The watch's flight of 11 units under the travel's cap (the user's 10629: the brake held at the cap to half a unit a second and
+        // A flight of 11 units under the travel's cap (the user's 10629: the brake held at the cap to half a unit a second and
         // let go in a tick). On the way in the brake comes off a little at a time, never more than a fifth of the cap in a tick, and the
         // deceleration never passes the cap.
         var t = T;

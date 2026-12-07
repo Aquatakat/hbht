@@ -316,7 +316,7 @@ public sealed class BattleComposerTests
     [Fact]
     public void StartEarlysShotQuestionLetsBeatsAcrossTheFieldOverlapAndKeepsFarOnesApart()
     {
-        // The director's answer (BeatShots): two beats 24 apart share a wide shot, so without the watch's travel C's turn starts on the
+        // The composer's question (BeatShots): two beats 24 apart share a wide shot, so without the camera's travel C's turn starts on the
         // first drawn tick; with it (Nov 22), they don't share a stop, and C's waits for the camera to fly between them. 120 apart, none
         // holds both, and C's beat waits. Each question it's asked again is answered as before, without looking again.
         var shots = new BeatShots(null, null, HBHT.Core.Combat.CameraTuning.Default with { TravelMost = 0 });
@@ -370,7 +370,7 @@ public sealed class BattleComposerTests
     [Fact]
     public void TwoActionsResultsAcrossTheFieldStrikeAHoldAndTheCamerasTravelApart()
     {
-        // The same two beats, 24 apart, under the director's answer (the watch's travel, Nov 22): they don't share a stop, so C's strikes
+        // The same two beats, 24 apart, under the composer's question (the camera's travel, Nov 22): they don't share a stop, so C's strikes
         // the outcome hold and the camera's flight from B's to it after B's, which BeatShots.Travel says.
         var hold = new StartEarlyPacing().OutcomeHold;
         var shots = new BeatShots(null, null, HBHT.Core.Combat.CameraTuning.Default);

@@ -4,7 +4,7 @@ using HBHT.Core.Cameras;
 namespace HBHT.Core.Combat;
 
 /// <summary>
-/// Every number the enhanced battle camera works by (<see cref="EnhancedCamera"/>), each settable by name from the command line
+/// Every number the enhanced battle camera works by (<see cref="BattleCamera"/>, the chain and its driver), each settable by name from the command line
 /// (<c>--battle-camera enhanced,Name=value,…</c>, <see cref="Parse"/>). Angles are in degrees, distances in units, accelerations a second
 /// squared, times in ticks.
 /// </summary>
@@ -176,10 +176,6 @@ public sealed record CameraTuning
     /// <summary>Half the cone, about the way the character points (or walks), an enemy must be in to be a target.</summary>
     public float ConeAngle { get; init; } = 20;
 
-    // ---- The vantage: the side every shot is taken from
-
-    // ---- An arrow, a throw or a spell at someone further off: loosed, then the hit
-
     // ---- Framing the character and the target: over the shoulder
 
     /// <summary>
@@ -261,7 +257,7 @@ public sealed record CameraTuning
     public float WatchTurn { get; init; } = 5;
 
     /// <summary>
-    /// The watch's push in (<see cref="WatchMoveKind.Push"/>): a share of the distance a second, at 7.5 enough to move the eye past the
+    /// A take's push in (<see cref="CameraTakes"/>): a share of the distance a second, at 7.5 enough to move the eye past the
     /// at-rest measure's 0.3 units a second with <see cref="WatchPushTurn"/>; and the most it pushes in, after which it orbits.
     /// </summary>
     public float WatchPushRate { get; init; } = 0.06f;
@@ -291,8 +287,8 @@ public sealed record CameraTuning
     public float WatchOrbitScaleMost { get; init; } = 1.3f;
 
     /// <summary>
-    /// The watch's stops: the ticks before a result strikes by which the camera is to have arrived at the stop featuring it, and how long a
-    /// stop's shot is flown to ahead of that (<see cref="Flight"/>).
+    /// The ticks before a result strikes by which the camera is to have arrived at it: added to the <see cref="Flight"/> in the
+    /// composer's travel between results (<see cref="BeatShots.Travel"/>).
     /// </summary>
     public int WatchArrive { get; init; } = 30;
 
@@ -612,7 +608,7 @@ public sealed record CameraTuning
     public int ChainBinKeep { get; init; } = 1;
 
 
-    // The follow camera (docs/systems/battle-camera.md, section 11; BattleFollow), under Planner 1: trek's camera in a party member's turn
+    // The follow camera (docs/systems/battle-camera.md, section 11; BattleFollow): trek's camera in a party member's turn
     // before an action is chosen. Its boom keeps the opening shot's length and pitch (FollowLength and FollowPitch only where there's none);
     // the rest is trek's tuning with these in place of its own. Set once from the old follow shot's range and the walk's yaw limit, for
     // the user to adjust from play.
@@ -914,7 +910,7 @@ public sealed record CameraTuning
 
     /// <summary>
     /// Whether the new aim takes a throw's targeting (a bow drawn, a thrown weapon, a flask), whose cursor is free on the ground under the
-    /// stick: 0, the old camera aims it, as it does the area reticle; 1, the pose of the body the cursor sits on, panned to as the cursor
+    /// stick: 0, the turn's hold aims it, as it does the area reticle; 1, the pose of the body the cursor sits on, panned to as the cursor
     /// reaches it. Built and off: the stick is camera-relative, so a pan while the player steers turns its meaning, and nothing has
     /// exercised it. The user's to decide (docs/systems/battle-camera.md, section 12).
     /// </summary>
@@ -978,28 +974,31 @@ public sealed record CameraTuning
     public float StopLeast { get; init; } = 7.5f;
 
     /// <summary>
-    /// The aim's acceleration cap while the watch flies between stops, units a second squared: a flight of 7 units takes about 1.2 s and
+    /// The aim's acceleration cap of the camera's travel between results (<see cref="Flight"/>, which the composer's
+    /// <see cref="BeatShots.Travel"/> spaces them by), units a second squared: a flight of 7 units takes about 1.2 s and
     /// one of 11 about 1.5 s (<see cref="Flight"/>), where the turn's cap (<see cref="AimAcceleration"/>, 12) took about 2.
     /// </summary>
     public float TravelAcceleration { get; init; } = 20;
 
     /// <summary>
-    /// How far out from the middle of the frame a stop's shot holds a result's subject, a share of the half-height (and so of the
-    /// half-width): side-on, the source at the frame's edge left the subject outside the middle 0.6 of its width.
+    /// How far out from the middle of the frame a shot holds a result's subject, a share of the half-height (and so of the
+    /// half-width). Nothing reads it but <see cref="StopKeepMiddle"/>'s note.
     /// </summary>
     public float StopCentre { get; init; } = 0.45f;
 
     /// <summary>
-    /// The cap on the turn's and pitch's acceleration while a stop is featured, degrees a second squared, where the turn's own is
-    /// <see cref="TurnAcceleration"/> (200): a turn of 45° to a stop peaks at about 52°/s and takes about 1.7 s, where under 200 it
+    /// The cap on the turn's and pitch's acceleration while the player watches (the driver, the chain's paths, <see cref="CameraPath"/>,
+    /// and the turn's hold with no turn open), degrees a second squared, where the turn's own is
+    /// <see cref="TurnAcceleration"/> (200): a turn of 45° peaks at about 52°/s and takes about 1.7 s, where under 200 it
     /// peaked at 95°/s (the walk plan's swing the user noted at 738 is that kind).
     /// </summary>
     public float StopTurnAcceleration { get; init; } = 60;
 
     /// <summary>
-    /// The fastest the watch turns about its aim to a stop, degrees a second (<see cref="CappedMotion.TurnSpeedMost"/>): it accelerates
-    /// under <see cref="StopTurnAcceleration"/>, cruises at this and brakes, so a stop 100° round takes about 3.2 s rather than whipping
-    /// round at 76°/s. <see cref="BeatShots.FindStop"/> prices the time by the same numbers.
+    /// The fastest a watched camera turns about its aim, degrees a second (<see cref="CappedMotion.TurnSpeedMost"/>, set by the driver
+    /// and the turn's hold with no turn open; the yaw's speed in <see cref="CameraPath"/>'s limits): it accelerates under
+    /// <see cref="StopTurnAcceleration"/>, cruises at this and brakes, so a turn of 100° takes about 3.2 s rather than whipping round at
+    /// 76°/s. <see cref="BeatShots.TurnTime"/> prices the time by the same numbers.
     /// </summary>
     public float StopTurnSpeed { get; init; } = 42;
 
@@ -1011,14 +1010,15 @@ public sealed record CameraTuning
     public float StopKeepMiddle { get; init; } = 0.6f;
 
     /// <summary>
-    /// The ticks the watch's flight takes to cross <paramref name="way"/> units under <see cref="TravelAcceleration"/>, starting and
-    /// ending at rest (<c>2√(d / a)</c>): what a stop is set off for ahead of, and what the composer spaces results apart by.
+    /// The ticks the camera's aim takes to cross <paramref name="way"/> units under <see cref="TravelAcceleration"/>, starting and
+    /// ending at rest (<c>2√(d / a)</c>): what the composer spaces results apart by (<see cref="BeatShots.Travel"/>), and the aim's
+    /// rest-to-rest time in the chain's paths.
     /// </summary>
     public int Flight(float way) => way <= 0 ? 0 : (int)MathF.Ceiling(2 * MathF.Sqrt(way / MathF.Max(TravelAcceleration, 1e-3f)) * 60);
 
     /// <summary>
     /// The ticks the aim takes to cross <paramref name="way"/> units under its cap, starting and ending at rest (<c>2√(d / a)</c>), by
-    /// <see cref="PlanSlack"/>: what a beat to come is planned toward ahead of.
+    /// <see cref="PlanSlack"/>. Nothing calls it.
     /// </summary>
     public int Crossing(float way) => way <= 0 ? 0 : (int)MathF.Ceiling(PlanSlack * 2 * MathF.Sqrt(way / MathF.Max(AimAcceleration, 1e-3f)) * 60);
 

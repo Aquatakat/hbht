@@ -1249,7 +1249,7 @@ public sealed partial class BattleComposer
             foreach (var (theirs, theirFrom, theirTo) in search.Beats)
             {
                 // Each result is held on the screen a moment before another action's strikes (the outcome hold), either way round, and
-                // the camera given the time to fly from the one to the other where one stop doesn't feature both (the watch's travel).
+                // the camera given the time to fly from the one to the other where one stop doesn't feature both (BeatShots.Travel).
                 var gap = Math.Abs(from - theirFrom);
                 if (gap < hold || gap < hold + Travel(mine, theirs, from < theirFrom))
                 {

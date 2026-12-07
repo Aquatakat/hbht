@@ -489,7 +489,7 @@ public sealed class CameraLog
     }
 
     /// <summary>
-    /// The chain's driver (docs/systems/battle-camera.md, section 10), whenever Planner is on: whether it has the picture, the take shown
+    /// The chain's driver (docs/systems/battle-camera.md, section 10): whether it has the picture, the take shown
     /// (of how many, its move, travelling or in it, its moments, its cost by term), the goal and the pose shown, a plan being made and its
     /// work, and every event since the last line written, which the driver holds till read.
     /// </summary>

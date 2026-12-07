@@ -539,8 +539,8 @@ public sealed partial class Battle
     private CastUnderway? _cast;
 
     /// <summary>
-    /// Whether a spell's visual has started, at its caster's strike of the cast animation: the spell let loose, which the enhanced camera
-    /// cuts to its target after (<see cref="EnhancedCamera"/>).
+    /// Whether a spell's visual has started, at its caster's strike of the cast animation: the spell let loose, which the enhanced camera's
+    /// director reads (<see cref="SceneFacts.CastLoosed"/>).
     /// </summary>
     public bool CastLoosed => _cast is { Started: true };
 

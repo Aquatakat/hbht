@@ -101,7 +101,7 @@ public sealed partial class CameraDriver
 
     /// <summary>
     /// Draws this tick (section 10): the pose is the path's, the plan's pose for the tick (<see cref="CameraChainPlan.At"/>), the lead-in's
-    /// or the pose held, put on the old camera's mover with its speeds (<see cref="CappedMotion.Take"/>) as the follow camera and the aim
+    /// or the pose held, put on the mover with its speeds (<see cref="CappedMotion.Take"/>) as the follow camera and the aim
     /// put theirs, so nothing chases it. Where the path under the camera changed since the last tick (a first plan, a replan
     /// that changed the take shown or the transition in flight, a take turned back), a bridge takes the pose and speeds drawn onto it
     /// within the watch's limits; a cut is a cut.

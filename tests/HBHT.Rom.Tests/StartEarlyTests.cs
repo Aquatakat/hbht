@@ -35,7 +35,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
 
     /// <summary>
     /// Env <c>HBHT_ORIGINAL_TURNS=1</c>, for measuring only: the fights scripted under Start Early are played under the original turns,
-    /// drawn from the recording where the new camera is on, with Start Early's watch.
+    /// drawn from the recording as Camera: Enhanced draws them.
     /// </summary>
     /// <summary>
     /// Env <c>HBHT_WALL_TIMES=&lt;file&gt;</c>, for measuring only, one fight at a time: what each drawn tick costs on the main thread

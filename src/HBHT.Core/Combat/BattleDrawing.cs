@@ -16,7 +16,7 @@ namespace HBHT.Core.Combat;
 /// </summary>
 /// <remarks>
 /// <para>Under Original each tick's frame is drawn on the tick it's made, and the battle plays as it always has. But under Camera: Enhanced
-/// with the new camera on (<see cref="FromRecording"/>) it's run ahead as under Start Early and its actions drawn one after another, each
+/// (<see cref="FromRecording"/>) it's run ahead as under Start Early and its actions drawn one after another, each
 /// as the one before ends, a tick drawn for a tick recorded (<see cref="BattleComposer.Overlaps"/>), so the director films it knowing how
 /// each turn ends. In every setting Start off the player's drawn turn brings up the short pause (<see cref="PausesShort"/>), and A in a walk skips only the
 /// drawing (<see cref="Press"/>).</para>
@@ -142,7 +142,7 @@ public sealed class BattleDrawing
 
     /// <summary>
     /// Whether the battle is drawn from its recording (<see cref="Battle.FromRecording"/>): under Start Early, its actions overlapping; and
-    /// under Camera: Enhanced with the new camera on and the original turns, each action drawn as the one before ends, a tick drawn for a
+    /// under Camera: Enhanced with the original turns, each action drawn as the one before ends, a tick drawn for a
     /// tick recorded (<see cref="BattleComposer.Overlaps"/>), so the director films the original turns from a whole timeline.
     /// </summary>
     public bool FromRecording => Battle.FromRecording;
