@@ -702,12 +702,9 @@ public sealed record CameraTuning
     /// <inheritdoc cref="ChainShort"/>
     public int ChainShortMost { get; init; } = 60;
 
-    /// <summary>
-    /// Rule 19, a watched move lands softly (docs/battle-camera-design.md, section 9's "the path"): 1, the path between two takes is
-    /// quick off the mark and spends most of its time slowing, its slowing tapering to nothing as a tail under the next take's own move,
-    /// from time the camera has to spare; 0, the even glide, exactly as before.
-    /// </summary>
-    public int Float { get; init; } = 1;
+    // Rule 19, a watched move lands softly (docs/battle-camera-design.md, section 9's "the path"): the path between two takes is quick
+    // off the mark and spends most of its time slowing, its slowing tapering to nothing as a tail under the next take's own move, from
+    // time the camera has to spare.
 
     /// <summary>By the tick a take is due, what's left of each axis's change is no more than this share of it.</summary>
     public float FloatShare { get; init; } = 0.1f;

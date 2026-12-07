@@ -241,8 +241,6 @@ public sealed class CameraChainTests
         Assert.True(s[strike] <= Tuning.FloatStrikeTurn * Deg + 1e-4f, $"{s[strike] / Deg}° left at the strike");
         for (var k = 1; k < s.Length - 2; k++)
             Assert.True(MathF.Abs(Brake(s, k)) * 3600 <= l.Turn * 1.02f, $"tick {k}: {MathF.Abs(Brake(s, k)) * 3600 / Deg}°/s²");
-        // Off, the even glide exactly.
-        Assert.Null(PathLanding.Of(Tuning with { Float = 0 }, 0, due, strike, until));
     }
 
     [Fact]
@@ -271,7 +269,8 @@ public sealed class CameraChainTests
         Shot Into(int _) => Pose(At(2, 0), 30, 12, 9);
         var reached = End(Into(0), 600);
         var soft = CameraChain.Transition(End(Left(0), 0), reached, Tuning, Left, Into, begins: 300, until: 650);
-        var even = CameraChain.Transition(End(Left(0), 0), reached, Tuning with { Float = 0 }, Left, Into, begins: 300, until: 650);
+        // With no take's move to land under, the even glide.
+        var even = CameraChain.Transition(End(Left(0), 0), reached, Tuning, Left, null, begins: 300, until: 650);
         Assert.Equal(even.Need, soft.Need);
         Assert.Equal(even.Cost, soft.Cost, 3);
         Assert.Equal(even.Arrive, soft.Arrive);

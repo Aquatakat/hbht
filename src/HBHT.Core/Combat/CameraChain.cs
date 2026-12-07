@@ -184,6 +184,6 @@ public static partial class CameraChain
         }
         return new CameraChainPlan(now, present, takes, transitions,
             [.. terms.Select(x => new CameraTerm(x.Key, x.Value)).OrderByDescending(x => x.Cost)], made, kept, sight, evaluated, passes)
-        { Limits = PathLimits.Of(t), Float = t.Float > 0 ? t : null };
+        { Limits = PathLimits.Of(t), Float = t };
     }
 }

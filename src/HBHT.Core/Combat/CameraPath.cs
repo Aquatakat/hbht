@@ -55,9 +55,9 @@ public readonly record struct PoseAxes(Vector3 Aim, float Yaw, float Pitch, floa
 public readonly record struct PathLanding(float Due, float Strike, float Until, float Share, float Rise, float RiseMost, float TailMost,
     float StrikeTurn, float StrikeAim)
 {
-    /// <summary>The landing of a transition from <paramref name="leave"/> (drawn ticks), as <paramref name="t"/>'s <c>Float…</c> values have it; null where they're off.</summary>
-    public static PathLanding? Of(CameraTuning t, int leave, int due, int strike, int until) => t.Float <= 0 ? null
-        : new((due - leave) / 60f, strike == int.MaxValue ? float.PositiveInfinity : (strike - leave) / 60f, (until - leave) / 60f, t.FloatShare,
+    /// <summary>The landing of a transition from <paramref name="leave"/> (drawn ticks), as <paramref name="t"/>'s <c>Float…</c> values have it.</summary>
+    public static PathLanding? Of(CameraTuning t, int leave, int due, int strike, int until) =>
+        new((due - leave) / 60f, strike == int.MaxValue ? float.PositiveInfinity : (strike - leave) / 60f, (until - leave) / 60f, t.FloatShare,
             t.FloatRise, t.FloatRiseMost, t.FloatTailMost, t.FloatStrikeTurn * MathF.PI / 180, t.FloatStrikeAim);
 }
 

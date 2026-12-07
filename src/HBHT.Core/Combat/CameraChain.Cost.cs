@@ -142,7 +142,7 @@ public static partial class CameraChain
                 terms.Add(new(AgainstInto, t.ChainAgainstInto));
         }
         var made = new Moved(turn, travel, pitch, need, there, cut, cut ? Math.Max(left.Tick, reachedTick) : leave, 0, null);
-        if (cut || into is null || need <= 0 || t.Float <= 0)
+        if (cut || into is null || need <= 0)
             return made;
         // Rule 19: a watched move lands softly, from time the camera has to spare. Where it would wait in the take it's leaving for the
         // next's span to begin, it leaves up to FloatEarly of the time it needs sooner (where the even path still fits from there); and
@@ -338,7 +338,7 @@ public static partial class CameraChain
         var extra = 0f;
         CameraPath? path = null;
         // A soft landing's tail runs on past the arrival, and the pose there is the chain's too.
-        var soft = arena.Tuning.Float > 0 && tr.Land is not null ? arena.Tuning : null;
+        var soft = tr.Land is not null ? arena.Tuning : null;
         var windUps = b.WindUps;
         for (var k = 0; k < windUps.Count; k++)
         {
