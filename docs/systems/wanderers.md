@@ -1,6 +1,6 @@
 # Wanderers: npcs' and encounters' bodies (M2)
 
-`HBHT.Core.Trek` (`Wanderers`, `Wanderer`) and `HBHT.Core.Movement` (`Body`, `Crowd`). Ported from `wander.cpp`, `PlayerMove.cpp` (`Actor::SetAiDest`, `SetFacing`, `MoveTo`, `Move`) and `PlayerData.cpp` (`ProcessPlayers`, `PlayerShadowAlpha`, `renderPlayers`). What an npc or encounter holds is in [maps](../formats/maps.md#map-objects-in-the-base-plugin-06).
+`HBHT.Core.Trek` (`Wanderers`, `Wanderer`) and `HBHT.Core.Movement` (`Body`, `Crowd`). Ported from `wander.cpp`, `PlayerMove.cpp` (`Actor::SetAiDest`, `SetFacing`, `MoveTo`, `Move`) and `PlayerData.cpp` (`ProcessPlayers`, `PlayerShadowAlpha`, `renderPlayers`). What an npc or encounter holds is in [maps](../formats/maps.md#chunks-in-the-base-plugin-adr-0035).
 
 An npc is someone to talk to, with a script. An encounter is a group of enemies the player sees as its leader. Either way it's one body in the world, which wanders between wander nodes.
 

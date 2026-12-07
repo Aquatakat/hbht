@@ -25,7 +25,7 @@
   - A bounce off an edge or corner only turns velocity already heading away from it.
   - A point exactly on a triangle's edge counts as inside for only half the triangles. A sphere balanced exactly on some shared edges can drop through.
 - Other bodies, wanderers, cut-scenes' actors and combatants, move by the same rules, steered by a goal instead of a stick, and push each other and the player apart: see [wanderers](wanderers.md).
-- **Every loaded chunk.** The original collides only with the chunk the player is in, and keeps him 0.05 from its edges. The port collides with every loaded chunk. Where they overlap, a neighbour's triangles the original never meets from the player's chunk can differ from his chunk's own: O24 has a plain copy of the Jundar gate's toggles in P24, so a toggle's change carries to its copies ([map objects](map-objects.md#triggers)), and Modern movement takes a plain copy's surface ([below](#modern-movement)).
+- **Every loaded chunk.** The original collides only with the chunk the player is in, and keeps him 0.05 from its edges. The port collides with every loaded chunk. Where they overlap, a neighbour's triangles the original never meets from the player's chunk can differ from his chunk's own: O24 has a plain copy of the Jundar gate's toggles in P24, so a toggle's change carries to its copies ([map objects](map-objects.md#tripwires)), and Modern movement takes a plain copy's surface ([below](#modern-movement)).
 
 ## Wedged against a leaning plain wall
 

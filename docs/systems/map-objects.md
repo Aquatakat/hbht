@@ -8,7 +8,7 @@ Ported from `objectJumpTables.cpp`, `voxObjects.cpp`, `voxObjects2.cpp` (`obj_re
 
 `LoadedMap` is a chunk's objects while it's loaded, as the original's `Borg9Data` is: which are active, its containers' and teleporters' locks and traps, and which model each container shows. Loading the chunk activates its objects by the flags (`VoxelObjects_Activate`), and what using them changes lasts until it's loaded again.
 
-- **Active** objects are those there by their flags ([maps](../formats/maps.md#map-objects-in-the-base-plugin-06)); a missing gate always holds. The four objects only there without the Expansion Pak aren't imported. Using a container, or a trap going off, makes it inactive.
+- **Active** objects are those there by their flags ([maps](../formats/maps.md#chunks-in-the-base-plugin-adr-0035)); a missing gate always holds. The four objects only there without the Expansion Pak aren't imported. Using a container, or a trap going off, makes it inactive.
 - **A chest, sack, crate or barrel** found opened, by its flag or because it's remembered as emptied ([saves](saves.md)), loads inactive with no lock, trap or gold, its model showing it opened; found destroyed, its model shows that. Its model is there either way. A herb, spice, gem or custom container's model is there only while the container is. Which model is `LoadedMap.LookOf`, by the opened flag, the memory and the exploded flag in that order, and `LoadedMap.Looks` gives it for a whole map's scene objects without activating anything; `Activate` and the editor's map set view both go by them.
 - **A teleporter's** lock and trap are gone while their flags are set. A secret door that needs a skill to be there is there once found, or if the party's search reaches its level (`Party::SecretLock`, Ranger's `secretDoor` check, [skill checks](characters.md#skill-checks)): the best Intelligence × 3 + Ranger × 10 against d100. No base-game door needs one.
 - **The Ranger's share** of what sources give is rolled as the chunk loads.
@@ -23,7 +23,7 @@ Ported from `objectJumpTables.cpp`, `voxObjects.cpp`, `voxObjects2.cpp` (`obj_re
 
 | Type | In reach |
 | --- | --- |
-| Container | Within its reach plus the player's radius (0.5), from the player's centre in 3D: 2.5 for most. Its reach isn't its radius, which is 10 for most (see [maps](../formats/maps.md#map-objects-in-the-base-plugin-06)). Then a herb, spice, gem or custom container always; a chest, sack, crate or barrel only until opened, and only if it holds gold, a loot table or an item (`container_obj_check`) |
+| Container | Within its reach plus the player's radius (0.5), from the player's centre in 3D: 2.5 for most. Its reach isn't its radius, which is 10 for most (see [maps](../formats/maps.md#chunks-in-the-base-plugin-adr-0035)). Then a herb, spice, gem or custom container always; a chest, sack, crate or barrel only until opened, and only if it holds gold, a loot table or an item (`container_obj_check`) |
 | Teleporter, tripwire, script object | Within its radius, while its Enabled holds |
 | Save point | Within its radius, and using it does nothing |
 | Npc, encounter | Only the player's nearest body, if it's a wanderer's within reach and its party isn't silent, weighed by its distance and its body's position ([wanderers](wanderers.md#talking)). Using an encounter starts its battle and an npc its script whether or not it hunts (`hunts`, ADR 0045) |
