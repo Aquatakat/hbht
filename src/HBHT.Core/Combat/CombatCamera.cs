@@ -105,7 +105,8 @@ public sealed class CombatCamera
     public void Step(Battle battle)
     {
         StepOriginal(battle);
-        var on = Style == CameraStyle.Enhanced && battle.Turns == CombatTurns.Original;
+        // Drawn from the recording, the camera is the director's (BattleDrawing), the original's under it only the battle's own.
+        var on = Style == CameraStyle.Enhanced && !battle.FromRecording;
         if (on)
         {
             _enhanced ??= new EnhancedCamera();

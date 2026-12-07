@@ -41,8 +41,9 @@ public sealed partial class Battle
             case MenuAction.TabPrevious:
                 return Skip();
             case MenuAction.Accept:
-                // A attacks in a turn, confirms an aim, and skips the AI's walk (Combat.InputMoving).
-                return Attack() || Confirm() || SkipWalk();
+                // A attacks in a turn and confirms an aim. Its skip of a walk (Combat.InputMoving) is the drawing's (BattleDrawing.Press),
+                // which never changes the rules.
+                return Attack() || Confirm();
             case MenuAction.Back:
                 return Cancel();
             case MenuAction.Left or MenuAction.Right when State is CombatState.TargetAttack or CombatState.TargetSpell:

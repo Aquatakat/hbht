@@ -72,10 +72,17 @@ public sealed partial class Battle
     public MovementMode Movement { get; set; }
 
     /// <summary>
-    /// How its turns are drawn: Combat Turns, the setting (<see cref="SessionSettings.CombatTurns"/>). Under Start Early A in an AI's walk
-    /// never reaches the battle (<see cref="SkipWalk"/>): the drawing only fast-forwards (Start Early).
+    /// How its turns are drawn: Combat Turns, the setting (<see cref="SessionSettings.CombatTurns"/>).
     /// </summary>
     public CombatTurns Turns { get; set; }
+
+    /// <summary>
+    /// Whether the battle is drawn from its recording, run ahead of the drawing till it waits on the player (<see cref="BattleDrawing"/>):
+    /// under Start Early, and under Camera: Enhanced with the new camera on (<see cref="CameraTuning.Planner"/>), where the original turns
+    /// are drawn one after another as recorded so the new camera can film them knowing how each ends. Otherwise it's stepped live.
+    /// </summary>
+    public bool FromRecording =>
+        Turns == CombatTurns.StartEarly || CombatCamera.Style == CameraStyle.Enhanced && CombatCamera.Tuning.Planner != 0;
 
     /// <summary>Whether the music waited for the fade on the last tick (<c>Bgm.Update</c>): the fade as the tick began.</summary>
     public bool MusicHeld { get; private set; } = true;

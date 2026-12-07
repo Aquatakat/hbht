@@ -454,7 +454,7 @@ public sealed class CameraLog
             w.WriteEndArray();
             w.WriteEndObject();
         }
-        if (drawing.Turns == CombatTurns.StartEarly)
+        if (drawing.FromRecording)
         {
             w.WriteString("director", drawing.Director.Status);
             WriteDirector(w, drawing);

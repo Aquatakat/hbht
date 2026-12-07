@@ -160,7 +160,7 @@ internal static partial class PlanReport
                 if (verify)
                     _check = new TimelineCheck($"{segment} battle {_battles}") { Moments = tuning };
             }
-            if (drawing is null || drawing.Turns != CombatTurns.StartEarly)
+            if (drawing is null || !drawing.FromRecording)
                 return;
             var c = drawing.Composer;
             if (c.Drawn == _lastDrawn)

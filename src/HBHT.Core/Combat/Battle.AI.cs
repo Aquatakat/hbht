@@ -514,17 +514,14 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// A in state 5 (<c>Combat.InputMoving</c>, <c>0x80084F98</c>): the walk ends at once, its body put at the leg's end
-    /// (<see cref="Body.SkipToEnd"/>), where the combatant already stands, even if the body would have stuck on the way; the state's next
-    /// step then goes on as on arriving. It asks only that the body is walking a path, not whose side it's on, so Sholeh's walks skip
-    /// too. Whether it skipped.
+    /// Whether A would skip the walk now, by the original's conditions (<c>Combat.InputMoving</c>, <c>0x80084F98</c>): state 5, no fade,
+    /// no line held, the walker not freed and still walking a path, whichever side it's on, so Sholeh's walks skip too. The original
+    /// puts the body at the leg's end at once (<c>Body.GiveUp</c>, <c>0x80015C28</c>), even where it would have stuck on the way, so a
+    /// skipped walk could end where the walked one couldn't and the fight after it differ. The port fixes that (the user, Dec 6): the
+    /// walk is played in full by the rules and A only skips the drawing to its end (<see cref="BattleDrawing.Press"/>), in every setting.
     /// </summary>
-    public bool SkipWalk()
-    {
-        if (Turns != CombatTurns.Original || State != CombatState.Moving || Fade.Fading || Lines.Hold is not null || Current is not { Freed: false } c)
-            return false;
-        return c.Body.SkipToEnd(World);
-    }
+    public bool WalkSkippable =>
+        State == CombatState.Moving && !Fade.Fading && Lines.Hold is null && Current is { Freed: false } c && (c.Body.Moving || c.Body.Queued.Count > 0);
 
     /// <summary>
     /// A tick of state 5 (<c>Combat.StateMoving</c>, <c>0x80021FD0</c>): a body that hasn't moved 0.03 in a frame counts down the stuck

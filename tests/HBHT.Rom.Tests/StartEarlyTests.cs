@@ -33,6 +33,18 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     /// <summary>The most ticks of the drawing a battle is played for.</summary>
     private const int Most = 60 * 60 * 20;
 
+    /// <summary>
+    /// Env <c>HBHT_ORIGINAL_TURNS=1</c>, for measuring only: the fights scripted under Start Early are played under the original turns,
+    /// drawn from the recording where the new camera is on, with Start Early's watch.
+    /// </summary>
+    /// <summary>
+    /// Env <c>HBHT_WALL_TIMES=&lt;file&gt;</c>, for measuring only, one fight at a time: what each drawn tick costs on the main thread
+    /// (<see cref="HBHT.Core.Recording.WallTimes"/>, as <c>camera replay --times</c> writes it), appended to the file as each fight ends.
+    /// </summary>
+    private static readonly string? WallTimesFile = Environment.GetEnvironmentVariable("HBHT_WALL_TIMES");
+
+    private static readonly bool OriginalTurnsMeasured = Environment.GetEnvironmentVariable("HBHT_ORIGINAL_TURNS") == "1";
+
     [Fact]
     public void TheRatsBattleWithItsReservesJoiningIsDrawnTheSameEitherWay()
     {
@@ -188,9 +200,8 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
             if (!walks.ContainsKey(a) && !walks.Keys.Any(w => w.Episodes.Any(x => a.Episodes.Any(y => y.Body == x.Body))))
                 Assert.Equal(tick, a.TickAt(d));
         }
-        // The battle went on as if A weren't pressed: the walker is where it was, and 1.0's skip isn't Start Early's.
+        // The battle went on as if A weren't pressed: the walker is where it was.
         Assert.Equal(at, walker.Body.Sphere.Position);
-        Assert.False(early.Battle.SkipWalk());
         // And it plays on to the end, every one-off once, no body going back.
         Finish(early);
     }
@@ -324,9 +335,16 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     private Run Play(Func<ICombatHost, Built> build, CombatTurns turns, Action<Run> player, bool stopAtFirstTurn = false, bool stopAtWalk = false,
         Action<Run>? meanwhile = null, bool hand = true, Action<Run>? begun = null)
     {
+        // For measuring the new camera over the original turns drawn from the recording (slice 10): a fight scripted under Start Early
+        // played under the original turns instead, its watch kept.
+        var measuredOriginal = turns == CombatTurns.StartEarly && OriginalTurnsMeasured;
+        if (measuredOriginal)
+            turns = CombatTurns.Original;
         var audio = GameAudio.Silent(Set);
         var recorder = new BattleRecorder(audio);
         var built = build(recorder);
+        if (measuredOriginal)
+            built.Battle.CombatCamera.Style = CameraStyle.Enhanced;
         var zone = new ZoneEngine(built.Game, built.Streamer);
         zone.Keys.Output = recorder;
         recorder.Keys = zone.Keys;
@@ -339,9 +357,11 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         drawing.Composer.SearchChecks = SearchChecks;
         zone.Camera = drawing.Camera;
         var run = new Run { Built = built, Drawing = drawing, Recorder = recorder, Zone = zone, Meanwhile = meanwhile };
-        var watch = turns == CombatTurns.StartEarly ? new Watch(drawing, views) : null;
+        var watch = turns == CombatTurns.StartEarly || measuredOriginal ? new Watch(drawing, views) : null;
         run.Watch = watch;
         begun?.Invoke(run);
+        if (WallTimesFile is { Length: > 0 })
+            HBHT.Core.Recording.WallTimes.On = new HBHT.Core.Recording.WallTimes();
         run.Recorded.Add(Digest(drawing.Frame));
         watch?.Recorded(drawing.Frame);
         watch?.Drew(drawing.Frame);
@@ -358,7 +378,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
                     return run;
                 player(run);
             }
-            else if (!drawing.TakesPresses)
+            else if (!drawing.TakesPresses || !drawing.FromRecording && !built.Battle.WaitsOnPlayer)
             {
                 run.Meanwhile?.Invoke(run);
             }
@@ -379,6 +399,12 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
             }
             if (step is BattleStep.Ended)
             {
+                if (WallTimesFile is { Length: > 0 } timesFile && HBHT.Core.Recording.WallTimes.On is { } times)
+                {
+                    using (var w = File.AppendText(timesFile))
+                        times.Write(w, $"{turns}");
+                    HBHT.Core.Recording.WallTimes.On = null;
+                }
                 // The battle's end comes only once the drawing has caught up.
                 Assert.True(drawing.CaughtUp, "the battle ended before the drawing caught up");
                 watch?.Done();

@@ -8,7 +8,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The timing of a battle's turns as the user saw them in 1.0 (docs/systems/combat.md): A skipping the AI's walk, the blow landing at
+/// The timing of a battle's turns as the user saw them in 1.0 (docs/systems/combat.md): the blow landing at
 /// the attack's strike while the swing plays on, and the bodies' keys sounding for the swing, the hit, the dodge and the death. Played
 /// headless with the actors' real animations over the rats' battle the port sets up (<see cref="TestBattles"/>), the party attacking
 /// what's in reach or skipping.
@@ -53,33 +53,6 @@ public sealed class BattleTimingTests(Na10Import fixture)
         }
 
         public bool Over => Battle.Over || Battle.State is CombatState.Victory or CombatState.Defeat;
-    }
-
-    [Fact]
-    public void AnAiWalkSkippedWithAEndsAtOnceAtItsLegsEnd()
-    {
-        var run = new Run(Set);
-        var skipped = 0;
-        for (var i = 0; i < 100_000 && !run.Over && skipped < 3; i++)
-        {
-            run.Tick();
-            if (run.Battle.State != CombatState.Moving || run.Battle.Current is not { } c || !c.Body.Moving)
-                continue;
-            // Combat.InputMoving: Body.GiveUp puts the body at the last point queued, the leg's end, whatever lies between.
-            var end = c.Body.Queued.Count > 0 ? c.Body.Queued.Last().Goal : c.Body.Goal;
-            Assert.True(run.Battle.SkipWalk());
-            Assert.True(Vector2.Distance(end, new Vector2(c.Body.Sphere.Position.X, c.Body.Sphere.Position.Z)) < 1e-3f,
-                $"at {c.Body.Sphere.Position}, the leg's end {end}");
-            Assert.False(c.Body.Moving);
-            Assert.Empty(c.Body.Queued);
-            // The state's next step goes on as on arriving: the turn toward the way it walked, then the action or the rest.
-            run.Tick();
-            Assert.NotEqual(CombatState.Moving, run.Battle.State);
-            Assert.Same(c, run.Battle.Current);
-            skipped++;
-        }
-        Assert.Equal(3, skipped);
-        Assert.False(run.Battle.SkipWalk());
     }
 
     [Fact]

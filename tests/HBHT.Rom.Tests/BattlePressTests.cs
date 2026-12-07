@@ -90,7 +90,7 @@ public sealed class BattlePressTests(Na10Import fixture)
     }
 
     [Fact]
-    public void ASkipsAnAisWalkAndStartPausesATurn()
+    public void AInAnAisWalkLeavesTheBattleAndStartPausesATurn()
     {
         var run = Start();
         var battle = run.Battle;
@@ -102,9 +102,11 @@ public sealed class BattlePressTests(Na10Import fixture)
             run.Tick();
             if (battle.State != CombatState.Moving || battle.Current is not { } c || !c.Body.Moving)
                 continue;
-            // Combat.InputMoving: A ends the walk at once, at the leg's end.
-            Assert.True(battle.Press(MenuAction.Accept));
-            Assert.False(c.Body.Moving);
+            // A in a walk is the drawing's skip (BattleDrawing.Press, the user's fix of Dec 6): the battle itself takes no A there,
+            // and the walk goes on.
+            Assert.True(battle.WalkSkippable);
+            Assert.False(battle.Press(MenuAction.Accept));
+            Assert.True(c.Body.Moving);
             skipped = true;
         }
         Assert.True(skipped);

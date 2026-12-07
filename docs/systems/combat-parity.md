@@ -29,7 +29,7 @@ After an action or an enemy's turn, the next turn is checked as it begins, at th
 - the round's turn order, and reserves that have joined at the RAM's cells;
 - the cells as 1.0's records last read them, put back after the target sets are rebuilt, since the height term of an attack's chance reads the cells (`ArenaGrid.HeightDifference`).
 
-**The player's A in a walk** (`PressedA`): A skips an AI's walk, putting the body at its leg's end ([combat-ai](combat-ai.md#a-turn)). The logger records the press (`Combat.InputMoving` at its call of `Body.GiveUp`) and lists what it watched at `Combat.Setup`, and the replay pressed A as many ticks into the walk. For logs made before it watched (setup 2's first session and earlier), it inferred it: a walk the port's outlasts at six ticks a frame, with the original's body at the port's leg's end after it.
+**The player's A in a walk** (`PressedA`): A skips an AI's walk, putting the body at its leg's end ([combat-ai](combat-ai.md#a-turn)); the port no longer does (the user, Dec 6), so a parity replay that pressed A parts from 1.0's from that walk on. The logger records the press (`Combat.InputMoving` at its call of `Body.GiveUp`) and lists what it watched at `Combat.Setup`, and the replay pressed A as many ticks into the walk. For logs made before it watched (setup 2's first session and earlier), it inferred it: a walk the port's outlasts at six ticks a frame, with the original's body at the port's leg's end after it.
 
 **Known differences** were two lists keyed by battle and dump, whose turns were logged rather than failed:
 

@@ -15,7 +15,11 @@ namespace HBHT.Core.Combat;
 /// the arena's map sounds, weather and the views go by. The views read <see cref="Frame"/> alone.
 /// </summary>
 /// <remarks>
-/// <para>Under Original each tick's frame is drawn on the tick it's made, and the battle plays as it always has.</para>
+/// <para>Under Original each tick's frame is drawn on the tick it's made, and the battle plays as it always has. But under Camera: Enhanced
+/// with the new camera on (<see cref="FromRecording"/>) it's run ahead as under Start Early and its actions drawn one after another, each
+/// as the one before ends, a tick drawn for a tick recorded (<see cref="BattleComposer.Overlaps"/>), so the director films it knowing how
+/// each turn ends; Start in another's action then means what it means under Start Early. In every setting A in a walk skips only the
+/// drawing (<see cref="Press"/>).</para>
 /// <para>
 /// Under Start Early, while the battle doesn't wait on the player (<see cref="Battle.WaitsOnPlayer"/>), it's stepped ahead of the drawing,
 /// as many ticks a tick as <see cref="Budget"/> allows, up to <see cref="MaxAhead"/> frames ahead. The recording is cut into actions, one
@@ -134,7 +138,14 @@ public sealed class BattleDrawing
     public bool HandCamera { get; set; } = true;
 
     /// <summary>The enhanced camera shown, for F3: the director's under Start Early, Camera: Enhanced's under Original if it's on.</summary>
-    public EnhancedCamera? Enhanced => Turns == CombatTurns.StartEarly ? Director.Camera : Battle.CombatCamera.Enhanced;
+    public EnhancedCamera? Enhanced => FromRecording ? Director.Camera : Battle.CombatCamera.Enhanced;
+
+    /// <summary>
+    /// Whether the battle is drawn from its recording (<see cref="Battle.FromRecording"/>): under Start Early, its actions overlapping; and
+    /// under Camera: Enhanced with the new camera on and the original turns, each action drawn as the one before ends, a tick drawn for a
+    /// tick recorded (<see cref="BattleComposer.Overlaps"/>), so the director films the original turns from a whole timeline.
+    /// </summary>
+    public bool FromRecording => Battle.FromRecording;
 
     /// <summary>
     /// How long a tick may step the battle ahead under Start Early; none for no limit but <see cref="TicksAhead"/>. Asked after each
@@ -177,7 +188,9 @@ public sealed class BattleDrawing
         var whole = WallTimes.Start();
         Spent = default;
         Director.Tuning = Battle.CombatCamera.Tuning;
-        if (Turns == CombatTurns.Original && CaughtUp)
+        _composer.Overlaps = Turns == CombatTurns.StartEarly;
+        _arena = arena;
+        if (!FromRecording && CaughtUp)
         {
             // Drawn as it's made, as the battle has always been.
             var frame = Step(arena, readInput, live: false);
@@ -190,14 +203,14 @@ public sealed class BattleDrawing
             if (_aimHeld)
                 _aimHeld = AimHolds();
             TickBudget? ahead = null;
-            if (Turns == CombatTurns.StartEarly && !Battle.WaitsOnPlayer)
+            if (FromRecording && !Battle.WaitsOnPlayer)
             {
                 ahead = taped is { } played ? TickBudget.Taped(played.Ahead) : TickBudget.Timed(Budget);
                 var ran = WallTimes.Start();
                 RunAhead(arena, ahead);
                 WallTimes.Stop(WallTimes.Part.Rules, ran);
             }
-            else if (CaughtUp || Turns == CombatTurns.StartEarly && _composer.AtPresent && !_aimHeld)
+            else if (CaughtUp || FromRecording && _composer.AtPresent && !_aimHeld)
             {
                 // The battle waits on the player: it steps with the drawing once the drawing has caught up, or under Start Early once
                 // the player's turn is drawn up to the present and its aim isn't held (Start Early).
@@ -206,7 +219,7 @@ public sealed class BattleDrawing
                 WallTimes.Stop(WallTimes.Part.Rules, ran);
                 _aimHeld = AimHolds();
             }
-            _composer.Looking = Turns == CombatTurns.StartEarly && !Battle.WaitsOnPlayer && !SceneFacts.Decided(Battle)
+            _composer.Looking = FromRecording && !Battle.WaitsOnPlayer && !SceneFacts.Decided(Battle)
                 && _composer.Actions.Last - _composer.Slowest() < MaxAhead;
             var clock = Stopwatch.StartNew();
             var search = taped is { } searched ? TickBudget.Taped(searched.Search)
@@ -239,6 +252,8 @@ public sealed class BattleDrawing
         return step;
     }
 
+    private ZoneEngine? _arena;
+
     /// <summary>Steps the battle ahead without drawing, till it waits on the player or the tick's budget is spent.</summary>
     private void RunAhead(ZoneEngine arena, TickBudget budget)
     {
@@ -258,7 +273,7 @@ public sealed class BattleDrawing
     {
         // Not only while the composer has the turn open: the battle's first turn, which is the composer's first action, is never
         // opened, and its stick would read the original's camera, which isn't drawn.
-        Battle.CombatCamera.Hand(live && HandCamera && Turns == CombatTurns.StartEarly ? Director.Camera : null);
+        Battle.CombatCamera.Hand(live && HandCamera && FromRecording ? Director.Camera : null);
         Recorder.BeginTick();
         var step = Battle.Tick(arena, readInput);
         var frame = Recorder.Sample(Battle, step);
@@ -272,7 +287,7 @@ public sealed class BattleDrawing
     /// drawn up to the present (<see cref="BattleComposer.AtPresent"/>), though earlier actions may still draw behind it, and its aim
     /// isn't held (<see cref="AimHeld"/>).
     /// </summary>
-    public bool TakesPresses => CaughtUp || Turns == CombatTurns.StartEarly && _composer.AtPresent && !_aimHeld;
+    public bool TakesPresses => CaughtUp || FromRecording && _composer.AtPresent && !_aimHeld;
 
     /// <summary>
     /// Whether the player's aim is held (Start Early): in a turn opened early, the battle is aiming (an attack, a throw, a spell or its
@@ -318,7 +333,7 @@ public sealed class BattleDrawing
 
     /// <summary>Whether the aim is to be held: under Start Early, in the player's turn drawn on the present, a body it could pick isn't free.</summary>
     private bool AimHolds() =>
-        Turns == CombatTurns.StartEarly && _composer.Live is not null && Pickable().Any(c => !_composer.Free(c));
+        FromRecording && _composer.Live is not null && Pickable().Any(c => !_composer.Free(c));
 
     /// <summary>How many presses have skipped or fast-forwarded the drawing (<see cref="Press"/>): what moves a drawn tick the timeline gave.</summary>
     public int Skips { get; private set; }
@@ -336,13 +351,25 @@ public sealed class BattleDrawing
         if (action == MenuAction.Start && !CaughtUp)
         {
             Skips++;
+            // The original turns drawn from the recording pause in the player's turn: the battle is run on to it first.
+            while (Turns == CombatTurns.Original && _arena is { } arena && !Battle.WaitsOnPlayer
+                && _composer.Actions.Last - _composer.Slowest() < MaxAhead)
+                RunAhead(arena, TickBudget.Timed(null));
             FastForward();
             _aimHeld = false;
             return Battle.Press(action);
         }
+        if (action == MenuAction.Accept && !FromRecording && CaughtUp && Battle.WalkSkippable)
+        {
+            // Stepped live, A in a walk (Combat.InputMoving) skips the drawing as it does drawn from the recording: the rules play the
+            // walk in full, undrawn, and the drawing goes to its end (the user, Dec 6, fixing the original's skip).
+            Skips++;
+            SkipWalks();
+            return true;
+        }
         if (TakesPresses)
             return Battle.Press(action);
-        if (action != MenuAction.Accept || Turns != CombatTurns.StartEarly)
+        if (action != MenuAction.Accept || !FromRecording)
             return false;
         if (_aimHeld)
         {
@@ -359,10 +386,25 @@ public sealed class BattleDrawing
         if (Walking)
         {
             Skips++;
-            _composer.SkipWalks();
+            SkipWalks();
             return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// A in a walk: the walks drawing go to their ends (<see cref="BattleComposer.SkipWalks"/>). Under the original turns, drawn one
+    /// action after another, the battle is first run on till the walk drawn has ended in the recording, so A skips the whole walk however
+    /// far the battle had run ahead, stepped live or not. Under Start Early the walks go as far as the battle has run.
+    /// </summary>
+    private void SkipWalks()
+    {
+        if (Turns == CombatTurns.Original && _arena is { } arena)
+        {
+            for (var n = 0; n < MaxAhead && _composer.Actions[_composer.Actions.Last].Walking && !Battle.WaitsOnPlayer; n++)
+                Step(arena, readInput: null, live: false);
+        }
+        _composer.SkipWalks();
     }
 
     /// <summary>
@@ -391,10 +433,10 @@ public sealed class BattleDrawing
         return false;
     }
 
-    /// <summary>Under Start Early, the director films a frame composed: its camera is the director's.</summary>
+    /// <summary>Drawn from the recording, the director films a frame composed: its camera is the director's.</summary>
     private void Direct(BattleFrame frame)
     {
-        if (Turns != CombatTurns.StartEarly)
+        if (!FromRecording)
             return;
         var cuts = Director.Camera.Cuts;
         frame.Camera = Director.Step(_composer, frame);
@@ -442,7 +484,7 @@ public sealed class BattleDrawing
     /// </summary>
     private (byte Volume, byte Pan) Heard(byte volume, byte pan, SoundPlace? place)
     {
-        if (Turns != CombatTurns.StartEarly || place is not { } p)
+        if (!FromRecording || place is not { } p)
             return (volume, pan);
         var (was, _) = AudioKeys.VolumeAndPan(p.At, p.Eye, p.Aim);
         var (now, panNow) = AudioKeys.VolumeAndPan(p.At, Camera.Position, Camera.Aim);

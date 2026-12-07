@@ -219,6 +219,14 @@ public sealed partial class BattleComposer
     public int? TurnOpensIn(int horizon)
     {
         var all = _actions.Actions;
+        if (!Overlaps)
+        {
+            // One after another, the turn opens as the drawing reaches the tick the battle waits on, which is drawn on a tick known.
+            if (!PlayersTurn(all[^1]) || all[^1] is not { Start: { } s } turn)
+                return null;
+            var by = Math.Max(0, s + (_actions.Last - turn.First) - _drawn);
+            return by <= horizon ? by : null;
+        }
         if (_unscheduled >= all.Count || !PlayersTurn(all[_unscheduled]))
             return null;
         // Every earlier action started, the turn waits only on the beats before it: the end of the last one's outcome hold.
@@ -337,8 +345,22 @@ public sealed partial class BattleComposer
             while (end < Math.Min(a.Last, _actions.Last) && _actions[end + 1].Walking)
                 end++;
             Forward(a, a.First + a.Offset(end, DrawnAction.OwnPart));
+            if (!Overlaps)
+            {
+                // One after another, what follows the walk begins as it now ends.
+                for (var i = a.Index + 1; i < _unscheduled; i++)
+                    _actions.Actions[i].Start = a.Start + (_actions.Actions[i].First - a.First);
+                // And every body idling is brought there too, as the battle's own frame has them.
+                Snap(end, _skipped);
+            }
         }
     }
+
+    /// <summary>
+    /// Whether actions may be drawn at once (Start Early). Not under the original turns drawn from the recording, where each begins as the
+    /// one before ends and every part is drawn on the ticks it was recorded, a tick drawn for a tick recorded.
+    /// </summary>
+    public bool Overlaps { get; set; } = true;
 
     /// <summary>Fast-forwards an action past its end: its timelines and its bodies' to the last tick each plays.</summary>
     private void Finish(DrawnAction a) => Forward(a, a.First + (a.EndOffset ?? a.Offset(_actions.Last, 0)) + 1);
@@ -454,9 +476,26 @@ public sealed partial class BattleComposer
     /// </summary>
     private void Schedule(List<OneOff> played, TickBudget budget)
     {
+        if (!Overlaps && _unscheduled == _actions.Actions.Count && _actions.Actions[^1] is { Opened: false, Start: { } begun } last
+            && begun <= _drawn && PlayersTurn(last))
+            last.Opened = true;
         while (_unscheduled < _actions.Actions.Count)
         {
             var b = _actions.Actions[_unscheduled];
+            if (!Overlaps)
+            {
+                // One after another (the original turns, drawn from the recording): each begins as the one before ends, a tick drawn
+                // for a tick recorded, as soon as it's recorded, so the timeline holds every action the battle has run ahead to.
+                var before = _actions.Actions[_unscheduled - 1];
+                if (before.Start is not { } s)
+                    return;
+                Decide(b);
+                b.Start = Math.Max(_drawn, s + (b.First - before.First));
+                if (b.Start <= _drawn && PlayersTurn(b))
+                    b.Opened = true;
+                _unscheduled++;
+                continue;
+            }
             if (Settled(b))
             {
                 // Its parts' shifts first, all its ticks known. The search takes at most a share of a tick; one not done goes on next
@@ -1834,6 +1873,13 @@ public sealed partial class BattleComposer
     {
         if (a.Parts.Count < 2)
             return;
+        if (!Overlaps)
+        {
+            // One after another, every part is drawn on the ticks it was recorded.
+            foreach (var p in a.Parts.Skip(1))
+                p.Shift ??= 0;
+            return;
+        }
         var first = a.Parts[0];
         for (var k = 1; k < a.Parts.Count; k++)
         {
@@ -2134,7 +2180,8 @@ public sealed partial class BattleComposer
             }
             track.Jumped = false;
         }
-        FaceCasts(bodies);
+        if (Overlaps)
+            FaceCasts(bodies);
         Departing(bodies, where);
         bodies.Sort((x, y) => x.Combatant.Slot.CompareTo(y.Combatant.Slot));
 
@@ -2218,7 +2265,8 @@ public sealed partial class BattleComposer
     /// </summary>
     private void Departing(List<DrawnBody> bodies, Dictionary<Combatant, (DrawnBody Body, BattleFrame Frame)> where)
     {
-        if (Frame is { } before)
+        // One after another (the original turns), a skip draws the recording's own frame, as stepped live: what it passed has gone.
+        if (Overlaps && Frame is { } before)
         {
             foreach (var was in before.Bodies)
             {
@@ -2359,7 +2407,8 @@ public sealed partial class BattleComposer
             : lead.Gui.RadarDots;
         return g with
         {
-            Log = _log, LogPortrait = _logPortrait, RadarDots = radar, RadarRing = lead.Gui.RadarRing, Radar = lead.Gui.Radar, Frames = frames,
+            // One after another, the log's box is the tick's own, as it was recorded.
+            Log = Overlaps ? _log : lead.Gui.Log, LogPortrait = Overlaps ? _logPortrait : lead.Gui.LogPortrait, RadarDots = radar, RadarRing = lead.Gui.RadarRing, Radar = lead.Gui.Radar, Frames = frames,
             Portraits = portraits, HpBars = bars, FrameSlots = g.FrameSlots, HpSlots = barSlots,
         };
 
