@@ -400,7 +400,7 @@ public static class CameraTakes
             return new(against, []);
         // A take its cheap judgement allowed is refused with sight only for a struck target hidden: those tested first, at every instant
         // in turn, find the refusal the whole judgement would, and spend nothing on the rest; the arena's memo answers them again after.
-        if (refuseFirst && sight && field.Arena.Memo is not null && field.Arena.Tuning.SightGraded != 0)
+        if (refuseFirst && sight && field.Arena.Memo is not null)
         {
             for (var i = 0; i < instants.Count; i++)
             {

@@ -347,9 +347,7 @@ public sealed class CameraChainTests
     [Fact]
     public void ATakeReachedLateIsNotLeftBeforeItsReached()
     {
-        // The old sight test and flat bystander (SightGraded 0): under the graded test no start pose of these reaches its first take late,
-        // and this is about the leaving, not the seeing.
-        var t = Tuning with { TakeRandom = 0, ChainGroupMost = 1, SightGraded = 0 };
+        var t = Tuning with { TakeRandom = 0, ChainGroupMost = 1 };
         // A short hold: the first take may be left at 45, and is due by 10.
         var blow = Blow(_a, At(2, 0), _b, At(0, 0), 40, 0);
         var one = blow with { Strikes = [blow.Strikes[0] with { HoldEnd = 45 }] };

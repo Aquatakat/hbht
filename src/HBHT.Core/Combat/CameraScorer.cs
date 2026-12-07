@@ -141,7 +141,6 @@ public readonly struct SightKey(Shot shot, ShotSubject s, IReadOnlyList<CameraBo
 public sealed class CameraArena
 {
     private readonly LensWorld? _lens;
-    private readonly SightLines _beforeBodies;
     private long _tested;
 
     /// <summary>How far past the battlefield the drawn world is kept for the lens (<see cref="Battle.Lens"/>): farther than an eye stands
@@ -155,7 +154,6 @@ public sealed class CameraArena
         Tuning = tuning;
         _lens = lens;
         Field = field;
-        _beforeBodies = new SightLines(null) { Radius = tuning.SightRadius, BodyScale = tuning.BodyOcclusion };
     }
 
     /// <summary>The battlefield across the ground, its least and most corners, or null.</summary>
@@ -262,27 +260,8 @@ public sealed class CameraArena
     {
         if (!Framed(shot, s))
             return CameraRefusal.TargetOutOfFrame;
-        if (Tuning.SightGraded == 0)
-            return Before(shot, s, bodies);
         var g = Showing(shot, s, bodies);
         return g.Shows >= Tuning.SightShowsLeast ? null : g.Hider ?? CameraRefusal.TargetHiddenByTerrain;
-    }
-
-    /// <summary>
-    /// The test before Nov 29's rule 3 (<see cref="CameraTuning.SightGraded"/> 0): <see cref="ShotJudge"/> over the bodies'
-    /// <see cref="SightLines"/>, and the drawn arena hiding a body where it crosses both its middle and its top line.
-    /// </summary>
-    private CameraRefusal? Before(Shot shot, ShotSubject s, IReadOnlyList<CameraBody> bodies)
-    {
-        SightTests++;
-        _beforeBodies.Bodies.Clear();
-        for (var i = 0; i < bodies.Count; i++)
-            _beforeBodies.Bodies.Add(bodies[i].Sphere);
-        var eye = shot.Eye;
-        var drawn = _lens is not null && _lens.Blocked(eye, s.At, ref _tested) && _lens.Blocked(eye, s.At + new Vector3(0, s.Radius, 0), ref _tested);
-        if (!drawn && ShotJudge.Fault(shot, s, new SightQuestion { Lens = Lens, Sight = _beforeBodies }) is null)
-            return null;
-        return _beforeBodies.Hidden(eye, s) ? CameraRefusal.TargetHiddenByBody : CameraRefusal.TargetHiddenByTerrain;
     }
 
     /// <summary>
@@ -640,12 +619,7 @@ public static class CameraScorer
             var body = heaviest ?? targets[m];
             var target = sphere[IndexOf(sphere, body)].S;
             var struck = heaviest is null;
-            if (sight && struck && t.SightGraded == 0)
-            {
-                if (arena.Sees(pose, target, at.Bodies) is { } hidden)
-                    return hidden;
-            }
-            else if (sight && struck)
+            if (sight && struck)
             {
                 // Rule 3: most of the struck body showing, and what of it is hidden paid for above that.
                 var g = arena.Showing(pose, target, at.Bodies);
@@ -715,10 +689,7 @@ public static class CameraScorer
                     var x = bodies[j];
                     if (x.Body == b.Target || x.Body == b.Source)
                         continue;
-                    if (t.SightGraded == 0)
-                        cost += arena.Framed(pose, new ShotSubject(x.At, x.Radius)) ? t.TakeBystander : 0;
-                    else
-                        cost += Clutter(arena.ShareOfPicture(pose, x), t);
+                    cost += Clutter(arena.ShareOfPicture(pose, x), t);
                 }
                 if (cost > 0)
                     terms.Add(new(Bystander, cost));
@@ -784,12 +755,7 @@ public static class CameraScorer
         for (var i = 0; i < targets.Count; i++)
         {
             var sphere = targets[i];
-            if (t.SightGraded == 0)
-            {
-                if (arena.Sees(pose, sphere, at.Bodies) is { } hidden)
-                    return hidden;
-            }
-            else if (arena.Showing(pose, sphere, at.Bodies) is var g && g.Shows < t.SightShowsLeast)
+            if (arena.Showing(pose, sphere, at.Bodies) is var g && g.Shows < t.SightShowsLeast)
                 return g.Hider ?? CameraRefusal.TargetHiddenByTerrain;
         }
         return null;

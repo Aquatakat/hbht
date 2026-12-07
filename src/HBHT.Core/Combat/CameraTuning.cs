@@ -221,13 +221,6 @@ public sealed record CameraTuning
     public float SightBodyWidth { get; init; } = 1;
 
     /// <summary>
-    /// 1 for the graded sight test and the clutter by size (Nov 29's rules 3 and 18); 0 for the test before them (a body seen while
-    /// neither the arena nor another body at <see cref="BodyOcclusion"/> crosses the line to its middle or its top) and a flat
-    /// <see cref="TakeBystander"/> a body in frame, kept to measure the change against.
-    /// </summary>
-    public int SightGraded { get; init; } = 1;
-
-    /// <summary>
     /// Taken off a shot's score, times a subject's weight, for each subject it holds but can't see. A body is seen while its upper half is:
     /// the sight lines to its middle and its top are both clear (<see cref="SightLines.Hidden"/>), its legs hidden or not.
     /// </summary>

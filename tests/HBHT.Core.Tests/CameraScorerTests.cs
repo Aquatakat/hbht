@@ -130,8 +130,6 @@ public sealed class CameraScorerTests
         var on = Arena(t: Tuning with { TakeBystander = 4 });
         var share = on.ShareOfPicture(pose, at.Bodies.Single(b => b.Body == other));
         Assert.Equal(4 * share / Tuning.TakeBystanderShare, Term(CameraScorer.Judge(pose, at, on), CameraScorer.Bystander), 3);
-        // The flat cost before rule 18.
-        Assert.Equal(4, Term(CameraScorer.Judge(pose, at, Arena(t: Tuning with { TakeBystander = 4, SightGraded = 0 })), CameraScorer.Bystander));
     }
 
     [Fact]

@@ -130,7 +130,7 @@ public static class CameraAim
             // Must: the attacker seen too, not only the target the scorer refuses for, and the part of them hidden paid as the target's.
             if (!j.Allowed)
                 continue;
-            var mine = t.SightGraded == 0 ? new CameraSight(arena.Sees(pose, me.Sphere, bodies) is null ? 1 : 0, null) : arena.Showing(pose, me.Sphere, bodies);
+            var mine = arena.Showing(pose, me.Sphere, bodies);
             if (mine.Shows < t.SightShowsLeast)
                 continue;
             CameraTerm[] hidden = mine.Shows < 1 ? [new(CameraScorer.StruckHidden, (1 - mine.Shows) * t.TakeStruckHidden)] : [];
