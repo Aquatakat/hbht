@@ -18,15 +18,14 @@
     <!--
       Precompiled code beside the IL, so a battle's first ticks don't wait on the JIT. Trimming rewrites the framework's
       assemblies without the code the runtime pack ships them with, so this puts it back for them too. Only the publish
-      reads it; composite was larger still (one 38 MB image an app).
+      reads it. GodotSharp's, 9 MB an app, is in too (the user, Dec 6): each binding the game calls is compiled once at its
+      first call otherwise. Composite was larger still (one 38 MB image an app).
     -->
     <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
 
   <ItemGroup>
     <TrimmerRootAssembly Include="GodotSharp" />
-    <!-- GodotSharp's precompiled code would be 9 MB an app, the most of any assembly, for start-up the rest already gives. -->
-    <PublishReadyToRunExclude Include="GodotSharp.dll" />
   </ItemGroup>
 
   <!--
