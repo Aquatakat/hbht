@@ -10,7 +10,7 @@ using HBHT.TestSupport;
 
 namespace HBHT.Core.Tests;
 
-/// <summary>The scorer, the sight test and candidate takes on small collision worlds (docs/battle-camera-design.md, sections 7 and 8).</summary>
+/// <summary>The scorer, the sight test and candidate takes on small collision worlds (docs/systems/battle-camera.md, sections 7 and 8).</summary>
 public sealed class CameraScorerTests
 {
     private static readonly CameraTuning Tuning = CameraTuning.Default;

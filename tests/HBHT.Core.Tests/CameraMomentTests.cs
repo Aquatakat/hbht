@@ -7,7 +7,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Tests;
 
-/// <summary>Arcs and moments from hand-made timelines (docs/battle-camera-design.md, section 6).</summary>
+/// <summary>Arcs and moments from hand-made timelines (docs/systems/battle-camera.md, section 6).</summary>
 public sealed class CameraMomentTests
 {
     private static readonly CameraTuning Tuning = CameraTuning.Default;

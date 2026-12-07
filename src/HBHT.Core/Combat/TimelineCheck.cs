@@ -4,7 +4,7 @@ using System.Numerics;
 namespace HBHT.Core.Combat;
 
 /// <summary>
-/// The timeline's checks over one battle, a drawn tick at a time (docs/battle-camera-design.md, sections 5 and 6): held against what is
+/// The timeline's checks over one battle, a drawn tick at a time (docs/systems/battle-camera.md, sections 5 and 6): held against what is
 /// then drawn. Every recorded result in one bin (struck on the forecast tick with its target where forecast; in the player's turn still
 /// open; its forecast carried past by a press; its target carried ahead by a press; never drawn struck), every walk of 3 units or more
 /// in it before its first step, <see cref="BattleComposer.BodyAt"/> at each strike against the earliest forecast made under the version

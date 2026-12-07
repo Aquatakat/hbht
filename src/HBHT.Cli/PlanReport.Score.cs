@@ -4,7 +4,7 @@ using System.Text;
 using HBHT.Core.Cameras;
 using HBHT.Core.Combat;
 
-/// <summary><c>camera plan --score</c>: the scorer and candidate takes (docs/battle-camera-design.md, sections 7 and 8) over a tape.</summary>
+/// <summary><c>camera plan --score</c>: the scorer and candidate takes (docs/systems/battle-camera.md, sections 7 and 8) over a tape.</summary>
 internal static partial class PlanReport
 {
     private sealed partial class Planner

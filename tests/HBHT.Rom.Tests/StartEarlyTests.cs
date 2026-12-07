@@ -84,7 +84,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     /// arena 24, twelve trolls in arena 4, a party skipping every turn), seen as the player sees them: the watch's holds (<see cref="Seen"/>)
     /// and the driven camera's guarantees to the player measured as over the scripted fights (<see cref="Watched"/>), every plan searched
     /// at once. The chain's own contract (<see cref="Guarantees"/>) is the scripted fights' alone. Every guarantee missed is reported
-    /// together (docs/battle-camera-design.md, sections 13 and 16).
+    /// together (docs/systems/battle-camera.md, sections 13 and 16).
     /// </summary>
     [Fact]
     public void TheStartEarlyBattlesAreSeenAsTheyStrike()
@@ -1206,7 +1206,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     }
 
     /// <summary>
-    /// What the player sees of a battle drawn under Start Early (docs/battle-camera-design.md, section 13): every result on the screen and
+    /// What the player sees of a battle drawn under Start Early (docs/systems/battle-camera.md, section 13): every result on the screen and
     /// unhidden as it strikes, beats of different actions at once all on it, no two shots alternating, no result cut away from or let off
     /// the screen in its hold. Whether it's hidden as it strikes, and how the camera moves, are the one sight test's and the driven
     /// camera's measure's (<see cref="Watched"/>), so they aren't measured twice.

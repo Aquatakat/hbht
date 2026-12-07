@@ -7,7 +7,7 @@ using static HBHT.Rom.Tests.TestBattles;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The battle camera's slice 8 (docs/battle-camera-design.md, section 12): aiming a blow is a
+/// The battle camera's slice 8 (docs/systems/battle-camera.md, section 12): aiming a blow is a
 /// menu, one pose a target chosen as it opens and fixed till it closes (<see cref="BattleAim"/>).
 /// </summary>
 public sealed partial class StartEarlyTests

@@ -6,7 +6,7 @@ using static HBHT.Rom.Tests.TestBattles;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The battle camera's slice 7 (docs/battle-camera-design.md, section 11): trek's camera follows a party member through their free
+/// The battle camera's slice 7 (docs/systems/battle-camera.md, section 11): trek's camera follows a party member through their free
 /// turn (<see cref="BattleFollow"/>). The walked-turn tests restated for it.
 /// </summary>
 public sealed partial class StartEarlyTests

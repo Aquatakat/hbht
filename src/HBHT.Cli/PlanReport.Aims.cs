@@ -5,7 +5,7 @@ using HBHT.Core.Cameras;
 using HBHT.Core.Combat;
 
 /// <summary>
-/// <c>camera plan</c>'s aims (docs/battle-camera-design.md, section 12): a line for each targeting menu a party member opens, with its
+/// <c>camera plan</c>'s aims (docs/systems/battle-camera.md, section 12): a line for each targeting menu a party member opens, with its
 /// kind, the turn into it, and at the last tick it's open the view's round from behind the one aiming at the body the cursor is on, how
 /// far apart they stand, whether each is seen (the one sight test), the pose's pitch and distance, and whether the sequence after it
 /// opens on a cut; whichever camera plays.

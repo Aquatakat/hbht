@@ -7,7 +7,7 @@ using HBHT.Core.Combat;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The battle camera's slice 5 (docs/battle-camera-design.md, sections 10 and 13): the chain
+/// The battle camera's slice 5 (docs/systems/battle-camera.md, sections 10 and 13): the chain
 /// drives the picture while the player watches. What the player sees, which any camera must pass, held over the scripted fights.
 /// </summary>
 public sealed partial class StartEarlyTests
@@ -640,7 +640,8 @@ public sealed partial class StartEarlyTests
             var m = PlannerFight(name);
             output?.WriteLine($"{name}: {m}");
             output?.WriteLine($"{name}: {m.Turns()}; {m.OpeningCost}");
-            output?.WriteLine($"{name}: {m.Watch()}; {m.Arrivals()}");            if (file is { Length: > 0 })
+            output?.WriteLine($"{name}: {m.Watch()}; {m.Arrivals()}");
+            if (file is { Length: > 0 })
                 File.AppendAllLines(file, [$"{name}: {m}", $"{name}: {m.Turns()}; {m.OpeningCost}", $"{name}: {m.Watch()}; {m.Arrivals()}", .. m.Opened.Select(o => "  " + o), .. m.OpeningNotes.Select(n => "  " + n), .. m.Notes.Select(n => "  " + n)]);
         }
     }

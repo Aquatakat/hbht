@@ -8,7 +8,7 @@ using static HBHT.Rom.Tests.TestBattles;
 
 namespace HBHT.Rom.Tests;
 
-/// <summary>Rule 21's meaning (docs/battle-camera-design.md, section 2): bare collision is nothing to the lens.</summary>
+/// <summary>Rule 21's meaning (docs/systems/battle-camera.md, section 2): bare collision is nothing to the lens.</summary>
 public sealed partial class StartEarlyTests
 {
     /// <summary>

@@ -37,7 +37,7 @@ public sealed record ChainWay(int Yaw, int YawTick, System.Numerics.Vector3 Slid
 public readonly record struct HeldBody(Combatant Body, Vector3 At, float Radius);
 
 /// <summary>
-/// One end of a transition (docs/battle-camera-design.md, section 9): the pose a take has at the tick it may be left from (its last
+/// One end of a transition (docs/systems/battle-camera.md, section 9): the pose a take has at the tick it may be left from (its last
 /// strike's hold ending, <c>Ready</c>) or must be reached by (<c>Due</c>), the drawn tick, its move, and the bodies it holds there. The chain's start
 /// is one too: the pose the camera has when the plan is made, with no move.
 /// </summary>
@@ -151,7 +151,7 @@ public sealed record CameraChainPlan(int Now, Shot? Start, IReadOnlyList<ChainTa
     public (int From, int? To) Held(int n) => (Transitions[n].Arrive, n + 1 < Transitions.Count ? Transitions[n + 1].Leave : null);
 }
 
-/// <summary>The chain (docs/battle-camera-design.md, section 9): the cheapest path through candidate takes for a sequence's moments.</summary>
+/// <summary>The chain (docs/systems/battle-camera.md, section 9): the cheapest path through candidate takes for a sequence's moments.</summary>
 public static partial class CameraChain
 {
     private const float Deg = MathF.PI / 180;

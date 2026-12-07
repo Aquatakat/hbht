@@ -4,7 +4,7 @@ using HBHT.Core.Cameras;
 
 namespace HBHT.Core.Combat;
 
-// The driver's drawing (docs/battle-camera-design.md, section 10): the pose put on the mover each tick, the bridges onto a changed path, and a take run long.
+// The driver's drawing (docs/systems/battle-camera.md, section 10): the pose put on the mover each tick, the bridges onto a changed path, and a take run long.
 public sealed partial class CameraDriver
 {
     /// <summary>Takes held past their move's end (a lull, a turn slow to open, the battle over): run on, and turned back (section 10).</summary>

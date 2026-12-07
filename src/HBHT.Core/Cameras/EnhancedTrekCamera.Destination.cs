@@ -5,7 +5,7 @@ namespace HBHT.Core.Cameras;
 
 /// <summary>
 /// The destination (<see cref="TrekCameraTuning.DestinationTime"/>, a battle's follow camera's, rule 20 of
-/// docs/battle-camera-design.md): the yaw's goal answers where he's going, not every step. One mechanism with a shaped response, in
+/// docs/systems/battle-camera.md): the yaw's goal answers where he's going, not every step. One mechanism with a shaped response, in
 /// place of coming round behind his eased way: the goal is behind the bearing from him to a point ahead along the reach's arc (its
 /// slow direction and slow turn rate, so a jink of the stick hardly moves it), which leans into a steady arc, and it pulls by how
 /// straight that arc is over <see cref="TrekCameraTuning.DestinationSpan"/> and how far off the point is. A circle that would close

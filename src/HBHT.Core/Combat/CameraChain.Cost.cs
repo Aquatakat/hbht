@@ -3,7 +3,7 @@ using HBHT.Core.Cameras;
 
 namespace HBHT.Core.Combat;
 
-// The chain's costs (docs/battle-camera-design.md, section 9): a transition between two takes and its terms, from the start and between candidates, and the paths they're priced along.
+// The chain's costs (docs/systems/battle-camera.md, section 9): a transition between two takes and its terms, from the start and between candidates, and the paths they're priced along.
 public static partial class CameraChain
 {
     /// <summary>

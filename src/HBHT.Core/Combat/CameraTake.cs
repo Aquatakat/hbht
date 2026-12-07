@@ -3,7 +3,7 @@ using HBHT.Core.Cameras;
 
 namespace HBHT.Core.Combat;
 
-/// <summary>A take's kind of slow move and its direction (docs/battle-camera-design.md, section 7).</summary>
+/// <summary>A take's kind of slow move and its direction (docs/systems/battle-camera.md, section 7).</summary>
 public enum TakeMove
 {
     OrbitLeft,
@@ -151,7 +151,7 @@ public sealed class CameraDice(ulong seed)
     }
 }
 
-/// <summary>Candidate takes for one moment (docs/battle-camera-design.md, section 7), and how the scorer judges them.</summary>
+/// <summary>Candidate takes for one moment (docs/systems/battle-camera.md, section 7), and how the scorer judges them.</summary>
 public static class CameraTakes
 {
     private const float Deg = MathF.PI / 180;

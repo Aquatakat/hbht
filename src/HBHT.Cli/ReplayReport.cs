@@ -30,7 +30,7 @@ internal static class ReplayReport
                                                its plans land when the worker got to them, and it keeps each landing.
                                                --times writes the main thread's wall time for every drawn tick of a
                                                battle by part, each plan's search and the battle's one-offs, tab-separated
-                                               (docs/battle-camera-design.md, section 15); --repeat plays the tapes n times
+                                               (docs/systems/battle-camera.md, section 15); --repeat plays the tapes n times
                                                in the one process, for the code run warm
         """;
 

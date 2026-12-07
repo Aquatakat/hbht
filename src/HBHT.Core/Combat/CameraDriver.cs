@@ -61,7 +61,7 @@ public sealed record DriverCut(int Tick, int Into, int? Strike, string Note)
 }
 
 /// <summary>
-/// The chain's driver (docs/battle-camera-design.md, section 10): while the player watches, it
+/// The chain's driver (docs/systems/battle-camera.md, section 10): while the player watches, it
 /// plans a chain of takes through what the timeline holds (<see cref="CameraChain.Plan"/>) and steps the present camera's own mover along
 /// it, so the <see cref="FollowCamera"/>, its cuts and the hand are the present camera's. <see cref="BattleDirector.Step"/> hands it the
 /// picture each tick no turn of the player's is open, and takes it back as one opens.

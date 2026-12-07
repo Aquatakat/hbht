@@ -4,7 +4,7 @@ using HBHT.Core.Cameras;
 namespace HBHT.Core.Combat;
 
 /// <summary>
-/// The watch's limits on every axis (docs/battle-camera-design.md, section 10), which the chain's path between takes and the driver's
+/// The watch's limits on every axis (docs/systems/battle-camera.md, section 10), which the chain's path between takes and the driver's
 /// bridges stay within by how they're made: the yaw's acceleration and top speed (radians a second, squared), the aim's acceleration
 /// (units a second squared), the pitch's acceleration and top speed, and the distance's logarithm's acceleration.
 /// </summary>

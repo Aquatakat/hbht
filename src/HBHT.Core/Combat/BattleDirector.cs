@@ -5,7 +5,7 @@ using HBHT.Core.Recording;
 namespace HBHT.Core.Combat;
 
 /// <summary>
-/// The battle camera's director (docs/battle-camera-design.md, section 4): a battle drawn from its recording (under Start Early, and
+/// The battle camera's director (docs/systems/battle-camera.md, section 4): a battle drawn from its recording (under Start Early, and
 /// under Camera: Enhanced with the original turns) is filmed by the drawing, not the live battle. Each drawn tick it reads a scene of the
 /// drawing (<see cref="CameraScene"/>): every body where it's drawn, and the rest (whose turn, its state, its aim) from the tick of the
 /// action it leads with: the turn the player plays while it's open, else the oldest action still drawing its own ticks. Then it hands the
@@ -76,7 +76,7 @@ public sealed class BattleDirector
     public BattleAim Aim { get; } = new();
 
     /// <summary>
-    /// Whether the player has the stick (docs/battle-camera-design.md, section 4): the battle waits on them, not for its end, in a turn
+    /// Whether the player has the stick (docs/systems/battle-camera.md, section 4): the battle waits on them, not for its end, in a turn
     /// the drawing has reached (none waits to open, and the drawing has caught up or the turn is drawn up to the present, as
     /// <see cref="BattleDrawing.TakesPresses"/> asks). Committed, or the battle decided, nobody has it: that's watching. The battle run
     /// ahead waiting on the player isn't their turn on the screen: a character's turn straight after their own is the composer's
@@ -151,7 +151,7 @@ public sealed class BattleDirector
         foreach (var b in frame.Bodies)
             _scene.Add(new SceneBody(b.Combatant, b.Centre, b.Combatant.Body.ScaledRadius, b.Heading, b.Standing));
 
-        // The driver (docs/battle-camera-design.md, section 10): while no turn of the player's is open it has the picture. Who has the
+        // The driver (docs/systems/battle-camera.md, section 10): while no turn of the player's is open it has the picture. Who has the
         // stick is the battle's own account (PlayerHasStick), not the composer's Live: Live is null through a battle's first turn
         // (scheduled without being opened), and set through the blow that ends the battle (never closed).
         // The aim (section 12): a party member aiming at one body (a blow, a ranged attack, a throw, a spell on one; AimCursor), one pose a

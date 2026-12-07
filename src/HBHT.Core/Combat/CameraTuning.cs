@@ -159,7 +159,7 @@ public sealed record CameraTuning
     public float BodyOcclusion { get; init; } = 1.2f;
 
     /// <summary>
-    /// The new camera's sight test (<see cref="CameraArena.Showing"/>, docs/battle-camera-design.md section 8): a body is seen when at
+    /// The new camera's sight test (<see cref="CameraArena.Showing"/>, docs/systems/battle-camera.md section 8): a body is seen when at
     /// least this share of its sight points show (rule 3, "most of the struck body showing"): 4 of 7.
     /// </summary>
     public float SightShowsLeast { get; init; } = 0.55f;
@@ -308,7 +308,7 @@ public sealed record CameraTuning
     /// <summary>The spread across the ground, units, any result's bodies count as at least, when two are compared for one stop.</summary>
     public float StopNear { get; init; } = 4.5f;
 
-    // ---- Moments (docs/battle-camera-design.md, section 6)
+    // ---- Moments (docs/systems/battle-camera.md, section 6)
 
     /// <summary>
     /// An arc is close where its source stands within this many units of its target at the strike, and it walks less than
@@ -332,7 +332,7 @@ public sealed record CameraTuning
     /// <summary>An approach is walked at the body hostile to the walker nearest its end within this many units across the ground: a subject at weight 1.</summary>
     public float MomentWalkedAt { get; init; } = 8;
 
-    // ---- The scorer and takes (docs/battle-camera-design.md, sections 7 and 8). Costs are degrees of turn.
+    // ---- The scorer and takes (docs/systems/battle-camera.md, sections 7 and 8). Costs are degrees of turn.
 
     /// <summary>The eye nearer its aim than this, units, isn't allowed.</summary>
     public float TakeNearest { get; init; } = 3;
@@ -480,7 +480,7 @@ public sealed record CameraTuning
     /// <inheritdoc cref="TakeTruckBack"/>
     public float TakeTruckBackMost { get; init; } = 8;
 
-    // ---- The chain (docs/battle-camera-design.md, section 9): the transition from one take to the next, in degrees of turn.
+    // ---- The chain (docs/systems/battle-camera.md, section 9): the transition from one take to the next, in degrees of turn.
 
     /// <summary>The most consecutive moments one take of a chain covers.</summary>
     public int ChainGroupMost { get; init; } = 3;
@@ -545,7 +545,7 @@ public sealed record CameraTuning
     /// <inheritdoc cref="ChainShort"/>
     public int ChainShortMost { get; init; } = 60;
 
-    // Rule 19, a watched move lands softly (docs/battle-camera-design.md, section 9's "the path"): the path between two takes is quick
+    // Rule 19, a watched move lands softly (docs/systems/battle-camera.md, section 9's "the path"): the path between two takes is quick
     // off the mark and spends most of its time slowing, its slowing tapering to nothing as a tail under the next take's own move, from
     // time the camera has to spare.
 
@@ -612,7 +612,7 @@ public sealed record CameraTuning
     public int ChainBinKeep { get; init; } = 1;
 
 
-    // The follow camera (docs/battle-camera-design.md, section 11; BattleFollow), under Planner 1: trek's camera in a party member's turn
+    // The follow camera (docs/systems/battle-camera.md, section 11; BattleFollow), under Planner 1: trek's camera in a party member's turn
     // before an action is chosen. Its boom keeps the opening shot's length and pitch (FollowLength and FollowPitch only where there's none);
     // the rest is trek's tuning with these in place of its own. Set once from the old follow shot's range and the walk's yaw limit, for
     // the user to adjust from play.
@@ -783,7 +783,7 @@ public sealed record CameraTuning
     public int PlannerFirstLeast { get; init; } = 8;
 
     /// <summary>
-    /// Where a plan's search runs (docs/battle-camera-design.md, section 10). 1, as played: on a worker thread, against where the bodies
+    /// Where a plan's search runs (docs/systems/battle-camera.md, section 10). 1, as played: on a worker thread, against where the bodies
     /// are drawn and an arena of its own frozen on the tick it's begun; the main thread finishes it and puts it in place on the first tick
     /// it finds the search done, never waiting on it. 2 (or any other): the same path run at once on the main thread, its search to the
     /// end on the tick it's begun: the limit of an infinitely fast worker, the same every run, for tests and replays. A tape's header
@@ -802,14 +802,14 @@ public sealed record CameraTuning
     public int PlannerRunOnLook { get; init; } = 60;
 
     /// <summary>
-    /// The opening shot (docs/battle-camera-design.md, section 11, rule 17; <see cref="CameraOpening"/>), under <see cref="Planner"/>: the
+    /// The opening shot (docs/systems/battle-camera.md, section 11, rule 17; <see cref="CameraOpening"/>), under <see cref="Planner"/>: the
     /// eye's distance back from the character's centre, units, and its pitch, degrees. The follow camera's own pose, so taking it up as
     /// the character first moves re-places nothing. The user's start, Nov 29.
     /// </summary>
     public float PlannerOpenDistance { get; init; } = 8;
 
     /// <summary>
-    /// A battle whose first turn is a party member's (docs/battle-camera-design.md, section 11): its intro starts this share of the opening
+    /// A battle whose first turn is a party member's (docs/systems/battle-camera.md, section 11): its intro starts this share of the opening
     /// shot's distance farther back along the opening's own line and pushes in, landing softly (rule 19) on the opening's pose as the turn
     /// opens, so the turn opens on it with no cut. Where the eye that far back is refused, it starts less far back, then as far nearer
     /// (a pull out onto it); with none allowed, on the pose itself.
@@ -884,7 +884,7 @@ public sealed record CameraTuning
     /// <summary>The aim's cost (<see cref="BattleAim"/>) for looking from the other side of the line from the character to the target than the view last had.</summary>
     public float PlannerOpenSide { get; init; } = 45;
 
-    // The aim (docs/battle-camera-design.md, section 12, BattleAim): one pose a target, chosen as the menu opens and fixed till it closes.
+    // The aim (docs/systems/battle-camera.md, section 12, BattleAim): one pose a target, chosen as the menu opens and fixed till it closes.
 
     /// <summary>The aim's view round from straight behind the attacker at their target: the band wanted, degrees, either side.</summary>
     public float PlannerAimRoundLeast { get; init; } = 45;
@@ -916,7 +916,7 @@ public sealed record CameraTuning
     /// Whether the new aim takes a throw's targeting (a bow drawn, a thrown weapon, a flask), whose cursor is free on the ground under the
     /// stick: 0, the old camera aims it, as it does the area reticle; 1, the pose of the body the cursor sits on, panned to as the cursor
     /// reaches it. Built and off: the stick is camera-relative, so a pan while the player steers turns its meaning, and nothing has
-    /// exercised it. The user's to decide (docs/battle-camera-design.md, section 12).
+    /// exercised it. The user's to decide (docs/systems/battle-camera.md, section 12).
     /// </summary>
     public int PlannerAimThrown { get; init; }
 

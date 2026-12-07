@@ -6,7 +6,7 @@ using HBHT.Plugins;
 
 /// <summary>
 /// <c>hbht camera plan</c>: a recording replayed headless on its own path (<c>camera replay --same-path</c>), printing for each
-/// sequence of watching the moments the camera must show (docs/battle-camera-design.md, section 6), as known when it began and again
+/// sequence of watching the moments the camera must show (docs/systems/battle-camera.md, section 6), as known when it began and again
 /// each time the timeline changed them. With <c>--verify</c>, the timeline's checks over the tape (<see cref="TimelineCheck"/>).
 /// </summary>
 internal static partial class PlanReport
@@ -30,7 +30,7 @@ internal static partial class PlanReport
                                                present camera had scores beside the best candidate's; and a summary.
                                                --battle-camera's Take* numbers set the scorer's.
                                                --chain plans the chain for each sequence (section 9 of
-                                               docs/battle-camera-design.md) once the timeline is complete or 12
+                                               docs/systems/battle-camera.md) once the timeline is complete or 12
                                                ticks in, from the present camera's pose then, and again when it
                                                completes if it wasn't; prints its takes and transitions, at each
                                                strike both cameras' poses and whether each sees the target, a

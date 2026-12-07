@@ -5,7 +5,7 @@ namespace HBHT.Core.Combat;
 public static partial class CameraChain
 {
     /// <summary>
-    /// A chain planned in two parts (docs/battle-camera-design.md, sections 9 and 10): <see cref="Planning.Search"/>, which may run on a
+    /// A chain planned in two parts (docs/systems/battle-camera.md, sections 9 and 10): <see cref="Planning.Search"/>, which may run on a
     /// worker, and <see cref="Planning.Finish"/>, on the main thread, which prices the start's transitions from the tick the plan is really
     /// left on. <paramref name="capAt"/>: replaying a tape, the check its search was hurried at as played.
     /// </summary>

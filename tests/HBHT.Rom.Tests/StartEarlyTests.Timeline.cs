@@ -7,7 +7,7 @@ namespace HBHT.Rom.Tests;
 public sealed partial class StartEarlyTests
 {
     /// <summary>
-    /// The composer's timeline (docs/battle-camera-design.md, section 5), held each drawn tick against what is then drawn, over the five
+    /// The composer's timeline (docs/systems/battle-camera.md, section 5), held each drawn tick against what is then drawn, over the five
     /// fights the churn is measured over and the rats' fight twice more, A pressed to skip every hold and every AI's walk: every result
     /// that strikes was in it with its drawn strike tick and its target's place from the tick its action was scheduled, and neither
     /// changed but with the version; every walk of 3 units or more was in it before its first step; BodyAt, asked ahead, says where every

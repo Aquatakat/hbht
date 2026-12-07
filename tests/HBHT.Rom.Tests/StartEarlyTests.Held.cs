@@ -7,7 +7,7 @@ using static HBHT.Rom.Tests.TestBattles;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// Rule 20's follow camera under a stick held still, and a circle and a jink made by hand (docs/battle-camera-design.md, section 11).
+/// Rule 20's follow camera under a stick held still, and a circle and a jink made by hand (docs/systems/battle-camera.md, section 11).
 /// No tape has these. They guard the feedback through the camera-relative stick: a view that leans into his turn turns what a held stick
 /// means with it, so a held stick must make a smooth arc that neither tightens into a spiral nor wobbles.
 /// </summary>

@@ -9,7 +9,7 @@ using HBHT.TestSupport;
 
 namespace HBHT.Core.Tests;
 
-/// <summary>The chain (docs/battle-camera-design.md, section 9): trucks, takes over several moments, transitions and the path.</summary>
+/// <summary>The chain (docs/systems/battle-camera.md, section 9): trucks, takes over several moments, transitions and the path.</summary>
 public sealed class CameraChainTests
 {
     private static readonly CameraTuning Tuning = CameraTuning.Default;

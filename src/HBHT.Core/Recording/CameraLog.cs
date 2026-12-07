@@ -233,7 +233,7 @@ public sealed class CameraLog
         }
         w.WriteEndArray();
         w.WriteEndObject();
-        // In a battle, what the lens takes as solid (docs/battle-camera-design.md, section 8): the nearest drawn solid surface within
+        // In a battle, what the lens takes as solid (docs/systems/battle-camera.md, section 8): the nearest drawn solid surface within
         // DrawnReach, whether the eye is under what's drawn, and whether collision stands between the aim and the eye (the eye beyond it,
         // out of the arena's tub).
         if (session.Battle?.Lens is { } lens)
@@ -458,7 +458,7 @@ public sealed class CameraLog
         w.WriteEndObject();
     }
 
-    /// <summary>The follow camera (docs/battle-camera-design.md, section 11): whether it has the picture, and its goal, leans and reach.</summary>
+    /// <summary>The follow camera (docs/systems/battle-camera.md, section 11): whether it has the picture, and its goal, leans and reach.</summary>
     private static void WriteFollow(Utf8JsonWriter w, BattleFollow f)
     {
         w.WriteStartObject("follow");
@@ -489,7 +489,7 @@ public sealed class CameraLog
     }
 
     /// <summary>
-    /// The chain's driver (docs/battle-camera-design.md, section 10), whenever Planner is on: whether it has the picture, the take shown
+    /// The chain's driver (docs/systems/battle-camera.md, section 10), whenever Planner is on: whether it has the picture, the take shown
     /// (of how many, its move, travelling or in it, its moments, its cost by term), the goal and the pose shown, a plan being made and its
     /// work, and every event since the last line written, which the driver holds till read.
     /// </summary>

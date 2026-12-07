@@ -4,7 +4,7 @@ namespace HBHT.Core.Combat;
 
 /// <summary>
 /// The timeline (Start Early): everything the composer has scheduled from the drawn tick now to the player's next turn, by drawn ticks,
-/// read-only (docs/battle-camera-design.md, section 5). It asks the composer what it already holds and changes nothing it schedules or draws.
+/// read-only (docs/systems/battle-camera.md, section 5). It asks the composer what it already holds and changes nothing it schedules or draws.
 /// </summary>
 public sealed partial class BattleComposer
 {

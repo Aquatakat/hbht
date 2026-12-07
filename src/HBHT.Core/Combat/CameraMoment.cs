@@ -9,7 +9,7 @@ public delegate Vector3? BodyPlace(Combatant body, int drawnTick);
 public delegate Vector2? BodyFacing(Combatant body, int drawnTick);
 
 /// <summary>
-/// An arc's or a moment's shape (docs/battle-camera-design.md, section 6). Every arc with a strike has one distance class (Close, Mid,
+/// An arc's or a moment's shape (docs/systems/battle-camera.md, section 6). Every arc with a strike has one distance class (Close, Mid,
 /// Far) from its reach, and Approach and Many beside it.
 /// </summary>
 [Flags]
@@ -45,7 +45,7 @@ public sealed record CameraSubject(Combatant Body, Vector3 At, float Weight);
 public sealed record CameraSubjects(int Tick, IReadOnlyList<CameraSubject> Bodies);
 
 /// <summary>
-/// One scheduled action as the camera sees it (docs/battle-camera-design.md, section 6): its results, its walks of
+/// One scheduled action as the camera sees it (docs/systems/battle-camera.md, section 6): its results, its walks of
 /// <see cref="CameraTuning.MomentWalk"/> or more, whether something flies, and its shape. An action whose results land on several
 /// drawn ticks (a part a target, a later defeat) is one arc with several strikes.
 /// </summary>
@@ -62,7 +62,7 @@ public sealed record CameraArc(int Action, Combatant? Body, CameraShape Shape, i
     IReadOnlyList<ScheduledWalk> Walks, bool Flies, float Reach, IReadOnlyList<Vector3> Places);
 
 /// <summary>
-/// Something the camera must show (docs/battle-camera-design.md, section 6): one arc, or several at one place, with its span, its
+/// Something the camera must show (docs/systems/battle-camera.md, section 6): one arc, or several at one place, with its span, its
 /// strikes, the walks into it and its subjects at each strike.
 /// </summary>
 /// <param name="Shape">Its arcs' shapes together.</param>

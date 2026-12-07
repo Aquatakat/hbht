@@ -4,7 +4,7 @@ using HBHT.Core.Physics;
 
 namespace HBHT.Core.Combat;
 
-/// <summary>Why a pose or a take isn't allowed (docs/battle-camera-design.md, section 8's first table).</summary>
+/// <summary>Why a pose or a take isn't allowed (docs/systems/battle-camera.md, section 8's first table).</summary>
 public enum CameraRefusal
 {
     /// <summary>At a strike tick, the target isn't within the lens's margins (rule 3).</summary>
@@ -131,7 +131,7 @@ public readonly struct SightKey(Shot shot, ShotSubject s, IReadOnlyList<CameraBo
 }
 
 /// <summary>
-/// The arena as the scorer asks it, and the one sight test (docs/battle-camera-design.md, section 8): a body is seen when its centre is
+/// The arena as the scorer asks it, and the one sight test (docs/systems/battle-camera.md, section 8): a body is seen when its centre is
 /// within the lens's margins and most of it shows past the drawn arena and the other bodies (<see cref="Showing"/>, rule 3), and an eye
 /// is allowed where it's clear of what's drawn (<see cref="EyeFault"/>, rule 21). What's solid to it is the arena's drawn world
 /// (<see cref="LensWorld"/>), never its collision: bare collision, the tub of walls round the playable ground, neither hides a body nor
@@ -416,7 +416,7 @@ public sealed class CameraArena
 }
 
 /// <summary>
-/// The scorer (docs/battle-camera-design.md, section 8): whether a pose is allowed at a tick, and what it costs, by term, in degrees of
+/// The scorer (docs/systems/battle-camera.md, section 8): whether a pose is allowed at a tick, and what it costs, by term, in degrees of
 /// turn. Pure over its arguments: no composer, no clock, no camera state.
 /// </summary>
 public static class CameraScorer

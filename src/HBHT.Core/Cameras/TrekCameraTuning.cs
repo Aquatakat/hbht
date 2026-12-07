@@ -173,16 +173,16 @@ namespace HBHT.Core.Cameras;
 /// <param name="SightAccel">How fast its speed changes, degrees a second squared.</param>
 /// <param name="SightBound">The most the sight lean moves the yaw's goal, degrees.</param>
 /// <param name="SightTurn">The most the sight lean adds to the follow's rate over what the rest of its error asks, degrees a second. The curve sees the whole error, so in a steady bend the eye goes out by as much as it leans; this keeps a sight lean on top of a held stick and a pan from asking for the curve's wide-angle rates.</param>
-/// <param name="ReachPivot">The share of the way to the reach's point the pivot is set ahead of him, so the camera follows a point along where he's going, coming home to his feet as the reach does: a battle's follow camera's (the user's design of Nov 28, docs/battle-camera-design.md section 3). 0 in trek, whose pivot is above his head.</param>
+/// <param name="ReachPivot">The share of the way to the reach's point the pivot is set ahead of him, so the camera follows a point along where he's going, coming home to his feet as the reach does: a battle's follow camera's (the user's design of Nov 28, docs/systems/battle-camera.md section 3). 0 in trek, whose pivot is above his head.</param>
 /// <param name="ReachPanWalking">Whether the look pans toward the reach only while the stick walks him, coming home once he stops: a
 /// battle's follow camera's, whose pivot already leads to the reach, where the pan catching up once the boom slowed turned the view on 11
-/// degrees past a stop and back (docs/battle-camera-design.md section 11). False in trek.</param>
+/// degrees past a stop and back (docs/systems/battle-camera.md section 11). False in trek.</param>
 /// <param name="LeanHolds">Whether the leans' sum the travel last had stays in the yaw's goal as he stands, rather than leaving it at once: a
 /// battle's follow camera's, where standing is still (section 3). False in trek.</param>
 /// <param name="DestinationTime">The yaw's goal follows the bearing to a destination rather than coming round behind his eased way: the
 /// point this many seconds of his speed ahead along his way, leaning on into his arc, seen from him, its pull scaled by how straight
 /// his course has been and how far off the point is (<c>EnhancedTrekCamera.Destination</c>), so a circle or a jink hardly moves the
-/// view and a run or a steady arc brings it round. A battle's follow camera's (rule 20, docs/battle-camera-design.md section 11). 0, off: trek's goal, behind his way.</param>
+/// view and a run or a steady arc brings it round. A battle's follow camera's (rule 20, docs/systems/battle-camera.md section 11). 0, off: trek's goal, behind his way.</param>
 /// <param name="DestinationSpan">How long his course remembers his steps, seconds: its straightness, the steps summed against their
 /// lengths, both fading over this, is 1/sqrt(1 + (turn rate x span)^2) on a held arc.</param>
 /// <param name="DestinationCircle">The course's straightness at or under which the destination pulls nothing.</param>

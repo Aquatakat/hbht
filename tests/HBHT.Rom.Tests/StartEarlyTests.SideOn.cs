@@ -5,7 +5,7 @@ using HBHT.Core.Trek;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// Rule 20's follow camera under a side-on walk (docs/battle-camera-design.md, section 11; the player's notes of Dec 1 on tape
+/// Rule 20's follow camera under a side-on walk (docs/systems/battle-camera.md, section 11; the player's notes of Dec 1 on tape
 /// 2026-12-01_200839): with the camera at his side and the stick held across the view, the view begins to come round behind him, a
 /// little, within the walk's cap and one way only, even after a couple of jinks have bent his course.
 /// </summary>

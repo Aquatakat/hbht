@@ -111,7 +111,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// What the battle camera's lens takes as solid: the arena's drawn surfaces as the battle began, within
-    /// <see cref="CameraArena.Reach"/> of the battlefield (docs/battle-camera-design.md, section 8). Null where the battle was begun with
+    /// <see cref="CameraArena.Reach"/> of the battlefield (docs/systems/battle-camera.md, section 8). Null where the battle was begun with
     /// none (tests of the rules), where the lens sees nothing.
     /// </summary>
     public LensWorld? Lens { get; private set; }

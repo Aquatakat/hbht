@@ -4,7 +4,7 @@ using HBHT.Core.Chunks;
 namespace HBHT.Core.Physics;
 
 /// <summary>
-/// What is solid to the battle camera's lens (docs/battle-camera-design.md, section 8, rule 21): the surfaces an arena draws, taken once
+/// What is solid to the battle camera's lens (docs/systems/battle-camera.md, section 8, rule 21): the surfaces an arena draws, taken once
 /// from its <see cref="VisibleWorld"/> as the battle begins and never changed after, so a plan's search on a worker reads it as the main
 /// thread does. Solid is what the enhanced trek camera's drawn limits call solid with scrolling surfaces counted
 /// (<see cref="VisibleWorld.RaycastSolid"/>): opaque draws, lava among them; cut-outs (canopies) and translucent draws aren't. Water's

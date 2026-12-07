@@ -5,7 +5,7 @@ using HBHT.Core.Cameras;
 using HBHT.Core.Combat;
 
 /// <summary>
-/// <c>camera plan</c>'s openings (docs/battle-camera-design.md, section 11): a line for each party member's turn opening, a battle's first
+/// <c>camera plan</c>'s openings (docs/systems/battle-camera.md, section 11): a line for each party member's turn opening, a battle's first
 /// turn and a turn straight into another's among them, with the cut or that it was kept, the turn from the view before, the look's angle
 /// from the nearest living enemy's bearing, the eye's distance from the character and its pitch, the enemies framed, how far the
 /// character is from the middle, the view's turn in the second after with the character standing (up to the tick an aim takes the

@@ -1,7 +1,7 @@
 namespace HBHT.Core.Combat;
 
 /// <summary>
-/// What the chain's driver gathers for measuring (docs/battle-camera-design.md, section 10): the tests, <c>camera plan</c> and the camera
+/// What the chain's driver gathers for measuring (docs/systems/battle-camera.md, section 10): the tests, <c>camera plan</c> and the camera
 /// log ask for it (<see cref="CameraDriver.Log"/>) before the battle's first sequence, and with none asked for the driver gathers
 /// nothing, so a battle in play keeps no list that grows. Its lists run the whole battle; <see cref="Events"/> alone is emptied as read.
 /// </summary>

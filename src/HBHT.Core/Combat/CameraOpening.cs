@@ -15,7 +15,7 @@ public sealed record CameraOpeningChoice(Shot Pose, CameraJudgement Judgement, i
     Combatant? Nearest, bool Nearer = false, bool Unseen = false, string? Why = null, bool Outside = false);
 
 /// <summary>
-/// The opening shot of a party member's turn (docs/battle-camera-design.md, section 11, rule 17):
+/// The opening shot of a party member's turn (docs/systems/battle-camera.md, section 11, rule 17):
 /// one constructed shot, the follow camera's own pose, aimed at the character's centre from <see cref="CameraTuning.PlannerOpenDistance"/>
 /// back and <see cref="CameraTuning.PlannerOpenPitch"/> up, looking within <see cref="CameraTuning.PlannerOpenBand"/> of the nearest living
 /// enemy's bearing at any distance (no enemy: the yaw of the view last had). The yaw inside the band is the one free number: the pose must

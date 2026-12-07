@@ -10,7 +10,7 @@ using static HBHT.Rom.Tests.TestBattles;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The battle camera's slice 25 (docs/battle-camera-design.md, section 8, rule 21): the watch camera's eye keeps clear of what the arena
+/// The battle camera's slice 25 (docs/systems/battle-camera.md, section 8, rule 21): the watch camera's eye keeps clear of what the arena
 /// draws on every tick it draws, in a large arena (the rats' arena 3), the smallest (the octagon M15, a plain floor) and on the boat (I11,
 /// the sea all round). Measured against the drawn world itself (<see cref="Battle.Lens"/>), not the camera's own judgement.
 /// </summary>

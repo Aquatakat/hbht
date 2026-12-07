@@ -5,7 +5,7 @@ using HBHT.Core.Cameras;
 namespace HBHT.Core.Combat;
 
 /// <summary>
-/// The battle camera under Camera: Enhanced (docs/battle-camera-design.md, section 4): the one mover (<see cref="CappedMotion"/>) and the
+/// The battle camera under Camera: Enhanced (docs/systems/battle-camera.md, section 4): the one mover (<see cref="CappedMotion"/>) and the
 /// camera shown, which the driver, the follow camera and the aim each put on the pose they show, so the next owner goes on from there
 /// with no jump; and the turn's hold (<see cref="Hold"/>), which has the picture the rest of the time the player has the stick. The shot
 /// it shows is the battle's camera while the player plays a turn (<see cref="CombatCamera.Hand"/>), so the stick and the aim are read
@@ -170,7 +170,7 @@ public sealed class BattleCamera
     }
 
     /// <summary>
-    /// The battle's first shot (docs/battle-camera-design.md, sections 10 and 11): the mover is made on <paramref name="first"/> and cut
+    /// The battle's first shot (docs/systems/battle-camera.md, sections 10 and 11): the mover is made on <paramref name="first"/> and cut
     /// to, with the arena's sight for placing the eye over the ground. Nothing where the mover is already made.
     /// </summary>
     internal void Start(CameraScene scene, Shot first)

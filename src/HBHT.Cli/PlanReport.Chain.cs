@@ -6,7 +6,7 @@ using HBHT.Core.Cameras;
 using HBHT.Core.Combat;
 
 /// <summary>
-/// <c>camera plan --chain</c>: the chain (docs/battle-camera-design.md, section 9) for each sequence of watching, dry, beside what the
+/// <c>camera plan --chain</c>: the chain (docs/systems/battle-camera.md, section 9) for each sequence of watching, dry, beside what the
 /// present camera did at each strike, with a summary for both.
 /// </summary>
 internal static partial class PlanReport

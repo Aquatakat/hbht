@@ -7,7 +7,7 @@ using static HBHT.Rom.Tests.TestBattles;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The scripted fights the camera's tests play (docs/battle-camera-design.md, section 15): the wolves', the bandits' and the rats',
+/// The scripted fights the camera's tests play (docs/systems/battle-camera.md, section 15): the wolves', the bandits' and the rats',
 /// by the dwelling player and the splitting one, and the players who circle and pause in their turns.
 /// </summary>
 public sealed partial class StartEarlyTests
