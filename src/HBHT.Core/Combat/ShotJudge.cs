@@ -3,7 +3,7 @@ using HBHT.Core.Cameras;
 namespace HBHT.Core.Combat;
 
 /// <summary>
-/// What a shot is asked to do for its subjects (docs/systems/cameras.md, "Whether a shot serves"): the one test of whether it sees
+/// What a shot is asked to do for its subjects (docs/systems/cameras.md, "The composer's question"): the one test of whether it sees
 /// them, the question given as data. Each site asks one of a few named questions (<see cref="SightQuestion"/>), so where two differ the
 /// difference is written in the question, not in a test of its own.
 /// </summary>
@@ -34,7 +34,7 @@ public readonly record struct SightQuestion
     /// </summary>
     public int BodyHidesAllowed { get; init; }
 
-    /// <summary>Subjects weighing this or less needn't be seen, only framed (the drift's own: what weighs nothing may pass behind).</summary>
+    /// <summary>Subjects weighing this or less needn't be seen, only framed (what weighs nothing may pass behind); nothing sets it.</summary>
     public float SeenAbove { get; init; } = float.NegativeInfinity;
 
     /// <summary>
@@ -48,8 +48,7 @@ public readonly record struct SightQuestion
 public static class ShotJudge
 {
     /// <summary>
-    /// The keep-question (docs/systems/cameras.md, "Keeping a stop's shot"), which the camera asks of a result stop's incumbent and the
-    /// churn's yardstick asks of every goal step: every subject weighing <see cref="CameraTuning.ServeWeight"/> or more in frame and seen
+    /// The keep-question, which nothing calls: every subject weighing <see cref="CameraTuning.ServeWeight"/> or more in frame and seen
     /// (by the arena and the bodies, <paramref name="sight"/>), and every featured one (weighing 1 or more) within
     /// <see cref="CameraTuning.StopKeepMiddle"/>. A shot with no subject to keep doesn't keep.
     /// </summary>

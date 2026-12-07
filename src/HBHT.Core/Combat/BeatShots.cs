@@ -63,7 +63,7 @@ public sealed class BeatShots : IBeatFraming
     }
 
     /// <summary>
-    /// The watch's travel between two results (docs/systems/cameras.md, "The watch"): none where they share a stop; else the ticks the
+    /// The camera's travel between two results, which the composer spaces them by (docs/systems/cameras.md, "The composer's question"): none where they share a stop; else the ticks the
     /// camera's aim takes to cross from the middle of the one's bodies to the other's under the travel's cap (<see cref="CameraTuning.Flight"/>), plus
     /// <see cref="CameraTuning.WatchArrive"/>, no more than <see cref="CameraTuning.TravelMost"/>. A pure function of their places, so
     /// the composer can ask it for every start it tries.

@@ -387,7 +387,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         drawing.Director.Driver.Log = new CameraDriverLog();
         // The composer's search counted in work, not time, so a fight plays the same however busy the machine (the clock's 2 ms let it
         // play two fights from the same code under load): stopped on its SearchChecks-th start tried in a drawn tick, about what 2 ms
-        // allows here unloaded (docs/systems/cameras.md, "The watch").
+        // allows here unloaded (docs/systems/cameras.md, "The scripted fights are deterministic").
         drawing.Composer.SearchChecks = SearchChecks;
         zone.Camera = drawing.Camera;
         var run = new Run { Built = built, Drawing = drawing, Recorder = recorder, Zone = zone, Meanwhile = meanwhile };
@@ -503,7 +503,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     /// <summary>
     /// The stick for a way to go in the world, worked out as the battle reads it (camera-relative, <see cref="Body.Drive"/>): read as the
     /// battle reads the stick, against the camera it turns the stick by then. So a script's walk goes where it means in the world whatever
-    /// the camera does, and a change to the camera doesn't send the fight another way (docs/systems/cameras.md, "The measures").
+    /// the camera does, and a change to the camera doesn't send the fight another way (docs/systems/cameras.md, "The scripted fights steer by the world").
     /// </summary>
     private static Func<PlayerInput> Steering(Run run, Func<Battle, System.Numerics.Vector2?> way, float tilt = 1) => () =>
     {

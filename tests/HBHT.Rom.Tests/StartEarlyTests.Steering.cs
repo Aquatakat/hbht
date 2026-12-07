@@ -5,7 +5,7 @@ using HBHT.Core.Combat;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The scripted player steers by the world (docs/systems/cameras.md, "The measures"): its stick is worked out against the camera the
+/// The scripted player steers by the world (docs/systems/cameras.md, "The scripted fights steer by the world"): its stick is worked out against the camera the
 /// battle reads, so the fight it plays is the same whatever the camera does.
 /// </summary>
 public sealed partial class StartEarlyTests

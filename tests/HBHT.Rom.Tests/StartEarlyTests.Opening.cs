@@ -6,7 +6,7 @@ using static HBHT.Rom.Tests.TestBattles;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The battle's opening under Start Early's director (docs/systems/cameras.md, "The battle's opening"): it opens on the shot its first
+/// The battle's opening under Start Early (docs/systems/battle-camera.md, sections 10 and 11): it opens on the shot its first
 /// turn will have, so nothing resettles as the turn opens.
 /// </summary>
 public sealed partial class StartEarlyTests

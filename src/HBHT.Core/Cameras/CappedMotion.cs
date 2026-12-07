@@ -22,7 +22,7 @@ public readonly record struct MotionCaps(float Aim, float Turn, float Zoom, floa
 /// Each tick, each channel's error <c>e</c> gives the speed it wants, the goal's own plus <see cref="Approach"/> toward it: a curve braking
 /// at the cap, eased onto <c>settle·e</c> near the goal. Its velocity then moves toward that by a share of the difference
 /// (<see cref="Gain"/>), at most the cap times the tick. So the change in velocity a tick never passes <c>a/60</c>, whatever the goal does,
-/// and every speed ends by braking, the brake easing out as it lands (docs/systems/cameras.md, "Nothing stops dead").
+/// and every speed ends by braking, the brake easing out as it lands (docs/systems/cameras.md, "The mover").
 /// </remarks>
 public sealed class CappedMotion
 {
@@ -57,8 +57,9 @@ public sealed class CappedMotion
     public (float Units, float Turn) MostFollowed { get; set; } = (8, MathF.PI / 2);
 
     /// <summary>
-    /// The fastest the yaw turns, radians a second, whatever the goal's own speed and with the carry's turn: none by default. The watch's turn about its
-    /// aim to a stop cruises at this rather than whipping (docs/systems/cameras.md, "The watch").
+    /// The fastest the yaw turns, radians a second, whatever the goal's own speed and with the carry's turn: none by default. The driver and the turn's hold
+    /// with no turn open set it to <see cref="Combat.CameraTuning.StopTurnSpeed"/>, so a turn cruises rather than whipping
+    /// (docs/systems/cameras.md, "The mover").
     /// </summary>
     public float TurnSpeedMost { get; set; } = float.PositiveInfinity;
 

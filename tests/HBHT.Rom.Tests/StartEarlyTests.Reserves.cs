@@ -6,20 +6,19 @@ using static HBHT.Rom.Tests.TestBattles;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The camera through fights with reserves (docs/systems/cameras.md, "Reserves"): a lull with the enemies' field empty and reserves still
-/// to come isn't the battle's end, and the walkers' draw-back widens only the shot it was taken over.
+/// The camera through fights with reserves (docs/systems/battle-camera.md, sections 6 and 11): a lull with the enemies' field empty and
+/// reserves still to come isn't the battle's end, and a party member's turn in it opens on their own shot (rule 17).
 /// </summary>
 public sealed partial class StartEarlyTests
 {
-    /// <summary>The farthest a turn's opening stands from the character (the old camera's ShoulderDistance cap, which these checks kept).</summary>
+    /// <summary>The farthest a turn's first opening may stand from the character.</summary>
     private const float ShoulderMost = 14;
 
     [Fact]
     public void InALullWithReservesToComeAPlayersTurnOpensOnTheirOwnShotAndTheDrawBackWidensNoCutOrOpening()
     {
         // The user's goblin scouts (Nov 25, note 5532): with the four on the field dead and eight reserves to come, Alaron's turn stayed on
-        // the held shot of the last death, he at the frame's edge 20 away. And note 7161: an arrow's cut, the hit's and Rheda's opening
-        // widened to 26–28 by a walkers' draw-back taken over another shot.
+        // the held shot of the last death, he at the frame's edge 20 away.
         var t = CameraTuning.Default;
         var output = TestContext.Current.TestOutputHelper;
         var lullOpenings = new List<string>();

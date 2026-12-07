@@ -87,7 +87,7 @@ public sealed partial class Combatant
 
     /// <summary>
     /// A reserve coming onto the field: from its joining (<see cref="Battle.SpawnReserves"/>) till its first turn ends. The port's, for the
-    /// enhanced camera, which doesn't draw back for its walk on (docs/systems/cameras.md); not 1.0's.
+    /// enhanced camera, whose director reads it (<see cref="BodyState.Joining"/>, docs/systems/cameras.md, "What the director reads"); not 1.0's.
     /// </summary>
     public bool Joining { get; internal set; }
 

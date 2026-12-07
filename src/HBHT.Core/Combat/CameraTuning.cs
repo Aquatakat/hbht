@@ -255,8 +255,8 @@ public sealed record CameraTuning
     public float ServeWeight { get; init; } = 0.5f;
 
     /// <summary>
-    /// The watch's drift (docs/systems/cameras.md, "The watch"): while the player only watches, the shot orbits its aim at this many
-    /// degrees a second, so the camera is never at rest unless the player has the stick (the user's "slowly rotate around that", Nov 22).
+    /// A take's orbit (<see cref="CameraTakes"/>, docs/systems/battle-camera.md, section 7): a candidate's slow move orbits its aim at this
+    /// many degrees a second, so the camera is never at rest unless the player has the stick (the user's "slowly rotate around that", Nov 22).
     /// </summary>
     public float WatchTurn { get; init; } = 5;
 
@@ -1005,9 +1005,8 @@ public sealed record CameraTuning
 
 
     /// <summary>
-    /// The keep middle (docs/systems/cameras.md, "Keeping a stop's shot"): a shot serves a result's stop as it is while every featured
-    /// subject (weighing 1 or more) stands within this of the frame's half-width times the lens's margin, as <see cref="StopCentre"/> is
-    /// read; <see cref="StopCentre"/> plus 0.15. The churn's yardstick (the tests' GoalSteps) asks the same question.
+    /// The keep middle, read only by <see cref="ShotJudge.Keeps"/>, which nothing calls: every featured subject (weighing 1 or more)
+    /// within this of the frame's half-width times the lens's margin; <see cref="StopCentre"/> plus 0.15.
     /// </summary>
     public float StopKeepMiddle { get; init; } = 0.6f;
 
