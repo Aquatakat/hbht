@@ -23,7 +23,7 @@ namespace HBHT.Core.Combat;
 /// The shot it shows is the battle's camera (<see cref="Battle.Camera"/>), so the stick and the aim are read against what the player
 /// sees. It only reads the battle and draws no random numbers, so no rule's outcome changes but by the player's own stick.
 /// </remarks>
-public sealed class EnhancedCamera
+public sealed partial class EnhancedCamera
 {
     private CappedMotion? _motion;
     private ShotFinder? _finder;
@@ -78,6 +78,9 @@ public sealed class EnhancedCamera
 
     /// <summary>Whether the shot is held as it was because the character stands (<see cref="TurnShot"/>).</summary>
     private bool _standHeld;
+
+    /// <summary>Whether this tick is the opening's hold as the character first moves, its goal the opening's pose as it is.</summary>
+    private bool _heldMoving;
 
     /// <summary>How many ticks in a row the character has stood still in their turn, where they were, and the shot held while they do.</summary>
     private (int Ticks, Vector3 At, Shot? Shot) _stood;
@@ -639,6 +642,7 @@ public sealed class EnhancedCamera
         intent.Rail.Clear();
         var kindWas = Kind;
         Opened = null;
+        _heldMoving = false;
         var goal = Decide(originalShot, glide, aimed);
         // A turn opening where the shot shown, or the one it's headed for, already serves the turn's: no cut and no new angle; the framing
         // over the shoulder is taken from it as it is, and the turn's own rules take it from there as the character walks.
@@ -716,7 +720,7 @@ public sealed class EnhancedCamera
         // cut to yaw 96° pitch 10° from the 90° and 14° chosen, behind a rat).
         // Nor while the opener's pose is held, standing (Opening): reframed, it turned 18° with nobody moving (tape 180651's 7024).
         // Nor, under the planner, in a menu, which holds the pose shown (section 16).
-        if (!Released && !_intro && !openerDecides && !(Opener is not null && Opening)
+        if (!Released && !_intro && !openerDecides && !(Opener is not null && (Opening || _heldMoving))
             && !(Opener is not null && scene.State is CombatState.MenuSpells or CombatState.MenuItems or CombatState.TroubadourPrompt or CombatState.Pause)
             && Reframe is { } reframe)
             goal = reframe(goal, _subjects);
@@ -988,7 +992,9 @@ public sealed class EnhancedCamera
         // Without the director (Camera: Enhanced, Original turns) there's no watch yet: tried, the drift there framed a tenth of the
         // actions' pairs against the vantage's side and roughened the over-the-shoulder glide that follows (EnhancedCameraBattleTests).
         // A turn of the player's drawn while it waits to open (TurnPending) is still watched: nobody has the stick yet, so it drifts.
-        var watch = Mode == ViewMode.Watch && _aiming is null && _pan is null && !_intro && (!Walking && scene.State != CombatState.Turn || TurnPending);
+        var watch = Mode == ViewMode.Watch && _aiming is null && _pan is null && !_intro && (!Walking && scene.State != CombatState.Turn || TurnPending)
+            // Under the planner a menu holds the pose shown (docs/battle-camera-design.md, section 16).
+            && !(Opener is not null && scene.State is CombatState.MenuSpells or CombatState.MenuItems or CombatState.TroubadourPrompt or CombatState.Pause);
         Watching = watch;
         _driftTicks++;
         if (!watch || _motion is null)
@@ -1545,7 +1551,7 @@ public sealed class EnhancedCamera
         // carried; the follow camera takes the next tick (docs/battle-camera-design.md, section 16, slice 9's departure).
         if (holding && _opening is null && Opener is { } first && first(current, _motion is { } m0 ? Headed(m0) : found, _motion?.Current ?? found) is { } moved)
         {
-            _standHeld = true;
+            (_standHeld, _heldMoving) = (true, true);
             (_turnBy, _carried) = (0, 0);
             return moved.Pose;
         }
@@ -1567,7 +1573,8 @@ public sealed class EnhancedCamera
         if (_stood.Ticks < (_opening is null ? Tuning.StandTicks : 1) || _stood.Shot is null && _opening is null && _followOf == current && _follow.Speed.Length() > 0.3f)
             return found;
         var lens = Tuning.Lens with { Margin = 1, Floor = 1 };
-        if (_stood.Shot is { } held && Holds(held))
+        // Under the planner the opening's pose stood in is held whatever this camera's own target (section 16).
+        if (_stood.Shot is { } held && (Opener is not null && _opening is not null || Holds(held)))
         {
             (_turnBy, _carried) = (0, 0);
             // The framing over the shoulder kept as the shot held has it, so walking on the view goes on from there without a step.

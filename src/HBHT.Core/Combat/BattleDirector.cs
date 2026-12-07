@@ -458,6 +458,21 @@ public sealed class BattleDirector
             return new DrawnCamera(placed.Position, placed.Aim, placed.LookXZ);
         }
         Driver.End();
+        // The rest of the player's turn (section 4): the opening's hold, a menu, the hand on the camera, a throw's or an area's aim.
+        if (t.Planner != 0)
+        {
+            (_hold, _brace, _pin) = (null, null, null);
+            Camera.Holding = false;
+            Camera.Hold(_scene, facts.Original, composer.Live is null, (who, last, now) =>
+            {
+                var openingAt = WallTimes.Start();
+                var opening = Driver.Opening(who, last, now, composer, _battle, t);
+                WallTimes.Stop(WallTimes.Part.Opening, openingAt);
+                return opening;
+            });
+            var placed = Camera.Camera;
+            return new DrawnCamera(placed.Position, placed.Aim, placed.LookXZ);
+        }
 
         if (_hold is { } h && h.Until < d)
             _hold = null;
