@@ -822,9 +822,9 @@ public sealed record CameraTuning
     /// <summary>How long an enemy that stopped walking is still leaned toward, seconds.</summary>
     public float FollowWalkerHold { get; init; } = 2.5f;
 
-    // Rule 20 (section 11, "Where they're going"): the yaw's goal answers where the character is going, not every step. Set to 0, each
-    // gives the camera of Nov 29 back: FollowDestination 0 the goal behind the eased way, FollowLensTurn 0 no quicker coming round,
-    // FollowInRange 0 the reach's point free of the range.
+    // Rule 20 (section 11, "Where they're going"): the yaw's goal answers where the character is going, not every step. FollowDestination
+    // and FollowLensTurn are how far ahead and how fast; at 0 each is trek's own (the goal behind the eased way, no quicker coming round),
+    // which trek's camera keeps.
 
     /// <summary>How far ahead along the character's way the destination the yaw's goal follows is, seconds of their speed (0, off: behind their eased way).</summary>
     public float FollowDestination { get; init; } = 1;
@@ -855,9 +855,6 @@ public sealed record CameraTuning
 
     /// <summary>How far off the goal is, degrees, from which <see cref="FollowLensTurn"/> eases in, whole by trek's TurnFrom (100).</summary>
     public float FollowLensFrom { get; init; } = 60;
-
-    /// <summary>1: the point the camera follows ahead of the character stays inside the range they can still walk this turn; 0, it may leave it.</summary>
-    public int FollowInRange { get; init; } = 1;
 
     /// <summary>Trek's camera tuning for the battle's follow camera: trek's own with the values above in place.</summary>
     public TrekCameraTuning FollowTrek() => TrekCameraTuning.Default with
@@ -895,7 +892,8 @@ public sealed record CameraTuning
         DestinationForget = FollowDestinationForget,
         LensTurn = FollowLensTurn,
         LensFrom = FollowLensFrom,
-        ReachInRange = FollowInRange != 0,
+        // The point the camera follows ahead of the character stays inside the range they can still walk this turn.
+        ReachInRange = true,
     };
 
     /// <summary>
