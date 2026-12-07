@@ -433,12 +433,12 @@ public sealed class BattleCameraTests
     [Fact]
     public void TheTuningIsSetByName()
     {
-        var t = CameraTuning.Default.Parse("aimacceleration=20, ConeAngle=30,Pitches=30;60,TargetHold=5");
+        var t = CameraTuning.Default.Parse("aimacceleration=20, ConeAngle=30,TakePitches=30;60,TakeYaws=5");
         Assert.Equal(20, t.AimAcceleration);
         Assert.Equal(30, t.ConeAngle);
-        Assert.Equal([30, 60], t.Pitches);
-        Assert.Equal(5, t.TargetHold);
-        Assert.Equal("AimAcceleration=20,ConeAngle=30,TargetHold=5,Pitches=30;60", t.ToString());
+        Assert.Equal([30, 60], t.TakePitches);
+        Assert.Equal(5, t.TakeYaws);
+        Assert.Equal("AimAcceleration=20,ConeAngle=30,TakeYaws=5,TakePitches=30;60", t.ToString());
         Assert.Throws<FormatException>(() => CameraTuning.Default.Parse("Nope=1"));
         // The new camera's old switch, which command lines and tapes from before still give, is read and ignored.
         Assert.Equal(t.ToString(), t.Parse("Planner=1").ToString());

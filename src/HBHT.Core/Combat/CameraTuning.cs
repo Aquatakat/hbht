@@ -62,12 +62,6 @@ public sealed record CameraTuning
     public float GoalJump { get; init; } = 1;
 
     /// <summary>
-    /// The most a shot over the shoulder orbits a second, turned straight away along with the way from the character to the target as
-    /// they go round it, degrees: as the shot is carried with the character, so the view doesn't trail them. Faster, it catches up after.
-    /// </summary>
-    public float CarryTurn { get; init; } = 90;
-
-    /// <summary>
     /// How long the player's turn's goal takes to glide onto a shot found anew (a new framing, target or distance), seconds: 95% of the way
     /// (<see cref="Cameras.ShotGlide"/>). Every change of framing in their turn takes about this long, easing in and out, and the camera rides
     /// the glide.
@@ -85,23 +79,6 @@ public sealed record CameraTuning
     /// follows theirs as a critically damped spring this long, so the view starts and stops turning without a kick.
     /// </summary>
     public float TurnSmoothing { get; init; } = 0.12f;
-
-    /// <summary>
-    /// Entering a blow's aim, the least turn the view makes toward the shot over the attacker's shoulder at the body under the cursor,
-    /// degrees, and the highest it frames them from: entering always shows a quick move, the only sign the choosing began (the user's
-    /// 992, Nov 28), and the nearest one that holds them both.
-    /// </summary>
-    public float AimEntryTurn { get; init; } = 10;
-
-    /// <summary>
-    /// Where the view is already within <see cref="AimEntryTurn"/> of the shoulder, entering leans in instead: the aim this far toward the
-    /// middle of the attacker and the body under the cursor, units, and the distance this share nearer, eased over
-    /// <see cref="BlowLeanTicks"/> ticks. A quarter of the way and 8% nearer, the lean of Nov 22 (note 8717), was too little to see.
-    /// </summary>
-    public float AimLeanAim { get; init; } = 0.5f;
-
-    /// <inheritdoc cref="AimLeanAim"/>
-    public int BlowLeanTicks { get; init; } = 20;
 
     /// <summary>
     /// How smoothly the camera follows whom it's carried with, seconds: the time of a critically damped spring drawing the point it
@@ -130,22 +107,6 @@ public sealed record CameraTuning
     /// whip round into an aim is quick and plainly meant, never a snap (the user's 4769, Nov 28: 175° in 20 ticks peaked at 980°/s).
     /// </summary>
     public float PanTurnMost { get; init; } = 250;
-
-    /// <summary>
-    /// An AI's walk, or its flight, is shown from near where it ends: the eye moves with the walker by this share of the way they walk,
-    /// no more than <see cref="WalkPanMost"/> units, and turns after them, so the view turns to face them and whom they act on as they
-    /// come rather than tracking alongside.
-    /// </summary>
-    public float WalkPan { get; init; } = 0.3f;
-
-    /// <inheritdoc cref="WalkPan"/>
-    public float WalkPanMost { get; init; } = 8;
-
-    /// <summary>
-    /// The yaws an AI's walk's end is tried from, degrees turned from straight ahead of the walker (they come at the eye); its pitches are
-    /// <see cref="PlannedPitches"/>.
-    /// </summary>
-    public float[] WalkYaws { get; init; } = [40, -40, 60, -60, 80, -80, 100, -100];
 
     /// <summary>The aim's cap times this while the player aims, so the reticle stays near the middle of the screen as it moves.</summary>
     public float AimingAcceleration { get; init; } = 6;
@@ -183,20 +144,6 @@ public sealed record CameraTuning
     /// <inheritdoc cref="EnterCutDistance"/>
     public float EnterCutTurn { get; init; } = 30;
 
-    /// <summary>
-    /// A turn of the player's come back to (from a menu or an aim) keeps the shot shown only where it's the same character's shot over the
-    /// shoulder already: turned less than this many degrees from the one found afresh, its aim within <see cref="EnterKeepAim"/> and its
-    /// distance within the share <see cref="EnterKeepZoom"/>. A turn's first opening never keeps the shot shown: the user's 16272 (Nov 23),
-    /// Alaron's turn opened on a watching stop from across the field, kept because it served.
-    /// </summary>
-    public float EnterKeepTurn { get; init; } = 8;
-
-    /// <inheritdoc cref="EnterKeepTurn"/>
-    public float EnterKeepAim { get; init; } = 1.5f;
-
-    /// <inheritdoc cref="EnterKeepTurn"/>
-    public float EnterKeepZoom { get; init; } = 1.2f;
-
     /// <summary>How far beyond the battlefield's grid a director's shot may put its eye: the walls and cliffs round it are scenery without collision.</summary>
     public float FieldMargin { get; init; } = 1;
 
@@ -220,61 +167,14 @@ public sealed record CameraTuning
     /// <summary>In the new camera's sight test, a body across a sight line is an upright capsule this times its radius across.</summary>
     public float SightBodyWidth { get; init; } = 1;
 
-    /// <summary>
-    /// Taken off a shot's score, times a subject's weight, for each subject it holds but can't see. A body is seen while its upper half is:
-    /// the sight lines to its middle and its top are both clear (<see cref="SightLines.Hidden"/>), its legs hidden or not.
-    /// </summary>
-    public float OcclusionPenalty { get; init; } = 2;
-
     // ---- Events: the original's shots, kept clear
 
     // ---- An AI's turn: one shot, planned
-
-    /// <summary>Pitches tried for an AI's turn, degrees.</summary>
-    public float[] PlannedPitches { get; init; } = [12, 20, 30, 40];
 
     // ---- The player's targets
 
     /// <summary>Half the cone, about the way the character points (or walks), an enemy must be in to be a target.</summary>
     public float ConeAngle { get; init; } = 20;
-
-    /// <summary>
-    /// The farthest across the ground an enemy may be to be a target. Farther, no shot over the shoulder holds both within
-    /// <see cref="MaxDistance"/>, and the camera follows behind the character as the original's does.
-    /// </summary>
-    public float TargetRange { get; init; } = 30;
-
-    /// <summary>
-    /// Ticks the target held stays it once it has left its cone or its range, unless the player turns back to it: a stick held across
-    /// the edge doesn't flick the camera between it and nothing.
-    /// </summary>
-    public int LoseHold { get; init; } = 45;
-
-    /// <summary>
-    /// How far from the way to the target held near the character may head and keep it, degrees: round it, not away from it. Walking past
-    /// it or away, it's let go as one out of its cone is (<see cref="LoseHold"/>), and the shot stops orbiting it.
-    /// </summary>
-    public float HoldNearAngle { get; init; } = 110;
-
-    /// <summary>
-    /// Ticks in a row another enemy must be that much likelier to take the target's place, or, with none held, the likeliest to be taken:
-    /// this many for one within <see cref="TargetQuickRange"/>, rising to <see cref="TargetHoldFar"/> for one at <see cref="TargetRange"/>.
-    /// So a new target near is taken quickly, one across the field only once the player has headed for it a while.
-    /// </summary>
-    public int TargetHold { get; init; } = 15;
-
-    /// <inheritdoc cref="TargetHold"/>
-    public int TargetHoldFar { get; init; } = 90;
-
-    /// <inheritdoc cref="TargetHold"/>
-    public float TargetQuickRange { get; init; } = 10;
-
-    /// <summary>
-    /// Within this of the character across the ground, an enemy is a target by how near it is alone, wherever in front of them it is (not
-    /// headed away from by more than <see cref="HoldNearAngle"/>): among a pack within reach, whom the camera looks at hardly matters, and
-    /// the shot over the shoulder doesn't orbit it (<see cref="ShoulderNear"/>).
-    /// </summary>
-    public float StrikeRange { get; init; } = 5;
 
     // ---- The vantage: the side every shot is taken from
 
@@ -282,35 +182,12 @@ public sealed record CameraTuning
 
     // ---- Framing the character and the target: over the shoulder
 
-    /// <summary>Pitches tried, degrees: low first, over the shoulder. None from high above, which loses the third person's feel.</summary>
-    public float[] Pitches { get; init; } = [4, 8, 12, 18, 24, 30];
-
-    /// <summary>
-    /// The shot over the shoulder doesn't orbit a target within <see cref="StrikeRange"/> (<see cref="CarryTurn"/>), and orbits one further
-    /// only as far as it's beyond that, in full this much beyond: near, the way over their shoulder at it means little, and would swing
-    /// round as they step about it.
-    /// </summary>
-    public float ShoulderNear { get; init; } = 3;
-
     /// <summary>
     /// How long a new framing takes to swing onto, seconds, its turn, pitch and distance easing in and out along the smoothest way there (a
     /// minimum-jerk curve): over the shoulder, found only once the character or the target has left the one held, and, with no enemy
-    /// ahead, a view cleared of what hides the character. Longer for a swing so far round it would turn faster than
-    /// <see cref="FramingTurn"/>.
+    /// ahead, a view cleared of what hides the character.
     /// </summary>
     public float SwingTime { get; init; } = 2;
-
-    /// <summary>The fastest a swing onto a new framing turns, degrees a second (<see cref="SwingTime"/>).</summary>
-    public float FramingTurn { get; init; } = 60;
-
-    /// <summary>Turns tried from straight over the character's shoulder at the target (or from the view now, with none), degrees.</summary>
-    public float[] Yaws { get; init; } = [0, 15, -15, 30, -30, 50, -50, 80, -80, 120, -120];
-
-    /// <summary>
-    /// The turns tried in the player's turn and its aim at a blow: no further round than over the shoulder, so the character is seen from
-    /// behind, never from the side or the front, however the pack stands.
-    /// </summary>
-    public float[] ShoulderYaws { get; init; } = [0, 15, -15, 30, -30, 45, -45];
 
     /// <summary>Under Start Early's director, the fastest the shot over the shoulder turns while the character walks, degrees a second.</summary>
     public float WalkTurnMost { get; init; } = 38;
@@ -318,41 +195,10 @@ public sealed record CameraTuning
     /// <summary>The fastest the director's own shots change pitch in a turn the player plays, outside cuts, degrees a second.</summary>
     public float ControlPitchRate { get; init; } = 20;
 
-    /// <summary>The pitch liked best, degrees: over the shoulder.</summary>
-    public float PreferredPitch { get; init; } = 12;
-
-    /// <summary>
-    /// A turn the player walks keeps one height (<c>EnhancedCamera.Height</c>): its pitch eases at no more than this many degrees a
-    /// second, to no more than <see cref="TurnRise"/> above <see cref="PreferredPitch"/> however high the framing would go (its opening's
-    /// too), and the shot over the shoulder holds no farther than <see cref="TurnReach"/> times the opening's distance.
-    /// </summary>
-    public float TurnPitchRate { get; init; } = 10;
-
-    /// <inheritdoc cref="TurnPitchRate"/>
-    public float TurnRise { get; init; } = 6;
-
-    /// <inheritdoc cref="TurnPitchRate"/>
-    public float TurnReach { get; init; } = 1.3f;
-
     /// <summary>The nearest and farthest a framed shot goes from its aim.</summary>
     public float MinDistance { get; init; } = 6;
 
-    /// <inheritdoc cref="MinDistance"/>
-    public float MaxDistance { get; init; } = 35;
-
-    /// <summary>
-    /// A shot over the shoulder aims this share of the way from the character to whom they head for, but no further than
-    /// <see cref="AimLeadMost"/>: the character in the lower part of the screen, what's ahead above them.
-    /// </summary>
-    public float AimLead { get; init; } = 0.35f;
-
-    /// <inheritdoc cref="AimLead"/>
-    public float AimLeadMost { get; init; } = 3;
-
-    /// <summary>
-    /// Taken off for each radian of pitch from the one liked best. A radian of it costs less than a subject hidden
-    /// (<see cref="OcclusionPenalty"/>), so a shot goes high only where no lower one sees the target.
-    /// </summary>
+    /// <summary>Taken off for each radian of pitch from the one liked best.</summary>
     public float PitchCost { get; init; } = 1.2f;
 
     // ---- Aiming
@@ -377,12 +223,9 @@ public sealed record CameraTuning
 
     /// <summary>
     /// How far ahead a beat to come is held, as a share over the time the aim takes to cross to it at its cap: a beat is in the goal from
-    /// <c>PlanSlack × 2√(d / AimAcceleration)</c> seconds before it strikes, plus <see cref="PlanMargin"/>, so the camera arrives as it lands.
+    /// <c>PlanSlack × 2√(d / AimAcceleration)</c> seconds before it strikes, so the camera arrives as it lands.
     /// </summary>
     public float PlanSlack { get; init; } = 1.3f;
-
-    /// <summary>The ticks a beat to come is held before it strikes beyond its crossing (<see cref="PlanSlack"/>).</summary>
-    public int PlanMargin { get; init; } = 20;
 
     /// <summary>The farthest the eye stands from the beats one shot holds (<see cref="BeatShots"/>): wide shots are welcome.</summary>
     public float BeatDistance { get; init; } = 40;
@@ -1187,7 +1030,7 @@ public sealed record CameraTuning
 
     /// <summary>
     /// These numbers with some set by name, as <c>AimAcceleration=20,ConeAngle=30</c>: any above, its name's case ignored. The lists
-    /// (<see cref="Pitches"/>, <see cref="Yaws"/>, <see cref="ShoulderYaws"/>, <see cref="WalkYaws"/>, the event's and the planned's) take values joined with <c>;</c>.
+    /// (<see cref="TakePitches"/> and the like) take values joined with <c>;</c>.
     /// </summary>
     public CameraTuning Parse(string settings)
     {
