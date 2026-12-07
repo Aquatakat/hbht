@@ -87,7 +87,10 @@ public sealed partial class GameSessionTests
                 Assert.Same(frame, drawing.Frame);
                 Assert.Equal(recorded, rules.Count);
                 Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Start));
-                Assert.Null(session.ShortPause);
+                // The world brightens back over 13 ticks, the battle held through them, and goes on from the tick it came up on.
+                Assert.Equal(PauseScroll.BrightenTicks, Leave(session, settings));
+                Assert.Same(frame, drawing.Frame);
+                Assert.Equal(recorded, rules.Count);
                 Assert.Equal(GameMode.Combat, session.Mode);
             }
             // The player skips each turn as it's drawn.
@@ -96,6 +99,83 @@ public sealed partial class GameSessionTests
             Tick(session, settings);
         }
         return (rules, battle.Log, pauses);
+    }
+
+    /// <summary>Ticks the short pause out as it leaves, each tick held, and says how many it took.</summary>
+    private static int Leave(GameSession session, SessionSettings? settings = null)
+    {
+        var ticks = 0;
+        while (session.ShortPause is not null && ticks < 60)
+        {
+            Assert.Equal(SessionStep.ShortPaused, Tick(session, settings));
+            ticks++;
+        }
+        Assert.Null(session.ShortPause);
+        return ticks;
+    }
+
+    [Fact]
+    public void AConversationsShortPauseHoldsTrekAndItGoesOnAsIfUnpaused()
+    {
+        // The same conversation twice, one paused 40 ticks and closed: from its close on, trek's tick for tick the same.
+        var plain = Converse(pause: false);
+        var paused = Converse(pause: true);
+        Assert.Equal(plain, paused);
+    }
+
+    private List<string> Converse(bool pause)
+    {
+        var (session, _) = Start("G14", 40, 40);
+        Tick(session);
+        var talk = Data.Set.Get<ScriptRecord>(RecordId.Parse("aidyn:script/0x037A"));
+        session.Trek.ShowBackdrop(talk);
+        for (var i = 0; i < 30; i++)
+            Tick(session);
+        Assert.Equal(GameMode.Conversation, session.Mode);
+        if (pause)
+        {
+            var before = Snapshot(session);
+            Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Start));
+            Assert.Equal((GameMode.ShortPause, ShortPauseOver.Conversation), (session.Mode, session.ShortPause!.Over));
+            Assert.Equal([SystemItem.Options, SystemItem.Quit], session.ShortPause.Menu.Items.Rows);
+            for (var i = 0; i < 40; i++)
+                Assert.Equal(SessionStep.ShortPaused, Tick(session));
+            Assert.Equal(before, Snapshot(session));
+            session.Press(MenuAction.Back);
+            Assert.Equal(PauseScroll.BrightenTicks, Leave(session));
+            Assert.Equal(before, Snapshot(session));
+            Assert.Equal(GameMode.Conversation, session.Mode);
+        }
+        var after = new List<string>();
+        for (var i = 0; i < 200; i++)
+        {
+            if (i % 50 == 25)
+                session.Press(MenuAction.Accept);
+            Tick(session);
+            after.Add(Snapshot(session));
+        }
+        return after;
+    }
+
+    /// <summary>Trek as it stands: the clock, the player, the wanderers and the conversation's page.</summary>
+    private static string Snapshot(GameSession session)
+    {
+        var trek = session.Trek;
+        return string.Create(CultureInfo.InvariantCulture,
+            $"{session.Game.Clock.Time} {trek.Player.Sphere.Position} {trek.Conversation?.Runner.Status} {trek.Conversation?.Runner.Page?.Line} {string.Join(";", trek.Wanderers.All.Select(w => w.Body.Sphere.Position))}");
+    }
+
+    [Fact]
+    public void StartStillDoesNothingInAPopupOrABackdropsPage()
+    {
+        var (session, _) = Start("G14", 40, 40);
+        Tick(session);
+        session.Trek.Use.Tell("Hello.");
+        for (var i = 0; i < 30; i++)
+            Tick(session);
+        Assert.Equal(GameMode.Popup, session.Mode);
+        Assert.Equal(PressOutcome.Ignored, session.Press(MenuAction.Start));
+        Assert.Null(session.ShortPause);
     }
 
     [Fact]
@@ -149,9 +229,12 @@ public sealed partial class GameSessionTests
         Assert.False(player.Skipped);
         Assert.Equal(PauseScroll.Dark, pause.Tint);
 
-        // B closes it, and the cinematic goes on from where it was held.
+        // B closes it: it takes no press as the world brightens back, the cinematic still held, and then goes on from where it was held.
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Back));
-        Assert.Null(session.ShortPause);
+        Assert.True(pause.Leaving);
+        Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Start));
+        Assert.Equal(PauseScroll.BrightenTicks, Leave(session));
+        Assert.Equal((shot, time), (player.Shot, player.Time));
         Assert.False(session.Zone.Audio.Holding);
         Assert.Equal(SessionStep.Cinematic, Tick(session));
         Assert.Equal(time + 1, player.Time);
@@ -161,7 +244,7 @@ public sealed partial class GameSessionTests
         for (var i = 0; i < 20; i++)
             Tick(session);
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Accept));
-        Assert.Null(session.ShortPause);
+        Leave(session);
         Assert.True(player.Skipped);
         for (var i = 0; i < 10 && session.Mode == GameMode.Cinematic; i++)
             Tick(session);
@@ -213,7 +296,8 @@ public sealed partial class GameSessionTests
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Back));
         Assert.Null(pause.Menu.Quitting);
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Start));
-        Assert.Null(session.ShortPause);
+        Leave(session);
+        Assert.Equal(camera, (scene.Camera.Position, scene.Camera.Aim));
         Assert.Equal(SessionStep.CutScene, Tick(session));
         Assert.Equal(status, (scene.Runner.Status, scene.Runner.Page?.Line));
 

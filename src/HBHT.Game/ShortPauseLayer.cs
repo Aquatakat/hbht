@@ -52,6 +52,8 @@ public partial class ShortPauseLayer : CanvasLayer
         }
         Visible = true;
         _darkness.Color = new Color(0, 0, 0, 1 - pause.Tint / 255f);
+        // The list and its box fade out as it leaves, the world brightening under them.
+        _view!.Modulate = new Color(1, 1, 1, pause.Alpha / 255f);
         _view!.QueueRedraw();
     }
 

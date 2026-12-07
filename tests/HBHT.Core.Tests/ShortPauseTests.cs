@@ -83,6 +83,27 @@ public class ShortPauseTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     }
 
     [Fact]
+    public void ClosedTheWorldBrightensBackOverThirteenTicksAsTheListFadesTakingNoPress()
+    {
+        var (pause, played) = Make(ShortPauseOver.Conversation);
+        Settle(pause);
+        pause.Press(MenuAction.Start);
+        Assert.True(pause.Leaving);
+        played.Clear();
+        var ticks = 0;
+        while (!pause.Left)
+        {
+            Assert.True(pause.Press(MenuAction.Accept));
+            pause.Step(_ => false);
+            ticks++;
+        }
+        Assert.Equal(PauseScroll.BrightenTicks, ticks);
+        Assert.Equal((255, 0), (pause.Tint, pause.Alpha));
+        Assert.Empty(played);
+        Assert.Equal(PauseExit.Close, pause.Ended);
+    }
+
+    [Fact]
     public void AChoosesSkipAndStartInTheOptionsGoesBackAStep()
     {
         var (pause, played) = Make(ShortPauseOver.Cinematic);

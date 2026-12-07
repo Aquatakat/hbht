@@ -190,7 +190,7 @@ public sealed partial class GameSessionTests
     }
 
     [Fact]
-    public void ASignsPagesTurnWithAInTheBoxAndStartDoesNothing()
+    public void ASignsPagesTurnWithAInTheBoxAndStartBringsUpTheShortPause()
     {
         var (session, host) = Start();
         var trek = session.Trek;
@@ -200,7 +200,15 @@ public sealed partial class GameSessionTests
         Assert.Equal(GameMode.Conversation, session.Mode);
         Assert.NotNull(trek.Box.Layout);
         Assert.Null(trek.Backdrop);
-        Assert.Equal(PressOutcome.Ignored, session.Press(MenuAction.Start));
+        // Start doesn't reach the box: a sign's a conversation, and Start brings up the short pause over it.
+        Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Start));
+        Assert.Equal(GameMode.ShortPause, session.Mode);
+        for (var i = 0; i < 20; i++)
+            Tick(session);
+        session.Press(MenuAction.Start);
+        for (var i = 0; i < 20 && session.ShortPause is not null; i++)
+            Tick(session);
+        Assert.Equal(GameMode.Conversation, session.Mode);
         Assert.Equal(PressOutcome.Ignored, session.Press(MenuAction.Details));
 
         var pages = 0;
@@ -245,6 +253,8 @@ public sealed partial class GameSessionTests
         for (var i = 0; i < 20; i++)
             Tick(session);
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Start));
+        for (var i = 0; i < 20 && session.ShortPause is not null; i++)
+            Tick(session);
         Assert.Equal(GameMode.CutScene, session.Mode);
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Accept));
         Assert.True(scene.Runner.Page != before || scene.Runner.Status != ScriptStatus.Showing, "A moved the script on");

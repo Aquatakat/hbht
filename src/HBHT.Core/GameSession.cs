@@ -508,7 +508,8 @@ public sealed class GameSession
                 return Title!.Press(action, keyboard) ? PressOutcome.Taken : PressOutcome.Ignored;
             case GameMode.ShortPause:
                 var taken = ShortPause!.Press(action);
-                if (ShortPause.Ended is { } ended)
+                // Quit Game's answers leave at once; closing and Skip once the world has brightened back (ShortPause.Leaving).
+                if (ShortPause.Ended is { Code: PauseExitCode.Quit or PauseExitCode.ToTitle } ended)
                     CloseShortPause(ended);
                 return taken ? PressOutcome.Taken : PressOutcome.Ignored;
             case GameMode.Cinematic:
@@ -539,6 +540,10 @@ public sealed class GameSession
                     return PressOutcome.Taken;
                 }
                 return Scene!.Press(action) ? PressOutcome.Taken : PressOutcome.Ignored;
+            case GameMode.Conversation when action == MenuAction.Start:
+                // The box takes no Start (it was ignored): a conversation, as a cut-scene, brings up the short pause, trek held under it.
+                OpenShortPause(ShortPauseOver.Conversation);
+                return PressOutcome.Taken;
             default:
                 var outcome = Trek.Press(action, _frozen);
                 if (outcome == PressOutcome.MenuOpened)
@@ -596,6 +601,8 @@ public sealed class GameSession
                 return SessionStep.Title;
             case GameMode.ShortPause:
                 ShortPause!.Step(Stick.Held);
+                if (ShortPause is { Left: true, Ended: { } left })
+                    CloseShortPause(left);
                 return SessionStep.ShortPaused;
             case GameMode.Cinematic:
                 StepCinematic();

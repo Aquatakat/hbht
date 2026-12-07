@@ -14,6 +14,9 @@ public enum ShortPauseOver
 
     /// <summary>A cut-scene: Options and Quit Game.</summary>
     CutScene,
+
+    /// <summary>A conversation or a sign in trek's box, trek held under it: Options and Quit Game, as over a cut-scene.</summary>
+    Conversation,
 }
 
 /// <summary>
@@ -57,12 +60,36 @@ public sealed class ShortPause
     /// <summary>How it ended, once: closed, Skip, or Quit Game's answer. Null while it's up.</summary>
     public PauseExit? Ended { get; private set; }
 
+    /// <summary>
+    /// Whether it's leaving: closed or Skip chosen, the list fading out by the title's 20 a tick as the world brightens back by 10 a
+    /// tick, 128 to 255 in 13 ticks, as the full pause menu's world brightens as it leaves (<c>PauseMenu.DarkenStep</c>,
+    /// <c>0x8004847c</c>). What's under it stays held till it has (<see cref="Left"/>), as trek waits for the full menu's, and it
+    /// takes no press meanwhile. Quit Game's answers leave at once, as the full menu's do.
+    /// </summary>
+    public bool Leaving => Ended is { Code: not (PauseExitCode.Quit or PauseExitCode.ToTitle) } && !Left;
+
+    /// <summary>Whether it has left: the world back at full brightness after it was closed.</summary>
+    public bool Left { get; private set; }
+
+    /// <summary>The list's and its box's alpha as a whole, 0 to 255: 255 while it's up, falling by 20 a tick as it leaves.</summary>
+    public byte Alpha { get; private set; } = 255;
+
     /// <summary>Whether a direction held repeats: once its list has faded in.</summary>
     public bool Repeats => Ended is null && !Menu.Fading;
 
-    /// <summary>A tick: the world darkens and the menu fades in and pulses; a volume held steps.</summary>
+    /// <summary>
+    /// A tick: the world darkens by 10 a tick to 128 as it comes up (13 ticks, as the full menu's opening darkens) while the list fades in,
+    /// and the menu pulses; a volume held steps. Leaving, the world brightens back and the list fades out.
+    /// </summary>
     public void Step(Func<MenuAction, bool> held)
     {
+        if (Ended is not null)
+        {
+            Tint = (byte)Math.Min(255, Tint + PauseScroll.TintStep);
+            Alpha = (byte)WidgetFade.Out(Alpha, 20);
+            Left = Tint == 255;
+            return;
+        }
         Tint = (byte)Math.Max(PauseScroll.Dark, Tint - PauseScroll.TintStep);
         if (!Menu.Fading && Menu.OnVolume && Ended is null)
         {

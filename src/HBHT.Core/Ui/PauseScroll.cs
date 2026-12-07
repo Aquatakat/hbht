@@ -72,6 +72,9 @@ public sealed class PauseScroll
     /// <summary>How far the tint moves a frame, darkening and brightening.</summary>
     public const int TintStep = 10;
 
+    /// <summary>The ticks the world takes to darken from 255 to <see cref="Dark"/>, or to brighten back: 13, the last step 7.</summary>
+    public const int BrightenTicks = 13;
+
     /// <summary>The scroll's x in its scene for each tab, System, Party and World (<c>PauseMenu.SectionScrollX</c>, <c>0x800de9c8</c>).</summary>
     public static readonly float[] TabX = [27f, 0f, -26f];
 
