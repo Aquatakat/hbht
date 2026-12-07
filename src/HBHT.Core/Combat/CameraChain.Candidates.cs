@@ -63,6 +63,9 @@ public static partial class CameraChain
         public int? Otherwise;
         public bool Lull;
 
+        /// <summary>The last drawn tick its strikes' outcome holds need, and its first strike's; null, no strikes.</summary>
+        public int? Holds, Strike;
+
         /// <summary>The takes outside the near window (<see cref="CameraTuning.TakeNear"/>), made into candidates only if it widens.</summary>
         public List<CameraTake> Wide = [];
     }
@@ -107,6 +110,8 @@ public static partial class CameraChain
         }
         ready = Math.Max(ready, due);
         var g = new Group { First = first, Last = last, Moment = m, Start = start, End = end, Ready = ready, Due = due, Otherwise = otherwise, Lull = ms[0].Lull };
+        if (m.Strikes.Count > 0)
+            (g.Holds, g.Strike) = (m.Strikes.Max(s => s.HoldEnd), m.Strikes.Min(s => s.Tick));
         g.Instants = CameraTakes.Instants(m, start, end, field);
         g.WindUps = g.Instants.Where(x => x.Attackers is { Count: > 0 }).ToList();
         var bodies = m.Subjects.SelectMany(s => s.Bodies).Select(b => b.Body).Distinct().ToList();
@@ -154,7 +159,8 @@ public static partial class CameraChain
             var exit = take.Running(g.Ready);
             if (!Bare(entry) || !Bare(exit))
                 continue;
-            added.Add(new Candidate(take, j, new ChainEnd(entry, g.Due, take.Move, g.AtDue, g.Lull, g.Otherwise), new ChainEnd(exit, g.Ready, take.Move, g.AtReady), g.WindUps));
+            added.Add(new Candidate(take, j, new ChainEnd(entry, g.Due, take.Move, g.AtDue, g.Lull, g.Otherwise) { Strike = g.Strike },
+                new ChainEnd(exit, g.Ready, take.Move, g.AtReady) { Holds = g.Holds }, g.WindUps));
         }
         added.Sort((x, y) => x.Cost.CompareTo(y.Cost));
         var had = g.All.Count;

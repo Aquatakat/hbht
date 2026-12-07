@@ -14,6 +14,9 @@ public sealed record ChainStart(int Tick, TakeMove? Move = null, Func<int, Shot>
     /// <see cref="CameraTuning.ChainStartMemory"/> ticks after it.</summary>
     public ChainWay? Last { get; init; }
 
+    /// <summary>A take kept held fixed: the last drawn tick an outcome hold still needs it (<see cref="ChainEnd.Holds"/>).</summary>
+    public int? Holds { get; init; }
+
     /// <summary>
     /// The pose the chain starts from, where it isn't the one its search was begun with: a plan from the mover finished ticks after it was
     /// begun (searched on the worker) starts from where the camera comes to rest as it lands, so its first take is chosen from there.
@@ -45,6 +48,13 @@ public sealed record ChainEnd(Shot Pose, int Tick, TakeMove? Move, IReadOnlyList
 {
     /// <summary>The chain's start only: the way the camera last moved, where it has no move (<see cref="ChainStart.Last"/>).</summary>
     public ChainWay? Last { get; init; }
+
+    /// <summary>An end a take is left from: the last drawn tick an outcome hold still needs its pose (its strikes' greatest
+    /// <see cref="CameraStrike.HoldEnd"/>); null, none. A cut's first frame on the next shot comes after it (<see cref="CameraChain.CutAt"/>).</summary>
+    public int? Holds { get; init; }
+
+    /// <summary>An end a take is reached at: the drawn tick of its first strike; null, none.</summary>
+    public int? Strike { get; init; }
 }
 
 /// <summary>
@@ -79,7 +89,11 @@ public sealed record CameraTransition(float Turn, float Travel, float PitchChang
 /// the drawn tick its last strike's hold ends (<see cref="Ready"/>, when it may be left) and the one it's due by (<see cref="Due"/>, half a
 /// second before its first strike, or sooner for an approach's last two seconds).
 /// </summary>
-public sealed record ChainTake(CameraTake Take, int First, int Last, CameraJudgement Judgement, int Ready, int Due);
+public sealed record ChainTake(CameraTake Take, int First, int Last, CameraJudgement Judgement, int Ready, int Due)
+{
+    /// <summary>The last drawn tick an outcome hold still needs it (<see cref="ChainEnd.Holds"/>); null, none.</summary>
+    public int? Holds { get; init; }
+}
 
 /// <summary>
 /// A chain of takes through a sequence's moments (section 9), the transition into each (the first from <see cref="Start"/>), and the
@@ -178,7 +192,7 @@ public static partial class CameraChain
             transitions.Add(tr);
             // An approach's due the transition couldn't meet gave way to the strike's.
             var due = c.Entry.Otherwise is { } later && !tr.Cut && tr.Arrive > g.Due ? later : g.Due;
-            takes.Add(new ChainTake(c.Take, g.First, g.Last, c.Judgement, Math.Max(g.Ready, due), due));
+            takes.Add(new ChainTake(c.Take, g.First, g.Last, c.Judgement, Math.Max(g.Ready, due), due) { Holds = g.Holds });
             foreach (var term in c.Judgement.Terms.Concat(tr.Terms))
                 terms[term.Name] = terms.GetValueOrDefault(term.Name) + term.Cost;
         }

@@ -407,6 +407,22 @@ public sealed class CameraChainTests
     }
 
     [Fact]
+    public void ACutLandsAfterTheOutcomeHoldItLeavesUnlessTheStrikeItsForFallsInsideIt()
+    {
+        // Left on the last tick of an outcome hold (bandits and boss, 1763: Rheda's hold, Alaron struck at 1764), a cut's first frame is
+        // the new shot's, so it lands the tick after; a move leaving then still draws the take left. A strike inside the hold wins (rule 3).
+        var left = End(Pose(At(0, 0), 0, 12, 9), 1763) with { Holds = 1763 };
+        CameraTransition Into(int strike, ChainEnd from) =>
+            CameraChain.Transition(from, End(Pose(At(30, 0), 160, 12, 9), strike - Tuning.ChainLead) with { Strike = strike }, Tuning);
+        var cut = Into(1764, left);
+        Assert.True(cut.Cut);
+        Assert.Equal(1764, cut.Leave);
+        Assert.Equal(1764, cut.Arrive);
+        Assert.Equal(1763, Into(1763, left).Leave);
+        Assert.Equal(1763, Into(1764, left with { Holds = null }).Leave);
+    }
+
+    [Fact]
     public void ACutIsPricedByWhatItLandsOn()
     {
         // Rule 7 (slice 14): a cut to a wider shot holding the aim it left is cheaper than one to a like angle, and one landing on what

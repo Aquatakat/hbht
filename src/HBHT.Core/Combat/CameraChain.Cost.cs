@@ -18,7 +18,7 @@ public static partial class CameraChain
     /// The camera leaves as soon as it may (section 10's "setting off"): at <paramref name="left"/>'s tick (<c>Ready</c>), unless the next
     /// take's span hasn't begun (<paramref name="begins"/>), then that less the time needed; never later than <paramref name="reached"/>'s
     /// tick (<c>Due</c>) less the time needed, unless that's before <c>Ready</c> (then it leaves at <c>Ready</c>, short), and a free end
-    /// has no such limit. With <paramref name="running"/>, the pose the take left runs on as it's held past its tick; with
+    /// has no such limit. A cut lands on <see cref="CutAt"/>. With <paramref name="running"/>, the pose the take left runs on as it's held past its tick; with
     /// <paramref name="into"/>, the camera arrives into the next take's pose for the tick it arrives. The time needed is measured once
     /// from the stored poses, and once more from those two.
     /// </para>
@@ -79,11 +79,11 @@ public static partial class CameraChain
         var there = reached.Free ? Math.Max(reachedTick - leave, need) : reachedTick - leave;
         var shortBy = need - Math.Max(0, there);
         var cut = shortBy > t.ChainShortMost;
+        var cutAt = CutAt(left, reached, reachedTick);
         if (cut)
         {
             // Rule 7: a cut is priced by what it lands on, as drawn on the tick it's made (a cut's Leave below).
-            var at = Math.Max(left.Tick, reachedTick);
-            terms.Add(new(Cut, CutCost(running is not null && at > left.Tick ? running(at) : left.Pose, into is not null ? into(at) : reached.Pose,
+            terms.Add(new(Cut, CutCost(running is not null && cutAt > left.Tick ? running(cutAt) : left.Pose, into is not null ? into(cutAt) : reached.Pose,
                 reached.Held, t)));
         }
         else
@@ -141,7 +141,7 @@ public static partial class CameraChain
             if (against)
                 terms.Add(new(AgainstInto, t.ChainAgainstInto));
         }
-        var made = new Moved(turn, travel, pitch, need, there, cut, cut ? Math.Max(left.Tick, reachedTick) : leave, 0, null);
+        var made = new Moved(turn, travel, pitch, need, there, cut, cut ? cutAt : leave, 0, null);
         if (cut || into is null || need <= 0)
             return made;
         // Rule 19: a watched move lands softly, from time the camera has to spare. Where it would wait in the take it's leaving for the
@@ -171,6 +171,19 @@ public static partial class CameraChain
         }
 
         Shot From(int tick) => running is null ? left.Pose : running(tick);
+    }
+
+    /// <summary>
+    /// The drawn tick a cut from <paramref name="left"/> to <paramref name="reached"/> lands on, its first frame on the new shot: the later
+    /// of the tick it may leave and the one it's due by (<paramref name="reachedTick"/>, <paramref name="reached"/>'s own or the strike's an
+    /// approach gave way to). A move leaving on its <c>Ready</c> still draws the take left there, but a cut draws the new shot, so where
+    /// that's a tick an outcome hold still needs (<see cref="ChainEnd.Holds"/>) the cut lands the tick after, unless the strike it's for
+    /// falls inside the hold: then rule 3 for the new strike wins.
+    /// </summary>
+    internal static int CutAt(ChainEnd left, ChainEnd reached, int reachedTick)
+    {
+        var at = Math.Max(left.Tick, reachedTick);
+        return left.Holds is { } h && at <= h && (reached.Strike is not { } s || h < s) ? h + 1 : at;
     }
 
     /// <summary>
@@ -411,7 +424,7 @@ public static partial class CameraChain
     {
         var t = arena.Tuning;
         var tick = from?.Tick ?? now;
-        var start = new ChainEnd(p, tick, from?.Move, g.AtNow) { Last = from?.Last is { } w && tick - w.Tick <= t.ChainStartMemory ? w : null };
+        var start = new ChainEnd(p, tick, from?.Move, g.AtNow) { Last = from?.Last is { } w && tick - w.Tick <= t.ChainStartMemory ? w : null, Holds = from?.Holds };
         var running = from?.Running;
         // Drawn, the start pose stands till the plan leaves it (CameraChainPlan.At).
         var tr = Move(start, c.Entry, c.Entry.Tick, c.Entry.Otherwise, t, running, c.Running, int.MinValue, c.Exit.Tick, terms, xs);

@@ -379,7 +379,7 @@ public sealed partial class CameraDriver
         {
             var old = p.Over!;
             var last = old.Takes[p.Kept - 1];
-            return new ChainStart(Math.Max(Math.Max(last.Ready, old.Transitions[p.Kept - 1].Arrive), now), last.Take.Move, last.Take.Running);
+            return new ChainStart(Math.Max(Math.Max(last.Ready, old.Transitions[p.Kept - 1].Arrive), now), last.Take.Move, last.Take.Running) { Holds = last.Holds };
         }
         // Priced from the camera's real pose and speed now: from where it comes to rest, as it gets there, which a plan searched on the
         // worker for some ticks has moved on from where it was begun. Every strike is judged on the plan's own path, which is the pose drawn.
