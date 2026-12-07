@@ -214,14 +214,7 @@ public sealed record CameraTuning
     /// </summary>
     public float AreaFloor { get; init; } = 0.64f;
 
-    /// <summary>The caps on the camera's motion.</summary>
-    // ---- Start Early's director (BattleDirector, BeatShots)
-
-    /// <summary>
-    /// How far ahead a beat to come is held, as a share over the time the aim takes to cross to it at its cap: a beat is in the goal from
-    /// <c>PlanSlack × 2√(d / AimAcceleration)</c> seconds before it strikes, so the camera arrives as it lands.
-    /// </summary>
-    public float PlanSlack { get; init; } = 1.3f;
+    // ---- The composer's question (BeatShots)
 
     /// <summary>The farthest the eye stands from the beats one shot holds (<see cref="BeatShots"/>): wide shots are welcome.</summary>
     public float BeatDistance { get; init; } = 40;
@@ -246,9 +239,6 @@ public sealed record CameraTuning
     /// quicker than it closes in.
     /// </summary>
     public float DrawBackPace { get; init; } = 3;
-
-    /// <summary>The least weight a subject has for a shot to have to hold it to serve (<see cref="ShotFinder.Serves"/>).</summary>
-    public float ServeWeight { get; init; } = 0.5f;
 
     /// <summary>
     /// A take's orbit (<see cref="CameraTakes"/>, docs/systems/battle-camera.md, section 7): a candidate's slow move orbits its aim at this
@@ -981,12 +971,6 @@ public sealed record CameraTuning
     public float TravelAcceleration { get; init; } = 20;
 
     /// <summary>
-    /// How far out from the middle of the frame a shot holds a result's subject, a share of the half-height (and so of the
-    /// half-width). Nothing reads it but <see cref="StopKeepMiddle"/>'s note.
-    /// </summary>
-    public float StopCentre { get; init; } = 0.45f;
-
-    /// <summary>
     /// The cap on the turn's and pitch's acceleration while the player watches (the driver, the chain's paths, <see cref="CameraPath"/>,
     /// and the turn's hold with no turn open), degrees a second squared, where the turn's own is
     /// <see cref="TurnAcceleration"/> (200): a turn of 45° peaks at about 52°/s and takes about 1.7 s, where under 200 it
@@ -1004,24 +988,13 @@ public sealed record CameraTuning
 
 
     /// <summary>
-    /// The keep middle, read only by <see cref="ShotJudge.Keeps"/>, which nothing calls: every featured subject (weighing 1 or more)
-    /// within this of the frame's half-width times the lens's margin; <see cref="StopCentre"/> plus 0.15.
-    /// </summary>
-    public float StopKeepMiddle { get; init; } = 0.6f;
-
-    /// <summary>
     /// The ticks the camera's aim takes to cross <paramref name="way"/> units under <see cref="TravelAcceleration"/>, starting and
     /// ending at rest (<c>2√(d / a)</c>): what the composer spaces results apart by (<see cref="BeatShots.Travel"/>), and the aim's
     /// rest-to-rest time in the chain's paths.
     /// </summary>
     public int Flight(float way) => way <= 0 ? 0 : (int)MathF.Ceiling(2 * MathF.Sqrt(way / MathF.Max(TravelAcceleration, 1e-3f)) * 60);
 
-    /// <summary>
-    /// The ticks the aim takes to cross <paramref name="way"/> units under its cap, starting and ending at rest (<c>2√(d / a)</c>), by
-    /// <see cref="PlanSlack"/>. Nothing calls it.
-    /// </summary>
-    public int Crossing(float way) => way <= 0 ? 0 : (int)MathF.Ceiling(PlanSlack * 2 * MathF.Sqrt(way / MathF.Max(AimAcceleration, 1e-3f)) * 60);
-
+    /// <summary>The caps on the camera's motion.</summary>
     public MotionCaps Caps => new(AimAcceleration, TurnAcceleration, ZoomAcceleration, Settle, TurnSettle, ZoomSettle);
 
     /// <summary>The lens shots are judged by.</summary>
