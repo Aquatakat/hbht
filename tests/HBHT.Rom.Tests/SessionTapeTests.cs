@@ -180,9 +180,15 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
     /// from 14 cut searches to 1 with a camera change that touched nothing here (the director's pacing moves the schedule). So the
     /// scenario plays on until it has the coverage, by construction rather than by the length of one fight.
     /// </summary>
-    private (string Tape, List<long> Cues, List<string> Drew, long Ticks) RecordBattle(SessionRecording recording, bool walks, bool jitter, int cutsWanted = 0)
+    /// <param name="atOnce">Whether the camera's plans are searched at once, not on the worker (<see cref="CameraTuning.PlannerThread"/> 2), so
+    /// the tape keeps no landings of the worker's: for a replay under another camera, whose plans begin on other ticks than the tape's,
+    /// which a replay reports as a problem where the tape has landings to keep to, and whether it has hangs on this machine's clock.</param>
+    private (string Tape, List<long> Cues, List<string> Drew, long Ticks) RecordBattle(SessionRecording recording, bool walks, bool jitter, int cutsWanted = 0,
+        bool atOnce = false)
     {
         var playing = SessionSettings.From(new Settings { CombatTurns = CombatTurns.StartEarly });
+        if (atOnce)
+            playing = playing with { CameraTuning = CameraTuning.Default.Parse("PlannerThread=2") };
         var host = PlaythroughHost.From(StorySaves.Game(Data.Set, 'C'), PlaythroughOptions.Default with { Settings = playing }, opening: false,
             recording: recording);
         host.Battles = new Fighter(walks, jitter);
@@ -269,7 +275,7 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
                 Assert.True(drew[i] == again[i], $"tick {i} drew\n{again[i]}\nwhere it drew as played\n{drew[i]}");
 
             // The same tape as one from before the budgets were kept (format 1, no battle's ticks): the replay goes by this machine's
-            // clock, parts, and says why at the battle's first tick the clock decided.
+            // clock, and says so at the battle's first tick the clock decided.
             var old = Path.Combine(root, "old");
             Directory.CreateDirectory(old);
             File.Copy(SessionTape.File(recording.Folder, 1, SessionTape.StartSuffix), SessionTape.File(old, 1, SessionTape.StartSuffix));
@@ -293,9 +299,10 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
                     host.Session.CueBattle(Scouts(host));
             });
             output.WriteLine(parted.ToString());
-            Assert.False(parted.Matched);
+            // It says so whether or not the clock happens to cut the work where the tape's did: on a quiet machine the replay can match
+            // throughout, so parting isn't asserted, only that it parts no earlier than the battle if it does.
             Assert.Contains(parted.Problems, p => p.Contains("by this machine's clock") && p.Contains("format 1"));
-            Assert.True(parted.PartedAt > cues[0]);
+            Assert.True(parted.PartedAt is null || parted.PartedAt > cues[0]);
         }
         finally
         {
@@ -312,7 +319,7 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
         {
             // The party attacks and never walks, so nothing of its turns is read against the camera.
             using var recording = SessionRecording.Start(root);
-            var (tape, cues, _, ticks) = RecordBattle(recording, walks: false, jitter: true);
+            var (tape, cues, _, ticks) = RecordBattle(recording, walks: false, jitter: true, atOnce: true);
 
             // The same path under openings higher and farther back: numbers the composer's shot question
             // doesn't ask (BeatShots), so the battle and when each action is drawn are the tape's, and only the camera differs.
@@ -349,7 +356,7 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
             // The party walks each turn, so its stick is read against the camera: the tape keeps the look it read it against
             // (TapeBattle.Look), and a replay on its path reads the stick against that, not the camera it has now.
             using var recording = SessionRecording.Start(root);
-            var (tape, cues, _, ticks) = RecordBattle(recording, walks: true, jitter: true);
+            var (tape, cues, _, ticks) = RecordBattle(recording, walks: true, jitter: true, atOnce: true);
 
             // Openings higher and farther back.
             var result = TapeReplay.Run(Data.Set, tape, samePath: true,
