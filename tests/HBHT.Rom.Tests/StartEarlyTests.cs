@@ -84,25 +84,13 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     /// arena 24, twelve trolls in arena 4, a party skipping every turn), seen as the player sees them: the watch's holds (<see cref="Seen"/>)
     /// and the driven camera's guarantees to the player measured as over the scripted fights (<see cref="Watched"/>), every plan searched
     /// at once. The chain's own contract (<see cref="Guarantees"/>) is the scripted fights' alone. Every guarantee missed is reported
-    /// together; the misses known and left open (<c>known</c>) must still happen, so one mended shows here
-    /// (docs/battle-camera-design.md, sections 13 and 16).
+    /// together (docs/battle-camera-design.md, sections 13 and 16).
     /// </summary>
     [Fact]
     public void TheStartEarlyBattlesAreSeenAsTheyStrike()
     {
         PartyEnemy Bandit() => new(RecordId.Hex(RecordTypes.Entity, 0x021B), 1, 1);
         var boss = new PartyEnemy(RecordId.Hex(RecordTypes.Entity, 0x021C), 1, 1);
-        // Misses left open, each by a part of its message (section 16, slice 27).
-        var known = new Dictionary<string, string>
-        {
-            // The chain's own cut at 1763 for Alaron struck at 1764, which no move reached in time (68 ticks needed, 29 short), lands on
-            // the last tick of Rheda's 60-tick outcome hold (struck at 1704): one frame of the hold on a shot without her.
-            ["bandits and boss: Damage on 1: Rheda in 27: 3768–3947 struck at drawn tick 1704 and was cut away from 59 later"] = "the chain's cut a tick inside an outcome hold",
-            // Arriving at 12503 into an orbit (OrbitLeft, take 2 of 3), the pose drawn leads the take's own running pose by 1.22° as the
-            // float hands over; the yaw drawn rises without a step back from 12380 to 12600 (112.8° to 127.6°), so nothing goes past
-            // and comes back on the screen (rule 9). The measure reads lead over a running take as past.
-            ["aim 0.00: arriving 12503: 1.22°, 0.00 of 15.2"] = "a lead over a running orbit read as an arrival past it",
-        };
         var misses = new List<string>();
         void Check(bool ok, string why) { if (!ok) misses.Add(why); }
         void Battle(string name, Func<ICombatHost, Built> build, Action<Run> player)
@@ -118,10 +106,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         Battle("chaos casters", host => InArena(Set, 17, [Spellweaver(), Spellweaver(), Sorceror(), Sorceror()], host), Skipping);
         Battle("skeleton archers", host => InArena(Set, 24, [Skeleton(), Archer(), Skeleton(), Archer()], host), Attacking);
         Battle("trolls", host => InArena(Set, 4, [.. Enumerable.Range(0, 12).Select(_ => Troll())], host), Skipping);
-        var unknown = misses.Where(x => !known.Keys.Any(k => x.Contains(k, StringComparison.Ordinal))).ToList();
-        var mended = known.Keys.Where(k => !misses.Any(x => x.Contains(k, StringComparison.Ordinal))).ToList();
-        Assert.True(unknown.Count == 0, string.Join("\n", unknown));
-        Assert.True(mended.Count == 0, "known misses no longer happening, to take out of the list: " + string.Join("\n", mended));
+        Assert.True(misses.Count == 0, string.Join("\n", misses));
     }
 
     [Fact]

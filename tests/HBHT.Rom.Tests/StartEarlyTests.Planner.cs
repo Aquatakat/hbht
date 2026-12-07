@@ -45,8 +45,8 @@ public sealed partial class StartEarlyTests
         public float PredictionOff;
         public string BridgeNote = "";
 
-        /// <summary>Each transition driven, by its take and leaving: the most the pose shown stood past the take's own, yaw (°) and aim (units), its arrival and its slide.</summary>
-        public readonly Dictionary<(int, int), (float Yaw, float Aim, int Arrive, float Slide)> Past = [];
+        /// <summary>Each transition driven, by its take and leaving (<see cref="Arrival"/>).</summary>
+        public readonly Dictionary<(int, int), Arrival> Past = [];
 
         /// <summary>Rule 19: the most left of a change at the tick its take is due (a share of it) and where, and of a tail at a strike.</summary>
         public (float Share, int Tick) LeftAtDue;
@@ -79,6 +79,33 @@ public sealed partial class StartEarlyTests
 
     /// <summary>How far off the nearest enemy is counted as within reach in the opening's survey (the measure's, not the camera's).</summary>
     private const float OpeningReach = 30;
+
+    /// <summary>
+    /// Rule 9's arrival for one transition driven: how far the pose shown went past where it's headed and came back, the way the transition
+    /// went (the yaw's turn in degrees, the aim's slide in units along it). Past counts only as far as the picture then comes back: the
+    /// lesser of the most the pose shown led the take's own pose for the tick (<see cref="LeadYaw"/>) and the most the pose shown then
+    /// stepped back from the farthest it had gone that way (<see cref="BackYaw"/>), within the arrival's window. A lead that never comes back
+    /// isn't past; a take that itself turns back after a real overshoot still counts, by the lead.
+    /// </summary>
+    private sealed class Arrival
+    {
+        public float LeadYaw, LeadAim, BackYaw, BackAim;
+        public float? FarYaw, FarAim;
+        public int Arrive;
+        public float Slide;
+
+        public float Yaw => MathF.Min(LeadYaw, BackYaw);
+        public float Aim => MathF.Min(LeadAim, BackAim);
+
+        /// <summary>A tick of the window: the lead over the take's own pose, and the pose shown along the way it went.</summary>
+        public void Add(float leadYaw, float leadAim, float yawAlong, float aimAlong)
+        {
+            (LeadYaw, LeadAim) = (MathF.Max(LeadYaw, leadYaw), MathF.Max(LeadAim, leadAim));
+            FarYaw = FarYaw is { } y ? MathF.Max(y, yawAlong) : yawAlong;
+            FarAim = FarAim is { } a ? MathF.Max(a, aimAlong) : aimAlong;
+            (BackYaw, BackAim) = (MathF.Max(BackYaw, FarYaw.Value - yawAlong), MathF.Max(BackAim, FarAim.Value - aimAlong));
+        }
+    }
 
     private sealed class OpeningMeasure
     {
@@ -374,7 +401,7 @@ public sealed partial class StartEarlyTests
                     }
                 }
                 // Rule 9's arrival: from leaving to a second after arriving, how far the pose shown stands past the take's own pose for the
-                // tick, the way the transition went (the yaw's turn, the aim's slide).
+                // tick, the way the transition went (the yaw's turn, the aim's slide), and how far it then comes back (Arrival).
                 if (driving && director.Driver.Plan is { } ap && director.Driver.Where.Take is var an and >= 0 && an < ap.Transitions.Count
                     && ap.Transitions[an] is { Cut: false } atr && d >= atr.Leave && d <= atr.Arrive + 60 && ap.At(atr.Leave) is { } from0)
                 {
@@ -386,9 +413,12 @@ public sealed partial class StartEarlyTests
                     var yawPast = MathF.Abs(turnWay) > MathF.PI / 180 ? Shot.Wrap(shot.Yaw - now0.Yaw) * MathF.Sign(turnWay) * 180 / MathF.PI : 0;
                     var slide = to0.Aim - from0.Aim;
                     var aimPast = slide.Length() > 0.5f ? Vector3.Dot(shot.Aim - now0.Aim, Vector3.Normalize(slide)) : 0;
+                    var yawAlong = MathF.Abs(turnWay) > MathF.PI / 180 ? Shot.Wrap(shot.Yaw - from0.Yaw) * MathF.Sign(turnWay) * 180 / MathF.PI : 0;
+                    var aimAlong = slide.Length() > 0.5f ? Vector3.Dot(shot.Aim - from0.Aim, Vector3.Normalize(slide)) : 0;
                     var key = (RuntimeHelpers.GetHashCode(ap.Takes[an]), atr.Leave);
-                    var was0 = m.Past.GetValueOrDefault(key);
-                    m.Past[key] = (MathF.Max(was0.Yaw, yawPast), MathF.Max(was0.Aim, aimPast), atr.Arrive, slide.Length());
+                    if (!m.Past.TryGetValue(key, out var arrival))
+                        m.Past[key] = arrival = new Arrival { Arrive = atr.Arrive, Slide = slide.Length() };
+                    arrival.Add(yawPast, aimPast, yawAlong, aimAlong);
                 }
                 // Rule 19's arriving: by the tick a take is due, what's left of the change is no more than FloatShare of it (and the
                 // strike's hair, the aim's least slide, beside it for a change too small to share).
@@ -610,8 +640,7 @@ public sealed partial class StartEarlyTests
             var m = PlannerFight(name);
             output?.WriteLine($"{name}: {m}");
             output?.WriteLine($"{name}: {m.Turns()}; {m.OpeningCost}");
-            output?.WriteLine($"{name}: {m.Watch()}; {m.Arrivals()}");
-            if (file is { Length: > 0 })
+            output?.WriteLine($"{name}: {m.Watch()}; {m.Arrivals()}");            if (file is { Length: > 0 })
                 File.AppendAllLines(file, [$"{name}: {m}", $"{name}: {m.Turns()}; {m.OpeningCost}", $"{name}: {m.Watch()}; {m.Arrivals()}", .. m.Opened.Select(o => "  " + o), .. m.OpeningNotes.Select(n => "  " + n), .. m.Notes.Select(n => "  " + n)]);
         }
     }
