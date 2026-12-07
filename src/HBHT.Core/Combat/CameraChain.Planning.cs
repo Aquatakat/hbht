@@ -453,7 +453,7 @@ public static partial class CameraChain
         private readonly Dictionary<SightKey, CameraSight> _memo = [];
         private long _pairs;
 
-        /// <summary>For measuring (env <c>HBHT_SAVINGS_OFF</c>): the planner's exact savings switched off whatever the tuning says, so a
+        /// <summary>For measuring (env <c>HBHT_SAVINGS_OFF</c>): the planner's exact savings (the memo of sight tests, struck targets tested first) switched off, so a
         /// test's pins can be found again as they were.</summary>
         private static readonly bool SavingsOff = Environment.GetEnvironmentVariable("HBHT_SAVINGS_OFF") is not null;
 
