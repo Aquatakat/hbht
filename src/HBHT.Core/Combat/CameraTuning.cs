@@ -908,15 +908,9 @@ public sealed record CameraTuning
     public int PlannerWait { get; init; } = 12;
 
     /// <summary>
-    /// 1: a plan keeps every sight test it makes (<see cref="CameraArena.Memo"/>), and one asked again is answered from there.
-    /// 0, as before: each asked is made again. The chain found is the same either way.
-    /// </summary>
-    public int PlannerSightMemo { get; init; } = 1;
-
-    /// <summary>
     /// 1: a candidate judged with sight first has every strike's target tested, which alone can refuse it, so one refused spends no sight
-    /// on its attackers and other subjects; the rest are answered from <see cref="PlannerSightMemo"/>'s memo after. 0, as before: each
-    /// instant judged whole in turn. The chain found is the same either way.
+    /// on its attackers and other subjects; the rest are answered from the plan's memo of sight tests (<see cref="CameraArena.Memo"/>)
+    /// after. 0, as before: each instant judged whole in turn. The chain found is the same either way.
     /// </summary>
     public int PlannerRefuseFirst { get; init; } = 1;
 

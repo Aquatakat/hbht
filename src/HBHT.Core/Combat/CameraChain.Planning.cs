@@ -122,7 +122,7 @@ public static partial class CameraChain
         {
             var arena = _field.Arena;
             var had = arena.Memo;
-            if (_t.PlannerSightMemo != 0 && !SavingsOff)
+            if (!SavingsOff)
                 arena.Memo = _memo;
             try
             {
