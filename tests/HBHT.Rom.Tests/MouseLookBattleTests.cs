@@ -38,7 +38,7 @@ public sealed class MouseLookBattleTests(Na10Import fixture)
             battle.CombatCamera.Style = Core.Cameras.CameraStyle.Enhanced;
         var drawing = new BattleDrawing(battle, recorder, null, audio) { Budget = null, TicksAhead = 97, Turns = turns };
         zone.Camera = drawing.Camera;
-        EnhancedCamera Enhanced() => early ? drawing.Director.Camera : battle.CombatCamera.Enhanced!;
+        EnhancedCamera Enhanced() => drawing.Director.Camera;
 
         Combatant? turn = null;
         var (turnTick, worstApart, worstJump, releases, attacks, worstBack) = (0, 0f, 0f, 0, 0, 0f);
@@ -49,7 +49,7 @@ public sealed class MouseLookBattleTests(Na10Import fixture)
         // Walking forward for 90 ticks of each turn, the mouse turning the camera on ticks 30 to 39, then A.
         PlayerInput Read()
         {
-            var drawn = early ? drawing.Camera.LookXZ : battle.CombatCamera.Enhanced?.Camera.LookXZ ?? battle.Camera.LookXZ;
+            var drawn = drawing.Camera.LookXZ;
             worstApart = MathF.Max(worstApart, Degrees(battle.Camera.LookXZ, drawn));
             var stick = turnTick < 90 ? new Vector2(0, 1) : Vector2.Zero;
             var drag = turnTick is >= 30 and < 40 ? new Vector2(2, 0) : Vector2.Zero;
@@ -73,7 +73,7 @@ public sealed class MouseLookBattleTests(Na10Import fixture)
                 if (!drawing.Press(MenuAction.Accept))
                     drawing.Press(MenuAction.Back);
             }
-            var before = early ? drawing.Camera.LookXZ : battle.CombatCamera.Enhanced?.Camera.LookXZ ?? default;
+            var before = drawing.Camera.LookXZ;
             var stepTurn = playing && battle.State == CombatState.Turn && battle.Current is { Controlled: false };
             var step = drawing.Tick(zone, skyDrawn: false, readInput: Read);
             if (stepTurn)
@@ -90,7 +90,7 @@ public sealed class MouseLookBattleTests(Na10Import fixture)
             // Once the mouse stops (tick 40), how far the camera drawn swings back from the furthest it turned the mouse's way.
             if (stepTurn && Enhanced() is { Released: true })
             {
-                var look = early ? drawing.Camera.LookXZ : battle.CombatCamera.Enhanced!.Camera.LookXZ;
+                var look = drawing.Camera.LookXZ;
                 var yaw = MathF.Atan2(look.Y, look.X) * 180 / MathF.PI;
                 if (turnTick == 40)
                     (turnedTo, turnedWay) = (yaw, Math.Sign(Wrap(yaw - Before(before))));

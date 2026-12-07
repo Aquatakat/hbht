@@ -13,12 +13,12 @@ public sealed partial class StartEarlyTests
     [Fact]
     public void TheScriptedFightIsTheSameBattleWhateverTheCamera()
     {
-        // The wolves, dwelling: once as tuned, once with the intro's push off and the turns' shots higher and nearer.
+        // The wolves, dwelling: once as tuned, once with the intro's push off and the turns' openings higher and farther.
         var (pitches, changedPitches) = (new List<float>(), new List<float>());
         var plain = Wolves(Dwelling, run => run.Each = r => pitches.Add(r.Drawing.Director.Camera.Motion?.Current.Pitch ?? 0));
         var changed = Wolves(Dwelling, run =>
         {
-            run.Built.Battle.CombatCamera.Tuning = run.Built.Battle.CombatCamera.Tuning with { IntroPush = 0, PreferredPitch = 20, ShoulderDistance = 10 };
+            run.Built.Battle.CombatCamera.Tuning = run.Built.Battle.CombatCamera.Tuning with { PlannerIntroPush = 0, PlannerOpenPitch = 24, PlannerOpenDistance = 10 };
             run.Each = r => changedPitches.Add(r.Drawing.Director.Camera.Motion?.Current.Pitch ?? 0);
         });
         var (a, b) = (plain.Recorded, changed.Recorded);

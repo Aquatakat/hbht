@@ -43,7 +43,7 @@ public sealed partial class StartEarlyTests
         var committedAt = 0;
         play(player ?? Dwelling, r =>
         {
-            r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning with { Planner = 1, PlannerThread = 2 };
+            r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning with { PlannerThread = 2 };
             var director = r.Drawing.Director;
             r.Watch!.Trace = (f, composer, d, cut) =>
             {

@@ -6,9 +6,8 @@ using static HBHT.Rom.Tests.TestBattles;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The battle camera's slice 7 (docs/battle-camera-design.md, section 11): with <see cref="CameraTuning.Planner"/> 1, trek's camera
-/// follows a party member through their free turn (<see cref="BattleFollow"/>). The walked-turn tests restated for it, beside the old
-/// camera's numbers on the same stretches (Planner 0, the same predicate for the stretch).
+/// The battle camera's slice 7 (docs/battle-camera-design.md, section 11): trek's camera follows a party member through their free
+/// turn (<see cref="BattleFollow"/>). The walked-turn tests restated for it.
 /// </summary>
 public sealed partial class StartEarlyTests
 {
@@ -23,16 +22,16 @@ public sealed partial class StartEarlyTests
     }
 
     /// <summary>For the stick's check: the camera, the character's way less the look's, the stick's angle on the screen, and their heading, degrees.</summary>
-    private static readonly List<(int Planner, float Went, float Screen, float Heading)> StickOff = [];
+    private static readonly List<(float Went, float Screen, float Heading)> StickOff = [];
 
     /// <summary>How far the way gone sits off the way the stick points on the screen: the most, and the 95th percentile, degrees, about the mapping's own offset.</summary>
-    private static (float Most, float P95, int Ticks, int Octants) StickSpread(int planner)
+    private static (float Most, float P95, int Ticks, int Octants) StickSpread()
     {
-        var xs = StickOff.Where(s => s.Planner == planner).ToList();
+        var xs = StickOff.ToList();
         if (xs.Count == 0)
             return (0, 0, 0, 0);
         float Unwrap(float d) => d - 360 * MathF.Round(d / 360);
-        (float Most, float P95) Spread(Func<(int, float Went, float Screen, float), float> f)
+        (float Most, float P95) Spread(Func<(float Went, float Screen, float), float> f)
         {
             var d = xs.Select(f).ToList();
             var mean = MathF.Atan2(d.Sum(v => MathF.Sin(v / 57.2958f)), d.Sum(v => MathF.Cos(v / 57.2958f))) * 57.2958f;
@@ -45,7 +44,7 @@ public sealed partial class StartEarlyTests
         return (best.Most, best.P95, xs.Count, xs.Select(s => (int)MathF.Floor((Unwrap(s.Heading) + 180) / 45)).Distinct().Count());
     }
 
-    private static List<FollowStretch> MeasureFollow(string fight, Func<Action<Run>, Run> play, int planner)
+    private static List<FollowStretch> MeasureFollow(string fight, Func<Action<Run>, Run> play)
     {
         var all = new List<FollowStretch>();
         var deg = 180 / MathF.PI;
@@ -72,7 +71,7 @@ public sealed partial class StartEarlyTests
         }
         play(r =>
         {
-            r.Battle.CombatCamera.Tuning = (r.Battle.CombatCamera.Tuning with { Planner = planner, PlannerThread = 2 }).Parse(Environment.GetEnvironmentVariable("HBHT_PLANNER_TUNING") ?? "");
+            r.Battle.CombatCamera.Tuning = (r.Battle.CombatCamera.Tuning with { PlannerThread = 2 }).Parse(Environment.GetEnvironmentVariable("HBHT_PLANNER_TUNING") ?? "");
             r.Each = run =>
             {
                 tick++;
@@ -110,7 +109,7 @@ public sealed partial class StartEarlyTests
                     : (path[^1].Yaw + Unwrap(shot.Yaw * deg - path[^1].Yaw), path[^1].Heading + Unwrap(heading - path[^1].Heading), path[^1].Way + Unwrap(wayNow - path[^1].Way)));
                 var yawStep = last is { } l ? MathF.Abs(Shot.Wrap(shot.Yaw - l.Yaw)) * deg : 0;
                 // Coming round behind a run at the lens (FollowLensTurn) on this tick or the last, which may be faster than the follow's cap.
-                var coming = planner != 0 ? director.Follow.Trek.Coming : 0;
+                var coming = director.Follow.Trek.Coming;
                 if (c.Ticks > 1)
                     c = coming > 0 || comingWas > 0 ? c with { LensRate = MathF.Max(c.LensRate, yawStep * 60) } : c with { YawRate = MathF.Max(c.YawRate, yawStep * 60) };
                 comingWas = coming;
@@ -118,10 +117,10 @@ public sealed partial class StartEarlyTests
                 var stick = !run.Battle.StickCentred;
                 var anyMoved = bodies.Any(b => bodiesWas.TryGetValue(b.Combatant, out var w) && Vector3.Distance(w, b.Centre) > 0.002f);
                 var moving = Vector3.Distance(me, meWas) > 0.002f;
-                var goalNow = planner != 0 ? director.Follow.Trek.YawGoal : cam.Goal.Yaw * deg;
+                var goalNow = director.Follow.Trek.YawGoal;
                 var goalStep = goalWas is { } gw ? MathF.Abs(Unwrap(goalNow - gw)) : 0;
                 goalWas = goalNow;
-                if (planner != 0 && !stick && !anyMoved && c.Ticks > 1 && goalStep > 0.05f && Environment.GetEnvironmentVariable("HBHT_FOLLOW_PROBE") is not null)
+                if (!stick && !anyMoved && c.Ticks > 1 && goalStep > 0.05f && Environment.GetEnvironmentVariable("HBHT_FOLLOW_PROBE") is not null)
                     TestContext.Current.TestOutputHelper?.WriteLine($"still goal {fight} {tick}: step {goalStep:F2} moving {moving} walking {director.Follow.Walking} travel {director.Follow.Trek.Travel.Length():F3} lean {director.Follow.Leaning.Pack:F2}/{director.Follow.Leaning.Walkers:F2} stopped {(stoppedAt < 0 ? -1 : tick - stoppedAt)} input {run.LastInput?.Stick}");
                 // Still from half a second after the character last moved: their way eases out over FollowWayEase, and the goal with it
                 // (a stick held against a body stops them while it does).
@@ -158,10 +157,10 @@ public sealed partial class StartEarlyTests
                     wayHeld = wayAngleWas is { } wa && MathF.Abs(Unwrap(wentAngle - wa)) < 1 ? wayHeld + 1 : 0;
                     wayAngleWas = wentAngle;
                     if (wayHeld >= 20)
-                        StickOff.Add((planner, Unwrap(wentAngle - lookAngle), screen, MathF.Atan2(body.Heading.X, body.Heading.Y) * deg));
+                        StickOff.Add((Unwrap(wentAngle - lookAngle), screen, MathF.Atan2(body.Heading.X, body.Heading.Y) * deg));
                 }
                 lookWas = fc.LookXZ;
-                if (planner != 0 && Environment.GetEnvironmentVariable("HBHT_FOLLOW_PROBE") is { } probe && probe.Split('-') is [var a, var z]
+                if (Environment.GetEnvironmentVariable("HBHT_FOLLOW_PROBE") is { } probe && probe.Split('-') is [var a, var z]
                     && tick >= int.Parse(a) && tick <= int.Parse(z) && fight == (Environment.GetEnvironmentVariable("HBHT_FOLLOW_PROBE_FIGHT") ?? "wolves circling"))
                 {
                     var tr = director.Follow.Trek;
@@ -229,13 +228,10 @@ public sealed partial class StartEarlyTests
     {
         var output = TestContext.Current.TestOutputHelper;
         var t = CameraTuning.Default;
-        var (follow, old) = (new List<FollowStretch>(), new List<FollowStretch>());
+        var follow = new List<FollowStretch>();
         foreach (var (name, play) in FollowFights)
-        {
-            follow.AddRange(MeasureFollow(name, play, 1));
-            old.AddRange(MeasureFollow(name, play, 0));
-        }
-        foreach (var (label, list) in new[] { ("follow", follow), ("old", old) })
+            follow.AddRange(MeasureFollow(name, play));
+        foreach (var (label, list) in new[] { ("follow", follow) })
         {
             foreach (var s in list)
                 output?.WriteLine($"{label}: {s}");
@@ -244,13 +240,10 @@ public sealed partial class StartEarlyTests
                 + $"unframed {list.Sum(s => s.Unframed)}; off the middle most {list.Max(s => s.OffMiddle):F2}; below ground {list.Sum(s => s.BelowGround)}; "
                 + $"aim ahead {list.Sum(s => s.Lead) / Math.Max(1, list.Sum(s => s.LeadTicks)):F2} over {list.Sum(s => s.LeadTicks)}");
         }
-        foreach (var p in new[] { 1, 0 })
-        {
-            var (most, p95, n, oct) = StickSpread(p);
-            output?.WriteLine($"stick, planner {p}: the way gone off the stick's screen direction at most {most:F1}°, 95% within {p95:F1}°, over {n} held ticks at headings in {oct} of 8 octants");
-        }
-        // 95% within 3°; the most no worse than the old camera's (a body sliding along another goes off the stick's way under either).
-        Assert.True(StickSpread(1).P95 <= 3 && StickSpread(1).Most <= StickSpread(0).Most + 1, $"the stick's screen direction against the way gone: {StickSpread(1)} against {StickSpread(0)}");
+        var (most, p95, n, oct) = StickSpread();
+        output?.WriteLine($"stick: the way gone off the stick's screen direction at most {most:F1}°, 95% within {p95:F1}°, over {n} held ticks at headings in {oct} of 8 octants");
+        // 95% within 3° (a body sliding along another goes off the stick's way).
+        Assert.True(p95 <= 3, $"the stick's screen direction against the way gone: {StickSpread()}");
         Assert.True(follow.Count >= 10, $"{follow.Count} stretches");
         Assert.All(follow, s => Assert.True(s.Cuts == 0, $"{s}"));
         // No fast turns while the player walks the character (rule 2): within the walk's cap, but for the view coming round behind a run at

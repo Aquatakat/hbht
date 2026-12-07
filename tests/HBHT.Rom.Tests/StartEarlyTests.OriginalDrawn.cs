@@ -76,7 +76,6 @@ public sealed partial class StartEarlyTests
     private static void NewCamera(Run run)
     {
         run.Battle.CombatCamera.Style = CameraStyle.Enhanced;
-        run.Battle.CombatCamera.Tuning = run.Battle.CombatCamera.Tuning with { Planner = 1 };
     }
 
     /// <summary>A fight played under Camera: Original stepped live and under Camera: Enhanced drawn from the recording, drawn alike.</summary>

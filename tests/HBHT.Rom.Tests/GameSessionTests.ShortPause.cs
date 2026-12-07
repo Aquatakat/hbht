@@ -22,7 +22,7 @@ public sealed partial class GameSessionTests
 
     private static SessionSettings Playing(string how) => how switch
     {
-        "drawn" => SessionSettings.Original with { Camera = CameraStyle.Enhanced, CameraTuning = CameraTuning.Default with { Planner = 1 } },
+        "drawn" => SessionSettings.Original with { Camera = CameraStyle.Enhanced },
         "early" => SessionSettings.Original with { CombatTurns = CombatTurns.StartEarly },
         _ => SessionSettings.Original,
     };

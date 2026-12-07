@@ -1220,10 +1220,10 @@ public sealed record CameraTuning
     public int ChainBinKeep { get; init; } = 1;
 
     /// <summary>
-    /// The battle camera's slice 5 (docs/battle-camera-design.md, section 10): 1, the chain drives the picture while the player watches
-    /// (<see cref="CameraDriver"/>); 0, the present camera does. The player's turn, aiming and the hand are the present camera's either way.
+    /// The new camera always has the battle under Camera: Enhanced (slice 9): 1. <c>Planner=…</c> is still read by <see cref="Parse"/>
+    /// and ignored, as the command lines and tapes from before give it.
     /// </summary>
-    public int Planner { get; init; }
+    public int Planner => 1;
 
     // The follow camera (docs/battle-camera-design.md, section 11; BattleFollow), under Planner 1: trek's camera in a party member's turn
     // before an action is chosen. Its boom keeps the opening shot's length and pitch (FollowLength and FollowPitch only where there's none);
@@ -1792,6 +1792,8 @@ public sealed record CameraTuning
                 throw new FormatException($"'{part}' isn't Name=value.");
             var name = part[..eq].Trim();
             var value = part[(eq + 1)..].Trim();
+            if (string.Equals(name, nameof(Planner), StringComparison.OrdinalIgnoreCase))
+                continue;
             var property = typeof(CameraTuning).GetProperties().FirstOrDefault(p => p.CanWrite && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))
                 ?? throw new FormatException($"The camera has no setting '{name}'.");
             object parsed = property.PropertyType == typeof(int) ? int.Parse(value, CultureInfo.InvariantCulture)

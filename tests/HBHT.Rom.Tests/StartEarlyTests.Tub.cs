@@ -22,7 +22,7 @@ public sealed partial class StartEarlyTests
         {
             var built = InArena(Set, Battlefield.Number(Ids.Chunk(16, chunk)), [new PartyEnemy(RecordId.Hex(RecordTypes.Entity, 0x0279), 1, 1)]);
             var battle = built.Battle;
-            var t = new CameraTuning() with { Planner = 1 };
+            var t = new CameraTuning();
             var field = CameraScene.FieldOf(battle)!.Value;
             var arena = new CameraArena(battle.Lens, field, t);
             var hero = battle.Combatants.First(c => !c.Hostile);
