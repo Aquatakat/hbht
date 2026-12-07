@@ -419,44 +419,8 @@ public sealed class CameraLog
             w.WriteEndObject();
         }
         w.WriteEndArray();
-        if (drawing.Enhanced is { } enhanced)
-        {
-            w.WriteStartObject("enhanced");
-            w.WriteString("kind", enhanced.Kind);
-            w.WriteString("status", enhanced.Status);
-            var goal = enhanced.Goal;
-            w.WriteStartObject("goal");
-            Vec(w, "aim", goal.Aim);
-            w.WriteNumber("yaw", Round(goal.Yaw));
-            w.WriteNumber("pitch", Round(goal.Pitch));
-            w.WriteNumber("distance", Round(goal.Distance));
-            w.WriteEndObject();
-            if (enhanced.Target is { } target)
-                w.WriteNumber("target", target.Slot);
-            w.WriteBoolean("panning", enhanced.Panning);
-            w.WriteBoolean("released", enhanced.Released);
-            w.WriteBoolean("walking", enhanced.Walking);
-            w.WriteBoolean("staging", enhanced.Staging);
-            w.WriteBoolean("holding", enhanced.Holding);
-            w.WriteNumber("cuts", enhanced.Cuts);
-            var intent = enhanced.Intent;
-            w.WriteStartArray("subjects");
-            foreach (var s in intent.Subjects)
-            {
-                w.WriteStartArray();
-                w.WriteNumberValue(Round(s.At.X));
-                w.WriteNumberValue(Round(s.At.Y));
-                w.WriteNumberValue(Round(s.At.Z));
-                w.WriteNumberValue(Round(s.Radius));
-                w.WriteNumberValue(Round(s.Weight));
-                w.WriteEndArray();
-            }
-            w.WriteEndArray();
-            w.WriteEndObject();
-        }
         if (drawing.FromRecording)
         {
-            w.WriteString("director", drawing.Director.Status);
             WriteDirector(w, drawing);
             if (drawing.Director.Tuning.Planner != 0)
             {
@@ -468,9 +432,8 @@ public sealed class CameraLog
     }
 
     /// <summary>
-    /// Start Early's director, field by field: each body where it's drawn (the run-ahead battle's are <c>combatants[].pos</c>), the beats
-    /// held, the walkers and whether each matters, the action led with, whether the player has control or watches, the framing's word and
-    /// why it last moved, and the watch's drift.
+    /// The drawing, field by field: the drawn tick, whether the player has control or watches, the action led with, and each body where
+    /// it's drawn (the run-ahead battle's are <c>combatants[].pos</c>).
     /// </summary>
     private static void WriteDirector(Utf8JsonWriter w, BattleDrawing drawing)
     {
@@ -485,12 +448,6 @@ public sealed class CameraLog
             if (lead.Current is { } who)
                 w.WriteNumber("leadSlot", who.Slot);
         }
-        w.WriteString("framed", director.Framed);
-        if (director.Camera.Intent.Moved is { } moved)
-        {
-            w.WriteString("moved", moved.Why);
-            w.WriteNumber("movedAgo", moved.Ago);
-        }
         w.WriteStartArray("bodies");
         foreach (var b in drawing.Frame.Bodies)
         {
@@ -501,72 +458,6 @@ public sealed class CameraLog
             w.WriteEndObject();
         }
         w.WriteEndArray();
-        w.WriteStartArray("beats");
-        foreach (var (f, n) in director.Beats)
-        {
-            w.WriteStartObject();
-            w.WriteNumber("action", f.Beat.Action.Index);
-            if (f.Beat.Source is { } source)
-                w.WriteNumber("actor", source.Slot);
-            w.WriteNumber("target", f.Beat.Subject.Slot);
-            w.WriteString("kind", f.Beat.Kind.ToString());
-            // Ticks till it strikes, or, 0 or less, since.
-            w.WriteNumber("in", n);
-            w.WriteEndObject();
-        }
-        w.WriteEndArray();
-        w.WriteStartArray("walkers");
-        for (var i = 0; i < director.Walkers.Count; i++)
-        {
-            w.WriteStartObject();
-            Vec(w, "at", director.Walkers[i].At);
-            w.WriteBoolean("matters", i < director.WalkersMatter.Count && director.WalkersMatter[i]);
-            w.WriteEndObject();
-        }
-        w.WriteEndArray();
-        var camera = director.Camera;
-        w.WriteStartObject("watch");
-        w.WriteBoolean("on", camera.Watching);
-        w.WriteNumber("driftRate", Round(camera.DriftRate * 180 / MathF.PI));
-        w.WriteNumber("driftAngle", Round(camera.DriftAngle * 180 / MathF.PI));
-        // The move the watch makes (orbit, push or pan), its way round and its rate; null outside the watch.
-        if (camera.MoveShown is { } move)
-        {
-            w.WriteStartObject("move");
-            w.WriteString("kind", move.Kind.ToString().ToLowerInvariant());
-            w.WriteNumber("sign", move.Sign);
-            w.WriteNumber("rate", Round(move.Rate));
-            w.WriteBoolean("chosen", director.Stop?.Move is not null);
-            w.WriteEndObject();
-        }
-        w.WriteNumber("plannedYaw", Round(camera.Planned.Yaw));
-        // The stop featured (what kind, which bodies, its mark), the next and the ticks till the camera sets off for it, and the travel.
-        if (director.Stop is { } stop)
-        {
-            w.WriteStartObject("stop");
-            w.WriteString("kind", stop.Kind);
-            w.WriteStartArray("bodies");
-            foreach (var name in stop.Names.Distinct())
-                w.WriteStringValue(name);
-            w.WriteEndArray();
-            Vec(w, "mark", stop.Mark);
-            w.WriteEndObject();
-        }
-        if (director.Next is { } next)
-        {
-            w.WriteStartObject("next");
-            w.WriteString("kind", next.Stop.Kind);
-            w.WriteStartArray("bodies");
-            foreach (var name in next.Stop.Names.Distinct())
-                w.WriteStringValue(name);
-            w.WriteEndArray();
-            Vec(w, "mark", next.Stop.Mark);
-            w.WriteNumber("in", next.In);
-            w.WriteEndObject();
-        }
-        w.WriteBoolean("travelling", director.Travelling);
-        w.WriteNumber("rise", Round(director.Rise));
-        w.WriteEndObject();
         w.WriteEndObject();
     }
 
