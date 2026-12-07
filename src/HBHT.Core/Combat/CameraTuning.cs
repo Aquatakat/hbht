@@ -590,12 +590,6 @@ public sealed record CameraTuning
     /// </summary>
     public float TakeDistance { get; init; } = 30;
 
-    /// <summary>
-    /// 1: at a strike, <see cref="TakeDistance"/> measures the eye from the strike's own bodies against the nearest that holds them
-    /// aimed at them. 0 brings back the measure before Nov 29's rule 11, from the pose's own aim, for measuring against.
-    /// </summary>
-    public int TakeDistanceFromStruck { get; init; } = 1;
-
     /// <summary>The most a take turns in all, degrees: a longer one turns slower, down to <see cref="TakeRateLeast"/> degrees a second.</summary>
     public float TakeSweepMost { get; init; } = 45;
 

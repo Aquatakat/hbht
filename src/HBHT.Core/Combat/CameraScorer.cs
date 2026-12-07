@@ -569,12 +569,7 @@ public static class CameraScorer
             }
         }
         float nearest, from;
-        if (own.Count > 0 && t.TakeDistanceFromStruck == 0)
-        {
-            nearest = MathF.Max(t.StopLeast, ShotFraming.DistanceToHold(own, pose.Aim, pose.Yaw, pose.Pitch, arena.Lens));
-            from = pose.Distance;
-        }
-        else if (own.Count > 1)
+        if (own.Count > 1)
         {
             var sum = Vector3.Zero;
             for (var i = 0; i < own.Count; i++)
