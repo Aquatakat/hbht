@@ -254,7 +254,7 @@ public static partial class CameraChain
         private bool JudgeWithSight(Candidate c, Group g)
         {
             var tests = _field.Arena.SightTests;
-            var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true, c.OwnToFill, refuseFirst: _t.PlannerRefuseFirst != 0 && !SavingsOff);
+            var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true, c.OwnToFill, refuseFirst: !SavingsOff);
             var changed = true;
             if (!j.Allowed)
                 c.Dead = true;

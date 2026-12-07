@@ -908,13 +908,6 @@ public sealed record CameraTuning
     public int PlannerWait { get; init; } = 12;
 
     /// <summary>
-    /// 1: a candidate judged with sight first has every strike's target tested, which alone can refuse it, so one refused spends no sight
-    /// on its attackers and other subjects; the rest are answered from the plan's memo of sight tests (<see cref="CameraArena.Memo"/>)
-    /// after. 0, as before: each instant judged whole in turn. The chain found is the same either way.
-    /// </summary>
-    public int PlannerRefuseFirst { get; init; } = 1;
-
-    /// <summary>
     /// The view the player's turn left (rule 10): a plan's first take whose aim stays within <see cref="PlannerLeftoverWithin"/> units of
     /// the pose the sequence began from and which begins within <see cref="PlannerLeftoverYaw"/> degrees of its yaw is still that view,
     /// which a replan or extension doesn't keep: it plans everything the timeline holds from the mover (section 10). A first plan covers
