@@ -422,11 +422,8 @@ public sealed class CameraLog
         if (drawing.FromRecording)
         {
             WriteDirector(w, drawing);
-            if (drawing.Director.Tuning.Planner != 0)
-            {
-                WriteDriver(w, drawing.Director.Driver);
-                WriteFollow(w, drawing.Director.Follow);
-            }
+            WriteDriver(w, drawing.Director.Driver);
+            WriteFollow(w, drawing.Director.Follow);
         }
         w.WriteEndObject();
     }

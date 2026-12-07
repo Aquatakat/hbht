@@ -11,6 +11,9 @@ namespace HBHT.Rom.Tests;
 /// </summary>
 public sealed partial class StartEarlyTests
 {
+    /// <summary>The farthest a turn's opening stands from the character (the old camera's ShoulderDistance cap, which these checks kept).</summary>
+    private const float ShoulderMost = 14;
+
     [Fact]
     public void InALullWithReservesToComeAPlayersTurnOpensOnTheirOwnShotAndTheDrawBackWidensNoCutOrOpening()
     {
@@ -60,7 +63,7 @@ public sealed partial class StartEarlyTests
                 if (cam.Opened is { } o)
                 {
                     openingsSeen++;
-                    if (o.First && o.Fresh.Distance > t.ShoulderDistance + 0.01f)
+                    if (o.First && o.Fresh.Distance > ShoulderMost + 0.01f)
                         farOpenings.Add($"{name} {tick}: opened at {o.Fresh.Distance:F1}");
                     var who = run.Drawing.Composer.Live?.Current ?? run.Battle.Current;
                     // A lull as drawn: no enemy on the field that can act, the battle not over (so reserves are still to come).
@@ -70,10 +73,6 @@ public sealed partial class StartEarlyTests
                     if (o.First && lull && who is not null && !(name == "rats felled" && joined))
                         due.Add((tick + 30, who, tick));
                 }
-                // The draw-back never widens a cut while watching (a beat's shot, a result's, the director's own), a turn's opening cut to, or
-                // a result stop. (A cut in the player's turn back to its own shot, from an aim, keeps the walkers' draw-back that shot has.)
-                if (director.Framed is "back, walkers" or "back, easing in" &&(cut && (cam.Watched || cam.Opened is not null) || cam.Stopped))
-                    widened.Add($"{name} {tick}: framed {director.Framed}, kind {cam.Kind}, distance {cam.Goal.Distance:F1}{(cut ? ", cut" : "")}");
                 foreach (var d in due.Where(d => d.At == tick).ToList())
                 {
                     due.Remove(d);
@@ -85,7 +84,7 @@ public sealed partial class StartEarlyTests
                     var from = Vector3.Distance(shot.Eye, body.Centre);
                     var line = $"{name} {d.Opened}: {d.Who.Sheet.Name} at x {x:F2}, {from:F1} from the eye, \"{cam.Kind}\"";
                     lullOpenings.Add(line);
-                    if (MathF.Abs(x) > 0.6f || from > t.ShoulderDistance || cam.Kind.StartsWith("held", StringComparison.Ordinal))
+                    if (MathF.Abs(x) > 0.6f || from > ShoulderMost || cam.Kind.StartsWith("held", StringComparison.Ordinal))
                         badLull.Add(line);
                 }
             });

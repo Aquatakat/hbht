@@ -12,7 +12,7 @@ public sealed record CameraAimPose(Combatant Target, Shot Pose, CameraJudgement 
 public sealed record CameraAimChoice(IReadOnlyDictionary<Combatant, CameraAimPose> Poses, int Side, int Candidates, int SightTests);
 
 /// <summary>
-/// Targeting as a menu (docs/battle-camera-design.md, section 12), under <see cref="CameraTuning.Planner"/>: as the menu opens, one pose
+/// Targeting as a menu (docs/battle-camera-design.md, section 12): as the menu opens, one pose
 /// for each body the cursor could go to, chosen by the one scorer (<see cref="CameraScorer.Judge"/>). It must see the attacker and the
 /// target (the one sight test, the arena and other bodies hiding). Its own terms: the view's round from straight behind the attacker at
 /// the target, best at <see cref="CameraTuning.PlannerAimRoundBest"/> inside the band (<see cref="Round"/>), and for the body the cursor
@@ -174,7 +174,7 @@ public static class CameraAim
 }
 
 /// <summary>
-/// The aim's camera (section 12), under <see cref="CameraTuning.Planner"/>: it has the picture while a party member aims a blow. The
+/// The aim's camera (section 12): it has the picture while a party member aims a blow. The
 /// poses are chosen as the menu opens (<see cref="CameraAim.Choose"/>) and fixed till it closes; the cursor moving pans to its body's
 /// pose, quick off the mark and landing softly, in about the same short time however far (<see cref="PanTicks"/>, never past
 /// <see cref="CameraTuning.PlannerAimPanMost"/>), never cut.

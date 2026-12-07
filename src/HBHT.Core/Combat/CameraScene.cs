@@ -6,7 +6,7 @@ using HBHT.Core.Physics;
 namespace HBHT.Core.Combat;
 
 /// <summary>
-/// What a battle's camera reads of a tick (<see cref="EnhancedCamera"/>): where each body is and what it can do, whose turn it is, its
+/// What a battle's camera reads of a tick (<see cref="BattleCamera"/>): where each body is and what it can do, whose turn it is, its
 /// state, whom it acts on, its walk, its missile and its aim. Camera: Enhanced reads it from the live battle as it steps
 /// (<see cref="Read"/>); Start Early's director from the drawing, each body where it's drawn and the rest from the tick of the action it
 /// films (<see cref="BattleDirector"/>). So the same camera films either, and under Original reads just what it read of the battle.
@@ -236,6 +236,10 @@ public sealed record SceneFacts
     /// </summary>
     public int IntroLeft { get; init; }
 
+    /// <summary>Whether <paramref name="c"/> attacks with a ranged weapon: one with a range or a missile, used at range.</summary>
+    public static bool IsRanged(Combatant c) =>
+        Battle.WeaponOf(c) is { } w && (w.Range > 0 || w.Missile is not null) && c.Action is CombatAction.Ranged or CombatAction.MeleeOrRanged;
+
     /// <summary>Reads them from the live battle.</summary>
     public static SceneFacts Of(Battle battle)
     {
@@ -289,7 +293,7 @@ public sealed record SceneFacts
             Fleeing = current?.Fleeing ?? false,
             Over = Decided(battle),
             ReservesToCome = battle.ReservesToCome,
-            Ranged = current is not null && EnhancedCamera.IsRanged(current),
+            Ranged = current is not null && IsRanged(current),
             Flask = current?.Action == CombatAction.Flask,
             SpellTargets = spellTargets,
             Flight = battle.Flight is { } f ? (f.Position, f.From, f.Length) : null,

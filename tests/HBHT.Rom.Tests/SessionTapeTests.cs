@@ -314,10 +314,10 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
             using var recording = SessionRecording.Start(root);
             var (tape, cues, _, ticks) = RecordBattle(recording, walks: false, jitter: true);
 
-            // The same path under a director that turns and stands otherwise in the watch: numbers the composer's shot question
+            // The same path under openings higher and farther back: numbers the composer's shot question
             // doesn't ask (BeatShots), so the battle and when each action is drawn are the tape's, and only the camera differs.
             var result = TapeReplay.Run(Data.Set, tape, samePath: true,
-                retune: s => s with { CameraTuning = (s.CameraTuning ?? CameraTuning.Default).Parse("WatchTurn=11,WatchEase=5,StopLeast=10,TravelRise=2") },
+                retune: s => s with { CameraTuning = (s.CameraTuning ?? CameraTuning.Default).Parse("PlannerOpenPitch=24,PlannerOpenDistance=10") },
                 visit: (host, tick) =>
                 {
                     if (cues.Contains(tick.Tick))
@@ -351,11 +351,11 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
             using var recording = SessionRecording.Start(root);
             var (tape, cues, _, ticks) = RecordBattle(recording, walks: true, jitter: true);
 
-            // A director that turns and stands otherwise in the watch, and a shoulder shot nearer and higher in the player's turns.
+            // Openings higher and farther back.
             var result = TapeReplay.Run(Data.Set, tape, samePath: true,
                 retune: s => s with
                 {
-                    CameraTuning = (s.CameraTuning ?? CameraTuning.Default).Parse("WatchTurn=11,WatchEase=5,StopLeast=10,TravelRise=2,ShoulderDistance=11,PreferredPitch=18"),
+                    CameraTuning = (s.CameraTuning ?? CameraTuning.Default).Parse("PlannerOpenPitch=24,PlannerOpenDistance=10"),
                 },
                 visit: (host, tick) =>
                 {

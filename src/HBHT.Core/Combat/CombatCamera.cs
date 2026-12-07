@@ -64,71 +64,39 @@ public sealed class CombatCamera
 
     /// <summary>
     /// The camera it moves, the original's. Under Camera: Original it's what the zone engine and the runtime draw from; under Enhanced
-    /// it goes on underneath the enhanced camera's (<see cref="Shown"/>).
+    /// the battle is drawn from its recording and this goes on underneath, the battle's own.
     /// </summary>
     public FollowCamera Camera { get; }
 
-    /// <summary>The Camera setting: the original's camera, or the enhanced one over it in a battle played turn by turn.</summary>
+    /// <summary>The Camera setting: the original's camera, or the new one (<see cref="BattleDirector"/>) over a battle drawn from its recording.</summary>
     public CameraStyle Style { get; set; }
 
-    /// <summary>The enhanced camera's numbers.</summary>
+    /// <summary>The new camera's numbers.</summary>
     public CameraTuning Tuning { get; set; } = CameraTuning.Default;
 
-    private EnhancedCamera? _enhanced;
-    private bool _enhancedOn;
+    /// <summary>
+    /// The camera shown, which the stick and the aim are read against: the one drawn while it's handed to the battle (a battle drawn from
+    /// its recording, in a turn the player plays, <see cref="Handed"/>), else the original's.
+    /// </summary>
+    public FollowCamera Shown => _handed?.Camera ?? Camera;
 
-    /// <summary>The enhanced camera, while it's what's shown: under Camera: Enhanced in a battle whose turns are the original's.</summary>
-    public EnhancedCamera? Enhanced => _enhancedOn ? _enhanced : null;
+    private BattleCamera? _handed;
 
     /// <summary>
-    /// The camera shown, which the stick and the aim are read against: the one drawn while it's handed to the battle (Start Early's
-    /// director's in a turn the player plays, <see cref="Handed"/>), the enhanced camera's while it's on, else the original's.
+    /// The camera drawn, handed to the battle: the director's, in a turn the player plays drawn on the present, so the stick, the free
+    /// cursor and a placed area are read against what the player sees. Null otherwise: the battle running ahead never has it, so the AI's
+    /// turns play by the original's camera as Original's do.
     /// </summary>
-    public FollowCamera Shown => _handed?.Camera ?? (_enhancedOn ? _enhanced!.Camera : Camera);
-
-    private EnhancedCamera? _handed;
-
-    /// <summary>
-    /// The camera drawn, handed to the battle (Start Early): its director's, in a turn the player plays drawn on the present, so the stick,
-    /// the free cursor and a placed area are read against what the player sees. Null otherwise: the battle running ahead never has it, so
-    /// the AI's turns play by the original's camera as Original's do.
-    /// </summary>
-    public EnhancedCamera? Handed => _handed;
+    public BattleCamera? Handed => _handed;
 
     /// <summary>Hands the battle the camera drawn, or takes it back (null) (<see cref="Handed"/>).</summary>
-    internal void Hand(EnhancedCamera? drawn) => _handed = drawn;
+    internal void Hand(BattleCamera? drawn) => _handed = drawn;
 
-    /// <summary>
-    /// One tick: the original's camera (<c>ProcessCombatCamera</c>), then under Camera: Enhanced, with the turns the original's, the
-    /// enhanced camera over it. Start Early's camera is its own (for now the newest action's), so the enhanced camera waits for it.
-    /// </summary>
-    public void Step(Battle battle)
-    {
-        StepOriginal(battle);
-        // Drawn from the recording, the camera is the director's (BattleDrawing), the original's under it only the battle's own.
-        var on = Style == CameraStyle.Enhanced && !battle.FromRecording;
-        if (on)
-        {
-            _enhanced ??= new EnhancedCamera();
-            _enhanced.Tuning = Tuning;
-            if (!_enhancedOn)
-                _enhanced.Begin();
-            _enhanced.Step(battle, Camera, _glide is { } g ? (g.From, g.To) : null);
-        }
-        _enhancedOn = on;
-    }
+    /// <summary>One tick of the original's camera (<c>ProcessCombatCamera</c>).</summary>
+    public void Step(Battle battle) => StepOriginal(battle);
 
-    /// <summary>
-    /// The player turns the camera in their turn (R or the camera's stick): the enhanced camera lets go until the turn ends, and the
-    /// original's carries on from the shot shown. Nothing under Original.
-    /// </summary>
-    internal void TakeHand()
-    {
-        if (_handed is { } drawn)
-            drawn.TakeHand(Camera);
-        else if (_enhancedOn)
-            _enhanced!.TakeHand(Camera);
-    }
+    /// <summary>The player turns the camera in their turn (R or the camera's stick): the camera drawn lets go until the turn ends. Nothing under Original.</summary>
+    internal void TakeHand() => _handed?.TakeHand(Camera);
 
     private void StepOriginal(Battle battle)
     {
@@ -228,12 +196,8 @@ public sealed class CombatCamera
     /// <param name="height">How high above the bodies' middle it aims: the attacker's eyes less 0.2 and its radius.</param>
     public void StartGlide(Body from, Body to, float height) => _glide = new GlideState(from, to, height);
 
-    /// <summary>The glide stops (<c>CombatCamera.Reset</c>, <c>0x8008D210</c>, as a turn ends), and the enhanced camera takes the camera back.</summary>
-    public void Reset()
-    {
-        _glide = null;
-        _enhanced?.TurnEnded();
-    }
+    /// <summary>The glide stops (<c>CombatCamera.Reset</c>, <c>0x8008D210</c>, as a turn ends).</summary>
+    public void Reset() => _glide = null;
 
     /// <summary>
     /// A tick of the glide (<c>CombatCamera.CastGlide</c>, <c>0x8008D3C8</c>): on its first, its goals, by the two bodies (one a unit

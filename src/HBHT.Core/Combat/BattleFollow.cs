@@ -4,7 +4,7 @@ using HBHT.Core.Cameras;
 namespace HBHT.Core.Combat;
 
 /// <summary>
-/// The battle's follow camera (docs/battle-camera-design.md, section 11), under <see cref="CameraTuning.Planner"/> 1: trek's camera
+/// The battle's follow camera (docs/battle-camera-design.md, section 11): trek's camera
 /// (<see cref="EnhancedTrekCamera"/>), whole, in a party member's turn once they first move, until they aim, take the camera in hand or
 /// commit. It writes the drawn camera's <see cref="FollowCamera"/>, which the stick is read against, and keeps the present camera's
 /// mover (<see cref="CappedMotion"/>) on the pose shown with its speeds, so whatever takes the picture next goes on from there.

@@ -7,7 +7,7 @@ using HBHT.Core.Combat;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The battle camera's slice 5 (docs/battle-camera-design.md, sections 10 and 13): with <see cref="CameraTuning.Planner"/> 1, the chain
+/// The battle camera's slice 5 (docs/battle-camera-design.md, sections 10 and 13): the chain
 /// drives the picture while the player watches. What the player sees, which any camera must pass, held over the scripted fights.
 /// </summary>
 public sealed partial class StartEarlyTests

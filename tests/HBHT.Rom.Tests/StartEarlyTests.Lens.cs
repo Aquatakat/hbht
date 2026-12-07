@@ -100,9 +100,9 @@ public sealed partial class StartEarlyTests
         return m with { Watched = watched, OffField = off, Beyond = beyond, Strikes = strikes, TargetsUnseen = targets, AttackersUnseen = attackers };
     }
 
-    /// <summary>What drew a watched tick: the driver (on a bridge, riding the aim's pan, its line), or the old shot making.</summary>
+    /// <summary>What drew a watched tick: the driver (on a bridge, riding the aim's pan, its line), or the turn's hold.</summary>
     private static string Drawer(BattleDirector director) =>
-        director.OldShotMaking ? "the old shot making" : director.Driver is { Active: true } d
+        director.Driver is { Active: true } d
             ? $"driver{(d.Bridging ? ", bridging" : "")}{(d.Riding ? ", riding" : "")}: {d.Line}" : "neither";
 
     /// <summary>

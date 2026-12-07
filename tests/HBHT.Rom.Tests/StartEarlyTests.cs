@@ -1030,7 +1030,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
                 if (back)
                     QuickCuts.Add($"cut back at drawn tick {d}, {d - _lastCut} after the last ({director.Camera.Kind}; {director.Camera.Intent.Moved?.Why}; leading {director.Lead}, live {composer.Live}; the cut before: {_cutWhy})");
                 _lastCut = d;
-                _cutWhy = $"{director.Camera.Kind}, {director.Framed}, beat cuts {director.BeatCuts}, state {f.State}";
+                _cutWhy = $"{director.Camera.Kind}, state {f.State}";
                 _beforeCut = _shown;
                 _cutLead = director.Lead;
             }
@@ -1059,7 +1059,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
             // A body walking in the drawing is kept on the screen, so the player sees where it goes.
             foreach (var b in f.Bodies)
             {
-                var heldNow = director.Walkers.Any(w => w.At == b.Centre);
+                var heldNow = false;
                 _heldFor[b.Combatant] = heldNow ? _heldFor.GetValueOrDefault(b.Combatant) + 1 : 0;
                 if (_lastDrawn.TryGetValue(b.Combatant, out var was) && System.Numerics.Vector3.Distance(was, b.Centre) > 0.02f && b.Alpha > 0
                     && b.Combatant != director.Lead?.Current && b.Combatant != composer.Live?.Current)
@@ -1071,11 +1071,11 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
                     }
                     if (!ShotFraming.Holds(shot, new ShotSubject(b.Centre, b.Combatant.Body.ScaledRadius) with { Radius = 0 }, lens))
                     {
-                        var key = $"{(director.Walkers.Any(w => w.At == b.Centre) ? "held" : "not held")}, {System.Text.RegularExpressions.Regex.Replace(director.Camera.Kind, "[0-9]+", "n")}, {director.Framed}, {(composer.Live is null ? "" : "live")}";
+                        var key = $"{System.Text.RegularExpressions.Regex.Replace(director.Camera.Kind, "[0-9]+", "n")}, {(composer.Live is null ? "" : "live")}";
                         MoverOffBy[key] = MoverOffBy.GetValueOrDefault(key) + 1;
                     }
                     if (!ShotFraming.Holds(shot, new ShotSubject(b.Centre, b.Combatant.Body.ScaledRadius) with { Radius = 0 }, lens))
-                        MoverOff.Add($"{b.Combatant} walked off the screen at drawn tick {d}, {(director.Walkers.Any(w => w.At == b.Centre) ? "held" : "not held")} ({director.Camera.Kind}; {director.Camera.Intent.Moved?.Why}; leading {director.Lead}, live {composer.Live})");
+                        MoverOff.Add($"{b.Combatant} walked off the screen at drawn tick {d} ({director.Camera.Kind}; {director.Camera.Intent.Moved?.Why}; leading {director.Lead}, live {composer.Live})");
                 }
                 _lastDrawn[b.Combatant] = b.Centre;
             }
@@ -1191,11 +1191,11 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         TestContext.Current.TestOutputHelper?.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"Director: {w.Struck} beats struck, {w.OffShot.Count} off the shot, {w.HiddenAtStrike.Count} hidden; {w.Overlapped} drawn ticks " +
             $"with beats of different actions at once, {w.OverlapOffShot.Count} not all on the screen; most acceleration of its cap: aim " +
-            $"{w.AimMost:F2}, turn {w.TurnMost:F2}, zoom {w.ZoomMost:F2}; cuts {director.Camera.Cuts}, {director.BeatCuts} to keep a beat; " +
-            $"drawn back {director.Widened}, regrouped {director.Regrouped}; the shot question asked {director.Framing.Asked} times, " +
+            $"{w.AimMost:F2}, turn {w.TurnMost:F2}, zoom {w.ZoomMost:F2}; cuts {director.Camera.Cuts}; " +
+            $"the shot question asked {director.Framing.Asked} times, " +
             $"looked into {director.Framing.Looked}; the battle read the camera drawn on {w.Handed} ticks; {w.QuickCuts.Count} cuts within " +
             $"{Watch.QuickCut} ticks of the last; results cut away from in their hold {w.OutcomeCut.Count}, off the screen {w.OutcomeLost.Count}; " +
-            $"bodies walked on {w.Moving} ticks, off the screen on {w.MoverOff.Count}, {w.WalkerLost} of them held a second already; walk ends held {director.EndsHeld}, holds {director.Holds} over {director.Held} ticks"));
+            $"bodies walked on {w.Moving} ticks, off the screen on {w.MoverOff.Count}, {w.WalkerLost} of them held a second already"));
         foreach (var (k, n) in w.MoverOffBy.OrderByDescending(x => x.Value).Take(12))
             TestContext.Current.TestOutputHelper?.WriteLine($"  walkers off the screen {n}: {k}");
         foreach (var line in w.QuickCuts.Take(15).Concat(w.OutcomeCut.Take(15)).Concat(w.OutcomeLost.Take(10)).Concat(w.MoverOff.Take(15)))

@@ -35,7 +35,7 @@ internal static partial class PlanReport
         // Over the segment.
         private readonly SideStats _tapePresent = new(), _tapeChain = new();
 
-        /// <summary>The chain's drivers seen (one a battle), whose first plans' lateness the summary gives under CameraTuning.Planner 1.</summary>
+        /// <summary>The chain's drivers seen (one a battle), whose first plans' lateness the summary gives.</summary>
         private readonly HashSet<CameraDriver> _drivers = [];
         private readonly List<int> _takesPerSeq = [], _momentsPerTake = [];
         private readonly Dictionary<TakeMove, int> _moves = [];

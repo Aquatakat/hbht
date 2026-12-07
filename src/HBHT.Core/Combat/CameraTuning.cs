@@ -87,47 +87,11 @@ public sealed record CameraTuning
     public float TurnSmoothing { get; init; } = 0.12f;
 
     /// <summary>
-    /// How slowly the shot over the shoulder comes in to stand nearer, seconds: the time over which what's left of the way in falls by e. It
-    /// draws back at once to hold what it must, so the view doesn't pump in and out as the bodies shift about.
-    /// </summary>
-    public float ZoomInTime { get; init; } = 1;
-
-    /// <summary>
-    /// Over the shoulder, the speed across the ground, units a second, above which the character counts as walking and the shot doesn't
-    /// close in on them (<see cref="ZoomInTime"/>): it closes once they stand (the user's note 706, Nov 22).
-    /// </summary>
-    public float WalkHoldsZoom { get; init; } = 0.3f;
-
-    /// <summary>
-    /// Over the shoulder, how much farther, times, the framing may ask to stand before the shot draws back, while everything it holds is
-    /// still on the screen where it stands: so a walk setting off or stopping doesn't pump the distance (the user's note 706, Nov 22).
-    /// </summary>
-    public float ShoulderSlack { get; init; } = 1.2f;
-
-    /// <summary>
-    /// The nearest the eye stands to the body a spell's aim or a volley's hit is about, units: about 28% of the screen's height (the user's
-    /// note 4123, Nov 22, on Brenna framed 5.2 from the eye for an Endurance cast: "could be zoomed out a tad").
-    /// </summary>
-    public float AboutLeast { get; init; } = 7.5f;
-
-    /// <summary>
     /// Entering a blow's aim, the least turn the view makes toward the shot over the attacker's shoulder at the body under the cursor,
     /// degrees, and the highest it frames them from: entering always shows a quick move, the only sign the choosing began (the user's
     /// 992, Nov 28), and the nearest one that holds them both.
     /// </summary>
     public float AimEntryTurn { get; init; } = 10;
-
-    /// <inheritdoc cref="AimEntryTurn"/>
-    public float AimEntryPitchMost { get; init; } = 40;
-
-    /// <summary>
-    /// Entering a blow's aim, how much higher than the view the nearest shot may stand, degrees (a target seen over the attacker's
-    /// shoulder), and by how many degrees of move the way round toward the shoulder shot is preferred to the other.
-    /// </summary>
-    public float AimEntryRise { get; init; } = 12;
-
-    /// <inheritdoc cref="AimEntryRise"/>
-    public float AimEntryPrefer { get; init; } = 5;
 
     /// <summary>
     /// Where the view is already within <see cref="AimEntryTurn"/> of the shoulder, entering leans in instead: the aim this far toward the
@@ -135,9 +99,6 @@ public sealed record CameraTuning
     /// <see cref="BlowLeanTicks"/> ticks. A quarter of the way and 8% nearer, the lean of Nov 22 (note 8717), was too little to see.
     /// </summary>
     public float AimLeanAim { get; init; } = 0.5f;
-
-    /// <inheritdoc cref="AimLeanAim"/>
-    public float AimLeanClose { get; init; } = 0.12f;
 
     /// <inheritdoc cref="AimLeanAim"/>
     public int BlowLeanTicks { get; init; } = 20;
@@ -152,13 +113,6 @@ public sealed record CameraTuning
 
     /// <summary>Further than this from the body it follows, the point is put on it, not drawn: a body put somewhere.</summary>
     public float FollowReach { get; init; } = 6;
-
-    /// <summary>
-    /// The furthest the shot over the shoulder turns by itself from straight behind a character who walks, degrees, the way they head:
-    /// its orbit and a new framing bring the camera round to their side at most, never in front of them. Walking toward it themselves,
-    /// it's left where it is, as a third person's camera is.
-    /// </summary>
-    public float MostAcross { get; init; } = 90;
 
     /// <summary>
     /// A move into an aim, about one, or back from one is a pan, not a cut: <see cref="PanTicks"/> ticks, and
@@ -192,18 +146,6 @@ public sealed record CameraTuning
     /// <see cref="PlannedPitches"/>.
     /// </summary>
     public float[] WalkYaws { get; init; } = [40, -40, 60, -60, 80, -80, 100, -100];
-
-    /// <summary>
-    /// How far either side along an AI's walk its rail's points are averaged over, units, rounding its corners: the way its shot rides
-    /// (<see cref="EnhancedCamera"/>).
-    /// </summary>
-    public float WalkRound { get; init; } = 1.5f;
-
-    /// <summary>
-    /// How smoothly an AI's walk's shot goes along its rail after the walker, seconds: how far along they are is tracked, place and speed,
-    /// as a critically damped pair this long, which doesn't trail a steady walker, so their stride's unevenness doesn't shake it.
-    /// </summary>
-    public float WalkSmoothing { get; init; } = 0.3f;
 
     /// <summary>The aim's cap times this while the player aims, so the reticle stays near the middle of the screen as it moves.</summary>
     public float AimingAcceleration { get; init; } = 6;
@@ -293,54 +235,21 @@ public sealed record CameraTuning
 
     // ---- Events: the original's shots, kept clear
 
-    /// <summary>Ticks between looks at whether the shot's subjects are hidden, and at a better framing.</summary>
-    public int DecideEvery { get; init; } = 15;
-
-    /// <summary>Turns from the original's shot tried when it hides a subject, degrees.</summary>
-    public float[] EventYaws { get; init; } = [25, -25, 50, -50, 80, -80, 120, -120, 180];
-
-    /// <summary>Raises of its pitch tried with each, degrees.</summary>
-    public float[] EventPitches { get; init; } = [0, 15, 30];
-
-    /// <summary>Times its distance tried with each.</summary>
-    public float[] EventScales { get; init; } = [1, 1.3f];
-
-    /// <summary>Looks in a row the original's shot must be clear before the camera goes back to it.</summary>
-    public int ClearChecks { get; init; } = 3;
-
     // ---- An AI's turn: one shot, planned
-
-    /// <summary>The step between the yaws tried for an AI's turn, all the way round, degrees.</summary>
-    public float PlannedYawStep { get; init; } = 15;
 
     /// <summary>Pitches tried for an AI's turn, degrees.</summary>
     public float[] PlannedPitches { get; init; } = [12, 20, 30, 40];
-
-    /// <summary>The pitch liked best for an AI's turn, degrees.</summary>
-    public float PlannedPitch { get; init; } = 20;
-
-    /// <summary>
-    /// Taken off for each radian an AI's turn's shot is turned from the next player's turn's likely shot (over that character's shoulder at
-    /// its nearest enemy), beside <see cref="TurnCost"/> for the turn from the shot now: the way that disrupts both least.
-    /// </summary>
-    public float NextTurnCost { get; init; } = 0.4f;
 
     // ---- The player's targets
 
     /// <summary>Half the cone, about the way the character points (or walks), an enemy must be in to be a target.</summary>
     public float ConeAngle { get; init; } = 20;
 
-    /// <summary>Half the cone the target held stays in, wider, so the stick's wobble doesn't drop it.</summary>
-    public float ConeHold { get; init; } = 45;
-
     /// <summary>
     /// The farthest across the ground an enemy may be to be a target. Farther, no shot over the shoulder holds both within
     /// <see cref="MaxDistance"/>, and the camera follows behind the character as the original's does.
     /// </summary>
     public float TargetRange { get; init; } = 30;
-
-    /// <summary>The farthest the target held may be and stay it, further, so walking at the edge of the range doesn't flick it.</summary>
-    public float TargetRangeHold { get; init; } = 38;
 
     /// <summary>
     /// Ticks the target held stays it once it has left its cone or its range, unless the player turns back to it: a stick held across
@@ -349,67 +258,10 @@ public sealed record CameraTuning
     public int LoseHold { get; init; } = 45;
 
     /// <summary>
-    /// How many ticks a target let go is still shot over the shoulder at, with none in its place: so heading past one toward another goes
-    /// straight from one to the other, not through the trailing shot between them.
-    /// </summary>
-    public int TrailAfter { get; init; } = 30;
-
-    /// <summary>
-    /// The target held stays it while it's within this across the ground and the character doesn't head away from it by more than
-    /// <see cref="HoldNearAngle"/>: running round a pack for a backstab keeps the camera on it.
-    /// </summary>
-    public float HoldNear { get; init; } = 10;
-
-    /// <summary>
     /// How far from the way to the target held near the character may head and keep it, degrees: round it, not away from it. Walking past
     /// it or away, it's let go as one out of its cone is (<see cref="LoseHold"/>), and the shot stops orbiting it.
     /// </summary>
     public float HoldNearAngle { get; init; } = 110;
-
-    /// <summary>Enemies within this of the target, across the ground, are framed with it: a pack is shown whole, centred.</summary>
-    public float ClusterRadius { get; init; } = 8;
-
-    /// <summary>
-    /// The pack is framed only while the target is within this of the character; further, the shot looks at its middle but holds only the
-    /// target, small beyond the character, rather than drawing back to hold them all.
-    /// </summary>
-    public float PackRange { get; init; } = 14;
-
-    /// <summary>The weight of the target's pack, each, beside the character's and the target's 1.</summary>
-    public float ClusterWeight { get; init; } = 0.5f;
-
-    /// <summary>
-    /// Over how much of <see cref="ClusterRadius"/> (from the target) and <see cref="PackRange"/> (from the character) a body fades into the
-    /// pack and out of it, units: so it comes into the framing and the aim's lead bit by bit, not all at once.
-    /// </summary>
-    public float PackFade { get; init; } = 3;
-
-    /// <summary>
-    /// Taken off a shot, up to this, for framing two who deal with each other, a party member and their enemy, the other way round from
-    /// how the battle's vantage sees them (<see cref="ScreenSide"/>, <see cref="Vantage"/>).
-    /// </summary>
-    public float SideCost { get; init; } = 1.5f;
-
-    /// <summary>
-    /// How far right of their enemy a party member is framed on the right before it costs nothing, as a share of the lens's half-width
-    /// (on the left, as far left): over the shoulder, off to their side.
-    /// </summary>
-    public float SideAcross { get; init; } = 0.3f;
-
-    /// <summary>
-    /// How much how near the cone's middle an enemy is counts, <c>1 − (angle/ConeAngle)²</c> times this, beside how near it is
-    /// (<see cref="NearScale"/>): within the cone, the nearer is likelier.
-    /// </summary>
-    public float AngleWeight { get; init; } = 0.5f;
-
-    /// <summary>How fast a target's worth falls with its distance: nearer is likelier.</summary>
-    public float NearScale { get; init; } = 6;
-
-    /// <summary>
-    /// How much likelier another enemy must be than the target held to take its place. Within <see cref="StrikeRange"/>, how much nearer,
-    /// units.
-    /// </summary>
-    public float TargetMargin { get; init; } = 0.5f;
 
     /// <summary>
     /// Ticks in a row another enemy must be that much likelier to take the target's place, or, with none held, the likeliest to be taken:
@@ -433,44 +285,7 @@ public sealed record CameraTuning
 
     // ---- The vantage: the side every shot is taken from
 
-    /// <summary>
-    /// How far the battle's vantage stands off the line between the party's middle and the enemies', times the line's length, and the
-    /// least it stands off it (<see cref="Vantage"/>).
-    /// </summary>
-    public float VantageReach { get; init; } = 0.6f;
-
-    /// <inheritdoc cref="VantageReach"/>
-    public float VantageNearest { get; init; } = 10;
-
-    /// <summary>
-    /// The vantage is placed again once the line between the party and the enemies has turned this far, degrees, from the one it was
-    /// placed for, as well as when a reserve comes onto the field, or the line's middle or length has moved by more than half the reach
-    /// it was placed with.
-    /// </summary>
-    public float VantageTurn { get; init; } = 60;
-
     // ---- An arrow, a throw or a spell at someone further off: loosed, then the hit
-
-    /// <summary>An action at someone further than this from the one who acts is shown as two shots: the loosing, then the hit.</summary>
-    public float ReleaseDistance { get; init; } = 6;
-
-    /// <summary>The share of its way an arrow, a throw or a flask has flown when the camera cuts to its target.</summary>
-    public float HitAt { get; init; } = 0.5f;
-
-    /// <summary>Ticks after a spell's visual starts at its caster's strike that the camera cuts to its target.</summary>
-    public int ReleaseBeat { get; init; } = 10;
-
-    /// <summary>
-    /// The fewest ticks the loosing is shown before the cut to the hit, unless the blow lands first: a spell's visual may start early in its
-    /// caster's cast, and cut to so soon the loosing was gone before it was seen.
-    /// </summary>
-    public int LoosingTicks { get; init; } = 45;
-
-    /// <summary>
-    /// How far the hit's shot is turned from looking along the way the missile came, degrees, toward the vantage's side: the target seen
-    /// three-quarters on, the missile coming in from the side the loosing was shot from.
-    /// </summary>
-    public float HitTurn { get; init; } = 35;
 
     // ---- Framing the character and the target: over the shoulder
 
@@ -492,12 +307,6 @@ public sealed record CameraTuning
     /// </summary>
     public float SwingTime { get; init; } = 2;
 
-    /// <summary>
-    /// How many ticks in a row the framing held over the shoulder may hide the character or the target before it's found again: a body
-    /// passing between them for a moment doesn't swing the view. One out of the frame is found again at once.
-    /// </summary>
-    public int HiddenPatience { get; init; } = 45;
-
     /// <summary>The fastest a swing onto a new framing turns, degrees a second (<see cref="SwingTime"/>).</summary>
     public float FramingTurn { get; init; } = 60;
 
@@ -510,23 +319,8 @@ public sealed record CameraTuning
     /// </summary>
     public float[] ShoulderYaws { get; init; } = [0, 15, -15, 30, -30, 45, -45];
 
-    /// <summary>
-    /// Under Start Early's director, the lowest the shot over the shoulder stands in a turn the player plays, degrees: walking, it fell to
-    /// 6°, the arena's wall and sky filling the frame (the user's note 2857, Nov 23). The low angle they liked is the watch's.
-    /// </summary>
-    public float ShoulderLeast { get; init; } = 10;
-
     /// <summary>Under Start Early's director, the fastest the shot over the shoulder turns while the character walks, degrees a second.</summary>
     public float WalkTurnMost { get; init; } = 38;
-
-    /// <summary>
-    /// Under Start Early's director, how far out from the middle of the frame the pack or target a resting shot over the shoulder is named
-    /// for may sit, a share of the half-width: past it the shot turns toward it, or is on the character alone.
-    /// </summary>
-    public float ShoulderPackWithin { get; init; } = 0.7f;
-
-    /// <summary>The most the resting shot over the shoulder turns about its aim to bring its pack within <see cref="ShoulderPackWithin"/>, degrees.</summary>
-    public float ShoulderPackTurn { get; init; } = 45;
 
     /// <summary>The fastest the director's own shots change pitch in a turn the player plays, outside cuts, degrees a second.</summary>
     public float ControlPitchRate { get; init; } = 20;
@@ -554,12 +348,6 @@ public sealed record CameraTuning
     public float MaxDistance { get; init; } = 35;
 
     /// <summary>
-    /// The farthest a shot over the shoulder goes from its aim, which is near the character: the character stays large, the target
-    /// small beyond them if it's far off.
-    /// </summary>
-    public float ShoulderDistance { get; init; } = 14;
-
-    /// <summary>
     /// A shot over the shoulder aims this share of the way from the character to whom they head for, but no further than
     /// <see cref="AimLeadMost"/>: the character in the lower part of the screen, what's ahead above them.
     /// </summary>
@@ -569,43 +357,10 @@ public sealed record CameraTuning
     public float AimLeadMost { get; init; } = 3;
 
     /// <summary>
-    /// With no enemy ahead, how far ahead of the character the aim leads, as how long from now: where the point that follows them will be
-    /// then, seconds, no further than <see cref="AimLeadMost"/>. So it's on them standing, a little ahead walking and more running.
-    /// </summary>
-    public float LeadTime { get; init; } = 0.6f;
-
-    /// <summary>
-    /// How far, degrees, the way a slowing character goes may turn from the lead the aim rests at before it follows the new way: slowing
-    /// the same way, the lead rests where it got to, so the view doesn't ease back as they stop.
-    /// </summary>
-    public float LeadRestAngle { get; init; } = 45;
-
-    /// <summary>The least lead, units, a turn about or across takes the aim's lead from where it rests: below it, a stop's last drift.</summary>
-    public float LeadRestTurned { get; init; } = 0.3f;
-
-    /// <summary>
-    /// How slowly the aim's lead from the character changes in their turn, seconds: it follows where it's wanted (toward the pack over the
-    /// shoulder, the way they go with no enemy ahead) as a critically damped spring this long, so it neither jumps nor swings.
-    /// </summary>
-    public float LeadSmoothing { get; init; } = 0.25f;
-
-    /// <summary>Taken off for each radian a framing turns the view from where it is.</summary>
-    public float TurnCost { get; init; } = 0.4f;
-
-    /// <summary>
     /// Taken off for each radian of pitch from the one liked best. A radian of it costs less than a subject hidden
     /// (<see cref="OcclusionPenalty"/>), so a shot goes high only where no lower one sees the target.
     /// </summary>
     public float PitchCost { get; init; } = 1.2f;
-
-    /// <summary>Taken off for each unit of distance.</summary>
-    public float DistanceCost { get; init; } = 0.01f;
-
-    /// <summary>Taken off for each radian the eye is turned from straight behind the character, looking at the target.</summary>
-    public float ShoulderCost { get; init; } = 0.8f;
-
-    /// <summary>How much better another framing must score to replace the one held.</summary>
-    public float SwitchMargin { get; init; } = 0.3f;
 
     // ---- Aiming
 
@@ -624,18 +379,6 @@ public sealed record CameraTuning
     /// </summary>
     public float AreaFloor { get; init; } = 0.64f;
 
-    /// <summary>
-    /// The weight of a spell's reach, a point of its ring beyond its targets, as the spell is aimed at targets (state 10): some of the ring is
-    /// shown where it can be, beside all of the targets and the caster.
-    /// </summary>
-    public float ReachWeight { get; init; } = 0.5f;
-
-    /// <summary>
-    /// The most the reach may draw an aimed spell's shot back, times the distance holding the caster and the targets alone: a wider
-    /// spell's ring, far beyond its targets, isn't shown, so they aren't small and at the screen's edge.
-    /// </summary>
-    public float ReachStretch { get; init; } = 1.4f;
-
     /// <summary>The caps on the camera's motion.</summary>
     // ---- Start Early's director (BattleDirector, BeatShots)
 
@@ -648,21 +391,6 @@ public sealed record CameraTuning
     /// <summary>The ticks a beat to come is held before it strikes beyond its crossing (<see cref="PlanSlack"/>).</summary>
     public int PlanMargin { get; init; } = 20;
 
-    /// <summary>The most ticks ahead a beat to come is held: four seconds.</summary>
-    public int PlanMost { get; init; } = 240;
-
-    /// <summary>
-    /// The most ticks ahead a result already scheduled is gathered into a stop's subject (<see cref="BattleDirector.WatchStop.Later"/>):
-    /// ten seconds. Which results belong to a stop looks this far; which beats are near enough to act on stays within <see cref="PlanMost"/>.
-    /// </summary>
-    public int StopLifeMost { get; init; } = 600;
-
-    /// <summary>
-    /// The ticks before a beat strikes from which, if the shot shown still doesn't hold it, the director cuts to one that does, so no result
-    /// is ever off the screen. The planned move usually lands first.
-    /// </summary>
-    public int BeatCutAhead { get; init; } = 10;
-
     /// <summary>The farthest the eye stands from the beats one shot holds (<see cref="BeatShots"/>): wide shots are welcome.</summary>
     public float BeatDistance { get; init; } = 40;
 
@@ -672,23 +400,14 @@ public sealed record CameraTuning
     /// <summary>The step, degrees, of the yaws all the way round that a shot holding several beats is tried at.</summary>
     public float BeatYawStep { get; init; } = 30;
 
-    /// <summary>The pitch a shot holding several beats is liked best at.</summary>
-    public float BeatPitch { get; init; } = 30;
-
     /// <summary>What an action's combatant counts for beside the result it deals, in a shot holding beats: shown where it fits.</summary>
     public float SourceWeight { get; init; } = 0.5f;
 
     /// <summary>The radius a turn's combatant is held by when the composer asks whether its turn can open on a beat.</summary>
     public float TurnRadius { get; init; } = 0.6f;
 
-    /// <summary>The ticks after a body walking in the drawing stops that it's still held on the screen, so where its walk ended is seen.</summary>
-    public int WalkerAfter { get; init; } = 30;
-
     /// <summary>What a body walking in the drawing, outside the action led with, counts for in a shot: shown where it fits.</summary>
     public float WalkerWeight { get; init; } = 0.5f;
-
-    /// <summary>How far across the ground a body drawn moves in a drawn tick to count as walking: more than the crowd's nudges.</summary>
-    public float WalkerStep { get; init; } = 0.02f;
 
     /// <summary>
     /// How many times its zoom's caps the director's shot draws back by, to hold what else is happening (a result, a walker): the view widens
@@ -696,102 +415,14 @@ public sealed record CameraTuning
     /// </summary>
     public float DrawBackPace { get; init; } = 3;
 
-    /// <summary>How far a body walks from where it set off before it's held on the screen: a step about isn't a walk.</summary>
-    public float WalkerLeast { get; init; } = 0.5f;
-
-    /// <summary>The farthest a walker's walk's end is from it for the end to be held besides it from the start.</summary>
-    public float WalkerEndReach { get; init; } = 40;
-
-    /// <summary>How far ahead, seconds, a walker is held besides where it is, its end too far: the camera trails a goal that moves.</summary>
-    public float WalkerLead { get; init; } = 0.75f;
-
-    /// <summary>How long, seconds, a walker's speed is evened over, its stride being uneven.</summary>
-    public float WalkerSmoothing { get; init; } = 0.15f;
-
     /// <summary>The least weight a subject has for a shot to have to hold it to serve (<see cref="ShotFinder.Serves"/>).</summary>
     public float ServeWeight { get; init; } = 0.5f;
-
-    /// <summary>
-    /// How many times as far from its main subjects as a shot of them from its own way round would stand a shot shown may be and still
-    /// serve (<see cref="ShotFinder.Serves"/>): everything on the screen but small doesn't.
-    /// </summary>
-    public float ServeStretch { get; init; } = 1.5f;
-
-    /// <summary>
-    /// How many ticks in a row the character stands still in their turn before the shot is held as it is, while it still holds them and
-    /// their target: standing still means a still camera. Long enough to pass over the stride's pauses.
-    /// </summary>
-    public int StandTicks { get; init; } = 8;
-
-    /// <summary>
-    /// How far a walker's walk must go, units across the ground, to be worth drawing back for, unless holding it is cheap
-    /// (<see cref="WalkerCheap"/>).
-    /// </summary>
-    public float WalkerWorth { get; init; } = 3;
-
-    /// <summary>A walker held where that draws the goal back by no more than this many times its distance, whether it matters or not.</summary>
-    public float WalkerCheap { get; init; } = 1.4f;
-
-    /// <summary>
-    /// How near a party member a hostile walker's walk ends, or a party member's ends near an enemy, for it to matter, and so be worth a
-    /// draw-back of up to <see cref="WalkerMost"/>.
-    /// </summary>
-    public float WalkerMatters { get; init; } = 8;
-
-    /// <summary>The most a draw-back for walkers alone widens the goal by, times its distance.</summary>
-    public float WalkerMost { get; init; } = 2.5f;
-
-    /// <summary>The fewest ticks a draw-back for walkers is kept once taken, before it eases back in at <see cref="ZoomInTime"/>'s pace.</summary>
-    public int WalkerKeep { get; init; } = 150;
-
-    /// <summary>
-    /// The most degrees a goal turns from one tick to the next and still be the shot a draw-back for walkers was laid over; past it (or
-    /// its distance or aim moved by more than a quarter of its distance) it's another shot, and the draw-back is let go.
-    /// </summary>
-    public float BackSameTurn { get; init; } = 20;
 
     /// <summary>
     /// The watch's drift (docs/systems/cameras.md, "The watch"): while the player only watches, the shot orbits its aim at this many
     /// degrees a second, so the camera is never at rest unless the player has the stick (the user's "slowly rotate around that", Nov 22).
     /// </summary>
     public float WatchTurn { get; init; } = 5;
-
-    /// <summary>How quickly the drift's rate may change, degrees a second squared: its start, its stop and its turning round are eases.</summary>
-    public float WatchEase { get; init; } = 12;
-
-    /// <summary>How far ahead the drift looks, seconds, for the eye going where it would lose what it holds.</summary>
-    public float WatchAhead { get; init; } = 0.5f;
-
-    /// <summary>Every how many ticks it looks ahead: the sight lines cost too much to look every tick.</summary>
-    public int WatchLook { get; init; } = 10;
-
-    /// <summary>
-    /// The farthest the drift turns a shot from the one planned, degrees: there it eases to rest, so a shot held long isn't carried round
-    /// to an angle nobody chose.
-    /// </summary>
-    public float WatchMost { get; init; } = 90;
-
-    /// <summary>
-    /// Where the drift is blocked, how fast the shot pushes in instead, a share of its distance a second (at 0.05 it moved the eye
-    /// under 0.3 units a second from a stop, which is at rest by the watch's own measure), and the most it
-    /// pushes in: so the camera still moves while the player watches.
-    /// </summary>
-    public float WatchPush { get; init; } = 0.08f;
-
-    /// <inheritdoc cref="WatchPush"/>
-    public float WatchPushMost { get; init; } = 0.12f;
-
-    /// <summary>
-    /// The battle's intro, its first turn the player's: how much farther out than the turn's shot it starts, a share of the distance,
-    /// pushing in along the turn's own line to arrive at it at rest as the turn opens (<see cref="EnhancedCamera"/>).
-    /// </summary>
-    public float IntroPush { get; init; } = 0.1f;
-
-    /// <summary>
-    /// Where the drift is blocked both ways round and its push in would lose what the shot holds, the most it draws out instead, at
-    /// <see cref="WatchPush"/>'s pace, a share of its distance: a widening holds what it held, so it can go on longer than a push in.
-    /// </summary>
-    public float WatchPushOut { get; init; } = 0.4f;
 
     /// <summary>
     /// The watch's push in (<see cref="WatchMoveKind.Push"/>): a share of the distance a second, at 7.5 enough to move the eye past the
@@ -805,47 +436,8 @@ public sealed record CameraTuning
     /// <summary>The slight turn a push in carries, degrees a second, so it isn't a zoom alone.</summary>
     public float WatchPushTurn { get; init; } = 3;
 
-    /// <summary>
-    /// Drawn ticks before a turn of the player's opens (<see cref="BattleComposer.TurnOpensIn"/>) within which the watch sets off on no
-    /// new shot of its own: the turn's cut would cut it short (the user's note 738).
-    /// </summary>
-    public int WatchQuiet { get; init; } = 0;
-
-    /// <summary>
-    /// The most drawn ticks the watch keeps quiet while the run-ahead is still looking for what comes next (<see cref="BattleComposer.Looking"/>),
-    /// and after, while the turn of the player's it found waits to open: a long search doesn't freeze the watch's way.
-    /// </summary>
-    public int LookingMost { get; init; } = 60;
-
-    /// <summary>
-    /// The turn into a shot, degrees, past which its move carries the turn on; within it (and the view turning no faster than a drift),
-    /// the move goes the other way from the last orbit.
-    /// </summary>
-    public float WatchArrival { get; init; } = 15;
-
-    /// <summary>The farthest round, degrees, a walkers' stop is gone to: farther, the walk is filmed by the director's own shot.</summary>
-    public float WalkersTurnMost { get; init; } = 60;
-
-    /// <summary>
-    /// A beat about to strike that the move under way will hold within this share of the lens's margins as it strikes isn't cut to while
-    /// watching: the camera arrives in the hold instead.
-    /// </summary>
-    public float WatchCutMargin { get; init; } = 0.8f;
-
-    /// <summary>
-    /// While the player watches, how far the aim may have to go to one of the director's own shots before it's cut to rather than flown to,
-    /// units (<see cref="CutDistance"/> otherwise): a reserve walking on 40 away was cut to.
-    /// </summary>
-    public float WatchCutDistance { get; init; } = 60;
-
     /// <summary>A pan's turn with walkers, degrees a second: the aim following the walk is most of the motion.</summary>
     public float WatchPanTurn { get; init; } = 2;
-
-    /// <summary>
-    /// A result's source within this of its subject, units, is a blow in a melee, which the watch orbits; farther, or none, the result
-    /// lands on one body from afar, which it pushes in on.
-    /// </summary>
-    public float WatchMelee { get; init; } = 3.5f;
 
     /// <summary>
     /// An orbit's rate scales with the shot's distance over this, within <see cref="WatchOrbitScaleLeast"/> and
@@ -867,25 +459,6 @@ public sealed record CameraTuning
     /// stop's shot is flown to ahead of that (<see cref="Flight"/>).
     /// </summary>
     public int WatchArrive { get; init; } = 30;
-
-    /// <summary>How many ticks after a result strikes the camera may still arrive at its stop, where there wasn't time to arrive before.</summary>
-    public int WatchLate { get; init; } = 20;
-
-    /// <summary>
-    /// While the player only watches, the ticks beyond the view's reach of B's changed shot within which a result's stop already known to
-    /// come has the goal the camera has kept rather than B's shot set off toward (<c>BattleDirector.HoldOff</c>); 0 adopts B's shot as it
-    /// changes, as before.
-    /// </summary>
-    public int HoldOffDwell { get; init; } = 60;
-
-    /// <summary>
-    /// The least change of B's shot, degrees round and units of aim, that is held off for a stop to come (<see cref="HoldOffDwell"/>): a
-    /// smaller one is adopted as before, the move to it no greater than the stop's own from there. The churn's measure of a goal
-    /// abandoned uses the same 10° and 2 units.
-    /// </summary>
-    public float HoldOffTurn { get; init; } = 10;
-
-    public float HoldOffAim { get; init; } = 2;
 
     /// <summary>The most the composer delays a result for the camera's travel to it (<see cref="BeatShots.Travel"/>): two and a half seconds.</summary>
     public int TravelMost { get; init; } = 150;
@@ -1219,11 +792,6 @@ public sealed record CameraTuning
     /// <summary>How many of the cheapest <see cref="ChainKeepBest"/>'s thinning keeps in each bin.</summary>
     public int ChainBinKeep { get; init; } = 1;
 
-    /// <summary>
-    /// The new camera always has the battle under Camera: Enhanced (slice 9): 1. <c>Planner=…</c> is still read by <see cref="Parse"/>
-    /// and ignored, as the command lines and tapes from before give it.
-    /// </summary>
-    public int Planner => 1;
 
     // The follow camera (docs/battle-camera-design.md, section 11; BattleFollow), under Planner 1: trek's camera in a party member's turn
     // before an action is chosen. Its boom keeps the opening shot's length and pitch (FollowLength and FollowPitch only where there's none);
@@ -1617,69 +1185,11 @@ public sealed record CameraTuning
     /// </summary>
     public float TravelAcceleration { get; init; } = 20;
 
-    /// <summary>The most a travel between stops stands the camera back by, times the stop's distance: the user's "short gentle zoom out".</summary>
-    public float TravelRise { get; init; } = 1.3f;
-
-    /// <summary>The farthest the travel's rise stands the camera back, units.</summary>
-    public float TravelFar { get; init; } = 13;
-
-    /// <summary>How much the travel's rise grows for each unit the aim has left to go, till <see cref="TravelRise"/>.</summary>
-    public float TravelRisePer { get; init; } = 0.03f;
-
-    /// <summary>How quickly the rise comes in, times its whole a second, so it's an ease in the goal, not a step.</summary>
-    public float TravelRiseRate { get; init; } = 0.6f;
-
-    /// <summary>
-    /// The pitches a watch stop's shot is tried at, degrees below level (<see cref="BeatShots.FindStop"/>): low first, about where the
-    /// control turns' shots sit, so beginning and ending a watch isn't a climb and a descent (the user's notes 1716, 2588 and 4643, Nov 23).
-    /// </summary>
-    public float[] StopPitches { get; init; } = [10, 14, 18, 22, 28, 35, 45, 60, 80];
-
-    /// <summary>
-    /// The pitches an AI's turn and walk are planned at while the player watches, in place of <see cref="PlannedPitches"/>: the shot
-    /// between the watch's stops sits as low as they do, so a stop taking over isn't a dip.
-    /// </summary>
-    public float[] WatchPlannedPitches { get; init; } = [10, 14, 18, 24, 30, 40];
-
-    /// <summary>The highest a stop's shot is tried first, degrees: higher only where nothing this low holds the stop within <see cref="StopFar"/>.</summary>
-    public float StopHigh { get; init; } = 28;
-
-    /// <summary>The pitch a stop's shot is liked best at, degrees.</summary>
-    public float StopPitch { get; init; } = 14;
-
-    /// <summary>The yaw step a stop's shot is tried at, degrees: finer than <see cref="BeatYawStep"/>, so side-on is found near enough.</summary>
-    public float StopYawStep { get; init; } = 15;
-
     /// <summary>
     /// How far out from the middle of the frame a stop's shot holds a result's subject, a share of the half-height (and so of the
     /// half-width): side-on, the source at the frame's edge left the subject outside the middle 0.6 of its width.
     /// </summary>
     public float StopCentre { get; init; } = 0.45f;
-
-    /// <summary>The farthest a stop's shot stands where any shot within it holds and sees the stop; past it only where none does.</summary>
-    public float StopFar { get; init; } = 11.5f;
-
-    /// <summary>
-    /// What a stop's shot pays for each radian of pitch from <see cref="StopPitch"/>: 8 degrees higher costs as much as turning about
-    /// 80 degrees round (<see cref="TurnCost"/>), so it goes round before going up.
-    /// </summary>
-    public float StopPitchCost { get; init; } = 4;
-
-    /// <summary>What a stop's shot pays for each unit it stands back past <see cref="StopLeast"/>.</summary>
-    public float StopDistanceCost { get; init; } = 0.08f;
-
-    /// <summary>
-    /// What a stop's shot pays for not setting its bodies side by side: times one less the sine of the angle between the view and the
-    /// line through its widest two (a result's source and target, or a walk's start and end). Side-on is worth a turn of about 140°.
-    /// </summary>
-    public float StopSideCost { get; init; } = 1;
-
-    /// <summary>
-    /// A result stop whose source stands past <see cref="StopFar"/> from its subjects is shot from their far side, the source in the frame
-    /// beyond them (<c>BeatShots.FindStop</c>): each far source in the frame and seen is worth this much, against a turn's
-    /// <see cref="TurnCost"/> a radian, so the side that shows the most of them is taken. One at least must show.
-    /// </summary>
-    public float StopDepthCost { get; init; } = 3;
 
     /// <summary>
     /// The cap on the turn's and pitch's acceleration while a stop is featured, degrees a second squared, where the turn's own is
@@ -1695,58 +1205,6 @@ public sealed record CameraTuning
     /// </summary>
     public float StopTurnSpeed { get; init; } = 42;
 
-    /// <summary>
-    /// How much more a stop's shot pays for each radian it turns against the camera's present turn than with it (times
-    /// <see cref="TurnCost"/>): the view keeps going the way it goes where a shot that way serves about as well.
-    /// </summary>
-    public float StopAgainst { get; init; } = 2;
-
-    /// <summary>
-    /// What a stop's shot pays for each second its turn (under <see cref="StopTurnAcceleration"/>) or its pitch change (at
-    /// <see cref="StopPitchRate"/>) would take past the time before its first result strikes.
-    /// </summary>
-    public float StopRushCost { get; init; } = 0.6f;
-
-    /// <summary>What a stop's shot pays besides when its turn can't be done before its first result strikes at all.</summary>
-    public float StopLateCost { get; init; } = 2;
-
-    /// <summary>The fastest a stop's goal changes pitch, degrees a second, from the camera's pitch as the stop took it to the stop's own.</summary>
-    public float StopPitchRate { get; init; } = 15;
-
-    /// <summary>
-    /// Seconds the view's pitch trails a stop's goal easing at <see cref="StopPitchRate"/> (the capped motion following a goal that moves),
-    /// which a stop's shot is priced with: its pitch reached that long after the goal's (<see cref="BeatShots.FindStop"/>).
-    /// </summary>
-    public float StopPitchLag { get; init; } = 0.4f;
-
-    /// <summary>
-    /// How much wider than drawn the bodies are taken where a watch's cut for a beat about to strike chooses its shot, so the shot cut to
-    /// still sees the beat as a body steps in before the strike; where nothing sees it with that room, the bodies as drawn.
-    /// </summary>
-    public float CutClearance { get; init; } = 1.25f;
-
-
-    /// <summary>How smoothly a walkers' stop's mark follows the middle of the walkers, seconds (a <see cref="FollowPoint"/>'s).</summary>
-    public float StopFollow { get; init; } = 0.6f;
-
-    /// <summary>
-    /// How far a walkers' stop's mark is drawn from the middle of all its bodies toward the body (or bodies) they close on, as a share:
-    /// three walkers on one side would pull a plain middle their way and leave the one walked at on the frame's edge (the user's note 6107).
-    /// </summary>
-    public float WalkedAtPull { get; init; } = 0.5f;
-
-    /// <summary>
-    /// A result's stop whose mark is within this of the aim shown, held by the shot it has, keeps that shot and its move rather than
-    /// finding a new one (the user's note 8191): units on the ground. Two is about a body's width either side, what attackers a unit or
-    /// two apart move a pair's middle by, and well short of a flight's (<see cref="TravelAcceleration"/> crosses it in 0.6 s).
-    /// </summary>
-    public float StopKeepNear { get; init; } = 2;
-
-    /// <summary>How softly a kept stop's aim eases to its new mark, seconds (a <see cref="FollowPoint"/>'s): slower than a walk's follow, so it floats.</summary>
-    public float StopKeepFollow { get; init; } = 1.2f;
-
-    /// <summary>Between stops, how far round from a result's last shot the view may be, degrees, for the next result there to keep it.</summary>
-    public float StopKeepTurn { get; init; } = 12;
 
     /// <summary>
     /// The keep middle (docs/systems/cameras.md, "Keeping a stop's shot"): a shot serves a result's stop as it is while every featured
@@ -1754,12 +1212,6 @@ public sealed record CameraTuning
     /// read; <see cref="StopCentre"/> plus 0.15. The churn's yardstick (the tests' GoalSteps) asks the same question.
     /// </summary>
     public float StopKeepMiddle { get; init; } = 0.6f;
-
-    /// <summary>
-    /// How long a result's stop is held past its action's end with nothing else to feature, drawn ticks: results at one place come about 50
-    /// apart (the user's 7954–8000, where the camera relaxed out 6.9 to 7.4 between two).
-    /// </summary>
-    public int StopKeepGap { get; init; } = 60;
 
     /// <summary>
     /// The ticks the watch's flight takes to cross <paramref name="way"/> units under <see cref="TravelAcceleration"/>, starting and
@@ -1792,7 +1244,8 @@ public sealed record CameraTuning
                 throw new FormatException($"'{part}' isn't Name=value.");
             var name = part[..eq].Trim();
             var value = part[(eq + 1)..].Trim();
-            if (string.Equals(name, nameof(Planner), StringComparison.OrdinalIgnoreCase))
+            // The new camera's old switch, which command lines and tapes from before it was the only camera still give.
+            if (string.Equals(name, "Planner", StringComparison.OrdinalIgnoreCase))
                 continue;
             var property = typeof(CameraTuning).GetProperties().FirstOrDefault(p => p.CanWrite && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))
                 ?? throw new FormatException($"The camera has no setting '{name}'.");

@@ -38,7 +38,7 @@ public sealed class MouseLookBattleTests(Na10Import fixture)
             battle.CombatCamera.Style = Core.Cameras.CameraStyle.Enhanced;
         var drawing = new BattleDrawing(battle, recorder, null, audio) { Budget = null, TicksAhead = 97, Turns = turns };
         zone.Camera = drawing.Camera;
-        EnhancedCamera Enhanced() => drawing.Director.Camera;
+        BattleCamera Enhanced() => drawing.Director.Camera;
 
         Combatant? turn = null;
         var (turnTick, worstApart, worstJump, releases, attacks, worstBack) = (0, 0f, 0f, 0, 0, 0f);

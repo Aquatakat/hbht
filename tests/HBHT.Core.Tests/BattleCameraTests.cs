@@ -6,184 +6,16 @@ using HBHT.Core.Physics;
 namespace HBHT.Core.Tests;
 
 /// <summary>
-/// Camera: Enhanced's parts, on hand-made worlds: whom the target cone picks and how it holds its pick, a shot that holds the character
-/// and the target with neither hidden, aiming's shots, the acceleration-capped motion, and the tuning's names
-/// (<see cref="EnhancedCamera"/>, <see cref="TargetCone"/>, <see cref="ShotFinder"/>, <see cref="CappedMotion"/>).
+/// The battle camera's parts, on hand-made worlds: the point a character is followed by, sight past a wall, the turn hold's aims,
+/// the acceleration-capped motion and the glide, and the tuning's names (<see cref="ShotFinder"/>, <see cref="CappedMotion"/>).
 /// </summary>
-public sealed class EnhancedCameraTests
+public sealed class BattleCameraTests
 {
     private static readonly CameraTuning T = CameraTuning.Default;
 
     // ---- The target cone
 
     // The character at the origin pointing +Z; two enemies ahead, a near one slightly off the middle and a far one nearer it.
-    private static readonly TargetCandidate Near = new("near", new Vector3(0.8f, 0, 3));
-    private static readonly TargetCandidate Far = new("far", new Vector3(-1.5f, 0, 16));
-
-    [Fact]
-    public void TheNearerEnemyAheadIsTheTarget()
-    {
-        var cone = new TargetCone();
-        cone.Pick(Vector3.Zero, Vector2.UnitY, [Near, Far], T, atOnce: true);
-        Assert.Equal("near", cone.Target);
-    }
-
-    [Fact]
-    public void AnEnemyOutsideTheConeIsntATarget()
-    {
-        var behind = new TargetCandidate("behind", new Vector3(0, 0, -5));
-        var aside = new TargetCandidate("aside", new Vector3(8, 0, 3));
-        var cone = new TargetCone();
-        cone.Pick(Vector3.Zero, Vector2.UnitY, [behind, aside], T, atOnce: true);
-        Assert.Null(cone.Target);
-    }
-
-    [Fact]
-    public void WithinReachTheNearestEnemyInFrontIsTheTargetWhereverItIs()
-    {
-        // Among a pack within StrikeRange, by how near alone: one off to the side 4 away, not one 4.8 ahead, nor one behind 2 away.
-        var aside = new TargetCandidate("aside", new Vector3(4, 0, 1));
-        var ahead = new TargetCandidate("ahead", new Vector3(0, 0, 4.8f));
-        var behind = new TargetCandidate("behind", new Vector3(0, 0, -2));
-        var cone = new TargetCone();
-        cone.Pick(Vector3.Zero, Vector2.UnitY, [aside, ahead, behind], T, atOnce: true);
-        Assert.Equal("aside", cone.Target);
-        // Stepping toward the one ahead: once it's nearer by TargetMargin, it's the target TargetHold ticks on.
-        var me = new Vector3(0, 0, 1.5f);
-        for (var tick = 1; tick < T.TargetHold; tick++)
-            Assert.False(cone.Pick(me, Vector2.UnitY, [aside, ahead, behind], T));
-        Assert.True(cone.Pick(me, Vector2.UnitY, [aside, ahead, behind], T));
-        Assert.Equal("ahead", cone.Target);
-    }
-
-    [Fact]
-    public void ANewTargetIsTakenTheSoonerTheNearerItIs()
-    {
-        // With none held: one 8 ahead is taken TargetHold ticks on, one 25 ahead not till nearer TargetHoldFar.
-        var (near, far) = (new TargetCandidate("near", new Vector3(0, 0, 8)), new TargetCandidate("far", new Vector3(0, 0, 25)));
-        Assert.Equal(T.TargetHold, TargetCone.HoldTicks(8, T));
-        Assert.Equal(T.TargetHoldFar, TargetCone.HoldTicks(T.TargetRange, T));
-        foreach (var (who, ticks) in new[] { (near, T.TargetHold), (far, TargetCone.HoldTicks(25, T)) })
-        {
-            var cone = new TargetCone();
-            for (var tick = 1; tick < ticks; tick++)
-                Assert.False(cone.Pick(Vector3.Zero, Vector2.UnitY, [who], T));
-            Assert.True(cone.Pick(Vector3.Zero, Vector2.UnitY, [who], T));
-            Assert.Equal(who.Who, cone.Target);
-        }
-        Assert.True(TargetCone.HoldTicks(25, T) > 3 * T.TargetHold);
-    }
-
-    [Fact]
-    public void TheStickWobblingBetweenTwoBanditsDoesntFlickTheTarget()
-    {
-        // Two bandits 8 away, 15° either side of the middle; the stick wobbles ±20° about the middle every few ticks. One is taken though
-        // they take turns being the likelier, and then held.
-        var left = new TargetCandidate("left", 8 * new Vector3(MathF.Sin(-0.26f), 0, MathF.Cos(-0.26f)));
-        var right = new TargetCandidate("right", 8 * new Vector3(MathF.Sin(0.26f), 0, MathF.Cos(0.26f)));
-        var cone = new TargetCone();
-        var (changes, taken) = (0, -1);
-        for (var tick = 0; tick < 600; tick++)
-        {
-            var wobble = 0.35f * MathF.Sin(tick * 0.3f);
-            var heading = new Vector2(MathF.Sin(wobble), MathF.Cos(wobble));
-            if (cone.Pick(Vector3.Zero, heading, [left, right], T))
-            {
-                if (taken < 0)
-                    taken = tick;
-                else
-                    changes++;
-            }
-        }
-        Assert.InRange(taken, 0, T.TargetHold);
-        Assert.Equal(0, changes);
-        Assert.NotNull(cone.Target);
-    }
-
-    [Fact]
-    public void AClearlyLikelierBodyTakesTheTargetsPlaceOnceItHasBeenSoForAWhile()
-    {
-        // The cone alone: not held for being near, nor taken for being within reach.
-        var t = T with { HoldNear = 0, StrikeRange = 0 };
-        var cone = new TargetCone();
-        cone.Pick(Vector3.Zero, Vector2.UnitY, [Near, Far], t, atOnce: true);
-        Assert.Equal("near", cone.Target);
-        // The character turns to point straight at the far one: near is now 42° off, within the held cone but much less likely. It takes
-        // the far one's place once it has been so as long as one that far needs.
-        var heading = Vector2.Normalize(new Vector2(-1.5f, 16));
-        var near = Near with { At = new Vector3(2.2f, 0, 3) };
-        var hold = TargetCone.HoldTicks(new Vector2(Far.At.X, Far.At.Z).Length(), t);
-        Assert.True(hold > t.TargetHold);
-        for (var tick = 1; tick < hold; tick++)
-        {
-            cone.Pick(Vector3.Zero, heading, [near, Far], t);
-            Assert.Equal("near", cone.Target);
-        }
-        Assert.True(cone.Pick(Vector3.Zero, heading, [near, Far], t));
-        Assert.Equal("far", cone.Target);
-    }
-
-    [Fact]
-    public void ATargetThatLeavesTheConeIsHeldAWhileBeforeItsLetGo()
-    {
-        // The stick swung away from the only enemy ahead: the camera keeps it for a while rather than flicking to no one and back.
-        var t = T with { HoldNear = 0, StrikeRange = 0 };
-        var cone = new TargetCone();
-        cone.Pick(Vector3.Zero, Vector2.UnitY, [Near], t, atOnce: true);
-        Assert.Equal("near", cone.Target);
-        for (var tick = 1; tick < t.LoseHold; tick++)
-        {
-            cone.Pick(Vector3.Zero, Vector2.UnitX, [Near], t);
-            Assert.Equal("near", cone.Target);
-        }
-        Assert.True(cone.Pick(Vector3.Zero, Vector2.UnitX, [Near], t));
-        Assert.Null(cone.Target);
-    }
-
-    [Fact]
-    public void ATargetHeldStaysItFurtherThanATargetIsTaken()
-    {
-        var cone = new TargetCone();
-        var edge = new TargetCandidate("edge", new Vector3(0, 0, T.TargetRange - 1));
-        cone.Pick(Vector3.Zero, Vector2.UnitY, [edge], T, atOnce: true);
-        Assert.Equal("edge", cone.Target);
-        // Walking back from it, past the range: still held, without a tick of no one.
-        for (var back = 0; back < 5; back++)
-        {
-            cone.Pick(new Vector3(0, 0, -back), Vector2.UnitY, [edge], T);
-            Assert.Equal("edge", cone.Target);
-        }
-        // A new one that far isn't taken.
-        var fresh = new TargetCone();
-        fresh.Pick(new Vector3(0, 0, -4), Vector2.UnitY, [edge], T, atOnce: true);
-        Assert.Null(fresh.Target);
-    }
-
-    [Fact]
-    public void TheTargetHeldStaysWhileTheCharacterGoesRoundItNearButNotWhileTheyWalkAway()
-    {
-        // Running round a pack for its back: the character heads across the way to the rat 5 off, and it stays the target.
-        var cone = new TargetCone();
-        var rat = new TargetCandidate("rat", new Vector3(0, 0, 5));
-        cone.Pick(Vector3.Zero, Vector2.UnitY, [rat], T, atOnce: true);
-        Assert.Equal("rat", cone.Target);
-        for (var tick = 0; tick < T.LoseHold * 3; tick++)
-        {
-            cone.Pick(Vector3.Zero, Vector2.UnitX, [rat], T);
-            Assert.Equal("rat", cone.Target);
-            Assert.False(cone.Losing);
-        }
-        // Heading away from it, near as it is, it's let go once LoseHold has passed, losing it till then.
-        for (var tick = 1; tick < T.LoseHold; tick++)
-        {
-            cone.Pick(Vector3.Zero, -Vector2.UnitY, [rat], T);
-            Assert.True(cone.Losing);
-            Assert.Equal("rat", cone.Target);
-        }
-        Assert.True(cone.Pick(Vector3.Zero, -Vector2.UnitY, [rat], T));
-        Assert.Null(cone.Target);
-    }
-
     [Fact]
     public void TheFollowPointMovesEvenlyWhereTheBodyStridesAndSettlesWithoutPassingIt()
     {
@@ -216,180 +48,7 @@ public sealed class EnhancedCameraTests
 
     // ---- Shots that hide neither
 
-    private static (ShotFinder Finder, List<ShotSubject> Subjects) TwoApart(CollisionWorld? world, params ShotSubject[] bodies)
-    {
-        var sight = new SightLines(world);
-        sight.Bodies.AddRange(bodies);
-        var me = new ShotSubject(new Vector3(0, 0.7f, 0), 0.7f);
-        var target = new ShotSubject(new Vector3(12, 0.7f, 0), 0.7f);
-        sight.Bodies.Add(me);
-        sight.Bodies.Add(target);
-        return (new ShotFinder(sight, T), [me, target]);
-    }
-
-    [Fact]
-    public void AShotHoldingTheCharacterAndTheTargetHidesNeitherBehindAWall()
-    {
-        // The character at the origin, the target 12 along +X, and a wall 4 high at X = −3 facing −X; the camera looks now from −X
-        // (yaw −90°), from behind the wall, which a low shot that way leaves across both.
-        var world = new CollisionWorld();
-        world.Add(Worlds.Chunk(Worlds.OwnParts), Worlds.Floor(0, -40, 40, -40, 40), Vector3.Zero);
-        world.Add(Worlds.Chunk(Worlds.OwnParts + 1), Worlds.Wall(-3, 4), Vector3.Zero);
-        var (finder, subjects) = TwoApart(world);
-        var from = -MathF.PI / 2;
-        var straight = finder.Framed(subjects, from, ShotFinder.Rad(25));
-        Assert.True(finder.HiddenWeight(straight, subjects) > 0, "the low shot from behind the wall should be hidden");
-
-        var (shot, _) = finder.Best(subjects, from, behind: from)!.Value;
-        Assert.Equal(0, finder.HiddenWeight(shot, subjects));
-        Assert.All(subjects, s => Assert.True(ShotFraming.Holds(shot, s with { Radius = 0 }, T.Lens)));
-    }
-
-    [Fact]
-    public void AShotHoldingTheCharacterAndTheTargetHidesNeitherBehindABody()
-    {
-        // A troll standing between them, 2.5 across; looking along the line from −X the troll fills the view of the target.
-        var troll = new ShotSubject(new Vector3(6, 1.5f, 0), 2.5f);
-        var (finder, subjects) = TwoApart(Worlds.Flat(), troll);
-        var from = -MathF.PI / 2;
-        var along = new Shot(new Vector3(6, 0.7f, 0), from, ShotFinder.Rad(10), 14);
-        Assert.True(finder.HiddenWeight(along, subjects) > 0);
-
-        var (shot, _) = finder.Best(subjects, from, behind: from)!.Value;
-        Assert.Equal(0, finder.HiddenWeight(shot, subjects));
-        Assert.All(subjects, s => Assert.True(ShotFraming.Holds(shot, s with { Radius = 0 }, T.Lens)));
-    }
-
-    [Fact]
-    public void TheOriginalsShotHiddenBehindAWallIsTurnedOrRaisedUntilItIsnt()
-    {
-        var world = new CollisionWorld();
-        world.Add(Worlds.Chunk(Worlds.OwnParts), Worlds.Floor(0, -40, 40, -40, 40), Vector3.Zero);
-        world.Add(Worlds.Chunk(Worlds.OwnParts + 1), Worlds.Wall(-3, 3), Vector3.Zero);
-        var finder = new ShotFinder(new SightLines(world), T);
-        var subject = new ShotSubject(new Vector3(0, 0.7f, 0), 0.7f);
-        // The original's eye 8 away on −X, nearly level, behind the wall at X = −3.
-        var original = Shot.Of(new Vector3(-8, 1.5f, 0), subject.At);
-        Assert.True(finder.HiddenWeight(original, [subject]) > 0);
-        var by = finder.Clearing(original, [subject]);
-        Assert.NotNull(by);
-        Assert.Equal(0, finder.HiddenWeight(finder.Corrected(original, by.Value, [subject]), [subject]));
-    }
-
-    [Fact]
-    public void OnOpenGroundTheShotIsLowOverTheCharactersShoulder()
-    {
-        // Looking now from the other side (yaw +90°): the shot still goes behind the character, low, not over the field from above.
-        var (finder, subjects) = TwoApart(Worlds.Flat());
-        var behind = -MathF.PI / 2;
-        var (shot, _) = finder.Best(subjects, from: MathF.PI / 2, behind)!.Value;
-        Assert.True(shot.Pitch <= ShotFinder.Rad(20) + 1e-4f, $"pitch {shot.Pitch * 180 / MathF.PI:F0}°");
-        Assert.True(MathF.Abs(Shot.Wrap(shot.Yaw - behind)) <= ShotFinder.Rad(30) + 1e-4f, $"yaw {shot.Yaw * 180 / MathF.PI:F0}°");
-        Assert.Equal(0, finder.HiddenWeight(shot, subjects));
-        // The eye is on the character's side, nearer it than the target.
-        Assert.True(Vector3.Distance(shot.Eye, subjects[0].At) < Vector3.Distance(shot.Eye, subjects[1].At));
-    }
-
-    [Fact]
-    public void TwoWhoDealWithEachOtherAreFramedTheWayRoundTheirSideSays()
-    {
-        // Straight over the shoulder the character hides the target, so the shot goes to one side; which, is the side the pair says.
-        var (finder, subjects) = TwoApart(Worlds.Flat());
-        var behind = -MathF.PI / 2;
-        var (me, target) = (subjects[0].At, subjects[1].At);
-        var (right, _) = finder.Best(subjects, behind, behind, [new ScreenSide(me, target)])!.Value;
-        var (left, _) = finder.Best(subjects, behind, behind, [new ScreenSide(target, me)])!.Value;
-        TestContext.Current.TestOutputHelper?.WriteLine($"right {ShotFinder.Across(right, new ScreenSide(me, target), T.Lens):F3} yaw {right.Yaw * 180 / MathF.PI:F0} pitch {right.Pitch * 180 / MathF.PI:F0}; left {ShotFinder.Across(left, new ScreenSide(me, target), T.Lens):F3} yaw {left.Yaw * 180 / MathF.PI:F0} pitch {left.Pitch * 180 / MathF.PI:F0}");
-        Assert.True(ShotFinder.Across(right, new ScreenSide(me, target), T.Lens) > 0, "framed on the right");
-        Assert.True(ShotFinder.Across(left, new ScreenSide(me, target), T.Lens) < 0, "framed on the left");
-        Assert.Equal(0, finder.HiddenWeight(right, subjects));
-        Assert.Equal(0, finder.HiddenWeight(left, subjects));
-    }
-
-    [Fact]
-    public void NoOneIsFramedUnderTheConversationBox()
-    {
-        // Over the shoulder of the character at the target 12 along +X, aimed just ahead of the character: the bottom of each one's sphere
-        // is above the lens's floor, the conversation box's top.
-        var (finder, subjects) = TwoApart(Worlds.Flat());
-        var behind = -MathF.PI / 2;
-        var aim = subjects[0].At + new Vector3(T.AimLeadMost, 0, 0);
-        var (shot, _) = finder.Best(subjects, behind, behind, aim: aim, most: T.ShoulderDistance)!.Value;
-        var half = MathF.Tan(T.FieldOfView * MathF.PI / 360);
-        foreach (var s in subjects)
-        {
-            var v = s.At - shot.Eye;
-            var (depth, up) = (Vector3.Dot(v, shot.Forward), Vector3.Dot(v, shot.Up));
-            Assert.True((up - s.Radius) / depth >= -T.FrameFloor * half * 1.001f, $"{s.At} framed {(up - s.Radius) / depth / half:F2} down");
-        }
-        // The lens judges it: a subject held is above the floor.
-        Assert.All(subjects, s => Assert.True(ShotFraming.Holds(shot, s, T.Lens)));
-        var below = new ShotSubject(shot.Aim - shot.Up * (T.FrameFloor + 0.1f) * half * shot.Distance, 0);
-        Assert.False(ShotFraming.Holds(shot, below, T.Lens));
-    }
-
-    [Fact]
-    public void AFarTargetIsSmallBeyondTheCharacterWhoStaysNearAndLow()
-    {
-        // The target 28 off: the shot doesn't draw back to hold the two large, it stays near the character, low, the target beyond.
-        var sight = new SightLines(Worlds.Flat());
-        var me = new ShotSubject(new Vector3(0, 0.7f, 0), 0.7f);
-        var target = new ShotSubject(new Vector3(28, 0.7f, 0), 0.7f);
-        sight.Bodies.AddRange([me, target]);
-        var finder = new ShotFinder(sight, T);
-        var behind = -MathF.PI / 2;
-        var aim = me.At + new Vector3(T.AimLeadMost, 0, 0);
-        var (shot, _) = finder.Best([me, target], behind, behind, aim: aim, most: T.ShoulderDistance)!.Value;
-        TestContext.Current.TestOutputHelper?.WriteLine($"yaw {shot.Yaw * 180 / MathF.PI:F0} pitch {shot.Pitch * 180 / MathF.PI:F0} distance {shot.Distance:F1}");
-        Assert.True(Vector3.Distance(shot.Eye, me.At) <= T.ShoulderDistance, $"the eye {Vector3.Distance(shot.Eye, me.At):F1} from the character");
-        Assert.True(shot.Pitch <= ShotFinder.Rad(30) + 1e-4f);
-        Assert.All(new[] { me, target }, s => Assert.True(ShotFraming.Holds(shot, s with { Radius = 0 }, T.Lens)));
-        Assert.Equal(0, finder.HiddenWeight(shot, [me, target]));
-    }
-
     // ---- The vantage
-
-    [Fact]
-    public void TheVantageStandsOffTheFightOnTheSideWithRoomAndKeepsItAsTheFightMoves()
-    {
-        // A field 60 by 40; the party at z 30 and the enemies at z 10, near the field's low-x edge: off the line's middle (12, 20) toward
-        // high x, where there's room, by 0.6 of the line's 20.
-        (Vector2, Vector2) field = (Vector2.Zero, new Vector2(60, 40));
-        var (at, side) = Vantage.Place(new Vector2(12, 30), new Vector2(12, 10), field, 0, T)!.Value;
-        Assert.True(Vector2.Distance(at, new Vector2(24, 20)) < 1e-3f, $"{at}");
-        // The fight moves near the other edge: the vantage stays on its side of it, beyond the field's edge (it's a side, not an eye).
-        var (moved, kept) = Vantage.Place(new Vector2(50, 30), new Vector2(50, 10), field, side, T)!.Value;
-        Assert.Equal(side, kept);
-        Assert.True(Vector2.Distance(moved, new Vector2(62, 20)) < 1e-3f, $"{moved}");
-        // With no room left on that side, it goes to the other.
-        var (_, other) = Vantage.Place(new Vector2(56, 30), new Vector2(56, 10), field, side, T)!.Value;
-        Assert.Equal(-side, other);
-    }
-
-    [Fact]
-    public void FromTheVantageEveryPartyMemberIsOnTheSameSideOfTheirEnemy()
-    {
-        // The party to one side, the enemies to the other, the vantage off the line between: whoever faces whom, the party member is on
-        // the same side of the screen from it, and a shot over either's shoulder honours it.
-        var vantage = new Vector2(24, 20);
-        var party = new[] { new Vector3(10, 0.7f, 30), new Vector3(16, 0.7f, 26), new Vector3(8, 0.7f, 24) };
-        var enemies = new[] { new Vector3(12, 0.7f, 10), new Vector3(6, 0.7f, 14), new Vector3(17, 0.7f, 12) };
-        var sides = (from m in party from e in enemies select Vantage.Side(m, e, vantage)).ToList();
-        Assert.All(sides, s => Assert.NotNull(s));
-        var memberRight = sides.Select(s => party.Contains(s!.Value.Right)).Distinct().ToList();
-        Assert.Single(memberRight);
-        // Over the first one's shoulder at its enemy, with its side, the shot keeps it.
-        var sight = new SightLines(Worlds.Flat());
-        var (me, enemy) = (new ShotSubject(party[0], 0.7f), new ShotSubject(enemies[0], 0.7f));
-        sight.Bodies.AddRange([me, enemy]);
-        var finder = new ShotFinder(sight, T);
-        var pair = Vantage.Side(me.At, enemy.At, vantage)!.Value;
-        var behind = MathF.Atan2(me.At.X - enemy.At.X, me.At.Z - enemy.At.Z);
-        var (shot, _) = finder.Best([me, enemy], behind, behind, [pair])!.Value;
-        Assert.True(ShotFinder.Across(shot, pair, T.Lens) > 0);
-        // In line with the vantage, either side is as good: no side.
-        Assert.Null(Vantage.Side(new Vector3(24, 0, 30), new Vector3(24, 0, 40), vantage));
-    }
 
     [Fact]
     public void ABodyWhoseUpperHalfIsSeenIsntHidden()
@@ -407,23 +66,6 @@ public sealed class EnhancedCameraTests
         chest.Add(Worlds.Chunk(Worlds.OwnParts), Worlds.Floor(0, -40, 40, -40, 40), Vector3.Zero);
         chest.Add(Worlds.Chunk(Worlds.OwnParts + 1), Worlds.Wall(-3, 1.2f), Vector3.Zero);
         Assert.True(new SightLines(chest).Hidden(new Vector3(-10, 1.2f, 0), body));
-    }
-
-    [Fact]
-    public void AnAIsTurnIsPlannedAsOneShotHoldingItAllTurnedLeastFromTheShotsEitherSide()
-    {
-        // An enemy at +X walking toward the party and its target at the origin; the shot now and the next player's look the same way (+X).
-        var sight = new SightLines(Worlds.Flat());
-        var enemy = new ShotSubject(new Vector3(14, 0.7f, 0), 0.7f);
-        var to = new ShotSubject(new Vector3(4, 0.7f, 2), 0.7f);
-        var target = new ShotSubject(new Vector3(0, 0.7f, 0), 0.7f);
-        sight.Bodies.AddRange([enemy, target]);
-        var finder = new ShotFinder(sight, T);
-        var look = -MathF.PI / 2;
-        var (shot, _) = finder.Planned([enemy, to, target], from: look, next: look)!.Value;
-        Assert.All(new[] { enemy, to, target }, s => Assert.True(ShotFraming.Holds(shot, s with { Radius = 0 }, T.Lens), $"{s.At} out of view"));
-        Assert.Equal(0, finder.HiddenWeight(shot, [enemy, target]));
-        Assert.True(MathF.Abs(Shot.Wrap(shot.Yaw - look)) <= ShotFinder.Rad(45) + 1e-4f, $"yaw {shot.Yaw * 180 / MathF.PI:F0}°");
     }
 
     // ---- Aiming
@@ -798,6 +440,8 @@ public sealed class EnhancedCameraTests
         Assert.Equal(5, t.TargetHold);
         Assert.Equal("AimAcceleration=20,ConeAngle=30,TargetHold=5,Pitches=30;60", t.ToString());
         Assert.Throws<FormatException>(() => CameraTuning.Default.Parse("Nope=1"));
+        // The new camera's old switch, which command lines and tapes from before still give, is read and ignored.
+        Assert.Equal(t.ToString(), t.Parse("Planner=1").ToString());
     }
 
     [Fact]

@@ -29,7 +29,7 @@ public sealed partial class StartEarlyTests
                 var director = r.Drawing.Director;
                 driver = director.Driver;
                 r.Watch!.Trace = (f, composer, d, cut) =>
-                    ticks.Add((d, f.State, director.OldShotMaking, cut, director.Camera.Motion!.Current, f.Current));
+                    ticks.Add((d, f.State, !director.Driver.Active && !director.Follow.Active && !director.Aim.Active && f.State != CombatState.Intro, cut, director.Camera.Motion!.Current, f.Current));
             });
             var log = driver!.Log!;
             // The intro: every tick the new camera's.

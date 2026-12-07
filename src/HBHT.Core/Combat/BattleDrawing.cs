@@ -137,8 +137,8 @@ public sealed class BattleDrawing
     /// </summary>
     public bool HandCamera { get; set; } = true;
 
-    /// <summary>The enhanced camera shown, for F3: the director's under Start Early, Camera: Enhanced's under Original if it's on.</summary>
-    public EnhancedCamera? Enhanced => FromRecording ? Director.Camera : Battle.CombatCamera.Enhanced;
+    /// <summary>The new camera shown, for F3: the director's, where the battle is drawn from its recording.</summary>
+    public BattleCamera? Enhanced => FromRecording ? Director.Camera : null;
 
     /// <summary>
     /// Whether the battle is drawn from its recording (<see cref="Battle.FromRecording"/>): under Start Early, its actions overlapping; and

@@ -8,8 +8,7 @@ using static HBHT.Rom.Tests.TestBattles;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The original turns drawn from the recording (slice 10): under Camera: Enhanced with the new camera on (<see cref="CameraTuning.Planner"/>
-/// 1), a battle of the original turns is run ahead and drawn one action after another, a tick drawn for a tick recorded, so the director
+/// The original turns drawn from the recording (slice 10): under Camera: Enhanced a battle of the original turns is run ahead and drawn one action after another, a tick drawn for a tick recorded, so the director
 /// films it from a whole timeline. Every frame drawn is the one Camera: Original draws stepped live on that tick, but for what goes by the
 /// camera. The scripted players press only in their own turns, never A or Start in another's, where the two settings part by design.
 /// </summary>
@@ -91,7 +90,6 @@ public sealed partial class StartEarlyTests
         });
         Assert.False(a.Drawing.FromRecording);
         Assert.True(b.Drawing.FromRecording);
-        Assert.Null(b.Battle.CombatCamera.Enhanced);
         TestContext.Current.TestOutputHelper?.WriteLine($"{live.Count} ticks drawn live, {drawn.Count} from the recording, up to {b.MostAhead} ahead; " +
             $"cuts {b.Drawing.Director.Camera.Cuts}");
         for (var i = 0; i < Math.Min(live.Count, drawn.Count); i++)

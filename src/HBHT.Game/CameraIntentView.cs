@@ -8,20 +8,17 @@ using N = System.Numerics;
 namespace HBHT.Game;
 
 /// <summary>
-/// The F3 overlay's drawing of what Camera: Enhanced, or Start Early's director, is trying to do in a battle (<see cref="CameraIntent"/>).
-/// On the screen: a ring round each body it tries to hold (yellow, a pack held where it can be orange, the target red), the director's
-/// beats (pink playing, violet to come, with how soon), the frame the lens holds them within, where the goal and the shot shown aim, and
-/// an AI's walk's rail. In the corner, a map from above turned with the view: the bodies where they're drawn, the eye shown and what it
-/// sees, the goal's eye and what it would, the vantage, the way over the shoulder with the framings held and eased onto, the walk's rail
-/// with where its eye starts and ends, and the beats. A debug build's alone, as the overlay is.
+/// The F3 overlay's drawing of what the battle camera is trying to do (<see cref="CameraIntent"/>). On the screen: a ring round each
+/// body it tries to hold (yellow, those of lesser weight orange), the frame the lens holds them within, and where the goal and the shot
+/// shown aim. In the corner, a map from above turned with the view: the bodies where they're drawn, the eye shown and what it sees, the
+/// goal's eye and what it would, and the point the character is followed by. A debug build's alone, as the overlay is.
 /// </summary>
 public partial class CameraIntentView : Control
 {
     private static readonly Color Held = new(1, 0.9f, 0.2f), Lesser = new(1, 0.55f, 0.1f), TargetRed = new(1, 0.25f, 0.25f),
-        Shown = Colors.White, GoalCyan = new(0.3f, 0.95f, 1), VantageMagenta = new(1, 0.35f, 1), FollowGreen = new(0.4f, 1, 0.4f),
+        Shown = Colors.White, GoalCyan = new(0.3f, 0.95f, 1), FollowGreen = new(0.4f, 1, 0.4f),
         Party = new(0.4f, 0.65f, 1), Enemy = new(1, 0.4f, 0.4f), Dead = new(0.5f, 0.5f, 0.5f), Frame = new(1, 1, 1, 0.5f),
-        RailOrange = new(1, 0.6f, 0.2f), Legend = new(1, 1, 1, 0.7f), BeatPink = new(1, 0.3f, 0.75f), ComingViolet = new(0.7f, 0.55f, 1),
-        WalkerTeal = new(0.25f, 0.9f, 0.75f), StopGold = new(1, 0.8f, 0.35f);
+        Legend = new(1, 1, 1, 0.7f), MovedPink = new(1, 0.3f, 0.75f);
 
     /// <summary>The map's size and margin, and the legend's text, as shares of the view's height.</summary>
     private const float MapShare = 0.32f, MarginShare = 0.012f, TextShare = 0.0135f;
@@ -40,7 +37,7 @@ public partial class CameraIntentView : Control
     }
 
     /// <summary>
-    /// Draws the battle's camera's intent from the view drawn this frame, or nothing for no battle under Camera: Enhanced or Start Early
+    /// Draws the battle camera's intent from the view drawn this frame, or nothing for a battle not drawn from its recording
     /// (<see cref="BattleDrawing.Enhanced"/>).
     /// </summary>
     public void Update(BattleDrawing? drawing, Transform3D view, float fov)
@@ -48,19 +45,6 @@ public partial class CameraIntentView : Control
         _drawing = drawing?.Enhanced is not null ? drawing : null;
         (_view, _fov) = (view, fov);
         QueueRedraw();
-    }
-
-    /// <summary>Where a combatant is drawn now, or null for one not drawn.</summary>
-    private N.Vector3? Drawn(Combatant? c)
-    {
-        if (c is null || _drawing is null)
-            return null;
-        foreach (var b in _drawing.Frame.Bodies)
-        {
-            if (b.Combatant == c)
-                return b.Centre;
-        }
-        return null;
     }
 
     public override void _Draw()
@@ -95,66 +79,18 @@ public partial class CameraIntentView : Control
         DrawDashedLine(new(right, bottom), new(left, bottom), Frame, 2 * _px, 8 * _px);
         DrawDashedLine(new(left, bottom), new(left, top), Frame, 2 * _px, 8 * _px);
 
-        var target = Drawn(intent.Target);
         for (var i = 0; i < intent.Subjects.Count; i++)
         {
             var s = intent.Subjects[i];
             if (Project(s.At) is not { } at)
                 continue;
             var radius = Project(s.At + Right() * MathF.Max(s.Radius, 0.2f)) is { } edge ? MathF.Max(at.DistanceTo(edge), 4) : 8;
-            var colour = target is { } t && N.Vector3.Distance(t, s.At) < 0.01f ? TargetRed : s.Weight < 1 ? Lesser : Held;
-            DrawArc(at, radius, 0, Mathf.Tau, 32, colour, (i == 0 ? 3 : 2) * _px);
-        }
-        if (target is { } aimedAt && !intent.Subjects.Any(s => N.Vector3.Distance(s.At, aimedAt) < 0.01f) && Project(aimedAt) is { } tp)
-            DrawArc(tp, 10, 0, Mathf.Tau, 24, TargetRed, _px);
-        // The director's beats: pink playing, violet to come, with how many seconds off.
-        var font = ThemeDB.FallbackFont;
-        foreach (var (s, kind, n) in intent.Beats)
-        {
-            if (Project(s.At) is not { } at)
-                continue;
-            var radius = Project(s.At + Right() * MathF.Max(s.Radius, 0.2f)) is { } edge ? MathF.Max(at.DistanceTo(edge), 4) + 4 : 12;
-            var colour = n <= 0 ? BeatPink : ComingViolet;
-            if (n <= 0)
-                DrawArc(at, radius, 0, Mathf.Tau, 32, colour, 3 * _px);
-            else
-                DrawDashedArc(at, radius, colour);
-            var label = n <= 0 ? kind.ToString().ToLowerInvariant() : string.Create(CultureInfo.InvariantCulture, $"{kind.ToString().ToLowerInvariant()} in {n / 60f:F1}s");
-            DrawString(font, at + new Vector2(radius + 3, -radius), label, HorizontalAlignment.Left, -1, (int)(12 * _px), colour);
-        }
-        // The director's walkers, held besides as they walk in the drawing.
-        foreach (var s in intent.Walkers)
-        {
-            if (Project(s.At) is not { } at)
-                continue;
-            var radius = Project(s.At + Right() * MathF.Max(s.Radius, 0.2f)) is { } edge ? MathF.Max(at.DistanceTo(edge), 4) + 2 : 10;
-            DrawDashedArc(at, radius, WalkerTeal);
-        }
-        if (intent.Rail.Count > 1)
-        {
-            for (var i = 1; i < intent.Rail.Count; i++)
-            {
-                if (Project(intent.Rail[i - 1]) is { } a && Project(intent.Rail[i]) is { } b)
-                    DrawLine(a, b, RailOrange, 2 * _px);
-            }
+            DrawArc(at, radius, 0, Mathf.Tau, 32, s.Weight < 1 ? Lesser : Held, (i == 0 ? 3 : 2) * _px);
         }
         if (Project(intent.Goal.Aim) is { } goal)
             Cross(goal, 9 * _px, GoalCyan, 2);
         if (Project(intent.Shown.Aim) is { } shown)
             Cross(shown, 5 * _px, Shown, 1);
-        if (intent.Vantage is { } v && Project(new N.Vector3(v.X, intent.Shown.Aim.Y, v.Y)) is { } vantage)
-            Diamond(vantage, 7 * _px, VantageMagenta);
-    }
-
-    /// <summary>A ring of dashes, for a beat to come.</summary>
-    private void DrawDashedArc(Vector2 at, float radius, Color colour)
-    {
-        const int dashes = 12;
-        for (var i = 0; i < dashes; i++)
-        {
-            var a = Mathf.Tau * i / dashes;
-            DrawArc(at, radius, a, a + Mathf.Tau / dashes / 2, 4, colour, 2 * _px);
-        }
     }
 
     /// <summary>The view's right, across the world.</summary>
@@ -217,27 +153,6 @@ public partial class CameraIntentView : Control
             for (var i = 1; i < corners.Length; i++)
                 ClippedLine(box, corners[i - 1], corners[i], Frame, 1 * _px);
         }
-        // Over the shoulder: the way straight over it (grey), the framing held (white) and the one it eases onto (cyan), each the side the
-        // eye stands.
-        if (intent.Behind is { } behind && intent.Follow is { } from)
-        {
-            var origin = At3(from);
-            var reachOut = mapSize / 4;
-            ClippedLine(box, origin, origin + Way(behind) * reachOut, new Color(1, 1, 1, 0.35f), _px);
-            if (intent.Framing is { } framing)
-                ClippedLine(box, origin, origin + Way(framing) * reachOut, Shown with { A = 0.8f }, 2 * _px);
-            if (intent.FramingTo is { } towards)
-                ClippedLine(box, origin, origin + Way(towards) * reachOut, GoalCyan, 2 * _px);
-        }
-        // The walk's rail, and its eye's.
-        for (var i = 1; i < intent.Rail.Count; i++)
-            ClippedLine(box, At3(intent.Rail[i - 1]), At3(intent.Rail[i]), RailOrange, 2 * _px);
-        if (intent.EyeRail is var (start, end))
-        {
-            ClippedLine(box, At3(start), At3(end), GoalCyan, 1 * _px);
-            if (Inside(At3(start)))
-                DrawArc(At3(start), 4, 0, Mathf.Tau, 12, GoalCyan, _px);
-        }
         // The bodies where they're drawn, whose turn it is outlined, the way they face.
         foreach (var b in _drawing.Frame.Bodies)
         {
@@ -254,92 +169,32 @@ public partial class CameraIntentView : Control
             if (c == intent.Turn)
                 DrawArc(p, MathF.Max(5, c.Body.ScaledRadius * scale + 2), 0, Mathf.Tau, 16, Colors.White, _px);
         }
-        foreach (var (s, _, n) in intent.Beats)
-        {
-            var p = At3(s.At);
-            if (Inside(p))
-                DrawArc(p, MathF.Max(8, s.Radius * scale + 6), 0, Mathf.Tau, 16, n <= 0 ? BeatPink : ComingViolet, 2 * _px);
-        }
-        foreach (var s in intent.Walkers)
-        {
-            var p = At3(s.At);
-            if (Inside(p))
-                DrawArc(p, MathF.Max(7, s.Radius * scale + 5), 0, Mathf.Tau, 16, WalkerTeal, _px);
-        }
-        var target = Drawn(intent.Target);
         foreach (var s in intent.Subjects)
         {
             var p = At3(s.At);
             if (Inside(p))
-            {
-                var colour = target is { } t && N.Vector3.Distance(t, s.At) < 0.01f ? TargetRed : s.Weight < 1 ? Lesser : Held;
-                DrawArc(p, MathF.Max(6, s.Radius * scale + 4), 0, Mathf.Tau, 16, colour, 2 * _px);
-            }
+                DrawArc(p, MathF.Max(6, s.Radius * scale + 4), 0, Mathf.Tau, 16, s.Weight < 1 ? Lesser : Held, 2 * _px);
         }
-        // The watch's stop: its bodies and its mark, and the next stop's mark.
-        foreach (var s in intent.StopBodies)
-        {
-            var p = At3(s.At);
-            if (Inside(p))
-                DrawArc(p, MathF.Max(9, s.Radius * scale + 7), 0, Mathf.Tau, 16, StopGold, _px);
-        }
-        if (intent.Stop is { } stopped && Inside(At3(stopped.Mark)))
-            Diamond(At3(stopped.Mark), 5 * _px, StopGold);
-        if (intent.NextStop is { } nextStop && Inside(At3(nextStop.Mark)))
-            Diamond(At3(nextStop.Mark), 3 * _px, StopGold);
         if (intent.Follow is { } follow && Inside(At3(follow)))
             DrawCircle(At3(follow), 2.5f * _px, FollowGreen);
         // The goal's eye and what it would see, and the eye shown and what it sees.
         Eye(box, intent.Goal, At3, GoalCyan, scale, 1);
         Eye(box, shot, At3, Shown, scale, 2);
-        if (intent.Vantage is { } v)
-        {
-            var p = At(v);
-            if (!Inside(p))
-                p = Clip(box, middle, p);
-            Diamond(p, 6 * _px, VantageMagenta);
-        }
 
         var font = ThemeDB.FallbackFont;
         var line = text * 1.3f;
         DrawString(font, new Vector2(box.Position.X, box.End.Y + line), intent.Kind, HorizontalAlignment.Left, mapSize, text, Colors.White);
-        // What the director leads with, and why it last moved off the enhanced camera's own shot, for three seconds after.
+        // What last took the picture, for three seconds after.
         var lines = 2;
-        if (intent.Director is { } director)
-            DrawString(font, new Vector2(box.Position.X, box.End.Y + line * lines++), director, HorizontalAlignment.Left, mapSize, text, BeatPink);
         if (intent.Moved is { Ago: < 180 } moved)
         {
             DrawString(font, new Vector2(box.Position.X, box.End.Y + line * lines++),
                 string.Create(CultureInfo.InvariantCulture, $"moved: {moved.Why}, {moved.Ago / 60f:F1} s ago"), HorizontalAlignment.Left, mapSize, text,
-                BeatPink);
+                MovedPink);
         }
-        // The watch: the stop, the drift, and the next stop.
-        if (intent.Stop is { } stop || intent.NextStop is not null || intent.Drift != 0)
-        {
-            var words = string.Create(CultureInfo.InvariantCulture,
-                $"{intent.Stop?.Words ?? "no stop"}; drift {intent.Drift:+0.0;-0.0;0} deg/s{(intent.Move is { } mv ? $", {mv}" : "")}{(intent.NextStop is { } n ? $"; next stop in {n.In / 60f:F1} s" : "")}");
-            DrawString(font, new Vector2(box.Position.X, box.End.Y + line * lines++), words, HorizontalAlignment.Left, mapSize, text, StopGold);
-        }
-        // Why it last swung onto a new framing, for three seconds after.
-        if (intent.Swung is { Ago: < 180 } swung)
-        {
-            DrawString(font, new Vector2(box.Position.X, box.End.Y + line * lines++),
-                string.Create(CultureInfo.InvariantCulture, $"swung: {swung.Why}, {swung.Ago / 60f:F1} s ago"), HorizontalAlignment.Left, mapSize, text,
-                RailOrange);
-        }
-        string[] legend = intent.Director is null
-            ? ["white shown, cyan its goal", "yellow held, orange if it can be, red the target", "magenta the vantage, green the follow point"]
-            : ["white shown, cyan its goal", "yellow held, orange if it can be, red the target", "magenta the vantage, green the follow point",
-                "pink a beat playing, violet one to come, teal a walker", "gold the watch's stop and its mark, the next stop's small"];
+        string[] legend = ["white shown, cyan its goal", "yellow held, orange of lesser weight", "green the follow point"];
         for (var i = 0; i < legend.Length; i++)
             DrawString(font, new Vector2(box.Position.X, box.End.Y + line * (i + lines)), legend[i], HorizontalAlignment.Left, mapSize, text - 2, Legend);
-
-        // The way across the map of a yaw, the side the eye stands.
-        Vector2 Way(float yaw)
-        {
-            var w = new N.Vector2(MathF.Sin(yaw), MathF.Cos(yaw));
-            return new Vector2(N.Vector2.Dot(w, right), -N.Vector2.Dot(w, forward));
-        }
     }
 
     /// <summary>An eye on the map: where it stands, what it looks at, and the edges of what it sees.</summary>
@@ -365,9 +220,6 @@ public partial class CameraIntentView : Control
         DrawLine(at - new Vector2(size, 0), at + new Vector2(size, 0), colour, width * _px);
         DrawLine(at - new Vector2(0, size), at + new Vector2(0, size), colour, width * _px);
     }
-
-    private void Diamond(Vector2 at, float size, Color colour) =>
-        DrawColoredPolygon([at + new Vector2(0, -size), at + new Vector2(size, 0), at + new Vector2(0, size), at + new Vector2(-size, 0)], colour);
 
     /// <summary>A line drawn only as far as it's inside the map.</summary>
     private void ClippedLine(Rect2 box, Vector2 a, Vector2 b, Color colour, float width)
