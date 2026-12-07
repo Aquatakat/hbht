@@ -676,7 +676,8 @@ public sealed class EnhancedCamera
                     (served, keptTurn) = (true, true);
             }
             var freshShot = goal;
-            if (!opening && MathF.Abs(Shot.Wrap(goal.Yaw - headed.Yaw)) <= Rad(t.EnterKeepTurn)
+            // Under the planner a turn come back to while its opening holds stays on the opening's pose (section 16).
+            if (!opening && !(Opener is not null && _opening is not null) && MathF.Abs(Shot.Wrap(goal.Yaw - headed.Yaw)) <= Rad(t.EnterKeepTurn)
                 && Vector3.Distance(goal.Aim, headed.Aim) <= t.EnterKeepAim
                 && MathF.Max(goal.Distance, headed.Distance) <= MathF.Min(goal.Distance, headed.Distance) * t.EnterKeepZoom)
             {
@@ -714,7 +715,10 @@ public sealed class EnhancedCamera
         // Not the opener's pose: the scorer chose it whole, the character's sight a refusal, and reframed it hid them (rats 7885, Alaron
         // cut to yaw 96° pitch 10° from the 90° and 14° chosen, behind a rat).
         // Nor while the opener's pose is held, standing (Opening): reframed, it turned 18° with nobody moving (tape 180651's 7024).
-        if (!Released && !_intro && !openerDecides && !(Opener is not null && Opening) && Reframe is { } reframe)
+        // Nor, under the planner, in a menu, which holds the pose shown (section 16).
+        if (!Released && !_intro && !openerDecides && !(Opener is not null && Opening)
+            && !(Opener is not null && scene.State is CombatState.MenuSpells or CombatState.MenuItems or CombatState.TroubadourPrompt or CombatState.Pause)
+            && Reframe is { } reframe)
             goal = reframe(goal, _subjects);
         // What carries the shot (the walker, an AI's walk's rail) carries only a goal still aimed where this camera's own was: a goal
         // the director put elsewhere (a stop, the quiet's shot) doesn't move with them, and carried it ran the view past it (2.6 in the
@@ -1535,7 +1539,16 @@ public sealed class EnhancedCamera
     /// </summary>
     private Shot TurnShot(Combatant current, Shot originalShot)
     {
+        var holding = Opener is not null && _opened && _opening is not null && _scene.State != CombatState.Intro;
         var found = TurnShotFound(current, originalShot);
+        // Under the planner the opening's hold lasts through the tick the character first moves or turns: the opener's pose, nothing
+        // carried; the follow camera takes the next tick (docs/battle-camera-design.md, section 16, slice 9's departure).
+        if (holding && _opening is null && Opener is { } first && first(current, _motion is { } m0 ? Headed(m0) : found, _motion?.Current ?? found) is { } moved)
+        {
+            _standHeld = true;
+            (_turnBy, _carried) = (0, 0);
+            return moved.Pose;
+        }
         // Under the planner, the turn's opening shot is the opener's (docs/battle-camera-design.md, section 11): from the turn opening till
         // the character first moves or turns (_opening), B's own found shot is that pose, so the cut and the shot held standing are both it.
         // Not in the intro, whose push in is this camera's own: the opener chooses as the turn opens, from the intro's shot shown.
