@@ -480,13 +480,11 @@ public static class CameraTakes
     /// strikes where they stand at <paramref name="start"/>, weighted as at the strike, their weighted middle, and the tick the move
     /// arrives by, his last walk's end before the strike. Also the moment's subject groups, which a base pose holds. Null for a moment
     /// with no such walk in the span, one with another's strike left in the span (a take over several moments of different
-    /// attackers), or with <see cref="CameraTuning.TakeWalkFramings"/> 0.
+    /// attackers).
     /// </summary>
     private static (List<ShotSubject> Bodies, Vector3 Aim, int By, List<List<ShotSubject>> Groups)? CloseIn(CameraMoment m, int start, int end, CameraField field)
     {
         var t = field.Arena.Tuning;
-        if (t.TakeWalkFramings == 0)
-            return null;
         var left = m.Strikes.Where(s => s.Tick >= start).ToList();
         foreach (var s in left.Where(s => s.Source is not null && CameraMoments.Apart(s) > t.MomentClose))
         {

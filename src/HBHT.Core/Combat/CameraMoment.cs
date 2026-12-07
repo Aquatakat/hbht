@@ -261,7 +261,7 @@ public static class CameraMoments
             {
                 Add(w.Body, place(w.Body, tick) ?? (w.End <= tick ? w.To : null), WalkerWeight);
                 // A walk ending in the walker's own strike is at whom it strikes; the nearest hostile is the guess for one without.
-                if (tuning.TakeWalkFramings != 0 && OwnStrike(strikes, w) is { } own)
+                if (OwnStrike(strikes, w) is { } own)
                     Add(own.Target, own.Tick == tick ? own.TargetAt : place(own.Target, tick), WalkedAtWeight);
                 else if (WalkedAt(w, tick, place, field, tuning) is { } at)
                     Add(at.Body, at.At, WalkedAtWeight);

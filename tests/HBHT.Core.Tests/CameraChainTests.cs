@@ -70,13 +70,13 @@ public sealed class CameraChainTests
     /// <summary>
     /// Dec 1's note 858: an archer walks 8 units toward his target and looses from 10 apart, a third body of the party standing near
     /// his walk's end. Before, she was who the walk was at, a subject at weight 1 dragging the aim off the two, and the take chosen, made
-    /// on one framing at the strike, pulled out while he walked in. With <see cref="CameraTuning.TakeWalkFramings"/> 0 it fails both on the bystander and
-    /// on the eye: a PullOutLeft, 24.4 from the archer as he sets off and 17.9 at the blow but 6.8 from his target then and 8.2 at it.
+    /// on one framing at the strike, pulled out while he walked in: a PullOutLeft, 24.4 from the archer as he sets off and 17.9 at the
+    /// blow but 6.8 from his target then and 8.2 at it.
     /// </summary>
     [Fact]
     public void AWalkIntoAnArrowClosesInFromWhereTheTwoStoodToWhereTheyStandAtTheStrike()
     {
-        var t = Tuning with { TakeRandom = 0, TakeWalkFramings = 1 };
+        var t = Tuning with { TakeRandom = 0 };
         var archer = new Combatant(9, Characters.Create(Characters.Alaron() with { Id = Entity(0x2109) }),
             new EntityBody(RecordId.Hex(RecordTypes.Actor, 0x33DB), 0.7f, 1, 1), new Body(Vector3.Zero, 0.7f), CombatantFlags.Active | CombatantFlags.Hostile);
         var (from, to, target, bystander) = (At(-18, 0), At(-10, 0), At(0, 0), At(-9, 4.5f));

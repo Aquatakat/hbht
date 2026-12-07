@@ -637,14 +637,6 @@ public sealed record CameraTuning
     /// <inheritdoc cref="TakeTruckBack"/>
     public float TakeTruckBackMost { get; init; } = 8;
 
-    /// <summary>
-    /// 1: a walk whose walker strikes at the end of it is walked at whom he strikes, and where he strikes from more than
-    /// <see cref="MomentClose"/> apart a moment's takes include a close-in (<see cref="TakeMove.CloseInLeft"/>), from the two framed where
-    /// they stand as the take begins to the two framed at the strike, arriving as the walk ends. 0 brings back the takes before Dec 1's
-    /// note 858 (the nearest hostile to the walk's end walked at, no close-in), for measuring against.
-    /// </summary>
-    public int TakeWalkFramings { get; init; } = 1;
-
     // ---- The chain (docs/battle-camera-design.md, section 9): the transition from one take to the next, in degrees of turn.
 
     /// <summary>The most consecutive moments one take of a chain covers.</summary>
