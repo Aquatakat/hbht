@@ -42,7 +42,11 @@ public sealed record CameraStrike(Beat Beat, int Tick, BeatKind Kind, Combatant 
 public sealed record CameraSubject(Combatant Body, Vector3 At, float Weight);
 
 /// <summary>A moment's subjects at one drawn tick: a strike's, or for a moment with none, its start's.</summary>
-public sealed record CameraSubjects(int Tick, IReadOnlyList<CameraSubject> Bodies);
+/// <param name="SetsOff">
+/// A walk's first tick drawn one after another (rule 24): the walker setting off, judged as any subject tick but not framed by the
+/// base poses, which frame where the moment's walks and strikes end (<see cref="CameraTakes.BasePoses"/>).
+/// </param>
+public sealed record CameraSubjects(int Tick, IReadOnlyList<CameraSubject> Bodies, bool SetsOff = false);
 
 /// <summary>
 /// One scheduled action as the camera sees it (docs/systems/battle-camera.md, section 6): its results, its walks of
@@ -74,6 +78,9 @@ public sealed record CameraMoment(int Start, int End, CameraShape Shape, IReadOn
 public static class CameraMoments
 {
     public const float TargetWeight = 1f, SourceWeight = 0.5f, WalkerWeight = 0.5f, WalkedAtWeight = 1f;
+
+    /// <summary>A walker followed, drawn one after another (rule 24): as much the picture's subject as a target, since the walk is all there is to see.</summary>
+    public const float FollowedWeight = 1f;
 
     /// <summary>Each scheduled action with something left to show from the timeline's now as an arc, in the order of their landing ticks.</summary>
     public static IReadOnlyList<CameraArc> Arcs(BattleTimeline timeline, CameraTuning tuning)
@@ -149,11 +156,12 @@ public static class CameraMoments
             else
                 groups.Add([arc]);
         }
-        var moments = groups.Select(g => Make(g, place, field, tuning)).ToList();
+        var follow = timeline.OneAfterAnother ? timeline.Now : (int?)null;
+        var moments = groups.Select(g => Make(g, place, field, tuning, follow)).ToList();
         foreach (var arc in arcs.Where(x => x.Strikes.Count == 0 && x.Walks.Count > 0))
         {
             if (!moments.Any(m => m.Start <= arc.End && arc.Start <= m.End))
-                moments.Add(Make([arc], place, field, tuning));
+                moments.Add(Make([arc], place, field, tuning, follow));
         }
         moments.Sort((x, y) => x.Start != y.Start ? x.Start.CompareTo(y.Start) : x.End.CompareTo(y.End));
         // Drawn one after another, the wait before the turn is known to be long, and a take of its own for it would set off toward the
@@ -238,7 +246,11 @@ public static class CameraMoments
     public static CameraStrike? OwnStrike(IEnumerable<CameraStrike> strikes, ScheduledWalk w) =>
         strikes.Where(s => s.Source == w.Body && s.Target != w.Body && s.Tick >= w.Start).OrderBy(s => s.Tick).FirstOrDefault();
 
-    private static CameraMoment Make(List<CameraArc> arcs, BodyPlace place, IReadOnlyList<Combatant> field, CameraTuning tuning)
+    /// <param name="follow">
+    /// Drawn one after another (rule 24), the timeline's now: each walk is followed (<see cref="Follow"/>). Null under Start Early, where a
+    /// walk is a subject only at its end or its strikes, its walker at half weight.
+    /// </param>
+    private static CameraMoment Make(List<CameraArc> arcs, BodyPlace place, IReadOnlyList<Combatant> field, CameraTuning tuning, int? follow)
     {
         var strikes = arcs.SelectMany(x => x.Strikes).OrderBy(s => s.Tick).ToList();
         var walks = arcs.SelectMany(x => x.Walks).OrderBy(w => w.Start).ToList();
@@ -272,7 +284,33 @@ public static class CameraMoments
             }
             subjects.Add(new CameraSubjects(tick, [.. bodies.Values]));
         }
+        if (follow is { } now)
+            Follow(subjects, strikes, walks, place, now);
         return new CameraMoment(start, end, shape, arcs, strikes, walks, subjects);
+    }
+
+    /// <summary>
+    /// Drawn one after another (rule 24), each walk of the moment followed: a subject tick as it sets off (its first step, or
+    /// <paramref name="now"/> where that's past), the walker alone at full weight, which a take must hold then rather than frame where
+    /// it ends and wait; and for a moment of walks with no strike, the walker at full weight as it arrives, beside whom it walked at.
+    /// Through the walk it's the walk term's (<see cref="CameraTuning.TakeWalkFollowed"/>), not more subject ticks: a subject tick
+    /// prices the heaviest body off the middle, which would make the scorer prefer a take holding the walker in the middle the whole
+    /// way (a truck) to one framing both ends and going between.
+    /// </summary>
+    private static void Follow(List<CameraSubjects> subjects, List<CameraStrike> strikes, List<ScheduledWalk> walks, BodyPlace place, int now)
+    {
+        foreach (var w in walks)
+        {
+            var from = Math.Max(w.Start, now);
+            if (from < w.End && place(w.Body, from) is { } at && !subjects.Any(s => s.Tick == from))
+                subjects.Add(new CameraSubjects(from, [new CameraSubject(w.Body, at, FollowedWeight)], SetsOff: true));
+            if (strikes.Count > 0)
+                continue;
+            var i = subjects.FindIndex(s => s.Tick == w.End && !s.SetsOff);
+            if (i >= 0)
+                subjects[i] = subjects[i] with { Bodies = [.. subjects[i].Bodies.Select(b => b.Body == w.Body ? b with { Weight = FollowedWeight } : b)] };
+        }
+        subjects.Sort((x, y) => x.Tick.CompareTo(y.Tick));
     }
 
     /// <summary>Each body of some subjects, by the most it weighed.</summary>

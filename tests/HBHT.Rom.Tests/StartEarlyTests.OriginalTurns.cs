@@ -70,7 +70,10 @@ public sealed partial class StartEarlyTests
             // (5278), each a first take's slow move run long and then left the other way, now left sooner; bandits split 2 to 3, 10265
             // added, the same kind (take 1's push run 51° and left at 10256, its hold's end, for a take turning back, priced against the
             // move left).
-            ["wolves"] = (0, 3), ["bandits"] = (1, 1), ["rats"] = (1, 0), ["wolves split"] = (0, 2), ["bandits split"] = (0, 3),
+            // Slice 26 (rules 24 and 25, a walk followed, and a turn back on the move left dearer drawn one after another,
+            // ChainAgainstFromApart 40): wolves 3 to 2, a first take's slow move left the other way now kept going; at 20 a reserve's walk
+            // on (bandits 15840) and the aim's ridden pan (bandits split 5257) would each have added one.
+            ["wolves"] = (0, 2), ["bandits"] = (1, 1), ["rats"] = (1, 0), ["wolves split"] = (0, 2), ["bandits split"] = (0, 3),
         };
         var misses = new List<string>();
         foreach (var (name, m) in fights)
@@ -120,13 +123,16 @@ public sealed partial class StartEarlyTests
         // and the actor in frame 0.93, the chain no longer spending a take on each wait. Slice 33 (rules 22 and 23: a take due as its
         // first action begins drawing, left as its hold ends): the enemy lag's median 10 to 0, worst 162 to 154, already there 12 to 13,
         // the actor in frame 0.93 to 0.967, walkers in frame on their first tick 53 to 56; no stretch waited in a finished action's take
-        // with another still to come (2 before, 45 ticks; on the three tapes 7, 740 ticks).
+        // with another still to come (2 before, 45 ticks; on the three tapes 7, 740 ticks). Slice 26 (rules 24 and 25: a walk of
+        // MomentWalk or more a subject from its first step, priced out of frame over the whole of it): walkers in frame 0.92 to 0.94, on
+        // their first tick 56 to 60, the stop on the last 76; the actor in frame 0.967 to 0.954, the bandits' boss at 10460 (a turn back
+        // dearer, the take before kept going, his wind-up 0.68 in frame where it was whole).
         var (median, p90, worst, there, count) = t.EnemyLag;
         Assert.True(count == 25, t.ToString());
         Assert.True(median <= 0 && p90 <= 108 && worst <= 154 && there >= 13, t.ToString());
-        Assert.True(t.EnemyInFrame >= 0.966f, t.ToString());
+        Assert.True(t.EnemyInFrame >= 0.95f, t.ToString());
         Assert.True(t.Lingers.Count == 0, string.Join("; ", t.Lingers));
-        Assert.True(t.Walks.Count == 77 && t.WalkInFrame >= 0.91f && t.Walks.Count(w => w.FirstInFrame) >= 56 && t.Walks.Count(w => w.LastInFrame) >= 76, t.ToString());
+        Assert.True(t.Walks.Count == 77 && t.WalkInFrame >= 0.94f && t.Walks.Count(w => w.FirstInFrame) >= 60 && t.Walks.Count(w => w.LastInFrame) >= 76, t.ToString());
         Assert.True(t.ShortWalksWithMoment == 0, t.ToString());
         Assert.True(t.Waits.Count == 74 && t.Waits.Count(w => w.Moved) <= 2 && t.WaitsClosing(0.18f) <= 2 && t.WaitClosedMost <= 0.21f, t.ToString());
     }

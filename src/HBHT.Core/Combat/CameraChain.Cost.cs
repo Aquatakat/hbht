@@ -118,7 +118,7 @@ public static partial class CameraChain
             {
                 against = reached.Move is { } rm && Way(rm) != way;
                 if (left.Move is { } lm && Way(lm) != way)
-                    terms.Add(new(AgainstFrom, t.ChainAgainstFrom));
+                    terms.Add(new(AgainstFrom, after.On ? t.ChainAgainstFromApart : t.ChainAgainstFrom));
             }
             // The start with no move, where the camera was moving a moment ago (gap B): a turn back against the way it last turned,
             // however small, or into a take turning back, or a slide back along its last slide, is the picture going one way and

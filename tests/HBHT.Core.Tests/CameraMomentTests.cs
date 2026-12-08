@@ -276,4 +276,64 @@ public sealed class CameraMomentTests
         Assert.Single(s.Bodies, x => x.Body == _a);
         Assert.Equal(1f, s.Bodies.Single(x => x.Body == _a).Weight);
     }
+
+    // ---- A walk followed (rules 24 and 25, drawn one after another)
+
+    [Fact]
+    public void DrawnOneAfterAnotherAWalkWithNoStrikeIsASubjectFromItsFirstStep()
+    {
+        // Wolf 5's walk on 203538: 9 units and nothing else. Drawn one after another the walker is a subject at full weight setting off
+        // and arriving, beside whom it walked at; under Start Early only its end, the walker at half weight.
+        var wolf = Foe(5);
+        var tl = Timeline(null, Action(0, wolf, 0, walks: [Walk(wolf, At(0, 0), At(9, 0), 5, 300)]));
+        Vector3? Place(Combatant b, int t) => b == wolf ? At(9 * Math.Clamp((t - 5) / 295f, 0, 1), 0) : b == _a ? At(11, 0) : null;
+
+        var apart = Assert.Single(CameraMoments.Of(tl with { OneAfterAnother = true }, Place, Tuning, [wolf, _a]));
+        Assert.Equal(2, apart.Subjects.Count);
+        var off = apart.Subjects[0];
+        Assert.True(off.SetsOff);
+        Assert.Equal(5, off.Tick);
+        Assert.Equal(At(0, 0), Assert.Single(off.Bodies).At);
+        Assert.Equal(CameraMoments.FollowedWeight, off.Bodies[0].Weight);
+        var arrives = apart.Subjects[1];
+        Assert.False(arrives.SetsOff);
+        Assert.Equal(300, arrives.Tick);
+        Assert.Equal(1f, arrives.Bodies.Single(x => x.Body == wolf).Weight);
+        Assert.Equal(1f, arrives.Bodies.Single(x => x.Body == _a).Weight);
+
+        var early = Assert.Single(CameraMoments.Of(tl, Place, Tuning, [wolf, _a]));
+        var s = Assert.Single(early.Subjects);
+        Assert.Equal(300, s.Tick);
+        Assert.Equal(CameraMoments.WalkerWeight, s.Bodies.Single(x => x.Body == wolf).Weight);
+    }
+
+    [Fact]
+    public void DrawnOneAfterAnotherAWalkIntoAStrikeIsASubjectSettingOffAndItsStrikeUnchanged()
+    {
+        var wolf = Foe(5);
+        var tl = Timeline(null, Action(0, wolf, 0, [Hit(wolf, At(9, 0), _a, At(10, 0), 380)], [Walk(wolf, At(0, 0), At(9, 0), 5, 300)]))
+            with { OneAfterAnother = true };
+        Vector3? Place(Combatant b, int t) => b == wolf ? At(9 * Math.Clamp((t - 5) / 295f, 0, 1), 0) : b == _a ? At(10, 0) : null;
+        var m = Assert.Single(CameraMoments.Of(tl, Place, Tuning, [wolf, _a]));
+        Assert.Equal([5, 380], m.Subjects.Select(s => s.Tick));
+        Assert.True(m.Subjects[0].SetsOff);
+        // At the strike as under Start Early: the struck 1, the walker his source at half.
+        Assert.Equal(CameraMoments.SourceWeight, m.Subjects[1].Bodies.Single(x => x.Body == wolf).Weight);
+    }
+
+    [Fact]
+    public void AWalkUnderMomentWalkMakesNothingEitherWay()
+    {
+        // Rule 25: a couple of steps isn't a walk, drawn one after another or not.
+        var wolf = Foe(5);
+        var steps = Action(0, wolf, 0, walks: [Walk(wolf, At(0, 0), At(2.5f, 0), 5, 160)]);
+        Vector3? Place(Combatant b, int t) => b == wolf ? At(2.5f, 0) : b == _a ? At(4, 0) : null;
+        Assert.Empty(CameraMoments.Of(Timeline(null, steps), Place, Tuning, [wolf, _a]));
+        Assert.Empty(CameraMoments.Of(Timeline(null, steps) with { OneAfterAnother = true }, Place, Tuning, [wolf, _a]));
+        // A step before a shot: the shot's own subjects alone, nothing setting off.
+        var shot = Action(0, wolf, 0, [Hit(wolf, At(2.5f, 0), _a, At(9, 0), 200)], [Walk(wolf, At(0, 0), At(2.5f, 0), 5, 160)]);
+        var m = Assert.Single(CameraMoments.Of(Timeline(null, shot) with { OneAfterAnother = true }, Place, Tuning, [wolf, _a]));
+        Assert.Equal([200], m.Subjects.Select(s => s.Tick));
+        Assert.Empty(m.Approach);
+    }
 }

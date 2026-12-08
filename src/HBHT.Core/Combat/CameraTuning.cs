@@ -397,6 +397,17 @@ public sealed record CameraTuning
     public int TakeWalkWindow { get; init; } = 120;
 
     /// <summary>
+    /// Drawn one after another (rule 24), a walk of <see cref="MomentWalk"/> or more is priced over the whole of it, not its last
+    /// <see cref="TakeWalkWindow"/>: each second its walker is out of frame costs this, up to <see cref="TakeWalkFollowedMost"/>. A
+    /// second of the walker off the screen is worth about 20° of turn, so a whole walk ignored (Wolf 5's 6.4 s on <c>203538</c>, 4.5 s of
+    /// it out) is worth about the 90° the camera would turn to go with it, and never more than a cut's 400 shares out to rule 12.
+    /// </summary>
+    public float TakeWalkFollowed { get; init; } = 20;
+
+    /// <inheritdoc cref="TakeWalkFollowed"/>
+    public float TakeWalkFollowedMost { get; init; } = 120;
+
+    /// <summary>
     /// The view's angle round from the source-target line against the one the arc's reach asks for (side-on at <see cref="MomentClose"/>
     /// or less, along the line with the source behind the target at <see cref="MomentFar"/> or more): this a degree.
     /// </summary>
@@ -505,6 +516,14 @@ public sealed record CameraTuning
     /// <summary>A transition turning against the move of the take it leaves: a slow move that a pan then leaves the other way, a new move
     /// beginning, which the eye minds less than a pan arriving and coming back.</summary>
     public float ChainAgainstFrom { get; init; } = 20;
+
+    /// <summary>
+    /// <see cref="ChainAgainstFrom"/> where the actions are drawn one after another (the original turns): a walk followed there (rule 24)
+    /// is a take of its own beside the one before, and at 20 the chain bought a walk's start framing by turning back on the slow move it
+    /// left (rule 25's go and come back: the scripted bandits' reserve walking on at 15834, 24° back). At 40, a turn back costs about
+    /// what turning 40° more would, and the reversals the fights pin fall below where they stood (9 to 8); nothing is refused for it.
+    /// </summary>
+    public float ChainAgainstFromApart { get; init; } = 40;
 
     /// <inheritdoc cref="ChainAgainstInto"/>
     public float ChainAgainstLeast { get; init; } = 2;

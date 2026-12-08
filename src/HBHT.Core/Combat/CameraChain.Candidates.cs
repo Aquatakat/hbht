@@ -104,8 +104,9 @@ public static partial class CameraChain
         int? otherwise = null;
         // Drawn one after another (rules 22 and 23), a take is due as its first action begins drawing (its arc's start: a walk's first
         // step or the wind-up's), the actor watched from its beginning; where the transition can't get there by then, the strike's
-        // lead stands, as an approach's does. An action already begun (a sequence's first) keeps the strike's.
-        if (field.Arena.OneAfterAnother && m.Strikes.Count > 0 && ms[0].Start > now && ms[0].Start < due)
+        // lead stands, as an approach's does. An action already begun (a sequence's first) keeps the strike's. A walk with no strike is
+        // due so too (rule 24): its first step.
+        if (field.Arena.OneAfterAnother && (m.Strikes.Count > 0 || m.Approach.Count > 0 && !ms[0].Lull) && ms[0].Start > now && ms[0].Start < due)
             (otherwise, due) = (due, ms[0].Start);
         foreach (var w in m.Approach)
         {

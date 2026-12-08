@@ -352,7 +352,8 @@ public static class CameraTakes
     public static IReadOnlyList<CameraInstant> Instants(CameraMoment m, int start, int end, CameraField field)
     {
         var ticks = new SortedSet<int> { start, end };
-        foreach (var s in m.Subjects.Where(s => s.Tick >= start && s.Tick <= end))
+        // A walker setting off is judged by the walk's own terms (Judge), in frame or not, not centred.
+        foreach (var s in m.Subjects.Where(s => s.Tick >= start && s.Tick <= end && !s.SetsOff))
             ticks.Add(s.Tick);
         // Rule 12: each strike's source through its wind-up, from when the camera is due in the take (ChainLead before the strike) to the
         // blow, at TakeWindUp ticks evenly spread and the strike's own; those before the span are past, and the rest share the cost.
@@ -388,7 +389,7 @@ public static class CameraTakes
             foreach (var s in m.Strikes.Where(s => s.Tick == tick && s.TargetAt is not null))
                 beats.Add(new CameraBeat(s.Target, s.Source, m.Arcs.FirstOrDefault(a => a.Strikes.Contains(s))?.Reach ?? 0,
                     s.Source is null || s.Source == s.Target ? field.Facing?.Invoke(s.Target, tick) : null));
-            var subjects = m.Subjects.FirstOrDefault(s => s.Tick == tick && s.Tick >= start)?.Bodies ?? [];
+            var subjects = m.Subjects.FirstOrDefault(s => s.Tick == tick && s.Tick >= start && !s.SetsOff)?.Bodies ?? [];
             list.Add(new CameraInstant(tick, beats, subjects, field.BodiesAt(tick), attackers.GetValueOrDefault(tick)));
         }
         return list;
@@ -468,10 +469,25 @@ public static class CameraTakes
             }
         }
         var t = field.Arena.Tuning;
+        // Drawn one after another (rule 24), the whole walk is watched, each second of it out of frame priced; else its last stretch.
+        var followed = field.Arena.OneAfterAnother;
+        // And the walker in frame as it sets off, as a subject unseen is priced (rule 24's "in frame", not the middle: a subject tick's
+        // off-middle term would favour a take holding the walker centred from its first step over one that frames both ends).
+        for (var si = 0; si < m.Subjects.Count; si++)
+        {
+            var s = m.Subjects[si];
+            if (!s.SetsOff || s.Tick < take.Start || s.Tick > take.End)
+                continue;
+            foreach (var b in s.Bodies)
+            {
+                if (!field.Arena.Framed(take.At(s.Tick), new ShotSubject(b.At, b.Body.Body.ScaledRadius)))
+                    terms.Add(new(CameraScorer.WalkerUnseen, t.TakeSubjectUnseen * b.Weight));
+            }
+        }
         for (var wi = 0; wi < m.Approach.Count; wi++)
         {
             var w = m.Approach[wi];
-            var (a, b) = (Math.Max(Math.Max(w.Start, w.End - t.TakeWalkWindow), take.Start), Math.Min(w.End, take.End));
+            var (a, b) = (Math.Max(followed ? w.Start : Math.Max(w.Start, w.End - t.TakeWalkWindow), take.Start), Math.Min(w.End, take.End));
             if (b < a)
                 continue;
             var (outside, samples) = (0, 0);
@@ -487,7 +503,9 @@ public static class CameraTakes
                     break;
             }
             if (outside > 0)
-                terms.Add(new(CameraScorer.WalkerUnseen, t.TakeWalkUnseen * outside / samples));
+                terms.Add(new(CameraScorer.WalkerUnseen, followed
+                    ? MathF.Min(t.TakeWalkFollowedMost, t.TakeWalkFollowed * (b - a) / 60f * outside / samples)
+                    : t.TakeWalkUnseen * outside / samples));
         }
         return new(null, CameraScorer.Together(terms, scratch.Groups));
     }
@@ -502,7 +520,8 @@ public static class CameraTakes
         if (ms.Count == 1)
             return ms[0];
         var subjects = ms.SelectMany(m => m.Subjects).GroupBy(s => s.Tick).OrderBy(g => g.Key)
-            .Select(g => new CameraSubjects(g.Key, [.. g.SelectMany(s => s.Bodies).GroupBy(b => b.Body).Select(b => b.MaxBy(x => x.Weight)!)]))
+            .Select(g => new CameraSubjects(g.Key, [.. g.SelectMany(s => s.Bodies).GroupBy(b => b.Body).Select(b => b.MaxBy(x => x.Weight)!)],
+                g.All(s => s.SetsOff)))
             .ToList();
         return new CameraMoment(ms.Min(m => m.Start), ms.Max(m => m.End), ms.Aggregate(CameraShape.None, (s, m) => s | m.Shape),
             [.. ms.SelectMany(m => m.Arcs)], [.. ms.SelectMany(m => m.Strikes).OrderBy(s => s.Tick)], [.. ms.SelectMany(m => m.Approach).OrderBy(w => w.Start)],
@@ -536,14 +555,28 @@ public static class CameraTakes
             var groups = SubjectTicks(m, start).Select(g => g.Bodies.Select(b => new ShotSubject(b.At, b.Body.Body.ScaledRadius, b.Weight)).ToList()).ToList();
             return ([.. two.Select(b => new ShotSubject(b.At, b.Body.Body.ScaledRadius, b.Weight))], Middle(two)!.Value, by, groups);
         }
+        // Drawn one after another (rule 24), a take of a walk with no strike at all in its span: from the walker framed where it sets off
+        // (where it stands as the take begins) to the base pose, which frames where it stops with whom it walked at, arriving as it stops.
+        if (field.Arena.OneAfterAnother && left.Count == 0
+            && m.Approach.Where(w => w.End > start && w.Start < end).OrderByDescending(w => w.Length).FirstOrDefault() is { } walk
+            && field.Place(walk.Body, start) is { } setsOff)
+        {
+            var groups = SubjectTicks(m, start).Select(g => g.Bodies.Select(b => new ShotSubject(b.At, b.Body.Body.ScaledRadius, b.Weight)).ToList()).ToList();
+            return ([new ShotSubject(setsOff, walk.Body.Body.ScaledRadius, CameraMoments.FollowedWeight)], setsOff, Math.Min(end, walk.End), groups);
+        }
         return null;
     }
 
-    /// <summary>A moment's subject groups from <paramref name="start"/> on; with none left, its last (a strike already struck, still held).</summary>
+    /// <summary>
+    /// A moment's subject groups from <paramref name="start"/> on that a base pose frames; with none left, its last (a strike already
+    /// struck, still held). A walker setting off (<see cref="CameraSubjects.SetsOff"/>) isn't framed by them: they frame where the walks
+    /// and strikes end, and the takes that go from the setting off to there are their moves (<see cref="Moves"/>).
+    /// </summary>
     private static List<CameraSubjects> SubjectTicks(CameraMoment m, int start)
     {
-        var left = m.Subjects.Where(s => s.Tick >= start).OrderBy(s => s.Tick).ToList();
-        return left.Count > 0 ? left : m.Subjects.Count > 0 ? [m.Subjects.MaxBy(s => s.Tick)!] : [];
+        var framed = m.Subjects.Where(s => !s.SetsOff).ToList();
+        var left = framed.Where(s => s.Tick >= start).OrderBy(s => s.Tick).ToList();
+        return left.Count > 0 ? left : framed.Count > 0 ? [framed.MaxBy(s => s.Tick)!] : [];
     }
 
     private static Vector3? Middle(IReadOnlyList<CameraSubject> bodies)

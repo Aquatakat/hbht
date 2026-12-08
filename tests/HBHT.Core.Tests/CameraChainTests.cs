@@ -109,6 +109,59 @@ public sealed class CameraChainTests
             Assert.True(field.Arena.Framed(best.At(tick), new ShotSubject(Place(archer, tick)!.Value, 0.7f)), $"{best.Move}: the archer out of frame at {tick}");
     }
 
+    /// <summary>
+    /// Rule 24 (203538 3014, Wolf 5): a wolf walks 9 units at Abrecan and does nothing. Drawn one after another a take can frame the wolf
+    /// where it sets off and close on where it stops with Abrecan, arriving as it stops, never passing that framing; the scorer prices
+    /// the walker out of frame over the whole walk and as it sets off. Under Start Early no such candidate is made and only the walk's
+    /// last stretch is priced.
+    /// </summary>
+    [Fact]
+    public void DrawnOneAfterAnotherAWalkWithNoStrikeHasATakeFromWhereItSetsOffToWhereItStops()
+    {
+        var t = Tuning with { TakeRandom = 0 };
+        var wolf = new Combatant(9, Characters.Create(Characters.Alaron() with { Id = Entity(0x2109) }),
+            new EntityBody(RecordId.Hex(RecordTypes.Actor, 0x33DB), 0.7f, 1, 1), new Body(Vector3.Zero, 0.7f), CombatantFlags.Active | CombatantFlags.Hostile);
+        var (from, to, hero) = (At(-20, 0), At(-11, 0), At(-9, 0));
+        var walk = new ScheduledWalk(wolf, 0, 0, 380, from, to, 9, [from, to]);
+        var action = new ScheduledAction(0, wolf, 0, 380, false, [walk], [], [], []);
+        Vector3? Place(Combatant c, int tick) => c == wolf ? Vector3.Lerp(from, to, Math.Clamp(tick / 380f, 0, 1)) : c == _a ? hero : null;
+        var tl = new BattleTimeline(1, 0, 0, [action], true, null, null);
+        CameraField FieldOf(bool apart) => new(new CameraArena(Worlds.Ground(-50, 50).Lens(), Bounds, t) { OneAfterAnother = apart }, Place, [wolf, _a]);
+
+        var apart = FieldOf(true);
+        var m = Assert.Single(CameraMoments.Of(tl with { OneAfterAnother = true }, Place, t, [wolf, _a]));
+        var bases = CameraTakes.BasePoses(m, 0, null, CameraDice.For(1, 0), apart);
+        var takes = CameraTakes.Moves(bases, m, 0, 380, apart);
+        var close = takes.Where(k => k.Move is TakeMove.CloseInLeft or TakeMove.CloseInRight).ToList();
+        Assert.NotEmpty(close);
+        foreach (var k in close)
+        {
+            Assert.Equal(380, k.By);
+            Assert.True(apart.Arena.Framed(k.At(0), new ShotSubject(from, 0.7f)), $"{k.Move}: the wolf out of frame setting off");
+            Assert.True(apart.Arena.Framed(k.At(380), new ShotSubject(to, 0.7f)) && apart.Arena.Framed(k.At(380), new ShotSubject(hero, 0.7f)));
+            // Rule 9: the aim and the distance arrive and hold; the turn runs on (rule 4).
+            Assert.Equal(k.At(380).Aim, k.Running(500).Aim);
+            Assert.Equal(k.At(380).Distance, k.Running(500).Distance, 3);
+            Assert.NotEqual(k.Running(380).Yaw, k.Running(500).Yaw);
+        }
+        // A take that frames only where it stops pays for the wolf out of frame as it sets off and through the walk.
+        var instants = CameraTakes.Instants(m, 0, 380, apart);
+        var held = takes.Where(k => k.Move is TakeMove.OrbitLeft && !apart.Arena.Framed(k.At(0), new ShotSubject(from, 0.7f)))
+            .Select(k => CameraTakes.Judge(k, m, instants, apart, false)).FirstOrDefault(j => j.Allowed);
+        if (held is not null)
+            Assert.True(Term(held.Terms, CameraScorer.WalkerUnseen) >= t.TakeSubjectUnseen, $"{Term(held.Terms, CameraScorer.WalkerUnseen)}");
+        var best = CameraChain.Plan([m], 0, Pose(to, 90, 12, 8), CameraDice.For(1, 0), apart)!.Takes[0].Take;
+        for (var tick = 0; tick <= 380; tick += 20)
+            Assert.True(apart.Arena.Framed(best.At(tick), new ShotSubject(Place(wolf, tick)!.Value, 0.7f)), $"{best.Move}: the wolf out of frame at {tick}");
+
+        // Under Start Early: no such candidate, the moment as it was.
+        var early = FieldOf(false);
+        var me = Assert.Single(CameraMoments.Of(tl, Place, t, [wolf, _a]));
+        Assert.DoesNotContain(me.Subjects, s => s.SetsOff);
+        Assert.DoesNotContain(CameraTakes.Moves(CameraTakes.BasePoses(me, 0, null, CameraDice.For(1, 0), early), me, 0, 380, early),
+            k => k.Move is TakeMove.CloseInLeft or TakeMove.CloseInRight);
+    }
+
     [Fact]
     public void ATakeOverTwoMomentsHoldsBothTargetsAtTheirStrikes()
     {
