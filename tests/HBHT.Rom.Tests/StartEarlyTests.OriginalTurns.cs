@@ -126,10 +126,12 @@ public sealed partial class StartEarlyTests
         // with another still to come (2 before, 45 ticks; on the three tapes 7, 740 ticks). Slice 26 (rules 24 and 25: a walk of
         // MomentWalk or more a subject from its first step, priced out of frame over the whole of it): walkers in frame 0.92 to 0.94, on
         // their first tick 56 to 60, the stop on the last 76; the actor in frame 0.967 to 0.954, the bandits' boss at 10460 (a turn back
-        // dearer, the take before kept going, his wind-up 0.68 in frame where it was whole).
+        // dearer, the take before kept going, his wind-up 0.68 in frame where it was whole). Slice 35 (rule 27: a result with no line
+        // seen toward the struck's face): the 90th percentile 108 to 133, the bandits' boss's two self-casts (bandits 2476, bandits split
+        // 3160) reached 39 ticks later (lag 94 to 133) as the camera comes round 59° toward his face from 172° behind, in frame throughout.
         var (median, p90, worst, there, count) = t.EnemyLag;
         Assert.True(count == 25, t.ToString());
-        Assert.True(median <= 0 && p90 <= 108 && worst <= 154 && there >= 13, t.ToString());
+        Assert.True(median <= 0 && p90 <= 133 && worst <= 154 && there >= 13, t.ToString());
         Assert.True(t.EnemyInFrame >= 0.95f, t.ToString());
         Assert.True(t.Lingers.Count == 0, string.Join("; ", t.Lingers));
         Assert.True(t.Walks.Count == 77 && t.WalkInFrame >= 0.94f && t.Walks.Count(w => w.FirstInFrame) >= 60 && t.Walks.Count(w => w.LastInFrame) >= 76, t.ToString());

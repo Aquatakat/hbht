@@ -162,6 +162,48 @@ public sealed class CameraChainTests
             k => k.Move is TakeMove.CloseInLeft or TakeMove.CloseInRight);
     }
 
+    /// <summary>
+    /// Rule 27 (204600 7329, Brenna's potion): a potion drunk 2.2 s after the plan begins, by a body the camera stands behind, first in
+    /// its plan. Drawn one after another the poses round toward her front are candidates and the face is priced over the turn, so the
+    /// plan comes round toward her face in one move, no cut, seeing her as it lands. Under Start Early it's planned as before: near the
+    /// present yaw, the term at <see cref="CameraTuning.TakeFace"/>.
+    /// </summary>
+    [Fact]
+    public void DrawnOneAfterAnotherAPotionSeenFromBehindIsPlannedRoundTowardItsFace()
+    {
+        var at = At(0, 0);
+        var beat = new Beat(new DrawnAction(0, _a, 0), _a, BeatKind.Effect, 132);
+        var drink = new ScheduledResult(beat, 0, BeatKind.Effect, _a, _a, 132, at, at, 162, 162);
+        var action = new ScheduledAction(0, _a, 0, 162, false, [], [drink], [], []);
+        Vector3? Place(Combatant c, int tick) => c == _a ? at : null;
+        var tl = new BattleTimeline(1, 0, 0, [action], true, null, null);
+        // She faces +X; yaw -90° puts the eye on -X, behind her (CameraScorerTests' face test).
+        var behind = Pose(at, -90, 12, 8);
+        float Off(Shot? pose) => Vector2.Normalize(new Vector2(pose!.Value.Eye.X - at.X, pose.Value.Eye.Z - at.Z)) is var e
+            ? MathF.Acos(Math.Clamp(e.X, -1, 1)) * 180 / MathF.PI : 0;
+        CameraChainPlan PlanOf(bool apart)
+        {
+            var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50).Lens(), Bounds, Tuning) { OneAfterAnother = apart }, Place, [_a],
+                (c, _) => c == _a ? Vector2.UnitX : null);
+            var m = Assert.Single(CameraMoments.Of(tl with { OneAfterAnother = apart }, Place, Tuning, [_a]));
+            return CameraChain.Plan([m], 0, behind, CameraDice.For(1, 0), field)!;
+        }
+
+        var plan = PlanOf(true);
+        Assert.DoesNotContain(plan.Transitions, x => x.Cut);
+        // Round toward her front by the result, past what a first take's near window (15°) could give, seen as it lands.
+        Assert.True(Off(plan.At(132)) < 180 - 2 * Tuning.TakeNear, $"{Off(plan.At(132)):F0}° off her front at the result");
+        Assert.True(new CameraArena(Worlds.Ground(-50, 50).Lens(), Bounds, Tuning).Framed(plan.At(132)!.Value, new ShotSubject(at, 0.7f)));
+        // One move: the bearing never turns back toward her back on the way.
+        for (var tick = 6; tick <= 162; tick += 6)
+            Assert.True(Off(plan.At(tick)) <= Off(plan.At(tick - 6)) + 0.5f, $"turned back at {tick}: {Off(plan.At(tick - 6)):F1} to {Off(plan.At(tick)):F1}");
+
+        // Under Start Early, the first take within TakeNear of where the camera stands.
+        var early = PlanOf(false);
+        Assert.True(MathF.Abs(Shot.Wrap(early.Takes[0].Take.From.Yaw - behind.Yaw)) <= Tuning.TakeNear * Deg + 1e-3f);
+        Assert.True(Off(early.At(132)) > Off(plan.At(132)));
+    }
+
     [Fact]
     public void ATakeOverTwoMomentsHoldsBothTargetsAtTheirStrikes()
     {

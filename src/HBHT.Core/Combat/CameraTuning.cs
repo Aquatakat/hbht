@@ -420,6 +420,13 @@ public sealed record CameraTuning
     /// </summary>
     public float TakeFace { get; init; } = 1;
 
+    /// <summary>
+    /// <see cref="TakeFace"/> where the actions are drawn one after another (rule 27): over <see cref="ChainTurn"/>'s 1 a degree, so
+    /// coming round toward the band is worth its turn where the chain's own prices say there's time; and the first group of a plan
+    /// holding such a result has its candidates made round as far as <see cref="TakeNearLater"/>.
+    /// </summary>
+    public float TakeFaceApart { get; init; } = 3;
+
     /// <summary>How far off the struck's front the eye may be before <see cref="TakeFace"/> is paid, degrees.</summary>
     public float TakeFaceBand { get; init; } = 60;
 

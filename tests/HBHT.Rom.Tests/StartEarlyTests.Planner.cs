@@ -177,6 +177,66 @@ public sealed partial class StartEarlyTests
     /// <summary>For proving a change exact (env <c>HBHT_PLANNER_POSES</c>): every drawn tick's pose of each fight measured, appended to the file it names.</summary>
     private static readonly string? PosesFile = Environment.GetEnvironmentVariable("HBHT_PLANNER_POSES");
 
+    /// <summary>
+    /// For rule 27 (env <c>HBHT_PLANNER_FACES</c>): every result with no line (no source, or the struck its own) of each fight measured,
+    /// appended to the file it names, with the bearing from the struck's facing to the eye (0 its front) as the driver's sequence began,
+    /// at the result and at its hold's end, the yaw turned between, and the cuts.
+    /// </summary>
+    private static readonly string? FacesFile = Environment.GetEnvironmentVariable("HBHT_PLANNER_FACES");
+
+    private sealed class FaceWatch
+    {
+        private readonly Dictionary<(Combatant, int), (int HoldEnd, float? Began, float? At, float? Held, float Turned, int Cuts, int From)> _seen = [];
+        private readonly List<(Combatant Who, int Strike, int HoldEnd)> _open = [];
+        private (int Tick, Shot Pose)? _began;
+        private Shot? _last;
+        private bool _driving;
+
+        public void Step(int d, Shot shot, bool cut, bool driving, BattleComposer composer)
+        {
+            if (driving && !_driving)
+                _began = (d, shot);
+            _driving = driving;
+            var turned = _last is { } l && !cut ? MathF.Abs(Shot.Wrap(shot.Yaw - l.Yaw)) * 180 / MathF.PI : 0;
+            _last = shot;
+            foreach (var res in composer.Timeline().Actions.SelectMany(a => a.Results))
+            {
+                if (res.Source is not null && res.Source != res.Target || _seen.ContainsKey((res.Target, res.Strike)) || res.Strike < d)
+                    continue;
+                var began = _began is { } b && driving ? Off(res.Target, b.Pose, b.Tick) : null;
+                _seen[(res.Target, res.Strike)] = (res.HoldEnd, began, null, null, 0, 0, _began is { } b2 && driving ? b2.Tick : d);
+                _open.Add((res.Target, res.Strike, res.HoldEnd));
+            }
+            foreach (var (who, strike, hold) in _open)
+            {
+                var k = (who, strike);
+                var s = _seen[k];
+                if (d > hold)
+                    continue;
+                if (s.Began is null && _began is { } b && driving && d < strike)
+                    (s.Began, s.From) = (Off(who, b.Pose, b.Tick), b.Tick);
+                s.Turned += turned;
+                s.Cuts += cut ? 1 : 0;
+                if (d == strike)
+                    s.At = Off(who, shot, d);
+                if (d == hold)
+                    s.Held = Off(who, shot, d);
+                _seen[k] = s;
+            }
+
+            float? Off(Combatant who, Shot pose, int tick)
+            {
+                if (composer.BodyAt(who, tick) is not { } at || composer.FacingAt(who, tick) is not { } f || f.LengthSquared() < 1e-6f)
+                    return null;
+                var e = new Vector2(pose.Eye.X - at.X, pose.Eye.Z - at.Z);
+                return e.LengthSquared() < 1e-6f ? null : MathF.Acos(Math.Clamp(Vector2.Dot(Vector2.Normalize(e), Vector2.Normalize(f)), -1, 1)) * 180 / MathF.PI;
+            }
+        }
+
+        public IEnumerable<string> Lines(string name) => _seen.OrderBy(k => k.Key.Item2).Select(k => string.Create(CultureInfo.InvariantCulture,
+            $"FACE {name} {k.Key.Item2} {k.Key.Item1.Sheet.Name} ({(k.Key.Item1.Hostile ? "enemy" : "party")}) from {k.Value.From}: began {k.Value.Began:F0} at {k.Value.At:F0} held {k.Value.Held:F0} (hold to {k.Value.HoldEnd}), turned {k.Value.Turned:F0}, cuts {k.Value.Cuts}"));
+    }
+
     /// <summary>The scripted fights the driven camera is measured over; HBHT_PLANNER_FIGHTS (comma-separated) narrows them while surveying.</summary>
     private static string[] PlannerFightNames => Environment.GetEnvironmentVariable("HBHT_PLANNER_FIGHTS") is { Length: > 0 } only
         ? only.Split(',') : ["wolves", "bandits", "rats", "wolves split", "bandits split"];
@@ -224,6 +284,7 @@ public sealed partial class StartEarlyTests
         var paced = tuning.Contains("PlannerThread=1", StringComparison.Ordinal);
         var frame = System.Diagnostics.Stopwatch.GetTimestamp();
         var poses = new List<string>();
+        var faces = new FaceWatch();
         var run = play(player ?? Dwelling, r =>
         {
             r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning.Parse(tuning);
@@ -250,6 +311,8 @@ public sealed partial class StartEarlyTests
                 if (PosesFile is not null)
                     poses.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name} {d} {cut} {shot.Aim.X:R},{shot.Aim.Y:R},{shot.Aim.Z:R},{shot.Yaw:R},{shot.Pitch:R},{shot.Distance:R}"));
                 var driving = director.Driver.Active;
+                if (FacesFile is not null)
+                    faces.Step(d, shot, cut, driving, composer);
                 var live = composer.Live is not null;
                 // Every turn opening, a turn straight into another's among them: the turn shown, the character seen, the nearest enemy
                 // within OpeningReach framed, a farther one framed where the nearest isn't; the look's angle from the nearest's bearing, the
@@ -603,6 +666,9 @@ public sealed partial class StartEarlyTests
         if (PosesFile is not null)
             lock (PlannerFights)
                 File.AppendAllLines(PosesFile, poses);
+        if (FacesFile is not null)
+            lock (PlannerFights)
+                File.AppendAllLines(FacesFile, faces.Lines(name));
         m.Watched = run.Watch;
         m.Measures?.Done();
         var dr = run.Drawing.Director.Driver;

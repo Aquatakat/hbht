@@ -123,6 +123,11 @@ public static partial class CameraChain
         var bodies = m.Subjects.SelectMany(s => s.Bodies).Select(b => b.Body).Distinct().ToList();
         (g.AtNow, g.AtDue, g.AtReady) = (HeldAt(now), HeldAt(due), HeldAt(ready));
         var near = first == 0 ? t.TakeNear : t.TakeNearLater;
+        // Drawn one after another (rule 27), a first group holding a result with no line seen from past the face's band has the poses
+        // round toward the struck's front made too, as far as a later group's: the even yaws are 30 degrees apart, so a window cut at
+        // the band's edge would hold the grid's nearest yaw short of it, and TakeNearLater is the turn a later take is trusted with.
+        if (first == 0 && near < t.TakeNearLater && field.Arena.OneAfterAnother && present is { } seen && FacedAway(seen))
+            near = t.TakeNearLater;
         var bases = CameraTakes.BasePoses(m, start, present, dice, field, whole: ms.Count > 1, near: present is null ? 180 : near);
         var takes = CameraTakes.Moves(bases, m, start, end, field);
         if (near < 180 && present is { } p)
@@ -134,6 +139,27 @@ public static partial class CameraChain
         var cheap = Candidates(g, takes, present, field);
         into.Add(g);
         return cheap;
+
+        // A strike of the group with no line whose struck, as it lands, faces away from the eye of the pose the plan starts from by
+        // more than the face's band.
+        bool FacedAway(Shot from)
+        {
+            if (t.TakeFaceApart <= 0)
+                return false;
+            foreach (var s in m.Strikes)
+            {
+                if (s.Source is not null && s.Source != s.Target || s.TargetAt is not { } at || s.Tick < start
+                    || field.Facing?.Invoke(s.Target, s.Tick) is not { } facing || facing.LengthSquared() <= 1e-6f)
+                    continue;
+                var bearing = new Vector2(from.Eye.X - at.X, from.Eye.Z - at.Z);
+                if (bearing.LengthSquared() <= 1e-6f)
+                    continue;
+                var off = MathF.Acos(Math.Clamp(Vector2.Dot(Vector2.Normalize(bearing), Vector2.Normalize(facing)), -1, 1)) * 180 / MathF.PI;
+                if (off > t.TakeFaceBand)
+                    return true;
+            }
+            return false;
+        }
 
         List<HeldBody> HeldAt(int tick)
         {
