@@ -98,6 +98,8 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
             var m = MeasurePlanner(name, fight: ((p, b) => Play(build, CombatTurns.StartEarly, p, begun: b), player));
             TestContext.Current.TestOutputHelper?.WriteLine($"{name}: {m}");
             TestContext.Current.TestOutputHelper?.WriteLine($"{name}: cuts while watching {string.Join("; ", m.CutNotes)}");
+            if (Environment.GetEnvironmentVariable("HBHT_PLANNER_OUT") is { Length: > 0 } file)
+                File.AppendAllLines(file, [$"battle {name}: {m}", $"battle {name}: {m.Watch()}; {m.Arrivals()}", .. m.CutNotes.Select(n => "  " + n), .. m.Notes.Select(n => "  " + n)]);
             Seen(name, m.Watched!, Check);
             Watched(name, m, Check);
         }
