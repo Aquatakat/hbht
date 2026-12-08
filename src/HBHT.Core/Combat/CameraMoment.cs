@@ -129,7 +129,8 @@ public static class CameraMoments
     /// lands before that moment's last hold ends and they stand at one place (<see cref="OnePlace"/>). An arc with no result
     /// makes a moment only where no other moment overlaps it in time. Then the lull, if the last moment ends before the player's turn is
     /// expected to open (<see cref="BattleTimeline.TurnOpensBy"/>), holding the last moment's bodies of weight 1 (its targets and whoever
-    /// was walked at), not its sources and walkers. What is past is left out (<see cref="Arc"/>); every result left
+    /// was walked at), not its sources and walkers; where the actions are drawn one after another (<see cref="BattleTimeline.OneAfterAnother"/>)
+    /// only with no other moment, the last moment's take running on through the wait (rule 26). What is past is left out (<see cref="Arc"/>); every result left
     /// is in exactly one moment.
     /// </summary>
     /// <param name="bodies">The bodies on the field, among which an approach's walked-at body is found (<see cref="WalkedAt"/>); none, none is.</param>
@@ -155,7 +156,10 @@ public static class CameraMoments
                 moments.Add(Make([arc], place, field, tuning));
         }
         moments.Sort((x, y) => x.Start != y.Start ? x.Start.CompareTo(y.Start) : x.End.CompareTo(y.End));
-        if (timeline.TurnOpensBy is { } opens)
+        // Drawn one after another, the wait before the turn is known to be long, and a take of its own for it would set off toward the
+        // last bodies struck (rule 26): the last moment's take covers it and runs on till the turn opens. A sequence with no moment
+        // still has the lull, so its slow move (rule 4).
+        if (timeline.TurnOpensBy is { } opens && !(timeline.OneAfterAnother && moments.Count > 0))
         {
             var lastEnd = moments.Count > 0 ? moments.Max(m => m.End) : timeline.Now - 1;
             if (lastEnd < opens)

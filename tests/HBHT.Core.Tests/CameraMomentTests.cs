@@ -140,6 +140,23 @@ public sealed class CameraMomentTests
     }
 
     [Fact]
+    public void DrawnOneAfterAnotherTheWaitMakesNoTakeOfItsOwnButANothingButWaitStillDoes()
+    {
+        // Rule 26: drawn one after another (the original turns), the last moment's take covers the wait; under Start Early the lull is made.
+        var action = Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50)]);
+        Vector3? Place(Combatant b, int t) => b == _a ? At(0, 0) : b == _b ? At(2, 0) : null;
+        var overlapping = CameraMoments.Of(Timeline(200, action), Place, Tuning);
+        Assert.Equal(2, overlapping.Count);
+        Assert.True(overlapping[1].Lull);
+        var drawnInTurn = CameraMoments.Of(Timeline(200, action) with { OneAfterAnother = true }, Place, Tuning);
+        Assert.False(Assert.Single(drawnInTurn).Lull);
+        Assert.Equal(80, drawnInTurn[0].End);
+        // A sequence with nothing in it but the wait still has its lull, so its slow move (rule 4).
+        var nothing = CameraMoments.Of(new BattleTimeline(1, 100, 100, [], true, null, 200, OneAfterAnother: true), Place, Tuning);
+        Assert.True(Assert.Single(nothing).Lull);
+    }
+
+    [Fact]
     public void AStrikeBetweenCloseAndFarIsMidAndAWalkSitsBesideTheClass()
     {
         var mid = Timeline(null, Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(8, 0), 50)]));

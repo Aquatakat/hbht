@@ -57,7 +57,7 @@ public sealed partial class BattleComposer
         Refresh();
         var core = _core!.Value;
         int? opens = TurnOpensIn(1 << 20) is { } n ? _drawn + n : null;
-        return new BattleTimeline(_version, _drawn, core.Recorded, core.Actions, core.Complete, core.Ending, opens);
+        return new BattleTimeline(_version, _drawn, core.Recorded, core.Actions, core.Complete, core.Ending, opens, !Overlaps);
     }
 
     /// <summary>
@@ -547,8 +547,13 @@ public enum TimelineChange
 /// The drawn tick the player's next turn opens on at the soonest (<see cref="BattleComposer.TurnOpensIn"/>): from results alone, so it can open
 /// later. Null while one isn't waiting or an action before it has no start.
 /// </param>
+/// <param name="OneAfterAnother">
+/// Whether the actions are drawn one after another, each beginning as the one before ends, every part on the ticks it was recorded: the
+/// original turns (<see cref="BattleComposer.Overlaps"/> false). False under Start Early, where they overlap. The one fact the camera
+/// branches on for the original turns (battle-camera.md, sections 5 and 13).
+/// </param>
 public sealed record BattleTimeline(int Version, int Now, int Recorded, IReadOnlyList<ScheduledAction> Actions, bool Complete, TimelineEnd? Ending,
-    int? TurnOpensBy);
+    int? TurnOpensBy, bool OneAfterAnother = false);
 
 /// <summary>How a timeline's sequence ends: the player's next turn, whose, or the battle over (<see cref="Turn"/> none).</summary>
 public sealed record TimelineEnd(Combatant? Turn)

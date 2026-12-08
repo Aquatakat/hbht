@@ -52,7 +52,7 @@ public sealed partial class StartEarlyTests
     /// What the player sees under the original turns (section 13's <see cref="Watched"/>: every result seen as it strikes, never at rest a
     /// second while watching, the caps between cuts, the eye above ground, the last blow watched, the bridges and arrivals in the limits),
     /// and a turn opening on its own shot, over the five fights. Today's misses are pinned by name (section 16): bandits split's aim at
-    /// 22.8 u/s² for two ticks at 18690, two eases summed; and the cuts while watching and the reversals, counted by fight.
+    /// 21.9 u/s² at 16648; and the cuts while watching and the reversals, counted by fight.
     /// </summary>
     [Fact]
     public void TheOriginalTurnsAreWatchedInTheScriptedFights()
@@ -60,13 +60,16 @@ public sealed partial class StartEarlyTests
         var fights = OriginalTurnsFights();
         var output = TestContext.Current.TestOutputHelper;
         // The misses known (section 16), each by the fight and the start of what Watched says.
+        // Slice 34 (rule 26) moved bandits split's pictures: its aim at 22.7 u/s² at 18690 went and one at 21.9 at 16648 came, the
+        // sequence begun from the turn's still opening at 16527, by its shape the same summed eases (section 16), which slice 33 mends.
         var known = new (string Fight, string Starts, string Has)[]
         {
-            ("bandits split", "bandits split: aim acceleration 22.7", "at 1869"),
+            ("bandits split", "bandits split: aim acceleration 21.9", "at 16648"),
         };
         var expected = new Dictionary<string, (int Cuts, int Reversals)>
         {
-            ["wolves"] = (0, 5), ["bandits"] = (1, 2), ["rats"] = (1, 0), ["wolves split"] = (0, 3), ["bandits split"] = (0, 3),
+            // Slice 34 (rule 26): wolves 5 to 4 and bandits split 3 to 2, reversals that were moves into a wait's own take.
+            ["wolves"] = (0, 4), ["bandits"] = (1, 2), ["rats"] = (1, 0), ["wolves split"] = (0, 3), ["bandits split"] = (0, 2),
         };
         var misses = new List<string>();
         foreach (var (name, m) in fights)
@@ -111,13 +114,15 @@ public sealed partial class StartEarlyTests
         // Dec 7, slice 32 (every plan searched at once): enemy actions 25, lag median 10, 90th 108, worst 174, 12 already there, the actor
         // in frame 0.92 of its span; walks of MomentWalk or more 77 (the reserves walking on among them), the walker in frame 0.91, on
         // the first tick 53, the stop on the last 76; walks of a unit up to MomentWalk 44, none with a moment (rule 25); waits 74, the eye
-        // closing on the body over 18% in 5, at most 33%.
+        // closing on the body over 18% in 5, at most 33%. Slice 34 (rule 26: the wait keeps its shot, no take of its own): waits moved
+        // 8 to 2, neither closing; over 18% 5 to 2, at most 20%, both the rats' last take's own running push; the worst lag 174 to 162
+        // and the actor in frame 0.93, the chain no longer spending a take on each wait.
         var (median, p90, worst, there, count) = t.EnemyLag;
         Assert.True(count == 25, t.ToString());
-        Assert.True(median <= 10 && p90 <= 108 && worst <= 174 && there >= 12, t.ToString());
-        Assert.True(t.EnemyInFrame >= 0.91f, t.ToString());
+        Assert.True(median <= 10 && p90 <= 108 && worst <= 162 && there >= 12, t.ToString());
+        Assert.True(t.EnemyInFrame >= 0.92f, t.ToString());
         Assert.True(t.Walks.Count == 77 && t.WalkInFrame >= 0.90f && t.Walks.Count(w => w.FirstInFrame) >= 53 && t.Walks.Count(w => w.LastInFrame) >= 76, t.ToString());
         Assert.True(t.ShortWalksWithMoment == 0, t.ToString());
-        Assert.True(t.Waits.Count == 74 && t.WaitsClosing(0.18f) <= 5 && t.WaitClosedMost <= 0.34f, t.ToString());
+        Assert.True(t.Waits.Count == 74 && t.Waits.Count(w => w.Moved) <= 2 && t.WaitsClosing(0.18f) <= 2 && t.WaitClosedMost <= 0.21f, t.ToString());
     }
 }
