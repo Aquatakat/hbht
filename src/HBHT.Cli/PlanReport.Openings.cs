@@ -25,6 +25,9 @@ internal static partial class PlanReport
             public bool Cut, Chained, First, Seen, NearestFramed, Nearer, Unseen;
             public bool? SameSide;
             public string? NearestHid;
+            // With no enemy on the field, the spawn the opening looked to, where a reserve will stand, how far off its bearing and away.
+            public string? Reserve;
+            public float? OffReserve, ReserveFar;
             public string Terms = "";
             public float Turn, OffMiddle, Yaw, Eye, Pitch, AimMoved, DistanceWas, PitchWas;
             public float? OffNearest, NearestFar, After, AimedAt;
@@ -101,6 +104,14 @@ internal static partial class PlanReport
                         }
                         o.NearestHid = arena.Sees(drawn, enemies[0].Sphere, bodies)?.ToString();
                     }
+                    if (enemies.Count == 0 && drawing.Director.Driver.Log!.Openings is { Count: > 0 } looked && looked[^1].Who == who
+                        && looked[^1].Choice is { Reserve: { } spawn, ReserveAt: { } spot })
+                    {
+                        var to = new Vector2(spot.At.X - me.At.X, spot.At.Z - me.At.Z);
+                        (o.Reserve, o.ReserveFar, o.NearestFramed) = (spawn, to.Length(), arena.Framed(drawn, spot));
+                        if (to.Length() > 1e-3f)
+                            o.OffReserve = MathF.Abs(Shot.Wrap(drawn.Yaw - Shot.YawOf(Vector2.Normalize(to)))) * 180 / MathF.PI;
+                    }
                     o.Framed = enemies.Count(x => arena.Framed(drawn, x.Sphere));
                     o.Enemies = enemies.Count;
                     o.At = me.At;
@@ -168,8 +179,13 @@ internal static partial class PlanReport
 
         private static string Line(Opening o) => string.Create(CultureInfo.InvariantCulture,
             $"opened {o.Session} (drawn {o.Tick}) {o.Who}{(o.First ? " first turn" : o.Chained ? " from another's turn" : "")}: {(o.Cut ? "cut" : "kept")} {o.Turn:F0}° (aim {o.AimMoved:F1}, from {o.DistanceWas:F1} at {o.PitchWas:F0}°), "
-            + $"off nearest {(o.OffNearest is { } a ? a.ToString("F0", CultureInfo.InvariantCulture) + "°" : "-")} ({o.NearestFar:F1} off{(o.NearestFramed ? ", framed" : "")}{(o.NearestHid is { } nh ? ", nearest " + nh : "")}{(o.SameSide is { } ss ? ss ? ", side kept" : ", side changed" : "")}{(o.Terms == "" ? "" : ", costs " + o.Terms)}), eye {o.Eye:F1} at {o.Pitch:F0}°{(o.Nearer ? $" FELL BACK to {o.OffNearest:F0} off, {o.Eye:F1} ({o.Why})" : "")}{(o.Unseen ? " NO POSE SEES THEM" : "")}, "
+            + $"{Toward(o)}{(o.NearestFramed ? ", framed" : "")}{(o.NearestHid is { } nh ? ", nearest " + nh : "")}{(o.SameSide is { } ss ? ss ? ", side kept" : ", side changed" : "")}{(o.Terms == "" ? "" : ", costs " + o.Terms)}), eye {o.Eye:F1} at {o.Pitch:F0}°{(o.Nearer ? $" FELL BACK to {o.OffNearest:F0} off, {o.Eye:F1} ({o.Why})" : "")}{(o.Unseen ? " NO POSE SEES THEM" : "")}, "
             + $"{(o.Seen ? "seen" : "UNSEEN")} {o.OffMiddle:F2} off middle, enemies framed {o.Framed} of {o.Enemies}");
+
+        // The opening's look: off the nearest enemy, or with none on the field, off the spawn where a reserve will stand.
+        private static string Toward(Opening o) => o.Reserve is { } spawn
+            ? string.Create(CultureInfo.InvariantCulture, $"no enemy on the field, off {spawn} where a reserve will stand {o.OffReserve:F0}° ({o.ReserveFar:F1} off")
+            : string.Create(CultureInfo.InvariantCulture, $"off nearest {(o.OffNearest is { } a ? a.ToString("F0", CultureInfo.InvariantCulture) + "°" : "-")} ({o.NearestFar:F1} off");
 
         private static string MoveText(Opening o) => o.MovedAt is { } m
             ? string.Create(CultureInfo.InvariantCulture, $"first moved {m - o.Tick} ticks on: aim across {o.Across:F2}, along {o.Along:F2}, eye distance {o.EyeChange:F2}")

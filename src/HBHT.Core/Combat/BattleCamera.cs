@@ -131,6 +131,9 @@ public sealed class BattleCamera
     /// <summary>What has the picture, in words.</summary>
     public string Kind { get; private set; } = "";
 
+    /// <summary>The spawn the turn's opening looked to with no enemy on the field (<see cref="CameraDriver.OpeningReserve"/>), for <see cref="Kind"/>.</summary>
+    internal Func<string?>? OpeningReserve { get; set; }
+
     /// <summary>How often it has cut rather than moved.</summary>
     public int Cuts { get; private set; }
 
@@ -563,7 +566,7 @@ public sealed class BattleCamera
             _standHeld = true;
             return found;
         }
-        Kind = "the turn's opening";
+        Kind = OpeningReserve?.Invoke() is { } reserve ? $"the turn's opening, no enemy on the field, looking to {reserve}, where a reserve will stand" : "the turn's opening";
         _standHeld = false;
         var still = Flat(me - _stood.At) < 0.05f;
         _stood = still ? _stood with { Ticks = _stood.Ticks + 1 } : (0, me, null);

@@ -21,7 +21,7 @@ public sealed partial class CameraDriver
         var field = Field(battle, composer, t);
         var tick = composer.Timeline().Now;
         // The battle's first turn was chosen in its intro, which has pushed in onto it (Intro): the same choice, kept or cut as any.
-        var choice = _intro is { } i && i.Who == who ? i.Choice : CameraOpening.Choose(who, last, tick, field);
+        var choice = _intro is { } i && i.Who == who ? i.Choice : CameraOpening.Choose(who, last, tick, field, Reserves(battle, who));
         _intro = null;
         // Kept only where the pose shown, both as drawn now and where the mover comes to rest, already is the one chosen to within what
         // the eye can't tell; every other opening cuts, the battle's first turn and a turn straight from another's included.
@@ -29,10 +29,22 @@ public sealed partial class CameraDriver
         _opening = (who, choice, keep ? last : choice?.Pose, keep);
         Log?.Openings.Add((tick, who, choice, keep));
         Log?.Note(choice is { } c
-            ? FormattableString.Invariant($"{tick}: {who.Sheet.Name}'s turn opens{(keep ? " on the pose shown" : "")}, the pose chosen turned {Shot.Wrap(c.Pose.Yaw - last.Yaw) / Deg:F0}°, cost {c.Judgement.Cost:F1}{(c.Nearer || c.Outside ? FormattableString.Invariant($", fell back to {c.Pose.Distance:F1} at {Shot.Wrap(c.Pose.Yaw - last.Yaw) / Deg:F0}° ({c.Why})") : "")}{(c.Unseen ? $", NO POSE IN THE BAND SEES THEM ({c.Why})" : "")} ({c.Candidates} poses, {c.Judged} judged)")
+            ? FormattableString.Invariant($"{tick}: {who.Sheet.Name}'s turn opens{(keep ? " on the pose shown" : "")}, the pose chosen turned {Shot.Wrap(c.Pose.Yaw - last.Yaw) / Deg:F0}°, cost {c.Judgement.Cost:F1}{(c.Nearer || c.Outside ? FormattableString.Invariant($", fell back to {c.Pose.Distance:F1} at {Shot.Wrap(c.Pose.Yaw - last.Yaw) / Deg:F0}° ({c.Why})") : "")}{(c.Unseen ? $", NO POSE IN THE BAND SEES THEM ({c.Why})" : "")}{(c.Reserve is { } r ? $", no enemy on the field, looking to {r}, where a reserve will stand" : "")} ({c.Candidates} poses, {c.Judged} judged)")
             : FormattableString.Invariant($"{tick}: {who.Sheet.Name}'s turn opens, no opening shot sees them"));
         return _opening.Value.Pose is { } q ? (q, keep) : null;
     }
+
+    /// <summary>With no living enemy on the field, the spawn of set 0 the nearest reserve to come will take, which the opening of the turn
+    /// now held looked to; null otherwise. F3's intent says so.</summary>
+    public string? OpeningReserve => _opening is { Choice.Reserve: { } r } ? r : null;
+
+    /// <summary>
+    /// Where the next reserves will stand (<see cref="Battle.ReserveSpawns"/>), for <paramref name="who"/>'s opening: read from the battle
+    /// only while it's that turn's, as it is at every opening (the hold runs only while the battle waits on the player, and the intro's
+    /// first turn is the battle's), so a battle run ahead of the drawing is never read for a later state. Nothing drawn, nothing changed.
+    /// </summary>
+    private static IReadOnlyList<(string Name, Vector3 At)>? Reserves(Battle battle, Combatant who) =>
+        battle.Current == who && battle.ReservesToCome ? battle.ReserveSpawns() : null;
 
     /// <summary>The intro's push in (<see cref="Intro"/>): whose turn it opens, the opening chosen, its path and its length, drawn ticks.</summary>
     private (Combatant Who, CameraOpeningChoice Choice, CameraPath Path, int Ticks)? _intro;
@@ -53,7 +65,7 @@ public sealed partial class CameraDriver
         {
             var field = Field(battle, composer, t);
             var tick = composer.Timeline().Now;
-            if (CameraOpening.Choose(who, null, tick + left, field) is not { } choice)
+            if (CameraOpening.Choose(who, null, tick + left, field, Reserves(battle, who)) is not { } choice)
                 return null;
             var to = choice.Pose;
             // Farther back, less far, then nearer (a pull out onto it) where the eye back there is refused.
@@ -78,7 +90,7 @@ public sealed partial class CameraDriver
                 path = CameraPath.Between(from, default, to, default, ticks, limits, exact: true);
             _intro = i = (who, choice, path, ticks);
             _opening = null;
-            Log?.Note(FormattableString.Invariant($"{tick}: the intro pushes in onto {who.Sheet.Name}'s opening over {ticks} ticks, from {from.Distance:F1} to {to.Distance:F1}{(refused.Count > 0 ? $" ({string.Join(", ", refused.Distinct())} farther)" : "")}, cost {choice.Judgement.Cost:F1} ({choice.Candidates} poses, {choice.Judged} judged){(choice.Unseen ? $", NO POSE IN THE BAND SEES THEM ({choice.Why})" : "")}"));
+            Log?.Note(FormattableString.Invariant($"{tick}: the intro pushes in onto {who.Sheet.Name}'s opening over {ticks} ticks, from {from.Distance:F1} to {to.Distance:F1}{(refused.Count > 0 ? $" ({string.Join(", ", refused.Distinct())} farther)" : "")}, cost {choice.Judgement.Cost:F1} ({choice.Candidates} poses, {choice.Judged} judged){(choice.Unseen ? $", NO POSE IN THE BAND SEES THEM ({choice.Why})" : "")}{(choice.Reserve is { } r ? $", no enemy on the field, looking to {r}, where a reserve will stand" : "")}"));
         }
         var at = Math.Clamp(i.Ticks - left, 0, i.Ticks);
         return (i.Path.At(at, i.Choice.Pose), i.Path.At(Math.Min(at + 1, i.Ticks), i.Choice.Pose));

@@ -70,6 +70,32 @@ public sealed partial class Battle
     }
 
     /// <summary>
+    /// Where the next reserves will stand, as far as the battle knows without drawing a number or changing anything: the spawn of set 0
+    /// of each slot <see cref="SpawnReserves"/> would fill (empty, or its combatant dead or gone), in order, as many as there are reserves
+    /// to come, with the cell's point on the floor the spawn names (the enemies' side, the party's in an ambush, as <see cref="Spawn"/>
+    /// names it). For the camera's opening (docs/systems/battle-camera.md, section 11): <see cref="ChooseSpawn"/>'s fallback to another
+    /// set where the point is taken, and a reserve fleeing as it arrives, aren't foreseen. Empty with none to come.
+    /// </summary>
+    public IReadOnlyList<(string Name, Vector3 At)> ReserveSpawns()
+    {
+        var list = new List<(string, Vector3)>();
+        if (InPlay <= PartySize || !ReserveWaits)
+            return list;
+        var left = Math.Min(Enemies.Count, MaxEnemies) - NextReserve;
+        for (var slot = PartySize; slot < InPlay && list.Count < left; slot++)
+        {
+            if (_slots[slot] is { } old && !old.Sheet.IsDead && !old.Gone)
+                continue;
+            var name = SpawnPoint(CollisionByte == AmbushByte, 0, slot - PartySize);
+            if (Arena.Point(name) is not { } point)
+                continue;
+            var cell = CellOf(point);
+            list.Add((name, Origin + new Vector3(cell.X, point.Position.Y, cell.Y)));
+        }
+        return list;
+    }
+
+    /// <summary>
     /// Where a reserve comes in (<c>Combat.ChooseSpawn</c>, <c>0x8005D748</c>, through <c>Combat.SpawnPosition</c>, one draw for its
     /// direction): its slot's letter of set 0, on the enemies' side (the party's in an ambush); if that's taken on the grid or a body
     /// stands too near (<c>0x8005D474</c>: within its radius and the newcomer's), the first free and clear of each set 0–4 in turn,

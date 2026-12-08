@@ -250,6 +250,7 @@ public sealed class BattleDirector
             return Drawn();
         }
         Driver.End();
+        Camera.OpeningReserve ??= () => Driver.OpeningReserve;
         // The rest of the player's turn (section 4): the opening's hold, a menu, the hand on the camera, a throw's or an area's aim.
         Camera.Hold(_scene, facts.Original, composer.Live is null, (who, last, now) =>
         {

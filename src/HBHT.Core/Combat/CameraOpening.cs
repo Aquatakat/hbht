@@ -10,15 +10,16 @@ namespace HBHT.Core.Combat;
 /// <param name="Nearest">The nearest living enemy across the ground, whose bearing the look is held to; null with none.</param>
 /// <param name="Nearer">Brought nearer than <see cref="CameraTuning.PlannerOpenDistance"/>, as no pose in the band at it was allowed.</param>
 /// <param name="Why">Where brought nearer or unseen, what refused the poses at the set distance, by refusal.</param>
+/// <param name="Reserve">With no living enemy on the field, the spawn the nearest reserve to come will take, which the look was held to instead. <c>ReserveAt</c>: the body of the character's size taken to stand there.</param>
 /// <param name="Unseen">No pose in the band saw the character even brought nearer: the band's middle at the set distance, unseen.</param>
 public sealed record CameraOpeningChoice(Shot Pose, CameraJudgement Judgement, int Candidates, int Judged, int SightTests,
-    Combatant? Nearest, bool Nearer = false, bool Unseen = false, string? Why = null, bool Outside = false);
+    Combatant? Nearest, bool Nearer = false, bool Unseen = false, string? Why = null, bool Outside = false, string? Reserve = null, ShotSubject? ReserveAt = null);
 
 /// <summary>
 /// The opening shot of a party member's turn (docs/systems/battle-camera.md, section 11, rule 17):
 /// one constructed shot, the follow camera's own pose, aimed at the character's centre from <see cref="CameraTuning.PlannerOpenDistance"/>
 /// back and <see cref="CameraTuning.PlannerOpenPitch"/> up, looking within <see cref="CameraTuning.PlannerOpenBand"/> of the nearest living
-/// enemy's bearing at any distance (no enemy: the yaw of the view last had). The yaw inside the band is the one free number: the pose must
+/// enemy's bearing at any distance (no enemy: the nearest spawn a reserve to come will take; with none to come, the yaw of the view last had). The yaw inside the band is the one free number: the pose must
 /// see the character; it would rather look over the character's shoulder, <see cref="CameraTuning.PlannerOpenShoulder"/> off the bearing
 /// on either side, paying <see cref="CameraTuning.PlannerOpenShoulderCost"/> a degree off that (<see cref="Shoulder"/>); then the nearest enemy out of frame or behind a body (<see cref="NearestHidden"/>), the others out of frame by
 /// nearness (<see cref="OthersOut"/>), and the turn from the view last had (<see cref="Turned"/>) are small costs. Terrain between the eye
@@ -36,9 +37,11 @@ public static class CameraOpening
     /// <summary>
     /// The opening pose for <paramref name="who"/> at drawn tick <paramref name="tick"/>, from the view last had, <paramref name="last"/>;
     /// null only where the character isn't on the field. With no view had (<paramref name="last"/> null: the battle's first turn, chosen
-    /// in its intro), nothing is paid for turning, so the shoulder's own cost picks the side.
+    /// in its intro), nothing is paid for turning, so the shoulder's own cost picks the side. <paramref name="reserves"/>: where the next
+    /// reserves will stand (<see cref="Battle.ReserveSpawns"/>), looked to only where no living enemy is on the field.
     /// </summary>
-    public static CameraOpeningChoice? Choose(Combatant who, Shot? last, int tick, CameraField field)
+    public static CameraOpeningChoice? Choose(Combatant who, Shot? last, int tick, CameraField field,
+        IReadOnlyList<(string Name, Vector3 At)>? reserves = null)
     {
         var t = field.Arena.Tuning;
         var arena = field.Arena;
@@ -48,10 +51,22 @@ public static class CameraOpening
             return null;
 
         // Every living enemy by its distance across the ground, a reserve like any other.
-        var enemies = bodies.Where(b => b.Body.Hostile && !b.Body.Sheet.IsDead && !b.Body.Freed)
+        var living = bodies.Where(b => b.Body.Hostile && !b.Body.Sheet.IsDead && !b.Body.Freed)
             .Select(b => (b, Far: Flat(b.At - me.At))).OrderBy(e => e.Far).ToList();
-        var nearest = enemies.Count > 0 ? enemies[0].b : (CameraBody?)null;
-        var centre = nearest is { } n && Flat(n.At - me.At) > 1e-3f
+        var nearest = living.Count > 0 ? living[0].b : (CameraBody?)null;
+        // No living enemy, and reserves to come: the points they'll take stand for the enemies, each a body of the character's size
+        // standing on it, framed or not (a point has no body to hide behind, nor to hide another).
+        var enemies = living.Select(e => (Sphere: e.b.Sphere, e.Far)).ToList();
+        string? reserve = null;
+        if (living.Count == 0 && reserves is { Count: > 0 })
+        {
+            var spots = reserves.Select(r => (r.Name, Sphere: new ShotSubject(r.At + Vector3.UnitY * me.Radius, me.Radius)))
+                .Select(r => (r.Name, r.Sphere, Far: Flat(r.Sphere.At - me.At))).OrderBy(r => r.Far).ToList();
+            enemies = spots.Select(r => (r.Sphere, r.Far)).ToList();
+            reserve = spots[0].Name;
+        }
+        var near = enemies.Count > 0 ? enemies[0].Sphere : (ShotSubject?)null;
+        var centre = near is { } n && Flat(n.At - me.At) > 1e-3f
             ? Shot.YawOf(Vector2.Normalize(new Vector2(n.At.X - me.At.X, n.At.Z - me.At.Z)))
             : last?.Yaw ?? 0;
 
@@ -73,7 +88,7 @@ public static class CameraOpening
             yaws.Add((had.Yaw, 0));
         // Over either shoulder: the nearest enemy just beside the character in the picture, where the shot would rather stand.
         var shoulder = Math.Clamp(t.PlannerOpenShoulder, 0, t.PlannerOpenBand) * Deg;
-        if (nearest is not null && shoulder > 0)
+        if (near is not null && shoulder > 0)
         {
             yaws.Add((Shot.Wrap(centre + shoulder), 0));
             yaws.Add((Shot.Wrap(centre - shoulder), 0));
@@ -105,13 +120,13 @@ public static class CameraOpening
                     terms.Add(new(Turned, turned));
                 // Inside the band, each degree off the shoulder (PlannerOpenShoulder), further out or nearer the line, costs; the turn
                 // from the view last had then only picks the side.
-                if (nearest is not null && past == 0
+                if (near is not null && past == 0
                     && MathF.Abs(MathF.Abs(Shot.Wrap(yaw - centre)) - shoulder) / Deg * t.PlannerOpenShoulderCost is var sh and > 1e-4f)
                     terms.Add(new(Shoulder, sh));
                 var others = 0f;
                 for (var i = 1; i < enemies.Count; i++)
                 {
-                    if (!arena.Framed(pose, enemies[i].b.Sphere))
+                    if (!arena.Framed(pose, enemies[i].Sphere))
                         others += t.PlannerOpenOthers * t.PlannerOpenNear / (t.PlannerOpenNear + enemies[i].Far);
                 }
                 if (others > 0)
@@ -138,7 +153,8 @@ public static class CameraOpening
                 continue;
             }
             var terms = c.Terms;
-            if (nearest is { } ne && arena.Sees(c.Pose, ne.Sphere, bodies) is CameraRefusal.TargetOutOfFrame or CameraRefusal.TargetHiddenByBody)
+            if (nearest is { } ne ? arena.Sees(c.Pose, ne.Sphere, bodies) is CameraRefusal.TargetOutOfFrame or CameraRefusal.TargetHiddenByBody
+                : near is { } spot && !arena.Framed(c.Pose, spot))
                 terms = [.. terms, new(NearestHidden, t.PlannerOpenNearestHidden)];
             var cost = terms.Sum(x => x.Cost);
             if (best is null || cost < best.Value.Cost || cost == best.Value.Cost && Tie(c.Pose, best.Value.Pose) < 0)
@@ -151,7 +167,7 @@ public static class CameraOpening
 
         int Tie(Shot a, Shot b)
         {
-            var mid = nearest is null ? 0 : shoulder;
+            var mid = near is null ? 0 : shoulder;
             var off = MathF.Abs(MathF.Abs(Shot.Wrap(a.Yaw - centre)) - mid).CompareTo(MathF.Abs(MathF.Abs(Shot.Wrap(b.Yaw - centre)) - mid));
             if (off != 0)
                 return off;
@@ -168,7 +184,7 @@ public static class CameraOpening
         {
             var sight = arena.SightTests - tests;
             var why = nearer || outside || unseen ? string.Join(", ", refused.Select(r => FormattableString.Invariant($"{r.Key.Item1} at {r.Key.Item2:F1} {r.Value}"))) : null;
-            return new CameraOpeningChoice(pose, new CameraJudgement(null, terms), candidates, judged, sight, nearest?.Body, nearer, unseen, why, outside);
+            return new CameraOpeningChoice(pose, new CameraJudgement(null, terms), candidates, judged, sight, nearest?.Body, nearer, unseen, why, outside, reserve, reserve is null ? null : near);
         }
     }
 
