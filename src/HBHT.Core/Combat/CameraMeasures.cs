@@ -47,7 +47,17 @@ public sealed class CameraMeasures(BattleDrawing drawing)
         public float Closed => EyeFrom <= 1e-4f ? 0 : (EyeFrom - EyeLeast) / EyeFrom;
     }
 
+    /// <summary>A stretch the driver stayed in the take of a result whose hold had ended while another action's result was still to come
+    /// (rule 23: the camera goes on to the next action rather than waiting on what's finished).</summary>
+    /// <param name="Held">The drawn tick the hold ended on.</param>
+    /// <param name="From">The first drawn tick of the stretch, <paramref name="To"/> its last.</param>
+    public sealed record Linger(int Held, int From, int To, long Session)
+    {
+        public int Ticks => To - From + 1;
+    }
+
     public List<Lag> Lags { get; } = [];
+    public List<Linger> Lingers { get; } = [];
     public List<Walk> Walks { get; } = [];
     public List<Wait> Waits { get; } = [];
 
@@ -97,6 +107,10 @@ public sealed class CameraMeasures(BattleDrawing drawing)
     private int _cuts;
     private long _waitSession;
 
+    // The latest hold among the results struck in the sequence open (its strike and end), and the linger being counted.
+    private (int Strike, int End)? _held;
+    private (int Held, int From, int To, long Session)? _linger;
+
     /// <summary>Steps the measures to the drawing's present tick; a tick already measured is skipped.</summary>
     /// <param name="session">The session tick, for the lines a script reads (the drawn tick where there's none).</param>
     public void Step(long? session = null)
@@ -126,6 +140,7 @@ public sealed class CameraMeasures(BattleDrawing drawing)
             _sequenceBegin = now;
             _driven.Clear();
             (_last, _eyeFrom, _waitMoved, _waitCut, _waitTake, _waitBody, _waitFrom) = (null, null, false, false, null, null, 0);
+            _held = null;
         }
         else if (!active && _active)
             EndSequence(now, drawing.Battle.Over);
@@ -136,6 +151,18 @@ public sealed class CameraMeasures(BattleDrawing drawing)
             var (k, travelling) = driver.Where;
             var take = plan is not null && k >= 0 && k < plan.Takes.Count ? plan.Takes[k].Take : null;
             _driven.Add((now, travelling || take is null, take?.Start ?? int.MaxValue, take?.End ?? int.MinValue));
+            // Lingering: past the latest hold, in the take that held it, with a result still to come that the take isn't for.
+            var next = tl.Actions.SelectMany(a => a.Results).Where(r => r.Strike >= now).Select(r => r.Strike).DefaultIfEmpty(int.MaxValue).Min();
+            var lingering = _held is { } h && now > h.End && !travelling && take is not null && take.Start <= h.Strike && h.Strike <= take.End
+                && next != int.MaxValue && next > take.End;
+            if (lingering && _linger is { } lg && lg.To == now - 1)
+                _linger = lg with { To = now };
+            else
+            {
+                CloseLinger();
+                if (lingering)
+                    _linger = (_held!.Value.End, now, now, at);
+            }
             // The wait: from the last result's hold ending, the eye's distance from the body the camera is on (of the result's target and
             // source, the one nearer the aim then), and whether the driver moves on.
             // A walk drawn meanwhile (of MomentWalk or more, rule 25's line; a recoil or a step is the result's own) isn't the wait: it
@@ -234,6 +261,8 @@ public sealed class CameraMeasures(BattleDrawing drawing)
             {
                 if (_last is null || r.HoldEnd >= _last.HoldEnd)
                     (_last, _eyeFrom, _waitMoved, _waitCut, _waitTake, _waitBody, _waitFrom) = (r, null, false, false, null, null, r.HoldEnd);
+                if (_held is not { } h || r.HoldEnd >= h.End)
+                    _held = (r.Strike, r.HoldEnd);
             }
         }
     }
@@ -252,8 +281,16 @@ public sealed class CameraMeasures(BattleDrawing drawing)
         return arrive;
     }
 
+    private void CloseLinger()
+    {
+        if (_linger is { } lg)
+            Lingers.Add(new Linger(lg.Held, lg.From, lg.To, lg.Session));
+        _linger = null;
+    }
+
     private void EndSequence(int now, bool over)
     {
+        CloseLinger();
         if (!over && _last is { } last && _eyeFrom is { } from && now > _waitFrom)
             Waits.Add(new Wait(_waitBody ?? last.Target, _waitFrom, now, _waitMoved, _waitCut, from, _eyeLeast, _waitSession));
         (_last, _eyeFrom, _waitBody) = (null, null, null);
@@ -266,6 +303,7 @@ public sealed class CameraMeasures(BattleDrawing drawing)
         {
             _active = false;
             _last = null;
+            CloseLinger();
         }
         foreach (var w in _walks.Values.OrderBy(w => w.Start))
         {
@@ -292,12 +330,15 @@ public sealed class CameraMeasures(BattleDrawing drawing)
     {
         var all = battles.ToList();
         return new Totals([.. all.SelectMany(b => b.Lags)], [.. all.SelectMany(b => b.Walks)], [.. all.SelectMany(b => b.Waits)],
-            all.Sum(b => b.ShortWalks), all.Sum(b => b.ShortWalksWithMoment), all.Sum(b => b.NotDriven));
+            all.Sum(b => b.ShortWalks), all.Sum(b => b.ShortWalksWithMoment), all.Sum(b => b.NotDriven)) { Lingers = [.. all.SelectMany(b => b.Lingers)] };
     }
 
     /// <summary>The measures' totals, which the slices after 32 assert against (section 15).</summary>
     public sealed record Totals(IReadOnlyList<Lag> Lags, IReadOnlyList<Walk> Walks, IReadOnlyList<Wait> Waits, int ShortWalks, int ShortWalksWithMoment, int NotDriven)
     {
+        /// <summary>The stretches waited in a finished action's take with another still to come (rule 23).</summary>
+        public IReadOnlyList<Linger> Lingers { get; init; } = [];
+
         public IReadOnlyList<Lag> Enemy => [.. Lags.Where(l => !l.Party)];
         public IReadOnlyList<Lag> Party => [.. Lags.Where(l => l.Party)];
 
@@ -349,6 +390,8 @@ public sealed class CameraMeasures(BattleDrawing drawing)
                 yield return string.Create(I, $"MEASURE lag {l.Session} {(l.Party ? "party" : "enemy")} {l.Actor.Sheet.Name.Replace(' ', '_')}_{l.Actor.Slot} first {l.First} strike {l.Strike} arrive {(l.Arrive?.ToString(I) ?? "-")} lag {l.Ticks} inframe {l.InFrame:F3}");
             foreach (var w in Walks)
                 yield return string.Create(I, $"MEASURE walk {w.Session} {w.Walker.Sheet.Name.Replace(' ', '_')}_{w.Walker.Slot} start {w.Start} end {w.End} ticks {w.Ticks} length {w.Length:F2} own {(w.EndsInOwnResult ? 1 : 0)} inframe {w.InFrame:F3} first {(w.FirstInFrame ? 1 : 0)} last {(w.LastInFrame ? 1 : 0)}");
+            foreach (var g in Lingers)
+                yield return string.Create(I, $"MEASURE linger {g.Session} held {g.Held} from {g.From} to {g.To} ticks {g.Ticks}");
             foreach (var w in Waits)
                 yield return string.Create(I, $"MEASURE wait {w.Session} {w.Subject.Sheet.Name.Replace(' ', '_')}_{w.Subject.Slot} from {w.From} to {w.To} ticks {w.Ticks} {(w.Cut ? "cut" : w.Moved ? "moved" : "ranon")} eye {w.EyeFrom:F2} least {w.EyeLeast:F2} closed {w.Closed:F3}");
         }

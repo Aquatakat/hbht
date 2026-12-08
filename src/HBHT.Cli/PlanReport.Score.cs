@@ -28,8 +28,8 @@ internal static partial class PlanReport
             if (_arena is { } f)
                 return f;
             var battle = drawing.Battle;
-            var arena = new CameraArena(battle.Lens, CameraScene.FieldOf(battle), tuning);
             var c = drawing.Composer;
+            var arena = new CameraArena(battle.Lens, CameraScene.FieldOf(battle), tuning) { OneAfterAnother = !c.Overlaps };
             return _arena = new CameraField(arena, c.BodyAt, battle.Combatants);
         }
 

@@ -352,13 +352,14 @@ public sealed partial class CameraDriver
 
     private CameraField Field(Battle battle, BattleComposer composer, CameraTuning t)
     {
-        if (_field is { } f && ReferenceEquals(_battle, battle) && ReferenceEquals(_fieldTuning, t))
+        if (_field is { } f && ReferenceEquals(_battle, battle) && ReferenceEquals(_fieldTuning, t) && f.Arena.OneAfterAnother == !composer.Overlaps)
             return f;
         if (!ReferenceEquals(_battle, battle))
             _seed = SeedOf(battle);
         (_battle, _fieldTuning) = (battle, t);
         _bounds = CameraScene.FieldOf(battle);
-        return _field = new CameraField(new CameraArena(battle.Lens, _bounds, t), composer.BodyAt, battle.Combatants, composer.FacingAt);
+        return _field = new CameraField(new CameraArena(battle.Lens, _bounds, t) { OneAfterAnother = !composer.Overlaps }, composer.BodyAt,
+            battle.Combatants, composer.FacingAt);
     }
 
     /// <summary>

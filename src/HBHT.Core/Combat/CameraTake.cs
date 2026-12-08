@@ -99,6 +99,36 @@ public sealed record CameraTake(TakeMove Move, Shot From, Shot To, int Start, in
         return Vector3.Lerp(From.Aim, To.Aim, f);
     }
 
+    /// <summary>
+    /// The drawn tick its running aim or pitch begins to move from where it holds before the take (<see cref="Running"/>): each eases
+    /// in from a little before <see cref="Start"/>; <see cref="int.MaxValue"/> where neither moves (the yaw and the distance run on
+    /// evenly before the take). A soft landing whose tail ends by then lands on a pose that isn't yet easing in, so the tail's slowing
+    /// and the take's own easing in never add (section 9, landing softly).
+    /// </summary>
+    public int Stirs
+    {
+        get
+        {
+            var at = int.MaxValue;
+            var by = By ?? End;
+            var l = PathLimits.Default;
+            if (by > Start && System.Numerics.Vector3.Distance(From.Aim, To.Aim) is var d and > 0)
+            {
+                var span = (by - Start) / 60f;
+                var w = MathF.Min(d / (span * span * 2 * l.Aim), 0.5f);
+                at = Math.Min(at, Start - (int)MathF.Ceiling(w * (by - Start)));
+            }
+            var dp = MathF.Abs(To.Pitch - From.Pitch);
+            if (End > Start && dp > 0)
+            {
+                var span = (End - Start) / 60f;
+                var w = MathF.Min(dp / (span * span * 2 * l.Pitch), 0.5f);
+                at = Math.Min(at, Start - (int)MathF.Ceiling(w * (End - Start)));
+            }
+            return at;
+        }
+    }
+
     /// <summary>Whether it moves at all (rule 4).</summary>
     public bool Moves => MathF.Abs(Turn) > 1e-5f || MathF.Abs(To.Distance - From.Distance) > 1e-4f || Vector3.DistanceSquared(From.Aim, To.Aim) > 1e-8f
         || MathF.Abs(To.Pitch - From.Pitch) > 1e-5f;
@@ -337,6 +367,11 @@ public static class CameraTakes
                 if (tick >= start && !samples.Contains(tick))
                     samples.Add(tick);
             }
+            // Drawn one after another (rule 22), the actor is watched from its beginning: its action's first drawn tick, or the span's
+            // start where that's past (a sequence's first action, begun as the turn ended), is one more of its samples.
+            if (field.Arena.OneAfterAnother && m.Arcs.FirstOrDefault(a => a.Strikes.Contains(s)) is { } arc
+                && Math.Max(arc.Start, start) is var begun && begun < s.Tick - t.ChainLead && !samples.Contains(begun))
+                samples.Add(begun);
             foreach (var tick in samples)
             {
                 var place = (tick == s.Tick ? s.SourceAt : null) ?? field.Place(s.Source!, tick) ?? s.SourceAt;

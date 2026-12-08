@@ -447,7 +447,7 @@ public sealed partial class CameraDriver
     private CameraField FrozenField(CameraTuning t)
     {
         var bodies = _battle!.Combatants.ToArray();
-        return new CameraField(new CameraArena(_battle.Lens, _bounds, t), _composer!.Frozen(bodies), bodies, _composer.FrozenFacing(bodies));
+        return new CameraField(new CameraArena(_battle.Lens, _bounds, t) { OneAfterAnother = !_composer!.Overlaps }, _composer.Frozen(bodies), bodies, _composer.FrozenFacing(bodies));
     }
 
     private void Cancel(CameraChain.Planning searching)

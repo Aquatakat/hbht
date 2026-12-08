@@ -102,6 +102,11 @@ public static partial class CameraChain
         // where the window hasn't begun as the plan is made; where the transition can't get there by then, the strike's stands (Otherwise).
         due = Math.Max(due, now);
         int? otherwise = null;
+        // Drawn one after another (rules 22 and 23), a take is due as its first action begins drawing (its arc's start: a walk's first
+        // step or the wind-up's), the actor watched from its beginning; where the transition can't get there by then, the strike's
+        // lead stands, as an approach's does. An action already begun (a sequence's first) keeps the strike's.
+        if (field.Arena.OneAfterAnother && m.Strikes.Count > 0 && ms[0].Start > now && ms[0].Start < due)
+            (otherwise, due) = (due, ms[0].Start);
         foreach (var w in m.Approach)
         {
             var window = Math.Max(w.Start, w.End - t.TakeWalkWindow);

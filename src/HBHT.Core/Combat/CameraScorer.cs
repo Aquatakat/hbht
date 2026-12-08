@@ -164,6 +164,10 @@ public sealed class CameraArena
 
     public CameraTuning Tuning { get; }
 
+    /// <summary>Whether the actions are drawn one after another (<see cref="BattleTimeline.OneAfterAnother"/>, the original turns): a
+    /// take is then due as its first action begins drawing and left as its last hold ends (section 9, slice 33).</summary>
+    public bool OneAfterAnother { get; init; }
+
     public Lens Lens => Tuning.Lens;
 
     /// <summary>The lists the scorer judges with (<see cref="CameraScorer.Judge(Shot, CameraInstant, CameraArena, bool, List{CameraTerm})"/>,
