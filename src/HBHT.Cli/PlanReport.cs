@@ -166,6 +166,8 @@ internal static partial class PlanReport
             if (c.Drawn == _lastDrawn)
                 return;
             _lastDrawn = c.Drawn;
+            if (Chain)
+                (_measures ??= new CameraMeasures(drawing)).Step(tick.Tick);
             if (_check is { } check)
             {
                 check.Pressed = drawing.Skips != _skips;
@@ -175,7 +177,10 @@ internal static partial class PlanReport
 
             var tl = c.Timeline();
             var offset = tick.Tick - tl.Now;
-            var watching = c.Live is null && !(tl.Ending?.Turn is not null && c.Actions.Actions[^1].Start is not null);
+            // Watching till the next turn's drawing begins. Drawn one after another (the original turns) every action, the turn waited
+            // on among them, has its drawn start as soon as it's recorded, ahead of the drawing; so the turn ends the watching only once
+            // the drawing has reached its start (under Start Early the turn's start is never ahead of the drawing).
+            var watching = c.Live is null && !(tl.Ending?.Turn is not null && c.Actions.Actions[^1].Start is { } turnStart && turnStart <= c.Drawn);
             var shown = tick.Tick >= from && tick.Tick <= to;
             AimTick(drawing, tl, offset);
             OpeningTick(drawing, tl, offset, shown);
@@ -249,6 +254,10 @@ internal static partial class PlanReport
 
         private int _skipsAtPlan;
 
+        // With --chain: rules 22 to 26's measures, a battle each (CameraMeasures).
+        private CameraMeasures? _measures;
+        private readonly List<CameraMeasures> _measured = [];
+
         private void EndSequence(int now, long offset)
         {
             _watching = false;
@@ -270,6 +279,12 @@ internal static partial class PlanReport
             if (_watching && _drawing is not null)
                 EndSequence(_drawing.Composer.Drawn, 0);
             _arena = null;
+            if (_measures is { } measures)
+            {
+                measures.Done();
+                _measured.Add(measures);
+                _measures = null;
+            }
             if (_check is { } check)
             {
                 check.Finish();

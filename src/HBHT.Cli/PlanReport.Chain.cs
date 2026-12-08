@@ -485,6 +485,11 @@ internal static partial class PlanReport
                 .Select(k => string.Create(CultureInfo.InvariantCulture, $"{k.Key} {k.Value:F0}"))));
             sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"  a plan: sight tests median {Median([.. _chainSight.Select(x => (float)x)]):F0}, most {(_chainSight.Count == 0 ? 0 : _chainSight.Max())}; ")
                 + string.Create(CultureInfo.InvariantCulture, $"transitions priced median {Median([.. _chainEvaluated.Select(x => (float)x)]):F0}, most {(_chainEvaluated.Count == 0 ? 0 : _chainEvaluated.Max())}; passes most {(_chainPasses.Count == 0 ? 0 : _chainPasses.Max())}"));
+            // Rules 22 to 26's measures (section 15), of the camera driven, and a line each item for a script.
+            var totals = CameraMeasures.Over(_measured);
+            sb.AppendLine($"  measures: {totals}");
+            foreach (var line in totals.Lines())
+                sb.AppendLine("  " + line);
             sb.AppendLine($"  the chain's corners ({_corners.Count}):");
             foreach (var c in _corners)
                 sb.AppendLine("    " + c);

@@ -34,16 +34,19 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     private const int Most = 60 * 60 * 20;
 
     /// <summary>
-    /// Env <c>HBHT_ORIGINAL_TURNS=1</c>, for measuring only: the fights scripted under Start Early are played under the original turns,
-    /// drawn from the recording as Camera: Enhanced draws them.
-    /// </summary>
-    /// <summary>
     /// Env <c>HBHT_WALL_TIMES=&lt;file&gt;</c>, for measuring only, one fight at a time: what each drawn tick costs on the main thread
     /// (<see cref="HBHT.Core.Recording.WallTimes"/>, as <c>camera replay --times</c> writes it), appended to the file as each fight ends.
     /// </summary>
     private static readonly string? WallTimesFile = Environment.GetEnvironmentVariable("HBHT_WALL_TIMES");
 
+    /// <summary>
+    /// Env <c>HBHT_ORIGINAL_TURNS=1</c>, for measuring every test over the fights so (the proof scripts of earlier rounds use it): the fights
+    /// scripted under Start Early are played under the original turns, drawn from the recording as Camera: Enhanced draws them.
+    /// </summary>
     private static readonly bool OriginalTurnsMeasured = Environment.GetEnvironmentVariable("HBHT_ORIGINAL_TURNS") == "1";
+
+    /// <summary>The same for the fights a test plays on this flow (<see cref="OriginalTurnsFight"/>), which flows into a <c>Parallel.For</c>.</summary>
+    private static readonly AsyncLocal<bool> OriginalTurnsHere = new();
 
     [Fact]
     public void TheRatsBattleWithItsReservesJoiningIsDrawnTheSameEitherWay()
@@ -369,7 +372,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     {
         // For measuring the new camera over the original turns drawn from the recording (slice 10): a fight scripted under Start Early
         // played under the original turns instead, its watch kept.
-        var measuredOriginal = turns == CombatTurns.StartEarly && OriginalTurnsMeasured;
+        var measuredOriginal = turns == CombatTurns.StartEarly && (OriginalTurnsMeasured || OriginalTurnsHere.Value);
         if (measuredOriginal)
             turns = CombatTurns.Original;
         var audio = GameAudio.Silent(Set);

@@ -31,6 +31,9 @@ public sealed partial class StartEarlyTests
         public List<int> FirstLate = [];
         public int Hurried;
 
+        /// <summary>Rules 22 to 26's measures over the battle (<see cref="CameraMeasures"/>).</summary>
+        public CameraMeasures? Measures;
+
         /// <summary>Plans that landed, and searches cancelled in flight.</summary>
         public int Landed, SearchesCancelled;
 
@@ -227,8 +230,10 @@ public sealed partial class StartEarlyTests
             if (searches is not null)
                 r.Battle.Searches = searches;
             var director = r.Drawing.Director;
+            var measures = m.Measures = new CameraMeasures(r.Drawing);
             r.Watch!.Trace = (f, composer, d, cut) =>
             {
+                measures.Step();
                 // A worker's search (PlannerThread 1) is given a frame's time, as it has in play, rather than the run's own pace, which
                 // steps hundreds of ticks while one search runs: a tick waits up to 1/60 s from the last while a search is in flight.
                 if (paced)
@@ -599,6 +604,7 @@ public sealed partial class StartEarlyTests
             lock (PlannerFights)
                 File.AppendAllLines(PosesFile, poses);
         m.Watched = run.Watch;
+        m.Measures?.Done();
         var dr = run.Drawing.Director.Driver;
         m.LeadNote = $"lead-ins {dr.Log!.LeadIns.Count}, ending after the first strike {dr.Log!.LeadIns.Count(x => x.Strike is { } s && s <= x.End)}, longest {dr.Log!.LeadIns.Select(x => x.End - x.Tick + 1).DefaultIfEmpty().Max()} ticks";
         (m.Slowest, m.Plans, m.Replans) = (run.Slowest, dr.Plans, dr.Replans);
