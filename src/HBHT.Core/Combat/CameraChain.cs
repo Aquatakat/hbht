@@ -55,6 +55,13 @@ public sealed record ChainEnd(Shot Pose, int Tick, TakeMove? Move, IReadOnlyList
 
     /// <summary>An end a take is reached at: the drawn tick of its first strike; null, none.</summary>
     public int? Strike { get; init; }
+
+    /// <summary>
+    /// An end a take is reached at, drawn one after another only: the walker of its span's longest walk walking at a drawn tick, where
+    /// it's drawn then, its velocity (units a second, level) and its radius; null where none is walking then. What tells a take's aim
+    /// slide that is the walker's own from one the camera chose (<see cref="CameraTuning.ChainFollowAlong"/>).
+    /// </summary>
+    public Func<int, (Vector3 At, Vector3 Velocity, float Radius)?>? Walker { get; init; }
 }
 
 /// <summary>

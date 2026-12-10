@@ -163,6 +163,88 @@ public sealed class CameraChainTests
     }
 
     /// <summary>
+    /// Rule 22 against rule 9 (195407 253, Wolf 7): the camera stands on Abrecan, the far end of a wolf's 9-unit walk at him. Drawn one
+    /// after another, going out to the wolf and sliding back with it is following a body, not the picture coming back, so the
+    /// against-into price isn't charged; each unit the aim carries back is (followed back). Where the slide isn't the walker's own (no
+    /// walker given, as under Start Early) it costs <see cref="CameraTuning.ChainAgainstInto"/> as before.
+    /// </summary>
+    [Fact]
+    public void DrawnOneAfterAnotherGoingOutToAWalkerAndBackWithItIsNotAgainstTheMove()
+    {
+        var t = Tuning with { TakeRandom = 0 };
+        var wolf = new Combatant(9, Characters.Create(Characters.Alaron() with { Id = Entity(0x2109) }),
+            new EntityBody(RecordId.Hex(RecordTypes.Actor, 0x33DB), 0.7f, 1, 1), new Body(Vector3.Zero, 0.7f), CombatantFlags.Active | CombatantFlags.Hostile);
+        var (from, to, hero) = (At(-20, 0), At(-11, 0), At(-9, 0));
+        var walk = new ScheduledWalk(wolf, 0, 90, 470, from, to, 9, [from, to]);
+        var action = new ScheduledAction(0, wolf, 90, 470, false, [walk], [], [], []);
+        Vector3? Place(Combatant c, int tick) => c == wolf ? Vector3.Lerp(from, to, Math.Clamp((tick - 90) / 380f, 0, 1)) : c == _a ? hero : null;
+        var tl = new BattleTimeline(1, 0, 0, [action], true, null, null);
+        var apart = new CameraField(new CameraArena(Worlds.Ground(-50, 50).Lens(), Bounds, t) { OneAfterAnother = true }, Place, [wolf, _a]);
+        var m = Assert.Single(CameraMoments.Of(tl with { OneAfterAnother = true }, Place, t, [wolf, _a]));
+        var present = Pose(hero, 90, 12, 8);
+
+        // The transition alone: out from Abrecan to the wolf as it sets off, into a close-in whose aim then comes back with it.
+        var close = CameraTakes.Moves(CameraTakes.BasePoses(m, 90, present, CameraDice.For(1, 0), apart), m, 90, 470, apart)
+            .First(k => k.Move == TakeMove.CloseInLeft && apart.Arena.Framed(k.At(90), new ShotSubject(from, 0.7f)));
+        (Vector3, Vector3, float)? Walker(int tick) => tick < 470 ? (Place(wolf, Math.Max(tick, 90))!.Value, (to - from) / 380 * 60, 0.7f) : null;
+        var left = new ChainEnd(present, 0, null, []);
+        var reached = new ChainEnd(close.Running(90), 90, close.Move, []);
+        var followed = CameraChain.Transition(left, reached with { Walker = Walker }, t, into: close.Running);
+        Assert.Equal(0, Term(followed.Terms, CameraChain.AgainstInto));
+        Assert.InRange(Term(followed.Terms, CameraChain.FollowedBack), 1, 12);
+        var early = CameraChain.Transition(left, reached, t, into: close.Running);
+        Assert.Equal(t.ChainAgainstInto, Term(early.Terms, CameraChain.AgainstInto));
+        Assert.Equal(0, Term(early.Terms, CameraChain.FollowedBack));
+
+        // Planned: the camera goes out to the wolf and its aim comes back with it, the wolf in frame from its first step.
+        var plan = CameraChain.Plan([m], 0, present, CameraDice.For(1, 0), apart)!;
+        Assert.All(plan.Transitions, tr => Assert.Equal(0, Term(tr.Terms, CameraChain.AgainstInto)));
+        var arrived = plan.Transitions[0].Arrive;
+        var aim = Vector3.Distance(plan.At(arrived)!.Value.Aim, plan.At(470)!.Value.Aim);
+        Assert.True(aim >= 4, $"{plan.Takes[0].Take.Move}: the aim travels {aim:F1} with the wolf from {arrived}");
+        for (var tick = arrived; tick <= 470; tick += 20)
+            Assert.True(apart.Arena.Framed(plan.At(tick)!.Value, new ShotSubject(Place(wolf, tick)!.Value, 0.7f)), $"the wolf out of frame at {tick}");
+    }
+
+    /// <summary>
+    /// Rule 23 (195407 1958, Wolf 6): a wolf walks 8 units into a bite on Abrecan from 1.5 apart. Drawn one after another the walk has
+    /// close-ins, from the two where they stand as it sets off to the pair at the bite; under Start Early, a close blow's walk has none.
+    /// </summary>
+    [Fact]
+    public void DrawnOneAfterAnotherAWalkIntoACloseBlowHasACloseIn()
+    {
+        var t = Tuning with { TakeRandom = 0 };
+        var wolf = new Combatant(9, Characters.Create(Characters.Alaron() with { Id = Entity(0x2109) }),
+            new EntityBody(RecordId.Hex(RecordTypes.Actor, 0x33DB), 0.7f, 1, 1), new Body(Vector3.Zero, 0.7f), CombatantFlags.Active | CombatantFlags.Hostile);
+        var (from, to, hero) = (At(-9.5f, 0), At(-1.5f, 0), At(0, 0));
+        var walk = new ScheduledWalk(wolf, 0, 0, 300, from, to, 8, [from, to]);
+        var beat = new Beat(new DrawnAction(0, wolf, 0), _a, BeatKind.Damage, 340);
+        var bite = new ScheduledResult(beat, 0, BeatKind.Damage, _a, wolf, 340, hero, to, 370, 370);
+        var action = new ScheduledAction(0, wolf, 0, 370, false, [walk], [bite], [], []);
+        Vector3? Place(Combatant c, int tick) => c == wolf ? Vector3.Lerp(from, to, Math.Clamp(tick / 300f, 0, 1)) : c == _a ? hero : null;
+        var tl = new BattleTimeline(1, 0, 0, [action], true, null, null);
+        foreach (var apart in new[] { true, false })
+        {
+            var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50).Lens(), Bounds, t) { OneAfterAnother = apart }, Place, [wolf, _a]);
+            var m = Assert.Single(CameraMoments.Of(tl with { OneAfterAnother = apart }, Place, t, [wolf, _a]));
+            var close = CameraTakes.Moves(CameraTakes.BasePoses(m, 0, null, CameraDice.For(1, 0), field), m, 0, m.End, field)
+                .Where(k => k.Move is TakeMove.CloseInLeft or TakeMove.CloseInRight).ToList();
+            if (!apart)
+            {
+                Assert.Empty(close);
+                continue;
+            }
+            Assert.NotEmpty(close);
+            foreach (var k in close)
+            {
+                Assert.Equal(300, k.By);
+                Assert.True(field.Arena.Framed(k.At(0), new ShotSubject(from, 0.7f)), $"{k.Move}: the wolf out of frame setting off");
+                Assert.True(field.Arena.Framed(k.At(340), new ShotSubject(to, 0.7f)) && field.Arena.Framed(k.At(340), new ShotSubject(hero, 0.7f)));
+            }
+        }
+    }
+
+    /// <summary>
     /// Rule 25 (204600 7329, Brenna's potion; 195247 9551 under Start Early): a potion drunk 2.2 s after the plan begins, by a body the
     /// camera stands behind, first in its plan. Under both turn settings the poses round toward her front are candidates and the face is
     /// priced over the turn, so the plan comes round toward her face in one move, no cut, seeing her as it lands.

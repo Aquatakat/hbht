@@ -519,6 +519,15 @@ public sealed record CameraTuning
     /// <inheritdoc cref="ChainAgainstInto"/>
     public float ChainAgainstAimLeast { get; init; } = 0.25f;
 
+    /// <summary>
+    /// Drawn one after another (the original turns), a take's aim slide is its walker's own, not the camera's choice, where it goes
+    /// within this many degrees of the way the walker is walking as the camera arrives, and the pose arrived into frames the walker
+    /// (<see cref="ChainEnd.Walker"/>). Arriving out at a walker and sliding back with it is following a body (rule 22), not the picture
+    /// coming back (rule 9): it isn't <see cref="ChainAgainstInto"/>, but each unit the take's aim then carries back along the way the
+    /// camera came costs <see cref="ChainTravel"/>, as the going out did (section 9).
+    /// </summary>
+    public float ChainFollowAlong { get; init; } = 45;
+
     /// <summary>A transition turning against the move of the take it leaves: a slow move that a pan then leaves the other way, a new move
     /// beginning, which the eye minds less than a pan arriving and coming back.</summary>
     public float ChainAgainstFrom { get; init; } = 20;

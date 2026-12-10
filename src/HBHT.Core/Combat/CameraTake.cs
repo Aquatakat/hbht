@@ -530,7 +530,8 @@ public static class CameraTakes
 
     /// <summary>
     /// A close-in's start framing (<see cref="TakeMove.CloseInLeft"/>), for a moment whose walker walks into a strike of his own from more
-    /// than <see cref="CameraTuning.MomentClose"/> apart (the first such strike from <paramref name="start"/> on): the walker and whom he
+    /// than <see cref="CameraTuning.MomentClose"/> apart, or drawn one after another, into a close one by walks longer than that in all
+    /// (the first such strike from <paramref name="start"/> on): the walker and whom he
     /// strikes where they stand at <paramref name="start"/>, weighted as at the strike, their weighted middle, and the tick the move
     /// arrives by, his last walk's end before the strike. Also the moment's subject groups, which a base pose holds. Null for a moment
     /// with no such walk in the span, one with another's strike left in the span (a take over several moments of different
@@ -540,13 +541,15 @@ public static class CameraTakes
     {
         var t = field.Arena.Tuning;
         var left = m.Strikes.Where(s => s.Tick >= start).ToList();
-        foreach (var s in left.Where(s => s.Source is not null && CameraMoments.Apart(s) > t.MomentClose))
+        // Drawn one after another (rule 23), a walk into a close blow is a walk too: one longer than MomentClose in all has a close-in.
+        var followed = field.Arena.OneAfterAnother;
+        foreach (var s in left.Where(s => s.Source is not null && (followed || CameraMoments.Apart(s) > t.MomentClose)))
         {
             // A take of one walker's approach into his own strikes: a take over others' strikes too frames them, not his walk.
             if (left.Any(x => x.Source != s.Source))
                 return null;
             var walks = m.Approach.Where(w => w.Body == s.Source && w.End > start && w.End <= s.Tick && CameraMoments.OwnStrike(m.Strikes, w) == s).ToList();
-            if (walks.Count == 0)
+            if (walks.Count == 0 || !(CameraMoments.Apart(s) > t.MomentClose) && walks.Sum(w => w.Length) <= t.MomentClose)
                 continue;
             var by = Math.Min(end, walks.Max(w => w.End));
             if (field.Place(s.Source!, start) is not { } walker || field.Place(s.Target, start) is not { } struck)

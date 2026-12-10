@@ -17,8 +17,12 @@ public static partial class CameraChain
             System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(x.Item2));
     }
 
-    private sealed class Candidate(CameraTake take, CameraJudgement cheap, ChainEnd entry, ChainEnd exit, IReadOnlyList<CameraInstant>? windUps = null)
+    private sealed class Candidate(CameraTake take, CameraJudgement cheap, ChainEnd entry, ChainEnd exit, IReadOnlyList<CameraInstant>? windUps = null,
+        IReadOnlyList<CameraSubjects>? setsOff = null)
     {
+        /// <summary>Drawn one after another, its group's walkers setting off within its span, in tick order (<see cref="LateSetOff"/>).</summary>
+        public IReadOnlyList<CameraSubjects> SetsOff { get; } = setsOff ?? [];
+
         /// <summary>Its group's instants that judge an attacker (rule 12), in tick order.</summary>
         public IReadOnlyList<CameraInstant> WindUps { get; } = windUps ?? [];
 
@@ -60,11 +64,15 @@ public static partial class CameraChain
         public List<Candidate> Candidates = [], All = [];
         public IReadOnlyList<HeldBody> AtNow = [], AtDue = [], AtReady = [];
         public IReadOnlyList<CameraInstant> WindUps = [];
+        public IReadOnlyList<CameraSubjects> SetsOff = [];
         public int? Otherwise;
         public bool Lull;
 
         /// <summary>The last drawn tick its strikes' outcome holds need, and its first strike's; null, no strikes.</summary>
         public int? Holds, Strike;
+
+        /// <summary>Drawn one after another, who walks at a tick (<see cref="ChainEnd.Walker"/>); else null.</summary>
+        public Func<int, (Vector3 At, Vector3 Velocity, float Radius)?>? Walker;
 
         /// <summary>The takes outside the near window (<see cref="CameraTuning.TakeNear"/>), made into candidates only if it widens.</summary>
         public List<CameraTake> Wide = [];
@@ -118,6 +126,10 @@ public static partial class CameraChain
         var g = new Group { First = first, Last = last, Moment = m, Start = start, End = end, Ready = ready, Due = due, Otherwise = otherwise, Lull = ms[0].Lull };
         if (m.Strikes.Count > 0)
             (g.Holds, g.Strike) = (m.Strikes.Max(s => s.HoldEnd), m.Strikes.Min(s => s.Tick));
+        if (field.Arena.OneAfterAnother && m.Approach.Count > 0)
+            g.Walker = WalkerAt;
+        if (field.Arena.OneAfterAnother)
+            g.SetsOff = [.. m.Subjects.Where(s => s.SetsOff && s.Tick >= start && s.Tick <= end).OrderBy(s => s.Tick)];
         g.Instants = CameraTakes.Instants(m, start, end, field);
         g.WindUps = g.Instants.Where(x => x.Attackers is { Count: > 0 }).ToList();
         var bodies = m.Subjects.SelectMany(s => s.Bodies).Select(b => b.Body).Distinct().ToList();
@@ -161,6 +173,24 @@ public static partial class CameraChain
             return false;
         }
 
+        // The longest walk not yet ended at a drawn tick, its walker where it's drawn then and how fast it goes, level; one not yet begun
+        // (a take arriving as its first step is taken) where and how it sets off.
+        (Vector3 At, Vector3 Velocity, float Radius)? WalkerAt(int tick)
+        {
+            ScheduledWalk? walk = null;
+            foreach (var w in m.Approach)
+            {
+                if (tick < w.End && (walk is null || w.Length > walk.Length))
+                    walk = w;
+            }
+            if (walk is null)
+                return null;
+            var on = Math.Max(tick, walk.Start);
+            if (field.Place(walk.Body, on) is not { } at || field.Place(walk.Body, on + 1) is not { } next)
+                return null;
+            return (at, new Vector3(next.X - at.X, 0, next.Z - at.Z) * 60, walk.Body.Body.ScaledRadius);
+        }
+
         List<HeldBody> HeldAt(int tick)
         {
             var list = new List<HeldBody>();
@@ -191,8 +221,8 @@ public static partial class CameraChain
             var exit = take.Running(g.Ready);
             if (!Bare(entry) || !Bare(exit))
                 continue;
-            added.Add(new Candidate(take, j, new ChainEnd(entry, g.Due, take.Move, g.AtDue, g.Lull, g.Otherwise) { Strike = g.Strike },
-                new ChainEnd(exit, g.Ready, take.Move, g.AtReady) { Holds = g.Holds }, g.WindUps));
+            added.Add(new Candidate(take, j, new ChainEnd(entry, g.Due, take.Move, g.AtDue, g.Lull, g.Otherwise) { Strike = g.Strike, Walker = g.Walker },
+                new ChainEnd(exit, g.Ready, take.Move, g.AtReady) { Holds = g.Holds }, g.WindUps, g.SetsOff));
         }
         added.Sort((x, y) => x.Cost.CompareTo(y.Cost));
         var had = g.All.Count;

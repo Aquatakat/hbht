@@ -132,11 +132,25 @@ public static partial class CameraChain
                     against = Vector3.Dot(goal.Aim - pose.Aim, last.Slide) < 0;
             }
             // The aim's slide as the yaw's: arriving into a take whose aim moves back along the way it slid (a truck the other way).
+            // Drawn one after another, where that slide is the walker's own (FollowsWalker), the camera has gone out to a walker and comes
+            // back with it, following a body (rule 22), not the picture overshooting: each unit the aim carries back is priced as travel.
             if (!against && into is not null && travel > t.ChainAgainstAimLeast)
             {
                 var arrive = leave + need;
                 var slide = (into(arrive + 1).Aim - into(arrive).Aim) * 60;
-                against = slide.Length() > 0.05f && Vector3.Dot(slide, goal.Aim - pose.Aim) < 0;
+                var transit = goal.Aim - pose.Aim;
+                if (slide.Length() > 0.05f && Vector3.Dot(slide, transit) < 0)
+                {
+                    if (FollowsWalker(slide, goal, reached.Walker?.Invoke(arrive), t))
+                    {
+                        // The aim's travel from its arrival to where it stops, back along the transit.
+                        var back = -Vector3.Dot(into(arrive + FollowedLook).Aim - goal.Aim, Vector3.Normalize(transit));
+                        if (back * t.ChainTravel > 0)
+                            terms.Add(new(FollowedBack, back * t.ChainTravel));
+                    }
+                    else
+                        against = true;
+                }
             }
             if (against)
                 terms.Add(new(AgainstInto, t.ChainAgainstInto));
@@ -297,6 +311,30 @@ public static partial class CameraChain
         return false;
     }
 
+    /// <summary>The term for the aim carried back with a walker the camera went out to (<see cref="CameraTuning.ChainFollowAlong"/>).</summary>
+    public const string FollowedBack = "followed back";
+
+    /// <summary>Drawn ticks past its arrival a take's aim is read at for where it stops: a take's aim holds from its walk's end on, and
+    /// no take is longer.</summary>
+    private const int FollowedLook = 60 * 60;
+
+    /// <summary>
+    /// Whether a take's aim slide <paramref name="slide"/> as the camera arrives into <paramref name="goal"/> is its walker's own: a walker
+    /// walking then (<paramref name="walker"/>, given only drawn one after another), the slide within
+    /// <see cref="CameraTuning.ChainFollowAlong"/> degrees of its way, level, and the walker in <paramref name="goal"/>'s frame.
+    /// </summary>
+    internal static bool FollowsWalker(Vector3 slide, Shot goal, (Vector3 At, Vector3 Velocity, float Radius)? walker, CameraTuning t)
+    {
+        if (walker is not { } w)
+            return false;
+        var (a, b) = (new Vector2(slide.X, slide.Z), new Vector2(w.Velocity.X, w.Velocity.Z));
+        if (a.LengthSquared() < 1e-6f || b.LengthSquared() < 1e-6f)
+            return false;
+        if (Vector2.Dot(Vector2.Normalize(a), Vector2.Normalize(b)) < MathF.Cos(t.ChainFollowAlong * Deg))
+            return false;
+        return ShotJudge.Fault(goal, new ShotSubject(w.At, w.Radius), new SightQuestion { Lens = t.Lens }) is null;
+    }
+
     private static bool Framed(Shot pose, HeldBody h, Lens lens) =>
         ShotJudge.Fault(pose, new ShotSubject(h.At, h.Radius), new SightQuestion { Lens = lens }) is null;
 
@@ -328,6 +366,9 @@ public static partial class CameraChain
         var extra = LateWindUp(tr, b, a.Running, default, a, arena);
         if (extra > 0)
             terms.Add(new CameraTerm(WindUpMissed, extra));
+        var off = LateSetOff(tr, b, a.Running, default, arena);
+        if (off > 0)
+            terms.Add(new CameraTerm(SetOffMissed, off));
         Scenery(tr, a.Running(tr.Leave), b, arena, terms);
         return tr;
     }
@@ -375,6 +416,48 @@ public static partial class CameraChain
             // Its own cost as its judgement with sight found it; not yet judged (a hurried plan's), by the frame alone, as its cheap judgement.
             var own = b.Own.TryGetValue(i, out var o) ? o : CameraScorer.AttackerCost(b.Take.At(i.Tick), i, arena, sight: false);
             extra += MathF.Max(0, chain - own);
+        }
+        return extra;
+    }
+
+    /// <summary>Rule 23's term for a take reached after its walker set off out of the chain's frame (<see cref="LateSetOff"/>).</summary>
+    public const string SetOffMissed = "set-off missed";
+
+    /// <summary>
+    /// Drawn one after another (rule 23), a walker setting off is judged in frame or not from the take's own pose
+    /// (<see cref="CameraScorer.WalkerUnseen"/>); where the chain isn't in the take yet as it sets off, it's judged from where the chain is
+    /// (the pose left, running, until the transition leaves it, then the path), as <see cref="LateWindUp"/> judges a wind-up. Out of the
+    /// chain's frame where the take's own pose holds it, <see cref="CameraTuning.TakeSubjectUnseen"/> by its weight: a take reached late
+    /// gets no credit for a setting off it shows only on paper.
+    /// </summary>
+    private static float LateSetOff(in Moved tr, Candidate b, Func<int, Shot>? was, Shot still, CameraArena arena)
+    {
+        var offs = b.SetsOff;
+        if (offs.Count == 0)
+            return 0;
+        var extra = 0f;
+        CameraPath? path = null;
+        var soft = tr.Land is not null ? arena.Tuning : null;
+        for (var k = 0; k < offs.Count; k++)
+        {
+            var s = offs[k];
+            if (s.Tick >= tr.Arrive)
+                break;
+            Shot chain;
+            if (tr.Cut || s.Tick < tr.Leave)
+                chain = was is null ? still : was(s.Tick);
+            else
+            {
+                path ??= PathOf(tr.Leave, tr.Ticks, tr.Land, was, still, b.Running, PathLimits.Of(arena.Tuning), soft);
+                chain = path.Value.At(s.Tick - tr.Leave, b.Take.Running(s.Tick));
+            }
+            var own = b.Take.At(s.Tick);
+            foreach (var body in s.Bodies)
+            {
+                var subject = new ShotSubject(body.At, body.Body.Body.ScaledRadius);
+                if (!arena.Framed(chain, subject) && arena.Framed(own, subject))
+                    extra += arena.Tuning.TakeSubjectUnseen * body.Weight;
+            }
         }
         return extra;
     }
@@ -436,6 +519,9 @@ public static partial class CameraChain
         var extra = LateWindUp(tr, c, null, p, null, arena);
         if (extra > 0)
             terms.Add(new CameraTerm(WindUpMissed, extra));
+        var off = LateSetOff(tr, c, null, p, arena);
+        if (off > 0)
+            terms.Add(new CameraTerm(SetOffMissed, off));
         Scenery(tr, p, c, arena, terms);
         return tr;
     }
