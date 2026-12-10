@@ -48,7 +48,7 @@ public sealed class CameraMeasures(BattleDrawing drawing)
     }
 
     /// <summary>A stretch the driver stayed in the take of a result whose hold had ended while another action's result was still to come
-    /// (the withdrawn rule of arriving early: the camera goes on to the next action rather than waiting on what's finished).</summary>
+    /// (a measure only: nothing asks the camera to go on before the next action is due, section 15).</summary>
     /// <param name="Held">The drawn tick the hold ended on.</param>
     /// <param name="From">The first drawn tick of the stretch, <paramref name="To"/> its last.</param>
     public sealed record Linger(int Held, int From, int To, long Session)
@@ -336,7 +336,7 @@ public sealed class CameraMeasures(BattleDrawing drawing)
     /// <summary>The measures' totals, which the slices after 32 assert against (section 15).</summary>
     public sealed record Totals(IReadOnlyList<Lag> Lags, IReadOnlyList<Walk> Walks, IReadOnlyList<Wait> Waits, int ShortWalks, int ShortWalksWithMoment, int NotDriven)
     {
-        /// <summary>The stretches waited in a finished action's take with another still to come (the withdrawn rule of arriving early).</summary>
+        /// <summary>The stretches waited in a finished action's take with another still to come (a measure only, section 15).</summary>
         public IReadOnlyList<Linger> Lingers { get; init; } = [];
 
         public IReadOnlyList<Lag> Enemy => [.. Lags.Where(l => !l.Party)];

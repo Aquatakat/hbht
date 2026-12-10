@@ -475,7 +475,7 @@ public sealed class CameraChainTests
     }
 
     [Fact]
-    public void DrawnOneAfterAnotherATakeIsDueAsItsActionBeginsAndLeftAsTheHoldBeforeEnds()
+    public void DrawnOneAfterAnotherATakeIsDueAsItsActionBeginsAndLeftAsUnderStartEarly()
     {
         var t = Tuning with { TakeRandom = 0, ChainGroupMost = 1 };
         // The second blow's action begins drawing at 640 and strikes at 700; the first's hold ends at 130.
@@ -487,17 +487,18 @@ public sealed class CameraChainTests
             field with { Arena = new CameraArena(Worlds.Ground(-50, 50).Lens(), Bounds, t) { OneAfterAnother = true } })!;
         Assert.Equal(2, early.Takes.Count);
         Assert.Equal(2, after.Takes.Count);
-        // Start Early: due ChainLead before the strike, and left so as to arrive as the next span begins.
+        // Start Early: due ChainLead before the strike. One after another: due as the action begins drawing (rule 22).
         Assert.Equal(700 - t.ChainLead, early.Takes[1].Due);
-        Assert.Equal(early.Takes[1].Take.Start, early.Transitions[1].Arrive);
-        Assert.True(early.Transitions[1].Leave > early.Takes[0].Ready);
-        // One after another: due as the action begins drawing, left as the hold ends, there before the action begins, at most twice the
-        // time the move needs, the landing's tail over by then.
         Assert.Equal(640, after.Takes[1].Due);
-        Assert.Equal(after.Takes[0].Ready, after.Transitions[1].Leave);
-        var tr = after.Transitions[1];
-        Assert.True(tr.Arrive <= 640 && tr.Early <= tr.Need, $"leaves {tr.Leave}, needs {tr.Need}, {tr.Early} more, arrives {tr.Arrive}");
-        Assert.True(tr.Land is { } land && land.Until <= 640, $"land {tr.Land}");
+        // Under both, the take before is held past its hold's end and left so as to arrive as the next span begins: nothing goes on
+        // early to wait at the next action.
+        foreach (var plan in new[] { early, after })
+        {
+            var tr = plan.Transitions[1];
+            Assert.Equal(plan.Takes[1].Take.Start, tr.Arrive);
+            Assert.True(tr.Leave > plan.Takes[0].Ready, $"leaves {tr.Leave}, ready {plan.Takes[0].Ready}");
+        }
+        Assert.True(after.Transitions[1].Arrive <= 640);
     }
 
     [Fact]

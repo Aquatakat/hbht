@@ -47,7 +47,7 @@ public static partial class CameraChain
     /// <paramref name="otherwise"/> stand for <paramref name="reached"/>'s own (an approach's due given way to its strike's), and
     /// <paramref name="xs"/>, where given, is <see cref="SidesSwap"/>'s list to reuse.</summary>
     private static Moved Move(ChainEnd left, ChainEnd reached, int reachedTick, int? otherwise, CameraTuning t, Func<int, Shot>? running,
-        Func<int, Shot>? into, int begins, int until, List<CameraTerm> terms, List<(float A, float B)>? xs, (int Begins, int Stirs, bool On) after = default)
+        Func<int, Shot>? into, int begins, int until, List<CameraTerm> terms, List<(float A, float B)>? xs, (int Stirs, bool On) after = default)
     {
         var l = PathLimits.Of(t);
         var (turn, travel, pitch, need) = Needs(left.Pose, reached.Pose, t, l);
@@ -145,33 +145,12 @@ public static partial class CameraChain
         if (cut || into is null || need <= 0)
             return made;
         var strike = reached.Free ? int.MaxValue : (otherwise ?? reachedTick) + t.ChainLead;
-        if (after.On)
-        {
-            // Drawn one after another (the withdrawn rule of arriving early): it left as the take before may be left, and uses the time it has before the next action
-            // begins, up to twice what it needs, to go gentler than the limits; the landing's tail ends by then (so it's settled as the
-            // action starts) and, always, before the take's own aim and pitch stir (CameraTake.Stirs), so the tail's slowing and the
-            // take's easing in never add (section 16's 22.8 u/s²).
-            var by = Math.Min(reachedTick, after.Stirs);
-            // Only where the next action hasn't begun: one already drawing (a sequence's first) is gone to as soon as it can be.
-            var extra = Math.Clamp(Math.Min(by, after.Begins) - leave - need, 0, need);
-            if (extra > 0)
-            {
-                var a0 = From(leave);
-                var v0 = running is null ? default : PoseAxes.Between(running(leave - 1), a0) * 60;
-                var b0 = into(leave + need + extra);
-                if (!CameraPath.Between(a0, v0, b0, PoseAxes.Between(b0, into(leave + need + extra + 1)) * 60, need + extra, l).Fits)
-                    extra = 0;
-            }
-            var arrive = leave + need + extra;
-            // Arriving after the action has begun (late, or a sequence's first), the tail may run on into it as before, only never
-            // past the take's stirring.
-            var tail = arrive < Math.Min(reachedTick, after.Begins) ? Math.Min(by, after.Begins) : after.Stirs;
-            return made with { Early = extra, Land = (reachedTick, strike, Math.Max(arrive, Math.Min(until, tail))) };
-        }
         // Rule 19: a watched move lands softly, from time the camera has to spare. Where it would wait in the take it's leaving for the
         // next's span to begin, it leaves up to FloatEarly of the time it needs sooner (where the even path still fits from there); and
         // it may land past its arrival as a tail under the next take's move, done by the take's soonest leaving. What it needs is as
-        // priced, so the softness changes no plan's feasibility.
+        // priced, so the softness changes no plan's feasibility. Drawn one after another, the tail ends before the take's own aim and
+        // pitch stir (CameraTake.Stirs), so the tail's slowing and the take's easing in never add (section 16's 22.8 u/s²): a take
+        // reached ahead of its span, from a still start or due as its action begins.
         var early = Math.Min(leave - left.Tick, (int)(need * t.FloatEarly));
         if (early > 0 && running is not null)
         {
@@ -184,7 +163,7 @@ public static partial class CameraChain
         {
             Leave = leave - Math.Max(0, early),
             Early = Math.Max(0, early),
-            Land = (reachedTick, strike, Math.Max(until, leave + need)),
+            Land = (reachedTick, strike, after.On ? Math.Max(leave + need, Math.Min(until, after.Stirs)) : Math.Max(until, leave + need)),
         };
 
         int Leave(int needed)
@@ -343,10 +322,9 @@ public static partial class CameraChain
     /// term (<see cref="LateWindUp"/>) added to <paramref name="terms"/> last.</summary>
     private static Moved Link(ChainEnd exit, Candidate a, Candidate b, CameraArena arena, List<CameraTerm> terms, List<(float A, float B)>? xs)
     {
-        // Drawn one after another, it leaves as the take may be left (the withdrawn rule of arriving early), never waiting there for the next span to begin.
-        var tr = arena.OneAfterAnother
-            ? Move(exit, b.Entry, b.Entry.Tick, b.Entry.Otherwise, arena.Tuning, a.Running, b.Running, int.MinValue, b.Exit.Tick, terms, xs, (b.Take.Start, b.Take.Stirs, true))
-            : Move(exit, b.Entry, b.Entry.Tick, b.Entry.Otherwise, arena.Tuning, a.Running, b.Running, b.Take.Start, b.Exit.Tick, terms, xs);
+        // It leaves to arrive as the next span begins (less FloatEarly), under either setting; they differ only in when a take is due.
+        var tr = Move(exit, b.Entry, b.Entry.Tick, b.Entry.Otherwise, arena.Tuning, a.Running, b.Running, b.Take.Start, b.Exit.Tick, terms, xs,
+            (b.Take.Stirs, arena.OneAfterAnother));
         var extra = LateWindUp(tr, b, a.Running, default, a, arena);
         if (extra > 0)
             terms.Add(new CameraTerm(WindUpMissed, extra));
@@ -454,7 +432,7 @@ public static partial class CameraChain
         var running = from?.Running;
         // Drawn, the start pose stands till the plan leaves it (CameraChainPlan.At).
         var tr = Move(start, c.Entry, c.Entry.Tick, c.Entry.Otherwise, t, running, c.Running, int.MinValue, c.Exit.Tick, terms, xs,
-            (c.Take.Start, c.Take.Stirs, arena.OneAfterAnother));
+            (c.Take.Stirs, arena.OneAfterAnother));
         var extra = LateWindUp(tr, c, null, p, null, arena);
         if (extra > 0)
             terms.Add(new CameraTerm(WindUpMissed, extra));
