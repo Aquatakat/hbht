@@ -397,7 +397,7 @@ public sealed record CameraTuning
     public int TakeWalkWindow { get; init; } = 120;
 
     /// <summary>
-    /// Drawn one after another (rule 24), a walk of <see cref="MomentWalk"/> or more is priced over the whole of it, not its last
+    /// Drawn one after another (rule 23), a walk of <see cref="MomentWalk"/> or more is priced over the whole of it, not its last
     /// <see cref="TakeWalkWindow"/>: each second its walker is out of frame costs this, up to <see cref="TakeWalkFollowedMost"/>. A
     /// second of the walker off the screen is worth about 20° of turn, so a whole walk ignored (Wolf 5's 6.4 s on <c>203538</c>, 4.5 s of
     /// it out) is worth about the 90° the camera would turn to go with it, and never more than a cut's 400 shares out to rule 12.
@@ -421,7 +421,7 @@ public sealed record CameraTuning
     public float TakeFace { get; init; } = 1;
 
     /// <summary>
-    /// <see cref="TakeFace"/> where the actions are drawn one after another (rule 27): over <see cref="ChainTurn"/>'s 1 a degree, so
+    /// <see cref="TakeFace"/> where the actions are drawn one after another (rule 25): over <see cref="ChainTurn"/>'s 1 a degree, so
     /// coming round toward the band is worth its turn where the chain's own prices say there's time; and the first group of a plan
     /// holding such a result has its candidates made round as far as <see cref="TakeNearLater"/>.
     /// </summary>
@@ -525,9 +525,9 @@ public sealed record CameraTuning
     public float ChainAgainstFrom { get; init; } = 20;
 
     /// <summary>
-    /// <see cref="ChainAgainstFrom"/> where the actions are drawn one after another (the original turns): a walk followed there (rule 24)
+    /// <see cref="ChainAgainstFrom"/> where the actions are drawn one after another (the original turns): a walk followed there (rule 23)
     /// is a take of its own beside the one before, and at 20 the chain bought a walk's start framing by turning back on the slow move it
-    /// left (rule 25's go and come back: the scripted bandits' reserve walking on at 15834, 24° back). At 40, a turn back costs about
+    /// left (rule 24's go and come back: the scripted bandits' reserve walking on at 15834, 24° back). At 40, a turn back costs about
     /// what turning 40° more would, and the reversals the fights pin fall below where they stood (9 to 8); nothing is refused for it.
     /// </summary>
     public float ChainAgainstFromApart { get; init; } = 40;

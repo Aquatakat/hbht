@@ -31,7 +31,7 @@ public sealed partial class StartEarlyTests
         public List<int> FirstLate = [];
         public int Hurried;
 
-        /// <summary>Rules 22 to 26's measures over the battle (<see cref="CameraMeasures"/>).</summary>
+        /// <summary>The original turns' measures over the battle (<see cref="CameraMeasures"/>).</summary>
         public CameraMeasures? Measures;
 
         /// <summary>Plans that landed, and searches cancelled in flight.</summary>
@@ -178,7 +178,7 @@ public sealed partial class StartEarlyTests
     private static readonly string? PosesFile = Environment.GetEnvironmentVariable("HBHT_PLANNER_POSES");
 
     /// <summary>
-    /// For rule 27 (env <c>HBHT_PLANNER_FACES</c>): every result with no line (no source, or the struck its own) of each fight measured,
+    /// For rule 25 (env <c>HBHT_PLANNER_FACES</c>): every result with no line (no source, or the struck its own) of each fight measured,
     /// appended to the file it names, with the bearing from the struck's facing to the eye (0 its front) as the driver's sequence began,
     /// at the result and at its hold's end, the yaw turned between, and the cuts.
     /// </summary>

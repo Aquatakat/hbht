@@ -254,7 +254,7 @@ internal static partial class PlanReport
 
         private int _skipsAtPlan;
 
-        // With --chain: rules 22 to 26's measures, a battle each (CameraMeasures).
+        // With --chain: the original turns' measures, a battle each (CameraMeasures).
         private CameraMeasures? _measures;
         private readonly List<CameraMeasures> _measured = [];
 

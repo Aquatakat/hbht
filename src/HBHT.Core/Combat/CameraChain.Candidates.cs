@@ -102,10 +102,10 @@ public static partial class CameraChain
         // where the window hasn't begun as the plan is made; where the transition can't get there by then, the strike's stands (Otherwise).
         due = Math.Max(due, now);
         int? otherwise = null;
-        // Drawn one after another (rules 22 and 23), a take is due as its first action begins drawing (its arc's start: a walk's first
+        // Drawn one after another (rule 22 (and the withdrawn rule of arriving early)), a take is due as its first action begins drawing (its arc's start: a walk's first
         // step or the wind-up's), the actor watched from its beginning; where the transition can't get there by then, the strike's
         // lead stands, as an approach's does. An action already begun (a sequence's first) keeps the strike's. A walk with no strike is
-        // due so too (rule 24): its first step.
+        // due so too (rule 23): its first step.
         if (field.Arena.OneAfterAnother && (m.Strikes.Count > 0 || m.Approach.Count > 0 && !ms[0].Lull) && ms[0].Start > now && ms[0].Start < due)
             (otherwise, due) = (due, ms[0].Start);
         foreach (var w in m.Approach)
@@ -123,7 +123,7 @@ public static partial class CameraChain
         var bodies = m.Subjects.SelectMany(s => s.Bodies).Select(b => b.Body).Distinct().ToList();
         (g.AtNow, g.AtDue, g.AtReady) = (HeldAt(now), HeldAt(due), HeldAt(ready));
         var near = first == 0 ? t.TakeNear : t.TakeNearLater;
-        // Drawn one after another (rule 27), a first group holding a result with no line seen from past the face's band has the poses
+        // Drawn one after another (rule 25), a first group holding a result with no line seen from past the face's band has the poses
         // round toward the struck's front made too, as far as a later group's: the even yaws are 30 degrees apart, so a window cut at
         // the band's edge would hold the grid's nearest yaw short of it, and TakeNearLater is the turn a later take is trusted with.
         if (first == 0 && near < t.TakeNearLater && field.Arena.OneAfterAnother && present is { } seen && FacedAway(seen))

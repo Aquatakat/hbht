@@ -147,7 +147,7 @@ public static partial class CameraChain
         var strike = reached.Free ? int.MaxValue : (otherwise ?? reachedTick) + t.ChainLead;
         if (after.On)
         {
-            // Drawn one after another (rule 23): it left as the take before may be left, and uses the time it has before the next action
+            // Drawn one after another (the withdrawn rule of arriving early): it left as the take before may be left, and uses the time it has before the next action
             // begins, up to twice what it needs, to go gentler than the limits; the landing's tail ends by then (so it's settled as the
             // action starts) and, always, before the take's own aim and pitch stir (CameraTake.Stirs), so the tail's slowing and the
             // take's easing in never add (section 16's 22.8 u/s²).
@@ -343,7 +343,7 @@ public static partial class CameraChain
     /// term (<see cref="LateWindUp"/>) added to <paramref name="terms"/> last.</summary>
     private static Moved Link(ChainEnd exit, Candidate a, Candidate b, CameraArena arena, List<CameraTerm> terms, List<(float A, float B)>? xs)
     {
-        // Drawn one after another, it leaves as the take may be left (rule 23), never waiting there for the next span to begin.
+        // Drawn one after another, it leaves as the take may be left (the withdrawn rule of arriving early), never waiting there for the next span to begin.
         var tr = arena.OneAfterAnother
             ? Move(exit, b.Entry, b.Entry.Tick, b.Entry.Otherwise, arena.Tuning, a.Running, b.Running, int.MinValue, b.Exit.Tick, terms, xs, (b.Take.Start, b.Take.Stirs, true))
             : Move(exit, b.Entry, b.Entry.Tick, b.Entry.Otherwise, arena.Tuning, a.Running, b.Running, b.Take.Start, b.Exit.Tick, terms, xs);

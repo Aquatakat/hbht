@@ -43,7 +43,7 @@ public sealed record CameraSubject(Combatant Body, Vector3 At, float Weight);
 
 /// <summary>A moment's subjects at one drawn tick: a strike's, or for a moment with none, its start's.</summary>
 /// <param name="SetsOff">
-/// A walk's first tick drawn one after another (rule 24): the walker setting off, judged as any subject tick but not framed by the
+/// A walk's first tick drawn one after another (rule 23): the walker setting off, judged as any subject tick but not framed by the
 /// base poses, which frame where the moment's walks and strikes end (<see cref="CameraTakes.BasePoses"/>).
 /// </param>
 public sealed record CameraSubjects(int Tick, IReadOnlyList<CameraSubject> Bodies, bool SetsOff = false);
@@ -79,7 +79,7 @@ public static class CameraMoments
 {
     public const float TargetWeight = 1f, SourceWeight = 0.5f, WalkerWeight = 0.5f, WalkedAtWeight = 1f;
 
-    /// <summary>A walker followed, drawn one after another (rule 24): as much the picture's subject as a target, since the walk is all there is to see.</summary>
+    /// <summary>A walker followed, drawn one after another (rule 23): as much the picture's subject as a target, since the walk is all there is to see.</summary>
     public const float FollowedWeight = 1f;
 
     /// <summary>Each scheduled action with something left to show from the timeline's now as an arc, in the order of their landing ticks.</summary>
@@ -137,7 +137,7 @@ public static class CameraMoments
     /// makes a moment only where no other moment overlaps it in time. Then the lull, if the last moment ends before the player's turn is
     /// expected to open (<see cref="BattleTimeline.TurnOpensBy"/>), holding the last moment's bodies of weight 1 (its targets and whoever
     /// was walked at), not its sources and walkers; where the actions are drawn one after another (<see cref="BattleTimeline.OneAfterAnother"/>)
-    /// only with no other moment, the last moment's take running on through the wait (rule 26). What is past is left out (<see cref="Arc"/>); every result left
+    /// only with no other moment, the last moment's take running on through the wait (section 2's reading of the wait). What is past is left out (<see cref="Arc"/>); every result left
     /// is in exactly one moment.
     /// </summary>
     /// <param name="bodies">The bodies on the field, among which an approach's walked-at body is found (<see cref="WalkedAt"/>); none, none is.</param>
@@ -165,7 +165,7 @@ public static class CameraMoments
         }
         moments.Sort((x, y) => x.Start != y.Start ? x.Start.CompareTo(y.Start) : x.End.CompareTo(y.End));
         // Drawn one after another, the wait before the turn is known to be long, and a take of its own for it would set off toward the
-        // last bodies struck (rule 26): the last moment's take covers it and runs on till the turn opens. A sequence with no moment
+        // last bodies struck (section 2's reading of the wait): the last moment's take covers it and runs on till the turn opens. A sequence with no moment
         // still has the lull, so its slow move (rule 4).
         if (timeline.TurnOpensBy is { } opens && !(timeline.OneAfterAnother && moments.Count > 0))
         {
@@ -247,7 +247,7 @@ public static class CameraMoments
         strikes.Where(s => s.Source == w.Body && s.Target != w.Body && s.Tick >= w.Start).OrderBy(s => s.Tick).FirstOrDefault();
 
     /// <param name="follow">
-    /// Drawn one after another (rule 24), the timeline's now: each walk is followed (<see cref="Follow"/>). Null under Start Early, where a
+    /// Drawn one after another (rule 23), the timeline's now: each walk is followed (<see cref="Follow"/>). Null under Start Early, where a
     /// walk is a subject only at its end or its strikes, its walker at half weight.
     /// </param>
     private static CameraMoment Make(List<CameraArc> arcs, BodyPlace place, IReadOnlyList<Combatant> field, CameraTuning tuning, int? follow)
@@ -290,7 +290,7 @@ public static class CameraMoments
     }
 
     /// <summary>
-    /// Drawn one after another (rule 24), each walk of the moment followed: a subject tick as it sets off (its first step, or
+    /// Drawn one after another (rule 23), each walk of the moment followed: a subject tick as it sets off (its first step, or
     /// <paramref name="now"/> where that's past), the walker alone at full weight, which a take must hold then rather than frame where
     /// it ends and wait; and for a moment of walks with no strike, the walker at full weight as it arrives, beside whom it walked at.
     /// Through the walk it's the walk term's (<see cref="CameraTuning.TakeWalkFollowed"/>), not more subject ticks: a subject tick

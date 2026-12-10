@@ -6,7 +6,7 @@ namespace HBHT.Rom.Tests;
 /// <summary>
 /// The five scripted fights under Camera: Enhanced with the original turns, drawn from the recording one action after another
 /// (docs/systems/battle-camera.md, sections 13 and 15), every plan searched at once: what the player sees (<see cref="Watched"/>) with
-/// today's known misses pinned by name, and rules 22 to 26's measures (<see cref="CameraMeasures"/>) no worse than they stand.
+/// today's known misses pinned by name, and the original turns' measures (<see cref="CameraMeasures"/>) no worse than they stand.
 /// </summary>
 public sealed partial class StartEarlyTests
 {
@@ -43,7 +43,7 @@ public sealed partial class StartEarlyTests
     }
 
     /// <summary>
-    /// Rules 22 to 26's measures over the five fights under the original turns, for a slice that moves them to assert against in a line
+    /// The original turns' measures over the five fights under the original turns, for a slice that moves them to assert against in a line
     /// ("the median lag fell"): the lags, walks and waits of all five together.
     /// </summary>
     private CameraMeasures.Totals OriginalTurnsMeasures() => CameraMeasures.Over(OriginalTurnsFights().Values.Select(m => m.Measures!));
@@ -65,12 +65,12 @@ public sealed partial class StartEarlyTests
         var known = Array.Empty<(string Fight, string Starts, string Has)>();
         var expected = new Dictionary<string, (int Cuts, int Reversals)>
         {
-            // Slice 34 (rule 26): wolves 5 to 4 and bandits split 3 to 2, reversals that were moves into a wait's own take.
-            // Slice 33 (rules 22 and 23, a take left as its hold ends): wolves 4 to 3 (1416), bandits 2 to 1 (1376), wolves split 3 to 2
+            // Slice 34 (section 2's reading of the wait): wolves 5 to 4 and bandits split 3 to 2, reversals that were moves into a wait's own take.
+            // Slice 33 (rule 22 (and the withdrawn rule of arriving early), a take left as its hold ends): wolves 4 to 3 (1416), bandits 2 to 1 (1376), wolves split 3 to 2
             // (5278), each a first take's slow move run long and then left the other way, now left sooner; bandits split 2 to 3, 10265
             // added, the same kind (take 1's push run 51° and left at 10256, its hold's end, for a take turning back, priced against the
             // move left).
-            // Slice 26 (rules 24 and 25, a walk followed, and a turn back on the move left dearer drawn one after another,
+            // Slice 26 (rules 23 and 24, a walk followed, and a turn back on the move left dearer drawn one after another,
             // ChainAgainstFromApart 40): wolves 3 to 2, a first take's slow move left the other way now kept going; at 20 a reserve's walk
             // on (bandits 15840) and the aim's ridden pan (bandits split 5257) would each have added one.
             ["wolves"] = (0, 2), ["bandits"] = (1, 1), ["rats"] = (1, 0), ["wolves split"] = (0, 2), ["bandits split"] = (0, 3),
@@ -105,7 +105,7 @@ public sealed partial class StartEarlyTests
     }
 
     /// <summary>
-    /// Rules 22 to 26's measures over the five fights under the original turns, no worse than they stand on Dec 7 (section 15). The
+    /// The original turns' measures over the five fights under the original turns, no worse than they stand on Dec 7 (section 15). The
     /// slices that move them (33 the beginnings, 26 the walks, 34 the wait) tighten these to what they reach.
     /// </summary>
     [Fact]
@@ -117,16 +117,16 @@ public sealed partial class StartEarlyTests
             TestContext.Current.TestOutputHelper?.WriteLine(line);
         // Dec 7, slice 32 (every plan searched at once): enemy actions 25, lag median 10, 90th 108, worst 174, 12 already there, the actor
         // in frame 0.92 of its span; walks of MomentWalk or more 77 (the reserves walking on among them), the walker in frame 0.91, on
-        // the first tick 53, the stop on the last 76; walks of a unit up to MomentWalk 44, none with a moment (rule 25); waits 74, the eye
-        // closing on the body over 18% in 5, at most 33%. Slice 34 (rule 26: the wait keeps its shot, no take of its own): waits moved
+        // the first tick 53, the stop on the last 76; walks of a unit up to MomentWalk 44, none with a moment (rule 24); waits 74, the eye
+        // closing on the body over 18% in 5, at most 33%. Slice 34 (section 2's reading of the wait: the wait keeps its shot, no take of its own): waits moved
         // 8 to 2, neither closing; over 18% 5 to 2, at most 20%, both the rats' last take's own running push; the worst lag 174 to 162
-        // and the actor in frame 0.93, the chain no longer spending a take on each wait. Slice 33 (rules 22 and 23: a take due as its
+        // and the actor in frame 0.93, the chain no longer spending a take on each wait. Slice 33 (rule 22 (and the withdrawn rule of arriving early): a take due as its
         // first action begins drawing, left as its hold ends): the enemy lag's median 10 to 0, worst 162 to 154, already there 12 to 13,
         // the actor in frame 0.93 to 0.967, walkers in frame on their first tick 53 to 56; no stretch waited in a finished action's take
-        // with another still to come (2 before, 45 ticks; on the three tapes 7, 740 ticks). Slice 26 (rules 24 and 25: a walk of
+        // with another still to come (2 before, 45 ticks; on the three tapes 7, 740 ticks). Slice 26 (rules 23 and 24: a walk of
         // MomentWalk or more a subject from its first step, priced out of frame over the whole of it): walkers in frame 0.92 to 0.94, on
         // their first tick 56 to 60, the stop on the last 76; the actor in frame 0.967 to 0.954, the bandits' boss at 10460 (a turn back
-        // dearer, the take before kept going, his wind-up 0.68 in frame where it was whole). Slice 35 (rule 27: a result with no line
+        // dearer, the take before kept going, his wind-up 0.68 in frame where it was whole). Slice 35 (rule 25: a result with no line
         // seen toward the struck's face): the 90th percentile 108 to 133, the bandits' boss's two self-casts (bandits 2476, bandits split
         // 3160) reached 39 ticks later (lag 94 to 133) as the camera comes round 59° toward his face from 172° behind, in frame throughout.
         var (median, p90, worst, there, count) = t.EnemyLag;

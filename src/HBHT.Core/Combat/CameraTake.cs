@@ -469,9 +469,9 @@ public static class CameraTakes
             }
         }
         var t = field.Arena.Tuning;
-        // Drawn one after another (rule 24), the whole walk is watched, each second of it out of frame priced; else its last stretch.
+        // Drawn one after another (rule 23), the whole walk is watched, each second of it out of frame priced; else its last stretch.
         var followed = field.Arena.OneAfterAnother;
-        // And the walker in frame as it sets off, as a subject unseen is priced (rule 24's "in frame", not the middle: a subject tick's
+        // And the walker in frame as it sets off, as a subject unseen is priced (rule 23's "in frame", not the middle: a subject tick's
         // off-middle term would favour a take holding the walker centred from its first step over one that frames both ends).
         for (var si = 0; si < m.Subjects.Count; si++)
         {
@@ -555,7 +555,7 @@ public static class CameraTakes
             var groups = SubjectTicks(m, start).Select(g => g.Bodies.Select(b => new ShotSubject(b.At, b.Body.Body.ScaledRadius, b.Weight)).ToList()).ToList();
             return ([.. two.Select(b => new ShotSubject(b.At, b.Body.Body.ScaledRadius, b.Weight))], Middle(two)!.Value, by, groups);
         }
-        // Drawn one after another (rule 24), a take of a walk with no strike at all in its span: from the walker framed where it sets off
+        // Drawn one after another (rule 23), a take of a walk with no strike at all in its span: from the walker framed where it sets off
         // (where it stands as the take begins) to the base pose, which frames where it stops with whom it walked at, arriving as it stops.
         if (field.Arena.OneAfterAnother && left.Count == 0
             && m.Approach.Where(w => w.End > start && w.Start < end).OrderByDescending(w => w.Length).FirstOrDefault() is { } walk

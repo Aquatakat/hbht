@@ -142,7 +142,7 @@ public sealed class CameraMomentTests
     [Fact]
     public void DrawnOneAfterAnotherTheWaitMakesNoTakeOfItsOwnButANothingButWaitStillDoes()
     {
-        // Rule 26: drawn one after another (the original turns), the last moment's take covers the wait; under Start Early the lull is made.
+        // Section 2's reading of the wait: drawn one after another (the original turns), the last moment's take covers the wait; under Start Early the lull is made.
         var action = Action(0, _a, 0, [Hit(_a, At(0, 0), _b, At(2, 0), 50)]);
         Vector3? Place(Combatant b, int t) => b == _a ? At(0, 0) : b == _b ? At(2, 0) : null;
         var overlapping = CameraMoments.Of(Timeline(200, action), Place, Tuning);
@@ -277,7 +277,7 @@ public sealed class CameraMomentTests
         Assert.Equal(1f, s.Bodies.Single(x => x.Body == _a).Weight);
     }
 
-    // ---- A walk followed (rules 24 and 25, drawn one after another)
+    // ---- A walk followed (rules 23 and 24, drawn one after another)
 
     [Fact]
     public void DrawnOneAfterAnotherAWalkWithNoStrikeIsASubjectFromItsFirstStep()
@@ -324,7 +324,7 @@ public sealed class CameraMomentTests
     [Fact]
     public void AWalkUnderMomentWalkMakesNothingEitherWay()
     {
-        // Rule 25: a couple of steps isn't a walk, drawn one after another or not.
+        // Rule 24: a couple of steps isn't a walk, drawn one after another or not.
         var wolf = Foe(5);
         var steps = Action(0, wolf, 0, walks: [Walk(wolf, At(0, 0), At(2.5f, 0), 5, 160)]);
         Vector3? Place(Combatant b, int t) => b == wolf ? At(2.5f, 0) : b == _a ? At(4, 0) : null;

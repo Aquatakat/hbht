@@ -110,7 +110,7 @@ public sealed class CameraChainTests
     }
 
     /// <summary>
-    /// Rule 24 (203538 3014, Wolf 5): a wolf walks 9 units at Abrecan and does nothing. Drawn one after another a take can frame the wolf
+    /// Rule 23 (203538 3014, Wolf 5): a wolf walks 9 units at Abrecan and does nothing. Drawn one after another a take can frame the wolf
     /// where it sets off and close on where it stops with Abrecan, arriving as it stops, never passing that framing; the scorer prices
     /// the walker out of frame over the whole walk and as it sets off. Under Start Early no such candidate is made and only the walk's
     /// last stretch is priced.
@@ -163,7 +163,7 @@ public sealed class CameraChainTests
     }
 
     /// <summary>
-    /// Rule 27 (204600 7329, Brenna's potion): a potion drunk 2.2 s after the plan begins, by a body the camera stands behind, first in
+    /// Rule 25 (204600 7329, Brenna's potion): a potion drunk 2.2 s after the plan begins, by a body the camera stands behind, first in
     /// its plan. Drawn one after another the poses round toward her front are candidates and the face is priced over the turn, so the
     /// plan comes round toward her face in one move, no cut, seeing her as it lands. Under Start Early it's planned as before: near the
     /// present yaw, the term at <see cref="CameraTuning.TakeFace"/>.

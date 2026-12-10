@@ -6,7 +6,7 @@ using HBHT.Core.Cameras;
 namespace HBHT.Core.Combat;
 
 /// <summary>
-/// What rules 22 to 26 are judged by (docs/systems/battle-camera.md, section 15), measured over one battle drawn from its recording, a
+/// What rules 22 to 24 and the wait are judged by (docs/systems/battle-camera.md, section 15), measured over one battle drawn from its recording, a
 /// drawn tick at a time: for each action with a result, the ticks from its first drawn tick to the driver's arrival in the take that shows
 /// it, and the share of that span its actor is in frame (<see cref="Lags"/>); each walk of <see cref="CameraTuning.MomentWalk"/> or more
 /// the driver had the picture for (<see cref="Walks"/>), and the shorter ones beside any moment made for them; each wait before a turn,
@@ -48,7 +48,7 @@ public sealed class CameraMeasures(BattleDrawing drawing)
     }
 
     /// <summary>A stretch the driver stayed in the take of a result whose hold had ended while another action's result was still to come
-    /// (rule 23: the camera goes on to the next action rather than waiting on what's finished).</summary>
+    /// (the withdrawn rule of arriving early: the camera goes on to the next action rather than waiting on what's finished).</summary>
     /// <param name="Held">The drawn tick the hold ended on.</param>
     /// <param name="From">The first drawn tick of the stretch, <paramref name="To"/> its last.</param>
     public sealed record Linger(int Held, int From, int To, long Session)
@@ -165,7 +165,7 @@ public sealed class CameraMeasures(BattleDrawing drawing)
             }
             // The wait: from the last result's hold ending, the eye's distance from the body the camera is on (of the result's target and
             // source, the one nearer the aim then), and whether the driver moves on.
-            // A walk drawn meanwhile (of MomentWalk or more, rule 25's line; a recoil or a step is the result's own) isn't the wait: it
+            // A walk drawn meanwhile (of MomentWalk or more, rule 24's line; a recoil or a step is the result's own) isn't the wait: it
             // begins again as the walk ends.
             var walking = tl.Actions.Any(a => !a.Flight && a.Walks.Any(w => w.Start <= now && now <= w.End && w.Length >= tuning.MomentWalk));
             if (walking && _last is not null)
@@ -336,7 +336,7 @@ public sealed class CameraMeasures(BattleDrawing drawing)
     /// <summary>The measures' totals, which the slices after 32 assert against (section 15).</summary>
     public sealed record Totals(IReadOnlyList<Lag> Lags, IReadOnlyList<Walk> Walks, IReadOnlyList<Wait> Waits, int ShortWalks, int ShortWalksWithMoment, int NotDriven)
     {
-        /// <summary>The stretches waited in a finished action's take with another still to come (rule 23).</summary>
+        /// <summary>The stretches waited in a finished action's take with another still to come (the withdrawn rule of arriving early).</summary>
         public IReadOnlyList<Linger> Lingers { get; init; } = [];
 
         public IReadOnlyList<Lag> Enemy => [.. Lags.Where(l => !l.Party)];
