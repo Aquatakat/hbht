@@ -36,7 +36,15 @@ public enum CameraShape
 /// <summary>A result as the camera must show it: a hard deadline.</summary>
 /// <param name="Tick">The drawn tick it strikes on.</param>
 /// <param name="HoldEnd">The last drawn tick it must be shown on.</param>
-public sealed record CameraStrike(Beat Beat, int Tick, BeatKind Kind, Combatant Target, Combatant? Source, Vector3? TargetAt, Vector3? SourceAt, int HoldEnd);
+public sealed record CameraStrike(Beat Beat, int Tick, BeatKind Kind, Combatant Target, Combatant? Source, Vector3? TargetAt, Vector3? SourceAt, int HoldEnd)
+{
+    /// <summary>
+    /// Rule 25's face is asked of it: a result with no line (no source, or the struck its own: a potion drunk, a spell on oneself) whose
+    /// action lands on no other body. The caster of a spell on several, itself among them, has lines to the others, and is drawn turned
+    /// to their middle through the cast (<c>BattleComposer.FaceCasts</c>), not the way the recording has it face, which the face would judge by.
+    /// </summary>
+    public bool Faced => (Source is null || Source == Target) && !Beat.Action.Parts.Any(p => p.Target is { } other && other != Target);
+}
 
 /// <summary>A body the camera should hold at a tick, by how much it matters: a target 1, a source or a walker 0.5.</summary>
 public sealed record CameraSubject(Combatant Body, Vector3 At, float Weight);

@@ -414,18 +414,17 @@ public sealed record CameraTuning
     public float TakeAngle { get; init; } = 0.3f;
 
     /// <summary>
-    /// A result with no line (no source, or the struck its own: a potion drunk, a spell on oneself), which the angle term can't price:
+    /// A result with no line whose action lands on no other body (<see cref="CameraStrike.Faced"/>: a potion drunk, a spell on oneself
+    /// alone, a result with no source), which the angle term can't price:
     /// this a degree that the bearing from the struck to the eye is past <see cref="TakeFaceBand"/> off the way it faces as it lands
-    /// (the user, of a potion watched from behind: a positive effect seen from the front). 0 turns it off.
+    /// (rule 25: a potion is framed at the consumer's face whenever reasonable), under both turn settings. Over <see cref="ChainTurn"/>'s
+    /// 1 a degree, so coming round toward the band pays for its turn where the chain's own prices (short of time, the wind-up missed,
+    /// cuts) say there's time; and a plan's first group holding such a result seen from past the band has its candidates made round as
+    /// far as <see cref="TakeNearLater"/>. 3 is the highest price at which every such take measured is still reached before its strike
+    /// lands. 0 turns it off. Tapes recorded before Dec 9 carry 1 (and those of Dec 9 the original turns' 3 as <c>TakeFaceApart</c>, read and ignored):
+    /// replay them with <c>TakeFace=3</c>.
     /// </summary>
-    public float TakeFace { get; init; } = 1;
-
-    /// <summary>
-    /// <see cref="TakeFace"/> where the actions are drawn one after another (rule 25): over <see cref="ChainTurn"/>'s 1 a degree, so
-    /// coming round toward the band is worth its turn where the chain's own prices say there's time; and the first group of a plan
-    /// holding such a result has its candidates made round as far as <see cref="TakeNearLater"/>.
-    /// </summary>
-    public float TakeFaceApart { get; init; } = 3;
+    public float TakeFace { get; init; } = 3;
 
     /// <summary>How far off the struck's front the eye may be before <see cref="TakeFace"/> is paid, degrees.</summary>
     public float TakeFaceBand { get; init; } = 60;

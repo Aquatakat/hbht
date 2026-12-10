@@ -388,7 +388,7 @@ public static class CameraTakes
             var beats = new List<CameraBeat>();
             foreach (var s in m.Strikes.Where(s => s.Tick == tick && s.TargetAt is not null))
                 beats.Add(new CameraBeat(s.Target, s.Source, m.Arcs.FirstOrDefault(a => a.Strikes.Contains(s))?.Reach ?? 0,
-                    s.Source is null || s.Source == s.Target ? field.Facing?.Invoke(s.Target, tick) : null));
+                    s.Faced ? field.Facing?.Invoke(s.Target, tick) : null));
             var subjects = m.Subjects.FirstOrDefault(s => s.Tick == tick && s.Tick >= start && !s.SetsOff)?.Bodies ?? [];
             list.Add(new CameraInstant(tick, beats, subjects, field.BodiesAt(tick), attackers.GetValueOrDefault(tick)));
         }

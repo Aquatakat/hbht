@@ -123,10 +123,10 @@ public static partial class CameraChain
         var bodies = m.Subjects.SelectMany(s => s.Bodies).Select(b => b.Body).Distinct().ToList();
         (g.AtNow, g.AtDue, g.AtReady) = (HeldAt(now), HeldAt(due), HeldAt(ready));
         var near = first == 0 ? t.TakeNear : t.TakeNearLater;
-        // Drawn one after another (rule 25), a first group holding a result with no line seen from past the face's band has the poses
+        // Rule 25, under both turn settings: a first group holding a result with no line seen from past the face's band has the poses
         // round toward the struck's front made too, as far as a later group's: the even yaws are 30 degrees apart, so a window cut at
         // the band's edge would hold the grid's nearest yaw short of it, and TakeNearLater is the turn a later take is trusted with.
-        if (first == 0 && near < t.TakeNearLater && field.Arena.OneAfterAnother && present is { } seen && FacedAway(seen))
+        if (first == 0 && near < t.TakeNearLater && present is { } seen && FacedAway(seen))
             near = t.TakeNearLater;
         var bases = CameraTakes.BasePoses(m, start, present, dice, field, whole: ms.Count > 1, near: present is null ? 180 : near);
         var takes = CameraTakes.Moves(bases, m, start, end, field);
@@ -140,15 +140,15 @@ public static partial class CameraChain
         into.Add(g);
         return cheap;
 
-        // A strike of the group with no line whose struck, as it lands, faces away from the eye of the pose the plan starts from by
+        // A strike of the group the face is asked of (CameraStrike.Faced) whose struck, as it lands, faces away from the eye of the pose the plan starts from by
         // more than the face's band.
         bool FacedAway(Shot from)
         {
-            if (t.TakeFaceApart <= 0)
+            if (t.TakeFace <= 0)
                 return false;
             foreach (var s in m.Strikes)
             {
-                if (s.Source is not null && s.Source != s.Target || s.TargetAt is not { } at || s.Tick < start
+                if (!s.Faced || s.TargetAt is not { } at || s.Tick < start
                     || field.Facing?.Invoke(s.Target, s.Tick) is not { } facing || facing.LengthSquared() <= 1e-6f)
                     continue;
                 var bearing = new Vector2(from.Eye.X - at.X, from.Eye.Z - at.Z);

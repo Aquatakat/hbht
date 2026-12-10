@@ -650,8 +650,8 @@ public static class CameraScorer
             {
                 // A result with no line (a potion drunk, a spell on oneself): the side it's seen from, by the way the struck faces as it
                 // lands, priced past a band off its front (the user's note of 195247 9551: a healing potion watched from behind).
-                // Drawn one after another (rule 25), priced over the turn's own price, so a turn toward the band pays for itself.
-                var face = arena.OneAfterAnother ? t.TakeFaceApart : t.TakeFace;
+                // Rule 25, under both turn settings: priced over the turn's own price, so a turn toward the band pays for itself.
+                var face = t.TakeFace;
                 if (face > 0 && b.Facing is { } facing && facing.LengthSquared() > 1e-6f && IndexOf(sphere, b.Target) is var fi and >= 0)
                 {
                     var struckAt = sphere[fi].S.At;

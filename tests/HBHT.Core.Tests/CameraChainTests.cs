@@ -163,13 +163,14 @@ public sealed class CameraChainTests
     }
 
     /// <summary>
-    /// Rule 25 (204600 7329, Brenna's potion): a potion drunk 2.2 s after the plan begins, by a body the camera stands behind, first in
-    /// its plan. Drawn one after another the poses round toward her front are candidates and the face is priced over the turn, so the
-    /// plan comes round toward her face in one move, no cut, seeing her as it lands. Under Start Early it's planned as before: near the
-    /// present yaw, the term at <see cref="CameraTuning.TakeFace"/>.
+    /// Rule 25 (204600 7329, Brenna's potion; 195247 9551 under Start Early): a potion drunk 2.2 s after the plan begins, by a body the
+    /// camera stands behind, first in its plan. Under both turn settings the poses round toward her front are candidates and the face is
+    /// priced over the turn, so the plan comes round toward her face in one move, no cut, seeing her as it lands.
     /// </summary>
-    [Fact]
-    public void DrawnOneAfterAnotherAPotionSeenFromBehindIsPlannedRoundTowardItsFace()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void APotionSeenFromBehindIsPlannedRoundTowardItsFaceUnderEitherTurnSetting(bool apart)
     {
         var at = At(0, 0);
         var beat = new Beat(new DrawnAction(0, _a, 0), _a, BeatKind.Effect, 132);
@@ -181,15 +182,15 @@ public sealed class CameraChainTests
         var behind = Pose(at, -90, 12, 8);
         float Off(Shot? pose) => Vector2.Normalize(new Vector2(pose!.Value.Eye.X - at.X, pose.Value.Eye.Z - at.Z)) is var e
             ? MathF.Acos(Math.Clamp(e.X, -1, 1)) * 180 / MathF.PI : 0;
-        CameraChainPlan PlanOf(bool apart)
+        CameraChainPlan PlanOf(CameraTuning tuning)
         {
-            var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50).Lens(), Bounds, Tuning) { OneAfterAnother = apart }, Place, [_a],
+            var field = new CameraField(new CameraArena(Worlds.Ground(-50, 50).Lens(), Bounds, tuning) { OneAfterAnother = apart }, Place, [_a],
                 (c, _) => c == _a ? Vector2.UnitX : null);
-            var m = Assert.Single(CameraMoments.Of(tl with { OneAfterAnother = apart }, Place, Tuning, [_a]));
+            var m = Assert.Single(CameraMoments.Of(tl with { OneAfterAnother = apart }, Place, tuning, [_a]));
             return CameraChain.Plan([m], 0, behind, CameraDice.For(1, 0), field)!;
         }
 
-        var plan = PlanOf(true);
+        var plan = PlanOf(Tuning);
         Assert.DoesNotContain(plan.Transitions, x => x.Cut);
         // Round toward her front by the result, past what a first take's near window (15°) could give, seen as it lands.
         Assert.True(Off(plan.At(132)) < 180 - 2 * Tuning.TakeNear, $"{Off(plan.At(132)):F0}° off her front at the result");
@@ -198,10 +199,10 @@ public sealed class CameraChainTests
         for (var tick = 6; tick <= 162; tick += 6)
             Assert.True(Off(plan.At(tick)) <= Off(plan.At(tick - 6)) + 0.5f, $"turned back at {tick}: {Off(plan.At(tick - 6)):F1} to {Off(plan.At(tick)):F1}");
 
-        // Under Start Early, the first take within TakeNear of where the camera stands.
-        var early = PlanOf(false);
-        Assert.True(MathF.Abs(Shot.Wrap(early.Takes[0].Take.From.Yaw - behind.Yaw)) <= Tuning.TakeNear * Deg + 1e-3f);
-        Assert.True(Off(early.At(132)) > Off(plan.At(132)));
+        // With the face off, the first take stays within TakeNear of where the camera stands.
+        var off = PlanOf(Tuning with { TakeFace = 0 });
+        Assert.True(MathF.Abs(Shot.Wrap(off.Takes[0].Take.From.Yaw - behind.Yaw)) <= Tuning.TakeNear * Deg + 1e-3f);
+        Assert.True(Off(off.At(132)) > Off(plan.At(132)));
     }
 
     [Fact]
