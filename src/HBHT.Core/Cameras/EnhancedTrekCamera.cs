@@ -924,7 +924,17 @@ public sealed partial class EnhancedTrekCamera
         _yawAccel = (_yawSpeed - speedBefore) / Tick;
         _turned = Wrap(_yaw - from);
         _carried = carried;
+        Hands = (_stick ? 1 : 0) | (standing ? 2 : 0) | (_settling && _settleRoom ? 4 : 0) | (_swingingBehind ? 8 : 0) | (_turn is 1 or -1 ? 16 : 0)
+            | (WedgeEngaged ? 32 : 0) | (MathF.Abs(_whisker) > 1 ? 64 : 0) | (Urgency > 0.05f ? 128 : 0) | (tight > 0 ? 256 : 0) | (sneak > 0 ? 512 : 0)
+            | (!auto ? 1024 : 0);
     }
+
+    /// <summary>
+    /// What had the yaw last tick, for the log, a bit each: the stick walking him (1), standing (2), a settle behind the way he faces
+    /// (4), an unchosen view's swing (8), a planned turn (16), the wedge (32), the whiskers (64), urgency (128), the tight swing's
+    /// rates (256), sneaking (512), the player's hand or the wait after it (1024). A change in it is the camera changing hands.
+    /// </summary>
+    public int Hands { get; private set; }
 
     /// <summary>
     /// How fast the yaw's speed may fall at <paramref name="speed"/> under <paramref name="brake"/> (radians a second squared) as
