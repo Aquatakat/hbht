@@ -346,7 +346,7 @@ public sealed class BattleAim
         }
         var last = _shown ?? shot;
         FastestTurn = MathF.Max(FastestTurn, MathF.Abs(Shot.Wrap(shot.Yaw - last.Yaw)) * 60 / Deg);
-        // A pan's end is at rest (smootherstep's, and its lead's): the mover is handed none of the last tick's step as a speed.
+        // A pan's end is at rest (its ease's, and its lead's): the mover is handed none of the last tick's step as a speed.
         var speedOf = ended ? shot : last;
         last = speedOf;
         motion.Take(shot, (shot.Aim - last.Aim) * 60, Shot.Wrap(shot.Yaw - last.Yaw) * 60, (shot.Pitch - last.Pitch) * 60,

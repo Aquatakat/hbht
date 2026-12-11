@@ -822,7 +822,7 @@ public sealed record CameraTuning
     public int PlannerRunOnLook { get; init; } = 60;
 
     /// <summary>
-    /// The opening shot (docs/systems/battle-camera.md, section 11, rule 17; <see cref="CameraOpening"/>), under <see cref="Planner"/>: the
+    /// The opening shot (docs/systems/battle-camera.md, section 11, rule 17; <see cref="CameraOpening"/>): the
     /// eye's distance back from the character's centre, units, and its pitch, degrees. The follow camera's own pose, so taking it up as
     /// the character first moves re-places nothing. The user's start, Nov 29.
     /// </summary>

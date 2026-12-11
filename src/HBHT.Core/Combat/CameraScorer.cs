@@ -269,12 +269,6 @@ public sealed class CameraArena
     }
 
     /// <summary>
-    /// How much of <paramref name="s"/> <paramref name="shot"/> shows, framing aside: the share of its sight points (<see cref="Points"/>,
-    /// over its outline as the lens sees it, from its feet to near its head) that neither another body nor the arena hides. Its height
-    /// is the body's standing at it in <paramref name="bodies"/>, else its sphere's. Once too few points are left for it to show
-    /// <see cref="CameraTuning.SightShowsLeast"/>, it stops, the share so far standing. Each counts one toward <see cref="SightTests"/>.
-    /// </summary>
-    /// <summary>
     /// Where set (a plan being made sets its own), what <see cref="Showing"/> found for each pose, subject and bodies asked
     /// already: asked again, it's answered from here and counts no sight tests. Showing is a pure function of those, so the answer is the
     /// same to the bit; only the work counted falls.
@@ -284,6 +278,12 @@ public sealed class CameraArena
     /// <summary>Showings answered from <see cref="Memo"/>, for measuring.</summary>
     public long MemoHits { get; set; }
 
+    /// <summary>
+    /// How much of <paramref name="s"/> <paramref name="shot"/> shows, framing aside: the share of its sight points (<see cref="Points"/>,
+    /// over its outline as the lens sees it, from its feet to near its head) that neither another body nor the arena hides. Its height
+    /// is the body's standing at it in <paramref name="bodies"/>, else its sphere's. Once too few points are left for it to show
+    /// <see cref="CameraTuning.SightShowsLeast"/>, it stops, the share so far standing. Each counts one toward <see cref="SightTests"/>.
+    /// </summary>
     public CameraSight Showing(Shot shot, ShotSubject s, IReadOnlyList<CameraBody> bodies)
     {
         if (Memo is null)
@@ -800,7 +800,6 @@ public static class CameraScorer
         return (float)sum;
     }
 
-    /// <summary>Terms summed by name, those of the pose (<see cref="OfPose"/>) at their most.</summary>
     /// <summary>
     /// <see cref="Together(IEnumerable{CameraTerm})"/> to the bit, without LINQ: the names in the order first met, each summed as
     /// <c>Sum</c> sums (a double, in order) or at its most as <c>Max</c> has it (a NaN first giving way to the next), then ordered by cost,
@@ -839,6 +838,7 @@ public static class CameraScorer
         return all;
     }
 
+    /// <summary>Terms summed by name, those of the pose (<see cref="OfPose"/>) at their most.</summary>
     public static IReadOnlyList<CameraTerm> Together(IEnumerable<CameraTerm> terms) =>
         [.. terms.GroupBy(x => x.Name).Select(g => new CameraTerm(g.Key, OfPose(g.Key) ? g.Max(x => x.Cost) : g.Sum(x => x.Cost)))
             .OrderByDescending(x => x.Cost)];

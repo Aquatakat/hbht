@@ -479,11 +479,6 @@ public sealed partial class EnhancedTrekCamera
     public float EnvelopeLast { get; private set; }
 
     /// <summary>
-    /// The highest pitch at which the point <see cref="TrekCameraTuning.AheadSight"/> ahead of him, at head height, stays
-    /// <see cref="TrekCameraTuning.SightMargin"/> inside the top of a lens <see cref="TrekCameraTuning.LensHeight"/> high,
-    /// from where the camera is now.
-    /// </summary>
-    /// <summary>
     /// The way he goes this tick for <see cref="_way"/>: his travel, or under <see cref="TrekCameraTuning.WayFacingFull"/> its direction
     /// blended toward his facing by how far short of that speed he moves, at his travel's speed. Continuous: no threshold flips.
     /// </summary>
@@ -500,6 +495,11 @@ public sealed partial class EnhancedTrekCamera
         return dir.LengthSquared() < 1e-8f ? travel : Vector2.Normalize(dir) * speed;
     }
 
+    /// <summary>
+    /// The highest pitch at which the point <see cref="TrekCameraTuning.AheadSight"/> ahead of him, at head height, stays
+    /// <see cref="TrekCameraTuning.SightMargin"/> inside the top of a lens <see cref="TrekCameraTuning.LensHeight"/> high,
+    /// from where the camera is now.
+    /// </summary>
     private float SightCap(Vector3 player, Vector2 heading)
     {
         var t = Tuning;
@@ -1222,9 +1222,6 @@ public sealed partial class EnhancedTrekCamera
                 return;
             }
             var turning = MathF.Abs(_yawSpeed) > 0.05f ? MathF.Sign(_yawSpeed) : 0;
-            // An unchosen view's swing has chosen its way round already: that way, planned.
-            if (_swingingBehind && _swingSide != 0)
-                (near, far, shorter, turning) = (far, near, -shorter, _swingSide);
             float Score(int side, float least) => least + t.TurnBias * _length * ((side == shorter ? 1 : 0) + (side == turning ? 1 : 0));
             // An unchosen view's swing has chosen its way round already: that way, planned.
             _turn = _swingingBehind && _swingSide != 0 ? _swingSide : Score(shorter, near) >= Score(-shorter, far) ? shorter : -shorter;
@@ -1469,13 +1466,6 @@ public sealed partial class EnhancedTrekCamera
     }
 
     /// <summary>
-    /// How far the camera can go along <paramref name="way"/> under the drawn limits (<see cref="TrekCameraTuning.BoomLimits"/>
-    /// "drawn"): the drawn world's solid surfaces, scrolling ones (lava, a glow) solid too and translucent and cut-out ones not,
-    /// met by five rays (the middle one kept the sphere's radius off square to the surface, four more fanned out from the
-    /// pivot to a sphere's radius round the far end, kept the margin off) so the lens has a body; collision only for bounds, the camera kept over floor (a probe
-    /// down from points along the boom finds ground within 6 under each), and the see-through flag aside.
-    /// </summary>
-    /// <summary>
     /// The furniture rule (<see cref="TrekCameraTuning.BoomLimits"/> "furniture"), for a boom along <paramref name="way"/>: which
     /// collision triangles it may pass. A wall (under 0.45 up or down) with nothing solid drawn at it (<see cref="Bare"/>),
     /// whose top is below the lens by <see cref="TrekCameraTuning.FurnitureClear"/>: the lens's height taken at the place's own
@@ -1543,6 +1533,13 @@ public sealed partial class EnhancedTrekCamera
     /// <summary>The same for the arm's own test last tick, with the room it found.</summary>
     public string FitLimit { get; private set; } = "";
 
+    /// <summary>
+    /// How far the camera can go along <paramref name="way"/> under the drawn limits (<see cref="TrekCameraTuning.BoomLimits"/>
+    /// "drawn"): the drawn world's solid surfaces, scrolling ones (lava, a glow) solid too and translucent and cut-out ones not,
+    /// met by five rays (the middle one kept the sphere's radius off square to the surface, four more fanned out from the
+    /// pivot to a sphere's radius round the far end, kept the margin off) so the lens has a body; collision only for bounds, the camera kept over floor (a probe
+    /// down from points along the boom finds ground within 6 under each), and the see-through flag aside.
+    /// </summary>
     private float FreeDrawn(CollisionWorld world, VisibleWorld visible, Vector3 way, float length)
     {
         var t = Tuning;
