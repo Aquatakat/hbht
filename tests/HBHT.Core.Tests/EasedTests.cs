@@ -133,6 +133,28 @@ public class EasedTests
     }
 
     [Fact]
+    public void LedByItsGoalsSpeedItRidesAGoalThatGlides()
+    {
+        var limits = new EasedLimits(30, 120, 120, 1200, 0.1f);
+        // A goal that eases 12 across and stops, as the pitch's does when close quarters let go: led, it's on the goal throughout;
+        // unled, it trails by what its landing asks for that speed.
+        static float Goal(int i) => 12 * Math.Clamp(i / 90f, 0, 1) * Math.Clamp(i / 90f, 0, 1) * (3 - 2 * Math.Clamp(i / 90f, 0, 1));
+        var (led, unled) = (new Eased(0), new Eased(0));
+        float ledOff = 0, unledOff = 0;
+        for (var i = 1; i < 240; i++)
+        {
+            led.Step(Goal(i), limits, (Goal(i) - Goal(i - 1)) / Tick);
+            unled.Step(Goal(i), limits);
+            ledOff = MathF.Max(ledOff, MathF.Abs(Goal(i) - led.X));
+            unledOff = MathF.Max(unledOff, MathF.Abs(Goal(i) - unled.X));
+        }
+        Assert.True(ledOff < 0.5f, $"led, it was {ledOff} off its goal");
+        Assert.True(unledOff > 2 * ledOff);
+        Assert.Equal(12, led.X, 0.05f);
+        Assert.True(MathF.Abs(led.V) < 0.05f);
+    }
+
+    [Fact]
     public void AGoalThatMovesIsFollowedWithoutAStep()
     {
         var limits = new EasedLimits(30, 120, 120, 1200, 0.1f);

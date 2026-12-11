@@ -49,8 +49,17 @@ public struct Eased
     /// <summary>Put at <paramref name="x"/> at rest: a cut, or something else having moved it.</summary>
     public void Rest(float x) => (X, V, A) = (x, 0, 0);
 
-    /// <summary>A tick toward <paramref name="goal"/> within <paramref name="limits"/>.</summary>
-    public void Step(float goal, in EasedLimits limits) => StepBy(goal - X, limits);
+    /// <summary>
+    /// A tick toward <paramref name="goal"/> within <paramref name="limits"/>. <paramref name="lead"/> is how fast the goal itself is
+    /// moving, where that's known: the speed wanted is the goal's and the landing's together, so a goal that glides is ridden
+    /// rather than trailed.
+    /// </summary>
+    public void Step(float goal, in EasedLimits limits, float lead = 0)
+    {
+        var off = goal - X;
+        var want = lead + MathF.Sign(off) * Landing(MathF.Abs(off), limits);
+        StepSpeed(Math.Clamp(want, -limits.Speed, limits.Speed), limits);
+    }
 
     /// <summary>
     /// A tick toward a goal <paramref name="off"/> away, signed, within <paramref name="limits"/>: for a quantity that wraps (a yaw),
