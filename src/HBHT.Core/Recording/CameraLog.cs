@@ -314,6 +314,7 @@ public sealed class CameraLog
             w.WriteNumber("slopePitch", Round(e.SlopePitch));
             w.WriteNumber("yawOff", Round(e.YawOff));
             w.WriteNumber("urgency", Round(e.Urgency));
+            w.WriteString("state", e.State.ToString());
             w.WriteNumber("hands", e.Hands);
             w.WriteNumber("conviction", Round(e.Conviction));
             w.WriteNumber("turnCap", Round(e.TurnCap));

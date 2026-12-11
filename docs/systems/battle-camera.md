@@ -433,7 +433,6 @@ For a party member's turn: the opening shot, then trek's camera.
 - `TakeUp`: adopt the camera as found with no cut, its length and pitch kept (`PlaceFixed`), so taking up the opening moves nothing; backing out of an aim adopts the same way.
 - `ReachPivot` (`FollowReachPivot` 0.4): the pivot set that share of the way to the reach's point. Trek's reach only pans the look, which along a straight course is no lead at all.
 - `ReachPanWalking`: the look pans to the reach only while the stick walks (it turned the view past a stop and back).
-- `LeanHolds`: the leans' sum stays in the goal as the character stands, so it doesn't step after a stop.
 - `StandFrom` 360: trek's settle round behind the facing is off; standing is still.
 - `FollowWayEase` 0.5 s (trek's 0.22) and `FollowWayFull` 4 units/s: the way of travel is eased, and below that speed leans toward the facing, so a body sliding along another doesn't swing the goal.
 

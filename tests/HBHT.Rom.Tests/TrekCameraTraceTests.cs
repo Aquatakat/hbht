@@ -95,8 +95,8 @@ public sealed class TrekCameraTraceTests(Na10Import fixture, ITestOutputHelper o
                 Assert.True(Share(x => x.BackOut) <= 0.01f, $"interior {interior} {stick}: walked back out");
                 Assert.True(Share(x => x.Trace.Hidden > 0) <= 0.08f, $"interior {interior} {stick}: hidden too often");
                 Assert.True(r.Average(x => x.Lifted) <= 0.15f, $"interior {interior} {stick}: lifted too long");
-                // The swing at its 90°/s; keeping up with his own turn past a wall, the quickened follow's.
-                Assert.True(r.Max(x => x.PeakTurn) <= MathF.Max(TrekCameraTuning.Default.TightTurn, TrekCameraTuning.Default.UrgentTurn) + 5, $"interior {interior} {stick}: whipped round");
+                // Never past the yaw's most (rule 2), the swing and a turn quickened past a wall included.
+                Assert.True(r.Max(x => x.PeakTurn) <= TrekCameraTuning.Default.TurnMost + 5, $"interior {interior} {stick}: whipped round");
             }
             var steer = group.Select(a => a.Of(CameraStyle.Enhanced)).ToList();
             // Round by 3 s: of interior arrivals 75.8% are, and of outdoor ones 90.4%.

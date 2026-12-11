@@ -18,9 +18,6 @@ public sealed partial class EnhancedTrekCamera
     /// <summary>How whole the destination's pull was last tick, 0 to 1.</summary>
     public float DestinationPull { get; private set; }
 
-    /// <summary>The way round the destination's goal keeps while it's near dead ahead of the camera: ±1, or 0 with none chosen.</summary>
-    private int _destSide;
-
     /// <summary>His steps summed and their lengths, each fading over <see cref="TrekCameraTuning.DestinationSpan"/>, and where he was last tick.</summary>
     private Vector2 _course;
     private float _coursePath;
@@ -30,23 +27,21 @@ public sealed partial class EnhancedTrekCamera
     public float Straightness { get; private set; }
 
     /// <summary>
-    /// The yaw's goal while he travels, radians: behind the bearing to the destination, a share of the way from the yaw by its pull;
-    /// <paramref name="wayGoal"/>, behind his way, with the destination off.
+    /// Where the yaw's goal is while he travels, radians, and how much of the way from the yaw to it the goal goes (its pull): behind
+    /// the bearing to the destination; <paramref name="wayGoal"/>, behind his way, whole, with the destination off. The way round to
+    /// it is the caller's (<see cref="KeepRound"/>), applied to the bearing's error before the pull scales it.
     /// </summary>
-    private float Destination(CollisionWorld world, VisibleWorld? visible, Vector3 player, float wayGoal)
+    private (float Aim, float Pull) Destination(Vector3 player, float wayGoal)
     {
         var t = Tuning;
         DestinationPull = 0;
         if (t.DestinationTime <= 0)
-            return wayGoal;
-        // The stick let go, the goal stays where it last was while his travel dies away: standing is still.
-        if (!_stick && _restGoal is { } rest)
-            return rest;
+            return (wayGoal, 1);
         var speed = _travel.Length();
         if (speed <= t.MovingSpeed || _coursePath < 1e-3f)
         {
             _pullEased = 0;
-            return _yaw;
+            return (_yaw, 0);
         }
         var straight = Straightness = _course.Length() / _coursePath;
         var pull = Smooth((straight - t.DestinationCircle) / MathF.Max(t.DestinationStraight - t.DestinationCircle, 1e-3f));
@@ -68,49 +63,13 @@ public sealed partial class EnhancedTrekCamera
         // rate with it.
         pull = _pullEased += (pull - _pullEased) * (1 - MathF.Exp(-Tick / PullEase));
         if (pull <= 1e-3f)
-            return _yaw;
+            return (_yaw, 0);
         // Behind the bearing, leaning into his arc no more than DestinationLean off behind the arc's own direction.
         var behindArc = along + MathF.PI;
         var bearing = MathF.Atan2(-off.Y, -off.X);
         var lean = Math.Clamp(Wrap(bearing - behindArc), -t.DestinationLean * Degree, t.DestinationLean * Degree);
-        var d = Wrap(behindArc + lean - _yaw);
-        // Near dead ahead of the camera, the way round is chosen once (the way it's turning, else the roomier side) and kept: the
-        // kept way's own angle decides when it's let go, under 150 degrees once the view has come most of the way round, or past 200
-        // where he has turned on so far that it would wheel the view past a half turn. Read off the short way's angle, a bearing
-        // that crossed dead ahead let the side go at once and took the short way back, the other way round.
-        var keptSide = _destSide > 0 && d < 0 ? d + 2 * MathF.PI : _destSide < 0 && d > 0 ? d - 2 * MathF.PI : d;
-        if (_destSide != 0 && MathF.Abs(keptSide) >= 150 * Degree && MathF.Abs(keptSide) < 200 * Degree)
-        {
-            d = keptSide;
-        }
-        else if (MathF.Abs(d) > 150 * Degree)
-        {
-            if (_destSide != 0)
-            {
-                // Past 200 the kept way: the short way now, and it's kept in its turn.
-                _destSide = MathF.Sign(d);
-            }
-            else if (MathF.Abs(_yawSpeed) > 0.05f)
-            {
-                _destSide = MathF.Sign(_yawSpeed);
-            }
-            else
-            {
-                var left = new Vector3(MathF.Cos(_yaw + MathF.PI / 3), 0, MathF.Sin(_yaw + MathF.PI / 3));
-                var right = new Vector3(MathF.Cos(_yaw - MathF.PI / 3), 0, MathF.Sin(_yaw - MathF.PI / 3));
-                _destSide = Free(world, visible, left, _length) >= Free(world, visible, right, _length) ? 1 : -1;
-            }
-            if (_destSide > 0 && d < 0)
-                d += 2 * MathF.PI;
-            else if (_destSide < 0 && d > 0)
-                d -= 2 * MathF.PI;
-        }
-        else
-        {
-            _destSide = 0;
-        }
         DestinationPull = pull;
-        return _yaw + pull * d;
+        return (behindArc + lean, pull);
     }
 
     /// <summary>
@@ -187,6 +146,6 @@ public sealed partial class EnhancedTrekCamera
     {
         if (Tuning.DestinationTime <= 0)
             return;
-        (_course, _coursePath, _courseLast, _destSide, _comingWas, _pullEased, _lensGate, _lensRun) = (Vector2.Zero, 0, player, 0, 0, 0, 0, false);
+        (_course, _coursePath, _courseLast, _comingWas, _pullEased, _lensGate, _lensRun) = (Vector2.Zero, 0, player, 0, 0, 0, false);
     }
 }

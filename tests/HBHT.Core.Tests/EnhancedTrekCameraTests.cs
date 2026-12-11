@@ -1032,4 +1032,167 @@ public class EnhancedTrekCameraTests
         var open = RoundTheHill(TrekCameraTuning.Default, Worlds.Flat(), 7.5f, 600);
         Assert.Equal(0, open.Most, 3);
     }
+
+    // The yaw's states (TrekCameraState), each entered as the doc's section 3 says, driven through Arrive and Step.
+
+    /// <summary>An arrival holds till he walks; setting off with the view behind him, it trails; letting go, it stops, and at rest it stands.</summary>
+    [Fact]
+    public void AnArrivalHoldsThenTrailsStopsAndStands()
+    {
+        var world = Worlds.Flat();
+        var (enhanced, camera) = Arrived(world, Vector2.UnitX);
+        Stand(enhanced, camera, world, Player, Vector2.UnitX, 60);
+        Assert.Equal(TrekCameraState.Hold, enhanced.State);
+        var at = Walk(enhanced, camera, world, Player, Vector2.UnitX, 60);
+        Assert.Equal(TrekCameraState.Trail, enhanced.State);
+        Stand(enhanced, camera, world, at, Vector2.UnitX, 1);
+        Assert.Equal(TrekCameraState.Stop, enhanced.State);
+        var ticks = 0;
+        for (; ticks < 120 && enhanced.State == TrekCameraState.Stop; ticks++)
+            Stand(enhanced, camera, world, at, Vector2.UnitX, 1);
+        // The view was already at rest behind him: it stands at once, having been at rest StandWait.
+        Assert.Equal(TrekCameraState.Stand, enhanced.State);
+        Assert.InRange(ticks, 1, 2);
+        Walk(enhanced, camera, world, at, Vector2.UnitX, 30);
+        Assert.Equal(TrekCameraState.Trail, enhanced.State);
+    }
+
+    /// <summary>A view he didn't choose, far off behind where he goes, swings as he sets off and trails once it's behind him.</summary>
+    [Fact]
+    public void AnUnchosenViewSwingsThenTrails()
+    {
+        var world = Worlds.Flat();
+        var (enhanced, camera) = Arrived(world, Vector2.UnitX);
+        camera.PlaceAt(new Vector3(5, 2, 0));
+        camera.AimAt(Player + new Vector3(0, 1.05f, 0));
+        var at = Player;
+        var states = new List<TrekCameraState>();
+        var most = 0f;
+        var yaw = 0f;
+        for (var i = 0; i < 300; i++)
+        {
+            at = Walk(enhanced, camera, world, at, Vector2.UnitX, 1);
+            states.Add(enhanced.State);
+            // The first tick takes the camera up where it was put: a cut, not a turn.
+            if (i > 0)
+                most = MathF.Max(most, MathF.Abs(MathF.IEEERemainder(enhanced.Yaw - yaw, 360)) * 60);
+            yaw = enhanced.Yaw;
+        }
+        Assert.Contains(TrekCameraState.Swing, states);
+        Assert.Equal(TrekCameraState.Trail, states[^1]);
+        // Hold, then the swing, then the trail: it changes hands twice.
+        Assert.Equal([TrekCameraState.Hold, TrekCameraState.Swing, TrekCameraState.Trail], states.Prepend(TrekCameraState.Hold).Distinct());
+        Assert.True(Off(enhanced.Yaw, 180) < 10, $"it came round to {enhanced.Yaw:F0}°");
+        // Rule 2: never past the yaw's most.
+        Assert.True(most <= TrekCameraTuning.Default.TurnMost + 0.5f, $"it turned at {most:F1}°/s");
+    }
+
+    /// <summary>Stopping in the middle of a swing, the swing ends: the view stops with him, and walking on again it trails.</summary>
+    [Fact]
+    public void StoppingMidSwingStopsTheSwing()
+    {
+        var world = Worlds.Flat();
+        var (enhanced, camera) = Arrived(world, Vector2.UnitX);
+        camera.PlaceAt(new Vector3(5, 2, 0));
+        camera.AimAt(Player + new Vector3(0, 1.05f, 0));
+        var at = Player;
+        for (var i = 0; i < 80 && enhanced.State != TrekCameraState.Swing; i++)
+            at = Walk(enhanced, camera, world, at, Vector2.UnitX, 1);
+        at = Walk(enhanced, camera, world, at, Vector2.UnitX, 10);
+        Assert.Equal(TrekCameraState.Swing, enhanced.State);
+        Stand(enhanced, camera, world, at, Vector2.UnitX, 1);
+        Assert.Equal(TrekCameraState.Stop, enhanced.State);
+        Walk(enhanced, camera, world, at, Vector2.UnitX, 10);
+        Assert.Equal(TrekCameraState.Trail, enhanced.State);
+    }
+
+    /// <summary>
+    /// His travel turning far from where a swing was going, the turn is his own: the swing hands over to the trail, and the way round
+    /// it chose is kept.
+    /// </summary>
+    [Fact]
+    public void HisOwnTurnDuringASwingIsATrail()
+    {
+        var world = Worlds.Flat();
+        var (enhanced, camera) = Arrived(world, Vector2.UnitX);
+        camera.PlaceAt(new Vector3(5, 2, 0));
+        camera.AimAt(Player + new Vector3(0, 1.05f, 0));
+        var at = Player;
+        for (var i = 0; i < 80 && enhanced.State != TrekCameraState.Swing; i++)
+            at = Walk(enhanced, camera, world, at, Vector2.UnitX, 1);
+        Assert.Equal(TrekCameraState.Swing, enhanced.State);
+        var states = new List<TrekCameraState>();
+        // Off to his left and back: his travel turns 120° from where the swing was going.
+        Walk(enhanced, camera, world, at, new Vector2(-0.5f, 0.866f), 60, each: () => states.Add(enhanced.State));
+        Assert.Contains(TrekCameraState.Trail, states);
+        Assert.DoesNotContain(TrekCameraState.Stop, states);
+    }
+
+    /// <summary>His hand on the camera takes it at once; the wait up, the view he set holds while he stands and trails once he walks.</summary>
+    [Fact]
+    public void HisHandHoldsTheViewHeSet()
+    {
+        var world = Worlds.Flat();
+        var (enhanced, camera) = Arrived(world, Vector2.UnitX);
+        var at = Walk(enhanced, camera, world, Player, Vector2.UnitX, 60);
+        enhanced.Step(camera, world, null, at, Vector2.UnitX, interior: false, new Vector2(1, 0), walking: false);
+        Assert.Equal(TrekCameraState.Hand, enhanced.State);
+        for (var i = 0; i < 20; i++)
+            enhanced.Step(camera, world, null, at, Vector2.UnitX, interior: false, new Vector2(1, 0), walking: false);
+        var set = enhanced.Yaw;
+        Stand(enhanced, camera, world, at, Vector2.UnitX, (int)(TrekCameraTuning.Default.InputWait * 60) + 120);
+        Assert.Equal(TrekCameraState.Hold, enhanced.State);
+        Assert.Equal(set, enhanced.Yaw, 0.01f);
+        Walk(enhanced, camera, world, at, Vector2.UnitX, 30);
+        Assert.Equal(TrekCameraState.Trail, enhanced.State);
+    }
+
+    /// <summary>
+    /// Letting go mid-turn with behind the way he faces ahead of the turn, the stop carries on there, slowing all the way; letting go
+    /// with the view at rest and him facing well round, the stand settles behind him from rest within StandTurn.
+    /// </summary>
+    [Fact]
+    public void AStopCarriesOnAndAStandSettles()
+    {
+        var world = Worlds.Flat();
+        var t = TrekCameraTuning.Default;
+        var (enhanced, camera) = Arrived(world, Vector2.UnitX);
+        var at = Walk(enhanced, camera, world, Player, Vector2.UnitX, 90);
+        // A sharp turn to +Z: the view turns after him; let go while it's still turning.
+        at = Walk(enhanced, camera, world, at, Vector2.UnitY, 12);
+        Assert.True(MathF.Abs(enhanced.TurnAccel) > 0 || enhanced.TurnCap > t.StopTurning);
+        var speeds = new List<float>();
+        var yaw = enhanced.Yaw;
+        // It carries on from the speed it had, slowing evenly all the way: from a slow turn, a long way.
+        Stand(enhanced, camera, world, at, Vector2.UnitY, 600, () =>
+        {
+            speeds.Add(MathF.Abs(MathF.IEEERemainder(enhanced.Yaw - yaw, 360)) * 60);
+            yaw = enhanced.Yaw;
+        });
+        Assert.True((enhanced.Hands & 32) != 0 || enhanced.State == TrekCameraState.Stand);
+        Assert.True(Off(enhanced.Yaw, -90) < 3, $"it came to rest at {enhanced.Yaw:F0}°, not behind the way he faces");
+        // One motion that only slows.
+        for (var i = 1; i < speeds.Count; i++)
+            Assert.True(speeds[i] <= speeds[i - 1] + 0.5f, $"its speed rose from {speeds[i - 1]:F1} to {speeds[i]:F1}°/s at {i}");
+
+        // A fresh walk along +X, and a last step or two to face +Z: the view at rest behind his travel, he faces a quarter turn round,
+        // and once it has been at rest a while the stand settles behind him, no faster than StandTurn.
+        (enhanced, camera) = Arrived(world, Vector2.UnitX);
+        at = Walk(enhanced, camera, world, Player, Vector2.UnitX, 120);
+        at = Walk(enhanced, camera, world, at, Vector2.UnitY, 3, speed: 2);
+        var most = 0f;
+        var states = new List<TrekCameraState>();
+        yaw = enhanced.Yaw;
+        Stand(enhanced, camera, world, at, Vector2.UnitY, 300, () =>
+        {
+            states.Add(enhanced.State);
+            most = MathF.Max(most, MathF.Abs(MathF.IEEERemainder(enhanced.Yaw - yaw, 360)) * 60);
+            yaw = enhanced.Yaw;
+        });
+        Assert.Equal([TrekCameraState.Stop, TrekCameraState.Stand], states.Distinct());
+        Assert.True((enhanced.Hands & 32) != 0, "the stand didn't settle");
+        // To within the follow's shallow angles, where it turns hardly at all.
+        Assert.True(Off(enhanced.Yaw, -90) < 8, $"it settled at {enhanced.Yaw:F0}°");
+        Assert.True(most <= t.StandTurn + 0.5f, $"it settled at {most:F1}°/s");
+    }
 }

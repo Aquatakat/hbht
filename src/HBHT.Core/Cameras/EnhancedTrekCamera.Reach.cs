@@ -246,7 +246,7 @@ public sealed partial class EnhancedTrekCamera
                 _reversed = false;
                 var rate = _turned + step;
                 // A settle from rest is a motion of its own: the look turns with the boom, and only the pan is held to ReachBack.
-                _lookSign = _settling && _settleFromRest ? 0
+                _lookSign = _state == TrekCameraState.Stand && _settle ? 0
                     : MathF.Abs(_yawSpeed) > 1 * Degree ? MathF.Sign(_yawSpeed) : MathF.Abs(rate) > 1e-5f ? MathF.Sign(rate) : 0;
             }
             var back = t.ReachBack * Degree * Tick;

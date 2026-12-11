@@ -611,6 +611,12 @@ public sealed record CameraTuning
     /// <summary>How far off the goal is, degrees, from which <see cref="FollowLensTurn"/> eases in, whole by trek's TurnFrom (100).</summary>
     public float FollowLensFrom { get; init; } = 60;
 
+    /// <summary>
+    /// How long urgency takes to rise most of the way (63%), seconds: trek's rises quicker to make up for its turn being held to trek's
+    /// 90° a second, where the follow camera's urgent turn is its own most, <see cref="FollowTurnMost"/>, as it always was.
+    /// </summary>
+    public float FollowUrgentRise { get; init; } = 0.1f;
+
     /// <summary>Trek's camera tuning for the battle's follow camera: trek's own with the values above in place.</summary>
     public TrekCameraTuning FollowTrek() => TrekCameraTuning.Default with
     {
@@ -622,12 +628,11 @@ public sealed record CameraTuning
         Height = 0,
         TurnMost = FollowTurnMost,
         TightTurn = FollowTurnMost,
-        UrgentTurn = FollowTurnMost,
         StandTurn = FollowTurnMost,
+        UrgentRise = FollowUrgentRise,
         ReachPanMost = FollowReachPan,
         ReachPivot = FollowReachPivot,
         ReachPanWalking = true,
-        LeanHolds = true,
         PivotTime = FollowPivotTime,
         WayEase = FollowWayEase,
         WayFacingFull = FollowWayFull,
