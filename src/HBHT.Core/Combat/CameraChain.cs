@@ -10,9 +10,12 @@ namespace HBHT.Core.Combat;
 /// </summary>
 public sealed record ChainStart(int Tick, TakeMove? Move = null, Func<int, Shot>? Running = null)
 {
-    /// <summary>The way the camera last moved, with no move to run on (<see cref="ChainWay"/>): priced against for
-    /// <see cref="CameraTuning.ChainStartMemory"/> ticks after it.</summary>
-    public ChainWay? Last { get; init; }
+    /// <summary>
+    /// A start from the camera in flight: how far it goes on from its pose now to where it comes to rest, the yaw (radians, signed) and
+    /// the aim, which the first transition turning or sliding back against has gone past where it's headed (rule 9,
+    /// <see cref="CameraTuning.ChainOvershoot"/>). Zero for a start at rest: a take's exit, or a ridden pan's end.
+    /// </summary>
+    public (float Yaw, Vector3 Aim) Carry { get; init; }
 
     /// <summary>A take kept held fixed: the last drawn tick an outcome hold still needs it (<see cref="ChainEnd.Holds"/>).</summary>
     public int? Holds { get; init; }
@@ -22,15 +25,6 @@ public sealed record ChainStart(int Tick, TakeMove? Move = null, Func<int, Shot>
     /// begun (searched on the worker) starts from where the camera comes to rest as it lands, so its first take is chosen from there.
     /// </summary>
     public Shot? Pose { get; init; }
-}
-
-/// <summary>
-/// The way the camera last moved and the drawn tick it last did (rule 9): the yaw's way (1 left, -1 right, 0 none) and the aim's slide
-/// (a direction, or zero), each with the tick it last moved.
-/// </summary>
-public sealed record ChainWay(int Yaw, int YawTick, System.Numerics.Vector3 Slide, int SlideTick)
-{
-    public int Tick => Math.Max(Yaw != 0 ? YawTick : int.MinValue, Slide != System.Numerics.Vector3.Zero ? SlideTick : int.MinValue);
 }
 
 /// <summary>A body a take holds, where it's drawn at the tick the take is left or reached.</summary>
@@ -46,22 +40,12 @@ public readonly record struct HeldBody(Combatant Body, Vector3 At, float Radius)
 /// due by this, its first strike less the lead, instead.</param>
 public sealed record ChainEnd(Shot Pose, int Tick, TakeMove? Move, IReadOnlyList<HeldBody> Held, bool Free = false, int? Otherwise = null)
 {
-    /// <summary>The chain's start only: the way the camera last moved, where it has no move (<see cref="ChainStart.Last"/>).</summary>
-    public ChainWay? Last { get; init; }
-
     /// <summary>An end a take is left from: the last drawn tick an outcome hold still needs its pose (its strikes' greatest
     /// <see cref="CameraStrike.HoldEnd"/>); null, none. A cut's first frame on the next shot comes after it (<see cref="CameraChain.CutAt"/>).</summary>
     public int? Holds { get; init; }
 
     /// <summary>An end a take is reached at: the drawn tick of its first strike; null, none.</summary>
     public int? Strike { get; init; }
-
-    /// <summary>
-    /// An end a take is reached at, drawn one after another only: the walker of its span's longest walk walking at a drawn tick, where
-    /// it's drawn then, its velocity (units a second, level) and its radius; null where none is walking then. What tells a take's aim
-    /// slide that is the walker's own from one the camera chose (<see cref="CameraTuning.ChainFollowAlong"/>).
-    /// </summary>
-    public Func<int, (Vector3 At, Vector3 Velocity, float Radius)?>? Walker { get; init; }
 }
 
 /// <summary>
@@ -165,7 +149,7 @@ public static partial class CameraChain
 
     // The transition's terms, by name.
     public const string Turn = "turn", Travel = "travel", Sides = "sides", SameMove = "same move", ShortOfTime = "short of time", Cut = "cut",
-        AgainstInto = "against the move into", AgainstFrom = "against the move left";
+        Overshoot = "overshoot";
 
     /// <summary>
     /// The chain for <paramref name="moments"/> from drawn tick <paramref name="now"/>, starting from <paramref name="present"/>: the

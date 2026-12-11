@@ -135,9 +135,11 @@ public sealed partial class StartEarlyTests
         public (int Tick, bool Driven, bool Seen) LastStrike;
 
         /// <summary>
-        /// Section 13's "no going past a goal and coming back": a turn of <see cref="ReverseRun"/>° or more one way while watching, then
-        /// more than <see cref="ReverseBack"/>° back within half a second. And the most the pose shown stood past the goal, the way it was
-        /// turning, with the goal turning the other way or still.
+        /// Section 13's "no going past a goal and coming back" (rule 9): a turn of <see cref="ReverseRun"/>° or more one way while watching,
+        /// turning fast enough as it ends that it carries on more than <see cref="ReverseCarry"/>° under the watch's brake
+        /// (<see cref="CameraTuning.StopTurnAcceleration"/>, v²/2a: about 11°/s), then more than <see cref="ReverseBack"/>° back within
+        /// half a second. A slow move left for one the other way carries a tenth of a degree, and isn't counted. And the most the pose
+        /// shown stood past the goal, the way it was turning, with the goal turning the other way or still.
         /// </summary>
         public int Reversals;
 
@@ -149,7 +151,7 @@ public sealed partial class StartEarlyTests
         public readonly List<int> Bystanders = [];
         public readonly List<string> ReversalNotes = [];
         public float PastGoal;
-        public const float ReverseRun = 4, ReverseBack = 0.5f;
+        public const float ReverseRun = 4, ReverseBack = 0.5f, ReverseCarry = 1;
 
         /// <summary>Replans that kept nothing because a moment of their takes joined one after.</summary>
         public int JoinedDropped;
@@ -269,7 +271,7 @@ public sealed partial class StartEarlyTests
         Shot? beforeOpen = null;
         DrawnAction? liveWas = null;
         var kindWas = "";
-        (int Way, float Run, (int From, float Deg, float RunDeg)? Back) rev = (0, 0, null);
+        (int Way, float Run, float Speed, (int From, float Deg, float RunDeg)? Back) rev = (0, 0, 0, null);
         Shot? goalWas = null;
         float? strikeYaw = null;
         // The last tick the driver arrived into a take from travelling to it, for reversals on arrival.
@@ -557,13 +559,12 @@ public sealed partial class StartEarlyTests
                         m.YawWhole += MathF.Abs(dy);
                         var way = MathF.Abs(dy) < 0.3f / 60 ? 0 : MathF.Sign(dy);
                         if (way != 0 && way == rev.Way)
-                            rev.Run += MathF.Abs(dy);
+                            (rev.Run, rev.Speed) = (rev.Run + MathF.Abs(dy), MathF.Abs(ys));
                         else if (way != 0)
                         {
-                            if (rev.Run >= PlannerMeasure.ReverseRun)
+                            if (rev.Run >= PlannerMeasure.ReverseRun && rev.Speed * rev.Speed / (2 * m.Tuning.StopTurnAcceleration) > PlannerMeasure.ReverseCarry)
                                 rev.Back = (d, 0f, rev.Run);
-                            rev.Way = way;
-                            rev.Run = MathF.Abs(dy);
+                            (rev.Way, rev.Run, rev.Speed) = (way, MathF.Abs(dy), MathF.Abs(ys));
                         }
                         if (rev.Back is { } bk)
                         {
@@ -598,7 +599,7 @@ public sealed partial class StartEarlyTests
                     else
                     {
                         speed = null;
-                        rev = (0, 0, null);
+                        rev = (0, 0, 0, null);
                         goalWas = null;
                     }
                     var eye = shot.Eye;
@@ -609,7 +610,7 @@ public sealed partial class StartEarlyTests
                 {
                     speed = null;
                     run0 = 0;
-                    rev = (0, 0, null);
+                    rev = (0, 0, 0, null);
                     goalWas = null;
                     strikeYaw = null;
                 }
@@ -786,19 +787,9 @@ public sealed partial class StartEarlyTests
         var expected = new Dictionary<string, (int Cuts, int Reversals)>
         {
             // Cuts: bandits' the chain's own cut into a sequence's first take at 4847, 10 ticks in (Alaron struck at 4877 hidden by a body
-            // from the start pose, the take that sees him 164° round). Reversals, none a bridge's: wolves' 2135, 3668 and 4645 (turns of
-            // 2° to 4° into a first take, priced against the move left and still the cheapest), 3751 (12° into a push-in) and 3958 (on
-            // arriving into a push-in over two moments); bandits' 11170 (a replan's push-in) and 11482 (a 63° turn into a take over three
-            // moments, priced against); wolves split's 3108 (31° into a push-in) and 5232 (the pan ridden, turned back into a pull-out);
-            // bandits split's 5154 (2° into a push-in, short of time). Pumped, the same fights had 3, 1, 0, 2 and 0, with bandits' cut at
-            // 4856: a plan searched at once lands on the tick it's begun and covers the horizon, so the sequences open and replan otherwise
-            // from their first plan on.
-            // Slice 19's near-first search (Dec 4): bandits' 11170 is gone, its replan choosing another
-            // take; bandits split gains 7710, a 70° run ending as the camera leaves for a pull-out turned 0.2° the other way at 7692.
-            // Slice 22 (Dec 6): wolves' 3751 and bandits split's 7710 are gone, with the moves the turn's opening would cut off no longer begun (plans and strikes unchanged).
-            // Slice 25 (Dec 6, rule 21): rats gain the chain's own cut at 12623, out of a pose the watch took from the aim 0.30 from a
-            // rock, the glide past it priced as through scenery; bandits split gains 8494, a 47° pull-out's run turned back on its way.
-            ["wolves"] = (0, 4), ["bandits"] = (1, 1), ["rats"] = (1, 0), ["wolves split"] = (0, 2), ["bandits split"] = (0, 2),
+            // from the start pose, the take that sees him 164° round); rats' the chain's own cut at 12623, out of a pose the watch took from
+            // the aim 0.30 from a rock, the glide past it priced as through scenery. Reversals the camera's own speed forced (rule 9): none.
+            ["wolves"] = (0, 0), ["bandits"] = (1, 0), ["rats"] = (1, 0), ["wolves split"] = (0, 0), ["bandits split"] = (0, 0),
         };
         // Every fight's every guarantee is checked and the misses reported together, so one run surveys all five.
         var misses = new List<string>();

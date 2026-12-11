@@ -159,8 +159,6 @@ public sealed partial class CameraDriver
     /// </summary>
     private (Func<int, Shot> At, int End)? _lead;
 
-    private TakeMove? _leadMove;
-
     /// <summary>A blow committed mid-pan: the pan's rest, which the sequence begun this tick rides to its end and plans from.</summary>
     public void Offer((Func<int, Shot> At, int Left)? pan) => _offer = pan;
 
@@ -209,7 +207,6 @@ public sealed partial class CameraDriver
             // The net's candidates are this sequence's alone: none till its first plan is searched.
             _lastPlanning = null;
             Place(null);
-            (_yawWay, _slideWay) = (default, default);
             _cutFor.Clear();
             _opening = null;
             _lead = null;
@@ -219,9 +216,6 @@ public sealed partial class CameraDriver
                 var from = now;
                 _lead = (k => offer.At(k - from + 1), now + offer.Left - 1);
                 Log?.LeadIns.Add((now, _lead.Value.End, tl.Actions.SelectMany(a => a.Results).Where(r => r.Strike >= now).Select(r => (int?)r.Strike).Min()));
-                // The pan's way, so the chain prices turning back against it as against a take's move.
-                var turned = Shot.Wrap(offer.At(offer.Left).Yaw - offer.At(0).Yaw);
-                _leadMove = MathF.Abs(turned) < 2 * Deg ? null : turned > 0 ? TakeMove.OrbitLeft : TakeMove.OrbitRight;
             }
             // Held till the first plan: the lead-in's end, or where the camera comes to rest under the watch's limits.
             _hold = _lead is { } l0 ? l0.At(l0.End) : Stop(motion, t).Pose;
@@ -229,7 +223,6 @@ public sealed partial class CameraDriver
             (_drawnOf, _bridge, _ahead) = (null, null, null);
         }
         _offer = null;
-        Saw(motion, now);
         if (_lead is { } led && now > led.End)
             _lead = null;
         Caps(motion, t);

@@ -296,7 +296,7 @@ public static partial class CameraChain
         /// <summary>The pose the chain starts from: where finishing says (<see cref="ChainStart.Pose"/>), else the one it was begun with.
         /// Only the first take's choice and the path into it read it; every candidate was made and judged from the pose begun with.</summary>
         private Shot? Present => _from?.Pose ?? _present;
-        private readonly Dictionary<(Candidate, int, TakeMove?, ChainWay?, Shot?), float> _starts = [];
+        private readonly Dictionary<(Candidate, int, TakeMove?, (float, System.Numerics.Vector3), Shot?), float> _starts = [];
 
         private List<List<Group>>? _byStart;
         private readonly Dictionary<Group, int[]> _order = [];
@@ -499,38 +499,6 @@ public static partial class CameraChain
                 File.AppendAllText(PlansFile, $"PLAN {key} || {work} || {chain}{Environment.NewLine}");
         }
 
-        /// <summary>For research (env <c>HBHT_TRACE_MEMORY</c>): every first take the start's memory of the way the camera came (rule 9)
-        /// changed, appended to the file it names with the angle between the take priced out's aim slide and the camera's last slide.</summary>
-        private static readonly string? MemoryFile = Environment.GetEnvironmentVariable("HBHT_TRACE_MEMORY");
-        private static bool MemoryTrace => MemoryFile is not null;
-
-        private void TraceMemory(ChainStart start, ChainWay way, Candidate chosen, float least)
-        {
-            var bare = start with { Last = null };
-            var (alt, altC) = (float.PositiveInfinity, (Candidate?)null);
-            foreach (var g in _groups.Where(g => g.First == 0))
-            {
-                for (var k = 0; k < _suffix[g].Length; k++)
-                {
-                    if (float.IsPositiveInfinity(_suffix[g][k]))
-                        continue;
-                    var v = StartCost(g, g.Candidates[k], _now, Present, bare, _field.Arena, _scratch) + _suffix[g][k];
-                    if (v < alt)
-                        (alt, altC) = (v, g.Candidates[k]);
-                }
-            }
-            if (altC is null || ReferenceEquals(altC, chosen) || Present is not { } p)
-                return;
-            var slide = altC.Take.From.Aim - p.Aim;
-            var angle = slide.Length() > 1e-3f && way.Slide != System.Numerics.Vector3.Zero
-                ? MathF.Acos(Math.Clamp(System.Numerics.Vector3.Dot(System.Numerics.Vector3.Normalize(slide), way.Slide), -1, 1)) / Deg : float.NaN;
-            var turn = Shot.Wrap(altC.Take.From.Yaw - p.Yaw) / Deg;
-            var line = string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                $"MEMORY now {_now} start {start.Tick} last yaw {way.Yaw}@{way.YawTick} slide@{way.SlideTick}: chosen {chosen.Take.Move} {least:F1} over {altC.Take.Move} {alt:F1} (slide {slide.Length():F1} at {angle:F0}° to the last, turn {turn:F1}°)");
-            lock (MemoryFile!)
-                File.AppendAllText(MemoryFile, line + Environment.NewLine);
-        }
-
         private (List<(Group G, Candidate C)> Path, int Priced) Choose(ChainStart? from)
         {
             var (least, first, priced) = (float.PositiveInfinity, ((Group?)null, -1), 0);
@@ -543,7 +511,7 @@ public static partial class CameraChain
                         continue;
                     if (PlansFile is not null)
                         _looked.Add(g.Candidates[k]);
-                    var key = (g.Candidates[k], from?.Tick ?? _now, from?.Move, from?.Last, from?.Pose);
+                    var key = (g.Candidates[k], from?.Tick ?? _now, from?.Move, from?.Carry ?? default, from?.Pose);
                     if (!_starts.TryGetValue(key, out var start))
                     {
                         _evaluated++;
@@ -555,8 +523,6 @@ public static partial class CameraChain
                         (least, first) = (v, (g, k));
                 }
             }
-            if (MemoryTrace && from?.Last is { } way && first.Item1 is { } fg)
-                TraceMemory(from, way, fg.Candidates[first.Item2], least);
             var path = new List<(Group G, Candidate C)>();
             for (var at = first; at.Item1 is { } g;)
             {

@@ -163,13 +163,11 @@ public sealed class CameraChainTests
     }
 
     /// <summary>
-    /// Rule 22 against rule 9 (195407 253, Wolf 7): the camera stands on Abrecan, the far end of a wolf's 9-unit walk at him. Drawn one
-    /// after another, going out to the wolf and sliding back with it is following a body, not the picture coming back, so the
-    /// against-into price isn't charged; each unit the aim carries back is (followed back). Where the slide isn't the walker's own (no
-    /// walker given, as under Start Early) it costs <see cref="CameraTuning.ChainAgainstInto"/> as before.
+    /// Rule 22 (195407 253, Wolf 7): the camera stands on Abrecan, the far end of a wolf's 9-unit walk at him. Drawn one after another,
+    /// the chain holds the wolf in frame from its first step.
     /// </summary>
     [Fact]
-    public void DrawnOneAfterAnotherGoingOutToAWalkerAndBackWithItIsNotAgainstTheMove()
+    public void DrawnOneAfterAnotherTheChainHoldsAWalkerFromItsFirstStep()
     {
         var t = Tuning with { TakeRandom = 0 };
         var wolf = new Combatant(9, Characters.Create(Characters.Alaron() with { Id = Entity(0x2109) }),
@@ -183,25 +181,9 @@ public sealed class CameraChainTests
         var m = Assert.Single(CameraMoments.Of(tl with { OneAfterAnother = true }, Place, t, [wolf, _a]));
         var present = Pose(hero, 90, 12, 8);
 
-        // The transition alone: out from Abrecan to the wolf as it sets off, into a close-in whose aim then comes back with it.
-        var close = CameraTakes.Moves(CameraTakes.BasePoses(m, 90, present, CameraDice.For(1, 0), apart), m, 90, 470, apart)
-            .First(k => k.Move == TakeMove.CloseInLeft && apart.Arena.Framed(k.At(90), new ShotSubject(from, 0.7f)));
-        (Vector3, Vector3, float)? Walker(int tick) => tick < 470 ? (Place(wolf, Math.Max(tick, 90))!.Value, (to - from) / 380 * 60, 0.7f) : null;
-        var left = new ChainEnd(present, 0, null, []);
-        var reached = new ChainEnd(close.Running(90), 90, close.Move, []);
-        var followed = CameraChain.Transition(left, reached with { Walker = Walker }, t, into: close.Running);
-        Assert.Equal(0, Term(followed.Terms, CameraChain.AgainstInto));
-        Assert.InRange(Term(followed.Terms, CameraChain.FollowedBack), 1, 12);
-        var early = CameraChain.Transition(left, reached, t, into: close.Running);
-        Assert.Equal(t.ChainAgainstInto, Term(early.Terms, CameraChain.AgainstInto));
-        Assert.Equal(0, Term(early.Terms, CameraChain.FollowedBack));
-
-        // Planned: the camera goes out to the wolf and its aim comes back with it, the wolf in frame from its first step.
+        // Planned: the wolf in frame from its first step.
         var plan = CameraChain.Plan([m], 0, present, CameraDice.For(1, 0), apart)!;
-        Assert.All(plan.Transitions, tr => Assert.Equal(0, Term(tr.Terms, CameraChain.AgainstInto)));
         var arrived = plan.Transitions[0].Arrive;
-        var aim = Vector3.Distance(plan.At(arrived)!.Value.Aim, plan.At(470)!.Value.Aim);
-        Assert.True(aim >= 4, $"{plan.Takes[0].Take.Move}: the aim travels {aim:F1} with the wolf from {arrived}");
         for (var tick = arrived; tick <= 470; tick += 20)
             Assert.True(apart.Arena.Framed(plan.At(tick)!.Value, new ShotSubject(Place(wolf, tick)!.Value, 0.7f)), $"the wolf out of frame at {tick}");
     }
@@ -701,45 +683,47 @@ public sealed class CameraChainTests
         Assert.Equal(0, Term(other.Terms, CameraChain.SameMove));
     }
 
+    /// <summary>
+    /// Rule 9 is the overshoot: a transition between two takes whose moves turn opposite ways, or one that turns against either, pays
+    /// nothing for it, as a slow move carries a tenth of a degree past where it's headed.
+    /// </summary>
     [Fact]
-    public void ATurnAgainstTheMovesEitherSideCosts()
+    public void ATurnAgainstTheMovesEitherSideIsFree()
     {
-        // A pan of 30° the yaw rising (left), into a take turning right, from one turning right: both terms.
         var against = CameraChain.Transition(End(Pose(At(0, 0), 0, 12, 9), 0, TakeMove.OrbitRight), End(Pose(At(0, 0), 30, 12, 9), 600, TakeMove.PushInRight), Tuning);
-        Assert.Equal(Tuning.ChainAgainstInto, Term(against.Terms, CameraChain.AgainstInto));
-        Assert.Equal(Tuning.ChainAgainstFrom, Term(against.Terms, CameraChain.AgainstFrom));
-        // The same pan with both moves turning left: neither.
-        var with = CameraChain.Transition(End(Pose(At(0, 0), 0, 12, 9), 0, TakeMove.OrbitLeft), End(Pose(At(0, 0), 30, 12, 9), 600, TakeMove.PushInLeft), Tuning);
-        Assert.Equal(0, Term(with.Terms, CameraChain.AgainstInto) + Term(with.Terms, CameraChain.AgainstFrom));
-        // Hardly a turn between: the move arrived into reversing the one left.
         var flip = CameraChain.Transition(End(Pose(At(0, 0), 0, 12, 9), 0, TakeMove.OrbitLeft), End(Pose(At(0, 0), 1, 12, 9), 600, TakeMove.PullOutRight), Tuning);
-        Assert.Equal(Tuning.ChainAgainstInto, Term(flip.Terms, CameraChain.AgainstInto));
-        Assert.Equal(0, Term(flip.Terms, CameraChain.AgainstFrom));
+        Assert.Equal(Term(against.Terms, CameraChain.Turn), against.Cost, 3);
+        Assert.Equal(Term(flip.Terms, CameraChain.Turn), flip.Cost, 3);
     }
 
     /// <summary>
-    /// Rule 10: the way the camera slid in the player's own turn (the follow camera, the hold slowing onto rest after it) isn't a move
-    /// the player watched, so a plan's start doesn't remember it, and a take across it costs no more than from rest. Remembered (as on
-    /// Nov 29), the same take was priced as turning back (tape 180223's 5403: every take aimed at Alaron paid 200).
+    /// Rule 9 at a plan's start from the camera in flight: it coasts on by its carry, and a first transition turning or sliding back from
+    /// there pays for the lesser of the carry and the way back; at rest, nothing, whichever way.
     /// </summary>
     [Fact]
-    public void ASlideInThePlayersTurnIsNotRememberedByAPlansStart()
+    public void AStartInFlightPaysForTurningBackByTheLesserOfItsCarryAndTheTurn()
     {
         var t = Tuning;
-        var driver = new CameraDriver();
-        var motion = new CappedMotion(Pose(At(0, 0), 0, 12, 9), t.Caps);
-        // The follow camera slides the aim along +x for half a second, no sequence begun.
-        for (var k = 0; k <= 30; k++)
-        {
-            motion.Take(Pose(At(k * 0.05f, 0), 0, 12, 9), new Vector3(3, 0, 0), 0, 0, 0);
-            driver.Saw(motion, k);
-        }
-        var memory = driver.StartMemory(31);
-        var from = new ChainEnd(motion.Current, 40, null, []) { Last = memory };
-        // A take back across the slide: the aim to -x and along z, 109° to the way it slid.
-        var tr = CameraChain.Transition(from, End(Pose(At(-1.5f, 4.5f), 0, 12, 9), 600), t);
-        Assert.Null(memory);
-        Assert.Equal(0, Term(tr.Terms, CameraChain.AgainstInto));
+        var rest = Pose(At(0, 0), 0, 12, 9);
+        float Cost(float carryDeg, Vector3 carryAim, Shot goal) => CameraChain.OvershootCost((carryDeg * Deg, carryAim), rest, goal, t);
+
+        // At rest: nothing, either way.
+        Assert.Equal(0, Cost(0, Vector3.Zero, Pose(At(0, 0), 30, 12, 9)));
+        Assert.Equal(0, Cost(0, Vector3.Zero, Pose(At(-3, 0), -30, 12, 9)));
+        // A full-speed carry of 15° left: turning on the same way is free; back 30° pays for 15, back 5° for 5.
+        Assert.Equal(0, Cost(15, Vector3.Zero, Pose(At(0, 0), 30, 12, 9)));
+        Assert.Equal(15 * t.ChainOvershoot, Cost(15, Vector3.Zero, Pose(At(0, 0), -30, 12, 9)), 2);
+        Assert.Equal(5 * t.ChainOvershoot, Cost(15, Vector3.Zero, Pose(At(0, 0), -5, 12, 9)), 2);
+        // A slow move's carry, 3°/s under the watch's brake: next to nothing for a turn back.
+        Assert.True(Cost(0.08f, Vector3.Zero, Pose(At(0, 0), -30, 12, 9)) < 1.5f);
+
+        // The aim the same: carried 3.5 units along +x, a slide back 2 pays for 2, back 6 for 3.5, across nothing.
+        var carry = new Vector3(3.5f, 0, 0);
+        Assert.Equal(2 * t.ChainOvershootSlide, Cost(0, carry, Pose(At(-2, 0), 0, 12, 9)), 2);
+        Assert.Equal(3.5f * t.ChainOvershootSlide, Cost(0, carry, Pose(At(-6, 0), 0, 12, 9)), 2);
+        Assert.Equal(0, Cost(0, carry, Pose(At(0, 5), 0, 12, 9)), 3);
+        // A walker's slide, 1.4 units/s, carries 5 cm: next to nothing.
+        Assert.True(Cost(0, new Vector3(0.05f, 0, 0), Pose(At(-4, 0), 0, 12, 9)) < 3);
     }
 
     [Theory]

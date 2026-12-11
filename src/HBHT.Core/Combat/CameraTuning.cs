@@ -433,48 +433,17 @@ public sealed record CameraTuning
     public float ChainSameMove { get; init; } = 20;
 
     /// <summary>
-    /// A transition arriving against the move of the take it arrives into, its turn or its aim's slide (the aim's past
-    /// <see cref="ChainAgainstAimLeast"/>): the pan arrives and the picture comes back, which rule 9 forbids, so a strong rule's price
-    /// (section 9). Once a transition, where it turns more than <see cref="ChainAgainstLeast"/>.
+    /// Rule 9 at a plan's start from the mover: the camera in flight coasts on to where it comes to rest (<see cref="ChainStart.Carry"/>),
+    /// and where the first transition then turns back, the picture has gone past where it's headed and come back. Each degree gone past
+    /// and come back (the lesser of the carry and the turn back) costs this: a full-speed transition's carry, about 15°, costs about what
+    /// the wider cut does, a strong rule's price. A take's slow move carries a tenth of a degree, which costs next to nothing, so a slow
+    /// move left the other way is no overshoot (section 9).
     /// </summary>
-    public float ChainAgainstInto { get; init; } = 200;
+    public float ChainOvershoot { get; init; } = 12;
 
-    /// <inheritdoc cref="ChainAgainstInto"/>
-    public float ChainAgainstAimLeast { get; init; } = 0.25f;
-
-    /// <summary>
-    /// Drawn one after another (the original turns), a take's aim slide is its walker's own, not the camera's choice, where it goes
-    /// within this many degrees of the way the walker is walking as the camera arrives, and the pose arrived into frames the walker
-    /// (<see cref="ChainEnd.Walker"/>). Arriving out at a walker and sliding back with it is following a body (rule 22), not the picture
-    /// coming back (rule 9): it isn't <see cref="ChainAgainstInto"/>, but each unit the take's aim then carries back along the way the
-    /// camera came costs <see cref="ChainTravel"/>, as the going out did (section 9).
-    /// </summary>
-    public float ChainFollowAlong { get; init; } = 45;
-
-    /// <summary>A transition turning against the move of the take it leaves: a slow move that a pan then leaves the other way, a new move
-    /// beginning, which the eye minds less than a pan arriving and coming back.</summary>
-    public float ChainAgainstFrom { get; init; } = 20;
-
-    /// <summary>
-    /// <see cref="ChainAgainstFrom"/> where the actions are drawn one after another (the original turns): a walk followed there (rule 23)
-    /// is a take of its own beside the one before, and at 20 the chain bought a walk's start framing by turning back on the slow move it
-    /// left (rule 24's go and come back: the scripted bandits' reserve walking on at 15834, 24° back). At 40, a turn back costs about
-    /// what turning 40° more would, and the reversals the fights pin fall below where they stood (9 to 8); nothing is refused for it.
-    /// </summary>
-    public float ChainAgainstFromApart { get; init; } = 40;
-
-    /// <inheritdoc cref="ChainAgainstInto"/>
-    public float ChainAgainstLeast { get; init; } = 2;
-
-    /// <summary>
-    /// The chain's start with no move to run on remembers the way the camera last moved, its yaw and its aim, for this many drawn ticks
-    /// after it last did, as a viewer still reads it as one motion (<see cref="ChainStart.Last"/>); turning back against it more than
-    /// <see cref="ChainStartAgainstLeast"/> degrees, or arriving into a take turning back, costs <see cref="ChainAgainstInto"/> (rule 9).
-    /// </summary>
-    public int ChainStartMemory { get; init; } = 30;
-
-    /// <inheritdoc cref="ChainStartMemory"/>
-    public float ChainStartAgainstLeast { get; init; } = 0.5f;
+    /// <summary><see cref="ChainOvershoot"/> for the aim, a unit gone past and come back along the carry's way: a full-speed slide carries
+    /// about 3.5 units.</summary>
+    public float ChainOvershootSlide { get; init; } = 50;
 
     /// <summary>The pitch's speed in a transition, degrees a second, beside the yaw's rest-to-rest time and the aim's flight.</summary>
     public float ChainPitchSpeed { get; init; } = 15;

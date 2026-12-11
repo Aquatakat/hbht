@@ -129,6 +129,10 @@ public sealed record CameraTake(TakeMove Move, Shot From, Shot To, int Start, in
         }
     }
 
+    /// <summary>The drawn tick its running aim and pitch have eased in by (<see cref="Stirs"/>'s easing in, as long after
+    /// <see cref="Start"/> as it began before); <see cref="int.MinValue"/> where neither moves.</summary>
+    public int Stirred => Stirs == int.MaxValue ? int.MinValue : 2 * Start - Stirs;
+
     /// <summary>Whether it moves at all (rule 4).</summary>
     public bool Moves => MathF.Abs(Turn) > 1e-5f || MathF.Abs(To.Distance - From.Distance) > 1e-4f || Vector3.DistanceSquared(From.Aim, To.Aim) > 1e-8f
         || MathF.Abs(To.Pitch - From.Pitch) > 1e-5f;
@@ -395,6 +399,36 @@ public static class CameraTakes
         return list;
     }
 
+    /// <summary>How often a strike's outcome hold is looked at (<see cref="HoldRefusal"/>), drawn ticks.</summary>
+    public const int HoldTicks = 10;
+
+    /// <summary>
+    /// <see cref="CameraRefusal.TargetOutOfFrame"/> where <paramref name="take"/>'s move as it runs carries a body it strikes out of frame
+    /// before the strike's outcome hold ends (<see cref="CameraStrike.HoldEnd"/>), looked at every <see cref="HoldTicks"/> and at the
+    /// hold's end, within the take's span; null where every one stays framed.
+    /// </summary>
+    internal static CameraRefusal? HoldRefusal(CameraTake take, CameraMoment m, CameraField field)
+    {
+        foreach (var s in m.Strikes)
+        {
+            if (s.Tick < take.Start || s.Tick > take.End || s.TargetAt is null)
+                continue;
+            var end = Math.Min(s.HoldEnd, take.End);
+            for (var k = s.Tick + HoldTicks; ; k += HoldTicks)
+            {
+                var tick = Math.Min(k, end);
+                if (tick <= s.Tick)
+                    break;
+                if ((field.Place(s.Target, tick) ?? s.TargetAt) is { } at
+                    && !field.Arena.Framed(take.Running(tick), new ShotSubject(at, s.Target.Body.ScaledRadius)))
+                    return CameraRefusal.TargetOutOfFrame;
+                if (tick >= end)
+                    break;
+            }
+        }
+        return null;
+    }
+
     /// <summary>
     /// The first fault of the eye (<see cref="CameraArena.EyeFault"/>) along <paramref name="take"/>'s move as it runs
     /// (<see cref="CameraTake.Running"/>) from its start to <see cref="CameraTuning.PlannerRunOnLook"/> past its end, or from
@@ -434,6 +468,10 @@ public static class CameraTakes
         // take on before it looks again (section 10's RunOn), judged with the cheap tests.
         if (!sight && Sweep(take, field.Arena) is { } against)
             return new(against, []);
+        // Rule 3: a result is held on the screen through its outcome hold, so the take's own move keeps each body it strikes in frame from
+        // the strike to the hold's end, as it's framed at the strike.
+        if (HoldRefusal(take, m, field) is { } lost)
+            return new(lost, []);
         // A take its cheap judgement allowed is refused with sight only for a struck target hidden: those tested first, at every instant
         // in turn, find the refusal the whole judgement would, and spend nothing on the rest; the arena's memo answers them again after.
         if (refuseFirst && sight && field.Arena.Memo is not null)

@@ -47,7 +47,7 @@ public static partial class CameraChain
     /// <paramref name="otherwise"/> stand for <paramref name="reached"/>'s own (an approach's due given way to its strike's), and
     /// <paramref name="xs"/>, where given, is <see cref="SidesSwap"/>'s list to reuse.</summary>
     private static Moved Move(ChainEnd left, ChainEnd reached, int reachedTick, int? otherwise, CameraTuning t, Func<int, Shot>? running,
-        Func<int, Shot>? into, int begins, int until, List<CameraTerm> terms, List<(float A, float B)>? xs, (int Stirs, bool On) after = default)
+        Func<int, Shot>? into, int begins, int until, List<CameraTerm> terms, List<(float A, float B)>? xs, (int Stirs, int Stirred, bool TailByStirs) after = default)
     {
         var l = PathLimits.Of(t);
         var (turn, travel, pitch, need) = Needs(left.Pose, reached.Pose, t, l);
@@ -73,6 +73,28 @@ public static partial class CameraChain
             }
             pose = running is not null && leave > left.Tick ? running(leave) : left.Pose;
             goal = into(leave + need);
+            // Rule 9 on arriving: where the take's aim or pitch goes back the way the camera came, the path arrives at rest and eases
+            // onto the move at the watch's limit (Glide's ease off). Inside the take's own easing in (Stirs to Stirred) the two would add,
+            // twice the limit, so it arrives before the take stirs, else once it has eased in; where neither holds the time, the arrival
+            // before it stirs stands, short of time.
+            var arrive = leave + need;
+            if (after.Stirs < arrive && arrive < after.Stirred && Reverses(pose, goal, into, arrive))
+            {
+                // Once: the tail, if any, ends by the time the take stirs, as drawn one after another.
+                var once = after with { Stirred = int.MinValue, TailByStirs = true };
+                var mark = terms.Count;
+                var sooner = Move(left, reached, Math.Min(reachedTick, after.Stirs), null, t, running, into, Math.Min(begins, after.Stirs), until, terms, xs, once);
+                if (sooner.Cut || sooner.Arrive <= after.Stirs)
+                    return sooner;
+                var soonerTerms = terms.GetRange(mark, terms.Count - mark);
+                terms.RemoveRange(mark, terms.Count - mark);
+                var waited = Move(left, reached, reachedTick, otherwise, t, running, into, Math.Max(begins, after.Stirred), until, terms, xs, once);
+                if (!waited.Cut && waited.Arrive >= after.Stirred && waited.Need <= waited.There)
+                    return waited;
+                terms.RemoveRange(mark, terms.Count - mark);
+                terms.AddRange(soonerTerms);
+                return sooner;
+            }
         }
         if (otherwise is { } later && !reached.Free && leave + need > reachedTick)
             return Move(left, reached, later, null, t, running, into, begins, until, terms, xs, after);
@@ -99,62 +121,6 @@ public static partial class CameraChain
             terms.Add(new(Sides, t.ChainSides));
         if (left.Move is { } m && m == reached.Move)
             terms.Add(new(SameMove, t.ChainSameMove));
-        // A turn against the move it arrives into, or the move it leaves: the picture goes one way and comes back. With hardly a turn
-        // between, a move arrived into that turns against the one left.
-        if (!cut)
-        {
-            var way = turn > t.ChainAgainstLeast ? MathF.Sign(Shot.Wrap(goal.Yaw - pose.Yaw)) : 0;
-            var against = false;
-            if (way == 0)
-            {
-                // A turn too small to set a way of its own still reads as one against a move either side: the picture goes on one way
-                // and comes back by a degree (the five fights' reversals at bandits' 2768, bandits split's 4358 and 5498).
-                var small = turn > t.ChainStartAgainstLeast ? MathF.Sign(Shot.Wrap(goal.Yaw - pose.Yaw)) : 0;
-                against = small == 0
-                    ? left.Move is { } lm0 && reached.Move is { } rm0 && Way(lm0) != Way(rm0)
-                    : left.Move is { } lm1 && Way(lm1) != small || reached.Move is { } rm2 && Way(rm2) != small;
-            }
-            else
-            {
-                against = reached.Move is { } rm && Way(rm) != way;
-                if (left.Move is { } lm && Way(lm) != way)
-                    terms.Add(new(AgainstFrom, after.On ? t.ChainAgainstFromApart : t.ChainAgainstFrom));
-            }
-            // The start with no move, where the camera was moving a moment ago (gap B): a turn back against the way it last turned,
-            // however small, or into a take turning back, or a slide back along its last slide, is the picture going one way and
-            // coming back, priced as against a take's move (rule 9).
-            if (!against && left.Move is null && left.Last is { } last)
-            {
-                var back = turn > t.ChainStartAgainstLeast ? MathF.Sign(Shot.Wrap(goal.Yaw - pose.Yaw)) : 0;
-                if (last.Yaw != 0 && left.Tick - last.YawTick <= t.ChainStartMemory)
-                    against = back != 0 ? back != last.Yaw : reached.Move is { } rm1 && Way(rm1) != last.Yaw;
-                if (!against && last.Slide != Vector3.Zero && left.Tick - last.SlideTick <= t.ChainStartMemory && travel > t.ChainAgainstAimLeast)
-                    against = Vector3.Dot(goal.Aim - pose.Aim, last.Slide) < 0;
-            }
-            // The aim's slide as the yaw's: arriving into a take whose aim moves back along the way it slid (a truck the other way).
-            // Drawn one after another, where that slide is the walker's own (FollowsWalker), the camera has gone out to a walker and comes
-            // back with it, following a body (rule 22), not the picture overshooting: each unit the aim carries back is priced as travel.
-            if (!against && into is not null && travel > t.ChainAgainstAimLeast)
-            {
-                var arrive = leave + need;
-                var slide = (into(arrive + 1).Aim - into(arrive).Aim) * 60;
-                var transit = goal.Aim - pose.Aim;
-                if (slide.Length() > 0.05f && Vector3.Dot(slide, transit) < 0)
-                {
-                    if (FollowsWalker(slide, goal, reached.Walker?.Invoke(arrive), t))
-                    {
-                        // The aim's travel from its arrival to where it stops, back along the transit.
-                        var back = -Vector3.Dot(into(arrive + FollowedLook).Aim - goal.Aim, Vector3.Normalize(transit));
-                        if (back * t.ChainTravel > 0)
-                            terms.Add(new(FollowedBack, back * t.ChainTravel));
-                    }
-                    else
-                        against = true;
-                }
-            }
-            if (against)
-                terms.Add(new(AgainstInto, t.ChainAgainstInto));
-        }
         var made = new Moved(turn, travel, pitch, need, there, cut, cut ? cutAt : leave, 0, null);
         if (cut || into is null || need <= 0)
             return made;
@@ -177,7 +143,7 @@ public static partial class CameraChain
         {
             Leave = leave - Math.Max(0, early),
             Early = Math.Max(0, early),
-            Land = (reachedTick, strike, after.On ? Math.Max(leave + need, Math.Min(until, after.Stirs)) : Math.Max(until, leave + need)),
+            Land = (reachedTick, strike, after.TailByStirs ? Math.Max(leave + need, Math.Min(until, after.Stirs)) : Math.Max(until, leave + need)),
         };
 
         int Leave(int needed)
@@ -187,6 +153,14 @@ public static partial class CameraChain
         }
 
         Shot From(int tick) => running is null ? left.Pose : running(tick);
+    }
+
+    /// <summary>Whether the take arrived into at <paramref name="arrive"/> moves its aim or its pitch back against the transit from
+    /// <paramref name="pose"/> to <paramref name="goal"/>.</summary>
+    private static bool Reverses(Shot pose, Shot goal, Func<int, Shot> into, int arrive)
+    {
+        var (a, b) = (into(arrive), into(arrive + 1));
+        return Vector3.Dot(b.Aim - a.Aim, goal.Aim - pose.Aim) < 0 || (b.Pitch - a.Pitch) * (goal.Pitch - pose.Pitch) < 0;
     }
 
     /// <summary>
@@ -251,9 +225,6 @@ public static partial class CameraChain
         return false;
     }
 
-    /// <summary>The way a move turns the yaw: 1 for a left (the yaw rising), -1 for a right.</summary>
-    public static int Way(TakeMove m) => (int)m % 2 == 0 ? 1 : -1;
-
     private static (float Turn, float Travel, float Pitch, int Need) Needs(Shot a, Shot b, CameraTuning t, PathLimits l)
     {
         var turn = MathF.Abs(Shot.Wrap(b.Yaw - a.Yaw)) / Deg;
@@ -311,30 +282,6 @@ public static partial class CameraChain
         return false;
     }
 
-    /// <summary>The term for the aim carried back with a walker the camera went out to (<see cref="CameraTuning.ChainFollowAlong"/>).</summary>
-    public const string FollowedBack = "followed back";
-
-    /// <summary>Drawn ticks past its arrival a take's aim is read at for where it stops: a take's aim holds from its walk's end on, and
-    /// no take is longer.</summary>
-    private const int FollowedLook = 60 * 60;
-
-    /// <summary>
-    /// Whether a take's aim slide <paramref name="slide"/> as the camera arrives into <paramref name="goal"/> is its walker's own: a walker
-    /// walking then (<paramref name="walker"/>, given only drawn one after another), the slide within
-    /// <see cref="CameraTuning.ChainFollowAlong"/> degrees of its way, level, and the walker in <paramref name="goal"/>'s frame.
-    /// </summary>
-    internal static bool FollowsWalker(Vector3 slide, Shot goal, (Vector3 At, Vector3 Velocity, float Radius)? walker, CameraTuning t)
-    {
-        if (walker is not { } w)
-            return false;
-        var (a, b) = (new Vector2(slide.X, slide.Z), new Vector2(w.Velocity.X, w.Velocity.Z));
-        if (a.LengthSquared() < 1e-6f || b.LengthSquared() < 1e-6f)
-            return false;
-        if (Vector2.Dot(Vector2.Normalize(a), Vector2.Normalize(b)) < MathF.Cos(t.ChainFollowAlong * Deg))
-            return false;
-        return ShotJudge.Fault(goal, new ShotSubject(w.At, w.Radius), new SightQuestion { Lens = t.Lens }) is null;
-    }
-
     private static bool Framed(Shot pose, HeldBody h, Lens lens) =>
         ShotJudge.Fault(pose, new ShotSubject(h.At, h.Radius), new SightQuestion { Lens = lens }) is null;
 
@@ -362,7 +309,7 @@ public static partial class CameraChain
     {
         // It leaves to arrive as the next span begins (less FloatEarly), under either setting; they differ only in when a take is due.
         var tr = Move(exit, b.Entry, b.Entry.Tick, b.Entry.Otherwise, arena.Tuning, a.Running, b.Running, b.Take.Start, b.Exit.Tick, terms, xs,
-            (b.Take.Stirs, arena.OneAfterAnother));
+            (b.Take.Stirs, b.Take.Stirred, arena.OneAfterAnother));
         var extra = LateWindUp(tr, b, a.Running, default, a, arena);
         if (extra > 0)
             terms.Add(new CameraTerm(WindUpMissed, extra));
@@ -511,11 +458,11 @@ public static partial class CameraChain
     {
         var t = arena.Tuning;
         var tick = from?.Tick ?? now;
-        var start = new ChainEnd(p, tick, from?.Move, g.AtNow) { Last = from?.Last is { } w && tick - w.Tick <= t.ChainStartMemory ? w : null, Holds = from?.Holds };
+        var start = new ChainEnd(p, tick, from?.Move, g.AtNow) { Holds = from?.Holds };
         var running = from?.Running;
         // Drawn, the start pose stands till the plan leaves it (CameraChainPlan.At).
         var tr = Move(start, c.Entry, c.Entry.Tick, c.Entry.Otherwise, t, running, c.Running, int.MinValue, c.Exit.Tick, terms, xs,
-            (c.Take.Stirs, arena.OneAfterAnother));
+            (c.Take.Stirs, c.Take.Stirred, arena.OneAfterAnother));
         var extra = LateWindUp(tr, c, null, p, null, arena);
         if (extra > 0)
             terms.Add(new CameraTerm(WindUpMissed, extra));
@@ -523,7 +470,35 @@ public static partial class CameraChain
         if (off > 0)
             terms.Add(new CameraTerm(SetOffMissed, off));
         Scenery(tr, p, c, arena, terms);
+        if (from is { Carry: var carry } && !tr.Cut)
+        {
+            var cost = OvershootCost(carry, p, c.Take.Running(tr.Arrive), t);
+            if (cost > 0)
+                terms.Add(new CameraTerm(Overshoot, cost));
+        }
         return tr;
+    }
+
+    /// <summary>
+    /// Rule 9 at the start (<see cref="ChainStart.Carry"/>): the camera coasts on by <paramref name="carry"/> to <paramref name="rest"/>,
+    /// and a transition from there to <paramref name="goal"/> that turns or slides back has gone past where it's headed and come back, by
+    /// the lesser of the carry and the way back. <see cref="CameraTuning.ChainOvershoot"/> a degree,
+    /// <see cref="CameraTuning.ChainOvershootSlide"/> a unit.
+    /// </summary>
+    internal static float OvershootCost((float Yaw, Vector3 Aim) carry, Shot rest, Shot goal, CameraTuning t)
+    {
+        var cost = 0f;
+        var turn = Shot.Wrap(goal.Yaw - rest.Yaw);
+        if (carry.Yaw * turn < 0)
+            cost += MathF.Min(MathF.Abs(carry.Yaw), MathF.Abs(turn)) / Deg * t.ChainOvershoot;
+        var length = carry.Aim.Length();
+        if (length > 0)
+        {
+            var back = -Vector3.Dot(goal.Aim - rest.Aim, carry.Aim / length);
+            if (back > 0)
+                cost += MathF.Min(length, back) * t.ChainOvershootSlide;
+        }
+        return cost;
     }
 
     /// <summary>Rule 21's term for a path between takes that would carry the eye against what's drawn (<see cref="Scenery"/>).</summary>
