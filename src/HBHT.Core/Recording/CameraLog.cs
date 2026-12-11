@@ -27,6 +27,9 @@ public sealed class CameraLog
     private float _acceleration, _yawRate, _pitchRate;
     private float _peakSpeed, _peakAcceleration, _peakYawRate;
     private bool _jumped;
+
+    /// <summary>How often the battle's camera had cut as of the tick before; null outside a battle it films.</summary>
+    private int? _battleCuts;
     private int _observed;
     private PlayerInput? _input;
 
@@ -56,6 +59,10 @@ public sealed class CameraLog
             _eye = _aim = null;
             return;
         }
+        // The battle's camera says when it cut: a cut to a pose near by moves no further than a glide might in a tick.
+        var cuts = session.Drawing?.Enhanced?.Cuts;
+        var cut = cuts is { } now && _battleCuts is { } before && now > before;
+        _battleCuts = cuts;
         if (_eye is { } lastEye && _aim is { } lastAim)
         {
             var velocity = (eye - lastEye) * 60;
@@ -63,8 +70,8 @@ public sealed class CameraLog
             var (lastYaw, lastPitch) = Angles(lastEye, lastAim);
             var yawRate = Wrap(yaw - lastYaw) * 60;
             var pitchRate = (pitch - lastPitch) * 60;
-            // A cut moves the camera further in a tick than it ever glides: it's a jump, not a speed.
-            if (velocity.Length() > 600 || MathF.Abs(yawRate) > 3600)
+            // Elsewhere a cut is told by its size: it moves the camera further in a tick than it ever glides. It's a jump, not a speed.
+            if (cut || velocity.Length() > 600 || MathF.Abs(yawRate) > 3600)
                 _jumped = true;
             else
             {
