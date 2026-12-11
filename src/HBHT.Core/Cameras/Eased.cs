@@ -10,29 +10,49 @@ namespace HBHT.Core.Cameras;
 /// <param name="Brake">How fast its speed may fall, a second squared.</param>
 /// <param name="Jerk">How fast its acceleration may change, a second cubed: every change of speed eases in.</param>
 /// <param name="Fade">
-/// How long its speed takes to close most of the way (63%) on the speed asked of it, seconds: every change of speed eases out. The
-/// last of a move onto its goal is four times as long, which is what makes the landing critically damped.
+/// How long its speed takes to close most of the way (63%) on a lower speed asked of it, seconds: slowing fades out. The last of a
+/// move onto its goal is four times as long, which is what makes the landing critically damped. A long fade is a long, gentle tail.
 /// </param>
 public readonly record struct EasedLimits(float Speed, float Accel, float Brake, float Jerk, float Fade)
 {
     /// <summary>These limits with the speed held to <paramref name="speed"/> at most.</summary>
     public EasedLimits Within(float speed) => this with { Speed = MathF.Min(Speed, speed) };
+
+    /// <summary>
+    /// The limits under which something going at <paramref name="speed"/> with <paramref name="left"/> still to go lands on its goal
+    /// slowing all the way, never quicker: the brake whose landing (<see cref="Eased.Landing"/>) is that speed with that left, at
+    /// <paramref name="fade"/>, or a quicker fade where even its toe is slower than that. A move carried on as what drove it lets go.
+    /// </summary>
+    public static EasedLimits Landing(float speed, float left, float fade, float jerk)
+    {
+        speed = MathF.Abs(speed);
+        left = MathF.Max(left, 1e-4f);
+        // Inside the toe the landing is rate x left: a speed over that needs a quicker fade.
+        var rate = MathF.Max(1 / (4 * MathF.Max(fade, Eased.Tick)), speed / left);
+        // speed^2 = 2 b (left - b / (2 rate^2)), for the share b of the brake a landing plans on: its smaller root.
+        var b = rate * rate * (left - MathF.Sqrt(MathF.Max(0, left * left - speed * speed / (rate * rate))));
+        var brake = MathF.Max(b / Eased.LandingShare, 1e-4f);
+        return new EasedLimits(speed, brake, brake, jerk, 1 / (4 * rate));
+    }
 }
 
 /// <summary>
 /// One eased quantity of a camera, and the one way any of them moves (docs/systems/trek-camera.md, rules 5, 8 and 11): toward a goal
 /// that may move or jump, its speed, its acceleration and its jerk all bounded, fading in and fading out. The speed it wants is toward
 /// the goal, the limit at most, and near the goal no more than lands on it: the brake's curve down to a toe, and inside the toe in
-/// proportion to what's left. Its speed closes on that as a first-order fade, changing no faster than the limits' accel or brake, and
-/// that change itself no faster than their jerk. So a goal that jumps, a limit that drops and a situation that changes all come out as
+/// proportion to what's left. Its speed rises to that as fast as the limits' accel allows and falls to it as a first-order fade within
+/// their brake, and either change is itself no faster than their jerk. So a goal that jumps, a limit that drops and a situation that changes all come out as
 /// the same motion, and nothing that uses one has a smoother of its own.
 /// </summary>
 public struct Eased
 {
-    private const float Tick = 1f / 60;
+    internal const float Tick = 1f / 60;
 
     /// <summary>The share of the brake a landing plans on, the rest left for a goal that moves and for the jerk's delay.</summary>
-    private const float LandingShare = 0.7f;
+    internal const float LandingShare = 0.7f;
+
+    /// <summary>The rate a rising speed closes on the one asked, a second: two ticks, as quick as stays steady.</summary>
+    private const float Rise = 1 / (2 * Tick);
 
     /// <summary>Where it is.</summary>
     public float X;
@@ -63,11 +83,12 @@ public struct Eased
 
     /// <summary>
     /// A tick toward a goal <paramref name="off"/> away, signed, within <paramref name="limits"/>: for a quantity that wraps (a yaw),
-    /// whose way round to its goal is the caller's to say.
+    /// whose way round to its goal is the caller's to say. <paramref name="lead"/> is how fast the goal itself is moving, as for
+    /// <see cref="Step"/>.
     /// </summary>
-    public void StepBy(float off, in EasedLimits limits)
+    public void StepBy(float off, in EasedLimits limits, float lead = 0)
     {
-        var want = MathF.Sign(off) * MathF.Min(limits.Speed, Landing(MathF.Abs(off), limits));
+        var want = Math.Clamp(lead + MathF.Sign(off) * Landing(MathF.Abs(off), limits), -limits.Speed, limits.Speed);
         StepSpeed(want, limits);
     }
 
@@ -77,17 +98,26 @@ public struct Eased
     /// </summary>
     public void StepSpeed(float want, in EasedLimits limits)
     {
-        var fade = 1 / MathF.Max(limits.Fade, Tick);
         var short_ = want - V;
         // Slowing: its speed falling toward nothing, or turned back.
-        var slowing = MathF.Abs(want) < MathF.Abs(V) || want * V < 0;
+        var back = want * V < 0;
+        var slowing = back || MathF.Abs(want) < MathF.Abs(V);
         var most = slowing ? limits.Brake : limits.Accel;
+        // Slowing, its speed fades onto the one asked; quickening, it's there as soon as the accel and the jerk allow. A rise that
+        // faded too would be a delay between the stick and the view, which the stick, being the camera's, feeds back.
+        var fade = slowing ? 1 / MathF.Max(limits.Fade, Tick) : Rise;
         // The acceleration asked: the fade's, no more than the limit, nor than the jerk could take off again before the speed is there.
-        var gap = MathF.Abs(short_);
+        // (Of the gap as it will be a tick on, at the acceleration it has: the jerk acts a tick late.)
+        var gap = MathF.Max(0, MathF.Abs(short_) - MathF.Max(0, MathF.Sign(short_) * A) * Tick);
         var toe = limits.Jerk / (fade * fade);
-        var asked = gap <= toe ? fade * gap : MathF.Sqrt(2 * limits.Jerk * (gap - toe / 2));
-        asked = MathF.Sign(short_) * MathF.Min(asked, most);
-        A += Math.Clamp(asked - A, -limits.Jerk * Tick, limits.Jerk * Tick);
+        var asked = MathF.Min(gap <= toe ? fade * gap : MathF.Sqrt(2 * limits.Jerk * (gap - toe / 2)), most);
+        // Turned back, the brake only takes it to rest: from there it's a rise, at the accel.
+        if (back)
+            asked = MathF.Min(asked, MathF.Abs(V) / Tick + limits.Accel);
+        // The acceleration it has is within what applies to it now: a brake's isn't carried on into a rise, nor a limit's that fell.
+        var within = A * V < 0 ? limits.Brake : limits.Accel;
+        A = Math.Clamp(A, -within, within);
+        A += Math.Clamp(MathF.Sign(short_) * asked - A, -limits.Jerk * Tick, limits.Jerk * Tick);
         V += A * Tick;
         X += V * Tick;
     }

@@ -650,7 +650,7 @@ public class EnhancedTrekCameraTests
             if (speed is { } before)
             {
                 Assert.True(MathF.Abs(v) <= MathF.Abs(before) + 0.05f, $"tick {i}: the yaw quickened from {before:F1} to {v:F1}°/s");
-                Assert.True(MathF.Abs(v - before) <= t.TurnBrake / 60 + 0.05f, $"tick {i}: the yaw's speed stepped {MathF.Abs(v - before):F1}°/s");
+                Assert.True(MathF.Abs(v - before) <= t.StopBrake / 60 + 0.05f, $"tick {i}: the yaw's speed stepped {MathF.Abs(v - before):F1}°/s");
             }
             speed = v;
             yaw = enhanced.Yaw;
@@ -709,8 +709,8 @@ public class EnhancedTrekCameraTests
             enhanced.Step(camera, world, null, at, way, interior: false, Vector2.Zero, walking: false);
             var v = MathF.Abs(MathF.IEEERemainder(enhanced.Yaw - yaw, 360)) * 60;
             yaw = enhanced.Yaw;
-            // No harder than the landing: the stop's brake by the share its speed is of TurnLandFrom, or the least.
-            var most = MathF.Max(t.StopBrake * MathF.Min(1, speed / t.TurnLandFrom), t.TurnLandLeast);
+            // No harder than the landing: the stop's brake, or under it the fade's share of its speed.
+            var most = MathF.Min(t.StopBrake, speed / t.StopFade);
             Assert.True(speed - v <= most / 60 + 0.05f, $"tick {i}: from {speed:F2} to {v:F2}°/s, a fall of {(speed - v) * 60:F0}°/s² where its landing is {most:F0}");
             Assert.True(v <= speed + 0.05f, $"tick {i}: it quickened from {speed:F2} to {v:F2}°/s");
             if (v > 0.5f)

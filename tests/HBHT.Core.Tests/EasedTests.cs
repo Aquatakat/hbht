@@ -114,6 +114,30 @@ public class EasedTests
     }
 
     [Fact]
+    public void ABrakeIsntCarriedIntoARise()
+    {
+        // An arm rushing in under its quick limits, handed a goal further out and its slow ones: it stops as hard as it was
+        // allowed to come in, and then goes out no faster than it's allowed to go out.
+        var (inward, outward) = (new EasedLimits(12, 80, 80, 3000, 0.04f), new EasedLimits(2.5f, 5, 5, 20, 0.12f));
+        var g = new Eased(4);
+        for (var i = 0; i < 12; i++)
+            g.Step(1, inward);
+        Assert.True(g.V < -6);
+        float fastest = 0, quickened = 0;
+        for (var i = 0; i < 300; i++)
+        {
+            var v = g.V;
+            g.Step(5, g.V < 0 ? inward : outward);
+            fastest = MathF.Max(fastest, g.V);
+            if (v >= 0)
+                quickened = MathF.Max(quickened, (g.V - v) / Tick);
+        }
+        Assert.True(fastest <= 2.5f * 1.01f + 80 * Tick, $"it went out at {fastest}");
+        Assert.True(quickened <= 5 * 1.01f, $"it quickened outward by {quickened}");
+        Assert.Equal(5, g.X, 0.05f);
+    }
+
+    [Fact]
     public void AskedForNoSpeedItComesToRestOnce()
     {
         var limits = new EasedLimits(90, 200, 180, 1500, 0.15f);
@@ -148,8 +172,9 @@ public class EasedTests
             ledOff = MathF.Max(ledOff, MathF.Abs(Goal(i) - led.X));
             unledOff = MathF.Max(unledOff, MathF.Abs(Goal(i) - unled.X));
         }
-        Assert.True(ledOff < 0.5f, $"led, it was {ledOff} off its goal");
-        Assert.True(unledOff > 2 * ledOff);
+        // Led, it's off by what its fade lets the goal's slowing get ahead; unled, by what its landing asks for the goal's speed.
+        Assert.True(ledOff < 1, $"led, it was {ledOff} off its goal");
+        Assert.True(unledOff > 3 * ledOff, $"unled it was {unledOff} off, led {ledOff}");
         Assert.Equal(12, led.X, 0.05f);
         Assert.True(MathF.Abs(led.V) < 0.05f);
     }

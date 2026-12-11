@@ -317,6 +317,11 @@ public sealed class CameraLog
             w.WriteNumber("hands", e.Hands);
             w.WriteNumber("conviction", Round(e.Conviction));
             w.WriteNumber("turnCap", Round(e.TurnCap));
+            w.WriteNumber("turnAccel", Round(e.TurnAccel));
+            w.WriteNumber("draw", Round(e.Draw));
+            w.WriteNumber("close", Round(e.Close));
+            w.WriteNumber("armSpeed", Round(e.ArmSpeed));
+            w.WriteNumber("pitchSpeed", Round(e.PitchSpeed));
             w.WriteNumber("open", Round(e.Open));
             w.WriteNumber("pan", Round(e.Pan));
             w.WriteNumber("tilt", Round(e.Tilt));
