@@ -827,7 +827,7 @@ public sealed partial class BattleComposer
             if (e.Action.Start is { } s && s <= d && e.Action.Decided(e.Part))
             {
                 var at = e.Action.TickAt(d, e.Part);
-                if (at > e.To)
+                if (at > e.To && e.To < last)
                 {
                     to = Math.Max(to, Math.Min(e.To, last));
                     next++;
@@ -1948,9 +1948,9 @@ public sealed partial class BattleComposer
             if (e.Action.Start is { } s && s <= d && e.Action.Decided(e.Part))
             {
                 var at = e.Action.TickAt(d, e.Part);
-                if (at > e.To)
+                if (at > e.To && e.To < last)
                 {
-                    // Its episode has played: it rests where that left it.
+                    // Its episode has played: it rests where that left it. One reaching the recording's present may go on (Snap).
                     to = Math.Max(to, Math.Min(e.To, last));
                     episode++;
                     continue;
@@ -2055,7 +2055,11 @@ public sealed partial class BattleComposer
         foreach (var (body, track) in _tracks)
         {
             var episodes = _actions.EpisodesOf(body);
-            while (track.Episode < episodes.Count && episodes[track.Episode].To <= tick)
+            // An episode reaching the recording's present hasn't played: it may go on as the battle runs ahead. Passed at a battle's
+            // first tick, where the drawing is at the present, the first fight's Giant Bat was free of its 400-tick entrance, went to
+            // Alaron's turn as it opened early, and stood frozen at its next action's door till the entrance it was still counted
+            // in had drawn its last (tape 2026-12-10_190512).
+            while (track.Episode < episodes.Count && episodes[track.Episode].To <= tick && episodes[track.Episode].To < _actions.Last)
                 track.Episode++;
             if (tick > track.Cursor)
                 Go(body, track, tick, played);

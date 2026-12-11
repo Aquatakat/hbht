@@ -169,6 +169,34 @@ public sealed class BattleComposerTests
     }
 
     [Fact]
+    public void AnActionDrawnAtThePresentAsTheBattleBeginsDrawsOnBehindAPlayersTurnOpenedEarly()
+    {
+        // As at a battle's beginning, the first tick is drawn while the battle has recorded only the first tick of C's walk, and the
+        // rest comes after. The walk was then counted as played: C went to the present with A's turn as it opened, and stood frozen
+        // till the walk it was still counted in had drawn its last (the first fight's Giant Bat, tape 2026-12-10_190512).
+        var script = new Script(_a, _b, _c, _d);
+        script.Place(_a, new(-10, 0, -5)).Place(_b, new(0, 0, 20)).Place(_c, new(10, 0, -5)).Place(_d, new(0, 0, -20));
+        script.Walk(_c, new(10, 0, 5), 100);
+        script.Stand(_a, 1, CombatState.Turn);
+
+        var composer = new BattleComposer(script.Frames[0], () => true, NoHold);
+        composer.Record(script.Frames[1]);
+        composer.Next();
+        foreach (var f in script.Frames.Skip(2))
+            composer.Record(f);
+        OpenedAt(composer);
+        Assert.True(composer.DrawnTickOf(_c) < 10, $"C drawn from tick {composer.DrawnTickOf(_c)}");
+        // Its walk draws on behind the turn a tick a drawn tick, where the recording has it.
+        while (composer.DrawnTickOf(_c) is < 100 and var was)
+        {
+            var frame = composer.Next();
+            var t = composer.DrawnTickOf(_c)!.Value;
+            Assert.Equal(was + 1, t);
+            Assert.Equal(script.Frames[t].Bodies.Single(b => b.Combatant == _c).Centre, frame.Bodies.Single(b => b.Combatant == _c).Centre);
+        }
+    }
+
+    [Fact]
     public void APlayersTurnWaitsTillItsCombatantsPartInAnEarlierActionIsDrawn()
     {
         // C walks up to A and hits it 100 ticks in, then stands 40; then A's turn.

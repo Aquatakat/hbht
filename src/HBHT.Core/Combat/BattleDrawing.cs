@@ -210,10 +210,12 @@ public sealed class BattleDrawing
                 RunAhead(arena, ahead);
                 WallTimes.Stop(WallTimes.Part.Rules, ran);
             }
-            else if (CaughtUp || FromRecording && _composer.AtPresent && !_aimHeld)
+            else if (!_heldAsTicked && (CaughtUp || FromRecording && _composer.AtPresent && !_aimHeld))
             {
                 // The battle waits on the player: it steps with the drawing once the drawing has caught up, or under Start Early once
-                // the player's turn is drawn up to the present and its aim isn't held (Start Early).
+                // the player's turn is drawn up to the present and its aim isn't held (Start Early). Not on the drawn tick after a
+                // hold, which had no press: the player gets a tick to press first, as Original gave them one after the aim began, or
+                // the battle ran a tick behind Original's from every hold (the rats, A pressed through every hold).
                 var ran = WallTimes.Start();
                 Step(arena, readInput, live: true);
                 WallTimes.Stop(WallTimes.Part.Rules, ran);
@@ -235,6 +237,7 @@ public sealed class BattleDrawing
             Draw(next);
             if (_aimHeld)
                 _aimHeld = AimHolds();
+            _heldAsTicked = _aimHeld;
             step = Frame.Step switch
             {
                 BattleStep.Ended when !CaughtUp => BattleStep.Ran,
@@ -293,11 +296,15 @@ public sealed class BattleDrawing
     /// Whether the player's aim is held (Start Early): in a turn opened early, the battle is aiming (an attack, a throw, a spell or its
     /// area) while a body it could pick is still drawn behind, in an earlier action's part. The battle is stepped no further and takes
     /// no press till they're drawn out, or A fast-forwards them; it was stepped the tick after the press that began the aim, as
-    /// Original steps it before the next press could come, so its ticks are Original's.
+    /// Original steps it before the next press could come, so its ticks are Original's; once it ends, the battle waits a drawn tick for
+    /// a press before it's stepped again.
     /// </summary>
     public bool AimHeld => _aimHeld;
 
     private bool _aimHeld;
+
+    /// <summary>Whether the aim was held as the last drawn tick ended, so no press has come since.</summary>
+    private bool _heldAsTicked;
 
     /// <summary>
     /// The bodies the player's aim could pick now, while it's aimed (Start Early): an attack's or a spell's candidates, and every body
