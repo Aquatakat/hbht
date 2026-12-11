@@ -110,17 +110,11 @@ namespace HBHT.Core.Cameras;
 /// <param name="WedgeLoss">The share of the boom's length behind him that must be lost (now or over the look ahead) for the wedge to begin acting; it's whole 0.2 further.</param>
 /// <param name="WedgeEase">How long the wedge's push takes to ease most of the way (63%) out toward a goal further round.</param>
 /// <param name="WedgeRelease">How long it takes to ease back home, or across.</param>
-/// <param name="TurnFrom">How far the yaw's goal must be off the yaw, while he walks, for a large turn (turning back on himself) to be planned; 0 turns planning off.</param>
+/// <param name="TurnFrom">How far the yaw's goal must be off the yaw, while he walks, for a turn (turning back on himself) to have its way round chosen once and kept; 0, every goal off the yaw.</param>
 /// <param name="TurnDone">How near the goal the yaw must come for the large turn to end.</param>
 /// <param name="TurnBias">How much the shorter arc, and the side already being turned through, each count in choosing the way round, as a share of the length added to the arc's least room.</param>
 /// <param name="HalfTurn">How far off a turn's goal must be, degrees, for either way round to be as long: from here its way round is the way the yaw is already turning.</param>
 /// <param name="TurnFurthest">The furthest round a turn's kept way may take the view, degrees: past it, the short way. Also the furthest a settle behind the way he faces carries on.</param>
-/// <param name="TurnArmIn">The fastest the arm tucks in over a planned turn's arc, units a second.</param>
-/// <param name="TurnArmAccel">How fast that may change.</param>
-/// <param name="TurnArmJerk">How fast the tuck's change of speed may itself change, units a second cubed.</param>
-/// <param name="TurnArmFade">How long the tuck's speed takes to fade most of the way (63%) onto the speed asked of it, seconds.</param>
-/// <param name="TurnArmLead">How long before the narrowest part of a planned turn the arm should have tucked in, seconds, which the turn waits for.</param>
-/// <param name="TurnSlowest">The slowest a planned turn is held to while it waits for the arm, degrees a second.</param>
 /// <param name="SneakSwitch">The share of the held hunter's distance another must be within to be framed instead.</param>
 /// <param name="WayFacingFull">The speed, units a second, at and above which the way he goes is all his travel; below it the way leans to his facing by how far short he falls, all facing when he gets nowhere (the battle's follow camera: a body blocked or sliding along another goes off where the stick points). 0, trek's, is all travel.</param>
 /// <param name="WayEase">How long the way he goes, which the yaw's goal is behind and the look leads toward, takes to ease most of the way to his travel.</param>
@@ -210,7 +204,6 @@ namespace HBHT.Core.Cameras;
 /// <param name="LensFrom">How far off the goal is, degrees, from which <see cref="LensTurn"/> begins to take hold.</param>
 /// <param name="ReachInRange">Whether the reach's point (and so the pivot's lead and the look's pan) is kept inside the range he can
 /// still walk (<c>EnhancedTrekCamera.Range</c>): a battle's follow camera's. False in trek.</param>
-/// <param name="Tucks">Whether a turn whose way round loses room tucks the arm in along it and waits for it. False, the arm keeps its ordinary rates.</param>
 /// <param name="TightByRoom">Whether a trail far off with little room about it turns at the swing's quicker rates. False, only a swing does.</param>
 /// <param name="RoundByRoom">Whether a turn's way round weighs the room along each way. False, always the shorter way, or near a half turn the way it's turning.</param>
 public sealed record TrekCameraTuning(
@@ -324,12 +317,6 @@ public sealed record TrekCameraTuning(
     float TurnBias = 0.15f,
     float HalfTurn = 150,
     float TurnFurthest = 200,
-    float TurnArmIn = 3,
-    float TurnArmAccel = 12,
-    float TurnArmJerk = 60,
-    float TurnArmFade = 0.1f,
-    float TurnArmLead = 0.15f,
-    float TurnSlowest = 40,
     float WayEase = 0.22f,
     float WayFacingFull = 0,
     float RunMemory = 0.7f,
@@ -410,7 +397,6 @@ public sealed record TrekCameraTuning(
     float LensTurn = 0,
     float LensFrom = 60,
     bool ReachInRange = false,
-    bool Tucks = true,
     bool TightByRoom = true,
     bool RoundByRoom = true)
 {

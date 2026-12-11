@@ -108,7 +108,7 @@ Every eased quantity of the camera moves one way (rules 5, 8 and 11), `Eased` (`
 
 **The yaw** (`StepYaw`, then `YawLimits`). The goal is worked out first (sections 3 and 4); then what the yaw may do this tick is worked out once, in `YawLimits`, and stepped:
 
-- `Speed`: the follow's curve of how far off the goal is (`Follow`, rule 6; section 4), raised by what may raise it (a lean answered as it is, `LeanFollow`; a run at the lens; an unchosen view's swing; urgency; sneaking), scaled by how far he's really going (rule 7), and held down by what may hold it (the sight lean's bound, a standing settle's `StandTurn`, a planned turn waiting for the arm).
+- `Speed`: the follow's curve of how far off the goal is (`Follow`, rule 6; section 4), raised by what may raise it (a lean answered as it is, `LeanFollow`; a run at the lens; an unchosen view's swing; urgency; sneaking), scaled by how far he's really going (rule 7), and held down by what may hold it (the sight lean's bound, a standing settle's `StandTurn`).
 - `Accel` and `Jerk`: by how wide the turn is (`OpenTurnAccel` to `TurnAccel`), blended toward the tight swing's, urgency's and sneaking's own by their weights.
 - `Brake`: no harder than it quickens while the stick is held (`TurnHeldBrake` at least); `StopBrake` once it lets go.
 - `Fade`: `TurnFade` (0.08 s) while it trails him, toward `SwingFade` (0.2) by how tight the swing is, `StandFade` (0.3) for a settle as he stands: a longer fade is a longer, gentler tail onto the goal. The stop's is `StopFade`.
@@ -119,7 +119,7 @@ The stick let go with no settle, it's `StepSpeed(0)`: it stops with him, once (r
 
 What was tried instead: closeness as a function of the draw over the place's whole length read as one move too, but it lifted a boom resting at 2 to 4, so close arrival frames were lifted (interior arrivals more than 110° from behind him went from 15.5% to 20.1%) and he stood out of frame more (3.0% to 4.1% in the census); and as a function of the draw over its last 2 alone, the height and tilt finished as the arm passed 2 and the arm ran on alone (their ends a median 0.79 s apart on the recordings, against 0.44 as built).
 
-**The arm** (`Fit`). In ahead of a wall under `ArmIn`'s limits (12 a second, quick to start), out under `ArmOut`'s (2.5 a second, slow), in a planned turn under the tuck's. Still moving in with nothing left to come in for, it takes the outward fade within the inward brake (`Toward`): the move in fades out, where the inward limits would stop it dead and the outward brake alone would let it coast on in. The backstop (section 6) is the one thing that isn't eased.
+**The arm** (`Fit`). In ahead of a wall under `ArmIn`'s limits (12 a second, quick to start), out under `ArmOut`'s (2.5 a second, slow). Still moving in with nothing left to come in for, it takes the outward fade within the inward brake (`Toward`): the move in fades out, where the inward limits would stop it dead and the outward brake alone would let it coast on in. The backstop (section 6) is the one thing that isn't eased.
 
 **The place.** A change of place (outdoors to an interior, sneaking's longer boom) eases the boom's length and pitch as two more `Eased` (`PlaceLength…`, `PlacePitch…`, `PlaceEase` their fade).
 
@@ -131,8 +131,8 @@ What has the yaw is one of six states (`TrekCameraState`, `EnhancedTrekCamera.St
 | --- | --- | --- | --- | --- |
 | **Hand** (rule 4) | the tick he turns the camera, from any state | none: his turn moves the yaw at once and rests it | speed nothing | when `InputWait` (2 s) has passed since his last turn: to Hold |
 | **Hold** (rules 4, 12, 13, 21) | an arrival, a view taken up from elsewhere (`Adopt`, `TakeUp`), or his hand's wait up | none: the view holds | speed nothing | as he walks: to Swing if the view is one he didn't choose and more than `UnchosenSwing` (90°) off behind where he's going, else to Trail |
-| **Swing** (rule 12) | from Hold, an unchosen view far off | behind where he's going, as Trail's | the follow's, at least `TightTurn` by a ramp of how far off (from `SwingDone` 10° to `SwingFull` 40°), the tight rates; no urgency, wedge or tuck | within `SwingDone` of the goal, or his travel turned more than `SwingOwn` (90°) from where the swing was going (his own turn): to Trail, its way round kept; he stops: to Stop |
-| **Trail** (rules 6, 7, 9, 10) | he walks from Hold, Stop or Stand, or a swing ends | behind where he's going (section 4), with the leans, the wedge, the whiskers and the sight lean | the follow's curve and everything section 2 lists; a turn more than `TurnFrom` off may tuck | he stops: to Stop |
+| **Swing** (rule 12) | from Hold, an unchosen view far off | behind where he's going, as Trail's | the follow's, at least `TightTurn` by a ramp of how far off (from `SwingDone` 10° to `SwingFull` 40°), the tight rates; no urgency or wedge | within `SwingDone` of the goal, or his travel turned more than `SwingOwn` (90°) from where the swing was going (his own turn): to Trail, its way round kept; he stops: to Stop |
+| **Trail** (rules 6, 7, 9, 10) | he walks from Hold, Stop or Stand, or a swing ends | behind where he's going (section 4), with the leans, the wedge, the whiskers and the sight lean | the follow's curve and everything section 2 lists; a turn more than `TurnFrom` off keeps its way round | he stops: to Stop |
 | **Stop** (rule 8) | the stick lets go, or it's held and his travel has died (pressed into a wall) | carried on: behind the way he faced as it began; otherwise none | carried on: the even slowing from the speed it had (`EasedLimits.Landing`); otherwise speed nothing, at `StopBrake`, fading over `StopFade` | at rest (under `RestSpeed`, 1° a second) for `StandWait`: to Stand; he walks: to Trail |
 | **Stand** (rules 14, 15) | from Stop | settling: behind the way he faced as it began; otherwise where his travel last put the goal, leans and all | settling: the follow's curve within `StandTurn`, quickening at `StandAccel`, fading over `StandFade`; otherwise the follow's curve by as much as the whiskers push (whole at `WhiskerTurnFull`, 20°) | he walks: to Trail |
 
@@ -144,9 +144,9 @@ What has the yaw is one of six states (`TrekCameraState`, `EnhancedTrekCamera.St
 
 **Rule 2 is applied once**, where the limits are made: whatever raises the yaw's speed (a swing, urgency, sneaking, a lean answered directly), it's never over `TurnMost` (90° a second). Urgency and sneaking raise the speed toward `TurnMost` and their own accelerations (`UrgentTurnAccel`, `SneakTurnAccel`); `UrgentRise` (0.05 s) lets urgency take hold soon enough to turn first. The one exception is a run at the lens's allowance (`LensTurn`), a battle's follow camera's under the battle camera's own rule 2, off in trek.
 
-**What each state switches on** elsewhere in the class: the wedge and urgency in a Trail whose turn isn't tucked; the sight lean in a Trail or a Swing; the whiskers in every state but Hand and Hold; the arm's look ahead takes the yaw as going toward its goal at `TightTurn` in a Swing and at `TurnMost` by urgency's weight (`Envelope`); a tucked turn's arm goal (`Fit`); the look's pan, which a Stand's settle turns with and a Stop's carry brings home in step (`StepLook`).
+**What each state switches on** elsewhere in the class: the wedge and urgency in a Trail; the sight lean in a Trail or a Swing; the whiskers in every state but Hand and Hold; the arm's look ahead takes the yaw as going toward its goal at `TightTurn` in a Swing and at `TurnMost` by urgency's weight (`Envelope`); a tucked turn's arm goal (`Fit`); the look's pan, which a Stand's settle turns with and a Stop's carry brings home in step (`StepLook`).
 
-**Hands.** The log's `hands` is the state's index (bits 0 to 3) with 16 for a tucked turn, 32 a settle or a carry, 64 the wedge engaged, 128 the whiskers pushing, 256 urgency over 0.05 and 512 sneaking. A change in it is the camera changing hands, which the rig's `hands.py` counts.
+**Hands.** The log's `hands` is the state's index (bits 0 to 3) with 32 for a settle or a carry, 64 the wedge engaged, 128 the whiskers pushing, 256 urgency over 0.05 and 512 sneaking. A change in it is the camera changing hands, which the rig's `hands.py` counts.
 
 ## 4. Where behind is
 
@@ -160,7 +160,7 @@ What has the yaw is one of six states (`TrekCameraState`, `EnhancedTrekCamera.St
 
 A Stop's carry and a Stand's settle choose their own way as they're entered (section 3) and keep it the same way.
 
-**The tuck** (`StepTuck`, a Trail's only; rule 10). A turn more than `TurnFrom` off whose way round isn't whole is tucked, unless the arm's look ahead along his travel already sees a wall nearer than the arc's least (tucking can't help: not this turn) or he sneaks. Every other tick the room along what's left of the arc is read again; its least is the arm's goal, in at `TurnArmIn` (3 a second), so the arm tucks in ahead of the narrow part, holds through it and eases out as it goes by. The yaw waits for it: no faster than lets the arm get there before the yaw reaches the narrow part (`TurnArmLead` ahead), and never slower than `TurnSlowest` (40° a second). The look ahead seeing a nearer wall at any tick of it gives the tuck up for the rest of the turn. The wedge and urgency don't act in a tucked turn. A Swing chooses its way by the same chooser but never tucks: its swing is the calm one rule 12 asks for, and tucking it cost the census's steering walker more backstop cuts.
+**No tuck.** A turn whose way round loses room is the follow like any other: the arm's look ahead draws it in for the room the turn is about to lose, and urgency quickens the turn where turning keeps the length (section 5 has the measure that settled it).
 
 **The follow's curve** (`Follow`, rule 6) is how fast the view comes round for a goal so far off: nothing within `TurnDead` (4°), `TurnMost` (90° a second) from `TurnFull` (45°), and between them `TurnPower` (1.8) of the way, so shallow angles stay slow. With the stick the camera's, how far off the goal is, is how far off forward he's holding it. It's scaled by `Conviction`, how far he has really gone lately (rule 7: a jitter against a wall turns nothing).
 
@@ -181,10 +181,35 @@ Counting from the boom's yaw puts the readers that ask about the yaw itself and 
 | The whiskers (`StepWhiskers`), standing | `At` the goal and every 20° out to 120° either side of it, now, every other tick; nothing while he walks, where their push is nothing |
 | The wedge (`StepWedge`), walking | `At` behind his travel and every 5° out to 40° either side, its opening's edge found finely between, now and ahead |
 | Urgency (`StepUrgency`) | `At` the goal and up to 60° round toward it, now |
-| The chooser and the tuck (`ChooseRound`, `StepTuck`, `Arc`) | `Least` along each way round, now and ahead |
+| The chooser (`ChooseRound`, `Arc`) | `Least` along each way round, now and ahead |
 | A Stop's carry and a Stand's settle (`LeastAlong`) | `Least` along its way round, now |
 
 Two readings of room aren't the ring's. The arm's look ahead (`Envelope`, section 6) asks where the boom itself will be: along its own pitch, with the yaw, the pitch and the pivot all moving together over the next half second, at eight points; that's one path, not a room about one pivot, and the ring's place's pitch would misread a boom raised in close quarters. And the draw's room (`_freeLevel`) and the arm's own (`_free`) are each one sweep along the boom as it is after the yaw has stepped, which the fit needs exactly.
+
+**What each mechanism that reads the room earns.** Each switched off in turn, against everything on, over the user's 58 recordings replayed on the same path (49 minutes of trek, 39.5 walking), the arrival census and the measure walks. Cuts are backstop cuts a minute (recordings; census steering and up walkers); excursions the census's a minute; arm under 50% and 35% of the place's length, hidden and standing out of frame are shares of ticks; corners and steps are the yaw's a minute walking, hands its changes of hands a minute (section 11); the response is the median turn at 60-90, 90-135 and 135-180° off; ends apart the boom's channels' ends in an opening, median / 90th, seconds; engaged is how much of walking (standing, for the whiskers) the mechanism acts in.
+
+| off | cuts | census cuts | excursions | under 50% / 35% | hidden | out of frame | corners / steps | hands | response | ends apart | c / d forward | engaged |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| nothing | 4.07 | 3.6 / 3.2 | 5.6 / 9.3 | 8.96 / 5.65 | 0.33 | 3.3 / 3.1 | 4.2 / 1.4 | 33.0 | 83.9 / 80.6 / 37.1 | 0.42 / 1.73 | 48.4 / 46.1 | |
+| the wedge (`WedgeWidth=0`) | 4.07 | 3.7 / 3.2 | 5.7 / 9.5 | 9.03 / 5.75 | 0.33 | 3.4 / 3.3 | 4.3 / 1.5 | 31.4 | 84.0 / 80.6 / 37.0 | 0.42 / 2.17 | 48.4 / 46.1 | 2.1% |
+| the whiskers (`WhiskerSpread=0`) | 4.05 | 3.7 / 3.6 | 5.8 / 9.4 | 9.16 / 5.82 | 0.31 | 3.4 / 3.4 | 4.0 / 1.4 | 28.2 | 83.6 / 80.8 / 34.3 | 0.42 / 2.04 | 48.4 / 46.2 | 9.6% |
+| urgency (`UrgentFrom=1000`) | 4.73 | 3.6 / 3.2 | 5.7 / 9.3 | 10.41 / 6.46 | 0.27 | 3.1 / 2.8 | 3.1 / 1.3 | 25.1 | 82.5 / 80.5 / 34.8 | 0.47 / 2.06 | 50.4 / 45.8 | 9.5% |
+| the tuck | 3.79 | 3.6 / 3.2 | 5.6 / 9.3 | 8.48 / 5.36 | 0.31 | 3.3 / 3.1 | 4.0 / 1.3 | 31.6 | 86.8 / 83.5 / 35.2 | 0.35 / 1.56 | 48.4 / 46.1 | 4.3% |
+| the tight swing by room (`TightByRoom=false`) | 3.99 | 3.6 / 3.4 | 5.4 / 9.1 | 8.99 / 5.66 | 0.30 | 3.3 / 3.1 | 4.4 / 1.4 | 33.5 | 83.8 / 79.5 / 36.1 | 0.48 / 1.94 | 48.4 / 46.0 | |
+| the chooser's room (`RoundByRoom=false`) | 4.22 | 3.6 / 3.2 | 5.6 / 9.3 | 9.09 / 5.82 | 0.33 | 3.3 / 3.1 | 4.2 / 1.5 | 32.8 | 83.4 / 80.8 / 36.0 | 0.43 / 1.67 | 48.4 / 46.1 | |
+| the wedge and whiskers as one | 4.07 | 3.3 / 3.1 | 5.8 / 8.8 | 8.94 / 5.75 | 0.31 | 3.2 / 2.8 | 4.0 / 1.4 | 30.0 | 84.0 / 81.2 / 37.3 | 0.49 / 1.70 | 48.4 / 49.0 | |
+
+A mechanism goes only where no measure the rules care about is worse beyond noise and the recordings' notes it was built for are no worse; the same camera's census varies by about 0.1 a minute in cuts and excursions from run to run, the recordings' shares by about 0.1 points.
+
+- **The wedge stays, close.** Without it the recordings' cuts are the same, but the arm under 35% is 0.10 points more, and every census walker is a little worse (cuts and excursions 0.1 to 0.2 a minute, standing out of frame 0.1 to 0.2 points). None of the notes is worse.
+- **The whiskers stay.** Without them the arm under 50% and 35% is 0.2 points more, the census's up walker cuts 3.6 against 3.2 and stands out of frame 3.4% against 3.1%.
+- **Urgency stays, plainly** (rule 10): without it cuts are 4.73 against 4.07, the arm under 50% 10.4% against 9.0%, and seven notes have the camera closer in.
+- **The tuck went.** A turn whose way round lost room tucked the arm in along the arc's least at 3 a second and held the yaw to wait for it. Without it every recording measure is better (cuts 3.79 against 4.07, the arm under 50% 8.48% against 8.96%, under 35% 5.36% against 5.65%), the census, the trace and the walks are the same tick for tick, five of the 82 notes have the camera further out and none closer or rougher, and M05's turn-backs still bring the arm in no faster than 5 a second (`ATurnBackIsOneCalmTuckAndOpenGroundIsUnchanged`). The look ahead and urgency do what it did, without holding the yaw back.
+- **The tight swing by room stays, close.** Without it the recordings are no worse (cuts 3.99, the arm the same) and the trace's C15 bend turns more evenly (its change of turn 168 at the 95th against 178), but the census's up walker cuts 3.4 against 3.2, just past the census's noise.
+- **The chooser's room stays.** Always the shorter way, cuts are 4.22 against 4.07, the arm under 35% 0.17 points more, and one note has the camera closer in; backed against a door it's what sends the swing round the open side.
+- **The wedge and the whiskers as one** (one push to the nearest open bearing either side, its width, margin, trigger and ease going from the whiskers' to the wedge's by how far he's going) wasn't kept: the census's excursions were 0.1 to 0.2 a minute more for the steering walkers, the arm under 35% 0.1 points more, and one note rougher and closer in, against fewer cuts and d forward 49.0 against 46.1. The two stay as they are.
+
+The settle's room test isn't switched off: rule 15 says "if it has the room to".
 
 ## 6. The spring arm
 
@@ -375,10 +400,7 @@ What was tried and taken out, each with why. The numbers are from the rig and th
 - **A settle aimed behind his travel while his eased travel outlasts the stick**: his travel trails his facing through a bend, so the settle slowed toward a goal 9° short and changed its slowing when the goal moved (193354, tick 2570). The travel's goal doesn't override a settle that has taken it.
 - **The pan let home at once as a settle carries on** held the look still until it was spent and then let it go on with the boom (the look at rest for a tenth of a second, then 12° a second). It comes home in step with the settle.
 - **The standing settle given up as soon as the look ahead or the boom read short** of the room it asked for: it parked the view where a bed's post grazed the boom, and with the close quarters' lift under the upper bunk the arm flickered between 0.25 and 0.7 for five seconds (interior ticks under 40% of the arm 8.7% against 6.1%).
-- **Planning by room when the short way round is whole** sent G01's table turn-backs the long way round, 5.1 s against 2.7. On open ground a turn-back is the follow, tick for tick. Raising `TurnSlowest` to 70 and `TurnArmIn` to 4 changed nothing there: the way round was what slowed them.
-- **Planning an unchosen swing** (`TurnPlansSwing`): the census's steering walker's backstop cuts were 5.5 a minute against 3.6.
-- **A plan kept after the look ahead sees a nearer wall.** An abandoned plan that still capped the yaw and drew the arm to the arc's least doubled the backstop cuts in 13 E03, turning into the room's furniture. Abandoned, a turn is the unplanned turn, wholly.
-- **Planning turns from 80°** changed none of the wandering walker's fast moments: its 60° to 90° corners are the trail with behind not cut.
+- **Choosing the way round by room when the short way round is whole** sent G01's table turn-backs the long way round, 5.1 s against 2.7. On open ground a turn-back is the follow, tick for tick.
 - **Whiskers while walking**: a goal pushed off his travel steered him off C15's forest path between the trees behind him (holding forward got 27 of 50.4). Walking, the arm takes the tightness.
 - **A wedge that acts merely because behind is short of room**: on a forest path the boom where it is often has room, and that's nothing to act on. And a wedge released on reaching its goal let go while behind was still cut.
 
@@ -430,7 +452,9 @@ What was tried and taken out, each with why. The numbers are from the rig and th
 
 ## 13. Left
 
-What's open, each with what it would take. Some of it sits in what the rebuild changes; check it against sections 2 to 5 when they're written.
+What's open, each with what it would take.
+
+- **Two close calls** (section 5). The wedge and the tight swing by room each stay by a margin near the census's noise; without the tight swing by room the C15 trace's bend turns more evenly. Repeating their experiments on more recordings would settle them.
 
 - **The sight lean in play.** It was measured only on the tapes' paths: how a player steers under it, and whether 10° a second and 30° read as calm, is for playing. Many hidden points it doesn't try for are straight uphill runs, where the point, level with his head, is under the rising ground: a sight test against the point at the ground's height plus his head's would tell those apart. Interiors are left out (hidden 9% of ticks, a quarter second at the median, either side).
 - **The arm against the backstop.** A faster way in where the look ahead warns early halves the cuts but keeps the arm close more often indoors (section 12); a way in that eases only for a warning held several ticks is untried.

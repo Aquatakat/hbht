@@ -343,8 +343,6 @@ public sealed class CameraLog
             w.WriteBoolean("reached", arrival.Reached);
             w.WriteBoolean("close", arrival.Close);
             w.WriteEndObject();
-            w.WriteNumber("turnPlan", Round(e.TurnPlan));
-            w.WriteNumber("turnPlanned", e.TurnPlanned);
             w.WriteNumber("whisker", Round(e.WhiskerPush));
             w.WriteNumber("wedge", Round(e.WedgePush));
             w.WriteNumber("wedgeSide", e.WedgeSide);

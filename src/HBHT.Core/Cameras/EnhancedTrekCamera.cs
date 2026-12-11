@@ -900,7 +900,7 @@ public sealed partial class EnhancedTrekCamera
     {
         var t = Tuning;
         var raw = 0f;
-        // Only as he trails, his turn not tucked (the caller's walking): this is keeping up with his own turns.
+        // Only as he trails (the caller's walking): this is keeping up with his own turns.
         if (auto && walking > 0 && MathF.Abs(e) > t.UrgentFrom * Degree)
         {
             var reach = MathF.Max(MathF.Min(_arm, _length), 0.5f);
@@ -974,25 +974,16 @@ public sealed partial class EnhancedTrekCamera
             _envelopes.Enqueue(EnvelopeLast);
             while (_envelopes.Count > span)
                 _envelopes.Dequeue();
-            var envelope = _envelopes.Max();
-            // In a planned turn the arm rides the least room along what's left of the arc instead, tucking in at a moderate
-            // rate ahead of it (the yaw waits for it) and easing out as the narrow part goes by.
-            // A wall the look ahead sees nearer than the arc's least (his own travel bringing it) keeps the ordinary rates.
-            // The look ahead seeing a nearer wall than the arc's least abandons the plan for this turn: from then on, as unplanned.
-            if (_tuck == Tuck.On && _turnPlan > 0 && envelope < _turnPlan - 0.05f)
-                _tuck = Tuck.Off;
-            var planned = _tuck == Tuck.On && _turnPlan > 0;
-            var goal = MathF.Min(_free, planned ? _turnPlan : envelope);
-            var tuck = new EasedLimits(t.TurnArmIn, t.TurnArmAccel, t.TurnArmAccel, t.TurnArmJerk, t.TurnArmFade);
-            _armMotion.Step(goal, Toward(_armMotion, goal, planned ? tuck : ArmIn));
+            var goal = MathF.Min(_free, _envelopes.Max());
+            _armMotion.Step(goal, Toward(_armMotion, goal, ArmIn));
             if (_arm > free)
                 _armMotion.Rest(MathF.Max(free, 0));
         }
     }
 
     /// <summary>
-    /// How far the pivot goes over the arm's look ahead (<see cref="TrekCameraTuning.ArmLookahead"/>), which the arm, the wedge and a
-    /// planned turn all judge their room from: at its own speed, only as far as he really travels (pressed into a wall he isn't going
+    /// How far the pivot goes over the arm's look ahead (<see cref="TrekCameraTuning.ArmLookahead"/>), which the arm and the room's
+    /// reading (<see cref="RoomRing"/>) judge their room from: at its own speed, only as far as he really travels (pressed into a wall he isn't going
     /// anywhere, whatever the pivot's jitter), and short of a wall in its way. Nowhere once the stick has let go: his eased travel and
     /// the pivot's glide die away over a moment, and that glide carried on reads room against furniture beside him that he's stopped at.
     /// </summary>

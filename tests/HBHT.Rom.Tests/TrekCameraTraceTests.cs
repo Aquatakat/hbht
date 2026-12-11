@@ -177,9 +177,9 @@ public sealed class TrekCameraTraceTests(Na10Import fixture, ITestOutputHelper o
     }
 
     /// <summary>
-    /// Turning back on himself (<see cref="TrekCameraTuning.TurnFrom"/>): walking M05's hallway and back six times, each
-    /// turn-back is a planned tuck, the arm never moving in faster than 5 a second after the arrival's first second; and on
-    /// open ground (Overworld C14) the same walk is the ordinary follow, tick for tick as with planning off.
+    /// Turning back on himself (<see cref="TrekCameraTuning.TurnFrom"/>): walking M05's hallway and back six times, the arm never
+    /// moves in faster than 5 a second after the arrival's first second; and on open ground (Overworld C14) the same walk is the
+    /// ordinary follow, tick for tick as with every goal's way round chosen.
     /// </summary>
     [Fact]
     public void ATurnBackIsOneCalmTuckAndOpenGroundIsUnchanged()
