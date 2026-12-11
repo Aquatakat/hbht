@@ -113,7 +113,7 @@ public sealed partial class EnhancedTrekCamera
         }
         // Behind the way he faces, more than StandFrom round, and only where the boom keeps its room all along that way (rule 15).
         _settle = MathF.Abs(round) > t.StandFrom * Degree && MathF.Abs(round) <= t.TurnFurthest * Degree
-            && LeastAlong(world, visible, round >= 0 ? 1 : -1, MathF.Abs(round)) >= MathF.Max(t.FadeFrom + t.StandClear, t.StandRoom * _arm);
+            && LeastAlong(round >= 0 ? 1 : -1, MathF.Abs(round)) >= MathF.Max(t.FadeFrom + t.StandClear, t.StandRoom * _arm);
         // Its goal is behind the way he faces now, fixed: turning on the spot with the stick (his travel not yet over MovingSpeed)
         // doesn't move it.
         if (_settle)
@@ -227,8 +227,8 @@ public sealed partial class EnhancedTrekCamera
         var aimed = _state is not (TrekCameraState.Hand or TrekCameraState.Hold);
         // Walking, where the boom behind his travel is cut and a yaw within the wedge either side keeps it: there instead.
         var striding = Math.Clamp((_travel.Length() - t.MovingSpeed) / MathF.Max(t.MovingSpeed, 1e-3f), 0, 1);
-        var wedge = StepWedge(world, visible, ideal, striding, _state == TrekCameraState.Trail && _tuck != Tuck.On && Sneak.Weight <= 0);
-        var e = off + (StepWhiskers(world, visible, ideal, aimed) + wedge + lean + sight) * Degree;
+        var wedge = StepWedge(ideal, striding, _state == TrekCameraState.Trail && _tuck != Tuck.On && Sneak.Weight <= 0);
+        var e = off + (StepWhiskers(ideal, aimed) + wedge + lean + sight) * Degree;
         WedgeOff = MathF.Abs(Wrap(_yaw - ideal)) / Degree;
         // Sneaking past a hunter: toward his far side from it, the short way, as quickly as its weight allows (rule 19). Not in his hand.
         var sneak = auto ? Sneak.Weight : 0;
@@ -247,7 +247,7 @@ public sealed partial class EnhancedTrekCamera
         if (_state == TrekCameraState.Trail)
             StepTuck(world, visible, e, sneak);
 
-        var limits = YawLimits(world, visible, e, sight, lean, sneak, striding);
+        var limits = YawLimits(e, sight, lean, sneak, striding);
         TurnCap = limits.Speed / Degree;
         _carried = 0;
         switch (_state)
@@ -284,14 +284,14 @@ public sealed partial class EnhancedTrekCamera
     /// <see cref="TrekCameraTuning.StopBrake"/> as he stands. The tight swing, urgency and sneaking blend their own limits in by their
     /// weights, the jerk among them, so a change of situation is a change of limits and never of the motion's shape.
     /// </summary>
-    private EasedLimits YawLimits(CollisionWorld world, VisibleWorld? visible, float e, float sight, float lean, float sneak, float striding)
+    private EasedLimits YawLimits(float e, float sight, float lean, float sneak, float striding)
     {
         var t = Tuning;
         var walks = _state is TrekCameraState.Trail or TrekCameraState.Swing;
         // With no goal of its own (his hand, a held view, a stop not carried on) only sneaking moves it.
         var still = _state is TrekCameraState.Hand or TrekCameraState.Hold || _state == TrekCameraState.Stop && !_settle;
         // The swing's quicker rates where it lacks room and has far to go; a swing's, whatever the room.
-        var tight = walks ? (1 - Room) * Math.Clamp((MathF.Abs(e) / Degree - t.TightFrom) / MathF.Max(t.TightFull - t.TightFrom, 1e-3f), 0, 1) : 0;
+        var tight = walks && t.TightByRoom ? (1 - Room) * Math.Clamp((MathF.Abs(e) / Degree - t.TightFrom) / MathF.Max(t.TightFull - t.TightFrom, 1e-3f), 0, 1) : 0;
         var swing = _state == TrekCameraState.Swing
             ? Math.Clamp((MathF.Abs(e) / Degree - t.SwingDone) / MathF.Max(t.SwingFull - t.SwingDone, 1e-3f), 0, 1) : 0;
         _tight = tight = MathF.Max(tight, swing);
@@ -318,7 +318,7 @@ public sealed partial class EnhancedTrekCamera
         // Turn first, shorten second (rule 10): where the boom is about to lose much of its length and turning toward the goal keeps
         // it, the follow quickens to get there first. Only as he trails, his turn not tucked.
         var trails = _state == TrekCameraState.Trail;
-        StepUrgency(world, visible, e, trails && _tuck != Tuck.On ? striding : 0, !Waiting);
+        StepUrgency(e, trails && _tuck != Tuck.On ? striding : 0, !Waiting);
         if (trails)
         {
             most = Lerp(most, MathF.Max(most, t.TurnMost * Degree), Urgency);
@@ -391,11 +391,13 @@ public sealed partial class EnhancedTrekCamera
         var shorter = d >= 0 ? 1 : -1;
         var turning = MathF.Abs(_yawSpeed) > t.RestSpeed * Degree ? MathF.Sign(_yawSpeed) : 0;
         var first = MathF.Abs(d) > t.HalfTurn * Degree && turning != 0 ? turning : shorter;
+        if (!t.RoundByRoom)
+            return first;
         var want = _length * (1 - t.ArrivalShortfall);
-        var (near, _) = Arc(world, visible, first, Span(d, first));
+        var (near, _) = Arc(first, Span(d, first));
         if (near >= want)
             return first;
-        var (far, _) = Arc(world, visible, -first, Span(d, -first));
+        var (far, _) = Arc(-first, Span(d, -first));
         float Score(int side, float least) => least + t.TurnBias * _length * ((side == shorter ? 1 : 0) + (side == turning ? 1 : 0));
         return Score(first, near) >= Score(-first, far) ? first : -first;
     }
@@ -426,38 +428,18 @@ public sealed partial class EnhancedTrekCamera
         {
             if (MathF.Abs(e) <= t.TurnFrom * Degree)
                 return;
-            var (least, at) = Arc(world, visible, _round, span);
-            _tuck = least >= _length * (1 - t.ArrivalShortfall) || EnvelopeLast < least - 0.05f ? Tuck.Off : Tuck.On;
+            var (least, at) = Arc(_round, span);
+            _tuck = !t.Tucks || least >= _length * (1 - t.ArrivalShortfall) || EnvelopeLast < least - 0.05f ? Tuck.Off : Tuck.On;
             (_turnPlan, _turnAt) = (least, at);
             return;
         }
         if (_tuck == Tuck.On && Ticks % 2 == 0)
-            (_turnPlan, _turnAt) = Arc(world, visible, _round, span);
+            (_turnPlan, _turnAt) = Arc(_round, span);
     }
 
     /// <summary>
-    /// The room along an arc of <paramref name="span"/> radians <paramref name="side"/> round from the yaw: the least of eight samples
-    /// at the place's pitch, from the pivot now and from where it's going, and how far round that least is.
+    /// The room along an arc of <paramref name="span"/> radians <paramref name="side"/> round from the yaw, from the pivot now and from
+    /// where it's going: the least, and how far round it is.
     /// </summary>
-    private (float Least, float At) Arc(CollisionWorld world, VisibleWorld? visible, int side, float span)
-    {
-        var ahead = PivotAhead(world);
-        var (yaw, pivot) = (_yaw, _pivot);
-        var (least, at) = (float.MaxValue, 0f);
-        for (var k = 1; k <= 8; k++)
-        {
-            _yaw = yaw + side * span * k / 8;
-            var room = Free(world, visible, DirectionAt(_basePitch), _length);
-            if (ahead.LengthSquared() > 1e-4f)
-            {
-                _pivot = pivot + ahead;
-                room = MathF.Min(room, Free(world, visible, DirectionAt(_basePitch), _length));
-                _pivot = pivot;
-            }
-            if (room < least)
-                (least, at) = (room, span * k / 8);
-        }
-        _yaw = yaw;
-        return (least, at);
-    }
+    private (float Least, float At) Arc(int side, float span) => _ring.Least(_yaw, side, span, ahead: true);
 }

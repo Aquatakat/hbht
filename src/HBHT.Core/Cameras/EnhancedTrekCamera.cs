@@ -276,18 +276,29 @@ public sealed partial class EnhancedTrekCamera
     }
 
     /// <summary>The least room the boom has along an arc of <paramref name="span"/> radians that way round from its yaw, at the place's pitch.</summary>
-    private float LeastAlong(CollisionWorld world, VisibleWorld? visible, int side, float span)
+    private float LeastAlong(int side, float span) => _ring.Least(_yaw, side, span).Least;
+
+    /// <summary>The one reading of the room this tick (<see cref="RoomRing"/>), which every reader of the room about the pivot reads.</summary>
+    private readonly RoomRing _ring = new();
+
+    private CollisionWorld? _ringWorld;
+    private VisibleWorld? _ringVisible;
+
+    /// <summary>Takes this tick's reading of the room: the boom at the place's pitch and length, from the pivot and from where it's going.</summary>
+    private void ReadRoom(CollisionWorld world, VisibleWorld? visible)
     {
-        var least = float.MaxValue;
-        var yaw = _yaw;
-        for (var k = 1; k <= 6; k++)
+        (_ringWorld, _ringVisible) = (world, visible);
+        _ring.Take(_pivot, PivotAhead(world), _yaw, _basePitch, _ringFree ??= (pivot, way) =>
         {
-            _yaw = yaw + side * span * k / 6;
-            least = MathF.Min(least, Free(world, visible, DirectionAt(_basePitch), _length));
-        }
-        _yaw = yaw;
-        return least;
+            var keep = _pivot;
+            _pivot = pivot;
+            var free = Free(_ringWorld!, _ringVisible, way, _length);
+            _pivot = keep;
+            return free;
+        });
     }
+
+    private Func<Vector3, Vector3, float>? _ringFree;
 
     /// <summary>How the last arrival was framed: the angle chosen off behind him, the arm, and whether it reached the length.</summary>
     public TrekArrival Arrival { get; private set; }
@@ -462,7 +473,8 @@ public sealed partial class EnhancedTrekCamera
         StepClose(draw);
         var (shortened, closing) = (_close, _closeRate);
         StepPivot(world, visible, player, shortened);
-        Room = JudgeRoom(world, visible);
+        ReadRoom(world, visible);
+        Room = JudgeRoom();
         StepYaw(world, visible, player, heading, auto);
         StepReach(world, player, auto);
         StepLook(auto);
@@ -660,10 +672,9 @@ public sealed partial class EnhancedTrekCamera
     /// The room it has, 0 to 1: the shorter of the arm's free length and the mean of the free lengths to the boom's either
     /// side, against its length.
     /// </summary>
-    private float JudgeRoom(CollisionWorld world, VisibleWorld? visible)
+    private float JudgeRoom()
     {
-        var side = new Vector3(-MathF.Sin(_yaw), 0, MathF.Cos(_yaw));
-        var sides = (Free(world, visible, side, _length) + Free(world, visible, -side, _length)) / 2;
+        var sides = (_ring.At(_yaw + MathF.PI / 2) + _ring.At(_yaw - MathF.PI / 2)) / 2;
         return Math.Clamp(MathF.Min(_free, sides) / MathF.Max(_length, 1e-3f), 0, 1);
     }
 
@@ -698,10 +709,13 @@ public sealed partial class EnhancedTrekCamera
     /// angle of that side's open whiskers. With room behind it's nothing, and as room returns the push fades. Only as he stops
     /// and stands, his goal where his travel left it; walking, it fades out, and an arrival's view holds.
     /// </summary>
-    private float StepWhiskers(CollisionWorld world, VisibleWorld? visible, float goal, bool aimed)
+    private float StepWhiskers(float goal, bool aimed)
     {
         var t = Tuning;
-        if (!aimed || t.WhiskerSpread <= 0)
+        // Only as he stands: walking, the arm takes the tightness, and a goal pushed off his travel would steer him (the stick being
+        // the camera's) off a forest path between trees behind him. It fades in as he slows.
+        var walking = Math.Clamp((_travel.Length() - t.MovingSpeed) / MathF.Max(t.MovingSpeed, 1e-3f), 0, 1);
+        if (!aimed || t.WhiskerSpread <= 0 || walking >= 1)
         {
             _whiskerRaw = 0;
         }
@@ -712,10 +726,7 @@ public sealed partial class EnhancedTrekCamera
             var floor = MathF.Min(t.CloseFloor, want - 0.1f);
             float Open(float off)
             {
-                var yaw = goal + off * Degree;
-                var (sinPitch, cosPitch) = MathF.SinCos(_basePitch * Degree);
-                var way = new Vector3(MathF.Cos(yaw) * cosPitch, sinPitch, MathF.Sin(yaw) * cosPitch);
-                var free = Free(world, visible, way, _length);
+                var free = _ring.At(goal + off * Degree);
                 var x = Math.Clamp((free - floor) / MathF.Max(want - floor, 1e-3f), 0, 1);
                 return x * x * (3 - 2 * x);
             }
@@ -743,9 +754,6 @@ public sealed partial class EnhancedTrekCamera
                 var side = Math.Clamp(0.5f + lean * 2, 0, 1);
                 var toPlus = weightPlus > 1e-3f ? anglePlus / weightPlus : t.WhiskerSpread;
                 var toMinus = weightMinus > 1e-3f ? angleMinus / weightMinus : t.WhiskerSpread;
-                // Only as he stands: walking, the arm takes the tightness, and a goal pushed off his travel would steer him (the
-                // stick being the camera's) off a forest path between trees behind him. It fades in as he slows.
-                var walking = Math.Clamp((_travel.Length() - t.MovingSpeed) / MathF.Max(t.MovingSpeed, 1e-3f), 0, 1);
                 _whiskerRaw = (1 - walking) * (1 - behind) * (side * toPlus - (1 - side) * toMinus);
             }
         }
@@ -765,7 +773,7 @@ public sealed partial class EnhancedTrekCamera
     /// walking, so as he stops it hands over to the whiskers. Nothing whole in the wedge, or behind not cut: nothing.
     /// </summary>
     /// <returns>How far round from <paramref name="ideal"/> the goal goes, in degrees, eased.</returns>
-    private float StepWedge(CollisionWorld world, VisibleWorld? visible, float ideal, float walking, bool active)
+    private float StepWedge(float ideal, float walking, bool active)
     {
         var t = Tuning;
         if (!active || t.WedgeWidth <= 0 || walking <= 0)
@@ -778,22 +786,8 @@ public sealed partial class EnhancedTrekCamera
         {
             _wedged = true;
             var want = _length * (1 - t.ArrivalShortfall);
-            // Where the pivot will be, as the arm's look ahead takes it.
-            var ahead = PivotAhead(world);
-            var (sinPitch, cosPitch) = MathF.SinCos(_basePitch * Degree);
-            var pivot = _pivot;
-            float Room(float off)
-            {
-                var yaw = ideal + off * Degree;
-                var way = new Vector3(MathF.Cos(yaw) * cosPitch, sinPitch, MathF.Sin(yaw) * cosPitch);
-                var now = Free(world, visible, way, _length);
-                if (ahead.LengthSquared() < 1e-4f)
-                    return now;
-                _pivot = pivot + ahead;
-                var later = Free(world, visible, way, _length);
-                _pivot = pivot;
-                return MathF.Min(now, later);
-            }
+            // From the pivot now and from where it will be, as the arm's look ahead takes it.
+            float Room(float off) => _ring.At(ideal + off * Degree, ahead: true);
             var lost = 1 - Room(0) / MathF.Max(_length, 1e-3f);
             var cut = Smooth((lost - t.WedgeLoss) / 0.2f);
             // It takes hold only where the boom itself is about to be cut, by the arm's look ahead along its own way (behind
@@ -902,7 +896,7 @@ public sealed partial class EnhancedTrekCamera
     /// <see cref="TrekCameraTuning.UrgentProbe"/> round toward it, smoothstepped from half the length to 85% of it), while he
     /// walks. With walls all round, turning wouldn't help and it stays nothing.
     /// </summary>
-    private void StepUrgency(CollisionWorld world, VisibleWorld? visible, float e, float walking, bool auto)
+    private void StepUrgency(float e, float walking, bool auto)
     {
         var t = Tuning;
         var raw = 0f;
@@ -914,15 +908,8 @@ public sealed partial class EnhancedTrekCamera
             var need = Smooth((lost - 0.15f) / 0.35f);
             if (need > 0)
             {
-                var yaw = _yaw;
-                float RoomAt(float at)
-                {
-                    _yaw = at;
-                    return Free(world, visible, DirectionAt(_pitch), _length);
-                }
-                var toward = RoomAt(yaw + MathF.Sign(e) * MathF.Min(MathF.Abs(e), t.UrgentProbe * Degree));
-                var atGoal = RoomAt(yaw + e);
-                _yaw = yaw;
+                var toward = _ring.At(_yaw + MathF.Sign(e) * MathF.Min(MathF.Abs(e), t.UrgentProbe * Degree));
+                var atGoal = _ring.At(_yaw + e);
                 var kept = Smooth((MathF.Min(toward, atGoal) / _length - 0.5f) / 0.35f);
                 raw = need * kept * walking;
             }

@@ -156,7 +156,7 @@ What has the yaw is one of six states (`TrekCameraState`, `EnhancedTrekCamera.St
 
 - the shorter way, or near a half turn (over `HalfTurn`, 150°, where either way is as long) the way the yaw is already turning;
 - with the place's length all along that way (but for `ArrivalShortfall`), that's the way, an ordinary turn: on open ground a turn back is the follow, tick for tick;
-- otherwise the way whose least room along its arc (`Arc`: eight samples at the place's pitch, from the pivot now and from where it's going), plus `TurnBias` (0.15) of the length each for being the shorter and for being the way it's turning, is greater. So where the boom would close up along one way and the other keeps more room, the other: backed against a door, the swing goes round the open side (`BackedAgainstADoorItFramesHimFromTheSideAndSwingsBehindTheOpenWay`).
+- otherwise the way whose least room along its arc (`Arc`, read off the room's one reading, section 5, from the pivot now and from where it's going), plus `TurnBias` (0.15) of the length each for being the shorter and for being the way it's turning, is greater. So where the boom would close up along one way and the other keeps more room, the other: backed against a door, the swing goes round the open side (`BackedAgainstADoorItFramesHimFromTheSideAndSwingsBehindTheOpenWay`).
 
 A Stop's carry and a Stand's settle choose their own way as they're entered (section 3) and keep it the same way.
 
@@ -166,7 +166,25 @@ A Stop's carry and a Stand's settle choose their own way as they're entered (sec
 
 ## 5. Reading the room
 
-(written with the rebuild)
+**One reading a tick** (`RoomRing`, `RoomRingTests`). After the pivot has moved and before the yaw steps (`ReadRoom`), the camera takes one reading of the room about the pivot: how far the boom is free (`Free`, section 6) at the place's own pitch and length at 72 bearings round (5° apart), counted from the boom's yaw, from the pivot now and from where it's going over the arm's look ahead (`PivotAhead`). A bearing is swept the first time a reader asks for it in the tick, so a tick costs only what's asked; between bearings the room is interpolated, so every reader sees one continuous room. It asks:
+
+- `At(yaw)`: the room at a bearing; with `ahead`, the less of now and where the pivot is going.
+- `Least(from, side, span)`: the least room along an arc that way round, not counting where it starts, and how far round it is: the least of what `At` reads along it.
+
+Counting from the boom's yaw puts the readers that ask about the yaw itself and square to it on whole bearings. A tick of the census sweeps 13.9 times where each reader sweeping for itself took 14.1, and the census runs in the same time (23.6 s against 23.8).
+
+**The readers.**
+
+| Reader | Asks |
+| --- | --- |
+| `JudgeRoom` (`Room`, which the tight swing goes by) | `At` square to the yaw either side, now; the less of their mean and the boom's own free length |
+| The whiskers (`StepWhiskers`), standing | `At` the goal and every 20° out to 120° either side of it, now, every other tick; nothing while he walks, where their push is nothing |
+| The wedge (`StepWedge`), walking | `At` behind his travel and every 5° out to 40° either side, its opening's edge found finely between, now and ahead |
+| Urgency (`StepUrgency`) | `At` the goal and up to 60° round toward it, now |
+| The chooser and the tuck (`ChooseRound`, `StepTuck`, `Arc`) | `Least` along each way round, now and ahead |
+| A Stop's carry and a Stand's settle (`LeastAlong`) | `Least` along its way round, now |
+
+Two readings of room aren't the ring's. The arm's look ahead (`Envelope`, section 6) asks where the boom itself will be: along its own pitch, with the yaw, the pitch and the pivot all moving together over the next half second, at eight points; that's one path, not a room about one pivot, and the ring's place's pitch would misread a boom raised in close quarters. And the draw's room (`_freeLevel`) and the arm's own (`_free`) are each one sweep along the boom as it is after the yaw has stepped, which the fit needs exactly.
 
 ## 6. The spring arm
 

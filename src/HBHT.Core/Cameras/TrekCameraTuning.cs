@@ -210,6 +210,9 @@ namespace HBHT.Core.Cameras;
 /// <param name="LensFrom">How far off the goal is, degrees, from which <see cref="LensTurn"/> begins to take hold.</param>
 /// <param name="ReachInRange">Whether the reach's point (and so the pivot's lead and the look's pan) is kept inside the range he can
 /// still walk (<c>EnhancedTrekCamera.Range</c>): a battle's follow camera's. False in trek.</param>
+/// <param name="Tucks">Whether a turn whose way round loses room tucks the arm in along it and waits for it. False, the arm keeps its ordinary rates.</param>
+/// <param name="TightByRoom">Whether a trail far off with little room about it turns at the swing's quicker rates. False, only a swing does.</param>
+/// <param name="RoundByRoom">Whether a turn's way round weighs the room along each way. False, always the shorter way, or near a half turn the way it's turning.</param>
 public sealed record TrekCameraTuning(
     float OutdoorLength = 5,
     float OutdoorPitch = 15,
@@ -406,7 +409,10 @@ public sealed record TrekCameraTuning(
     float DestinationForget = 0.5f,
     float LensTurn = 0,
     float LensFrom = 60,
-    bool ReachInRange = false)
+    bool ReachInRange = false,
+    bool Tucks = true,
+    bool TightByRoom = true,
+    bool RoundByRoom = true)
 {
     public static TrekCameraTuning Default { get; } = new();
 
