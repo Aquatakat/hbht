@@ -3,7 +3,7 @@ using System.Numerics;
 namespace HBHT.Core.Cameras;
 
 /// <summary>
-/// The enhanced trek camera's nudges (docs/systems/cameras.md#the-enhanced-trek-camera-camera-enhanced): a small lean toward
+/// The enhanced trek camera's nudges (docs/systems/trek-camera.md): a small lean toward
 /// what the use button would pick if it reached further (<see cref="Usable"/>, which trek answers with
 /// <c>MapObjectUse.Reach</c>'s own choice), and toward the nearest hunter (<see cref="Hunter"/>). Each weighs by how near it
 /// is, falling to nothing at its reach and close by, and by how far ahead it is, to nothing beside or behind him, so it never

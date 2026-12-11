@@ -1,4 +1,4 @@
-"""The trek camera's answer to the stick, over recordings (docs/systems/cameras.md, the follow's curve).
+"""The trek camera's answer to the stick, over recordings (docs/systems/trek-camera.md, the follow's curve).
 
     python tools/camera/trek_response.py <folder prefix> <log name> [<log name> ...]
 

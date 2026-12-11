@@ -4,7 +4,7 @@ using HBHT.Plugins;
 
 /// <summary>
 /// <c>hbht camera measure</c>: the enhanced trek camera's path's bend, slopes, nudges and sneaking measured headless on real
-/// walks (<see cref="CameraMeasures"/>), under both cameras (docs/systems/cameras.md#the-enhanced-trek-camera-camera-enhanced).
+/// walks (<see cref="CameraMeasures"/>), under both cameras (docs/systems/trek-camera.md).
 /// </summary>
 internal static class CameraMeasureReport
 {

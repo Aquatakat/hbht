@@ -170,7 +170,7 @@ public sealed partial class TrekLoop : IMapObjectHost
 
     /// <summary>
     /// Trek's camera: the original's (<see cref="FollowCamera"/>) or the enhanced one (<see cref="EnhancedCamera"/>), which writes
-    /// the follow camera's place in its stead (docs/systems/cameras.md#the-enhanced-trek-camera-camera-enhanced).
+    /// the follow camera's place in its stead (docs/systems/trek-camera.md).
     /// </summary>
     public CameraStyle CameraStyle { get; set; }
 

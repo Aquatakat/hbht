@@ -7,7 +7,7 @@ namespace HBHT.Rom.Tests;
 
 /// <summary>
 /// Trek's camera after a conversation ends under both enhanced cameras (<see cref="ConversationEndTrace"/>,
-/// docs/systems/cameras.md#the-enhanced-trek-camera-camera-enhanced): standing 3 s, then walking off 3 s.
+/// docs/systems/trek-camera.md): standing 3 s, then walking off 3 s.
 /// </summary>
 public sealed class ConversationEndCameraTests(Na10Import fixture, ITestOutputHelper output)
 {

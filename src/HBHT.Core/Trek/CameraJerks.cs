@@ -6,7 +6,7 @@ using HBHT.Core.Cameras;
 namespace HBHT.Core.Trek;
 
 /// <summary>
-/// The enhanced trek camera's jerks over a run, each put down to what caused it (docs/systems/cameras.md#the-enhanced-trek-camera-camera-enhanced).
+/// The enhanced trek camera's jerks over a run, each put down to what caused it (docs/systems/trek-camera.md).
 /// Fed a tick at a time: the camera's acceleration through space and its view's angular acceleration; a run of ticks over
 /// <see cref="PlaceThreshold"/> or <see cref="ViewThreshold"/> is one event, sized by its peak, and put down to whichever of the
 /// boom's parts (the pivot, the arm, the yaw, the pitch) moved the camera most at the peak, then within that by what drove it.

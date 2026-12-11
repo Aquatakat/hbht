@@ -22,7 +22,7 @@ public sealed record ConversationEndResult(string Npc, float TotalTurn, float Ne
 
 /// <summary>
 /// A talk with an npc under both enhanced cameras, ended, then trek's camera traced as he stands for 3 seconds and walks
-/// off away from the npc for 3 (docs/systems/cameras.md#the-enhanced-trek-camera-camera-enhanced): the rig for the turn after
+/// off away from the npc for 3 (docs/systems/trek-camera.md): the rig for the turn after
 /// a conversation's end.
 /// </summary>
 public static class ConversationEndTrace

@@ -3,7 +3,7 @@ using System.Numerics;
 namespace HBHT.Core.Cameras;
 
 /// <summary>
-/// Sneaking's framing for the enhanced trek camera (docs/systems/cameras.md#the-enhanced-trek-camera-camera-enhanced): while he
+/// Sneaking's framing for the enhanced trek camera (docs/systems/trek-camera.md): while he
 /// sneaks with a hunter within its watch (twice its perception in the base game), the yaw's goal is on his far side from the hunter, so the hunter is in
 /// the frame beyond him, with the boom a little longer and higher. Its <see cref="Weight"/> takes hold over
 /// <see cref="TrekCameraTuning.SneakIn"/> and lets go over <see cref="TrekCameraTuning.SneakOut"/>, eased, and it changes

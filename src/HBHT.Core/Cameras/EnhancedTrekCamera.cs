@@ -23,7 +23,7 @@ public interface ITrekCameraLean
 }
 
 /// <summary>
-/// The enhanced trek camera, Camera: Enhanced's in trek (docs/systems/cameras.md#the-enhanced-trek-camera-camera-enhanced): a
+/// The enhanced trek camera, Camera: Enhanced's in trek (docs/systems/trek-camera.md): a
 /// boom from a pivot above the player, its yaw, pitch and length each easing toward a goal that changes continuously, at
 /// capped speeds, which is where the camera is; and a look, panned and tilted off the boom's own, which is what it shows.
 /// It writes the follow camera's position, aim and look (<see cref="FollowCamera"/>), so whatever reads that

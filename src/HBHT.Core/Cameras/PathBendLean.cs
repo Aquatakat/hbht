@@ -5,7 +5,7 @@ using HBHT.Core.Physics;
 namespace HBHT.Core.Cameras;
 
 /// <summary>
-/// The enhanced trek camera's lean toward the path's bend (docs/systems/cameras.md#the-enhanced-trek-camera-camera-enhanced):
+/// The enhanced trek camera's lean toward the path's bend (docs/systems/trek-camera.md):
 /// a fan of level sweeps ahead of his travel, against what stops him walking (<see cref="SpherePhysics.SweepBarriers"/>), finds how far each
 /// way is open; the lean is toward their mean weighed by the square of how open each is, so it moves continuously, scaled by
 /// how blocked straight ahead is, so on an open field or a straight road it's nothing. Eased, and its speed capped. The stick

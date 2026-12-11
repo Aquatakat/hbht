@@ -5,7 +5,7 @@ namespace HBHT.Rom.Tests;
 
 /// <summary>
 /// Trek's camera traced headless over the fixed walks on NA 1.0's data (<see cref="CameraTrace"/>,
-/// docs/systems/cameras.md#the-enhanced-trek-camera-camera-enhanced). The table is written to the test's output, as
+/// docs/systems/trek-camera.md). The table is written to the test's output, as
 /// <c>hbht camera trace</c> prints it.
 /// </summary>
 public sealed class TrekCameraTraceTests(Na10Import fixture, ITestOutputHelper output)

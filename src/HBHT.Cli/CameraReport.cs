@@ -4,7 +4,7 @@ using HBHT.Plugins;
 
 /// <summary>
 /// <c>hbht camera trace</c>: trek's camera traced headless over the fixed walks (<see cref="CameraTrace"/>), under the original's
-/// camera and the enhanced one, as a table (docs/systems/cameras.md#the-enhanced-trek-camera-camera-enhanced).
+/// camera and the enhanced one, as a table (docs/systems/trek-camera.md).
 /// </summary>
 internal static class CameraReport
 {

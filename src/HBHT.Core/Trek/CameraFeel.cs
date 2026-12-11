@@ -4,7 +4,7 @@ using HBHT.Core.Cameras;
 namespace HBHT.Core.Trek;
 
 /// <summary>
-/// What a player would feel of trek's camera over a run, fed a tick at a time (docs/systems/cameras.md#the-enhanced-trek-camera-camera-enhanced):
+/// What a player would feel of trek's camera over a run, fed a tick at a time (docs/systems/trek-camera.md):
 /// the enhanced camera's backstop cuts (ticks its arm was pulled in at once by more than 0.1, a wall it didn't see coming) a
 /// minute, the camera's acceleration through space (its peak and 95th percentile, units a second², cuts left out), and the
 /// share of the ticks he stands still that he's out of the frame or the arm is under the close floor.

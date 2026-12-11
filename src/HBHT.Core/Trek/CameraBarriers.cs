@@ -10,7 +10,7 @@ namespace HBHT.Core.Trek;
 
 /// <summary>
 /// The collision walls that nothing drawn stands at, for the enhanced trek camera's question whether its boom may pass them
-/// (docs/systems/cameras.md#the-enhanced-trek-camera-camera-enhanced): every wall triangle (under 0.45 up or down) the camera's
+/// (docs/systems/trek-camera.md): every wall triangle (under 0.45 up or down) the camera's
 /// sweeps meet (not see-through), sampled at its centre and at the middles from there to its corners, a sample counted as
 /// drawn where a solid drawn surface is within <see cref="Near"/> of it across the wall. By area, interiors and outdoors apart,
 /// and how high such walls reach above the floor at their foot.
