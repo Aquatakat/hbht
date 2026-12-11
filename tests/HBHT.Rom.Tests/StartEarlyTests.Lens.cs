@@ -52,8 +52,8 @@ public sealed partial class StartEarlyTests
             var lens = r.Battle.Lens!;
             var field = CameraScene.FieldOf(r.Battle);
             var lensOf = r.Battle.CombatCamera.Tuning.Lens;
-            // Whether every watched tick since the watch last took the picture was against what's drawn: a pose inherited from the
-            // follow camera or the aim, which the player had, and left as the watch moves off.
+            // Whether every watched tick since the watch last took the picture was against what's drawn, or the driver rode the aim's
+            // pan into it: a pose inherited from the follow camera or the aim, which the player had, and left as the watch moves off.
             var (lastWatched, inheriting) = (int.MinValue, false);
             r.Watch!.Trace = (f, composer, d, cut) =>
             {
@@ -68,7 +68,7 @@ public sealed partial class StartEarlyTests
                 var near = lens.Nearest(eye, clearance, ref tested);
                 var under = lens.Under(eye, ref tested);
                 var against = near < clearance - 1e-3f || under;
-                inheriting = against && (taken || inheriting);
+                inheriting = against && (taken || inheriting || director.Driver is { Active: true, Riding: true });
                 if (against)
                     (inheriting ? m.Inherited : m.Against).Add(string.Create(CultureInfo.InvariantCulture, $"{d}: {(under ? "under" : $"{near:F2}")} eye {eye.X:F1},{eye.Y:F1},{eye.Z:F1} ({Drawer(director)})"));
                 if (field is var (min, max) && (eye.X < min.X || eye.Z < min.Y || eye.X > max.X || eye.Z > max.Y))
@@ -107,8 +107,9 @@ public sealed partial class StartEarlyTests
 
     /// <summary>
     /// Rule 21: in the three lens fights no watched tick's eye is within <see cref="CameraTuning.TakeClearance"/> of a drawn solid surface or
-    /// under what's drawn, but where the watch took the picture so (the follow camera's boom and the aim's pose, the player's, aren't held
-    /// to the drawn world): those it leaves, in a few ticks each and at most <see cref="InheritedMost"/> in all. HBHT_LENS_OUT names a file the
+    /// under what's drawn, but where the watch took the picture so or rode the aim's pan there (the follow camera's boom and the aim's
+    /// pose and pan, the player's, aren't held to the drawn world): those it leaves, in a few ticks each and at most
+    /// <see cref="InheritedMost"/> in all. HBHT_LENS_OUT names a file the
     /// measures are appended to.
     /// </summary>
     private const int InheritedMost = 60;
