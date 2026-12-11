@@ -1014,7 +1014,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
                 var subject = BeatShots.Subject(p);
                 // Hidden or not is the one sight test's (CameraArena.Sees), which the driven camera's measure asks.
                 if (!ShotFraming.Holds(shot, subject with { Radius = 0 }, lens))
-                    OffShot.Add($"{p.Beat} struck off the shot at drawn tick {d} ({director.Camera.Kind}; leading {director.Lead}, live {composer.Live}, walking {director.Camera.Walking})");
+                    OffShot.Add($"{p.Beat} struck off the shot at drawn tick {d} ({director.Camera.Kind}; leading {director.Lead}, live {composer.Live}, opening {director.Camera.Opening})");
             }
             if (playing.Select(p => p.Beat.Action).Distinct().Count() >= 2)
             {

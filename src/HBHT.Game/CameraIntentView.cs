@@ -10,13 +10,13 @@ namespace HBHT.Game;
 /// <summary>
 /// The F3 overlay's drawing of what the battle camera is trying to do (<see cref="CameraIntent"/>). On the screen: a ring round each
 /// body it tries to hold (yellow, those of lesser weight orange), the frame the lens holds them within, and where the goal and the shot
-/// shown aim. In the corner, a map from above turned with the view: the bodies where they're drawn, the eye shown and what it sees, the
-/// goal's eye and what it would, and the point the character is followed by. A debug build's alone, as the overlay is.
+/// shown aim. In the corner, a map from above turned with the view: the bodies where they're drawn, the eye shown and what it sees, and the
+/// goal's eye and what it would. A debug build's alone, as the overlay is.
 /// </summary>
 public partial class CameraIntentView : Control
 {
     private static readonly Color Held = new(1, 0.9f, 0.2f), Lesser = new(1, 0.55f, 0.1f), TargetRed = new(1, 0.25f, 0.25f),
-        Shown = Colors.White, GoalCyan = new(0.3f, 0.95f, 1), FollowGreen = new(0.4f, 1, 0.4f),
+        Shown = Colors.White, GoalCyan = new(0.3f, 0.95f, 1),
         Party = new(0.4f, 0.65f, 1), Enemy = new(1, 0.4f, 0.4f), Dead = new(0.5f, 0.5f, 0.5f), Frame = new(1, 1, 1, 0.5f),
         Legend = new(1, 1, 1, 0.7f), MovedPink = new(1, 0.3f, 0.75f);
 
@@ -175,8 +175,6 @@ public partial class CameraIntentView : Control
             if (Inside(p))
                 DrawArc(p, MathF.Max(6, s.Radius * scale + 4), 0, Mathf.Tau, 16, s.Weight < 1 ? Lesser : Held, 2 * _px);
         }
-        if (intent.Follow is { } follow && Inside(At3(follow)))
-            DrawCircle(At3(follow), 2.5f * _px, FollowGreen);
         // The goal's eye and what it would see, and the eye shown and what it sees.
         Eye(box, intent.Goal, At3, GoalCyan, scale, 1);
         Eye(box, shot, At3, Shown, scale, 2);
@@ -192,7 +190,7 @@ public partial class CameraIntentView : Control
                 string.Create(CultureInfo.InvariantCulture, $"moved: {moved.Why}, {moved.Ago / 60f:F1} s ago"), HorizontalAlignment.Left, mapSize, text,
                 MovedPink);
         }
-        string[] legend = ["white shown, cyan its goal", "yellow held, orange of lesser weight", "green the follow point"];
+        string[] legend = ["white shown, cyan its goal", "yellow held, orange of lesser weight"];
         for (var i = 0; i < legend.Length; i++)
             DrawString(font, new Vector2(box.Position.X, box.End.Y + line * (i + lines)), legend[i], HorizontalAlignment.Left, mapSize, text - 2, Legend);
     }

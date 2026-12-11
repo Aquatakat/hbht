@@ -176,7 +176,7 @@ public static class CameraAim
 /// <summary>
 /// The aim's camera (section 12): it has the picture while a party member aims a blow. The
 /// poses are chosen as the menu opens (<see cref="CameraAim.Choose"/>) and fixed till it closes; the cursor moving pans to its body's
-/// pose, quick off the mark and landing softly, in about the same short time however far (<see cref="PanTicks"/>, never past
+/// pose, quick off the mark and landing softly, in about the same short time however far (<see cref="ShotPan"/>, never past
 /// <see cref="CameraTuning.PlannerAimPanMost"/>), never cut.
 /// Backed out, it pans back to the pose the menu opened from, unless the stick walks first. It keeps the present camera's mover on the
 /// pose shown with its speeds, as the follow camera does, so the driver takes a committed blow from there.
@@ -186,7 +186,7 @@ public sealed class BattleAim
     private const float Deg = MathF.PI / 180;
 
     private CameraAimChoice? _choice;
-    private (Shot From, Shot To, int Done, int Ticks, Vector3 Aim, float Yaw, float Pitch)? _pan;
+    private (ShotPan Pan, Shot To, int Done)? _pan;
     private Shot? _shown, _was;
 
     /// <summary>Whether it had the picture on its last tick.</summary>
@@ -293,64 +293,33 @@ public sealed class BattleAim
     {
         if (_pan is not { } p)
             return null;
-        return (j => PanPose(p, Math.Min(p.Ticks, p.Done + Math.Max(0, j))), p.Ticks - p.Done);
+        return (j => p.Pan.At(Math.Min(p.Pan.Ticks, p.Done + Math.Max(0, j)), p.To), p.Pan.Ticks - p.Done);
     }
 
-    private static Shot PanPose((Shot From, Shot To, int Done, int Ticks, Vector3 Aim, float Yaw, float Pitch) p, int done)
-    {
-        var s = (float)done / p.Ticks;
-        // Quick off the mark and landing softly: the speed s(1-s)³, at its peak a quarter of the way, at rest at the end with no
-        // acceleration left. Smootherstep's slow start read as lag after the press.
-        var e = s * s * (10 + s * (-20 + s * (15 - 4 * s)));
-        var lead = s * (1 + s * s * (-6 + s * (8 - 3 * s))) * p.Ticks / 60f;
-        return new Shot(Vector3.Lerp(p.From.Aim, p.To.Aim, e) + p.Aim * lead, Shot.Wrap(p.From.Yaw + Shot.Wrap(p.To.Yaw - p.From.Yaw) * e + p.Yaw * lead),
-            p.From.Pitch + (p.To.Pitch - p.From.Pitch) * e + p.Pitch * lead, p.From.Distance * MathF.Pow(p.To.Distance / p.From.Distance, e));
-    }
-
-    // A pan from the pose shown, setting off at the speed it has, over a time that grows only gently with how far it goes (rule 5):
-    // PanTicks of the turn and the travel, as before for a short pan, eased toward PlannerAimPanMost and never past it, the rate whatever
-    // that takes.
+    // A pan from the pose shown, setting off at the speed it has (the step from the pose shown before it).
     private void PanTo(Shot to, CameraTuning t)
     {
         var from = _shown ?? to;
-        var (aim, yaw, pitch) = _was is { } w && _shown is { } s
-            ? ((s.Aim - w.Aim) * 60, Shot.Wrap(s.Yaw - w.Yaw) * 60, (s.Pitch - w.Pitch) * 60) : (Vector3.Zero, 0f, 0f);
-        _pan = (from, to, 0, PanTicks(from, to, t), aim, yaw, pitch);
-    }
-
-    /// <summary>
-    /// The ticks a pan in the menu takes from <paramref name="from"/> to <paramref name="to"/>: <see cref="CameraTuning.PlannerAimPanTicks"/>
-    /// and <see cref="CameraTuning.PlannerAimPanPerUnit"/> a unit of aim, or <see cref="CameraTuning.PlannerAimPanPerDegree"/> a degree
-    /// of yaw or pitch, whichever is more, eased under <see cref="CameraTuning.PlannerAimPanMost"/> (n/(1 + (n/most)³)^⅓).
-    /// </summary>
-    public static int PanTicks(Shot from, Shot to, CameraTuning t)
-    {
-        var turn = MathF.Max(MathF.Abs(Shot.Wrap(to.Yaw - from.Yaw)), MathF.Abs(to.Pitch - from.Pitch)) / Deg;
-        var travel = Vector3.Distance(from.Aim, to.Aim);
-        var n = MathF.Max(t.PlannerAimPanTicks, MathF.Max(turn * t.PlannerAimPanPerDegree,t.PlannerAimPanTicks + travel * t.PlannerAimPanPerUnit));
-        var most = MathF.Max(t.PlannerAimPanTicks, t.PlannerAimPanMost);
-        return Math.Clamp((int)MathF.Round(n / MathF.Cbrt(1 + MathF.Pow(n / most, 3))), 1, (int)most);
+        var speed = _was is { } w && _shown is { } s
+            ? ((s.Aim - w.Aim) * 60, Shot.Wrap(s.Yaw - w.Yaw) * 60, (s.Pitch - w.Pitch) * 60, MathF.Log(s.Distance / MathF.Max(w.Distance, 1e-3f)) * 60)
+            : (Vector3.Zero, 0f, 0f, 0f);
+        _pan = (new ShotPan(from, ShotPan.TicksFor(from, to, t), speed), to, 0);
     }
 
     private Shot Show(CappedMotion motion)
     {
         var shot = _shown ?? motion.Current;
-        var ended = false;
         if (_pan is { } p)
         {
             var done = p.Done + 1;
-            // Eased, with the quintic's start tangent, gone by its end, so the speed it set off with isn't dropped.
-            shot = PanPose(p, done);
-            ended = done >= p.Ticks;
-            _pan = ended ? null : p with { Done = done };
+            shot = p.Pan.At(done, p.To);
+            FastestTurn = MathF.Max(FastestTurn, MathF.Abs(Shot.Wrap(shot.Yaw - motion.Current.Yaw)) * 60 / Deg);
+            _pan = p.Pan.Show(motion, done, p.To) ? null : p with { Done = done };
         }
-        var last = _shown ?? shot;
-        FastestTurn = MathF.Max(FastestTurn, MathF.Abs(Shot.Wrap(shot.Yaw - last.Yaw)) * 60 / Deg);
-        // A pan's end is at rest (its ease's, and its lead's): the mover is handed none of the last tick's step as a speed.
-        var speedOf = ended ? shot : last;
-        last = speedOf;
-        motion.Take(shot, (shot.Aim - last.Aim) * 60, Shot.Wrap(shot.Yaw - last.Yaw) * 60, (shot.Pitch - last.Pitch) * 60,
-            MathF.Log(shot.Distance / MathF.Max(last.Distance, 1e-3f)) * 60);
+        else
+        {
+            motion.TakeStep(shot, shot);
+        }
         (_was, _shown) = (_shown, shot);
         return shot;
     }

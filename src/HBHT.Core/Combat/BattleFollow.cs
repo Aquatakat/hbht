@@ -79,15 +79,7 @@ public sealed class BattleFollow
         _trek.Step(camera, scene.World, null, centre, heading, interior: false, Vector2.Zero, walking);
         // The mover on the pose shown, at its speeds, so the aim's camera, the hand and the chain's driver go on from it.
         var shot = Shot.Of(camera.Position, camera.Aim, motion.Current.Yaw);
-        if (_shown is { } last)
-        {
-            motion.Take(shot, (shot.Aim - last.Aim) * 60, Shot.Wrap(shot.Yaw - last.Yaw) * 60, (shot.Pitch - last.Pitch) * 60,
-                MathF.Log(shot.Distance / MathF.Max(last.Distance, 1e-3f)) * 60);
-        }
-        else
-        {
-            motion.Take(shot, Vector3.Zero, 0, 0, 0);
-        }
+        motion.TakeStep(_shown ?? shot, shot);
         _shown = shot;
         Active = true;
         Walking = walking;

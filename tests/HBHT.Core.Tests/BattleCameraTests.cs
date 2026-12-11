@@ -6,42 +6,12 @@ using HBHT.Core.Physics;
 namespace HBHT.Core.Tests;
 
 /// <summary>
-/// The battle camera's parts, on hand-made worlds: the point a character is followed by, sight past a wall, the turn hold's aims,
-/// the acceleration-capped motion and the glide, and the tuning's names (<see cref="ShotFinder"/>, <see cref="CappedMotion"/>).
+/// The battle camera's parts, on hand-made worlds: sight past a wall, the turn hold's aims, the acceleration-capped motion and the pan,
+/// and the tuning's names (<see cref="ShotFinder"/>, <see cref="CappedMotion"/>, <see cref="ShotPan"/>).
 /// </summary>
 public sealed class BattleCameraTests
 {
     private static readonly CameraTuning T = CameraTuning.Default;
-
-    [Fact]
-    public void TheFollowPointMovesEvenlyWhereTheBodyStridesAndSettlesWithoutPassingIt()
-    {
-        // A stride as the original moves a body: a step every other tick, its root stopping for three frames of every ten.
-        var point = new FollowPoint();
-        point.Reset(Vector3.Zero);
-        var body = Vector3.Zero;
-        var speeds = new List<float>();
-        for (var tick = 0; tick < 600; tick++)
-        {
-            var frame = tick / 2;
-            if (tick % 2 == 0 && frame % 10 >= 3)
-                body += new Vector3(0.2f, 0, 0);
-            point.Step(body, T.FollowSmoothing);
-            if (tick >= 120)
-                speeds.Add(point.Moved.X);
-        }
-        var mean = speeds.Average();
-        var spread = speeds.Max() - speeds.Min();
-        Assert.True(spread < mean * 0.5f, $"the point's step ran from {speeds.Min():F3} to {speeds.Max():F3}, the body's mean {mean:F3}");
-        Assert.True(body.X - point.At.X < 2 * T.FollowSmoothing * mean * 60 * 1.3f, $"trailing by {body.X - point.At.X:F2}");
-        // Stopped, it settles on the body and never goes past it.
-        for (var tick = 0; tick < 120; tick++)
-        {
-            point.Step(body, T.FollowSmoothing);
-            Assert.True(point.At.X <= body.X + 1e-4f);
-        }
-        Assert.True(body.X - point.At.X < 0.01f);
-    }
 
     // ---- The composer's sight lines
 
@@ -146,7 +116,7 @@ public sealed class BattleCameraTests
         // deceleration never passes the cap.
         var t = T;
         var caps = t.Caps with { Aim = t.TravelAcceleration, Settle = t.Settle * MathF.Sqrt(t.TravelAcceleration / t.AimAcceleration) };
-        var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.3f, 8), caps) { MostFollowed = (0, 0) };
+        var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.3f, 8), caps);
         var goal = new Shot(new Vector3(11, 0, 0), 0, 0.3f, 8);
         var (speed, acc, top, step, decel, over) = (0f, 0f, 0f, 0f, 0f, 0f);
         var ticks = 0;
@@ -172,98 +142,11 @@ public sealed class BattleCameraTests
     }
 
     [Fact]
-    public void ACarriedTurnThatStopsMidSwingIsBrakedNotDropped()
-    {
-        // The user's 3757 and 4826: Abrecan walking round his target turned the view at 36.5°/s, and as he stood it stopped in a tick. The
-        // turn carried, eased, slows over a few ticks, each no more than the turn's cap, and the view still ends on the goal.
-        var t = T;
-        var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.3f, 10), t.Caps) { MostFollowed = (0, 0), CarryEased = true };
-        var goal = motion.Current;
-        var turn = ShotFinder.Rad(36.5f) / 60;
-        var (rate, most, yaw) = (0f, 0f, 0f);
-        for (var tick = 0; tick < 240; tick++)
-        {
-            if (tick < 120)
-            {
-                goal = goal with { Yaw = Shot.Wrap(goal.Yaw + turn) };
-                motion.Turn(turn);
-            }
-            motion.Step(goal);
-            var r = Shot.Wrap(motion.Current.Yaw - yaw) * 60;
-            if (tick > 0)
-                most = MathF.Max(most, MathF.Abs(r - rate) * 60);
-            (rate, yaw) = (r, motion.Current.Yaw);
-            if (tick == 119)
-                Assert.InRange(rate, turn * 60 * 0.95f, turn * 60 * 1.05f);
-            if (tick == 121)
-                Assert.True(rate > 0.8f * turn * 60, $"{rate * 180 / MathF.PI:F1}°/s a tick after he stood");
-        }
-        TestContext.Current.TestOutputHelper?.WriteLine($"its turn changed by {most * 180 / MathF.PI:F0}°/s² at the most");
-        Assert.True(most <= t.TurnAcceleration * MathF.PI / 180 * 1.05f, $"{most * 180 / MathF.PI}°/s²");
-        Assert.True(MathF.Abs(Shot.Wrap(motion.Current.Yaw - goal.Yaw)) < 0.002f);
-    }
-
-    [Fact]
-    public void ACarryEndingWhileTheChannelBrakesDoesntRunPastTheGoal()
-    {
-        // The tape of Nov 28 (093806, 12802): a flight carried along an AI's walk rail while the channel crossed at its cap, then the rail
-        // ended with the goal still, 13 ahead. The carry's own speed, paid out of what the channel's brake left of the cap, froze at 6.35
-        // u/s and ran the aim 7.9 past the goal. Carried as the goal's own speed in the channel, one velocity under one cap, it lands.
-        var caps = T.Caps;
-        // The same move uncarried lands a third of a unit past at these caps (the landing curve's own, near its goal); the carry adds
-        // next to nothing to it.
-        Assert.True(Run(40) <= Run(0) + 0.1f);
-        // A body carried and stopping dead with the view already on it: the view, moving with it, brakes under the cap from its speed,
-        // so it runs on by no more than v²/2a (4 u/s at 12 u/s², 0.67) and comes back; it never stops dead (the user's 3757 and 4826).
-        Assert.True(Run(300) <= 4f * 4 / (2 * caps.Aim) + 0.05f);
-
-        float Run(int carried)
-        {
-            var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.3f, 10), caps) { MostFollowed = (0, 0), CarryEased = true };
-            var goal = motion.Current with { Aim = new Vector3(25, 0, 0) };
-            var (past, fastest, was) = (0f, 0f, motion.Current.Aim);
-            for (var tick = 0; tick < 900; tick++)
-            {
-                if (tick < carried)
-                {
-                    var by = new Vector3(4f / 60, 0, 0);
-                    goal = goal with { Aim = goal.Aim + by };
-                    motion.Follow(goal with { Aim = goal.Aim - by }, goal);
-                }
-                motion.Step(goal);
-                var aim = motion.Current.Aim;
-                past = MathF.Max(past, aim.X - goal.Aim.X);
-                // The aim drawn moves no faster than the channel's own speed says.
-                fastest = MathF.Max(fastest, (aim - was).Length() * 60 - motion.AimSpeed.Length());
-                was = aim;
-            }
-            TestContext.Current.TestOutputHelper?.WriteLine($"carried {carried} ticks: ran {past:F2} past, {fastest:F3}/s past its own speed");
-            Assert.True(fastest < 0.01f, $"moved {fastest:F2}/s faster than its own speed");
-            Assert.True((motion.Current.Aim - goal.Aim).Length() < 0.05f);
-            return past;
-        }
-    }
-
-    [Fact]
-    public void AGoalThatWalksIsFollowedAtItsOwnSpeed()
-    {
-        var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.5f, 8), T.Caps);
-        var aim = Vector3.Zero;
-        for (var tick = 0; tick < 600; tick++)
-        {
-            aim += new Vector3(0.05f, 0, 0);
-            motion.Step(new Shot(aim, 0, 0.5f, 8));
-        }
-        Assert.True(Vector3.Distance(motion.Current.Aim, aim) < 0.2f, $"{motion.Current.Aim} behind {aim}");
-        Assert.InRange(motion.AimSpeed.X, 2.9f, 3.1f);
-    }
-
-    [Fact]
     public void AGoalThatLungesAndStopsIsOvershotByLittleAndTheEyeNeverReachesTheAim()
     {
         // The original's camera chasing a far aim: its aim a unit a tick for 20 ticks, its distance shrinking as fast, then still.
         var t = T;
-        var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.5f, 22), t.Caps) { MostFollowed = (6, ShotFinder.Rad(90)), NearestDistance = t.NearestDistance };
+        var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.5f, 22), t.Caps) { NearestDistance = t.NearestDistance };
         var goal = new Shot(Vector3.Zero, 0, 0.5f, 22);
         var most = 0f;
         for (var tick = 0; tick < 600; tick++)
@@ -274,7 +157,7 @@ public sealed class BattleCameraTests
             most = MathF.Max(most, motion.Current.Aim.X - goal.Aim.X);
             Assert.True(motion.Current.Distance >= t.NearestDistance);
         }
-        // Following at most 6 a second, it stops within 6² / (2 × 12) of the goal, and some for the settling.
+        // It takes none of the goal's own speed, so it trails the lunge and lands on it.
         Assert.True(most < 1.5f, $"overshot by {most}");
         Assert.True(Vector3.Distance(motion.Current.Aim, goal.Aim) < 0.05f);
     }
@@ -284,7 +167,7 @@ public sealed class BattleCameraTests
     {
         // The director follows none of a goal's own speed: a reticle or a framing that slides for two seconds and stops is trailed, closing
         // on it without passing it and swinging back. Its yaw the same.
-        var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.5f, 12), T.Caps) { MostFollowed = (0, 0) };
+        var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.5f, 12), T.Caps);
         var goal = new Shot(Vector3.Zero, 0, 0.5f, 12);
         var (overshoot, overturn, lag) = (0f, 0f, 0f);
         for (var tick = 0; tick < 600; tick++)
@@ -304,33 +187,10 @@ public sealed class BattleCameraTests
     }
 
     [Fact]
-    public void AShotCarriedAndTurnedWithWhomItFollowsKeepsUpCappingOnlyTheRest()
-    {
-        // A character walking round its target: the goal moves 0.1 a tick and turns 1° a tick for two seconds. Carried and turned along
-        // with them, the shot keeps its goal exactly, never trailing it, and none of it is speed the caps must take off again.
-        var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.3f, 10), T.Caps) { MostFollowed = (0, 0) };
-        var goal = motion.Current;
-        var (trail, turned) = (0f, 0f);
-        for (var tick = 0; tick < 120; tick++)
-        {
-            var (step, turn) = (new Vector3(0.1f, 0, 0), ShotFinder.Rad(1));
-            goal = goal with { Aim = goal.Aim + step, Yaw = Shot.Wrap(goal.Yaw + turn) };
-            motion.Carry(step);
-            motion.Turn(turn);
-            motion.Step(goal);
-            trail = MathF.Max(trail, Vector3.Distance(motion.Current.Aim, goal.Aim));
-            turned = MathF.Max(turned, MathF.Abs(Shot.Wrap(motion.Current.Yaw - goal.Yaw)));
-        }
-        Assert.True(trail < 1e-3f, $"{trail} behind");
-        Assert.True(turned < 1e-4f, $"{turned} turned behind");
-        Assert.True(motion.AimSpeed.Length() < 1e-3f && MathF.Abs(motion.Speeds.Yaw) < 1e-3f);
-    }
-
-    [Fact]
     public void ANewShotsAngleArrivesWithItsPlace()
     {
         // A new shot 6 along and 40° round: the turn lands no later than the aim does, rather than the view orbiting on once it's there.
-        var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.3f, 10), T.Caps) { MostFollowed = (0, 0) };
+        var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.3f, 10), T.Caps);
         var goal = new Shot(new Vector3(6, 0, 0), ShotFinder.Rad(40), 0.3f, 10);
         int? aimed = null, turned = null;
         for (var tick = 0; tick < 600 && (aimed is null || turned is null); tick++)
@@ -367,63 +227,31 @@ public sealed class BattleCameraTests
         Assert.True(MathF.Abs(motion.Current.Distance - 70) < 0.5f);
     }
 
+    [Fact]
+    public void APanSetsOffAtTheCamerasSpeedAndLandsAtRestOnAGoalThatMoves()
+    {
+        // The camera turning at 40°/s and drifting as a reticle aim opens 90° round, the reticle sliding on under the stick as it pans
+        // (rule 5): the first step goes on at the speed it had, the pan lands on the reticle where it then is, at rest, within its time.
+        var motion = new CappedMotion(new Shot(Vector3.Zero, 0, 0.3f, 10), T.Caps);
+        var turning = ShotFinder.Rad(40);
+        motion.Take(motion.Current, new Vector3(1, 0, 0), turning, 0, 0);
+        var goal = new Shot(new Vector3(6, 0, 4), ShotFinder.Rad(90), ShotFinder.Rad(55), 20);
+        var pan = ShotPan.Of(motion, goal, T);
+        Assert.InRange(pan.Ticks, T.PlannerAimPanTicks, T.PlannerAimPanMost);
+        // Its first tick's speed of its own, the ease's share aside: the turn it had.
+        Assert.Equal(turning / 60, pan.At(1, pan.From).Yaw, 0.0005f);
+        var ended = false;
+        for (var done = 1; !ended; done++)
+        {
+            goal = goal with { Aim = goal.Aim + new Vector3(0.02f, 0, 0) };
+            ended = pan.Show(motion, done, goal);
+            Assert.True(done <= pan.Ticks);
+        }
+        Assert.True(Vector3.Distance(motion.Current.Aim, goal.Aim) < 1e-4f && MathF.Abs(Shot.Wrap(motion.Current.Yaw - goal.Yaw)) < 1e-4f);
+        Assert.True(motion.AimSpeed == Vector3.Zero && motion.Speeds == (0, 0, 0), "a pan ends at rest");
+    }
+
     // ---- Tuning
-
-    [Fact]
-    public void AGlidedGoalLandsOnAJumpInItsTimeNeverPastItItsAccelerationStartingFromNothing()
-    {
-        // The ideal jumps 4 across, 30° round and twice as far back; the glide lands 95% of the way within its time, never past it, and
-        // its acceleration starts from nothing and changes evenly (ShotGlide).
-        var glide = new ShotGlide { Time = 1 };
-        var from = new Shot(Vector3.Zero, 0, 0.2f, 8);
-        glide.Reset(from, default);
-        var ideal = new Shot(new Vector3(4, 0, 0), 0.5f, 0.2f, 16);
-        var (landed, most, firstAccel, jerk) = (-1, 0f, 0f, 0f);
-        (float Speed, float? Accel)? last = null;
-        for (var tick = 1; tick <= 120; tick++)
-        {
-            glide.Step(ideal);
-            var g = glide.Current;
-            most = MathF.Max(most, g.Aim.X);
-            Assert.True(g.Yaw <= 0.5f + 1e-4f && g.Distance <= 16 + 1e-3f, $"past the ideal at tick {tick}");
-            if (landed < 0 && g.Aim.X >= 0.95f * 4 && Shot.Wrap(g.Yaw) >= 0.95f * 0.5f)
-                landed = tick;
-            var speed = glide.Speeds.Aim.X;
-            if (last is { } l)
-            {
-                var accel = (speed - l.Speed) * 60;
-                if (tick == 2)
-                    firstAccel = accel;
-                if (l.Accel is { } la)
-                    jerk = MathF.Max(jerk, MathF.Abs(accel - la) * 60);
-                last = (speed, accel);
-            }
-            else
-            {
-                last = (speed, null);
-            }
-        }
-        Assert.InRange(landed, 50, 63);
-        Assert.True(most <= 4 + 1e-4f, $"overshot to {most}");
-        // A single spring would start at ω²×4 at once, ω = 7.75 a second: 240 units a second squared. The pair's grows from nothing.
-        Assert.True(MathF.Abs(firstAccel) < 10, $"starting at {firstAccel}");
-        Assert.True(jerk < 400, $"jerk {jerk}");
-    }
-
-    [Fact]
-    public void AGlidedGoalFollowsAnIdealMovingEvenlyWithoutTrailingIt()
-    {
-        // An ideal drawn back steadily, 1.5 a second, as a character nears a pack: once under way, the glide is on it.
-        var glide = new ShotGlide { Time = 1 };
-        glide.Reset(new Shot(Vector3.Zero, 0, 0.2f, 8), default);
-        var distance = 8f;
-        for (var tick = 0; tick < 180; tick++)
-        {
-            distance += 1.5f / 60;
-            glide.Step(new Shot(Vector3.Zero, 0, 0.2f, distance));
-        }
-        Assert.True(MathF.Abs(glide.Current.Distance - distance) < 0.35f, $"{glide.Current.Distance} for {distance}");
-    }
 
     [Fact]
     public void TheTuningIsSetByName()

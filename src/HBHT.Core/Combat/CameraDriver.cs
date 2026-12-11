@@ -344,8 +344,6 @@ public sealed partial class CameraDriver
         motion.Caps = caps;
         motion.TurnSpeedMost = t.StopTurnSpeed * Deg;
         motion.PitchSpeedMost = t.ControlPitchRate * Deg;
-        motion.CarryEased = false;
-        motion.MostFollowed = (0, 0);
         motion.NearestDistance = MathF.Min(t.NearestDistance, motion.Current.Distance);
     }
 

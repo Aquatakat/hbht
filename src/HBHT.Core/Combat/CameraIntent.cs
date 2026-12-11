@@ -27,9 +27,6 @@ public sealed class CameraIntent
     /// <summary>Whose turn it is.</summary>
     public Combatant? Turn { get; set; }
 
-    /// <summary>The point the character is followed by on their turn's opening (<see cref="FollowPoint"/>).</summary>
-    public Vector3? Follow { get; set; }
-
     /// <summary>The field.</summary>
     public (Vector2 Min, Vector2 Max)? Field { get; set; }
 

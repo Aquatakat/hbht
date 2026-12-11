@@ -242,7 +242,6 @@ public sealed class BattleDirector
         }
         if (!PlayerHasStick(composer) && Camera.Motion is { } driven)
         {
-            Camera.Direct(true);
             var drivenAt = WallTimes.Start();
             var goal = Driver.Step(composer, _battle, driven, t, out var cutNow);
             WallTimes.Stop(WallTimes.Part.Driver, drivenAt);
@@ -251,8 +250,8 @@ public sealed class BattleDirector
         }
         Driver.End();
         Camera.OpeningReserve ??= () => Driver.OpeningReserve;
-        // The rest of the player's turn (section 4): the opening's hold, a menu, the hand on the camera, a throw's or an area's aim.
-        Camera.Hold(_scene, facts.Original, composer.Live is null, (who, last, now) =>
+        // The rest of the player's turn (section 4): the opening's hold, a menu, the hand on the camera, a throw's or an area's reticle.
+        Camera.Hold(_scene, facts.Original, (who, last, now) =>
         {
             var openingAt = WallTimes.Start();
             var opening = Driver.Opening(who, last, now, composer, _battle, t);

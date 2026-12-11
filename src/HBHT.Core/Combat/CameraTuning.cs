@@ -58,91 +58,20 @@ public sealed record CameraTuning
     /// </summary>
     public float ZoomSettle { get; init; } = 1.5f;
 
-    /// <summary>How far a goal may move in a tick and be followed at its own speed; further, it jumped.</summary>
-    public float GoalJump { get; init; } = 1;
-
-    /// <summary>
-    /// How long the player's turn's goal takes to glide onto a shot found anew (a new framing, target or distance), seconds: 95% of the way
-    /// (<see cref="Cameras.ShotGlide"/>). Every change of framing in their turn takes about this long, easing in and out, and the camera rides
-    /// the glide.
-    /// </summary>
-    public float GlideTime { get; init; } = 1;
-
-    /// <summary>
-    /// What the caps are times while the camera rides the glide in the player's turn: the glide's own course is what keeps the motion
-    /// smooth, and the caps only keep a jump far across it from whipping.
-    /// </summary>
-    public float GlidePace { get; init; } = 3;
-
-    /// <summary>
-    /// While gliding, how quickly the turn the shot's carried by (the orbit's and a new framing's easing) follows them, seconds: its speed
-    /// follows theirs as a critically damped spring this long, so the view starts and stops turning without a kick.
-    /// </summary>
-    public float TurnSmoothing { get; init; } = 0.12f;
-
-    /// <summary>
-    /// How smoothly the camera follows whom it's carried with, seconds: the time of a critically damped spring drawing the point it
-    /// follows after their body (<see cref="Cameras.FollowPoint"/>), so their stride, a step a frame, and a root stopping and pushing off,
-    /// doesn't jolt the view. It trails a walker by twice this times their speed and settles as they stop, never past them. 0 follows the
-    /// body exactly.
-    /// </summary>
-    public float FollowSmoothing { get; init; } = 0.15f;
-
-    /// <summary>Further than this from the body it follows, the point is put on it, not drawn: a body put somewhere.</summary>
-    public float FollowReach { get; init; } = 6;
-
-    /// <summary>
-    /// A move into an aim, about one, or back from one is a pan, not a cut: <see cref="PanTicks"/> ticks, and
-    /// <see cref="PanTicksPerUnit"/> more for each unit the aim travels, no more than <see cref="PanMostTicks"/>, eased in and out. The
-    /// player sees where on the field they're aiming.
-    /// </summary>
-    public int PanTicks { get; init; } = 20;
-
-    public float PanTicksPerUnit { get; init; } = 0.5f;
-
-    public int PanMostTicks { get; init; } = 40;
-
-    /// <summary>
-    /// The fastest a pan turns or tilts at its peak, degrees a second: one turning further takes longer than its travel asks for, so a
-    /// whip round into an aim is quick and plainly meant, never a snap (the user's 4769, Nov 28: 175° in 20 ticks peaked at 980°/s).
-    /// </summary>
-    public float PanTurnMost { get; init; } = 250;
-
-    /// <summary>The aim's cap times this while the player aims, so the reticle stays near the middle of the screen as it moves.</summary>
+    /// <summary>The aim's cap times this while the turn's hold follows a reticle, so the reticle stays near the middle of the screen as it moves.</summary>
     public float AimingAcceleration { get; init; } = 6;
 
-
-    /// <summary>
-    /// While its aim has far to go, the camera stands back at least this times the way left, so a move across the field is a swoop that
-    /// keeps both ends in view rather than a close pan over the ground between; it comes down as it arrives. 0 for none, the default: a
-    /// long move is cut instead (<see cref="CutDistance"/>, <see cref="CutTurn"/>).
-    /// </summary>
-    public float TravelZoom { get; init; }
-
-    /// <summary>The nearest the eye comes to what it aims at.</summary>
+    /// <summary>The nearest the turn's hold brings the eye to what it aims at.</summary>
     public float NearestDistance { get; init; } = 3;
 
-    /// <summary>A goal whose aim is further than this from the camera's is cut to rather than moved to: a move across the field.</summary>
-    public float CutDistance { get; init; } = 30;
-
-    /// <summary>A goal turned further than this from the camera's yaw, degrees, is cut to as well: a swing round to the other side.</summary>
-    public float CutTurn { get; init; } = 120;
-
     /// <summary>
-    /// A goal pitched further than this from the camera's, degrees, is cut to: into or out of an aim's or an area's view from above, which
-    /// moved to under the caps spends seconds looking at the ground between.
+    /// The turn's opening holds till the character first moves farther than this across the ground, units, or turns more than
+    /// <see cref="OpeningStirTurn"/> degrees, from where they stood and faced as it opened (section 11).
     /// </summary>
-    public float CutPitch { get; init; } = 35;
+    public float OpeningStirDistance { get; init; } = 0.05f;
 
-    /// <summary>
-    /// A player's turn opens on the character's own shot over the shoulder, found afresh, cut to unless its aim is nearer than this to the
-    /// shot shown and it's turned less than <see cref="EnterCutTurn"/> degrees, where it's glided to: a cut of a few degrees reads as a
-    /// glitch, and a move a long way from the last turn's shot swept the eye past them.
-    /// </summary>
-    public float EnterCutDistance { get; init; } = 8;
-
-    /// <inheritdoc cref="EnterCutDistance"/>
-    public float EnterCutTurn { get; init; } = 30;
+    /// <inheritdoc cref="OpeningStirDistance"/>
+    public float OpeningStirTurn { get; init; } = 2;
 
     /// <summary>How far beyond the battlefield's grid a director's shot may put its eye: the walls and cliffs round it are scenery without collision.</summary>
     public float FieldMargin { get; init; } = 1;
@@ -233,12 +162,6 @@ public sealed record CameraTuning
 
     /// <summary>What a body walking in the drawing, outside the action led with, counts for in a shot: shown where it fits.</summary>
     public float WalkerWeight { get; init; } = 0.5f;
-
-    /// <summary>
-    /// How many times its zoom's caps the director's shot draws back by, to hold what else is happening (a result, a walker): the view widens
-    /// quicker than it closes in.
-    /// </summary>
-    public float DrawBackPace { get; init; } = 3;
 
     /// <summary>
     /// A take's orbit (<see cref="CameraTakes"/>, docs/systems/battle-camera.md, section 7): a candidate's slow move orbits its aim at this
