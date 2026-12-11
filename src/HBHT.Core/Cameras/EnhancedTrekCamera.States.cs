@@ -199,7 +199,10 @@ public sealed partial class EnhancedTrekCamera
                         Enter(TrekCameraState.Trail);
                     }
                 }
-                if (_state is TrekCameraState.Trail or TrekCameraState.Swing)
+                // Sneaking, the goal is the hunter's far side, not a turn of his: no way round is chosen or kept for it.
+                if (Sneak.Weight > 0)
+                    (_round, _tuck) = (0, Tuck.Undecided);
+                else if (_state is TrekCameraState.Trail or TrekCameraState.Swing)
                     d = KeepRound(d, choose: _state == TrekCameraState.Trail, world, visible);
                 off = pull * d;
             }
@@ -227,10 +230,10 @@ public sealed partial class EnhancedTrekCamera
         var wedge = StepWedge(world, visible, ideal, striding, _state == TrekCameraState.Trail && _tuck != Tuck.On && Sneak.Weight <= 0);
         var e = off + (StepWhiskers(world, visible, ideal, aimed) + wedge + lean + sight) * Degree;
         WedgeOff = MathF.Abs(Wrap(_yaw - ideal)) / Degree;
-        // Sneaking past a hunter: toward his far side from it, as quickly as its weight allows (rule 19). Not in his hand.
+        // Sneaking past a hunter: toward his far side from it, the short way, as quickly as its weight allows (rule 19). Not in his hand.
         var sneak = auto ? Sneak.Weight : 0;
         if (sneak > 0)
-            e += sneak * Wrap(Sneak.Yaw(player) - (_yaw + e));
+            e = Wrap(e + sneak * Wrap(Sneak.Yaw(player) - (_yaw + e)));
         YawOff = MathF.Abs(e) / Degree;
         YawGoal = Wrap(_yaw + e) / Degree;
         _lastE = e;
