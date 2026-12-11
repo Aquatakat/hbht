@@ -1060,10 +1060,8 @@ public sealed partial class EnhancedTrekCamera
         {
             _wedged = true;
             var want = _length * (1 - t.ArrivalShortfall);
-            // Where the pivot will be, as the arm's look ahead takes it: as far as he really travels, short of a wall.
-            var ahead = _pivotSpeed * t.ArmLookahead * Math.Clamp(_travel.Length() / 2, 0, 1);
-            if (ahead.LengthSquared() > 1e-6f && SpherePhysics.SweepEitherSide(world, _pivot, _pivot + ahead, 0.01f, skipSeeThrough: true) is { } stop)
-                ahead *= MathF.Max(0, stop - 0.6f / ahead.Length());
+            // Where the pivot will be, as the arm's look ahead takes it.
+            var ahead = PivotAhead(world);
             var (sinPitch, cosPitch) = MathF.SinCos(_basePitch * Degree);
             var pivot = _pivot;
             float Room(float off)
@@ -1181,9 +1179,7 @@ public sealed partial class EnhancedTrekCamera
             _turn = 0;
             return;
         }
-        var ahead = _pivotSpeed * t.ArmLookahead * Math.Clamp(_travel.Length() / 2, 0, 1);
-        if (ahead.LengthSquared() > 1e-6f && SpherePhysics.SweepEitherSide(world, _pivot, _pivot + ahead, 0.01f, skipSeeThrough: true) is { } stop)
-            ahead *= MathF.Max(0, stop - 0.6f / ahead.Length());
+        var ahead = PivotAhead(world);
         // The room along an arc of span radians that way round from the yaw: its least, and how far round that is.
         (float Least, float At) Arc(int side, float span)
         {
@@ -1398,6 +1394,22 @@ public sealed partial class EnhancedTrekCamera
     }
 
     /// <summary>
+    /// How far the pivot goes over the arm's look ahead (<see cref="TrekCameraTuning.ArmLookahead"/>), which the arm, the wedge and a
+    /// planned turn all judge their room from: at its own speed, only as far as he really travels (pressed into a wall he isn't going
+    /// anywhere, whatever the pivot's jitter), and short of a wall in its way. Nowhere once the stick has let go: his eased travel and
+    /// the pivot's glide die away over a moment, and that glide carried on reads room against furniture beside him that he's stopped at.
+    /// </summary>
+    private Vector3 PivotAhead(CollisionWorld world)
+    {
+        if (!_stick)
+            return Vector3.Zero;
+        var ahead = _pivotSpeed * Tuning.ArmLookahead * Math.Clamp(_travel.Length() / 2, 0, 1);
+        if (ahead.LengthSquared() > 1e-6f && SpherePhysics.SweepEitherSide(world, _pivot, _pivot + ahead, 0.01f, skipSeeThrough: true) is { } stop)
+            ahead *= MathF.Max(0, stop - 0.6f / ahead.Length());
+        return ahead;
+    }
+
+    /// <summary>
     /// The least room over the next <see cref="TrekCameraTuning.ArmLookahead"/>: the yaw where its speed and its turn toward
     /// the goal take it, and the pivot where his travel takes it, at a few points along the way.
     /// </summary>
@@ -1421,13 +1433,7 @@ public sealed partial class EnhancedTrekCamera
         // close quarters), but no further than a wall in its way. Straight on, not along his path's arc: carried along his
         // path (PathAhead) it went to his full speed at once and curled back in a turn-back, and in the fifteen recordings of
         // Nov 21, 2026 it drew the arm in for room that was there half again as often (see the camera doc).
-        // Pressed into a wall he isn't going anywhere, whatever the pivot's jitter: only as far as he really travels.
-        // The stick let go, he isn't going anywhere, though his eased travel and the pivot's glide die away over a moment:
-        // beside a bunk bed that glide, carried on (at its speed, or only as far as its place over him), put the arm against
-        // the bed.
-        var ahead = _stick ? _pivotSpeed * t.ArmLookahead * Math.Clamp(_travel.Length() / 2, 0, 1) : Vector3.Zero;
-        if (ahead.LengthSquared() > 1e-6f && SpherePhysics.SweepEitherSide(world, pivot, pivot + ahead, 0.01f, skipSeeThrough: true) is { } stop)
-            ahead *= MathF.Max(0, stop - 0.6f / ahead.Length());
+        var ahead = PivotAhead(world);
         for (var k = 1; k <= Points; k++)
         {
             var share = (float)k / Points;

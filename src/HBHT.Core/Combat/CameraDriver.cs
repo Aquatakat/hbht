@@ -206,6 +206,8 @@ public sealed partial class CameraDriver
             if (_pending?.Planning is { } stale)
                 Cancel(stale);
             (Active, _begin, _pending, _signature) = (true, now, null, "");
+            // The net's candidates are this sequence's alone: none till its first plan is searched.
+            _lastPlanning = null;
             Place(null);
             (_yawWay, _slideWay) = (default, default);
             _cutFor.Clear();
