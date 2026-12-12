@@ -195,7 +195,7 @@ public sealed class GameSession
         var chunk = chunks.Find(start.Chunk) ?? throw new KeyNotFoundException($"{start.Set.Label} has no chunk {start.Chunk}.");
         var spawn = chunks.Origin(chunk) + start.Local;
         var look = start.Heading == default ? GameStart.Facing(0) : Vector2.Normalize(start.Heading);
-        var player = new PlayerMotion(spawn, look);
+        var player = new PlayerMotion(spawn, look, PlayerMotion.RadiusFor(game.LeaderRecord?.Body, start.Set));
         var camera = new FollowCamera(spawn, look);
         var session = new GameSession(game, host, zone, player, camera, settings, menuHost, savesFolder, playing, combatHost);
         var trek = session.Trek;
@@ -1458,8 +1458,8 @@ public sealed class GameSession
     /// Gives the player the party leader's body's steps under Modern movement (<see cref="ModernRules.For"/>): how far the rest of a
     /// step carries him once the stick is let go, and how he sets off; and its timing of his uses of containers and teleporters
     /// (<see cref="TrekLoop.PlayerLook"/>). With them come its scale, whether it falls straight, and the leader's sounds
-    /// (<see cref="TrekLoop.PlayerSounds"/>); his sphere stays the same whoever leads (<see cref="PlayerMotion.Radius"/>). They're Alaron's
-    /// in the base game, and change with the leader.
+    /// (<see cref="TrekLoop.PlayerSounds"/>), and the size of his sphere (<see cref="TrekLoop.FitPlayer"/>). They're Alaron's in the base
+    /// game, and change with the leader.
     /// </summary>
     private void KeepPlayerBody()
     {
@@ -1475,6 +1475,7 @@ public sealed class GameSession
         // A leader without a body leaves it as it was.
         if (body is not null)
             (Trek.Player.Body.FallsStraight, Trek.Player.Body.Scale) = (body.FallsStraight, body.Scale);
+        Trek.FitPlayer();
     }
 
     /// <summary>The player's body's actor: the party leader's (<see cref="EntityBody.Actor"/>), Alaron's in the base game.</summary>

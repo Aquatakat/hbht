@@ -307,10 +307,12 @@ public sealed class PluginSet
     /// An AI record's, and an AI named where it's named, are <see cref="AiRules"/>' (ADR 0044).
     /// A wanderers record's, and the wanderers an npc or encounter plays by, are <see cref="WandererRules"/>' (ADR 0045).
     /// A battle's numbers, on the combat, stat, magic, skill and loot records, are <see cref="BattleNumberRules"/>' (ADR 0047).
-    /// A new game's leader is an entity who can fight and walk the world (ADR 0049).
+    /// A new game's leader is an entity who can fight and walk the world (ADR 0049), and the player's sphere has a size (ADR 0050).
     /// </summary>
     private static IEnumerable<(string Path, string Message)> Rules(object? record, PluginSet set)
     {
+        if (record is EntityRecord { Body.TrekRadius: not > 0 })
+            yield return ("body.trekRadius", "The player's sphere needs a size: a trek radius is above 0.");
         switch (record)
         {
             case FlagRecord { Formula: { } formula }:
@@ -333,6 +335,9 @@ public sealed class PluginSet
                     yield return ("formula.check", problem);
                 if (reads is ScriptOp.Check { Range: not null })
                     yield return ("formula.check", "Only a trigger's condition has a range; a formula compares with its operand.");
+                break;
+            case MapSetRecord { MinPlayerRadius: not null and not > 0 }:
+                yield return ("minPlayerRadius", "The smallest the player's sphere can be is above 0; leave it out for no floor.");
                 break;
             case ItemRecord { Kind: ItemKind.Weapon, Weapon: null }:
                 yield return ("weapon", "A weapon needs its weapon fields.");

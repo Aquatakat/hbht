@@ -9,7 +9,7 @@ namespace HBHT.Core.Physics;
 /// </summary>
 public sealed class CollisionSphere
 {
-    public float Radius { get; init; } = 0.5f;
+    public float Radius { get; set; } = 0.5f;
     public Vector3 Position;
     public Vector3 Velocity;
 

@@ -21,13 +21,20 @@ namespace HBHT.Plugins.Records;
 /// (<see cref="NewGameRecord"/>).
 /// </param>
 /// <param name="Minimap">Its minimap in trek, or none (8 of the 17 have one).</param>
+/// <param name="MinPlayerRadius">
+/// The smallest the player's sphere is in the set, whoever leads the party: one whose body's
+/// <see cref="EntityBody.TrekRadius"/> is under it walks the set at this, so that they neither slip through gaps the set means to be
+/// closed nor catch on steps it means to be climbed. Null for no floor. The base game's sets have 0.5, the size they're made for; a
+/// mod's set with a way through for someone smaller leaves it out.
+/// </param>
 public sealed record MapSetRecord(
     RecordId Id,
     string Label,
     float CellSize,
     IReadOnlyList<RecordId>? Music = null,
     [property: KeyedList(nameof(SpawnPoint.Portal))] IReadOnlyList<SpawnPoint>? Spawns = null,
-    MinimapPlan? Minimap = null)
+    MinimapPlan? Minimap = null,
+    float? MinPlayerRadius = null)
 {
     /// <summary>Where a chunk's own coordinates start: rows run along X and columns along Z.</summary>
     public Vector3 Origin(int row, int column) => new Vector3(row, 0, column) * CellSize;

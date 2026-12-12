@@ -12,11 +12,10 @@ Nothing found needs Lua. What stays in code is engine vocabulary: the animation 
 
 ## The protagonist and the party
 
-Who the player is came out with [ADR 0049](adr/0049-the-player-is-the-partys-leader.md): the party's leader, whom the new game record names. What's left:
+Who the player is came out with [ADR 0049](adr/0049-the-player-is-the-partys-leader.md): the party's leader, whom the new game record names, at the size his body and the map set give him ([ADR 0050](adr/0050-the-players-size-is-the-bodys-and-the-map-sets.md)). What's left:
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
-| The player's sphere in trek is 0.5, whoever leads; Alaron's record has 0.7, which he has in battles and cut-scenes | `PlayerMotion.Radius` | `ConfirmPlayerWithinZone` `0x8000c078` | Engine: the world's ways through are made for it, and the reachability check and the playthrough bot walk by it |
 | A battle hangs on the party's leader: their death loses it, and they're healed before the game over script | `Battle.Advance`, `StepDefeat` | `TurnOrder.Advance` `0x8006AC4C`, `Combat.StateDefeat` `0x80022590` | 1: whose death loses, on the combat record, if a mod wants a battle lost only with everyone. Low |
 | A party of four | `Party.MaxSize` | `Party::AddMember` `0x80074AC4` | 1: a game setting. Low: the menus and saves are four wide |
 

@@ -197,6 +197,115 @@ public class ProtagonistTests(Na10Import fixture)
         Assert.Equal((false, record.Body.Scale), (session.Trek.Player.Body.FallsStraight, session.Trek.Player.Body.Scale));
     }
 
+    /// <summary>Alaron with this body, starting a new game.</summary>
+    private PluginSet Sized(TempPlugins temp, string trekRadius, string sets = "") =>
+        Modded(temp, $$"""[{ "patch": "aidyn:entity/0x023F", "body": { "trekRadius": {{trekRadius}} } }{{sets}}]""");
+
+    private static float Feet(GameSession session) => session.Trek.Player.Feet.Y;
+
+    private static void Run(GameSession session, int ticks)
+    {
+        for (var i = 0; i < ticks; i++)
+            session.Tick(SessionSettings.Original, () => new PlayerInput(Vector2.Zero), false, _ => null);
+    }
+
+    [Fact]
+    public void EveryBaseBodyAndMapSetHasTheOriginalsSphere()
+    {
+        Assert.All(Set.All<EntityRecord>(RecordTypes.Entity).Where(e => e.Body is not null), e => Assert.Equal(0.5f, e.Body!.TrekRadius));
+        Assert.All(Set.All<MapSetRecord>(RecordTypes.MapSet), s => Assert.Equal(0.5f, s.MinPlayerRadius));
+    }
+
+    /// <summary>A bigger body stands on the same ground, its centre higher, and camera objects and reach go by its sphere.</summary>
+    [Fact]
+    public void ABodyGivesThePlayersSphereItsSizeInTrek()
+    {
+        using var temp = new TempPlugins();
+        var set = Sized(temp, "0.9");
+        Assert.Empty(set.Validate(unread: false).Problems);
+        var (alaron, bear) = (Start(Set), Start(set));
+        Run(alaron, 30);
+        Run(bear, 30);
+        Assert.Equal((0.5f, 0.9f, 0.9f), (alaron.Trek.Player.Sphere.Radius, bear.Trek.Player.Sphere.Radius, bear.Trek.Use.PlayerRadius));
+        Assert.Equal(Feet(alaron), Feet(bear), 0.1f);
+        // A battle's bodies are the record's radius, as ever.
+        Assert.Equal(0.7f, set.Get<EntityRecord>(Ids.Alaron).Body!.Radius);
+    }
+
+    /// <summary>Someone smaller is held up to the map set's floor, until a mod lowers it or takes it away.</summary>
+    [Theory]
+    [InlineData("", 0.5f)]
+    [InlineData(", { \"patch\": \"aidyn:mapset/0\", \"minPlayerRadius\": 0.4 }", 0.4f)]
+    [InlineData(", { \"patch\": \"aidyn:mapset/0\", \"minPlayerRadius\": null }", 0.3f)]
+    public void AMapSetsFloorHoldsASmallPlayerUp(string sets, float radius)
+    {
+        using var temp = new TempPlugins();
+        Assert.Equal(radius, Start(Sized(temp, "0.3", sets)).Trek.Player.Sphere.Radius);
+    }
+
+    /// <summary>The size changes as he comes into a map set with another floor, before he's set down there, and his feet find the same ground.</summary>
+    [Fact]
+    public void TheSizeFollowsThePlayerFromOneMapSetToAnother()
+    {
+        using var temp = new TempPlugins();
+        // Oriana's hut, where the Goblin Ambush's end puts him: its map set has no floor for a small hero.
+        var hut = Set.All<TriggerRecord>(RecordTypes.Trigger).SelectMany(t => t.Do).OfType<ScriptOp.TrekReturnTo>().Single();
+        var mapSet = Set.Get<ChunkRecord>(hut.Place).MapSet;
+        var set = Sized(temp, "0.3", $$""", { "patch": "{{mapSet}}", "minPlayerRadius": null }""");
+        var (alaron, small) = (Start(Set), Start(set));
+        Assert.Equal(0.5f, small.Trek.Player.Sphere.Radius);
+        foreach (var session in new[] { alaron, small })
+        {
+            session.Trek.Free();
+            session.Trek.Keep(hut.Place, hut.Position, hut.Heading);
+            session.Trek.Resume();
+        }
+        Assert.Equal((0.5f, 0.3f, 0.3f), (alaron.Trek.Player.Sphere.Radius, small.Trek.Player.Sphere.Radius, small.Trek.Use.PlayerRadius));
+        Assert.Equal(Feet(alaron), Feet(small), 1e-4f);
+        Run(alaron, 60);
+        Run(small, 60);
+        Assert.Equal(Feet(alaron), Feet(small), 0.05f);
+    }
+
+    /// <summary>Through a door, too, he arrives standing on the floor at the size the place gives him.</summary>
+    [Theory]
+    [InlineData("0.3", 0.3f)]
+    [InlineData("0.7", 0.7f)]
+    public void ThroughADoorThePlayerArrivesAtHisSizeThere(string trekRadius, float radius)
+    {
+        using var temp = new TempPlugins();
+        float? feet = null;
+        foreach (var (set, expected) in new[]
+        {
+            (Set, 0.5f),
+            (Sized(temp, trekRadius, string.Concat(Enumerable.Range(1, 16).Select(n => $$""", { "patch": "aidyn:mapset/{{n}}", "minPlayerRadius": null }"""))), radius),
+        })
+        {
+            var session = Start(set);
+            var trek = session.Trek;
+            var map = trek.Chunks.All.Select(c => c.Map).First(m => m.Objects.OfType<TeleporterObject>().Any(Door));
+            ((IMapObjectHost)trek).Teleport(map, map.Objects.OfType<TeleporterObject>().First(Door));
+            for (var i = 0; i < 60 && trek.Chunks.MapSet.Id.Key == "0"; i++)
+                Run(session, 1);
+            Assert.NotEqual("0", trek.Chunks.MapSet.Id.Key);
+            Run(session, 60);
+            Assert.Equal(expected, trek.Player.Sphere.Radius);
+            Assert.True(trek.Player.Grounded);
+            Assert.Equal(feet ??= Feet(session), Feet(session), 0.05f);
+        }
+
+        bool Door(TeleporterObject t) => TeleportArrival.For(Set, t) is { } a && a.Set.Id.Key != "0";
+    }
+
+    [Fact]
+    public void ASphereWithNoSizeIsAProblem()
+    {
+        using var temp = new TempPlugins();
+        var set = Sized(temp, "0", """, { "patch": "aidyn:mapset/0", "minPlayerRadius": -1 }""");
+        Assert.Equal([("aidyn:entity/0x023F", "body.trekRadius"), ("aidyn:mapset/0", "minPlayerRadius")],
+            set.Validate(unread: false).Problems.Select(p => (p.Record.ToString(), p.Path)));
+    }
+
     /// <summary>A leader who can't fight or stand in the world is refused: a sign, and one no plugin has.</summary>
     [Theory]
     [InlineData("aidyn:entity/0x1401")]

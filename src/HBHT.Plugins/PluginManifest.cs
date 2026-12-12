@@ -183,8 +183,9 @@ public static class BasePlugin
     /// the day in the magic record's cast chance, whose factors by the moon are Lunar's.
     /// 93 takes Alaron out of the code (ADR 0049): his body's <c>fallsStraight</c>, the sounds record's <c>body</c>, and <c>{player}</c> and
     /// <c>{PLAYER}</c> in the cinematics' captions.
+    /// 94 gives each map set its <c>minPlayerRadius</c> (ADR 0050), the 0.5 the player's sphere is in the original.
     /// </summary>
-    public const int ImporterVersion = 93;
+    public const int ImporterVersion = 94;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

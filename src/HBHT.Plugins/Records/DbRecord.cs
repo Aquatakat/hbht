@@ -66,12 +66,21 @@ public sealed record DbRecord(RecordId Id, string Name, RecordId? Portrait = nul
 /// for Alaron's, <c>0x25F9</c>), so the importer sets it on every entity of that actor, which is Alaron alone. It holds wherever the
 /// body plays: the player's, a combatant's or a cut-scene's actor's.
 /// </param>
+/// <param name="TrekRadius">
+/// Its sphere's radius as the player walks the world in it, leading the party (ADR 0050), before <paramref name="Scale"/>, in place of
+/// <paramref name="Radius"/>, which it has in battles, cut-scenes and as a wanderer. The ways through the base game's maps are made for
+/// 0.5, which the original makes the player's body with whoever he is, and which every base entity has. A map set may hold it up
+/// (<see cref="MapSetRecord.MinPlayerRadius"/>). In the original's movement a sphere climbs only ledges lower than its radius.
+/// </param>
 public sealed record EntityBody(RecordId Actor, float Radius, float Scale, float Height, float Strike = EntityBody.DefaultStrike,
     IReadOnlyDictionary<RecordId, float>? Strikes = null,
     float StopReach = EntityBody.DefaultStopReach, float StopPace = EntityBody.DefaultStopPace, int Stride = EntityBody.DefaultStride,
     float SetOffTurn = EntityBody.DefaultSetOffTurn, byte Alpha = EntityBody.DefaultAlpha, bool WeaponsInModel = false,
-    BowHand BowHand = BowHand.Usual, bool FallsStraight = false)
+    BowHand BowHand = BowHand.Usual, bool FallsStraight = false, float TrekRadius = EntityBody.DefaultTrekRadius)
 {
+    /// <summary>The radius the original makes the player's body with, whoever he is.</summary>
+    public const float DefaultTrekRadius = 0.5f;
+
     /// <summary>A body's alpha for every entity the original doesn't make translucent.</summary>
     public const byte DefaultAlpha = 255;
 

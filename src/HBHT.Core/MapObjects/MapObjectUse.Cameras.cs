@@ -24,7 +24,7 @@ public sealed partial class MapObjectUse
     public FollowCamera? Camera { get; set; }
 
     /// <summary>The player's sphere's radius, which a camera object without a reference point allows for.</summary>
-    public float PlayerRadius { get; set; } = 0.5f;
+    public float PlayerRadius { get; set; } = Movement.PlayerMotion.Radius;
 
     private (CameraObject Camera, long Tick)? _stepped;
 

@@ -1,5 +1,6 @@
 using System.Numerics;
 using HBHT.Core.Physics;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Movement;
 
@@ -24,7 +25,7 @@ public interface IRootMotion
 
 /// <summary>
 /// The player walking about (<c>Actor::Move</c>, which combat also uses, and the player loop in
-/// <c>PlayerData.cpp</c>): the stick drives his <see cref="Body"/>, a sphere of radius 0.5 that his
+/// <c>PlayerData.cpp</c>): the stick drives his <see cref="Body"/>, a sphere of radius 0.5 in the base game that his
 /// animations move. Walking and running speeds are his animations' root motion, about 1.26 and
 /// 3.6 units a second. What only the player does is here: the stick read along where the camera
 /// looks, sneaking, the turn a conversation asks of him, keeping to the ground on plain collision,
@@ -33,11 +34,26 @@ public interface IRootMotion
 public sealed class PlayerMotion
 {
     /// <summary>
-    /// The player's sphere's radius in trek, whoever leads: the original makes his body with it, not with his entity's
-    /// (<see cref="Plugins.Records.EntityBody.Radius"/>, 0.7 for Alaron), which he has in a battle or a cut-scene. The world's ways
-    /// through are made for it, and <see cref="Reach"/> and the playthrough bot walk by it.
+    /// The player's sphere's radius in trek in the base game, and wherever his body doesn't say otherwise (<see cref="RadiusFor"/>):
+    /// the original makes his body with it, not with his entity's (<see cref="EntityBody.Radius"/>, 0.7 for Alaron), which he has in a
+    /// battle or a cut-scene. The base game's ways through are made for it, and <see cref="Reach"/> and the playthrough bot walk by it.
     /// </summary>
-    public const float Radius = 0.5f;
+    public const float Radius = EntityBody.DefaultTrekRadius;
+
+    /// <summary>
+    /// The player's sphere's radius in a map set, in the party leader's body: the body's (<see cref="EntityBody.TrekRadius"/>), held up
+    /// to the set's floor if it has one (<see cref="MapSetRecord.MinPlayerRadius"/>, ADR 0050).
+    /// </summary>
+    public static float RadiusFor(EntityBody? body, MapSetRecord set) => Math.Max(body?.TrekRadius ?? Radius, set.MinPlayerRadius ?? 0);
+
+    /// <summary>Gives his sphere another radius, his feet staying where they are.</summary>
+    public void Resize(float radius)
+    {
+        if (radius == Sphere.Radius)
+            return;
+        Sphere.Position.Y += radius - Sphere.Radius;
+        Sphere.Radius = radius;
+    }
 
     /// <summary>Falling faster than this a tick, he has fallen out of the world (<c>ConfirmPlayerWithinZone</c>, <c>0x8000c078</c>).</summary>
     public const float FallLimit = 0.3f;
@@ -69,10 +85,12 @@ public sealed class PlayerMotion
     /// <summary>The fraction of a tick of gravity and velocity carried to the next frame, at a <see cref="Pace"/> other than 1.</summary>
     private float _physicsTicks;
 
-    public PlayerMotion(Vector3 position, Vector2 heading)
+    /// <param name="position">His sphere's centre.</param>
+    /// <param name="radius">His sphere's radius: <see cref="RadiusFor"/> his body and where he is.</param>
+    public PlayerMotion(Vector3 position, Vector2 heading, float radius = Radius)
     {
         // It falls straight, as the base game's leader's does, until the session gives it the leader's (GameSession.KeepPlayerBody).
-        Body = new Body(position, Radius) { Heading = Vector2.Normalize(heading), FallsStraight = true };
+        Body = new Body(position, radius) { Heading = Vector2.Normalize(heading), FallsStraight = true };
         Body.AfterTick = PlayOnce;
     }
 

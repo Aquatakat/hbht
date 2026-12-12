@@ -42,7 +42,8 @@ internal static class WorldImporter
             RecordId.Decimal(RecordTypes.MapSet, (int)set), set.ToString(), Maps.MapSets.CellSize(set),
             AudioFacts.MapMusic(set, audio) is { Count: > 0 } setMusic ? [.. setMusic.Select(m => RecordId.Hex(RecordTypes.Sequence, m))] : null,
             Maps.MapSets.Spawns(set, chunks),
-            minimaps.GetValueOrDefault((int)set))),
+            minimaps.GetValueOrDefault((int)set),
+            MinPlayerRadius: EntityBody.DefaultTrekRadius)),
     ];
 
     /// <summary>

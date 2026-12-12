@@ -1,6 +1,6 @@
 # 0049. The player is the party's leader, whom the new game record names
 
-Status: Accepted · Dec 12, 2026
+Status: Accepted · Dec 12, 2026 · That the player's sphere is 0.5 whoever leads is superseded by [0050](0050-the-players-size-is-the-bodys-and-the-map-sets.md)
 
 ## Context
 

@@ -199,6 +199,16 @@ public sealed partial class TrekLoop : IMapObjectHost
     public EntityBody? PlayerLook { get; set; }
 
     /// <summary>
+    /// Gives the player's sphere the size it has in the leader's body in this map set (<see cref="PlayerMotion.RadiusFor"/>), as either
+    /// changes.
+    /// </summary>
+    public void FitPlayer()
+    {
+        Player.Resize(PlayerMotion.RadiusFor(PlayerLook, Chunks.MapSet));
+        Use.PlayerRadius = Player.Sphere.Radius;
+    }
+
+    /// <summary>
     /// The container or teleporter A used that waits for its share of the player's animation for it (<see cref="UseNearest"/>),
     /// with the controls dead meanwhile, or null.
     /// </summary>
@@ -538,6 +548,7 @@ public sealed partial class TrekLoop : IMapObjectHost
         {
             Zone.ChangeMapSet(arrival.Set);
             Wanderers.Clear();
+            FitPlayer();
         }
         var origin = Chunks.Origin(arrival.Chunk);
         var point = origin + arrival.Position;
@@ -845,8 +856,10 @@ public sealed partial class TrekLoop : IMapObjectHost
         if (set.Id != Chunks.MapSet.Id)
         {
             Zone.ChangeMapSet(set);
+            FitPlayer();
         }
-        Player.Sphere.Position = Chunks.Origin(chunk) + position;
+        // The place is where the centre of the original's sphere is, so another size stands on the same ground.
+        Player.Sphere.Position = Chunks.Origin(chunk) + position + new Vector3(0, Player.Sphere.Radius - PlayerMotion.Radius, 0);
         Player.Sphere.Velocity = Vector3.Zero;
         Player.Heading = heading;
         _centre = (chunk.Row, chunk.Column);
