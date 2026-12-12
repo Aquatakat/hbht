@@ -88,6 +88,15 @@ A script's shop command opens the first shop of whoever is speaking (`Shop.Open`
 
 Both are worked in single precision and truncated to 16 bits (`WidgetInvShop::GetGoldPrice`). An item that would sell for 1 gold or less is refused; that's the only sell filter, and it's what keeps key items (price 0) out of shops. Equipped items must be taken off to sell. Selling offers 1, 5, 10 and 20 below what's held, and all; the shop doesn't take what it buys.
 
+**Prices that wrap**, as in 1.0, the user's to decide. Four stocks' prices pass 65,535 at some barter factor, and lose 65,536 each time:
+
+| Shop | Item | Price × multiplier | Meant, with Merchant 10 to 0 | Charged, with Merchant 10 | Charged, with Merchant 0 |
+| --- | --- | --- | --- | --- | --- |
+| 56 | Bow of Accuracy | 20,000 × 3 | 48,000 to 78,000 | 48,000 | 12,464 |
+| 60 | Sapphire Gem | 10,000 × 5 | 50,000 to 75,000 | 50,000 | 9,464 |
+| 63 (Tamberlain) | Boots of Speed | 25,000 × 5 | 112,500 to 175,000 | 53,517 | 17,713 |
+| 67 | Bow of Accuracy | 20,000 × 5 | 90,000 to 140,000 | 31,017 | 48,249 |
+
 **Appraisal** (C-up on the shop's stock, `Party::ApraisePrice`): the member best at it, dead or not, judges by Intelligence + Merchant × 6 (x), as (−0.0186603x² + 2.366025x + 50) / 100. The code clamps it to 125 after dividing by 100, so the bound is never reached. The item's base price × that × 3 / the asking price, rounded, picks one of Common's lines 384–390 (counting from 0), from "This is highway robbery!" up, past 6 the last.
 
 Buying or taking the first potion sets flag 3612 and shows the potion help (`Trade.NoteFirstPotion`): the barter window fires `item.gained` about each stack it gives the party, and the base plugin's trigger on that, for a potion while 3612 is clear, does both ([events](events.md#the-base-plugins)).
