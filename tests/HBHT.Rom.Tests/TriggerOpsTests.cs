@@ -77,8 +77,7 @@ public sealed class TriggerOpsTests(Na10Import fixture)
 
         Fire(triggers, game, host);
 
-        // A trigger's amounts are whole, where a script's are its command's u16; the second TakeGold is more than the party has, so
-        // does nothing.
+        // The second TakeGold is more than the party has, so does nothing.
         Assert.Equal(gold + 0x1_0019 - 10, game.Party.Gold);
         Assert.Equal([new SoundCue(ScriptSound.GoldGained), new SoundCue(ScriptSound.GoldPaid), new SoundCue(ScriptSound.Experience)],
             host.Seen);

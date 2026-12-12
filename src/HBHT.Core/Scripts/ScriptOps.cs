@@ -43,20 +43,15 @@ public sealed class ScriptOps
         _mapObject = mapObject;
     }
 
-    /// <summary>
-    /// Whether gold's amounts are whole, a trigger's: a script's are its command's 16-bit field (<c>DialogCallbackC</c>), and a mod's
-    /// script giving more gives the rest of 65,536.
-    /// </summary>
-    public bool WholeAmounts { get; init; }
-
-    private int Whole(int amount) => WholeAmounts ? amount : amount & 0xFFFF;
-
     /// <summary>The effect ops this runs: those that change the game's state, with no actor, camera or ending in them.</summary>
     public static bool ChangesState(ScriptOp op) => op is ScriptOp.FlagSet or ScriptOp.FlagClear or ScriptOp.PartyAddGold
         or ScriptOp.PartyTakeGold or ScriptOp.PartyAddItem or ScriptOp.PartyTakeItem or ScriptOp.PartyAddMember
         or ScriptOp.PartyRemoveMember or ScriptOp.PartyAddExp;
 
-    /// <summary>A condition op's value, as a u16 (<c>DialogEvalCallback</c>); 0 for an op this build doesn't know.</summary>
+    /// <summary>
+    /// A condition op's value (<c>DialogEvalCallback</c>); 0 for an op this build doesn't know. The party's gold is whole, the port's
+    /// fix: 1.0 reads its low 16 bits (<c>0x8004f77c</c>), so a party with 65,536 gold has none.
+    /// </summary>
     public int Condition(ScriptOp.Check check)
     {
         var result = check switch
@@ -70,10 +65,10 @@ public sealed class ScriptOps
             ScriptOp.CheckWorstStat worst => StatNumber(worst.Stat) is { } stat ? _world.WorstStat(stat) : 0,
             ScriptOp.CheckStat of => StatNumber(of.Stat) is { } stat ? _world.MemberStat(of.Member, stat) : 0,
             ScriptOp.CheckPartySize => _world.PartySize,
-            ScriptOp.CheckGold => (int)_world.Gold,
+            ScriptOp.CheckGold => (int)Math.Min(_world.Gold, int.MaxValue),
             _ => 0,
         };
-        return result & 0xFFFF;
+        return check is ScriptOp.CheckGold ? result : result & 0xFFFF;
     }
 
     private static int? StatNumber(RecordId stat) => StatId.TryFromRecord(stat) is { } s ? (int)s : null;
@@ -115,13 +110,13 @@ public sealed class ScriptOps
             case ScriptOp.FlagClear clear:
                 return _flags.TrySet(clear.Flag, false);
             case ScriptOp.PartyAddGold add:
-                _world.Gold += (uint)Whole(add.Amount);
+                _world.Gold += (uint)add.Amount;
                 _host?.Cue(new SoundCue(ScriptSound.GoldGained));
                 return true;
             case ScriptOp.PartyTakeGold take:
-                if (_world.Gold < (uint)Whole(take.Amount))
+                if (_world.Gold < (uint)take.Amount)
                     return false;
-                _world.Gold -= (uint)Whole(take.Amount);
+                _world.Gold -= (uint)take.Amount;
                 _host?.Cue(new SoundCue(ScriptSound.GoldPaid));
                 return true;
             case ScriptOp.PartyAddItem item:

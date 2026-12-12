@@ -128,8 +128,6 @@ public sealed class ScriptRunner
 {
     /// <summary>What a script's text says where the first party member's name goes (<c>HBHT.Rom</c>'s <c>DialogueText.Player</c>).</summary>
     public const string PlayerToken = "{player}";
-    /// <summary>What the original marks an empty case value with, so a value of 65535 reads as none.</summary>
-    private const int NoCase = 0xFFFF;
     private const int MaxLines = 9;
     private const int MaxEnemies = 12;
 
@@ -547,7 +545,7 @@ public sealed class ScriptRunner
         // The match count ignores whether a link has been taken.
         if (Links(@case).Count(l => Selects(l, value)) < 2)
         {
-            _pendingCase = value == NoCase ? null : value;
+            _pendingCase = value;
             return;
         }
         foreach (var link in Links(@case))
@@ -633,7 +631,7 @@ public sealed class ScriptRunner
     /// a skill check's first result is kept for the rest of the script, and the map object that started it remembers it.
     /// </summary>
     private int Condition(int node) => Node(node).Condition is ScriptOp.Check check
-        ? _probe is not null ? _probe.Condition(node, check) & 0xFFFF : _ops.Condition(check)
+        ? _probe is not null ? _probe.Condition(node, check) : _ops.Condition(check)
         : 0;
 
     /// <summary>

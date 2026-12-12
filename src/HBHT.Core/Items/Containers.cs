@@ -34,12 +34,12 @@ public static class Containers
 {
     /// <summary>
     /// Rolls a loot table (<c>get_chest_loot</c>): gold between its bounds, times <paramref name="goldMultiplier"/>
-    /// (<see cref="CombatRecord.LootGoldMultiplier"/>, 1.0's shift left by one), kept to 16 bits; a reagent, its kind picked
+    /// (<see cref="CombatRecord.LootGoldMultiplier"/>, 1.0's shift left by one); a reagent, its kind picked
     /// before its chance is rolled; then the drops, each rolling its chance if it has one, then its count.
     /// </summary>
     public static LootRoll Roll(LootRecord loot, InventoryRecord rules, int goldMultiplier, IRandom random)
     {
-        var gold = (ushort)(random.Range(loot.GoldMin, loot.GoldMax) * goldMultiplier);
+        var gold = random.Range(loot.GoldMin, loot.GoldMax) * goldMultiplier;
         var items = new List<(RecordId, int)>();
         RecordId[] reagents = [rules.Spice, rules.Herb, rules.Gemstone];
         var reagent = reagents[random.Range(0, 2)];

@@ -15,7 +15,7 @@ ADR 0008's layer 2: *on an event, if its conditions hold, do its ops*. The core 
 
 | Op | What | Takes over |
 | --- | --- | --- |
-| `flag.set`, `flag.clear`, `party.addGold`, `party.takeGold`, `party.addItem`, `party.takeItem`, `party.addMember`, `party.removeMember`, `party.addExp` | As a node's effect runs them, but gold's amounts are whole, where a script's are its command's 16 bits; `party.addExp` with no `member` gives each member it | |
+| `flag.set`, `flag.clear`, `party.addGold`, `party.takeGold`, `party.addItem`, `party.takeItem`, `party.addMember`, `party.removeMember`, `party.addExp` | As a node's effect runs them; `party.addExp` with no `member` gives each member it | |
 | `party.learnTrueName` | The party member `member` knows his True Name, which a save keeps ([saves](saves.md)) | |
 | `party.heal` | The party member `member` is healed in full, if he's in the party | |
 | `party.restoreStat` | The `stat`'s current value goes back to its base: `member`'s, or with none the party's leader's (slot 0) | |

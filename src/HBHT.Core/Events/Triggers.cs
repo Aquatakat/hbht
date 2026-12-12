@@ -160,7 +160,7 @@ public sealed class Triggers
         IScriptHost? host, Action<string>? show, BattleOutcome outcome, Action<ScriptOp.TrekReturnTo>? returnTo)
     {
         // Skill checks roll from the world stream as a script's do, and honour the random flag, but none is kept.
-        var ops = new ScriptOps(game.Flags, game, game.Random.World, game.StateFlagsRecord.RandomSkillChecks, host) { WholeAmounts = true };
+        var ops = new ScriptOps(game.Flags, game, game.Random.World, game.StateFlagsRecord.RandomSkillChecks, host);
         var inPlace = GameEvents.InPlace.Contains(name);
         var wentOff = 0;
         foreach (var trigger in _byEvent[name])

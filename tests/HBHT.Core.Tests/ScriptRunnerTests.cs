@@ -288,20 +288,31 @@ public class ScriptRunnerTests
     }
 
     [Fact]
-    public void ACaseReadsGoldAs16BitsAnd65535AsNoValue()
+    public void ACaseReadsGoldWhole()
     {
-        Assert.Equal("Nothing at all.", Continued(0x10000));
-        // 65535 is the original's mark for "no value", so leaving the case finds nothing to take.
-        var run = Start(Haggle(), new World { Gold = 0xFFFF });
-        run.Runner.Continue();
-        Assert.Contains("Invalid node to evaluate", run.Runner.Ending!.Fault);
-
-        static string Continued(uint gold)
+        // 1.0 reads 16 bits, so 65,536 gold is none, and 65,535 its mark for no value, which faults. The port fixes both.
+        foreach (var gold in new uint[] { 0xFFFF, 0x10000, 0x10005, 1_000_000, uint.MaxValue })
         {
             var run = Start(Haggle(), new World { Gold = gold });
             run.Runner.Continue();
-            return Text(run.Runner);
+            Assert.Null(run.Runner.Ending);
+            Assert.Equal("Plenty.", Text(run.Runner));
         }
+    }
+
+    [Fact]
+    public void AScriptGivesAndTakesGoldWhole()
+    {
+        var world = new World { Gold = 10 };
+        var run = Start(Script(ScriptMode.Conversation,
+            Line(0, "Here's a fortune.", 1, new ScriptOp.PartyAddGold(100_000)),
+            Line(1, "And I'll have most of it back.", 2, new ScriptOp.PartyTakeGold(70_000)),
+            Line(2, "Goodbye.", null, End)), world);
+
+        run.Runner.Continue();
+        Assert.Equal(100_010u, world.Gold);
+        run.Runner.Continue();
+        Assert.Equal(30_010u, world.Gold);
     }
 
     [Fact]

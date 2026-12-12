@@ -245,7 +245,7 @@ public record ScriptOp
     /// <summary>How many are in the party (30).</summary>
     public sealed record CheckPartySize : Check;
 
-    /// <summary>The party's gold, truncated to 16 bits (31).</summary>
+    /// <summary>The party's gold (31). 1.0 reads its low 16 bits; the port reads it whole.</summary>
     public sealed record CheckGold : Check;
 
     /// <summary>
@@ -300,7 +300,7 @@ public record ScriptOp
         protected override OpUse Places() => OpUse.Effect;
     }
 
-    /// <summary>Gives the party gold, up to 65,535 at a time in a script, the command's field (36); a trigger's is whole.</summary>
+    /// <summary>Gives the party gold (36).</summary>
     public sealed record PartyAddGold(int Amount) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;

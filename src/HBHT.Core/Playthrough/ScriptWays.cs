@@ -451,10 +451,10 @@ public sealed class ScriptWays
                     Write(clear.Flag, false);
                     break;
                 case ScriptOp.PartyAddGold add:
-                    _goldDelta += add.Amount & 0xFFFF;
+                    _goldDelta += add.Amount;
                     break;
                 case ScriptOp.PartyTakeGold take:
-                    _goldDelta -= take.Amount & 0xFFFF;
+                    _goldDelta -= take.Amount;
                     break;
                 case ScriptOp.PartyAddItem item:
                     _written[new Atom(AtomType.Item, item.Item)] = 1;
