@@ -6,7 +6,7 @@ namespace HBHT.Game;
 
 /// <summary>
 /// The settings the command line sets for one run (<c>--sky</c>, <c>--object-distance</c>, <c>--draw-distance</c>, <c>--detail</c>,
-/// <c>--precipitation</c>, <c>--ui-lines</c>, <c>--spell-auras</c>, <c>--combat-turns</c>, <c>--battle-camera</c>, <c>--trek-camera</c>, <c>--dialogue-camera</c>, <c>--pace</c> and <c>--movement</c>): a layer over the player's settings,
+/// <c>--precipitation</c>, <c>--ui-lines</c>, <c>--spell-auras</c>, <c>--combat-turns</c>, <c>--camera</c>, <c>--pace</c> and <c>--movement</c>): a layer over the player's settings,
 /// which the runtime draws by (<see cref="Over"/>) and makes each tick's <see cref="SessionSettings"/> from
 /// (<see cref="Session"/>), never written into them, so <c>settings.json</c> only ever holds the player's own. Each holds for
 /// the run until the player changes that setting, in the options menu or with a debug key (<see cref="Changed"/>), and then the
@@ -23,11 +23,6 @@ public sealed class LaunchSettings
     private AuraTurns? _spellAuras;
     private CombatTurns? _combatTurns;
     private Core.Cameras.CameraStyle? _camera;
-    private CameraTuning? _cameraTuning;
-    private Core.Cameras.CameraStyle? _dialogueCamera;
-    private Core.Cameras.DialogueTuning? _dialogueTuning;
-    private Core.Cameras.CameraStyle? _trekCamera;
-    private readonly Core.Cameras.TrekCameraTuning? _trekTuning;
     private float? _pace;
     private Core.Movement.MovementMode? _movement;
     private readonly bool _peaceful;
@@ -46,12 +41,7 @@ public sealed class LaunchSettings
         _uiLines = options.UiLines;
         _spellAuras = options.SpellAuras;
         _combatTurns = options.CombatTurns;
-        _camera = options.BattleCamera;
-        _cameraTuning = options.CameraTuning;
-        _dialogueCamera = options.DialogueCamera;
-        _dialogueTuning = options.DialogueTuning;
-        _trekCamera = options.TrekCamera;
-        _trekTuning = options.TrekTuning;
+        _camera = options.Camera;
         _pace = options.Pace;
         _movement = options.Movement;
         _peaceful = options.Peaceful;
@@ -88,12 +78,7 @@ public sealed class LaunchSettings
     /// <summary>What the core plays by: the player's settings with this run's over them, and <c>--pace</c>'s pace.</summary>
     public SessionSettings Session(Settings player)
     {
-        // --battle-camera is the battle's alone: trek's and a conversation's cameras are the player's Camera setting, or their own flags'.
-        var settings = SessionSettings.From(Over(player)) with
-        {
-            CameraTuning = _cameraTuning, TrekCamera = _trekCamera ?? player.Camera, TrekTuning = _trekTuning,
-            DialogueCamera = _dialogueCamera ?? player.Camera, DialogueTuning = _dialogueTuning, Peaceful = _peaceful,
-        };
+        var settings = SessionSettings.From(Over(player)) with { Peaceful = _peaceful };
         return _pace is { } pace ? settings with { Pace = pace } : settings;
     }
 
@@ -117,7 +102,7 @@ public sealed class LaunchSettings
         if (player.CombatTurns != _seen.CombatTurns)
             _combatTurns = null;
         if (player.Camera != _seen.Camera)
-            (_camera, _trekCamera, _dialogueCamera) = (null, null, null);
+            _camera = null;
         if (player.BriskPace != _seen.BriskPace)
             _pace = null;
         if (player.Movement != _seen.Movement)

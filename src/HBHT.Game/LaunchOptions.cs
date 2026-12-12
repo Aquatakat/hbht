@@ -22,8 +22,8 @@ namespace HBHT.Game;
 /// and <c>--pitch</c>, <c>--time &lt;hours&gt;</c> for the time of day (a new game starts at 12), <c>--flags &lt;n&gt;,…</c>
 /// to set plain flags, <c>--weather rain|snow|fog|clear[,intensity[,fog]]</c> for the weather at once,
 /// <c>--precipitation &lt;scale&gt;</c> for that many times the original's raindrops and snowflakes, <c>--object-distance
-/// &lt;scale&gt;</c>, <c>--detail nearest</c>, <c>--lights off</c>, <c>--spell-fx off</c>, <c>--camera outdoor|interior</c> for the camera's mode
-/// (by default, what going through a door into the chunk gives), and <c>--hold &lt;action&gt;,&lt;seconds&gt;</c>, which
+/// &lt;scale&gt;</c>, <c>--detail nearest</c>, <c>--lights off</c>, <c>--spell-fx off</c>, <c>--camera-mode outdoor|interior</c> for the original
+/// camera's mode (by default, what going through a door into the chunk gives), <c>--camera original|enhanced</c> for the options' Camera, and <c>--hold &lt;action&gt;,&lt;seconds&gt;</c>, which
 /// holds an input such as <c>move_forward</c> (join several with <c>+</c>, as in <c>move_forward+walk</c>), and
 /// <c>--screenshot &lt;png&gt;</c>, which saves the window after that and quits; with <c>--frames &lt;n&gt;</c>, the next n
 /// frames as rendered, in real time, as <c>&lt;png&gt;-000.png</c> on, and <c>--ui-screenshot &lt;png&gt;</c> trek's UI screen
@@ -124,8 +124,8 @@ public sealed class LaunchOptions(Dictionary<string, string> values)
 
     public float? Distance => Number("distance");
 
-    /// <summary>The camera's mode, or null for what going through a door into the chunk gives.</summary>
-    public CameraMode? Camera => Text("camera") is { } mode ? Enum.Parse<CameraMode>(mode, ignoreCase: true) : null;
+    /// <summary><c>--camera-mode outdoor|interior</c>: the original camera's mode, or null for what going through a door into the chunk gives.</summary>
+    public CameraMode? CameraMode => Text("camera-mode") is { } mode ? Enum.Parse<CameraMode>(mode, ignoreCase: true) : null;
 
     /// <summary>The player's speed, 1 being the original's.</summary>
     public float? Pace => Number("pace");
@@ -221,37 +221,18 @@ public sealed class LaunchOptions(Dictionary<string, string> values)
         : null;
 
     /// <summary>
-    /// <c>--battle-camera original|enhanced[,Name=value,…]</c>: the options' Camera, and any of the enhanced camera's numbers by name
-    /// (<see cref="Core.Combat.CameraTuning.Parse"/>), such as <c>--battle-camera enhanced,AimAcceleration=20,ConeAngle=30</c>.
+    /// <c>--camera original|enhanced</c>: the options' Camera, for trek, a conversation and a battle alike. The cameras take nothing else
+    /// from the command line: their numbers are the code's (<see cref="Core.Cameras.TrekCameraTuning"/>, <see cref="Core.Combat.CameraTuning"/>,
+    /// <see cref="Core.Cameras.DialogueTuning"/>), so a run plays the cameras a player's does.
     /// </summary>
-    public Core.Cameras.CameraStyle? BattleCamera => Text("battle-camera") is { } camera
-        ? camera.Split(',')[0].Trim() == "enhanced" ? Core.Cameras.CameraStyle.Enhanced : Core.Cameras.CameraStyle.Original
-        : null;
+    public CameraStyle? Camera => Text("camera") is { } camera ? Enum.Parse<CameraStyle>(camera, ignoreCase: true) : null;
 
-    /// <summary><c>--dialogue-camera original|enhanced[,Name=value,…]</c>: a conversation's camera, apart from the options' Camera, and its numbers by name.</summary>
-    public Core.Cameras.CameraStyle? DialogueCamera => Text("dialogue-camera") is { } camera
-        ? camera.Split(',')[0].Trim() == "enhanced" ? Core.Cameras.CameraStyle.Enhanced : Core.Cameras.CameraStyle.Original
-        : null;
-
-    /// <summary>The conversation camera's numbers <c>--dialogue-camera</c> sets, after its style (<see cref="Core.Cameras.DialogueTuning.Parse"/>).</summary>
-    public Core.Cameras.DialogueTuning? DialogueTuning => Text("dialogue-camera") is { } camera && camera.IndexOf(',') is var comma and >= 0
-        ? Core.Cameras.DialogueTuning.Default.Parse(camera[(comma + 1)..])
-        : null;
-
-    /// <summary><c>--trek-camera original|enhanced[,Name=value,…]</c>: trek's camera alone, over the options' Camera, and its numbers by name.</summary>
-    public Core.Cameras.CameraStyle? TrekCamera => Text("trek-camera") is { } camera
-        ? camera.Split(',')[0].Trim() == "enhanced" ? Core.Cameras.CameraStyle.Enhanced : Core.Cameras.CameraStyle.Original
-        : null;
-
-    /// <summary>The trek camera's numbers <c>--trek-camera</c> sets, after its style (<see cref="Core.Cameras.TrekCameraTuning.Parse"/>).</summary>
-    public Core.Cameras.TrekCameraTuning? TrekTuning => Text("trek-camera") is { } camera && camera.IndexOf(',') is var comma and >= 0
-        ? Core.Cameras.TrekCameraTuning.Default.Parse(camera[(comma + 1)..])
-        : null;
-
-    /// <summary>The enhanced camera's numbers <c>--battle-camera</c> sets, after its style.</summary>
-    public Core.Combat.CameraTuning? CameraTuning => Text("battle-camera") is { } camera && camera.IndexOf(',') is var comma and >= 0
-        ? Core.Combat.CameraTuning.Default.Parse(camera[(comma + 1)..])
-        : null;
+    /// <summary>
+    /// The camera switches given that the runtime no longer takes (<c>--trek-camera</c>, <c>--battle-camera</c>, <c>--dialogue-camera</c>,
+    /// which set one camera's style apart from the others' and its numbers by name), for the run to say so rather than play on by the
+    /// player's setting as though they'd been heard.
+    /// </summary>
+    public IEnumerable<string> RetiredCameraSwitches => new[] { "trek-camera", "battle-camera", "dialogue-camera" }.Where(values.ContainsKey);
 
     // What drives the run.
 

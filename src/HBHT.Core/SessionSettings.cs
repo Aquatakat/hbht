@@ -51,19 +51,19 @@ public sealed record SessionSettings
     /// <summary>A battle's camera (<see cref="CombatCamera.Style"/>): the original's, or the enhanced one.</summary>
     public CameraStyle Camera { get; init; }
 
-    /// <summary>A conversation's camera (<see cref="Trek.TrekLoop.DialogueCamera"/>), where <c>--dialogue-camera</c> sets it apart from <see cref="Camera"/>.</summary>
+    /// <summary>A conversation's camera (<see cref="Trek.TrekLoop.DialogueCamera"/>), where a test or an old tape sets it apart from <see cref="Camera"/>; null, <see cref="Camera"/>'s.</summary>
     public CameraStyle? DialogueCamera { get; init; }
 
-    /// <summary>The conversation camera's numbers from <c>--dialogue-camera</c>, or null for its defaults.</summary>
+    /// <summary>The conversation camera's numbers, or null for its defaults, which the runtime always plays by.</summary>
     public DialogueTuning? DialogueTuning { get; init; }
 
-    /// <summary>Trek's camera (<see cref="Trek.TrekLoop.CameraStyle"/>): the Camera setting's, unless <c>--trek-camera</c> says otherwise.</summary>
+    /// <summary>Trek's camera (<see cref="Trek.TrekLoop.CameraStyle"/>): the Camera setting's in the runtime; a headless replay, a test or an old tape may set it apart.</summary>
     public CameraStyle TrekCamera { get; init; }
 
-    /// <summary>The trek camera's numbers (<see cref="TrekCameraTuning"/>), from the command line, or null for its defaults.</summary>
+    /// <summary>The trek camera's numbers (<see cref="TrekCameraTuning"/>), or null for its defaults, which the runtime always plays by: a headless replay's, a test's or an old tape's.</summary>
     public TrekCameraTuning? TrekTuning { get; init; }
 
-    /// <summary>The enhanced camera's numbers (<see cref="CameraTuning"/>), from the command line, or null for its defaults.</summary>
+    /// <summary>The enhanced battle camera's numbers (<see cref="CameraTuning"/>), or null for its defaults, which the runtime always plays by: a headless replay's, a test's or an old tape's.</summary>
     public CameraTuning? CameraTuning { get; init; }
 
     /// <summary>How many lines tall the UI screen is, which the credits lay their cards out on: the console's 240.</summary>

@@ -274,7 +274,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
     /// Where the game starts (<see cref="GameStart"/>): where the save stands, or a new game's arrival, unless the options
     /// say otherwise. <c>--chunk</c> or <c>--at</c> leave a save's place for a new game's arrival, set down from on high, so
     /// they work anywhere; <c>--set</c> moves to another map set, where a save's place stands only if it's there; and
-    /// <c>--yaw</c> and <c>--camera</c> face him and choose the camera's mode.
+    /// <c>--yaw</c> and <c>--camera-mode</c> face him and choose the original camera's mode.
     /// </summary>
     private static GameStart StartingPlace(PluginSet plugins, GameState game, LaunchOptions options)
     {
@@ -287,7 +287,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
             start = start with { Local = new System.Numerics.Vector3(at[0], start.Local.Y, at[1]) };
         if (options.Yaw is { } yaw)
             start = start with { Heading = GameStart.Facing(Mathf.DegToRad(yaw)) };
-        if (options.Camera is { } mode)
+        if (options.CameraMode is { } mode)
             start = start with { Camera = mode };
         return start;
     }

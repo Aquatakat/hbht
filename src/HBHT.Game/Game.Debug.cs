@@ -54,6 +54,13 @@ public partial class Game
         if (_launched)
             return;
         _launched = true;
+        // A camera switch that's gone would otherwise play on by the player's Camera setting as though it had been heard.
+        if (options.RetiredCameraSwitches.Select(name => "--" + name).ToList() is { Count: > 0 } retired)
+        {
+            var gone = $"{string.Join(", ", retired)}: not taken any more. --camera original|enhanced sets the options' Camera, and the cameras' numbers are the code's.";
+            GD.PushWarning(gone);
+            Say(gone);
+        }
         _battlePlan = options.BattlePlan is { } plan ? Core.Combat.BattlePlan.Parse(plan) : null;
         // Its presses go to the drawing, not through the session's doors.
         if (_battlePlan is not null)
