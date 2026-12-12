@@ -163,13 +163,6 @@ internal static partial class PlanReport
                         o.MoveDone = true;
                 }
             }
-            if (Environment.GetEnvironmentVariable("HBHT_OPEN_TRACE") is { } tr && tr.Split('-') is [var a0, var a1] && tl.Now + offset >= long.Parse(a0) && tl.Now + offset <= long.Parse(a1) && _openings.Count > 0 && _openings[^1].Body is { } tb
-                && Field(drawing).BodiesAt(tl.Now).FirstOrDefault(x => x.Body == tb) is { Body: not null } tm)
-            {
-                var sh = Shot.Of(cam.Camera.Position, cam.Camera.Aim, pose?.Yaw ?? 0);
-                var off = sh.Aim - tm.At;
-                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"trace {tl.Now + offset}: at {tm.At.X:F2},{tm.At.Z:F2} aim-me {off.X:F2},{off.Y:F2},{off.Z:F2} eye-me {Vector3.Distance(sh.Eye, tm.At):F2} yaw {sh.Yaw * 180 / MathF.PI:F1} pitch {sh.Pitch * 180 / MathF.PI:F1} follow {drawing.Director.Follow.Active} kind {cam.Kind} state {c.Live is null}"));
-            }
             if (shown && _openings.Count > 0 && _openings[^1].Tick == tl.Now)
                 Console.WriteLine("  " + Line(_openings[^1]));
             (_liveWas, _shownWas, _cutsWas) = (c.Live, pose, cam.Cuts);

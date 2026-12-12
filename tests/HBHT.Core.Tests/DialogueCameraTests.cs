@@ -106,15 +106,6 @@ public class DialoguePlannerTests
     }
 
     [Fact]
-    public void TheTuningIsSetByName()
-    {
-        var t = DialogueTuning.Default.Parse("singleanglemost=50,RunPattern=SOWL,AcrossYaws=0;30,MinShotTicks=60");
-        Assert.Equal((50f, "SOWL", 60), (t.SingleAngleMost, t.RunPattern, t.MinShotTicks));
-        Assert.Equal([0f, 30f], t.AcrossYaws);
-        Assert.Throws<FormatException>(() => DialogueTuning.Default.Parse("Nope=1"));
-    }
-
-    [Fact]
     public void AShortRunIsReadAheadAndDoesntGoWide()
     {
         var script = Lines((Alaron, "Tell me."), (Npc, "One."), (Npc, "Two."), (Npc, "Three."), (Alaron, "Thanks."));

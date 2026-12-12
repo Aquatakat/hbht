@@ -1,10 +1,8 @@
-using System.Globalization;
-
 namespace HBHT.Core.Cameras;
 
 /// <summary>
 /// Every number the enhanced conversation camera goes by (<see cref="DialogueCamera"/>, <see cref="DialoguePlanner"/>), in one
-/// place so a launch flag can set them by name later. Distances are in units, angles in degrees, times in ticks unless named.
+/// place. Distances are in units, angles in degrees, times in ticks unless named.
 /// </summary>
     public sealed record DialogueTuning
 {
@@ -164,9 +162,6 @@ namespace HBHT.Core.Cameras;
     /// <summary>The chance the side of the line is the other one where both sides fit the shots wanted equally and have about the same room.</summary>
     public float SideFlipChance { get; init; } = 0.2f;
 
-    /// <summary>Whether a long run's cycle (<see cref="RunPattern"/>) starts at a phase drawn from the seed rather than its first letter.</summary>
-    public bool RunPhaseVaries { get; init; } = true;
-
     /// <summary>The unvaried plan: these numbers with variety off.</summary>
     public DialogueTuning Plain => this with { Variety = false };
 
@@ -180,30 +175,4 @@ namespace HBHT.Core.Cameras;
     public float EyeRadius { get; init; } = 0.2f;
 
     public Lens Lens => new(FieldOfView, 4f / 3, Margin) { Floor = Floor };
-
-    /// <summary>
-    /// These numbers with some set by name, as <c>--dialogue-camera enhanced,SingleAngleMost=50,RunPattern=SSOOWL</c>: any above, its
-    /// name's case ignored; <see cref="AcrossYaws"/> takes values joined with <c>;</c>.
-    /// </summary>
-    public DialogueTuning Parse(string settings)
-    {
-        var tuning = this with { };
-        foreach (var part in settings.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            var eq = part.IndexOf('=');
-            if (eq < 0)
-                throw new FormatException($"'{part}' isn't Name=value.");
-            var (name, value) = (part[..eq].Trim(), part[(eq + 1)..].Trim());
-            var property = typeof(DialogueTuning).GetProperties().FirstOrDefault(p => p.CanWrite && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))
-                ?? throw new FormatException($"The conversation camera has no setting '{name}'.");
-            object parsed = property.PropertyType == typeof(int) ? int.Parse(value, CultureInfo.InvariantCulture)
-                : property.PropertyType == typeof(float) ? float.Parse(value, CultureInfo.InvariantCulture)
-                : property.PropertyType == typeof(float[]) ? value.Split(';').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray()
-                : property.PropertyType == typeof(string) ? value
-                : property.PropertyType == typeof(bool) ? value is "1" || bool.Parse(value is "0" ? "false" : value)
-                : throw new FormatException($"'{name}' can't be set.");
-            property.SetValue(tuning, parsed);
-        }
-        return tuning;
-    }
 }

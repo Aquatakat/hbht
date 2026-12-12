@@ -177,15 +177,13 @@ public static partial class CameraChain
     }
 
     /// <summary>
-    /// A cut's price by what it lands on (rule 7, slice 14): <see cref="CameraTuning.ChainCut"/>, times
+    /// A cut's price by what it lands on (rule 7): <see cref="CameraTuning.ChainCut"/>, times
     /// <see cref="CameraTuning.ChainCutWider"/> where <paramref name="landed"/> <see cref="Widens"/> <paramref name="shown"/> and doesn't
     /// read as the turn's opening; <see cref="CameraTuning.ChainCutOpening"/> more where it reads as the opening (<see cref="ReadsAsOpening"/>),
-    /// wider or not. At 1 and 0 every cut costs <see cref="CameraTuning.ChainCut"/>, as before.
+    /// wider or not. At 1 and 0 every cut costs <see cref="CameraTuning.ChainCut"/>.
     /// </summary>
     public static float CutCost(Shot shown, Shot landed, IReadOnlyList<HeldBody> held, CameraTuning t)
     {
-        if (t.ChainCutWider == 1 && t.ChainCutOpening == 0)
-            return t.ChainCut;
         if (ReadsAsOpening(landed, held, t))
             return t.ChainCut + t.ChainCutOpening;
         return Widens(shown, landed, t) ? t.ChainCut * t.ChainCutWider : t.ChainCut;

@@ -4,9 +4,9 @@ using HBHT.Core.Cameras;
 namespace HBHT.Core.Combat;
 
 /// <summary>
-/// Every number the enhanced battle camera works by (<see cref="BattleCamera"/>, the chain and its driver), each settable by name from the command line
-/// (<c>--battle-camera enhanced,Name=value,…</c>, <see cref="Parse"/>). Angles are in degrees, distances in units, accelerations a second
-/// squared, times in ticks.
+/// Every number the enhanced battle camera works by (<see cref="BattleCamera"/>, the chain and its driver). The runtime plays the
+/// defaults; the headless replay and plan tools set any by name (<see cref="Parse"/>). Angles are in degrees, distances in units,
+/// accelerations a second squared, times in ticks.
 /// </summary>
 public sealed record CameraTuning
 {
@@ -88,31 +88,15 @@ public sealed record CameraTuning
     public float BodyOcclusion { get; init; } = 1.2f;
 
     /// <summary>
-    /// The new camera's sight test (<see cref="CameraArena.Showing"/>, docs/systems/battle-camera.md section 8): a body is seen when at
+    /// The sight test (<see cref="CameraArena.Showing"/>, docs/systems/battle-camera.md section 8): a body is seen when at
     /// least this share of its sight points show (rule 3, "most of the struck body showing"): 4 of 7.
     /// </summary>
     public float SightShowsLeast { get; init; } = 0.55f;
 
-    /// <summary>In the new camera's sight test, a body across a sight line is an upright capsule this times its radius across.</summary>
+    /// <summary>In the sight test, a body across a sight line is an upright capsule this times its radius across.</summary>
     public float SightBodyWidth { get; init; } = 1;
 
-    // ---- Events: the original's shots, kept clear
-
-    // ---- An AI's turn: one shot, planned
-
-    // ---- The player's targets
-
-    /// <summary>Half the cone, about the way the character points (or walks), an enemy must be in to be a target.</summary>
-    public float ConeAngle { get; init; } = 20;
-
     // ---- Framing the character and the target: over the shoulder
-
-    /// <summary>
-    /// How long a new framing takes to swing onto, seconds, its turn, pitch and distance easing in and out along the smoothest way there (a
-    /// minimum-jerk curve): over the shoulder, found only once the character or the target has left the one held, and, with no enemy
-    /// ahead, a view cleared of what hides the character.
-    /// </summary>
-    public float SwingTime { get; init; } = 2;
 
     /// <summary>Under Start Early's director, the fastest the shot over the shoulder turns while the character walks, degrees a second.</summary>
     public float WalkTurnMost { get; init; } = 38;
@@ -122,9 +106,6 @@ public sealed record CameraTuning
 
     /// <summary>The nearest and farthest a framed shot goes from its aim.</summary>
     public float MinDistance { get; init; } = 6;
-
-    /// <summary>Taken off for each radian of pitch from the one liked best.</summary>
-    public float PitchCost { get; init; } = 1.2f;
 
     // ---- Aiming
 
@@ -154,18 +135,12 @@ public sealed record CameraTuning
     /// <summary>The step, degrees, of the yaws all the way round that a shot holding several beats is tried at.</summary>
     public float BeatYawStep { get; init; } = 30;
 
-    /// <summary>What an action's combatant counts for beside the result it deals, in a shot holding beats: shown where it fits.</summary>
-    public float SourceWeight { get; init; } = 0.5f;
-
     /// <summary>The radius a turn's combatant is held by when the composer asks whether its turn can open on a beat.</summary>
     public float TurnRadius { get; init; } = 0.6f;
 
-    /// <summary>What a body walking in the drawing, outside the action led with, counts for in a shot: shown where it fits.</summary>
-    public float WalkerWeight { get; init; } = 0.5f;
-
     /// <summary>
     /// A take's orbit (<see cref="CameraTakes"/>, docs/systems/battle-camera.md, section 7): a candidate's slow move orbits its aim at this
-    /// many degrees a second, so the camera is never at rest unless the player has the stick (the user's "slowly rotate around that", Nov 22).
+    /// many degrees a second, so the camera is never at rest unless the player has the stick (the user's "slowly rotate around that").
     /// </summary>
     public float WatchTurn { get; init; } = 5;
 
@@ -275,11 +250,8 @@ public sealed record CameraTuning
 
     /// <summary>
     /// At each strike, every body in frame that's neither its target nor its source costs this (the user's "negative scoring for shots that
-    /// frame irrelevant actors", note 8449 of tape 2026-11-29_110041, turned on Nov 29 as a lever beside <see cref="TakeDistance"/>). At 2,
-    /// over the five fights reversals 15 to 6 (on arrival 2 to 1) and bystanders in frame at strikes much as they were (medians 3, 3, 2, 1, 2 both; most 5, 6, 4, 4, 4 to 6, 5, 4, 4, 6), but cuts
-    /// while watching 6 to 9, the bandits' 2 to 5, each the chain's own cut into a sequence's first take from the pose the last left; at 4
-    /// cuts 12 and at 6 cuts 13. Tape 190122 largest turn between strikes 30° to 21°, its three notes kept; tape 110041's 8364 the dry chain
-    /// 7.5 from Alaron at his strike (16.2 at 0).
+    /// frame irrelevant actors"), a lever beside <see cref="TakeDistance"/>. Higher buys cuts: over the five scripted fights the chain's own
+    /// cuts into a sequence's first take were 6 at 0, 9 at 2, 12 at 4 and 13 at 6.
     /// </summary>
     public float TakeBystander { get; init; } = 2;
 
@@ -305,8 +277,8 @@ public sealed record CameraTuning
 
     /// <summary>
     /// At a strike, the target away from the middle costs up to <see cref="TakeOffMiddle"/>, growing from <see cref="TakeMiddle"/> of the
-    /// lens's margins to their edge. It began at 30, which with travel at 3 a unit had the chain hold a struck party member at the
-    /// back of a wider shot rather than go to them (rule 11; the user's note 5140 on tape 2026-11-28_190122).
+    /// lens's margins to their edge. At 30, with travel at 3 a unit, the chain held a struck party member at the
+    /// back of a wider shot rather than go to them (rule 11).
     /// </summary>
     public float TakeOffMiddle { get; init; } = 60;
 
@@ -322,8 +294,8 @@ public sealed record CameraTuning
     /// <summary>
     /// Drawn one after another (rule 23), a walk of <see cref="MomentWalk"/> or more is priced over the whole of it, not its last
     /// <see cref="TakeWalkWindow"/>: each second its walker is out of frame costs this, up to <see cref="TakeWalkFollowedMost"/>. A
-    /// second of the walker off the screen is worth about 20° of turn, so a whole walk ignored (Wolf 5's 6.4 s on <c>203538</c>, 4.5 s of
-    /// it out) is worth about the 90° the camera would turn to go with it, and never more than a cut's 400 shares out to rule 12.
+    /// second of the walker off the screen is worth about 20° of turn, so a whole walk ignored (6.4 s, 4.5 s of it out) is worth about
+    /// the 90° the camera would turn to go with it, and never more than a cut's 400 shares out to rule 12.
     /// </summary>
     public float TakeWalkFollowed { get; init; } = 20;
 
@@ -344,8 +316,7 @@ public sealed record CameraTuning
     /// 1 a degree, so coming round toward the band pays for its turn where the chain's own prices (short of time, the wind-up missed,
     /// cuts) say there's time; and a plan's first group holding such a result seen from past the band has its candidates made round as
     /// far as <see cref="TakeNearLater"/>. 3 is the highest price at which every such take measured is still reached before its strike
-    /// lands. 0 turns it off. Tapes recorded before Dec 9 carry 1 (and those of Dec 9 the original turns' 3 as <c>TakeFaceApart</c>, read and ignored):
-    /// replay them with <c>TakeFace=3</c>.
+    /// lands. 0 turns it off.
     /// </summary>
     public float TakeFace { get; init; } = 3;
 
@@ -354,8 +325,8 @@ public sealed record CameraTuning
 
     /// <summary>
     /// Distance beyond the nearest that fits the subjects (never under <see cref="StopLeast"/>), a doubling; at a strike, the nearest that
-    /// fits that strike's target and source, paid at each strike. It was 10: at 10 a take over Alaron's strike and Abrecan's, aimed between
-    /// them 11.8 back, still beat going to each in turn on tape 190122 (note 5140); at 20 the chain goes to each.
+    /// fits that strike's target and source, paid at each strike. At 10 a take over two strikes at two places, aimed between
+    /// them, still beat going to each in turn; from 20 the chain goes to each.
     /// </summary>
     public float TakeDistance { get; init; } = 30;
 
@@ -415,7 +386,7 @@ public sealed record CameraTuning
     public float ChainTurn { get; init; } = 1;
 
     /// <summary>
-    /// The transition's travel, a unit the aim moves. It began at 3: a slide of the aim at a steady yaw is what the user liked between
+    /// The transition's travel, a unit the aim moves. Cheap, since a slide of the aim at a steady yaw is what the user liked between
     /// two results at two places (<see cref="TakeOffMiddle"/>), and the time it needs is priced apart.
     /// </summary>
     public float ChainTravel { get; init; } = 1;
@@ -492,12 +463,12 @@ public sealed record CameraTuning
 
     /// <summary>
     /// A cut priced by what it lands on (rule 7, <see cref="CameraChain.CutCost"/>): one that <see cref="CameraChain.Widens"/> the shot
-    /// it leaves costs <see cref="ChainCut"/> times this. 1 prices it as a cut to a like angle, the baseline before slice 14.
+    /// it leaves costs <see cref="ChainCut"/> times this. 1 prices it as a cut to a like angle.
     /// </summary>
     public float ChainCutWider { get; init; } = 0.375f;
 
     /// <summary>A cut landing on what reads as the turn's opening (<see cref="CameraChain.ReadsAsOpening"/>) costs this more than
-    /// <see cref="ChainCut"/>, wider or not, so the chain cuts there only where nothing else will do. 0 is the baseline before slice 14.</summary>
+    /// <see cref="ChainCut"/>, wider or not, so the chain cuts there only where nothing else will do.</summary>
     public float ChainCutOpening { get; init; } = 400;
 
     /// <summary>What reads as the opening (<see cref="CameraChain.ReadsAsOpening"/>): a party member within this share of the margins
@@ -508,7 +479,7 @@ public sealed record CameraTuning
     public float ChainOpeningNear { get; init; } = 1.4f;
 
     /// <summary>What reads as the opening: the pitch within this many degrees of <see cref="PlannerOpenPitch"/>, 2° to 30°, the user's "low-medium
-    /// angle" (the chain's pitches run to <see cref="TakePitchMost"/> 45). At 10 a cut 23° down onto Brenna from behind her (`200758` 14235) passed.</summary>
+    /// angle" (the chain's pitches run to <see cref="TakePitchMost"/> 45). At 10 a cut 23° down onto a party member from behind her passed.</summary>
     public float ChainOpeningPitch { get; init; } = 18;
 
     /// <summary>
@@ -526,13 +497,12 @@ public sealed record CameraTuning
 
     // The follow camera (docs/systems/battle-camera.md, section 11; BattleFollow): trek's camera in a party member's turn
     // before an action is chosen. Its boom keeps the opening shot's length and pitch (FollowLength and FollowPitch only where there's none);
-    // the rest is trek's tuning with these in place of its own. Set once from the old follow shot's range and the walk's yaw limit, for
-    // the user to adjust from play.
+    // the rest is trek's tuning with these in place of its own.
 
-    /// <summary>The boom's length where the turn has no opening shot to keep, units (trek's 5; the old follow shot 6 to 14).</summary>
+    /// <summary>The boom's length where the turn has no opening shot to keep, units (trek's 5).</summary>
     public float FollowLength { get; init; } = 9;
 
-    /// <summary>The boom's pitch where the turn has no opening shot to keep, degrees (trek's 15; the old follow shot at most 18).</summary>
+    /// <summary>The boom's pitch where the turn has no opening shot to keep, degrees (trek's 15).</summary>
     public float FollowPitch { get; init; } = 14;
 
     /// <summary>The fastest the view comes round behind the way the character goes, degrees a second: under <see cref="WalkTurnMost"/> (trek's 90).</summary>
@@ -550,7 +520,7 @@ public sealed record CameraTuning
     /// <summary>How long the way the character goes is eased over for the yaw's goal, seconds (trek's 0.22): a body sliding along another as the stick turns swung trek's goal 50° and back with the facing steady.</summary>
     public float FollowWayEase { get; init; } = 0.5f;
 
-    /// <summary>The speed, units a second, at which the way the yaw's goal follows is all the character's travel (trek's 0, always): slower, it leans to their facing, all facing when they get nowhere, as against a body the stick's way is the player's and the travel is noise (bandits split scripted 181 slowed from 4.6 to 0.7 against a body and swung the goal 80°).</summary>
+    /// <summary>The speed, units a second, at which the way the yaw's goal follows is all the character's travel (trek's 0, always): slower, it leans to their facing, all facing when they get nowhere, as against a body the stick's way is the player's and the travel is noise (a walker slowed from 4.6 to 0.7 against a body swung the goal 80°).</summary>
     public float FollowWayFull { get; init; } = 4;
 
     /// <summary>The most the leans together turn the yaw's goal, degrees (trek's nudges' 12).</summary>
@@ -559,7 +529,7 @@ public sealed record CameraTuning
     /// <summary>The pack's lean's share of its bearing off the character's travel (trek's hunter's 0.3).</summary>
     public float FollowPackShare { get; init; } = 0.3f;
 
-    /// <summary>A walker's share, against the pack's (the user's "a tad stronger", Nov 28).</summary>
+    /// <summary>A walker's share, against the pack's (the user's "a tad stronger").</summary>
     public float FollowWalkerShare { get; init; } = 1.25f;
 
     /// <summary>How far a lean's target is felt, units: whole to half of it, nothing past it (trek's hunter's 15).</summary>
@@ -681,8 +651,7 @@ public sealed record CameraTuning
     /// <summary>
     /// A plan hurried (not done when it's due) judges each group with sight, cheapest first, until it has this many alive, and finds its
     /// path among those judged, never among a whole group judged only cheaply (whose every pair with the next group's would be priced: 80
-    /// to 119 thousand transitions). 24 was ChainKeepBest once; 6 and 12 left attackers hidden on the tapes that 24
-    /// shows.
+    /// to 119 thousand transitions). 6 and 12 left attackers hidden on the tapes that 24 shows.
     /// </summary>
     public int PlannerCappedTake { get; init; } = 24;
 
@@ -721,7 +690,7 @@ public sealed record CameraTuning
     /// <summary>
     /// The opening shot (docs/systems/battle-camera.md, section 11, rule 17; <see cref="CameraOpening"/>): the
     /// eye's distance back from the character's centre, units, and its pitch, degrees. The follow camera's own pose, so taking it up as
-    /// the character first moves re-places nothing. The user's start, Nov 29.
+    /// the character first moves re-places nothing. The user's numbers.
     /// </summary>
     public float PlannerOpenDistance { get; init; } = 8;
 
@@ -816,7 +785,7 @@ public sealed record CameraTuning
     /// A far pair's band and best round (section 12): with attacker and target <see cref="MomentFar"/> or more apart, the band wanted is
     /// this least to <see cref="PlannerAimFarMost"/>, best at <see cref="PlannerAimFarBest"/>, near the line with the attacker nearer the
     /// lens; at <see cref="MomentClose"/> or less, the blow's (<see cref="PlannerAimRoundLeast"/> to <see cref="PlannerAimRoundMost"/>);
-    /// each end in proportion between. Not 0: straight down the line the attacker hides the target (note 4032 of tape 190122).
+    /// each end in proportion between. Not 0: straight down the line the attacker hides the target.
     /// </summary>
     public float PlannerAimFarLeast { get; init; } = 10;
 
@@ -828,14 +797,6 @@ public sealed record CameraTuning
     /// goes: the one aiming stands nearer the lens, so the shot needn't stand as far back to hold both.
     /// </summary>
     public float PlannerAimFarLean { get; init; } = 0.5f;
-
-    /// <summary>
-    /// Whether the new aim takes a throw's targeting (a bow drawn, a thrown weapon, a flask), whose cursor is free on the ground under the
-    /// stick: 0, the turn's hold aims it, as it does the area reticle; 1, the pose of the body the cursor sits on, panned to as the cursor
-    /// reaches it. Built and off: the stick is camera-relative, so a pan while the player steers turns its meaning, and nothing has
-    /// exercised it. The user's to decide (docs/systems/battle-camera.md, section 12).
-    /// </summary>
-    public int PlannerAimThrown { get; init; }
 
     /// <summary>A far pair's round liked best, degrees.</summary>
     public float PlannerAimFarBest { get; init; } = 20;
@@ -890,7 +851,7 @@ public sealed record CameraTuning
 
     /// <summary>
     /// The nearest a stop's shot stands, units: a result and its source at about 28% of the screen's height, where the finder's
-    /// <see cref="MinDistance"/> (6) had them at 36% (the user's note 4123, Nov 22: "could be zoomed out a tad").
+    /// <see cref="MinDistance"/> (6) had them at 36% (the user's "could be zoomed out a tad").
     /// </summary>
     public float StopLeast { get; init; } = 7.5f;
 
@@ -905,7 +866,7 @@ public sealed record CameraTuning
     /// The cap on the turn's and pitch's acceleration while the player watches (the driver, the chain's paths, <see cref="CameraPath"/>,
     /// and the turn's hold with no turn open), degrees a second squared, where the turn's own is
     /// <see cref="TurnAcceleration"/> (200): a turn of 45° peaks at about 52°/s and takes about 1.7 s, where under 200 it
-    /// peaked at 95°/s (the walk plan's swing the user noted at 738 is that kind).
+    /// peaked at 95°/s.
     /// </summary>
     public float StopTurnAcceleration { get; init; } = 60;
 
@@ -945,9 +906,6 @@ public sealed record CameraTuning
                 throw new FormatException($"'{part}' isn't Name=value.");
             var name = part[..eq].Trim();
             var value = part[(eq + 1)..].Trim();
-            // The new camera's old switch, which command lines and tapes from before it was the only camera still give.
-            if (string.Equals(name, "Planner", StringComparison.OrdinalIgnoreCase))
-                continue;
             var property = typeof(CameraTuning).GetProperties().FirstOrDefault(p => p.CanWrite && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))
                 ?? throw new FormatException($"The camera has no setting '{name}'.");
             object parsed = property.PropertyType == typeof(int) ? int.Parse(value, CultureInfo.InvariantCulture)

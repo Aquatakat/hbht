@@ -92,15 +92,6 @@ public sealed class CappedMotion
         }
     }
 
-    /// <summary>Where it is after <paramref name="ticks"/> more ticks toward <paramref name="goal"/>, held still, its caps and speeds as they are; it isn't moved.</summary>
-    public Shot Predict(Shot goal, int ticks)
-    {
-        var copy = (CappedMotion)MemberwiseClone();
-        for (var i = 0; i < ticks; i++)
-            copy.Step(goal);
-        return copy.Current;
-    }
-
     /// <summary>A copy, its speeds and caps as they are, to be stepped ahead without moving this one (the chain's driver's prediction).</summary>
     public CappedMotion Copy() => (CappedMotion)MemberwiseClone();
 

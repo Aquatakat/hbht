@@ -102,18 +102,9 @@ public sealed class BattleDirector
             case CombatState.TargetSpell:
                 return _scene.CameraOwner;
             case CombatState.TargetThrown:
-                // Its cursor is free on the ground and the stick steers it, camera-relative. A camera that pans as the cursor crosses
-                // bodies turns the stick's meaning under the player's hand, and no fight or tape has exercised it: off till the user
-                // is asked (CameraTuning.PlannerAimThrown), the turn's hold aiming at the cursor meanwhile, as at the area's reticle.
-                if (Tuning.PlannerAimThrown == 0)
-                    return null;
-                foreach (var slot in _battle.TargetsA.SelectedSlots.Reverse())
-                {
-                    if (_battle.Slots[slot] is { } on)
-                        return on;
-                }
-                return Aim.Active && Aim.Of == aimer && Aim.For == CombatState.TargetThrown && Aim.Cursor is { } last ? last
-                    : _battle.TargetsA.Cursor is var c && c >= 0 && c < _battle.Slots.Count ? _battle.Slots[c] : null;
+                // Its cursor is free on the ground and the stick steers it, camera-relative: a camera that panned as the cursor crossed
+                // bodies would turn the stick's meaning under the player's hand. The turn's hold aims at the cursor, as at the area's reticle.
+                return null;
             default:
                 return null;
         }

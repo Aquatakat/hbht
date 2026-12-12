@@ -137,7 +137,7 @@ public sealed class BattleDrawing
     /// </summary>
     public bool HandCamera { get; set; } = true;
 
-    /// <summary>The new camera shown, for F3: the director's, where the battle is drawn from its recording.</summary>
+    /// <summary>The enhanced camera shown, for F3: the director's, where the battle is drawn from its recording.</summary>
     public BattleCamera? Enhanced => FromRecording ? Director.Camera : null;
 
     /// <summary>

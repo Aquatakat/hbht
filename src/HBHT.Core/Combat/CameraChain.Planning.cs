@@ -122,8 +122,7 @@ public static partial class CameraChain
         {
             var arena = _field.Arena;
             var had = arena.Memo;
-            if (!SavingsOff)
-                arena.Memo = _memo;
+            arena.Memo = _memo;
             try
             {
                 run();
@@ -254,7 +253,7 @@ public static partial class CameraChain
         private bool JudgeWithSight(Candidate c, Group g)
         {
             var tests = _field.Arena.SightTests;
-            var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true, c.OwnToFill, refuseFirst: !SavingsOff);
+            var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true, c.OwnToFill, refuseFirst: true);
             var changed = true;
             if (!j.Allowed)
                 c.Dead = true;
@@ -263,8 +262,6 @@ public static partial class CameraChain
                 changed = j.Cost > c.Cost + 1e-3f;
                 (c.Judgement, c.Cost) = (j, j.Cost);
             }
-            if (CheckExact)
-                Check(c, g, j);
             _judged++;
             if (c.Dead)
                 (_died, _testsDead) = (_died + 1, _testsDead + _field.Arena.SightTests - tests);
@@ -453,37 +450,6 @@ public static partial class CameraChain
         private readonly Dictionary<SightKey, CameraSight> _memo = [];
         private long _pairs;
 
-        /// <summary>For measuring (env <c>HBHT_SAVINGS_OFF</c>): the planner's exact savings (the memo of sight tests, struck targets tested first) switched off, so a
-        /// test's pins can be found again as they were.</summary>
-        private static readonly bool SavingsOff = Environment.GetEnvironmentVariable("HBHT_SAVINGS_OFF") is not null;
-
-        /// <summary>For measuring (env <c>HBHT_CHECK_EXACT</c>): each judgement with sight made again as before the savings, without the
-        /// memo or the targets first, and set beside it; <see cref="Inexact"/> counts those that differ in what's allowed, a term or rule
-        /// 12's cost at an instant.</summary>
-        private static readonly bool CheckExact = Environment.GetEnvironmentVariable("HBHT_CHECK_EXACT") is not null;
-
-        public static int Inexact, Checked;
-
-        private void Check(Candidate c, Group g, CameraJudgement j)
-        {
-            var arena = _field.Arena;
-            var (memo, tests) = (arena.Memo, arena.SightTests);
-            arena.Memo = null;
-            var own = new Dictionary<CameraInstant, float>(ReferenceEqualityComparer.Instance);
-            var was = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true, own);
-            (arena.Memo, arena.SightTests) = (memo, tests);
-            Interlocked.Increment(ref Checked);
-            var same = was.Allowed == j.Allowed;
-            if (same && was.Allowed)
-            {
-                same = was.Terms.Count == j.Terms.Count && was.Terms.Zip(j.Terms).All(x => x.First.Name == x.Second.Name
-                    && BitConverter.SingleToInt32Bits(x.First.Cost) == BitConverter.SingleToInt32Bits(x.Second.Cost))
-                    && own.Count == c.Own.Count && own.All(kv => c.Own.TryGetValue(kv.Key, out var v) && BitConverter.SingleToInt32Bits(v) == BitConverter.SingleToInt32Bits(kv.Value));
-            }
-            if (!same)
-                Interlocked.Increment(ref Inexact);
-        }
-
         private void TracePlan(CameraChainPlan plan)
         {
             static string P(Shot s) => string.Create(System.Globalization.CultureInfo.InvariantCulture,
@@ -492,7 +458,7 @@ public static partial class CameraChain
             var key = string.Create(ic, $"now {_now} n {_moments.Count} m {string.Join(";", _moments.Select(m => $"{m.Start}-{m.End}:{string.Join(".", m.Strikes.Select(s => s.Tick))}"))} present {(_present is { } p ? P(p) : "-")} from {_from?.Tick}/{_from?.Move}");
             var kept = _groups.Sum(g => g.Candidates.Count);
             var judgedLooked = _groups.SelectMany(g => g.Candidates).Count(c => c.Judged && !c.Dead && _looked.Contains(c));
-            var work = string.Create(ic, $"work {Work} capped {Capped} widened {Widened} made {_groups.Sum(g => g.Made)} all {_groups.Sum(g => g.All.Count)} kept {kept} judged {_judged} died {_died} testsDead {_testsDead} testsLive {_testsLive} looked {judgedLooked} priced {_evaluated} pairs {_pairs} memo {_memo.Count} checked {Checked} inexact {Inexact} sight {_field.Arena.SightTests - _tests} lens {_field.Arena.LensTested - _lensTested}");
+            var work = string.Create(ic, $"work {Work} capped {Capped} widened {Widened} made {_groups.Sum(g => g.Made)} all {_groups.Sum(g => g.All.Count)} kept {kept} judged {_judged} died {_died} testsDead {_testsDead} testsLive {_testsLive} looked {judgedLooked} priced {_evaluated} pairs {_pairs} memo {_memo.Count} sight {_field.Arena.SightTests - _tests} lens {_field.Arena.LensTested - _lensTested}");
             var chain = string.Join(" | ", plan.Takes.Select((x, i) => string.Create(ic,
                 $"{x.First}-{x.Last} {x.Take.Move} {P(x.Take.From)} {x.Take.Start}-{x.Take.End} [{string.Join(" ", x.Judgement.Terms.Select(t => $"{t.Name}={t.Cost:F4}"))}] tr [{string.Join(" ", plan.Transitions[i].Terms.Select(t => $"{t.Name}={t.Cost:F4}"))}] at {plan.Transitions[i].Leave}+{plan.Transitions[i].Need}/{plan.Transitions[i].Early}->{plan.Transitions[i].Arrive} land {plan.Transitions[i].Land}")));
             lock (PlansFile!)

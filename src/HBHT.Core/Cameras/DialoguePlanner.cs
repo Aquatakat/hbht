@@ -103,7 +103,7 @@ public sealed partial class DialoguePlanner(ScriptRecord script, DialogueTuning?
         _begun = true;
         _openings = MakeOpenings();
         _flips = Varied && _start.Chance(_tuning.SideFlipChance);
-        _phase = Varied && _tuning.RunPhaseVaries && _tuning.RunPattern.Length > 0 ? (int)(_start.Next() * _tuning.RunPattern.Length) : 0;
+        _phase = Varied && _tuning.RunPattern.Length > 0 ? (int)(_start.Next() * _tuning.RunPattern.Length) : 0;
     }
 
     /// <summary>

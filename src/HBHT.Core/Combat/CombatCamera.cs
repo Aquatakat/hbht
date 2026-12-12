@@ -68,10 +68,10 @@ public sealed class CombatCamera
     /// </summary>
     public FollowCamera Camera { get; }
 
-    /// <summary>The Camera setting: the original's camera, or the new one (<see cref="BattleDirector"/>) over a battle drawn from its recording.</summary>
+    /// <summary>The Camera setting: the original's camera, or the enhanced one (<see cref="BattleDirector"/>) over a battle drawn from its recording.</summary>
     public CameraStyle Style { get; set; }
 
-    /// <summary>The new camera's numbers.</summary>
+    /// <summary>The enhanced camera's numbers.</summary>
     public CameraTuning Tuning { get; set; } = CameraTuning.Default;
 
     /// <summary>
