@@ -275,7 +275,7 @@ public sealed record SceneFacts
             spellTargets = battle.SpellTargetCount(current);
         AimMarker? area = null;
         if (state == CombatState.PlaceArea && current?.CurrentSpell(battle) is { } source)
-            area = battle.Aim ?? new AimMarker(battle.AreaAim, Casting.Level(current.Sheet, source), Spell: true);
+            area = battle.Aim ?? new AimMarker(battle.AreaAim, Casting.Radius(source.Spell, Casting.Level(current.Sheet, source)), Spell: true);
         var original = battle.CombatCamera.Camera;
         return new SceneFacts
         {

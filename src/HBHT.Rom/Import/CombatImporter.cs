@@ -101,14 +101,16 @@ internal static class CombatImporter
     /// What the code keeps of each entity by its place in the entity list (<see cref="EngineTables.EntityList"/>), read from the ROM;
     /// the places are carried as facts, checked in 1.0's code: Sholeh is 0xA4 (<c>Combat.FindSholeh</c>); the Shadow 0xAC, with whom
     /// the party can flee (<c>Combat.ForbidFleeForBosses</c>) and whom no one can attack or cast at (<c>Combatant.CanAttack</c>,
-    /// <c>Combatant.CanCast</c> through <c>Combat.ShadowSlot</c>); Pochanargat 0xAB, who never moves in battle
+    /// <c>Combatant.CanCast</c> through <c>Combat.ShadowSlot</c>), and who bars healing (<c>Entity.HealPercent</c>, <c>0x800715DC</c>)
+    /// and Teleportation (<c>Combatant.ResistRoll</c>, <c>0x80064298</c>); Pochanargat 0xAB, who never moves in battle
     /// (<c>Combatant.UpdateRadius</c>); the bystanders 0–0x56, 0x82–0x90 and 0x92–0x96 (<c>Combat.IsExcludedEnemy</c>); the bosses who
     /// forbid fleeing the twelve of <c>Combat.NoFleeEntities</c> (<c>0x800D2688</c>); the thirteen the AI gives the bosses' styles
     /// (<c>EnemyAI.HasBossStyle</c>, <c>0x8005BA40</c>, by its jump table at <c>0x800D24B0</c>), as their AI's restyling
     /// (<see cref="AiFacts.BossRestyle"/>); the boss flags (<see cref="BossFlags"/>);
     /// and the bodies that hold their weapons in their models and their bows the other way round.
     /// </summary>
-    internal static EntityFacts Entities(EngineTables tables)
+    /// <param name="healingBarred">The Common strings' <see cref="HealingBarredLine"/>.</param>
+    internal static EntityFacts Entities(EngineTables tables, string healingBarred)
     {
         RecordId At(int place) => EntityAt(tables, place);
         static bool Bystander(int place) => place <= 0x56 || place is >= 0x82 and <= 0x90 or >= 0x92 and <= 0x96;
@@ -121,7 +123,7 @@ internal static class CombatImporter
             Set(place, c => c with { Bystander = true });
         foreach (var place in NoFleePlaces)
             Set(place, c => c with { Flee = FleeSay.Forbids });
-        Set(ShadowPlace, c => c with { Flee = FleeSay.Allows, Untargetable = true });
+        Set(ShadowPlace, c => c with { Flee = FleeSay.Allows, Untargetable = true, Bars = new EffectBar(["heal", "teleport"], healingBarred) });
         Set(0xAB, c => c with { Rooted = true });
         foreach (var (place, flag) in BossFlags)
             Set(place, c => c with { BossFlag = DbRecordIds.Flag(flag) });
@@ -129,6 +131,9 @@ internal static class CombatImporter
             Set(place, c => c with { Restyle = AiFacts.BossRestyle });
         return new EntityFacts(combat, UndrawnWeaponPlaces.Select(At).ToHashSet(), OtherHandPlaces.Select(At).ToHashSet());
     }
+
+    /// <summary>The Common strings' "The Shadow's presence prevents all healing." (<c>DAT_800DA0D8</c> + 0x6D4).</summary>
+    internal const int HealingBarredLine = 437;
 
     /// <summary><c>Combat.NoFleeEntities</c> (<c>0x800D2688</c>), in its order.</summary>
     internal static readonly IReadOnlyList<int> NoFleePlaces = [0xA8, 0xAA, 0xAB, 0xAD, 0xAE, 0xB4, 0xB3, 0xB2, 0xB1, 0xB0, 0xAF, 0xB5];
@@ -171,7 +176,7 @@ internal static class CombatImporter
     /// The Shadow's rules (<c>gamecombat.cpp</c>'s Shadow functions, carried as facts read in 1.0's code; docs/hardcoded-content.md's
     /// "The Shadow"): entity list place 0xAC, the Horn of Kynon (<c>Combat.PartyHasHorn</c>, <c>0x80023AA4</c>), Alaron (place 0x99,
     /// <c>Combat.AlaronSlot</c>), the radius (the float at <c>0x800CE3CC</c>), the rounds without the Horn (<c>Combat.ShadowAura</c>,
-    /// <c>0x80023AD0</c>), the merge's reach, the Dexterity it's made with when the party has the Horn, and the merge's boost
+    /// <c>0x80023AD0</c>, which passes over those of chaos), the merge's reach, the Dexterity it's made with when the party has the Horn, and the merge's boost
     /// (<c>Combat.ShadowMergeBoost</c>). The cinematic a merge plays is a trigger's (<see cref="TriggerImporter"/>).
     /// </summary>
     private static ShadowRule Shadow(Func<int, RecordId> at) => new(
@@ -179,7 +184,8 @@ internal static class CombatImporter
         Dexterity: 30,
         new ShadowBoost(
             [Gain(4, 6), Gain(0, 3), Gain(1, 3), Gain(3, 3), Gain(5, 10)],
-            Protection: 5, Least: 2, SpellCap: 10, Flag: DbRecordIds.Flag(566)));
+            Protection: 5, Least: 2, SpellCap: 10, Flag: DbRecordIds.Flag(566)),
+        Harms: new TargetFilter(NotCategories: [EntityCategory.Chaos]));
 
     private static StatGain Gain(int stat, int amount) => new(RecordId.Decimal(RecordTypes.Stat, stat), amount);
 

@@ -45,7 +45,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// How many targets <paramref name="c"/>'s selected spell takes (<c>Combatant.SpellTargetCount</c>, <c>0x80060818</c>): every
-    /// combatant in play for an All spell, half the cast's level rounded up for a ByLevel one, else one; none without a spell.
+    /// combatant in play for an All spell, by the cast's level for a ByLevel one (<see cref="Casting.TargetCount"/>), else one; none without a spell.
     /// </summary>
     public int SpellTargetCount(Combatant c) => SpellTargetCount(c, c.CurrentSpell(this));
 
@@ -54,12 +54,7 @@ public sealed partial class Battle
     {
         if (source is null)
             return 0;
-        return source.Spell.Targeting.Count switch
-        {
-            Plugins.Records.SpellTargetCount.All => InPlay,
-            Plugins.Records.SpellTargetCount.ByLevel => (byte)((Casting.Level(c.Sheet, source) + 1) >> 1),
-            _ => 1,
-        };
+        return Casting.TargetCount(source.Spell, Casting.Level(c.Sheet, source), InPlay, Magic.Record.LevelsPerTarget);
     }
 
     /// <summary>
@@ -73,9 +68,9 @@ public sealed partial class Battle
     /// Whether <paramref name="c"/>, standing at <paramref name="from"/>, may cast <paramref name="source"/> at <paramref name="t"/>, a
     /// placed area about <paramref name="centre"/> (<c>Combatant.CanCast</c>, <c>0x80060C38</c>): never by or at one of
     /// <see cref="CombatRecord.Untargetable"/>; the spell may take it (<see cref="Casting.CanTarget"/>, with its requirement met); the
-    /// AI's own tests for an AI's; Teleportation and a spell for the caster alone only the caster; then within its reach (the level
-    /// times its range, from <paramref name="from"/>, or for a placed area the level from <paramref name="centre"/>), but Sense Aura at
-    /// any distance; and a clear walk over the grid, the same cell, or a line of sight from 2 above the floor under the cell it's cast
+    /// AI's own tests for an AI's; a spell for the caster alone, Teleportation among them, only the caster; then within its reach
+    /// (<see cref="Casting.Reach"/>, from <paramref name="from"/>, or for a placed area from <paramref name="centre"/>), unless it's at any
+    /// distance (<see cref="SpellTargeting.AnyDistance"/>, Sense Aura); and a clear walk over the grid, the same cell, or a line of sight from 2 above the floor under the cell it's cast
     /// from to the target's head, which only the target's body doesn't block. It changes nothing. It's the target sets' test, the
     /// player's and the AI's, and what the AI tries each cell, spell and centre with.
     /// </summary>
@@ -88,23 +83,20 @@ public sealed partial class Battle
             return false;
         if (c.Controlled && !AiCanCast(c, source, t))
             return false;
-        var effects = spell.Effects ?? [];
-        if (effects.Any(e => e is TeleportEffect) || spell.Targeting.Count == Plugins.Records.SpellTargetCount.Self)
+        if (spell.Targeting.Count == Plugins.Records.SpellTargetCount.Self)
             return t == c;
-        var level = Casting.Level(c.Sheet, source);
-        var reach = (float)(level * spell.Range);
+        var reach = Casting.Reach(spell, Casting.Level(c.Sheet, source));
         var (cellX, cellZ) = (ArenaGrid.CellOf(from.X), ArenaGrid.CellOf(from.Y));
         if (spell.Targeting.Placed)
         {
             // 0x800D2878: rounded half away from zero, as a byte.
             (cellX, cellZ) = (Rounding.HalfAwayToByte(centre.X), Rounding.HalfAwayToByte(centre.Y));
-            reach = level;
         }
         else
         {
             centre = from;
         }
-        if (!effects.Any(e => e is SenseAuraEffect) && !InSpellRange(t, reach, centre))
+        if (!spell.Targeting.AnyDistance && !InSpellRange(t, reach, centre))
             return false;
         // The caster at itself is where it's taken to stand, as the original's, which moves its place.
         var at = t == c ? from : t.Cell;
@@ -145,7 +137,7 @@ public sealed partial class Battle
     {
         if (source.IsItem && source.Item!.Charges is not > 0)
             return false;
-        if (Casting.Cost(source.Spell, Casting.Level(c.Sheet, source)) > c.Sheet.Stats.Modified(Stat.Stamina))
+        if (Casting.Cost(source.Spell, Casting.Level(c.Sheet, source), Magic.Record.Cost) > c.Sheet.Stats.Modified(Stat.Stamina))
             return false;
         return Casting.TimeAllows(source.Spell, PartOfDay);
     }
@@ -431,8 +423,8 @@ public sealed partial class Battle
 
     /// <summary>
     /// What marks an aim on the ground (<c>Combat.DrawTargetCounts</c>, <c>0x80021448</c>, every frame): a translucent cylinder at the
-    /// aim, red with the spell's reach about the caster in state 10 and red with the level about the placed point in 11 (1 for
-    /// Teleportation), both at <see cref="AreaAim"/>, and green of a unit at a flask's aim in 18, <see cref="ThrownAim"/>; none otherwise. The runtime draws scene <c>0x0797</c> there.
+    /// aim, red with the spell's reach about the caster in state 10 and red with its radius about the placed point in 11 (the level, or
+    /// 1 for Teleportation), both at <see cref="AreaAim"/>, and green of a unit at a flask's aim in 18, <see cref="ThrownAim"/>; none otherwise. The runtime draws scene <c>0x0797</c> there.
     /// </summary>
     public AimMarker? Aim
     {
@@ -448,7 +440,7 @@ public sealed partial class Battle
                     var level = Casting.Level(c.Sheet, source);
                     if (State == CombatState.TargetSpell)
                         return new AimMarker(AreaAim, source.Spell.Range * level, Spell: true);
-                    return new AimMarker(AreaAim, source.Spell.Effects?.Any(e => e is TeleportEffect) == true ? 1 : level, Spell: true);
+                    return new AimMarker(AreaAim, Casting.Radius(source.Spell, level), Spell: true);
                 default:
                     return null;
             }

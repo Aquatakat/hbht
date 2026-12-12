@@ -163,6 +163,7 @@ public sealed record EntityWeapons(RecordId? Joins = null, RecordId? Spare = nul
 /// <c>0x8005BA40</c>) take <see cref="AiStyle.MeleeBoss"/> for <see cref="AiStyle.MeleeCaster"/> and <see cref="AiStyle.ArcherBoss"/>
 /// for <see cref="AiStyle.ArcherCaster"/> and <see cref="AiStyle.SkirmisherCaster"/>.
 /// </param>
+/// <param name="Bars">The effects that don't work while it's in the battle: the Shadow's, healing and Teleportation.</param>
 public sealed record EntityCombat(
     bool FightsForParty = false,
     bool Bystander = false,
@@ -172,7 +173,8 @@ public sealed record EntityCombat(
     RecordId? BossFlag = null,
     RecordId? Ai = null,
     AiStyle? Style = null,
-    IReadOnlyList<StyleSwap>? Restyle = null);
+    IReadOnlyList<StyleSwap>? Restyle = null,
+    EffectBar? Bars = null);
 
 /// <summary>What an entity on the field says of the party's fleeing.</summary>
 public enum FleeSay
@@ -498,14 +500,22 @@ public sealed record SpellRecord(
 /// </param>
 /// <param name="Blast">
 /// The AI centres its placed area on its opponents and scores it by whom it would catch, and a party member who knows it makes the
-/// enemies spread out by twice the casting level (<c>EnemyAI.AreaCentre</c>, <c>0x80058008</c>, <c>EnemyAI.AimAreaSpell</c>,
+/// enemies spread out by twice its radius (<c>EnemyAI.AreaCentre</c>, <c>0x80058008</c>, <c>EnemyAI.AimAreaSpell</c>,
 /// <c>0x8005974C</c>, and <c>Combat.CreatePartyCombatants</c>, <c>0x8005C7C8</c>, all by spell kind 8): Fireball alone.
 /// </param>
+/// <param name="Radius">
+/// A placed area's, in cells, at the cast's level: whom it takes about the point, and the marker drawn there. 1.0's is the level
+/// (<c>Combatant.CanCast</c>, <c>0x80060C38</c>), and the marker of Teleportation, which takes its caster wherever it's placed, 1
+/// (<c>Combat.DrawTargetCounts</c>, <c>0x80021448</c>). How far off it may be placed is the spell's range.
+/// </param>
+/// <param name="AnyDistance">Its target may be any distance off, whatever its range, but still in sight (<c>CanCast</c>): Sense Aura.</param>
 public sealed record SpellTargeting(
     SpellTargetType Type,
     SpellTargetCount Count,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Placed = false,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Blast = false);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Blast = false,
+    Magnitude? Radius = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool AnyDistance = false);
 
 /// <summary>How many targets a spell takes.</summary>
 public enum SpellTargetCount

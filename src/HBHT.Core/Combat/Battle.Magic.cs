@@ -131,20 +131,22 @@ public sealed partial class Battle : IMagicHost
         body.Stop();
     }
 
-    /// <summary>Whether the Shadow is in the battle (<see cref="Shadow"/>), which bars Teleportation.</summary>
-    public bool TeleportBarred => Shadow is not null;
-
     /// <summary>
-    /// Whether healing is barred: the Shadow is in the battle, so potions drunk heal nothing (<c>Entity.HealPercent</c>,
-    /// <c>0x800715DC</c>) and a skill's action that heals is refused (<c>Party.LayOnHands</c>, <c>Party.HealWithHerbs</c>, docs/systems/characters.md#skill-actions). The pause menu's Party
-    /// tab, game mode 3, isn't barred.
+    /// What bars any of these effects (<see cref="EntityCombat.Bars"/>), of the combatants whose bodies haven't gone, or null: the Shadow
+    /// bars Teleportation, and healing, so potions drunk heal nothing (<c>Entity.HealPercent</c>, <c>0x800715DC</c>) and a skill's action
+    /// that heals is refused (<c>Party.LayOnHands</c>, <c>Party.HealWithHerbs</c>, docs/systems/characters.md#skill-actions). The pause
+    /// menu's Party tab, game mode 3, isn't barred.
     /// </summary>
-    public bool HealingBarred => Shadow is not null;
+    public EffectBar? Barring(IReadOnlyList<Effect>? effects) => effects is not { Count: > 0 } ? null
+        : Combatants.Where(c => !c.Freed).Select(c => c.Sheet.Record.Combat?.Bars)
+            .FirstOrDefault(bar => bar is not null && effects.Any(e => Effect.TypeOf(e) is { } type && bar.Effects.Contains(type)));
 
-    void IMagicHost.SenseAura(Combatant target, int level)
+    bool IMagicHost.Bars(Effect effect) => Barring([effect]) is not null;
+
+    void IMagicHost.SenseAura(Combatant target, int level, SenseAuraEffect shows)
     {
         AuraShown = (target, level);
-        ShowAura(target, level);
+        ShowAura(target, level, shows);
     }
 
     void IMagicHost.RevealPhase(bool sun) => PhasesShown = sun ? PhasesShown with { Sun = true } : PhasesShown with { Moon = true };
@@ -252,7 +254,7 @@ public sealed partial class Battle : IMagicHost
             caster.Flags |= CombatantFlags.Acted;
         }
         // Combatant.ResistRoll (0x80064298): Teleportation fails while the Shadow is here.
-        if (spell.Effects?.Any(e => e is TeleportEffect) == true && TeleportBarred)
+        if (Barring(spell.Effects) is not null)
         {
             SayBoth(FailsToCastLine, sheet.Name);
             return new(target, CastResult.Resisted, CastRefusal.Barred);
@@ -294,7 +296,7 @@ public sealed partial class Battle : IMagicHost
             SayBoth(MissingComponentLine);
             return CastRefusal.NoReagent;
         }
-        if (!sheet.Equipment.PayStamina(Casting.Cost(spell, level)))
+        if (!sheet.Equipment.PayStamina(Casting.Cost(spell, level, Magic.Record.Cost)))
         {
             SayBoth(NotEnoughStaminaLine);
             return CastRefusal.NoStamina;

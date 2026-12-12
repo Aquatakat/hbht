@@ -21,9 +21,6 @@ public sealed partial class Battle
     /// <summary>How far a flask's free cursor may go from the thrower (<c>Combatant.WeaponReach</c>): the grid alone.</summary>
     public const float FlaskReach = 400;
 
-    /// <summary>How long a flask's corrosion lasts (<c>0x9E340</c>): the battle.</summary>
-    public const uint CorrosionTicks = 648000;
-
     /// <summary>The throw's request, the thrower's body (15).</summary>
     public const int ThrowRequest = 15;
 
@@ -128,7 +125,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// A flask lands (<c>Combatant.FlaskExplosion</c>, <c>0x800652F8</c>): its effects land on the target through
-    /// <see cref="EffectLanding"/> at <see cref="Potions.Margin"/>, its blast and corrosion bursting about the cell it landed at with the
+    /// <see cref="EffectLanding"/> at <see cref="MagicRecord.PotionMargin"/>, its blast and corrosion bursting about the cell it landed at with the
     /// damage its throw rolled (<see cref="IMagicHost.Burst"/>), and any damage of its own adding to the target's share.
     /// The original's blast takes the target's share (from its hit points, or Sleep Gas's from its Stamina, which hit points count),
     /// keeps it as the blow's and says it; the blow takes it again as it lands (<c>Combat.EndCast</c>) and shows it, so a rat of 31 hit
@@ -139,7 +136,7 @@ public sealed partial class Battle
     {
         if (a.Potion is not { } potion || Game.Rules.Magic.Potion(potion.Id) is not { } record)
             return 0;
-        var landing = new Landing(record.Id, CharacterRules.Unschooled, 0, Potions.Margin, new EffectTarget(a.Sheet, a, this),
+        var landing = new Landing(record.Id, CharacterRules.Unschooled, 0, Magic.Record.PotionMargin, new EffectTarget(a.Sheet, a, this),
             new EffectTarget(t.Sheet, t, this), Game.Random.Combat) { RecordMargin = 0, Centre = BlastCell, Blast = damage };
         (_blastTarget, _blastTaken) = (t, null);
         var result = EffectLanding.Land(record.Effects ?? [], record.Duration, landing);
@@ -155,39 +152,37 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// A blast bursts (<c>Combatant.FlaskExplosion</c>, <c>0x800652F8</c>): about the centre, each living combatant in play at a squared
-    /// distance d (kept in a byte, as the original's, and at least 1) within the damage takes the damage / d, from hit points, or
-    /// Stamina with Sleep Gas, others left with at least 1; the target's own loss is queued and its death checked; each it hit
+    /// A blast bursts (<c>Combatant.FlaskExplosion</c>, <c>0x800652F8</c>): about the centre, each living combatant in play takes its share of the
+    /// damage (<see cref="EffectRules.Share"/>, 1.0's over the squared distance) if that's 1 or more, from hit points, or Stamina with Sleep
+    /// Gas, any but the target left with at least 1 (only the target's death has an action to fall in); the target's own loss is queued and its death checked; each it hit
     /// recoils, and the others' numbers show at once. A flask's target's line and death check wait for its blow
-    /// (<see cref="FlaskExplosion"/>), which recoils it. Acid's corrosion draws a radius first, and those within it lose protection for
-    /// the battle (radius / d) instead of taking damage.
+    /// (<see cref="FlaskExplosion"/>), which recoils it. Acid's corrosion draws its strength first, and those with a share of it lose that
+    /// much protection while it lasts instead of taking damage.
     /// </summary>
-    void IMagicHost.Burst(Combatant t, RecordId source, int damage, bool stamina, Dice? corrode, (int X, int Z)? centre)
+    void IMagicHost.Burst(Combatant t, RecordId source, int damage, BlastEffect? blast, CorrodeEffect? corrode, uint timer, (int X, int Z)? centre)
     {
         var potion = Game.Rules.Magic.Potion(source);
-        var radius = corrode is null ? 0 : (byte)(Game.Random.Combat.RollD(corrode.Count, corrode.Sides) + corrode.Flat);
+        var strength = corrode is null ? 0 : (byte)(Game.Random.Combat.RollD(corrode.Radius.Count, corrode.Radius.Sides) + corrode.Radius.Flat);
         var (cx, cz) = centre ?? (ArenaGrid.CellOf(t.Cell.X), ArenaGrid.CellOf(t.Cell.Y));
         for (var slot = 0; slot < InPlay; slot++)
         {
             if (_slots[slot] is not { } e || e.Sheet.IsDead)
                 continue;
             var (ex, ez) = (ArenaGrid.CellOf(e.Cell.X), ArenaGrid.CellOf(e.Cell.Y));
-            var squared = (byte)(short)((ex - cx) * (ex - cx) + (ez - cz) * (ez - cz));
-            var d = squared > 1 ? squared : 1;
-            if (corrode is not null && d <= radius)
+            var squared = (ex - cx) * (ex - cx) + (ez - cz) * (ez - cz);
+            if (corrode is not null && EffectRules.Share(strength, squared, corrode.Falloff, corrode.Reach) is > 0 and var share)
             {
-                e.Sheet.AddEffect(source, [new ProtectionEffect(new Magnitude(PerLevel: -1))], radius / d, CharacterRules.Unschooled, 0,
-                    CorrosionTicks, e, this, null);
+                e.Sheet.AddEffect(source, [new ProtectionEffect(corrode.Amount)], share, CharacterRules.Unschooled, 0, timer, e, this, null);
                 if (potion is not null)
                     AttachPotionVisual(e, potion);
                 continue;
             }
-            if (d > damage)
+            var n = blast is null ? 0 : EffectRules.Share(damage, squared, blast.Falloff, blast.Reach);
+            if (n <= 0)
                 continue;
-            var n = damage / d;
             if (e == t && e != _blastTarget)
                 LogHpLoss(t, n);
-            if (stamina)
+            if (blast!.Stamina)
             {
                 if (e != t && e.Sheet.Stats.Modified(Stat.Stamina) <= n)
                     n = (short)(e.Sheet.Stats.Modified(Stat.Stamina) - 1);
@@ -339,14 +334,15 @@ public sealed partial class Battle
     /// <summary>
     /// A skill's action at an ally (<c>Combatant.ResolveHealer</c>, <c>0x8006591C</c>, through the Party tab's own rules,
     /// <see cref="SkillActions.Use"/>: 1.0's Lay On Hands and Heal With Herbs): healed, the healer's body plays and the lines say who
-    /// healed whom and what it gained, the number waiting on the target as healing; barred in the Shadow's battle, that the Shadow
-    /// prevents it; else that the healing failed. No damage.
+    /// healed whom and what it gained, the number waiting on the target as healing; barred (<see cref="Barring"/>), what the bar
+    /// says, as the Shadow's that it prevents it; else that the healing failed. No damage.
     /// </summary>
     internal int ResolveHealer(Combatant a, Combatant t)
     {
         var before = t.Sheet.Hp;
+        var bar = Barring(a.SkillAction?.Action.Effects);
         var result = a.SkillAction is { } held
-            ? SkillActions.Use(Game.Party, a.Sheet, held, t.Sheet, Game.Random.Combat, barred: HealingBarred, on: (a, t, this))
+            ? SkillActions.Use(Game.Party, a.Sheet, held, t.Sheet, Game.Random.Combat, barred: bar is not null, on: (a, t, this))
             : new HealResult(HealOutcome.Failed);
         var gained = t.Sheet.Hp - before;
         if (result.Outcome == HealOutcome.Healed && gained > 0)
@@ -356,11 +352,11 @@ public sealed partial class Battle
             Lines.Queue(Gains(t, gained));
             t.Healed = (byte)gained;
         }
-        else if (result.Outcome == HealOutcome.Barred)
+        else if (result.Outcome == HealOutcome.Barred && bar?.Says is { } says)
         {
             // Party.ShowHealResult shows the Common line, which 1.0's ResolveHealer overwrites at once with "fails to perform
             // healing"; the port keeps it, shown and queued, the user's choice.
-            Write(CommonText(HealingBarredLine));
+            Write(says);
             Lines.Queue(Lines.Shown);
         }
         else
@@ -370,9 +366,6 @@ public sealed partial class Battle
         t.Damage = 0;
         return 0;
     }
-
-    /// <summary>The Common strings' "The Shadow's presence prevents all healing." (line 437, <c>DAT_800DA0D8</c> + 0x6D4).</summary>
-    public const int HealingBarredLine = 437;
 
     // ---- The pause menu's Party tab ----
 
@@ -412,21 +405,21 @@ public sealed partial class Battle
     // ---- Sense Aura ----
 
     /// <summary>
-    /// Sense Aura's popup (<c>Entity.SenseAura</c>, <c>0x80070070</c>), by the cast's level: the target's name; from 1 whether it leads
-    /// the enemies; from 3 its maximum hit points; from 5 its Level; from 7 its resistances, immune, resistant or vulnerable; from 9 its
-    /// protection. A line each, in the original's printf forms.
+    /// Sense Aura's popup (<c>Entity.SenseAura</c>, <c>0x80070070</c>), by the cast's level: the target's name, then each detail from the
+    /// level the effect shows it at (<see cref="SenseAuraEffect"/>): whether it leads the enemies; its maximum hit points; its Level; its
+    /// resistances, immune, resistant or vulnerable; its protection. A line each, in the original's printf forms.
     /// </summary>
-    private void ShowAura(Combatant target, int level)
+    private void ShowAura(Combatant target, int level, SenseAuraEffect shows)
     {
         var text = _rules.Text.Aura;
         var lines = new List<string> { target.Sheet.Name };
-        if (level >= 1)
+        if (level >= shows.Rank)
             lines.Add(target.Slot == LeaderSlot && !LeaderGone ? text.Leader : text.Follower);
-        if (level >= 3)
+        if (level >= shows.HitPoints)
             lines.Add(Printf(text.Hitpoints, target.Sheet.MaxHp));
-        if (level >= 5)
+        if (level >= shows.Level)
             lines.Add(Printf(text.Level, target.Sheet.Stats.Base(Stat.Level)));
-        if (level >= 7)
+        if (level >= shows.Resistances)
         {
             foreach (var resistance in target.Sheet.Sheet.Resistances.Take(2))
             {
@@ -435,7 +428,7 @@ public sealed partial class Battle
                 lines.Add((form ?? "").Replace("%s", name, StringComparison.Ordinal));
             }
         }
-        if (level >= 9)
+        if (level >= shows.Protection)
             lines.Add(Printf(text.Protection, Formulas.Protection(target.Sheet, behind: false)));
         Aura = string.Join('\n', lines);
     }

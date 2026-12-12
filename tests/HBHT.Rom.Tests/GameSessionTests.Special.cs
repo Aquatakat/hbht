@@ -182,7 +182,7 @@ public sealed partial class GameSessionTests
         var alaron = battle.Merger!;
         Assert.Equal(30, shadow.Sheet.Stats.Base(Stat.Dexterity));
         Assert.True(battle.CanFlee);
-        Assert.True(battle.TeleportBarred && battle.HealingBarred);
+        Assert.True(battle.Barring([new TeleportEffect()]) is not null && battle.Barring([new HealEffect(1, 1)]) is not null);
 
         // Within 10 of it, Alaron's field is 1.
         Assert.True(battle.NearShadow(alaron) && battle.NearShadow(shadow));

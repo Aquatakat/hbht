@@ -109,6 +109,20 @@ public sealed class MagicTests
         Assert.False(alaron.HasCheatDeath);
     }
 
+    /// <summary>A mod's, by an amount at the level rather than the margin, as a potion's would be, whose margin is 0.</summary>
+    [Fact]
+    public void ACheatDeathAndAHealEachRoundCanHaveAnAmountOfTheirOwn()
+    {
+        var alaron = Alaron();
+        Cast(alaron, MagicData.CheatDeath with { Effects = [new CheatDeathEffect(new Magnitude(4, 1))] }, 6, margin: 0);
+        Assert.True(alaron.TakeDamage(alaron.Hp + 10));
+        Assert.Equal(10, alaron.Hp);
+
+        Cast(alaron, MagicData.Photosynthesis with { Effects = [new HealPerRoundEffect(DayOnly: false, Magnitude.Fixed(3), PerMargin: 1)] }, 1, margin: 2);
+        Assert.Equal(5, alaron.AgeRound(null, null, PartOfDay.Night, new ScriptedRandom()).Healed);
+        Assert.Equal(15, alaron.Hp);
+    }
+
     [Fact]
     public void DyingOutsideABattleLosesThePotionsButNotTheSpells()
     {
@@ -280,13 +294,13 @@ public sealed class MagicTests
     [InlineData(SpellTargetCount.ByLevel, 5, 3)]
     [InlineData(SpellTargetCount.All, 1, 9)]
     public void ASpellTakesOneAllOrHalfItsLevel(SpellTargetCount count, int level, int expected) =>
-        Assert.Equal(expected, Casting.TargetCount(MagicData.Endurance with { Targeting = MagicData.Endurance.Targeting with { Count = count } }, level, all: 9));
+        Assert.Equal(expected, Casting.TargetCount(MagicData.Endurance with { Targeting = MagicData.Endurance.Targeting with { Count = count } }, level, all: 9, levelsPerTarget: 2));
 
     [Fact]
     public void TheCostIsTheSpellsLessALevelAtLeastOne()
     {
-        Assert.Equal(2, Casting.Cost(MagicData.Endurance, 4));
-        Assert.Equal(1, Casting.Cost(MagicData.Endurance, 10));
+        Assert.Equal(2, Casting.Cost(MagicData.Endurance, 4, MagicData.Record.Cost));
+        Assert.Equal(1, Casting.Cost(MagicData.Endurance, 10, MagicData.Record.Cost));
     }
 
     [Fact]

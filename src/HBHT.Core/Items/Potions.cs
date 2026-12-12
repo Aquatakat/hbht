@@ -28,12 +28,6 @@ public static class Potions
     /// <summary>How long the base game's stat and skill potions last: 3 hours of game time (<c>HOURS(3)</c>).</summary>
     public const uint Duration = 3 * GameClock.Hour;
 
-    /// <summary>
-    /// The margin a potion's or flask's effects land at, which a dispel and a cure that beats margins weigh: the highest, as the
-    /// original's Antidote adds its Remove Poison at 255. Its lasting record keeps 0, as the original's potion record has no margin.
-    /// </summary>
-    public const int Margin = 255;
-
     /// <summary>How a potion is used, by its record; nothing for an item that isn't a potion.</summary>
     public static PotionUse Use(Item item) => item.Kind == ItemKind.Potion ? item.Record.Use ?? PotionUse.None : PotionUse.None;
 
@@ -72,7 +66,7 @@ public static class Potions
 
     /// <summary>
     /// A member drinks a potion from the party's inventory (<c>Entity::UsePotion</c>, and in a battle <c>Combatant.DrinkPotion</c>,
-    /// <c>0x80064C84</c>), if <see cref="CanDrink"/> allows: its effects land on the member, in order, at <see cref="Margin"/>
+    /// <c>0x80064C84</c>), if <see cref="CanDrink"/> allows: its effects land on the member, in order, at <see cref="MagicRecord.PotionMargin"/>
     /// (<see cref="EffectLanding"/>), any damage among them rolled as that many d6; then one is used up. The base game's Healing heals
     /// 15–25% of the maximum hit points and Curing 40–60%; the Stamina potion ends Exhaustion and restores Stamina to its base; the
     /// Antidote ends poison and Restore the weakening spells; the rest work for <see cref="Duration"/>.
@@ -87,7 +81,7 @@ public static class Potions
             return can;
         var record = item.Record;
         var drinker = new EffectTarget(member, on, host);
-        var landing = new Landing(record.Id, CharacterRules.Unschooled, 0, Margin, drinker, drinker, random) { RecordMargin = 0 };
+        var landing = new Landing(record.Id, CharacterRules.Unschooled, 0, member.Rules.Magic.Record.PotionMargin, drinker, drinker, random) { RecordMargin = 0 };
         var result = EffectLanding.Land(record.Effects!, record.Duration, landing);
         if (result.Dice is { } dice)
             member.TakeDamage(random.RollD(dice & 0xFF, 6), on);

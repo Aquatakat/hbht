@@ -15,13 +15,13 @@ namespace HBHT.Core.Magic;
 /// <param name="Level">The cast's effective level, which the magnitudes are at; an item's own; a potion's 0.</param>
 /// <param name="Margin">
 /// The cast's margin after the target's resist step, which a dispel and a cure that beats margins weigh; a potion's or flask's
-/// <see cref="Potions.Margin"/>.
+/// <see cref="MagicRecord.PotionMargin"/>.
 /// </param>
 /// <param name="Caster">Who cast, drank or threw it: Teleportation moves it, and Tap Stamina's gain goes on it.</param>
 /// <param name="Target">Whom it lands on.</param>
 internal sealed record Landing(RecordId Source, RecordId School, int Level, int Margin, EffectTarget Caster, EffectTarget Target, IRandom Random)
 {
-    /// <summary>The margin a lasting record keeps, which Photosynthesis heals and Cheat Death twice: the cast's, or a potion's 0.</summary>
+    /// <summary>The margin a lasting record keeps, which Photosynthesis and Cheat Death heal by: the cast's, or a potion's 0.</summary>
     public int RecordMargin { get; init; } = Margin;
 
     /// <summary>The cell a blast or corrosion bursts about: where a flask landed (<c>+0x5444</c>), or with none the target's.</summary>
@@ -68,11 +68,14 @@ internal static class EffectLanding
     /// <summary>
     /// The effects land, in the record's order: each that happens once does now (<see cref="Once"/>), and with no duration so does
     /// each that would last, leaving nothing; a blast and a corrosion burst together about the centre, in a battle; then with a
-    /// duration the lasting effects go on the target as one record, Tap Stamina's gain on the caster as another.
+    /// duration the lasting effects go on the target as one record, Tap Stamina's gain on the caster as another. One barred in the battle
+    /// (<see cref="IMagicHost.Bars"/>) doesn't land at all, and draws nothing.
     /// </summary>
     /// <param name="effects">Those of the record's effects that are for this target (<see cref="Effect.For"/>).</param>
     public static LandingResult Land(IReadOnlyList<Effect> effects, EffectDuration? duration, Landing landing)
     {
+        if (landing.Target.Host is { } barring)
+            effects = [.. effects.Where(e => !barring.Bars(e))];
         var result = new LandingResult();
         BlastEffect? blast = null;
         CorrodeEffect? corrode = null;
@@ -98,7 +101,7 @@ internal static class EffectLanding
         if ((blast is not null || corrode is not null) && landing.Target is { Host: { } host, Combatant: { } at })
         {
             var damage = landing.Blast ?? (blast is null ? 0 : Roll(blast.Dice, landing.Random));
-            host.Burst(at, landing.Source, damage, blast?.Stamina == true, corrode?.Radius, landing.Centre);
+            host.Burst(at, landing.Source, damage, blast, corrode, duration?.At(landing.Level) ?? 0, landing.Centre);
         }
         if (duration is { } d)
         {
@@ -149,23 +152,22 @@ internal static class EffectLanding
                     sheet.RemoveEffect(cured, target.Combatant, host);
                 break;
             case HealEffect heal:
-                // Entity.HealPercent (0x800715DC): nothing, and no draw, in a battle with the Shadow; Entity::HealByPotion's share of the
-                // maximum, worked in single precision and truncated; or the Healer's hit points at the level (Party::PrintHeal, HerbHeal).
-                if (host?.HealingBarred != true)
+            {
+                // Entity.HealPercent (0x800715DC): Entity::HealByPotion's share of the maximum, worked in single precision and truncated;
+                // or the Healer's hit points at the level (Party::PrintHeal, HerbHeal).
+                var before = sheet.Hp;
+                if (heal.Amount is { } amount)
                 {
-                    var before = sheet.Hp;
-                    if (heal.Amount is { } amount)
-                    {
-                        sheet.Heal((ushort)amount.At(landing.Level));
-                    }
-                    else
-                    {
-                        var share = landing.Random.Range(heal.Low, heal.High) / 100f;
-                        sheet.Heal((ushort)(share * sheet.MaxHp));
-                    }
-                    result.Healed += sheet.Hp - before;
+                    sheet.Heal((ushort)amount.At(landing.Level));
                 }
+                else
+                {
+                    var share = landing.Random.Range(heal.Low, heal.High) / 100f;
+                    sheet.Heal((ushort)(share * sheet.MaxHp));
+                }
+                result.Healed += sheet.Hp - before;
                 break;
+            }
             case RestoreStatEffect restore when (landing.Stat ?? (restore.Stats is [var only] ? StatId.TryFromRecord(only) : null)) is { } stat:
             {
                 // Party::HealingFunc2: up to the base value, and no further.
@@ -183,8 +185,8 @@ internal static class EffectLanding
             case TeleportEffect when landing.Caster.Combatant is { } caster:
                 host?.Teleport(caster);
                 break;
-            case SenseAuraEffect when target.Combatant is { } sensed:
-                host?.SenseAura(sensed, landing.Level);
+            case SenseAuraEffect shows when target.Combatant is { } sensed:
+                host?.SenseAura(sensed, landing.Level, shows);
                 break;
             case RevealPhaseEffect phase:
                 host?.RevealPhase(phase.Sun);

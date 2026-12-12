@@ -37,8 +37,8 @@ public sealed class ActiveEffect
     public RecordId School { get; }
 
     /// <summary>
-    /// The cast's margin after the target's resist step (<c>+0x03</c>), as a signed byte: what a dispel weighs, Photosynthesis
-    /// heals and Cheat Death heals twice. An enchantment's is its level. Wraith Touch's holds the stat it drained, as the
+    /// The cast's margin after the target's resist step (<c>+0x03</c>), as a signed byte: what a dispel weighs, and what Photosynthesis
+    /// and Cheat Death heal by. An enchantment's is its level. Wraith Touch's holds the stat it drained, as the
     /// original's does.
     /// </summary>
     public int Margin { get; internal set; }

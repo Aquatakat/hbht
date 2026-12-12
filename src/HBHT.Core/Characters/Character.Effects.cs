@@ -259,7 +259,7 @@ public sealed partial class Character
     /// <summary>
     /// Takes damage: the Level's points first, then as <see cref="DrainStamina"/> (<c>Character.TakeDamage</c>, <c>0x8006EB8C</c>).
     /// A combatant performing stops.
-    /// A blow that kills is undone by a Cheat Death on it, which heals twice its margin and ends. Otherwise the dead lose their
+    /// A blow that kills is undone by a Cheat Death on it, which heals its amount (<see cref="EffectRules.Saves"/>) and ends. Otherwise the dead lose their
     /// spells' effects, if they're in a battle, and their potions'.
     /// </summary>
     /// <param name="on">Its combatant, in a battle.</param>
@@ -283,7 +283,7 @@ public sealed partial class Character
             return false;
         if (Effects.FirstOrDefault(e => e.Effects.Any(x => x is CheatDeathEffect)) is { } cheat)
         {
-            Heal((cheat.Margin & 0x7FFF) << 1);
+            Heal(EffectRules.Saves(cheat.Effects.OfType<CheatDeathEffect>().First(), cheat));
             RemoveEffect(cheat, on, on?.MagicHost);
             return true;
         }

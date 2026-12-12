@@ -110,7 +110,7 @@ Used at someone (`SkillActions.Use`), in 1.0's order, the one the Party tab and 
 1. Nothing's done, and nothing used, if its effects would do nothing for the target (`Needed`: a heal at full health, a restore of a stat that isn't hurt).
 2. What it `uses` is taken from the inventory; without it, nothing's done (`Missing`). From here it's lost whatever happens.
 3. Its check's Stamina, if paid `First`, is found; without it, it fails.
-4. If it heals and healing is barred (the Shadow's battle), it's refused (`Barred`).
+4. If an effect of it is barred in the battle (a heal in the Shadow's, [magic](magic.md#the-effect-vocabulary)), it's refused (`Barred`).
 5. Its own `stamina` is found and paid; without it, it fails.
 6. Its `check` (`Chosen`, the user) is made; a failure ends it. A pass's step is the effects' level; with no check, the skill's modified level is.
 7. Its `effects` land through `EffectLanding`, as a spell's or a potion's do, at that level: `heal` with an `amount` heals that many hit points, `restoreStat` raises the chosen stat toward its base by its amount, never past it. It's done if a heal changed the hit points, counted from before step 2 (so a Healer at themselves counts the Stamina it cost, as 1.0's `Party::HerbHeal` does, and can report a loss), or a restore raised its stat.

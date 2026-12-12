@@ -170,8 +170,8 @@ public sealed partial class Battle
 
     /// <summary>
     /// How far apart the party's flasks and Fireballs make the AI keep (<see cref="Danger"/>): the first of the record's flasks the
-    /// party holds (<c>Combat.PartyPotionTier</c>, <c>0x8005C750</c>), raised to twice the casting level of any living member's area
-    /// spell, Sholeh's too (<c>Combat.CreatePartyCombatants</c>, <c>0x8005C7C8</c>, and <c>CreateSholeh</c>, <c>0x8005CA60</c>).
+    /// party holds (<c>Combat.PartyPotionTier</c>, <c>0x8005C750</c>), raised to twice the radius of any living member's area
+    /// spell, 1.0's the casting level, Sholeh's too (<c>Combat.CreatePartyCombatants</c>, <c>0x8005C7C8</c>, and <c>CreateSholeh</c>, <c>0x8005CA60</c>).
     /// </summary>
     private int PartyDanger(Plugins.Records.CombatRecord rules)
     {
@@ -186,7 +186,7 @@ public sealed partial class Battle
             foreach (var known in member.Sheet.Spells)
             {
                 if (known.Spell.Targeting.Blast)
-                    danger = Math.Max(danger, 2 * Casting.Level(member.Sheet, SpellSource.From(known)));
+                    danger = Math.Max(danger, 2 * Casting.Radius(known.Spell, Casting.Level(member.Sheet, SpellSource.From(known))));
             }
         }
         return danger;

@@ -184,8 +184,12 @@ public static class BasePlugin
     /// 93 takes Alaron out of the code (ADR 0049): his body's <c>fallsStraight</c>, the sounds record's <c>body</c>, and <c>{player}</c> and
     /// <c>{PLAYER}</c> in the cinematics' captions.
     /// 94 gives each map set its <c>minPlayerRadius</c> (docs/systems/movement.md), the 0.5 the player's sphere is in the original.
+    /// 95 writes what effects do (docs/systems/magic.md#the-effect-vocabulary): Cheat Death's and Photosynthesis's <c>perMargin</c>, Sense Aura's
+    /// levels, the blasts' <c>falloff</c>, and Acid's <c>amount</c> and duration; a placed spell's <c>radius</c> and Sense Aura's <c>anyDistance</c>,
+    /// with Teleportation the caster's alone; the magic record's <c>cost</c>, <c>levelsPerTarget</c> and <c>potionMargin</c>; and what the
+    /// Shadow <c>bars</c> and <c>harms</c>.
     /// </summary>
-    public const int ImporterVersion = 94;
+    public const int ImporterVersion = 95;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

@@ -30,7 +30,7 @@ public enum CastRefusal
     NoCharges,
     /// <summary>"%s fails to cast the spell": the roll failed.</summary>
     Failed,
-    /// <summary>Teleportation in the Shadow's battle.</summary>
+    /// <summary>An effect of it is barred by one who's in the battle: Teleportation in the Shadow's (<see cref="EntityCombat.Bars"/>).</summary>
     Barred,
 }
 
@@ -79,25 +79,28 @@ public static class Casting
     public static int Level(Character caster, SpellSource source) =>
         source.IsItem ? source.ItemLevel : Math.Min(source.Known?.Level ?? 0, caster.Skills.Modified(Skill.Wizard));
 
-    /// <summary>What a cast costs in Stamina (<c>0x80070EFC</c>): the spell's, less a point a level, at least 1.</summary>
-    public static int Cost(SpellRecord spell, int level) => Math.Max(1, spell.Stamina - level);
+    /// <summary>What a cast costs in Stamina (<c>0x80070EFC</c>): the spell's, less the rules' a level (1.0's a point), at least their least (1).</summary>
+    public static int Cost(SpellRecord spell, int level, CastCost rules) => Math.Max(rules.Least, spell.Stamina - rules.PerLevel * level);
 
     /// <summary>
-    /// How many targets a spell takes (<c>Combatant.SpellTargetCount</c>, <c>0x80060818</c>): every one it may, one, or half
-    /// the level rounded up.
+    /// How many targets a spell takes (<c>Combatant.SpellTargetCount</c>, <c>0x80060818</c>): every one it may, one, or one for each
+    /// <paramref name="levelsPerTarget"/> of the level, rounded up (<see cref="MagicRecord.LevelsPerTarget"/>; 1.0's half the level).
     /// </summary>
-    public static int TargetCount(SpellRecord spell, int level, int all) => spell.Targeting.Count switch
+    public static int TargetCount(SpellRecord spell, int level, int all, int levelsPerTarget) => spell.Targeting.Count switch
     {
         SpellTargetCount.All => all,
-        SpellTargetCount.ByLevel => (level + 1) >> 1,
+        SpellTargetCount.ByLevel => (byte)((level + levelsPerTarget - 1) / levelsPerTarget),
         _ => 1,
     };
 
     /// <summary>
     /// A spell's reach in cells (<c>Combatant.CanCast</c>, <c>0x80060C38</c>): its level times its range, from the caster, or for a
-    /// placed area from the point placed, which is within the level. A target's body's radius adds to it.
+    /// placed area its radius (<see cref="Radius"/>), from the point placed. A target's body's radius adds to it.
     /// </summary>
-    public static float Reach(SpellRecord spell, int level) => spell.Targeting.Placed ? level : level * spell.Range;
+    public static float Reach(SpellRecord spell, int level) => spell.Targeting.Placed ? Radius(spell, level) : level * spell.Range;
+
+    /// <summary>A placed area's radius in cells at a cast's level (<see cref="SpellTargeting.Radius"/>): 1.0's is the level. 0 for a spell that isn't placed.</summary>
+    public static int Radius(SpellRecord spell, int level) => spell.Targeting.Radius?.At(level) ?? 0;
 
     /// <summary>
     /// What a spell needs of its target (<c>Casting.Requirement</c>, <c>0x800712C0</c>): a True Name, to be no bigger than the

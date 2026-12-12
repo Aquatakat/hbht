@@ -250,8 +250,9 @@ public sealed class MagicImportTests(Na10Import fixture)
 
         Assert.Null(P(11).Effects);
         Assert.Null(P(12).Effects);
-        Assert.All(new[] { 9, 10, 13, 14, 15, 16 }, n => Assert.Equal(timed, P(n).Duration));
-        Assert.All(new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12 }, n => Assert.Null(P(n).Duration));
+        // Acid's is its corrosion's.
+        Assert.All(new[] { 3, 9, 10, 13, 14, 15, 16 }, n => Assert.Equal(timed, P(n).Duration));
+        Assert.All(new[] { 0, 1, 2, 4, 5, 6, 7, 8, 11, 12 }, n => Assert.Null(P(n).Duration));
         Assert.Equal(0x9E340u, timed.At(0));
     }
 

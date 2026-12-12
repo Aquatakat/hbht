@@ -47,6 +47,30 @@ internal static class EffectRules
         _ => false,
     };
 
+    /// <summary>
+    /// What a Cheat Death heals as it saves its target (<c>Character.TakeDamage</c>, <c>0x8006EB8C</c>): its amount at the level and so
+    /// much a point of the margin, which is signed; <see cref="Character.Heal"/> takes 16 bits of it, which is what 1.0's
+    /// <c>(margin &amp; 0x7FFF) &lt;&lt; 1</c> comes to.
+    /// </summary>
+    public static int Saves(CheatDeathEffect effect, ActiveEffect record) => (effect.Amount?.At(record.Power) ?? 0) + effect.PerMargin * record.Margin;
+
+    /// <summary>
+    /// What one combatant takes of a burst's dice (<c>Combatant.FlaskExplosion</c>, <c>0x800652F8</c>): them over the squared distance,
+    /// kept in a byte and at least 1, as the original's, or over the distance, or whole; 0 past its reach.
+    /// </summary>
+    /// <param name="squared">How far off it is, in cells, squared.</param>
+    public static int Share(int whole, int squared, BurstFalloff falloff, int? reach)
+    {
+        if (reach is { } cells && squared > cells * cells)
+            return 0;
+        return whole / Math.Max(1, falloff switch
+        {
+            BurstFalloff.Square => (byte)squared,
+            BurstFalloff.Distance => (int)MathF.Sqrt(squared),
+            _ => 1,
+        });
+    }
+
     /// <summary>An effect starting on its target, at the record's power.</summary>
     public static void Start(ActiveEffect record, int index, EffectTarget target, IRandom random)
     {
@@ -206,13 +230,16 @@ internal static class EffectRules
                 break;
             }
             case HealPerRoundEffect h:
-                // The clock's own part of the day (World+1), not the one Darkness holds.
+            {
+                // The battle's part of the day (World+2), which Darkness holds, or in trek the clock's.
                 if (h.DayOnly && partOfDay == PartOfDay.Night)
                     break;
                 // Healed by the margin as a byte (Entity.AgeEffects, kind 0x2E), counted as it's signed.
-                sheet.Heal((byte)record.Margin);
-                healed += record.Margin;
+                var amount = h.Amount?.At(record.Power) ?? 0;
+                sheet.Heal(amount + h.PerMargin * (byte)record.Margin);
+                healed += amount + h.PerMargin * record.Margin;
                 break;
+            }
             case ImmobiliseEffect { Escape: > 0 } i:
             {
                 var strength = i.Escape * sheet.Stats.Modified(Stat.Strength);

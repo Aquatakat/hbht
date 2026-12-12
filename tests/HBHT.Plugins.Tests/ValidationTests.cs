@@ -563,6 +563,40 @@ public sealed class ValidationTests : IDisposable
                 .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
 
+    /// <summary>What effects ask of their fields and of the spell or potion that carries them (docs/systems/magic.md#the-effect-vocabulary).</summary>
+    [Fact]
+    public void EffectsThatCouldDoNothingAndAreasWithNoRadiusAreProblems()
+    {
+        static string Spell(string id, string targeting, string effects, string more = "") => $$"""
+            { "id": "mymod:spell/{{id}}", "name": "{{id}}", "school": "mymod:school/tide", "stamina": 5, "targeting": { {{targeting}} },
+              "wizard": 1, "special": "None", "range": 3, "trainingCost": 100, "effects": [ {{effects}} ] {{more}} }
+            """;
+        const string One = "\"type\": \"Party\", \"count\": \"One\"", Placed = "\"type\": \"Area\", \"count\": \"All\", \"placed\": true";
+        var set = PluginSet.Load([Plugin("mymod", null, ("magic.json", $$"""
+            [
+              { "id": "mymod:school/tide", "name": "Tide" },
+              {{Spell("good", One, "{ \"type\": \"healPerRound\", \"amount\": { \"flat\": 2 } }, { \"type\": \"cheatDeath\", \"perMargin\": 1 }")}},
+              {{Spell("goodarea", Placed + ", \"radius\": { \"flat\": 3 }", "{ \"type\": \"corrode\", \"radius\": { \"count\": 2 }, \"amount\": { \"perLevel\": -1 } }", ", \"duration\": { \"flat\": 600 }")}},
+              {{Spell("noheal", One, "{ \"type\": \"healPerRound\" }, { \"type\": \"cheatDeath\", \"amount\": { \"flat\": -1 } }")}},
+              {{Spell("noradius", Placed, "{ \"type\": \"blast\", \"dice\": { \"count\": 2 }, \"reach\": -1 }")}},
+              {{Spell("strayradius", One + ", \"radius\": { \"flat\": 3 }", "{ \"type\": \"corrode\", \"radius\": { \"count\": 2 }, \"amount\": { \"perLevel\": -1 } }")}},
+              {{Spell("jump", One, "{ \"type\": \"teleport\" }")}}
+            ]
+            """))]);
+        Assert.Equal(
+        [
+            ("mymod:spell/jump", "targeting"),
+            ("mymod:spell/noheal", "effects[0]"),
+            ("mymod:spell/noheal", "effects[1]"),
+            ("mymod:spell/noradius", "effects[0].reach"),
+            ("mymod:spell/noradius", "targeting.radius"),
+            ("mymod:spell/strayradius", "effects[0]"),
+            ("mymod:spell/strayradius", "targeting.radius"),
+        ],
+            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
+                .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
+    }
+
     [Fact]
     public void AnAspectsOldNameIsAProblemRatherThanAnAspect()
     {

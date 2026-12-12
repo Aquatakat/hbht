@@ -51,7 +51,7 @@ public static class SkillActions
     /// <summary>The manner a skill crafts its recipes in, by its first action that crafts; null if it crafts nothing.</summary>
     public static CraftManner? Craft(CharacterRules rules, SkillId skill) => rules[skill].Actions?.FirstOrDefault(a => a.Craft is not null)?.Craft;
 
-    /// <summary>Whether an action heals, and so is barred where healing is (the Shadow's battle).</summary>
+    /// <summary>Whether an action heals.</summary>
     public static bool Heals(SkillAction action) => action.Effects?.Any(e => e is HealEffect) == true;
 
     /// <summary>The stats an action asks which of to restore, in its order; empty if it asks nothing (one stat, or none).</summary>
@@ -77,11 +77,11 @@ public static class SkillActions
     /// A member uses an action at <paramref name="target"/>, in 1.0's order (<c>Party::PrintHeal</c>, <c>Party::HerbHeal</c>,
     /// <c>Party::HealingFunc2</c>, and in a battle <c>Party.LayOnHands</c> <c>0x80077778</c> and <c>Party.HealWithHerbs</c>
     /// <c>0x8007798C</c>): nothing done if it isn't <see cref="Needed"/>; what it uses taken, or nothing done without it; the check's
-    /// Stamina, if paid first, found; barred, if it heals and healing is; its own Stamina found and paid; the check made; and the
+    /// Stamina, if paid first, found; barred, if an effect of it is; its own Stamina found and paid; the check made; and the
     /// effects landed at the check's step, or the skill's level without one. What it healed or restored.
     /// </summary>
     /// <param name="stat">The stat chosen to restore.</param>
-    /// <param name="barred">Whether healing is barred (<c>Game.Mode</c> 2 with the Shadow in the battle).</param>
+    /// <param name="barred">Whether an effect of it is barred in the battle (<see cref="IMagicHost.Bars"/>; 1.0's, a heal in <c>Game.Mode</c> 2 with the Shadow in it).</param>
     /// <param name="on">The target's combatant and the battle, used in one.</param>
     public static HealResult Use(Party party, Character user, SkillActionChoice choice, Character target, IRandom random, Stat? stat = null,
         bool barred = false, (Combatant User, Combatant Target, IMagicHost Host)? on = null)
@@ -101,7 +101,7 @@ public static class SkillActions
         var level = user.Skills.Modified(skill);
         if (action.Check is { Stamina: { Paid: StaminaPaid.First } first } && user.Stats.Modified(Stat.Stamina) < first.Cost(level))
             return new(HealOutcome.Failed);
-        if (barred && Heals(action))
+        if (barred)
             return new(HealOutcome.Barred);
         if (action.Stamina is { } own)
         {

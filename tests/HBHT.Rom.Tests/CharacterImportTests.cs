@@ -354,7 +354,8 @@ public sealed class CharacterImportTests(Na10Import fixture)
             // 3 and 4, the two for an aspect, are the aspect the target needs (docs/systems/magic.md#the-records): Aura of Death a Solar one and Solar Wrath a Lunar.
             Assert.Equal((rom.Special is 3 or 4 ? 0 : (int)rom.Special, rom.Special switch { 3 => BaseAspects.Solar, 4 => BaseAspects.Lunar, _ => (RecordId?)null }),
                 ((int)spell.Special, spell.NeedsAspect));
-            Assert.Equal((int)rom.TargetCount, (int)spell.Targeting.Count);
+            // The DB has Teleportation as one of the party's, and CanCast (0x80060C38) its caster's alone, by its kind.
+            Assert.Equal(spell.Name == "Teleportation" ? SpellTargetCount.Self : (SpellTargetCount)(int)rom.TargetCount, spell.Targeting.Count);
         });
     }
 

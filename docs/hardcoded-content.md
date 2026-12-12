@@ -21,16 +21,13 @@ Who the player is came out with [ADR 0049](adr/0049-the-player-is-the-partys-lea
 
 ## Combat
 
-Most of what's left. The combat record (`aidyn:combat/0`, `CombatRecord`), `aidyn:magic/0` and the entity, item and spell records already carry what [code tables](formats/code-tables.md#combat) lists, hitting ([combat actions](systems/combat-actions.md#an-attack)) and the battle's numbers ([combat](systems/combat.md#a-turn): turns, fields, reach, enemy counts, rewards and learning by use), and the aspects and elements ([magic](systems/magic.md#the-records)) among them. [combat](systems/combat.md) has how each rule plays. What stays the engine's of those is its room: 12 enemies in a list and 4 on the field (`Battle.MaxEnemies`, `OnField`), which the battle's screen and the arenas' spawns have places for.
+Most of what's left. The combat record (`aidyn:combat/0`, `CombatRecord`), `aidyn:magic/0` and the entity, item and spell records already carry what [code tables](formats/code-tables.md#combat) lists, hitting ([combat actions](systems/combat-actions.md#an-attack)) and the battle's numbers ([combat](systems/combat.md#a-turn): turns, fields, reach, enemy counts, rewards and learning by use), the aspects and elements ([magic](systems/magic.md#the-records)) and what effects do ([magic](systems/magic.md#the-effect-vocabulary)) among them. [combat](systems/combat.md) has how each rule plays. What stays the engine's of those is its room: 12 enemies in a list and 4 on the field (`Battle.MaxEnemies`, `OnField`), which the battle's screen and the arenas' spawns have places for.
 
-### Who and what a battle special-cases
+### What a battle special-cases
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
-| Effect types tested by type: Teleportation (or a self spell) only on the caster and needing a clear spot, its marker radius 1; Sense Aura at any distance; charms and immobilisers counting to `MostDisabled`; Cheat Death checked at death; immobilisers released at death; a potion's log line by heal or Stamina | `Battle.CanCast`, `CastAt`, `ConfirmSpell`, `AimMarker`, `Apply`, `CheckDeath`, `Death`, `DrinkPotion` | `Combatant.CanCast` `0x80060C38`, `Combatant.CheckDisableLimit` `0x80063A00`, `CheckDeath` `0x80065E98` | 1: properties of the effect types in [ADR 0020](adr/0020-one-effect-vocabulary.md)'s vocabulary (self only, any distance, counts as disabling, releases at death) |
 | Wands and scrolls worn as gear spend a charge, and go at 0 | `Battle.PrepareItem`, `SpendItem` | `PrepareCast` `0x8006406C`, `Entity.UnequipGear` `0x8006F5C4` | 1: an item field |
-| Sense Aura's tiers: by the cast's power, 1 leader or follower, 3 hit points, 5 level, 7 two resistances, 9 protection | `Battle.ShowAura` | `Entity.SenseAura` `0x80070070` | 1: a field on the `senseAura` effect |
-| A flask's burst: the damage over the squared distance (a byte, at least 1), those not aimed at left 1 hit point; Acid's corrosion takes radius ÷ distance protection for 648,000 ticks through a fixed `ProtectionEffect` | `IMagicHost.Burst` (`Battle.Skills.cs`), `CorrosionTicks` | `Combatant.FlaskExplosion` `0x800652F8` | 1: fields of the `blast` and `corrode` effects |
 
 ### The enemy AI
 
@@ -38,7 +35,7 @@ The AI record (`aidyn:ai/0`, [combat ai](systems/combat-ai.md#the-ai-record)) to
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
-| When a morale check is called for: a check due, no Stamina, or not fleeing with no more than half the enemies that began able; and the party's area danger the AI spreads out by, twice a Fireball's casting level (the flasks' is their items' `aiSpread`) | `Battle.MayCheckMorale`, `PartyDanger` | `EnemyAI.MayCheckMorale` `0x8005722C`, `Combat.CreatePartyCombatants` `0x8005C7C8` | 1: on the AI record, beside morale and the scores. Low |
+| When a morale check is called for: a check due, no Stamina, or not fleeing with no more than half the enemies that began able; and the party's area danger the AI spreads out by, twice the radius of a blast spell a member knows (the flasks' is their items' `aiSpread`) | `Battle.MayCheckMorale`, `PartyDanger` | `EnemyAI.MayCheckMorale` `0x8005722C`, `Combat.CreatePartyCombatants` `0x8005C7C8` | 1: on the AI record, beside morale and the scores. Low |
 
 ### Setup and spawns
 
@@ -126,21 +123,17 @@ Still in code: the wake at 6:00 the next day (`GameState.WakeNextMorning`), the 
 | --- | --- | --- |
 | The party may flee while it's in the battle | its entity's `combat.flee` (`Allows`) | `Combat.ForbidFleeForBosses` `0x8005CCCC` |
 | No one attacks it or casts at it, and it casts nothing | its entity's `combat.untargetable` | `Combatant.CanAttack` `0x80060590`, `Combatant.CanCast` `0x80060C38` |
-| Its aura: at each round's end, 10 − distance to each within 10 not of chaos, squared without the item | `radius` (10) | `Combat.ShadowAura` `0x80023AD0` |
+| Healing and Teleportation don't work while it's in the battle | its entity's `combat.bars` ([magic](systems/magic.md#the-effect-vocabulary)) | `Entity.HealPercent` `0x800715DC`, `Combatant.ResistRoll` `0x80064298` |
+| Its aura: at each round's end, 10 − distance to each within 10 not of chaos, squared without the item | `radius` (10), `harms` | `Combat.ShadowAura` `0x80023AD0` |
 | Slowing within 10, the vortex line; the AI's paths cut at 10 | `radius` | `Combat.NearShadow` `0x80023F34`, `EnemyAI.ShadowSmoothPath` |
 | Without the item, the aura works at four round ends and it goes at the fifth, nothing won | `vanishRounds` (4) | `Combat.ShadowAura`, `Combat.ShadowDissipates`, states 29 and 30 |
 | Merging when it touches Alaron: with the item Alaron merges and its cinematic plays; without, it vanishes; with the item it has base Dexterity 30 and walks at him | `item`, `merges`, `mergeReach` (0.5), `dexterity` (30); the cinematic a trigger on `battle.ended` with `check.outcome` `Merged` | `Combat.CheckShadowMerge`, `Combatant.Init`, `EnemyAI.RunStyle` |
 | The merge's boost, then flag 566 | `boost` (`ShadowBoost`) | `Combat.MergeShadow` `0x800675C0` |
 
-Still in code: who's spared the aura (category chaos, `Battle.ShadowAura`), and that healing and Teleportation are barred while it's in the battle (`Battle.HealingBarred`, `TeleportBarred`: potions heal nothing, a skill's action that heals is refused with Common line 437, at its place in the action's order, [characters](systems/characters.md#skill-actions); `Entity.HealPercent` `0x800715DC`). Layer 1, fields of `ShadowRule`; or 3, a presence in a battle barring effect types, if mods want others.
-
 ## Magic
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
-| Cheat Death heals twice the margin; a per-round heal is the margin, as a byte, by day | `Character.TakeDamage`; `EffectRules` | `Character.TakeDamage` `0x8006EB8C`, `Entity.AgeEffects` `0x80070A3C` | 1: a magnitude on the `cheatDeath` and `healPerRound` effects |
-| Casting's numbers off `aidyn:magic/0`: the cost, the spell's Stamina − its level, at least 1; (level + 1) ÷ 2 targets for a by-level spell; a placed area's reach | `Casting.Cost`, `TargetCount`, `Reach` | `Entity.SpellLevel` `0x80070E68`, `0x80070EFC`, `Combatant.SpellTargetCount` `0x80060818` | 1: fields on `aidyn:magic/0` |
-| A potion lands at margin 255, as the Antidote adds its Remove Poison | `Potions.Margin` | | 1: on `aidyn:magic/0` |
 | Who may learn a spell: base Wizard at least its, its school none or the learner's one, or any (the school's `learnsEverySchool`, Chaos's) | `Character.CanLearn`, `Party.ReadScroll` | `Entity::CanLearnSpell` | 1: the schools an entity may learn, on its record, if a mod wants one of two schools. Low |
 | Darkness turns the battle to night and Light to midday, and the AI casts either only at the other time | `Battle` (`LockPartOfDay`), `PartOfDayEffect.Night`, `SpellValues` | `Entity.SetLight` `0x80071BDC` | 1: the part of the day on the `partOfDay` effect, so that a mod's spell can bring the dusk its aspect favours. Low |
 

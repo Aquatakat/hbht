@@ -72,8 +72,9 @@ public sealed record CombatRecord(
 /// <param name="MergeReach">What its body's and the merger's radii are lengthened by for them to touch, and merge.</param>
 /// <param name="Dexterity">Its base Dexterity as it's made while the party carries the item, which gives it the turns to reach him.</param>
 /// <param name="Boost">What the merger gains.</param>
+/// <param name="Harms">Whom its aura hurts (<c>Combat.ShadowAura</c>): all but those of chaos. With none, everyone.</param>
 public sealed record ShadowRule(RecordId Entity, RecordId Item, RecordId Merges, float Radius, int VanishRounds, float MergeReach,
-    int Dexterity, ShadowBoost Boost);
+    int Dexterity, ShadowBoost Boost, TargetFilter? Harms = null);
 
 /// <summary>
 /// What merging with the Shadow gives (<c>Combat.ShadowMergeBoost</c>): <paramref name="Stats"/> added to the merger's base,

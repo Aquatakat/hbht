@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using HBHT.Core.Characters;
+using HBHT.Core.Magic;
 using HBHT.Core.Movement;
 using HBHT.Plugins.Records;
 
@@ -181,7 +182,7 @@ public sealed partial class Battle
     /// <summary>
     /// The Shadow's aura at a round's end, first (<c>Combat.ShadowAura</c>, <c>0x80023AD0</c>, from <c>TurnOrder.EndRound</c>). Without
     /// the item it stays so many round ends and vanishes at the next, before its aura. Then each other combatant in play, in slot
-    /// order, not gone or dead or of chaos, under the radius from it takes the radius less the distance, squared without the item
+    /// order, not gone or dead or spared (<see cref="ShadowRule.Harms"/>: those of chaos), under the radius from it takes the radius less the distance, squared without the item
     /// (a float, truncated), shown over its head; a blow that would take every hit point it has ends the battle instead, as the
     /// Shadow reaching its merger would (<see cref="ShadowDissipates"/>). Returns whether the battle ended.
     /// </summary>
@@ -202,7 +203,7 @@ public sealed partial class Battle
         }
         for (var i = 0; i < InPlay; i++)
         {
-            if (_slots[i] is not { } c || c == shadow || c.Gone || c.Sheet.IsDead || c.Sheet.Sheet.Category == EntityCategory.Chaos)
+            if (_slots[i] is not { } c || c == shadow || c.Gone || c.Sheet.IsDead || !Casting.Allows(rules.Harms, c.Sheet))
                 continue;
             var distance = Vector2.Distance(c.Cell, shadow.Cell);
             if (rules.Radius <= distance)

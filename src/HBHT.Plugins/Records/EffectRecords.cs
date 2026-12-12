@@ -85,7 +85,27 @@ public record Effect
 {
     [JsonPropertyOrder(1)]
     public EffectFor For { get; init; }
+
+    /// <summary>Every effect's <c>type</c>, as a record writes it, by its class.</summary>
+    private static readonly Dictionary<Type, string> TypeNames = typeof(Effect).GetCustomAttributes(typeof(JsonDerivedTypeAttribute), false)
+        .Cast<JsonDerivedTypeAttribute>().ToDictionary(a => a.DerivedType, a => (string)a.TypeDiscriminator!);
+
+    /// <summary>The types an effect can be, as records write them.</summary>
+    public static IReadOnlyCollection<string> Types => TypeNames.Values;
+
+    /// <summary>An effect's <c>type</c>, as a record writes it; null for one no build knows.</summary>
+    public static string? TypeOf(Effect effect) => TypeNames.GetValueOrDefault(effect.GetType());
 }
+
+/// <summary>
+/// The effects that don't work in a battle while the entity that says so is in it (<see cref="EntityCombat.Bars"/>), whoever they're
+/// from: a barred effect of a potion, a flask or a spell doesn't land, a spell that has one fails once it's cast, and a skill's action
+/// that has one is refused. 1.0's Shadow bars healing (<c>Entity.HealPercent</c>, <c>0x800715DC</c>) and Teleportation
+/// (<c>Combatant.ResistRoll</c>, <c>0x80064298</c>). What already lasts on someone goes on.
+/// </summary>
+/// <param name="Effects">The effects' types, as records write them: <c>heal</c>, <c>teleport</c>.</param>
+/// <param name="Says">What the battle says of a skill's action it refuses; with none, that it failed.</param>
+public sealed record EffectBar(IReadOnlyList<string> Effects, string? Says = null);
 
 /// <summary>
 /// Changes a stat's base and modified values while it lasts (<c>Entity.AddStat</c>, <c>CharStats::AddModdedMagic</c>), so
@@ -126,10 +146,12 @@ public sealed record DamagePerRoundEffect(Dice Dice) : Effect;
 public sealed record PoisonEffect(Magnitude Amount) : Effect;
 
 /// <summary>
-/// Heals the cast's margin each round while it lasts, and each time trek ages it; by day only if <see cref="DayOnly"/>.
-/// Photosynthesis, and the Ring of Healing worn.
+/// Heals <paramref name="Amount"/> at the level and <paramref name="PerMargin"/> times the cast's margin each round while it lasts, and
+/// each time trek ages it; by day only if <see cref="DayOnly"/>. Photosynthesis, and the Ring of Healing worn: the margin.
 /// </summary>
-public sealed record HealPerRoundEffect(bool DayOnly = true) : Effect;
+/// <param name="PerMargin">Hit points for each point of the cast's margin after the resist step; a potion's margin is 0, an enchantment's its level.</param>
+public sealed record HealPerRoundEffect(bool DayOnly = true, Magnitude? Amount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int PerMargin = 0) : Effect;
 
 /// <summary>
 /// Heals once: a share of the maximum hit points, drawn whole from <c>Low</c>–<c>High</c> percent (<c>Entity::HealByPotion</c>), the
@@ -197,8 +219,13 @@ public sealed record DispelEffect(RecordId School) : Effect;
 /// <summary>Holds the battle at night or by day while it lasts, ending the other's effects on everyone (<c>Entity.SetLight</c>). Darkness and Light.</summary>
 public sealed record PartOfDayEffect(bool Night) : Effect;
 
-/// <summary>When a hit would kill the target, it heals twice the cast's margin instead, and the effect ends. Cheat Death.</summary>
-public sealed record CheatDeathEffect : Effect;
+/// <summary>
+/// When a hit would kill the target, it heals <paramref name="Amount"/> at the level and <paramref name="PerMargin"/> times the cast's
+/// margin instead, and the effect ends. Cheat Death: twice the margin.
+/// </summary>
+/// <param name="PerMargin">Hit points for each point of the cast's margin after the resist step; a potion's margin is 0, an enchantment's its level.</param>
+public sealed record CheatDeathEffect(Magnitude? Amount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int PerMargin = 0) : Effect;
 
 /// <summary>Adds to the target's counter, which a resist roll spends to turn a spell away (<c>Combatant</c> <c>+0x28</c>). Mirror, 3 a level.</summary>
 public sealed record ReflectEffect(Magnitude Amount) : Effect;
@@ -215,24 +242,49 @@ public sealed record FleeEffect : Effect;
 /// <summary>The caster moves to the placed point, if no one stands there. Teleportation.</summary>
 public sealed record TeleportEffect : Effect;
 
-/// <summary>Shows the target's details, more at a higher level. Sense Aura.</summary>
-public sealed record SenseAuraEffect : Effect;
+/// <summary>
+/// Shows the target's name and details (<c>Entity.SenseAura</c>, <c>0x80070070</c>), each from the cast's level given, or never with
+/// none. Sense Aura: 1, 3, 5, 7 and 9, in this order.
+/// </summary>
+/// <param name="Rank">Whether it leads the enemies or follows.</param>
+/// <param name="HitPoints">Its maximum hit points.</param>
+/// <param name="Level">Its Level.</param>
+/// <param name="Resistances">Its first two resistances.</param>
+/// <param name="Protection">Its protection.</param>
+public sealed record SenseAuraEffect(int? Rank = null, int? HitPoints = null, int? Level = null, int? Resistances = null, int? Protection = null) : Effect;
 
 /// <summary>Shows the moon's or the sun's phase on the HUD. Detect Moon Phase and Detect Sun Phase.</summary>
 public sealed record RevealPhaseEffect(bool Sun) : Effect;
 
-/// <summary>
-/// A blast, once (<c>Combatant.FlaskDamage</c>, <c>FlaskExplosion</c>): the dice, then each combatant takes them over its squared
-/// distance from where it bursts, from hit points, or from Stamina with <see cref="Stamina"/>. A flask's bursts where it lands, with
-/// the dice its throw rolled; a spell's or a drunk potion's about its target, rolled as it lands. The four flasks.
-/// </summary>
-public sealed record BlastEffect(Dice Dice, bool Stamina = false) : Effect;
+/// <summary>What a burst is divided by, by how far off a combatant is in cells (<c>Combatant.FlaskExplosion</c>, <c>0x800652F8</c>).</summary>
+public enum BurstFalloff
+{
+    /// <summary>The distance squared, at least 1: 1.0's, which keeps it in a byte, so from 16 cells it wraps.</summary>
+    Square,
+    /// <summary>The distance, in whole cells, at least 1.</summary>
+    Distance,
+    /// <summary>Nothing: everyone it reaches takes it whole.</summary>
+    None,
+}
 
 /// <summary>
-/// A corrosion, bursting with any blast: a radius drawn, and each combatant within it takes a protection effect of the radius over
-/// its squared distance, until the battle ends, instead of the blast's share. The Acid flask.
+/// A blast, once (<c>Combatant.FlaskDamage</c>, <c>FlaskExplosion</c>): the dice, then each combatant takes its share of them by its
+/// distance from where it bursts, from hit points, or from Stamina with <see cref="Stamina"/>. A flask's bursts where it lands, with
+/// the dice its throw rolled; a spell's or a drunk potion's about its target, rolled as it lands. The four flasks, by the square.
 /// </summary>
-public sealed record CorrodeEffect(Dice Radius) : Effect;
+/// <param name="Falloff">What the dice are divided by for each; one whose share is under 1 takes nothing.</param>
+/// <param name="Reach">How many cells off it reaches at most; with none, as far as a share is 1.</param>
+public sealed record BlastEffect(Dice Dice, bool Stamina = false, BurstFalloff Falloff = BurstFalloff.Square, int? Reach = null) : Effect;
+
+/// <summary>
+/// A corrosion, bursting with any blast: a strength drawn, and each combatant whose share of it by its distance is 1 or more has its
+/// protection changed by <paramref name="Amount"/> at that share, as at a cast's level, for the record's duration, instead of taking the
+/// blast's share. The Acid flask: a point off for each.
+/// </summary>
+/// <param name="Radius">The strength: by the square, 1.0's falloff, it's the furthest squared distance it reaches.</param>
+/// <param name="Falloff">What the strength is divided by for each.</param>
+/// <param name="Reach">How many cells off it reaches at most; with none, as far as a share is 1.</param>
+public sealed record CorrodeEffect(Dice Radius, Magnitude Amount, BurstFalloff Falloff = BurstFalloff.Square, int? Reach = null) : Effect;
 
 /// <summary>
 /// Raises a stat that damage has lowered below its base back toward it, once, by the magnitude at the level, never past the base
@@ -289,6 +341,15 @@ public enum Resisted
 /// points under 4, else 3, half for a failed cast, a tenth of them (<c>0x800D29F0</c>) on a d100.
 /// </param>
 /// <param name="MaxLevel">A spell's highest level.</param>
+/// <param name="Cost">What a cast costs in Stamina, off the spell's own (<see cref="SpellRecord.Stamina"/>).</param>
+/// <param name="LevelsPerTarget">
+/// A by-level spell takes a target for each so many of the cast's levels, rounded up (<c>Combatant.SpellTargetCount</c>,
+/// <c>0x80060818</c>): 2.
+/// </param>
+/// <param name="PotionMargin">
+/// The margin a potion's or flask's effects land at, a byte, which a dispel and a cure that beats margins weigh: 255, as the original's
+/// Antidote adds its Remove Poison. A lasting one's record keeps 0, as the original's potion record has no margin.
+/// </param>
 /// <param name="SpellEffects">A character's room for spells' effects (<c>entity+0x34</c>, 15).</param>
 /// <param name="PotionEffects">A character's room for potions' effects (<c>entity+0x38</c>, 7).</param>
 /// <param name="Refused">
@@ -304,6 +365,9 @@ public sealed record MagicRecord(
     int MostDisabled,
     UseImprovement Improvement,
     int MaxLevel,
+    CastCost Cost,
+    int LevelsPerTarget,
+    int PotionMargin,
     int SpellEffects = 15,
     int PotionEffects = 7,
     RecordId? Refused = null,
@@ -347,6 +411,12 @@ public sealed record MagicPresentation(
 /// </summary>
 public sealed record CastChance(int Intelligence, int Level, int CasterLevel, int Minimum,
     DayFactors ByPartOfDay, CriticalRoll? Critical = null);
+
+/// <summary>
+/// What a cast costs in Stamina (<c>0x80070EFC</c>): the spell's Stamina less <c>PerLevel</c> a level of the cast, at least <c>Least</c>.
+/// 1.0's is a point a level, and 1.
+/// </summary>
+public sealed record CastCost(int PerLevel, int Least);
 
 /// <summary>
 /// The resist roll's target: Willpower × <c>Willpower</c> + Endurance × <c>Endurance</c> + level × <c>Level</c>, plus wards; a

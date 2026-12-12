@@ -48,29 +48,32 @@ public interface IMagicHost
     /// <summary>The caster moves to the placed point if no one stands there (<c>Entity.Teleport</c>). Whether it moved.</summary>
     bool Teleport(Combatant caster);
 
-    /// <summary>Whether Teleportation is barred: the Shadow is in the battle.</summary>
-    bool TeleportBarred { get; }
-
-    /// <summary>Whether potions heal nothing: the Shadow is in the battle (<c>Entity.HealPercent</c>, <c>0x800715DC</c>).</summary>
-    bool HealingBarred => false;
+    /// <summary>
+    /// Whether someone in the battle bars an effect (<see cref="EntityCombat.Bars"/>), so it doesn't land: the Shadow, healing
+    /// (<c>Entity.HealPercent</c>, <c>0x800715DC</c>) and Teleportation.
+    /// </summary>
+    bool Bars(Effect effect) => false;
 
     /// <summary>Shows the target's details at the cast's level (Sense Aura, <c>0x80070070</c>).</summary>
-    void SenseAura(Combatant target, int level);
+    void SenseAura(Combatant target, int level, SenseAuraEffect shows);
 
     /// <summary>Shows the moon's or the sun's phase on the HUD (<c>0x800254C8</c>, <c>0x800254B4</c>).</summary>
     void RevealPhase(bool sun);
 
     /// <summary>
     /// A blast or a corrosion bursts about a cell (<c>Combatant.FlaskExplosion</c>, <c>0x800652F8</c>), as a flask, or any spell or potion
-    /// that carries one (docs/systems/magic.md#how-effects-land), lands: each living combatant in play within it takes its share of <paramref name="damage"/>, or
-    /// with a corrosion's radius drawn, loses protection for the battle instead. Trek has nothing to burst.
+    /// that carries one (docs/systems/magic.md#how-effects-land), lands: each living combatant in play within it takes its share of <paramref name="damage"/>
+    /// (<see cref="EffectRules.Share"/>), or with a corrosion's strength drawn, has its protection changed for a while instead. Trek has
+    /// nothing to burst.
     /// </summary>
     /// <param name="target">The one it landed on, whose own share lands again as the blow does.</param>
     /// <param name="source">The spell or potion it's from, whose record the corrosion leaves and whose visual it shows.</param>
-    /// <param name="stamina">The share comes off Stamina rather than hit points: Sleep Gas.</param>
-    /// <param name="corrode">A corrosion's radius, to draw: the Acid flask's.</param>
+    /// <param name="damage">The blast's dice, rolled already; 0 with no blast.</param>
+    /// <param name="blast">The blast, whose share comes off Stamina rather than hit points for Sleep Gas; null for a corrosion alone.</param>
+    /// <param name="corrode">A corrosion, whose strength is to draw: the Acid flask's.</param>
+    /// <param name="timer">How long the corrosion lasts, in the clock's ticks.</param>
     /// <param name="centre">The cell it bursts about; null for the target's.</param>
-    void Burst(Combatant target, RecordId source, int damage, bool stamina, Dice? corrode, (int X, int Z)? centre)
+    void Burst(Combatant target, RecordId source, int damage, BlastEffect? blast, CorrodeEffect? corrode, uint timer, (int X, int Z)? centre)
     {
     }
 

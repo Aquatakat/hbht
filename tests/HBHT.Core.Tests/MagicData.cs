@@ -20,7 +20,8 @@ internal static class MagicData
 
     public static readonly MagicRecord Record = new(RecordId.Decimal(RecordTypes.Magic, 0),
         new CastChance(4, 6, 1, 5, new DayFactors(0.75f, 1.25f, 1.25f, 0.75f, 0.75f), HitData.CastCritical),
-        new ResistRoll(3, 1, 1, 0.75f, 1.25f), RoundTicks: 600, MostDisabled: 2, Improvement: BattleData.Spell, MaxLevel: 10);
+        new ResistRoll(3, 1, 1, 0.75f, 1.25f), RoundTicks: 600, MostDisabled: 2, Improvement: BattleData.Spell, MaxLevel: 10,
+        Cost: new CastCost(1, 1), LevelsPerTarget: 2, PotionMargin: 255);
 
     /// <summary>The inventory's record, with the reagents' items.</summary>
     public static readonly InventoryRecord Inventory = new(RecordId.Decimal(RecordTypes.Inventory, 0), StackLimit: 99, GeneralSlots: 20,
@@ -52,7 +53,7 @@ internal static class MagicData
     public static readonly SpellRecord RemovePoison = Spell(0x0338, "Remove Poison", BaseSchools.Elemental,
         [new CureEffect([Poison.Id], BeatsMargin: true)], count: SpellTargetCount.One, ai: 83);
 
-    public static readonly SpellRecord CheatDeath = Spell(0x033F, "Cheat Death", BaseSchools.Necromancy, [new CheatDeathEffect()], Cast,
+    public static readonly SpellRecord CheatDeath = Spell(0x033F, "Cheat Death", BaseSchools.Necromancy, [new CheatDeathEffect(PerMargin: 2)], Cast,
         count: SpellTargetCount.One, ai: 82);
 
     public static readonly SpellRecord SpiritShield = Spell(0x031C, "Spirit Shield", BaseSchools.Necromancy,
@@ -79,7 +80,7 @@ internal static class MagicData
     public static readonly SpellRecord DispelNaming = Spell(0x0322, "Dispel Naming", BaseSchools.Unschooled, [new DispelEffect(BaseSchools.Naming)],
         type: SpellTargetType.Area, count: SpellTargetCount.All, ai: 81);
 
-    public static readonly SpellRecord Photosynthesis = Spell(0x0339, "Photosynthesis", BaseSchools.Star, [new HealPerRoundEffect()], Cast,
+    public static readonly SpellRecord Photosynthesis = Spell(0x0339, "Photosynthesis", BaseSchools.Star, [new HealPerRoundEffect(PerMargin: 1)], Cast,
         ai: 83);
 
     public static readonly SpellRecord VsNaming = Spell(0x031E, "vs. Naming", BaseSchools.Unschooled,
@@ -102,7 +103,7 @@ internal static class MagicData
         BasePotion.FireFlask => ([new BlastEffect(new Dice(4))], null),
         BasePotion.InfernoFlask => ([new BlastEffect(new Dice(8))], null),
         BasePotion.SleepGas => ([new BlastEffect(new Dice(0, 6, 15), Stamina: true)], null),
-        BasePotion.AcidFlask => ([new BlastEffect(new Dice(2)), new CorrodeEffect(new Dice(2))], null),
+        BasePotion.AcidFlask => ([new BlastEffect(new Dice(2)), new CorrodeEffect(new Dice(2), Magnitude.Per(-1))], PotionTime),
         BasePotion.Healing => ([new HealEffect(15, 25)], null),
         BasePotion.Curing => ([new HealEffect(40, 60)], null),
         BasePotion.Stamina => ([new CureEffect([Exhaustion.Id]), new StaminaEffect(Magnitude.Fixed(0), ToBase: true)], null),

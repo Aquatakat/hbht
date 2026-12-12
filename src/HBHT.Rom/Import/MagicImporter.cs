@@ -36,7 +36,9 @@ internal static class MagicImporter
     /// level, at least 5; <c>Combatant.ResistRoll</c>: Willpower × 3 + Endurance + level), the 600 a round is
     /// <c>EffectRecord.Age</c> (<c>0x8007ABD8</c>), the 2 enemies disabled at most is <c>Combatant.CheckDisableLimit</c>
     /// (<c>0x80063A00</c>), the improvement (<see cref="BattleFacts.Spell"/>) and its top, 10, are <c>ResolveCastRoll</c>'s, and 15 and 7 the sizes of the arrays at
-    /// <c>entity+0x34</c> and <c>+0x38</c>. The roll is turned by Wizard, as a blow's by Warrior (<see cref="HitFacts.CastCritical"/>).
+    /// <c>entity+0x34</c> and <c>+0x38</c>. A cast costs a point less a level, at least 1 (<c>0x80070EFC</c>); a by-level spell takes
+    /// (level + 1) ÷ 2 targets (<c>Combatant.SpellTargetCount</c>, <c>0x80060818</c>); and <c>DrinkPotion</c>'s Antidote adds its
+    /// Remove Poison at 255 (<c>0x80064C84</c>). The roll is turned by Wizard, as a blow's by Warrior (<see cref="HitFacts.CastCritical"/>).
     /// The floats are the code segment's, read per ROM; those by the moon's phase are Lunar's (<see cref="KindImporter.BuildAspects"/>).
     /// </summary>
     internal static MagicRecord BuildMagic(CastingFactors factors) => new(
@@ -46,7 +48,10 @@ internal static class MagicImporter
         RoundTicks: 600,
         MostDisabled: 2,
         BattleFacts.Spell(factors.Improvement),
-        MaxLevel: 10);
+        MaxLevel: 10,
+        new CastCost(PerLevel: 1, Least: 1),
+        LevelsPerTarget: 2,
+        PotionMargin: 255);
 
     /// <summary>The Stealth potion, whose effects alone outlast a battle (<c>Entity.ClearEffects</c>, <c>0x80071830</c>; <see cref="ItemRecord.KeptAfterBattle"/>).</summary>
     internal const int StealthPotion = 16;
@@ -207,9 +212,9 @@ internal static class MagicImporter
             F(0x030F, "Detecting Traps", 0, []),
             F(0x0310, "Endurance", 52, [Boost(Endurance, 2)], Lasting),
             F(0x0311, "Opening", 0, []),
-            F(0x0312, "Sense Aura", 0, [new SenseAuraEffect()], resisted: Resisted.Always),
+            F(0x0312, "Sense Aura", 0, [new SenseAuraEffect(Rank: 1, HitPoints: 3, Level: 5, Resistances: 7, Protection: 9)], resisted: Resisted.Always),
             F(0x0313, "Weakness", 32, [Boost(Endurance, -2)], Lasting, Resisted.Always),
-            F(0x033F, "Cheat Death", 82, [new CheatDeathEffect()], Lasting),
+            F(0x033F, "Cheat Death", 82, [new CheatDeathEffect(PerMargin: 2)], Lasting),
             F(0x033B, "Acid Bolt", 22, [Burn(1)], Lasting, Resisted.Always),
             F(0x0334, "Aura of Death", 0, [new MoraleEffect(Magnitude.Per(-1))], Lasting, Resisted.Always),
             F(0x0333, "Wraith Touch", 36, [new DrainStatEffect(wraithStats, new Dice(2))], UntilBattleEnds, Resisted.Always),
@@ -233,7 +238,7 @@ internal static class MagicImporter
             F(0x0322, "Dispel Naming", 81, [Dispel(MagicSchool.Naming)]),
             F(0x0323, "Dispel Necro", 81, [Dispel(MagicSchool.Necromancy)]),
             F(0x0324, "Dispel Star", 81, [Dispel(MagicSchool.Star)]),
-            F(0x0339, "Photosynthesis", 83, [new HealPerRoundEffect(DayOnly: true)], Lasting),
+            F(0x0339, "Photosynthesis", 83, [new HealPerRoundEffect(DayOnly: true, PerMargin: 1)], Lasting),
             F(0x0335, "Solar Wrath", 0, [new MoraleEffect(Magnitude.Per(-1))], Lasting, Resisted.Always),
             F(0x0326, "Starlight Shield", 61, [LeakyShield()], Lasting),
             F(0x0327, "Detect Moon Phase", 0, [new RevealPhaseEffect(Sun: false)]),
@@ -270,9 +275,26 @@ internal static class MagicImporter
             {
                 Effects = fact.Effects, Duration = fact.Duration, Resisted = fact.Resisted,
                 NotResistedBy = fact.NotResistedBy, Filter = fact.Filter, Appeal = fact.Ai,
-                Targeting = s.Targeting with { Blast = fact.Area },
+                Targeting = Targeting(s.Targeting, fact),
             };
         })];
+    }
+
+    /// <summary>
+    /// A spell's targeting with what <c>Combatant.CanCast</c> (<c>0x80060C38</c>) does by its kind: a placed area's radius is the cast's
+    /// level; Teleportation takes only its caster, where the DB has one of the party, and its marker is 1 wide
+    /// (<c>Combat.DrawTargetCounts</c>, <c>0x80021448</c>); and Sense Aura's range isn't tested.
+    /// </summary>
+    private static SpellTargeting Targeting(SpellTargeting db, Fact fact)
+    {
+        var teleports = fact.Effects.Any(e => e is TeleportEffect);
+        return db with
+        {
+            Count = teleports ? SpellTargetCount.Self : db.Count,
+            Blast = fact.Area,
+            Radius = teleports ? Magnitude.Fixed(1) : db.Placed ? Magnitude.Per(1) : null,
+            AnyDistance = fact.Effects.Any(e => e is SenseAuraEffect),
+        };
     }
 
     /// <summary>The spell kind the AI's area code keys by (Fireball's, the byte at <c>0x800E2B48</c> or'd with <c>0x300</c>).</summary>
@@ -297,11 +319,12 @@ internal static class MagicImporter
     /// </summary>
     public static (IReadOnlyList<Effect>? Effects, EffectDuration? Duration) Potion(int potion) => potion switch
     {
-        // The flasks: 4d6, 8d6, 15 flat from Stamina, and 2d6 with a radius of 2d6 for the corrosion (FlaskDamage rolls all three).
+        // The flasks: 4d6, 8d6, 15 flat from Stamina, and 2d6 with a radius of 2d6 for the corrosion (FlaskDamage rolls all three), each
+        // over the squared distance; the corrosion is a potion record of kind 3 and that power, a point of protection off for each.
         0 => ([new BlastEffect(new Dice(4))], null),
         1 => ([new BlastEffect(new Dice(8))], null),
         2 => ([new BlastEffect(new Dice(0, 6, 15), Stamina: true)], null),
-        3 => ([new BlastEffect(new Dice(2)), new CorrodeEffect(new Dice(2))], null),
+        3 => ([new BlastEffect(new Dice(2)), new CorrodeEffect(new Dice(2), Magnitude.Per(-1))], PotionLasts),
         // Healing and Curing heal 15-25 and 40-60 percent of the maximum (Entity.HealPercent, 0x800715DC).
         4 => ([new HealEffect(15, 25)], null),
         5 => ([new CureEffect([Spell(0x0318)]), new StaminaEffect(Magnitude.Fixed(0), ToBase: true)], null),
