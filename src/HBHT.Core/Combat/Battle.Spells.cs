@@ -584,7 +584,7 @@ public sealed partial class Battle
     /// </summary>
     internal static int MarginAfter(CastOutcome outcome, int castMargin) =>
         outcome.Result == CastResult.NotCast && outcome.Refusal is not (CastRefusal.Failed or CastRefusal.NeedsTrueName
-            or CastRefusal.TooLarge or CastRefusal.NeedsSolar or CastRefusal.NeedsLunar or CastRefusal.WrongTime) ? -2 : castMargin;
+            or CastRefusal.TooLarge or CastRefusal.NeedsAspect or CastRefusal.WrongTime) ? -2 : castMargin;
 
     /// <summary>
     /// A potion's visual on a body (<c>Combatant.AttachSpellVisual</c>, <c>0x80064B10</c>), as it's drunk or a flask's blast hurts it:

@@ -255,7 +255,7 @@ internal static class ItemImporter
         var resistances = b.Resist == Element.None ? null
             : new Dictionary<RecordId, float> { [Numbering.Element(b.Resist)!.Value] = b.ResistAmount * ResistanceStep };
         var bonuses = new ItemBonuses(
-            b.Aspect,
+            Numbering.Aspect(b.Aspect),
             stats.Count == 0 ? null : stats,
             skills.Count == 0 ? null : skills,
             b.Spell.IsNone ? null : new ItemSpell(DbRecordIds.Required(b.Spell), spellLevel, b.SpellCharges),

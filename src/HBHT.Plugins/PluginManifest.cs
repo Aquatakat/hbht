@@ -178,8 +178,11 @@ public static class BasePlugin
     /// 91 gives the combat record its <c>round</c>, <c>field</c>, <c>enemies</c>, <c>rewards</c> and <c>improvement</c> (ADR 0047), Dexterity's
     /// record its <c>turns</c> and its <c>field</c>, read from the ROM as the enemies' <c>trim</c> is, and the performance its
     /// <c>improvement</c>; the magic record's becomes the same five numbers in place of its share alone.
+    /// 92 writes the aspects (ADR 0048), <c>aidyn:aspect/1</c> and <c>/2</c>, which entities, items and spells name; the elements' <c>school</c>,
+    /// <c>aspect</c> and <c>everySpell</c>; Chaos's <c>spellbook</c>; a spell's <c>needsAspect</c> in place of two specials; and names the parts of
+    /// the day in the magic record's cast chance, whose factors by the moon are Lunar's.
     /// </summary>
-    public const int ImporterVersion = 91;
+    public const int ImporterVersion = 92;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

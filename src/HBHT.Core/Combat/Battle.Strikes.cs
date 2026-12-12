@@ -82,17 +82,12 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// The aspect on a chance (<c>Combatant.AspectScale</c>): a Lunar attacker's × 1.25 at night and × 0.75 by day, a Solar one's the
-    /// other way round (<c>0x800D2990</c>, <c>0x800D2994</c>).
+    /// The aspect on a chance (<c>Combatant.AspectScale</c>, <c>0x80062CF8</c>), by its record's factors for the part of the day
+    /// (<see cref="AspectRecord.Fighting"/>, ADR 0048): a Lunar attacker's × 1.25 at night and × 0.75 by day, a Solar one's the other
+    /// way round.
     /// </summary>
-    public int AspectScale(Character c, int chance)
-    {
-        if (c.Aspect == Aspect.None)
-            return chance;
-        var night = PartOfDay == PartOfDay.Night;
-        var favoured = c.Aspect == Aspect.Lunar ? night : !night;
-        return (short)(int)(chance * (favoured ? 1.25f : 0.75f));
-    }
+    public int AspectScale(Character c, int chance) =>
+        c.Rules.AspectOf(c.Aspect)?.Fighting is { } factors ? (short)(int)(chance * factors.At((int)PartOfDay)) : chance;
 
     /// <summary>
     /// An attack's chance (ADR 0043): its formula's terms and factors (<see cref="HitFormulas.Chance"/>), then the attacker's aspect and

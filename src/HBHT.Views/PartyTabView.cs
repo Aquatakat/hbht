@@ -709,7 +709,7 @@ public partial class PartyTabView : Control
     {
         var icons = new List<(RecordId, int)>();
         var x = IconsAt.X;
-        if (MenuImages.AspectIcon(member.Aspect) is { } aspect)
+        if (MenuImages.AspectIcon(member.Rules, member.Aspect) is { } aspect)
         {
             icons.Add((aspect, x));
             x += _ui.Size(aspect).X + 2;

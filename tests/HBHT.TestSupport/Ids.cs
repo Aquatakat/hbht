@@ -53,6 +53,9 @@ public static class RecordIds
     /// <summary>Element <paramref name="n"/>, <c>aidyn:element/n</c> (1 Earth to 16 Holy).</summary>
     public static RecordId Element(int n) => RecordId.Decimal(RecordTypes.Element, n);
 
+    /// <summary>Aspect <paramref name="n"/>, <c>aidyn:aspect/n</c>: 1 Lunar, 2 Solar.</summary>
+    public static RecordId Aspect(int n) => RecordId.Decimal(RecordTypes.Aspect, n);
+
     /// <summary>Animation request <paramref name="n"/>, <c>aidyn:request/n</c>.</summary>
     public static RecordId Request(int n) => RecordId.Decimal(RecordTypes.Request, n);
 }

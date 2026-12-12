@@ -5,7 +5,7 @@ namespace HBHT.Rom.Engine;
 /// factors (<c>Combatant.CastChance</c>, <c>0x80063CA0</c>), the spell-improvement factor (<c>ResolveCastRoll</c>, <c>0x80063DF4</c>) and the
 /// resist roll's aspect factors (<c>ResistRoll</c>, <c>0x80064298</c>). Identical in all three ROMs.
 /// </summary>
-/// <param name="ByMoon">A Lunar caster's factor by the moon's phase (<c>0x800D29CC</c>, 4 floats).</param>
+/// <param name="ByMoon">A Lunar caster's factor by the moon's phase (<c>0x800D29CC</c>, 4 floats), new first.</param>
 /// <param name="ByPartOfDay">Anyone else's by the part of the day, night last (<c>0x800D29DC</c>, 5 floats).</param>
 /// <param name="Improvement">The chance of a spell's improving, per point (<c>0x800D29F0</c>).</param>
 /// <param name="SameAspect">The resist roll's factor when the target's aspect is the caster's (<c>0x800D29F8</c>).</param>

@@ -241,7 +241,7 @@ public sealed class PluginSet
             }
             CheckShape(id, json, type, "", problems);
             foreach (var (path, message) in Rules(record).Concat(AiRules.Problems(record, this)).Concat(WandererRules.Problems(record, this))
-                .Concat(BattleNumberRules.Problems(record, this)))
+                .Concat(BattleNumberRules.Problems(record, this)).Concat(MagicKindRules.Problems(record, this)))
                 problems.Add(new RecordProblem(id, path, Blame(id, path), message));
         }
         // ADR 0035: one chunk to a cell, the later plugin's claim the problem.

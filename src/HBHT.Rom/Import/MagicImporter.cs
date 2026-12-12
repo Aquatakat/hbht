@@ -37,11 +37,11 @@ internal static class MagicImporter
     /// <c>EffectRecord.Age</c> (<c>0x8007ABD8</c>), the 2 enemies disabled at most is <c>Combatant.CheckDisableLimit</c>
     /// (<c>0x80063A00</c>), the improvement (<see cref="BattleFacts.Spell"/>) and its top, 10, are <c>ResolveCastRoll</c>'s, and 15 and 7 the sizes of the arrays at
     /// <c>entity+0x34</c> and <c>+0x38</c>. The roll is turned by Wizard, as a blow's by Warrior (<see cref="HitFacts.CastCritical"/>).
-    /// The floats are the code segment's, read per ROM.
+    /// The floats are the code segment's, read per ROM; those by the moon's phase are Lunar's (<see cref="KindImporter.BuildAspects"/>).
     /// </summary>
     internal static MagicRecord BuildMagic(CastingFactors factors) => new(
         RecordId.Decimal(RecordTypes.Magic, 0),
-        new CastChance(Intelligence: 4, Level: 6, CasterLevel: 1, Minimum: 5, factors.ByPartOfDay, factors.ByMoon, HitFacts.CastCritical),
+        new CastChance(Intelligence: 4, Level: 6, CasterLevel: 1, Minimum: 5, DayFactors.From(factors.ByPartOfDay), HitFacts.CastCritical),
         new ResistRoll(3, 1, 1, factors.SameAspect, factors.OtherAspect),
         RoundTicks: 600,
         MostDisabled: 2,

@@ -528,4 +528,47 @@ public sealed class ValidationTests : IDisposable
             set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
                 .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
+
+    [Fact]
+    public void AspectsReadAndWhatNamesNoneOrAFactorBelow0IsAProblem()
+    {
+        var set = PluginSet.Load([Plugin("mymod", null, ("magic.json", """
+            [
+              { "id": "mymod:aspect/dusk", "name": "Dusk", "needed": "Only dusk will do!", "fighting": { "evening": 1.5, "midday": 0.5 },
+                "casting": { "evening": 2 }, "castingByMoon": [1, 1, 1, 2] },
+              { "id": "mymod:aspect/bad", "name": "Bad", "needed": "No!", "fighting": { "night": -1 }, "castingByMoon": [1, -1] },
+              { "id": "mymod:school/tide", "name": "Tide", "spellbook": ["mymod:school/tide", "mymod:school/none"] },
+              { "id": "mymod:element/tide", "name": "Tide", "school": "mymod:school/tide", "aspect": "mymod:aspect/none", "covers": ["mymod:aspect/dusk"] },
+              { "id": "mymod:spell/gloam", "name": "Gloam", "school": "mymod:school/tide", "stamina": 5, "targeting": { "type": "Enemy", "count": "One" },
+                "wizard": 1, "special": "None", "range": 3, "trainingCost": 100, "aspect": "mymod:aspect/dusk", "needsAspect": "mymod:school/tide",
+                "byPartOfDay": { "evening": -2 } }
+            ]
+            """))]);
+
+        var dusk = set.Get<AspectRecord>(RecordId.Parse("mymod:aspect/dusk"));
+        Assert.Equal([1f, 0.5f, 1f, 1.5f, 1f], Enumerable.Range(0, 5).Select(dusk.Fighting!.At));
+        // The time is against it only where it fights the worse: at midday, and at neither the hours it's neutral in nor its own.
+        Assert.Equal([1], Enumerable.Range(0, 5).Where(dusk.Opposed));
+        Assert.Equal(
+        [
+            ("mymod:aspect/bad", "castingByMoon"),
+            ("mymod:aspect/bad", "fighting"),
+            ("mymod:element/tide", "aspect"),
+            ("mymod:element/tide", "covers[0]"),
+            ("mymod:school/tide", "spellbook[1]"),
+            ("mymod:spell/gloam", "byPartOfDay"),
+            ("mymod:spell/gloam", "needsAspect"),
+        ],
+            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
+                .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void AnAspectsOldNameIsAProblemRatherThanAnAspect()
+    {
+        var set = PluginSet.Load([Plugin("mymod", null, ("items.json", """
+            [{ "id": "mymod:item/ring", "name": "Ring", "icon": "aidyn:image/0x0001", "price": 1, "kind": "Ring", "bonuses": { "aspect": "Solar" } }]
+            """))]);
+        Assert.Contains(set.Validate().Problems, p => p.Path == "bonuses.aspect");
+    }
 }

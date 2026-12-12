@@ -86,7 +86,7 @@ public sealed class CharacterImportTests(Na10Import fixture)
         Assert.False(sheet.TrueName);
         Assert.Equal(RecordId.Decimal(RecordTypes.Flag, 590), sheet.TrueNameFlag);
         Assert.True(sheet.Heavy);
-        Assert.Equal((Aspect.Solar, RomIds.School(MagicSchool.Chaos), EntityCategory.Party),
+        Assert.Equal(((RecordId?)BaseAspects.Solar, RomIds.School(MagicSchool.Chaos), EntityCategory.Party),
             (sheet.Aspect, sheet.School, sheet.Category));
         Assert.Equal(2, sheet.Damage);
     }
@@ -351,7 +351,9 @@ public sealed class CharacterImportTests(Na10Import fixture)
         {
             var spell = spells[DbRecordIds.For(rom.Id)!.Value];
             Assert.Equal(rom.ExpModifier * 50, spell.TrainingCost);
-            Assert.Equal((int)rom.Special, (int)spell.Special);
+            // 3 and 4, the two for an aspect, are the aspect the target needs (ADR 0048): Aura of Death a Solar one and Solar Wrath a Lunar.
+            Assert.Equal((rom.Special is 3 or 4 ? 0 : (int)rom.Special, rom.Special switch { 3 => BaseAspects.Solar, 4 => BaseAspects.Lunar, _ => (RecordId?)null }),
+                ((int)spell.Special, spell.NeedsAspect));
             Assert.Equal((int)rom.TargetCount, (int)spell.Targeting.Count);
         });
     }

@@ -102,7 +102,7 @@ public sealed partial class Character
     public ActiveEffect? ApplyPotionEffect(RecordId potion, int power, uint timer)
     {
         var effects = Rules.Magic.Potion(potion)?.Effects?.Where(EffectRules.Lasting).ToList() ?? [];
-        return AddEffect(potion, effects, power, Schools.Unschooled, 0, timer, null, null, null);
+        return AddEffect(potion, effects, power, CharacterRules.Unschooled, 0, timer, null, null, null);
     }
 
     /// <summary>

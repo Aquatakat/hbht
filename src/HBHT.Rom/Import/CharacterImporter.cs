@@ -219,7 +219,7 @@ internal static class CharacterImporter
             throw new InvalidDataException($"Entity {e.Id} has {e.Weapons.Count} weapon slots.");
         var (skills, weaponSkills) = SkillSlots.Maps([.. e.Skills.Concat(e.WeaponSkills).Append(e.ShieldSkill).Select(Skill)]);
         RecordId? Weapon(int slot) => e.Weapons[slot].IsNone ? null : Record(e.Weapons[slot], DbType.Weapon, e.Id);
-        var sheet = new EntitySheet(category, e.Aspect, Numbering.School(e.School), e.HasTrueName != 0, e.IsHeavy != 0, e.Level,
+        var sheet = new EntitySheet(category, Numbering.Aspect(e.Aspect), Numbering.School(e.School), e.HasTrueName != 0, e.IsHeavy != 0, e.Level,
             Enumerable.Range(0, 6).ToDictionary(n => RecordId.Decimal(RecordTypes.Stat, n), n => (int)e.Stats[n]),
             skills, weaponSkills, spells,
             new EntityWeapons(Weapon(0), Weapon(1), Weapon(2)),
@@ -252,9 +252,18 @@ internal static class CharacterImporter
 
     private static SpellRecord Spell(GameDb db, RomSpellRecord s, int position, ItemTables? items, MenuTables? menu)
     {
-        var special = (SpellSpecial)s.Special;
-        if (!Enum.IsDefined(special))
-            throw new InvalidDataException($"Spell {s.Id} has special {s.Special}.");
+        // The byte's values (Casting.Requirement, 0x800712C0, and Spell.TimeRequirement, 0x80071260): 3 and 4 are an aspect the target needs.
+        var (special, needs) = s.Special switch
+        {
+            0 => (SpellSpecial.None, Aspect.None),
+            1 => (SpellSpecial.TrueName, Aspect.None),
+            2 => (SpellSpecial.Heavy, Aspect.None),
+            3 => (SpellSpecial.None, Aspect.Solar),
+            4 => (SpellSpecial.None, Aspect.Lunar),
+            5 => (SpellSpecial.Day, Aspect.None),
+            6 => (SpellSpecial.Night, Aspect.None),
+            _ => throw new InvalidDataException($"Spell {s.Id} has special {s.Special}."),
+        };
         // unk1E's bits: 1 Lunar and 2 Solar, which Combatant.ResistRoll and SpellResistanceApplies read; 0x10 a placed area,
         // which CanCast, BeginSpellTargeting and IsResistable read. 0x20, 0x40 and 0x80 nothing in 1.0 reads (docs/formats/db.md).
         var aspect = (s.Unk1E & 3) switch
@@ -282,7 +291,7 @@ internal static class CharacterImporter
                 ? RecordId.Hex(RecordTypes.Image, items.SpellSymbolIcons[symbol]) : null,
             menu is null ? null : ItemImporter.Description(db, RomStringTable.Spells, menu.SpellDescriptions, s.Id),
             position,
-            Aspect: aspect);
+            Aspect: Numbering.Aspect(aspect), NeedsAspect: Numbering.Aspect(needs));
     }
 
     /// <summary>Strength's place among the stats, whose record carries its tiers (ADR 0043).</summary>

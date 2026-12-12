@@ -31,9 +31,10 @@ internal static class Characters
         Magic = MagicData.Rules,
         Schools = Kinds.Schools,
         Elements = Kinds.Elements,
+        Aspects = Kinds.Aspects,
     };
 
-    public static readonly SpellRecord Fireball = Spell(0x0305, Magic.Schools.Elemental, wizard: 3, cost: 200);
+    public static readonly SpellRecord Fireball = Spell(0x0305, BaseSchools.Elemental, wizard: 3, cost: 200);
 
     public static SpellRecord Spell(int id, RecordId school, int wizard, int cost) => new(RecordId.Hex(RecordTypes.Spell, id),
         $"Spell {id:X4}", school, 5, new SpellTargeting(SpellTargetType.Enemy, SpellTargetCount.One), wizard, SpellSpecial.None, 3,
@@ -44,7 +45,7 @@ internal static class Characters
     {
         var (skills, weaponSkills) = SkillSlots.Maps(SkillSlots.ToArray(new SkillLevels(0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 3, 1),
             new WeaponSkillLevels(Hafted: 1, Missile: 3, Pole: 0, Sword: 3, Thrown: 0), 3));
-        return new(RecordId.Hex(RecordTypes.Entity, 0x023F), "Alaron", Sheet: new EntitySheet(EntityCategory.Party, Aspect.Solar, Magic.Schools.Chaos,
+        return new(RecordId.Hex(RecordTypes.Entity, 0x023F), "Alaron", Sheet: new EntitySheet(EntityCategory.Party, BaseAspects.Solar, BaseSchools.Chaos,
             TrueName: false, Heavy: true, level, new Dictionary<RecordId, int>
             {
                 [RecordIds.Stat(0)] = 18, [RecordIds.Stat(1)] = 12, [RecordIds.Stat(2)] = 15, [RecordIds.Stat(3)] = 15, [RecordIds.Stat(4)] = 15, [RecordIds.Stat(5)] = 30,
@@ -426,7 +427,7 @@ public class TrainingTests
     [Fact]
     public void ANewSpellComesFromATrainerOfTheRightSchoolToAGoodEnoughWizard()
     {
-        var niesen = Characters.Create(Characters.Alaron().WithSchool(Magic.Schools.Elemental).WithSkills(new SkillLevels(Wizard: 3)));
+        var niesen = Characters.Create(Characters.Alaron().WithSchool(BaseSchools.Elemental).WithSkills(new SkillLevels(Wizard: 3)));
         niesen.SpendableExp = 1000;
         var gold = 1000u;
         var fireball = Characters.Fireball;
@@ -439,9 +440,9 @@ public class TrainingTests
         Assert.True(learnt);
         Assert.Equal(1, niesen.FindSpell(fireball.Id)!.Level);
 
-        var star = Characters.Spell(0x0330, Magic.Schools.Star, wizard: 1, cost: 100);
+        var star = Characters.Spell(0x0330, BaseSchools.Star, wizard: 1, cost: 100);
         Assert.Equal(TrainingRefusal.WrongSchool, Training.QuoteSpell(niesen, star, trainer, gold).Refusal);
-        var hard = Characters.Spell(0x0331, Magic.Schools.Unschooled, wizard: 4, cost: 100);
+        var hard = Characters.Spell(0x0331, BaseSchools.Unschooled, wizard: 4, cost: 100);
         Assert.Equal(TrainingRefusal.WizardTooLow, Training.QuoteSpell(niesen, hard, trainer, gold).Refusal);
     }
 

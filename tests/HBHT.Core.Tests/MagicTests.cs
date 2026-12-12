@@ -67,7 +67,7 @@ public sealed class MagicTests
         var alaron = Alaron();
         var first = Cast(alaron, MagicData.Endurance, 4);
         alaron.AgeRound(null, null, PartOfDay.Midday, new Lcg());
-        Assert.Null(alaron.AddEffect(MagicData.Endurance.Id, MagicData.Endurance.Effects!, 6, Magic.Schools.Naming, 4, 9999, null, null, null));
+        Assert.Null(alaron.AddEffect(MagicData.Endurance.Id, MagicData.Endurance.Effects!, 6, BaseSchools.Naming, 4, 9999, null, null, null));
         Assert.Equal(6600u, Assert.Single(alaron.Effects).Timer);
         Assert.Same(first, alaron.Effects[0]);
     }
@@ -76,7 +76,7 @@ public sealed class MagicTests
     public void AMoraleSpellLeavesNoRecordOnOneWithNoMorale()
     {
         // Entity.AddEffect's case for Aura of Death and Solar Wrath (0x800702F0) adds nothing to a target with no AI record.
-        var aura = MagicData.Spell(0x0334, "Aura of Death", Magic.Schools.Necromancy, [new MoraleEffect(Magnitude.Per(-1))], MagicData.Cast);
+        var aura = MagicData.Spell(0x0334, "Aura of Death", BaseSchools.Necromancy, [new MoraleEffect(Magnitude.Per(-1))], MagicData.Cast);
         var alaron = Alaron();
         var on = new EffectTarget(alaron, null, null);
         EffectLanding.Land(aura.Effects!, aura.Duration, new Landing(aura.Id, aura.School, 4, 5, on, on, new Lcg()));
@@ -229,13 +229,40 @@ public sealed class MagicTests
         Assert.Equal(4, Characters.Rules.Checks.Step(163 - 100));
     }
 
+    /// <summary>A mod's aspect and spell at their best in the evening (ADR 0048), where 1.0 has only night and day, and only an aspect's.</summary>
+    [Fact]
+    public void AnAspectAndASpellMayBeBestAtDusk()
+    {
+        var dusk = RecordId.Parse("mod:aspect/dusk");
+        var rules = new CharacterRules(Characters.Rules.Stats, Characters.Rules.Skills, Characters.Rules.Progression)
+        {
+            Magic = Characters.Rules.Magic,
+            Aspects = new Dictionary<RecordId, AspectRecord>
+            {
+                [dusk] = new(dusk, "Dusk", "Only dusk will do!", Casting: new DayFactors(Evening: 2), CastingByMoon: [1, 1, 1, 1.5f]),
+            },
+        };
+        var alaron = Characters.Alaron().WithLevel(19).WithAttributes(new Attributes(22, 12, 15, 16, 15, 68));
+        // (88 + 24 + 19) = 131, by the caster's hour, the moon's phase and the spell's own.
+        var caster = Character.Create(alaron.Sheeted(s => s with { Aspect = dusk }), rules, _ => Characters.Fireball);
+        int Chance(Character who, PartOfDay part, int moon = 0, DayFactors? spell = null) =>
+            Casting.Chance(who, 4, MagicData.Record.Chance, part, moon, 0, hostile: false, spell: spell);
+        Assert.Equal((131, 262, 393), (Chance(caster, PartOfDay.Midday), Chance(caster, PartOfDay.Evening), Chance(caster, PartOfDay.Evening, moon: 3)));
+
+        // The spell's own factors are on top of anyone's: a Solar caster's evening is 0.75.
+        var gloam = new DayFactors(Morning: 0.5f, Evening: 2);
+        var solar = Characters.Create(alaron);
+        Assert.Equal((98, 196), (Chance(solar, PartOfDay.Evening), Chance(solar, PartOfDay.Evening, spell: gloam)));
+        Assert.Equal(163, Chance(solar, PartOfDay.Midday, spell: gloam));
+    }
+
     [Fact]
     public void AWardAddsItsMagnitudeAgainstItsSchoolOnly()
     {
         var alaron = Alaron();
         Cast(alaron, MagicData.VsNaming, 2);
-        Assert.Equal(12, Casting.Ward(alaron, Magic.Schools.Naming));
-        Assert.Equal(0, Casting.Ward(alaron, Magic.Schools.Star));
+        Assert.Equal(12, Casting.Ward(alaron, BaseSchools.Naming));
+        Assert.Equal(0, Casting.Ward(alaron, BaseSchools.Star));
     }
 
     [Fact]
@@ -265,7 +292,7 @@ public sealed class MagicTests
     [Fact]
     public void ALuaEffectAndAnUnknownTypeAreReportedAndDoNothing()
     {
-        var modded = MagicData.Spell(0x0340, "Modded", Magic.Schools.Star, [new LuaEffect("mod.lua", "OnCast"), new Effect()], MagicData.Cast);
+        var modded = MagicData.Spell(0x0340, "Modded", BaseSchools.Star, [new LuaEffect("mod.lua", "OnCast"), new Effect()], MagicData.Cast);
         var rules = new MagicRules(MagicData.Record, [modded], [], MagicData.Inventory);
         Assert.Equal(2, rules.Problems.Count());
         // Neither lasts, so a cast leaves no record of them.

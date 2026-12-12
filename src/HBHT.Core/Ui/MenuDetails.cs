@@ -72,7 +72,7 @@ public static class MenuDetailsBuilder
                 footer.Add(Line(Format(text[MenuText.MinWizard], spell.Wizard)));
             return new MenuDetails(item.Icon, item.Name, [Wrapped(description)], footer, FooterTop: footer.Count > 0 ? WizardTop : null);
         }
-        return Gear(instance, text, spells);
+        return Gear(instance, text, spells, wearer);
     }
 
     /// <summary>A stat's description (<c>WidgetItemDetail(u16)</c>).</summary>
@@ -106,7 +106,7 @@ public static class MenuDetailsBuilder
         Character? wearer)
     {
         var lines = new List<DetailLine> { Pair(text[MenuText.Skill], SkillName(wearer, weapon.Skill)) };
-        AspectLine(lines, instance.Item.Bonuses.Aspect, text);
+        AspectLine(lines, instance.Item.Bonuses.Aspect, text, wearer);
         if (instance.Item.RequiredStrength != 0)
             lines.Add(Pair(text[MenuText.MinStrength], Num(instance.Item.RequiredStrength)));
         lines.Add(Pair(text[MenuText.BaseHit], Num(weapon.Hit)));
@@ -120,7 +120,7 @@ public static class MenuDetailsBuilder
     {
         var lines = new List<DetailLine>();
         var bonuses = instance.Item.Bonuses;
-        AspectLine(lines, bonuses.Aspect, text);
+        AspectLine(lines, bonuses.Aspect, text, wearer);
         lines.Add(Pair(text[MenuText.Protection], Num(armor.Protection)));
         if (armor.Kind == ItemKind.Shield)
             lines.Add(Pair(text[MenuText.Defense], Num(armor.Defense)));
@@ -153,17 +153,17 @@ public static class MenuDetailsBuilder
     /// Worn gear (<c>WidgetItemDetail(GearInstance*)</c>). The original prints the required Strength
     /// under "Min. Intelligence" and the Intelligence under "Min. Strength"; these are the right way round.
     /// </summary>
-    private static MenuDetails Gear(ItemInstance instance, MenuText text, Func<RecordId, SpellRecord?> spells)
+    private static MenuDetails Gear(ItemInstance instance, MenuText text, Func<RecordId, SpellRecord?> spells, Character? wearer)
     {
         var item = instance.Item;
         var lines = new List<DetailLine>();
-        AspectLine(lines, item.Bonuses.Aspect, text);
+        AspectLine(lines, item.Bonuses.Aspect, text, wearer);
         lines.Add(Pair(text[MenuText.MinIntelligence], Num(item.RequiredIntelligence)));
         if (item.RequiredStrength != 0)
             lines.Add(Pair(text[MenuText.MinStrength], Num(item.RequiredStrength)));
         lines.Add(Pair(text[MenuText.Damage], PlusNonzero(item.Damage)));
         lines.Add(Pair(text[MenuText.Protection], PlusNonzero(item.Protection)));
-        Bonuses(lines, instance, text, spells, null, charges: item.Kind == ItemKind.Wand);
+        Bonuses(lines, instance, text, spells, wearer, charges: item.Kind == ItemKind.Wand);
         return new MenuDetails(item.Icon, item.Name, lines, []);
     }
 
@@ -206,9 +206,9 @@ public static class MenuDetailsBuilder
         }
     }
 
-    private static void AspectLine(List<DetailLine> lines, Aspect aspect, MenuText text)
+    private static void AspectLine(List<DetailLine> lines, RecordId? aspect, MenuText text, Character? wearer)
     {
-        if (MenuImages.AspectIcon(aspect) is { } icon)
+        if (wearer is not null && MenuImages.AspectIcon(wearer.Rules, aspect) is { } icon)
             lines.Add(new DetailLine([new DetailText(text[MenuText.Aspect], TextColor)], [new DetailImage(icon)]));
     }
 

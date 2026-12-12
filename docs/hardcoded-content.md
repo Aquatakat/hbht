@@ -23,7 +23,7 @@ Nothing found needs Lua. What stays in code is engine vocabulary: the animation 
 
 ## Combat
 
-Most of what's left. The combat record (`aidyn:combat/0`, `CombatRecord`), `aidyn:magic/0` and the entity, item and spell records already carry what [code tables](formats/code-tables.md#combat) lists, hitting (ADR 0043) and the battle's numbers ([ADR 0047](adr/0047-a-battles-numbers-are-on-the-records.md): turns, fields, reach, enemy counts, rewards and learning by use) among them. [combat](systems/combat.md) has how each rule plays. What stays the engine's of those is its room: 12 enemies in a list and 4 on the field (`Battle.MaxEnemies`, `OnField`), which the battle's screen and the arenas' spawns have places for.
+Most of what's left. The combat record (`aidyn:combat/0`, `CombatRecord`), `aidyn:magic/0` and the entity, item and spell records already carry what [code tables](formats/code-tables.md#combat) lists, hitting (ADR 0043) and the battle's numbers ([ADR 0047](adr/0047-a-battles-numbers-are-on-the-records.md): turns, fields, reach, enemy counts, rewards and learning by use), and the aspects and elements ([ADR 0048](adr/0048-aspects-and-elements-are-records.md)) among them. [combat](systems/combat.md) has how each rule plays. What stays the engine's of those is its room: 12 enemies in a list and 4 on the field (`Battle.MaxEnemies`, `OnField`), which the battle's screen and the arenas' spawns have places for.
 
 ### Who and what a battle special-cases
 
@@ -33,12 +33,6 @@ Most of what's left. The combat record (`aidyn:combat/0`, `CombatRecord`), `aidy
 | Wands and scrolls worn as gear spend a charge, and go at 0 | `Battle.PrepareItem`, `SpendItem` | `PrepareCast` `0x8006406C`, `Entity.UnequipGear` `0x8006F5C4` | 1: an item field |
 | Sense Aura's tiers: by the cast's power, 1 leader or follower, 3 hit points, 5 level, 7 two resistances, 9 protection | `Battle.ShowAura` | `Entity.SenseAura` `0x80070070` | 1: a field on the `senseAura` effect |
 | A flask's burst: the damage over the squared distance (a byte, at least 1), those not aimed at left 1 hit point; Acid's corrosion takes radius ÷ distance protection for 648,000 ticks through a fixed `ProtectionEffect` | `IMagicHost.Burst` (`Battle.Skills.cs`), `CorrosionTicks` | `Combatant.FlaskExplosion` `0x800652F8` | 1: fields of the `blast` and `corrode` effects |
-
-### Hitting, damage and defence
-
-| What | Port | 1.0 | Needs |
-| --- | --- | --- | --- |
-| Aspects and elements: Lunar × 1.25 by night and × 0.75 by day, Solar the reverse; an aspect against the time costs 1 morale; Physical resistance meets Cutting and Smashing, Magic every element but None, Physical, Cutting, Smashing and Holy; which elements meet which schools and aspects | `Battle.AspectScale`, `AspectOpposed`, `ApplyResistance`; `Casting.Meets`, `SpellValues.Balance` | `0x800D2990`, `0x800D2994`; `Combatant.AspectOpposesTime` `0x800615B4`, `ResistanceApplies` `0x80061A30`, `ApplyResistance` `0x80062704`, `SpellResistanceApplies` `0x80061C5C` | 1: aspect records (the part of day each favours, its factors) and element records (what each includes, the school or aspect it meets) |
 
 ### The enemy AI
 
@@ -99,13 +93,12 @@ of the record, so two mods adding to one no longer conflict. Each is layer 1, do
 
 ### Values the original's rules name, which are records now
 
-ADR 0033 made schools, elements, weapon skills and animation requests records, keyed by the original's numbers, but some of 1.0's rules
-name one value, and the core names its base ID for them (`HBHT.Core.Magic.Schools`, `Elements`):
+ADR 0033 made schools, elements, weapon skills and animation requests records, and ADR 0048 the aspects, keyed by the original's
+numbers, but some of 1.0's rules name one value, and the core names its base ID for them. Of the schools it names the unschooled
+alone (`CharacterRules.Unschooled`), and no element or aspect:
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
-| A Chaos character's spellbook keeps the Star spells' block; Alaron's keeps Elemental, Naming and Necromancy after his own | `CharacterSaves.SpellOrder` | `SaveParty::LoadSpellsFromSchool` | 1: a school field naming the block |
-| Which element meets which spell: Magic every spell, Solar and Lunar a spell of that aspect, the five schools' elements a spell of that school, Earth, Fire, Water and Air (and a mod's) a damage of theirs; Physical, Cutting, Smashing and Holy none | `Casting.Meets` | `SpellResistanceApplies` `0x80061C5C` | 1: `school` and `aspect` fields on the element |
 | A Breath's or Spit's weapon always strikes in melee | `Battle.AllowsMelee` (`BreathSkill`, `SpitSkill`) | `Weapon.AllowsMelee` `0x8007B730` | 1: a weapon skill field |
 | A flask's throw trains Thrown | `Battle.Skills` (`SkillId.Thrown`) | `Combatant.ThrowFlask` | 1: a field on the inventory or the flask |
 | The requests the engine asks for: idle 0, walk 2, run 3, talk 4, cast 5, hit 7, dodge 8, dying 9 (held), helped 10, open 11, the shot 14 and throw 15, use 19, sneak 25 | `Body` constants, `Battle` constants | [actors](formats/actors.md) | Engine (3): a request is what the engine asks for; the records name and describe them |
@@ -150,7 +143,8 @@ Still in code: who's spared the aura (category chaos, `Battle.ShadowAura`), and 
 | Cheat Death heals twice the margin; a per-round heal is the margin, as a byte, by day | `Character.TakeDamage`; `EffectRules` | `Character.TakeDamage` `0x8006EB8C`, `Entity.AgeEffects` `0x80070A3C` | 1: a magnitude on the `cheatDeath` and `healPerRound` effects |
 | Casting's numbers off `aidyn:magic/0`: the cost, the spell's Stamina − its level, at least 1; (level + 1) ÷ 2 targets for a by-level spell; a placed area's reach | `Casting.Cost`, `TargetCount`, `Reach` | `Entity.SpellLevel` `0x80070E68`, `0x80070EFC`, `Combatant.SpellTargetCount` `0x80060818` | 1: fields on `aidyn:magic/0` |
 | A potion lands at margin 255, as the Antidote adds its Remove Poison | `Potions.Margin` | | 1: on `aidyn:magic/0` |
-| Who may learn a spell: base Wizard at least its, its school none or the learner's, Chaos any; a save's spells ordered with Alaron's three extra schools | `Character.CanLearn`, `Party.ReadScroll`; `CharacterSaves.SpellOrder` | `SaveParty::LoadSpellsFromSchool`, `LoadAlaron` | 1: the schools an entity may learn, on its record |
+| Who may learn a spell: base Wizard at least its, its school none or the learner's one, or any (the school's `learnsEverySchool`, Chaos's) | `Character.CanLearn`, `Party.ReadScroll` | `Entity::CanLearnSpell` | 1: the schools an entity may learn, on its record, if a mod wants one of two schools. Low |
+| Darkness turns the battle to night and Light to midday, and the AI casts either only at the other time | `Battle` (`LockPartOfDay`), `PartOfDayEffect.Night`, `SpellValues` | `Entity.SetLight` `0x80071BDC` | 1: the part of the day on the `partOfDay` effect, so that a mod's spell can bring the dusk its aspect favours. Low |
 
 ## Skill checks and crafting
 

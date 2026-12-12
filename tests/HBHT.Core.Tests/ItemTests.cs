@@ -69,7 +69,7 @@ internal static class ItemData
     }
 
     /// <summary>A bonus to a stat.</summary>
-    public static ItemBonuses Raises(Stat stat, int amount, Aspect aspect = Aspect.None) =>
+    public static ItemBonuses Raises(Stat stat, int amount, RecordId? aspect = null) =>
         new(aspect, Stats: new Dictionary<RecordId, int> { [RecordId.Decimal(RecordTypes.Stat, (int)stat)] = amount });
 
     /// <summary>A bonus to a skill.</summary>
@@ -1026,8 +1026,8 @@ public class PartyItemTests
     private static readonly ItemRecord Blank = ItemData.NewItem(20, ItemKind.Scroll);
     private static readonly ItemRecord Potion = ItemData.NewItem(21, ItemKind.Potion);
     private static readonly ItemRecord Hide = ItemData.NewItem(22);
-    private static readonly ItemRecord LunarGem = ItemData.NewItem(23, ItemKind.Amulet, bonuses: ItemData.Raises(Stat.Willpower, 1, Aspect.Lunar));
-    private static readonly ItemRecord SolarGem = ItemData.NewItem(24, ItemKind.Amulet, bonuses: ItemData.Raises(Stat.Willpower, 1, Aspect.Solar));
+    private static readonly ItemRecord LunarGem = ItemData.NewItem(23, ItemKind.Amulet, bonuses: ItemData.Raises(Stat.Willpower, 1, BaseAspects.Lunar));
+    private static readonly ItemRecord SolarGem = ItemData.NewItem(24, ItemKind.Amulet, bonuses: ItemData.Raises(Stat.Willpower, 1, BaseAspects.Solar));
     private static readonly ItemRecord Heavy = ItemData.NewItem(25, ItemKind.Belt, strength: 20);
     private static readonly ItemRecord Charm = ItemData.NewItem(26, ItemKind.Amulet,
         bonuses: ItemData.Raises(Stat.Stamina, 10) with { Spell = new ItemSpell(Spark, 1, 5) });
@@ -1405,9 +1405,9 @@ public class PartyItemTests
         Assert.False(party.TakeItem(Sword.Id));
     }
 
-    private static readonly SpellRecord Elemental1 = Characters.Spell(0x0401, Magic.Schools.Elemental, wizard: 1, cost: 100);
-    private static readonly SpellRecord Hard = Characters.Spell(0x0402, Magic.Schools.Elemental, wizard: 5, cost: 100);
-    private static readonly SpellRecord Unschooled = Characters.Spell(0x0403, Magic.Schools.Unschooled, wizard: 1, cost: 100);
+    private static readonly SpellRecord Elemental1 = Characters.Spell(0x0401, BaseSchools.Elemental, wizard: 1, cost: 100);
+    private static readonly SpellRecord Hard = Characters.Spell(0x0402, BaseSchools.Elemental, wizard: 5, cost: 100);
+    private static readonly SpellRecord Unschooled = Characters.Spell(0x0403, BaseSchools.Unschooled, wizard: 1, cost: 100);
 
     private static SpellRecord Lookup(RecordId id) => new[] { Elemental1, Hard, Unschooled, Characters.Fireball }.Single(s => s.Id == id);
 
@@ -1471,7 +1471,7 @@ public class PartyItemTests
     public void ASpellNeedsBaseWizardAtLeastItsOwnEvenBeforeTheSchoolIsChecked()
     {
         var (party, scroll) = WithScroll(Hard);
-        var naming = ItemData.Alaron(e => e.WithSchool(Magic.Schools.Naming));
+        var naming = ItemData.Alaron(e => e.WithSchool(BaseSchools.Naming));
 
         Assert.Equal(ScrollResult.NeedsWizard, party.ReadScroll(naming, scroll, Lookup));
         Assert.Null(naming.FindSpell(Hard.Id));
@@ -1480,7 +1480,7 @@ public class PartyItemTests
     [Fact]
     public void ASpellOfAnotherSchoolIsRefusedUnlessTheCharacterIsChaosOrTheSpellIsUnschooled()
     {
-        var naming = ItemData.Alaron(e => e.WithSchool(Magic.Schools.Naming));
+        var naming = ItemData.Alaron(e => e.WithSchool(BaseSchools.Naming));
         var (party, scroll) = WithScroll(Elemental1, quantity: 2);
         Assert.Equal(ScrollResult.WrongSchool, party.ReadScroll(naming, scroll, Lookup));
         Assert.Equal(2, party.Inventory.Count(scroll));
@@ -1488,7 +1488,7 @@ public class PartyItemTests
         var chaos = ItemData.Alaron();
         Assert.Equal(ScrollResult.Learned, party.ReadScroll(chaos, scroll, Lookup));
 
-        var elemental = ItemData.Alaron(e => e.WithSchool(Magic.Schools.Elemental));
+        var elemental = ItemData.Alaron(e => e.WithSchool(BaseSchools.Elemental));
         Assert.Equal(ScrollResult.Learned, party.ReadScroll(elemental, scroll, Lookup));
 
         var (unschooledParty, unschooledScroll) = WithScroll(Unschooled);

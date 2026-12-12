@@ -208,7 +208,7 @@ internal static class EffectLanding
     // Unschooled effects can't be dispelled, and a potion's aren't among a character's spells' effects.
     private static bool Dispel(EffectTarget target, RecordId school, int margin)
     {
-        if (school == Schools.Unschooled)
+        if (school == CharacterRules.Unschooled)
             return false;
         var effects = target.Sheet.Effects.Where(e => e.School == school).ToList();
         if (effects.Count == 0 || (uint)(byte)margin * (uint)effects.Count < (uint)effects.Sum(e => e.Margin))

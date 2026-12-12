@@ -18,10 +18,8 @@ public enum CastRefusal
     NeedsTrueName,
     /// <summary>"The target is too large!": the spell takes only those the record calls heavy, the party's size or smaller.</summary>
     TooLarge,
-    /// <summary>"Target must have Solar aspect!"</summary>
-    NeedsSolar,
-    /// <summary>"Target must have Lunar aspect!"</summary>
-    NeedsLunar,
+    /// <summary>"Target must have Solar aspect!", as the aspect it needs says (<see cref="AspectRecord.Needed"/>).</summary>
+    NeedsAspect,
     /// <summary>"can only be cast in the day!" or "at night!"</summary>
     WrongTime,
     /// <summary>"Missing spell component"</summary>
@@ -109,9 +107,7 @@ public static class Casting
     {
         SpellSpecial.TrueName when !target.TrueName => CastRefusal.NeedsTrueName,
         SpellSpecial.Heavy when !target.Heavy => CastRefusal.TooLarge,
-        SpellSpecial.SolarAspect when target.Aspect != Aspect.Solar => CastRefusal.NeedsSolar,
-        SpellSpecial.LunarAspect when target.Aspect != Aspect.Lunar => CastRefusal.NeedsLunar,
-        _ => CastRefusal.None,
+        _ => spell.NeedsAspect is { } aspect && target.Aspect != aspect ? CastRefusal.NeedsAspect : CastRefusal.None,
     };
 
     /// <summary>Whether the battle's part of the day allows the spell (<c>Spell.TimeRequirement</c>, <c>0x80071260</c>). No spell of the base game has one.</summary>
@@ -149,15 +145,23 @@ public static class Casting
 
     /// <summary>
     /// The chance to cast (<c>Combatant.CastChance</c>, <c>0x80063CA0</c>): (modified Intelligence × 4 + the level × 6 + the base
-    /// Level) × a factor, truncated, scaled by the Troubadour, at least 5. A Lunar caster's factor is by the moon's phase, anyone
-    /// else's by the battle's part of the day.
+    /// Level) × a factor, truncated, scaled by the Troubadour, at least 5. The factor is the magic record's by the battle's part of the
+    /// day, or the caster's aspect's own (<see cref="AspectRecord.Casting"/>, <see cref="AspectRecord.CastingByMoon"/>): a Lunar
+    /// caster's is by the moon's phase.
     /// </summary>
+    /// <param name="spell">The spell's own factors by the part of the day, which no base spell has (<see cref="SpellRecord.ByPartOfDay"/>).</param>
     public static int Chance(Character caster, int level, CastChance rules, PartOfDay partOfDay, int moonPhase, int troubadour, bool hostile,
-        PerformanceEffect? performance = null)
+        PerformanceEffect? performance = null, DayFactors? spell = null)
     {
-        var factor = caster.Aspect == Aspect.Lunar
-            ? rules.ByMoon[Math.Clamp(moonPhase, 0, rules.ByMoon.Count - 1)]
-            : rules.ByPartOfDay[(int)partOfDay];
+        var factor = caster.Rules.AspectOf(caster.Aspect) switch
+        {
+            { CastingByMoon: { } moon, Casting: { } day } => moon[moonPhase] * day.At((int)partOfDay),
+            { CastingByMoon: { } moon } => moon[moonPhase],
+            { Casting: { } day } => day.At((int)partOfDay),
+            _ => rules.ByPartOfDay.At((int)partOfDay),
+        };
+        if (spell is not null)
+            factor *= spell.At((int)partOfDay);
         var sum = (ushort)(caster.Stats.Modified(Stat.Intelligence) * rules.Intelligence + (byte)level * rules.Level
             + caster.Stats.Base(Stat.Level) * rules.CasterLevel);
         var chance = TroubadourScale((short)(int)(sum * factor), troubadour, hostile, performance);
@@ -202,8 +206,8 @@ public static class Casting
 
     /// <summary>
     /// The target's resist roll (<c>Combatant.ResistRoll</c>, <c>0x80064298</c>), which takes its step off the cast's margin: (modified
-    /// Willpower × 3 + modified Endurance + base Level) plus its ward against the spell's school, times a factor for a Solar or Lunar
-    /// spell by whether the two share an aspect. A d100 over it doesn't resist. A step of the margin or more resists, and so does
+    /// Willpower × 3 + modified Endurance + base Level) plus its ward against the spell's school, times a factor for a spell of an
+    /// aspect by whether the two share one. A d100 over it doesn't resist. A step of the margin or more resists, and so does
     /// one less while Mirror's counter lasts, which spends the difference.
     /// </summary>
     /// <returns>The margin left, or null if the target resisted.</returns>
@@ -215,7 +219,7 @@ public static class Casting
         var ward = (ushort)Ward(sheet, spell.School);
         if (ward != 0)
             score = (short)(ward + score);
-        if (spell.Aspect != Aspect.None)
+        if (spell.Aspect is not null)
             score = (short)(int)(score * (sheet.Aspect == caster.Sheet.Aspect ? rules.SameAspect : rules.OtherAspect));
         var roll = (short)random.RollD(1, 100);
         if (roll > score)
@@ -247,8 +251,9 @@ public static class Casting
 
     /// <summary>
     /// The resistances that meet a spell's damage, multiplied (<c>Combatant.SpellResistanceMultiplier</c>, <c>0x80061D84</c>, and
-    /// <c>SpellResistanceApplies</c>, <c>0x80061C5C</c>): the target's own and its worn items', each that matches the damage's
-    /// elements, the spell's school's element, its aspect's, or Magic.
+    /// <c>SpellResistanceApplies</c>, <c>0x80061C5C</c>): the target's own and its worn items', each whose element
+    /// meets the spell (<see cref="ElementRecord.Meets(SpellRecord, IReadOnlyList{RecordId})"/>): the damage's elements, the spell's
+    /// school's element, its aspect's, or Magic.
     /// </summary>
     /// <returns>The product, or null if none applies.</returns>
     public static float? ResistanceMultiplier(SpellRecord spell, IReadOnlyList<RecordId> elements, Character target)
@@ -256,31 +261,11 @@ public static class Casting
         float? product = null;
         foreach (var resistance in target.Sheet.Resistances.Concat(target.Equipment.Resistances))
         {
-            if (Meets(resistance.Element, spell, elements))
+            if (target.Rules.Elements.GetValueOrDefault(resistance.Element)?.Meets(spell, elements) ?? elements.Contains(resistance.Element))
                 product = (product ?? 1) * resistance.Damage;
         }
         return product;
     }
-
-    // The base elements' rule (docs/hardcoded-content.md): Magic meets every spell, Solar and Lunar a spell of that aspect, the five
-    // schools' elements a spell of that school, and the four natural ones a damage of theirs. Any other, a mod's among them, meets
-    // a damage of its own.
-    private static bool Meets(RecordId element, SpellRecord spell, IReadOnlyList<RecordId> elements) =>
-        element == Elements.Magic
-        || element == Elements.Solar && spell.Aspect == Aspect.Solar
-        || element == Elements.Lunar && spell.Aspect == Aspect.Lunar
-        || element == Elements.Necromancy && spell.School == Schools.Necromancy
-        || element == Elements.Naming && spell.School == Schools.Naming
-        || element == Elements.Star && spell.School == Schools.Star
-        || element == Elements.Elemental && spell.School == Schools.Elemental
-        || element == Elements.Chaos && spell.School == Schools.Chaos
-        || !IsBaseRuled(element) && elements.Contains(element);
-
-    // The base elements that meet a spell only by its aspect or school, or never (Physical, Cutting, Smashing and Holy).
-    private static bool IsBaseRuled(RecordId element) =>
-        element == Elements.Magic || element == Elements.Solar || element == Elements.Lunar || element == Elements.Necromancy
-        || element == Elements.Naming || element == Elements.Star || element == Elements.Elemental || element == Elements.Chaos
-        || element == Elements.Physical || element == Elements.Cutting || element == Elements.Smashing || element == Elements.Holy;
 
     /// <summary>
     /// A spell's damage after resistances (<c>Combatant.SpellDamage</c>, <c>0x800649E4</c>): the dice times the product, truncated,

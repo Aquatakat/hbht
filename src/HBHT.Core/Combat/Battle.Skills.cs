@@ -139,7 +139,7 @@ public sealed partial class Battle
     {
         if (a.Potion is not { } potion || Game.Rules.Magic.Potion(potion.Id) is not { } record)
             return 0;
-        var landing = new Landing(record.Id, Schools.Unschooled, 0, Potions.Margin, new EffectTarget(a.Sheet, a, this),
+        var landing = new Landing(record.Id, CharacterRules.Unschooled, 0, Potions.Margin, new EffectTarget(a.Sheet, a, this),
             new EffectTarget(t.Sheet, t, this), Game.Random.Combat) { RecordMargin = 0, Centre = BlastCell, Blast = damage };
         (_blastTarget, _blastTaken) = (t, null);
         var result = EffectLanding.Land(record.Effects ?? [], record.Duration, landing);
@@ -176,7 +176,7 @@ public sealed partial class Battle
             var d = squared > 1 ? squared : 1;
             if (corrode is not null && d <= radius)
             {
-                e.Sheet.AddEffect(source, [new ProtectionEffect(new Magnitude(PerLevel: -1))], radius / d, Schools.Unschooled, 0,
+                e.Sheet.AddEffect(source, [new ProtectionEffect(new Magnitude(PerLevel: -1))], radius / d, CharacterRules.Unschooled, 0,
                     CorrosionTicks, e, this, null);
                 if (potion is not null)
                     AttachPotionVisual(e, potion);

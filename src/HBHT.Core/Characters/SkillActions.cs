@@ -117,7 +117,7 @@ public static class SkillActions
                 return new(HealOutcome.Failed);
         }
         var effects = action.Effects ?? [];
-        var landing = new Landing(skill.Record, Schools.Unschooled, level, level, new EffectTarget(user, on?.User, on?.Host),
+        var landing = new Landing(skill.Record, CharacterRules.Unschooled, level, level, new EffectTarget(user, on?.User, on?.Host),
             new EffectTarget(target, on?.Target, on?.Host), random) { Stat = stat };
         var result = EffectLanding.Land(effects, null, landing);
         if (!effects.Any(e => e is HealEffect or RestoreStatEffect))

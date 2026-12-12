@@ -16,8 +16,8 @@ public static class ItemText
     public static IEnumerable<string> Does(Func<RecordId, string> name, Item item)
     {
         var bonuses = item.Bonuses;
-        if (bonuses.Aspect != Aspect.None)
-            yield return $"only for the {bonuses.Aspect} aspect";
+        if (bonuses.Aspect is { } aspect)
+            yield return $"only for the {name(aspect)} aspect";
         if (item.Protection != 0)
             yield return $"{item.Protection:+0;-0} protection";
         if (item.Damage != 0)
@@ -46,7 +46,7 @@ public static class ItemText
     }
 
     /// <summary>Why a character can't equip an item, said of the character as "they".</summary>
-    public static string Refusal(EquipRefusal refusal, Item item) => refusal switch
+    public static string Refusal(Func<RecordId, string> name, EquipRefusal refusal, Item item) => refusal switch
     {
         EquipRefusal.CantUse => item.Kind switch
         {
@@ -54,7 +54,7 @@ public static class ItemText
             ItemKind.Shield => "they have no shield skill",
             _ => "it isn't worn",
         },
-        EquipRefusal.WrongAspect => $"it's only for the {item.Bonuses.Aspect} aspect",
+        EquipRefusal.WrongAspect => $"it's only for the {(item.Bonuses.Aspect is { } aspect ? name(aspect) : "other")} aspect",
         EquipRefusal.NeedsStrength => $"their base Strength is below {item.RequiredStrength}",
         EquipRefusal.NeedsIntelligence => $"their base Intelligence is below {item.RequiredIntelligence}",
         EquipRefusal.NoRoom => "they've no room for it",
@@ -225,7 +225,7 @@ public partial class ItemPanel : PagePanel
             }
             else if (party.Equip(member, _item.Id) is var refusal && refusal != EquipRefusal.None)
             {
-                result = $"can't; {ItemText.Refusal(refusal, _item)}";
+                result = $"can't; {ItemText.Refusal(NameOf, refusal, _item)}";
             }
             else
             {

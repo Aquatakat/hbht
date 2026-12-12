@@ -182,7 +182,7 @@ public enum ItemKind
 /// <summary>
 /// What an item does for whoever wears or wields it (ADR 0031). Each part is optional.
 /// </summary>
-/// <param name="Aspect">Only a character of this aspect can equip it; <see cref="Aspect.None"/> is anyone (<c>Party::GetEquipError</c>).</param>
+/// <param name="Aspect">Only a character of this aspect (<c>aidyn:aspect/n</c>) can equip it; with none, anyone (<c>Party::GetEquipError</c>).</param>
 /// <param name="Stats">
 /// What it adds to each stat (<c>aidyn:stat/0</c>–<c>5</c>) while worn (<c>Entity::ApplyEquipment</c>; armor's Dexterity penalty
 /// <c>Stats.AddModdedOnly</c>, <c>0x8007B498</c>): to the modified value, and for Endurance to the base value too, so it changes
@@ -203,7 +203,7 @@ public enum ItemKind
 /// (<c>Combatant.ApplyResistance</c>, <c>0x80062704</c>; <c>Battle.ApplyResistance</c>).
 /// </param>
 public sealed record ItemBonuses(
-    Aspect Aspect = Aspect.None,
+    RecordId? Aspect = null,
     IReadOnlyDictionary<RecordId, int>? Stats = null,
     IReadOnlyDictionary<RecordId, int>? Skills = null,
     ItemSpell? Spell = null,

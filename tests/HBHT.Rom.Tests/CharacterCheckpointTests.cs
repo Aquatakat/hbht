@@ -64,7 +64,7 @@ public sealed class CharacterCheckpointTests(Na10Import fixture)
             // CharExp::flags: True Name 1, heavy 2, Solar 4.
             Assert.Equal((sheet.Flags & 1) != 0, character.TrueName);
             Assert.Equal((sheet.Flags & 2) != 0, character.Heavy);
-            Assert.Equal((sheet.Flags & 4) != 0, character.Aspect == Aspect.Solar);
+            Assert.Equal((sheet.Flags & 4) != 0, character.Aspect == BaseAspects.Solar);
             Assert.Equal(Ids.Number(entity.CharacterSheet.School), sheet.School);
         }
         // Alaron has his True Name only once the Roog cinematic has played.

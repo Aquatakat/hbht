@@ -303,7 +303,7 @@ public partial class CharacterPanel : PagePanel
             var refusal = party.Equip(c, item.Id);
             if (refusal != EquipRefusal.None && given)
                 party.Inventory.Take(item.Id);
-            _result.Text = refusal == EquipRefusal.None ? $"{item.Name} put on." : $"{c.Name} can't put on {item.Name}: {ItemText.Refusal(refusal, item)}";
+            _result.Text = refusal == EquipRefusal.None ? $"{item.Name} put on." : $"{c.Name} can't put on {item.Name}: {ItemText.Refusal(NameOf, refusal, item)}";
             Refresh();
         };
         row.AddChild(choice);
@@ -335,7 +335,9 @@ public partial class CharacterPanel : PagePanel
         text.AddChild(name);
         var next = c.NextLevelExp is { } n ? $", level {c.Level + 1} at {n:N0}" : ", the last level";
         text.AddChild(new Label { Text = $"Level {c.Level} · {c.Hp} of {c.MaxHp} hit points · {c.TotalExp:N0} experience{next} · {c.SpendableExp:N0} to spend" });
-        var traits = new List<string> { _entity.CharacterSheet.Category.ToString(), c.Aspect.ToString(), $"{NameOf(c.School)} school" };
+        var traits = new List<string> { _entity.CharacterSheet.Category.ToString(), $"{NameOf(c.School)} school" };
+        if (c.Aspect is { } aspect)
+            traits.Insert(1, NameOf(aspect));
         if (c.TrueName)
             traits.Add("True Name");
         else if (_entity.CharacterSheet.TrueNameFlag is { } flag)

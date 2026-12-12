@@ -137,6 +137,9 @@ public static class RecordTypes
     /// <summary>A damage and resistance element, keyed by the original's decimal number (ADR 0033).</summary>
     public const string Element = "element";
 
+    /// <summary>An aspect, keyed by the original's decimal number (ADR 0048).</summary>
+    public const string Aspect = "aspect";
+
     /// <summary>An animation request a body asks its actor for, keyed by the original's decimal number (ADR 0033).</summary>
     public const string Request = "request";
 
@@ -244,6 +247,7 @@ public static class RecordTypes
         new(Explosion, typeof(ExplosionRecord), KeyKind.Decimal, Singleton: true),
         new(School, typeof(SchoolRecord), KeyKind.Decimal),
         new(Element, typeof(ElementRecord), KeyKind.Decimal),
+        new(Aspect, typeof(AspectRecord), KeyKind.Decimal),
         new(Request, typeof(RequestRecord), KeyKind.Decimal),
         new(Fill, null, KeyKind.Decimal),
         new(Ai, typeof(AiRecord), KeyKind.Decimal),

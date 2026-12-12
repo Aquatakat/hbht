@@ -46,6 +46,7 @@ public sealed record EntityRecord(
 
 /// <summary>An entity's character sheet as it starts (<c>EntityDB::Load</c>, <c>Entity::Init</c>).</summary>
 /// <param name="Category">Only <see cref="EntityCategory.Chaos"/> is tested: Charming fails on it.</param>
+/// <param name="Aspect">Its aspect (<c>aidyn:aspect/n</c>, ADR 0048): the time of day and the moon tell on how it fights and casts. Every base entity has one.</param>
 /// <param name="School">The school whose spells it can learn (<c>aidyn:school/n</c>), with the unschooled's.</param>
 /// <param name="TrueNameFlag">
 /// While this flag is set, the character has a True Name even if <paramref name="TrueName"/> is false. It's Alaron's, set when
@@ -74,7 +75,7 @@ public sealed record EntityRecord(
 /// </param>
 public sealed record EntitySheet(
     EntityCategory Category,
-    Aspect Aspect,
+    RecordId? Aspect,
     RecordId School,
     bool TrueName,
     bool Heavy,
@@ -207,15 +208,6 @@ public enum EntityCategory
     Chaos = 5,
     /// <summary>Animals.</summary>
     Natural = 6,
-}
-
-/// <summary>An entity's, spell's or item's aspect.</summary>
-public enum Aspect
-{
-    /// <summary>"Neutral". No entity has it.</summary>
-    None = 0,
-    Lunar = 1,
-    Solar = 2,
 }
 
 /// <param name="Damage">What that element's damage is multiplied by, in quarters in the original.</param>
@@ -442,7 +434,7 @@ public sealed record TrainingPrices(int FirstLevelGold, int GoldPerLevel, float 
 /// </param>
 /// <param name="Effects">What a cast does to each target (ADR 0020).</param>
 /// <param name="Duration">How long its effects last on a target; none, and they happen once.</param>
-/// <param name="Aspect">Solar or Lunar: it meets those resistances, and the resist roll's aspect factor.</param>
+/// <param name="Aspect">Its aspect (<c>aidyn:aspect/n</c>), Solar or Lunar, or none: it meets those resistances, and the resist roll's aspect factor.</param>
 /// <param name="Resisted">Who resists it.</param>
 /// <param name="NotResistedBy">Entities that never resist it: the Marquis, Wall of Bones.</param>
 /// <param name="Filter">Who it may be cast at, beyond its side and its special.</param>
@@ -458,6 +450,14 @@ public sealed record TrainingPrices(int FirstLevelGold, int GoldPerLevel, float 
 /// field: a cast lands as its caster's cast animation (request 5) ends, whatever its visual does (<c>ProcessPlayers</c> tests a
 /// strike's frame only for the attacks, 12 to 18). The port ties it to the effect, the user's choice, and the importer gives each
 /// spell the share that lands it about when 1.0 lands it for a typical caster (docs/systems/combat-actions.md).
+/// </param>
+/// <param name="NeedsAspect">
+/// The aspect its target must have (<c>Casting.Requirement</c>, <c>0x800712C0</c>), whose icon its row in the lists shows
+/// (<c>GetSpellIcons</c>).
+/// </param>
+/// <param name="ByPartOfDay">
+/// What the chance to cast it is multiplied by, by the part of the day, whoever casts it and on top of their aspect's. The original
+/// has no such thing and no base spell has one: it's for a mod's, best at an hour of its own (ADR 0048).
 /// </param>
 public sealed record SpellRecord(
     RecordId Id,
@@ -475,13 +475,15 @@ public sealed record SpellRecord(
     int? Position = null,
     IReadOnlyList<Effect>? Effects = null,
     EffectDuration? Duration = null,
-    Aspect Aspect = Aspect.None,
+    RecordId? Aspect = null,
     Resisted Resisted = Resisted.Never,
     IReadOnlyList<RecordId>? NotResistedBy = null,
     TargetFilter? Filter = null,
     int? Appeal = null,
     MagicPresentation? Presentation = null,
-    float Strike = SpellRecord.DefaultStrike)
+    float Strike = SpellRecord.DefaultStrike,
+    RecordId? NeedsAspect = null,
+    DayFactors? ByPartOfDay = null)
 {
     /// <summary>A spell's strike with none given: its effect's end.</summary>
     public const float DefaultStrike = 1;
@@ -527,14 +529,15 @@ public enum SpellTargetType
     All,
 }
 
-/// <summary>What a spell's target must have, or when it can be cast (<c>MagicSpecial</c>).</summary>
+/// <summary>
+/// What a spell's target must have, or when it can be cast (<c>MagicSpecial</c>). The original's two for an aspect are
+/// <see cref="SpellRecord.NeedsAspect"/>.
+/// </summary>
 public enum SpellSpecial
 {
     None,
     TrueName,
     Heavy,
-    SolarAspect,
-    LunarAspect,
     /// <summary>Can't be cast at night (<c>Entity::CheckSpellTimeOfDay</c>).</summary>
     Day,
     /// <summary>Can only be cast at night.</summary>

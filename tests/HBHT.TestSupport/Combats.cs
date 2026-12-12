@@ -17,13 +17,27 @@ public static class Combats
         BattleData.Round, BattleData.Field, BattleData.Enemies, BattleData.Rewards, BattleData.Weapon, Hitting: HitData.Hitting, Ai: AiData.Id);
 }
 
-/// <summary>The base game's schools and elements as records (ADR 0033), for rules tests make by hand.</summary>
+/// <summary>The base game's schools, by name.</summary>
+public static class BaseSchools
+{
+    public static readonly RecordId Chaos = RecordIds.School(0), Elemental = RecordIds.School(1), Naming = RecordIds.School(2),
+        Necromancy = RecordIds.School(3), Unschooled = RecordIds.School(4), Star = RecordIds.School(5);
+}
+
+/// <summary>The base game's aspects, by name.</summary>
+public static class BaseAspects
+{
+    public static readonly RecordId Lunar = RecordIds.Aspect(1), Solar = RecordIds.Aspect(2);
+}
+
+/// <summary>The base game's schools and elements (ADR 0033) and aspects (ADR 0048) as records, for rules tests make by hand.</summary>
 public static class Kinds
 {
     /// <summary>The six schools: Chaos learns every school's spells, and the unschooled's effects can't be dispelled.</summary>
     public static readonly IReadOnlyDictionary<RecordId, SchoolRecord> Schools = new[]
     {
-        new SchoolRecord(RecordIds.School(0), "Chaos", RecordId.Hex(RecordTypes.Image, 0x01A9), LearnsEverySchool: true),
+        new SchoolRecord(RecordIds.School(0), "Chaos", RecordId.Hex(RecordTypes.Image, 0x01A9), LearnsEverySchool: true,
+            Spellbook: [BaseSchools.Star, BaseSchools.Elemental, BaseSchools.Naming, BaseSchools.Necromancy]),
         new SchoolRecord(RecordIds.School(1), "Elemental", RecordId.Hex(RecordTypes.Image, 0x01A5)),
         new SchoolRecord(RecordIds.School(2), "Naming", RecordId.Hex(RecordTypes.Image, 0x01A6)),
         new SchoolRecord(RecordIds.School(3), "Necromancy", RecordId.Hex(RecordTypes.Image, 0x01A7)),
@@ -35,12 +49,27 @@ public static class Kinds
         ["", "Earth", "Solar", "Physical", "Necromancy", "Fire", "Lunar", "Naming", "Water", "Magic", "Air", "Star", "Elemental", "Chaos",
             "Cutting", "Smashing", "Holy"];
 
-    /// <summary>The 16 elements: Physical covers Cutting and Smashing, and Magic the magical ones.</summary>
+    /// <summary>The two aspects: Lunar's hour is the night, and its casters go by the moon; Solar's is the rest of the day.</summary>
+    public static readonly IReadOnlyDictionary<RecordId, AspectRecord> Aspects = new[]
+    {
+        new AspectRecord(BaseAspects.Lunar, "Lunar", "Target must have Lunar aspect!", RecordId.Hex(RecordTypes.Image, 0x01A3),
+            new DayFactors(0.75f, 0.75f, 0.75f, 0.75f, 1.25f), CastingByMoon: [0.5f, 0.75f, 1.25f, 1.5f]),
+        new AspectRecord(BaseAspects.Solar, "Solar", "Target must have Solar aspect!", RecordId.Hex(RecordTypes.Image, 0x01A4),
+            new DayFactors(1.25f, 1.25f, 1.25f, 1.25f, 0.75f)),
+    }.ToDictionary(a => a.Id);
+
+    /// <summary>
+    /// The 16 elements: Physical covers Cutting and Smashing, and Magic the magical ones; the schools' meet their spells, Solar and Lunar
+    /// their aspect's, and Magic any.
+    /// </summary>
     public static readonly IReadOnlyDictionary<RecordId, ElementRecord> Elements = Enumerable.Range(1, 16).Select(n => new ElementRecord(
         RecordIds.Element(n), ElementNames[n], n switch
         {
             3 => [RecordIds.Element(14), RecordIds.Element(15)],
             9 => [.. new[] { 1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 13 }.Select(RecordIds.Element)],
             _ => null,
-        })).ToDictionary(e => e.Id);
+        },
+        School: n switch { 4 => BaseSchools.Necromancy, 7 => BaseSchools.Naming, 11 => BaseSchools.Star, 12 => BaseSchools.Elemental, 13 => BaseSchools.Chaos, _ => null },
+        Aspect: n switch { 2 => BaseAspects.Solar, 6 => BaseAspects.Lunar, _ => null },
+        EverySpell: n == 9)).ToDictionary(e => e.Id);
 }

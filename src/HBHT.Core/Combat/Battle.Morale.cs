@@ -2,6 +2,7 @@ using System.Numerics;
 using HBHT.Core.Calendar;
 using HBHT.Core.Characters;
 using HBHT.Core.Rng;
+using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Combat;
@@ -34,12 +35,11 @@ public sealed partial class Battle
     /// <summary>Where a fleeing combatant's turn began (<c>+0x5318</c>): one that hasn't got a unit from it leaves.</summary>
     public Vector2 FleeOrigin { get; private set; }
 
-    /// <summary>Whether a combatant's aspect is against the time of day (<c>Combatant.AspectOpposesTime</c>, <c>0x800615B4</c>): Lunar by day, Solar at night.</summary>
-    private bool AspectOpposed(Aspect aspect)
-    {
-        var night = PartOfDay == PartOfDay.Night;
-        return aspect == Aspect.Lunar ? !night : aspect == Aspect.Solar && night;
-    }
+    /// <summary>
+    /// Whether an aspect is against the time of day (<c>Combatant.AspectOpposesTime</c>, <c>0x800615B4</c>), as its record says
+    /// (<see cref="AspectRecord.Opposed"/>): Lunar by day, Solar at night.
+    /// </summary>
+    private bool AspectOpposed(RecordId? aspect) => Game.Rules.AspectOf(aspect)?.Opposed((int)PartOfDay) == true;
 
     /// <summary>
     /// A combatant's morale (<c>EnemyAI.Morale</c>, <c>0x80056FA8</c>), which clears its check: its record's, and each of its AI's morale
@@ -224,8 +224,8 @@ public sealed partial class Battle
     /// Whether a reserve flees as it arrives (<c>EnemyAI.ReserveFleesOnArrival</c>, <c>0x80056E18</c>): only where there are flee
     /// points, with morale under its AI's fearless morale, and while more than half the enemies that began are still able (the
     /// original's test, the opposite of what one might expect); its record's morale and each of its AI's arriving rows that holds
-    /// (ADR 0044), held to the AI's bounds, against its roll on the combat stream. 1.0's: less 1 for its aspect against the time (any but
-    /// Solar counting as Lunar), 4 with the leader gone or unable, and the leader's morale's say, from 2 to 11, against 2d6.
+    /// (ADR 0044), held to the AI's bounds, against its roll on the combat stream. 1.0's: less 1 for its aspect against the
+    /// time, 4 with the leader gone or unable, and the leader's morale's say, from 2 to 11, against 2d6.
     /// </summary>
     internal bool ReserveFleesOnArrival(EntityRecord entity)
     {
@@ -239,7 +239,7 @@ public sealed partial class Battle
         foreach (var row in rules.Arriving)
         {
             var holds = row.When == MoraleCondition.AspectOpposed
-                ? AspectOpposed(entity.CharacterSheet.Aspect == Aspect.Solar ? Aspect.Solar : Aspect.Lunar)
+                ? AspectOpposed(entity.CharacterSheet.Aspect)
                 : HoldsAnywhere(row);
             if (holds)
                 m += row.Change;

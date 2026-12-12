@@ -238,7 +238,9 @@ public sealed partial class Battle : IMagicHost
         {
             // Combatant.LogMissingComponent (0x800638C8): "%s" with the requirement's line, for a player's cast.
             if (!caster.Controlled)
-                SayBoth(SpellRequirementLine, CommonText(CastMessagesLine + RequirementMessage(refusal)));
+                SayBoth(SpellRequirementLine, refusal == CastRefusal.NeedsAspect
+                    ? Game.Rules.AspectOf(spell.NeedsAspect)?.Needed ?? CommonText(CastMessagesLine + RequirementMessage(refusal))
+                    : CommonText(CastMessagesLine + RequirementMessage(refusal)));
             return new(target, CastResult.NotCast, refusal);
         }
         if (!prepared)
@@ -297,7 +299,8 @@ public sealed partial class Battle : IMagicHost
             SayBoth(NotEnoughStaminaLine);
             return CastRefusal.NoStamina;
         }
-        var chance = Casting.Chance(sheet, level, Magic.Record.Chance, PartOfDay, ((IMagicHost)this).MoonPhase, TroubadourBonus, caster.Hostile, Performance);
+        var chance = Casting.Chance(sheet, level, Magic.Record.Chance, PartOfDay, ((IMagicHost)this).MoonPhase, TroubadourBonus, caster.Hostile, Performance,
+            spell.ByPartOfDay);
         var roll = HitFormulas.Turn(random.RollD(1, 100), chance, Magic.Record.Chance.Critical, sheet, random);
         var known = source.Known!;
         var success = roll < chance;
@@ -398,12 +401,11 @@ public sealed partial class Battle : IMagicHost
     }
 
     // The requirement refusals' place in Spell.CastMessages (Casting.Requirement's codes, 0x800712C0, and TimeAllows', 0x80071260).
+    // The aspects' two, 9 and 10, are the aspect records' own (AspectRecord.Needed).
     private static int RequirementMessage(CastRefusal refusal) => refusal switch
     {
         CastRefusal.NeedsTrueName => 7,
         CastRefusal.TooLarge => 8,
-        CastRefusal.NeedsSolar => 9,
-        CastRefusal.NeedsLunar => 10,
         CastRefusal.WrongTime => 3,
         _ => 1,
     };

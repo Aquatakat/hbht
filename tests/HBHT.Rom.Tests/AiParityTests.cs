@@ -339,10 +339,10 @@ public sealed class AiParityTests(Na10Import fixture)
             static RecordId? SpellOf(ItemInstance? item) => item?.Item.Bonuses.Spell?.Spell;
         }
 
-        public static bool AspectOpposed(Battle b, Aspect aspect)
+        public static bool AspectOpposed(Battle b, RecordId? aspect)
         {
             var night = b.PartOfDay == PartOfDay.Night;
-            return aspect == Aspect.Lunar ? !night : aspect == Aspect.Solar && night;
+            return aspect == BaseAspects.Lunar ? !night : aspect == BaseAspects.Solar && night;
         }
 
         public static Combatant? LeaderNow(Battle b) => b.LeaderSlot >= 0 ? b.Slots[b.LeaderSlot] : null;
@@ -415,7 +415,7 @@ public sealed class AiParityTests(Na10Import fixture)
             if (morale > 11 || b.ActiveCounts.Enemies <= b.EnemiesOnField >> 1)
                 return false;
             var m = morale;
-            if (AspectOpposed(b, entity.CharacterSheet.Aspect == Aspect.Solar ? Aspect.Solar : Aspect.Lunar))
+            if (AspectOpposed(b, entity.CharacterSheet.Aspect == BaseAspects.Solar ? BaseAspects.Solar : BaseAspects.Lunar))
                 m--;
             if (b.LeaderGone || LeaderNow(b) is not { Active: true })
                 m -= 4;

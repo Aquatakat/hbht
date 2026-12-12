@@ -205,7 +205,7 @@ public sealed class PluginCatalog
             case RecordTypes.Item when json is not null:
                 parts.Add($"{(string?)json["name"]}, {(string?)json["kind"]}");
                 break;
-            case RecordTypes.Spell or RecordTypes.Loot or RecordTypes.School or RecordTypes.Element or RecordTypes.Request when json is not null:
+            case RecordTypes.Spell or RecordTypes.Loot or RecordTypes.School or RecordTypes.Element or RecordTypes.Aspect or RecordTypes.Request when json is not null:
                 parts.Add((string?)json["name"] ?? "");
                 break;
             case RecordTypes.Stat when json is not null:

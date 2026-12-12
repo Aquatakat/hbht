@@ -314,6 +314,19 @@ public sealed class PartyMenuCheckpointTests(Na10Import fixture)
         Assert.Equal(new DetailImage(Image(0x01A4)), Assert.Single(details.Lines[1].Right));
     }
 
+    /// <summary>Worn gear's details name what it resists and whose it is, as a weapon's and armor's do: the Belt of Life's, Solar and against Necromancy.</summary>
+    [Fact]
+    public void WornGearsDetailsNameItsAspectAndWhatItResists()
+    {
+        var set = fixture.Data.Set;
+        var belt = new ItemInstance(ItemCatalog.From(set)[RecordId.Hex(RecordTypes.Item, 0x0E00)]);
+
+        var details = MenuDetailsBuilder.Item(belt, Menu().Shown, MenuText.From(set), set.TryGet<SpellRecord>, null)!;
+
+        Assert.Equal(new DetailImage(Image(0x01A4)), Assert.Single(details.Lines[0].Right));
+        Assert.Equal("Necromancy", Text(details.Lines[^1]));
+    }
+
     /// <summary>C-down on a stat shows its description as one wrapped line.</summary>
     [Fact]
     public void AStatsDetailsAreItsDescriptionInOneWrappedLine()

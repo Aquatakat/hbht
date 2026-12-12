@@ -33,7 +33,7 @@ public sealed class CharacterSaves(PluginSet plugins, CharacterRules rules, Item
         party.Gold = saved.Gold;
         for (var slot = 0; slot < saved.Members.Count; slot++)
         {
-            if (Load(saved.Members[slot], slot == 0) is { } member && !party.Add(member))
+            if (Load(saved.Members[slot]) is { } member && !party.Add(member))
                 problems.Add($"{member.Name} doesn't fit in the party.");
         }
         foreach (var kept in saved.Kept)
@@ -90,11 +90,7 @@ public sealed class CharacterSaves(PluginSet plugins, CharacterRules rules, Item
     /// them. A skill the record can't learn stays so. The spellbook is put in the original's order
     /// (<see cref="SpellOrder"/>). Null if no plugin has the record.
     /// </summary>
-    /// <param name="alaron">
-    /// Whether it's the party's first member, whose save also holds the Elemental, Naming and
-    /// Necromancy spells (<c>SaveParty::SaveAlaron</c>).
-    /// </param>
-    public Character? Load(SaveCharacter saved, bool alaron = false)
+    public Character? Load(SaveCharacter saved)
     {
         if (plugins.TryGet<EntityRecord>(saved.Entity) is not { } entity)
         {
@@ -119,7 +115,7 @@ public sealed class CharacterSaves(PluginSet plugins, CharacterRules rules, Item
             else
                 problems.Add($"{entity.Name} knows {known.Spell}, which no plugin has.");
         }
-        var character = Character.Restore(entity, rules, stats, skills, SpellOrder(spells, entity.CharacterSheet.School, alaron), flags.IsSet);
+        var character = Character.Restore(entity, rules, stats, skills, SpellOrder(rules, spells, entity.CharacterSheet.School), flags.IsSet);
         if (saved.Name is { Length: > 0 } name)
             character.Name = name;
         // A save from before True Names were saved leaves the record's and the flags'.
@@ -154,16 +150,13 @@ public sealed class CharacterSaves(PluginSet plugins, CharacterRules rules, Item
 
     /// <summary>
     /// A spellbook in the order loading a save leaves it (<c>SaveParty::LoadSpellsFromSchool</c>,
-    /// <c>LoadAlaron</c>): unschooled spells, then the character's school's (Star for Chaos), then for
-    /// Alaron the Elemental, Naming and Necromancy spells, each school in the spell table's order. The
+    /// <c>LoadAlaron</c>): unschooled spells, then the schools' the character's school keeps (<see cref="SchoolRecord.Spellbook"/>:
+    /// Alaron's, Chaos, keeps Star, Elemental, Naming and Necromancy), or its own, each school in the spell table's order. The
     /// original drops a spell of any other school; the port keeps it, last.
     /// </summary>
-    public static IReadOnlyList<LearnedSpell> SpellOrder(IEnumerable<LearnedSpell> spells, RecordId school, bool alaron)
+    public static IReadOnlyList<LearnedSpell> SpellOrder(CharacterRules rules, IEnumerable<LearnedSpell> spells, RecordId school)
     {
-        // The base's: Chaos's block holds the Star spells (docs/hardcoded-content.md).
-        List<RecordId> schools = [Schools.Unschooled, school == Schools.Chaos ? Schools.Star : school];
-        if (alaron)
-            schools.AddRange([Schools.Elemental, Schools.Naming, Schools.Necromancy]);
+        List<RecordId> schools = [CharacterRules.Unschooled, .. rules.Schools.GetValueOrDefault(school)?.Spellbook ?? [school]];
         return [.. spells.OrderBy(s => schools.IndexOf(s.Spell.School) is var rank and >= 0 ? rank : schools.Count)
             .ThenBy(s => s.Spell.Position ?? int.MaxValue)];
     }

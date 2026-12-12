@@ -68,7 +68,7 @@ public sealed class MagicImportTests(Na10Import fixture)
         var fireball = Get(0x0305);
         Assert.True(fireball.Targeting.Placed);
         Assert.Equal(Resisted.Always, fireball.Resisted);
-        Assert.Equal(Aspect.Solar, fireball.Aspect);
+        Assert.Equal(BaseAspects.Solar, fireball.Aspect);
         var damage = Assert.IsType<DamageEffect>(Assert.Single(fireball.Effects!));
         Assert.Equal(Magnitude.Per(1), damage.Dice);
         Assert.Equal([RomIds.Element(HBHT.Rom.Db.Element.Fire)], damage.Elements);
@@ -133,13 +133,13 @@ public sealed class MagicImportTests(Na10Import fixture)
         Assert.All(Spells, s =>
         {
             var unk1E = rom[s.Id].Unk1E;
-            Assert.Equal((unk1E & 1) != 0, s.Aspect == Aspect.Lunar);
-            Assert.Equal((unk1E & 2) != 0, s.Aspect == Aspect.Solar);
+            Assert.Equal((unk1E & 1) != 0, s.Aspect == BaseAspects.Lunar);
+            Assert.Equal((unk1E & 2) != 0, s.Aspect == BaseAspects.Solar);
             Assert.Equal((unk1E & 0x10) != 0, s.Targeting.Placed);
         });
-        Assert.Equal(Aspect.Lunar, Get(0x0306).Aspect);
-        Assert.Equal(Aspect.Solar, Get(0x033D).Aspect);
-        Assert.Equal(Aspect.None, Get(0x030A).Aspect);
+        Assert.Equal(BaseAspects.Lunar, Get(0x0306).Aspect);
+        Assert.Equal(BaseAspects.Solar, Get(0x033D).Aspect);
+        Assert.Null(Get(0x030A).Aspect);
     }
 
     [Fact]
@@ -261,8 +261,7 @@ public sealed class MagicImportTests(Na10Import fixture)
         var magic = fixture.Data.Set.Singleton<MagicRecord>();
         Assert.Equal(RecordId.Decimal(RecordTypes.Magic, 0), magic.Id);
         Assert.Equal((4, 6, 1, 5), (magic.Chance.Intelligence, magic.Chance.Level, magic.Chance.CasterLevel, magic.Chance.Minimum));
-        Assert.Equal([0.75f, 1.25f, 1.25f, 0.75f, 0.75f], magic.Chance.ByPartOfDay);
-        Assert.Equal([0.5f, 0.75f, 1.25f, 1.5f], magic.Chance.ByMoon);
+        Assert.Equal(new DayFactors(0.75f, 1.25f, 1.25f, 0.75f, 0.75f), magic.Chance.ByPartOfDay);
         Assert.Equal((3, 1, 1, 0.75f, 1.25f), (magic.Resist.Willpower, magic.Resist.Endurance, magic.Resist.Level, magic.Resist.SameAspect, magic.Resist.OtherAspect));
         Assert.Equal((600, 2, BattleData.Spell, 10, 15, 7), (magic.RoundTicks, magic.MostDisabled, magic.Improvement, magic.MaxLevel, magic.SpellEffects, magic.PotionEffects));
         // The potion kept after a battle, the Stealth potion, is its item's own flag now (ADR 0031).

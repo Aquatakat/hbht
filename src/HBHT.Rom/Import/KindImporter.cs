@@ -6,14 +6,15 @@ using HBHT.Rom.Text;
 
 namespace HBHT.Rom.Import;
 
-/// <summary>The schools, elements and animation requests (ADR 0033), keyed by the original's numbers.</summary>
+/// <summary>The schools, elements and animation requests (ADR 0033) and the aspects (ADR 0048), keyed by the original's numbers.</summary>
 internal static class KindImporter
 {
     public static void Import(ImportContext ctx)
     {
-        ctx.Report("Schools, elements and requests");
+        ctx.Report("Schools, elements, aspects and requests");
         ctx.WriteRecords("schools.json", BuildSchools(ctx.Items));
         ctx.WriteRecords("elements.json", BuildElements(ctx.Db));
+        ctx.WriteRecords("aspects.json", BuildAspects(ctx.Items, ctx.Db, CastingFactors.Read(ctx.Rom)));
         ctx.WriteRecords("requests.json", BuildRequests());
     }
 
@@ -25,14 +26,17 @@ internal static class KindImporter
     /// <summary>
     /// The six schools, with their icons (<c>Spell.SchoolIcons</c>, <c>0x800DEFC0</c>, by school; 0 for none). A Chaos character learns
     /// any school's spells (<c>Entity::CanLearnSpell</c>), and the unschooled's effects can't be dispelled (<c>Entity.Dispel</c>,
-    /// <c>0x80071CD8</c>, returns at once for school 4).
+    /// <c>0x80071CD8</c>, returns at once for school 4). Chaos's spellbook is Alaron's, its only member: the Star spells' block, then the
+    /// three his save has of his own (<c>SaveParty::LoadAlaron</c>).
     /// </summary>
     public static List<SchoolRecord> BuildSchools(ItemTables tables) =>
     [
         .. Enum.GetValues<MagicSchool>().Select(school => new SchoolRecord(Numbering.School(school), SchoolNames[(int)school],
             (int)school < tables.SchoolIcons.Count && tables.SchoolIcons[(int)school] != 0
                 ? RecordId.Hex(RecordTypes.Image, tables.SchoolIcons[(int)school]) : null,
-            LearnsEverySchool: school == MagicSchool.Chaos, Dispellable: school != MagicSchool.None)),
+            LearnsEverySchool: school == MagicSchool.Chaos, Dispellable: school != MagicSchool.None,
+            Spellbook: school != MagicSchool.Chaos ? null
+                : [.. new[] { MagicSchool.Star, MagicSchool.Elemental, MagicSchool.Naming, MagicSchool.Necromancy }.Select(Numbering.School)])),
     ];
 
     /// <summary>
@@ -44,7 +48,9 @@ internal static class KindImporter
 
     /// <summary>
     /// The elements but none, with their names and what a resistance to each covers on a blow (<c>Combatant.ApplyResistance</c>,
-    /// <c>0x80062704</c>): Physical Cutting and Smashing, and Magic every element but none, Physical, Cutting, Smashing and Holy.
+    /// <c>0x80062704</c>): Physical Cutting and Smashing, and Magic every element but none, Physical, Cutting, Smashing and Holy; and
+    /// which spells it meets (<c>Combatant.SpellResistanceApplies</c>, <c>0x80061C5C</c>): the five schools' those of their school,
+    /// Solar and Lunar those of their aspect, and Magic all.
     /// </summary>
     public static List<ElementRecord> BuildElements(GameDb db)
     {
@@ -62,8 +68,52 @@ internal static class KindImporter
                     Element.Physical => [Numbering.Element(Element.Cutting)!.Value, Numbering.Element(Element.Smashing)!.Value],
                     Element.Magic => magical,
                     _ => null,
-                })),
+                },
+                School: e switch
+                {
+                    Element.Necromancy => Numbering.School(MagicSchool.Necromancy),
+                    Element.Naming => Numbering.School(MagicSchool.Naming),
+                    Element.Star => Numbering.School(MagicSchool.Star),
+                    Element.Elemental => Numbering.School(MagicSchool.Elemental),
+                    Element.Chaos => Numbering.School(MagicSchool.Chaos),
+                    _ => null,
+                },
+                Aspect: e switch
+                {
+                    Element.Solar => Numbering.Aspect(Aspect.Solar),
+                    Element.Lunar => Numbering.Aspect(Aspect.Lunar),
+                    _ => null,
+                },
+                EverySpell: e == Element.Magic)),
         ];
+    }
+
+    /// <summary>
+    /// Where <c>String/Common</c> says what a spell needs (<c>Spell.CastMessages</c>, <c>0x800E2C00</c>, from line 258): a Solar
+    /// target, then a Lunar one.
+    /// </summary>
+    private const int NeedsSolarLine = 267, NeedsLunarLine = 268;
+
+    /// <summary>What an aspect's blows are multiplied by with the time for it and against it (<c>Combatant.AspectScale</c>, <c>0x80062CF8</c>).</summary>
+    private const float Favoured = 1.25f, Against = 0.75f;
+
+    /// <summary>
+    /// The two aspects: Lunar, for which the night is and every other part of the day isn't, and whose casters go by the moon
+    /// (<see cref="CastingFactors.ByMoon"/>); and Solar, the other way round. Their names are the port's, as the schools' are.
+    /// </summary>
+    public static List<AspectRecord> BuildAspects(ItemTables tables, GameDb db, CastingFactors factors)
+    {
+        var common = db.Strings[RomStringTable.Common];
+        return
+        [
+            Build(Aspect.Lunar, NeedsLunarLine, new DayFactors(Against, Against, Against, Against, Favoured), factors.ByMoon),
+            Build(Aspect.Solar, NeedsSolarLine, new DayFactors(Favoured, Favoured, Favoured, Favoured, Against), null),
+        ];
+
+        AspectRecord Build(Aspect aspect, int line, DayFactors fighting, IReadOnlyList<float>? byMoon) => new(
+            Numbering.Aspect(aspect)!.Value, aspect.ToString(),
+            line < common.Count ? DialogueText.Unescape(common[line]) : throw new InvalidDataException($"The Common strings have no line {line} for {aspect}."),
+            RecordId.Hex(RecordTypes.Image, tables.AspectIcons[(int)aspect]), fighting, CastingByMoon: byMoon);
     }
 
     /// <summary>

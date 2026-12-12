@@ -279,7 +279,7 @@ public sealed class Outfitting(IMenuPolicy? inner = null) : IMenuPolicy
     /// <summary>Whether the rules let a member put an item on, as <c>Party.Equip</c> checks (its aspect, Strength, skill, a free slot).</summary>
     private static bool CanUse(Character member, Item item)
     {
-        if (item.Bonuses.Aspect != Aspect.None && item.Bonuses.Aspect != member.Aspect)
+        if (item.Bonuses.Aspect is { } aspect && aspect != member.Aspect)
             return false;
         var equipment = member.Equipment;
         return item.Kind switch

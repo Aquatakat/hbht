@@ -147,6 +147,12 @@ public sealed class CharacterRules
     /// <summary>The elements (<c>aidyn:element/n</c>) by ID.</summary>
     public IReadOnlyDictionary<RecordId, ElementRecord> Elements { get; init; } = new Dictionary<RecordId, ElementRecord>();
 
+    /// <summary>The aspects (<c>aidyn:aspect/n</c>, ADR 0048) by ID; one that isn't here has no time of day or icon.</summary>
+    public IReadOnlyDictionary<RecordId, AspectRecord> Aspects { get; init; } = new Dictionary<RecordId, AspectRecord>();
+
+    /// <summary>The record of an aspect, or null for none.</summary>
+    public AspectRecord? AspectOf(RecordId? aspect) => aspect is { } id ? Aspects.GetValueOrDefault(id) : null;
+
     /// <summary>The unschooled, <c>aidyn:school/4</c>: anyone may learn its spells, and its effects can't be dispelled.</summary>
     public static readonly RecordId Unschooled = RecordId.Decimal(RecordTypes.School, 4);
 
@@ -162,6 +168,7 @@ public sealed class CharacterRules
         Magic = HBHT.Core.Magic.MagicRules.From(plugins),
         Schools = plugins.All<SchoolRecord>(RecordTypes.School).ToDictionary(s => s.Id),
         Elements = plugins.All<ElementRecord>(RecordTypes.Element).ToDictionary(e => e.Id),
+        Aspects = plugins.All<AspectRecord>(RecordTypes.Aspect).ToDictionary(a => a.Id),
     };
 
     /// <summary>

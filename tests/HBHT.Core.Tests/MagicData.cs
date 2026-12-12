@@ -19,7 +19,7 @@ internal static class MagicData
     public static readonly EffectDuration Cast = new(PerLevel: 1800);
 
     public static readonly MagicRecord Record = new(RecordId.Decimal(RecordTypes.Magic, 0),
-        new CastChance(4, 6, 1, 5, [0.75f, 1.25f, 1.25f, 0.75f, 0.75f], [0.5f, 0.75f, 1.25f, 1.5f], HitData.CastCritical),
+        new CastChance(4, 6, 1, 5, new DayFactors(0.75f, 1.25f, 1.25f, 0.75f, 0.75f), HitData.CastCritical),
         new ResistRoll(3, 1, 1, 0.75f, 1.25f), RoundTicks: 600, MostDisabled: 2, Improvement: BattleData.Spell, MaxLevel: 10);
 
     /// <summary>The inventory's record, with the reagents' items.</summary>
@@ -34,58 +34,58 @@ internal static class MagicData
             noReagent ? null : Inventory.Spice, 100,
             Effects: effects, Duration: duration, Resisted: resisted, Appeal: ai, Position: position);
 
-    public static readonly SpellRecord Endurance = Spell(0x0310, "Endurance", Magic.Schools.Naming,
+    public static readonly SpellRecord Endurance = Spell(0x0310, "Endurance", BaseSchools.Naming,
         [new StatEffect(Stat(HBHT.Core.Characters.Stat.Endurance), Magnitude.Per(2))], Cast, ai: 52, position: 19);
 
-    public static readonly SpellRecord Weakness = Spell(0x0313, "Weakness", Magic.Schools.Naming,
+    public static readonly SpellRecord Weakness = Spell(0x0313, "Weakness", BaseSchools.Naming,
         [new StatEffect(Stat(HBHT.Core.Characters.Stat.Endurance), Magnitude.Per(-2))], Cast, SpellTargetType.Enemy, resisted: Resisted.Always, ai: 32);
 
-    public static readonly SpellRecord Exhaustion = Spell(0x0318, "Exhaustion", Magic.Schools.Necromancy,
+    public static readonly SpellRecord Exhaustion = Spell(0x0318, "Exhaustion", BaseSchools.Necromancy,
         [new StatEffect(Stat(HBHT.Core.Characters.Stat.Stamina), Magnitude.Per(-2))], Cast, SpellTargetType.Enemy, resisted: Resisted.Always, ai: 34);
 
-    public static readonly SpellRecord Clumsiness = Spell(0x032A, "Clumsiness", Magic.Schools.Star,
+    public static readonly SpellRecord Clumsiness = Spell(0x032A, "Clumsiness", BaseSchools.Star,
         [new StatEffect(Stat(HBHT.Core.Characters.Stat.Dexterity), Magnitude.Per(-2))], Cast, SpellTargetType.Enemy, resisted: Resisted.Always, ai: 35);
 
-    public static readonly SpellRecord Poison = Spell(0x0332, "Poison", Magic.Schools.Unschooled, [new PoisonEffect(Magnitude.Per(0.5f))], Cast,
+    public static readonly SpellRecord Poison = Spell(0x0332, "Poison", BaseSchools.Unschooled, [new PoisonEffect(Magnitude.Per(0.5f))], Cast,
         SpellTargetType.Enemy, SpellTargetCount.One, Resisted.Always, ai: 21, special: SpellSpecial.Heavy);
 
-    public static readonly SpellRecord RemovePoison = Spell(0x0338, "Remove Poison", Magic.Schools.Elemental,
+    public static readonly SpellRecord RemovePoison = Spell(0x0338, "Remove Poison", BaseSchools.Elemental,
         [new CureEffect([Poison.Id], BeatsMargin: true)], count: SpellTargetCount.One, ai: 83);
 
-    public static readonly SpellRecord CheatDeath = Spell(0x033F, "Cheat Death", Magic.Schools.Necromancy, [new CheatDeathEffect()], Cast,
+    public static readonly SpellRecord CheatDeath = Spell(0x033F, "Cheat Death", BaseSchools.Necromancy, [new CheatDeathEffect()], Cast,
         count: SpellTargetCount.One, ai: 82);
 
-    public static readonly SpellRecord SpiritShield = Spell(0x031C, "Spirit Shield", Magic.Schools.Necromancy,
+    public static readonly SpellRecord SpiritShield = Spell(0x031C, "Spirit Shield", BaseSchools.Necromancy,
         [new ProtectionEffect(Magnitude.Per(2), Magnitude.Per(1))], Cast, count: SpellTargetCount.All, ai: 61);
 
-    public static readonly SpellRecord AirShield = Spell(0x0300, "Air Shield", Magic.Schools.Elemental,
+    public static readonly SpellRecord AirShield = Spell(0x0300, "Air Shield", BaseSchools.Elemental,
         [new ProtectionEffect(Magnitude.Per(2))], Cast, count: SpellTargetCount.All, ai: 61);
 
-    public static readonly SpellRecord Haste = Spell(0x0317, "Haste", Magic.Schools.Necromancy, [new FieldRadiusEffect(Magnitude.Per(1))], Cast,
+    public static readonly SpellRecord Haste = Spell(0x0317, "Haste", BaseSchools.Necromancy, [new FieldRadiusEffect(Magnitude.Per(1))], Cast,
         count: SpellTargetCount.All, ai: 73);
 
-    public static readonly SpellRecord StellarGravity = Spell(0x032F, "Stellar Gravity", Magic.Schools.Star,
+    public static readonly SpellRecord StellarGravity = Spell(0x032F, "Stellar Gravity", BaseSchools.Star,
         [new FieldRadiusEffect(Magnitude.Per(-1))], Cast, SpellTargetType.Enemy, SpellTargetCount.One, Resisted.Always, ai: 41);
 
-    public static readonly SpellRecord WebOfStarlight = Spell(0x0330, "Web Of Starlight", Magic.Schools.Star,
+    public static readonly SpellRecord WebOfStarlight = Spell(0x0330, "Web Of Starlight", BaseSchools.Star,
         [new ImmobiliseEffect(2), new DamagePerRoundEffect(new Dice(2))], Cast, SpellTargetType.Enemy, SpellTargetCount.One, Resisted.Always,
         ai: 43);
 
-    public static readonly SpellRecord WraithTouch = Spell(0x0333, "Wraith Touch", Magic.Schools.Necromancy,
+    public static readonly SpellRecord WraithTouch = Spell(0x0333, "Wraith Touch", BaseSchools.Necromancy,
         [new DrainStatEffect([Stat(HBHT.Core.Characters.Stat.Intelligence), Stat(HBHT.Core.Characters.Stat.Willpower), Stat(HBHT.Core.Characters.Stat.Dexterity),
             Stat(HBHT.Core.Characters.Stat.Strength)], new Dice(2))], new EffectDuration(Battle: true), SpellTargetType.Enemy, SpellTargetCount.One,
         Resisted.Always, ai: 36);
 
-    public static readonly SpellRecord DispelNaming = Spell(0x0322, "Dispel Naming", Magic.Schools.Unschooled, [new DispelEffect(Magic.Schools.Naming)],
+    public static readonly SpellRecord DispelNaming = Spell(0x0322, "Dispel Naming", BaseSchools.Unschooled, [new DispelEffect(BaseSchools.Naming)],
         type: SpellTargetType.Area, count: SpellTargetCount.All, ai: 81);
 
-    public static readonly SpellRecord Photosynthesis = Spell(0x0339, "Photosynthesis", Magic.Schools.Star, [new HealPerRoundEffect()], Cast,
+    public static readonly SpellRecord Photosynthesis = Spell(0x0339, "Photosynthesis", BaseSchools.Star, [new HealPerRoundEffect()], Cast,
         ai: 83);
 
-    public static readonly SpellRecord VsNaming = Spell(0x031E, "vs. Naming", Magic.Schools.Unschooled,
-        [new WardEffect(Magic.Schools.Naming, Magnitude.Per(6))], Cast, ai: 71);
+    public static readonly SpellRecord VsNaming = Spell(0x031E, "vs. Naming", BaseSchools.Unschooled,
+        [new WardEffect(BaseSchools.Naming, Magnitude.Per(6))], Cast, ai: 71);
 
-    public static readonly SpellRecord Weakening2 = Spell(0x0302, "Debilitation", Magic.Schools.Elemental,
+    public static readonly SpellRecord Weakening2 = Spell(0x0302, "Debilitation", BaseSchools.Elemental,
         [new StatEffect(Stat(HBHT.Core.Characters.Stat.Strength), Magnitude.Per(-2))], Cast, SpellTargetType.Enemy, resisted: Resisted.Always, ai: 31);
 
     public static readonly SpellRecord[] Spells =

@@ -117,7 +117,7 @@ Which events the base plugin's triggers carry, with the call sites, is [events](
 | What | 1.0 | Read by | Record |
 | --- | --- | --- | --- |
 | What each spell and potion does: the switches by kind, the dispel, charm and immobilise lists, whom charms and Banishing take, Restore's and Wraith Touch's lists, the damage spells' elements, the AI's value of each | `Entity.AddEffect`, `Combatant.ApplySpellEffect`, `Combatant.DrinkPotion`, `EnemyAI.SpellValue`, `0x800D29BC`–`0x800D34B4` | Facts | spell and potion `effects` ([magic](../systems/magic.md), [ADR 0020](../adr/0020-one-effect-vocabulary.md)) |
-| Casting's floats: a Lunar caster's chance by moon phase, anyone else's by part of day, the improvement factor, the resist roll's aspect factors | `CastingFactors` `0xD35CC` | `CastingFactors` | `aidyn:magic/0` |
+| Casting's floats: a Lunar caster's chance by moon phase, anyone else's by part of day, the improvement factor, the resist roll's aspect factors | `CastingFactors` `0xD35CC` | `CastingFactors` | `aidyn:magic/0`; by the moon, `aidyn:aspect/1` |
 | Which potions are thrown and where the rest are drunk: kinds 0–3 thrown, never drunk in trek; C-up leaves out 16, Stealth | `CombatMenu.ListPotions` `0x80088190`, `Entity::CanUsePotion` `0x8006FBE8` | Fact | potion `use` ([ADR 0021](../adr/0021-instant-effects-land-in-one-place.md)) |
 | Spell and potion visuals: six switches on the kind (a spell's caster actor, target actor, whether it stands at the head, aura scene; a potion's actor and aura scene), each actor with the memory it asks, which the port doesn't import; the refused and resisted casts' actors (`0x1CAA`, `0x37F1`). The build's addresses are in them, so they differ by version | functions `0x8D740`–`0x8DDDC`, jump tables `0xD5898`, the immediates `0x8C4D8` (`combatspellvisuals.cpp`, `CombatSpellFx.AddVisual`) | `SpellVisualTables` | spell and potion `Visuals`, magic `Refused`, `Resisted` |
 | Each spell's icon symbol | `SpellSymbols` `0xD3C58` (`SpellDB::GetIcon`) | `MenuTables` | spell `Icon` |
@@ -129,7 +129,7 @@ Which events the base plugin's triggers carry, with the call sites, is [events](
 | --- | --- | --- | --- |
 | Weapons' and items' models (Borg5), by position | `WeaponsWithModels` `0xE3520`, `WeaponModels` `0xD3B14`; `ItemsWithModels` `0xE3564`, `ItemModels` `0xD3B9C` | `ItemTables` | `Model` |
 | Shields' models | `ArmorDB::GetBorg5`, a switch | Fact (`ItemTables.ShieldModels`) | armor `Model` |
-| Icons: items' (286 by ID, the rest a default, every potion one), skills', aspects', schools', spell symbols', each list followed by its count | `MenuIcons` `0xDF700` (`menuimages.cpp`) | `ItemTables` | item, skill and spell records; aspects' and schools' are UI chrome (`MenuImages`) |
+| Icons: items' (286 by ID, the rest a default, every potion one), skills', aspects', schools', spell symbols', each list followed by its count | `MenuIcons` `0xDF700` (`menuimages.cpp`) | `ItemTables` | item, skill, spell, school and aspect records |
 | Potions' prices | `PotionPrices` `0xE38B0` | `ItemTables` | potion item |
 | The Alchemist's 15 and the Mechanic's 5 recipes | `PotionRecipes` `0xD8560`, `ArmorRecipes` `0xD8540` | `ItemTables` | recipe |
 | The 80 items with their own inventory slots, the 13 unique pieces of gear with theirs, and the 21 items loot can't be left behind with | `ReservedItems` `0xE3910`, `KeyEquipment` `0xE3A70`, `MustTakeItems` `0xE38E0` | `ItemTables` | item traits |

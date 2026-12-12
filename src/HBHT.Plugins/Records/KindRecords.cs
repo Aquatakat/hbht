@@ -16,7 +16,67 @@ namespace HBHT.Plugins.Records;
 /// A dispel of this school takes its effects off (<c>Entity.Dispel</c>, <c>0x80071CD8</c>). The unschooled's effects can't be
 /// dispelled.
 /// </param>
-public sealed record SchoolRecord(RecordId Id, string Name, RecordId? Icon = null, bool LearnsEverySchool = false, bool Dispellable = true);
+/// <param name="Spellbook">
+/// The schools whose spells a member's spellbook keeps after the unschooled, in order, as loading a save puts them
+/// (<c>SaveParty::LoadSpellsFromSchool</c>, <c>LoadAlaron</c>; ADR 0048): Chaos's are Star, Elemental, Naming and Necromancy. With
+/// none, its own.
+/// </param>
+public sealed record SchoolRecord(RecordId Id, string Name, RecordId? Icon = null, bool LearnsEverySchool = false, bool Dispellable = true,
+    IReadOnlyList<RecordId>? Spellbook = null);
+
+/// <summary>
+/// An aspect (<c>aidyn:aspect/n</c>, ADR 0048), by the original's number: 1 Lunar and 2 Solar (0, "Neutral", is no record, and no
+/// entity has it). An entity has one, an item may be for one's alone, and a spell may be of one or need its target's to be one.
+/// </summary>
+/// <param name="Needed">What a spell that needs it says of a target without it (<c>Spell.CastMessages</c>, <c>0x800E2C00</c>): "Target must have Solar aspect!".</param>
+/// <param name="Icon">Its icon on the Party tab and beside what needs it (<c>getAspectIcon</c>).</param>
+/// <param name="Fighting">
+/// What an attack's chance is multiplied by, by the part of the day (<c>Combatant.AspectScale</c>, <c>0x80062CF8</c>): Lunar's 1.25 at
+/// night and 0.75 by day (<c>0x800D2990</c>, <c>0x800D2994</c>), Solar's the reverse. Where it's under 1 the time is against it
+/// (<see cref="Opposed"/>). With none, the time is nothing to it.
+/// </param>
+/// <param name="Casting">
+/// What its casters' chance is multiplied by, by the part of the day, in place of the magic record's (<see cref="CastChance.ByPartOfDay"/>).
+/// </param>
+/// <param name="CastingByMoon">
+/// The same by the moon's phase, 0 new to 3 full: Lunar's (<c>0x800D29CC</c>, <c>Combatant.CastChance</c>, <c>0x80063CA0</c>). With
+/// <paramref name="Casting"/> too, the two multiply.
+/// </param>
+public sealed record AspectRecord(RecordId Id, string Name, string Needed, RecordId? Icon = null, DayFactors? Fighting = null,
+    DayFactors? Casting = null, IReadOnlyList<float>? CastingByMoon = null)
+{
+    /// <summary>The moon's phases, which <see cref="CastingByMoon"/> has a factor for each of.</summary>
+    public const int MoonPhases = 4;
+
+    /// <summary>
+    /// Whether a part of the day (0 morning to 4 night) is against it (<c>Combatant.AspectOpposesTime</c>, <c>0x800615B4</c>): its
+    /// fighting is under 1. An enemy's morale is the less for it, and the AI casts Darkness and Light by whom they'd free of it.
+    /// </summary>
+    public bool Opposed(int partOfDay) => Fighting?.At(partOfDay) < 1;
+}
+
+/// <summary>A factor for each part of the day, 1 for one left out (ADR 0048).</summary>
+/// <param name="Morning">From 6:00.</param>
+/// <param name="Midday">From 9:00.</param>
+/// <param name="Afternoon">From 12:00.</param>
+/// <param name="Evening">From 18:00.</param>
+/// <param name="Night">From 21:00 to 6:00.</param>
+public sealed record DayFactors(float Morning = 1, float Midday = 1, float Afternoon = 1, float Evening = 1, float Night = 1)
+{
+    /// <summary>The factor of a part of the day by the original's number, 0 morning to 4 night.</summary>
+    public float At(int partOfDay) => partOfDay switch
+    {
+        0 => Morning,
+        1 => Midday,
+        2 => Afternoon,
+        3 => Evening,
+        4 => Night,
+        _ => throw new ArgumentOutOfRangeException(nameof(partOfDay), partOfDay, "A day has five parts."),
+    };
+
+    /// <summary>The factors from the original's five, morning first.</summary>
+    public static DayFactors From(IReadOnlyList<float> factors) => new(factors[0], factors[1], factors[2], factors[3], factors[4]);
+}
 
 /// <summary>
 /// A damage and resistance element (<c>aidyn:element/n</c>, ADR 0033), by the original's number, 1 to 16 (0, none, is no record).
@@ -28,12 +88,23 @@ public sealed record SchoolRecord(RecordId Id, string Name, RecordId? Icon = nul
 /// </param>
 /// <param name="Covers">
 /// The other elements a resistance to it meets on a weapon's blow (<c>Combatant.ApplyResistance</c>, <c>0x80062704</c>):
-/// Physical covers Cutting and Smashing, and Magic every element but those three and Holy.
+/// Physical covers Cutting and Smashing, and Magic every element but those three and Holy. A spell's damage of one meets it too.
 /// </param>
-public sealed record ElementRecord(RecordId Id, string Name, IReadOnlyList<RecordId>? Covers = null)
+/// <param name="School">A resistance to it meets every spell of this school (<c>Combatant.SpellResistanceApplies</c>, <c>0x80061C5C</c>; ADR 0048).</param>
+/// <param name="Aspect">A resistance to it meets every spell of this aspect: Solar's and Lunar's.</param>
+/// <param name="EverySpell">A resistance to it meets any spell: Magic's.</param>
+public sealed record ElementRecord(RecordId Id, string Name, IReadOnlyList<RecordId>? Covers = null, RecordId? School = null,
+    RecordId? Aspect = null, bool EverySpell = false)
 {
     /// <summary>Whether a resistance to this element meets damage of <paramref name="element"/>: its own, or one it covers.</summary>
     public bool Meets(RecordId element) => element == Id || Covers?.Contains(element) == true;
+
+    /// <summary>
+    /// Whether a resistance to this element meets a spell whose damage is of <paramref name="elements"/>: any spell, one of its school
+    /// or aspect, or one that deals damage it meets.
+    /// </summary>
+    public bool Meets(SpellRecord spell, IReadOnlyList<RecordId> elements) =>
+        EverySpell || School == spell.School || Aspect is not null && Aspect == spell.Aspect || elements.Any(Meets);
 }
 
 /// <summary>

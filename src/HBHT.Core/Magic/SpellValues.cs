@@ -27,7 +27,7 @@ public static class SpellValues
                 CureEffect cure => candidates.Any(c => c.Sheet.Effects.Any(e => cure.Spells.Contains(e.Source))),
                 // 0x8005B60C, 0x8005B6AC: Control Elem and Banishing only at an elemental, Control Zombies at a zombie.
                 CharmEffect or BanishEffect => spell.Filter is null || candidates.Any(c => Casting.Allows(spell.Filter, c.Sheet)),
-                PartOfDayEffect light => (partOfDay == PartOfDay.Night) != light.Night && Balance(light, caster, inPlay, partOfDay) > 0,
+                PartOfDayEffect light => (partOfDay == PartOfDay.Night) != light.Night && Balance(caster, inPlay, partOfDay) > 0,
                 DispelEffect dispel => Harm(dispel.School, caster, candidates) > 0,
                 _ => true,
             };
@@ -43,21 +43,9 @@ public static class SpellValues
             .Select(s => s.Appeal!.Value).DefaultIfEmpty(0).Max();
 
     // Darkness by day and Light at night: +1 for each combatant the light now hinders on the caster's side, or helps on the
-    // other's, and −1 for the rest (FUN_800615B4: a Lunar one is hindered by day, a Solar one at night).
-    private static int Balance(PartOfDayEffect light, Combatant caster, IEnumerable<Combatant> inPlay, PartOfDay partOfDay)
-    {
-        var night = partOfDay == PartOfDay.Night;
-        return inPlay.Sum(c =>
-        {
-            var hindered = c.Sheet.Aspect switch
-            {
-                Aspect.Lunar => !night,
-                Aspect.Solar => night,
-                _ => false,
-            };
-            return hindered == (c.Hostile == caster.Hostile) ? 1 : -1;
-        });
-    }
+    // other's, and −1 for the rest (Combatant.AspectOpposesTime, 0x800615B4: a Lunar one is hindered by day, a Solar one at night).
+    private static int Balance(Combatant caster, IEnumerable<Combatant> inPlay, PartOfDay partOfDay) => inPlay.Sum(c =>
+        (c.Sheet.Rules.AspectOf(c.Sheet.Aspect)?.Opposed((int)partOfDay) == true) == (c.Hostile == caster.Hostile) ? 1 : -1);
 
     // A dispel: +1 for each of the school's timed effects that harms the caster's side or helps the other's, −1 for the rest.
     private static int Harm(RecordId school, Combatant caster, IReadOnlyList<Combatant> candidates) =>

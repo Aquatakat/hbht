@@ -74,13 +74,8 @@ public static class MenuImages
         [.. new[] { 0x3601, 0x35F8, 0x35FA, 0x35F9, 0x35F3, 0x35F7, 0x35F4, 0x35F5, 0x35F6, 0x35FF, 0x3600, 0x35FB, 0x35FC, 0x35FD, 0x35FE }
             .Select(Image)];
 
-    /// <summary>Lunar's and Solar's icons (<c>getAspectIcon</c>). An item or spell of no aspect has none.</summary>
-    public static RecordId? AspectIcon(Aspect aspect) => aspect switch
-    {
-        Aspect.Lunar => Image(0x01A3),
-        Aspect.Solar => Image(0x01A4),
-        _ => null,
-    };
+    /// <summary>An aspect's icon (<c>getAspectIcon</c>). An item or spell of no aspect has none.</summary>
+    public static RecordId? AspectIcon(CharacterRules rules, RecordId? aspect) => rules.AspectOf(aspect)?.Icon;
 
     /// <summary>Each school's icon (<c>getSchoolIcon</c>). Unschooled has none.</summary>
     public static RecordId? SchoolIcon(CharacterRules rules, RecordId school) => rules.Schools.GetValueOrDefault(school)?.Icon;

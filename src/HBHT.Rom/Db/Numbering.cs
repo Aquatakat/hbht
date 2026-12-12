@@ -53,6 +53,15 @@ public enum WeaponClass
     Tusk,
 }
 
+/// <summary>An entity's, spell's or item's aspect as the DB numbers it: the importer writes each as <c>aidyn:aspect/n</c> (ADR 0048).</summary>
+public enum Aspect
+{
+    /// <summary>"Neutral". No entity has it.</summary>
+    None = 0,
+    Lunar = 1,
+    Solar = 2,
+}
+
 /// <summary>The record IDs the DB's numbers become.</summary>
 public static class Numbering
 {
@@ -61,6 +70,10 @@ public static class Numbering
     /// <summary>An element's ID, or null for none.</summary>
     public static Plugins.RecordId? Element(Element element) =>
         element == Db.Element.None ? null : Plugins.RecordId.Decimal(Plugins.RecordTypes.Element, (int)element);
+
+    /// <summary>An aspect's ID, or null for none.</summary>
+    public static Plugins.RecordId? Aspect(Aspect aspect) =>
+        aspect == Db.Aspect.None ? null : Plugins.RecordId.Decimal(Plugins.RecordTypes.Aspect, (int)aspect);
 
     /// <summary>The school a base school's ID names, or <see cref="MagicSchool.None"/> for a mod's.</summary>
     public static MagicSchool SchoolOf(Plugins.RecordId? school) =>

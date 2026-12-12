@@ -22,7 +22,7 @@ public sealed record StatRow(Stat Stat, string Name, int Value, int Change);
 /// <param name="Icon">A skill's icon; weapon skills and the shield have none.</param>
 public sealed record SkillRow(SkillId Skill, string Name, RecordId? Icon, int Value, int Change);
 
-/// <summary>A spell in the spells list (<c>WidgetSpellEntry</c>): its aspect's, school's and own icons, its rank and name.</summary>
+/// <summary>A spell in the spells list (<c>WidgetSpellEntry</c>): the icon of the aspect its target needs (<c>GetSpellIcons</c>), its school's and own icons, its rank and name.</summary>
 public sealed record SpellRow(LearnedSpell Spell, RecordId? Aspect, RecordId? School, RecordId? Symbol)
 {
     public int Rank => Spell.Level;
@@ -82,17 +82,9 @@ public static class PartyMenuRows
     /// <summary>The spells the character knows, in the order learnt (<c>WidgetSpellTrain::InitMenu</c>).</summary>
     public static IReadOnlyList<SpellRow> Spells(Character character) =>
     [
-        .. character.Spells.Select(s => new SpellRow(s, MenuImages.AspectIcon(SpellAspect(s.Spell)), MenuImages.SchoolIcon(character.Rules, s.Spell.School),
+        .. character.Spells.Select(s => new SpellRow(s, MenuImages.AspectIcon(character.Rules, s.Spell.NeedsAspect), MenuImages.SchoolIcon(character.Rules, s.Spell.School),
             s.Spell.Icon)),
     ];
-
-    /// <summary>A spell's aspect, which only its special gives (<c>GetSpellIcons</c>).</summary>
-    public static Aspect SpellAspect(SpellRecord spell) => spell.Special switch
-    {
-        SpellSpecial.SolarAspect => Aspect.Solar,
-        SpellSpecial.LunarAspect => Aspect.Lunar,
-        _ => Aspect.None,
-    };
 
     /// <summary>The lines under the stats list, from the common strings (<c>WidgetStatTrain</c>).</summary>
     public static ExperienceLines Experience(Character character, MenuText text) => new(

@@ -137,7 +137,7 @@ public sealed record MoraleRow(
 /// <summary>What a morale row asks.</summary>
 public enum MoraleCondition
 {
-    /// <summary>Its aspect is against the time: Lunar by day, Solar at night (a reserve's: any but Solar counting as Lunar).</summary>
+    /// <summary>Its aspect is against the time (<see cref="AspectRecord.Opposed"/>): Lunar by day, Solar at night.</summary>
     AspectOpposed,
     /// <summary>A weakness has hit it this battle.</summary>
     HitByWeakness,
