@@ -38,11 +38,14 @@ The actor in force is the node's speaker in 1.0; the importer writes it (see [sp
 | `check.flag` | `flag` | condition | 24 CheckFlag |
 | `check.skill` | `skill` (`aidyn:skill/n`) | condition | 25 CheckSkill (value n) |
 | `check.item` | `item` | condition | 26 CheckItem |
-| `check.bestStat` | `stat` (`aidyn:stat/n`) | condition | 27 CheckBestStat |
+| `check.bestStat` | `stat` (`aidyn:stat/n`) | condition, a flag's formula | 27 CheckBestStat |
 | `check.worstStat` | `stat` | condition | 28 CheckWorstStat |
 | `check.stat` | `member`, `stat` | condition | 29 CheckSpeakerStat (the speaker) |
 | `check.partySize` | | condition | 30 CheckPartySize |
 | `check.gold` | | condition | 31 CheckGold |
+| `check.bestSkill` | `skill` | condition, a flag's formula | (the port's: the living members' best, with no roll) |
+| `check.world` | `value`: `MoonPhase`, `PartOfDay`, `DayOfSeason`, `Season`, `DayOfWeek`, `Week` or `Precipitation` | condition, a flag's formula | (the port's: [flags](flags.md#the-engines-numbers)) |
+| `check.terrain` | `terrain` | condition, a flag's formula | (the port's: 1 on it) |
 | `check.subjectKind` | `kind` | a trigger's `if` | (engine code: the item the event is about, [events](events.md)) |
 | `check.outcome` | `outcome` | a trigger's `if` | (engine code: how `battle.ended`'s battle ended) |
 | `check.name` | `text` | a trigger's `if` | (engine code: the cheat code typed, `Cheats.Check`) |

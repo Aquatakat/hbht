@@ -17,6 +17,27 @@ public enum OpUse
     Trigger = 0x8,
     /// <summary>A trigger's <c>if</c> alone: a condition on what the event is about, which a script node has none of.</summary>
     EventCondition = 0x10,
+    /// <summary>A derived flag's <see cref="FlagFormula.Check"/>: a condition that only reads, whose value changes as time passes or the party does (ADR 0046).</summary>
+    Formula = 0x20,
+}
+
+/// <summary>What <see cref="ScriptOp.CheckWorld"/> reads: the calendar's numbers and the weather's, which 1.0 writes into runs of flags.</summary>
+public enum WorldValue
+{
+    /// <summary>0 new, 1 crescent, 2 quarter, 3 full.</summary>
+    MoonPhase,
+    /// <summary>0 morning (from 6:00), 1 midday (9:00), 2 afternoon (12:00), 3 evening (18:00), 4 night (21:00).</summary>
+    PartOfDay,
+    /// <summary>The week of the season × 7 + the day of the week, 0–55.</summary>
+    DayOfSeason,
+    /// <summary>0–5.</summary>
+    Season,
+    /// <summary>0–6.</summary>
+    DayOfWeek,
+    /// <summary>The week of the season, 0–7.</summary>
+    Week,
+    /// <summary>0 clear, 1 rain, 2 snow: what falls or is setting in. Fog is 0.</summary>
+    Precipitation,
 }
 
 /// <summary>
@@ -57,6 +78,9 @@ public enum OpUse
 [JsonDerivedType(typeof(CheckSkill), "check.skill")]
 [JsonDerivedType(typeof(CheckItem), "check.item")]
 [JsonDerivedType(typeof(CheckBestStat), "check.bestStat")]
+[JsonDerivedType(typeof(CheckBestSkill), "check.bestSkill")]
+[JsonDerivedType(typeof(CheckWorld), "check.world")]
+[JsonDerivedType(typeof(CheckTerrain), "check.terrain")]
 [JsonDerivedType(typeof(CheckWorstStat), "check.worstStat")]
 [JsonDerivedType(typeof(CheckStat), "check.stat")]
 [JsonDerivedType(typeof(CheckPartySize), "check.partySize")]
@@ -234,7 +258,31 @@ public record ScriptOp
     public sealed record CheckItem(RecordId Item) : Check;
 
     /// <summary>The party's best value of the stat (27).</summary>
-    public sealed record CheckBestStat(RecordId Stat) : Check;
+    public sealed record CheckBestStat(RecordId Stat) : Check
+    {
+        protected override OpUse Places() => OpUse.Condition | OpUse.Formula;
+    }
+
+    /// <summary>
+    /// The highest modified level of the skill among the party's living members, with no roll and nothing paid or remembered: the port's
+    /// own op, for what 1.0's flags for the party's best skills were to hold (ADR 0046). <see cref="CheckSkill"/> is a check made.
+    /// </summary>
+    public sealed record CheckBestSkill(RecordId Skill) : Check
+    {
+        protected override OpUse Places() => OpUse.Condition | OpUse.Formula;
+    }
+
+    /// <summary>One of the calendar's or the weather's numbers: the port's own op, for what 1.0 writes into runs of flags (ADR 0046).</summary>
+    public sealed record CheckWorld(WorldValue Value) : Check
+    {
+        protected override OpUse Places() => OpUse.Condition | OpUse.Formula;
+    }
+
+    /// <summary>1 if the chunk the player is in is of this terrain: the port's own op, in place of 1.0's four flags for 28 terrains (ADR 0046).</summary>
+    public sealed record CheckTerrain(RecordId Terrain) : Check
+    {
+        protected override OpUse Places() => OpUse.Condition | OpUse.Formula;
+    }
 
     /// <summary>The party's worst value of the stat (28).</summary>
     public sealed record CheckWorstStat(RecordId Stat) : Check;

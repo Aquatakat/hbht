@@ -24,6 +24,12 @@ public sealed class FlagNetwork
     private readonly Dictionary<RecordId, int> _handles;
     private readonly bool[] _initial;
     private readonly Formula?[] _formulas;
+    /// <summary>
+    /// The numbers check flags read, each once however many flags compare it, and what each was as the network last came up to date: they
+    /// can't change while it does, and trek brings it up to date every tick.
+    /// </summary>
+    private readonly List<ScriptOp.Check> _checks = [];
+    private readonly int[] _numbers;
     /// <summary>The derived flags, in the order they're evaluated.</summary>
     private readonly int[] _derived;
     /// <summary>The flags that list journal entries, with their entries, in the entries' order (the journal table's).</summary>
@@ -38,7 +44,7 @@ public sealed class FlagNetwork
     private readonly int _newJournalEntry;
     private readonly byte[] _values;
 
-    private readonly record struct Formula(FlagFormulaKind Kind, FlagOperation Op, int Operand, int[] Inputs);
+    private readonly record struct Formula(FlagFormulaKind Kind, FlagOperation Op, int Operand, int[] Inputs, int Check);
 
     /// <param name="flags">Every flag. Base-game flags must be numbered from 0 with no gaps.</param>
     /// <param name="newJournalEntry">The plain flag set when a flag that lists a journal entry turns on.</param>
@@ -72,6 +78,7 @@ public sealed class FlagNetwork
         _journalSeen = new bool[_journal.Length];
         _entries = [.. _journal.Select(j => j.Entry)];
         _formulas = [.. ordered.Select(f => f.Formula is { } formula ? Compile(f.Id, formula) : (Formula?)null)];
+        _numbers = new int[_checks.Count];
         _derived = [.. Enumerable.Range(0, _ids.Length).Where(h => _formulas[h] is not null)];
         _values = new byte[_ids.Length];
         _newJournalEntry = Handle(newJournalEntry);
@@ -96,6 +103,13 @@ public sealed class FlagNetwork
     /// flags without noting them.
     /// </summary>
     public FlagLedger? Ledger { get; set; }
+
+    /// <summary>
+    /// What a check flag's condition op reads now (<see cref="FlagFormulaKind.Check"/>, ADR 0046): the game's clock, weather and party.
+    /// The network asks as it comes up to date, so whoever changes what one reads marks it (<see cref="MarkOutOfDate"/>). Without it every
+    /// number is 0.
+    /// </summary>
+    public Func<ScriptOp.Check, int>? Numbers { get; set; }
 
     /// <summary>True while a flag has changed since the derived flags were last brought up to date.</summary>
     public bool Dirty { get; private set; }
@@ -237,23 +251,11 @@ public sealed class FlagNetwork
     }
 
     /// <summary>
-    /// Writes a number into a run of plain flags, lowest bit first (<c>set_flag_array</c>). Bits past
-    /// the last flag are dropped. It marks the network out of date even when nothing changes.
+    /// Marks the network out of date, so the next read of a derived flag brings it up to date: time has passed, the weather or the terrain
+    /// has changed, or the party has. 1.0 writes these as numbers into runs of flags (<c>FlagNetwork.SetBits</c>, <c>0x8001fbd0</c>), which
+    /// marks it even when nothing changes, so it's out of date after every frame of trek.
     /// </summary>
-    public void SetBits(IReadOnlyList<int> handles, int value)
-    {
-        if (handles.Any(IsDerived))
-            return;
-        foreach (var handle in handles)
-        {
-            var bit = (byte)(value & 1);
-            if (bit != 0 && _values[handle] == 0)
-                Ledger?.Mark(handle);
-            _values[handle] = bit;
-            value >>= 1;
-        }
-        Dirty = true;
-    }
+    public void MarkOutOfDate() => Dirty = true;
 
     /// <summary>
     /// Every flag as a new game starts: plain flags at their initial values and derived flags
@@ -309,6 +311,11 @@ public sealed class FlagNetwork
     /// </summary>
     public void Process()
     {
+        if (Dirty)
+        {
+            for (var i = 0; i < _numbers.Length; i++)
+                _numbers[i] = Numbers?.Invoke(_checks[i]) ?? 0;
+        }
         while (Dirty)
         {
             Dirty = false;
@@ -359,6 +366,20 @@ public sealed class FlagNetwork
 
     private bool Evaluate(Formula formula)
     {
+        if (formula.Kind == FlagFormulaKind.Check)
+        {
+            // One with no check a formula can read is 0.
+            var number = formula.Check < 0 ? 0 : _numbers[formula.Check];
+            return formula.Op switch
+            {
+                FlagOperation.Equal => number == formula.Operand,
+                FlagOperation.Greater => number > formula.Operand,
+                FlagOperation.Less => number < formula.Operand,
+                FlagOperation.NotEqual => number != formula.Operand,
+                _ => false,
+            };
+        }
+
         // The inputs as bits, the first the lowest, or how many are set (gameStateBitmask).
         var bits = 0;
         var count = 0;
@@ -394,6 +415,13 @@ public sealed class FlagNetwork
         // The original counts inputs in 16 bits and compares with a u16.
         if (formula.Inputs.Count > 16 || formula.Operand is < 0 or > ushort.MaxValue)
             throw new InvalidDataException($"Flag {id} has {formula.Inputs.Count} inputs and operand {formula.Operand}; the most is 16 and 65535.");
-        return new Formula(formula.Kind, formula.Op, formula.Operand, [.. formula.Inputs.Select(Handle)]);
+        // One a formula can't read, such as a check that rolls, reads as 0; validation reports it.
+        var reads = -1;
+        if (formula.Check is ScriptOp.Check check && (check.Use & OpUse.Formula) != 0 && (reads = _checks.IndexOf(check)) < 0)
+        {
+            reads = _checks.Count;
+            _checks.Add(check);
+        }
+        return new Formula(formula.Kind, formula.Op, formula.Operand, [.. formula.Inputs.Select(Handle)], reads);
     }
 }

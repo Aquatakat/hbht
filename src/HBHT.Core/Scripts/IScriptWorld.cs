@@ -1,6 +1,7 @@
 using HBHT.Core.MapObjects;
 using HBHT.Core.Rng;
 using HBHT.Plugins;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Scripts;
 
@@ -39,6 +40,15 @@ public interface IScriptWorld
 
     /// <summary>A party member's value of a stat, or 0 if <paramref name="member"/> isn't one.</summary>
     int MemberStat(RecordId? member, int stat);
+
+    /// <summary>The highest modified level of a skill among the living members (<c>Flags.SyncPartySkill</c>, <c>0x8001fac8</c>).</summary>
+    int BestSkill(int skill);
+
+    /// <summary>One of the calendar's or the weather's numbers.</summary>
+    int WorldNumber(WorldValue value);
+
+    /// <summary>Whether the chunk the player is in is of this terrain.</summary>
+    bool OnTerrain(RecordId terrain);
 
     int PartySize { get; }
 

@@ -61,15 +61,27 @@ public sealed class ScriptOps
             // A mod's skill isn't one the party holds (ADR 0032): the check is 0.
             ScriptOp.CheckSkill skill => SkillId.TryFromRecord(skill.Skill) is { IsSkill: true } id ? SkillCheck(id.Slot) : 0,
             ScriptOp.CheckItem item => _world.HasItem(item.Item) ? 1 : 0,
-            ScriptOp.CheckBestStat best => StatNumber(best.Stat) is { } stat ? _world.BestStat(stat) : 0,
             ScriptOp.CheckWorstStat worst => StatNumber(worst.Stat) is { } stat ? _world.WorstStat(stat) : 0,
             ScriptOp.CheckStat of => StatNumber(of.Stat) is { } stat ? _world.MemberStat(of.Member, stat) : 0,
             ScriptOp.CheckPartySize => _world.PartySize,
             ScriptOp.CheckGold => (int)Math.Min(_world.Gold, int.MaxValue),
-            _ => 0,
+            _ => Number(check, _world),
         };
         return check is ScriptOp.CheckGold ? result : result & 0xFFFF;
     }
+
+    /// <summary>
+    /// The value of a condition op that only reads the party, the calendar or the weather, which a derived flag's formula can compare too
+    /// (<see cref="OpUse.Formula"/>, ADR 0046); 0 for any other.
+    /// </summary>
+    public static int Number(ScriptOp.Check check, IScriptWorld world) => check switch
+    {
+        ScriptOp.CheckBestStat best => StatNumber(best.Stat) is { } stat ? world.BestStat(stat) : 0,
+        ScriptOp.CheckBestSkill best => SkillId.TryFromRecord(best.Skill) is { } skill ? world.BestSkill(skill.Slot) : 0,
+        ScriptOp.CheckWorld number => world.WorldNumber(number.Value),
+        ScriptOp.CheckTerrain on => world.OnTerrain(on.Terrain) ? 1 : 0,
+        _ => 0,
+    };
 
     private static int? StatNumber(RecordId stat) => StatId.TryFromRecord(stat) is { } s ? (int)s : null;
 

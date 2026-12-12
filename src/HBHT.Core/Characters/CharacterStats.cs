@@ -12,8 +12,8 @@ namespace HBHT.Core.Characters;
 /// </list>
 /// </summary>
 /// <remarks>
-/// The original raises flags for the party's best stats as these change (<c>Event_flag_stat</c>),
-/// but its lookup never finds them (<c>docs/formats/code-tables.md</c>), so nothing is raised here.
+/// The original writes the party's best stats into flags as these change (<c>Flags.SyncPartyStat</c>), but its lookup never finds them.
+/// The port's derived flags read the party itself (ADR 0046), so nothing is written here.
 /// </remarks>
 public sealed class CharacterStats
 {

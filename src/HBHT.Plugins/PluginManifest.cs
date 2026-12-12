@@ -173,8 +173,10 @@ public static class BasePlugin
     /// combat record names as its <c>ai</c>; the thirteen bosses' <c>bossStyle</c> becomes their <c>restyle</c>.
     /// 89 writes the wanderers (ADR 0045), <c>aidyn:wanderers/0</c>: how they notice, sneak is worked out, chase, ambush and face the
     /// player; and each npc's and encounter's <c>hunts</c>.
+    /// 90 makes the derived flags over the runs of flags 1.0 keeps numbers in checks of the numbers themselves (ADR 0046): the calendar's,
+    /// the rain's and the party's best stats and skills'. The state flags record no longer names the runs, whose flags lose their labels.
     /// </summary>
-    public const int ImporterVersion = 89;
+    public const int ImporterVersion = 90;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

@@ -804,6 +804,8 @@ public sealed partial class TrekLoop : IMapObjectHost
     /// </summary>
     public void Regate()
     {
+        // What was trained, worn or drunk in the menu may have changed what the flags over the party's skills read.
+        Game.Flags.MarkOutOfDate();
         foreach (var map in Chunks.Regate())
             _host.Regated(map);
     }
@@ -816,6 +818,8 @@ public sealed partial class TrekLoop : IMapObjectHost
     /// </summary>
     public void Rebuild()
     {
+        // The party may have changed in what's over, as by a death in a battle.
+        Game.Flags.MarkOutOfDate();
         Free();
         Chunks.Update(Player.Sphere.Position);
         ResetBreadcrumbs();

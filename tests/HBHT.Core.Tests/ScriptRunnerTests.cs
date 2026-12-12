@@ -36,6 +36,9 @@ public class ScriptRunnerTests
         // 1.0's Troubadour check is forgotten (SkillCheck.Forgotten).
         public bool RemembersSkillCheck(int skill) => skill != 9;
         public int BestStat(int stat) => 0;
+        public int BestSkill(int skill) => 0;
+        public int WorldNumber(WorldValue value) => 0;
+        public bool OnTerrain(RecordId terrain) => false;
         public int WorstStat(int stat) => 0;
         public int MemberStat(RecordId? member, int stat) => 0;
         public int PartySize { get; set; } = 1;

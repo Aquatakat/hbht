@@ -1,4 +1,5 @@
 using HBHT.Plugins;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Playthrough;
 
@@ -72,6 +73,8 @@ public enum CodeCheckKind
     WorstStat,
     /// <summary>A member's (<see cref="CodeCheck.A"/>) value of a stat (<see cref="CodeCheck.B"/>).</summary>
     MemberStat,
+    /// <summary>What <see cref="CodeCheck.Reads"/> reads of the party, the calendar or the weather.</summary>
+    Number,
     /// <summary>Picking a lock of level <see cref="CodeCheck.Lo"/>.</summary>
     Lock,
     /// <summary>Disarming a trap of level <see cref="CodeCheck.Lo"/>, a roll.</summary>
@@ -93,7 +96,7 @@ public enum CodeCheckKind
 }
 
 /// <summary>A code gate as data: its kind, the range it wants, and what it's of.</summary>
-public sealed record CodeCheck(CodeCheckKind Kind, int Lo = 0, int Hi = 0, RecordId? A = null, RecordId? B = null);
+public sealed record CodeCheck(CodeCheckKind Kind, int Lo = 0, int Hi = 0, RecordId? A = null, RecordId? B = null, ScriptOp.Check? Reads = null);
 
 /// <summary>What an action does to the state, in order.</summary>
 public abstract record Effect

@@ -51,18 +51,6 @@ public static class FlagLabels
                 labels.TryAdd(flag, label);
         }
 
-        static string Bit(EngineFlagRange range, int flag) =>
-            range.Bits == 1 ? range.Description : $"{range.Description}, bit {flag - range.First} of {range.Bits}";
-        foreach (var range in EngineFlags.Ranges)
-        {
-            for (var flag = range.First; flag <= range.Last; flag++)
-                Label((ushort)flag, Bit(range, flag));
-        }
-        foreach (var range in EngineFlags.NeverWritten)
-        {
-            for (var flag = range.First; flag <= range.Last; flag++)
-                Label((ushort)flag, Bit(range, flag));
-        }
         var cinematics = Cinematics.Read(rom);
         var titles = db.CinematicTitles.ToDictionary(t => t.Flag, t => t.Text.Trim());
         for (var i = 0; i < cinematics.Count; i++)

@@ -21,6 +21,9 @@ public class DialogueAcceptTests
         public bool HasItem(RecordId item) => false;
         public int SkillCheck(int skill, IRandom random) => 0;
         public int BestStat(int stat) => 0;
+        public int BestSkill(int skill) => 0;
+        public int WorldNumber(WorldValue value) => 0;
+        public bool OnTerrain(RecordId terrain) => false;
         public int WorstStat(int stat) => 0;
         public int MemberStat(RecordId? member, int stat) => 0;
         public int PartySize => 1;

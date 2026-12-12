@@ -25,7 +25,7 @@ The cloud cover isn't weather: it's set to 1 once (`0x80027390`) and nothing cha
 
 ## When it changes
 
-`World.Update` (`0x8007bf5c`) runs on every frame of the clock: the calendar (`World.GetDate`, `0x8007ba30`), the moon's phase (`0x8007bc70`), the part of the day (`World.UpdatePartOfDay`, `0x8007bd3c`), which rolls the weather when it has changed, the wind's drift, then the calendar's flags (`StateFlags.SetTime`, `0x8001fdec`), the rain flags (`StateFlags.SetRain`, `0x8001fe9c`) and the sun's offset. The weather rolls:
+`World.Update` (`0x8007bf5c`) runs on every frame of the clock: the calendar (`World.GetDate`, `0x8007ba30`), the moon's phase (`0x8007bc70`), the part of the day (`World.UpdatePartOfDay`, `0x8007bd3c`), which rolls the weather when it has changed, the wind's drift, then the calendar's flags (`StateFlags.SetTime`, `0x8001fdec`), the rain flags (`StateFlags.SetRain`, `0x8001fe9c`), both of which the port reads as numbers instead ([flags](flags.md#the-engines-numbers)), and the sun's offset. The weather rolls:
 
 - **When the part of the day changes**, at 6:00, 9:00, 12:00, 18:00 and 21:00, as trek's clock passes them (`TrekLoop.TickClock`, `0x80020cb4`, then `GameClock.Step`, `0x8007c054`). Afternoon runs to 18:00.
 - **On entering a chunk of another terrain** (`World::SetTerrain`, `0x8007b828`): it moves the part of the day it remembers on by one, so `World.Update` sees a change and rolls. A chunk of the same terrain rolls nothing. That covers walking, doors, cut-scenes staged elsewhere and combat's arenas.
@@ -76,7 +76,7 @@ The port draws the drift from the cosmetic stream every second tick (`Cadence.Fr
 
 ## Flags, saves and other readers
 
-- **The rain flags** (2319–2320) hold what the world has falling, written every frame of the clock and when the weather is restored: 1 rain, 2 snow, 0 for clear and for fog ([flags](flags.md)).
+- **The rain flags** (2319–2320) hold what the world has falling, written every frame of the clock and when the weather is restored: 1 rain, 2 snow, 0 for clear and for fog. The port's flags read `check.world` `Precipitation` ([flags](flags.md#the-engines-numbers)).
 - **Saving.** The original saves a snapshot taken as the pause menu opens (`Weather.Snapshot`, `0x8007bc4c`, from `Weather.Pause`, `0x8001a238`): what falls, its intensity, the fog and the storm, each × 1000 as a whole number (`SaveBlock.Write`, `0x80019810`). It doesn't save the class, the wind or what's drawn. Loading restores the four (`Weather.Restore`, `0x8007bbfc`, then again after trek's world is built, `Weather.Resume`, `0x8001a4f0`), and writes the drawn intensity and the fog straight in. The port's save keeps all of it ([below](#differences-from-the-original)).
 - **The wanderers** see less in fog: their perception × (1 − `fogTime` × 0.75) (`0x8000f6a4`).
 - **Combat** reads the class, the rain's intensity and the night in a throw's chance (`Combat.WeatherPenalty`, `0x80062d78`) and a ranged attack's (`Combat.RangedChance`, `0x80062f50`) ([combat](combat-actions.md#an-attack)).

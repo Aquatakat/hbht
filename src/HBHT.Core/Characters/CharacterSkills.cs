@@ -6,8 +6,8 @@ namespace HBHT.Core.Characters;
 /// learn; gear and spells change the modified level.
 /// </summary>
 /// <remarks>
-/// The original raises flags for the party's best skills as these change (<c>event_flag_skill_</c>),
-/// but its lookup never finds them (<c>docs/formats/code-tables.md</c>), so nothing is raised here.
+/// The original writes the party's best skills into flags as these change (<c>Flags.SyncPartySkill</c>), but its lookup never finds them.
+/// The port's derived flags read the party itself (ADR 0046), so nothing is written here.
 /// </remarks>
 public sealed class CharacterSkills
 {

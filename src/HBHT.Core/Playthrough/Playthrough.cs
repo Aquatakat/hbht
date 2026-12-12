@@ -746,7 +746,7 @@ public sealed partial class Playthrough
     {
         var state = PlanState.From(Model, Game);
         return refusal.Blockers.Count > 0 && refusal.Blockers.All(g => g.Flag is { } flag && Model.Flags.TryHandle(flag, out var h)
-            && Model.Flags.Kind(h) == FlagKind.Derived && state.Holds(new FlagIs(flag, !g.Invert)));
+            && Model.Flags.Kind(h) is FlagKind.Derived or FlagKind.Engine && state.Holds(new FlagIs(flag, !g.Invert)));
     }
 
     /// <summary>The report's entries for what the pilot's outcome says went differently.</summary>

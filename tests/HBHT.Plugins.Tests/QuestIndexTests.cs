@@ -12,7 +12,7 @@ public sealed class QuestIndexTests : IDisposable
     /// Script 0x0100 checks flag 10 twice and sets flag 20 at node 1 and clears it at node 3; it ends by setting 30, and
     /// winning its battle sets 31. Script 0x0101 sets flag 20, checks 40 and adds gold. Flag 50 is derived
     /// from 10 and 20. Flag 60 lists journal entry 2. Chunk A01 has objects gated
-    /// on flag 10, on flag 20 inverted, and on flags 0 and 1. The engine writes 70 and 71, and
+    /// on flag 10, on flag 20 inverted, and on flags 0 and 1. The engine writes 73, and
     /// reads 72.
     /// </summary>
     private QuestIndex Index()
@@ -58,8 +58,6 @@ public sealed class QuestIndexTests : IDisposable
               },
               {
                 "id": "aidyn:stateflags/0",
-                "moonPhase": [ "aidyn:flag/70", "aidyn:flag/71" ], "timeOfDay": [], "dayOfSeason": [], "season": [],
-                "dayOfWeek": [], "week": [], "rain": [], "terrain": [],
                 "newJournalEntry": "aidyn:flag/73", "randomSkillChecks": "aidyn:flag/72",
               },
             ]
@@ -121,14 +119,32 @@ public sealed class QuestIndexTests : IDisposable
 
         Assert.Equal(
             [
-                new FlagUse(Flag(70), State, FlagAccess.Set, FlagRole.Engine),
-                new FlagUse(Flag(71), State, FlagAccess.Set, FlagRole.Engine),
                 new FlagUse(Flag(72), State, FlagAccess.Read, FlagRole.Engine),
                 new FlagUse(Flag(73), State, FlagAccess.Set, FlagRole.Engine),
             ],
             index.UsesBy(State));
-        Assert.Equal([new QuestEdge(State, Flag(70), FlagRole.Engine, FlagAccess.Set)], index.Upstream(Flag(70)));
+        Assert.Equal([new QuestEdge(State, Flag(73), FlagRole.Engine, FlagAccess.Set)], index.Upstream(Flag(73)));
         Assert.Equal([new QuestEdge(Flag(72), State, FlagRole.Engine, FlagAccess.Read)], index.Downstream(Flag(72)));
+    }
+
+    [Fact]
+    public void ACheckFlagNeedsACheckAFormulaCanReadAndAComparison()
+    {
+        var problems = _temp.Aidyn(("flags.json", """
+            [
+              { "id": "aidyn:flag/0", "formula": { "kind": "Check", "op": "Greater", "operand": 3, "check": { "op": "check.world", "value": "PartOfDay" } } },
+              { "id": "aidyn:flag/1", "formula": { "kind": "Check", "op": "Greater", "operand": 3 } },
+              { "id": "aidyn:flag/2", "formula": { "kind": "Check", "op": "And", "operand": 3, "check": { "op": "check.world", "value": "Season" } } },
+              { "id": "aidyn:flag/3", "formula": { "kind": "Check", "op": "Equal", "operand": 3, "check": { "op": "check.gold" } } },
+              { "id": "aidyn:flag/4", "formula": { "kind": "Check", "op": "Equal", "operand": 1, "inputs": [ "aidyn:flag/0" ],
+                "check": { "op": "check.world", "value": "Season" } } },
+              { "id": "aidyn:flag/5", "formula": { "kind": "Logic", "op": "Not", "operand": 0, "inputs": [ "aidyn:flag/0" ],
+                "check": { "op": "check.world", "value": "Season" } } },
+            ]
+            """)).Validate().Problems;
+
+        Assert.Equal(["aidyn:flag/1 formula.check", "aidyn:flag/2 formula.op", "aidyn:flag/3 formula.check", "aidyn:flag/4 formula.inputs", "aidyn:flag/5 formula.check"],
+            problems.Select(p => $"{p.Record} {p.Path}").Order(StringComparer.Ordinal));
     }
 
     [Fact]

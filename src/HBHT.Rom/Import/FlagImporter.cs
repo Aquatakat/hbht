@@ -21,15 +21,26 @@ internal static class FlagImporter
     internal static List<JournalRecord> BuildJournal(GameDb db) =>
         db.Journal.Select((e, i) => new JournalRecord(RecordId.Decimal(RecordTypes.Journal, i), e.Text)).ToList();
 
-    /// <summary>The flags the engine writes its state into (<see cref="EngineFlags"/>).</summary>
+    /// <summary>The flags the engine writes and reads for itself (<see cref="EngineFlags"/>).</summary>
     internal static StateFlagsRecord BuildStateFlags() => new(
         RecordId.Decimal(RecordTypes.StateFlags, 0),
-        Flags(EngineFlags.MoonPhase), Flags(EngineFlags.TimeOfDay), Flags(EngineFlags.DayOfSeason), Flags(EngineFlags.Season),
-        Flags(EngineFlags.DayOfWeek), Flags(EngineFlags.Week), Flags(EngineFlags.Rain), Flags(EngineFlags.Terrain),
         DbRecordIds.Flag(EngineFlags.NewJournalEntry),
         DbRecordIds.Flag(EngineFlags.RandomSkillChecks));
 
-    private static RecordId[] Flags(EngineFlagRange range) => [.. Enumerable.Range(range.First, range.Bits).Select(DbRecordIds.Flag)];
+    /// <summary>
+    /// A derived flag's formula. One that reads a whole run of flags the engine writes a number into, as bits, becomes a comparison with
+    /// the number itself (ADR 0046), and the run's own flags are left plain, with nothing writing or reading them. One that read part of a
+    /// run, or a run with other flags, couldn't, and none does.
+    /// </summary>
+    private static FlagFormula Formula(int flag, FlagFormulaKind kind, FlagOperation op, int operand, List<ushort> inputs)
+    {
+        if (!inputs.Any(n => EngineFlags.Numbers.Any(r => n >= r.First && n <= r.Last)))
+            return new FlagFormula(kind, op, operand, [.. inputs.Select(n => DbRecordIds.Flag(n))]);
+        if (kind != FlagFormulaKind.Value
+            || EngineFlags.Numbers.FirstOrDefault(r => inputs.SequenceEqual(Enumerable.Range(r.First, r.Bits).Select(n => (ushort)n))) is not { Reads: { } check })
+            throw new InvalidDataException($"Derived flag {flag} reads some of a number's flags as {kind} over {string.Join(", ", inputs)}.");
+        return new FlagFormula(FlagFormulaKind.Check, op, operand, Check: check);
+    }
 
     /// <summary>
     /// Every flag of the <c>GameStateFunnel</c>, with the labels engine code gives them (<see cref="FlagLabels"/>), but the
@@ -76,7 +87,7 @@ internal static class FlagImporter
             // An unused input still takes its bit, so leaving it out would move the others.
             if (flag.Op == Db.FlagOp.Invalid || inputs.Contains((ushort)0xFFFF) || inputs.Count > 16 || flag.InitialValue != 0)
                 throw new InvalidDataException($"Derived flag {i} ({flag}) can't be written as a formula.");
-            var formula = new FlagFormula(kind, (FlagOperation)flag.Op, flag.Operand, [.. inputs.Select(n => DbRecordIds.Flag(n))]);
+            var formula = Formula(i, kind, (FlagOperation)flag.Op, flag.Operand, inputs);
             records.Add(new FlagRecord(DbRecordIds.Flag(i), label, false, formula, listing.TryGetValue(i, out var lists) ? lists : null));
         }
         if (listing.Keys.Any(f => f >= EngineFlags.JournalTriggers))

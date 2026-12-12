@@ -101,19 +101,31 @@ public sealed class PlaythroughEngineActionsTests(Na10Import fixture, ITestOutpu
         Assert.DoesNotContain(Ids.Flag(5283), CoverGoal.StaticTargets(model, state));
         Assert.Equal(Core.Calendar.GameClock.Day, model.Flags.Horizon(model.Flags.Handle(Ids.Flag(5283))));
         Assert.Equal(4 * Core.Calendar.GameClock.Week, model.Flags.Horizon(model.Flags.Handle(Ids.Flag(5276))));
-        Assert.Equal(Core.Calendar.GameClock.Year - 1, model.Flags.Horizon(model.Flags.Handle(Ids.Flag(2312))));
+        // The letters in Shamsuk's Tower read the party's best Loremaster (5330), which no waiting raises.
+        Assert.Equal(0u, model.Flags.Horizon(model.Flags.Handle(Ids.Flag(5330))));
     }
 
     [Fact]
     public void ACoverRunWithOnlyTheSeasonLeftCampsThroughTheMonths()
     {
-        // A new game starts in week 6 of the first season; the second (season 1, its bit 2310) is some twelve days on, which a cover run
-        // passes by camping where the player stands, eight hours a camp, rather than standing through them.
-        var host = PlaythroughHost.NewGame(Data.Set);
+        // A new game starts in week 6 of the first season; the second is some twelve days on, which a cover run passes by camping where the
+        // player stands, eight hours a camp, rather than standing through them. No flag of the base game's reads the season, so a mod's does.
+        using var temp = new TempPlugins();
+        var mod = temp.Add("seasons", ["aidyn"], ("flags.json", """
+            [ { "id": "seasons:flag/second", "formula": { "kind": "Check", "op": "Equal", "operand": 1, "check": { "op": "check.world", "value": "Season" } } } ]
+            """));
+        var set = PluginSet.Load([Data.Dir, mod]);
+        Assert.True(set.Validate().IsClean);
+        var second = RecordId.Parse("seasons:flag/second");
+        var model = QuestModel.Build(set);
+        Assert.Equal(Core.Calendar.GameClock.Year - 1, model.Flags.Horizon(model.Flags.Handle(second)));
+        var host = PlaythroughHost.NewGame(set);
         Assert.Equal(HostRun.Done, host.RunUntilControl(60 * 60 * 5));
-        Assert.False(host.Game.Flags.Get(Ids.Flag(2310)));
+        Assert.False(host.Game.Flags.Get(second));
         var start = host.Clock.Ticks;
-        var run = Run(host, new CoverGoal([Ids.Flag(2310)]), RunOptions.Default with { WriteSaves = false });
+        // The mod changes no ground, so the base game's graph, whose cached file the class shares, is its too.
+        var run = new Playthrough(host, model, Built.Graph, new CoverGoal([second]),
+            RunOptions.Default with { WriteSaves = false, Saves = _saves }) { Progress = output.WriteLine };
         run.Run();
         var cover = run.Coverage!;
         output.WriteLine(cover.ToString());
@@ -327,19 +339,47 @@ public sealed class PlaythroughEngineActionsTests(Na10Import fixture, ITestOutpu
     [Fact]
     public void ACoverRunWithOnlyTheClockLeftWaitsForIt()
     {
-        // After the opening it's a little past noon: night (5283) and its first bit of the part of the day (2303) come in about nine
+        // After the opening it's a little past noon: night (5283) comes in about nine
         // hours, which a cover run waits for where the player stands once nothing else is live.
         var host = PlaythroughHost.NewGame(Data.Set);
         Assert.Equal(HostRun.Done, host.RunUntilControl(60 * 60 * 5));
         Assert.False(host.Game.Flags.Get(Ids.Flag(5283)));
         var start = host.Clock.Ticks;
-        var run = Run(host, new CoverGoal([Ids.Flag(5283), Ids.Flag(2303)]), RunOptions.Default with { WriteSaves = false });
+        var run = Run(host, new CoverGoal([Ids.Flag(5283)]), RunOptions.Default with { WriteSaves = false });
         run.Run();
         var cover = run.Coverage!;
         output.WriteLine(cover.ToString());
         Assert.All(cover.Targets, t => Assert.True(t.State == TargetState.Covered, $"{t.Flag}: {t.State}, {t.Why}"));
         Assert.Empty(run.Played);
         Assert.InRange(host.Clock.Ticks - start, 1, Core.Calendar.GameClock.Day / Core.Calendar.GameClock.DaySpeed);
+    }
+
+    [Fact]
+    public void AGoodEnoughLoremasterReadsTheLettersToShamsuk()
+    {
+        // The three letters in Shamsuk's Tower (EhudUnder G03) want the party's best Loremaster above 4 (the Jester's) or 5 (the Emperor's
+        // and Fyrsil's), which 1.0 never writes into its flags, so it never shows them. The port does.
+        var (model, _) = Built;
+        foreach (var (index, least) in new[] { (3, 5), (2, 6), (1, 6) })
+        {
+            var letter = Ids.MapObject(12, "G03", index);
+            var read = Data.Set.Get<ScriptRecord>(((ScriptObject)Data.Objects[letter]).Plays).DoneFlag!.Value;
+            foreach (var level in new[] { least - 1, least })
+            {
+                var host = Near(letter, game => Raise(game, level), off: 0);
+                var run = Run(host, new FlagGoal(read));
+                var step = run.Play(model.Actions.First(a => a.Place == letter), run.Goal);
+                output.WriteLine(step.Summary);
+                Assert.Equal(level == least, host.Game.Flags.IsSet(read));
+            }
+        }
+
+        static void Raise(GameState game, int level)
+        {
+            var alaron = game.Party.Members.First();
+            alaron.Skills.Modify(Core.Characters.Skill.Loremaster, level - alaron.Skills.Modified(Core.Characters.Skill.Loremaster));
+            Assert.Equal(level, game.Party.BestSkill(Core.Characters.Skill.Loremaster));
+        }
     }
 
     [Fact]

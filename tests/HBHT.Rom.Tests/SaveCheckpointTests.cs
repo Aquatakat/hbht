@@ -233,10 +233,14 @@ public sealed class SaveCheckpointTests(Na10Import fixture)
         var checkpoint = TestRoms.Checkpoint(name);
         var network = Game(name, checkpoint).Flags;
 
-        // Every flag but the journal triggers, 5556 on, which the port doesn't keep.
+        // Every flag but the journal triggers, 5556 on, which the port doesn't keep, and the flags over the party's best stats and skills,
+        // which 1.0 never writes and the port reads (ADR 0046): those read more than 1.0's, and 5237 is over one of them.
+        var best = Enumerable.Range(0, network.Count).Where(h => h == 5237 || Set.Get<FlagRecord>(network.Id(h)).Formula
+            is { Check: ScriptOp.CheckBestStat or ScriptOp.CheckBestSkill }).ToHashSet();
+        Assert.DoesNotContain(best, h => checkpoint.Flags[h]);
         Assert.Equal(checkpoint.Flags.Count, network.Count + 71);
         var differ = Enumerable.Range(0, network.Count)
-            .Where(h => h != newJournalEntry && network.Peek(h) != checkpoint.Flags[h])
+            .Where(h => h != newJournalEntry && !best.Contains(h) && network.Peek(h) != checkpoint.Flags[h])
             .Select(h => $"{h} ({(network.IsDerived(h) ? "derived" : "plain")}, port {network.Peek(h)}, console {checkpoint.Flags[h]})")
             .ToList();
         Assert.True(differ.Count == 0, $"{differ.Count} flags differ in {name}: {string.Join(", ", differ)}");

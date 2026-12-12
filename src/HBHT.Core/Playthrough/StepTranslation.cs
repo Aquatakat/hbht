@@ -192,6 +192,7 @@ public static class CodeGates
             CodeCheckKind.BestStat when Stat(check.A) is { } s => In(((IScriptWorld)game).BestStat(s) & 0xFFFF),
             CodeCheckKind.WorstStat when Stat(check.A) is { } s => In(((IScriptWorld)game).WorstStat(s) & 0xFFFF),
             CodeCheckKind.MemberStat when Stat(check.B) is { } s => In(((IScriptWorld)game).MemberStat(check.A, s) & 0xFFFF),
+            CodeCheckKind.Number when check.Reads is { } reads => In(ScriptOps.Number(reads, game)),
             CodeCheckKind.Lock => WorldReach.CanPick(game.Party, check.Lo),
             CodeCheckKind.Trap => DisarmChance(game.Party, check.Lo) > 0 ? null : false,
             // A trap the party disarms every time never goes off.

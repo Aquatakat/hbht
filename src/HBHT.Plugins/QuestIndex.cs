@@ -355,10 +355,7 @@ public sealed class QuestIndex
 
         foreach (var state in plugins.All<StateFlagsRecord>(RecordTypes.StateFlags))
         {
-            IReadOnlyList<RecordId>[] runs =
-                [state.MoonPhase, state.TimeOfDay, state.DayOfSeason, state.Season, state.DayOfWeek, state.Week, state.Rain, state.Terrain];
-            foreach (var flag in runs.SelectMany(run => run).Append(state.NewJournalEntry))
-                uses.Add(new FlagUse(flag, state.Id, FlagAccess.Set, FlagRole.Engine));
+            uses.Add(new FlagUse(state.NewJournalEntry, state.Id, FlagAccess.Set, FlagRole.Engine));
             if (state.RandomSkillChecks is { } option)
                 uses.Add(new FlagUse(option, state.Id, FlagAccess.Read, FlagRole.Engine));
         }

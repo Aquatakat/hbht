@@ -255,9 +255,9 @@ public sealed class ScriptWays
         _ => null,
     };
 
-    private enum AtomType { Flag, Member, Item, PartySize, Gold, Skill, BestStat, WorstStat, MemberStat, Unknown }
+    private enum AtomType { Flag, Member, Item, PartySize, Gold, Skill, BestStat, WorstStat, MemberStat, Number, Unknown }
 
-    private readonly record struct Atom(AtomType Type, RecordId? A = null, RecordId? B = null)
+    private readonly record struct Atom(AtomType Type, RecordId? A = null, RecordId? B = null, ScriptOp.Check? Reads = null)
     {
         public bool IsBool => Type is AtomType.Flag or AtomType.Member or AtomType.Item;
 
@@ -281,6 +281,7 @@ public sealed class ScriptWays
             ScriptOp.CheckBestStat b => new(AtomType.BestStat, b.Stat),
             ScriptOp.CheckWorstStat w => new(AtomType.WorstStat, w.Stat),
             ScriptOp.CheckStat s => new(AtomType.MemberStat, s.Member, s.Stat),
+            ScriptOp.CheckBestSkill or ScriptOp.CheckWorld or ScriptOp.CheckTerrain => new(AtomType.Number, Reads: check),
             _ => new(AtomType.Unknown),
         };
     }
@@ -359,6 +360,7 @@ public sealed class ScriptWays
                     AtomType.BestStat => new CodeGate($"the best {Name(atom.A)} {Range(lo, hi)}") { Check = new(CodeCheckKind.BestStat, lo, hi, atom.A) },
                     AtomType.WorstStat => new CodeGate($"the worst {Name(atom.A)} {Range(lo, hi)}") { Check = new(CodeCheckKind.WorstStat, lo, hi, atom.A) },
                     AtomType.MemberStat => new CodeGate($"{atom.A}'s {Name(atom.B)} {Range(lo, hi)}") { Check = new(CodeCheckKind.MemberStat, lo, hi, atom.A, atom.B) },
+                    AtomType.Number => new CodeGate($"{atom.Reads!.Name} {Range(lo, hi)}") { Check = new(CodeCheckKind.Number, lo, hi, Reads: atom.Reads) },
                     _ => new CodeGate($"an unknown check {Range(lo, hi)}") { Check = new(CodeCheckKind.Unknown, lo, hi) },
                 });
             }
@@ -668,6 +670,9 @@ public sealed class ScriptWays
         int IScriptWorld.SkillCheck(int skill, IRandom random) => 0;
         int IScriptWorld.BestStat(int stat) => 0;
         int IScriptWorld.WorstStat(int stat) => 0;
+        int IScriptWorld.BestSkill(int skill) => 0;
+        int IScriptWorld.WorldNumber(WorldValue value) => 0;
+        bool IScriptWorld.OnTerrain(RecordId terrain) => false;
         int IScriptWorld.MemberStat(RecordId? member, int stat) => 0;
         int IScriptWorld.PartySize => 1;
         string? IScriptWorld.PlayerName => null;

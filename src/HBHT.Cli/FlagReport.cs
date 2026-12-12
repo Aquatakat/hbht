@@ -36,7 +36,7 @@ internal sealed class FlagReport
         var id = RecordId.Decimal(RecordTypes.Flag, number);
         var flag = _plugins.Get<FlagRecord>(id);
         if (flag.Formula is { } formula)
-            s.AppendLine(CultureInfo.InvariantCulture, $"Flag {number}: derived, {formula.Describe()}; inputs {string.Join(", ", formula.Inputs.Select(i => Number(i)))}");
+            s.AppendLine(CultureInfo.InvariantCulture, $"Flag {number}: derived, {formula.Describe()}{(formula.Inputs.Count > 0 ? "; inputs " : "")}{string.Join(", ", formula.Inputs.Select(i => Number(i)))}");
         else
             s.AppendLine(CultureInfo.InvariantCulture, $"Flag {number}: plain, starts {(flag.Initial ? "set" : "clear")}");
         if (flag.Label is { } label)

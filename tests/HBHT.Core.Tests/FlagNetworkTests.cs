@@ -154,17 +154,36 @@ public class FlagNetworkTests
         Assert.Null(flags.NewestJournalEntry);
     }
 
+    private static FlagFormula Check(FlagOperation op, int operand, ScriptOp check) => new(FlagFormulaKind.Check, op, operand, Check: check);
+
     [Fact]
-    public void SetBitsWritesTheLowestBitFirstAndDropsTheRest()
+    public void CheckFlagsCompareTheNumberTheGameGivesAsTheNetworkComesUpToDate()
     {
-        var flags = Network();
-        flags.Process();
-        flags.SetBits([2, 3, 4], 0b1101);
-        Assert.Equal([true, false, true], new[] { 2, 3, 4 }.Select(flags.Get));
-        // Even an unchanged value marks the network out of date, as set_flag_array does.
-        flags.Process();
-        flags.SetBits([2, 3, 4], 0b101);
-        Assert.True(flags.Dirty);
+        var season = new ScriptOp.CheckWorld(WorldValue.Season);
+        var flags = Network(
+            Check(FlagOperation.Equal, 3, season), Check(FlagOperation.Greater, 2, season), Check(FlagOperation.Less, 3, season),
+            Check(FlagOperation.NotEqual, 3, season),
+            // Compares nothing, as validation says.
+            Check(FlagOperation.And, 0, season),
+            // Reads a check flag later than it's written, as any derived flag.
+            Logic(FlagOperation.Not, 0, 10),
+            // Not a check a formula can read, which would roll: it's 0.
+            Check(FlagOperation.Greater, 0, new ScriptOp.CheckSkill(RecordId.Parse("aidyn:skill/3"))));
+        bool[] Read() => [.. Enumerable.Range(10, 7).Select(flags.Get)];
+
+        // With no game's numbers, every one is 0.
+        Assert.Equal([false, false, true, true, false, true, false], Read());
+
+        var number = 3;
+        flags.Numbers = _ => number;
+        flags.MarkOutOfDate();
+        Assert.Equal([true, true, false, false, false, false, false], Read());
+
+        // A number that has changed is read once something marks the network.
+        number = 0;
+        Assert.True(flags.Get(10));
+        flags.MarkOutOfDate();
+        Assert.False(flags.Get(10));
     }
 
     [Fact]
@@ -227,19 +246,13 @@ public class FlagNetworkTests
     }
 
     [Fact]
-    public void TheCalendarIsWrittenIntoItsFlags()
+    public void TheClockGivesTheCalendarsNumbers()
     {
-        var flags = new FlagNetwork(Enumerable.Range(0, 32).Select(i => new FlagRecord(Flag(i))), Flag(31));
-        RecordId[] Run(int first, int bits) => [.. Enumerable.Range(first, bits).Select(Flag)];
-        var state = new StateFlags(flags, new StateFlagsRecord(RecordId.Parse("aidyn:stateflags/0"),
-            Run(2, 2), Run(4, 3), Run(7, 6), Run(13, 3), Run(16, 3), Run(19, 3), Run(22, 2), Run(24, 4), Flag(31)));
-        int Read(int first, int bits) => Enumerable.Range(0, bits).Sum(i => flags.Get(first + i) ? 1 << i : 0);
-
         // A new game starts at noon on day 2 of week 6: the afternoon, with the moon new.
-        state.SetTime(GameClock.NewGame());
-        state.SetTerrain(18);
-        Assert.Equal((0, (int)PartOfDay.Afternoon, 44, 0, 2, 6), (Read(2, 2), Read(4, 3), Read(7, 6), Read(13, 3), Read(16, 3), Read(19, 3)));
-        // Four flags keep terrain 18's low bits.
-        Assert.Equal(2, Read(24, 4));
+        var clock = GameClock.NewGame();
+        Assert.Equal([0, (int)PartOfDay.Afternoon, 44, 0, 2, 6], new[]
+        {
+            WorldValue.MoonPhase, WorldValue.PartOfDay, WorldValue.DayOfSeason, WorldValue.Season, WorldValue.DayOfWeek, WorldValue.Week,
+        }.Select(clock.Number));
     }
 }

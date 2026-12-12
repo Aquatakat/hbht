@@ -34,6 +34,9 @@ public class ScriptRunnerTests
         public bool HasItem(RecordId item) => Answer(_items, item);
         public int SkillCheck(int skill, IRandom rolls) => random.Next(0, 22);
         public int BestStat(int stat) => random.Next(0, 31);
+        public int BestSkill(int skill) => random.Next(0, 11);
+        public int WorldNumber(WorldValue value) => random.Next(0, 8);
+        public bool OnTerrain(RecordId terrain) => random.Next(2) == 0;
         public int WorstStat(int stat) => random.Next(0, 31);
         public int MemberStat(RecordId? member, int stat) => random.Next(0, 31);
         public int PartySize { get; } = random.Next(1, 5);

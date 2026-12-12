@@ -33,7 +33,7 @@ Code tables name entities, dialogue entities, spells, armor, weapons and items b
 | Alaron's True Name while 590 is set: entity DB position 153 | `CharExp::Init` (`entityInfo.cpp`) | Fact | entity `trueNameFlag` |
 | First spell learned (3611), first potion bought (3612), and their help (the Common string table's lines 497 and 521) | `WidgetSpellTrain`, `WidgetBarterControl` | Fact | triggers 9 and 10 ([events](../systems/events.md#the-base-plugins)) |
 | New journal entry waiting (3617), and the derived flags that add journal entries (5556 on, each its entry's flag counted above 0) | `set_journalentry_flag`, `GameStateFunnel.Write` `0x800cb33c` | Fact | state flags; each entry's own flag's `journal` (the 71 derived flags aren't imported) |
-| Calendar, weather, terrain and best-party-stat flags (the stat and skill ones are never written: their setters' lookup always fails) | `gameStateFunnel.cpp` | Fact | state flags |
+| Calendar, weather, terrain and best-party-stat flags (the stat and skill ones are never written: their setters' lookup always fails) | `gameStateFunnel.cpp`; the stats' and skills' runs `0x800daf04`, `0x800daf2c` | Fact | checks in the derived flags' formulas ([flags](../systems/flags.md#the-engines-numbers)) |
 | Camp dialogue check (4240, set while it runs) | `Camp.cpp` | Fact | camping `Checking` |
 | Camp scenes: the first script object in the player's chunk whose flag A is one of eight, and holds, however far | `CampDialogueFlags` `0xD85F0` (`Camp_CheckDialougFlags`) | `EngineTables` | triggers on `camp.started` (`TriggerImporter`) |
 | Camp ambushes only while derived 5004 holds (`FLAG_Gwernia2MembersNoBrenna`: two of Abrecan, Godric and Rheda joined) | `Party::CampCheck` | Fact | camping `Ambushes` |

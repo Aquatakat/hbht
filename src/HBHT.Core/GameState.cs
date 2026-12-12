@@ -34,12 +34,14 @@ public sealed class GameState : IScriptWorld
         Items = ItemCatalog.From(plugins);
         Flags = FlagNetwork.Load(plugins);
         StateFlagsRecord = plugins.Singleton<StateFlagsRecord>();
-        StateFlags = new StateFlags(Flags, StateFlagsRecord);
         Party = new Party(Items, Flags) { Rules = Rules };
         _saves = new CharacterSaves(plugins, Rules, Items, Flags, _problems);
         Minimaps = new MinimapSeen(plugins);
         _problems.AddRange(Rules.Magic.Problems);
         Weather = new Weather(plugins.Singleton<WeatherRecord>());
+        // What the flags over the calendar, the weather and the party read (ADR 0046).
+        Flags.Numbers = check => ScriptOps.Number(check, this);
+        Flags.MarkOutOfDate();
     }
 
     public PluginSet Plugins { get; }
@@ -65,9 +67,6 @@ public sealed class GameState : IScriptWorld
 
     /// <summary>The sounds engine code plays (<c>aidyn:sounds/0</c>).</summary>
     public SoundsRecord Sounds => Plugins.Singleton<SoundsRecord>();
-
-    /// <summary>Writes the clock, rain and terrain into the flags.</summary>
-    public StateFlags StateFlags { get; }
 
     public GameClock Clock { get; } = GameClock.NewGame();
 
@@ -130,7 +129,7 @@ public sealed class GameState : IScriptWorld
     {
         var game = new GameState(plugins) { Label = "New game" };
         game.Weather.NewGame(game.Clock, game.Terrain(RecordId.Decimal(RecordTypes.Terrain, 0)), game.Random.World, game.Random.Cosmetic);
-        game.WriteStateFlags();
+        game.Flags.MarkOutOfDate();
         var start = plugins.Singleton<NewGameRecord>();
         if (game.Recruit(start.Leader) is { } leader)
             game.Party.Add(leader);
@@ -169,11 +168,9 @@ public sealed class GameState : IScriptWorld
         var newJournalEntry = game.Flags.Handle(game.StateFlagsRecord.NewJournalEntry);
         foreach (var entry in save.Journal.Where(e => !game.Flags.HasJournalEntry(e)))
             game._problems.Add($"{entry} isn't a journal entry any flag adds.");
+        game.Clock.Time = save.Time % GameClock.Year;
         game.Flags.Restore(h => h != newJournalEntry && set.Contains(h), save.Journal);
         game.Flags.Set(newJournalEntry, false);
-
-        game.Clock.Time = save.Time % GameClock.Year;
-        game.StateFlags.SetTime(game.Clock);
 
         game._saves.Load(game.Party, save.Party);
 
@@ -188,12 +185,11 @@ public sealed class GameState : IScriptWorld
         game.Minimaps.Load(save.Minimaps, game._problems);
 
         // The weather sees the loaded time's part of the day, so the first frame doesn't roll, and the first terrain
-        // without a roll. A save without the weather keeps its rain flags until the weather next changes.
+        // without a roll.
         game.Weather.PartOfDay = game.Clock.Date.PartOfDay;
         if (save.Weather is { } weather)
         {
             game.LoadWeather(game.Weather, weather);
-            game.WriteStateFlags();
         }
 
         if (save.Random is { } random)
@@ -206,6 +202,9 @@ public sealed class GameState : IScriptWorld
             if (random.Twinkle is { } twinkle)
                 game.Random.Twinkle.Seed = twinkle;
         }
+        // The flags over the party and the weather, now they're loaded.
+        game.Flags.MarkOutOfDate();
+        game.Flags.Process();
         return game;
     }
 
@@ -294,43 +293,33 @@ public sealed class GameState : IScriptWorld
             member.AgeEffects(ticks, frame, Clock.Date.PartOfDay, Random.Combat);
         for (var i = 0; i < ticks; i++)
             Weather.Tick(Clock.Date.PartOfDay, Clock.Date.Season, Terrain(Weather.Terrain), Random.World, Random.Cosmetic);
-        WriteStateFlags();
+        Flags.MarkOutOfDate();
     }
 
     /// <summary>
-    /// The player enters a chunk of <paramref name="terrain"/> (<c>World::SetTerrain</c>): its terrain's flags are
-    /// written, and for another terrain, the weather may change. The state flags hold the original's terrain numbers, so a mod's
-    /// terrain writes none.
+    /// The player enters a chunk of <paramref name="terrain"/> (<c>World::SetTerrain</c>): for another terrain, the weather
+    /// may change.
     /// </summary>
     public void EnterTerrain(RecordId terrain)
     {
         Weather.SetTerrain(terrain);
         Weather.Frame(Clock.Date.PartOfDay, Clock.Date.Season, Terrain(terrain), Random.World, Random.Cosmetic);
-        WriteStateFlags();
-        if (terrain.Namespace == RecordId.BaseNamespace && int.TryParse(terrain.Key, System.Globalization.CultureInfo.InvariantCulture, out var number))
-            StateFlags.SetTerrain(number);
+        Flags.MarkOutOfDate();
     }
 
     /// <summary>The terrain's record, if a plugin has it.</summary>
     public TerrainRecord? Terrain(RecordId? terrain) =>
         terrain is { } t ? Plugins.TryGet<TerrainRecord>(t) : null;
 
-    // World.Update: the calendar's flags and the rain's.
-    private void WriteStateFlags()
-    {
-        StateFlags.SetTime(Clock);
-        StateFlags.SetRain((int)Weather.Precipitation);
-    }
-
     /// <summary>
     /// Hours passing at once, as after camping (<c>World::Lapse8Hours</c>): the clock moves on, within the year, the
-    /// weather may change, and the calendar's and the rain's flags are written. Time played doesn't, and effects don't run down: camping's heal runs those.
+    /// weather may change, and the flags over them are out of date. Time played doesn't, and effects don't run down: camping's heal runs those.
     /// </summary>
     public void Lapse(int hours)
     {
         Clock.Time = (uint)((Clock.Time + (ulong)hours * GameClock.Hour) % GameClock.Year);
         Weather.Frame(Clock.Date.PartOfDay, Clock.Date.Season, Terrain(Weather.Terrain), Random.World, Random.Cosmetic);
-        WriteStateFlags();
+        Flags.MarkOutOfDate();
     }
 
     /// <summary>How far a combatant's turn moves the clock on (<c>World.AdvanceTurn</c>): 600, ten in-game seconds.</summary>
@@ -339,14 +328,14 @@ public sealed class GameState : IScriptWorld
     /// <summary>
     /// A combatant's turn begins (<c>World.AdvanceTurn</c>, <c>0x8007C01C</c>, from <c>TurnOrder.Advance</c>): the clock
     /// moves on <see cref="TurnTime"/> within the year (<c>World.WrapYear</c>), and <c>World.Update</c> follows, so the
-    /// weather rolls if the part of the day has changed and the calendar's and the rain's flags are written. Time played
+    /// weather rolls if the part of the day has changed and the flags over them are out of date. Time played
     /// doesn't move on, and no effects age.
     /// </summary>
     public void AdvanceTurn()
     {
         Clock.Time = (uint)((Clock.Time + (ulong)TurnTime) % GameClock.Year);
         Weather.Frame(Clock.Date.PartOfDay, Clock.Date.Season, Terrain(Weather.Terrain), Random.World, Random.Cosmetic);
-        WriteStateFlags();
+        Flags.MarkOutOfDate();
     }
 
     /// <summary>
@@ -400,6 +389,13 @@ public sealed class GameState : IScriptWorld
         skill is not (>= 0 and < SkillId.Count) || Rules.Checks.Of(new SkillId(skill), CheckUse.Script) is not { Forgotten: true };
 
     int IScriptWorld.BestStat(int stat) => IsStat(stat) ? Party.BestStat((Stat)stat) : 0;
+
+    int IScriptWorld.BestSkill(int skill) => Party.BestSkill(new SkillId(skill));
+
+    int IScriptWorld.WorldNumber(WorldValue value) =>
+        value == WorldValue.Precipitation ? (int)Weather.Precipitation : Clock.Number(value);
+
+    bool IScriptWorld.OnTerrain(RecordId terrain) => Weather.Terrain == terrain;
 
     int IScriptWorld.WorstStat(int stat) => IsStat(stat) ? Party.WorstStat((Stat)stat) : 0;
 
@@ -509,14 +505,14 @@ public sealed class GameState : IScriptWorld
 
     /// <summary>
     /// The clock goes on to 6:00 the next day, whatever the hour (<c>World.SetDate</c>, <c>0x8007B914</c>, as a non-lethal battle
-    /// is lost): the weather may change, and the calendar's and the rain's flags are written. No effects age, and time played
+    /// is lost): the weather may change, and the flags over them are out of date. No effects age, and time played
     /// doesn't move on.
     /// </summary>
     public void WakeNextMorning()
     {
         Clock.Time = (uint)((Clock.Time - Clock.Time % GameClock.Day + GameClock.Day + 6 * (ulong)GameClock.Hour) % GameClock.Year);
         Weather.Frame(Clock.Date.PartOfDay, Clock.Date.Season, Terrain(Weather.Terrain), Random.World, Random.Cosmetic);
-        WriteStateFlags();
+        Flags.MarkOutOfDate();
     }
 
     // Party::CheckFlags, for a member alive: the joined flag as they are, the left flag the other way.

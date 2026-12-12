@@ -301,7 +301,7 @@ public sealed class PluginSet
     /// What a record's type asks of its fields together, which their shapes alone can't say: a weapon's own fields on a weapon alone
     /// (ADR 0031), an entity's combat traits and free training only with a sheet and training as another only without one (ADR 0032),
     /// each script or trigger op where it can run, a camera move with one target, and a range only on a trigger's condition
-    /// (ADR 0034), a step table that rises from 0 and no Stamina or summed levels on a check the party makes together (ADR 0041),
+    /// (ADR 0034), a check flag's check one a formula can read (ADR 0046), a step table that rises from 0 and no Stamina or summed levels on a check the party makes together (ADR 0041),
     /// skill actions the core can carry out (ADR 0042), and hitting formulas it can evaluate, with a stat's tiers rising (ADR 0043).
     /// An AI record's, and an AI named where it's named, are <see cref="AiRules"/>' (ADR 0044).
     /// A wanderers record's, and the wanderers an npc or encounter plays by, are <see cref="WandererRules"/>' (ADR 0045).
@@ -310,6 +310,27 @@ public sealed class PluginSet
     {
         switch (record)
         {
+            case FlagRecord { Formula: { } formula }:
+                if (formula.Kind != FlagFormulaKind.Check)
+                {
+                    if (formula.Check is not null)
+                        yield return ("formula.check", $"Only a formula of the kind Check has a check, and this is a {formula.Kind}.");
+                    break;
+                }
+                if (formula.Op is not (FlagOperation.Equal or FlagOperation.Greater or FlagOperation.Less or FlagOperation.NotEqual))
+                    yield return ("formula.op", $"A check is compared with the operand, and {formula.Op} compares nothing.");
+                if (formula.Inputs.Count > 0)
+                    yield return ("formula.inputs", "A check flag reads its check alone, so it has no inputs.");
+                if (formula.Check is not { } reads)
+                {
+                    yield return ("formula.check", "A formula of the kind Check needs its check.");
+                    break;
+                }
+                foreach (var problem in OpRules(reads, OpUse.Formula, "a flag's formula"))
+                    yield return ("formula.check", problem);
+                if (reads is ScriptOp.Check { Range: not null })
+                    yield return ("formula.check", "Only a trigger's condition has a range; a formula compares with its operand.");
+                break;
             case ItemRecord { Kind: ItemKind.Weapon, Weapon: null }:
                 yield return ("weapon", "A weapon needs its weapon fields.");
                 break;

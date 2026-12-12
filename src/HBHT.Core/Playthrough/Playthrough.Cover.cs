@@ -230,7 +230,7 @@ public sealed partial class Playthrough
             {
                 waiting.State = TargetState.GivenUp;
                 waiting.Why = Model.Flags.Horizon(waiting.Handle) == 0
-                    ? "holds in the planner's state, over the terrain or the journal's flag, which a job doesn't wait for, but the game never set it"
+                    ? "holds in the planner's state, over the terrain, the party's skills or the journal's flag, which a job doesn't wait for, but the game never set it"
                     : $"holds in the planner's state, over the clock, the date or the weather, but the game didn't set it in {waited / (double)Calendar.GameClock.Day:0.#} game days of waiting";
             }
             return (Goal, [], null);

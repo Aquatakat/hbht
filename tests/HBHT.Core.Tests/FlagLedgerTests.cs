@@ -53,13 +53,21 @@ public class FlagLedgerTests
     }
 
     [Fact]
-    public void ARunOfBitsMarksTheBitsThatTurnOn()
+    public void ACheckFlagIsSeenAsTheNetworkComesUpToDate()
     {
-        var flags = Network();
+        var number = 0;
+        var flags = new FlagNetwork(
+            [
+                .. Enumerable.Range(0, 10).Select(i => new FlagRecord(Ids.Flag(i), Initial: i == 1)),
+                new FlagRecord(Ids.Flag(10), Formula: new(FlagFormulaKind.Check, FlagOperation.Greater, 3, Check: new ScriptOp.CheckWorld(WorldValue.PartOfDay))),
+            ],
+            Ids.Flag(9)) { Numbers = _ => number };
         var ledger = flags.Ledger = new FlagLedger(flags.Count);
-        flags.SetBits([5, 6, 7], 0b101);
-        flags.SetBits([5, 6, 7], 0b000);
-        Assert.Equal([5, 7], ledger.All());
+        number = 4;
+        flags.MarkOutOfDate();
+        Assert.Equal(0, ledger.Count);
+        Assert.True(flags.Get(10));
+        Assert.Equal([10], ledger.All());
     }
 
     [Fact]
@@ -98,6 +106,9 @@ public class FlagLedgerTests
         public bool HasItem(RecordId item) => false;
         public int SkillCheck(int skill, IRandom random) => 0;
         public int BestStat(int stat) => 0;
+        public int BestSkill(int skill) => 0;
+        public int WorldNumber(WorldValue value) => 0;
+        public bool OnTerrain(RecordId terrain) => false;
         public int WorstStat(int stat) => 0;
         public int MemberStat(RecordId? member, int stat) => 0;
         public int PartySize => 1;

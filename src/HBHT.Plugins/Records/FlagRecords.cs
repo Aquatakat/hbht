@@ -34,6 +34,11 @@ public enum FlagFormulaKind
     Value,
     /// <summary>How many inputs are set, compared with the operand.</summary>
     Count,
+    /// <summary>
+    /// The value of <see cref="FlagFormula.Check"/>, compared with the operand: the time of day, the party's best in a skill. 1.0 writes
+    /// such numbers into runs of plain flags, for a <see cref="Value"/> formula to read back, which the importer makes these (ADR 0046).
+    /// </summary>
+    Check,
 }
 
 /// <summary>A derived flag's operation (the original's <c>Event_flag_typeB</c>).</summary>
@@ -55,10 +60,13 @@ public enum FlagOperation
     NotEqual,
 }
 
-/// <param name="Operand">What value and count flags compare with, and what a mask must equal.</param>
-/// <param name="Inputs">At most 16, as the original counts them in 16 bits.</param>
-public sealed record FlagFormula(FlagFormulaKind Kind, FlagOperation Op, int Operand, IReadOnlyList<RecordId> Inputs)
+/// <param name="Operand">What value, count and check flags compare with, and what a mask must equal.</param>
+/// <param name="Inputs">At most 16, as the original counts them in 16 bits. A check flag has none.</param>
+/// <param name="Check">A check flag's condition op, one that runs in a formula (<see cref="OpUse.Formula"/>).</param>
+public sealed record FlagFormula(FlagFormulaKind Kind, FlagOperation Op, int Operand, IReadOnlyList<RecordId>? Inputs = null, ScriptOp? Check = null)
 {
+    public IReadOnlyList<RecordId> Inputs { get; init; } = Inputs ?? [];
+
     /// <summary>What it tests, without its inputs' IDs, such as "any of 3 set" or "5 as bits > 20".</summary>
     public string Describe()
     {
@@ -80,9 +88,30 @@ public sealed record FlagFormula(FlagFormulaKind Kind, FlagOperation Op, int Ope
             (FlagFormulaKind.Logic, FlagOperation.Mask) => $"{n} as bits = {Operand}",
             (FlagFormulaKind.Value, _) when compare is not null => $"{n} as bits {compare} {Operand}",
             (FlagFormulaKind.Count, _) when compare is not null => $"how many of {n} set {compare} {Operand}",
+            (FlagFormulaKind.Check, _) when compare is not null => $"{Subject()} {compare} {Operand}",
             _ => $"{Kind} {Op}, always clear",
         };
     }
+
+    private string Subject() => Check switch
+    {
+        ScriptOp.CheckWorld { Value: var value } => value switch
+        {
+            WorldValue.MoonPhase => "the moon's phase",
+            WorldValue.PartOfDay => "the part of the day",
+            WorldValue.DayOfSeason => "the day of the season",
+            WorldValue.Season => "the season",
+            WorldValue.DayOfWeek => "the day of the week",
+            WorldValue.Week => "the week of the season",
+            WorldValue.Precipitation => "rain or snow",
+            _ => value.ToString(),
+        },
+        ScriptOp.CheckTerrain terrain => $"on {terrain.Terrain}",
+        ScriptOp.CheckBestStat best => $"the party's best {best.Stat}",
+        ScriptOp.CheckBestSkill best => $"the party's best {best.Skill}",
+        { } other => other.Name ?? "an unknown op",
+        null => "nothing",
+    };
 }
 
 /// <summary>
@@ -92,37 +121,12 @@ public sealed record FlagFormula(FlagFormulaKind Kind, FlagOperation Op, int Ope
 public sealed record JournalRecord(RecordId Id, string Text);
 
 /// <summary>
-/// The flags the engine writes its own state into, so that content can read it, and the flags it
-/// reads as options (<c>aidyn:stateflags/0</c>, the only one; <c>gameStateFunnel.cpp</c>). Each list
-/// holds a number's bits, lowest first; a number too large for its flags keeps only its low bits.
+/// The flags the engine itself writes and reads (<c>aidyn:stateflags/0</c>, the only one; <c>gameStateFunnel.cpp</c>). The numbers 1.0
+/// also writes into runs of flags, the calendar's, the rain's and the terrain's, are what check flags read (<see cref="FlagFormulaKind.Check"/>, ADR 0046).
 /// </summary>
-/// <remarks>
-/// The original also names flags for the party's best Intelligence, Willpower, Endurance, Dexterity,
-/// Strength, Mechanic, Loremaster and Wizard, but its setters never find their table entries, so
-/// they're never written. They aren't here: the flag records' labels say so.
-/// </remarks>
-/// <param name="MoonPhase">0 new, 1 crescent, 2 quarter, 3 full.</param>
-/// <param name="TimeOfDay">0 morning (from 6:00), 1 midday (9:00), 2 afternoon (12:00), 3 evening (18:00), 4 night (21:00).</param>
-/// <param name="DayOfSeason">The week of the season × 7 + the day of the week, 0–55.</param>
-/// <param name="Season">0–5.</param>
-/// <param name="DayOfWeek">0–6.</param>
-/// <param name="Week">The week of the season, 0–7.</param>
-/// <param name="Rain">0 clear, 1 rain, 2 snow.</param>
-/// <param name="Terrain">The terrain type of the chunk the player is in. The original has four flags for 28 types.</param>
 /// <param name="NewJournalEntry">Set when a flag with a journal entry turns on, until the player sees the notice.</param>
 /// <param name="RandomSkillChecks">
 /// A flag the engine reads: while it's set, party skill checks in scripts roll 0–21. A debug
 /// option that nothing in the game sets.
 /// </param>
-public sealed record StateFlagsRecord(
-    RecordId Id,
-    IReadOnlyList<RecordId> MoonPhase,
-    IReadOnlyList<RecordId> TimeOfDay,
-    IReadOnlyList<RecordId> DayOfSeason,
-    IReadOnlyList<RecordId> Season,
-    IReadOnlyList<RecordId> DayOfWeek,
-    IReadOnlyList<RecordId> Week,
-    IReadOnlyList<RecordId> Rain,
-    IReadOnlyList<RecordId> Terrain,
-    RecordId NewJournalEntry,
-    RecordId? RandomSkillChecks = null);
+public sealed record StateFlagsRecord(RecordId Id, RecordId NewJournalEntry, RecordId? RandomSkillChecks = null);

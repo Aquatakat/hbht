@@ -97,7 +97,7 @@ public static class RecordTypes
     /// <summary>A journal entry, keyed by its decimal position in the journal.</summary>
     public const string Journal = "journal";
 
-    /// <summary>Which flags the engine writes its own state into, such as the time of day. There's one, <c>aidyn:stateflags/0</c>.</summary>
+    /// <summary>Which flags the engine itself writes and reads, such as the new journal entry's. There's one, <c>aidyn:stateflags/0</c>.</summary>
     public const string StateFlags = "stateflags";
 
     /// <summary>The World tab's map: its pieces, towns and the party's ring. There's one, <c>aidyn:worldmap/0</c>.</summary>

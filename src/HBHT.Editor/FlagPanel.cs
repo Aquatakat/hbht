@@ -174,6 +174,11 @@ public partial class FlagPanel : VBoxContainer
         {
             Line($"Plain: scripts, map objects or the engine set it. A new game starts with it {(flag.Initial ? "set" : "clear")}. The Atlas tab lists what sets and reads it.", Dim);
         }
+        else if (formula.Kind == FlagFormulaKind.Check)
+        {
+            var now = formula.Check is ScriptOp.Check check && network.Numbers is { } numbers ? numbers(check) : 0;
+            Line($"Derived: {formula.Describe()}. Now {now}.");
+        }
         else
         {
             var bits = 0;

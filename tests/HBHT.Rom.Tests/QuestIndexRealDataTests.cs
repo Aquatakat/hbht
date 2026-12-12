@@ -46,8 +46,8 @@ public sealed class QuestIndexRealDataTests(Na10Import fixture)
         Assert.Equal(719, counts[FlagRole.ScriptOp]);
         Assert.Equal(290, counts[FlagRole.ScriptDone]);
         Assert.Equal(2, counts[FlagRole.ScriptBattle]);
-        // Without the 71 journal triggers' inputs.
-        Assert.Equal(1637, counts[FlagRole.DerivedInput]);
+        // Without the 71 journal triggers' inputs, or the 329 of the flags that are checks of a number (ADR 0046).
+        Assert.Equal(1308, counts[FlagRole.DerivedInput]);
         Assert.Equal(257, counts[FlagRole.TripwireSets]);
         Assert.Equal(22, counts[FlagRole.SecretFound]);
         Assert.Equal(1212, counts[FlagRole.PartyBeaten]);
@@ -69,9 +69,8 @@ public sealed class QuestIndexRealDataTests(Na10Import fixture)
     [
         // Set only by scripts nothing starts: the door rhyme, Shamsuk's letters, joining and parting scenes.
         7, 248, 309, 377, 439, 440, 441, 442, 515, 531, 561, 576, 577, 604, 607, 608, 3020, 3021, 3022, 3023, 3139, 3140, 3162,
-        // Set only by scripts or objects that need a flag that's never set or never true (5353, 5130, the stats' unwritten
-        // bits, 52, 64, 402, 1536, 3677, 4297), or itself.
-        79, 418, 443, 444, 445, 1272, 1337, 1344, 1345, 1347, 1348, 1506, 1524, 1537, 3052, 3149, 3678, 4280,
+        // Set only by scripts or objects that need a flag that's never set or never true (5353, 5130, 52, 64, 402, 1536, 3677, 4297), or itself.
+        79, 418, 1272, 1337, 1344, 1345, 1347, 1348, 1506, 1524, 1537, 3052, 3149, 3678, 4280,
         // Set only by objects gated off on flag 0.
         1362, 1368, 1370, 1412,
         // Only ever cleared: containers' Used flags.
@@ -110,7 +109,7 @@ public sealed class QuestIndexRealDataTests(Na10Import fixture)
             if (live.TryGetValue(f, out var known)) return known;
             live[f] = false;
             return live[f] = flags[f].Formula is { } formula
-                ? formula.Inputs.Any(Live)
+                ? formula.Kind == FlagFormulaKind.Check || formula.Inputs.Any(Live)
                 : Data.Index.UsesOf(f).Any(u => u.Access != FlagAccess.Read);
         }
         used.RemoveWhere(f => !Live(f) || NeverSetInPlay.Contains(Number(f)));

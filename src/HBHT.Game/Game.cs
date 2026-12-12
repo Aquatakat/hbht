@@ -191,9 +191,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         _pointLights = options.PointLights;
         _spellFx = options.SpellFx;
         options.SetTimeOfDay(game);
-        // The time's written into the flags, and any plain flags --flags sets, such as --flags 5,11
+        // The flags over the time read the new one, and any plain flags --flags sets are set, such as --flags 5,11
         // for after the Kendall and ambush cut-scenes.
-        game.StateFlags.SetTime(game.Clock);
+        game.Flags.MarkOutOfDate();
         options.SetFlags(game);
         // The command line's settings are for this run, over the player's, and never kept.
         _launch = new LaunchSettings(options, _settings);

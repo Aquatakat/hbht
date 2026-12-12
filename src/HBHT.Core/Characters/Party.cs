@@ -90,7 +90,22 @@ public sealed partial class Party
     public int AverageLevel => Count == 0 ? 0 : (int)((uint)Members.Sum(m => m.Stats.Modified(Stat.Level)) / (uint)Count);
 
     /// <summary>The highest modified value of a stat among the members (<c>Party::BestStat</c>).</summary>
-    public int BestStat(Stat stat) => Members.Select(m => m.Stats.Modified(stat)).DefaultIfEmpty().Max();
+    public int BestStat(Stat stat)
+    {
+        var best = 0;
+        foreach (var member in _slots)
+            best = Math.Max(best, member?.Stats.Modified(stat) ?? 0);
+        return best;
+    }
+
+    /// <summary>The highest modified level of a skill among the living members, 0 with none (<c>Flags.SyncPartySkill</c>, <c>0x8001fac8</c>).</summary>
+    public int BestSkill(SkillId skill)
+    {
+        var best = 0;
+        foreach (var member in _slots)
+            best = Math.Max(best, member is { IsDead: false } living ? living.Skills.Modified(skill) : 0);
+        return best;
+    }
 
     /// <summary>The lowest modified value of a stat among the members (<c>Party::WorstStat</c>).</summary>
     public int WorstStat(Stat stat) => Members.Select(m => m.Stats.Modified(stat)).DefaultIfEmpty().Min();

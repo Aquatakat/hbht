@@ -13,8 +13,9 @@ public enum FlagKind
     /// <summary>Set and cleared by what happens: scripts, map objects, members, items, battles.</summary>
     Plain,
     /// <summary>
-    /// Written by the engine as time passes or the player moves (<see cref="StateFlagsRecord"/>): the calendar, the rain, the terrain
-    /// and the new journal entry flag. The planner takes either value as one it can wait or walk for.
+    /// Set by what the engine keeps as play goes on: a check flag (<see cref="FlagFormulaKind.Check"/>, over the calendar, the weather, the
+    /// terrain or the party's best in a stat or skill) and the new journal entry flag. The planner takes either value as one it can wait,
+    /// walk or train for.
     /// </summary>
     Engine,
     /// <summary>Computed from others by its formula (<see cref="FlagRecord.Formula"/>).</summary>
@@ -48,17 +49,17 @@ public sealed class FlagModel
             var h = _network.Handle(flag.Id);
             _formulas[h] = flag.Formula;
             _inputs[h] = flag.Formula is { } formula ? [.. formula.Inputs.Select(_network.Handle)] : [];
-            _kinds[h] = flag.Formula is not null ? FlagKind.Derived : FlagKind.Plain;
+            _kinds[h] = flag.Formula switch
+            {
+                null => FlagKind.Plain,
+                { Kind: FlagFormulaKind.Check } => FlagKind.Engine,
+                _ => FlagKind.Derived,
+            };
         }
         _kinds[FlagNetwork.False] = _kinds[FlagNetwork.True] = FlagKind.Constant;
         var state = plugins.Singleton<StateFlagsRecord>();
-        IReadOnlyList<RecordId>[] runs = [state.MoonPhase, state.TimeOfDay, state.DayOfSeason, state.Season, state.DayOfWeek, state.Week,
-            state.Rain, state.Terrain, [state.NewJournalEntry]];
-        foreach (var flag in runs.SelectMany(r => r))
-        {
-            if (_network.TryHandle(flag, out var h) && _kinds[h] == FlagKind.Plain)
-                _kinds[h] = FlagKind.Engine;
-        }
+        if (_network.TryHandle(state.NewJournalEntry, out var entry) && _kinds[entry] == FlagKind.Plain)
+            _kinds[entry] = FlagKind.Engine;
         _derived = [.. Enumerable.Range(0, count).Where(h => _kinds[h] == FlagKind.Derived)];
         var readers = Enumerable.Range(0, count).Select(_ => new List<int>()).ToArray();
         foreach (var d in _derived)
@@ -79,16 +80,9 @@ public sealed class FlagModel
                     (_engineInputs[d], changed) = (engine, true);
             }
         }
-        _moonAndRain = [.. state.MoonPhase.Concat(state.Rain).Where(f => _network.TryHandle(f, out _)).Select(_network.Handle)];
-        _calendar = [.. new[] { state.DayOfSeason, state.Season, state.DayOfWeek, state.Week }.SelectMany(r => r)
-            .Where(f => _network.TryHandle(f, out _)).Select(_network.Handle)];
-        _timeOfDay = [.. state.TimeOfDay.Where(f => _network.TryHandle(f, out _)).Select(_network.Handle)];
     }
 
     private readonly int[][] _engineInputs;
-    private readonly HashSet<int> _moonAndRain;
-    private readonly HashSet<int> _calendar;
-    private readonly HashSet<int> _timeOfDay;
 
     /// <summary>
     /// The engine flags a flag hangs on: an engine flag itself, a derived flag's through its inputs and any derived flags between them,
@@ -100,20 +94,26 @@ public sealed class FlagModel
     /// How long a flag over the engine's (<see cref="EngineInputs"/>) can take to come true while the player stands and waits, in game
     /// time: a day for the time of day; four weeks, the moon's cycle, for the moon's phase and the rain; a year for the date and the season,
     /// which a cover run passes by camping (stage 9: the trunk's own game, some 70 days, never reaches the third season); nothing for the
-    /// terrain (walking) and the journal's flag.
+    /// terrain (walking), the party's stats and skills (training) and the journal's flag.
     /// </summary>
     public uint Horizon(int handle)
     {
-        var engine = _engineInputs[handle];
-        if (engine.Length == 0 || engine.Any(e => _kinds[e] == FlagKind.Engine && !IsClock(e)))
-            return 0;
-        if (engine.Any(_calendar.Contains))
-            return Calendar.GameClock.Year - 1;
-        return engine.Any(_moonAndRain.Contains) ? 4 * Calendar.GameClock.Week : Calendar.GameClock.Day;
+        var longest = 0u;
+        foreach (var engine in _engineInputs[handle])
+        {
+            var wait = _formulas[engine]?.Check switch
+            {
+                ScriptOp.CheckWorld { Value: WorldValue.PartOfDay } => Calendar.GameClock.Day,
+                ScriptOp.CheckWorld { Value: WorldValue.MoonPhase or WorldValue.Precipitation } => 4 * Calendar.GameClock.Week,
+                ScriptOp.CheckWorld => Calendar.GameClock.Year - 1,
+                _ => 0u,
+            };
+            if (wait == 0)
+                return 0;
+            longest = Math.Max(longest, wait);
+        }
+        return longest;
     }
-
-    /// <summary>Whether an engine flag is the clock's or the weather's: the time of day, the moon, the date, the rain.</summary>
-    private bool IsClock(int engine) => _moonAndRain.Contains(engine) || _calendar.Contains(engine) || _timeOfDay.Contains(engine);
 
     public int Count => _kinds.Length;
 

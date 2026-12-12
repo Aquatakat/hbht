@@ -1,3 +1,5 @@
+using HBHT.Plugins.Records;
+
 namespace HBHT.Core.Calendar;
 
 /// <summary>The part of the day that content sees (<c>TerrainStruct.partOfDay</c>).</summary>
@@ -62,6 +64,18 @@ public sealed class GameClock
     public float TimeOfDay => (float)(Time % Day) / Day;
 
     public CalendarDate Date => new((int)(Time / Season), (int)(Time % Season / Week), (int)(Time % Week / Day), (int)(Time % Day / Hour));
+
+    /// <summary>One of the calendar's numbers, as content reads it (<see cref="ScriptOp.CheckWorld"/>); 0 for the weather's.</summary>
+    public int Number(WorldValue value) => value switch
+    {
+        WorldValue.MoonPhase => MoonPhase(Time).Phase,
+        WorldValue.PartOfDay => (int)Date.PartOfDay,
+        WorldValue.DayOfSeason => Date.Week * 7 + Date.DayOfWeek,
+        WorldValue.Season => Date.Season,
+        WorldValue.DayOfWeek => Date.DayOfWeek,
+        WorldValue.Week => Date.Week,
+        _ => 0,
+    };
 
     /// <summary>Advances by <paramref name="ticks"/> of play (<c>World::IncGameTime</c>).</summary>
     public void Step(int ticks = 1) => Time = (uint)((Time + (ulong)ticks * DaySpeed) % Year);
