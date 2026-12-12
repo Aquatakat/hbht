@@ -79,14 +79,14 @@ public sealed class RoomRing
 
     /// <summary>
     /// The least room along an arc from <paramref name="from"/> radians <paramref name="span"/> round that way (<paramref name="side"/>,
-    /// ±1), not counting where it starts, and how far round that least is: the arc's end and every bearing inside it, so the least of
-    /// the room <see cref="At"/> reads along it.
+    /// ±1), not counting where it starts: the arc's end and every bearing inside it, so the least of the room <see cref="At"/> reads
+    /// along it.
     /// </summary>
-    public (float Least, float At) Least(float from, int side, float span, bool ahead = false)
+    public float Least(float from, int side, float span, bool ahead = false)
     {
-        var (least, at) = (At(from + side * span, ahead), span);
+        var least = At(from + side * span, ahead);
         if (span <= 0)
-            return (least, at);
+            return least;
         var x = Off(from) / Spacing;
         var first = side > 0 ? (int)MathF.Floor(x) + 1 : (int)MathF.Ceiling(x) - 1;
         for (var k = 0; ; k++)
@@ -95,10 +95,8 @@ public sealed class RoomRing
             var off = MathF.Abs(i * Spacing - Off(from));
             if (off >= span)
                 break;
-            var room = Sample(i, ahead);
-            if (room < least)
-                (least, at) = (room, off);
+            least = MathF.Min(least, Sample(i, ahead));
         }
-        return (least, at);
+        return least;
     }
 }

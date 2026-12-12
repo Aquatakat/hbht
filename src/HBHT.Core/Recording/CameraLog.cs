@@ -349,7 +349,6 @@ public sealed class CameraLog
             w.WriteNumber("wedgeCut", Round(e.WedgeCut));
             w.WriteBoolean("wedgeOpen", e.WedgeOpen);
             w.WriteNumber("bareWalls", e.BareWalls);
-            w.WriteString("drawnLimit", e.DrawnLimit);
             w.WriteString("fitLimit", e.FitLimit);
             w.WriteNumber("envelope", Round(e.EnvelopeLast));
             var last = e.Last;

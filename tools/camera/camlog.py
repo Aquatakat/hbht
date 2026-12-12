@@ -3,7 +3,7 @@ it). The recordings are under out/recordings, or HBHT_RECORDINGS."""
 import json, os, numpy as np
 ROOT = os.environ.get('HBHT_RECORDINGS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'out', 'recordings')
 FIELDS = ['t','px','py','pz','sx','sy','yaw','pitch','arm','pivy','lift','pan','tilt','short','whisk','wedge','urg','room','yawoff','turncap',
-          'planned','conv','reach','sight','cut','mode','interior','waiting','eyex','eyey','eyez','lookyaw','lookpitch','hidden','wallmin','slope','speed','state','roomyaw','lean','len','free','env','swing','capped']
+          'conv','reach','sight','cut','mode','interior','waiting','eyex','eyey','eyez','lookyaw','lookpitch','hidden','wallmin','slope','speed','state','lean','free','env','swing','capped']
 def ffree(s):
     try: return float(s.split('free')[1])
     except Exception: return np.nan
@@ -34,10 +34,10 @@ def load(tape, name, force=False):
             walls = (c.get('walls') or {}).get('room') or [10]
             rows.append([o['t'], pos[0], pos[1], pos[2], st[0], st[1], e['yaw'], e['pitch'], e['arm'], e['pivot'][1], e['pivot'][1] - pos[1] - 1.05,
                 e.get('pan', 0), e.get('tilt', 0), last.get('shortened', 0), e.get('whisker', 0), e.get('wedge', 0), e.get('urgency', 0), e.get('room', 1),
-                e.get('yawOff', 0), e.get('turnCap', 0), e.get('turnPlanned', 0), e.get('conviction', 0), e.get('reach', 0), e.get('sightLean', 0),
+                e.get('yawOff', 0), e.get('turnCap', 0), e.get('conviction', 0), e.get('reach', 0), e.get('sightLean', 0),
                 1 if last.get('cut') else 0, 1, 1 if (o['trek'].get('cameraMode') == 'Interior') else 0, 1 if e.get('waiting') else 0,
                 eye[0], eye[1], eye[2], c.get('yaw', 0), c.get('pitch', 0), 1 if c.get('playerHidden') else 0, min(walls), e.get('slopePitch', 0),
-                float(np.hypot(*(p.get('vel', [0, 0, 0])[::2]))), e.get('hands', -1), e.get('roomYaw', 0), last.get('lean', 0), e.get('length', np.nan), ffree(e.get('fitLimit','')), e.get('envelope', np.nan), 1 if last.get('swinging') else 0, 1 if last.get('sightCapped') else 0])
+                float(np.hypot(*(p.get('vel', [0, 0, 0])[::2]))), e.get('hands', -1), last.get('lean', 0), ffree(e.get('fitLimit','')), e.get('envelope', np.nan), 1 if last.get('swinging') else 0, 1 if last.get('sightCapped') else 0])
     a = np.array(rows, dtype=float)
     d = {k: a[:, i] for i, k in enumerate(FIELDS)}
     ok = ~np.isnan(d['yaw'])

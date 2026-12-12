@@ -28,7 +28,7 @@ namespace HBHT.Core.Cameras;
 /// <param name="ArmInAccel">How fast that may change.</param>
 /// <param name="ArmInJerk">How fast the arm's change of speed may itself change coming in, a second cubed.</param>
 /// <param name="ArmInFade">How long the arm's speed takes to fade most of the way (63%) onto the speed asked of it coming in, seconds; its landing is four times as long.</param>
-/// <param name="ArmLookahead">How far ahead the arm looks for the room it will need, seconds of the yaw's turn and his travel.</param>
+/// <param name="ArmLookahead">How far ahead the arm looks for the room it will need, seconds of his travel and the pitch's move; the room's reading ahead, the wedge and the way round's chooser look as far.</param>
 /// <param name="ArmTurnLookahead">How far ahead, in seconds, the arm looks along the yaw's turn (his travel takes ArmLookahead).</param>
 /// <param name="WhiskerSpread">How far round either side of the yaw's goal its whiskers sample the room; 0 turns them off.</param>
 /// <param name="WhiskerEase">How long the whiskers' push takes to ease most of the way (63%) to a new value.</param>
@@ -41,7 +41,7 @@ namespace HBHT.Core.Cameras;
 /// <param name="FadeFrom">How near the camera may come to his head with his model whole.</param>
 /// <param name="FadeGone">How near, with his model gone.</param>
 /// <param name="OpenTurnAccel">How fast the follow's turn may change at a shallow angle.</param>
-/// <param name="TightTurn">The swing's peak rate: the fastest it swings round, an unchosen view behind him or with no room to back off into.</param>
+/// <param name="TightTurn">The swing's peak rate: the fastest an unchosen view swings round behind him. A trail far off with little room takes the swing's quicker acceleration, jerk and fade, never its speed.</param>
 /// <param name="TightTurnAccel">How fast that turn may change: the swing's ease in.</param>
 /// <param name="TightTurnJerk">How fast that turn's acceleration may change, degrees a second cubed, blended in as the tight swing takes hold.</param>
 /// <param name="UrgentTurnAccel">How fast an urgent turn may change: urgency raises the follow's speed toward <see cref="TurnMost"/>, and its rates toward these.</param>
@@ -61,7 +61,7 @@ namespace HBHT.Core.Cameras;
 /// <param name="StickPitch">Degrees a frame it pitches with the stick full up or down.</param>
 /// <param name="LowestPitch">The lowest pitch the player can turn it to.</param>
 /// <param name="HighestPitch">The highest pitch, the player's or close quarters'.</param>
-/// <param name="PivotSpeed">The fastest it closes, units a second.</param>
+/// <param name="PivotSpeed">The fastest the pivot closes on its place, units a second.</param>
 /// <param name="PivotTime">How long its smoothed approach takes to go 90% of the way.</param>
 /// <param name="PivotAccel">How fast its speed may change, units a second².</param>
 /// <param name="UnchosenSwing">How far off behind his travel a view he didn't choose must be, as he sets off, to swing behind at the tight rate.</param>
@@ -70,13 +70,13 @@ namespace HBHT.Core.Cameras;
 /// <param name="SwingOwn">How far his travel must turn from where a swing was going, degrees, for the turn to be his own: a trail from there.</param>
 /// <param name="TightFrom">How far off the yaw's goal must be, degrees, for the lack of room to begin blending the tight swing's rates in.</param>
 /// <param name="TightFull">How far off, degrees, for the lack of room to blend them in whole.</param>
-/// <param name="ArrivalShortfall">How far short of the place's length an arrival's arm may be and still count as reaching it.</param>
+/// <param name="ArrivalShortfall">How far short of the place's length an arrival's arm may be and still count as reaching it; the whiskers, the wedge and the way round's chooser count room whole by the same share.</param>
 /// <param name="ArrivalStep">How far round from behind him each angle an arrival tries is from the last.</param>
 /// <param name="ArrivalShortest">The share of the length below which no angle will do and the arrival is lifted behind him.</param>
 /// <param name="CloseFloor">The shortest arm a close arrival frame, against a wall, may have; the draw under which close quarters begin (the lift and the raised pitch), so such a frame isn't lifted; and the room under which a whisker counts as shut.</param>
 /// <param name="RearBand">How far round from behind him the arrival's rear band reaches.</param>
 /// <param name="SideBand">How far its side band reaches; the front band is the rest.</param>
-/// <param name="LeanBound">The most all the yaw's leans together add to its goal (slices 2 and 3: the path's bend, the nudges).</param>
+/// <param name="LeanBound">The most all the yaw's leans together add to its goal (the path's bend and the nudges; a battle's pack and walkers).</param>
 /// <param name="BendRays">How many level sweeps the path's bend fans ahead of his travel (<see cref="PathBendLean"/>).</param>
 /// <param name="BendSpread">How far either side of his travel the fan reaches.</param>
 /// <param name="BendReach">How long each sweep is.</param>
@@ -102,7 +102,6 @@ namespace HBHT.Core.Cameras;
 /// <param name="SneakTurnJerk">How fast that swing's acceleration may change, blended in by sneaking's weight.</param>
 /// <param name="SneakIn">How long sneaking's framing takes to take hold.</param>
 /// <param name="SneakOut">How long it takes to let go.</param>
-/// <param name="BoomLimits">What limits the boom and the camera's place: "furniture", the default (collision's limits, but the boom passes a bare collision wall lower than the lens with ground beyond it: a table's box), "collision" (the collision's walls, from either side, and the drawn world), or "drawn" (the drawn world's solid surfaces alone, the camera kept over floor by the collision): a trial, off by default.</param>
 /// <param name="FurnitureClear">Under the furniture rule, how far below the lens a bare wall's top must be for the boom to pass it.</param>
 /// <param name="WedgeWidth">How far either side of behind his travel the walking wedge may put the yaw's goal where the boom behind him is cut and a yaw within it keeps the length; 0 turns it off.</param>
 /// <param name="WedgeStep">How far apart the wedge's yaws are sampled before its opening's edge is found finely.</param>
@@ -153,7 +152,7 @@ namespace HBHT.Core.Cameras;
 /// <param name="StopTurning">How fast the yaw must be turning as he stops, degrees a second, for it to carry on behind the way he faces: slower, it comes to rest.</param>
 /// <param name="StopBrake">How fast a view still turning as the stick lets go slows to rest where it doesn't settle behind the way he faces, degrees a second squared.</param>
 /// <param name="StopFade">How long a view still turning as the stick lets go takes to fade most of the way (63%) to rest once its speed is low, seconds: the last of a turn fades out rather than stopping dead.</param>
-/// <param name="ArmConfirm">How long a dip of the arm's look ahead must last to draw the arm in, seconds; the backstop for a wall at the camera is at once.</param>
+/// <param name="ArmConfirm">While he stands, how long a dip of the arm's look ahead must last to draw the arm in, seconds (walking, a dip draws it in at once); the backstop for a wall at the camera is at once.</param>
 /// <param name="DescendShare">The share of a slope he's going down that the boom's pitch is lowered by, where the way ahead is open: the camera rests lower toward the slope behind him and looks out over it.</param>
 /// <param name="DescendMost">The most it's lowered.</param>
 /// <param name="GroundClear">How far over the ground behind him a lowered boom keeps the camera.</param>
@@ -161,7 +160,7 @@ namespace HBHT.Core.Cameras;
 /// <param name="TiltFar">How far open for it not to tilt down at all, and the boom to lower wholly instead.</param>
 /// <param name="NudgeFrame">How far off the middle of the view a thing may be with no nudge toward it: it's in the frame already. The nudge is whole from twice as far.</param>
 /// <param name="StandWait">How long he must stand before the view settles behind the way he faces.</param>
-/// <param name="StandFrom">How far round from behind the way he faces the camera must be for it to settle there as he stands: nearer, the view shows what he faces already.</param>
+/// <param name="StandFrom">How far round from behind the way he faces the camera must be for it to settle there as he stands: nearer, the view shows what he faces already. 360, a battle's follow camera's, never settles.</param>
 /// <param name="StandTurn">The fastest it turns settling there.</param>
 /// <param name="StandAccel">How fast a settle from rest behind the way he faces may quicken, degrees a second squared: it eases in.</param>
 /// <param name="ReachPanDead">The reach's angle (degrees, from the eye, between him and the point) under which the look isn't panned at all: a point the frame already holds close to him draws nothing, so small corrections on a straight road leave the look still.</param>
@@ -204,8 +203,6 @@ namespace HBHT.Core.Cameras;
 /// <param name="LensFrom">How far off the goal is, degrees, from which <see cref="LensTurn"/> begins to take hold.</param>
 /// <param name="ReachInRange">Whether the reach's point (and so the pivot's lead and the look's pan) is kept inside the range he can
 /// still walk (<c>EnhancedTrekCamera.Range</c>): a battle's follow camera's. False in trek.</param>
-/// <param name="TightByRoom">Whether a trail far off with little room about it turns at the swing's quicker rates. False, only a swing does.</param>
-/// <param name="RoundByRoom">Whether a turn's way round weighs the room along each way. False, always the shorter way, or near a half turn the way it's turning.</param>
 public sealed record TrekCameraTuning(
     float OutdoorLength = 5,
     float OutdoorPitch = 15,
@@ -304,7 +301,6 @@ public sealed record TrekCameraTuning(
     float SneakIn = 0.4f,
     float SneakOut = 0.8f,
     float SneakSwitch = 0.8f,
-    string BoomLimits = "furniture",
     float FurnitureClear = 0.4f,
     float WedgeWidth = 40,
     float WedgeStep = 5,
@@ -396,14 +392,12 @@ public sealed record TrekCameraTuning(
     float DestinationForget = 0.5f,
     float LensTurn = 0,
     float LensFrom = 60,
-    bool ReachInRange = false,
-    bool TightByRoom = true,
-    bool RoundByRoom = true)
+    bool ReachInRange = false)
 {
     public static TrekCameraTuning Default { get; } = new();
 
     /// <summary>
-    /// These numbers with some set by name, <c>Name=value</c> joined by commas, as <c>--trek-camera enhanced,TurnMost=90</c> gives
+    /// These numbers with some set by name, <c>Name=value</c> joined by commas, as the headless tools' <c>--trek-camera enhanced,TurnMost=90</c> gives
     /// them: any member of the record, found by reflection, so a new member needs no change here.
     /// </summary>
     public TrekCameraTuning Parse(string settings)
@@ -421,7 +415,6 @@ public sealed record TrekCameraTuning(
                 : property.PropertyType == typeof(float) ? float.Parse(value, CultureInfo.InvariantCulture)
                 : property.PropertyType == typeof(bool) ? bool.Parse(value)
                 : property.PropertyType == typeof(float[]) ? value.Split(';').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray()
-                : property.PropertyType == typeof(string) ? value
                 : throw new FormatException($"'{name}' can't be set.");
             property.SetValue(tuning, parsed);
         }

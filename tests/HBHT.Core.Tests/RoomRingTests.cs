@@ -53,13 +53,11 @@ public class RoomRingTests
     {
         var (ring, _) = WallAhead();
         // From behind (toward −X), round a half turn either way, it comes to face the wall square at the end.
-        var (least, at) = ring.Least(MathF.PI, 1, MathF.PI);
-        Assert.Equal(2, least, 0.05f);
-        Assert.Equal(MathF.PI, at, 0.01f);
+        Assert.Equal(2, ring.Least(MathF.PI, 1, MathF.PI), 0.05f);
         // A quarter turn round from behind never meets it.
-        Assert.Equal(Length, ring.Least(MathF.PI, -1, MathF.PI / 2).Least, 0.05f);
+        Assert.Equal(Length, ring.Least(MathF.PI, -1, MathF.PI / 2), 0.05f);
         // The other way round, the least is the same, the wall being square ahead.
-        Assert.Equal(2, ring.Least(MathF.PI, -1, MathF.PI).Least, 0.05f);
+        Assert.Equal(2, ring.Least(MathF.PI, -1, MathF.PI), 0.05f);
     }
 
     [Fact]
@@ -69,6 +67,6 @@ public class RoomRingTests
         var (ring, _) = WallAhead(new Vector3(1.5f, 0, 0));
         Assert.Equal(2, ring.At(0), 0.02f);
         Assert.Equal(0.5f, ring.At(0, ahead: true), 0.02f);
-        Assert.Equal(0.5f, ring.Least(MathF.PI, 1, MathF.PI, ahead: true).Least, 0.05f);
+        Assert.Equal(0.5f, ring.Least(MathF.PI, 1, MathF.PI, ahead: true), 0.05f);
     }
 }

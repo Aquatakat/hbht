@@ -4,8 +4,8 @@ using HBHT.Core.Physics;
 namespace HBHT.Core.Cameras;
 
 /// <summary>
-/// One lean of the enhanced trek camera's look while it trails the player: the path's bend (slice 2) or a nudge toward
-/// what he'd use or a hunter (slice 3). Each is bounded, all together by <see cref="TrekCameraTuning.LeanBound"/>. A lean
+/// One lean of the enhanced trek camera's look while it trails the player: the path's bend, a nudge toward what he'd use or a
+/// hunter, or in a battle the pack ahead and a walker (<c>BattleFollow</c>). Each is bounded, all together by <see cref="TrekCameraTuning.LeanBound"/>. A lean
 /// moves the yaw's goal, and the view comes round to it (<see cref="TrekCameraTuning.LeanFollow"/>).
 /// </summary>
 public interface ITrekCameraLean
@@ -49,7 +49,8 @@ public interface ITrekCameraLean
 /// </para>
 /// <para>
 /// <b>The spring arm.</b> The arm is the boom's length, or the nearest wall's distance less the camera's sphere and a margin,
-/// whichever is shorter: in at once, so the camera is never past a wall, and out at <see cref="TrekCameraTuning.ArmOut"/>.
+/// whichever is shorter: in ahead of a wall its look ahead sees coming, eased at <see cref="TrekCameraTuning.ArmIn"/>, at once for one
+/// it doesn't (the backstop), so the camera is never past a wall, and out at <see cref="TrekCameraTuning.ArmOut"/>.
 /// The collision is swept from either side (<see cref="SpherePhysics.SweepEitherSide"/>), its triangles being one-sided, and
 /// the drawn world is raycast where the host gives one, interiors' collision having almost no ceilings. As the arm shortens
 /// the pivot rises above his head and the pitch rises (close quarters), so he sits low in the frame.
@@ -276,7 +277,7 @@ public sealed partial class EnhancedTrekCamera
     }
 
     /// <summary>The least room the boom has along an arc of <paramref name="span"/> radians that way round from its yaw, at the place's pitch.</summary>
-    private float LeastAlong(int side, float span) => _ring.Least(_yaw, side, span).Least;
+    private float LeastAlong(int side, float span) => _ring.Least(_yaw, side, span);
 
     /// <summary>The one reading of the room this tick (<see cref="RoomRing"/>), which every reader of the room about the pivot reads.</summary>
     private readonly RoomRing _ring = new();
@@ -387,10 +388,8 @@ public sealed partial class EnhancedTrekCamera
     {
         var eye = _pivot + Direction * _arm;
         var chest = player + new Vector3(0, 0.5f, 0);
-        if (Tuning.BoomLimits == "drawn" && visible is not null)
-            return visible.RaycastSolid(eye, chest, scrollingSolid: true) is null;
-        // Under the furniture rule, the sight line passes what the boom may: a bare wall below the lens.
-        var passes = Tuning.BoomLimits == "furniture" ? Furniture(world, visible, Direction) : null;
+        // The sight line passes what the boom may (the furniture rule): a bare wall below the lens.
+        var passes = Furniture(world, visible, Direction);
         return SpherePhysics.SweepEitherSide(world, eye, chest, 0.01f, skipSeeThrough: true, passes) is null
             && visible?.RaycastSolid(eye, chest, scrollingSolid: true) is null;
     }
@@ -494,8 +493,7 @@ public sealed partial class EnhancedTrekCamera
         var cutsBefore = Cuts;
         Fit(world, visible, at: false);
         Write(camera);
-        Last = new TrekCameraTick(_pivot, _yaw / Degree, _pitch, _arm, Cuts != cutsBefore, capped, shortened, _whisker, _leanNow, _lastE / Degree,
-            _state == TrekCameraState.Swing, Pan, _tilt, TurnCap, Conviction);
+        Last = new TrekCameraTick(Cuts != cutsBefore, capped, shortened, _whisker, _leanNow, _lastE / Degree, _state == TrekCameraState.Swing);
     }
 
     /// <summary>What it did last tick, for the rig to tell its movements apart.</summary>
@@ -702,8 +700,8 @@ public sealed partial class EnhancedTrekCamera
 
     /// <summary>
     /// How far round from <paramref name="goal"/> the room asks the goal to go, in degrees, eased in time
-    /// (<see cref="TrekCameraTuning.WhiskerEase"/>). Every other tick a fan of whiskers, the arm's free length at the place's
-    /// pitch from above his head, samples each side of the goal out to <see cref="TrekCameraTuning.WhiskerSpread"/>; each
+    /// (<see cref="TrekCameraTuning.WhiskerEase"/>). Every other tick a fan of whiskers, the room the ring reads about the pivot
+    /// (<see cref="RoomRing"/>), samples each side of the goal out to <see cref="TrekCameraTuning.WhiskerSpread"/>; each
     /// whisker's room is smoothstepped from the close floor (none) to the place's length (all). The goal moves by as much as
     /// straight behind lacks room, toward the side whose open whiskers weigh more, nearer ones counting for more, to the mean
     /// angle of that side's open whiskers. With room behind it's nothing, and as room returns the push fades. Only as he stops
@@ -887,9 +885,6 @@ public sealed partial class EnhancedTrekCamera
     /// <summary>Whether, at that cut, some yaw within the wedge kept the length, for the rig.</summary>
     public bool WedgeOpen { get; private set; }
 
-    /// <summary>How far the yaw is off behind his travel (with the leans), in degrees, last tick.</summary>
-    public float WedgeOff { get; private set; }
-
     /// <summary>
     /// How urgently the follow should turn, eased: how much of the boom the look ahead says is about to go (from 15% lost,
     /// none, to 50%, all) times how much of the length the yaws toward the goal keep (the room at the goal and at up to
@@ -944,14 +939,15 @@ public sealed partial class EnhancedTrekCamera
 
     /// <summary>
     /// The spring arm: the boom's length or the nearest wall's distance less the sphere and the margin, whichever is shorter;
-    /// in at once, out at <see cref="TrekCameraTuning.ArmOut"/>, or straight to it with <paramref name="at"/>.
+    /// in eased ahead of a wall the look ahead sees (<see cref="Envelope"/>) and at once for one at the camera, out at
+    /// <see cref="TrekCameraTuning.ArmOut"/>, or straight to it with <paramref name="at"/>.
     /// </summary>
     private void Fit(CollisionWorld world, VisibleWorld? visible, bool at)
     {
         // Out as far as the arm is, which a camera taken up from elsewhere can have longer than the boom.
         var reach = MathF.Max(_length, _arm);
         var free = Free(world, visible, Direction, reach);
-        FitLimit = $"{DrawnLimit} free {free:F2}";
+        FitLimit = $"free {free:F2}";
         _free = MathF.Min(free, _length);
         _freeLevel = Free(world, visible, DirectionAt(_basePitch + _userPitch), _length);
         if (at || free < MathF.Min(_arm, reach - 1e-3f))
@@ -1038,11 +1034,9 @@ public sealed partial class EnhancedTrekCamera
     private float Free(CollisionWorld world, VisibleWorld? visible, Vector3 way, float length)
     {
         var t = Tuning;
-        if (t.BoomLimits == "drawn" && visible is not null)
-            return FreeDrawn(world, visible, way, length);
         var free = length;
         // The furniture rule: bare walls the lens looks over, with ground beyond, are passed.
-        var passes = t.BoomLimits == "furniture" ? Furniture(world, visible, way) : null;
+        var passes = Furniture(world, visible, way);
         if (SpherePhysics.SweepEitherSide(world, _pivot, _pivot + way * length, t.Radius, skipSeeThrough: true, passes) is { } share)
             free = share * length - t.Margin;
         // The sphere's sweep meets faces only, so a corner or an edge can slip between: a thin ray along the middle too.
@@ -1060,7 +1054,7 @@ public sealed partial class EnhancedTrekCamera
     }
 
     /// <summary>
-    /// The furniture rule (<see cref="TrekCameraTuning.BoomLimits"/> "furniture"), for a boom along <paramref name="way"/>: which
+    /// The furniture rule, for a boom along <paramref name="way"/>: which
     /// collision triangles it may pass. A wall (under 0.45 up or down) with nothing solid drawn at it (<see cref="Bare"/>),
     /// whose top is below the lens by <see cref="TrekCameraTuning.FurnitureClear"/>: the lens's height taken at the place's own
     /// pitch and length from above his head, so the decision doesn't change as the pitch settles or the arm moves; and only
@@ -1121,59 +1115,8 @@ public sealed partial class EnhancedTrekCamera
 
     private float _headY;
 
-    /// <summary>What limited the boom under the drawn limits at its last test, for the rig.</summary>
-    public string DrawnLimit { get; private set; } = "";
-
-    /// <summary>The same for the arm's own test last tick, with the room it found.</summary>
+    /// <summary>The room the arm's own test found last tick, for the rig.</summary>
     public string FitLimit { get; private set; } = "";
-
-    /// <summary>
-    /// How far the camera can go along <paramref name="way"/> under the drawn limits (<see cref="TrekCameraTuning.BoomLimits"/>
-    /// "drawn"): the drawn world's solid surfaces, scrolling ones (lava, a glow) solid too and translucent and cut-out ones not,
-    /// met by five rays (the middle one kept the sphere's radius off square to the surface, four more fanned out from the
-    /// pivot to a sphere's radius round the far end, kept the margin off) so the lens has a body; collision only for bounds, the camera kept over floor (a probe
-    /// down from points along the boom finds ground within 6 under each), and the see-through flag aside.
-    /// </summary>
-    private float FreeDrawn(CollisionWorld world, VisibleWorld visible, Vector3 way, float length)
-    {
-        var t = Tuning;
-        var free = length;
-        var reach = length + 4 * t.Radius;
-        if (visible.RaycastSolid(_pivot, _pivot + way * reach, scrollingSolid: true) is { } drawn)
-        {
-            var slant = MathF.Max(MathF.Abs(Vector3.Dot(way, drawn.Normal)), 0.25f);
-            free = MathF.Min(free, drawn.Share * reach - (t.Radius + t.Margin) / slant);
-            DrawnLimit = "middle";
-        }
-        else
-            DrawnLimit = "none";
-        var side = Vector3.Cross(way, Vector3.UnitY);
-        side = side.LengthSquared() > 1e-6f ? Vector3.Normalize(side) : Vector3.UnitX;
-        var up = Vector3.Cross(side, way);
-        // Four more fanned out from the pivot to a sphere's radius round the far end: from the pivot, so a ray never starts on
-        // the far side of a low ceiling or a wall beside his head.
-        foreach (var offset in new[] { side, -side, up, -up })
-        {
-            var to = _pivot + way * reach + offset * t.Radius;
-            if (visible.RaycastSolid(_pivot, to, scrollingSolid: true) is { } hit && hit.Share * reach - t.Margin < free)
-                (free, DrawnLimit) = (hit.Share * reach - t.Margin, "fan");
-        }
-        free = MathF.Max(free, 0);
-        // Over floor: the boom stops at the first point along it with no ground under it.
-        const int Points = 4;
-        for (var k = 1; k <= Points; k++)
-        {
-            var d = free * k / Points;
-            var at = _pivot + way * d;
-            if (!SpherePhysics.SweepNearest(world, at, at - new Vector3(0, 6, 0), 0.05f, skipSeeThrough: false, minUp: 0.5f, out _, out _))
-            {
-                free = free * (k - 1) / Points;
-                DrawnLimit = "floor";
-                break;
-            }
-        }
-        return free;
-    }
 
     /// <summary>The way from the pivot to the camera.</summary>
     private Vector3 Direction => DirectionAt(_pitch);
@@ -1288,9 +1231,8 @@ public readonly record struct TrekArrival(TrekArrivalKind Kind, float Off, float
 }
 
 /// <summary>
-/// One tick of the enhanced trek camera, for the rig: the pivot, the yaw and pitch in degrees, the arm, whether the backstop cut
-/// it, whether the sight cap held the pitch, how far into close quarters (the lift) it was, the whiskers' push and the leans,
-/// how far the yaw was off its goal, and whether a swing (<see cref="TrekCameraState.Swing"/>) had the yaw.
+/// One tick of the enhanced trek camera, for the camera log: whether the backstop cut the arm, whether the sight cap held the pitch,
+/// how far into close quarters (the lift) it was, the whiskers' push and the leans, how far the yaw was off its goal, and whether a
+/// swing (<see cref="TrekCameraState.Swing"/>) had the yaw.
 /// </summary>
-public readonly record struct TrekCameraTick(Vector3 Pivot, float Yaw, float Pitch, float Arm, bool Cut, bool SightCapped, float Shortened,
-    float Whisker, float Lean, float Off, bool Swinging, float Pan = 0, float Tilt = 0, float TurnCap = 0, float Conviction = 0);
+public readonly record struct TrekCameraTick(bool Cut, bool SightCapped, float Shortened, float Whisker, float Lean, float Off, bool Swinging);

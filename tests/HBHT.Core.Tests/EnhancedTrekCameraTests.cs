@@ -818,7 +818,7 @@ public class EnhancedTrekCameraTests
     {
         var world = Descent(closedIn);
         var camera = new FollowCamera(new Vector3(0, 0.9f, 0), new Vector2(0, 1));
-        var enhanced = new EnhancedTrekCamera { Tuning = TrekCameraTuning.Default with { BoomLimits = "none" } };
+        var enhanced = new EnhancedTrekCamera();
         var at = new Vector3(0, 0.9f, 0);
         enhanced.Arrive(camera, new CollisionWorld(), null, at, new Vector2(0, 1), interior: false, kept: false);
         for (var i = 0; i < 180; i++)

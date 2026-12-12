@@ -25,7 +25,7 @@ public sealed record CameraWalk(string Name, int MapSet, string Chunk, Vector3 L
     Vector2[] Route, int MostTicks = 900, int? DoorIndex = null)
 {
     /// <summary>
-    /// The walks the enhanced trek camera is checked on (docs/systems/cameras.md): (a) into GwerniaCastle's M05 from the
+    /// The walks the enhanced trek camera is checked on (docs/systems/trek-camera.md, section 11): (a) into GwerniaCastle's M05 from the
     /// courtyard and down its hallway, (b) in at the castle's entrance, I07, from the Overworld, where a camera object holds
     /// the view, and (c) along the forest path in the Overworld's C15 into its bend.
     /// </summary>
@@ -80,7 +80,7 @@ public sealed record CameraTraceResult(string Walk, CameraStyle Style, int Ticks
 
 /// <summary>
 /// A headless trace of trek's camera over a fixed walk with real data (<see cref="CameraWalk"/>), under either camera, with
-/// the drawn world loaded: the rig the enhanced trek camera is tuned on (docs/systems/cameras.md). Turning is in degrees a
+/// the drawn world loaded: the rig the enhanced trek camera is tuned on (docs/systems/trek-camera.md, section 11). Turning is in degrees a
 /// second, and its change in degrees a second squared.
 /// </summary>
 public static class CameraTrace

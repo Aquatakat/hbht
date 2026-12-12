@@ -57,9 +57,6 @@ public sealed partial class EnhancedTrekCamera
     /// <summary>How far the boom's yaw turned this tick, radians.</summary>
     private float _turned;
 
-    /// <summary>How far the tight swing's rates were blended in last tick, 0 to 1.</summary>
-    private float _tight;
-
     /// <summary>
     /// What had the yaw last tick, for the log: the state's index (bits 0 to 3), a settle or a carry (32), the
     /// wedge engaged (64), the whiskers pushing (128), urgency over 0.05 (256), sneaking (512). A change in it is the camera changing hands.
@@ -70,7 +67,7 @@ public sealed partial class EnhancedTrekCamera
     /// The one place a state is entered, with what it decides as it is. A turn's way round ends with any change but a Swing's to a
     /// Trail (the swing's turn goes on as his own); a Stop and a Stand decide their settle here and never again.
     /// </summary>
-    private void Enter(TrekCameraState state, bool unchosen = false, CollisionWorld? world = null, VisibleWorld? visible = null, Vector2 heading = default)
+    private void Enter(TrekCameraState state, bool unchosen = false, CollisionWorld? world = null, Vector2 heading = default)
     {
         var from = _state;
         _state = state;
@@ -134,13 +131,13 @@ public sealed partial class EnhancedTrekCamera
                     Enter(TrekCameraState.Hold);
                     break;
                 case TrekCameraState.Trail or TrekCameraState.Swing when !walking:
-                    Enter(TrekCameraState.Stop, world: world, visible: visible, heading: heading);
+                    Enter(TrekCameraState.Stop, world: world, heading: heading);
                     break;
                 case TrekCameraState.Stop or TrekCameraState.Stand when walking:
                     Enter(TrekCameraState.Trail);
                     break;
                 case TrekCameraState.Stop when _atRest > t.StandWait:
-                    Enter(TrekCameraState.Stand, world: world, visible: visible, heading: heading);
+                    Enter(TrekCameraState.Stand, world: world, heading: heading);
                     break;
             }
         }
@@ -215,7 +212,6 @@ public sealed partial class EnhancedTrekCamera
         var striding = Math.Clamp((_travel.Length() - t.MovingSpeed) / MathF.Max(t.MovingSpeed, 1e-3f), 0, 1);
         var wedge = StepWedge(ideal, striding, _state == TrekCameraState.Trail && Sneak.Weight <= 0);
         var e = off + (StepWhiskers(ideal, aimed) + wedge + lean + sight) * Degree;
-        WedgeOff = MathF.Abs(Wrap(_yaw - ideal)) / Degree;
         // Sneaking past a hunter: toward his far side from it, the short way, as quickly as its weight allows (rule 19). Not in his hand.
         var sneak = auto ? Sneak.Weight : 0;
         if (sneak > 0)
@@ -274,10 +270,10 @@ public sealed partial class EnhancedTrekCamera
         // With no goal of its own (his hand, a held view, a stop not carried on) only sneaking moves it.
         var still = _state is TrekCameraState.Hand or TrekCameraState.Hold || _state == TrekCameraState.Stop && !_settle;
         // The swing's quicker rates where it lacks room and has far to go; a swing's, whatever the room.
-        var tight = walks && t.TightByRoom ? (1 - Room) * Math.Clamp((MathF.Abs(e) / Degree - t.TightFrom) / MathF.Max(t.TightFull - t.TightFrom, 1e-3f), 0, 1) : 0;
+        var tight = walks ? (1 - Room) * Math.Clamp((MathF.Abs(e) / Degree - t.TightFrom) / MathF.Max(t.TightFull - t.TightFrom, 1e-3f), 0, 1) : 0;
         var swing = _state == TrekCameraState.Swing
             ? Math.Clamp((MathF.Abs(e) / Degree - t.SwingDone) / MathF.Max(t.SwingFull - t.SwingDone, 1e-3f), 0, 1) : 0;
-        _tight = tight = MathF.Max(tight, swing);
+        tight = MathF.Max(tight, swing);
 
         // How fast: the follow's curve of how far off it is, which with the stick the camera's is how far off forward he's holding
         // it. The curve sees the whole error, so in a steady bend the sight lean moves the eye out by as much as it leans; but it
@@ -368,8 +364,6 @@ public sealed partial class EnhancedTrekCamera
         var shorter = d >= 0 ? 1 : -1;
         var turning = MathF.Abs(_yawSpeed) > t.RestSpeed * Degree ? MathF.Sign(_yawSpeed) : 0;
         var first = MathF.Abs(d) > t.HalfTurn * Degree && turning != 0 ? turning : shorter;
-        if (!t.RoundByRoom)
-            return first;
         var want = _length * (1 - t.ArrivalShortfall);
         var near = Arc(first, Span(d, first));
         if (near >= want)
@@ -387,5 +381,5 @@ public sealed partial class EnhancedTrekCamera
     /// The least room along an arc of <paramref name="span"/> radians <paramref name="side"/> round from the yaw, from the pivot now and
     /// from where it's going.
     /// </summary>
-    private float Arc(int side, float span) => _ring.Least(_yaw, side, span, ahead: true).Least;
+    private float Arc(int side, float span) => _ring.Least(_yaw, side, span, ahead: true);
 }

@@ -135,7 +135,4 @@ public struct Eased
         var speed = left <= toe ? rate * left : MathF.Sqrt(2 * brake * (left - toe / 2));
         return MathF.Min(speed, left / Tick);
     }
-
-    /// <summary>How far it goes before it's at rest, slowing at <paramref name="brake"/> from the speed it has, signed.</summary>
-    public readonly float StopsIn(float brake) => MathF.Sign(V) * V * V / (2 * MathF.Max(brake, 1e-6f));
 }
