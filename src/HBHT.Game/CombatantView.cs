@@ -80,7 +80,7 @@ public partial class CombatantView : BodyView
         var alpha = Drawn.Alpha;
         var (_, fromAim) = Fade(aim, distance: BodyShadow.CombatDistance, bodyAlpha: alpha, at: Drawn.Centre);
         PlaceShadow(world, Drawn.Centre,
-            BodyShadow.DrawAlpha(BodyShadow.CombatDistance, fromAim, player: Combatant.Entity == Core.GameState.Alaron, bodyAlpha: alpha));
+            BodyShadow.DrawAlpha(BodyShadow.CombatDistance, fromAim, player: Combatant.Slot == 0, bodyAlpha: alpha));
         FaceHeld(eye.ToGodot());
         TintHeld(new Color(scenery.X, scenery.Y, scenery.Z));
     }

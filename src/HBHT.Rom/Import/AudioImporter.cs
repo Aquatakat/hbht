@@ -62,6 +62,7 @@ internal static class AudioImporter
             [.. AudioFacts.Thunder.Select(Sequence)],
             Sequence(AudioFacts.Title),
             Sequence(AudioFacts.Credits),
-            BodySoundImporter.Kinds(bodies));
+            BodySoundImporter.Kinds(bodies),
+            BodySoundImporter.Unset(bodies));
     }
 }

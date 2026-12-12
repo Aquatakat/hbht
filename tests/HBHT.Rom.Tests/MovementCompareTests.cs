@@ -60,7 +60,7 @@ public sealed class MovementCompareTests(Na10Import fixture, ITestOutputHelper o
         Assert.Equal(3, a22.Count);
         foreach (var d in a22)
         {
-            var alaron = d.Actors.First(a => a.Original.Entity == GameState.Alaron);
+            var alaron = d.Actors.First(a => a.Original.Entity == Ids.Alaron);
             Assert.False(alaron.Modern.FellOut);
             Assert.True(alaron.Distance < 0.05f, $"{d.Launch.Script}: {alaron.Distance}");
         }

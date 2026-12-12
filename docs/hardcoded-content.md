@@ -12,13 +12,12 @@ Nothing found needs Lua. What stays in code is engine vocabulary: the animation 
 
 ## The protagonist and the party
 
+Who the player is came out with [ADR 0049](adr/0049-the-player-is-the-partys-leader.md): the party's leader, whom the new game record names. What's left:
+
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
-| The protagonist's entity, `aidyn:entity/0x023F`, as a constant: the name entry and Rename Character, a save slot's name, which speaker animates the player's body and whose portrait shows over choices, trek's and cut-scene actors' sounds, the player's shadow test, the editor's panels | `GameState.Alaron`, read in `GameSession`, `SystemMenu`, `SaveMenu`, `Conversation`, `DialogueBox`, `ConversationBoxView`, `TrekLoop`, `CutScene`, `CombatantView`, `CutSceneActorView` | `IDEntInd(Alaron)`; `IntroMenu.ShowNameEntry` `0x800437f8`; `Cinematic.EndRoog` `0x80054104` | 1: each use asks the new game record's `Leader` (it exists) or the party's leader. Cut-scene actors' sounds want a default body's sounds on `aidyn:sounds/0` |
-| The name "Alaron": the token captions replace with the leader's name (and "ALARON" in capitals), and the default name | `CinematicPlayer.Named`; `GameSession`, `SystemMenu` | `Text.ReplaceAll` `0x800548f0` | 1: a default name on the new game record |
-| The player's sphere is 0.5, Alaron's, whoever leads | `PlayerMotion.Radius`; `Reach.Alaron` (actor `0x25F9`) | `ConfirmPlayerWithinZone` `0x8000c078` | 1: the leader's entity `Body` radius. Low |
-| A body of Alaron's actor, `0x25F9`, falls straight: past −0.048 a tick its animation doesn't move it and its velocity across the ground is zeroed, and it has the ground rule on plain collision, wherever it plays (the player, a combatant, a cut-scene's actor) | `Body.AlaronActor`, `Body.FallsStraight`, `Body.Falls`, `Body.KeepHeight`; `Reach.Alaron` | `Bodies.LoadActor` `0x800147E8` (`+0x70B`), `ProcessPlayers` `0x800132F4` | 1: a flag on the entity's `Body` (the rule is keyed by the actor, so a mod can't give it to another's without one). Low |
-| Party slot 0 is whom a battle hangs on: its death loses; it's healed before the game over script, gets the Goblin Ambush's heal and Strength back, takes the Shadow's merge, and the Shadow walks at it | `Battle.Advance`, `StepDefeat`, `Build`, `Leave`, `StepShadowMerge`, `KeelsOver`, `ShadowGoal` | `TurnOrder.Advance` `0x8006AC4C`, `Combat.StateDefeat` `0x80022590`, `Combat.Exit` `0x80023060`, `Combat.MergeShadow` `0x800675C0`, `EnemyAI.RunStyle` `0x80059628` | 1: the battle reads the leader through the new game record; the Goblin Ambush's `battleRules.keelOver.member` and the Shadow's `merges` already name him |
+| The player's sphere in trek is 0.5, whoever leads; Alaron's record has 0.7, which he has in battles and cut-scenes | `PlayerMotion.Radius` | `ConfirmPlayerWithinZone` `0x8000c078` | Engine: the world's ways through are made for it, and the reachability check and the playthrough bot walk by it |
+| A battle hangs on the party's leader: their death loses it, and they're healed before the game over script | `Battle.Advance`, `StepDefeat` | `TurnOrder.Advance` `0x8006AC4C`, `Combat.StateDefeat` `0x80022590` | 1: whose death loses, on the combat record, if a mod wants a battle lost only with everyone. Low |
 | A party of four | `Party.MaxSize` | `Party::AddMember` `0x80074AC4` | 1: a game setting. Low: the menus and saves are four wide |
 
 ## Combat

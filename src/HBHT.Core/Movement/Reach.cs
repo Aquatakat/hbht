@@ -43,9 +43,6 @@ public sealed class Reach
             new((int)MathF.Floor(p.X / size), (int)MathF.Floor(p.Z / size), (int)MathF.Floor(p.Y / size));
     }
 
-    /// <summary>Alaron's actor, whose run moves him.</summary>
-    public static readonly RecordId Alaron = Body.AlaronActor;
-
     private Reach(MapSetRecord set, Dictionary<Cell, (Vector3, Vector2)> cells, Dictionary<Vector3, (Vector3, Vector2)> parents, int runs,
         HashSet<(Cell, Cell)>? edges = null, Dictionary<Cell, Vector3>? feet = null)
     {
@@ -199,7 +196,8 @@ public sealed class Reach
         IReadOnlyCollection<RecordId>? tripped = null, Func<Vector3, bool>? setsOff = null)
     {
         var world = new CollisionWorld();
-        var chunks = new ChunkStreamer(plugins, GameState.NewGame(plugins), world, set);
+        var game = GameState.NewGame(plugins);
+        var chunks = new ChunkStreamer(plugins, game, world, set);
         if (tripped is { Count: > 0 })
         {
             var changes = tripped.Select(id => (Chunk: ChunkRecord.ChunkOf(id),
@@ -214,9 +212,10 @@ public sealed class Reach
                             world.ChangeToggles(map.Key, change.Toggle, change.KeepFlags, change.AddFlags);
             };
         }
-        var actor = plugins.Get<ActorRecord>(Alaron);
+        // A new game's leader's actor, whose run moves him.
+        var actor = plugins.Get<ActorRecord>(game.LeaderRecord?.Body?.Actor ?? throw new InvalidDataException("A new game's leader has no body."));
         var clips = ActorClips.For(plugins, actor.Scene, actor.RootTransform)
-            ?? throw new InvalidDataException($"{Alaron} has no animations.");
+            ?? throw new InvalidDataException($"{actor.Id} has no animations.");
         var cells = new Dictionary<Cell, (Vector3, Vector2)>();
         var started = new HashSet<Cell>();
         // Where he's still to set off from, by the chunk it's in: each chunk's are run with the 3 × 3 about it loaded.

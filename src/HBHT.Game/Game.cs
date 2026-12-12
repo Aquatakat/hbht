@@ -356,25 +356,35 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
     {
         _player = new Player(motion);
         AddChild(_player);
+        DressPlayer(plugins);
+
+        if (_shadowTexture is not null)
+        {
+            _shadow = new ShadowView(_shadowTexture);
+            AddChild(_shadow);
+        }
+    }
+
+    /// <summary>The actor the player's model was made from: <see cref="DressPlayer"/> makes another once the party's leader has another.</summary>
+    private RecordId? _playerActor;
+
+    /// <summary>Gives the player the party leader's model, and trek its animations.</summary>
+    private void DressPlayer(PluginSet plugins)
+    {
+        _playerActor = _session!.PlayerActor;
         // The party leader's actor, Alaron's (BORG7_Alaron), as the title screen sets the player's form.
-        var actor = _session!.PlayerActor is { } id ? plugins.TryGet<ActorRecord>(id) : null;
+        var actor = _playerActor is { } id ? plugins.TryGet<ActorRecord>(id) : null;
         if (actor is null)
             GD.PushWarning("The party's leader has no actor, so the player has no body.");
         else if (_models!.InstantiateActor(actor, rolls: _models.BodyRolls) is var (model, animator))
         {
-            _player.SetModel(model);
+            _player!.SetModel(model);
             ShadowView.MarkBody(model);
             if (animator is not null)
             {
                 animator.Driven = true;
                 Trek!.PlayerAnimation = animator;
             }
-        }
-
-        if (_shadowTexture is not null)
-        {
-            _shadow = new ShadowView(_shadowTexture);
-            AddChild(_shadow);
         }
     }
 
@@ -728,6 +738,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
             return;
         ShowPopup();
         _player.Sync();
+        if (session.PlayerActor != _playerActor)
+            DressPlayer(_plugins!);
         _player.Fade(session.Trek.PlayerFade);
         // A camera object cutting jumps the view; it isn't blended from where it was. Godot resets interpolation
         // from where the camera is when it's called, so after it has moved.

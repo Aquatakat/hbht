@@ -819,7 +819,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
             {
                 Members =
                 [
-                    new SaveCharacter(GameState.Alaron) { Name = alaronName, Trained = Stats(), Current = Stats() },
+                    new SaveCharacter(Ids.Alaron) { Name = alaronName, Trained = Stats(), Current = Stats() },
                     new SaveCharacter(RecordId.Hex(RecordTypes.Entity, 0x0240)) { Trained = Stats(), Current = Stats() },
                 ],
             },

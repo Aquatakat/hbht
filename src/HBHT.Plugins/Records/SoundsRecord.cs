@@ -19,6 +19,11 @@ namespace HBHT.Plugins.Records;
 /// The bodies' kinds (<see cref="BodySounds.Kind"/>): how loud their footsteps are and which they make. A kind past
 /// the list's end, or null, makes none.
 /// </param>
+/// <param name="Body">
+/// The footsteps and voice of a cut-scene's actors, whoever they are but the party's leader, who has their own
+/// (<see cref="EntityRecord.Sounds"/>): what every body has until it's given its entity's (<c>Player.Reset</c>, <c>0x80011C90</c>,
+/// the profile at place 153, Alaron's), which a cut-scene's actors never are. None for silence.
+/// </param>
 public sealed record SoundsRecord(
     RecordId Id,
     MenuSounds Menu,
@@ -32,7 +37,8 @@ public sealed record SoundsRecord(
     IReadOnlyList<RecordId> Thunder,
     RecordId Title,
     RecordId Credits,
-    IReadOnlyList<BodyKind?> Kinds);
+    IReadOnlyList<BodyKind?> Kinds,
+    BodySounds? Body = null);
 
 /// <summary>
 /// A point in a body's animation that plays a sound (an audio key, <c>AudioKeys.PlayEntityKey</c>): on the tick the

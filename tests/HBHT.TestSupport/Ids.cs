@@ -12,6 +12,9 @@ public static class Ids
     /// <summary>Entity <paramref name="n"/>, <c>aidyn:entity/0x…</c>.</summary>
     public static RecordId Entity(int n) => RecordId.Hex(RecordTypes.Entity, n);
 
+    /// <summary>Alaron, who the base game's party is led by: who the player is.</summary>
+    public static readonly RecordId Alaron = Entity(0x023F);
+
     /// <summary>The script in Borg13 archive index <paramref name="borg"/>, <c>aidyn:script/0x…</c>.</summary>
     public static RecordId Script(int borg) => RecordId.Hex(RecordTypes.Script, borg);
 

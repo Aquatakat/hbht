@@ -32,7 +32,11 @@ public interface IRootMotion
 /// </summary>
 public sealed class PlayerMotion
 {
-    /// <summary>Alaron's sphere's radius.</summary>
+    /// <summary>
+    /// The player's sphere's radius in trek, whoever leads: the original makes his body with it, not with his entity's
+    /// (<see cref="Plugins.Records.EntityBody.Radius"/>, 0.7 for Alaron), which he has in a battle or a cut-scene. The world's ways
+    /// through are made for it, and <see cref="Reach"/> and the playthrough bot walk by it.
+    /// </summary>
     public const float Radius = 0.5f;
 
     /// <summary>Falling faster than this a tick, he has fallen out of the world (<c>ConfirmPlayerWithinZone</c>, <c>0x8000c078</c>).</summary>
@@ -42,8 +46,8 @@ public sealed class PlayerMotion
     public const float Floor = -50;
 
     /// <summary>
-    /// Falling faster than this a tick, he can't steer and his animation doesn't move him: the falling rule of a body of Alaron's
-    /// actor, which is every body's of his (<see cref="Body.Falling"/>, <see cref="Body.Falls"/>).
+    /// Falling faster than this a tick, he can't steer and his animation doesn't move him: the falling rule of a body that
+    /// falls straight, as the base game's leader's does (<see cref="Body.Falling"/>, <see cref="Body.Falls"/>).
     /// </summary>
     public const float Falling = Body.Falling;
 
@@ -67,8 +71,8 @@ public sealed class PlayerMotion
 
     public PlayerMotion(Vector3 position, Vector2 heading)
     {
-        // Alaron's, the base game's leader, until the session gives it the leader's (GameSession.PlayerActor).
-        Body = new Body(position, Radius) { Heading = Vector2.Normalize(heading), Actor = Body.AlaronActor };
+        // It falls straight, as the base game's leader's does, until the session gives it the leader's (GameSession.KeepPlayerBody).
+        Body = new Body(position, Radius) { Heading = Vector2.Normalize(heading), FallsStraight = true };
         Body.AfterTick = PlayOnce;
     }
 

@@ -181,8 +181,10 @@ public static class BasePlugin
     /// 92 writes the aspects (ADR 0048), <c>aidyn:aspect/1</c> and <c>/2</c>, which entities, items and spells name; the elements' <c>school</c>,
     /// <c>aspect</c> and <c>everySpell</c>; Chaos's <c>spellbook</c>; a spell's <c>needsAspect</c> in place of two specials; and names the parts of
     /// the day in the magic record's cast chance, whose factors by the moon are Lunar's.
+    /// 93 takes Alaron out of the code (ADR 0049): his body's <c>fallsStraight</c>, the sounds record's <c>body</c>, and <c>{player}</c> and
+    /// <c>{PLAYER}</c> in the cinematics' captions.
     /// </summary>
-    public const int ImporterVersion = 92;
+    public const int ImporterVersion = 93;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

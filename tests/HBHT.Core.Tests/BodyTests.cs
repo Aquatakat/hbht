@@ -383,6 +383,8 @@ public class BodyTests
         Assert.Equal(Body.Idle, body.Request);
     }
 
+    private static readonly RecordId Actor = RecordId.Hex(RecordTypes.Actor, 0x2D4A);
+
     /// <summary>Level ground to x = 5 and nothing beyond, so a body walking +X from x = 3 steps off it and falls.</summary>
     private static CollisionWorld Cliff()
     {
@@ -392,14 +394,14 @@ public class BodyTests
     }
 
     /// <summary>
-    /// A body of <paramref name="actor"/>, made as combat, a cut-scene or a wanderer makes one, walking off <see cref="Cliff"/>: how
+    /// A body that falls straight or doesn't, made as combat, a cut-scene or a wanderer makes one, walking off <see cref="Cliff"/>: how
     /// far across the ground its animation carries it in the 20 ticks after its fall reaches <see cref="Body.Falling"/>, and the
     /// velocity across the ground it ends with.
     /// </summary>
-    private static (float Moved, Vector3 Velocity) WalkOffTheCliff(RecordId actor)
+    private static (float Moved, Vector3 Velocity) WalkOffTheCliff(bool fallsStraight)
     {
         var world = Cliff();
-        var body = Body.Spawn(world, new Vector3(3, 1, 0), new EntityBody(actor, 0.5f, 1, 1), random: null);
+        var body = Body.Spawn(world, new Vector3(3, 1, 0), new EntityBody(Actor, 0.5f, 1, 1, FallsStraight: fallsStraight), random: null);
         body.Heading = Vector2.UnitX;
         body.Request = Body.Walk;
         var motion = new SteadyMotion(0.05f);
@@ -415,11 +417,11 @@ public class BodyTests
     }
 
     [Fact]
-    public void ABodyOfAlaronsActorFallingPastTheLimitIsNotMovedByItsAnimation()
+    public void ABodyThatFallsStraightIsNotMovedByItsAnimationPastTheLimit()
     {
         // ProcessPlayers (0x800132F4) skips the frame's root motion and zeroes the velocity across the ground at -0.048 a tick,
         // for a body whose +0x70B is set, which is any of Alaron's actor (0x800147E8), combatants and cut-scenes' actors included.
-        var (moved, velocity) = WalkOffTheCliff(Body.AlaronActor);
+        var (moved, velocity) = WalkOffTheCliff(fallsStraight: true);
         Assert.Equal(0, moved, 1e-5f);
         Assert.Equal(0, velocity.X);
         Assert.Equal(0, velocity.Z);
@@ -430,15 +432,15 @@ public class BodyTests
     public void AnyOtherBodyIsMovedByItsAnimationWhileItFalls()
     {
         // 10 frames of 0.05 a tick, 2 ticks each.
-        var (moved, _) = WalkOffTheCliff(RecordId.Hex(RecordTypes.Actor, 0x2D4A));
+        var (moved, _) = WalkOffTheCliff(fallsStraight: false);
         Assert.Equal(1, moved, 0.05f);
     }
 
     [Fact]
-    public void ABodyOfAlaronsActorIsMovedByItsAnimationOnTheGround()
+    public void ABodyThatFallsStraightIsMovedByItsAnimationOnTheGround()
     {
         var world = Worlds.Flat();
-        var body = Body.Spawn(world, new Vector3(0, 1, 0), new EntityBody(Body.AlaronActor, 0.5f, 1, 1), random: null);
+        var body = Body.Spawn(world, new Vector3(0, 1, 0), new EntityBody(Actor, 0.5f, 1, 1, FallsStraight: true), random: null);
         Assert.True(body.FallsStraight);
         body.Heading = Vector2.UnitX;
         body.Request = Body.Walk;
@@ -448,11 +450,11 @@ public class BodyTests
     }
 
     [Fact]
-    public void OnlyAlaronsActorFallsStraight()
+    public void ABodyFallsStraightOnlyWhereItsEntitySaysSo()
     {
         Assert.True(new PlayerMotion(Vector3.Zero, Vector2.UnitX).Body.FallsStraight);
         Assert.False(new Body(Vector3.Zero, 0.5f).FallsStraight);
-        var other = new EntityBody(RecordId.Hex(RecordTypes.Actor, 0x2D4A), 0.5f, 1, 1);
+        var other = new EntityBody(Actor, 0.5f, 1, 1);
         Assert.False(Body.Spawn(Worlds.Flat(), new Vector3(0, 1, 0), other, random: null).FallsStraight);
     }
 }

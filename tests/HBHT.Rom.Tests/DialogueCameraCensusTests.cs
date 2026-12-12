@@ -13,7 +13,7 @@ public sealed class DialogueCameraCensusTests(Na10Import fixture, ITestOutputHel
     {
         var record = Data.Set.Get<ScriptRecord>(Script(script));
         var pages = DialoguePlanner.FirstPath(GameState.NewGame(Data.Set), record, choices: choices);
-        return (pages, DialoguePlanner.Plan(record, pages));
+        return (pages, DialoguePlanner.Plan(record, Ids.Alaron, pages));
     }
 
     [Fact]
@@ -64,15 +64,15 @@ public sealed class DialogueCameraCensusTests(Na10Import fixture, ITestOutputHel
         for (var i = 0; i < 300; i++)
         {
             var seed = DialoguePlanner.SeedOf(Script(0x046A), Script(0x046A), i);
-            var shots = DialoguePlanner.Plan(baldric, tale, seed: seed).Skip(5).Take(30).ToList();
+            var shots = DialoguePlanner.Plan(baldric, Ids.Alaron, tale, seed: seed).Skip(5).Take(30).ToList();
             Assert.Equal(DialogueShot.Wide, shots[2]);
             Assert.Equal(new DialogueShot(DialogueShotKind.Single, Talker.Player), shots[4]);
             Assert.NotEqual(new DialogueShot(DialogueShotKind.Single, Talker.Player), shots[^1]);
-            var fight = DialoguePlanner.Plan(goblin, menace, seed: seed);
+            var fight = DialoguePlanner.Plan(goblin, Ids.Alaron, menace, seed: seed);
             Assert.Equal(DialogueShot.Wide, fight[^1]);
             Assert.Equal(new DialogueShot(DialogueShotKind.Punch, Talker.Npc), fight[1]);
             // Every line of a two-way talk shows its speaker, held in a two-shot or wide, or at them.
-            var plan = DialoguePlanner.Plan(phelan, talk, seed: seed);
+            var plan = DialoguePlanner.Plan(phelan, Ids.Alaron, talk, seed: seed);
             openings.Add(plan[0]);
             for (var p = 1; p < talk.Count; p++)
             {

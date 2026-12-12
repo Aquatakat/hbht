@@ -81,7 +81,7 @@ public sealed class PartyMemberTests(Na10Import fixture)
 
         Assert.True(game.AddMember(Godric));
 
-        Assert.Equal([GameState.Alaron, Godric, null, null], game.Party.Slots.Select(m => m?.Entity));
+        Assert.Equal([Ids.Alaron, Godric, null, null], game.Party.Slots.Select(m => m?.Entity));
         Assert.True(IsSet(game, 90));
         Assert.False(IsSet(game, 686));
         // Their died flag is the battle's.
@@ -223,7 +223,7 @@ public sealed class PartyMemberTests(Na10Import fixture)
         foreach (var (item, n) in Count(worn))
             Assert.Equal(before.GetValueOrDefault(item) + n, after.GetValueOrDefault(item));
         Assert.Empty(Worn(abrecan));
-        Assert.Equal([GameState.Alaron, Rheda, Brenna, null], game.Party.Slots.Select(m => m?.Entity));
+        Assert.Equal([Ids.Alaron, Rheda, Brenna, null], game.Party.Slots.Select(m => m?.Entity));
         Assert.False(IsSet(game, 89));
         Assert.True(IsSet(game, 685));
     }
@@ -465,7 +465,7 @@ public sealed class PartyMemberTests(Na10Import fixture)
         {
             Party = save.Party with
             {
-                Kept = [godric with { Entity = GameState.Alaron }, godric with { Entity = Entity(0x0FFF) }],
+                Kept = [godric with { Entity = Ids.Alaron }, godric with { Entity = Entity(0x0FFF) }],
             },
         };
 
@@ -473,7 +473,7 @@ public sealed class PartyMemberTests(Na10Import fixture)
 
         Assert.Empty(loaded.Party.Kept);
         Assert.Equal(2, loaded.Problems.Count);
-        Assert.Contains(loaded.Problems, p => p.StartsWith(GameState.Alaron.ToString(), StringComparison.Ordinal) && p.Contains("in the party"));
+        Assert.Contains(loaded.Problems, p => p.StartsWith(Ids.Alaron.ToString(), StringComparison.Ordinal) && p.Contains("in the party"));
         Assert.Contains(loaded.Problems, p => p.StartsWith(Entity(0x0FFF).ToString(), StringComparison.Ordinal) && p.Contains("isn't a character any plugin has"));
     }
 

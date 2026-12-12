@@ -201,7 +201,7 @@ public sealed class PlaythroughRunTests(Na10Import fixture, ITestOutputHelper ou
 
         // A companion dies, as a battle leaves them: their died flag set, gone from the party, which has a slot again.
         game = AtStorySave('C');
-        var dead = game.Party.Members.Last(m => m.Entity != GameState.Alaron);
+        var dead = game.Party.Members.Last(m => m.Entity != Ids.Alaron);
         game.Flags.Set(Data.Set.Get<EntityRecord>(dead.Entity).Member!.Died, true);
         game.Party.Strip(dead);
         game.Party.Remove(dead.Entity);

@@ -51,9 +51,9 @@ public sealed class PartyJobsTests
     {
         var manifest = new TrunkManifest("the ending", true, null, 3, 0, 0,
         [
-            new TrunkSave(1, "a", 0, null, [new MemberLevel(GameState.Alaron.ToString(), "Alaron", 1, 0)], "t001.sav"),
-            new TrunkSave(2, "b", 0, null, [new MemberLevel(GameState.Alaron.ToString(), "Alaron", 1, 0), new MemberLevel(Rheda.ToString(), "Rheda", 1, 0)], "t002.sav"),
-            new TrunkSave(3, "c", 0, null, [new MemberLevel(GameState.Alaron.ToString(), "Alaron", 1, 0)], "t003.sav"),
+            new TrunkSave(1, "a", 0, null, [new MemberLevel(Ids.Alaron.ToString(), "Alaron", 1, 0)], "t001.sav"),
+            new TrunkSave(2, "b", 0, null, [new MemberLevel(Ids.Alaron.ToString(), "Alaron", 1, 0), new MemberLevel(Rheda.ToString(), "Rheda", 1, 0)], "t002.sav"),
+            new TrunkSave(3, "c", 0, null, [new MemberLevel(Ids.Alaron.ToString(), "Alaron", 1, 0)], "t003.sav"),
         ], [], DateTimeOffset.UnixEpoch);
         var brought = PartyJobs.Brought(manifest);
         Assert.Equal([Rheda], brought[1]);
@@ -79,8 +79,8 @@ public sealed class PartyJobsTests
     {
         var manifest = new TrunkManifest("the ending", true, null, 2, 0, 0,
         [
-            new TrunkSave(1, "a", 0, null, [new MemberLevel(GameState.Alaron.ToString(), "Alaron", 1, 0)], "t001.sav"),
-            new TrunkSave(2, "b", 0, null, [new MemberLevel(GameState.Alaron.ToString(), "Alaron", 1, 0), new MemberLevel(Rheda.ToString(), "Rheda", 1, 0)], "t002.sav"),
+            new TrunkSave(1, "a", 0, null, [new MemberLevel(Ids.Alaron.ToString(), "Alaron", 1, 0)], "t001.sav"),
+            new TrunkSave(2, "b", 0, null, [new MemberLevel(Ids.Alaron.ToString(), "Alaron", 1, 0), new MemberLevel(Rheda.ToString(), "Rheda", 1, 0)], "t002.sav"),
         ], [], DateTimeOffset.UnixEpoch);
         var brought = PartyJobs.Brought(manifest);
         TrunkLook Out(int step, float far, IReadOnlyList<RecordId> party, IReadOnlyList<RecordId> needs, IReadOnlyList<RecordId> outs,
@@ -96,8 +96,8 @@ public sealed class PartyJobsTests
         // Before Rheda joins, though the trunk brings her in, keeping her out is a party; after, she must leave first, which weighs.
         List<TrunkLook> looks =
         [
-            Out(1, 100, [GameState.Alaron], [], [Rheda]),
-            Out(2, 10, [GameState.Alaron, Rheda], [], [Rheda], (Rheda, 20)),
+            Out(1, 100, [Ids.Alaron], [], [Rheda]),
+            Out(2, 10, [Ids.Alaron, Rheda], [], [Rheda], (Rheda, 20)),
         ];
         var starts = PartyJobs.Starts(Ids.Flag(10), looks, brought: brought);
         Assert.Equal([2, 1], starts.Select(s => s.Step));
@@ -107,10 +107,10 @@ public sealed class PartyJobsTests
         Assert.Equal("2::out 0x024C", starts[0].Key);
         Assert.Equal("the party without 0x024C", starts[0].Goal.Describe());
         // One she can't leave from is no start.
-        Assert.Equal([1], PartyJobs.Starts(Ids.Flag(10), [looks[0], Out(2, 10, [GameState.Alaron, Rheda], [], [Rheda])]).Select(s => s.Step));
+        Assert.Equal([1], PartyJobs.Starts(Ids.Flag(10), [looks[0], Out(2, 10, [Ids.Alaron, Rheda], [], [Rheda])]).Select(s => s.Step));
 
         // Needed both in and out, as Godric's agreeing to join (73) needs him out until the conversation that sets it brings him in: out.
-        var both = PartyJobs.Starts(Ids.Flag(10), [Out(1, 10, [GameState.Alaron], [Godric, Becan], [Godric, Rheda])]);
+        var both = PartyJobs.Starts(Ids.Flag(10), [Out(1, 10, [Ids.Alaron], [Godric, Becan], [Godric, Rheda])]);
         var start = Assert.Single(both);
         Assert.Equal([Becan], start.Members);
         Assert.Equal([Godric, Rheda], start.Out);

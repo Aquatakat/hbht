@@ -12,6 +12,9 @@ internal static partial class DialogueText
     /// <summary>Where the game writes the first party member's name.</summary>
     public const string Player = "{player}";
 
+    /// <summary>Where a cinematic's caption has that name in capitals.</summary>
+    public const string PlayerCapitals = "{PLAYER}";
+
     /// <summary>
     /// A tools line number, such as <c>V0173</c>, which the game strips before it shows a line.
     /// </summary>

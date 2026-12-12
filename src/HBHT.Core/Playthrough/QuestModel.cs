@@ -307,12 +307,14 @@ public sealed class QuestModel
     }
 
     /// <summary>
-    /// The people and items the model follows, numbered for the facts: the members and Alaron, and whoever the ways name; the key
+    /// The people and items the model follows, numbered for the facts: the members and the leader, and whoever the ways name; the key
     /// items, and whatever the ways check for, give or take.
     /// </summary>
     private void Track()
     {
-        var people = new HashSet<RecordId>(_members.Keys) { GameState.Alaron };
+        var people = new HashSet<RecordId>(_members.Keys);
+        if (Plugins.TrySingleton<NewGameRecord>()?.Leader is { } leader)
+            people.Add(leader);
         var items = new HashSet<RecordId>(_keyItems.Keys);
         if (Plugins.TrySingleton<CombatRecord>()?.Shadow is { } shadow)
             items.Add(shadow.Item);

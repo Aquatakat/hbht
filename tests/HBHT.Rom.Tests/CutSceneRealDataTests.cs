@@ -109,7 +109,7 @@ public sealed class CutSceneRealDataTests(Na10Import fixture, ITestOutputHelper 
         }
         Assert.Equal(116, shown);
         var origin = scene.Stage.Origin;
-        var alaron = scene.Actor(GameState.Alaron)!;
+        var alaron = scene.Actor(Ids.Alaron)!;
         var shamsuk = scene.Actor(Ids.Entity(0x0213))!;
         Assert.True(alaron.Hidden);
         AssertNear(alaron.Eyes, scene.Camera.Position);
@@ -140,7 +140,7 @@ public sealed class CutSceneRealDataTests(Na10Import fixture, ITestOutputHelper 
         var plugins = PluginSet.Load([fixture.Data.Dir]);
         var scene = Staged(plugins, "aidyn:script/0x0430");
         scene.Start();
-        var alaron = scene.Actor(GameState.Alaron)!;
+        var alaron = scene.Actor(Ids.Alaron)!;
         var spawned = alaron.Body.Sphere.Position;
         var point = scene.Stage.PointAt(128 + 43)!.Value;
         Assert.Equal(point.Y, spawned.Y, 3);

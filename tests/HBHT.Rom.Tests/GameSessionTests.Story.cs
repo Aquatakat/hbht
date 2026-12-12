@@ -77,7 +77,7 @@ public sealed partial class GameSessionTests
     {
         var (session, host) = Start();
         var game = session.Game;
-        var alaron = game.Party.Get(GameState.Alaron)!;
+        var alaron = game.Party.Get(Ids.Alaron)!;
         Assert.False(alaron.TrueName);
 
         // Without flag 3442, the scene ends into trek.

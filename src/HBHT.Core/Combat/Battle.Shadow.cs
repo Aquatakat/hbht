@@ -43,9 +43,9 @@ public sealed partial class Battle
 
     /// <summary>
     /// Whether a hit on <paramref name="t"/> is the keel-over's own, which plays its fall (<c>Combat.ApplyHit</c>, <c>0x80021930</c>:
-    /// slot 0, while the count is at 0).
+    /// slot 0, while the count is at 0; the port goes by the member its rule holds up, who is the same in the base game).
     /// </summary>
-    internal bool KeelsOver(Combatant t) => Rule?.KeelOver is not null && t.Slot == 0 && KeelOverHits == 0;
+    internal bool KeelsOver(Combatant t) => Rule?.KeelOver is { } hold && t.Entity == hold.Member && KeelOverHits == 0;
 
     // ---- The Shadow ----
 
@@ -153,7 +153,7 @@ public sealed partial class Battle
     /// combat slot 0's cell, whatever its style chose.
     /// </summary>
     private (int X, int Z) ShadowGoal(EnemyAI ai, (int X, int Z) goal) =>
-        ai.Combatant == Shadow && PartyHasShadowItem && _slots[0] is { } first ? Cell8(first) : goal;
+        ai.Combatant == Shadow && PartyHasShadowItem && Merger is { } merger ? Cell8(merger) : goal;
 
     /// <summary>
     /// A path is cut where it comes within the Shadow's radius of it (<c>EnemyAI.ShadowSmoothPath</c>, <c>0x8005A734</c>, from
@@ -297,13 +297,13 @@ public sealed partial class Battle
     /// </summary>
     private void StepShadowMerge()
     {
-        if (Shadow is { } shadow && Game.Party.Slots[0] is { } leader)
-            MergeShadow(leader, shadow.Sheet);
+        if (Shadow is { } shadow && Game.Party.Get(ShadowRules!.Merges) is { } merger)
+            MergeShadow(merger, shadow.Sheet);
         EndAs(BattleOutcome.Merged, CombatState.Leave);
     }
 
     /// <summary>
-    /// The merge's boost (<c>Combat.MergeShadow</c>, <c>0x800675C0</c>), to the party's first member from the Shadow's sheet as it stands:
+    /// The merge's boost (<c>Combat.MergeShadow</c>, <c>0x800675C0</c>), to whom it merges with (1.0's party's first member, the same) from the Shadow's sheet as it stands:
     /// each stat raised as training does (<see cref="CharacterStats.Train"/>: trained, base, current and modified, up to the base cap),
     /// protection raised; each skill and weapon skill the Shadow has (its modified level not 0) raised by the difference of their base
     /// levels (each read to 10 at most), or by the least if that isn't positive, as training does, the shield skill too, where the

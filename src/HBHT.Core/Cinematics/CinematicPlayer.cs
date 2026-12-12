@@ -1,3 +1,4 @@
+using HBHT.Core.Scripts;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Cinematics;
@@ -183,7 +184,7 @@ public sealed class CinematicPlayer
             var caption = _captions[_nextCaption++];
             if (caption.End - caption.Start is > 0 and var length)
             {
-                _caption = Named(caption.Text);
+                _caption = ScriptRunner.Named(caption.Text, _leader);
                 _captionLeft = length;
             }
             ReadCaption();
@@ -192,10 +193,6 @@ public sealed class CinematicPlayer
         Caption = _captionLeft >= 1 ? _caption : null;
         _captionLeft = Math.Max(0, _captionLeft - 1);
     }
-
-    /// <summary>The leader's name for Alaron's, and in capitals for his in capitals (<c>Text.ReplaceAll</c>, <c>0x800548f0</c>).</summary>
-    private string Named(string text) =>
-        text.Replace("Alaron", _leader, StringComparison.Ordinal).Replace("ALARON", _leader.ToUpperInvariant(), StringComparison.Ordinal);
 
     // ---- Fades (Cinematic.StepFades, 0x800541f0) ---------------------------------------------------------------------
 

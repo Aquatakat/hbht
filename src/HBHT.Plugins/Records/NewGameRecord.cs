@@ -15,9 +15,10 @@ namespace HBHT.Plugins.Records;
 /// <c>AllocPlayer</c>, the literal at <c>0x80021018</c>).
 /// </param>
 /// <param name="Leader">
-/// Who the party starts with and is led by (<c>init_DBs</c>): Alaron. The player's body is the leader's actor
-/// (<see cref="EntityBody.Actor"/>), which for Alaron is the literal the title screen gives it (<c>0x25F9</c> at
-/// <c>0x800557c0</c>).
+/// Who the party starts with and is led by (<c>init_DBs</c>): Alaron. The party's leader is who the player is (ADR 0049), so
+/// this says who a new game is about: whom the name entry names, by their own name until then, and whose body, sounds and
+/// portrait are the player's. The player's body is the leader's actor (<see cref="EntityBody.Actor"/>), which for Alaron is the
+/// literal the title screen gives it (<c>0x25F9</c> at <c>0x800557c0</c>). It needs a sheet and a body.
 /// </param>
 /// <param name="Gold">The party's gold (<c>init_DBs</c>).</param>
 public sealed record NewGameRecord(RecordId Id, RecordId Chunk, Vector2 Position, float Height, RecordId Leader, uint Gold);

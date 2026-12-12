@@ -4,7 +4,7 @@ using Godot;
 namespace HBHT.Game;
 
 /// <summary>
-/// The player in trek mode: draws Alaron where <see cref="PlayerMotion"/> puts him, facing his
+/// The player in trek mode: draws the party's leader where <see cref="PlayerMotion"/> puts him, facing his
 /// heading. The movement, collision and speeds are the core's port of the original.
 /// </summary>
 public partial class Player : Node3D
@@ -31,6 +31,7 @@ public partial class Player : Node3D
     {
         _model?.QueueFree();
         _model = model;
+        model.Scale = Vector3.One * Motion.Body.Scale;
         Meshes = [.. Nodes.FindAll<GeometryInstance3D>(model)];
         AddChild(model);
         Sync();

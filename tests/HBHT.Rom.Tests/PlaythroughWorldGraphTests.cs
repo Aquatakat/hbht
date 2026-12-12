@@ -413,7 +413,7 @@ public sealed class PlaythroughWorldGraphTests(Na10Import fixture)
     /// </remarks>
     private (bool Reached, string Why) Follow(GameState state, RecordId target, int maxReplans = 8, Place? from = null)
     {
-        var actor = Plugins.Get<ActorRecord>(Reach.Alaron);
+        var actor = Plugins.Get<ActorRecord>(Plugins.Get<EntityRecord>(Ids.Alaron).Body!.Actor);
         var clips = ActorClips.For(Plugins, actor.Scene, actor.RootTransform)!;
         var place = from ?? Graph.PlaceOf(state);
         var avoid = new List<Place>();

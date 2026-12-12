@@ -49,15 +49,15 @@ public static class EditorCharacters
 
     /// <summary>
     /// A copy of the editor's game's party to try things on, with its gold and inventory, or for plugins
-    /// too old for a game, a new game's Alaron alone.
+    /// too old for a game, a new game's leader alone.
     /// </summary>
     public static Party CopyParty(PluginSet plugins, CharacterRules rules, EditorGame? game, ItemCatalog items)
     {
         if (game is not null)
             return game.CopyParty();
         var party = new Party(items);
-        if (Create(plugins, rules, GameState.Alaron, null, items) is { } alaron)
-            party.Add(alaron);
+        if (plugins.TrySingleton<NewGameRecord>()?.Leader is { } id && Create(plugins, rules, id, null, items) is { } leader)
+            party.Add(leader);
         return party;
     }
 

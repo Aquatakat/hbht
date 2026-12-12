@@ -451,9 +451,10 @@ public sealed class CharacterImportTests(Na10Import fixture)
         Assert.All(entities, e =>
         {
             var model = models[e.Id];
-            // The body also says whether its weapons are in its model and which hand it holds a bow in, which come from the code, not the model table.
+            // The body also says whether its weapons are in its model, which hand it holds a bow in and whether it falls straight, which come from
+            // the code, not the model table.
             Assert.Equal(new EntityBody(RecordId.Hex(RecordTypes.Actor, model.Actor), model.Radius, model.Scale, model.Height, model.Strike, Alpha: model.Alpha),
-                e.Body! with { WeaponsInModel = false, BowHand = BowHand.Usual });
+                e.Body! with { WeaponsInModel = false, BowHand = BowHand.Usual, FallsStraight = false });
             Assert.NotNull(Set.TryGet<ActorRecord>(e.Body!.Actor));
             Assert.Equal(e.Body, Set.Get<DbRecord>(e.Id).Body);
         });

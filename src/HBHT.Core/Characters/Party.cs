@@ -6,7 +6,7 @@ using HBHT.Plugins.Saves;
 namespace HBHT.Core.Characters;
 
 /// <summary>
-/// The party (<c>Party</c>): up to four characters in slots, Alaron first, and its gold. It answers
+/// The party (<c>Party</c>): up to four characters in slots, its leader first, and its gold. It answers
 /// the questions scripts ask of it: skill checks, the best and worst of a stat, a member's stat.
 /// </summary>
 /// <remarks>
@@ -24,6 +24,12 @@ public sealed partial class Party
     public IReadOnlyList<Character?> Slots => _slots;
 
     public IEnumerable<Character> Members => _slots.OfType<Character>();
+
+    /// <summary>
+    /// Who leads the party, and so who the player is (ADR 0049): whoever is in its first slot, which is whom a new game starts with
+    /// (<see cref="NewGameRecord.Leader"/>, Alaron) unless a script has them leave. Null for an empty party.
+    /// </summary>
+    public Character? Leader => _slots[0];
 
     public int Count => _slots.Count(m => m is not null);
 

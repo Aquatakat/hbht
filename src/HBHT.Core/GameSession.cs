@@ -199,6 +199,7 @@ public sealed class GameSession
         var camera = new FollowCamera(spawn, look);
         var session = new GameSession(game, host, zone, player, camera, settings, menuHost, savesFolder, playing, combatHost);
         var trek = session.Trek;
+        session.KeepPlayerBody();
         trek.Enter(chunk);
         chunks.Update(spawn);
         if (start.SetDown)
@@ -741,7 +742,7 @@ public sealed class GameSession
     }
 
     /// <summary>
-    /// The title has faded out (<c>Title.Leave</c>): its scenery and music go. New Game names Alaron and begins this game, trek built where
+    /// The title has faded out (<c>Title.Leave</c>): its scenery and music go. New Game names the leader and begins this game, trek built where
     /// it arrives and the opening playing over it (<see cref="StartNewGame"/>); a save chosen goes to the host to load, the title standing
     /// as it was until it does.
     /// </summary>
@@ -762,8 +763,8 @@ public sealed class GameSession
             Send(new Transition.Restart(renderer, FromTitle: true));
             return;
         }
-        if (Game.Party.Slots.FirstOrDefault(m => m?.Entity == GameState.Alaron) is { } alaron && exit.Name is { } name)
-            alaron.Name = name;
+        if (Game.Party.Leader is { } leader && exit.Name is { } name)
+            leader.Name = name;
         EndScenery();
         Title = null;
         Zone.Audio.StopMusic();
@@ -1268,15 +1269,15 @@ public sealed class GameSession
     }
 
     /// <summary>
-    /// Plays a cinematic (<c>Cinematic.Load</c>), unless one is playing, the party leader's name in its captions in place
-    /// of Alaron's: from the Theatre, the menu reopens on its page after it. Trek's world may have gone for it, under a
+    /// Plays a cinematic (<c>Cinematic.Load</c>), unless one is playing, the party leader's name in its captions where
+    /// they say so: from the Theatre, the menu reopens on its page after it. Trek's world may have gone for it, under a
     /// battle (the Shadow's merge) or a cut-scene; it's built again after.
     /// </summary>
     public void PlayCinematic(CinematicRecord cinematic, bool fromTheatre)
     {
         if (Cinematic is not null)
             return;
-        Cinematic = new CinematicShowing(new CinematicPlayer(cinematic, Game.Party.Members.FirstOrDefault()?.Name ?? "Alaron"), fromTheatre);
+        Cinematic = new CinematicShowing(new CinematicPlayer(cinematic, Game.PlayerName ?? ""), fromTheatre);
         Send(new Transition.PlayCinematic(cinematic));
     }
 
@@ -1456,26 +1457,28 @@ public sealed class GameSession
     /// <summary>
     /// Gives the player the party leader's body's steps under Modern movement (<see cref="ModernRules.For"/>): how far the rest of a
     /// step carries him once the stick is let go, and how he sets off; and its timing of his uses of containers and teleporters
-    /// (<see cref="TrekLoop.PlayerLook"/>). They're Alaron's in the base game, and change with the leader.
+    /// (<see cref="TrekLoop.PlayerLook"/>). With them come its scale, whether it falls straight, and the leader's sounds
+    /// (<see cref="TrekLoop.PlayerSounds"/>); his sphere stays the same whoever leads (<see cref="PlayerMotion.Radius"/>). They're Alaron's
+    /// in the base game, and change with the leader.
     /// </summary>
     private void KeepPlayerBody()
     {
-        var leader = Game.Party.Members.FirstOrDefault()?.Entity;
+        var leader = Game.Leader;
         if (leader == _playerBodyOf)
             return;
         _playerBodyOf = leader;
-        var body = leader is { } id ? Game.Plugins.TryGet<EntityRecord>(id)?.Body : null;
+        var record = Game.LeaderRecord;
+        var body = record?.Body;
+        Trek.PlayerSounds = record?.Sounds;
         Trek.Player.Rules = ModernRules.Default.For(body);
         Trek.PlayerLook = body;
-        // His body takes the leader's actor, which decides whether it falls straight (Body.FallsStraight); a leader without a body
-        // record leaves it as it was, Alaron's.
+        // A leader without a body leaves it as it was.
         if (body is not null)
-            Trek.Player.Body.Actor = body.Actor;
+            (Trek.Player.Body.FallsStraight, Trek.Player.Body.Scale) = (body.FallsStraight, body.Scale);
     }
 
     /// <summary>The player's body's actor: the party leader's (<see cref="EntityBody.Actor"/>), Alaron's in the base game.</summary>
-    public RecordId? PlayerActor =>
-        Game.Party.Members.FirstOrDefault() is { } leader ? Game.Plugins.TryGet<EntityRecord>(leader.Entity)?.Body?.Actor : null;
+    public RecordId? PlayerActor => Game.LeaderRecord?.Body?.Actor;
 
     /// <summary>The chunk the player is in, and whether its terrain has the outdoor sky, for the World tab's map and Camp.</summary>
     public (RecordId? Place, bool Outdoors) Where()

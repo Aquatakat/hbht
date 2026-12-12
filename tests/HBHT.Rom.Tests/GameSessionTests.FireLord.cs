@@ -44,7 +44,7 @@ public sealed partial class GameSessionTests
                 motions[actor] = motion = ActorMotion.For(Data.Set, Data.Set.Get<ActorRecord>(actor.Look.Actor), new Lcg(0));
             return motion;
         }
-        var profile = Data.Set.Get<EntityRecord>(GameState.Alaron).Sounds!;
+        var profile = Data.Set.Get<EntityRecord>(Ids.Alaron).Sounds!;
         var cries = new List<RecordId>();
         var shown = 0;
         for (var i = 0; i < 100_000 && !scene.Over; i++)

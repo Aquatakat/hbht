@@ -515,7 +515,8 @@ public sealed class ScriptWays
                         members.Remove(atom.A!.Value);
                 }
             }
-            members.Add(GameState.Alaron);
+            if (owner._plugins.TrySingleton<NewGameRecord>()?.Leader is { } leader)
+                members.Add(leader);
             return members.Count;
         }
 
@@ -572,7 +573,7 @@ public sealed class ScriptWays
                 start = b;
             }
             classes.Add((start, hi));
-            // No more than a full party can be in it, Alaron always among them. What that rules out goes without saying, so ways
+            // No more than a full party can be in it, the leader always among them. What that rules out goes without saying, so ways
             // that differ in it still merge.
             if (atom.Type == AtomType.Member && classes.Count == 2 && MembersIn() >= Characters.Party.MaxSize)
             {

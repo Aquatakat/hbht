@@ -74,7 +74,7 @@ public sealed class CutSceneTests(Na10Import fixture)
         var (scene, _) = Play(ConversationPlugins.CutSpawns);
 
         Assert.Equal(2, scene.Actors.Count);
-        var alaron = scene.Actor(GameState.Alaron)!;
+        var alaron = scene.Actor(Ids.Alaron)!;
         // Set down on the ground, 0.01 above it, whatever the reference point's height; facing the original's default.
         Assert.Equal(alaron.Body.Sphere.Radius + 0.01f, alaron.Body.Sphere.Position.Y, 3);
         Assert.Equal(At(1).X, alaron.Body.Sphere.Position.X, 3);
@@ -98,7 +98,7 @@ public sealed class CutSceneTests(Na10Import fixture)
     {
         var (scene, _) = Play(ConversationPlugins.CutSpawns);
         UntilAccepts(scene);
-        var alaron = scene.Actor(GameState.Alaron)!.Body;
+        var alaron = scene.Actor(Ids.Alaron)!.Body;
 
         Assert.True(alaron.SnapNextFace);
         // Moving on reaches node 3, whose turn to point 2 snaps him to face along +X, and node 4, whose turn to
@@ -120,7 +120,7 @@ public sealed class CutSceneTests(Na10Import fixture)
         scene.Press(scene.Runner.Continue);
         Assert.Equal(ScriptWait.Move, scene.Runner.Wait);
         Assert.Null(scene.Page);
-        var alaron = scene.Actor(GameState.Alaron)!.Body;
+        var alaron = scene.Actor(Ids.Alaron)!.Body;
 
         var ticks = 0;
         var stopped = -1;
@@ -144,7 +144,7 @@ public sealed class CutSceneTests(Na10Import fixture)
         UntilAccepts(scene);
         scene.Press(scene.Runner.Continue);
         scene.Press(scene.Runner.Continue);
-        var alaron = scene.Actor(GameState.Alaron)!.Body;
+        var alaron = scene.Actor(Ids.Alaron)!.Body;
         // Animations that never move him.
         var still = new StillMotion();
         for (var i = 0; i < CutScene.GiveUpTicks + 5; i++)
@@ -207,7 +207,7 @@ public sealed class CutSceneTests(Na10Import fixture)
     {
         var (scene, _) = Play(ConversationPlugins.CutItems);
         UntilAccepts(scene);
-        var alaron = scene.Actor(GameState.Alaron)!;
+        var alaron = scene.Actor(Ids.Alaron)!;
         scene.Press(scene.Runner.Continue);
         Assert.Equal(RecordId.Hex(RecordTypes.Scene, 0x34E5), alaron.Held);
         scene.Press(scene.Runner.Continue);
@@ -221,7 +221,7 @@ public sealed class CutSceneTests(Na10Import fixture)
     {
         var (scene, _) = Play(ConversationPlugins.CutAnimates);
         Assert.Equal(ScriptWait.Animation, scene.Runner.Wait);
-        var alaron = scene.Actor(GameState.Alaron)!.Body;
+        var alaron = scene.Actor(Ids.Alaron)!.Body;
         Assert.Equal(7, alaron.Request);
 
         // The state's 20 ticks, counted from the tick after the request is seen.

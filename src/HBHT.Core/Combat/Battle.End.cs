@@ -108,7 +108,7 @@ public sealed partial class Battle
     {
         if (!NonLethal)
         {
-            if (Game.Party.Slots[0] is { } leader)
+            if (Game.Party.Leader is { } leader)
                 leader.Heal(leader.MaxHp - leader.Hp);
             EndAs(BattleOutcome.Lost, CombatState.LeaveToScript);
             return;

@@ -74,7 +74,7 @@ public sealed class FullPartyScriptTests(Na10Import fixture)
     {
         var game = Game('C');
         var party = game.Party.Members.Select(m => m.Entity).ToList();
-        Assert.Equal([GameState.Alaron, Entity(0x024C), Entity(0x0243), Entity(0x024D)], party);
+        Assert.Equal([Ids.Alaron, Entity(0x024C), Entity(0x0243), Entity(0x024D)], party);
         Assert.True(IsSet(game, 523));
         Assert.False(IsSet(game, 694));
         Assert.True(IsSet(game, 458));
@@ -98,7 +98,7 @@ public sealed class FullPartyScriptTests(Na10Import fixture)
         Assert.True(IsSet(game, 694));
         Assert.True(IsSet(game, 265));
         Assert.False(IsSet(game, 688));
-        Assert.Equal([GameState.Alaron, Entity(0x024C), Entity(0x0243), Entity(0x0249)], game.Party.Members.Select(m => m.Entity));
+        Assert.Equal([Ids.Alaron, Entity(0x024C), Entity(0x0243), Entity(0x0249)], game.Party.Members.Select(m => m.Entity));
         Assert.True(IsSet(game, 92));
         // Sholeh isn't kept; the three the console kept are.
         Assert.Equal(3, game.Party.Kept.Count);
@@ -120,7 +120,7 @@ public sealed class FullPartyScriptTests(Na10Import fixture)
         Assert.True(IsSet(game, 687));
         Assert.False(IsSet(game, 91));
         Assert.True(IsSet(game, 265));
-        Assert.Equal([GameState.Alaron, Entity(0x0243), Entity(0x024D), Entity(0x0249)], game.Party.Members.Select(m => m.Entity));
+        Assert.Equal([Ids.Alaron, Entity(0x0243), Entity(0x024D), Entity(0x0249)], game.Party.Members.Select(m => m.Entity));
     }
 
     [Fact]
@@ -146,7 +146,7 @@ public sealed class FullPartyScriptTests(Na10Import fixture)
     public void RhedaWontLeaveBeforeShamsukIsBeatenAndNiesenNeverDoesSoNoRoomIsMadeForKeelin()
     {
         var game = Game('B');
-        Assert.Equal([GameState.Alaron, Entity(0x024C), Entity(0x0243), Entity(0x024A)], game.Party.Members.Select(m => m.Entity));
+        Assert.Equal([Ids.Alaron, Entity(0x024C), Entity(0x0243), Entity(0x024A)], game.Party.Members.Select(m => m.Entity));
         Assert.False(IsSet(game, 458));
 
         var runner = Play(game, _ => null, out var menus);
@@ -158,7 +158,7 @@ public sealed class FullPartyScriptTests(Na10Import fixture)
         Assert.True(runner.Visited(56));
         Assert.True(runner.Visited(KeelinWalksOff));
         Assert.False(runner.Visited(KeelinJoins));
-        Assert.Equal([GameState.Alaron, Entity(0x024C), Entity(0x0243), Entity(0x024A)], game.Party.Members.Select(m => m.Entity));
+        Assert.Equal([Ids.Alaron, Entity(0x024C), Entity(0x0243), Entity(0x024A)], game.Party.Members.Select(m => m.Entity));
         Assert.True(IsSet(game, 91));
         Assert.True(IsSet(game, 412));
         Assert.False(IsSet(game, 265));

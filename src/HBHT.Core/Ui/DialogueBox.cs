@@ -61,15 +61,15 @@ public enum DialogueAccept
 /// <para>
 /// The box grows upward to fit, and a line sits just above its choices. When a page's first choice
 /// has the line's speaker, the line shows alone first, and A brings up the choices alone under
-/// Alaron's portrait. Then the portrait and its border stay where the line put them, since the
+/// the player's portrait. Then the portrait and its border stay where the line put them, since the
 /// original doesn't move them, but the box shrinks to the choices, never below its base. The cursor's choice pulses from
 /// tan to a dim brown and back, a step a frame (<c>WidgetScrollMenu::Tick</c>).
 /// </para>
 /// </remarks>
 /// <param name="font">The font the box's text is in: the main font.</param>
 /// <param name="borderWidth">The portrait border image's size, which the layout is built around.</param>
-/// <param name="player">Alaron's entity, whose portrait shows over choices alone (<c>IDEntInd(Alaron)</c>).</param>
-public sealed class DialogueBox(TextLayout font, int borderWidth, int borderHeight, RecordId player)
+/// <param name="player">The player's entity as a page is laid out, whose portrait shows over choices alone: the party's leader (1.0's <c>IDEntInd(Alaron)</c>).</param>
+public sealed class DialogueBox(TextLayout font, int borderWidth, int borderHeight, Func<RecordId?> player)
 {
     /// <summary>Where the box's bottom part starts, before it grows to fit.</summary>
     public const int BaseTop = 180;
@@ -110,8 +110,8 @@ public sealed class DialogueBox(TextLayout font, int borderWidth, int borderHeig
     public const int BorderSize = 52;
 
     /// <summary>The box the game's conversations and cut-scenes show their pages in: in the main font, laid out around the portrait border.</summary>
-    public static DialogueBox For(PluginSet plugins) =>
-        new(new TextLayout(plugins.Get<FontRecord>(RecordId.Decimal(RecordTypes.Font, 0))), BorderSize, BorderSize, GameState.Alaron);
+    public static DialogueBox For(GameState game) =>
+        new(new TextLayout(game.Plugins.Get<FontRecord>(RecordId.Decimal(RecordTypes.Font, 0))), BorderSize, BorderSize, () => game.Leader);
 
     /// <summary>What the box shows now, or none before the first page. A hidden box keeps its last, to fade out on.</summary>
     public DialogueBoxLayout? Layout { get; private set; }
@@ -280,7 +280,7 @@ public sealed class DialogueBox(TextLayout font, int borderWidth, int borderHeig
         var panel = new FeatheredPanel(new ScreenRect(OverscanSide, top, FrameWidth - OverscanSide, Math.Min(bottom, FrameHeight - OverscanBottom)),
             GradientHeight, OverscanBottom, OverscanSide, OverscanSide);
         var (frameX, frameY) = Frame;
-        return Layout = new DialogueBoxLayout(panel.Offset(frameX, frameY), _choicesAlone ? player : page.Line.Speaker,
+        return Layout = new DialogueBoxLayout(panel.Offset(frameX, frameY), _choicesAlone ? player() : page.Line.Speaker,
             BorderX + frameX, _borderY + frameY, BorderX + PortraitInset + frameX, _borderY + PortraitInset + frameY,
             line is null ? null : Shift(line, frameX, frameY), [.. choices.Select(c => Shift(c, frameX, frameY))], Highlight);
     }

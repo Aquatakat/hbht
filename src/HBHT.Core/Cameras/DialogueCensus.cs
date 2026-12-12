@@ -46,7 +46,7 @@ public static class DialogueCensus
         public int Fitting => new[] { ShoulderAtNpc, ShoulderAtPlayer, SingleOfNpc, SingleOfPlayer, TwoShot, Wide }.Count(f => f);
     }
 
-    /// <summary>Alaron's sphere.</summary>
+    /// <summary>The player's sphere.</summary>
     private const float PlayerRadius = PlayerMotion.Radius;
 
     /// <summary>The gaps between the spheres the census stands them at: touching, as a player runs up and presses A, and the furthest A reaches (<c>Wanderers.Reaches</c>, 0.5).</summary>
@@ -55,7 +55,8 @@ public static class DialogueCensus
     /// <param name="gap">How far apart their spheres are: <see cref="Touching"/> or <see cref="Furthest"/>.</param>
     public static List<Placing> Run(PluginSet plugins, DialogueTuning tuning, float gap = Furthest)
     {
-        var alaron = plugins.TryGet<EntityRecord>(GameState.Alaron)?.Body;
+        var leader = plugins.TrySingleton<NewGameRecord>()?.Leader;
+        var player = leader is { } id ? plugins.TryGet<EntityRecord>(id)?.Body : null;
         var placings = new List<Placing>();
         foreach (var set in plugins.All<MapSetRecord>(RecordTypes.MapSet))
         {
@@ -74,7 +75,7 @@ public static class DialogueCensus
                 var world = streamer.World;
                 var interior = plugins.TryGet<TerrainRecord>(chunk.Terrain) is { SkyDrawn: false };
                 var look = plugins.TryGet<EntityRecord>(npc.Entity)?.Body;
-                var wants = DialoguePlanner.WantsOf(plugins.Get<ScriptRecord>(npc.Script), tuning);
+                var wants = DialoguePlanner.WantsOf(plugins.Get<ScriptRecord>(npc.Script), leader, tuning);
                 var npcRadius = 0.5f * (look?.Scale ?? 1);
                 if (Ground(world, at) is not { } npcGround)
                     continue;
@@ -93,7 +94,7 @@ public static class DialogueCensus
                         || streamer.Visible!.Raycast(npcCentre, playerCentre, out _, out _, out _))
                         continue;
                     var scene = new DialogueScene(world, streamer.Visible,
-                        TalkingBody.At(playerCentre, PlayerRadius, -dir, alaron), TalkingBody.At(npcCentre, npcRadius, dir, look), []);
+                        TalkingBody.At(playerCentre, PlayerRadius, -dir, player), TalkingBody.At(npcCentre, npcRadius, dir, look), []);
                     // The follow camera behind Alaron, a little round: the side is chosen mostly by the room.
                     var (bs, bc) = MathF.SinCos(MathF.PI / 9);
                     var back = new Vector2(dir.X * bc - dir.Y * bs, dir.X * bs + dir.Y * bc);

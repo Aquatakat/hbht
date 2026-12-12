@@ -41,6 +41,10 @@ public sealed record CinematicShot(
     IReadOnlyList<CinematicFade> Fades);
 
 /// <summary>A caption: a line shown from <paramref name="Start"/> until <paramref name="End"/>.</summary>
+/// <param name="Text">
+/// What it says. <c>{player}</c> stands for the party leader's name, as in a script's text, and <c>{PLAYER}</c> for it in capitals.
+/// The original's captions say "Alaron" and "ALARON" there, which it replaces as it plays them (<c>Text.ReplaceAll</c>, <c>0x800548f0</c>).
+/// </param>
 public sealed record CinematicCaption(int Start, int End, string Text);
 
 /// <summary>The colour a cinematic's fade goes to. <see cref="Clear"/> fades from the colour on screen back to the picture.</summary>

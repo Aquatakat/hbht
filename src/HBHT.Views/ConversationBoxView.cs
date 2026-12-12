@@ -23,7 +23,8 @@ public partial class ConversationBoxView : Control
     private readonly TextLayout _text;
     private readonly Texture2D? _sheet, _border;
 
-    public ConversationBoxView(PluginSet plugins)
+    /// <param name="player">The player's entity, whose portrait its own box shows over choices alone: a new game's leader by default.</param>
+    public ConversationBoxView(PluginSet plugins, Func<RecordId?>? player = null)
     {
         _plugins = plugins;
         _images = new UiImages(plugins);
@@ -35,7 +36,7 @@ public partial class ConversationBoxView : Control
         _sheet = _images.Get(font.Image);
         _border = _images.Get(BorderImage);
         var border = _border?.GetSize() ?? new Vector2(52, 52);
-        Box = new DialogueBox(_text, (int)border.X, (int)border.Y, GameState.Alaron);
+        Box = new DialogueBox(_text, (int)border.X, (int)border.Y, player ?? (() => plugins.TrySingleton<NewGameRecord>()?.Leader));
     }
 
     /// <summary>

@@ -245,7 +245,7 @@ public sealed class Triggers
             case ScriptOp.PartyRestoreStat restore:
                 if (StatId.TryFromRecord(restore.Stat) is not { } stat)
                     warn($"{trigger.Id}: party.restoreStat names {restore.Stat}, which isn't a stat the core plays.");
-                else if ((restore.Member is { } member ? game.Party.Get(member) : game.Party.Slots[0]) is { } restored)
+                else if ((restore.Member is { } member ? game.Party.Get(member) : game.Party.Leader) is { } restored)
                     restored.Stats.ChangeCurrent(stat, restored.Stats.RawBase(stat) - restored.Stats.Current(stat));
                 break;
             case ScriptOp.TrekReturnTo place:

@@ -128,6 +128,14 @@ public sealed class ScriptRunner
 {
     /// <summary>What a script's text says where the first party member's name goes (<c>HBHT.Rom</c>'s <c>DialogueText.Player</c>).</summary>
     public const string PlayerToken = "{player}";
+
+    /// <summary>What a cinematic's caption says where that name goes in capitals.</summary>
+    public const string PlayerCapitalsToken = "{PLAYER}";
+
+    /// <summary>A text with the player's name where it says so (<see cref="PlayerToken"/>), and in capitals where it says that (<see cref="PlayerCapitalsToken"/>).</summary>
+    public static string Named(string text, string name) =>
+        text.Replace(PlayerToken, name, StringComparison.Ordinal).Replace(PlayerCapitalsToken, name.ToUpperInvariant(), StringComparison.Ordinal);
+
     private const int MaxLines = 9;
 
     /// <summary>Steps through nodes without the player before the runner gives up on a loop.</summary>
@@ -328,7 +336,7 @@ public sealed class ScriptRunner
         if (_lines.Count < MaxLines)
         {
             if (_world.PlayerName is { } name)
-                text = text.Replace(PlayerToken, name, StringComparison.Ordinal);
+                text = Named(text, name);
             _speaker = Node(node).Speaker;
             _lines.Add(new ScriptLine(node, _speaker, text));
         }

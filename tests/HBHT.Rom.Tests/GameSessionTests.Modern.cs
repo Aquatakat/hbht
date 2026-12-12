@@ -374,7 +374,7 @@ public sealed partial class GameSessionTests
     public void AlaronLeadsByHisEntitysStepsUnderModernMovement()
     {
         // The importer gives every entity the user's tuning, and the session hands the leader's to the player.
-        var body = Data.Set.Get<EntityRecord>(GameState.Alaron).Body!;
+        var body = Data.Set.Get<EntityRecord>(Ids.Alaron).Body!;
         Assert.Equal((0.3f, 3f, 10, 20f), (body.StopReach, body.StopPace, body.Stride, body.SetOffTurn));
         Assert.All(Data.Set.All<EntityRecord>(RecordTypes.Entity).Select(e => e.Body).OfType<EntityBody>(),
             b => Assert.Equal((0.3f, 3f, 10, 20f), (b.StopReach, b.StopPace, b.Stride, b.SetOffTurn)));

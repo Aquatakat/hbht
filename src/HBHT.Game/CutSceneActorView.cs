@@ -44,16 +44,17 @@ public partial class CutSceneActorView : BodyView
 
     /// <summary>
     /// Fades it by its distance from the camera's aim (<c>PlayerShadowAlpha</c>), hides it while the camera
-    /// looks out of its eyes, and places its shadow: Alaron's as the player's, others' within
+    /// looks out of its eyes, and places its shadow: the party leader's as the player's, others' within
     /// <see cref="BodyShadow.OthersDistance"/> of the aim.
     /// </summary>
     /// <param name="distance">How far from the aim it's drawn (<see cref="Core.Scenes.ObjectDistance.Actors"/>).</param>
+    /// <param name="leader">Whether it's the party's leader (<see cref="Core.Scripts.CutScene.IsLeader"/>).</param>
     /// <param name="eye">The camera's place, which what it holds turns its billboards to.</param>
     /// <param name="scenery">The stage's scenery tint, in on-screen values, which what it holds is tinted by (<see cref="BodyView.TintHeld"/>).</param>
-    public void Draw(Core.Physics.CollisionWorld world, System.Numerics.Vector3 aim, float distance, System.Numerics.Vector3 eye, System.Numerics.Vector3 scenery)
+    public void Draw(Core.Physics.CollisionWorld world, System.Numerics.Vector3 aim, float distance, bool leader, System.Numerics.Vector3 eye, System.Numerics.Vector3 scenery)
     {
         var (_, fromAim) = Fade(aim, Actor.Hidden, distance);
-        PlaceShadow(world, BodyShadow.DrawAlpha(distance, fromAim, player: Actor.Entity == GameState.Alaron));
+        PlaceShadow(world, BodyShadow.DrawAlpha(distance, fromAim, player: leader));
         FaceHeld(eye.ToGodot());
         TintHeld(new Color(scenery.X, scenery.Y, scenery.Z));
     }

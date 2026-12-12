@@ -101,7 +101,8 @@ internal static class CharacterImporter
     public static List<EntityRecord> BuildEntities(GameDb db, EntityModels models, EntityFacts? facts = null)
     {
         var portraits = models.Entities.ToDictionary(m => m.Entity, m => RecordId.Hex(RecordTypes.Image, m.Portrait));
-        var bodies = models.Entities.ToDictionary(m => m.Entity, m => new EntityBody(RecordId.Hex(RecordTypes.Actor, m.Actor), m.Radius, m.Scale, m.Height, m.Strike, Alpha: m.Alpha));
+        var bodies = models.Entities.ToDictionary(m => m.Entity, m => new EntityBody(RecordId.Hex(RecordTypes.Actor, m.Actor), m.Radius, m.Scale, m.Height, m.Strike, Alpha: m.Alpha,
+            FallsStraight: m.Actor == GraphicsImporter.AlaronActor));
         var alaron = db.Entities[AlaronDbPosition].Id;
         var oriana = DbRecordIds.Required(db.Entities[OrianaDbPosition].Id);
         var entities = db.Entities.Where(e => DbRecordIds.For(e.Id) is not null)
@@ -140,7 +141,8 @@ internal static class CharacterImporter
     {
         var portraits = models.DialogEntities.ToDictionary(m => m.Entity, m => RecordId.Hex(RecordTypes.Image, m.Portrait));
         var bodies = models.DialogEntities.ToDictionary(m => m.Entity,
-            m => new EntityBody(RecordId.Hex(RecordTypes.Actor, m.Actor), DialogEntityRadius, m.Scale, m.Height));
+            m => new EntityBody(RecordId.Hex(RecordTypes.Actor, m.Actor), DialogEntityRadius, m.Scale, m.Height,
+                FallsStraight: m.Actor == GraphicsImporter.AlaronActor));
         var fallback = Fallback(DialogEntityRadius);
         return
         [

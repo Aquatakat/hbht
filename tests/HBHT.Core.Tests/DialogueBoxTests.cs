@@ -11,7 +11,7 @@ public class DialogueBoxTests
     private static readonly RecordId Trahern = RecordId.Hex(RecordTypes.Entity, 0x0239);
     private static readonly RecordId Brenna = RecordId.Hex(RecordTypes.Entity, 0x0240);
 
-    private static DialogueBox Box() => new(new TextLayout(TextLayoutTests.Font()), 52, 52, Player);
+    private static DialogueBox Box() => new(new TextLayout(TextLayoutTests.Font()), 52, 52, () => Player);
 
     private static ScriptLine Line(string text, RecordId? speaker) => new(0, speaker, text);
 

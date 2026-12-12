@@ -40,13 +40,21 @@ internal static class CinematicImporter
                     RecordId.Hex(RecordTypes.Sequence, s.Audio),
                     s.Near,
                     s.Far,
-                    s.Captions is { } list ? [.. db.Captions[list].Select(t => new CinematicCaption(t.Start * 2, t.End * 2, t.Text))] : [],
+                    s.Captions is { } list ? [.. db.Captions[list].Select(t => new CinematicCaption(t.Start * 2, t.End * 2, Caption(t.Text)))] : [],
                     [.. c.Fades.Where(f => f.Scene == shot).Select(f => new CinematicFade(
                         f.Color, f.Start * 2, f.Length * 2, f.Hold * 2))]);
             })],
             DbRecordIds.Flag(c.DoneFlag),
             CinematicRecord.ConsoleAspect))];
     }
+
+    /// <summary>
+    /// A caption with the tokens scripts' text has where the game puts the party leader's name as it plays it: for "Alaron", and
+    /// in capitals for "ALARON" (<c>Text.ReplaceAll</c>, <c>0x800548f0</c>).
+    /// </summary>
+    internal static string Caption(string text) => text
+        .Replace("Alaron", DialogueText.Player, StringComparison.Ordinal)
+        .Replace("ALARON", DialogueText.PlayerCapitals, StringComparison.Ordinal);
 
     /// <summary>
     /// The credits: the credits' string table cut into cards by the code's table, each its first line over the rest,

@@ -45,13 +45,13 @@ internal static class ConversationPlugins
 
     /// <summary>A cut-scene of Alaron and Trahern.</summary>
     private static ScriptRecord Cut(RecordId id, params ScriptNode[] nodes) =>
-        new(id, 9001, ScriptMode.Cutscene, nodes, Actors: [GameState.Alaron, Trahern]);
+        new(id, 9001, ScriptMode.Cutscene, nodes, Actors: [Ids.Alaron, Trahern]);
 
     private static ScriptOp Request(RecordId actor, int n) => new ScriptOp.ActorAnimate(actor, RecordIds.Request(n));
 
     private static IEnumerable<ScriptRecord> Scripts()
     {
-        var alaron = GameState.Alaron;
+        var alaron = Ids.Alaron;
         return
         [
         // Trahern, Alaron, a sign and Trahern again.
@@ -466,7 +466,7 @@ public sealed class ConversationTests(Na10Import fixture)
 
         // One press on: "Thank you.", and Alaron reaches out (his actor's 19).
         conversation.Press(runner.Continue);
-        Assert.Equal((14, GameState.Alaron, "Thank you."), (runner.Page!.Line.Node, runner.Page.Line.Speaker, runner.Page.Line.Text));
+        Assert.Equal((14, Ids.Alaron, "Thank you."), (runner.Page!.Line.Node, runner.Page.Line.Speaker, runner.Page.Line.Text));
         Assert.Equal((Body.Idle, 19), (s.Body.Request, s.Player.Asked));
 
         // One more: on through the key (node 15) to the keeper's secret, which he talks through.

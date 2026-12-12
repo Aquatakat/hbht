@@ -124,8 +124,8 @@ public sealed partial class TrekLoop : IMapObjectHost
         Wanderers = new Wanderers(game.Plugins);
         Use = new MapObjectUse(game, MenuText.From(game.Plugins), this) { World = zone.World, Camera = camera, PlayerRadius = player.Sphere.Radius };
         Hud = new TrekHud(game);
-        Box = DialogueBox.For(game.Plugins);
-        _playerSounds = game.Plugins.TryGet<EntityRecord>(GameState.Alaron)?.Sounds;
+        Box = DialogueBox.For(game);
+        PlayerSounds = game.LeaderRecord?.Sounds;
         // Each chunk's wanderers load before its sounds and lights.
         zone.Loaded += (_, map) => Wanderers.Load(map, Chunks.MapSet.CellSize, Chunks.World, Game.Memory, Game.Random.Wander);
         zone.Unloading += (_, map) => Wanderers.Unload(map);
@@ -140,8 +140,11 @@ public sealed partial class TrekLoop : IMapObjectHost
     /// </summary>
     public ZoneEngine Zone { get; }
 
-    /// <summary>The player's sounds: Alaron's, which every body has until it's given its own (<c>Player.Reset</c>).</summary>
-    private readonly BodySounds? _playerSounds;
+    /// <summary>
+    /// The player's sounds: the party leader's (<see cref="EntityRecord.Sounds"/>), which the session keeps as the leader changes. The
+    /// original's are what every body has until it's given its own, Alaron's (<c>Player.Reset</c>).
+    /// </summary>
+    public BodySounds? PlayerSounds { get; set; }
 
     private readonly BodyAudio _playerAudio = new();
 
@@ -392,7 +395,7 @@ public sealed partial class TrekLoop : IMapObjectHost
             Camera.Step(world, motion.Sphere.Position, motion.Heading);
         Zone.Listen();
         var keys = Zone.Keys;
-        StepPlayer(world, motion, input, Camera, keys.Sounding(PlayerAnimation, _playerAudio, _playerSounds, motion.Sphere), SteerBy);
+        StepPlayer(world, motion, input, Camera, keys.Sounding(PlayerAnimation, _playerAudio, PlayerSounds, motion.Sphere), SteerBy);
         if (motion.FellOut)
         {
             Rescue();

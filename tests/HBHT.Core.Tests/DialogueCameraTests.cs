@@ -15,7 +15,7 @@ namespace HBHT.Core.Tests;
 public class DialoguePlannerTests
 {
     private static readonly RecordId Npc = Entity(0x0123);
-    private static readonly RecordId Alaron = GameState.Alaron;
+    private static readonly RecordId Alaron = Ids.Alaron;
 
     private static ScriptRecord Make(params ScriptNode[] nodes) => new(Script(0x0F00), 1, ScriptMode.Conversation, nodes);
 
@@ -34,7 +34,7 @@ public class DialoguePlannerTests
     public void TheFirstPageIsTheTwoShotAndALineGoesOverTheListenersShoulderToItsSpeaker()
     {
         var script = Lines((Npc, "Hello."), (Alaron, "Hi."), (Npc, "Well met."));
-        Assert.Equal([DialogueShot.TwoShot, Ots(Talker.Player), Ots(Talker.Npc)], DialoguePlanner.Plan(script, Pages(script)));
+        Assert.Equal([DialogueShot.TwoShot, Ots(Talker.Player), Ots(Talker.Npc)], DialoguePlanner.Plan(script, Ids.Alaron, Pages(script)));
     }
 
     [Fact]
@@ -44,20 +44,20 @@ public class DialoguePlannerTests
         var pages = Pages(script).ToList();
         pages[2] = pages[2] with { Choices = 2 };
         pages[1] = pages[1];
-        Assert.Equal(Ots(Talker.Npc), DialoguePlanner.Plan(script, pages)[2]);
+        Assert.Equal(Ots(Talker.Npc), DialoguePlanner.Plan(script, Ids.Alaron, pages)[2]);
         // Shouted by the npc, it punches in on him.
         pages[2] = pages[2] with { Text = "Choose, FOOL!" };
-        Assert.Equal(new DialogueShot(DialogueShotKind.Punch, Talker.Npc), DialoguePlanner.Plan(script, pages)[2]);
+        Assert.Equal(new DialogueShot(DialogueShotKind.Punch, Talker.Npc), DialoguePlanner.Plan(script, Ids.Alaron, pages)[2]);
         // Even when Alaron's portrait is on the menu's line, and he shouts, it looks at the npc.
         pages[2] = pages[2] with { Speaker = Talker.Player };
-        Assert.Equal(Ots(Talker.Npc), DialoguePlanner.Plan(script, pages)[2]);
+        Assert.Equal(Ots(Talker.Npc), DialoguePlanner.Plan(script, Ids.Alaron, pages)[2]);
     }
 
     [Fact]
     public void AShoutedLinePunchesInOnItsSpeaker()
     {
         var script = Lines((Npc, "Hello."), (Alaron, "Hi."), (Npc, "Get OUT of here!"), (Alaron, "Fine."), (Npc, "Go!!"));
-        var shots = DialoguePlanner.Plan(script, Pages(script));
+        var shots = DialoguePlanner.Plan(script, Ids.Alaron, Pages(script));
         Assert.Equal(new DialogueShot(DialogueShotKind.Punch, Talker.Npc), shots[2]);
         Assert.Equal(new DialogueShot(DialogueShotKind.Punch, Talker.Npc), shots[4]);
         Assert.False(DialoguePlanner.Shouted("I am Alaron, of Gwernia."));
@@ -69,7 +69,7 @@ public class DialoguePlannerTests
     {
         var lines = Enumerable.Range(0, 12).Select(i => ((RecordId?)Npc, $"Line {i}.")).Prepend((Alaron, "Tell me.")).ToArray();
         var script = Lines(lines);
-        var shots = DialoguePlanner.Plan(script, Pages(script));
+        var shots = DialoguePlanner.Plan(script, Ids.Alaron, Pages(script));
         // The npc's lines are pages 1 to 12: the run's 1st is page 1.
         Assert.Equal(Ots(Talker.Npc), shots[1]);
         Assert.Equal(Ots(Talker.Npc), shots[2]);
@@ -87,7 +87,7 @@ public class DialoguePlannerTests
     public void ALongRunsCycleBringsTheWideAndTheListenerBackButNeverOnItsLastLine()
     {
         var script = Lines(Enumerable.Range(0, 17).Select(i => ((RecordId?)Npc, $"Line {i}.")).Prepend((Alaron, "Tell me.")).ToArray());
-        var shots = DialoguePlanner.Plan(script, Pages(script));
+        var shots = DialoguePlanner.Plan(script, Ids.Alaron, Pages(script));
         // Run lines 1 to 17 are pages 1 to 17: wide at 3 and 13, Alaron at 5, and the cycle's listener at 17 is the last line.
         Assert.Equal([3, 13], shots.Select((s, i) => (s, i)).Where(x => x.s == DialogueShot.Wide).Select(x => x.i));
         Assert.Equal([5], shots.Select((s, i) => (s, i)).Where(x => x.s == new DialogueShot(DialogueShotKind.Single, Talker.Player)).Select(x => x.i));
@@ -98,47 +98,47 @@ public class DialoguePlannerTests
     public void WhatAScriptWillWantIsReadFromItAlone()
     {
         DialogueShotKind[] plain = [DialogueShotKind.TwoShot, DialogueShotKind.OverShoulder];
-        Assert.Equal(plain, DialoguePlanner.WantsOf(Lines((Npc, "Hello."), (Alaron, "Hi."))));
-        Assert.Equal([.. plain, DialogueShotKind.Single], DialoguePlanner.WantsOf(Lines((Npc, "Hello."), (Alaron, "GET OUT!"))));
-        Assert.Equal([.. plain, DialogueShotKind.Wide], DialoguePlanner.WantsOf(Make(Line(0, "Die.", 1, Npc), Line(1, "", null, null, new ScriptOp.BattleStart()))));
+        Assert.Equal(plain, DialoguePlanner.WantsOf(Lines((Npc, "Hello."), (Alaron, "Hi.")), Ids.Alaron));
+        Assert.Equal([.. plain, DialogueShotKind.Single], DialoguePlanner.WantsOf(Lines((Npc, "Hello."), (Alaron, "GET OUT!")), Ids.Alaron));
+        Assert.Equal([.. plain, DialogueShotKind.Wide], DialoguePlanner.WantsOf(Make(Line(0, "Die.", 1, Npc), Line(1, "", null, null, new ScriptOp.BattleStart())), Ids.Alaron));
         var tale = Lines(Enumerable.Range(0, 6).Select(i => ((RecordId?)Npc, $"Line {i}.")).ToArray());
-        Assert.Equal([.. plain, DialogueShotKind.Wide, DialogueShotKind.Single], DialoguePlanner.WantsOf(tale));
+        Assert.Equal([.. plain, DialogueShotKind.Wide, DialogueShotKind.Single], DialoguePlanner.WantsOf(tale, Ids.Alaron));
     }
 
     [Fact]
     public void AShortRunIsReadAheadAndDoesntGoWide()
     {
         var script = Lines((Alaron, "Tell me."), (Npc, "One."), (Npc, "Two."), (Npc, "Three."), (Alaron, "Thanks."));
-        Assert.DoesNotContain(DialogueShot.Wide, DialoguePlanner.Plan(script, Pages(script)));
+        Assert.DoesNotContain(DialogueShot.Wide, DialoguePlanner.Plan(script, Ids.Alaron, Pages(script)));
     }
 
     [Fact]
     public void OpsAreBeats()
     {
         var battle = Make(Line(0, "Hello.", 1, Npc), Line(1, "Hi.", 2, Alaron), Line(2, "Die!", 3, Npc), Line(3, "", null, null, new ScriptOp.BattleStart()));
-        Assert.Equal(DialogueShot.Wide, DialoguePlanner.Plan(battle, Pages(battle))[2]);
+        Assert.Equal(DialogueShot.Wide, DialoguePlanner.Plan(battle, Ids.Alaron, Pages(battle))[2]);
 
         var join = Make(Line(0, "Hello.", 1, Npc), Line(1, "Hi.", 2, Alaron), Line(2, "I'll come along.", 3, Npc),
             Line(3, "", null, null, new ScriptOp.PartyAddMember(Npc)));
-        Assert.Equal(DialogueShot.TwoShot, DialoguePlanner.Plan(join, Pages(join))[2]);
+        Assert.Equal(DialogueShot.TwoShot, DialoguePlanner.Plan(join, Ids.Alaron, Pages(join))[2]);
 
         var check = Make(Line(0, "Hello.", 1, Npc), Line(1, "A locked chest.", 2, Npc),
             Node(2, ScriptNodeKind.If, "", [3, 3], null, new ScriptOp.CheckSkill(RecordIds.Skill(3))), Line(3, "Done.", null, Npc));
-        Assert.Equal(new DialogueShot(DialogueShotKind.Single, Talker.Player), DialoguePlanner.Plan(check, Pages(check))[1]);
+        Assert.Equal(new DialogueShot(DialogueShotKind.Single, Talker.Player), DialoguePlanner.Plan(check, Ids.Alaron, Pages(check))[1]);
     }
 
     [Fact]
     public void ASpeakerWithNoBodyHoldsTheTwoShot()
     {
         var script = Lines((Npc, "Hello."), (Alaron, "Hi."), (null, "The wind howls."));
-        Assert.Equal(DialogueShot.TwoShot, DialoguePlanner.Plan(script, Pages(script))[2]);
+        Assert.Equal(DialogueShot.TwoShot, DialoguePlanner.Plan(script, Ids.Alaron, Pages(script))[2]);
     }
 
     [Fact]
     public void APageSoonerThanTheMinimumKeepsAShotShowingItsSpeakerElseTakesTheTwoShot()
     {
         var script = Lines((Npc, "Hello."), (Alaron, "Hi."), (Npc, "Well."), (Npc, "Well met."));
-        var planner = new DialoguePlanner(script);
+        var planner = new DialoguePlanner(script, Ids.Alaron);
         var pages = Pages(script).ToList();
         Assert.Equal(DialogueShot.TwoShot, planner.Next(pages[0], 0));
         Assert.Equal(Ots(Talker.Player), planner.Next(pages[1], 200));
@@ -319,9 +319,9 @@ public class DialogueFittingTests
     {
         var scene = Scene(Worlds.Flat());
         var script = new ScriptRecord(Script(0x0F00), 1, ScriptMode.Conversation,
-            [Line(0, "Hello.", 1, Entity(0x0123)), Line(1, "Hi.", null, GameState.Alaron)]);
+            [Line(0, "Hello.", 1, Entity(0x0123)), Line(1, "Hi.", null, Ids.Alaron)]);
         var camera = new FollowCamera(new Vector3(1, 0.5f, 5), new Vector2(0, -1));
-        var director = new DialogueCamera(new DialoguePlanner(script));
+        var director = new DialogueCamera(new DialoguePlanner(script, Ids.Alaron));
         var first = new DialoguePage(0, Talker.Npc, "Hello.");
         director.Step(camera, scene, first, "a");
         Assert.True(camera.TakeCut());
@@ -343,14 +343,14 @@ public class DialogueFittingTests
 public class DialogueVarietyTests
 {
     private static readonly RecordId Npc = Entity(0x0123);
-    private static readonly RecordId Alaron = GameState.Alaron;
+    private static readonly RecordId Alaron = Ids.Alaron;
     private static readonly RecordId Who = Ids.MapObject(8, "G01", 3);
     private static readonly ulong[] Seeds = Enumerable.Range(0, 300).Select(i => DialoguePlanner.SeedOf(Who, Script(0x0F00), i)).ToArray();
 
     private static ScriptRecord Make(params ScriptNode[] nodes) => new(Script(0x0F00), 1, ScriptMode.Conversation, nodes);
 
     private static List<DialoguePage> Pages(ScriptRecord script) =>
-        script.Nodes.Where(n => n.Text.Length > 0).Select(n => new DialoguePage(n.Index, DialoguePlanner.TalkerOf(n.Speaker), n.Text)).ToList();
+        script.Nodes.Where(n => n.Text.Length > 0).Select(n => new DialoguePage(n.Index, DialoguePlanner.TalkerOf(n.Speaker, Ids.Alaron), n.Text)).ToList();
 
     private static ScriptRecord Lines(params (RecordId? Speaker, string Text)[] lines) =>
         Make(lines.Select((l, i) => Line(i, l.Text, i + 1 < lines.Length ? i + 1 : null, l.Speaker)).ToArray());
@@ -364,13 +364,13 @@ public class DialogueVarietyTests
     public void TheSameSeedGivesTheSamePlanAndDifferentSeedsDiffer()
     {
         var script = Chatter();
-        string Of(ulong s) => string.Join(" ", DialoguePlanner.PlanStyled(script, Pages(script), seed: s));
+        string Of(ulong s) => string.Join(" ", DialoguePlanner.PlanStyled(script, Ids.Alaron, Pages(script), seed: s));
         var plans = Seeds.Select(Of).ToList();
         Assert.Equal(plans, Seeds.Select(Of));
         Assert.True(plans.Distinct().Count() > 100, $"{plans.Distinct().Count()}");
         // No seed, or variety off, is the unvaried plan.
-        var plain = DialoguePlanner.Plan(script, Pages(script));
-        Assert.All(Seeds.Take(20), s => Assert.Equal(plain, DialoguePlanner.Plan(script, Pages(script), DialogueTuning.Default.Plain, seed: s)));
+        var plain = DialoguePlanner.Plan(script, Ids.Alaron, Pages(script));
+        Assert.All(Seeds.Take(20), s => Assert.Equal(plain, DialoguePlanner.Plan(script, Ids.Alaron, Pages(script), DialogueTuning.Default.Plain, seed: s)));
         Assert.NotEqual(DialoguePlanner.SeedOf(Who, Script(0x0F00), 0), DialoguePlanner.SeedOf(Who, Script(0x0F00), 1));
     }
 
@@ -378,14 +378,14 @@ public class DialogueVarietyTests
     public void TheDefaultLookIsTheMostLikely()
     {
         var script = Chatter();
-        var plans = Seeds.Select(s => DialoguePlanner.Plan(script, Pages(script), seed: s)).ToList();
+        var plans = Seeds.Select(s => DialoguePlanner.Plan(script, Ids.Alaron, Pages(script), seed: s)).ToList();
         var openings = plans.GroupBy(p => p[0]).OrderByDescending(g => g.Count()).ToList();
         Assert.Equal(DialogueShot.TwoShot, openings[0].Key);
         Assert.Contains(openings, g => g.Key == new DialogueShot(DialogueShotKind.OverShoulder, Talker.Npc));
         Assert.Contains(openings, g => g.Key == DialogueShot.Wide);
         // The wide opens only a long script.
         var brief = Lines((Npc, "Hello."), (Alaron, "Hi."));
-        Assert.DoesNotContain(Seeds.Select(s => DialoguePlanner.Plan(brief, Pages(brief), seed: s)[0]), s => s == DialogueShot.Wide);
+        Assert.DoesNotContain(Seeds.Select(s => DialoguePlanner.Plan(brief, Ids.Alaron, Pages(brief), seed: s)[0]), s => s == DialogueShot.Wide);
         var later = plans.SelectMany(p => p.Skip(1)).ToList();
         Assert.True(later.Count(s => s.Kind == DialogueShotKind.OverShoulder) > later.Count / 2, "over the shoulder stays the usual line");
         Assert.Contains(later, s => s.Kind == DialogueShotKind.Single);
@@ -397,9 +397,9 @@ public class DialogueVarietyTests
         var script = Chatter();
         foreach (var s in Seeds)
         {
-            var planner = new DialoguePlanner(script, seed: s);
+            var planner = new DialoguePlanner(script, Ids.Alaron, seed: s);
             var opening = planner.Openings[0];
-            var next = new DialoguePlanner(script, seed: s, last: opening);
+            var next = new DialoguePlanner(script, Ids.Alaron, seed: s, last: opening);
             Assert.NotEqual(opening, next.Openings[0]);
             Assert.Equal(planner.Openings.ToHashSet(), next.Openings.ToHashSet());
         }
@@ -419,15 +419,15 @@ public class DialogueVarietyTests
         var listener = new DialogueShot(DialogueShotKind.Single, Talker.Player);
         foreach (var s in Seeds)
         {
-            Assert.Equal(DialogueShot.Wide, DialoguePlanner.Plan(battle, Pages(battle), seed: s)[2]);
-            Assert.Equal(DialogueShot.TwoShot, DialoguePlanner.Plan(join, Pages(join), seed: s)[2]);
-            Assert.Equal(listener, DialoguePlanner.Plan(check, Pages(check), seed: s)[1]);
-            var shouted = DialoguePlanner.Plan(shout, Pages(shout), seed: s);
+            Assert.Equal(DialogueShot.Wide, DialoguePlanner.Plan(battle, Ids.Alaron, Pages(battle), seed: s)[2]);
+            Assert.Equal(DialogueShot.TwoShot, DialoguePlanner.Plan(join, Ids.Alaron, Pages(join), seed: s)[2]);
+            Assert.Equal(listener, DialoguePlanner.Plan(check, Ids.Alaron, Pages(check), seed: s)[1]);
+            var shouted = DialoguePlanner.Plan(shout, Ids.Alaron, Pages(shout), seed: s);
             Assert.Equal(new DialogueShot(DialogueShotKind.Punch, Talker.Npc), shouted[2]);
             Assert.Equal(new DialogueShot(DialogueShotKind.Punch, Talker.Npc), shouted[4]);
-            Assert.Equal(DialogueShot.TwoShot, DialoguePlanner.Plan(narrator, Pages(narrator), seed: s)[2]);
+            Assert.Equal(DialogueShot.TwoShot, DialoguePlanner.Plan(narrator, Ids.Alaron, Pages(narrator), seed: s)[2]);
             // A run's wide at its 3rd line and the listener at its 5th, and the listener never on its last.
-            var run = DialoguePlanner.Plan(tale, Pages(tale), seed: s);
+            var run = DialoguePlanner.Plan(tale, Ids.Alaron, Pages(tale), seed: s);
             Assert.Equal(DialogueShot.Wide, run[3]);
             Assert.Equal(listener, run[5]);
             Assert.NotEqual(listener, run[17]);
@@ -435,7 +435,7 @@ public class DialogueVarietyTests
             // A page of choices looks at the npc.
             var menu = Pages(shout);
             menu[3] = menu[3] with { Speaker = Talker.Npc, Text = "What will it be?", Choices = 2 };
-            Assert.Equal(new DialogueShot(DialogueShotKind.OverShoulder, Talker.Npc), DialoguePlanner.Plan(shout, menu, seed: s)[3]);
+            Assert.Equal(new DialogueShot(DialogueShotKind.OverShoulder, Talker.Npc), DialoguePlanner.Plan(shout, Ids.Alaron, menu, seed: s)[3]);
         }
     }
 
@@ -446,7 +446,7 @@ public class DialogueVarietyTests
         foreach (var s in Seeds)
         {
             // Pages every 30 ticks: within 90 of a cut, a change is only to the two-shot.
-            var shots = DialoguePlanner.Plan(script, Pages(script), ticksPerPage: 30, seed: s);
+            var shots = DialoguePlanner.Plan(script, Ids.Alaron, Pages(script), ticksPerPage: 30, seed: s);
             var cutAt = 0;
             for (var i = 1; i < shots.Count; i++)
             {
@@ -467,7 +467,7 @@ public class DialogueVarietyTests
         DialogueOpening? last = null;
         foreach (var s in Seeds.Take(60))
         {
-            var director = new DialogueCamera(new DialoguePlanner(script, seed: s, last: last));
+            var director = new DialogueCamera(new DialoguePlanner(script, Ids.Alaron, seed: s, last: last));
             director.Step(new FollowCamera(new Vector3(1, 0.5f, 5), new Vector2(0, -1)), scene, Pages(script)[0], "a");
             Assert.NotNull(director.Opening);
             Assert.NotEqual(last, director.Opening);

@@ -173,8 +173,8 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// The next turn (<c>TurnOrder.Advance</c>, <c>0x8006AC4C</c>): unless the battle's won or lost already, Alaron dead
-    /// loses it; the last combatant's body leaves its field; then on through the round, building the next at its end
+    /// The next turn (<c>TurnOrder.Advance</c>, <c>0x8006AC4C</c>): unless the battle's won or lost already, the party's
+    /// leader dead loses it; the last combatant's body leaves its field; then on through the round, building the next at its end
     /// (<see cref="EndRound"/>), each candidate checking for the battle's end first (with a reserve still to come counted
     /// as an enemy), and taking its radius, its place and whether it can act, until one alive, able and in play. Then the
     /// aims are on it (<see cref="FocusOn"/>), every combatant reads its body, its turn begins (<see cref="BeginTurn"/>) and the clock moves on
@@ -184,7 +184,7 @@ public sealed partial class Battle
     {
         if (State is CombatState.Victory or CombatState.Defeat)
             return;
-        if (Game.Party.Slots[0] is { IsDead: true })
+        if (Game.Party.Leader is { IsDead: true })
         {
             Lose();
             return;

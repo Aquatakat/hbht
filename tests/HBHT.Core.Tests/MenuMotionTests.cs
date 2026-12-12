@@ -109,7 +109,7 @@ public class MenuMotionTests
     public void TheDialogueBoxsPulseRestartsOnANewPageWithoutRestartingTheFrame()
     {
         const int frames = 24;
-        var box = new DialogueBox(new TextLayout(TextLayoutTests.Font()), 52, 52, RecordId.Hex(RecordTypes.Entity, 0x0240));
+        var box = new DialogueBox(new TextLayout(TextLayoutTests.Font()), 52, 52, () => RecordId.Hex(RecordTypes.Entity, 0x0240));
         var page = new ScriptPage(new ScriptLine(0, null, "a"), [new ScriptLine(1, null, "b"), new ScriptLine(2, null, "c")]);
         box.Show(page);
         int pulse = 0, sign = 1, ticks = 0;

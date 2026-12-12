@@ -197,7 +197,7 @@ public sealed partial class Battle
         // Combat.Init: a battle with its own rules (the Goblin Ambush's) heals the party's first member, and counts the hits it holds.
         if (Rule is { } own)
         {
-            if (own.HealsLeader && Game.Party.Slots[0] is { } leader)
+            if (own.HealsLeader && Game.Party.Leader is { } leader)
                 leader.Heal(leader.MaxHp - leader.Hp);
             KeelOverHits = own.KeelOver?.Hits ?? 0;
         }

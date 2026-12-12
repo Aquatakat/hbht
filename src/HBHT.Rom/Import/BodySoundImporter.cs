@@ -40,10 +40,19 @@ internal static class BodySoundImporter
         {
             var p = place++;
             if (wanted.Contains(record) && DbRecordIds.For(record) is { } id && p < tables.Profiles.Count && tables.Profiles[p] is { Kind: not 0 } profile)
-                sounds.TryAdd(id, new BodySounds(profile.Kind, [.. profile.Keys.Select(k => Key(k, tables.VoiceSounds))]));
+                sounds.TryAdd(id, Profile(profile, tables));
         }
         return sounds;
     }
+
+    private static BodySounds Profile(RomBodySounds profile, BodySoundTables tables) =>
+        new(profile.Kind, [.. profile.Keys.Select(k => Key(k, tables.VoiceSounds))]);
+
+    /// <summary>
+    /// The profile a body has until it's given its entity's (<c>Player.Reset</c>, <c>0x80011C90</c>, which writes 153 to the body's
+    /// <c>+0x758</c>): the one at Alaron's place.
+    /// </summary>
+    public static BodySounds Unset(BodySoundTables tables) => Profile(tables.Profiles[CharacterImporter.AlaronDbPosition], tables);
 
     /// <summary>Each weapon's strike sounds, by its place in the weapon DB.</summary>
     public static List<ItemRecord> WithSounds(GameDb db, BodySoundTables tables, List<ItemRecord> items)

@@ -60,11 +60,17 @@ public sealed record DbRecord(RecordId Id, string Name, RecordId? Portrait = nul
 /// <c>Combat.CreateBody</c>, <c>0x8005C474</c>): it caps the body's own draw and its shadow's. The original makes it 127 for the entity list's
 /// places <c>0xAF</c> to <c>0xB5</c> and <c>0xC0</c>, and 255 for every other. A freed body fades out from it.
 /// </param>
+/// <param name="FallsStraight">
+/// Falling, it's neither steered nor moved by its animation, and drops straight down; and it keeps its height on plain collision
+/// (docs/systems/movement.md). The original keys it by the actor (<c>Bodies.LoadActor</c>, <c>0x800147E8</c>: the body's <c>+0x70B</c>
+/// for Alaron's, <c>0x25F9</c>), so the importer sets it on every entity of that actor, which is Alaron alone. It holds wherever the
+/// body plays: the player's, a combatant's or a cut-scene's actor's.
+/// </param>
 public sealed record EntityBody(RecordId Actor, float Radius, float Scale, float Height, float Strike = EntityBody.DefaultStrike,
     IReadOnlyDictionary<RecordId, float>? Strikes = null,
     float StopReach = EntityBody.DefaultStopReach, float StopPace = EntityBody.DefaultStopPace, int Stride = EntityBody.DefaultStride,
     float SetOffTurn = EntityBody.DefaultSetOffTurn, byte Alpha = EntityBody.DefaultAlpha, bool WeaponsInModel = false,
-    BowHand BowHand = BowHand.Usual)
+    BowHand BowHand = BowHand.Usual, bool FallsStraight = false)
 {
     /// <summary>A body's alpha for every entity the original doesn't make translucent.</summary>
     public const byte DefaultAlpha = 255;

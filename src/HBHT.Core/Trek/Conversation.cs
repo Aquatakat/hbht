@@ -34,6 +34,7 @@ namespace HBHT.Core.Trek;
 public sealed class Conversation
 {
     private readonly PlayerMotion _player;
+    private readonly GameState _game;
     private readonly PluginSet _plugins;
     private readonly Watch _host;
 
@@ -41,6 +42,7 @@ public sealed class Conversation
     private Conversation(GameState game, ScriptRecord script, ScriptStart start, IScriptHost host, PlayerMotion player, Wanderer? with)
     {
         _player = player;
+        _game = game;
         _plugins = game.Plugins;
         _host = new Watch(host, Animate);
         With = with;
@@ -170,10 +172,10 @@ public sealed class Conversation
         var (p, n) = (_player.Sphere.Position, With.Body.Sphere.Position);
         var toNpc = SafeNormalize.Of(new Vector2(n.X - p.X, n.Z - p.Z), _player.Heading);
         var scene = new DialogueScene(world, visible,
-            TalkingBody.At(p, _player.Body.ScaledRadius, toNpc, _plugins.TryGet<EntityRecord>(GameState.Alaron)?.Body),
+            TalkingBody.At(p, _player.Body.ScaledRadius, toNpc, _game.LeaderRecord?.Body),
             TalkingBody.At(n, With.Body.ScaledRadius, -toNpc, With.Look), others);
         var page = Runner.Page is { } shown
-            ? new DialoguePage(shown.Line.Node, DialoguePlanner.TalkerOf(shown.Line.Speaker), shown.Line.Text, shown.Choices.Count)
+            ? new DialoguePage(shown.Line.Node, DialoguePlanner.TalkerOf(shown.Line.Speaker, _game.Leader), shown.Line.Text, shown.Choices.Count)
             : (DialoguePage?)null;
         director.Step(camera, scene, page, Runner.Page?.Line);
     }
@@ -193,7 +195,7 @@ public sealed class Conversation
         if (With is not null && Runner.Script.Mode == ScriptMode.Conversation)
         {
             var seed = DialoguePlanner.SeedOf(ChunkRecord.ObjectId(With.Map.Record.Id, With.Party.Index), Runner.Script.Id, conversation);
-            Director = new DialogueCamera(new DialoguePlanner(Runner.Script, tuning, seed, last), tuning);
+            Director = new DialogueCamera(new DialoguePlanner(Runner.Script, _game.Leader, tuning, seed, last), tuning);
         }
     }
 
@@ -223,15 +225,15 @@ public sealed class Conversation
     }
 
     /// <summary>
-    /// Asks a speaker's body for a request until the bodies next step: Alaron's for his lines, and the wanderer's for
-    /// anyone else's (<c>Conversation.Speaker</c>, <c>0x800514CC</c>). A speaker with no sheet, as a sign is, has no body: 1.0 tests
+    /// Asks a speaker's body for a request until the bodies next step: the player's for the party leader's lines
+    /// (<see cref="GameState.Leader"/>; 1.0 tests for Alaron), and the wanderer's for anyone else's (<c>Conversation.Speaker</c>, <c>0x800514CC</c>). A speaker with no sheet, as a sign is, has no body: 1.0 tests
     /// the speaker's ID for the entity DB's type (<c>0x800514EC</c>), so one from the dialogue entity table (ADR 0032) animates nobody.
     /// </summary>
     private void Ask(RecordId? speaker, int request)
     {
         if (!HasBody(speaker) || speaker is not { } entity)
             return;
-        if (entity == GameState.Alaron)
+        if (entity == _game.Leader)
             _player.Asked = request;
         else if (With is not null)
             With.Body.Request = request;
@@ -244,7 +246,7 @@ public sealed class Conversation
     /// </summary>
     private bool Animate(RecordId speaker, int request)
     {
-        if (!HasBody(speaker) || (speaker != GameState.Alaron && With is null)
+        if (!HasBody(speaker) || (speaker != _game.Leader && With is null)
             || _plugins.TryGet<EntityRecord>(speaker)?.Body?.Actor is not { } actor
             || _plugins.TryGet<ActorRecord>(actor) is not { } record
             || !record.States.Any(s => s.Branches.Any(b => b.Number == request)))

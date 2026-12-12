@@ -98,11 +98,6 @@ public sealed class CutScene
     /// <summary>Ticks left of an animation's wait (<c>timer</c>, with <c>timerFlag</c>).</summary>
     private int? _animationTimer;
     private readonly SpeakerTalk _talk = new();
-    /// <summary>
-    /// The actors' sounds: Alaron's, which every body has until it's given its own (<c>Player.Reset</c>), and a cut-scene's
-    /// actors keep.
-    /// </summary>
-    private readonly BodySounds? _actorSounds;
     /// <summary>The script's animation has no actor to play it, so its wait ends as soon as the script lets go.</summary>
     private bool _resumeNow;
     private bool _ending;
@@ -113,9 +108,8 @@ public sealed class CutScene
         _game = game;
         _host = host;
         Stage = stage;
-        _actorSounds = game.Plugins.TryGet<EntityRecord>(GameState.Alaron)?.Sounds;
         Runner = game.RunScript(script, new Cues(this), start);
-        Box = DialogueBox.For(game.Plugins);
+        Box = DialogueBox.For(game);
         // DialogueModeInitPrescripted puts the camera at the stage's corner, looking along X, until the
         // script's first cut.
         Camera = new FollowCamera(stage.Origin, Vector2.UnitX);
@@ -163,6 +157,16 @@ public sealed class CutScene
 
     /// <summary>The actor that is an entity, the latest spawned (<c>DialougGetActorAndID</c>).</summary>
     public CutSceneActor? Actor(RecordId? entity) => entity is { } id ? _actors.FindLast(a => a.Entity == id) : null;
+
+    /// <summary>Whether an actor is the party's leader (<see cref="GameState.Leader"/>), who casts the player's shadow and has the player's sounds.</summary>
+    public bool IsLeader(CutSceneActor actor) => actor.Entity == _game.Leader;
+
+    /// <summary>
+    /// An actor's sounds: what every body has until it's given its own (<see cref="SoundsRecord.Body"/>, <c>Player.Reset</c>), which a
+    /// cut-scene's actors keep, but for the party's leader, who has their own. In the base game they're the same, Alaron's.
+    /// </summary>
+    private BodySounds? SoundsOf(CutSceneActor actor) =>
+        IsLeader(actor) ? _game.LeaderRecord?.Sounds : _game.Plugins.TrySingleton<SoundsRecord>()?.Body;
 
     /// <summary>Runs the script's first nodes, then fades in (<c>DialogueModeInitPrescripted</c>).</summary>
     public void Start()
@@ -245,7 +249,7 @@ public sealed class CutScene
     {
         stage.Listen();
         var keys = stage.Keys;
-        Tick(actor => animation(actor) is { } motion ? keys.Sounding(motion, actor.Audio, _actorSounds, actor.Body.Sphere) : IActorMotion.Still);
+        Tick(actor => animation(actor) is { } motion ? keys.Sounding(motion, actor.Audio, SoundsOf(actor), actor.Body.Sphere) : IActorMotion.Still);
         // HandleZoneEngineFrame runs Bgm.Update only while the screen isn't fading (0x8000e784), so the stage's music, asked for as
         // it loaded (CutScene.LoadStage, 0x80051984), takes over once it has faded in: trek's plays on through the fade, and stops
         // there if the stage's map set and chunk have none.

@@ -18,7 +18,8 @@ internal static class GraphicsImporter
     /// (<c>some_borg5</c>, <c>Actor::ChangeAppearance</c>). Engine code holds both as literals; see
     /// <c>docs/formats/code-tables.md#the-world</c>.
     /// </summary>
-    private const int AlaronActor = 0x25F9, AlaronHead = 0x25AA;
+    internal const int AlaronActor = 0x25F9;
+    private const int AlaronHead = 0x25AA;
 
     public static void Import(ImportContext ctx)
     {

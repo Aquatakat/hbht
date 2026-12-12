@@ -77,7 +77,7 @@ A save made from the "Before final encounter" checkpoint, cut short:
 - **Stacks and worn items** keep their battery and charges, where the item has them. Their price is the item's; only a shop's stock has its own.
 - **Memories** are below.
 - **The random streams** are the five streams' seeds, and the stars' twinkle's (`twinkle`, the port's own stream, [rendering](rendering.md#the-skys-objects)). Without them, the streams start as a new game's.
-- **Alaron's name**, when the player renamed him in the options menu ([ui](pause-menu.md#renaming-alaron)): `name` on his sheet, left out while it's the record's. The original saves his name with his spells (`SaveParty::SaveAlaron`, 20 bytes).
+- **The leader's name**, Alaron's, when the player renamed him in the options menu ([ui](pause-menu.md#renaming-alaron)): `name` on his sheet, left out while it's the record's. The original saves his name with his spells (`SaveParty::SaveAlaron`, 20 bytes).
 - **The screenshot** isn't in the save: the System tab writes it beside the save, a PNG of the same name, 208 × 156 ([ui](pause-menu.md#saving-and-loading)). The original keeps a 64 × 32 one in the save. A save without one shows none.
 - **The minimaps' seen pieces** (`minimaps`), each by its map set (`mapSet`, the set whose `minimap` it is), its pieces by their place in it, where they're not as it starts ([ui](ui.md#the-minimap)). The original saves one bit a piece for all eight. Without them, the pieces start as a new game's.
 - **The weather** (`weather`): what the roll left (its kind, what falls, its intensity, fog and storm, and the wind) and what's drawn as it sets in (what's falling, how hard, and the fog's thickness), as [weather](weather.md) has them. Without it, the weather starts as a new game's.

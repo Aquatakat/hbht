@@ -115,7 +115,7 @@ public sealed partial class GameSessionTests
         // Combat.Init heals the first member and counts two hits.
         Assert.Equal(leader.MaxHp, leader.Hp);
         Assert.Equal(2, battle.KeelOverHits);
-        var alaron = Assert.Single(battle.Combatants, c => c.Entity == GameState.Alaron);
+        var alaron = Assert.Single(battle.Combatants, c => c.Entity == Ids.Alaron);
 
         // A blow takes 1 and says so; nothing that misses counts.
         Assert.Equal(0, battle.KeelOver(alaron, 0));

@@ -4,7 +4,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Cameras;
 
-/// <summary>Who in a conversation a line or a shot is about: Alaron, the npc talked to, or no body at all.</summary>
+/// <summary>Who in a conversation a line or a shot is about: the player, the npc talked to, or no body at all.</summary>
 public enum Talker { None, Player, Npc }
 
 /// <summary>The kinds of shot the enhanced conversation camera takes (<see cref="DialogueCamera"/>).</summary>
@@ -73,7 +73,7 @@ public readonly record struct DialogueOpening(DialogueShot Shot, float Turn = 0)
 /// </summary>
 /// <param name="seed">The cosmetic seed, or null for the unvaried plan.</param>
 /// <param name="last">How the conversation before this one opened, which this one doesn't repeat where another opening is there.</param>
-public sealed partial class DialoguePlanner(ScriptRecord script, DialogueTuning? tuning = null, ulong? seed = null, DialogueOpening? last = null)
+public sealed partial class DialoguePlanner(ScriptRecord script, RecordId? player, DialogueTuning? tuning = null, ulong? seed = null, DialogueOpening? last = null)
 {
     private readonly DialogueTuning _tuning = tuning ?? DialogueTuning.Default;
     private readonly Dictionary<int, ScriptNode> _nodes = script.Nodes.ToDictionary(n => n.Index);
@@ -232,7 +232,7 @@ public sealed partial class DialoguePlanner(ScriptRecord script, DialogueTuning?
     }
 
     /// <summary>The kinds of shot this script will want (<see cref="WantsOf"/>), which the side is chosen by.</summary>
-    public IReadOnlyCollection<DialogueShotKind> Wants => _wants ??= WantsOf(script, _tuning);
+    public IReadOnlyCollection<DialogueShotKind> Wants => _wants ??= WantsOf(script, player, _tuning);
 
     private IReadOnlyCollection<DialogueShotKind>? _wants;
 
@@ -240,14 +240,14 @@ public sealed partial class DialoguePlanner(ScriptRecord script, DialogueTuning?
     /// The kinds of shot a script will want, read from it alone: the two-shot and over the shoulder always; the wide where it has a
     /// long run by one speaker or a battle ahead; the single where it has a shouted line or a long run.
     /// </summary>
-    public static IReadOnlyCollection<DialogueShotKind> WantsOf(ScriptRecord script, DialogueTuning? tuning = null)
+    public static IReadOnlyCollection<DialogueShotKind> WantsOf(ScriptRecord script, RecordId? player, DialogueTuning? tuning = null)
     {
         var t = tuning ?? DialogueTuning.Default;
-        var planner = new DialoguePlanner(script, t);
+        var planner = new DialoguePlanner(script, player, t);
         var lines = script.Nodes.Where(n => n.Text.Length > 0).ToList();
-        var longRun = lines.Any(n => TalkerOf(n.Speaker) != Talker.None && planner.RunAhead(n.Index, TalkerOf(n.Speaker)) >= t.RunLong);
+        var longRun = lines.Any(n => TalkerOf(n.Speaker, player) != Talker.None && planner.RunAhead(n.Index, TalkerOf(n.Speaker, player)) >= t.RunLong);
         var battle = script.Nodes.Any(n => n.Ops.Any(o => o is ScriptOp.BattleStart));
-        var shouts = lines.Any(n => TalkerOf(n.Speaker) != Talker.None && Shouted(n.Text));
+        var shouts = lines.Any(n => TalkerOf(n.Speaker, player) != Talker.None && Shouted(n.Text));
         var wants = new List<DialogueShotKind> { DialogueShotKind.TwoShot, DialogueShotKind.OverShoulder };
         if (longRun || battle)
             wants.Add(DialogueShotKind.Wide);
@@ -266,11 +266,11 @@ public sealed partial class DialoguePlanner(ScriptRecord script, DialogueTuning?
     private int _runIndex;
 
     /// <summary>
-    /// Who a script's speaker is to the camera: Alaron, or any other entity, which is the npc talked to (a shared script's generic
+    /// Who a script's speaker is to the camera: <paramref name="player"/>, the party's leader (<see cref="GameState.Leader"/>), or any other entity, which is the npc talked to (a shared script's generic
     /// Goblin or Commoner, or a dialogue entity such as Baldric's, is the npc's body speaking), or no one, the narrator.
     /// </summary>
-    public static Talker TalkerOf(RecordId? speaker) =>
-        speaker is not { Type: RecordTypes.Entity } entity ? Talker.None : entity == GameState.Alaron ? Talker.Player : Talker.Npc;
+    public static Talker TalkerOf(RecordId? speaker, RecordId? player) =>
+        speaker is not { Type: RecordTypes.Entity } entity ? Talker.None : entity == player ? Talker.Player : Talker.Npc;
 
     /// <summary>The shot for a new page, shown from <paramref name="tick"/>.</summary>
     public DialogueShot Next(DialoguePage page, long tick)
@@ -408,7 +408,7 @@ public sealed partial class DialoguePlanner(ScriptRecord script, DialogueTuning?
         {
             if (!Shows(n))
                 continue;
-            if (n.Kind != ScriptNodeKind.Line || TalkerOf(n.Speaker) != speaker)
+            if (n.Kind != ScriptNodeKind.Line || TalkerOf(n.Speaker, player) != speaker)
                 break;
             count++;
         }
@@ -447,7 +447,7 @@ public sealed partial class DialoguePlanner(ScriptRecord script, DialogueTuning?
             }
             if (runner.Page is not { } page)
                 break;
-            pages.Add(new DialoguePage(page.Line.Node, TalkerOf(page.Line.Speaker), page.Line.Text, page.Choices.Count));
+            pages.Add(new DialoguePage(page.Line.Node, TalkerOf(page.Line.Speaker, game.Leader), page.Line.Text, page.Choices.Count));
             if (page.Choices.Count > 0)
             {
                 var choice = choices is not null && menus < choices.Count ? choices[menus] : 0;
@@ -468,15 +468,15 @@ public sealed partial class DialoguePlanner(ScriptRecord script, DialogueTuning?
     /// <summary>
     /// The shots along a run of pages, each shown <paramref name="ticksPerPage"/> after the last: what a script gets, with no world.
     /// </summary>
-    public static IReadOnlyList<DialogueShot> Plan(ScriptRecord script, IEnumerable<DialoguePage> pages,
+    public static IReadOnlyList<DialogueShot> Plan(ScriptRecord script, RecordId? player, IEnumerable<DialoguePage> pages,
         DialogueTuning? tuning = null, int ticksPerPage = 180, ulong? seed = null, DialogueOpening? last = null) =>
-        PlanStyled(script, pages, tuning, ticksPerPage, seed, last).Select(s => s.Shot).ToList();
+        PlanStyled(script, player, pages, tuning, ticksPerPage, seed, last).Select(s => s.Shot).ToList();
 
     /// <summary>As <see cref="Plan"/>, with how each shot is taken.</summary>
-    public static IReadOnlyList<(DialogueShot Shot, DialogueStyle Style)> PlanStyled(ScriptRecord script, IEnumerable<DialoguePage> pages,
+    public static IReadOnlyList<(DialogueShot Shot, DialogueStyle Style)> PlanStyled(ScriptRecord script, RecordId? player, IEnumerable<DialoguePage> pages,
         DialogueTuning? tuning = null, int ticksPerPage = 180, ulong? seed = null, DialogueOpening? last = null)
     {
-        var planner = new DialoguePlanner(script, tuning, seed, last);
+        var planner = new DialoguePlanner(script, player, tuning, seed, last);
         var tick = 0L;
         var shots = new List<(DialogueShot, DialogueStyle)>();
         foreach (var page in pages)

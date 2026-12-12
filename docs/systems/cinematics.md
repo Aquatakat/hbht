@@ -22,7 +22,7 @@ The original runs a cinematic as game mode 0xE, stepped by the frame's ticks, un
 
 - **A shot's list** replaces the last and starts its clock at 0 (`Cinematic.SelectCaptions`, `0x80054ca0`); a shot without one leaves the last list and its clock as they were. The clock counts the drawn ticks, so it's the scene's time less 1.
 - **A caption** shows from the tick its start falls due, for its end less its start (`Cinematic.ShowDueCaption` `0x800549ac`, `ReadCaption` `0x80054a90`, `DrawCaption` `0x80054784`). One shows at a time, and a new one replaces it at once; none in the data overlap. There's no fade in or out, and the box shows only while a caption does.
-- **"Alaron"** in a caption is the party leader's name, and "ALARON" the same in capitals (`Text.ReplaceAll`, `0x800548f0`).
+- **The party leader's name** goes where a caption says "Alaron", and in capitals where it says "ALARON" (`Text.ReplaceAll`, `0x800548f0`). The importer writes those as `{player}` and `{PLAYER}`, scripts' own token and its capitals, and `ScriptRunner.Named` fills both.
 - **The ending's last two captions never show:** its fourth shot (Borg6 `0x2098`, 1481 long) lists "Friends, here is your King." at 2160 and "Long live Gwernia!" at 2400, after the shot has ended. The port does the same.
 
 ### Fades

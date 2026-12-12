@@ -78,7 +78,7 @@ public partial class ScriptPanel : VBoxContainer
         AddThemeConstantOverride("separation", 6);
         // Plugins from before the importer wrote fonts have none to draw with.
         if (catalog.Plugins.Contains(RecordId.Decimal(RecordTypes.Font, 0)))
-            _screen.Canvas.AddChild(_conversation = new ConversationBoxView(catalog.Plugins) { Visible = false });
+            _screen.Canvas.AddChild(_conversation = new ConversationBoxView(catalog.Plugins, game is null ? null : () => game.Game.Leader) { Visible = false });
 
         AddChild(Header());
         var split = new HSplitContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -458,7 +458,7 @@ public partial class ScriptPanel : VBoxContainer
         var reset = new Button
         {
             Text = "Reset party", SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            TooltipText = "Back to the party the game was loaded with: a checkpoint's or a save's, or a new game's Alaron alone.",
+            TooltipText = "Back to the party the game was loaded with: a checkpoint's or a save's, or a new game's leader alone.",
         };
         reset.Pressed += () =>
         {
@@ -742,9 +742,10 @@ public partial class ScriptPanel : VBoxContainer
         }
     }
 
-    /// <summary>A node's text as the graph shows it: the game's first party member's name where it says <c>{player}</c>, else the record's for Alaron.</summary>
-    private string Display(string text) => text.Replace(ScriptRunner.PlayerToken,
-        _world?.PlayerName ?? _catalog.Plugins.TryGet<DbRecord>(GameState.Alaron)?.Name ?? "Alaron", StringComparison.Ordinal);
+    /// <summary>A node's text as the graph shows it: the game's first party member's name where it says <c>{player}</c>, else that of whom a new game starts with.</summary>
+    private string Display(string text) =>
+        (_world?.PlayerName ?? (_catalog.Plugins.TrySingleton<NewGameRecord>()?.Leader is { } leader ? _catalog.Plugins.TryGet<EntityRecord>(leader)?.Name : null))
+            is { } name ? ScriptRunner.Named(text, name) : text;
 
     private void Log(string line) => _log.AddItem(line);
 

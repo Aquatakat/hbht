@@ -21,9 +21,6 @@ namespace HBHT.Core;
 /// </summary>
 public sealed class GameState : IScriptWorld
 {
-    /// <summary>Alaron, who a new game starts with and who is always first in the party.</summary>
-    public static readonly RecordId Alaron = RecordId.Hex(RecordTypes.Entity, 0x023F);
-
     private readonly List<string> _problems = [];
     private readonly CharacterSaves _saves;
 
@@ -96,6 +93,18 @@ public sealed class GameState : IScriptWorld
 
     public Party Party { get; }
 
+    /// <summary>
+    /// Who the player is (ADR 0049): the party's leader (<see cref="Characters.Party.Leader"/>), or with no one in the party, whom a new
+    /// game starts with. It's whose body the player walks in and whose lines he speaks. Null only where there's neither.
+    /// </summary>
+    public RecordId? Leader => Party.Leader?.Entity ?? Plugins.TrySingleton<NewGameRecord>()?.Leader;
+
+    /// <summary>The player's entity's record (<see cref="Leader"/>), with its body, sounds and portrait, if a plugin has it.</summary>
+    public EntityRecord? LeaderRecord => Leader is { } id ? Plugins.TryGet<EntityRecord>(id) : null;
+
+    /// <summary>The player's name, which a rename changes: what scripts' and captions' <c>{player}</c> reads as.</summary>
+    public string? PlayerName => Party.Leader?.Name ?? LeaderRecord?.Name;
+
     public MapObjectMemory Memory { get; } = new();
 
     public RandomStreams Random { get; } = new();
@@ -123,7 +132,7 @@ public sealed class GameState : IScriptWorld
 
     /// <summary>
     /// A new game (<c>init_DBs</c>): the flags' initial values, noon on day 2 of week 6, and the new game record's leader,
-    /// Alaron, alone with its gold, 1, wearing what his record gives him.
+    /// Alaron in the base game, alone with its gold, 1, wearing what his record gives him.
     /// </summary>
     public static GameState NewGame(PluginSet plugins)
     {
@@ -131,8 +140,8 @@ public sealed class GameState : IScriptWorld
         game.Weather.NewGame(game.Clock, game.Terrain(RecordId.Decimal(RecordTypes.Terrain, 0)), game.Random.World, game.Random.Cosmetic);
         game.Flags.MarkOutOfDate();
         var start = plugins.Singleton<NewGameRecord>();
-        if (game.Recruit(start.Leader) is { } leader)
-            game.Party.Add(leader);
+        // With their member flags, if they're one who might be met and join: none of Alaron's.
+        game.AddMember(start.Leader);
         game.Party.Gold = start.Gold;
         return game;
     }
@@ -396,7 +405,7 @@ public sealed class GameState : IScriptWorld
 
     int IScriptWorld.PartySize => Party.Count;
 
-    string? IScriptWorld.PlayerName => Party.Members.FirstOrDefault()?.Name;
+    string? IScriptWorld.PlayerName => PlayerName;
 
     uint IScriptWorld.Gold
     {

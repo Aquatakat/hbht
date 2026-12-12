@@ -66,7 +66,7 @@ public class CinematicTests
     [Fact]
     public void ACaptionShowsFromItsStartForItsLengthWithTheLeadersName()
     {
-        var player = Player(Shot(40, [new(4, 8, "Alaron! ALARON!"), new(10, 12, "Sir!")]));
+        var player = Player(Shot(40, [new(4, 8, "{player}! {PLAYER}!"), new(10, 12, "Sir!")]));
         var shown = new List<string?>();
         for (var i = 0; i < 20; i++)
         {

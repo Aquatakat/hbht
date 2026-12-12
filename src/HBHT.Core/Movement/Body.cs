@@ -37,15 +37,7 @@ public sealed class Body
     private const float PressDown = 0.03f;
 
     /// <summary>
-    /// Alaron's actor, <c>0x25F9</c>: the one a body is of whose <c>+0x70B</c> is set as it takes its actor (<c>Bodies.LoadActor</c>,
-    /// <c>0x800147E8</c>, which nothing else sets it in), and so the one the falling rule applies to (<see cref="FallsStraight"/>).
-    /// The body of whoever leads is of the leader's actor, so it is the player's in the base game
-    /// (<see cref="GameSession.PlayerActor"/>), and a combatant's or a cut-scene's actor's when they're of his.
-    /// </summary>
-    public static readonly RecordId AlaronActor = RecordId.Hex(RecordTypes.Actor, 0x25F9);
-
-    /// <summary>
-    /// Falling at or faster than this a tick, a body of Alaron's actor (<see cref="FallsStraight"/>) can't steer and its animation
+    /// Falling at or faster than this a tick, a body that falls straight (<see cref="FallsStraight"/>) can't steer and its animation
     /// doesn't move it (<c>ProcessPlayers</c>, <c>0x800132f4</c>: <c>0x800cdb60</c>, −0.048), and its velocity across the ground is
     /// zeroed.
     /// </summary>
@@ -110,9 +102,9 @@ public sealed class Body
 
     /// <summary>
     /// How much bigger than its actor's model it's drawn, how much farther its animations move it,
-    /// and how much bigger its sphere is when bodies push each other.
+    /// and how much bigger its sphere is when bodies push each other. The player's is the party leader's.
     /// </summary>
-    public float Scale { get; }
+    public float Scale { get; internal set; }
 
     /// <summary>Its sphere's radius at its scale (<c>scaleRad</c>).</summary>
     public float ScaledRadius => Sphere.Radius * Scale;
@@ -121,19 +113,13 @@ public sealed class Body
     public Vector2 Heading { get; set; } = Vector2.Normalize(new Vector2(-1, -1));
 
     /// <summary>
-    /// The actor it takes (<c>Bodies.LoadActor</c>, <c>0x800147E8</c>): set as it's made, from its entity's body (<see cref="Spawn"/>)
-    /// or the party leader's for the player's (<see cref="PlayerMotion"/>, Alaron's until the session says otherwise). Null for a body
-    /// made with none.
+    /// Whether it falls straight (the body's <c>+0x70B</c>), as its entity's body says (<see cref="EntityBody.FallsStraight"/>), or the
+    /// party leader's for the player's. Falling at <see cref="Falling"/> or faster, it's neither steered nor moved by its animation, and
+    /// its velocity across the ground is zeroed (<see cref="Falls"/>). The original sets it as a body takes its actor, 1 for Alaron's and
+    /// 0 for any other (<c>Bodies.LoadActor</c>, <c>0x800147E8</c>), and nowhere else, so it holds for a combatant, a cut-scene's actor
+    /// or a wanderer as it does for the player in trek, wherever it falls from.
     /// </summary>
-    public RecordId? Actor { get; set; }
-
-    /// <summary>
-    /// Whether it falls straight (the body's <c>+0x70B</c>): it's of Alaron's actor (<see cref="AlaronActor"/>). Falling at
-    /// <see cref="Falling"/> or faster, it's neither steered nor moved by its animation, and its velocity across the ground is zeroed
-    /// (<see cref="Falls"/>). The original keys it by the actor and nothing else, so it holds for a combatant, a cut-scene's actor or a
-    /// wanderer of Alaron's actor as it does for the player in trek, wherever it falls from.
-    /// </summary>
-    public bool FallsStraight => Actor == AlaronActor;
+    public bool FallsStraight { get; set; }
 
     /// <summary>The animation it's asked for (<c>ani_type</c>).</summary>
     public int Request { get; set; }
@@ -789,7 +775,7 @@ public sealed class Body
     /// </summary>
     public static Body Spawn(CollisionWorld world, Vector3 at, EntityBody look, IRandom? random, float? near = null)
     {
-        var body = new Body(at, look.Radius, look.Scale) { Rules = ModernRules.Default.For(look), Actor = look.Actor };
+        var body = new Body(at, look.Radius, look.Scale) { Rules = ModernRules.Default.For(look), FallsStraight = look.FallsStraight };
         body.Sphere.Position = SetDown(world, at, look.Radius, random, near).Position;
         return body;
     }

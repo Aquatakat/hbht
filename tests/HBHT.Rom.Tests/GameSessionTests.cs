@@ -258,10 +258,10 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         Assert.Same(game.Party, opened.Shop.Party);
 
         // Alaron keeps no shop: the original would crash, and the port says so.
-        var none = Assert.IsType<Transition.Say>(Assert.Single(Transition.AfterScript(game, ending, GameState.Alaron)));
+        var none = Assert.IsType<Transition.Say>(Assert.Single(Transition.AfterScript(game, ending, Ids.Alaron)));
         Assert.EndsWith("keeps no shop.", none.Text);
         // Training at someone, and with no keeper.
-        Assert.IsType<Transition.OpenTraining>(Assert.Single(Transition.AfterScript(game, ending with { Kind = ScriptEndKind.Train }, GameState.Alaron)));
+        Assert.IsType<Transition.OpenTraining>(Assert.Single(Transition.AfterScript(game, ending with { Kind = ScriptEndKind.Train }, Ids.Alaron)));
         Assert.Equal("No one teaches nothing.",
             Assert.IsType<Transition.Say>(Assert.Single(Transition.AfterScript(game, ending with { Kind = ScriptEndKind.Train }, null))).Text);
     }
@@ -447,7 +447,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         Assert.Equal([rat, rat], battle.Enemies);
         Assert.Equal((1, 2, true), (battle.PartySize, battle.EnemiesOnField, battle.CanFlee));
         var alaron = battle.Slots[0]!;
-        Assert.Equal(GameState.Alaron, alaron.Entity);
+        Assert.Equal(Ids.Alaron, alaron.Entity);
         var spawn = battle.Arena.Point("good4a")!.Position;
         Assert.Equal(new Vector2((int)spawn.X, (int)spawn.Z), alaron.Cell);
         Assert.InRange(alaron.Direction, 1, 3);
@@ -517,7 +517,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         // The rats may act first: their AI walks and attacks before Alaron's turn.
         for (var i = 0; i < 3000 && battle.State != CombatState.Turn; i++)
             Tick(session);
-        Assert.Equal((CombatState.Turn, GameState.Alaron), (battle.State, battle.Current!.Entity));
+        Assert.Equal((CombatState.Turn, Ids.Alaron), (battle.State, battle.Current!.Entity));
         host.Transitions.Clear();
         return (battle, id, rats);
     }
@@ -701,7 +701,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         session.EndBattle();
         Assert.Contains(host.Transitions, t => t is Transition.StartCutScene);
         Assert.Equal(RecordId.Hex(RecordTypes.Script, 0x0512), session.Scene!.Runner.Script.Id);
-        Assert.Contains(session.Game.Party.Members, m => m.Entity == GameState.Alaron);
+        Assert.Contains(session.Game.Party.Members, m => m.Entity == Ids.Alaron);
         Assert.Equal(SessionStep.CutScene, Tick(session));
         host.Transitions.Clear();
         session.EndCutScene();
@@ -897,14 +897,14 @@ public sealed partial class GameSessionTests(Na10Import fixture)
     {
         // The importer's facts from 1.0's code: the Overworld's portal 0, the body made 10 up, Alaron alone with 1 gold.
         var start = GameSession.NewGame(Data.Set);
-        Assert.Equal((Ids.Chunk(0, "I08"), new Vector2(16, 62), 10f, GameState.Alaron, 1u),
+        Assert.Equal((Ids.Chunk(0, "I08"), new Vector2(16, 62), 10f, Ids.Alaron, 1u),
             (start.Chunk, start.Position, start.Height, start.Leader, start.Gold));
         var (set, chunk, at) = GameSession.Arrival(Data.Set, start);
         Assert.Equal(("Overworld", "I08", new Vector3(16, 10, 62)), (set.Label, chunk, at));
 
         // The party it builds, and the player's body, the leader's actor: BORG7_Alaron, as the title screen sets it.
         var (session, _) = Start();
-        Assert.Equal(GameState.Alaron, Assert.Single(session.Game.Party.Members).Entity);
+        Assert.Equal(Ids.Alaron, Assert.Single(session.Game.Party.Members).Entity);
         Assert.Equal(1u, session.Game.Party.Gold);
         Assert.Equal(RecordId.Hex(RecordTypes.Actor, 0x25F9), session.PlayerActor);
     }

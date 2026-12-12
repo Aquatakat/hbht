@@ -240,7 +240,7 @@ public sealed class PluginSet
                 problems.Add(new RecordProblem(id, path, Blame(id, path), TrimMessage(e.Message)));
             }
             CheckShape(id, json, type, "", problems);
-            foreach (var (path, message) in Rules(record).Concat(AiRules.Problems(record, this)).Concat(WandererRules.Problems(record, this))
+            foreach (var (path, message) in Rules(record, this).Concat(AiRules.Problems(record, this)).Concat(WandererRules.Problems(record, this))
                 .Concat(BattleNumberRules.Problems(record, this)).Concat(MagicKindRules.Problems(record, this)))
                 problems.Add(new RecordProblem(id, path, Blame(id, path), message));
         }
@@ -307,8 +307,9 @@ public sealed class PluginSet
     /// An AI record's, and an AI named where it's named, are <see cref="AiRules"/>' (ADR 0044).
     /// A wanderers record's, and the wanderers an npc or encounter plays by, are <see cref="WandererRules"/>' (ADR 0045).
     /// A battle's numbers, on the combat, stat, magic, skill and loot records, are <see cref="BattleNumberRules"/>' (ADR 0047).
+    /// A new game's leader is an entity who can fight and walk the world (ADR 0049).
     /// </summary>
-    private static IEnumerable<(string Path, string Message)> Rules(object? record)
+    private static IEnumerable<(string Path, string Message)> Rules(object? record, PluginSet set)
     {
         switch (record)
         {
@@ -346,6 +347,14 @@ public sealed class PluginSet
                     yield return ("trainsFree", "An entity with no sheet can't train anyone.");
                 if (entity.Member is not null)
                     yield return ("member", "An entity with no sheet can't join the party.");
+                break;
+            case NewGameRecord start:
+                if (start.Leader.Type != RecordTypes.Entity)
+                    yield return ("leader", $"The party is led by an entity, and {start.Leader} isn't one.");
+                else if (set.TryGet<EntityRecord>(start.Leader) is not { } leader)
+                    yield return ("leader", $"There's no {start.Leader} in any plugin.");
+                else if (leader.Sheet is null || leader.Body is null)
+                    yield return ("leader", $"The party's leader fights and walks the world, so {start.Leader} needs a sheet and a body.");
                 break;
             case EntityRecord { Sheet: not null, TrainsAs: not null }:
                 yield return ("trainsAs", "An entity with a sheet teaches from its own, so it trains as no one else.");

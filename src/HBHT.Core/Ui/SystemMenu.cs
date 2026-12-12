@@ -413,8 +413,6 @@ public sealed class SystemMenu
             ToList();
     }
 
-    private Character? Alaron => Party.Slots.FirstOrDefault(m => m?.Entity == GameState.Alaron);
-
     /// <summary>
     /// Opens the Theatre's page afresh, its titles as the flags stand, as Theater does, fading in, and as the menu
     /// reopens after a cinematic the Theatre played (<c>Theatre.Reopen</c>, <c>0x800d955c</c>), at once.
@@ -459,8 +457,8 @@ public sealed class SystemMenu
             return;
         }
         FadeFrom();
-        if (rename.Chosen is { } name && Alaron is { } alaron)
-            alaron.Name = name;
+        if (rename.Chosen is { } name && Party.Leader is { } leader)
+            leader.Name = name;
         Rename = null;
         _page = new OptionsPage(this);
     }
@@ -547,9 +545,9 @@ public sealed class SystemMenu
             switch (item)
             {
                 case SystemItem.NewGame:
-                    // The name entry on the new game's Alaron (IntroMenu.ShowNameEntry, 0x800437f8).
+                    // The name entry on the new game's leader, Alaron (IntroMenu.ShowNameEntry, 0x800437f8).
                     menu.FadeFrom();
-                    menu.Rename = new NameEntry(menu.Alaron?.Name ?? "Alaron");
+                    menu.Rename = new NameEntry(menu.Party.Leader?.Name ?? "");
                     menu._page = new RenamePage(menu);
                     return null;
                 case SystemItem.LoadGame or SystemItem.SaveGame:
@@ -631,9 +629,9 @@ public sealed class SystemMenu
             var before = options.Copy();
             switch (options.Accept())
             {
-                case OptionLink.RenameCharacter when menu.Alaron is { } alaron:
+                case OptionLink.RenameCharacter when menu.Party.Leader is { } leader:
                     menu.FadeFrom(before);
-                    menu.Rename = new NameEntry(alaron.Name);
+                    menu.Rename = new NameEntry(leader.Name);
                     menu._page = new RenamePage(menu);
                     break;
                 case OptionLink.Renderer:

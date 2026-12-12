@@ -595,7 +595,7 @@ public sealed class TrekLoopTests(Na10Import fixture)
     public void ALeadersTeleporterStrikeTimesTheDoorByItsAnimation()
     {
         var (trek, _, door) = StartOnADoor();
-        trek.PlayerLook = new EntityBody(Body.AlaronActor, 0.5f, 1, 1, Strikes: new Dictionary<RecordId, float> { [Requests.Id(EntityBody.UseTeleporterRequest)] = 0.5f });
+        trek.PlayerLook = new EntityBody(RecordId.Hex(RecordTypes.Actor, 0x25F9), 0.5f, 1, 1, Strikes: new Dictionary<RecordId, float> { [Requests.Id(EntityBody.UseTeleporterRequest)] = 0.5f });
         var motion = new StatesOf(20);
         trek.PlayerAnimation = motion;
         // The state he's in plays out first: 5 frames of idling are left.
@@ -629,7 +629,7 @@ public sealed class TrekLoopTests(Na10Import fixture)
     public void AFasterPaceStillUsesTheDoorAndLetsTheAnimationGo()
     {
         var (trek, _, door) = StartOnADoor();
-        trek.PlayerLook = new EntityBody(Body.AlaronActor, 0.5f, 1, 1, Strikes: new Dictionary<RecordId, float> { [Requests.Id(EntityBody.UseTeleporterRequest)] = 0.5f });
+        trek.PlayerLook = new EntityBody(RecordId.Hex(RecordTypes.Actor, 0x25F9), 0.5f, 1, 1, Strikes: new Dictionary<RecordId, float> { [Requests.Id(EntityBody.UseTeleporterRequest)] = 0.5f });
         var motion = new StatesOf(20);
         trek.PlayerAnimation = motion;
         trek.Player.Pace = 2;

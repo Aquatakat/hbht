@@ -144,7 +144,7 @@ public sealed class PlaythroughPlannerTests(Na10Import fixture)
     {
         var state = NewGame();
         Assert.True(state.Opening);
-        Assert.Equal([GameState.Alaron], state.Party);
+        Assert.Equal([Ids.Alaron], state.Party);
         // The opening's one way: cinematic 0's done flag, then script 866 from its object in Overworld I08, which comes next.
         var opening = Assert.Single(Model.Opening);
         Assert.Equal([new SetFlag(Flag(3), true), new StartScript(Ids.MapObject(0, "I08", 7))], opening.Effects);

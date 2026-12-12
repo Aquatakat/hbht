@@ -64,7 +64,7 @@ public sealed class SaveMenu
     /// <param name="saving">The Save Game screen, or else Load Game.</param>
     /// <param name="folder">Where the saves are.</param>
     /// <param name="text">The common strings.</param>
-    /// <param name="names">An entity's name, for a save whose Alaron has his record's.</param>
+    /// <param name="names">An entity's name, for a save whose leader has their record's.</param>
     /// <param name="portraits">An entity's portrait.</param>
     /// <param name="list">Lists the saves in the folder; <see cref="SaveSlot.List"/> by default.</param>
     public SaveMenu(bool saving, string folder, MenuText text, Func<RecordId, string?> names, Func<RecordId, RecordId?> portraits,
@@ -138,15 +138,14 @@ public sealed class SaveMenu
     public string? BlankOf(int slot) => Slots.ElementAtOrDefault(slot) is not null ? null : Saving ? Text(CreateNewSaveLine) : NoSaves;
 
     /// <summary>
-    /// The name a slot shows: the save's label, such as the checkpoint it was made from, or else Alaron's name,
-    /// as the original shows it, which a rename changes.
+    /// The name a slot shows: the save's label, such as the checkpoint it was made from, or else its party's
+    /// leader's name, as the original shows Alaron's, which a rename changes.
     /// </summary>
     public string Name(SaveSlot slot)
     {
         if (slot.Save.Label is { Length: > 0 } label)
             return label;
-        var alaron = slot.Save.Party.Members.FirstOrDefault(m => m.Entity == GameState.Alaron);
-        return alaron?.Name ?? _names(GameState.Alaron) ?? "";
+        return slot.Save.Party.Members is [var leader, ..] ? leader.Name ?? _names(leader.Entity) ?? "" : "";
     }
 
     /// <summary>

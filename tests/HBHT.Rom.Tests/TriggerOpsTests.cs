@@ -71,7 +71,7 @@ public sealed class TriggerOpsTests(Na10Import fixture)
             new ScriptOp.PartyAddGold(0x1_0019),
             new ScriptOp.PartyTakeGold(10),
             new ScriptOp.PartyTakeGold(1_000_000),
-            new ScriptOp.PartyAddExp(GameState.Alaron, 50))]);
+            new ScriptOp.PartyAddExp(Ids.Alaron, 50))]);
         var gold = game.Party.Gold;
         var host = new CueLog();
 
