@@ -399,7 +399,7 @@ public partial class LootPanel : PagePanel
         Heading("What it gives");
         var grid = Grid(["", "Chance", "Count"]);
         var rules = _items.Rules;
-        grid.AddChild(new Label { Text = $"{NameOf(rules.Spice)}, {NameOf(rules.Herb)} or {NameOf(rules.Gemstone)}, picked first" });
+        grid.AddChild(new Label { Text = $"{string.Join(", ", Containers.Reagents(loot, rules).Select(NameOf))}: one, picked first" });
         Row(grid, $"{loot.ReagentChance}%", Count(loot.ReagentMin, loot.ReagentMax));
         for (var i = 0; i < loot.Drops.Count; i++)
         {

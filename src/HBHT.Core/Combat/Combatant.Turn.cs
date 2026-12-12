@@ -1,36 +1,28 @@
 using System.Numerics;
 using HBHT.Core.Characters;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Combat;
 
 public sealed partial class Combatant
 {
     /// <summary>
-    /// The field's radius by modified Dexterity (<c>Combat.RadiusByDexterity</c>, <c>0x800E0C20</c>): the radius is the
-    /// first place whose byte is at least the Dexterity, 14 past the end.
+    /// The field's radius a modified <paramref name="value"/> of <paramref name="stat"/> gives alone (<c>UpdateRadius</c>'s first part):
+    /// how many of the stat's field thresholds it's above (<see cref="StatRecord.Field"/>, ADR 0047). 1.0's are Dexterity's: 0 at 0, 3
+    /// for 1–3, 4 for 4–7, up to 13 for 37–38 and 14 above, which the cap takes back to 13.
     /// </summary>
-    public static readonly IReadOnlyList<byte> RadiusByDexterity = [0, 0, 0, 3, 7, 12, 16, 21, 26, 28, 30, 33, 36, 38];
-
-    /// <summary>The field's most (<c>UpdateRadius</c>'s cap).</summary>
-    public const int MostRadius = 13;
-
-    /// <summary>How much farther than their bodies' radii two combatants reach each other (<c>0x800D2810</c>).</summary>
-    public const float Reach = 0.75f;
-
-    /// <summary>
-    /// The field's radius by Dexterity alone (<c>UpdateRadius</c>'s first part): 0 at 0, 3 for 1–3, 4 for 4–7, up to 13
-    /// for 37–38 and 14 above, which the cap takes back to 13.
-    /// </summary>
-    public static int RadiusFor(int dexterity)
+    public static int RadiusFor(StatRecord stat, int value)
     {
+        var field = stat.Field ?? [];
         var radius = 0;
-        while (radius < RadiusByDexterity.Count && RadiusByDexterity[radius] < dexterity)
+        while (radius < field.Count && field[radius] < value)
             radius++;
         return radius;
     }
 
     /// <summary>
-    /// Works out its field's radius (<c>Combatant.UpdateRadius</c>, <c>0x8005F29C</c>): its modified Dexterity's band;
+    /// Works out its field's radius (<c>Combatant.UpdateRadius</c>, <c>0x8005F29C</c>), by the combat record's field rules
+    /// (<see cref="FieldRules"/>, ADR 0047), whose numbers here are 1.0's: its modified Dexterity's band;
     /// then each timed effect in its slot's order, Haste adding its level and Stellar Gravity taking its level away, to
     /// no less than 1; then 1 at most while an opponent is within reach (<see cref="CombatantFlags.Engaged"/>, set or
     /// cleared here, which also stops a performance), or while performing, and 1 near the Shadow; 13 at most; and 0 for
@@ -38,27 +30,27 @@ public sealed partial class Combatant
     /// </summary>
     public void UpdateRadius(Battle battle)
     {
-        var radius = RadiusFor(Sheet.Stats.Modified(Stat.Dexterity));
+        var rules = battle.Rules.Field;
+        var radius = StatId.TryFromRecord(rules.By) is { } by ? RadiusFor(Sheet.Rules[by], Sheet.Stats.Modified(by)) : 0;
         radius = RadiusWithEffects(radius);
         Flags &= ~CombatantFlags.Engaged;
         if (!battle.FreeOfOpponents(this))
         {
             Flags |= CombatantFlags.Engaged;
-            radius = Math.Min(radius, 1);
+            radius = Math.Min(radius, rules.Held);
             if (Performing)
                 StopPerforming(battle);
         }
         else if (Performing)
         {
-            radius = Math.Min(radius, 1);
+            radius = Math.Min(radius, rules.Held);
         }
         else if (battle.NearShadow(this))
         {
             battle.CaughtInVortex(this);
-            radius = 1;
+            radius = rules.Held;
         }
-        if (radius > MostRadius)
-            radius = MostRadius;
+        radius = Math.Min(radius, rules.Most);
         if (battle.Rooted(Entity))
             radius = 0;
         Radius = radius;
@@ -82,7 +74,7 @@ public sealed partial class Combatant
     /// <summary>
     /// Whether <paramref name="other"/> is within reach (<c>Combatant.IsWithinReach</c>, <c>0x8006011C</c>): both read
     /// from their bodies first, then the distance across the ground is at most each body's larger radius, scaled or
-    /// not, summed, and <see cref="Reach"/>.
+    /// not, summed, and the combat record's <see cref="FieldRules.Reach"/>.
     /// </summary>
     public bool IsWithinReach(Battle battle, Combatant other)
     {
@@ -91,7 +83,7 @@ public sealed partial class Combatant
             return false;
         SyncFromBody(battle);
         other.SyncFromBody(battle);
-        var reach = BodyReach(this) + BodyReach(other) + Reach;
+        var reach = BodyReach(this) + BodyReach(other) + battle.Rules.Field.Reach;
         return Vector2.Distance(Cell, other.Cell) <= reach;
 
         static float BodyReach(Combatant c) => Math.Max(c.Body.ScaledRadius, c.Body.Sphere.Radius);
@@ -163,14 +155,12 @@ public sealed partial class Combatant
     public void SaveStartPosition() => TurnStart = Cell;
 
     /// <summary>
-    /// Whether it can act (<c>Combatant.UpdateActive</c>, <c>0x8006615C</c>): not with no Intelligence, Willpower,
-    /// Dexterity or Strength left, nor held by an immobilising effect (<see cref="IsImmobilised"/>).
+    /// Whether it can act (<c>Combatant.UpdateActive</c>, <c>0x8006615C</c>): not with none left of a stat acting needs
+    /// (<see cref="RoundRules.Acting"/>: Intelligence, Willpower, Dexterity and Strength), nor held by an immobilising effect (<see cref="IsImmobilised"/>).
     /// </summary>
     public void UpdateActive(Battle battle)
     {
-        var stats = Sheet.Stats;
-        var able = stats.Modified(Stat.Intelligence) != 0 && stats.Modified(Stat.Willpower) != 0
-            && stats.Modified(Stat.Dexterity) != 0 && stats.Modified(Stat.Strength) != 0 && !IsImmobilised;
+        var able = !IsImmobilised && battle.Rules.Round.Acting.All(s => StatId.TryFromRecord(s) is not { } stat || Sheet.Stats.Modified(stat) != 0);
         Flags = able ? Flags | CombatantFlags.Active : Flags & ~CombatantFlags.Active;
     }
 

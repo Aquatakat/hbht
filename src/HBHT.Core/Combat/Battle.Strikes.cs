@@ -149,17 +149,16 @@ public sealed partial class Battle
         var roll = random.RollD(1, 100);
         var adjusted = HitFormulas.Turn(roll, chance, attack.Critical, a.Sheet, random);
         var skill = WeaponSkill(a.Sheet, weapon);
-        var experience = skill < 6 ? (byte)((8 - skill) * (8 - skill)) : 5;
         var strike = new AttackOutcome(chance, roll, adjusted, 0, behind);
         if (!strike.Hit)
         {
-            GainExperience(a, experience >> 1, weapon.Skill);
+            GainExperience(a, skill, made: false, weapon.Skill);
             LogMiss(a, t, ranged);
             return strike;
         }
         var damage = Damage(a, chance, adjusted, t, attack, behind);
         if (!ranged)
-            GainExperience(a, experience, weapon.Skill);
+            GainExperience(a, skill, made: true, weapon.Skill);
         var line = Line2(strike.Critical ? CriticalLine : AttacksLine, a, t);
         Write(line);
         Lines.Queue(line);
@@ -168,7 +167,7 @@ public sealed partial class Battle
         else
             LogHpLoss(t, damage);
         if (ranged)
-            GainExperience(a, experience, weapon.Skill);
+            GainExperience(a, skill, made: true, weapon.Skill);
         return strike with { Damage = damage };
     }
 
@@ -237,21 +236,22 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// A chance to learn from an attack (<c>Combatant.GainSkillExperience</c>, <c>0x80062650</c>): a d100, always; at or under a tenth
-    /// of <paramref name="points"/>, the weapon skill's base rises a level (<see cref="CharacterSkills.Train"/>).
+    /// A chance to learn from an attack (<c>Combatant.GainSkillExperience</c>, <c>0x80062650</c>): a d100, always; at or under what the
+    /// combat record gives a skill at <paramref name="level"/> (<see cref="CombatRecord.Improvement"/>, ADR 0047), the weapon skill's base
+    /// rises a level (<see cref="CharacterSkills.Train"/>).
     /// </summary>
-    private void GainExperience(Combatant a, int points, SkillId weapon)
+    /// <param name="level">The weapon skill's modified level as the attack was made.</param>
+    private void GainExperience(Combatant a, int level, bool made, SkillId weapon)
     {
-        var roll = Game.Random.Combat.RollD(1, 100);
-        if (roll <= ((int)(points * 0.1f) & 0xFF))
+        if (Game.Random.Combat.RollD(1, 100) <= _rules.Improvement.Chance(level, made))
             a.Sheet.Skills.Train(weapon, 1);
     }
 
-    /// <summary>A weapon skill's chance to learn, as <see cref="GainExperience(Combatant, int, SkillId)"/>; a mod's own weapon skill isn't played, but the roll is.</summary>
-    private void GainExperience(Combatant a, int points, RecordId weapon)
+    /// <summary>A weapon skill's chance to learn, as <see cref="GainExperience(Combatant, int, bool, SkillId)"/>; a mod's own weapon skill isn't played, but the roll is.</summary>
+    private void GainExperience(Combatant a, int level, bool made, RecordId weapon)
     {
         if (SkillId.TryFromRecord(weapon) is { } id)
-            GainExperience(a, points, id);
+            GainExperience(a, level, made, id);
         else
             Game.Random.Combat.RollD(1, 100);
     }

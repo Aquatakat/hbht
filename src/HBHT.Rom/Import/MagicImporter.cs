@@ -35,7 +35,7 @@ internal static class MagicImporter
     /// The magic record. The weights are the code's integers (<c>Combatant.CastChance</c>: Intelligence × 4 + level × 6 + character
     /// level, at least 5; <c>Combatant.ResistRoll</c>: Willpower × 3 + Endurance + level), the 600 a round is
     /// <c>EffectRecord.Age</c> (<c>0x8007ABD8</c>), the 2 enemies disabled at most is <c>Combatant.CheckDisableLimit</c>
-    /// (<c>0x80063A00</c>), 10 the top of <c>ResolveCastRoll</c>'s improvement, and 15 and 7 the sizes of the arrays at
+    /// (<c>0x80063A00</c>), the improvement (<see cref="BattleFacts.Spell"/>) and its top, 10, are <c>ResolveCastRoll</c>'s, and 15 and 7 the sizes of the arrays at
     /// <c>entity+0x34</c> and <c>+0x38</c>. The roll is turned by Wizard, as a blow's by Warrior (<see cref="HitFacts.CastCritical"/>).
     /// The floats are the code segment's, read per ROM.
     /// </summary>
@@ -45,7 +45,7 @@ internal static class MagicImporter
         new ResistRoll(3, 1, 1, factors.SameAspect, factors.OtherAspect),
         RoundTicks: 600,
         MostDisabled: 2,
-        factors.Improvement,
+        BattleFacts.Spell(factors.Improvement),
         MaxLevel: 10);
 
     /// <summary>The Stealth potion, whose effects alone outlast a battle (<c>Entity.ClearEffects</c>, <c>0x80071830</c>; <see cref="ItemRecord.KeptAfterBattle"/>).</summary>

@@ -81,7 +81,8 @@ internal static class SkillActionData
 
     public static readonly SkillAction Perform = new("perform", "Perform", SkillActionPlaces.Battle, ActionTarget.Self,
         Check: new SkillCheck(SkillCheckWho.Chosen, PerLevel: 10, Stats: new Dictionary<RecordId, int> { [Intelligence] = 2 }, PassesAtTotal: true),
-        Effects: [new PerformanceEffect(new ChanceScale(1.05f, 0.01f), new ChanceScale(0.95f, -0.01f), Stamina: 3, StaminaPerRound: 1)]);
+        Effects: [new PerformanceEffect(new ChanceScale(1.05f, 0.01f), new ChanceScale(0.95f, -0.01f), Stamina: 3, StaminaPerRound: 1,
+            BattleData.Performance)]);
 
     /// <summary>The Healer's action <paramref name="action"/>, as a member takes it up.</summary>
     public static SkillActionChoice Healer(SkillAction action) => new(Skill.Healer, action);

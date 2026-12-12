@@ -310,6 +310,16 @@ public enum CodeTable
     /// reads: a melee blow rolls a d6 more for each the attacker's modified Strength is above.
     /// </summary>
     StrengthTiers,
+    /// <summary>
+    /// The field's thresholds by Dexterity, 14 bytes (<c>Combat.RadiusByDexterity</c>, <c>0x800E0C20</c> in 1.0), which
+    /// <c>Combatant.UpdateRadius</c> (<c>0x8005F29C</c>) reads: the radius is the first place whose byte is at least the modified Dexterity.
+    /// </summary>
+    DexterityFields,
+    /// <summary>
+    /// The share of each kind of enemy a party below their level is spared, 4 floats (<c>0x800CD470</c> in 1.0), by the party's level × 3 ÷
+    /// theirs (<c>BattleSetup.TrimByLevel</c>, <c>0x800088E4</c>); the last, 0, is never read.
+    /// </summary>
+    LevelTrim,
     /// <summary>"Lay On Hands", the combat menu's row for the skill (<c>0x800D4880</c> in 1.0, <c>CombatMenu.PickLayOnHands</c>), a C string.</summary>
     CombatLayOnHands,
     /// <summary>"Heal With Herbs", the row for the skill (<c>0x800D4890</c> in 1.0, <c>CombatMenu.PickHealWithHerbs</c>), a C string.</summary>

@@ -39,7 +39,7 @@ public sealed class BattleTurnTests
     [InlineData(99, 14)]
     public void TheRadiusIsTheFirstPlaceInTheTableWhoseByteReachesTheDexterity(int dexterity, int radius)
     {
-        Assert.Equal(radius, Combatant.RadiusFor(dexterity));
+        Assert.Equal(radius, Combatant.RadiusFor(Characters.Rules[Stat.Dexterity], dexterity));
     }
 
     private static Battle Alone(Combatant fighter) => BattleFixtures.Create(1, 0, fighter);
@@ -154,7 +154,6 @@ public sealed class BattleTurnTests
 
         fighter.UpdateRadius(battle);
 
-        Assert.Equal(Combatant.MostRadius, fighter.Radius);
         Assert.Equal(13, fighter.Radius);
     }
 

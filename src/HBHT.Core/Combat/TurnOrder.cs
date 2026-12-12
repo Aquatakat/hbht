@@ -1,5 +1,6 @@
 using HBHT.Core.Characters;
 using HBHT.Core.Rng;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Combat;
 
@@ -18,38 +19,32 @@ public sealed class TurnOrder
     /// <summary>The turn now (<c>+0x31</c>).</summary>
     public int Now { get; internal set; }
 
-    /// <summary>The alternation toggle (<c>+0x34</c>): the 18–24 and 30–34 bands take their extra turn while it's set.</summary>
+    /// <summary>The alternation toggle (<c>+0x34</c>): a band with an alternate (1.0's 18–24 and 30–34) takes it while it's set.</summary>
     public bool Toggle { get; internal set; }
 
     /// <summary>
-    /// A combatant's turns a round by its <b>base</b> Dexterity (<c>Combatant.TurnsPerRound</c>, <c>0x8005F4D0</c>): none at 0,
-    /// 1 below 18, 1 or 2 by the toggle to 24, 2 to 29, 2 or 3 by the toggle to 34, and 3 from 35. The base is capped, as
-    /// the original's (<c>Stats.Base</c>, <c>0x8007B4D0</c>), at 30 in the data, so 35 isn't reached.
+    /// The turns a round a <b>base</b> <paramref name="value"/> of <paramref name="stat"/> gives (<c>Combatant.TurnsPerRound</c>,
+    /// <c>0x8005F4D0</c>), by the last of the stat's bands it reaches (<see cref="StatRecord.Turns"/>, ADR 0047); none under the first.
+    /// 1.0's are Dexterity's: none at 0, 1 below 18, 1 or 2 by the toggle to 24, 2 to 29, 2 or 3 by the toggle to 34, and 3 from 35.
+    /// The base is capped, as the original's (<c>Stats.Base</c>, <c>0x8007B4D0</c>), at 30 in the data, so 35 isn't reached.
     /// </summary>
-    public static int TurnsPerRound(int dexterity, bool toggle) => dexterity switch
-    {
-        <= 0 => 0,
-        < 18 => 1,
-        <= 24 => toggle ? 2 : 1,
-        <= 29 => 2,
-        <= 34 => toggle ? 3 : 2,
-        _ => 3,
-    };
+    public static int TurnsPerRound(StatRecord stat, int value, bool toggle) =>
+        stat.Turns?.LastOrDefault(b => b.From <= value) is not { } band ? 0 : toggle ? band.Alternate ?? band.Turns : band.Turns;
 
     /// <summary>
     /// Builds the round's turns (<c>TurnOrder.Build</c>, <c>0x8006A16C</c>): of the combatants alive and in play, counting
-    /// those able to act, each that can act has its turns a round. Every third turn comes first, then every second, then
+    /// those able to act, each that can act has its turns a round, by the stat the combat record names
+    /// (<see cref="RoundRules.TurnsBy"/>). Every last turn comes first (1.0's third), then the one before it, down to
     /// every first, each group in random order: a slot drawn from all of them (<c>Rng.Range</c>) until each of the group's
     /// is drawn, drawing again on one not in it. Before them, with the toggle set, one turn for each with none.
     /// </summary>
     public void Build(Battle battle, IRandom random)
     {
         var n = battle.InPlay;
-        var third = new bool[n];
-        var second = new bool[n];
-        var first = new bool[n];
+        var by = StatId.TryFromRecord(battle.Rules.Round.TurnsBy);
+        var turns = new int[n];
         var none = new bool[n];
-        int all = 0, party = 0, enemies = 0;
+        int all = 0, party = 0, enemies = 0, most = 0;
         for (var i = 0; i < n; i++)
         {
             if (battle.Slots[i] is not { } c || c.Sheet.IsDead || c.Flags.HasFlag(CombatantFlags.Gone))
@@ -61,25 +56,18 @@ public sealed class TurnOrder
                 enemies++;
             if (!c.Active)
                 continue;
-            switch (TurnsPerRound(c.Sheet.Stats.Base(Stat.Dexterity), Toggle))
-            {
-                case 0:
-                    none[i] = Toggle;
-                    break;
-                case 1:
-                    first[i] = true;
-                    break;
-                case 2:
-                    second[i] = first[i] = true;
-                    break;
-                default:
-                    third[i] = second[i] = first[i] = true;
-                    break;
-            }
+            turns[i] = by is { } stat ? TurnsPerRound(c.Sheet.Rules[stat], c.Sheet.Stats.Base(stat), Toggle) : 0;
+            most = Math.Max(most, turns[i]);
+            none[i] = turns[i] == 0 && Toggle;
         }
         battle.ActiveCounts = (all, party, enemies);
         _turns.Clear();
-        foreach (var group in new[] { none, third, second, first })
+        Draw(none);
+        for (var turn = most; turn > 0; turn--)
+            Draw([.. turns.Select(t => t >= turn)]);
+        Now = 0;
+
+        void Draw(bool[] group)
         {
             for (var left = group.Count(t => t); left > 0;)
             {
@@ -91,7 +79,6 @@ public sealed class TurnOrder
                 left--;
             }
         }
-        Now = 0;
     }
 
     /// <summary>The combatant whose turn it is, or null with none.</summary>

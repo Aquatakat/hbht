@@ -244,7 +244,49 @@ public sealed class ValidationTests : IDisposable
         "fallback": "aidyn:entity/0x02BB", "defaultArena": "aidyn:chunk/16/A01", "lootGoldMultiplier": 2, "ai": "mymod:ai/0",
         "text": { "noSpells": "", "noItems": "", "aura": { "follower": "", "leader": "", "hitpoints": "", "level": "", "protection": "",
           "immune": "", "resistant": "", "vulnerable": "", "resistantBelow": 2 } },
+        "round": { "turnsBy": "aidyn:stat/2", "acting": ["aidyn:stat/0"], "clockTicks": 600 },
+        "field": { "by": "aidyn:stat/2", "most": 13, "held": 1, "reach": 0.75, "shootBeyond": 2 },
+        "enemies": { "most": 12, "onField": 4, "trim": [0.3] }, "rewards": { "shared": false, "fledPay": true },
+        "improvement": { "from": 8, "below": 6, "above": 5, "failed": 0.5, "share": 0.1 },
         """;
+
+    [Fact]
+    public void ABattlesNumbersTheCoreCantPlayByAreProblems()
+    {
+        var bad = Combats.Rules(RecordId.Parse("aidyn:entity/0x02BB")) with
+        {
+            Id = RecordId.Parse("mymod:combat/1"),
+            Round = new RoundRules(RecordId.Parse("mymod:stat/1"), [RecordId.Parse("aidyn:skill/0")], -1),
+            Field = new FieldRules(RecordId.Parse("aidyn:skill/2"), Most: 3, Held: 4, Reach: -1, ShootBeyond: -1),
+            Enemies = new EnemyCounts(Most: 13, OnField: 5, [0.5f, 1.5f]),
+            Improvement = new UseImprovement(8, 6, -5, 0.5f, 0.1f),
+            Ai = RecordId.Parse("mymod:ai/0"),
+        };
+        var good = Combats.Rules(bad.Fallback) with { Id = RecordId.Parse("mymod:combat/0"), Ai = bad.Ai };
+        var stat = new StatRecord(RecordId.Parse("mymod:stat/0"), "Luck", null, 30, 40, 12, Turns: BattleData.DexterityTurns, Field: BattleData.DexterityField);
+        static string Json<T>(params T[] records) => System.Text.Json.JsonSerializer.Serialize(records, PluginJson.Options);
+        var set = PluginSet.Load([Plugin("mymod", null, ("combat.json", Json(good, bad)), ("ai.json", AiJson), ("stats.json", Json(
+            stat, stat with { Id = RecordId.Parse("mymod:stat/1"), Turns = [new TurnBand(5, 1), new TurnBand(5, -1)], Field = [3, 2] })))]);
+
+        Assert.Equal(
+        [
+            ("mymod:combat/1", "enemies.most"),
+            ("mymod:combat/1", "enemies.onField"),
+            ("mymod:combat/1", "enemies.trim"),
+            ("mymod:combat/1", "field.by"),
+            ("mymod:combat/1", "field.held"),
+            ("mymod:combat/1", "field.reach"),
+            ("mymod:combat/1", "field.shootBeyond"),
+            ("mymod:combat/1", "improvement"),
+            ("mymod:combat/1", "round.acting[0]"),
+            ("mymod:combat/1", "round.clockTicks"),
+            ("mymod:combat/1", "round.turnsBy"),
+            ("mymod:stat/1", "field"),
+            ("mymod:stat/1", "turns"),
+        ],
+            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
+                .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
+    }
 
     [Fact]
     public void HittingFormulasReadAndOnesTheCoreCantEvaluateAreProblems()

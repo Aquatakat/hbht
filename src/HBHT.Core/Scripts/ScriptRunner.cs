@@ -129,7 +129,6 @@ public sealed class ScriptRunner
     /// <summary>What a script's text says where the first party member's name goes (<c>HBHT.Rom</c>'s <c>DialogueText.Player</c>).</summary>
     public const string PlayerToken = "{player}";
     private const int MaxLines = 9;
-    private const int MaxEnemies = 12;
 
     /// <summary>Steps through nodes without the player before the runner gives up on a loop.</summary>
     private const int MaxSteps = 10_000;
@@ -575,7 +574,7 @@ public sealed class ScriptRunner
                     _cameraTime = time.Ticks;
                     break;
                 case ScriptOp.BattleAddEnemy enemy:
-                    if (_enemies.Count == MaxEnemies)
+                    if (_enemies.Count == Combat.Battle.MaxEnemies)
                     {
                         Fault($"Node {node} adds a thirteenth enemy: the original crashes (\"Too many monsters\").");
                         return;

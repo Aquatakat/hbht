@@ -322,18 +322,15 @@ public sealed class GameState : IScriptWorld
         Flags.MarkOutOfDate();
     }
 
-    /// <summary>How far a combatant's turn moves the clock on (<c>World.AdvanceTurn</c>): 600, ten in-game seconds.</summary>
-    public const uint TurnTime = 600;
-
     /// <summary>
     /// A combatant's turn begins (<c>World.AdvanceTurn</c>, <c>0x8007C01C</c>, from <c>TurnOrder.Advance</c>): the clock
-    /// moves on <see cref="TurnTime"/> within the year (<c>World.WrapYear</c>), and <c>World.Update</c> follows, so the
+    /// moves on <paramref name="ticks"/> (<see cref="RoundRules.ClockTicks"/>, 1.0's 600) within the year (<c>World.WrapYear</c>), and <c>World.Update</c> follows, so the
     /// weather rolls if the part of the day has changed and the flags over them are out of date. Time played
     /// doesn't move on, and no effects age.
     /// </summary>
-    public void AdvanceTurn()
+    public void AdvanceTurn(int ticks)
     {
-        Clock.Time = (uint)((Clock.Time + (ulong)TurnTime) % GameClock.Year);
+        Clock.Time = (uint)((Clock.Time + (ulong)ticks) % GameClock.Year);
         Weather.Frame(Clock.Date.PartOfDay, Clock.Date.Season, Terrain(Weather.Terrain), Random.World, Random.Cosmetic);
         Flags.MarkOutOfDate();
     }

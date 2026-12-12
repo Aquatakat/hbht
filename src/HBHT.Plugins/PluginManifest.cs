@@ -175,8 +175,11 @@ public static class BasePlugin
     /// player; and each npc's and encounter's <c>hunts</c>.
     /// 90 makes the derived flags over the runs of flags 1.0 keeps numbers in checks of the numbers themselves (ADR 0046): the calendar's,
     /// the rain's and the party's best stats and skills'. The state flags record no longer names the runs, whose flags lose their labels.
+    /// 91 gives the combat record its <c>round</c>, <c>field</c>, <c>enemies</c>, <c>rewards</c> and <c>improvement</c> (ADR 0047), Dexterity's
+    /// record its <c>turns</c> and its <c>field</c>, read from the ROM as the enemies' <c>trim</c> is, and the performance its
+    /// <c>improvement</c>; the magic record's becomes the same five numbers in place of its share alone.
     /// </summary>
-    public const int ImporterVersion = 90;
+    public const int ImporterVersion = 91;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

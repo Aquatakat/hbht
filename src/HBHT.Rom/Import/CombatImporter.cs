@@ -21,7 +21,7 @@ internal static class CombatImporter
     public static void Import(ImportContext ctx)
     {
         ctx.Report("Combat");
-        ctx.WriteRecords("combat.json", new[] { BuildCombat(ctx.Engine, ReadText(ctx.Rom), ctx.ArenaChunks,
+        ctx.WriteRecords("combat.json", new[] { BuildCombat(ctx.Engine, ReadText(ctx.Rom), BattleFacts.ReadTrim(ctx.Rom), ctx.ArenaChunks,
             WorldImporter.FirstScriptObject(ctx.Chunks, ctx.Archive, GameOverMap, ctx.Engine.GameOverScript)) });
         ctx.WriteRecords("ai.json", new[] { AiFacts.Ai });
     }
@@ -66,13 +66,16 @@ internal static class CombatImporter
     /// <summary>
     /// The combat record: the Skeleton 0xBB (<c>BattleSetup.FillEnemies</c>), arena 0 as the arena a script's battle takes when it names
     /// none, the game over's script object, the first in its map (<see cref="GameOverMap"/>) that plays the script the ROM's list names
-    /// (<see cref="EngineTables.GameOverScript"/>), the Shadow's rules, 1.0's hitting (<see cref="HitFacts"/>, ADR 0043), and its AI, written beside it
+    /// (<see cref="EngineTables.GameOverScript"/>), the Shadow's rules, 1.0's rounds, fields, enemy counts, rewards and weapon skills'
+    /// improvement (<see cref="BattleFacts"/>, ADR 0047), its hitting (<see cref="HitFacts"/>, ADR 0043), and its AI, written beside it
     /// (<see cref="AiFacts"/>, ADR 0044). What the code keeps about one entity or item goes on it
     /// (<see cref="Entities"/>, <see cref="Items"/>), and about one battle on what starts it (<see cref="BattleRules"/>).
     /// </summary>
+    /// <param name="trim">The share of each kind a party below the enemies' level is spared (<see cref="BattleFacts.ReadTrim"/>).</param>
     /// <param name="arenas">The arenas' chunks by number (<see cref="Arenas.Chunks"/>); without them, the Battlefields' A01.</param>
     /// <param name="gameOver">The game over's script object, if it's known.</param>
-    internal static CombatRecord BuildCombat(EngineTables tables, CombatText text, IReadOnlyList<RecordId>? arenas = null, RecordId? gameOver = null)
+    internal static CombatRecord BuildCombat(EngineTables tables, CombatText text, IReadOnlyList<float> trim, IReadOnlyList<RecordId>? arenas = null,
+        RecordId? gameOver = null)
     {
         RecordId At(int place) => EntityAt(tables, place);
         return new CombatRecord(
@@ -82,6 +85,11 @@ internal static class CombatImporter
             LootGoldMultiplier: 2,
             GameOver: gameOver is { } from ? new GameOverScene(from) : null,
             Text: text,
+            Round: BattleFacts.Round,
+            Field: BattleFacts.Field,
+            Enemies: BattleFacts.Enemies(trim),
+            Rewards: BattleFacts.Rewards,
+            Improvement: BattleFacts.Weapon,
             Shadow: Shadow(At),
             Hitting: HitFacts.Hitting,
             Ai: AiFacts.Id);

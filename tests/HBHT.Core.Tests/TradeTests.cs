@@ -711,6 +711,16 @@ public class ContainerRollTests
     }
 
     [Fact]
+    public void ATableWithReagentsOfItsOwnPicksEvenlyFromThoseAlone()
+    {
+        var table = TradeData.Table(0, 0, 100, 1, 1) with { Reagents = [TradeData.Herb.Id, TradeData.Gem.Id] };
+
+        var roll = Containers.Roll(table, Rules, 2, new ScriptedRandom(RandomFor.Range(0, 1, 1), RandomFor.D(100, 1)));
+
+        Assert.Equal(TradeData.Gem.Id, Assert.Single(roll.Items).Item);
+    }
+
+    [Fact]
     public void ARollAtTheChanceHitsAndOneOverMisses()
     {
         var table = TradeData.Table(0, 0, 20, 1, 1);

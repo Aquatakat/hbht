@@ -41,6 +41,7 @@ public sealed partial class Battle
                 if (Game.Plugins.TryGet<EntityRecord>(entity) is { } record && ReserveFleesOnArrival(record))
                 {
                     NextReserve++;
+                    _fled.Add(entity);
                     Gui.MarkReserveFled(entity);
                     _reinforcementsFled = true;
                     continue;

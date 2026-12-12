@@ -49,12 +49,12 @@ public sealed partial class Battle
         var plugins = game.Plugins;
         var rules = plugins.Singleton<CombatRecord>();
         var random = game.Random.Combat;
-        var list = setup.EnemyList(game.Party, e => plugins.TryGet<EntityRecord>(e)?.Sheet?.Level ?? 0, random, rules.Fallback).ToList();
+        var list = setup.EnemyList(game.Party, e => plugins.TryGet<EntityRecord>(e)?.Sheet?.Level ?? 0, random, rules).ToList();
 
         // Combat.FindSholeh: she's taken from the first four to fight with the party, and the list closes up
         // (EntityCombat.FightsForParty; the first such).
-        var onField = Math.Min(list.Count, OnField);
-        var ally = list.Take(OnField).Cast<RecordId?>().FirstOrDefault(e => plugins.TryGet<EntityRecord>(e!.Value)?.Combat?.FightsForParty == true);
+        var onField = Math.Min(list.Count, rules.Enemies.OnField);
+        var ally = list.Take(rules.Enemies.OnField).Cast<RecordId?>().FirstOrDefault(e => plugins.TryGet<EntityRecord>(e!.Value)?.Combat?.FightsForParty == true);
         if (ally is { } sholeh)
         {
             list.RemoveAt(list.IndexOf(sholeh));

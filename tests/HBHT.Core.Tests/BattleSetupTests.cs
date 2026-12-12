@@ -40,8 +40,10 @@ public sealed class BattleSetupTests
     /// <summary>The combat record's fallback, a Skeleton.</summary>
     private static readonly RecordId Fallback = Entity(0x0263);
 
+    private static readonly CombatRecord Rules = Combats.Rules(Fallback);
+
     private static IReadOnlyList<RecordId> Fill(BattleSetup setup, IRandom random, int partyLevel = 1, Func<RecordId, int>? level = null) =>
-        setup.FillEnemies(PartyOfLevel(partyLevel), level ?? (_ => 1), random, Fallback);
+        setup.FillEnemies(PartyOfLevel(partyLevel), level ?? (_ => 1), random, Rules);
 
     // Pass 1 (0x80008EC8): the sure ones, each kind's least, in the kinds' order. Nothing is drawn when no kind has a range.
     [Fact]
@@ -60,6 +62,22 @@ public sealed class BattleSetupTests
         var list = Fill(Fight(0, 12, Kind(A, 0, 0), Kind(B, 2, 2)), new ScriptedRandom());
 
         Assert.Equal(Repeated((B, 2)), list);
+    }
+
+    // EnemyCounts: the list stops at the combat record's most, and a party below the enemies' level is spared its trim's share of each
+    // kind, by as many equal parts of the enemies' level as the trim has.
+    [Fact]
+    public void AModsCountsHoldTheListAndTrimIt()
+    {
+        var rules = Rules with { Enemies = new EnemyCounts(Most: 6, OnField: 2, [0.5f, 0.25f]) };
+        IReadOnlyList<RecordId> List(int partyLevel) => Fight(0, 12, Kind(A, 4, 4), Kind(B, 4, 4))
+            .FillEnemies(PartyOfLevel(partyLevel), _ => 10, new ScriptedRandom(), rules);
+
+        Assert.Equal(Repeated((A, 4), (B, 2)), List(10));
+        Assert.Equal(Repeated((A, 2), (B, 1)), List(4));
+        Assert.Equal(Repeated((A, 3), (B, 2)), List(5));
+        Assert.Equal(6, BattleSetup.Scripted([.. Enumerable.Repeat(A, 10)], A01, 0, 0, canFlee: true, null)
+            .EnemyList(PartyOfLevel(), _ => 1, new ScriptedRandom(), rules).Count);
     }
 
     // Pass 1 stops as the list reaches the party's most (n >= MaxSize), and pass 2 doesn't run: no draws.
@@ -287,7 +305,7 @@ public sealed class BattleSetupTests
         var setup = BattleSetup.Scripted([A, B, A, C], A03, 0, 0, canFlee: true, null);
         var random = new ScriptedRandom();
 
-        var list = setup.EnemyList(PartyOfLevel(), _ => 99, random, Fallback);
+        var list = setup.EnemyList(PartyOfLevel(), _ => 99, random, Rules);
 
         Assert.Equal([A, B, A, C], list);
     }
@@ -297,7 +315,7 @@ public sealed class BattleSetupTests
     {
         var setup = BattleSetup.Scripted([A, A, A, A, A, A, A, A, A, A], A01, 0, 0, canFlee: true, null);
 
-        Assert.Equal(10, setup.EnemyList(PartyOfLevel(), _ => 50, new ScriptedRandom(), Fallback).Count);
+        Assert.Equal(10, setup.EnemyList(PartyOfLevel(), _ => 50, new ScriptedRandom(), Rules).Count);
     }
 
     [Fact]
@@ -305,7 +323,7 @@ public sealed class BattleSetupTests
     {
         var setup = BattleSetup.Scripted([.. Enumerable.Repeat(A, 15)], A01, 0, 0, canFlee: true, null);
 
-        Assert.Equal(12, setup.EnemyList(PartyOfLevel(), _ => 1, new ScriptedRandom(), Fallback).Count);
+        Assert.Equal(12, setup.EnemyList(PartyOfLevel(), _ => 1, new ScriptedRandom(), Rules).Count);
     }
 
     [Fact]
@@ -314,7 +332,7 @@ public sealed class BattleSetupTests
         var setup = Fight(0, 12, Kind(A, 1, 2));
         var random = new ScriptedRandom(BattleDice.Range(0, 1, 1));
 
-        Assert.Equal(Repeated((A, 2)), setup.EnemyList(PartyOfLevel(), _ => 1, random, Fallback));
+        Assert.Equal(Repeated((A, 2)), setup.EnemyList(PartyOfLevel(), _ => 1, random, Rules));
         Assert.Equal(0, random.Remaining);
     }
 

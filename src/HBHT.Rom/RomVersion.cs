@@ -71,6 +71,7 @@ public static class RomVersions
         new(CodeTable.SpellVisualPotionActor,     0xC4,   0x008DC38, 0x0097400),
         new(CodeTable.SpellVisualPotionAura,      0xE0,   0x008DCFC, 0x00974C4),
         // -0x10: the code from there on, and the data up to the camp tables.
+        new(CodeTable.LevelTrim,                  16,     0x00CE070, 0x00D8E70),
         new(CodeTable.ParticleTextures,           0x44,   0x00CE460, 0x00D94B8),
         new(CodeTable.ContainerSounds,            0x30,   0x00CE5D0, 0x00D9A40),
         new(CodeTable.AlwaysAnimated,             20,     0x00CE650, 0x00D9AC0),
@@ -143,6 +144,7 @@ public static class RomVersions
         new(CodeTable.FlycamSequences,            120,    0x00E15DC, 0x00F014C),
         new(CodeTable.BowKindWeapons,             9,      0x00E1808, 0x00F0378),
         new(CodeTable.ThrownKindWeapons,          9,      0x00E1814, 0x00F0384),
+        new(CodeTable.DexterityFields,            14,     0x00E1820, 0x00F0390),
         new(CodeTable.StrengthTiers,              8,      0x00E1830, 0x00F03A0),
         new(CodeTable.ArmorList,                  68,     0x00E1850, 0x00F03C0),
         new(CodeTable.DialogEntityList,           0x25,   0x00E1900, 0x00F0470),

@@ -67,9 +67,6 @@ public sealed record BattleSetup(
     /// <summary>A party's least and most enemies (<see cref="PartyObject.FewestFighters"/>, <see cref="PartyObject.MostFighters"/>).</summary>
     public (int Min, int Max) Size { get; init; } = (0, Battle.MaxEnemies);
 
-    /// <summary>The share of each kind the level trim drops, by the party's level over the enemies' in thirds (<c>0x800CD470</c>).</summary>
-    private static readonly float[] LevelTrim = [0.3f, 0.2f, 0.1f, 0f];
-
     /// <summary>
     /// A battle with a party (<paramref name="id"/>, <c>aidyn:mapobject/…</c>): its enemies, fleeing allowed, its encounter flag
     /// (<see cref="PartyObject.EncounterFlag"/>), and its own rules.
@@ -158,35 +155,36 @@ public sealed record BattleSetup(
         };
 
     /// <summary>
-    /// The enemy list, at most 12: an npc's or encounter's or a camp ambush's rolled (<see cref="FillEnemies"/>), or a script's as
+    /// The enemy list, at most the combat record's most (<see cref="EnemyCounts.Most"/>, 1.0's 12): an npc's or encounter's or a camp ambush's rolled (<see cref="FillEnemies"/>), or a script's as
     /// it gave them.
     /// </summary>
     /// <param name="party">The party, whose level the roll trims by.</param>
     /// <param name="level">An entity's level, by its record.</param>
-    /// <param name="fallback">The entity a roll come to none fights (<see cref="CombatRecord.Fallback"/>).</param>
-    public IReadOnlyList<RecordId> EnemyList(Characters.Party party, Func<RecordId, int> level, IRandom random, RecordId fallback) =>
-        Party is not null || Source == BattleSource.Camp ? FillEnemies(party, level, random, fallback)
-        : [.. Enemies.SelectMany(e => Enumerable.Repeat(e.Entity, e.Min)).Take(Battle.MaxEnemies)];
+    /// <param name="rules">The combat record: how many come (<see cref="EnemyCounts"/>), and whom a roll come to none fights (<see cref="CombatRecord.Fallback"/>).</param>
+    public IReadOnlyList<RecordId> EnemyList(Characters.Party party, Func<RecordId, int> level, IRandom random, CombatRecord rules) =>
+        Party is not null || Source == BattleSource.Camp ? FillEnemies(party, level, random, rules)
+        : [.. Enemies.SelectMany(e => Enumerable.Repeat(e.Entity, e.Min)).Take(rules.Enemies.Most)];
 
     /// <summary>
     /// An npc's or encounter's enemies (<c>BattleSetup.FillEnemies</c>, <c>0x80009374</c>): first each kind's least, in the kinds'
     /// order (<c>BattleSetup.SureKinds</c>, <c>0x80008EC8</c>); then, unless that reached the party's most, for each kind
     /// whose most is above its least, a roll of 0 to the difference more, in order (<c>BattleSetup.ChooseKinds</c>,
-    /// <c>0x800090A4</c>), stopping at the party's most or 12, and none at all if it comes to fewer than the party's least.
+    /// <c>0x800090A4</c>), stopping at the party's most or the combat record's (1.0's 12), and none at all if it comes to fewer than the party's least.
     /// Then, where the party's level is below the enemies' average, each kind loses a share by how far below
-    /// (<c>BattleSetup.TrimByLevel</c>, <c>0x800088E4</c>); and a list come to nothing is the <paramref name="fallback"/> alone, the
+    /// (<c>BattleSetup.TrimByLevel</c>, <c>0x800088E4</c>); and a list come to nothing is the fallback alone, the
     /// combat record's Skeleton (<c>EntityList[0xBB]</c>).
     /// </summary>
-    public IReadOnlyList<RecordId> FillEnemies(Characters.Party party, Func<RecordId, int> level, IRandom random, RecordId fallback)
+    public IReadOnlyList<RecordId> FillEnemies(Characters.Party party, Func<RecordId, int> level, IRandom random, CombatRecord rules)
     {
         var (least, most) = Size;
+        var room = rules.Enemies.Most;
         var list = new List<RecordId>();
         foreach (var kind in Enemies)
         {
             for (var i = 0; i < kind.Min; i++)
             {
                 list.Add(kind.Entity);
-                if (list.Count >= most || list.Count >= Battle.MaxEnemies)
+                if (list.Count >= most || list.Count >= room)
                     goto Sure;
             }
         }
@@ -196,7 +194,7 @@ public sealed record BattleSetup(
         if (list.Count > most)
             list.RemoveRange(most, list.Count - most);
         // Twelve sure ones under the party's most would have the original write a thirteenth; no party has so many.
-        if (list.Count < most && list.Count < Battle.MaxEnemies)
+        if (list.Count < most && list.Count < room)
         {
             foreach (var kind in Enemies)
             {
@@ -206,7 +204,7 @@ public sealed record BattleSetup(
                 for (var i = 0; i < extra; i++)
                 {
                     list.Add(kind.Entity);
-                    if (list.Count >= most || list.Count >= Battle.MaxEnemies)
+                    if (list.Count >= most || list.Count >= room)
                         goto Trim;
                 }
             }
@@ -214,24 +212,25 @@ public sealed record BattleSetup(
                 list.Clear();
         }
     Trim:
-        TrimByLevel(list, party, level);
-        return list.Count == 0 ? [fallback] : list;
+        TrimByLevel(list, party, level, rules.Enemies.Trim);
+        return list.Count == 0 ? [rules.Fallback] : list;
     }
 
     /// <summary>
     /// <c>BattleSetup.TrimByLevel</c>: where the party's average level is below the enemies', each kind in order loses
-    /// 0.3, 0.2 or 0.1 of its count, truncated, by the party's level × 3 over the enemies', from the front of the list. As
+    /// a share of its count, truncated, from the front of the list: <paramref name="trim"/>'s by the party's level × its length over the
+    /// enemies' (<see cref="EnemyCounts.Trim"/>, 1.0's 0.3, 0.2 or 0.1 by thirds). As
     /// the original's scan, an entry that moves up into a removed one's place is passed over.
     /// </summary>
-    private void TrimByLevel(List<RecordId> list, Characters.Party party, Func<RecordId, int> level)
+    private void TrimByLevel(List<RecordId> list, Characters.Party party, Func<RecordId, int> level, IReadOnlyList<float> trim)
     {
-        if (list.Count == 0 || party.Count == 0)
+        if (list.Count == 0 || party.Count == 0 || trim.Count == 0)
             return;
         var partyLevel = (byte)party.AverageLevel;
         var enemyLevel = list.Sum(level) / list.Count;
         if (enemyLevel == 0 || partyLevel >= enemyLevel)
             return;
-        var share = LevelTrim[(int)(partyLevel * 3f / enemyLevel)];
+        var share = trim[(int)(partyLevel * (float)trim.Count / enemyLevel)];
         foreach (var kind in Enemies)
         {
             var remove = (int)(list.Count(e => e == kind.Entity) * share);

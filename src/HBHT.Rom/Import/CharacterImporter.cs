@@ -288,7 +288,10 @@ internal static class CharacterImporter
     /// <summary>Strength's place among the stats, whose record carries its tiers (ADR 0043).</summary>
     private const int Strength = 4;
 
-    /// <summary>The seven stats, <c>aidyn:stat/0</c> to <c>6</c>, Strength with its tiers.</summary>
+    /// <summary>Dexterity's place among the stats, whose record carries the turns and the field it gives (ADR 0047).</summary>
+    private const int Dexterity = 2;
+
+    /// <summary>The seven stats, <c>aidyn:stat/0</c> to <c>6</c>, Strength with its tiers, Dexterity with its turns and field.</summary>
     public static List<StatRecord> BuildStats(GameDb db, CharacterTables tables)
     {
         var common = db.Strings[RomStringTable.Common];
@@ -301,7 +304,8 @@ internal static class CharacterImporter
                 // The level has no description, and the training screen skips it.
                 n == level ? null : DialogueText.Unescape(descriptions[n]),
                 tables.BaseStatCaps[n], tables.ModdedStatCaps[n], n == level ? null : tables.StatTrainingCosts[n],
-                n == Strength ? tables.StrengthTiers : null)),
+                n == Strength ? tables.StrengthTiers : null,
+                n == Dexterity ? BattleFacts.DexterityTurns : null, n == Dexterity ? tables.DexterityFields : null)),
         ];
     }
 

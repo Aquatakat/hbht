@@ -247,9 +247,12 @@ public sealed record RestoreStatEffect(Magnitude Amount, IReadOnlyList<RecordId>
 /// <see cref="StaminaPerRound"/> at each round's end, stopping with none; while it lasts every chance to hit, throw or cast is scaled,
 /// its side's by <see cref="Allies"/> and the other's by <see cref="Opponents"/>, at the level (its check's step, at least 1). It
 /// stops as the performer acts, changes weapon or action, is engaged, hurt or dies. The Troubadour's Perform: 3 Stamina and 1 a
-/// round, × (1.05 + 0.01 a step) and × (0.95 − 0.01 a step). Anywhere else it does nothing.
+/// round, × (1.05 + 0.01 a step) and × (0.95 − 0.01 a step). Anywhere else it does nothing. Performed or failed, its skill may rise by
+/// <see cref="Improvement"/> (<c>Combatant.GainSmallExperience</c>, <c>0x8006620C</c>: (8 − the level)² points under 6, else 8), and with
+/// none it doesn't, nor is anything rolled.
 /// </summary>
-public sealed record PerformanceEffect(ChanceScale Allies, ChanceScale Opponents, int Stamina = 0, int StaminaPerRound = 0) : Effect;
+public sealed record PerformanceEffect(ChanceScale Allies, ChanceScale Opponents, int Stamina = 0, int StaminaPerRound = 0,
+    UseImprovement? Improvement = null) : Effect;
 
 /// <summary>Reserved for Phase 5's scripts (ADR 0008): a handler called with the cast. It does nothing until then, and loading reports it.</summary>
 public sealed record LuaEffect(string Script, string Handler) : Effect;
@@ -282,8 +285,8 @@ public enum Resisted
 /// (<c>Combatant.CheckDisableLimit</c>, <c>0x80063A00</c>).
 /// </param>
 /// <param name="Improvement">
-/// A cast may raise a low spell's level: a d100 at or under (5 − level)², 3 from level 4, halved on a failure, times this
-/// (<c>Combatant.ResolveCastRoll</c>).
+/// A known spell's chance to rise a level as it's cast, by its own level (<c>Combatant.ResolveCastRoll</c>, ADR 0047): (5 − the level)²
+/// points under 4, else 3, half for a failed cast, a tenth of them (<c>0x800D29F0</c>) on a d100.
 /// </param>
 /// <param name="MaxLevel">A spell's highest level.</param>
 /// <param name="SpellEffects">A character's room for spells' effects (<c>entity+0x34</c>, 15).</param>
@@ -299,7 +302,7 @@ public sealed record MagicRecord(
     ResistRoll Resist,
     int RoundTicks,
     int MostDisabled,
-    float Improvement,
+    UseImprovement Improvement,
     int MaxLevel,
     int SpellEffects = 15,
     int PotionEffects = 7,

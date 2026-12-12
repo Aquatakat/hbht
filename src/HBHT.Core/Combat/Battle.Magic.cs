@@ -300,7 +300,6 @@ public sealed partial class Battle : IMagicHost
         var chance = Casting.Chance(sheet, level, Magic.Record.Chance, PartOfDay, ((IMagicHost)this).MoonPhase, TroubadourBonus, caster.Hostile, Performance);
         var roll = HitFormulas.Turn(random.RollD(1, 100), chance, Magic.Record.Chance.Critical, sheet, random);
         var known = source.Known!;
-        var improvement = known.Level < 4 ? (byte)((5 - known.Level) * (5 - known.Level)) : 3;
         var success = roll < chance;
         if (success)
         {
@@ -311,11 +310,10 @@ public sealed partial class Battle : IMagicHost
             if (pays)
                 Game.Party.Inventory.Add(reagent!.Value);
             SayBoth(FailsToCastLine, sheet.Name);
-            improvement >>= 1;
             castMargin = -1;
         }
-        // A low spell may rise a level, cast or not.
-        if (random.RollD(1, 100) <= (byte)(int)(improvement * Magic.Record.Improvement))
+        // The spell may rise a level, cast or not.
+        if (random.RollD(1, 100) <= Magic.Record.Improvement.Chance(known.Level, success))
             known.Level = Math.Min(known.Level + 1, Magic.Record.MaxLevel);
         return success ? CastRefusal.None : CastRefusal.Failed;
     }

@@ -27,10 +27,13 @@ public sealed partial class Battle
     /// <summary>The combatants a battle holds (<c>Combat.Bodies</c>, 14 by slot).</summary>
     public const int SlotCount = 14;
 
-    /// <summary>The enemies on the field at once; the rest of the list are reserves.</summary>
+    /// <summary>
+    /// The enemies there's room for on the field at once, a spawn letter and a tall bar each; the combat record says how many there are
+    /// (<see cref="EnemyCounts.OnField"/>). The rest of the list are reserves.
+    /// </summary>
     public const int OnField = 4;
 
-    /// <summary>The enemy list's length (the setup block's 12 IDs).</summary>
+    /// <summary>The enemies there's room for in the list (the setup block's 12 IDs); the combat record says how many come (<see cref="EnemyCounts.Most"/>).</summary>
     public const int MaxEnemies = 12;
 
     private readonly Combatant?[] _slots = new Combatant?[SlotCount];

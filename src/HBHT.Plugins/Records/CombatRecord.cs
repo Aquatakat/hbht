@@ -2,7 +2,7 @@ namespace HBHT.Plugins.Records;
 
 /// <summary>
 /// What combat keeps of content, there being one, <c>aidyn:combat/0</c>: the enemy a roll that comes to none fights, the arena a
-/// script's battle takes by default, loot's gold, the game over, the menus' words and the Shadow's rules. What's about one entity,
+/// script's battle takes by default, rounds, fields, enemy counts and rewards, the game over, the menus' words and the Shadow's rules. What's about one entity,
 /// item or battle is on it (<see cref="EntityCombat"/>, <see cref="WeaponStats"/>, <see cref="ItemRecord"/>, and a battle's own rules,
 /// <see cref="BattleRules"/>, on the script, npc or encounter that starts it). docs/systems/combat.md says where each is in the original.
 /// </summary>
@@ -22,6 +22,14 @@ namespace HBHT.Plugins.Records;
 /// <param name="Text">
 /// The combat menus' and Sense Aura's words, which the code keeps rather than a string table.
 /// </param>
+/// <param name="Round">Who has turns in a round, and the time one takes (ADR 0047).</param>
+/// <param name="Field">A combatant's field and reach (ADR 0047).</param>
+/// <param name="Enemies">How many enemies a battle has, and how many are on the field (ADR 0047).</param>
+/// <param name="Rewards">Who a won battle pays and for what (ADR 0047).</param>
+/// <param name="Improvement">
+/// A weapon skill's chance to rise as it's used, by its modified level: each blow, shot and throw (<c>Combatant.GainSkillExperience</c>,
+/// <c>0x80062650</c>). 1.0's: (8 − the level)² points under 6, else 5, half for a miss, a tenth of them on a d100.
+/// </param>
 /// <param name="Shadow">The Shadow's rules in any battle it's in (<c>gamecombat.cpp</c>'s Shadow functions). With none, no battle has them.</param>
 /// <param name="Hitting">
 /// How a blow lands (ADR 0043): each attack's chance, critical roll and damage, the shield's defence and protection. A battle needs
@@ -37,6 +45,11 @@ public sealed record CombatRecord(
     RecordId DefaultArena,
     int LootGoldMultiplier,
     CombatText Text,
+    RoundRules Round,
+    FieldRules Field,
+    EnemyCounts Enemies,
+    BattleRewards Rewards,
+    UseImprovement Improvement,
     GameOverScene? GameOver = null,
     ShadowRule? Shadow = null,
     Hitting? Hitting = null,

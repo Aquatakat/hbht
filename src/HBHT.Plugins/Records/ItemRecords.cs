@@ -248,10 +248,14 @@ public sealed record KeyItemFlags(RecordId Held, RecordId? Region = null);
 /// Percent chance that a beaten enemy drops its body armor; <paramref name="ShieldChance"/> its shield,
 /// and <paramref name="WeaponChances"/> each of its weapons, by the slot it holds it in (<see cref="EntityWeapons"/>).
 /// </param>
-/// <param name="ReagentChance">Percent chance of a reagent, picked from spice, herb and gemstone, between the two counts.</param>
+/// <param name="ReagentChance">Percent chance of a reagent, one of <paramref name="Reagents"/>, between the two counts.</param>
 /// <param name="Drops">
 /// Rolls in order, each a percent chance of an item and then its count. The original has six, of which only the first two have a
 /// count of their own; the importer leaves out its empty ones, whose chance is always 0, so they never roll.
+/// </param>
+/// <param name="Reagents">
+/// What its reagent is picked from evenly, one named twice twice as likely (ADR 0047). Left out, as 1.0's all are, it's the inventory
+/// record's spice, herb and gemstone.
 /// </param>
 public sealed record LootRecord(
     RecordId Id,
@@ -264,7 +268,8 @@ public sealed record LootRecord(
     int ReagentChance,
     int ReagentMin,
     int ReagentMax,
-    IReadOnlyList<LootDrop> Drops);
+    IReadOnlyList<LootDrop> Drops,
+    IReadOnlyList<RecordId>? Reagents = null);
 
 /// <summary>Percent chances that a beaten enemy drops the weapon in each of its slots (<see cref="EntityWeapons"/>), each rolled apart (<c>Combat.RollEquipmentDrops</c>, <c>0x8005DC78</c>).</summary>
 public sealed record WeaponChances(int Joins = 0, int Spare = 0, int Fights = 0);

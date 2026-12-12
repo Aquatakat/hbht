@@ -100,7 +100,7 @@ public sealed class EffectRecordTests : IDisposable
         var potion = new ItemRecord(RecordId.Parse("aidyn:item/0x1009"), "Potion of Strength", RecordId.Parse("aidyn:image/0x0001"), 100, ItemKind.Potion,
             Effects: [new StatEffect(RecordId.Parse("aidyn:stat/4"), Magnitude.Fixed(10))], Duration: new EffectDuration(Flat: 648000), KeptAfterBattle: true);
         var magic = new MagicRecord(RecordId.Parse("aidyn:magic/0"), new CastChance(4, 6, 1, 5, [0.75f, 1.25f, 1.25f, 0.75f, 0.75f], [0.5f, 0.75f, 1.25f, 1.5f]),
-            new ResistRoll(3, 1, 1, 0.75f, 1.25f), 600, 2, 0.1f, 10);
+            new ResistRoll(3, 1, 1, 0.75f, 1.25f), 600, 2, BattleData.Spell, 10);
 
         var set = Load("a.json", JsonSerializer.Serialize(new object[] { potion, magic }, PluginJson.Options));
         var readPotion = set.Get<ItemRecord>(potion.Id);
@@ -109,7 +109,7 @@ public sealed class EffectRecordTests : IDisposable
         var readMagic = set.Get<MagicRecord>(magic.Id);
         Assert.Equal(magic.Chance.ByMoon, readMagic.Chance.ByMoon);
         Assert.Equal(magic.Chance.ByPartOfDay, readMagic.Chance.ByPartOfDay);
-        Assert.Equal((600, 2, 0.1f, 10, 15, 7), (readMagic.RoundTicks, readMagic.MostDisabled, readMagic.Improvement, readMagic.MaxLevel, readMagic.SpellEffects, readMagic.PotionEffects));
+        Assert.Equal((600, 2, BattleData.Spell, 10, 15, 7), (readMagic.RoundTicks, readMagic.MostDisabled, readMagic.Improvement, readMagic.MaxLevel, readMagic.SpellEffects, readMagic.PotionEffects));
         Assert.True(readPotion.KeptAfterBattle);
     }
 }

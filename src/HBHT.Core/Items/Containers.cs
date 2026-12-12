@@ -41,8 +41,8 @@ public static class Containers
     {
         var gold = random.Range(loot.GoldMin, loot.GoldMax) * goldMultiplier;
         var items = new List<(RecordId, int)>();
-        RecordId[] reagents = [rules.Spice, rules.Herb, rules.Gemstone];
-        var reagent = reagents[random.Range(0, 2)];
+        var reagents = Reagents(loot, rules);
+        var reagent = reagents[random.Range(0, reagents.Count - 1)];
         Drop(reagent, loot.ReagentChance, loot.ReagentMin, loot.ReagentMax);
         foreach (var drop in loot.Drops)
             Drop(drop.Item, drop.Chance, drop.Least, drop.Most);
@@ -58,6 +58,10 @@ public static class Containers
                 items.Add((item, count));
         }
     }
+
+    /// <summary>What a loot table's reagent is picked from evenly: its own (<see cref="LootRecord.Reagents"/>), or spice, herb and gemstone.</summary>
+    public static IReadOnlyList<RecordId> Reagents(LootRecord loot, InventoryRecord rules) =>
+        loot.Reagents ?? [rules.Spice, rules.Herb, rules.Gemstone];
 
     /// <summary>
     /// The party's share of a herb, spice or gem source (<c>Party::HarvestSkill</c>), rolled as a chunk's objects are set up: the

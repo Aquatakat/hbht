@@ -34,6 +34,10 @@ namespace HBHT.Rom.Engine;
 /// The values Strength's tiers end at, a melee blow rolling a die more for each the modified Strength is above (<c>Combatant.StrengthTier</c>,
 /// <c>0x80062008</c>, reading the bytes at <c>0x800E0C30</c>): 8 rising bytes.
 /// </param>
+/// <param name="DexterityFields">
+/// The thresholds of a combatant's field by its modified Dexterity (<c>Combat.RadiusByDexterity</c>, <c>0x800E0C20</c>): 14 bytes, none below
+/// the one before, a cell of radius for each it's above.
+/// </param>
 /// <remarks>
 /// The decomp's C source has Merchant at 7500 and Ranger at 750. The ROMs, and the debug build's
 /// machine code, have 750 and 1000, so the source is wrong there.
@@ -46,7 +50,8 @@ public sealed record CharacterTables(
     IReadOnlyList<int> SkillTrainingCosts,
     IReadOnlyList<int> WeaponTrainingCosts,
     IReadOnlyList<int> SkillSteps,
-    IReadOnlyList<int> StrengthTiers)
+    IReadOnlyList<int> StrengthTiers,
+    IReadOnlyList<int> DexterityFields)
 {
     /// <summary>The attributes and the level.</summary>
     public const int StatCount = 7;
@@ -64,6 +69,9 @@ public sealed record CharacterTables(
     /// <summary>Strength's tiers: a melee blow rolls 0 to 8 dice more.</summary>
     public const int StrengthTierCount = 8;
 
+    /// <summary>Dexterity's field thresholds: a radius of 0 to 14 cells, which combat holds to 13.</summary>
+    public const int DexterityFieldCount = 14;
+
     public static CharacterTables Read(RomImage rom)
     {
         var levels = Words(rom, CodeTable.LevelExp);
@@ -80,7 +88,16 @@ public sealed record CharacterTables(
             Words(rom, CodeTable.SkillTrainingCosts, SkillCount),
             Words(rom, CodeTable.WeaponTrainingCosts, WeaponClassCount),
             Steps(rom),
-            Tiers(rom));
+            Tiers(rom),
+            Fields(rom));
+    }
+
+    private static List<int> Fields(RomImage rom)
+    {
+        var fields = rom.Table(CodeTable.DexterityFields).ToArray().Select(b => (int)b).ToList();
+        if (fields.Count != DexterityFieldCount || fields.Zip(fields.Skip(1)).Any(p => p.First > p.Second))
+            throw new InvalidDataException($"Dexterity's fields aren't {DexterityFieldCount} bytes in rising order: {string.Join(", ", fields)}.");
+        return fields;
     }
 
     private static List<int> Tiers(RomImage rom)

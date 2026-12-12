@@ -344,8 +344,18 @@ public sealed record KnownSpell(RecordId Spell, int Level);
 /// modified value is above. 1.0's Strength's are a melee blow's extra dice (<c>Combatant.StrengthTier</c>, <c>0x80062008</c>, over
 /// the tiers at <c>0x800E0C30</c>): 4, 9, 17, 24, 28, 32, 36 and 39.
 /// </param>
+/// <param name="Turns">
+/// The turns a round its base value gives, where a battle goes by it (<see cref="RoundRules.TurnsBy"/>, ADR 0047): rising bands, the last
+/// that the value reaches its; none under the first, but one before all the others every other round. 1.0's Dexterity's
+/// (<c>Combatant.TurnsPerRound</c>, <c>0x8005F4D0</c>): 1 from 1, 1 or 2 from 18, 2 from 25, 2 or 3 from 30, 3 from 35.
+/// </param>
+/// <param name="Field">
+/// The field's radius by its modified value, where a battle goes by it (<see cref="FieldRules.By"/>, ADR 0047): how many of these it's
+/// above, none below the one before. 1.0's Dexterity's (<c>Combat.RadiusByDexterity</c>, <c>0x800E0C20</c>): 0, 0, 0, 3, 7, 12, 16, 21,
+/// 26, 28, 30, 33, 36 and 38, so 3 cells at 1.
+/// </param>
 public sealed record StatRecord(RecordId Id, string Name, string? Description, int BaseCap, int Cap, int? TrainingCost,
-    IReadOnlyList<int>? Tiers = null);
+    IReadOnlyList<int>? Tiers = null, IReadOnlyList<TurnBand>? Turns = null, IReadOnlyList<int>? Field = null);
 
 /// <summary>
 /// A skill (<c>aidyn:skill/0</c>–<c>11</c>, Alchemist to Wizard) or a weapon skill

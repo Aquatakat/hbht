@@ -62,8 +62,17 @@ public sealed class TurnOrderTests
     [InlineData(60, 3, 3)]
     public void ADexteritysBandIsHowManyTurnsARoundTakesWithTheToggleClearAndSet(int dexterity, int clear, int set)
     {
-        Assert.Equal(clear, TurnOrder.TurnsPerRound(dexterity, toggle: false));
-        Assert.Equal(set, TurnOrder.TurnsPerRound(dexterity, toggle: true));
+        Assert.Equal(clear, TurnOrder.TurnsPerRound(Characters.Rules[Stat.Dexterity], dexterity, toggle: false));
+        Assert.Equal(set, TurnOrder.TurnsPerRound(Characters.Rules[Stat.Dexterity], dexterity, toggle: true));
+    }
+
+    [Fact]
+    public void AStatsOwnBandsGiveItsTurnsAndNoneUnderTheFirst()
+    {
+        var stat = Characters.Rules[Stat.Dexterity] with { Turns = [new TurnBand(5, 1), new TurnBand(10, 4, 0)] };
+
+        Assert.Equal([0, 1, 1, 4, 4], new[] { 4, 5, 9, 10, 99 }.Select(d => TurnOrder.TurnsPerRound(stat, d, toggle: false)));
+        Assert.Equal([0, 1, 1, 0, 0], new[] { 4, 5, 9, 10, 99 }.Select(d => TurnOrder.TurnsPerRound(stat, d, toggle: true)));
     }
 
     // Groups are drawn in the order none (toggle only), third, second, first, each by Range(0, n - 1) until every member of it

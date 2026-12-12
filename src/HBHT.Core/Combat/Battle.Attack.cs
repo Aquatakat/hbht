@@ -158,7 +158,7 @@ public sealed partial class Battle
     /// <summary>
     /// Whether <paramref name="a"/>'s weapon reaches <paramref name="t"/> doing <paramref name="action"/>
     /// (<c>Combatant.CanReachWithWeapon</c>): a flask always; a melee weapon or healing within reach (<see cref="Combatant.IsWithinReach"/>);
-    /// a ranged one out to its range, from 3 cells away with no opponent within reach, or one that strikes in melee too from anywhere in
+    /// a ranged one out to its range, from past <see cref="FieldRules.ShootBeyond"/> (1.0's 3 cells away) with no opponent within reach, or one that strikes in melee too from anywhere in
     /// its range. Without a weapon, no one.
     /// </summary>
     /// <remarks>
@@ -180,7 +180,7 @@ public sealed partial class Battle
         var distance = (uint)Vector2.Distance(a.Cell, t.Cell);
         return action == CombatAction.MeleeOrRanged
             ? distance <= weapon.Range
-            : FreeOfOpponents(a) && distance > 2 && distance <= weapon.Range;
+            : FreeOfOpponents(a) && distance > _rules.Field.ShootBeyond && distance <= weapon.Range;
     }
 
     /// <summary>

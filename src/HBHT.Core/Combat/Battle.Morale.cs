@@ -203,7 +203,8 @@ public sealed partial class Battle
     /// <summary>
     /// A combatant leaves the field (<c>Combatant.Leave</c>, <c>0x80061480</c>), fled or banished: it leaves the grid, it's gone, the
     /// counts of those able fall, its effects and potions come off, and its body fades out over <see cref="FadeTicks"/>, its portrait
-    /// marked fled. It isn't dead: a fled enemy still pays its experience and chest.
+    /// marked fled. It isn't dead: a fled enemy still pays its experience and chest, unless the combat record says not
+    /// (<see cref="BattleRewards.FledPay"/>).
     /// </summary>
     internal void Leave(Combatant c)
     {
@@ -212,6 +213,8 @@ public sealed partial class Battle
         var (x, z) = Cell8(c);
         Grid.Vacate(x, z, c.Footprint);
         c.Flags |= CombatantFlags.Gone;
+        if (c.Flags.HasFlag(CombatantFlags.FromEnemyList))
+            _fled.Add(c.Entity);
         var (all, party, enemies) = ActiveCounts;
         ActiveCounts = c.Hostile ? (all - 1, party, enemies - 1) : (all - 1, party - 1, enemies);
         FreeBody(c, fled: true);

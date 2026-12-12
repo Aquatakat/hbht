@@ -264,7 +264,7 @@ public sealed class MagicImportTests(Na10Import fixture)
         Assert.Equal([0.75f, 1.25f, 1.25f, 0.75f, 0.75f], magic.Chance.ByPartOfDay);
         Assert.Equal([0.5f, 0.75f, 1.25f, 1.5f], magic.Chance.ByMoon);
         Assert.Equal((3, 1, 1, 0.75f, 1.25f), (magic.Resist.Willpower, magic.Resist.Endurance, magic.Resist.Level, magic.Resist.SameAspect, magic.Resist.OtherAspect));
-        Assert.Equal((600, 2, 0.1f, 10, 15, 7), (magic.RoundTicks, magic.MostDisabled, magic.Improvement, magic.MaxLevel, magic.SpellEffects, magic.PotionEffects));
+        Assert.Equal((600, 2, BattleData.Spell, 10, 15, 7), (magic.RoundTicks, magic.MostDisabled, magic.Improvement, magic.MaxLevel, magic.SpellEffects, magic.PotionEffects));
         // The potion kept after a battle, the Stealth potion, is its item's own flag now (ADR 0031).
         Assert.Equal([Potion(16)], fixture.Data.Set.All<ItemRecord>(RecordTypes.Item).Where(i => i.KeptAfterBattle).Select(i => i.Id));
     }

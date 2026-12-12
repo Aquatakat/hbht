@@ -68,7 +68,8 @@ public static class SkillActionFacts
         9 => ([
             new SkillAction("perform", battle(CodeTable.CombatPerform), SkillActionPlaces.Battle, ActionTarget.Self,
                 Check: new SkillCheck(SkillCheckWho.Chosen, PerLevel: 10, Stats: Weights((Intelligence, 2)), PassesAtTotal: true),
-                Effects: [new PerformanceEffect(new ChanceScale(1.05f, 0.01f), new ChanceScale(0.95f, -0.01f), Stamina: 3, StaminaPerRound: 1)]),
+                Effects: [new PerformanceEffect(new ChanceScale(1.05f, 0.01f), new ChanceScale(0.95f, -0.01f), Stamina: 3, StaminaPerRound: 1,
+                    BattleFacts.Performance)]),
         ], null),
         _ => null,
     };

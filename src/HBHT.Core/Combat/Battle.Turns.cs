@@ -229,7 +229,7 @@ public sealed partial class Battle
             combatant.Damage = combatant.Healed = 0;
         }
         BeginTurn(next);
-        Game.AdvanceTurn();
+        Game.AdvanceTurn(_rules.Round.ClockTicks);
         // A reserve that fled as it came in says so now, holding the battle (Combat.HoldForMessage).
         if (_reinforcementsFled)
         {

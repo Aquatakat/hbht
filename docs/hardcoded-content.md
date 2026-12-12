@@ -23,7 +23,7 @@ Nothing found needs Lua. What stays in code is engine vocabulary: the animation 
 
 ## Combat
 
-Most of what's left. The combat record (`aidyn:combat/0`, `CombatRecord`), `aidyn:magic/0` and the entity, item and spell records already carry what [code tables](formats/code-tables.md#combat) lists. [combat](systems/combat.md) has how each rule plays.
+Most of what's left. The combat record (`aidyn:combat/0`, `CombatRecord`), `aidyn:magic/0` and the entity, item and spell records already carry what [code tables](formats/code-tables.md#combat) lists, hitting (ADR 0043) and the battle's numbers ([ADR 0047](adr/0047-a-battles-numbers-are-on-the-records.md): turns, fields, reach, enemy counts, rewards and learning by use) among them. [combat](systems/combat.md) has how each rule plays. What stays the engine's of those is its room: 12 enemies in a list and 4 on the field (`Battle.MaxEnemies`, `OnField`), which the battle's screen and the arenas' spawns have places for.
 
 ### Who and what a battle special-cases
 
@@ -39,17 +39,6 @@ Most of what's left. The combat record (`aidyn:combat/0`, `CombatRecord`), `aidy
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
 | Aspects and elements: Lunar × 1.25 by night and × 0.75 by day, Solar the reverse; an aspect against the time costs 1 morale; Physical resistance meets Cutting and Smashing, Magic every element but None, Physical, Cutting, Smashing and Holy; which elements meet which schools and aspects | `Battle.AspectScale`, `AspectOpposed`, `ApplyResistance`; `Casting.Meets`, `SpellValues.Balance` | `0x800D2990`, `0x800D2994`; `Combatant.AspectOpposesTime` `0x800615B4`, `ResistanceApplies` `0x80061A30`, `ApplyResistance` `0x80062704`, `SpellResistanceApplies` `0x80061C5C` | 1: aspect records (the part of day each favours, its factors) and element records (what each includes, the school or aspect it meets) |
-| Skill gained by use: (8 − skill)² points under skill 6, else 5, half for a miss, and a d100 at or under 10% of them raises it 1; Perform's (8 − skill)², else 8; a spell's (5 − level)² below level 4, else 3, halved for a failed cast | `Battle.Resolve`, `GainExperience`, `GainPerformance`, `PrepareKnown` | `Combatant.GainSkillExperience` `0x80062650`, `GainSmallExperience` `0x8006620C`, `AttemptCast` `0x80063F7C` | 1: the combat and magic records (`Improvement` and `MaxLevel` are already there) |
-
-### Turns, fields and reach
-
-| What | Port | 1.0 | Needs |
-| --- | --- | --- | --- |
-| Turns a round by base Dexterity: 0 at 0, 1 below 18, 1 or 2 by turns to 24, 2 to 29, 2 or 3 to 34, then 3 | `TurnOrder.TurnsPerRound` | `Combatant.TurnsPerRound` `0x8005F4D0` | 1: a table on the Dexterity stat record |
-| The field by Dexterity (0, 0, 0, 3, 7, 12, 16, 21, 26, 28, 30, 33, 36, 38, at most 13); 1 while engaged, performing or near the Shadow | `Combatant.RadiusByDexterity`, `MostRadius`, `RadiusWithEffects` | `0x800E0C20` | 1: on the Dexterity stat record, read from the ROM as a `CodeTable` |
-| Reach 0.75 beyond the bodies' radii; a ranged weapon strikes from more than 2 cells and with no opponent in reach | `Combatant.Reach`, `IsWithinReach`; `Battle.Reaches`, `FreeOfOpponents` | `0x800D2810` | 1: the combat record |
-| Acting needs Int, Will, Dex and Str all above 0 | `Combatant.UpdateActive` | | 1: a stat list. Low |
-| A combatant's turn passes 600 ticks of the clock | `GameState.TurnTime` | `World.AdvanceTurn` `0x8007C01C` | 1. Low |
 
 ### The enemy AI
 
@@ -64,7 +53,6 @@ The AI record (`aidyn:ai/0`, [ADR 0044](adr/0044-the-ai-is-a-record.md)) took th
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
 | The arenas are map set 16's chunks, a body made at (20, 0, 20) | `Arena.MapSet`, `Battle.ZonePoint` | `Zones.ArenaChunks` `0x800DCA74`; `dialoug_func` | Records name an arena by its chunk (ADR 0035), so the numbers, their count and a script's arena above `0x1B` are the importer's; the map set the arena tools list stays named |
-| Enemy counts: trimmed by 0.3, 0.2, 0.1 or 0 by party level × 3 ÷ enemy level; 12 at most, 4 on the field (the boss flags read the same four) | `BattleSetup.LevelTrim`, `Battle.MaxEnemies`, `OnField`; `ScriptRunner.MaxEnemies` | `BattleSetup.FillEnemies` `0x80009374`, `TrimByLevel` `0x800088E4`, `0x800CD470` | 1: the combat record |
 | Fleeing by where a battle comes from: an npc's or an encounter's allows it, a camp ambush's doesn't, a script's does unless it's a cut-scene; the entities' `combat.flee` and the source's `battleRules.flee` come after | `BattleSetup.WithParty`, `CampAmbush`, `Scripted` | | 1: the combat record |
 | Spawns: reference points named `good` or `bad`, a set and a letter; the set 4 − the pace byte (run 3, walk 2, sneak 1, from the player's pace as noticed or talked to); reserves at set 0, then the other four; the direction drawn 1–3 or 5–7; an ambush's collision byte 2; the Ranger's roll shifting the set; Sholeh at letter d | `Battle.SpawnPoint`, `Spawn`, `SpawnSets`, `AmbushByte`, `Build`; `TrekLoop.AniByte`, `TalkByte` | `Combat.SpawnPosition` `0x8005C294`, `Combat.ChooseSpawn` `0x8005D748`; `0x8000FAD4`–`0x8000FB78`, `0x80010AA8`–`0x80010B74` | 3: an arena convention a mod's arenas follow, on the combat record; Sholeh's letter on her entity's `combat` |
 
@@ -72,7 +60,6 @@ The AI record (`aidyn:ai/0`, [ADR 0044](adr/0044-the-ai-is-a-record.md)) took th
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
-| Rewards: each enemy's experience and the looted items' worth to every living member whole; fled enemies pay as killed; the chest's reagent one of spice, herb or gem evenly. The gold's doubling is the combat record's `lootGoldMultiplier`, and each drop's count its own (`min`, `max`) | `Battle.TallyRewards`, `AddChestLoot`, `ExperienceValue` | `Combat.TallyRewards` `0x8005E2AC`, `AddChestLoot` `0x8005E0F0`, `RollChestItem` `0x8005DF38` | 1: on the combat or loot record, shared with containers' roll ([items](#items-and-shops)) |
 | An entity's chest byte is loot record `0x7FF` + the byte | `Battle.ChestOf` | | 1: the importer writes the loot record's ID on the entity |
 | A beaten encounter or npc stays away 3 map loads | `Battle.RememberBeaten`, `MapObjectMemory.Short` | `MapObjectMemory.Remember` | 1: with the memory's lifetimes ([trek](#trek-and-the-world)) |
 
@@ -182,7 +169,6 @@ A mod's own skill can carry checks and actions but isn't checked or offered: cha
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
-| Loot: the reagent's kind chosen evenly before its chance. The gold's doubling is the combat record's `lootGoldMultiplier`; the drops are a list on the loot record, each with its count | `Containers.Roll` | `get_chest_loot` | 1: fields on the loot record, shared with a battle's |
 | Container kinds: herb, spice and gem sources harvested with the inventory record's reagents; one with its own model hides it and plays nothing; sounds by kind | `Container.Usable`, `Reagent`; `MapObjectUse.Loot`, `Open`; `LoadedMap.ActivateContainer` | `loot_func`, `container_obj_check` | 1: a container kind record |
 | Bartering: the living member with the best modified Merchant, paying 15 − it in Stamina or counting 0; a shopkeeper without one at 255 | `Shop.BarterFactor`, `Open` | `Party::Barter`, `InitShop` | 1: beside the inventory record's `MerchantStep` |
 | Appraisal: judge (−0.0186603 b² + 2.366025 b + 50) ÷ 100, held to 0–125, b the best Int + Merchant × 6; worth price × judge × 3 ÷ the buy price, at most 6, picks Common line 384 on | `Shop.Appraise` | `Party::ApraisePrice` | 1: the inventory record |

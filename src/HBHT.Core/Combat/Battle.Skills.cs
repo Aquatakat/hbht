@@ -51,7 +51,7 @@ public sealed partial class Battle
     /// A potion drunk or a flask thrown (<c>Combatant.ThrowFlask</c>, <c>0x80065600</c>): a potion is drunk (<see cref="DrinkPotion"/>);
     /// a flask's chance (<see cref="ThrowChance"/>) is rolled, Warrior turning the roll; a hit draws every flask's dice, shows and queues
     /// the attack, lands at the target's cell and keeps its damage on the thrower for the blast, and the Thrown skill may train; a miss
-    /// says so and trains on half; either way the body throws (request 15) and the flask is used up. No damage is the action's own.
+    /// says so and trains on less; either way the body throws (request 15) and the flask is used up. No damage is the action's own.
     /// </summary>
     private int ThrowFlask(Combatant a, Combatant t)
     {
@@ -67,11 +67,10 @@ public sealed partial class Battle
         var chance = ThrowChance(a, t, distance);
         var roll = HitFormulas.Turn(random.RollD(1, 100), chance, Formulas.Rules.Thrown.Critical, a.Sheet, random);
         var skill = a.Sheet.Skills.Modified(SkillId.Thrown);
-        var points = skill < 6 ? (byte)((8 - skill) * (8 - skill)) : 5;
         if (chance <= roll)
         {
             // Combatant.ThrowMiss (0x80065120).
-            GainExperience(a, points >> 1, SkillId.Thrown);
+            GainExperience(a, skill, made: false, SkillId.Thrown);
             Animate(a, ThrowRequest);
             ConsumeFlask(a, potion);
             Write(Line2(AttacksLine, a, t));
@@ -83,7 +82,7 @@ public sealed partial class Battle
         Lines.Queue(Line2(AttacksLine, a, t));
         BlastCell = (ArenaGrid.CellOf(t.Cell.X), ArenaGrid.CellOf(t.Cell.Y));
         a.Damage = (byte)damage;
-        GainExperience(a, points, SkillId.Thrown);
+        GainExperience(a, skill, made: true, SkillId.Thrown);
         Animate(a, ThrowRequest);
         ConsumeFlask(a, potion);
         return 0;
@@ -306,11 +305,10 @@ public sealed partial class Battle
         }
         var skill = sheet.Skills.Modified(choice.Skill);
         var step = SkillActions.Attempt(sheet, choice, Game.Random.Combat);
-        var points = skill < 6 ? (byte)((8 - skill) * (8 - skill)) : 8;
         if (step == 0)
         {
             SayBoth(FailsToPerformLine, sheet.Name);
-            GainPerformance(c, choice.Skill, points >> 1);
+            GainPerformance(c, choice.Skill, performance.Improvement?.Chance(skill, made: false));
         }
         else
         {
@@ -321,7 +319,7 @@ public sealed partial class Battle
             c.HoldNotes(true);
             sheet.DrainStamina(performance.Stamina);
             SayBoth(PerformsLine, sheet.Name);
-            GainPerformance(c, choice.Skill, points);
+            GainPerformance(c, choice.Skill, performance.Improvement?.Chance(skill, made: true));
         }
         Animate(c, CastRequest);
         // Combat.EnterRestState (0x80023FEC): 120 ticks, then the turn ends.
@@ -329,10 +327,10 @@ public sealed partial class Battle
         _rest = RestTicks;
     }
 
-    // Combatant.GainSmallExperience (0x8006620C): a d100 at or under a tenth of the points trains the skill.
-    private void GainPerformance(Combatant c, SkillId skill, int points)
+    // Combatant.GainSmallExperience (0x8006620C): a d100 at or under the performance's chance (UseImprovement, ADR 0047) trains the skill.
+    private void GainPerformance(Combatant c, SkillId skill, int? chance)
     {
-        if (Game.Random.Combat.RollD(1, 100) <= (byte)points / 10)
+        if (chance is { } atMost && Game.Random.Combat.RollD(1, 100) <= atMost)
             c.Sheet.Skills.Train(skill, 1);
     }
 
