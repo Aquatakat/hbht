@@ -23,12 +23,6 @@ Who the player is came out with [ADR 0049](adr/0049-the-player-is-the-partys-lea
 
 Most of what's left. The combat record (`aidyn:combat/0`, `CombatRecord`), `aidyn:magic/0` and the entity, item and spell records already carry what [code tables](formats/code-tables.md#combat) lists, hitting ([combat actions](systems/combat-actions.md#an-attack)) and the battle's numbers ([combat](systems/combat.md#a-turn): turns, fields, reach, enemy counts, rewards and learning by use), the aspects and elements ([magic](systems/magic.md#the-records)) and what effects do ([magic](systems/magic.md#the-effect-vocabulary)) among them. [combat](systems/combat.md) has how each rule plays. What stays the engine's of those is its room: 12 enemies in a list and 4 on the field (`Battle.MaxEnemies`, `OnField`), which the battle's screen and the arenas' spawns have places for.
 
-### What a battle special-cases
-
-| What | Port | 1.0 | Needs |
-| --- | --- | --- | --- |
-| Wands and scrolls worn as gear spend a charge, and go at 0 | `Battle.PrepareItem`, `SpendItem` | `PrepareCast` `0x8006406C`, `Entity.UnequipGear` `0x8006F5C4` | 1: an item field |
-
 ### The enemy AI
 
 The AI record (`aidyn:ai/0`, [combat ai](systems/combat-ai.md#the-ai-record)) took the style table, the scores' weights, morale, the leader, the flight and approach and which weapon an enemy wields; an entity may name its own AI, style or restyle. The styles themselves are engine code.
@@ -139,26 +133,22 @@ Still in code: the wake at 6:00 the next day (`GameState.WakeNextMorning`), the 
 
 ## Skill checks and crafting
 
-The skill checks are on the skill records ([characters](systems/characters.md#skill-checks)): each skill's `checks` has one for each use the engine asks for (a script's `check.skill`, locks, traps, the harvest, secret doors, crafting and the battle's ambush roll), each who makes it, the weighted total, the Stamina and when it's paid; the step table is the progression record's `steps`, read from the ROM (`gSkillCheck`); the camp ambush's skill is the camping record's; and a script object forgets a check its record marks `forgotten` (1.0's Troubadour). So are the skill actions ([characters](systems/characters.md#skill-actions)): each skill's `actions`, where each is offered, whom it's for, its uses, Stamina, check and effects (the Healer's three tasks, the Troubadour's Perform with its `performance`), and a crafting skill's manner, `Potion` or `Armor`, by which it lists and makes the recipes naming it. What's left is what some uses do around their check, and around an action:
+The skill checks are on the skill records ([characters](systems/characters.md#skill-checks)): each skill's `checks` has one for each use the engine asks for (a script's `check.skill`, locks, traps, the harvest, secret doors, crafting, the battle's ambush roll, bartering and appraising), each who makes it, the weighted total, the Stamina and when it's paid; the step table is the progression record's `steps`, read from the ROM (`gSkillCheck`); the camp ambush's skill is the camping record's; and a script object forgets a check its record marks `forgotten` (1.0's Troubadour). So are the skill actions ([characters](systems/characters.md#skill-actions)): each skill's `actions`, where each is offered, whom it's for, its uses, Stamina, check and effects (the Healer's three tasks, the Troubadour's Perform with its `performance`), and a crafting skill's manner, `Potion` or `Armor`, by which it lists and makes the recipes naming it. What's left is what some uses do around their check, and around an action:
 
 A mod's own skill can carry checks and actions but isn't checked or offered: characters hold the original's 24 skill slots ([characters](systems/characters.md#the-records)), so the engine looks for a use or an action among the original's skills and weapon skills only. A mod can reweigh those, move a use or an action between them, or change the step table.
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
 | Locks: the picker's level read to 10, a lock of 10 far beyond anyone; "a little" under 3 past, "definitely" under 6 | `Containers.PickLock` (`MostLock`) | `Party::Lockpicking` | 1: fields beside the lock check. Low |
-| Traps sprung: each living member loses level × d4 Endurance, down to 1; the menu's "slightly" under 3, "moderately" under 6 | `Containers.TrapDamage`; `MapObjectUse.TrapMenu` | `TrapMenu::TakeDamage`, `TrapMenu::InitMenu` | 1: with the container kind record (Items and shops) |
 | The two crafting manners' ways (the potions': the level read modified, the ingredients first, a full stack refused, the popup a row taller; armor's: the level read base, the ingredients in hand to be offered, the check first) and their result lines (potion, flask or armor, by the manner and the product) | `Crafting.Offered`, `Brew`, `MakeArmor`; `PartyMenu.Brew`, `Choose`; `CraftingMenu.Layout` | `Party::CraftPotion`, `Party::CraftArmor`, `WidgetPotionCraft`, `WidgetArmorCraft` | 1: words on the craft action, if a mod's crafting skill wants its own lines. Low |
 | A skill action's result lines: healing's (Common 438–440) and restoring's (446, 470), whatever its effects; a performance's lines, the one-at-a-time rule, the notes and what stops it | `PartyMenu.Healed`, `Choose`; `Battle.ResolveHealer`, `StartTroubadour` | `Party::PrintHeal`, `HealingFunc2`, `Combatant.ResolveHealer` `0x8006591C`, `StartTroubadour` `0x800662F4` | 1: words on the action, when a mod's action does something other than heal. Low |
 
 ## Items and shops
 
+Container kinds, bartering, appraisal, selling, batteries, charges and what a trap does came out onto the records ([items](systems/items.md#the-records)). What's left:
+
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
-| Container kinds: herb, spice and gem sources harvested with the inventory record's reagents; one with its own model hides it and plays nothing; sounds by kind | `Container.Usable`, `Reagent`; `MapObjectUse.Loot`, `Open`; `LoadedMap.ActivateContainer` | `loot_func`, `container_obj_check` | 1: a container kind record |
-| Bartering: the living member with the best modified Merchant, paying 15 − it in Stamina or counting 0; a shopkeeper without one at 255 | `Shop.BarterFactor`, `Open` | `Party::Barter`, `InitShop` | 1: beside the inventory record's `MerchantStep` |
-| Appraisal: judge (−0.0186603 b² + 2.366025 b + 50) ÷ 100, held to 0–125, b the best Int + Merchant × 6; worth price × judge × 3 ÷ the buy price, at most 6, picks Common line 384 on | `Shop.Appraise` | `Party::ApraisePrice` | 1: the inventory record |
-| Selling refuses at 1 gold or less; dropping needs price × `SellShare` above 1 | `Shop.Sell`, `LootWindow.Droppable` | `WidgetInvShop::GetGoldPrice` | 1: the inventory record |
-| A Stamina bonus on gear is a battery | `Item.BatteryCapacity`, `Equipment.Bonus` | `Entity::EquipStamina` | 1: a battery field the importer writes |
 | Equipment: 12 gear slots, 2 rings, 3 scrolls, piles of 64, which kinds are gear and what replaces what | `Equipment.GearSlots`, `Rings`, `Scrolls`; `ItemPile.Capacity`; `Item.IsGear`; `Party.Equip` | `GEARTOTAL`, `Party::GetEquipError` | 1. Low: the kinds are engine enums |
 
 ## Trek and the world

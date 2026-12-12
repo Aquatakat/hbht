@@ -597,6 +597,48 @@ public sealed class ValidationTests : IDisposable
                 .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
 
+    /// <summary>What containers' kinds, what an item holds, shops' numbers and traps ask of their fields (docs/systems/items.md).</summary>
+    [Fact]
+    public void ContainerKindsChargesAndTradeNumbersThatCantPlayAreProblems()
+    {
+        static string Ring(string id, string bonuses) => $$"""
+            { "id": "mymod:item/{{id}}", "name": "{{id}}", "icon": "aidyn:image/0x0001", "price": 1, "kind": "Ring", "bonuses": { {{bonuses}} } }
+            """;
+        static string Kind(string id, string fields) => $$"""{ "id": "mymod:containerkind/{{id}}", "name": "{{id}}" {{fields}} }""";
+        const string Cast = "\"spell\": \"aidyn:spell/0x0305\", \"level\": 1";
+        var set = PluginSet.Load([Plugin("aidyn", null, ("explosion.json", """
+            { "id": "aidyn:explosion/0", "trap": { "die": 0, "moderateFrom": 6, "veryFrom": 3 } }
+            """)), Plugin("mymod", ["aidyn"], ("trade.json", $$"""
+            [
+              {{Ring("good", "\"battery\": 10, \"spell\": { " + Cast + ", \"charges\": 3, \"spendsCharges\": true, \"goneWhenSpent\": true }")}},
+              {{Ring("raises", "\"stats\": { \"aidyn:stat/5\": 10 }")}},
+              {{Ring("flat", "\"battery\": 0")}},
+              {{Ring("empty", "\"spell\": { " + Cast + ", \"charges\": 0 }")}},
+              {{Ring("stuck", "\"spell\": { " + Cast + ", \"charges\": 3, \"goneWhenSpent\": true }")}},
+              {{Kind("bush", ", \"harvest\": \"mymod:item/good\"")}},
+              {{Kind("cabinet", ", \"stays\": true")}},
+              {{Kind("evergreen", ", \"stays\": true, \"harvest\": \"mymod:item/good\"")}},
+              {{Kind("nothing", ", \"harvest\": \"mymod:item/none\"")}},
+              { "id": "mymod:skill/haggling", "name": "Haggling", "trainingCost": 1, "baseCap": 10, "cap": 15,
+                "checks": { "barter": { "who": "Party" }, "appraise": { "who": "Best" } } }
+            ]
+            """))]);
+        Assert.Equal(
+        [
+            ("aidyn:explosion/0", "trap.die"),
+            ("aidyn:explosion/0", "trap.veryFrom"),
+            ("mymod:containerkind/evergreen", "stays"),
+            ("mymod:containerkind/nothing", "harvest"),
+            ("mymod:item/empty", "bonuses.spell.charges"),
+            ("mymod:item/flat", "bonuses.battery"),
+            ("mymod:item/raises", "bonuses.stats"),
+            ("mymod:item/stuck", "bonuses.spell.goneWhenSpent"),
+            ("mymod:skill/haggling", "checks.barter.who"),
+        ],
+            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
+                .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
+    }
+
     [Fact]
     public void AnAspectsOldNameIsAProblemRatherThanAnAspect()
     {

@@ -146,16 +146,16 @@ public static class Containers
             ? (member, skill, check) : null;
 
     /// <summary>
-    /// A trap going off (<c>TrapMenu::TakeDamage</c>): each living member takes the trap's level × d4, at
-    /// least 1, from Endurance alone, down to 1. A first d4 that gives less than 2 gives 1 without a
-    /// second roll; otherwise a second d4 is the one that counts.
+    /// A trap going off (<c>TrapMenu::TakeDamage</c>): each living member takes the trap's level × its die
+    /// (<see cref="SprungTrap.Die"/>, 1.0's d4), at least 1, from Endurance alone, down to 1. A first die that gives less than 2 gives 1
+    /// without a second roll; otherwise a second is the one that counts.
     /// </summary>
-    public static IReadOnlyList<(Character Member, int Damage)> TrapDamage(Party party, int level, IRandom random)
+    public static IReadOnlyList<(Character Member, int Damage)> TrapDamage(Party party, int level, SprungTrap trap, IRandom random)
     {
         var hurt = new List<(Character, int)>();
         foreach (var member in party.Members.Where(m => !m.IsDead))
         {
-            var damage = level * random.RollD(1, 4) < 2 ? 1 : (short)(level * random.RollD(1, 4));
+            var damage = level * random.RollD(1, trap.Die) < 2 ? 1 : (short)(level * random.RollD(1, trap.Die));
             var endurance = member.Stats.Modified(Stat.Endurance);
             member.Stats.ChangeCurrent(Stat.Endurance, damage < endurance ? -damage : 1 - endurance);
             hurt.Add((member, damage));
@@ -169,7 +169,7 @@ public enum ContainerStep
 {
     /// <summary>It's been opened or destroyed: there's nothing to use.</summary>
     Gone,
-    /// <summary>A herb, spice or gem source: <see cref="Container.Harvest"/>.</summary>
+    /// <summary>A source, of herbs, say: <see cref="Container.Harvest"/>.</summary>
     Harvest,
     /// <summary>Its trap must be disarmed first: <see cref="Container.Disarm"/>.</summary>
     Trapped,
@@ -183,9 +183,12 @@ public enum ContainerStep
 /// A container as it is in the world (<c>loot_func</c>): its trap and lock, which disarming and picking
 /// clear until its chunk is loaded again, and its flags.
 /// </summary>
-public sealed class Container(ContainerObject record)
+public sealed class Container(ContainerObject record, ContainerKindRecord kind)
 {
     public ContainerObject Record { get; } = record;
+
+    /// <summary>What it is (<see cref="ContainerObject.Kind"/>).</summary>
+    public ContainerKindRecord Kind { get; } = kind;
 
     public int TrapLevel { get; private set; } = record.TrapLevel;
 
@@ -202,7 +205,7 @@ public sealed class Container(ContainerObject record)
     /// gem or custom container always; a chest, sack, crate or barrel until it's opened, and only if it
     /// holds gold, a loot table or an item.
     /// </summary>
-    public bool Usable(FlagNetwork flags) => Record.Kind >= ContainerKind.Herb
+    public bool Usable(FlagNetwork flags) => !Kind.Stays
         || !(Record.Opened is { } opened && flags.IsSet(opened)) && (Gold != 0 || Loot is not null || Record.Item is not null);
 
     /// <summary>Found opened as its chunk loads: no lock, trap or gold (<c>exploding_container_check</c>).</summary>
@@ -221,7 +224,7 @@ public sealed class Container(ContainerObject record)
     {
         if (Record.Opened is { } opened && flags.IsSet(opened) || Record.Exploded is { } exploded && flags.IsSet(exploded))
             return ContainerStep.Gone;
-        if (Record.Kind is ContainerKind.Herb or ContainerKind.Spice or ContainerKind.Gem)
+        if (Kind.Harvest is not null)
             return ContainerStep.Harvest;
         return TrapLevel != 0 ? ContainerStep.Trapped : LockLevel != 0 ? ContainerStep.Locked : ContainerStep.Open;
     }
@@ -240,7 +243,7 @@ public sealed class Container(ContainerObject record)
     /// it off: the container is destroyed with what it held, its exploded flag is set, and the living
     /// members are hurt (<see cref="Containers.TrapDamage"/>), which this returns.
     /// </summary>
-    public IReadOnlyList<(Character Member, int Damage)>? Disarm(Party party, FlagNetwork flags, IRandom random)
+    public IReadOnlyList<(Character Member, int Damage)>? Disarm(Party party, FlagNetwork flags, SprungTrap trap, IRandom random)
     {
         var level = TrapLevel;
         TrapLevel = 0;
@@ -250,7 +253,7 @@ public sealed class Container(ContainerObject record)
         Gold = 0;
         Loot = null;
         flags.TrySetAndProcess(Record.Exploded, true);
-        return Containers.TrapDamage(party, level, random);
+        return Containers.TrapDamage(party, level, trap, random);
     }
 
     /// <summary>
@@ -286,7 +289,7 @@ public sealed class Container(ContainerObject record)
     }
 
     /// <summary>
-    /// Harvests a herb, spice or gem source (<c>get_loot_reagent</c>): its count, which the record keeps
+    /// Harvests a source (<c>get_loot_reagent</c>) of its kind's item (<see cref="ContainerKindRecord.Harvest"/>): its count, which the record keeps
     /// as gold, times the Ranger's share (<see cref="Containers.HarvestShare"/>), at least 1. It sets its
     /// used flag and is gone; it gives no gold.
     /// </summary>
@@ -300,14 +303,8 @@ public sealed class Container(ContainerObject record)
     /// <summary>What harvesting a source gives, without setting its flag.</summary>
     public ItemPile Reagent(float share, ItemCatalog items)
     {
-        var reagent = Record.Kind switch
-        {
-            ContainerKind.Herb => items.Rules.Herb,
-            ContainerKind.Spice => items.Rules.Spice,
-            _ => items.Rules.Gemstone,
-        };
         var pile = new ItemPile(items);
-        pile.Add(reagent, Containers.Harvest(Gold, share));
+        pile.Add(Kind.Harvest ?? throw new InvalidOperationException($"A {Kind.Name} isn't harvested."), Containers.Harvest(Gold, share));
         return pile;
     }
 }

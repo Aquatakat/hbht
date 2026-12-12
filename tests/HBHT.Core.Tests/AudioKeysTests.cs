@@ -22,7 +22,7 @@ public class AudioKeysTests
             .Select(s => new FootstepSurface(null, s == Grass ? new SoundKey(65500, RecordIds.Request(Walk), [Step]) : null, null)).ToList();
         return new SoundsRecord(RecordId.Decimal(RecordTypes.Sounds, 0),
             new MenuSounds(none, none, none, none, none, none, none, none, none, none),
-            [], none, none, none, [], [], none, [], none, none, [null, new BodyKind(0.5f, surfaces)]);
+            [], none, none, none, [], none, [], none, none, [null, new BodyKind(0.5f, surfaces)]);
     }
 
     private static (AudioKeys Keys, GameAudio Audio) Make()

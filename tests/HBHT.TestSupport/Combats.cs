@@ -30,6 +30,14 @@ public static class BaseAspects
     public static readonly RecordId Lunar = RecordIds.Aspect(1), Solar = RecordIds.Aspect(2);
 }
 
+/// <summary>The base game's container kinds, by name.</summary>
+public static class BaseContainers
+{
+    public static readonly RecordId Chest = RecordIds.ContainerKind(0), Sack = RecordIds.ContainerKind(1), Crate = RecordIds.ContainerKind(2),
+        Barrel = RecordIds.ContainerKind(3), Herb = RecordIds.ContainerKind(4), Spice = RecordIds.ContainerKind(5),
+        Gem = RecordIds.ContainerKind(6), LooseItem = RecordIds.ContainerKind(7);
+}
+
 /// <summary>The base game's schools and elements (docs/systems/magic.md#the-records) and aspects (docs/systems/magic.md#the-records) as records, for rules tests make by hand.</summary>
 public static class Kinds
 {
@@ -44,6 +52,22 @@ public static class Kinds
         new SchoolRecord(RecordIds.School(4), "Unschooled", Dispellable: false),
         new SchoolRecord(RecordIds.School(5), "Star", RecordId.Hex(RecordTypes.Image, 0x01A8)),
     }.ToDictionary(s => s.Id);
+
+    /// <summary>The eight container kinds (docs/systems/items.md#container-kinds): four that stay once opened, three sources and the loose item.</summary>
+    public static readonly IReadOnlyDictionary<RecordId, ContainerKindRecord> Containers = new[]
+    {
+        new ContainerKindRecord(BaseContainers.Chest, "Chest", Stays: true, Sound: RecordId.Hex(RecordTypes.Sequence, 0x0729)),
+        new ContainerKindRecord(BaseContainers.Sack, "Sack", Stays: true, Sound: RecordId.Hex(RecordTypes.Sequence, 0x072A)),
+        new ContainerKindRecord(BaseContainers.Crate, "Crate", Stays: true, Sound: RecordId.Hex(RecordTypes.Sequence, 0x072B)),
+        new ContainerKindRecord(BaseContainers.Barrel, "Barrel", Stays: true, Sound: RecordId.Hex(RecordTypes.Sequence, 0x072C)),
+        new ContainerKindRecord(BaseContainers.Herb, "Herb", Harvest: RecordIds.Item(0x0112)),
+        new ContainerKindRecord(BaseContainers.Spice, "Spice", Harvest: RecordIds.Item(0x0111)),
+        new ContainerKindRecord(BaseContainers.Gem, "Gem", Harvest: RecordIds.Item(0x0113)),
+        new ContainerKindRecord(BaseContainers.LooseItem, "Loose item"),
+    }.ToDictionary(k => k.Id);
+
+    /// <summary>The base container kind <paramref name="id"/>, as a chunk's containers are loaded with.</summary>
+    public static ContainerKindRecord Container(RecordId id) => Containers[id];
 
     private static readonly string[] ElementNames =
         ["", "Earth", "Solar", "Physical", "Necromancy", "Fire", "Lunar", "Naming", "Water", "Magic", "Air", "Star", "Elemental", "Chaos",

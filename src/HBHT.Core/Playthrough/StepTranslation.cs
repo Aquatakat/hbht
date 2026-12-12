@@ -207,7 +207,7 @@ public static class CodeGates
     /// <summary>
     /// The most a shop asks for an item (<see cref="Items.Shop.BuyPrice"/>): its price, times each of the keeper's stock slots' multipliers
     /// for it (<see cref="Items.Shop.Open"/> applies each to the stack), and the barter factor's share again with nobody bartering, the
-    /// keeper's Merchant times the step (<see cref="Items.Shop.BarterFactor"/>). A member who barters only brings it down. With no keeper
+    /// keeper's level times the step (<see cref="Items.Shop.BarterFactor"/>). A member who barters only brings it down. With no keeper
     /// known, the item's price.
     /// </summary>
     public static double MostPrice(GameState game, RecordId item, RecordId? keeper)
@@ -219,8 +219,8 @@ public static class CodeGates
             return price;
         foreach (var slot in shop.Stock.Where(s => s.Item == item))
             price *= slot.PriceMultiplier;
-        var merchant = record.Sheet?.SkillLevel(new SkillId((int)Skill.Merchant).Record) ?? 0xFF;
-        return price * (1 + (byte)merchant * catalog.Rules.MerchantStep);
+        var level = game.Rules.Checks.For(CheckUse.Barter) is var (skill, _) ? Items.Shop.KeepersLevel(record, skill) : 0;
+        return price * (1 + level * catalog.Rules.MerchantStep);
     }
 
     /// <summary>

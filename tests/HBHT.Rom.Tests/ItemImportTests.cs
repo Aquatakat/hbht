@@ -301,12 +301,12 @@ public sealed class ItemImportTests(Na10Import fixture)
     }
 
     [Fact]
-    public void AWandRaisesAStatAndASkillAndNeedsIntelligence()
+    public void AWandHoldsABatteryRaisesASkillAndNeedsIntelligence()
     {
         var wand = Item(0x0D0B);
 
         Assert.Equal("Wizard's Wand", wand.Name);
-        Assert.Equal(20, wand.Bonuses!.Stat(Stat(5)));
+        Assert.Equal(20, wand.Bonuses!.Battery);
         Assert.Equal(1, wand.Bonuses.Skills![SkillId(11)]);
         Assert.Equal(15, wand.Requires(Stat(0)));
     }
@@ -623,7 +623,8 @@ public sealed class ItemImportTests(Na10Import fixture)
         Assert.Equal((99, 128), (inventory.StackLimit, inventory.GeneralSlots));
         Assert.Equal((ItemRecordId(0x0111), ItemRecordId(0x0112), ItemRecordId(0x0113)), (inventory.Spice, inventory.Herb, inventory.Gemstone));
         Assert.Equal(ImageId(0x35DC), inventory.DefaultIcon);
-        Assert.Equal((0.05f, 0.5f), (inventory.MerchantStep, inventory.SellShare));
+        Assert.Equal((0.05f, 0.5f, 2), (inventory.MerchantStep, inventory.SellShare, inventory.LeastSale));
+        Assert.Equal(new Appraisal(-0.0186603f, 2.366025f, 50, 3), inventory.Appraisal);
         Assert.Equal([RecordId.Hex(RecordTypes.Item, db.Weapons[32].Id.Value)], AllItems.Where(i => i.Refused).Select(i => i.Id));
         Assert.Equal("Cyclops Club", Weapon(db.Weapons[32].Id.Value).Name);
         Assert.Equal([(ItemRecordId(0x100B), ItemRecordId(0x1004))], AllItems.Where(i => i.Becomes is not null).Select(i => (i.Id, i.Becomes!.Value)));

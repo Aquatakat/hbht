@@ -262,7 +262,7 @@ public sealed class MapObjectImportTests(Na10Import fixture)
         {
             var where = map.ObjectId(o.Index);
             var kind = (o as ContainerObject)?.Kind;
-            var crate = kind is ContainerKind.Chest or ContainerKind.Sack or ContainerKind.Crate or ContainerKind.Barrel;
+            var crate = kind is { } k && Data.Set.Get<ContainerKindRecord>(k).Stays;
 
             // Parties, dialogues and save points are always there, and so are the plain containers until they're opened.
             // A gate that always holds, flag 0 inverted, is written as none.
@@ -450,7 +450,7 @@ public sealed class MapObjectImportTests(Na10Import fixture)
         // A chest with a lock, a trap and gold, which links to its model.
         var chest = Assert.IsType<ContainerObject>(Assert.Single(Data.Chunk(Ids.Chunk(0, "B09")).Objects, o => o.Index == 10));
         Assert.Equal(
-            (ContainerKind.Chest, Flag(3378), Flag(3379), 2, 1, RecordId.Parse("aidyn:loot/0x0803"), 1000),
+            (BaseContainers.Chest, Flag(3378), Flag(3379), 2, 1, RecordId.Parse("aidyn:loot/0x0803"), 1000),
             (chest.Kind, chest.Opened!.Value, chest.Exploded!.Value, chest.LockLevel, chest.TrapLevel, chest.Loot!.Value, chest.Gold));
         Assert.Equal(Ids.MapObject(0, "B09", 11), chest.Link);
         Assert.IsType<SceneObject>(Data.Objects[chest.Link!.Value]);
@@ -496,7 +496,7 @@ public sealed class MapObjectImportTests(Na10Import fixture)
         var game = Core.GameState.NewGame(Data.Set);
         game.Flags.Set(Flag(50), true);
         var record = Data.Chunk(Ids.Chunk(0, "I08"));
-        Core.MapObjects.LoadedMap Load() => Core.MapObjects.LoadedMap.Activate(record, Worlds.Chunk(), game.Flags, game.Memory, game.Party, new Core.Rng.Lcg());
+        Core.MapObjects.LoadedMap Load() => Core.MapObjects.LoadedMap.Activate(record, Worlds.Chunk(), game.Flags, game.Memory, Kinds.Container, game.Party, new Core.Rng.Lcg());
         var map = Load();
         var light = Assert.IsType<SceneObject>(map[104]);
         Assert.True(map.IsActive(104));

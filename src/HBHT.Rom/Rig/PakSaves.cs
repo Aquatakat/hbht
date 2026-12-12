@@ -260,8 +260,6 @@ public sealed class PakSaves
 
     private const int StaminaStatNumber = 5;
 
-    private static readonly RecordId StaminaStat = RecordId.Decimal(RecordTypes.Stat, StaminaStatNumber);
-
     /// <summary>
     /// An item as the save holds one: its spell's charges, and the stat mod of an item with one, a battery's with the Stamina
     /// left in it (<c>WriteItem</c> writes the instance's <c>StatMod</c>).
@@ -282,8 +280,7 @@ public sealed class PakSaves
         var bonuses = Bonuses(id);
         return new SaveItem(id)
         {
-            Battery = item.Stat is (StaminaStatNumber, var left) ? left
-                : bonuses?.Stat(StaminaStat) is var amount and not 0 ? amount : null,
+            Battery = item.Stat is (StaminaStatNumber, var left) ? left : bonuses?.Battery,
             Charges = bonuses?.Spell is null ? null : item.Charges,
         };
     }

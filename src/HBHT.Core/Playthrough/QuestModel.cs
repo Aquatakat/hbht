@@ -422,20 +422,17 @@ public sealed class QuestModel
 
     private void AddContainer(RecordId id, ContainerObject c)
     {
-        var chest = c.Kind is ContainerKind.Chest or ContainerKind.Sack or ContainerKind.Crate or ContainerKind.Barrel;
-        var presence = Presence(id, c.Visible, chest ? null : c.Enabled);
+        var source = Plugins.Get<ContainerKindRecord>(c.Kind).Harvest is not null;
+        var presence = Presence(id, c.Visible, c.Enabled);
         if (presence is null)
             return;
-        if (chest)
-        {
-            if (c.Opened is { } opened)
-                presence.Add(new FlagIs(opened, false));
-            if (c.Exploded is { } exploded)
-                presence.Add(new FlagIs(exploded, false));
-        }
+        if (c.Opened is { } unopened)
+            presence.Add(new FlagIs(unopened, false));
+        if (c.Exploded is { } exploded)
+            presence.Add(new FlagIs(exploded, false));
         var requires = new List<Literal>();
         var effects = new List<Effect>();
-        if (c.Kind is not (ContainerKind.Herb or ContainerKind.Spice or ContainerKind.Gem))
+        if (!source)
         {
             if (c.TrapLevel != 0)
                 requires.Add(new CodeGate($"disarming a trap of level {c.TrapLevel}") { Check = new(CodeCheckKind.Trap, c.TrapLevel) });
@@ -446,7 +443,7 @@ public sealed class QuestModel
         }
         if (c.Used is { } used)
             effects.Add(new SetFlag(used.Flag, !used.Clear));
-        if (c.Kind is not (ContainerKind.Herb or ContainerKind.Spice or ContainerKind.Gem))
+        if (!source)
         {
             foreach (var (item, chance) in Given(c.Item, c.Loot))
             {
@@ -466,7 +463,7 @@ public sealed class QuestModel
         }
         // Its trap going off as the party tries it: the container destroyed with what it held, and its exploded flag set
         // (docs/systems/map-objects.md, containers). It and opening it each rule the other out.
-        if (chest && c.TrapLevel != 0 && c.Exploded is { } blown)
+        if (!source && c.TrapLevel != 0 && c.Exploded is { } blown)
         {
             Add(ActionKind.Spring, id, null, [], presence,
                 [new CodeGate($"a trap of level {c.TrapLevel} going off") { Check = new(CodeCheckKind.Spring, c.TrapLevel) }], [new SetFlag(blown, true)]);

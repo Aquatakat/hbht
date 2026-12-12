@@ -14,7 +14,7 @@ public enum TradeResult
     StackFull,
     /// <summary>The inventory has no general slot for a new stack.</summary>
     InventoryFull,
-    /// <summary>The shopkeeper won't buy it: it would sell for 1 gold or less.</summary>
+    /// <summary>The shopkeeper won't buy it: it would sell for less than <see cref="InventoryRecord.LeastSale"/>.</summary>
     Refused,
     /// <summary>There's none of it to sell, take or drop.</summary>
     NoneLeft,
@@ -25,10 +25,10 @@ public enum TradeResult
 /// without end, at prices the Merchant skill moves both ways, and buys what the party carries.
 /// </summary>
 /// <remarks>
-/// Opening it sets the barter factor once (<c>Party::Barter</c>): the shopkeeper's Merchant less the party's
-/// best, times <see cref="InventoryRecord.MerchantStep"/>. The party's best is the living member with the
-/// highest modified Merchant above 0, the later on a tie, and bartering costs them 15 less that in Stamina;
-/// if they can't pay it, the party's Merchant counts as 0. Buying costs the stock's price × (1 + factor)
+/// Opening it sets the barter factor once (<c>Party::Barter</c>): the shopkeeper's level less the party's, times
+/// <see cref="InventoryRecord.MerchantStep"/>, in the skill with a <see cref="SkillChecks.Barter"/> check, 1.0's Merchant. The party's is
+/// its barterer's (1.0's the living member with the highest modified Merchant above 0, the later on a tie), who pays the check's Stamina
+/// (15 less their level); with no one, or if they can't pay it, it counts as 0. Buying costs the stock's price × (1 + factor)
 /// and selling pays the item's price × (1 − factor) × <see cref="InventoryRecord.SellShare"/>, each in
 /// single precision and cut to whole gold (<c>WidgetInvShop::GetGoldPrice</c>, <c>0x800357A0</c>). 1.0 keeps the stock's price
 /// and both of these to 16 bits, so a price past 65,535 lost 65,536; the port keeps them whole, the user's choice.
@@ -65,7 +65,7 @@ public sealed class Shop
     /// Opens a shop (<c>InitShop</c>): stocks it, and sets the barter factor, which may cost a member
     /// Stamina.
     /// </summary>
-    /// <param name="shopkeeper">Whose shop: their record's Merchant level counts, as the ROM has it.</param>
+    /// <param name="shopkeeper">Whose shop: their record's level in the skill bartered by counts, as the ROM has it.</param>
     public static Shop Open(ShopRecord record, EntityRecord shopkeeper, Party party, ItemCatalog items)
     {
         var stock = new ItemPile(items);
@@ -80,31 +80,33 @@ public sealed class Shop
                 stack.Instance.Price = WholeGold(price * slot.PriceMultiplier);
             }
         }
-        return new Shop(record, stock, BarterFactor(party, shopkeeper.Sheet?.SkillLevel(new SkillId((int)Skill.Merchant).Record) ?? 0xFF, items.Rules.MerchantStep), party, items);
+        return new Shop(record, stock, BarterFactor(party, shopkeeper, items.Rules.MerchantStep), party, items);
     }
 
-    /// <summary>The barter factor, taking its Stamina from the member who barters (<c>Party::Barter</c>).</summary>
-    public static float BarterFactor(Party party, int shopkeeperMerchant, float step)
+    /// <summary>The barter factor, taking its Stamina from the member who barters (<c>Party::Barter</c>). With no skill to barter by, 0.</summary>
+    public static float BarterFactor(Party party, EntityRecord shopkeeper, float step)
     {
-        Character? barterer = null;
-        var best = 0;
-        foreach (var member in party.Members.Where(m => !m.IsDead))
+        if (party.Checks?.For(CheckUse.Barter) is not var (skill, check))
+            return 0;
+        var keeper = KeepersLevel(shopkeeper, skill);
+        if (SkillCheckRules.Maker(party, skill, check) is { } barterer)
         {
-            var level = member.Skills.Modified(Skill.Merchant);
-            if (level != 0 && level >= best)
-                (barterer, best) = (member, level);
-        }
-        if (barterer is not null)
-        {
-            var cost = (short)(15 - best);
+            var level = barterer.Skills.Modified(skill);
+            var cost = check.Stamina?.Cost(level) ?? 0;
             if (cost <= barterer.Stats.Modified(Stat.Stamina))
             {
                 barterer.DrainStamina(cost);
-                return ((byte)shopkeeperMerchant - best) * step;
+                return (keeper - level) * step;
             }
         }
-        return (byte)shopkeeperMerchant * step;
+        return keeper * step;
     }
+
+    /// <summary>
+    /// A shopkeeper's level in the skill bartered by, 0 for one without it or with no sheet. 1.0 takes the byte that says they haven't
+    /// it, 255, for their level; every one of its shopkeepers has Merchant.
+    /// </summary>
+    public static int KeepersLevel(EntityRecord shopkeeper, SkillId skill) => shopkeeper.Sheet?.SkillLevel(skill.Record) ?? 0;
 
     /// <summary>What the party pays for one of a stack of the stock.</summary>
     public int BuyPrice(ItemInstance item)
@@ -125,7 +127,7 @@ public sealed class Shop
         return WholeGold(paid);
     }
 
-    /// <summary>A price in whole gold, and never below 0: a shopkeeper without a Merchant level would pay less than nothing.</summary>
+    /// <summary>A price in whole gold, and never below 0: a shopkeeper far past the party's barterer would pay less than nothing.</summary>
     private static int WholeGold(float price) => (int)Math.Max(price, 0f);
 
     /// <summary>Buys one of an item from the stock (<c>WidgetBarter::AFunc</c>).</summary>
@@ -153,7 +155,7 @@ public sealed class Shop
         if (_party.Inventory.Find(item) is not { } stack)
             return TradeResult.NoneLeft;
         var price = SellPrice(stack.Instance);
-        if (price <= 1)
+        if (price < _items.Rules.LeastSale)
             return TradeResult.Refused;
         quantity = Math.Min(quantity, stack.Quantity);
         _party.Inventory.Take(item, quantity);
@@ -163,26 +165,31 @@ public sealed class Shop
 
     /// <summary>
     /// What the party can see of a price (<c>Party::ApraisePrice</c>), 0 to 6, from "This is highway
-    /// robbery!" to the best of the Common table's lines from 384 (counting from 0). The member best at
-    /// it counts, dead or not: Intelligence + Merchant × 6, which a curve turns into how well they judge
-    /// the item's worth.
+    /// robbery!" to the best of the Common table's lines from 384 (counting from 0). The total of whoever makes the
+    /// <see cref="SkillChecks.Appraise"/> check (1.0's the best of Intelligence + Merchant × 6, dead or not) goes through the inventory's
+    /// <see cref="Appraisal"/>, a curve, into how well they judge the item's worth.
     /// </summary>
     public int Appraise(ItemInstance item)
     {
-        var best = (ushort)_party.Members.Select(m => (ushort)(m.Stats.Modified(Stat.Intelligence) + m.Skills.Modified(Skill.Merchant) * 6))
-            .DefaultIfEmpty().Max();
-        float judge = best * best * -0.0186603f;
-        judge += best * 2.366025f;
-        judge += 50f;
+        var rules = _items.Rules.Appraisal;
+        var total = _party.Checks?.For(CheckUse.Appraise) is var (skill, check) && SkillCheckRules.Maker(_party, skill, check) is { } appraiser
+            ? SkillCheckRules.Total(appraiser, skill, check) : 0;
+        // Single precision, in 1.0's order. 1.0 also holds it to 125 once it's divided by 100, which nothing reaches.
+        float judge = total * total * rules.Squared;
+        judge += total * rules.PerPoint;
+        judge += rules.Plus;
         judge /= 100f;
-        judge = Math.Clamp(judge, 0f, 125f);
+        judge = Math.Max(judge, 0f);
         float worth = item.Item.Price;
         worth *= judge;
-        worth *= 3f;
+        worth *= rules.Times;
         worth /= BuyPrice(item);
         var index = Rounding.HalfAwayToByte((double)worth);
-        return Math.Min((int)index, 6);
+        return Math.Min((int)index, MostAppraised);
     }
+
+    /// <summary>The last of the lines an appraisal picks.</summary>
+    private const int MostAppraised = 6;
 
     /// <summary>The quantities the sell or drop menu offers for a stack: 1, 5, 10 and 20 below what's held, then all (<c>DollBarterConfirm</c>).</summary>
     public static IReadOnlyList<int> Quantities(int held) =>
@@ -238,8 +245,8 @@ public sealed class LootWindow
     }
 
     /// <summary>
-    /// Drops some of what the party carries, which is lost: the loot doesn't take it. An item worth 1 gold
-    /// or less at half its price can't be dropped.
+    /// Drops some of what the party carries, which is lost: the loot doesn't take it. An item worth less than
+    /// <see cref="InventoryRecord.LeastSale"/> can't be dropped.
     /// </summary>
     public TradeResult Drop(RecordId item, int quantity)
     {
@@ -252,10 +259,10 @@ public sealed class LootWindow
     }
 
     /// <summary>
-    /// Whether an item can be dropped: it must be worth more than 1 gold at half its price, worked as the
+    /// Whether an item can be dropped: it must be worth the least a shop pays (<see cref="InventoryRecord.LeastSale"/>), worked as the
     /// shop's selling price with no barter (<c>WidgetInvShop::GetGoldPrice</c>).
     /// </summary>
-    public bool Droppable(ItemInstance item) => (int)(item.Price * _items.Rules.SellShare) > 1;
+    public bool Droppable(ItemInstance item) => (int)(item.Price * _items.Rules.SellShare) >= _items.Rules.LeastSale;
 
     /// <summary>Whether the window can close with items left: not while it holds one that must be taken.</summary>
     public bool CanLeave => Loot.CanLeave;

@@ -90,11 +90,17 @@ internal static class GraphicsImporter
     internal const int ExplosionSlot = 2;
 
     /// <summary>
+    /// How a trap hurts: its level × d4 (<c>TrapMenu.Damage</c>), and the levels its menu calls it moderately and very dangerous from
+    /// (<c>TrapMenu.InitMenu</c>), literals of 1.0's code.
+    /// </summary>
+    private static readonly SprungTrap SprungTrap = new(Die: 4, ModerateFrom: 3, VeryFrom: 6);
+
+    /// <summary>
     /// How a trapped container's explosion is drawn: the texture of the slot its emitters name, looked up in the engine's
     /// particle list (<c>partTextInds</c>), the slot a literal of 1.0's <c>Explosion.MakeFire</c> and <c>Explosion.Burst</c>.
     /// </summary>
     internal static ExplosionRecord Explosion(IReadOnlyList<int?> textures) => new(RecordId.Decimal(RecordTypes.Explosion, 0),
-        ExplosionSlot < textures.Count && textures[ExplosionSlot] is { } borg1 ? RecordId.Hex(RecordTypes.Texture, borg1) : null);
+        ExplosionSlot < textures.Count && textures[ExplosionSlot] is { } borg1 ? RecordId.Hex(RecordTypes.Texture, borg1) : null, SprungTrap);
 
     /// <summary>
     /// An emitter as the plugin holds it, with its texture slot looked up in the engine's particle list

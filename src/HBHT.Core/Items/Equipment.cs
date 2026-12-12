@@ -39,7 +39,7 @@ public enum EquipRefusal
 /// A stat bonus changes the modified value, or for Endurance the base value too, so it raises maximum
 /// hit points. A bonus that would take Endurance to 0 or below leaves it at 1, as does one to the Level
 /// while Endurance is at 0; taking one off does the same the other way, so the base value can drift
-/// (<c>FUN_8007b6bc</c>, <c>FUN_8007b760</c>). A Stamina bonus isn't applied: it's the item's battery.
+/// (<c>FUN_8007b6bc</c>, <c>FUN_8007b760</c>). The Stamina an item holds is its battery, which raises no one's.
 /// </para>
 /// <para>
 /// A skill bonus applies only while the character's base level in it is above 0; raising a skill from 0
@@ -386,7 +386,7 @@ public sealed class Equipment
         }
         foreach (var (stat, bonus) in bonuses.Stats ?? Empty)
         {
-            if (stat == Item.StaminaStat || StatId.TryFromRecord(stat) is not { } which)
+            if (StatId.TryFromRecord(stat) is not { } which)
                 continue;
             var amount = sign * Bounded(which, (sbyte)bonus, adding: sign > 0);
             if (which == Stat.Endurance)

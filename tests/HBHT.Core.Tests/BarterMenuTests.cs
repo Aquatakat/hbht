@@ -829,7 +829,7 @@ public class BarterMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     [Fact]
     public void ThePileStacksBatteryAndChargesComeWithItIntoTheInventory()
     {
-        var amulet = ItemData.NewItem(31, ItemKind.Amulet, bonuses: ItemData.Raises(Stat.Stamina, 12));
+        var amulet = ItemData.NewItem(31, ItemKind.Amulet, bonuses: ItemData.Battery(12));
         var wand = ItemData.NewItem(32, ItemKind.Wand, bonuses: ItemData.CastsSpell(Characters.Fireball.Id, charges: 7));
         var (menu, party, loot, _) = Open(fill: p =>
         {
@@ -849,7 +849,7 @@ public class BarterMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     [Fact]
     public void TheLootWindowsTakeCarriesTheStacksState()
     {
-        var amulet = ItemData.NewItem(31, ItemKind.Amulet, bonuses: ItemData.Raises(Stat.Stamina, 12));
+        var amulet = ItemData.NewItem(31, ItemKind.Amulet, bonuses: ItemData.Battery(12));
         var catalog = TradeData.Catalog(more: amulet);
         var party = TradeData.PartyOf(catalog, null, TradeData.Member());
         var loot = new ItemPile(catalog);
@@ -1029,8 +1029,8 @@ public class ContainerContentsTests
     private static readonly RecordId Used = ItemData.Flag(7);
     private static readonly RecordId Table = RecordId.Hex(RecordTypes.Loot, 0x0800);
 
-    private static ContainerObject Chest(ContainerKind kind = ContainerKind.Chest, RecordId? loot = null, int gold = 0, RecordId? item = null) => new(
-        0, Vector3.Zero, 1f, null, kind, Opened, ItemData.Flag(6), 0, 0, loot, gold, item)
+    private static ContainerObject Chest(RecordId? kind = null, RecordId? loot = null, int gold = 0, RecordId? item = null) => new(
+        0, Vector3.Zero, 1f, null, kind ?? BaseContainers.Chest, Opened, ItemData.Flag(6), 0, 0, loot, gold, item)
     {
         Used = new FlagWrite(Used),
     };
@@ -1048,9 +1048,9 @@ public class ContainerContentsTests
         }
         ScriptedRandom Dice() => new(RandomFor.Range(10, 20, 15), RandomFor.Range(0, 2, 0), RandomFor.D(100, 1));
 
-        var opened = new Container(Chest(loot: Table, item: TradeData.Cheap.Id)).Open(ItemData.Flags(), catalog, Load, Dice());
+        var opened = TradeData.Holder(Chest(loot: Table, item: TradeData.Cheap.Id)).Open(ItemData.Flags(), catalog, Load, Dice());
         var flags = ItemData.Flags();
-        var contents = new Container(Chest(loot: Table, item: TradeData.Cheap.Id)).Contents(catalog, Load, Dice());
+        var contents = TradeData.Holder(Chest(loot: Table, item: TradeData.Cheap.Id)).Contents(catalog, Load, Dice());
 
         Assert.Equal(Table, asked);
         Assert.Equal(opened.Gold, contents.Gold);
@@ -1064,7 +1064,7 @@ public class ContainerContentsTests
     public void OpeningSetsTheFlagsThatContentsLeaveAlone()
     {
         var flags = ItemData.Flags();
-        var chest = new Container(Chest(gold: 25, item: TradeData.Trinket.Id));
+        var chest = TradeData.Holder(Chest(gold: 25, item: TradeData.Trinket.Id));
 
         var contents = chest.Contents(TradeData.Catalog(), _ => throw new InvalidOperationException(), new ScriptedRandom());
 
@@ -1083,7 +1083,7 @@ public class ContainerContentsTests
     {
         // The chest's opened, exploded and used flags (4, 6 and 7) are gone; the network has only flags 0 to 3.
         var flags = new FlagNetwork(Enumerable.Range(0, 4).Select(i => new FlagRecord(ItemData.Flag(i))), ItemData.Flag(3));
-        var chest = new Container(Chest(gold: 25, item: TradeData.Trinket.Id));
+        var chest = TradeData.Holder(Chest(gold: 25, item: TradeData.Trinket.Id));
 
         Assert.True(chest.Usable(flags));
         Assert.Equal(ContainerStep.Open, chest.Next(flags));
@@ -1097,10 +1097,10 @@ public class ContainerContentsTests
     public void ReagentGivesWhatHarvestGivesAndSetsNoFlag()
     {
         var catalog = TradeData.Catalog();
-        var harvested = new Container(Chest(ContainerKind.Herb, gold: 10)).Harvest(0.5f, ItemData.Flags(), catalog);
+        var harvested = TradeData.Holder(Chest(BaseContainers.Herb, gold: 10)).Harvest(0.5f, ItemData.Flags(), catalog);
         var flags = ItemData.Flags();
 
-        var reagent = new Container(Chest(ContainerKind.Herb, gold: 10)).Reagent(0.5f, catalog);
+        var reagent = TradeData.Holder(Chest(BaseContainers.Herb, gold: 10)).Reagent(0.5f, catalog);
 
         Assert.Equal(harvested.Stacks.Select(s => (s.Item.Id, s.Quantity)), reagent.Stacks.Select(s => (s.Item.Id, s.Quantity)));
         Assert.Equal([(TradeData.Herb.Id, 5)], reagent.Stacks.Select(s => (s.Item.Id, s.Quantity)));
@@ -1111,7 +1111,7 @@ public class ContainerContentsTests
     public void HarvestSetsTheUsedFlagThatReagentLeavesAlone()
     {
         var flags = ItemData.Flags();
-        var source = new Container(Chest(ContainerKind.Spice, gold: 10));
+        var source = TradeData.Holder(Chest(BaseContainers.Spice, gold: 10));
 
         source.Reagent(1f, TradeData.Catalog());
         Assert.False(flags.Get(Used));

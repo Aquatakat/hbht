@@ -108,6 +108,22 @@ public sealed record ElementRecord(RecordId Id, string Name, IReadOnlyList<Recor
 }
 
 /// <summary>
+/// What a container is (<c>aidyn:containerkind/n</c>, docs/systems/items.md#container-kinds), by the original's number (its
+/// <c>TreasureType</c>): 0 a chest, 1 a sack, 2 a crate, 3 a barrel, the sources of herbs (4), spice (5) and gems (6), and 7 a loose item,
+/// loot with a model of its own.
+/// </summary>
+/// <param name="Stays">
+/// Its model stays once it's opened or destroyed, and shows that (<see cref="SceneObject.Opened"/>, <see cref="SceneObject.Destroyed"/>),
+/// and with nothing in it, it can't be used. Without it, its model is there only while it is.
+/// </param>
+/// <param name="Harvest">
+/// The item it gives, which makes it a source: using it takes as many as its <see cref="ContainerObject.Gold"/> times the party's share
+/// (the <see cref="SkillChecks.Harvest"/> check), whatever its lock, trap and loot, and it's gone.
+/// </param>
+/// <param name="Sound">What plays as it's opened or harvested (<c>aidyn:sequence/0x…</c>), or null for nothing.</param>
+public sealed record ContainerKindRecord(RecordId Id, string Name, bool Stays = false, RecordId? Harvest = null, RecordId? Sound = null);
+
+/// <summary>
 /// An animation request (<c>aidyn:request/n</c>, docs/formats/actors.md): the number the game asks a body's actor for, by the original's
 /// number (0 idle, 2 walk, 5 cast and so on). An actor's states and branches say what each request plays, whether it loops and
 /// whether it interrupts; the request says what the engine asks it for.

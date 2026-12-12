@@ -327,7 +327,7 @@ public partial class MapSetView : VBoxContainer
 
     private IReadOnlyDictionary<int, ContainerLook> ContainerLooks(PluginSet plugins, ChunkRecord chunk) =>
         _gate.ButtonPressed && _game is { } game
-            ? LoadedMap.Looks(chunk, game.Network.IsSet, game.Game.Memory)
+            ? LoadedMap.Looks(chunk, game.Network.IsSet, game.Game.Memory, game.Game.Plugins.Get<ContainerKindRecord>)
             : new Dictionary<int, ContainerLook>();
 
     /// <summary>Builds again the chunks whose containers should show other models than they were built with.</summary>
@@ -753,9 +753,9 @@ public partial class MapSetView : VBoxContainer
     {
         if (_selected?.Object is not ContainerObject record || _game is not { } game || _catalog is not { } catalog)
             return;
-        var container = new HBHT.Core.Items.Container(record);
+        var container = new HBHT.Core.Items.Container(record, catalog.Plugins.Get<ContainerKindRecord>(record.Kind));
         var party = game.Game.Party;
-        var (pile, gold) = record.Kind is ContainerKind.Herb or ContainerKind.Spice or ContainerKind.Gem
+        var (pile, gold) = container.Kind.Harvest is not null
             ? (container.Reagent(Containers.HarvestShare(party, _random), game.Game.Items), 0)
             : container.Contents(game.Game.Items, id => catalog.Plugins.Get<LootRecord>(id), _random);
         if (pile.Stacks.Count == 0)

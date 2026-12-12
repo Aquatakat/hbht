@@ -103,7 +103,7 @@ public sealed class TradeImportTests(Na10Import fixture)
         Assert.NotEmpty(containers);
         foreach (var record in containers)
         {
-            var container = new Container(record);
+            var container = new Container(record, Set.Get<ContainerKindRecord>(record.Kind));
             if (container.Next(flags) == ContainerStep.Harvest)
                 Assert.InRange(container.Harvest(1f, flags, items).Stacks.Single().Quantity, 1, 255);
             else

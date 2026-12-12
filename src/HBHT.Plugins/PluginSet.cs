@@ -241,7 +241,8 @@ public sealed class PluginSet
             }
             CheckShape(id, json, type, "", problems);
             foreach (var (path, message) in Rules(record, this).Concat(AiRules.Problems(record, this)).Concat(WandererRules.Problems(record, this))
-                .Concat(BattleNumberRules.Problems(record, this)).Concat(MagicKindRules.Problems(record, this)))
+                .Concat(BattleNumberRules.Problems(record, this)).Concat(MagicKindRules.Problems(record, this))
+                .Concat(TradeRules.Problems(record, this)))
                 problems.Add(new RecordProblem(id, path, Blame(id, path), message));
         }
         // docs/formats/maps.md#chunks-in-the-base-plugin: one chunk to a cell, the later plugin's claim the problem.
@@ -307,6 +308,7 @@ public sealed class PluginSet
     /// An AI record's, and an AI named where it's named, are <see cref="AiRules"/>' (docs/systems/combat-ai.md#the-ai-record).
     /// A wanderers record's, and the wanderers an npc or encounter plays by, are <see cref="WandererRules"/>' (docs/systems/wanderers.md#wandering-noticing-and-chasing).
     /// A battle's numbers, on the combat, stat, magic, skill and loot records, are <see cref="BattleNumberRules"/>' (docs/systems/combat.md#a-turn).
+    /// Containers', items' charges and batteries, and shops' numbers are <see cref="TradeRules"/>' (docs/systems/items.md).
     /// A new game's leader is an entity who can fight and walk the world (ADR 0049), and the player's sphere has a size (docs/systems/movement.md).
     /// </summary>
     private static IEnumerable<(string Path, string Message)> Rules(object? record, PluginSet set)
@@ -417,7 +419,7 @@ public sealed class PluginSet
                 {
                     ("script", skill.Checks?.Script), ("lock", skill.Checks?.Lock), ("trap", skill.Checks?.Trap),
                     ("harvest", skill.Checks?.Harvest), ("secretDoor", skill.Checks?.SecretDoor), ("craft", skill.Checks?.Craft),
-                    ("ambush", skill.Checks?.Ambush),
+                    ("ambush", skill.Checks?.Ambush), ("barter", skill.Checks?.Barter), ("appraise", skill.Checks?.Appraise),
                 })
                 {
                     if (check is { Who: SkillCheckWho.Party, Stamina: not null })

@@ -323,7 +323,7 @@ public sealed partial class Battle : IMagicHost
         return success ? CastRefusal.None : CastRefusal.Failed;
     }
 
-    // PrepareCast's item spells (0x8006406C): a charge, which only a wand or scroll worn as gear spends, and a d100's step.
+    // PrepareCast's item spells (0x8006406C): a charge, if it spends them (1.0's wands and scrolls), and a d100's step.
     private CastRefusal PrepareItem(Combatant caster, SpellSource source, ref int castMargin)
     {
         var item = source.Item!;
@@ -335,7 +335,7 @@ public sealed partial class Battle : IMagicHost
                 castMargin = -2;
                 return CastRefusal.NoCharges;
             }
-            if (item.Item.Kind is ItemKind.Wand or ItemKind.Scroll && caster.Sheet.Equipment.Gear.Contains(item))
+            if (item.Item.Bonuses.Spell?.SpendsCharges == true)
                 item.Charges--;
         }
         castMargin = Game.Rules.Checks.Step((short)Game.Random.Combat.RollD(1, 100));

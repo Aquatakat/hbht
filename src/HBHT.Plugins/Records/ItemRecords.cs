@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace HBHT.Plugins.Records;
 
 /// <summary>
@@ -186,8 +188,7 @@ public enum ItemKind
 /// <param name="Stats">
 /// What it adds to each stat (<c>aidyn:stat/0</c>–<c>5</c>) while worn (<c>Entity::ApplyEquipment</c>; armor's Dexterity penalty
 /// <c>Stats.AddModdedOnly</c>, <c>0x8007B498</c>): to the modified value, and for Endurance to the base value too, so it changes
-/// maximum hit points. Stamina isn't raised: it's a battery that casting spells draws on before the caster's Stamina, and it's used
-/// up (<c>Entity::EquipStamina</c>).
+/// maximum hit points. Stamina isn't one of them: an item's is its <paramref name="Battery"/>.
 /// </param>
 /// <param name="Skills">
 /// What it adds to each skill (<c>aidyn:skill/n</c>) while worn, if the wearer's base level is above 0 (<c>Entity.ApplyItem</c>,
@@ -202,13 +203,18 @@ public enum ItemKind
 /// What each element's (<c>aidyn:element/n</c>) damage to the wearer is multiplied by, with their own resistances
 /// (<c>Combatant.ApplyResistance</c>, <c>0x80062704</c>; <c>Battle.ApplyResistance</c>).
 /// </param>
+/// <param name="Battery">
+/// The Stamina it holds for spells, which casting draws on before the caster's own and camping refills (<c>Entity::EquipStamina</c>,
+/// <c>ItemCampStamina</c>): the original's bonus to Stamina, which raises no one's.
+/// </param>
 public sealed record ItemBonuses(
     RecordId? Aspect = null,
     IReadOnlyDictionary<RecordId, int>? Stats = null,
     IReadOnlyDictionary<RecordId, int>? Skills = null,
     ItemSpell? Spell = null,
     ItemEnchantment? Enchantment = null,
-    IReadOnlyDictionary<RecordId, float>? Resistances = null)
+    IReadOnlyDictionary<RecordId, float>? Resistances = null,
+    int? Battery = null)
 {
     /// <summary>What it adds to <paramref name="stat"/>, 0 for none.</summary>
     public int Stat(RecordId stat) => Stats?.GetValueOrDefault(stat) ?? 0;
@@ -216,8 +222,18 @@ public sealed record ItemBonuses(
 
 /// <summary>A spell an item lets its wearer cast (<c>SpellCharges</c>).</summary>
 /// <param name="Level">The level it's cast at, whatever the caster's Wizard.</param>
-/// <param name="Charges">How many casts it has. Wands and scrolls use them up.</param>
-public sealed record ItemSpell(RecordId Spell, int Level, int Charges);
+/// <param name="Charges">How many casts it has. One with none left can't be cast.</param>
+/// <param name="SpendsCharges">
+/// Casting it spends a charge: a wand's or scroll's, which are worn as gear (<c>PrepareCast</c>, <c>0x8006406C</c>). Any other item's
+/// charges stay as they are, so it casts without end.
+/// </param>
+/// <param name="GoneWhenSpent">The item is gone as the turn its last charge was spent in ends (<c>Entity.UnequipGear</c>, <c>0x8006F5C4</c>), rather than worn on empty.</param>
+public sealed record ItemSpell(
+    RecordId Spell,
+    int Level,
+    int Charges,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SpendsCharges = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool GoneWhenSpent = false);
 
 /// <summary>A spell always on while an item is worn (<c>Temp_enchant</c> with no timer).</summary>
 public sealed record ItemEnchantment(RecordId Spell, int Level);
@@ -334,13 +350,18 @@ public sealed record Ingredient(RecordId Item, int Count);
 /// How many different items the inventory holds, besides those with a slot of their own
 /// (<see cref="ItemTraits.OwnSlot"/>).
 /// </param>
-/// <param name="Spice">The reagents: what loot's reagent roll picks from, what Alchemists and Healers use, and what herb, spice and gem sources give.</param>
+/// <param name="Spice">The reagents: what loot's reagent roll picks from, and what Alchemists and Healers use. What a source gives is its kind's (<see cref="ContainerKindRecord.Harvest"/>).</param>
 /// <param name="DefaultIcon">The icon of an item with none of its own (<c>GetItemImage</c>).</param>
 /// <param name="MerchantStep">
-/// Each level of Merchant the shopkeeper has over the party's best moves prices by this much: buying
+/// Each level the shopkeeper has over whoever barters for the party (<see cref="SkillChecks.Barter"/>, the Merchant) moves prices by this much: buying
 /// costs the price × (1 + steps × this), and selling pays the price × (1 − steps × this) ×
 /// <paramref name="SellShare"/> (<c>Party::Barter</c>, <c>WidgetInvShop::GetGoldPrice</c>).
 /// </param>
+/// <param name="LeastSale">
+/// The least whole gold an item is sold or dropped for: one that would sell for less is refused, and so is dropping one worth less at its
+/// price × <paramref name="SellShare"/> (<c>WidgetInvShop</c>, <c>WidgetBarter</c>). 2, which keeps key items, whose price is 0, out of both.
+/// </param>
+/// <param name="Appraisal">How the party judges a shop's price.</param>
 /// <param name="SkillBonusesApplyUnlearnt">
 /// The kinds of item whose skill bonuses (<see cref="ItemBonuses.Skills"/>) count even while the wearer's base level in the skill
 /// is 0: body armor and shields, whose Stealth the original adds whatever the wearer's (<c>Skills.AddModifiedNotify</c>,
@@ -357,8 +378,18 @@ public sealed record InventoryRecord(
     RecordId DefaultIcon,
     float MerchantStep,
     float SellShare,
+    int LeastSale,
+    Appraisal Appraisal,
     IReadOnlyList<ItemKind> SkillBonusesApplyUnlearnt,
     InventoryMessages? Messages = null);
+
+/// <summary>
+/// How the party judges a shop's price (<c>Party::ApraisePrice</c>, docs/systems/items.md#shops): the total of whoever appraises
+/// (<see cref="SkillChecks.Appraise"/>), x, judges an item at (<see cref="Squared"/> × x² + <see cref="PerPoint"/> × x + <see cref="Plus"/>)
+/// ÷ 100 of its worth, at least 0. That share of its price × <see cref="Times"/>, over what the shop asks, rounds to one of seven lines,
+/// 0 "This is highway robbery!" to 6.
+/// </summary>
+public sealed record Appraisal(float Squared, float PerPoint, float Plus, float Times);
 
 /// <param name="PotionNotNow">A potion that would do nothing now: one that heals at full health, and so on (<c>Entity::CanUsePotion</c>).</param>
 /// <param name="PotionNotInTrek">A flask, or a potion with no effect, drunk outside combat.</param>

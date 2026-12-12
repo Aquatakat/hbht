@@ -180,14 +180,14 @@ internal static class MapImporter
                     Opened = scene.Models.Count > scene.Lods ? Model(scene, scene.Lods) : null,
                     Destroyed = scene.Models.Count > scene.Lods + 1 ? Model(scene, scene.Lods + 1) : null,
                 },
-                // Herb, spice, gem and custom containers are gated as tripwires are.
-                ContainerData c => c.Kind > (int)ContainerKind.Custom
+                // Sources and loose items are gated as tripwires are; a chest's gates aren't read.
+                ContainerData c => c.Kind > KindImporter.LooseItem
                     ? throw new InvalidDataException($"Borg9 {index}: container {o.Index} is kind {c.Kind}.")
-                    : new ContainerObject(o.Index, o.Position, o.Radius, c.Kind >= (int)ContainerKind.Herb ? visible : null,
-                        (ContainerKind)c.Kind, OptionalFlag(c.OpenFlag), OptionalFlag(c.ExplodeFlag), c.LockLevel, c.TrapLevel,
+                    : new ContainerObject(o.Index, o.Position, o.Radius, KindImporter.Stays(c.Kind) ? null : visible,
+                        RecordId.Decimal(RecordTypes.ContainerKind, c.Kind), OptionalFlag(c.OpenFlag), OptionalFlag(c.ExplodeFlag), c.LockLevel, c.TrapLevel,
                         Loot(c.Loot), c.Gold, OptionalDb(c.Item), c.Reach)
                     {
-                        Enabled = c.Kind >= (int)ContainerKind.Herb ? enabled : null,
+                        Enabled = KindImporter.Stays(c.Kind) ? null : enabled,
                         Used = used,
                     },
                 LightData l => new LightObject(o.Index, o.Position, o.Radius, visible, l.From, l.To,

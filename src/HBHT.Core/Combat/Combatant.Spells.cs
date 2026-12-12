@@ -79,17 +79,24 @@ public sealed partial class Combatant
             case SpellSourceKind.None:
                 return null;
         }
+        var item = ItemOf(choice);
+        if (item?.Item.Bonuses.Spell is not { } spell || magic?.Spell(spell.Spell) is not { } record)
+            return null;
+        return new SpellSource(record, Item: item, ItemLevel: spell.Level);
+    }
+
+    /// <summary>The equipped item <paramref name="choice"/> casts from, or null for the spellbook's, none, and one that's gone.</summary>
+    internal ItemInstance? ItemOf(SpellChoice choice)
+    {
         var equipment = Sheet.Equipment;
-        var item = choice.Source switch
+        return choice.Source switch
         {
             SpellSourceKind.Armor => equipment.Armor,
             SpellSourceKind.Shield => equipment.Shield,
             SpellSourceKind.Weapon => equipment.Weapon,
-            _ => choice.Index >= 0 && choice.Index < equipment.Gear.Count ? equipment.Gear[choice.Index] : null,
+            SpellSourceKind.Gear => choice.Index >= 0 && choice.Index < equipment.Gear.Count ? equipment.Gear[choice.Index] : null,
+            _ => null,
         };
-        if (item?.Item.Bonuses.Spell is not { } spell || magic?.Spell(spell.Spell) is not { } record)
-            return null;
-        return new SpellSource(record, Item: item, ItemLevel: spell.Level);
     }
 
     /// <summary>

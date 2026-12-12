@@ -16,8 +16,8 @@ public class ContainerLookTests
         new(index, Vector3.Zero, 1, new FlagGate(Flag(0)), [], Vector3.Zero, Vector3.One, default, SceneObjectFlags.None);
 
     // A container whose opened flag is 13 and exploded flag 14, linked to the scene object after it.
-    private static ContainerObject Container(int index, ContainerKind kind = ContainerKind.Chest) =>
-        new(index, Vector3.Zero, 5, null, kind, Flag(13), Flag(14), 0, 0, null, 0, null) { Link = ChunkRecord.ObjectId(Map, index + 1) };
+    private static ContainerObject Container(int index, RecordId? kind = null) =>
+        new(index, Vector3.Zero, 5, null, kind ?? BaseContainers.Chest, Flag(13), Flag(14), 0, 0, null, 0, null) { Link = ChunkRecord.ObjectId(Map, index + 1) };
 
     [Fact]
     public void AnOpenedFlagShowsTheOpenedModelAndAnExplodedOneTheDestroyed()
@@ -25,11 +25,11 @@ public class ContainerLookTests
         var chest = Container(0);
         var memory = new MapObjectMemory();
 
-        Assert.Equal(ContainerLook.Closed, LoadedMap.LookOf(Map, chest, Set(), memory));
-        Assert.Equal(ContainerLook.Opened, LoadedMap.LookOf(Map, chest, Set(13), memory));
-        Assert.Equal(ContainerLook.Destroyed, LoadedMap.LookOf(Map, chest, Set(14), memory));
+        Assert.Equal(ContainerLook.Closed, LoadedMap.LookOf(Map, chest, Kinds.Container(chest.Kind), Set(), memory));
+        Assert.Equal(ContainerLook.Opened, LoadedMap.LookOf(Map, chest, Kinds.Container(chest.Kind), Set(13), memory));
+        Assert.Equal(ContainerLook.Destroyed, LoadedMap.LookOf(Map, chest, Kinds.Container(chest.Kind), Set(14), memory));
         // Opening is looked at first.
-        Assert.Equal(ContainerLook.Opened, LoadedMap.LookOf(Map, chest, Set(13, 14), memory));
+        Assert.Equal(ContainerLook.Opened, LoadedMap.LookOf(Map, chest, Kinds.Container(chest.Kind), Set(13, 14), memory));
     }
 
     [Fact]
@@ -38,28 +38,28 @@ public class ContainerLookTests
         var memory = new MapObjectMemory();
         memory.Remember(new Memory(ChunkRecord.ObjectId(Map, 0), MemoryKind.Opened), 0);
 
-        Assert.Equal(ContainerLook.Opened, LoadedMap.LookOf(Map, Container(0), Set(), memory));
-        Assert.Equal(ContainerLook.Closed, LoadedMap.LookOf(Map, Container(2), Set(), memory));
+        Assert.Equal(ContainerLook.Opened, LoadedMap.LookOf(Map, Container(0), Kinds.Container(BaseContainers.Chest), Set(), memory));
+        Assert.Equal(ContainerLook.Closed, LoadedMap.LookOf(Map, Container(2), Kinds.Container(BaseContainers.Chest), Set(), memory));
     }
 
     [Fact]
     public void AHerbSourceHasNoLook()
     {
-        Assert.Null(LoadedMap.LookOf(Map, Container(0, ContainerKind.Herb), Set(13, 14), new MapObjectMemory()));
+        Assert.Null(LoadedMap.LookOf(Map, Container(0, BaseContainers.Herb), Kinds.Container(BaseContainers.Herb), Set(13, 14), new MapObjectMemory()));
     }
 
     [Fact]
     public void LooksNameTheLinkedSceneObjectsOfTheChangedContainers()
     {
-        var record = TestChunk.Of(Map, [Container(0), Scene(1), Container(2), Scene(3), Container(4, ContainerKind.Herb), Scene(5)]);
+        var record = TestChunk.Of(Map, [Container(0), Scene(1), Container(2), Scene(3), Container(4, BaseContainers.Herb), Scene(5)]);
 
-        Assert.Empty(LoadedMap.Looks(record, Set(), new MapObjectMemory()));
+        Assert.Empty(LoadedMap.Looks(record, Set(), new MapObjectMemory(), Kinds.Container));
         Assert.Equal(new Dictionary<int, ContainerLook> { [1] = ContainerLook.Opened, [3] = ContainerLook.Opened },
-            LoadedMap.Looks(record, Set(13), new MapObjectMemory()));
+            LoadedMap.Looks(record, Set(13), new MapObjectMemory(), Kinds.Container));
         Assert.Equal(new Dictionary<int, ContainerLook> { [1] = ContainerLook.Destroyed, [3] = ContainerLook.Destroyed },
-            LoadedMap.Looks(record, Set(14), new MapObjectMemory()));
+            LoadedMap.Looks(record, Set(14), new MapObjectMemory(), Kinds.Container));
         // Container 0 alone is remembered as emptied.
-        Assert.Equal(new Dictionary<int, ContainerLook> { [1] = ContainerLook.Opened }, LoadedMap.Looks(record, Set(), Remembered(0)));
+        Assert.Equal(new Dictionary<int, ContainerLook> { [1] = ContainerLook.Opened }, LoadedMap.Looks(record, Set(), Remembered(0), Kinds.Container));
     }
 
     private static MapObjectMemory Remembered(int index)

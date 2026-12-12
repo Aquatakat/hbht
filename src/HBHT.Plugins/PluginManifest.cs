@@ -188,8 +188,12 @@ public static class BasePlugin
     /// levels, the blasts' <c>falloff</c>, and Acid's <c>amount</c> and duration; a placed spell's <c>radius</c> and Sense Aura's <c>anyDistance</c>,
     /// with Teleportation the caster's alone; the magic record's <c>cost</c>, <c>levelsPerTarget</c> and <c>potionMargin</c>; and what the
     /// Shadow <c>bars</c> and <c>harms</c>.
+    /// 96 writes the container kinds (docs/systems/items.md#container-kinds), <c>aidyn:containerkind/0</c> to <c>/7</c>, which containers name and which have
+    /// the opening sounds the sounds record had; Merchant's <c>barter</c> and <c>appraise</c> checks; the inventory record's <c>leastSale</c> and
+    /// <c>appraisal</c>; the explosion record's <c>trap</c>; and an item's <c>battery</c> in place of a bonus to Stamina, with whether its
+    /// spell <c>spendsCharges</c> and it's <c>goneWhenSpent</c>.
     /// </summary>
-    public const int ImporterVersion = 95;
+    public const int ImporterVersion = 96;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

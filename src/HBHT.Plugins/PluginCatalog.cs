@@ -132,7 +132,7 @@ public sealed class PluginCatalog
         ScriptObject d => $"Script object {d.Name}",
         PartyObject m => $"{MapObjectKinds.Name(m)}: {Find(m.Entity)?.Summary ?? m.Entity.ToString()}",
         TeleporterObject t => $"Teleporter {t.Name}",
-        ContainerObject c => c.Kind.ToString(),
+        ContainerObject c => Plugins.TryGet<ContainerKindRecord>(c.Kind)?.Name ?? $"Container: {c.Kind}",
         TripwireObject t => t.Does switch
         {
             SetFlagAction => "Tripwire: sets a flag",

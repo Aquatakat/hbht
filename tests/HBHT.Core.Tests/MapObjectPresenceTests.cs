@@ -22,11 +22,11 @@ public class MapObjectPresenceTests
             Used = new FlagWrite(Flag(11)),
         };
 
-    private static ContainerObject Container(ContainerKind kind) =>
-        new(0, Vector3.Zero, 5, kind >= ContainerKind.Herb ? new FlagGate(Flag(12)) : null, kind,
+    private static ContainerObject Container(RecordId kind, bool gated = false) =>
+        new(0, Vector3.Zero, 5, gated ? new FlagGate(Flag(12)) : null, kind,
             Flag(13), Flag(14), 0, 0, null, 0, null)
         {
-            Enabled = kind >= ContainerKind.Herb ? new FlagGate(Flag(10)) : null,
+            Enabled = gated ? new FlagGate(Flag(10)) : null,
         };
 
     [Fact]
@@ -51,7 +51,7 @@ public class MapObjectPresenceTests
     [Fact]
     public void AChestIsGoneOnceOpenedOrDestroyed()
     {
-        var chest = Container(ContainerKind.Chest);
+        var chest = Container(BaseContainers.Chest);
         Assert.True(MapObjectPresence.There(chest, Set()));
         Assert.False(MapObjectPresence.There(chest, Set(13)));
         Assert.False(MapObjectPresence.There(chest, Set(14)));
@@ -60,11 +60,19 @@ public class MapObjectPresenceTests
     [Fact]
     public void AHerbSourceNeedsBothGates()
     {
-        var herb = Container(ContainerKind.Herb);
+        var herb = Container(BaseContainers.Herb, gated: true);
         Assert.False(MapObjectPresence.There(herb, Set(10)));
         Assert.False(MapObjectPresence.There(herb, Set(12)));
         Assert.True(MapObjectPresence.There(herb, Set(10, 12)));
-        // Opening a herb source doesn't take it away; the original remembers it for a while instead.
-        Assert.True(MapObjectPresence.There(herb, Set(10, 12, 13)));
+    }
+
+    /// <summary>1.0 shows it again, to give nothing: the port's fix (docs/systems/map-objects.md#a-chunks-objects-at-run-time).</summary>
+    [Fact]
+    public void ALooseItemTakenIsGoneWhateverItsGates()
+    {
+        var item = Container(BaseContainers.LooseItem, gated: true);
+        Assert.True(MapObjectPresence.There(item, Set(10, 12)));
+        Assert.False(MapObjectPresence.There(item, Set(10, 12, 13)));
+        Assert.False(MapObjectPresence.There(item, Set(10, 12, 14)));
     }
 }

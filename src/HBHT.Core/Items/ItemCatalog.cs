@@ -58,17 +58,14 @@ public sealed class Item
     public int RequiredIntelligence => Record.Requires(StatId.Record(Stat.Intelligence));
 
     /// <summary>
-    /// How much Stamina its battery holds when full: its stat bonus, if that's to Stamina
-    /// (<c>get_equip_stamMod</c>). Null for an item without one.
+    /// How much Stamina its battery holds when full (<see cref="ItemBonuses.Battery"/>; <c>get_equip_stamMod</c>). Null for an item
+    /// without one.
     /// </summary>
-    public int? BatteryCapacity => Bonuses.Stats?.TryGetValue(StaminaStat, out var amount) == true ? amount : null;
+    public int? BatteryCapacity => Bonuses.Battery;
 
     /// <summary>Whether it's worn in the gear slots rather than as the weapon, armor or shield.</summary>
     public bool IsGear => Kind is ItemKind.Helmet or ItemKind.Cloak or ItemKind.Gloves or ItemKind.Ring or ItemKind.Wand
         or ItemKind.Belt or ItemKind.Boots or ItemKind.Amulet or ItemKind.Scroll;
-
-    /// <summary>The Stamina stat, whose bonus is a battery.</summary>
-    public static readonly RecordId StaminaStat = StatId.Record(Stat.Stamina);
 
     /// <summary>
     /// Its skill bonuses count even for a skill the wearer's base level is 0 in: its kind is one of the inventory's

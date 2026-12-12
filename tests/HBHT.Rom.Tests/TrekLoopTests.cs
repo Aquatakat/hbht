@@ -283,7 +283,7 @@ public sealed class TrekLoopTests(Na10Import fixture)
         var (trek, host) = Start();
         var (_, record, sign) = Data.Of<ScriptObject>()
             .First(d => Data.Set.TryGet<ScriptRecord>(d.Object.Plays) is { Mode: ScriptMode.Sign });
-        var map = LoadedMap.Activate(record, Worlds.Chunk(), trek.Game.Flags, trek.Game.Memory, trek.Game.Party, new Lcg());
+        var map = LoadedMap.Activate(record, Worlds.Chunk(), trek.Game.Flags, trek.Game.Memory, Kinds.Container, trek.Game.Party, new Lcg());
 
         ((IMapObjectHost)trek).StartScript(map, sign);
         Assert.NotNull(trek.Conversation);

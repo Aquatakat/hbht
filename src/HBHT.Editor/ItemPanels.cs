@@ -23,11 +23,14 @@ public static class ItemText
         if (item.Damage != 0)
             yield return $"{item.Damage:+0;-0} damage";
         foreach (var (stat, amount) in bonuses.Stats ?? new Dictionary<RecordId, int>())
-            yield return stat == Item.StaminaStat ? $"a battery of {amount} Stamina for spells" : $"{amount:+0;-0} {name(stat)}";
+            yield return $"{amount:+0;-0} {name(stat)}";
+        if (bonuses.Battery is { } battery)
+            yield return $"a battery of {battery} Stamina for spells";
         foreach (var (skill, amount) in bonuses.Skills ?? new Dictionary<RecordId, int>())
             yield return $"{amount:+0;-0} {name(skill)}";
         if (bonuses.Spell is { } spell)
-            yield return $"casts {name(spell.Spell)} at level {spell.Level}, {spell.Charges} charge{(spell.Charges == 1 ? "" : "s")}";
+            yield return $"casts {name(spell.Spell)} at level {spell.Level}, {spell.Charges} charge{(spell.Charges == 1 ? "" : "s")}"
+                + (spell.SpendsCharges ? spell.GoneWhenSpent ? ", gone with the last" : "" : ", which casting doesn't spend");
         if (bonuses.Enchantment is { } enchantment)
             yield return $"{name(enchantment.Spell)} at level {enchantment.Level} " + (item.Kind == ItemKind.Weapon ? "as it strikes" : "while worn");
         foreach (var (element, damage) in bonuses.Resistances ?? new Dictionary<RecordId, float>())

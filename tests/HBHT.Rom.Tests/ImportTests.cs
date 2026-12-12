@@ -168,12 +168,12 @@ public sealed class ImportTests(Na10Import fixture)
         // The engine's sounds and the map sets' music: every one a sequence. The Overworld's two lists of chunks with
         // music, thirteen and twenty-two, and five battle pieces.
         var engineSounds = set.Get<SoundsRecord>(RecordId.Parse("aidyn:sounds/0"));
-        Assert.Equal((39, 8, 4), (engineSounds.Script.Count, engineSounds.Containers.Count, engineSounds.Explosions.Count));
+        Assert.Equal((39, 4), (engineSounds.Script.Count, engineSounds.Explosions.Count));
         Assert.Equal((13, 22), (overworldChunks.Count(c => c.Music?.Key == "0x062C"), overworldChunks.Count(c => c.Music?.Key == "0x05EA")));
         Assert.Equal("0x062C", overworldChunks.Single(c => c.Name == "M23").Music?.Key);
         Assert.Equal(5, set.Get<MapSetRecord>(RecordId.Parse("aidyn:mapset/16")).Music?.Count);
         var music = mapSets.SelectMany(s => (s.Music ?? []).Concat(set.ChunksIn(s.Id).Select(c => c.Music).OfType<RecordId>()));
-        Assert.All(engineSounds.Script.Concat(engineSounds.Containers).Concat(engineSounds.Explosions).Concat(music)
+        Assert.All(engineSounds.Script.Concat(set.All<ContainerKindRecord>(RecordTypes.ContainerKind).Select(k => k.Sound).OfType<RecordId>()).Concat(engineSounds.Explosions).Concat(music)
             .Append(engineSounds.Menu.Cursor).Append(engineSounds.Title), s => Assert.NotNull(set.TryGet<SequenceRecord>(s)));
 
         // Bodies' sounds: Alaron's eight keys, his hurt voice two sequences, and people's footsteps on grass (surface 4)

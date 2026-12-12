@@ -48,6 +48,15 @@ internal static class ItemImporter
     /// <summary>What <c>Party::Barter</c> multiplies the Merchant difference by, and the share of the price selling pays.</summary>
     private const float MerchantStep = 0.05f, SellShare = 0.5f;
 
+    /// <summary>The least gold an item sells or is dropped for: the windows refuse one worth 1 or less.</summary>
+    private const int LeastSale = 2;
+
+    /// <summary><c>Party::ApraisePrice</c>'s curve, and the 3 it multiplies the judged worth by.</summary>
+    private static readonly Appraisal Appraisal = new(Squared: -0.0186603f, PerPoint: 2.366025f, Plus: 50, Times: 3);
+
+    /// <summary>The stat an item's bonus to is its battery (<c>Entity::EquipStamina</c>).</summary>
+    private const int StaminaStat = 5;
+
     /// <summary>The Alchemist's and Mechanic's skill numbers.</summary>
     private const int Alchemist = 0, Mechanic = 4;
 
@@ -131,7 +140,8 @@ internal static class ItemImporter
 
         var gear = db.Gear.Select((g, i) => new ItemRecord(DbRecordIds.Required(g.Id), g.Name, Icon(g.Id), g.Price, (ItemKind)g.Id.Type,
             Requirements: Requirements((Strength, g.RequiredStrength), (Intelligence, g.RequiredIntelligence)),
-            Bonuses: Bonuses(g.Bonuses, g.Bonuses.SpellLevel), LootExperience: g.ExpMultiplier, Damage: g.Damage, Protection: g.Protection,
+            Bonuses: Bonuses(g.Bonuses, g.Bonuses.SpellLevel, spent: (ItemKind)g.Id.Type is ItemKind.Wand or ItemKind.Scroll),
+            LootExperience: g.ExpMultiplier, Damage: g.Damage, Protection: g.Protection,
             Traits: Traits(g.Id),
             KeyItem: keyItems.TryGetValue(g.Id, out var key)
                 ? new KeyItemFlags(DbRecordIds.Flag(key.Held), key.Region == 0 ? null : DbRecordIds.Flag(key.Region))
@@ -229,7 +239,7 @@ internal static class ItemImporter
         var m = menuTables.Messages;
         var (spice, herb, gemstone) = Reagents(db);
         return new InventoryRecord(RecordId.Decimal(RecordTypes.Inventory, 0), StackLimit, GeneralSlots, spice, herb, gemstone,
-            Image(ItemTables.DefaultIcon), MerchantStep, SellShare, [ItemKind.Body, ItemKind.Shield],
+            Image(ItemTables.DefaultIcon), MerchantStep, SellShare, LeastSale, Appraisal, [ItemKind.Body, ItemKind.Shield],
             new InventoryMessages(m.PotionNotNow, m.PotionNotInTrek, m.ScrollNoSpell));
     }
 
@@ -239,11 +249,15 @@ internal static class ItemImporter
     /// <param name="spellLevel">A weapon's is its own field; armor's and gear's is in the bonuses.</param>
     /// <param name="dexterity">Armor's Dexterity penalty, which goes with the stat bonus.</param>
     /// <param name="stealth">Armor's Stealth, which goes with the skill bonus.</param>
+    /// <param name="spent">
+    /// A wand's or scroll's, whose spell spends its charges and which goes with the last (<c>PrepareCast</c>, <c>0x8006406C</c>;
+    /// <c>Entity.UnequipGear</c>, <c>0x8006F5C4</c>).
+    /// </param>
     /// <returns>Null for none.</returns>
-    private static ItemBonuses? Bonuses(EquipmentBonuses b, int spellLevel, int dexterity = 0, int stealth = 0)
+    private static ItemBonuses? Bonuses(EquipmentBonuses b, int spellLevel, int dexterity = 0, int stealth = 0, bool spent = false)
     {
         var stats = new Dictionary<RecordId, int>();
-        if (b.Stat != 0xFF)
+        if (b.Stat is not (0xFF or StaminaStat))
             stats[b.Stat < 6 ? RecordId.Decimal(RecordTypes.Stat, b.Stat) : throw new InvalidDataException($"Gear raises stat {b.Stat}.")] = b.StatBonus;
         if (dexterity != 0)
             stats[Dexterity] = stats.GetValueOrDefault(Dexterity) + dexterity;
@@ -258,9 +272,10 @@ internal static class ItemImporter
             Numbering.Aspect(b.Aspect),
             stats.Count == 0 ? null : stats,
             skills.Count == 0 ? null : skills,
-            b.Spell.IsNone ? null : new ItemSpell(DbRecordIds.Required(b.Spell), spellLevel, b.SpellCharges),
+            b.Spell.IsNone ? null : new ItemSpell(DbRecordIds.Required(b.Spell), spellLevel, b.SpellCharges, SpendsCharges: spent, GoneWhenSpent: spent),
             b.Magic.IsNone ? null : new ItemEnchantment(DbRecordIds.Required(b.Magic), b.MagicLevel),
-            resistances);
+            resistances,
+            Battery: b.Stat == StaminaStat ? b.StatBonus : null);
         return bonuses == new ItemBonuses() ? null : bonuses;
     }
 

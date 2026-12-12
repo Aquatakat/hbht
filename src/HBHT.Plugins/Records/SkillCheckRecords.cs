@@ -28,6 +28,14 @@ namespace HBHT.Plugins.Records;
 /// The battle's ambush roll (<c>Party.BattleAmbushRoll</c>, <c>0x80076C60</c>): its step moves the party's spawns; with no one to
 /// roll, the spawns stay as an ambush has them.
 /// </param>
+/// <param name="Barter">
+/// Who barters as a shop opens, and the Stamina it costs (<c>Party::Barter</c>): nothing is rolled. Their level is set against the
+/// shopkeeper's in the same skill; with no one, or without the Stamina, the party's counts as 0.
+/// </param>
+/// <param name="Appraise">
+/// Who judges a shop's prices, and the total they judge by (<c>Party::ApraisePrice</c>, <see cref="InventoryRecord.Appraisal"/>).
+/// Nothing is rolled or paid.
+/// </param>
 public sealed record SkillChecks(
     SkillCheck? Script = null,
     SkillCheck? Lock = null,
@@ -35,7 +43,9 @@ public sealed record SkillChecks(
     SkillCheck? Harvest = null,
     SkillCheck? SecretDoor = null,
     SkillCheck? Craft = null,
-    SkillCheck? Ambush = null);
+    SkillCheck? Ambush = null,
+    SkillCheck? Barter = null,
+    SkillCheck? Appraise = null);
 
 /// <summary>
 /// A check of a skill (docs/systems/characters.md#skill-checks): who in the party makes it, the total they make it with, and the Stamina it costs. The total is

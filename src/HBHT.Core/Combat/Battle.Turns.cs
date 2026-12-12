@@ -403,16 +403,18 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// A spent scroll or wand (<c>Combatant.EndTurn</c>'s, <c>Entity.UnequipGear</c>, <c>0x8006F5C4</c>): a gear slot's whose spell was
-    /// selected and has no charges left is gone, used up, and no spell is selected.
+    /// A spent item (<c>Combatant.EndTurn</c>'s, <c>Entity.UnequipGear</c>, <c>0x8006F5C4</c>; 1.0's scrolls and wands): one whose spell was
+    /// selected, has no charges left and goes with its last (<see cref="Plugins.Records.ItemSpell.GoneWhenSpent"/>) is gone, used up, and no
+    /// spell is selected.
     /// </summary>
-    private static void SpendItem(Combatant c)
+    private void SpendItem(Combatant c)
     {
-        if (c.Spell.Source != SpellSourceKind.Gear || c.Spell.Index >= c.Sheet.Equipment.Gear.Count
-            || c.Sheet.Equipment.Gear[c.Spell.Index] is not { Charges: 0 } item || item.Item.Kind is not (Plugins.Records.ItemKind.Scroll or Plugins.Records.ItemKind.Wand))
+        if (c.ItemOf(c.Spell) is not { Charges: 0, Item.Bonuses.Spell.GoneWhenSpent: true } item)
             return;
-        c.Sheet.Equipment.RemoveGear(c.Spell.Index);
+        c.Sheet.Equipment.Remove(item);
         c.Spell = SpellChoice.None;
+        if (item.Item.Kind is Plugins.Records.ItemKind.Weapon or Plugins.Records.ItemKind.Shield)
+            c.EquipVisuals(_rules);
     }
 
     /// <summary>

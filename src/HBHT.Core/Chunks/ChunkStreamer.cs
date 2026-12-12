@@ -229,7 +229,7 @@ public sealed class ChunkStreamer
         var origin = Origin(chunk);
         if (chunk.Collision is { } asset && CollisionMesh.For(_plugins, asset) is { Count: > 0 } collision)
             World.Add(cell, collision, origin);
-        var map = _maps[cell] = LoadedMap.Activate(chunk, cell, _game.Flags, _game.Memory, _game.Party, _game.Random.World, origin);
+        var map = _maps[cell] = LoadedMap.Activate(chunk, cell, _game.Flags, _game.Memory, _game.Plugins.Get<ContainerKindRecord>, _game.Party, _game.Random.World, origin);
         Visible?.Add(cell, _surfaces!.For(chunk, map), origin);
         Loaded?.Invoke(chunk, map);
     }

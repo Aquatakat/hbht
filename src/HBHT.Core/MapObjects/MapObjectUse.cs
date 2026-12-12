@@ -430,12 +430,13 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
             map.SetActive(o.Index, false);
             return;
         }
-        if (o.Kind is ContainerKind.Herb or ContainerKind.Spice or ContainerKind.Gem)
+        if (container.Kind.Harvest is not null)
         {
             Harvest(map, o, container);
             return;
         }
-        if (o.Kind == ContainerKind.Custom)
+        // 1.0 does this to a loose item before its trap and lock, which none of its has: a mod's left locked would be gone.
+        if (!container.Kind.Stays && container is { TrapLevel: 0, LockLevel: 0 })
         {
             map.SetActive(o.Index, false);
             Write(o.Used);
@@ -462,6 +463,8 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
         }
         if (stays)
             game.Memory.Remember(new Memory(ChunkRecord.ObjectId(map.Record.Id, o.Index), MemoryKind.Opened), 0);
+        if (container.Kind.Sound is { } harvested)
+            host.Sound(new Audio.OneShot(harvested, ContainerSoundTicks));
         host.OpenLoot(loot, 0);
     }
 
@@ -471,14 +474,14 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
         var (loot, gold) = container.Open(Flags, game.Items, id => game.Plugins.Get<LootRecord>(id), game.Random.Loot);
         if (map.Linked<SceneObject>(o) is { } scene)
         {
-            if (o.Kind == ContainerKind.Custom)
-                map.SetActive(scene.Index, false);
-            else
+            if (container.Kind.Stays)
                 map.SetLook(scene.Index, ContainerLook.Opened);
+            else
+                map.SetActive(scene.Index, false);
             host.Changed(map, scene);
         }
         // loot_func: by its kind.
-        if (o.Kind != ContainerKind.Custom && game.Sounds.Containers.ElementAtOrDefault((int)o.Kind) is { } opens)
+        if (container.Kind.Sound is { } opens)
             host.Sound(new Audio.OneShot(opens, ContainerSoundTicks));
         map.SetActive(o.Index, false);
         // Without an opened flag, it's remembered as emptied for a while.
@@ -498,10 +501,13 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
 
     // Traps.
 
+    // How a trap hurts, a container's or a door's.
+    private SprungTrap Sprung => game.Plugins.Singleton<ExplosionRecord>().Trap;
+
     // TrapMenu::InitMenu: how dangerous the trap is, then Disarm or Exit.
     private void TrapMenu(LoadedMap map, MapObject o, int level)
     {
-        var danger = text[level < 3 ? MenuText.TrapSlightly : level < 6 ? MenuText.TrapModerately : MenuText.TrapVery];
+        var danger = text[level < Sprung.ModerateFrom ? MenuText.TrapSlightly : level < Sprung.VeryFrom ? MenuText.TrapModerately : MenuText.TrapVery];
         Popup = TrekPopup.Choice(MenuText.Fill(text[MenuText.TrapDanger], danger), 180, 10, TrekPopup.PaleGreen,
             [text[MenuText.TrapDisarm], text[MenuText.TrapExit]]);
         Trap = (ChunkRecord.ObjectId(map.Record.Id, o.Index), level);
@@ -520,13 +526,16 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
         var random = game.Random.World;
         if (o is ContainerObject container)
         {
-            hurt = map.Container(o.Index)!.Disarm(Party, Flags, random);
+            hurt = map.Container(o.Index)!.Disarm(Party, Flags, Sprung, random);
             if (hurt is not null)
             {
                 // open_explosive_chest.
                 if (map.Linked<SceneObject>(container) is { } scene)
                 {
-                    map.SetLook(scene.Index, ContainerLook.Destroyed);
+                    if (map.Container(o.Index)!.Kind.Stays)
+                        map.SetLook(scene.Index, ContainerLook.Destroyed);
+                    else
+                        map.SetActive(scene.Index, false);
                     host.Changed(map, scene);
                 }
                 map.SetActive(o.Index, false);
@@ -542,7 +551,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
         {
             var teleporter = map.Teleporter(o.Index)!;
             teleporter.TrapLevel = 0;
-            hurt = Containers.Disarm(Party, level, random) ? null : Containers.TrapDamage(Party, level, random);
+            hurt = Containers.Disarm(Party, level, random) ? null : Containers.TrapDamage(Party, level, Sprung, random);
         }
 
         if (hurt is null)

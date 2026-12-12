@@ -98,7 +98,7 @@ public sealed class SceneryRing(GameState game, ChunkStreamer inner)
         foreach (var key in wanted.Where(k => !_maps.ContainsKey(k)))
         {
             var chunk = Drawn(set, key);
-            var map = LoadedMap.Scenery(chunk, key, game.Flags, game.Memory, set.Origin(key.Row, key.Column));
+            var map = LoadedMap.Scenery(chunk, key, game.Flags, game.Memory, game.Plugins.Get<ContainerKindRecord>, set.Origin(key.Row, key.Column));
             _maps[key] = (chunk, map);
             Loaded?.Invoke(chunk, map);
             changed = true;
@@ -153,7 +153,7 @@ public sealed class SceneryRing(GameState game, ChunkStreamer inner)
         foreach (var (key, (was, old)) in _maps.ToList())
         {
             var chunk = Drawn(inner.MapSet, key);
-            var map = LoadedMap.Scenery(old.Record, key, game.Flags, game.Memory, old.Origin);
+            var map = LoadedMap.Scenery(old.Record, key, game.Flags, game.Memory, game.Plugins.Get<ContainerKindRecord>, old.Origin);
             if (chunk == was
                 && old.Record.Objects.OfType<SceneObject>().All(o => old.IsActive(o.Index) == map.IsActive(o.Index) && old.Look(o.Index) == map.Look(o.Index)))
                 continue;

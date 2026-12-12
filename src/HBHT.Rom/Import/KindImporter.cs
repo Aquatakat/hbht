@@ -6,16 +6,48 @@ using HBHT.Rom.Text;
 
 namespace HBHT.Rom.Import;
 
-/// <summary>The schools, elements and animation requests (docs/formats/actors.md) and the aspects (docs/systems/magic.md#the-records), keyed by the original's numbers.</summary>
+/// <summary>
+/// The schools, elements and animation requests (docs/formats/actors.md), the aspects (docs/systems/magic.md#the-records) and the container kinds
+/// (docs/systems/items.md#container-kinds), keyed by the original's numbers.
+/// </summary>
 internal static class KindImporter
 {
     public static void Import(ImportContext ctx)
     {
-        ctx.Report("Schools, elements, aspects and requests");
+        ctx.Report("Schools, elements, aspects, requests and container kinds");
         ctx.WriteRecords("schools.json", BuildSchools(ctx.Items));
         ctx.WriteRecords("elements.json", BuildElements(ctx.Db));
         ctx.WriteRecords("aspects.json", BuildAspects(ctx.Items, ctx.Db, CastingFactors.Read(ctx.Rom)));
         ctx.WriteRecords("requests.json", BuildRequests());
+        ctx.WriteRecords("containerkinds.json", BuildContainerKinds(ctx.Db, ctx.Audio));
+    }
+
+    /// <summary>The container kinds' names by number, the port's: the game never shows one.</summary>
+    private static readonly string[] ContainerKindNames = ["Chest", "Sack", "Crate", "Barrel", "Herb", "Spice", "Gem", "Loose item"];
+
+    /// <summary>The first source among the container kinds, herbs, and the last kind, loot with a model of its own.</summary>
+    internal const int FirstSource = 4, LooseItem = 7;
+
+    /// <summary>
+    /// Whether a container of the kind keeps its model once opened (<c>0x80010F00</c>, which gates kinds 4 to 7 by flags and the rest by
+    /// their opened and exploded flags alone).
+    /// </summary>
+    internal static bool Stays(int kind) => kind < FirstSource;
+
+    /// <summary>
+    /// The eight container kinds. A herb, spice or gem source gives its reagent (<c>MapObjectUse.Harvest</c>, <c>0x800103D0</c>, as
+    /// <c>MapObjectUse.Loot</c>, <c>0x800105EC</c>, sends kinds 4 to 6). The sounds are <c>MapObjectUse.ContainerSounds</c>' first four:
+    /// its other four are never played, since a source and a loose item open in silence.
+    /// </summary>
+    public static List<ContainerKindRecord> BuildContainerKinds(GameDb db, AudioTables audio)
+    {
+        var (spice, herb, gemstone) = ItemImporter.Reagents(db);
+        return
+        [
+            .. ContainerKindNames.Select((name, n) => new ContainerKindRecord(RecordId.Decimal(RecordTypes.ContainerKind, n), name, Stays(n),
+                Harvest: n switch { 4 => herb, 5 => spice, 6 => gemstone, _ => null },
+                Sound: Stays(n) ? RecordId.Hex(RecordTypes.Sequence, audio.Containers[n]) : null)),
+        ];
     }
 
     /// <summary>

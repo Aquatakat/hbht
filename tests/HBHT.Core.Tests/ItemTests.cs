@@ -72,6 +72,9 @@ internal static class ItemData
     public static ItemBonuses Raises(Stat stat, int amount, RecordId? aspect = null) =>
         new(aspect, Stats: new Dictionary<RecordId, int> { [RecordId.Decimal(RecordTypes.Stat, (int)stat)] = amount });
 
+    /// <summary>A battery of so much Stamina.</summary>
+    public static ItemBonuses Battery(int stamina) => new(Battery: stamina);
+
     /// <summary>A bonus to a skill.</summary>
     public static ItemBonuses SkillGives(SkillId skill, int amount) => new(Skills: new Dictionary<RecordId, int> { [skill.Record] = amount });
 
@@ -81,7 +84,10 @@ internal static class ItemData
 
     public static InventoryRecord Rules(int generalSlots = 8) => new(
         RecordId.Decimal(RecordTypes.Inventory, 0), 99, generalSlots, ThingId(900), ThingId(901), ThingId(902), Icon, 0.1f, 0.5f,
-        [ItemKind.Body, ItemKind.Shield]);
+        LeastSale: 2, Judging, [ItemKind.Body, ItemKind.Shield]);
+
+    /// <summary>1.0's appraisal, as the importer writes it.</summary>
+    public static readonly Appraisal Judging = new(-0.0186603f, 2.366025f, 50, 3);
 
     /// <summary>A catalog of the records, whose loot gold is doubled as the base game's combat record has it.</summary>
     public static ItemCatalog CatalogWith(InventoryRecord rules, params ItemRecord[] records) =>
@@ -145,7 +151,7 @@ public class ItemCatalogTests
     [Fact]
     public void AStaminaBonusIsTheItemsBatteryAndAnyOtherIsNot()
     {
-        var battery = Item.From(ItemData.NewItem(1, ItemKind.Amulet, bonuses: ItemData.Raises(Stat.Stamina, 12)));
+        var battery = Item.From(ItemData.NewItem(1, ItemKind.Amulet, bonuses: ItemData.Battery(12)));
         var strong = Item.From(ItemData.NewItem(2, ItemKind.Amulet, bonuses: ItemData.Raises(Stat.Strength, 12)));
 
         Assert.Equal(12, battery.BatteryCapacity);
@@ -215,7 +221,7 @@ public class EquipmentTests
     public void AStaminaBonusIsNotAppliedToTheSheetButIsTheItemsBattery()
     {
         var alaron = ItemData.Alaron();
-        var amulet = ItemData.Inst(ItemData.NewItem(1, ItemKind.Amulet, bonuses: ItemData.Raises(Stat.Stamina, 10)));
+        var amulet = ItemData.Inst(ItemData.NewItem(1, ItemKind.Amulet, bonuses: ItemData.Battery(10)));
 
         alaron.Equipment.EquipGear(amulet);
 
@@ -518,10 +524,10 @@ public class EquipmentTests
     private static Character Charged(out ItemInstance weapon, out ItemInstance armor, out ItemInstance shield, out ItemInstance gear)
     {
         var alaron = ItemData.Alaron();
-        weapon = ItemData.Inst(ItemData.NewWeapon(1, bonuses: ItemData.Raises(Stat.Stamina, 5)));
-        armor = ItemData.Inst(ItemData.NewArmor(1, bonuses: ItemData.Raises(Stat.Stamina, 3)));
-        shield = ItemData.Inst(ItemData.NewArmor(2, ItemKind.Shield, bonuses: ItemData.Raises(Stat.Stamina, 2)));
-        gear = ItemData.Inst(Helmet(1, ItemData.Raises(Stat.Stamina, 4)));
+        weapon = ItemData.Inst(ItemData.NewWeapon(1, bonuses: ItemData.Battery(5)));
+        armor = ItemData.Inst(ItemData.NewArmor(1, bonuses: ItemData.Battery(3)));
+        shield = ItemData.Inst(ItemData.NewArmor(2, ItemKind.Shield, bonuses: ItemData.Battery(2)));
+        gear = ItemData.Inst(Helmet(1, ItemData.Battery(4)));
         alaron.Equipment.EquipWeapon(weapon);
         alaron.Equipment.EquipArmor(armor);
         alaron.Equipment.EquipShield(shield);
@@ -1030,7 +1036,7 @@ public class PartyItemTests
     private static readonly ItemRecord SolarGem = ItemData.NewItem(24, ItemKind.Amulet, bonuses: ItemData.Raises(Stat.Willpower, 1, BaseAspects.Solar));
     private static readonly ItemRecord Heavy = ItemData.NewItem(25, ItemKind.Belt, strength: 20);
     private static readonly ItemRecord Charm = ItemData.NewItem(26, ItemKind.Amulet,
-        bonuses: ItemData.Raises(Stat.Stamina, 10) with { Spell = new ItemSpell(Spark, 1, 5) });
+        bonuses: ItemData.Battery(10) with { Spell = new ItemSpell(Spark, 1, 5) });
     private static readonly ItemRecord Filler = ItemData.NewItem(27);
 
     private static readonly ItemRecord[] All =

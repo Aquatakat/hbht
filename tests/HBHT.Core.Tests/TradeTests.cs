@@ -35,6 +35,15 @@ internal static class TradeData
     public static readonly ItemRecord Quest = ItemData.NewItem(5, traits: new ItemTraits(MustTake: true));
     public static readonly ItemRecord Leather = ItemData.NewArmor(1, protection: 3);
 
+    /// <summary>1.0's trap: its level × d4, moderately dangerous from 3 and very from 6.</summary>
+    public static readonly SprungTrap Trap = new(4, 3, 6);
+
+    /// <summary>A container of the base game's kind, whose sources give this data's reagents.</summary>
+    public static Container Holder(ContainerObject record) => new(record, Kinds.Container(record.Kind) with
+    {
+        Harvest = record.Kind == BaseContainers.Herb ? Herb.Id : record.Kind == BaseContainers.Spice ? Spice.Id : record.Kind == BaseContainers.Gem ? Gem.Id : null,
+    });
+
     /// <summary>The item rules, with a Merchant step of a quarter so prices come out exact.</summary>
     public static InventoryRecord Rules(int generalSlots = 8) => ItemData.Rules(generalSlots) with { MerchantStep = 0.25f };
 
@@ -268,7 +277,6 @@ public class ShopTests
 
         Assert.Equal(3 * 0.25f, OpenShop(3, party, catalog).Barter);
         Assert.Equal(30, plain.Stats.Modified(Stat.Stamina));
-        Assert.Equal(3 * 0.25f, OpenShop(3, TradeData.PartyOf(catalog, null), catalog).Barter);
     }
 
     [Fact]
@@ -286,15 +294,23 @@ public class ShopTests
     }
 
     [Fact]
-    public void AShopkeeperWhoseMerchantIsUnknownCountsAs255()
+    public void AShopkeeperWithoutMerchantCountsAs0()
     {
         var catalog = TradeData.Catalog();
         var plain = TradeData.Member(0, Merchant(0));
         var skilled = TradeData.Member(1, Merchant(3));
 
-        Assert.Equal(255 * 0.25f, OpenShop(null, TradeData.PartyOf(catalog, null, plain), catalog).Barter);
-        var shop = OpenShop(null, TradeData.PartyOf(catalog, null, skilled), catalog);
-        Assert.Equal((255 - 3) * 0.25f, shop.Barter);
+        Assert.Equal(0, OpenShop(null, TradeData.PartyOf(catalog, null, plain), catalog).Barter);
+        Assert.Equal(-3 * 0.25f, OpenShop(null, TradeData.PartyOf(catalog, null, skilled), catalog).Barter);
+    }
+
+    [Fact]
+    public void AShopkeeperFarPastThePartyPaysNothingRatherThanLess()
+    {
+        var catalog = TradeData.Catalog();
+        var shop = OpenShop(10, TradeData.PartyOf(catalog, null, TradeData.Member()), catalog);
+
+        Assert.Equal(2.5f, shop.Barter);
         Assert.Equal(0, shop.SellPrice(new ItemInstance(catalog[TradeData.Trinket.Id])));
     }
 
@@ -1043,7 +1059,7 @@ public class ContainerRulesTests
             RandomFor.D(4, 1), RandomFor.D(4, 3),
             RandomFor.D(4, 4), RandomFor.D(4, 2));
 
-        var hurt = Containers.TrapDamage(party, 2, random);
+        var hurt = Containers.TrapDamage(party, 2, TradeData.Trap, random);
 
         Assert.Equal([(first, 6), (second, 4)], hurt.Select(h => (h.Member, h.Damage)));
         Assert.Equal(15 - 6, first.Stats.Modified(Stat.Endurance));
@@ -1058,7 +1074,7 @@ public class ContainerRulesTests
         var member = TradeData.Member(0);
         var random = new ScriptedRandom(RandomFor.D(4, 1));
 
-        var hurt = Containers.TrapDamage(PartyOf(member), 1, random);
+        var hurt = Containers.TrapDamage(PartyOf(member), 1, TradeData.Trap, random);
 
         Assert.Equal(1, Assert.Single(hurt).Damage);
         Assert.Equal(14, member.Stats.Modified(Stat.Endurance));
@@ -1068,7 +1084,7 @@ public class ContainerRulesTests
     [Fact]
     public void AFirstDieOfTwoAtLevelOneRollsASecondDieThatCounts()
     {
-        var hurt = Containers.TrapDamage(PartyOf(TradeData.Member(0)), 1, new ScriptedRandom(RandomFor.D(4, 2), RandomFor.D(4, 4)));
+        var hurt = Containers.TrapDamage(PartyOf(TradeData.Member(0)), 1, TradeData.Trap, new ScriptedRandom(RandomFor.D(4, 2), RandomFor.D(4, 4)));
 
         Assert.Equal(4, Assert.Single(hurt).Damage);
     }
@@ -1080,7 +1096,7 @@ public class ContainerRulesTests
         var dead = TradeData.Dead(TradeData.Member(1));
         var random = new ScriptedRandom(RandomFor.D(4, 1), RandomFor.D(4, 2));
 
-        var hurt = Containers.TrapDamage(PartyOf(dead, frail), 5, random);
+        var hurt = Containers.TrapDamage(PartyOf(dead, frail), 5, TradeData.Trap, random);
 
         Assert.Equal([(frail, 10)], hurt.Select(h => (h.Member, h.Damage)));
         Assert.Equal(1, frail.Stats.Modified(Stat.Endurance));
@@ -1094,9 +1110,9 @@ public class ContainerTests
     private static readonly RecordId Exploded = ItemData.Flag(6);
     private static readonly RecordId Used = ItemData.Flag(7);
 
-    private static ContainerObject Chest(ContainerKind kind = ContainerKind.Chest, int lockLevel = 0, int trapLevel = 0, RecordId? loot = null,
+    private static ContainerObject Chest(RecordId? kind = null, int lockLevel = 0, int trapLevel = 0, RecordId? loot = null,
         int gold = 0, RecordId? item = null, FlagWrite? used = null, bool withFlags = true) => new(
-        0, Vector3.Zero, 1f, null, kind, withFlags ? Opened : null, withFlags ? Exploded : null, lockLevel, trapLevel, loot, gold, item)
+        0, Vector3.Zero, 1f, null, kind ?? BaseContainers.Chest, withFlags ? Opened : null, withFlags ? Exploded : null, lockLevel, trapLevel, loot, gold, item)
     {
         Used = used,
     };
@@ -1107,7 +1123,7 @@ public class ContainerTests
     public void AContainerOpenedOrExplodedIsGone()
     {
         var flags = ItemData.Flags();
-        var chest = new Container(Chest(lockLevel: 2, trapLevel: 1));
+        var chest = TradeData.Holder(Chest(lockLevel: 2, trapLevel: 1));
         Assert.Equal(ContainerStep.Trapped, chest.Next(flags));
 
         flags.Set(Opened, true);
@@ -1123,12 +1139,12 @@ public class ContainerTests
     {
         var flags = ItemData.Flags();
 
-        foreach (var kind in new[] { ContainerKind.Herb, ContainerKind.Spice, ContainerKind.Gem })
-            Assert.Equal(ContainerStep.Harvest, new Container(Chest(kind, lockLevel: 3, trapLevel: 3)).Next(flags));
-        Assert.Equal(ContainerStep.Open, new Container(Chest(ContainerKind.Custom)).Next(flags));
+        foreach (var kind in new[] { BaseContainers.Herb, BaseContainers.Spice, BaseContainers.Gem })
+            Assert.Equal(ContainerStep.Harvest, TradeData.Holder(Chest(kind, lockLevel: 3, trapLevel: 3)).Next(flags));
+        Assert.Equal(ContainerStep.Open, TradeData.Holder(Chest(BaseContainers.LooseItem)).Next(flags));
 
         flags.Set(Opened, true);
-        Assert.Equal(ContainerStep.Gone, new Container(Chest(ContainerKind.Herb)).Next(flags));
+        Assert.Equal(ContainerStep.Gone, TradeData.Holder(Chest(BaseContainers.Herb)).Next(flags));
     }
 
     [Fact]
@@ -1136,22 +1152,22 @@ public class ContainerTests
     {
         var flags = ItemData.Flags();
 
-        Assert.Equal(ContainerStep.Trapped, new Container(Chest(lockLevel: 2, trapLevel: 1)).Next(flags));
-        Assert.Equal(ContainerStep.Locked, new Container(Chest(lockLevel: 2)).Next(flags));
-        Assert.Equal(ContainerStep.Open, new Container(Chest()).Next(flags));
+        Assert.Equal(ContainerStep.Trapped, TradeData.Holder(Chest(lockLevel: 2, trapLevel: 1)).Next(flags));
+        Assert.Equal(ContainerStep.Locked, TradeData.Holder(Chest(lockLevel: 2)).Next(flags));
+        Assert.Equal(ContainerStep.Open, TradeData.Holder(Chest()).Next(flags));
     }
 
     [Fact]
     public void AContainerWithNoFlagsIsNeverGone()
     {
-        Assert.Equal(ContainerStep.Open, new Container(Chest(withFlags: false)).Next(ItemData.Flags()));
+        Assert.Equal(ContainerStep.Open, TradeData.Holder(Chest(withFlags: false)).Next(ItemData.Flags()));
     }
 
     [Fact]
     public void PickingTheLockSuccessfullyClearsItAndFailingKeepsIt()
     {
         var flags = ItemData.Flags();
-        var chest = new Container(Chest(lockLevel: 5));
+        var chest = TradeData.Holder(Chest(lockLevel: 5));
         var thief = TradeData.Member(0, new SkillLevels(Thief: 3));
         var party = PartyOf(thief);
 
@@ -1159,7 +1175,7 @@ public class ContainerTests
         Assert.Equal(5, chest.LockLevel);
         Assert.Equal(ContainerStep.Locked, chest.Next(flags));
 
-        var better = new Container(Chest(lockLevel: 2));
+        var better = TradeData.Holder(Chest(lockLevel: 2));
         Assert.Equal(LockResult.Picked, better.PickLock(party));
         Assert.Equal(0, better.LockLevel);
         Assert.Equal(ContainerStep.Open, better.Next(flags));
@@ -1169,11 +1185,11 @@ public class ContainerTests
     public void DisarmingATrapClearsItAndGivesNoDamageNorExplosion()
     {
         var flags = ItemData.Flags();
-        var chest = new Container(Chest(trapLevel: 3));
+        var chest = TradeData.Holder(Chest(trapLevel: 3));
         var mechanic = TradeData.Member(0, new SkillLevels(Mechanic: 2));
 
         // Step 5 reaches level 3.
-        var damage = chest.Disarm(PartyOf(mechanic), flags, new ScriptedRandom(RandomFor.D(100, 10)));
+        var damage = chest.Disarm(PartyOf(mechanic), flags, TradeData.Trap, new ScriptedRandom(RandomFor.D(100, 10)));
 
         Assert.Null(damage);
         Assert.Equal(0, chest.TrapLevel);
@@ -1185,12 +1201,12 @@ public class ContainerTests
     public void FailingToDisarmClearsTheTrapSetsTheExplodedFlagAndHurtsTheParty()
     {
         var flags = ItemData.Flags();
-        var chest = new Container(Chest(lockLevel: 1, trapLevel: 3));
+        var chest = TradeData.Holder(Chest(lockLevel: 1, trapLevel: 3));
         var member = TradeData.Member(0);
         // No Mechanic: no dice for the disarm. The trap's level 3 × 2 is 6, and a second d4 of 3 makes 9.
         var random = new ScriptedRandom(RandomFor.D(4, 2), RandomFor.D(4, 3));
 
-        var damage = chest.Disarm(PartyOf(member), flags, random);
+        var damage = chest.Disarm(PartyOf(member), flags, TradeData.Trap, random);
 
         Assert.Equal([(member, 9)], damage!.Select(d => (d.Member, d.Damage)));
         Assert.Equal(0, chest.TrapLevel);
@@ -1203,11 +1219,11 @@ public class ContainerTests
     public void FailingToDisarmALevelThatTheStepFallsShortOfAlsoExplodes()
     {
         var flags = ItemData.Flags();
-        var chest = new Container(Chest(trapLevel: 6));
+        var chest = TradeData.Holder(Chest(trapLevel: 6));
         var mechanic = TradeData.Member(0, new SkillLevels(Mechanic: 2));
 
         // Step 5 doesn't reach 6, then the trap's d4s: 6 × 1 isn't below 2, and 6 × 1 is 6.
-        var damage = chest.Disarm(PartyOf(mechanic), flags, new ScriptedRandom(RandomFor.D(100, 10), RandomFor.D(4, 1), RandomFor.D(4, 1)));
+        var damage = chest.Disarm(PartyOf(mechanic), flags, TradeData.Trap, new ScriptedRandom(RandomFor.D(100, 10), RandomFor.D(4, 1), RandomFor.D(4, 1)));
 
         Assert.Equal(6, Assert.Single(damage!).Damage);
         Assert.True(flags.Get(Exploded));
@@ -1218,9 +1234,9 @@ public class ContainerTests
     public void FailingToDisarmWithNoExplodedFlagOnTheRecordStillHurtsTheParty()
     {
         var flags = ItemData.Flags();
-        var chest = new Container(Chest(trapLevel: 1, withFlags: false));
+        var chest = TradeData.Holder(Chest(trapLevel: 1, withFlags: false));
 
-        var damage = chest.Disarm(PartyOf(TradeData.Member(0)), flags, new ScriptedRandom(RandomFor.D(4, 1)));
+        var damage = chest.Disarm(PartyOf(TradeData.Member(0)), flags, TradeData.Trap, new ScriptedRandom(RandomFor.D(4, 1)));
 
         Assert.Equal(1, Assert.Single(damage!).Damage);
     }
@@ -1230,7 +1246,7 @@ public class ContainerTests
     {
         var flags = ItemData.Flags();
         var catalog = TradeData.Catalog();
-        var chest = new Container(Chest(gold: 7, item: TradeData.Trinket.Id, used: new FlagWrite(Used)));
+        var chest = TradeData.Holder(Chest(gold: 7, item: TradeData.Trinket.Id, used: new FlagWrite(Used)));
 
         var (items, gold) = chest.Open(flags, catalog, _ => throw new InvalidOperationException(), new ScriptedRandom());
 
@@ -1246,7 +1262,7 @@ public class ContainerTests
     {
         var flags = ItemData.Flags();
         flags.Set(Used, true);
-        var chest = new Container(Chest(used: new FlagWrite(Used, Clear: true)));
+        var chest = TradeData.Holder(Chest(used: new FlagWrite(Used, Clear: true)));
 
         chest.Open(flags, TradeData.Catalog(), _ => throw new InvalidOperationException(), new ScriptedRandom());
 
@@ -1257,7 +1273,7 @@ public class ContainerTests
     [Fact]
     public void OpeningARecordWithNoFlagsAndNothingInItGivesAnEmptyPile()
     {
-        var chest = new Container(Chest(withFlags: false));
+        var chest = TradeData.Holder(Chest(withFlags: false));
 
         var (items, gold) = chest.Open(ItemData.Flags(), TradeData.Catalog(), _ => throw new InvalidOperationException(), new ScriptedRandom());
 
@@ -1269,7 +1285,7 @@ public class ContainerTests
     public void OpeningRollsTheLootTableWhoseGoldReplacesTheRecordsAndTheItemIsAddedAfter()
     {
         var table = TradeData.Table(20, 20, 0, 0, 0, new LootDrop(TradeData.Cheap.Id, 100, 1, 1));
-        var chest = new Container(Chest(gold: 7, loot: table.Id, item: TradeData.Trinket.Id));
+        var chest = TradeData.Holder(Chest(gold: 7, loot: table.Id, item: TradeData.Trinket.Id));
         var random = new ScriptedRandom(RandomFor.Range(0, 2, 1), RandomFor.D(100, 5));
         RecordId? asked = null;
 
@@ -1285,12 +1301,12 @@ public class ContainerTests
     public void HarvestingGivesTheKindsReagentInTheCountTimesTheShareAndSetsTheUsedFlag()
     {
         var catalog = TradeData.Catalog();
-        var cases = new[] { (ContainerKind.Herb, TradeData.Herb.Id), (ContainerKind.Spice, TradeData.Spice.Id), (ContainerKind.Gem, TradeData.Gem.Id) };
+        var cases = new[] { (BaseContainers.Herb, TradeData.Herb.Id), (BaseContainers.Spice, TradeData.Spice.Id), (BaseContainers.Gem, TradeData.Gem.Id) };
 
         foreach (var (kind, reagent) in cases)
         {
             var flags = ItemData.Flags();
-            var source = new Container(Chest(kind, gold: 10, used: new FlagWrite(Used)));
+            var source = TradeData.Holder(Chest(kind, gold: 10, used: new FlagWrite(Used)));
 
             var items = source.Harvest(0.5f, flags, catalog);
 
@@ -1304,7 +1320,7 @@ public class ContainerTests
     [Fact]
     public void HarvestingWithNoShareStillGivesOne()
     {
-        var source = new Container(Chest(ContainerKind.Herb, gold: 10));
+        var source = TradeData.Holder(Chest(BaseContainers.Herb, gold: 10));
 
         var items = source.Harvest(0f, ItemData.Flags(), TradeData.Catalog());
 

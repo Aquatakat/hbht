@@ -57,7 +57,7 @@ public sealed class WandererTests(Na10Import fixture)
         wanderers ??= new Wanderers(Data.Set);
         var key = new ChunkKey(Set.Id, row, column);
         world.Add(key, Collision(map), origin);
-        var loaded = LoadedMap.Activate(map, key, game.Flags, game.Memory, game.Party, new Lcg(), origin);
+        var loaded = LoadedMap.Activate(map, key, game.Flags, game.Memory, Kinds.Container, game.Party, new Lcg(), origin);
         var added = wanderers.Load(loaded, Set.CellSize, world, game.Memory);
         return new Loaded { Map = map, Chunk = loaded, World = world, Wanderers = wanderers, Added = added, Game = game };
     }
@@ -371,7 +371,7 @@ public sealed class WandererTests(Na10Import fixture)
         foreach (var map in Data.Set.ChunksIn(Set.Id))
         {
             var entry = map;
-            var loaded = LoadedMap.Activate(map, ChunkKey.Of(entry), game.Flags, game.Memory, game.Party, new Lcg(), Set.Origin(entry.Row, entry.Column));
+            var loaded = LoadedMap.Activate(map, ChunkKey.Of(entry), game.Flags, game.Memory, Kinds.Container, game.Party, new Lcg(), Set.Origin(entry.Row, entry.Column));
             counts[(entry.Row, entry.Column)] = map.Objects.OfType<PartyObject>().Count(p => loaded.IsActive(p.Index) && HasMovingHome(map, p));
         }
 

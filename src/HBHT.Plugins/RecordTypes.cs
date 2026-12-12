@@ -140,6 +140,9 @@ public static class RecordTypes
     /// <summary>An aspect, keyed by the original's decimal number (docs/systems/magic.md#the-records).</summary>
     public const string Aspect = "aspect";
 
+    /// <summary>What a container is, a chest, a herb source and so on, keyed by the original's decimal number (docs/systems/items.md#container-kinds).</summary>
+    public const string ContainerKind = "containerkind";
+
     /// <summary>An animation request a body asks its actor for, keyed by the original's decimal number (docs/formats/actors.md).</summary>
     public const string Request = "request";
 
@@ -155,7 +158,7 @@ public static class RecordTypes
     /// <summary>How the party carries, buys and finds items. There's one, <c>aidyn:inventory/0</c>.</summary>
     public const string Inventory = "inventory";
 
-    /// <summary>The sounds engine code plays: the menus', the scripts', the containers' and so on. There's one, <c>aidyn:sounds/0</c>.</summary>
+    /// <summary>The sounds engine code plays: the menus', the scripts', the weather's and so on. There's one, <c>aidyn:sounds/0</c>.</summary>
     public const string Sounds = "sounds";
 
     /// <summary>How the weather changes. There's one, <c>aidyn:weather/0</c>.</summary>
@@ -179,7 +182,7 @@ public static class RecordTypes
     /// <summary>A trigger: on an event, if its conditions hold, its effects (roadmap 2.10), keyed by a decimal number.</summary>
     public const string Trigger = "trigger";
 
-    /// <summary>How a trapped container's explosion is drawn. There's one, <c>aidyn:explosion/0</c>.</summary>
+    /// <summary>What a trap does as it goes off, and how a container's explosion is drawn. There's one, <c>aidyn:explosion/0</c>.</summary>
     public const string Explosion = "explosion";
 
     /// <summary>
@@ -249,6 +252,7 @@ public static class RecordTypes
         new(Element, typeof(ElementRecord), KeyKind.Decimal),
         new(Aspect, typeof(AspectRecord), KeyKind.Decimal),
         new(Request, typeof(RequestRecord), KeyKind.Decimal),
+        new(ContainerKind, typeof(ContainerKindRecord), KeyKind.Decimal),
         new(Fill, null, KeyKind.Decimal),
         new(Ai, typeof(AiRecord), KeyKind.Decimal),
         new(Wanderers, typeof(WanderersRecord), KeyKind.Decimal),

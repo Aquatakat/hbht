@@ -56,7 +56,6 @@ internal static class AudioImporter
             Sequence(AudioFacts.Experience),
             Sequence(AudioFacts.GoldGained),
             Sequence(AudioFacts.GoldPaid),
-            [.. tables.Containers.Select(Sequence)],
             [.. tables.Explosions.Select(Sequence)],
             Sequence(AudioFacts.Rain),
             [.. AudioFacts.Thunder.Select(Sequence)],

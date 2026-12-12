@@ -102,7 +102,7 @@ public sealed class BarterMenuRomTests(Na10Import fixture)
         var game = GameState.NewGame(Set);
         var host = new LootHost();
         var use = new HBHT.Core.MapObjects.MapObjectUse(game, MenuText.From(Set), host);
-        var loaded = HBHT.Core.MapObjects.LoadedMap.Activate(map, Worlds.Chunk(), game.Flags, game.Memory, game.Party, new Lcg());
+        var loaded = HBHT.Core.MapObjects.LoadedMap.Activate(map, Worlds.Chunk(), game.Flags, game.Memory, Kinds.Container, game.Party, new Lcg());
 
         use.Use(loaded, chest);
 

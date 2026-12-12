@@ -163,7 +163,7 @@ public static class MenuDetailsBuilder
             lines.Add(Pair(text[MenuText.MinStrength], Num(item.RequiredStrength)));
         lines.Add(Pair(text[MenuText.Damage], PlusNonzero(item.Damage)));
         lines.Add(Pair(text[MenuText.Protection], PlusNonzero(item.Protection)));
-        Bonuses(lines, instance, text, spells, wearer, charges: item.Kind == ItemKind.Wand);
+        Bonuses(lines, instance, text, spells, wearer, charges: item.Bonuses.Spell?.SpendsCharges == true);
         return new MenuDetails(item.Icon, item.Name, lines, []);
     }
 
@@ -173,13 +173,13 @@ public static class MenuDetailsBuilder
         Character? wearer, bool charges = false, RecordId[]? shown = null)
     {
         var bonuses = instance.Item.Bonuses;
+        // What its battery holds now.
+        if (bonuses.Battery is { } battery)
+            lines.Add(Pair(text[MenuText.SpellBattery], Plus(instance.Battery ?? battery)));
         foreach (var (stat, amount) in bonuses.Stats ?? Empty)
         {
-            if (shown?.Contains(stat) == true)
-                continue;
-            // A Stamina bonus is a battery: what it holds now.
-            var stamina = stat == Items.Item.StaminaStat;
-            lines.Add(Pair(stamina ? text[MenuText.SpellBattery] : NameOf(stat, wearer), Plus(stamina ? instance.Battery ?? amount : amount)));
+            if (shown?.Contains(stat) != true)
+                lines.Add(Pair(NameOf(stat, wearer), Plus(amount)));
         }
         foreach (var (skill, amount) in bonuses.Skills ?? Empty)
         {

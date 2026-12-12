@@ -40,8 +40,13 @@ public static class SkillCheckFacts
             Trap: new SkillCheck(SkillCheckWho.Able, PerLevel: 10, Stats: Weights((Intelligence, 4)), Stamina: new SkillStamina(10, Least: 1)),
             Craft: new SkillCheck(SkillCheckWho.Chosen, PerLevel: 10, Stats: Weights((Intelligence, 2), (Dexterity, 2)),
                 Stamina: new SkillStamina(5, Least: 1))),
-        // Merchant: everyone's best Intelligence × 3, dead or not, + the best Merchant × 10, inverted.
-        5 => new(Script: new SkillCheck(SkillCheckWho.Party, PerLevel: 10, Stats: Weights((Intelligence, 3)), Inverted: true)),
+        // Merchant: everyone's best Intelligence × 3, dead or not, + the best Merchant × 10, inverted. Bartering: the most skilled of the
+        // living, above 0, for 15 − Merchant (Party::Barter). Appraising: the best of Intelligence + Merchant × 6, dead or not
+        // (Party::ApraisePrice).
+        5 => new(
+            Script: new SkillCheck(SkillCheckWho.Party, PerLevel: 10, Stats: Weights((Intelligence, 3)), Inverted: true),
+            Barter: new SkillCheck(Living: true, NeedsSkill: true, Stamina: new SkillStamina(15)),
+            Appraise: new SkillCheck(SkillCheckWho.Best, PerLevel: 6, Stats: Weights((Intelligence, 1)))),
         // Ranger: the best Ranger × 10 + 80, inverted, with no attribute. The harvest: the most skilled's Intelligence + Ranger × 7
         // (Party::HarvestSkill). A secret door: the best of Intelligence × 3 + Ranger × 10 (Party::SecretLock). The ambush roll: the
         // able ranger's Intelligence × 3 + Ranger × 10, for max(1, 5 − Ranger) on a pass (Party.BattleAmbushRoll, 0x80076C60).

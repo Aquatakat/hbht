@@ -75,7 +75,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
 
     /// <summary>The chunk as it loads, with a generator of its own so what's used afterwards rolls the same.</summary>
     private static LoadedMap Load(Play play, ChunkRecord map) =>
-        LoadedMap.Activate(map, Worlds.Chunk(), play.Game.Flags, play.Game.Memory, play.Game.Party, new Lcg());
+        LoadedMap.Activate(map, Worlds.Chunk(), play.Game.Flags, play.Game.Memory, Kinds.Container, play.Game.Party, new Lcg());
 
     private IReadOnlyList<CollisionTriangle> Collision(ChunkRecord map) =>
         Collisions.GetOrAdd(Data.Set.FindAsset(map.Collision!.Value, "glb")!, path => CollisionMesh.Read(File.ReadAllBytes(path)));
@@ -89,7 +89,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
 
     private static SceneObject Scene(LoadedMap map, ContainerObject container) => map.Linked<SceneObject>(container)!;
 
-    private static bool IsChest(ContainerObject c) => c.Kind < ContainerKind.Herb;
+    private static bool IsChest(ContainerObject c) => Kinds.Container(c.Kind).Stays;
 
     // What A reaches.
 
@@ -677,7 +677,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
     [Fact]
     public void UsingASourceOfHerbsSpicesOrGemsGivesAPileOfItsReagentAndUsesItUp()
     {
-        var sources = Data.Of<ContainerObject>().Where(c => c.Object.Kind is >= ContainerKind.Herb and <= ContainerKind.Gem).ToList();
+        var sources = Data.Of<ContainerObject>().Where(c => Kinds.Container(c.Object.Kind).Harvest is not null).ToList();
         Assert.Equal(85, sources.Count);
         var used = 0;
         var staying = new List<string>();
@@ -689,7 +689,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
                 continue;
             used++;
             var rules = play.Game.Items.Rules;
-            var reagent = source.Kind switch { ContainerKind.Herb => rules.Herb, ContainerKind.Spice => rules.Spice, _ => rules.Gemstone };
+            var reagent = source.Kind == BaseContainers.Herb ? rules.Herb : source.Kind == BaseContainers.Spice ? rules.Spice : rules.Gemstone;
 
             play.Use.Use(loaded, source);
 
@@ -786,7 +786,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
             var origin = set.Origin(chunk.Row, chunk.Column);
             var toggled = Collision(map).Where(t => !IsSliver(t) && t.Role == CollisionRole.Toggle && t.Target == Change(trigger).Toggle).ToList();
             var play = NewGame();
-            var loaded = LoadedMap.Activate(map, key, play.Game.Flags, play.Game.Memory, play.Game.Party, new Lcg(), origin);
+            var loaded = LoadedMap.Activate(map, key, play.Game.Flags, play.Game.Memory, Kinds.Container, play.Game.Party, new Lcg(), origin);
             play.Use.World = world;
 
             // The faces that stop a body, where the chunk alone lets it through once they're open. Some faces of the slabs at

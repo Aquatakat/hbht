@@ -25,6 +25,7 @@ public sealed class AspectImportTests(Na10Import fixture)
         Same(Kinds.Aspects.Values, Set.All<AspectRecord>(RecordTypes.Aspect));
         Same(Kinds.Elements.Values, Set.All<ElementRecord>(RecordTypes.Element));
         Same(Kinds.Schools.Values, Set.All<SchoolRecord>(RecordTypes.School));
+        Same(Kinds.Containers.Values, Set.All<ContainerKindRecord>(RecordTypes.ContainerKind));
 
         static void Same<T>(IEnumerable<T> expected, IEnumerable<T> actual) => Assert.Equal(
             expected.Select(e => JsonSerializer.Serialize(e, PluginJson.Options)).Order(StringComparer.Ordinal),

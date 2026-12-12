@@ -125,7 +125,7 @@ public class WanderTickTests
 
     private static Setup Make(PartyObject party, WanderNodeObject[] nodes, Vector3 at, Vector3 origin = default, CollisionWorld? world = null)
     {
-        var map = LoadedMap.Activate(new ChunkRecord(ChunkId, Worlds.Chunk(0).MapSet, 11, 11, RecordId.Decimal(RecordTypes.Terrain, 0), [.. nodes, party]), Worlds.Chunk(0), ItemData.Flags(), new MapObjectMemory(), ItemData.NewParty(), new Lcg(), origin);
+        var map = LoadedMap.Activate(new ChunkRecord(ChunkId, Worlds.Chunk(0).MapSet, 11, 11, RecordId.Decimal(RecordTypes.Terrain, 0), [.. nodes, party]), Worlds.Chunk(0), ItemData.Flags(), new MapObjectMemory(), Kinds.Container, ItemData.NewParty(), new Lcg(), origin);
         var body = new Body(at, 0.5f) { Heading = Vector2.UnitX };
         var look = new EntityBody(RecordId.Hex(RecordTypes.Actor, 1), 0.5f, 1, 2);
         var wanderer = new Wanderer(map, party, look, body, perception: 10, WandererData.Rules);
@@ -604,7 +604,7 @@ public class WanderersTickTests(WanderersFixture fixture) : IClassFixture<Wander
     {
         var node = new WanderNodeObject(0, new Vector3(5, 0, 5), 0, null, 2, 0, 0, 1000, WanderFlags.Move, []);
         var party = new EncounterObject(1, new Vector3(5, 0, 5), 20, null, WanderersFixture.Entity, ChunkRecord.ObjectId(ChunkId, 0), PartyFlags.Walks, [], null, 0, 0);
-        var map = LoadedMap.Activate(TestChunk.Of(ChunkId, [node, party]), Worlds.Chunk(0), ItemData.Flags(), new MapObjectMemory(), ItemData.NewParty(), new Lcg());
+        var map = LoadedMap.Activate(TestChunk.Of(ChunkId, [node, party]), Worlds.Chunk(0), ItemData.Flags(), new MapObjectMemory(), Kinds.Container, ItemData.NewParty(), new Lcg());
         var world = Worlds.Flat();
         var wanderers = new Wanderers(fixture.Plugins);
         var added = wanderers.Load(map, 20, world, new MapObjectMemory());
@@ -634,7 +634,7 @@ public class WanderersTickTests(WanderersFixture fixture) : IClassFixture<Wander
         // Setup 9's seventh battle: Alaron ran at the Wolves, then sneaked as they closed, and 1.0's byte was 3 (0x8000FAD4).
         var node = new WanderNodeObject(0, new Vector3(5, 0, 5), 0, null, 2, 0, 0, 1000, WanderFlags.Move, []);
         var party = new EncounterObject(1, new Vector3(5, 0, 5), 20, null, WanderersFixture.Entity, ChunkRecord.ObjectId(ChunkId, 0), PartyFlags.Walks, [], null, 0, 0);
-        var map = LoadedMap.Activate(TestChunk.Of(ChunkId, [node, party]), Worlds.Chunk(0), ItemData.Flags(), new MapObjectMemory(), ItemData.NewParty(), new Lcg());
+        var map = LoadedMap.Activate(TestChunk.Of(ChunkId, [node, party]), Worlds.Chunk(0), ItemData.Flags(), new MapObjectMemory(), Kinds.Container, ItemData.NewParty(), new Lcg());
         var world = Worlds.Flat();
         var wanderers = new Wanderers(fixture.Plugins);
         var wanderer = Assert.Single(wanderers.Load(map, 20, world, new MapObjectMemory()));
@@ -657,7 +657,7 @@ public class WanderersTickTests(WanderersFixture fixture) : IClassFixture<Wander
     {
         var node = new WanderNodeObject(0, new Vector3(5, 0, 5), 0, null, 2, 0, 0, 1000, WanderFlags.Move, []);
         var party = new EncounterObject(1, new Vector3(5, 0, 5), 20, null, WanderersFixture.Entity, ChunkRecord.ObjectId(ChunkId, 0), PartyFlags.Walks, [], null, 0, 0);
-        var map = LoadedMap.Activate(TestChunk.Of(ChunkId, [node, party]), Worlds.Chunk(0), ItemData.Flags(), new MapObjectMemory(), ItemData.NewParty(), new Lcg());
+        var map = LoadedMap.Activate(TestChunk.Of(ChunkId, [node, party]), Worlds.Chunk(0), ItemData.Flags(), new MapObjectMemory(), Kinds.Container, ItemData.NewParty(), new Lcg());
         var world = Worlds.Flat();
         var wanderers = new Wanderers(fixture.Plugins);
         var wanderer = Assert.Single(wanderers.Load(map, 100, world, new MapObjectMemory()));

@@ -151,14 +151,14 @@ public sealed class LoadedMap
     }
 
     /// <summary>
-    /// How a chest, sack, crate or barrel's model shows (<c>exploding_container_check</c>): opened if its opened flag is set or it's
-    /// remembered as emptied, else destroyed if its exploded flag is set, else as placed. Null for a herb, spice, gem or custom container,
-    /// whose model shows only while it is there. What <see cref="Activate"/> does and the editor's map view does by its game's flags.
+    /// How the model of a container whose kind stays (<see cref="ContainerKindRecord.Stays"/>) shows (<c>exploding_container_check</c>):
+    /// opened if its opened flag is set or it's remembered as emptied, else destroyed if its exploded flag is set, else as placed. Null for
+    /// any other, whose model shows only while it is there. What <see cref="Activate"/> does and the editor's map view does by its game's flags.
     /// </summary>
     /// <param name="map">The map the container is in, which the memory keys it by.</param>
-    public static ContainerLook? LookOf(RecordId map, ContainerObject o, Func<RecordId, bool> isSet, MapObjectMemory memory)
+    public static ContainerLook? LookOf(RecordId map, ContainerObject o, ContainerKindRecord kind, Func<RecordId, bool> isSet, MapObjectMemory memory)
     {
-        if (o.Kind >= ContainerKind.Herb)
+        if (!kind.Stays)
             return null;
         if (o.Opened is { } opened && isSet(opened) || Remembered(memory, map, o.Index))
             return ContainerLook.Opened;
@@ -169,13 +169,15 @@ public sealed class LoadedMap
     /// The model each scene object a container links to shows, by the scene object's index, for the containers whose look isn't as
     /// placed (<see cref="LookOf"/>): the choice <see cref="Activate"/> makes as a chunk loads, without activating anything.
     /// </summary>
-    public static IReadOnlyDictionary<int, ContainerLook> Looks(ChunkRecord record, Func<RecordId, bool> isSet, MapObjectMemory memory)
+    /// <param name="kinds">The container kinds, which its containers name.</param>
+    public static IReadOnlyDictionary<int, ContainerLook> Looks(ChunkRecord record, Func<RecordId, bool> isSet, MapObjectMemory memory,
+        Func<RecordId, ContainerKindRecord> kinds)
     {
         var objects = record.Objects.ToDictionary(o => o.Index);
         var looks = new Dictionary<int, ContainerLook>();
         foreach (var container in record.Objects.OfType<ContainerObject>())
         {
-            if (LookOf(record.Id, container, isSet, memory) is { } look and not ContainerLook.Closed
+            if (LookOf(record.Id, container, kinds(container.Kind), isSet, memory) is { } look and not ContainerLook.Closed
                 && Follow<SceneObject>(objects, container) is { } scene)
                 looks[scene.Index] = look;
         }
@@ -187,20 +189,19 @@ public sealed class LoadedMap
     /// each is active if it's there by its flags (<see cref="MapObjectPresence"/>) and not only for a
     /// console without the Expansion Pak, with these rules besides.
     /// <list type="bullet">
-    /// <item>A chest, sack, crate or barrel is there until it's opened, or remembered as emptied, when its
-    /// model shows it opened; or destroyed, when its model shows that. Its model is there either way.</item>
-    /// <item>A herb, spice, gem or custom container needs its <see cref="MapObject.Visible"/> and
-    /// <see cref="MapObject.Enabled"/> to hold, and not to be remembered as emptied, and its model is there
-    /// only while it is.</item>
+    /// <item>A container needs its <see cref="MapObject.Visible"/> and <see cref="MapObject.Enabled"/> to hold, and not to be opened,
+    /// remembered as emptied, or destroyed. The model of one whose kind stays (<see cref="ContainerKindRecord.Stays"/>) is there while
+    /// the two hold, and shows it opened or destroyed; any other's is there only while it is.</item>
     /// <item>A teleporter's lock and trap are gone while their flags are set, and a secret door that
     /// needs a skill is there only once found, or if the party's search reaches its level.</item>
     /// <item>A scene object remembered as put out (<see cref="PutOut"/>) isn't there (<c>0x80017af8</c> in 1.0
     /// looks every scene object up in the chart).</item>
     /// </list>
     /// </summary>
-    public static LoadedMap Activate(ChunkRecord record, ChunkKey key, FlagNetwork flags, MapObjectMemory memory, Characters.Party party,
-        IRandom random, Vector3 origin = default) =>
-        Activate(record, key, flags.IsSet, memory, (party, random), origin);
+    /// <param name="kinds">The container kinds, which its containers name.</param>
+    public static LoadedMap Activate(ChunkRecord record, ChunkKey key, FlagNetwork flags, MapObjectMemory memory,
+        Func<RecordId, ContainerKindRecord> kinds, Characters.Party party, IRandom random, Vector3 origin = default) =>
+        Activate(record, key, flags.IsSet, memory, kinds, (party, random), origin);
 
     /// <summary>
     /// A chunk's objects as <see cref="Activate"/> would find them, for drawing its scenery alone, as the Draw Distance setting's
@@ -209,11 +210,12 @@ public sealed class LoadedMap
     /// read as they're stored (<see cref="FlagNetwork.IsSetAsStored"/>), nothing is rolled, so there's no Ranger's share, and a
     /// secret door that needs a skill and isn't found isn't there. Nothing that plays may use what it returns.
     /// </summary>
-    public static LoadedMap Scenery(ChunkRecord record, ChunkKey key, FlagNetwork flags, MapObjectMemory memory, Vector3 origin = default) =>
-        Activate(record, key, flags.IsSetAsStored, memory, rolls: null, origin);
+    public static LoadedMap Scenery(ChunkRecord record, ChunkKey key, FlagNetwork flags, MapObjectMemory memory,
+        Func<RecordId, ContainerKindRecord> kinds, Vector3 origin = default) =>
+        Activate(record, key, flags.IsSetAsStored, memory, kinds, rolls: null, origin);
 
     private static LoadedMap Activate(ChunkRecord record, ChunkKey key, Func<RecordId, bool> isSet, MapObjectMemory memory,
-        (Characters.Party Party, IRandom Random)? rolls, Vector3 origin)
+        Func<RecordId, ContainerKindRecord> kinds, (Characters.Party Party, IRandom Random)? rolls, Vector3 origin)
     {
         var map = new LoadedMap(record, key) { Origin = origin };
         if (rolls is var (party, random))
@@ -223,7 +225,7 @@ public sealed class LoadedMap
         {
             var active = o switch
             {
-                ContainerObject container => map.ActivateContainer(container, isSet, memory),
+                ContainerObject container => map.ActivateContainer(container, kinds(container.Kind), isSet, memory),
                 TeleporterObject teleporter => map.ActivateTeleporter(teleporter, isSet, rolls),
                 SceneObject scene => MapObjectPresence.There(o, isSet) && !map.Remembered(memory, scene),
                 _ => MapObjectPresence.There(o, isSet),
@@ -231,11 +233,12 @@ public sealed class LoadedMap
             map.SetActive(o.Index, active);
         }
 
-        // render_container: a chest's model is always there; a herb source's while the source is.
+        // render_container: a chest's model is there whether it's opened or not; a herb source's while the source is.
         foreach (var container in record.Objects.OfType<ContainerObject>())
         {
             if (map.Linked<SceneObject>(container) is { } scene)
-                map.SetActive(scene.Index, container.Kind < ContainerKind.Herb || map.IsActive(container.Index));
+                map.SetActive(scene.Index, map.IsActive(container.Index)
+                    || map.Container(container.Index)!.Kind.Stays && MapObjectPresence.Allowed(container, isSet));
         }
         return map;
     }
@@ -320,14 +323,14 @@ public sealed class LoadedMap
         memory.Find(new Memory(ChunkRecord.ObjectId(map, index), MemoryKind.Opened)) is not null;
 
     // exploding_container_check.
-    private bool ActivateContainer(ContainerObject o, Func<RecordId, bool> isSet, MapObjectMemory memory)
+    private bool ActivateContainer(ContainerObject o, ContainerKindRecord kind, Func<RecordId, bool> isSet, MapObjectMemory memory)
     {
-        var container = _containers[o.Index] = new Container(o);
+        var container = _containers[o.Index] = new Container(o, kind);
         var scene = Linked<SceneObject>(o);
-        if (LookOf(Record.Id, o, isSet, memory) is not { } look)
+        if (LookOf(Record.Id, o, kind, isSet, memory) is not { } look)
             return MapObjectPresence.There(o, isSet) && !Remembered(memory, o);
         if (look == ContainerLook.Closed)
-            return true;
+            return MapObjectPresence.There(o, isSet);
         if (scene is not null)
             SetLook(scene.Index, look);
         if (look == ContainerLook.Opened)

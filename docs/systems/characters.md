@@ -59,7 +59,7 @@ Base values read capped at the base cap, and modified ones at the cap and at lea
 
 ## Skill checks
 
-1.0 checks skills in a dozen functions; the port carries them all as one feature on the skill records (`SkillCheckRules`, held by `CharacterRules.Checks`). A skill's `checks` has a check for each use the engine asks for: `script`, `lock`, `trap`, `harvest`, `secretDoor`, `craft` and `ambush`. The engine asks the first skill in slot order with the use; a recipe's craft check is its own skill's.
+1.0 checks skills in a dozen functions; the port carries them all as one feature on the skill records (`SkillCheckRules`, held by `CharacterRules.Checks`). A skill's `checks` has a check for each use the engine asks for: `script`, `lock`, `trap`, `harvest`, `secretDoor`, `craft`, `ambush`, `barter` and `appraise`. The engine asks the first skill in slot order with the use; a recipe's craft check is its own skill's.
 
 A check (`SkillCheck`) says who makes it, the total they make it with and the Stamina it costs:
 
@@ -79,6 +79,8 @@ What each use does with the check is the engine's, and the base plugin's checks 
 | `secretDoor` | Ranger | The best; Intelligence × 3 + Ranger × 10 | The step must reach the door's level (`Party::SecretLock`, [map objects](map-objects.md)) |
 | `craft` | Alchemist, Mechanic | The brewer: Intelligence × 3 + Alchemist × 6, free. The armorer: (Mechanic × 5 + Intelligence + Dexterity) × 2, max(5 − Mechanic, 1) on a pass | The step must reach the recipe's ([items](items.md#crafting)) |
 | `ambush` | Ranger | The able; Intelligence × 3 + Ranger × 10; max(1, 5 − Ranger) on a pass | The step moves the party's spawns ([combat](combat.md)); with no one, 2 and no draw |
+| `barter` | Merchant | The most skilled of the living, above 0; 15 − Merchant, paid as the shop opens | No roll: their level less the shopkeeper's in the same skill moves the prices (`Party::Barter`, [items](items.md#shops)); with no one, or without the Stamina, it counts as 0 |
+| `appraise` | Merchant | The best, dead or not; Intelligence + Merchant × 6 | No roll: the total goes through the inventory's `appraisal` (`Party::ApraisePrice`, [items](items.md#shops)) |
 
 The camp ambush reads only a level, the camping record's `skill` ([camping](camping.md)). The `script` checks:
 

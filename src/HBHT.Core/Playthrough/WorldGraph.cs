@@ -271,14 +271,12 @@ public sealed partial class WorldGraph
             case TeleporterObject or TripwireObject or ScriptObject:
                 Enabled();
                 break;
-            case ContainerObject { Kind: ContainerKind.Chest or ContainerKind.Sack or ContainerKind.Crate or ContainerKind.Barrel } c:
+            case ContainerObject c:
+                Enabled();
                 if (c.Opened is { } opened)
                     gates.Add(new RouteGate(id, GateKind.Spent, opened, true, 0, true));
                 if (c.Exploded is { } exploded)
                     gates.Add(new RouteGate(id, GateKind.Spent, exploded, true, 0, true));
-                break;
-            case ContainerObject:
-                Enabled();
                 break;
             case PartyObject party:
                 Enabled();

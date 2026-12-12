@@ -54,7 +54,7 @@ public sealed class PluginSetTests : IDisposable
 
     private const string MapWithThreeObjects = """
         [{ "id": "aidyn:chunk/0/I08", "mapSet": "aidyn:mapset/0", "row": 9, "column": 8, "terrain": "aidyn:terrain/1", "objects": [
-          { "type": "container", "index": 0, "position": [1, 0, 1], "radius": 1, "kind": "Chest", "loot": "aidyn:loot/0x0401", "reach": 2 },
+          { "type": "container", "index": 0, "position": [1, 0, 1], "radius": 1, "kind": "aidyn:containerkind/0", "loot": "aidyn:loot/0x0401", "reach": 2 },
           { "type": "savePoint", "index": 1, "position": [2, 0, 2], "radius": 1 },
           { "type": "scene", "index": 2, "position": [3, 0, 3], "radius": 1, "models": [{ "model": "aidyn:scene/0x0B48", "drawDistance": 15 }] },
         ] }]
@@ -79,7 +79,7 @@ public sealed class PluginSetTests : IDisposable
         // Object 0 keeps every field but the one patched, 1 is gone, 2 survives untouched and 7 is added after it.
         Assert.Equal([0, 2, 7], objects.Select(o => (int)o!["index"]!));
         Assert.Equal(5, (int)objects[0]!["reach"]!);
-        Assert.Equal("Chest", (string)objects[0]!["kind"]!);
+        Assert.Equal("aidyn:containerkind/0", (string)objects[0]!["kind"]!);
         Assert.Equal("aidyn:loot/0x0401", (string)objects[0]!["loot"]!);
         Assert.Equal(15, (int)objects[1]!["models"]![0]!["drawDistance"]!);
         Assert.False(objects[2]!.AsObject().ContainsKey("$remove"));

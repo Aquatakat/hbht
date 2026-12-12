@@ -1,15 +1,15 @@
 namespace HBHT.Plugins.Records;
 
 /// <summary>
-/// The sounds engine code plays (<c>aidyn:sounds/0</c>, the only one): the menus', the scripts', the containers', the
-/// weather's, and the title's and credits' music. Each is an <c>aidyn:sequence/…</c>. Which music a map set plays is
+/// The sounds engine code plays (<c>aidyn:sounds/0</c>, the only one): the menus', the scripts', an explosion's, the
+/// weather's, and the title's and credits' music. Each is an <c>aidyn:sequence/…</c>. A container's opening is its kind's
+/// (<see cref="ContainerKindRecord.Sound"/>). Which music a map set plays is
 /// the map set's (<see cref="MapSetRecord.Music"/>, <see cref="ChunkEntry.Music"/>).
 /// </summary>
 /// <param name="Script">What a script's <c>PlaySound</c> plays, by its operand (<c>dialoug_SFX</c>).</param>
 /// <param name="Experience">A script gives a party member experience.</param>
 /// <param name="GoldGained">Gold is gained: a script's, a container's or a sale's.</param>
 /// <param name="GoldPaid">Gold is paid.</param>
-/// <param name="Containers">A container opening, by its kind.</param>
 /// <param name="Explosions">A trapped container exploding: one at random.</param>
 /// <param name="Rain">Plays while it rains.</param>
 /// <param name="Thunder">One at random as lightning flashes.</param>
@@ -31,7 +31,6 @@ public sealed record SoundsRecord(
     RecordId Experience,
     RecordId GoldGained,
     RecordId GoldPaid,
-    IReadOnlyList<RecordId> Containers,
     IReadOnlyList<RecordId> Explosions,
     RecordId Rain,
     IReadOnlyList<RecordId> Thunder,

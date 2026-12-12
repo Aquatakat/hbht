@@ -59,6 +59,9 @@ public static class RecordIds
     /// <summary>Aspect <paramref name="n"/>, <c>aidyn:aspect/n</c>: 1 Lunar, 2 Solar.</summary>
     public static RecordId Aspect(int n) => RecordId.Decimal(RecordTypes.Aspect, n);
 
+    /// <summary>Container kind <paramref name="n"/>, <c>aidyn:containerkind/n</c>: 0 a chest to 3 a barrel, 4 herbs, 5 spice, 6 gems, 7 a loose item.</summary>
+    public static RecordId ContainerKind(int n) => RecordId.Decimal(RecordTypes.ContainerKind, n);
+
     /// <summary>Animation request <paramref name="n"/>, <c>aidyn:request/n</c>.</summary>
     public static RecordId Request(int n) => RecordId.Decimal(RecordTypes.Request, n);
 }

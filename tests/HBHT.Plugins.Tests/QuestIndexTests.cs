@@ -260,7 +260,7 @@ public sealed class QuestIndexTests : IDisposable
     /// </summary>
     private QuestIndex ItemIndex()
     {
-        const string Obj = "\"position\": [0, 0, 0], \"radius\": 1, \"kind\": \"Chest\", \"lockLevel\": 0, \"trapLevel\": 0, \"gold\": 0";
+        const string Obj = "\"position\": [0, 0, 0], \"radius\": 1, \"kind\": \"aidyn:containerkind/0\", \"lockLevel\": 0, \"trapLevel\": 0, \"gold\": 0";
         const string Party = "\"position\": [0, 0, 0], \"radius\": 1, \"entity\": \"aidyn:entity/0x0001\"";
         const string Fighters = "\"enemies\": [], \"minSize\": 1, \"maxSize\": 1";
         var plugins = _temp.Aidyn(("items.json", $$"""

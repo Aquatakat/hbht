@@ -13,6 +13,8 @@ public enum CheckUse
     SecretDoor,
     Craft,
     Ambush,
+    Barter,
+    Appraise,
 }
 
 /// <summary>
@@ -56,6 +58,8 @@ public sealed class SkillCheckRules(IReadOnlyList<SkillRecord> skills, IReadOnly
             CheckUse.SecretDoor => checks.SecretDoor,
             CheckUse.Craft => checks.Craft,
             CheckUse.Ambush => checks.Ambush,
+            CheckUse.Barter => checks.Barter,
+            CheckUse.Appraise => checks.Appraise,
             _ => null,
         } : null;
 

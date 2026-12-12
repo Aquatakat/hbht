@@ -474,29 +474,12 @@ public sealed record SceneObject(
         Matrix4x4.CreateRotationX(Rotation.X) * Matrix4x4.CreateRotationY(Rotation.Y) * Matrix4x4.CreateRotationZ(Rotation.Z)));
 }
 
-/// <summary>What a container is, which decides its sound and what it gives (the original's <c>TreasureType</c>).</summary>
-public enum ContainerKind
-{
-    Chest,
-    Sack,
-    Crate,
-    Barrel,
-    /// <summary>Gives herbs, as many as <see cref="ContainerObject.Gold"/> times the Ranger skill's bonus.</summary>
-    Herb,
-    /// <summary>Gives spices, as a herb does.</summary>
-    Spice,
-    /// <summary>Gives gemstones, as a herb does.</summary>
-    Gem,
-    /// <summary>Loot with a model of its own, which it hides once taken.</summary>
-    Custom,
-}
-
 /// <summary>
-/// Loot the player opens. A chest, sack, crate or barrel is there until it's opened or destroyed,
-/// and its model, which it links to, shows it opened or destroyed after. Herb, spice, gem and custom
-/// containers are gated as triggers are, by <see cref="MapObject.Visible"/> and
-/// <see cref="MapObject.Enabled"/>.
+/// Loot the player opens (docs/systems/items.md#containers): there while its <see cref="MapObject.Visible"/> and
+/// <see cref="MapObject.Enabled"/> hold, until it's opened or destroyed. Its kind says what its model, which it links to, shows after,
+/// and whether it's opened or harvested. 1.0 doesn't read a chest's, sack's, crate's or barrel's gates, so the importer leaves them out.
 /// </summary>
+/// <param name="Kind">What it is (<c>aidyn:containerkind/n</c>).</param>
 /// <param name="Opened">Set when it's opened. It stays empty once set. Without one, the original remembers it for a while.</param>
 /// <param name="Exploded">Set when its trap goes off and destroys it.</param>
 /// <param name="LockLevel">The lock's level, or 0 for none. Picking it opens it.</param>
@@ -505,7 +488,7 @@ public enum ContainerKind
 /// A loot table it rolls when opened. Two containers in map 0x10F5 name a potion instead, and the
 /// game takes the loot table at the potion's index, as the import does.
 /// </param>
-/// <param name="Gold">Gold, or for a herb, spice or gem source, how many it gives before the Ranger skill's bonus.</param>
+/// <param name="Gold">Gold, or for a source (<see cref="ContainerKindRecord.Harvest"/>), how many it gives before the Ranger skill's bonus.</param>
 /// <param name="Item">An item it always holds.</param>
 /// <param name="Reach">
 /// How near the player's sphere has to be to use it, which the player's radius is added to: 2 for most,
@@ -516,7 +499,7 @@ public sealed record ContainerObject(
     Vector3 Position,
     float Radius,
     FlagGate? Visible,
-    ContainerKind Kind,
+    RecordId Kind,
     RecordId? Opened,
     RecordId? Exploded,
     int LockLevel,
