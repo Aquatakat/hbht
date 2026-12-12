@@ -30,7 +30,8 @@ public enum TradeResult
 /// highest modified Merchant above 0, the later on a tie, and bartering costs them 15 less that in Stamina;
 /// if they can't pay it, the party's Merchant counts as 0. Buying costs the stock's price × (1 + factor)
 /// and selling pays the item's price × (1 − factor) × <see cref="InventoryRecord.SellShare"/>, each in
-/// single precision and truncated to 16 bits (<c>WidgetInvShop::GetGoldPrice</c>).
+/// single precision and cut to whole gold (<c>WidgetInvShop::GetGoldPrice</c>, <c>0x800357A0</c>). 1.0 keeps the stock's price
+/// and both of these to 16 bits, so a price past 65,535 lost 65,536; the port keeps them whole, the user's choice.
 /// </remarks>
 public sealed class Shop
 {
@@ -76,7 +77,7 @@ public sealed class Shop
             if (slot.PriceMultiplier != 1 && stock.Find(PartyInventory.Replace(items, items[slot.Item]).Id) is { } stack)
             {
                 float price = stack.Instance.Price;
-                stack.Instance.Price = (ushort)(uint)(price * slot.PriceMultiplier);
+                stack.Instance.Price = WholeGold(price * slot.PriceMultiplier);
             }
         }
         return new Shop(record, stock, BarterFactor(party, shopkeeper.Sheet?.SkillLevel(new SkillId((int)Skill.Merchant).Record) ?? 0xFF, items.Rules.MerchantStep), party, items);
@@ -111,7 +112,7 @@ public sealed class Shop
         float price = item.Price;
         var cost = Barter * price;
         cost += price;
-        return (ushort)(uint)cost;
+        return WholeGold(cost);
     }
 
     /// <summary>What the shopkeeper pays for one of the party's.</summary>
@@ -121,8 +122,11 @@ public sealed class Shop
         var share = 1f - Barter;
         var paid = price * share;
         paid *= _items.Rules.SellShare;
-        return (ushort)(uint)paid;
+        return WholeGold(paid);
     }
+
+    /// <summary>A price in whole gold, and never below 0: a shopkeeper without a Merchant level would pay less than nothing.</summary>
+    private static int WholeGold(float price) => (int)Math.Max(price, 0f);
 
     /// <summary>Buys one of an item from the stock (<c>WidgetBarter::AFunc</c>).</summary>
     public TradeResult Buy(RecordId item)
@@ -251,7 +255,7 @@ public sealed class LootWindow
     /// Whether an item can be dropped: it must be worth more than 1 gold at half its price, worked as the
     /// shop's selling price with no barter (<c>WidgetInvShop::GetGoldPrice</c>).
     /// </summary>
-    public bool Droppable(ItemInstance item) => (ushort)(uint)(item.Price * _items.Rules.SellShare) > 1;
+    public bool Droppable(ItemInstance item) => (int)(item.Price * _items.Rules.SellShare) > 1;
 
     /// <summary>Whether the window can close with items left: not while it holds one that must be taken.</summary>
     public bool CanLeave => Loot.CanLeave;

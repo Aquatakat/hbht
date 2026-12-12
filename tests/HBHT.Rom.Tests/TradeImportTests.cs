@@ -32,10 +32,47 @@ public sealed class TradeImportTests(Na10Import fixture)
             var shop = Shop.Open(record, shopkeeper, NewParty(items, flags), items);
             Assert.Equal(record.Stock.Select(s => s.Item).Distinct().Count(), shop.Stock.Stacks.Count);
             foreach (var slot in record.Stock.Where(s => record.Stock.Count(o => o.Item == s.Item) == 1))
-                Assert.Equal((ushort)(uint)(items[slot.Item].Price * slot.PriceMultiplier), shop.Stock.Find(slot.Item)!.Instance.Price);
+                Assert.Equal((int)(items[slot.Item].Price * slot.PriceMultiplier), shop.Stock.Find(slot.Item)!.Instance.Price);
             // Alaron starts with no Merchant, so the shopkeeper's level sets the factor alone.
             Assert.Equal(shopkeeper.CharacterSheet.Skills[RecordIds.Skill(5)] * items.Rules.MerchantStep, shop.Barter);
         }
+    }
+
+    /// <summary>
+    /// The four stocks whose price 1.0 wraps at 65,536, whole: what they ask of a party whose best Merchant is 0 and 10. No better
+    /// haggler pays more anywhere.
+    /// </summary>
+    [Fact]
+    public void ThePricesPast65535AreWholeAndHagglingOnlyBringsAPriceDown()
+    {
+        var items = ItemCatalog.From(Set);
+        var flags = FlagNetwork.Load(Set);
+        var past = new List<(int Shop, string Item, int Worst, int Best)>();
+
+        foreach (var record in Set.All<ShopRecord>(RecordTypes.Shop))
+        {
+            var prices = Enumerable.Range(0, 11).Select(merchant =>
+            {
+                var party = NewParty(items, flags);
+                party.Members.First().Skills.Modify(new SkillId((int)Skill.Merchant), merchant);
+                var shop = Shop.Open(record, Set.Get<EntityRecord>(record.Shopkeeper), party, items);
+                return shop.Stock.Stacks.Select(s => (s.Item, Price: shop.BuyPrice(s.Instance))).ToList();
+            }).ToList();
+            for (var i = 0; i < prices[0].Count; i++)
+            {
+                for (var merchant = 1; merchant <= 10; merchant++)
+                    Assert.True(prices[merchant][i].Price <= prices[merchant - 1][i].Price, $"{record.Id} {prices[0][i].Item.Name} at {merchant}");
+                if (prices[0][i].Price > ushort.MaxValue)
+                    past.Add((int.Parse(record.Id.Key), prices[0][i].Item.Name, prices[0][i].Price, prices[10][i].Price));
+            }
+        }
+
+        Assert.Equal(
+            [
+                (56, "Bow of Accuracy", 78000, 48000), (60, "Sapphire Gem", 75000, 50000),
+                (63, "Boots of Speed", 175000, 112500), (67, "Bow of Accuracy", 140000, 90000),
+            ],
+            past.OrderBy(p => p.Shop));
     }
 
     [Fact]

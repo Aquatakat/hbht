@@ -77,7 +77,7 @@ Loot and shop stock are a **pile** (`ItemPile`, the original's `GenericInventory
 
 ## Shops
 
-A script's shop command opens the first shop of whoever is speaking (`Shop.Open`, the original's `InitShop`). Its stock is a pile with one stack of each item at the item's price × the slot's multiplier, truncated to 16 bits; an item listed twice is one stack whose price is multiplied again. Shops never run out.
+A script's shop command opens the first shop of whoever is speaking (`Shop.Open`, the original's `InitShop`). Its stock is a pile with one stack of each item at the item's price × the slot's multiplier, in whole gold; an item listed twice is one stack whose price is multiplied again. Shops never run out.
 
 **The barter factor** is set as the window opens (`Party::Barter`): the shopkeeper's Merchant level, as their record has it, less the party's best, × 0.05. The shopkeeper's Intelligence is unused. The party's best is the living member with the highest modified Merchant above 0, the later on a tie, and bartering costs them 15 less that in Stamina; if they can't pay it, the party's Merchant counts as 0. Shopkeepers have 0 to 10.
 
@@ -86,16 +86,18 @@ A script's shop command opens the first shop of whoever is speaking (`Shop.Open`
 | Buying | the stock's price × (1 + factor) |
 | Selling | the item's price × (1 − factor) × ½ |
 
-Both are worked in single precision and truncated to 16 bits (`WidgetInvShop::GetGoldPrice`). An item that would sell for 1 gold or less is refused; that's the only sell filter, and it's what keeps key items (price 0) out of shops. Equipped items must be taken off to sell. Selling offers 1, 5, 10 and 20 below what's held, and all; the shop doesn't take what it buys.
+Both are worked in single precision and cut to whole gold (`WidgetInvShop::GetGoldPrice`). An item that would sell for 1 gold or less is refused; that's the only sell filter, and it's what keeps key items (price 0) out of shops. Equipped items must be taken off to sell. Selling offers 1, 5, 10 and 20 below what's held, and all; the shop doesn't take what it buys.
 
-**Prices that wrap**, as in 1.0, the user's to decide. Four stocks' prices pass 65,535 at some barter factor, and lose 65,536 each time:
+**Prices past 65,535 are whole**, the user's choice (Dec 11, 2026; [ADR 0018](../adr/0018-the-port-fixes-bugs-and-sets-enhancements.md)). 1.0 keeps the stock's price to 16 bits (`Shop.Open`, `0x80050C0C`: the `sh` at `0x80050DBC` and `0x80050DD0`) and what it asks or pays too (`Shop.Price`, `0x800357A0`: the `andi` at `0x800358C0` and `0x800358D4`), and shows, checks and takes that, so a price past 65,535 loses 65,536. Four stocks are dear enough, and only to buy: the most any item sells for is 28,000.
 
-| Shop | Item | Price × multiplier | Meant, with Merchant 10 to 0 | Charged, with Merchant 10 | Charged, with Merchant 0 |
+| Shop | Item | Price × multiplier | Keeper's Merchant | 1.0 charges, with Merchant 0, 4, 5, 6, 10 | The port charges, with Merchant 0 to 10 |
 | --- | --- | --- | --- | --- | --- |
-| 56 | Bow of Accuracy | 20,000 × 3 | 48,000 to 78,000 | 48,000 | 12,464 |
-| 60 | Sapphire Gem | 10,000 × 5 | 50,000 to 75,000 | 50,000 | 9,464 |
-| 63 (Tamberlain) | Boots of Speed | 25,000 × 5 | 112,500 to 175,000 | 53,517 | 17,713 |
-| 67 | Bow of Accuracy | 20,000 × 5 | 90,000 to 140,000 | 31,017 | 48,249 |
+| 56, Ugarit | Bow of Accuracy | 20,000 × 3 | 6 | 12,464, 464, 63,000, 60,000, 48,000 | 78,000 to 48,000 |
+| 60, Ugarit | Sapphire Gem | 10,000 × 5 | 10 | 9,464, 65,000, 62,500, 60,000, 50,000 | 75,000 to 50,000 |
+| 63, Tamberlain in Terminor | Boots of Speed | 25,000 × 5 | 8 | 17,713, 5,820, 2,847, 65,410, 53,517 | 175,000 to 112,500 |
+| 67, Terminor | Bow of Accuracy | 20,000 × 5 | 8 | 48,249, 41,356, 39,633, 37,910, 31,017 | 140,000 to 90,000 |
+
+So in 1.0 a better haggler can pay far more, and the first three can sell for less than their keeper buys them back at, gold without end. Whole, they're about what a party is meant to find very expensive by then, and gold keeps its worth past Port Saiid.
 
 **Appraisal** (C-up on the shop's stock, `Party::ApraisePrice`): the member best at it, dead or not, judges by Intelligence + Merchant × 6 (x), as (−0.0186603x² + 2.366025x + 50) / 100. The code clamps it to 125 after dividing by 100, so the bound is never reached. The item's base price × that × 3 / the asking price, rounded, picks one of Common's lines 384–390 (counting from 0), from "This is highway robbery!" up, past 6 the last.
 

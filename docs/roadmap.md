@@ -16,7 +16,7 @@ This is the one list of what's open. A task's status is in its phase's table bel
 
 ### Next
 
-**M4: the prologue** and **M5: full playthrough parity** are done: the user has played the game end to end, and [the playthrough bot](#the-playthrough-bot) finishes it headless with every side quest and every party member. Of [Phase 4](#phase-4-content-parity) only a decision on shop prices that wrap is left. Next is [Phase 5](#phase-5-mod-system-and-tools): the [hardcoded content](hardcoded-content.md) out of the code.
+**M4: the prologue** and **M5: full playthrough parity** are done: the user has played the game end to end, and [the playthrough bot](#the-playthrough-bot) finishes it headless with every side quest and every party member. [Phase 4](#phase-4-content-parity) is done. Next is [Phase 5](#phase-5-mod-system-and-tools): the [hardcoded content](hardcoded-content.md) out of the code.
 
 ### Left over from finished work
 
@@ -100,12 +100,12 @@ A series of vertical slices, each one playable ([runtime](systems/runtime.md)).
 
 ### Phase 4: Content parity
 
-Mostly testing rather than engineering (XL). Done Dec 11, 2026, on the user's word, but the shop prices below.
+Mostly testing rather than engineering (XL). Done Dec 11, 2026, on the user's word.
 
 - Walk every region against the emulator and log differences. Done: the user's walking, for the cameras among other things, and their playthrough.
 - Use the quest atlas as a checklist: every flag reachable (the playthrough bot sets them all, [below](#the-playthrough-bot)), every journal entry obtainable. Done: what's left unset can't be set in 1.0 either. Every flag that's used and can change has a name ([flags](systems/flags.md#labels), Nov 10, 2026): the 1,330 the map objects write were named from them and the places of their chunks (`ChunkPlaces.tsv`, which the user went over), and the other 899 were drafted from their scripts and restyled by the user's edits, the user's pass over the story flags under way. The 94 flags play never sets go unnamed: 36 something reads but nothing sets, and 58 whose setters the static pass shows can't run. Twelve journal entries are never obtainable in the original ([flags](systems/flags.md#the-records)).
 - Rules parity: shops, trainers, loot tables and camp encounters for each area. Done: the user spot-checked shops and trainers and is confident in the rest, which the importer reads from the ROM's tables.
-- Decide which of the original's bugs to keep or fix, one at a time and with no toggle ([ADR 0018](adr/0018-the-port-fixes-bugs-and-sets-enhancements.md)). Settled: scripts read the party's gold whole, where 1.0 reads 16 bits ([scripts](systems/scripts.md#its-boundary)); taking an item the party doesn't have does nothing, as in retail; the spell auras' turn cycle is the original's by default, each character's as the `SpellAuras` setting. Open: four shop prices that pass 65,535 and wrap ([items](systems/items.md#shops)), the user's to decide.
+- Decide which of the original's bugs to keep or fix, one at a time and with no toggle ([ADR 0018](adr/0018-the-port-fixes-bugs-and-sets-enhancements.md)). Settled: scripts read the party's gold whole, where 1.0 reads 16 bits ([scripts](systems/scripts.md#its-boundary)); shop prices are whole too, where 1.0's lose 65,536 past 65,535 ([items](systems/items.md#shops)); taking an item the party doesn't have does nothing, as in retail; the spell auras' turn cycle is the original's by default, each character's as the `SpellAuras` setting.
 
 #### The playthrough bot
 

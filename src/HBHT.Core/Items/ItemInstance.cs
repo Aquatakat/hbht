@@ -10,7 +10,7 @@ public sealed class ItemInstance(Item item)
 {
     public Item Item { get; } = item;
 
-    /// <summary>Its price here: a shop multiplies its stock's (<c>InitShop</c>), as a u16.</summary>
+    /// <summary>Its price here: a shop multiplies its stock's (<c>InitShop</c>).</summary>
     public int Price { get; set; } = item.Price;
 
     /// <summary>

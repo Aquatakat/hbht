@@ -146,15 +146,24 @@ public class ShopTests
     }
 
     [Fact]
-    public void AStockPriceIsTruncatedTo16Bits()
+    public void PricesPast16BitsAreKeptWhole()
     {
         var pricey = TradeData.Priced(20, 40000);
         var catalog = TradeData.Catalog(more: pricey);
         var party = TradeData.PartyOf(catalog, null, TradeData.Member());
 
         var shop = OpenShop(3, party, catalog, Sells(pricey, 2));
+        var stack = shop.Stock.Find(pricey.Id)!.Instance;
 
-        Assert.Equal(80000 % 65536, shop.Stock.Find(pricey.Id)!.Instance.Price);
+        // 1.0 would stock it at 14,464 and ask 25,312.
+        Assert.Equal(80000, stack.Price);
+        Assert.Equal(140000, shop.BuyPrice(stack));
+        party.Gold = 139999;
+        Assert.Equal(TradeResult.CantAfford, shop.Buy(pricey.Id));
+        party.Gold = 140001;
+        Assert.Equal(TradeResult.Done, shop.Buy(pricey.Id));
+        Assert.Equal(1u, party.Gold);
+        Assert.Equal(40000, party.Inventory.Find(pricey.Id)!.Instance.Price);
     }
 
     [Fact]
@@ -284,7 +293,9 @@ public class ShopTests
         var skilled = TradeData.Member(1, Merchant(3));
 
         Assert.Equal(255 * 0.25f, OpenShop(null, TradeData.PartyOf(catalog, null, plain), catalog).Barter);
-        Assert.Equal((255 - 3) * 0.25f, OpenShop(null, TradeData.PartyOf(catalog, null, skilled), catalog).Barter);
+        var shop = OpenShop(null, TradeData.PartyOf(catalog, null, skilled), catalog);
+        Assert.Equal((255 - 3) * 0.25f, shop.Barter);
+        Assert.Equal(0, shop.SellPrice(new ItemInstance(catalog[TradeData.Trinket.Id])));
     }
 
     [Fact]
