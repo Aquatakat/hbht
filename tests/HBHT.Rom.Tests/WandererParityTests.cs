@@ -16,7 +16,7 @@ using CharacterParty = HBHT.Core.Characters.Party;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// Trek's wanderers by the base plugin's wanderers record (ADR 0045) against the port's code for them before they came out of it, kept
+/// Trek's wanderers by the base plugin's wanderers record (docs/systems/wanderers.md#wandering-noticing-and-chasing) against the port's code for them before they came out of it, kept
 /// here as <see cref="Original"/>: what the party's Stealth leaves over many parties, and whole runs of <c>WanderTick</c> for hunters and
 /// talkers of many perceptions, leashes and homes with the player moving about them, running, walking, sneaking and standing in changing
 /// fog, every decision and draw compared to the bit; the record's numbers against 1.0's code; and each npc's and encounter's
@@ -195,7 +195,7 @@ public sealed class WandererParityTests(Na10Import fixture)
     }
 
     /// <summary>
-    /// The port's wanderer before ADR 0045, for <c>WanderTick</c>: its constants and <c>NoticeRanges</c> as they were, with the node
+    /// The port's wanderer before docs/systems/wanderers.md#wandering-noticing-and-chasing, for <c>WanderTick</c>: its constants and <c>NoticeRanges</c> as they were, with the node
     /// code it calls, which didn't change.
     /// </summary>
     private sealed class Original(LoadedMap map, PartyObject party, Body body, int perception)

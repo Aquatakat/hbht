@@ -21,7 +21,7 @@ public sealed class ChunkStreamer
     private readonly PluginSet _plugins;
     private readonly GameState _game;
     private readonly ChunkIndex _index;
-    /// <summary>The map set's chunks as they are, read as they're first wanted (ADR 0036); null for a cell with none.</summary>
+    /// <summary>The map set's chunks as they are, read as they're first wanted (docs/systems/plugins.md#lazy-loading); null for a cell with none.</summary>
     private readonly Dictionary<ChunkKey, ChunkRecord?> _own = [];
     /// <summary>The loaded chunks as they were drawn as they loaded (<see cref="ChunkRecord.Drawn"/>).</summary>
     private readonly Dictionary<ChunkKey, ChunkRecord> _chunks = [];

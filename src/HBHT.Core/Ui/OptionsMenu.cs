@@ -93,7 +93,7 @@ public enum OptionsPage
 /// out at once.
 /// </summary>
 /// <remarks>
-/// The port's own layout, which the user chose over the original's (ADR 0024): Title Case rather than capitals, and a
+/// The port's own layout, which the user chose over the original's (docs/systems/pause-menu.md#options): Title Case rather than capitals, and a
 /// page for each kind of setting rather than headings.
 /// </remarks>
 public sealed partial class OptionsMenu
@@ -162,7 +162,7 @@ public sealed partial class OptionsMenu
     }
 
     /// <summary>
-    /// The first line in view where the mouse's wheel scrolled the page to (ADR 0040), or null while the page keeps the cursor's
+    /// The first line in view where the mouse's wheel scrolled the page to (docs/systems/ui.md#input), or null while the page keeps the cursor's
     /// row in the middle. Hovering keeps it; the stick or the keys moving the cursor, or another page, let it go.
     /// </summary>
     public int? ViewFirst { get; private set; }

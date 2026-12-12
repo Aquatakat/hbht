@@ -199,7 +199,7 @@ public partial class PartyTabView : Control
     }
 
     /// <summary>
-    /// The mouse (ADR 0040): hovering a row puts the cursor on it; the wheel scrolls the list under it, or the one the window
+    /// The mouse (docs/systems/ui.md#input): hovering a row puts the cursor on it; the wheel scrolls the list under it, or the one the window
     /// works in, and the cursor goes to the row then under the pointer; a click on a row, a question's choice or a message
     /// takes it as A would (<see cref="UiPointer"/>). A click on nothing does nothing.
     /// </summary>

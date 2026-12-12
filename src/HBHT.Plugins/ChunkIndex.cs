@@ -22,8 +22,8 @@ public sealed record ChunkPlace(MapSetRecord Set, ChunkRecord Chunk)
 }
 
 /// <summary>
-/// Which chunk is in each cell of each map set (ADR 0035): a map set doesn't list its chunks, each chunk says where it is. The base
-/// plugin's chunks are found from their IDs alone, so finding a cell's chunk reads no file (ADR 0036); a mod's are read for their
+/// Which chunk is in each cell of each map set (docs/formats/maps.md#chunks-in-the-base-plugin): a map set doesn't list its chunks, each chunk says where it is. The base
+/// plugin's chunks are found from their IDs alone, so finding a cell's chunk reads no file (docs/systems/plugins.md#lazy-loading); a mod's are read for their
 /// <c>mapSet</c>, <c>row</c> and <c>column</c>. Where two chunks claim a cell, the earlier plugin's holds it and the later one's claim
 /// is a validation problem (<see cref="Clashes"/>).
 /// </summary>
@@ -82,7 +82,7 @@ public sealed class ChunkIndex
     public IEnumerable<(RecordId Chunk, RecordId Holder)> Clashes => _clashes.Select(c => (c.Chunk, _cells[c.Cell]));
 
     /// <summary>
-    /// Where a chunk says it is: a base chunk's ID names its cell (ADR 0035, which validation holds its fields to), a mod's chunk
+    /// Where a chunk says it is: a base chunk's ID names its cell (docs/formats/maps.md#chunks-in-the-base-plugin, which validation holds its fields to), a mod's chunk
     /// says it in its fields.
     /// </summary>
     private static ChunkCell? CellOf(PluginSet plugins, RecordId id)

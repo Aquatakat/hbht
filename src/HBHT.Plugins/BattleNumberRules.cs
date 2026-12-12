@@ -3,7 +3,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Plugins;
 
 /// <summary>
-/// What a battle's numbers ask of their fields (ADR 0047), which their shapes alone can't say: rounds and fields that go by a stat
+/// What a battle's numbers ask of their fields (docs/systems/combat.md#a-turn), which their shapes alone can't say: rounds and fields that go by a stat
 /// characters hold and whose record has the table, counts there's room for, tables that rise, and chances that aren't below 0.
 /// </summary>
 internal static class BattleNumberRules
@@ -80,7 +80,7 @@ internal static class BattleNumberRules
             yield return (at, "A chance to improve by use has no points, failed or share below 0.");
     }
 
-    /// <summary>What's wrong with a stat a battle reads of a combatant: characters hold the original's seven alone (ADR 0032).</summary>
+    /// <summary>What's wrong with a stat a battle reads of a combatant: characters hold the original's seven alone (docs/systems/characters.md#the-records).</summary>
     private static string? Held(RecordId stat) =>
         stat.Type != RecordTypes.Stat ? $"{stat} isn't a stat."
             : stat.Namespace != RecordId.BaseNamespace ? $"{stat} is a stat no character holds: they hold the original's alone." : null;

@@ -47,7 +47,7 @@ public partial class JournalView : Control
 
     private JournalMenu? _journal;
 
-    /// <summary>The mouse (ADR 0040): the wheel scrolls the entries as up and down do, and a click anywhere closes the book, as A does.</summary>
+    /// <summary>The mouse (docs/systems/ui.md#input): the wheel scrolls the entries as up and down do, and a click anywhere closes the book, as A does.</summary>
     public override void _GuiInput(InputEvent @event)
     {
         if (_journal is not { Closing: false })

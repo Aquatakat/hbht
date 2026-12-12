@@ -7,7 +7,7 @@ namespace HBHT.Plugins.Records;
 /// <summary>
 /// A set of map chunks loaded as one world, such as the overworld or the Gwernia interiors
 /// (<c>aidyn:mapset/n</c>, the original's <c>EnumMapDatA</c>). Teleporters move between sets. Its chunks are records of their own
-/// (<see cref="ChunkRecord"/>), which say they're in it: the plugin set finds them by their cell (<see cref="ChunkIndex"/>, ADR 0035).
+/// (<see cref="ChunkRecord"/>), which say they're in it: the plugin set finds them by their cell (<see cref="ChunkIndex"/>, docs/formats/maps.md#chunks-in-the-base-plugin).
 /// </summary>
 /// <param name="Label">The set's name, for tools.</param>
 /// <param name="CellSize">The spacing of the chunks, the same along X and Z.</param>
@@ -53,10 +53,10 @@ public sealed record MapSetRecord(
 public sealed record SpawnPoint(int Portal, int Row, int Column, Vector2 Position);
 
 /// <summary>
-/// One cell of a map set (<c>aidyn:chunk/&lt;set&gt;/&lt;name&gt;</c>, ADR 0035): its scenery, its collision, and its map objects. The
+/// One cell of a map set (<c>aidyn:chunk/&lt;set&gt;/&lt;name&gt;</c>, docs/formats/maps.md#chunks-in-the-base-plugin): its scenery, its collision, and its map objects. The
 /// runtime keeps the 3×3 chunks around the player loaded, and draws the scenery of those its <see cref="Shows"/> name and, under Draw
 /// Distance's Extended, of the 5×5 (docs/systems/rendering.md#draw-distance). The base plugin writes each in a file of its own,
-/// <c>records/chunks/&lt;set&gt;/&lt;name&gt;.json</c>, which is read when the chunk is first asked for (ADR 0036).
+/// <c>records/chunks/&lt;set&gt;/&lt;name&gt;.json</c>, which is read when the chunk is first asked for (docs/systems/plugins.md#lazy-loading).
 /// </summary>
 /// <param name="MapSet">The map set it's a cell of.</param>
 /// <param name="Row">1-based: row 8 is H. Rows run along X.</param>
@@ -192,7 +192,7 @@ public sealed record ChunkRecord(
 
     /// <summary>
     /// The map set, row and column a base-game chunk's ID names, read from the ID alone (the plugin set indexes the base plugin's
-    /// chunks without reading them, ADR 0036); null for a mod's chunk, whose key is a name.
+    /// chunks without reading them, docs/systems/plugins.md#lazy-loading); null for a mod's chunk, whose key is a name.
     /// </summary>
     public static (RecordId MapSet, int Row, int Column)? PlaceOf(RecordId chunk)
     {
@@ -317,7 +317,7 @@ public sealed record SceneSwap(FlagGate While, RecordId? Scene, RecordId? AltSce
 public sealed record FlagWrite(RecordId Flag, bool Clear = false);
 
 /// <summary>
-/// A placed map object: a voxel in the original (<c>aidyn:mapobject/&lt;chunk&gt;/&lt;index&gt;</c>, ADR 0035). The flag slots are the
+/// A placed map object: a voxel in the original (<c>aidyn:mapobject/&lt;chunk&gt;/&lt;index&gt;</c>, docs/formats/maps.md#chunks-in-the-base-plugin). The flag slots are the
 /// original's C, A and B, and each type has the ones the game reads; the others are left out.
 /// </summary>
 /// <param name="Index">Within its chunk.</param>
@@ -640,7 +640,7 @@ public enum PartyFlags
 
 /// <summary>
 /// Someone or something that wanders from its home node: the original's monster party, which is an <see cref="NpcObject"/> with a
-/// script or an <see cref="EncounterObject"/> without one (ADR 0035). It's there while <see cref="MapObject.Enabled"/> holds.
+/// script or an <see cref="EncounterObject"/> without one (docs/formats/maps.md#chunks-in-the-base-plugin). It's there while <see cref="MapObject.Enabled"/> holds.
 /// </summary>
 /// <param name="Entity">Who the player sees: the npc, or an encounter's leader.</param>
 /// <param name="Home">The wander node it starts from, in the same chunk.</param>
@@ -678,7 +678,7 @@ public abstract record PartyObject(
 
     /// <summary>
     /// The rules of a battle with it, or none: what the original keys by its encounter flag (<c>Combat.ApplyFleeRuleByFlag</c> and
-    /// the Goblin Ambush's), which the importer puts here (ADR 0035).
+    /// the Goblin Ambush's), which the importer puts here (docs/formats/maps.md#chunks-in-the-base-plugin).
     /// </summary>
     [JsonPropertyOrder(1)]
     public BattleRules? BattleRules { get; init; }
@@ -686,12 +686,12 @@ public abstract record PartyObject(
     /// <summary>
     /// Whether it notices the player, chases him and catches him (1.0's <c>moveType</c> 1, which <c>Wanderers.Alloc</c> gives a party
     /// without a script at <c>0x8000F0C4</c>); otherwise (<c>moveType</c> 0) it turns to face him when he's near. The importer writes
-    /// 1.0's, an encounter's true and an npc's false, which are also what a plugin's object that leaves it out gets (ADR 0045).
+    /// 1.0's, an encounter's true and an npc's false, which are also what a plugin's object that leaves it out gets (docs/systems/wanderers.md#wandering-noticing-and-chasing).
     /// </summary>
     [JsonPropertyOrder(-1)]
     public abstract bool Hunts { get; init; }
 
-    /// <summary>The wanderers record it notices and hunts by, or null for <see cref="WanderersRecord.Default"/> (ADR 0045).</summary>
+    /// <summary>The wanderers record it notices and hunts by, or null for <see cref="WanderersRecord.Default"/> (docs/systems/wanderers.md#wandering-noticing-and-chasing).</summary>
     [JsonPropertyOrder(1)]
     public RecordId? Wanderers { get; init; }
 }
@@ -799,7 +799,7 @@ public sealed record NpcObject(
     [JsonIgnore]
     public override RecordId? EncounterFlag => BattleFlag;
 
-    /// <summary>An npc doesn't hunt unless it says so; one that does talks to the player as it catches him (ADR 0045).</summary>
+    /// <summary>An npc doesn't hunt unless it says so; one that does talks to the player as it catches him (docs/systems/wanderers.md#wandering-noticing-and-chasing).</summary>
     [JsonPropertyOrder(-1)]
     public override bool Hunts { get; init; }
 }

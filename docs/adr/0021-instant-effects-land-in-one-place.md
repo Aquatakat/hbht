@@ -1,6 +1,6 @@
 # 0021. Instant effects land in one place, and potions and areas are data
 
-Status: Accepted · Oct 21, 2026 · Supersedes part of [0020](0020-one-effect-vocabulary.md): that a potion's use follows from its effects alone, and the consequence that `Potions`' switch becomes the effect types without saying where each instant type is carried out
+Status: Rescinded · Dec 12, 2026 (accepted Oct 21, 2026) · Folded into 0020; where each effect lands is the magic system's design. [magic](../systems/magic.md#how-effects-land) has it as it is now; this record isn't kept up to date, and nothing should cite it.
 
 ## Context
 

@@ -22,21 +22,21 @@ namespace HBHT.Plugins.Records;
 /// <param name="Text">
 /// The combat menus' and Sense Aura's words, which the code keeps rather than a string table.
 /// </param>
-/// <param name="Round">Who has turns in a round, and the time one takes (ADR 0047).</param>
-/// <param name="Field">A combatant's field and reach (ADR 0047).</param>
-/// <param name="Enemies">How many enemies a battle has, and how many are on the field (ADR 0047).</param>
-/// <param name="Rewards">Who a won battle pays and for what (ADR 0047).</param>
+/// <param name="Round">Who has turns in a round, and the time one takes (docs/systems/combat.md#a-turn).</param>
+/// <param name="Field">A combatant's field and reach (docs/systems/combat.md#a-turn).</param>
+/// <param name="Enemies">How many enemies a battle has, and how many are on the field (docs/systems/combat.md#a-turn).</param>
+/// <param name="Rewards">Who a won battle pays and for what (docs/systems/combat.md#a-turn).</param>
 /// <param name="Improvement">
 /// A weapon skill's chance to rise as it's used, by its modified level: each blow, shot and throw (<c>Combatant.GainSkillExperience</c>,
 /// <c>0x80062650</c>). 1.0's: (8 − the level)² points under 6, else 5, half for a miss, a tenth of them on a d100.
 /// </param>
 /// <param name="Shadow">The Shadow's rules in any battle it's in (<c>gamecombat.cpp</c>'s Shadow functions). With none, no battle has them.</param>
 /// <param name="Hitting">
-/// How a blow lands (ADR 0043): each attack's chance, critical roll and damage, the shield's defence and protection. A battle needs
+/// How a blow lands (docs/systems/combat-actions.md#an-attack): each attack's chance, critical roll and damage, the shield's defence and protection. A battle needs
 /// them; the base plugin's are 1.0's.
 /// </param>
 /// <param name="Ai">
-/// The AI every combatant it plays plays by (ADR 0044), unless its entity names its own (<see cref="EntityCombat.Ai"/>): the base
+/// The AI every combatant it plays plays by (docs/systems/combat-ai.md#the-ai-record), unless its entity names its own (<see cref="EntityCombat.Ai"/>): the base
 /// plugin's <c>aidyn:ai/0</c>, 1.0's. Who leads the enemies and the arenas' flee points are this one's alone. A battle needs it.
 /// </param>
 public sealed record CombatRecord(
@@ -121,7 +121,7 @@ public enum BattleOutcome
 }
 
 /// <summary>
-/// A battle's own rules (ADR 0035), on what starts it: a script's <see cref="ScriptRecord.BattleRules"/>, an npc's or an encounter's
+/// A battle's own rules (docs/systems/combat.md#a-battles-own-rules), on what starts it: a script's <see cref="ScriptRecord.BattleRules"/>, an npc's or an encounter's
 /// <see cref="PartyObject.BattleRules"/>. The original keys them by the battle's encounter flag (<c>Combat.ApplyFleeRuleByFlag</c>,
 /// <c>0x800D26A0</c>; <c>Combat.NonLethal</c>, <c>0x800DA0DC</c>; <c>Combat.Exit</c>'s branch, <c>0x80023060</c>), which is the one
 /// its source gives, so the importer puts them on each source of that flag: the Goblin Ambush's (978) on script <c>0x0365</c> and its
@@ -152,7 +152,7 @@ public sealed record KeelOver(RecordId Member, int Hits);
 
 /// <summary>
 /// The combat menus' words and Sense Aura's, which 1.0 keeps as C strings in its code segment, not in a string table; the skills'
-/// rows are their actions' (<see cref="SkillAction.Name"/>, ADR 0042). A Sense Aura line's <c>%d</c>, <c>%lu</c> and <c>%s</c> are
+/// rows are their actions' (<see cref="SkillAction.Name"/>, docs/systems/characters.md#skill-actions). A Sense Aura line's <c>%d</c>, <c>%lu</c> and <c>%s</c> are
 /// printf's, as the ROM has them.
 /// </summary>
 /// <param name="NoSpells">What C-down's list says when it has no spells or skills (<c>CombatMenu.OpenSpells</c>), <c>0x800D4858</c>.</param>

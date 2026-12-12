@@ -45,7 +45,7 @@ public sealed record EffectDuration(int PerLevel = 0, uint Flat = 0, bool Battle
 /// <summary>
 /// One effect of a spell, a potion or an enchantment (ADR 0020): a type the core implements, with its parameters. A record lists
 /// them in <c>effects</c>, each written with its <c>type</c>. Any spell, potion or flask may carry any type, which lands the same
-/// way whatever carries it (ADR 0021). A type no build knows loads as a plain <see cref="Effect"/>, which does nothing and is
+/// way whatever carries it (docs/systems/magic.md#how-effects-land). A type no build knows loads as a plain <see cref="Effect"/>, which does nothing and is
 /// reported.
 /// </summary>
 /// <param name="For">Whom it's for, when the spell can take either side.</param>
@@ -285,7 +285,7 @@ public enum Resisted
 /// (<c>Combatant.CheckDisableLimit</c>, <c>0x80063A00</c>).
 /// </param>
 /// <param name="Improvement">
-/// A known spell's chance to rise a level as it's cast, by its own level (<c>Combatant.ResolveCastRoll</c>, ADR 0047): (5 − the level)²
+/// A known spell's chance to rise a level as it's cast, by its own level (<c>Combatant.ResolveCastRoll</c>, docs/systems/combat.md#a-turn): (5 − the level)²
 /// points under 4, else 3, half for a failed cast, a tenth of them (<c>0x800D29F0</c>) on a d100.
 /// </param>
 /// <param name="MaxLevel">A spell's highest level.</param>
@@ -342,7 +342,7 @@ public sealed record MagicPresentation(
 /// <summary>
 /// The chance to cast: (Intelligence × <c>Intelligence</c> + the cast's level × <c>Level</c> + the caster's level ×
 /// <c>CasterLevel</c>) × a factor, truncated, at least <c>Minimum</c>. The factor is by the part of the day, unless the caster's aspect
-/// has its own (<see cref="AspectRecord.Casting"/>, <see cref="AspectRecord.CastingByMoon"/>: Lunar's is by the moon). The roll against it is turned by <c>Critical</c> (ADR 0043), as a blow's: 1.0's Wizard, at
+/// has its own (<see cref="AspectRecord.Casting"/>, <see cref="AspectRecord.CastingByMoon"/>: Lunar's is by the moon). The roll against it is turned by <c>Critical</c> (docs/systems/combat-actions.md#an-attack), as a blow's: 1.0's Wizard, at
 /// most a fifth of the chance.
 /// </summary>
 public sealed record CastChance(int Intelligence, int Level, int CasterLevel, int Minimum,

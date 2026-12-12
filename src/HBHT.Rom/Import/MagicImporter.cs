@@ -279,7 +279,7 @@ internal static class MagicImporter
     private const int AreaKind = 8;
 
     /// <summary>
-    /// How a potion is used, by its index (ADR 0021): the four flasks are thrown (<c>Combatant.ThrowFlask</c>, <c>0x80065600</c>, and
+    /// How a potion is used, by its index (docs/systems/magic.md#how-effects-land): the four flasks are thrown (<c>Combatant.ThrowFlask</c>, <c>0x80065600</c>, and
     /// <c>Entity::CanUsePotion</c>, <c>0x8006FBE8</c>, which refuses them in trek); the rest are drunk in trek and in a battle, but
     /// Stealth, which C-up's menu leaves out (<c>CombatMenu.ListPotions</c>, <c>0x80088190</c>: kinds below 4, and kind 16, are skipped).
     /// The Aspect and Jumping potions are offered as the rest are, and their want of effects keeps them from being drunk.

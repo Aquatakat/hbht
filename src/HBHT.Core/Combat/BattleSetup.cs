@@ -81,7 +81,7 @@ public sealed record BattleSetup(
         };
 
     /// <summary>
-    /// The battle's own rules (ADR 0035), which the original keys by its encounter flag: its script's
+    /// The battle's own rules (docs/systems/combat.md#a-battles-own-rules), which the original keys by its encounter flag: its script's
     /// (<see cref="ScriptRecord.BattleRules"/>), or its party's (<see cref="PartyObject.BattleRules"/>). With none, the battle's source and
     /// its enemies say whether the party can flee, and losing ends the game.
     /// </summary>

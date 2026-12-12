@@ -1,6 +1,6 @@
 # 0029. The base import fixes only content that breaks the game; the rest waits for a bugfix mod
 
-Status: Accepted · Oct 25, 2026 · Adds to [0018](0018-the-port-fixes-bugs-and-sets-enhancements.md) · Added to for imported assets by [0030](0030-the-import-welds-the-seams.md)
+Status: Accepted · Oct 25, 2026 · Revised Dec 12, 2026
 
 ## Context
 
@@ -14,6 +14,7 @@ The importer already makes one such fix, the Roog Cave's mushroom (`ImportOption
 
 - **The base import fixes content only where the bug breaks the game:** a softlock, or a way the player can't get past. Each is the user's choice, is an import option that's on by default, and is documented as a fix.
 - **Where the engine already keeps the game going, that's enough.** A content bug the runner or the rules turn into something playable, such as a scene that ends early, stays as the ROM has it.
+- **A change to how imported assets are drawn can be an import option instead**, where it's made the same way from every ROM, changes nothing of the rules, and a mod couldn't carry it without shipping the ROM's own geometry. Welding the seams between meshes is the one so far (`ImportOptions.WeldSeams`, on by default, [rendering](../systems/rendering.md#seams-between-meshes)).
 - **Other content fixes wait for a bugfix mod.** Once the mod tools exist (Phase 5), the content fixes the user chooses go into a mod of their own, as patches to the base plugin's records, not into the import. Until then, each is noted in its system's doc and listed in the roadmap's Phase 5.
 
 ## Consequences

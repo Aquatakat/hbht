@@ -17,7 +17,7 @@ public readonly record struct HitSide(Character Sheet, bool Held = false, int Mo
 }
 
 /// <summary>
-/// What a blow's formulas are read in (ADR 0043): the two sides, whether it's from behind, the night, the battle's weather class and
+/// What a blow's formulas are read in (docs/systems/combat-actions.md#an-attack): the two sides, whether it's from behind, the night, the battle's weather class and
 /// rain, how much higher the attacker stands, the cells between them, and the hit's step for its damage. A shield defence or
 /// protection reads the one defending as <see cref="Attacker"/>, with no target.
 /// </summary>
@@ -33,7 +33,7 @@ public readonly record struct HitScene(
     int Step = 0);
 
 /// <summary>
-/// The hitting record's formulas (<see cref="Hitting"/>, ADR 0043), read in place of the code that held 1.0's: a chance's terms summed
+/// The hitting record's formulas (<see cref="Hitting"/>, docs/systems/combat-actions.md#an-attack), read in place of the code that held 1.0's: a chance's terms summed
 /// as 16 bits and its factors applied in order, each truncated to 16 bits; a hit's dice and damage; the shield defence and
 /// protection; and the critical roll. What comes after a chance's factors (the aspect, the Troubadour, the floor) and after the
 /// damage (the resistances, the weapon's spell) is the battle's.

@@ -4,7 +4,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Tests;
 
-/// <summary>Where a chunk sits and what a map object is, as every tool says them (ADR 0035).</summary>
+/// <summary>Where a chunk sits and what a map object is, as every tool says them (docs/formats/maps.md#chunks-in-the-base-plugin).</summary>
 public sealed class ChunkPlacementTests : IDisposable
 {
     private static readonly RecordId Patio = RecordId.Parse("aidyn:chunk/0/I08");

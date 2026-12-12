@@ -19,7 +19,7 @@ public enum CraftResult
     TooLow,
 }
 
-/// <summary>How a skill's action at someone went (ADR 0042; <c>Party::PrintHeal</c>, <c>HerbHeal</c>, <c>HealingFunc2</c>).</summary>
+/// <summary>How a skill's action at someone went (docs/systems/characters.md#skill-actions; <c>Party::PrintHeal</c>, <c>HerbHeal</c>, <c>HealingFunc2</c>).</summary>
 public enum HealOutcome
 {
     /// <summary>It was done: the target gained <see cref="HealResult.Amount"/>.</summary>
@@ -42,7 +42,7 @@ public readonly record struct HealResult(HealOutcome Outcome, int Amount = 0);
 
 /// <summary>
 /// Making a recipe (<c>potionCraft.cpp</c>, <c>Armorcraft.cpp</c>): a skill whose action crafts (<see cref="SkillAction.Craft"/>,
-/// ADR 0042) makes the recipes that name it, in its manner, the potions' or armor's, each by the skill's craft check.
+/// docs/systems/characters.md#skill-actions) makes the recipes that name it, in its manner, the potions' or armor's, each by the skill's craft check.
 /// </summary>
 public static class Crafting
 {

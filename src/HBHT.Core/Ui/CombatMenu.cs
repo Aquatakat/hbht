@@ -11,7 +11,7 @@ namespace HBHT.Core.Ui;
 public enum CombatMenuChoice
 {
     /// <summary>
-    /// A skill's action (ADR 0042): one used at an ally aims at one in reach (state 9), the Healer's Lay On Hands and Heal With Herbs;
+    /// A skill's action (docs/systems/characters.md#skill-actions): one used at an ally aims at one in reach (state 9), the Healer's Lay On Hands and Heal With Herbs;
     /// one used on its user prompts for A (state 25), the Troubadour's Perform.
     /// </summary>
     Skill,
@@ -153,7 +153,7 @@ public sealed class CombatMenu
         _held = false;
     }
 
-    /// <summary>Whether the wheel or the pointer has put the list's view (ADR 0040), which then stays where it was put until the stick moves the cursor.</summary>
+    /// <summary>Whether the wheel or the pointer has put the list's view (docs/systems/ui.md#input), which then stays where it was put until the stick moves the cursor.</summary>
     private bool _held;
 
     // The last layout's rows' tops and heights, and its list's top, which a point is found among.
@@ -174,7 +174,7 @@ public sealed class CombatMenu
 
     /// <summary>
     /// The wheel: scrolls the list a row up or down, as far as its first row's top or its last row's foot, and holds it there until
-    /// the stick moves the cursor (ADR 0040). The cursor stays where it was but kept among the rows in view, as letting the menu's
+    /// the stick moves the cursor (docs/systems/pause-menu.md#controls). The cursor stays where it was but kept among the rows in view, as letting the menu's
     /// button go chooses it.
     /// </summary>
     public void ScrollBy(int rows)

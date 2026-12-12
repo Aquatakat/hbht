@@ -47,7 +47,7 @@ internal static class WorldImporter
     ];
 
     /// <summary>
-    /// Every cell's chunk (ADR 0035) as the map set's chunk table has it, without its map objects, which <see cref="MapImporter"/> adds,
+    /// Every cell's chunk (docs/formats/maps.md#chunks-in-the-base-plugin) as the map set's chunk table has it, without its map objects, which <see cref="MapImporter"/> adds,
     /// with the Borg9 it takes them and its collision from: its scenes, terrain and music, and the world map region its row and column
     /// name (<see cref="EngineTables.Regions"/>; the code's table doesn't say a map set, so every set's chunk there gets it). A chunk whose
     /// scene the zone engine swaps for a lit one while a flag holds (<see cref="ToggledScenes"/>) gets that as its swap, with its own

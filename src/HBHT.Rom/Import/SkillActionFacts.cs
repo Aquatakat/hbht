@@ -7,7 +7,7 @@ using HBHT.Rom.Engine;
 namespace HBHT.Rom.Import;
 
 /// <summary>
-/// What each of the twelve skills lets a member do in 1.0 (ADR 0042): facts from its code, which the port ported from the machine code
+/// What each of the twelve skills lets a member do in 1.0 (docs/systems/characters.md#skill-actions): facts from its code, which the port ported from the machine code
 /// before they came out into the skill records. The Healer's three tasks (<c>WidgetMenuHealer</c>, <c>Party::PrintHeal</c>,
 /// <c>HerbHeal</c>, <c>HealingFunc2</c>; in a battle <c>Combatant.ResolveHealer</c>, <c>0x8006591C</c>), the Troubadour's Perform
 /// (<c>Combatant.StartTroubadour</c>, <c>0x800662F4</c>, <c>TroubadourScale</c>, <c>0x80062C58</c>, <c>TurnOrder.EndRound</c>,

@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace HBHT.Plugins.Records;
 
 /// <summary>
-/// How a blow lands (ADR 0043), on the combat record (<see cref="CombatRecord.Hitting"/>): each attack's chance, critical roll and
+/// How a blow lands (docs/systems/combat-actions.md#an-attack), on the combat record (<see cref="CombatRecord.Hitting"/>): each attack's chance, critical roll and
 /// damage, the shield's defence, protection, and what counts as a blow from behind. Every formula is written in one vocabulary of
 /// terms (<see cref="FormulaTerm"/>), summed, and factors (<see cref="FormulaFactor"/>), applied in order, with the conditions
 /// (<see cref="HitCondition"/>) each may hang on, so a mod can write a new formula without knowing the engine.

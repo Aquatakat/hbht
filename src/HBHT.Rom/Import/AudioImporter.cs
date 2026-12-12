@@ -13,7 +13,7 @@ namespace HBHT.Rom.Import;
 internal static class AudioImporter
 {
     /// <summary>
-    /// The sounds record, every Borg12 as a sequence record and its events as they are (<c>.dcm</c>, ADR 0016), and every
+    /// The sounds record, every Borg12 as a sequence record and its events as they are (<c>.dcm</c>, docs/formats/audio.md#in-the-base-plugin), and every
     /// Borg11 as a WAV. A sample has no rate of its own, so its WAV says the one it's most often
     /// played at, which is only for listening to it elsewhere.
     /// </summary>

@@ -521,7 +521,7 @@ public partial class RecipePanel : PagePanel
         Body.AddChild(row);
 
         Body.AddChild(LinkButton(recipe.Skill, $"Made with the {skill} skill"));
-        // The skill's craft action and craft check (ADR 0041, 0042).
+        // The skill's craft action and craft check (docs/systems/characters.md#skill-actions).
         var record = Plugins.Get<SkillRecord>(recipe.Skill);
         var manner = record?.Actions?.FirstOrDefault(a => a.Craft is not null)?.Craft;
         var level = manner == CraftManner.Armor ? "base" : "modified";

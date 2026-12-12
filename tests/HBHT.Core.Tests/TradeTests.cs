@@ -1575,7 +1575,7 @@ public class CraftingTests
         Assert.False(party.Inventory.Has(Armor.Id));
     }
 
-    // The Healer's actions (ADR 0042): laying on hands, with a party of the healer alone, healing with a herb, and restoring a stat.
+    // The Healer's actions (docs/systems/characters.md#skill-actions): laying on hands, with a party of the healer alone, healing with a herb, and restoring a stat.
     private static HealResult Lay(Character healer, Character target) =>
         SkillActions.Use(TradeData.PartyOf(TradeData.Catalog(), null, healer), healer, SkillActionData.Healer(SkillActionData.LayOnHands), target,
             new ScriptedRandom());

@@ -30,7 +30,7 @@ internal static class CombatImporter
     /// The battles with rules of their own, by their encounter flag, as 1.0 keys them: <c>Combat.ApplyFleeRuleByFlag</c>'s three
     /// (<c>0x800D26A0</c>: the Goblin Ambush's 978 forbids fleeing, Lugash's 5250 and the Marquis's 3749 allow it), and the Goblin
     /// Ambush's (<c>Combat.Init</c>, <c>TurnOrder.Defeat</c>, <c>Combat.StateDefeat</c> and <c>Combat.Exit</c>). The importer puts them on
-    /// each source of the flag (ADR 0035): a script's battle flag, an npc's, an encounter's flag B.
+    /// each source of the flag (docs/formats/maps.md#chunks-in-the-base-plugin): a script's battle flag, an npc's, an encounter's flag B.
     /// </summary>
     internal static IReadOnlyDictionary<int, BattleRules> BattleRules(EngineTables tables)
     {
@@ -67,8 +67,8 @@ internal static class CombatImporter
     /// The combat record: the Skeleton 0xBB (<c>BattleSetup.FillEnemies</c>), arena 0 as the arena a script's battle takes when it names
     /// none, the game over's script object, the first in its map (<see cref="GameOverMap"/>) that plays the script the ROM's list names
     /// (<see cref="EngineTables.GameOverScript"/>), the Shadow's rules, 1.0's rounds, fields, enemy counts, rewards and weapon skills'
-    /// improvement (<see cref="BattleFacts"/>, ADR 0047), its hitting (<see cref="HitFacts"/>, ADR 0043), and its AI, written beside it
-    /// (<see cref="AiFacts"/>, ADR 0044). What the code keeps about one entity or item goes on it
+    /// improvement (<see cref="BattleFacts"/>, docs/systems/combat.md#a-turn), its hitting (<see cref="HitFacts"/>, docs/systems/combat-actions.md#an-attack), and its AI, written beside it
+    /// (<see cref="AiFacts"/>, docs/systems/combat-ai.md#the-ai-record). What the code keeps about one entity or item goes on it
     /// (<see cref="Entities"/>, <see cref="Items"/>), and about one battle on what starts it (<see cref="BattleRules"/>).
     /// </summary>
     /// <param name="trim">The share of each kind a party below the enemies' level is spared (<see cref="BattleFacts.ReadTrim"/>).</param>

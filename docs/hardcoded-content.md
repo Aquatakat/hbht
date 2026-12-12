@@ -12,7 +12,7 @@ Nothing found needs Lua. What stays in code is engine vocabulary: the animation 
 
 ## The protagonist and the party
 
-Who the player is came out with [ADR 0049](adr/0049-the-player-is-the-partys-leader.md): the party's leader, whom the new game record names, at the size his body and the map set give him ([ADR 0050](adr/0050-the-players-size-is-the-bodys-and-the-map-sets.md)). What's left:
+Who the player is came out with [ADR 0049](adr/0049-the-player-is-the-partys-leader.md): the party's leader, whom the new game record names, at the size his body and the map set give him ([movement](systems/movement.md)). What's left:
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
@@ -21,7 +21,7 @@ Who the player is came out with [ADR 0049](adr/0049-the-player-is-the-partys-lea
 
 ## Combat
 
-Most of what's left. The combat record (`aidyn:combat/0`, `CombatRecord`), `aidyn:magic/0` and the entity, item and spell records already carry what [code tables](formats/code-tables.md#combat) lists, hitting (ADR 0043) and the battle's numbers ([ADR 0047](adr/0047-a-battles-numbers-are-on-the-records.md): turns, fields, reach, enemy counts, rewards and learning by use), and the aspects and elements ([ADR 0048](adr/0048-aspects-and-elements-are-records.md)) among them. [combat](systems/combat.md) has how each rule plays. What stays the engine's of those is its room: 12 enemies in a list and 4 on the field (`Battle.MaxEnemies`, `OnField`), which the battle's screen and the arenas' spawns have places for.
+Most of what's left. The combat record (`aidyn:combat/0`, `CombatRecord`), `aidyn:magic/0` and the entity, item and spell records already carry what [code tables](formats/code-tables.md#combat) lists, hitting ([combat actions](systems/combat-actions.md#an-attack)) and the battle's numbers ([combat](systems/combat.md#a-turn): turns, fields, reach, enemy counts, rewards and learning by use), and the aspects and elements ([magic](systems/magic.md#the-records)) among them. [combat](systems/combat.md) has how each rule plays. What stays the engine's of those is its room: 12 enemies in a list and 4 on the field (`Battle.MaxEnemies`, `OnField`), which the battle's screen and the arenas' spawns have places for.
 
 ### Who and what a battle special-cases
 
@@ -34,7 +34,7 @@ Most of what's left. The combat record (`aidyn:combat/0`, `CombatRecord`), `aidy
 
 ### The enemy AI
 
-The AI record (`aidyn:ai/0`, [ADR 0044](adr/0044-the-ai-is-a-record.md)) took the style table, the scores' weights, morale, the leader, the flight and approach and which weapon an enemy wields; an entity may name its own AI, style or restyle. The styles themselves are engine code.
+The AI record (`aidyn:ai/0`, [combat ai](systems/combat-ai.md#the-ai-record)) took the style table, the scores' weights, morale, the leader, the flight and approach and which weapon an enemy wields; an entity may name its own AI, style or restyle. The styles themselves are engine code.
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ The AI record (`aidyn:ai/0`, [ADR 0044](adr/0044-the-ai-is-a-record.md)) took th
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
-| The arenas are map set 16's chunks, a body made at (20, 0, 20) | `Arena.MapSet`, `Battle.ZonePoint` | `Zones.ArenaChunks` `0x800DCA74`; `dialoug_func` | Records name an arena by its chunk (ADR 0035), so the numbers, their count and a script's arena above `0x1B` are the importer's; the map set the arena tools list stays named |
+| The arenas are map set 16's chunks, a body made at (20, 0, 20) | `Arena.MapSet`, `Battle.ZonePoint` | `Zones.ArenaChunks` `0x800DCA74`; `dialoug_func` | Records name an arena by its chunk ([maps](formats/maps.md#chunks-in-the-base-plugin)), so the numbers, their count and a script's arena above `0x1B` are the importer's; the map set the arena tools list stays named |
 | Fleeing by where a battle comes from: an npc's or an encounter's allows it, a camp ambush's doesn't, a script's does unless it's a cut-scene; the entities' `combat.flee` and the source's `battleRules.flee` come after | `BattleSetup.WithParty`, `CampAmbush`, `Scripted` | | 1: the combat record |
 | Spawns: reference points named `good` or `bad`, a set and a letter; the set 4 − the pace byte (run 3, walk 2, sneak 1, from the player's pace as noticed or talked to); reserves at set 0, then the other four; the direction drawn 1–3 or 5–7; an ambush's collision byte 2; the Ranger's roll shifting the set; Sholeh at letter d | `Battle.SpawnPoint`, `Spawn`, `SpawnSets`, `AmbushByte`, `Build`; `TrekLoop.AniByte`, `TalkByte` | `Combat.SpawnPosition` `0x8005C294`, `Combat.ChooseSpawn` `0x8005D748`; `0x8000FAD4`–`0x8000FB78`, `0x80010AA8`–`0x80010B74` | 3: an arena convention a mod's arenas follow, on the combat record; Sholeh's letter on her entity's `combat` |
 
@@ -63,7 +63,7 @@ The AI record (`aidyn:ai/0`, [ADR 0044](adr/0044-the-ai-is-a-record.md)) took th
 
 ### Lists that moved onto the records they're about
 
-ADRs 0031 and 0032 took the lists on the singletons that named one entity or item each and made each a field
+The item and entity records ([items](systems/items.md#the-records), [characters](systems/characters.md#the-records)) took the lists on the singletons that named one entity or item each and made each a field
 of the record, so two mods adding to one no longer conflict. Each is layer 1, done:
 
 | Was | Is | 1.0 |
@@ -87,11 +87,11 @@ of the record, so two mods adding to one no longer conflict. Each is layer 1, do
 | combat `droppedClasses` | weapon skill `drops` | `Combat.DropWeaponClasses` `0x800D26C8` |
 | combat `text.aura.elements` | element `name` | `0x800E0C00` |
 
-`combat.fleeByEncounter` and `encounters` are `battleRules` on the script, npc or encounter that starts each battle (ADR 0035).
+`combat.fleeByEncounter` and `encounters` are `battleRules` on the script, npc or encounter that starts each battle ([combat](systems/combat.md#a-battles-own-rules)).
 
 ### Values the original's rules name, which are records now
 
-ADR 0033 made schools, elements, weapon skills and animation requests records, and ADR 0048 the aspects, keyed by the original's
+[actors](formats/actors.md) made schools, elements, weapon skills and animation requests records, and [magic](systems/magic.md#the-records) the aspects, keyed by the original's
 numbers, but some of 1.0's rules name one value, and the core names its base ID for them. Of the schools it names the unschooled
 alone (`CharacterRules.Unschooled`), and no element or aspect:
 
@@ -101,13 +101,13 @@ alone (`CharacterRules.Unschooled`), and no element or aspect:
 | A flask's throw trains Thrown | `Battle.Skills` (`SkillId.Thrown`) | `Combatant.ThrowFlask` | 1: a field on the inventory or the flask |
 | The requests the engine asks for: idle 0, walk 2, run 3, talk 4, cast 5, hit 7, dodge 8, dying 9 (held), helped 10, open 11, the shot 14 and throw 15, use 19, sneak 25 | `Body` constants, `Battle` constants | [actors](formats/actors.md) | Engine (3): a request is what the engine asks for; the records name and describe them |
 | A body's default strikes: 0.4 for the shot and the throw, 0 for the cast, a container and a teleporter | `EntityBody.StrikeFor` | `EntityBody.ShotStrike` `0x8006C884` | Done as data on the body (`strikes`); the defaults stay |
-| The four sheetless dialogue entities merged into their twins | `DbRecordIds.Twins` | none: the twins are two records in 1.0 | Done, ADR 0032 |
+| The four sheetless dialogue entities merged into their twins | `DbRecordIds.Twins` | none: the twins are two records in 1.0 | Done, [characters](systems/characters.md#the-records) |
 
 ## Bespoke behaviours
 
 ADR 0008 names six behaviours as bespoke. Brenna's Ranger check is the camp ambush's roll, Lugash and Pochanargat are records, Sholeh is her entity's `combat.fightsForParty` and her member flags, and Alaron's True Name is an entity field and a trigger ([code tables](formats/code-tables.md)). The two that need layer 3 are the Goblin Ambush and the Shadow, features on the combat record. [combat](systems/combat.md#the-special-battles) has how they run.
 
-**The Goblin Ambush** (encounter flag 978) is `battleRules` on script `0x0365` and its three npcs (ADR 0035):
+**The Goblin Ambush** (encounter flag 978) is `battleRules` on script `0x0365` and its three npcs ([combat](systems/combat.md#a-battles-own-rules)):
 
 | Behaviour | Carried as | 1.0 |
 | --- | --- | --- |
@@ -132,7 +132,7 @@ Still in code: the wake at 6:00 the next day (`GameState.WakeNextMorning`), the 
 | Merging when it touches Alaron: with the item Alaron merges and its cinematic plays; without, it vanishes; with the item it has base Dexterity 30 and walks at him | `item`, `merges`, `mergeReach` (0.5), `dexterity` (30); the cinematic a trigger on `battle.ended` with `check.outcome` `Merged` | `Combat.CheckShadowMerge`, `Combatant.Init`, `EnemyAI.RunStyle` |
 | The merge's boost, then flag 566 | `boost` (`ShadowBoost`) | `Combat.MergeShadow` `0x800675C0` |
 
-Still in code: who's spared the aura (category chaos, `Battle.ShadowAura`), and that healing and Teleportation are barred while it's in the battle (`Battle.HealingBarred`, `TeleportBarred`: potions heal nothing, a skill's action that heals is refused with Common line 437, at its place in the action's order, ADR 0042; `Entity.HealPercent` `0x800715DC`). Layer 1, fields of `ShadowRule`; or 3, a presence in a battle barring effect types, if mods want others.
+Still in code: who's spared the aura (category chaos, `Battle.ShadowAura`), and that healing and Teleportation are barred while it's in the battle (`Battle.HealingBarred`, `TeleportBarred`: potions heal nothing, a skill's action that heals is refused with Common line 437, at its place in the action's order, [characters](systems/characters.md#skill-actions); `Entity.HealPercent` `0x800715DC`). Layer 1, fields of `ShadowRule`; or 3, a presence in a battle barring effect types, if mods want others.
 
 ## Magic
 
@@ -146,9 +146,9 @@ Still in code: who's spared the aura (category chaos, `Battle.ShadowAura`), and 
 
 ## Skill checks and crafting
 
-The skill checks are on the skill records (ADR 0041, [characters](systems/characters.md#skill-checks)): each skill's `checks` has one for each use the engine asks for (a script's `check.skill`, locks, traps, the harvest, secret doors, crafting and the battle's ambush roll), each who makes it, the weighted total, the Stamina and when it's paid; the step table is the progression record's `steps`, read from the ROM (`gSkillCheck`); the camp ambush's skill is the camping record's; and a script object forgets a check its record marks `forgotten` (1.0's Troubadour). So are the skill actions (ADR 0042, [characters](systems/characters.md#skill-actions)): each skill's `actions`, where each is offered, whom it's for, its uses, Stamina, check and effects (the Healer's three tasks, the Troubadour's Perform with its `performance`), and a crafting skill's manner, `Potion` or `Armor`, by which it lists and makes the recipes naming it. What's left is what some uses do around their check, and around an action:
+The skill checks are on the skill records ([characters](systems/characters.md#skill-checks)): each skill's `checks` has one for each use the engine asks for (a script's `check.skill`, locks, traps, the harvest, secret doors, crafting and the battle's ambush roll), each who makes it, the weighted total, the Stamina and when it's paid; the step table is the progression record's `steps`, read from the ROM (`gSkillCheck`); the camp ambush's skill is the camping record's; and a script object forgets a check its record marks `forgotten` (1.0's Troubadour). So are the skill actions ([characters](systems/characters.md#skill-actions)): each skill's `actions`, where each is offered, whom it's for, its uses, Stamina, check and effects (the Healer's three tasks, the Troubadour's Perform with its `performance`), and a crafting skill's manner, `Potion` or `Armor`, by which it lists and makes the recipes naming it. What's left is what some uses do around their check, and around an action:
 
-A mod's own skill can carry checks and actions but isn't checked or offered: characters hold the original's 24 skill slots (ADR 0032), so the engine looks for a use or an action among the original's skills and weapon skills only. A mod can reweigh those, move a use or an action between them, or change the step table.
+A mod's own skill can carry checks and actions but isn't checked or offered: characters hold the original's 24 skill slots ([characters](systems/characters.md#the-records)), so the engine looks for a use or an action among the original's skills and weapon skills only. A mod can reweigh those, move a use or an action between them, or change the step table.
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
@@ -170,12 +170,12 @@ A mod's own skill can carry checks and actions but isn't checked or offered: cha
 
 ## Trek and the world
 
-The wanderers record (`aidyn:wanderers/0`, [ADR 0045](adr/0045-the-wanderers-are-a-record.md)) took how wanderers notice the player, what his Stealth hides, how a chase goes and ends and how near a talker faces him; an npc or encounter may name its own, and says whether it hunts (`hunts`).
+The wanderers record (`aidyn:wanderers/0`, [wanderers](systems/wanderers.md#wandering-noticing-and-chasing)) took how wanderers notice the player, what his Stealth hides, how a chase goes and ends and how near a talker faces him; an npc or encounter may name its own, and says whether it hunts (`hunts`).
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
 | The ambush's line of sight: a sphere of 0.5 swept from 1 above the hunter's centre to 1 above the player's, under 3 apart in height | `Wanderer` (`AmbushSweepRadius`), `Crowd.Height` | `Wanderer.Tick` `0x8000FC54`–`0x8000FD0C` | 1: on the wanderers record. Low: geometry |
-| One from the dialogue entity table notices at 10, and a wanderer whose entity no plugin has | The entities' `perception`, which the importer writes 10 on those (`CharacterImporter.DialoguePerception`); `Wanderers.DialoguePerception` for none | `EntityDB::GetPerception` | Done, ADR 0032. Unsettled whether 1.0 reads it per dialogue entity |
+| One from the dialogue entity table notices at 10, and a wanderer whose entity no plugin has | The entities' `perception`, which the importer writes 10 on those (`CharacterImporter.DialoguePerception`); `Wanderers.DialoguePerception` for none | `EntityDB::GetPerception` | Done, [characters](systems/characters.md#the-records). Unsettled whether 1.0 reads it per dialogue entity |
 | Rest: 8 hours after a camp heal and 8 more for a camp scene; the heal full | `ScriptRunner` (`ScriptEnding.RestHours`), `Party.CampHeal` | `World::Lapse8Hours`, `camp_healing` (1.0, 0.5) `0x800d386c` | 1: hours on the script and camping records |
 | Map objects' memory: 19 slots; random lines, kept checks and emptied containers 10 map loads, a beaten party 3, a put-out light 16 | `MapObjectMemory` (`Slots`, `Long`, `Short`, `PutOutLoads`) | `MapObjectMemory.Write` `0x80056950` | 1. Low |
 | A new game's clock: noon on day 2 of week 6, 72 game ticks a tick, the wind, the first weather roll on terrain 0 | `GameClock.NewGame`, `DaySpeed`; `Weather.NewGameWind`, `NewGame` | `InitGameGlobals`, `World::init` | 1: the new game record |

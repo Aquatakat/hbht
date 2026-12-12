@@ -10,7 +10,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// Potions and areas as data (ADR 0021): the imported potions say how they're used as the enum the core keyed them by did, the
+/// Potions and areas as data (docs/systems/magic.md#how-effects-land): the imported potions say how they're used as the enum the core keyed them by did, the
 /// imported spells say which is an area as the combat record's list did, and a hand-written plugin's spell that heals and potion
 /// that dispels work, as the instant effects land in one place for any spell, potion or flask.
 /// </summary>

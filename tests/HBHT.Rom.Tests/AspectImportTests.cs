@@ -12,7 +12,7 @@ using HBHT.Rom.Import;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The aspects, and what elements and schools say of spells (ADR 0048), as the importer writes them: against 1.0's tables, and against
+/// The aspects, and what elements and schools say of spells (docs/systems/magic.md#the-records), as the importer writes them: against 1.0's tables, and against
 /// the port's code for them before they came out of it.
 /// </summary>
 public sealed class AspectImportTests(Na10Import fixture)

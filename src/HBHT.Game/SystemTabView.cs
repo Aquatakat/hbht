@@ -88,7 +88,7 @@ public partial class SystemTabView : Control
     private Vector2I Origin() => new(((int)Size.X - FrameWidth) / 2, ((int)Size.Y - FrameHeight) / 2);
 
     /// <summary>
-    /// The mouse (ADR 0040): hovering a row, a choice or a key puts the cursor on it; the wheel scrolls a page that scrolls, steps a
+    /// The mouse (docs/systems/ui.md#input): hovering a row, a choice or a key puts the cursor on it; the wheel scrolls a page that scrolls, steps a
     /// question's choices and turns the saves; a click takes what's under it as A would (<see cref="UiPointer"/>), a click on a
     /// value's left half stepping it back, on a volume's bar setting it there and on a save's arrow turning that way. A click on
     /// nothing does nothing, and a message closes to a click anywhere.

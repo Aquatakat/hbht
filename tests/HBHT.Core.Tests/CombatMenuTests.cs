@@ -48,7 +48,7 @@ public sealed class CombatMenuTests
     }
 
     /// <summary>
-    /// The wheel scrolls the list a row at a time and holds it there (ADR 0040), the cursor kept among the rows in view, as letting the
+    /// The wheel scrolls the list a row at a time and holds it there (docs/systems/ui.md#input), the cursor kept among the rows in view, as letting the
     /// button go chooses it; a point is the row under it as the list is scrolled, and the stick moving the cursor lets the list follow it again.
     /// </summary>
     [Fact]

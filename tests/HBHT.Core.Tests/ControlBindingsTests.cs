@@ -18,7 +18,7 @@ public class ControlBindingsTests : IDisposable
 
     /// <summary>
     /// The runtime's input actions before the Controls page (<c>Game.AddInputs</c>), as the controls that took each over in the
-    /// situations that read it: the controller's defaults are those bindings. The keyboard's put the mouse first (ADR 0040): mouse
+    /// situations that read it: the controller's defaults are those bindings. The keyboard's put the mouse first (docs/systems/pause-menu.md#controls): mouse
     /// look, the left button as A in trek and a battle, and the right as B everywhere.
     /// </summary>
     [Theory]
@@ -46,7 +46,7 @@ public class ControlBindingsTests : IDisposable
     [InlineData("menu_member_right", "Key:E", "Joy:RB")]
     [InlineData("menu_tab_previous", "Key:Z", "Axis:LeftTrigger+")]
     [InlineData("menu_tab_next", "Key:X", "Axis:RightTrigger+")]
-    // The port's: 1 to 4 show the party's members by their place (ADR 0040).
+    // The port's: 1 to 4 show the party's members by their place (docs/systems/pause-menu.md#controls).
     [InlineData("menu_member_1", "Key:Key1", "")]
     [InlineData("menu_member_4", "Key:Key4", "")]
     // Combat read the same actions as the menus.

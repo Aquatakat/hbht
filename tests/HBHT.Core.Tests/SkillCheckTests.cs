@@ -9,7 +9,7 @@ using CharacterParty = HBHT.Core.Characters.Party;
 namespace HBHT.Core.Tests;
 
 /// <summary>
-/// Skill checks as the skill records say (ADR 0041): who makes one, the total, the Stamina and when it's paid, and the engine asking
+/// Skill checks as the skill records say (docs/systems/characters.md#skill-checks): who makes one, the total, the Stamina and when it's paid, and the engine asking
 /// the skill that has a use, so a mod can change a check or move it to another skill.
 /// </summary>
 public sealed class SkillCheckTests

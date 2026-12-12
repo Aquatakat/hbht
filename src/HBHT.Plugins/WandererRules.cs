@@ -3,7 +3,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Plugins;
 
 /// <summary>
-/// What a wanderers record asks of its fields together (ADR 0045), and what an npc or encounter that plays by one asks: requests,
+/// What a wanderers record asks of its fields together (docs/systems/wanderers.md#wandering-noticing-and-chasing), and what an npc or encounter that plays by one asks: requests,
 /// a skill and a stat where they're named, a sneak the core can work out, a wait the wanderer's timer
 /// holds, and a wanderers record where one is named or, where none is, the default.
 /// </summary>

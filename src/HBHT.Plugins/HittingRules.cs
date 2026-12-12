@@ -3,7 +3,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Plugins;
 
 /// <summary>
-/// What the combat record's hitting asks of its formulas together (ADR 0043), which their shapes alone can't say: each term reads one
+/// What the combat record's hitting asks of its formulas together (docs/systems/combat-actions.md#an-attack), which their shapes alone can't say: each term reads one
 /// thing, or is a constant; a factor is one of its three kinds; and each formula reads only what it can be evaluated with.
 /// </summary>
 internal static class HittingRules

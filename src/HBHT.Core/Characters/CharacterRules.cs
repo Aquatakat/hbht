@@ -129,7 +129,7 @@ public sealed class CharacterRules
 
     public ProgressionRecord Progression { get; }
 
-    /// <summary>The skill checks and the step table (ADR 0041).</summary>
+    /// <summary>The skill checks and the step table (docs/systems/characters.md#skill-checks).</summary>
     public SkillCheckRules Checks { get; }
 
     /// <summary>What spells, potions and enchantments are made of.</summary>
@@ -147,7 +147,7 @@ public sealed class CharacterRules
     /// <summary>The elements (<c>aidyn:element/n</c>) by ID.</summary>
     public IReadOnlyDictionary<RecordId, ElementRecord> Elements { get; init; } = new Dictionary<RecordId, ElementRecord>();
 
-    /// <summary>The aspects (<c>aidyn:aspect/n</c>, ADR 0048) by ID; one that isn't here has no time of day or icon.</summary>
+    /// <summary>The aspects (<c>aidyn:aspect/n</c>, docs/systems/magic.md#the-records) by ID; one that isn't here has no time of day or icon.</summary>
     public IReadOnlyDictionary<RecordId, AspectRecord> Aspects { get; init; } = new Dictionary<RecordId, AspectRecord>();
 
     /// <summary>The record of an aspect, or null for none.</summary>

@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace HBHT.Plugins.Records;
 
 /// <summary>
-/// Something a skill lets a member do (ADR 0042): the Healer's Lay On Hands, Heal With Herbs and Restore, the Troubadour's Perform,
+/// Something a skill lets a member do (docs/systems/characters.md#skill-actions): the Healer's Lay On Hands, Heal With Herbs and Restore, the Troubadour's Perform,
 /// the Alchemist's and the Mechanic's crafting. It's offered in the battle's skill list (C-down), the Party tab's popup of the skill,
 /// or both; a member uses it at someone (<see cref="Target"/>), or makes one of its skill's recipes (<see cref="Craft"/>).
 /// </summary>
@@ -11,7 +11,7 @@ namespace HBHT.Plugins.Records;
 /// Used at someone, the order is 1.0's: an action whose effects would do nothing to the target is refused, with nothing used; then
 /// <see cref="Uses"/> is taken (it's lost if anything after fails); the check's Stamina, if it's paid first, is found; an action that
 /// heals is barred where healing is (the Shadow's battle); its own <see cref="Stamina"/> is found and paid; the check is made, and
-/// its step is the effects' level; and the effects land, through the one place spells' and potions' do (ADR 0021). Without a check,
+/// its step is the effects' level; and the effects land, through the one place spells' and potions' do (docs/systems/magic.md#how-effects-land). Without a check,
 /// the level is the skill's modified level.
 /// </remarks>
 /// <param name="Key">Names it within its skill, for a patch: <c>layOnHands</c>.</param>
@@ -27,7 +27,7 @@ namespace HBHT.Plugins.Records;
 /// </param>
 /// <param name="Stamina">What it costs of its own, found after the bar and paid before the check: without it, it fails.</param>
 /// <param name="Check">
-/// What the member rolls (ADR 0041), who must be <see cref="SkillCheckWho.Chosen"/>: a pass's step is the effects' level, and a
+/// What the member rolls (docs/systems/characters.md#skill-checks), who must be <see cref="SkillCheckWho.Chosen"/>: a pass's step is the effects' level, and a
 /// failure ends it. None, and it always works, at the skill's level.
 /// </param>
 /// <param name="Effects">What it does to the target, in the effect vocabulary of spells and potions (ADR 0020), happening once.</param>

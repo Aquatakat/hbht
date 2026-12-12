@@ -1,7 +1,7 @@
 namespace HBHT.Plugins.Records;
 
 /// <summary>
-/// How trek's wanderers notice the player, hunt him and give up (ADR 0045), <c>aidyn:wanderers/0</c> the base game's, which every npc
+/// How trek's wanderers notice the player, hunt him and give up (docs/systems/wanderers.md#wandering-noticing-and-chasing), <c>aidyn:wanderers/0</c> the base game's, which every npc
 /// and encounter plays by unless it names its own (<see cref="PartyObject.Wanderers"/>). Whether one hunts at all is its own
 /// (<see cref="PartyObject.Hunts"/>). The original's are in <c>Wanderer.Tick</c> (<c>0x8000F6A4</c>) and its sneak value
 /// (<c>WanderRules.SneakFor</c>, <c>0x8000EC20</c>); docs/systems/wanderers.md says how each is read.

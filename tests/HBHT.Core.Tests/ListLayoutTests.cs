@@ -102,7 +102,7 @@ public class ListLayoutTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     }
 
     /// <summary>
-    /// The wheel scrolls the view and leaves the cursor (ADR 0040), as far as the last rows and the first; the next move of the
+    /// The wheel scrolls the view and leaves the cursor (docs/systems/ui.md#input), as far as the last rows and the first; the next move of the
     /// cursor brings the view back to it.
     /// </summary>
     [Fact]

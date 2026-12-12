@@ -58,7 +58,7 @@ public sealed class ScriptOps
         {
             ScriptOp.CheckMember member => _world.InParty(member.Entity) ? 1 : 0,
             ScriptOp.CheckFlag flag => _flags.IsSet(flag.Flag) ? 1 : 0,
-            // A mod's skill isn't one the party holds (ADR 0032): the check is 0.
+            // A mod's skill isn't one the party holds (docs/systems/characters.md#the-records): the check is 0.
             ScriptOp.CheckSkill skill => SkillId.TryFromRecord(skill.Skill) is { IsSkill: true } id ? SkillCheck(id.Slot) : 0,
             ScriptOp.CheckItem item => _world.HasItem(item.Item) ? 1 : 0,
             ScriptOp.CheckWorstStat worst => StatNumber(worst.Stat) is { } stat ? _world.WorstStat(stat) : 0,

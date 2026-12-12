@@ -419,7 +419,7 @@ public sealed partial class TrekLoop : IMapObjectHost
             foreach (var w in Wanderers.Tick(world, motion.Sphere.Position, motion.Request, Game.Party, Game.Random.Wander,
                 Game.Weather.FogTime, Peaceful))
             {
-                // A hunting npc, a mod's (ADR 0045), talks to him as it catches him, as using it would.
+                // A hunting npc, a mod's (docs/systems/wanderers.md#wandering-noticing-and-chasing), talks to him as it catches him, as using it would.
                 if (w.Talks)
                     ((IMapObjectHost)this).Talk(w.Map, w.Party);
                 else

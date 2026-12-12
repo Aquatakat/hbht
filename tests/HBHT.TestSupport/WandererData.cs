@@ -6,7 +6,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.TestSupport;
 
 /// <summary>
-/// 1.0's wanderers (ADR 0045) as the importer writes them (<c>WandererFacts</c>, which a real-data test holds this copy to), for the
+/// 1.0's wanderers (docs/systems/wanderers.md#wandering-noticing-and-chasing) as the importer writes them (<c>WandererFacts</c>, which a real-data test holds this copy to), for the
 /// wanderers tests make by hand and the plugins they write.
 /// </summary>
 public static class WandererData

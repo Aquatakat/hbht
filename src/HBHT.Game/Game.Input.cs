@@ -207,7 +207,7 @@ public partial class Game
 
     /// <summary>
     /// The mouse in a conversation, a cut-scene's box, trek's popups and a backdrop's page, which draw on screens of their own
-    /// that don't take it (ADR 0040): hovering a choice puts the cursor on it and a click takes it; where there are no choices,
+    /// that don't take it (docs/systems/ui.md#input): hovering a choice puts the cursor on it and a click takes it; where there are no choices,
     /// a click anywhere is A, continuing the line or closing the message. A click while choices are up but on none of them does
     /// nothing. Whether it took the event.
     /// </summary>
@@ -271,7 +271,7 @@ public partial class Game
     }
 
     /// <summary>
-    /// The mouse in a battle (ADR 0040). A held menu lets the mouse go: hovering a row puts the cursor on it, the wheel scrolls the
+    /// The mouse in a battle (docs/systems/ui.md#input). A held menu lets the mouse go: hovering a row puts the cursor on it, the wheel scrolls the
     /// list, and a click chooses the row, as letting the menu's button go would. Aiming an attack or a spell (states 9 and 10),
     /// moving the mouse across steps the target as the stick's left and right do, every <see cref="PixelsPerTarget"/> pixels,
     /// and the wheel steps it too; a bow's or thrown weapon's (state 18) steps by the wheel as C-left and C-right do, and its

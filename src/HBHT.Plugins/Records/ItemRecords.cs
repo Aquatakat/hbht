@@ -1,7 +1,7 @@
 namespace HBHT.Plugins.Records;
 
 /// <summary>
-/// An item (<c>aidyn:item/…</c>, ADR 0031): a weapon, a piece of armor or a shield, worn gear, a wand, a scroll, a key, a potion, a
+/// An item (<c>aidyn:item/…</c>, docs/systems/items.md#the-records): a weapon, a piece of armor or a shield, worn gear, a wand, a scroll, a key, a potion, a
 /// reagent and the rest. The key is the original's <c>ItemID</c>, whose high byte is its kind. Weapons are from the weapon DB
 /// (<c>WeaponDB::Load</c>), armor and shields from the armor DB (<c>ArmorDB::Load</c>), and the rest from the item DB
 /// (<c>ItemDB::LoadItem</c>), but a potion, which is named by its own string table and priced by a table in code
@@ -23,7 +23,7 @@ namespace HBHT.Plugins.Records;
 /// <param name="Protection">What wearing it adds to the wearer's protection (<c>Entity::GetArmorProtect</c>, <c>CharExp::protection</c>).</param>
 /// <param name="Defense">
 /// A shield's defense: times the wearer's shield skill, plus Warrior, it's taken off a melee or ranged hit chance against them
-/// (<c>Combatant.ShieldDefence</c>, <c>0x8005F6B0</c>; the combat record's <c>hitting.shieldDefence</c>, ADR 0043).
+/// (<c>Combatant.ShieldDefence</c>, <c>0x8005F6B0</c>; the combat record's <c>hitting.shieldDefence</c>, docs/systems/combat-actions.md#an-attack).
 /// </param>
 /// <param name="Fixed">
 /// Once equipped, it can't be taken off (<c>Party::RemoveWeaponsFrom</c>): the Archmage Staff, which is Niesen's
@@ -45,7 +45,7 @@ namespace HBHT.Plugins.Records;
 /// <param name="Duration">How long a potion's lasting effects last: 3 hours of game time.</param>
 /// <param name="Presentation">What a potion shows in a battle as it's drunk, or a flask at each one its blast hurts; its caster's actor and its sound are never used.</param>
 /// <param name="Use">
-/// How a potion is used (ADR 0021): drunk from the pause menu in trek, drunk from C-up's menu in a battle, or thrown in a battle as a
+/// How a potion is used (docs/systems/magic.md#how-effects-land): drunk from the pause menu in trek, drunk from C-up's menu in a battle, or thrown in a battle as a
 /// flask, its effects landing where it does. With none, it can't be. Its effects decide whether drinking it does anything now.
 /// </param>
 /// <param name="AiSpread">
@@ -90,7 +90,7 @@ public sealed record ItemRecord(
     public int Requires(RecordId stat) => Requirements?.GetValueOrDefault(stat) ?? 0;
 }
 
-/// <summary>What only a weapon has (ADR 0031), from the weapon DB (<c>WeaponDB::Load</c>, <c>createTempWeapon</c>). Monsters' natural weapons, such as bites and breath, are weapons too.</summary>
+/// <summary>What only a weapon has (docs/systems/items.md#the-records), from the weapon DB (<c>WeaponDB::Load</c>, <c>createTempWeapon</c>). Monsters' natural weapons, such as bites and breath, are weapons too.</summary>
 /// <param name="Skill">
 /// The weapon skill it uses (<c>aidyn:weaponskill/n</c>, the original's weapon class): wielding it needs that skill above 0
 /// (<c>Entity::canEquipWeapon</c>).
@@ -136,7 +136,7 @@ public sealed record WeaponStats(
 public sealed record Missile(RecordId? Scene, float Speed, float Turn = 0);
 
 /// <summary>
-/// How a potion is used (ADR 0021). The base game's potions are drunk anywhere but Stealth, which C-up's menu leaves out
+/// How a potion is used (docs/systems/magic.md#how-effects-land). The base game's potions are drunk anywhere but Stealth, which C-up's menu leaves out
 /// (<c>CombatMenu.ListPotions</c>, <c>0x80088190</c>, skips kind 16), and the four flasks are thrown.
 /// </summary>
 [Flags]
@@ -180,7 +180,7 @@ public enum ItemKind
 }
 
 /// <summary>
-/// What an item does for whoever wears or wields it (ADR 0031). Each part is optional.
+/// What an item does for whoever wears or wields it (docs/systems/items.md#the-records). Each part is optional.
 /// </summary>
 /// <param name="Aspect">Only a character of this aspect (<c>aidyn:aspect/n</c>) can equip it; with none, anyone (<c>Party::GetEquipError</c>).</param>
 /// <param name="Stats">
@@ -254,7 +254,7 @@ public sealed record KeyItemFlags(RecordId Held, RecordId? Region = null);
 /// count of their own; the importer leaves out its empty ones, whose chance is always 0, so they never roll.
 /// </param>
 /// <param name="Reagents">
-/// What its reagent is picked from evenly, one named twice twice as likely (ADR 0047). Left out, as 1.0's all are, it's the inventory
+/// What its reagent is picked from evenly, one named twice twice as likely (docs/systems/combat.md#a-turn). Left out, as 1.0's all are, it's the inventory
 /// record's spice, herb and gemstone.
 /// </param>
 public sealed record LootRecord(

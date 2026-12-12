@@ -77,7 +77,7 @@ public sealed class MenuList<TRow> : IScrollingList
     }
 
     /// <summary>
-    /// Scrolls the view by rows, as the mouse's wheel does (ADR 0040), leaving the cursor where it is, even out of view; the next
+    /// Scrolls the view by rows, as the mouse's wheel does (docs/systems/ui.md#input), leaving the cursor where it is, even out of view; the next
     /// move of the cursor brings the view back to it. Whether the view moved.
     /// </summary>
     public bool ScrollBy(int rows)

@@ -40,7 +40,7 @@ public class PlayerMotionTests
     }
 
     /// <summary>
-    /// A way 0.65 wide between two walls from x = 2 to 6: someone smaller gets through where the base game's sphere can't (ADR 0050).
+    /// A way 0.65 wide between two walls from x = 2 to 6: someone smaller gets through where the base game's sphere can't (docs/systems/movement.md).
     /// Modern movement slips past walls' edges at 0.75 of the radius (<see cref="ModernRules.WallEdge"/>), so 0.8 would let both through.
     /// </summary>
     [Theory]

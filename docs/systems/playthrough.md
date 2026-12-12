@@ -324,7 +324,7 @@ It prints a line a step and a line a milestone, then the report. It exits 0 if t
 
 **Runs side by side.** Several runs can play on threads of one process. They share what nothing changes once it's built:
 
-- the plugins, whose lazily read records are read once under a lock (ADR 0036);
+- the plugins, whose lazily read records are read once under a lock ([plugins](plugins.md#lazy-loading));
 - the quest model's actions, ways and facts. Each run plays on a model of its own (`QuestModel.ForRun`, which the `Playthrough` makes), since the one thing a run changes is the model's place reach and its cache of what places need;
 - the world graph: its walk graphs (each read once, with its lazily built indexes), and the standing, portal and chunk cells and `CanReach`'s closures, each made once under a lock or a concurrent dictionary. The route search's arrays and the floods' spare arrays are each thread's own.
 
@@ -428,7 +428,7 @@ From the herb, the dryads' scene sends the player to the queen twice, and the st
 
 ## Goals and the party
 
-A goal is a flag to set (`flag:<n>`), someone joining (`member`), some members in the party at once and others out of it (`party:<entities>`, each a hex number such as `0x0248` or a record ID, one to have out after a `-`: `party:0x0242,-0x024C`), or `ending`: the ending's credits rolling. The run's goal is at the bottom of its stack; getting past a story trigger that turned the player back ([above](#story-triggers)) is at the top.
+A goal is a flag to set (`flag:<n>`), someone joining (`member`), some members in the party at once and others out of it (`party:<entities>`, each a hex number such as `0x0248` or a record ID, one to have out after a `-`: `party:0x0242,-0x024C`), or `ending`: the ending's credits rolling. The run's goal is at the bottom of its stack; getting past a story trigger that turned the player back is at the top.
 
 - **A party member.** While a slot is empty of a living member (`Party.HasEmptySlot()`), the member goal comes first, as long as the planner has a step towards it (a partial plan included). A new game has Alaron alone, so its first goal is a member, which leads into the story anyway. When the planner has no step towards a member, or 8 steps towards one fail in a row, the member goal rests until the next milestone wakes it, and the report says so.
 - **Deaths.** A member who dies in battle leaves the party as it ends, as in the original. Their died flag keeps them out of the member goal, and their slot brings the goal back. From Before Rooughah with Sholeh gone, the next step is the companions' scene at I13 (0x0527). A lost battle is played again from its start, which undoes its deaths.

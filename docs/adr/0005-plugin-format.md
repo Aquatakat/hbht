@@ -1,6 +1,6 @@
 # 0005. Plugin format
 
-Status: Accepted · Sep 26, 2026 · Open formats for every asset is superseded for sequences by [0016](0016-sequences-keep-the-originals-events.md) · The compiled cache is superseded as what keeps loading fast by [0036](0036-lazy-loading-by-file-layout.md)
+Status: Accepted · Sep 26, 2026 · Revised Dec 12, 2026
 
 ## Context
 
@@ -8,7 +8,7 @@ Plugins are the only way content reaches the engine, including the base game ([0
 
 In Bethesda's formats, the last plugin to touch a record replaces all of it. Two mods that change different fields of the same record then conflict for no reason.
 
-The options were JSON, YAML and TOML. YAML needs a third-party parser and has implicit-typing traps (`no` parses as false). TOML is awkward for deeply nested data such as dialogue graphs.
+The options were JSON, YAML and TOML. YAML needs a third-party parser and has implicit-typing traps (`no` parses as false). TOML is awkward for deeply nested data such as a script's graph of nodes.
 
 ## Decision
 
@@ -23,6 +23,7 @@ mymod/
   plugin.json        manifest: id (= namespace), name, version (semver), dependencies, load-after hints
   records/**/*.json  records and patches; any file layout the author likes
   assets/            asset overrides and new assets
+  lua/               Lua scripts (0008's layer 4)
 ```
 
 ### Records and patches
@@ -32,28 +33,31 @@ A record file holds new records (full objects with an ID in the plugin's own nam
 ```jsonc
 {
   // Patch one field of a base-game weapon; every other field is untouched.
-  "patch": "aidyn:weapon/0x0712",
-  "damage": 9
+  "patch": "aidyn:item/0x0712",
+  "price": 900
 }
 ```
 
 - **Objects merge field by field**, following JSON Merge Patch (RFC 7386). A scalar replaces the old value, a nested object merges recursively, and `null` removes a field.
-- **Lists are declared in the schema.** A list whose elements have identity, such as shop stock or voxels, is keyed and merges element by element. Any other list is replaced whole. Finer list operations, such as insert-before in a dialogue, are designed in Phase 5, but the keyed-list rule holds from the start.
+- **Lists are declared in the schema.** A list whose elements have identity, such as shop stock or a chunk's map objects, is keyed and merges element by element. Any other list is replaced whole, so two mods that each add to one conflict. That's why a fact about one record is a field on it and not an entry in a list elsewhere ([0051](0051-how-content-comes-out-of-the-code.md)). Finer list operations, such as insert-before in a script, are designed in Phase 5.
 - The loader reports every field that more than one plugin set, with the winner. This is the conflict report.
 
 ### Assets
 
-Asset files use open formats and are keyed by the record ID they provide or replace:
+Asset files use open formats where one holds the asset faithfully, and are keyed by the record ID they provide or replace:
 
 | Kind | Format |
 | --- | --- |
 | Meshes, scenes, animation | glTF 2.0 (`.glb`) |
 | Textures and UI images | PNG |
-| Audio | WAV (lossless, used by the importer), OGG (for mods) |
+| Samples | WAV (lossless, used by the importer: mono 16-bit), OGG (for mods) |
+| Sequences | The original's event stream, byte for byte (`sequence/<key>.dcm`) |
 
-### Compiled cache
+A sequence is the exception. Every sound in the original is a Borg12 sequence, rows of events that its own sequencer steps, and no open format holds one without rounding its pitches, tempo and volumes; rendered to audio, the 476 of them would lose their loops and voice limits and take gigabytes. So the record holds what describes a sequence (its tracks, loop and instruments, each naming a sample), a modder replaces its samples by patching that, and the events are an asset the port's own sequencer plays ([audio](../formats/audio.md)). Recorded music from a mod will be a second kind of sound that the runtime streams, so whatever plays a sound names it by record ID.
 
-At load time the merged result is written to a binary cache, keyed by a hash of the plugin set, load order and plugin contents. The cache format is private and can change in any version. It is never distributed and never edited.
+### Loading
+
+Mods' records load eagerly. The base plugin writes its two big types, chunks and scripts, a record a file at a path that is its ID, and the loader indexes those by path and reads one the first time it's asked for ([plugins](../systems/plugins.md)). The game reads the few chunks and scripts it plays, which keeps loading fast without a cache of the merged set. Such a cache may come later as an optimisation; it would be private, never distributed and never edited.
 
 ## Consequences
 

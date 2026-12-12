@@ -229,7 +229,7 @@ public sealed class MagicTests
         Assert.Equal(4, Characters.Rules.Checks.Step(163 - 100));
     }
 
-    /// <summary>A mod's aspect and spell at their best in the evening (ADR 0048), where 1.0 has only night and day, and only an aspect's.</summary>
+    /// <summary>A mod's aspect and spell at their best in the evening (docs/systems/magic.md#the-records), where 1.0 has only night and day, and only an aspect's.</summary>
     [Fact]
     public void AnAspectAndASpellMayBeBestAtDusk()
     {

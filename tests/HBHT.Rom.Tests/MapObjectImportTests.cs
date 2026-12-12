@@ -10,7 +10,7 @@ public sealed class MapObjectImportTests(Na10Import fixture)
 {
     private Na10Import.Loaded Data => fixture.Data;
 
-    /// <summary>The chunks that were imported from a Borg9: one, or for the nine the original shares, every cell that uses it (ADR 0035).</summary>
+    /// <summary>The chunks that were imported from a Borg9: one, or for the nine the original shares, every cell that uses it (docs/formats/maps.md#chunks-in-the-base-plugin).</summary>
     private IEnumerable<ChunkRecord> ChunksOf(int borg9) => Data.ChunkRecords.Where(c => c.Borg == $"0x{borg9:X4}");
 
     [Fact]
@@ -293,7 +293,7 @@ public sealed class MapObjectImportTests(Na10Import fixture)
     [Fact]
     public void TheChunkRecordsWriteBackAsTheFilesTheyCameFrom()
     {
-        // A file per chunk, named for its ID (ADR 0036), and no maps or minimaps files any more.
+        // A file per chunk, named for its ID (docs/systems/plugins.md#lazy-loading), and no maps or minimaps files any more.
         var records = Path.Combine(Data.Dir, "records");
         Assert.False(Directory.Exists(Path.Combine(records, "maps")));
         Assert.False(File.Exists(Path.Combine(records, "minimaps.json")));

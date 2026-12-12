@@ -5,7 +5,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Rom.Tests;
 
-/// <summary>What NA 1.0's import makes of chunks, their map objects and what refers to them (ADRs 0035 and 0036).</summary>
+/// <summary>What NA 1.0's import makes of chunks, their map objects and what refers to them (docs/formats/maps.md#chunks-in-the-base-plugin).</summary>
 public sealed class ChunkImportTests(Na10Import fixture)
 {
     private Na10Import.Loaded Data => fixture.Data;
@@ -135,7 +135,7 @@ public sealed class ChunkImportTests(Na10Import fixture)
     [Fact]
     public void TheBaseChunksAndScriptsAreIndexedWithoutBeingRead()
     {
-        // A fresh load of the imported plugin reads no chunk or script until it is asked for (ADR 0036).
+        // A fresh load of the imported plugin reads no chunk or script until it is asked for (docs/systems/plugins.md#lazy-loading).
         var fresh = PluginSet.Load([Data.Dir]);
         var chunks = fresh.IdsOf(RecordTypes.Chunk);
         Assert.Equal(629, chunks.Count);

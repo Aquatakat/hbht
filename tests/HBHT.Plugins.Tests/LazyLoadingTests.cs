@@ -3,8 +3,8 @@ using HBHT.Plugins.Records;
 namespace HBHT.Plugins.Tests;
 
 /// <summary>
-/// The base plugin's chunks and scripts are indexed by their file's path and read when first asked for (ADR 0036), and a chunk's
-/// cell is found from its ID without reading it (ADR 0035, <see cref="ChunkIndex"/>).
+/// The base plugin's chunks and scripts are indexed by their file's path and read when first asked for (docs/systems/plugins.md#lazy-loading), and a chunk's
+/// cell is found from its ID without reading it (docs/formats/maps.md#chunks-in-the-base-plugin, <see cref="ChunkIndex"/>).
 /// </summary>
 public sealed class LazyLoadingTests : IDisposable
 {

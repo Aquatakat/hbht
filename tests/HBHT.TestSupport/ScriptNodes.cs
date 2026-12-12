@@ -4,7 +4,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.TestSupport;
 
 /// <summary>
-/// Script nodes for tests, from a flat list of typed ops as the original wrote them (ADR 0034): the setup ops go in
+/// Script nodes for tests, from a flat list of typed ops as the original wrote them (docs/systems/scripts.md#the-format): the setup ops go in
 /// <see cref="ScriptNode.Setup"/> in order, the first check in <see cref="ScriptNode.Condition"/> and the first effect in
 /// <see cref="ScriptNode.Effect"/>. Ops a node can't run (a trigger's own) go in the setup, where the runner passes over them.
 /// </summary>

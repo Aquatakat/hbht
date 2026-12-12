@@ -6,7 +6,7 @@ using HBHT.Rom.Text;
 
 namespace HBHT.Rom.Import;
 
-/// <summary>The schools, elements and animation requests (ADR 0033) and the aspects (ADR 0048), keyed by the original's numbers.</summary>
+/// <summary>The schools, elements and animation requests (docs/formats/actors.md) and the aspects (docs/systems/magic.md#the-records), keyed by the original's numbers.</summary>
 internal static class KindImporter
 {
     public static void Import(ImportContext ctx)

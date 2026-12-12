@@ -4,7 +4,7 @@ namespace HBHT.Plugins.Records;
 /// A trigger (ADR 0008's layer 2, roadmap 2.10): <i>on</i> one of the core's named events, <i>if</i> its conditions hold,
 /// <i>do</i> its ops, in order. The base plugin's carry what the original's engine code does at an event's place, such
 /// as a cinematic after a script's end (<c>aidyn:trigger/0</c> on); a plugin adds its own or patches these like any record.
-/// Conditions and ops are scripts' (ADR 0034): a trigger runs the ops whose <see cref="ScriptOp.Use"/> has
+/// Conditions and ops are scripts' (docs/systems/scripts.md#the-format): a trigger runs the ops whose <see cref="ScriptOp.Use"/> has
 /// <see cref="OpUse.Trigger"/>, the ones that need no stage, actor or running script, and a few of its own, such as
 /// <see cref="ScriptOp.CinematicPlay"/>. docs/systems/events.md lists the events, and docs/systems/scripts.md the ops.
 /// </summary>

@@ -347,7 +347,7 @@ public partial class ChunkStreamerView : Node3D
                 if (distance < 2 || index.At(set.Id, r, c) is not { } id)
                     continue;
                 var inner = distance == 2;
-                // The chunk's record is read here too, off the main thread, the first time (ADR 0036).
+                // The chunk's record is read here too, off the main thread, the first time (docs/systems/plugins.md#lazy-loading).
                 _builder.ReadAhead(() =>
                 {
                     if (plugins.TryGet<ChunkRecord>(id) is not { } chunk)

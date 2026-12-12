@@ -4,7 +4,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Rom.Import;
 
 /// <summary>
-/// How 1.0's combat AI plays (ADR 0044), as the base plugin's <c>aidyn:ai/0</c>. Facts from its code, which the port ported from the
+/// How 1.0's combat AI plays (docs/systems/combat-ai.md#the-ai-record), as the base plugin's <c>aidyn:ai/0</c>. Facts from its code, which the port ported from the
 /// machine code before they came out onto the record: the style by <c>EnemyAI.Init</c> (<c>0x8005BA7C</c>, whose numbers are immediates in
 /// its code, the style table at <c>0x800E0B80</c> being the styles' functions), the weights of <c>EnemyAI.ScoreAttackCells</c>
 /// (<c>0x80058C7C</c>), <c>EnemyAI.AreaDanger</c> (<c>0x80058A48</c>) and <c>EnemyAI.ScoreSpellCells</c> (<c>0x800581C8</c>), the terms of

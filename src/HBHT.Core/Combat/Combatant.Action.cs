@@ -162,7 +162,7 @@ public sealed partial class Combatant
     public bool Drawn { get; internal set; }
 
     /// <summary>
-    /// The skill action it's aiming at an ally (ADR 0042), which C-down's skill row sets (<c>Combatant.SetHealingMode</c>): 1.0's flags 8
+    /// The skill action it's aiming at an ally (docs/systems/characters.md#skill-actions), which C-down's skill row sets (<c>Combatant.SetHealingMode</c>): 1.0's flags 8
     /// and 9, Lay On Hands and Heal With Herbs. Null with none.
     /// </summary>
     public SkillActionChoice? SkillAction { get; internal set; }

@@ -18,7 +18,7 @@ public enum DrinkResult
 }
 
 /// <summary>
-/// Potions and flasks, which are data (ADR 0021): an item of kind <see cref="ItemKind.Potion"/> whose record says how it's used
+/// Potions and flasks, which are data (docs/systems/magic.md#how-effects-land): an item of kind <see cref="ItemKind.Potion"/> whose record says how it's used
 /// (<see cref="ItemRecord.Use"/>) and what it does (its effects, which land through <see cref="EffectLanding"/> as a spell's do).
 /// Drinking from the pause menu is <c>Entity::UsePotion</c> and <c>Entity::CanUsePotion</c>, from C-up's menu
 /// <c>Combatant.DrinkPotion</c>.
@@ -44,7 +44,7 @@ public static class Potions
     public static bool IsFlask(ItemRecord potion) => potion.Kind == ItemKind.Potion && (potion.Use ?? PotionUse.None).HasFlag(PotionUse.Throw);
 
     /// <summary>
-    /// Whether drinking a potion would do anything now (<c>Entity::CanUsePotion</c>, <c>0x8006FBE8</c>), by its record (ADR 0021):
+    /// Whether drinking a potion would do anything now (<c>Entity::CanUsePotion</c>, <c>0x8006FBE8</c>), by its record (docs/systems/magic.md#how-effects-land):
     /// one its record keeps from here, a flask, or one with no effects isn't drunk here; one that lasts, if it isn't working already;
     /// otherwise an effect that would do something: a heal below full health, a cure or a dispel with something to take off, Stamina
     /// below its base, or any other.

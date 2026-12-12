@@ -1,7 +1,7 @@
 namespace HBHT.Plugins.Records;
 
 /// <summary>
-/// What a round is made of (ADR 0047), on the combat record (<see cref="CombatRecord.Round"/>): who has turns in it, and the time one
+/// What a round is made of (docs/systems/combat.md#a-turn), on the combat record (<see cref="CombatRecord.Round"/>): who has turns in it, and the time one
 /// takes.
 /// </summary>
 /// <param name="TurnsBy">
@@ -22,7 +22,7 @@ public sealed record RoundRules(RecordId TurnsBy, IReadOnlyList<RecordId> Acting
 public sealed record TurnBand(int From, int Turns, int? Alternate = null);
 
 /// <summary>
-/// A combatant's field, how far it may walk in its turn, and how near is in reach (ADR 0047), on the combat record
+/// A combatant's field, how far it may walk in its turn, and how near is in reach (docs/systems/combat.md#a-turn), on the combat record
 /// (<see cref="CombatRecord.Field"/>).
 /// </summary>
 /// <param name="By">
@@ -40,7 +40,7 @@ public sealed record TurnBand(int From, int Turns, int? Alternate = null);
 /// </param>
 public sealed record FieldRules(RecordId By, int Most, int Held, float Reach, int ShootBeyond);
 
-/// <summary>How many enemies a battle has (ADR 0047), on the combat record (<see cref="CombatRecord.Enemies"/>).</summary>
+/// <summary>How many enemies a battle has (docs/systems/combat.md#a-turn), on the combat record (<see cref="CombatRecord.Enemies"/>).</summary>
 /// <param name="Most">The most an enemy list comes to (<c>BattleSetup.FillEnemies</c>, <c>0x80009374</c>): 12, which is all there's room for.</param>
 /// <param name="OnField">
 /// The most on the field at once, the rest coming as reserves; a boss's flag is set by its place among the list's first so many
@@ -54,7 +54,7 @@ public sealed record FieldRules(RecordId By, int Most, int Held, float Reach, in
 public sealed record EnemyCounts(int Most, int OnField, IReadOnlyList<float> Trim);
 
 /// <summary>
-/// Who a won battle pays and for what (<c>Combat.TallyRewards</c>, <c>0x8005E2AC</c>; ADR 0047), on the combat record
+/// Who a won battle pays and for what (<c>Combat.TallyRewards</c>, <c>0x8005E2AC</c>; docs/systems/combat.md#a-turn), on the combat record
 /// (<see cref="CombatRecord.Rewards"/>). What each enemy is worth is its own (<see cref="EntitySheet.Experience"/>,
 /// <see cref="LootRecord"/>), and the gold's multiplier <see cref="CombatRecord.LootGoldMultiplier"/>.
 /// </summary>
@@ -65,7 +65,7 @@ public sealed record EnemyCounts(int Most, int OnField, IReadOnlyList<float> Tri
 public sealed record BattleRewards(bool Shared, bool FledPay);
 
 /// <summary>
-/// A chance to learn by using a skill or a spell (ADR 0047): points by the level it's at, fewer for a failure, and a d100 at or under
+/// A chance to learn by using a skill or a spell (docs/systems/combat.md#a-turn): points by the level it's at, fewer for a failure, and a d100 at or under
 /// a share of them raises it by one. 1.0 has the one shape three times: a weapon skill's (<see cref="CombatRecord.Improvement"/>), a
 /// performance's (<see cref="PerformanceEffect.Improvement"/>) and a spell's (<see cref="MagicRecord.Improvement"/>).
 /// </summary>

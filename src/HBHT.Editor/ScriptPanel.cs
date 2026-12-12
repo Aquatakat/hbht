@@ -249,7 +249,7 @@ public partial class ScriptPanel : VBoxContainer
         _ => new Color(0.6f, 0.62f, 0.67f),
     };
 
-    /// <summary>An op as a plugin writes it (ADR 0034): its name, then each parameter, a record as a link to it.</summary>
+    /// <summary>An op as a plugin writes it (docs/systems/scripts.md#the-format): its name, then each parameter, a record as a link to it.</summary>
     private Control OpRow(ScriptOp op)
     {
         var row = new HFlowContainer { CustomMinimumSize = new Vector2(NodeWidth, 0) };

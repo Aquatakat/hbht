@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace HBHT.Plugins.Records;
 
 /// <summary>
-/// What a skill is checked for (ADR 0041): each a <see cref="SkillCheck"/>, named by what the engine asks it for. The engine asks the
+/// What a skill is checked for (docs/systems/characters.md#skill-checks): each a <see cref="SkillCheck"/>, named by what the engine asks it for. The engine asks the
 /// first skill that has one, in slot order (skills, then weapon skills); a recipe's craft check is its own skill's.
 /// </summary>
 /// <param name="Script">
@@ -38,7 +38,7 @@ public sealed record SkillChecks(
     SkillCheck? Ambush = null);
 
 /// <summary>
-/// A check of a skill (ADR 0041): who in the party makes it, the total they make it with, and the Stamina it costs. The total is
+/// A check of a skill (docs/systems/characters.md#skill-checks): who in the party makes it, the total they make it with, and the Stamina it costs. The total is
 /// the skill's level × <see cref="PerLevel"/>, each of <see cref="Stats"/> × its weight, and <see cref="Plus"/>, as 16 bits. The
 /// check rolls a d100: below the total, the margin (the total less the roll) goes through the progression's step table
 /// (<see cref="ProgressionRecord.Steps"/>) to a step of 1 to 21; at or above it, the check fails, 0.
@@ -95,7 +95,7 @@ public enum SkillCheckWho
     /// each as a byte. No one pays Stamina.
     /// </summary>
     Party,
-    /// <summary>The member the menu picked: a craft check's, and a skill action's (ADR 0042). Asked of the party, no one makes it.</summary>
+    /// <summary>The member the menu picked: a craft check's, and a skill action's (docs/systems/characters.md#skill-actions). Asked of the party, no one makes it.</summary>
     Chosen,
 }
 

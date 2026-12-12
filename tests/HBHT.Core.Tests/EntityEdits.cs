@@ -5,7 +5,7 @@ namespace HBHT.Core.Tests;
 
 /// <summary>
 /// Edits of an entity's character sheet in the shapes the tests used to write as <c>with { Level = 3 }</c> on the entity,
-/// before the sheet became an optional part of it (ADR 0032).
+/// before the sheet became an optional part of it (docs/systems/characters.md#the-records).
 /// </summary>
 internal static class EntityEdits
 {

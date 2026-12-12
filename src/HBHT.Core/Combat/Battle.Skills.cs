@@ -9,7 +9,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Combat;
 
 // Potions, flasks and skills in a turn: drinking (Combatant.DrinkPotion), throwing a flask and its blast (ThrowFlask, FlaskExplosion),
-// a skill's performance (StartTroubadour, states 25 and 26), a skill's action at an ally (ResolveHealer), both ADR 0042's, and
+// a skill's performance (StartTroubadour, states 25 and 26), a skill's action at an ally (ResolveHealer), both docs/systems/characters.md#skill-actions's, and
 // Sense Aura's popup. docs/systems/combat.md's "Spells, potions and skills in a turn" has the original's.
 public sealed partial class Battle
 {
@@ -280,7 +280,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// A in the Troubadour's prompt (<c>Combatant.StartTroubadour</c>, <c>0x800662F4</c>), for the action it holds, a performance
-    /// (<see cref="PerformanceEffect"/>, ADR 0042): with a performance in the battle already, or no Stamina, the line says so and the
+    /// (<see cref="PerformanceEffect"/>, docs/systems/characters.md#skill-actions): with a performance in the battle already, or no Stamina, the line says so and the
     /// turn goes on. Else its check (<see cref="SkillActions.Attempt"/>; 1.0's (Troubadour × 5 + Intelligence) × 2 against a d100,
     /// passing at it): made, it performs: the battle's bonus is the step, at least 1, the performance's Stamina is spent and the skill
     /// may train; failed, it may train on half. Either way the body plays and the turn rests (state 26).
@@ -327,7 +327,7 @@ public sealed partial class Battle
         _rest = RestTicks;
     }
 
-    // Combatant.GainSmallExperience (0x8006620C): a d100 at or under the performance's chance (UseImprovement, ADR 0047) trains the skill.
+    // Combatant.GainSmallExperience (0x8006620C): a d100 at or under the performance's chance (UseImprovement, docs/systems/combat.md#a-turn) trains the skill.
     private void GainPerformance(Combatant c, SkillId skill, int? chance)
     {
         if (chance is { } atMost && Game.Random.Combat.RollD(1, 100) <= atMost)

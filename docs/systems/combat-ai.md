@@ -2,7 +2,7 @@
 
 The enemies' turns in a [battle](combat.md), and Sholeh's: what an enemy chooses, how it walks, why it rests, its morale and its flight. Read from 1.0's code (`0x80056E10`–`0x8005C0C0`, `aiInfo.cpp` and `aiscores.cpp`), checked by combat parity: the original's own functions run on its RAM (`tools/aivectors`, [rig](../reference-rig.md#replaying-the-originals-ai-toolsaivectors)) and the replay of the user's logged battles ([combat-parity](combat-parity.md)). Names are in the symbol map, prefixed `EnemyAI.`, `AiScores.` and `ArenaGrid.`. A spell's worth to the AI and what it may cast are [magic](magic.md#the-ais-values)'s.
 
-The numbers below are 1.0's, which the base plugin's AI record holds ([ADR 0044](../adr/0044-the-ai-is-a-record.md), [below](#the-ai-record)): the port reads them from there.
+The numbers below are 1.0's, which the base plugin's AI record holds ([below](#the-ai-record)): the port reads them from there.
 
 ## The record
 
@@ -114,7 +114,7 @@ The leader's morale (`Combat+0x11`) is worked out only while it lives and isn't 
 
 ## The AI record
 
-What the AI plays by is a plugin record, not the combatant's `+0x44` ([above](#the-record)): `aidyn:ai/0` for 1.0's ([ADR 0044](../adr/0044-the-ai-is-a-record.md), `AiRecord`), which the importer writes from facts (`AiFacts`). The combat record names the one every combatant plays by (`ai`), and an entity may name its own (`combat.ai`); the battle reads a combatant's through `Battle.AiFor`, and its `EnemyAI.Rules` keeps it. Who leads and how many flee points an arena may have are read from the combat record's alone.
+What the AI plays by is a plugin record, not the combatant's `+0x44`: `aidyn:ai/0` for 1.0's (`AiRecord`), which the importer writes from facts (`AiFacts`). The combat record names the one every combatant plays by (`ai`), and an entity may name its own (`combat.ai`); the battle reads a combatant's through `Battle.AiFor`, and its `EnemyAI.Rules` keeps it. Who leads and how many flee points an arena may have are read from the combat record's alone.
 
 | Field | 1.0's | Read by |
 | --- | --- | --- |
@@ -131,6 +131,14 @@ What the AI plays by is a plugin record, not the combatant's `+0x44` ([above](#t
 
 A morale row's condition is one of `AspectOpposed` (its aspect's `fighting` is under 1 at the hour, [magic](magic.md)), `HitByWeakness`, `Exhausted`, `EnemiesUnderHalf`, `Afflicted`, `PartyUnderHalf`, `TargetExhausted`, `Steady`, `LeaderGone`, `LeaderMorale` (between the row's `least` and `most`, the leader's morale read as a byte, as 1.0's 11-or-more test reads it), `Night` and `Day`; a reserve arriving is judged only by its aspect (its record's), the leader and the time. The rows' sum is taken as a signed byte before the bounds in a combatant's check, and not in a reserve's, as 1.0's are. What stays code: the styles themselves, the flank's geometry, when a check is called for (`MayCheckMorale`), the party's area danger (`PartyDanger`), the rest and stuck timers and the path. `AiParityTests` holds the base plugin's record to the code from before.
 
+**Why a record of its own.** It's a type apart rather than a part of the combat record so that an entity can name it: a mod gives one creature its own morale or weights without touching the rest, and field-level merges let it patch one field of `aidyn:ai/0`. The battle's own rules, who leads the enemies and how many flee points an arena may have, are read from the combat record's AI alone; everything else is each combatant's own.
+
+- **The styles** are named (`Brute`, `Clever`, `Shooter`, `Archer`, `Skirmisher`, `Caster`, `MeleeCaster`, `ArcherCaster`, `SkirmisherCaster`, `MeleeBoss`, `ArcherBoss`, 1.0's 0 to 10) and stay engine code: what cells they try, how they sort, when they want the other weapon. The style table at `0x800E0B80` holds the styles' function pointers, not numbers, so there's none to read from the ROM; the flight's and the approach's floats are in 1.0's read-only data (`0x800D2480`, `0x800D2488`, `0x800D2498`, `0x800D249C`). A new style is code. An entity's `combat.style` names its style outright, and `combat.restyle` takes the table's style as another: the bosses' 9 and 10 are their restyle of the three caster styles, which keeps 1.0's rule that a boss without spells fights as anyone.
+- **`scores`** are the weights the styles add, each where 1.0 adds its number and as a byte where 1.0's sum is one. Which cells are tried, the flank's geometry, the sorts and their draws are the engine's. **Morale** rows add in whole numbers, so their order doesn't matter, and `own` marks the rows a combatant's own check counts but the leader's, worked out for it, doesn't.
+- **Arms are the AI's, not each entity's**: an entity's own choice is already which weapon is in which slot, `arms` lists the slots tried in order to wield and the `spare` slot swapped to, and one that wants another rule names its own AI.
+- **Validation refuses** a style table some combatant finds no row in, a clever or leader stat that isn't a stat, a weight outside a byte, bounds the wrong way round, a roll of no dice, a least or most on any row but the leader's morale, a row about the leader that isn't `own`, an arriving row about what a reserve can't have yet, a flight of no turns, a reach below 0, arms with no slot or a slot twice, a combat record without an AI, an AI named that isn't one, and an entity restyling a style twice.
+- **Still code**: the party's area danger, the rest and stuck timers, the path's 144 cells, and when a morale check is called for.
+
 ## The port
 
 | Class or file | Ports |
@@ -138,7 +146,7 @@ A morale row's condition is one of `AspectOpposed` (its aspect's `fighting` is u
 | `EnemyAI`, `AiScores`, `Quicksort`, `Battle.AI.cs`, `Battle.Styles.cs` | the record (`Combatant.Ai`), state 8's `StepAI`, the path, the walk (state 5, `Battle.WalkSkippable` for when A skips its drawing, [combat](combat.md)), `Execute`, the rest (24), styles 0–4. `AiScores` sorts on its own stream (`RandomStreams.Sort`, from 0, not saved) |
 | `Battle.Casters.cs` | styles 5–10's spells: `ChooseSpellOrAttack`, `ScoreSpellCells`, `AreaCentre`, `AimAreaSpell`, the area danger (`PartyDanger`) |
 | `Battle.Morale.cs` | morale, fleeing, `Leave`, `ReserveFleesOnArrival` with the hold (`CombatLog.HoldOn`) |
-| `AiRecord` (`HBHT.Plugins`), `AiRules`, `AiFacts` | the AI record, its validation, and 1.0's as the importer writes it ([above](#the-ai-record)) |
+| `AiRecord` (`HBHT.Plugins`), `AiRules`, `AiFacts` | the AI record, its validation, and 1.0's as the importer writes it |
 
 Combat parity checked the casters and bosses, the rats, morale, the check to flee, the reserves' flight on arriving, a turn of styles 0–4 and of a flight, and `FleeAdvance` against 1.0's own functions ([combat-parity](combat-parity.md#the-formula-vectors)); those tests are retired.
 
@@ -150,7 +158,7 @@ Combat parity checked the casters and bosses, the rats, morale, the check to fle
 
 The user's choices:
 
-- **A large caster's own footprint doesn't block its cast**: `CanCast`'s walk passes over the caster's own footprint (`ArenaGrid.WalkClear`'s `ownFootprint`), so what scored can be cast, where 1.0's 2-cell casters freeze ([above](#stuck-and-resting-for-no-visible-reason)).
+- **A large caster's own footprint doesn't block its cast**: `CanCast`'s walk passes over the caster's own footprint (`ArenaGrid.WalkClear`'s `ownFootprint`), so what scored can be cast, where 1.0's 2-cell casters freeze.
 - **A body pressed against another slides on.** The port's frames don't vary, so a body the re-weigh sends back would try again from the same place to the bit and give up; the push lets a touch within `Crowd.Rounding` (1e-4) go, so its bodies slide on as 1.0's mostly do. Where 1.0's tie fell the other way and its body stuck, the port's slides on; the user kept the slide over stepping combat's bodies at 1.0's frame lengths, which would carry a lot of machinery for movement checks without making the game play better.
 - The original runs `Execute` after `FleeAdvance` even for a fleeing enemy that has just left, its body gone; the port stops there and rests. It differs only in time: where 1.0's finds someone in reach, its turn ends the next frame rather than after the rest's 120 ticks ([Fleeing](#fleeing)).
 - A walk the AI gives up is forgotten at the turn's end; the original's body would run on into the next turn.
@@ -159,4 +167,4 @@ By the tick, the same as 1.0's at 30 fps but not at the parity logger's slower f
 
 - The AI's walk counts a tick's move toward the stuck timer, times a 30 fps frame's ticks, where the original counts a frame's; its body's 30 ticks of no progress are counted once a 30 fps frame by 0.01 a frame, two ticks at a time, as all steering toward a goal is ([wanderers](wanderers.md)). The stuck test leaves out the original's actor term: 1.0 counts the timer down too while the body's actor (body `+4`) moved its root forward by under 1e-6 this tick, its `+0x34`, the Z of the root's step that `ActorStateMachine.Tick` (`0x80096744`–`0x8009674C`) and `Advance` (`0x800969B8`–`0x800969C0`) write each tick and zero on a branch (about 0.037 for a running rat; a signed compare, so a step back counts). An actor standing still moves its body under 0.03 anyway; the two part only for a body pushed 0.03 or more in a frame while its actor stands or steps back, whose timer 1.0 counts and the port doesn't.
 - **An AI body turns 10° a tick as it walks,** where 1.0's turns 20° a frame whatever the frame's ticks ([movement](movement.md)). At frames of 3–6 ticks 1.0's bodies turn 3–7° a tick, so a body that sets off facing away walks a wider curve, and its stick keeps its last way while it comes no nearer ([wanderers](wanderers.md)), so it may give up where it stands. Which way a body whose first corner is dead astern first curves is left unsettled, the user's choice: at the logger's frames 1.0's curved one way and the port's the other (setup 2's second session's 0016), though 1.0's own `Facing.Turn`, run in the interpreter on those vectors, turns as the port's does.
-- **The state is stepped every tick**, so the port decides 2–3 ticks after a walk arrives, as 1.0 does at 30 fps ([above](#when-the-ai-reads-its-body-after-a-walk)), its body running on through the rest as 1.0's does.
+- **The state is stepped every tick**, so the port decides 2–3 ticks after a walk arrives, as 1.0 does at 30 fps, its body running on through the rest as 1.0's does.

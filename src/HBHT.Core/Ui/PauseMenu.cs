@@ -666,7 +666,7 @@ public sealed class PauseMenu
     };
 
     /// <summary>
-    /// A click on one of the header's small portraits (ADR 0040): shows the member so far round the party from the one shown, in
+    /// A click on one of the header's small portraits (docs/systems/ui.md#input): shows the member so far round the party from the one shown, in
     /// one change, each portrait moving from its place to its new one, with C-left's sound. A port addition: the original steps a
     /// member a press. Whether the window changes members here.
     /// </summary>

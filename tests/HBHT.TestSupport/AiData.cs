@@ -4,7 +4,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.TestSupport;
 
 /// <summary>
-/// 1.0's AI (ADR 0044) as the importer writes it (<c>AiFacts</c>, which a real-data test holds this copy to), for the combat records
+/// 1.0's AI (docs/systems/combat-ai.md#the-ai-record) as the importer writes it (<c>AiFacts</c>, which a real-data test holds this copy to), for the combat records
 /// tests make by hand (<see cref="Combats.Rules"/>) and the plugins they write.
 /// </summary>
 public static class AiData

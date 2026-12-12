@@ -4,7 +4,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Rom.Import;
 
 /// <summary>
-/// How 1.0's wanderers notice, hunt and give up (ADR 0045), as the base plugin's <c>aidyn:wanderers/0</c>. Facts from <c>Wanderer.Tick</c>
+/// How 1.0's wanderers notice, hunt and give up (docs/systems/wanderers.md#wandering-noticing-and-chasing), as the base plugin's <c>aidyn:wanderers/0</c>. Facts from <c>Wanderer.Tick</c>
 /// (<c>0x8000F6A4</c>) and its sneak value (<c>WanderRules.SneakFor</c>, <c>0x8000EC20</c>), which the port ported from the machine code
 /// before they came out onto the record: the doubles at <c>0x800CD988</c>–<c>0x800CD9B0</c> as the port's single-precision floats, the
 /// floats at <c>0x800CD950</c>, <c>0x800CD980</c> and <c>0x800CD9B8</c>–<c>0x800CD9C0</c>, and the immediates 300 (<c>0x8000FA44</c>) and 2.0

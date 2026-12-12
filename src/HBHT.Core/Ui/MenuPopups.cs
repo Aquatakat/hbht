@@ -47,7 +47,7 @@ public sealed record MenuChoice(string Text, int Width, int Gap, Rgba Color, Rgb
         new(text, MenuMessage.MaxWidth, 0, MenuMessage.White, Tan, new MenuList<string>(answers));
 }
 
-/// <summary>What a skill's popup is offering (ADR 0042).</summary>
+/// <summary>What a skill's popup is offering (docs/systems/characters.md#skill-actions).</summary>
 public enum CraftingTask
 {
     /// <summary>A skill's recipes made in the potions' manner (<c>WidgetPotionCraft</c>), its list a row taller.</summary>

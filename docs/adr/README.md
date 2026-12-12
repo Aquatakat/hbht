@@ -1,58 +1,71 @@
 # Architecture decision records
 
-These are the Phase 0 decisions from the [roadmap](../roadmap.md) (task 0.5). Each record states the context, the decision, and what follows from it. When a decision changes, add a new record that supersedes the old one rather than rewriting it.
+A record here is a decision that binds work across systems: something a session working on one part would otherwise get wrong, or decide again differently. Each states its context, the decision and what follows from it.
 
-| # | Decision | Status |
+- **Is it an ADR?** Only if it constrains code outside the system it came from, or settles how the project works. One system's design, such as a record's shape, a class's structure, a setting or a page's layout, goes in that system's doc under [systems](../systems/) or [formats](../formats/), with its reasons. A slice that moves content out of the code follows [0051](0051-how-content-comes-out-of-the-code.md) and writes no ADR.
+- **Records are kept true.** When a decision changes, edit its record so it says what holds now, and add `Revised` and the date to its status. There's no chain of supersessions to follow: what a record says is in force.
+- **A record that no longer earns its place is rescinded.** Its file stays and its number isn't reused, but nothing cites it, and the table below says why and which doc has its subject. A rescinded record isn't kept up to date, so don't work from one.
+- **Code and docs cite an ADR for a rule, and a system doc for how something is built.**
+
+## In force
+
+| # | Decision |
+| --- | --- |
+| [0001](0001-importer-owns-the-rom.md) | The runtime never reads the ROM. An importer turns it into the base plugin, `aidyn.base`, so the base game is a mod like any other |
+| [0002](0002-godot-and-csharp.md) | Godot 4 with C#, as plain .NET projects the two Godot projects reference |
+| [0003](0003-headless-rules-core.md) | Game rules live in a headless C# library, `HBHT.Core`: state is plain data, presentation goes out through hosts, and nothing is read but what it's handed |
+| [0004](0004-record-ids.md) | Record IDs are `<namespace>:<type>/<key>`. Base keys mirror the original's numbers, a key names one thing, and handles never leave the process |
+| [0005](0005-plugin-format.md) | Plugins are JSON with comments, merged field by field, with keyed lists and a conflict report. Assets are open formats, but a sequence's events. The base plugin's chunks and scripts load lazily |
+| [0006](0006-tick-model-and-rng.md) | The original's generator is ported exactly, behind named streams. Tests compare formulas, not stream positions |
+| [0007](0007-rom-versions.md) | ROMs are identified by hash, every offset is in a per-version table, NA 1.0 comes first, and unknown ROMs are refused |
+| [0008](0008-content-logic-layers.md) | Content logic goes in the first layer that can express it: records, triggers, engine features, then Lua. The base game gets no hook that mods don't |
+| [0009](0009-code-organisation.md) | Code is organised by subsystem, not game mode, and classes are named for what they do. The editor is the one tool |
+| [0010](0010-editor-reads-plugins.md) | The editor reads only plugins, and draws them with the runtime's code |
+| [0012](0012-editor-holds-the-importer.md) | The editor holds the importer and is the game's first run. Code flows one way: core, views, runtime, editor |
+| [0013](0013-settings-in-the-options-menu.md) | The port's settings are in the game's own options menu, on pages by kind, and are the player's, not a save's |
+| [0014](0014-menus-keep-the-originals-layouts.md) | The menus keep the original's layouts at every screen size. New layouts are a modding feature after 1.0 |
+| [0015](0015-the-port-no-longer-reads-the-decomp.md) | The port doesn't read the decomp. The original's code is cited by address, with names from our own symbol map |
+| [0017](0017-the-core-steps-every-tick.md) | The core steps one tick at a time. Per-frame behaviour is matched to a frame each system names in `Cadence`, and the frame isn't a setting |
+| [0018](0018-the-port-fixes-bugs-and-sets-enhancements.md) | A bug of the original's is fixed outright, as the user decides each. An enhancement is a setting. There's no fidelity toggle |
+| [0019](0019-how-the-core-tells-the-views.md) | How the core tells the views: host calls and cues for what happens once, events for lifecycle, polling for continuous state, returned endings |
+| [0020](0020-one-effect-vocabulary.md) | Spells, potions, enchantments and skill actions list effects in one vocabulary of types the core implements, and every carrier lands them in one place |
+| [0022](0022-views-library.md) | The runtime and the editor share a views library, `HBHT.Views`, and neither links the other's files |
+| [0023](0023-the-core-is-handed-its-settings-each-tick.md) | The core is handed its settings each tick, as an immutable record. Nothing in the core reads `Settings`, and the command line's are a layer over the player's |
+| [0025](0025-chunks-load-off-the-main-thread.md) | Chunks load off the main thread only where it can't change the game. View-building code must be safe off the main thread, and the main thread never waits |
+| [0026](0026-controls-are-bound-by-situation.md) | Controls are listed by what the player does in each situation and bound per device in the core. Conflicts are checked within a situation, and the essential controls always keep a binding |
+| [0028](0028-the-project-is-hbht.md) | The project is HBHT. "aidyn" stays only for the game's names and the imported data |
+| [0029](0029-content-fixes-wait-for-a-bugfix-mod.md) | The base import fixes only content that breaks the game. Other content fixes wait for a bugfix mod, and a change to how assets are drawn can be an import option |
+| [0037](0037-save-format-2.md) | A change that would break a save bumps the save format and adds a step that brings old saves up silently as they're read |
+| [0038](0038-the-renderer-is-the-players-choice.md) | The renderer is the player's choice. The original's look is the same under all three, and every drawing change is checked under each |
+| [0046](0046-the-engines-numbers-are-read-not-kept-in-flags.md) | Content reads the engine's numbers through condition ops, in derived flags' formulas too, not from runs of flags |
+| [0049](0049-the-player-is-the-partys-leader.md) | The player is the party's leader, whom the new game record names. The code names no entity |
+| [0051](0051-how-content-comes-out-of-the-code.md) | How content comes out of the code and how a record is shaped: one type per kind of thing, facts as fields on their record, formulas as fields in a closed vocabulary, and what each slice owes |
+
+## Rescinded
+
+All on Dec 12, 2026, when the folder was cut back to what binds.
+
+| # | Was | Why, and where its subject is now |
 | --- | --- | --- |
-| [0001](0001-importer-owns-the-rom.md) | The runtime never reads the ROM; an importer turns it into a base plugin | Accepted |
-| [0002](0002-godot-and-csharp.md) | Engine: Godot 4 with C# (.NET) | Accepted, added to by [0022](0022-views-library.md) |
-| [0003](0003-headless-rules-core.md) | Game rules live in a headless C# library | Accepted, partly superseded by [0015](0015-the-port-no-longer-reads-the-decomp.md) and [0018](0018-the-port-fixes-bugs-and-sets-enhancements.md) |
-| [0004](0004-record-ids.md) | Record ID scheme | Accepted, map objects' keys superseded by [0035](0035-chunks-as-records.md) |
-| [0005](0005-plugin-format.md) | Plugin format: JSON with comments, field-level overrides | Accepted, partly superseded by [0016](0016-sequences-keep-the-originals-events.md) and [0036](0036-lazy-loading-by-file-layout.md) |
-| [0006](0006-tick-model-and-rng.md) | Tick model and RNG | Accepted, partly superseded by [0017](0017-the-core-steps-every-tick.md) |
-| [0007](0007-rom-versions.md) | ROM version support | Accepted, partly superseded by [0018](0018-the-port-fixes-bugs-and-sets-enhancements.md) |
-| [0008](0008-content-logic-layers.md) | Content logic: records, triggers, engine features, then Lua scripts | Accepted |
-| [0009](0009-code-organisation.md) | Code is organised by subsystem, and the Inspector is the one tool | Accepted, partly superseded by [0010](0010-editor-reads-plugins.md), [0011](0011-one-follow-camera.md) and [0015](0015-the-port-no-longer-reads-the-decomp.md) |
-| [0010](0010-editor-reads-plugins.md) | The editor reads only imported data | Accepted, partly superseded by [0012](0012-editor-holds-the-importer.md) |
-| [0011](0011-one-follow-camera.md) | One follow camera, with the original's modes | Accepted |
-| [0012](0012-editor-holds-the-importer.md) | The editor holds the importer and is the first run; code flows from the core to the runtime to the editor | Accepted, partly superseded by [0022](0022-views-library.md) |
-| [0013](0013-settings-in-the-options-menu.md) | Graphics and fidelity settings live in the game's own options menu, kept per player rather than per save | Accepted, partly superseded by [0023](0023-the-core-is-handed-its-settings-each-tick.md) and [0024](0024-the-options-are-pages-by-kind.md) |
-| [0014](0014-menus-keep-the-originals-layouts.md) | The menus keep the original's layouts at every screen size; new layouts are a modding feature after 1.0 | Accepted |
-| [0015](0015-the-port-no-longer-reads-the-decomp.md) | The port no longer reads the decomp; the rig grows its own index of the code | Accepted |
-| [0016](0016-sequences-keep-the-originals-events.md) | Sequences keep the original's event stream as an asset; samples are WAV | Accepted |
-| [0017](0017-the-core-steps-every-tick.md) | The core steps every tick, and per-frame behaviour is matched to a frame each system names in `Cadence` | Accepted |
-| [0018](0018-the-port-fixes-bugs-and-sets-enhancements.md) | The port fixes the original's bugs outright and puts enhancements behind settings; there's no fidelity toggle | Accepted, refined by [0023](0023-the-core-is-handed-its-settings-each-tick.md), added to for content by [0029](0029-content-fixes-wait-for-a-bugfix-mod.md) |
-| [0019](0019-how-the-core-tells-the-views.md) | How the core tells the views what changed: host calls and cues, events for lifecycle, polling for continuous state, returned endings | Accepted |
-| [0020](0020-one-effect-vocabulary.md) | One effect vocabulary for spells, potions and enchantments: records list effects of types the core implements, with Lua a reserved type | Accepted, partly superseded by [0021](0021-instant-effects-land-in-one-place.md) |
-| [0021](0021-instant-effects-land-in-one-place.md) | Instant effects land in one place for any spell, potion or flask; a potion record says how it's used, and a spell record whether it's an area | Accepted |
-| [0022](0022-views-library.md) | The runtime and the editor share a views library, `HBHT.Views`, in place of the editor linking the runtime's files; code flows from the core to the views to the runtime to the editor | Accepted |
-| [0023](0023-the-core-is-handed-its-settings-each-tick.md) | The core is handed what it needs of the settings each tick, an immutable record made from the player's with the command line's over them; nothing in the core reads `Settings` | Accepted |
-| [0024](0024-the-options-are-pages-by-kind.md) | The options are pages by kind (Audio, Video, Enhancements), in Title Case, and the sky's placement is off the menu | Accepted |
-| [0025](0025-chunks-load-off-the-main-thread.md) | Chunks load off the main thread where it can't change the game: what changes it stays on the main thread, reading ahead and building nodes outside the tree go to one builder thread, and the main thread never waits on it | Accepted |
-| [0026](0026-controls-are-bound-by-situation.md) | Controls are listed by what the player does in each situation, bound per device in the core, with conflicts checked within a situation and the essential controls never left unbound | Accepted |
-| [0027](0027-conversations-take-the-menus-controls.md) | Cut-scenes and conversations take the menus' cursor, Accept, Back and Close Menu, and have no controls of their own | Accepted |
-| [0028](0028-the-project-is-hbht.md) | The project is HBHT: the code is `HBHT.*`, the editor is `HBHT.Editor`, the tool is `hbht` and the data folder is `HBHT`; "aidyn" stays for the game's names and the imported data (record IDs, `aidyn.base`) | Accepted |
-| [0029](0029-content-fixes-wait-for-a-bugfix-mod.md) | The base import fixes only content that breaks the game; other content fixes wait for a bugfix mod | Accepted |
-| [0030](0030-the-import-welds-the-seams.md) | The import welds the seams between meshes, an option on by default: a change to how imported assets are drawn, which a mod couldn't carry | Accepted |
-| [0031](0031-one-item-type.md) | One item type: weapons and armor are items with a kind, their weapon-only fields grouped, requirements and bonuses keyed by stat, skill and element, and the lists about one item fields on it | Accepted |
-| [0032](0032-one-entity-type.md) | One entity type: a character sheet is optional, dialogue entities are entities, the sheet's skills and stats are keyed by ID, the weapon slots are named, and the lists about one entity fields on it | Accepted |
-| [0033](0033-closed-enums-become-records.md) | Closed enums become records: schools, elements, weapon skills (in place of weapon classes) and animation requests, keyed by the original's numbers | Accepted |
-| [0034](0034-scripts-as-typed-ops-with-a-node-speaker.md) | Scripts as typed ops with a node speaker: `dialogue` becomes `script`, one file per script, the speaker on the node, ops polymorphic on `op` with named parameters and their actor, one condition and one effect, and the same ops in triggers | Accepted |
-| [0035](0035-chunks-as-records.md) | Chunks as records: one `chunk` record per cell, keyed by its map set and the original's name for it, holding its map objects, which are keyed by their chunk; references to a cell are chunk IDs, monster parties are npcs or encounters, and a battle's own rules are on what starts it | Accepted |
-| [0036](0036-lazy-loading-by-file-layout.md) | Lazy loading by file layout: the base plugin's chunks and scripts are a file each, indexed by path and read on first use; mods load eagerly; the compiled cache of 0005 becomes an optimisation | Accepted |
-| [0037](0037-save-format-2.md) | Save format 2: a save from before the data format overhaul (format 1) is brought up silently as it's read, its IDs renamed and its map objects placed in their chunks, what can't be dropped and listed in the load's problems; the port writes only format 2 | Accepted |
-| [0038](0038-the-renderer-is-the-players-choice.md) | The renderer is the player's choice: Forward+ (the default), Mobile or Compatibility, written to `user://renderer.cfg` and taken up as the game next starts; the original's look is the same under all three, with likenesses where one can't draw something, and Forward+'s own features are for mods | Accepted, taking effect as the game next starts superseded by [0039](0039-changing-the-renderer-restarts-the-game.md) |
-| [0039](0039-changing-the-renderer-restarts-the-game.md) | Changing the renderer restarts the game: the Video page's Renderer asks in a feathered box, saves trek to `restart.json`, restarts on the renderer chosen and comes back to the options at the Renderer, saying whether it changed; the choice is kept only once a run has started on it, and the row is left out of combat | Accepted |
-| [0040](0040-the-mouse-comes-first-on-the-keyboard.md) | The mouse comes first on the keyboard: mouse look by default, the left button A where there's no pointer to aim and the right B everywhere; in the menus a left click takes what's under it, the wheel scrolls the view, and Invert Mouse Y and Invert Camera Y are rows | Accepted |
-| [0041](0041-skill-checks-are-on-the-skill-records.md) | Skill checks are on the skill records: a `checks` field names each use the engine asks for (`script`, `lock`, `trap`, `harvest`, `secretDoor`, `craft`, `ambush`), each a check of who makes it, its weighted total, its Stamina and when it's paid; the step table is the progression record's, read from the ROM | Accepted |
-| [0042](0042-skill-actions-are-on-the-skill-records.md) | Skill actions are on the skill records: `actions` says where each is offered, whom it's for, what it uses and costs, its check and its effects in the spells' vocabulary (`heal` with an `amount`, `restoreStat`, `performance`), in 1.0's order; a craft names the manner its skill makes its recipes in, the potions' or armor's | Accepted |
-| [0043](0043-hitting-is-on-the-combat-record.md) | Hitting is on the combat record: `hitting` writes each attack's chance, critical roll and damage, the shield defence and protection in one vocabulary of terms (a stat, skill or quantity, weighted, by condition) summed and factors applied in order; Strength's tiers are its record's, read from the ROM | Accepted |
-| [0044](0044-the-ai-is-a-record.md) | The AI is a record (`aidyn:ai/0`), named by the combat record or an entity: a style table by weapon, spells and wits (an entity's `style` or `restyle` over it, the bosses' among them), the scores' weights, morale rows by condition with their bounds and roll, the leader's stat, the flight and the arms; the styles stay engine code | Accepted |
-| [0045](0045-the-wanderers-are-a-record.md) | The wanderers are a record (`aidyn:wanderers/0`), which an npc or encounter may replace with its own: how far they notice by request, fog and perception (the entity's, or a stat's), what the party's Stealth hides, how a chase runs, ambushes and gives up, and how near a talker faces the player; each object says whether it hunts (`hunts`), and a hunting npc talks as it catches the player | Accepted |
-| [0046](0046-the-engines-numbers-are-read-not-kept-in-flags.md) | The engine's numbers are read, not kept in runs of flags: a derived flag's formula can compare what a condition op reads (`check.world` for the calendar and the weather, `check.terrain`, `check.bestStat`, `check.bestSkill`, which scripts and triggers can use too), and the importer makes 1.0's formulas over runs of bits these; the ones over the party's best skills, which 1.0 never writes, work | Accepted |
-| [0047](0047-a-battles-numbers-are-on-the-records.md) | A battle's numbers are on the records: the turns a round and the field on the stat they go by (Dexterity's `turns` and `field`), and the reach, enemy counts, trim, rewards and a weapon skill's improvement by use on the combat record, with a spell's on the magic record and a performance's on its effect; 12 enemies and 4 on the field stay the engine's room | Accepted |
-| [0048](0048-aspects-and-elements-are-records.md) | Aspects are records (`aidyn:aspect/1` Lunar, `/2` Solar) with factors by the part of the day and the moon's phase for fighting and casting, against the time where they fight at under 1; an element says which spells its resistance meets, by school, aspect, damage or any; a school lists its spellbook's order; and a spell may have hours of its own | Accepted |
-| [0049](0049-the-player-is-the-partys-leader.md) | The player is the party's leader, whom the new game record names, and the code names no entity: a mod plays the base story as someone else by patching Alaron's record, or another story by naming its own leader. Falling straight is on the body, a cut-scene's actors' sounds on the sounds record, and the captions say `{player}` | Accepted |
-| [0050](0050-the-players-size-is-the-bodys-and-the-map-sets.md) | The player's size in trek is his body's `trekRadius`, 0.5 as the original's unless it says otherwise, and no smaller than the map set's `minPlayerRadius`, which the base game's sets have at 0.5 and a mod's needn't have | Accepted |
-
-Statuses: **Proposed** means drafted and waiting for review. **Accepted** means agreed. **Superseded** means replaced by a later record, which it links to.
+| [0011](0011-one-follow-camera.md) | One follow camera, with the original's modes | The follow camera's class structure, one subsystem's design. [cameras](../systems/cameras.md#the-follow-camera-cameramode0) |
+| [0016](0016-sequences-keep-the-originals-events.md) | Sequences keep the original's event stream | Folded into 0005, which lists a sequence's asset beside the other formats. [audio](../formats/audio.md#in-the-base-plugin) |
+| [0021](0021-instant-effects-land-in-one-place.md) | Instant effects land in one place, and potions and areas are data | Folded into 0020; where each effect lands is the magic system's design. [magic](../systems/magic.md#how-effects-land) |
+| [0024](0024-the-options-are-pages-by-kind.md) | The options are pages by kind, in Title Case | Folded into 0013; the pages' layout is the options menu's design. [pause menu](../systems/pause-menu.md#options) |
+| [0027](0027-conversations-take-the-menus-controls.md) | Cut-scenes and conversations take the menus' controls | Folded into 0026. [pause menu](../systems/pause-menu.md#controls) |
+| [0030](0030-the-import-welds-the-seams.md) | The import welds the seams between meshes, as an option on by default | Its rule is folded into 0029; welding is one import option's design. [rendering](../systems/rendering.md#seams-between-meshes) |
+| [0031](0031-one-item-type.md) | One item type: weapons and armor are items with a kind | The item record's shape; its principles are 0051's. [items](../systems/items.md#the-records) |
+| [0032](0032-one-entity-type.md) | One entity type: a character sheet is optional, and dialogue entities are entities | The entity record's shape; its principles are 0051's. [characters](../systems/characters.md#the-records) |
+| [0033](0033-closed-enums-become-records.md) | Closed enums become records: schools, elements, weapon skills and animation requests | Four record types' shapes; the principle is 0051's and the keys are 0004's. [magic](../systems/magic.md#the-records) |
+| [0034](0034-scripts-as-typed-ops-with-a-node-speaker.md) | Scripts as typed ops with a node speaker | The script record's shape and its ops. [scripts](../systems/scripts.md#the-format) |
+| [0035](0035-chunks-as-records.md) | Chunks as records: one record per cell, keyed by its map set and name | The chunk record's shape; the keys are 0004's. [maps](../formats/maps.md#chunks-in-the-base-plugin) |
+| [0036](0036-lazy-loading-by-file-layout.md) | Lazy loading by file layout | Folded into 0005; how the loader reads the base plugin is its own design. [plugins](../systems/plugins.md#lazy-loading) |
+| [0039](0039-changing-the-renderer-restarts-the-game.md) | Changing the renderer restarts the game | Folded into 0038; how the restart works is the runtime's design. [rendering](../systems/rendering.md#the-renderers) |
+| [0040](0040-the-mouse-comes-first-on-the-keyboard.md) | The mouse comes first on the keyboard, and a click in the menus takes what's under it | The keyboard's defaults are folded into 0026; the rest is the menus' and the runtime's input design. [pause menu](../systems/pause-menu.md#controls) |
+| [0041](0041-skill-checks-are-on-the-skill-records.md) | Skill checks are on the skill records | One slice's record shape, an application of 0008 and 0051. [characters](../systems/characters.md#skill-checks) |
+| [0042](0042-skill-actions-are-on-the-skill-records.md) | Skill actions are on the skill records | One slice's record shape, an application of 0008 and 0051. [characters](../systems/characters.md#skill-actions) |
+| [0043](0043-hitting-is-on-the-combat-record.md) | Hitting is on the combat record | One slice's record shape, an application of 0008 and 0051. [combat actions](../systems/combat-actions.md#an-attack) |
+| [0044](0044-the-ai-is-a-record.md) | The AI is a record | One slice's record shape, an application of 0008 and 0051. [combat ai](../systems/combat-ai.md#the-ai-record) |
+| [0045](0045-the-wanderers-are-a-record.md) | The wanderers are a record | One slice's record shape, an application of 0008 and 0051. [wanderers](../systems/wanderers.md#wandering-noticing-and-chasing) |
+| [0047](0047-a-battles-numbers-are-on-the-records.md) | A battle's numbers are on the records | One slice's record shape, an application of 0008 and 0051. [combat](../systems/combat.md#a-turn) |
+| [0048](0048-aspects-and-elements-are-records.md) | Aspects are records, and an element says which spells it meets | One slice's record shape, an application of 0008 and 0051. [magic](../systems/magic.md#the-records) |
+| [0050](0050-the-players-size-is-the-bodys-and-the-map-sets.md) | The player's size in trek is his body's, held up by the map set's floor | Folded into 0049, which it corrected the day both were written. [movement](../systems/movement.md) |

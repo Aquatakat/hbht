@@ -5,7 +5,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Items;
 
 /// <summary>
-/// An item (ADR 0031): a weapon, a piece of armor, a shield or any other, with what the rules read of it (the original's
+/// An item (docs/systems/items.md#the-records): a weapon, a piece of armor, a shield or any other, with what the rules read of it (the original's
 /// <c>ItemInstance</c> and its kinds).
 /// </summary>
 public sealed class Item

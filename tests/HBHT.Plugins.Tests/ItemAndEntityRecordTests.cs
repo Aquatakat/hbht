@@ -2,7 +2,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Tests;
 
-/// <summary>The item and entity records of ADRs 0031–0033: what validation asks of them, and how a mod patches their keyed maps.</summary>
+/// <summary>The item and entity records (docs/systems/items.md#the-records, docs/systems/characters.md#the-records): what validation asks of them, and how a mod patches their keyed maps.</summary>
 public sealed class ItemAndEntityRecordTests : IDisposable
 {
     private readonly TempPlugins _temp = new();

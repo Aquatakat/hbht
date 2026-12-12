@@ -82,7 +82,7 @@ public enum TapeEventKind
     Stream,
 
     /// <summary>
-    /// The mouse put a cursor on a row, outside the pause menu (ADR 0040): <see cref="TapeEvent.Text"/> says whose, "box" (a conversation's
+    /// The mouse put a cursor on a row, outside the pause menu (docs/systems/pause-menu.md#controls): <see cref="TapeEvent.Text"/> says whose, "box" (a conversation's
     /// or a cut-scene's), "popup" (trek's question), "backdrop", "battleMenu" or "battleScroll" (the wheel, by
     /// <see cref="TapeEvent.Number"/>), and <see cref="TapeEvent.Number"/> the row.
     /// </summary>

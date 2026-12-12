@@ -4,7 +4,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Rom.Import;
 
 /// <summary>
-/// How a blow lands in 1.0 (ADR 0043): its chances, critical rolls, damage, shield defence and protection, as the hitting record's
+/// How a blow lands in 1.0 (docs/systems/combat-actions.md#an-attack): its chances, critical rolls, damage, shield defence and protection, as the hitting record's
 /// terms and factors. Facts from its code, which the port ported from the machine code before they came out into the combat record:
 /// <c>Combatant.MeleeChance</c> (<c>0x800622C4</c>), <c>Combat.RangedChance</c> (<c>0x80062F50</c>), <c>Combatant.ThrowChance</c>
 /// (<c>0x80064EFC</c>) with <c>Combat.WeatherPenalty</c> (<c>0x80062D78</c>), <c>Combatant.AdjustRoll</c> (<c>0x80062594</c>),

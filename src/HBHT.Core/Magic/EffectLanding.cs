@@ -7,7 +7,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Magic;
 
 /// <summary>
-/// A spell, potion or flask landing on one target (ADR 0021): whose effects they are, at what level and margin, who sent them and
+/// A spell, potion or flask landing on one target (docs/systems/magic.md#how-effects-land): whose effects they are, at what level and margin, who sent them and
 /// whom they land on.
 /// </summary>
 /// <param name="Source">The spell or potion, which a lasting record keeps.</param>
@@ -59,7 +59,7 @@ internal sealed class LandingResult
 }
 
 /// <summary>
-/// The one place a spell's, potion's or flask's effects land on a target (ADR 0021), whatever carries them: <c>Combatant.ApplySpellEffect</c>
+/// The one place a spell's, potion's or flask's effects land on a target (docs/systems/magic.md#how-effects-land), whatever carries them: <c>Combatant.ApplySpellEffect</c>
 /// (<c>0x800646E0</c>) for a spell, <c>Combatant.DrinkPotion</c> (<c>0x80064C84</c>) and <c>Entity::UsePotion</c> for a potion,
 /// <c>Combatant.FlaskExplosion</c> (<c>0x800652F8</c>) for a flask. What lasts is <see cref="EffectRules"/>'.
 /// </summary>

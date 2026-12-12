@@ -33,11 +33,11 @@ public sealed partial class Battle
     private HitFormulas? _formulas;
 
     /// <summary>
-    /// How a blow lands, the combat record's hitting (<see cref="CombatRecord.Hitting"/>, ADR 0043): each attack's chance, critical roll
+    /// How a blow lands, the combat record's hitting (<see cref="CombatRecord.Hitting"/>, docs/systems/combat-actions.md#an-attack): each attack's chance, critical roll
     /// and damage, the shield defence and protection.
     /// </summary>
     public HitFormulas Formulas => _formulas ??= new HitFormulas(
-        _rules.Hitting ?? throw new InvalidOperationException("The combat record has no hitting rules (ADR 0043), which every battle needs."));
+        _rules.Hitting ?? throw new InvalidOperationException("The combat record has no hitting rules (docs/systems/combat-actions.md#an-attack), which every battle needs."));
 
     /// <summary>
     /// The attacker's request by its weapon's animation (<c>Combat.AnimationByWeaponClass</c>, <c>0x800D27E0</c>,
@@ -83,14 +83,14 @@ public sealed partial class Battle
 
     /// <summary>
     /// The aspect on a chance (<c>Combatant.AspectScale</c>, <c>0x80062CF8</c>), by its record's factors for the part of the day
-    /// (<see cref="AspectRecord.Fighting"/>, ADR 0048): a Lunar attacker's × 1.25 at night and × 0.75 by day, a Solar one's the other
+    /// (<see cref="AspectRecord.Fighting"/>, docs/systems/magic.md#the-records): a Lunar attacker's × 1.25 at night and × 0.75 by day, a Solar one's the other
     /// way round.
     /// </summary>
     public int AspectScale(Character c, int chance) =>
         c.Rules.AspectOf(c.Aspect)?.Fighting is { } factors ? (short)(int)(chance * factors.At((int)PartOfDay)) : chance;
 
     /// <summary>
-    /// An attack's chance (ADR 0043): its formula's terms and factors (<see cref="HitFormulas.Chance"/>), then the attacker's aspect and
+    /// An attack's chance (docs/systems/combat-actions.md#an-attack): its formula's terms and factors (<see cref="HitFormulas.Chance"/>), then the attacker's aspect and
     /// the Troubadour's performance, at least the formula's least, as 16 bits as the original's.
     /// </summary>
     /// <param name="distance">The cells between the two, as the attack's caller truncates it.</param>
@@ -232,7 +232,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// A chance to learn from an attack (<c>Combatant.GainSkillExperience</c>, <c>0x80062650</c>): a d100, always; at or under what the
-    /// combat record gives a skill at <paramref name="level"/> (<see cref="CombatRecord.Improvement"/>, ADR 0047), the weapon skill's base
+    /// combat record gives a skill at <paramref name="level"/> (<see cref="CombatRecord.Improvement"/>, docs/systems/combat.md#a-turn), the weapon skill's base
     /// rises a level (<see cref="CharacterSkills.Train"/>).
     /// </summary>
     /// <param name="level">The weapon skill's modified level as the attack was made.</param>

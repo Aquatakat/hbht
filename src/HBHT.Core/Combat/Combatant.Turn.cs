@@ -8,7 +8,7 @@ public sealed partial class Combatant
 {
     /// <summary>
     /// The field's radius a modified <paramref name="value"/> of <paramref name="stat"/> gives alone (<c>UpdateRadius</c>'s first part):
-    /// how many of the stat's field thresholds it's above (<see cref="StatRecord.Field"/>, ADR 0047). 1.0's are Dexterity's: 0 at 0, 3
+    /// how many of the stat's field thresholds it's above (<see cref="StatRecord.Field"/>, docs/systems/combat.md#a-turn). 1.0's are Dexterity's: 0 at 0, 3
     /// for 1–3, 4 for 4–7, up to 13 for 37–38 and 14 above, which the cap takes back to 13.
     /// </summary>
     public static int RadiusFor(StatRecord stat, int value)
@@ -22,7 +22,7 @@ public sealed partial class Combatant
 
     /// <summary>
     /// Works out its field's radius (<c>Combatant.UpdateRadius</c>, <c>0x8005F29C</c>), by the combat record's field rules
-    /// (<see cref="FieldRules"/>, ADR 0047), whose numbers here are 1.0's: its modified Dexterity's band;
+    /// (<see cref="FieldRules"/>, docs/systems/combat.md#a-turn), whose numbers here are 1.0's: its modified Dexterity's band;
     /// then each timed effect in its slot's order, Haste adding its level and Stellar Gravity taking its level away, to
     /// no less than 1; then 1 at most while an opponent is within reach (<see cref="CombatantFlags.Engaged"/>, set or
     /// cleared here, which also stops a performance), or while performing, and 1 near the Shadow; 13 at most; and 0 for

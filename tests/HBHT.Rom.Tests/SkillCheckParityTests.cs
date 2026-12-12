@@ -10,7 +10,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The skill checks the base plugin's records carry (ADR 0041) against the port's code for them before they came out of it, kept here
+/// The skill checks the base plugin's records carry (docs/systems/characters.md#skill-checks) against the port's code for them before they came out of it, kept here
 /// as <see cref="Original"/>: every skill's party check, the secret door's search, locks, traps, the harvest, the battle's ambush roll
 /// and crafting, over parties of every size from the recruitable members, with their skills, attributes and Stamina varied and some
 /// of them dead, and many seeds.

@@ -8,7 +8,7 @@ namespace HBHT.Core.Combat;
 /// <summary>
 /// One of the Battle arenas (<c>aidyn:mapset/16</c>), where a battle plays: a chunk, whose reference points name the spawns
 /// (<c>good0a</c>–<c>bad4d</c>) and the flee points (<c>flee0</c>–<c>flee7</c>). The original numbers its 28 arenas by the order of the map
-/// set's chunks (<c>Zones.ArenaChunks</c>, <c>0x800DCA74</c>), which records name by their chunks instead (ADR 0035).
+/// set's chunks (<c>Zones.ArenaChunks</c>, <c>0x800DCA74</c>), which records name by their chunks instead (docs/formats/maps.md#chunks-in-the-base-plugin).
 /// </summary>
 public sealed record Arena(MapSetRecord Set, ChunkRecord Chunk)
 {

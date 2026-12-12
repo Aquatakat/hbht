@@ -170,7 +170,7 @@ public static class Casting
 
     /// <summary>
     /// The performance in play on a chance (<c>Combatant.TroubadourScale</c>, <c>0x80062C58</c>), by its scales at the bonus
-    /// (<see cref="PerformanceEffect"/>, ADR 0042): 1.0's Troubadour the party's side's × (1.05 + the bonus × 0.01), the enemies' ×
+    /// (<see cref="PerformanceEffect"/>, docs/systems/characters.md#skill-actions): 1.0's Troubadour the party's side's × (1.05 + the bonus × 0.01), the enemies' ×
     /// (0.95 − the bonus × 0.01), in single precision. With no bonus, or no performance, the chance as it is.
     /// </summary>
     public static int TroubadourScale(short chance, int troubadour, bool hostile, PerformanceEffect? performance)

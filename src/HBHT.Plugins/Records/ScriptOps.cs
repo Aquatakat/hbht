@@ -41,7 +41,7 @@ public enum WorldValue
 }
 
 /// <summary>
-/// One op of a script or a trigger (ADR 0034): a type the core implements, with named parameters, written with its <c>op</c>.
+/// One op of a script or a trigger (docs/systems/scripts.md#the-format): a type the core implements, with named parameters, written with its <c>op</c>.
 /// docs/systems/scripts.md lists every op with the original's command number. Each type says where it can run
 /// (<see cref="Use"/>); validation refuses it anywhere else, and the core passes over it there. A type no build knows loads as
 /// a plain <see cref="ScriptOp"/>, which does nothing and is reported.

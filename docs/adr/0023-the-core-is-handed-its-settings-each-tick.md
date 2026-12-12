@@ -1,6 +1,6 @@
 # 0023. The core is handed its settings each tick, made from the player's with the command line's over them
 
-Status: Accepted · Oct 21, 2026 · Refines [0018](0018-the-port-fixes-bugs-and-sets-enhancements.md)'s "a setting the core needs is passed to it like any other input", and supersedes [0013](0013-settings-in-the-options-menu.md)'s consequences on the runtime's `ApplySettings` and the command line's settings
+Status: Accepted · Oct 21, 2026
 
 ## Context
 

@@ -61,7 +61,7 @@ public sealed class Wanderer
     /// </summary>
     public int Perception { get; }
 
-    /// <summary>How it notices, hunts and gives up: its party's wanderers record, or the default (ADR 0045).</summary>
+    /// <summary>How it notices, hunts and gives up: its party's wanderers record, or the default (docs/systems/wanderers.md#wandering-noticing-and-chasing).</summary>
     public WanderRules Rules { get; }
 
     /// <summary>The party's position, in the world's X and Z (<c>Wanderer.position</c>).</summary>
@@ -169,7 +169,7 @@ public sealed class Wanderer
     /// One tick of <c>WanderTick</c> for this wanderer, checked in 1.0's code: its timer, noticing
     /// the player, giving up and ending a chase, turning to face him, moving on, and chasing, by its
     /// <see cref="Rules"/>. Returns whether it catches him: an encounter's ambush, or a hunting npc's
-    /// talk, the port's own (ADR 0045).
+    /// talk, the port's own (docs/systems/wanderers.md#wandering-noticing-and-chasing).
     /// </summary>
     internal bool Tick(in WanderTick tick)
     {
@@ -240,7 +240,7 @@ public sealed class Wanderer
         Body.GoTo(new Vector2(tick.Player.X, tick.Player.Z), chase.Within, walk: false);
         // The original also needs enemyHostileFlag, which nothing in 1.0 clears, and no dialogue, which
         // its hunters never have: a hunting npc would chase and never ambush. The port's catches the
-        // player and talks to him (ADR 0045).
+        // player and talks to him (docs/systems/wanderers.md#wandering-noticing-and-chasing).
         if (playerProx >= chase.Ambush)
             return false;
         var from = at with { Y = at.Y + 1 };

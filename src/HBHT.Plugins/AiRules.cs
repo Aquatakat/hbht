@@ -3,7 +3,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Plugins;
 
 /// <summary>
-/// What an AI record asks of its fields together (ADR 0044), and what the records that name one ask: a style for every combatant, weights
+/// What an AI record asks of its fields together (docs/systems/combat-ai.md#the-ai-record), and what the records that name one ask: a style for every combatant, weights
 /// that add to a byte score, morale rows the core can evaluate where they're read, bounds that hold, and an AI where one is named.
 /// </summary>
 internal static class AiRules

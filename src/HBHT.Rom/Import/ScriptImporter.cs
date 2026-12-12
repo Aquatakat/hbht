@@ -9,7 +9,7 @@ using HBHT.Rom.Text;
 namespace HBHT.Rom.Import;
 
 /// <summary>
-/// The scripts (Borg13): conversations, cut-scenes, backdrops and signs, as typed ops with a speaker on each node (ADR 0034).
+/// The scripts (Borg13): conversations, cut-scenes, backdrops and signs, as typed ops with a speaker on each node (docs/systems/scripts.md#the-format).
 /// docs/systems/scripts.md has the mapping from each of the original's commands to its op.
 /// </summary>
 internal static class ScriptImporter

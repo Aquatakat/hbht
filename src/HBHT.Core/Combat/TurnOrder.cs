@@ -24,7 +24,7 @@ public sealed class TurnOrder
 
     /// <summary>
     /// The turns a round a <b>base</b> <paramref name="value"/> of <paramref name="stat"/> gives (<c>Combatant.TurnsPerRound</c>,
-    /// <c>0x8005F4D0</c>), by the last of the stat's bands it reaches (<see cref="StatRecord.Turns"/>, ADR 0047); none under the first.
+    /// <c>0x8005F4D0</c>), by the last of the stat's bands it reaches (<see cref="StatRecord.Turns"/>, docs/systems/combat.md#a-turn); none under the first.
     /// 1.0's are Dexterity's: none at 0, 1 below 18, 1 or 2 by the toggle to 24, 2 to 29, 2 or 3 by the toggle to 34, and 3 from 35.
     /// The base is capped, as the original's (<c>Stats.Base</c>, <c>0x8007B4D0</c>), at 30 in the data, so 35 isn't reached.
     /// </summary>

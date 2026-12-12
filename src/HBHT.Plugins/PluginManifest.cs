@@ -98,7 +98,7 @@ public static class BasePlugin
     /// 52 reads the last of the code's content tables (roadmap 1H): the actors combat always animates (<c>alwaysAnimated</c> on actors),
     /// the title screen's fly-throughs (<c>aidyn:title/0</c>) and the places each map set puts the player by number (<c>spawns</c>).
     /// 53 writes how each potion is used (<c>use</c>: drunk in trek, in a battle, or thrown) and which spells the AI treats as an area
-    /// (<c>area</c> on the spell, where the combat record's <c>areaSpells</c> was), ADR 0021.
+    /// (<c>area</c> on the spell, where the combat record's <c>areaSpells</c> was), docs/systems/magic.md#how-effects-land.
     /// 54 gives the combat record who can't be attacked or cast at (<c>untargetable</c>), apart from who lets the party flee.
     /// 55 turns Alaron toward Oriana where the Goblin Ambush's end leaves him: the original's kept facing is its reversed one.
     /// 56 gives each chunk the world map region flag entering it sets (<c>region</c>).
@@ -121,17 +121,17 @@ public static class BasePlugin
     /// <c>appeal</c> and <c>presentation</c> with its sound; the camera object's <c>ticks</c>, <c>pitch</c> and <c>distance</c>; the scene
     /// object's <c>opened</c> and <c>destroyed</c>; the <c>tripwire</c>; loot's drops as a list with counts; the combat record's
     /// <c>lootGoldMultiplier</c>; and each journal entry listed by its own flag, without the derived flags 5556 on.
-    /// 68 is the format's second slice (ADRs 0031–0033): weapons and armor are items with a kind (<c>aidyn:item/0x07xx</c>), their
+    /// 68 is the format's second slice (docs/systems/plugins.md): weapons and armor are items with a kind (<c>aidyn:item/0x07xx</c>), their
     /// requirements and bonuses keyed by stat, skill and element; the dialogue entities are entities with no sheet, the four twins
     /// merged into their entities; the sheet's skills and stats keyed by ID and its weapons named; the combat, inventory, magic and
     /// progression lists about one entity or item on it; and schools, elements and animation requests are records, weapon skills
     /// in place of weapon classes.
-    /// 69 is the format's third slice (ADR 0034): <c>dialogue</c> records are <c>script</c> records (<c>aidyn:script/0xHHHH</c>), one
+    /// 69 is the format's third slice (docs/systems/scripts.md#the-format): <c>dialogue</c> records are <c>script</c> records (<c>aidyn:script/0xHHHH</c>), one
     /// file each under <c>records/scripts/</c> with a <c>label</c>; each node names its <c>speaker</c>, and SetSpeaker is gone; ops are
     /// typed and polymorphic on <c>op</c>, naming their actor, with one <c>condition</c> and one <c>effect</c> per node; the script map
     /// object is <c>script</c> with <c>plays</c> and <c>marks</c>, a reference point's <c>id</c> is its <c>mark</c>; and triggers' <c>if</c>
     /// and <c>do</c> hold the same ops.
-    /// 70 is the format's fourth slice (ADRs 0035, 0036): a <c>chunk</c> record per cell (<c>aidyn:chunk/8/C05</c>), one file each under
+    /// 70 is the format's fourth slice (docs/formats/maps.md#chunks-in-the-base-plugin): a <c>chunk</c> record per cell (<c>aidyn:chunk/8/C05</c>), one file each under
     /// <c>records/chunks/&lt;set&gt;/</c> and read on first use, holding what the map set's chunk entry and the <c>map</c> record held,
     /// the shared Borg9s copied into each cell, its collision an asset of its own (<c>aidyn:collision/0xHHHH</c>); map objects keyed by
     /// their chunk (<c>aidyn:mapobject/8/C05/17</c>); references to a cell as chunk IDs, arenas among them; the minimap on its map set;
@@ -159,31 +159,31 @@ public static class BasePlugin
     /// 84 carries the Goblin Ambush's end and the Shadow's cinematic as triggers on <c>battle.ended</c>, the camp scenes on
     /// <c>camp.started</c> and the cheats on <c>cheat.entered</c>, in place of the battle rules' <c>end</c>, the Shadow's <c>cinematic</c>
     /// and the camping record's <c>scenes</c>.
-    /// 85 gives the skills their checks (ADR 0041), each skill's <c>checks</c> (its script check, locks, traps, the harvest, secret
+    /// 85 gives the skills their checks (docs/systems/characters.md#skill-checks), each skill's <c>checks</c> (its script check, locks, traps, the harvest, secret
     /// doors, crafting and the battle's ambush roll), the progression record the step table (<c>steps</c>, read from the ROM), and
     /// the camping record the skill that lowers its ambush (<c>skill</c>, with <c>rangerCap</c> now <c>skillCap</c>).
-    /// 86 gives the skills their actions (ADR 0042), each skill's <c>actions</c> and <c>actionsTitle</c> (the Healer's Lay On Hands,
+    /// 86 gives the skills their actions (docs/systems/characters.md#skill-actions), each skill's <c>actions</c> and <c>actionsTitle</c> (the Healer's Lay On Hands,
     /// Heal With Herbs and Restore, the Troubadour's Perform, the Alchemist's and the Mechanic's crafting), with the <c>heal</c>
     /// effect's <c>amount</c>, the <c>restoreStat</c> and <c>performance</c> effects and a check's <c>passesAtTotal</c>, in place of
     /// the combat text's three skill rows.
-    /// 87 gives the combat record its hitting (ADR 0043): each attack's chance, critical roll and damage, the shield defence, protection
+    /// 87 gives the combat record its hitting (docs/systems/combat-actions.md#an-attack): each attack's chance, critical roll and damage, the shield defence, protection
     /// and the blow from behind as terms and factors; Strength's record its <c>tiers</c>, read from the ROM; and the magic record's
     /// cast chance its <c>critical</c>.
-    /// 88 writes the AI (ADR 0044), <c>aidyn:ai/0</c>: its style table, scores' weights, morale rows, leader, flight and arms, which the
+    /// 88 writes the AI (docs/systems/combat-ai.md#the-ai-record), <c>aidyn:ai/0</c>: its style table, scores' weights, morale rows, leader, flight and arms, which the
     /// combat record names as its <c>ai</c>; the thirteen bosses' <c>bossStyle</c> becomes their <c>restyle</c>.
-    /// 89 writes the wanderers (ADR 0045), <c>aidyn:wanderers/0</c>: how they notice, sneak is worked out, chase, ambush and face the
+    /// 89 writes the wanderers (docs/systems/wanderers.md#wandering-noticing-and-chasing), <c>aidyn:wanderers/0</c>: how they notice, sneak is worked out, chase, ambush and face the
     /// player; and each npc's and encounter's <c>hunts</c>.
     /// 90 makes the derived flags over the runs of flags 1.0 keeps numbers in checks of the numbers themselves (ADR 0046): the calendar's,
     /// the rain's and the party's best stats and skills'. The state flags record no longer names the runs, whose flags lose their labels.
-    /// 91 gives the combat record its <c>round</c>, <c>field</c>, <c>enemies</c>, <c>rewards</c> and <c>improvement</c> (ADR 0047), Dexterity's
+    /// 91 gives the combat record its <c>round</c>, <c>field</c>, <c>enemies</c>, <c>rewards</c> and <c>improvement</c> (docs/systems/combat.md#a-turn), Dexterity's
     /// record its <c>turns</c> and its <c>field</c>, read from the ROM as the enemies' <c>trim</c> is, and the performance its
     /// <c>improvement</c>; the magic record's becomes the same five numbers in place of its share alone.
-    /// 92 writes the aspects (ADR 0048), <c>aidyn:aspect/1</c> and <c>/2</c>, which entities, items and spells name; the elements' <c>school</c>,
+    /// 92 writes the aspects (docs/systems/magic.md#the-records), <c>aidyn:aspect/1</c> and <c>/2</c>, which entities, items and spells name; the elements' <c>school</c>,
     /// <c>aspect</c> and <c>everySpell</c>; Chaos's <c>spellbook</c>; a spell's <c>needsAspect</c> in place of two specials; and names the parts of
     /// the day in the magic record's cast chance, whose factors by the moon are Lunar's.
     /// 93 takes Alaron out of the code (ADR 0049): his body's <c>fallsStraight</c>, the sounds record's <c>body</c>, and <c>{player}</c> and
     /// <c>{PLAYER}</c> in the cinematics' captions.
-    /// 94 gives each map set its <c>minPlayerRadius</c> (ADR 0050), the 0.5 the player's sphere is in the original.
+    /// 94 gives each map set its <c>minPlayerRadius</c> (docs/systems/movement.md), the 0.5 the player's sphere is in the original.
     /// </summary>
     public const int ImporterVersion = 94;
 

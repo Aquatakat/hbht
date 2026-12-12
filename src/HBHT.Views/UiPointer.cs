@@ -4,7 +4,7 @@ using Godot;
 namespace HBHT.Views;
 
 /// <summary>
-/// The mouse in the menus (ADR 0040): a left click takes what's under it, which a view does by putting the cursor there and
+/// The mouse in the menus (docs/systems/ui.md#input): a left click takes what's under it, which a view does by putting the cursor there and
 /// pressing A through its host, so the click does just what A would, sounds and all; the wheel scrolls the view under it.
 /// </summary>
 public static class UiPointer

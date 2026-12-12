@@ -5,7 +5,7 @@ using HBHT.Rom.Engine;
 namespace HBHT.Rom.Import;
 
 /// <summary>
-/// 1.0's numbers for a battle's rounds, fields, enemies and rewards, and for learning by use (ADR 0047). Facts from its code, whose
+/// 1.0's numbers for a battle's rounds, fields, enemies and rewards, and for learning by use (docs/systems/combat.md#a-turn). Facts from its code, whose
 /// immediates they are, but for what the ROM keeps as tables: the field by Dexterity (<see cref="CharacterTables.DexterityFields"/>), on
 /// Dexterity's record, the enemies' trim (<see cref="ReadTrim"/>) and a spell's share (<see cref="CastingFactors.Improvement"/>).
 /// docs/systems/combat.md and combat-actions.md have how each plays.

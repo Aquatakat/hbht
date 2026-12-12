@@ -49,7 +49,7 @@ public sealed class Na10Import : IDisposable
     {
         public required string Dir { get; init; }
         public required PluginSet Set { get; init; }
-        /// <summary>Every chunk record (ADR 0035), read.</summary>
+        /// <summary>Every chunk record (docs/formats/maps.md#chunks-in-the-base-plugin), read.</summary>
         public required IReadOnlyList<ChunkRecord> ChunkRecords { get; init; }
         public required IReadOnlyList<MapSetRecord> MapSets { get; init; }
 
@@ -75,7 +75,7 @@ public sealed class Na10Import : IDisposable
 }
 
 /// <summary>
-/// The Battle arenas by the original's numbers, which records name by their chunks (ADR 0035): arena n is the nth Battlefields chunk in the
+/// The Battle arenas by the original's numbers, which records name by their chunks (docs/formats/maps.md#chunks-in-the-base-plugin): arena n is the nth Battlefields chunk in the
 /// ROM's table order (<c>Zones.ArenaChunks</c>), 0 A01, 1 A03, 2 C01 and so on.
 /// </summary>
 public static class Battlefield

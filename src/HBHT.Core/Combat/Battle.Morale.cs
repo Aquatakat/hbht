@@ -43,7 +43,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// A combatant's morale (<c>EnemyAI.Morale</c>, <c>0x80056FA8</c>), which clears its check: its record's, and each of its AI's morale
-    /// rows whose condition holds (ADR 0044), those marked own only for its own check; the sum taken as a signed byte, then held to the
+    /// rows whose condition holds (docs/systems/combat-ai.md#the-ai-record), those marked own only for its own check; the sum taken as a signed byte, then held to the
     /// AI's bounds. 1.0's: less 1 for its aspect against the time, 2 once a weakness has hit it, 1 with no Stamina, 1 with strictly fewer
     /// than half the enemies that began able, and 1 under a harmful effect; 2 more with fewer than half the party able, 3 more if its
     /// target has no Stamina (but not while it casts a friendly spell, session 11's), and 2 for the flag nothing sets; then for its own
@@ -224,7 +224,7 @@ public sealed partial class Battle
     /// Whether a reserve flees as it arrives (<c>EnemyAI.ReserveFleesOnArrival</c>, <c>0x80056E18</c>): only where there are flee
     /// points, with morale under its AI's fearless morale, and while more than half the enemies that began are still able (the
     /// original's test, the opposite of what one might expect); its record's morale and each of its AI's arriving rows that holds
-    /// (ADR 0044), held to the AI's bounds, against its roll on the combat stream. 1.0's: less 1 for its aspect against the
+    /// (docs/systems/combat-ai.md#the-ai-record), held to the AI's bounds, against its roll on the combat stream. 1.0's: less 1 for its aspect against the
     /// time, 4 with the leader gone or unable, and the leader's morale's say, from 2 to 11, against 2d6.
     /// </summary>
     internal bool ReserveFleesOnArrival(EntityRecord entity)

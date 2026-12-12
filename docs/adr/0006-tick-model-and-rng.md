@@ -1,12 +1,12 @@
-# 0006. Tick model and RNG
+# 0006. RNG, and how the original keeps time
 
-Status: Accepted · Sep 27, 2026 · The Time section is superseded by [0017](0017-the-core-steps-every-tick.md)
+Status: Accepted · Sep 27, 2026 · Revised Dec 12, 2026
 
 ## Context
 
 ### How the original keeps time
 
-Game time is counted in 60 Hz ticks (`TICKSPERSECOND`, `world.h`). The game does not run one logic step per tick. It runs **once per rendered frame**, with an integer `delta`:
+Game time is counted in 60 Hz ticks (the file and function names in this section are the decomp's). The game does not run one logic step per tick. It runs **once per rendered frame**, with an integer `delta`:
 
 - At the start of each frame, the game drains the controller queue. The number of queued 60 Hz polls becomes `delta`.
 - `DeltaCap` (`Controller.h`) clamps `delta` to **1–6**. At the game's usual frame rate, a frame covers several ticks.
@@ -35,14 +35,11 @@ Cosmetic effects draw from the gameplay stream every frame, so the stream's posi
 
 ### Time
 
-- The core's unit of time is the **60 Hz tick**. The core's main entry point is `Step(ticks)`, and ported code receives `ticks` exactly where the original receives `delta`.
-- The runtime drives the core on a **fixed cadence**, decoupled from rendering. Godot renders at any frame rate and interpolates between core states.
-- The **cadence is a fidelity setting**. The default steps at the original's typical delta, so per-frame behaviour happens as often as it did on hardware. That delta is measured in the rig first (see below). A smooth profile steps one tick at a time.
-- Anything that happens **once per step** rather than per tick gets a comment where it is ported and an entry in a list. These are the systems whose behaviour changes with cadence.
+The core's unit of time is the 60 Hz tick. [0017](0017-the-core-steps-every-tick.md) says how the core steps and how per-frame behaviour is matched.
 
 ### Randomness
 
-- Port the generator exactly, including the integer-range and float conversions. Confirm the float conversion against the emulator, because the decomp's signedness there is unclear.
+- Port the generator exactly, including the integer-range and float conversions.
 - The core takes randomness through an `IRandom` interface. Nothing calls a global generator.
 - The reimplementation uses **separate named streams**, all using the original generator: `combat`, `loot`, `world` (weather and camp ambushes), `wander`, and `cosmetic`. Cosmetic effects can no longer shift combat and loot results. Stream states live in the save.
 - New games seed the streams from `0x3DBB6CD`, to stay faithful to the original. Loaded games restore the saved stream states.
@@ -59,5 +56,4 @@ Tests compare **formulas, not stream positions**. The emulator captures the exac
 
 - Battles and loot are testable against the emulator even though the live stream order can't be reproduced.
 - Combat outcomes stop depending on frame rate and effects. This is a deliberate difference from the original, which a player can't observe.
-- The rig needs two follow-ups: measure the distribution of `delta` in trek and in combat (a gdb breakpoint on the frame loop, or a sampled `bst.py` read), and get the gdb watchpoint working with checkpoint states, which is currently blocked by the known state-loading issue in the [rig doc](../reference-rig.md).
 - `bst.py` can report "RNG steps since boot" for any state. It's a cheap sanity check for future captures.

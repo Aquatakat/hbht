@@ -109,7 +109,7 @@ public class TextImportTests
         var models = EntityModels.Read(rom);
         var entities = CharacterImporter.BuildEntities(db, models);
 
-        // The 221 entities with sheets and the 33 dialogue entities that are not an entity too (ADR 0032).
+        // The 221 entities with sheets and the 33 dialogue entities that are not an entity too (docs/systems/characters.md#the-records).
         Assert.Equal(254, entities.Count);
         var withSheets = entities.Where(r => r.Sheet is not null).ToList();
         Assert.Equal(221, withSheets.Count);

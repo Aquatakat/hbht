@@ -7,7 +7,7 @@ namespace HBHT.Rom.Engine;
 /// Which of the Battle arenas a battle takes by the terrain of the chunk it starts in (<c>BattleSetup.ChooseArena</c>,
 /// <c>0x80008698</c> in 1.0): a switch through the jump table at <c>0x800CD400</c>, which this carries as a fact, checked
 /// against 1.0's code. Each case is a roll over a range of arenas, or for terrains 20–22 one of two ranges, each half the
-/// time. A record names an arena by its chunk (ADR 0035), which the importer finds by its number (<see cref="Chunks"/>).
+/// time. A record names an arena by its chunk (docs/formats/maps.md#chunks-in-the-base-plugin), which the importer finds by its number (<see cref="Chunks"/>).
 /// </summary>
 public static class Arenas
 {

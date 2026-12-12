@@ -18,7 +18,7 @@ public static class Ids
     /// <summary>The script in Borg13 archive index <paramref name="borg"/>, <c>aidyn:script/0x…</c>.</summary>
     public static RecordId Script(int borg) => RecordId.Hex(RecordTypes.Script, borg);
 
-    /// <summary>The base game's chunk named <paramref name="name"/> in map set <paramref name="mapSet"/>, <c>aidyn:chunk/8/C05</c> (ADR 0035).</summary>
+    /// <summary>The base game's chunk named <paramref name="name"/> in map set <paramref name="mapSet"/>, <c>aidyn:chunk/8/C05</c> (docs/formats/maps.md#chunks-in-the-base-plugin).</summary>
     public static RecordId Chunk(int mapSet, string name) => RecordId.Parse($"{RecordId.BaseNamespace}:{RecordTypes.Chunk}/{mapSet}/{name}");
 
     /// <summary>Object <paramref name="index"/> of the base game's chunk <paramref name="name"/> in <paramref name="mapSet"/>, <c>aidyn:mapobject/8/C05/17</c>.</summary>
@@ -33,12 +33,12 @@ public static class Ids
 }
 
 /// <summary>
-/// Shorthands for the record IDs of items, stats, skills, schools, elements and requests (ADRs 0031–0033). Not imported statically, as
+/// Shorthands for the record IDs of items, stats, skills, schools, elements and requests. Not imported statically, as
 /// <see cref="Ids"/> is: their names are the core's types' (<c>Stat</c>, <c>Item</c>), so tests write <c>RecordIds.Stat(4)</c>.
 /// </summary>
 public static class RecordIds
 {
-    /// <summary>Item <paramref name="n"/>, <c>aidyn:item/0x…</c>: weapons 0x07…, body armor 0x05…, shields 0x06… and the rest (ADR 0031).</summary>
+    /// <summary>Item <paramref name="n"/>, <c>aidyn:item/0x…</c>: weapons 0x07…, body armor 0x05…, shields 0x06… and the rest (docs/systems/items.md#the-records).</summary>
     public static RecordId Item(int n) => RecordId.Hex(RecordTypes.Item, n);
 
     /// <summary>Stat <paramref name="n"/>, <c>aidyn:stat/n</c>: 0 Intelligence to 6 Level.</summary>
@@ -65,7 +65,7 @@ public static class RecordIds
 
 /// <summary>
 /// The base game's potions and flasks, by the low byte of their item ID (the original's <c>PotionEnum</c>): potion <c>n</c> is
-/// <c>aidyn:item/0x10nn</c>. The core knows potions only by their records (ADR 0021); tests name the base game's by these.
+/// <c>aidyn:item/0x10nn</c>. The core knows potions only by their records (docs/systems/magic.md#how-effects-land); tests name the base game's by these.
 /// </summary>
 public enum BasePotion
 {

@@ -3,7 +3,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.TestSupport;
 
-/// <summary>Chunk records built by hand for tests that need a chunk's objects and little else (ADR 0035).</summary>
+/// <summary>Chunk records built by hand for tests that need a chunk's objects and little else (docs/formats/maps.md#chunks-in-the-base-plugin).</summary>
 public static class TestChunk
 {
     /// <summary>

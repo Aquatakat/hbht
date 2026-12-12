@@ -96,13 +96,13 @@ public sealed record AssetFile(RecordId Id, string Extension, string Path, strin
 /// earlier plugin's record as a JSON Merge Patch (RFC 7386), except that a keyed list merges element by element
 /// (<see cref="MergePatch"/>). An object's <c>$schema</c>, for editors, is ignored. The base plugin's records of a type with a
 /// <see cref="RecordTypeInfo.LazyFolder"/>, a file each named for its key, are indexed by their path and read when first asked for
-/// (ADR 0036).
+/// (docs/systems/plugins.md#lazy-loading).
 /// </remarks>
 public sealed class PluginSet
 {
     // The records read: every plugin's but the base plugin's lazily indexed ones (_lazy) until each is first asked for.
     private readonly ConcurrentDictionary<RecordId, JsonObject> _records = [];
-    // The base plugin's records a file each, by ID, read on first use (ADR 0036). Fixed once the set has loaded.
+    // The base plugin's records a file each, by ID, read on first use (docs/systems/plugins.md#lazy-loading). Fixed once the set has loaded.
     private readonly Dictionary<RecordId, string> _lazy = [];
     private readonly Lock _lazyLock = new();
     // By record, then setter path (FieldConflict.Path), the plugins that set it, in load order.
@@ -185,7 +185,7 @@ public sealed class PluginSet
 
     /// <summary>
     /// <see cref="LoadInstalled"/> after <see cref="BasePlugin.Require"/>, then <see cref="Validate"/> of every record but the base
-    /// plugin's lazily indexed ones that nothing has read (ADR 0036), which are the importer's own, read back as the import ends
+    /// plugin's lazily indexed ones that nothing has read (docs/systems/plugins.md#lazy-loading), which are the importer's own, read back as the import ends
     /// (<c>BaseImporter</c>): it throws an <see cref="IOException"/> saying to import if the base plugin isn't there, or was written by
     /// an importer other than the current one, and an <see cref="InvalidDataException"/> with the <see cref="ValidationReport"/> if a
     /// record can't be read. The runtime and the CLI load by it, so a mod's mistake stops the game with its name rather than being
@@ -209,7 +209,7 @@ public sealed class PluginSet
     /// around.
     /// </summary>
     /// <param name="unread">
-    /// Whether to read and check the base plugin's lazily indexed records that nothing has read yet (ADR 0036), as the editor and
+    /// Whether to read and check the base plugin's lazily indexed records that nothing has read yet (docs/systems/plugins.md#lazy-loading), as the editor and
     /// the import do; without, as the runtime starts, they're left unread.
     /// </param>
     public ValidationReport Validate(bool unread = true)
@@ -244,14 +244,14 @@ public sealed class PluginSet
                 .Concat(BattleNumberRules.Problems(record, this)).Concat(MagicKindRules.Problems(record, this)))
                 problems.Add(new RecordProblem(id, path, Blame(id, path), message));
         }
-        // ADR 0035: one chunk to a cell, the later plugin's claim the problem.
+        // docs/formats/maps.md#chunks-in-the-base-plugin: one chunk to a cell, the later plugin's claim the problem.
         foreach (var (chunk, holder) in ChunkIndex.For(this).Clashes)
             problems.Add(new RecordProblem(chunk, "", Blame(chunk, ""), $"It claims the cell {holder} already has."));
         return new ValidationReport(problems.OrderBy(p => p.Record.ToString(), StringComparer.Ordinal).ToList());
     }
 
     /// <summary>
-    /// What a skill's actions ask of their fields together (ADR 0042): a place to be offered, a target or a craft but
+    /// What a skill's actions ask of their fields together (docs/systems/characters.md#skill-actions): a place to be offered, a target or a craft but
     /// not both, a check the user makes, Stamina of their own paid first, effects to land, a performance its user's alone in the battle,
     /// and a stat to restore chosen only in the Party tab.
     /// </summary>
@@ -300,14 +300,14 @@ public sealed class PluginSet
 
     /// <summary>
     /// What a record's type asks of its fields together, which their shapes alone can't say: a weapon's own fields on a weapon alone
-    /// (ADR 0031), an entity's combat traits and free training only with a sheet and training as another only without one (ADR 0032),
+    /// (docs/systems/items.md#the-records), an entity's combat traits and free training only with a sheet and training as another only without one (docs/systems/characters.md#the-records),
     /// each script or trigger op where it can run, a camera move with one target, and a range only on a trigger's condition
-    /// (ADR 0034), a check flag's check one a formula can read (ADR 0046), a step table that rises from 0 and no Stamina or summed levels on a check the party makes together (ADR 0041),
-    /// skill actions the core can carry out (ADR 0042), and hitting formulas it can evaluate, with a stat's tiers rising (ADR 0043).
-    /// An AI record's, and an AI named where it's named, are <see cref="AiRules"/>' (ADR 0044).
-    /// A wanderers record's, and the wanderers an npc or encounter plays by, are <see cref="WandererRules"/>' (ADR 0045).
-    /// A battle's numbers, on the combat, stat, magic, skill and loot records, are <see cref="BattleNumberRules"/>' (ADR 0047).
-    /// A new game's leader is an entity who can fight and walk the world (ADR 0049), and the player's sphere has a size (ADR 0050).
+    /// (docs/systems/scripts.md#the-format), a check flag's check one a formula can read (ADR 0046), a step table that rises from 0 and no Stamina or summed levels on a check the party makes together (docs/systems/characters.md#skill-checks),
+    /// skill actions the core can carry out (docs/systems/characters.md#skill-actions), and hitting formulas it can evaluate, with a stat's tiers rising (docs/systems/combat-actions.md#an-attack).
+    /// An AI record's, and an AI named where it's named, are <see cref="AiRules"/>' (docs/systems/combat-ai.md#the-ai-record).
+    /// A wanderers record's, and the wanderers an npc or encounter plays by, are <see cref="WandererRules"/>' (docs/systems/wanderers.md#wandering-noticing-and-chasing).
+    /// A battle's numbers, on the combat, stat, magic, skill and loot records, are <see cref="BattleNumberRules"/>' (docs/systems/combat.md#a-turn).
+    /// A new game's leader is an entity who can fight and walk the world (ADR 0049), and the player's sphere has a size (docs/systems/movement.md).
     /// </summary>
     private static IEnumerable<(string Path, string Message)> Rules(object? record, PluginSet set)
     {
@@ -597,7 +597,7 @@ public sealed class PluginSet
 
     public bool Contains(RecordId id) => _records.ContainsKey(id) || _lazy.ContainsKey(id);
 
-    /// <summary>Whether the record has been read: every record but the base plugin's lazily indexed ones, until each is asked for (ADR 0036).</summary>
+    /// <summary>Whether the record has been read: every record but the base plugin's lazily indexed ones, until each is asked for (docs/systems/plugins.md#lazy-loading).</summary>
     public bool IsRead(RecordId id) => _records.ContainsKey(id);
 
     /// <summary>The ID of the plugin that defines the record, or null if none does.</summary>
@@ -716,7 +716,7 @@ public sealed class PluginSet
 
     /// <summary>
     /// The record's JSON: read already, or one of the base plugin's lazily indexed records, read now, once, under a lock, from
-    /// whichever thread asks first (ADR 0036). A file that holds another record than its path names is an
+    /// whichever thread asks first (docs/systems/plugins.md#lazy-loading). A file that holds another record than its path names is an
     /// <see cref="InvalidDataException"/>.
     /// </summary>
     private JsonObject? Json(RecordId id)
@@ -741,7 +741,7 @@ public sealed class PluginSet
 
     /// <summary>
     /// A top-level string field of a record, such as a chunk's <c>borg</c>, without reading the record if it hasn't been: a lazily
-    /// indexed record's file is scanned for the field and not kept (ADR 0036). Null if the record or the field isn't there, or
+    /// indexed record's file is scanned for the field and not kept (docs/systems/plugins.md#lazy-loading). Null if the record or the field isn't there, or
     /// the field isn't a string.
     /// </summary>
     public string? PeekString(RecordId id, string field)
@@ -906,7 +906,7 @@ public sealed class PluginSet
         else if (o["patch"] is JsonValue patchValue && o["id"] is null)
         {
             var id = ParseId(file, patchValue);
-            // A patch reads a lazily indexed record as it loads, so that it merges and the conflict report sees it (ADR 0036).
+            // A patch reads a lazily indexed record as it loads, so that it merges and the conflict report sees it (docs/systems/plugins.md#lazy-loading).
             if (!_records.ContainsKey(id) && _lazy.ContainsKey(id) && Json(id) is { } read)
             {
                 foreach (var (field, _) in read)

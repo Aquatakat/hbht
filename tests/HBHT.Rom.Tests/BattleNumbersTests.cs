@@ -7,7 +7,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The rounds, fields, enemies, rewards and learning by use the importer writes (ADR 0047), against 1.0's tables and the port's code for
+/// The rounds, fields, enemies, rewards and learning by use the importer writes (docs/systems/combat.md#a-turn), against 1.0's tables and the port's code for
 /// them before they came out of it; and a mod's.
 /// </summary>
 public sealed class BattleNumbersTests(Na10Import fixture)
@@ -48,7 +48,7 @@ public sealed class BattleNumbersTests(Na10Import fixture)
             Assert.Equal(JsonSerializer.Serialize(expected, PluginJson.Options), JsonSerializer.Serialize(actual, PluginJson.Options));
     }
 
-    /// <summary>The port's code from before ADR 0047, over every level and Dexterity.</summary>
+    /// <summary>The port's code from before docs/systems/combat.md#a-turn, over every level and Dexterity.</summary>
     [Fact]
     public void TheNumbersGiveWhatTheCodeTheyCameOutOfGave()
     {

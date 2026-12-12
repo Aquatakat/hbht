@@ -12,12 +12,12 @@ public sealed record SaveUpconversion(int From, IReadOnlyList<string> Dropped);
 
 /// <summary>
 /// Brings a format-1 save up to format 2 (ADR 0037) by rewriting its JSON before it's read: format 1 is the save as the port wrote
-/// it before the data format overhaul (ADRs 0031–0036), which renamed the IDs it names and one field. Nothing is asked of the
+/// it before the data format overhaul (docs/systems/saves.md), which renamed the IDs it names and one field. Nothing is asked of the
 /// player: what can't be brought up is left out and said in <see cref="SaveUpconversion.Dropped"/>.
 /// </summary>
 public static class SaveUpconverter
 {
-    /// <summary>The four dialogue entities that merged into the entity of the same name (ADR 0032), by key.</summary>
+    /// <summary>The four dialogue entities that merged into the entity of the same name (docs/systems/characters.md#the-records), by key.</summary>
     public static IReadOnlyDictionary<string, string> Twins { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         ["0x1404"] = "0x02DD", // Cadme
@@ -76,7 +76,7 @@ public static class SaveUpconverter
         return dropped;
     }
 
-    /// <summary>A record ID as format 2 names it: the renames of ADRs 0031, 0032, 0034 and 0035 that need nothing but the ID.</summary>
+    /// <summary>A record ID as format 2 names it: the renames of items, entities, scripts and minimaps, which need nothing but the ID.</summary>
     public static string Rename(string id)
     {
         if (Split(id) is not (var ns, var type, var key))

@@ -1,6 +1,6 @@
 # 0049. The player is the party's leader, whom the new game record names
 
-Status: Accepted · Dec 12, 2026 · That the player's sphere is 0.5 whoever leads is superseded by [0050](0050-the-players-size-is-the-bodys-and-the-map-sets.md)
+Status: Accepted · Dec 12, 2026
 
 ## Context
 
@@ -20,14 +20,13 @@ Status: Accepted · Dec 12, 2026 · That the player's sphere is 0.5 whoever lead
 - **The sounds a cut-scene's actors keep are the sounds record's `body`**, Alaron's profile in the base game, and the leader among them has their own.
 - **The cinematics' captions say `{player}` and `{PLAYER}`**, as scripts' text already did, rather than being searched for "Alaron".
 - **A leader with member flags joins by them** as a new game starts, so no script offers them again.
-- **The player's sphere in trek stays 0.5**, whoever leads. It isn't Alaron's: his record's radius is 0.7, which he has in battles and cut-scenes. The world's ways through are made for 0.5, and the reachability check and the playthrough bot walk by it.
+- **The player's size in trek is the leader's body's and the place's.** 1.0 walks the player as a sphere of 0.5 whoever he is, which isn't Alaron's own 0.7. A body has a `trekRadius`, 0.5 left out, and a map set a `minPlayerRadius`, the smallest the player's sphere is there, since a place's gaps and steps are made for a size. The base game's sets have 0.5, so it plays as before whoever leads; a mod's set has no floor unless it says so ([movement](../systems/movement.md)). A share of the body's `radius` was considered and dropped by the user: it would make most of the base party smaller or bigger than the world is made for.
 - **`PluginSet.Validate` refuses** a `leader` who isn't an entity, whom no plugin has, or who has no sheet or body.
 
 ## Consequences
 
-- The base plugin plays as before. `ProtagonistTests` holds the captions, sounds and falling rule to what the code did, and plays the game as someone else both ways.
+- The base plugin plays as before. `ProtagonistTests` plays the game as someone else both ways.
 - A save keeps who leads it, so one made before a mod named another leader goes on with the old one.
 - If a script has the leader leave, whoever moves up is the player from then on, model and all.
-- The importer is 93, and the game needs importing again.
 - The four cinematics are pre-animated scenes with Alaron's model in them, so a mod with another hero replaces those scenes' assets or the cinematics.
 - The original's saves still need Alaron first, as their format has his name and spells in places of their own.

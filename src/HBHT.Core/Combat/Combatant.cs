@@ -36,7 +36,7 @@ public enum CombatantFlags : ushort
     /// <summary>An opponent is within reach, which holds its field to 1.</summary>
     Engaged = 1 << 7,
 
-    // Flags 8 and 9, 1.0's Lay On Hands and Heal With Herbs, are the skill action it holds (Combatant.SkillAction, ADR 0042).
+    // Flags 8 and 9, 1.0's Lay On Hands and Heal With Herbs, are the skill action it holds (Combatant.SkillAction, docs/systems/characters.md#skill-actions).
 
     /// <summary>A reserve that has just joined the battle.</summary>
     Newcomer = 1 << 10,

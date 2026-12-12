@@ -82,7 +82,7 @@ public sealed partial class Battle : IMagicHost
     /// <summary>The Troubadour's bonus (<c>+0x13</c>), which session 9 sets: the performance's level, its check's step.</summary>
     public int TroubadourBonus { get; internal set; }
 
-    /// <summary>The performance in play (ADR 0042), whose scales the bonus works through; null with none.</summary>
+    /// <summary>The performance in play (docs/systems/characters.md#skill-actions), whose scales the bonus works through; null with none.</summary>
     public PerformanceEffect? Performance { get; internal set; }
 
     bool IMagicHost.ReservesLeft => NextReserve < Enemies.Count;
@@ -136,7 +136,7 @@ public sealed partial class Battle : IMagicHost
 
     /// <summary>
     /// Whether healing is barred: the Shadow is in the battle, so potions drunk heal nothing (<c>Entity.HealPercent</c>,
-    /// <c>0x800715DC</c>) and a skill's action that heals is refused (<c>Party.LayOnHands</c>, <c>Party.HealWithHerbs</c>, ADR 0042). The pause menu's Party
+    /// <c>0x800715DC</c>) and a skill's action that heals is refused (<c>Party.LayOnHands</c>, <c>Party.HealWithHerbs</c>, docs/systems/characters.md#skill-actions). The pause menu's Party
     /// tab, game mode 3, isn't barred.
     /// </summary>
     public bool HealingBarred => Shadow is not null;

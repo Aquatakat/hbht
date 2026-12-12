@@ -319,7 +319,7 @@ public class ScriptImportTests
     public void DbIdsNameRecordsByTheirWholeId()
     {
         Assert.Equal(RecordId.Parse("aidyn:entity/0x023F"), DbRecordIds.For(new ItemId(0x023F)));
-        // A dialogue entity is an entity (ADR 0032), and the four twins are the entity they are twins of.
+        // A dialogue entity is an entity (docs/systems/characters.md#the-records), and the four twins are the entity they are twins of.
         Assert.Equal(RecordId.Parse("aidyn:entity/0x1403"), DbRecordIds.For(ItemId.Of(DbType.DialogEntity, 3)));
         Assert.Equal(RecordId.Parse("aidyn:entity/0x02DD"), DbRecordIds.For(ItemId.Of(DbType.DialogEntity, 4)));
         Assert.Equal(RecordTypes.Item, DbRecordIds.For(ItemId.Of(DbType.Shield, 1))!.Value.Type);

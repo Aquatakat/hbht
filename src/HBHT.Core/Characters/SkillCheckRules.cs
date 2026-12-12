@@ -3,7 +3,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Characters;
 
-/// <summary>What the engine asks a skill check for (<see cref="SkillChecks"/>, ADR 0041).</summary>
+/// <summary>What the engine asks a skill check for (<see cref="SkillChecks"/>, docs/systems/characters.md#skill-checks).</summary>
 public enum CheckUse
 {
     Script,
@@ -16,12 +16,12 @@ public enum CheckUse
 }
 
 /// <summary>
-/// The skill checks (ADR 0041): the step table a margin goes through (<see cref="ProgressionRecord.Steps"/>, <c>gSkillCheck</c>), and
+/// The skill checks (docs/systems/characters.md#skill-checks): the step table a margin goes through (<see cref="ProgressionRecord.Steps"/>, <c>gSkillCheck</c>), and
 /// each skill's checks (<see cref="SkillRecord.Checks"/>), made as their records say: who makes one, the total they make it with,
 /// the d100, and the Stamina it costs.
 /// </summary>
 /// <remarks>
-/// A mod's own skill isn't one a character holds (the 24 slots, ADR 0032), so only the original's skills and weapon skills are
+/// A mod's own skill isn't one a character holds (the 24 slots, docs/systems/characters.md#the-records), so only the original's skills and weapon skills are
 /// checked; a mod can change their checks, or move a use from one to another.
 /// </remarks>
 public sealed class SkillCheckRules(IReadOnlyList<SkillRecord> skills, IReadOnlyList<int> steps)

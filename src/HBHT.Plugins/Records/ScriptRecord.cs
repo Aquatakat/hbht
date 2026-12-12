@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace HBHT.Plugins.Records;
 
 /// <summary>
-/// A script (<c>aidyn:script/0xHHHH</c>, a Borg13): a conversation, cut-scene, backdrop, sign or the help menu (ADR 0034).
+/// A script (<c>aidyn:script/0xHHHH</c>, a Borg13): a conversation, cut-scene, backdrop, sign or the help menu (docs/systems/scripts.md#the-format).
 /// It's a graph of nodes that starts at node 0, run by the core's script runner. The base plugin writes each in a file of its
 /// own, <c>records/scripts/0xHHHH.json</c>.
 /// </summary>
@@ -24,7 +24,7 @@ namespace HBHT.Plugins.Records;
 /// </param>
 /// <param name="BattleRules">
 /// The rules of the battle this script starts when it's played from a script object, under its <paramref name="BattleFlag"/>
-/// (ADR 0035): the Goblin Ambush's and Lugash's. A battle an npc's script starts is the npc's, with the npc's rules.
+/// (docs/formats/maps.md#chunks-in-the-base-plugin): the Goblin Ambush's and Lugash's. A battle an npc's script starts is the npc's, with the npc's rules.
 /// </param>
 /// <param name="Rest">
 /// Eight hours pass when it ends: the camp scenes and the Campsite's own script

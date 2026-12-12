@@ -9,8 +9,8 @@ using HBHT.Rom.Maps;
 namespace HBHT.Rom.Import;
 
 /// <summary>
-/// Every chunk (ADR 0035): a record per cell, with the map set's entry for it (<see cref="WorldImporter.BuildCells"/>) and its
-/// Borg9's map objects, grid and drawn neighbours, a file each under <c>records/chunks/&lt;set&gt;/</c> (ADR 0036); and each Borg9's
+/// Every chunk (docs/formats/maps.md#chunks-in-the-base-plugin): a record per cell, with the map set's entry for it (<see cref="WorldImporter.BuildCells"/>) and its
+/// Borg9's map objects, grid and drawn neighbours, a file each under <c>records/chunks/&lt;set&gt;/</c> (docs/systems/plugins.md#lazy-loading); and each Borg9's
 /// collision, an asset the chunks copied from it share.
 /// </summary>
 internal static class MapImporter

@@ -8,7 +8,7 @@ namespace HBHT.Rom.Import;
 /// under <c>assets/aidyn/</c>, keyed by record ID. The output is deterministic: the same ROM and
 /// <see cref="BasePlugin.ImporterVersion"/> always give the same bytes. It's read back whole before it replaces the last import, so
 /// a record the plugin set can't read is the importer's error, found here, and the runtime needn't read the base plugin's lazily
-/// loaded records to check them (ADR 0036).
+/// loaded records to check them (docs/systems/plugins.md#lazy-loading).
 /// </summary>
 /// <remarks>
 /// The families of records each have an importer, which builds them from what an <see cref="ImportContext"/>

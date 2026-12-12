@@ -14,7 +14,7 @@ using HBHT.TestSupport;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// How a blow lands by the base plugin's hitting (ADR 0043) against the port's code for it before it came out of it, kept here as
+/// How a blow lands by the base plugin's hitting (docs/systems/combat-actions.md#an-attack) against the port's code for it before it came out of it, kept here as
 /// <see cref="Original"/>: the three chances, a hit's damage before the resistances, protection, the shield defence, the blow from
 /// behind and the critical roll, over battles in four arenas whose combatants are moved, turned, rearmed, tired, held and changed in
 /// their stats and skills, at every part of the day and in all weather, with many seeds.

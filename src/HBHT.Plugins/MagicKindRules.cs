@@ -3,7 +3,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Plugins;
 
 /// <summary>
-/// What aspects, schools and elements ask of their fields and of what names them (ADR 0048): an aspect, school or element a plugin
+/// What aspects, schools and elements ask of their fields and of what names them (docs/systems/magic.md#the-records): an aspect, school or element a plugin
 /// has where one is named, factors that aren't below 0, and a moon's table of a factor a phase.
 /// </summary>
 internal static class MagicKindRules

@@ -31,7 +31,7 @@ public enum KeyKind
 /// <param name="Views">Other classes its records read as: <see cref="DbRecord"/> reads a DB record's name, portrait, body and sounds alone.</param>
 /// <param name="LazyFolder">
 /// The folder under the base plugin's <c>records/</c> that holds its records a file each, by their key (<c>records/chunks/8/C05.json</c>),
-/// which the plugin set reads only once one is asked for (ADR 0036); null for a type the base plugin writes otherwise.
+/// which the plugin set reads only once one is asked for (docs/systems/plugins.md#lazy-loading); null for a type the base plugin writes otherwise.
 /// </param>
 public sealed record RecordTypeInfo(string Name, Type? Class, KeyKind Key, bool Singleton = false, IReadOnlyList<Type>? Views = null,
     string? LazyFolder = null)
@@ -52,10 +52,10 @@ public sealed record RecordTypeInfo(string Name, Type? Class, KeyKind Key, bool 
 public static class RecordTypes
 {
     // DB records, keyed by ItemID.
-    /// <summary>Anyone who stands, talks or fights, with or without a character sheet (ADR 0032).</summary>
+    /// <summary>Anyone who stands, talks or fights, with or without a character sheet (docs/systems/characters.md#the-records).</summary>
     public const string Entity = "entity";
     public const string Spell = "spell";
-    /// <summary>Any item: weapons, armor and shields among them (ADR 0031).</summary>
+    /// <summary>Any item: weapons, armor and shields among them (docs/systems/items.md#the-records).</summary>
     public const string Item = "item";
     /// <summary>A loot table (<c>ChestDB</c>), which containers and npcs and encounters roll.</summary>
     public const string Loot = "loot";
@@ -71,16 +71,16 @@ public static class RecordTypes
     public const string Image = "image";
     /// <summary>
     /// A Borg9's collision, an asset alone (<c>assets/aidyn/collision/0xHHHH.glb</c>), which every chunk the Borg9 is copied into names
-    /// (ADR 0035).
+    /// (docs/formats/maps.md#chunks-in-the-base-plugin).
     /// </summary>
     public const string Collision = "collision";
     public const string Sample = "sample";
     public const string Sequence = "sequence";
-    /// <summary>A Borg13: a conversation, cut-scene, backdrop, sign or the help menu (ADR 0034).</summary>
+    /// <summary>A Borg13: a conversation, cut-scene, backdrop, sign or the help menu (docs/systems/scripts.md#the-format).</summary>
     public const string Script = "script";
 
     /// <summary>
-    /// One cell of a map set, with its scenery, collision and map objects (ADR 0035): <c>aidyn:chunk/8/C05</c>, keyed by its map set's
+    /// One cell of a map set, with its scenery, collision and map objects (docs/formats/maps.md#chunks-in-the-base-plugin): <c>aidyn:chunk/8/C05</c>, keyed by its map set's
     /// number and the original's name for the cell.
     /// </summary>
     public const string Chunk = "chunk";
@@ -131,16 +131,16 @@ public static class RecordTypes
     /// <summary>A weapon skill, keyed by the original's decimal weapon class; 11 is the shield.</summary>
     public const string WeaponSkill = "weaponskill";
 
-    /// <summary>A school of magic, keyed by the original's decimal number (ADR 0033).</summary>
+    /// <summary>A school of magic, keyed by the original's decimal number (docs/systems/magic.md#the-records).</summary>
     public const string School = "school";
 
-    /// <summary>A damage and resistance element, keyed by the original's decimal number (ADR 0033).</summary>
+    /// <summary>A damage and resistance element, keyed by the original's decimal number (docs/systems/magic.md#the-records).</summary>
     public const string Element = "element";
 
-    /// <summary>An aspect, keyed by the original's decimal number (ADR 0048).</summary>
+    /// <summary>An aspect, keyed by the original's decimal number (docs/systems/magic.md#the-records).</summary>
     public const string Aspect = "aspect";
 
-    /// <summary>An animation request a body asks its actor for, keyed by the original's decimal number (ADR 0033).</summary>
+    /// <summary>An animation request a body asks its actor for, keyed by the original's decimal number (docs/formats/actors.md).</summary>
     public const string Request = "request";
 
     /// <summary>How characters level and train. There's one, <c>aidyn:progression/0</c>.</summary>
@@ -188,11 +188,11 @@ public static class RecordTypes
     /// </summary>
     public const string Fill = "fill";
 
-    /// <summary>How the combat AI plays: its styles, scores, morale, leader, flight and arms (ADR 0044), keyed by a decimal number; the base game's is <c>aidyn:ai/0</c>.</summary>
+    /// <summary>How the combat AI plays: its styles, scores, morale, leader, flight and arms (docs/systems/combat-ai.md#the-ai-record), keyed by a decimal number; the base game's is <c>aidyn:ai/0</c>.</summary>
     public const string Ai = "ai";
 
     /// <summary>
-    /// How trek's wanderers notice, hunt and give up (ADR 0045), keyed by a decimal number; the base game's, <c>aidyn:wanderers/0</c>, is what
+    /// How trek's wanderers notice, hunt and give up (docs/systems/wanderers.md#wandering-noticing-and-chasing), keyed by a decimal number; the base game's, <c>aidyn:wanderers/0</c>, is what
     /// a wanderer that names none plays by.
     /// </summary>
     public const string Wanderers = "wanderers";

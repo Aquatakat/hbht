@@ -42,7 +42,7 @@ public sealed class PlayerMotion
 
     /// <summary>
     /// The player's sphere's radius in a map set, in the party leader's body: the body's (<see cref="EntityBody.TrekRadius"/>), held up
-    /// to the set's floor if it has one (<see cref="MapSetRecord.MinPlayerRadius"/>, ADR 0050).
+    /// to the set's floor if it has one (<see cref="MapSetRecord.MinPlayerRadius"/>, docs/systems/movement.md).
     /// </summary>
     public static float RadiusFor(EntityBody? body, MapSetRecord set) => Math.Max(body?.TrekRadius ?? Radius, set.MinPlayerRadius ?? 0);
 

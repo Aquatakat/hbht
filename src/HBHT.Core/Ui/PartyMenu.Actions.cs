@@ -300,7 +300,7 @@ public sealed partial class PartyMenu
         });
     }
 
-    // get_crafting_menu, from the skill's records (ADR 0042): a skill with one action in the Party tab opens it, one with more a popup of
+    // get_crafting_menu, from the skill's records (docs/systems/characters.md#skill-actions): a skill with one action in the Party tab opens it, one with more a popup of
     // them under its ActionsTitle (the Healer's three tasks); a skill with none does nothing. In a battle's pause none opens: the user
     // saw 1.0's Healer popup stay shut there (setup 6), so Restore is trek's alone.
     private void OpenCrafting(SkillId skill)

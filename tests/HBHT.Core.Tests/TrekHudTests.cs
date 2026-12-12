@@ -111,7 +111,7 @@ public class TrekHudTests
         ],
         [new MinimapRule(1, 1, 1, Bounds: [new MinimapBound(MinimapAxis.Y, Above: 4)])]);
 
-    /// <summary>A map set that has the plan as its minimap (ADR 0035).</summary>
+    /// <summary>A map set that has the plan as its minimap (docs/formats/maps.md#chunks-in-the-base-plugin).</summary>
     private static readonly MapSetRecord PlanSet = new(RecordId.Decimal(RecordTypes.MapSet, 99), "Plan", 100, Minimap: Plan);
 
     [Fact]

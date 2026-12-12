@@ -4,7 +4,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Rom.Import;
 
 /// <summary>
-/// What each of the twelve skills is checked for in 1.0, and how (ADR 0041): facts from its code, which the port ported from the
+/// What each of the twelve skills is checked for in 1.0, and how (docs/systems/characters.md#skill-checks): facts from its code, which the port ported from the
 /// machine code before they came out into the skill records (<c>Party::SkillCheck</c> and the activities' own checks).
 /// </summary>
 /// <remarks>

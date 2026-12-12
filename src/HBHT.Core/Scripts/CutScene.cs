@@ -429,7 +429,7 @@ public sealed class CutScene
         if (cue.Mark is { } mark)
         {
             // 1.0 reads the speaker's actor for a move to a point too, and crashes without one; the move doesn't use it,
-            // so the op names none (ADR 0034).
+            // so the op names none (docs/systems/scripts.md#the-format).
             if (Point(mark) is not { } at)
                 return;
             point = focus = at;

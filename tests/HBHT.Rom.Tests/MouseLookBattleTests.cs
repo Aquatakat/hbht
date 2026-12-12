@@ -10,7 +10,7 @@ using static HBHT.Rom.Tests.TestBattles;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// Mouse look in a battle's turns (ADR 0040), where its orbit is held on every tick, the mouse's drag turning it only on the ticks
+/// Mouse look in a battle's turns (docs/systems/pause-menu.md#controls), where its orbit is held on every tick, the mouse's drag turning it only on the ticks
 /// it moves: the stick must be read against the camera drawn, the turn taken in hand must start from the shot shown rather than
 /// jump, and A must still attack, since the orbit isn't R.
 /// </summary>

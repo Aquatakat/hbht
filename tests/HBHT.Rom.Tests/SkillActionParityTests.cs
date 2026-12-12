@@ -10,7 +10,7 @@ using HBHT.Rom.Engine;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The skills' actions the base plugin's records carry (ADR 0042) against the port's code for them before they came out of it, kept
+/// The skills' actions the base plugin's records carry (docs/systems/characters.md#skill-actions) against the port's code for them before they came out of it, kept
 /// here as <see cref="Original"/>: the Healer's Lay On Hands, Heal With Herbs and Restore in the Party tab and in a battle (barred or
 /// not), the battle's skill rows, the Troubadour's Perform and its scaling of chances, and which recipes a crafting skill offers and
 /// how it makes them, over parties of every size from the recruitable members, with their skills, attributes, Stamina and hurts

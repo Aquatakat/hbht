@@ -1,6 +1,6 @@
 # 0027. Cut-scenes and conversations take the menus' controls
 
-Status: Accepted · Oct 25, 2026 · Supersedes [0026](0026-controls-are-bound-by-situation.md)'s cut-scenes and conversations as a situation with controls of their own
+Status: Rescinded · Dec 12, 2026 (accepted Oct 25, 2026) · Folded into 0026. [pause menu](../systems/pause-menu.md#controls) has it as it is now; this record isn't kept up to date, and nothing should cite it.
 
 ## Context
 

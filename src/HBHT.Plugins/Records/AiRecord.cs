@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace HBHT.Plugins.Records;
 
 /// <summary>
-/// How the combat AI plays (ADR 0044), <c>aidyn:ai/0</c> the base game's: which style each combatant takes, what its scores weigh,
+/// How the combat AI plays (docs/systems/combat-ai.md#the-ai-record), <c>aidyn:ai/0</c> the base game's: which style each combatant takes, what its scores weigh,
 /// its morale and when it flees, who leads the enemies, how near a flee point or a target is near enough, and which of an entity's
 /// weapons it wields. The combat record names the one every combatant plays by (<see cref="CombatRecord.Ai"/>), and an entity may
 /// name its own (<see cref="EntityCombat.Ai"/>). The styles' behaviour stays the engine's. docs/systems/combat-ai.md says where each
@@ -183,7 +183,7 @@ public sealed record LeaderRule(RecordId Stat);
 public sealed record FlightRules(int Turns, float LeaveWithin, float WalkWithin, int Points);
 
 /// <summary>
-/// Which of an entity's weapons (ADR 0032's slots) a combatant from an enemy list wields: the first of <paramref name="Wields"/> it has
+/// Which of an entity's weapons (the entity's weapon slots, docs/systems/characters.md#the-records) a combatant from an enemy list wields: the first of <paramref name="Wields"/> it has
 /// and can hold; and the <paramref name="Spare"/> slot's, which its AI swaps to, when it has a weapon in a slot listed before that one
 /// too (or, the spare's slot unlisted, in any).
 /// </summary>

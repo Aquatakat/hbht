@@ -1,10 +1,10 @@
 # 0018. The port fixes the original's bugs outright, and puts enhancements behind settings
 
-Status: Accepted · Oct 17, 2026 · Supersedes the fidelity toggle in [0003](0003-headless-rules-core.md) and [0007](0007-rom-versions.md) · How a setting reaches the core is refined by [0023](0023-the-core-is-handed-its-settings-each-tick.md) · Added to for content bugs by [0029](0029-content-fixes-wait-for-a-bugfix-mod.md)
+Status: Accepted · Oct 17, 2026 · Revised Dec 12, 2026
 
 ## Context
 
-At the start of the project, [0003](0003-headless-rules-core.md) said that a kept original bug sits behind a fidelity toggle. [0007](0007-rom-versions.md) said that 1.1's code fixes become fidelity toggles, and the roadmap's Phase 6 put every enhancement and bug fix behind a fidelity profile. A toggle like that would cover three different things:
+The project's first plan put every kept bug, each of 1.1's code fixes and every enhancement behind a fidelity toggle or profile. A toggle like that would cover three different things:
 
 - **Exact N64 reproduction.** This isn't a goal of the project.
 - **Fixed bugs that a player can turn back on.** These confuse a player and give little value.
@@ -15,7 +15,7 @@ Rain shows the difference. The original's raindrops collide with the collision, 
 The port has already worked this way without a toggle anywhere:
 
 - **Bugs fixed:** the camera's mode now follows the chunk however the game was loaded ([cameras](../systems/cameras.md)), and each wanderer notices the player for itself ([wanderers](../systems/wanderers.md)).
-- **Enhancements as settings** on the options menu's pages ([0013](0013-settings-in-the-options-menu.md), [0024](0024-the-options-are-pages-by-kind.md)): draw distance, model detail, the UI screen's height and filter, the sky's placement, rain density and a brisker pace.
+- **Enhancements as settings** on the options menu's pages ([0013](0013-settings-in-the-options-menu.md)): draw distance, model detail, the UI screen's height and filter, the sky's placement, rain density and a brisker pace.
 
 ## Decision
 
@@ -24,12 +24,14 @@ The port has already worked this way without a toggle anywhere:
   - The user decides each fix.
   - The system's doc says what the original does, with its addresses, and that the port fixes it.
   - A bug that is part of how the game plays may be kept instead, decided the same way, one at a time.
+  - A bug in the content, the data the importer writes, is fixed by other rules ([0029](0029-content-fixes-wait-for-a-bugfix-mod.md)).
 - **1.1's code fixes are bugs like any other.** As each is identified, the user decides whether the port takes it.
 - **An enhancement is a setting.** An enhancement changes something the original does correctly, but within the console's limits or by a matter of taste: few raindrops, a short draw distance, a slow pace.
   - It's a property on `Settings` and a row in the options menu ([0013](0013-settings-in-the-options-menu.md)).
+  - Its design goes in its system's doc and the roadmap. It needs no ADR.
   - Its default is the user's choice, usually the original's.
   - An enhancement that came early as the default, such as the floating conversation box, can gain a setting for the original's look later.
-- **The rules don't branch on a fidelity mode.** Nothing in the core asks which profile it's in. A setting the core needs is passed to it like any other input. A preset that changes several settings at once is a convenience the options menu may add, not a mode.
+- **The rules don't branch on a fidelity mode.** Nothing in the core asks which profile it's in. A setting the core needs is handed to it with each tick ([0023](0023-the-core-is-handed-its-settings-each-tick.md)). A preset that changes several settings at once is a convenience the options menu may add, not a mode.
 - **Numeric types still match the original's** ([0003](0003-headless-rules-core.md)), including overflow and truncation. Where that truncation is a bug that matters to play, it's decided as any other bug is.
 
 ## Consequences

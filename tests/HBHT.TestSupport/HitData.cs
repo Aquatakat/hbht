@@ -4,7 +4,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.TestSupport;
 
 /// <summary>
-/// 1.0's hitting (ADR 0043) as the importer writes it (<c>HitFacts</c>, which a real-data test holds this copy to), for the combat
+/// 1.0's hitting (docs/systems/combat-actions.md#an-attack) as the importer writes it (<c>HitFacts</c>, which a real-data test holds this copy to), for the combat
 /// records tests make by hand (<see cref="Combats.Rules"/>), with Strength's tiers and the cast's critical.
 /// </summary>
 public static class HitData

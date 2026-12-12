@@ -107,7 +107,7 @@ public sealed partial class Battle
     {
         var random = Game.Random.Combat;
         _rules = rules;
-        _ai = Game.Plugins.Get<AiRecord>(rules.Ai ?? throw new InvalidOperationException("The combat record names no AI (ADR 0044), which every battle needs."));
+        _ai = Game.Plugins.Get<AiRecord>(rules.Ai ?? throw new InvalidOperationException("The combat record names no AI (docs/systems/combat-ai.md#the-ai-record), which every battle needs."));
         Grid.Init(Arena.Chunk);
         Grid.Fill(World, Arena.Origin, Chunks.ChunkKey.Of(Arena.Chunk));
         var roll = CollisionByte == AmbushByte ? AmbushRoll(Game.Party, random) : 0;
@@ -205,7 +205,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// What a combatant from the enemy list wields (the entity's enemy build, <c>0x8006E2E8</c>, through <c>0x8006E434</c>), by its
-    /// AI's <paramref name="arms"/> (ADR 0044): the first of its slots to wield it has and can hold; 1.0's tries the entity's third
+    /// AI's <paramref name="arms"/> (docs/systems/combat-ai.md#the-ai-record): the first of its slots to wield it has and can hold; 1.0's tries the entity's third
     /// weapon, then its first, and never reads the second. Returns the spare its AI keeps: the spare slot's, when a slot listed before
     /// it has a weapon too (1.0's first weapon, when it has a third).
     /// </summary>
@@ -228,13 +228,13 @@ public sealed partial class Battle
     /// <summary>A stat's base value, or 0 for a stat the core doesn't keep.</summary>
     private static int BaseOf(Character sheet, RecordId stat) => StatId.TryFromRecord(stat) is { } s ? sheet.Stats.Base(s) : 0;
 
-    /// <summary>The combat record's AI (ADR 0044): every combatant's whose entity names none, and who leads and where the arena's flee points are.</summary>
+    /// <summary>The combat record's AI (docs/systems/combat-ai.md#the-ai-record): every combatant's whose entity names none, and who leads and where the arena's flee points are.</summary>
     private AiRecord _ai = null!;
 
     /// <summary>The AIs entities name of their own, as they're read.</summary>
     private readonly Dictionary<RecordId, AiRecord> _ais = [];
 
-    /// <summary>The combat record's AI (ADR 0044).</summary>
+    /// <summary>The combat record's AI (docs/systems/combat-ai.md#the-ai-record).</summary>
     internal AiRecord AiRules => _ai;
 
     /// <summary>The AI an entity plays by: its own (<see cref="EntityCombat.Ai"/>), else the combat record's.</summary>
@@ -303,7 +303,7 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// The flee points an arena may have, <c>flee0</c> on, by the combat record's AI (<see cref="FlightRules.Points"/>, ADR 0044): 1.0's
+    /// The flee points an arena may have, <c>flee0</c> on, by the combat record's AI (<see cref="FlightRules.Points"/>, docs/systems/combat-ai.md#the-ai-record): 1.0's
     /// eight. None where the plugins have no combat record or AI.
     /// </summary>
     public static int FleePoints(PluginSet plugins) =>

@@ -7,16 +7,16 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Characters;
 
-/// <summary>A skill's action as a member takes it up: the skill, and the action (<see cref="SkillRecord.Actions"/>, ADR 0042).</summary>
+/// <summary>A skill's action as a member takes it up: the skill, and the action (<see cref="SkillRecord.Actions"/>, docs/systems/characters.md#skill-actions).</summary>
 public readonly record struct SkillActionChoice(SkillId Skill, SkillAction Action);
 
 /// <summary>
-/// What skills let a member do (ADR 0042), carried out from their records: which are offered in the battle's skill list and the Party
+/// What skills let a member do (docs/systems/characters.md#skill-actions), carried out from their records: which are offered in the battle's skill list and the Party
 /// tab, whom they're for, and using one at someone, its items, Stamina, check and effects in 1.0's order. Crafting's recipes are
 /// <see cref="Crafting"/>'s; a performance's battle is <see cref="Battle"/>'s.
 /// </summary>
 /// <remarks>
-/// A mod's own skill isn't one a character holds (the 24 slots, ADR 0032), so only the original's skills and weapon skills offer
+/// A mod's own skill isn't one a character holds (the 24 slots, docs/systems/characters.md#the-records), so only the original's skills and weapon skills offer
 /// actions; a mod can change theirs, or give one another's.
 /// </remarks>
 public static class SkillActions

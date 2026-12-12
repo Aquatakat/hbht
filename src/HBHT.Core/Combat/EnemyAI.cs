@@ -43,7 +43,7 @@ public enum AiFlags : byte
 /// <summary>
 /// A combatant's AI record (<c>+0x44</c>, 0x1C bytes, <c>EnemyAI.Init</c>, <c>0x8005BA7C</c>): every enemy's, and Sholeh's when
 /// she comes from the enemy list. What it holds, docs/systems/combat-ai.md's "The record" has; <see cref="Battle"/>'s AI plays it, by
-/// the AI rules it names (<see cref="Rules"/>, ADR 0044).
+/// the AI rules it names (<see cref="Rules"/>, docs/systems/combat-ai.md#the-ai-record).
 /// </summary>
 public sealed class EnemyAI
 {
@@ -52,7 +52,7 @@ public sealed class EnemyAI
 
     private EnemyAI(Combatant combatant, AiRecord rules) => (Combatant, Rules) = (combatant, rules);
 
-    /// <summary>The AI it plays by (ADR 0044): its entity's, or the combat record's.</summary>
+    /// <summary>The AI it plays by (docs/systems/combat-ai.md#the-ai-record): its entity's, or the combat record's.</summary>
     public AiRecord Rules { get; }
 
     /// <summary>Whose record it is (<c>+0x14</c>).</summary>
@@ -103,7 +103,7 @@ public sealed class EnemyAI
     /// <summary>
     /// The record for a combatant (<c>EnemyAI.Init</c>, <c>0x8005BA7C</c>): the spare weapon, the morale, the action slots from its
     /// spells and its armor's, shield's and weapon's, and its style: its entity's own if it names one, else the first row of its AI's
-    /// style table that holds for its weapon, its spells and its wits, taken as another if its entity restyles it (ADR 0044). What it
+    /// style table that holds for its weapon, its spells and its wits, taken as another if its entity restyles it (docs/systems/combat-ai.md#the-ai-record). What it
     /// fights as is a caster with no weapon or with spells, else by its weapon's range.
     /// </summary>
     /// <param name="spare">The weapon its AI keeps to swap to (<see cref="ArmsRule.Spare"/>).</param>

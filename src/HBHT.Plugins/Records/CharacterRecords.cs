@@ -1,7 +1,7 @@
 namespace HBHT.Plugins.Records;
 
 /// <summary>
-/// An entity (<c>aidyn:entity/0x…</c>, ADR 0032): anyone who stands in the world, talks or fights. One with a character
+/// An entity (<c>aidyn:entity/0x…</c>, docs/systems/characters.md#the-records): anyone who stands in the world, talks or fights. One with a character
 /// <see cref="Sheet"/> is a party member, NPC, trainer or enemy from the entity DB (<c>EntityDB::Load</c>, <c>Entity::Init</c>);
 /// one without is a simple speaker, a sign, an animal or a passer-by, from the original's dialogue entity table
 /// (<c>0x14xx</c>, <c>dailougEnt_info_array</c>), who talks and walks but can't fight or join the party. A trainer teaches from its
@@ -46,7 +46,7 @@ public sealed record EntityRecord(
 
 /// <summary>An entity's character sheet as it starts (<c>EntityDB::Load</c>, <c>Entity::Init</c>).</summary>
 /// <param name="Category">Only <see cref="EntityCategory.Chaos"/> is tested: Charming fails on it.</param>
-/// <param name="Aspect">Its aspect (<c>aidyn:aspect/n</c>, ADR 0048): the time of day and the moon tell on how it fights and casts. Every base entity has one.</param>
+/// <param name="Aspect">Its aspect (<c>aidyn:aspect/n</c>, docs/systems/magic.md#the-records): the time of day and the moon tell on how it fights and casts. Every base entity has one.</param>
 /// <param name="School">The school whose spells it can learn (<c>aidyn:school/n</c>), with the unschooled's.</param>
 /// <param name="TrueNameFlag">
 /// While this flag is set, the character has a True Name even if <paramref name="TrueName"/> is false. It's Alaron's, set when
@@ -130,7 +130,7 @@ public sealed record EntityWeapons(RecordId? Joins = null, RecordId? Spare = nul
     };
 }
 
-/// <summary>What's an entity's own in combat (ADR 0032), each from a list in the original's code. docs/systems/combat.md has them.</summary>
+/// <summary>What's an entity's own in combat (docs/systems/characters.md#the-records), each from a list in the original's code. docs/systems/combat.md has them.</summary>
 /// <param name="FightsForParty">
 /// Among an enemy list's first four, it fights on the party's side instead (<c>Combat.FindSholeh</c>, <c>0x8005C6C0</c>): Sholeh.
 /// </param>
@@ -156,10 +156,10 @@ public sealed record EntityWeapons(RecordId? Joins = null, RecordId? Spare = nul
 /// The flag a won battle sets with it among the enemy list's first four (<c>Combat.SetKillFlags</c>, <c>0x80067860</c>, by the
 /// jump table <c>0x800D2B60</c>), however the battle started and whether it fell or not.
 /// </param>
-/// <param name="Ai">The AI it plays by (ADR 0044), in place of the combat record's (<see cref="CombatRecord.Ai"/>).</param>
-/// <param name="Style">The AI style it takes whatever its weapon and spells, in place of its AI's style table's (ADR 0044).</param>
+/// <param name="Ai">The AI it plays by (docs/systems/combat-ai.md#the-ai-record), in place of the combat record's (<see cref="CombatRecord.Ai"/>).</param>
+/// <param name="Style">The AI style it takes whatever its weapon and spells, in place of its AI's style table's (docs/systems/combat-ai.md#the-ai-record).</param>
 /// <param name="Restyle">
-/// Styles its AI's table gives that it takes as others (ADR 0044): 1.0's thirteen bosses (<c>EnemyAI.HasBossStyle</c>,
+/// Styles its AI's table gives that it takes as others (docs/systems/combat-ai.md#the-ai-record): 1.0's thirteen bosses (<c>EnemyAI.HasBossStyle</c>,
 /// <c>0x8005BA40</c>) take <see cref="AiStyle.MeleeBoss"/> for <see cref="AiStyle.MeleeCaster"/> and <see cref="AiStyle.ArcherBoss"/>
 /// for <see cref="AiStyle.ArcherCaster"/> and <see cref="AiStyle.SkirmisherCaster"/>.
 /// </param>
@@ -337,12 +337,12 @@ public sealed record KnownSpell(RecordId Spell, int Level);
 /// the tiers at <c>0x800E0C30</c>): 4, 9, 17, 24, 28, 32, 36 and 39.
 /// </param>
 /// <param name="Turns">
-/// The turns a round its base value gives, where a battle goes by it (<see cref="RoundRules.TurnsBy"/>, ADR 0047): rising bands, the last
+/// The turns a round its base value gives, where a battle goes by it (<see cref="RoundRules.TurnsBy"/>, docs/systems/combat.md#a-turn): rising bands, the last
 /// that the value reaches its; none under the first, but one before all the others every other round. 1.0's Dexterity's
 /// (<c>Combatant.TurnsPerRound</c>, <c>0x8005F4D0</c>): 1 from 1, 1 or 2 from 18, 2 from 25, 2 or 3 from 30, 3 from 35.
 /// </param>
 /// <param name="Field">
-/// The field's radius by its modified value, where a battle goes by it (<see cref="FieldRules.By"/>, ADR 0047): how many of these it's
+/// The field's radius by its modified value, where a battle goes by it (<see cref="FieldRules.By"/>, docs/systems/combat.md#a-turn): how many of these it's
 /// above, none below the one before. 1.0's Dexterity's (<c>Combat.RadiusByDexterity</c>, <c>0x800E0C20</c>): 0, 0, 0, 3, 7, 12, 16, 21,
 /// 26, 28, 30, 33, 36 and 38, so 3 cells at 1.
 /// </param>
@@ -367,10 +367,10 @@ public sealed record StatRecord(RecordId Id, string Name, string? Description, i
 /// A weapon skill's: a beaten enemy's weapons of it can drop as loot (<c>Combat.DropWeaponClasses</c>, <c>0x800D26C8</c>). Natural
 /// weapons, bites and claws and the like, never do. Skills leave it out.
 /// </param>
-/// <param name="Checks">What the skill is checked for, and how (ADR 0041): a script's check of it, locks, traps and the rest.</param>
+/// <param name="Checks">What the skill is checked for, and how (docs/systems/characters.md#skill-checks): a script's check of it, locks, traps and the rest.</param>
 /// <param name="Actions">
-/// What the skill lets a member do, in the battle's skill list and the Party tab (ADR 0042): the Healer's tasks, the Troubadour's
-/// Perform, the Alchemist's and the Mechanic's crafting. Characters hold the original's skill slots (ADR 0032), so only theirs are
+/// What the skill lets a member do, in the battle's skill list and the Party tab (docs/systems/characters.md#skill-actions): the Healer's tasks, the Troubadour's
+/// Perform, the Alchemist's and the Mechanic's crafting. Characters hold the original's skill slots (docs/systems/characters.md#the-records), so only theirs are
 /// offered.
 /// </param>
 /// <param name="ActionsTitle">The title of the Party tab's popup of its actions, when it offers more than one there: "Healer Tasks".</param>
@@ -390,7 +390,7 @@ public sealed record SkillRecord(RecordId Id, string Name, string? Description, 
 /// original's 1.5 is why beating an entity gives 75 per point of its record's reward byte.
 /// </param>
 /// <param name="Steps">
-/// The step table (<c>gSkillCheck</c>, ADR 0041): the least margin of each step, from step 1, in rising order. A margin's step is the
+/// The step table (<c>gSkillCheck</c>, docs/systems/characters.md#skill-checks): the least margin of each step, from step 1, in rising order. A margin's step is the
 /// last whose entry it reaches, and 1 below the first. A skill check's margin goes through it, and so do a strike's, a cast's and a
 /// resist roll's.
 /// </param>
@@ -457,7 +457,7 @@ public sealed record TrainingPrices(int FirstLevelGold, int GoldPerLevel, float 
 /// </param>
 /// <param name="ByPartOfDay">
 /// What the chance to cast it is multiplied by, by the part of the day, whoever casts it and on top of their aspect's. The original
-/// has no such thing and no base spell has one: it's for a mod's, best at an hour of its own (ADR 0048).
+/// has no such thing and no base spell has one: it's for a mod's, best at an hour of its own (docs/systems/magic.md#the-records).
 /// </param>
 public sealed record SpellRecord(
     RecordId Id,

@@ -43,7 +43,7 @@ public sealed partial class Battle
     /// The rewards (<c>Combat.TallyRewards</c>, <c>0x8005E2AC</c>, as the battle's won): for every entry of the enemy list, killed,
     /// fled or never come alike, its experience and its chest (<see cref="AddChestLoot"/>); then the bonus loot; then each living
     /// member gains the whole experience pool (<see cref="Character.AddExp"/>), where the combat record doesn't have the fled unpaid or
-    /// the pool shared (<see cref="BattleRewards"/>, ADR 0047); and last the gold pool is doubled. The draws are on
+    /// the pool shared (<see cref="BattleRewards"/>, docs/systems/combat.md#a-turn); and last the gold pool is doubled. The draws are on
     /// the loot stream.
     /// </summary>
     internal void TallyRewards()

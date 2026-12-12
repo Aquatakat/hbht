@@ -112,7 +112,7 @@ public partial class TitleLayer : CanvasLayer
         }
 
         /// <summary>
-        /// A click on a card or on PRESS START is A (ADR 0040), which skips a card as it can be skipped and brings the list up; the
+        /// A click on a card or on PRESS START is A (docs/systems/ui.md#input), which skips a card as it can be skipped and brings the list up; the
         /// list's own view, over this one, takes the clicks once it's up.
         /// </summary>
         public override void _GuiInput(InputEvent @event)

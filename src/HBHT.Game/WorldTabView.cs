@@ -77,7 +77,7 @@ public partial class WorldTabView : Control
     }
 
     /// <summary>
-    /// The mouse (ADR 0040): hovering Camp or Journal puts the cursor on it, and a click takes it as A would; a message closes to
+    /// The mouse (docs/systems/ui.md#input): hovering Camp or Journal puts the cursor on it, and a click takes it as A would; a message closes to
     /// a click anywhere. The journal's view takes the mouse while it's open.
     /// </summary>
     public override void _GuiInput(InputEvent @event)

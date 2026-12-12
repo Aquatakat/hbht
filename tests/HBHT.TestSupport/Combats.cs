@@ -30,7 +30,7 @@ public static class BaseAspects
     public static readonly RecordId Lunar = RecordIds.Aspect(1), Solar = RecordIds.Aspect(2);
 }
 
-/// <summary>The base game's schools and elements (ADR 0033) and aspects (ADR 0048) as records, for rules tests make by hand.</summary>
+/// <summary>The base game's schools and elements (docs/systems/magic.md#the-records) and aspects (docs/systems/magic.md#the-records) as records, for rules tests make by hand.</summary>
 public static class Kinds
 {
     /// <summary>The six schools: Chaos learns every school's spells, and the unschooled's effects can't be dispelled.</summary>

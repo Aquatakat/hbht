@@ -1,10 +1,10 @@
 # 0022. The runtime and the editor share a views library
 
-Status: Accepted · Oct 21, 2026 · Supersedes the part of [0012](0012-editor-holds-the-importer.md) that has the editor link the runtime's files, and adds a project to [0002](0002-godot-and-csharp.md)'s table
+Status: Accepted · Oct 21, 2026 · Revised Dec 12, 2026
 
 ## Context
 
-[0010](0010-editor-reads-plugins.md) has the editor draw with the runtime's code, and [0012](0012-editor-holds-the-importer.md) has code flow from the core to the runtime to the editor, with the editor linking the runtime's files into its `.csproj`. By October that was 25 files: the N64 material, the scene and actor loaders, the chunk scenery, particles, billboards, scrolling textures, the UI screen and painter, the conversation box and the Party tab, and the command line's parser and screenshot.
+[0010](0010-editor-reads-plugins.md) has the editor draw with the runtime's code, and [0012](0012-editor-holds-the-importer.md) has code flow one way. At first the editor did it by linking the runtime's files into its `.csproj`. By October that was 25 files: the N64 material, the scene and actor loaders, the chunk scenery, particles, billboards, scrolling textures, the UI screen and painter, the conversation box and the Party tab, and the command line's parser and screenshot.
 
 Linking compiled them twice, once into each assembly, and both times in the `HBHT.Game` namespace. That hid three problems:
 
@@ -22,7 +22,6 @@ Linking compiled them twice, once into each assembly, and both times in the `HBH
 
 ## Consequences
 
-- `HBHT.Views` is a seventh row in 0002's table: the views both Godot projects draw with, depending on Godot.
 - The pause menu's tab interface (`IPauseTab`) is public in the library, beside the Party tab, which is one of the tabs and which the editor shows on its own. The runtime's System and World tabs implement it there.
 - The library adds no assembly a Phase 6 build lacks: the runtime and the editor carry the same `HBHT.Views.dll`, which one program would load once.
 - Moving a file into the library is a `git mv` and a namespace line. A shared file can't reach the runtime's own types any more, so the build says when one would.

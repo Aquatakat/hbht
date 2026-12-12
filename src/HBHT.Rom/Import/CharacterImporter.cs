@@ -94,7 +94,7 @@ internal static class CharacterImporter
     private const int SpellCostPerPoint = 50;
 
     /// <summary>
-    /// The entities (ADR 0032): the entity DB's, each with its sheet, and the dialogue entity table's but the four that are an entity
+    /// The entities (docs/systems/characters.md#the-records): the entity DB's, each with its sheet, and the dialogue entity table's but the four that are an entity
     /// too (<see cref="DbRecordIds.Twins"/>), with none, the twins' references being the entity's. A twin's names must match.
     /// </summary>
     /// <param name="facts">Combat's facts about entities. Without them, none has combat traits or holds its weapons apart.</param>
@@ -296,10 +296,10 @@ internal static class CharacterImporter
             Aspect: Numbering.Aspect(aspect), NeedsAspect: Numbering.Aspect(needs));
     }
 
-    /// <summary>Strength's place among the stats, whose record carries its tiers (ADR 0043).</summary>
+    /// <summary>Strength's place among the stats, whose record carries its tiers (docs/systems/combat-actions.md#an-attack).</summary>
     private const int Strength = 4;
 
-    /// <summary>Dexterity's place among the stats, whose record carries the turns and the field it gives (ADR 0047).</summary>
+    /// <summary>Dexterity's place among the stats, whose record carries the turns and the field it gives (docs/systems/combat.md#a-turn).</summary>
     private const int Dexterity = 2;
 
     /// <summary>The seven stats, <c>aidyn:stat/0</c> to <c>6</c>, Strength with its tiers, Dexterity with its turns and field.</summary>

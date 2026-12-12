@@ -180,7 +180,7 @@ public sealed class CombatImportTests(Na10Import fixture)
 
     private PluginSet Set => fixture.Data.Set;
 
-    // A skill's action's row in the battle's skill list (ADR 0042), whose words were the combat text's.
+    // A skill's action's row in the battle's skill list (docs/systems/characters.md#skill-actions), whose words were the combat text's.
     private string BattleWords(int skill, string key) =>
         Set.Get<SkillRecord>(RecordId.Decimal(RecordTypes.Skill, skill))!.Actions!.Single(a => a.Key == key) is var action ? action.BattleName ?? action.Name : "";
 
@@ -207,7 +207,7 @@ public sealed class CombatImportTests(Na10Import fixture)
     [Fact]
     public void TheGoblinAmbushIsNonLethalAndEndsInOrianasHut()
     {
-        // The rules are on what starts the battle (ADR 0035): script 0x0365 and the three npcs that fight under its flag, 978.
+        // The rules are on what starts the battle (docs/formats/maps.md#chunks-in-the-base-plugin): script 0x0365 and the three npcs that fight under its flag, 978.
         var script = Set.Get<ScriptRecord>(RecordId.Hex(RecordTypes.Script, 0x0365));
         var rule = script.BattleRules!;
         Assert.Equal(RecordId.Decimal(RecordTypes.Flag, 978), script.BattleFlag);
@@ -320,7 +320,7 @@ public sealed class CombatImportTests(Na10Import fixture)
         Assert.Equal("Shadow", Set.Get<EntityRecord>(At(0xAC)).Name);
     }
 
-    /// <summary>The combat traits that one entity alone has, now carried by the entities themselves (ADR 0032).</summary>
+    /// <summary>The combat traits that one entity alone has, now carried by the entities themselves (docs/systems/characters.md#the-records).</summary>
     [Fact]
     public void SholehAloneFightsForThePartyTheShadowAloneIsUntargetableAndPochanargatAloneIsRooted()
     {

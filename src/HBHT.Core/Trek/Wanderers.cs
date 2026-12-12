@@ -25,7 +25,7 @@ public sealed class Wanderers(PluginSet plugins)
 
     /// <summary>
     /// The perception of one from the original's dialogue entity table (<c>EntityDB::GetPerception</c>), which the importer gives
-    /// those entities (ADR 0032), and a wanderer whose entity no plugin has.
+    /// those entities (docs/systems/characters.md#the-records), and a wanderer whose entity no plugin has.
     /// </summary>
     public const int DialoguePerception = 10;
 
@@ -49,7 +49,7 @@ public sealed class Wanderers(PluginSet plugins)
     private readonly List<CrowdMember?> _crowd = [];
     private readonly Dictionary<RecordId, WanderRules> _rules = [];
 
-    /// <summary>The rules a wanderers record gives, made once (ADR 0045).</summary>
+    /// <summary>The rules a wanderers record gives, made once (docs/systems/wanderers.md#wandering-noticing-and-chasing).</summary>
     public WanderRules RulesOf(RecordId wanderers)
     {
         if (!_rules.TryGetValue(wanderers, out var rules))
@@ -63,7 +63,7 @@ public sealed class Wanderers(PluginSet plugins)
     /// Gives the chunk's npcs and encounters their bodies (<c>look_for_monsterparties</c>, <c>AllocWanderer</c>):
     /// each that's active and not remembered as beaten, however many there are already. Its body stands at the
     /// party's position, set down on the ground near the party's height, and makes for its home node. It plays by the
-    /// wanderers record its party names, or the default (<see cref="WanderersRecord.Default"/>, ADR 0045).
+    /// wanderers record its party names, or the default (<see cref="WanderersRecord.Default"/>, docs/systems/wanderers.md#wandering-noticing-and-chasing).
     /// The chunk's collision must be in <paramref name="world"/>.
     /// </summary>
     /// <returns>Those added.</returns>

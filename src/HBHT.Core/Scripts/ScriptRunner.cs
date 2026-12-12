@@ -107,7 +107,7 @@ public sealed record ScriptEnding(ScriptEndKind Kind, RecordId? Speaker, BattleS
 /// <summary>
 /// Runs a script (Borg13) against the flags and the game state: the original's walk over its nodes
 /// (<c>DialogNode.cpp</c>) and the callbacks that carry out its ops (<c>dialogue.cpp</c>), checked
-/// against the debug build's machine code. The ops are the plugin's typed ones (ADR 0034).
+/// against the debug build's machine code. The ops are the plugin's typed ones (docs/systems/scripts.md#the-format).
 /// </summary>
 /// <remarks>
 /// <para>

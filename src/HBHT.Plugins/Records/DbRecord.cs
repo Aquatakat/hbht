@@ -67,7 +67,7 @@ public sealed record DbRecord(RecordId Id, string Name, RecordId? Portrait = nul
 /// body plays: the player's, a combatant's or a cut-scene's actor's.
 /// </param>
 /// <param name="TrekRadius">
-/// Its sphere's radius as the player walks the world in it, leading the party (ADR 0050), before <paramref name="Scale"/>, in place of
+/// Its sphere's radius as the player walks the world in it, leading the party (docs/systems/movement.md), before <paramref name="Scale"/>, in place of
 /// <paramref name="Radius"/>, which it has in battles, cut-scenes and as a wanderer. The ways through the base game's maps are made for
 /// 0.5, which the original makes the player's body with whoever he is, and which every base entity has. A map set may hold it up
 /// (<see cref="MapSetRecord.MinPlayerRadius"/>). In the original's movement a sphere climbs only ledges lower than its radius.

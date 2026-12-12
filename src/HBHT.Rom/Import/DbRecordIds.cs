@@ -7,7 +7,7 @@ namespace HBHT.Rom.Import;
 internal static class DbRecordIds
 {
     /// <summary>
-    /// The dialogue entities that are an entity too, by the same name, which the import merges into the entity (ADR 0032): Cadme,
+    /// The dialogue entities that are an entity too, by the same name, which the import merges into the entity (docs/systems/characters.md#the-records): Cadme,
     /// Pochanargat, Tamberlain and Xibid. <see cref="CharacterImporter"/> checks each pair's names.
     /// </summary>
     public static readonly IReadOnlyDictionary<ushort, ushort> Twins = new Dictionary<ushort, ushort>

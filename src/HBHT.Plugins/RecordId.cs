@@ -100,7 +100,7 @@ public readonly record struct RecordId
 
     /// <summary>
     /// The key's shape, by the type's <see cref="KeyKind"/> (ADR 0004): in <c>aidyn</c>, a u16 as <c>0xHHHH</c> for a DB record or a
-    /// Borg, a decimal without leading zeros for most, a chunk's map set then its cell's name (ADR 0035), and a map object's chunk key
+    /// Borg, a decimal without leading zeros for most, a chunk's map set then its cell's name (docs/formats/maps.md#chunks-in-the-base-plugin), and a map object's chunk key
     /// then its decimal index; in a mod, a name, or for a map object its chunk's name then its decimal index.
     /// </summary>
     private static string? CheckKey(string ns, RecordTypeInfo info, string key)

@@ -1,6 +1,6 @@
 namespace HBHT.Rom.Db;
 
-/// <summary>The magic schools as the DB numbers them; the importer writes each as <c>aidyn:school/n</c> (ADR 0033).</summary>
+/// <summary>The magic schools as the DB numbers them; the importer writes each as <c>aidyn:school/n</c> (docs/systems/magic.md#the-records).</summary>
 public enum MagicSchool
 {
     /// <summary>On an entity, every school: it can learn any spell.</summary>
@@ -13,7 +13,7 @@ public enum MagicSchool
     Star = 5,
 }
 
-/// <summary>The damage and resistance elements as the DB numbers them; the importer writes each but None as <c>aidyn:element/n</c> (ADR 0033).</summary>
+/// <summary>The damage and resistance elements as the DB numbers them; the importer writes each but None as <c>aidyn:element/n</c> (docs/systems/magic.md#the-records).</summary>
 public enum Element
 {
     None,
@@ -37,7 +37,7 @@ public enum Element
     Holy,
 }
 
-/// <summary>The weapon classes as the DB numbers them, which are the weapon skills: the importer writes each as <c>aidyn:weaponskill/n</c> (ADR 0033).</summary>
+/// <summary>The weapon classes as the DB numbers them, which are the weapon skills: the importer writes each as <c>aidyn:weaponskill/n</c> (docs/systems/characters.md#the-records).</summary>
 public enum WeaponClass
 {
     Bite,
@@ -53,7 +53,7 @@ public enum WeaponClass
     Tusk,
 }
 
-/// <summary>An entity's, spell's or item's aspect as the DB numbers it: the importer writes each as <c>aidyn:aspect/n</c> (ADR 0048).</summary>
+/// <summary>An entity's, spell's or item's aspect as the DB numbers it: the importer writes each as <c>aidyn:aspect/n</c> (docs/systems/magic.md#the-records).</summary>
 public enum Aspect
 {
     /// <summary>"Neutral". No entity has it.</summary>

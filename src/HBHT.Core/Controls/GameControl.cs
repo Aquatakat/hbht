@@ -82,7 +82,7 @@ public sealed record GameControl(string Id, string Label, Situation Heading, Sit
 /// <summary>
 /// The player's controls, in the order the Controls page lists them: what the runtime reads in trek, the menus, a battle and a
 /// conversation (its <c>MenuStick</c> and <c>Game.ReadInput</c>). The controller's defaults are the bindings the runtime always
-/// had; the keyboard's put the mouse first (ADR 0040): mouse look, the left button as A and the right as B. The menus' Accept
+/// had; the keyboard's put the mouse first (docs/systems/pause-menu.md#controls): mouse look, the left button as A and the right as B. The menus' Accept
 /// has no mouse button, since a click there takes what's under the pointer rather than the cursor's row.
 /// The debug keys (the F-keys, the free camera and fast-forward) aren't among them.
 /// </summary>
@@ -101,7 +101,7 @@ public static class GameControls
 
     /// <summary>
     /// The keys that show the party's first, second, third and fourth member on the Party windows, by their place in the party
-    /// (<see cref="Ui.PauseMenu.ShowNthMember"/>), a port addition (ADR 0040). They press nothing the original has, so the runtime
+    /// (<see cref="Ui.PauseMenu.ShowNthMember"/>), a port addition (docs/systems/pause-menu.md#controls). They press nothing the original has, so the runtime
     /// reads them by name.
     /// </summary>
     public static readonly string[] MenuMembers = ["menu_member_1", "menu_member_2", "menu_member_3", "menu_member_4"];

@@ -313,7 +313,7 @@ public class PartyMenuMotionTests
     }
 
     /// <summary>
-    /// A click on a small portrait shows that member in one change (ADR 0040): two round the party at once, each portrait moving
+    /// A click on a small portrait shows that member in one change (docs/systems/ui.md#input): two round the party at once, each portrait moving
     /// from its place in the order before to its place in the new one.
     /// </summary>
     [Fact]

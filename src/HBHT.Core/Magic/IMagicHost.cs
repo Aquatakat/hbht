@@ -62,7 +62,7 @@ public interface IMagicHost
 
     /// <summary>
     /// A blast or a corrosion bursts about a cell (<c>Combatant.FlaskExplosion</c>, <c>0x800652F8</c>), as a flask, or any spell or potion
-    /// that carries one (ADR 0021), lands: each living combatant in play within it takes its share of <paramref name="damage"/>, or
+    /// that carries one (docs/systems/magic.md#how-effects-land), lands: each living combatant in play within it takes its share of <paramref name="damage"/>, or
     /// with a corrosion's radius drawn, loses protection for the battle instead. Trek has nothing to burst.
     /// </summary>
     /// <param name="target">The one it landed on, whose own share lands again as the blow does.</param>

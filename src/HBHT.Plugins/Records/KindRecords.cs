@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 namespace HBHT.Plugins.Records;
 
 /// <summary>
-/// A school of magic (<c>aidyn:school/n</c>, ADR 0033), by the original's number: 0 Chaos, 1 Elemental, 2 Naming, 3 Necromancy,
+/// A school of magic (<c>aidyn:school/n</c>, docs/systems/magic.md#the-records), by the original's number: 0 Chaos, 1 Elemental, 2 Naming, 3 Necromancy,
 /// 4 the unschooled and 5 Star. A spell is of one; a character learns spells of its own school and the unschooled
 /// (<c>Entity::CanLearnSpell</c>).
 /// </summary>
@@ -18,14 +18,14 @@ namespace HBHT.Plugins.Records;
 /// </param>
 /// <param name="Spellbook">
 /// The schools whose spells a member's spellbook keeps after the unschooled, in order, as loading a save puts them
-/// (<c>SaveParty::LoadSpellsFromSchool</c>, <c>LoadAlaron</c>; ADR 0048): Chaos's are Star, Elemental, Naming and Necromancy. With
+/// (<c>SaveParty::LoadSpellsFromSchool</c>, <c>LoadAlaron</c>; docs/systems/magic.md#the-records): Chaos's are Star, Elemental, Naming and Necromancy. With
 /// none, its own.
 /// </param>
 public sealed record SchoolRecord(RecordId Id, string Name, RecordId? Icon = null, bool LearnsEverySchool = false, bool Dispellable = true,
     IReadOnlyList<RecordId>? Spellbook = null);
 
 /// <summary>
-/// An aspect (<c>aidyn:aspect/n</c>, ADR 0048), by the original's number: 1 Lunar and 2 Solar (0, "Neutral", is no record, and no
+/// An aspect (<c>aidyn:aspect/n</c>, docs/systems/magic.md#the-records), by the original's number: 1 Lunar and 2 Solar (0, "Neutral", is no record, and no
 /// entity has it). An entity has one, an item may be for one's alone, and a spell may be of one or need its target's to be one.
 /// </summary>
 /// <param name="Needed">What a spell that needs it says of a target without it (<c>Spell.CastMessages</c>, <c>0x800E2C00</c>): "Target must have Solar aspect!".</param>
@@ -55,7 +55,7 @@ public sealed record AspectRecord(RecordId Id, string Name, string Needed, Recor
     public bool Opposed(int partOfDay) => Fighting?.At(partOfDay) < 1;
 }
 
-/// <summary>A factor for each part of the day, 1 for one left out (ADR 0048).</summary>
+/// <summary>A factor for each part of the day, 1 for one left out (docs/systems/magic.md#the-records).</summary>
 /// <param name="Morning">From 6:00.</param>
 /// <param name="Midday">From 9:00.</param>
 /// <param name="Afternoon">From 12:00.</param>
@@ -79,7 +79,7 @@ public sealed record DayFactors(float Morning = 1, float Midday = 1, float After
 }
 
 /// <summary>
-/// A damage and resistance element (<c>aidyn:element/n</c>, ADR 0033), by the original's number, 1 to 16 (0, none, is no record).
+/// A damage and resistance element (<c>aidyn:element/n</c>, docs/systems/magic.md#the-records), by the original's number, 1 to 16 (0, none, is no record).
 /// A weapon's damage and a spell's damage effects are of elements, and a resistance multiplies the damage of its element.
 /// </summary>
 /// <param name="Name">
@@ -90,7 +90,7 @@ public sealed record DayFactors(float Morning = 1, float Midday = 1, float After
 /// The other elements a resistance to it meets on a weapon's blow (<c>Combatant.ApplyResistance</c>, <c>0x80062704</c>):
 /// Physical covers Cutting and Smashing, and Magic every element but those three and Holy. A spell's damage of one meets it too.
 /// </param>
-/// <param name="School">A resistance to it meets every spell of this school (<c>Combatant.SpellResistanceApplies</c>, <c>0x80061C5C</c>; ADR 0048).</param>
+/// <param name="School">A resistance to it meets every spell of this school (<c>Combatant.SpellResistanceApplies</c>, <c>0x80061C5C</c>; docs/systems/magic.md#the-records).</param>
 /// <param name="Aspect">A resistance to it meets every spell of this aspect: Solar's and Lunar's.</param>
 /// <param name="EverySpell">A resistance to it meets any spell: Magic's.</param>
 public sealed record ElementRecord(RecordId Id, string Name, IReadOnlyList<RecordId>? Covers = null, RecordId? School = null,
@@ -108,7 +108,7 @@ public sealed record ElementRecord(RecordId Id, string Name, IReadOnlyList<Recor
 }
 
 /// <summary>
-/// An animation request (<c>aidyn:request/n</c>, ADR 0033): the number the game asks a body's actor for, by the original's
+/// An animation request (<c>aidyn:request/n</c>, docs/formats/actors.md): the number the game asks a body's actor for, by the original's
 /// number (0 idle, 2 walk, 5 cast and so on). An actor's states and branches say what each request plays, whether it loops and
 /// whether it interrupts; the request says what the engine asks it for.
 /// </summary>

@@ -4,7 +4,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.TestSupport;
 
 /// <summary>
-/// 1.0's rounds, fields, enemies, rewards and learning by use (ADR 0047) as the importer writes them (<c>BattleFacts</c>, and the ROM's
+/// 1.0's rounds, fields, enemies, rewards and learning by use (docs/systems/combat.md#a-turn) as the importer writes them (<c>BattleFacts</c>, and the ROM's
 /// tables), for the records tests make by hand. A real-data test holds this copy to the import's.
 /// </summary>
 public static class BattleData

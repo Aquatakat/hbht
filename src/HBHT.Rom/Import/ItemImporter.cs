@@ -87,7 +87,7 @@ internal static class ItemImporter
         lines.TryGetValue(id, out var line) ? DialogueText.Unescape(db.Strings[table][line]) : null;
 
     /// <summary>
-    /// Every item (ADR 0031): the weapon DB's, the armor DB's, the item DB's and the potions, sorted by ID. A weapon's facts from
+    /// Every item (docs/systems/items.md#the-records): the weapon DB's, the armor DB's, the item DB's and the potions, sorted by ID. A weapon's facts from
     /// combat's tables (<paramref name="facts"/>) and the inventory's own go on the items they're about.
     /// </summary>
     /// <param name="menu">Where items' and potions' descriptions come from. Without it, none have one.</param>

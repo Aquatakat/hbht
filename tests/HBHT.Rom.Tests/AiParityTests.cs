@@ -13,7 +13,7 @@ using HBHT.TestSupport;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The combat AI by the base plugin's AI record (ADR 0044) against the port's code for it before it came out of it, kept here as
+/// The combat AI by the base plugin's AI record (docs/systems/combat-ai.md#the-ai-record) against the port's code for it before it came out of it, kept here as
 /// <see cref="Original"/>: every entity's style and arms, with its wits, weapon and boss styles varied; morale, the check to flee and a
 /// reserve's flight on arriving over battles whose combatants, leader, counts, time and target are changed scene by scene with many
 /// seeds, every condition both ways and the draws compared; the leader; and the scores' weights over every case.
@@ -301,7 +301,7 @@ public sealed class AiParityTests(Na10Import fixture)
                     Assert.Equal(Original.SpellScore(value, count, level), Battle.SpellScore(weights, value, count, level));
     }
 
-    /// <summary>The port's AI code before it read the AI record (ADR 0044), as it was.</summary>
+    /// <summary>The port's AI code before it read the AI record (docs/systems/combat-ai.md#the-ai-record), as it was.</summary>
     private static class Original
     {
         public static ItemInstance? ArmFromList(Character sheet, ItemCatalog items)

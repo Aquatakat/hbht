@@ -164,7 +164,7 @@ public sealed partial class Party
 
     /// <summary>
     /// The party's check of a skill for scripts (<c>Party::SkillCheck</c>), 0 to 21: the skill record's <see cref="SkillChecks.Script"/>
-    /// (ADR 0041); 0 for a skill with none, 1.0's Stealth.
+    /// (docs/systems/characters.md#skill-checks); 0 for a skill with none, 1.0's Stealth.
     /// </summary>
     public int SkillCheck(SkillId skill, IRandom random) =>
         Checks is { } checks && checks.Of(skill, CheckUse.Script) is { } check ? checks.Check(this, skill, check, random) : 0;

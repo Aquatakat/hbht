@@ -4,7 +4,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Trek;
 
 /// <summary>
-/// A wanderers record (ADR 0045) made ready for <c>WanderTick</c>: its ranges by the numbers requests are played by, and the skill
+/// A wanderers record (docs/systems/wanderers.md#wandering-noticing-and-chasing) made ready for <c>WanderTick</c>: its ranges by the numbers requests are played by, and the skill
 /// that hides the party as the core's slot.
 /// </summary>
 public sealed class WanderRules

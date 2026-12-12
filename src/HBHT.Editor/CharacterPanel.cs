@@ -438,7 +438,7 @@ public partial class CharacterPanel : PagePanel
 }
 
 /// <summary>
-/// An entity with no character sheet (ADR 0032): one from the original's dialogue entity table, a sign, an animal or a passer-by. It
+/// An entity with no character sheet (docs/systems/characters.md#the-records): one from the original's dialogue entity table, a sign, an animal or a passer-by. It
 /// talks and walks, but can't fight or join the party.
 /// </summary>
 public partial class SpeakerPanel : PagePanel

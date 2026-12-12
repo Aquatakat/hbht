@@ -227,7 +227,7 @@ public sealed class Conversation
     /// <summary>
     /// Asks a speaker's body for a request until the bodies next step: the player's for the party leader's lines
     /// (<see cref="GameState.Leader"/>; 1.0 tests for Alaron), and the wanderer's for anyone else's (<c>Conversation.Speaker</c>, <c>0x800514CC</c>). A speaker with no sheet, as a sign is, has no body: 1.0 tests
-    /// the speaker's ID for the entity DB's type (<c>0x800514EC</c>), so one from the dialogue entity table (ADR 0032) animates nobody.
+    /// the speaker's ID for the entity DB's type (<c>0x800514EC</c>), so one from the dialogue entity table (docs/systems/characters.md#the-records) animates nobody.
     /// </summary>
     private void Ask(RecordId? speaker, int request)
     {

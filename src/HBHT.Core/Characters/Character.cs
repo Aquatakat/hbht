@@ -65,7 +65,7 @@ public sealed partial class Character
     /// <summary>The record the sheet started from, whose traits that don't change it reads.</summary>
     public EntityRecord Record { get; }
 
-    /// <summary>The record's sheet, which an entity must have to be a character (ADR 0032).</summary>
+    /// <summary>The record's sheet, which an entity must have to be a character (docs/systems/characters.md#the-records).</summary>
     public EntitySheet Sheet { get; }
 
     public RecordId Entity => Record.Id;

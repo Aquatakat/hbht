@@ -232,7 +232,7 @@ public sealed class ItemImportTests(Na10Import fixture)
         Assert.Equal(db.Weapons.Select(w => w.Name).Order(), Weapons.Select(w => w.Name).Order());
     }
 
-    /// <summary>Weapons, armor and dialogue entities are items and entities now (ADRs 0031, 0032): no record names the old types.</summary>
+    /// <summary>Weapons, armor and dialogue entities are items and entities now: no record names the old types.</summary>
     [Fact]
     public void NoRecordAnywhereNamesAWeaponAnArmorOrADialogEntityRecord()
     {

@@ -81,7 +81,7 @@ public delegate void FireEvent(string name, RecordId? subject, Action<string> sh
 /// The installed plugins' triggers, by event, and their firing: each whose event and subject match and whose conditions
 /// hold does its ops in order, those on the game's state at once. An op that takes over from trek (a cinematic, a
 /// script, the credits, the game over) ends the firing and is handed back for <see cref="GameSession"/> to carry out.
-/// Conditions and ops run as a script's do (<see cref="ScriptOps"/>, ADR 0034), but with no map object to keep a skill check.
+/// Conditions and ops run as a script's do (<see cref="ScriptOps"/>, docs/systems/scripts.md#the-format), but with no map object to keep a skill check.
 /// </summary>
 public sealed class Triggers
 {
