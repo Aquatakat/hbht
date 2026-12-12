@@ -587,6 +587,4 @@ Never reached on the tapes or the fights: the mover made where nothing has made 
 **Waiting on the user.**
 
 - `MomentWalk`'s 3 units stands as the line rule 24 draws between a walk and a small movement, the coordinator's number. (The wait before a turn has no rule on purpose; a fault a tape shows there is fixed in the mechanism and recorded as a reading, section 2.)
-- The planner frames for 4:3 (`aspect` 1.333 in every tape's header) and the user plays at about 1.87:1, so a body it counts out of frame at the sides can be on their screen (`203538`'s Wolf 5). It errs toward turning for what's already visible; unlooked at.
-- The startup line: if theirs says "NOT optimized", or the call counting delay is unset (a run not through `tools/godot.ps1`, or an export), the hitch's first fix isn't reaching them.
 - `FollowDestinationForget` (0 is the calmest circle, but a run at the lens after a pause waits 1.2 s); float's amount (`FloatTailMost`, `FloatShare`); openings that barely change the picture; how strict "most" is (4 of 7); a throw's aim (section 12); the area reticle's 55° shot against rule 8; how wild the random candidates are; whether a watched shot may ever rest (one number, the take's move amount); a high travelling move between two far subjects, which would be a kind of take, not a patch on the mover.
