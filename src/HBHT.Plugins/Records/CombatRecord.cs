@@ -39,6 +39,12 @@ namespace HBHT.Plugins.Records;
 /// The AI every combatant it plays plays by (docs/systems/combat-ai.md#the-ai-record), unless its entity names its own (<see cref="EntityCombat.Ai"/>): the base
 /// plugin's <c>aidyn:ai/0</c>, 1.0's. Who leads the enemies and the arenas' flee points are this one's alone. A battle needs it.
 /// </param>
+/// <param name="Spawns">The arenas' convention for where combatants start (docs/systems/combat.md#the-arenas). A battle needs it.</param>
+/// <param name="Fleeing">Whether the party may flee by where the battle comes from (docs/systems/combat.md#in-and-out). A battle needs it.</param>
+/// <param name="Loses">
+/// Whose death loses a battle: the party's leader's (<c>TurnOrder.Advance</c>, <c>0x8006AC4C</c>), 1.0's, or only everyone's. Either way a
+/// loss that ends the game heals the leader before the game over script (<c>Combat.StartGameOverScript</c>, <c>0x8001F860</c>).
+/// </param>
 public sealed record CombatRecord(
     RecordId Id,
     RecordId Fallback,
@@ -53,7 +59,10 @@ public sealed record CombatRecord(
     GameOverScene? GameOver = null,
     ShadowRule? Shadow = null,
     Hitting? Hitting = null,
-    RecordId? Ai = null);
+    RecordId? Ai = null,
+    SpawnRules? Spawns = null,
+    BattleFleeing? Fleeing = null,
+    BattleLoss Loses = BattleLoss.Leader);
 
 /// <summary>
 /// The Shadow's rules, in any battle it's in (<c>Combat.ShadowSlot</c>, <c>0x800D94CC</c>, set as its combatant is made): ADR 0008's
@@ -133,16 +142,33 @@ public enum BattleOutcome
 /// Lugash's and the Marquis's fights allow it. Null leaves it to the battle's source and its enemies.
 /// </param>
 /// <param name="NonLethal">
-/// Losing isn't the game's end: the party's defeat line is <paramref name="Speaker"/>'s own (the combat strings' <c>0x74</c>),
-/// then after 120 frames the screen fades, the encounter flag is set, the party fought is remembered, and the clock
-/// goes on to 6:00 the next day (<c>Combat.StateDefeat</c>, <c>0x80022590</c>).
+/// Losing isn't the game's end: the party's defeat line has <paramref name="SparedLine"/> over it, then after <paramref name="SparedFrames"/>
+/// the screen fades, the encounter flag is set, the party fought is remembered, and the clock goes on to <paramref name="Wakes"/> the next
+/// day (<c>Combat.StateDefeat</c>, <c>0x80022590</c>); then trek.
 /// </param>
 /// <param name="QuietVictory">A win shows no victory line (<c>TurnOrder.Victory</c>).</param>
 /// <param name="Speaker">Whose portrait the non-lethal defeat line shows: Alaron.</param>
 /// <param name="HealsLeader">The party's first member is healed in full as the battle starts (<c>Combat.Init</c>, <c>0x80022D1C</c>).</param>
 /// <param name="KeelOver">A member who keels over after so many hits rather than dying (<c>Combatant.ShadowFightTrick</c>, <c>0x80065DCC</c>).</param>
+/// <param name="SparedLine">
+/// A non-lethal loss's line, held for good under <paramref name="Speaker"/>'s portrait over the party's (<c>TurnOrder.Defeat</c>): the
+/// Goblin Ambush's is the combat strings' <c>0x74</c>. With none, the party's line alone.
+/// </param>
+/// <param name="SparedFrames">
+/// The frames a non-lethal loss holds the field before the screen fades (<c>Combat.StateDefeatWait</c>, <c>0x80022998</c>): 120, 1.0's,
+/// unless it says.
+/// </param>
+/// <param name="Wakes">
+/// The hour of the next day a non-lethal loss moves the clock on to, whatever the hour (<c>World.SetDate</c>, <c>0x8007B914</c>): the Goblin
+/// Ambush's 6. With none, the clock stays where it is.
+/// </param>
 public sealed record BattleRules(bool? Flee = null, bool NonLethal = false, bool QuietVictory = false, RecordId? Speaker = null,
-    bool HealsLeader = false, KeelOver? KeelOver = null);
+    bool HealsLeader = false, KeelOver? KeelOver = null, string? SparedLine = null, int SparedFrames = BattleRules.DefaultSparedFrames,
+    int? Wakes = null)
+{
+    /// <summary>The frames a non-lethal loss holds when its rules don't say: 1.0's 120 (<c>Combat.StateDefeatWait</c>, <c>0x80022998</c>).</summary>
+    public const int DefaultSparedFrames = 120;
+}
 
 /// <summary>
 /// A member held up in a battle with its own rules (<c>Combatant.ShadowFightTrick</c>, <c>0x80065DCC</c>, the Goblin Ambush's hold on

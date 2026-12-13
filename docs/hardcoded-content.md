@@ -12,16 +12,15 @@ Nothing found needs Lua. What stays in code is engine vocabulary: the animation 
 
 ## The protagonist and the party
 
-Who the player is came out with [ADR 0049](adr/0049-the-player-is-the-partys-leader.md): the party's leader, whom the new game record names, at the size his body and the map set give him ([movement](systems/movement.md)). What's left:
+Who the player is came out with [ADR 0049](adr/0049-the-player-is-the-partys-leader.md): the party's leader, whom the new game record names, at the size his body and the map set give him ([movement](systems/movement.md)), and whether a battle is lost with the leader or only with everyone is the combat record's `loses` ([combat](systems/combat.md#a-turn)). What's left:
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
-| A battle hangs on the party's leader: their death loses it, and they're healed before the game over script | `Battle.Advance`, `StepDefeat` | `TurnOrder.Advance` `0x8006AC4C`, `Combat.StateDefeat` `0x80022590` | 1: whose death loses, on the combat record, if a mod wants a battle lost only with everyone. Low |
 | A party of four | `Party.MaxSize` | `Party::AddMember` `0x80074AC4` | 1: a game setting. Low: the menus and saves are four wide |
 
 ## Combat
 
-Most of what's left. The combat record (`aidyn:combat/0`, `CombatRecord`), `aidyn:magic/0` and the entity, item and spell records already carry what [code tables](formats/code-tables.md#combat) lists, hitting ([combat actions](systems/combat-actions.md#an-attack)) and the battle's numbers ([combat](systems/combat.md#a-turn): turns, fields, reach, enemy counts, rewards and learning by use), the aspects and elements ([magic](systems/magic.md#the-records)) and what effects do ([magic](systems/magic.md#the-effect-vocabulary)) among them. [combat](systems/combat.md) has how each rule plays. What stays the engine's of those is its room: 12 enemies in a list and 4 on the field (`Battle.MaxEnemies`, `OnField`), which the battle's screen and the arenas' spawns have places for.
+Most of what's left. The combat record (`aidyn:combat/0`, `CombatRecord`), `aidyn:magic/0` and the entity, item and spell records already carry what [code tables](formats/code-tables.md#combat) lists, hitting ([combat actions](systems/combat-actions.md#an-attack)) and the battle's numbers ([combat](systems/combat.md#a-turn): turns, fields, reach, enemy counts, rewards and learning by use), the arenas' spawns and fleeing by where a battle comes from ([combat](systems/combat.md#the-arenas)), an enemy's chest, the aspects and elements ([magic](systems/magic.md#the-records)) and what effects do ([magic](systems/magic.md#the-effect-vocabulary)) among them. [combat](systems/combat.md) has how each rule plays. What stays the engine's of those is its room: 12 enemies in a list and 4 on the field (`Battle.MaxEnemies`, `OnField`), which the battle's screen and the arenas' spawns have places for.
 
 ### The enemy AI
 
@@ -36,15 +35,6 @@ The AI record (`aidyn:ai/0`, [combat ai](systems/combat-ai.md#the-ai-record)) to
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
 | The arenas are map set 16's chunks, a body made at (20, 0, 20) | `Arena.MapSet`, `Battle.ZonePoint` | `Zones.ArenaChunks` `0x800DCA74`; `dialoug_func` | Records name an arena by its chunk ([maps](formats/maps.md#chunks-in-the-base-plugin)), so the numbers, their count and a script's arena above `0x1B` are the importer's; the map set the arena tools list stays named |
-| Fleeing by where a battle comes from: an npc's or an encounter's allows it, a camp ambush's doesn't, a script's does unless it's a cut-scene; the entities' `combat.flee` and the source's `battleRules.flee` come after | `BattleSetup.WithParty`, `CampAmbush`, `Scripted` | | 1: the combat record |
-| Spawns: reference points named `good` or `bad`, a set and a letter; the set 4 − the pace byte (run 3, walk 2, sneak 1, from the player's pace as noticed or talked to); reserves at set 0, then the other four; the direction drawn 1–3 or 5–7; an ambush's collision byte 2; the Ranger's roll shifting the set; Sholeh at letter d | `Battle.SpawnPoint`, `Spawn`, `SpawnSets`, `AmbushByte`, `Build`; `TrekLoop.AniByte`, `TalkByte` | `Combat.SpawnPosition` `0x8005C294`, `Combat.ChooseSpawn` `0x8005D748`; `0x8000FAD4`–`0x8000FB78`, `0x80010AA8`–`0x80010B74` | 3: an arena convention a mod's arenas follow, on the combat record; Sholeh's letter on her entity's `combat` |
-
-### Rewards and ends
-
-| What | Port | 1.0 | Needs |
-| --- | --- | --- | --- |
-| An entity's chest byte is loot record `0x7FF` + the byte | `Battle.ChestOf` | | 1: the importer writes the loot record's ID on the entity |
-| A beaten encounter or npc stays away 3 map loads | `Battle.RememberBeaten`, `MapObjectMemory.Short` | `MapObjectMemory.Remember` | 1: with the memory's lifetimes ([trek](#trek-and-the-world)) |
 
 ### What it draws
 
@@ -108,8 +98,7 @@ ADR 0008 names six behaviours as bespoke. Brenna's Ranger check is the camp ambu
 | No game over: the "PlotPoison" line, locked to Alaron, the fade, the flag, the clock at 6:00 the next day | `nonLethal`, `speaker` | `TurnOrder.Defeat`, `Combat.StateDefeatWait`, `Combat.StateDefeat` |
 | No victory line; boss flags and loot still come | `quietVictory` | `TurnOrder.Victory` |
 | However it ends: the leader's Strength back, Alaron healed, flag 47, the party in Oriana's hut (MiscInteriors E03) at (5.9, 0.5, 3.0) | a trigger on `battle.ended` about 978 ([events](systems/events.md#the-base-plugins)) | `Combat.Exit` |
-
-Still in code: the wake at 6:00 the next day (`GameState.WakeNextMorning`), the 120 frames the field holds (`Battle.SparedFrames`, `StateDefeatWait` `0x80022998`) and the line (`Battle.SparedLine`, `0x74`). Layer 1: fields of `BattleRules`.
+| The loss's line, the field held 120 frames, the clock at 6:00 the next day | `sparedLine`, `sparedFrames`, `wakes` | `TurnOrder.Defeat`, `Combat.StateDefeatWait` `0x80022998`, `World.SetDate` `0x8007B914` |
 
 **The Shadow** (entity `0x0226`) is the combat record's `shadow` (`ShadowRule`), with the Horn of Kynon as its item:
 
@@ -153,13 +142,12 @@ Container kinds, bartering, appraisal, selling, batteries, charges and what a tr
 
 ## Trek and the world
 
-The wanderers record (`aidyn:wanderers/0`, [wanderers](systems/wanderers.md#wandering-noticing-and-chasing)) took how wanderers notice the player, what his Stealth hides, how a chase goes and ends and how near a talker faces him; an npc or encounter may name its own, and says whether it hunts (`hunts`). The calendar, a new game's date, wind and first weather, how long rests take, the title's cards, the help menu and how long thunder plays are records' too ([weather](systems/weather.md#the-calendar), [camping](systems/camping.md#in-the-port), [ui](systems/ui.md#the-intro-cards)). What's left:
+The wanderers record (`aidyn:wanderers/0`, [wanderers](systems/wanderers.md#wandering-noticing-and-chasing)) took how wanderers notice the player, what his Stealth hides, how a chase goes and ends and how near a talker faces him; an npc or encounter may name its own, and says whether it hunts (`hunts`). The calendar, a new game's date, wind and first weather, how long rests take, the title's cards, the help menu, how long thunder plays and how much map objects remember and for how long ([saves](systems/saves.md#map-objects-memory)) are records' too ([weather](systems/weather.md#the-calendar), [camping](systems/camping.md#in-the-port), [ui](systems/ui.md#the-intro-cards)). What's left:
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
 | The ambush's line of sight: a sphere of 0.5 swept from 1 above the hunter's centre to 1 above the player's, under 3 apart in height | `Wanderer` (`AmbushSweepRadius`), `Crowd.Height` | `Wanderer.Tick` `0x8000FC54`–`0x8000FD0C` | 1: on the wanderers record. Low: geometry |
 | One from the dialogue entity table notices at 10, and a wanderer whose entity no plugin has | The entities' `perception`, which the importer writes 10 on those (`CharacterImporter.DialoguePerception`); `Wanderers.DialoguePerception` for none | `EntityDB::GetPerception` | Done, [characters](systems/characters.md#the-records). Unsettled whether 1.0 reads it per dialogue entity |
-| Map objects' memory: 19 slots; random lines, kept checks and emptied containers 10 map loads, a beaten party 3, a put-out light 16 | `MapObjectMemory` (`Slots`, `Long`, `Short`, `PutOutLoads`) | `MapObjectMemory.Write` `0x80056950` | 1. Low |
 | The backdrops' pictures: 1–4 and 9–12 pick a Borg8 (`0x3602`–`0x3608`) and the page's text, pulse and shadow colours; only 4 narrows the text | `BackdropStyle.For` | `Backdrop.Page` `0x80047930`, `Backdrop.Widgets` `0x80046db8` | 1: a record per picture |
 | Interiors are the terrains whose sky isn't drawn, for the camera | `FollowCamera.ModeFor` | `TeleportPlayer` | 1: a camera mode on the terrain record |
 | A trapped container's fires, burst and lights: counts, lives, sizes, colours, the lights' radii ([map objects](systems/map-objects.md#containers)) | `Explosion`, `DynamicLights.FireLight`, `BurstLight` | `Containers.Explode` `0x8000ffe4`, `Explosion.Fire` `0x800174f8`, `Explosion.Burst` `0x80016c00` | 1: on `aidyn:explosion/0`, which holds only the texture |

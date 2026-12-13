@@ -22,7 +22,7 @@ internal static class CombatImporter
     {
         ctx.Report("Combat");
         ctx.WriteRecords("combat.json", new[] { BuildCombat(ctx.Engine, ReadText(ctx.Rom), BattleFacts.ReadTrim(ctx.Rom), ctx.ArenaChunks,
-            WorldImporter.FirstScriptObject(ctx.Chunks, ctx.Archive, GameOverMap, ctx.Engine.GameOverScript)) });
+            WorldImporter.FirstScriptObject(ctx.Chunks, ctx.Archive, GameOverMap, ctx.Engine.GameOverScript), BattleFacts.ReadSpawns(ctx.Db)) });
         ctx.WriteRecords("ai.json", new[] { AiFacts.Ai });
     }
 
@@ -31,14 +31,18 @@ internal static class CombatImporter
     /// (<c>0x800D26A0</c>: the Goblin Ambush's 978 forbids fleeing, Lugash's 5250 and the Marquis's 3749 allow it), and the Goblin
     /// Ambush's (<c>Combat.Init</c>, <c>TurnOrder.Defeat</c>, <c>Combat.StateDefeat</c> and <c>Combat.Exit</c>). The importer puts them on
     /// each source of the flag (docs/formats/maps.md#chunks-in-the-base-plugin): a script's battle flag, an npc's, an encounter's flag B.
+    /// The Goblin Ambush's loss holds the field 120 frames (<c>Combat.StateDefeatWait</c>, <c>0x80022998</c>, comparing with <c>0x78</c>),
+    /// shows <paramref name="sparedLine"/> (<see cref="SparedLine"/>) and wakes at 6:00 the next day (<c>Combat.StateDefeat</c>, <c>0x80022590</c>,
+    /// through <c>World.SetDate</c>, <c>0x8007B914</c>).
     /// </summary>
-    internal static IReadOnlyDictionary<int, BattleRules> BattleRules(EngineTables tables)
+    /// <param name="sparedLine">The Goblin Ambush's loss's line, <see cref="SparedLine"/>; none without the ROM's strings.</param>
+    internal static IReadOnlyDictionary<int, BattleRules> BattleRules(EngineTables tables, string? sparedLine = null)
     {
         RecordId At(int place) => EntityAt(tables, place);
         return new Dictionary<int, BattleRules>
         {
             [GoblinAmbush] = new(Flee: false, NonLethal: true, QuietVictory: true, Speaker: At(AlaronPlace),
-                HealsLeader: true, KeelOver: new KeelOver(At(AlaronPlace), KeelOverHits)),
+                HealsLeader: true, KeelOver: new KeelOver(At(AlaronPlace), KeelOverHits), SparedLine: sparedLine, SparedFrames: 120, Wakes: 6),
             [5250] = new(Flee: true),
             [3749] = new(Flee: true),
         };
@@ -46,6 +50,12 @@ internal static class CombatImporter
 
     /// <summary>The Goblin Ambush's encounter flag.</summary>
     internal const int GoblinAmbush = 978;
+
+    /// <summary>
+    /// The line a non-lethal loss shows over the party's, the speaker's own (<c>TurnOrder.Defeat</c>): the combat strings' <c>0x74</c>,
+    /// line 29.
+    /// </summary>
+    internal static string SparedLine(GameDb db) => DialogueText.Unescape(db.Strings[RomStringTable.Combat][0x74 / 4]);
 
     /// <summary>
     /// Where the Goblin Ambush's end takes the party, however it ends (<c>Combat.Exit</c>'s branch, <c>0x80023060</c>), which a trigger on
@@ -74,8 +84,9 @@ internal static class CombatImporter
     /// <param name="trim">The share of each kind a party below the enemies' level is spared (<see cref="BattleFacts.ReadTrim"/>).</param>
     /// <param name="arenas">The arenas' chunks by number (<see cref="Arenas.Chunks"/>); without them, the Battlefields' A01.</param>
     /// <param name="gameOver">The game over's script object, if it's known.</param>
+    /// <param name="spawns">The arenas' convention (<see cref="BattleFacts.ReadSpawns"/>); without the ROM's strings, 1.0's words.</param>
     internal static CombatRecord BuildCombat(EngineTables tables, CombatText text, IReadOnlyList<float> trim, IReadOnlyList<RecordId>? arenas = null,
-        RecordId? gameOver = null)
+        RecordId? gameOver = null, SpawnRules? spawns = null)
     {
         RecordId At(int place) => EntityAt(tables, place);
         return new CombatRecord(
@@ -92,7 +103,10 @@ internal static class CombatImporter
             Improvement: BattleFacts.Weapon,
             Shadow: Shadow(At),
             Hitting: HitFacts.Hitting,
-            Ai: AiFacts.Id);
+            Ai: AiFacts.Id,
+            Spawns: spawns ?? BattleFacts.Spawns("{side}{set}{letter}", "good", "bad"),
+            Fleeing: BattleFacts.Fleeing,
+            Loses: BattleLoss.Leader);
     }
 
     private static RecordId EntityAt(EngineTables tables, int place) => DbRecordIds.Required(tables.EntityList[place], $"entity list place {place}");
@@ -118,7 +132,8 @@ internal static class CombatImporter
         void Set(int place, Func<EntityCombat, EntityCombat> change) =>
             combat[At(place)] = change(combat.GetValueOrDefault(At(place)) ?? new EntityCombat());
 
-        Set(0xA4, c => c with { FightsForParty = true });
+        // Combat.CreateSholeh: she starts at the spawns' d whatever the party's size.
+        Set(0xA4, c => c with { FightsForParty = true, SpawnLetter = "d" });
         foreach (var place in Enumerable.Range(0, tables.EntityList.Count).Where(Bystander))
             Set(place, c => c with { Bystander = true });
         foreach (var place in NoFleePlaces)

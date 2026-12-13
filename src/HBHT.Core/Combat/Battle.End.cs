@@ -10,12 +10,6 @@ namespace HBHT.Core.Combat;
 /// </summary>
 public sealed partial class Battle
 {
-    /// <summary>The combat strings' non-lethal defeat line (offset 0x74), the speaker's own.</summary>
-    public const int SparedLine = 0x74;
-
-    /// <summary>Frames the non-lethal defeat holds before the screen fades (<c>Combat.StateDefeatWait</c>, 0x78).</summary>
-    public const int SparedFrames = 120;
-
     /// <summary>How the battle ended, once it has left.</summary>
     public BattleOutcome Outcome { get; private set; }
 
@@ -62,12 +56,12 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// State 28 (<c>Combat.StateDefeatWait</c>, <c>0x80022998</c>): the field goes on being drawn for 120 frames, then the screen
-    /// fades out (state 13).
+    /// State 28 (<c>Combat.StateDefeatWait</c>, <c>0x80022998</c>): the field goes on being drawn for the battle's rules' frames
+    /// (<see cref="BattleRules.SparedFrames"/>, the Goblin Ambush's 120), then the screen fades out (state 13).
     /// </summary>
     private void StepDefeatWait()
     {
-        if (++_defeatWait >= Cadence.Frames(SparedFrames))
+        if (++_defeatWait >= Cadence.Frames(Rule!.SparedFrames))
             EnterDefeat();
     }
 
@@ -100,9 +94,10 @@ public sealed partial class Battle
 
     /// <summary>
     /// State 13 once the screen has faded out (<c>Combat.StateDefeat</c>, <c>0x80022590</c>). A loss that is the game's end heals
-    /// the party's first member in full and leaves for the game over script (<c>Combat.StartGameOverScript</c>, <c>0x8001F860</c>,
+    /// the party's first member in full, whoever's death lost it (<see cref="CombatRecord.Loses"/>), and leaves for the game over script (<c>Combat.StartGameOverScript</c>, <c>0x8001F860</c>,
     /// then state 21). A non-lethal one sets the encounter flag, remembers the npc or encounter fought, whatever its gate, and the
-    /// clock goes on to 6:00 the next day; then the battle leaves for trek.
+    /// clock goes on to the next day's hour its rules wake at (<see cref="BattleRules.Wakes"/>, the Goblin Ambush's 6:00); then the
+    /// battle leaves for trek.
     /// </summary>
     private void StepDefeat()
     {
@@ -117,16 +112,17 @@ public sealed partial class Battle
             Game.Flags.TrySet(flag, true);
         if (Setup.Party is { } party)
             RememberBeaten(party);
-        Game.WakeNextMorning();
+        if (Rule!.Wakes is { } hour)
+            Game.WakeNextDay(hour);
         EndAs(BattleOutcome.Spared, CombatState.Leave);
     }
 
-    /// <summary>The npc or encounter fought stays away a while (<c>MapObjectMemory.Remember</c>, kind 5, three map loads).</summary>
+    /// <summary>The npc or encounter fought stays away a while (<c>MapObjectMemory.Remember</c>, kind 5, <see cref="MemoryRules.Beaten"/> map loads, 1.0's three).</summary>
     private void RememberBeaten(Plugins.RecordId party)
     {
         var key = new Memory(party, MemoryKind.Beaten);
         if (Game.Memory.Find(key) is null)
-            Game.Memory.Remember(key, 0, MapObjectMemory.Short);
+            Game.Memory.Remember(key, 0);
     }
 
     /// <summary>

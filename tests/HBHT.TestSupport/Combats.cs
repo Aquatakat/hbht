@@ -14,7 +14,8 @@ public static class Combats
     public static CombatRecord Rules(RecordId fallback) => new(
         RecordId.Decimal(RecordTypes.Combat, 0), fallback, ChunkRecord.IdOf(16, 1, 1), LootGoldMultiplier: 2,
         Text: new CombatText("", "", new SenseAuraText("", "", "", "", "", "", "", "", 2)),
-        BattleData.Round, BattleData.Field, BattleData.Enemies, BattleData.Rewards, BattleData.Weapon, Hitting: HitData.Hitting, Ai: AiData.Id);
+        BattleData.Round, BattleData.Field, BattleData.Enemies, BattleData.Rewards, BattleData.Weapon, Hitting: HitData.Hitting, Ai: AiData.Id,
+        Spawns: BattleData.Spawns, Fleeing: BattleData.Fleeing);
 }
 
 /// <summary>The base game's schools, by name.</summary>

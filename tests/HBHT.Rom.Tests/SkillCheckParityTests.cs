@@ -100,7 +100,7 @@ public sealed class SkillCheckParityTests(Na10Import fixture)
 
             var (ambushed, ported) = (Build(seed, items), Build(seed, items));
             var ambush = Original.AmbushRoll(ambushed, new Lcg(stream));
-            Assert.Equal(ambush, Battle.AmbushRoll(ported, new Lcg(stream)));
+            Assert.Equal(ambush, Battle.AmbushRoll(ported, new Lcg(stream)) ?? Original.NoOneRolls);
             AssertSameStamina(ambushed, ported);
             outcomes.Add($"ambush {Math.Min(ambush, 3)}");
             outcomes.Add($"lock {Original.PickLock(Build(seed, items), 3)}");
@@ -311,6 +311,9 @@ public sealed class SkillCheckParityTests(Na10Import fixture)
             return skill > 1f ? 1f : skill < 0f ? 0f : skill;
         }
 
+        /// <summary>1.0's roll with no one to make it, which moves no set; the port's is none.</summary>
+        public const int NoOneRolls = 2;
+
         public static int AmbushRoll(Party party, IRandom random)
         {
             Character? ranger = null;
@@ -322,7 +325,7 @@ public sealed class SkillCheckParityTests(Na10Import fixture)
                     (best, ranger) = (skill, member);
             }
             if (ranger is null)
-                return Battle.NoAmbushRoll;
+                return NoOneRolls;
             var target = (ushort)(ranger.Stats.Modified(Stat.Intelligence) * 3 + best * 10);
             var roll = random.RollD(1, 100);
             if (roll >= target)

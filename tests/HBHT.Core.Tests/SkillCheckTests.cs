@@ -70,7 +70,7 @@ public sealed class SkillCheckTests
         Assert.Equal(LockResult.NoOne, Containers.PickLock(party, 1));
         Assert.False(Containers.Disarm(party, 1, new ScriptedRandom()));
         Assert.Equal(0f, Containers.HarvestShare(party, new ScriptedRandom()));
-        Assert.Equal(Battle.NoAmbushRoll, Battle.AmbushRoll(party, new ScriptedRandom()));
+        Assert.Null(Battle.AmbushRoll(party, new ScriptedRandom()));
         Assert.Equal(0, party.SkillCheck(Skill.Thief, new ScriptedRandom()));
     }
 

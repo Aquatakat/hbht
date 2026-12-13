@@ -20,7 +20,7 @@ public sealed class BattleSetupTests
     private static PartyEnemy Kind(RecordId entity, int least, int most) => new(entity, least, most);
 
     private static BattleSetup Fight(int least, int most, params PartyEnemy[] kinds) =>
-        new(BattleSource.Encounter, null, null, MapObject(0, "I08", 0), kinds, null, false, true, null)
+        new(BattleSource.Encounter, null, null, MapObject(0, "I08", 0), kinds, null, false, false, null)
         {
             Size = (least, most),
         };
@@ -76,7 +76,7 @@ public sealed class BattleSetupTests
         Assert.Equal(Repeated((A, 4), (B, 2)), List(10));
         Assert.Equal(Repeated((A, 2), (B, 1)), List(4));
         Assert.Equal(Repeated((A, 3), (B, 2)), List(5));
-        Assert.Equal(6, BattleSetup.Scripted([.. Enumerable.Repeat(A, 10)], A01, 0, 0, canFlee: true, null)
+        Assert.Equal(6, BattleSetup.Scripted([.. Enumerable.Repeat(A, 10)], A01, 0, 0, cutScene: false, null)
             .EnemyList(PartyOfLevel(), _ => 1, new ScriptedRandom(), rules).Count);
     }
 
@@ -302,7 +302,7 @@ public sealed class BattleSetupTests
     [Fact]
     public void AScriptsEnemiesAreListedAsGivenWithNoDraws()
     {
-        var setup = BattleSetup.Scripted([A, B, A, C], A03, 0, 0, canFlee: true, null);
+        var setup = BattleSetup.Scripted([A, B, A, C], A03, 0, 0, cutScene: false, null);
         var random = new ScriptedRandom();
 
         var list = setup.EnemyList(PartyOfLevel(), _ => 99, random, Rules);
@@ -313,7 +313,7 @@ public sealed class BattleSetupTests
     [Fact]
     public void AScriptsEnemiesAreNotTrimmedByLevel()
     {
-        var setup = BattleSetup.Scripted([A, A, A, A, A, A, A, A, A, A], A01, 0, 0, canFlee: true, null);
+        var setup = BattleSetup.Scripted([A, A, A, A, A, A, A, A, A, A], A01, 0, 0, cutScene: false, null);
 
         Assert.Equal(10, setup.EnemyList(PartyOfLevel(), _ => 50, new ScriptedRandom(), Rules).Count);
     }
@@ -321,7 +321,7 @@ public sealed class BattleSetupTests
     [Fact]
     public void AScriptsEnemiesStopAtTwelve()
     {
-        var setup = BattleSetup.Scripted([.. Enumerable.Repeat(A, 15)], A01, 0, 0, canFlee: true, null);
+        var setup = BattleSetup.Scripted([.. Enumerable.Repeat(A, 15)], A01, 0, 0, cutScene: false, null);
 
         Assert.Equal(12, setup.EnemyList(PartyOfLevel(), _ => 1, new ScriptedRandom(), Rules).Count);
     }
@@ -353,7 +353,7 @@ public sealed class BattleSetupTests
     }
 
     private static BattleSetup At(int? terrain) =>
-        new(BattleSource.Wanderer, null, terrain is { } t ? RecordId.Decimal(RecordTypes.Terrain, t) : null, null, [], null, false, true, null);
+        new(BattleSource.Wanderer, null, terrain is { } t ? RecordId.Decimal(RecordTypes.Terrain, t) : null, null, [], null, false, false, null);
 
     [Fact]
     public void AFixedArenaDrawsNothing()

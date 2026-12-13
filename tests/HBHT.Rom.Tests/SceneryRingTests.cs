@@ -151,7 +151,7 @@ public sealed class SceneryRingTests(Na10Import fixture)
         Assert.False(ring.Regate());
         game.Flags.Process();
         var putOut = lights[0];
-        game.Memory.Remember(new Memory(j08.ObjectId(putOut.Index), MemoryKind.PutOut), 0, MapObjectMemory.PutOutLoads);
+        game.Memory.Remember(new Memory(j08.ObjectId(putOut.Index), MemoryKind.PutOut), 0);
         var memory = game.Memory.Entries.Select(e => (e.Key, e.Value, e.Lifetime)).ToList();
         // Gated again, as the menu closing does: the lights are there, but for the one remembered as put out.
         Assert.True(ring.Regate());

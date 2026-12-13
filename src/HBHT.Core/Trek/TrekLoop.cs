@@ -1060,27 +1060,16 @@ public sealed partial class TrekLoop : IMapObjectHost
         Chunks.ChunkAt(Player.Sphere.Position) is { } chunk ? (chunk.Id, chunk.Terrain) : (null, null);
 
     /// <summary>
-    /// What the player is doing, for the enemies' spawn set (<c>EncounterDat.aniByte</c>, which <c>Wanderer.Tick</c> notes as a hunter
-    /// notices him, <see cref="Wanderers.NoticedAs"/>): 3 running, 2 walking, 1 sneaking, else 0.
+    /// How a hunter used by A starts its battle (<c>EncounterDat.collisionByte</c>, which <c>IMapObjectHost.Talk</c> writes at
+    /// <c>0x80010AA8</c>–<c>0x80010B74</c>): the arenas' convention's <see cref="SpawnRules.Facing"/> (1.0's 0) with the player nearer than its
+    /// distance d from the party's body to the point d ahead of the body, a cone of 60° either side of its heading on the level; else
+    /// <see cref="SpawnRules.Behind"/> (1.0's 1), which turns the enemies away.
     /// </summary>
-    public static int AniByte(int request) => request switch
-    {
-        Body.Run => 3,
-        Body.Walk => 2,
-        Body.Sneak => 1,
-        _ => 0,
-    };
-
-    /// <summary>
-    /// Whether a hunter used by A starts its battle facing the party (<c>EncounterDat.collisionByte</c>, which <c>IMapObjectHost.Talk</c>
-    /// writes at <c>0x80010AA8</c>–<c>0x80010B74</c>): 0 with the player nearer than its distance d from the party's body to the point d
-    /// ahead of the body, a cone of 60° either side of its heading on the level; else 1, which turns the enemies away.
-    /// </summary>
-    public static int TalkByte(Vector3 party, Vector2 heading, Vector3 player)
+    public static int TalkByte(SpawnRules spawns, Vector3 party, Vector2 heading, Vector3 player)
     {
         var distance = Vector3.Distance(party, player);
         var ahead = party + Vector3.Normalize(new Vector3(heading.X, 0, heading.Y)) * distance;
-        return Vector3.Distance(ahead, player) < distance ? 0 : 1;
+        return Vector3.Distance(ahead, player) < distance ? spawns.Facing : spawns.Behind;
     }
 
     /// <summary>
@@ -1165,7 +1154,8 @@ public sealed partial class TrekLoop : IMapObjectHost
             if (Peaceful)
                 return;
             CueBattle(Battle(BattleSource.Encounter, map, party, ambush: false)
-                with { CollisionByte = TalkByte(wanderer.Body.Sphere.Position, wanderer.Body.Heading, Player.Sphere.Position) });
+                with { CollisionByte = TalkByte(Combat.Battle.SpawnsOf(Game.Plugins.Singleton<CombatRecord>()), wanderer.Body.Sphere.Position,
+                    wanderer.Body.Heading, Player.Sphere.Position) });
             return;
         }
         // A talker whose script is a cut-scene stages it in the chunk the player is in, from mark 0 (monsterpary_func), and holds

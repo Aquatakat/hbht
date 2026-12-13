@@ -41,7 +41,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// The rewards (<c>Combat.TallyRewards</c>, <c>0x8005E2AC</c>, as the battle's won): for every entry of the enemy list, killed,
-    /// fled or never come alike, its experience and its chest (<see cref="AddChestLoot"/>); then the bonus loot; then each living
+    /// fled or never come alike, its experience and its chest (<see cref="EntitySheet.Chest"/>, <see cref="AddChestLoot"/>); then the bonus loot; then each living
     /// member gains the whole experience pool (<see cref="Character.AddExp"/>), where the combat record doesn't have the fled unpaid or
     /// the pool shared (<see cref="BattleRewards"/>, docs/systems/combat.md#a-turn); and last the gold pool is doubled. The draws are on
     /// the loot stream.
@@ -58,7 +58,7 @@ public sealed partial class Battle
             if (Game.Plugins.TryGet<EntityRecord>(id)?.Sheet is not { } entity)
                 continue;
             ExperiencePool += entity.Experience;
-            if (entity.LootCategory != 0 && Game.Plugins.TryGet<LootRecord>(ChestOf(entity.LootCategory)) is { } chest)
+            if (entity.Chest is { } table && Game.Plugins.TryGet<LootRecord>(table) is { } chest)
                 AddChestLoot(chest, entity);
         }
         // Combat.AddBonusLoot (0x8005E238): a chest rolled with no entity, or one of an item, which is worth no experience.
@@ -83,9 +83,6 @@ public sealed partial class Battle
         }
         GoldPool *= _rules.LootGoldMultiplier;
     }
-
-    /// <summary>An entity's chest byte as its loot table: the chest DB's ID <c>0x7FF</c> + the byte.</summary>
-    public static RecordId ChestOf(int lootCategory) => RecordId.Hex(RecordTypes.Loot, 0x7FF + lootCategory);
 
     /// <summary>
     /// An enemy's chest (<c>Combat.AddChestLoot</c>, <c>0x8005E0F0</c>), rolled in this order: its gold; the enemy's own armor,

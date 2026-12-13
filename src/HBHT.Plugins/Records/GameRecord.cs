@@ -2,4 +2,21 @@ namespace HBHT.Plugins.Records;
 
 /// <summary>What the engine asks for that's no one system's (<c>aidyn:game/0</c>, the only one).</summary>
 /// <param name="Help">The script the System tab's Help starts, on the book's page: 1355, which only code starts (docs/systems/ui.md#books-and-the-help-menu).</param>
-public sealed record GameRecord(RecordId Id, RecordId Help);
+/// <param name="Memory">
+/// How much map objects remember, and for how long (docs/systems/saves.md#map-objects-memory): conversations', containers', beaten npcs' and
+/// encounters' and put-out lights' alike, so no one system's. The game needs it.
+/// </param>
+public sealed record GameRecord(RecordId Id, RecordId Help, MemoryRules? Memory = null);
+
+/// <summary>
+/// What map objects remember (the original's <c>VoxelChart</c>, <c>MapObjectMemory.Write</c>, <c>0x80056950</c>): how many memories it
+/// holds, and how many map loads, teleports or chunks crossed, each kind lasts. Which kinds it forgets first to make room stays the
+/// engine's.
+/// </summary>
+/// <param name="Slots">How many it holds (<c>VCHARTCOUNT</c>): 19, all a save as the original's has room for.</param>
+/// <param name="Lines">A conversation's random line, and its lifetime again each time it's recalled (<c>dialougSkillCheck</c>): 10.</param>
+/// <param name="Checks">A conversation's kept skill check, and its lifetime again each time it's recalled: 10.</param>
+/// <param name="Opened">A container emptied that has no opened flag: 10.</param>
+/// <param name="Beaten">An npc or encounter beaten, which stays away while it's remembered (<c>Combat.StateVictory</c>, <c>Combat.StateDefeat</c>): 3.</param>
+/// <param name="PutOut">A path light put out as the player reached it (<c>RenderVoxelScenes</c>, <c>0x8000CDEC</c>): 16.</param>
+public sealed record MemoryRules(int Slots, int Lines, int Checks, int Opened, int Beaten, int PutOut);

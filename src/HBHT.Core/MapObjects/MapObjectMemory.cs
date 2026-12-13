@@ -43,8 +43,8 @@ public sealed class MemoryEntry(Memory key, int value, int lifetime)
 /// What map objects remember for a while (the original's <c>VoxelChart</c>): a conversation's random
 /// line and skill checks, a container emptied that has no opened flag, an npc or encounter beaten, a path
 /// light put out.
-/// It holds 19 memories. Each lasts a number of map loads, a teleport or a chunk crossed, and
-/// is saved with the game.
+/// It holds as many memories as its rules say (<see cref="MemoryRules.Slots"/>, 1.0's 19). Each lasts a number of map loads, a teleport
+/// or a chunk crossed, by its kind (<see cref="MemoryRules"/>), and is saved with the game.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -59,19 +59,10 @@ public sealed class MemoryEntry(Memory key, int value, int lifetime)
 /// they were made.
 /// </para>
 /// </remarks>
-public sealed class MapObjectMemory
+public sealed class MapObjectMemory(MemoryRules rules)
 {
-    /// <summary>How many memories it holds (<c>VCHARTCOUNT</c>).</summary>
-    public const int Slots = 19;
-
-    /// <summary>How many map loads a conversation's memory and a container's last, and a recalled memory lasts again.</summary>
-    public const int Long = 10;
-
-    /// <summary>How many map loads a beaten npc or encounter is remembered.</summary>
-    public const int Short = 3;
-
-    /// <summary>How many map loads a path light put out is remembered (<c>RenderVoxelScenes</c>, <c>0x8000cdec</c> in 1.0).</summary>
-    public const int PutOutLoads = 16;
+    /// <summary>How many it holds, and how long each kind lasts (<c>aidyn:game/0</c>'s <see cref="GameRecord.Memory"/>).</summary>
+    public MemoryRules Rules { get; } = rules;
 
     private readonly List<MemoryEntry> _entries = [];
 
@@ -82,9 +73,19 @@ public sealed class MapObjectMemory
 
     public MemoryEntry? Find(Memory key) => _entries.FirstOrDefault(e => e.Key == key);
 
+    /// <summary>How many map loads a memory of <paramref name="kind"/> lasts.</summary>
+    public int Lifetime(MemoryKind kind) => kind switch
+    {
+        MemoryKind.RandomLine => Rules.Lines,
+        MemoryKind.SkillCheck => Rules.Checks,
+        MemoryKind.Opened => Rules.Opened,
+        MemoryKind.Beaten => Rules.Beaten,
+        _ => Rules.PutOut,
+    };
+
     /// <summary>
-    /// A conversation's memory, which recalling keeps for <see cref="Long"/> map loads more
-    /// (<c>dialougSkillCheck</c> and the random line set <c>arg7</c> back to 10).
+    /// A conversation's memory, which recalling keeps for its kind's lifetime more (<c>dialougSkillCheck</c> and the random line set
+    /// <c>arg7</c> back to 10).
     /// </summary>
     public bool TryRecall(Memory key, out int value)
     {
@@ -93,21 +94,23 @@ public sealed class MapObjectMemory
             value = 0;
             return false;
         }
-        entry.Lifetime = Long;
+        entry.Lifetime = (sbyte)Lifetime(key.Kind);
         value = entry.Value;
         return true;
     }
 
+    /// <summary>Remembers something for its kind's lifetime (<see cref="Lifetime"/>), as <see cref="Remember(Memory, int, int)"/> does.</summary>
+    public MemoryEntry Remember(Memory key, int value) => Remember(key, value, Lifetime(key.Kind));
+
     /// <summary>
-    /// Remembers something for <paramref name="lifetime"/> map loads (<c>WriteTo_VoxelChart</c>). The
-    /// caller looks first, as the original's do, so a key isn't written twice. When all 19 are
-    /// taken, it forgets the beaten npcs and encounters, then the random lines, then everything, until
-    /// there's room.
+    /// Remembers something for <paramref name="lifetime"/> map loads (<c>WriteTo_VoxelChart</c>), as a save brings it back. The
+    /// caller looks first, as the original's do, so a key isn't written twice. When every slot is taken, it forgets the beaten
+    /// npcs and encounters, then the random lines, then everything, until there's room.
     /// </summary>
-    public MemoryEntry Remember(Memory key, int value, int lifetime = Long)
+    public MemoryEntry Remember(Memory key, int value, int lifetime)
     {
         _misses++;
-        if (_entries.Count < Slots)
+        if (_entries.Count < Rules.Slots)
         {
             _misses = 0;
             var entry = new MemoryEntry(key, value, lifetime);

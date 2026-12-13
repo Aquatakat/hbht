@@ -4,7 +4,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.TestSupport;
 
 /// <summary>
-/// 1.0's rounds, fields, enemies, rewards and learning by use (docs/systems/combat.md#a-turn) as the importer writes them (<c>BattleFacts</c>, and the ROM's
+/// 1.0's rounds, fields, enemies, rewards, learning by use, spawns and fleeing (docs/systems/combat.md#a-turn), and map objects' memory, as the importer writes them (<c>BattleFacts</c>, and the ROM's
 /// tables), for the records tests make by hand. A real-data test holds this copy to the import's.
 /// </summary>
 public static class BattleData
@@ -26,5 +26,23 @@ public static class BattleData
     /// <summary>Dexterity's field thresholds (<c>0x800E0C20</c>).</summary>
     public static readonly IReadOnlyList<int> DexterityField = [0, 0, 0, 3, 7, 12, 16, 21, 26, 28, 30, 33, 36, 38];
 
+    /// <summary>The arenas' convention: <c>good</c> and <c>bad</c>, sets 4 to 1 by pace, reserves at 0, and 1.0's approaches and Ranger shifts.</summary>
+    public static readonly SpawnRules Spawns = new("{side}{set}{letter}", "good", "bad", [4, 3, 2, 1],
+        new Dictionary<RecordId, int> { [Request(3)] = 3, [Request(2)] = 2, [Request(25)] = 1 }, [0, 1, 2, 3, 4],
+        [
+            new(new DirectionRange(1, 3), new DirectionRange(5, 7)),
+            new(new DirectionRange(1, 3), new DirectionRange(1, 3)),
+            new(new DirectionRange(1, 3), new DirectionRange(1, 3), IsAmbush: true),
+        ],
+        Facing: 0, Behind: 1, Ambush: 2, RangerShifts: [2, 1, 0, 0, -1]);
+
+    /// <summary>Fleeing by where a battle comes from: all but a camp ambush's and a cut-scene's.</summary>
+    public static readonly BattleFleeing Fleeing = new(Caught: true, Used: true, Camp: false, Conversation: true, CutScene: false);
+
+    /// <summary>What map objects remember: 19 slots; lines, checks and containers 10 map loads, a beaten party 3, a put-out light 16.</summary>
+    public static readonly MemoryRules Memory = new(19, 10, 10, 10, 3, 16);
+
     private static RecordId Stat(int n) => RecordId.Decimal(RecordTypes.Stat, n);
+
+    private static RecordId Request(int n) => RecordId.Decimal(RecordTypes.Request, n);
 }

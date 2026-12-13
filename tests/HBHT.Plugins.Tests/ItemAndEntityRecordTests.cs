@@ -38,7 +38,7 @@ public sealed class ItemAndEntityRecordTests : IDisposable
               { "id": "aidyn:entity/0x023F", "name": "Alaron", "trainsAs": "aidyn:entity/0x02C4",
                 "sheet": { "category": "Party", "school": "aidyn:school/0", "trueName": false, "heavy": true, "level": 1,
                   "attributes": {}, "skills": {}, "weaponSkills": {}, "spells": [], "weapons": {},
-                  "armor": null, "shield": null, "protection": 0, "damage": 2, "morale": 0, "resistances": [], "experience": 0, "lootCategory": 0 } },
+                  "armor": null, "shield": null, "protection": 0, "damage": 2, "morale": 0, "resistances": [], "experience": 0, "chest": null } },
             ]
             """)).Validate().Problems;
 
@@ -55,7 +55,7 @@ public sealed class ItemAndEntityRecordTests : IDisposable
                   "sheet": { "category": "Party", "school": "aidyn:school/0", "trueName": false, "heavy": true, "level": 1,
                     "attributes": { "aidyn:stat/0": 18 }, "skills": { "aidyn:skill/7": 1, "aidyn:skill/10": 3 },
                     "weaponSkills": { "aidyn:weaponskill/8": 3, "aidyn:weaponskill/11": 3 }, "spells": [], "weapons": { "joins": "aidyn:item/0x0712" },
-                    "armor": null, "shield": null, "protection": 0, "damage": 2, "morale": 0, "resistances": [], "experience": 0, "lootCategory": 0 } }
+                    "armor": null, "shield": null, "protection": 0, "damage": 2, "morale": 0, "resistances": [], "experience": 0, "chest": null } }
                 """)),
             _temp.Add("mymod", ["aidyn"], ("alaron.json", """
                 { "patch": "aidyn:entity/0x023F", "sheet": { "skills": { "aidyn:skill/7": 4, "mymod:skill/herbalism": 2 } } }

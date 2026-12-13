@@ -282,7 +282,7 @@ public sealed class LoadedMap
     /// lights) whose first level of detail the original draws from <paramref name="view"/> and whose second it
     /// doesn't: within 2 short of the first level's distance, 3 for the lights, and in view
     /// (<c>RenderVoxelScenes</c>, <c>0x8000cda0</c> in 1.0). Each stops being active, so it's gone from the next
-    /// frame, without fading, and is remembered for <see cref="MapObjectMemory.PutOutLoads"/> map loads, which
+    /// frame, without fading, and is remembered for its lifetime (<see cref="MemoryRules.PutOut"/>, 1.0's 16 map loads), which
     /// keeps it out whenever its chunk loads till then. Walking away doesn't bring it back.
     /// </summary>
     /// <remarks>
@@ -310,7 +310,7 @@ public sealed class LoadedMap
             if (alphas[0] == 0 || alphas[1] != 0)
                 continue;
             SetActive(scene.Index, false);
-            memory.Remember(new Memory(ChunkRecord.ObjectId(centre, scene.Index), MemoryKind.PutOut), 0, MapObjectMemory.PutOutLoads);
+            memory.Remember(new Memory(ChunkRecord.ObjectId(centre, scene.Index), MemoryKind.PutOut), 0);
             (putOut ??= []).Add(scene);
         }
         return putOut ?? [];

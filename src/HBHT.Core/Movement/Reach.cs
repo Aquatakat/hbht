@@ -154,15 +154,16 @@ public sealed class Reach
     {
         var borgs = new HashSet<string?>();
         var fleePoints = Battle.FleePoints(plugins);
+        var spawns = Battle.SpawnsOf(plugins.Singleton<CombatRecord>());
         foreach (var id in ChunkIndex.For(plugins).In(Arena.MapSet))
         {
             if (Arena.For(plugins, id) is not { } arena || arena.Chunk.Borg is { } borg && !borgs.Add(borg))
                 continue;
             var names = new List<string>();
             foreach (var good in (ReadOnlySpan<bool>)[true, false])
-                for (var set = 0; set < Battle.SpawnSets; set++)
+                foreach (var set in spawns.AllSets)
                     for (var letter = 0; letter < Battle.OnField; letter++)
-                        names.Add(Battle.SpawnPoint(good, set, letter));
+                        names.Add(spawns.PointName(good, set, letter));
             names.AddRange(Enumerable.Range(0, fleePoints).Select(Battle.FleePoint));
             foreach (var name in names)
                 if (arena.Point(name) is { } point)

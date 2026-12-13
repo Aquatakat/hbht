@@ -22,7 +22,7 @@ public sealed class BattleRulesTests
     [InlineData(false, 1, 1, "bad1b")]
     public void ASpawnsNameIsTheSideTheSetAndTheLetter(bool good, int set, int letter, string expected)
     {
-        Assert.Equal(expected, Battle.SpawnPoint(good, set, letter));
+        Assert.Equal(expected, BattleData.Spawns.PointName(good, set, letter));
     }
 
     [Fact]
@@ -89,18 +89,17 @@ public sealed class BattleRulesTests
     }
 
     [Fact]
-    public void WithNoRangerThereIsNoRollAndTheNeutralValueIsReturned()
+    public void WithNoRangerThereIsNoRollAndNoneIsReturned()
     {
         var party = PartyOf(Member(0, ranger: 0), Member(1, ranger: 0));
 
-        Assert.Equal(Battle.NoAmbushRoll, Battle.AmbushRoll(party, new ScriptedRandom()));
-        Assert.Equal(2, Battle.NoAmbushRoll);
+        Assert.Null(Battle.AmbushRoll(party, new ScriptedRandom()));
     }
 
     [Fact]
     public void AnEmptyPartyHasNoRoll()
     {
-        Assert.Equal(2, Battle.AmbushRoll(ItemData.NewParty(), new ScriptedRandom()));
+        Assert.Null(Battle.AmbushRoll(ItemData.NewParty(), new ScriptedRandom()));
     }
 
     // need = max(1, 5 - Ranger): a Ranger of 1 needs 4 Stamina to be the one who rolls.
@@ -110,7 +109,7 @@ public sealed class BattleRulesTests
         var short1 = Member(0, ranger: 1, stamina: 3);
         var enough = Member(1, ranger: 1, stamina: 4);
 
-        Assert.Equal(2, Battle.AmbushRoll(PartyOf(short1), new ScriptedRandom()));
+        Assert.Null(Battle.AmbushRoll(PartyOf(short1), new ScriptedRandom()));
         // The roll is made, 1, under 18 * 3 + 10 = 64.
         Assert.True(Battle.AmbushRoll(PartyOf(enough), Characters.D100(1)) > 0);
     }
@@ -218,7 +217,7 @@ public sealed class BattleRulesTests
     }
 
     private static BattleSetup Setup(bool ambush = false, int collision = 0, int animation = 0) =>
-        new(BattleSource.Wanderer, null, null, null, [], null, ambush, true, null, collision, animation);
+        new(BattleSource.Wanderer, null, null, null, [], null, ambush, false, null, collision, animation);
 
     private static (string Name, ReferencePointObject? Point, int Direction) Spawn(Battle battle, bool party, bool reserve = false, int roll = 2,
         int letter = 0, int draw = 2, bool enemyFacing = false)

@@ -173,7 +173,7 @@ public sealed class TrekLoopTests(Na10Import fixture)
                 Assert.InRange(Vector3.Distance(trek.Player.Sphere.Position, at), 2, 3);
                 Assert.Equal(0, (tick + 1) % Cadence.FrameTicks);
                 var memory = Assert.Single(trek.Game.Memory.Entries, e => e.Key.Kind == MemoryKind.PutOut);
-                Assert.Equal((map.Record.ObjectId(light.Index), MapObjectMemory.PutOutLoads), (memory.Key.MapObject, memory.Lifetime));
+                Assert.Equal((map.Record.ObjectId(light.Index), BattleData.Memory.PutOut), (memory.Key.MapObject, memory.Lifetime));
 
                 // Walking on past it doesn't bring it back.
                 var position = trek.Player.Sphere.Position;
@@ -264,7 +264,7 @@ public sealed class TrekLoopTests(Na10Import fixture)
         Assert.False(trek.Teleporting);
         Assert.Equal(1, host.Arrivals);
         Assert.Equal(arrival.Chunk, trek.Chunks.ChunkAt(trek.Player.Sphere.Position));
-        Assert.Equal(MapObjectMemory.Long - 1, memory.Lifetime);
+        Assert.Equal(BattleData.Memory.Opened - 1, memory.Lifetime);
         // A fade passes no less time than any other tick.
         Assert.NotEqual(time, trek.Game.Clock.Time);
 
@@ -303,14 +303,14 @@ public sealed class TrekLoopTests(Na10Import fixture)
         var (trek, _) = Start();
         var memory = trek.Game.Memory.Remember(new Memory(Ids.MapObject(0, "H08", 0), MemoryKind.Opened), 0);
         trek.Tick(Still);
-        Assert.Equal(MapObjectMemory.Long, memory.Lifetime);
+        Assert.Equal(BattleData.Memory.Opened, memory.Lifetime);
 
         var next = trek.Chunks.Find("I09")!;
         trek.Player.Sphere.Position = trek.Chunks.Origin(next) + new Vector3(16, trek.Player.Sphere.Position.Y, 2);
         trek.Tick(Still);
-        Assert.Equal(MapObjectMemory.Long - 1, memory.Lifetime);
+        Assert.Equal(BattleData.Memory.Opened - 1, memory.Lifetime);
         trek.Tick(Still);
-        Assert.Equal(MapObjectMemory.Long - 1, memory.Lifetime);
+        Assert.Equal(BattleData.Memory.Opened - 1, memory.Lifetime);
     }
 
     [Fact]

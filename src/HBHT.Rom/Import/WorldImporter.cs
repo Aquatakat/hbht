@@ -27,11 +27,21 @@ internal static class WorldImporter
         ctx.WriteRecords("wanderers.json", new[] { WandererFacts.Wanderers });
         ctx.WriteRecords("newgame.json", new[] { BuildNewGame(ctx.Db, ctx.Chunks) });
         ctx.WriteRecords("title.json", new[] { BuildTitle(ctx.Rom, ctx.Archive) });
-        ctx.WriteRecords("game.json", new[] { new GameRecord(RecordId.Decimal(RecordTypes.Game, 0), RecordId.Hex(RecordTypes.Script, EngineFlags.HelpScript)) });
+        ctx.WriteRecords("game.json", new[] { new GameRecord(RecordId.Decimal(RecordTypes.Game, 0), RecordId.Hex(RecordTypes.Script, EngineFlags.HelpScript),
+            Memory) });
 
         ctx.Report("Sky");
         ctx.WriteRecords("sky.json", BuildSky(ctx.Rom, ctx.Archive));
     }
+
+    /// <summary>
+    /// What map objects remember (<c>VoxelChart</c>, docs/systems/saves.md#map-objects-memory), facts from 1.0's code: its 19 slots
+    /// (<c>VCHARTCOUNT</c>, the chart at <c>0x800E0A74</c>); 10 map loads for a conversation's random line and kept check, which recalling
+    /// sets back to 10 (<c>dialougSkillCheck</c>), and for a container emptied (<c>MapObjectMemory.Write</c>, <c>0x80056950</c>, called with
+    /// 10); 3 for an npc or encounter beaten (<c>Combat.StateVictory</c>, <c>0x80022450</c>); and 16 for a path light put out
+    /// (<c>RenderVoxelScenes</c>, <c>0x8000CDEC</c>).
+    /// </summary>
+    internal static MemoryRules Memory { get; } = new(Slots: 19, Lines: 10, Checks: 10, Opened: 10, Beaten: 3, PutOut: 16);
 
     /// <summary>
     /// The map sets, with the music each plays as it's entered (<see cref="AudioFacts.MapMusic"/>), the places the code puts the

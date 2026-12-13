@@ -11,17 +11,17 @@ public class MapObjectMemoryTests
     /// <summary>A full chart: objects 0 to 18, of the kinds in turn.</summary>
     private static MapObjectMemory Full(params MemoryKind[] kinds)
     {
-        var memory = new MapObjectMemory();
-        for (var i = 0; i < MapObjectMemory.Slots; i++)
+        var memory = new MapObjectMemory(BattleData.Memory);
+        for (var i = 0; i < BattleData.Memory.Slots; i++)
             memory.Remember(Key(i, kinds[i % kinds.Length]), i);
-        Assert.Equal(MapObjectMemory.Slots, memory.Entries.Count);
+        Assert.Equal(BattleData.Memory.Slots, memory.Entries.Count);
         return memory;
     }
 
     [Fact]
     public void ARememberedValueIsRecalledAndRecallingKeepsItForTenMoreMapLoads()
     {
-        var memory = new MapObjectMemory();
+        var memory = new MapObjectMemory(BattleData.Memory);
         var key = Key(2);
         memory.Remember(key, 99, lifetime: 4);
 
@@ -31,13 +31,13 @@ public class MapObjectMemoryTests
         Assert.True(memory.TryRecall(key, out var value));
         Assert.Equal(99, value);
         Assert.Equal(10, memory.Find(key)!.Lifetime);
-        Assert.Equal(10, MapObjectMemory.Long);
+        Assert.Equal(10, BattleData.Memory.Lines);
     }
 
     [Fact]
     public void AMemoryIsKeyedByItsObjectItsKindAndItsSkill()
     {
-        var memory = new MapObjectMemory();
+        var memory = new MapObjectMemory(BattleData.Memory);
         memory.Remember(Key(2), 50);
         memory.Remember(Key(2, MemoryKind.SkillCheck, skill: 1), 2);
         memory.Remember(Key(2, MemoryKind.SkillCheck, skill: 3), 4);
@@ -52,8 +52,8 @@ public class MapObjectMemoryTests
     [Fact]
     public void AgingForgetsAMemoryOnTheLastMapLoadItLasts()
     {
-        var memory = new MapObjectMemory();
-        memory.Remember(Key(0, MemoryKind.Beaten), 0, MapObjectMemory.Short);
+        var memory = new MapObjectMemory(BattleData.Memory);
+        memory.Remember(Key(0, MemoryKind.Beaten), 0);
         memory.Remember(Key(1), 40);
 
         for (var load = 1; load <= 2; load++)
@@ -75,7 +75,7 @@ public class MapObjectMemoryTests
     [Fact]
     public void RecallingBetweenMapLoadsRestartsTheCount()
     {
-        var memory = new MapObjectMemory();
+        var memory = new MapObjectMemory(BattleData.Memory);
         memory.Remember(Key(1), 40);
         for (var load = 0; load < 9; load++)
             memory.Age();
@@ -97,7 +97,7 @@ public class MapObjectMemoryTests
         var added = memory.Remember(Key(30, MemoryKind.Opened), 1);
 
         Assert.DoesNotContain(memory.Entries, e => e.Key.Kind == MemoryKind.Beaten);
-        Assert.Equal(MapObjectMemory.Slots - beaten + 1, memory.Entries.Count);
+        Assert.Equal(BattleData.Memory.Slots - beaten + 1, memory.Entries.Count);
         Assert.Same(added, memory.Entries[^1]);
         Assert.Contains(memory.Entries, e => e.Key.Kind == MemoryKind.RandomLine);
         Assert.Contains(memory.Entries, e => e.Key.Kind == MemoryKind.SkillCheck);
@@ -113,7 +113,7 @@ public class MapObjectMemoryTests
         memory.Remember(Key(30, MemoryKind.Beaten), 0);
 
         Assert.DoesNotContain(memory.Entries, e => e.Key.Kind == MemoryKind.RandomLine);
-        Assert.Equal(MapObjectMemory.Slots - lines + 1, memory.Entries.Count);
+        Assert.Equal(BattleData.Memory.Slots - lines + 1, memory.Entries.Count);
         Assert.Contains(memory.Entries, e => e.Key.Kind == MemoryKind.SkillCheck);
         Assert.Contains(memory.Entries, e => e.Key.Kind == MemoryKind.Opened);
     }
@@ -136,7 +136,7 @@ public class MapObjectMemoryTests
         memory.Remember(Key(30), 1);
         memory.Remember(Key(31), 1);
 
-        Assert.Equal(MapObjectMemory.Slots - beaten + 2, memory.Entries.Count);
+        Assert.Equal(BattleData.Memory.Slots - beaten + 2, memory.Entries.Count);
         Assert.Contains(memory.Entries, e => e.Key == Key(30));
         Assert.Contains(memory.Entries, e => e.Key == Key(31));
         Assert.DoesNotContain(memory.Entries, e => e.Key.Kind == MemoryKind.Beaten);
@@ -145,7 +145,7 @@ public class MapObjectMemoryTests
     [Fact]
     public void ForgettingOneMemoryLeavesTheRest()
     {
-        var memory = new MapObjectMemory();
+        var memory = new MapObjectMemory(BattleData.Memory);
         memory.Remember(Key(1), 1);
         memory.Remember(Key(2), 2);
 
@@ -165,10 +165,10 @@ public class MapObjectMemoryTests
         Assert.Empty(memory.Entries);
 
         // A chart that was cleared fills again from empty, and a miss there starts from the beaten parties again.
-        for (var i = 0; i < MapObjectMemory.Slots; i++)
+        for (var i = 0; i < BattleData.Memory.Slots; i++)
             memory.Remember(Key(i, i == 0 ? MemoryKind.Beaten : MemoryKind.SkillCheck), i);
         memory.Remember(Key(30), 1);
-        Assert.Equal(MapObjectMemory.Slots, memory.Entries.Count);
+        Assert.Equal(BattleData.Memory.Slots, memory.Entries.Count);
         Assert.DoesNotContain(memory.Entries, e => e.Key.Kind == MemoryKind.Beaten);
         Assert.Contains(memory.Entries, e => e.Key == Key(30));
     }

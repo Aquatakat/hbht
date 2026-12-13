@@ -20,7 +20,7 @@ internal static class ScriptImporter
         var names = ctx.Db.Entities.Select(e => (Id: DbRecordIds.For(e.Id), e.Name))
             .Concat(ctx.Db.DialogEntities.Select(e => (Id: DbRecordIds.For(e.Id), e.Name)))
             .Where(e => e.Id is not null).DistinctBy(e => e.Id).ToDictionary(e => e.Id!.Value, e => e.Name);
-        var scripts = BuildScripts(ctx.Archive, ctx.Engine, names.GetValueOrDefault, new Report(), ctx.ArenaChunks);
+        var scripts = BuildScripts(ctx.Archive, ctx.Engine, names.GetValueOrDefault, new Report(), ctx.ArenaChunks, CombatImporter.SparedLine(ctx.Db));
         foreach (var script in scripts)
             ctx.WriteRecords($"scripts/{script.Id.Key}.json", script);
         ctx.Scripts = scripts;
@@ -78,13 +78,14 @@ internal static class ScriptImporter
     /// game never reads are dropped, each node gets its speaker (<see cref="Speakers"/>), and each op its typed form with the
     /// speaker in force as its actor. A node a Case links to gets its range. A battle's arena, which the original names by its number, is
     /// its chunk (<paramref name="arenas"/>, <see cref="Arenas.Chunks"/>), arena 0's for a number above 27 as the original takes it; without
-    /// them, the Battlefields' A01. A script with a battle flag has the rules 1.0 keys by it (<see cref="CombatImporter.BattleRules"/>).
+    /// them, the Battlefields' A01. A script with a battle flag has the rules 1.0 keys by it (<see cref="CombatImporter.BattleRules"/>), with
+    /// <paramref name="sparedLine"/> the Goblin Ambush's loss's line.
     /// </summary>
     internal static List<ScriptRecord> BuildScripts(BorgArchive archive, EngineTables tables, Func<RecordId, string?>? names, Report report,
-        IReadOnlyList<RecordId>? arenas = null)
+        IReadOnlyList<RecordId>? arenas = null, string? sparedLine = null)
     {
         RecordId Arena(int number) => arenas is { Count: > 0 } a ? a[(number & 0xFF) < a.Count ? number & 0xFF : 0] : ChunkRecord.IdOf(16, 1, 1);
-        var rules = CombatImporter.BattleRules(tables);
+        var rules = CombatImporter.BattleRules(tables, sparedLine);
         var parsed = archive.Listings.Where(l => l.Type == BorgType.Dialogue)
             .Select(l => (l.Index, Script: Split(Borg13Script.Parse(archive.Read(l.Index))))).ToList();
         var blanks = parsed.ToDictionary(p => p.Index, p => p.Script.BlankNodes);

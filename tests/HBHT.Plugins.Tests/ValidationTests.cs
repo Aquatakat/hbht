@@ -248,6 +248,13 @@ public sealed class ValidationTests : IDisposable
         "field": { "by": "aidyn:stat/2", "most": 13, "held": 1, "reach": 0.75, "shootBeyond": 2 },
         "enemies": { "most": 12, "onField": 4, "trim": [0.3] }, "rewards": { "shared": false, "fledPay": true },
         "improvement": { "from": 8, "below": 6, "above": 5, "failed": 0.5, "share": 0.1 },
+        "spawns": { "name": "{side}{set}{letter}", "party": "good", "enemies": "bad", "sets": [4, 3, 2, 1],
+          "paces": { "aidyn:request/3": 3, "aidyn:request/2": 2, "aidyn:request/25": 1 }, "reserves": [0, 1, 2, 3, 4],
+          "approaches": [{ "party": { "from": 1, "to": 3 }, "enemies": { "from": 5, "to": 7 } },
+            { "party": { "from": 1, "to": 3 }, "enemies": { "from": 1, "to": 3 } },
+            { "party": { "from": 1, "to": 3 }, "enemies": { "from": 1, "to": 3 }, "isAmbush": true }],
+          "facing": 0, "behind": 1, "ambush": 2, "rangerShifts": [2, 1, 0, 0, -1] },
+        "fleeing": { "caught": true, "used": true, "camp": false, "conversation": true, "cutScene": false },
         """;
 
     [Fact]
@@ -286,6 +293,69 @@ public sealed class ValidationTests : IDisposable
         ],
             set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
                 .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// What a battle's spawns, fleeing and spared loss, an ally's letter and map objects' memory ask of their fields (docs/systems/combat.md#the-arenas,
+    /// saves.md#map-objects-memory).
+    /// </summary>
+    [Fact]
+    public void SpawnsFleeingSparedLossesAndMemoriesTheCoreCantPlayAreProblems()
+    {
+        var bad = Combats.Rules(RecordId.Parse("aidyn:entity/0x02BB")) with
+        {
+            Id = RecordId.Parse("mymod:combat/1"),
+            Fleeing = null,
+            Spawns = BattleData.Spawns with
+            {
+                Name = "{side}{letter}", Party = "bad",
+                Paces = new Dictionary<RecordId, int> { [RecordId.Parse("aidyn:request/3")] = 4, [RecordId.Parse("aidyn:stat/0")] = 1 },
+                Approaches = [new(new DirectionRange(3, 1), new DirectionRange(5, 8))],
+                Behind = 1,
+            },
+        };
+        var good = Combats.Rules(bad.Fallback);
+        static string Json<T>(params T[] records) => System.Text.Json.JsonSerializer.Serialize(records, PluginJson.Options);
+        var set = PluginSet.Load([Plugin("aidyn", null, ("combat.json", Json(good with { Id = RecordId.Parse("aidyn:combat/0") })), ("ai.json", Json(AiData.Ai)),
+            ("records.json", """
+            [
+              { "id": "aidyn:entity/0x0001", "name": "Ally", "combat": { "spawnLetter": "dd" } },
+              { "id": "aidyn:game/0", "help": "aidyn:script/0x0001",
+                "memory": { "slots": 20, "lines": 0, "checks": 10, "opened": 10, "beaten": 128, "putOut": 16 } },
+              { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation",
+                "battleRules": { "sparedLine": "Spared.", "sparedFrames": -1, "wakes": 24 },
+                "nodes": [{ "index": 0, "kind": "Line", "setup": [{ "op": "battle.animationByte", "value": 4 }] }] }
+            ]
+            """)), Plugin("mymod", ["aidyn"], ("combat.json", Json(bad)))]);
+
+        Assert.Equal(
+        [
+            ("aidyn:entity/0x0001", "combat"),
+            ("aidyn:entity/0x0001", "combat.spawnLetter"),
+            ("aidyn:game/0", "memory.beaten"),
+            ("aidyn:game/0", "memory.lines"),
+            ("aidyn:game/0", "memory.slots"),
+            ("aidyn:script/0x0001", "battleRules"),
+            ("aidyn:script/0x0001", "battleRules.sparedFrames"),
+            ("aidyn:script/0x0001", "battleRules.wakes"),
+            ("aidyn:script/0x0001", "nodes[0].setup[0]"),
+            ("mymod:combat/1", "fleeing"),
+            ("mymod:combat/1", "spawns.ambush"),
+            ("mymod:combat/1", "spawns.approaches[0].enemies"),
+            ("mymod:combat/1", "spawns.approaches[0].party"),
+            ("mymod:combat/1", "spawns.behind"),
+            ("mymod:combat/1", "spawns.name"),
+            ("mymod:combat/1", "spawns.paces.aidyn:request/3"),
+            ("mymod:combat/1", "spawns.paces.aidyn:stat/0"),
+            ("mymod:combat/1", "spawns.party"),
+        ],
+            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
+                .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
+
+        // A mod's spared loss that says no more holds 1.0's 120 frames, shows the party's line alone and leaves the clock be.
+        var spared = System.Text.Json.JsonSerializer.Deserialize<BattleRules>("""{ "nonLethal": true }""", PluginJson.Options)!;
+        Assert.Equal((true, null, BattleRules.DefaultSparedFrames, null), (spared.NonLethal, spared.SparedLine, spared.SparedFrames, spared.Wakes));
+        Assert.Equal(120, BattleRules.DefaultSparedFrames);
     }
 
     [Fact]
@@ -675,7 +745,7 @@ public sealed class ValidationTests : IDisposable
         Assert.Equal(["hours"], At("aidyn:camping/0"));
         Assert.Equal(["cards[0].hold", "cards[0].image", "cards[1].strings", "cards[2].caption", "cards[2].distance", "cards[2].scene",
             "flycams[0].origin"], At("aidyn:title/0"));
-        Assert.Equal(["help"], At("aidyn:game/0"));
+        Assert.Equal(["help", "memory"], At("aidyn:game/0"));
         Assert.Equal(["nodes[0].effect.heal", "nodes[0].effect.hours"], At("aidyn:script/0x0002"));
 
         // A year with seasons the weather record has no chance for, a thunder no one hears, and a card of a kind there isn't.

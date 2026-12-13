@@ -197,7 +197,7 @@ public static class BasePlugin
     /// <c>effectTicks</c>, and <c>party.campHeal</c>'s <c>heal</c> and <c>hours</c>; the title record's <c>cards</c>; how long each of the sounds
     /// record's <c>thunder</c> plays; and the help menu's script, on <c>aidyn:game/0</c>.
     /// </summary>
-    public const int ImporterVersion = 97;
+    public const int ImporterVersion = 98;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

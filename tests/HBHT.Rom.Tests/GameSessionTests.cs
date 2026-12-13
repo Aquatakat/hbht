@@ -309,14 +309,14 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         var loaded = session.Trek.Chunks.All.Single(c => c.Map.Record.Id == map.Id).Map;
         var wanderer = Assert.Single(session.Trek.Wanderers.All, w => w.Party == party);
         // Which way its enemies start facing is by where the player stands against its body's heading (0x80010AA8).
-        var faces = TrekLoop.TalkByte(wanderer.Body.Sphere.Position, wanderer.Body.Heading, session.Trek.Player.Sphere.Position);
+        var faces = TrekLoop.TalkByte(Data.Set.Singleton<CombatRecord>().Spawns!, wanderer.Body.Sphere.Position, wanderer.Body.Heading, session.Trek.Player.Sphere.Position);
         ((IMapObjectHost)session.Trek).Talk(loaded, party);
         // Trek cues it, fading out, rather than handing it on.
         Assert.Empty(host.Transitions);
         var fight = session.Trek.CuedBattle!;
         Assert.True(session.Trek.CutSceneFade.Fading);
         var here = place.Chunk.Id;
-        Assert.Equal(new BattleSetup(BattleSource.Encounter, here, place.Chunk.Terrain, id, party.Enemies, null, false, true, party.Used?.Flag)
+        Assert.Equal(new BattleSetup(BattleSource.Encounter, here, place.Chunk.Terrain, id, party.Enemies, null, false, false, party.Used?.Flag)
             with { Enemies = fight.Enemies, Size = (party.MinSize, party.MaxSize), BonusLoot = party.Loot, PartyGate = party.Enabled,
                 CollisionByte = faces }, fight);
         Assert.Equal(party.Enemies, fight.Enemies);
@@ -336,7 +336,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         Assert.Equal(CampOutcome.Ambushed, camping.Trek.Camp());
         var camp = camping.Trek.CuedBattle!;
         var g14 = Ids.Chunk(0, "G14");
-        Assert.Equal((BattleSource.Camp, g14, RecordId.Decimal(RecordTypes.Terrain, 0), null, true, false), (camp.Source, camp.Place, camp.Terrain, camp.Party, camp.Ambush, camp.CanFlee));
+        Assert.Equal((BattleSource.Camp, g14, RecordId.Decimal(RecordTypes.Terrain, 0), null, true, false), (camp.Source, camp.Place, camp.Terrain, camp.Party, camp.Ambush, camp.CanFleeBy(Data.Set.Singleton<CombatRecord>().Fleeing!)));
         var tier = BattleSetup.AmbushTier(Data.Set, camping.Game.Party.AverageLevel);
         var expected = Data.Set.Get<TerrainRecord>(RecordId.Decimal(RecordTypes.Terrain, 0)).Ambushes![tier].Enemies;
         Assert.Equal(expected, camp.Enemies);
@@ -354,13 +354,13 @@ public sealed partial class GameSessionTests(Na10Import fixture)
 
         // A script's, where it ends, and in a conversation with a party, against it under its flag C, filled again from the party
         // (Conversation.BattleTalker, 0x80051A4C): the arena by the terrain, not the script's, the bytes 0 and fleeing allowed.
-        var scripted = BattleSetup.Scripted([party.Entity], Battlefield.Chunk(3), 1, 2, canFlee: false, RecordId.Decimal(RecordTypes.Flag, 978));
+        var scripted = BattleSetup.Scripted([party.Entity], Battlefield.Chunk(3), 1, 2, cutScene: true, RecordId.Decimal(RecordTypes.Flag, 978));
         var ending = new ScriptEnding(ScriptEndKind.Battle, null, scripted, 0, Camp: false, false);
         var battle = Assert.IsType<Transition.StartBattle>(Assert.Single(Transition.AfterScript(game, ending, null, (here, RecordId.Decimal(RecordTypes.Terrain, 4))))).Setup;
         Assert.Equal(scripted with { Place = here, Terrain = RecordId.Decimal(RecordTypes.Terrain, 4) }, battle);
         var talking = Assert.IsType<Transition.StartBattle>(Assert.Single(Transition.AfterScript(game, ending, null, (here, RecordId.Decimal(RecordTypes.Terrain, 4)), (id, party)))).Setup;
         Assert.Equal((BattleSource.Script, id, party.Enemies, party.EncounterFlag, null, 0, 0, true),
-            (talking.Source, talking.Party, talking.Enemies, talking.EncounterFlag, talking.Arena, talking.CollisionByte, talking.AniByte, talking.CanFlee));
+            (talking.Source, talking.Party, talking.Enemies, talking.EncounterFlag, talking.Arena, talking.CollisionByte, talking.AniByte, talking.CanFleeBy(Data.Set.Singleton<CombatRecord>().Fleeing!)));
         Assert.Equal(Battlefield.Chunk(19), talking.ChooseArena(Data.Set, new Lcg(1)));
     }
 
@@ -378,7 +378,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         Assert.DoesNotContain(ops, o => o is ScriptOp.BattleArena);
 
         // The script's op leaves arena 0, a forest; the conversation's end chooses by the terrain, arena 26 (M19) alone.
-        var scripted = BattleSetup.Scripted([], Battlefield.Chunk(0), 0, 0, canFlee: true, dialogue.BattleFlag);
+        var scripted = BattleSetup.Scripted([], Battlefield.Chunk(0), 0, 0, cutScene: false, dialogue.BattleFlag);
         var place = chunk.Chunk.Id;
         var ending = new ScriptEnding(ScriptEndKind.Battle, null, scripted, 0, Camp: false, false);
         var game = GameState.NewGame(Data.Set);
@@ -722,7 +722,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         Kill(battle, battle.Current!);
         battle.EndTurn(battle.Current!);
         Assert.Equal(CombatState.DefeatWait, battle.State);
-        for (var i = 0; i < Battle.SparedFrames * Cadence.FrameTicks - 1; i++)
+        for (var i = 0; i < battle.Rule!.SparedFrames * Cadence.FrameTicks - 1; i++)
             Tick(session);
         Assert.Equal(CombatState.DefeatWait, battle.State);
         Tick(session);

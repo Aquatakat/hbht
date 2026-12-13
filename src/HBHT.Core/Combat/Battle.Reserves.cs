@@ -6,9 +6,6 @@ namespace HBHT.Core.Combat;
 // Reserves joining at a round's end (Combat.SpawnReserves, 0x8005D914). docs/systems/combat.md's "Reserves" has the original's.
 public sealed partial class Battle
 {
-    /// <summary>The spawn sets a reserve's place is looked for in when its own is taken (<c>Combat.ChooseSpawn</c>), 0–4.</summary>
-    public const int SpawnSets = 5;
-
     /// <summary>Whether a reserve fled as it arrived this round (<c>+0x543C</c>), which the turn's change holds the battle for.</summary>
     private bool _reinforcementsFled;
 
@@ -87,7 +84,7 @@ public sealed partial class Battle
         {
             if (_slots[slot] is { } old && !old.Sheet.IsDead && !old.Gone)
                 continue;
-            var name = SpawnPoint(CollisionByte == AmbushByte, 0, slot - PartySize);
+            var name = SpawnPoint(Approach.IsAmbush, Spawns.Reserves[0], slot - PartySize);
             if (Arena.Point(name) is not { } point)
                 continue;
             var cell = CellOf(point);
@@ -98,9 +95,10 @@ public sealed partial class Battle
 
     /// <summary>
     /// Where a reserve comes in (<c>Combat.ChooseSpawn</c>, <c>0x8005D748</c>, through <c>Combat.SpawnPosition</c>, one draw for its
-    /// direction): its slot's letter of set 0, on the enemies' side (the party's in an ambush); if that's taken on the grid or a body
-    /// stands too near (<c>0x8005D474</c>: within its radius and the newcomer's), the first free and clear of each set 0–4 in turn,
-    /// its side's letters a–d first, then the other side's (<c>0x8005D5B0</c>). The cell is the point's, truncated.
+    /// direction): its slot's letter of the reserves' set (<see cref="SpawnRules.Reserves"/>, 1.0's 0), on the enemies' side (the party's in an
+    /// ambush); if that's taken on the grid or a body stands too near (<c>0x8005D474</c>: within its radius and the newcomer's), the first
+    /// free and clear of each of the reserves' sets in turn (1.0's 0–4), its side's letters a–d first, then the other side's
+    /// (<c>0x8005D5B0</c>). The cell is the point's, truncated.
     /// </summary>
     /// <remarks>
     /// The original tries the <c>bad</c> letters first whatever the ambush, so its ambush's reserves come in beside the party; the
@@ -108,17 +106,18 @@ public sealed partial class Battle
     /// </remarks>
     private (Vector2 Cell, int Direction) ChooseSpawn(int footprint, int letter, EntityBody look)
     {
-        var (name, point, direction) = Spawn(party: false, reserve: true, letter, 0, Game.Random.Combat);
+        var (name, point, direction) = Spawn(party: false, reserve: true, letter, null, Game.Random.Combat);
         if (point is null)
             _problems.Add($"{Arena.Chunk.Id} has no spawn {name}, where the original stops (FindReferencePointName).");
         var cell = CellOf(point);
         var reach = look.Radius * look.Scale;
         if (!Grid.IsOccupied((int)cell.X, (int)cell.Y, footprint) && Clear(cell, reach))
             return (cell, direction);
-        var enemySide = CollisionByte != AmbushByte;
-        for (var set = 0; set < SpawnSets; set++)
+        // The enemies' own side first: the party's word in an ambush, else theirs.
+        var partyWord = Approach.IsAmbush;
+        foreach (var set in Spawns.Reserves)
         {
-            foreach (var good in (ReadOnlySpan<bool>)[!enemySide, enemySide])
+            foreach (var good in (ReadOnlySpan<bool>)[partyWord, !partyWord])
             {
                 for (var l = 0; l < OnField; l++)
                 {

@@ -44,7 +44,7 @@ public sealed partial class GameSessionTests
         Assert.Equal(SessionStep.CombatOver, TickUntil(session, SessionStep.CombatOver));
         Assert.Equal(BattleOutcome.Won, battle.Outcome);
         var beaten = new Memory(CaveBear, MemoryKind.Beaten);
-        Assert.Equal(MapObjectMemory.Short, session.Game.Memory.Find(beaten)?.Lifetime);
+        Assert.Equal(session.Game.Memory.Rules.Beaten, session.Game.Memory.Find(beaten)?.Lifetime);
 
         // Trek comes back after the post-battle windows, and again as after a cut-scene, without it.
         session.EndBattle();

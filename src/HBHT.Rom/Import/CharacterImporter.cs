@@ -229,12 +229,21 @@ internal static class CharacterImporter
             e.Shield.IsNone ? null : Record(e.Shield, DbType.Shield, e.Id),
             e.BaseProtection, e.Unk4E, e.Morale,
             [.. e.Resistances.Where(r => r.Element != Element.None).Select(r => new Resistance(Numbering.Element(r.Element)!.Value, r.Amount * ResistanceStep))],
-            e.ExpReward * ExpPerRewardPoint, e.LootCategory,
+            e.ExpReward * ExpPerRewardPoint, Chest(e.LootCategory),
             alaron ? DbRecordIds.Flag(AlaronTrueNameFlag) : null);
         return new EntityRecord(DbRecordIds.For(e.Id)!.Value, e.Name, portrait, e.Unk55, Sheet: sheet);
     }
 
     private static int? Skill(byte level) => level == CantLearn ? null : level;
+
+    /// <summary>
+    /// The loot table an entity's chest byte names (<c>Combat.TallyRewards</c>, <c>0x8005E2AC</c>, through <c>Combat.AddChestLoot</c>,
+    /// <c>0x8005E0F0</c>): the chest DB's ID <c>0x7FF</c> + the byte, so byte 1 is the first table, <c>0x0800</c>; none for 0.
+    /// </summary>
+    internal static RecordId? Chest(byte chest) => chest == 0 ? null : RecordId.Hex(RecordTypes.Loot, ChestBase + chest);
+
+    /// <summary>What an entity's chest byte is added to for its loot table's ID.</summary>
+    private const int ChestBase = 0x7FF;
 
     private static RecordId Record(ItemId id, DbType type, ItemId owner) =>
         id.Type == type && DbRecordIds.For(id) is { } record ? record

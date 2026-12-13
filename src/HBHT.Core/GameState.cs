@@ -37,6 +37,8 @@ public sealed class GameState : IScriptWorld
         _problems.AddRange(Rules.Magic.Problems);
         Clock = new GameClock(plugins.Singleton<CalendarRecord>());
         Weather = new Weather(plugins.Singleton<WeatherRecord>(), plugins.TrySingleton<NewGameRecord>()?.Wind ?? default);
+        Memory = new MapObjectMemory(plugins.Singleton<GameRecord>().Memory
+            ?? throw new InvalidOperationException("The game record has no memory rules (docs/systems/saves.md#map-objects-memory), which the game needs."));
         // What the flags over the calendar, the weather and the party read (ADR 0046).
         Flags.Numbers = check => ScriptOps.Number(check, this);
         Flags.MarkOutOfDate();
@@ -107,7 +109,8 @@ public sealed class GameState : IScriptWorld
     /// <summary>The player's name, which a rename changes: what scripts' and captions' <c>{player}</c> reads as.</summary>
     public string? PlayerName => Party.Leader?.Name ?? LeaderRecord?.Name;
 
-    public MapObjectMemory Memory { get; } = new();
+    /// <summary>What map objects remember, by the game record's rules (<see cref="GameRecord.Memory"/>).</summary>
+    public MapObjectMemory Memory { get; }
 
     public RandomStreams Random { get; } = new();
 
@@ -509,13 +512,13 @@ public sealed class GameState : IScriptWorld
     }
 
     /// <summary>
-    /// The clock goes on to 6:00 the next day, whatever the hour (<c>World.SetDate</c>, <c>0x8007B914</c>, as a non-lethal battle
-    /// is lost): the weather may change, and the flags over them are out of date. No effects age, and time played
-    /// doesn't move on.
+    /// The clock goes on to <paramref name="hour"/> the next day, whatever the hour (<c>World.SetDate</c>, <c>0x8007B914</c>, as a
+    /// non-lethal battle is lost, <see cref="BattleRules.Wakes"/>): the weather may change, and the flags over them are out of date. No
+    /// effects age, and time played doesn't move on.
     /// </summary>
-    public void WakeNextMorning()
+    public void WakeNextDay(int hour)
     {
-        Clock.Time = (uint)((Clock.Time - Clock.Time % GameClock.Day + GameClock.Day + 6 * (ulong)GameClock.Hour) % Clock.Year);
+        Clock.Time = (uint)((Clock.Time - Clock.Time % GameClock.Day + GameClock.Day + (ulong)hour * GameClock.Hour) % Clock.Year);
         Weather.Frame(Clock.Date.PartOfDay, Clock.Date.Season, Terrain(Weather.Terrain), Random.World, Random.Cosmetic);
         Flags.MarkOutOfDate();
     }

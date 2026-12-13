@@ -174,7 +174,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// The next turn (<c>TurnOrder.Advance</c>, <c>0x8006AC4C</c>): unless the battle's won or lost already, the party's
-    /// leader dead loses it; the last combatant's body leaves its field; then on through the round, building the next at its end
+    /// leader dead loses it where the combat record has the battle hang on the leader (<see cref="CombatRecord.Loses"/>, 1.0's); the last combatant's body leaves its field; then on through the round, building the next at its end
     /// (<see cref="EndRound"/>), each candidate checking for the battle's end first (with a reserve still to come counted
     /// as an enemy), and taking its radius, its place and whether it can act, until one alive, able and in play. Then the
     /// aims are on it (<see cref="FocusOn"/>), every combatant reads its body, its turn begins (<see cref="BeginTurn"/>) and the clock moves on
@@ -184,7 +184,7 @@ public sealed partial class Battle
     {
         if (State is CombatState.Victory or CombatState.Defeat)
             return;
-        if (Game.Party.Leader is { IsDead: true })
+        if (_rules.Loses == BattleLoss.Leader && Game.Party.Leader is { IsDead: true })
         {
             Lose();
             return;
@@ -285,7 +285,8 @@ public sealed partial class Battle
 
     /// <summary>
     /// The party has fallen (<c>TurnOrder.Defeat</c>, <c>0x8006A780</c>): state 13, and the battle's lost (<see cref="Lose"/>); then
-    /// the party's line, and in a non-lethal battle the speaker's own over it, for good, under the speaker's portrait.
+    /// the party's line, and in a non-lethal battle its rules' line over it (<see cref="BattleRules.SparedLine"/>), for good, under the
+    /// speaker's portrait.
     /// </summary>
     private void Defeat()
     {
@@ -294,8 +295,8 @@ public sealed partial class Battle
         if (Current is null)
             return;
         Write(CombatText(PartyIncapacitated));
-        if (NonLethal)
-            Lines.Lock(CombatText(SparedLine), Rule!.Speaker);
+        if (NonLethal && Rule!.SparedLine is { } line)
+            Lines.Lock(line, Rule.Speaker);
     }
 
     /// <summary>

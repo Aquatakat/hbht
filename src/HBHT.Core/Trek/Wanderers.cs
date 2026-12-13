@@ -49,6 +49,9 @@ public sealed class Wanderers(PluginSet plugins)
     private readonly List<CrowdMember?> _crowd = [];
     private readonly Dictionary<RecordId, WanderRules> _rules = [];
 
+    /// <summary>The arenas' convention, whose paces a hunter notes (<see cref="SpawnRules.Paces"/>); none without a combat record.</summary>
+    private readonly SpawnRules? _paces = plugins.TrySingleton<CombatRecord>()?.Spawns;
+
     /// <summary>The rules a wanderers record gives, made once (docs/systems/wanderers.md#wandering-noticing-and-chasing).</summary>
     public WanderRules RulesOf(RecordId wanderers)
     {
@@ -162,7 +165,7 @@ public sealed class Wanderers(PluginSet plugins)
         {
             var ambushed = w.Tick(tick);
             if (w.Noticed)
-                NoticedAs = TrekLoop.AniByte(playerRequest);
+                NoticedAs = _paces?.PaceOf(playerRequest) ?? 0;
             if (ambushed)
                 (ambushes ??= []).Add(w);
         }
@@ -172,7 +175,8 @@ public sealed class Wanderers(PluginSet plugins)
     /// <summary>
     /// What the player was doing the last tick a hunter noticed him, for an ambush's spawn sets (<c>EncounterDat.aniByte</c>,
     /// <c>0x800D9480</c>, which <c>WanderTick</c> writes at <c>0x8000FAD4</c>–<c>0x8000FB78</c> as each hunter notices him, and not
-    /// as it catches him): 3 running, 2 walking, 1 sneaking, else 0. Run at, then sneaking as they close, he's still caught running.
+    /// as it catches him), by the combat record's paces (<see cref="SpawnRules.Paces"/>): 3 running, 2 walking, 1 sneaking, else 0. Run at,
+    /// then sneaking as they close, he's still caught running.
     /// </summary>
     public int NoticedAs { get; private set; }
 

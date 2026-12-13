@@ -33,7 +33,7 @@ public class PathLightTests
     [Fact]
     public void ALightGoesOutWithin3AndIsRememberedFor16MapLoads()
     {
-        var memory = new MapObjectMemory();
+        var memory = new MapObjectMemory(BattleData.Memory);
         var map = Load(memory, null, Light(0, new Vector3(0, 0, 40)), Light(1, new Vector3(10, 0, 40)), Light(2, new Vector3(20, 0, 40), goesOut: false));
 
         // 3.5 away: the billboard is drawn, fading in, so it stays.
@@ -56,7 +56,7 @@ public class PathLightTests
     [Fact]
     public void ALightOutOfViewOrBeyondItsRadiusStays()
     {
-        var memory = new MapObjectMemory();
+        var memory = new MapObjectMemory(BattleData.Memory);
         var map = Load(memory, null, Light(0, new Vector3(0, 0, 40)));
         // Behind the camera, which looks away from it.
         var behind = new SceneView(new Vector3(0, 0, 42), new Vector2(0, 37), new Vector2(0, -1), 5, ViewCone.Original);
@@ -67,7 +67,7 @@ public class PathLightTests
     [Fact]
     public void ARememberedLightStaysOutWhenItsChunkLoadsAgainUntilItsMemoryAges()
     {
-        var memory = new MapObjectMemory();
+        var memory = new MapObjectMemory(BattleData.Memory);
         var light = Light(0, new Vector3(0, 0, 40));
         Load(memory, null, light).PutOut(View(new Vector3(0, 0, 42)), memory, MapId);
 
@@ -76,7 +76,7 @@ public class PathLightTests
         Assert.False(again.Regate(ItemData.Flags(), memory));
         Assert.False(again.IsActive(0));
 
-        for (var i = 0; i < MapObjectMemory.PutOutLoads - 1; i++)
+        for (var i = 0; i < BattleData.Memory.PutOut - 1; i++)
             memory.Age();
         Assert.False(Load(memory, null, light).IsActive(0));
         memory.Age();
@@ -88,7 +88,7 @@ public class PathLightTests
     {
         // As the original keys it: a light in a neighbour, reached from the player's chunk, is remembered under
         // the player's chunk with the light's own index, so its own chunk brings it back when it loads again.
-        var memory = new MapObjectMemory();
+        var memory = new MapObjectMemory(BattleData.Memory);
         var light = Light(3, new Vector3(0, 0, 40));
         Load(memory, Other, light).PutOut(View(new Vector3(0, 0, 42)), memory, MapId);
 

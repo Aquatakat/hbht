@@ -69,7 +69,10 @@ public sealed record EntityRecord(
 /// <param name="Morale">How likely an enemy is to flee. 12 or more never flees.</param>
 /// <param name="Resistances">What each element's damage is multiplied by: 0 is immune, 2 vulnerable. Sense Aura shows the first two.</param>
 /// <param name="Experience">What beating it is worth, before the award multiplier (<see cref="ProgressionRecord.ExpAward"/>).</param>
-/// <param name="LootCategory">Which loot table beaten enemies roll.</param>
+/// <param name="Chest">
+/// The loot table a beaten enemy rolls (<c>Combat.AddChestLoot</c>, <c>0x8005E0F0</c>), or none: the importer's loot record <c>0x7FF</c> + the
+/// entity's chest byte (its <c>+0x7E</c>), none for 0.
+/// </param>
 /// <param name="SoleWeapon">
 /// The only weapon it can equip (<c>Entity::canEquipWeapon</c>): Niesen's Archmage Staff. Null for everyone else.
 /// </param>
@@ -92,7 +95,7 @@ public sealed record EntitySheet(
     int Morale,
     [property: KeyedList(nameof(Resistance.Element))] IReadOnlyList<Resistance> Resistances,
     int Experience,
-    int LootCategory,
+    RecordId? Chest,
     RecordId? TrueNameFlag = null,
     RecordId? SoleWeapon = null)
 {
@@ -164,6 +167,10 @@ public sealed record EntityWeapons(RecordId? Joins = null, RecordId? Spare = nul
 /// for <see cref="AiStyle.ArcherCaster"/> and <see cref="AiStyle.SkirmisherCaster"/>.
 /// </param>
 /// <param name="Bars">The effects that don't work while it's in the battle: the Shadow's, healing and Teleportation.</param>
+/// <param name="SpawnLetter">
+/// The letter of the spawn it starts at when it fights for the party (<paramref name="FightsForParty"/>; the arenas' convention,
+/// <see cref="SpawnRules"/>), whatever the party's size: Sholeh's <c>d</c> (<c>Combat.CreateSholeh</c>). With none, the next member's.
+/// </param>
 public sealed record EntityCombat(
     bool FightsForParty = false,
     bool Bystander = false,
@@ -174,7 +181,8 @@ public sealed record EntityCombat(
     RecordId? Ai = null,
     AiStyle? Style = null,
     IReadOnlyList<StyleSwap>? Restyle = null,
-    EffectBar? Bars = null);
+    EffectBar? Bars = null,
+    string? SpawnLetter = null);
 
 /// <summary>What an entity on the field says of the party's fleeing.</summary>
 public enum FleeSay

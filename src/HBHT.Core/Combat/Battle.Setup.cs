@@ -27,12 +27,6 @@ public sealed partial class Battle
     public static readonly IReadOnlyList<Vector2> Directions =
         [.. new Vector2[] { new(0, -1), new(1, -1), new(1, 0), new(1, 1), new(0, 1), new(-1, 1), new(-1, 0), new(-1, -1) }.Select(Vector2.Normalize)];
 
-    /// <summary>The collision byte of an ambush: the sides' spawns swap, and the Ranger can move the party's.</summary>
-    public const int AmbushByte = 2;
-
-    /// <summary>The Ranger's roll that leaves the party's spawn set as it is: no one to roll (<c>Party.BattleAmbushRoll</c>).</summary>
-    public const int NoAmbushRoll = 2;
-
     /// <summary>
     /// A battle set up from <paramref name="setup"/> on its arena, whose chunks are loaded in <paramref name="world"/>
     /// (<c>Combat.Init</c>, <c>0x80022D1C</c>, and <c>Combat.Setup</c>, <c>0x8005D15C</c>): the enemy list rolled, Sholeh
@@ -81,7 +75,10 @@ public sealed partial class Battle
     /// </summary>
     internal static Battle Of(BattleSetup setup, CombatRecord rules, Arena? arena, int partySize, int enemiesOnField, IReadOnlyList<Combatant?> slots)
     {
-        var battle = new Battle(null!, setup, arena!, new CollisionWorld(), []) { PartySize = partySize, EnemiesOnField = enemiesOnField, _rules = rules };
+        var battle = new Battle(null!, setup, arena!, new CollisionWorld(), [])
+        {
+            PartySize = partySize, EnemiesOnField = enemiesOnField, _rules = rules, CanFlee = rules.Fleeing is { } fleeing && setup.CanFleeBy(fleeing),
+        };
         for (var i = 0; i < slots.Count; i++)
             battle._slots[i] = slots[i];
         battle.Gui = Ui.CombatGui.For(battle);
@@ -99,8 +96,17 @@ public sealed partial class Battle
         return battle;
     }
 
-    /// <summary>The setup's collision byte: an ambush's, or a script's own.</summary>
-    private int CollisionByte => Setup.Ambush ? AmbushByte : Setup.CollisionByte;
+    /// <summary>
+    /// The arenas' convention (docs/systems/combat.md#the-arenas), the combat record's: where combatants start, and how the battle was come to.
+    /// </summary>
+    internal SpawnRules Spawns => SpawnsOf(_rules);
+
+    /// <inheritdoc cref="Spawns"/>
+    internal static SpawnRules SpawnsOf(CombatRecord rules) =>
+        rules.Spawns ?? throw new InvalidOperationException("The combat record has no spawns (docs/systems/combat.md#the-arenas), which every battle needs.");
+
+    /// <summary>What the battle's collision byte does (<see cref="SpawnRules.Approaches"/>): an ambush's, or the setup's own.</summary>
+    private Approach Approach => Spawns.ApproachOf(Setup.Ambush ? Spawns.Ambush : Setup.CollisionByte);
 
     /// <summary><c>Combat.Setup</c> and the rest of <c>Combat.Init</c> once the list is made.</summary>
     private void Build(CombatRecord rules, RecordId? ally)
@@ -110,7 +116,10 @@ public sealed partial class Battle
         _ai = Game.Plugins.Get<AiRecord>(rules.Ai ?? throw new InvalidOperationException("The combat record names no AI (docs/systems/combat-ai.md#the-ai-record), which every battle needs."));
         Grid.Init(Arena.Chunk);
         Grid.Fill(World, Arena.Origin, Chunks.ChunkKey.Of(Arena.Chunk));
-        var roll = CollisionByte == AmbushByte ? AmbushRoll(Game.Party, random) : 0;
+        // BattleSetup's source says whether the party may flee, before the bosses and the battle's own rules.
+        CanFlee = Setup.CanFleeBy(rules.Fleeing ?? throw new InvalidOperationException(
+            "The combat record doesn't say when the party may flee (docs/systems/combat.md#in-and-out), which every battle needs."));
+        var roll = Approach.IsAmbush ? AmbushRoll(Game.Party, random) : null;
 
         // Combat.CreatePartyCombatants: the living members in order, each its spawn's letter by the count so far.
         var slot = 0;
@@ -121,11 +130,12 @@ public sealed partial class Battle
             Add(slot, member, hostile: false, party: true, letter: slot, roll);
             slot++;
         }
-        // Combat.CreateSholeh: after the party, always at the spawns' d.
+        // Combat.CreateSholeh: after the party, at her own letter (1.0's d) whatever the party's size.
         if (ally is { } sholeh && Game.Recruit(sholeh) is { } allySheet)
         {
             var spare = ArmFromList(allySheet, Game.Items, AiFor(allySheet.Record).Arms);
-            GiveAi(Add(slot, allySheet, hostile: false, party: true, letter: 3, roll), spare);
+            var letter = allySheet.Record.Combat?.SpawnLetter is [var l] ? l - 'a' : slot;
+            GiveAi(Add(slot, allySheet, hostile: false, party: true, letter, roll), spare);
             slot++;
         }
         PartySize = slot;
@@ -313,54 +323,48 @@ public sealed partial class Battle
     public static string FleePoint(int i) => string.Create(CultureInfo.InvariantCulture, $"flee{i}");
 
     /// <summary>
-    /// A spawn's name (<c>%s%u%c</c>): <c>good</c> or <c>bad</c>, the set and the letter (<c>Combat.SpawnPosition</c>,
-    /// <c>0x8005C294</c>).
+    /// A spawn's name (<c>%s%u%c</c>, <c>Combat.SpawnPosition</c>, <c>0x8005C294</c>), by the arenas' convention
+    /// (<see cref="SpawnRules.PointName"/>): the party's side's word or the enemies', the set and the letter.
     /// </summary>
-    public static string SpawnPoint(bool good, int set, int letter) =>
-        string.Create(CultureInfo.InvariantCulture, $"{(good ? "good" : "bad")}{set}{(char)('a' + letter)}");
+    public string SpawnPoint(bool partySide, int set, int letter) => Spawns.PointName(partySide, set, letter);
 
     /// <summary>
-    /// Where a combatant starts, and which way it faces (<c>Combat.SpawnPosition</c>): one draw for the direction, 1–3 for
-    /// the party and for the enemies unless the collision byte is 0, when theirs is 5–7; the set, 4 less the animation
-    /// byte, the reserves' 0; the party at <c>good</c> and the enemies at <c>bad</c>, swapped in an ambush, where the
-    /// Ranger's roll moves the party's set. Returns the spawn's name, its point if the arena has it, and the direction.
+    /// Where a combatant starts, and which way it faces (<c>Combat.SpawnPosition</c>), by the arenas' convention (<see cref="SpawnRules"/>):
+    /// one draw for the direction, its side's of the battle's approach (<see cref="Approach"/>; 1.0's 1–3, or 5–7 for the enemies with
+    /// collision byte 0); the set by the pace (<see cref="SpawnRules.Sets"/>), the reserves' first (<see cref="SpawnRules.Reserves"/>); the
+    /// party on its side's points and the enemies on theirs, swapped in an ambush, where the Ranger's <paramref name="roll"/> moves the
+    /// party's set (<see cref="SpawnRules.Shifted"/>). Returns the spawn's name, its point if the arena has it, and the direction.
     /// </summary>
-    public (string Name, ReferencePointObject? Point, int Direction) Spawn(bool party, bool reserve, int letter, int roll, IRandom random)
+    public (string Name, ReferencePointObject? Point, int Direction) Spawn(bool party, bool reserve, int letter, int? roll, IRandom random)
     {
-        var direction = !party && CollisionByte == 0 ? random.Range(5, 7) : random.Range(1, 3);
-        var animation = Setup.AniByte;
-        int set = reserve ? 0 : (byte)(4 - animation);
-        var good = true;
-        if (CollisionByte == AmbushByte)
-        {
-            good = false;
-            if (party)
-            {
-                if (roll == 0)
-                    set = animation == 3 ? 3 : 4;
-                else if (roll == 1 && animation != 0)
-                    set++;
-                else if (roll >= 4 && animation != 3)
-                    set--;
-            }
-        }
-        if (!party)
-            good = !good;
-        var name = SpawnPoint(good, set, letter);
+        var (name, direction) = SpawnOf(Spawns, Approach, Setup.AniByte, party, reserve, letter, roll, random);
         return (name, Arena.Point(name), direction);
+    }
+
+    /// <summary><see cref="Spawn"/>'s name and direction, from the convention, the battle's approach and its pace.</summary>
+    internal static (string Name, int Direction) SpawnOf(SpawnRules spawns, Approach approach, int pace, bool party, bool reserve, int letter,
+        int? roll, IRandom random)
+    {
+        var range = party ? approach.Party : approach.Enemies;
+        var direction = random.Range(range.From, range.To);
+        var set = reserve ? spawns.Reserves[0] : spawns.SetOf(pace);
+        if (approach.IsAmbush && party)
+            set = spawns.Shifted(set, roll);
+        // The party's on its own side's points and the enemies on theirs, the other way round in an ambush.
+        return (spawns.PointName(party != approach.IsAmbush, set, letter), direction);
     }
 
     /// <summary>
     /// The party's roll in an ambush (<c>Party.BattleAmbushRoll</c>, <c>0x80076C60</c>): the skill with a <see cref="SkillChecks.Ambush"/>
     /// check, 1.0's Ranger, whose maker is the member with the strictly best modified level who has the Stamina for it, dead or not,
     /// rolling a d100 against Intelligence × 3 + Ranger × 10. Under it, the step for what's left, for the Stamina it costs (5 less
-    /// the Ranger, at least 1); otherwise 0. With no one to roll, <see cref="NoAmbushRoll"/>, with no draw.
+    /// the Ranger, at least 1); otherwise 0. With no one to roll, none, with no draw: 1.0's 2, which moves nothing.
     /// </summary>
-    public static int AmbushRoll(Party party, IRandom random)
+    public static int? AmbushRoll(Party party, IRandom random)
     {
         if (party.Checks is not { } checks || checks.For(CheckUse.Ambush) is not var (skill, check)
             || SkillCheckRules.Maker(party, skill, check) is not { } ranger)
-            return NoAmbushRoll;
+            return null;
         return checks.Check(ranger, skill, check, random);
     }
 
@@ -369,7 +373,7 @@ public sealed partial class Battle
     /// its cell the spawn's, truncated; its footprint twice its scaled radius, rounded, at least 1, taken on the grid; its
     /// facing by its direction, its body heading that way; and its body made a unit up at the cell and set down.
     /// </summary>
-    private Combatant Add(int slot, Character sheet, bool hostile, bool party, int letter, int roll)
+    private Combatant Add(int slot, Character sheet, bool hostile, bool party, int letter, int? roll)
     {
         var (name, point, direction) = Spawn(party, reserve: false, letter, roll, Game.Random.Combat);
         if (point is null)

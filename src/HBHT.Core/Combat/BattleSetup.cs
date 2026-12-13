@@ -40,17 +40,24 @@ public enum BattleSource
 /// </param>
 /// <param name="Arena">A script's arena, a chunk of the Battle arenas (<see cref="ScriptOp.BattleArena"/>), or null to choose by the terrain.</param>
 /// <param name="Ambush">Whether the enemies came at the party: a wanderer catching it, or a camp ambush.</param>
-/// <param name="CanFlee">
-/// Whether the party may flee before the bosses and encounter flags have their say: npcs' and encounters' battles yes, camp
-/// ambushes no, scripts' unless the script is a cut-scene.
+/// <param name="CutScene">
+/// Whether a script's battle is a cut-scene's, rather than a conversation's, which the combat record's fleeing tells apart
+/// (<see cref="CanFleeBy"/>).
 /// </param>
 /// <param name="EncounterFlag">
 /// The battle's encounter flag: an encounter's used flag, which winning sets; an npc's <see cref="NpcObject.BattleFlag"/>, which
 /// winning sets too; or a script's <see cref="ScriptRecord.BattleFlag"/>, which a win doesn't set. The original keys a battle's own rules
 /// by it, which the port reads from the battle's source (<see cref="Rules"/>).
 /// </param>
-/// <param name="CollisionByte">A script's <see cref="ScriptOp.BattleCollisionByte"/>.</param>
-/// <param name="AniByte">A script's <see cref="ScriptOp.BattleAnimationByte"/>.</param>
+/// <param name="CollisionByte">
+/// How the battle was come to, for its spawns (<see cref="SpawnRules.Approaches"/>): a script's <see cref="ScriptOp.BattleCollisionByte"/>,
+/// or whether the player used an encounter in front of it or behind (<see cref="SpawnRules.Facing"/>, <see cref="SpawnRules.Behind"/>).
+/// An ambush takes <see cref="SpawnRules.Ambush"/>'s whatever this is.
+/// </param>
+/// <param name="AniByte">
+/// The player's pace, for the spawns' set (<see cref="SpawnRules.Sets"/>): a script's <see cref="ScriptOp.BattleAnimationByte"/>, or what a
+/// hunter noticed him doing (<see cref="SpawnRules.Paces"/>); 0 standing, talking or camped.
+/// </param>
 public sealed record BattleSetup(
     BattleSource Source,
     RecordId? Place,
@@ -59,7 +66,7 @@ public sealed record BattleSetup(
     IReadOnlyList<PartyEnemy> Enemies,
     RecordId? Arena,
     bool Ambush,
-    bool CanFlee,
+    bool CutScene,
     RecordId? EncounterFlag,
     int CollisionByte = 0,
     int AniByte = 0)
@@ -68,11 +75,11 @@ public sealed record BattleSetup(
     public (int Min, int Max) Size { get; init; } = (0, Battle.MaxEnemies);
 
     /// <summary>
-    /// A battle with a party (<paramref name="id"/>, <c>aidyn:mapobject/…</c>): its enemies, fleeing allowed, its encounter flag
+    /// A battle with a party (<paramref name="id"/>, <c>aidyn:mapobject/…</c>): its enemies, its encounter flag
     /// (<see cref="PartyObject.EncounterFlag"/>), and its own rules.
     /// </summary>
     public static BattleSetup WithParty(BattleSource source, RecordId id, PartyObject party, RecordId? place, RecordId? terrain, bool ambush) =>
-        new(source, place, terrain, id, party.Fighters, null, ambush, CanFlee: true, party.EncounterFlag)
+        new(source, place, terrain, id, party.Fighters, null, ambush, CutScene: false, party.EncounterFlag)
         {
             Size = (party.FewestFighters, party.MostFighters),
             BonusLoot = party.BonusLoot,
@@ -88,14 +95,13 @@ public sealed record BattleSetup(
     public BattleRules? Rules { get; init; }
 
     /// <summary>
-    /// A camp ambush where the party camped (<c>CampEncounters.Load</c>, <c>0x800096DC</c>): no fleeing, no loot of its own and no
-    /// flag; its enemies the terrain's (<see cref="TerrainRecord.Ambushes"/>) at the tier of the party's average level, dead
+    /// A camp ambush where the party camped (<c>CampEncounters.Load</c>, <c>0x800096DC</c>): no loot of its own and no flag; its enemies the terrain's (<see cref="TerrainRecord.Ambushes"/>) at the tier of the party's average level, dead
     /// members counted (<see cref="CampAmbushers"/>), rolled as an npc's or encounter's with its least and most the two kinds' summed.
     /// </summary>
     public static BattleSetup CampAmbush(RecordId? place, RecordId? terrain, PluginSet plugins, Characters.Party party)
     {
         var enemies = CampAmbushers(terrain is { } t ? plugins.TryGet<TerrainRecord>(t) : null, plugins, party);
-        return new(BattleSource.Camp, place, terrain, null, enemies, null, Ambush: true, CanFlee: false, null)
+        return new(BattleSource.Camp, place, terrain, null, enemies, null, Ambush: true, CutScene: false, null)
         {
             Size = (enemies.Sum(e => e.Min), enemies.Sum(e => e.Max)),
         };
@@ -131,26 +137,39 @@ public sealed record BattleSetup(
 
     /// <summary>
     /// A script's battle (<c>encounterDat_func</c>, <c>0x80050804</c>): its enemies one each, its arena (none when it sets none, which
-    /// takes the combat record's <see cref="CombatRecord.DefaultArena"/>, the original's 0, rather than the terrain's) and bytes, and its
-    /// battle flag and rules.
+    /// takes the combat record's <see cref="CombatRecord.DefaultArena"/>, the original's 0, rather than the terrain's) and bytes, whether
+    /// it's a cut-scene's, and its battle flag and rules.
     /// </summary>
-    public static BattleSetup Scripted(IEnumerable<RecordId> enemies, RecordId? arena, int collisionByte, int aniByte, bool canFlee, RecordId? flag,
+    public static BattleSetup Scripted(IEnumerable<RecordId> enemies, RecordId? arena, int collisionByte, int aniByte, bool cutScene, RecordId? flag,
         BattleRules? rules = null) =>
-        new(BattleSource.Script, null, null, null, [.. enemies.Select(e => new PartyEnemy(e, 1, 1))], arena, Ambush: false, canFlee, flag,
+        new(BattleSource.Script, null, null, null, [.. enemies.Select(e => new PartyEnemy(e, 1, 1))], arena, Ambush: false, cutScene, flag,
             collisionByte, aniByte) { Rules = rules };
+
+    /// <summary>
+    /// Whether the party may flee by where the battle comes from (<see cref="CombatRecord.Fleeing"/>), before the enemies on the field and
+    /// the battle's own rules have their say: a hunter's catching it, an npc or encounter used or talked into a fight, a camp ambush, a
+    /// conversation's script or a cut-scene's.
+    /// </summary>
+    public bool CanFleeBy(BattleFleeing fleeing) => Source switch
+    {
+        BattleSource.Wanderer => fleeing.Caught,
+        BattleSource.Camp => fleeing.Camp,
+        BattleSource.Script when Party is null => CutScene ? fleeing.CutScene : fleeing.Conversation,
+        _ => fleeing.Used,
+    };
 
     /// <summary>
     /// The script's battle in a conversation with someone who wanders: the original fights their party instead, under its flag C
     /// (<c>0x80051A4C</c>, as <c>Conversation.End</c> ends it in a battle). It fills the setup block again from
     /// the party (<c>BattleSetup.FromMonsterParty</c>) over what the script's battle op wrote (<c>0x80050804</c>): the arena by
-    /// the terrain (<see cref="ChooseArena"/>), not the script's, which no such script sets; the collision and animation bytes 0;
-    /// and fleeing allowed.
+    /// the terrain (<see cref="ChooseArena"/>), not the script's, which no such script sets; the collision byte face to face
+    /// (<paramref name="facing"/>, <see cref="SpawnRules.Facing"/>, 1.0's 0) and the pace 0; and fleeing as a party's.
     /// </summary>
-    public BattleSetup Against(RecordId id, PartyObject party) =>
+    public BattleSetup Against(RecordId id, PartyObject party, int facing) =>
         this with
         {
             Party = id, Enemies = party.Fighters, EncounterFlag = party.EncounterFlag, Size = (party.FewestFighters, party.MostFighters),
-            BonusLoot = party.BonusLoot, PartyGate = party.Enabled, Arena = null, CollisionByte = 0, AniByte = 0, CanFlee = true,
+            BonusLoot = party.BonusLoot, PartyGate = party.Enabled, Arena = null, CollisionByte = facing, AniByte = 0, CutScene = false,
             Rules = party.BattleRules,
         };
 

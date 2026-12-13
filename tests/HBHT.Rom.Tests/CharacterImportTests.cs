@@ -322,7 +322,9 @@ public sealed class CharacterImportTests(Na10Import fixture)
         {
             var entity = entities[DbRecordIds.For(rom.Id)!.Value];
             Assert.Equal(rom.ExpReward * 50, entity.Sheet!.Experience);
-            Assert.Equal((rom.Unk55, (int)rom.LootCategory), (entity.Perception, entity.Sheet.LootCategory));
+            // The chest byte names the chest DB's ID 0x7FF + the byte (Combat.AddChestLoot), none for 0.
+            Assert.Equal((rom.Unk55, rom.LootCategory == 0 ? null : (RecordId?)RecordId.Hex(RecordTypes.Loot, 0x7FF + rom.LootCategory)),
+                (entity.Perception, entity.Sheet.Chest));
         });
     }
 

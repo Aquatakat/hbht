@@ -82,7 +82,7 @@ public sealed class BattleNumbersTests(Na10Import fixture)
         // Rats that drop nothing, so the pool is the rats' own experience alone.
         PluginSet Modded(string name, string rewards) => PluginSet.Load([fixture.Data.Dir, temp.Add(name, ["aidyn"],
             ("combat.json", $$"""[{ "patch": "aidyn:combat/0", "rewards": {{rewards}} }]"""),
-            ("rats.json", $$"""[{ "patch": "{{TestBattles.Rat}}", "sheet": { "lootCategory": 0 } }]"""))]);
+            ("rats.json", $$"""[{ "patch": "{{TestBattles.Rat}}", "sheet": { "chest": null } }]"""))]);
         var rat = Set.Get<EntityRecord>(TestBattles.Rat).CharacterSheet.Experience;
 
         // 1.0's: all ten, fled or not, whole to each.

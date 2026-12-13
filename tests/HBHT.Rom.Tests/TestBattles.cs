@@ -35,7 +35,7 @@ internal static class TestBattles
         var streamer = new ChunkStreamer(set, game, new CollisionWorld(), set.Get<MapSetRecord>(Arena.MapSet), new VisibleWorld());
         streamer.Update(arena.Origin + Battle.ZonePoint);
         var setup = new BattleSetup(BattleSource.Wanderer, null, null, null, [.. enemies ?? Enumerable.Repeat(new PartyEnemy(Rat, 1, 1), 10)],
-            Arena: Battlefield.Chunk(3), Ambush: true, CanFlee: true, EncounterFlag: null, CollisionByte: 0, AniByte: 2);
+            Arena: Battlefield.Chunk(3), Ambush: true, CutScene: false, EncounterFlag: null, CollisionByte: 0, AniByte: 2);
         game.Random.Combat.Seed = seed;
         return new Built(Battle.Begin(game, setup, arena, streamer.World, host, streamer.Visible), game, streamer);
     }
@@ -45,7 +45,7 @@ internal static class TestBattles
     /// <paramref name="slot"/>'s party, as <see cref="Plain"/> builds the rats' in arena 3.
     /// </summary>
     public static Built InArena(PluginSet set, int arena, IReadOnlyList<PartyEnemy> enemies, ICombatHost? host = null, char slot = 'A',
-        uint seed = Seed, bool canFlee = true)
+        uint seed = Seed)
     {
         var game = StorySaves.Game(set, slot);
         var chunk = Battlefield.Chunk(arena);
@@ -53,7 +53,7 @@ internal static class TestBattles
         Assert.NotNull(at);
         var streamer = new ChunkStreamer(set, game, new CollisionWorld(), set.Get<MapSetRecord>(Arena.MapSet), new VisibleWorld());
         streamer.Update(at.Origin + Battle.ZonePoint);
-        var setup = new BattleSetup(BattleSource.Wanderer, null, null, null, [.. enemies], Arena: chunk, Ambush: true, CanFlee: canFlee,
+        var setup = new BattleSetup(BattleSource.Wanderer, null, null, null, [.. enemies], Arena: chunk, Ambush: true, CutScene: false,
             EncounterFlag: null, CollisionByte: 0, AniByte: 2);
         game.Random.Combat.Seed = seed;
         return new Built(Battle.Begin(game, setup, at, streamer.World, host, streamer.Visible), game, streamer);

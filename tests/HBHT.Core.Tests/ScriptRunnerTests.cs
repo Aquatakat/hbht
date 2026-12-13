@@ -548,7 +548,8 @@ public class ScriptRunnerTests
         Assert.Equal([new PartyEnemy(Goblin, 1, 1), new PartyEnemy(Goblin, 1, 1)], ending.Battle.Enemies);
         Assert.Equal(Chunk(16, "I03"), ending.Battle.Arena);
         Assert.Equal(2, ending.Battle.CollisionByte);
-        Assert.Equal(canFlee, ending.Battle.CanFlee);
+        Assert.Equal(!canFlee, ending.Battle.CutScene);
+        Assert.Equal(canFlee, ending.Battle.CanFleeBy(BattleData.Fleeing));
         Assert.Equal(Flag(6), ending.Battle.EncounterFlag);
         Assert.False(ending.Battle.Ambush);
     }

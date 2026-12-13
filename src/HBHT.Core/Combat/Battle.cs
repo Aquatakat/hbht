@@ -47,7 +47,6 @@ public sealed partial class Battle
         World = world;
         Enemies = enemies;
         Grid = new ArenaGrid();
-        CanFlee = setup.CanFlee;
         Lines.Cue = Cue;
         Numbers.Cue = Cue;
     }
@@ -202,7 +201,10 @@ public sealed partial class Battle
     /// <summary>Of them, those able to act, the party's and the enemies' (<c>+0x02</c>, <c>+0x04</c>, <c>+0x06</c>).</summary>
     public (int All, int Party, int Enemies) ActiveCounts { get; internal set; }
 
-    /// <summary>Whether the party can flee: the setup's say, and the bosses' and the flags' (<c>0x800D9481</c>).</summary>
+    /// <summary>
+    /// Whether the party can flee: the combat record's say by where the battle comes from (<see cref="BattleSetup.CanFleeBy"/>), then the
+    /// bosses' and the battle's own rules' (<c>0x800D9481</c>).
+    /// </summary>
     public bool CanFlee { get; private set; }
 
     /// <summary>

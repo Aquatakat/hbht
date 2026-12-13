@@ -23,7 +23,7 @@ public class ContainerLookTests
     public void AnOpenedFlagShowsTheOpenedModelAndAnExplodedOneTheDestroyed()
     {
         var chest = Container(0);
-        var memory = new MapObjectMemory();
+        var memory = new MapObjectMemory(BattleData.Memory);
 
         Assert.Equal(ContainerLook.Closed, LoadedMap.LookOf(Map, chest, Kinds.Container(chest.Kind), Set(), memory));
         Assert.Equal(ContainerLook.Opened, LoadedMap.LookOf(Map, chest, Kinds.Container(chest.Kind), Set(13), memory));
@@ -35,7 +35,7 @@ public class ContainerLookTests
     [Fact]
     public void AnEmptiedContainerRememberedByTheMapObjectsShowsOpenedToo()
     {
-        var memory = new MapObjectMemory();
+        var memory = new MapObjectMemory(BattleData.Memory);
         memory.Remember(new Memory(ChunkRecord.ObjectId(Map, 0), MemoryKind.Opened), 0);
 
         Assert.Equal(ContainerLook.Opened, LoadedMap.LookOf(Map, Container(0), Kinds.Container(BaseContainers.Chest), Set(), memory));
@@ -45,7 +45,7 @@ public class ContainerLookTests
     [Fact]
     public void AHerbSourceHasNoLook()
     {
-        Assert.Null(LoadedMap.LookOf(Map, Container(0, BaseContainers.Herb), Kinds.Container(BaseContainers.Herb), Set(13, 14), new MapObjectMemory()));
+        Assert.Null(LoadedMap.LookOf(Map, Container(0, BaseContainers.Herb), Kinds.Container(BaseContainers.Herb), Set(13, 14), new MapObjectMemory(BattleData.Memory)));
     }
 
     [Fact]
@@ -53,18 +53,18 @@ public class ContainerLookTests
     {
         var record = TestChunk.Of(Map, [Container(0), Scene(1), Container(2), Scene(3), Container(4, BaseContainers.Herb), Scene(5)]);
 
-        Assert.Empty(LoadedMap.Looks(record, Set(), new MapObjectMemory(), Kinds.Container));
+        Assert.Empty(LoadedMap.Looks(record, Set(), new MapObjectMemory(BattleData.Memory), Kinds.Container));
         Assert.Equal(new Dictionary<int, ContainerLook> { [1] = ContainerLook.Opened, [3] = ContainerLook.Opened },
-            LoadedMap.Looks(record, Set(13), new MapObjectMemory(), Kinds.Container));
+            LoadedMap.Looks(record, Set(13), new MapObjectMemory(BattleData.Memory), Kinds.Container));
         Assert.Equal(new Dictionary<int, ContainerLook> { [1] = ContainerLook.Destroyed, [3] = ContainerLook.Destroyed },
-            LoadedMap.Looks(record, Set(14), new MapObjectMemory(), Kinds.Container));
+            LoadedMap.Looks(record, Set(14), new MapObjectMemory(BattleData.Memory), Kinds.Container));
         // Container 0 alone is remembered as emptied.
         Assert.Equal(new Dictionary<int, ContainerLook> { [1] = ContainerLook.Opened }, LoadedMap.Looks(record, Set(), Remembered(0), Kinds.Container));
     }
 
     private static MapObjectMemory Remembered(int index)
     {
-        var memory = new MapObjectMemory();
+        var memory = new MapObjectMemory(BattleData.Memory);
         memory.Remember(new Memory(ChunkRecord.ObjectId(Map, index), MemoryKind.Opened), 0);
         return memory;
     }
