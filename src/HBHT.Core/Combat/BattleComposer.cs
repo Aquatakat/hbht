@@ -267,6 +267,44 @@ public sealed partial class BattleComposer
         return true;
     }
 
+    /// <summary>
+    /// How far a body's drawn centre may be from where the battle has it and still count as standing there for an aim
+    /// (<see cref="StaysPut"/>): a hundredth of a unit, so a push or a walk's last step still holds it.
+    /// </summary>
+    public const float PutWithin = 0.01f;
+
+    /// <summary>
+    /// Whether a body is where the battle has it on every tick the drawing still has to draw of it, so an aim reads it true though an
+    /// earlier action draws it on: its swing's follow-through, a reaction, a fall's pause before the fade. Not one still to walk, be
+    /// pushed or come on, nor one not yet recorded where it is.
+    /// </summary>
+    public bool StaysPut(Combatant body)
+    {
+        if (!_tracks.TryGetValue(body, out var track) || track.Gone)
+            return true;
+        var last = _actions.Last;
+        if (track.Cursor >= last)
+            return true;
+        if (track.Cursor < _actions.Kept || Find(_actions[last].Bodies, body) is not { } now)
+            return false;
+        for (var t = track.Cursor; t < last; t++)
+        {
+            if (Find(_actions[t].Bodies, body) is not { } then || Vector3.Distance(then.Centre, now.Centre) > PutWithin)
+                return false;
+        }
+        return true;
+    }
+
+    private static DrawnBody? Find(DrawnBody[] bodies, Combatant c)
+    {
+        foreach (var b in bodies)
+        {
+            if (b.Combatant == c)
+                return b;
+        }
+        return null;
+    }
+
     /// <summary>How many times an action has been fast-forwarded on its own (<see cref="Release"/>, <see cref="SkipWalks"/>, <see cref="SkipHold"/>).</summary>
     public int Forwarded { get; private set; }
 

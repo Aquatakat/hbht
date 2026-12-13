@@ -279,6 +279,49 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     }
 
     [Fact]
+    public void ABowsAimIsntHeldByABodyThatOnlyAnimatesWhereItStands()
+    {
+        // The user's bow aimed past a Giant Bat's fall (Dec 12): the free cursor stood still till the bat began to fade, held by bodies
+        // an earlier action still drew though they stood where the battle had them. Sholeh, with a bow, and the party attacking the
+        // rats: the aim takes presses with such a body still drawn behind, is held only for one the drawing has yet to move, and the
+        // battle plays tick for tick as Original's.
+        Built Bow(ICombatHost host)
+        {
+            var built = Plain(Set, host);
+            var sholeh = built.Battle.Combatants.First(c => c.Sheet.Name == "Sholeh");
+            var catalog = built.Game.Party.Inventory.Catalog;
+            sholeh.Sheet.Equipment.RemoveWeapon();
+            _ = Set.All<ItemRecord>(RecordTypes.Item).Where(i => i.Weapon?.Missile?.Scene is not null)
+                .Select(i => new HBHT.Core.Items.ItemInstance(catalog[i.Id]))
+                .First(i => sholeh.Sheet.Equipment.EquipWeapon(i) == HBHT.Core.Items.EquipRefusal.None);
+            sholeh.SetDefaultAction(built.Battle.Rules);
+            return built;
+        }
+        var (free, held, thrown) = (0, 0, 0);
+        var original = Play(Bow, CombatTurns.Original, Attacking);
+        var early = Play(Bow, CombatTurns.StartEarly, Attacking, begun: run => run.Each = r =>
+        {
+            var d = r.Drawing;
+            if (d.Composer.Live is null || r.Battle.State != CombatState.TargetThrown)
+                return;
+            thrown++;
+            var behind = d.Pickable().Where(c => !d.Composer.Free(c)).ToList();
+            if (d.AimHeld)
+            {
+                held++;
+                Assert.Contains(behind, c => !d.Composer.StaysPut(c));
+            }
+            else if (behind.Count > 0)
+            {
+                free++;
+            }
+        });
+        Same(original, early);
+        Assert.True(free > 0, $"{thrown} drawn ticks a bow was aimed, {held} held; none took presses with a body drawn behind where it stands");
+        TestContext.Current.TestOutputHelper?.WriteLine($"{thrown} drawn ticks a bow was aimed, {held} held, {free} free with a body drawn behind where it stands");
+    }
+
+    [Fact]
     public void AWheneverThePlayerIsHeldChangesOnlyTheDrawing()
     {
         // The rats, the party attacking, A pressed whenever the player's turn waits to open or its aim is held: the battle plays tick
@@ -834,8 +877,8 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
             // catching up once it's chosen.
             if (composer.Live is { } played)
                 Assert.True(played.TickAt(d) <= drawing.Actions.Last, $"the player's turn was drawn at {played.TickAt(d)} at drawn tick {d}, past the present, {drawing.Actions.Last}");
-            // What a turn the player plays could pick as it aims is drawn where it is whenever the battle takes its presses; while it
-            // isn't, the aim is held and the battle steps no further.
+            // What a turn the player plays could pick as it aims is drawn where it is whenever the battle takes its presses, or stays
+            // there through all the drawing has left of it; while it isn't, the aim is held and the battle steps no further.
             var battle = drawing.Battle;
             if (composer.Live is not null && battle.State is CombatState.TargetAttack or CombatState.TargetThrown or CombatState.TargetSpell
                 or CombatState.PlaceArea)
@@ -853,7 +896,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
                 {
                     _heldTick = -1;
                     foreach (var target in drawing.Pickable())
-                        Assert.True(composer.Free(target), $"{target} could be picked at drawn tick {d} but is still drawn in an earlier action");
+                        Assert.True(composer.Free(target) || composer.StaysPut(target), $"{target} could be picked at drawn tick {d} but is still drawn moving in an earlier action");
                 }
             }
             else

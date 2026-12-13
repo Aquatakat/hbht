@@ -294,10 +294,10 @@ public sealed class BattleDrawing
 
     /// <summary>
     /// Whether the player's aim is held (Start Early): in a turn opened early, the battle is aiming (an attack, a throw, a spell or its
-    /// area) while a body it could pick is still drawn behind, in an earlier action's part. The battle is stepped no further and takes
-    /// no press till they're drawn out, or A fast-forwards them; it was stepped the tick after the press that began the aim, as
-    /// Original steps it before the next press could come, so its ticks are Original's; once it ends, the battle waits a drawn tick for
-    /// a press before it's stepped again.
+    /// area) while a body it could pick is still drawn behind, in an earlier action's part, somewhere other than where the battle has it
+    /// (<see cref="Holds"/>). The battle is stepped no further and takes no press till they're drawn out, or A fast-forwards them; it
+    /// was stepped the tick after the press that began the aim, as Original steps it before the next press could come, so its ticks
+    /// are Original's; once it ends, the battle waits a drawn tick for a press before it's stepped again.
     /// </summary>
     public bool AimHeld => _aimHeld;
 
@@ -307,27 +307,29 @@ public sealed class BattleDrawing
     private bool _heldAsTicked;
 
     /// <summary>
-    /// The bodies the player's aim could pick now, while it's aimed (Start Early): an attack's or a spell's candidates, and every body
-    /// on the field but the freed for a throw's or an area's cursor, which moves freely; none outside an aim.
+    /// The bodies the player's aim could pick now, while it's aimed (Start Early): an attack's, a throw's or a spell's candidates (a
+    /// bow's or a thrown weapon's free cursor selects only set A's, <see cref="Battle.TargetsA"/>), and for a placed area every body on
+    /// the field but the freed, since its centre takes whoever stands about it and Teleportation's must land clear of them all; none
+    /// outside an aim.
     /// </summary>
     public IEnumerable<Combatant> Pickable()
     {
         var battle = Battle;
         var set = battle.State switch
         {
-            CombatState.TargetAttack => battle.TargetsA,
+            CombatState.TargetAttack or CombatState.TargetThrown => battle.TargetsA,
             CombatState.TargetSpell => battle.TargetsB,
             _ => null,
         };
         if (set is not null)
         {
-            foreach (var slot in set.Order.Append(set.Cursor))
+            for (var slot = 0; slot < battle.Slots.Count; slot++)
             {
-                if (slot >= 0 && slot < battle.Slots.Count && battle.Slots[slot] is { } c)
+                if (set.IsCandidate(slot) && battle.Slots[slot] is { } c)
                     yield return c;
             }
         }
-        else if (battle.State is CombatState.TargetThrown or CombatState.PlaceArea)
+        else if (battle.State == CombatState.PlaceArea)
         {
             // A freed body, fading where it fell or fled, stands still: drawn behind, it's where it is, and its fade isn't held for.
             foreach (var c in battle.Combatants)
@@ -338,9 +340,17 @@ public sealed class BattleDrawing
         }
     }
 
-    /// <summary>Whether the aim is to be held: under Start Early, in the player's turn drawn on the present, a body it could pick isn't free.</summary>
+    /// <summary>Whether the aim is to be held: under Start Early, in the player's turn drawn on the present, a body it could pick holds it.</summary>
     private bool AimHolds() =>
-        FromRecording && _composer.Live is not null && Pickable().Any(c => !_composer.Free(c));
+        FromRecording && _composer.Live is not null && Pickable().Any(Holds);
+
+    /// <summary>
+    /// Whether a body the aim could pick holds it: still drawn in an earlier action (<see cref="BattleComposer.Free"/>), and not where
+    /// the battle has it on every tick left to draw (<see cref="BattleComposer.StaysPut"/>). A body that only animates where it stands,
+    /// its swing played out, a reaction, or a fallen enemy's pause before its fade, is aimed at as it's seen, so it holds nothing (the
+    /// user's bow aimed past a Giant Bat's fall, Dec 12: held till the bat began to fade).
+    /// </summary>
+    private bool Holds(Combatant c) => !_composer.Free(c) && !_composer.StaysPut(c);
 
     /// <summary>How many presses have skipped or fast-forwarded the drawing (<see cref="Press"/>): what moves a drawn tick the timeline gave.</summary>
     public int Skips { get; private set; }
@@ -395,7 +405,7 @@ public sealed class BattleDrawing
         if (_aimHeld)
         {
             Skips++;
-            _composer.Release(Pickable().Where(c => !_composer.Free(c)).ToList());
+            _composer.Release(Pickable().Where(Holds).ToList());
             _aimHeld = AimHolds();
             return true;
         }
