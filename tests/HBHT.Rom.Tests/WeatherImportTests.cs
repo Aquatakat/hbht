@@ -46,7 +46,7 @@ public class WeatherImportTests
         // Rain's slots 4 and 16, a streak and a ripple; snow's 0 for both, a soft disc.
         Assert.Equal((RecordId.Hex(RecordTypes.Texture, 2), RecordId.Hex(RecordTypes.Texture, 12)), (weather.Rain!.Drop, weather.Rain.Splash));
         Assert.Equal((RecordId.Hex(RecordTypes.Texture, 3), RecordId.Hex(RecordTypes.Texture, 3)), (weather.Snow!.Drop, weather.Snow.Splash));
-        Assert.Equal(new WeatherColor(0.546875f, 0.7421875f, 0.8203125f, 0.8f), weather.Rain.Color);
+        Assert.Equal(new FloatColor(0.546875f, 0.7421875f, 0.8203125f, 0.8f), weather.Rain.Color);
         Assert.True(weather.Rain.Splashes);
         Assert.False(weather.Snow.Splashes);
     }

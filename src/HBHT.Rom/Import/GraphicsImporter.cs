@@ -96,11 +96,48 @@ internal static class GraphicsImporter
     private static readonly SprungTrap SprungTrap = new(Die: 4, ModerateFrom: 3, VeryFrom: 6);
 
     /// <summary>
+    /// The fire that stays, 600 ticks (<c>Containers.Explode</c>'s immediate at <c>0x8000fff0</c>) growing its flames by 1.0
+    /// (<c>0x8001000c</c>); and every fire's light, its radius 5.0 (<c>Explosion.Fire</c>'s immediate at <c>0x8001767c</c>), kind 3 (random,
+    /// <c>0x8001769c</c>), speed 0.75 (<c>0x800cdd58</c>) and colours (0x60, 0, 0, 0) and (0xFF, 0xFF, 0, 0) (<c>0x80017688</c>–<c>0x800176b0</c>).
+    /// </summary>
+    private static readonly ExplosionFire ExplosionFire = new(Ticks: 600, Growth: 1,
+        new ExplosionLight(Radius: 5, LightKind.Random, Speed: 0.75f, new Rgba(0x60, 0, 0, 0), new Rgba(0xFF, 0xFF, 0, 0)));
+
+    /// <summary>
+    /// The thrown fires: three (<c>Containers.Explode</c>'s loop, <c>0x80010074</c>), 60 ticks (<c>0x80010060</c>), growing their flames by
+    /// 0x3EB33333 (0.35, <c>0x80010058</c>), leaving at 0x3D1374BC (0.036, <c>Explosion.Fire</c>, <c>0x80017648</c>) across and 0x3DF5C28F
+    /// (0.12, <c>0x8001765c</c>) up.
+    /// </summary>
+    private static readonly ThrownFires ThrownFires = new(Count: 3, Ticks: 60, Growth: 0.35f, Out: 0.036f, Up: 0.12f);
+
+    /// <summary>
+    /// A fire's flames, <c>Explosion.Fire</c>'s arguments to <c>Explosion.MakeFire</c>: 120 ticks (<c>0x800175f0</c>), an interval of −2
+    /// (<c>0x800175ec</c>), born within 0.05, rising 0.4 and drifting 0.0025 (<c>0x800175a0</c>–<c>0x800175b4</c>), yellow (1.0 at
+    /// <c>0x800cdd50</c>), fading to (0.5, 0, 0, 0) (<c>0x80017560</c>) with up to (0.2, 0.1, 0, 0) of their own (<c>0x8001757c</c>); MakeFire's
+    /// lift, 0x387BA882 (<c>0x80017400</c>); and <c>Explosion.SpawnFlame</c>'s scale, 0.1 at <c>0x800cdd3c</c>.
+    /// </summary>
+    private static readonly ExplosionFlames ExplosionFlames = new(Ticks: 120, PerFrame: 2, Scale: 0.1f, Spread: 0.05f, Rise: 0.4f,
+        Drift: 0.0025f, Lift: BitConverter.Int32BitsToSingle(0x387BA882), Color: new FloatColor(1, 1, 0, 1), Fade: new FloatColor(0.5f, 0, 0, 0),
+        Warmth: new FloatColor(0.2f, 0.1f, 0, 0));
+
+    /// <summary>
+    /// The burst, <c>Containers.Explode</c>'s arguments to <c>Explosion.Burst</c>: 75 (<c>0x800100cc</c>) of 420 ticks (<c>0x80010088</c>) at
+    /// 0.04 to 0.06 a tick (<c>0x800cda10</c>, <c>0x800cda14</c>), pulled down by 6/7000 (−, <c>0x800cda18</c>), grey (<c>0x800cda00</c>); Burst's
+    /// scale, 0.25 at <c>0x800cdd24</c>; and its light, 120 ticks (<c>0x80016e14</c>) within 10.0 (<c>0x80016e18</c>), kind 1 (alternate), speed
+    /// 4.0 (<c>0x800cdd28</c>), from (0xFF, 0x80, 0, 0) to nothing (<c>0x80016ddc</c>–<c>0x80016e08</c>).
+    /// </summary>
+    private static readonly ExplosionBurst ExplosionBurst = new(Count: 75, Ticks: 420, Scale: 0.25f, Slowest: 0.04f, Fastest: 0.06f,
+        Gravity: -BitConverter.Int32BitsToSingle(unchecked((int)0xBA60B1E2)), Color: new FloatColor(0.35f, 0.3f, 0.25f, 1),
+        new ExplosionLight(Radius: 10, LightKind.Alternate, Speed: 4, new Rgba(0xFF, 0x80, 0, 0), default), LightTicks: 120);
+
+    /// <summary>
     /// How a trapped container's explosion is drawn: the texture of the slot its emitters name, looked up in the engine's
-    /// particle list (<c>partTextInds</c>), the slot a literal of 1.0's <c>Explosion.MakeFire</c> and <c>Explosion.Burst</c>.
+    /// particle list (<c>partTextInds</c>), the slot a literal of 1.0's <c>Explosion.MakeFire</c> and <c>Explosion.Burst</c>; and its fires,
+    /// burst and lights, literals of <c>Containers.Explode</c> (<c>0x8000ffe4</c>) and what it calls (docs/systems/map-objects.md#containers).
     /// </summary>
     internal static ExplosionRecord Explosion(IReadOnlyList<int?> textures) => new(RecordId.Decimal(RecordTypes.Explosion, 0),
-        ExplosionSlot < textures.Count && textures[ExplosionSlot] is { } borg1 ? RecordId.Hex(RecordTypes.Texture, borg1) : null, SprungTrap);
+        ExplosionSlot < textures.Count && textures[ExplosionSlot] is { } borg1 ? RecordId.Hex(RecordTypes.Texture, borg1) : null, SprungTrap,
+        ExplosionFire, ThrownFires, ExplosionFlames, ExplosionBurst);
 
     /// <summary>
     /// An emitter as the plugin holds it, with its texture slot looked up in the engine's particle list

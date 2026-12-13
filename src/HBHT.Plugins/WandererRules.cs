@@ -56,6 +56,8 @@ internal static class WandererRules
             yield return ("chase.stands", $"A wanderer's timer holds 0 to {MostStands} ticks.");
         if (w.Chase.Within < 0 || w.Chase.Ambush < 0)
             yield return ("chase", "How near a hunter runs and ambushes isn't below 0.");
+        if (w.Chase.Sight is { Radius: < 0 })
+            yield return ("chase.sight.radius", "The ambush's sight sweeps a sphere whose radius isn't below 0.");
         if (w.Face < 0)
             yield return ("face", "How near a wanderer faces the player isn't below 0.");
     }

@@ -171,7 +171,7 @@ public class LightTests
         lights.BeginFrame(1);
         Assert.Equal(2, lights.ForActor(body, map).Count);
 
-        lights.Dynamic.Explosion(body);
+        lights.Dynamic.Explosion(body, LookData.Explosion);
         lights.BeginFrame(1);
         Assert.NotEmpty(lights.ForBody(body, map, party: false));
     }
@@ -183,7 +183,7 @@ public class LightTests
     {
         var lights = new WorldLights(new Lcg()) { Sun = true, Moon = Vector3.Normalize(new Vector3(0, 1, 1)) };
         var body = new Vector3(0, 1, 0);
-        lights.Dynamic.Explosion(body);
+        lights.Dynamic.Explosion(body, LookData.Explosion);
         lights.BeginFrame(1);
 
         var black = lights.ForBody(body, null, party: false);
@@ -206,7 +206,7 @@ public class LightTests
     public void DynamicLightsGoOutAtTheEndOfTheirLivesAndANewOneTakesTheSlotNumberedByTheCount()
     {
         var dynamic = new DynamicLights();
-        dynamic.Explosion(Vector3.Zero);
+        dynamic.Explosion(Vector3.Zero, LookData.Explosion);
         Assert.Equal(5, dynamic.Count);
         dynamic.Step(60);
         // The three short fires are out; the long fire and the burst are lit.
@@ -226,7 +226,7 @@ public class LightTests
     public void TheBurstFadesFromOrangeToNothingOverItsLife()
     {
         var burst = new DynamicLights();
-        burst.Explosion(Vector3.Zero);
+        burst.Explosion(Vector3.Zero, LookData.Explosion);
         var light = burst.Lit.Last();
         for (var i = 0; i < 119; i++)
             light.Step(1, new ScriptedRandom());

@@ -1193,7 +1193,10 @@ public sealed partial class TrekLoop : IMapObjectHost
 
     void IMapObjectHost.Sound(OneShot sound) => Zone.Audio.Play(sound);
 
-    // Containers.Explode (0x8000ffe4): its fires and burst in the particle pool, with their lights.
-    void IMapObjectHost.Explode(Vector3 at) =>
-        Particles.Explosion.Start(at, Zone.Lights.Dynamic, Zone.Particles, Game.Plugins.TrySingleton<ExplosionRecord>()?.Texture);
+    // Containers.Explode (0x8000ffe4): its fires and burst in the particle pool, with their lights, by the explosion record.
+    void IMapObjectHost.Explode(Vector3 at)
+    {
+        if (Game.Plugins.TrySingleton<ExplosionRecord>() is { } look)
+            Particles.Explosion.Start(at, Zone.Lights.Dynamic, Zone.Particles, look);
+    }
 }

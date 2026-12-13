@@ -5,16 +5,17 @@ namespace HBHT.Core.Sky;
 /// <summary>
 /// Which sky is up (<c>gGlobals.sky</c>): a gradient, and the one it's changing to. Entering a
 /// chunk chooses its terrain's sky (<c>BorgMaps::GetMapTerrain</c>, then
-/// <c>Sky::SetBackgroundType</c> with a change of 600 ticks).
+/// <c>Sky::SetBackgroundType</c> with a change of the weather record's <see cref="Plugins.Records.WeatherRecord.SkyChange"/>, 600 ticks).
 /// </summary>
 /// <remarks>
 /// Every choice restarts the change, even of the sky that's already coming, and choosing the sky
 /// that's up abandons it. A sky that starts or stops being drawn behind the scenery changes at once.
 /// </remarks>
-public sealed class SkyState
+/// <param name="changeTicks">How many ticks a change of sky takes (<see cref="Plugins.Records.WeatherRecord.SkyChange"/>), at once at 0.</param>
+public sealed class SkyState(int changeTicks)
 {
-    /// <summary>How long a change of sky takes.</summary>
-    public const int ChangeTicks = 600;
+    /// <summary>How many ticks a change of sky takes; at 0 or less, every choice is at once, as <c>SetBackgroundType</c> takes it.</summary>
+    public int ChangeTicks { get; } = changeTicks;
 
     private SkyGradient? _next;
 
@@ -35,7 +36,7 @@ public sealed class SkyState
         Changing = false;
         if (gradient == Current && drawn == Drawn)
             return;
-        if (!gradual || Current is null || drawn != Drawn)
+        if (!gradual || ChangeTicks <= 0 || Current is null || drawn != Drawn)
         {
             (Current, Drawn) = (gradient, drawn);
             return;

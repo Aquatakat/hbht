@@ -15,9 +15,6 @@ namespace HBHT.Core.Trek;
 /// </summary>
 public sealed class Wanderer
 {
-    /// <summary>The sphere swept from a hunter to the player to see that nothing's between them (<c>0x8000FCFC</c>'s immediate).</summary>
-    private const float AmbushSweepRadius = 0.5f;
-
     internal Wanderer(LoadedMap map, PartyObject party, EntityBody look, Body body, int perception, WanderRules rules)
     {
         Map = map;
@@ -243,10 +240,11 @@ public sealed class Wanderer
         // player and talks to him (docs/systems/wanderers.md#wandering-noticing-and-chasing).
         if (playerProx >= chase.Ambush)
             return false;
-        var from = at with { Y = at.Y + 1 };
-        var to = tick.Player with { Y = tick.Player.Y + 1 };
-        if (MathF.Abs(from.Y - to.Y) >= Crowd.Height
-            || SpherePhysics.Sweep(tick.World, from, to, AmbushSweepRadius, skipSeeThrough: false, out _, out _))
+        var sight = chase.Sight;
+        var from = at with { Y = at.Y + sight.Above };
+        var to = tick.Player with { Y = tick.Player.Y + sight.Above };
+        if (MathF.Abs(from.Y - to.Y) >= sight.Height
+            || SpherePhysics.Sweep(tick.World, from, to, sight.Radius, skipSeeThrough: false, out _, out _))
             return false;
         // The battle starts here, as an ambush (collisionByte 2), and trek fades out into it; the party
         // stops where it is and no longer hunts. A hunting npc's talk starts instead.

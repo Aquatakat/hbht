@@ -77,4 +77,15 @@ public sealed record SneakRule(RecordId Skill, float Full, float Most);
 /// How far past its leash its body must be for the chase to end when both it and the player are beyond the leash: 2 (<c>0x800CD9B8</c>).
 /// </param>
 /// <param name="Stands">Ticks it stands where it gave up, both beyond the leash, before it goes back to its node: 300 (<c>0x8000FA44</c>).</param>
-public sealed record ChaseRules(float Within, float Ambush, float Beyond, int Stands);
+/// <param name="Sight">What's nothing between them, for the ambush.</param>
+public sealed record ChaseRules(float Within, float Ambush, float Beyond, int Stands, AmbushSight Sight);
+
+/// <summary>
+/// The ambush's line of sight (<c>Wanderer.Tick</c>, <c>0x8000FC54</c>–<c>0x8000FD0C</c> in 1.0): a sphere of <paramref name="Radius"/> swept
+/// from <paramref name="Above"/> above the hunter's body's centre to as far above the player's, which nothing in the world may stop, and
+/// only while those two points are under <paramref name="Height"/> apart in height, in single precision. The sweep is the engine's.
+/// </summary>
+/// <param name="Above">How far above each centre the line runs: 1 (<c>0x800CD9C4</c>).</param>
+/// <param name="Radius">The sphere's radius: 0.5 (<c>0x8000FCFC</c>'s immediate).</param>
+/// <param name="Height">How far apart in height the two may be, strictly: 3 (<c>0x800CD9C8</c>, and <c>0x800CD9CC</c> for the player above).</param>
+public sealed record AmbushSight(float Above, float Radius, float Height);

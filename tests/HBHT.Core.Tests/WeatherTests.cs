@@ -13,7 +13,7 @@ public class WeatherTests
     internal static readonly WeatherRecord Rules = new(RecordId.Decimal(RecordTypes.Weather, 0), [43, 48, 33, 25, 36, 40],
         KeepAtMost: 75, FallBelow: 70, IntensitySpread: 0.15f, FallFog: new WeatherRange(0.1f, 0.35f), Fog: new WeatherRange(0.1f, 0.75f),
         WindChance: 0.05f, WindTurn: 0.1f, WindRise: new WeatherRange(-0.004f, 0.001f), WindGust: 1.5f / 648, WindMaxSpeed: 150f / 648,
-        FallRate: 1f / 300, FogRate: 1f / 900, LightningEvery: 20, LightningShare: 0.25f);
+        FallRate: 1f / 300, FogRate: 1f / 900, LightningEvery: 20, LightningShare: 0.25f, LookData.SkyChange, LookData.Area);
 
     private static readonly TerrainRecord Plains = Terrain(0, chance: 0, scale: 0.5f);
     private static readonly TerrainRecord Snowy = Terrain(5, chance: 30, scale: 0.6f, snow: true);

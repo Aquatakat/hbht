@@ -143,7 +143,7 @@ public sealed class Weather
     public byte RainLoopLevel => (byte)Math.Min((int)(FallIntensity * 1.5 * 255.0), 255);
 
     /// <summary>
-    /// The weather changes the sky (<c>SetBackgroundType</c> with 600 ticks, from <c>ProcessWeather</c>): true to
+    /// The weather changes the sky (<c>SetBackgroundType</c> with the record's <see cref="WeatherRecord.SkyChange"/>, from <c>ProcessWeather</c>): true to
     /// the rain sky as rain or snow sets in, false back to the terrain's once the world wants nothing to fall.
     /// </summary>
     public event Action<bool>? SkyChange;

@@ -4,7 +4,7 @@ How the weather changes, what it holds, and how the original draws and plays it,
 
 ## The records
 
-- **The weather record** (`aidyn:weather/0`, `WeatherRecord`, `WorldImporter.BuildWeather`): each season's chance of precipitation, from the code's table (`0x800e3040`, ROM `0xE3C40`: 43, 48, 33, 25, 36, 40 for the six seasons), the literals of the roll, the wind and the drawing, and the rain's and snow's look (`Rain`, `Snow`: `PrecipitationLook`).
+- **The weather record** (`aidyn:weather/0`, `WeatherRecord`, `WorldImporter.BuildWeather`): each season's chance of precipitation, from the code's table (`0x800e3040`, ROM `0xE3C40`: 43, 48, 33, 25, 36, 40 for the six seasons), the literals of the roll, the wind and the drawing, how long the sky takes to change (`skyChange`, [the rain sky](#the-rain-sky)), where rain and snow fall about the camera (`area`, [rain and snow](#rain-and-snow)), and the rain's and snow's look (`rain`, `snow`: `PrecipitationLook`).
 - **The terrain records** (`aidyn:terrain/n`): what each terrain adds to the season's chance (`precipitation`, s8s at `0x800e3048`), how hard it falls there (`precipitationScale`, floats at `0x800e3064`) and whether it's snow (`snow`, terrain 5 alone, a literal in the roll). The tables are identical in 1.0, 1.1 and the debug ROM (`WeatherTables`).
 
 | Terrain | 0–2 | 3 | 4 | 5 | 6 | 7 | 8–17 | 18 | 19–22 | 23 | 24 | 25 | 26–27 |
@@ -133,6 +133,15 @@ The user chose each of these.
 - **Randomness.** The original draws three from its one stream for each drop and ambient splash; the port from the cosmetic stream.
 - **A teleport** through a door (`TeleportPlayer`, `0x8000bb54`, given no position) forgets the pair and kills every emitter still spawning (`ParticleHead.KillActive`), so the next frame makes a new one about the player and asks for the rain sky again, while the rain loop plays on. The port does the same through `Weather.Forget` (`TrekLoop.GoThrough`). Walking into another chunk shifts every particle by the world origin's shift (`Particles.Shift`, `0x80017918`); the port's world doesn't move, so it has nothing to shift.
 
+#### On the records
+
+1.0 has all of this as literals; the importer writes them onto the weather record, and `WeatherParticles` reads them. `TrekLookParityTests` holds them to the code they replaced and to 1.0's.
+
+- **Where it falls** is the weather's as a whole, `area` (`PrecipitationArea`): `spread` (20, `0x800ce0e4`) and `nearest` (0.01, the immediates in `SpawnDrop` and `SpawnSplash`), how far from B's centre a drop falls; `ahead` (5, `0x800ce0e8`); `above` (7, `0x800ce0f0`) and `aboveLess` (2, `0x800ce0ec`), the centre's height as `above − (I − aboveLess)` in single precision, 1.0's order, which isn't always 9 − I to the bit; `start` (7, `0x800ce0cc`), its height as the pair is made; and `splashes` (0.5, `0x800ce098`), rain's own splashes' share of the spread.
+- **How each looks** is its `PrecipitationLook`'s, beside its textures, colour, fall, intervals and lives: a drop's `scale` (0.25, `0x800ce0b0`; rain's own splashes start at the 0.25 at `0x800ce0a0`, read as it) and `fade` (0.75, a double at `0x800ce0c0`, and rain's own splash's at `0x800ce0a8`, which its landing overwrites); a splash's `splashLift` (0.05), `splashGrowth` (3, so 0.75), `splashLife` (120) and `splashFade` (1/120 a tick), `MakeSplash`'s immediates; and `splashShrink` (1/120 a tick, `0x800ce0c8`), what the splashes' emitter takes off their scale. Rain and snow have the same in 1.0.
+- **Validation** (`WorldRules`) refuses a nearest below 0 or past the spread, and a splash's life outside 1 to 32767, which a particle holds.
+- **What stays code:** the emitters' lives (60 as they're made, kept at 300); the sweeps' reaches, 5 for a drop past where it would land and 50 for rain's own splashes; where a drop that hits nothing aims (−1000, with 100000 as its first nearest); and what the port lands on (`WeatherParticles.SplashSlope`, `SplashCap`, `Cadence.PrecipitationFrameTicks`) and the density setting, the user's choices rather than content. So are the scenery's fog curve (996 − 40 × the fog, [the fog](#the-fog)), how the backdrop, sun, moon, stars and clouds fade in fog, and lightning's white flash: those are rendering.
+
 #### What the original's lands on
 
 The collision of the chunk the player is in (`Zones.PlayerMap`, `0x800d8288`), not the chunks around it. Near a chunk's edge the drops over the next chunk find no ground and make no splash. The drops' sweeps pass see-through (0x200) triangles; rain's own splashes land on them. So rain splashes in the air wherever the collision stands over what's drawn: on invisible walls and over the sea's edge. Every sweep takes the first triangle facing it in the collision grid's order, not the nearest. A wall only delays a drop: past that point it finds the ground from 5 above to 5 below.
@@ -168,13 +177,14 @@ Sky type 4 (terrains 6, 8, 9, 11 and 13–16): nothing falls (the emitters are f
 
 ### The rain sky
 
-Rain and snow bring sky 2 (Borg8 0x19E, the Battlefields' own, `WeatherRecord.RainSky`), crossfaded over 600 ticks, and the terrain's comes back the same way. At noon its tint is 158 against sky 1's 225, its fog (111, 111, 111) against (79, 109, 153); at midnight its tint is 71 and its fog 49. So the scenery darkens and greys.
+Rain and snow bring sky 2 (Borg8 0x19E, the Battlefields' own, `WeatherRecord.RainSky`), crossfaded over 600 ticks (`skyChange`), and the terrain's comes back the same way. At noon its tint is 158 against sky 1's 225, its fog (111, 111, 111) against (79, 109, 153); at midnight its tint is 71 and its fog 49. So the scenery darkens and greys.
 
 - **Bringing it** (`ProcessWeather`): the frame the emitters are made, `SetBackgroundType` (`0x8001dea8`) chooses sky 2 over 600 ticks, and `Weather.SkyOverridden` (`0x800daee0`) is set. Rain that starts under no sky brings no sky change there.
 - **Taking it away:** on the first frame the world wants nothing to fall, with `SkyOverridden` set, it's cleared and the terrain's sky (`Weather.Data` + 0x10, which `GetMapTerrain`, `0x80025ca0`, sets on entering each chunk) comes back over 600 ticks, at once, not after the rain has died away. Rain turning to snow keeps sky 2.
 - **Entering a chunk** (`LoadGameBorgScenes`, `0x8000b05c`, for the centre chunk, after `GetMapTerrain`). From an outdoor sky to another, the terrain's sky is chosen over 600 ticks, unless the world wants something to fall or something is falling (one word, `Weather.Data` + 0x0 and + 0x2), when the sky that's up stays. Fog alone neither changes nor holds the sky. From or to a sky that isn't drawn, or from none, the sky is chosen at once, `SetBackgroundType` with 0 ticks: sky 2 if the world wants rain or snow and the sky is drawn, else the terrain's, and the fog is the world's at once. That's also how a cave's chunks choose among themselves.
 - **Building trek's world again** (`InitZoneEngine`, `0x8000df84`): `FreeZoneEngine` (`0x8000e6c8`) leaves no sky, and `Weather.Init` clears what's drawn, so the first chunk takes its terrain's sky at once, and then the rain brings sky 2 again over 600 ticks. `SkyOverridden` isn't cleared. The port keeps the rain sky up ([differences](#trek-built-again)).
 - **In the port** `Weather.Draw` raises `SkyChange` where `ProcessWeather` calls `SetBackgroundType`, and the core's `SkyDirector` changes the sky; entering a chunk is `SkyState.Enter`, which asks `Weather.HoldsSky` and `WantsRainSky`.
+- **How long a change takes** is the weather record's `skyChange`: 600 ticks, the float `ProcessWeather` (`0x8001e87c`, `0x8001e904`, `0x8001e954`) and `LoadGameBorgScenes` (`0x8000b540`) each give `SetBackgroundType`, one value for all of them, so it times the change on entering a chunk too. `SkyState` is made with it. At 0 every change is at once, as `SetBackgroundType` takes a time of 0 or less; validation refuses one below 0.
 
 ### Lightning and thunder
 

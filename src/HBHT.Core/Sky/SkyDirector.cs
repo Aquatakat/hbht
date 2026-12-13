@@ -44,6 +44,7 @@ public sealed class SkyDirector
         Objects = new SkyObjects(sky);
         Clouds = new Clouds(sky);
         Flare = new LensFlare(sky);
+        State = new SkyState(weather.Rules.SkyChange);
         weather.SkyChange += ChangeSky;
         _rain = weather.Rules.RainSky is { } rain ? Gradient(rain) : null;
     }
@@ -53,7 +54,7 @@ public sealed class SkyDirector
     public Weather Weather { get; }
 
     /// <summary>Which sky is up, and the one it's changing to.</summary>
-    public SkyState State { get; } = new();
+    public SkyState State { get; }
 
     /// <summary>Whether the sky is drawn behind the scenery, an outdoor sky's: the original's sky type 3, not 4.</summary>
     public bool Drawn => State.Drawn;
@@ -178,7 +179,7 @@ public sealed class SkyDirector
         Enter(_entered);
     }
 
-    /// <summary>The weather changes the sky over 600 ticks: to the rain sky, or back to the terrain's.</summary>
+    /// <summary>The weather changes the sky over the weather record's <see cref="WeatherRecord.SkyChange"/>: to the rain sky, or back to the terrain's.</summary>
     private void ChangeSky(bool rain)
     {
         if ((rain ? _rain : _terrain) is { } gradient)
