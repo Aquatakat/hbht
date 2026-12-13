@@ -4,9 +4,9 @@ namespace HBHT.Plugins;
 
 /// <summary>
 /// What aspects, schools and elements ask of their fields and of what names them (docs/systems/magic.md#the-records): an aspect, school or element a plugin
-/// has where one is named, factors that aren't below 0, and a moon's table of a factor a phase. And what effects ask
+/// has where one is named (an entity's schools it learns among them), factors that aren't below 0, and a moon's table of a factor a phase. And what effects ask
 /// (docs/systems/magic.md#the-effect-vocabulary): a heal that heals, a corrosion that lasts, a burst that reaches, Teleportation placed and
-/// its caster's alone, a placed area with a radius, and bars on types there are.
+/// its caster's alone, a placed area with a radius, a part of the day held with the sky at an hour of the day, and bars on types there are.
 /// </summary>
 internal static class MagicKindRules
 {
@@ -25,7 +25,11 @@ internal static class MagicKindRules
             .. Named("needsAspect", spell.NeedsAspect, RecordTypes.Aspect, "an aspect", set), .. Factors("byPartOfDay", spell.ByPartOfDay),
             .. Targeting(spell), .. Effects("effects", spell.Effects, spell.Duration),
         ],
-        EntityRecord entity => [.. Named("sheet.aspect", entity.Sheet?.Aspect, RecordTypes.Aspect, "an aspect", set), .. Bars(entity.Combat?.Bars)],
+        EntityRecord entity =>
+        [
+            .. Named("sheet.aspect", entity.Sheet?.Aspect, RecordTypes.Aspect, "an aspect", set), .. Bars(entity.Combat?.Bars),
+            .. (entity.Sheet?.Learns ?? []).SelectMany((s, i) => Named($"sheet.learns[{i}]", s, RecordTypes.School, "a school", set)),
+        ],
         ItemRecord item => [.. Named("bonuses.aspect", item.Bonuses?.Aspect, RecordTypes.Aspect, "an aspect", set), .. Effects("effects", item.Effects, item.Duration)],
         SkillRecord { Actions: { } actions } => actions.SelectMany(a => Effects($"actions[{a.Key}].effects", a.Effects, null)),
         MagicRecord magic => [.. Factors("chance.byPartOfDay", magic.Chance.ByPartOfDay), .. Numbers(magic)],
@@ -71,6 +75,12 @@ internal static class MagicKindRules
                     break;
                 case CorrodeEffect when duration is null:
                     yield return (at, "A corrosion lasts as long as its record's duration, and this has none.");
+                    break;
+                case PartOfDayEffect { SkyHour: not (>= 0 and <= 24) }:
+                    yield return ($"{at}.skyHour", "The sky eases to an hour of the day, from 0 to 24.");
+                    break;
+                case PartOfDayEffect { Part: not (>= PartOfDay.Morning and <= PartOfDay.Night) }:
+                    yield return ($"{at}.part", "A day has five parts, Morning to Night.");
                     break;
             }
         }

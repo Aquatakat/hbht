@@ -446,6 +446,24 @@ public class TrainingTests
         Assert.Equal(TrainingRefusal.WizardTooLow, Training.QuoteSpell(niesen, hard, trainer, gold).Refusal);
     }
 
+    /// <summary>
+    /// A mod's entity that names the schools it learns (docs/systems/characters.md#training) learns those alone, in place of its own school's: here a Naming
+    /// wizard who learns Elemental and Star, and not the unschooled's, which it doesn't list. Its Wizard is tested first, as ever.
+    /// </summary>
+    [Fact]
+    public void AnEntityThatNamesTheSchoolsItLearnsLearnsThoseAlone()
+    {
+        var record = Characters.Alaron().WithSchool(BaseSchools.Naming).WithSkills(new SkillLevels(Wizard: 3))
+            .Sheeted(s => s with { Learns = [BaseSchools.Elemental, BaseSchools.Star] });
+        var wizard = Characters.Create(record);
+
+        Assert.Equal(SpellLearnability.Learnable, wizard.CanLearn(Characters.Spell(0x0330, BaseSchools.Star, wizard: 1, cost: 100)));
+        Assert.Equal(SpellLearnability.Learnable, wizard.CanLearn(Characters.Spell(0x0331, BaseSchools.Elemental, wizard: 2, cost: 100)));
+        Assert.Equal(SpellLearnability.WrongSchool, wizard.CanLearn(Characters.Spell(0x0332, BaseSchools.Naming, wizard: 1, cost: 100)));
+        Assert.Equal(SpellLearnability.WrongSchool, wizard.CanLearn(Characters.Spell(0x0333, BaseSchools.Unschooled, wizard: 1, cost: 100)));
+        Assert.Equal(SpellLearnability.WizardTooLow, wizard.CanLearn(Characters.Spell(0x0334, BaseSchools.Star, wizard: 4, cost: 100)));
+    }
+
     [Fact]
     public void ASpellStopsAtLevelTenAndATrainersLevel()
     {

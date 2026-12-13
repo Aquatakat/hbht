@@ -2,21 +2,6 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Calendar;
 
-/// <summary>The part of the day that content sees (<c>TerrainStruct.partOfDay</c>).</summary>
-public enum PartOfDay
-{
-    /// <summary>From 6:00, as the base calendar has it (<see cref="DayHours"/>).</summary>
-    Morning,
-    /// <summary>From 9:00.</summary>
-    Midday,
-    /// <summary>From 12:00.</summary>
-    Afternoon,
-    /// <summary>From 18:00.</summary>
-    Evening,
-    /// <summary>From 21:00 to 6:00.</summary>
-    Night,
-}
-
 /// <summary>A time as the calendar gives it (<c>World::GetCalendarDate</c>).</summary>
 /// <param name="Season">0–5.</param>
 /// <param name="Week">The week of the season, 0–7.</param>

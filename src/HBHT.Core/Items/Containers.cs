@@ -12,15 +12,18 @@ public sealed record LootRoll(int Gold, IReadOnlyList<(RecordId Item, int Count)
 /// <summary>How picking a lock went (<c>Party::Lockpicking</c>), and the message it shows.</summary>
 public enum LockResult
 {
-    /// <summary>Picked: it cost the best thief 10 less their level in Stamina, at least 1.</summary>
+    /// <summary>Picked: it cost the best thief the lock check's Stamina, 1.0's 10 less their level, at least 1.</summary>
     Picked,
     /// <summary>The party is empty.</summary>
     NoOne,
-    /// <summary>The lock is 1 or 2 levels past the best thief's Thief (up to 10).</summary>
+    /// <summary>
+    /// "A little" beyond the best thief: past their level (counted up to <see cref="LockLevels.Most"/>) by less than
+    /// <see cref="LockLevels.ALittle"/>, 1.0's 0 to 2.
+    /// </summary>
     JustBeyond,
-    /// <summary>The lock is 3 to 5 levels past.</summary>
+    /// <summary>"Definitely": past by less than <see cref="LockLevels.Definitely"/>, 1.0's 3 to 5.</summary>
     Beyond,
-    /// <summary>The lock is 6 or more levels past, or 10 or more.</summary>
+    /// <summary>"Far": past by more, or a lock of <see cref="LockLevels.Most"/> or more, 1.0's 10.</summary>
     FarBeyond,
     /// <summary>The best thief hasn't the Stamina it costs.</summary>
     TooTired,
@@ -88,21 +91,23 @@ public static class Containers
     }
 
     /// <summary>
-    /// Picks a lock (<c>Party::Lockpicking</c>), by the skill with a <see cref="SkillChecks.Lock"/> check, 1.0's Thief: its picker, the
-    /// most skilled, the later on a tie, dead or not, can pick a lock below their level, counted up to 10, for the check's Stamina
-    /// (10 less that level, at least 1). Their Stamina pays it as damage would, without touching Endurance. Nothing is rolled.
+    /// Picks a lock (<c>Party::Lockpicking</c>, <c>0x80078100</c>), by the skill with a <see cref="SkillChecks.Lock"/> check, 1.0's Thief:
+    /// its picker, the most skilled, the later on a tie, dead or not, can pick a lock below their level, counted up to the skill's
+    /// <see cref="LockLevels.Most"/> (1.0's 10), for the check's Stamina (10 less that level, at least 1). Their Stamina pays it as damage
+    /// would, without touching Endurance. Nothing is rolled. A lock check without its levels, which validation refuses, has no picker.
     /// </summary>
     public static LockResult PickLock(Party party, int level)
     {
-        if (party.Checks?.For(CheckUse.Lock) is not var (skill, check) || SkillCheckRules.Maker(party, skill, check) is not { } thief)
+        if (party.Checks?.For(CheckUse.Lock) is not var (skill, check) || party.Checks.Of(skill)?.LockLevels is not { } levels
+            || SkillCheckRules.Maker(party, skill, check) is not { } thief)
             return LockResult.NoOne;
-        if (level >= MostLock)
+        if (level >= levels.Most)
             return LockResult.FarBeyond;
-        var picker = Math.Min(thief.Skills.Modified(skill), MostLock);
+        var picker = Math.Min(thief.Skills.Modified(skill), levels.Most);
         if (picker - 1 < level)
         {
             var past = (sbyte)(level - picker);
-            return past < 3 ? LockResult.JustBeyond : past < 6 ? LockResult.Beyond : LockResult.FarBeyond;
+            return past < levels.ALittle ? LockResult.JustBeyond : past < levels.Definitely ? LockResult.Beyond : LockResult.FarBeyond;
         }
         var cost = check.Stamina?.Cost(picker) ?? 0;
         if (thief.Stats.Modified(Stat.Stamina) < cost)
@@ -110,9 +115,6 @@ public static class Containers
         thief.Stats.ChangeCurrent(Stat.Stamina, -cost);
         return LockResult.Picked;
     }
-
-    /// <summary>The level a picker's skill is counted up to, and the lock's level that's beyond anyone (<c>Party::Lockpicking</c>).</summary>
-    public const int MostLock = 10;
 
     /// <summary>
     /// Tries to disarm a trap (<c>Party::DisarmSkill</c>), by the skill with a <see cref="SkillChecks.Trap"/> check, 1.0's Mechanic: its

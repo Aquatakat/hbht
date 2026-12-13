@@ -201,7 +201,7 @@ public static class BasePlugin
     /// 99 writes the AI record's <c>morale.checks</c>, <c>danger</c> and <c>flight.name</c> (docs/systems/combat-ai.md#the-ai-record), the combat record's
     /// <c>visuals</c> and <c>flaskSkill</c> (docs/systems/combat-actions.md#what-the-bodies-hold), and the weapon skills' <c>strikesInMelee</c>.
     /// </summary>
-    public const int ImporterVersion = 99;
+    public const int ImporterVersion = 100;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

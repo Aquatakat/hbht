@@ -25,9 +25,8 @@ public sealed partial class Battle
     /// <summary>The throw's request, the thrower's body (15).</summary>
     public const int ThrowRequest = 15;
 
-    private const int HealsLine = 0x10, GainsLine = 0x14, GainsOneLine = 0x18, HealingFailsLine = 0x1C, PotionOnLine = 0x3C,
-        PotionAppliedLine = 0x40, PotionFailsLine = 0x44, FullStaminaLine = 0x48, ThrowMissesLine = 0x4C, PerformingLine = 0xC0,
-        TooWeakLine = 0xC4, FailsToPerformLine = 0xC8, PerformsLine = 0xCC;
+    private const int GainsLine = 0x14, GainsOneLine = 0x18, PotionOnLine = 0x3C, PotionAppliedLine = 0x40, PotionFailsLine = 0x44,
+        FullStaminaLine = 0x48, ThrowMissesLine = 0x4C;
 
     /// <summary>The cell a flask lands at (<c>+0x5444</c>, <c>+0x5445</c>), its blast's centre; a miss leaves the last.</summary>
     public (int X, int Z) BlastCell { get; internal set; }
@@ -281,7 +280,7 @@ public sealed partial class Battle
     /// <summary>
     /// A in the Troubadour's prompt (<c>Combatant.StartTroubadour</c>, <c>0x800662F4</c>), for the action it holds, a performance
     /// (<see cref="PerformanceEffect"/>, docs/systems/characters.md#skill-actions): with a performance in the battle already, or no Stamina, the line says so and the
-    /// turn goes on. Else its check (<see cref="SkillActions.Attempt"/>; 1.0's (Troubadour × 5 + Intelligence) × 2 against a d100,
+    /// turn goes on. Its lines are the action's (<see cref="ActionText"/>). Else its check (<see cref="SkillActions.Attempt"/>; 1.0's (Troubadour × 5 + Intelligence) × 2 against a d100,
     /// passing at it): made, it performs: the battle's bonus is the step, at least 1, the performance's Stamina is spent and the skill
     /// may train; failed, it may train on half. Either way the body plays and the turn rests (state 26).
     /// </summary>
@@ -290,16 +289,18 @@ public sealed partial class Battle
         var sheet = c.Sheet;
         if (_prompted is not { } choice || choice.Action.Effects?.OfType<PerformanceEffect>().FirstOrDefault() is not { } performance)
             return;
+        var text = choice.Action.Text;
         if (TroubadourBonus != 0)
         {
+            // One at a time: the line names the party's performer, or with none found says it fails.
             var performer = Enumerable.Range(0, Math.Min(4, SlotCount)).Select(i => _slots[i]).FirstOrDefault(p => p is { Performing: true });
-            SayBoth(performer is null ? FailsToPerformLine : PerformingLine, (performer ?? c).Sheet.Name);
+            SayBoth(performer is null ? text?.BattleFailed : text?.AlreadyPerforming, sheet.Name, performer: performer?.Sheet.Name);
             State = CombatState.Turn;
             return;
         }
         if (sheet.Stats.Modified(Stat.Stamina) == 0)
         {
-            SayBoth(TooWeakLine, sheet.Name);
+            SayBoth(text?.TooWeak, sheet.Name);
             State = CombatState.Turn;
             return;
         }
@@ -307,7 +308,7 @@ public sealed partial class Battle
         var step = SkillActions.Attempt(sheet, choice, Game.Random.Combat);
         if (step == 0)
         {
-            SayBoth(FailsToPerformLine, sheet.Name);
+            SayBoth(text?.BattleFailed, sheet.Name);
             GainPerformance(c, choice.Skill, performance.Improvement?.Chance(skill, made: false));
         }
         else
@@ -316,15 +317,25 @@ public sealed partial class Battle
             c.SkillAction = null;
             TroubadourBonus = step < 2 ? 1 : step;
             Performance = performance;
+            PerformanceText = text;
             c.HoldNotes(Visuals);
             sheet.DrainStamina(performance.Stamina);
-            SayBoth(PerformsLine, sheet.Name);
+            SayBoth(text?.BattleDone, sheet.Name);
             GainPerformance(c, choice.Skill, performance.Improvement?.Chance(skill, made: true));
         }
         Animate(c, CastRequest);
         // Combat.EnterRestState (0x80023FEC): 120 ticks, then the turn ends.
         State = CombatState.Perform;
         _rest = RestTicks;
+    }
+
+    // An action's line (ActionText), shown and queued as the original's skill lines are; with none, nothing's said.
+    private void SayBoth(string? line, string user, string? target = null, string? performer = null)
+    {
+        if (line is null)
+            return;
+        Write(ActionText.Fill(line, user: user, target: target, performer: performer));
+        Lines.Queue(Lines.Shown);
     }
 
     // Combatant.GainSmallExperience (0x8006620C): a d100 at or under the performance's chance (UseImprovement, docs/systems/combat.md#a-turn) trains the skill.
@@ -339,8 +350,9 @@ public sealed partial class Battle
     /// <summary>
     /// A skill's action at an ally (<c>Combatant.ResolveHealer</c>, <c>0x8006591C</c>, through the Party tab's own rules,
     /// <see cref="SkillActions.Use"/>: 1.0's Lay On Hands and Heal With Herbs): healed, the healer's body plays and the lines say who
-    /// healed whom and what it gained, the number waiting on the target as healing; barred (<see cref="Barring"/>), what the bar
-    /// says, as the Shadow's that it prevents it; else that the healing failed. No damage.
+    /// healed whom (the action's <see cref="ActionText.BattleDone"/>) and what it gained, the number waiting on the target as healing; barred
+    /// (<see cref="Barring"/>), what the bar says, as the Shadow's that it prevents it; else that it failed (<see cref="ActionText.BattleFailed"/>).
+    /// No damage.
     /// </summary>
     internal int ResolveHealer(Combatant a, Combatant t)
     {
@@ -353,7 +365,7 @@ public sealed partial class Battle
         if (result.Outcome == HealOutcome.Healed && gained > 0)
         {
             Animate(a, CastRequest);
-            SayBoth(HealsLine, a.Sheet.Name, t.Sheet.Name);
+            SayBoth(a.SkillAction?.Action.Text?.BattleDone, a.Sheet.Name, t.Sheet.Name);
             Lines.Queue(Gains(t, gained));
             t.Healed = (byte)gained;
         }
@@ -366,7 +378,7 @@ public sealed partial class Battle
         }
         else
         {
-            SayBoth(HealingFailsLine, a.Sheet.Name);
+            SayBoth(a.SkillAction?.Action.Text?.BattleFailed, a.Sheet.Name, t.Sheet.Name);
         }
         t.Damage = 0;
         return 0;

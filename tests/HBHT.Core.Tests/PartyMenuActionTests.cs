@@ -544,7 +544,7 @@ public class PartyMenuActionTests
         Assert.Equal("Strength", menu.Details()!.Title);
 
         menu.Accept();
-        Assert.Equal(MenuText.PotionMade, Line(menu));
+        Assert.Equal(456, Line(menu));
         Assert.Equal(1, party.Inventory.Count(PotionId(BasePotion.Strength)));
         Assert.Contains(menu.Inventory.Rows, r => r.Item.Id == PotionId(BasePotion.Strength));
 
@@ -565,7 +565,7 @@ public class PartyMenuActionTests
         OpenSkill(menu, Skill.Alchemist);
         menu.Accept();
 
-        Assert.Equal(MenuText.FlaskComponents, Line(menu));
+        Assert.Equal(460, Line(menu));
     }
 
     /// <summary>Without a hide for any recipe the Mechanic's level reaches, A says so and opens nothing.</summary>
@@ -577,7 +577,7 @@ public class PartyMenuActionTests
 
         OpenSkill(menu, Skill.Mechanic);
 
-        Assert.Equal(MenuText.NoArmorComponents, Line(menu));
+        Assert.Equal(461, Line(menu));
         Assert.Null(menu.Crafting);
         MenuFades.Settle(menu.Overlay, menu.Step);
         menu.Accept();
@@ -597,7 +597,7 @@ public class PartyMenuActionTests
         Assert.Equal([TradeData.Leather.Name], menu.Crafting!.Rows.Rows.Select(r => r.Text));
         menu.Accept();
 
-        Assert.Equal(MenuText.ArmorMade, Line(menu));
+        Assert.Equal(464, Line(menu));
         Assert.True(party.Inventory.Has(TradeData.Leather.Id));
     }
 
@@ -628,7 +628,7 @@ public class PartyMenuActionTests
         var hp = brenna.Hp;
         var header = menu.Numbers;
         menu.Accept();
-        Assert.Equal($"{MenuText.HealsBy}|Alaron|Brenna|{brenna.Hp - hp}", menu.Message!.Text);
+        Assert.Equal($"440|Alaron|Brenna|{brenna.Hp - hp}", menu.Message!.Text);
         // The result crossfades the header, the Healer's, from before the Stamina it cost (MenuPopup.ShowResult).
         Assert.Equal(header, menu.PreviousNumbers);
         Assert.NotEqual(header, menu.Numbers);
@@ -668,7 +668,7 @@ public class PartyMenuActionTests
             menu.Crafting.Rows.Rows.Select(r => r.Text));
 
         menu.Accept();
-        Assert.Equal($"{MenuText.StatAtMax}|Alaron|Intelligence|", menu.Message!.Text);
+        Assert.Equal($"470|Alaron|Intelligence|", menu.Message!.Text);
         Assert.True(party.Inventory.Has(TradeData.Herb.Id));
     }
 

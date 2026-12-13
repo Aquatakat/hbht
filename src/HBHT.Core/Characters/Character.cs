@@ -20,7 +20,7 @@ public enum SpellLearnability
     Learnable,
     /// <summary>The character's base Wizard is below the spell's.</summary>
     WizardTooLow,
-    /// <summary>The spell is of another school, and the character isn't Chaos.</summary>
+    /// <summary>The spell is of a school the character doesn't learn.</summary>
     WrongSchool,
 }
 
@@ -280,17 +280,23 @@ public sealed partial class Character
 
     /// <summary>
     /// Whether the spell is within reach of a character who can learn Wizard, as reading a scroll and a trainer
-    /// both check: its base Wizard skill at least the spell's, then its school the spell's, the spell's being none or the
-    /// character Chaos, who learns any.
+    /// both check (1.0 inlines it, <c>Party.ReadScroll</c> <c>0x80075F30</c>, <c>Training.TrainSpell</c> <c>0x80039700</c>): its base
+    /// Wizard skill at least the spell's, then the spell's school one it learns: those its sheet lists (<see cref="EntitySheet.Learns"/>),
+    /// or with none its own and the unschooled's, or any for a school that learns every school's (Chaos).
     /// </summary>
     public SpellLearnability CanLearn(SpellRecord spell)
     {
         if (Skills.Base(Skill.Wizard) < spell.Wizard)
             return SpellLearnability.WizardTooLow;
-        if (!Rules.LearnsEverySchool(School) && spell.School != CharacterRules.Unschooled && School != spell.School)
+        if (!Learns(spell.School))
             return SpellLearnability.WrongSchool;
         return SpellLearnability.Learnable;
     }
+
+    /// <summary>Whether it learns <paramref name="school"/>'s spells: <see cref="CanLearn"/>'s second test.</summary>
+    public bool Learns(RecordId school) => Sheet.Learns is { } learns
+        ? learns.Contains(school)
+        : Rules.LearnsEverySchool(School) || school == CharacterRules.Unschooled || school == School;
 
     internal void LearnSpell(SpellRecord spell, int level = 1) => _spells.Add(new LearnedSpell(spell, level));
 

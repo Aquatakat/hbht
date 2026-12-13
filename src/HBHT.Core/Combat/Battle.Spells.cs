@@ -223,7 +223,7 @@ public sealed partial class Battle
             var spell = sheet.Spells[i].Spell;
             if (spell.Reagent is { } reagent && !Game.Party.Inventory.Has(reagent))
                 continue;
-            if (PartOfDay == Calendar.PartOfDay.Night && spell.Effects?.Any(e => e is HealPerRoundEffect { DayOnly: true }) == true)
+            if (PartOfDay == PartOfDay.Night && spell.Effects?.Any(e => e is HealPerRoundEffect { DayOnly: true }) == true)
                 continue;
             known.Add((spell.Name, i, spell));
         }

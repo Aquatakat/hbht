@@ -216,8 +216,17 @@ public sealed record CureEffect(IReadOnlyList<RecordId> Spells, bool BeatsMargin
 /// </summary>
 public sealed record DispelEffect(RecordId School) : Effect;
 
-/// <summary>Holds the battle at night or by day while it lasts, ending the other's effects on everyone (<c>Entity.SetLight</c>). Darkness and Light.</summary>
-public sealed record PartOfDayEffect(bool Night) : Effect;
+/// <summary>
+/// Holds the battle's part of the day at <paramref name="Part"/> while it lasts, ending everyone's effects that hold another part (<c>Entity.SetLight</c>,
+/// <c>0x80071BDC</c>): Darkness night (<c>0x80071CAC</c>) and Light midday (<c>0x80071CB0</c>). The AI casts it only when the part it brings is against
+/// other aspects than the part now (docs/systems/magic.md#the-ais-values).
+/// </summary>
+/// <param name="Part">The part of the day it holds.</param>
+/// <param name="SkyHour">
+/// The hour the sky eases to as it's cast, 0 to 24, ahead of the hour now or back (<c>World.SetTimeOfDayGoal</c> from <c>CombatSpellFx.Start</c>):
+/// Darkness's 24, the coming midnight (1.0 at <c>0x8008C604</c>), and Light's 12, noon (0.5 at <c>0x8008C624</c>).
+/// </param>
+public sealed record PartOfDayEffect(PartOfDay Part, float SkyHour) : Effect;
 
 /// <summary>
 /// When a hit would kill the target, it heals <paramref name="Amount"/> at the level and <paramref name="PerMargin"/> times the cast's

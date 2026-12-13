@@ -242,7 +242,7 @@ public sealed class PluginSet
             CheckShape(id, json, type, "", problems);
             foreach (var (path, message) in Rules(record, this).Concat(AiRules.Problems(record, this)).Concat(WandererRules.Problems(record, this))
                 .Concat(BattleNumberRules.Problems(record, this)).Concat(BattleSetupRules.Problems(record, this)).Concat(CombatVisualRules.Problems(record, this)).Concat(MagicKindRules.Problems(record, this))
-                .Concat(TradeRules.Problems(record, this)).Concat(WorldRules.Problems(record, this)))
+                .Concat(TradeRules.Problems(record, this)).Concat(WorldRules.Problems(record, this)).Concat(SkillUseRules.Problems(record)))
                 problems.Add(new RecordProblem(id, path, Blame(id, path), message));
         }
         // docs/formats/maps.md#chunks-in-the-base-plugin: one chunk to a cell, the later plugin's claim the problem.
@@ -274,8 +274,6 @@ public sealed class PluginSet
                     yield return ($"{at}.craft", "A craft makes its skill's recipes by the skill's craft check: it has no target, effects, check, uses or Stamina of its own.");
                 continue;
             }
-            if (action.None is not null)
-                yield return ($"{at}.none", "Only a craft says what it does with no recipe to offer.");
             if (action.Target is null)
                 yield return ($"{at}.target", "An action that isn't a craft is used at someone.");
             if (effects.Count == 0)
@@ -307,6 +305,7 @@ public sealed class PluginSet
     /// skill actions the core can carry out (docs/systems/characters.md#skill-actions), and hitting formulas it can evaluate, with a stat's tiers rising (docs/systems/combat-actions.md#an-attack).
     /// An AI record's, and an AI named where it's named, are <see cref="AiRules"/>' (docs/systems/combat-ai.md#the-ai-record).
     /// A wanderers record's, and the wanderers an npc or encounter plays by, are <see cref="WandererRules"/>' (docs/systems/wanderers.md#wandering-noticing-and-chasing).
+    /// A lock check's levels and a skill action's words are <see cref="SkillUseRules"/>' (docs/systems/characters.md#skill-actions).
     /// A battle's numbers, on the combat, stat, magic, skill and loot records, are <see cref="BattleNumberRules"/>' (docs/systems/combat.md#a-turn).
     /// A battle's visuals, a flask's skill and the weapon skills that strike in melee are <see cref="CombatVisualRules"/>' (docs/systems/combat-actions.md#what-the-bodies-hold).
     /// Containers', items' charges and batteries, and shops' numbers are <see cref="TradeRules"/>' (docs/systems/items.md).

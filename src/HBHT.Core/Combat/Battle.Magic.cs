@@ -85,6 +85,9 @@ public sealed partial class Battle : IMagicHost
     /// <summary>The performance in play (docs/systems/characters.md#skill-actions), whose scales the bonus works through; null with none.</summary>
     public PerformanceEffect? Performance { get; internal set; }
 
+    /// <summary>What the performance in play says, its action's (<see cref="ActionText.Continues"/> on the performer's turns); null with none.</summary>
+    public ActionText? PerformanceText { get; internal set; }
+
     bool IMagicHost.ReservesLeft => NextReserve < Enemies.Count;
 
     Combatant? IMagicHost.CombatantOf(Character sheet) => Combatants.FirstOrDefault(c => c.Sheet == sheet);

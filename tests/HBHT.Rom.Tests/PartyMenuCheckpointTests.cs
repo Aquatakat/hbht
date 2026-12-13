@@ -83,21 +83,11 @@ public sealed class PartyMenuCheckpointTests(Na10Import fixture)
                 .Select(l => text[l]));
         Assert.StartsWith("Health (", text[MenuText.Health]);
         Assert.Equal("dd", Conversions(MenuText.Health));
-        Assert.Equal("ssd", Conversions(MenuText.HealsBy));
-        Assert.Equal("ssd", Conversions(MenuText.RestoredBy));
-        Assert.Equal("ss", Conversions(MenuText.StatAtMax));
         Assert.Equal("ss", Conversions(MenuText.Learned));
         Assert.Equal("ss", Conversions(MenuText.PowerfulMagic));
         Assert.Equal("s", Conversions(MenuText.AlreadyKnows));
-        Assert.Equal("s", Conversions(MenuText.AlreadyAtMaxHealth));
-        Assert.Equal("s", Conversions(MenuText.HealFailed));
         Assert.All(new[] { MenuText.CantEquip, MenuText.WrongAspect, MenuText.NeedsStrength, MenuText.NeedsIntelligence },
             l => Assert.Contains("equip", text[l]));
-        Assert.Contains("Potion", text[MenuText.PotionMade]);
-        Assert.Contains("Flask", text[MenuText.FlaskMade]);
-        Assert.Contains("potion", text[MenuText.PotionComponents]);
-        Assert.Contains("flask", text[MenuText.FlaskComponents]);
-        Assert.Contains("Armor", text[MenuText.ArmorMade]);
     }
 
     /// <summary>

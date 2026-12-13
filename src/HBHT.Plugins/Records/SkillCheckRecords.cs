@@ -11,8 +11,8 @@ namespace HBHT.Plugins.Records;
 /// <c>dialougSkillCheck</c>). None, and the check is 0: 1.0's Stealth check is a stub.
 /// </param>
 /// <param name="Lock">
-/// Who picks a lock and the Stamina it costs (<c>Party::Lockpicking</c>). Nothing is rolled: the lock opens when the picker's level,
-/// counted up to 10, less 1 reaches its level; a level of 10 is far beyond anyone.
+/// Who picks a lock and the Stamina it costs (<c>Party::Lockpicking</c>, <c>0x80078100</c>). Nothing is rolled: the lock opens when the picker's
+/// level, counted up to <see cref="LockLevels.Most"/>, less 1 reaches its level. It needs <paramref name="LockLevels"/> beside it.
 /// </param>
 /// <param name="Trap">Who disarms a trap, what they roll and its Stamina (<c>Party::DisarmSkill</c>); the step must reach the trap's level.</param>
 /// <param name="Harvest">
@@ -36,6 +36,7 @@ namespace HBHT.Plugins.Records;
 /// Who judges a shop's prices, and the total they judge by (<c>Party::ApraisePrice</c>, <see cref="InventoryRecord.Appraisal"/>).
 /// Nothing is rolled or paid.
 /// </param>
+/// <param name="LockLevels">How far the <paramref name="Lock"/> check's picker reaches, and how far beyond them a lock is said to be.</param>
 public sealed record SkillChecks(
     SkillCheck? Script = null,
     SkillCheck? Lock = null,
@@ -45,7 +46,20 @@ public sealed record SkillChecks(
     SkillCheck? Craft = null,
     SkillCheck? Ambush = null,
     SkillCheck? Barter = null,
-    SkillCheck? Appraise = null);
+    SkillCheck? Appraise = null,
+    LockLevels? LockLevels = null);
+
+/// <summary>
+/// How far a lock's picker reaches (<c>Party::Lockpicking</c>, <c>0x80078100</c>, docs/systems/characters.md#skill-checks), beside the lock check. A lock is
+/// beyond the picker by its level less theirs, as a signed byte, 0 for a lock at their level; the line says how far.
+/// </summary>
+/// <param name="Most">
+/// The level a picker's skill is counted up to, and the lock's level that's far beyond anyone, whoever picks it: 1.0's 10 (<c>0x80078158</c>,
+/// <c>0x80078194</c>).
+/// </param>
+/// <param name="ALittle">A lock fewer levels than this beyond the picker is "a little" beyond them: 3 (<c>0x800781C8</c>).</param>
+/// <param name="Definitely">Fewer than this, "definitely"; this or more, "far": 6 (<c>0x800781D0</c>).</param>
+public sealed record LockLevels(int Most, int ALittle, int Definitely);
 
 /// <summary>
 /// A check of a skill (docs/systems/characters.md#skill-checks): who in the party makes it, the total they make it with, and the Stamina it costs. The total is

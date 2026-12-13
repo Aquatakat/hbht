@@ -111,13 +111,13 @@ internal static class EffectRules
                 weatherHost.HoldWeatherClass(during);
                 break;
             case PartOfDayEffect d when target.Host is { } host:
-                // Entity.SetLight: the other's records come off everyone, then the part of the day is held.
+                // Entity.SetLight: the records that hold another part come off everyone, then the part of the day is held.
                 foreach (var combatant in host.Combatants)
                 {
-                    foreach (var other in combatant.Sheet.Effects.Where(e => e.Effects.OfType<PartOfDayEffect>().Any(o => o.Night != d.Night)).ToList())
+                    foreach (var other in combatant.Sheet.Effects.Where(e => e.Effects.OfType<PartOfDayEffect>().Any(o => o.Part != d.Part)).ToList())
                         combatant.Sheet.RemoveEffect(other, combatant, host);
                 }
-                host.HoldPartOfDay(d.Night ? PartOfDay.Night : PartOfDay.Midday);
+                host.HoldPartOfDay(d.Part);
                 break;
             case ReflectEffect r when target.Combatant is { } mirrored:
                 mirrored.Mirror = (byte)(mirrored.Mirror + r.Amount.At(power));

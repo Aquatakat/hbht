@@ -57,10 +57,13 @@ public static class SkillCheckFacts
             Ambush: new SkillCheck(SkillCheckWho.Able, PerLevel: 10, Stats: Weights((Intelligence, 3)), Stamina: new SkillStamina(5, Least: 1))),
         // Stealth: 1.0's check is a stub, 0.
         7 => null,
-        // Thief: Intelligence × 4 + Thief × 10, inverted. A lock: the most skilled, for max(10 − Thief, 1) (Party::Lockpicking).
+        // Thief: Intelligence × 4 + Thief × 10, inverted. A lock: the most skilled, for max(10 − Thief, 1) (Party::Lockpicking,
+        // 0x80078100: 10 less the picker at 0x80078234, at least 1). The picker's level counted up to 10 (0x80078194), a lock of 10 or more
+        // far beyond anyone (0x80078158); "a little" under 3 past the picker (0x800781C8), "definitely" under 6 (0x800781D0).
         8 => new(
             Script: Inverted(10, (Intelligence, 4)),
-            Lock: new SkillCheck(Stamina: new SkillStamina(10, Least: 1))),
+            Lock: new SkillCheck(Stamina: new SkillStamina(10, Least: 1)),
+            LockLevels: new LockLevels(Most: 10, ALittle: 3, Definitely: 6)),
         // Troubadour: the most skilled's Troubadour + Dexterity × 3, none at 0, and not remembered (SKILL_Troubador).
         9 => new(Script: new SkillCheck(PerLevel: 1, Stats: Weights((Dexterity, 3)), NeedsSkill: true, Forgotten: true)),
         // Warrior: Intelligence + Warrior × 7 + Stamina, inverted.

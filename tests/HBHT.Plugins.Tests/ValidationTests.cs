@@ -189,7 +189,10 @@ public sealed class ValidationTests : IDisposable
         Assert.Equal(1, smithing.Trap.Stamina.Cost(12));
         Assert.Equal(7, smithing.Trap.Stamina.Cost(3));
         Assert.Equal(
-            [("mymod:progression/0", "steps"), ("mymod:skill/1", "checks.lock.summed"), ("mymod:skill/1", "checks.script.stamina")],
+            [
+                ("mymod:progression/0", "steps"), ("mymod:skill/1", "checks.lock.summed"), ("mymod:skill/1", "checks.lockLevels"),
+                ("mymod:skill/1", "checks.script.stamina"),
+            ],
             set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).OrderBy(p => p.Item1).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
 
@@ -204,20 +207,28 @@ public sealed class ValidationTests : IDisposable
                   { "key": "poultice", "name": "Poultice", "in": "Menu, Battle", "target": "OtherAlly", "uses": [{ "item": "aidyn:item/0x0112", "count": 2 }],
                     "offered": { "from": 8, "least": 1 }, "stamina": { "from": 4, "perLevel": 0, "paid": "First" },
                     "check": { "who": "Chosen", "perLevel": 9, "passesAtTotal": true },
-                    "effects": [{ "type": "heal", "amount": { "flat": 3, "perLevel": 2 } }, { "type": "restoreStat", "amount": { "flat": 1 }, "stats": ["aidyn:stat/4"] }] },
-                  { "key": "tinctures", "name": "Brew Tinctures", "in": "Menu", "craft": "Potion" },
+                    "effects": [{ "type": "heal", "amount": { "flat": 3, "perLevel": 2 } }, { "type": "restoreStat", "amount": { "flat": 1 }, "stats": ["aidyn:stat/4"] }],
+                    "text": { "done": "{user} binds {target}'s wounds: {amount} back.", "notNeeded": "{target} is whole.", "failed": "{user} fumbles the poultice.",
+                      "battleDone": "{user} binds {target}", "battleFailed": "{user} fumbles" } },
+                  { "key": "tinctures", "name": "Brew Tinctures", "in": "Menu", "craft": "Potion",
+                    "text": { "done": "{user} brews {product}.", "failed": "The tincture spoils.", "missing": "{user} lacks what {product} needs.",
+                      "flask": { "done": "Sealed.", "failed": "Cracked.", "missing": "No glass." } } },
                   { "key": "song", "name": "Song", "in": "Battle", "target": "Self",
-                    "effects": [{ "type": "performance", "allies": { "flat": 1.1, "perLevel": 0.02 }, "opponents": { "flat": 0.9 }, "stamina": 2, "staminaPerRound": 1 }] } ] },
+                    "effects": [{ "type": "performance", "allies": { "flat": 1.1, "perLevel": 0.02 }, "opponents": { "flat": 0.9 }, "stamina": 2, "staminaPerRound": 1 }],
+                    "text": { "battleDone": "{user} sings", "battleFailed": "{user} croaks", "tooWeak": "{user} has no breath",
+                      "alreadyPerforming": "{performer} is singing already", "continues": "{user} sings on" } } ] },
               { "id": "mymod:skill/1", "name": "Bad", "description": null, "trainingCost": 500, "baseCap": 10, "cap": 15,
                 "actions": [
                   { "key": "a", "name": "A", "in": "None", "target": "Ally", "effects": [{ "type": "heal", "low": 1, "high": 2 }],
                     "check": { "who": "Best" }, "stamina": { "from": 3 } },
-                  { "key": "b", "name": "B", "in": "Battle", "craft": "Armor", "target": "Ally" },
+                  { "key": "b", "name": "B", "in": "Battle", "craft": "Armor", "target": "Ally",
+                    "text": { "done": "Made.", "failed": "Not made.", "missing": "No hide." } },
                   { "key": "c", "name": "C", "in": "Battle", "target": "Ally",
-                    "effects": [{ "type": "restoreStat", "amount": { "flat": 1 }, "stats": ["aidyn:stat/0", "aidyn:stat/1"] }] },
+                    "effects": [{ "type": "restoreStat", "amount": { "flat": 1 }, "stats": ["aidyn:stat/0", "aidyn:stat/1"] }],
+                    "text": { "battleDone": "{user} restores {amount}", "battleFailed": "{user} fails {target}" } },
                   { "key": "d", "name": "D", "in": "Menu", "target": "Self",
                     "effects": [{ "type": "performance", "allies": {}, "opponents": {} }] },
-                  { "key": "d", "name": "E", "in": "Menu", "none": "Nothing." } ] },
+                  { "key": "d", "name": "E", "in": "Menu", "text": { "none": "Nothing." } } ] },
             ]
             """))]);
 
@@ -233,8 +244,10 @@ public sealed class ValidationTests : IDisposable
         Assert.Equal((1.1f + 0.02f * 3, 0.9f), (song.Allies.At(3), song.Opponents.At(3)));
         Assert.Equal(
         [
-            "actions[a].check.who", "actions[a].in", "actions[a].stamina.paid", "actions[b].craft", "actions[b].in", "actions[c].in",
-            "actions[d]", "actions[d].effects", "actions[d].effects", "actions[d].none", "actions[d].target",
+            "actions[a].check.who", "actions[a].in", "actions[a].stamina.paid", "actions[b].craft", "actions[b].in", "actions[b].text.missing",
+            "actions[c].in", "actions[c].text.battleDone", "actions[d]", "actions[d].effects", "actions[d].effects", "actions[d].target",
+            "actions[d].text.alreadyPerforming", "actions[d].text.battleDone", "actions[d].text.battleFailed", "actions[d].text.continues",
+            "actions[d].text.done", "actions[d].text.failed", "actions[d].text.none", "actions[d].text.notNeeded", "actions[d].text.tooWeak",
         ],
             set.Validate().Problems.Where(p => p.Record.ToString() == "mymod:skill/1").Select(p => p.Path).Order(StringComparer.Ordinal));
         Assert.DoesNotContain(set.Validate().Problems, p => p.Record.ToString() == "mymod:skill/0");

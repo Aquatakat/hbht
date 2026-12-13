@@ -296,7 +296,7 @@ public sealed class SpellFxTests
         var clock = Calendars.Clock();
         clock.SetTimeOfDay(20);
         var (fx, a, b) = Battle(clock);
-        var light = Shown(MagicData.Endurance) with { Effects = [new PartOfDayEffect(Night: false)] };
+        var light = Shown(MagicData.Endurance) with { Effects = [new PartOfDayEffect(PartOfDay.Midday, 12)] };
         var cast = fx.Start(a, b, light, SpellVisualKind.Cast)!;
 
         Tick(fx, 60);
@@ -339,7 +339,7 @@ public sealed class SpellFxTests
     {
         var clock = Calendars.Clock();
         var (fx, a, b) = Battle(clock);
-        fx.Start(a, b, Shown(MagicData.WebOfStarlight) with { Effects = [new PartOfDayEffect(true), new ImmobiliseEffect()] }, SpellVisualKind.Cast);
+        fx.Start(a, b, Shown(MagicData.WebOfStarlight) with { Effects = [new PartOfDayEffect(PartOfDay.Night, 24), new ImmobiliseEffect()] }, SpellVisualKind.Cast);
         Tick(fx, 10);
 
         fx.Free();

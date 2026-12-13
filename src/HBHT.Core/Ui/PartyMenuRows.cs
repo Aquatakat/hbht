@@ -112,18 +112,19 @@ public sealed class MenuText(IReadOnlyList<string> common)
     /// <summary>Why an item can't be equipped (<c>equip_error_labels</c>, from line 95): in general, by aspect, in combat, for rings, by Strength and by Intelligence.</summary>
     public const int CantEquip = 96, WrongAspect = 97, NotInCombat = 98, NoMoreRings = 99, NeedsStrength = 100, NeedsIntelligence = 101;
 
-    /// <summary>The Healer's results (<c>Party::PrintHeal</c>, <c>HerbHeal</c>, <c>HealingFunc2</c>) and reading scrolls (<c>Party::UseScroll</c>).</summary>
-    public const int HealFailed = 438, AlreadyAtMaxHealth = 439, HealsBy = 440, OnlyWizards = 441, AlreadyKnows = 442, NeedsWizardRank = 443,
-        WrongSchool = 444, Learned = 445, RestoredBy = 446;
+    /// <summary>
+    /// Reading scrolls (<c>Party::UseScroll</c>). The Healer's results before them and Restore's after (438–440, 446, 470) are the skills'
+    /// actions' words (docs/systems/characters.md#skill-actions).
+    /// </summary>
+    public const int OnlyWizards = 441, AlreadyKnows = 442, NeedsWizardRank = 443, WrongSchool = 444, Learned = 445;
 
     /// <summary>
-    /// The crafting popups (<c>WidgetPotionCraft</c>, <c>WidgetArmorCraft</c>, <c>WidgetMenuHealer</c>). The titles, the tasks and the
-    /// Mechanic's line with nothing to make (<see cref="Alchemy"/>, <see cref="NoArmorComponents"/>, <see cref="CreateArmor"/>,
-    /// <see cref="HealerTasks"/> to <see cref="Restore"/>) are the skills' actions' words, which the importer copies from these lines (docs/systems/characters.md#skill-actions).
+    /// The crafting popups (<c>WidgetPotionCraft</c>, <c>WidgetArmorCraft</c>, <c>WidgetMenuHealer</c>): a member's health in the Healer's
+    /// list. The titles and the tasks (<see cref="Alchemy"/>, <see cref="CreateArmor"/>, <see cref="HealerTasks"/> to <see cref="Restore"/>),
+    /// and the results between them (455–461, 463, 464), are the skills' actions' words, which the importer copies from these lines
+    /// (docs/systems/characters.md#skill-actions).
     /// </summary>
-    public const int Alchemy = 454, PotionFailed = 455, PotionMade = 456, PotionComponents = 457, FlaskFailed = 458, FlaskMade = 459,
-        FlaskComponents = 460, NoArmorComponents = 461, CreateArmor = 462, ArmorFailed = 463, ArmorMade = 464, HealerTasks = 465,
-        LayOnHands = 466, HealWithHerbs = 467, Restore = 468, Health = 469, StatAtMax = 470;
+    public const int Alchemy = 454, CreateArmor = 462, HealerTasks = 465, LayOnHands = 466, HealWithHerbs = 467, Restore = 468, Health = 469;
 
     /// <summary>
     /// Training at a trainer (<c>WidgetSkillTrain::Confirm</c>, <c>WidgetSpellTrain::Confirm</c>, <c>GetPrices</c>):
