@@ -16,19 +16,19 @@ public readonly record struct SkillActionChoice(SkillId Skill, SkillAction Actio
 /// <see cref="Crafting"/>'s; a performance's battle is <see cref="Battle"/>'s.
 /// </summary>
 /// <remarks>
-/// A mod's own skill isn't one a character holds (the 24 slots, docs/systems/characters.md#the-records), so only the original's skills and weapon skills offer
-/// actions; a mod can change theirs, or give one another's.
+/// A mod's own skill offers its actions as the original's do (docs/systems/characters.md#a-mods-own-stats-and-skills); a mod can change any skill's, or give
+/// one another's.
 /// </remarks>
 public static class SkillActions
 {
     /// <summary>
     /// The battle's skill rows for a member (<c>CombatMenu.BuildSpellsMenu</c>, <c>0x80088B58</c>; <c>Entity.CanLayOnHands</c>
-    /// <c>0x80071ED0</c>, <c>CanHealWithHerbs</c> <c>0x80071F38</c>): each skill's battle actions in slot order, for a skill whose
+    /// <c>0x80071ED0</c>, <c>CanHealWithHerbs</c> <c>0x80071F38</c>): each skill's battle actions in the menus' order (<see cref="CharacterRules.SkillsShown"/>), for a skill whose
     /// modified level isn't 0, with what it uses in the party's inventory and the Stamina it's offered at.
     /// </summary>
     public static IEnumerable<SkillActionChoice> InBattle(Character member, PartyInventory inventory)
     {
-        foreach (var skill in SkillId.All)
+        foreach (var skill in member.Rules.SkillsShown)
         {
             var level = member.Skills.Modified(skill);
             if (level == 0 || member.Rules[skill].Actions is not { } actions)
@@ -69,7 +69,7 @@ public static class SkillActions
         HealEffect => target.Hp != target.MaxHp,
         RestoreStatEffect restore => stat is { } s
             ? target.Stats.IsHurt(s)
-            : restore.Stats.Any(r => StatId.TryFromRecord(r) is { } each && target.Stats.IsHurt(each)),
+            : restore.Stats.Any(r => Stat.TryOf(r) is { } each && target.Stats.IsHurt(each)),
         _ => true,
     });
 

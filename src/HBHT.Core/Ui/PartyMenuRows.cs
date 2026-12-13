@@ -62,20 +62,23 @@ public static class PartyMenuRows
     public static IReadOnlyList<InventoryRow> Pile(ItemPile pile) =>
         [.. pile.Stacks.Select(s => new InventoryRow(s.Instance, s.Quantity, null)).OrderBy(r => r.Item, ItemComparer.Instance)];
 
-    /// <summary>The six attributes, without the level (<c>WidgetStatTrain::InitMenu</c>).</summary>
+    /// <summary>
+    /// Every stat but the level, the original's six and then a mod's (<c>WidgetStatTrain::InitMenu</c>,
+    /// docs/systems/characters.md#a-mods-own-stats-and-skills).
+    /// </summary>
     public static IReadOnlyList<StatRow> Stats(Character character) =>
     [
-        .. Enum.GetValues<Stat>().Where(s => s != Stat.Level).Select(s => new StatRow(s, character.Rules[s].Name,
+        .. character.Rules.StatIds.Where(s => s != Stat.Level).Select(s => new StatRow(s, character.Rules[s].Name,
             character.Stats.Base(s), character.Stats.RawModified(s) - character.Stats.RawBase(s))),
     ];
 
     /// <summary>
-    /// The skills the character has above 0, then weapon skills, then the shield
-    /// (<c>WidgetSkillTrain::InitMenu</c>).
+    /// The skills the character has above 0, then weapon skills, then the shield, the original's first in each
+    /// (<c>WidgetSkillTrain::InitMenu</c>, <see cref="CharacterRules.SkillsShown"/>).
     /// </summary>
     public static IReadOnlyList<SkillRow> Skills(Character character) =>
     [
-        .. SkillId.All.Where(s => character.Skills.Base(s) > 0).Select(s => new SkillRow(s, character.Rules[s].Name,
+        .. character.Skills.Learnt.Select(s => new SkillRow(s, character.Rules[s].Name,
             s.IsSkill ? character.Rules[s].Icon : null, character.Skills.Base(s), character.Skills.Modified(s) - character.Skills.Base(s))),
     ];
 

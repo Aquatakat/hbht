@@ -198,7 +198,7 @@ public sealed class ScriptRunner
         _scripts = scripts;
         _start = start ?? new ScriptStart();
         // The first check of each skill is kept for the rest of the script (dialougeInstance's skill levels).
-        _ops = new ScriptOps(flags, world, random, randomSkillChecks, host, new Dictionary<int, int>(), _start.MapObject);
+        _ops = new ScriptOps(flags, world, random, randomSkillChecks, host, new Dictionary<RecordId, int>(), _start.MapObject);
         _visited = new bool[script.Nodes.Count];
         for (var i = 0; i < script.Nodes.Count; i++)
         {

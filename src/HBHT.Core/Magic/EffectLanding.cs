@@ -168,7 +168,7 @@ internal static class EffectLanding
                 result.Healed += sheet.Hp - before;
                 break;
             }
-            case RestoreStatEffect restore when (landing.Stat ?? (restore.Stats is [var only] ? StatId.TryFromRecord(only) : null)) is { } stat:
+            case RestoreStatEffect restore when (landing.Stat ?? (restore.Stats is [var only] ? Stat.TryOf(only) : null)) is { } stat:
             {
                 // Party::HealingFunc2: up to the base value, and no further.
                 var amount = (short)restore.Amount.At(landing.Level);

@@ -197,7 +197,7 @@ public sealed class MagicTests
         var effect = Cast(alaron, MagicData.WraithTouch, 8, random: new ScriptedRandom(RandomFor.D(4, 3), RandomFor.D(6, 3), RandomFor.D(6, 4)));
         Assert.Equal(dexterity - 7, alaron.Stats.Base(Stat.Dexterity));
         Assert.Equal(ActiveEffect.Never, effect.Timer);
-        Assert.Equal((int)Stat.Dexterity, effect.Margin);
+        Assert.Equal(2, effect.Margin);
         alaron.EndBattleEffects();
         Assert.Equal(dexterity, alaron.Stats.Base(Stat.Dexterity));
     }

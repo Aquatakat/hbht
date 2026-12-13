@@ -30,13 +30,13 @@ Every command that writes a save writes format 2, and every one that reads one r
 
 ## The format
 
-A save is JSON, like plugin source (ADR 0005), with records named by ID, so it can be read, diffed and edited by hand. Its `format` is 2 (`SaveGame.CurrentFormat`, [ADR 0037](../adr/0037-save-format-2.md)); a newer one is refused, and an older one is brought up as it's read ([below](#older-formats)). Saves go in the data folder's `saves` (`DataPaths.Saves`). It holds what the original's save holds (`SaveDatStruct`), and no more: what the rules can work out again isn't kept, as the original's isn't.
+A save is JSON, like plugin source (ADR 0005), with records named by ID, so it can be read, diffed and edited by hand. Its `format` is 3 (`SaveGame.CurrentFormat`, [ADR 0037](../adr/0037-save-format-2.md)); a newer one is refused, and an older one is brought up as it's read ([below](#older-formats)). Saves go in the data folder's `saves` (`DataPaths.Saves`). It holds what the original's save holds (`SaveDatStruct`), and no more: what the rules can work out again isn't kept, as the original's isn't.
 
 A save made from the "Before final encounter" checkpoint, cut short:
 
 ```jsonc
 {
- "format": 2,
+ "format": 3,
  "label": "Before final encounter",
  "plugins": [{ "id": "aidyn", "version": "1.0.0" }],
  "playTime": 3905657,                  // 60 Hz ticks: 18:04:54
@@ -48,11 +48,9 @@ A save made from the "Before final encounter" checkpoint, cut short:
   "members": [{
    "entity": "aidyn:entity/0x023F",   // Alaron
    "totalExp": 1602076, "spendableExp": 659576,
-   "trained": { "intelligence": 21, "willpower": 15, "dexterity": 30, "endurance": 18, "strength": 21, "stamina": 79, "level": 20 },
-   "current": { "intelligence": 21, "willpower": 15, "dexterity": 30, "endurance": 18, "strength": 4, "stamina": 78, "level": 20 },
-   "skills": { "alchemist": 0, "loremaster": 2, "stealth": 10, "troubadour": 5, "warrior": 3, "wizard": 10, … },
-   "weaponSkills": { "hafted": 1, "missile": 3, "pole": 0, "sword": 4, "thrown": 0 },
-   "shieldSkill": 3,
+   "trained": { "aidyn:stat/0": 21, "aidyn:stat/1": 15, "aidyn:stat/2": 30, "aidyn:stat/3": 18, "aidyn:stat/4": 21, "aidyn:stat/5": 79, "aidyn:stat/6": 20 },
+   "current": { "aidyn:stat/0": 21, "aidyn:stat/1": 15, "aidyn:stat/2": 30, "aidyn:stat/3": 18, "aidyn:stat/4": 4, "aidyn:stat/5": 78, "aidyn:stat/6": 20 },
+   "skills": { "aidyn:skill/0": 0, "aidyn:skill/3": 2, "aidyn:skill/7": 10, …, "aidyn:weaponskill/3": 1, "aidyn:weaponskill/4": 3, …, "aidyn:weaponskill/11": 3 },
    "weapon": { "item": "aidyn:item/0x0734", "charges": 3 },
    "armor": { "item": "aidyn:item/0x0507" },
    "shield": { "item": "aidyn:item/0x0612" },
@@ -64,7 +62,7 @@ A save made from the "Before final encounter" checkpoint, cut short:
  },
  "memories": [
   { "mapObject": "aidyn:mapobject/0/L08/2", "kind": "RandomLine", "value": 99, "lifetime": 7 },
-  { "mapObject": "aidyn:mapobject/0/L08/2", "kind": "SkillCheck", "skill": 1, "value": 2, "lifetime": 7 }
+  { "mapObject": "aidyn:mapobject/0/L08/2", "kind": "SkillCheck", "skill": "aidyn:skill/1", "value": 2, "lifetime": 7 }
  ]
 }
 ```
@@ -72,7 +70,7 @@ A save made from the "Before final encounter" checkpoint, cut short:
 - **The place** is the map set, the chunk by name, the centre of the player's sphere in the chunk's coordinates, and the way he faces in X and Z. The original keeps the opposite of that, `facing`. Without a place, the game starts as a new game does (`GameState.StartsAsNewGame`): where a new game arrives, with the opening cinematic and its script, as the title's New Game, whether it's loaded from the menu or the game began with it. Only a new game's save has none (`hbht save new`'s or the editor's), since every save made in play notes where the player stands (`GameSession.NotePlace`). The original's saves, all made in trek, always have a place, and its Continue goes straight to trek (`Title.ModeFrame`'s state 2 returns mode 1, `0x800551c0`).
 - **Flags** are the plain flags that are set, but for flag 1, which always is. Derived flags are evaluated on loading.
 - **The journal's order:** its entries in the order they were added (`journal`). The original doesn't keep it, as it lists them in its table's order; the user chose to list them as they came. On loading, an entry that's on and not listed, as in a save made from a checkpoint, comes before those listed, in the table's order.
-- **A member** is what the original saves of a character sheet (`SaveParty::SaveCharSheet`): experience, the trained and current stats, base skill levels, what's worn with each item's battery and charges, the spellbook, and the potions working on them, each with its power and what's left of its timer (`SavePotionEffect`). A skill that can't be learnt is left out. Loading applies the potions again after what's worn (`LoadCharSheetEffects`). **Where the port differs:** the original saves no potions, since it saves its copies of the party's sheets (`SaveEntity::BenchParty`) and the copy (`SaveEntity::Copy`) leaves them out, so a potion's effect is gone after loading; the user chose to keep them. The port also saves whether the member knows their True Name (`trueName`), as a plugin's trigger can give anyone theirs ([events](events.md)); the original's comes back from the record and Alaron's flag, 590, as it does for a save without it.
+- **A member** is what the original saves of a character sheet (`SaveParty::SaveCharSheet`): experience, the trained and current stats, base skill levels, what's worn with each item's battery and charges, the spellbook, and the potions working on them, each with its power and what's left of its timer (`SavePotionEffect`). The stats and skills are maps keyed by record ID, a mod's with the original's ([characters](characters.md#a-mods-own-stats-and-skills)), the skills, weapon skills and the shield in one. A skill that can't be learnt is left out. Loading takes the record's start for a stat or skill the save doesn't name, as for one a mod installed since adds, and leaves out, as a load problem, one no plugin has any more. Loading applies the potions again after what's worn (`LoadCharSheetEffects`). **Where the port differs:** the original saves no potions, since it saves its copies of the party's sheets (`SaveEntity::BenchParty`) and the copy (`SaveEntity::Copy`) leaves them out, so a potion's effect is gone after loading; the user chose to keep them. The port also saves whether the member knows their True Name (`trueName`), as a plugin's trigger can give anyone theirs ([events](events.md)); the original's comes back from the record and Alaron's flag, 590, as it does for a save without it.
 - **Kept sheets** are those of members who left whose sheets the original keeps, saved as members are, which they rejoin with ([characters](characters.md#joining-and-leaving)). The original saves all nine of its slots (`QuestData::Save`): the party's four, then Abrecan's, Arturo's, Becan's, Godric's and Keelin's, each copied from the party for one in it. The port saves only those who left, and loading refuses a kept sheet for someone in the party.
 - **Stacks and worn items** keep their battery and charges, where the item has them. Their price is the item's; only a shop's stock has its own.
 - **Memories** are below.
@@ -86,7 +84,21 @@ A save made from the "Before final encounter" checkpoint, cut short:
 
 ## Older formats
 
-Format 1 is the save as the port wrote it before the data format overhaul of November 2026, to importer 66. `SaveFile.Parse` reads one, or a save with no `format`, which only format 1's writers could have left out, by rewriting its JSON as format 2 before the typed read (`SaveUpconverter.FromFormat1`, [ADR 0037](../adr/0037-save-format-2.md)). Nothing is asked of the player, and the next save is format 2. The rules, by ID wherever the save names one:
+A save is brought up one format at a time, each step rewriting its JSON before the typed read, so a format-1 save goes through both.
+
+**Format 2** is the save from the data format overhaul (importer 67) to the mods' own stats and skills (Dec 13, 2026, importer 103), which named the stats and skills by the original's names rather than by record. `SaveUpconverter.FromFormat2` brings one up, in each member and kept sheet and each memory:
+
+| Format 2 | Format 3 |
+| --- | --- |
+| `trained` and `current`: `intelligence`, `willpower`, `dexterity`, `endurance`, `strength`, `stamina`, `level` | `aidyn:stat/0` to `6` |
+| `skills`: `alchemist` to `wizard` | `skills`: `aidyn:skill/0` to `11` |
+| `weaponSkills`: `bite` to `tusk` | `skills`: `aidyn:weaponskill/0` to `10` |
+| `shieldSkill` | `skills`: `aidyn:weaponskill/11` |
+| a memory's `skill`, 0 to 11 | `aidyn:skill/0` to `11` |
+
+Nothing in a format-2 save can't be brought up: it named the original's stats and skills only, as nothing else was played.
+
+**Format 1** is the save as the port wrote it before the data format overhaul of November 2026, to importer 66. `SaveFile.Parse` reads one, or a save with no `format`, which only format 1's writers could have left out, by rewriting its JSON as format 2 before the typed read (`SaveUpconverter.FromFormat1`, [ADR 0037](../adr/0037-save-format-2.md)). Nothing is asked of the player, and the next save is format 2. The rules, by ID wherever the save names one:
 
 | Format 1 | Format 2 |
 | --- | --- |
@@ -186,6 +198,8 @@ The kept sheets of members not in the party come over too (`AresCheckpoint.Kept`
 **A sheet** (`PakSave.WriteSheet`, `0x8001918C`; a party member's, `PakSave.WritePartySheet`, `0x800193AC`): the entity less 0x200 in 8 bits (0 for none); total and spendable experience, 24 bits each; the trained, then the current stats, each in the order Stamina (8 bits), Endurance (6), Level (6), Willpower, Intelligence, Strength and Dexterity (5 each); 18 skills of 4 bits (the 12, Hafted, Missile, Pole, Sword, Thrown and the shield; 0xF can't be learnt); armor, shield, weapon and 12 gear, an item each; the spells' levels, 4 bits each, by their place in the spell table: the 10 unschooled, then 13 slots for the school's spells and zeroes after them. Chaos, whose 13 are the Star spells, pads 13 more, since the padding is 13 less the school's count and Chaos's is 0 (`PakSave.WriteSpells`, `0x80018DC4`). A party member's then has 15 spell effects of 28 bits and 7 potions of 20, which the original never fills, since it saves the kept copies.
 
 **A value too wide for its field loses its high bits.** The writer copies a value's low bits one at a time and drops the rest (`SaveBits.Write`, `0x80002700`). Of the members' records only Sholeh's starts past a field, with an Intelligence of 35, which 1.0 saves in 5 bits as 3, so after a save and a load her Intelligence is 3. `to-pak` writes it as 1.0 does and says so. **The port keeps it whole, the user's choice**, as a fix of the original's bug ([ADR 0018](../adr/0018-the-port-fixes-bugs-and-sets-enhancements.md)): its own save holds any stat at full width. Training stops at 30 for most stats, but the game gives some creatures more on purpose, so a recruit's 35 reads as meant and the cut as the save's alone.
+
+**A mod's stats and skills aren't in 1.0's sheet**, nor a memory of a mod's skill's check, so `to-pak` leaves them out and says so; reading a pak, a mod's start where its record says ([characters](characters.md#a-mods-own-stats-and-skills)).
 
 **An item** is 28 bits (`PakSave.WriteItem`, `0x80018970`): the DB ID in 13, the spell's charges in 5 and the stat mod in 10, `stat << 7 | (amount + 50) & 0x7F`, written for every item that has one, a battery's with the Stamina left in it.
 

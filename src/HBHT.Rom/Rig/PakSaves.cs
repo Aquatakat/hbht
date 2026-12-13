@@ -294,7 +294,9 @@ public sealed class PakSaves
     private PakSheet Sheet(SaveCharacter c, bool party, ICollection<string> problems)
     {
         var entity = Number(c.Entity);
-        var levels = SkillSlots.ToArray(c.Skills, c.WeaponSkills, c.ShieldSkill);
+        var levels = SkillSlots.ToArray(c.Skills);
+        foreach (var mod in c.Skills.Keys.Where(k => SkillSlots.Slot(k) is null).Concat(c.Trained.Keys.Where(k => k.Namespace != RecordId.BaseNamespace)))
+            problems.Add($"{c.Entity}'s {mod} isn't saved: the original keeps its own stats and skills alone.");
         var gear = c.Gear.Select(Item).Cast<PakItem?>().ToList();
         if (gear.Count > 12)
             problems.Add($"{c.Entity} wears {gear.Count} gear; the save keeps 12.");
@@ -311,12 +313,12 @@ public sealed class PakSaves
             problems.Add($"{c.Entity}'s potions aren't saved, as the original never saves any.");
         foreach (var (stats, which) in new[] { (c.Trained, "trained"), (c.Current, "current") })
         {
-            var values = stats.ToArray();
+            var values = SaveStats.Original(stats);
             foreach (var (stat, bits) in PakSheet.StatOrder.Where(s => values[s.Stat] >> s.Bits != 0))
                 problems.Add($"{c.Entity}'s {which} {StatNames[stat]} of {values[stat]} is saved as {values[stat] & ((1 << bits) - 1)}, in the original's {bits} bits.");
         }
 
-        return new PakSheet(entity, c.TotalExp, c.SpendableExp, c.Trained.ToArray(), c.Current.ToArray(),
+        return new PakSheet(entity, c.TotalExp, c.SpendableExp, SaveStats.Original(c.Trained), SaveStats.Original(c.Current),
             [.. PakSheet.SavedSkills.Select(s => levels[s] ?? 0xF)],
             c.Armor is { } a ? Item(a) : null, c.Shield is { } s ? Item(s) : null, c.Weapon is { } w ? Item(w) : null, gear,
             Levels(c, MagicSchool.None, PakSave.UnschooledSlots), Levels(c, block, PakSave.SchooledSlots),
@@ -337,7 +339,7 @@ public sealed class PakSaves
 
     private SaveCharacter Character(PakSheet sheet, PakSave? alaron, ICollection<string> problems)
     {
-        var (skills, weaponSkills, shieldSkill) = SkillSlots.Split([.. Enumerable.Range(0, SkillSlots.Count).Select(slot =>
+        var skills = SkillSlots.Map([.. Enumerable.Range(0, SkillSlots.Count).Select(slot =>
             Array.IndexOf([.. PakSheet.SavedSkills], slot) is var i and >= 0 && sheet.Skills[i] != 0xF ? sheet.Skills[i] : (int?)null)]);
         var spells = new List<KnownSpell>();
         void Known(MagicSchool school, IReadOnlyList<int> levels)
@@ -378,8 +380,6 @@ public sealed class PakSaves
             Trained = SaveStats.From(sheet.Trained),
             Current = SaveStats.From(sheet.Current),
             Skills = skills,
-            WeaponSkills = weaponSkills,
-            ShieldSkill = shieldSkill,
             Weapon = sheet.Weapon is { } w ? Worn(w) : null,
             Armor = sheet.Armor is { } a ? Worn(a) : null,
             Shield = sheet.Shield is { } s ? Worn(s) : null,
@@ -446,7 +446,8 @@ public sealed class PakSaves
         (int Type, uint Value)? kind = memory.Kind switch
         {
             "RandomLine" => (9, (uint)BitConverter.SingleToInt32Bits(memory.Value / 100f)),
-            "SkillCheck" => (FirstSkillCheck + (memory.Skill ?? 0), (uint)memory.Value),
+            // The original remembers its own twelve skills' checks alone; a mod's skill's isn't saved.
+            "SkillCheck" when memory.Skill is { Type: RecordTypes.Skill } skill && SkillSlots.Slot(skill) is { } slot => (FirstSkillCheck + slot, (uint)memory.Value),
             "Opened" => (1, (uint)memory.Value),
             "Beaten" => (5, (uint)memory.Value),
             "PutOut" => (0, (uint)memory.Value),

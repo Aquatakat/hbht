@@ -43,10 +43,10 @@ public sealed class SkillCheckParityTests(Na10Import fixture)
         Assert.Equal([Skill.Stealth], Enum.GetValues<Skill>().Where(s => rules.Checks.Of(s, CheckUse.Script) is null));
         // Each use but the script's and crafting's is one skill's.
         foreach (var use in new[] { CheckUse.Lock, CheckUse.Trap, CheckUse.Harvest, CheckUse.SecretDoor, CheckUse.Ambush })
-            Assert.Single(SkillId.All, s => rules.Checks.Of(s, use) is not null);
+            Assert.Single(SkillId.Original, s => rules.Checks.Of(s, use) is not null);
 
         IScriptWorld world = GameState.NewGame(Set);
-        Assert.Equal([(int)Skill.Troubadour], Enumerable.Range(0, 12).Where(s => !world.RemembersSkillCheck(s)));
+        Assert.Equal([((SkillId)Skill.Troubadour).Record], Enumerable.Range(0, 12).Select(s => RecordId.Decimal(RecordTypes.Skill, s)).Where(s => !world.RemembersSkillCheck(s)));
         Assert.Equal(RecordId.Decimal(RecordTypes.Skill, 6), Set.Singleton<CampingRecord>().Skill);
     }
 

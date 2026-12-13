@@ -53,9 +53,11 @@ public sealed class SaveUpconverterTests : IDisposable
         Assert.Equal("aidyn:item/0x0612", member.Shield!.Item.ToString());
         Assert.Equal("aidyn:item/0x0E01", Assert.Single(member.Gear).Item.ToString());
         Assert.Equal(["aidyn:item/0x0711", "mymod:item/sallet", "aidyn:item/0x0401"], save.Party.Inventory.Select(s => s.Item.ToString()));
-        Assert.Equal(2, save.Format);
+        Assert.Equal(SaveGame.CurrentFormat, save.Format);
         Assert.Equal(1, save.Upconverted!.From);
         Assert.Empty(save.Upconverted!.Dropped);
+        // And on through format 2's step: the stats by record.
+        Assert.Equal(1, member.Trained[RecordId.Parse("aidyn:stat/6")]);
     }
 
     [Theory]
@@ -140,12 +142,43 @@ public sealed class SaveUpconverterTests : IDisposable
     }
 
     [Fact]
-    public void AFormat2SaveIsReadAsItIs()
+    public void AFormat3SaveIsReadAsItIs()
     {
-        var save = SaveFile.Parse(Save($$""" "place": {{Place("0_13")}}, "memories": [{{Memory("aidyn:mapobject/8/C05/17")}}] """, format: 2));
+        var save = SaveFile.Parse(Save($$""" "place": {{Place("0_13")}}, "memories": [{{Memory("aidyn:mapobject/8/C05/17")}}] """, format: 3));
         Assert.Null(save.Upconverted);
         Assert.Equal("0_13", save.Place!.Chunk);
         Assert.Equal("aidyn:mapobject/8/C05/17", Assert.Single(save.Memories).MapObject.ToString());
+    }
+
+    [Fact]
+    public void AFormat2SavesStatsSkillsAndCheckMemoriesAreKeyedByRecord()
+    {
+        var save = SaveFile.Parse(Save("""
+            "party": {
+              "members": [{ "entity": "aidyn:entity/0x023F",
+                "trained": { "intelligence": 21, "willpower": 15, "dexterity": 30, "endurance": 18, "strength": 21, "stamina": 79, "level": 20 },
+                "current": { "intelligence": 21, "willpower": 15, "dexterity": 30, "endurance": 18, "strength": 4, "stamina": 78, "level": 20 },
+                "skills": { "alchemist": 0, "loremaster": 2, "wizard": 10 }, "weaponSkills": { "hafted": 1, "tusk": 0 }, "shieldSkill": 3 }],
+              "kept": [{ "entity": "aidyn:entity/0x0240", "trained": { "intelligence": 9, "willpower": 1, "dexterity": 1, "endurance": 1, "strength": 1, "stamina": 1, "level": 1 },
+                "current": { "intelligence": 9, "willpower": 1, "dexterity": 1, "endurance": 1, "strength": 1, "stamina": 1, "level": 1 }, "skills": { "thief": 4 } }]
+            },
+            "memories": [{ "mapObject": "aidyn:mapobject/0/L08/2", "kind": "SkillCheck", "skill": 1, "value": 2, "lifetime": 7 }]
+            """, format: 2));
+
+        Assert.Equal(2, save.Upconverted!.From);
+        Assert.Empty(save.Upconverted.Dropped);
+        var member = Assert.Single(save.Party.Members);
+        Assert.Equal([21, 15, 30, 18, 21, 79, 20], Enumerable.Range(0, 7).Select(i => member.Trained[RecordId.Decimal(RecordTypes.Stat, i)]));
+        Assert.Equal(4, member.Current[RecordId.Decimal(RecordTypes.Stat, 4)]);
+        Assert.Equal(new Dictionary<string, int>
+        {
+            ["aidyn:skill/0"] = 0, ["aidyn:skill/3"] = 2, ["aidyn:skill/11"] = 10, ["aidyn:weaponskill/3"] = 1, ["aidyn:weaponskill/10"] = 0,
+            ["aidyn:weaponskill/11"] = 3,
+        }, member.Skills.ToDictionary(p => p.Key.ToString(), p => p.Value));
+        var kept = Assert.Single(save.Party.Kept);
+        Assert.Equal(9, kept.Trained[RecordId.Decimal(RecordTypes.Stat, 0)]);
+        Assert.Equal(4, kept.Skills[RecordId.Decimal(RecordTypes.Skill, 8)]);
+        Assert.Equal(RecordId.Decimal(RecordTypes.Skill, 1), Assert.Single(save.Memories).Skill);
     }
 
     [Fact]
@@ -153,11 +186,11 @@ public sealed class SaveUpconverterTests : IDisposable
         Assert.Throws<InvalidDataException>(() => SaveFile.Parse(Save("", format: SaveGame.CurrentFormat + 1)));
 
     [Fact]
-    public void ASaveIsWrittenAsFormat2AndTheUpconversionIsntSaved()
+    public void ASaveIsWrittenInTheCurrentFormatAndTheUpconversionIsntSaved()
     {
         var save = SaveFile.Parse(Save(""" "label": "old" """));
         var json = JsonNode.Parse(SaveFile.Serialize(save))!.AsObject();
-        Assert.Equal(2, (int)json["format"]!);
+        Assert.Equal(3, (int)json["format"]!);
         Assert.Null(json["upconverted"]);
     }
 

@@ -67,7 +67,7 @@ public sealed class ActiveEffect
     internal int[] Amounts { get; }
 
     /// <summary>The stat a <see cref="DrainStatEffect"/> drew.</summary>
-    internal int DrainedStat { get; set; }
+    internal Characters.Stat DrainedStat { get; set; }
 
     /// <summary>
     /// Time passing for it (<c>EffectRecord.Age</c>, <c>0x8007ABD8</c>; potions' <c>0x80079DF4</c>): a combat round

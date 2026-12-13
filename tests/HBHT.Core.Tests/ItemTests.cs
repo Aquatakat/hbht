@@ -70,7 +70,7 @@ internal static class ItemData
 
     /// <summary>A bonus to a stat.</summary>
     public static ItemBonuses Raises(Stat stat, int amount, RecordId? aspect = null) =>
-        new(aspect, Stats: new Dictionary<RecordId, int> { [RecordId.Decimal(RecordTypes.Stat, (int)stat)] = amount });
+        new(aspect, Stats: new Dictionary<RecordId, int> { [stat.Record] = amount });
 
     /// <summary>A battery of so much Stamina.</summary>
     public static ItemBonuses Battery(int stamina) => new(Battery: stamina);

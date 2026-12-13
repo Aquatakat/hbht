@@ -194,7 +194,7 @@ public sealed class GameState : IScriptWorld
             if (!Enum.TryParse<MemoryKind>(memory.Kind, out var kind))
                 game._problems.Add($"{memory.MapObject} remembers {memory.Kind}, which isn't a kind of memory.");
             else
-                game.Memory.Remember(new Memory(memory.MapObject, kind, memory.Skill ?? 0), memory.Value, memory.Lifetime);
+                game.Memory.Remember(new Memory(memory.MapObject, kind, memory.Skill), memory.Value, memory.Lifetime);
         }
 
         game.Minimaps.Load(save.Minimaps, game._problems);
@@ -391,23 +391,23 @@ public sealed class GameState : IScriptWorld
 
     bool IScriptWorld.HasItem(RecordId item) => Party.HasItem(item);
 
-    int IScriptWorld.SkillCheck(int skill, IRandom random) => skill is >= 0 and < SkillId.Count ? Party.SkillCheck(new SkillId(skill), random) : 0;
+    int IScriptWorld.SkillCheck(RecordId skill, IRandom random) => SkillId.TryOf(skill) is { } id ? Party.SkillCheck(id, random) : 0;
 
-    bool IScriptWorld.RemembersSkillCheck(int skill) =>
-        skill is not (>= 0 and < SkillId.Count) || Rules.Checks.Of(new SkillId(skill), CheckUse.Script) is not { Forgotten: true };
+    bool IScriptWorld.RemembersSkillCheck(RecordId skill) =>
+        SkillId.TryOf(skill) is not { } id || Rules.Checks.Of(id, CheckUse.Script) is not { Forgotten: true };
 
-    int IScriptWorld.BestStat(int stat) => IsStat(stat) ? Party.BestStat((Stat)stat) : 0;
+    int IScriptWorld.BestStat(RecordId stat) => Stat.TryOf(stat) is { } s ? Party.BestStat(s) : 0;
 
-    int IScriptWorld.BestSkill(int skill) => Party.BestSkill(new SkillId(skill));
+    int IScriptWorld.BestSkill(RecordId skill) => SkillId.TryOf(skill) is { } id ? Party.BestSkill(id) : 0;
 
     int IScriptWorld.WorldNumber(WorldValue value) =>
         value == WorldValue.Precipitation ? (int)Weather.Precipitation : Clock.Number(value);
 
     bool IScriptWorld.OnTerrain(RecordId terrain) => Weather.Terrain == terrain;
 
-    int IScriptWorld.WorstStat(int stat) => IsStat(stat) ? Party.WorstStat((Stat)stat) : 0;
+    int IScriptWorld.WorstStat(RecordId stat) => Stat.TryOf(stat) is { } s ? Party.WorstStat(s) : 0;
 
-    int IScriptWorld.MemberStat(RecordId? member, int stat) => member is { } m && IsStat(stat) ? Party.MemberStat(m, (Stat)stat) : 0;
+    int IScriptWorld.MemberStat(RecordId? member, RecordId stat) => member is { } m && Stat.TryOf(stat) is { } s ? Party.MemberStat(m, s) : 0;
 
     int IScriptWorld.PartySize => Party.Count;
 
@@ -546,6 +546,4 @@ public sealed class GameState : IScriptWorld
     bool IScriptWorld.TryRecall(Memory memory, out int value) => Memory.TryRecall(memory, out value);
 
     void IScriptWorld.Remember(Memory memory, int value) => Memory.Remember(memory, value);
-
-    private static bool IsStat(int stat) => stat is >= 0 and <= (int)Stat.Level;
 }

@@ -17,7 +17,7 @@ namespace HBHT.Rom.Tests;
 
 /// <summary>
 /// A save the port wrote before the data format overhaul (format 1) loads over the NA 1.0 import, plays and is written back as
-/// format 2, with every ID it names brought up (ADR 0037).
+/// the current format, with every ID it names brought up, through format 2 (ADR 0037).
 /// </summary>
 /// <remarks>
 /// <c>Saves/format-1.json</c> was written by the port at <c>aca1a8b</c> (importer 66, the commit before the overhaul's first
@@ -49,7 +49,7 @@ public sealed class SaveFormat1Tests(Na10Import fixture)
     }
 
     [Fact]
-    public void AFormat1SaveLoadsPlaysAndIsWrittenBackAsFormat2()
+    public void AFormat1SaveLoadsPlaysAndIsWrittenBackInTheCurrentFormat()
     {
         var save = SaveFile.Parse(Fixture, Set);
         Assert.Equal(1, save.Upconverted!.From);
@@ -67,7 +67,7 @@ public sealed class SaveFormat1Tests(Na10Import fixture)
 
         var written = SaveFile.Serialize(game.Save());
         var json = JsonNode.Parse(written)!.AsObject();
-        Assert.Equal(2, (int)json["format"]!);
+        Assert.Equal(SaveGame.CurrentFormat, (int)json["format"]!);
         Assert.Equal("0_13", (string)json["place"]!["chunk"]!);
 
         var members = json["party"]!["members"]!.AsArray();
@@ -100,7 +100,7 @@ public sealed class SaveFormat1Tests(Na10Import fixture)
                 Assert.True(Set.Contains(parsed), id);
         });
 
-        // Written back, it reads as format 2, with nothing to bring up and nothing left out.
+        // Written back, it reads in the current format, with nothing to bring up and nothing left out.
         var again = SaveFile.Parse(written, Set);
         Assert.Null(again.Upconverted);
         var reloaded = GameState.Load(Set, again);

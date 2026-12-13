@@ -20,7 +20,7 @@ public sealed class ScriptOps
     private readonly IRandom _random;
     private readonly int? _randomSkillChecks;
     private readonly IScriptHost? _host;
-    private readonly IDictionary<int, int>? _keptChecks;
+    private readonly IDictionary<RecordId, int>? _keptChecks;
     private readonly RecordId? _mapObject;
 
     /// <param name="random">The stream skill checks roll from.</param>
@@ -32,7 +32,7 @@ public sealed class ScriptOps
     /// </param>
     /// <param name="mapObject">The map object that remembers skill checks, which started the script. A trigger has none.</param>
     public ScriptOps(FlagNetwork flags, IScriptWorld world, IRandom random, RecordId? randomSkillChecks = null, IScriptHost? host = null,
-        IDictionary<int, int>? keptChecks = null, RecordId? mapObject = null)
+        IDictionary<RecordId, int>? keptChecks = null, RecordId? mapObject = null)
     {
         _flags = flags;
         _world = world;
@@ -58,11 +58,10 @@ public sealed class ScriptOps
         {
             ScriptOp.CheckMember member => _world.InParty(member.Entity) ? 1 : 0,
             ScriptOp.CheckFlag flag => _flags.IsSet(flag.Flag) ? 1 : 0,
-            // A mod's skill isn't one the party holds (docs/systems/characters.md#the-records): the check is 0.
-            ScriptOp.CheckSkill skill => SkillId.TryFromRecord(skill.Skill) is { IsSkill: true } id ? SkillCheck(id.Slot) : 0,
+            ScriptOp.CheckSkill skill => SkillCheck(skill.Skill),
             ScriptOp.CheckItem item => _world.HasItem(item.Item) ? 1 : 0,
-            ScriptOp.CheckWorstStat worst => StatNumber(worst.Stat) is { } stat ? _world.WorstStat(stat) : 0,
-            ScriptOp.CheckStat of => StatNumber(of.Stat) is { } stat ? _world.MemberStat(of.Member, stat) : 0,
+            ScriptOp.CheckWorstStat worst => _world.WorstStat(worst.Stat),
+            ScriptOp.CheckStat of => _world.MemberStat(of.Member, of.Stat),
             ScriptOp.CheckPartySize => _world.PartySize,
             ScriptOp.CheckGold => (int)Math.Min(_world.Gold, int.MaxValue),
             _ => Number(check, _world),
@@ -76,20 +75,18 @@ public sealed class ScriptOps
     /// </summary>
     public static int Number(ScriptOp.Check check, IScriptWorld world) => check switch
     {
-        ScriptOp.CheckBestStat best => StatNumber(best.Stat) is { } stat ? world.BestStat(stat) : 0,
-        ScriptOp.CheckBestSkill best => SkillId.TryFromRecord(best.Skill) is { } skill ? world.BestSkill(skill.Slot) : 0,
+        ScriptOp.CheckBestStat best => world.BestStat(best.Stat),
+        ScriptOp.CheckBestSkill best => world.BestSkill(best.Skill),
         ScriptOp.CheckWorld number => world.WorldNumber(number.Value),
         ScriptOp.CheckTerrain on => world.OnTerrain(on.Terrain) ? 1 : 0,
         _ => 0,
     };
 
-    private static int? StatNumber(RecordId stat) => StatId.TryFromRecord(stat) is { } s ? (int)s : null;
-
     /// <summary>
     /// The party's check of a skill (<c>dialougSkillCheck</c>). The first check is kept, where checks are, and the map object
     /// remembers it, unless the skill's check is forgotten (<see cref="IScriptWorld.RemembersSkillCheck"/>: 1.0's Troubadour). While the random flag is set, the result is a roll instead, which isn't kept.
     /// </summary>
-    public int SkillCheck(int skill)
+    public int SkillCheck(RecordId skill)
     {
         if (_keptChecks is null || !_keptChecks.TryGetValue(skill, out var level))
         {

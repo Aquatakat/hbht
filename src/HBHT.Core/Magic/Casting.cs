@@ -165,10 +165,24 @@ public static class Casting
         };
         if (spell is not null)
             factor *= spell.At((int)partOfDay);
-        var sum = (ushort)(caster.Stats.Modified(Stat.Intelligence) * rules.Intelligence + (byte)level * rules.Level
-            + caster.Stats.Base(Stat.Level) * rules.CasterLevel);
+        var sum = (ushort)(Weighed(caster, rules.Stats, rules.BaseStats) + (byte)level * rules.Level);
         var chance = TroubadourScale((short)(int)(sum * factor), troubadour, hostile, performance);
         return (ushort)chance < rules.Minimum ? rules.Minimum : (ushort)chance;
+    }
+
+    /// <summary>
+    /// The stats a cast's or a resist roll's record weighs, summed: each of <paramref name="modified"/>'s modified value and each of
+    /// <paramref name="base"/>'s base value times its weight, by record, so a mod's stat counts as the original's do. The sums are whole numbers,
+    /// so their order doesn't change 1.0's truncation to 16 bits after them.
+    /// </summary>
+    public static int Weighed(Character sheet, IReadOnlyDictionary<RecordId, int> modified, IReadOnlyDictionary<RecordId, int>? @base)
+    {
+        var sum = 0;
+        foreach (var (id, weight) in modified)
+            sum += weight * (Stat.TryOf(id) is { } s ? sheet.Stats.Modified(s) : 0);
+        foreach (var (id, weight) in @base ?? new Dictionary<RecordId, int>())
+            sum += weight * (Stat.TryOf(id) is { } s ? sheet.Stats.Base(s) : 0);
+        return sum;
     }
 
     /// <summary>
@@ -217,8 +231,7 @@ public static class Casting
     public static int? Resist(Combatant caster, SpellRecord spell, Combatant target, int castMargin, int margin, ResistRoll rules, IRandom random)
     {
         var sheet = target.Sheet;
-        var score = (short)(sheet.Stats.Modified(Stat.Willpower) * rules.Willpower + sheet.Stats.Modified(Stat.Endurance) * rules.Endurance
-            + sheet.Stats.Base(Stat.Level) * rules.Level);
+        var score = (short)Weighed(sheet, rules.Stats, rules.BaseStats);
         var ward = (ushort)Ward(sheet, spell.School);
         if (ward != 0)
             score = (short)(ward + score);

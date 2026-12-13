@@ -28,8 +28,8 @@ public sealed class HitParityTests(Na10Import fixture)
     [Fact]
     public void TheImportedHittingTiersAndCastCriticalAre1Point0s()
     {
-        Assert.Equal([4, 9, 17, 24, 28, 32, 36, 39], Set.Get<StatRecord>(StatId.Record(Stat.Strength)).Tiers);
-        Assert.All(Enum.GetValues<Stat>().Where(s => s != Stat.Strength), s => Assert.Null(Set.Get<StatRecord>(StatId.Record(s)).Tiers));
+        Assert.Equal([4, 9, 17, 24, 28, 32, 36, 39], Set.Get<StatRecord>((Stat.Strength).Record).Tiers);
+        Assert.All(Stat.Original.Where(s => s != Stat.Strength), s => Assert.Null(Set.Get<StatRecord>((s).Record).Tiers));
         // The core's tests' hand-made copy is the import's.
         Assert.Equal(JsonSerializer.Serialize(HitData.Hitting, PluginJson.Options),
             JsonSerializer.Serialize(Set.Singleton<CombatRecord>().Hitting, PluginJson.Options));
@@ -199,7 +199,7 @@ public sealed class HitParityTests(Na10Import fixture)
         {
             var weapon = weapons[random.Next(weapons.Count)];
             sheet.Equipment.Restore(new ItemInstance(weapon));
-            if (SkillId.TryFromRecord(weapon.Weapon!.Skill) is { } skill)
+            if (SkillId.TryOf(weapon.Weapon!.Skill) is { } skill)
                 sheet.Skills.Modify(skill, random.Next(0, 9) - sheet.Skills.RawModified(skill));
         }
         if (random.Next(3) == 0)

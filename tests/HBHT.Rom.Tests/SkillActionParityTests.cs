@@ -196,7 +196,7 @@ public sealed class SkillActionParityTests(Na10Import fixture)
 
     // What the comparisons hold the same: every member's hit points and stats, and the party's items.
     private static string State(Party party) =>
-        string.Join("; ", party.Members.Select(m => $"{m.Hp} {string.Join(",", Enum.GetValues<Stat>().Select(s => $"{m.Stats.Base(s)}/{m.Stats.Modified(s)}"))}"))
+        string.Join("; ", party.Members.Select(m => $"{m.Hp} {string.Join(",", Stat.Original.Select(s => $"{m.Stats.Base(s)}/{m.Stats.Modified(s)}"))}"))
         + " | " + string.Join(",", party.Inventory.Stacks.Select(s => $"{s.Item.Id}x{s.Quantity}"));
 
     /// <summary>
@@ -364,7 +364,7 @@ public sealed class SkillActionParityTests(Na10Import fixture)
                 return CraftResult.StackFull;
             foreach (var ingredient in recipe.Ingredients)
                 inventory.Take(ingredient.Item, ingredient.Count);
-            if (SkillId.TryFromRecord(recipe.Skill) is not { } skill || member.Skills.Modified(skill) < recipe.Level)
+            if (SkillId.TryOf(recipe.Skill) is not { } skill || member.Skills.Modified(skill) < recipe.Level)
                 return CraftResult.TooLow;
             var step = CraftCheck(member, skill, random);
             if (step == 0 || step < recipe.Step)
@@ -375,7 +375,7 @@ public sealed class SkillActionParityTests(Na10Import fixture)
         private static CraftResult MakeArmor(Party party, Character member, RecipeRecord recipe, IRandom random)
         {
             var inventory = party.Inventory;
-            var step = SkillId.TryFromRecord(recipe.Skill) is { } skill ? CraftCheck(member, skill, random) : 0;
+            var step = SkillId.TryOf(recipe.Skill) is { } skill ? CraftCheck(member, skill, random) : 0;
             var hide = recipe.Ingredients[0].Item;
             if (!inventory.Has(hide))
                 return CraftResult.MissingIngredients;

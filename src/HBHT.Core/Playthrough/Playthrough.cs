@@ -112,7 +112,7 @@ public sealed partial class Playthrough
     /// <see cref="MostTroubadourTries"/>.
     /// </summary>
     private int TroubadourTries(CodeCheck check) =>
-        TroubadourTries(CodeGates.RollChance(Game, (int)Characters.Skill.Troubadour, check.Lo, check.Hi));
+        TroubadourTries(CodeGates.RollChance(Game, ((Characters.SkillId)Characters.Skill.Troubadour).Record, check.Lo, check.Hi));
 
     /// <summary>How many times a step whose Troubadour check passes with this chance is played again (<see cref="TroubadourTries(CodeCheck)"/>).</summary>
     public static int TroubadourTries(double chance)
@@ -638,7 +638,7 @@ public sealed partial class Playthrough
         // as gives it a 95% chance in all, at least MostRerolls times. Pandara's at Overworld G12/16 (0x03FB) passes 8% of the time for
         // Alaron at Troubadour 1, and 8 tries left half the jobs that wanted her amulet (234) without it.
         var troubadour = !done && outcome is { Used: true } ? translated.Rolls.Select(g => g.Check).FirstOrDefault(c => c is { Kind: CodeCheckKind.Skill, A: { } skill }
-            && Characters.SkillId.TryFromRecord(skill) is { } id && id.Slot == (int)Characters.Skill.Troubadour) : null;
+            && Characters.SkillId.TryOf(skill) is { } id && id == Characters.Skill.Troubadour) : null;
         var reroll = troubadour is not null
             && (_rerolls[action.Index] = _rerolls.GetValueOrDefault(action.Index) + 1) <= TroubadourTries(troubadour);
         // A roll the game keeps, a trap that went off or a skill check its map object remembers, is played again from the save before the

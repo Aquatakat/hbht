@@ -174,7 +174,7 @@ public sealed class MagicAndSkillParityTests(Na10Import fixture)
                             // The old: the action on a twin party, its line by the old code.
                             var twin = Build(seed);
                             var (healer, who) = (twin.Members.ElementAt(user), twin.Members.ElementAt(target));
-                            var restored = stat is { } s ? StatId.FromRecord(stats[s]) : (Stat?)null;
+                            var restored = stat is { } s ? Stat.Of(stats[s]) : (Stat?)null;
                             var result = SkillActions.Use(twin, healer, choice, who, new Lcg(stream), restored);
                             var expected = OldHealed(healer, who, result, restored is { } r ? healer.Rules[r].Name : null);
 

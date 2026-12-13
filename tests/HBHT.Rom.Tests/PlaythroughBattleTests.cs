@@ -279,7 +279,7 @@ public sealed class PlaythroughBattleTests(Na10Import fixture, ITestOutputHelper
         // (Combatant.GainSkillExperience).
         Assert.Equal(HostRun.Done, host.RunUntil(h => h.Session.Menu is { IsOpen: true, Window: PostBattleMenu }, 100_000));
         var before = party.Members.ToDictionary(m => m.Entity, m => (Exp: m.SpendableExp,
-            Stats: Enum.GetValues<Stat>().ToDictionary(s => s, m.Stats.Trained), Skills: SkillId.All.ToDictionary(s => s, m.Skills.Base),
+            Stats: Stat.Original.ToDictionary(s => s, m.Stats.Trained), Skills: SkillId.Original.ToDictionary(s => s, m.Skills.Base),
             Spells: m.Spells.ToDictionary(s => s.Spell.Id, s => s.Level)));
         Assert.Equal(HostRun.Done, host.RunUntil(h => h.PlayerHasControl, 100_000));
         Report(host, pilot, levelling);
@@ -313,12 +313,12 @@ public sealed class PlaythroughBattleTests(Na10Import fixture, ITestOutputHelper
             // Each is raised a level at a time from where it stood.
             foreach (var g in bought.GroupBy(p => (p.Pick.Stat, p.Pick.Skill, p.Pick.Spell?.Id)))
                 Assert.Equal(Enumerable.Range(g.First().Pick.From, g.Count()), g.Select(p => p.Pick.From));
-            foreach (var stat in Enum.GetValues<Stat>().Where(s => s != Stat.Level))
+            foreach (var stat in Stat.Original.Where(s => s != Stat.Level))
             {
                 Assert.Equal(was.Stats[stat] + bought.Count(p => p.Pick.Stat == stat), member.Stats.Trained(stat));
                 Assert.True(member.Stats.Trained(stat) <= member.Rules[stat].BaseCap);
             }
-            foreach (var skill in SkillId.All)
+            foreach (var skill in SkillId.Original)
                 Assert.True(was.Skills[skill] + bought.Count(p => p.Pick.Skill == skill) == member.Skills.Base(skill),
                     $"{member.Name}'s {skill}: {was.Skills[skill]} + {bought.Count(p => p.Pick.Skill == skill)} bought, now {member.Skills.Base(skill)}");
             Assert.Equal(was.Spells.Count, member.Spells.Count);

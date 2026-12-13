@@ -11,9 +11,10 @@ namespace HBHT.Plugins.Saves;
 public sealed record SaveUpconversion(int From, IReadOnlyList<string> Dropped);
 
 /// <summary>
-/// Brings a format-1 save up to format 2 (ADR 0037) by rewriting its JSON before it's read: format 1 is the save as the port wrote
-/// it before the data format overhaul (docs/systems/saves.md), which renamed the IDs it names and one field. Nothing is asked of the
-/// player: what can't be brought up is left out and said in <see cref="SaveUpconversion.Dropped"/>.
+/// Brings an older save up to the current format (ADR 0037) by rewriting its JSON before it's read, one format at a time
+/// (docs/systems/saves.md#older-formats): format 1 is the save as the port wrote it before the data format overhaul, which renamed the IDs it
+/// names and one field; format 2 named a member's stats and skills, and a memory's skill, by the original's names and numbers rather than by record.
+/// Nothing is asked of the player: what can't be brought up is left out and said in <see cref="SaveUpconversion.Dropped"/>.
 /// </summary>
 public static class SaveUpconverter
 {
@@ -74,6 +75,83 @@ public static class SaveUpconverter
         Rename(save);
         save["format"] = 2;
         return dropped;
+    }
+
+    /// <summary>Format 2's names of the original's stats, in 1.0's numbers (<c>aidyn:stat/0</c>–<c>6</c>).</summary>
+    private static readonly string[] Format2Stats = ["intelligence", "willpower", "dexterity", "endurance", "strength", "stamina", "level"];
+
+    /// <summary>Format 2's names of the original's skills (<c>aidyn:skill/0</c>–<c>11</c>).</summary>
+    private static readonly string[] Format2Skills =
+        ["alchemist", "diplomat", "healer", "loremaster", "mechanic", "merchant", "ranger", "stealth", "thief", "troubadour", "warrior", "wizard"];
+
+    /// <summary>Format 2's names of the original's weapon skills (<c>aidyn:weaponskill/0</c>–<c>10</c>); the shield was <c>shieldSkill</c>.</summary>
+    private static readonly string[] Format2WeaponSkills =
+        ["bite", "breath", "claw", "hafted", "missile", "pole", "spit", "sting", "sword", "thrown", "tusk"];
+
+    /// <summary>
+    /// Rewrites a format-2 save's JSON as format 3, in place: each member's and kept sheet's <c>trained</c> and <c>current</c> keyed by
+    /// stat record, its <c>skills</c>, <c>weaponSkills</c> and <c>shieldSkill</c> one map keyed by skill record, and each memory's skill a record.
+    /// Format 2 named the original's alone, so nothing is left out.
+    /// </summary>
+    public static IReadOnlyList<string> FromFormat2(JsonObject save)
+    {
+        if (save["party"] is JsonObject party)
+        {
+            foreach (var list in new[] { party["members"], party["kept"] }.OfType<JsonArray>())
+            {
+                foreach (var sheet in list.OfType<JsonObject>())
+                    Sheet(sheet);
+            }
+        }
+        if (save["memories"] is JsonArray memories)
+        {
+            foreach (var memory in memories.OfType<JsonObject>())
+            {
+                if (memory["skill"] is JsonValue skill && skill.TryGetValue(out int n))
+                    memory["skill"] = Id(RecordTypes.Skill, n);
+            }
+        }
+        save["format"] = 3;
+        return [];
+
+        static void Sheet(JsonObject sheet)
+        {
+            foreach (var which in new[] { "trained", "current" })
+            {
+                if (sheet[which] is JsonObject stats)
+                    sheet[which] = Keyed(stats, Format2Stats, RecordTypes.Stat);
+            }
+            var skills = new JsonObject();
+            if (sheet["skills"] is JsonObject named)
+                Merge(skills, Keyed(named, Format2Skills, RecordTypes.Skill));
+            if (sheet["weaponSkills"] is JsonObject weapons)
+                Merge(skills, Keyed(weapons, Format2WeaponSkills, RecordTypes.WeaponSkill));
+            if (sheet["shieldSkill"] is JsonValue shield)
+                skills[Id(RecordTypes.WeaponSkill, 11)] = shield.DeepClone();
+            sheet.Remove("weaponSkills");
+            sheet.Remove("shieldSkill");
+            sheet["skills"] = skills;
+        }
+
+        // A name format 2 had, by its place in the original's numbers, as its record; JSON's names are read case-blind, as the save was.
+        static JsonObject Keyed(JsonObject named, string[] names, string type)
+        {
+            var keyed = new JsonObject();
+            for (var n = 0; n < names.Length; n++)
+            {
+                if (named.FirstOrDefault(p => string.Equals(p.Key, names[n], StringComparison.OrdinalIgnoreCase)).Value is { } value)
+                    keyed[Id(type, n)] = value.DeepClone();
+            }
+            return keyed;
+        }
+
+        static void Merge(JsonObject into, JsonObject from)
+        {
+            foreach (var (key, value) in from)
+                into[key] = value?.DeepClone();
+        }
+
+        static string Id(string type, int n) => RecordId.Decimal(type, n).ToString();
     }
 
     /// <summary>A record ID as format 2 names it: the renames of items, entities, scripts and minimaps, which need nothing but the ID.</summary>

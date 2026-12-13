@@ -100,7 +100,7 @@ public sealed class PlaythroughPlannerTests(Na10Import fixture)
         // tree lost her amulet (234) and the Jundar Gate's riddle after it (479, 4239, 5158).
         var game = GameState.NewGame(Plugins);
         var alaron = game.Party.Members.Single();
-        var troubadour = (int)HBHT.Core.Characters.Skill.Troubadour;
+        var troubadour = ((HBHT.Core.Characters.SkillId)HBHT.Core.Characters.Skill.Troubadour).Record;
         alaron.Skills.Modify(HBHT.Core.Characters.Skill.Troubadour, 1 - alaron.Skills.Modified(HBHT.Core.Characters.Skill.Troubadour));
         alaron.Stats.ChangeModified(HBHT.Core.Characters.Stat.Dexterity, 11 - alaron.Stats.Modified(HBHT.Core.Characters.Stat.Dexterity));
         var chance = CodeGates.RollChance(game, troubadour, 2, 21);

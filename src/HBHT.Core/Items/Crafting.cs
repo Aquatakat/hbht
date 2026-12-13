@@ -56,7 +56,7 @@ public static class Crafting
     /// (<c>WidgetArmorCraft</c>). A recipe of a skill that crafts nothing isn't offered.
     /// </summary>
     public static IEnumerable<RecipeRecord> Offered(Party party, Character member, IEnumerable<RecipeRecord> recipes) => recipes.Where(r =>
-        SkillId.TryFromRecord(r.Skill) is { } skill && SkillActions.Craft(member.Rules, skill) switch
+        SkillId.TryOf(r.Skill) is { } skill && SkillActions.Craft(member.Rules, skill) switch
         {
             CraftManner.Potion => r.Level <= member.Skills.Modified(skill),
             CraftManner.Armor => r.Level <= member.Skills.Base(skill) && r.Ingredients.All(i => party.Inventory.Count(i.Item) >= i.Count),
@@ -65,7 +65,7 @@ public static class Crafting
 
     /// <summary>Makes something from a recipe in its skill's manner; a skill that crafts nothing makes nothing.</summary>
     public static CraftResult Make(Party party, Character member, RecipeRecord recipe, IRandom random) =>
-        SkillId.TryFromRecord(recipe.Skill) is { } skill ? SkillActions.Craft(member.Rules, skill) switch
+        SkillId.TryOf(recipe.Skill) is { } skill ? SkillActions.Craft(member.Rules, skill) switch
         {
             CraftManner.Potion => Brew(party, member, recipe, random),
             CraftManner.Armor => MakeArmor(party, member, recipe, random),
@@ -86,7 +86,7 @@ public static class Crafting
             return CraftResult.StackFull;
         foreach (var ingredient in recipe.Ingredients)
             inventory.Take(ingredient.Item, ingredient.Count);
-        if (SkillId.TryFromRecord(recipe.Skill) is not { } skill || member.Skills.Modified(skill) < recipe.Level)
+        if (SkillId.TryOf(recipe.Skill) is not { } skill || member.Skills.Modified(skill) < recipe.Level)
             return CraftResult.TooLow;
         var step = CraftCheck(member, skill, random);
         if (step == 0 || step < recipe.Step)
@@ -104,7 +104,7 @@ public static class Crafting
     {
         var inventory = party.Inventory;
         // 1.0 masks the sum to 15 bits before it's doubled, which leaves the doubled sum's 16 bits, the check's total, as they are.
-        var step = SkillId.TryFromRecord(recipe.Skill) is { } skill ? CraftCheck(member, skill, random) : 0;
+        var step = SkillId.TryOf(recipe.Skill) is { } skill ? CraftCheck(member, skill, random) : 0;
         if (recipe.Ingredients.Any(i => inventory.Count(i.Item) < i.Count))
             return CraftResult.MissingIngredients;
         foreach (var ingredient in recipe.Ingredients)

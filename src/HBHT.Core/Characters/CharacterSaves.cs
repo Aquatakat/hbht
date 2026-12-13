@@ -57,9 +57,7 @@ public sealed class CharacterSaves(PluginSet plugins, CharacterRules rules, Item
     /// <summary>A character sheet as a save holds it (<c>SaveParty::SaveCharSheet</c>).</summary>
     public static SaveCharacter Save(Character member)
     {
-        var stats = Enumerable.Range(0, CharacterRules.StatCount).Select(s => (Stat)s).ToList();
-        var (skills, weaponSkills, shieldSkill) = SkillSlots.Split(
-            [.. SkillId.All.Select(i => member.Skills.RawBase(i) is var level and >= 0 ? level : (int?)null)]);
+        var stats = member.Rules.StatIds;
         var worn = member.Equipment;
         return new SaveCharacter(member.Entity)
         {
@@ -67,11 +65,9 @@ public sealed class CharacterSaves(PluginSet plugins, CharacterRules rules, Item
             TrueName = member.TrueName,
             TotalExp = member.TotalExp,
             SpendableExp = member.SpendableExp,
-            Trained = SaveStats.From([.. stats.Select(member.Stats.Trained)]),
-            Current = SaveStats.From([.. stats.Select(member.Stats.Current)]),
-            Skills = skills,
-            WeaponSkills = weaponSkills,
-            ShieldSkill = shieldSkill,
+            Trained = stats.ToDictionary(s => s.Record, member.Stats.Trained),
+            Current = stats.ToDictionary(s => s.Record, member.Stats.Current),
+            Skills = member.Rules.SkillIds.Where(s => member.Skills.RawBase(s) >= 0).ToDictionary(s => s.Record, member.Skills.RawBase),
             Weapon = Item(worn.Weapon),
             Armor = Item(worn.Armor),
             Shield = Item(worn.Shield),
@@ -97,15 +93,22 @@ public sealed class CharacterSaves(PluginSet plugins, CharacterRules rules, Item
             problems.Add($"{saved.Entity} isn't a character any plugin has.");
             return null;
         }
-        var trained = saved.Trained.ToArray();
-        var current = saved.Current.ToArray();
+        // A stat or skill the save doesn't name, such as one a mod installed since adds, starts as the record starts it; one no plugin has
+        // any more is left out, and said.
+        foreach (var id in saved.Trained.Keys.Concat(saved.Current.Keys).Distinct().Where(id => Stat.TryOf(id) is not { } s || !rules.Has(s)))
+            problems.Add($"{entity.Name}'s {id} isn't a stat any plugin has.");
+        foreach (var id in saved.Skills.Keys.Where(id => SkillId.TryOf(id) is not { } s || !rules.Has(s)))
+            problems.Add($"{entity.Name}'s {id} isn't a skill any plugin has.");
+        var starts = Character.StatValues(entity, rules);
+        var trained = rules.StatIds.Select((s, i) => saved.Trained.GetValueOrDefault(s.Record, starts[i])).ToArray();
+        var current = rules.StatIds.Select((s, i) => saved.Current.GetValueOrDefault(s.Record, trained[i])).ToArray();
         var stats = new CharacterStats(rules, trained, current, trained, current);
 
-        var recorded = Character.SkillLevels(entity);
-        var levels = SkillSlots.ToArray(saved.Skills, saved.WeaponSkills, saved.ShieldSkill);
+        var recorded = Character.SkillLevels(entity, rules);
         // CharSkills::LoadOne: a skill the record can't learn stays unlearnable. The modified level starts at the
         // base, or at 0 for one that can't be learnt, as the checkpoints hold it.
-        var skills = new CharacterSkills(rules, [.. levels.Select((level, i) => recorded[i] is null ? null : (int?)(sbyte)(level ?? 0))]);
+        var skills = new CharacterSkills(rules, [.. rules.SkillIds.Select((s, i) =>
+            recorded[i] is not { } start ? null : (int?)(sbyte)(saved.Skills.TryGetValue(s.Record, out var level) ? level : start))]);
 
         var spells = new List<LearnedSpell>();
         foreach (var known in saved.Spells)

@@ -22,7 +22,7 @@ public sealed record SaveGame
     /// The format's version, raised when it changes in a way older readers can't follow. 2 since the data format overhaul
     /// (ADR 0037); a format-1 save is brought up as it's read (<see cref="SaveUpconverter"/>).
     /// </summary>
-    public const int CurrentFormat = 2;
+    public const int CurrentFormat = 3;
 
     public int Format { get; init; } = CurrentFormat;
 
@@ -133,18 +133,17 @@ public sealed record SaveCharacter(RecordId Entity)
 
     public uint SpendableExp { get; init; }
 
-    /// <summary>The stats as trained, the level among them (<c>CharStats_s.Base</c>).</summary>
-    public required SaveStats Trained { get; init; }
+    /// <summary>The stats as trained, the level among them (<c>CharStats_s.Base</c>), by record: the original's and a mod's.</summary>
+    public required IReadOnlyDictionary<RecordId, int> Trained { get; init; }
 
-    /// <summary>Trained less damage (<c>CharStats_s.health</c>).</summary>
-    public required SaveStats Current { get; init; }
+    /// <summary>Trained less damage (<c>CharStats_s.health</c>), by record.</summary>
+    public required IReadOnlyDictionary<RecordId, int> Current { get; init; }
 
-    /// <summary>Base skill levels. One the entity can never learn stays so, whatever this says.</summary>
-    public SkillLevels Skills { get; init; } = new();
-
-    public WeaponSkillLevels WeaponSkills { get; init; } = new();
-
-    public int? ShieldSkill { get; init; }
+    /// <summary>
+    /// Base levels of the skills, weapon skills and the shield, by record, leaving out those it can't learn. One the entity can never learn stays
+    /// so, whatever this says.
+    /// </summary>
+    public IReadOnlyDictionary<RecordId, int> Skills { get; init; } = new Dictionary<RecordId, int>();
 
     public SaveItem? Weapon { get; init; }
 
@@ -171,13 +170,17 @@ public sealed record SavePotion(RecordId Potion, uint Timer)
     public int Power { get; init; }
 }
 
-/// <summary>Intelligence to Level (stats 0–6), as bytes.</summary>
-public sealed record SaveStats(int Intelligence, int Willpower, int Dexterity, int Endurance, int Strength, int Stamina, int Level)
+/// <summary>The original's stats as a save keys them.</summary>
+public static class SaveStats
 {
-    public static SaveStats From(IReadOnlyList<int> values) =>
-        new(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
+    /// <summary>The original's seven, Intelligence to Level (<c>aidyn:stat/0</c>–<c>6</c>), by record, from their values in 1.0's order.</summary>
+    public static IReadOnlyDictionary<RecordId, int> From(IReadOnlyList<int> values) =>
+        values.Count == 7 ? values.Select((v, i) => (Id: RecordId.Decimal(RecordTypes.Stat, i), v)).ToDictionary(p => p.Id, p => p.v)
+            : throw new ArgumentException("The original has seven stats, Intelligence to Level.", nameof(values));
 
-    public int[] ToArray() => [Intelligence, Willpower, Dexterity, Endurance, Strength, Stamina, Level];
+    /// <summary>The original's seven in 1.0's order, 0 for one the save leaves out.</summary>
+    public static int[] Original(IReadOnlyDictionary<RecordId, int> stats) =>
+        [.. Enumerable.Range(0, 7).Select(i => stats.GetValueOrDefault(RecordId.Decimal(RecordTypes.Stat, i)))];
 }
 
 /// <summary>An item as one is held: what's left in its battery and its spell's charges, if it has them.</summary>
@@ -200,12 +203,12 @@ public sealed record SaveStack(RecordId Item, int Quantity)
 /// <param name="Kind">
 /// <c>RandomLine</c>, <c>SkillCheck</c>, <c>Opened</c> or <c>Beaten</c>, as <c>HBHT.Core.MapObjects.MemoryKind</c> names them.
 /// </param>
-/// <param name="Skill">For a skill check, the skill (0–11).</param>
+/// <param name="Skill">For a skill check, the skill's record (<c>aidyn:skill/n</c>, or a mod's).</param>
 /// <param name="Value">A random line's roll (0–100) or a skill check's step.</param>
 /// <param name="Lifetime">Map loads it lasts.</param>
 public sealed record SaveMemory(RecordId MapObject, string Kind, int Value, int Lifetime)
 {
-    public int? Skill { get; init; }
+    public RecordId? Skill { get; init; }
 }
 
 /// <summary>The states of the random streams (ADR 0006).</summary>
@@ -239,9 +242,10 @@ public static class SaveFile
     public static SaveGame Read(string path, PluginSet? plugins = null) => Parse(File.ReadAllText(path), plugins);
 
     /// <summary>
-    /// Reads a save. One of format 1, or with no format, which only format 1's writers left out, is brought up to format 2 first,
-    /// silently (ADR 0037), finding its map objects' chunks in <paramref name="plugins"/>; what that leaves out is in
-    /// <see cref="SaveGame.Upconverted"/>. A format-2 save doesn't need the plugins. A newer format than this version's is refused.
+    /// Reads a save. One of an older format, or with no format, which only format 1's writers left out, is brought up to the current
+    /// format first, a format at a time and silently (ADR 0037), a format-1 save finding its map objects' chunks in <paramref name="plugins"/>;
+    /// what that leaves out is in <see cref="SaveGame.Upconverted"/>. A save of format 2 or later doesn't need the plugins. A newer format than
+    /// this version's is refused.
     /// </summary>
     public static SaveGame Parse(string json, PluginSet? plugins = null)
     {
@@ -253,8 +257,15 @@ public static class SaveFile
         if (format < 1)
             throw new InvalidDataException($"The save's format is {format}, which no version wrote.");
         SaveUpconversion? upconverted = null;
-        if (format == 1)
-            upconverted = new SaveUpconversion(format, SaveUpconverter.FromFormat1(node, plugins));
+        if (format < SaveGame.CurrentFormat)
+        {
+            var dropped = new List<string>();
+            if (format == 1)
+                dropped.AddRange(SaveUpconverter.FromFormat1(node, plugins));
+            if (format <= 2)
+                dropped.AddRange(SaveUpconverter.FromFormat2(node));
+            upconverted = new SaveUpconversion(format, dropped);
+        }
         var save = node.Deserialize<SaveGame>(PluginJson.Options) ?? throw new JsonException("The save is empty.");
         return upconverted is null ? save : save with { Upconverted = upconverted };
     }

@@ -261,9 +261,12 @@ public sealed class MagicImportTests(Na10Import fixture)
     {
         var magic = fixture.Data.Set.Singleton<MagicRecord>();
         Assert.Equal(RecordId.Decimal(RecordTypes.Magic, 0), magic.Id);
-        Assert.Equal((4, 6, 1, 5), (magic.Chance.Intelligence, magic.Chance.Level, magic.Chance.CasterLevel, magic.Chance.Minimum));
+        static string Weights(IReadOnlyDictionary<RecordId, int>? weights) => string.Join(", ", (weights ?? new Dictionary<RecordId, int>()).Select(w => $"{w.Key} {w.Value}"));
+        // Intelligence × 4 + the cast's level × 6 + the base Level, at least 5; Willpower × 3 + Endurance + the base Level.
+        Assert.Equal(("aidyn:stat/0 4", "aidyn:stat/6 1", 6, 5), (Weights(magic.Chance.Stats), Weights(magic.Chance.BaseStats), magic.Chance.Level, magic.Chance.Minimum));
         Assert.Equal(new DayFactors(0.75f, 1.25f, 1.25f, 0.75f, 0.75f), magic.Chance.ByPartOfDay);
-        Assert.Equal((3, 1, 1, 0.75f, 1.25f), (magic.Resist.Willpower, magic.Resist.Endurance, magic.Resist.Level, magic.Resist.SameAspect, magic.Resist.OtherAspect));
+        Assert.Equal(("aidyn:stat/1 3, aidyn:stat/3 1", "aidyn:stat/6 1", 0.75f, 1.25f),
+            (Weights(magic.Resist.Stats), Weights(magic.Resist.BaseStats), magic.Resist.SameAspect, magic.Resist.OtherAspect));
         Assert.Equal((600, 2, BattleData.Spell, 10, 15, 7), (magic.RoundTicks, magic.MostDisabled, magic.Improvement, magic.MaxLevel, magic.SpellEffects, magic.PotionEffects));
         // The potion kept after a battle, the Stealth potion, is its item's own flag now (docs/systems/items.md#the-records).
         Assert.Equal([Potion(16)], fixture.Data.Set.All<ItemRecord>(RecordTypes.Item).Where(i => i.KeptAfterBattle).Select(i => i.Id));

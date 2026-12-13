@@ -79,10 +79,10 @@ internal static class EffectRules
         switch (record.Effects[index])
         {
             case StatEffect s:
-                sheet.AddStat(StatId.FromRecord(s.Stat), s.Amount.At(power));
+                sheet.AddStat(Stat.Of(s.Stat), s.Amount.At(power));
                 break;
             case SkillEffect s:
-                sheet.Skills.Modify(SkillId.FromRecord(s.Skill), s.Amount.At(power));
+                sheet.Skills.Modify(SkillId.Of(s.Skill), s.Amount.At(power));
                 break;
             // A potion's, the Defence potion's or Acid's corrosion, isn't on the sheet: the total adds it (Character.PotionProtection).
             case ProtectionEffect p when !record.IsPotion:
@@ -125,12 +125,13 @@ internal static class EffectRules
             case DrainStatEffect d:
             {
                 // 0x80071B0C: a stat drawn, then the dice, off the base and modified values, unbounded.
-                var stat = StatId.FromRecord(d.Stats[(int)random.RollD(1, d.Stats.Count) - 1]);
+                var stat = Stat.Of(d.Stats[(int)random.RollD(1, d.Stats.Count) - 1]);
                 var amount = (byte)(random.RollD(d.Dice.Count, d.Dice.Sides) + d.Dice.Flat);
                 sheet.Stats.ChangeBase(stat, -amount);
                 record.Amounts[index] = amount;
-                record.DrainedStat = (int)stat;
-                record.Margin = (int)stat;
+                record.DrainedStat = stat;
+                // 1.0 keeps the stat's number as the margin, which dispelling and curing then weigh; a mod's is its place in the rules.
+                record.Margin = sheet.Rules.IndexOf(stat);
                 break;
             }
         }
@@ -167,10 +168,10 @@ internal static class EffectRules
         switch (record.Effects[index])
         {
             case StatEffect s:
-                sheet.SubStat(StatId.FromRecord(s.Stat), s.Amount.At(power));
+                sheet.SubStat(Stat.Of(s.Stat), s.Amount.At(power));
                 break;
             case SkillEffect s:
-                sheet.Skills.Modify(SkillId.FromRecord(s.Skill), -s.Amount.At(power));
+                sheet.Skills.Modify(SkillId.Of(s.Skill), -s.Amount.At(power));
                 break;
             case ProtectionEffect p when !record.IsPotion:
                 sheet.Protection = (byte)(sheet.Protection - p.Amount.At(power) + (p.Leaves?.At(power) ?? 0));
@@ -193,7 +194,7 @@ internal static class EffectRules
                 target.Host?.ReleasePartOfDay();
                 break;
             case DrainStatEffect:
-                sheet.SubStat((Stat)record.DrainedStat, -record.Amounts[index]);
+                sheet.SubStat(record.DrainedStat, -record.Amounts[index]);
                 break;
         }
     }

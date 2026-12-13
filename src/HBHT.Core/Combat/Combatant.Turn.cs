@@ -31,7 +31,7 @@ public sealed partial class Combatant
     public void UpdateRadius(Battle battle)
     {
         var rules = battle.Rules.Field;
-        var radius = StatId.TryFromRecord(rules.By) is { } by ? RadiusFor(Sheet.Rules[by], Sheet.Stats.Modified(by)) : 0;
+        var radius = Stat.TryOf(rules.By) is { } by ? RadiusFor(Sheet.Rules[by], Sheet.Stats.Modified(by)) : 0;
         radius = RadiusWithEffects(radius);
         Flags &= ~CombatantFlags.Engaged;
         if (!battle.FreeOfOpponents(this))
@@ -161,7 +161,7 @@ public sealed partial class Combatant
     /// </summary>
     public void UpdateActive(Battle battle)
     {
-        var able = !IsImmobilised && battle.Rules.Round.Acting.All(s => StatId.TryFromRecord(s) is not { } stat || Sheet.Stats.Modified(stat) != 0);
+        var able = !IsImmobilised && battle.Rules.Round.Acting.All(s => Stat.TryOf(s) is not { } stat || Sheet.Stats.Modified(stat) != 0);
         Flags = able ? Flags | CombatantFlags.Active : Flags & ~CombatantFlags.Active;
     }
 

@@ -163,14 +163,14 @@ public sealed class HitFormulas(Hitting rules)
             };
         }
         if (read.Stat is { } stat)
-            return StatId.TryFromRecord(stat) is { } s ? read.Base ? c.Stats.Base(s) : c.Stats.Modified(s) : 0;
+            return Stat.TryOf(stat) is { } s ? read.Base ? c.Stats.Base(s) : c.Stats.Modified(s) : 0;
         return read.Skill is { } skill ? SkillLevel(c, skill) : 0;
     }
 
     /// <summary>How many of a stat's tiers its modified value is above (<c>Combatant.StrengthTier</c>, <c>0x80062008</c>, for Strength).</summary>
     private static int Tier(Character c, RecordId? stat)
     {
-        if (stat is not { } id || StatId.TryFromRecord(id) is not { } s)
+        if (stat is not { } id || Stat.TryOf(id) is not { } s)
             return 0;
         var tiers = c.Rules[s].Tiers ?? [];
         var value = c.Stats.Modified(s);
@@ -182,9 +182,9 @@ public sealed class HitFormulas(Hitting rules)
         return tiers.Count;
     }
 
-    /// <summary>A skill's or weapon skill's modified level; a mod's own skill, which no character holds, is 0.</summary>
+    /// <summary>A skill's or weapon skill's modified level; one no plugin has is 0.</summary>
     private static int SkillLevel(Character c, RecordId skill) =>
-        SkillId.TryFromRecord(skill) is { } id ? c.Skills.Modified(id) : 0;
+        SkillId.TryOf(skill) is { } id ? c.Skills.Modified(id) : 0;
 
     /// <summary>Whether a condition holds, and the two are more than <paramref name="beyond"/> cells apart.</summary>
     private static bool Holds(HitCondition? when, int? beyond, in HitScene scene)

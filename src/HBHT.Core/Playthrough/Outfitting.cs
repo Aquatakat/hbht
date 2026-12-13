@@ -309,15 +309,15 @@ public sealed class Outfitting(IMenuPolicy? inner = null) : IMenuPolicy
             if (worn is null)
                 return;
             foreach (var (stat, by) in worn.Bonuses.Stats ?? new Dictionary<RecordId, int>())
-                if (StatId.TryFromRecord(stat) is { } s)
+                if (Characters.Stat.TryOf(stat) is { } s)
                     stats[s] = stats.GetValueOrDefault(s) + sign * by;
             foreach (var (skill, by) in worn.Bonuses.Skills ?? new Dictionary<RecordId, int>())
-                if (SkillId.TryFromRecord(skill) is { } k)
+                if (SkillId.TryOf(skill) is { } k)
                     skills[k] = skills.GetValueOrDefault(k) + sign * by;
         }
         Wear(replaced, -1);
         Wear(item, 1);
-        float Stat(Stat s) => member.Stats.Modified(s) + stats.GetValueOrDefault(s);
+        float Stat(Characters.Stat s) => member.Stats.Modified(s) + stats.GetValueOrDefault(s);
         float SkillOf(SkillId k) => member.Skills.Modified(k) + skills.GetValueOrDefault(k);
 
         // What the item adds to stats the formula below doesn't read, flat; Dexterity twice, as defence.
@@ -325,8 +325,8 @@ public sealed class Outfitting(IMenuPolicy? inner = null) : IMenuPolicy
         var bonuses = 0f;
         foreach (var (stat, by) in item.Bonuses.Stats ?? new Dictionary<RecordId, int>())
         {
-            if (StatId.TryFromRecord(stat) is not { } s || s == Characters.Stat.Stamina
-                || weapon is not null && s is Characters.Stat.Strength or Characters.Stat.Endurance or Characters.Stat.Level)
+            if (Characters.Stat.TryOf(stat) is not { } s || s == Characters.Stat.Stamina
+                || weapon is not null && (s == Characters.Stat.Strength || s == Characters.Stat.Endurance || s == Characters.Stat.Level))
                 continue;
             bonuses += s == Characters.Stat.Dexterity ? 2 * by : by;
         }
@@ -334,7 +334,7 @@ public sealed class Outfitting(IMenuPolicy? inner = null) : IMenuPolicy
         {
             case ItemKind.Weapon when weapon is { Missile: null }:
             {
-                if (SkillId.TryFromRecord(weapon.Skill) is not { } skill)
+                if (SkillId.TryOf(weapon.Skill) is not { } skill)
                     return null;
                 var level = Stat(Characters.Stat.Level);
                 var chance = Stat(Characters.Stat.Strength) + Stat(Characters.Stat.Endurance) + level + weapon.Hit

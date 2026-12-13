@@ -40,7 +40,7 @@ public sealed class Trainer
     /// </summary>
     public static Trainer From(EntityRecord keeper, EntitySheet sheet, CharacterRules rules, Func<RecordId, SpellRecord> spells) => new(
         keeper.Id,
-        new CharacterSkills(rules, SkillSlots.ToArray(sheet)),
+        new CharacterSkills(rules, [.. rules.Skills.Select(s => sheet.SkillLevel(s.Id) ?? s.Starts)]),
         [.. sheet.Spells.Select(s => (spells(s.Spell), (int)(byte)s.Level))],
         keeper.TrainsFree);
 

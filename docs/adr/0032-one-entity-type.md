@@ -23,4 +23,4 @@ Facts about one entity were kept in lists on the combat and progression singleto
 - References to the four twins' dialogue entity IDs change, and `dialogentity` is gone. Saves don't name dialogue entities, so only the item IDs (0031) need the save format's upconverter.
 - One person is one record, so a cut-scene can't start with a body that isn't the speaker the scene names.
 - A mod gives its characters levels in its own skills and stats, and its entities' combat traits don't conflict with another mod's.
-- The core still holds the original's 24 skill slots and six attributes in a row; a mod's own skills and stats are read from the record but not yet played. Scripts' skill and stat checks still take the original's numbers until the scripts are typed.
+- A character holds its stats and skills by record, so a mod's own play as the original's do (Dec 13, 2026, [characters](../systems/characters.md#a-mods-own-stats-and-skills)).

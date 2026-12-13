@@ -41,7 +41,7 @@ public sealed class TurnOrder
     public void Build(Battle battle, IRandom random)
     {
         var n = battle.InPlay;
-        var by = StatId.TryFromRecord(battle.Rules.Round.TurnsBy);
+        var by = Stat.TryOf(battle.Rules.Round.TurnsBy);
         var turns = new int[n];
         var none = new bool[n];
         int all = 0, party = 0, enemies = 0, most = 0;

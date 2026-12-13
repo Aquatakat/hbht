@@ -578,7 +578,8 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
     // lockpicking_check: picked, it's unlocked, and closing the message uses it again; a door's picked flag is set then.
     private void PickLock(LoadedMap map, MapObject o, int level)
     {
-        var thief = Party.MostSkilled(Skill.Thief);
+        // Who the line names: the picker of the lock check's skill (1.0's Thief), as Containers.PickLock finds them.
+        var thief = Party.Checks?.For(CheckUse.Lock) is var (skill, check) ? SkillCheckRules.Maker(Party, skill, check) : null;
         var result = o is ContainerObject ? map.Container(o.Index)!.PickLock(Party) : Containers.PickLock(Party, level);
         var message = result switch
         {

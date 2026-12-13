@@ -208,8 +208,10 @@ public static class BasePlugin
     /// 102 writes the wanderers record's <c>chase.sight</c> (docs/systems/wanderers.md#wandering-noticing-and-chasing), the explosion record's
     /// <c>fire</c>, <c>thrown</c>, <c>flames</c> and <c>burst</c> (docs/systems/map-objects.md#containers), and the weather record's <c>skyChange</c>,
     /// <c>area</c> and its looks' sizes and fades (docs/systems/weather.md#rain-and-snow).
+    /// 103 writes the magic record's cast and resist weights as maps by stat, <c>chance.stats</c> and <c>baseStats</c>, <c>resist.stats</c> and
+    /// <c>baseStats</c>, in place of their fields named for the original's stats (docs/systems/characters.md#a-mods-own-stats-and-skills).
     /// </summary>
-    public const int ImporterVersion = 102;
+    public const int ImporterVersion = 103;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

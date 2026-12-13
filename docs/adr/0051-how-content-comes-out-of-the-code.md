@@ -15,7 +15,7 @@ The data format overhaul of November 2026 (one item type, one entity type, enums
 - **One type for what a modder would call one kind of thing.** Weapons, armor and potions are items with a `kind`; everyone who stands, talks or fights is an entity. What only some of a type have is an optional group on it (an item's `weapon`, an entity's `sheet`), refused where it doesn't belong.
 - **A fact about one record is a field on that record**, not an entry in a list on a singleton. A list is replaced whole when patched ([0005](0005-plugin-format.md)), so two mods that each add to one conflict; two mods that each set a field on their own records don't.
 - **A closed list the original numbers becomes records**, keyed by the original's numbers, where a mod could want another: schools, elements, weapon skills, animation requests, aspects. What a record holds per stat, skill or element is a map keyed by record ID.
-- **The code names no base record where a record can name it.** A rule that goes by a stat or a skill is told which by its record (the combat record's `turnsBy`, the AI's `leader`), and nothing in the code names an entity ([0049](0049-the-player-is-the-partys-leader.md)). Where the engine itself must ask for one (the idle request, the original's 24 skill slots), [hardcoded content](../hardcoded-content.md) lists it.
+- **The code names no base record where a record can name it.** A rule that goes by a stat or a skill is told which by its record (the combat record's `turnsBy`, the AI's `leader`), and nothing in the code names an entity ([0049](0049-the-player-is-the-partys-leader.md)). Where the engine itself must ask for one (the idle request, the hit points' stats, the Wizard that gates spells), [hardcoded content](../hardcoded-content.md) lists it. What a character holds per stat or skill is keyed by record too, so a mod's own play as the original's do ([characters](../systems/characters.md#a-mods-own-stats-and-skills)).
 - **Rules for the whole game are a singleton record** (`aidyn:combat/0`, `aidyn:magic/0`). Where one creature or place could want rules of its own, they're a type of their own instead, whose `/0` is 1.0's, and the entity or map object may name another (`aidyn:ai/0`, `aidyn:wanderers/0`). A mod changes everyone's by patching `/0`, field by field.
 
 ### Formulas
@@ -27,7 +27,7 @@ The data format overhaul of November 2026 (one item type, one entity type, enums
 
 ### What stays the engine's
 
-- **Behaviour stays code, named, and picked by data** (0008's layer 3): the AI's styles, the two crafting manners, an ambush's line of sight, the order an action is carried out in. So does the engine's room: 12 enemies in a list, 24 skill slots. A record's numbers stay within it.
+- **Behaviour stays code, named, and picked by data** (0008's layer 3): the AI's styles, the two crafting manners, an ambush's line of sight, the order an action is carried out in. So does the engine's room: 12 enemies in a list, four in the party. A record's numbers stay within it.
 - The system's doc says what stays, so a modder knows where JSON ends.
 
 ### What a slice owes

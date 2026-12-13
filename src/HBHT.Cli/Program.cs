@@ -617,7 +617,7 @@ static int SaveShow(string path)
     Console.WriteLine($"Gold        {game.Party.Gold:N0}");
     foreach (var member in game.Party.Members)
     {
-        var stats = string.Join(" ", Enum.GetValues<HBHT.Core.Characters.Stat>().Take(6).Select(s => $"{s.ToString()[..3]} {member.Stats.Modified(s)}"));
+        var stats = string.Join(" ", member.Rules.StatIds.Where(s => s != HBHT.Core.Characters.Stat.Level).Select(s => $"{member.Rules[s].Name[..Math.Min(3, member.Rules[s].Name.Length)]} {member.Stats.Modified(s)}"));
         Console.WriteLine($"  {member.Name,-10} level {member.Level,2}, {member.Hp}/{member.MaxHp} HP, {member.TotalExp:N0} XP; {stats}");
         var worn = member.Equipment.All.Select(i => i.Item.Name).ToList();
         if (worn.Count > 0)
@@ -635,7 +635,7 @@ static int SaveShow(string path)
         {
             HBHT.Core.MapObjects.MemoryKind.RandomLine => $"a random line's roll of {memory.Value}",
             HBHT.Core.MapObjects.MemoryKind.SkillCheck =>
-                $"a {game.Plugins.TryGet<HBHT.Plugins.Records.SkillRecord>(RecordId.Decimal(RecordTypes.Skill, skill))?.Name ?? $"skill {skill}"} check's step of {memory.Value}",
+                $"a {(skill is { } s ? game.Plugins.TryGet<HBHT.Plugins.Records.SkillRecord>(s)?.Name ?? s.ToString() : "skill")} check's step of {memory.Value}",
             HBHT.Core.MapObjects.MemoryKind.Opened => "being emptied",
             HBHT.Core.MapObjects.MemoryKind.PutOut => "being put out",
             _ => "being beaten",

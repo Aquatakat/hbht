@@ -82,12 +82,12 @@ public sealed class ItemCheckpointTests(Na10Import fixture)
             for (var slot = 0; slot < Equipment.GearSlots; slot++)
                 character.Equipment.RemoveGear(slot);
 
-            foreach (var stat in Enum.GetValues<Stat>())
+            foreach (var stat in Stat.Original)
             {
                 Assert.Equal(character.Stats.Current(stat), character.Stats.RawModified(stat));
                 Assert.Equal(character.Stats.Trained(stat), character.Stats.RawBase(stat));
             }
-            foreach (var skill in SkillId.All.Where(s => character.Skills.RawBase(s) >= 0))
+            foreach (var skill in SkillId.Original.Where(s => character.Skills.RawBase(s) >= 0))
                 Assert.Equal(character.Skills.RawBase(skill), character.Skills.RawModified(skill));
             Assert.Equal(entity.CharacterSheet.Protection, character.Protection);
             Assert.Equal(entity.CharacterSheet.Damage, character.Damage);

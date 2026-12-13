@@ -99,8 +99,8 @@ public sealed class EffectRecordTests : IDisposable
     {
         var potion = new ItemRecord(RecordId.Parse("aidyn:item/0x1009"), "Potion of Strength", RecordId.Parse("aidyn:image/0x0001"), 100, ItemKind.Potion,
             Effects: [new StatEffect(RecordId.Parse("aidyn:stat/4"), Magnitude.Fixed(10))], Duration: new EffectDuration(Flat: 648000), KeptAfterBattle: true);
-        var magic = new MagicRecord(RecordId.Parse("aidyn:magic/0"), new CastChance(4, 6, 1, 5, new DayFactors(0.75f, 1.25f, 1.25f, 0.75f, 0.75f)),
-            new ResistRoll(3, 1, 1, 0.75f, 1.25f), 600, 2, BattleData.Spell, 10,
+        var magic = new MagicRecord(RecordId.Parse("aidyn:magic/0"), new CastChance(new Dictionary<RecordId, int> { [RecordId.Decimal(RecordTypes.Stat, 0)] = 4 }, 6, 5, new DayFactors(0.75f, 1.25f, 1.25f, 0.75f, 0.75f)),
+            new ResistRoll(new Dictionary<RecordId, int> { [RecordId.Decimal(RecordTypes.Stat, 1)] = 3 }, 0.75f, 1.25f), 600, 2, BattleData.Spell, 10,
             new CastCost(1, 1), 2, 255);
 
         var set = Load("a.json", JsonSerializer.Serialize(new object[] { potion, magic }, PluginJson.Options));
