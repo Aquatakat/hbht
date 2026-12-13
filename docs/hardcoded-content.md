@@ -8,15 +8,15 @@ The content the port's code still holds that should come out into the plugins, s
 - **3:** an engine feature configured by fields, which needs designing.
 - **4:** Lua, waiting for the script host.
 
+**The log is closed** (Dec 13, 2026): everything in it is on a record, or settled as the engine's and said so below. What's left are features that need designing first (layer 3): the cheats' options, kinds of weather a mod can add, and a mod's own skills and stats played ([roadmap](roadmap.md#phase-5-mod-system-and-tools)).
+
 Nothing found needs Lua. What stays in code is engine vocabulary: the animation request numbers every actor's state machine shares, text-line indices into the string tables (the combat log's offsets into `String/Combat` among them), the menus' layouts and colours, camera, fade and pacing timers (`SpellFx`, `CombatCamera`, `MissileFlight`, `CutScene`), and the original's arithmetic quirks the port keeps.
 
 ## The protagonist and the party
 
-Who the player is came out with [ADR 0049](adr/0049-the-player-is-the-partys-leader.md): the party's leader, whom the new game record names, at the size his body and the map set give him ([movement](systems/movement.md)), and whether a battle is lost with the leader or only with everyone is the combat record's `loses` ([combat](systems/combat.md#a-turn)). What's left:
+Who the player is came out with [ADR 0049](adr/0049-the-player-is-the-partys-leader.md): the party's leader, whom the new game record names, at the size his body and the map set give him ([movement](systems/movement.md)), and whether a battle is lost with the leader or only with everyone is the combat record's `loses` ([combat](systems/combat.md#a-turn)).
 
-| What | Port | 1.0 | Needs |
-| --- | --- | --- | --- |
-| A party of four | `Party.MaxSize` | `Party::AddMember` `0x80074AC4` | 1: a game setting. Low: the menus and saves are four wide |
+A party of four (`Party.MaxSize`; 1.0's `Party::AddMember` `0x80074AC4`) is the engine's room, as ADR 0051 has it: the menus, the battle's screen and the saves are four wide.
 
 ## Combat
 
@@ -26,9 +26,7 @@ What stays the engine's: its room, 12 enemies in a list and 4 on the field (`Bat
 
 ### Setup and spawns
 
-| What | Port | 1.0 | Needs |
-| --- | --- | --- | --- |
-| The arenas are map set 16's chunks, a body made at (20, 0, 20) | `Arena.MapSet`, `Battle.ZonePoint` | `Zones.ArenaChunks` `0x800DCA74`; `dialoug_func` | Records name an arena by its chunk ([maps](formats/maps.md#chunks-in-the-base-plugin)), so the numbers, their count and a script's arena above `0x1B` are the importer's; the map set the arena tools list stays named |
+The arenas are map set 16's chunks, a body made at (20, 0, 20) (`Arena.MapSet`, `Battle.ZonePoint`; 1.0's `Zones.ArenaChunks` `0x800DCA74` and `dialoug_func`). Records name an arena by its chunk ([maps](formats/maps.md#chunks-in-the-base-plugin)), so the numbers, their count and a script's arena above `0x1B` are the importer's. The map set the arena tools list stays named, the engine's.
 
 ### Lists that moved onto the records they're about
 
@@ -112,11 +110,9 @@ A mod's own skill can carry checks and actions but isn't checked or offered: cha
 
 ## Items and shops
 
-Container kinds, bartering, appraisal, selling, batteries, charges and what a trap does came out onto the records ([items](systems/items.md#the-records)). What's left:
+Container kinds, bartering, appraisal, selling, batteries, charges and what a trap does came out onto the records ([items](systems/items.md#the-records)).
 
-| What | Port | 1.0 | Needs |
-| --- | --- | --- | --- |
-| Equipment: 12 gear slots, 2 rings, 3 scrolls, piles of 64, which kinds are gear and what replaces what | `Equipment.GearSlots`, `Rings`, `Scrolls`; `ItemPile.Capacity`; `Item.IsGear`; `Party.Equip` | `GEARTOTAL`, `Party::GetEquipError` | 1. Low: the kinds are engine enums |
+Equipment's shape is the engine's room: 12 gear slots, 2 rings, 3 scrolls, piles of 64, which kinds are gear and what replaces what (`Equipment.GearSlots`, `Rings`, `Scrolls`; `ItemPile.Capacity`; `Item.IsGear`; `Party.Equip`; 1.0's `GEARTOTAL` and `Party::GetEquipError`). The kinds are engine enums, and the menus and saves are laid out by them.
 
 ## Trek and the world
 
@@ -125,7 +121,7 @@ The wanderers record (`aidyn:wanderers/0`, [wanderers](systems/wanderers.md#wand
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
 | One from the dialogue entity table notices at 10, and a wanderer whose entity no plugin has | The entities' `perception`, which the importer writes 10 on those (`CharacterImporter.DialoguePerception`); `Wanderers.DialoguePerception` for none | `EntityDB::GetPerception` | Done, [characters](systems/characters.md#the-records). Unsettled whether 1.0 reads it per dialogue entity |
-| The rest of the look: the sky's colour constants, and what the weather doc keeps as rendering ([weather](systems/weather.md#on-the-records)): the scenery's fog curve, how the backdrop, sun, moon, stars and clouds fade in fog, and lightning's white flash | `SkyColors`, `SkyDirector`, `SkyBackdropView` | `Sky::SetColors` `0x8001cee0`, `Zones.SetSceneColors` `0x8000c298`, `RenderSky` `0x8001d840` | 3, if mods want another look. Low |
+| The rest of the look: the sky's colour constants, and what the weather doc keeps as rendering ([weather](systems/weather.md#on-the-records)): the scenery's fog curve, how the backdrop, sun, moon, stars and clouds fade in fog, and lightning's white flash | `SkyColors`, `SkyDirector`, `SkyBackdropView` | `Sky::SetColors` `0x8001cee0`, `Zones.SetSceneColors` `0x8000c298`, `RenderSky` `0x8001d840` | Rendering, the engine's. Later, 3: kinds of weather as records, so a mod can add one (a sandstorm for the desert) with its own look; clear, fog, rain and snow are the engine's four today, rain or snow by the terrain |
 
 ## Cheats
 
@@ -135,7 +131,7 @@ Typed as Alaron's name in the Options' Rename, the ones that set a flag, give ex
 | --- | --- | --- |
 | `!balloon`, `!bigw` | Toggle drawing heads, or weapons, at double size (`Cheats.BigHeads` `0x800DA494`, `Cheats.BigWeapons` `0x800DA490`, read in `Bodies.Render`) | 3: render options |
 | `!flea` | Toggles a quarter-size Alaron who jumps with A (`Cheats.Flea` `0x800DA498`, `Bodies.Render`, `Body.ApplyInput`) | 3: a player option |
-| `!crawdaddy`, `!fatboy`, `!tweety` | The player's model becomes the chaos trooper, ogre or gryphon (actors `0x2E82`, `0x324D`, `0x3094`), or Alaron's again if it already is; rejected with no player body (`Cheats.SwapPlayerModel` `0x8003ED6C`) | 3: the player's model |
+| `!crawdaddy`, `!fatboy`, `!tweety` | The player's model becomes the chaos trooper, ogre or gryphon (actors `0x2E82`, `0x324D`, `0x3094`), or Alaron's again if it already is; rejected with no player body (`Cheats.SwapPlayerModel` `0x8003ED6C`) | Not planned, the user's choice (Dec 13, 2026) |
 | `!version` | Shows "Version: 02.02a-LOT-CHECK", the compile time and the code size, and turns on the map row, column and X/Z display (`Debug.ShowCoords` `0x800DACA6`, drawn in `AppProc`) | 3: a debug option |
 
 ## UI chrome
