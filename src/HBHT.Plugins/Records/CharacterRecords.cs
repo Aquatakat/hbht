@@ -384,9 +384,14 @@ public sealed record StatRecord(RecordId Id, string Name, string? Description, i
 /// offered.
 /// </param>
 /// <param name="ActionsTitle">The title of the Party tab's popup of its actions, when it offers more than one there: "Healer Tasks".</param>
+/// <param name="StrikesInMelee">
+/// A weapon skill's: its weapons strike in melee whatever their range (<c>Weapon.AllowsMelee</c>, <c>0x8007B730</c>, by the weapon's class),
+/// as one with no range does: Breath and Spit. One weapon may say so of itself (<see cref="WeaponStats.StrikesInMelee"/>). Skills leave it out.
+/// </param>
 public sealed record SkillRecord(RecordId Id, string Name, string? Description, int TrainingCost, int BaseCap, int Cap, RecordId? Icon = null,
     bool Drops = false, SkillChecks? Checks = null,
-    [property: KeyedList(nameof(SkillAction.Key))] IReadOnlyList<SkillAction>? Actions = null, string? ActionsTitle = null);
+    [property: KeyedList(nameof(SkillAction.Key))] IReadOnlyList<SkillAction>? Actions = null, string? ActionsTitle = null,
+    bool StrikesInMelee = false);
 
 /// <summary>
 /// How characters level and train (<c>aidyn:progression/0</c>, the only one).

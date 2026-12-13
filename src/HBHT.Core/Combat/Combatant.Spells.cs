@@ -120,7 +120,7 @@ public sealed partial class Combatant
     /// party has another, else the hand is emptied (action 0); a potion's goes back to the action kept. The hands hold what the
     /// action now does (<see cref="EquipVisuals"/>).
     /// </summary>
-    internal void RevertAction(PartyInventory? inventory, CombatRecord? rules)
+    internal void RevertAction(PartyInventory? inventory, CombatRecord rules)
     {
         SkillAction = null;
         if (Action != CombatAction.Flask || Potion is not { } potion)

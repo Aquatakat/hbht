@@ -54,7 +54,7 @@ public sealed partial class Battle
             }
             var spare = ArmFromList(sheet, Game.Items, AiFor(sheet.Record).Arms);
             QuickenShadow(sheet);
-            var look = sheet.Record.Body ?? NoBody;
+            var look = sheet.Record.Body ?? Visuals.NoBody;
             var (cell, direction) = ChooseSpawn(Footprint(look), slot - PartySize, look);
             var newcomer = Make(slot, sheet, hostile: true, party: false, cell, direction);
             GiveAi(newcomer, spare);

@@ -196,8 +196,12 @@ public static class BasePlugin
     /// day and moon; the new game record's <c>date</c>, <c>wind</c> and <c>firstWeather</c>; the camping record's <c>hours</c> in place of
     /// <c>effectTicks</c>, and <c>party.campHeal</c>'s <c>heal</c> and <c>hours</c>; the title record's <c>cards</c>; how long each of the sounds
     /// record's <c>thunder</c> plays; and the help menu's script, on <c>aidyn:game/0</c>.
+    /// 98 writes the combat record's <c>spawns</c>, <c>fleeing</c> and <c>loses</c> (docs/systems/combat.md#the-arenas), an entity's <c>sheet.chest</c> and
+    /// <c>combat.spawnLetter</c>, a battle's spared loss's line, hold and waking hour, and <c>aidyn:game/0</c>'s <c>memory</c>.
+    /// 99 writes the AI record's <c>morale.checks</c>, <c>danger</c> and <c>flight.name</c> (docs/systems/combat-ai.md#the-ai-record), the combat record's
+    /// <c>visuals</c> and <c>flaskSkill</c> (docs/systems/combat-actions.md#what-the-bodies-hold), and the weapon skills' <c>strikesInMelee</c>.
     /// </summary>
-    public const int ImporterVersion = 98;
+    public const int ImporterVersion = 99;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

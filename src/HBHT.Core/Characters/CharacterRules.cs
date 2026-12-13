@@ -80,9 +80,6 @@ public readonly record struct SkillId(int Slot)
     /// <summary>The weapon skill of the original's weapon class <paramref name="weaponClass"/>, <c>aidyn:weaponskill/n</c>.</summary>
     public static SkillId WeaponSkill(int weaponClass) => new(12 + weaponClass);
 
-    /// <summary>The Thrown weapon skill, which a flask's throw trains (<c>aidyn:weaponskill/9</c>).</summary>
-    public static SkillId Thrown => WeaponSkill(9);
-
     /// <summary>The skill a base record names, or null for another, such as a mod's.</summary>
     public static SkillId? TryFromRecord(RecordId record) => SkillSlots.Slot(record) is { } slot ? new SkillId(slot) : null;
 

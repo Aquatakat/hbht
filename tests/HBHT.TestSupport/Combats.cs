@@ -15,7 +15,7 @@ public static class Combats
         RecordId.Decimal(RecordTypes.Combat, 0), fallback, ChunkRecord.IdOf(16, 1, 1), LootGoldMultiplier: 2,
         Text: new CombatText("", "", new SenseAuraText("", "", "", "", "", "", "", "", 2)),
         BattleData.Round, BattleData.Field, BattleData.Enemies, BattleData.Rewards, BattleData.Weapon, Hitting: HitData.Hitting, Ai: AiData.Id,
-        Spawns: BattleData.Spawns, Fleeing: BattleData.Fleeing);
+        Spawns: BattleData.Spawns, Fleeing: BattleData.Fleeing, Visuals: BattleData.Visuals, FlaskSkill: BattleData.FlaskSkill);
 }
 
 /// <summary>The base game's schools, by name.</summary>

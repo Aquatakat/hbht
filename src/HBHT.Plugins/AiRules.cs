@@ -4,7 +4,8 @@ namespace HBHT.Plugins;
 
 /// <summary>
 /// What an AI record asks of its fields together (docs/systems/combat-ai.md#the-ai-record), and what the records that name one ask: a style for every combatant, weights
-/// that add to a byte score, morale rows the core can evaluate where they're read, bounds that hold, and an AI where one is named.
+/// that add to a byte score, morale rows and checks the core can evaluate where they're read, bounds that hold, flee points with names of
+/// their own, a party danger not below 0, and an AI where one is named.
 /// </summary>
 internal static class AiRules
 {
@@ -74,6 +75,12 @@ internal static class AiRules
             foreach (var message in Row(morale.Arriving[i], arriving: true))
                 yield return ($"morale.arriving[{i}]", message);
         }
+        for (var i = 0; i < morale.Checks.Count; i++)
+        {
+            var check = morale.Checks[i];
+            if (check.When.Concat(check.Unless ?? []).Contains(MoraleCondition.LeaderMorale))
+                yield return ($"morale.checks[{i}]", "A check can't ask the leader's morale, which needs a least and a most: a morale row can.");
+        }
 
         if (ai.Leader.Stat.Type != RecordTypes.Stat)
             yield return ("leader.stat", "The leader is chosen by a stat.");
@@ -83,6 +90,12 @@ internal static class AiRules
             yield return ("flight", "How near a flee point is near enough isn't below 0.");
         if (ai.Flight.Points < 0)
             yield return ("flight.points", "An arena's flee points aren't fewer than none.");
+        if (string.IsNullOrEmpty(ai.Flight.Name))
+            yield return ("flight.name", "A flee point is found by its name: give one.");
+        else if (ai.Flight.Points > 1 && !ai.Flight.Name.Contains("{n}", StringComparison.Ordinal))
+            yield return ("flight.name", "A flee point's name needs its {n}, or every point would share one.");
+        if (ai.Danger.BlastRadii < 0)
+            yield return ("danger.blastRadii", "How far apart a blast spell makes the enemies keep isn't below 0.");
         if (ai.Approach < 0)
             yield return ("approach", "How far past touching a target the AI walks straight at it isn't below 0.");
         if (ai.Arms.Wields.Count == 0)
@@ -116,6 +129,8 @@ internal static class AiRules
         {
             yield return "The leader's own morale is worked out without its own say: a row about the leader is own.";
         }
+        if (row.When == MoraleCondition.CheckDue)
+            yield return "Working morale out clears the check due before its rows are read: only a check asks it.";
     }
 
     /// <summary>The combatants, as the style table asks of them, that no row gives a style.</summary>

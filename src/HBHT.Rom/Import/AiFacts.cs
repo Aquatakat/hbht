@@ -10,8 +10,10 @@ namespace HBHT.Rom.Import;
 /// (<c>0x80058C7C</c>), <c>EnemyAI.AreaDanger</c> (<c>0x80058A48</c>) and <c>EnemyAI.ScoreSpellCells</c> (<c>0x800581C8</c>), the terms of
 /// <c>EnemyAI.Morale</c> (<c>0x80056FA8</c>) and <c>EnemyAI.ReserveFleesOnArrival</c> (<c>0x80056E18</c>) with <c>EnemyAI.CheckFlee</c>'s
 /// bound and roll (<c>0x800572AC</c>), the leader of <c>Combat.CreateEnemyCombatants</c>, the flight's floats (<c>0x800D2480</c>,
-/// <c>0x800D2488</c>, <c>0x800D2498</c>) and turns (<c>EnemyAI.StartFleeing</c>, <c>0x8005B9E4</c>), and the entity's enemy build
-/// (<c>0x8006E2E8</c>–<c>0x8006E434</c>). docs/systems/combat-ai.md has each.
+/// <c>0x800D2488</c>, <c>0x800D2498</c>) and turns (<c>EnemyAI.StartFleeing</c>, <c>0x8005B9E4</c>), when a check is called for
+/// (<c>EnemyAI.MayCheckMorale</c>, <c>0x8005722C</c>), the party's danger (<c>Combat.CreatePartyCombatants</c>, <c>0x8005C7C8</c>) and the
+/// entity's enemy build (<c>0x8006E2E8</c>–<c>0x8006E434</c>); but for the flee points' name, the combat strings' (<see cref="ReadFleeName"/>).
+/// docs/systems/combat-ai.md has each.
 /// </summary>
 public static class AiFacts
 {
@@ -27,7 +29,26 @@ public static class AiFacts
         new(AiStyle.SkirmisherCaster, AiStyle.ArcherBoss),
     ];
 
-    /// <summary>1.0's AI.</summary>
+    /// <summary>1.0's AI, its flee points named as its combat strings name them (<see cref="ReadFleeName"/>).</summary>
+    public static AiRecord Read(Db.GameDb db) => Ai with { Flight = Ai.Flight with { Name = ReadFleeName(db) } };
+
+    /// <summary>The combat strings' line of the flee points' name: <c>0xD8</c>.</summary>
+    private const int FleeNameLine = 0xD8 / 4;
+
+    /// <summary>
+    /// The flee points' name (<c>Combat.FindFleePoints</c>, and <c>EnemyAI.NearestFleePoint</c>, <c>0x8005AE3C</c>, which format it with the
+    /// point's number): the combat strings' <c>flee%d</c> (<c>0xD8</c>), as <c>flee{n}</c>.
+    /// </summary>
+    public static string ReadFleeName(Db.GameDb db)
+    {
+        var format = db.Strings[RomStringTable.Combat][FleeNameLine];
+        var at = format.IndexOf("%d", StringComparison.Ordinal);
+        if (at < 0 || format.IndexOf('%', at + 2) >= 0 || format.IndexOf('%') != at)
+            throw new InvalidDataException($"The flee points' name is {format}, not a name with one %d.");
+        return string.Concat(format.AsSpan(0, at), "{n}", format.AsSpan(at + 2));
+    }
+
+    /// <summary>1.0's AI, its flee points named <c>flee{n}</c> as its combat strings have them.</summary>
     public static AiRecord Ai { get; } = new(
         Id,
         new AiStyles(
@@ -66,9 +87,18 @@ public static class AiFacts
                 new(MoraleCondition.LeaderMorale, 1, Least: 8, Most: 10),
                 new(MoraleCondition.LeaderMorale, 2, Least: 11),
             ],
-            Least: 2, Most: 11, Fearless: 12, new MoraleRoll(2, 6)),
+            Least: 2, Most: 11, Fearless: 12, new MoraleRoll(2, 6),
+            // EnemyAI.MayCheckMorale: the check due flag (+0x40's bit 1), no Stamina (<= 0), or not fleeing (bit 0) and the able enemies
+            // (Combat+0x7) at most the field's count at the start (+0x6) shifted right by one.
+            [
+                new([MoraleCondition.CheckDue]),
+                new([MoraleCondition.Exhausted]),
+                new([MoraleCondition.EnemiesHalfOrFewer], Unless: [MoraleCondition.Fleeing]),
+            ]),
         new LeaderRule(Intelligence),
-        new FlightRules(Turns: 4, LeaveWithin: 1.5f, WalkWithin: 2.25f, Points: 8),
+        new FlightRules(Turns: 4, LeaveWithin: 1.5f, WalkWithin: 2.25f, Points: 8, Name: "flee{n}"),
         Approach: 2.25f,
-        new ArmsRule([WeaponSlot.Fights, WeaponSlot.Joins], WeaponSlot.Joins));
+        new ArmsRule([WeaponSlot.Fights, WeaponSlot.Joins], WeaponSlot.Joins),
+        // Combat.CreatePartyCombatants and CreateSholeh: twice a known blast spell's radius at the casting level.
+        new PartyDanger(BlastRadii: 2));
 }

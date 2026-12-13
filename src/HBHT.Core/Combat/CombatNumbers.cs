@@ -5,7 +5,7 @@ namespace HBHT.Core.Combat;
 
 /// <summary>
 /// The numbers over heads (<c>CombatStatIndicator</c>, <c>combatstatindicator.cpp</c>, <c>0x8008A000</c>–<c>0x8008A8D4</c>): a pool of
-/// 16, each a number of up to three digits put together from the digit textures, billboarded where it was shown and held there
+/// 16, each a number of up to three digits put together from the combat record's digit textures (<see cref="CombatVisuals.Digits"/>), billboarded where it was shown and held there
 /// for 120 ticks. Damage is yellowish white and rises, grows and fades out; healing is blue and, as the code reads, sinks, shrinks
 /// and fades in. Nothing is shown for a miss, a critical or a death. The runtime draws them.
 /// </summary>
@@ -16,11 +16,6 @@ public sealed class CombatNumbers
 
     /// <summary>How long one shows (<c>CombatStatIndicator.Frame</c>, <c>0x8008A630</c>).</summary>
     public const int LifeTicks = 120;
-
-    /// <summary>
-    /// The digit textures 0–9 (<c>0x800E31C0</c>), Borg1 archive indexes (<c>aidyn:texture/…</c>), 16 × 16 and upside down.
-    /// </summary>
-    public static readonly IReadOnlyList<int> DigitTextures = [22, 17, 21, 20, 15, 14, 19, 18, 13, 16];
 
     private readonly List<CombatNumber> _shown = [];
 

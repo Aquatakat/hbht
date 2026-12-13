@@ -105,6 +105,16 @@ public sealed partial class Battle
     internal static SpawnRules SpawnsOf(CombatRecord rules) =>
         rules.Spawns ?? throw new InvalidOperationException("The combat record has no spawns (docs/systems/combat.md#the-arenas), which every battle needs.");
 
+    /// <summary>
+    /// What the battle draws that's no one record's (docs/systems/combat-actions.md#what-the-bodies-hold), the combat record's: the flask, the notes, the ring
+    /// and the aim, the digits, where a body holds what it holds, and the body of an entity with none.
+    /// </summary>
+    public CombatVisuals Visuals => VisualsOf(_rules);
+
+    /// <inheritdoc cref="Visuals"/>
+    internal static CombatVisuals VisualsOf(CombatRecord rules) =>
+        rules.Visuals ?? throw new InvalidOperationException("The combat record has no visuals (docs/systems/combat-actions.md#what-the-bodies-hold), which every battle needs.");
+
     /// <summary>What the battle's collision byte does (<see cref="SpawnRules.Approaches"/>): an ambush's, or the setup's own.</summary>
     private Approach Approach => Spawns.ApproachOf(Setup.Ambush ? Spawns.Ambush : Setup.CollisionByte);
 
@@ -139,7 +149,7 @@ public sealed partial class Battle
             slot++;
         }
         PartySize = slot;
-        Danger = PartyDanger(rules);
+        Danger = PartyDanger();
 
         // Combat.CreateEnemyCombatants: the first four of the list, each at the letter of its place in it; bystanders
         // are dropped, leaving their letter unused.
@@ -178,8 +188,8 @@ public sealed partial class Battle
             slot++;
         }
 
-        // Combat.FindFleePoints: whether any of flee0–flee7 (the AI's flee points) is there; the AI finds them by name as it flees.
-        HasFleePoints = Enumerable.Range(0, _ai.Flight.Points).Any(i => Arena.Point(FleePoint(i)) is not null);
+        // Combat.FindFleePoints: whether any of the AI's flee points (1.0's flee0–flee7) is there; the AI finds them by name as it flees.
+        HasFleePoints = _ai.Flight.PointNames.Any(name => Arena.Point(name) is not null);
         Order.Build(this, random);
         Current = Order.Current(this);
         FocusAt(Current?.Cell ?? default);
@@ -278,7 +288,7 @@ public sealed partial class Battle
             Party = old.Party,
             Sounds = sheet.Record.Sounds,
         };
-        c.SetDefaultAction(_rules);
+        c.SetDefaultAction(_rules, AllowsMelee);
         if (sheet.Spells.Count > 0)
             c.Spell = new SpellChoice(SpellSourceKind.Known);
         _slots[slot] = c;
@@ -313,14 +323,11 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// The flee points an arena may have, <c>flee0</c> on, by the combat record's AI (<see cref="FlightRules.Points"/>, docs/systems/combat-ai.md#the-ai-record): 1.0's
-    /// eight. None where the plugins have no combat record or AI.
+    /// The names of the flee points an arena may have, by the combat record's AI (<see cref="FlightRules.PointNames"/>, docs/systems/combat-ai.md#the-ai-record): 1.0's
+    /// eight, <c>flee0</c> to <c>flee7</c>. None where the plugins have no combat record or AI.
     /// </summary>
-    public static int FleePoints(PluginSet plugins) =>
-        plugins.TrySingleton<CombatRecord>()?.Ai is { } id && plugins.TryGet<AiRecord>(id) is { } ai ? ai.Flight.Points : 0;
-
-    /// <summary>A flee point's name (the combat strings' <c>flee%d</c>).</summary>
-    public static string FleePoint(int i) => string.Create(CultureInfo.InvariantCulture, $"flee{i}");
+    public static IReadOnlyList<string> FleePoints(PluginSet plugins) =>
+        plugins.TrySingleton<CombatRecord>()?.Ai is { } id && plugins.TryGet<AiRecord>(id) is { } ai ? [.. ai.Flight.PointNames] : [];
 
     /// <summary>
     /// A spawn's name (<c>%s%u%c</c>, <c>Combat.SpawnPosition</c>, <c>0x8005C294</c>), by the arenas' convention
@@ -409,7 +416,7 @@ public sealed partial class Battle
     /// </summary>
     private Combatant Make(int slot, Character sheet, bool hostile, bool party, Vector2 cell, int direction, bool nudge = true)
     {
-        var look = sheet.Record.Body ?? NoBody;
+        var look = sheet.Record.Body ?? Visuals.NoBody;
         var footprint = Footprint(look);
         var at = BodyStart(Arena.Origin, cell);
         // A body walking to a point in combat gives it up where it stands after 30 ticks of coming no nearer (Body.StepTowardGoal).
@@ -433,7 +440,7 @@ public sealed partial class Battle
             Sounds = sheet.Record.Sounds,
         };
         Grid.Occupy((int)cell.X, (int)cell.Y, footprint);
-        combatant.SetDefaultAction(_rules);
+        combatant.SetDefaultAction(_rules, AllowsMelee);
         // Combatant.Init: the first spell it knows is selected.
         if (sheet.Spells.Count > 0)
             combatant.Spell = new SpellChoice(SpellSourceKind.Known);
@@ -463,8 +470,6 @@ public sealed partial class Battle
     /// <summary>The combat strings' "%s begins action" (offset 0).</summary>
     public const int BeginsAction = 0x00;
 
-    /// <summary>An entity with no body: the original's defaults for one, a radius of 0.55 and the bat's actor (<c>EntityDB::GetBorg7</c>, as [actors](../../../docs/formats/actors.md) records).</summary>
-    private static readonly EntityBody NoBody = new(RecordId.Hex(RecordTypes.Actor, 0x2D4A), 0.55f, 1, 1);
 
     /// <summary>A line of the combat strings (String/Combat), by its byte offset in the original's table, a line every 4.</summary>
     public string CombatText(int offset) =>

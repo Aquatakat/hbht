@@ -68,10 +68,13 @@ public sealed partial class Battle
     }
 
     /// <summary>Whether a morale row's condition holds for an AI's combatant on the field.</summary>
-    private bool Holds(MoraleRow row, Combatant c)
+    private bool Holds(MoraleRow row, Combatant c) => row.When == MoraleCondition.LeaderMorale ? HoldsAnywhere(row) : Holds(row.When, c);
+
+    /// <summary>Whether a condition holds for an AI's combatant on the field; one about the leader's morale, which needs a row's bounds, doesn't.</summary>
+    private bool Holds(MoraleCondition when, Combatant c)
     {
         var ai = c.Ai!;
-        return row.When switch
+        return when switch
         {
             MoraleCondition.AspectOpposed => AspectOpposed(c.Sheet.Aspect),
             MoraleCondition.HitByWeakness => ai.Flags.HasFlag(AiFlags.HitLately),
@@ -82,7 +85,11 @@ public sealed partial class Battle
             MoraleCondition.TargetExhausted => !IsFriendlySpell(c) && ai.Target >= 0 && _slots[ai.Target] is { } target
                 && target.Sheet.Stats.Modified(Stat.Stamina) == 0,
             MoraleCondition.Steady => ai.Flags.HasFlag(AiFlags.Steady),
-            _ => HoldsAnywhere(row),
+            MoraleCondition.CheckDue => ai.Flags.HasFlag(AiFlags.CheckDue),
+            MoraleCondition.Fleeing => ai.Flags.HasFlag(AiFlags.Fleeing),
+            MoraleCondition.EnemiesHalfOrFewer => ActiveCounts.Enemies <= EnemiesOnField >> 1,
+            MoraleCondition.LeaderMorale => false,
+            _ => HoldsAnywhere(new MoraleRow(when, 0)),
         };
     }
 
@@ -97,16 +104,12 @@ public sealed partial class Battle
     };
 
     /// <summary>
-    /// Whether a combatant's morale is checked (<c>EnemyAI.MayCheckMorale</c>, <c>0x8005722C</c>): a check due, or no Stamina left;
-    /// otherwise, not fleeing already and no more than half the enemies that began still able.
+    /// Whether a combatant's morale is checked (<c>EnemyAI.MayCheckMorale</c>, <c>0x8005722C</c>): when any of its AI's checks holds
+    /// (<see cref="MoraleRules.Checks"/>, docs/systems/combat-ai.md#the-ai-record). 1.0's: a check due, or no Stamina left; otherwise, not fleeing already and
+    /// no more than half the enemies that began still able.
     /// </summary>
-    internal bool MayCheckMorale(Combatant c)
-    {
-        var ai = c.Ai!;
-        if (ai.Flags.HasFlag(AiFlags.CheckDue) || c.Sheet.Stats.Modified(Stat.Stamina) <= 0)
-            return true;
-        return !ai.Flags.HasFlag(AiFlags.Fleeing) && ActiveCounts.Enemies <= EnemiesOnField >> 1;
-    }
+    internal bool MayCheckMorale(Combatant c) =>
+        c.Ai!.Rules.Morale.Checks.Any(check => check.When.All(w => Holds(w, c)) && !(check.Unless ?? []).Any(u => Holds(u, c)));
 
     /// <summary>
     /// The check to flee as an AI's turn begins (<c>EnemyAI.CheckFlee</c>, <c>0x800572AC</c>), for any but the leader while it
@@ -149,9 +152,9 @@ public sealed partial class Battle
     {
         (Vector2, float)? nearest = null;
         var best = 100000f;
-        for (var i = 0; i < _ai.Flight.Points; i++)
+        foreach (var name in _ai.Flight.PointNames)
         {
-            if (Arena.Point(FleePoint(i)) is not { } point)
+            if (Arena.Point(name) is not { } point)
                 continue;
             var at = new Vector2(point.Position.X, point.Position.Z);
             var distance = Vector2.Distance(at, c.Cell);

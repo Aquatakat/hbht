@@ -80,8 +80,8 @@ public sealed class AiParityTests(Na10Import fixture)
                 foreach (var boss in (bool[])[false, true])
                 {
                     var combat = (entity.Combat ?? new EntityCombat()) with { Restyle = boss ? AiData.BossRestyle : null };
-                    var ai = EnemyAI.Init(c, null, Battle.AllowsMelee, Ai, combat);
-                    var (style, kind) = Original.Style(c, Battle.AllowsMelee, boss);
+                    var ai = EnemyAI.Init(c, null, battle.AllowsMelee, Ai, combat);
+                    var (style, kind) = Original.Style(c, battle.AllowsMelee, boss);
                     Assert.True(style == (int)ai.Style && kind == ai.Kind, $"{entity.Id} variant {variant} boss {boss}: {style} {kind}, now {ai.Style} {ai.Kind}");
                     seen.Add($"style {style}");
                     seen.Add($"kind {kind}");

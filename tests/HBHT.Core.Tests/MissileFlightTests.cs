@@ -8,7 +8,7 @@ namespace HBHT.Core.Tests;
 public class MissileFlightTests
 {
     private static MissileFlight Flask(Vector3 from, Vector3 to) =>
-        new(Battle.FlaskScene, from, to, Battle.FlaskMuzzle, 1, 0, Battle.FlaskSpin);
+        new(BattleData.Visuals.Flask, from, to, Battle.FlaskMuzzle, 1, 0, Battle.FlaskSpin);
 
     [Theory]
     // A flask (muzzle 4) thrown 6 goes 0.13 a tick under an arc of 2.24; thrown 12, 0.16 under 3.08.

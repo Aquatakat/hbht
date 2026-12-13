@@ -170,11 +170,13 @@ public sealed partial class Battle
 
     /// <summary>
     /// How far apart the party's flasks and Fireballs make the AI keep (<see cref="Danger"/>): the first of the record's flasks the
-    /// party holds (<c>Combat.PartyPotionTier</c>, <c>0x8005C750</c>), raised to twice the radius of any living member's area
-    /// spell, 1.0's the casting level, Sholeh's too (<c>Combat.CreatePartyCombatants</c>, <c>0x8005C7C8</c>, and <c>CreateSholeh</c>, <c>0x8005CA60</c>).
+    /// party holds (<c>Combat.PartyPotionTier</c>, <c>0x8005C750</c>), raised to the combat record's AI's times (<see cref="Plugins.Records.PartyDanger.BlastRadii"/>,
+    /// 1.0's 2) the radius of any living member's area spell at its casting level, Sholeh's too (<c>Combat.CreatePartyCombatants</c>,
+    /// <c>0x8005C7C8</c>, and <c>CreateSholeh</c>, <c>0x8005CA60</c>).
     /// </summary>
-    private int PartyDanger(Plugins.Records.CombatRecord rules)
+    private int PartyDanger()
     {
+        var times = _ai.Danger.BlastRadii;
         var inventory = Game.Party.Inventory;
         // Combat.PartyPotionTier tests the flasks in turn, the first held giving the radius; their radii fall in that order, so
         // it's the greatest of those held (ItemRecord.AiSpread).
@@ -186,7 +188,7 @@ public sealed partial class Battle
             foreach (var known in member.Sheet.Spells)
             {
                 if (known.Spell.Targeting.Blast)
-                    danger = Math.Max(danger, 2 * Casting.Radius(known.Spell, Casting.Level(member.Sheet, SpellSource.From(known))));
+                    danger = Math.Max(danger, times * Casting.Radius(known.Spell, Casting.Level(member.Sheet, SpellSource.From(known))));
             }
         }
         return danger;

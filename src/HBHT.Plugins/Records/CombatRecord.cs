@@ -45,6 +45,12 @@ namespace HBHT.Plugins.Records;
 /// Whose death loses a battle: the party's leader's (<c>TurnOrder.Advance</c>, <c>0x8006AC4C</c>), 1.0's, or only everyone's. Either way a
 /// loss that ends the game heals the leader before the game over script (<c>Combat.StartGameOverScript</c>, <c>0x8001F860</c>).
 /// </param>
+/// <param name="Visuals">What a battle draws that's no one record's (docs/systems/combat-actions.md#what-the-bodies-hold). A battle needs them.</param>
+/// <param name="FlaskSkill">
+/// The weapon skill a flask's throw trains by <paramref name="Improvement"/>, at its modified level (<c>Combatant.ThrowFlask</c>,
+/// <c>0x80065600</c>): Thrown, <c>aidyn:weaponskill/9</c>. A rule for every flask, so it's here beside the throw's chance
+/// (<see cref="Hitting.Thrown"/>) rather than on each. With none, a throw trains nothing.
+/// </param>
 public sealed record CombatRecord(
     RecordId Id,
     RecordId Fallback,
@@ -62,7 +68,53 @@ public sealed record CombatRecord(
     RecordId? Ai = null,
     SpawnRules? Spawns = null,
     BattleFleeing? Fleeing = null,
-    BattleLoss Loses = BattleLoss.Leader);
+    BattleLoss Loses = BattleLoss.Leader,
+    CombatVisuals? Visuals = null,
+    RecordId? FlaskSkill = null);
+
+/// <summary>
+/// What a battle draws that's no one record's (docs/systems/combat-actions.md#what-the-bodies-hold, docs/systems/combat.md#the-combat-struct):
+/// the assets the code names, by their IDs, and where a body holds what it holds.
+/// </summary>
+/// <param name="Flask">
+/// What a flask or a potion in hand is, and what a thrown flask flies as (<c>Combatant.EquipVisuals</c>, <c>0x80066AEC</c>, and
+/// <c>Combatant.LoadWeaponScene</c>, <c>0x80066CF8</c>): <c>aidyn:scene/0x34C5</c>, whichever it is.
+/// </param>
+/// <param name="Notes">The Troubadour's notes over a performer's head (<c>Combatant.StartTroubadour</c>, <c>0x800662F4</c>): <c>aidyn:scene/0x1ABB</c>.</param>
+/// <param name="NotesRaise">How far the notes are raised in the world's Y after they're placed at the head (<c>RenderPlayers</c>, <c>0x80013DCC</c>, slot 2 alone): 1.</param>
+/// <param name="Ring">The teardrop of the ring round a combatant's field (<c>CombatMarkers.Init</c>, <c>0x800854A8</c>): <c>aidyn:scene/0x0794</c>.</param>
+/// <param name="Aim">The cylinder at a spell's, an area's or a flask's aim (<c>Combat.DrawTargetCounts</c>, <c>0x80021448</c>): <c>aidyn:scene/0x0797</c>.</param>
+/// <param name="Digits">
+/// The textures of the digits 0 to 9 the numbers over heads are made of (<c>CombatStatIndicator</c>, its table at <c>0x800E31C0</c>,
+/// which its code fills): 16 × 16 and drawn upside down, 1.0's <c>aidyn:texture/</c> 22, 17, 21, 20, 15, 14, 19, 18, 13 and 16.
+/// </param>
+/// <param name="Locators">The locators of a body's actor that what it holds goes to.</param>
+/// <param name="NoBody">
+/// The body of an entity with a sheet and none of its own (<c>EntityDB::GetBorg7</c>'s defaults): the bat, <c>aidyn:actor/0x2D4A</c>, a
+/// radius of 0.55, at scale and height 1. Every base entity has a body, so only a mod's can want it.
+/// </param>
+public sealed record CombatVisuals(
+    RecordId Flask,
+    RecordId Notes,
+    float NotesRaise,
+    RecordId Ring,
+    RecordId Aim,
+    IReadOnlyList<RecordId> Digits,
+    HeldLocators Locators,
+    EntityBody NoBody);
+
+/// <summary>
+/// The locators of a body's actor that what it holds goes to (<c>Body.AttachmentDefaultLocators</c>, <c>0x800CDC0C</c>, read from the ROM;
+/// and <c>Combatant.EquipVisuals</c>, <c>0x80066AEC</c>, for a bow).
+/// </summary>
+/// <param name="Hand">The weapon, the arrow or the flask: 0.</param>
+/// <param name="Arm">The shield: 2.</param>
+/// <param name="Bow">
+/// A bow, held in place of the shield, its arrow in <paramref name="Hand"/>: 1. A body whose bow hand is the other
+/// (<see cref="EntityBody.BowHand"/>) holds the bow at <paramref name="Hand"/> and the arrow here.
+/// </param>
+/// <param name="Head">The Troubadour's notes: 3.</param>
+public sealed record HeldLocators(int Hand, int Arm, int Bow, int Head);
 
 /// <summary>
 /// The Shadow's rules, in any battle it's in (<c>Combat.ShadowSlot</c>, <c>0x800D94CC</c>, set as its combatant is made): ADR 0008's

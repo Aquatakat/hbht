@@ -306,6 +306,11 @@ public enum CodeTable
     /// <summary>The weapon DB positions that are thrown, as bytes ending with 0xFF (<c>Combat.ThrownKindWeapons</c>, <c>0x800E0C14</c> in 1.0): they fly as themselves.</summary>
     ThrownKindWeapons,
     /// <summary>
+    /// The locator of a body's actor each of its three attachment slots starts on, 3 u16s (<c>Body.AttachmentDefaultLocators</c>,
+    /// <c>0x800CDC0C</c> in 1.0), which <c>AttachItemToPlayer</c> (<c>0x80014BA0</c>) sets: the hand 0, the shield arm 2 and the head 3.
+    /// </summary>
+    AttachmentLocators,
+    /// <summary>
     /// The values Strength's tiers end at, 8 bytes (<c>0x800E0C30</c> in 1.0), which <c>Combatant.StrengthTier</c> (<c>0x80062008</c>)
     /// reads: a melee blow rolls a d6 more for each the attacker's modified Strength is above.
     /// </summary>

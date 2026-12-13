@@ -75,6 +75,7 @@ public static class RomVersions
         new(CodeTable.ParticleTextures,           0x44,   0x00CE460, 0x00D94B8),
         new(CodeTable.ContainerSounds,            0x30,   0x00CE5D0, 0x00D9A40),
         new(CodeTable.AlwaysAnimated,             20,     0x00CE650, 0x00D9AC0),
+        new(CodeTable.AttachmentLocators,         6,      0x00CE80C, 0x00D9F3C),
         new(CodeTable.SkyGradients,               0x24,   0x00CEB50, 0x00DA6A0),
         new(CodeTable.GameOverScenes,             0xC,    0x00CEDE0, 0x00DAAA0),
         new(CodeTable.JournalNotice,              36,     0x00CEE8C, 0x00DABCC),

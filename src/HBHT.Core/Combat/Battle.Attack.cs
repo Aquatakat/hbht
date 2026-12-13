@@ -695,7 +695,7 @@ public sealed partial class Battle
         if (a.HoldsFlask)
         {
             // Combatant.LoadWeaponScene: the flask's scene, to the target body's centre, its muzzle number and spin (0x800D2B40).
-            Flight = new MissileFlight(FlaskScene, Hand(a), t.Body.Sphere.Position, FlaskMuzzle, a.Look.Scale, 0, FlaskSpin);
+            Flight = new MissileFlight(Visuals.Flask, Hand(a), t.Body.Sphere.Position, FlaskMuzzle, a.Look.Scale, 0, FlaskSpin);
             a.EmptyHand();
             Cue(new MissileLaunched(Flight));
             return true;

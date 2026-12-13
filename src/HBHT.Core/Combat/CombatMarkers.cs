@@ -8,7 +8,7 @@ namespace HBHT.Core.Combat;
 
 /// <summary>
 /// The ring of teardrops round a combatant's field (<c>CombatMarkers</c>, <c>combatmarkers.cpp</c>, <c>0x800854A8</c>–
-/// <c>0x800859CC</c>): a pool of 20 copies of <see cref="Scene"/>, of which 6, 16 or 20 stand round where the combatant
+/// <c>0x800859CC</c>): a pool of 20 copies of the combat record's teardrop (<see cref="CombatVisuals.Ring"/>), of which 6, 16 or 20 stand round where the combatant
 /// began its turn, each set on the ground. They're laid out as a turn begins (<see cref="Update"/>) and drawn every frame
 /// but while an action plays (<see cref="Battle.ActionActive"/>). The scene's look, a blended billboard with a scrolling
 /// texture, is its own; the code sets no scale, turn or scroll.
@@ -17,9 +17,6 @@ public sealed class CombatMarkers
 {
     /// <summary>The pool's size (<c>CombatMarkers.Init</c>).</summary>
     public const int Pool = 20;
-
-    /// <summary>The teardrop.</summary>
-    public static readonly RecordId Scene = RecordId.Hex(RecordTypes.Scene, 0x0794);
 
     /// <summary>The ring's radius up to which it has 6, and then 16 (<c>0x800D43C8</c>, <c>0x800D43CC</c>).</summary>
     public const float Few = 3, Some = 7;

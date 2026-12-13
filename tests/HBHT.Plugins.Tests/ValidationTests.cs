@@ -255,6 +255,12 @@ public sealed class ValidationTests : IDisposable
             { "party": { "from": 1, "to": 3 }, "enemies": { "from": 1, "to": 3 }, "isAmbush": true }],
           "facing": 0, "behind": 1, "ambush": 2, "rangerShifts": [2, 1, 0, 0, -1] },
         "fleeing": { "caught": true, "used": true, "camp": false, "conversation": true, "cutScene": false },
+        "visuals": { "flask": "aidyn:scene/0x34C5", "notes": "aidyn:scene/0x1ABB", "notesRaise": 1, "ring": "aidyn:scene/0x0794",
+          "aim": "aidyn:scene/0x0797", "digits": ["aidyn:texture/0x0016", "aidyn:texture/0x0011", "aidyn:texture/0x0015", "aidyn:texture/0x0014",
+            "aidyn:texture/0x000F", "aidyn:texture/0x000E", "aidyn:texture/0x0013", "aidyn:texture/0x0012", "aidyn:texture/0x000D", "aidyn:texture/0x0010"],
+          "locators": { "hand": 0, "arm": 2, "bow": 1, "head": 3 },
+          "noBody": { "actor": "aidyn:actor/0x2D4A", "radius": 0.55, "scale": 1, "height": 1 } },
+        "flaskSkill": "aidyn:weaponskill/9",
         """;
 
     [Fact]
@@ -356,6 +362,56 @@ public sealed class ValidationTests : IDisposable
         var spared = System.Text.Json.JsonSerializer.Deserialize<BattleRules>("""{ "nonLethal": true }""", PluginJson.Options)!;
         Assert.Equal((true, null, BattleRules.DefaultSparedFrames, null), (spared.NonLethal, spared.SparedLine, spared.SparedFrames, spared.Wakes));
         Assert.Equal(120, BattleRules.DefaultSparedFrames);
+    }
+
+    /// <summary>
+    /// What a battle's visuals, a flask's skill and the weapon skills that strike in melee ask of their fields (docs/systems/combat-actions.md#what-the-bodies-hold):
+    /// assets of the kind they're drawn as, ten digits, locators an actor has, a body that takes room, a skill a character holds.
+    /// </summary>
+    [Fact]
+    public void CombatVisualsFlaskSkillsAndMeleeSkillsTheCoreCantPlayAreProblems()
+    {
+        var good = Combats.Rules(RecordId.Parse("aidyn:entity/0x02BB")) with { Id = RecordId.Parse("mymod:combat/0"), Ai = RecordId.Parse("mymod:ai/0") };
+        var bad = good with
+        {
+            Id = RecordId.Parse("mymod:combat/1"),
+            FlaskSkill = RecordId.Parse("aidyn:skill/0"),
+            Visuals = BattleData.Visuals with
+            {
+                Flask = RecordId.Parse("aidyn:texture/0x0016"),
+                Aim = RecordId.Parse("aidyn:actor/0x0797"),
+                Digits = [.. BattleData.Visuals.Digits.Take(9)],
+                Locators = new HeldLocators(Hand: -1, Arm: 2, Bow: 1, Head: 70000),
+                NoBody = BattleData.Visuals.NoBody with { Actor = RecordId.Parse("aidyn:scene/0x2D4A"), Radius = 0 },
+            },
+        };
+        var none = good with { Id = RecordId.Parse("mymod:combat/2"), Visuals = null, FlaskSkill = null };
+        var modSkill = good with { Id = RecordId.Parse("mymod:combat/3"), FlaskSkill = RecordId.Parse("mymod:weaponskill/0") };
+        static string Json<T>(params T[] records) => System.Text.Json.JsonSerializer.Serialize(records, PluginJson.Options);
+        var set = PluginSet.Load([Plugin("mymod", null, ("combat.json", Json(good, bad, none, modSkill)), ("ai.json", AiJson), ("skills.json", """
+            [
+              { "id": "mymod:weaponskill/0", "name": "Tail", "description": null, "trainingCost": 0, "baseCap": 10, "cap": 15, "strikesInMelee": true },
+              { "id": "mymod:skill/0", "name": "Juggling", "description": null, "trainingCost": 1, "baseCap": 10, "cap": 15, "strikesInMelee": true }
+            ]
+            """))]);
+
+        Assert.True(set.Get<SkillRecord>(RecordId.Parse("mymod:weaponskill/0"))!.StrikesInMelee);
+        Assert.Equal(
+        [
+            ("mymod:combat/1", "flaskSkill"),
+            ("mymod:combat/1", "visuals.aim"),
+            ("mymod:combat/1", "visuals.digits"),
+            ("mymod:combat/1", "visuals.flask"),
+            ("mymod:combat/1", "visuals.locators.hand"),
+            ("mymod:combat/1", "visuals.locators.head"),
+            ("mymod:combat/1", "visuals.noBody"),
+            ("mymod:combat/1", "visuals.noBody.actor"),
+            ("mymod:combat/2", "visuals"),
+            ("mymod:combat/3", "flaskSkill"),
+            ("mymod:skill/0", "strikesInMelee"),
+        ],
+            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
+                .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
 
     [Fact]
@@ -461,11 +517,13 @@ public sealed class ValidationTests : IDisposable
                 "morale": {
                   "rows": [{ "when": "Night", "change": 2 }, { "when": "LeaderMorale", "change": 1, "own": true, "least": 9 }],
                   "arriving": [{ "when": "Day", "change": -1 }],
-                  "least": 0, "most": 15, "fearless": 15, "roll": { "dice": 3, "sides": 6 } },
+                  "least": 0, "most": 15, "fearless": 15, "roll": { "dice": 3, "sides": 6 },
+                  "checks": [{ "when": ["Exhausted", "Night"] }, { "when": [], "unless": ["Fleeing", "CheckDue"] }] },
                 "leader": { "stat": "aidyn:stat/6" },
-                "flight": { "turns": 2, "leaveWithin": 1, "walkWithin": 3, "points": 4 },
+                "flight": { "turns": 2, "leaveWithin": 1, "walkWithin": 3, "points": 4, "name": "run{n}" },
                 "approach": 1.5,
-                "arms": { "wields": ["Joins"] }
+                "arms": { "wields": ["Joins"] },
+                "danger": { "blastRadii": 3 }
               },
               {
                 "id": "mymod:ai/2",
@@ -473,23 +531,26 @@ public sealed class ValidationTests : IDisposable
                 "scores": { "ownCell": -1, "flanking": 40, "above": 300, "hurt": 15, "rangedTarget": 0, "ally": 5, "spellTarget": 10, "spellLevel": 2 },
                 "morale": {
                   "rows": [{ "when": "Night", "change": 2, "least": 3 }, { "when": "LeaderMorale", "change": 1 }, { "when": "LeaderGone", "change": -4 },
-                    { "when": "LeaderMorale", "change": 1, "own": true, "least": 9, "most": 8 }],
+                    { "when": "LeaderMorale", "change": 1, "own": true, "least": 9, "most": 8 }, { "when": "CheckDue", "change": 1 }],
                   "arriving": [{ "when": "Exhausted", "change": -1 }, { "when": "Day", "change": -1, "own": true }],
-                  "least": 5, "most": 4, "fearless": 15, "roll": { "dice": 0, "sides": 6 } },
+                  "least": 5, "most": 4, "fearless": 15, "roll": { "dice": 0, "sides": 6 },
+                  "checks": [{ "when": ["CheckDue"] }, { "when": ["Exhausted"], "unless": ["LeaderMorale"] }] },
                 "leader": { "stat": "aidyn:skill/6" },
-                "flight": { "turns": 0, "leaveWithin": -1, "walkWithin": 3, "points": -1 },
+                "flight": { "turns": 0, "leaveWithin": -1, "walkWithin": 3, "points": -1, "name": "" },
                 "approach": -1,
-                "arms": { "wields": [] }
+                "arms": { "wields": [] },
+                "danger": { "blastRadii": -1 }
               },
               {
                 "id": "mymod:ai/3",
                 "styles": { "clever": { "stat": "aidyn:stat/0", "least": 12 }, "table": [{ "style": "Brute" }] },
                 "scores": { "ownCell": 25, "flanking": 20, "above": 50, "hurt": 15, "rangedTarget": 10, "ally": 5, "spellTarget": 10, "spellLevel": 1 },
-                "morale": { "rows": [], "arriving": [], "least": 2, "most": 11, "fearless": 12, "roll": { "dice": 2, "sides": 6 } },
+                "morale": { "rows": [], "arriving": [], "least": 2, "most": 11, "fearless": 12, "roll": { "dice": 2, "sides": 6 }, "checks": [] },
                 "leader": { "stat": "aidyn:stat/0" },
-                "flight": { "turns": 4, "leaveWithin": 1.5, "walkWithin": 2.25, "points": 8 },
+                "flight": { "turns": 4, "leaveWithin": 1.5, "walkWithin": 2.25, "points": 8, "name": "flee" },
                 "approach": 2.25,
-                "arms": { "wields": ["Fights", "Fights"], "spare": "Joins" }
+                "arms": { "wields": ["Fights", "Fights"], "spare": "Joins" },
+                "danger": { "blastRadii": 0 }
               }
             ]
             """), ("more.json", AiJson), ("entities.json", """
@@ -504,29 +565,38 @@ public sealed class ValidationTests : IDisposable
         Assert.Equal([WeaponSlot.Joins], good.Arms.Wields);
         Assert.Null(good.Arms.Spare);
         Assert.Equal(AiStyle.Archer, good.Styles.Table[0].Style);
+        Assert.Empty(good.Morale.Checks[1].When);
+        Assert.Equal([MoraleCondition.Fleeing, MoraleCondition.CheckDue], good.Morale.Checks[1].Unless!);
+        Assert.Equal(["run0", "run1", "run2", "run3"], good.Flight.PointNames);
+        Assert.Equal(3, good.Danger.BlastRadii);
         var problems = set.Validate().Problems;
         Assert.DoesNotContain(problems, p => p.Record.ToString() is "mymod:ai/1" or "mymod:ai/0" || p.Record.ToString() == "mymod:combat/0" && p.Path != "hitting");
         Assert.Equal(
         [
             ("mymod:ai/2", "approach"),
             ("mymod:ai/2", "arms.wields"),
+            ("mymod:ai/2", "danger.blastRadii"),
             ("mymod:ai/2", "flight"),
+            ("mymod:ai/2", "flight.name"),
             ("mymod:ai/2", "flight.points"),
             ("mymod:ai/2", "flight.turns"),
             ("mymod:ai/2", "leader.stat"),
             ("mymod:ai/2", "morale.arriving[0]"),
             ("mymod:ai/2", "morale.arriving[1]"),
+            ("mymod:ai/2", "morale.checks[1]"),
             ("mymod:ai/2", "morale.least"),
             ("mymod:ai/2", "morale.roll"),
             ("mymod:ai/2", "morale.rows[0]"),
             ("mymod:ai/2", "morale.rows[1]"),
             ("mymod:ai/2", "morale.rows[2]"),
             ("mymod:ai/2", "morale.rows[3]"),
+            ("mymod:ai/2", "morale.rows[4]"),
             ("mymod:ai/2", "scores.above"),
             ("mymod:ai/2", "scores.ownCell"),
             ("mymod:ai/2", "styles.clever.stat"),
             ("mymod:ai/2", "styles.table"),
             ("mymod:ai/3", "arms.wields"),
+            ("mymod:ai/3", "flight.name"),
             ("mymod:combat/1", "ai"),
             ("mymod:combat/2", "ai"),
             ("mymod:entity/1", "combat"),

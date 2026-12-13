@@ -45,7 +45,7 @@ public sealed class HeldModelTests
     public void AWeaponIsInTheHandAndAShieldOnTheArm()
     {
         var c = Holding(Sword, Shield);
-        c.SetDefaultAction(Rules());
+        c.SetDefaultAction(Rules(), w => w.Range == 0);
 
         Assert.Equal(new HeldModel(Sword.Model!.Value, 0), c.Held[Combatant.HandSlot]);
         Assert.Equal(new HeldModel(Shield.Model!.Value, 2), c.Held[Combatant.ArmSlot]);
@@ -56,7 +56,7 @@ public sealed class HeldModelTests
     public void ABiteHasNoModelAndAnEntityThatCantLearnTheShieldSkillShowsNone()
     {
         var c = Holding(Bite, Shield, shieldSkill: false);
-        c.SetDefaultAction(Rules());
+        c.SetDefaultAction(Rules(), w => w.Range == 0);
 
         Assert.Null(c.Held[Combatant.HandSlot]);
         Assert.Null(c.Held[Combatant.ArmSlot]);
@@ -66,14 +66,14 @@ public sealed class HeldModelTests
     public void ABowIsOnTheArmInPlaceOfTheShieldWithItsArrowInTheHand()
     {
         var c = Holding(Bow, Shield);
-        c.SetDefaultAction(Rules());
+        c.SetDefaultAction(Rules(), w => w.Range == 0);
 
         Assert.Equal(new HeldModel(Arrow, 0), c.Held[Combatant.HandSlot]);
         Assert.Equal(new HeldModel(Bow.Model!.Value, 1), c.Held[Combatant.ArmSlot]);
 
         // EntityBody.Hand's entities hold it the other way round.
         c = Holding(Bow, Shield, bowHand: BowHand.Other);
-        c.SetDefaultAction(Rules());
+        c.SetDefaultAction(Rules(), w => w.Range == 0);
         Assert.Equal(new HeldModel(Arrow, 1), c.Held[Combatant.HandSlot]);
         Assert.Equal(new HeldModel(Bow.Model!.Value, 0), c.Held[Combatant.ArmSlot]);
     }
@@ -82,7 +82,7 @@ public sealed class HeldModelTests
     public void AnEntityWhoseModelHasItsWeaponHoldsOnlyItsShieldOrBow()
     {
         var c = Holding(Bow, weaponsInModel: true);
-        c.SetDefaultAction(Rules());
+        c.SetDefaultAction(Rules(), w => w.Range == 0);
 
         Assert.Null(c.Held[Combatant.HandSlot]);
         Assert.Equal(new HeldModel(Bow.Model!.Value, 1), c.Held[Combatant.ArmSlot]);
@@ -99,17 +99,17 @@ public sealed class HeldModelTests
 
         c.Action = CombatAction.Flask;
         c.EquipVisuals(Rules());
-        Assert.Equal(new HeldModel(Battle.FlaskScene, 0), c.Held[Combatant.HandSlot]);
+        Assert.Equal(new HeldModel(BattleData.Visuals.Flask, 0), c.Held[Combatant.HandSlot]);
     }
 
     [Fact]
     public void TheNotesAreOnTheHeadsLocatorRaisedAndGoWhenThePerformanceStops()
     {
         var c = Holding(Sword);
-        c.SetDefaultAction(Rules());
-        c.HoldNotes(true);
+        c.SetDefaultAction(Rules(), w => w.Range == 0);
+        c.HoldNotes(BattleData.Visuals);
 
-        Assert.Equal(new HeldModel(Combatant.NotesScene, 3, 1), c.Held[Combatant.NotesSlot]);
+        Assert.Equal(new HeldModel(BattleData.Visuals.Notes, 3, 1), c.Held[Combatant.NotesSlot]);
         // EquipVisuals leaves the notes be.
         c.EquipVisuals(Rules());
         Assert.NotNull(c.Held[Combatant.NotesSlot]);

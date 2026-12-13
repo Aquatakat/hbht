@@ -121,7 +121,7 @@ public sealed class BattleActionTests(Na10Import fixture)
         var held = sholeh.Sheet.Equipment.RemoveWeapon();
         var bow = Set.All<ItemRecord>(RecordTypes.Item).Where(i => i.Weapon?.Missile?.Scene is not null).Select(i => new HBHT.Core.Items.ItemInstance(catalog[i.Id]))
             .First(i => sholeh.Sheet.Equipment.EquipWeapon(i) == HBHT.Core.Items.EquipRefusal.None);
-        sholeh.SetDefaultAction(run.Battle.Rules);
+        sholeh.SetDefaultAction(run.Battle.Rules, run.Battle.AllowsMelee);
         TestContext.Current.TestOutputHelper?.WriteLine($"Sholeh takes {bow.Item.Record.Name} for {held?.Item.Record.Name}");
         Assert.True(sholeh.Drawn);
         var action = sholeh.Action;
@@ -184,7 +184,7 @@ public sealed class BattleActionTests(Na10Import fixture)
         Assert.True(run.Battle.Confirm());
         Assert.True(alaron.Performing);
         // StartTroubadour's AttachItemToPlayer(body, 2, 0x1ABB): the head's locator, raised 1 in the world's Y.
-        Assert.Equal(new HeldModel(Combatant.NotesScene, 3, 1), alaron.Held[Combatant.NotesSlot]);
+        Assert.Equal(new HeldModel(run.Battle.Visuals.Notes, 3, 1), alaron.Held[Combatant.NotesSlot]);
         run.UntilTurnEnds(alaron);
         Assert.NotNull(alaron.Held[Combatant.NotesSlot]);
 
@@ -224,7 +224,7 @@ public sealed class BattleActionTests(Na10Import fixture)
         for (var i = 0; i < 2000 && run.Battle.Current == brenna; i++)
         {
             run.Tick();
-            flew |= run.Battle.Flight is { Scene: var scene } && scene == Battle.FlaskScene;
+            flew |= run.Battle.Flight is { Scene: var scene } && scene == run.Battle.Visuals.Flask;
         }
         Assert.NotSame(brenna, run.Battle.Current);
         Assert.Equal(1, inventory.Count(PotionId(BasePotion.FireFlask)));
@@ -285,7 +285,7 @@ public sealed class BattleActionTests(Na10Import fixture)
         for (var i = 0; i < 2000 && run.Battle.Current == brenna; i++)
         {
             run.Tick();
-            flew |= run.Battle.Flight is { Scene: var scene } && scene == Battle.FlaskScene;
+            flew |= run.Battle.Flight is { Scene: var scene } && scene == run.Battle.Visuals.Flask;
         }
         Assert.True(flew);
         Assert.False(inventory.Has(PotionId(BasePotion.FireFlask)));

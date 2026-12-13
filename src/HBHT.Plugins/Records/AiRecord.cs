@@ -11,7 +11,7 @@ namespace HBHT.Plugins.Records;
 /// </summary>
 /// <param name="Styles">Which style a combatant takes by its weapon, its spells and its wits (<c>EnemyAI.Init</c>, <c>0x8005BA7C</c>).</param>
 /// <param name="Scores">The weights the styles score cells and spells by.</param>
-/// <param name="Morale">Its morale's terms, its bounds, the morale that never flees and the roll it flees by.</param>
+/// <param name="Morale">Its morale's terms, its bounds, when a check is called for, the morale that never flees and the roll it flees by.</param>
 /// <param name="Leader">
 /// Who leads the enemies (<c>Combat.CreateEnemyCombatants</c>), read from the combat record's AI only: who leads is the battle's.
 /// </param>
@@ -21,6 +21,10 @@ namespace HBHT.Plugins.Records;
 /// <c>0x800D2488</c>): 2.25.
 /// </param>
 /// <param name="Arms">Which of an entity's weapons it wields in battle, and which it keeps to swap to.</param>
+/// <param name="Danger">
+/// How far apart the party's blast spells make the enemies keep, read from the combat record's AI only, as the party's danger is the
+/// battle's. Its flasks' is their items' (<see cref="ItemRecord.AiSpread"/>).
+/// </param>
 public sealed record AiRecord(
     RecordId Id,
     AiStyles Styles,
@@ -29,7 +33,8 @@ public sealed record AiRecord(
     LeaderRule Leader,
     FlightRules Flight,
     float Approach,
-    ArmsRule Arms);
+    ArmsRule Arms,
+    PartyDanger Danger);
 
 /// <summary>
 /// The AI's attack styles, each its own engine code, by 1.0's numbers (<c>EnemyAI.StyleTable</c>, <c>0x800E0B80</c>, a function every
@@ -117,8 +122,18 @@ public sealed record AiScoring(int OwnCell, int Flanking, int Above, int Hurt, i
 /// <param name="Arriving">What moves a reserve's as it arrives, before it's on the field.</param>
 /// <param name="Fearless">An entity's morale at which it never checks: 12.</param>
 /// <param name="Roll">The dice its morale is rolled against, on the combat stream: 2d6.</param>
+/// <param name="Checks">
+/// When a check is called for as its turn begins (<c>EnemyAI.MayCheckMorale</c>, <c>0x8005722C</c>): when any of these holds. 1.0's: a check
+/// due, no Stamina, or no more than half the enemies that began able unless it's fleeing already.
+/// </param>
 public sealed record MoraleRules(IReadOnlyList<MoraleRow> Rows, IReadOnlyList<MoraleRow> Arriving, int Least, int Most, int Fearless,
-    MoraleRoll Roll);
+    MoraleRoll Roll, IReadOnlyList<MoraleCheck> Checks);
+
+/// <summary>
+/// A time a morale check is called for: every condition of <paramref name="When"/> holds, and none of <paramref name="Unless"/>. With
+/// none in <paramref name="When"/>, it's always called for but for <paramref name="Unless"/>.
+/// </summary>
+public sealed record MoraleCheck(IReadOnlyList<MoraleCondition> When, IReadOnlyList<MoraleCondition>? Unless = null);
 
 /// <summary>
 /// A term of morale: <paramref name="Change"/> while <paramref name="When"/> holds. Their order doesn't matter: they're added in whole
@@ -161,6 +176,15 @@ public enum MoraleCondition
     Night,
     /// <summary>It isn't night.</summary>
     Day,
+    /// <summary>
+    /// A check is due: a weakness has hit it, or a spell has shaken it, since its morale was last worked out, which clears it. Only a
+    /// check asks it (<see cref="MoraleRules.Checks"/>).
+    /// </summary>
+    CheckDue,
+    /// <summary>It's fleeing.</summary>
+    Fleeing,
+    /// <summary>No more than half the enemies that began on the field are able, the half rounded down.</summary>
+    EnemiesHalfOrFewer,
 }
 
 /// <summary>Dice rolled and summed: <paramref name="Dice"/> d <paramref name="Sides"/>.</summary>
@@ -177,10 +201,30 @@ public sealed record LeaderRule(RecordId Stat);
 /// <param name="LeaveWithin">How near a flee point it leaves the field (the floats at <c>0x800D2498</c> and <c>0x800D249C</c>): 1.5.</param>
 /// <param name="WalkWithin">How near one it walks straight there when it has no path (<c>EnemyAI.FleeStep</c>, <c>0x800D2480</c>): 2.25.</param>
 /// <param name="Points">
-/// The flee points an arena may have, <c>flee0</c> on (<c>Combat.FindFleePoints</c>): 8. Read from the combat record's AI only, as the
+/// The flee points an arena may have, the first numbered 0 (<c>Combat.FindFleePoints</c>): 8. Read from the combat record's AI only, as the
 /// arena's are the battle's.
 /// </param>
-public sealed record FlightRules(int Turns, float LeaveWithin, float WalkWithin, int Points);
+/// <param name="Name">
+/// A flee point's reference point's name, with <c>{n}</c> for its number: 1.0's <c>flee%d</c>, the combat strings' <c>0xD8</c>, as
+/// <c>flee{n}</c>. Read from the combat record's AI only.
+/// </param>
+public sealed record FlightRules(int Turns, float LeaveWithin, float WalkWithin, int Points, string Name)
+{
+    /// <summary>Flee point <paramref name="n"/>'s name: <see cref="Name"/> with its number.</summary>
+    public string PointName(int n) => Name.Replace("{n}", n.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+
+    /// <summary>Every flee point's name, the first numbered 0.</summary>
+    [JsonIgnore]
+    public IEnumerable<string> PointNames => Enumerable.Range(0, Points).Select(PointName);
+}
+
+/// <summary>
+/// How far apart the party's blast spells make the enemies keep (<c>Combat.CreatePartyCombatants</c>, <c>0x8005C7C8</c>, and
+/// <c>CreateSholeh</c>, <c>0x8005CA60</c>, into <c>Combat+0x12</c>), which the AI's scores read (<see cref="AiScoring.Ally"/>,
+/// <c>EnemyAI.AreaDanger</c>): the greatest of the flasks' the party holds (<see cref="ItemRecord.AiSpread"/>) and, for each blast spell a
+/// living member knows, its radius at the member's casting level times <paramref name="BlastRadii"/>: 2.
+/// </summary>
+public sealed record PartyDanger(int BlastRadii);
 
 /// <summary>
 /// Which of an entity's weapons (the entity's weapon slots, docs/systems/characters.md#the-records) a combatant from an enemy list wields: the first of <paramref name="Wields"/> it has

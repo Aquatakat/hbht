@@ -28,8 +28,9 @@ public sealed class BattleRulesTests
     [Fact]
     public void FleePointsAreNamedFlee0ToFlee7()
     {
-        Assert.Equal("flee0", Battle.FleePoint(0));
-        Assert.Equal("flee7", Battle.FleePoint(7));
+        Assert.Equal("flee0", AiData.Ai.Flight.PointName(0));
+        Assert.Equal("flee7", AiData.Ai.Flight.PointName(7));
+        Assert.Equal([.. Enumerable.Range(0, 8).Select(n => $"flee{n}")], AiData.Ai.Flight.PointNames);
     }
 
     // 0x800D27A8: pairs (dx, dz), 0 = (0, -1) north, 1 = (1, -1), 2 = (1, 0), ... 7 = (-1, -1), normalised.

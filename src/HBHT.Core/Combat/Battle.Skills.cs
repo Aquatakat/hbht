@@ -13,9 +13,10 @@ namespace HBHT.Core.Combat;
 // Sense Aura's popup. docs/systems/combat.md's "Spells, potions and skills in a turn" has the original's.
 public sealed partial class Battle
 {
-    /// <summary>What a flask flies as (Borg5 <c>0x34C5</c>, <c>Combatant.LoadWeaponScene</c>), its muzzle number and its spin a tick (<c>0x800D2B40</c>).</summary>
-    public static readonly RecordId FlaskScene = RecordId.Hex(RecordTypes.Scene, 0x34C5);
-
+    /// <summary>
+    /// A flask's muzzle number and its spin a tick (<c>0x800D2B40</c>) as it flies, as the combat record's flask (<see cref="CombatVisuals.Flask"/>,
+    /// <c>Combatant.LoadWeaponScene</c>).
+    /// </summary>
     public const float FlaskMuzzle = 4, FlaskSpin = 8;
 
     /// <summary>How far a flask's free cursor may go from the thrower (<c>Combatant.WeaponReach</c>): the grid alone.</summary>
@@ -47,8 +48,9 @@ public sealed partial class Battle
     /// <summary>
     /// A potion drunk or a flask thrown (<c>Combatant.ThrowFlask</c>, <c>0x80065600</c>): a potion is drunk (<see cref="DrinkPotion"/>);
     /// a flask's chance (<see cref="ThrowChance"/>) is rolled, Warrior turning the roll; a hit draws every flask's dice, shows and queues
-    /// the attack, lands at the target's cell and keeps its damage on the thrower for the blast, and the Thrown skill may train; a miss
-    /// says so and trains on less; either way the body throws (request 15) and the flask is used up. No damage is the action's own.
+    /// the attack, lands at the target's cell and keeps its damage on the thrower for the blast, and the combat record's flask skill (1.0's
+    /// Thrown, <see cref="CombatRecord.FlaskSkill"/>) may train; a miss says so and trains on less; either way the body throws (request 15)
+    /// and the flask is used up. No damage is the action's own. With no flask skill, nothing trains and no roll is drawn for it.
     /// </summary>
     private int ThrowFlask(Combatant a, Combatant t)
     {
@@ -63,11 +65,13 @@ public sealed partial class Battle
         var distance = (byte)(float)System.Numerics.Vector2.Distance(a.Cell, t.Cell);
         var chance = ThrowChance(a, t, distance);
         var roll = HitFormulas.Turn(random.RollD(1, 100), chance, Formulas.Rules.Thrown.Critical, a.Sheet, random);
-        var skill = a.Sheet.Skills.Modified(SkillId.Thrown);
+        var trains = _rules.FlaskSkill is { } id ? SkillId.TryFromRecord(id) : null;
+        var skill = trains is { } s ? a.Sheet.Skills.Modified(s) : 0;
         if (chance <= roll)
         {
             // Combatant.ThrowMiss (0x80065120).
-            GainExperience(a, skill, made: false, SkillId.Thrown);
+            if (trains is { } onMiss)
+                GainExperience(a, skill, made: false, onMiss);
             Animate(a, ThrowRequest);
             ConsumeFlask(a, potion);
             Write(Line2(AttacksLine, a, t));
@@ -79,7 +83,8 @@ public sealed partial class Battle
         Lines.Queue(Line2(AttacksLine, a, t));
         BlastCell = (ArenaGrid.CellOf(t.Cell.X), ArenaGrid.CellOf(t.Cell.Y));
         a.Damage = (byte)damage;
-        GainExperience(a, skill, made: true, SkillId.Thrown);
+        if (trains is { } onHit)
+            GainExperience(a, skill, made: true, onHit);
         Animate(a, ThrowRequest);
         ConsumeFlask(a, potion);
         return 0;
@@ -311,7 +316,7 @@ public sealed partial class Battle
             c.SkillAction = null;
             TroubadourBonus = step < 2 ? 1 : step;
             Performance = performance;
-            c.HoldNotes(true);
+            c.HoldNotes(Visuals);
             sheet.DrainStamina(performance.Stamina);
             SayBoth(PerformsLine, sheet.Name);
             GainPerformance(c, choice.Skill, performance.Improvement?.Chance(skill, made: true));
@@ -393,7 +398,7 @@ public sealed partial class Battle
         if (c.Performing)
             c.StopPerforming(this);
         c.SkillAction = null;
-        c.SetDefaultAction(_rules);
+        c.SetDefaultAction(_rules, AllowsMelee);
         c.Potion = null;
         c.Moves = 1;
         if (c.Spell.Source == SpellSourceKind.Weapon)

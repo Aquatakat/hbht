@@ -142,8 +142,8 @@ public sealed partial class Battle
     public Combatant? Leader { get; private set; }
 
     /// <summary>
-    /// Whether the arena has flee points, any of <c>flee0</c>–<c>flee7</c> (<c>+0x5440</c>): not arenas 17 and 20, where
-    /// enemies can't flee. The AI finds them by name (<see cref="FleePoint"/>).
+    /// Whether the arena has flee points, any of its AI's, 1.0's <c>flee0</c>–<c>flee7</c> (<c>+0x5440</c>): not arenas 17 and 20, where
+    /// enemies can't flee. The AI finds them by name (<see cref="FlightRules.PointNames"/>).
     /// </summary>
     public bool HasFleePoints { get; private set; }
 

@@ -142,12 +142,15 @@ public sealed class Reach
     /// reserves are made at, each a unit up at its point's cell (<see cref="Battle.CellOf"/>), set down from on high. Chunks copied from
     /// one Borg9 are the same arena, so only the first of them is taken.
     /// </summary>
-    public static IReadOnlyList<(Vector3 At, float? Near)> ArenaStarts(PluginSet plugins) =>
-        [.. ArenaPlacements(plugins).Where(p => !p.Name.StartsWith("flee", StringComparison.Ordinal)).Select(p => (p.At, (float?)null))];
+    public static IReadOnlyList<(Vector3 At, float? Near)> ArenaStarts(PluginSet plugins)
+    {
+        var flee = Battle.FleePoints(plugins);
+        return [.. ArenaPlacements(plugins).Where(p => !flee.Contains(p.Name)).Select(p => (p.At, (float?)null))];
+    }
 
     /// <summary>
     /// The names and places combat puts bodies in the arenas, with the arena's chunk: <see cref="ArenaStarts"/>' spawns, and the
-    /// flee points, <c>flee0</c> to <c>flee7</c> (the combat record's AI's, <see cref="Battle.FleePoints"/>), which fleeing enemies walk to
+    /// flee points, 1.0's <c>flee0</c> to <c>flee7</c> (the combat record's AI's, <see cref="Battle.FleePoints"/>), which fleeing enemies walk to
     /// (leaving within 1.5 of one) and nothing is made at.
     /// </summary>
     public static IEnumerable<(RecordId Arena, string Name, Vector3 At)> ArenaPlacements(PluginSet plugins)
@@ -164,7 +167,7 @@ public sealed class Reach
                 foreach (var set in spawns.AllSets)
                     for (var letter = 0; letter < Battle.OnField; letter++)
                         names.Add(spawns.PointName(good, set, letter));
-            names.AddRange(Enumerable.Range(0, fleePoints).Select(Battle.FleePoint));
+            names.AddRange(fleePoints);
             foreach (var name in names)
                 if (arena.Point(name) is { } point)
                     yield return (id, name, Battle.BodyStart(arena.Origin, Battle.CellOf(point)));

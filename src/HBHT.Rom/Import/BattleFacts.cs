@@ -97,6 +97,37 @@ public static class BattleFacts
     /// </summary>
     public static BattleFleeing Fleeing { get; } = new(Caught: true, Used: true, Camp: false, Conversation: true, CutScene: false);
 
+    /// <summary>
+    /// The locators a body's three attachment slots start on (<see cref="CodeTable.AttachmentLocators"/>, <c>0x800CDC0C</c>): the hand's, the
+    /// shield arm's and the head's, with a bow's at 1 (<c>Combatant.EquipVisuals</c>, <c>0x80066AEC</c>, through <c>ChangeAttachmentNode</c>,
+    /// an immediate).
+    /// </summary>
+    public static HeldLocators ReadLocators(RomImage rom) =>
+        Be.U16s(rom.Table(CodeTable.AttachmentLocators)) is [var hand, var arm, var head]
+            ? new HeldLocators(hand, arm, Bow: 1, head)
+            : throw new InvalidDataException("The attachment slots' locators aren't three.");
+
+    /// <summary>
+    /// What a battle draws that's no one record's, 1.0's: the flask <c>0x34C5</c> (<c>Combatant.EquipVisuals</c>, <c>0x80066AEC</c>, and
+    /// <c>LoadWeaponScene</c>, <c>0x80066CF8</c>), the notes <c>0x1ABB</c> raised 1.0 (<c>Combatant.StartTroubadour</c>, <c>0x800662F4</c>;
+    /// <c>RenderPlayers</c>, <c>0x80013DCC</c>), the ring's teardrop <c>0x0794</c> (<c>CombatMarkers.Init</c>, <c>0x800854A8</c>), the aim's
+    /// cylinder <c>0x0797</c> (<c>CombatSpellFx.DrawNumber</c>, <c>0x8008ABD8</c>), the digits' textures, which <c>CombatStatIndicator</c>'s
+    /// code writes into its table at <c>0x800E31C0</c>, and the bat for a body with none (<c>EntityDB::GetBorg7</c>), all immediates in the
+    /// code; the locators the ROM's (<see cref="ReadLocators"/>).
+    /// </summary>
+    public static CombatVisuals Visuals(HeldLocators locators) => new(
+        Flask: RecordId.Hex(RecordTypes.Scene, 0x34C5),
+        Notes: RecordId.Hex(RecordTypes.Scene, 0x1ABB),
+        NotesRaise: 1,
+        Ring: RecordId.Hex(RecordTypes.Scene, 0x0794),
+        Aim: RecordId.Hex(RecordTypes.Scene, 0x0797),
+        Digits: [.. new[] { 22, 17, 21, 20, 15, 14, 19, 18, 13, 16 }.Select(n => RecordId.Hex(RecordTypes.Texture, n))],
+        locators,
+        NoBody: new EntityBody(RecordId.Hex(RecordTypes.Actor, 0x2D4A), 0.55f, 1, 1));
+
+    /// <summary>The weapon skill a flask's throw trains (<c>Combatant.ThrowFlask</c>, <c>0x80065600</c>): Thrown, weapon class 9.</summary>
+    public static RecordId FlaskSkill { get; } = RecordId.Decimal(RecordTypes.WeaponSkill, 9);
+
     private static RecordId Request(int n) => RecordId.Decimal(RecordTypes.Request, n);
 
     private static RecordId Stat(int n) => RecordId.Decimal(RecordTypes.Stat, n);

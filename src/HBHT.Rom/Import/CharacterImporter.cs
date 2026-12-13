@@ -344,7 +344,8 @@ internal static class CharacterImporter
 
     /// <summary>
     /// The eleven weapon classes, <c>aidyn:weaponskill/0</c> to <c>10</c>, each saying whether its weapons drop as loot
-    /// (<see cref="CombatImporter.DroppedClasses"/>), and the shield, <c>11</c>.
+    /// (<see cref="CombatImporter.DroppedClasses"/>) and whether they strike in melee whatever their range (<c>Weapon.AllowsMelee</c>,
+    /// <c>0x8007B730</c>, which compares the weapon's class with Breath's 1 and Spit's 6), and the shield, <c>11</c>.
     /// </summary>
     public static List<SkillRecord> BuildWeaponSkills(GameDb db, CharacterTables tables)
     {
@@ -355,7 +356,8 @@ internal static class CharacterImporter
             .. Enumerable.Range(0, CharacterTables.WeaponClassCount).Select(n => new SkillRecord(
                 RecordId.Decimal(RecordTypes.WeaponSkill, n), DialogueText.Unescape(common[WeaponNameLine + n]),
                 WeaponDescriptionLines.TryGetValue(n, out var line) ? DialogueText.Unescape(descriptions[line]) : null,
-                tables.WeaponTrainingCosts[n], SkillBaseCap, SkillCap, Drops: CombatImporter.DroppedClasses.Contains((WeaponClass)n))),
+                tables.WeaponTrainingCosts[n], SkillBaseCap, SkillCap, Drops: CombatImporter.DroppedClasses.Contains((WeaponClass)n),
+                StrikesInMelee: (WeaponClass)n is WeaponClass.Breath or WeaponClass.Spit)),
             new SkillRecord(RecordId.Decimal(RecordTypes.WeaponSkill, CharacterTables.WeaponClassCount), ShieldName,
                 DialogueText.Unescape(descriptions[ShieldDescriptionLine]), ShieldTrainingCost, SkillBaseCap, SkillCap),
         ];

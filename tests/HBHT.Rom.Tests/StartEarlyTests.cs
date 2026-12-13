@@ -295,7 +295,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
             _ = Set.All<ItemRecord>(RecordTypes.Item).Where(i => i.Weapon?.Missile?.Scene is not null)
                 .Select(i => new HBHT.Core.Items.ItemInstance(catalog[i.Id]))
                 .First(i => sholeh.Sheet.Equipment.EquipWeapon(i) == HBHT.Core.Items.EquipRefusal.None);
-            sholeh.SetDefaultAction(built.Battle.Rules);
+            sholeh.SetDefaultAction(built.Battle.Rules, built.Battle.AllowsMelee);
             return built;
         }
         var (coming, thrown) = (0, 0);

@@ -60,9 +60,15 @@ public static class AiData
                 new(MoraleCondition.LeaderMorale, 1, Least: 8, Most: 10),
                 new(MoraleCondition.LeaderMorale, 2, Least: 11),
             ],
-            Least: 2, Most: 11, Fearless: 12, new MoraleRoll(2, 6)),
+            Least: 2, Most: 11, Fearless: 12, new MoraleRoll(2, 6),
+            [
+                new([MoraleCondition.CheckDue]),
+                new([MoraleCondition.Exhausted]),
+                new([MoraleCondition.EnemiesHalfOrFewer], Unless: [MoraleCondition.Fleeing]),
+            ]),
         new LeaderRule(Intelligence),
-        new FlightRules(Turns: 4, LeaveWithin: 1.5f, WalkWithin: 2.25f, Points: 8),
+        new FlightRules(Turns: 4, LeaveWithin: 1.5f, WalkWithin: 2.25f, Points: 8, Name: "flee{n}"),
         Approach: 2.25f,
-        new ArmsRule([WeaponSlot.Fights, WeaponSlot.Joins], WeaponSlot.Joins));
+        new ArmsRule([WeaponSlot.Fights, WeaponSlot.Joins], WeaponSlot.Joins),
+        new PartyDanger(BlastRadii: 2));
 }

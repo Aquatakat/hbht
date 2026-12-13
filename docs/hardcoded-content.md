@@ -20,27 +20,15 @@ Who the player is came out with [ADR 0049](adr/0049-the-player-is-the-partys-lea
 
 ## Combat
 
-Most of what's left. The combat record (`aidyn:combat/0`, `CombatRecord`), `aidyn:magic/0` and the entity, item and spell records already carry what [code tables](formats/code-tables.md#combat) lists, hitting ([combat actions](systems/combat-actions.md#an-attack)) and the battle's numbers ([combat](systems/combat.md#a-turn): turns, fields, reach, enemy counts, rewards and learning by use), the arenas' spawns and fleeing by where a battle comes from ([combat](systems/combat.md#the-arenas)), an enemy's chest, the aspects and elements ([magic](systems/magic.md#the-records)) and what effects do ([magic](systems/magic.md#the-effect-vocabulary)) among them. [combat](systems/combat.md) has how each rule plays. What stays the engine's of those is its room: 12 enemies in a list and 4 on the field (`Battle.MaxEnemies`, `OnField`), which the battle's screen and the arenas' spawns have places for.
+Combat's content is on the records. The combat record (`aidyn:combat/0`, `CombatRecord`), `aidyn:magic/0` and the entity, item and spell records carry what [code tables](formats/code-tables.md#combat) lists, hitting ([combat actions](systems/combat-actions.md#an-attack)) and the battle's numbers ([combat](systems/combat.md#a-turn): turns, fields, reach, enemy counts, rewards and learning by use), the arenas' spawns and fleeing by where a battle comes from ([combat](systems/combat.md#the-arenas)), an enemy's chest, what a battle draws and the skill a flask's throw trains ([combat actions](systems/combat-actions.md#what-the-bodies-hold)), the aspects and elements ([magic](systems/magic.md#the-records)) and what effects do ([magic](systems/magic.md#the-effect-vocabulary)) among them. The AI record (`aidyn:ai/0`, [combat ai](systems/combat-ai.md#the-ai-record)) has the style table, the scores' weights, morale and when it's checked, the leader, the flight with its flee points' names, the approach, the party's danger and which weapon an enemy wields; an entity may name its own AI, style or restyle. [combat](systems/combat.md) has how each rule plays.
 
-### The enemy AI
-
-The AI record (`aidyn:ai/0`, [combat ai](systems/combat-ai.md#the-ai-record)) took the style table, the scores' weights, morale, the leader, the flight and approach and which weapon an enemy wields; an entity may name its own AI, style or restyle. The styles themselves are engine code.
-
-| What | Port | 1.0 | Needs |
-| --- | --- | --- | --- |
-| When a morale check is called for: a check due, no Stamina, or not fleeing with no more than half the enemies that began able; and the party's area danger the AI spreads out by, twice the radius of a blast spell a member knows (the flasks' is their items' `aiSpread`) | `Battle.MayCheckMorale`, `PartyDanger` | `EnemyAI.MayCheckMorale` `0x8005722C`, `Combat.CreatePartyCombatants` `0x8005C7C8` | 1: on the AI record, beside morale and the scores. Low |
+What stays the engine's: its room, 12 enemies in a list and 4 on the field (`Battle.MaxEnemies`, `OnField`), which the battle's screen and the arenas' spawns have places for; the arenas' map set ([below](#setup-and-spawns)); the animation requests it asks for ([below](#values-the-originals-rules-name-which-are-records-now)); and the AI's styles, which are code that data picks (layer 3).
 
 ### Setup and spawns
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
 | The arenas are map set 16's chunks, a body made at (20, 0, 20) | `Arena.MapSet`, `Battle.ZonePoint` | `Zones.ArenaChunks` `0x800DCA74`; `dialoug_func` | Records name an arena by its chunk ([maps](formats/maps.md#chunks-in-the-base-plugin)), so the numbers, their count and a script's arena above `0x1B` are the importer's; the map set the arena tools list stays named |
-
-### What it draws
-
-| What | Port | 1.0 | Needs |
-| --- | --- | --- | --- |
-| The flask's model `0x34C5`, the Troubadour's notes `0x1ABB` raised 1.0, the target marker `0x0794`, the aim marker `0x0797`, the damage digits' textures, the locators a slot's item goes to (hand 0, shield arm 2, head 3), and the bat `0x2D4A` for a body with none (it never runs) | `Battle.FlaskScene`, `NoBody`; `Combatant.NotesScene`, `NotesRaise`, `DefaultLocators`; `CombatMarkers.Scene`; `CombatNumbers.DigitTextures`; `AimMarkerView` | `Combatant.EquipVisuals` `0x80066AEC`, `LoadWeaponScene` `0x80066CF8`, `CombatStatIndicator.Frame` `0x8008A630`, `Combat.DrawTargetCounts` `0x80021448`, `0x800CDC0C` | 1: a visuals block on the combat record; until then a mod replaces the assets |
 
 ### Lists that moved onto the records they're about
 
@@ -74,12 +62,11 @@ of the record, so two mods adding to one no longer conflict. Each is layer 1, do
 
 [actors](formats/actors.md) made schools, elements, weapon skills and animation requests records, and [magic](systems/magic.md#the-records) the aspects, keyed by the original's
 numbers, but some of 1.0's rules name one value, and the core names its base ID for them. Of the schools it names the unschooled
-alone (`CharacterRules.Unschooled`), and no element or aspect:
+alone (`CharacterRules.Unschooled`), and no element, aspect or weapon skill: Breath's and Spit's weapons striking in melee are those weapon
+skills' `strikesInMelee`, and Thrown, which a flask's throw trains, the combat record's `flaskSkill`:
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
-| A Breath's or Spit's weapon always strikes in melee | `Battle.AllowsMelee` (`BreathSkill`, `SpitSkill`) | `Weapon.AllowsMelee` `0x8007B730` | 1: a weapon skill field |
-| A flask's throw trains Thrown | `Battle.Skills` (`SkillId.Thrown`) | `Combatant.ThrowFlask` | 1: a field on the inventory or the flask |
 | The requests the engine asks for: idle 0, walk 2, run 3, talk 4, cast 5, hit 7, dodge 8, dying 9 (held), helped 10, open 11, the shot 14 and throw 15, use 19, sneak 25 | `Body` constants, `Battle` constants | [actors](formats/actors.md) | Engine (3): a request is what the engine asks for; the records name and describe them |
 | A body's default strikes: 0.4 for the shot and the throw, 0 for the cast, a container and a teleporter | `EntityBody.StrikeFor` | `EntityBody.ShotStrike` `0x8006C884` | Done as data on the body (`strikes`); the defaults stay |
 | The four sheetless dialogue entities merged into their twins | `DbRecordIds.Twins` | none: the twins are two records in 1.0 | Done, [characters](systems/characters.md#the-records) |

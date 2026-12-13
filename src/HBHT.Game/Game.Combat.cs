@@ -56,13 +56,13 @@ public partial class Game
         AddChild(_arenaView);
         _camera!.Follow = Drawing!.Camera;
         _camera.Far = SkyView.Far;
-        _ringView = new CombatRingView(_models!);
+        _ringView = new CombatRingView(_models!, battle.Visuals.Ring);
         AddChild(_ringView);
-        _numbersView = new CombatNumbersView(_plugins!);
+        _numbersView = new CombatNumbersView(_plugins!, battle.Visuals.Digits);
         AddChild(_numbersView);
         _missileView = new MissileView(_models!);
         AddChild(_missileView);
-        _aimView = new AimMarkerView(_models!);
+        _aimView = new AimMarkerView(_models!, battle.Visuals.Aim);
         AddChild(_aimView);
         if (_spellFx)
         {

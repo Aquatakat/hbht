@@ -63,7 +63,7 @@ public sealed partial class Combatant
     internal void StopPerforming(Battle? battle)
     {
         Flags &= ~CombatantFlags.Performing;
-        HoldNotes(false);
+        DropNotes();
         if (battle is not null)
         {
             battle.TroubadourBonus = 0;

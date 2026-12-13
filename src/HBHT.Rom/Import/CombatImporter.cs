@@ -22,8 +22,9 @@ internal static class CombatImporter
     {
         ctx.Report("Combat");
         ctx.WriteRecords("combat.json", new[] { BuildCombat(ctx.Engine, ReadText(ctx.Rom), BattleFacts.ReadTrim(ctx.Rom), ctx.ArenaChunks,
-            WorldImporter.FirstScriptObject(ctx.Chunks, ctx.Archive, GameOverMap, ctx.Engine.GameOverScript), BattleFacts.ReadSpawns(ctx.Db)) });
-        ctx.WriteRecords("ai.json", new[] { AiFacts.Ai });
+            WorldImporter.FirstScriptObject(ctx.Chunks, ctx.Archive, GameOverMap, ctx.Engine.GameOverScript), BattleFacts.ReadSpawns(ctx.Db),
+            BattleFacts.ReadLocators(ctx.Rom)) });
+        ctx.WriteRecords("ai.json", new[] { AiFacts.Read(ctx.Db) });
     }
 
     /// <summary>
@@ -85,8 +86,9 @@ internal static class CombatImporter
     /// <param name="arenas">The arenas' chunks by number (<see cref="Arenas.Chunks"/>); without them, the Battlefields' A01.</param>
     /// <param name="gameOver">The game over's script object, if it's known.</param>
     /// <param name="spawns">The arenas' convention (<see cref="BattleFacts.ReadSpawns"/>); without the ROM's strings, 1.0's words.</param>
+    /// <param name="locators">Where a body holds what it holds (<see cref="BattleFacts.ReadLocators"/>); without the ROM, 1.0's.</param>
     internal static CombatRecord BuildCombat(EngineTables tables, CombatText text, IReadOnlyList<float> trim, IReadOnlyList<RecordId>? arenas = null,
-        RecordId? gameOver = null, SpawnRules? spawns = null)
+        RecordId? gameOver = null, SpawnRules? spawns = null, HeldLocators? locators = null)
     {
         RecordId At(int place) => EntityAt(tables, place);
         return new CombatRecord(
@@ -106,7 +108,9 @@ internal static class CombatImporter
             Ai: AiFacts.Id,
             Spawns: spawns ?? BattleFacts.Spawns("{side}{set}{letter}", "good", "bad"),
             Fleeing: BattleFacts.Fleeing,
-            Loses: BattleLoss.Leader);
+            Loses: BattleLoss.Leader,
+            Visuals: BattleFacts.Visuals(locators ?? new HeldLocators(Hand: 0, Arm: 2, Bow: 1, Head: 3)),
+            FlaskSkill: BattleFacts.FlaskSkill);
     }
 
     private static RecordId EntityAt(EngineTables tables, int place) => DbRecordIds.Required(tables.EntityList[place], $"entity list place {place}");

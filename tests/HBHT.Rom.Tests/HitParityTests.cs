@@ -192,7 +192,7 @@ public sealed class HitParityTests(Na10Import fixture)
         var stamina = sheet.Stats.RawModified(Stat.Stamina);
         sheet.Stats.ChangeModified(Stat.Stamina, random.Next(4) == 0 ? -stamina : Math.Max(1, stamina + random.Next(-3, 4)) - stamina);
         sheet.Stats.ChangeBase(Stat.Level, Math.Clamp(sheet.Stats.RawBase(Stat.Level) + random.Next(-3, 4), 1, 40) - sheet.Stats.RawBase(Stat.Level));
-        foreach (var skill in new[] { (SkillId)Skill.Warrior, Skill.Thief, Skill.Wizard, SkillId.Thrown, SkillId.Shield })
+        foreach (var skill in new[] { (SkillId)Skill.Warrior, Skill.Thief, Skill.Wizard, SkillId.WeaponSkill(9), SkillId.Shield })
             sheet.Skills.Modify(skill, Math.Clamp(sheet.Skills.RawModified(skill) + random.Next(-2, 3), 0, 10) - sheet.Skills.RawModified(skill));
         sheet.Protection = random.Next(-3, 30);
         if (random.Next(3) == 0)
@@ -321,7 +321,7 @@ public sealed class HitParityTests(Na10Import fixture)
         {
             var (sheet, target) = (a.Sheet, t.Sheet);
             var s = (short)(sheet.Stats.Modified(Stat.Intelligence) + sheet.Stats.Modified(Stat.Dexterity) + sheet.Stats.Base(Stat.Level));
-            s = (short)(s + sheet.Skills.Modified(SkillId.Thrown) * 6 + sheet.Skills.Modified(Skill.Warrior) * 2 + 40);
+            s = (short)(s + sheet.Skills.Modified(SkillId.WeaponSkill(9)) * 6 + sheet.Skills.Modified(Skill.Warrior) * 2 + 40);
             s = (short)(s - (((ShieldDefence(target) >> 1) & 0xFF) + target.Stats.Modified(Stat.Dexterity) + target.Stats.Base(Stat.Level)));
             if (distance > 6)
                 s = (short)(s - (distance - 5));

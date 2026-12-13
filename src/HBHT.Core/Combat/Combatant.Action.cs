@@ -31,24 +31,13 @@ public enum CombatAction : byte
 /// </summary>
 /// <param name="Scene">The scene drawn.</param>
 /// <param name="Locator">The locator of the body's actor it's drawn at; none on the actor draws nothing.</param>
-/// <param name="Raise">How far it's raised in the world's Y after it's placed: the Troubadour's notes' 1.</param>
+/// <param name="Raise">How far it's raised in the world's Y after it's placed: the Troubadour's notes' (<see cref="CombatVisuals.NotesRaise"/>, 1.0's 1).</param>
 public readonly record struct HeldModel(RecordId Scene, int Locator, float Raise = 0);
 
 public sealed partial class Combatant
 {
     /// <summary>The weapon's, the arrow's or the flask's attachment slot; the shield's or the bow's; and the Troubadour's notes'.</summary>
     public const int HandSlot = 0, ArmSlot = 1, NotesSlot = 2;
-
-    /// <summary>The locator each slot starts on (<c>Body.AttachmentDefaultLocators</c>, <c>0x800CDC0C</c>): the hand, the shield arm, and the head.</summary>
-    private static readonly int[] DefaultLocators = [0, 2, 3];
-
-    /// <summary>
-    /// The Troubadour's performance (<c>Combatant.StartTroubadour</c>): a billboard of music notes, 1.64 square, standing on its foot, whose
-    /// texture scrolls (Borg1 <c>0x1ABA</c>), and how far it's raised above the head's locator (<c>RenderPlayers</c>, slot 2 alone).
-    /// </summary>
-    public static readonly RecordId NotesScene = RecordId.Hex(RecordTypes.Scene, 0x1ABB);
-
-    public const float NotesRaise = 1;
 
     private readonly HeldModel?[] _held = new HeldModel?[3];
 
@@ -60,24 +49,27 @@ public sealed partial class Combatant
 
     /// <summary>
     /// Puts in its body's hands what its action holds (<c>Combatant.EquipVisuals</c>, <c>0x80066AEC</c>), the hand and the arm
-    /// emptied first and the notes left be. The arm holds the shield (its armor's model, at locator 2), unless its entity can never
-    /// learn the shield skill (<c>Combatant.CannotUseShield</c>, <c>0x80066C18</c>). With no action the hand holds nothing; a flask or
-    /// a potion in hand holds the flask; a bow holds its arrow in the hand and the bow itself in the arm in place of the shield, at
-    /// locators 0 and 1, or 1 and 0 for a body whose <see cref="EntityBody.BowHand"/> is the other; any other weapon holds its own
-    /// model, none for a bite or a claw. The hand stays empty for a body whose model has its weapons (<see cref="EntityBody.WeaponsInModel"/>).
-    /// Whether it aims freely is worked out again here too (<see cref="UpdateDrawn"/>), as the original's does, whatever changed the action.
+    /// emptied first and the notes left be, at the combat record's locators (<see cref="CombatVisuals.Locators"/>). The arm holds the
+    /// shield (its armor's model, at 1.0's locator 2), unless its entity can never learn the shield skill (<c>Combatant.CannotUseShield</c>,
+    /// <c>0x80066C18</c>). With no action the hand holds nothing; a flask or a potion in hand holds the record's flask; a bow holds its
+    /// arrow in the hand and the bow itself in the arm in place of the shield, at 1.0's locators 0 and 1, or 1 and 0 for a body whose
+    /// <see cref="EntityBody.BowHand"/> is the other; any other weapon holds its own model, none for a bite or a claw. The hand stays
+    /// empty for a body whose model has its weapons (<see cref="EntityBody.WeaponsInModel"/>). Whether it aims freely is worked out
+    /// again here too (<see cref="UpdateDrawn"/>), as the original's does, whatever changed the action.
     /// </summary>
-    internal void EquipVisuals(CombatRecord? rules)
+    internal void EquipVisuals(CombatRecord rules)
     {
         UpdateDrawn();
         _held[HandSlot] = _held[ArmSlot] = null;
-        var handLocator = DefaultLocators[HandSlot];
-        var armLocator = DefaultLocators[ArmSlot];
+        var visuals = Battle.VisualsOf(rules);
+        var locators = visuals.Locators;
+        var handLocator = locators.Hand;
+        var armLocator = locators.Arm;
         var arm = Sheet.Skills.CanLearn(SkillId.Shield) ? Sheet.Equipment.Shield?.Item.Record.Model : null;
         RecordId? hand = null;
         if (Action == CombatAction.Flask)
         {
-            hand = Battle.FlaskScene;
+            hand = visuals.Flask;
         }
         else if (Action != CombatAction.None && Sheet.Equipment.Weapon?.Item is { Weapon: { } weapon } held)
         {
@@ -87,8 +79,8 @@ public sealed partial class Combatant
                 hand = arrow;
                 arm = held.Record.Model;
                 var other = Look.BowHand == BowHand.Other;
-                armLocator = other ? 0 : 1;
-                handLocator = other ? 1 : 0;
+                armLocator = other ? locators.Hand : locators.Bow;
+                handLocator = other ? locators.Bow : locators.Hand;
             }
             else
             {
@@ -147,9 +139,16 @@ public sealed partial class Combatant
         * Matrix4x4.CreateRotationY(MathF.Atan2(Body.Heading.X, Body.Heading.Y))
         * Matrix4x4.CreateTranslation(Body.Sphere.Position - new Vector3(0, Body.Sphere.Radius, 0));
 
-    /// <summary>The notes over the body's head as it performs (<c>Combatant.StartTroubadour</c>), or taken off (<c>StopPerforming</c>).</summary>
-    internal void HoldNotes(bool held) =>
-        _held[NotesSlot] = held ? new HeldModel(NotesScene, DefaultLocators[NotesSlot], NotesRaise) : null;
+    /// <summary>
+    /// The notes over the body's head as it performs (<c>Combatant.StartTroubadour</c>, <c>0x800662F4</c>): the combat record's
+    /// (<see cref="CombatVisuals.Notes"/>, 1.0's a billboard of music notes, 1.64 square, standing on its foot, whose texture scrolls),
+    /// at its head's locator and raised by its raise (<c>RenderPlayers</c>, slot 2 alone).
+    /// </summary>
+    internal void HoldNotes(CombatVisuals visuals) =>
+        _held[NotesSlot] = new HeldModel(visuals.Notes, visuals.Locators.Head, visuals.NotesRaise);
+
+    /// <summary>The notes taken off as the performance stops (<c>StopPerforming</c>).</summary>
+    internal void DropNotes() => _held[NotesSlot] = null;
 
     /// <summary>What A does (<c>+0x25</c>), which its weapon sets (<see cref="SetDefaultAction"/>).</summary>
     public CombatAction Action { get; internal set; }
@@ -242,11 +241,11 @@ public sealed partial class Combatant
 
     /// <summary>
     /// What A does with its weapon (<c>Combatant.SetDefaultAction</c>, <c>0x800672D4</c>): nothing without one; melee with no range;
-    /// with a range, ranged, or melee or ranged for a weapon that may strike in melee too (<c>Weapon.AllowsMelee</c>,
-    /// <c>0x8007B730</c>: a Breath or a Spit, or one that says so, <see cref="WeaponStats.StrikesInMelee"/>). Its hands, and with them
-    /// whether it aims freely, follow (<see cref="EquipVisuals"/>).
+    /// with a range, ranged, or melee or ranged for a weapon that may strike in melee too (<paramref name="allowsMelee"/>,
+    /// <c>Weapon.AllowsMelee</c>, <c>0x8007B730</c>: the battle's <see cref="Battle.AllowsMelee(WeaponStats)"/>). Its hands, and with
+    /// them whether it aims freely, follow (<see cref="EquipVisuals"/>).
     /// </summary>
-    internal void SetDefaultAction(CombatRecord? rules)
+    internal void SetDefaultAction(CombatRecord rules, Func<WeaponStats, bool> allowsMelee)
     {
         var item = Sheet.Equipment.Weapon;
         if (item?.Item.Weapon is not { } weapon)
@@ -257,7 +256,7 @@ public sealed partial class Combatant
         }
         if (weapon.Range == 0)
             Action = CombatAction.Melee;
-        else if (Battle.AllowsMelee(weapon))
+        else if (allowsMelee(weapon))
             Action = CombatAction.MeleeOrRanged;
         else
             Action = CombatAction.Ranged;

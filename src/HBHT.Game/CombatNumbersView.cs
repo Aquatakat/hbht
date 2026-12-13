@@ -7,7 +7,8 @@ namespace HBHT.Game;
 
 /// <summary>
 /// Draws the numbers over heads (<see cref="CombatNumbers"/>, <c>CombatStatIndicator.Frame</c>, <c>0x8008A630</c>): each a quad
-/// facing the camera, its texture the number's digits put together from the ten digit textures into 64 × 16, centred, tinted
+/// facing the camera, its texture the number's digits put together from the combat record's ten digit textures
+/// (<see cref="CombatVisuals.Digits"/>) into 64 × 16, centred, tinted
 /// yellowish white for damage and blue for healing, and rising, growing and fading as the core says. Filtered bilinearly, as
 /// the original's are (docs/systems/combat.md, the numbers over heads).
 /// </summary>
@@ -16,12 +17,12 @@ public partial class CombatNumbersView : Node3D
     private readonly Image?[] _digits = new Image?[10];
     private readonly Dictionary<CombatNumber, (MeshInstance3D Mesh, StandardMaterial3D Material)> _shown = [];
 
-    public CombatNumbersView(PluginSet plugins)
+    public CombatNumbersView(PluginSet plugins, IReadOnlyList<RecordId> digits)
     {
         Name = "Numbers";
-        for (var d = 0; d < 10; d++)
+        for (var d = 0; d < Math.Min(digits.Count, _digits.Length); d++)
         {
-            if (plugins.FindAsset(RecordId.Hex(RecordTypes.Texture, CombatNumbers.DigitTextures[d]), "png") is { } path && Png.Load(path) is { } image)
+            if (plugins.FindAsset(digits[d], "png") is { } path && Png.Load(path) is { } image)
             {
                 // The digit glyphs are upside down (docs/formats/textures.md).
                 image.FlipY();
@@ -133,16 +134,14 @@ public partial class MissileView : Node3D
 
 /// <summary>
 /// The marker on the ground while a spell, its area or a flask is aimed (<c>Combat.DrawTargetCounts</c>, <c>0x80021448</c>): the
-/// translucent cylinder of scene <c>0x0797</c> at the aim (<c>Battle.Aim</c>), set on the floor, as wide as the aim's radius and 2 tall, unturned.
+/// translucent cylinder of the combat record's aim (<see cref="CombatVisuals.Aim"/>, 1.0's scene <c>0x0797</c>, <c>CombatSpellFx.DrawNumber</c>,
+/// <c>0x8008ABD8</c>) at the aim (<c>Battle.Aim</c>), set on the floor, as wide as the aim's radius and 2 tall, unturned.
 /// Its scene's own tint (<c>Zones.SetSceneColors(scene, 0x40, 0, colour)</c>, then <c>Scene.SetTint</c>) is red for a spell and green
 /// for a flask, scaled by the screen's fade, and alpha 64: the prim colour of its draws in place of the scenery's tint, and prim alpha
 /// 64, so its texels' alpha × 64 / 255, blended, depth tested and not written (<c>G_RM_AA_ZB_XLU_SURF2</c>).
 /// </summary>
 public partial class AimMarkerView : Node3D
 {
-    /// <summary>The cylinder (<c>CombatSpellFx.DrawNumber</c>, <c>0x8008ABD8</c>).</summary>
-    public static readonly HBHT.Plugins.RecordId Scene = HBHT.Plugins.RecordId.Hex(HBHT.Plugins.RecordTypes.Scene, 0x0797);
-
     /// <summary>The scene's alpha (<c>Combat.DrawTargetCounts</c>'s 0x40).</summary>
     public const byte Alpha = 0x40;
 
@@ -151,15 +150,15 @@ public partial class AimMarkerView : Node3D
     private readonly ScrollingScene? _scrolling;
     private float _floor;
 
-    public AimMarkerView(Models models)
+    public AimMarkerView(Models models, HBHT.Plugins.RecordId cylinder)
     {
         Name = "Aim";
-        _cylinder = models.Instantiate(Scene);
+        _cylinder = models.Instantiate(cylinder);
         if (_cylinder is not null)
         {
             AddChild(_cylinder);
             _level = new Level(_cylinder, null);
-            _scrolling = models.Scrolls.Attach(Scene, _cylinder);
+            _scrolling = models.Scrolls.Attach(cylinder, _cylinder);
         }
         Visible = false;
     }

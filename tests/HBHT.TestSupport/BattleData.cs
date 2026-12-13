@@ -39,6 +39,18 @@ public static class BattleData
     /// <summary>Fleeing by where a battle comes from: all but a camp ambush's and a cut-scene's.</summary>
     public static readonly BattleFleeing Fleeing = new(Caught: true, Used: true, Camp: false, Conversation: true, CutScene: false);
 
+    /// <summary>
+    /// What a battle draws: the flask <c>0x34C5</c>, the notes <c>0x1ABB</c> raised 1, the ring's <c>0x0794</c>, the aim's <c>0x0797</c>, 1.0's
+    /// digits, the hand 0, the arm 2, a bow 1 and the head 3, and the bat for a body with none.
+    /// </summary>
+    public static readonly CombatVisuals Visuals = new(
+        RecordId.Hex(RecordTypes.Scene, 0x34C5), RecordId.Hex(RecordTypes.Scene, 0x1ABB), 1, RecordId.Hex(RecordTypes.Scene, 0x0794),
+        RecordId.Hex(RecordTypes.Scene, 0x0797), [.. new[] { 22, 17, 21, 20, 15, 14, 19, 18, 13, 16 }.Select(n => RecordId.Hex(RecordTypes.Texture, n))],
+        new HeldLocators(Hand: 0, Arm: 2, Bow: 1, Head: 3), new EntityBody(RecordId.Hex(RecordTypes.Actor, 0x2D4A), 0.55f, 1, 1));
+
+    /// <summary>The weapon skill a flask's throw trains: Thrown.</summary>
+    public static readonly RecordId FlaskSkill = RecordId.Decimal(RecordTypes.WeaponSkill, 9);
+
     /// <summary>What map objects remember: 19 slots; lines, checks and containers 10 map loads, a beaten party 3, a put-out light 16.</summary>
     public static readonly MemoryRules Memory = new(19, 10, 10, 10, 3, 16);
 
