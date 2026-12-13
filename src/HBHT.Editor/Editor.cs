@@ -139,6 +139,8 @@ public partial class Editor : Control
             await page.ImportAsync();
         if (png is not null && !imported.Task.IsCompleted)
         {
+            if (args.TryGetValue("wait", out var wait))
+                await ToSignal(GetTree().CreateTimer(double.Parse(wait, CultureInfo.InvariantCulture)), SceneTreeTimer.SignalName.Timeout);
             await Screenshot(png);
             return false;
         }

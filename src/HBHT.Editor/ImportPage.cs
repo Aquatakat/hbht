@@ -32,6 +32,7 @@ public partial class ImportPage : VBoxContainer
     private readonly Label _edits = Wrapped("");
     private readonly PanelContainer _editsBox;
     private readonly Control _editsGap;
+    private int _checks;
     private readonly FileDialog _dialog = new()
     {
         FileMode = FileDialog.FileModeEnum.OpenFile,
@@ -134,9 +135,11 @@ public partial class ImportPage : VBoxContainer
             _dialog.PopupCentered(new Vector2I(800, 500));
         };
         _dialog.FileSelected += path => RomPath = path;
+        _rom.TextChanged += text => _ = BackgroundTask.Report(CheckAsync(TimeSpan.FromSeconds(0.25)));
         _rom.TextSubmitted += text => _ = BackgroundTask.Report(ImportAsync());
         _import.Pressed += () => _ = BackgroundTask.Report(ImportAsync());
         _play.Pressed += Play;
+        _ = BackgroundTask.Report(CheckAsync(TimeSpan.Zero));
     }
 
     /// <summary>The ROM's path, as typed or picked (<c>--rom</c>).</summary>
@@ -147,6 +150,7 @@ public partial class ImportPage : VBoxContainer
         {
             _rom.Text = value;
             Say("");
+            _ = BackgroundTask.Report(CheckAsync(TimeSpan.Zero));
         }
     }
 
@@ -177,8 +181,7 @@ public partial class ImportPage : VBoxContainer
         var options = new ImportOptions(FixMushroom, WeldSeams);
         SetBusy(true);
         Say("Reading the ROM…");
-        _edits.Text = "";
-        _editsBox.Visible = _editsGap.Visible = false;
+        _checks++;
         try
         {
             var rom = await Task.Run(() => ImportableRom.Open(path));
@@ -191,6 +194,7 @@ public partial class ImportPage : VBoxContainer
         {
             // A bad ROM or a file that can't be read is the player's to fix, and worded for them; anything else comes with its stack.
             GD.PrintErr(e is InvalidDataException or IOException ? e.Message : e.ToString());
+            ShowEdits(null);
             Say(e.Message, problem: true);
             SetBusy(false);
             return;
@@ -218,10 +222,37 @@ public partial class ImportPage : VBoxContainer
         Imported?.Invoke();
     }
 
-    /// <summary>For an edited ROM, a ROM hack, what it changes from the version it was made from, which the import carries.</summary>
-    private void ShowEdits(RomImage rom)
+    /// <summary>
+    /// The ROM read as its path changes, a moment after the last key (<paramref name="wait"/>), to say what an edited one changes before
+    /// it's imported. Reading one takes well under a tenth of a second. What's wrong with it waits for Import, so typing a path flashes
+    /// no errors; a check overtaken by another, or by Import, is dropped.
+    /// </summary>
+    private async Task CheckAsync(TimeSpan wait)
     {
-        if (rom.Edits is not { } edits)
+        var check = ++_checks;
+        if (wait > TimeSpan.Zero)
+            await Task.Delay(wait);
+        var path = RomPath;
+        RomImage? rom = null;
+        if (check == _checks && File.Exists(path))
+        {
+            try
+            {
+                rom = await Task.Run(() => ImportableRom.Open(path));
+            }
+            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+        if (check == _checks && !Busy)
+            ShowEdits(rom);
+    }
+
+    /// <summary>For an edited ROM, a ROM hack, what it changes from the version it was made from, which the import carries; nothing otherwise.</summary>
+    private void ShowEdits(RomImage? rom)
+    {
+        _editsBox.Visible = _editsGap.Visible = rom?.Edits is not null;
+        if (rom?.Edits is not { } edits)
             return;
         _edits.Text = $"This is an edited {rom.Version.Name} ROM. Its changes to the game will be imported. " +
             string.Join(" ", edits.Describe());
