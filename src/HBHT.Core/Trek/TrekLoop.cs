@@ -186,8 +186,8 @@ public sealed partial class TrekLoop : IMapObjectHost
     /// <summary>How much of the player's model is drawn, 0 to 1: the enhanced camera's fade as it comes close, else whole.</summary>
     public float PlayerFade => CameraStyle == CameraStyle.Enhanced ? EnhancedCamera.Fade(Camera.Position, Player.Sphere.Position) : 1;
 
-    /// <summary>Whether the chunk he's in is an interior's, its sky not drawn, which the enhanced camera frames closer.</summary>
-    private bool Indoors => _chunk is not null && Game.Terrain(_chunk.Terrain) is { SkyDrawn: false };
+    /// <summary>Whether the chunk he's in is an interior's, its terrain's camera the interiors' (<see cref="TerrainRecord.Camera"/>), which the enhanced camera frames closer.</summary>
+    private bool Indoors => _chunk is not null && Game.Terrain(_chunk.Terrain) is { Camera: TerrainCamera.Interior };
 
     /// <summary>The player's animation, which moves him by its root motion.</summary>
     public IRootMotion PlayerAnimation { get; set; } = IActorMotion.Still;
@@ -1044,7 +1044,7 @@ public sealed partial class TrekLoop : IMapObjectHost
             // Backdrop.Start: the page opens over the world, in its picture's style, as the script starts; a page still fading out is replaced.
             if (Backdrop is null or { Closing: true })
                 Backdrop = new BackdropPage(_font ??= new TextLayout(Game.Plugins.Get<FontRecord>(RecordId.Decimal(RecordTypes.Font, 0))),
-                    BackdropStyle.For(runner.Script.Backdrop));
+                    BackdropStyle.For(Game.Plugins, runner.Script.Backdrop));
             if (runner is { Status: ScriptStatus.Showing, Page: { } backdropPage })
                 Backdrop.Show(backdropPage);
         }

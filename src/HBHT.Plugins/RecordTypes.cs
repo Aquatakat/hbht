@@ -206,6 +206,12 @@ public static class RecordTypes
     /// </summary>
     public const string Wanderers = "wanderers";
 
+    /// <summary>
+    /// How a backdrop's page is dressed: its picture, colours and shadow (docs/systems/ui.md#books-and-the-help-menu), keyed by the original's decimal
+    /// picture number, which a backdrop script names.
+    /// </summary>
+    public const string Backdrop = "backdrop";
+
     private static readonly Type[] DbViews = [typeof(DbRecord)];
 
     /// <summary>Every type, in the registry's order: the DB records, the flags, the Borgs, then the rest as they were added.</summary>
@@ -264,6 +270,7 @@ public static class RecordTypes
         new(Fill, null, KeyKind.Decimal),
         new(Ai, typeof(AiRecord), KeyKind.Decimal),
         new(Wanderers, typeof(WanderersRecord), KeyKind.Decimal),
+        new(Backdrop, typeof(BackdropRecord), KeyKind.Decimal),
     ];
 
     private static readonly Dictionary<string, RecordTypeInfo> ByName = Registry.ToDictionary(t => t.Name, StringComparer.Ordinal);

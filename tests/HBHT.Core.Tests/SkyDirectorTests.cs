@@ -41,7 +41,7 @@ public sealed class SkyDirectorTests : IDisposable
 
     public SkyDirectorTests()
     {
-        TerrainRecord Terrain(int n, int sky, bool drawn) => new(RecordId.Decimal(RecordTypes.Terrain, n), Image(sky), drawn);
+        TerrainRecord Terrain(int n, int sky, bool drawn) => new(RecordId.Decimal(RecordTypes.Terrain, n), Image(sky), drawn, drawn ? TerrainCamera.Outdoor : TerrainCamera.Interior);
         _plugins = _temp.Aidyn(
             ("sky.json", JsonSerializer.Serialize(new[] { Record }, PluginJson.Options)),
             ("terrain.json", JsonSerializer.Serialize(new[] { Terrain(0, Day, true), Terrain(1, Dark, true), Terrain(2, Dark, false) }, PluginJson.Options)));

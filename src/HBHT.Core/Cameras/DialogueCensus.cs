@@ -73,7 +73,7 @@ public static class DialogueCensus
                 var at = origin + npc.Position;
                 streamer.Update(at);
                 var world = streamer.World;
-                var interior = plugins.TryGet<TerrainRecord>(chunk.Terrain) is { SkyDrawn: false };
+                var interior = plugins.TryGet<TerrainRecord>(chunk.Terrain) is { Camera: TerrainCamera.Interior };
                 var look = plugins.TryGet<EntityRecord>(npc.Entity)?.Body;
                 var wants = DialoguePlanner.WantsOf(plugins.Get<ScriptRecord>(npc.Script), leader, tuning);
                 var npcRadius = 0.5f * (look?.Scale ?? 1);

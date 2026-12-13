@@ -3,6 +3,7 @@ using HBHT.Plugins.Records;
 using HBHT.Rom.Borg;
 using HBHT.Rom.Db;
 using HBHT.Rom.Dialogue;
+using HBHT.Rom.Engine;
 using HBHT.Rom.Quests;
 using HBHT.Rom.Text;
 
@@ -23,6 +24,7 @@ internal static class ScriptImporter
         var scripts = BuildScripts(ctx.Archive, ctx.Engine, names.GetValueOrDefault, new Report(), ctx.ArenaChunks, CombatImporter.SparedLine(ctx.Db));
         foreach (var script in scripts)
             ctx.WriteRecords($"scripts/{script.Id.Key}.json", script);
+        ctx.WriteRecords("backdrops.json", Backdrops.All());
         ctx.Scripts = scripts;
     }
 
@@ -145,7 +147,7 @@ internal static class ScriptImporter
                 $"{script.Id} {first ?? mode.ToString().ToLowerInvariant()}",
                 NullIfEmpty(script.Actors.Select(DbRecordIds.For).OfType<RecordId>().ToList()),
                 hasDoneFlag ? DbRecordIds.Flag(script.DoneFlag) : null,
-                mode is ScriptMode.Backdrop or ScriptMode.Help ? script.Backdrop : null,
+                mode is ScriptMode.Backdrop or ScriptMode.Help ? Backdrops.Id(script.Backdrop) : null,
                 tables.ScriptBattleFlags.TryGetValue(index, out var battle) ? DbRecordIds.Flag(battle) : null,
                 tables.CampfireScenes.Contains(index),
                 tables.ScriptBattleFlags.TryGetValue(index, out var flag) && rules.TryGetValue(flag, out var own) ? own : null));

@@ -20,7 +20,7 @@ public class WeatherTests
     private static readonly TerrainRecord Dry = Terrain(3, chance: -100, scale: 0);
 
     private static TerrainRecord Terrain(int n, int chance, float scale, bool snow = false) =>
-        new(RecordId.Decimal(RecordTypes.Terrain, n), RecordId.Hex(RecordTypes.Image, 0), true, 0, chance, scale, snow);
+        new(RecordId.Decimal(RecordTypes.Terrain, n), RecordId.Hex(RecordTypes.Image, 0), true, TerrainCamera.Outdoor, 0, chance, scale, snow);
 
     /// <summary>The value that makes a d100 (<c>RollD(1, 100)</c>) come up <paramref name="roll"/>.</summary>
     private static uint D100(int roll) => (uint)Math.Ceiling((roll - 1) * 4294967296.0 / 100);

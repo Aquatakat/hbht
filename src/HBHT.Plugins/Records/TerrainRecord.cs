@@ -13,6 +13,11 @@ namespace HBHT.Plugins.Records;
 /// Whether the gradient is drawn behind the scenery. Where it isn't, as underground, the background
 /// is black and there's no weather, but the colours still come from the gradient.
 /// </param>
+/// <param name="Camera">
+/// Which of trek's follow cameras a teleport into one of its chunks chooses (<c>TeleportPlayer</c>, <c>0x8000bb54</c> in 1.0):
+/// the interiors' where 1.0's sky isn't drawn (its sky type 4), the outdoor one elsewhere (docs/systems/cameras.md#which-mode).
+/// A mod's terrain may be an interior with a sky, or an outdoor place without one.
+/// </param>
 /// <param name="Camp">
 /// The camp ambush's factor (<c>camp_float_array</c>), its chance in percent with no Ranger: see
 /// <see cref="CampingRecord"/>. At 0 the party can't camp here.
@@ -34,13 +39,23 @@ namespace HBHT.Plugins.Records;
 /// <see cref="CampingRecord.AmbushLevels"/>' first, then each after, and the last for any above (the camp encounters,
 /// <c>CampEncounters.Load</c>). Empty if not given: no ambush comes.
 /// </param>
-public sealed record TerrainRecord(RecordId Id, RecordId Sky, bool SkyDrawn, float Camp = 0, int Precipitation = 0,
+public sealed record TerrainRecord(RecordId Id, RecordId Sky, bool SkyDrawn, TerrainCamera Camera, float Camp = 0, int Precipitation = 0,
     float PrecipitationScale = 0, bool Snow = false, IReadOnlyList<IReadOnlyList<RecordId>>? Arenas = null,
     IReadOnlyList<CampAmbush>? Ambushes = null)
 {
     public IReadOnlyList<IReadOnlyList<RecordId>> Arenas { get; init; } = Arenas ?? [];
 
     public IReadOnlyList<CampAmbush> Ambushes { get; init; } = Ambushes ?? [];
+}
+
+/// <summary>Which follow camera a terrain's chunks get (<see cref="TerrainRecord.Camera"/>, the original's <c>camera_mode</c> 0 or 1).</summary>
+public enum TerrainCamera
+{
+    /// <summary>The outdoor camera, which swings behind the player (<c>Camera::Mode0</c>).</summary>
+    Outdoor,
+
+    /// <summary>The interiors' camera, which hangs back on a leash and keeps off walls (<c>Camera::Mode1</c>).</summary>
+    Interior,
 }
 
 /// <summary>A camp ambush's enemies at one level tier: each kind with how many always come and how many can.</summary>

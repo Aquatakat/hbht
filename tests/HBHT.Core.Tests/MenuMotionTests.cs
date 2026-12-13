@@ -60,7 +60,7 @@ public class MenuMotionTests
     {
         foreach (var open in OpenedFor())
         {
-            var page = new BackdropPage(new TextLayout(TextLayoutTests.Font()), BackdropStyle.For(0));
+            var page = new BackdropPage(new TextLayout(TextLayoutTests.Font()), BackdropStyle.Book);
             List<int> alphas = [];
             List<bool> closed = [];
             for (var i = 0; i < open; i++)

@@ -200,8 +200,10 @@ public static class BasePlugin
     /// <c>combat.spawnLetter</c>, a battle's spared loss's line, hold and waking hour, and <c>aidyn:game/0</c>'s <c>memory</c>.
     /// 99 writes the AI record's <c>morale.checks</c>, <c>danger</c> and <c>flight.name</c> (docs/systems/combat-ai.md#the-ai-record), the combat record's
     /// <c>visuals</c> and <c>flaskSkill</c> (docs/systems/combat-actions.md#what-the-bodies-hold), and the weapon skills' <c>strikesInMelee</c>.
+    /// 100 writes the backdrops (<c>aidyn:backdrop/n</c>, docs/systems/ui.md#books-and-the-help-menu), which a backdrop's or the help menu's
+    /// <c>backdrop</c> names in place of its picture number, and a terrain's <c>camera</c> (docs/systems/cameras.md#which-mode).
     /// </summary>
-    public const int ImporterVersion = 99;
+    public const int ImporterVersion = 100;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

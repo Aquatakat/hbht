@@ -55,7 +55,7 @@ public static class CameraCensus
         Parallel.ForEach(doors, d =>
         {
             var name = $"{d.From.Id}/{d.Door.Index}";
-            var interior = plugins.TryGet<TerrainRecord>(d.Arrival.Chunk.Terrain) is { SkyDrawn: false };
+            var interior = plugins.TryGet<TerrainRecord>(d.Arrival.Chunk.Terrain) is { Camera: TerrainCamera.Interior };
             var set = int.Parse(d.From.MapSet.ToString().Split('/')[^1], CultureInfo.InvariantCulture);
             var walk = new CameraWalk(name, set, d.From.Name, d.Door.Position + new Vector3(0, 0.5f, 0), Vector2.UnitX,
                 d.Arrival.Chunk.Id.ToString(), d.Arrival.Chunk.Name, [], Ticks, d.Door.Index);

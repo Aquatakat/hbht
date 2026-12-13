@@ -256,11 +256,11 @@ public sealed partial class FollowCamera
     }
 
     /// <summary>
-    /// The mode a teleport into <paramref name="chunk"/> chooses (<c>TeleportPlayer</c>): interior where
-    /// its terrain doesn't draw the sky, the original's sky type 4.
+    /// The mode a teleport into <paramref name="chunk"/> chooses (<c>TeleportPlayer</c>): its terrain's (<see cref="TerrainRecord.Camera"/>),
+    /// in the base plugin interior where the sky isn't drawn, the original's sky type 4; outdoor for a chunk with no terrain record.
     /// </summary>
     public static CameraMode ModeFor(PluginSet plugins, ChunkRecord chunk) =>
-        plugins.TryGet<TerrainRecord>(chunk.Terrain) is { SkyDrawn: false }
+        plugins.TryGet<TerrainRecord>(chunk.Terrain) is { Camera: TerrainCamera.Interior }
             ? CameraMode.Interior
             : CameraMode.Outdoor;
 
@@ -529,8 +529,8 @@ public enum CameraMode
     Outdoor,
 
     /// <summary>
-    /// In interiors (<c>Camera::Mode1</c>): chunks whose terrain doesn't draw the sky
-    /// (<see cref="TerrainRecord.SkyDrawn"/>), the original's sky type 4.
+    /// In interiors (<c>Camera::Mode1</c>): chunks whose terrain says so (<see cref="TerrainRecord.Camera"/>), in the base plugin
+    /// those whose sky isn't drawn, the original's sky type 4.
     /// </summary>
     Interior,
 }

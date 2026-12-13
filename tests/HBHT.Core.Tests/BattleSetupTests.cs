@@ -348,7 +348,7 @@ public sealed class BattleSetupTests
 
     private static PluginSet TerrainPlugins(TempPlugins temp, int terrain, IReadOnlyList<IReadOnlyList<RecordId>>? arenas)
     {
-        var record = new TerrainRecord(RecordId.Decimal(RecordTypes.Terrain, terrain), RecordId.Decimal(RecordTypes.Sky, 0), true, Arenas: arenas);
+        var record = new TerrainRecord(RecordId.Decimal(RecordTypes.Terrain, terrain), RecordId.Decimal(RecordTypes.Sky, 0), true, TerrainCamera.Outdoor, Arenas: arenas);
         return temp.Aidyn(("terrain.json", JsonSerializer.Serialize(new[] { record }, PluginJson.Options)));
     }
 

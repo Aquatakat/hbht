@@ -4,56 +4,29 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Ui;
 
-/// <summary>A shadow drawn under text, in its colour and offset by so many pixels (<c>WidgetShadowText</c>).</summary>
-public readonly record struct TextShadow(Rgba Color, int X, int Y);
-
 /// <summary>
-/// How a backdrop's picture number (the script's <see cref="ScriptRecord.Backdrop"/>, the original's
-/// <c>libraryType</c>) dresses its page: the picture, the text's colour and shadow, what the cursor's choice pulses
-/// between, and where the text wraps (<c>Backdrop.Page</c>, <c>0x80047930</c> in 1.0). The choices off the cursor are
-/// in the text's colour, with its shadow.
+/// How a backdrop's or the help menu's page is dressed (<c>Backdrop.Page</c>, <c>0x80047930</c> in 1.0): the picture, the text's colour
+/// and shadow, what the cursor's choice pulses between, and where the text wraps, from the backdrop record the script names
+/// (<see cref="BackdropRecord"/>). The choices off the cursor are in the text's colour, with its shadow.
 /// </summary>
 /// <param name="Picture">The opaque 320 × 240 image under the text.</param>
 /// <param name="TextRight">Where the text wraps. The choices always wrap at <see cref="BackdropPage.Right"/>.</param>
 public sealed record BackdropStyle(RecordId Picture, Rgba Text, Rgba PulseFrom, Rgba PulseTo, TextShadow? Shadow, int TextRight)
 {
-    private static readonly Rgba Black = new(0, 0, 0, 255);
-
-    private static RecordId Image(int id) => RecordId.Hex(RecordTypes.Image, id);
-
     /// <summary>
-    /// The journal's book in the defaults (<c>Backdrop.Widgets</c>), which picture 0 and every number without its own
-    /// show, the help menu's 14 too: the cursor's choice pulses as a scroll menu's own does.
+    /// The journal's book, as <c>Backdrop.Widgets</c> makes the page before its picture dresses it: what a page shows whose script names
+    /// no backdrop record, which validation refuses. The cursor's choice pulses as a scroll menu's own does.
     /// </summary>
     public static readonly BackdropStyle Book = new(MenuImages.Book, new Rgba(103, 70, 60, 255), MenuPulse.ScrollFrom, MenuPulse.ScrollTo,
         null, BackdropPage.Right);
 
-    /// <summary>The style for a script's picture number.</summary>
-    public static BackdropStyle For(int? picture) => picture switch
-    {
-        1 => Book with { Picture = Image(0x3606), Text = new Rgba(54, 64, 0, 255), PulseFrom = Black, PulseTo = new Rgba(189, 99, 205, 255) },
-        2 => Book with { Picture = Image(0x3603), Text = new Rgba(0, 41, 68, 255), PulseFrom = Black, PulseTo = new Rgba(173, 162, 51, 255) },
-        3 => Book with { Picture = Image(0x3605) },
-        // Only picture 4 narrows the text (0x80046ea0); 9 shows the same scroll at the full width.
-        4 => Book with { Picture = Image(0x3608), TextRight = BackdropPage.NarrowRight },
-        9 => Book with { Picture = Image(0x3608) },
-        10 => Book with
-        {
-            Picture = Image(0x3602), Text = new Rgba(30, 26, 0, 255), PulseFrom = new Rgba(14, 0, 61, 255), PulseTo = new Rgba(254, 254, 222, 255),
-            Shadow = new TextShadow(new Rgba(217, 209, 204, 177), 1, -1),
-        },
-        11 => Book with
-        {
-            Picture = Image(0x3607), Text = new Rgba(0, 0, 0, 255), PulseFrom = new Rgba(133, 13, 13, 255), PulseTo = new Rgba(226, 144, 63, 255),
-            Shadow = new TextShadow(new Rgba(230, 225, 221, 177), 1, 1),
-        },
-        12 => Book with
-        {
-            Picture = Image(0x3604), Text = new Rgba(65, 27, 0, 255), PulseFrom = Black, PulseTo = new Rgba(220, 128, 30, 255),
-            Shadow = new TextShadow(new Rgba(255, 242, 166, 204), 1, 1),
-        },
-        _ => Book,
-    };
+    /// <summary>A backdrop record's style: a narrowed text wraps at <see cref="BackdropPage.NarrowRight"/>.</summary>
+    public static BackdropStyle Of(BackdropRecord record) => new(record.Picture, record.Text, record.PulseFrom, record.PulseTo, record.Shadow,
+        record.Narrow ? BackdropPage.NarrowRight : BackdropPage.Right);
+
+    /// <summary>The style of the backdrop a script names (<see cref="ScriptRecord.Backdrop"/>), or the book's where it names none.</summary>
+    public static BackdropStyle For(PluginSet plugins, RecordId? backdrop) =>
+        backdrop is { } id && plugins.TryGet<BackdropRecord>(id) is { } record ? Of(record) : Book;
 }
 
 /// <summary>What a backdrop's page shows now: its text, and its choices, each cut to the scroll menu's bounds.</summary>

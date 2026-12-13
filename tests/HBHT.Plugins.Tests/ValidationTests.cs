@@ -833,6 +833,40 @@ public sealed class ValidationTests : IDisposable
             .Select(p => (p.Record, p.Path.Split('[')[0])));
     }
 
+    /// <summary>
+    /// A backdrop's page needs a picture to draw and a record to dress it; a script that isn't a backdrop has none; and a terrain says which
+    /// camera its chunks get.
+    /// </summary>
+    [Fact]
+    public void BackdropsThePageCantDressAndTerrainsWithNoCameraAreProblems()
+    {
+        const string Stone = """
+            { "id": "aidyn:backdrop/10", "picture": "aidyn:image/0x3602", "text": [30, 26, 0, 255], "pulseFrom": [14, 0, 61, 255],
+              "pulseTo": [254, 254, 222, 255], "shadow": { "color": [217, 209, 204, 177], "x": 1, "y": -1 } }
+            """;
+        static string Script(int n, string mode, string? backdrop)
+        {
+            var named = backdrop is null ? "" : $"\"backdrop\": \"{backdrop}\", ";
+            return $"{{ \"id\": \"aidyn:script/0x000{n}\", \"number\": {n}, \"mode\": \"{mode}\", {named}\"nodes\": [{{ \"index\": 0, \"kind\": \"Line\" }}] }}";
+        }
+
+        Assert.Empty(Problems(Stone, Script(1, "Backdrop", "aidyn:backdrop/10"), Script(2, "Conversation", null)));
+        Assert.Equal([("aidyn:backdrop/11", "picture"), ("aidyn:script/0x0001", "backdrop"), ("aidyn:script/0x0002", "backdrop"),
+            ("aidyn:script/0x0003", "backdrop"), ("aidyn:script/0x0004", "backdrop")],
+            Problems(Stone.Replace("backdrop/10", "backdrop/11", StringComparison.Ordinal).Replace("image/0x3602", "scene/0x3602", StringComparison.Ordinal),
+                Script(1, "Backdrop", null), Script(2, "Help", "aidyn:backdrop/12"), Script(3, "Conversation", "aidyn:backdrop/11"),
+                Script(4, "Backdrop", "aidyn:image/0x3602")).Order());
+
+        const string Terrain = """{ "id": "aidyn:terrain/0", "sky": "aidyn:image/0x019F", "skyDrawn": false, "camera": "Interior" }""";
+        Assert.Empty(Problems(Terrain));
+        // A missing field is the reader's problem, on the record as a whole, naming the field.
+        using var temp = new TempPlugins();
+        var problem = Assert.Single(temp.Aidyn(("terrains.json", $"[{Terrain.Replace(", \"camera\": \"Interior\"", "", StringComparison.Ordinal)}]"))
+            .Validate().Problems);
+        Assert.Equal("aidyn:terrain/0", problem.Record.ToString());
+        Assert.Contains("camera", problem.Message, StringComparison.Ordinal);
+    }
+
     private const string Calendar = """
         { "id": "aidyn:calendar/0", "speed": 72, "daysPerWeek": 7, "weeksPerSeason": 8,
           "seasons": [{ "first": "SPRING", "second": "LATE SPRING" }, { "first": "AUTUMN", "second": "LATE AUTUMN" }],

@@ -6,7 +6,8 @@ namespace HBHT.Plugins;
 /// What time, the title and what else the engine starts ask of their fields: a calendar the clock and the World tab can hold
 /// (docs/systems/weather.md#the-calendar), a new game's date on it (docs/systems/saves.md), a camp that takes time
 /// (docs/systems/camping.md), intro cards that can be drawn and fly-throughs over one map set (docs/systems/ui.md#the-title-screen), a help
-/// script, and thunder that's heard (docs/systems/weather.md#lightning-and-thunder).
+/// script, thunder that's heard (docs/systems/weather.md#lightning-and-thunder), and a backdrop's page with a picture to draw
+/// (docs/systems/ui.md#books-and-the-help-menu).
 /// </summary>
 internal static class WorldRules
 {
@@ -27,7 +28,8 @@ internal static class WorldRules
         TitleRecord title => Title(title, set),
         GameRecord game => Named("help", game.Help, RecordTypes.Script, "a script", set),
         SoundsRecord sounds => Thunder(sounds, set),
-        ScriptRecord script => script.Nodes.Where(n => n.Effect is ScriptOp.PartyCampHeal).SelectMany(n => CampHeal(n)),
+        ScriptRecord script => script.Nodes.Where(n => n.Effect is ScriptOp.PartyCampHeal).SelectMany(n => CampHeal(n)).Concat(Backdrop(script, set)),
+        BackdropRecord { Picture: var picture } when picture.Type != RecordTypes.Image => [("picture", $"{picture} isn't an image.")],
         _ => [],
     };
 
@@ -140,6 +142,17 @@ internal static class WorldRules
             if (thunder.Ticks < 1)
                 yield return ($"{at}.ticks", "A sound that's let play no ticks isn't heard.");
         }
+    }
+
+    /// <summary>A backdrop's or the help menu's page is dressed by a backdrop record, which no other script's is.</summary>
+    private static IEnumerable<(string, string)> Backdrop(ScriptRecord script, PluginSet set)
+    {
+        var shows = script.Mode is ScriptMode.Backdrop or ScriptMode.Help;
+        if (script.Backdrop is { } backdrop)
+            return shows
+                ? Named("backdrop", backdrop, RecordTypes.Backdrop, "a backdrop", set)
+                : [("backdrop", "Only a backdrop or the help menu shows its text on a backdrop's page.")];
+        return shows ? [("backdrop", "A backdrop or the help menu shows its text on a backdrop's page: it names a backdrop record.")] : [];
     }
 
     private static IEnumerable<(string, string)> CampHeal(ScriptNode node)

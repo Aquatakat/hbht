@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HBHT.Core.Scripts;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
@@ -7,7 +8,10 @@ namespace HBHT.Core.Tests;
 
 public class BackdropPageTests
 {
-    private static BackdropPage Page(int? picture = 0) => new(new TextLayout(TextLayoutTests.Font()), BackdropStyle.For(picture));
+    private static BackdropPage Page(BackdropStyle? style = null) => new(new TextLayout(TextLayoutTests.Font()), style ?? BackdropStyle.Book);
+
+    private static readonly BackdropRecord Scroll = new(RecordId.Decimal(RecordTypes.Backdrop, 4), RecordId.Hex(RecordTypes.Image, 0x3608),
+        new Rgba(103, 70, 60, 255), MenuPulse.ScrollFrom, MenuPulse.ScrollTo, Narrow: true);
 
     private static string Lines(int count) => string.Join('\n', Enumerable.Repeat("a", count));
 
@@ -43,13 +47,13 @@ public class BackdropPageTests
     }
 
     [Fact]
-    public void TheRolledScrollNarrowsOnlyItsTextAndOnlyAsPicture4()
+    public void ANarrowBackdropNarrowsOnlyItsText()
     {
-        var layout = Page(4).Show(Node("a", "b"));
+        var layout = Page(BackdropStyle.Of(Scroll)).Show(Node("a", "b"));
 
         Assert.Equal(240, layout.Text.Bounds.Right);
         Assert.Equal(256, layout.Choices[0].Bounds.Right);
-        Assert.Equal(256, BackdropStyle.For(9).TextRight);
+        Assert.Equal(256, BackdropStyle.Of(Scroll with { Narrow = false }).TextRight);
     }
 
     [Fact]
@@ -136,16 +140,20 @@ public class BackdropPageTests
     }
 
     [Fact]
-    public void EachPictureHasItsImageAndTheRestShowTheBook()
+    public void AScriptsBackdropRecordDressesItsPageAndOneThatNamesNoneShowsTheBook()
     {
-        Assert.Equal(MenuImages.Book, BackdropStyle.For(0).Picture);
-        Assert.Equal(MenuImages.Book, BackdropStyle.For(14).Picture);
-        Assert.Equal(MenuImages.Book, BackdropStyle.For(null).Picture);
-        int[] pictures = [1, 2, 3, 4, 9, 10, 11, 12];
-        int[] images = [0x3606, 0x3603, 0x3605, 0x3608, 0x3608, 0x3602, 0x3607, 0x3604];
-        Assert.Equal(images.Select(i => RecordId.Hex(RecordTypes.Image, i)), pictures.Select(p => BackdropStyle.For(p).Picture));
-        Assert.Equal([10, 11, 12], pictures.Where(p => BackdropStyle.For(p).Shadow is not null));
-        Assert.Equal([new Rgba(0, 0, 0, 255)], new[] { 1, 2, 12 }.Select(p => BackdropStyle.For(p).PulseFrom).Distinct());
-        Assert.Equal(MenuPulse.ScrollFrom, BackdropStyle.For(3).PulseFrom);
+        var stone = Scroll with
+        {
+            Id = RecordId.Decimal(RecordTypes.Backdrop, 10), Picture = RecordId.Hex(RecordTypes.Image, 0x3602), Narrow = false,
+            Shadow = new TextShadow(new Rgba(217, 209, 204, 177), 1, -1),
+        };
+        using var temp = new TempPlugins();
+        var plugins = temp.Aidyn(("backdrops.json", JsonSerializer.Serialize(new[] { stone }, PluginJson.Options)));
+
+        Assert.Equal(new BackdropStyle(stone.Picture, stone.Text, stone.PulseFrom, stone.PulseTo, stone.Shadow, BackdropPage.Right),
+            BackdropStyle.For(plugins, stone.Id));
+        Assert.Same(BackdropStyle.Book, BackdropStyle.For(plugins, null));
+        Assert.Same(BackdropStyle.Book, BackdropStyle.For(plugins, RecordId.Decimal(RecordTypes.Backdrop, 3)));
+        Assert.Equal(MenuImages.Book, BackdropStyle.Book.Picture);
     }
 }

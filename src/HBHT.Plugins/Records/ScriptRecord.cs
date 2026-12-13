@@ -15,8 +15,8 @@ namespace HBHT.Plugins.Records;
 /// have none.
 /// </param>
 /// <param name="Backdrop">
-/// Which picture a backdrop or the help menu shows behind its text (the original's
-/// <c>libraryType</c>, read by <c>BigBGDialoug</c>).
+/// How a backdrop or the help menu dresses its page (<see cref="BackdropRecord"/>), which every one names and no other script does:
+/// in the base plugin the record of the original's picture number (<c>libraryType</c>, read by <c>BigBGDialoug</c>).
 /// </param>
 /// <param name="BattleFlag">
 /// Set by winning the battle this script starts. Only the Goblin Ambush and Lugash's fight have
@@ -38,7 +38,7 @@ public sealed record ScriptRecord(
     string? Label = null,
     IReadOnlyList<RecordId>? Actors = null,
     RecordId? DoneFlag = null,
-    int? Backdrop = null,
+    RecordId? Backdrop = null,
     RecordId? BattleFlag = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Rest = false,
     BattleRules? BattleRules = null);

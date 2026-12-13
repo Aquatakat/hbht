@@ -124,7 +124,8 @@ internal static class WorldImporter
     internal const int SeaMap = 0x3559;
 
     /// <summary>
-    /// The terrain types: each one's sky and whether it's drawn (a fact, <see cref="Skies.ForTerrain"/>), its camp
+    /// The terrain types: each one's sky and whether it's drawn (a fact, <see cref="Skies.ForTerrain"/>), the interiors' camera where it
+    /// isn't, its camp
     /// ambush factor, its weather from the code's tables, with snow on type 5 alone, a literal in
     /// <c>Weather.Roll</c> (<c>0x8007bdb0</c> in 1.0), the Battle arenas its battles take (a fact, <see cref="Arenas"/>, by the
     /// arenas' chunks, <paramref name="arenas"/>), and who ambushes a camp there, from the camp encounters (<see cref="CampAmbushes"/>).
@@ -135,7 +136,9 @@ internal static class WorldImporter
         [.. Enumerable.Range(0, Skies.TerrainCount).Select(t =>
         {
             var (sky, drawn) = Skies.ForTerrain(t);
-            return new TerrainRecord(TerrainId(t), RecordId.Hex(RecordTypes.Image, gradients[sky]), drawn, campFactors[t],
+            // TeleportPlayer (0x8000bb54) sets the interiors' camera under sky type 4, the sky not drawn, and the outdoor one under 3.
+            return new TerrainRecord(TerrainId(t), RecordId.Hex(RecordTypes.Image, gradients[sky]), drawn,
+                drawn ? TerrainCamera.Outdoor : TerrainCamera.Interior, campFactors[t],
                 weather.Terrains[t], weather.Scales[t], Snow: t == SnowTerrain,
                 Arenas: arenas is null ? null : [.. Arenas.ForTerrain(t).Select(r => (IReadOnlyList<RecordId>)[.. Enumerable.Range(r.Min, r.Max - r.Min + 1).Select(n => arenas[n])])],
                 Ambushes: camp is null ? null : CampAmbushes(camp, t));
