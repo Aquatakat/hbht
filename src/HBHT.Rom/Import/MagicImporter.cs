@@ -257,9 +257,10 @@ internal static class MagicImporter
     }
 
     /// <summary>
-    /// Gives every spell its facts. The facts and the ROM's spells must name each other exactly.
+    /// Gives every spell its facts. The facts and the ROM's spells must name each other exactly, but for an <paramref name="edited"/>
+    /// ROM's names, which may differ (Aidyn Plus calls Lightning Rainstorm): the code goes by the spell's ID, so the facts are its.
     /// </summary>
-    public static List<SpellRecord> WithEffects(List<SpellRecord> spells, EngineTables tables)
+    public static List<SpellRecord> WithEffects(List<SpellRecord> spells, EngineTables tables, bool edited = false)
     {
         var facts = Facts(tables).ToDictionary(f => Spell(f.Id));
         var byId = spells.ToDictionary(s => s.Id);
@@ -269,7 +270,7 @@ internal static class MagicImporter
         {
             if (!facts.TryGetValue(s.Id, out var fact))
                 throw new InvalidDataException($"The ROM's {s.Id} ({s.Name}) has no fact.");
-            if (fact.Name != s.Name)
+            if (!edited && fact.Name != s.Name)
                 throw new InvalidDataException($"The fact for {s.Id} is for {fact.Name}, but the ROM's spell is {s.Name}.");
             if (fact.Area && s.Position != AreaKind)
                 throw new InvalidDataException($"{s.Id} ({s.Name}) is an area, but the code keys the area by kind {AreaKind}, not {s.Position}.");

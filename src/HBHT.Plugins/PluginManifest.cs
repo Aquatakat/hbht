@@ -22,8 +22,17 @@ public sealed record PluginManifest(
 /// <see cref="BasePlugin.ImporterVersion"/> or the ROM changes.
 /// </summary>
 /// <param name="Rom">The ROM's SHA-1.</param>
+/// <param name="RomVersion">The version's name, or for an edited ROM, a ROM hack, the name of the version it was made from.</param>
 /// <param name="Options">The player's choices for the import. An import without them, before they were recorded, had the defaults.</param>
-public sealed record ImportInfo(int Importer, string Rom, string RomVersion, ImportOptions? Options = null);
+/// <param name="Edits">
+/// For an edited ROM, the parts of it that differ from <paramref name="RomVersion"/>'s (the ROM's <c>RomParts</c>, such as
+/// <c>db/Items</c> or <c>code</c>, docs/formats/rom.md#edited-roms); null for the version itself.
+/// </param>
+public sealed record ImportInfo(int Importer, string Rom, string RomVersion, ImportOptions? Options = null, IReadOnlyList<string>? Edits = null)
+{
+    /// <summary>The version's name, with ", edited" for an edited ROM.</summary>
+    public string Describe() => Edits is null ? RomVersion : RomVersion + ", edited";
+}
 
 /// <summary>
 /// The player's choices for an import, which the base plugin's manifest records (<see cref="ImportInfo.Options"/>), so the editor

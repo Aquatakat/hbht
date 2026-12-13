@@ -17,7 +17,7 @@ A record here is a decision that binds work across systems: something a session 
 | [0004](0004-record-ids.md) | Record IDs are `<namespace>:<type>/<key>`. Base keys mirror the original's numbers, a key names one thing, and handles never leave the process |
 | [0005](0005-plugin-format.md) | Plugins are JSON with comments, merged field by field, with keyed lists and a conflict report. Assets are open formats, but a sequence's events. The base plugin's chunks and scripts load lazily |
 | [0006](0006-tick-model-and-rng.md) | The original's generator is ported exactly, behind named streams. Tests compare formulas, not stream positions |
-| [0007](0007-rom-versions.md) | ROMs are identified by hash, every offset is in a per-version table, NA 1.0 comes first, and unknown ROMs are refused |
+| [0007](0007-rom-versions.md) | ROMs are identified by hash, every offset is in a per-version table, NA 1.0 comes first, 1.1 and edited ROMs import (an edit marked as one), and unknown ROMs are refused |
 | [0008](0008-content-logic-layers.md) | Content logic goes in the first layer that can express it: records, triggers, engine features, then Lua. The base game gets no hook that mods don't |
 | [0009](0009-code-organisation.md) | Code is organised by subsystem, not game mode, and classes are named for what they do. The editor is the one tool |
 | [0010](0010-editor-reads-plugins.md) | The editor reads only plugins, and draws them with the runtime's code |

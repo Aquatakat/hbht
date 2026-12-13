@@ -11,7 +11,7 @@ namespace HBHT.Rom.Tests;
 /// </summary>
 public static class TestRoms
 {
-    private static readonly Lazy<(string Folder, Dictionary<RomVersionId, RomImage> Images)> Found = new(Scan);
+    private static readonly Lazy<(string Folder, Dictionary<RomVersionId, RomImage> Images, Dictionary<string, RomImage> Edited)> Found = new(Scan);
 
     public static string Folder => Found.Value.Folder;
 
@@ -19,6 +19,14 @@ public static class TestRoms
     {
         if (!Found.Value.Images.TryGetValue(id, out var image))
             Assert.Skip($"No {RomVersions.Get(id).Name} ROM in {Folder}.");
+        return image;
+    }
+
+    /// <summary>The edited ROM (a ROM hack) with this SHA-1 beside the versions, or a skip if there's none (docs/formats/rom.md#edited-roms).</summary>
+    public static RomImage Edited(string sha1)
+    {
+        if (!Found.Value.Edited.TryGetValue(sha1, out var image))
+            Assert.Skip($"No edited ROM with SHA-1 {sha1} in {Folder}.");
         return image;
     }
 
@@ -81,12 +89,13 @@ public static class TestRoms
         _ => RecordId.Hex(RecordTypes.Item, id),
     };
 
-    private static (string, Dictionary<RomVersionId, RomImage>) Scan()
+    private static (string, Dictionary<RomVersionId, RomImage>, Dictionary<string, RomImage>) Scan()
     {
         var folder = Environment.GetEnvironmentVariable("HBHT_ROMS") ?? Path.Combine(RepoRoot(), "roms");
         var images = new Dictionary<RomVersionId, RomImage>();
+        var edited = new Dictionary<string, RomImage>();
         if (!Directory.Exists(folder))
-            return (folder, images);
+            return (folder, images, edited);
 
         foreach (var path in Directory.EnumerateFiles(folder))
         {
@@ -95,13 +104,17 @@ public static class TestRoms
             try
             {
                 var image = RomImage.Load(path);
-                images.TryAdd(image.Version.Id, image);
+                // An edited ROM is read as its version, but it isn't the version the tests mean.
+                if (image.Sha1 == image.Version.Sha1)
+                    images.TryAdd(image.Version.Id, image);
+                else
+                    edited.TryAdd(image.Sha1, image);
             }
             catch (Exception e) when (e is UnsupportedRomException or InvalidDataException)
             {
             }
         }
-        return (folder, images);
+        return (folder, images, edited);
     }
 
     internal static string RepoRoot()

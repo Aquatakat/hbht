@@ -32,6 +32,13 @@ public sealed record RomLayout
     /// </summary>
     public required int MapChunkLists { get; init; }
 
+    /// <summary>
+    /// Where the boot code (<c>seed.cpp</c>) hands <c>Borg.Init</c> the cart addresses of <c>Borg_List</c> and the archive: a
+    /// <c>lui $a0</c>, <c>addiu $a0</c>, <c>lui $a1</c>, the <c>jal</c> and <c>addiu $a1</c> in its delay slot. An edited ROM's
+    /// archive and list are where these say (<see cref="RomEdits"/>), which a ROM hack that adds Borgs changes.
+    /// </summary>
+    public required int BorgLoader { get; init; }
+
     public IReadOnlyDictionary<RomStringTable, RomRange> StringTables { get; init; } =
         new Dictionary<RomStringTable, RomRange>();
 
@@ -54,7 +61,7 @@ public sealed record RomVersion(RomVersionId Id, string Name, string Sha1, bool 
 public static class RomVersions
 {
     // NA 1.0's regions. Table order and 1.0 offsets follow the decomp's us.yaml, which folds ShopDB into ChestDB.
-    private const int BorgArchive = 0x00E7220, BorgList = 0x1F89C10, DbBlock = 0x1FC2BB0, MapChunkLists = 0x00DBD90;
+    private const int BorgArchive = 0x00E7220, BorgList = 0x1F89C10, DbBlock = 0x1FC2BB0, MapChunkLists = 0x00DBD90, BorgLoader = 0x001B324;
 
     /// <summary>The code segment's tables, in NA 1.0's order: length, NA 1.0's offset and the debug ROM's.</summary>
     private static readonly CodeRow[] Code =
@@ -232,6 +239,7 @@ public static class RomVersions
             new Moves((BorgArchive, +0xEB80), (0x1FEEED0, +0xEB50)),
             code: row => row.Debug,
             mapChunkLists: 0x00EA850,
+            borgLoader: 0x001F334,
             resized: new() { [RomStringTable.Credits] = 0x6F0 }));
 
     public static IReadOnlyList<RomVersion> All { get; } = [Na10, Na11, Debug];
@@ -243,9 +251,11 @@ public static class RomVersions
 
     /// <param name="code">Where the version has a code table, if not where <paramref name="moves"/> puts NA 1.0's.</param>
     /// <param name="mapChunkLists">Where the version has the map sets' chunk lists, if not where <paramref name="moves"/> puts NA 1.0's.</param>
+    /// <param name="borgLoader">Where the version's boot code loads the archive, if not where <paramref name="moves"/> puts NA 1.0's.</param>
     /// <param name="resized">The string tables whose length isn't NA 1.0's. The moves carry what follows them.</param>
     private static RomLayout Place(
-        Moves moves, Func<CodeRow, int>? code = null, int? mapChunkLists = null, Dictionary<RomStringTable, int>? resized = null)
+        Moves moves, Func<CodeRow, int>? code = null, int? mapChunkLists = null, int? borgLoader = null,
+        Dictionary<RomStringTable, int>? resized = null)
     {
         code ??= row => moves.Of(row.Na10);
         int Length(BlockRow row) =>
@@ -257,6 +267,7 @@ public static class RomVersions
             BorgList = moves.Of(BorgList),
             DbBlock = moves.Of(DbBlock),
             MapChunkLists = mapChunkLists ?? moves.Of(MapChunkLists),
+            BorgLoader = borgLoader ?? moves.Of(BorgLoader),
             CodeTables = Code.ToDictionary(row => row.Table, row => new RomRange(code(row), row.Length)),
             DbTables = Block.Where(row => row.Table is DbTable)
                 .ToDictionary(row => (DbTable)row.Table, row => new RomRange(moves.Of(row.Na10), row.Length)),

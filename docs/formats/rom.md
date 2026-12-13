@@ -1,6 +1,6 @@
 # ROM layout and versions (roadmap 0.2, 0.3)
 
-What the three ROMs share, where they differ, and how the Borg archive is stored. `RomImage` identifies a ROM and `RomVersions` holds each version's offsets; `BorgArchive` reads the archive, and `Lzb` and `Lzo1x` decompress. The ROMs themselves and their hashes are in the [reference rig](../reference-rig.md).
+What the three ROMs share, where they differ, how an edited ROM (a ROM hack) is read, and how the Borg archive is stored. `RomImage` identifies a ROM and `RomVersions` holds each version's offsets; `BorgArchive` reads the archive, and `Lzb` and `Lzo1x` decompress. The ROMs themselves and their hashes are in the [reference rig](../reference-rig.md).
 
 ## The layout (NA 1.0)
 
@@ -62,9 +62,26 @@ The tables' bytes are 1.0's in every version except where the build put addresse
 
 A new table is one row: its length, 1.0's offset and the debug ROM's. 1.1 needs nothing more unless the table is before `0x8BAC4`.
 
+## How the code finds the archive and the DB block
+
+The code reads the ROM through the cart's uncached window, `0xB0000000` + the ROM offset, building each address with a `lui` and the `addiu` that completes it. The boot code (`seed.cpp`) hands `Borg.Init` (`0x80098908`, `n64borg.cpp`) `Borg_List`'s address in `$a0` and the archive's in `$a1`, at 1.0's ROM `0x1B324`–`0x1B334` (`lui $a0`, `addiu $a0`, `lui $a1`, the `jal`, `addiu $a1` in its delay slot; 1.1's `0x1B224`, the debug ROM's `0x1F334`): `RomLayout.BorgLoader`. `Borg.Init` reads the list's 8-byte header with `RomCopy`. Nothing else in the code addresses the archive. Each table of the DB block is reached the same way, by the addresses of its start and its end, from the functions that load it: the weapons' start at `0x6E830`, `0x6E960` and `0x6EB14`, for one. The only other cart addresses the code builds are the library's, past the ROM (`0xB1FFFFxx`, `0xB2000000`).
+
+## Edited ROMs
+
+Players use community edits of the game, ROM hacks such as Aidyn Plus and Action Edition, and the importer takes them (ADR 0007). `RomImage` reads a ROM whose SHA-1 is no version's as an edit of one (`RomEdits.Identify`):
+
+- **The version** is the one whose Borg loader the ROM has at the version's `BorgLoader`, the five instructions with their registers, giving a `Borg_List` that reads (a count, and every entry's type, compression and bytes inside the ROM). Of the versions that fit, the one it changes least. A ROM that fits none is refused as unknown, with its SHA-1, as any other N64 ROM is.
+- **Its archive** is where its loader says, so a hack that adds Borgs, which has to move `Borg_List` since the DB block follows it, is followed: a Borg may be anywhere from the archive's start to the ROM's end, past 32 MB too. The list's header still gives the archive's size, but `BorgArchive` no longer holds the gap from the archive to the list to it.
+- **Its DB block** is where the version has it. A hack that moves or resizes a table has to change the addresses the code builds of it, so `RomParts.ReferencesHash`, the hash of every cart address the code builds past the archive with where it's built (but the loader's), must be the version's. A ROM whose differ is refused, saying it moves or resizes the database's tables, which HBHT can't follow yet: following them would mean reading each table's start and end from the code, which no hack needs.
+- **What it changes** is the parts whose bytes differ from the version's (`RomParts`): `code`, the code segment from `0x1000` to the archive but for its tables, the map sets' chunk lists and the loader's addresses; `borgs`, `Borg_List` and every Borg it lists; `mapsets`, the chunk lists; and each table of the code segment (`code/<CodeTable>`) and of the DB block (`db/<DbTable>`, `strings/<RomStringTable>`). `RomFingerprints` holds 1.0's and 1.1's, the first 8 bytes of each part's SHA-256, with each version's Borg count and references hash; `RomEditsTests` prints them anew if they change. The debug ROM has none, since it's for research only.
+
+`RomImage.Edits` holds what an edited ROM changes (null for a version, or an edit of nothing the importer reads, such as the header's name, which imports as the version does), and `RomImage.Version` is the version it was made from. A change to `code` is the one the import can't carry, since the port doesn't run the original's code: the player is told so. The import itself is in [importer](../systems/importer.md#edited-roms).
+
+Both hacks the user brought, Aidyn Plus (December 2023, SHA-1 `d57f9459…`) and Action Edition (February 2026, `4bbb9fcd…`), are edits of 1.0 that change only tables the importer reads, in place: the entity, weapon, armor, item, chest and shop databases (and the spells, for Aidyn Plus), and the code's potion prices and recipes and training costs (and the entities' models, for Aidyn Plus; the stats' training costs, for Action Edition). Neither changes the code, the Borg archive or a string table.
+
 ## The Borg archive
 
 - **All three ROMs share one Borg archive**, byte for byte, at their own offsets.
-- **The `Borg_List` header** is the entry count followed by the archive's size in bytes, which equals `Borg_List − archive start` in every version.
+- **The `Borg_List` header** is the entry count followed by the archive's size in bytes, which equals `Borg_List − archive start` in every version (`BorgArchiveTests` holds it; an edited ROM needn't, [above](#edited-roms)).
 - **Stored sizes are padded to 8 bytes** with zeros, and entries start on 16-byte boundaries. An LZB stream therefore ends 0–7 bytes before its stored size.
 - **Compression:** a Borg is LZB or stored raw; none uses LZ01x, which only text does. LZB is UCL's NRV2B with an 8-bit bit buffer. LZ01x is LZO1X from LZO 1.06.

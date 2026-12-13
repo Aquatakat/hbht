@@ -65,11 +65,29 @@ public sealed class ImportOptionsTests : IDisposable
     }
 
     [Fact]
-    public void TheImportPageRefusesOtherVersionsWithTheirNames()
+    public void TheImportPageTakesNa11AndEditedRoms()
     {
-        var rom = TestRoms.Get(RomVersionId.Na11);
+        Assert.Equal(RomVersionId.Na11, ImportableRom.Open(Write("rom11.z64", TestRoms.Get(RomVersionId.Na11).Data)).Version.Id);
+        var edited = TestRoms.Get(RomVersionId.Na10).Data.ToArray();
+        edited[RomVersions.Na10.Layout.DbTables[DbTable.Items].Offset + 0x30] ^= 1;
+        Assert.Equal(["db/Items"], ImportableRom.Open(Write("hack.z64", edited)).Edits!.Parts);
+    }
+
+    [Fact]
+    public void TheImportPageRefusesTheDebugRomWithItsName()
+    {
+        var rom = TestRoms.Get(RomVersionId.Debug);
         var e = Assert.Throws<InvalidDataException>(() => ImportableRom.Open(Write("rom.z64", rom.Data)));
-        Assert.Equal("This is the NA 1.1 ROM. A North American 1.0 ROM is required.", e.Message);
+        Assert.Equal($"This is the Debug 02.01d-PRERELEASE ROM, which HBHT reads only for research. {ImportableRom.Wanted}", e.Message);
+    }
+
+    [Fact]
+    public void TheImportPageSaysWhyAnEditItCantFollowIsRefused()
+    {
+        var bytes = TestRoms.Get(RomVersionId.Na10).Data.ToArray();
+        bytes[0x6E834 + 3] += 0x10;
+        Assert.StartsWith("This ROM can't be imported. It's an edit of NA 1.0 whose code reads the ROM past the Borg archive",
+            Assert.Throws<InvalidDataException>(() => ImportableRom.Open(Write("moved.z64", bytes))).Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -80,9 +98,9 @@ public sealed class ImportOptionsTests : IDisposable
         Assert.Equal("Choose a ROM to import.", Assert.Throws<InvalidDataException>(() => ImportableRom.Open(" ")).Message);
         Assert.Throws<FileNotFoundException>(() => ImportableRom.Open(Path.Combine(_temp.Root, "missing.z64")));
 
-        // An N64 ROM that isn't one HBHT knows: NA 1.0 with a byte changed.
+        // An N64 ROM that isn't one HBHT knows or an edit of one: NA 1.0 without its boot code's Borg loader.
         var other = TestRoms.Get(RomVersionId.Na10).Data.ToArray();
-        other[^1] ^= 0xFF;
+        other.AsSpan(RomVersions.Na10.Layout.BorgLoader, 20).Clear();
         Assert.Contains("isn't a ROM of Aidyn Chronicles: The First Mage that HBHT knows",
             Assert.Throws<InvalidDataException>(() => ImportableRom.Open(Write("other.z64", other))).Message, StringComparison.Ordinal);
     }

@@ -123,13 +123,19 @@ static int Fail(string message)
 static int Identify(string path)
 {
     var rom = RomImage.Load(path);
-    Console.WriteLine($"Version     {rom.Version.Name}{(rom.Version.ResearchOnly ? " (research only)" : "")}");
+    Console.WriteLine($"Version     {rom.VersionName}{(rom.Version.ResearchOnly ? " (research only)" : "")}");
     Console.WriteLine($"SHA-1       {rom.Sha1}");
     Console.WriteLine($"Byte order  {rom.OriginalByteOrder}");
     Console.WriteLine($"Name        {rom.Header.Name}");
     Console.WriteLine($"Game code   {rom.Header.GameCode}");
     Console.WriteLine($"Revision    {rom.Header.Revision}");
     Console.WriteLine($"CRC         {rom.Header.Crc1:X8} {rom.Header.Crc2:X8}");
+    if (rom.Edits is { } edits)
+    {
+        Console.WriteLine($"Edits       {string.Join(" ", edits.Parts)}");
+        foreach (var line in edits.Describe())
+            Console.WriteLine($"            {line}");
+    }
     return 0;
 }
 
@@ -137,11 +143,17 @@ static int Import(string path, string? outDir, ImportOptions options)
 {
     var rom = RomImage.Load(path);
     outDir ??= DataPaths.Base;
+    if (rom.Edits is { } edits)
+    {
+        Console.Error.WriteLine($"This is an edited {rom.Version.Name} ROM (a ROM hack). What it changes is imported, and the base plugin says it's edited.");
+        foreach (var line in edits.Describe())
+            Console.Error.WriteLine(line);
+    }
     var watch = System.Diagnostics.Stopwatch.StartNew();
     BaseImporter.Import(rom, outDir, new Progress<string>(step => Console.Error.WriteLine(step)), options);
     var mushroom = options.FixMushroom ? "" : ", with the Roog Cave's mushroom where the ROM has it";
     var seams = options.WeldSeams ? "" : ", with the seams between meshes unwelded";
-    Console.WriteLine($"Imported {rom.Version.Name} to {Path.GetFullPath(outDir)}{mushroom}{seams} in {watch.Elapsed.TotalSeconds:F0} s");
+    Console.WriteLine($"Imported {rom.VersionName} to {Path.GetFullPath(outDir)}{mushroom}{seams} in {watch.Elapsed.TotalSeconds:F0} s");
     return 0;
 }
 
@@ -354,7 +366,8 @@ static int Flags(string[] flags)
 }
 
 /// <summary>The default output folder of a dump: out/&lt;version&gt;/&lt;name&gt;.</summary>
-static string OutDir(RomImage rom, string name) => Path.Combine("out", rom.Version.Id.ToString().ToLowerInvariant(), name);
+static string OutDir(RomImage rom, string name) =>
+    Path.Combine("out", rom.Version.Id.ToString().ToLowerInvariant() + (rom.Edits is null ? "" : "-" + rom.Sha1[..8]), name);
 
 /// <summary>Whether the arguments after the ROM are none, or <c>--out &lt;dir&gt;</c>.</summary>
 static bool OutOnly(string[] rest, out string? outDir)

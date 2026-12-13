@@ -69,9 +69,10 @@ public sealed class BorgArchive
         var count = BinaryPrimitives.ReadInt32BigEndian(header);
         var archiveSize = BinaryPrimitives.ReadInt32BigEndian(header[4..]);
 
-        if (archiveSize != layout.BorgList - layout.BorgArchive)
-            throw new InvalidDataException(
-                $"Borg_List says the archive is 0x{archiveSize:X} bytes, but the layout puts it at 0x{layout.BorgList - layout.BorgArchive:X}.");
+        // The header's size is the gap from the archive to Borg_List in every version, but an edited ROM that adds Borgs may
+        // keep them past the list (docs/formats/rom.md#edited-roms), so a Borg may be anywhere from the archive to the ROM's end.
+        if (archiveSize < 0)
+            throw new InvalidDataException($"Borg_List says the archive is 0x{archiveSize:X} bytes.");
         if (count < 0)
             throw new InvalidDataException($"Borg_List has a negative entry count ({count}).");
 
@@ -87,7 +88,7 @@ public sealed class BorgArchive
                 BinaryPrimitives.ReadInt32BigEndian(e[4..]),
                 BinaryPrimitives.ReadInt32BigEndian(e[8..]),
                 BinaryPrimitives.ReadInt32BigEndian(e[12..]));
-            Validate(listing, archiveSize);
+            Validate(listing, rom.Data.Length - layout.BorgArchive);
             listings[i] = listing;
         }
 
@@ -137,7 +138,7 @@ public sealed class BorgArchive
             throw new InvalidDataException($"Borg {l.Index} has unknown compression {(short)l.Compression}.");
         if (l.CompressedSize < 0 || l.UncompressedSize < 0 || l.Offset < 0 || l.Offset > archiveSize - l.CompressedSize)
             throw new InvalidDataException(
-                $"Borg {l.Index} (0x{l.Offset:X}+0x{l.CompressedSize:X}) falls outside the 0x{archiveSize:X}-byte archive.");
+                $"Borg {l.Index} (0x{l.Offset:X}+0x{l.CompressedSize:X}) runs past the end of the ROM, 0x{archiveSize:X} bytes after the archive's start.");
         if (l.Compression == BorgCompression.None && l.CompressedSize != l.UncompressedSize)
             throw new InvalidDataException($"Borg {l.Index} is uncompressed but its two sizes differ.");
     }

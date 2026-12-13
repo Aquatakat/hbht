@@ -95,10 +95,11 @@ internal static class CharacterImporter
 
     /// <summary>
     /// The entities (docs/systems/characters.md#the-records): the entity DB's, each with its sheet, and the dialogue entity table's but the four that are an entity
-    /// too (<see cref="DbRecordIds.Twins"/>), with none, the twins' references being the entity's. A twin's names must match.
+    /// too (<see cref="DbRecordIds.Twins"/>), with none, the twins' references being the entity's. A twin's names must match, but in
+    /// an <paramref name="edited"/> ROM, which may rename one (Aidyn Plus spells the entity Pochangarat), where the entity's name is kept.
     /// </summary>
     /// <param name="facts">Combat's facts about entities. Without them, none has combat traits or holds its weapons apart.</param>
-    public static List<EntityRecord> BuildEntities(GameDb db, EntityModels models, EntityFacts? facts = null)
+    public static List<EntityRecord> BuildEntities(GameDb db, EntityModels models, EntityFacts? facts = null, bool edited = false)
     {
         var portraits = models.Entities.ToDictionary(m => m.Entity, m => RecordId.Hex(RecordTypes.Image, m.Portrait));
         var bodies = models.Entities.ToDictionary(m => m.Entity, m => new EntityBody(RecordId.Hex(RecordTypes.Actor, m.Actor), m.Radius, m.Scale, m.Height, m.Strike, Alpha: m.Alpha,
@@ -123,7 +124,7 @@ internal static class CharacterImporter
         {
             var speaker = db.DialogEntities.FirstOrDefault(d => d.Id.Value == dialogue)
                 ?? throw new InvalidDataException($"There's no dialogue entity 0x{dialogue:X4} to merge.");
-            if (entities.FirstOrDefault(e => e.Id == RecordId.Hex(RecordTypes.Entity, entity)) is not { } twin || twin.Name != speaker.Name)
+            if (entities.FirstOrDefault(e => e.Id == RecordId.Hex(RecordTypes.Entity, entity)) is not { } twin || (!edited && twin.Name != speaker.Name))
                 throw new InvalidDataException($"Dialogue entity 0x{dialogue:X4}, {speaker.Name}, isn't entity 0x{entity:X4}'s twin.");
         }
         return [.. entities.Concat(BuildSpeakers(db, models)).OrderBy(e => e.Id.Key, StringComparer.Ordinal)];
@@ -172,9 +173,9 @@ internal static class CharacterImporter
         var db = ctx.Db;
         ctx.Report("Characters");
         ctx.WriteRecords("entities.json", BodySoundImporter.WithSounds(db, ctx.BodySounds,
-            WithMembers(ItemImporter.WithSoleWeapons(db, BuildEntities(db, ctx.Models, CombatImporter.Entities(ctx.Engine, DialogueText.Unescape(db.Strings[RomStringTable.Common][CombatImporter.HealingBarredLine])))), ctx.Engine)));
+            WithMembers(ItemImporter.WithSoleWeapons(db, BuildEntities(db, ctx.Models, CombatImporter.Entities(ctx.Engine, DialogueText.Unescape(db.Strings[RomStringTable.Common][CombatImporter.HealingBarredLine])), edited: ctx.Rom.Edits is not null)), ctx.Engine)));
         ctx.WriteRecords("spells.json", BodySoundImporter.WithSounds(db, ctx.BodySounds,
-            MagicImporter.WithVisuals(MagicImporter.WithEffects(BuildSpells(db, ctx.Items, ctx.Menus), ctx.Engine), ctx.SpellVisuals, ctx.Archive)));
+            MagicImporter.WithVisuals(MagicImporter.WithEffects(BuildSpells(db, ctx.Items, ctx.Menus), ctx.Engine, edited: ctx.Rom.Edits is not null), ctx.SpellVisuals, ctx.Archive)));
         ctx.WriteRecords("stats.json", BuildStats(db, ctx.Characters));
         ctx.WriteRecords("skills.json", ItemImporter.WithIcons(ctx.Items,
             SkillActionFacts.With(BuildSkills(db, ctx.Characters), db, ctx.Rom, ItemImporter.Reagents(db).Herb)));
