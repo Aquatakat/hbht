@@ -5,7 +5,7 @@ namespace HBHT.Core.Calendar;
 /// <summary>The part of the day that content sees (<c>TerrainStruct.partOfDay</c>).</summary>
 public enum PartOfDay
 {
-    /// <summary>From 6:00.</summary>
+    /// <summary>From 6:00, as the base calendar has it (<see cref="DayHours"/>).</summary>
     Morning,
     /// <summary>From 9:00.</summary>
     Midday,
@@ -21,56 +21,72 @@ public enum PartOfDay
 /// <param name="Season">0–5.</param>
 /// <param name="Week">The week of the season, 0–7.</param>
 /// <param name="DayOfWeek">0–6.</param>
-public readonly record struct CalendarDate(int Season, int Week, int DayOfWeek, int Hour)
-{
-    /// <summary>
-    /// The part of the day by the hour (<c>World::UpdateTimeOfDay</c>, <c>0x8007bd3c</c> in 1.0, which tests the hour
-    /// against 6, 9, 12, 18 and 21 in both builds).
-    /// </summary>
-    /// <remarks>Spells that turn day to night freeze it in the original. Those aren't ported yet.</remarks>
-    public PartOfDay PartOfDay => Hour switch
-    {
-        < 6 => PartOfDay.Night,
-        < 9 => PartOfDay.Morning,
-        < 12 => PartOfDay.Midday,
-        < 18 => PartOfDay.Afternoon,
-        < 21 => PartOfDay.Evening,
-        _ => PartOfDay.Night,
-    };
-}
+/// <param name="PartOfDay">
+/// The part of the day by the hour (<c>World.UpdatePartOfDay</c>, <c>0x8007bd3c</c> in 1.0), which a spell that turns day to night
+/// doesn't move (<see cref="Weather.LockPartOfDay"/>).
+/// </param>
+public readonly record struct CalendarDate(int Season, int Week, int DayOfWeek, int Hour, PartOfDay PartOfDay);
 
 /// <summary>
-/// The in-game time (<c>TerrainStruct.InGameTime</c>), in 60ths of an in-game second. In trek it
-/// runs 72 times as fast as real time (<c>daySpeed</c>, <c>TickGameTime</c>), so a day lasts 20
-/// minutes. It wraps at a year of six 56-day seasons.
+/// The in-game time (<c>TerrainStruct.InGameTime</c>), in 60ths of an in-game second, by the calendar record
+/// (docs/systems/weather.md#the-calendar). In trek it runs 72 times as fast as real time, so a day lasts 20 minutes. It wraps at a year of
+/// six 56-day seasons.
 /// </summary>
-public sealed class GameClock
+public sealed class GameClock(CalendarRecord calendar)
 {
     public const int TicksPerSecond = 60;
     public const uint Hour = 60 * 60 * TicksPerSecond;
     public const uint Day = 24 * Hour;
-    public const uint Week = 7 * Day;
-    public const uint Season = 56 * Day;
-    public const uint Year = 6 * Season;
-    /// <summary>In-game ticks a tick of play (<c>World::init</c>).</summary>
-    public const int DaySpeed = 72;
+
+    public CalendarRecord Calendar => calendar;
+
+    /// <summary>A week, a season and a year of the calendar, in the clock's ticks.</summary>
+    public uint Week { get; } = (uint)calendar.DaysPerWeek * Day;
+    public uint Season { get; } = (uint)(calendar.WeeksPerSeason * calendar.DaysPerWeek) * Day;
+    public uint Year { get; } = (uint)(calendar.Seasons.Count * calendar.WeeksPerSeason * calendar.DaysPerWeek) * Day;
+
+    /// <summary>In-game ticks a tick of play (<c>World.Init</c>): 72.</summary>
+    public int Speed => calendar.Speed;
 
     public uint Time { get; set; }
 
-    /// <summary>A new game's: noon on day 2 of week 6 of the first season (<c>InitGameGlobals</c>'s calendar).</summary>
-    public static GameClock NewGame() => new() { Time = 6 * Week + 2 * Day + 12 * Hour };
+    /// <summary>Sets the clock to a date on the calendar, on the hour (<c>World.SetDate</c>, <c>0x8007b914</c>).</summary>
+    public void SetDate(StartDate date) =>
+        Time = (uint)date.Season * Season + (uint)date.Week * Week + (uint)date.Day * Day + (uint)date.Hour * Hour;
 
     /// <summary>The fraction of the day gone, from midnight (<c>World::get_timeofDay_float</c>).</summary>
     public float TimeOfDay => (float)(Time % Day) / Day;
 
-    public CalendarDate Date => new((int)(Time / Season), (int)(Time % Season / Week), (int)(Time % Week / Day), (int)(Time % Day / Hour));
+    public CalendarDate Date
+    {
+        get
+        {
+            var hour = (int)(Time % Day / Hour);
+            var season = Time % Season;
+            return new((int)(Time / Season), (int)(season / Week), (int)(season % Week / Day), hour, PartAt(hour));
+        }
+    }
+
+    /// <summary>The day of the season, from 0.</summary>
+    public int DayOfSeason => (int)(Time % Season / Day);
+
+    private PartOfDay PartAt(int hour)
+    {
+        var from = calendar.PartsOfDay;
+        return hour < from.Morning ? PartOfDay.Night
+            : hour < from.Midday ? PartOfDay.Morning
+            : hour < from.Afternoon ? PartOfDay.Midday
+            : hour < from.Evening ? PartOfDay.Afternoon
+            : hour < from.Night ? PartOfDay.Evening
+            : PartOfDay.Night;
+    }
 
     /// <summary>One of the calendar's numbers, as content reads it (<see cref="ScriptOp.CheckWorld"/>); 0 for the weather's.</summary>
     public int Number(WorldValue value) => value switch
     {
-        WorldValue.MoonPhase => MoonPhase(Time).Phase,
+        WorldValue.MoonPhase => Moon.Phase,
         WorldValue.PartOfDay => (int)Date.PartOfDay,
-        WorldValue.DayOfSeason => Date.Week * 7 + Date.DayOfWeek,
+        WorldValue.DayOfSeason => DayOfSeason,
         WorldValue.Season => Date.Season,
         WorldValue.DayOfWeek => Date.DayOfWeek,
         WorldValue.Week => Date.Week,
@@ -78,7 +94,7 @@ public sealed class GameClock
     };
 
     /// <summary>Advances by <paramref name="ticks"/> of play (<c>World::IncGameTime</c>).</summary>
-    public void Step(int ticks = 1) => Time = (uint)((Time + (ulong)ticks * DaySpeed) % Year);
+    public void Step(int ticks = 1) => Time = (uint)((Time + (ulong)ticks * (uint)Speed) % Year);
 
     /// <summary>Sets the time of day, keeping the date.</summary>
     public void SetTimeOfDay(float hours) => Time = Time - Time % Day + (uint)(hours % 24 * Hour);
@@ -156,28 +172,24 @@ public sealed class GameClock
     }
 
     /// <summary>
-    /// The moon's phase on a date (<c>World::set_moonPhase</c>): 0 new, 1 crescent, 2 quarter and 3
-    /// full, over a cycle of four weeks.
+    /// The moon's phase now (<c>World.UpdateMoonPhase</c>, <c>0x8007bc70</c>): 0 new, 1 crescent, 2 quarter and 3 full, and whether the
+    /// crescent or quarter drawn is the waxing one, by the last of the calendar's turns (<see cref="MoonCycle"/>).
     /// </summary>
-    /// <remarks>
-    /// Days 0–2 of the cycle are full, 3–7 a quarter, 9–13 a crescent, 14–16 new, 17–21 a crescent
-    /// and 23–27 a quarter. Day 8 turns from quarter to crescent at noon, and day 22 from crescent to
-    /// quarter. The images count the first two weeks as waxing, though the moon wanes then.
-    /// </remarks>
-    public static (int Phase, bool Waxing) MoonPhase(uint time)
+    public (int Phase, bool Waxing) Moon
     {
-        var week = (int)(time % Season / Week);
-        var day = (int)(time % Week / Day);
-        var afternoon = time % Day / Hour >= 12;
-        var phase = (day + (week & 3) * 7) switch
+        get
         {
-            < 3 => 3,
-            >= 14 and <= 16 => 0,
-            (>= 3 and <= 7) or >= 23 => 2,
-            8 => afternoon ? 1 : 2,
-            22 => afternoon ? 2 : 1,
-            _ => 1,
-        };
-        return (phase, (week & 3) >> 1 == 0);
+            var moon = calendar.Moon;
+            var day = (int)(Time / Day % (uint)moon.Days);
+            var hour = (int)(Time % Day / Hour);
+            var last = moon.Turns[^1];
+            foreach (var turn in moon.Turns)
+            {
+                if (turn.Day > day || turn.Day == day && turn.Hour > hour)
+                    break;
+                last = turn;
+            }
+            return (last.Phase, last.Waxing);
+        }
     }
 }

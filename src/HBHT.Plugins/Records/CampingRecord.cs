@@ -13,7 +13,10 @@ namespace HBHT.Plugins.Records;
 /// to <paramref name="SkillCap"/>) × <paramref name="AmbushScale"/> × the terrain's factor), in single precision.
 /// </param>
 /// <param name="Heal">The share of maximum hit points and of every battery's capacity that camping restores.</param>
-/// <param name="EffectTicks">Ticks of play that pass for the members' potions and other effects as they heal.</param>
+/// <param name="Hours">
+/// How long a camp is, in the clock's hours: that much passes for the members' potions and other effects as they heal, and on the clock as
+/// a script marked <see cref="ScriptRecord.Rest"/> ends. 8 (<c>GameState.Lapse</c>, <c>0x8007C098</c>).
+/// </param>
 /// <param name="Checking">Set while <c>camp.started</c> fires, which the camp scenes' flags read.</param>
 /// <param name="Campsite">
 /// With no camp scene, no trigger on <c>camp.started</c> taking over, this script object starts: the first in the Campsite's map
@@ -32,7 +35,7 @@ public sealed record CampingRecord(
     int SkillCap,
     float AmbushScale,
     float Heal,
-    int EffectTicks,
+    int Hours,
     RecordId Checking,
     RecordId Campsite,
     IReadOnlyList<int> AmbushLevels);

@@ -1,15 +1,47 @@
+using System.Text.Json.Serialization;
+
 namespace HBHT.Plugins.Records;
 
 /// <summary>
-/// The title screen (<c>aidyn:title/0</c>, the only one): the fly-throughs of the Overworld behind its menu (<c>Title.StartScenery</c>,
-/// <c>0x80054D70</c>, from the table <c>gFlycamSequences</c> at <c>0x800E09DC</c>).
+/// The title screen (<c>aidyn:title/0</c>, the only one): the intro cards before it (<c>Title.CardsFrame</c>, <c>0x8001B614</c>), and the
+/// fly-throughs behind its menu (<c>Title.StartScenery</c>, <c>0x80054D70</c>, from the table <c>gFlycamSequences</c> at <c>0x800E09DC</c>).
 /// </summary>
+/// <param name="Cards">
+/// The intro cards in the order they show, as the program starts and each time the game goes back to the title: in the base game the
+/// Expansion Pak's, the legal text, the N64 logo, THQ's and H2O's. With none, the title is up at once.
+/// </param>
 /// <param name="Flycams">
 /// In the order they play: the first when the title is first built, the next each time a fly-through ends and the title builds its
 /// scenery again, after the last the first. The original passes over the fifth without the Expansion Pak (<c>Memory.HasExpansionPak</c>);
 /// the port always plays as with one.
 /// </param>
-public sealed record TitleRecord(RecordId Id, IReadOnlyList<TitleFlycam> Flycams);
+public sealed record TitleRecord(RecordId Id, IReadOnlyList<TitleCard> Cards, IReadOnlyList<TitleFlycam> Flycams);
+
+/// <summary>An intro card (docs/systems/ui.md#the-intro-cards), over black: it fades in, holds and fades out. A type no build knows stays black.</summary>
+/// <param name="Hold">How many ticks it holds at full strength, between its fades.</param>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type", IgnoreUnrecognizedTypeDiscriminators = true)]
+[JsonDerivedType(typeof(ImageCard), "image")]
+[JsonDerivedType(typeof(TextCard), "text")]
+[JsonDerivedType(typeof(SceneCard), "scene")]
+public record TitleCard(int Hold);
+
+/// <summary>A picture at the middle of the screen (<c>Title.DrawCardImage</c>, <c>0x8001B778</c>).</summary>
+public sealed record ImageCard(int Hold, RecordId Image) : TitleCard(Hold);
+
+/// <summary>Text in the slim font, each line centred across (<c>Title.CardLegal</c>, <c>0x8001B9BC</c>).</summary>
+/// <param name="Strings">The string table whose lines it shows, all of them: the Copyright table, <c>aidyn:strings/…</c>.</param>
+/// <param name="GapsAfter">The lines, from 0, that a paragraph ends with, a gap left after each.</param>
+public sealed record TextCard(int Hold, RecordId Strings, IReadOnlyList<int>? GapsAfter = null) : TitleCard(Hold);
+
+/// <summary>
+/// A scene the camera goes round, over a caption (<c>Title.CardN64</c>, <c>0x8001BBA8</c>; <c>Title.LoadN64Logo</c>, <c>0x8001B354</c>): the
+/// N64 logo. The camera looks at the scene's origin, with planes of 1 and 256.
+/// </summary>
+/// <param name="Caption">The picture under it, or none.</param>
+/// <param name="Turn">How far the camera goes round a tick, in degrees.</param>
+/// <param name="Distance">How far out from the origin it is, across the ground.</param>
+/// <param name="Height">How far above it.</param>
+public sealed record SceneCard(int Hold, RecordId Scene, RecordId? Caption, float Turn, float Distance, float Height) : TitleCard(Hold);
 
 /// <summary>
 /// One fly-through: a camera animation over a map set, drawn with the 3×3 chunks round <paramref name="Chunk"/>.
@@ -21,8 +53,8 @@ public sealed record TitleRecord(RecordId Id, IReadOnlyList<TitleFlycam> Flycams
 /// (<c>Title.SceneryFrame</c>, <c>0x80054F70</c>).
 /// </param>
 /// <param name="Chunk">
-/// The chunk the scenery is loaded round: an Overworld chunk in the original, whose row and column it sets as <c>Zones.Row</c> and
-/// <c>Zones.Column</c>.
+/// The chunk the scenery is loaded round, whose map set is the one it flies over: an Overworld chunk in the original, whose row and column
+/// it sets as <c>Zones.Row</c> and <c>Zones.Column</c>.
 /// </param>
 /// <param name="Origin">
 /// The chunk whose corner the animation's coordinates are from, in the same map set: <c>Title.StartScenery</c> stores its row at

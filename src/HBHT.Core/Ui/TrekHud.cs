@@ -98,7 +98,7 @@ public sealed class TrekHud
         var portraits = game.Party.Slots.Select(m => m is null ? null : game.Plugins.TryGet<EntityRecord>(m.Entity)?.Portrait).ToList();
         var corner = Minimap.Showing ? Minimap.Draw(brightness) : outdoors ? Compass.Draw(look, brightness) : [];
         var down = height - 240;
-        return Shift(Sundial.Draw(game.Clock.Time, brightness, SunAndMoon), 0, down)
+        return Shift(Sundial.Draw(game.Clock, brightness, SunAndMoon), 0, down)
             .Concat(Shift(Portraits.Draw(portraits, brightness), (width - 320) / 2, down))
             .Concat(Shift(corner, width - 320, down));
     }

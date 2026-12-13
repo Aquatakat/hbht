@@ -27,17 +27,16 @@ public static class Sundial
     /// the sun show only under an outdoor sky (<paramref name="sky"/>): entering a cave's hides them, and only the Detect
     /// Moon and Sun Phase spells show them there, which aren't ported.
     /// </summary>
-    /// <param name="time">The clock's time, for the moon's phase.</param>
-    public static IEnumerable<HudSprite> Draw(uint time, float brightness, bool sky)
+    public static IEnumerable<HudSprite> Draw(GameClock clock, float brightness, bool sky)
     {
         var white = ColorBytes.Single(brightness * 255);
         var dim = ColorBytes.Single(brightness * 80);
         yield return new HudSprite(Ring, 19, 169, 1, new Rgba(white, white, white, dim));
         if (sky)
-            yield return new HudSprite(Moon(time), 39, 189, 1, HudSprite.Times(new Rgba(160, 160, 220, 160), brightness));
+            yield return new HudSprite(Moon(clock.Moon), 39, 189, 1, HudSprite.Times(new Rgba(160, 160, 220, 160), brightness));
 
         // The sun's angle: 720° a day from midnight at the top, clockwise, in whole degrees.
-        var degrees = (int)((float)(time % GameClock.Day) / GameClock.Day * 720) % 720;
+        var degrees = (int)(clock.TimeOfDay * 720) % 720;
         var hour = degrees / 30f;
         var (color, glow, dot) = Light(hour, brightness);
         yield return new HudSprite(Rays, 24, 174, 1, color with { A = dim });
@@ -52,8 +51,8 @@ public static class Sundial
             yield return new HudSprite(SunDot, x, y, 1, color with { A = dot });
     }
 
-    /// <summary>The moon's image by its phase (<see cref="GameClock.MoonPhase"/>), whatever the hour.</summary>
-    public static RecordId Moon(uint time) => GameClock.MoonPhase(time) switch
+    /// <summary>The moon's image by its phase (<see cref="GameClock.Moon"/>), whatever the hour.</summary>
+    public static RecordId Moon((int Phase, bool Waxing) moon) => moon switch
     {
         (0, _) => NewMoon,
         (1, true) => CrescentEarly,

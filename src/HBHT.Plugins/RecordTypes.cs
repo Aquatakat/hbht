@@ -176,8 +176,14 @@ public static class RecordTypes
     /// <summary>How a new game starts: where the player arrives and who leads. There's one, <c>aidyn:newgame/0</c>.</summary>
     public const string NewGame = "newgame";
 
-    /// <summary>The title screen: the fly-throughs behind its menu. There's one, <c>aidyn:title/0</c>.</summary>
+    /// <summary>The title screen: the intro cards before it and the fly-throughs behind its menu. There's one, <c>aidyn:title/0</c>.</summary>
     public const string Title = "title";
+
+    /// <summary>How time goes: the clock's speed, the weeks and seasons, the parts of the day and the moon. There's one, <c>aidyn:calendar/0</c>.</summary>
+    public const string Calendar = "calendar";
+
+    /// <summary>What the engine asks for that's no one system's, such as the help menu's script. There's one, <c>aidyn:game/0</c>.</summary>
+    public const string Game = "game";
 
     /// <summary>A trigger: on an event, if its conditions hold, its effects (roadmap 2.10), keyed by a decimal number.</summary>
     public const string Trigger = "trigger";
@@ -244,6 +250,8 @@ public static class RecordTypes
         new(Credits, typeof(CreditsRecord), KeyKind.Decimal, Singleton: true),
         new(NewGame, typeof(NewGameRecord), KeyKind.Decimal, Singleton: true),
         new(Title, typeof(TitleRecord), KeyKind.Decimal, Singleton: true),
+        new(Calendar, typeof(CalendarRecord), KeyKind.Decimal, Singleton: true),
+        new(Game, typeof(GameRecord), KeyKind.Decimal, Singleton: true),
         new(Combat, typeof(CombatRecord), KeyKind.Decimal, Singleton: true),
         new(Magic, typeof(MagicRecord), KeyKind.Decimal, Singleton: true),
         new(Trigger, typeof(TriggerRecord), KeyKind.Decimal),

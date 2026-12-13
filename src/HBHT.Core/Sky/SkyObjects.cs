@@ -64,10 +64,10 @@ public sealed class SkyObjects(SkyRecord sky)
     /// moon's phase is the clock's date's.
     /// </param>
     /// <remarks>The stars are drawn in the greys their last twinkle drew (<see cref="Twinkle"/>).</remarks>
-    public void Draw(List<SkySprite> sprites, uint time, Vector3 look, Vector3 sunColor, ImageSize size,
+    public void Draw(List<SkySprite> sprites, GameClock clock, Vector3 look, Vector3 sunColor, ImageSize size,
         float fogTime = 0, float brightness = 1, float? shown = null)
     {
-        var timeOfDay = shown ?? (float)(time % GameClock.Day) / GameClock.Day;
+        var timeOfDay = shown ?? clock.TimeOfDay;
         var sunHeight = GameClock.SunHeight(timeOfDay);
         if (Night(timeOfDay))
         {
@@ -85,7 +85,7 @@ public sealed class SkyObjects(SkyRecord sky)
             var image = size(sky.Sun.Image);
             SunMiddle = sun.Patch?.At(0.5f, 0.5f) ?? sun.At + new Vector2((int)image.X >> 1, (int)image.Y >> 1) * sky.Sun.Scale;
         }
-        Add(sky.Moon, MoonImage(sky.MoonPhases, time), GameClock.MoonHeight(timeOfDay), sky.Moon.Color, 1.5f, null, moon: true);
+        Add(sky.Moon, MoonImage(sky.MoonPhases, clock.Moon), GameClock.MoonHeight(timeOfDay), sky.Moon.Color, 1.5f, null, moon: true);
 
         SkySprite? Add(SkyBody body, RecordId image, float height, Rgba color, float fogFade, float? night, bool moon = false)
         {
@@ -158,8 +158,8 @@ public sealed class SkyObjects(SkyRecord sky)
         return (sa, ca, se, ce);
     }
 
-    /// <summary>The moon's image on a date, by its phase (<see cref="GameClock.MoonPhase"/>).</summary>
-    public static RecordId MoonImage(MoonImages images, uint time) => GameClock.MoonPhase(time) switch
+    /// <summary>The moon's image by its phase and whether it's the waxing one (<see cref="GameClock.Moon"/>).</summary>
+    public static RecordId MoonImage(MoonImages images, (int Phase, bool Waxing) moon) => moon switch
     {
         (0, _) => images.New,
         (1, true) => images.WaxingCrescent,

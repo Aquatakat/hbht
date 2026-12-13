@@ -12,7 +12,7 @@ public enum TitlePhase
     /// <summary>The intro cards over black (<see cref="IntroCards"/>).</summary>
     Cards,
 
-    /// <summary>The logo and PRESS START, or the menu, over the Overworld's fly-throughs (game mode 0xF).</summary>
+    /// <summary>The logo and PRESS START, or the menu, over the fly-throughs (game mode 0xF).</summary>
     Title,
 
     /// <summary>New Game or a save loaded: the screen fades out, and the title ends (<see cref="TitleScreen.Exit"/>).</summary>
@@ -21,7 +21,7 @@ public enum TitlePhase
 
 /// <summary>
 /// The title screen (<c>Title.Frame</c>, <c>0x8001b154</c>, then game mode 0xF, <c>Title.ModeFrame</c>, <c>0x800551c0</c>): the intro
-/// cards, then the Overworld's fly-throughs (<see cref="TitleRecord"/>) behind the logo and PRESS START, which A, B or Start turn into
+/// cards, then the fly-throughs (<see cref="TitleRecord"/>) behind the logo and PRESS START, which A, B or Start turn into
 /// the menu (<c>IntroMenu</c>), the pause menu's System tab with New Game, Load Game and Options (<see cref="SystemMenu"/>). New Game
 /// asks Alaron's name and then the title fades out into the game; loading a save fades out into it. The session steps it and builds
 /// each fly-through's scenery (<see cref="GameSession.Title"/>); the runtime draws what it holds and moves the camera along the
@@ -30,7 +30,7 @@ public enum TitlePhase
 /// <remarks>
 /// <para>
 /// <b>The fly-throughs</b> (<c>Title.StartScenery</c>, <c>0x80054d70</c>; <c>Title.SceneryFrame</c>, <c>0x80054f70</c>): each is a camera
-/// animation over the Overworld's chunks round its row and column, at a tick a tick. The first fades in from black over 15 ticks; 100
+/// animation over the chunks round its own, the Overworld's in the base game, at a tick a tick. The first fades in from black over 15 ticks; 100
 /// ticks before its animation ends it fades out over 100, and the next builds and fades in over 100, after the last the first again.
 /// The place carries on from one title to the next (<c>Title.FlycamPlace</c>, <c>0x800e0a54</c>, which nothing resets), and passes
 /// only once one has ended, so the title shows the place it last left. The clock stands at a new game's noon, with the weather clear.
@@ -72,9 +72,6 @@ public sealed class TitleScreen
     /// <summary>PRESS START's blink (<c>IntroMenu.Blink</c>): it counts to 101 and goes back to 70, turning on or off each time.</summary>
     public const int BlinkTop = 101, BlinkBack = 70;
 
-    /// <summary>The map set the fly-throughs fly over: the Overworld.</summary>
-    public static readonly RecordId Overworld = RecordId.Decimal(RecordTypes.MapSet, 0);
-
     private readonly GameState _game;
     private readonly Func<SystemMenu> _menu;
     private readonly Action<OneShot> _sound;
@@ -90,7 +87,7 @@ public sealed class TitleScreen
     /// <param name="game">The new game the title would begin, whose party's Alaron New Game names.</param>
     /// <param name="menu">Makes the title's menu (<see cref="SystemMenu"/> with <c>title</c>), as Start brings it up.</param>
     /// <param name="sound">Plays a menu sound.</param>
-    /// <param name="cards">Whether the intro cards play first; whether they can be skipped.</param>
+    /// <param name="cards">Whether the intro cards play first, if the title record has any; whether they can be skipped.</param>
     /// <param name="place">The fly-through the title starts on, which carries on from the last title.</param>
     public TitleScreen(GameState game, Func<SystemMenu> menu, Action<OneShot> sound, bool cards, bool skippable, int place)
     {
@@ -99,9 +96,9 @@ public sealed class TitleScreen
         _sound = sound;
         _record = game.Plugins.TrySingleton<TitleRecord>();
         Place = _record is { Flycams.Count: > 0 } r ? Math.Clamp(place, 0, r.Flycams.Count - 1) : 0;
-        Cards = cards ? new IntroCards(skippable) : null;
-        Phase = cards ? TitlePhase.Cards : TitlePhase.Title;
-        _startPending = !cards;
+        Cards = cards && _record is { Cards.Count: > 0 } titled ? new IntroCards(titled.Cards, skippable) : null;
+        Phase = Cards is not null ? TitlePhase.Cards : TitlePhase.Title;
+        _startPending = Cards is null;
     }
 
     public TitlePhase Phase { get; private set; }

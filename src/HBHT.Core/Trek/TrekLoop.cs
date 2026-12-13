@@ -921,7 +921,7 @@ public sealed partial class TrekLoop : IMapObjectHost
             CueBattle(BattleSetup.CampAmbush(place, terrainIndex, Game.Plugins, Game.Party));
             return CampOutcome.Ambushed;
         }
-        Game.Party.CampHeal(rules.Heal, rules.EffectTicks, Game.Random.Combat);
+        Game.Party.CampHeal(rules.Heal, rules.Hours, Game.Random.Combat);
 
         Game.Flags.TrySet(rules.Checking, true);
         var started = Game.Triggers.Fire(Game, GameEvents.CampStarted, Chunks.ChunkAt(at)?.Id, _host.Warn, _host);

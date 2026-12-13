@@ -153,22 +153,15 @@ Container kinds, bartering, appraisal, selling, batteries, charges and what a tr
 
 ## Trek and the world
 
-The wanderers record (`aidyn:wanderers/0`, [wanderers](systems/wanderers.md#wandering-noticing-and-chasing)) took how wanderers notice the player, what his Stealth hides, how a chase goes and ends and how near a talker faces him; an npc or encounter may name its own, and says whether it hunts (`hunts`).
+The wanderers record (`aidyn:wanderers/0`, [wanderers](systems/wanderers.md#wandering-noticing-and-chasing)) took how wanderers notice the player, what his Stealth hides, how a chase goes and ends and how near a talker faces him; an npc or encounter may name its own, and says whether it hunts (`hunts`). The calendar, a new game's date, wind and first weather, how long rests take, the title's cards, the help menu and how long thunder plays are records' too ([weather](systems/weather.md#the-calendar), [camping](systems/camping.md#in-the-port), [ui](systems/ui.md#the-intro-cards)). What's left:
 
 | What | Port | 1.0 | Needs |
 | --- | --- | --- | --- |
 | The ambush's line of sight: a sphere of 0.5 swept from 1 above the hunter's centre to 1 above the player's, under 3 apart in height | `Wanderer` (`AmbushSweepRadius`), `Crowd.Height` | `Wanderer.Tick` `0x8000FC54`–`0x8000FD0C` | 1: on the wanderers record. Low: geometry |
 | One from the dialogue entity table notices at 10, and a wanderer whose entity no plugin has | The entities' `perception`, which the importer writes 10 on those (`CharacterImporter.DialoguePerception`); `Wanderers.DialoguePerception` for none | `EntityDB::GetPerception` | Done, [characters](systems/characters.md#the-records). Unsettled whether 1.0 reads it per dialogue entity |
-| Rest: 8 hours after a camp heal and 8 more for a camp scene; the heal full | `ScriptRunner` (`ScriptEnding.RestHours`), `Party.CampHeal` | `World::Lapse8Hours`, `camp_healing` (1.0, 0.5) `0x800d386c` | 1: hours on the script and camping records |
 | Map objects' memory: 19 slots; random lines, kept checks and emptied containers 10 map loads, a beaten party 3, a put-out light 16 | `MapObjectMemory` (`Slots`, `Long`, `Short`, `PutOutLoads`) | `MapObjectMemory.Write` `0x80056950` | 1. Low |
-| A new game's clock: noon on day 2 of week 6, 72 game ticks a tick, the wind, the first weather roll on terrain 0 | `GameClock.NewGame`, `DaySpeed`; `Weather.NewGameWind`, `NewGame` | `InitGameGlobals`, `World::init` | 1: the new game record |
-| The calendar: 7-day weeks, 56-day seasons, 6 a year; the parts of the day from 6, 9, 12, 18 and 21; the moon's phases; the seasons' names from Common line 147 | `GameClock`, `CalendarDate.PartOfDay`, `GameClock.MoonPhase`, `WorldMenu.SeasonNames` | `World::GetCalendarDate`, `World::UpdateTimeOfDay` `0x8007bd3c` | 1: a calendar record. Low |
-| The intro cards' order, images and holds (the Pak card 30, the rest 120), the N64 logo's scene and turn, the legal text's breaks | `IntroCards` | `Title.CardsFrame` `0x8001b614`, `Title.LoadN64Logo` `0x8001b354` | 1: the title record |
-| The fly-throughs' map set, the Overworld | `TitleScreen.Overworld` | `Title.StartScenery` `0x80054d70` | 1: the title record |
-| The help menu is script 1355 | `SystemMenu.HelpScript` | `gametrek.cpp` | 1: a game setting |
 | The backdrops' pictures: 1–4 and 9–12 pick a Borg8 (`0x3602`–`0x3608`) and the page's text, pulse and shadow colours; only 4 narrows the text | `BackdropStyle.For` | `Backdrop.Page` `0x80047930`, `Backdrop.Widgets` `0x80046db8` | 1: a record per picture |
 | Interiors are the terrains whose sky isn't drawn, for the camera | `FollowCamera.ModeFor` | `TeleportPlayer` | 1: a camera mode on the terrain record |
-| Thunder's lifetimes, 240, 360, 420, 360, by place | `WeatherSounds.ThunderTicks` | `RenderSky` `0x8001d840` | 1: beside each sound on `aidyn:sounds/0` |
 | A trapped container's fires, burst and lights: counts, lives, sizes, colours, the lights' radii ([map objects](systems/map-objects.md#containers)) | `Explosion`, `DynamicLights.FireLight`, `BurstLight` | `Containers.Explode` `0x8000ffe4`, `Explosion.Fire` `0x800174f8`, `Explosion.Burst` `0x80016c00` | 1: on `aidyn:explosion/0`, which holds only the texture |
 | The rest of the look: rain's spread, heights and splashes beyond the weather record, the sky's colour constants and fog start | `WeatherParticles`, `SkyColors`, `SkyState.ChangeTicks` | `ProcessWeather`, `Sky::SetColors` `0x8001cee0` | 3, if mods want another look. Low |
 
@@ -185,4 +178,4 @@ Typed as Alaron's name in the Options' Rename, the ones that set a flag, give ex
 
 ## UI chrome
 
-The images the menus, HUD, title and intro name (`MenuImages`, `HudSprite`, `UiImages`, `TitleScreen`, `IntroCards`, `CombatGui`, `PauseScrollView`'s actor `0x0E6B`, the fallback portrait `0x0125`) need no records: mods replace them as assets under their Borg IDs ([code tables](formats/code-tables.md#assets-the-code-names)).
+The images the menus, HUD, title and intro name (`MenuImages`, `HudSprite`, `UiImages`, `TitleScreen`, `CombatGui`, `PauseScrollView`'s actor `0x0E6B`, the fallback portrait `0x0125`) need no records: mods replace them as assets under their Borg IDs ([code tables](formats/code-tables.md#assets-the-code-names)).

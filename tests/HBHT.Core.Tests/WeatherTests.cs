@@ -378,7 +378,7 @@ public class WeatherTests
     {
         var weather = new Weather(Rules);
         var random = new ScriptedRandom(D100(76), D100(43), D100(70), 0);
-        weather.NewGame(GameClock.NewGame(), Plains, random, new ScriptedRandom(Share(1), Share(1)));
+        weather.NewGame(Calendars.NewGame(), Plains.Id, Plains, random, new ScriptedRandom(Share(1), Share(1)));
         Assert.Equal((WeatherKind.Fog, 0.1f, PartOfDay.Afternoon), (weather.Kind, weather.Fog, weather.PartOfDay));
         Assert.Equal(0, random.Remaining);
     }
@@ -393,18 +393,18 @@ public class WeatherTests
         var random = new ScriptedRandom(shares);
         for (var frame = 1; frame < 20; frame++)
         {
-            weather.SkyFrame(true, random);
+            weather.SkyFrame(true, 4, random);
             Assert.False(weather.Flash);
         }
-        weather.SkyFrame(true, random);
+        weather.SkyFrame(true, 4, random);
         Assert.Equal((true, 3), (weather.Flash, weather.Thunder));
         Assert.Equal(0, random.Remaining);
 
         // Snow and fog have no storm, and draw nothing; nor does a sky that isn't drawn.
         weather.Force(WeatherKind.Precipitation, Precipitation.Snow);
-        weather.SkyFrame(true, new ScriptedRandom());
+        weather.SkyFrame(true, 4, new ScriptedRandom());
         weather.Force(WeatherKind.Precipitation, Precipitation.Rain);
-        weather.SkyFrame(false, new ScriptedRandom());
+        weather.SkyFrame(false, 4, new ScriptedRandom());
         Assert.False(weather.Flash);
     }
 }

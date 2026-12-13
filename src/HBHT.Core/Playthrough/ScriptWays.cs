@@ -683,7 +683,7 @@ public sealed class ScriptWays
         bool IScriptWorld.AddMember(RecordId entity) => true;
         void IScriptWorld.RemoveMember(RecordId entity) { }
         bool IScriptWorld.AddExp(RecordId member, int amount) => true;
-        void IScriptWorld.CampHeal() { }
+        void IScriptWorld.CampHeal(float heal, int hours) { }
         bool IScriptWorld.TryRecall(Memory memory, out int value)
         {
             value = 0;

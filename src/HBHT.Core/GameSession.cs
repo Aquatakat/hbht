@@ -1161,7 +1161,7 @@ public sealed class GameSession
                 Send(new Transition.Camp(Trek.Camp()));
                 break;
             case PauseExitCode.Help:
-                Trek.ShowBackdrop(Game.Plugins.Get<ScriptRecord>(SystemMenu.HelpScript));
+                Trek.ShowBackdrop(Game.Plugins.Get<ScriptRecord>(Game.Plugins.Singleton<GameRecord>().Help));
                 break;
             case PauseExitCode.Credits:
                 PlayCredits(Game.Plugins.Singleton<CreditsRecord>(), ending: false, fromMenu: true);

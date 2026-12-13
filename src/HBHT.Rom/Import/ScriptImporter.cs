@@ -321,7 +321,8 @@ internal static class ScriptImporter
             blanks.GetValueOrDefault(op.Value) is > 0 and var blank ? 1 + blank : null),
         Borg13Opcode.ShowItem => speaker is { } holder && Entity(op) is { } item ? new ScriptOp.ActorHold(holder, item) : Drop(op, where, report),
         Borg13Opcode.HideItem => Need(speaker, a => new ScriptOp.ActorPutAway(a), op, where, report),
-        Borg13Opcode.CampHeal => new ScriptOp.PartyCampHeal(),
+        // Party::CampHeal's whole heal (the table {1.0, 0.5} at 0x800d386c), and GameState.Lapse's eight hours (0x8007c098).
+        Borg13Opcode.CampHeal => new ScriptOp.PartyCampHeal(Heal: 1, Hours: 8),
         Borg13Opcode.AddExp => Need(speaker, m => new ScriptOp.PartyAddExp(m, op.Value), op, where, report),
         Borg13Opcode.Wait => new ScriptOp.ScriptWait(op.Value),
         Borg13Opcode.WaitForCamera => new ScriptOp.CameraWait(),

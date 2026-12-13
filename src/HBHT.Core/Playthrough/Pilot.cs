@@ -482,9 +482,9 @@ public sealed class Pilot : IInputPolicy
         // Shut only by gates the hour opens (the Burial Chamber's door in Ugarit2 A05 opens at night), on the way or on the object itself
         // (the Troll west of Darkling Bog, Overworld K16/2, is out only at night): he waits, up to a day.
         if (!result.Found && result.Refusal is { Kind: RefusalKind.Gated or RefusalKind.ObjectGated } gated && Options.Waits?.Invoke(gated) == true
-            && walk.Waited < MostWait)
+            && walk.Waited < MostWait(host))
         {
-            walk.WaitTicks = WaitStep;
+            walk.WaitTicks = WaitStep(host);
             walk.Plans--;
             return false;
         }
@@ -739,10 +739,10 @@ public sealed class Pilot : IInputPolicy
         Avoid(walk, leg.MapSet, leg.Waypoints.Count > 0 ? leg.Waypoints[^1] : feet);
 
     /// <summary>How long the player waits before the way is asked for again, when only the hour shuts it: a game hour.</summary>
-    private const int WaitStep = (int)(Calendar.GameClock.Hour / Calendar.GameClock.DaySpeed);
+    private static int WaitStep(PlaythroughHost host) => (int)Calendar.GameClock.Hour / host.Game.Clock.Speed;
 
     /// <summary>The longest the player waits for the hour to open a way: a game day, 20 minutes of play.</summary>
-    private const long MostWait = Calendar.GameClock.Day / Calendar.GameClock.DaySpeed;
+    private static long MostWait(PlaythroughHost host) => Calendar.GameClock.Day / host.Game.Clock.Speed;
 
     /// <summary>
     /// The turns, in degrees, from the way along a stair's step that each push up it takes, in turn. From the landing of the Wizard's School library's

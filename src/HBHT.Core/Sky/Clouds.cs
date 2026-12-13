@@ -39,7 +39,7 @@ public sealed class Clouds
     }
 
     /// <summary>The weather's wind (<see cref="Calendar.Weather.Wind"/>), which the sky gives the clouds each tick.</summary>
-    public Vector3 Wind { get; set; } = Calendar.Weather.NewGameWind;
+    public Vector3 Wind { get; set; }
 
     /// <summary>How the clouds are placed across the screen: the original's way, or projected.</summary>
     public SkyPlacement Placement { get; set; }

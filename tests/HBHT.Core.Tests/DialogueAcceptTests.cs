@@ -34,7 +34,7 @@ public class DialogueAcceptTests
         public bool AddMember(RecordId entity) => false;
         public void RemoveMember(RecordId entity) { }
         public bool AddExp(RecordId member, int amount) => false;
-        public void CampHeal() { }
+        public void CampHeal(float heal, int hours) { }
         public bool TryRecall(Memory memory, out int value)
         {
             value = 0;

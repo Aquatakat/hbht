@@ -100,7 +100,7 @@ public sealed class PlaythroughEngineActionsTests(Na10Import fixture, ITestOutpu
         Assert.DoesNotContain(Ids.Flag(5284), targets);
         Assert.DoesNotContain(Ids.Flag(5283), CoverGoal.StaticTargets(model, state));
         Assert.Equal(Core.Calendar.GameClock.Day, model.Flags.Horizon(model.Flags.Handle(Ids.Flag(5283))));
-        Assert.Equal(4 * Core.Calendar.GameClock.Week, model.Flags.Horizon(model.Flags.Handle(Ids.Flag(5276))));
+        Assert.Equal(28 * Core.Calendar.GameClock.Day, model.Flags.Horizon(model.Flags.Handle(Ids.Flag(5276))));
         // The letters in Shamsuk's Tower read the party's best Loremaster (5330), which no waiting raises.
         Assert.Equal(0u, model.Flags.Horizon(model.Flags.Handle(Ids.Flag(5330))));
     }
@@ -118,7 +118,7 @@ public sealed class PlaythroughEngineActionsTests(Na10Import fixture, ITestOutpu
         Assert.True(set.Validate().IsClean);
         var second = RecordId.Parse("seasons:flag/second");
         var model = QuestModel.Build(set);
-        Assert.Equal(Core.Calendar.GameClock.Year - 1, model.Flags.Horizon(model.Flags.Handle(second)));
+        Assert.Equal(336 * Core.Calendar.GameClock.Day - 1, model.Flags.Horizon(model.Flags.Handle(second)));
         var host = PlaythroughHost.NewGame(set);
         Assert.Equal(HostRun.Done, host.RunUntilControl(60 * 60 * 5));
         Assert.False(host.Game.Flags.Get(second));
@@ -132,7 +132,7 @@ public sealed class PlaythroughEngineActionsTests(Na10Import fixture, ITestOutpu
         Assert.All(cover.Targets, t => Assert.True(t.State == TargetState.Covered, $"{t.Flag}: {t.State}, {t.Why}"));
         Assert.Empty(run.Played);
         Assert.InRange(run.Resting.Camps, 30, 50);
-        Assert.InRange(host.Clock.Ticks - start, 1, 2 * Core.Calendar.GameClock.Day / Core.Calendar.GameClock.DaySpeed);
+        Assert.InRange(host.Clock.Ticks - start, 1, 2 * Core.Calendar.GameClock.Day / 72);
     }
 
     [Fact]
@@ -290,7 +290,7 @@ public sealed class PlaythroughEngineActionsTests(Na10Import fixture, ITestOutpu
 
         Assert.True(step.Done, step.Summary);
         Assert.True(host.Game.Flags.IsSet(Ids.Flag(3759)));
-        Assert.Contains(host.Pages, p => p.Script == Core.Ui.SystemMenu.HelpScript);
+        Assert.Contains(host.Pages, p => p.Script == Ids.Script(0x054B));
         Assert.True(host.PlayerHasControl);
     }
 
@@ -351,7 +351,7 @@ public sealed class PlaythroughEngineActionsTests(Na10Import fixture, ITestOutpu
         output.WriteLine(cover.ToString());
         Assert.All(cover.Targets, t => Assert.True(t.State == TargetState.Covered, $"{t.Flag}: {t.State}, {t.Why}"));
         Assert.Empty(run.Played);
-        Assert.InRange(host.Clock.Ticks - start, 1, Core.Calendar.GameClock.Day / Core.Calendar.GameClock.DaySpeed);
+        Assert.InRange(host.Clock.Ticks - start, 1, Core.Calendar.GameClock.Day / 72);
     }
 
     [Fact]

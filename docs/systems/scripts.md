@@ -64,7 +64,7 @@ The actor in force is the node's speaker in 1.0; the importer writes it (see [sp
 | `script.randomLine` | `from` (a script), `firstLineWeight`? | effect | 50 RandomLine |
 | `actor.hold` | `actor`, `item` | effect | 51 ShowItem |
 | `actor.putAway` | `actor` | effect | 52 HideItem |
-| `party.campHeal` | | effect | 54 CampHeal |
+| `party.campHeal` | `heal`, `hours` | effect | 54 CampHeal |
 | `party.addExp` | `member`, `amount` | effect, trigger | 56 AddExp (the speaker) |
 | `script.wait` | `ticks` | effect | 57 Wait |
 | `camera.wait` | | effect | 58 WaitForCamera |
@@ -134,7 +134,7 @@ A page is the line and the choices under it, as the original's `diags` list hold
   - **The port fixes it** in conversations, the user's choice ([ADR 0018](../adr/0018-the-port-fixes-bugs-and-sets-enhancements.md)): `ScriptRunner.Show` cues `AnimateCue(actor, request)` as an animated line shows, for the op's actor, the speaker the box shows (so `0x037B`'s 26, "Get out of my sight, worm!", is the Marquis's, from node 25), the line shows once, and the effect does nothing. `Conversation` asks the speaker's body for the request in place of the talk for that press ([wanderers](wanderers.md#talking)) if its actor has a branch for it in any state, and otherwise the speaker talks, as the keeper does; Alaron reaches out as he takes the key (his actor's state 33). Cut-scenes are as 1.0 has them.
 - **`battle.start`** hands over the enemies from `battle.addEnemy` (a thirteenth faults), the arena (above 27 becomes 0), the collision and animation bytes, whether the party can flee (not in cut-scenes), and the record's `battleFlag`, as the ending's `BattleSetup` (`HBHT.Core.Combat`). In a conversation with someone who wanders, the original fights their party instead, under its flag C, in the arena their chunk's terrain chooses, with the bytes 0 and fleeing allowed (`BattleSetup.Against`, [combat](combat.md#in-and-out)), and a shop or training has them keep it rather than the op's keeper (`set_shopkeep`).
 - **Where an ending leads** is decided in the core (`Transition.AfterScript`): the hours a camp heal or a camp scene passes, then the keeper's shop, their training, or the battle where the script ran. A keeper with no shop, or no keeper for training, is said instead, where the original would crash or open empty lists. Trek carries out a conversation's ending, the session a cut-scene's.
-- **`party.campHeal`** heals the party and ends the script, and eight hours pass. A camp scene (`rest`) adds eight more, so a camp heal in one would pass sixteen.
+- **`party.campHeal`** heals the party by `heal`, a share of the most (1 in every base script), and ends the script, and `hours` pass (8). A camp scene (`rest`) adds the camping record's, eight more, so a camp heal in one would pass sixteen.
 - **`party.addMember` and `party.removeMember`** add and take away members, with their flags and kept sheets ([characters](characters.md#joining-and-leaving)). Retail ignores whether it worked: the scripts check the party's size first. `party.addMember` working in a conversation tells the runtime that the one talking leaves the map rather than going back to wandering ([wanderers](wanderers.md#joining)).
 
 ## Faults

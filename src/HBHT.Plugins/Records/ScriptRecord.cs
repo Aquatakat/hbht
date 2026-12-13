@@ -27,8 +27,8 @@ namespace HBHT.Plugins.Records;
 /// (docs/formats/maps.md#chunks-in-the-base-plugin): the Goblin Ambush's and Lugash's. A battle an npc's script starts is the npc's, with the npc's rules.
 /// </param>
 /// <param name="Rest">
-/// Eight hours pass when it ends: the camp scenes and the Campsite's own script
-/// (<c>isCampfireScene</c>). Left out when false.
+/// It's a camp: the camping record's hours (<see cref="CampingRecord.Hours"/>) pass when it ends. The camp scenes and the Campsite's own
+/// script (<c>isCampfireScene</c>). Left out when false.
 /// </param>
 public sealed record ScriptRecord(
     RecordId Id,

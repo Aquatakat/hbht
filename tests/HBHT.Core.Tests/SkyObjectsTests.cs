@@ -32,7 +32,7 @@ public class SkyObjectsTests
         _ => new Vector2(16, 16),
     };
 
-    private static uint At(float hours) => GameClock.NewGame().Time - 12 * GameClock.Hour + (uint)(hours * GameClock.Hour);
+    private static GameClock At(float hours) => Calendars.Clock(Calendars.On(0, 6, 2, 0).Time + (uint)(hours * GameClock.Hour));
 
     [Fact]
     public void TheSunRisesInPlusXAndIsDrawnInTheMiddleWhenTheCameraLooksAtIt()
@@ -120,18 +120,17 @@ public class SkyObjectsTests
     [InlineData(4, 1, 3, true)]
     public void TheMoonGoesRoundEveryFourWeeks(int week, int day, int phase, bool waxing)
     {
-        var time = (uint)(week * GameClock.Week + day * GameClock.Day);
-        Assert.Equal((phase, waxing), GameClock.MoonPhase(time));
+        Assert.Equal((phase, waxing), Calendars.On(0, week, day, 0).Moon);
     }
 
     [Fact]
     public void ANewGameStartsUnderANewMoon()
     {
-        Assert.Equal((0, false), GameClock.MoonPhase(GameClock.NewGame().Time));
-        Assert.Equal(Image(0x194), SkyObjects.MoonImage(Sky().MoonPhases, GameClock.NewGame().Time));
+        Assert.Equal((0, false), Calendars.NewGame().Moon);
+        Assert.Equal(Image(0x194), SkyObjects.MoonImage(Sky().MoonPhases, Calendars.NewGame().Moon));
         // Day 8 turns from quarter to crescent at noon.
-        Assert.Equal((2, true), GameClock.MoonPhase(GameClock.Week + GameClock.Day + 11 * GameClock.Hour));
-        Assert.Equal((1, true), GameClock.MoonPhase(GameClock.Week + GameClock.Day + 12 * GameClock.Hour));
+        Assert.Equal((2, true), Calendars.On(0, 1, 1, 11).Moon);
+        Assert.Equal((1, true), Calendars.On(0, 1, 1, 12).Moon);
     }
 
     [Fact]

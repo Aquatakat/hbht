@@ -71,25 +71,18 @@ public sealed class ActiveEffect
 
     /// <summary>
     /// Time passing for it (<c>EffectRecord.Age</c>, <c>0x8007ABD8</c>; potions' <c>0x80079DF4</c>): a combat round
-    /// (<paramref name="unit"/> 0) takes off <paramref name="round"/>, trek takes off the clock's rate times the ticks. One that
+    /// (no <paramref name="time"/>) takes off <paramref name="round"/>, trek takes off what the clock has moved on. One that
     /// had run down already ends now: the caller removes it.
     /// </summary>
     /// <returns>Whether it has ended.</returns>
-    internal bool Age(uint unit, int amount, int round)
+    internal bool Age(ulong? time, int round)
     {
         if (Timer == Never)
             return false;
         if (Timer == 0)
             return true;
-        if (unit == 0)
-        {
-            Timer = Timer <= (uint)round ? 0 : Timer - (uint)round;
-        }
-        else
-        {
-            var step = (ulong)unit * (uint)amount;
-            Timer = step < Timer ? Timer - (uint)step : 0;
-        }
+        var step = time ?? (uint)round;
+        Timer = step < Timer ? Timer - (uint)step : 0;
         return false;
     }
 

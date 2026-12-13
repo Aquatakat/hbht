@@ -114,7 +114,7 @@ public partial class ScriptPanel : VBoxContainer
         if (_script.Backdrop is { } backdrop)
             facts.Add($"backdrop {backdrop}");
         if (_script.Rest)
-            facts.Add("eight hours pass when it ends");
+            facts.Add($"a camp's hours pass when it ends ({_catalog.Plugins.TrySingleton<CampingRecord>()?.Hours})");
         header.AddChild(new Label { Text = string.Join(", ", facts) + "." });
         if (_script.DoneFlag is { } done)
             header.AddChild(Link(done, "Sets when done: "));
@@ -671,7 +671,7 @@ public partial class ScriptPanel : VBoxContainer
                     ScriptEndKind.Battle => "Ended, starting a battle",
                     ScriptEndKind.Camp => "Ended with the party healed",
                     _ => "Ended",
-                } + (ending.RestHours > 0 ? $"; {ending.RestHours} hours pass" : "")
+                } + (ending.RestHours(_game!.Game.Camping) is > 0 and var hours ? $"; {hours} hours pass" : "")
                     + (ending.PartnerJoined ? ", and the one talking leaves to join" : "") + (ending.Fault is { } fault ? $". {fault}" : ".");
                 // Where it leads, as the runtime decides it (Transition.AfterScript), without the hours passing here. The keeper is
                 // the speaker at the end; in the game, one who wanders keeps the shop or training instead, which a script alone
@@ -815,9 +815,9 @@ public partial class ScriptPanel : VBoxContainer
             return result;
         }
 
-        public void CampHeal()
+        public void CampHeal(float heal, int hours)
         {
-            World.CampHeal();
+            World.CampHeal(heal, hours);
             log("The party is healed");
         }
 

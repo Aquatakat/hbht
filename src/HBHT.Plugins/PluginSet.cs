@@ -242,7 +242,7 @@ public sealed class PluginSet
             CheckShape(id, json, type, "", problems);
             foreach (var (path, message) in Rules(record, this).Concat(AiRules.Problems(record, this)).Concat(WandererRules.Problems(record, this))
                 .Concat(BattleNumberRules.Problems(record, this)).Concat(MagicKindRules.Problems(record, this))
-                .Concat(TradeRules.Problems(record, this)))
+                .Concat(TradeRules.Problems(record, this)).Concat(WorldRules.Problems(record, this)))
                 problems.Add(new RecordProblem(id, path, Blame(id, path), message));
         }
         // docs/formats/maps.md#chunks-in-the-base-plugin: one chunk to a cell, the later plugin's claim the problem.
@@ -309,6 +309,7 @@ public sealed class PluginSet
     /// A wanderers record's, and the wanderers an npc or encounter plays by, are <see cref="WandererRules"/>' (docs/systems/wanderers.md#wandering-noticing-and-chasing).
     /// A battle's numbers, on the combat, stat, magic, skill and loot records, are <see cref="BattleNumberRules"/>' (docs/systems/combat.md#a-turn).
     /// Containers', items' charges and batteries, and shops' numbers are <see cref="TradeRules"/>' (docs/systems/items.md).
+    /// The calendar's, a new game's date, a camp's hours, the title's, the help script's and the thunder's are <see cref="WorldRules"/>' (docs/systems/weather.md#the-calendar).
     /// A new game's leader is an entity who can fight and walk the world (ADR 0049), and the player's sphere has a size (docs/systems/movement.md).
     /// </summary>
     private static IEnumerable<(string Path, string Message)> Rules(object? record, PluginSet set)

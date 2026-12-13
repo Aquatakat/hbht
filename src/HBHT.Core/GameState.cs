@@ -35,7 +35,8 @@ public sealed class GameState : IScriptWorld
         _saves = new CharacterSaves(plugins, Rules, Items, Flags, _problems);
         Minimaps = new MinimapSeen(plugins);
         _problems.AddRange(Rules.Magic.Problems);
-        Weather = new Weather(plugins.Singleton<WeatherRecord>());
+        Clock = new GameClock(plugins.Singleton<CalendarRecord>());
+        Weather = new Weather(plugins.Singleton<WeatherRecord>(), plugins.TrySingleton<NewGameRecord>()?.Wind ?? default);
         // What the flags over the calendar, the weather and the party read (ADR 0046).
         Flags.Numbers = check => ScriptOps.Number(check, this);
         Flags.MarkOutOfDate();
@@ -65,7 +66,8 @@ public sealed class GameState : IScriptWorld
     /// <summary>The sounds engine code plays (<c>aidyn:sounds/0</c>).</summary>
     public SoundsRecord Sounds => Plugins.Singleton<SoundsRecord>();
 
-    public GameClock Clock { get; } = GameClock.NewGame();
+    /// <summary>The clock, by the calendar (<c>aidyn:calendar/0</c>).</summary>
+    public GameClock Clock { get; }
 
     /// <summary>The weather, by its rules (<c>aidyn:weather/0</c>).</summary>
     public Weather Weather { get; }
@@ -131,15 +133,16 @@ public sealed class GameState : IScriptWorld
     public IReadOnlyList<string> Problems => _problems;
 
     /// <summary>
-    /// A new game (<c>init_DBs</c>): the flags' initial values, noon on day 2 of week 6, and the new game record's leader,
-    /// Alaron in the base game, alone with its gold, 1, wearing what his record gives him.
+    /// A new game (<c>init_DBs</c>): the flags' initial values, the new game record's date and weather, noon on day 2 of week 6 in the base
+    /// game, and its leader, Alaron, alone with its gold, 1, wearing what his record gives him.
     /// </summary>
     public static GameState NewGame(PluginSet plugins)
     {
         var game = new GameState(plugins) { Label = "New game" };
-        game.Weather.NewGame(game.Clock, game.Terrain(RecordId.Decimal(RecordTypes.Terrain, 0)), game.Random.World, game.Random.Cosmetic);
-        game.Flags.MarkOutOfDate();
         var start = plugins.Singleton<NewGameRecord>();
+        game.Clock.SetDate(start.Date);
+        game.Weather.NewGame(game.Clock, start.FirstWeather, game.Terrain(start.FirstWeather), game.Random.World, game.Random.Cosmetic);
+        game.Flags.MarkOutOfDate();
         // With their member flags, if they're one who might be met and join: none of Alaron's.
         game.AddMember(start.Leader);
         game.Party.Gold = start.Gold;
@@ -177,7 +180,7 @@ public sealed class GameState : IScriptWorld
         var newJournalEntry = game.Flags.Handle(game.StateFlagsRecord.NewJournalEntry);
         foreach (var entry in save.Journal.Where(e => !game.Flags.HasJournalEntry(e)))
             game._problems.Add($"{entry} isn't a journal entry any flag adds.");
-        game.Clock.Time = save.Time % GameClock.Year;
+        game.Clock.Time = save.Time % game.Clock.Year;
         game.Flags.Restore(h => h != newJournalEntry && set.Contains(h), save.Journal);
         game.Flags.Set(newJournalEntry, false);
 
@@ -299,7 +302,7 @@ public sealed class GameState : IScriptWorld
         Clock.Step(ticks);
         var frame = _effectFrame.Tick(ticks) > 0;
         foreach (var member in Party.Members)
-            member.AgeEffects(ticks, frame, Clock.Date.PartOfDay, Random.Combat);
+            member.AgeEffects((ulong)ticks * (uint)Clock.Speed, frame, Clock.Date.PartOfDay, Random.Combat);
         for (var i = 0; i < ticks; i++)
             Weather.Tick(Clock.Date.PartOfDay, Clock.Date.Season, Terrain(Weather.Terrain), Random.World, Random.Cosmetic);
         Flags.MarkOutOfDate();
@@ -326,7 +329,7 @@ public sealed class GameState : IScriptWorld
     /// </summary>
     public void Lapse(int hours)
     {
-        Clock.Time = (uint)((Clock.Time + (ulong)hours * GameClock.Hour) % GameClock.Year);
+        Clock.Time = (uint)((Clock.Time + (ulong)hours * GameClock.Hour) % Clock.Year);
         Weather.Frame(Clock.Date.PartOfDay, Clock.Date.Season, Terrain(Weather.Terrain), Random.World, Random.Cosmetic);
         Flags.MarkOutOfDate();
     }
@@ -339,7 +342,7 @@ public sealed class GameState : IScriptWorld
     /// </summary>
     public void AdvanceTurn(int ticks)
     {
-        Clock.Time = (uint)((Clock.Time + (ulong)ticks) % GameClock.Year);
+        Clock.Time = (uint)((Clock.Time + (ulong)ticks) % Clock.Year);
         Weather.Frame(Clock.Date.PartOfDay, Clock.Date.Season, Terrain(Weather.Terrain), Random.World, Random.Cosmetic);
         Flags.MarkOutOfDate();
     }
@@ -512,7 +515,7 @@ public sealed class GameState : IScriptWorld
     /// </summary>
     public void WakeNextMorning()
     {
-        Clock.Time = (uint)((Clock.Time - Clock.Time % GameClock.Day + GameClock.Day + 6 * (ulong)GameClock.Hour) % GameClock.Year);
+        Clock.Time = (uint)((Clock.Time - Clock.Time % GameClock.Day + GameClock.Day + 6 * (ulong)GameClock.Hour) % Clock.Year);
         Weather.Frame(Clock.Date.PartOfDay, Clock.Date.Season, Terrain(Weather.Terrain), Random.World, Random.Cosmetic);
         Flags.MarkOutOfDate();
     }
@@ -535,7 +538,7 @@ public sealed class GameState : IScriptWorld
         return true;
     }
 
-    void IScriptWorld.CampHeal() => Party.CampHeal(1f, Camping.EffectTicks, Random.Combat);
+    void IScriptWorld.CampHeal(float heal, int hours) => Party.CampHeal(heal, hours, Random.Combat);
 
     bool IScriptWorld.TryRecall(Memory memory, out int value) => Memory.TryRecall(memory, out value);
 

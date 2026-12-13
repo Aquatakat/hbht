@@ -639,6 +639,74 @@ public sealed class ValidationTests : IDisposable
                 .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
 
+    /// <summary>What the calendar, a new game's date, rests, the title, the help menu and thunder ask of their fields.</summary>
+    [Fact]
+    public void TimesAndTitlesThatCantPlayAreProblems()
+    {
+        var set = PluginSet.Load([Plugin("aidyn", null, ("world.json", """
+            [
+              { "id": "aidyn:calendar/0", "speed": 0, "daysPerWeek": 7, "weeksPerSeason": 9,
+                "seasons": [{ "first": "SPRING", "second": "LATE SPRING" }, { "first": "AUTUMN", "second": "LATE AUTUMN" }],
+                "partsOfDay": { "morning": 6, "midday": 12, "afternoon": 12, "evening": 18, "night": 21 },
+                "moon": { "days": 28, "turns": [{ "day": 3, "phase": 2, "waxing": true }, { "day": 1, "phase": 4, "waxing": true },
+                  { "day": 28, "phase": 0, "waxing": false }] } },
+              { "id": "aidyn:weather/0", "seasons": [40] },
+              { "id": "aidyn:newgame/0", "chunk": "aidyn:chunk/0/I08", "position": [1, 1], "height": 10, "leader": "aidyn:entity/0x0001", "gold": 1,
+                "wind": [0, 0, 0], "date": { "season": 2, "week": 9, "day": 7, "hour": 24 }, "firstWeather": "aidyn:terrain/99" },
+              { "id": "aidyn:camping/0", "cannotCamp": "No.", "ambushes": "aidyn:flag/1", "skill": "aidyn:skill/6", "ambushBase": 15, "skillCap": 10,
+                "ambushScale": 0.1, "heal": 0.5, "hours": -1, "checking": "aidyn:flag/2", "campsite": "aidyn:mapobject/0/I08/0", "ambushLevels": [5] },
+              { "id": "aidyn:title/0",
+                "cards": [{ "type": "image", "hold": 0, "image": "aidyn:scene/0x0001" }, { "type": "text", "hold": 1, "strings": "aidyn:strings/99" },
+                  { "type": "scene", "hold": 1, "scene": "aidyn:image/0x0001", "caption": "aidyn:scene/0x0001", "turn": 1, "distance": 0, "height": 1 }],
+                "flycams": [{ "scene": "aidyn:scene/0x0001", "animation": "aidyn:animation/0x0001", "length": 100, "chunk": "aidyn:chunk/0/A01",
+                  "origin": "aidyn:chunk/1/A01" }] },
+              { "id": "aidyn:chunk/0/A01", "mapSet": "aidyn:mapset/0", "row": 1, "column": 1, "terrain": "aidyn:terrain/0", "objects": [] },
+              { "id": "aidyn:game/0", "help": "aidyn:script/0x0001" },
+              { "id": "aidyn:script/0x0002", "number": 2, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line",
+                "effect": { "op": "party.campHeal", "heal": 2, "hours": -1 } }] }
+            ]
+            """))]);
+        var problems = set.Validate().Problems;
+        IEnumerable<string> At(string record) => problems.Where(p => p.Record.ToString() == record)
+            .Select(p => p.Path).Distinct().Order(StringComparer.Ordinal);
+
+        Assert.Equal(["moon.turns[1].day", "moon.turns[1].phase", "moon.turns[2].day", "partsOfDay", "seasons", "speed", "weeksPerSeason"], At("aidyn:calendar/0"));
+        Assert.Equal(["date.day", "date.hour", "date.season", "date.week", "firstWeather", "leader"], At("aidyn:newgame/0"));
+        Assert.Equal(["hours"], At("aidyn:camping/0"));
+        Assert.Equal(["cards[0].hold", "cards[0].image", "cards[1].strings", "cards[2].caption", "cards[2].distance", "cards[2].scene",
+            "flycams[0].origin"], At("aidyn:title/0"));
+        Assert.Equal(["help"], At("aidyn:game/0"));
+        Assert.Equal(["nodes[0].effect.heal", "nodes[0].effect.hours"], At("aidyn:script/0x0002"));
+
+        // A year with seasons the weather record has no chance for, a thunder no one hears, and a card of a kind there isn't.
+        Assert.Contains(("aidyn:calendar/0", "seasons"), Problems("""{ "id": "aidyn:weather/0", "seasons": [40] }""", Calendar));
+        Assert.DoesNotContain(("aidyn:calendar/0", "seasons"), Problems("""{ "id": "aidyn:weather/0", "seasons": [40, 50] }""", Calendar));
+        const string None = "aidyn:sequence/0x0001";
+        Assert.Equal([("aidyn:sounds/0", "thunder[0].sound"), ("aidyn:sounds/0", "thunder[0].ticks")], Problems($$"""
+            { "id": "aidyn:sounds/0", "menu": { "cursor": "{{None}}", "pageCursor": "{{None}}", "accept": "{{None}}", "back": "{{None}}",
+                "tabBack": "{{None}}", "tabForward": "{{None}}", "member": "{{None}}", "levelUp": "{{None}}", "cheatAccepted": "{{None}}",
+                "cheatRejected": "{{None}}" }, "script": [], "experience": "{{None}}", "goldGained": "{{None}}", "goldPaid": "{{None}}",
+              "explosions": [], "rain": "{{None}}", "thunder": [{ "sound": "{{None}}", "ticks": 0 }], "title": "{{None}}", "credits": "{{None}}",
+              "kinds": [] }
+            """));
+        Assert.Contains(("aidyn:title/0", "cards"), Problems("""{ "id": "aidyn:title/0", "cards": [{ "type": "movie", "hold": 1 }], "flycams": [] }""")
+            .Select(p => (p.Record, p.Path.Split('[')[0])));
+    }
+
+    private const string Calendar = """
+        { "id": "aidyn:calendar/0", "speed": 72, "daysPerWeek": 7, "weeksPerSeason": 8,
+          "seasons": [{ "first": "SPRING", "second": "LATE SPRING" }, { "first": "AUTUMN", "second": "LATE AUTUMN" }],
+          "partsOfDay": { "morning": 6, "midday": 9, "afternoon": 12, "evening": 18, "night": 21 },
+          "moon": { "days": 28, "turns": [{ "day": 0, "phase": 3, "waxing": true }] } }
+        """;
+
+    /// <summary>The problems a base plugin of these records has alone, by record and path.</summary>
+    private static List<(string Record, string Path)> Problems(params string[] records)
+    {
+        using var temp = new TempPlugins();
+        return [.. temp.Aidyn(("records.json", $"[{string.Join(", ", records)}]")).Validate().Problems.Select(p => (p.Record.ToString(), p.Path))];
+    }
+
     [Fact]
     public void AnAspectsOldNameIsAProblemRatherThanAnAspect()
     {

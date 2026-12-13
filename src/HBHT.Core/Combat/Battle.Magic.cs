@@ -63,7 +63,7 @@ public sealed partial class Battle : IMagicHost
     /// <summary>Whether Darkness or Light holds the part of the day (<c>World+5</c>), so it doesn't change and the weather doesn't roll.</summary>
     public bool PartOfDayHeld => Game.Weather.PartOfDayLocks > 0;
 
-    int IMagicHost.MoonPhase => GameClock.MoonPhase(Game.Clock.Time).Phase;
+    int IMagicHost.MoonPhase => Game.Clock.Moon.Phase;
 
     void IMagicHost.HoldWeatherClass(int weatherClass)
     {

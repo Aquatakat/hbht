@@ -16,9 +16,6 @@ namespace HBHT.Core.Audio;
 /// </remarks>
 public sealed class WeatherSounds(ISoundOutput audio, SoundsRecord sounds)
 {
-    /// <summary>Each thunder sound's lifetime in ticks, by its place in <see cref="SoundsRecord.Thunder"/> (literals in <c>RenderSky</c>).</summary>
-    public static readonly int[] ThunderTicks = [240, 360, 420, 360];
-
     /// <summary>The pan the rain loop plays at: the middle, as <c>ProcessWeather</c> passes it (0x80).</summary>
     public const byte Centre = 0x80;
 
@@ -57,11 +54,11 @@ public sealed class WeatherSounds(ISoundOutput audio, SoundsRecord sounds)
         }
     }
 
-    /// <summary>Plays the thunder that goes with a flash of lightning (<see cref="Weather.Thunder"/>), one of four.</summary>
+    /// <summary>Plays the thunder that goes with a flash of lightning (<see cref="Weather.Thunder"/>), for as long as its record says.</summary>
     public void Thunder(int which)
     {
         if (sounds is not null && which >= 0 && which < sounds.Thunder.Count)
-            audio.Play(new OneShot(sounds.Thunder[which], ThunderTicks[Math.Min(which, ThunderTicks.Length - 1)]));
+            audio.Play(new OneShot(sounds.Thunder[which].Sound, sounds.Thunder[which].Ticks));
     }
 
     /// <summary>Stops the rain loop (<c>Weather.StopRain</c>, <c>0x8001e770</c>).</summary>

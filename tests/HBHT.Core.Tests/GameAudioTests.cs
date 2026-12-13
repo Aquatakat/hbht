@@ -27,6 +27,8 @@ public class GameAudioTests
         return frames.Max(f => Math.Abs((int)f));
     }
 
+    private static readonly IReadOnlyList<TimedSound> Thunders = [new(Other, 24), new(Other, 36), new(Other, 42), new(Other, 36)];
+
     [Fact]
     public void HoldingHoldsTheSoundsPlayingButNotWhatStartsWhileItHolds()
     {
@@ -133,7 +135,7 @@ public class GameAudioTests
     {
         var audio = Audio(SessionSettings.Original with { SoundVolume = 50 });
         var sounds = new SoundsRecord(RecordId.Decimal(RecordTypes.Sounds, 0), new MenuSounds(Other, Other, Other, Other, Other, Other, Other, Other, Other, Other),
-            [], Other, Other, Other, [], Tune, [Other, Other, Other, Other], Other, Other, []);
+            [], Other, Other, Other, [], Tune, Thunders, Other, Other, []);
         var rain = new WeatherSounds(audio, sounds);
         var weather = new Core.Calendar.Weather(WeatherTests.Rules);
         weather.Force(Core.Calendar.WeatherKind.Precipitation, Core.Calendar.Precipitation.Rain, 0.5f);
@@ -149,7 +151,7 @@ public class GameAudioTests
 
         rain.Thunder(2);
         Assert.Equal(1, audio.SoundsPlaying);
-        for (var i = 0; i < WeatherSounds.ThunderTicks[2]; i++)
+        for (var i = 0; i < Thunders[2].Ticks; i++)
             audio.Step();
         Assert.Equal(0, audio.SoundsPlaying);
     }
@@ -159,7 +161,7 @@ public class GameAudioTests
     {
         var audio = Audio();
         var sounds = new SoundsRecord(RecordId.Decimal(RecordTypes.Sounds, 0), new MenuSounds(Other, Other, Other, Other, Other, Other, Other, Other, Other, Other),
-            [], Other, Other, Other, [], Tune, [Other, Other, Other, Other], Other, Other, []);
+            [], Other, Other, Other, [], Tune, Thunders, Other, Other, []);
         var rain = new WeatherSounds(audio, sounds);
         var weather = new Core.Calendar.Weather(WeatherTests.Rules);
         weather.Force(Core.Calendar.WeatherKind.Precipitation, Core.Calendar.Precipitation.Rain, 0.5f);

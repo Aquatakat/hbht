@@ -38,6 +38,9 @@ internal static class PotionData
 
 public class PotionTests
 {
+    /// <summary>A tick of play on the base calendar's clock.</summary>
+    private const uint Tick = 72;
+
     private static (CharacterParty Party, Character Member) Setup(params BasePotion[] carried)
     {
         // A skill that can't be learnt can't be raised, so these start at 0.
@@ -151,14 +154,13 @@ public class PotionTests
         Assert.Equal(strength + 10, member.Stats.Modified(Stat.Strength));
         Assert.Equal(DrinkResult.NotNow, Potions.Drink(party, member, Item(party, BasePotion.Strength), new ScriptedRandom()));
 
-        var ticks = (int)(Potions.Duration / GameClock.DaySpeed);
-        Assert.Equal(9000, ticks);
-        member.AgeEffects(ticks - 1);
-        Assert.Equal(GameClock.DaySpeed, (int)member.PotionEffects.Single().Timer);
-        member.AgeEffects(1);
+        Assert.Equal(9000 * Tick, Potions.Duration);
+        member.AgeEffects(8999 * Tick);
+        Assert.Equal(Tick, member.PotionEffects.Single().Timer);
+        member.AgeEffects(Tick);
         Assert.Equal(0u, member.PotionEffects.Single().Timer);
         Assert.Equal(strength + 10, member.Stats.Base(Stat.Strength));
-        member.AgeEffects(1);
+        member.AgeEffects(Tick);
         Assert.Empty(member.PotionEffects);
         Assert.Equal(strength, member.Stats.Base(Stat.Strength));
     }
@@ -174,8 +176,8 @@ public class PotionTests
             Assert.Equal(DrinkResult.Drunk, Potions.Drink(party, member, Item(party, potion), new ScriptedRandom()));
         Assert.Equal(before.Select(b => b + 3), new[] { Skill.Loremaster, Skill.Diplomat, Skill.Stealth }.Select(s => member.Skills.RawModified(s)));
 
-        member.AgeEffects((int)(Potions.Duration / GameClock.DaySpeed));
-        member.AgeEffects(1);
+        member.AgeEffects(Potions.Duration);
+        member.AgeEffects(Tick);
         Assert.Equal(before, new[] { Skill.Loremaster, Skill.Diplomat, Skill.Stealth }.Select(s => member.Skills.RawModified(s)));
     }
 
@@ -189,7 +191,7 @@ public class PotionTests
         Assert.Equal(MagicData.Record.PotionEffects, member.PotionEffects.Count);
 
         member.TakeDamage(1000);
-        member.AgeEffects(1000);
+        member.AgeEffects(1000 * Tick);
         Assert.All(member.PotionEffects, p => Assert.Equal(100u, p.Timer));
     }
 }

@@ -27,7 +27,7 @@ public class ScriptRunnerTests
         public HashSet<RecordId> Items { get; } = [];
         public Dictionary<int, int> Skills { get; } = [];
         public Dictionary<Memory, int> Memory { get; } = [];
-        public bool Healed { get; private set; }
+        public (float Heal, int Hours)? Healed { get; private set; }
         public List<(RecordId, int)> Experience { get; } = [];
 
         public bool InParty(RecordId entity) => Members.Contains(entity);
@@ -48,7 +48,7 @@ public class ScriptRunnerTests
         public bool TakeItem(RecordId item) => Items.Remove(item);
         public bool AddMember(RecordId entity) => Members.Count < 4 && Members.Add(entity);
         public void RemoveMember(RecordId entity) => Members.Remove(entity);
-        public void CampHeal() => Healed = true;
+        public void CampHeal(float heal, int hours) => Healed = (heal, hours);
         public bool TryRecall(Memory memory, out int value) => Memory.TryGetValue(memory, out value);
         public void Remember(Memory memory, int value) => Memory[memory] = value;
 
@@ -589,18 +589,20 @@ public class ScriptRunnerTests
     }
 
     [Fact]
-    public void ACampHealRestsEightHoursAndACampSceneEightMore()
+    public void ACampHealRestsItsHoursAndACampTheCampsMore()
     {
-        var script = Script(ScriptMode.Conversation, Line(0, "Rest now.", null, new ScriptOp.PartyCampHeal()));
+        var script = Script(ScriptMode.Conversation, Line(0, "Rest now.", null, new ScriptOp.PartyCampHeal(0.75f, 6)));
         var heal = Start(script);
         var campScene = Start(script with { Rest = true });
         heal.Runner.Continue();
         campScene.Runner.Continue();
 
-        Assert.True(heal.World.Healed);
+        Assert.Equal((0.75f, 6), heal.World.Healed);
         Assert.Equal(ScriptEndKind.Camp, heal.Runner.Ending!.Kind);
-        Assert.Equal(8, heal.Runner.Ending.RestHours);
-        Assert.Equal(16, campScene.Runner.Ending!.RestHours);
+        var camping = new CampingRecord(RecordId.Decimal(RecordTypes.Camping, 0), "", Ids.Flag(1), RecordIds.Skill(6), 15, 10, 0.0666667f,
+            0.5f, Hours: 8, Ids.Flag(2), RecordId.Parse("aidyn:mapobject/0/I08/0"), [5]);
+        Assert.Equal(6, heal.Runner.Ending.RestHours(camping));
+        Assert.Equal(14, campScene.Runner.Ending!.RestHours(camping));
     }
 
     [Fact]

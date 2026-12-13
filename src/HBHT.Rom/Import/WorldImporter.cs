@@ -9,7 +9,7 @@ using HBHT.Rom.Quests;
 namespace HBHT.Rom.Import;
 
 /// <summary>
-/// The world's records: the map sets, terrains, weather, the World tab's map, camping, the wanderers (<see cref="WandererFacts"/>) and the sky.
+/// The world's records: the map sets, terrains, weather, the calendar, the World tab's map, camping, the wanderers (<see cref="WandererFacts"/>) and the sky.
 /// </summary>
 internal static class WorldImporter
 {
@@ -21,11 +21,13 @@ internal static class WorldImporter
         ctx.Report("Terrains");
         ctx.WriteRecords("terrains.json", BuildTerrains(ctx.Gradients, CampFactors.Read(ctx.Rom), ctx.Weather, ctx.Db.CampEncounters, ctx.ArenaChunks));
         ctx.WriteRecords("weather.json", new[] { BuildWeather(ctx.Weather, ctx.Gradients, ctx.ParticleSlots) });
+        ctx.WriteRecords("calendar.json", new[] { BuildCalendar(ctx.Db) });
         ctx.WriteRecords("worldmap.json", new[] { BuildWorldMap(ctx.Engine, WorldMapTowns.Read(ctx.Rom)) });
         ctx.WriteRecords("camping.json", new[] { BuildCamping(ctx.Engine, ctx.Chunks, ctx.Archive) });
         ctx.WriteRecords("wanderers.json", new[] { WandererFacts.Wanderers });
         ctx.WriteRecords("newgame.json", new[] { BuildNewGame(ctx.Db, ctx.Chunks) });
         ctx.WriteRecords("title.json", new[] { BuildTitle(ctx.Rom, ctx.Archive) });
+        ctx.WriteRecords("game.json", new[] { new GameRecord(RecordId.Decimal(RecordTypes.Game, 0), RecordId.Hex(RecordTypes.Script, EngineFlags.HelpScript)) });
 
         ctx.Report("Sky");
         ctx.WriteRecords("sky.json", BuildSky(ctx.Rom, ctx.Archive));
@@ -199,6 +201,38 @@ internal static class WorldImporter
     /// <summary>The sky rain and snow bring (<c>ProcessWeather</c>, <c>SetBackgroundType</c> with 2).</summary>
     public const int RainSky = 2;
 
+    /// <summary>Where the seasons' names are in <c>String/Common</c>: two a season, for its halves (<c>0x8004078c</c>).</summary>
+    private const int SeasonNameLine = 147;
+
+    /// <summary>
+    /// The calendar, literals in the code carried as facts: 72 game ticks a tick (<c>World.Init</c>, <c>0x8007b7a0</c>), seven-day weeks and
+    /// eight-week seasons, six a year (<c>World.GetDate</c>, <c>0x8007ba30</c>), the hours the parts of the day begin
+    /// (<c>World.UpdatePartOfDay</c>, <c>0x8007bd3c</c>) and the moon's phases (<c>World.UpdateMoonPhase</c>, <c>0x8007bc70</c>), with the
+    /// seasons' names. The images count the moon's first two weeks as waxing, though it wanes then.
+    /// </summary>
+    internal static CalendarRecord BuildCalendar(Db.GameDb db)
+    {
+        var common = db.Strings[RomStringTable.Common];
+        string Name(int n) => SeasonNameLine + n < common.Count ? Text.DialogueText.Unescape(common[SeasonNameLine + n])
+            : throw new InvalidDataException($"The Common strings have no line {SeasonNameLine + n} for a season's name.");
+        return new(
+            RecordId.Decimal(RecordTypes.Calendar, 0),
+            Speed: 72,
+            DaysPerWeek: 7,
+            WeeksPerSeason: 8,
+            [.. Enumerable.Range(0, WeatherTables.SeasonCount).Select(s => new SeasonNames(Name(s * 2), Name(s * 2 + 1)))],
+            new DayHours(Morning: 6, Midday: 9, Afternoon: 12, Evening: 18, Night: 21),
+            new MoonCycle(28,
+            [
+                new(0, Phase: 3, Waxing: true),
+                new(3, Phase: 2, Waxing: true),
+                new(8, Phase: 1, Waxing: true, Hour: 12),
+                new(14, Phase: 0, Waxing: false),
+                new(17, Phase: 1, Waxing: false),
+                new(22, Phase: 2, Waxing: false, Hour: 12),
+            ]));
+    }
+
     /// <summary>
     /// The World tab's map: the pieces (<c>worldMapPieces</c>) and the towns' names from the code's tables, and the
     /// party's ring and where it goes, literals in <c>WidgetMenuWorldMap</c> (<c>0x80049234</c> in 1.0), carried as
@@ -229,8 +263,8 @@ internal static class WorldImporter
         SkillCap: 10,
         AmbushScale: 0.0666667f,
         Heal: 0.5f,
-        // HOURS(8) ÷ daySpeed: 8 hours of the clock at trek's speed.
-        EffectTicks: 8 * 60 * 60 * 60 / 72,
+        // The effects' 24,000 ticks at the clock's 72, and GameState.Lapse's (0x8007c098): 8 hours each.
+        Hours: 8,
         DbRecordIds.Flag(EngineFlags.CampCheck),
         FirstScriptObject(chunks, archive, CampsiteMap),
         AmbushLevels: [5, 10, 15, 20]);
@@ -257,7 +291,9 @@ internal static class WorldImporter
     /// column 8 (<c>0x80026374</c>, <c>0x80026378</c>), at (16, 62) (the floats at <c>0x800ce7d8</c> and <c>0x800ce7dc</c>);
     /// <c>InitGameTrek</c> makes the player's body 10 up (<c>0x80021018</c>) and sets it down from on high. The party is Alaron,
     /// the entity at DB position 153, with 1 gold (<c>init_DBs</c>). The arrival is the Overworld's portal 0 in
-    /// <see cref="MapSets.Spawns"/>, which the map set record carries too.
+    /// <see cref="MapSets.Spawns"/>, which the map set record carries too. It's noon on day 2 of week 6 of the first season
+    /// (<c>InitGameGlobals</c>), in a wind of (1, −0.1, 1) normalised at 15/648 a tick, and the weather has rolled by terrain 0's chances
+    /// (<c>World.Init</c>, <c>0x8007b7a0</c>, then <c>World.SetDate</c>, <c>0x8007b914</c>).
     /// </summary>
     internal static NewGameRecord BuildNewGame(Db.GameDb db, IReadOnlyList<MapChunk> chunks)
     {
@@ -269,16 +305,36 @@ internal static class WorldImporter
             Height: 10,
             DbRecordIds.For(db.Entities[CharacterImporter.AlaronDbPosition].Id)
                 ?? throw new InvalidDataException("The entity DB has no Alaron at position 153."),
-            Gold: 1);
+            Gold: 1,
+            Date: new StartDate(Season: 0, Week: 6, Day: 2, Hour: 12),
+            Wind: System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(1, -0.1f, 1)) * (15f / 648),
+            FirstWeather: TerrainId(0));
     }
+
+    /// <summary>
+    /// The five intro cards, carried as facts: the Expansion Pak's, "Expansion Pak Detected" (Borg8 0x3759 is its "No Expansion Pak
+    /// Detected"), the Copyright table in paragraphs of 2, 2, 4 and 4 lines (<c>Title.CardLegal</c>, <c>0x8001b9bc</c>), the N64 logo's scene
+    /// (<c>Title.LoadN64Logo</c>, <c>0x8001b354</c>) over "Licensed by Nintendo", and THQ's and H2O's logos (<c>Title.CardsBegin</c>,
+    /// <c>0x8001b4d8</c>), with how long each holds (<c>Title.CardFade</c>, <c>0x8001b250</c>, from <c>Title.CardsFrame</c>, <c>0x8001b614</c>).
+    /// </summary>
+    internal static readonly IReadOnlyList<TitleCard> IntroCards =
+    [
+        new ImageCard(30, RecordId.Hex(RecordTypes.Image, 0x3758)),
+        new TextCard(120, RecordId.Decimal(RecordTypes.Strings, (int)RomStringTable.Copyright), GapsAfter: [1, 3, 7]),
+        new SceneCard(120, RecordId.Hex(RecordTypes.Scene, 0x25A8), Caption: RecordId.Hex(RecordTypes.Image, 0x00FA), Turn: 2, Distance: 40, Height: 15),
+        new ImageCard(120, RecordId.Hex(RecordTypes.Image, 0x0101)),
+        new ImageCard(120, RecordId.Hex(RecordTypes.Image, 0x00DE)),
+    ];
 
     /// <summary>
     /// The title screen's fly-throughs, from the code's table (<see cref="TitleTables"/>): each its Borg6 and that animation's
     /// scene, the Overworld chunk the scenery is loaded round, and the two u16s nothing reads. 1.0 passes over the one at
-    /// place <see cref="TitleTables.PakSequence"/> without the Expansion Pak, which the port always plays as with.
+    /// place <see cref="TitleTables.PakSequence"/> without the Expansion Pak, which the port always plays as with. Before them, the intro
+    /// cards (<see cref="IntroCards"/>).
     /// </summary>
     internal static TitleRecord BuildTitle(RomImage rom, BorgArchive archive) => new(
         RecordId.Decimal(RecordTypes.Title, 0),
+        IntroCards,
         [.. TitleTables.ReadFlycams(rom).Select(f =>
         {
             var animation = Graphics.Borg6Animation.Parse(archive.Read(f.Animation));

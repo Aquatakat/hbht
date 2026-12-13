@@ -3,7 +3,7 @@ using System.Numerics;
 namespace HBHT.Plugins.Records;
 
 /// <summary>
-/// How a new game starts (<c>aidyn:newgame/0</c>, the only one): where the player arrives, and who the party is.
+/// How a new game starts (<c>aidyn:newgame/0</c>, the only one): where the player arrives, who the party is, when it is and what the weather's like.
 /// </summary>
 /// <param name="Chunk">
 /// The chunk the player arrives in: the Overworld's portal 0, I08, which a new game hands <c>Zones.SetMapSet</c>
@@ -21,4 +21,28 @@ namespace HBHT.Plugins.Records;
 /// literal the title screen gives it (<c>0x25F9</c> at <c>0x800557c0</c>). It needs a sheet and a body.
 /// </param>
 /// <param name="Gold">The party's gold (<c>init_DBs</c>).</param>
-public sealed record NewGameRecord(RecordId Id, RecordId Chunk, Vector2 Position, float Height, RecordId Leader, uint Gold);
+/// <param name="Date">When it starts: noon on day 2 of week 6 of the first season (<c>InitGameGlobals</c>'s calendar).</param>
+/// <param name="Wind">
+/// The wind it starts with, a tick's distance, which drifts from there by the weather record: (1, −0.1, 1) normalised, at a tenth of the
+/// most (<c>World.Init</c>, <c>0x8007B7A0</c>). A save without weather has it too.
+/// </param>
+/// <param name="FirstWeather">
+/// The terrain by whose chances the weather rolls once as the game starts, before the first chunk's is entered, which rolls again if it's
+/// another: 0 (<c>World.Init</c>, then <c>World.SetDate</c>, <c>0x8007B914</c>). None starts it clear, until the part of the day or the
+/// terrain changes.
+/// </param>
+public sealed record NewGameRecord(
+    RecordId Id,
+    RecordId Chunk,
+    Vector2 Position,
+    float Height,
+    RecordId Leader,
+    uint Gold,
+    StartDate Date,
+    Vector3 Wind,
+    RecordId? FirstWeather = null);
+
+/// <summary>A date and hour on the calendar (<see cref="CalendarRecord"/>), each counted from 0.</summary>
+/// <param name="Week">The week of the season.</param>
+/// <param name="Day">The day of the week.</param>
+public sealed record StartDate(int Season, int Week, int Day, int Hour);

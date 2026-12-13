@@ -18,12 +18,8 @@ public enum WorldChoice
 /// </summary>
 public sealed class WorldMenu
 {
-    /// <summary>The season's name: common lines from here, two a season (<c>0x8004078c</c>).</summary>
-    public const int SeasonNames = 147;
     /// <summary>The note in an empty journal.</summary>
     public const int NoEntries = 496;
-    /// <summary>Days in each half of a season, the calendar's 28.</summary>
-    public const int HalfSeason = 28;
     /// <summary>How far the map's pieces fade in a tick, and the most they reach before going to 255 (<c>0x80049428</c>).</summary>
     public const int PieceFade = 5, PieceFadeTop = 250;
     /// <summary>The ring's pulse, in ticks each way.</summary>
@@ -56,11 +52,14 @@ public sealed class WorldMenu
         _cannotCamp = camping.CannotCamp;
         _campFactor = place is { } at && TerrainOf(plugins, at) is { } terrain ? terrain.Camp : 0;
 
-        var date = game.Clock.Date;
-        var dayOfSeason = date.Week * 7 + date.DayOfWeek;
-        SeasonName = _text[SeasonNames + date.Season * 2 + (dayOfSeason >= HalfSeason ? 1 : 0)];
+        var calendar = game.Clock.Calendar;
+        var dayOfSeason = game.Clock.DayOfSeason;
+        // The days in each half of a season, at most the 28 the calendar is painted with; the first has an odd one over.
+        var half = (calendar.WeeksPerSeason * calendar.DaysPerWeek + 1) / 2;
+        var name = calendar.Seasons[game.Clock.Date.Season];
+        SeasonName = dayOfSeason >= half ? name.Second : name.First;
         // The grid starts on its fourth column.
-        var cell = dayOfSeason % HalfSeason + 3;
+        var cell = dayOfSeason % half + 3;
         var (row, column) = (cell / 7, cell % 7);
         Today = (160 + 14 * column - (OneLeft.Contains(row * 7 + column) ? 1 : 2), 65 + 14 * row);
 

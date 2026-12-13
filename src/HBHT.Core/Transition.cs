@@ -162,8 +162,8 @@ public abstract record Transition
         (RecordId? Chunk, RecordId? Terrain) place = default, (RecordId Id, PartyObject Party)? talker = null)
     {
         var next = new List<Transition>();
-        if (ending.RestHours > 0)
-            next.Add(new Rest(ending.RestHours));
+        if (ending.RestHours(game.Camping) is > 0 and var hours)
+            next.Add(new Rest(hours));
         switch (ending.Kind)
         {
             case ScriptEndKind.Shop:

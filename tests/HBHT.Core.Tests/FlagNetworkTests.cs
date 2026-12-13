@@ -249,7 +249,7 @@ public class FlagNetworkTests
     public void TheClockGivesTheCalendarsNumbers()
     {
         // A new game starts at noon on day 2 of week 6: the afternoon, with the moon new.
-        var clock = GameClock.NewGame();
+        var clock = Calendars.NewGame();
         Assert.Equal([0, (int)PartOfDay.Afternoon, 44, 0, 2, 6], new[]
         {
             WorldValue.MoonPhase, WorldValue.PartOfDay, WorldValue.DayOfSeason, WorldValue.Season, WorldValue.DayOfWeek, WorldValue.Week,

@@ -106,14 +106,14 @@ public sealed partial class Character
     }
 
     /// <summary>
-    /// Time passing for its effects in trek, <paramref name="ticks"/> of play (<c>Entity.Age</c> from <c>TrekLoop.TickClock</c>,
-    /// <c>0x80020CB4</c>): each timer runs down by the game clock's ticks, and one already run down ends, undoing what it did. A
+    /// Time passing for its effects in trek (<c>Entity.Age</c> from <c>TrekLoop.TickClock</c>, <c>0x80020CB4</c>): each timer runs down by
+    /// <paramref name="time"/>, in the game clock's ticks (<see cref="GameClock.Speed"/> a tick of play), and one already run down ends, undoing what it did. A
     /// dead character's don't run. On a drawn <paramref name="frame"/>, what the effects do each round they do too: the Ring of
     /// Healing heals.
     /// </summary>
     /// <param name="partOfDay">The clock's part of the day, which Photosynthesis's healing reads.</param>
-    public EffectAgeing AgeEffects(int ticks, bool frame = true, PartOfDay partOfDay = PartOfDay.Midday, IRandom? random = null) =>
-        Age(GameClock.DaySpeed, ticks, frame, null, null, partOfDay, random ?? new Lcg());
+    public EffectAgeing AgeEffects(ulong time, bool frame = true, PartOfDay partOfDay = PartOfDay.Midday, IRandom? random = null) =>
+        Age(time, frame, null, null, partOfDay, random ?? new Lcg());
 
     /// <summary>
     /// A combat round passing for its effects (<c>Entity.Age</c> from <c>TurnOrder.EndRound</c>, <c>0x8006A62C</c>): each timer
@@ -121,10 +121,10 @@ public sealed partial class Character
     /// damage, poison, healing, a web's escape.
     /// </summary>
     public EffectAgeing AgeRound(Combatant? on, IMagicHost? host, PartOfDay partOfDay, IRandom random) =>
-        Age(0, 1, true, on, host, partOfDay, random);
+        Age(null, true, on, host, partOfDay, random);
 
     // Entity.Age (0x80071444): the potions (Entity.AgePotions, 0x8006FA28), then the spells (Entity.AgeEffects, 0x80070A3C).
-    private EffectAgeing Age(uint unit, int amount, bool rounds, Combatant? on, IMagicHost? host, PartOfDay partOfDay, IRandom random)
+    private EffectAgeing Age(ulong? time, bool rounds, Combatant? on, IMagicHost? host, PartOfDay partOfDay, IRandom random)
     {
         if (IsDead)
             return default;
@@ -132,7 +132,7 @@ public sealed partial class Character
         var potions = PotionEffectSlots;
         foreach (var potion in potions.OfType<ActiveEffect>().ToList())
         {
-            if (potion.Age(unit, amount, round))
+            if (potion.Age(time, round))
                 RemoveEffect(potion, on, host);
         }
         int damage = 0, healed = 0;
@@ -142,7 +142,7 @@ public sealed partial class Character
         {
             if (slots[slot] is not { } record)
                 continue;
-            if (record.Age(unit, amount, round))
+            if (record.Age(time, round))
             {
                 RemoveEffect(record, on, host);
                 continue;

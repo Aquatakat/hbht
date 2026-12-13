@@ -58,7 +58,7 @@ internal static class AudioImporter
             Sequence(AudioFacts.GoldPaid),
             [.. tables.Explosions.Select(Sequence)],
             Sequence(AudioFacts.Rain),
-            [.. AudioFacts.Thunder.Select(Sequence)],
+            [.. AudioFacts.Thunder.Select(t => new TimedSound(Sequence(t.Sound), t.Ticks))],
             Sequence(AudioFacts.Title),
             Sequence(AudioFacts.Credits),
             BodySoundImporter.Kinds(bodies),

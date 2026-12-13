@@ -229,7 +229,7 @@ public sealed class QuestModel
     /// </summary>
     private void AddHelp(ScriptWays explorer)
     {
-        if (Plugins.TryGet<ScriptRecord>(Ui.SystemMenu.HelpScript) is not { } help)
+        if (Plugins.TrySingleton<GameRecord>()?.Help is not { } id || Plugins.TryGet<ScriptRecord>(id) is not { } help)
             return;
         var result = explorer.Explore(help);
         foreach (var way in result.Ways)

@@ -17,7 +17,7 @@ public partial class TitleLayer : CanvasLayer
     private readonly ColorRect _black = new() { Name = "Cards' black", Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly ColorRect _fade = new() { Name = "Fade", Color = Colors.Transparent, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly TitleView _view;
-    private readonly NintendoLogoView _logo;
+    private readonly SceneCardView _logo;
     private SystemTabView? _menu;
     private readonly PluginSet _plugins;
 
@@ -32,10 +32,10 @@ public partial class TitleLayer : CanvasLayer
         AddChild(_black);
         _screen.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_screen);
-        // The N64 logo's scene under its caption.
-        _logo = new NintendoLogoView(models) { Visible = false };
+        // The N64 logo's scene, over its caption.
+        _logo = new SceneCardView(models) { Visible = false };
         _screen.Canvas.AddChild(_logo);
-        _view = new TitleView(new UiPainter(plugins), plugins.All<StringsRecord>(RecordTypes.Strings).FirstOrDefault(s => s.Name == "Copyright")?.Lines ?? []);
+        _view = new TitleView(new UiPainter(plugins), plugins);
         _view.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _screen.Canvas.AddChild(_view);
         _fade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -59,9 +59,10 @@ public partial class TitleLayer : CanvasLayer
         _view.Title = title;
         _black.Visible = title.Phase == TitlePhase.Cards;
         var cards = title.Cards;
-        _logo.Visible = cards is { Ended: false, Card: IntroCard.Nintendo };
-        if (_logo.Visible)
-            _logo.Pose(cards!.LogoAngle, cards.Alpha, _view.Origin);
+        var scene = cards?.Card as SceneCard;
+        _logo.Visible = scene is not null;
+        if (scene is not null)
+            _logo.Pose(scene, cards!.SceneAngle, cards.Alpha, _view.Origin);
         if (title.Menu is { } menu)
         {
             if (_menu is null)
@@ -94,7 +95,7 @@ public partial class TitleLayer : CanvasLayer
     }
 
     /// <summary>The cards and the logo, in the 320 × 240 frame at the screen's centre.</summary>
-    private sealed partial class TitleView(UiPainter ui, IReadOnlyList<string> legal) : Control
+    private sealed partial class TitleView(UiPainter ui, PluginSet plugins) : Control
     {
         private const int FrameWidth = 320, FrameHeight = 240;
 
@@ -136,8 +137,8 @@ public partial class TitleLayer : CanvasLayer
         }
 
         /// <summary>
-        /// A card at its fade: an image centred, white at the fade's alpha (<c>Title.DrawCardImage</c>, <c>0x8001b778</c>); the legal
-        /// text's lines, every byte of their colour the alpha; or the N64 logo's caption under its scene, drawn by its own view.
+        /// A card at its fade: an image centred, white at the fade's alpha (<c>Title.DrawCardImage</c>, <c>0x8001b778</c>); a text's
+        /// lines, every byte of their colour the alpha; or a scene's caption under it, the scene drawn by its own view.
         /// </summary>
         private void Card(IntroCards cards)
         {
@@ -146,33 +147,27 @@ public partial class TitleLayer : CanvasLayer
                 return;
             switch (cards.Card)
             {
-                case IntroCard.ExpansionPak:
-                    Centred(IntroCards.ExpansionPakImage, new Rgba(255, 255, 255, a));
+                case ImageCard image:
+                    Centred(image.Image, new Rgba(255, 255, 255, a));
                     break;
-                case IntroCard.Thq:
-                    Centred(IntroCards.ThqImage, new Rgba(255, 255, 255, a));
+                case SceneCard { Caption: { } caption }:
+                    ui.Image(this, caption, FrameWidth / 2 - ui.Size(caption).X / 2, IntroCards.CaptionTop, color: new Rgba(a, a, a, a));
                     break;
-                case IntroCard.H2o:
-                    Centred(IntroCards.H2oImage, new Rgba(255, 255, 255, a));
-                    break;
-                case IntroCard.Nintendo:
-                    var caption = ui.Size(IntroCards.LicensedImage);
-                    ui.Image(this, IntroCards.LicensedImage, FrameWidth / 2 - caption.X / 2, IntroCards.LicensedTop, color: new Rgba(a, a, a, a));
-                    break;
-                case IntroCard.Legal:
-                    Legal(new Rgba(a, a, a, a));
+                case TextCard text:
+                    Lines(text, new Rgba(a, a, a, a));
                     break;
             }
         }
 
-        /// <summary>The Copyright table's lines (<c>Title.CardLegal</c>, <c>0x8001b9bc</c>), each centred, in paragraphs.</summary>
-        private void Legal(Rgba color)
+        /// <summary>A text's lines (<c>Title.CardLegal</c>, <c>0x8001b9bc</c>), each centred, in paragraphs.</summary>
+        private void Lines(TextCard text, Rgba color)
         {
-            var y = IntroCards.LegalTop;
-            for (var i = 0; i < legal.Count; i++)
+            var lines = plugins.TryGet<StringsRecord>(text.Strings)?.Lines ?? [];
+            var y = IntroCards.TextTop;
+            for (var i = 0; i < lines.Count; i++)
             {
-                ui.Text(this, ui.Slim, legal[i], (FrameWidth - ui.Slim.Width(legal[i])) / 2, y, color);
-                y += IntroCards.LegalPitch + (IntroCards.LegalBreaks.Contains(i) ? IntroCards.LegalGap : 0);
+                ui.Text(this, ui.Slim, lines[i], (FrameWidth - ui.Slim.Width(lines[i])) / 2, y, color);
+                y += IntroCards.TextPitch + (text.GapsAfter?.Contains(i) == true ? IntroCards.TextGap : 0);
             }
         }
 
@@ -194,22 +189,23 @@ public partial class TitleLayer : CanvasLayer
     }
 
     /// <summary>
-    /// The N64 logo's card (<c>Title.CardN64</c>, <c>0x8001bba8</c>): scene <c>0x25A8</c> in a world of its own, seen from a camera going
-    /// round it 40 out and 15 up, looking at its origin, with the scene's own 45° and planes of 1 and 256, tinted by the fade. It's drawn in
+    /// A scene's card, the N64 logo's (<c>Title.CardN64</c>, <c>0x8001bba8</c>): its scene in a world of its own, seen from a camera going
+    /// round it, looking at its origin, with 1.0's 45° and planes of 1 and 256, tinted by the fade. It's drawn in
     /// the frame on the title's UI screen, so it shrinks with the menus.
     /// </summary>
-    private sealed partial class NintendoLogoView : SubViewportContainer
+    private sealed partial class SceneCardView : SubViewportContainer
     {
         private readonly SubViewport _viewport = new() { OwnWorld3D = true, HandleInputLocally = false, Size = new Vector2I(320, 240) };
         private readonly Camera3D _camera = new() { Fov = 45, Near = 1, Far = 256 };
         private readonly Models _models;
         private Node3D? _scene;
+        private RecordId? _shown;
         private OwnLights? _lights;
 
-        public NintendoLogoView(Models models)
+        public SceneCardView(Models models)
         {
             _models = models;
-            Name = "N64 logo";
+            Name = "Card's scene";
             Stretch = true;
             MouseFilter = MouseFilterEnum.Ignore;
             Size = new Vector2(320, 240);
@@ -220,19 +216,24 @@ public partial class TitleLayer : CanvasLayer
             AddChild(_viewport);
         }
 
-        /// <summary>The camera at its angle round the logo, the logo tinted by the card's alpha, and the view at the frame's corner.</summary>
-        public void Pose(float degrees, int alpha, Vector2I origin)
+        /// <summary>The camera at its angle round the card's scene, the scene tinted by the card's alpha, and the view at the frame's corner.</summary>
+        public void Pose(SceneCard card, float degrees, int alpha, Vector2I origin)
         {
-            if (_scene is null && _models.Instantiate(IntroCards.NintendoLogo) is { } scene)
+            if (_shown != card.Scene)
             {
-                _scene = scene;
-                _viewport.AddChild(scene);
-                if (_models.Glb(IntroCards.NintendoLogo) is { } glb)
-                    _lights = new OwnLights(scene, glb.Extras);
-                _camera.MakeCurrent();
+                _shown = card.Scene;
+                _scene?.QueueFree();
+                (_scene, _lights) = (_models.Instantiate(card.Scene), null);
+                if (_scene is { } scene)
+                {
+                    _viewport.AddChild(scene);
+                    if (_models.Glb(card.Scene) is { } glb)
+                        _lights = new OwnLights(scene, glb.Extras);
+                    _camera.MakeCurrent();
+                }
             }
             var angle = Mathf.DegToRad(degrees);
-            _camera.LookAtFromPosition(new Vector3(Mathf.Sin(angle) * IntroCards.LogoDistance, IntroCards.LogoHeight, Mathf.Cos(angle) * IntroCards.LogoDistance),
+            _camera.LookAtFromPosition(new Vector3(Mathf.Sin(angle) * card.Distance, card.Height, Mathf.Cos(angle) * card.Distance),
                 Vector3.Zero, Vector3.Up);
             _lights?.Apply();
             var shade = alpha / 255f;

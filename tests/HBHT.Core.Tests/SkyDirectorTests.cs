@@ -70,7 +70,7 @@ public sealed class SkyDirectorTests : IDisposable
 
     private static GameClock At(float hours)
     {
-        var clock = GameClock.NewGame();
+        var clock = Calendars.NewGame();
         clock.SetTimeOfDay(hours);
         return clock;
     }
@@ -136,7 +136,7 @@ public sealed class SkyDirectorTests : IDisposable
         var sky = Director(weather: weather);
         sky.Enter(Plains);
         var alone = new Clouds(Record);
-        foreach (var wind in new[] { Calendar.Weather.NewGameWind, new Vector3(0.2f, 0, -0.1f), new Vector3(-1, 0, 0.5f) })
+        foreach (var wind in new[] { Calendars.NewGameWind, new Vector3(0.2f, 0, -0.1f), new Vector3(-1, 0, 0.5f) })
         {
             weather.Wind = wind;
             alone.Wind = wind;
@@ -196,7 +196,7 @@ public sealed class SkyDirectorTests : IDisposable
         sky.Apply();
         var plain = sky.Colors.Tint;
         // Drawn looking at the sun on the horizon, its middle lands near the screen's.
-        sky.Objects!.Draw([], sky.Clock.Time, Vector3.UnitX, sky.Colors.Sun, _ => new Vector2(64, 64), shown: sky.TimeOfDay);
+        sky.Objects!.Draw([], sky.Clock, Vector3.UnitX, sky.Colors.Sun, _ => new Vector2(64, 64), shown: sky.TimeOfDay);
         var asked = new List<Vector2>();
         sky.SkyShows = at =>
         {

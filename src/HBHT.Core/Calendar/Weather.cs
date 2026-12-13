@@ -48,18 +48,17 @@ public enum Precipitation : byte
 /// </remarks>
 public sealed class Weather
 {
-    /// <summary>
-    /// A new game's wind (<c>World::init</c>): (1, −0.1, 1) normalised, at 15/648 a tick, which is 0.1 of
-    /// <see cref="WeatherRecord.WindMaxSpeed"/>'s 150/648.
-    /// </summary>
-    public static readonly Vector3 NewGameWind = Vector3.Normalize(new Vector3(1, -0.1f, 1)) * (15f / 648);
-
     private readonly WeatherRecord _rules;
     private readonly FrameGate _frame = new(Cadence.FrameTicks);
     private int _skyFrame;
     private bool? _skyDrawn;
 
-    public Weather(WeatherRecord rules) => _rules = rules;
+    /// <param name="wind">The wind it starts with: a new game's (<see cref="NewGameRecord.Wind"/>), till a save's is loaded.</param>
+    public Weather(WeatherRecord rules, Vector3 wind = default)
+    {
+        _rules = rules;
+        Wind = wind;
+    }
 
     public WeatherRecord Rules => _rules;
 
@@ -83,7 +82,7 @@ public sealed class Weather
     public float Storm { get; set; }
 
     /// <summary>The wind, a tick's distance: the clouds blow 4 × it a frame.</summary>
-    public Vector3 Wind { get; set; } = NewGameWind;
+    public Vector3 Wind { get; set; }
 
     /// <summary>
     /// The part of the day the weather last saw (the world's <c>+0x2</c>), which the original keeps for the flags too.
@@ -165,19 +164,23 @@ public sealed class Weather
     /// <summary>Whether lightning flashes this frame: the screen and the sky go white.</summary>
     public bool Flash { get; private set; }
 
-    /// <summary>Which of the four thunder sounds plays this frame, as lightning flashes, or null.</summary>
+    /// <summary>Which of the sounds record's thunders plays this frame, as lightning flashes, or null.</summary>
     public int? Thunder { get; private set; }
 
     /// <summary>
-    /// A new game's weather (<c>World.Init</c>, then <c>World.SetDate</c> at noon): the world starts at the first part of
-    /// the day and terrain 0, so setting the clock to noon changes the part of the day, and the weather may change at
-    /// once, by the season's and terrain 0's chances. The first chunk's terrain may change it again.
+    /// A new game's weather (<c>World.Init</c>, then <c>World.SetDate</c> at noon): the weather may change at once, by the season's
+    /// chances and the terrain's the new game record names (<see cref="NewGameRecord.FirstWeather"/>); with none it doesn't. The first
+    /// chunk's terrain may change it again. In the original the world starts at the first part of the day and terrain 0, so it's setting
+    /// the clock to noon that rolls.
     /// </summary>
-    public void NewGame(GameClock clock, TerrainRecord? terrain0, IRandom world, IRandom cosmetic)
+    public void NewGame(GameClock clock, RecordId? terrain, TerrainRecord? chances, IRandom world, IRandom cosmetic)
     {
-        PartOfDay = Calendar.PartOfDay.Morning;
-        Terrain = RecordId.Decimal(RecordTypes.Terrain, 0);
-        Frame(clock.Date.PartOfDay, clock.Date.Season, terrain0, world, cosmetic);
+        var date = clock.Date;
+        PartOfDay = date.PartOfDay;
+        Terrain = terrain;
+        if (terrain is not null)
+            Roll(date.Season, chances, world);
+        DriftWind(cosmetic);
     }
 
     /// <summary>
@@ -419,9 +422,10 @@ public sealed class Weather
     /// <summary>
     /// A frame of the sky (<c>RenderSky</c>), in an outdoor sky only: while the rain is stormy, every
     /// <see cref="WeatherRecord.LightningEvery"/>th frame, lightning strikes on a share under the storm times
-    /// <see cref="WeatherRecord.LightningShare"/>, and one of the four thunder sounds plays.
+    /// <see cref="WeatherRecord.LightningShare"/>, and one of the <paramref name="thunders"/> plays.
     /// </summary>
-    public void SkyFrame(bool skyDrawn, IRandom cosmetic)
+    /// <param name="thunders">How many thunder sounds there are (<see cref="SoundsRecord.Thunder"/>): 4.</param>
+    public void SkyFrame(bool skyDrawn, int thunders, IRandom cosmetic)
     {
         Flash = false;
         Thunder = null;
@@ -432,7 +436,7 @@ public sealed class Weather
         if (share < Storm * _rules.LightningShare && _skyFrame == 0)
         {
             Flash = true;
-            Thunder = cosmetic.Range(0, 3);
+            Thunder = thunders > 0 ? cosmetic.Range(0, thunders - 1) : null;
         }
     }
 

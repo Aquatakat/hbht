@@ -33,9 +33,9 @@ public sealed class WorldTabRomTests(Na10Import fixture)
     public void TheSeasonsNamesAndTheEmptyJournalsNoteAreTheCommonLines()
     {
         var text = MenuText.From(Set);
-        Assert.Equal("THE BLOOMING SEASON", text[WorldMenu.SeasonNames].Trim());
-        Assert.Equal("THE EARTH SEASON", text[WorldMenu.SeasonNames + 2].Trim());
-        Assert.Equal("LATE EARTH SEASON", text[WorldMenu.SeasonNames + 3].Trim());
+        var seasons = Set.Singleton<CalendarRecord>().Seasons;
+        Assert.Equal(new SeasonNames("THE BLOOMING SEASON", text[148]), seasons[0] with { First = seasons[0].First.Trim() });
+        Assert.Equal(("THE EARTH SEASON", "LATE EARTH SEASON"), (seasons[1].First.Trim(), seasons[1].Second.Trim()));
         Assert.Equal("No entries have been made in the journal.", text[WorldMenu.NoEntries].Trim());
     }
 

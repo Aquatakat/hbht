@@ -122,7 +122,7 @@ public class FlagLedgerTests
         public void RemoveMember(RecordId entity)
         {
         }
-        public void CampHeal()
+        public void CampHeal(float heal, int hours)
         {
         }
         public bool TryRecall(Memory memory, out int value)

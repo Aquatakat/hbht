@@ -285,9 +285,6 @@ public sealed class SystemMenu
     public string Label(SystemItem item) => Lines[(int)item] is var line and >= 0 ? _text[line]
         : item switch { SystemItem.Quit => "Quit Game", SystemItem.Skip => "Skip", _ => "Credits" };
 
-    /// <summary>The help menu's script, which Help starts (<c>0x054B</c>).</summary>
-    public static readonly RecordId HelpScript = RecordId.Hex(RecordTypes.Script, 0x054B);
-
     public void Step()
     {
         PageAlpha = (byte)WidgetFade.In(PageAlpha, FadeStep);

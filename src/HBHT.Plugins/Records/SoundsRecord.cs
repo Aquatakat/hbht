@@ -12,7 +12,7 @@ namespace HBHT.Plugins.Records;
 /// <param name="GoldPaid">Gold is paid.</param>
 /// <param name="Explosions">A trapped container exploding: one at random.</param>
 /// <param name="Rain">Plays while it rains.</param>
-/// <param name="Thunder">One at random as lightning flashes.</param>
+/// <param name="Thunder">One at random as lightning flashes, or none for lightning without a sound.</param>
 /// <param name="Title">The title screen's music.</param>
 /// <param name="Credits">The credits' music.</param>
 /// <param name="Kinds">
@@ -33,11 +33,14 @@ public sealed record SoundsRecord(
     RecordId GoldPaid,
     IReadOnlyList<RecordId> Explosions,
     RecordId Rain,
-    IReadOnlyList<RecordId> Thunder,
+    IReadOnlyList<TimedSound> Thunder,
     RecordId Title,
     RecordId Credits,
     IReadOnlyList<BodyKind?> Kinds,
     BodySounds? Body = null);
+
+/// <summary>A sound and how many ticks it's let play before it's stopped (<c>RenderSky</c>, <c>0x8001D840</c>: 240, 360, 420 and 360 for the thunders).</summary>
+public sealed record TimedSound(RecordId Sound, int Ticks);
 
 /// <summary>
 /// A point in a body's animation that plays a sound (an audio key, <c>AudioKeys.PlayEntityKey</c>): on the tick the

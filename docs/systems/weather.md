@@ -1,6 +1,6 @@
 # Weather
 
-How the weather changes, what it holds, and how the original draws and plays it. The rules are the core's `Weather` (`HBHT.Core.Calendar`), and the rain and snow `WeatherParticles` (`HBHT.Core.Particles`), in trek, in cut-scenes and in combat's arenas. Addresses are 1.0's unless marked. The original's functions and the port's classes share some names (`Weather.Roll`, `Weather.Init`); a name with an address is the original's.
+How the weather changes, what it holds, and how the original draws and plays it, and the calendar it goes by. The rules are the core's `Weather` (`HBHT.Core.Calendar`), and the rain and snow `WeatherParticles` (`HBHT.Core.Particles`), in trek, in cut-scenes and in combat's arenas. Addresses are 1.0's unless marked. The original's functions and the port's classes share some names (`Weather.Roll`, `Weather.Init`); a name with an address is the original's.
 
 ## The records
 
@@ -13,6 +13,23 @@ How the weather changes, what it holds, and how the original draws and plays it.
 | Scale | 0.5, 0.5, 0.4 | 0 | 0.7 | 0.6 | 0.5 | 0.8 | 0.2 | 0.8 | 0.2 | 0.8 | 0.6 | 0.2 | 0 |
 
 Terrains 3, 26 and 27 never get precipitation; terrain 18, in the Battlefields and one interior, always does when the weather changes.
+
+## The calendar
+
+**The calendar record** (`aidyn:calendar/0`, `CalendarRecord`, `WorldImporter.BuildCalendar`) is how time goes, which `GameClock` reads the clock's one number by: 60ths of an in-game second since the year began. 1.0 has it all as literals but the seasons' names.
+
+| Field | 1.0's | Where |
+| --- | --- | --- |
+| `speed`: the clock's ticks a tick of play | 72, so a day is 20 minutes | `World.Init`, `0x8007b7a0` |
+| `daysPerWeek`, `weeksPerSeason`, `seasons`, each season with the World tab's name for its `first` and `second` half | 7, 8 and six | `World.GetDate`, `0x8007ba30`; the names Common lines 147–158 (`0x8004078c`) |
+| `partsOfDay`: the hour `morning`, `midday`, `afternoon`, `evening` and `night` begin | 6, 9, 12, 18 and 21 | `World.UpdatePartOfDay`, `0x8007bd3c` |
+| `moon`: its cycle's `days`, and its `turns`, each the `day` and `hour` it changes, the `phase` it changes to and whether it's drawn `waxing` | 28 days: full from day 0, a quarter from 3, a crescent from noon on day 8, new from 14, a crescent from 17, a quarter from noon on 22 | `World.UpdateMoonPhase`, `0x8007bc70` |
+
+- **The moon** goes round from the first day of the year, and before the first turn it's as the last left it. 1.0's images count the first two weeks as waxing, though it wanes then. A year that isn't a whole number of cycles starts the cycle over as it begins.
+- **A new game** starts by its own record (`aidyn:newgame/0`): its `date`, each number counted from 0 (noon on day 2 of week 6 of the first season, `InitGameGlobals`); its `wind`, (1, −0.1, 1) normalised at 15/648 a tick, which a save without weather has too; and `firstWeather`, the terrain whose chances roll as it starts ([below](#when-it-changes)), with none of which it starts clear.
+- **What lasts some time** is in the clock's hours or ticks: a camp (`hours`, [camping](camping.md)), a potion's three hours, spells. So a faster clock ends them sooner in play.
+- **What stays code:** 24 hours of 60 minutes, which the sky and the sundial are made for; the five parts of the day and the four phases, which factors, flags and the weather count on; and the World tab's grid, painted with 28 days in weeks of seven for each half of a season ([pause menu](pause-menu.md#the-world-tab)). With weeks of another length, its columns aren't the days of the week.
+- **Validation** (`WorldRules`) refuses a season over the 56 days the tab can show, a year over the 828 the clock's 32 bits can hold, a season with no chance of rain on the weather record (`seasons`), parts of the day out of order, a moon with no turns or out of order, and a new game's date that isn't on the calendar.
 
 ## The state
 
@@ -27,10 +44,10 @@ The cloud cover isn't weather: it's set to 1 once (`0x80027390`) and nothing cha
 
 `World.Update` (`0x8007bf5c`) runs on every frame of the clock: the calendar (`World.GetDate`, `0x8007ba30`), the moon's phase (`0x8007bc70`), the part of the day (`World.UpdatePartOfDay`, `0x8007bd3c`), which rolls the weather when it has changed, the wind's drift, then the calendar's flags (`StateFlags.SetTime`, `0x8001fdec`), the rain flags (`StateFlags.SetRain`, `0x8001fe9c`), both of which the port reads as numbers instead ([flags](flags.md#the-engines-numbers)), and the sun's offset. The weather rolls:
 
-- **When the part of the day changes**, at 6:00, 9:00, 12:00, 18:00 and 21:00, as trek's clock passes them (`TrekLoop.TickClock`, `0x80020cb4`, then `GameClock.Step`, `0x8007c054`). Afternoon runs to 18:00.
+- **When the part of the day changes**, at 6:00, 9:00, 12:00, 18:00 and 21:00 ([the calendar](#the-calendar)), as trek's clock passes them (`TrekLoop.TickClock`, `0x80020cb4`, then `GameClock.Step`, `0x8007c054`). Afternoon runs to 18:00.
 - **On entering a chunk of another terrain** (`World::SetTerrain`, `0x8007b828`): it moves the part of the day it remembers on by one, so `World.Update` sees a change and rolls. A chunk of the same terrain rolls nothing. That covers walking, doors, cut-scenes staged elsewhere and combat's arenas.
 - **After camping** (`GameState.Lapse`, `0x8007c098`, eight hours), once, if the part of the day is another.
-- **At a new game** (`World.Init`, `0x8007b7a0`, then `World.SetDate`, `0x8007b914`, at noon): the world starts at part 0 and terrain 0, so setting noon is a change, and the weather may change by season 0's and terrain 0's chances before the first chunk's terrain rolls again.
+- **At a new game** (`World.Init`, `0x8007b7a0`, then `World.SetDate`, `0x8007b914`, at noon): the world starts at part 0 and terrain 0, so setting noon is a change, and the weather may change by season 0's and terrain 0's chances before the first chunk's terrain rolls again. The port rolls by the new game record's `firstWeather`, whatever the hour (`Weather.NewGame`).
 - **Each combatant's turn** moves the clock on by 600 (`World.AdvanceTurn`, `0x8007c01c`), which can roll as `World.Update` follows; the first turn doesn't. The port's is `GameState.AdvanceTurn` ([combat](combat.md#a-turn)).
 - **Nothing else.** No script command, map object or flag sets the weather. The end of a Wind enchantment (effect 0xB in `0x800707ec`) sets only the world's +0x4 to fog. The port's Wind holds the battle's class clear while it lasts instead, and lifts the drawn fog (`Weather.Draw`'s `fogLifted`, from `Battle.FogLifted`), the user's choice ([magic](magic.md#where-the-port-differs)).
 
@@ -164,7 +181,7 @@ Rain and snow bring sky 2 (Borg8 0x19E, the Battlefields' own, `WeatherRecord.Ra
 `RenderSky` (`0x8001d840`), in an outdoor sky only, counts its frames to 20 (`0x800DAED4`). While the storm s is above 0 it draws a share from 0 to 1 each frame, and on the twentieth frame a share under s × 0.25 (`LightningShare`) strikes. The port's is `Weather.SkyFrame`, on the cosmetic stream, which sets `Weather.Flash` and `Thunder`.
 
 - **The flash** lasts one frame, with no envelope: the backdrop is a full-screen white fill (`Screen.FillRect`, `0x8009cbe8`) in place of the gradient, and the scenery's tint (`SkyColors.Tint`, `0x800d94f8`) and the sky colour (`SkyColors.Sky`, `0x800d94fc`), half of which is bodies' ambient, are set to white. The fog, cloud and sun colours don't change, and the sun, moon, stars and clouds still draw over it. In the port `SkyBackdropView` fills the backdrop and the sky director sets the colours (`SkyColors.Flashed`).
-- **The thunder** plays at the flash, with no delay and no distance: one of the four by `Range(0, 3)`, centred, at the sound volume (`Audio.PlaySound` on `0x800d9380`), with a lifetime of 240, 360, 420 and 360 ticks for 0x071C to 0x071F (the sounds record's `thunder`).
+- **The thunder** plays at the flash, with no delay and no distance: one of the four by `Range(0, 3)`, centred, at the sound volume (`Audio.PlaySound` on `0x800d9380`), with a lifetime of 240, 360, 420 and 360 ticks for 0x071C to 0x071F: the sounds record's `thunder`, each a `sound` and its `ticks`. The draw is over as many as the record has, and with none the lightning is silent.
 
 ### The rain loop
 

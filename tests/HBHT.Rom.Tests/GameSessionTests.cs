@@ -176,7 +176,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         Assert.Equal((GameMode.Backdrop, true, false), (session.Mode, session.Held, session.TrekRuns));
         var page = session.Backdrop!;
         var conversation = session.Trek.Conversation!;
-        Assert.Equal(SystemMenu.HelpScript, conversation.Runner.Script.Id);
+        Assert.Equal(Ids.Script(0x054B), conversation.Runner.Script.Id);
         Assert.NotNull(page.Layout);
         // It fades in over a few ticks, held.
         for (var i = 0; i < 10; i++)
@@ -215,7 +215,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         var shop = Data.Set.All<ShopRecord>(RecordTypes.Shop).First();
 
         // A script's shop, carried out by trek, opens the menu in its barter state; the session knows without being told.
-        session.Trek.CarryOut(Transition.AfterScript(game, new ScriptEnding(ScriptEndKind.Shop, shop.Shopkeeper, null, 0, false), shop.Shopkeeper));
+        session.Trek.CarryOut(Transition.AfterScript(game, new ScriptEnding(ScriptEndKind.Shop, shop.Shopkeeper, null, 0, Camp: false, false), shop.Shopkeeper));
         Assert.IsType<Transition.OpenShop>(Assert.Single(host.Transitions));
         Assert.Equal((GameMode.Menu, true), (session.Mode, session.MenuOpen));
         session.MenuClosed(PauseExit.Close);
@@ -250,7 +250,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         var (session, host) = Start();
         var game = session.Game;
         var shop = Data.Set.All<ShopRecord>(RecordTypes.Shop).First();
-        var ending = new ScriptEnding(ScriptEndKind.Shop, shop.Shopkeeper, null, 0, false);
+        var ending = new ScriptEnding(ScriptEndKind.Shop, shop.Shopkeeper, null, 0, Camp: false, false);
 
         Transition.CarryOut(game, host, Transition.AfterScript(game, ending, shop.Shopkeeper));
         var opened = Assert.IsType<Transition.OpenShop>(Assert.Single(host.Transitions));
@@ -275,7 +275,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         var game = session.Game;
         var fyrsil = Ids.Entity(0x140D);
         Assert.Null(Data.Set.Get<EntityRecord>(fyrsil).Sheet);
-        Assert.Empty(Transition.AfterScript(game, new ScriptEnding(ScriptEndKind.Train, fyrsil, null, 0, false), fyrsil));
+        Assert.Empty(Transition.AfterScript(game, new ScriptEnding(ScriptEndKind.Train, fyrsil, null, 0, Camp: false, false), fyrsil));
         // No entity in the base plugin trains as another.
         Assert.All(Data.Set.All<EntityRecord>(RecordTypes.Entity), e => Assert.Null(e.TrainsAs));
     }
@@ -288,14 +288,14 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         var time = game.Clock.Time;
         var played = game.PlayTime;
         // A camp heal in a camp scene: sixteen hours.
-        Transition.CarryOut(game, host, Transition.AfterScript(game, new ScriptEnding(ScriptEndKind.Camp, null, null, 16, false), null));
+        Transition.CarryOut(game, host, Transition.AfterScript(game, new ScriptEnding(ScriptEndKind.Camp, null, null, 8, Camp: true, false), null));
 
         Assert.Equal(new Transition.Rest(16), Assert.Single(host.Transitions));
-        Assert.Equal((time + 16 * Core.Calendar.GameClock.Hour) % Core.Calendar.GameClock.Year, game.Clock.Time);
+        Assert.Equal((time + 16 * Core.Calendar.GameClock.Hour) % game.Clock.Year, game.Clock.Time);
         Assert.Equal(played, game.PlayTime);
         // Deciding alone passes nothing.
-        Transition.AfterScript(game, new ScriptEnding(ScriptEndKind.Camp, null, null, 8, false), null);
-        Assert.Equal((time + 16 * Core.Calendar.GameClock.Hour) % Core.Calendar.GameClock.Year, game.Clock.Time);
+        Transition.AfterScript(game, new ScriptEnding(ScriptEndKind.Camp, null, null, 8, Camp: false, false), null);
+        Assert.Equal((time + 16 * Core.Calendar.GameClock.Hour) % game.Clock.Year, game.Clock.Time);
     }
 
     [Fact]
@@ -355,7 +355,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         // A script's, where it ends, and in a conversation with a party, against it under its flag C, filled again from the party
         // (Conversation.BattleTalker, 0x80051A4C): the arena by the terrain, not the script's, the bytes 0 and fleeing allowed.
         var scripted = BattleSetup.Scripted([party.Entity], Battlefield.Chunk(3), 1, 2, canFlee: false, RecordId.Decimal(RecordTypes.Flag, 978));
-        var ending = new ScriptEnding(ScriptEndKind.Battle, null, scripted, 0, false);
+        var ending = new ScriptEnding(ScriptEndKind.Battle, null, scripted, 0, Camp: false, false);
         var battle = Assert.IsType<Transition.StartBattle>(Assert.Single(Transition.AfterScript(game, ending, null, (here, RecordId.Decimal(RecordTypes.Terrain, 4))))).Setup;
         Assert.Equal(scripted with { Place = here, Terrain = RecordId.Decimal(RecordTypes.Terrain, 4) }, battle);
         var talking = Assert.IsType<Transition.StartBattle>(Assert.Single(Transition.AfterScript(game, ending, null, (here, RecordId.Decimal(RecordTypes.Terrain, 4)), (id, party)))).Setup;
@@ -380,7 +380,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         // The script's op leaves arena 0, a forest; the conversation's end chooses by the terrain, arena 26 (M19) alone.
         var scripted = BattleSetup.Scripted([], Battlefield.Chunk(0), 0, 0, canFlee: true, dialogue.BattleFlag);
         var place = chunk.Chunk.Id;
-        var ending = new ScriptEnding(ScriptEndKind.Battle, null, scripted, 0, false);
+        var ending = new ScriptEnding(ScriptEndKind.Battle, null, scripted, 0, Camp: false, false);
         var game = GameState.NewGame(Data.Set);
         var setup = Assert.IsType<Transition.StartBattle>(
             Assert.Single(Transition.AfterScript(game, ending, null, (place, chunk.Chunk.Terrain), (id, party)))).Setup;
@@ -888,7 +888,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
 
         session.MenuClosed(PauseExit.Help);
         Assert.Equal((GameMode.Backdrop, true), (session.Mode, session.Trek.Conversation!.ShowsBackdrop));
-        Assert.Equal(SystemMenu.HelpScript, session.Trek.Conversation.Runner.Script.Id);
+        Assert.Equal(Ids.Script(0x054B), session.Trek.Conversation.Runner.Script.Id);
         Assert.NotNull(session.Backdrop);
     }
 

@@ -153,7 +153,7 @@ public sealed partial class GameSessionTests
         for (var i = 0; i < 60 && page.Alpha < 255; i++)
             Assert.Equal(SessionStep.Held, Tick(session));
         Assert.Equal(255, page.Alpha);
-        Assert.Equal(SystemMenu.HelpScript, trek.Conversation!.Runner.Script.Id);
+        Assert.Equal(Ids.Script(0x054B), trek.Conversation!.Runner.Script.Id);
         var top = page.Layout!;
         Assert.True(top.Choices.Count > 1, "the help menu's first page lists its topics");
 
@@ -437,7 +437,7 @@ public sealed partial class GameSessionTests
         TickUntilMenuClosed(session);
         Assert.Equal(GameMode.Backdrop, session.Mode);
         Assert.NotNull(session.Trek.Backdrop);
-        Assert.Equal(SystemMenu.HelpScript, session.Trek.Conversation!.Runner.Script.Id);
+        Assert.Equal(Ids.Script(0x054B), session.Trek.Conversation!.Runner.Script.Id);
         // The help menu's B leaves it, and its page fades out into trek.
         for (var i = 0; i < 5 && session.Trek.Conversation is not null; i++)
             session.Press(MenuAction.Back);

@@ -73,7 +73,8 @@ public static class AudioFacts
 
     public const int Rain = 0x071B;
 
-    public static readonly int[] Thunder = [0x071C, 0x071D, 0x071E, 0x071F];
+    /// <summary>The four thunders and how many ticks each is let play (<c>RenderSky</c>, <c>0x8001d840</c>).</summary>
+    public static readonly (int Sound, int Ticks)[] Thunder = [(0x071C, 240), (0x071D, 360), (0x071E, 420), (0x071F, 360)];
 
     public const int Experience = 0x05E7, LevelUp = 0x05E8, GoldGained = 0x072D, GoldPaid = 0x072E;
 

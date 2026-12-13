@@ -432,7 +432,7 @@ public sealed partial class Playthrough
         var waiting = _cover!.Targets.Where(t => t.State == TargetState.Waits && Model.Flags.Horizon(t.Handle) > 0).ToList();
         if (waiting.Count == 0)
             return 0;
-        const long hour = Calendar.GameClock.Hour / Calendar.GameClock.DaySpeed;
+        var hour = (long)Calendar.GameClock.Hour / Game.Clock.Speed;
         // Game time waited, in the clock's own units (it wraps at a year), and when the other jobs' flags were last read.
         ulong waited = 0, refresh = 0;
         var last = Game.Clock.Time;
@@ -441,13 +441,13 @@ public sealed partial class Playthrough
         Progress?.Invoke($"     waiting for the clock: {string.Join(", ", waiting.Take(12).Select(t => FlagIs.Key(t.Flag)))}{(waiting.Count > 12 ? ", …" : "")}");
         while (true)
         {
-            waited += (Game.Clock.Time + Calendar.GameClock.Year - last) % Calendar.GameClock.Year;
+            waited += (Game.Clock.Time + Game.Clock.Year - last) % Game.Clock.Year;
             last = Game.Clock.Time;
             var horizon = waiting.Count == 0 ? 0 : waiting.Max(t => Model.Flags.Horizon(t.Handle));
             if (_cover.Goal.CoveredElsewhere is { } elsewhere && waited >= refresh)
             {
                 _elsewhere = elsewhere();
-                refresh = waited + (horizon > MostStoodFor ? Calendar.GameClock.Week : Calendar.GameClock.Day);
+                refresh = waited + (horizon > MostStoodFor ? Game.Clock.Week : Calendar.GameClock.Day);
             }
             TakeSeen();
             foreach (var target in waiting.Where(t => t.State == TargetState.Waits && _elsewhere.Contains(t.Flag)))
@@ -467,7 +467,7 @@ public sealed partial class Playthrough
                 if (Host.RunUntil(h => h.PlayerHasControl && h.Game.Clock.Time != time, 8 * hour) != HostRun.Done && Host.End != HostEnd.None)
                     break;
                 // A camp that passed no hours (refused, or its menu left) isn't tried again: he stands instead.
-                if ((Game.Clock.Time + Calendar.GameClock.Year - time) % Calendar.GameClock.Year < Calendar.GameClock.Hour)
+                if ((Game.Clock.Time + Game.Clock.Year - time) % Game.Clock.Year < Calendar.GameClock.Hour)
                     camping = false;
                 else
                     camps++;
@@ -482,7 +482,7 @@ public sealed partial class Playthrough
     }
 
     /// <summary>The longest wait (game time) the player stands through; longer ones, the date's and the season's, pass by camping.</summary>
-    private const uint MostStoodFor = 4 * Calendar.GameClock.Week;
+    private uint MostStoodFor => (uint)Game.Clock.Calendar.Moon.Days * Calendar.GameClock.Day;
 
     private (Goal Goal, List<PlayerAction> Steps, Plan? Plan) Pending(Goal goal, List<PlayerAction> steps, Plan? plan, HashSet<int> live, bool predicted)
     {

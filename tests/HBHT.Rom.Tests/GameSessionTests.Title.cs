@@ -32,7 +32,7 @@ public sealed partial class GameSessionTests
         // The first fly-through's scenery: the Overworld's chunks about (11, 9), its coordinates from (11, 6)'s corner.
         var scenery = host.Transitions.OfType<Transition.StartTitleScenery>().Single();
         Assert.Equal(0, title.Place);
-        var overworld = Data.Set.Get<MapSetRecord>(TitleScreen.Overworld);
+        var overworld = Data.Set.Get<MapSetRecord>(RecordId.Decimal(RecordTypes.MapSet, 0));
         Assert.Equal(overworld.Origin(11, 6), scenery.Corner);
         Assert.Same(session.Scenery, scenery.Scenery);
         Assert.True(scenery.Scenery.WorldLoaded);

@@ -88,7 +88,7 @@ public static class EngineFlags
         [new(0x0262)] = 533,  // Lugash
     };
 
-    /// <summary>The help menu's script, which only code starts (<c>gametrek.cpp</c>).</summary>
+    /// <summary>The help menu's script, which only code starts (<c>gametrek.cpp</c>): the game record's <c>help</c>.</summary>
     public const int HelpScript = 1355;
 
     /// <summary>Other flags the engine sets.</summary>

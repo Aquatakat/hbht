@@ -9,7 +9,7 @@ namespace HBHT.Core.Tests;
 /// <summary>Trek's HUD: the sundial, the compass, the portraits' slide and the minimap's rules, checked against 1.0's code and the user's captures.</summary>
 public class TrekHudTests
 {
-    private static uint At(float hours) => 6 * GameClock.Week + 2 * GameClock.Day + (uint)(hours * GameClock.Hour);
+    private static GameClock At(float hours) => Calendars.Clock(Calendars.On(0, 6, 2, 0).Time + (uint)(hours * GameClock.Hour));
 
     [Fact]
     public void TheSunGoesRoundTheSundialTwiceADay()
@@ -26,7 +26,7 @@ public class TrekHudTests
         Assert.Contains(Sundial.Draw(At(0), 1, true), s => s.Image == Sundial.SunDot);
         Assert.DoesNotContain(Sundial.Draw(At(0), 1, true), s => s.Image == Sundial.SunGlow);
 
-        static (float, float) Sun(uint time) => Sundial.Draw(time, 1, true).Where(s => s.Image == Sundial.SunGlow || s.Image == Sundial.SunDot)
+        static (float, float) Sun(GameClock clock) => Sundial.Draw(clock, 1, true).Where(s => s.Image == Sundial.SunGlow || s.Image == Sundial.SunDot)
             .Select(s => (s.X, s.Y)).First();
     }
 

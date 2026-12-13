@@ -91,7 +91,8 @@ public interface IScriptProbe
 /// The keeper of a shop or the trainer the op names, or else the speaker of the last line shown. In a conversation with
 /// someone who wanders, the original has them keep the shop or train instead (<c>set_shopkeep</c>), and for a battle, their party.
 /// </param>
-/// <param name="RestHours">Hours to pass: 8 after a camp heal, and 8 more when the script is a camp scene.</param>
+/// <param name="HealHours">The hours a camp heal took (<see cref="ScriptOp.PartyCampHeal.Hours"/>), or 0 without one.</param>
+/// <param name="Camp">Whether the script is a camp (<see cref="ScriptRecord.Rest"/>), whose hours pass too (<see cref="RestHours"/>).</param>
 /// <param name="PartnerJoined">
 /// A member joined during a conversation, so the one talking leaves the map rather than going back
 /// to wandering (<c>DialougeAddPartyMember</c>).
@@ -101,8 +102,12 @@ public interface IScriptProbe
 /// instead, as <see cref="ScriptOp.ScriptEnd"/> would.
 /// </param>
 /// <param name="Battle">The battle it starts (<c>encounterDat_func</c>), as the script has it, before where it starts is known.</param>
-public sealed record ScriptEnding(ScriptEndKind Kind, RecordId? Speaker, BattleSetup? Battle, int RestHours, bool PartnerJoined,
-    string? Fault = null);
+public sealed record ScriptEnding(ScriptEndKind Kind, RecordId? Speaker, BattleSetup? Battle, int HealHours, bool Camp, bool PartnerJoined,
+    string? Fault = null)
+{
+    /// <summary>The hours that pass on the clock as it ends: a camp heal's, and a camp's if it's one.</summary>
+    public int RestHours(CampingRecord camping) => HealHours + (Camp ? camping.Hours : 0);
+}
 
 /// <summary>
 /// Runs a script (Borg13) against the flags and the game state: the original's walk over its nodes
@@ -708,9 +713,9 @@ public sealed class ScriptRunner
             case ScriptOp.ActorPutAway putAway:
                 _host.Cue(new HoldCue(putAway.Actor, null));
                 break;
-            case ScriptOp.PartyCampHeal:
-                _world.CampHeal();
-                End(ScriptEndKind.Camp);
+            case ScriptOp.PartyCampHeal heal:
+                _world.CampHeal(heal.Heal, heal.Hours);
+                End(ScriptEndKind.Camp, hours: heal.Hours);
                 break;
             case ScriptOp.ScriptWait wait:
                 WaitOn(node, ScriptWait.Timer);
@@ -767,7 +772,8 @@ public sealed class ScriptRunner
     /// <c>FUN_80059c70</c>): cut-scenes, backdrops and the help menu set their done flag.
     /// </summary>
     /// <param name="keeper">Who keeps the shop or trains, by the op.</param>
-    private void End(ScriptEndKind kind, string? fault = null, RecordId? keeper = null)
+    /// <param name="hours">How long a camp heal took.</param>
+    private void End(ScriptEndKind kind, string? fault = null, RecordId? keeper = null, int hours = 0)
     {
         if (Ending is not null)
             return;
@@ -777,8 +783,7 @@ public sealed class ScriptRunner
             battle = BattleSetup.Scripted(_enemies, _battlefield, _collisionByte, _aniByte,
                 _script.Mode != ScriptMode.Cutscene, _script.BattleFlag, _script.BattleRules);
         }
-        var rest = (kind == ScriptEndKind.Camp ? 8 : 0) + (_script.Rest ? 8 : 0);
-        Ending = new ScriptEnding(kind, keeper ?? _speaker, battle, rest, _partnerJoined, fault);
+        Ending = new ScriptEnding(kind, keeper ?? _speaker, battle, hours, _script.Rest, _partnerJoined, fault);
         _waitingNode = null;
         _wait = null;
         if (_script.DoneFlag is { } done)

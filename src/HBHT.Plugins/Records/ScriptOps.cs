@@ -453,8 +453,13 @@ public record ScriptOp
         protected override OpUse Places() => OpUse.Effect;
     }
 
-    /// <summary>Heals the party and ends the script, and eight hours pass (54).</summary>
-    public sealed record PartyCampHeal : ScriptOp
+    /// <summary>Heals the party and ends the script, and hours pass (54).</summary>
+    /// <param name="Heal">The share of maximum hit points and of every battery's capacity it restores: 1, all.</param>
+    /// <param name="Hours">
+    /// How long it takes, for the members' effects at once and on the clock as the script ends: 8. A script marked
+    /// <see cref="ScriptRecord.Rest"/> adds its camp's.
+    /// </param>
+    public sealed record PartyCampHeal(float Heal, int Hours) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }

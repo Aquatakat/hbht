@@ -184,7 +184,7 @@ public class SkyTests
     [Fact]
     public void TheClockStartsAtNoonAndADayLastsTwentyMinutes()
     {
-        var clock = GameClock.NewGame();
+        var clock = Calendars.NewGame();
         Assert.Equal(0.5f, clock.TimeOfDay);
 
         clock.Step(20 * 60 * 60 / 2);

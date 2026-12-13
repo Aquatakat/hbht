@@ -47,7 +47,7 @@ public class ScriptRunnerTests
         public bool AddMember(RecordId entity) => _members[entity] = true;
         public void RemoveMember(RecordId entity) => _members[entity] = false;
         public bool AddExp(RecordId member, int amount) => InParty(member);
-        public void CampHeal() { }
+        public void CampHeal(float heal, int hours) { }
         public bool TryRecall(Memory memory, out int value) => _memory.TryGetValue(memory, out value);
         public void Remember(Memory memory, int value) => _memory[memory] = value;
 

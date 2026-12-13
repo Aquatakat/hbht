@@ -192,8 +192,12 @@ public static class BasePlugin
     /// the opening sounds the sounds record had; Merchant's <c>barter</c> and <c>appraise</c> checks; the inventory record's <c>leastSale</c> and
     /// <c>appraisal</c>; the explosion record's <c>trap</c>; and an item's <c>battery</c> in place of a bonus to Stamina, with whether its
     /// spell <c>spendsCharges</c> and it's <c>goneWhenSpent</c>.
+    /// 97 writes the calendar (docs/systems/weather.md#the-calendar), <c>aidyn:calendar/0</c>: the clock's speed, weeks, seasons with their names, parts of the
+    /// day and moon; the new game record's <c>date</c>, <c>wind</c> and <c>firstWeather</c>; the camping record's <c>hours</c> in place of
+    /// <c>effectTicks</c>, and <c>party.campHeal</c>'s <c>heal</c> and <c>hours</c>; the title record's <c>cards</c>; how long each of the sounds
+    /// record's <c>thunder</c> plays; and the help menu's script, on <c>aidyn:game/0</c>.
     /// </summary>
-    public const int ImporterVersion = 96;
+    public const int ImporterVersion = 97;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

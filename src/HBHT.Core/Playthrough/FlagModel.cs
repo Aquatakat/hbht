@@ -34,11 +34,14 @@ public sealed class FlagModel
     private readonly FlagKind[] _kinds;
     private readonly FlagFormula?[] _formulas;
     private readonly int[][] _inputs;
+    /// <summary>A clock by the plugins' calendar, for how long its cycles are; none over plugins with no calendar.</summary>
+    private readonly Calendar.GameClock? _calendar;
     private readonly int[] _derived;
     private readonly int[][] _readers;
 
     public FlagModel(PluginSet plugins)
     {
+        _calendar = plugins.TrySingleton<CalendarRecord>() is { } calendar ? new Calendar.GameClock(calendar) : null;
         _network = FlagNetwork.Load(plugins);
         var count = _network.Count;
         _kinds = new FlagKind[count];
@@ -104,8 +107,8 @@ public sealed class FlagModel
             var wait = _formulas[engine]?.Check switch
             {
                 ScriptOp.CheckWorld { Value: WorldValue.PartOfDay } => Calendar.GameClock.Day,
-                ScriptOp.CheckWorld { Value: WorldValue.MoonPhase or WorldValue.Precipitation } => 4 * Calendar.GameClock.Week,
-                ScriptOp.CheckWorld => Calendar.GameClock.Year - 1,
+                ScriptOp.CheckWorld { Value: WorldValue.MoonPhase or WorldValue.Precipitation } => (uint)(_calendar?.Calendar.Moon.Days ?? 0) * Calendar.GameClock.Day,
+                ScriptOp.CheckWorld => _calendar?.Year - 1 ?? 0,
                 _ => 0u,
             };
             if (wait == 0)

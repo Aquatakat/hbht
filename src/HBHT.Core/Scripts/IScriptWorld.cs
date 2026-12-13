@@ -74,8 +74,11 @@ public interface IScriptWorld
     /// <summary>False if <paramref name="member"/> isn't in the party.</summary>
     bool AddExp(RecordId member, int amount);
 
-    /// <summary>Heals the party fully (<c>Party::CampHeal</c>). The hours pass when the script ends.</summary>
-    void CampHeal();
+    /// <summary>
+    /// Heals the party by a share of its most, and <paramref name="hours"/> pass for its effects (<c>Party::CampHeal</c>). They pass on the
+    /// clock when the script ends.
+    /// </summary>
+    void CampHeal(float heal, int hours);
 
     /// <summary>
     /// What the map object that started a script remembers from an earlier run, such as the

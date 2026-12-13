@@ -162,7 +162,7 @@ public sealed class ZoneEngine
         var weather = Game.Weather;
         if (_shared.SkyFrame.Tick())
         {
-            weather.SkyFrame(skyDrawn, Game.Random.Cosmetic);
+            weather.SkyFrame(skyDrawn, Game.Sounds.Thunder.Count, Game.Random.Cosmetic);
             if (weather.Thunder is { } thunder)
                 WeatherSounds.Thunder(thunder);
         }

@@ -68,7 +68,7 @@ public class CheckpointTests
         var time = checkpoint.ReadWord(terrain + 0x20);
         var terrainType = checkpoint.ReadByte(terrain + 0x24);
 
-        var clock = new GameClock { Time = time };
+        var clock = Calendars.Clock(time);
         var wrong = EngineFlags.Numbers.Except(EngineFlags.Best)
             .Select(r => (Range: r, Console: Value(checkpoint, r), Port: r.Reads switch
             {
