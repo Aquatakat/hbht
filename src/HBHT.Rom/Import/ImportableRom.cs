@@ -8,8 +8,8 @@ namespace HBHT.Rom.Import;
 public static class ImportableRom
 {
     /// <summary>What the editor's import page asks for.</summary>
-    public const string Wanted = "A North American ROM of Aidyn Chronicles: The First Mage is required, 1.0 or 1.1. " +
-        "An edited ROM (a ROM hack) of either imports too, with what it changes.";
+    public const string Wanted = "A North American ROM of Aidyn Chronicles: The First Mage is required (both retail versions will work). " +
+        "You can also import a modded ROM.";
 
     /// <summary>The ROM at <paramref name="path"/>, if the importer takes it.</summary>
     /// <exception cref="InvalidDataException">It isn't, with the reason worded for the player.</exception>

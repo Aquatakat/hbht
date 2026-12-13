@@ -15,6 +15,8 @@ public partial class ImportPage : VBoxContainer
 {
     private static readonly Color Dim = new(0.65f, 0.65f, 0.65f);
     private static readonly Color Problem = new(1f, 0.5f, 0.45f);
+    private static readonly Color Accent = new(0.27f, 0.49f, 0.78f);
+    private static readonly FontVariation Bold = new() { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = 0.7f };
 
     private readonly string _pluginsDirectory;
     private readonly bool _fromGame;
@@ -28,6 +30,8 @@ public partial class ImportPage : VBoxContainer
     private readonly Button _play = new() { Text = "Play", CustomMinimumSize = new Vector2(120, 0), Visible = false };
     private readonly Label _status = Wrapped("");
     private readonly Label _edits = Wrapped("");
+    private readonly PanelContainer _editsBox;
+    private readonly Control _editsGap;
     private readonly FileDialog _dialog = new()
     {
         FileMode = FileDialog.FileModeEnum.OpenFile,
@@ -48,48 +52,72 @@ public partial class ImportPage : VBoxContainer
     public ImportPage(string pluginsDirectory, bool fromGame)
     {
         (_pluginsDirectory, _fromGame) = (pluginsDirectory, fromGame);
-        CustomMinimumSize = new Vector2(600, 0);
-        AddThemeConstantOverride("separation", 10);
+        CustomMinimumSize = new Vector2(680, 0);
+        // Everything on the page a size up from the editor's 16, and the sections spaced by the gaps below rather than evenly.
+        Theme = new Theme { DefaultFontSize = 18 };
+        AddThemeConstantOverride("separation", 0);
 
         // Out of date rather than missing: the import has to be done again.
-        if (BasePlugin.IsImported(pluginsDirectory) && BasePlugin.Diagnose(pluginsDirectory) is not null)
-            AddChild(Wrapped("Your import is from an older version of HBHT and has to be done again."));
+        var outOfDate = BasePlugin.IsImported(pluginsDirectory) && BasePlugin.Diagnose(pluginsDirectory) is not null;
+        var heading = new Label { Text = outOfDate ? "Update your import" : "Import the game" };
+        heading.AddThemeFontOverride("font", Bold);
+        heading.AddThemeFontSizeOverride("font_size", 30);
+        AddChild(heading);
+        Gap(10);
+        if (outOfDate)
+        {
+            AddChild(Wrapped("Your import is from an older version of HBHT and needs to be updated."));
+            Gap(6);
+        }
         AddChild(Wrapped(ImportableRom.Wanted));
+        Gap(24);
 
+        AddChild(Caption("ROM"));
+        Gap(6);
         var row = new HBoxContainer();
-        row.AddChild(new Label { Text = "ROM:" });
+        row.AddThemeConstantOverride("separation", 8);
+        _rom.CustomMinimumSize = new Vector2(0, 40);
+        _browse.CustomMinimumSize = new Vector2(110, 40);
         row.AddChild(_rom);
         row.AddChild(_browse);
         AddChild(row);
+        Gap(24);
 
-        var group = new ButtonGroup();
-        _fix.ButtonGroup = _keep.ButtonGroup = group;
-        var choices = new VBoxContainer();
-        choices.AddChild(_fix);
-        choices.AddChild(_keep);
-        AddChild(choices);
-        var about = Wrapped("Moves the mushroom slightly so you can walk past it. If you don't know what this is, select fix the mushroom. " +
-            "If you select don't fix, it's still possible to get by, but it's more difficult than in the original.");
-        about.AddThemeColorOverride("font_color", Dim);
-        AddChild(about);
-
-        var seams = new ButtonGroup();
-        _weld.ButtonGroup = _cracks.ButtonGroup = seams;
-        var seamChoices = new VBoxContainer();
-        seamChoices.AddChild(_weld);
-        seamChoices.AddChild(_cracks);
-        AddChild(seamChoices);
-        var aboutSeams = Wrapped("Where pieces of the scenery almost meet, the original shows thin seams of sky between them. " +
+        var options = new VBoxContainer();
+        options.AddThemeConstantOverride("separation", 0);
+        _fix.ButtonGroup = _keep.ButtonGroup = new ButtonGroup();
+        Choice(options, _fix, _keep, "Moves the mushroom slightly so you can walk past it. If you don't know what this is, select fix the mushroom. " +
+            "If left unfixed, it's still possible to get by, but you may need to turn off the smoother movement enhancement.");
+        var rule = new HSeparator();
+        rule.AddThemeConstantOverride("separation", 36);
+        options.AddChild(rule);
+        _weld.ButtonGroup = _cracks.ButtonGroup = new ButtonGroup();
+        Choice(options, _weld, _cracks, "Where pieces of the scenery almost meet, the original shows thin seams of sky between them. " +
             "Joining them edits the models slightly to remove the visible seam.");
-        aboutSeams.AddThemeColorOverride("font_color", Dim);
-        AddChild(aboutSeams);
+        AddChild(Boxed(options, new Color(0, 0, 0, 0.16f), new Color(1, 1, 1, 0.07f)));
+        Gap(24);
 
+        // The importer's steps and what went wrong beside the button that started it.
         var buttons = new HBoxContainer();
-        buttons.AddChild(_import);
-        buttons.AddChild(_play);
+        buttons.AddThemeConstantOverride("separation", 20);
+        foreach (var button in new[] { _import, _play })
+        {
+            button.CustomMinimumSize = new Vector2(160, 46);
+            button.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+            Primary(button);
+            buttons.AddChild(button);
+        }
+        _status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _status.CustomMinimumSize = new Vector2(0, 46);
+        _status.VerticalAlignment = VerticalAlignment.Center;
+        buttons.AddChild(_status);
         AddChild(buttons);
-        AddChild(_edits);
-        AddChild(_status);
+        _editsGap = Gap(20);
+        _editsGap.Visible = false;
+        _edits.AddThemeFontSizeOverride("font_size", 16);
+        _editsBox = Boxed(_edits, new Color(0.35f, 0.55f, 0.85f, 0.14f), Accent, accentEdge: true);
+        _editsBox.Visible = false;
+        AddChild(_editsBox);
         AddChild(_dialog);
 
         // What the last import was made from and with, to do again.
@@ -150,6 +178,7 @@ public partial class ImportPage : VBoxContainer
         SetBusy(true);
         Say("Reading the ROM…");
         _edits.Text = "";
+        _editsBox.Visible = _editsGap.Visible = false;
         try
         {
             var rom = await Task.Run(() => ImportableRom.Open(path));
@@ -178,7 +207,7 @@ public partial class ImportPage : VBoxContainer
         if (_fromGame)
         {
             Busy = false;
-            Say("The import is done.");
+            Say("The import is complete.");
             _import.Visible = false;
             _play.Visible = true;
             _play.GrabFocus();
@@ -194,8 +223,9 @@ public partial class ImportPage : VBoxContainer
     {
         if (rom.Edits is not { } edits)
             return;
-        _edits.Text = $"This is an edited {rom.Version.Name} ROM (a ROM hack). Its changes are imported, and the import is marked as edited. " +
+        _edits.Text = $"This is an edited {rom.Version.Name} ROM. Its changes to the game will be imported. " +
             string.Join(" ", edits.Describe());
+        _editsBox.Visible = _editsGap.Visible = true;
     }
 
     /// <summary>Starts the game and closes the editor, or says to start it if it can't.</summary>
@@ -204,7 +234,7 @@ public partial class ImportPage : VBoxContainer
         if (AppLauncher.LaunchGame())
             GetTree().Quit();
         else
-            Say("The game couldn't be started. Start HBHT yourself: the import is done.", problem: true);
+            Say("The game couldn't be started, but the import completed successfully. Close this window and run hbht.", problem: true);
     }
 
     private void SetBusy(bool busy)
@@ -224,4 +254,81 @@ public partial class ImportPage : VBoxContainer
     }
 
     private static Label Wrapped(string text) => new() { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+
+    /// <summary>A fixed space between sections.</summary>
+    private Control Gap(float height)
+    {
+        var gap = new Control { CustomMinimumSize = new Vector2(0, height), MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(gap);
+        return gap;
+    }
+
+    /// <summary>A small dim label over a field.</summary>
+    private static Label Caption(string text)
+    {
+        var label = new Label { Text = text };
+        label.AddThemeFontOverride("font", Bold);
+        label.AddThemeFontSizeOverride("font_size", 15);
+        label.AddThemeColorOverride("font_color", Dim);
+        return label;
+    }
+
+    /// <summary>A choice of two, with what it means beneath, set in under the buttons' text.</summary>
+    private static void Choice(VBoxContainer into, CheckBox yes, CheckBox no, string about)
+    {
+        into.AddChild(yes);
+        into.AddChild(no);
+        var text = Wrapped(about);
+        text.AddThemeColorOverride("font_color", Dim);
+        text.AddThemeFontSizeOverride("font_size", 16);
+        var indent = new MarginContainer();
+        indent.AddThemeConstantOverride("margin_left", 24);
+        indent.AddThemeConstantOverride("margin_top", 6);
+        indent.AddChild(text);
+        into.AddChild(indent);
+    }
+
+    /// <summary>A rounded box around a section; with <paramref name="accentEdge"/>, a notice, edged on the left in the border's colour.</summary>
+    private static PanelContainer Boxed(Control content, Color fill, Color border, bool accentEdge = false)
+    {
+        var style = new StyleBoxFlat { BgColor = fill, BorderColor = border };
+        style.SetCornerRadiusAll(10);
+        style.SetContentMarginAll(20);
+        if (accentEdge)
+        {
+            style.BorderWidthLeft = 4;
+            style.SetContentMarginAll(14);
+            style.ContentMarginLeft = 18;
+        }
+        else
+            style.SetBorderWidthAll(1);
+        var box = new PanelContainer();
+        box.AddThemeStyleboxOverride("panel", style);
+        box.AddChild(content);
+        return box;
+    }
+
+    /// <summary>The page's one action, filled in the accent colour.</summary>
+    private static void Primary(Button button)
+    {
+        StyleBoxFlat Fill(Color color)
+        {
+            var style = new StyleBoxFlat { BgColor = color };
+            style.SetCornerRadiusAll(8);
+            return style;
+        }
+        button.AddThemeStyleboxOverride("normal", Fill(Accent));
+        button.AddThemeStyleboxOverride("hover", Fill(Accent.Lightened(0.12f)));
+        button.AddThemeStyleboxOverride("pressed", Fill(Accent.Darkened(0.15f)));
+        button.AddThemeStyleboxOverride("disabled", Fill(new Color(1, 1, 1, 0.08f)));
+        var focus = new StyleBoxFlat { DrawCenter = false, BorderColor = new Color(1, 1, 1, 0.75f) };
+        focus.SetBorderWidthAll(2);
+        focus.SetCornerRadiusAll(8);
+        button.AddThemeStyleboxOverride("focus", focus);
+        button.AddThemeColorOverride("font_color", Colors.White);
+        button.AddThemeColorOverride("font_hover_color", Colors.White);
+        button.AddThemeColorOverride("font_pressed_color", Colors.White);
+        button.AddThemeColorOverride("font_focus_color", Colors.White);
+        button.AddThemeFontOverride("font", Bold);
+    }
 }
