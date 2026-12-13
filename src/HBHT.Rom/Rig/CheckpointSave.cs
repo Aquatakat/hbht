@@ -73,7 +73,7 @@ public static class CheckpointSave
     private static SaveCharacter Member(CheckpointCharacter sheet, PluginSet plugins)
     {
         // The console's slots: the 12 skills, the 11 weapon skills, then the shield. -1 can't be learnt.
-        var (skills, weaponSkills, shieldSkill) = SkillSlots.Split([.. sheet.SkillBase.Select(level => level == -1 ? (int?)null : level)]);
+        var skills = SkillSlots.Map([.. sheet.SkillBase.Select(level => level == -1 ? (int?)null : level)]);
         var id = RecordId.Hex(RecordTypes.Entity, sheet.Id);
         return new SaveCharacter(id)
         {
@@ -85,8 +85,6 @@ public static class CheckpointSave
             Trained = SaveStats.From(sheet.Trained),
             Current = SaveStats.From(sheet.Current),
             Skills = skills,
-            WeaponSkills = weaponSkills,
-            ShieldSkill = shieldSkill,
             Weapon = Worn(sheet.Weapon),
             Armor = Worn(sheet.Armor),
             Shield = Worn(sheet.Shield),
@@ -122,7 +120,7 @@ public static class CheckpointSave
             case 9:
                 return new SaveMemory(mapObject, "RandomLine", (int)MathF.Round(BitConverter.Int32BitsToSingle((int)memory.Value) * 100), memory.Lifetime);
             case >= FirstSkillCheck and <= LastSkillCheck:
-                return new SaveMemory(mapObject, "SkillCheck", (int)memory.Value, memory.Lifetime) { Skill = memory.Type - FirstSkillCheck };
+                return new SaveMemory(mapObject, "SkillCheck", (int)memory.Value, memory.Lifetime) { Skill = RecordId.Decimal(RecordTypes.Skill, memory.Type - FirstSkillCheck) };
             case 1:
                 return new SaveMemory(mapObject, "Opened", (int)memory.Value, memory.Lifetime);
             case 5:

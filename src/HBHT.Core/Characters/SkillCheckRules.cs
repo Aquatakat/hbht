@@ -23,10 +23,9 @@ public enum CheckUse
 /// the d100, and the Stamina it costs.
 /// </summary>
 /// <remarks>
-/// A mod's own skill isn't one a character holds (the 24 slots, docs/systems/characters.md#the-records), so only the original's skills and weapon skills are
-/// checked; a mod can change their checks, or move a use from one to another.
+/// A mod's own skill is checked as the original's are (docs/systems/characters.md#a-mods-own-stats-and-skills); the engine asks the original's first.
 /// </remarks>
-public sealed class SkillCheckRules(IReadOnlyList<SkillRecord> skills, IReadOnlyList<int> steps)
+public sealed class SkillCheckRules(CharacterRules rules, IReadOnlyList<int> steps)
 {
     /// <summary>The least margin of each step, from step 1.</summary>
     public IReadOnlyList<int> Steps { get; } = steps;
@@ -49,7 +48,7 @@ public sealed class SkillCheckRules(IReadOnlyList<SkillRecord> skills, IReadOnly
 
     /// <summary>A skill's check for <paramref name="use"/>, or null if it has none.</summary>
     public SkillCheck? Of(SkillId skill, CheckUse use) =>
-        skill.Slot >= 0 && skill.Slot < skills.Count && skills[skill.Slot].Checks is { } checks ? use switch
+        rules.TryGet(skill)?.Checks is { } checks ? use switch
         {
             CheckUse.Script => checks.Script,
             CheckUse.Lock => checks.Lock,
@@ -64,15 +63,18 @@ public sealed class SkillCheckRules(IReadOnlyList<SkillRecord> skills, IReadOnly
         } : null;
 
     /// <summary>A skill's checks, or null if it has none.</summary>
-    public SkillChecks? Of(SkillId skill) => skill.Slot >= 0 && skill.Slot < skills.Count ? skills[skill.Slot].Checks : null;
+    public SkillChecks? Of(SkillId skill) => rules.TryGet(skill)?.Checks;
 
-    /// <summary>The first skill, in slot order, with a check for <paramref name="use"/>, and the check; null if none has one.</summary>
+    /// <summary>
+    /// The first skill, in the rules' order (the original's in 1.0's row, then a mod's, <see cref="CharacterRules.SkillIds"/>), with a check for
+    /// <paramref name="use"/>, and the check; null if none has one.
+    /// </summary>
     public (SkillId Skill, SkillCheck Check)? For(CheckUse use)
     {
-        for (var slot = 0; slot < skills.Count; slot++)
+        foreach (var skill in rules.SkillIds)
         {
-            if (Of(new SkillId(slot), use) is { } check)
-                return (new SkillId(slot), check);
+            if (Of(skill, use) is { } check)
+                return (skill, check);
         }
         return null;
     }
@@ -144,7 +146,7 @@ public sealed class SkillCheckRules(IReadOnlyList<SkillRecord> skills, IReadOnly
     {
         var total = check.PerLevel * member.Skills.Modified(skill) + check.Plus;
         foreach (var (stat, weight) in check.Stats ?? Empty)
-            total += weight * (StatId.TryFromRecord(stat) is { } s ? member.Stats.Modified(s) : 0);
+            total += weight * (Stat.TryOf(stat) is { } s ? member.Stats.Modified(s) : 0);
         return (ushort)total;
     }
 
@@ -159,7 +161,7 @@ public sealed class SkillCheckRules(IReadOnlyList<SkillRecord> skills, IReadOnly
         var level = (byte)(check.Summed ? levels.Sum() : levels.Prepend(0).Max());
         var total = check.PerLevel * level + check.Plus;
         foreach (var (stat, weight) in check.Stats ?? Empty)
-            total += weight * (StatId.TryFromRecord(stat) is { } s ? (byte)members.Select(m => m.Stats.Modified(s)).Prepend(0).Max() : 0);
+            total += weight * (Stat.TryOf(stat) is { } s ? (byte)members.Select(m => m.Stats.Modified(s)).Prepend(0).Max() : 0);
         return (ushort)total;
     }
 

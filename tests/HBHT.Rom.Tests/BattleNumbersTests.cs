@@ -34,12 +34,12 @@ public sealed class BattleNumbersTests(Na10Import fixture)
         Same(BattleData.Rewards, combat.Rewards);
         Same(BattleData.Weapon, combat.Improvement);
         Same(BattleData.Spell, Set.Singleton<MagicRecord>().Improvement);
-        var performance = Set.Get<SkillRecord>(new SkillId((int)Skill.Troubadour).Record).Actions!
+        var performance = Set.Get<SkillRecord>(((SkillId)Skill.Troubadour).Record).Actions!
             .SelectMany(a => a.Effects ?? []).OfType<PerformanceEffect>().Single();
         Same(BattleData.Performance, performance.Improvement);
-        foreach (var stat in Enum.GetValues<Stat>())
+        foreach (var stat in Stat.Original)
         {
-            var record = Set.Get<StatRecord>(StatId.Record(stat));
+            var record = Set.Get<StatRecord>((stat).Record);
             Assert.Equal(stat == Stat.Dexterity ? BattleData.DexterityField : null, record.Field);
             Assert.Equal(stat == Stat.Dexterity ? BattleData.DexterityTurns : null, record.Turns);
         }
@@ -66,7 +66,7 @@ public sealed class BattleNumbersTests(Na10Import fixture)
             Assert.Equal((byte)(int)(spell * 0.1f), magic.Improvement.Chance(level, made: true));
             Assert.Equal((byte)(int)((spell >> 1) * 0.1f), magic.Improvement.Chance(level, made: false));
         }
-        var dexterity = Set.Get<StatRecord>(StatId.Record(Stat.Dexterity));
+        var dexterity = Set.Get<StatRecord>((Stat.Dexterity).Record);
         for (var value = -5; value <= 130; value++)
         {
             foreach (var toggle in new[] { false, true })

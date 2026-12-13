@@ -43,7 +43,7 @@ public sealed class MemberCheckpointTests(Na10Import fixture)
             Assert.Equal(0, sheet.GearCount);
             Assert.All(sheet.Gear, g => Assert.Null(g));
             // A real sheet: a level, the stats it was trained to, and the experience it had.
-            Assert.True(sheet.Trained[(int)Stat.Level] >= 1, $"{sheet.Id:X4} has no level.");
+            Assert.True(sheet.Trained[Stat.Level.Number] >= 1, $"{sheet.Id:X4} has no level.");
             Assert.True(sheet.TotalExp > 0, $"{sheet.Id:X4} has no experience.");
             Assert.All(sheet.Trained, t => Assert.InRange(t, 1, 90));
         }
@@ -64,8 +64,8 @@ public sealed class MemberCheckpointTests(Na10Import fixture)
             var sheet = checkpoint.Kept.Single(k => k.Id == (ushort)System.Convert.ToInt32(kept.Entity.Key[2..], 16));
             Assert.Equal(sheet.TotalExp, kept.TotalExp);
             Assert.Equal(sheet.SpendableExp, kept.SpendableExp);
-            Assert.Equal(sheet.Trained, kept.Trained.ToArray());
-            Assert.Equal(sheet.Current, kept.Current.ToArray());
+            Assert.Equal(sheet.Trained, SaveStats.Original(kept.Trained));
+            Assert.Equal(sheet.Current, SaveStats.Original(kept.Current));
             Assert.Null(kept.Weapon);
             Assert.Null(kept.Armor);
             Assert.Null(kept.Shield);
@@ -119,8 +119,8 @@ public sealed class MemberCheckpointTests(Na10Import fixture)
         var back = game.Party.Get(godric)!;
         Assert.Equal(sheet.TotalExp, back.TotalExp);
         Assert.Equal(sheet.SpendableExp, back.SpendableExp);
-        foreach (var stat in Enum.GetValues<Stat>())
-            Assert.Equal(sheet.Trained[(int)stat], back.Stats.Trained(stat));
+        foreach (var stat in Stat.Original)
+            Assert.Equal(sheet.Trained[stat.Number], back.Stats.Trained(stat));
         Assert.Equal(sheet.Spells.Select(s => (RecordId.Hex(RecordTypes.Spell, s.Spell), s.Level)).OrderBy(s => s.Item1.ToString(), StringComparer.Ordinal),
             back.Spells.Select(s => (s.Spell.Id, s.Level)).OrderBy(s => s.Item1.ToString(), StringComparer.Ordinal));
         Assert.DoesNotContain(godric, game.Party.Kept.Keys);

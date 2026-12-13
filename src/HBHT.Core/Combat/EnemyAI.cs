@@ -118,7 +118,7 @@ public sealed class EnemyAI
             ai.Slots[i] = i < sheet.Spells.Count ? sheet.Spells[i].Spell.Id : null;
         ai.Slots[5] = SpellOf(sheet.Equipment.Armor);
         ai.Slots[6] = SpellOf(sheet.Equipment.Shield);
-        var clever = rules.Styles.Clever is var rule && StatId.TryFromRecord(rule.Stat) is { } stat && sheet.Stats.Base(stat) >= rule.Least;
+        var clever = rules.Styles.Clever is var rule && Stat.TryOf(rule.Stat) is { } stat && sheet.Stats.Base(stat) >= rule.Least;
         var (wields, nearAndFar) = (AiWeapon.None, false);
         if (sheet.Equipment.Weapon?.Item.Weapon is { } weapon)
         {

@@ -64,7 +64,7 @@ public sealed partial class Battle
         var distance = (byte)(float)System.Numerics.Vector2.Distance(a.Cell, t.Cell);
         var chance = ThrowChance(a, t, distance);
         var roll = HitFormulas.Turn(random.RollD(1, 100), chance, Formulas.Rules.Thrown.Critical, a.Sheet, random);
-        var trains = _rules.FlaskSkill is { } id ? SkillId.TryFromRecord(id) : null;
+        var trains = _rules.FlaskSkill is { } id ? SkillId.TryOf(id) : null;
         var skill = trains is { } s ? a.Sheet.Skills.Modified(s) : 0;
         if (chance <= roll)
         {

@@ -5,8 +5,8 @@ namespace HBHT.Core.Tests;
 
 public class MapObjectMemoryTests
 {
-    private static Memory Key(int index, MemoryKind kind = MemoryKind.RandomLine, int skill = 0) =>
-        new(MapObject(0, "K11", index), kind, skill);
+    private static Memory Key(int index, MemoryKind kind = MemoryKind.RandomLine, int? skill = null) =>
+        new(MapObject(0, "K11", index), kind, skill is { } n ? RecordId.Decimal(RecordTypes.Skill, n) : null);
 
     /// <summary>A full chart: objects 0 to 18, of the kinds in turn.</summary>
     private static MapObjectMemory Full(params MemoryKind[] kinds)

@@ -32,9 +32,6 @@ public partial class ScriptPanel : VBoxContainer
         ContentMarginLeft = 4, ContentMarginRight = 4, ContentMarginTop = 2, ContentMarginBottom = 2,
         CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3,
     };
-    private static readonly string[] Skills =
-        ["Alchemist", "Diplomat", "Healer", "Loremaster", "Mechanic", "Merchant", "Ranger", "Stealth", "Thief", "Troubadour", "Warrior", "Wizard"];
-
     private readonly PluginCatalog _catalog;
     private readonly EditorGame? _game;
     private readonly ScriptRecord _script;
@@ -513,8 +510,8 @@ public partial class ScriptPanel : VBoxContainer
         }
         foreach (var item in ops.OfType<ScriptOp.CheckItem>().Select(o => o.Item).Distinct())
             _answers.AddChild(_held[item] = HeldItem(item));
-        foreach (var skill in ops.OfType<ScriptOp.CheckSkill>().Select(o => SkillId.TryFromRecord(o.Skill)).OfType<SkillId>()
-                     .Where(s => s.IsSkill).Select(s => s.Slot).Distinct().Order())
+        foreach (var skill in ops.OfType<ScriptOp.CheckSkill>().Select(o => SkillId.TryOf(o.Skill)).OfType<SkillId>()
+                     .Select(s => s.Record).Distinct())
             _answers.AddChild(FixedCheck(skill));
         if (ops.Any(o => o is ScriptOp.CheckGold or ScriptOp.PartyTakeGold))
         {
@@ -534,7 +531,7 @@ public partial class ScriptPanel : VBoxContainer
     }
 
     /// <summary>A skill check's result: rolled with the party's skills as the original rolls it, or fixed to see a branch.</summary>
-    private HBoxContainer FixedCheck(int skill)
+    private HBoxContainer FixedCheck(RecordId skill)
     {
         var row = new HBoxContainer();
         var choice = new OptionButton { TooltipText = "Roll it with the party's skills, as the original does, or fix the step it gives (0–21)." };
@@ -550,12 +547,12 @@ public partial class ScriptPanel : VBoxContainer
             else
                 _world.FixedChecks.Remove(skill);
         };
-        row.AddChild(new Label { Text = $"{SkillName(skill)} check", SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        row.AddChild(new Label { Text = $"{SkillName(_catalog.Plugins, skill)} check", SizeFlagsHorizontal = SizeFlags.ExpandFill });
         row.AddChild(choice);
         return row;
     }
 
-    private static string SkillName(int skill) => skill >= 0 && skill < Skills.Length ? Skills[skill] : $"Skill {skill}";
+    private static string SkillName(PluginSet plugins, RecordId skill) => plugins.TryGet<SkillRecord>(skill)?.Name ?? skill.ToString();
 
     /// <summary>Shows the party, its gold and the stats the script checks, after it or the answers change them.</summary>
     private void ShowParty()
@@ -576,9 +573,9 @@ public partial class ScriptPanel : VBoxContainer
                 ScriptOp.CheckStat of => of.Stat,
                 _ => (RecordId?)null,
             })
-            .OfType<RecordId>().Select(StatId.TryFromRecord).OfType<Stat>().Distinct().Order();
+            .OfType<RecordId>().Select(Stat.TryOf).OfType<Stat>().Distinct().OrderBy(s => _world.Game.Rules.IndexOf(s));
         foreach (var stat in stats)
-            text += $" {stat}: best {party.BestStat(stat)}, worst {party.WorstStat(stat)}.";
+            text += $" {_world.Game.Rules.TryGet(stat)?.Name ?? stat.ToString()}: best {party.BestStat(stat)}, worst {party.WorstStat(stat)}.";
         var inventory = party.Inventory;
         text += $" It carries {inventory.Stacks.Count:N0} kind{(inventory.Stacks.Count == 1 ? "" : "s")} of item.";
         _party.TooltipText = string.Join('\n', inventory.Stacks.Select(s => s.ToString()));
@@ -776,12 +773,12 @@ public partial class ScriptPanel : VBoxContainer
     /// </summary>
     private sealed class EditorWorld(EditorGame editor, Action<string> log, Func<RecordId, string> name) : IScriptWorld
     {
-        private GameState Game => editor.Game;
+        public GameState Game => editor.Game;
         private IScriptWorld World => editor.Game;
 
         public Party Party => Game.Party;
         /// <summary>Skill checks fixed by hand, by skill; the rest roll.</summary>
-        public Dictionary<int, int> FixedChecks { get; } = [];
+        public Dictionary<RecordId, int> FixedChecks { get; } = [];
         public int PartySize => World.PartySize;
         public string? PlayerName => World.PlayerName;
 
@@ -793,25 +790,25 @@ public partial class ScriptPanel : VBoxContainer
 
         public bool InParty(RecordId entity) => World.InParty(entity);
         public bool HasItem(RecordId item) => World.HasItem(item);
-        public int BestStat(int stat) => World.BestStat(stat);
-        public int WorstStat(int stat) => World.WorstStat(stat);
-        public int BestSkill(int skill) => World.BestSkill(skill);
+        public int BestStat(RecordId stat) => World.BestStat(stat);
+        public int WorstStat(RecordId stat) => World.WorstStat(stat);
+        public int BestSkill(RecordId skill) => World.BestSkill(skill);
         public int WorldNumber(WorldValue value) => World.WorldNumber(value);
         public bool OnTerrain(RecordId terrain) => World.OnTerrain(terrain);
-        public int MemberStat(RecordId? member, int stat) => World.MemberStat(member, stat);
+        public int MemberStat(RecordId? member, RecordId stat) => World.MemberStat(member, stat);
         public bool TryRecall(Memory memory, out int value) => World.TryRecall(memory, out value);
         public void Remember(Memory memory, int value) => World.Remember(memory, value);
-        public bool RemembersSkillCheck(int skill) => World.RemembersSkillCheck(skill);
+        public bool RemembersSkillCheck(RecordId skill) => World.RemembersSkillCheck(skill);
 
-        public int SkillCheck(int skill, IRandom random)
+        public int SkillCheck(RecordId skill, IRandom random)
         {
             if (FixedChecks.TryGetValue(skill, out var step))
             {
-                log($"{SkillName(skill)} check: fixed at {step}");
+                log($"{SkillName(Game.Plugins, skill)} check: fixed at {step}");
                 return step;
             }
             var result = World.SkillCheck(skill, random);
-            log($"{SkillName(skill)} check: rolled {result}");
+            log($"{SkillName(Game.Plugins, skill)} check: rolled {result}");
             return result;
         }
 

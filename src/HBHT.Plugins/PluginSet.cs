@@ -241,7 +241,7 @@ public sealed class PluginSet
             }
             CheckShape(id, json, type, "", problems);
             foreach (var (path, message) in Rules(record, this).Concat(AiRules.Problems(record, this)).Concat(WandererRules.Problems(record, this))
-                .Concat(BattleNumberRules.Problems(record, this)).Concat(BattleSetupRules.Problems(record, this)).Concat(CombatVisualRules.Problems(record, this)).Concat(MagicKindRules.Problems(record, this))
+                .Concat(BattleNumberRules.Problems(record, this)).Concat(BattleSetupRules.Problems(record, this)).Concat(CombatVisualRules.Problems(record, this)).Concat(SheetRules.Problems(record)).Concat(MagicKindRules.Problems(record, this))
                 .Concat(TradeRules.Problems(record, this)).Concat(WorldRules.Problems(record, this)).Concat(SkillUseRules.Problems(record)))
                 problems.Add(new RecordProblem(id, path, Blame(id, path), message));
         }

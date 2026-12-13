@@ -60,6 +60,7 @@ public static class ItemText
         EquipRefusal.WrongAspect => $"it's only for the {(item.Bonuses.Aspect is { } aspect ? name(aspect) : "other")} aspect",
         EquipRefusal.NeedsStrength => $"their base Strength is below {item.RequiredStrength}",
         EquipRefusal.NeedsIntelligence => $"their base Intelligence is below {item.RequiredIntelligence}",
+        EquipRefusal.NeedsStat => "their base value of another stat it requires is below what it needs",
         EquipRefusal.NoRoom => "they've no room for it",
         EquipRefusal.Fixed => "what it would replace can't be taken off",
         _ => "",
@@ -249,9 +250,9 @@ public partial class ItemPanel : PagePanel
     /// <summary>The values putting an item on can change, by name.</summary>
     private static List<(string Name, int Value)> Sheet(Character c, CharacterRules rules)
     {
-        var values = Enum.GetValues<Stat>().Select(s => (rules[s].Name, c.Stats.Modified(s))).ToList();
+        var values = rules.StatIds.Select(s => (rules[s].Name, c.Stats.Modified(s))).ToList();
         values.Add(("hit points", c.MaxHp));
-        values.AddRange(SkillId.All.Where(c.Skills.CanLearn).Select(s => (rules[s].Name, c.Skills.Modified(s))));
+        values.AddRange(rules.SkillsShown.Where(c.Skills.CanLearn).Select(s => (rules[s].Name, c.Skills.Modified(s))));
         values.Add(("protection", c.Protection + c.Equipment.ArmorProtection));
         values.Add(("damage", c.Damage));
         return values;

@@ -43,8 +43,10 @@ internal static class MagicImporter
     /// </summary>
     internal static MagicRecord BuildMagic(CastingFactors factors) => new(
         RecordId.Decimal(RecordTypes.Magic, 0),
-        new CastChance(Intelligence: 4, Level: 6, CasterLevel: 1, Minimum: 5, DayFactors.From(factors.ByPartOfDay), HitFacts.CastCritical),
-        new ResistRoll(3, 1, 1, factors.SameAspect, factors.OtherAspect),
+        new CastChance(new Dictionary<RecordId, int> { [Stat(0)] = 4 }, Level: 6, Minimum: 5, DayFactors.From(factors.ByPartOfDay), HitFacts.CastCritical,
+            BaseStats: new Dictionary<RecordId, int> { [Stat(6)] = 1 }),
+        new ResistRoll(new Dictionary<RecordId, int> { [Stat(1)] = 3, [Stat(3)] = 1 }, factors.SameAspect, factors.OtherAspect,
+            BaseStats: new Dictionary<RecordId, int> { [Stat(6)] = 1 }),
         RoundTicks: 600,
         MostDisabled: 2,
         BattleFacts.Spell(factors.Improvement),

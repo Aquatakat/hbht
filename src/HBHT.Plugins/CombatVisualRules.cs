@@ -5,7 +5,7 @@ namespace HBHT.Plugins;
 /// <summary>
 /// What a battle's visuals and the skills a battle reads ask of their fields (docs/systems/combat-actions.md#what-the-bodies-hold), which their shapes
 /// alone can't say: an asset of the kind it's drawn as, ten digits, locators an actor can have, a body of an actor that takes room, a
-/// flask's skill a character holds, and weapons that strike in melee only on a weapon skill. Assets are checked by their kind, as the other
+/// flask's skill that's a weapon skill, and weapons that strike in melee only on a weapon skill. Assets are checked by their kind, as the other
 /// records' are, not looked for: a plugin's assets are files the importer or a mod puts beside its records.
 /// </summary>
 internal static class CombatVisualRules
@@ -27,8 +27,6 @@ internal static class CombatVisualRules
         {
             if (skill.Type != RecordTypes.WeaponSkill)
                 yield return ("flaskSkill", $"A flask's throw trains a weapon skill, and {skill} isn't one.");
-            else if (SkillSlots.Slot(skill) is null)
-                yield return ("flaskSkill", $"A character holds the base weapon skills alone (docs/hardcoded-content.md), so {skill} can't train.");
         }
         if (combat.Visuals is not { } visuals)
         {

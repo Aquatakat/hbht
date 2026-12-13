@@ -54,7 +54,7 @@ public sealed class TradeImportTests(Na10Import fixture)
             var prices = Enumerable.Range(0, 11).Select(merchant =>
             {
                 var party = NewParty(items, flags);
-                party.Members.First().Skills.Modify(new SkillId((int)Skill.Merchant), merchant);
+                party.Members.First().Skills.Modify(Skill.Merchant, merchant);
                 var shop = Shop.Open(record, Set.Get<EntityRecord>(record.Shopkeeper), party, items);
                 return shop.Stock.Stacks.Select(s => (s.Item, Price: shop.BuyPrice(s.Instance))).ToList();
             }).ToList();

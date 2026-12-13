@@ -52,10 +52,10 @@ public sealed class Item
     public int Damage => Record.Damage;
 
     /// <summary>The base Strength wearing or wielding it needs.</summary>
-    public int RequiredStrength => Record.Requires(StatId.Record(Stat.Strength));
+    public int RequiredStrength => Record.Requires((Stat.Strength).Record);
 
     /// <summary>The base Intelligence wearing it needs.</summary>
-    public int RequiredIntelligence => Record.Requires(StatId.Record(Stat.Intelligence));
+    public int RequiredIntelligence => Record.Requires((Stat.Intelligence).Record);
 
     /// <summary>
     /// How much Stamina its battery holds when full (<see cref="ItemBonuses.Battery"/>; <c>get_equip_stamMod</c>). Null for an item

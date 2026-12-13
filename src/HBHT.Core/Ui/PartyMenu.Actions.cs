@@ -367,7 +367,7 @@ public sealed partial class PartyMenu
                 {
                     Crafting = new CraftingMenu(CraftingTask.Stats, choice.Action.Name,
                     [
-                        .. stats.Select(StatId.TryFromRecord).OfType<Stat>().Select(s => new CraftingRow(user.Rules[s].Name, Stat: s)),
+                        .. stats.Select(Stat.TryOf).OfType<Stat>().Where(user.Rules.Has).Select(s => new CraftingRow(user.Rules[s].Name, Stat: s)),
                     ], crafting.User, row.Member, crafting.Fade) { Action = choice };
                     break;
                 }

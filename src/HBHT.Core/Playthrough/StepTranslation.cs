@@ -185,7 +185,7 @@ public static class CodeGates
         if (gate.Check is not { } check)
             return null;
         bool In(int value) => value >= check.Lo && value <= check.Hi;
-        int? Stat(RecordId? stat) => stat is { } s && StatId.TryFromRecord(s) is { } id ? (int)id : null;
+        RecordId? Stat(RecordId? stat) => stat is { } s && Characters.Stat.TryOf(s) is not null ? s : null;
         return check.Kind switch
         {
             CodeCheckKind.Gold => In((int)Math.Min(game.Party.Gold, 0xFFFF)),
@@ -198,8 +198,8 @@ public static class CodeGates
             // A trap the party disarms every time never goes off.
             CodeCheckKind.Spring => DisarmChance(game.Party, check.Lo) < 1 ? null : false,
             CodeCheckKind.Buy => check.A is { } item && game.Party.Gold >= MostPrice(game, item, check.B) ? null : false,
-            CodeCheckKind.Skill when check.Lo > 0 && check.A is { } skill && SkillId.TryFromRecord(skill) is { IsSkill: true } id
-                => CanRoll(game, id.Slot, check.Lo, check.Hi) ? null : false,
+            CodeCheckKind.Skill when check.Lo > 0 && check.A is { } skill && SkillId.TryOf(skill) is { IsSkill: true } id
+                => CanRoll(game, id.Record, check.Lo, check.Hi) ? null : false,
             _ => null,
         };
     }
@@ -251,13 +251,13 @@ public static class CodeGates
     /// Whether the party's check of a skill can come out in a range at all: some of many rolls does. A Troubadour check with no one who
     /// has the skill is always 0, so a way that wants 2 or more never comes.
     /// </summary>
-    public static bool CanRoll(GameState game, int skill, int lo, int hi) => RollChance(game, skill, lo, hi) > 0;
+    public static bool CanRoll(GameState game, RecordId skill, int lo, int hi) => RollChance(game, skill, lo, hi) > 0;
 
     /// <summary>
     /// How often the party's check of a skill comes out in a range, over 400 rolls of a fixed stream: Pandara's Troubadour check at
     /// Overworld G12/16 (<c>0x03FB</c>), which wants 2 or more, passes 8% of the time for Alaron with Troubadour 1 and Dexterity 11.
     /// </summary>
-    public static double RollChance(GameState game, int skill, int lo, int hi)
+    public static double RollChance(GameState game, RecordId skill, int lo, int hi)
     {
         const int rolls = 400;
         var random = new Rng.Lcg(0x5EED);

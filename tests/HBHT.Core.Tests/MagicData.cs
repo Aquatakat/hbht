@@ -12,15 +12,17 @@ namespace HBHT.Core.Tests;
 /// </summary>
 internal static class MagicData
 {
-    private static RecordId Stat(HBHT.Core.Characters.Stat stat) => StatId.Record(stat);
+    private static RecordId Stat(HBHT.Core.Characters.Stat stat) => (stat).Record;
 
-    private static RecordId SkillOf(Skill skill) => new SkillId((int)skill).Record;
+    private static RecordId SkillOf(Skill skill) => ((SkillId)skill).Record;
 
     public static readonly EffectDuration Cast = new(PerLevel: 1800);
 
     public static readonly MagicRecord Record = new(RecordId.Decimal(RecordTypes.Magic, 0),
-        new CastChance(4, 6, 1, 5, new DayFactors(0.75f, 1.25f, 1.25f, 0.75f, 0.75f), HitData.CastCritical),
-        new ResistRoll(3, 1, 1, 0.75f, 1.25f), RoundTicks: 600, MostDisabled: 2, Improvement: BattleData.Spell, MaxLevel: 10,
+        new CastChance(new Dictionary<RecordId, int> { [Stat(HBHT.Core.Characters.Stat.Intelligence)] = 4 }, 6, 5, new DayFactors(0.75f, 1.25f, 1.25f, 0.75f, 0.75f),
+            HitData.CastCritical, new Dictionary<RecordId, int> { [Stat(HBHT.Core.Characters.Stat.Level)] = 1 }),
+        new ResistRoll(new Dictionary<RecordId, int> { [Stat(HBHT.Core.Characters.Stat.Willpower)] = 3, [Stat(HBHT.Core.Characters.Stat.Endurance)] = 1 }, 0.75f, 1.25f,
+            new Dictionary<RecordId, int> { [Stat(HBHT.Core.Characters.Stat.Level)] = 1 }), RoundTicks: 600, MostDisabled: 2, Improvement: BattleData.Spell, MaxLevel: 10,
         Cost: new CastCost(1, 1), LevelsPerTarget: 2, PotionMargin: 255);
 
     /// <summary>The inventory's record, with the reagents' items.</summary>

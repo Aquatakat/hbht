@@ -30,7 +30,7 @@ public sealed class CharacterCheckpointTests(Na10Import fixture)
         Assert.Equal(0x023F, checkpoint.Party[0].Id);
         foreach (var sheet in checkpoint.Party)
         {
-            Assert.Equal(sheet.Trained[(int)Stat.Level], rules.LevelFor(sheet.TotalExp));
+            Assert.Equal(sheet.Trained[Stat.Level.Number], rules.LevelFor(sheet.TotalExp));
             Assert.True(sheet.SpendableExp <= sheet.TotalExp);
         }
     }
@@ -44,8 +44,8 @@ public sealed class CharacterCheckpointTests(Na10Import fixture)
         foreach (var sheet in checkpoint.Party)
         {
             var entity = Set.Get<EntityRecord>(RecordId.Hex(RecordTypes.Entity, sheet.Id));
-            var levels = Character.SkillLevels(entity);
-            for (var slot = 0; slot < SkillId.Count; slot++)
+            var levels = Character.SkillLevels(entity, CharacterRules.From(Set));
+            for (var slot = 0; slot < SkillId.BaseCount; slot++)
                 Assert.Equal(levels[slot] is null, sheet.SkillBase[slot] == CharacterSkills.CantLearn);
         }
     }
@@ -82,7 +82,7 @@ public sealed class CharacterCheckpointTests(Na10Import fixture)
         {
             var character = Restore(sheet, Set.Get<EntityRecord>(RecordId.Hex(RecordTypes.Entity, sheet.Id)), rules);
             Assert.InRange(character.Hp, 1, character.MaxHp);
-            Assert.Equal(sheet.Base[(int)Stat.Endurance] + sheet.Base[(int)Stat.Stamina] + sheet.Base[(int)Stat.Level], character.MaxHp);
+            Assert.Equal(sheet.Base[Stat.Endurance.Number] + sheet.Base[Stat.Stamina.Number] + sheet.Base[Stat.Level.Number], character.MaxHp);
         }
     }
 

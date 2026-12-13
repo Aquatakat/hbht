@@ -413,13 +413,14 @@ public sealed record MagicPresentation(
     RecordId? Sound = null);
 
 /// <summary>
-/// The chance to cast: (Intelligence × <c>Intelligence</c> + the cast's level × <c>Level</c> + the caster's level ×
-/// <c>CasterLevel</c>) × a factor, truncated, at least <c>Minimum</c>. The factor is by the part of the day, unless the caster's aspect
+/// The chance to cast: (each of <c>Stats</c>' modified value × its weight + each of <c>BaseStats</c>' base value × its weight + the cast's level ×
+/// <c>Level</c>) × a factor, truncated, at least <c>Minimum</c>; 1.0's (Intelligence × 4 + the level × 6 + the caster's base Level), the
+/// stats by record so a mod's counts (docs/systems/characters.md#a-mods-own-stats-and-skills). The factor is by the part of the day, unless the caster's aspect
 /// has its own (<see cref="AspectRecord.Casting"/>, <see cref="AspectRecord.CastingByMoon"/>: Lunar's is by the moon). The roll against it is turned by <c>Critical</c> (docs/systems/combat-actions.md#an-attack), as a blow's: 1.0's Wizard, at
 /// most a fifth of the chance.
 /// </summary>
-public sealed record CastChance(int Intelligence, int Level, int CasterLevel, int Minimum,
-    DayFactors ByPartOfDay, CriticalRoll? Critical = null);
+public sealed record CastChance(IReadOnlyDictionary<RecordId, int> Stats, int Level, int Minimum,
+    DayFactors ByPartOfDay, CriticalRoll? Critical = null, IReadOnlyDictionary<RecordId, int>? BaseStats = null);
 
 /// <summary>
 /// What a cast costs in Stamina (<c>0x80070EFC</c>): the spell's Stamina less <c>PerLevel</c> a level of the cast, at least <c>Least</c>.
@@ -428,7 +429,9 @@ public sealed record CastChance(int Intelligence, int Level, int CasterLevel, in
 public sealed record CastCost(int PerLevel, int Least);
 
 /// <summary>
-/// The resist roll's target: Willpower × <c>Willpower</c> + Endurance × <c>Endurance</c> + level × <c>Level</c>, plus wards; a
-/// spell of an aspect's is times <c>SameAspect</c> or <c>OtherAspect</c> by the target's aspect against the caster's.
+/// The resist roll's target: each of <c>Stats</c>' modified value × its weight + each of <c>BaseStats</c>' base value × its weight, plus wards;
+/// 1.0's Willpower × 3 + Endurance + the base Level. A spell of an aspect's is times <c>SameAspect</c> or <c>OtherAspect</c> by the target's
+/// aspect against the caster's.
 /// </summary>
-public sealed record ResistRoll(int Willpower, int Endurance, int Level, float SameAspect, float OtherAspect);
+public sealed record ResistRoll(IReadOnlyDictionary<RecordId, int> Stats, float SameAspect, float OtherAspect,
+    IReadOnlyDictionary<RecordId, int>? BaseStats = null);

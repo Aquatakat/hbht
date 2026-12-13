@@ -668,13 +668,13 @@ public sealed class ScriptWays
 
         bool IScriptWorld.InParty(RecordId entity) => false;
         bool IScriptWorld.HasItem(RecordId item) => false;
-        int IScriptWorld.SkillCheck(int skill, IRandom random) => 0;
-        int IScriptWorld.BestStat(int stat) => 0;
-        int IScriptWorld.WorstStat(int stat) => 0;
-        int IScriptWorld.BestSkill(int skill) => 0;
+        int IScriptWorld.SkillCheck(RecordId skill, IRandom random) => 0;
+        int IScriptWorld.BestStat(RecordId stat) => 0;
+        int IScriptWorld.WorstStat(RecordId stat) => 0;
+        int IScriptWorld.BestSkill(RecordId skill) => 0;
         int IScriptWorld.WorldNumber(WorldValue value) => 0;
         bool IScriptWorld.OnTerrain(RecordId terrain) => false;
-        int IScriptWorld.MemberStat(RecordId? member, int stat) => 0;
+        int IScriptWorld.MemberStat(RecordId? member, RecordId stat) => 0;
         int IScriptWorld.PartySize => 1;
         string? IScriptWorld.PlayerName => null;
         uint IScriptWorld.Gold { get => 0; set { } }

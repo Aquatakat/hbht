@@ -1,6 +1,6 @@
 # 0037. Old saves are brought up as they're read: save format 2
 
-Status: Accepted · Nov 4, 2026 · Revised Dec 12, 2026
+Status: Accepted · Nov 4, 2026 · Revised Dec 13, 2026
 
 ## Context
 
@@ -10,8 +10,8 @@ Saves made before the overhaul are in players' hands, as format 1: the format th
 
 ## Decision
 
-- **The save's format number is 2.** `SaveGame.CurrentFormat` is 2, and the port writes only format 2: `GameState.Save`, `hbht save new`, the checkpoint reader (`CheckpointSave`) and the Controller Pak reader (`PakSaves`).
-- **A format-1 save is upconverted on read,** silently: `SaveFile.Parse` rewrites its JSON before the typed read (`SaveUpconverter`), so the typed save, and everything after it, sees format 2. A save with no `format` is format 1, as every writer of format 1 wrote one. The game loads, plays and saves it again as format 2, with no prompt or warning to the player. A format newer than the port's is refused, as before.
+- **The save's format number was 2, and is 3 since.** `SaveGame.CurrentFormat` is the current one, and the port writes only it: `GameState.Save`, `hbht save new`, the checkpoint reader (`CheckpointSave`) and the Controller Pak reader (`PakSaves`).
+- **A format-1 save is upconverted on read,** silently: `SaveFile.Parse` rewrites its JSON before the typed read (`SaveUpconverter`), so the typed save, and everything after it, sees the current format. A save with no `format` is format 1, as every writer of format 1 wrote one. The game loads, plays and saves it again in the current format, with no prompt or warning to the player. A format newer than the port's is refused, as before.
 - **The rules,** over every string in the save that is a record ID, whatever its namespace but where said:
   - `<ns>:weapon/K` and `<ns>:armor/K` → `<ns>:item/K` (the keys don't collide).
   - `aidyn:dialogentity/K` → `aidyn:entity/K`, but the four twins, which go to their entity: `0x1404` → `0x02DD` (Cadme), `0x1406` → `0x0224` (Pochanargat), `0x1418` → `0x0214` (Tamberlain), `0x1419` → `0x02DB` (Xibid). A mod's `dialogentity` goes to its `entity` of the same key.
@@ -21,7 +21,7 @@ Saves made before the overhaul are in players' hands, as format 1: the format th
   - The place's chunk, for a row outside A–Z: `"<row>,<column>"` → `"<row>_<column>"` (only the importer's northern sea has such cells).
 - **What can't be converted is dropped, never a failure,** and each drop is a line in the load's problems (`SaveGame.Upconverted`, which `GameState.Load` adds to `Problems`): `hbht save show` prints them, the editor shows them, the runtime logs them. Format 1 names nothing else that went: flags are named by ID and only set plain ones are saved, so the derived journal flags the overhaul dropped were never saved, and a flag no plugin has is already a load problem.
 - **Reading a format-2 save pays nothing for this.** The Borg9 → chunks table is built from the plugins only when a format-1 save names a voxel.
-- **The upconverter stays** as long as there are format-1 saves to read. A later format adds its own step after it, so a save is brought up one format at a time.
+- **The upconverter stays** as long as there are older saves to read. A later format adds its own step after it, so a save is brought up one format at a time. **Format 3** (Dec 13, 2026) keys a member's stats and skills by record ID, so a mod's are saved with the original's, and names a memory's skill by record; its step (`SaveUpconverter.FromFormat2`) renames format 2's named fields, and drops nothing ([saves](../systems/saves.md#older-formats)). The port writes only the current format.
 - **This is the rule for any change that would break a save**: a record type or key renamed, a field of the save reshaped. The change bumps the format and adds its step. [saves](../systems/saves.md) has the format.
 
 ## Consequences

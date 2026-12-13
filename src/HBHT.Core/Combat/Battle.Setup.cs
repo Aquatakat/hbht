@@ -246,7 +246,7 @@ public sealed partial class Battle
     }
 
     /// <summary>A stat's base value, or 0 for a stat the core doesn't keep.</summary>
-    private static int BaseOf(Character sheet, RecordId stat) => StatId.TryFromRecord(stat) is { } s ? sheet.Stats.Base(s) : 0;
+    private static int BaseOf(Character sheet, RecordId stat) => Stat.TryOf(stat) is { } s ? sheet.Stats.Base(s) : 0;
 
     /// <summary>The combat record's AI (docs/systems/combat-ai.md#the-ai-record): every combatant's whose entity names none, and who leads and where the arena's flee points are.</summary>
     private AiRecord _ai = null!;

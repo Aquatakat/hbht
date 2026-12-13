@@ -147,7 +147,7 @@ public partial class CharacterPanel : PagePanel
 
         Heading("Attributes");
         var stats = Grid(["", "Base", "Modified", "Base cap", "Raise for", ""]);
-        foreach (var stat in Enum.GetValues<Stat>())
+        foreach (var stat in _rules.StatIds)
         {
             var quote = Training.QuoteStat(c, stat);
             Row(stats, [_rules[stat].Name, Num(c.Stats.Base(stat)), Modified(c.Stats.Modified(stat), c.Stats.Base(stat)),
@@ -162,7 +162,7 @@ public partial class CharacterPanel : PagePanel
         Heading("Skills");
         var offered = Training.SkillsOffered(c, _trainer).ToHashSet();
         var skills = Grid(["", "Level", "Modified", _trainer is null ? "Raise for, after a battle" : "Raise for, at the trainer", ""]);
-        foreach (var skill in SkillId.All.Where(s => c.Skills.CanLearn(s) || offered.Contains(s)))
+        foreach (var skill in _rules.SkillsShown.Where(s => c.Skills.CanLearn(s) || offered.Contains(s)))
         {
             var quote = Training.QuoteSkill(c, skill, _trainer, _gold);
             var name = _rules[skill].Name + (_trainer is not null && offered.Contains(skill) ? $" (teaches {_trainer.Skills.Base(skill)})" : "");
@@ -172,7 +172,7 @@ public partial class CharacterPanel : PagePanel
                 : new Control());
         }
         Body.AddChild(skills);
-        var never = SkillId.All.Where(s => !c.Skills.CanLearn(s)).Select(s => _rules[s].Name).ToList();
+        var never = _rules.SkillsShown.Where(s => !c.Skills.CanLearn(s)).Select(s => _rules[s].Name).ToList();
         if (never.Count > 0)
             Line($"Can never learn: {string.Join(", ", never)}.", Dim);
 

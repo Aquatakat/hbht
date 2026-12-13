@@ -25,7 +25,7 @@ public enum MemoryKind
 }
 
 /// <summary>A memory's key: the map object, what it remembers, and for a skill check, which skill.</summary>
-public readonly record struct Memory(RecordId MapObject, MemoryKind Kind, int Skill = 0);
+public readonly record struct Memory(RecordId MapObject, MemoryKind Kind, RecordId? Skill = null);
 
 /// <summary>A memory held, with how many more map loads it lasts.</summary>
 public sealed class MemoryEntry(Memory key, int value, int lifetime)

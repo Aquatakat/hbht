@@ -135,7 +135,7 @@ public sealed class SaveCheckpointTests(Na10Import fixture)
                 Assert.Equal(
                     [
                         new SaveMemory(l08, "RandomLine", 99, 7),
-                        new SaveMemory(l08, "SkillCheck", 2, 7) { Skill = 1 },
+                        new SaveMemory(l08, "SkillCheck", 2, 7) { Skill = RecordId.Decimal(RecordTypes.Skill, 1) },
                     ],
                     memories);
                 break;
@@ -168,18 +168,18 @@ public sealed class SaveCheckpointTests(Na10Import fixture)
             var who = $"{member.Name} ({name})";
             Assert.Equal(RecordId.Hex(RecordTypes.Entity, sheet.Id), member.Entity);
 
-            for (var i = 0; i < CharacterRules.StatCount; i++)
+            for (var i = 0; i < Stat.BaseCount; i++)
             {
-                var stat = (Stat)i;
+                var stat = Stat.Original[i];
                 Compare($"{who} {stat} modified", sheet.Modified[i], member.Stats.Modified(stat));
                 Compare($"{who} {stat} base", sheet.Base[i], member.Stats.Base(stat));
                 Compare($"{who} {stat} trained", sheet.Trained[i], member.Stats.Trained(stat));
                 Compare($"{who} {stat} current", sheet.Current[i], member.Stats.Current(stat));
             }
-            foreach (var skill in SkillId.All)
+            foreach (var skill in SkillId.Original)
             {
-                Compare($"{who} skill {skill.Slot} modified", sheet.SkillModified[skill.Slot], member.Skills.RawModified(skill));
-                Compare($"{who} skill {skill.Slot} base", sheet.SkillBase[skill.Slot], member.Skills.RawBase(skill));
+                Compare($"{who} skill {skill.Number} modified", sheet.SkillModified[skill.Number], member.Skills.RawModified(skill));
+                Compare($"{who} skill {skill.Number} base", sheet.SkillBase[skill.Number], member.Skills.RawBase(skill));
             }
             Compare($"{who} protection", sheet.Protection, member.Protection);
             Compare($"{who} damage", sheet.Damage, member.Damage);
@@ -187,7 +187,7 @@ public sealed class SaveCheckpointTests(Na10Import fixture)
             Compare($"{who} spendable experience", (int)sheet.SpendableExp, (int)member.SpendableExp);
 
             Assert.InRange(member.Hp, 1, member.MaxHp);
-            Assert.Equal(sheet.Base[(int)Stat.Endurance] + sheet.Base[(int)Stat.Stamina] + sheet.Base[(int)Stat.Level], member.MaxHp);
+            Assert.Equal(sheet.Base[Stat.Endurance.Number] + sheet.Base[Stat.Stamina.Number] + sheet.Base[Stat.Level.Number], member.MaxHp);
 
             Assert.Equal(Worn(sheet.Weapon), member.Equipment.Weapon?.Id);
             Assert.Equal(Worn(sheet.Armor), member.Equipment.Armor?.Id);

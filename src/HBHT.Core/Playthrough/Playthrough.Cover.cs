@@ -805,7 +805,7 @@ public sealed partial class Playthrough
     /// </summary>
     internal bool HoldsMechanic(Characters.Character member, BuildPick pick)
     {
-        if (pick.Skill is not { } skill || skill.Slot != (int)Characters.Skill.Mechanic)
+        if (pick.Skill is not { } skill || skill != Characters.Skill.Mechanic)
             return false;
         bool Pending(int handle) => SpringLevels.TryGetValue(handle, out var level) && !Game.Flags.Get(handle) && CodeGates.DisarmChance(Game.Party, level) < 1;
         return _cover is { } cover

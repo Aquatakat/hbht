@@ -243,7 +243,7 @@ public sealed class Triggers
                     healed.Heal(healed.MaxHp - healed.Hp);
                 break;
             case ScriptOp.PartyRestoreStat restore:
-                if (StatId.TryFromRecord(restore.Stat) is not { } stat)
+                if (Stat.TryOf(restore.Stat) is not { } stat)
                     warn($"{trigger.Id}: party.restoreStat names {restore.Stat}, which isn't a stat the core plays.");
                 else if ((restore.Member is { } member ? game.Party.Get(member) : game.Party.Leader) is { } restored)
                     restored.Stats.ChangeCurrent(stat, restored.Stats.RawBase(stat) - restored.Stats.Current(stat));

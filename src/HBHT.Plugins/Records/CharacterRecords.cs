@@ -269,14 +269,15 @@ public sealed record WeaponSkillLevels(
     int? Tusk = null);
 
 /// <summary>
-/// The 24 skill levels as a character holds them in a row (<c>CharSkills</c>): the 12 skills, the 11 weapon
-/// skills, then the shield. Null is one that can't be learnt.
+/// The original's 24 skill levels as 1.0 holds them in a row (<c>CharSkills</c>): the 12 skills, the 11 weapon
+/// skills, then the shield. Null is one that can't be learnt. The ROM's sheets, the checkpoints and the Controller Pak's saves hold this row;
+/// a character holds a mod's skills as well (docs/systems/characters.md#a-mods-own-stats-and-skills).
 /// </summary>
 public static class SkillSlots
 {
     public const int Count = 24;
 
-    /// <summary>The row of levels a sheet starts with: the base's skills and weapon skills by their numbers. A mod's own aren't in the row.</summary>
+    /// <summary>The original's skills' and weapon skills' levels on a sheet, in 1.0's row. A mod's own aren't in the row.</summary>
     public static int?[] ToArray(EntitySheet sheet)
     {
         var row = new int?[Count];
@@ -322,6 +323,17 @@ public static class SkillSlots
             weapons.Sword, weapons.Thrown, weapons.Tusk,
             shield];
 
+    /// <summary>The original's skills, weapon skills and shield by record, from a row of <see cref="Count"/> levels, leaving out those that can't be learnt.</summary>
+    public static IReadOnlyDictionary<RecordId, int> Map(IReadOnlyList<int?> levels)
+    {
+        var (skills, weapons) = Maps(levels);
+        return skills.Concat(weapons).ToDictionary();
+    }
+
+    /// <summary>The row of <see cref="Count"/> levels a map by record holds, null for one it leaves out; a mod's aren't in the row.</summary>
+    public static int?[] ToArray(IReadOnlyDictionary<RecordId, int> levels) =>
+        [.. Enumerable.Range(0, Count).Select(slot => levels.TryGetValue(Id(slot), out var level) ? level : (int?)null)];
+
     /// <summary>The three parts a row of <see cref="Count"/> levels is made of.</summary>
     public static (SkillLevels Skills, WeaponSkillLevels WeaponSkills, int? ShieldSkill) Split(IReadOnlyList<int?> levels)
     {
@@ -365,8 +377,11 @@ public sealed record KnownSpell(RecordId Spell, int Level);
 /// above, none below the one before. 1.0's Dexterity's (<c>Combat.RadiusByDexterity</c>, <c>0x800E0C20</c>): 0, 0, 0, 3, 7, 12, 16, 21,
 /// 26, 28, 30, 33, 36 and 38, so 3 cells at 1.
 /// </param>
+/// <param name="Starts">
+/// What a sheet that leaves the stat out starts at (docs/systems/characters.md#a-mods-own-stats-and-skills); none is 0. Every base sheet lists the original's.
+/// </param>
 public sealed record StatRecord(RecordId Id, string Name, string? Description, int BaseCap, int Cap, int? TrainingCost,
-    IReadOnlyList<int>? Tiers = null, IReadOnlyList<TurnBand>? Turns = null, IReadOnlyList<int>? Field = null);
+    IReadOnlyList<int>? Tiers = null, IReadOnlyList<TurnBand>? Turns = null, IReadOnlyList<int>? Field = null, int? Starts = null);
 
 /// <summary>
 /// A skill (<c>aidyn:skill/0</c>–<c>11</c>, Alchemist to Wizard) or a weapon skill
@@ -389,18 +404,21 @@ public sealed record StatRecord(RecordId Id, string Name, string? Description, i
 /// <param name="Checks">What the skill is checked for, and how (docs/systems/characters.md#skill-checks): a script's check of it, locks, traps and the rest.</param>
 /// <param name="Actions">
 /// What the skill lets a member do, in the battle's skill list and the Party tab (docs/systems/characters.md#skill-actions): the Healer's tasks, the Troubadour's
-/// Perform, the Alchemist's and the Mechanic's crafting. Characters hold the original's skill slots (docs/systems/characters.md#the-records), so only theirs are
-/// offered.
+/// Perform, the Alchemist's and the Mechanic's crafting. A mod's skill's are offered as the original's are.
 /// </param>
 /// <param name="ActionsTitle">The title of the Party tab's popup of its actions, when it offers more than one there: "Healer Tasks".</param>
 /// <param name="StrikesInMelee">
 /// A weapon skill's: its weapons strike in melee whatever their range (<c>Weapon.AllowsMelee</c>, <c>0x8007B730</c>, by the weapon's class),
 /// as one with no range does: Breath and Spit. One weapon may say so of itself (<see cref="WeaponStats.StrikesInMelee"/>). Skills leave it out.
 /// </param>
+/// <param name="Starts">
+/// The level a sheet that leaves the skill out starts at (docs/systems/characters.md#a-mods-own-stats-and-skills). None, as every base skill has, is 1.0's rule:
+/// such a sheet can never learn it. A mod's skill with 0 can be learnt by everyone.
+/// </param>
 public sealed record SkillRecord(RecordId Id, string Name, string? Description, int TrainingCost, int BaseCap, int Cap, RecordId? Icon = null,
     bool Drops = false, SkillChecks? Checks = null,
     [property: KeyedList(nameof(SkillAction.Key))] IReadOnlyList<SkillAction>? Actions = null, string? ActionsTitle = null,
-    bool StrikesInMelee = false);
+    bool StrikesInMelee = false, int? Starts = null);
 
 /// <summary>
 /// How characters level and train (<c>aidyn:progression/0</c>, the only one).

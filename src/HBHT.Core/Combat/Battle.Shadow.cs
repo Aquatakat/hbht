@@ -316,7 +316,7 @@ public sealed partial class Battle
     {
         var boost = ShadowRules!.Boost;
         foreach (var gain in boost.Stats)
-            member.Stats.Train((Stat)int.Parse(gain.Stat.Key, CultureInfo.InvariantCulture), gain.Amount);
+            member.Stats.Train(Stat.Of(gain.Stat), gain.Amount);
         member.Protection = (byte)(member.Protection + boost.Protection);
         int Raise(int to, int from)
         {
@@ -324,7 +324,7 @@ public sealed partial class Battle
             return by < 1 ? boost.Least : by;
         }
         static int BaseLevel(Character c, SkillId skill) => (sbyte)Math.Min(c.Skills.RawBase(skill), 10);
-        foreach (var skill in SkillId.All)
+        foreach (var skill in member.Rules.SkillIds)
         {
             if (shadow.Skills.Modified(skill) != 0)
                 member.Skills.Train(skill, Raise(BaseLevel(shadow, skill), BaseLevel(member, skill)));

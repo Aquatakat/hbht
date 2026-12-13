@@ -15,21 +15,27 @@ public sealed class CharacterSkills
     public const int CantLearn = -1;
 
     private readonly CharacterRules _rules;
-    private readonly sbyte[] _base = new sbyte[SkillId.Count];
-    private readonly sbyte[] _modified = new sbyte[SkillId.Count];
+    private readonly sbyte[] _base;
+    private readonly sbyte[] _modified;
 
     /// <summary>
     /// Starts at <paramref name="levels"/>, with the modified levels at least 0 (<c>CharSkills::Init</c>).
     /// </summary>
-    /// <param name="levels">By <see cref="SkillId.Slot"/>, null for one that can't be learnt.</param>
+    /// <param name="levels">
+    /// By the rules' order (<see cref="CharacterRules.SkillIds"/>), null for one that can't be learnt: the original's 24, then a mod's. Those past the
+    /// end start at their record's <see cref="SkillRecord.Starts"/>, so the original's alone, as a checkpoint's RAM holds them, will do.
+    /// </param>
     public CharacterSkills(CharacterRules rules, IReadOnlyList<int?> levels)
     {
-        if (levels.Count != SkillId.Count)
-            throw new ArgumentException($"There are {SkillId.Count} skills, weapon skills and the shield.", nameof(levels));
+        var count = rules.Skills.Count;
+        if (levels.Count < SkillId.BaseCount || levels.Count > count)
+            throw new ArgumentException($"There are {count} skills, weapon skills and the shield, the original's {SkillId.BaseCount} first.", nameof(levels));
         _rules = rules;
-        for (var i = 0; i < SkillId.Count; i++)
+        _base = new sbyte[count];
+        _modified = new sbyte[count];
+        for (var i = 0; i < count; i++)
         {
-            _base[i] = (sbyte)(levels[i] ?? CantLearn);
+            _base[i] = (sbyte)((i < levels.Count ? levels[i] : rules.Skills[i].Starts) ?? CantLearn);
             _modified[i] = Math.Max(_base[i], (sbyte)0);
         }
     }
@@ -38,38 +44,42 @@ public sealed class CharacterSkills
     public CharacterSkills(CharacterRules rules, IReadOnlyList<int> @base, IReadOnlyList<int> modified)
         : this(rules, [.. @base.Select(b => (int?)b)])
     {
-        for (var i = 0; i < SkillId.Count; i++)
+        for (var i = 0; i < Math.Min(modified.Count, _modified.Length); i++)
             _modified[i] = (sbyte)modified[i];
     }
 
+    // A skill no plugin has is −1: it can't be learnt, reads as 0, and nothing changes it.
+    private int At(SkillId skill) => _rules.IndexOf(skill);
+
     /// <summary>The base level, unread by the cap. −1 can't be learnt.</summary>
-    public int RawBase(SkillId skill) => _base[skill.Slot];
+    public int RawBase(SkillId skill) => At(skill) is var i and >= 0 ? _base[i] : CantLearn;
 
     /// <summary>The modified level, unread by the cap. It can be negative.</summary>
-    public int RawModified(SkillId skill) => _modified[skill.Slot];
+    public int RawModified(SkillId skill) => At(skill) is var i and >= 0 ? _modified[i] : 0;
 
     /// <summary>
     /// The base level, down to the base cap, or −1 if it can't be learnt
     /// (<c>CharSkills::capSkillBaseMax</c>). What the skill screen shows and trainers teach up to.
     /// </summary>
-    public int Base(SkillId skill) => Math.Min(_base[skill.Slot], _rules[skill].BaseCap);
+    public int Base(SkillId skill) => At(skill) is var i and >= 0 ? Math.Min(_base[i], _rules.Skills[i].BaseCap) : CantLearn;
 
     /// <summary>The modified level, capped and at least 0 (<c>CharSkills::getModdedSkill</c>). What rules read.</summary>
-    public int Modified(SkillId skill) => Math.Clamp((int)_modified[skill.Slot], 0, _rules[skill].Cap);
+    public int Modified(SkillId skill) => At(skill) is var i and >= 0 ? Math.Clamp((int)_modified[i], 0, _rules.Skills[i].Cap) : 0;
 
-    public bool CanLearn(SkillId skill) => _base[skill.Slot] != CantLearn;
+    public bool CanLearn(SkillId skill) => At(skill) is var i and >= 0 && _base[i] != CantLearn;
 
-    /// <summary>The skills, weapon skills and shield it's above level 0 in, in the skill screen's order.</summary>
-    public IEnumerable<SkillId> Learnt => SkillId.All.Where(s => Base(s) > 0);
+    /// <summary>The skills, weapon skills and shield it's above level 0 in, in the menus' order (<see cref="CharacterRules.SkillsShown"/>).</summary>
+    public IEnumerable<SkillId> Learnt => _rules.SkillsShown.Where(s => Base(s) > 0);
 
-    /// <summary>Whether training can't raise it further (<c>CharSkills::isSkillCapped</c>).</summary>
-    public bool IsCapped(SkillId skill) => _rules[skill].BaseCap <= _base[skill.Slot];
+    /// <summary>Whether training can't raise it further (<c>CharSkills::isSkillCapped</c>). One no plugin has is.</summary>
+    public bool IsCapped(SkillId skill) => At(skill) is not (var i and >= 0) || _rules.Skills[i].BaseCap <= _base[i];
 
     /// <summary>
     /// What training it one level costs in full experience: (base + 1)² × its cost
     /// (<c>CharSkills::GetSkillXpMod</c>, <c>GetWeaponXpMod</c>, <c>GetShieldXpPrice</c>).
     /// </summary>
-    public int TrainingCost(SkillId skill) => CharacterRules.TrainingCost(_base[skill.Slot], _rules[skill].TrainingCost);
+    public int TrainingCost(SkillId skill) =>
+        At(skill) is var i and >= 0 ? CharacterRules.TrainingCost(_base[i], _rules.Skills[i].TrainingCost) : 0;
 
     /// <summary>
     /// Raises the base level by <paramref name="amount"/>, up to the base cap, and the modified level
@@ -77,8 +87,9 @@ public sealed class CharacterSkills
     /// </summary>
     public void Train(SkillId skill, int amount)
     {
-        var i = skill.Slot;
-        var cap = _rules[skill].BaseCap;
+        if (At(skill) is not (var i and >= 0))
+            return;
+        var cap = _rules.Skills[i].BaseCap;
         var before = (sbyte)Math.Min((int)_base[i], cap);
         if (before == CantLearn)
             return;
@@ -95,7 +106,7 @@ public sealed class CharacterSkills
     /// </summary>
     public void Modify(SkillId skill, int amount)
     {
-        if (_base[skill.Slot] >= 0)
-            _modified[skill.Slot] = (sbyte)(_modified[skill.Slot] + (sbyte)amount);
+        if (At(skill) is var i and >= 0 && _base[i] >= 0)
+            _modified[i] = (sbyte)(_modified[i] + (sbyte)amount);
     }
 }

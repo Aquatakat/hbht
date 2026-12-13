@@ -32,15 +32,15 @@ public class ScriptRunnerTests
 
         public bool InParty(RecordId entity) => Members.Contains(entity);
         public bool HasItem(RecordId item) => Items.Contains(item);
-        public int SkillCheck(int skill, IRandom random) => Skills.GetValueOrDefault(skill);
+        public int SkillCheck(RecordId skill, IRandom random) => Skills.GetValueOrDefault(int.Parse(skill.Key));
         // 1.0's Troubadour check is forgotten (SkillCheck.Forgotten).
-        public bool RemembersSkillCheck(int skill) => skill != 9;
-        public int BestStat(int stat) => 0;
-        public int BestSkill(int skill) => 0;
+        public bool RemembersSkillCheck(RecordId skill) => skill.Key != "9";
+        public int BestStat(RecordId stat) => 0;
+        public int BestSkill(RecordId skill) => 0;
         public int WorldNumber(WorldValue value) => 0;
         public bool OnTerrain(RecordId terrain) => false;
-        public int WorstStat(int stat) => 0;
-        public int MemberStat(RecordId? member, int stat) => 0;
+        public int WorstStat(RecordId stat) => 0;
+        public int MemberStat(RecordId? member, RecordId stat) => 0;
         public int PartySize { get; set; } = 1;
         public string? PlayerName { get; set; } = "Alaron";
         public uint Gold { get; set; }

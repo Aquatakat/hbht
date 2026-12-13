@@ -138,9 +138,8 @@ public sealed partial class Character
         Func<RecordId, bool>? flags = null, ItemCatalog? items = null)
     {
         var sheet = entity.CharacterSheet;
-        var stats = new CharacterStats(rules,
-            [.. Enumerable.Range(0, CharacterRules.StatCount - 1).Select(s => sheet.Attribute(StatId.Record((Stat)s))), sheet.Level]);
-        var skills = new CharacterSkills(rules, SkillLevels(entity));
+        var stats = new CharacterStats(rules, StatValues(entity, rules));
+        var skills = new CharacterSkills(rules, SkillLevels(entity, rules));
         var character = new Character(entity, flags, rules, stats, skills,
             [.. sheet.Spells.Select(s => new LearnedSpell(spells(s.Spell), s.Level))]);
         if (items is not null)
@@ -175,8 +174,23 @@ public sealed partial class Character
         IEnumerable<LearnedSpell> spells, Func<RecordId, bool>? flags = null) =>
         new(entity, flags, rules, stats, skills, [.. spells]);
 
-    /// <summary>An entity's skill levels by <see cref="SkillId.Slot"/>.</summary>
-    public static int?[] SkillLevels(EntityRecord entity) => SkillSlots.ToArray(entity.CharacterSheet);
+    /// <summary>
+    /// An entity's skill levels in the rules' order (<see cref="CharacterRules.SkillIds"/>), null for one it can't learn: its sheet's, or for one
+    /// the sheet leaves out the record's <see cref="SkillRecord.Starts"/>.
+    /// </summary>
+    public static int?[] SkillLevels(EntityRecord entity, CharacterRules rules) =>
+        [.. rules.Skills.Select(s => entity.CharacterSheet.SkillLevel(s.Id) ?? s.Starts)];
+
+    /// <summary>
+    /// An entity's stats in the rules' order (<see cref="CharacterRules.StatIds"/>): its sheet's attributes and level, or for one the sheet leaves
+    /// out the record's <see cref="StatRecord.Starts"/>.
+    /// </summary>
+    public static int[] StatValues(EntityRecord entity, CharacterRules rules)
+    {
+        var sheet = entity.CharacterSheet;
+        return [.. rules.Stats.Select(s => s.Id == Stat.Level.Record ? sheet.Level
+            : sheet.Attributes.TryGetValue(s.Id, out var value) ? value : s.Starts ?? 0)];
+    }
 
     /// <summary>Its level, from its base Level stat.</summary>
     public int Level => Stats.Base(Stat.Level);

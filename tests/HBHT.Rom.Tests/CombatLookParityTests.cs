@@ -89,7 +89,7 @@ public sealed class CombatLookParityTests(Na10Import fixture)
         // The ROM's table, and EquipVisuals' bow at 1.
         Assert.Equal((OldLocators[0], OldLocators[1], OldLocators[2], 1), (visuals.Locators.Hand, visuals.Locators.Arm, visuals.Locators.Head, visuals.Locators.Bow));
         Assert.Equal(OldNoBody, visuals.NoBody);
-        Assert.Equal(OldThrown, SkillId.FromRecord(Combat.FlaskSkill!.Value));
+        Assert.Equal(OldThrown, SkillId.Of(Combat.FlaskSkill!.Value));
         Assert.Equal(2, Ai.Danger.BlastRadii);
         Assert.True(Set.Validate().IsClean);
     }

@@ -242,18 +242,18 @@ public sealed partial class Battle
             a.Sheet.Skills.Train(weapon, 1);
     }
 
-    /// <summary>A weapon skill's chance to learn, as <see cref="GainExperience(Combatant, int, bool, SkillId)"/>; a mod's own weapon skill isn't played, but the roll is.</summary>
+    /// <summary>A weapon skill's chance to learn, as <see cref="GainExperience(Combatant, int, bool, SkillId)"/>; a record that isn't a skill's trains nothing, but the roll is made.</summary>
     private void GainExperience(Combatant a, int level, bool made, RecordId weapon)
     {
-        if (SkillId.TryFromRecord(weapon) is { } id)
+        if (SkillId.TryOf(weapon) is { } id)
             GainExperience(a, level, made, id);
         else
             Game.Random.Combat.RollD(1, 100);
     }
 
-    /// <summary>The modified level of the weapon skill a weapon uses; a mod's own weapon skill, which a character doesn't hold, is 0.</summary>
+    /// <summary>The modified level of the weapon skill a weapon uses; one no plugin has is 0.</summary>
     internal static int WeaponSkill(Character sheet, WeaponStats weapon) =>
-        SkillId.TryFromRecord(weapon.Skill) is { } id ? sheet.Skills.Modified(id) : 0;
+        SkillId.TryOf(weapon.Skill) is { } id ? sheet.Skills.Modified(id) : 0;
 
     // Combatant.LogMiss and LogMissed: the attack shown, and "avoids the attack" or "misses" queued.
     private void LogMiss(Combatant a, Combatant t, bool ranged)

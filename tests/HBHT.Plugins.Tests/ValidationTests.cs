@@ -380,7 +380,7 @@ public sealed class ValidationTests : IDisposable
 
     /// <summary>
     /// What a battle's visuals, a flask's skill and the weapon skills that strike in melee ask of their fields (docs/systems/combat-actions.md#what-the-bodies-hold):
-    /// assets of the kind they're drawn as, ten digits, locators an actor has, a body that takes room, a skill a character holds.
+    /// assets of the kind they're drawn as, ten digits, locators an actor has, a body that takes room, a weapon skill, a mod's as well as the original's.
     /// </summary>
     [Fact]
     public void CombatVisualsFlaskSkillsAndMeleeSkillsTheCoreCantPlayAreProblems()
@@ -421,7 +421,6 @@ public sealed class ValidationTests : IDisposable
             ("mymod:combat/1", "visuals.noBody"),
             ("mymod:combat/1", "visuals.noBody.actor"),
             ("mymod:combat/2", "visuals"),
-            ("mymod:combat/3", "flaskSkill"),
             ("mymod:skill/0", "strikesInMelee"),
         ],
             set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()

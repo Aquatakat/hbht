@@ -284,10 +284,10 @@ public static class Builds
     /// </summary>
     public static SkillId? WeaponSkill(Character member)
     {
-        if (member.Equipment.Weapon?.Item.Weapon is { } weapon && SkillId.TryFromRecord(weapon.Skill) is { IsWeapon: true } wielded)
+        if (member.Equipment.Weapon?.Item.Weapon is { } weapon && SkillId.TryOf(weapon.Skill) is { IsWeapon: true } wielded)
             return wielded;
         SkillId? best = null;
-        foreach (var skill in SkillId.All.Where(s => s.IsWeapon && member.Skills.CanLearn(s) && member.Rules[s].TrainingCost > 0))
+        foreach (var skill in member.Rules.SkillIds.Where(s => s.IsWeapon && member.Skills.CanLearn(s) && member.Rules[s].TrainingCost > 0))
         {
             if (best is not { } b || member.Skills.Base(skill) >= member.Skills.Base(b))
                 best = skill;

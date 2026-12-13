@@ -21,6 +21,11 @@ public enum EquipRefusal
     /// <summary>The character's base Intelligence is below what it needs (error 6).</summary>
     NeedsIntelligence,
     /// <summary>
+    /// The character's base value of another stat it requires is below what it needs, such as a mod's (docs/systems/characters.md#a-mods-own-stats-and-skills); the
+    /// general line says so (error 1).
+    /// </summary>
+    NeedsStat,
+    /// <summary>
     /// All 12 gear slots are full, two rings or three scrolls are worn already, or the inventory can't
     /// take back what it replaces.
     /// </summary>
@@ -117,15 +122,15 @@ public sealed class Equipment
 
     /// <summary>
     /// Whether the character can wield a weapon (<c>Entity::canEquipWeapon</c>): base Strength at least
-    /// its need, its weapon skill above 0, and for an entity with a sole weapon, that weapon.
+    /// its need, and each other stat it requires (<see cref="Requirements"/>), its weapon skill above 0, and for an entity with a sole weapon, that weapon.
     /// </summary>
     public EquipRefusal CanWield(Item weapon)
     {
         if (weapon.Weapon is not { } record)
             return EquipRefusal.CantUse;
-        if (_owner.Stats.Base(Stat.Strength) < weapon.RequiredStrength)
-            return EquipRefusal.NeedsStrength;
-        if (SkillId.TryFromRecord(record.Skill) is not { } skill || _owner.Skills.Modified(skill) == 0)
+        if (Requirements(weapon) is var unmet and not EquipRefusal.None)
+            return unmet;
+        if (SkillId.TryOf(record.Skill) is not { } skill || _owner.Skills.Modified(skill) == 0)
             return EquipRefusal.CantUse;
         return _owner.SoleWeapon is { } sole && sole != weapon.Id ? EquipRefusal.CantUse : EquipRefusal.None;
     }
@@ -135,15 +140,27 @@ public sealed class Equipment
 
     /// <summary>
     /// Whether the character can wear a piece of gear (<c>Entity::GearMinStatCheck</c>): a free slot,
-    /// then base Strength, then base Intelligence.
+    /// then base Strength, then base Intelligence, then each other stat it requires (<see cref="Requirements"/>).
     /// </summary>
-    public EquipRefusal CanWear(Item gear)
+    public EquipRefusal CanWear(Item gear) => GearCount == GearSlots ? EquipRefusal.NoRoom : Requirements(gear);
+
+    /// <summary>
+    /// Whether the character's base values reach every stat an item requires (<see cref="ItemRecord.Requirements"/>): Strength first, then
+    /// Intelligence, which 1.0 checks and says its own lines for, then any other, such as a mod's. 1.0 checks a weapon's Strength
+    /// and a piece of gear's Strength and Intelligence, which are all its items require, so the base game's are as 1.0 has them.
+    /// </summary>
+    public EquipRefusal Requirements(Item item)
     {
-        if (GearCount == GearSlots)
-            return EquipRefusal.NoRoom;
-        if (_owner.Stats.Base(Stat.Strength) < gear.RequiredStrength)
+        if (_owner.Stats.Base(Stat.Strength) < item.RequiredStrength)
             return EquipRefusal.NeedsStrength;
-        return _owner.Stats.Base(Stat.Intelligence) < gear.RequiredIntelligence ? EquipRefusal.NeedsIntelligence : EquipRefusal.None;
+        if (_owner.Stats.Base(Stat.Intelligence) < item.RequiredIntelligence)
+            return EquipRefusal.NeedsIntelligence;
+        foreach (var (id, least) in item.Record.Requirements ?? new Dictionary<RecordId, int>())
+        {
+            if (Stat.TryOf(id) is { } stat && stat != Stat.Strength && stat != Stat.Intelligence && _owner.Stats.Base(stat) < least)
+                return EquipRefusal.NeedsStat;
+        }
+        return EquipRefusal.None;
     }
 
     /// <summary>Wields a weapon if <see cref="CanWield"/> allows (<c>Entity::EquipWeapon</c>). The old one must be taken off first.</summary>
@@ -292,7 +309,7 @@ public sealed class Equipment
     /// <remarks>Armor's and the shield's count already (<see cref="Item.SkillBonusesApplyUnlearnt"/>), so they aren't among them.</remarks>
     public int SkillBonus(SkillId skill) => All.Where(i => !i.Item.SkillBonusesApplyUnlearnt)
         .SelectMany(i => i.Item.Bonuses.Skills ?? Empty)
-        .Where(b => SkillId.TryFromRecord(b.Key) == skill).Sum(b => b.Value);
+        .Where(b => SkillId.TryOf(b.Key) == skill).Sum(b => b.Value);
 
     private static readonly Dictionary<RecordId, int> Empty = [];
 
@@ -374,19 +391,19 @@ public sealed class Equipment
     // An item's bonuses going on (sign 1; Entity::ApplyEquipment, Entity.ApplyItem 0x8006F2A8) or coming off (sign -1;
     // FUN_80078874): the skill bonuses, each if the skill's base level isn't 0 or the item's kind counts them unlearnt (armor's
     // Stealth, which Skills.AddModifiedNotify 0x8007A6EC adds whatever the level), then the stat bonuses, which Bounded limits
-    // either way (armor's Dexterity a modified-only add, Stats.AddModdedOnly 0x8007B498, as any but Endurance is). A skill or stat
-    // that isn't the original's, a mod's, isn't played.
+    // either way (armor's Dexterity a modified-only add, Stats.AddModdedOnly 0x8007B498, as any but Endurance is). A mod's skill or stat
+    // takes its bonus as the original's do.
     private void Bonus(ItemInstance item, int sign)
     {
         var bonuses = item.Item.Bonuses;
         foreach (var (skill, amount) in bonuses.Skills ?? Empty)
         {
-            if (SkillId.TryFromRecord(skill) is { } id && (item.Item.SkillBonusesApplyUnlearnt || _owner.Skills.Base(id) != 0))
+            if (SkillId.TryOf(skill) is { } id && (item.Item.SkillBonusesApplyUnlearnt || _owner.Skills.Base(id) != 0))
                 _owner.Skills.Modify(id, sign * amount);
         }
         foreach (var (stat, bonus) in bonuses.Stats ?? Empty)
         {
-            if (StatId.TryFromRecord(stat) is not { } which)
+            if (Stat.TryOf(stat) is not { } which)
                 continue;
             var amount = sign * Bounded(which, (sbyte)bonus, adding: sign > 0);
             if (which == Stat.Endurance)

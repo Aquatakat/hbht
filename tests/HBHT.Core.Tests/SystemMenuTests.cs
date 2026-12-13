@@ -828,7 +828,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(-minutesAgo));
         return path;
 
-        static SaveStats Stats() => new(10, 10, 10, 10, 10, 10, 1);
+        static IReadOnlyDictionary<RecordId, int> Stats() => SaveStats.From([10, 10, 10, 10, 10, 10, 1]);
     }
 
     /// <summary>Lets a slide between saves finish.</summary>

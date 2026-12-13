@@ -223,14 +223,13 @@ public static class MenuDetailsBuilder
 
     private static readonly Dictionary<RecordId, float> Resisting = [];
 
-    private static readonly RecordId DexterityStat = StatId.Record(Characters.Stat.Dexterity), StealthSkill = new SkillId((int)Characters.Skill.Stealth).Record;
+    private static readonly RecordId DexterityStat = Characters.Stat.Dexterity.Record, StealthSkill = ((SkillId)Characters.Skill.Stealth).Record;
 
     private static string SkillName(Character? character, RecordId skill) =>
-        SkillId.TryFromRecord(skill) is { } id ? character?.Rules[id].Name ?? id.ToString() : skill.Key;
+        SkillId.TryOf(skill) is { } id ? character?.Rules.TryGet(id)?.Name ?? id.ToString() : skill.Key;
 
     private static string NameOf(RecordId stat, Character? character) =>
-        character is not null && int.TryParse(stat.Key, out var n) && n < CharacterRules.StatCount ? character.Rules[(Stat)n].Name
-            : int.TryParse(stat.Key, out var m) ? ((Stat)m).ToString() : stat.Key;
+        Characters.Stat.TryOf(stat) is { } s ? character?.Rules.TryGet(s)?.Name ?? s.ToString() : stat.Key;
 
     private static DetailLine Line(string text, bool indent = false) => new([new DetailText(text, TextColor)], [], indent);
 

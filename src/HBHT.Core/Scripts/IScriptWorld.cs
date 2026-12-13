@@ -24,25 +24,26 @@ public interface IScriptWorld
 
     /// <summary>
     /// The party's check of a skill, 0 to 21, rolled from <paramref name="random"/>
-    /// (<c>Party::SkillCheck</c>; see <see cref="Characters.Party.SkillCheck"/>).
+    /// (<c>Party::SkillCheck</c>; see <see cref="Characters.Party.SkillCheck"/>): its <c>script</c> check, the original's or a mod's.
     /// </summary>
-    int SkillCheck(int skill, IRandom random);
+    int SkillCheck(RecordId skill, IRandom random);
 
     /// <summary>
     /// Whether the map object that started a script remembers the party's check of a skill (<see cref="HBHT.Plugins.Records.SkillCheck.Forgotten"/>): all
     /// but 1.0's Troubadour.
     /// </summary>
-    bool RemembersSkillCheck(int skill) => true;
+    bool RemembersSkillCheck(RecordId skill) => true;
 
-    int BestStat(int stat);
+    /// <summary>The best modified value of a stat in the party, a mod's as the original's.</summary>
+    int BestStat(RecordId stat);
 
-    int WorstStat(int stat);
+    int WorstStat(RecordId stat);
 
     /// <summary>A party member's value of a stat, or 0 if <paramref name="member"/> isn't one.</summary>
-    int MemberStat(RecordId? member, int stat);
+    int MemberStat(RecordId? member, RecordId stat);
 
     /// <summary>The highest modified level of a skill among the living members (<c>Flags.SyncPartySkill</c>, <c>0x8001fac8</c>).</summary>
-    int BestSkill(int skill);
+    int BestSkill(RecordId skill);
 
     /// <summary>One of the calendar's or the weather's numbers.</summary>
     int WorldNumber(WorldValue value);

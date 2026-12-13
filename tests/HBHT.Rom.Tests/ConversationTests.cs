@@ -342,7 +342,7 @@ public sealed class ConversationTests(Na10Import fixture)
         Assert.Equal(ScriptStatus.Showing, conversation.Runner.Status);
         Assert.Contains(s.Cues.Seen, c => c is CameraCue { Shot: CameraShot.CutTo, Mark: 2 });
         var voxel = ChunkRecord.ObjectId(MapId, s.Wanderer.Party.Index);
-        Assert.NotNull(s.Game.Memory.Find(new Memory(voxel, MemoryKind.SkillCheck, 0)));
+        Assert.NotNull(s.Game.Memory.Find(new Memory(voxel, MemoryKind.SkillCheck, RecordId.Decimal(RecordTypes.Skill, 0))));
     }
 
     [Fact]
