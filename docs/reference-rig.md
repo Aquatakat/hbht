@@ -39,15 +39,16 @@ Resolve addresses against the project's symbol map, `tools/symbols/` (roadmap 0.
 
 ## Engine: Godot 4.7.2 (.NET)
 
-ADR 0002 has the Godot version pinned in the repository. `tools/godot.ps1` runs the pinned editor. On first use it downloads `Godot_v4.7.2-stable_mono_win64.zip` from the official GitHub release, checks it against the release's SHA-512 and unpacks it into the gitignored `.tools/godot/`. The editor runs self-contained (the `._sc_` file beside it), so its settings and caches stay in `.tools/` and don't touch another Godot install. The script runs the console build, so Godot's output and exit code reach the terminal. Every argument goes to Godot as given, the projects' own options with or without a `--` before them (Windows PowerShell drops the `--`), and an argument PowerShell reads as a list, such as `--at 16,62` typed at its prompt, is joined back with its commas.
+ADR 0002 has the Godot version pinned in the repository. `tools/godot.ps1` runs the pinned editor. On first use it downloads `Godot_v4.7.2-stable_mono_win64.zip` from the official GitHub release, checks it against the release's SHA-512 and unpacks it into the gitignored `.tools/godot/`. The editor runs self-contained (the `._sc_` file beside it), so its settings and caches stay in `.tools/` and don't touch another Godot install. The script runs the console build, so Godot's output and exit code reach the terminal. Every argument goes to Godot as given, the program's own options with or without a `--` before them (PowerShell drops the `--`, which only `--import` needs, [editor](systems/editor.md#the-command-line)), and an argument PowerShell reads as a list, such as `--at 16,62` typed at its prompt, is joined back with its commas.
 
 ```powershell
-tools/godot.ps1 --path src/HBHT.Editor --editor   # the editor
-tools/godot.ps1 --path src/HBHT.Editor            # run the project
-tools/godot.ps1 -ExePath                              # print the executable's path
+tools/godot.ps1 --path src/HBHT                   # the game
+tools/godot.ps1 --path src/HBHT --edit            # HBHT's editor
+tools/godot.ps1 --path src/HBHT --editor          # Godot's editor, over the project
+tools/godot.ps1 -ExePath                          # print the executable's path
 ```
 
-- **The pin is in two places:** the version and the hashes of the editors and the export templates in `tools/godot-pin.ps1` (which `tools/godot.ps1` and the packaging script share, [releases](systems/releases.md)), and `Godot.NET.Sdk/4.7.2` in each Godot project's `.csproj`. Change them together.
+- **The pin is in two places:** the version and the hashes of the editors and the export templates in `tools/godot-pin.ps1` (which `tools/godot.ps1` and the packaging script share, [releases](systems/releases.md)), and `Godot.NET.Sdk/4.7.2` in the `.csproj` of the Godot project and of each library that uses Godot's SDK (`HBHT.Views`, `HBHT.Game`, `HBHT.Editor`). Change them together.
 - **Godot projects state `TargetFramework` themselves.** The editor doesn't see `Directory.Build.props`, and if the `.csproj` has no `TargetFramework` it writes in its own default, `net8.0`, which can't reference the net10 libraries. Godot 4.7.2 runs net10 assemblies without trouble.
 - **No `.sln` is needed.** The editor builds the `.csproj`, and `dotnet build` builds Godot projects like any other, into `.godot/mono/temp/bin/`. The project's `.godot/` folder is a cache and is gitignored.
 
@@ -89,7 +90,7 @@ A check far into the story needn't be played to. A save of the port's is edited 
    - `sheet.cs <in> <out> --gold <n> --hour <h[:mm]> --days <n> --member <name> --stats <stat>=<n>,… --current <stat>=<n>,… --skills <skill>=<n>,… --spells <spell>=<level>,… --forget <spell,…|all> --weapon|--armor|--shield <item|none> --gear <item,…|none> --exp <total>[/<spendable>]` edits the party's sheets, the gold and the clock, each `--member`'s options until the next. Items and spells go by name or ID. It refuses what the pak's sheet can't hold (Stamina to 255, Endurance and Level to 63, the other stats to 31, skills to 14, spell levels 1–15) and a spell the original's load would drop: only unschooled ones and the member's school's (Star for Chaos), and Alaron's Elemental, Naming and Necromancy too. It prints the party as the save loads.
    - `flags.cs <save> <n,…>` prints flags, derived ones included, as the save loads: check the object's enabling flag holds, and that what should be hidden is.
 4. **Write it:** `hbht save to-pak <rom> <save> <slot>`. Close ares first, since it writes its pak back as it closes. The command keeps the pak as it was (`<pak>.<time>.bak`), and the story saves stay untouched in `- story saves.pak`, which the tests read. Tell the user which slot holds which save.
-5. **For the runtime,** the same JSON loads with `tools/godot.ps1 --path src/HBHT.Game --save <path>`. Keep it in the gitignored `out/` (the checks' saves are in `out/user-checks/`; combat parity's, in `out/parity/saves/`, were lost on 2026-11-13) and give the user the path: what Claude writes under `%LOCALAPPDATA%` lands in the Claude app's private copy, not the data folder the user's runtime reads.
+5. **For the runtime,** the same JSON loads with `tools/godot.ps1 --path src/HBHT --save <path>`. Keep it in the gitignored `out/` (the checks' saves are in `out/user-checks/`; combat parity's, in `out/parity/saves/`, were lost on 2026-11-13) and give the user the path: what Claude writes under `%LOCALAPPDATA%` lands in the Claude app's private copy, not the data folder the user's runtime reads.
 
 When the user reports back, the finding goes in the system's doc and the item comes off [user-checks](user-checks.md). The port's fixes follow [ADR 0018](adr/0018-the-port-fixes-bugs-and-sets-enhancements.md) and, for the game's data, [ADR 0029](adr/0029-content-fixes-wait-for-a-bugfix-mod.md).
 

@@ -290,8 +290,8 @@ public static class DataPaths
     private static string? _appFolder;
 
     /// <summary>
-    /// The folder the exported game or editor runs from, which the Godot apps hand in first thing (<c>AppLauncher.UseAppFolder</c>),
-    /// so a portable install is found. The CLI, the tests and the apps in development never set it.
+    /// The folder the exported program runs from, which its boot node hands in first thing (<c>AppFolder.Use</c>), so a portable
+    /// install is found. The CLI, the tests and the program in development never set it.
     /// </summary>
     public static void UseAppFolder(string? folder) => _appFolder = folder;
 

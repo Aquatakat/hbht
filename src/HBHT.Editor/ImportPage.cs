@@ -8,8 +8,8 @@ namespace HBHT.Editor;
 /// <summary>
 /// The import page (docs/systems/editor.md#the-import-page): the ROM to import, what an edited one changes, the player's choices about the Roog Cave's mushroom
 /// and the cracks between meshes (<see cref="ImportOptions"/>), and the importer run off the main thread with its steps shown. The editor shows it in place of the
-/// record browser when there's no current import, and in a window from the browser's Import ROM…. Started by the game
-/// (<see cref="AppLauncher.FromGame"/>), it ends with Play; otherwise with <see cref="Imported"/>.
+/// record browser when there's no current import, and in a window from the browser's Import ROM…. As the game's first run, it ends
+/// with Play, which starts the game in the same window; otherwise with <see cref="Imported"/>.
 /// </summary>
 public partial class ImportPage : VBoxContainer
 {
@@ -19,7 +19,7 @@ public partial class ImportPage : VBoxContainer
     private static readonly FontVariation Bold = new() { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = 0.7f };
 
     private readonly string _pluginsDirectory;
-    private readonly bool _fromGame;
+    private readonly Action? _playGame;
     private readonly LineEdit _rom = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, PlaceholderText = "The ROM file: .z64, .n64 or .v64" };
     private readonly Button _browse = new() { Text = "Browse..." };
     private readonly CheckBox _fix = new() { Text = "Fix the mushroom (recommended)" };
@@ -42,17 +42,17 @@ public partial class ImportPage : VBoxContainer
         Title = "A North American ROM of Aidyn Chronicles: The First Mage",
     };
 
-    /// <summary>The import finished, when the game didn't start the editor: the editor goes on with the new plugins.</summary>
+    /// <summary>The import finished, when it isn't the game's first run: the editor goes on with the new plugins.</summary>
     public event Action? Imported;
 
     /// <summary>Whether the importer is running, when the page can't be closed.</summary>
     public bool Busy { get; private set; }
 
     /// <param name="pluginsDirectory">The plugins folder the base plugin goes in.</param>
-    /// <param name="fromGame">The game started the editor for this: it ends with Play, which starts the game and closes the editor.</param>
-    public ImportPage(string pluginsDirectory, bool fromGame)
+    /// <param name="play">Set for the game's first run: the page ends with Play, which calls it to start the game.</param>
+    public ImportPage(string pluginsDirectory, Action? play)
     {
-        (_pluginsDirectory, _fromGame) = (pluginsDirectory, fromGame);
+        (_pluginsDirectory, _playGame) = (pluginsDirectory, play);
         CustomMinimumSize = new Vector2(680, 0);
         // Everything on the page a size up from the editor's 16, and the sections spaced by the gaps below rather than evenly.
         Theme = new Theme { DefaultFontSize = 18 };
@@ -208,7 +208,7 @@ public partial class ImportPage : VBoxContainer
             GD.PushWarning($"Couldn't remember the ROM: {e.Message}");
         }
         GD.Print($"Imported {path} to {_pluginsDirectory}.");
-        if (_fromGame)
+        if (_playGame is not null)
         {
             Busy = false;
             Say("The import is complete.");
@@ -259,14 +259,8 @@ public partial class ImportPage : VBoxContainer
         _editsBox.Visible = _editsGap.Visible = true;
     }
 
-    /// <summary>Starts the game and closes the editor, or says to start it if it can't.</summary>
-    private void Play()
-    {
-        if (AppLauncher.LaunchGame())
-            GetTree().Quit();
-        else
-            Say("The game couldn't be started, but the import completed successfully. Close this window and run hbht.", problem: true);
-    }
+    /// <summary>Starts the game in this window.</summary>
+    private void Play() => _playGame?.Invoke();
 
     private void SetBusy(bool busy)
     {

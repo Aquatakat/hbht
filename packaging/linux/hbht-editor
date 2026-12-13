@@ -1,0 +1,4 @@
+#!/bin/sh
+# hbht-editor: HBHT is one program, and this starts it beside this script as the editor, on Forward+ whatever renderer the
+# player chose for the game, as under Compatibility the editor draws dark (docs/systems/releases.md#one-program).
+exec "$(dirname "$(readlink -f "$0")")/hbht" --edit --rendering-method forward_plus "$@"

@@ -3,8 +3,9 @@
 #        tools/godot.ps1 -ExePath    # print the executable's path and exit
 #
 # Examples:
-#   tools/godot.ps1 --path src/HBHT.Editor --editor
-#   tools/godot.ps1 --path src/HBHT.Editor
+#   tools/godot.ps1 --path src/HBHT               # the game
+#   tools/godot.ps1 --path src/HBHT --edit        # HBHT's editor
+#   tools/godot.ps1 --path src/HBHT --editor      # Godot's editor, over the project
 #
 # The version and its hashes are in tools/godot-pin.ps1, which fetches the
 # editor from the official GitHub release, checks it against the release's

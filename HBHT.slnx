@@ -2,10 +2,12 @@
   <Folder Name="/src/">
     <Project Path="src/HBHT.Cli/HBHT.Cli.csproj" />
     <Project Path="src/HBHT.Core/HBHT.Core.csproj" />
-    <Project Path="src/HBHT.Game/HBHT.Game.csproj">
+    <Project Path="src/HBHT/HBHT.csproj">
       <BuildType Project="Debug" />
     </Project>
+    <Project Path="src/HBHT.Game/HBHT.Game.csproj" />
     <Project Path="src/HBHT.Editor/HBHT.Editor.csproj" />
+    <Project Path="src/HBHT.EditorLauncher/HBHT.EditorLauncher.csproj" />
     <Project Path="src/HBHT.Plugins/HBHT.Plugins.csproj" />
     <Project Path="src/HBHT.Rom/HBHT.Rom.csproj" />
     <Project Path="src/HBHT.Views/HBHT.Views.csproj" />

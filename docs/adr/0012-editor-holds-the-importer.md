@@ -1,6 +1,6 @@
-# 0012. The editor holds the importer and is the first run, and code flows one way
+# 0012. The editor holds the importer, its import page is the first run, and code flows one way
 
-Status: Accepted · Oct 3, 2026 · Revised Dec 12, 2026
+Status: Accepted · Oct 3, 2026 · Revised Dec 13, 2026
 
 ## Context
 
@@ -12,18 +12,21 @@ Separately, the runtime and the editor share code, and sharing had come to run b
 
 ## Decision
 
-### First run goes through the editor
+### First run is the editor's import page
 
-1. The player runs the game. With no base plugin, or one an older importer wrote, the runtime starts the editor and closes.
-2. The editor finds no plugins and offers a "Pick your ROM" screen, filling the window.
-3. It imports the ROM into the data folder's `aidyn.base`.
-4. It offers **Play**, which closes the editor and starts the runtime, or **Editor**, which brings up the editor's controls in the same window.
+The game and the editor are one program, `hbht` ([releases](../systems/releases.md#one-program)), whose Godot project starts one or the other; `hbht-editor` starts it as the editor.
+
+1. The player runs the game. With no base plugin, or one an older importer wrote, the program shows the editor's import page in the game's window instead of the game.
+2. The page imports the ROM into the data folder's `aidyn.base`.
+3. It offers **Play**, which starts the game in the same window.
+
+Run as the editor with no current import, the editor opens on the same page, and goes on into its record browser once it has imported.
 
 The importer stays a library in `HBHT.Rom.Import`, which the editor and `hbht import` both run. There's no third program.
 
 ### Which projects read the ROM
 
-- **The runtime never references `HBHT.Rom`** ([0001](0001-importer-owns-the-rom.md)).
+- **The runtime never references `HBHT.Rom`** ([0001](0001-importer-owns-the-rom.md)). The program's own project references the runtime and the editor, and only it holds both; a run as the game doesn't load the editor or `HBHT.Rom`.
 - **The editor references it** for the importer and for reading checkpoints. It still never decodes Borgs to show them: what it shows is what the importer wrote ([0010](0010-editor-reads-plugins.md)).
 
 ### Code flows one way: core, then views, then runtime, then editor
@@ -35,7 +38,5 @@ The importer stays a library in `HBHT.Rom.Import`, which the editor and `hbht im
 
 ## Consequences
 
-- Until the first-run screen exists, the runtime tells the player to run `hbht import`.
-- How the runtime starts the editor depends on how the two Godot projects ship, which is Phase 6's packaging. Exporting them as one program with two scenes would also do.
-- The editor's **Import ROM…** becomes the first-run screen's import, with progress shown.
-- Nothing in `HBHT.Game` uses `HBHT.Editor`.
+- The editor's **Import ROM…** opens the same page, with progress shown.
+- Nothing in `HBHT.Game` uses `HBHT.Editor`. The program's boot node, which knows both, decides which starts.

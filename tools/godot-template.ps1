@@ -284,7 +284,7 @@ function Get-GodotMissingClassesPath([string]$template) {
 # in its data folder, refer to.
 function Get-GodotClassesUsed([string]$dataFolder) {
     $used = [Collections.Generic.HashSet[string]]::new()
-    foreach ($dll in Get-ChildItem -LiteralPath $dataFolder -Filter 'HBHT.*.dll' -File) {
+    foreach ($dll in Get-ChildItem -LiteralPath $dataFolder -Filter 'HBHT*.dll' -File) {
         $stream = [IO.File]::OpenRead($dll.FullName)
         $pe = [Reflection.PortableExecutable.PEReader]::new($stream)
         try {

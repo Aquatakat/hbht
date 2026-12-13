@@ -1,10 +1,14 @@
 <Project Sdk="Godot.NET.Sdk/4.7.2">
 
   <PropertyGroup>
-    <!-- Explicit, or the Godot editor writes its own default (net8.0) into this file. -->
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>HBHT.Game</RootNamespace>
-    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <!--
+      The runtime, a Godot class library that the one Godot project, src/HBHT, starts (docs/systems/releases.md). Godot's SDK is
+      for its source generators, without which no node's _Ready or _Process is called; no script path is generated, as Godot gives
+      the library's nodes scripts of their own as code makes them (ADR 0022).
+    -->
+    <GodotDisabledSourceGenerators>ScriptPathAttribute</GodotDisabledSourceGenerators>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,16 +22,5 @@
   <ItemGroup>
     <Using Include="HBHT.Views" />
   </ItemGroup>
-
-  <ItemGroup>
-    <!-- The hot code reaches the optimizing JIT: by default the runtime waits for 100 ms without new methods compiled before promoting
-         any, which a game loop never gives it, and the battle camera's planner ran about three times slower for minutes
-         (docs/systems/runtime.md, "How the core is built"). The Godot editor's binary hosts .NET with its own runtimeconfig and doesn't read this one, so tools/godot.ps1 sets
-         it in the environment too; whether an export reads it is untested. The startup log says which took. -->
-    <RuntimeHostConfigurationOption Include="System.Runtime.TieredCompilation.CallCountingDelayMs" Value="0" />
-  </ItemGroup>
-
-  <!-- How the export publishes: trimmed, without the debugger's files. -->
-  <Import Project="../Godot.Export.props" />
 
 </Project>

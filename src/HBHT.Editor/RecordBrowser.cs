@@ -339,7 +339,7 @@ public partial class RecordBrowser : Control
     /// <summary>The import page in a window, into the plugins folder shown, which is loaded again once it's imported.</summary>
     private void ShowImport()
     {
-        var page = new ImportPage(_pluginsDirectory, fromGame: false);
+        var page = new ImportPage(_pluginsDirectory, play: null);
         var margin = new MarginContainer();
         foreach (var side in new[] { "left", "top", "right", "bottom" })
             margin.AddThemeConstantOverride("margin_" + side, 16);

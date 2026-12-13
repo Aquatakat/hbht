@@ -1,32 +1,38 @@
 ; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
 
 config_version=5
 
 [application]
 
 config/name="HBHT"
-run/main_scene="res://Main.tscn"
 config/version="0"
+run/main_scene="res://Main.tscn"
+config/project_settings_override="user://renderer.cfg"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://icon.png"
-config/project_settings_override="user://renderer.cfg"
-
-[dotnet]
-
-project/assembly_name="HBHT.Game"
 
 [display]
 
 window/size/viewport_width=1280
 window/size/viewport_height=960
 
+[dotnet]
+
+project/assembly_name="HBHT"
+
 [physics]
 
 2d/physics_engine="Dummy"
 3d/physics_engine="Dummy"
-
 common/physics_interpolation=true
 
 [rendering]
 
 textures/vram_compression/import_etc2_astc=true
+limits/global_shader_variables/buffer_size=1048576

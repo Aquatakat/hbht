@@ -3,7 +3,8 @@
   `wix build`, passing the version, the laid-out folder and the license as RTF:
     -d Version=N.0.0 -d AppDir=<folder> -d LicenseRtf=<License.rtf> -d Icon=<hbht.ico>
 
-  Per-machine, into Program Files\HBHT, with Start menu shortcuts for both apps. The
+  Per-machine, into Program Files\HBHT, with Start menu shortcuts for the game (hbht.exe)
+  and the editor (hbht-editor.exe, which starts hbht.exe as the editor). The
   UpgradeCode never changes: it is how a new release finds and replaces the old one.
   The installer never writes the player's data folder (%LOCALAPPDATA%\HBHT), so
   uninstalling leaves it alone.
@@ -39,7 +40,7 @@
 
   <Fragment>
     <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
-      <!-- Everything laid out: the executables, the PCKs, the .NET data folders, LICENSE and README.md. -->
+      <!-- Everything laid out: hbht.exe with its PCK and .NET data folder, hbht-editor.exe, LICENSE and README.md. -->
       <Files Include="$(var.AppDir)\**" />
       <!-- The shortcuts are in the all-users Start menu. Windows Installer's checks (ICE43,
            ICE57) want a shortcut's component kept by a per-user registry value, which this is. -->

@@ -12,7 +12,7 @@ A record here is a decision that binds work across systems: something a session 
 | # | Decision |
 | --- | --- |
 | [0001](0001-importer-owns-the-rom.md) | The runtime never reads the ROM. An importer turns it into the base plugin, `aidyn.base`, so the base game is a mod like any other |
-| [0002](0002-godot-and-csharp.md) | Godot 4 with C#, as plain .NET projects the two Godot projects reference |
+| [0002](0002-godot-and-csharp.md) | Godot 4 with C#, as plain .NET projects the Godot project references |
 | [0003](0003-headless-rules-core.md) | Game rules live in a headless C# library, `HBHT.Core`: state is plain data, presentation goes out through hosts, and nothing is read but what it's handed |
 | [0004](0004-record-ids.md) | Record IDs are `<namespace>:<type>/<key>`. Base keys mirror the original's numbers, a key names one thing, and handles never leave the process |
 | [0005](0005-plugin-format.md) | Plugins are JSON with comments, merged field by field, with keyed lists and a conflict report. Assets are open formats, but a sequence's events. The base plugin's chunks and scripts load lazily |

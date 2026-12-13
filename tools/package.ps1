@@ -7,12 +7,12 @@
 # macOS isn't packaged (docs/systems/releases.md#macos).
 #
 # It fetches the pinned Godot into .tools/ (tools/godot-pin.ps1), builds HBHT's own export
-# template from the pinned source on first use (tools/godot-template.ps1), exports both Godot
-# projects with it, lays them out side by side and
-# writes the packages into out/packages/ (gitignored). -Version is the release number,
+# template from the pinned source on first use (tools/godot-template.ps1), exports the Godot
+# project, src/HBHT, with it, puts hbht-editor beside it and writes the packages into
+# out/packages/ (gitignored). -Version is the release number,
 # which the release workflow passes; a local build without one is 0. The working tree is
 # left as it was: the version written into project.godot and the files the export needs
-# beside each project are put back or removed afterwards.
+# beside the project are put back or removed afterwards.
 #
 # PowerShell 7 on Windows or Linux. The workflow, .github/workflows/release.yml,
 # runs this same script on each runner.
@@ -40,11 +40,9 @@ $name = "HBHT-beta-$Version"
 $work = Join-Path $OutDir "work-$platform"
 if ($platform -eq 'macos') { throw "macOS isn't packaged: docs/systems/releases.md#macos says why and how to bring it back" }
 
-# The two apps: the Godot project and the executable (and PCK) name.
-$apps = @(
-    @{ Project = 'HBHT.Game';   Exe = 'hbht' }
-    @{ Project = 'HBHT.Editor'; Exe = 'hbht-editor' }
-)
+# The program: the Godot project and the executable (and PCK) name. hbht-editor beside it starts
+# it as the editor (docs/systems/releases.md#one-program).
+$app = @{ Project = 'HBHT'; Exe = 'hbht' }
 
 function Invoke-Native([string]$exe, [string[]]$arguments) {
     & $exe @arguments
@@ -153,14 +151,13 @@ function ConvertTo-Rtf([string]$text) {
 function New-WindowsPackages {
     $stage = Join-Path $work 'HBHT'
     Reset-Folder $stage
-    foreach ($app in $apps) {
-        Export-App $app 'Windows Desktop' (Join-Path $stage "$($app.Exe).exe")
-        Assert-Exists @(
-            (Join-Path $stage "$($app.Exe).exe"),
-            (Join-Path $stage "$($app.Exe).pck"),
-            (Join-Path $stage "data_$($app.Project)_windows_x86_64"))
-        Assert-TemplateClasses (Join-Path $stage "data_$($app.Project)_windows_x86_64")
-    }
+    Export-App $app 'Windows Desktop' (Join-Path $stage "$($app.Exe).exe")
+    Assert-Exists @(
+        (Join-Path $stage "$($app.Exe).exe"),
+        (Join-Path $stage "$($app.Exe).pck"),
+        (Join-Path $stage "data_$($app.Project)_windows_x86_64"))
+    Assert-TemplateClasses (Join-Path $stage "data_$($app.Project)_windows_x86_64")
+    Publish-EditorLauncher $stage
     Copy-Item (Join-Path $repo 'LICENSE'), (Join-Path $repo 'README.md') $stage
 
     # The portable zip: the same folder with portable.txt, which keeps the data beside it.
@@ -204,43 +201,34 @@ function New-WindowsPackages {
     Write-Host "Wrote $msi"
 }
 
-# The two apps share most of their files: the same engine (Linux's exports leave the
-# template as it is) and the same .NET runtime. Each of the editor's that the game has
-# too becomes a hard link to the game's, which tar keeps, so the tarball holds it once
-# and unpacks it once.
-function Join-SameFiles([string]$stage) {
-    $pairs = @(@{ From = $apps[0].Exe; To = $apps[1].Exe })
-    $gameData = "data_$($apps[0].Project)_linuxbsd_x86_64"
-    $editorData = "data_$($apps[1].Project)_linuxbsd_x86_64"
-    foreach ($file in Get-ChildItem -LiteralPath (Join-Path $stage $editorData) -File) {
-        $pairs += @{ From = "$gameData/$($file.Name)"; To = "$editorData/$($file.Name)" }
+# hbht-editor.exe, which starts hbht.exe as the editor: a small program published ahead of time, so
+# it needs no .NET of its own, with the editor's name and the release's number in its version
+# resource. The ahead-of-time compiler links with Visual Studio's C++ tools, which it finds with
+# vswhere, which isn't on the path by default.
+function Publish-EditorLauncher([string]$stage) {
+    $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
+    if ((Test-Path -LiteralPath (Join-Path $installer 'vswhere.exe')) -and $env:PATH -notlike "*$installer*") {
+        $env:PATH = "$installer;$env:PATH"
     }
-    $linked = 0
-    foreach ($pair in $pairs) {
-        $from = Join-Path $stage $pair.From
-        $to = Join-Path $stage $pair.To
-        if (-not (Test-Path -LiteralPath $from)) { continue }
-        if ((Get-FileHash -LiteralPath $from).Hash -ne (Get-FileHash -LiteralPath $to).Hash) { continue }
-        Invoke-Native ln @('-f', $from, $to)
-        $linked++
-    }
-    Write-Host "Linked $linked of the editor's files to the game's"
+    $out = Join-Path $work 'launcher'
+    Invoke-Native dotnet @('publish', (Join-Path $repo 'src/HBHT.EditorLauncher'), '-c', 'Release', '-r', 'win-x64',
+        "-p:Version=$Version.0.0", '-o', $out)
+    Copy-Item -LiteralPath (Join-Path $out 'hbht-editor.exe') -Destination $stage
 }
 
 function New-LinuxPackage {
     $stage = Join-Path $work $name
     Reset-Folder $stage
-    foreach ($app in $apps) {
-        Export-App $app 'Linux' (Join-Path $stage $app.Exe)
-        Assert-Exists @(
-            (Join-Path $stage $app.Exe),
-            (Join-Path $stage "$($app.Exe).pck"),
-            (Join-Path $stage "data_$($app.Project)_linuxbsd_x86_64"))
-        Assert-TemplateClasses (Join-Path $stage "data_$($app.Project)_linuxbsd_x86_64")
-        Invoke-Native chmod @('+x', (Join-Path $stage $app.Exe))
-    }
+    Export-App $app 'Linux' (Join-Path $stage $app.Exe)
+    Assert-Exists @(
+        (Join-Path $stage $app.Exe),
+        (Join-Path $stage "$($app.Exe).pck"),
+        (Join-Path $stage "data_$($app.Project)_linuxbsd_x86_64"))
+    Assert-TemplateClasses (Join-Path $stage "data_$($app.Project)_linuxbsd_x86_64")
+    # hbht-editor, which starts hbht as the editor, is a shell script here.
+    Copy-Item -LiteralPath (Join-Path $repo 'packaging/linux/hbht-editor') -Destination $stage
+    Invoke-Native chmod @('+x', (Join-Path $stage $app.Exe), (Join-Path $stage 'hbht-editor'))
     Copy-Item (Join-Path $repo 'LICENSE'), (Join-Path $repo 'README.md') $stage
-    Join-SameFiles $stage
     $tar = Join-Path $OutDir "$name-linux-x86_64.tar.gz"
     Invoke-Native tar @('-czf', $tar, '-C', $work, $name)
     Write-Host "Wrote $tar"

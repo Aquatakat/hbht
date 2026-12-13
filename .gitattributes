@@ -1,0 +1,2 @@
+# A shell script keeps LF wherever it is checked out, or its #! line breaks on Linux.
+packaging/linux/hbht-editor text eol=lf

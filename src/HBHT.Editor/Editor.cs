@@ -23,20 +23,27 @@ namespace HBHT.Editor;
 /// <c>--details 1</c>, and <c>--press &lt;a,b,up,down&gt;</c> presses those buttons in turn after. <c>--roll 1</c> rolls a
 /// loot table's page, or opens the container a map object's page picks, in the loot window, whose buttons
 /// <c>--press</c> also takes, with <c>left</c> and <c>right</c>. <c>--look 1</c>, after the wait, looks through a camera object's page's camera. <c>--ui-screenshot &lt;png&gt;</c> saves the UI screen too, in its own pixels,
-/// before it's scaled up. With no current import it shows the import page (<see cref="ImportPage"/>) instead: <c>--from-game 1</c>,
-/// which the game passes, ends it with Play, and <c>--rom &lt;path&gt;</c>, <c>--keep-mushroom 1</c>, <c>--keep-seams 1</c> and <c>--import 1</c> fill it in
-/// and press Import.
+/// before it's scaled up. With no current import it shows the import page (<see cref="ImportPage"/>) instead, and
+/// <c>--rom &lt;path&gt;</c>, <c>--keep-mushroom 1</c>, <c>--keep-seams 1</c> and <c>--import 1</c> fill it in and press Import. The program
+/// starts the editor with <c>--edit</c>, and with no current import shows it as the import page alone, ending with Play (<see cref="Play"/>).
 /// </remarks>
 public partial class Editor : Control
 {
     private readonly RecordBrowser _records = new() { Name = "Plugins" };
     private string? _uiShot;
 
-    /// <summary>A portable install's data folder is found before any field reads a path, such as the browser's plugins folder.</summary>
-    static Editor() => AppLauncher.UseAppFolder();
+    /// <summary>
+    /// Set when the game has no current import and shows the import page alone: what its Play does once it has imported, which is to
+    /// start the game in the same window. The editor then never goes on to the record browser.
+    /// </summary>
+    public Action? Play { get; init; }
 
     public override void _Ready()
     {
+        // The editor moves what it draws as frames come, not in physics ticks, which the program interpolates for the game.
+        PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
+        // The whole window: the program's boot node makes the editor by code, under a plain Node, so nothing else lays it out.
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         GD.Print(JitReport.Line());
         // Lit meshes are lit as the RSP lights them, by the game's sky, as in the runtime (ADR 0010), not by Godot's lights.
@@ -116,12 +123,13 @@ public partial class Editor : Control
 
     /// <summary>
     /// With no current import, the import page in the browser's place (editor.md#the-import-page): true once it's imported and the
-    /// editor is to go on, false if it stays on the page, as it does when the game started it (Play ends it) or a screenshot was taken.
+    /// editor is to go on, false if it stays on the page, as it does for the game's first run (<see cref="Play"/> ends it) or once a
+    /// screenshot was taken.
     /// <c>--rom</c>, <c>--keep-mushroom 1</c>, <c>--keep-seams 1</c> and <c>--import 1</c> fill it in and press Import, for scripts.
     /// </summary>
     private async Task<bool> ImportFirstAsync(string plugins, Dictionary<string, string> args, string? png)
     {
-        var page = new ImportPage(plugins, AppLauncher.StartedFromGame(CommandLine.Args()));
+        var page = new ImportPage(plugins, Play);
         var center = new CenterContainer();
         center.SetAnchorsPreset(LayoutPreset.FullRect);
         center.AddChild(page);
