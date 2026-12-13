@@ -37,6 +37,9 @@ public sealed partial class StartEarlyTests
     private Dictionary<string, PlannerMeasure> OriginalTurnsFights()
     {
         var names = ScriptedFights;
+        // The import first, on the test's thread: without a ROM its skip would reach xUnit wrapped in the loop's AggregateException,
+        // which xUnit takes for a failure, not a skip (CI has no ROMs).
+        _ = Set;
         var got = new PlannerMeasure[names.Length];
         Parallel.For(0, names.Length, i => got[i] = OriginalTurnsFight(names[i]));
         return names.Zip(got).ToDictionary(p => p.First, p => p.Second);
