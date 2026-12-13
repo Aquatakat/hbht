@@ -63,6 +63,9 @@ public sealed class SkillCheckRules(IReadOnlyList<SkillRecord> skills, IReadOnly
             _ => null,
         } : null;
 
+    /// <summary>A skill's checks, or null if it has none.</summary>
+    public SkillChecks? Of(SkillId skill) => skill.Slot >= 0 && skill.Slot < skills.Count ? skills[skill.Slot].Checks : null;
+
     /// <summary>The first skill, in slot order, with a check for <paramref name="use"/>, and the check; null if none has one.</summary>
     public (SkillId Skill, SkillCheck Check)? For(CheckUse use)
     {

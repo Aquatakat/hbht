@@ -47,7 +47,10 @@ public sealed record EntityRecord(
 /// <summary>An entity's character sheet as it starts (<c>EntityDB::Load</c>, <c>Entity::Init</c>).</summary>
 /// <param name="Category">Only <see cref="EntityCategory.Chaos"/> is tested: Charming fails on it.</param>
 /// <param name="Aspect">Its aspect (<c>aidyn:aspect/n</c>, docs/systems/magic.md#the-records): the time of day and the moon tell on how it fights and casts. Every base entity has one.</param>
-/// <param name="School">The school whose spells it can learn (<c>aidyn:school/n</c>), with the unschooled's.</param>
+/// <param name="School">
+/// Its school (<c>aidyn:school/n</c>): whose spells it can learn, with the unschooled's, or every school's for one that
+/// <see cref="SchoolRecord.LearnsEverySchool"/>, unless it says which itself (<paramref name="Learns"/>).
+/// </param>
 /// <param name="TrueNameFlag">
 /// While this flag is set, the character has a True Name even if <paramref name="TrueName"/> is false. It's Alaron's, set when
 /// the Roog cinematic ends (<c>CharExp::Init</c>).
@@ -76,6 +79,11 @@ public sealed record EntityRecord(
 /// <param name="SoleWeapon">
 /// The only weapon it can equip (<c>Entity::canEquipWeapon</c>): Niesen's Archmage Staff. Null for everyone else.
 /// </param>
+/// <param name="Learns">
+/// The schools whose spells it may learn, in place of its school's (docs/systems/characters.md#training): someone who learns one of two
+/// schools. The unschooled's are among them only if it lists the unschooled (<c>aidyn:school/4</c>). None, as every base entity, and its
+/// school says, as 1.0's inlined test does (<c>Party.ReadScroll</c> <c>0x80075F90</c>, <c>Training.TrainSpell</c> <c>0x80039764</c>).
+/// </param>
 public sealed record EntitySheet(
     EntityCategory Category,
     RecordId? Aspect,
@@ -97,7 +105,8 @@ public sealed record EntitySheet(
     int Experience,
     RecordId? Chest,
     RecordId? TrueNameFlag = null,
-    RecordId? SoleWeapon = null)
+    RecordId? SoleWeapon = null,
+    IReadOnlyList<RecordId>? Learns = null)
 {
     /// <summary>Its base value of an attribute, 0 if the sheet leaves it out.</summary>
     public int Attribute(RecordId stat) => Attributes.GetValueOrDefault(stat);

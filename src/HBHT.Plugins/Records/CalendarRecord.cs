@@ -46,3 +46,18 @@ public sealed record MoonCycle(int Days, IReadOnlyList<MoonTurn> Turns);
 /// <param name="Waxing">Which crescent or quarter is drawn: the waxing one or the waning.</param>
 /// <param name="Hour">The hour of that day: 0, but noon for two of 1.0's.</param>
 public sealed record MoonTurn(int Day, int Phase, bool Waxing, int Hour = 0);
+
+/// <summary>The part of the day that content sees (<c>TerrainStruct.partOfDay</c>): five, which aspects' factors, flags and the weather count on, from the hours the calendar's <see cref="DayHours"/> gives (docs/systems/weather.md#the-calendar).</summary>
+public enum PartOfDay
+{
+    /// <summary>From 6:00, as the base calendar has it (<see cref="DayHours"/>).</summary>
+    Morning,
+    /// <summary>From 9:00.</summary>
+    Midday,
+    /// <summary>From 12:00.</summary>
+    Afternoon,
+    /// <summary>From 18:00.</summary>
+    Evening,
+    /// <summary>From 21:00 to 6:00.</summary>
+    Night,
+}

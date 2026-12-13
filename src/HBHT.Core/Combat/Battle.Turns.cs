@@ -16,9 +16,6 @@ public sealed partial class Battle
     /// <summary>The combat strings' "%s joins the battle" (offset 0x7C), a newcomer's turn's line.</summary>
     public const int JoinsTheBattle = 0x7C;
 
-    /// <summary>The combat strings' performing line (offset 0xD0), a performer's turn's line.</summary>
-    public const int KeepsPerforming = 0xD0;
-
     /// <summary>The combat strings' "%s is victorious" (offset 0x08).</summary>
     public const int Victorious = 0x08;
 
@@ -369,6 +366,10 @@ public sealed partial class Battle
     /// <remarks>
     /// The AI checks whether it flees first (<see cref="CheckFlee"/>); a flask or spell carried over is session 9's.
     /// </remarks>
+    // A performer's turn's line (TurnOrder.BeginTurn, 0x8006AAB0), its performance's ActionText.Continues, in place of the turn's own.
+    private string? KeepsPerforming(Combatant combatant) =>
+        combatant.Performing && PerformanceText?.Continues is { } line ? ActionText.Fill(line, user: combatant.Sheet.Name) : null;
+
     private void BeginTurn(Combatant combatant)
     {
         CameraOwner = combatant;
@@ -377,11 +378,11 @@ public sealed partial class Battle
         if (combatant.Flags.HasFlag(CombatantFlags.Newcomer))
         {
             combatant.Flags &= ~CombatantFlags.Newcomer;
-            Write(Line(combatant.Performing ? KeepsPerforming : JoinsTheBattle, combatant));
+            Write(KeepsPerforming(combatant) ?? Line(JoinsTheBattle, combatant));
         }
         else
         {
-            Write(Line(combatant.Performing ? KeepsPerforming : BeginsAction, combatant));
+            Write(KeepsPerforming(combatant) ?? Line(BeginsAction, combatant));
         }
         combatant.SyncFromBody(this);
         combatant.SaveStartPosition();

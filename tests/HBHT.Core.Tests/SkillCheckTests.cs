@@ -41,14 +41,33 @@ public sealed class SkillCheckTests
         return party;
     }
 
+    /// <summary>
+    /// A mod's lock levels (docs/systems/characters.md#skill-checks): with a reach of 12, a thief whose gear takes Thief to 12 picks a lock of 11, which 1.0's
+    /// 10 puts beyond anyone, and the lines' bands are its own, "a little" under 1 past and "definitely" under 2.
+    /// </summary>
+    [Fact]
+    public void AModsLockLevelsSayHowFarAPickerReaches()
+    {
+        var rules = RulesWith((slot, checks) => slot == 8 ? checks! with { LockLevels = new LockLevels(12, 1, 2) } : checks);
+        var master = Member(rules, 0, new SkillLevels(Thief: 10));
+        master.Skills.Modify(Skill.Thief, 2);
+        Assert.Equal(LockResult.Picked, Containers.PickLock(PartyOf(rules, master), 11));
+        Assert.Equal(LockResult.FarBeyond, Containers.PickLock(PartyOf(rules, master), 12));
+
+        var party = PartyOf(rules, Member(rules, 0, new SkillLevels(Thief: 9)));
+        Assert.Equal(LockResult.JustBeyond, Containers.PickLock(party, 9));
+        Assert.Equal(LockResult.Beyond, Containers.PickLock(party, 10));
+        Assert.Equal(LockResult.FarBeyond, Containers.PickLock(party, 11));
+    }
+
     [Fact]
     public void AModMovesLockpickingToAnotherSkill()
     {
-        // Thief's lock check goes to Mechanic, with a Stamina of 4 less the level, at least 2.
+        // Thief's lock check goes to Mechanic, with a Stamina of 4 less the level, at least 2, and its levels with it.
         var rules = RulesWith((slot, checks) => slot switch
         {
-            8 => checks! with { Lock = null },
-            4 => checks! with { Lock = new SkillCheck(Stamina: new SkillStamina(4, Least: 2)) },
+            8 => checks! with { Lock = null, LockLevels = null },
+            4 => checks! with { Lock = new SkillCheck(Stamina: new SkillStamina(4, Least: 2)), LockLevels = new LockLevels(10, 3, 6) },
             _ => checks,
         });
         var thief = Member(rules, 0, new SkillLevels(Thief: 9));

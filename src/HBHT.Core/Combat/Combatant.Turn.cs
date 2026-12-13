@@ -68,6 +68,7 @@ public sealed partial class Combatant
         {
             battle.TroubadourBonus = 0;
             battle.Performance = null;
+            battle.PerformanceText = null;
         }
     }
 

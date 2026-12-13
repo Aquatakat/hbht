@@ -308,7 +308,7 @@ public sealed class SpellFx
                 Glow(cast.Caster);
                 Glow(cast.Target);
                 if (cast.Effects.OfType<PartOfDayEffect>().FirstOrDefault() is { } partOfDay)
-                    _clock?.ShowTimeOfDay(partOfDay.Night ? 1.0f : 0.5f, TimeEaseTicks);
+                    _clock?.ShowTimeOfDay(partOfDay.SkyHour / 24f, TimeEaseTicks);
                 if (cast.HoldsPose)
                     Hold(cast.Target);
                 break;

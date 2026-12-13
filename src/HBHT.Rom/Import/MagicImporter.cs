@@ -220,7 +220,9 @@ internal static class MagicImporter
             F(0x0333, "Wraith Touch", 36, [new DrainStatEffect(wraithStats, new Dice(2))], UntilBattleEnds, Resisted.Always),
             F(0x0314, "Control Zombies", 84, [new CharmEffect()], Lasting, Resisted.Always, new TargetFilter(Entities: [zombie, plagueZombie])),
             F(0x0315, "Crushing Death", 13, [Hit(4)], resisted: Resisted.Always),
-            F(0x0316, "Darkness", 85, [new PartOfDayEffect(Night: true)], Lasting),
+            // Entity.SetLight (0x80071BDC) holds night, 4 (0x80071CAC), or midday, 1 (0x80071CB0); CombatSpellFx.Start eases the sky to 1.0 of
+            // a day (0x8008C604), the coming midnight, or 0.5 (0x8008C624), noon.
+            F(0x0316, "Darkness", 85, [new PartOfDayEffect(PartOfDay.Night, SkyHour: 24)], Lasting),
             F(0x0317, "Haste", 73, [new FieldRadiusEffect(Magnitude.Per(1))], Lasting),
             F(0x0318, "Exhaustion", 34, [Boost(Stamina, -2)], Lasting, Resisted.Always),
             F(0x0319, "Stamina", 54, [Boost(Stamina, 2)], Lasting),
@@ -246,7 +248,7 @@ internal static class MagicImporter
             F(0x0329, "Dexterity", 56, [Boost(Dexterity, 2)], Lasting),
             F(0x032A, "Clumsiness", 35, [Boost(Dexterity, -2)], Lasting, Resisted.Always),
             F(0x032B, "Frozen Doom", 42, [new ImmobiliseEffect(Immune: immuneShadow)], Lasting, Resisted.Always),
-            F(0x032D, "Light", 85, [new PartOfDayEffect(Night: false)], Lasting),
+            F(0x032D, "Light", 85, [new PartOfDayEffect(PartOfDay.Midday, SkyHour: 12)], Lasting),
             F(0x032E, "Stealth", 0, [new SkillEffect(Skill(Stealth), Magnitude.Per(6))], Lasting),
             F(0x032F, "Stellar Gravity", 41, [new FieldRadiusEffect(Magnitude.Per(-1))], Lasting, Resisted.Always),
             F(0x0330, "Web Of Starlight", 43, [new ImmobiliseEffect(Escape: 2, Immune: immuneShadow), Burn(2)], Lasting, Resisted.Always),
