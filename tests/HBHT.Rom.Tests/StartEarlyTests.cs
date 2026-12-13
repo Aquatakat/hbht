@@ -267,24 +267,25 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     }
 
     [Fact]
-    public void UnderStartEarlyTheAimIsHeldTillWhatItCouldPickIsDrawnWhereItIs()
+    public void UnderStartEarlyAnAttacksAimBringsOnWhatItCouldPick()
     {
-        // The rats, the party attacking: wherever the battle takes a press in an aim of a turn opened early, all it could pick is drawn
-        // where it is, and while it isn't the battle is stepped no further (the watch checks).
+        // The rats, the party attacking: as an attack's aim plays in a turn opened early, all it could pick is drawn where it is, any
+        // still drawn walking brought on as it opens (the watch checks).
         var early = Play(host => Plain(Set, host), CombatTurns.StartEarly, Attacking);
         Assert.True(early.Watch!.OpenedEarly > 10, $"{early.Watch.OpenedEarly} player's turns opened early");
         Assert.True(early.Watch.Aimed > 0, $"{early.Watch.Aimed} drawn ticks aimed");
         TestContext.Current.TestOutputHelper?.WriteLine($"{early.Watch.Aimed} drawn ticks aimed in turns opened early, " +
-            $"{early.Watch.AimHeld} of them held; {early.Drawing.Composer.Forwarded} actions fast-forwarded on their own");
+            $"{early.Drawing.Hurried} aims hurried; {early.Drawing.Composer.Forwarded} actions fast-forwarded on their own");
     }
 
     [Fact]
-    public void ABowsAimIsntHeldByABodyThatOnlyAnimatesWhereItStands()
+    public void ABowsReticleMovesWhileTheWalksDrawAndNeverPicksWhereAWalkerIsComing()
     {
-        // The user's bow aimed past a Giant Bat's fall (Dec 12): the free cursor stood still till the bat began to fade, held by bodies
-        // an earlier action still drew though they stood where the battle had them. Sholeh, with a bow, and the party attacking the
-        // rats: the aim takes presses with such a body still drawn behind, is held only for one the drawing has yet to move, and the
-        // battle plays tick for tick as Original's.
+        // The user's bow aimed past a Giant Bat's fall (Dec 12): the reticle stood still till the bat began to fade, held for bodies an
+        // earlier action still drew. Now a bow's free cursor takes the stick while earlier actions draw on, a candidate still drawn
+        // walking isn't selected, even under the reticle where it's coming to, and A with nothing selected hurries the walkers, the
+        // battle not seeing it. Sholeh, with a bow, and the party attacking the rats: the reticle is free while a candidate is drawn
+        // walking, what's selected is always drawn where it stands, and the battle plays tick for tick as Original's.
         Built Bow(ICombatHost host)
         {
             var built = Plain(Set, host);
@@ -297,7 +298,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
             sholeh.SetDefaultAction(built.Battle.Rules);
             return built;
         }
-        var (free, held, thrown) = (0, 0, 0);
+        var (coming, thrown) = (0, 0);
         var original = Play(Bow, CombatTurns.Original, Attacking);
         var early = Play(Bow, CombatTurns.StartEarly, Attacking, begun: run => run.Each = r =>
         {
@@ -305,20 +306,16 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
             if (d.Composer.Live is null || r.Battle.State != CombatState.TargetThrown)
                 return;
             thrown++;
-            var behind = d.Pickable().Where(c => !d.Composer.Free(c)).ToList();
-            if (d.AimHeld)
+            if (d.Pickable().Any(c => r.Battle.Arriving.Contains(c)))
             {
-                held++;
-                Assert.Contains(behind, c => !d.Composer.StaysPut(c));
-            }
-            else if (behind.Count > 0)
-            {
-                free++;
+                coming++;
+                Assert.True(d.TakesPresses, "a bow's aim didn't take presses with a candidate drawn walking");
             }
         });
-        Same(original, early);
-        Assert.True(free > 0, $"{thrown} drawn ticks a bow was aimed, {held} held; none took presses with a body drawn behind where it stands");
-        TestContext.Current.TestOutputHelper?.WriteLine($"{thrown} drawn ticks a bow was aimed, {held} held, {free} free with a body drawn behind where it stands");
+        Same(original, early, tintless: true);
+        Assert.True(coming > 0, $"{thrown} drawn ticks a bow was aimed, none with a candidate drawn walking");
+        Assert.True(early.Drawing.Hurried > 0, "A never hurried a walker");
+        TestContext.Current.TestOutputHelper?.WriteLine($"{thrown} drawn ticks a bow was aimed, {coming} with a candidate drawn walking; {early.Drawing.Hurried} hurries");
     }
 
     [Fact]
@@ -593,10 +590,10 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
             Assert.True(run.Drawing.Press(MenuAction.Accept));
     }
 
-    /// <summary>A whenever the player is held: its turn waiting to open, or its aim held.</summary>
+    /// <summary>A whenever the player is held: its turn waiting to open.</summary>
     private static void SkippingHolds(Run run)
     {
-        if (run.Drawing.Composer.Pending is not null || run.Drawing.AimHeld)
+        if (run.Drawing.Composer.Pending is not null)
         {
             if (run.Drawing.Press(MenuAction.Accept))
                 run.Watch!.Skipped++;
@@ -667,8 +664,8 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         /// <summary>Drawn ticks of a turn the player plays, opened early, with a target aimed at, each target drawn where it is.</summary>
         public int Aimed { get; private set; }
 
-        /// <summary>Drawn ticks aimed on which the aim was held, the battle stepped no further.</summary>
-        public int AimHeld { get; private set; }
+        /// <summary>Drawn ticks a free cursor aimed with a candidate the drawing still had walking (<see cref="Battle.Arriving"/>).</summary>
+        public int AimArriving { get; private set; }
 
         /// <summary>Holds A skipped.</summary>
         public int Skipped { get; set; }
@@ -680,7 +677,6 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         public int OpenedOnABeat { get; private set; }
 
         private readonly HashSet<DrawnAction> _opened = [];
-        private int _heldTick = -1;
 
         /// <summary>Turns the player plays that opened before the drawing had caught up.</summary>
         public int OpenedEarly { get; private set; }
@@ -877,31 +873,21 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
             // catching up once it's chosen.
             if (composer.Live is { } played)
                 Assert.True(played.TickAt(d) <= drawing.Actions.Last, $"the player's turn was drawn at {played.TickAt(d)} at drawn tick {d}, past the present, {drawing.Actions.Last}");
-            // What a turn the player plays could pick as it aims is drawn where it is whenever the battle takes its presses, or stays
-            // there through all the drawing has left of it; while it isn't, the aim is held and the battle steps no further.
+            // What a turn the player plays could pick as it aims is drawn where it is, or stays there through all the drawing has left of
+            // it: an attack's, a spell's or an area's brought on as it opens; a free cursor's selection never one still drawn walking.
             var battle = drawing.Battle;
             if (composer.Live is not null && battle.State is CombatState.TargetAttack or CombatState.TargetThrown or CombatState.TargetSpell
                 or CombatState.PlaceArea)
             {
                 Aimed++;
-                if (drawing.AimHeld)
-                {
-                    AimHeld++;
-                    Assert.False(drawing.TakesPresses);
-                    if (_heldTick >= 0)
-                        Assert.Equal(_heldTick, drawing.Actions.Last);
-                    _heldTick = drawing.Actions.Last;
-                }
-                else
-                {
-                    _heldTick = -1;
-                    foreach (var target in drawing.Pickable())
-                        Assert.True(composer.Free(target) || composer.StaysPut(target), $"{target} could be picked at drawn tick {d} but is still drawn moving in an earlier action");
-                }
-            }
-            else
-            {
-                _heldTick = -1;
+                Assert.True(drawing.TakesPresses, $"an aim didn't take presses at drawn tick {d}");
+                var chosen = battle.State == CombatState.TargetThrown
+                    ? battle.TargetsA.SelectedSlots.Select(s => battle.Slots[s]).OfType<Combatant>()
+                    : drawing.Pickable();
+                foreach (var target in chosen)
+                    Assert.True(composer.Free(target) || composer.StaysPut(target), $"{target} could be picked at drawn tick {d} but is still drawn moving in an earlier action");
+                if (battle.State == CombatState.TargetThrown && drawing.Pickable().Any(c => battle.Arriving.Contains(c)))
+                    AimArriving++;
             }
             if (composer.Pending is not null)
                 Pending++;
@@ -1215,7 +1201,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
                 $"Start Early: {Overlapping} drawn ticks with two actions' own ticks at once, {SharedEarly} actions began while an earlier one " +
                 $"sharing a body still drew, bodies drawn from another tick than the newest action's {Apart} times; {OpenedEarly} player's turns " +
                 $"opened before the drawing caught up, {OpenedOnABeat} of them on a beat their shot could hold; {Pending} drawn ticks a turn " +
-                $"waited to open; {AimHeld} drawn ticks an aim was held; {beats} beats; the last word fired {drawing.Composer.Resolved} " +
+                $"waited to open; {AimArriving} drawn ticks a free cursor aimed with a candidate still arriving; {beats} beats; the last word fired {drawing.Composer.Resolved} " +
                 $"times; {FastForwarded} frames fast-forwarded over {SkippedSounds} sound calls");
         }
     }
@@ -1268,7 +1254,11 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     // ---------------------------------------------------------------------------------------------------------------------------
     // What's compared
 
-    private static void Same(Run original, Run early)
+    /// <param name="tintless">
+    /// Whether the bodies' tints are left out: a candidate a free cursor doesn't select under Start Early while it's drawn arriving
+    /// (<see cref="Battle.Arriving"/>) isn't tinted as Original's is, the one way the player's aim sees what's drawn.
+    /// </param>
+    private static void Same(Run original, Run early, bool tintless = false)
     {
         TestContext.Current.TestOutputHelper?.WriteLine(
             $"{original.Recorded.Count} ticks recorded, {original.Battle.Log.Count} lines, {original.Battle.Outcome}; Start Early ran up to " +
@@ -1281,6 +1271,8 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         for (var i = 0; i < n; i++)
         {
             var (x, y) = (original.Recorded[i].Split(Handed), early.Recorded[i].Split(Handed));
+            if (tintless)
+                (x, y) = (x.Select(Tintless).ToArray(), y.Select(Tintless).ToArray());
             if (x[0] != y[0] || x[1] != "handed" && y[1] != "handed" && x[1] != y[1])
                 Assert.Fail($"The recorded frames part at tick {i}:\nOriginal:    {original.Recorded[i]}\nStart Early: {early.Recorded[i]}");
         }
@@ -1307,6 +1299,11 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     /// A frame as it's drawn, all but what the cosmetic stream decides, and on a tick the battle's camera was the director's (Start Early, a
     /// turn the player plays), all but what goes by the camera: the camera, the radar's dots and how many sounds were heard.
     /// </summary>
+    private static string Tintless(string digest) => TintPart().Replace(digest, "");
+
+    [System.Text.RegularExpressions.GeneratedRegex(@" t[^ ]+/[^ ]+ ")]
+    private static partial System.Text.RegularExpressions.Regex TintPart();
+
     private static string Digest(BattleFrame f)
     {
         var s = new StringBuilder();

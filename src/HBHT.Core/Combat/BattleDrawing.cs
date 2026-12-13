@@ -200,8 +200,6 @@ public sealed class BattleDrawing
         }
         else
         {
-            if (_aimHeld)
-                _aimHeld = AimHolds();
             TickBudget? ahead = null;
             if (FromRecording && !Battle.WaitsOnPlayer)
             {
@@ -210,16 +208,16 @@ public sealed class BattleDrawing
                 RunAhead(arena, ahead);
                 WallTimes.Stop(WallTimes.Part.Rules, ran);
             }
-            else if (!_heldAsTicked && (CaughtUp || FromRecording && _composer.AtPresent && !_aimHeld))
+            else if (!_pressedAside && (CaughtUp || FromRecording && _composer.AtPresent))
             {
                 // The battle waits on the player: it steps with the drawing once the drawing has caught up, or under Start Early once
-                // the player's turn is drawn up to the present and its aim isn't held (Start Early). Not on the drawn tick after a
-                // hold, which had no press: the player gets a tick to press first, as Original gave them one after the aim began, or
-                // the battle ran a tick behind Original's from every hold (the rats, A pressed through every hold).
+                // the player's turn is drawn up to the present. Not on a drawn tick whose A the drawing took (Press), which the battle
+                // never saw: the player presses again on the next, as Original's would have on this one, so the battle's ticks stay
+                // Original's.
                 var ran = WallTimes.Start();
                 Step(arena, readInput, live: true);
                 WallTimes.Stop(WallTimes.Part.Rules, ran);
-                _aimHeld = AimHolds();
+                HurryAim();
             }
             _composer.Looking = FromRecording && !Battle.WaitsOnPlayer && !SceneFacts.Decided(Battle)
                 && _composer.Actions.Last - _composer.Slowest() < MaxAhead;
@@ -235,9 +233,6 @@ public sealed class BattleDrawing
             WallTimes.Stop(WallTimes.Part.Camera, directed);
             SlowestCompose = clock.Elapsed > SlowestCompose ? clock.Elapsed : SlowestCompose;
             Draw(next);
-            if (_aimHeld)
-                _aimHeld = AimHolds();
-            _heldAsTicked = _aimHeld;
             step = Frame.Step switch
             {
                 BattleStep.Ended when !CaughtUp => BattleStep.Ran,
@@ -247,6 +242,8 @@ public sealed class BattleDrawing
             };
             _stepped = Frame.Tick;
         }
+        _pressedAside = false;
+        Battle.Arrive(Arriving());
         // Bgm.Update, ProcessAudioBubbles and the weather, as the zone engine draws the arena.
         arena.Audio.HoldMusic = Frame.MusicHeld;
         arena.StepSounds(Camera.Aim);
@@ -287,30 +284,18 @@ public sealed class BattleDrawing
 
     /// <summary>
     /// Whether the battle takes the player's presses now: the drawing has caught up with it, or under Start Early the player's turn is
-    /// drawn up to the present (<see cref="BattleComposer.AtPresent"/>), though earlier actions may still draw behind it, and its aim
-    /// isn't held (<see cref="AimHeld"/>).
+    /// drawn up to the present (<see cref="BattleComposer.AtPresent"/>), though earlier actions may still draw behind it.
     /// </summary>
-    public bool TakesPresses => CaughtUp || FromRecording && _composer.AtPresent && !_aimHeld;
+    public bool TakesPresses => CaughtUp || FromRecording && _composer.AtPresent;
 
-    /// <summary>
-    /// Whether the player's aim is held (Start Early): in a turn opened early, the battle is aiming (an attack, a throw, a spell or its
-    /// area) while a body it could pick is still drawn behind, in an earlier action's part, somewhere other than where the battle has it
-    /// (<see cref="Holds"/>). The battle is stepped no further and takes no press till they're drawn out, or A fast-forwards them; it
-    /// was stepped the tick after the press that began the aim, as Original steps it before the next press could come, so its ticks
-    /// are Original's; once it ends, the battle waits a drawn tick for a press before it's stepped again.
-    /// </summary>
-    public bool AimHeld => _aimHeld;
-
-    private bool _aimHeld;
-
-    /// <summary>Whether the aim was held as the last drawn tick ended, so no press has come since.</summary>
-    private bool _heldAsTicked;
+    /// <summary>Whether the drawing took this drawn tick's A for itself (<see cref="Press"/>), so the battle isn't stepped on it.</summary>
+    private bool _pressedAside;
 
     /// <summary>
     /// The bodies the player's aim could pick now, while it's aimed (Start Early): an attack's, a throw's or a spell's candidates (a
     /// bow's or a thrown weapon's free cursor selects only set A's, <see cref="Battle.TargetsA"/>), and for a placed area every body on
-    /// the field but the freed, since its centre takes whoever stands about it and Teleportation's must land clear of them all; none
-    /// outside an aim.
+    /// the field, not freed, within the farthest its centre can go and its radius reach (<see cref="InAreaReach"/>), since it takes
+    /// whoever stands about its centre and Teleportation's must land clear of them all; none outside an aim.
     /// </summary>
     public IEnumerable<Combatant> Pickable()
     {
@@ -329,28 +314,71 @@ public sealed class BattleDrawing
                     yield return c;
             }
         }
-        else if (battle.State == CombatState.PlaceArea)
+        else if (battle.State == CombatState.PlaceArea && battle.Current is { } caster && caster.CurrentSpell(battle) is { } source)
         {
-            // A freed body, fading where it fell or fled, stands still: drawn behind, it's where it is, and its fade isn't held for.
+            // A freed body, fading where it fell or fled, stands still: drawn behind, it's where it is, and its fade isn't waited for.
             foreach (var c in battle.Combatants)
             {
-                if (c.OnField && !c.Freed)
+                if (c.OnField && !c.Freed && InAreaReach(caster, source, c))
                     yield return c;
             }
         }
     }
 
-    /// <summary>Whether the aim is to be held: under Start Early, in the player's turn drawn on the present, a body it could pick holds it.</summary>
-    private bool AimHolds() =>
-        FromRecording && _composer.Live is not null && Pickable().Any(Holds);
+    /// <summary>
+    /// Whether a placed area could take a body: within the spell's range times its level of the caster, as far as its centre goes
+    /// (<see cref="Battle.AreaAim"/>), and the area's radius and the body's own beyond.
+    /// </summary>
+    private bool InAreaReach(Combatant caster, Magic.SpellSource source, Combatant c)
+    {
+        var level = Magic.Casting.Level(caster.Sheet, source);
+        var reach = source.Spell.Range * level + Magic.Casting.Radius(source.Spell, level) + c.Body.Sphere.Radius;
+        return System.Numerics.Vector2.Distance(c.Cell, caster.Cell) <= reach;
+    }
 
     /// <summary>
-    /// Whether a body the aim could pick holds it: still drawn in an earlier action (<see cref="BattleComposer.Free"/>), and not where
-    /// the battle has it on every tick left to draw (<see cref="BattleComposer.StaysPut"/>). A body that only animates where it stands,
-    /// its swing played out, a reaction, or a fallen enemy's pause before its fade, is aimed at as it's seen, so it holds nothing (the
-    /// user's bow aimed past a Giant Bat's fall, Dec 12: held till the bat began to fade).
+    /// Whether a body is drawn somewhere other than where the battle has it, with drawing left to bring it there: still in an earlier
+    /// action (<see cref="BattleComposer.Free"/>), and not where the battle has it on every tick left to draw of it
+    /// (<see cref="BattleComposer.StaysPut"/>). A body that only animates where it stands, its swing played out, a reaction, or a fallen
+    /// enemy's pause before its fade, is aimed at as it's seen.
     /// </summary>
-    private bool Holds(Combatant c) => !_composer.Free(c) && !_composer.StaysPut(c);
+    private bool DrawnAway(Combatant c) => !_composer.Free(c) && !_composer.StaysPut(c);
+
+    /// <summary>
+    /// What the battle is told the drawing still brings on (<see cref="Battle.Arriving"/>): under Start Early, in a turn the player plays
+    /// drawn on the present, every body on the field drawn away; none otherwise.
+    /// </summary>
+    private IEnumerable<Combatant> Arriving()
+    {
+        if (!FromRecording || _composer.Live is null)
+            yield break;
+        foreach (var c in Battle.Combatants)
+        {
+            if (c.OnField && !c.Freed && DrawnAway(c))
+                yield return c;
+        }
+    }
+
+    /// <summary>
+    /// As an attack's, a spell's or a placed area's aim plays (Start Early), every body it could pick that's still drawn away is brought
+    /// on at once (<see cref="BattleComposer.Release"/>), so what the aim reads is what's drawn: an area's circle takes whoever's drawn in
+    /// it, and a stepped cursor never lands on a body drawn elsewhere (the user's, Dec 12). A bow's or a thrown weapon's free cursor
+    /// isn't hurried: it moves while the walks draw on, past what's still arriving (<see cref="Battle.Arriving"/>), and A hurries them
+    /// (<see cref="Press"/>). A body coming on from farther than an area reaches draws on.
+    /// </summary>
+    private void HurryAim()
+    {
+        if (!FromRecording || _composer.Live is null || Battle.State is not (CombatState.TargetAttack or CombatState.TargetSpell or CombatState.PlaceArea))
+            return;
+        var away = Pickable().Where(DrawnAway).ToList();
+        if (away.Count == 0)
+            return;
+        Hurried++;
+        _composer.Release(away);
+    }
+
+    /// <summary>How many times an aim, as it played, had what it could pick brought on (<see cref="HurryAim"/>), or A hurried a free cursor's.</summary>
+    public int Hurried { get; private set; }
 
     /// <summary>How many presses have skipped or fast-forwarded the drawing (<see cref="Press"/>): what moves a drawn tick the timeline gave.</summary>
     public int Skips { get; private set; }
@@ -367,9 +395,9 @@ public sealed class BattleDrawing
     /// <summary>
     /// A press, as the setting has it: Start on the player's turn drawn on the present goes to the battle, the drawing behind it drawn to
     /// its end first (the Party tab reads the live sheets), and elsewhere does nothing here (<see cref="PausesShort"/>); the rest go to the
-    /// battle while it takes presses (<see cref="TakesPresses"/>). Otherwise,
-    /// under Start Early, A skips what holds the player: while the aim is held, the actions drawing what it could pick are fast-forwarded
-    /// to the ends of those parts (<see cref="AimHeld"/>); while the player's turn waits to open, whatever holds it
+    /// battle while it takes presses (<see cref="TakesPresses"/>), but A in a free cursor's aim with nothing selected, which hurries the
+    /// candidates still drawn walking instead (<see cref="HurryAim"/>). Otherwise,
+    /// under Start Early, A skips what holds the player: while the player's turn waits to open, whatever holds it
     /// (<see cref="BattleComposer.SkipHold"/>); else, in an AI's walk, the walks drawing go to their ends
     /// (<see cref="BattleComposer.SkipWalks"/>). The rest wait.
     /// </summary>
@@ -386,7 +414,6 @@ public sealed class BattleDrawing
             {
                 Skips++;
                 FastForward();
-                _aimHeld = false;
             }
             return Battle.Press(action);
         }
@@ -399,16 +426,23 @@ public sealed class BattleDrawing
             return true;
         }
         if (TakesPresses)
+        {
+            // A free cursor with nothing selected: A hurries the candidates still drawn walking, and the battle never sees it, so it
+            // isn't stepped on this drawn tick. As they're drawn arriving, the one under the reticle is selected (Battle.Arrive).
+            if (action == MenuAction.Accept && FromRecording && Battle.State == CombatState.TargetThrown && Battle.TargetsA.Selected == 0
+                && Pickable().Where(c => Battle.Arriving.Contains(c)).ToList() is { Count: > 0 } coming)
+            {
+                Skips++;
+                Hurried++;
+                _composer.Release(coming);
+                _pressedAside = true;
+                Battle.Arrive(Arriving());
+                return true;
+            }
             return Battle.Press(action);
+        }
         if (action != MenuAction.Accept || !FromRecording)
             return false;
-        if (_aimHeld)
-        {
-            Skips++;
-            _composer.Release(Pickable().Where(Holds).ToList());
-            _aimHeld = AimHolds();
-            return true;
-        }
         if (_composer.Pending is not null && _composer.SkipHold())
         {
             Skips++;
@@ -449,7 +483,6 @@ public sealed class BattleDrawing
         var frame = _composer.FastForward();
         Direct(frame);
         Draw(frame);
-        _aimHeld = false;
     }
 
 

@@ -1737,7 +1737,7 @@ public sealed partial class BattleComposer
 
     /// <summary>
     /// The player's turn is drawn no further than the battle's present (Start Early): its clock is held there while the battle isn't
-    /// stepped, which, with the turn drawn on the present, is while its aim is held (<see cref="BattleDrawing.AimHeld"/>).
+    /// stepped, as on a drawn tick whose A the drawing took for itself (<see cref="BattleDrawing.Press"/>).
     /// </summary>
     /// <remarks>
     /// Its timeline went on with the drawn ticks through the hold, so it ran ahead of the recording by as long as the aim was held, and
@@ -1754,8 +1754,8 @@ public sealed partial class BattleComposer
     /// <summary>
     /// What the player's turn reaches on the present is drawn where it is first (Start Early): a body it involves (a target hit, one
     /// pushed) that still has an earlier part to draw has the actions holding it fast-forwarded to their ends. The turn opens only
-    /// once no body walking in the drawing is within its reach, and its aim is held while what it could pick still draws behind
-    /// (<see cref="BattleDrawing"/>), so this is seldom needed.
+    /// once no body walking in the drawing is within its reach, an aim brings on what it could pick still drawn away, and a free cursor
+    /// can't select one (<see cref="BattleDrawing"/>), so this is mostly a body that only animates where it stands.
     /// </summary>
     private void Bring(DrawnAction live)
     {

@@ -230,6 +230,9 @@ public sealed partial class Battle
             // TargetSet.BeginAttackFocused.
             State = CombatState.TargetThrown;
             ThrownAim = _slots[TargetsA.Cursor]?.Cell ?? ThrownAim;
+            // Under Start Early a target still drawn walking to where it stands isn't selected there till it's drawn arriving.
+            if (_slots[TargetsA.Cursor] is { } first && _arriving.Contains(first))
+                PickAtAim();
             return true;
         }
         State = CombatState.TargetAttack;
@@ -261,7 +264,22 @@ public sealed partial class Battle
         }
         if (State is not (CombatState.TargetAttack or CombatState.TargetThrown) || Current is not { } c || TargetsA.Candidates == 0)
             return false;
-        TargetsA.MoveCursor(by);
+        if (State == CombatState.TargetThrown && _arriving.Count > 0)
+        {
+            // A free cursor steps past a target still drawn walking (Start Early), and doesn't step with none other.
+            if (!Enumerable.Range(0, SlotCount).Any(s => TargetsA.IsCandidate(s) && _slots[s] is { } u && !_arriving.Contains(u)))
+                return false;
+            for (var n = 0; n < TargetsA.Candidates; n++)
+            {
+                TargetsA.MoveCursor(by);
+                if (_slots[TargetsA.Cursor] is not { } u || !_arriving.Contains(u))
+                    break;
+            }
+        }
+        else
+        {
+            TargetsA.MoveCursor(by);
+        }
         if (_slots[TargetsA.Cursor] is not { } target)
             return true;
         if (State == CombatState.TargetAttack)
@@ -341,9 +359,73 @@ public sealed partial class Battle
     }
 
     /// <summary>
+    /// The bodies the drawing still has to bring to where the battle has them (Start Early): drawn walking, pushed or coming on in an
+    /// earlier action while the player's turn, opened early, plays on the present. A bow's or a thrown weapon's free cursor doesn't
+    /// select one (<see cref="PickAtAim"/>) or step to it (<see cref="StepTarget"/>), so the reticle never picks the empty ground a body
+    /// is still drawn coming to. Empty but under Start Early. The drawing sets it (<see cref="Arrive"/>); the rest of the rules never
+    /// read it, and with it empty the aim is 1.0's.
+    /// </summary>
+    public IReadOnlyCollection<Combatant> Arriving => _arriving;
+
+    private readonly HashSet<Combatant> _arriving = [];
+
+    /// <summary>
+    /// The drawing's word on what it still has to bring on (<see cref="Arriving"/>), each drawn tick of a turn the player plays. As it
+    /// changes in a free cursor's aim, set A's selection is made again where the cursor stands, so a body drawn arriving under it is
+    /// picked without the stick moving.
+    /// </summary>
+    internal void Arrive(IEnumerable<Combatant> drawnAway)
+    {
+        var was = _arriving.Count;
+        var same = true;
+        foreach (var c in drawnAway)
+        {
+            if (!_arriving.Contains(c))
+                same = false;
+            _incoming.Add(c);
+        }
+        same &= _incoming.Count == was;
+        if (!same)
+        {
+            _arriving.Clear();
+            _arriving.UnionWith(_incoming);
+            if (State == CombatState.TargetThrown)
+                PickAtAim();
+        }
+        _incoming.Clear();
+    }
+
+    private readonly HashSet<Combatant> _incoming = [];
+
+    /// <summary>
+    /// Set A selects the candidate whose body is nearest <see cref="ThrownAim"/>, within a unit, or none (<c>0x80084A24</c>); not one
+    /// the drawing still has arriving (<see cref="Arriving"/>).
+    /// </summary>
+    private void PickAtAim()
+    {
+        Combatant? nearest = null;
+        var best = AimPick;
+        foreach (var t in Combatants)
+        {
+            if (!TargetsA.IsCandidate(t.Slot) || _arriving.Contains(t))
+                continue;
+            var distance = Vector2.Distance(t.Cell, ThrownAim);
+            if (distance <= best)
+            {
+                best = distance;
+                nearest = t;
+            }
+        }
+        foreach (var slot in TargetsA.SelectedSlots.ToList())
+            TargetsA.Deselect(slot);
+        if (nearest is not null)
+            TargetsA.Select(nearest.Slot);
+    }
+
+    /// <summary>
     /// A tick of state 18's free cursor (<c>Combat.MoveAreaCursor</c>, <c>0x8008465C</c>), the stick turned by the camera moving
     /// <see cref="ThrownAim"/> (or the mouse, as far as it went: <see cref="PlayerInput.CursorMove"/>), kept on the grid and within the weapon's range of the attacker; then set A selects the candidate whose body is
-    /// nearest it, within a unit, or none (<c>0x80084A24</c>).
+    /// nearest it, within a unit, or none (<see cref="PickAtAim"/>).
     /// </summary>
     private void MoveAimCursor(PlayerInput input)
     {
@@ -357,23 +439,7 @@ public sealed partial class Battle
         if (off.Length() > reach && off.LengthSquared() > 0)
             focus = c.Cell + Vector2.Normalize(off) * reach;
         ThrownAim = focus;
-        Combatant? nearest = null;
-        var best = AimPick;
-        foreach (var t in Combatants)
-        {
-            if (!TargetsA.IsCandidate(t.Slot))
-                continue;
-            var distance = Vector2.Distance(t.Cell, focus);
-            if (distance <= best)
-            {
-                best = distance;
-                nearest = t;
-            }
-        }
-        foreach (var slot in TargetsA.SelectedSlots.ToList())
-            TargetsA.Deselect(slot);
-        if (nearest is not null)
-            TargetsA.Select(nearest.Slot);
+        PickAtAim();
     }
 
     /// <summary>

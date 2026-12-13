@@ -25,7 +25,7 @@ public sealed partial class StartEarlyTests
         [
             .. ScriptedFights.Select(name => (name, (Func<TimelineCheck, Run>)(check => ChurnPlay(name).Play(ChurnPlay(name).Player ?? (Action<Run>)Dwelling, r => r.Each = x => check.Step(x.Drawing))))),
             ("rats skipping holds", check => Play(host => Plain(Set, host), CombatTurns.StartEarly, Attacking, begun: r => r.Each = x => check.Step(x.Drawing),
-                meanwhile: Noting(check, r => (r.Drawing.Composer.Pending is not null || r.Drawing.AimHeld) && r.Drawing.Press(MenuAction.Accept)))),
+                meanwhile: Noting(check, r => r.Drawing.Composer.Pending is not null && r.Drawing.Press(MenuAction.Accept)))),
             // A hold skipped only every 40th drawn tick it waits, so forecasts made after a press have strikes to come.
             ("rats skipping some holds", check => Play(host => Plain(Set, host), CombatTurns.StartEarly, Attacking, begun: r => r.Each = x => check.Step(x.Drawing),
                 meanwhile: Noting(check, r => r.Drawing.Composer.Pending is not null && r.Drawing.Composer.Drawn % 40 == 0 && r.Drawing.Press(MenuAction.Accept)))),
