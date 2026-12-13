@@ -170,15 +170,24 @@ internal static class WorldImporter
     {
         RecordId? Texture(int slot) =>
             slot < particleTextures.Count && particleTextures[slot] is { } borg1 ? RecordId.Hex(RecordTypes.Texture, borg1) : null;
+        // The drops' and splashes' sizes and fades, the same for rain and snow: WeatherParticles.SpawnDrop's (0x8001e444) scale, the
+        // float at 0x800ce0b0, and its fade, the double at 0x800ce0c0 (−0.75); WeatherParticles.MakeSplash's (0x8001e04c) immediates,
+        // 0.05 (0x3D4CCCCD), 3.0, 120 and −1/120 (0xBC088889); and the shrink of WeatherParticles.Make's (0x8001e62c) splashes'
+        // emitter, the float at 0x800ce0c8 (−1/120, the same bits).
+        PrecipitationLook Look(RecordId drop, RecordId splash, FloatColor color, bool splashes, double fall, double fallPer, float interval,
+            float intervalPer, float life, float lifePer, int sooner) =>
+            new(drop, splash, color, splashes, fall, fallPer, interval, intervalPer, life, lifePer, sooner,
+                Scale: 0.25f, Fade: 0.75, SplashLift: BitConverter.Int32BitsToSingle(0x3D4CCCCD), SplashGrowth: 3, SplashLife: 120,
+                SplashFade: BitConverter.Int32BitsToSingle(0x3C088889), SplashShrink: BitConverter.Int32BitsToSingle(0x3C088889));
         return BuildWeather(tables, gradients) with
         {
             Rain = Texture(4) is { } drop && Texture(16) is { } ripple
-                ? new PrecipitationLook(drop, ripple, new WeatherColor(0.546875f, 0.7421875f, 0.8203125f, 0.8f), Splashes: true,
-                    Fall: 0.075, FallPerIntensity: 0, Interval: 6, IntervalPerIntensity: -4, Life: 240, LifePerIntensity: 0, SplashesSooner: 2)
+                ? Look(drop, ripple, new FloatColor(0.546875f, 0.7421875f, 0.8203125f, 0.8f), splashes: true,
+                    fall: 0.075, fallPer: 0, interval: 6, intervalPer: -4, life: 240, lifePer: 0, sooner: 2)
                 : null,
             Snow = Texture(0) is { } flake
-                ? new PrecipitationLook(flake, flake, new WeatherColor(1, 1, 1, 1), Splashes: false,
-                    Fall: 0.03, FallPerIntensity: 0.02, Interval: 6, IntervalPerIntensity: -7, Life: 360, LifePerIntensity: -60, SplashesSooner: 0)
+                ? Look(flake, flake, new FloatColor(1, 1, 1, 1), splashes: false,
+                    fall: 0.03, fallPer: 0.02, interval: 6, intervalPer: -7, life: 360, lifePer: -60, sooner: 0)
                 : null,
         };
     }
@@ -209,6 +218,13 @@ internal static class WorldImporter
         // RenderSky (0x8001d840): every 20th frame, a share under the storm × 0.25 (a double).
         LightningEvery: 20,
         LightningShare: 0.25f,
+        // The float ProcessWeather (0x8001e87c, 0x8001e904, 0x8001e954) and LoadGameBorgScenes (0x8000b540) give SetBackgroundType:
+        // 600.0, the top half 0x4416.
+        SkyChange: 600,
+        // ProcessWeather's floats at 0x800ce0e4 (20), 0x800ce0e8 (5), 0x800ce0f0 (7), 0x800ce0ec (2) and 0x800ce0cc (7, as the pair is
+        // made); the immediate 0.01 (0x3C23D70A) in SpawnDrop (0x8001e498) and SpawnSplash (0x8001e2c0); and SpawnSplash's 0.5 at 0x800ce098.
+        Area: new PrecipitationArea(Spread: 20, Nearest: BitConverter.Int32BitsToSingle(0x3C23D70A), Ahead: 5, Above: 7, AboveLess: 2, Start: 7,
+            Splashes: 0.5f),
         RainSky: RecordId.Hex(RecordTypes.Image, gradients[RainSky]));
 
     /// <summary>The sky rain and snow bring (<c>ProcessWeather</c>, <c>SetBackgroundType</c> with 2).</summary>

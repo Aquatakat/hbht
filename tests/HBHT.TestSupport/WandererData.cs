@@ -26,7 +26,7 @@ public static class WandererData
             new NoticeShare(0.55f, Sneak: true),
             Lose: 2),
         new SneakRule(RecordId.Decimal(RecordTypes.Skill, 7), Full: 10, Most: 0.8f),
-        new ChaseRules(Within: 2, Ambush: 7, Beyond: 2, Stands: 300),
+        new ChaseRules(Within: 2, Ambush: 7, Beyond: 2, Stands: 300, new AmbushSight(Above: 1, Radius: 0.5f, Height: 3)),
         Face: 3);
 
     /// <summary>The rules they give.</summary>

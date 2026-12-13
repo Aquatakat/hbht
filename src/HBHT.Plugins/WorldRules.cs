@@ -6,7 +6,9 @@ namespace HBHT.Plugins;
 /// What time, the title and what else the engine starts ask of their fields: a calendar the clock and the World tab can hold
 /// (docs/systems/weather.md#the-calendar), a new game's date on it (docs/systems/saves.md), a camp that takes time
 /// (docs/systems/camping.md), intro cards that can be drawn and fly-throughs over one map set (docs/systems/ui.md#the-title-screen), a help
-/// script, thunder that's heard (docs/systems/weather.md#lightning-and-thunder), and a backdrop's page with a picture to draw
+/// script, thunder that's heard (docs/systems/weather.md#lightning-and-thunder), rain and snow the particles can hold
+/// (docs/systems/weather.md#rain-and-snow), a trapped container's explosion whose fires and lights go out
+/// (docs/systems/map-objects.md#containers), and a backdrop's page with a picture to draw
 /// (docs/systems/ui.md#books-and-the-help-menu).
 /// </summary>
 internal static class WorldRules
@@ -28,6 +30,8 @@ internal static class WorldRules
         TitleRecord title => Title(title, set),
         GameRecord game => Named("help", game.Help, RecordTypes.Script, "a script", set),
         SoundsRecord sounds => Thunder(sounds, set),
+        WeatherRecord weather => Weather(weather),
+        ExplosionRecord explosion => Explosion(explosion),
         ScriptRecord script => script.Nodes.Where(n => n.Effect is ScriptOp.PartyCampHeal).SelectMany(n => CampHeal(n)).Concat(Backdrop(script, set)),
         BackdropRecord { Picture: var picture } when picture.Type != RecordTypes.Image => [("picture", $"{picture} isn't an image.")],
         _ => [],
@@ -154,6 +158,51 @@ internal static class WorldRules
                 : [("backdrop", "Only a backdrop or the help menu shows its text on a backdrop's page.")];
         return shows ? [("backdrop", "A backdrop or the help menu shows its text on a backdrop's page: it names a backdrop record.")] : [];
     }
+
+    private static IEnumerable<(string, string)> Weather(WeatherRecord weather)
+    {
+        if (weather.SkyChange < 0)
+            yield return ("skyChange", "A change of sky takes no less than no time: 0 changes it at once.");
+        if (weather.Area is { } area && (area.Nearest < 0 || area.Spread < area.Nearest))
+            yield return ("area.spread", "Drops fall from the nearest, at least 0, to the spread from their centre.");
+        foreach (var (look, at) in new[] { (weather.Rain, "rain"), (weather.Snow, "snow") })
+        {
+            if (look is { SplashLife: < 1 or > MostParticleTicks })
+                yield return ($"{at}.splashLife", $"A particle lives 1 to {MostParticleTicks} ticks.");
+        }
+    }
+
+    private static IEnumerable<(string, string)> Explosion(ExplosionRecord explosion)
+    {
+        // Each fire's light lasts as long as it burns, and a light of 0 ticks never goes out; every emitter's modifiers are particles.
+        if (explosion.Fire is { Ticks: < 1 or > MostParticleTicks })
+            yield return ("fire.ticks", $"A fire burns 1 to {MostParticleTicks} ticks.");
+        if (explosion.Thrown is { Ticks: < 1 or > MostParticleTicks })
+            yield return ("thrown.ticks", $"A fire burns 1 to {MostParticleTicks} ticks.");
+        if (explosion.Thrown is { Count: < 0 })
+            yield return ("thrown.count", "No fewer than no fires are thrown.");
+        if (explosion.Flames is { Ticks: < 1 or > MostParticleTicks })
+            yield return ("flames.ticks", $"A particle lives 1 to {MostParticleTicks} ticks.");
+        if (explosion.Flames is { PerFrame: < 1 })
+            yield return ("flames.perFrame", "A fire makes a flame a frame at least.");
+        // The burst fades over its life less one.
+        if (explosion.Burst is { Ticks: < 2 or > MostParticleTicks })
+            yield return ("burst.ticks", $"The burst's particles live 2 to {MostParticleTicks} ticks: they fade over their life less one.");
+        if (explosion.Burst is { Count: < 0 })
+            yield return ("burst.count", "No fewer than no particles burst.");
+        if (explosion.Burst is { LightTicks: < 1 })
+            yield return ("burst.lightTicks", "The burst's light lasts a tick at least: a light of 0 never goes out.");
+        foreach (var (light, at) in new[] { (explosion.Fire?.Light, "fire.light"), (explosion.Burst?.Light, "burst.light") })
+        {
+            if (light is { Radius: < 0 })
+                yield return ($"{at}.radius", "A light's radius isn't below 0.");
+            if (light is { Kind: not LightKind.Static, Speed: <= 0 })
+                yield return ($"{at}.speed", "A light that changes changes at a speed above 0.");
+        }
+    }
+
+    /// <summary>The longest a particle lives: its life is 16 bits, signed.</summary>
+    private const int MostParticleTicks = short.MaxValue;
 
     private static IEnumerable<(string, string)> CampHeal(ScriptNode node)
     {

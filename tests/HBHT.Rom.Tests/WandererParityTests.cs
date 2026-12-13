@@ -58,6 +58,11 @@ public sealed class WandererParityTests(Na10Import fixture)
         Assert.Equal(0x2402012Cu, Be.U32(CodeSegment.At(rom, 0x8000FA44), 0));
         Assert.Equal(0x3C074000u, Be.U32(CodeSegment.At(rom, 0x8000FC18), 0));
         Assert.Equal((300, 2f), (w.Chase.Stands, w.Chase.Within));
+        // The ambush's sight: 1.0 above each centre (0x800CD9C4), under 3 apart in height either way (0x800CD9C8, 0x800CD9CC), and a
+        // sphere of 0.5 (lui a3, 0x3F00 at 0x8000FCFC).
+        Assert.Equal((Single(0x800CD9C4), Single(0x800CD9C8), Single(0x800CD9CC)), (w.Chase.Sight.Above, w.Chase.Sight.Height, w.Chase.Sight.Height));
+        Assert.Equal(0x3C073F00u, Be.U32(CodeSegment.At(rom, 0x8000FCFC), 0));
+        Assert.Equal(0.5f, w.Chase.Sight.Radius);
     }
 
     [Fact]
@@ -122,7 +127,17 @@ public sealed class WandererParityTests(Na10Import fixture)
                 : new NpcObject(PartyIndex, Vector3.Zero, leash, null, RecordId.Hex(RecordTypes.Entity, 0x300), Voxel(0), PartyFlags.Walks, RecordId.Hex(RecordTypes.Script, 1));
             var map = LoadedMap.Activate(TestChunk.Of(ChunkId, [.. nodes, partyObject]), Worlds.Chunk(0), game.Flags, new MapObjectMemory(BattleData.Memory), Kinds.Container,
                 party, new Lcg());
-            var world = Worlds.Flat();
+            // Some with a wall, which can stand between a hunter and the player: the ambush's sight.
+            var walled = run % 4 == 1;
+            var world = walled ? new CollisionWorld() : Worlds.Flat();
+            if (walled)
+            {
+                world.Add(Worlds.Chunk(90), Worlds.Floor(0, -50, 60, -50, 60), Vector3.Zero);
+                // Both faces, as a sweep is stopped only by a face it meets.
+                var (wallX, wallHeight) = (random.Next(-6, 7), 2 + random.NextSingle());
+                world.Add(Worlds.Chunk(91), Worlds.Wall(wallX, wallHeight), Vector3.Zero);
+                world.Add(Worlds.Chunk(92), Worlds.Wall(wallX, wallHeight).Select(t => Worlds.Triangle(t.C, t.B, t.A)), Vector3.Zero);
+            }
             var start = new Vector3(0, 0.5f, 0);
             var heading = Vector2.Normalize(new Vector2(random.NextSingle() - 0.5f, random.NextSingle() - 0.5f) + new Vector2(1e-3f, 0));
             var look = new EntityBody(RecordId.Hex(RecordTypes.Actor, 1), 0.5f, 1, 2);
@@ -154,6 +169,9 @@ public sealed class WandererParityTests(Na10Import fixture)
                 Same(old, now, $"run {run} tick {tick}");
                 Assert.Equal(oldRandom.Seed, nowRandom.Seed);
                 seen.Add($"caught {caught}");
+                if (walled && hunts && now.Chasing && !caught && Vector3.Distance(now.Body.Sphere.Position, player) < 6
+                    && MathF.Abs(now.Body.Sphere.Position.Y - player.Y) < 2)
+                    seen.Add("blocked");
                 seen.Add($"chasing {now.Chasing} hunts {hunts}");
                 seen.Add($"ranges {now.Ranges is not null} sneak {now.Ranges?.Sneak > 0}");
                 seen.Add($"goes back {now.GoesBack}");
@@ -167,7 +185,7 @@ public sealed class WandererParityTests(Na10Import fixture)
         // Every branch both ways.
         foreach (var expected in new[]
         {
-            "caught True", "caught False", "chasing True hunts True", "chasing False hunts True", "chasing False hunts False",
+            "caught True", "caught False", "blocked", "chasing True hunts True", "chasing False hunts True", "chasing False hunts False",
             "ranges True sneak True", "ranges True sneak False", "ranges False sneak False", "goes back True", "goes back False",
             $"request {Body.Run} noticed True", $"request {Body.Walk} noticed True", $"request {Body.Sneak} noticed True",
             $"request {Body.Idle} noticed True", "request 4 noticed True", $"request {Body.Sneak} noticed False",

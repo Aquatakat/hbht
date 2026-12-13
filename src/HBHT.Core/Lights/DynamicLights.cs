@@ -74,23 +74,23 @@ public sealed class DynamicLights
 
     /// <summary>
     /// A trapped container going off (<c>Containers.Explode</c>, 0x8000ffe4) where there are no particles to go with its
-    /// lights: four fires, each a light drifting at random between a dark red and yellow, within 5, the first for 600 ticks
-    /// and the rest for 60 (<see cref="FireLight"/>), then a burst within 10 that fades from orange to nothing over its 120
-    /// ticks (<see cref="BurstLight"/>), all where the container is. With particles, <see cref="Particles.Explosion"/>
+    /// lights, by its record: a light for the fire that stays and each thrown one, as long as each burns (<see cref="FireLight"/>),
+    /// then the burst's (<see cref="BurstLight"/>), all where the container is. With particles, <see cref="Particles.Explosion"/>
     /// adds the same lights, each with its emitter, and the flying fires' follow them.
     /// </summary>
-    public void Explosion(Vector3 at)
+    public void Explosion(Vector3 at, ExplosionRecord look)
     {
-        FireLight(at, 600);
-        for (var i = 0; i < 3; i++)
-            FireLight(at, 60);
-        BurstLight(at);
+        FireLight(at, look.Fire.Ticks, look.Fire.Light);
+        for (var i = 0; i < look.Thrown.Count; i++)
+            FireLight(at, look.Thrown.Ticks, look.Fire.Light);
+        BurstLight(at, look.Burst);
     }
 
-    /// <summary>A fire's light (<c>Explosion.Fire</c>, 0x800174f8): drifting at random (speed 0.75) between dark red and yellow, within 5.</summary>
-    public PointLight? FireLight(Vector3 at, int ticks) =>
-        Add(ticks, at, 5, LightKind.Random, 0.75f, new Rgba(0x60, 0, 0, 0), new Rgba(0xFF, 0xFF, 0, 0));
+    /// <summary>A fire's light (<c>Explosion.Fire</c>, 0x800174f8), for as long as it burns: in 1.0, drifting at random (speed 0.75) between dark red and yellow, within 5.</summary>
+    public PointLight? FireLight(Vector3 at, int ticks, ExplosionLight light) =>
+        Add(ticks, at, light.Radius, light.Kind, light.Speed, light.From, light.To);
 
-    /// <summary>A burst's light (<c>Explosion.Burst</c>, 0x80016c00): orange fading to nothing (alternate, speed 4) over 120 ticks, within 10.</summary>
-    public PointLight? BurstLight(Vector3 at) => Add(120, at, 10, LightKind.Alternate, 4, new Rgba(0xFF, 0x80, 0, 0), default);
+    /// <summary>A burst's light (<c>Explosion.Burst</c>, 0x80016c00): in 1.0, orange fading to nothing (alternate, speed 4) over 120 ticks, within 10.</summary>
+    public PointLight? BurstLight(Vector3 at, ExplosionBurst burst) =>
+        Add(burst.LightTicks, at, burst.Light.Radius, burst.Light.Kind, burst.Light.Speed, burst.Light.From, burst.Light.To);
 }

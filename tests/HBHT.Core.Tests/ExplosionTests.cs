@@ -19,7 +19,7 @@ public class ExplosionTests
     {
         var head = new ParticleHead(new Lcg());
         var lights = new DynamicLights();
-        Explosion.Start(Chest, lights, head, Texture);
+        Explosion.Start(Chest, lights, head, LookData.Explosion);
 
         var emitters = head.Emitters.Where(e => e.InUse).ToList();
         Assert.Equal(5, emitters.Count);
@@ -53,7 +53,7 @@ public class ExplosionTests
         Assert.All(debris, id =>
         {
             Assert.Equal(Chest, head[id].Position);
-            Assert.Equal(Explosion.BurstColor, head[id].Color);
+            Assert.Equal(new Vector4(0.35f, 0.3f, 0.25f, 1), head[id].Color);
             Assert.InRange(head[id].Velocity.Length(), 0.04f - 1e-6f, 0.06f + 1e-6f);
         });
 
@@ -69,7 +69,7 @@ public class ExplosionTests
     {
         var head = new ParticleHead(new Lcg());
         var lights = new DynamicLights();
-        Explosion.Start(Chest, lights, head, Texture);
+        Explosion.Start(Chest, lights, head, LookData.Explosion);
         var fire = head.Emitters[0];
 
         head.Frame(2);
@@ -78,7 +78,7 @@ public class ExplosionTests
         Assert.All(flames, id =>
         {
             // Yellow, a frame into its fade: what each adds of its own warmth is clamped away while it's full.
-            Assert.InRange(Vector4.Distance(Explosion.FlameColor + (Explosion.FlameFade - Explosion.FlameColor) * (2f / 120), head[id].Color), 0, 1e-5f);
+            Assert.InRange(Vector4.Distance(new Vector4(1, 1, 0, 1) + (new Vector4(0.5f, 0, 0, 0) - new Vector4(1, 1, 0, 1)) * (2f / 120), head[id].Color), 0, 1e-5f);
             Assert.InRange(Vector2.Distance(new(head[id].Position.X, head[id].Position.Z), new(Chest.X, Chest.Z)), 0, 0.06f);
         });
 
@@ -89,7 +89,7 @@ public class ExplosionTests
         Assert.Equal(62, flames.Count);
         var oldest = flames[^1];
         Assert.True(head[oldest].Position.Y > Chest.Y);
-        Assert.True(head[oldest].Scale.X > Explosion.FlameScale);
+        Assert.True(head[oldest].Scale.X > LookData.Explosion.Flames.Scale);
         // Toward the clear dark red: less green and alpha, red no lower than the fade's.
         Assert.True(head[oldest].Color.Y < 0.6f && head[oldest].Color.W < 0.6f && head[oldest].Color.X > 0.7f);
 
@@ -104,7 +104,7 @@ public class ExplosionTests
     {
         var head = new ParticleHead(new Lcg()) { World = Worlds.Flat() };
         var lights = new DynamicLights();
-        Explosion.Start(Chest, lights, head, Texture);
+        Explosion.Start(Chest, lights, head, LookData.Explosion);
         var thrown = head.Emitters[1];
         var light = lights.Lit.ElementAt(1);
 
@@ -129,7 +129,7 @@ public class ExplosionTests
     {
         var at = new Vector3(0, 5, 0);
         var head = new ParticleHead(new Lcg());
-        Explosion.Start(at, new DynamicLights(), head, Texture);
+        Explosion.Start(at, new DynamicLights(), head, LookData.Explosion);
         var burst = head.Emitters[4];
         var lowest = float.MaxValue;
         for (var i = 0; i < 200; i++)
@@ -149,13 +149,13 @@ public class ExplosionTests
     public void WithoutAPoolItsLightsComeAloneAndAnEmitterWithoutRoomComesWithoutItsLight()
     {
         var lights = new DynamicLights();
-        Explosion.Start(Chest, lights, null, Texture);
+        Explosion.Start(Chest, lights, null, LookData.Explosion);
         Assert.Equal(5, lights.Count);
 
         // A pool with room for three fires (a head and two modifiers each): they get their lights, the rest none.
         var head = new ParticleHead(new Lcg(), maxParticles: 9);
         var few = new DynamicLights();
-        Explosion.Start(Chest, few, head, Texture);
+        Explosion.Start(Chest, few, head, LookData.Explosion);
         Assert.Equal(3, head.EmittersInUse);
         Assert.Equal(3, few.Count);
     }

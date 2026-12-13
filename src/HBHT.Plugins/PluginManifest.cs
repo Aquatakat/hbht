@@ -205,8 +205,11 @@ public static class BasePlugin
     /// 101 writes the <c>partOfDay</c> effect's <c>part</c> and <c>skyHour</c> (docs/systems/magic.md#the-effect-vocabulary), the Thief's
     /// <c>checks.lockLevels</c> (docs/systems/characters.md#skill-checks), and each skill action's <c>text</c>, its result lines with named
     /// placeholders (docs/systems/characters.md#skill-actions).
+    /// 102 writes the wanderers record's <c>chase.sight</c> (docs/systems/wanderers.md#wandering-noticing-and-chasing), the explosion record's
+    /// <c>fire</c>, <c>thrown</c>, <c>flames</c> and <c>burst</c> (docs/systems/map-objects.md#containers), and the weather record's <c>skyChange</c>,
+    /// <c>area</c> and its looks' sizes and fades (docs/systems/weather.md#rain-and-snow).
     /// </summary>
-    public const int ImporterVersion = 101;
+    public const int ImporterVersion = 102;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

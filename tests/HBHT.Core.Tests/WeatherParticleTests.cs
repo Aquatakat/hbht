@@ -18,8 +18,8 @@ public class WeatherParticleTests
     /// <summary>The base game's rules, with rain and snow as the importer writes them.</summary>
     private static readonly WeatherRecord Rules = WeatherTests.Rules with
     {
-        Rain = new PrecipitationLook(Streak, Ripple, new WeatherColor(0.546875f, 0.7421875f, 0.8203125f, 0.8f), true, 0.075, 0, 6, -4, 240, 0, 2),
-        Snow = new PrecipitationLook(Flake, Flake, new WeatherColor(1, 1, 1, 1), false, 0.03, 0.02, 6, -7, 360, -60, 0),
+        Rain = LookData.Look(Streak, Ripple, new FloatColor(0.546875f, 0.7421875f, 0.8203125f, 0.8f), true, 0.075, 0, 6, -4, 240, 0, 2),
+        Snow = LookData.Look(Flake, Flake, new FloatColor(1, 1, 1, 1), false, 0.03, 0.02, 6, -7, 360, -60, 0),
     };
 
     /// <summary>Rain or snow falling at an intensity, the wind still, over level ground with the camera aiming at the origin, looking along +Z.</summary>
@@ -92,7 +92,7 @@ public class WeatherParticleTests
         Assert.InRange(new Vector2(drop.Position.X, drop.Position.Z - 5).Length(), 0.01f, 20);
         // Two frames' fall of 0.075 a tick from 1 + 8.5.
         Assert.Equal(1 + 8.5f - 4 * 0.075f, drop.Position.Y, 4);
-        Assert.Equal(new Vector2(WeatherParticles.DropScale * ParticleHead.SquareSide), drop.Size);
+        Assert.Equal(new Vector2(Rules.Rain!.Scale * ParticleHead.SquareSide), drop.Size);
         Assert.Null(drop.Orientation);
         // Its colour, (139, 189, 209, 204), less 0.75 of it over 240 ticks: 4 ticks' worth.
         var faded = new Vector4(0.546875f, 0.7421875f, 0.8203125f, 0.8f) * (1 - 4 * 0.75f / 240);
@@ -108,8 +108,8 @@ public class WeatherParticleTests
         Assert.NotEmpty(splashes);
         foreach (var s in splashes)
         {
-            Assert.Equal(WeatherParticles.SplashLift, s.Position.Y, 4);
-            Assert.InRange(s.Size.X, 0, WeatherParticles.DropScale * WeatherParticles.SplashGrowth * ParticleHead.SquareSide + 1e-5f);
+            Assert.Equal(Rules.Rain!.SplashLift, s.Position.Y, 4);
+            Assert.InRange(s.Size.X, 0, Rules.Rain!.Scale * Rules.Rain!.SplashGrowth * ParticleHead.SquareSide + 1e-5f);
             // Facing along the ground's normal, so +Z turns to straight down.
             var facing = Vector3.Transform(Vector3.UnitZ, s.Orientation!.Value);
             Assert.Equal(-1, facing.Y, 3);
@@ -149,7 +149,7 @@ public class WeatherParticleTests
         var splashes = scene.Drawn(scene.Fall.Splashes).ToList();
         Assert.Contains(splashes, s => s.Position.X < 0);
         Assert.Contains(splashes, s => s.Position.X > 0);
-        Assert.All(splashes, s => Assert.Equal(s.Position.X < 0 ? 3 + WeatherParticles.SplashLift : WeatherParticles.SplashLift, s.Position.Y, 4));
+        Assert.All(splashes, s => Assert.Equal(s.Position.X < 0 ? 3 + Rules.Rain!.SplashLift : Rules.Rain!.SplashLift, s.Position.Y, 4));
         Assert.All(scene.Drawn(scene.Fall.Drops), d => Assert.True(d.Position.X > 0 ? d.Position.Y > -1 : d.Position.Y > 2));
         Assert.True(scene.Fall.DropSplashes > 0 && scene.Fall.OwnSplashes > 0);
     }
@@ -165,7 +165,7 @@ public class WeatherParticleTests
         var splashes = scene.Drawn(scene.Fall.Splashes).ToList();
         Assert.NotEmpty(splashes);
         Assert.All(splashes, s => Assert.True(s.Position.X > 0));
-        Assert.All(splashes, s => Assert.Equal(WeatherParticles.SplashLift, s.Position.Y, 4));
+        Assert.All(splashes, s => Assert.Equal(Rules.Rain!.SplashLift, s.Position.Y, 4));
         Assert.All(scene.Drawn(scene.Fall.Drops), d => Assert.True(d.Position.X > 0 ? d.Position.Y > -1 : d.Position.Y > 2));
         Assert.Contains(scene.Drawn(scene.Fall.Drops), d => d.Position.X < 0);
     }

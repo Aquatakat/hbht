@@ -91,7 +91,7 @@ public sealed class SkyDirectorTests : IDisposable
 
         sky.Enter(Hills);
         Assert.Equal(40, Level(sky.State.Next));
-        for (var i = 0; i < SkyState.ChangeTicks - 1; i++)
+        for (var i = 0; i < LookData.SkyChange - 1; i++)
             sky.Step();
         Assert.Equal(200, Level(sky.State.Current));
         // A 600th added up 600 times in single precision falls just short of 1, so the change lands a tick later.

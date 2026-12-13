@@ -33,27 +33,12 @@ namespace HBHT.Core.Particles;
 /// </remarks>
 public sealed class WeatherParticles : IPrecipitationEmitters
 {
-    // ProcessWeather's literals (0x800ce0c8–0x800ce0f0).
-
-    /// <summary>The drops fall from within this of their centre (the emitter's <c>+0x54</c>, 20 at <c>0x800ce0e4</c>), set each frame.</summary>
-    public const float Spread = 20;
-
-    /// <summary>Their centre is this far ahead of the camera's aim along its level look (<c>0x800ce0e8</c>).</summary>
-    public const float Ahead = 5;
-
-    /// <summary>And 7 − (I − 2) above it (<c>0x800ce0f0</c>, <c>0x800ce0ec</c>): 9 − I. It starts at 7 above the aim.</summary>
-    public const float Above = 7, AboveLess = 2;
+    // Where the drops fall and how they and their splashes look are the weather record's (PrecipitationArea, PrecipitationLook).
 
     /// <summary>The emitters' lives as they're made, and as they're kept up every frame while it falls.</summary>
     public const int StartLife = 60, KeptLife = 300;
 
     // The drops' (WeatherParticles.SpawnDrop, 0x8001e444).
-
-    /// <summary>A drop's scale (<c>0x800ce0b0</c>): 0.177 across.</summary>
-    public const float DropScale = 0.25f;
-
-    /// <summary>The nearest to their centre that drops fall (<c>0x3C23D70A</c>).</summary>
-    public const float NearestSpawn = 0.01f;
 
     /// <summary>
     /// The least a surface's normal rises, as the cosine of its angle from straight up, for a drop to splash on it, the
@@ -62,34 +47,16 @@ public sealed class WeatherParticles : IPrecipitationEmitters
     /// </summary>
     public const float SplashSlope = 0.5f;
 
-    /// <summary>A drop fades by this share of its colour over its life, alpha too (−0.75 at <c>0x800ce0c0</c>), to a quarter of it.</summary>
-    public const double Fade = 0.75;
-
     /// <summary>Where a drop that hits nothing aims to land, under the world (<c>0xC47A0000</c>), and its first nearest, squared (<c>0x800ce0b4</c>).</summary>
     public const float NowhereY = -1000, FarSquared = 100000;
 
     /// <summary>Past where it would land, a drop looks for the ground from this far above it to this far below (<c>WeatherParticles.DropStep</c>, <c>0x800ce094</c>).</summary>
     public const float LandingReach = 5;
 
-    // The splashes' (WeatherParticles.MakeSplash, 0x8001e04c, and WeatherParticles.SpawnSplash, 0x8001e274).
+    // Rain's own splashes (WeatherParticles.SpawnSplash, 0x8001e274).
 
-    /// <summary>A splash sits this far along the ground's normal (<c>0x3D4CCCCD</c>).</summary>
-    public const float SplashLift = 0.05f;
-
-    /// <summary>A splash is this times a drop's scale (<c>0x40400000</c>): 0.53 across.</summary>
-    public const float SplashGrowth = 3;
-
-    /// <summary>A splash lives this many ticks, fading to black over them (<c>0x78</c>).</summary>
-    public const int SplashLife = 120;
-
-    /// <summary>
-    /// What the splashes' emitter takes off their scale a tick (<c>0x800ce0c8</c>, −1/120), so a splash shrinks to nothing
-    /// at 90 ticks; and the share of its colour it fades by a tick.
-    /// </summary>
-    public const float SplashShrink = -1f / 120;
-
-    /// <summary>Rain's own splashes land within half the drops' spread (<c>0x800ce098</c>), found from this far above their centre to this far below (<c>0x800ce09c</c>).</summary>
-    public const float AmbientShare = 0.5f, AmbientReach = 50;
+    /// <summary>Rain's own splashes are found from this far above their centre to this far below (<c>0x800ce09c</c>).</summary>
+    public const float AmbientReach = 50;
 
     /// <summary>
     /// The most splashes, of the drops and of their own together, that any <see cref="Density"/> makes, as a multiple of
@@ -193,8 +160,8 @@ public sealed class WeatherParticles : IPrecipitationEmitters
     }
 
     /// <summary>
-    /// Steers the pair, every tick it's up (<c>ProcessWeather</c>): its centre <see cref="Ahead"/> in front of the
-    /// camera's aim along its look and 9 − I above it, the fall the wind and the precipitation's, and the intervals
+    /// Steers the pair, every tick it's up (<c>ProcessWeather</c>): its centre ahead of the camera's aim along its look and
+    /// above it by the weather's <see cref="PrecipitationArea"/>, the fall the wind and the precipitation's, and the intervals
     /// and the drops' lives by how hard it falls, I, before this tick's change.
     /// </summary>
     public void Steer(Precipitation falling, float intensity, Vector3 wind)
@@ -203,8 +170,9 @@ public sealed class WeatherParticles : IPrecipitationEmitters
         if (Current is not { } pair || !pair.Ours())
             return;
         var look = _look();
-        pair.Spread = Spread;
-        pair.Offset = new Vector3(look.X * Ahead, Above - (intensity - AboveLess), look.Y * Ahead);
+        var area = _rules.Area;
+        pair.Spread = area.Spread;
+        pair.Offset = new Vector3(look.X * area.Ahead, area.Above - (intensity - area.AboveLess), look.Y * area.Ahead);
         var rules = pair.Look;
         ref var head = ref _head[pair.Drops.Head];
         var y = (float)(wind.Y - ((double)intensity * rules.FallPerIntensity + rules.Fall));
@@ -289,8 +257,8 @@ public sealed class WeatherParticles : IPrecipitationEmitters
 
     /// <summary>
     /// The pair of emitters (<c>WeatherParticles.Make</c>, <c>0x8001e62c</c>): the splashes' first, its head shrinking every
-    /// particle in it by <see cref="SplashShrink"/> a tick, spawning rain's own splashes; then the drops', its head moving
-    /// every drop by the fall, spawning and landing drops. Without room for the second, the first is freed.
+    /// particle in it by the look's <see cref="PrecipitationLook.SplashShrink"/> a tick, spawning rain's own splashes; then the
+    /// drops', its head moving every drop by the fall, spawning and landing drops. Without room for the second, the first is freed.
     /// </summary>
     private Pair? Make(PrecipitationLook look)
     {
@@ -300,7 +268,8 @@ public sealed class WeatherParticles : IPrecipitationEmitters
             return null;
         splashes.SpawnTicks = Cadence.PrecipitationFrameTicks;
         ref var a = ref _head[splashes.Head];
-        a.Vector = new Vector4(SplashShrink, SplashShrink, SplashShrink, 0);
+        var shrink = -look.SplashShrink;
+        a.Vector = new Vector4(shrink, shrink, shrink, 0);
         a.Flags |= ParticleFlags.AddScale;
         if (_head.AllocEmitter(StartLife, look.Drop, 0, spawn: pair.SpawnDrops, step: pair.Land) is not { } drops)
         {
@@ -324,6 +293,9 @@ public sealed class WeatherParticles : IPrecipitationEmitters
         {
             _owner = owner;
             Look = look;
+            Area = owner._rules.Area;
+            Offset = new Vector3(0, Area.Start, 0);
+            Spread = Area.Spread;
             Color = new Vector4(look.Color.R, look.Color.G, look.Color.B, look.Color.A);
             SpawnDrops = (_, _) => Spawn(ref _dropCarry, _owner._density, SpawnDrop);
             SpawnSplashes = (_, _) => Spawn(ref _splashCarry, Math.Min(_owner._density, SplashCap), SpawnSplash);
@@ -332,19 +304,22 @@ public sealed class WeatherParticles : IPrecipitationEmitters
 
         public PrecipitationLook Look { get; }
 
+        /// <summary>Where they fall, the weather's.</summary>
+        public PrecipitationArea Area { get; }
+
         public Emitter Drops = null!;
 
         /// <summary>The drops' emitter's <c>+0x1C8</c>, the splashes'.</summary>
         public Emitter? Splashes;
 
-        /// <summary>The drops' centre from the camera's aim (<c>+0x30</c>).</summary>
-        public Vector3 Offset = new(0, Above, 0);
+        /// <summary>The drops' centre from the camera's aim (<c>+0x30</c>), from where it starts (<see cref="PrecipitationArea.Start"/>).</summary>
+        public Vector3 Offset;
 
         /// <summary>The drops' colour (<c>+0x44</c>).</summary>
         public Vector4 Color;
 
         /// <summary>How far from the centre drops fall (<c>+0x54</c>).</summary>
-        public float Spread = WeatherParticles.Spread;
+        public float Spread;
 
         /// <summary>A drop's life (<c>+0x1A</c>), which every frame sets before anything spawns.</summary>
         public short Life;
@@ -367,8 +342,8 @@ public sealed class WeatherParticles : IPrecipitationEmitters
         }
 
         /// <summary>
-        /// A drop (<c>WeatherParticles.SpawnDrop</c>, <c>0x8001e444</c>): somewhere from 0.01 to the spread from the centre, in a
-        /// random level direction, at scale 0.25 in the colour, fading to a quarter of it over its life. It casts its
+        /// A drop (<c>WeatherParticles.SpawnDrop</c>, <c>0x8001e444</c>): somewhere from the area's nearest to the spread from the
+        /// centre, in a random level direction, at the look's scale in its colour, fading by its fade over its life. It casts its
         /// fall for its life against the drawn surfaces, and keeps the nearest it hits, or a point under the world.
         /// </summary>
         private void SpawnDrop()
@@ -376,8 +351,8 @@ public sealed class WeatherParticles : IPrecipitationEmitters
             var head = Head;
             var id = head.AllocParticle(Drops, Life);
             ref var p = ref head[id];
-            p.Scale = new Vector2(DropScale, DropScale);
-            var reach = _owner._random.Between(NearestSpawn, Spread);
+            p.Scale = new Vector2(Look.Scale, Look.Scale);
+            var reach = _owner._random.Between(Area.Nearest, Spread);
             var d = ParticleHead.Direction2(_owner._random, reach);
             var aim = _owner._aim();
             p.Position = new Vector3(aim.X + Offset.X + d.X, aim.Y + Offset.Y, aim.Z + Offset.Z + d.Y);
@@ -388,7 +363,7 @@ public sealed class WeatherParticles : IPrecipitationEmitters
                 : new Vector4(0, NowhereY, 0, FarSquared);
             p.Color = Color;
             p.Flags |= ParticleFlags.AddColor;
-            p.Vector = p.Color * (float)(-Fade / Life);
+            p.Vector = p.Color * (float)(-Look.Fade / Life);
             _owner.DropsMade++;
         }
 
@@ -433,20 +408,20 @@ public sealed class WeatherParticles : IPrecipitationEmitters
             _landCarry--;
             if (!head.MoveParticle(p.Id, splashes))
                 return;
-            MakeSplash(ref p, point, normal);
+            MakeSplash(ref p, point, normal, Look);
             _owner.DropSplashes++;
         }
 
         /// <summary>
-        /// Rain's own splashes (<c>WeatherParticles.SpawnSplash</c>, <c>0x8001e274</c>): somewhere within half the drops' spread of
-        /// their centre, the ground found from 50 above it to 50 below, and a splash there. The original's finds the first
-        /// collision triangle, see-through ones and all; the port's the highest drawn surface, and none where that's steeper
-        /// than <see cref="SplashSlope"/> or absorbs it.
+        /// Rain's own splashes (<c>WeatherParticles.SpawnSplash</c>, <c>0x8001e274</c>): somewhere within the area's share of the
+        /// drops' spread of their centre (<see cref="PrecipitationArea.Splashes"/>), the ground found from 50 above it to 50 below,
+        /// and a splash there. The original's finds the first collision triangle, see-through ones and all; the port's the highest
+        /// drawn surface, and none where that's steeper than <see cref="SplashSlope"/> or absorbs it.
         /// </summary>
         private void SpawnSplash()
         {
             var head = Head;
-            var reach = _owner._random.Between(NearestSpawn, Spread * AmbientShare);
+            var reach = _owner._random.Between(Area.Nearest, Spread * Area.Splashes);
             var d = ParticleHead.Direction2(_owner._random, reach);
             var aim = _owner._aim();
             var x = aim.X + Offset.X + d.X;
@@ -456,29 +431,29 @@ public sealed class WeatherParticles : IPrecipitationEmitters
                 || !world.Raycast(new Vector3(x, y + AmbientReach, z), new Vector3(x, y - AmbientReach, z), out var point, out var normal, out var absorbs, _owner._part())
                 || absorbs || normal.Y < SplashSlope)
                 return;
-            var id = head.AllocParticle(Splashes!, SplashLife);
+            var id = head.AllocParticle(Splashes!, Look.SplashLife);
             ref var p = ref head[id];
-            p.Scale = new Vector2(DropScale, DropScale);
+            p.Scale = new Vector2(Look.Scale, Look.Scale);
             p.Color = Color;
             p.Flags |= ParticleFlags.AddColor;
-            p.Vector = p.Color * (float)(-Fade / Life);
-            MakeSplash(ref p, point, normal);
+            p.Vector = p.Color * (float)(-Look.Fade / Life);
+            MakeSplash(ref p, point, normal, Look);
             _owner.OwnSplashes++;
         }
 
         /// <summary>
-        /// A particle laid on the ground as a splash (<c>WeatherParticles.MakeSplash</c>, <c>0x8001e04c</c>): 0.05 along the
-        /// ground's normal, facing along it (<c>guAlign</c> of the normal, with 10⁻⁶ added to its X), three times its
-        /// scale, fading from its colour to black over 120 ticks, which its life is.
+        /// A particle laid on the ground as a splash (<c>WeatherParticles.MakeSplash</c>, <c>0x8001e04c</c>): the look's lift along
+        /// the ground's normal, facing along it (<c>guAlign</c> of the normal, with 10⁻⁶ added to its X), its scale times the
+        /// look's growth, fading from its colour by the look's splash fade a tick, living the look's splash life.
         /// </summary>
-        private static void MakeSplash(ref Particle p, Vector3 point, Vector3 normal)
+        private static void MakeSplash(ref Particle p, Vector3 point, Vector3 normal, PrecipitationLook look)
         {
             p.Flags |= ParticleFlags.OwnOrientation;
             p.Orientation = Quaternion.CreateFromRotationMatrix(Billboard.Align(0, normal with { X = normal.X + 1e-6f }));
-            p.Position = point + normal * SplashLift;
-            p.Scale *= SplashGrowth;
-            p.Vector = p.Color * SplashShrink;
-            p.Life = SplashLife;
+            p.Position = point + normal * look.SplashLift;
+            p.Scale *= look.SplashGrowth;
+            p.Vector = p.Color * -look.SplashFade;
+            p.Life = (short)look.SplashLife;
         }
     }
 }

@@ -196,7 +196,7 @@ public class SkyTests
     {
         var day = Noon();
         var dark = Gradient((_, _) => (0, 0, 0));
-        var state = new SkyState();
+        var state = new SkyState(LookData.SkyChange);
         state.Choose(day, drawn: true);
         Assert.Same(day, state.Current);
 
@@ -206,7 +206,7 @@ public class SkyTests
         // Another chunk of the same terrain chooses the same sky again, which starts it over.
         state.Choose(dark, drawn: true);
         Assert.Equal(0, state.Change);
-        state.Step(SkyState.ChangeTicks);
+        state.Step(LookData.SkyChange);
         Assert.Same(dark, state.Current);
         Assert.False(state.Changing);
 
@@ -222,7 +222,7 @@ public class SkyTests
         var dark = Gradient((_, _) => (0, 0, 0));
         var rain = Gradient((_, _) => (100, 100, 100));
         var weather = new Weather(WeatherTests.Rules);
-        var state = new SkyState();
+        var state = new SkyState(LookData.SkyChange);
         state.Enter(day, drawn: true, rain, weather, atOnce: true);
         Assert.Same(day, state.Current);
 
@@ -265,7 +265,7 @@ public class SkyTests
     public void ChoosingTheSkyThatsUpAbandonsTheChange()
     {
         var day = Noon();
-        var state = new SkyState();
+        var state = new SkyState(LookData.SkyChange);
         state.Choose(day, drawn: true);
         state.Choose(Gradient((_, _) => (0, 0, 0)), drawn: true);
         state.Step(100);

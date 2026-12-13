@@ -135,7 +135,7 @@ public sealed class ZoneEngineTests(Na10Import fixture)
         weather.Force(WeatherKind.Precipitation, Precipitation.Rain, 0.5f);
         zone.StepWeather(true, zone.Precipitation);
         Assert.True(weather.Emitting);
-        zone.Lights.Dynamic.Explosion(zone.Camera!.Aim);
+        zone.Lights.Dynamic.Explosion(zone.Camera!.Aim, LookData.Explosion);
         var lit = zone.Lights.Dynamic.Count;
         Assert.True(lit > 0);
 

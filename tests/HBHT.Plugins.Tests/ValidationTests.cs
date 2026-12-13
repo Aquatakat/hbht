@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Tests;
@@ -630,7 +631,7 @@ public sealed class ValidationTests : IDisposable
                 "notice": { "ahead": 0, "watch": 3, "fog": 0.5, "ranges": [{ "request": "aidyn:request/3", "times": 2 }],
                   "otherwise": { "times": 0.4, "sneak": true }, "lose": 2.5, "stat": "aidyn:stat/0" },
                 "sneak": { "skill": "aidyn:skill/7", "full": 12, "most": 0.9 },
-                "chase": { "within": 1, "ambush": 5, "beyond": 3, "stands": 600 },
+                "chase": { "within": 1, "ambush": 5, "beyond": 3, "stands": 600, "sight": { "above": 1.5, "radius": 0, "height": 2 } },
                 "face": 2
               },
               {
@@ -639,7 +640,7 @@ public sealed class ValidationTests : IDisposable
                   "ranges": [{ "request": "aidyn:stat/3", "times": 2 }, { "request": "aidyn:request/2", "times": 1 }, { "request": "aidyn:request/2", "times": 1.5 }],
                   "otherwise": { "times": 0.55 }, "lose": 2, "stat": "aidyn:skill/0" },
                 "sneak": { "skill": "aidyn:stat/7", "full": 0, "most": 0.8 },
-                "chase": { "within": -1, "ambush": 7, "beyond": 2, "stands": 40000 },
+                "chase": { "within": -1, "ambush": 7, "beyond": 2, "stands": 40000, "sight": { "above": 1, "radius": -0.5, "height": 3 } },
                 "face": -3
               }
             ]
@@ -670,6 +671,7 @@ public sealed class ValidationTests : IDisposable
             ("mymod:chunk/isle", "objects[1].wanderers"),
             ("mymod:chunk/isle", "objects[2].wanderers"),
             ("mymod:wanderers/2", "chase"),
+            ("mymod:wanderers/2", "chase.sight.radius"),
             ("mymod:wanderers/2", "chase.stands"),
             ("mymod:wanderers/2", "face"),
             ("mymod:wanderers/2", "notice.ranges[0].request"),
@@ -759,9 +761,9 @@ public sealed class ValidationTests : IDisposable
             """;
         static string Kind(string id, string fields) => $$"""{ "id": "mymod:containerkind/{{id}}", "name": "{{id}}" {{fields}} }""";
         const string Cast = "\"spell\": \"aidyn:spell/0x0305\", \"level\": 1";
-        var set = PluginSet.Load([Plugin("aidyn", null, ("explosion.json", """
-            { "id": "aidyn:explosion/0", "trap": { "die": 0, "moderateFrom": 6, "veryFrom": 3 } }
-            """)), Plugin("mymod", ["aidyn"], ("trade.json", $$"""
+        var set = PluginSet.Load([Plugin("aidyn", null, ("explosion.json",
+            JsonSerializer.Serialize(LookData.Explosion with { Trap = new SprungTrap(Die: 0, ModerateFrom: 6, VeryFrom: 3) }, PluginJson.Options))),
+            Plugin("mymod", ["aidyn"], ("trade.json", $$"""
             [
               {{Ring("good", "\"battery\": 10, \"spell\": { " + Cast + ", \"charges\": 3, \"spendsCharges\": true, \"goneWhenSpent\": true }")}},
               {{Ring("raises", "\"stats\": { \"aidyn:stat/5\": 10 }")}},
@@ -878,6 +880,38 @@ public sealed class ValidationTests : IDisposable
             .Validate().Problems);
         Assert.Equal("aidyn:terrain/0", problem.Record.ToString());
         Assert.Contains("camera", problem.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>What a trapped container's explosion and rain and snow ask of their fields (docs/systems/map-objects.md#containers, docs/systems/weather.md#rain-and-snow).</summary>
+    [Fact]
+    public void ExplosionsAndRainThatCantPlayAreProblems()
+    {
+        var look = LookData.Look(RecordId.Hex(RecordTypes.Texture, 2), RecordId.Hex(RecordTypes.Texture, 12), new FloatColor(0.5f, 0.7f, 0.8f, 0.8f),
+            splashes: true, 0.075, 0, 6, -4, 240, 0, 2);
+        var weather = new WeatherRecord(RecordId.Decimal(RecordTypes.Weather, 0), [40], 75, 70, 0.15f, new(0.1f, 0.35f), new(0.1f, 0.75f), 0.05f, 0.1f,
+            new(-0.004f, 0.001f), 0.002f, 0.2f, 1f / 300, 1f / 900, 20, 0.25f, SkyChange: -1, LookData.Area with { Nearest = 30 },
+            Rain: look with { SplashLife = 40000 }, Snow: look with { SplashLife = 0 });
+        var e = LookData.Explosion;
+        var explosion = e with
+        {
+            Fire = e.Fire with { Ticks = 0, Light = e.Fire.Light with { Radius = -1 } },
+            Thrown = e.Thrown with { Count = -1, Ticks = 40000 },
+            Flames = e.Flames with { Ticks = 0, PerFrame = 0 },
+            Burst = e.Burst with { Ticks = 1, Count = -1, LightTicks = 0, Light = e.Burst.Light with { Speed = 0 } },
+        };
+        var set = PluginSet.Load([Plugin("aidyn", null, ("weather.json", JsonSerializer.Serialize(weather, PluginJson.Options)),
+            ("explosion.json", JsonSerializer.Serialize(explosion, PluginJson.Options)))]);
+        var problems = set.Validate().Problems;
+        IEnumerable<string> At(string record) => problems.Where(p => p.Record.ToString() == record)
+            .Select(p => p.Path).Distinct().Order(StringComparer.Ordinal);
+
+        Assert.Equal(["area.spread", "rain.splashLife", "skyChange", "snow.splashLife"], At("aidyn:weather/0"));
+        Assert.Equal(["burst.count", "burst.light.speed", "burst.lightTicks", "burst.ticks", "fire.light.radius", "fire.ticks", "flames.perFrame",
+            "flames.ticks", "thrown.count", "thrown.ticks"], At("aidyn:explosion/0"));
+        // 1.0's are clean, and a static light needs no speed.
+        var good = PluginSet.Load([Plugin("aidyn", null, ("explosion.json", JsonSerializer.Serialize(
+            e with { Burst = e.Burst with { Light = e.Burst.Light with { Kind = LightKind.Static, Speed = 0 } } }, PluginJson.Options)))]);
+        Assert.DoesNotContain(good.Validate().Problems, p => p.Record.ToString() == "aidyn:explosion/0");
     }
 
     private const string Calendar = """
