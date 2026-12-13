@@ -202,8 +202,11 @@ public static class BasePlugin
     /// <c>visuals</c> and <c>flaskSkill</c> (docs/systems/combat-actions.md#what-the-bodies-hold), and the weapon skills' <c>strikesInMelee</c>.
     /// 100 writes the backdrops (<c>aidyn:backdrop/n</c>, docs/systems/ui.md#books-and-the-help-menu), which a backdrop's or the help menu's
     /// <c>backdrop</c> names in place of its picture number, and a terrain's <c>camera</c> (docs/systems/cameras.md#which-mode).
+    /// 101 writes the <c>partOfDay</c> effect's <c>part</c> and <c>skyHour</c> (docs/systems/magic.md#the-effect-vocabulary), the Thief's
+    /// <c>checks.lockLevels</c> (docs/systems/characters.md#skill-checks), and each skill action's <c>text</c>, its result lines with named
+    /// placeholders (docs/systems/characters.md#skill-actions).
     /// </summary>
-    public const int ImporterVersion = 100;
+    public const int ImporterVersion = 101;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if
