@@ -2,27 +2,39 @@ using System.Security.Cryptography;
 
 namespace HBHT.Rom;
 
-/// <summary>Thrown for a ROM that is a valid N64 image but not a version in <see cref="RomVersions"/>.</summary>
-public sealed class UnsupportedRomException(string sha1, RomHeader header)
+/// <summary>
+/// Thrown for a ROM that is a valid N64 image but neither a version in <see cref="RomVersions"/> nor an edit of one the importer
+/// can follow (<see cref="RomEdits"/>).
+/// </summary>
+/// <param name="reason">Why, if it's an edit of a known version that can't be followed.</param>
+public sealed class UnsupportedRomException(string sha1, RomHeader header, string? reason = null)
     : Exception($"Unsupported ROM (SHA-1 {sha1}, name \"{header.Name}\", code \"{header.GameCode}\", revision {header.Revision}). " +
-                $"Supported: {string.Join(", ", RomVersions.All.Select(v => v.Name))}.")
+                (reason ?? $"Supported: {string.Join(", ", RomVersions.All.Select(v => v.Name))}, and edits of them."))
 {
     public string Sha1 { get; } = sha1;
     public RomHeader Header { get; } = header;
+
+    /// <summary>Why the ROM can't be read, if it's an edit of a known version (<see cref="RomEdits"/>), or null.</summary>
+    public string? Reason { get; } = reason;
 }
 
-/// <summary>An identified ROM, normalised to big-endian (roadmap 0.2, ADR 0007).</summary>
+/// <summary>
+/// An identified ROM, normalised to big-endian (roadmap 0.2, ADR 0007): a version HBHT knows, by its SHA-1, or an edit of one, a
+/// ROM hack, with what it changes (<see cref="Edits"/>).
+/// </summary>
 public sealed class RomImage
 {
     private readonly byte[] _data;
 
-    private RomImage(byte[] data, RomByteOrder originalOrder, string sha1, RomHeader header, RomVersion version)
+    private RomImage(byte[] data, RomByteOrder originalOrder, string sha1, RomHeader header, RomVersion version, RomLayout layout, RomEdits? edits)
     {
         _data = data;
         OriginalByteOrder = originalOrder;
         Sha1 = sha1;
         Header = header;
         Version = version;
+        Layout = layout;
+        Edits = edits;
     }
 
     /// <summary>The whole image, big-endian.</summary>
@@ -31,8 +43,21 @@ public sealed class RomImage
     public RomByteOrder OriginalByteOrder { get; }
     public string Sha1 { get; }
     public RomHeader Header { get; }
+
+    /// <summary>The version, or for an edited ROM the version it was made from.</summary>
     public RomVersion Version { get; }
-    public RomLayout Layout => Version.Layout;
+
+    /// <summary>Where things are: the version's layout, but for an edited ROM's Borg archive, which is where its boot code says.</summary>
+    public RomLayout Layout { get; }
+
+    /// <summary>
+    /// What an edited ROM changes from <see cref="Version"/>, or null for the version itself, or for an edit of nothing the importer
+    /// reads, which imports as the version does.
+    /// </summary>
+    public RomEdits? Edits { get; }
+
+    /// <summary>The version's name, with ", edited" for an edited ROM.</summary>
+    public string VersionName => Edits is null ? Version.Name : Version.Name + ", edited";
 
     public static RomImage Load(string path) => FromBytes(File.ReadAllBytes(path));
 
@@ -41,7 +66,7 @@ public sealed class RomImage
     /// big-endian in place and owned by the returned image.
     /// </summary>
     /// <exception cref="InvalidDataException">Not an N64 ROM.</exception>
-    /// <exception cref="UnsupportedRomException">An N64 ROM, but not a known version.</exception>
+    /// <exception cref="UnsupportedRomException">An N64 ROM, but neither a known version nor an edit of one it can follow.</exception>
     public static RomImage FromBytes(byte[] data)
     {
         var order = RomByteOrders.Detect(data);
@@ -49,8 +74,11 @@ public sealed class RomImage
 
         var header = RomHeader.Parse(data);
         var sha1 = Convert.ToHexStringLower(SHA1.HashData(data));
-        var version = RomVersions.FindBySha1(sha1) ?? throw new UnsupportedRomException(sha1, header);
-        return new RomImage(data, order, sha1, header, version);
+        if (RomVersions.FindBySha1(sha1) is { } version)
+            return new RomImage(data, order, sha1, header, version, version.Layout, null);
+        var (based, layout, edits) = RomEdits.Identify(data, sha1, header) ?? throw new UnsupportedRomException(sha1, header);
+        // An edit of nothing the importer reads, such as the header's name or checksums, imports as the version.
+        return new RomImage(data, order, sha1, header, based, layout, edits.Parts.Count == 0 ? null : edits);
     }
 
     /// <summary>A bounds-checked view of <paramref name="range"/>.</summary>

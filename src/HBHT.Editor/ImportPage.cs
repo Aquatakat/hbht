@@ -1,11 +1,12 @@
 using HBHT.Plugins;
+using HBHT.Rom;
 using HBHT.Rom.Import;
 using Godot;
 
 namespace HBHT.Editor;
 
 /// <summary>
-/// The import page (docs/systems/editor.md#the-import-page): the ROM to import, the player's choices about the Roog Cave's mushroom
+/// The import page (docs/systems/editor.md#the-import-page): the ROM to import, what an edited one changes, the player's choices about the Roog Cave's mushroom
 /// and the cracks between meshes (<see cref="ImportOptions"/>), and the importer run off the main thread with its steps shown. The editor shows it in place of the
 /// record browser when there's no current import, and in a window from the browser's Import ROM…. Started by the game
 /// (<see cref="AppLauncher.FromGame"/>), it ends with Play; otherwise with <see cref="Imported"/>.
@@ -26,13 +27,14 @@ public partial class ImportPage : VBoxContainer
     private readonly Button _import = new() { Text = "Import", CustomMinimumSize = new Vector2(120, 0) };
     private readonly Button _play = new() { Text = "Play", CustomMinimumSize = new Vector2(120, 0), Visible = false };
     private readonly Label _status = Wrapped("");
+    private readonly Label _edits = Wrapped("");
     private readonly FileDialog _dialog = new()
     {
         FileMode = FileDialog.FileModeEnum.OpenFile,
         Access = FileDialog.AccessEnum.Filesystem,
         Filters = ["*.z64, *.n64, *.v64 ; N64 ROMs"],
         UseNativeDialog = true,
-        Title = "A North American 1.0 ROM of Aidyn Chronicles: The First Mage",
+        Title = "A North American ROM of Aidyn Chronicles: The First Mage",
     };
 
     /// <summary>The import finished, when the game didn't start the editor: the editor goes on with the new plugins.</summary>
@@ -52,7 +54,7 @@ public partial class ImportPage : VBoxContainer
         // Out of date rather than missing: the import has to be done again.
         if (BasePlugin.IsImported(pluginsDirectory) && BasePlugin.Diagnose(pluginsDirectory) is not null)
             AddChild(Wrapped("Your import is from an older version of HBHT and has to be done again."));
-        AddChild(Wrapped("A North American 1.0 ROM is required."));
+        AddChild(Wrapped(ImportableRom.Wanted));
 
         var row = new HBoxContainer();
         row.AddChild(new Label { Text = "ROM:" });
@@ -86,6 +88,7 @@ public partial class ImportPage : VBoxContainer
         buttons.AddChild(_import);
         buttons.AddChild(_play);
         AddChild(buttons);
+        AddChild(_edits);
         AddChild(_status);
         AddChild(_dialog);
 
@@ -134,8 +137,9 @@ public partial class ImportPage : VBoxContainer
     }
 
     /// <summary>
-    /// What Import does (and <c>--import 1</c>): checks the ROM is NA 1.0 and runs the importer into the plugins folder off the main
-    /// thread, showing its steps, then remembers the ROM for next time. What's wrong is shown on the page, and the controls come back.
+    /// What Import does (and <c>--import 1</c>): checks the importer takes the ROM, says what an edited one changes, and runs the
+    /// importer into the plugins folder off the main thread, showing its steps, then remembers the ROM for next time. What's wrong is
+    /// shown on the page, and the controls come back.
     /// </summary>
     public async Task ImportAsync()
     {
@@ -145,11 +149,14 @@ public partial class ImportPage : VBoxContainer
         var options = new ImportOptions(FixMushroom, WeldSeams);
         SetBusy(true);
         Say("Reading the ROM…");
+        _edits.Text = "";
         try
         {
+            var rom = await Task.Run(() => ImportableRom.Open(path));
+            ShowEdits(rom);
             var progress = new Progress<string>(step => Say($"Importing: {step}…"));
             var directory = Path.Combine(_pluginsDirectory, BasePlugin.Folder);
-            await Task.Run(() => BaseImporter.Import(ImportableRom.Open(path), directory, progress, options));
+            await Task.Run(() => BaseImporter.Import(rom, directory, progress, options));
         }
         catch (Exception e)
         {
@@ -180,6 +187,15 @@ public partial class ImportPage : VBoxContainer
         SetBusy(false);
         Say("");
         Imported?.Invoke();
+    }
+
+    /// <summary>For an edited ROM, a ROM hack, what it changes from the version it was made from, which the import carries.</summary>
+    private void ShowEdits(RomImage rom)
+    {
+        if (rom.Edits is not { } edits)
+            return;
+        _edits.Text = $"This is an edited {rom.Version.Name} ROM (a ROM hack). Its changes are imported, and the import is marked as edited. " +
+            string.Join(" ", edits.Describe());
     }
 
     /// <summary>Starts the game and closes the editor, or says to start it if it can't.</summary>

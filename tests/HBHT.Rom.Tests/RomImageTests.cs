@@ -89,13 +89,15 @@ public class RomImageTests
         Assert.Equal(order, rom.OriginalByteOrder);
     }
 
+    /// <summary>A modified ROM is read as an edit of its version (RomEditsTests has the rest).</summary>
     [Fact]
-    public void RefusesModifiedRom()
+    public void ReadsAModifiedRomAsAnEdit()
     {
         var bytes = TestRoms.Get(RomVersionId.Na10).Data.ToArray();
         bytes[0x1000000] ^= 0xFF;
 
-        var e = Assert.Throws<UnsupportedRomException>(() => RomImage.FromBytes(bytes));
-        Assert.NotEqual(RomVersions.Na10.Sha1, e.Sha1);
+        var rom = RomImage.FromBytes(bytes);
+        Assert.Equal((RomVersionId.Na10, "NA 1.0, edited"), (rom.Version.Id, rom.VersionName));
+        Assert.NotEqual(RomVersions.Na10.Sha1, rom.Sha1);
     }
 }

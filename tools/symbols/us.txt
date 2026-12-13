@@ -866,13 +866,18 @@ EnemyAI.SelectWeaponTarget = 0x8005b7c8; // coined; docs/systems/combat.md: ai+5
 EnemyAI.SelectSpellTarget = 0x8005b878; // coined; docs/systems/combat.md: ai+5 kept if spell set B has it selected, else B's cursor; empties A
 EnemyAI.PrepareTargetSets = 0x8005b8f8; // coined; docs/systems/combat.md: SyncFromBody, both target sets rebuilt, the spell's target first for a caster (ai+4 2), else the weapon's
 AiScores.Add = 0x8005bf20; // coined; docs/systems/combat.md: (x, z, slot, score, combatant): appends an entry unless the list is full
+ItemDb.ReadCount = 0x8006ba40; // coined, in ./data/dataGlobals.cpp; RomCopy of 4 bytes from the DB block, the first kept
 DialogEntityDb.Load = 0x8006bbc8; // coined; loads the dialogue entity table, from Game.Init
 DialogEntityDb.Free = 0x8006bc74; // coined; frees it, from Game.Free
 EntityBody.Perception = 0x8006c56c; // coined; docs/systems/wanderers.md: an entity's perception byte (+0x20), 10.0 (0x800D2CE4) for a dialogue entity; Wanderer.Tick's
+ItemDb.IndexOfId = 0x8006ccf4; // coined, in ids.cpp; docs/systems/importer.md#edited-roms: (id): the place in ItemDb.ReagentIds of an id of kind 1, 9, 0xA-0xF or 0x11-0x13, by a scan of the list, else 0; the record's own id is never read
+ItemDb.LoadRecord = 0x8006d1bc; // coined, in ./data/itemdb.cpp; 0x2C ROM bytes to a 0x30 record: the name at +2, the ROM's id u16 at +0
+ItemDb.Load = 0x8006d344; // coined; reads the 11 groups' counts and each record through ItemDb.LoadRecord
 Entity.AppendResistanceLine = 0x8006ffb0; // coined; docs/formats/code-tables.md: (resistance entry, text, buffer, length): "Immune to %s" at a multiplier of 0 or less, "Resistant to %s" below 2.0 (0x800d3248), else "Vulnerable to %s", the element name from Entity.ElementNames[element byte]; nothing for element 0
 Entity.CanLayOnHands = 0x80071ed0; // coined; docs/systems/combat.md: modified Healer != 0 and modified Stamina >= max(1, 11 - Healer)
 Entity.CanHealWithHerbs = 0x80071f38; // coined; docs/systems/combat.md: modified Healer != 0, a Herb (0x0112) in the party's inventory, modified Stamina >= max(1, 5 - Healer)
 Entity.FindItem = 0x80072028; // coined; docs/systems/combat.md: (entity, item id): by the id's high byte 5 the armor, 6 the shield, 7 the held weapon, else the carried items (sheet +0x28); the item or null
+Item.InitGeneric = 0x80072b9c; // coined; docs/systems/importer.md#edited-roms: (item, id): the instance's id is the argument, its name and stats ItemDb.IndexOfId's record's
 Inventory.Has = 0x80072db0; // coined; docs/systems/combat.md: (inventory, item id): the id is held (Find != -1)
 ItemPile.CanLeave = 0x80072de4; // Inventory.cs; docs/systems/pause-menu.md: (inventory): none of the 21 must-take items (CodeTable.MustTakeItems) is in it; the loot window's B asks to leave the rest only then
 Inventory.Load = 0x800733ec; // coined; docs/systems/saves.md: (inventory, stream): vtable +0x24: 128 stacks of a quantity and an item, the reserved items' quantities, the key items from their flags, the 13 key gear and the old potion replaced
@@ -954,6 +959,7 @@ Pak.FileState = 0x80092474; // coined; docs/systems/saves.md: (&state, file numb
 Pak.WriteFile = 0x80092564; // coined; docs/systems/saves.md: (buffer, file number, offset, size, controller): osPfsReadWriteFile with the write flag
 Pak.ReadFile = 0x8009261c; // coined; docs/systems/saves.md: (buffer, file number, offset, size, controller): osPfsReadWriteFile with the read flag
 Pak.DeleteFile = 0x800926d4; // coined; docs/systems/saves.md: (file number, controller): osPfsFileState, then osPfsDeleteFile
+Borg.Init = 0x80098908; // coined, in n64borg.cpp; docs/formats/rom.md#how-the-code-finds-the-archive-and-the-db-block: (Borg_List's cart address, the archive's): RomCopy of the list's 8-byte header, then the table; the boot code (seed.cpp) calls it at 0x8001A724 with the addresses that RomLayout.BorgLoader reads
 Scene.SetRotationRPY = 0x8009da48; // coined; docs/systems/combat.md: (scene, pitch?, roll, heading) through guRotateRPYF into the scene's matrix (+0x88); DrawCastScene passes a missile's spin angle as the roll
 Scene.GetPosition = 0x8009e4fc; // coined; docs/formats/actors.md: (scene, out vec3, transform index): the transform's position (+0x1C..+0x24); ActorStateMachine.Tick reads the root with it
 Scene.SetTransformPosition = 0x8009e528; // coined; (scene, vec3, transform index): writes the position; drawing an actor zeroes the root with it and puts it back

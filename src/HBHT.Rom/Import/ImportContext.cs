@@ -108,6 +108,8 @@ internal sealed class ImportContext(RomImage rom, string staging, IProgress<stri
     private static GameDb ReadDb(RomImage rom)
     {
         var db = GameDb.Read(rom);
+        if (rom.Edits is not null)
+            db = EditedDb.Normalize(rom, db);
         PositionLists.Verify(rom, db);
         return db;
     }

@@ -165,17 +165,18 @@ internal static class CombatImporter
         [WeaponClass.Hafted, WeaponClass.Missile, WeaponClass.Pole, WeaponClass.Sword, WeaponClass.Thrown];
 
     internal static ItemFacts ItemFacts(ImportContext ctx) =>
-        Items(ctx.Db, ctx.Items, ctx.Rom.Table(CodeTable.BowKindWeapons), ctx.Rom.Table(CodeTable.ThrownKindWeapons));
+        Items(ctx.Db, ctx.Items, ctx.Rom.Table(CodeTable.BowKindWeapons), ctx.Rom.Table(CodeTable.ThrownKindWeapons), edited: ctx.Rom.Edits is not null);
 
     /// <summary>
     /// What the code keeps of each item: the weapons that fly are the ROM's two lists of weapon DB positions
     /// (<c>Combat.BowKindWeapons</c> <c>0x800E0C08</c> and <c>Combat.ThrownKindWeapons</c> <c>0x800E0C14</c>, read per version), each with
     /// the numbers <see cref="Muzzles"/> carries; a listed weapon with no fact, a fact for none listed, or a name that differs is an
     /// error. Spikes, position 100, is the one ranged weapon allowed in melee. The flasks' radii are <see cref="FlaskDangers"/>.
+    /// An <paramref name="edited"/> ROM's weapon at a position may have another name: the code goes by the position, so the facts are its.
     /// </summary>
-    internal static ItemFacts Items(GameDb db, ItemTables items, ReadOnlySpan<byte> bowList, ReadOnlySpan<byte> thrownList) => new(
-        Missiles(db, items, Positions(bowList), Positions(thrownList)).ToDictionary(m => m.Weapon, m => m.Missile),
-        new HashSet<RecordId> { Weapon(db, SpikesPosition, "Spikes") },
+    internal static ItemFacts Items(GameDb db, ItemTables items, ReadOnlySpan<byte> bowList, ReadOnlySpan<byte> thrownList, bool edited = false) => new(
+        Missiles(db, items, Positions(bowList), Positions(thrownList), edited).ToDictionary(m => m.Weapon, m => m.Missile),
+        new HashSet<RecordId> { Weapon(db, SpikesPosition, "Spikes", edited) },
         FlaskDangers.ToDictionary(f => RecordId.Hex(RecordTypes.Item, f.Item), f => f.Radius));
 
     /// <summary>
@@ -291,8 +292,8 @@ internal static class CombatImporter
         throw new InvalidDataException("A weapon list doesn't end.");
     }
 
-    private static RecordId Weapon(GameDb db, int position, string name) =>
-        db.Weapons[position].Name == name
+    private static RecordId Weapon(GameDb db, int position, string name, bool edited) =>
+        edited || db.Weapons[position].Name == name
             ? DbRecordIds.Required(db.Weapons[position].Id)
             : throw new InvalidDataException($"Weapon position {position} is {db.Weapons[position].Name}, not {name}.");
 
@@ -323,7 +324,7 @@ internal static class CombatImporter
     };
 
     /// <summary>The weapons that fly: the bow list's with the arrow, then the thrown list's with their own models (<c>LoadWeaponScene</c>).</summary>
-    private static List<(RecordId Weapon, Missile Missile)> Missiles(GameDb db, ItemTables items, List<int> bows, List<int> thrown)
+    private static List<(RecordId Weapon, Missile Missile)> Missiles(GameDb db, ItemTables items, List<int> bows, List<int> thrown, bool edited)
     {
         var listed = bows.Concat(thrown).ToList();
         if (listed.Count != Muzzles.Count || listed.Except(Muzzles.Keys).Any())
@@ -336,7 +337,7 @@ internal static class CombatImporter
             // A weapon with no model loads no scene at all, so it couldn't fly.
             if (!items.WeaponModels.ContainsKey(position))
                 throw new InvalidDataException($"{name} (position {position}) flies but has no model.");
-            return (Weapon(db, position, name), new Missile(bow ? RecordId.Hex(RecordTypes.Scene, ArrowScene) : null, speed, turn));
+            return (Weapon(db, position, name, edited), new Missile(bow ? RecordId.Hex(RecordTypes.Scene, ArrowScene) : null, speed, turn));
         }
     }
 }

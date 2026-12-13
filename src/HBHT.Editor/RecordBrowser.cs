@@ -508,7 +508,7 @@ public partial class RecordBrowser : Control
     private static string Welcome(PluginCatalog catalog)
     {
         var plugins = string.Join(", ", catalog.Plugins.Plugins.Select(p =>
-            p.Manifest.Import is { } import ? $"{p.Manifest.Id} ({p.Manifest.Name}, imported from {import.RomVersion} by importer {import.Importer}, " +
+            p.Manifest.Import is { } import ? $"{p.Manifest.Id} ({p.Manifest.Name}, imported from {import.Describe()} by importer {import.Importer}, " +
                 $"{((import.Options ?? ImportOptions.Default).FixMushroom ? "the mushroom fixed" : "the mushroom not fixed")}, " +
                 $"{((import.Options ?? ImportOptions.Default).WeldSeams ? "the seams welded" : "the seams not welded")})" : p.Manifest.Id));
         var conflicts = catalog.Plugins.Conflicts.Count();

@@ -27,7 +27,7 @@ public static class BaseImporter
     public static void Import(RomImage rom, string directory, IProgress<string>? progress = null, ImportOptions? options = null)
     {
         if (rom.Version.ResearchOnly)
-            throw new UnsupportedRomException(rom.Sha1, rom.Header);
+            throw new UnsupportedRomException(rom.Sha1, rom.Header, $"The {rom.Version.Name} ROM is for research only (ADR 0007).");
         options ??= ImportOptions.Default;
 
         directory = Path.GetFullPath(directory);
@@ -39,7 +39,7 @@ public static class BaseImporter
         var context = new ImportContext(rom, staging, progress, options);
         context.WriteJson(PluginManifest.FileName, new PluginManifest(
             RecordId.BaseNamespace, "Aidyn Chronicles: The First Mage", "1.0.0",
-            Import: new ImportInfo(BasePlugin.ImporterVersion, rom.Sha1, rom.Version.Name, options)));
+            Import: new ImportInfo(BasePlugin.ImporterVersion, rom.Sha1, rom.Version.Name, options, rom.Edits?.Parts)));
 
         WorldImporter.Import(context);
         KindImporter.Import(context);

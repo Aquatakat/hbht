@@ -9,6 +9,12 @@ namespace HBHT.Rom.Engine;
 /// whole ID), so the importer's <c>db.Weapons[position]</c> is the code's <c>weaponList[position]</c>. They add no content, so they
 /// aren't imported; <see cref="Verify"/> checks that in every ROM version.
 /// </summary>
+/// <remarks>
+/// The game looks an item up by its ID in the item list (<c>ItemDb.IndexOfId</c>, <c>0x8006CCF4</c>), and an item made from an ID
+/// keeps that ID (<c>Item.InitGeneric</c>, <c>0x80072B9C</c>), so the ID the DB record holds, which <c>ItemDb.LoadRecord</c>
+/// (<c>0x8006D1BC</c>) copies, is never read. An edited ROM may change a record's ID and not the list (Aidyn Plus does for its two
+/// Dispel scrolls); <see cref="TakeItemIds"/> gives its records the list's.
+/// </remarks>
 public static class PositionLists
 {
     /// <summary>
@@ -24,6 +30,21 @@ public static class PositionLists
         Check(rom, CodeTable.ArmorList, db.Armor.Select(r => r.Id), wide: false);
         Check(rom, CodeTable.WeaponList, db.Weapons.Select(r => r.Id), wide: false);
         Check(rom, CodeTable.ItemList, db.Gear.Select(r => r.Id), wide: true);
+    }
+
+    /// <summary>
+    /// <paramref name="db"/> with each gear record's ID the item list's at its place, the ID the game knows it by. The version's
+    /// records hold the list's already.
+    /// </summary>
+    public static GameDb TakeItemIds(RomImage rom, GameDb db)
+    {
+        var data = rom.Table(CodeTable.ItemList);
+        if (data.Length < db.Gear.Count * 2)
+            throw new InvalidDataException($"The {CodeTable.ItemList} list holds {data.Length / 2} places, the DB {db.Gear.Count} records.");
+        var gear = new GearRecord[db.Gear.Count];
+        for (var place = 0; place < gear.Length; place++)
+            gear[place] = db.Gear[place] with { Id = new ItemId(Be.U16(data, place * 2)) };
+        return db with { Gear = gear };
     }
 
     private static void Check(RomImage rom, CodeTable table, IEnumerable<ItemId> ids, bool wide)
