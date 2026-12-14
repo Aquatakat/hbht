@@ -33,8 +33,6 @@ internal static class BattleSetupRules
 
     private static IEnumerable<(string, string)> Combat(CombatRecord combat)
     {
-        if (combat.Fleeing is null)
-            yield return ("fleeing", "A battle needs to know when the party may flee, by where it comes from.");
         if (combat.Spawns is not { } spawns)
         {
             yield return ("spawns", "A battle needs the arenas' convention: where each side starts.");

@@ -150,13 +150,13 @@ public sealed record BattleSetup(
     /// the battle's own rules have their say: a hunter's catching it, an npc or encounter used or talked into a fight, a camp ambush, a
     /// conversation's script or a cut-scene's.
     /// </summary>
-    public bool CanFleeBy(BattleFleeing fleeing) => Source switch
+    public bool CanFleeBy(FleeFrom fleeing) => (fleeing & Source switch
     {
-        BattleSource.Wanderer => fleeing.Caught,
-        BattleSource.Camp => fleeing.Camp,
-        BattleSource.Script when Party is null => CutScene ? fleeing.CutScene : fleeing.Conversation,
-        _ => fleeing.Used,
-    };
+        BattleSource.Wanderer => FleeFrom.Caught,
+        BattleSource.Camp => FleeFrom.Camp,
+        BattleSource.Script when Party is null => CutScene ? FleeFrom.CutScene : FleeFrom.Conversation,
+        _ => FleeFrom.Used,
+    }) != 0;
 
     /// <summary>
     /// The script's battle in a conversation with someone who wanders: the original fights their party instead, under its flag C

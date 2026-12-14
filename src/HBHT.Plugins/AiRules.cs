@@ -129,8 +129,7 @@ internal static class AiRules
                 foreach (var clever in (bool[])[false, true])
                     foreach (var nearAndFar in weapon == AiWeapon.Ranged ? (bool[])[false, true] : [false])
                     {
-                        if (!table.Any(r => (r.Weapon ?? weapon) == weapon && (r.Spells ?? spells) == spells && (r.Clever ?? clever) == clever
-                            && (r.NearAndFar ?? nearAndFar) == nearAndFar))
+                        if (!table.Any(r => r.Matches(weapon, spells, clever, nearAndFar)))
                             yield return $"{(weapon == AiWeapon.None ? "no weapon" : $"a {weapon.ToString().ToLowerInvariant()} weapon{(nearAndFar ? " that strikes in melee too" : "")}")}, "
                                 + $"{(spells ? "spells" : "no spells")} and {(clever ? "wits" : "no wits")}";
                     }

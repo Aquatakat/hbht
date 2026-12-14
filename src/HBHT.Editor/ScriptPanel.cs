@@ -682,7 +682,7 @@ public partial class ScriptPanel : VBoxContainer
                             break;
                         case Transition.StartBattle { Setup: var battle }:
                             _page.AddChild(Dimmed($"Battle in arena {battle.Arena} against {string.Join(", ", battle.Enemies.Select(e => NameOf(e.Entity)))}" +
-                                $"{(_game.Game.Plugins.TrySingleton<CombatRecord>()?.Fleeing is { } fleeing && !battle.CanFleeBy(fleeing) ? ", no fleeing" : "")}."));
+                                $"{(_game.Game.Plugins.TrySingleton<CombatRecord>() is { } combat && !battle.CanFleeBy(combat.Fleeing) ? ", no fleeing" : "")}."));
                             break;
                     }
                 }

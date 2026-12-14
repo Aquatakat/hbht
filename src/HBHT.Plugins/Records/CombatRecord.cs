@@ -40,7 +40,7 @@ namespace HBHT.Plugins.Records;
 /// plugin's <c>aidyn:ai/0</c>, 1.0's. Who leads the enemies and the arenas' flee points are this one's alone. A battle needs it.
 /// </param>
 /// <param name="Spawns">The arenas' convention for where combatants start (docs/systems/combat.md#the-arenas). A battle needs it.</param>
-/// <param name="Fleeing">Whether the party may flee by where the battle comes from (docs/systems/combat.md#in-and-out). A battle needs it.</param>
+/// <param name="Fleeing">Where the battles come from that the party may flee (docs/systems/combat.md#in-and-out); left out, none.</param>
 /// <param name="Loses">
 /// Whose death loses a battle: the party's leader's (<c>TurnOrder.Advance</c>, <c>0x8006AC4C</c>), 1.0's, or only everyone's. Either way a
 /// loss that ends the game heals the leader before the game over script (<c>Combat.StartGameOverScript</c>, <c>0x8001F860</c>).
@@ -67,7 +67,7 @@ public sealed record CombatRecord(
     Hitting? Hitting = null,
     [property: RefersTo(RecordTypes.Ai)] RecordId? Ai = null,
     SpawnRules? Spawns = null,
-    BattleFleeing? Fleeing = null,
+    FleeFrom Fleeing = FleeFrom.None,
     BattleLoss Loses = BattleLoss.Leader,
     CombatVisuals? Visuals = null,
     [property: RefersTo(RecordTypes.WeaponSkill)] RecordId? FlaskSkill = null);
@@ -199,7 +199,7 @@ public enum BattleOutcome
 /// </summary>
 /// <param name="Flee">
 /// Whether the party can flee, with the last word over the bosses' (<c>Combat.ApplyFleeRuleByFlag</c>): the Goblin Ambush forbids it,
-/// Lugash's and the Marquis's fights allow it. Null leaves it to the battle's source and its enemies.
+/// Lugash's and the Marquis's fights allow it. Left out, it's the battle's source's and its enemies'.
 /// </param>
 /// <param name="NonLethal">
 /// Losing isn't the game's end: the party's defeat line has <paramref name="SparedLine"/> over it, then after <paramref name="SparedFrames"/>
@@ -222,7 +222,7 @@ public enum BattleOutcome
 /// The hour of the next day a non-lethal loss moves the clock on to, whatever the hour (<c>World.SetDate</c>, <c>0x8007B914</c>): the Goblin
 /// Ambush's 6. With none, the clock stays where it is.
 /// </param>
-public sealed record BattleRules(bool? Flee = null, bool NonLethal = false, bool WinsQuietly = false, [property: RefersTo(RecordTypes.Entity)] RecordId? Speaker = null,
+public sealed record BattleRules(FleeSay? Flee = null, bool NonLethal = false, bool WinsQuietly = false, [property: RefersTo(RecordTypes.Entity)] RecordId? Speaker = null,
     bool HealsLeader = false, KeelOver? KeelOver = null, string? SparedLine = null, int SparedFrames = BattleRules.DefaultSparedFrames,
     int? Wakes = null)
 {

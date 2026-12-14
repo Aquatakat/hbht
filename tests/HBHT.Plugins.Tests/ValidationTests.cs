@@ -268,7 +268,7 @@ public sealed class ValidationTests : IDisposable
             { "party": { "from": 1, "to": 3 }, "enemies": { "from": 1, "to": 3 } },
             { "party": { "from": 1, "to": 3 }, "enemies": { "from": 1, "to": 3 }, "ambush": true }],
           "front": 0, "behind": 1, "ambush": 2, "rangerShifts": [2, 1, 0, 0, -1] },
-        "fleeing": { "caught": true, "used": true, "camp": false, "conversation": true, "cutScene": false },
+        "fleeing": "Caught, Used, Conversation",
         "visuals": { "flask": "aidyn:scene/0x34C5", "notes": "aidyn:scene/0x1ABB", "notesRaise": 1, "ring": "aidyn:scene/0x0794",
           "aim": "aidyn:scene/0x0797", "digits": ["aidyn:texture/0x0016", "aidyn:texture/0x0011", "aidyn:texture/0x0015", "aidyn:texture/0x0014",
             "aidyn:texture/0x000F", "aidyn:texture/0x000E", "aidyn:texture/0x0013", "aidyn:texture/0x0012", "aidyn:texture/0x000D", "aidyn:texture/0x0010"],
@@ -320,12 +320,11 @@ public sealed class ValidationTests : IDisposable
     /// saves.md#map-objects-memory).
     /// </summary>
     [Fact]
-    public void SpawnsFleeingSparedLossesAndMemoriesTheCoreCantPlayAreProblems()
+    public void SpawnsSparedLossesAndMemoriesTheCoreCantPlayAreProblems()
     {
         var bad = Combats.Rules(RecordId.Parse("aidyn:entity/0x02BB")) with
         {
             Id = RecordId.Parse("mymod:combat/1"),
-            Fleeing = null,
             Spawns = BattleData.Spawns with
             {
                 KeyTemplate = "{side}{letter}", Party = "bad",
@@ -359,7 +358,6 @@ public sealed class ValidationTests : IDisposable
             ("aidyn:script/0x0001", "battleRules.sparedFrames"),
             ("aidyn:script/0x0001", "battleRules.wakes"),
             ("aidyn:script/0x0001", "nodes[0].setup[0]"),
-            ("mymod:combat/1", "fleeing"),
             ("mymod:combat/1", "spawns.ambush"),
             ("mymod:combat/1", "spawns.approaches[0].enemies"),
             ("mymod:combat/1", "spawns.approaches[0].party"),

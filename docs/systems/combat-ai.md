@@ -119,7 +119,7 @@ What the AI plays by is a plugin record, not the combatant's `+0x44`: `aidyn:ai/
 | Field | 1.0's | Read by |
 | --- | --- | --- |
 | `styles.clever` | base Intelligence 15 | `EnemyAI.Init` |
-| `styles.table` | first match of: no weapon `Caster` (5); melee and spells `MeleeCaster` (6); melee, clever `Clever` (1); melee `Brute` (0); ranged, spells, near and far `SkirmisherCaster` (8); ranged and spells `ArcherCaster` (7); ranged, near and far `Skirmisher` (4); ranged, clever `Archer` (3); ranged `Shooter` (2) | `EnemyAI.Init` (`StyleFor`), then an entity's `combat.restyle` (the bosses': `MeleeBoss`, 9, for 6, `ArcherBoss`, 10, for 7 and 8), or its `combat.style` outright |
+| `styles.table` | rows of a style and its conditions: `weapon` (`None`, `Melee` or `Ranged`), and `spells`, `clever` and `nearAndFar`, each `Required` or `Forbidden` and holding either way left out; first match of: no weapon `Caster` (5); melee and spells `MeleeCaster` (6); melee, clever `Clever` (1); melee `Brute` (0); ranged, spells, near and far `SkirmisherCaster` (8); ranged and spells `ArcherCaster` (7); ranged, near and far `Skirmisher` (4); ranged, clever `Archer` (3); ranged `Shooter` (2) | `EnemyAI.Init` (`StyleFor`), then an entity's `combat.restyle` (the bosses': `MeleeBoss`, 9, for 6, `ArcherBoss`, 10, for 7 and 8), or its `combat.style` outright |
 | `scores` | `ownCell` 25, `flanking` 20, `above` 50, `hurt` 15, `rangedTarget` 10, `ally` 5, `spellTarget` 10, `spellLevel` 1 | `Battle.CellScore`, `AllyStep` (`AreaDanger`), `SpellScore` |
 | `morale.rows` | the terms of [Morale](#morale)'s table, the leader's two `own` | `Battle.Morale` |
 | `morale.arriving` | aspect −1, the leader gone −4, the leader's morale 8–10 +1, 11 or more +2 | `Battle.ReserveFleesOnArrival` |

@@ -78,7 +78,7 @@ ADR 0008 names six behaviours as bespoke. Brenna's Ranger check is the camp ambu
 
 | Behaviour | Carried as | 1.0 |
 | --- | --- | --- |
-| No fleeing | `flee: false` | `encounter_id_check` |
+| No fleeing | `flee: Forbids` | `encounter_id_check` |
 | The first member healed in full as it starts | `healsLeader` | `Combat.Init` `0x80022D1C` |
 | Each blow on Alaron deals 1; the second drops his Strength to 0 and plays his fall, so the battle is lost with him alive | `keelOver` (Alaron, 2 hits) | `Combatant.ShadowFightTrick` `0x80065DCC`, `Combat.ApplyHit` `0x80021930` |
 | No game over: the "PlotPoison" line, locked to Alaron, the fade, the flag, the clock at 6:00 the next day | `nonLethal`, `speaker` | `TurnOrder.Defeat`, `Combat.StateDefeatWait`, `Combat.StateDefeat` |

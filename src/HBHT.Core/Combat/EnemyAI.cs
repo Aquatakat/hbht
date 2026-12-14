@@ -138,8 +138,7 @@ public sealed class EnemyAI
 
     /// <summary>The style of the first row of <paramref name="table"/> whose conditions all hold; validation leaves none without one.</summary>
     internal static AiStyle StyleFor(IReadOnlyList<StyleRow> table, AiWeapon weapon, bool spells, bool clever, bool nearAndFar) =>
-        table.FirstOrDefault(r => (r.Weapon ?? weapon) == weapon && (r.Spells ?? spells) == spells && (r.Clever ?? clever) == clever
-            && (r.NearAndFar ?? nearAndFar) == nearAndFar)?.Style ?? AiStyle.Brute;
+        table.FirstOrDefault(r => r.Matches(weapon, spells, clever, nearAndFar))?.Style ?? AiStyle.Brute;
 
     /// <summary>A style as its entity takes it (<see cref="EntityCombat.Restyle"/>).</summary>
     private static AiStyle Restyled(AiStyle style, EntityCombat? combat) =>

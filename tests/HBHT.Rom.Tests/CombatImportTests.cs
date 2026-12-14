@@ -220,7 +220,7 @@ public sealed class CombatImportTests(Na10Import fixture)
         var script = Set.Get<ScriptRecord>(RecordId.Hex(RecordTypes.Script, 0x0365));
         var rule = script.BattleRules!;
         Assert.Equal(RecordId.Decimal(RecordTypes.Flag, 978), script.Won);
-        Assert.True(rule is { Flee: false, NonLethal: true, WinsQuietly: true });
+        Assert.True(rule is { Flee: FleeSay.Forbids, NonLethal: true, WinsQuietly: true });
         // However it ends, a trigger on battle.ended about its flag carries Combat.Exit's branch: the leader's Strength back, flag 47,
         // the party in Oriana's hut, Alaron healed.
         var end = Assert.Single(Set.All<TriggerRecord>(RecordTypes.Trigger), t => t.On == "battle.ended" && t.Subject == script.Won);
@@ -232,8 +232,8 @@ public sealed class CombatImportTests(Na10Import fixture)
         foreach (var (chunk, index) in new[] { ("H08", 8), ("H08", 13), ("I08", 26) })
             Assert.Equal(rule, Assert.IsType<NpcObject>(Set.Get<ChunkRecord>(Ids.Chunk(0, chunk)).Object(index)).BattleRules);
         // Lugash's fight (flag 5250) may be fled and has no more rules, and the Marquis's (3749) the same.
-        Assert.Equal(new BattleRules(Flee: true), Set.Get<ScriptRecord>(RecordId.Hex(RecordTypes.Script, 0x04D1)).BattleRules);
-        Assert.Equal(new BattleRules(Flee: true), Assert.IsType<NpcObject>(Set.Get<ChunkRecord>(Ids.Chunk(0, "E23")).Object(2)).BattleRules);
+        Assert.Equal(new BattleRules(Flee: FleeSay.Allows), Set.Get<ScriptRecord>(RecordId.Hex(RecordTypes.Script, 0x04D1)).BattleRules);
+        Assert.Equal(new BattleRules(Flee: FleeSay.Allows), Assert.IsType<NpcObject>(Set.Get<ChunkRecord>(Ids.Chunk(0, "E23")).Object(2)).BattleRules);
         Assert.All(Set.All<ChunkRecord>().SelectMany(c => c.Objects).OfType<EncounterObject>(), e => Assert.Null(e.BattleRules));
         // Combat.Init heals the first member; Combatant.ShadowFightTrick holds Alaron to 1 a hit, and the second keels him over.
         Assert.True(rule.HealsLeader);

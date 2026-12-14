@@ -95,7 +95,7 @@ public static class BattleFacts
     /// <c>CampEncounters.Load</c> (<c>0x800096DC</c>) forbids it, and <c>encounterDat_func</c> (<c>0x80050804</c>) allows it unless the script
     /// is a cut-scene.
     /// </summary>
-    public static BattleFleeing Fleeing { get; } = new(Caught: true, Used: true, Camp: false, Conversation: true, CutScene: false);
+    public static FleeFrom Fleeing => FleeFrom.Caught | FleeFrom.Used | FleeFrom.Conversation;
 
     /// <summary>
     /// The locators a body's three attachment slots start on (<see cref="CodeTable.AttachmentLocators"/>, <c>0x800CDC0C</c>): the hand's, the

@@ -85,7 +85,34 @@ public sealed record CleverRule([property: RefersTo(RecordTypes.Stat)] RecordId 
 /// <param name="Spells">Whether it has a spell to cast: its own five, or its armor's, shield's or weapon's.</param>
 /// <param name="Clever">Whether it's clever (<see cref="AiStyles.Clever"/>).</param>
 /// <param name="NearAndFar">Whether it wields a weapon with range that strikes in melee too (<c>Weapon.AllowsMelee</c>).</param>
-public sealed record StyleRow(AiStyle Style, AiWeapon? Weapon = null, bool? Spells = null, bool? Clever = null, bool? NearAndFar = null);
+/// <remarks>A condition left out holds either way.</remarks>
+public sealed record StyleRow(AiStyle Style, AiWeapon? Weapon = null, Need? Spells = null, Need? Clever = null, Need? NearAndFar = null)
+{
+    /// <summary>Whether a combatant with these meets every condition of the row.</summary>
+    public bool Matches(AiWeapon weapon, bool spells, bool clever, bool nearAndFar) =>
+        (Weapon ?? weapon) == weapon && Spells.Holds(spells) && Clever.Holds(clever) && NearAndFar.Holds(nearAndFar);
+}
+
+/// <summary>What a condition asks of a yes-or-no fact; left out, either holds.</summary>
+public enum Need
+{
+    /// <summary>It holds only where the fact is so.</summary>
+    Required,
+    /// <summary>It holds only where the fact isn't so.</summary>
+    Forbidden,
+}
+
+/// <summary>Reading a <see cref="Need"/>.</summary>
+public static class Needs
+{
+    /// <summary>Whether a condition, or none, holds for a fact.</summary>
+    public static bool Holds(this Need? need, bool fact) => need switch
+    {
+        Need.Required => fact,
+        Need.Forbidden => !fact,
+        _ => true,
+    };
+}
 
 /// <summary>What a combatant wields, as the style table asks.</summary>
 public enum AiWeapon

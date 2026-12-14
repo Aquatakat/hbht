@@ -77,7 +77,7 @@ public sealed partial class Battle
     {
         var battle = new Battle(null!, setup, arena!, new CollisionWorld(), [])
         {
-            PartySize = partySize, EnemiesOnField = enemiesOnField, _rules = rules, CanFlee = rules.Fleeing is { } fleeing && setup.CanFleeBy(fleeing),
+            PartySize = partySize, EnemiesOnField = enemiesOnField, _rules = rules, CanFlee = setup.CanFleeBy(rules.Fleeing),
         };
         for (var i = 0; i < slots.Count; i++)
             battle._slots[i] = slots[i];
@@ -127,8 +127,7 @@ public sealed partial class Battle
         Grid.Init(Arena.Chunk);
         Grid.Fill(World, Arena.Origin, Chunks.ChunkKey.Of(Arena.Chunk));
         // BattleSetup's source says whether the party may flee, before the bosses and the battle's own rules.
-        CanFlee = Setup.CanFleeBy(rules.Fleeing ?? throw new InvalidOperationException(
-            "The combat record doesn't say when the party may flee (docs/systems/combat.md#in-and-out), which every battle needs."));
+        CanFlee = Setup.CanFleeBy(rules.Fleeing);
         var roll = Approach.Ambush ? AmbushRoll(Game.Party, random) : null;
 
         // Combat.CreatePartyCombatants: the living members in order, each its spawn's letter by the count so far.
@@ -195,7 +194,7 @@ public sealed partial class Battle
         FocusAt(Current?.Cell ?? default);
         // Combat.ApplyFleeRuleByFlag has the last word: the battle's own rules, which 1.0 keys by its encounter flag.
         if (Setup.Rules?.Flee is { } flee)
-            CanFlee = flee;
+            CanFlee = flee == FleeSay.Allows;
 
         // Combat.CreateBody: each body as it's made works its radius out and is held in its field where it stands.
         foreach (var combatant in Combatants)

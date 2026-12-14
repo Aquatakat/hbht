@@ -94,16 +94,26 @@ public sealed record Approach(DirectionRange Party, DirectionRange Enemies, bool
 public sealed record DirectionRange([property: KeepZero] int From, [property: KeepZero] int To);
 
 /// <summary>
-/// Whether the party may flee a battle by where it comes from (<c>BattleSetup.FromMonsterParty</c>, <c>CampEncounters.Load</c>,
+/// Where the battles come from that the party may flee (<c>BattleSetup.FromMonsterParty</c>, <c>CampEncounters.Load</c>,
 /// <c>encounterDat_func</c>), on the combat record (<see cref="CombatRecord.Fleeing"/>), before the enemies on the field
-/// (<see cref="EntityCombat.Flee"/>) and the battle's own rules (<see cref="BattleRules.Flee"/>) have their say.
+/// (<see cref="EntityCombat.Flee"/>) and the battle's own rules (<see cref="BattleRules.Flee"/>) have their say. 1.0's: Caught, Used and
+/// Conversation.
 /// </summary>
-/// <param name="Caught">A hunter caught the party: 1.0's allows it.</param>
-/// <param name="Used">The player used an encounter, or talked a fight out of an npc, which fights its party: allows it.</param>
-/// <param name="Camp">A camp ambush: forbids it.</param>
-/// <param name="Conversation">A conversation's script: allows it.</param>
-/// <param name="CutScene">A cut-scene's script: forbids it.</param>
-public sealed record BattleFleeing(bool Caught, bool Used, bool Camp, bool Conversation, bool CutScene);
+[Flags]
+public enum FleeFrom
+{
+    None = 0,
+    /// <summary>A hunter caught the party.</summary>
+    Caught = 0x1,
+    /// <summary>The player used an encounter, or talked a fight out of an npc, which fights its party.</summary>
+    Used = 0x2,
+    /// <summary>A camp ambush.</summary>
+    Camp = 0x4,
+    /// <summary>A conversation's script.</summary>
+    Conversation = 0x8,
+    /// <summary>A cut-scene's script.</summary>
+    CutScene = 0x10,
+}
 
 /// <summary>Whose death loses a battle (<see cref="CombatRecord.Loses"/>).</summary>
 public enum BattleLoss

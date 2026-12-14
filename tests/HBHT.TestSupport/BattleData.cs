@@ -37,7 +37,7 @@ public static class BattleData
         Front: 0, Behind: 1, Ambush: 2, RangerShifts: [2, 1, 0, 0, -1]);
 
     /// <summary>Fleeing by where a battle comes from: all but a camp ambush's and a cut-scene's.</summary>
-    public static readonly BattleFleeing Fleeing = new(Caught: true, Used: true, Camp: false, Conversation: true, CutScene: false);
+    public const FleeFrom Fleeing = FleeFrom.Caught | FleeFrom.Used | FleeFrom.Conversation;
 
     /// <summary>
     /// What a battle draws: the flask <c>0x34C5</c>, the notes <c>0x1ABB</c> raised 1, the ring's <c>0x0794</c>, the aim's <c>0x0797</c>, 1.0's
