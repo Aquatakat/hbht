@@ -116,8 +116,9 @@ public sealed class ImportTests(Na10Import fixture)
         // Every flag, and a network that runs on them. 5423 ("5 set, 9 and 47 clear") enables the Shadow
         // after the Kendall cut-scene sets 5.
         var flags = set.All<FlagRecord>(RecordTypes.Flag).ToList();
-        // The funnel's 5627 less the 71 journal triggers, which the network keeps as its entries' flags.
-        Assert.Equal((5556, 555), (flags.Count, flags.Count(f => f.Formula is not null)));
+        // Of the funnel's 5627 less the 71 journal triggers, which the network keeps as its entries' flags, those with something to say
+        // (FlagImporter.Says); the network's handles still run to 5555.
+        Assert.Equal((2750, 555), (flags.Count, flags.Count(f => f.Formula is not null)));
         Assert.Contains(flags, f => f.Label == "Brenna is in the party");
         var network = Core.Flags.FlagNetwork.Load(set);
         Assert.False(network.Get(5423));
@@ -127,7 +128,7 @@ public sealed class ImportTests(Na10Import fixture)
         // Each journal entry is listed by its own flag; the original's derived flags 5556 on, which only added them, are left out.
         var journal = set.All<JournalRecord>(RecordTypes.Journal).ToList();
         Assert.Equal(71, journal.Count);
-        Assert.Equal(5556, set.All<FlagRecord>(RecordTypes.Flag).Count());
+        Assert.Equal(5556, network.Count);
         var first = set.All<FlagRecord>(RecordTypes.Flag).Single(f => f.Journal == RecordId.Parse("aidyn:journal/0"));
         network.Set(first.Id, true);
         Assert.False(network.Get(3617));

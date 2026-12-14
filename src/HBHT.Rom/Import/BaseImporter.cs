@@ -57,6 +57,7 @@ public static class BaseImporter
         TriggerImporter.Import(context);
         GraphicsImporter.Import(context);
         AudioImporter.Import(context);
+        FlagImporter.WriteFlags(context);
 
         // What was written reads back, every record of it (PluginSet.Validate), as it was built, before it replaces the old import: a
         // field left out reads back as what it was (docs/systems/plugins.md#how-records-are-written).

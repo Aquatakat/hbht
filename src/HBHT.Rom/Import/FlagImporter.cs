@@ -13,10 +13,53 @@ internal static class FlagImporter
     public static void Import(ImportContext ctx)
     {
         ctx.Report("Flags");
-        ctx.WriteRecords("flags.json", BuildFlags(ctx.Db, FlagLabels.Read(ctx.Rom, ctx.Db)));
+        ctx.Flags = BuildFlags(ctx.Db, FlagLabels.Read(ctx.Rom, ctx.Db));
         ctx.WriteRecords("journal.json", BuildJournal(ctx.Db));
         ctx.WriteRecords("stateflags.json", new[] { BuildStateFlags() });
     }
+
+    /// <summary>
+    /// Writes the flags with something to say (<see cref="Says"/>), once every other record is written, which the references are read from.
+    /// </summary>
+    public static void WriteFlags(ImportContext ctx)
+    {
+        var flags = ctx.Flags ?? throw new InvalidOperationException("The flags weren't built.");
+        var named = Named(ctx.Built.Where(b => b.Key.Type != RecordTypes.Flag), flags);
+        ctx.WriteRecords("flags.json", flags.Where(f => Says(f, named)).ToList());
+    }
+
+    /// <summary>
+    /// The flags the records name (every reference to a flag, by its declared target, <see cref="RecordSchema.References"/>), and the
+    /// inputs of the flags' formulas.
+    /// </summary>
+    internal static HashSet<RecordId> Named(IEnumerable<KeyValuePair<RecordId, System.Text.Json.Nodes.JsonObject>> records, IEnumerable<FlagRecord> flags)
+    {
+        var named = new HashSet<RecordId>();
+        foreach (var (id, json) in records)
+        {
+            if (RecordTypes.ClassOf(id.Type) is not { } type)
+                continue;
+            foreach (var reference in RecordSchema.References(json, type))
+            {
+                if (RecordId.TryParse(reference.Text, out var target) && target.Type == RecordTypes.Flag)
+                    named.Add(target);
+            }
+        }
+        foreach (var formula in flags.Select(f => f.Formula).OfType<FlagFormula>())
+            named.UnionWith(formula.Inputs);
+        return named;
+    }
+
+    /// <summary>
+    /// Whether the base plugin has a record for a flag: one with a label (the engine's code names it, or <c>FlagNames.tsv</c> does), a
+    /// formula, a journal entry or an initial value, one a record names, or one of the runs 1.0 writes the calendar, the rain and the
+    /// terrain into (<see cref="EngineFlags.Numbers"/> but the party's best, which it never writes), which its saves and checkpoints hold
+    /// though nothing reads them now. Any other number is no flag (docs/systems/flags.md#the-records): of 1.0's, none is set in any
+    /// checkpoint or save the user has (<c>FlagRecordTests</c>).
+    /// </summary>
+    internal static bool Says(FlagRecord flag, IReadOnlySet<RecordId> named) =>
+        flag.Label is not null || flag.Formula is not null || flag.Journal is not null || flag.Initial || named.Contains(flag.Id)
+        || int.Parse(flag.Id.Key, System.Globalization.CultureInfo.InvariantCulture) is var n && EngineFlags.Numbers.Except(EngineFlags.Best).Any(r => n >= r.First && n <= r.Last);
 
     internal static List<JournalRecord> BuildJournal(GameDb db) =>
         db.Journal.Select((e, i) => new JournalRecord(RecordId.Decimal(RecordTypes.Journal, i), e.Text)).ToList();

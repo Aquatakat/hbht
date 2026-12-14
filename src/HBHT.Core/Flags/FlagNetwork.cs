@@ -12,8 +12,10 @@ namespace HBHT.Core.Flags;
 /// </summary>
 /// <remarks>
 /// Flags are addressed by handle (ADR 0004): a base-game flag's handle is its number, and other
-/// plugins' flags follow in load order. Setting a flag only marks the network out of date; derived
-/// flags are brought up to date when one is read, as the original does.
+/// plugins' flags follow in load order, after the highest. The base's numbers may skip: a number with no
+/// record isn't a flag (<see cref="IsFlag"/>), and its handle, which nothing finds by ID, is never set.
+/// Setting a flag only marks the network out of date; derived flags are brought up to date when one is
+/// read, as the original does.
 /// </remarks>
 public sealed class FlagNetwork
 {
@@ -21,6 +23,7 @@ public sealed class FlagNetwork
     public const int False = 0, True = 1;
 
     private readonly RecordId[] _ids;
+    private readonly bool[] _isFlag;
     private readonly Dictionary<RecordId, int> _handles;
     private readonly bool[] _initial;
     private readonly Formula?[] _formulas;
@@ -46,38 +49,46 @@ public sealed class FlagNetwork
 
     private readonly record struct Formula(FlagFormulaKind Kind, FlagOperation Op, int Operand, int[] Inputs, int Check);
 
-    /// <param name="flags">Every flag. Base-game flags must be numbered from 0 with no gaps.</param>
+    /// <param name="flags">Every flag. A base-game flag's number is its handle; the numbers may skip, but flags 0 and 1 are there.</param>
     /// <param name="newJournalEntry">The plain flag set when a flag that lists a journal entry turns on.</param>
     /// <param name="loadOrder">Where each non-base flag's plugin loads, which orders their handles.</param>
     public FlagNetwork(IEnumerable<FlagRecord> flags, RecordId newJournalEntry, Func<RecordId, int>? loadOrder = null)
     {
         var all = flags.ToList();
-        var numbered = all.Where(f => f.Id.Namespace == RecordId.BaseNamespace).OrderBy(f => int.Parse(f.Id.Key, CultureInfo.InvariantCulture)).ToList();
-        for (var i = 0; i < numbered.Count; i++)
+        var numbered = all.Where(f => f.Id.Namespace == RecordId.BaseNamespace).ToList();
+        var count = numbered.Count == 0 ? 0 : numbered.Max(f => int.Parse(f.Id.Key, CultureInfo.InvariantCulture)) + 1;
+        // A number with no record is a gap: no flag, read as clear, never written.
+        var byNumber = new FlagRecord?[Math.Max(count, True + 1)];
+        foreach (var f in numbered)
         {
-            if (numbered[i].Id != RecordId.Decimal(RecordTypes.Flag, i))
-                throw new InvalidDataException($"The base game's flags skip from {(i == 0 ? "the start" : numbered[i - 1].Id)} to {numbered[i].Id}.");
+            ref var at = ref byNumber[int.Parse(f.Id.Key, CultureInfo.InvariantCulture)];
+            if (at is not null)
+                throw new InvalidDataException($"Flag {f.Id} is defined twice.");
+            at = f;
         }
+        if (byNumber[False] is null || byNumber[True] is null)
+            throw new InvalidDataException("The base game's flags 0 and 1, always clear and always set, aren't there.");
         var others = all.Where(f => f.Id.Namespace != RecordId.BaseNamespace)
             .OrderBy(f => loadOrder?.Invoke(f.Id) ?? 0).ThenBy(f => f.Id.ToString(), StringComparer.Ordinal);
-        var ordered = numbered.Concat(others).ToList();
+        var ordered = byNumber.Concat(others).ToList();
 
-        _ids = [.. ordered.Select(f => f.Id)];
+        _ids = [.. ordered.Select((f, h) => f?.Id ?? RecordId.Decimal(RecordTypes.Flag, h))];
+        _isFlag = [.. ordered.Select(f => f is not null)];
         _handles = [];
         for (var h = 0; h < _ids.Length; h++)
         {
-            if (!_handles.TryAdd(_ids[h], h))
+            if (_isFlag[h] && !_handles.TryAdd(_ids[h], h))
                 throw new InvalidDataException($"Flag {_ids[h]} is defined twice.");
         }
-        _initial = [.. ordered.Select(f => f.Formula is null && f.Initial)];
-        _journal = [.. ordered.Select((f, h) => (Handle: h, Entry: f.Journal)).Where(j => j.Entry is not null)
+        _initial = [.. ordered.Select(f => f is { Formula: null, Initial: true })];
+        _journal = [.. ordered.Select((f, h) => (Handle: h, Entry: f?.Journal)).Where(j => j.Entry is not null)
             .Select(j => (j.Handle, j.Entry!.Value))
             .OrderBy(j => j.Value.Namespace == RecordId.BaseNamespace ? 0 : 1)
             .ThenBy(j => j.Value.Namespace == RecordId.BaseNamespace && int.TryParse(j.Value.Key, CultureInfo.InvariantCulture, out var n) ? n : int.MaxValue)
             .ThenBy(j => j.Value.ToString(), StringComparer.Ordinal)];
         _journalSeen = new bool[_journal.Length];
         _entries = [.. _journal.Select(j => j.Entry)];
-        _formulas = [.. ordered.Select(f => f.Formula is { } formula ? Compile(f.Id, formula) : (Formula?)null)];
+        _formulas = [.. ordered.Select(f => f?.Formula is { } formula ? Compile(f.Id, formula) : (Formula?)null)];
         _numbers = new int[_checks.Count];
         _derived = [.. Enumerable.Range(0, _ids.Length).Where(h => _formulas[h] is not null)];
         _values = new byte[_ids.Length];
@@ -96,7 +107,14 @@ public sealed class FlagNetwork
             id => plugins.DefinedBy(id) is { } plugin ? order[plugin] : int.MaxValue);
     }
 
+    /// <summary>How many handles there are: the highest base flag's number and one, and the other plugins' flags. Not every one is a flag (<see cref="IsFlag"/>).</summary>
     public int Count => _ids.Length;
+
+    /// <summary>
+    /// Whether a handle is a flag: false for a number the base game skips, which no record has. Its <see cref="Id"/> is the ID it would have,
+    /// which nothing finds it by; it reads as clear and nothing writes it.
+    /// </summary>
+    public bool IsFlag(int handle) => _isFlag[handle];
 
     /// <summary>
     /// What notes each flag that turns on, plain or derived, from here on; none if null. Not part of a save: loading or a new game sets
@@ -173,9 +191,8 @@ public sealed class FlagNetwork
     public bool Get(RecordId id) => Get(Handle(id));
 
     /// <summary>
-    /// Whether a flag is set, an unknown one reading as clear. A mod can remove a flag that another plugin's records
-    /// still name, which the base game's never do (all of the original's are here), and the rules read such a flag as
-    /// clear rather than fail.
+    /// Whether a flag is set, an unknown one reading as clear: a number the base game skips, or a flag of a plugin that isn't loaded,
+    /// which another plugin's records may still name (the base's never do), and the rules read such a flag as clear rather than fail.
     /// </summary>
     public bool IsSet(RecordId id) => TryHandle(id, out var handle) && Get(handle);
 
@@ -201,7 +218,7 @@ public sealed class FlagNetwork
     /// </summary>
     public void Set(int handle, bool value)
     {
-        if (handle > True && !IsDerived(handle))
+        if (handle > True && !IsDerived(handle) && _isFlag[handle])
             Write(handle, value);
     }
 
@@ -209,8 +226,8 @@ public sealed class FlagNetwork
     public void Set(RecordId id, bool value) => Set(Handle(id), value);
 
     /// <summary>
-    /// Sets or clears a plain flag, ignoring an unknown one, as a mod can remove a flag that another plugin's records
-    /// still write (see <see cref="IsSet(RecordId)"/>). Returns whether the flag was there; the game's refusal to write
+    /// Sets or clears a plain flag, ignoring an unknown one, which a plugin's records may still write (see <see cref="IsSet(RecordId)"/>):
+    /// a number the base game skips, or a flag of a plugin that isn't loaded. Returns whether the flag was there; the game's refusal to write
     /// derived flags is <see cref="Set(int, bool)"/>'s, as ever.
     /// </summary>
     public bool TrySet(RecordId id, bool value)
@@ -290,7 +307,7 @@ public sealed class FlagNetwork
         Ledger = null;
         for (var h = 0; h < _values.Length; h++)
         {
-            if (!IsDerived(h))
+            if (!IsDerived(h) && _isFlag[h])
                 _values[h] = (byte)(plain(h) ? 1 : 0);
         }
         Dirty = true;

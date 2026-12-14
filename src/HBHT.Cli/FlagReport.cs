@@ -34,7 +34,8 @@ internal sealed class FlagReport
     {
         var s = new StringBuilder();
         var id = RecordId.Decimal(RecordTypes.Flag, number);
-        var flag = _plugins.Get<FlagRecord>(id);
+        if (_plugins.TryGet<FlagRecord>(id) is not { } flag)
+            return $"Flag {number}: no flag. No plugin has it: the base game has a record only for a flag something names, and nothing in 1.0's data or code names this one.";
         if (flag.Formula is { } formula)
             s.AppendLine(CultureInfo.InvariantCulture, $"Flag {number}: derived, {formula.Describe()}{(formula.Inputs.Count > 0 ? "; inputs " : "")}{string.Join(", ", formula.Inputs.Select(i => Number(i)))}");
         else

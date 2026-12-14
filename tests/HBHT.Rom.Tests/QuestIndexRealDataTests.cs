@@ -26,7 +26,7 @@ public sealed class QuestIndexRealDataTests(Na10Import fixture)
         var journal = Data.Set.All<JournalRecord>(RecordTypes.Journal).OrderBy(j => Number(j.Id)).ToList();
         var db = GameDb.Read(TestRoms.Get(RomVersionId.Na10));
 
-        Assert.Equal(EngineFlags.JournalTriggers, flags.Count);
+        Assert.True(flags.All(f => Number(f.Id) < EngineFlags.JournalTriggers));
         for (var i = 0; i < journal.Count; i++)
         {
             var listing = Assert.Single(flags, f => f.Journal == journal[i].Id);

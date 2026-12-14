@@ -46,6 +46,9 @@ internal sealed class ImportContext(RomImage rom, string staging, IProgress<stri
     /// <summary>The chunks, once <see cref="MapImporter"/> has built them, whose script objects the triggers start.</summary>
     public IReadOnlyList<ChunkRecord>? ChunkRecords { get; set; }
 
+    /// <summary>Every flag of the network, which <see cref="FlagImporter.WriteFlags"/> writes those of once the rest is written.</summary>
+    public List<FlagRecord>? Flags { get; set; }
+
     public EngineTables Engine => field ??= EngineTables.Read(Rom);
 
     public AudioTables Audio => field ??= AudioTables.Read(Rom);

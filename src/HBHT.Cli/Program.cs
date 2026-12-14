@@ -358,8 +358,8 @@ static int Flags(string[] flags)
     var report = new FlagReport(plugins, QuestIndex.Build(plugins));
     foreach (var arg in flags)
     {
-        if (!int.TryParse(arg, CultureInfo.InvariantCulture, out var flag) || flag < 0 || flag >= report.Flags.Count)
-            return Fail($"\"{arg}\" isn't a flag number (0 to {report.Flags.Count - 1}).");
+        if (!int.TryParse(arg, CultureInfo.InvariantCulture, out var flag) || flag < 0)
+            return Fail($"\"{arg}\" isn't a flag number.");
         Console.WriteLine(report.Describe(flag));
     }
     return 0;

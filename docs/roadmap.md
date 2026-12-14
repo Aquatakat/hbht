@@ -23,7 +23,7 @@ The game plays end to end (M1–M5), Phase 4 is done, and the [hardcoded content
    1. ~~Actors and entities a file each, read as they're asked for; fields nothing reads taken out; a field left out only where that means zero, false or none.~~ Done Dec 13, 2026 ([plugins](systems/plugins.md#how-records-are-written)).
    2. ~~Typed references: each ID field says what it refers to, so validation refuses a dangling one, and the schema carries each field's description and target.~~ Done Dec 13, 2026 ([plugins](systems/plugins.md#references)).
    3. ~~The rename pass, to ADR 0051's names: names (importer 106), then units, shapes and defaults (importer 107).~~ Done Dec 14, 2026.
-   4. A chunk's grid without its scenery entries, an object no cell lists counting as listed everywhere; base flags may skip numbers, so a flag nothing names needs no record.
+   4. ~~A chunk's grid without its scenery entries, each object carrying its cells and one that names none found by its position; base flags may skip numbers, so a flag nothing names has no record (importer 108).~~ Done Dec 14, 2026 ([maps](formats/maps.md#the-grid-in-the-base-plugin), [flags](systems/flags.md#the-records)).
    5. Keys in place of positions for a script's nodes, a chunk's map objects and an actor's states, a patch that adds to an ordered list, and an order for triggers on one event. This takes in task 2.
    6. Events inside a battle, which task 3's one-offs need.
 2. **Flags and IDs for mods' namespaces**, which a sample mod needs.

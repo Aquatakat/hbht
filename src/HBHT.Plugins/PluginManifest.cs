@@ -230,7 +230,8 @@ public static class BasePlugin
     /// under new names, such as an op's <c>entity</c> for its <c>actor</c>, <c>done</c> for <c>doneFlag</c>, <c>referencePoint</c> for
     /// <c>refPoint</c>, <c>battle.approach</c> and <c>battle.pace</c>, and Sense Aura's lines with <c>{name}</c> placeholders.
     /// 108 writes the objects a chunk's grid cells list on the objects, as their <c>cells</c> or <c>unlisted</c>, for the kinds something
-    /// weighs by them, and the grid as its shape alone (docs/formats/maps.md#the-grid-in-the-base-plugin).
+    /// weighs by them, and the grid as its shape alone (docs/formats/maps.md#the-grid-in-the-base-plugin); and a flag record only for a flag
+    /// with something to say, the numbers skipping the rest (docs/systems/flags.md#the-records).
     /// </summary>
     public const int ImporterVersion = 108;
 

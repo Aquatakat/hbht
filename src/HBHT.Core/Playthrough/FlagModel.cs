@@ -8,7 +8,7 @@ namespace HBHT.Core.Playthrough;
 /// <summary>What the planner makes of a flag.</summary>
 public enum FlagKind
 {
-    /// <summary>Flag 0 or 1, always clear or always set.</summary>
+    /// <summary>Flag 0 or 1, always clear or always set, or a number the base game skips, which no record has and reads as clear.</summary>
     Constant,
     /// <summary>Set and cleared by what happens: scripts, map objects, members, items, battles.</summary>
     Plain,
@@ -46,7 +46,8 @@ public sealed class FlagModel
         var count = _network.Count;
         _kinds = new FlagKind[count];
         _formulas = new FlagFormula?[count];
-        _inputs = new int[count][];
+        // A number the base game skips is no flag: a constant, always clear.
+        _inputs = [.. Enumerable.Repeat(Array.Empty<int>(), count)];
         foreach (var flag in plugins.All<FlagRecord>(RecordTypes.Flag))
         {
             var h = _network.Handle(flag.Id);

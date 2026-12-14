@@ -58,6 +58,38 @@ public class FlagNetworkTests
     }
 
     [Fact]
+    public void TheBaseGamesNumbersMaySkipAndASkippedOneIsNoFlag()
+    {
+        // 0, 1, 2, 5 and a derived 7 over 2 and 5; 3, 4 and 6 have no record. A mod's flag comes after the highest.
+        var mine = RecordId.Parse("mine:flag/lantern");
+        var flags = new FlagNetwork(
+            [
+                new FlagRecord(Flag(0)), new FlagRecord(Flag(1), Initial: true), new FlagRecord(Flag(2)), new FlagRecord(Flag(5), Initial: true),
+                new FlagRecord(Flag(7), Formula: Logic(FlagOperation.And, 0, 2, 5)), new FlagRecord(mine),
+            ],
+            Flag(2));
+        Assert.Equal(9, flags.Count);
+        Assert.Equal(8, flags.Handle(mine));
+        Assert.Equal(7, flags.Handle(Flag(7)));
+        Assert.Equal([true, true, true, false, false, true, false, true, true], Enumerable.Range(0, 9).Select(flags.IsFlag));
+        Assert.False(flags.TryHandle(Flag(4), out _));
+        Assert.Equal(Flag(4), flags.Id(4));
+        // Writing one, as a mod's record may still, does nothing, and it reads as clear.
+        Assert.False(flags.TrySet(Flag(4), true));
+        Assert.False(flags.IsSet(Flag(4)));
+        flags.Set(4, true);
+        Assert.False(flags.Peek(4));
+        flags.Restore(_ => true);
+        Assert.False(flags.Peek(4));
+        Assert.True(flags.Get(7));
+        Assert.True(flags.Get(mine));
+    }
+
+    [Fact]
+    public void ABaseGameWithoutFlagsZeroAndOneIsRefused() =>
+        Assert.Throws<InvalidDataException>(() => new FlagNetwork([new FlagRecord(Flag(1)), new FlagRecord(Flag(2))], Flag(2)));
+
+    [Fact]
     public void DerivedFlagsUpdateWhenOneIsRead()
     {
         var flags = Network(Logic(FlagOperation.Or, 0, 2));
