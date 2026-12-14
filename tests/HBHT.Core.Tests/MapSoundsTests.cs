@@ -25,7 +25,7 @@ public class MapSoundsTests
         return new GameAudio(bank, 44100);
     }
 
-    private static SoundObject Sound(int index, SoundFlags flags, RecordId? sequence = null, float minWait = 0, float maxWait = 0) =>
+    private static SoundObject Sound(int index, SoundFlags flags, RecordId? sequence = null, int minWait = 0, int maxWait = 0) =>
         new(index, new Vector3(0, 0, 0), 10, null, sequence ?? Tune, 1, minWait, maxWait, flags);
 
     private static LoadedMap Map(ChunkKey key, params SoundObject[] sounds) =>
@@ -73,7 +73,7 @@ public class MapSoundsTests
     {
         var audio = Audio();
         var sounds = new MapSounds(audio, new Lcg(), _ => true);
-        sounds.Load(Map(Worlds.Chunk(0), Sound(0, SoundFlags.Repeat, minWait: 1, maxWait: 1)));
+        sounds.Load(Map(Worlds.Chunk(0), Sound(0, SoundFlags.Repeat, minWait: 60, maxWait: 60)));
         sounds.Step(Vector3.Zero, Eye, Vector3.Zero);
         Assert.Equal(1, sounds.Playing);
         // A second's wait, in ticks; then it's cut and started again.

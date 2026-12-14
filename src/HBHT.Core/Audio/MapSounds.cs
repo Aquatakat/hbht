@@ -125,7 +125,10 @@ public sealed class MapSounds(ISoundOutput audio, IRandom random, Func<MapObject
                 {
                     audio.Stop(b.Handle);
                     b.StartNeeded = true;
-                    b.Countdown = (short)(int)((o.MinWait + random.Float(o.MaxWait - o.MinWait)) * 60);
+                    // 1.0 draws the wait in seconds, as floats: the record's ticks over 60 are its floats exactly, so the draw is its.
+                    var least = o.MinWait / 60f;
+                    var most = o.MaxWait / 60f;
+                    b.Countdown = (short)(int)((least + random.Float(most - least)) * 60);
                 }
             }
             Update(b);

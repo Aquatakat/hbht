@@ -230,7 +230,7 @@ public static class BasePlugin
     /// under new names, such as an op's <c>entity</c> for its <c>actor</c>, <c>done</c> for <c>doneFlag</c>, <c>referencePoint</c> for
     /// <c>refPoint</c>, <c>battle.approach</c> and <c>battle.pace</c>, and Sense Aura's lines with <c>{name}</c> placeholders.
     /// </summary>
-    public const int ImporterVersion = 106;
+    public const int ImporterVersion = 107;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

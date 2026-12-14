@@ -51,6 +51,26 @@ public sealed class MapObjectImportTests(Na10Import fixture)
         }
     }
 
+    /// <summary>The ROM's objects of every chunk with the chunk's, by index.</summary>
+    private IEnumerable<(Maps.VoxelObject Rom, MapObject Object)> Paired() =>
+        from pair in Data.RomObjects
+        from chunk in ChunksOf(pair.Key)
+        from o in chunk.Objects
+        select (pair.Value.First(r => r.Index == o.Index), o);
+
+    [Fact]
+    public void ASoundsWaitsInTicksOverSixtyAreTheRomsSecondsBitForBit()
+    {
+        var sounds = Paired().Where(p => p.Object is SoundObject).ToList();
+        Assert.Equal(1037, sounds.Count);
+        Assert.All(sounds, p =>
+        {
+            var (rom, sound) = ((Maps.AudioData)p.Rom.Data!, (SoundObject)p.Object);
+            Assert.Equal(BitConverter.SingleToInt32Bits(rom.MinWait), BitConverter.SingleToInt32Bits(sound.MinWait / 60f));
+            Assert.Equal(BitConverter.SingleToInt32Bits(rom.MaxWait), BitConverter.SingleToInt32Bits(sound.MaxWait / 60f));
+        });
+    }
+
     [Fact]
     public void LinksStayInTheirMapAndLeadContainersAndAnimatedActorsToTheirScenes()
     {

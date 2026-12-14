@@ -192,7 +192,7 @@ internal static class MapImporter
                 LightData l => new LightObject(o.Index, o.Position, o.Radius, visible, l.From, l.To,
                     l.Kind, l.Speed, o.Flags.HasFlag(VoxelFlags.Occludable), o.Flags.HasFlag(VoxelFlags.FacesCamera)),
                 AudioData a => new SoundObject(o.Index, o.Position, o.Radius, visible, Borg(BorgType.Sequence, a.Sequence, RecordTypes.Sequence),
-                    a.Volume, a.MinWait, a.MaxWait, a.AudioFlags),
+                    a.Volume, Ticks(a.MinWait), Ticks(a.MaxWait), a.AudioFlags),
                 WanderNodeData w => new WanderNodeObject(o.Index, o.Position, o.Radius, visible, w.Radius, w.Scatter, w.Chance, w.Wait,
                     w.WanderFlags, [.. w.Next.Select(n => Own(n, VoxelType.WanderNode, "wander node"))]),
                 // Without a script it fights: winning sets its flag B, which is the battle's encounter flag.
@@ -328,6 +328,9 @@ internal static class MapImporter
     }
 
     /// <summary>A gate, or none where it's flag 0 inverted, which always holds (flag 0 always reads clear).</summary>
+    /// <summary>A time the ROM gives in seconds, in ticks: every base value is a whole number of ticks, and over 60 gives back its float.</summary>
+    internal static int Ticks(float seconds) => (int)MathF.Round(seconds * 60);
+
     private static FlagGate? Gate(RomFlagGate gate) =>
         gate is { Flag: 0, Inverted: true } ? null : new(DbRecordIds.Flag(gate.Flag), gate.Inverted);
 }

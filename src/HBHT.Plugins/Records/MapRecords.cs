@@ -562,7 +562,7 @@ public enum SoundFlags
 {
     None = 0,
     Loop = 0x1,
-    /// <summary>Plays again after a random wait between <see cref="SoundObject.MinWait"/> and <see cref="SoundObject.MaxWait"/> seconds.</summary>
+    /// <summary>Plays again after a random wait between <see cref="SoundObject.MinWait"/> and <see cref="SoundObject.MaxWait"/> ticks.</summary>
     Repeat = 0x2,
     /// <summary>Doesn't get quieter with distance.</summary>
     NoFalloff = 0x4,
@@ -575,8 +575,8 @@ public enum SoundFlags
 /// <summary>A sound or piece of music that plays while the player is within its radius.</summary>
 /// <param name="Sound">What it plays.</param>
 /// <param name="Volume">How loud it plays, before the sound or music volume.</param>
-/// <param name="MinWait">The least wait before a <see cref="SoundFlags.Repeat"/> sound plays again, in seconds.</param>
-/// <param name="MaxWait">The most wait before a <see cref="SoundFlags.Repeat"/> sound plays again, in seconds.</param>
+/// <param name="MinWait">The least wait before a <see cref="SoundFlags.Repeat"/> sound plays again, in ticks.</param>
+/// <param name="MaxWait">The most wait before a <see cref="SoundFlags.Repeat"/> sound plays again, in ticks.</param>
 /// <param name="Flags">How it plays.</param>
 public sealed record SoundObject(
     int Index,
@@ -585,8 +585,8 @@ public sealed record SoundObject(
     FlagGate? Visible,
     [property: RefersTo(RecordTypes.Sequence)] RecordId Sound,
     float Volume,
-    float MinWait,
-    float MaxWait,
+    int MinWait,
+    int MaxWait,
     SoundFlags Flags) : MapObject(Index, Position, Radius, Visible);
 
 /// <summary>What wanderers do at a node (the original's <c>nodeflags</c>).</summary>
