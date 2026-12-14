@@ -301,7 +301,7 @@ public sealed class ActorAnimator : IActorMotion
     /// <summary>Poses the scene <paramref name="seconds"/> into the animation of the state numbered <paramref name="index"/>.</summary>
     private void Show(int index, double seconds)
     {
-        var state = Machine.Actor.States[index];
+        var state = Machine.Actor.StateAt(index)!;
         if (!_animations.TryGetValue(index, out var animation))
         {
             var name = AnimationName(state);

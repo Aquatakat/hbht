@@ -110,7 +110,7 @@ public sealed class ActorMotion : IActorMotion
     /// root, or that the scene doesn't have, leaves it at the origin, which moves nothing.
     /// </summary>
     public Vector3 Root =>
-        _clips.Clip(_actor.States[Machine.State].Animation)?.Root is { } root ? root[Math.Min(Machine.Clock - 1, root.Count - 1)] : Vector3.Zero;
+        _actor.StateAt(Machine.State) is { } state && _clips.Clip(state.Animation)?.Root is { } root ? root[Math.Min(Machine.Clock - 1, root.Count - 1)] : Vector3.Zero;
 
     /// <summary>
     /// One tick toward <paramref name="request"/>, returning how far the root moved forward, along the model's +Z
@@ -205,8 +205,8 @@ public sealed class ActorMotion : IActorMotion
             _posed = (Machine.State, Machine.Clock);
     }
 
-    private int Borg6(int state) => Convert.ToInt32(_actor.States[state].Animation.Key, 16);
+    private int Borg6(int state) => Convert.ToInt32(_actor.StateAt(state)!.Animation.Key, 16);
 
     /// <summary>A state's length in ticks: its clip's, or 1 for an animation the scene doesn't have.</summary>
-    private int Length(int state) => _clips.Clip(_actor.States[state].Animation)?.Length ?? 1;
+    private int Length(int state) => _actor.StateAt(state) is { } s ? _clips.Clip(s.Animation)?.Length ?? 1 : 1;
 }

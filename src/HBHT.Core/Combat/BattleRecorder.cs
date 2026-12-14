@@ -236,14 +236,14 @@ public sealed class BattleRecorder : ICombatHost, ISoundOutput
         while (todo.Count > 0)
         {
             var s = todo.Pop();
-            if (s < 0 || s >= actor.States.Count || !seen.Add(s))
+            if (actor.StateAt(s) is not { } state || !seen.Add(s))
                 continue;
-            if (motion.Clips.Clip(actor.States[s].Animation)?.Root is { Count: > 1 } root)
+            if (motion.Clips.Clip(state.Animation)?.Root is { Count: > 1 } root)
             {
                 for (var i = 1; i < root.Count; i++)
                     fastest = MathF.Max(fastest, root[i].Z - root[i - 1].Z);
             }
-            foreach (var b in actor.States[s].Branches)
+            foreach (var b in state.Branches)
             {
                 if (b.Number is Movement.Body.Run or HBHT.Plugins.Records.Requests.Any)
                     todo.Push(b.State);

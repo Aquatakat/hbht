@@ -236,7 +236,7 @@ public partial class ModelView : VBoxContainer
             _motion = Vector3.Zero;
             var clips = file.Clips(actor.RootTransform);
             _actorPanel.RequestNames = n => _plugins?.TryGet<RequestRecord>(Requests.Id(n))?.Label;
-            _actorPanel.Show(actor, n => clips.Clip(actor.States[n].Animation)?.Length ?? 0);
+            _actorPanel.Show(actor, n => actor.StateAt(n) is { } s ? clips.Clip(s.Animation)?.Length ?? 0 : 0);
             _actorPanel.Visible = true;
             _ground = Ground(radius);
             _viewport.AddChild(_ground);
@@ -331,7 +331,7 @@ public partial class ModelView : VBoxContainer
         {
             _tick.Text = $"time {tick + 1} / {(int)_time.MaxValue}";
             if (_actor is not null)
-                _actorPanel.Mark(_actor.States.ToList().FindIndex(s => ActorAnimator.AnimationName(s) == Selected()), "");
+                _actorPanel.Mark(_actor.States.FirstOrDefault(s => ActorAnimator.AnimationName(s) == Selected())?.Index ?? -1, "");
         }
     }
 
@@ -402,7 +402,7 @@ public partial class ModelView : VBoxContainer
             _animator.Enter(state);
             return;
         }
-        var name = ActorAnimator.AnimationName(_actor.States[state]);
+        var name = ActorAnimator.AnimationName(_actor.StateAt(state)!);
         for (var i = 0; i < _animations.ItemCount; i++)
         {
             if (_animations.GetItemMetadata(i).AsString() == name)

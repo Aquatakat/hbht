@@ -88,9 +88,9 @@ public partial class ActorPanel : VBoxContainer
         _states.Clear();
         _rows.Clear();
         var root = _states.CreateItem();
-        for (var n = 0; n < actor.States.Count; n++)
+        foreach (var state in actor.States)
         {
-            var state = actor.States[n];
+            var n = state.Index;
             var row = _states.CreateItem(root);
             row.SetText(0, n == actor.InitialState ? $"{n} initial" : n.ToString(CultureInfo.InvariantCulture));
             row.SetText(1, state.Animation.Key);

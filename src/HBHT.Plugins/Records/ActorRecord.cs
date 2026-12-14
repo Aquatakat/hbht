@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace HBHT.Plugins.Records;
 
 /// <summary>
@@ -9,11 +11,43 @@ namespace HBHT.Plugins.Records;
 /// <param name="RootTransform">
 /// The scene transform drawn with its position zeroed. Its motion moves the actor instead.
 /// </param>
-/// <param name="InitialState">The index in <paramref name="States"/> it starts in.</param>
-/// <param name="States">Its animation states, by number.</param>
+/// <param name="InitialState">The key of the state it starts in: read, its position.</param>
+/// <param name="States">
+/// Its animation states, keyed by <see cref="ActorState.Index"/>: the base's by number, a plugin's that it adds to another's actor by a
+/// name in its namespace (<see cref="PositionalLists"/>). Read, state <i>i</i> is at position <i>i</i>; find one with <see cref="StateAt"/>.
+/// </param>
 /// <param name="Head">A head drawn on the actor, which it turns to look at things nearby.</param>
-public sealed record ActorRecord(RecordId Id, [property: RefersTo(RecordTypes.Scene)] RecordId Scene, [property: KeepZero] int RootTransform, [property: KeepZero] int InitialState, IReadOnlyList<ActorState> States,
-    ActorHead? Head = null);
+public sealed record ActorRecord(RecordId Id, [property: RefersTo(RecordTypes.Scene)] RecordId Scene, [property: KeepZero] int RootTransform, [property: KeepZero, KeyOf("states")] int InitialState,
+    [property: KeyedList(nameof(ActorState.Index), Positional = true)] IReadOnlyList<ActorState> States,
+    ActorHead? Head = null)
+{
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ActorRecord, ActorState?[]> _byPosition = new();
+
+    /// <summary>
+    /// The state at a position, or null for none: past the last, or one a plugin removed, whose position stays empty
+    /// (<see cref="PositionalLists"/>).
+    /// </summary>
+    public ActorState? StateAt(int position)
+    {
+        var states = ByPosition;
+        return position >= 0 && position < states.Length ? states[position] : null;
+    }
+
+    /// <summary>One past the last state's position: how many positions there are, empty ones among them.</summary>
+    [JsonIgnore]
+    public int Positions => ByPosition.Length;
+
+    private ActorState?[] ByPosition => _byPosition.GetValue(this, static actor =>
+    {
+        var states = new ActorState?[actor.States.Count == 0 ? 0 : Math.Max(0, actor.States.Max(s => s.Index) + 1)];
+        foreach (var state in actor.States)
+        {
+            if (state.Index >= 0)
+                states[state.Index] ??= state;
+        }
+        return states;
+    });
+}
 
 /// <summary>
 /// A head scene drawn at one of the actor's locators. Only Alaron's actor has one: his body's scene
@@ -24,9 +58,13 @@ public sealed record ActorRecord(RecordId Id, [property: RefersTo(RecordTypes.Sc
 public sealed record ActorHead([property: RefersTo(RecordTypes.Scene)] RecordId Scene, [property: KeepZero] int Locator);
 
 /// <summary>One animation state of an actor.</summary>
+/// <param name="Index">
+/// Its key, which branches and <see cref="ActorRecord.InitialState"/> name: the base's number, which is also its position, or a name a
+/// plugin gave the state it added, <c>"mymod:dance"</c>, which the loader gives a position after the numbered states'. Read, it's the position.
+/// </param>
 /// <param name="Animation">The animation it plays (<c>aidyn:animation/…</c>).</param>
 /// <param name="Branches">Tried in order when the animation ends, or when the request changes.</param>
-public sealed record ActorState([property: RefersTo(RecordTypes.Animation)] RecordId Animation, IReadOnlyList<ActorBranch> Branches);
+public sealed record ActorState([property: KeyOf("states"), JsonPropertyOrder(-1)] int Index, [property: RefersTo(RecordTypes.Animation)] RecordId Animation, IReadOnlyList<ActorBranch> Branches);
 
 /// <summary>
 /// A way out of a state: taken for <see cref="Request"/> (<c>aidyn:request/n</c>; none is any, the original's 255) with a chance in 100.
@@ -34,10 +72,10 @@ public sealed record ActorState([property: RefersTo(RecordTypes.Animation)] Reco
 /// <param name="Request">The request that takes it, or null for any.</param>
 /// <param name="Chance">The percent chance it's taken when tried.</param>
 /// <param name="Interrupts">Rolled for as soon as the request changes, not only when the animation ends.</param>
-/// <param name="State">The index of the state it leads to.</param>
-public sealed record ActorBranch([property: RefersTo(RecordTypes.Request)] RecordId? Request, int Chance, bool Interrupts, [property: KeepZero] int State)
+/// <param name="State">The key of the state it leads to: read, its position.</param>
+public sealed record ActorBranch([property: RefersTo(RecordTypes.Request)] RecordId? Request, int Chance, bool Interrupts, [property: KeepZero, KeyOf("states")] int State)
 {
     /// <summary>The number its request is played by, or <see cref="Requests.Any"/> for any.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
+    [JsonIgnore]
     public int Number => Requests.NumberOrAny(Request);
 }

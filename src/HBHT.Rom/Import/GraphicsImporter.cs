@@ -33,7 +33,7 @@ internal static class GraphicsImporter
             var scene = Borg6Animation.Parse(archive.Read(actor.States[0].Animation)).Scene;
             actorRecords.Add(new ActorRecord(RecordId.Hex(RecordTypes.Actor, index), RecordId.Hex(RecordTypes.Scene, scene),
                 actor.RootTransform, actor.InitialState,
-                [.. actor.States.Select(s => new ActorState(RecordId.Hex(RecordTypes.Animation, s.Animation),
+                [.. actor.States.Select((s, n) => new ActorState(n, RecordId.Hex(RecordTypes.Animation, s.Animation),
                     [.. s.Branches.Select(b => new ActorBranch(b.Request == Requests.Any ? null : Requests.Id(b.Request), b.Chance, b.Interrupts, b.State))]))],
                 index == AlaronActor ? new ActorHead(RecordId.Hex(RecordTypes.Scene, AlaronHead), 3) : null));
         }

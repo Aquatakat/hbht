@@ -72,8 +72,8 @@ public sealed class ActorStateMachine
     /// <summary>Starts a state from its first tick, as a branch does.</summary>
     public void Enter(int state)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(state);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(state, _actor.States.Count);
+        if (_actor.StateAt(state) is null)
+            throw new ArgumentOutOfRangeException(nameof(state), state, $"{_actor.Id} has no state at {state}.");
         State = state;
         Clock = 1;
     }
@@ -85,7 +85,7 @@ public sealed class ActorStateMachine
     /// </summary>
     public void Join(int request, int clock)
     {
-        var branch = _actor.States[State].Branches.FirstOrDefault(b => b.Number == request)
+        var branch = _actor.StateAt(State)!.Branches.FirstOrDefault(b => b.Number == request)
             ?? throw new ArgumentException($"{_actor.Id}'s state {State} has no branch for request {request}.", nameof(request));
         Enter(branch.State);
         Clock = Math.Clamp(clock, 1, Length(State));
@@ -108,7 +108,7 @@ public sealed class ActorStateMachine
     /// state has a branch for it exactly (any request's 255 doesn't count), otherwise none, idle (the actor's default,
     /// <c>+0x10</c>, which <c>ActorStateMachine.Tick</c> puts back after every tick).
     /// </summary>
-    public int Taken => _actor.States[State].Branches.Any(b => b.Number == Request) ? Request : 0;
+    public int Taken => _actor.StateAt(State)!.Branches.Any(b => b.Number == Request) ? Request : 0;
 
     private bool Advance()
     {
@@ -146,7 +146,7 @@ public sealed class ActorStateMachine
     private ActorBranch? Roll(Func<ActorBranch, bool> matches)
     {
         var roll = _rolls.Range(0, 99);
-        foreach (var branch in _actor.States[State].Branches)
+        foreach (var branch in _actor.StateAt(State)!.Branches)
         {
             if (matches(branch) && (roll -= branch.Chance) < 1)
                 return branch;

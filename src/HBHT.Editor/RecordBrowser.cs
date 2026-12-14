@@ -636,10 +636,10 @@ public partial class RecordBrowser : Control
             // An actor is its scene, playing its initial state's animation.
             if ((string?)json["scene"] is not { } sceneText || !RecordId.TryParse(sceneText, out var scene) || plugins.FindAsset(scene, "glb") is not { } path)
                 return Message("The actor's scene has no asset.");
-            var initial = (int?)json["initialState"] ?? 0;
-            var animation = (string?)json["states"]?[initial]?["animation"] is { } a && RecordId.TryParse(a, out var animationId)
-                ? SceneNames.Animation(Convert.ToInt32(animationId.Key, 16))
-                : "";
+            // Read as the engine reads it, a mod's named states given their positions.
+            var actor = plugins.TryGet<ActorRecord>(id);
+            var initial = actor?.InitialState ?? 0;
+            var animation = actor?.StateAt(initial) is { } state ? SceneNames.Animation(Convert.ToInt32(state.Animation.Key, 16)) : "";
             var note = $"Scene {scene.Key}, in its initial state ({initial})." + (json["head"] is not null ? " Its head isn't drawn here yet." : "");
             return (await File.ReadAllBytesAsync(path), animation, note);
         }

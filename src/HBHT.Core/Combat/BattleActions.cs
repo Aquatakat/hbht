@@ -424,9 +424,9 @@ public sealed class BattleActions
         while (todo.Count > 0)
         {
             var s = todo.Pop();
-            if (s < 0 || s >= actor.States.Count || !idle.Add(s))
+            if (actor.StateAt(s) is not { } state || !idle.Add(s))
                 continue;
-            foreach (var b in actor.States[s].Branches)
+            foreach (var b in state.Branches)
             {
                 if (b.Number is 0 or Requests.Any)
                     todo.Push(b.State);
