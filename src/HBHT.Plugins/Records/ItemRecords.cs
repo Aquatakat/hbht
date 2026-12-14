@@ -52,9 +52,9 @@ namespace HBHT.Plugins.Records;
 /// </param>
 /// <param name="AiSpread">
 /// A flask's: while the party holds it, how far apart the enemies' AI keeps its combatants (<c>Combat.PartyPotionTier</c>,
-/// <c>0x8005C750</c>, <c>Combat+0x12</c>), the first such flask held in the order the 1.0 table lists them counting.
+/// <c>0x8005C750</c>, <c>Combat+0x12</c>), the greatest of the flasks held counting. 1.0 takes the first held in its table's order, whose
+/// spreads fall, so the first is the greatest.
 /// </param>
-/// <param name="AiSpreadOrder">Where the flask comes in that order, lowest first.</param>
 /// <param name="Refused">No container, shop or loot window takes it (<c>GenericInventory::AddItem</c>): the Cyclops Club.</param>
 /// <param name="Becomes">The item it becomes when it's gained: the Aspect potion becomes a Healing potion.</param>
 /// <param name="KeptAfterBattle">
@@ -83,7 +83,6 @@ public sealed record ItemRecord(
     MagicPresentation? Presentation = null,
     PotionUse? Use = null,
     int AiSpread = 0,
-    int AiSpreadOrder = 0,
     bool Refused = false,
     RecordId? Becomes = null,
     bool KeptAfterBattle = false)
@@ -351,7 +350,6 @@ public sealed record Ingredient(RecordId Item, int Count);
 /// (<see cref="ItemTraits.OwnSlot"/>).
 /// </param>
 /// <param name="Spice">The reagents: what loot's reagent roll picks from, and what Alchemists and Healers use. What a source gives is its kind's (<see cref="ContainerKindRecord.Harvest"/>).</param>
-/// <param name="DefaultIcon">The icon of an item with none of its own (<c>GetItemImage</c>).</param>
 /// <param name="MerchantStep">
 /// Each level the shopkeeper has over whoever barters for the party (<see cref="SkillChecks.Barter"/>, the Merchant) moves prices by this much: buying
 /// costs the price × (1 + steps × this), and selling pays the price × (1 − steps × this) ×
@@ -375,7 +373,6 @@ public sealed record InventoryRecord(
     RecordId Spice,
     RecordId Herb,
     RecordId Gemstone,
-    RecordId DefaultIcon,
     float MerchantStep,
     float SellShare,
     int LeastSale,

@@ -16,10 +16,10 @@ public class SkyObjectsTests
     /// <summary>A sky like the ROM's: two stars, the sun, the moon, two clouds and two flare pieces.</summary>
     private static SkyRecord Sky() => new(
         RecordId.Decimal(RecordTypes.Sky, 0),
-        new SkyBody(Image(0x1A2), 1, 0, 90, White),
-        new SkyBody(Image(0x198), 1, 0, 0, White),
+        new SkyBody(Image(0x1A2), 1, 90, White),
+        new SkyBody(Image(0x198), 1, 0, White),
         new MoonImages(Image(0x194), Image(0x379F), Image(0x195), Image(0x37A0), Image(0x196), Image(0x198)),
-        [new SkyBody(Image(0x1A1), 0.19f, 10, 90, White), new SkyBody(Image(0x1A1), 0.19f, 10, 270, White)],
+        [new SkyStar(Image(0x1A1), 0.19f, 10, 90, White), new SkyStar(Image(0x1A1), 0.19f, 10, 270, White)],
         [Image(0x18F), Image(0x190), Image(0x191)],
         [new Cloud(0, 0, -530, 255, 0.2f), new Cloud(1, 0, 530, 255, 0.4f)],
         [Image(0x192), Image(0x193), Image(0x192)],

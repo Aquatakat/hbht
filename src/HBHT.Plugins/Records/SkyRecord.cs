@@ -16,21 +16,25 @@ public sealed record SkyRecord(
     SkyBody Sun,
     SkyBody Moon,
     MoonImages MoonPhases,
-    IReadOnlyList<SkyBody> Stars,
+    IReadOnlyList<SkyStar> Stars,
     IReadOnlyList<RecordId> CloudImages,
     IReadOnlyList<Cloud> Clouds,
     IReadOnlyList<RecordId> FlareImages,
     IReadOnlyList<FlarePiece> LensFlare);
 
 /// <summary>
-/// The sun, the moon or a star (<c>SkyobjectStruct</c>). Where the sky puts it comes from two
-/// angles in degrees: <see cref="Height"/>, which the game replaces with the time of day for the sun
-/// and moon, and <see cref="Azimuth"/>.
+/// The sun, the moon or a star (<c>SkyobjectStruct</c>). Where the sky puts it comes from two angles in degrees: its height, which is
+/// the time of day's for the sun and moon (<c>GameClock.SunHeight</c>, <c>MoonHeight</c>) and a star's own (<see cref="SkyStar.Height"/>),
+/// and <see cref="Azimuth"/>.
 /// </summary>
 /// <param name="Image">What it's drawn with. The moon's is its full phase; <see cref="SkyRecord.MoonPhases"/> has the rest.</param>
 /// <param name="Scale">The image's scale on the 320 × 240 screen. Stars are 0.19 (<c>Skyobjects::Init</c> overrides the table's 0.2).</param>
 /// <param name="Color">Its colour and alpha. The sun is drawn in the sky's sun colour instead, and stars twinkle in greys.</param>
-public sealed record SkyBody(RecordId Image, float Scale, float Height, float Azimuth, Rgba Color);
+public record SkyBody(RecordId Image, float Scale, float Azimuth, Rgba Color);
+
+/// <summary>A star: a <see cref="SkyBody"/> at a height of its own.</summary>
+/// <param name="Height">How high it stands, in degrees.</param>
+public sealed record SkyStar(RecordId Image, float Scale, float Height, float Azimuth, Rgba Color) : SkyBody(Image, Scale, Azimuth, Color);
 
 /// <summary>The moon's images by phase (<c>Skyobjects::Init</c>, <c>World::set_moonPhase</c>).</summary>
 public sealed record MoonImages(RecordId New, RecordId WaxingCrescent, RecordId WaningCrescent, RecordId FirstQuarter, RecordId ThirdQuarter, RecordId Full);

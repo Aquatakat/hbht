@@ -273,7 +273,7 @@ public static class SaveUpconverter
     }
 
     /// <summary>
-    /// Which base chunks came from each Borg9, by each chunk's <c>borg</c>, made once a plugin set and only when a format-1 save
+    /// Which base chunks came from each Borg9, by the Borg9 that keys each chunk's <c>collision</c>, made once a plugin set and only when a format-1 save
     /// names a map object, so reading a format-2 save never pays for it. Finding it scans the chunks' files without keeping them.
     /// </summary>
     private sealed class Borg9Chunks
@@ -286,7 +286,8 @@ public static class SaveUpconverter
         {
             foreach (var id in plugins.IdsOf(RecordTypes.Chunk))
             {
-                if (id.Namespace == RecordId.BaseNamespace && Number(plugins.PeekString(id, "borg")) is { } borg)
+                if (id.Namespace == RecordId.BaseNamespace && plugins.PeekString(id, "collision") is { } collision
+                    && RecordId.TryParse(collision, out var asset) && Number(asset.Key) is { } borg)
                 {
                     if (!_chunks.TryGetValue(borg, out var list))
                         _chunks[borg] = list = [];

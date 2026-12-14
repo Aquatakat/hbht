@@ -50,7 +50,7 @@ public static class Kinds
         new SchoolRecord(RecordIds.School(1), "Elemental", RecordId.Hex(RecordTypes.Image, 0x01A5)),
         new SchoolRecord(RecordIds.School(2), "Naming", RecordId.Hex(RecordTypes.Image, 0x01A6)),
         new SchoolRecord(RecordIds.School(3), "Necromancy", RecordId.Hex(RecordTypes.Image, 0x01A7)),
-        new SchoolRecord(RecordIds.School(4), "Unschooled", Dispellable: false),
+        new SchoolRecord(RecordIds.School(4), "Unschooled"),
         new SchoolRecord(RecordIds.School(5), "Star", RecordId.Hex(RecordTypes.Image, 0x01A8)),
     }.ToDictionary(s => s.Id);
 

@@ -155,12 +155,12 @@ public sealed class Reach
     /// </summary>
     public static IEnumerable<(RecordId Arena, string Name, Vector3 At)> ArenaPlacements(PluginSet plugins)
     {
-        var borgs = new HashSet<string?>();
+        var collisions = new HashSet<RecordId?>();
         var fleePoints = Battle.FleePoints(plugins);
         var spawns = Battle.SpawnsOf(plugins.Singleton<CombatRecord>());
         foreach (var id in ChunkIndex.For(plugins).In(Arena.MapSet))
         {
-            if (Arena.For(plugins, id) is not { } arena || arena.Chunk.Borg is { } borg && !borgs.Add(borg))
+            if (Arena.For(plugins, id) is not { } arena || arena.Chunk.Collision is { } collision && !collisions.Add(collision))
                 continue;
             var names = new List<string>();
             foreach (var good in (ReadOnlySpan<bool>)[true, false])

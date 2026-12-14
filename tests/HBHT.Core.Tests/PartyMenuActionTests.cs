@@ -154,7 +154,6 @@ public class PotionTests
         Assert.Equal(strength + 10, member.Stats.Modified(Stat.Strength));
         Assert.Equal(DrinkResult.NotNow, Potions.Drink(party, member, Item(party, BasePotion.Strength), new ScriptedRandom()));
 
-        Assert.Equal(9000 * Tick, Potions.Duration);
         member.AgeEffects(8999 * Tick);
         Assert.Equal(Tick, member.PotionEffects.Single().Timer);
         member.AgeEffects(Tick);
@@ -176,7 +175,7 @@ public class PotionTests
             Assert.Equal(DrinkResult.Drunk, Potions.Drink(party, member, Item(party, potion), new ScriptedRandom()));
         Assert.Equal(before.Select(b => b + 3), new[] { Skill.Loremaster, Skill.Diplomat, Skill.Stealth }.Select(s => member.Skills.RawModified(s)));
 
-        member.AgeEffects(Potions.Duration);
+        member.AgeEffects(9000 * Tick);
         member.AgeEffects(Tick);
         Assert.Equal(before, new[] { Skill.Loremaster, Skill.Diplomat, Skill.Stealth }.Select(s => member.Skills.RawModified(s)));
     }

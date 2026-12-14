@@ -4,7 +4,37 @@ An actor is a Borg7: a scene with a state machine of animations. `Borg7Actor` (`
 
 - **Borg7 (203 actors)** is a 0xC-byte header (the root transform, the state count and the initial state), then 0xC-byte states (a Borg6, a u16 of flags, and the count and offset of the branches), then 4-byte branches (request, chance, flags, target state). Some files are padded to 8 bytes with leftover text. Every actor's root transform is 2 and every actor starts in state 0. All of an actor's animations animate one scene.
 - **Requests.** Each frame, the game asks each actor for an animation by number (`Borg7_SetAnimation`). The requests' names include 0 idle, 2 walk, 3 run, 7 hit, 9 dying and 25 sneak. The branches use 0–22, 25 and 255, which means any request. Dying's states go back to idle like any other's; it's the body that holds a death's last frame ([scripts](../systems/scripts.md#actors)). A state's flag 0x1 marks the initial state, in all but two actors (7613 and 7620). The game doesn't read it, and uses bit 0x2 of the same field at run time.
-- **The requests as records** (`aidyn:request/0`–`25`), named by what 1.0's engine asks each for. A number has no meaning across kinds of actor beyond a body's: a door's or a lever's actor (a map object's) takes 1 as already used and 2 as use, and the pause menu's scroll 0, 10, 11, 19 and 22 as its rest, opening and closing. The weapon records name their attack's request; actors' branches (none for any), emitters, sound keys, the tripwire's `animate` and the body's `strikes` name requests; scripts' PlayAnimation still takes the number. A request record carries only its name and what the engine asks it for: whether an animation loops or can be interrupted belongs to the actor's states and branches. A mod adds a request as a record in its namespace for its own actors, weapons and emitters to name; where the original's rules name one value, the core still names its base ID (idle, walk, cast and the rest the engine asks for, [hardcoded content](../hardcoded-content.md)). Branches per request over the 203 actors: 0 126, 1 18, 2 186, 3 174, 4 71, 5 106, 6 31, 7 67, 8 66, 9 69, 10 20, 11 8, 12 45, 13 33, 14 7, 15 14, 16 11, 17 4, 18 3, 19 25, 20 5, 21 4, 22 4, 25 175; none has 23 or 24.
+- **The requests as records** (`aidyn:request/0`–`25`), named by what 1.0's engine asks each for. A number has no meaning across kinds of actor beyond a body's: a door's or a lever's actor (a map object's) takes 1 as already used and 2 as use, and the pause menu's scroll 0, 10, 11, 19 and 22 as its rest, opening and closing. The weapon records name their attack's request; actors' branches (none for any), emitters, sound keys, the tripwire's `animate` and the body's `strikes` name requests; scripts' PlayAnimation still takes the number. A request record carries only its name: whether an animation loops or can be interrupted belongs to the actor's states and branches. A mod adds a request as a record in its namespace for its own actors, weapons and emitters to name; where the original's rules name one value, the core still names its base ID (idle, walk, cast and the rest the engine asks for, [hardcoded content](../hardcoded-content.md)). Branches per request over the 203 actors: 0 126, 1 18, 2 186, 3 174, 4 71, 5 106, 6 31, 7 67, 8 66, 9 69, 10 20, 11 8, 12 45, 13 33, 14 7, 15 14, 16 11, 17 4, 18 3, 19 25, 20 5, 21 4, 22 4, 25 175; none has 23 or 24. What the engine asks for each:
+
+  | Request | Name | Asked for |
+  | --- | --- | --- |
+  | 0 | Idle | Standing: what every body is asked for when it's asked for nothing else, and what a talker and a cut-scene's actors are asked for each frame. |
+  | 1 | Used | A map object's actor made while its flag shows it already used, such as a door that's open (RenderVoxelScenes). |
+  | 2 | Walk | A steered body whose stick is short of running; a tripwire's animate asks a map object's actor for it. |
+  | 3 | Run | A steered body whose stick is past the run tilt. |
+  | 4 | Talk | The speaker, at each press that moves a conversation or a cut-scene on. |
+  | 5 | Cast | A spell cast, a potion drunk, a healing, or a performance begun; and a spell's visual. |
+  | 6 | Gesture | Nothing in the engine; scripts' PlayAnimation. |
+  | 7 | Hit | A blow or spell that does damage. |
+  | 8 | Dodge | An opponent's blow or spell that does none. |
+  | 9 | Dying | The fall. Held: the actor plays to the end of its state and stops there. |
+  | 10 | Helped | A spell cast at the target's own side; the pause menu's scroll opening on the Party tab. |
+  | 11 | Open Container | The player opening a container; the pause menu's scroll closing from the System or World tab. |
+  | 12 | Swing | An attack with a weapon whose animation is a swing: axes, maces, most swords and staves. |
+  | 13 | Thrust | An attack with a weapon whose animation is a thrust: claws, daggers and short swords, spears, stings. |
+  | 14 | Shoot | An attack with a bow. |
+  | 15 | Throw | An attack with a thrown weapon, or a flask thrown. |
+  | 16 | Bite | An attack with a bite, tusk or spit. |
+  | 17 | Breath | An attack with a breath or a gaze. |
+  | 18 | Other Attack | An attack with a weapon animation the table doesn't list; no base weapon has one. |
+  | 19 | Use | The player using a door or another teleporter; a give or take in scripts; the pause menu's scroll closing from the Party tab. |
+  | 20 | Gesture 20 | Nothing in the engine; scripts' PlayAnimation. |
+  | 21 | Gesture 21 | Nothing in the engine; scripts' PlayAnimation. |
+  | 22 | Gesture 22 | Nothing in the engine; the pause menu's scroll opening on the System or World tab. |
+  | 23 | Gesture 23 | Nothing in the engine, and no actor has a branch for it; scripts' PlayAnimation asks for it, which never plays. |
+  | 24 | Unused 24 | Nothing asks for it, and no actor has a branch for it. |
+  | 25 | Sneak | A steered body moving while sneaking. |
+
 
   | # | Name | Asked for | 1.0 |
   | --- | --- | --- | --- |

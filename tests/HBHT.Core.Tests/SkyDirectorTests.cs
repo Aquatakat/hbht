@@ -18,10 +18,10 @@ public sealed class SkyDirectorTests : IDisposable
     /// <summary>Three stars, the sun, the moon, two clouds and a flare piece.</summary>
     private static readonly SkyRecord Record = new(
         RecordId.Decimal(RecordTypes.Sky, 0),
-        new SkyBody(Image(0x1A2), 1, 0, 90, White),
-        new SkyBody(Image(0x198), 1, 0, 0, White),
+        new SkyBody(Image(0x1A2), 1, 90, White),
+        new SkyBody(Image(0x198), 1, 0, White),
         new MoonImages(Image(0x194), Image(0x379F), Image(0x195), Image(0x37A0), Image(0x196), Image(0x198)),
-        [new SkyBody(Image(0x1A1), 0.19f, 10, 90, White), new SkyBody(Image(0x1A1), 0.19f, 20, 180, White), new SkyBody(Image(0x1A1), 0.19f, 30, 270, White)],
+        [new SkyStar(Image(0x1A1), 0.19f, 10, 90, White), new SkyStar(Image(0x1A1), 0.19f, 20, 180, White), new SkyStar(Image(0x1A1), 0.19f, 30, 270, White)],
         [Image(0x18F)],
         [new Cloud(0, 0, -530, 255, 0.2f), new Cloud(0, 700, 300, 255, 0.4f)],
         [Image(0x192)],

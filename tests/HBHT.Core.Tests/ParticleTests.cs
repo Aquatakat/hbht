@@ -30,7 +30,7 @@ public class ParticleTests
     private static ParticleEmitter Emitter(int lifetime = 20, int particleLifetime = 10, int delay = 0, int interval = 1, int burst = 0,
         ParticleEmitterFlags flags = ParticleEmitterFlags.ActorRequest) => new(
         new ParticleLocator(0, 0), new ParticleLocator(1, 0), RecordIds.Request(5), flags, lifetime, particleLifetime, delay, interval, burst,
-        RecordId.Hex(RecordTypes.Texture, 11), 13, 0, Vector3.Zero, 0, Vector3.Zero, 0, 0,
+        RecordId.Hex(RecordTypes.Texture, 11), 0, Vector3.Zero, 0, Vector3.Zero, 0, 0,
         Vector3.Zero, 0, Vector3.Zero, 0, Vector3.Zero, 0, Vector3.Zero, 0, Vector3.Zero, 0, 1, 1, 1, White, White, White);
 
     [Fact]

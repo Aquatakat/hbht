@@ -58,7 +58,7 @@ internal static class KindImporter
     /// <summary>
     /// The six schools, with their icons (<c>Spell.SchoolIcons</c>, <c>0x800DEFC0</c>, by school; 0 for none). A Chaos character learns
     /// any school's spells (<c>Entity::CanLearnSpell</c>), and the unschooled's effects can't be dispelled (<c>Entity.Dispel</c>,
-    /// <c>0x80071CD8</c>, returns at once for school 4). Chaos's spellbook is Alaron's, its only member: the Star spells' block, then the
+    /// <c>0x80071CD8</c>, returns at once for school 4), which the core's <c>EffectLanding</c> keeps. Chaos's spellbook is Alaron's, its only member: the Star spells' block, then the
     /// three his save has of his own (<c>SaveParty::LoadAlaron</c>).
     /// </summary>
     public static List<SchoolRecord> BuildSchools(ItemTables tables) =>
@@ -66,7 +66,7 @@ internal static class KindImporter
         .. Enum.GetValues<MagicSchool>().Select(school => new SchoolRecord(Numbering.School(school), SchoolNames[(int)school],
             (int)school < tables.SchoolIcons.Count && tables.SchoolIcons[(int)school] != 0
                 ? RecordId.Hex(RecordTypes.Image, tables.SchoolIcons[(int)school]) : null,
-            LearnsEverySchool: school == MagicSchool.Chaos, Dispellable: school != MagicSchool.None,
+            LearnsEverySchool: school == MagicSchool.Chaos,
             Spellbook: school != MagicSchool.Chaos ? null
                 : [.. new[] { MagicSchool.Star, MagicSchool.Elemental, MagicSchool.Naming, MagicSchool.Necromancy }.Select(Numbering.School)])),
     ];
@@ -149,40 +149,40 @@ internal static class KindImporter
     }
 
     /// <summary>
-    /// The requests 0 to 25, named by what the engine asks each for in 1.0 (docs/formats/animation.md has the code that asks). The
+    /// The requests 0 to 25, named by what the engine asks each for in 1.0 (docs/formats/actors.md lists what asks for each). The
     /// numbers are the actors' own: a door's or a lever's actor (a map object's) reads 1 and 2 as already used and use, and the pause
     /// menu's scroll 10, 11, 19 and 22 as its opening and closing.
     /// </summary>
-    internal static readonly IReadOnlyList<(string Name, string Description)> RequestNames =
+    internal static readonly IReadOnlyList<string> RequestNames =
     [
-        ("Idle", "Standing: what every body is asked for when it's asked for nothing else, and what a talker and a cut-scene's actors are asked for each frame."),
-        ("Used", "A map object's actor made while its flag shows it already used, such as a door that's open (RenderVoxelScenes)."),
-        ("Walk", "A steered body whose stick is short of running; a tripwire's animate asks a map object's actor for it."),
-        ("Run", "A steered body whose stick is past the run tilt."),
-        ("Talk", "The speaker, at each press that moves a conversation or a cut-scene on."),
-        ("Cast", "A spell cast, a potion drunk, a healing, or a performance begun; and a spell's visual."),
-        ("Gesture", "Nothing in the engine; scripts' PlayAnimation."),
-        ("Hit", "A blow or spell that does damage."),
-        ("Dodge", "An opponent's blow or spell that does none."),
-        ("Dying", "The fall. Held: the actor plays to the end of its state and stops there."),
-        ("Helped", "A spell cast at the target's own side; the pause menu's scroll opening on the Party tab."),
-        ("Open Container", "The player opening a container; the pause menu's scroll closing from the System or World tab."),
-        ("Swing", "An attack with a weapon whose animation is a swing: axes, maces, most swords and staves."),
-        ("Thrust", "An attack with a weapon whose animation is a thrust: claws, daggers and short swords, spears, stings."),
-        ("Shoot", "An attack with a bow."),
-        ("Throw", "An attack with a thrown weapon, or a flask thrown."),
-        ("Bite", "An attack with a bite, tusk or spit."),
-        ("Breath", "An attack with a breath or a gaze."),
-        ("Other Attack", "An attack with a weapon animation the table doesn't list; no base weapon has one."),
-        ("Use", "The player using a door or another teleporter; a give or take in scripts; the pause menu's scroll closing from the Party tab."),
-        ("Gesture 20", "Nothing in the engine; scripts' PlayAnimation."),
-        ("Gesture 21", "Nothing in the engine; scripts' PlayAnimation."),
-        ("Gesture 22", "Nothing in the engine; the pause menu's scroll opening on the System or World tab."),
-        ("Gesture 23", "Nothing in the engine, and no actor has a branch for it; scripts' PlayAnimation asks for it, which never plays."),
-        ("Unused 24", "Nothing asks for it, and no actor has a branch for it."),
-        ("Sneak", "A steered body moving while sneaking."),
+        "Idle",
+        "Used",
+        "Walk",
+        "Run",
+        "Talk",
+        "Cast",
+        "Gesture",
+        "Hit",
+        "Dodge",
+        "Dying",
+        "Helped",
+        "Open Container",
+        "Swing",
+        "Thrust",
+        "Shoot",
+        "Throw",
+        "Bite",
+        "Breath",
+        "Other Attack",
+        "Use",
+        "Gesture 20",
+        "Gesture 21",
+        "Gesture 22",
+        "Gesture 23",
+        "Unused 24",
+        "Sneak",
     ];
 
     public static List<RequestRecord> BuildRequests() =>
-        [.. RequestNames.Select((r, n) => new RequestRecord(Requests.Id(n), r.Name, r.Description))];
+        [.. RequestNames.Select((name, n) => new RequestRecord(Requests.Id(n), name))];
 }

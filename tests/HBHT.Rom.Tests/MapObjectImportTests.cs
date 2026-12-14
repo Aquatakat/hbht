@@ -11,7 +11,7 @@ public sealed class MapObjectImportTests(Na10Import fixture)
     private Na10Import.Loaded Data => fixture.Data;
 
     /// <summary>The chunks that were imported from a Borg9: one, or for the nine the original shares, every cell that uses it (docs/formats/maps.md#chunks-in-the-base-plugin).</summary>
-    private IEnumerable<ChunkRecord> ChunksOf(int borg9) => Data.ChunkRecords.Where(c => c.Borg == $"0x{borg9:X4}");
+    private IEnumerable<ChunkRecord> ChunksOf(int borg9) => Data.ChunkRecords.Where(c => c.Collision == RecordId.Hex(RecordTypes.Collision, borg9));
 
     [Fact]
     public void EveryMapObjectOfEveryTypeIsImportedInIndexOrder()

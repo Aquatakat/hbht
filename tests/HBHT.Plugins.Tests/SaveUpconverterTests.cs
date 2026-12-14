@@ -15,7 +15,7 @@ public sealed class SaveUpconverterTests : IDisposable
     public void Dispose() => _temp.Dispose();
 
     private static string Chunk(string id, int set, int row, int column, string borg) =>
-        $$"""{ "id": "{{id}}", "mapSet": "aidyn:mapset/{{set}}", "row": {{row}}, "column": {{column}}, "terrain": "aidyn:terrain/1", "borg": "{{borg}}", "objects": [] }""";
+        $$"""{ "id": "{{id}}", "mapSet": "aidyn:mapset/{{set}}", "row": {{row}}, "column": {{column}}, "terrain": "aidyn:terrain/1", "collision": "aidyn:collision/{{borg}}", "objects": [] }""";
 
     // Gwernia C05 alone came from 0x1436; the Overworld's sea cells 0_13, L23 and S17 share 0x3559, as the base's do.
     private PluginSet Plugins() => PluginSet.Load([_temp.Add("aidyn", null,
@@ -195,13 +195,13 @@ public sealed class SaveUpconverterTests : IDisposable
     }
 
     [Fact]
-    public void PeekingAChunksBorgReadsNoRecord()
+    public void PeekingAChunksCollisionReadsNoRecord()
     {
         var plugins = Plugins();
         var chunk = RecordId.Parse("aidyn:chunk/8/C05");
-        Assert.Equal("0x1436", plugins.PeekString(chunk, "borg"));
+        Assert.Equal("aidyn:collision/0x1436", plugins.PeekString(chunk, "collision"));
         Assert.False(plugins.IsRead(chunk));
         Assert.Null(plugins.PeekString(chunk, "objects"));
-        Assert.Null(plugins.PeekString(RecordId.Parse("aidyn:chunk/8/Z99"), "borg"));
+        Assert.Null(plugins.PeekString(RecordId.Parse("aidyn:chunk/8/Z99"), "collision"));
     }
 }

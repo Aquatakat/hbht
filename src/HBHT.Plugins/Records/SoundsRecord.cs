@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace HBHT.Plugins.Records;
 
 /// <summary>
@@ -61,6 +63,7 @@ public sealed record BodyKind(float Loudness, IReadOnlyList<FootstepSurface> Sur
 /// <summary>A surface's footsteps: its keys for sneaking, walking and running, null for none.</summary>
 public sealed record FootstepSurface(SoundKey? Sneak, SoundKey? Walk, SoundKey? Run)
 {
+    [JsonIgnore]
     public IEnumerable<SoundKey> Keys => new[] { Sneak, Walk, Run }.OfType<SoundKey>();
 }
 

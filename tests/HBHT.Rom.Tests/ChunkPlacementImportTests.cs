@@ -46,11 +46,11 @@ public sealed class ChunkPlacementImportTests(Na10Import fixture)
     [Fact]
     public void TheNineSharedBorg9sAreCopiedIntoEachOfTheirCells()
     {
-        var shared = fixture.Data.ChunkRecords.GroupBy(c => c.Borg).Where(g => g.Count() > 1)
+        var shared = fixture.Data.ChunkRecords.GroupBy(c => c.Collision!.Value.Key).Where(g => g.Count() > 1)
             .ToDictionary(g => g.Key!, g => string.Join(' ', g.Select(c => c.Id.Key).Order(StringComparer.Ordinal)));
         Assert.Equal(new Dictionary<string, string>
         {
-            ["0x3559"] = string.Join(' ', fixture.Data.ChunkRecords.Where(c => c.Borg == "0x3559").Select(c => c.Id.Key).Order(StringComparer.Ordinal)),
+            ["0x3559"] = string.Join(' ', fixture.Data.ChunkRecords.Where(c => c.Collision!.Value.Key == "0x3559").Select(c => c.Id.Key).Order(StringComparer.Ordinal)),
             ["0x0E87"] = "16/A01 16/A03",
             ["0x0E88"] = "16/C01 16/C03 16/G01 16/G03 16/K11",
             ["0x0E89"] = "16/E01 16/E03",
@@ -60,14 +60,13 @@ public sealed class ChunkPlacementImportTests(Na10Import fixture)
             ["0x3675"] = "16/E11 16/M17",
             ["0x3672"] = "16/M15 16/M21",
         }, shared);
-        var sea = fixture.Data.ChunkRecords.Where(c => c.Borg == "0x3559").ToList();
+        var sea = fixture.Data.ChunkRecords.Where(c => c.Collision!.Value.Key == "0x3559").ToList();
         Assert.Equal(90, sea.Count);
         Assert.Contains(sea, c => c.Id == Ids.Chunk(0, "L23"));
         Assert.Contains(sea, c => c.Id == Ids.Chunk(0, "S17"));
         Assert.Contains(sea, c => c.Id == Ids.Chunk(0, "S18"));
         Assert.Contains(sea, c => c.Id == Ids.Chunk(0, "T17"));
-        // Each copy's collision is its Borg9's.
-        Assert.All(fixture.Data.ChunkRecords, c => Assert.Equal(RecordId.Parse("aidyn:collision/" + c.Borg), c.Collision));
+        Assert.All(fixture.Data.ChunkRecords, c => Assert.NotNull(c.Collision));
         Assert.Equal(8, fixture.Data.MapSets.Count(s => s.Minimap is not null));
     }
 

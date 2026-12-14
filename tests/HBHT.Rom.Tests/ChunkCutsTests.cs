@@ -321,7 +321,7 @@ public sealed class ChunkCutsImportTests(Na10Import fixture)
         var made = OverworldChunks.Where(c => c.Scene is null && c.AltScene is null && c.Fill is not null).ToList();
         Assert.InRange(made.Count, 75, 100);
         // On the original's own map for its chunks of sea, which has no objects.
-        Assert.All(made, c => Assert.Equal("0x3559", c.Borg));
+        Assert.All(made, c => Assert.Equal(RecordId.Hex(RecordTypes.Collision, 0x3559), c.Collision));
         Assert.All(made, c => Assert.Empty(c.Objects));
         // The sea past Lighthouse Point, two rows off the map's top, and J20, which only M20 and its neighbours drew.
         Assert.Contains(made, c => c.Row == -1 && c.Column == 15);

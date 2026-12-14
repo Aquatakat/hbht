@@ -239,7 +239,7 @@ internal static class ItemImporter
         var m = menuTables.Messages;
         var (spice, herb, gemstone) = Reagents(db);
         return new InventoryRecord(RecordId.Decimal(RecordTypes.Inventory, 0), StackLimit, GeneralSlots, spice, herb, gemstone,
-            Image(ItemTables.DefaultIcon), MerchantStep, SellShare, LeastSale, Appraisal, [ItemKind.Body, ItemKind.Shield],
+            MerchantStep, SellShare, LeastSale, Appraisal, [ItemKind.Body, ItemKind.Shield],
             new InventoryMessages(m.PotionNotNow, m.PotionNotInTrek, m.ScrollNoSpell));
     }
 

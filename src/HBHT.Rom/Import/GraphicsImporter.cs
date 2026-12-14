@@ -152,7 +152,7 @@ internal static class GraphicsImporter
         return new ParticleEmitter(
             new ParticleLocator(e.Locator.Index, e.Locator.Scene), new ParticleLocator(e.Target.Index, e.Target.Scene),
             e.Flags.HasFlag(ParticleEmitterFlags.ActorRequest) ? Requests.Id(e.Request) : null, e.Flags & ~Borg5ParticleEmitter.UnreadFlag,
-            e.Lifetime, e.ParticleLifetime, e.Delay, e.Interval, e.Burst, texture, e.Texture, e.EmitterSpeed,
+            e.Lifetime, e.ParticleLifetime, e.Delay, e.Interval, e.Burst, texture, e.EmitterSpeed,
             e.Position, e.SpawnJitter, e.TargetPosition, e.TargetJitter, e.VelocityJitter,
             Xyz(e.Acceleration), e.Acceleration.W, Xyz(e.AccelerationChange), e.AccelerationChange.W,
             Xyz(e.Acceleration2), e.Acceleration2.W, Xyz(e.Acceleration2Change), e.Acceleration2Change.W,

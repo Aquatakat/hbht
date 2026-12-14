@@ -12,16 +12,12 @@ namespace HBHT.Plugins.Records;
 /// <c>0x800DEFC0</c>). The unschooled have none.
 /// </param>
 /// <param name="LearnsEverySchool">A character of this school learns any school's spells: Chaos.</param>
-/// <param name="Dispellable">
-/// A dispel of this school takes its effects off (<c>Entity.Dispel</c>, <c>0x80071CD8</c>). The unschooled's effects can't be
-/// dispelled.
-/// </param>
 /// <param name="Spellbook">
 /// The schools whose spells a member's spellbook keeps after the unschooled, in order, as loading a save puts them
 /// (<c>SaveParty::LoadSpellsFromSchool</c>, <c>LoadAlaron</c>; docs/systems/magic.md#the-records): Chaos's are Star, Elemental, Naming and Necromancy. With
 /// none, its own.
 /// </param>
-public sealed record SchoolRecord(RecordId Id, string Name, RecordId? Icon = null, bool LearnsEverySchool = false, bool Dispellable = true,
+public sealed record SchoolRecord(RecordId Id, string Name, RecordId? Icon = null, bool LearnsEverySchool = false,
     IReadOnlyList<RecordId>? Spellbook = null);
 
 /// <summary>
@@ -126,10 +122,9 @@ public sealed record ContainerKindRecord(RecordId Id, string Name, bool Stays = 
 /// <summary>
 /// An animation request (<c>aidyn:request/n</c>, docs/formats/actors.md): the number the game asks a body's actor for, by the original's
 /// number (0 idle, 2 walk, 5 cast and so on). An actor's states and branches say what each request plays, whether it loops and
-/// whether it interrupts; the request says what the engine asks it for.
+/// whether it interrupts; the request is its name, and docs/formats/actors.md says what the engine asks it for.
 /// </summary>
-/// <param name="Description">When the engine asks for it, or that none does.</param>
-public sealed record RequestRecord(RecordId Id, string Name, string? Description = null);
+public sealed record RequestRecord(RecordId Id, string Name);
 
 /// <summary>
 /// The numbers requests are played by (ADR 0004's handles): a base request's is its key, the original's number, and a mod's is

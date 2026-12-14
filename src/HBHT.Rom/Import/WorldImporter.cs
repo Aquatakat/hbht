@@ -86,7 +86,6 @@ internal static class WorldImporter
             cuts.Shows.TryGetValue(cell, out var shows) ? [.. shows.Select(s => MapImporter.ChunkId(MapSet.Overworld, s.Row, s.Column))] : null;
         RecordId Set(MapSet set) => RecordId.Decimal(RecordTypes.MapSet, (int)set);
         var cells = chunks.Select(c => (new ChunkRecord(MapImporter.ChunkId(c), Set(c.Set), c.Row, c.Column, TerrainId(c.Terrain), [],
-            Borg: Hex(c.Collision),
             Collision: RecordId.Hex(RecordTypes.Collision, c.Collision),
             Scene: c.Scene == 0 ? null : RecordId.Hex(RecordTypes.Scene, c.Scene),
             AltScene: c.AltScene == 0 ? null : RecordId.Hex(RecordTypes.Scene, c.AltScene),
@@ -103,13 +102,10 @@ internal static class WorldImporter
             .OrderBy(f => f.Fill.Row).ThenBy(f => f.Fill.Column)
             .Select(f => (new ChunkRecord(MapImporter.ChunkId(MapSet.Overworld, f.Fill.Row, f.Fill.Column), Set(MapSet.Overworld),
                 f.Fill.Row, f.Fill.Column, TerrainId(overworld[f.Fill.Nearest].Terrain), [],
-                Borg: Hex(SeaMap), Collision: RecordId.Hex(RecordTypes.Collision, SeaMap), Fill: f.Id,
+                Collision: RecordId.Hex(RecordTypes.Collision, SeaMap), Fill: f.Id,
                 Extended: extended.Contains(f.Fill.Nearest)), SeaMap)));
         return cells;
     }
-
-    /// <summary>A Borg's number as a chunk's <see cref="ChunkRecord.Borg"/> spells it, <c>0x1436</c>.</summary>
-    private static string Hex(int borg) => "0x" + borg.ToString("X4", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>A terrain type's record ID.</summary>
     internal static RecordId TerrainId(int terrain) => RecordId.Decimal(RecordTypes.Terrain, terrain);
@@ -383,8 +379,7 @@ internal static class WorldImporter
             : throw new InvalidDataException($"The sky's image 0x{index:X} isn't a Borg8 in {rom.Version.Name}.");
 
         var objects = Skies.ReadSkyObjects(rom);
-        SkyBody Body(SkyObjectEntry o, int image, float? scale = null) =>
-            new(Image(image), scale ?? o.Scale, o.Height, o.Azimuth, o.Color);
+        SkyBody Body(SkyObjectEntry o, int image) => new(Image(image), o.Scale, o.Azimuth, o.Color);
         var moon = Skies.MoonImages;
         return new SkyRecord(
             RecordId.Decimal(RecordTypes.Sky, 0),
@@ -392,7 +387,7 @@ internal static class WorldImporter
             Body(objects.Single(o => o.Kind == SkyObjectKind.Moon), moon.Full),
             new MoonImages(Image(moon.New), Image(moon.WaxingCrescent), Image(moon.WaningCrescent),
                 Image(moon.FirstQuarter), Image(moon.ThirdQuarter), Image(moon.Full)),
-            [.. objects.Where(o => o.Kind == SkyObjectKind.Star).Select(o => Body(o, Skies.StarImage, Skies.StarScale))],
+            [.. objects.Where(o => o.Kind == SkyObjectKind.Star).Select(o => new SkyStar(Image(Skies.StarImage), Skies.StarScale, o.Height, o.Azimuth, o.Color))],
             [.. Skies.CloudImages.Select(Image)],
             [.. Skies.ReadClouds(rom).Select(c => new Cloud(c.Image, c.X, c.Z, c.Alpha, c.Cover))],
             [.. Skies.FlareImages.Select(Image)],

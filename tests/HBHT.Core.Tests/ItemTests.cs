@@ -83,7 +83,7 @@ internal static class ItemData
     public static ItemBonuses Enchants(RecordId spell) => new(Enchantment: new ItemEnchantment(spell, 1));
 
     public static InventoryRecord Rules(int generalSlots = 8) => new(
-        RecordId.Decimal(RecordTypes.Inventory, 0), 99, generalSlots, ThingId(900), ThingId(901), ThingId(902), Icon, 0.1f, 0.5f,
+        RecordId.Decimal(RecordTypes.Inventory, 0), 99, generalSlots, ThingId(900), ThingId(901), ThingId(902), 0.1f, 0.5f,
         LeastSale: 2, Judging, [ItemKind.Body, ItemKind.Shield]);
 
     /// <summary>1.0's appraisal, as the importer writes it.</summary>

@@ -622,7 +622,6 @@ public sealed class ItemImportTests(Na10Import fixture)
 
         Assert.Equal((99, 128), (inventory.StackLimit, inventory.GeneralSlots));
         Assert.Equal((ItemRecordId(0x0111), ItemRecordId(0x0112), ItemRecordId(0x0113)), (inventory.Spice, inventory.Herb, inventory.Gemstone));
-        Assert.Equal(ImageId(0x35DC), inventory.DefaultIcon);
         Assert.Equal((0.05f, 0.5f, 2), (inventory.MerchantStep, inventory.SellShare, inventory.LeastSale));
         Assert.Equal(new Appraisal(-0.0186603f, 2.366025f, 50, 3), inventory.Appraisal);
         Assert.Equal([RecordId.Hex(RecordTypes.Item, db.Weapons[32].Id.Value)], AllItems.Where(i => i.Refused).Select(i => i.Id));
@@ -702,7 +701,6 @@ public sealed class ItemImportTests(Na10Import fixture)
             references.AddRange(r.Ingredients.Select(x => ($"{r.Id}", x.Item)));
         }
         var inventory = Set.Get<InventoryRecord>(RecordId.Decimal(RecordTypes.Inventory, 0));
-        Image("the inventory", inventory.DefaultIcon);
         references.AddRange(new[] { inventory.Spice, inventory.Herb, inventory.Gemstone }.Select(x => ("the inventory", x)));
         references.AddRange(AllItems.Where(i => i.Becomes is not null).Select(i => ($"{i.Id}", i.Becomes!.Value)));
         foreach (var s in Enumerable.Range(0, 12).Select(n => Set.Get<SkillRecord>(SkillId(n))))

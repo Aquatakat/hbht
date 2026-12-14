@@ -25,9 +25,6 @@ public enum DrinkResult
 /// </summary>
 public static class Potions
 {
-    /// <summary>How long the base game's stat and skill potions last: 3 hours of game time (<c>HOURS(3)</c>).</summary>
-    public const uint Duration = 3 * GameClock.Hour;
-
     /// <summary>How a potion is used, by its record; nothing for an item that isn't a potion.</summary>
     public static PotionUse Use(Item item) => item.Kind == ItemKind.Potion ? item.Record.Use ?? PotionUse.None : PotionUse.None;
 
@@ -69,7 +66,7 @@ public static class Potions
     /// <c>0x80064C84</c>), if <see cref="CanDrink"/> allows: its effects land on the member, in order, at <see cref="MagicRecord.PotionMargin"/>
     /// (<see cref="EffectLanding"/>), any damage among them rolled as that many d6; then one is used up. The base game's Healing heals
     /// 15–25% of the maximum hit points and Curing 40–60%; the Stamina potion ends Exhaustion and restores Stamina to its base; the
-    /// Antidote ends poison and Restore the weakening spells; the rest work for <see cref="Duration"/>.
+    /// Antidote ends poison and Restore the weakening spells; the rest work for their record's <see cref="ItemRecord.Duration"/>, 3 hours of game time.
     /// </summary>
     /// <param name="on">The member's combatant, drinking in a battle.</param>
     public static DrinkResult Drink(Party party, Character member, Item item, IRandom random, Combatant? on = null, IMagicHost? host = null)

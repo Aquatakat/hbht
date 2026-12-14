@@ -53,7 +53,6 @@ public sealed class ImportTests(Na10Import fixture)
         // A chunk's collision reads back as its Borg9's triangles, in the chunk's own coordinates.
         var archive = Borg.BorgArchive.Open(rom);
         var i08 = overworldChunks.Single(c => c.Name == "I08");
-        Assert.Equal(i08.Collision!.Value.Key, i08.Borg);
         var borg9 = Maps.Borg9Map.Parse(archive.Read(Convert.ToInt32(i08.Collision!.Value.Key, 16)));
         var collision = CollisionMesh.Read(File.ReadAllBytes(set.FindAsset(i08.Collision!.Value, "glb")!));
         Assert.Equal(borg9.Triangles.Count, collision.Count);
@@ -100,7 +99,7 @@ public sealed class ImportTests(Na10Import fixture)
         // The one sky record, with every image it names there as PNG.
         var sky = set.Get<SkyRecord>(RecordId.Parse("aidyn:sky/0"));
         Assert.Equal((91, 55, 8), (sky.Stars.Count, sky.Clouds.Count, sky.LensFlare.Count));
-        Assert.Equal((RecordId.Hex(RecordTypes.Image, 0x1A2), 0f, 90f), (sky.Sun.Image, sky.Sun.Height, sky.Sun.Azimuth));
+        Assert.Equal((RecordId.Hex(RecordTypes.Image, 0x1A2), 90f), (sky.Sun.Image, sky.Sun.Azimuth));
         Assert.Equal(RecordId.Hex(RecordTypes.Image, 0x198), sky.Moon.Image);
         Assert.All(sky.Stars, s => Assert.Equal(0.19f, s.Scale));
         var phases = sky.MoonPhases;
@@ -193,7 +192,7 @@ public sealed class ImportTests(Na10Import fixture)
         Assert.Equal((75, 218), (emitterRecords.Count, emitterRecords.Sum(r => r.Emitters.Count)));
         Assert.All(emitterRecords.SelectMany(r => r.Emitters), e => Assert.NotNull(set.FindAsset(e.Texture!.Value, "png")));
         var orb = set.Get<EmittersRecord>(RecordId.Hex(RecordTypes.Emitters, 11211)).Emitters.Single();
-        Assert.Equal((Requests.Id(5), 13, 6, 3), (orb.Request, orb.TextureSlot, orb.Burst, orb.Interval));
+        Assert.Equal((Requests.Id(5), 6, 3), (orb.Request, orb.Burst, orb.Interval));
         Assert.Equal(new Rgba(226, 230, 255, 131), orb.FadeColor);
 
         // The cinematics, with each shot's planes, which replace its scene camera's.

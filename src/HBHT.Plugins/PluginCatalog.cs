@@ -93,14 +93,16 @@ public sealed class PluginCatalog
     }
 
     /// <summary>
-    /// The Borg a base-game record's <c>borg</c> field names (<see cref="ChunkRecord.Borg"/>, written <c>0x1436</c>), which a
-    /// mod's record doesn't have.
+    /// The Borg9 a base chunk came from, which keys the collision it names (<see cref="ChunkRecord.Collision"/>, <c>aidyn:collision/0x1436</c>).
     /// </summary>
     private static int? ImportedBorg(RecordId id, JsonObject? json) =>
-        id.Namespace == RecordId.BaseNamespace && json?["borg"] is JsonValue value && value.TryGetValue(out string? text)
-        && text.StartsWith("0x", StringComparison.Ordinal)
-        && int.TryParse(text.AsSpan(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var borg)
-            ? borg
+        id.Namespace == RecordId.BaseNamespace && id.Type == RecordTypes.Chunk && BorgOf(json?["collision"]) is { } borg ? borg : null;
+
+    /// <summary>The archive index a base asset's ID is keyed by, such as 0x1436 of <c>aidyn:collision/0x1436</c>, or null.</summary>
+    internal static int? BorgOf(JsonNode? id) =>
+        id is JsonValue value && value.TryGetValue(out string? text) && RecordId.TryParse(text, out var parsed)
+        && parsed.Namespace == RecordId.BaseNamespace && RecordTypes.TryInfo(parsed.Type)?.Key == KeyKind.Borg
+            ? int.Parse(parsed.Key.AsSpan(2, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture)
             : null;
 
     private static void FindReferences(RecordId from, string path, JsonNode? node, Dictionary<RecordId, List<RecordReference>> references)

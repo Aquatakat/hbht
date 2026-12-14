@@ -67,13 +67,10 @@ public sealed record SpawnPoint(int Portal, int Row, int Column, Vector2 Positio
 /// (<c>aidyn:mapobject/8/C05/17</c>, <see cref="ObjectId(int)"/>). Every type is imported but the code objects, which the game does
 /// nothing with.
 /// </param>
-/// <param name="Borg">
-/// The Borg9 it came from, such as <c>0x1436</c>, for the emulator and AidynEditor: nothing reads it. The original shares 9 between
-/// cells (the sea's and 21 arenas'), which the importer copies into each.
-/// </param>
 /// <param name="Collision">
 /// Its collision, an asset (<c>aidyn:collision/0xHHHH</c>): a glTF mesh in chunk coordinates whose vertices carry their triangle's
-/// <c>_SURFACE</c>, <c>_ROLE</c>, <c>_FLAGS</c> and <c>_TARGET</c>. Chunks copied from one Borg9 name the same. None, no collision.
+/// <c>_SURFACE</c>, <c>_ROLE</c>, <c>_FLAGS</c> and <c>_TARGET</c>. A base chunk's is keyed by the Borg9 it came from, which the original
+/// shares between 9 cells (the sea's and 21 arenas'): the importer copies such a Borg9 into each, and its chunks name the same. None, no collision.
 /// </param>
 /// <param name="Scene">Its scenery, drawn at its origin.</param>
 /// <param name="AltScene">Its see-through scenery, such as water, drawn after everything else.</param>
@@ -106,7 +103,6 @@ public sealed record ChunkRecord(
     int Column,
     RecordId Terrain,
     [property: KeyedList(nameof(MapObject.Index)), JsonPropertyOrder(2)] IReadOnlyList<MapObject> Objects,
-    string? Borg = null,
     RecordId? Collision = null,
     RecordId? Scene = null,
     RecordId? AltScene = null,
@@ -373,11 +369,6 @@ public record MapObject(
     [JsonPropertyOrder(-1)]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Tangible { get; init; }
-
-    /// <summary>The player can use it: the nearest one within its radius is what the player faces to use.</summary>
-    [JsonPropertyOrder(-1)]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool Reachable { get; init; }
 
     /// <summary>
     /// Another object in the same chunk it works with. To find a container's model or the actor a

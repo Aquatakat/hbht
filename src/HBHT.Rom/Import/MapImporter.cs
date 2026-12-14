@@ -239,11 +239,7 @@ internal static class MapImporter
             var link = o.Links[0];
             if (link >= objects.Count || link >= 0 && objects[link].Type == VoxelType.Code || o.Links[1] != link)
                 throw new InvalidDataException($"Borg9 {index}: object {o.Index} links to {o.Links[0]} and {o.Links[1]}.");
-            records.Add(record with
-            {
-                Reachable = o.Flags.HasFlag(VoxelFlags.Reachable),
-                Link = link < 0 ? null : ChunkRecord.ObjectId(chunkId, link),
-            });
+            records.Add(record with { Link = link < 0 ? null : ChunkRecord.ObjectId(chunkId, link) });
         }
         return records;
 

@@ -55,7 +55,7 @@ public readonly record struct ParticleLocator(int Index, int Scene);
 /// <param name="Delay">How long it waits before its burst.</param>
 /// <param name="Interval">One particle every this many ticks, or −this many every tick if negative, or none if 0.</param>
 /// <param name="Burst">How many it spawns at once after its delay.</param>
-/// <param name="Texture">What its particles are drawn with: the engine's particle texture for its slot.</param>
+/// <param name="Texture">What its particles are drawn with: the engine's particle texture for the Borg5's slot.</param>
 /// <param name="Position">Where it starts, before its locator places it.</param>
 public sealed record ParticleEmitter(
     ParticleLocator Locator,
@@ -68,7 +68,6 @@ public sealed record ParticleEmitter(
     int Interval,
     int Burst,
     RecordId? Texture,
-    int TextureSlot,
     float EmitterSpeed,
     Vector3 Position,
     float SpawnJitter,
