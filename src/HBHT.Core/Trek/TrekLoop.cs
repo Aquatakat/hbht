@@ -1061,7 +1061,7 @@ public sealed partial class TrekLoop : IMapObjectHost
 
     /// <summary>
     /// How a hunter used by A starts its battle (<c>EncounterDat.collisionByte</c>, which <c>IMapObjectHost.Talk</c> writes at
-    /// <c>0x80010AA8</c>–<c>0x80010B74</c>): the arenas' convention's <see cref="SpawnRules.Facing"/> (1.0's 0) with the player nearer than its
+    /// <c>0x80010AA8</c>–<c>0x80010B74</c>): the arenas' convention's <see cref="SpawnRules.Front"/> (1.0's 0) with the player nearer than its
     /// distance d from the party's body to the point d ahead of the body, a cone of 60° either side of its heading on the level; else
     /// <see cref="SpawnRules.Behind"/> (1.0's 1), which turns the enemies away.
     /// </summary>
@@ -1069,7 +1069,7 @@ public sealed partial class TrekLoop : IMapObjectHost
     {
         var distance = Vector3.Distance(party, player);
         var ahead = party + Vector3.Normalize(new Vector3(heading.X, 0, heading.Y)) * distance;
-        return Vector3.Distance(ahead, player) < distance ? spawns.Facing : spawns.Behind;
+        return Vector3.Distance(ahead, player) < distance ? spawns.Front : spawns.Behind;
     }
 
     /// <summary>

@@ -33,7 +33,7 @@ public sealed class HitParityTests(Na10Import fixture)
         // The core's tests' hand-made copy is the import's.
         Assert.Equal(JsonSerializer.Serialize(HitData.Hitting, PluginJson.Options),
             JsonSerializer.Serialize(Set.Singleton<CombatRecord>().Hitting, PluginJson.Options));
-        Assert.Equal(HitData.CastCritical, Set.Singleton<MagicRecord>().Chance.Critical);
+        Assert.Equal(HitData.CastCritical, Set.Singleton<MagicRecord>().Casting.Critical);
         Assert.True(Set.Validate().IsClean);
     }
 
@@ -148,7 +148,7 @@ public sealed class HitParityTests(Na10Import fixture)
                     seen.Add("critical");
             }
             var cast = Original.AdjustRoll(roll, melee, a.Sheet.Skills.Modified(Skill.Wizard), new Lcg(seed));
-            Assert.Equal(cast, HitFormulas.Turn(roll, melee, game.Rules.Magic.Record.Chance.Critical, a.Sheet, new Lcg(seed)));
+            Assert.Equal(cast, HitFormulas.Turn(roll, melee, game.Rules.Magic.Record.Casting.Critical, a.Sheet, new Lcg(seed)));
 
             seen.Add($"behind {behind}");
             seen.Add($"night {battle.PartOfDay == PartOfDay.Night}");

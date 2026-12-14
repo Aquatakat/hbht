@@ -86,7 +86,7 @@ public static class Casting
     /// How many targets a spell takes (<c>Combatant.SpellTargetCount</c>, <c>0x80060818</c>): every one it may, one, or one for each
     /// <paramref name="levelsPerTarget"/> of the level, rounded up (<see cref="MagicRecord.LevelsPerTarget"/>; 1.0's half the level).
     /// </summary>
-    public static int TargetCount(SpellRecord spell, int level, int all, int levelsPerTarget) => spell.Targeting.Count switch
+    public static int TargetCount(SpellRecord spell, int level, int all, int levelsPerTarget) => spell.Targeting.Targets switch
     {
         SpellTargetCount.All => all,
         SpellTargetCount.ByLevel => (byte)((level + levelsPerTarget - 1) / levelsPerTarget),
@@ -133,7 +133,7 @@ public static class Casting
         var sameSide = target.Hostile == caster.Hostile;
         if (spell.Targeting.Kind == SpellTargetType.Party && !sameSide || spell.Targeting.Kind == SpellTargetType.Enemy && sameSide)
             return false;
-        if (spell.Targeting.Count == SpellTargetCount.Self && target != caster)
+        if (spell.Targeting.Targets == SpellTargetCount.Self && target != caster)
             return false;
         if (target.Sheet.HasEffect(spell.Id))
             return false;

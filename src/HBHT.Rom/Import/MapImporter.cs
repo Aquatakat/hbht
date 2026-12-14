@@ -327,10 +327,10 @@ internal static class MapImporter
         return chunk with { Objects = objects };
     }
 
-    /// <summary>A gate, or none where it's flag 0 inverted, which always holds (flag 0 always reads clear).</summary>
     /// <summary>A time the ROM gives in seconds, in ticks: every base value is a whole number of ticks, and over 60 gives back its float.</summary>
     internal static int Ticks(float seconds) => (int)MathF.Round(seconds * 60);
 
+    /// <summary>A gate, or none where it's flag 0 inverted, which always holds (flag 0 always reads clear).</summary>
     private static FlagGate? Gate(RomFlagGate gate) =>
         gate is { Flag: 0, Inverted: true } ? null : new(DbRecordIds.Flag(gate.Flag), gate.Inverted);
 }

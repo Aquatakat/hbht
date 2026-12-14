@@ -51,7 +51,7 @@ public enum BattleSource
 /// </param>
 /// <param name="Approach">
 /// How the battle was come to, for its spawns (<see cref="SpawnRules.Approaches"/>): a script's <see cref="ScriptOp.BattleApproach"/>,
-/// or whether the player used an encounter in front of it or behind (<see cref="SpawnRules.Facing"/>, <see cref="SpawnRules.Behind"/>).
+/// or whether the player used an encounter in front of it or behind (<see cref="SpawnRules.Front"/>, <see cref="SpawnRules.Behind"/>).
 /// An ambush takes <see cref="SpawnRules.Ambush"/>'s whatever this is.
 /// </param>
 /// <param name="Pace">
@@ -163,7 +163,7 @@ public sealed record BattleSetup(
     /// (<c>0x80051A4C</c>, as <c>Conversation.End</c> ends it in a battle). It fills the setup block again from
     /// the party (<c>BattleSetup.FromMonsterParty</c>) over what the script's battle op wrote (<c>0x80050804</c>): the arena by
     /// the terrain (<see cref="ChooseArena"/>), not the script's, which no such script sets; the collision byte face to face
-    /// (<paramref name="facing"/>, <see cref="SpawnRules.Facing"/>, 1.0's 0) and the pace 0; and fleeing as a party's.
+    /// (<paramref name="facing"/>, <see cref="SpawnRules.Front"/>, 1.0's 0) and the pace 0; and fleeing as a party's.
     /// </summary>
     public BattleSetup Against(RecordId id, PartyObject party, int facing) =>
         this with

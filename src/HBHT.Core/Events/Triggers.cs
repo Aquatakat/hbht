@@ -213,7 +213,7 @@ public sealed class Triggers
             ScriptOp.CheckName typed => text is not null && typed.Text == text ? 1 : 0,
             _ => ops.Condition(check),
         };
-        return check.Range is { } range ? range.Holds(value) : value == 1;
+        return check.Between is { } range ? range.Holds(value) : value == 1;
     }
 
     /// <summary>

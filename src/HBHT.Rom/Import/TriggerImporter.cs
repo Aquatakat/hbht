@@ -83,7 +83,7 @@ internal static class TriggerImporter
         }
         triggers.Add(("cinematic.ended", cinematic(Roog), null, [new ScriptOp.PartyLearnTrueName(DbRecordIds.Required(new ItemId(Alaron)))]));
         triggers.Add(("cinematic.ended", cinematic(Ending), null, [new ScriptOp.CreditsRoll(Final: true)]));
-        var clear = (int flag) => new ScriptOp.CheckFlag(DbRecordIds.Flag(flag)) { Range = new ScriptRange(0, 0) };
+        var clear = (int flag) => new ScriptOp.CheckFlag(DbRecordIds.Flag(flag)) { Between = new ScriptRange(0, 0) };
         triggers.Add(("spell.trained", null, [clear(FirstSpellFlag)],
             [new ScriptOp.FlagSet(DbRecordIds.Flag(FirstSpellFlag)), new ScriptOp.MessageShow(messages.FirstSpell)]));
         triggers.Add(("item.gained", null, [new ScriptOp.CheckSubjectKind(ItemKind.Potion), clear(FirstPotionFlag)],
@@ -110,7 +110,7 @@ internal static class TriggerImporter
                 if (scene.Enabled is not { } gate || !scenes.Contains(gate.Flag))
                     continue;
                 triggers.Add(("camp.started", chunk.Id,
-                    [new ScriptOp.CheckFlag(gate.Flag) { Range = gate.Inverted ? new ScriptRange(0, 0) : null }],
+                    [new ScriptOp.CheckFlag(gate.Flag) { Between = gate.Inverted ? new ScriptRange(0, 0) : null }],
                     [new ScriptOp.StartScript(chunk.ObjectId(scene.Index))]));
             }
         }
@@ -131,7 +131,7 @@ internal static class TriggerImporter
     internal static IEnumerable<(string On, RecordId? Subject, IReadOnlyList<ScriptOp>? If, IReadOnlyList<ScriptOp> Do)> Cheats(IReadOnlyList<string> lines)
     {
         var typed = (int line) => new ScriptOp.CheckName(lines[line]);
-        var clear = (int flag) => new ScriptOp.CheckFlag(DbRecordIds.Flag(flag)) { Range = new ScriptRange(0, 0) };
+        var clear = (int flag) => new ScriptOp.CheckFlag(DbRecordIds.Flag(flag)) { Between = new ScriptRange(0, 0) };
         var set = (int flag) => new ScriptOp.FlagSet(DbRecordIds.Flag(flag));
         yield return ("cheat.entered", null, [typed(3)], [set(3673)]);
         yield return ("cheat.entered", null, [typed(4)], [set(3675)]);

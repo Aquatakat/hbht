@@ -304,9 +304,9 @@ public sealed partial class Battle : IMagicHost
             SayBoth(NotEnoughStaminaLine);
             return CastRefusal.NoStamina;
         }
-        var chance = Casting.Chance(sheet, level, Magic.Record.Chance, PartOfDay, ((IMagicHost)this).MoonPhase, TroubadourBonus, caster.Hostile, Performance,
+        var chance = Casting.Chance(sheet, level, Magic.Record.Casting, PartOfDay, ((IMagicHost)this).MoonPhase, TroubadourBonus, caster.Hostile, Performance,
             spell.ByPartOfDay);
-        var roll = HitFormulas.Turn(random.RollD(1, 100), chance, Magic.Record.Chance.Critical, sheet, random);
+        var roll = HitFormulas.Turn(random.RollD(1, 100), chance, Magic.Record.Casting.Critical, sheet, random);
         var known = source.Known!;
         var success = roll < chance;
         if (success)

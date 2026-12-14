@@ -9,7 +9,7 @@ namespace HBHT.TestSupport;
 public static class Calendars
 {
     /// <summary>72 ticks a tick, 7-day weeks, 56-day seasons, six a year, the parts of the day from 6, 9, 12, 18 and 21 and a 28-day moon.</summary>
-    public static readonly CalendarRecord Base = new(RecordId.Decimal(RecordTypes.Calendar, 0), Speed: 72, DaysPerWeek: 7, WeeksPerSeason: 8,
+    public static readonly CalendarRecord Base = new(RecordId.Decimal(RecordTypes.Calendar, 0), TimeScale: 72, DaysPerWeek: 7, WeeksPerSeason: 8,
         [.. Enumerable.Range(0, 6).Select(s => new SeasonNames($"SEASON {s}", $"LATE SEASON {s}"))], new DayHours(6, 9, 12, 18, 21),
         new MoonCycle(28, [new(0, 3, true), new(3, 2, true), new(8, 1, true, 12), new(14, 0, false), new(17, 1, false), new(22, 2, false, 12)]));
 

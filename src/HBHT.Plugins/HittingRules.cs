@@ -22,13 +22,13 @@ internal static class HittingRules
         foreach (var (key, attack) in new[] { ("melee", hitting.Melee), ("ranged", hitting.Ranged), ("thrown", hitting.Thrown) })
         {
             var at = $"hitting.{key}";
-            foreach (var problem in Terms($"{at}.chance.terms", attack.Chance.Terms, Place.Chance))
+            foreach (var problem in Terms($"{at}.toHit.terms", attack.ToHit.Terms, Place.Chance))
                 yield return problem;
-            var factors = attack.Chance.Factors ?? [];
+            var factors = attack.ToHit.Factors ?? [];
             for (var i = 0; i < factors.Count; i++)
             {
                 foreach (var message in Factor(factors[i]))
-                    yield return ($"{at}.chance.factors[{i}]", message);
+                    yield return ($"{at}.toHit.factors[{i}]", message);
             }
             if (attack.Critical is { } critical)
             {
@@ -48,9 +48,9 @@ internal static class HittingRules
             {
                 if (damage.Sides < 1)
                     yield return ($"{at}.damage.sides", "A die has a side at least.");
-                if (damage.Dice.Count == 0)
-                    yield return ($"{at}.damage.dice", "A hit rolls dice: the dice need a term.");
-                foreach (var problem in Terms($"{at}.damage.dice", damage.Dice, Place.Damage))
+                if (damage.DiceCount.Count == 0)
+                    yield return ($"{at}.damage.diceCount", "A hit rolls dice: their count needs a term.");
+                foreach (var problem in Terms($"{at}.damage.diceCount", damage.DiceCount, Place.Damage))
                     yield return problem;
                 foreach (var problem in Terms($"{at}.damage.terms", damage.Terms, Place.Damage))
                     yield return problem;

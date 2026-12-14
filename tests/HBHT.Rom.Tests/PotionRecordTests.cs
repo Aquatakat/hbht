@@ -49,7 +49,7 @@ public sealed class PotionRecordTests(Na10Import fixture)
         var fireball = Assert.Single(areas);
         Assert.Equal(Fireball, fireball.Id);
         // The code keys the area by spell kind 8 (EnemyAI.AreaCentre, 0x80058008).
-        Assert.Equal(8, fireball.Position);
+        Assert.Equal(8, fireball.Order);
         Assert.True(fireball.Targeting.Placed);
     }
 
@@ -64,7 +64,7 @@ public sealed class PotionRecordTests(Na10Import fixture)
             School = RecordIds.School(4),
             Effects = [new HealEffect(50, 50)],
             Duration = null,
-            Position = null,
+            Order = null,
             Appeal = null,
             Presentation = null,
         };

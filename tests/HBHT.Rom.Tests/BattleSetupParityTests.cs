@@ -121,7 +121,7 @@ public sealed class BattleSetupParityTests(Na10Import fixture)
             }
         }
         // A conversation talked into its party's fight wrote byte 0, as BattleSetup.Against did.
-        Assert.Equal(0, Spawns.Facing);
+        Assert.Equal(0, Spawns.Front);
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public sealed class BattleSetupParityTests(Na10Import fixture)
         {
             var scripted = BattleSetup.Scripted([], null, 0, 0, cutScene, null);
             Assert.Equal(!cutScene, scripted.CanFleeBy(fleeing));
-            Assert.True(scripted.Against(id, party.o, Spawns.Facing).CanFleeBy(fleeing));
+            Assert.True(scripted.Against(id, party.o, Spawns.Front).CanFleeBy(fleeing));
         }
     }
 
@@ -216,7 +216,7 @@ public sealed class BattleSetupParityTests(Na10Import fixture)
         Assert.Equal(BattleData.Spawns.Paces, Spawns.Paces);
         Assert.Equal(BattleData.Spawns.Reserves, Spawns.Reserves);
         Assert.Equal(BattleData.Spawns.Approaches, Spawns.Approaches);
-        Assert.Equal((BattleData.Spawns.Facing, BattleData.Spawns.Behind, BattleData.Spawns.Ambush), (Spawns.Facing, Spawns.Behind, Spawns.Ambush));
+        Assert.Equal((BattleData.Spawns.Front, BattleData.Spawns.Behind, BattleData.Spawns.Ambush), (Spawns.Front, Spawns.Behind, Spawns.Ambush));
         Assert.Equal(BattleData.Spawns.RangerShifts, Spawns.RangerShifts);
     }
 

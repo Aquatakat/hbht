@@ -242,7 +242,7 @@ internal static class WorldImporter
             : throw new InvalidDataException($"The Common strings have no line {SeasonNameLine + n} for a season's name.");
         return new(
             RecordId.Decimal(RecordTypes.Calendar, 0),
-            Speed: 72,
+            TimeScale: 72,
             DaysPerWeek: 7,
             WeeksPerSeason: 8,
             [.. Enumerable.Range(0, WeatherTables.SeasonCount).Select(s => new SeasonNames(Name(s * 2), Name(s * 2 + 1)))],

@@ -134,7 +134,7 @@ internal static class EffectLanding
         switch (effect)
         {
             case DamageEffect damage:
-                result.Dice = (result.Dice ?? 0) + damage.Dice.At(landing.Level);
+                result.Dice = (result.Dice ?? 0) + damage.DiceCount.At(landing.Level);
                 break;
             case BanishEffect:
                 // (margin + the target's hit points) d6 (0x800646E0).

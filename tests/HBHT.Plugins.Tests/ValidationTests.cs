@@ -267,7 +267,7 @@ public sealed class ValidationTests : IDisposable
           "approaches": [{ "party": { "from": 1, "to": 3 }, "enemies": { "from": 5, "to": 7 } },
             { "party": { "from": 1, "to": 3 }, "enemies": { "from": 1, "to": 3 } },
             { "party": { "from": 1, "to": 3 }, "enemies": { "from": 1, "to": 3 }, "ambush": true }],
-          "facing": 0, "behind": 1, "ambush": 2, "rangerShifts": [2, 1, 0, 0, -1] },
+          "front": 0, "behind": 1, "ambush": 2, "rangerShifts": [2, 1, 0, 0, -1] },
         "fleeing": { "caught": true, "used": true, "camp": false, "conversation": true, "cutScene": false },
         "visuals": { "flask": "aidyn:scene/0x34C5", "notes": "aidyn:scene/0x1ABB", "notesRaise": 1, "ring": "aidyn:scene/0x0794",
           "aim": "aidyn:scene/0x0797", "digits": ["aidyn:texture/0x0016", "aidyn:texture/0x0011", "aidyn:texture/0x0015", "aidyn:texture/0x0014",
@@ -435,16 +435,16 @@ public sealed class ValidationTests : IDisposable
               { "id": "mymod:combat/0", {{CombatText}}
                 "hitting": {
                   "melee": {
-                    "chance": {
+                    "toHit": {
                       "terms": [{ "stat": "aidyn:stat/4", "times": 3 }, { "of": "WeaponSkill", "times": 5 }, { "plus": 15, "when": "Behind" },
                         { "of": "Distance", "less": 1, "times": -2, "beyond": 1 }, { "stat": "aidyn:stat/6", "readsBase": true, "readsTarget": true, "times": -1 }],
                       "factors": [{ "times": 1.5, "when": "TargetHeld" }, { "per": 0.01, "stat": "aidyn:stat/2" }, { "share": -0.1, "of": "Rain" }],
                       "least": 1 },
                     "critical": { "skill": "aidyn:skill/7", "share": 0.1 },
-                    "damage": { "dice": [{ "of": "WeaponDamage" }, { "of": "Tier", "stat": "aidyn:stat/4" }], "sides": 8,
+                    "damage": { "diceCount": [{ "of": "WeaponDamage" }, { "of": "Tier", "stat": "aidyn:stat/4" }], "sides": 8,
                       "terms": [{ "of": "Step", "times": 2 }, { "of": "Protection", "readsTarget": true, "times": -1 }], "least": 0 } },
-                  "ranged": { "chance": { "terms": [{ "plus": 50 }] }, "damage": { "dice": [{ "plus": 1 }], "sides": 6, "terms": [], "frontal": true } },
-                  "thrown": { "chance": { "terms": [{ "plus": 50 }] } },
+                  "ranged": { "toHit": { "terms": [{ "plus": 50 }] }, "damage": { "diceCount": [{ "plus": 1 }], "sides": 6, "terms": [], "frontal": true } },
+                  "thrown": { "toHit": { "terms": [{ "plus": 50 }] } },
                   "shieldDefence": [{ "of": "Shield", "weaponSkill": "aidyn:weaponskill/11" }],
                   "protection": { "terms": [{ "of": "ArmorProtection" }, { "skill": "aidyn:skill/10", "over": 4 }],
                     "then": [{ "of": "ShieldDefence", "when": "Front" }] },
@@ -452,13 +452,13 @@ public sealed class ValidationTests : IDisposable
               { "id": "mymod:combat/1", {{CombatText}}
                 "hitting": {
                   "melee": {
-                    "chance": {
+                    "toHit": {
                       "terms": [{ "stat": "aidyn:stat/4", "skill": "aidyn:skill/1" }, { "times": 2 }, { "of": "Rain" }, { "of": "Step" },
                         { "of": "Tier" }, { "skill": "aidyn:stat/1" }, { "of": "WeaponHit", "readsBase": true }, { "plus": 1, "over": 0 }],
                       "factors": [{ "times": 2, "per": 0.1, "of": "Height" }, { "per": 0.1 }, { "times": 0.5, "of": "Distance" }] },
                     "critical": { "skill": "aidyn:stat/1", "share": -1 } },
-                  "ranged": { "chance": { "terms": [{ "plus": 50 }] }, "damage": { "dice": [], "sides": 0, "terms": [] } },
-                  "thrown": { "chance": { "terms": [{ "plus": 50 }] }, "damage": { "dice": [{ "plus": 1 }], "sides": 6, "terms": [] } },
+                  "ranged": { "toHit": { "terms": [{ "plus": 50 }] }, "damage": { "diceCount": [], "sides": 0, "terms": [] } },
+                  "thrown": { "toHit": { "terms": [{ "plus": 50 }] }, "damage": { "diceCount": [{ "plus": 1 }], "sides": 6, "terms": [] } },
                   "shieldDefence": [{ "of": "ShieldDefence" }, { "skill": "aidyn:skill/10", "when": "Behind" }, { "stat": "aidyn:stat/2", "readsTarget": true }],
                   "protection": { "terms": [{ "of": "Protection" }, { "of": "Height" }, { "plus": 1, "when": "Night" }] },
                   "behindDot": 2 } },
@@ -469,33 +469,33 @@ public sealed class ValidationTests : IDisposable
             """), ("ai.json", AiJson))]);
 
         var good = set.Get<CombatRecord>(RecordId.Parse("mymod:combat/0"))!.Hitting!;
-        Assert.Equal(new FormulaTerm(Of: FormulaQuantity.Distance, Less: 1, Times: -2, Beyond: 1), good.Melee.Chance.Terms[3]);
-        Assert.Equal(new FormulaFactor(Share: -0.1f, Of: FormulaQuantity.Rain), good.Melee.Chance.Factors![2]);
-        Assert.Equal(new FormulaTerm(Stat: RecordId.Parse("aidyn:stat/4"), Of: FormulaQuantity.Tier), good.Melee.Damage!.Dice[1]);
+        Assert.Equal(new FormulaTerm(Of: FormulaQuantity.Distance, Less: 1, Times: -2, Beyond: 1), good.Melee.ToHit.Terms[3]);
+        Assert.Equal(new FormulaFactor(Share: -0.1f, Of: FormulaQuantity.Rain), good.Melee.ToHit.Factors![2]);
+        Assert.Equal(new FormulaTerm(Stat: RecordId.Parse("aidyn:stat/4"), Of: FormulaQuantity.Tier), good.Melee.Damage!.DiceCount[1]);
         Assert.True(good.Ranged.Damage!.Frontal);
         Assert.Equal(HitCondition.Front, good.Protection.Then![0].When);
         Assert.DoesNotContain(set.ValidateHeld().Problems, p => p.Record.ToString() == "mymod:combat/0");
         Assert.Equal(
         [
             ("mymod:combat/1", "hitting.behindDot"),
-            ("mymod:combat/1", "hitting.melee.chance.factors[0]"),
-            ("mymod:combat/1", "hitting.melee.chance.factors[1]"),
-            ("mymod:combat/1", "hitting.melee.chance.factors[2]"),
-            ("mymod:combat/1", "hitting.melee.chance.terms[0]"),
-            ("mymod:combat/1", "hitting.melee.chance.terms[1]"),
-            ("mymod:combat/1", "hitting.melee.chance.terms[2]"),
-            ("mymod:combat/1", "hitting.melee.chance.terms[3]"),
-            ("mymod:combat/1", "hitting.melee.chance.terms[4]"),
-            ("mymod:combat/1", "hitting.melee.chance.terms[5].skill"),
-            ("mymod:combat/1", "hitting.melee.chance.terms[6]"),
-            ("mymod:combat/1", "hitting.melee.chance.terms[7]"),
             ("mymod:combat/1", "hitting.melee.critical.share"),
             ("mymod:combat/1", "hitting.melee.critical.skill"),
             ("mymod:combat/1", "hitting.melee.damage"),
+            ("mymod:combat/1", "hitting.melee.toHit.factors[0]"),
+            ("mymod:combat/1", "hitting.melee.toHit.factors[1]"),
+            ("mymod:combat/1", "hitting.melee.toHit.factors[2]"),
+            ("mymod:combat/1", "hitting.melee.toHit.terms[0]"),
+            ("mymod:combat/1", "hitting.melee.toHit.terms[1]"),
+            ("mymod:combat/1", "hitting.melee.toHit.terms[2]"),
+            ("mymod:combat/1", "hitting.melee.toHit.terms[3]"),
+            ("mymod:combat/1", "hitting.melee.toHit.terms[4]"),
+            ("mymod:combat/1", "hitting.melee.toHit.terms[5].skill"),
+            ("mymod:combat/1", "hitting.melee.toHit.terms[6]"),
+            ("mymod:combat/1", "hitting.melee.toHit.terms[7]"),
             ("mymod:combat/1", "hitting.protection.terms[0]"),
             ("mymod:combat/1", "hitting.protection.terms[1]"),
             ("mymod:combat/1", "hitting.protection.terms[2]"),
-            ("mymod:combat/1", "hitting.ranged.damage.dice"),
+            ("mymod:combat/1", "hitting.ranged.damage.diceCount"),
             ("mymod:combat/1", "hitting.ranged.damage.sides"),
             ("mymod:combat/1", "hitting.shieldDefence[0]"),
             ("mymod:combat/1", "hitting.shieldDefence[1]"),
@@ -530,7 +530,7 @@ public sealed class ValidationTests : IDisposable
                 "morale": {
                   "rows": [{ "when": "Night", "change": 2 }, { "when": "LeaderMorale", "change": 1, "own": true, "least": 9 }],
                   "arriving": [{ "when": "Day", "change": -1 }],
-                  "least": 0, "most": 15, "fearless": 15, "roll": { "dice": 3, "sides": 6 },
+                  "least": 0, "most": 15, "fearless": 15, "roll": { "diceCount": 3, "sides": 6 },
                   "checks": [{ "when": ["Exhausted", "Night"] }, { "when": [], "unless": ["Fleeing", "CheckDue"] }] },
                 "leader": { "stat": "aidyn:stat/6" },
                 "flight": { "turns": 2, "leaveWithin": 1, "walkWithin": 3, "points": 4, "keyTemplate": "run{n}" },
@@ -546,7 +546,7 @@ public sealed class ValidationTests : IDisposable
                   "rows": [{ "when": "Night", "change": 2, "least": 3 }, { "when": "LeaderMorale", "change": 1 }, { "when": "LeaderGone", "change": -4 },
                     { "when": "LeaderMorale", "change": 1, "own": true, "least": 9, "most": 8 }, { "when": "CheckDue", "change": 1 }],
                   "arriving": [{ "when": "Exhausted", "change": -1 }, { "when": "Day", "change": -1, "own": true }],
-                  "least": 5, "most": 4, "fearless": 15, "roll": { "dice": 0, "sides": 6 },
+                  "least": 5, "most": 4, "fearless": 15, "roll": { "diceCount": 0, "sides": 6 },
                   "checks": [{ "when": ["CheckDue"] }, { "when": ["Exhausted"], "unless": ["LeaderMorale"] }] },
                 "leader": { "stat": "aidyn:skill/6" },
                 "flight": { "turns": 0, "leaveWithin": -1, "walkWithin": 3, "points": -1, "keyTemplate": "" },
@@ -558,7 +558,7 @@ public sealed class ValidationTests : IDisposable
                 "id": "mymod:ai/3",
                 "styles": { "clever": { "stat": "aidyn:stat/0", "least": 12 }, "table": [{ "style": "Brute" }] },
                 "scores": { "ownCell": 25, "flanking": 20, "above": 50, "hurt": 15, "rangedTarget": 10, "ally": 5, "spellTarget": 10, "spellLevel": 1 },
-                "morale": { "rows": [], "arriving": [], "least": 2, "most": 11, "fearless": 12, "roll": { "dice": 2, "sides": 6 }, "checks": [] },
+                "morale": { "rows": [], "arriving": [], "least": 2, "most": 11, "fearless": 12, "roll": { "diceCount": 2, "sides": 6 }, "checks": [] },
                 "leader": { "stat": "aidyn:stat/0" },
                 "flight": { "turns": 4, "leaveWithin": 1.5, "walkWithin": 2.25, "points": 8, "keyTemplate": "flee" },
                 "approach": 2.25,
@@ -691,7 +691,7 @@ public sealed class ValidationTests : IDisposable
               { "id": "mymod:aspect/bad", "name": "Bad", "needed": "No!", "fighting": { "night": -1 }, "castingByMoon": [1, -1] },
               { "id": "mymod:school/tide", "name": "Tide", "spellbook": ["mymod:school/tide", "mymod:school/none"] },
               { "id": "mymod:element/tide", "name": "Tide", "school": "mymod:school/tide", "aspect": "mymod:aspect/none", "covers": ["mymod:aspect/dusk"] },
-              { "id": "mymod:spell/gloam", "name": "Gloam", "school": "mymod:school/tide", "stamina": 5, "targeting": { "kind": "Enemy", "count": "One" },
+              { "id": "mymod:spell/gloam", "name": "Gloam", "school": "mymod:school/tide", "stamina": 5, "targeting": { "kind": "Enemy", "targets": "One" },
                 "wizard": 1, "special": "None", "range": 3, "trainingCost": 100, "aspect": "mymod:aspect/dusk", "needsAspect": "mymod:school/tide",
                 "byPartOfDay": { "evening": -2 } }
             ]
@@ -721,15 +721,15 @@ public sealed class ValidationTests : IDisposable
             { "id": "mymod:spell/{{id}}", "name": "{{id}}", "school": "mymod:school/tide", "stamina": 5, "targeting": { {{targeting}} },
               "wizard": 1, "special": "None", "range": 3, "trainingCost": 100, "effects": [ {{effects}} ] {{more}} }
             """;
-        const string One = "\"kind\": \"Party\", \"count\": \"One\"", Placed = "\"kind\": \"Area\", \"count\": \"All\", \"placed\": true";
+        const string One = "\"kind\": \"Party\", \"targets\": \"One\"", Placed = "\"kind\": \"Area\", \"targets\": \"All\", \"placed\": true";
         var set = PluginSet.Load([Plugin("mymod", null, ("magic.json", $$"""
             [
               { "id": "mymod:school/tide", "name": "Tide" },
               {{Spell("good", One, "{ \"type\": \"healPerRound\", \"amount\": { \"flat\": 2 } }, { \"type\": \"cheatDeath\", \"perMargin\": 1 }")}},
-              {{Spell("goodarea", Placed + ", \"radius\": { \"flat\": 3 }", "{ \"type\": \"corrode\", \"radius\": { \"count\": 2 }, \"amount\": { \"perLevel\": -1 } }", ", \"duration\": { \"flat\": 600 }")}},
+              {{Spell("goodarea", Placed + ", \"radius\": { \"flat\": 3 }", "{ \"type\": \"corrode\", \"strength\": { \"count\": 2 }, \"amount\": { \"perLevel\": -1 } }", ", \"duration\": { \"flat\": 600 }")}},
               {{Spell("noheal", One, "{ \"type\": \"healPerRound\" }, { \"type\": \"cheatDeath\", \"amount\": { \"flat\": -1 } }")}},
               {{Spell("noradius", Placed, "{ \"type\": \"blast\", \"dice\": { \"count\": 2 }, \"reach\": -1 }")}},
-              {{Spell("strayradius", One + ", \"radius\": { \"flat\": 3 }", "{ \"type\": \"corrode\", \"radius\": { \"count\": 2 }, \"amount\": { \"perLevel\": -1 } }")}},
+              {{Spell("strayradius", One + ", \"radius\": { \"flat\": 3 }", "{ \"type\": \"corrode\", \"strength\": { \"count\": 2 }, \"amount\": { \"perLevel\": -1 } }")}},
               {{Spell("jump", One, "{ \"type\": \"teleport\" }")}}
             ]
             """))]);
@@ -794,7 +794,7 @@ public sealed class ValidationTests : IDisposable
     {
         var set = PluginSet.Load([Plugin("aidyn", null, ("world.json", """
             [
-              { "id": "aidyn:calendar/0", "speed": 0, "daysPerWeek": 7, "weeksPerSeason": 9,
+              { "id": "aidyn:calendar/0", "timeScale": 0, "daysPerWeek": 7, "weeksPerSeason": 9,
                 "seasons": [{ "first": "SPRING", "second": "LATE SPRING" }, { "first": "AUTUMN", "second": "LATE AUTUMN" }],
                 "partsOfDay": { "morning": 6, "midday": 12, "afternoon": 12, "evening": 18, "night": 21 },
                 "moon": { "days": 28, "turns": [{ "day": 3, "phase": 2, "waxing": true }, { "day": 1, "phase": 4, "waxing": true },
@@ -819,7 +819,7 @@ public sealed class ValidationTests : IDisposable
         IEnumerable<string> At(string record) => problems.Where(p => p.Record.ToString() == record)
             .Select(p => p.Path).Distinct().Order(StringComparer.Ordinal);
 
-        Assert.Equal(["moon.turns[1].day", "moon.turns[1].phase", "moon.turns[2].day", "partsOfDay", "seasons", "speed", "weeksPerSeason"], At("aidyn:calendar/0"));
+        Assert.Equal(["moon.turns[1].day", "moon.turns[1].phase", "moon.turns[2].day", "partsOfDay", "seasons", "timeScale", "weeksPerSeason"], At("aidyn:calendar/0"));
         Assert.Equal(["date.day", "date.hour", "date.season", "date.week"], At("aidyn:newgame/0"));
         Assert.Equal(["hours"], At("aidyn:camping/0"));
         Assert.Equal(["cards[0].hold", "cards[0].image", "cards[2].captionImage", "cards[2].distance", "cards[2].scene",
@@ -909,7 +909,7 @@ public sealed class ValidationTests : IDisposable
     }
 
     private const string Calendar = """
-        { "id": "aidyn:calendar/0", "speed": 72, "daysPerWeek": 7, "weeksPerSeason": 8,
+        { "id": "aidyn:calendar/0", "timeScale": 72, "daysPerWeek": 7, "weeksPerSeason": 8,
           "seasons": [{ "first": "SPRING", "second": "LATE SPRING" }, { "first": "AUTUMN", "second": "LATE AUTUMN" }],
           "partsOfDay": { "morning": 6, "midday": 9, "afternoon": 12, "evening": 18, "night": 21 },
           "moon": { "days": 28, "turns": [{ "day": 0, "phase": 3, "waxing": true }] } }

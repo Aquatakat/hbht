@@ -238,8 +238,8 @@ public sealed class MagicTests
     {
         // Rheda in checkpoint 07: Intelligence 22, Endurance at 4, Level 19, Solar, at midday: (88 + 24 + 19) × 1.25.
         var rheda = Characters.Create(Characters.Alaron().WithLevel(19).WithAttributes(new Attributes(22, 12, 15, 16, 15, 68)));
-        Assert.Equal(163, Casting.Chance(rheda, 4, MagicData.Record.Chance, PartOfDay.Midday, 0, 0, hostile: false));
-        Assert.Equal(98, Casting.Chance(rheda, 4, MagicData.Record.Chance, PartOfDay.Night, 0, 0, hostile: false));
+        Assert.Equal(163, Casting.Chance(rheda, 4, MagicData.Record.Casting, PartOfDay.Midday, 0, 0, hostile: false));
+        Assert.Equal(98, Casting.Chance(rheda, 4, MagicData.Record.Casting, PartOfDay.Night, 0, 0, hostile: false));
         Assert.Equal(4, Characters.Rules.Checks.Step(163 - 100));
     }
 
@@ -260,7 +260,7 @@ public sealed class MagicTests
         // (88 + 24 + 19) = 131, by the caster's hour, the moon's phase and the spell's own.
         var caster = Character.Create(alaron.Sheeted(s => s with { Aspect = dusk }), rules, _ => Characters.Fireball);
         int Chance(Character who, PartOfDay part, int moon = 0, DayFactors? spell = null) =>
-            Casting.Chance(who, 4, MagicData.Record.Chance, part, moon, 0, hostile: false, spell: spell);
+            Casting.Chance(who, 4, MagicData.Record.Casting, part, moon, 0, hostile: false, spell: spell);
         Assert.Equal((131, 262, 393), (Chance(caster, PartOfDay.Midday), Chance(caster, PartOfDay.Evening), Chance(caster, PartOfDay.Evening, moon: 3)));
 
         // The spell's own factors are on top of anyone's: a Solar caster's evening is 0.75.
@@ -294,7 +294,7 @@ public sealed class MagicTests
     [InlineData(SpellTargetCount.ByLevel, 5, 3)]
     [InlineData(SpellTargetCount.All, 1, 9)]
     public void ASpellTakesOneAllOrHalfItsLevel(SpellTargetCount count, int level, int expected) =>
-        Assert.Equal(expected, Casting.TargetCount(MagicData.Endurance with { Targeting = MagicData.Endurance.Targeting with { Count = count } }, level, all: 9, levelsPerTarget: 2));
+        Assert.Equal(expected, Casting.TargetCount(MagicData.Endurance with { Targeting = MagicData.Endurance.Targeting with { Targets = count } }, level, all: 9, levelsPerTarget: 2));
 
     [Fact]
     public void TheCostIsTheSpellsLessALevelAtLeastOne()

@@ -423,8 +423,8 @@ public sealed class PluginSet
                 }
                 foreach (var problem in OpRules(reads, OpUse.Formula, "a flag's formula"))
                     yield return ("formula.check", problem);
-                if (reads is ScriptOp.Check { Range: not null })
-                    yield return ("formula.check", "Only a trigger's condition has a range; a formula compares with its operand.");
+                if (reads is ScriptOp.Check { Between: not null })
+                    yield return ("formula.check", "Only a trigger's condition has a between; a formula compares with its operand.");
                 break;
             case MapSetRecord { MinPlayerRadius: not null and not > 0 }:
                 yield return ("minPlayerRadius", "The smallest the player's sphere can be is above 0; leave it out for no floor.");
@@ -472,8 +472,8 @@ public sealed class PluginSet
                     {
                         foreach (var problem in OpRules(condition, OpUse.Condition, "a node's condition"))
                             yield return ($"{at}.condition", problem);
-                        if (condition is ScriptOp.Check { Range: not null })
-                            yield return ($"{at}.condition", "Only a trigger's condition has a range; a Case's links select by theirs.");
+                        if (condition is ScriptOp.Check { Between: not null })
+                            yield return ($"{at}.condition", "Only a trigger's condition has a between; a Case's links select by theirs.");
                     }
                     if (node.Effect is { } effect)
                     {

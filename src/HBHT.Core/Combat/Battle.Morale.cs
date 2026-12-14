@@ -126,7 +126,7 @@ public sealed partial class Battle
         if (!LeaderGone && LeaderNow is { Ai: not null } leader)
             Morale(leader, own: false);
         var morale = Morale(c, own: true);
-        if (morale < Game.Random.Combat.RollD(rules.Roll.Dice, rules.Roll.Sides))
+        if (morale < Game.Random.Combat.RollD(rules.Roll.DiceCount, rules.Roll.Sides))
             StartFleeing(ai);
         else
             ai.Flags &= ~AiFlags.Fleeing;
@@ -248,6 +248,6 @@ public sealed partial class Battle
                 m += row.Change;
         }
         m = Math.Clamp(m, rules.Least, rules.Most);
-        return m < Game.Random.Combat.RollD(rules.Roll.Dice, rules.Roll.Sides);
+        return m < Game.Random.Combat.RollD(rules.Roll.DiceCount, rules.Roll.Sides);
     }
 }

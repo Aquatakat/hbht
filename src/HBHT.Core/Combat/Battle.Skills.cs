@@ -166,7 +166,7 @@ public sealed partial class Battle
     void IMagicHost.Burst(Combatant t, RecordId source, int damage, BlastEffect? blast, CorrodeEffect? corrode, uint timer, (int X, int Z)? centre)
     {
         var potion = Game.Rules.Magic.Potion(source);
-        var strength = corrode is null ? 0 : (byte)(Game.Random.Combat.RollD(corrode.Radius.Count, corrode.Radius.Sides) + corrode.Radius.Flat);
+        var strength = corrode is null ? 0 : (byte)(Game.Random.Combat.RollD(corrode.Strength.Count, corrode.Strength.Sides) + corrode.Strength.Flat);
         var (cx, cz) = centre ?? (ArenaGrid.CellOf(t.Cell.X), ArenaGrid.CellOf(t.Cell.Y));
         for (var slot = 0; slot < InPlay; slot++)
         {

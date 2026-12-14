@@ -71,7 +71,7 @@ public sealed class HitFormulas(Hitting rules)
     public int Damage(DamageFormula formula, in HitScene scene, IRandom random)
     {
         var dice = 0;
-        foreach (var term in formula.Dice)
+        foreach (var term in formula.DiceCount)
             dice += Term(term, scene);
         var rolled = (ushort)random.RollD((sbyte)dice, formula.Sides);
         var sum = 0;

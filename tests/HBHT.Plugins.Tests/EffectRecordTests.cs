@@ -18,7 +18,7 @@ public sealed class EffectRecordTests : IDisposable
         var original = new SpellRecord(
             RecordId.Parse("aidyn:spell/0x0330"), "Test Web", RecordIds.School(5), 10,
             new SpellTargeting(SpellTargetType.Enemy, SpellTargetCount.One, Placed: true), 6,
-            SpellSpecial.Heavy, 1, RecordId.Parse("aidyn:item/0x1102"), 400, Position: 57,
+            SpellSpecial.Heavy, 1, RecordId.Parse("aidyn:item/0x1102"), 400, Order: 57,
             Effects:
             [
                 new ImmobiliseEffect(Escape: 2, Immune: [shadow]),
@@ -71,7 +71,7 @@ public sealed class EffectRecordTests : IDisposable
     public void ASpellWithoutEffectsKeepsTheDefaults()
     {
         var read = Load("spells.json", """
-            [{ "id": "aidyn:spell/0x0311", "name": "Opening", "school": "aidyn:school/2", "stamina": 5, "targeting": { "kind": "Field", "count": "Self" },
+            [{ "id": "aidyn:spell/0x0311", "name": "Opening", "school": "aidyn:school/2", "stamina": 5, "targeting": { "kind": "Field", "targets": "Self" },
                "wizard": 4, "special": "None", "range": 1, "reagent": "aidyn:item/0x1101", "trainingCost": 200 }]
             """).Get<SpellRecord>(RecordId.Parse("aidyn:spell/0x0311"));
         Assert.Null(read.Effects);
@@ -84,7 +84,7 @@ public sealed class EffectRecordTests : IDisposable
     public void AnEffectTypeNoBuildKnowsLoadsAsThePlainEffectBase()
     {
         var read = Load("spells.json", """
-            [{ "id": "aidyn:spell/0x0311", "name": "Opening", "school": "aidyn:school/2", "stamina": 5, "targeting": { "kind": "Field", "count": "Self" },
+            [{ "id": "aidyn:spell/0x0311", "name": "Opening", "school": "aidyn:school/2", "stamina": 5, "targeting": { "kind": "Field", "targets": "Self" },
                "wizard": 4, "special": "None", "range": 1, "trainingCost": 200,
                "effects": [ { "type": "fromTheFuture", "for": "allies", "power": 9 }, { "type": "charm" } ] }]
             """).Get<SpellRecord>(RecordId.Parse("aidyn:spell/0x0311"));
@@ -108,7 +108,7 @@ public sealed class EffectRecordTests : IDisposable
         Assert.Equal(648000u, readPotion.Duration!.At(0));
         Assert.Equal(10, ((StatEffect)Assert.Single(readPotion.Effects!)).Amount.At(0));
         var readMagic = set.Get<MagicRecord>(magic.Id);
-        Assert.Equal(magic.Chance.ByPartOfDay, readMagic.Chance.ByPartOfDay);
+        Assert.Equal(magic.Casting.ByPartOfDay, readMagic.Casting.ByPartOfDay);
         Assert.Equal((600, 2, BattleData.Spell, 10, 15, 7), (readMagic.RoundTicks, readMagic.MostDisabled, readMagic.Improvement, readMagic.MaxLevel, readMagic.SpellEffects, readMagic.PotionEffects));
         Assert.True(readPotion.KeptAfterBattle);
     }

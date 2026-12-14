@@ -357,7 +357,7 @@ public sealed class CharacterImportTests(Na10Import fixture)
             Assert.Equal((rom.Special is 3 or 4 ? 0 : (int)rom.Special, rom.Special switch { 3 => BaseAspects.Solar, 4 => BaseAspects.Lunar, _ => (RecordId?)null }),
                 ((int)spell.Special, spell.NeedsAspect));
             // The DB has Teleportation as one of the party's, and CanCast (0x80060C38) its caster's alone, by its kind.
-            Assert.Equal(spell.Name == "Teleportation" ? SpellTargetCount.Self : (SpellTargetCount)(int)rom.TargetCount, spell.Targeting.Count);
+            Assert.Equal(spell.Name == "Teleportation" ? SpellTargetCount.Self : (SpellTargetCount)(int)rom.TargetCount, spell.Targeting.Targets);
         });
     }
 
@@ -457,7 +457,7 @@ public sealed class CharacterImportTests(Na10Import fixture)
             // The body also says whether its weapons are in its model, which hand it holds a bow in and whether it falls straight, which come from
             // the code, not the model table.
             Assert.Equal(new EntityBody(RecordId.Hex(RecordTypes.Actor, model.Actor), model.Radius, model.Scale, model.Height, model.Strike, Alpha: model.Alpha),
-                e.Body! with { Armed = false, BowHand = BowHand.Usual, FallsStraight = false });
+                e.Body! with { WeaponsModelled = false, BowHand = BowHand.Usual, FallsStraight = false });
             Assert.NotNull(Set.TryGet<ActorRecord>(e.Body!.Actor));
             Assert.Equal(e.Body, Set.Get<DbRecord>(e.Id).Body);
         });

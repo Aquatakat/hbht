@@ -96,10 +96,10 @@ public sealed partial class Battle
     /// <param name="distance">The cells between the two, as the attack's caller truncates it.</param>
     public int Chance(AttackRule attack, Combatant a, Combatant t, bool behind, int distance)
     {
-        var c = Formulas.Chance(attack.Chance, Scene(a, t, behind, distance));
+        var c = Formulas.Chance(attack.ToHit, Scene(a, t, behind, distance));
         c = AspectScale(a.Sheet, c);
         c = Casting.TroubadourScale((short)c, TroubadourBonus, a.Hostile, Performance);
-        return Math.Max(attack.Chance.Least, (int)(short)c);
+        return Math.Max(attack.ToHit.Least, (int)(short)c);
     }
 
     /// <summary>The chance of a melee attack (<c>Combatant.MeleeChance</c>, <c>0x800622C4</c>), by the hitting record's melee.</summary>

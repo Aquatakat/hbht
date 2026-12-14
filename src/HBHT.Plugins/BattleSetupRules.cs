@@ -71,7 +71,7 @@ internal static class BattleSetupRules
                     yield return ($"spawns.approaches[{i}].{side}", $"A side faces one of the directions 0 to {Directions - 1}, from the least to the most.");
             }
         }
-        foreach (var (field, value) in new[] { ("facing", spawns.Facing), ("behind", spawns.Behind), ("ambush", spawns.Ambush) })
+        foreach (var (field, value) in new[] { ("front", spawns.Front), ("behind", spawns.Behind), ("ambush", spawns.Ambush) })
         {
             if (value < 0 || value >= spawns.Approaches.Count)
                 yield return ($"spawns.{field}", $"The byte names an approach: 0 to {spawns.Approaches.Count - 1}.");

@@ -37,7 +37,7 @@ public sealed record DbRecord(RecordId Id, string Name, [property: RefersTo(Reco
 /// </list>
 /// Any other attack's is <paramref name="Strike"/>.
 /// </param>
-/// <param name="Armed">
+/// <param name="WeaponsModelled">
 /// Its weapon, arrow or flask isn't drawn in the hand in combat, its model having its weapons already
 /// (<c>Combatant.HasNoWeaponAttachment</c>, <c>0x80066C5C</c>, the entity list's places at <c>0x800D2A0C</c>): Shamsuk, the Gorgon,
 /// the Chaos Lieutenant, the Harpy, the Marquis, the Minotaur, the Minotaur Lord and Niesen. A shield or a bow is drawn all the same.
@@ -76,7 +76,7 @@ public sealed record DbRecord(RecordId Id, string Name, [property: RefersTo(Reco
 public sealed record EntityBody([property: RefersTo(RecordTypes.Actor)] RecordId Actor, float Radius, float Scale, float Height, float Strike = EntityBody.DefaultStrike,
     [property: RefersTo(RecordTypes.Request)] IReadOnlyDictionary<RecordId, float>? Strikes = null,
     float StopReach = EntityBody.DefaultStopReach, float StopPace = EntityBody.DefaultStopPace, int Stride = EntityBody.DefaultStride,
-    float SetOffTurn = EntityBody.DefaultSetOffTurn, byte Alpha = EntityBody.DefaultAlpha, bool Armed = false,
+    float SetOffTurn = EntityBody.DefaultSetOffTurn, byte Alpha = EntityBody.DefaultAlpha, bool WeaponsModelled = false,
     BowHand BowHand = BowHand.Usual, bool FallsStraight = false, float TrekRadius = EntityBody.DefaultTrekRadius)
 {
     /// <summary>The radius the original makes the player's body with, whoever he is.</summary>

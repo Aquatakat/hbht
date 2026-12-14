@@ -42,7 +42,7 @@ public sealed class MagicImportTests(Na10Import fixture)
     {
         var list = TestRoms.Get(RomVersionId.Na10).Table(CodeTable.SpellList).ToArray();
         Assert.Equal(59, list.Length);
-        Assert.All(Spells, s => Assert.Equal(s.Id, Spell(0x300 | list[s.Position!.Value])));
+        Assert.All(Spells, s => Assert.Equal(s.Id, Spell(0x300 | list[s.Order!.Value])));
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class MagicImportTests(Na10Import fixture)
         Assert.Equal(Resisted.Always, fireball.Resisted);
         Assert.Equal(BaseAspects.Solar, fireball.Aspect);
         var damage = Assert.IsType<DamageEffect>(Assert.Single(fireball.Effects!));
-        Assert.Equal(Magnitude.Per(1), damage.Dice);
+        Assert.Equal(Magnitude.Per(1), damage.DiceCount);
         Assert.Equal([RomIds.Element(HBHT.Rom.Db.Element.Fire)], damage.Elements);
         Assert.Null(fireball.Duration);
     }
@@ -231,7 +231,7 @@ public sealed class MagicImportTests(Na10Import fixture)
         Assert.Equal((new Dice(0, 6, 15), true), (gas.Dice, gas.HitsStamina));
         var acid = P(3).Effects!;
         Assert.Equal(new Dice(2), Assert.IsType<BlastEffect>(acid[0]).Dice);
-        Assert.Equal(new Dice(2), Assert.IsType<CorrodeEffect>(acid[1]).Radius);
+        Assert.Equal(new Dice(2), Assert.IsType<CorrodeEffect>(acid[1]).Strength);
         Assert.Equal((15, 25), (One<HealEffect>(4).Low, One<HealEffect>(4).High));
         Assert.Equal((40, 60), (One<HealEffect>(6).Low, One<HealEffect>(6).High));
         var stamina = P(5).Effects!;
@@ -261,8 +261,8 @@ public sealed class MagicImportTests(Na10Import fixture)
         Assert.Equal(RecordId.Decimal(RecordTypes.Magic, 0), magic.Id);
         static string Weights(IReadOnlyDictionary<RecordId, int>? weights) => string.Join(", ", (weights ?? new Dictionary<RecordId, int>()).Select(w => $"{w.Key} {w.Value}"));
         // Intelligence × 4 + the cast's level × 6 + the base Level, at least 5; Willpower × 3 + Endurance + the base Level.
-        Assert.Equal(("aidyn:stat/0 4", "aidyn:stat/6 1", 6, 5), (Weights(magic.Chance.Stats), Weights(magic.Chance.BaseStats), magic.Chance.Level, magic.Chance.Minimum));
-        Assert.Equal(new DayFactors(0.75f, 1.25f, 1.25f, 0.75f, 0.75f), magic.Chance.ByPartOfDay);
+        Assert.Equal(("aidyn:stat/0 4", "aidyn:stat/6 1", 6, 5), (Weights(magic.Casting.Stats), Weights(magic.Casting.BaseStats), magic.Casting.Level, magic.Casting.Minimum));
+        Assert.Equal(new DayFactors(0.75f, 1.25f, 1.25f, 0.75f, 0.75f), magic.Casting.ByPartOfDay);
         Assert.Equal(("aidyn:stat/1 3, aidyn:stat/3 1", "aidyn:stat/6 1", 0.75f, 1.25f),
             (Weights(magic.Resist.Stats), Weights(magic.Resist.BaseStats), magic.Resist.SameAspect, magic.Resist.OtherAspect));
         Assert.Equal((600, 2, BattleData.Spell, 10, 15, 7), (magic.RoundTicks, magic.MostDisabled, magic.Improvement, magic.MaxLevel, magic.SpellEffects, magic.PotionEffects));

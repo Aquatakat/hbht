@@ -35,7 +35,7 @@ internal static class MagicData
         int stamina = 6, bool noReagent = false, int? ai = null, int position = 0, SpellSpecial special = SpellSpecial.None) =>
         new(RecordId.Hex(RecordTypes.Spell, id), name, school, stamina, new SpellTargeting(type, count), 1, special, 3,
             noReagent ? null : Inventory.Spice, 100,
-            Effects: effects, Duration: duration, Resisted: resisted, Appeal: ai, Position: position);
+            Effects: effects, Duration: duration, Resisted: resisted, Appeal: ai, Order: position);
 
     public static readonly SpellRecord Endurance = Spell(0x0310, "Endurance", BaseSchools.Naming,
         [new StatEffect(Stat(HBHT.Core.Characters.Stat.Endurance), Magnitude.Per(2))], Cast, ai: 52, position: 19);

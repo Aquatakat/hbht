@@ -17,7 +17,7 @@ internal static class MagicKindRules
         EntityRecord entity => Bars(entity.Combat?.Bars),
         ItemRecord item => Effects("effects", item.Effects, item.Duration),
         SkillRecord { Actions: { } actions } => actions.SelectMany(a => Effects($"actions[{a.Key}].effects", a.Effects, null)),
-        MagicRecord magic => [.. Factors("chance.byPartOfDay", magic.Chance.ByPartOfDay), .. Numbers(magic)],
+        MagicRecord magic => [.. Factors("casting.byPartOfDay", magic.Casting.ByPartOfDay), .. Numbers(magic)],
         _ => [],
     };
 
@@ -38,8 +38,8 @@ internal static class MagicKindRules
             yield return ("targeting.radius", "A placed area needs a radius, in cells at the cast's level.");
         if (!targeting.Placed && targeting.Radius is not null)
             yield return ("targeting.radius", "Only a placed area has a radius: another spell's reach is its range.");
-        if (spell.Effects?.Any(e => e is TeleportEffect) == true && targeting is not { Placed: true, Count: SpellTargetCount.Self })
-            yield return ("targeting", "A teleport moves its caster to the point placed: its spell is placed, and its count is Self.");
+        if (spell.Effects?.Any(e => e is TeleportEffect) == true && targeting is not { Placed: true, Targets: SpellTargetCount.Self })
+            yield return ("targeting", "A teleport moves its caster to the point placed: its spell is placed, and it targets Self.");
     }
 
     private static IEnumerable<(string, string)> Effects(string path, IReadOnlyList<Effect>? effects, EffectDuration? duration)

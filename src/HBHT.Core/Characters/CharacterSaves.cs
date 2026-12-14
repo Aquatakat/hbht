@@ -161,7 +161,7 @@ public sealed class CharacterSaves(PluginSet plugins, CharacterRules rules, Item
     {
         List<RecordId> schools = [CharacterRules.Unschooled, .. rules.Schools.GetValueOrDefault(school)?.Spellbook ?? [school]];
         return [.. spells.OrderBy(s => schools.IndexOf(s.Spell.School) is var rank and >= 0 ? rank : schools.Count)
-            .ThenBy(s => s.Spell.Position ?? int.MaxValue)];
+            .ThenBy(s => s.Spell.Order ?? int.MaxValue)];
     }
 
     private ItemInstance? Instance(SaveItem? item) => item is null ? null : Instance(item.Item, item.Battery, item.Charges);

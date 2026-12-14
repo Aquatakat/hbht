@@ -37,8 +37,8 @@ internal static class WorldRules
 
     private static IEnumerable<(string, string)> Calendar(CalendarRecord calendar, PluginSet set)
     {
-        if (calendar.Speed is < 1 or > (int)Hour)
-            yield return ("speed", $"The clock runs at least as fast as play, and no faster than an hour a tick: 1 to {Hour}.");
+        if (calendar.TimeScale is < 1 or > (int)Hour)
+            yield return ("timeScale", $"The clock runs at least as fast as play, and no faster than an hour a tick: 1 to {Hour}.");
         if (calendar.DaysPerWeek < 1)
             yield return ("daysPerWeek", "A week has a day at least.");
         if (calendar.WeeksPerSeason < 1)

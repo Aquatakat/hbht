@@ -56,7 +56,7 @@ public sealed class AspectImportTests(Na10Import fixture)
         var rat = battle.Combatants.First(c => c.Hostile).Sheet;
         var alaron = battle.Slots[0]!.Sheet;
         Assert.Equal((BaseAspects.Lunar, BaseAspects.Solar), (rat.Aspect, alaron.Aspect));
-        var rules = Set.Singleton<MagicRecord>().Chance;
+        var rules = Set.Singleton<MagicRecord>().Casting;
         foreach (var part in Enum.GetValues<PartOfDay>())
         {
             game.Weather.PartOfDay = part;

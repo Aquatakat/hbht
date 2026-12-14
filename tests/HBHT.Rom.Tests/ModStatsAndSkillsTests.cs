@@ -142,8 +142,8 @@ public sealed class ModStatsAndSkillsTests(Na10Import fixture)
 
         // A cast weighs Charisma once the magic record says so.
         var magic = set.Singleton<MagicRecord>();
-        var weighed = magic.Chance with { Stats = new Dictionary<RecordId, int>(magic.Chance.Stats) { [CharismaId] = 1 } };
-        Assert.Equal(Casting.Weighed(alaron, magic.Chance.Stats, magic.Chance.BaseStats) + 12, Casting.Weighed(alaron, weighed.Stats, weighed.BaseStats));
+        var weighed = magic.Casting with { Stats = new Dictionary<RecordId, int>(magic.Casting.Stats) { [CharismaId] = 1 } };
+        Assert.Equal(Casting.Weighed(alaron, magic.Casting.Stats, magic.Casting.BaseStats) + 12, Casting.Weighed(alaron, weighed.Stats, weighed.BaseStats));
 
         // Saved, keyed by record, and loaded back.
         var text = SaveFile.Serialize(game.Save());

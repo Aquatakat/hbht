@@ -29,7 +29,7 @@ namespace HBHT.Plugins.Records;
 /// the sides swap words and the Ranger's roll moves the party's set. 1.0's 0 has the enemies face 5–7, its 1 and 2 face 1–3, and its 2 is
 /// the ambush. A byte with none plays as <paramref name="Behind"/>'s, as 1.0's above 2 do.
 /// </param>
-/// <param name="Facing">The byte a battle starts with when the player uses an encounter in front of it, within 60° of its heading, or talks a fight out of its npc: 0.</param>
+/// <param name="Front">The byte a battle starts with when the player uses an encounter in front of it, within 60° of its heading, or talks a fight out of its npc: 0.</param>
 /// <param name="Behind">The byte when he uses one from elsewhere: 1.</param>
 /// <param name="Ambush">The byte of an ambush, a hunter catching the player or a camp's: 2.</param>
 /// <param name="RangerShifts">
@@ -44,7 +44,7 @@ public sealed record SpawnRules(
     [property: RefersTo(RecordTypes.Request)] IReadOnlyDictionary<RecordId, int> Paces,
     IReadOnlyList<int> Reserves,
     IReadOnlyList<Approach> Approaches,
-    [property: KeepZero] int Facing,
+    [property: KeepZero] int Front,
     [property: KeepZero] int Behind,
     int Ambush,
     IReadOnlyList<int> RangerShifts)

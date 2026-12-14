@@ -30,10 +30,10 @@ public sealed record Hitting(
     float BehindDot);
 
 /// <summary>An attack's chance to hit, the roll's critical, and the damage a hit does.</summary>
-/// <param name="Chance">The chance the d100 is rolled under.</param>
+/// <param name="ToHit">The chance the d100 is rolled under.</param>
 /// <param name="Critical">How a skill turns the roll; none, and it's never turned.</param>
 /// <param name="Damage">A hit's damage; none for a throw, whose damage is its flask's.</param>
-public sealed record AttackRule(ChanceFormula Chance, CriticalRoll? Critical = null, DamageFormula? Damage = null);
+public sealed record AttackRule(ChanceFormula ToHit, CriticalRoll? Critical = null, DamageFormula? Damage = null);
 
 /// <summary>
 /// A chance to hit: the <see cref="Terms"/> summed, as 16 bits; each of the <see cref="Factors"/> that holds, in order, each truncated
@@ -49,11 +49,11 @@ public sealed record AttackRule(ChanceFormula Chance, CriticalRoll? Critical = n
 public sealed record ChanceFormula(IReadOnlyList<FormulaTerm> Terms, IReadOnlyList<FormulaFactor>? Factors = null, int Least = 0);
 
 /// <summary>
-/// A hit's damage: the <see cref="Dice"/> terms summed as a signed byte, so many dice of <see cref="Sides"/> sides rolled, kept as 16
+/// A hit's damage: the <see cref="DiceCount"/> terms summed as a signed byte, so many dice of <see cref="Sides"/> sides rolled, kept as 16
 /// bits unsigned; the <see cref="Terms"/> added, as 16 bits; at least <see cref="Least"/>. Then the target's resistances to the weapon's
 /// element and the weapon's spell, which are the engine's.
 /// </summary>
-/// <param name="Dice">Terms summed to how many dice are rolled.</param>
+/// <param name="DiceCount">Terms summed to how many dice are rolled.</param>
 /// <param name="Sides">How many sides each die has.</param>
 /// <param name="Terms">Terms added to the dice's total.</param>
 /// <param name="Least">The least the damage is.</param>
@@ -62,7 +62,7 @@ public sealed record ChanceFormula(IReadOnlyList<FormulaTerm> Terms, IReadOnlyLi
 /// <see cref="FormulaQuantity.Protection"/> counts its shield. 1.0's shot (<c>ResolveRanged</c>).
 /// </param>
 public sealed record DamageFormula(
-    IReadOnlyList<FormulaTerm> Dice,
+    IReadOnlyList<FormulaTerm> DiceCount,
     int Sides,
     IReadOnlyList<FormulaTerm> Terms,
     int Least = 0,

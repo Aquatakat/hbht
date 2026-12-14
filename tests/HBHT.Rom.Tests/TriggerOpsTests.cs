@@ -49,7 +49,7 @@ public sealed class TriggerOpsTests(Na10Import fixture)
         var (step, roll) = Check(seed);
 
         var triggers = new Triggers([On(0, [new ScriptOp.CheckSkill(RecordIds.Skill((int)Skill.Ranger))
-            { Range = new ScriptRange(roll, roll) }], new ScriptOp.FlagSet(Marker))]);
+            { Between = new ScriptRange(roll, roll) }], new ScriptOp.FlagSet(Marker))]);
         game.Random.World.Seed = seed;
         Fire(triggers, game);
         Assert.True(game.Flags.IsSet(Marker));
@@ -57,7 +57,7 @@ public sealed class TriggerOpsTests(Na10Import fixture)
         // The step alone, as the trigger's own copy of the op rolled, doesn't hold.
         game.Flags.Set(Marker, false);
         var stepOnly = new Triggers([On(0, [new ScriptOp.CheckSkill(RecordIds.Skill((int)Skill.Ranger))
-            { Range = new ScriptRange(step, step) }], new ScriptOp.FlagSet(Marker))]);
+            { Between = new ScriptRange(step, step) }], new ScriptOp.FlagSet(Marker))]);
         game.Random.World.Seed = seed;
         Fire(stepOnly, game);
         Assert.False(game.Flags.IsSet(Marker));

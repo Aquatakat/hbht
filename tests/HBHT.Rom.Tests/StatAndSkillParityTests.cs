@@ -278,8 +278,8 @@ public sealed class StatAndSkillParityTests(Na10Import fixture)
                         {
                             foreach (var (troubadour, hostile) in new[] { (0, false), (5, false), (5, true) })
                             {
-                                Assert.Equal(OldChance(c, level, magic.Chance, part, moon, troubadour, hostile),
-                                    Casting.Chance(c, level, magic.Chance, part, moon, troubadour, hostile));
+                                Assert.Equal(OldChance(c, level, magic.Casting, part, moon, troubadour, hostile),
+                                    Casting.Chance(c, level, magic.Casting, part, moon, troubadour, hostile));
                                 tried++;
                             }
                         }

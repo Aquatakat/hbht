@@ -10,7 +10,7 @@ public class SpellOrderTests
     private static CharacterRules Rules => Characters.Rules;
 
     private static LearnedSpell Learn(int id, RecordId school, int? position) =>
-        new(Characters.Spell(id, school, wizard: 1, cost: 100) with { Position = position }, 1);
+        new(Characters.Spell(id, school, wizard: 1, cost: 100) with { Order = position }, 1);
 
     private static IEnumerable<int> Ids(IEnumerable<LearnedSpell> spells) =>
         spells.Select(s => int.Parse(s.Spell.Id.Key[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture));

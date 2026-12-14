@@ -34,7 +34,7 @@ public static class BattleData
             new(new DirectionRange(1, 3), new DirectionRange(1, 3)),
             new(new DirectionRange(1, 3), new DirectionRange(1, 3), Ambush: true),
         ],
-        Facing: 0, Behind: 1, Ambush: 2, RangerShifts: [2, 1, 0, 0, -1]);
+        Front: 0, Behind: 1, Ambush: 2, RangerShifts: [2, 1, 0, 0, -1]);
 
     /// <summary>Fleeing by where a battle comes from: all but a camp ambush's and a cut-scene's.</summary>
     public static readonly BattleFleeing Fleeing = new(Caught: true, Used: true, Camp: false, Conversation: true, CutScene: false);

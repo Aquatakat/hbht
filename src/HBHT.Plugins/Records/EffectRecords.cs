@@ -143,12 +143,12 @@ public sealed record ProtectionEffect(Magnitude Amount, Magnitude? Leaves = null
 public sealed record WardEffect([property: RefersTo(RecordTypes.School)] RecordId School, Magnitude Amount) : Effect;
 
 /// <summary>
-/// Damage, once: (the cast's margin + <see cref="Dice"/>) d6, times the target's resistances to the spell
+/// Damage, once: (the cast's margin + <see cref="DiceCount"/>) d6, times the target's resistances to the spell
 /// (<c>Combatant.SpellDamage</c>). The spell's school and aspect always meet resistances; these elements add to them.
 /// </summary>
-/// <param name="Dice">The dice over the margin: the damage byte (Lightning's 2), or a level each (Fireball's).</param>
+/// <param name="DiceCount">How many dice over the margin: the damage byte (Lightning's 2), or a level each (Fireball's).</param>
 /// <param name="Elements">Elements the damage also has, which the target's resistances to them multiply by (<c>aidyn:element/n</c>).</param>
-public sealed record DamageEffect(Magnitude Dice, [property: RefersTo(RecordTypes.Element)] IReadOnlyList<RecordId> Elements) : Effect;
+public sealed record DamageEffect(Magnitude DiceCount, [property: RefersTo(RecordTypes.Element)] IReadOnlyList<RecordId> Elements) : Effect;
 
 /// <summary>Damage each round while it lasts, no more than the target's hit points (<c>Entity.AgeEffects</c>). Immolation and Acid Bolt 1d6, Web of Starlight 2d6.</summary>
 /// <param name="Dice">What it rolls each round.</param>
@@ -321,11 +321,11 @@ public sealed record BlastEffect(Dice Dice, bool HitsStamina = false, BurstFallo
 /// protection changed by <paramref name="Amount"/> at that share, as at a cast's level, for the record's duration, instead of taking the
 /// blast's share. The Acid flask: a point off for each.
 /// </summary>
-/// <param name="Radius">The strength: by the square, 1.0's falloff, it's the furthest squared distance it reaches.</param>
+/// <param name="Strength">The strength: by the square, 1.0's falloff, it's the furthest squared distance it reaches.</param>
 /// <param name="Amount">How much protection each combatant in reach loses at its share, as at a cast's level.</param>
 /// <param name="Falloff">What the strength is divided by for each.</param>
 /// <param name="Reach">How many cells off it reaches at most; with none, as far as a share is 1.</param>
-public sealed record CorrodeEffect(Dice Radius, Magnitude Amount, BurstFalloff Falloff = BurstFalloff.Square, int? Reach = null) : Effect;
+public sealed record CorrodeEffect(Dice Strength, Magnitude Amount, BurstFalloff Falloff = BurstFalloff.Square, int? Reach = null) : Effect;
 
 /// <summary>
 /// Raises a stat that damage has lowered below its base back toward it, once, by the magnitude at the level, never past the base
@@ -379,7 +379,7 @@ public enum Resisted
 /// Casting's numbers, which combat's rules take (<c>aidyn:magic/0</c>, ADR 0020): the cast's chance, the resist roll, a round's
 /// ageing, and the rest.
 /// </summary>
-/// <param name="Chance">The chance to cast (<c>Combatant.CastChance</c>, <c>0x80063CA0</c>).</param>
+/// <param name="Casting">The chance to cast (<c>Combatant.CastChance</c>, <c>0x80063CA0</c>).</param>
 /// <param name="Resist">The resist roll (<c>Combatant.ResistRoll</c>, <c>0x80064298</c>).</param>
 /// <param name="RoundTicks">What a combat round takes off a timer (<c>EffectRecord.Age</c>).</param>
 /// <param name="MostDisabled">
@@ -409,7 +409,7 @@ public enum Resisted
 /// <param name="Resisted">The actor a resisted cast plays at its target (role 4, <c>0x8008B8E0</c>).</param>
 public sealed record MagicRecord(
     RecordId Id,
-    CastChance Chance,
+    CastChance Casting,
     ResistRoll Resist,
     int RoundTicks,
     int MostDisabled,

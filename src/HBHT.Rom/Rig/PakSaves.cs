@@ -51,9 +51,9 @@ public sealed class PakSaves
             .Where(i => i.Bonuses.Stat != 0xFF).GroupBy(i => (int)i.Id.Value)
             .ToDictionary(g => g.Key, g => ((int)g.First().Bonuses.Stat, (int)g.First().Bonuses.StatBonus));
         // The spell table groups the spells by school, in the order of their places (SaveFile's WriteSchoolSpells).
-        _spellGroups = plugins.All<SpellRecord>(RecordTypes.Spell).Where(s => s.Position is not null)
+        _spellGroups = plugins.All<SpellRecord>(RecordTypes.Spell).Where(s => s.Order is not null)
             .GroupBy(s => Numbering.SchoolOf(s.School))
-            .ToDictionary(g => g.Key, g => (IReadOnlyList<RecordId>)[.. g.OrderBy(s => s.Position).Select(s => s.Id)]);
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<RecordId>)[.. g.OrderBy(s => s.Order).Select(s => s.Id)]);
     }
 
     /// <summary>An entity's school; one no plugin has is taken as the commonest, None.</summary>

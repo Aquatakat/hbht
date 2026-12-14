@@ -119,14 +119,14 @@ public sealed class SpellVisualTests(Na10Import fixture)
         var spells = fixture.Data.Set.All<SpellRecord>(RecordTypes.Spell);
         static bool Shows(SpellRecord s) => s.Presentation is { } p && (p.Caster ?? p.Target ?? p.Aura) is not null;
         Assert.Equal(59 - 5, spells.Count(Shows));
-        Assert.Equal([18, 36, 49, 50, 55], spells.Where(s => !Shows(s)).Select(s => s.Position!.Value).Order());
+        Assert.Equal([18, 36, 49, 50, 55], spells.Where(s => !Shows(s)).Select(s => s.Order!.Value).Order());
         // Those five still play their cast's sound.
         Assert.All(spells.Where(s => !Shows(s)), s => Assert.NotNull(s.Presentation?.Sound));
         // Every spell's visuals are the tables' by its place in the list.
         var tables = SpellVisualTables.Read(TestRoms.Get(RomVersionId.Na10));
         Assert.All(spells.Where(Shows), s =>
         {
-            var kind = s.Position!.Value;
+            var kind = s.Order!.Value;
             var v = s.Presentation!;
             Assert.Equal(tables.Caster.TryGetValue(kind, out var c) ? Actor(c.Borg) : (RecordId?)null, v.Caster);
             Assert.Equal(tables.Target.TryGetValue(kind, out var t) ? Actor(t.Borg) : (RecordId?)null, v.Target);

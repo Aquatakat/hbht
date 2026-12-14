@@ -83,7 +83,7 @@ public sealed partial class Battle
             return false;
         if (c.Controlled && !AiCanCast(c, source, t))
             return false;
-        if (spell.Targeting.Count == Plugins.Records.SpellTargetCount.Self)
+        if (spell.Targeting.Targets == Plugins.Records.SpellTargetCount.Self)
             return t == c;
         var reach = Casting.Reach(spell, Casting.Level(c.Sheet, source));
         var (cellX, cellZ) = (ArenaGrid.CellOf(from.X), ArenaGrid.CellOf(from.Y));

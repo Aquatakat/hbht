@@ -20,7 +20,7 @@ Terrains 3, 26 and 27 never get precipitation; terrain 18, in the Battlefields a
 
 | Field | 1.0's | Where |
 | --- | --- | --- |
-| `speed`: the clock's ticks a tick of play | 72, so a day is 20 minutes | `World.Init`, `0x8007b7a0` |
+| `timeScale`: the clock's ticks a tick of play | 72, so a day is 20 minutes | `World.Init`, `0x8007b7a0` |
 | `daysPerWeek`, `weeksPerSeason`, `seasons`, each season with the World tab's name for its `first` and `second` half | 7, 8 and six | `World.GetDate`, `0x8007ba30`; the names Common lines 147–158 (`0x8004078c`) |
 | `partsOfDay`: the hour `morning`, `midday`, `afternoon`, `evening` and `night` begin | 6, 9, 12, 18 and 21 | `World.UpdatePartOfDay`, `0x8007bd3c` |
 | `moon`: its cycle's `days`, and its `turns`, each the `day` and `hour` it changes, the `phase` it changes to and whether it's drawn `waxing` | 28 days: full from day 0, a quarter from 3, a crescent from noon on day 8, new from 14, a crescent from 17, a quarter from noon on 22 | `World.UpdateMoonPhase`, `0x8007bc70` |

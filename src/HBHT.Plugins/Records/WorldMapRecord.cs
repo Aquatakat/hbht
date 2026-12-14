@@ -13,7 +13,7 @@ namespace HBHT.Plugins.Records;
 /// <param name="MapSet">The map set the ring follows the player in: the Overworld.</param>
 /// <param name="Origin">Where the ring's top-left is for row 1 and column <paramref name="FirstColumn"/>.</param>
 /// <param name="FirstColumn">The column of the map set that <paramref name="Origin"/> is for.</param>
-/// <param name="Step">How far the ring moves a row (X) and a column (Y), truncated.</param>
+/// <param name="Stride">How far the ring moves a row (X) and a column (Y), truncated.</param>
 public sealed record WorldMapRecord(
     RecordId Id,
     [property: KeyedList(nameof(MapPiece.Flag))] IReadOnlyList<MapPiece> Pieces,
@@ -22,7 +22,7 @@ public sealed record WorldMapRecord(
     [property: RefersTo(RecordTypes.MapSet)] RecordId MapSet,
     Vector2 Origin,
     [property: KeepZero] int FirstColumn,
-    Vector2 Step);
+    Vector2 Stride);
 
 /// <summary>A region of the world map, shown while <paramref name="Flag"/> is set.</summary>
 /// <param name="Flag">The flag that shows it.</param>

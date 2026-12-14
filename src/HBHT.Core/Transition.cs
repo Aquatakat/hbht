@@ -176,7 +176,7 @@ public abstract record Transition
             case ScriptEndKind.Battle when ending.Battle is { } battle:
                 battle = battle with { Place = place.Chunk, Terrain = place.Terrain };
                 next.Add(new StartBattle(talker is var (id, party)
-                    ? battle.Against(id, party, Combat.Battle.SpawnsOf(game.Plugins.Singleton<CombatRecord>()).Facing) : battle));
+                    ? battle.Against(id, party, Combat.Battle.SpawnsOf(game.Plugins.Singleton<CombatRecord>()).Front) : battle));
                 break;
         }
         return next;

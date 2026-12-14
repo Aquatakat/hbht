@@ -280,7 +280,7 @@ public sealed class CombatImportTests(Na10Import fixture)
     {
         // They are flags on the entities' bodies now, so by ID rather than in the code's order.
         Assert.Equal(new[] { "Shamsuk", "Gorgon", "Chaos Lieutenant", "Harpy", "Marquis", "Minotaur", "Minotaur Lord", "Niesen" }.Order(StringComparer.Ordinal),
-            Entities.Where(e => e.Body!.Armed).Select(e => e.Name).Order(StringComparer.Ordinal));
+            Entities.Where(e => e.Body!.WeaponsModelled).Select(e => e.Name).Order(StringComparer.Ordinal));
         Assert.Equal(new[] { "Bandit Boss", "Bandit Boss", "Bandit Boss", "Bandit Woodsman", "Bandit Woodsman", "Bandit Boss", "Bandit Boss",
             "Bandit Woodsman", "Bandit Boss", "Becan", "Keelin" }.Order(StringComparer.Ordinal),
             Entities.Where(e => e.Body!.BowHand == BowHand.Other).Select(e => e.Name).Order(StringComparer.Ordinal));

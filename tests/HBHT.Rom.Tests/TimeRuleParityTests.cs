@@ -78,8 +78,8 @@ public sealed class TimeRuleParityTests(Na10Import fixture)
     public void TheHandMadeCalendarTheCoresTestsPlayByIsTheImports()
     {
         var (made, imported) = (Calendars.Base, Set.Singleton<CalendarRecord>());
-        Assert.Equal((made.Speed, made.DaysPerWeek, made.WeeksPerSeason, made.Seasons.Count, made.PartsOfDay, made.Moon.Days),
-            (imported.Speed, imported.DaysPerWeek, imported.WeeksPerSeason, imported.Seasons.Count, imported.PartsOfDay, imported.Moon.Days));
+        Assert.Equal((made.TimeScale, made.DaysPerWeek, made.WeeksPerSeason, made.Seasons.Count, made.PartsOfDay, made.Moon.Days),
+            (imported.TimeScale, imported.DaysPerWeek, imported.WeeksPerSeason, imported.Seasons.Count, imported.PartsOfDay, imported.Moon.Days));
         Assert.Equal(made.Moon.Turns, imported.Moon.Turns);
         var start = Set.Singleton<NewGameRecord>();
         Assert.Equal(Calendars.NewGameWind, start.Wind);
@@ -198,7 +198,7 @@ public sealed class TimeRuleParityTests(Na10Import fixture)
         using var temp = new TempPlugins();
         var set = PluginSet.Load([fixture.Data.Dir, temp.Add("mymod", ["aidyn"], ("time.json", """
             [
-              { "patch": "aidyn:calendar/0", "speed": 144, "daysPerWeek": 5, "weeksPerSeason": 4,
+              { "patch": "aidyn:calendar/0", "timeScale": 144, "daysPerWeek": 5, "weeksPerSeason": 4,
                 "seasons": [{ "first": "SUMMER", "second": "LATE SUMMER" }, { "first": "WINTER", "second": "LATE WINTER" }],
                 "partsOfDay": { "morning": 8, "evening": 16, "night": 18 },
                 "moon": { "days": 20, "turns": [{ "day": 5, "phase": 3, "waxing": false }, { "day": 15, "phase": 0, "waxing": true }] } },

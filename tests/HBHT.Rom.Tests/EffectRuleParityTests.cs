@@ -31,12 +31,12 @@ public sealed class EffectRuleParityTests(Na10Import fixture)
         foreach (var spell in Set.All<SpellRecord>(RecordTypes.Spell))
         {
             var teleports = spell.Effects?.Any(e => e is TeleportEffect) == true;
-            Assert.Equal(teleports || spell.Targeting.Count == SpellTargetCount.Self && !spell.Targeting.Placed, spell.Targeting.Count == SpellTargetCount.Self);
+            Assert.Equal(teleports || spell.Targeting.Targets == SpellTargetCount.Self && !spell.Targeting.Placed, spell.Targeting.Targets == SpellTargetCount.Self);
             Assert.Equal(spell.Effects?.Any(e => e is SenseAuraEffect) == true, spell.Targeting.ReachesAnyDistance);
             for (var level = 0; level <= 20; level++)
             {
                 Assert.Equal(Math.Max(1, spell.Stamina - level), Casting.Cost(spell, level, Magic.Cost));
-                Assert.Equal(spell.Targeting.Count switch { SpellTargetCount.All => 9, SpellTargetCount.ByLevel => (byte)((level + 1) >> 1), _ => 1 },
+                Assert.Equal(spell.Targeting.Targets switch { SpellTargetCount.All => 9, SpellTargetCount.ByLevel => (byte)((level + 1) >> 1), _ => 1 },
                     Casting.TargetCount(spell, level, 9, Magic.LevelsPerTarget));
                 // Teleportation's reach was never read: it takes its caster wherever it's put.
                 if (!teleports)
@@ -143,7 +143,7 @@ public sealed class EffectRuleParityTests(Na10Import fixture)
             [
               { "patch": "{{PotionId(BasePotion.FireFlask)}}", "effects": [ { "type": "blast", "dice": { "count": 0, "flat": 5 }, "falloff": "None", "reach": 3 } ] },
               { "patch": "{{PotionId(BasePotion.AcidFlask)}}", "duration": { "flat": 1200 },
-                "effects": [ { "type": "corrode", "radius": { "count": 0, "flat": 6 }, "amount": { "perLevel": -2 }, "falloff": "Distance" } ] },
+                "effects": [ { "type": "corrode", "strength": { "count": 0, "flat": 6 }, "amount": { "perLevel": -2 }, "falloff": "Distance" } ] },
               { "patch": "aidyn:spell/0x0305", "targeting": { "radius": { "flat": 3, "perLevel": 0 } } }
             ]
             """))]);

@@ -246,14 +246,14 @@ public record ScriptOp
 
     /// <summary>
     /// A value an If or Case branches on, or a trigger tests. A node's If takes its first link at exactly 1, a Case the
-    /// links whose selects hold it; a trigger's holds at exactly 1, or in <see cref="Range"/>.
+    /// links whose selects hold it; a trigger's holds at exactly 1, or in <see cref="Between"/>.
     /// </summary>
     public abstract record Check : ScriptOp
     {
         protected override OpUse Places() => OpUse.Condition;
 
         /// <summary>In a trigger's <c>if</c>: the values it holds at. A node's condition has none.</summary>
-        public ScriptRange? Range { get; init; }
+        public ScriptRange? Between { get; init; }
     }
 
     /// <summary>1 if the entity is in the party (23).</summary>

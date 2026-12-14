@@ -87,7 +87,7 @@ public static class BattleFacts
             new(new DirectionRange(1, 3), new DirectionRange(1, 3)),
             new(new DirectionRange(1, 3), new DirectionRange(1, 3), Ambush: true),
         ],
-        Facing: 0, Behind: 1, Ambush: 2,
+        Front: 0, Behind: 1, Ambush: 2,
         RangerShifts: [2, 1, 0, 0, -1]);
 
     /// <summary>

@@ -53,7 +53,7 @@ internal static class AiRules
         var morale = ai.Morale;
         if (morale.Least > morale.Most)
             yield return ("morale.least", "Morale is held from its least to its most, which isn't below it.");
-        if (morale.Roll.Dice < 1 || morale.Roll.Sides < 1)
+        if (morale.Roll.DiceCount < 1 || morale.Roll.Sides < 1)
             yield return ("morale.roll", "Morale is rolled against a die of a side at least.");
         for (var i = 0; i < morale.Rows.Count; i++)
         {

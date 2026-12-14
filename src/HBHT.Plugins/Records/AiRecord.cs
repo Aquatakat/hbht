@@ -199,10 +199,10 @@ public enum MoraleCondition
     EnemiesHalfOrFewer,
 }
 
-/// <summary>Dice rolled and summed: <paramref name="Dice"/> d <paramref name="Sides"/>.</summary>
-/// <param name="Dice">How many dice are rolled.</param>
+/// <summary>Dice rolled and summed: <paramref name="DiceCount"/> d <paramref name="Sides"/>.</summary>
+/// <param name="DiceCount">How many dice are rolled.</param>
 /// <param name="Sides">How many sides each has.</param>
-public sealed record MoraleRoll(int Dice, int Sides);
+public sealed record MoraleRoll(int DiceCount, int Sides);
 
 /// <summary>
 /// Who leads the enemies: the first on the field, unless a later one has strictly more of the base <paramref name="Stat"/>

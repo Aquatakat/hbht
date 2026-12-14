@@ -82,7 +82,7 @@ internal static class MagicImporter
     [
         .. spells.Select(s =>
         {
-            var kind = s.Position ?? throw new InvalidDataException($"{s.Id} has no place in the spell list.");
+            var kind = s.Order ?? throw new InvalidDataException($"{s.Id} has no place in the spell list.");
             var caster = Actor(archive, tables.Caster, kind, "Spell");
             var target = Actor(archive, tables.Target, kind, "Spell");
             var aura = Aura(archive, tables.Aura, kind, "Spell");
@@ -274,8 +274,8 @@ internal static class MagicImporter
                 throw new InvalidDataException($"The ROM's {s.Id} ({s.Name}) has no fact.");
             if (!edited && fact.Name != s.Name)
                 throw new InvalidDataException($"The fact for {s.Id} is for {fact.Name}, but the ROM's spell is {s.Name}.");
-            if (fact.Area && s.Position != AreaKind)
-                throw new InvalidDataException($"{s.Id} ({s.Name}) is an area, but the code keys the area by kind {AreaKind}, not {s.Position}.");
+            if (fact.Area && s.Order != AreaKind)
+                throw new InvalidDataException($"{s.Id} ({s.Name}) is an area, but the code keys the area by kind {AreaKind}, not {s.Order}.");
             return s with
             {
                 Effects = fact.Effects is { Count: > 0 } ? fact.Effects : null, Duration = fact.Duration, Resisted = fact.Resisted,
@@ -295,7 +295,7 @@ internal static class MagicImporter
         var teleports = fact.Effects.Any(e => e is TeleportEffect);
         return db with
         {
-            Count = teleports ? SpellTargetCount.Self : db.Count,
+            Targets = teleports ? SpellTargetCount.Self : db.Targets,
             Blast = fact.Area,
             Radius = teleports ? Magnitude.Fixed(1) : db.Placed ? Magnitude.Per(1) : null,
             ReachesAnyDistance = fact.Effects.Any(e => e is SenseAuraEffect),

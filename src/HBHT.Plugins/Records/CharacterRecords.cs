@@ -509,7 +509,7 @@ public sealed record TrainingPrices(int FirstLevelGold, int GoldPerLevel, float 
 /// What C-down's details say of it (<c>aidyn:strings/2</c>). Four spells have none, and the original
 /// can't show their details.
 /// </param>
-/// <param name="Position">
+/// <param name="Order">
 /// Its place in the spell table (<c>SpellDB</c>), which groups spells by school. Loading a save puts a
 /// spellbook in this order, school by school, as the original does (<c>SaveParty::LoadSpell</c>). A
 /// spell without one goes after those with one. It's the original's kind of the spell, which its code keys by.
@@ -554,7 +554,7 @@ public sealed record SpellRecord(
     int TrainingCost,
     [property: RefersTo(RecordTypes.Image)] RecordId? Icon = null,
     string? Description = null,
-    int? Position = null,
+    int? Order = null,
     IReadOnlyList<Effect>? Effects = null,
     EffectDuration? Duration = null,
     [property: RefersTo(RecordTypes.Aspect)] RecordId? Aspect = null,
@@ -573,7 +573,7 @@ public sealed record SpellRecord(
 
 /// <summary>Whom a spell takes, and how its area is placed.</summary>
 /// <param name="Kind">Which side it takes.</param>
-/// <param name="Count">How many it takes.</param>
+/// <param name="Targets">How many it takes.</param>
 /// <param name="Placed">
 /// The caster places its area, and its range is about that point (state 11): the ROM's <c>unk1E</c> bit 0x10, which <c>CanCast</c>,
 /// <c>BeginSpellTargeting</c> and <c>IsResistable</c> read. Fireball, Teleportation and the four dispels.
@@ -591,7 +591,7 @@ public sealed record SpellRecord(
 /// <param name="ReachesAnyDistance">Its target may be any distance off, whatever its range, but still in sight (<c>CanCast</c>): Sense Aura.</param>
 public sealed record SpellTargeting(
     SpellTargetType Kind,
-    SpellTargetCount Count,
+    SpellTargetCount Targets,
     bool Placed = false,
     bool Blast = false,
     Magnitude? Radius = null,

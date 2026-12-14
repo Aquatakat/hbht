@@ -66,8 +66,8 @@ public sealed class WorldMenu
         Pieces = [.. Map.Pieces.Where(p => game.Flags.IsSet(p.Flag))];
         if (outdoors && place is { } id && plugins.TryGet<ChunkRecord>(id) is { } chunk && chunk.MapSet == Map.MapSet)
         {
-            Marker = ((int)Map.Origin.X + (int)((chunk.Row - 1) * Map.Step.X),
-                (int)Map.Origin.Y + (int)((chunk.Column - Map.FirstColumn) * Map.Step.Y));
+            Marker = ((int)Map.Origin.X + (int)((chunk.Row - 1) * Map.Stride.X),
+                (int)Map.Origin.Y + (int)((chunk.Column - Map.FirstColumn) * Map.Stride.Y));
         }
     }
 

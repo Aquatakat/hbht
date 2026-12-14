@@ -4,7 +4,7 @@ namespace HBHT.Plugins.Records;
 /// How time goes (<c>aidyn:calendar/0</c>, the only one; docs/systems/weather.md#the-calendar): the clock's speed, the weeks and seasons, when each part of the
 /// day begins and the moon's phases. An hour is 60 minutes and a day 24 hours whatever it says: the sky and the sundial are made for them.
 /// </summary>
-/// <param name="Speed">
+/// <param name="TimeScale">
 /// How many times as fast as play the clock runs in trek: 72, so a day lasts 20 minutes (<c>World.Init</c>, <c>0x8007B7A0</c>). What spells,
 /// potions and camping last is in the clock's own hours.
 /// </param>
@@ -17,7 +17,7 @@ namespace HBHT.Plugins.Records;
 /// <param name="Moon">The moon's phases.</param>
 public sealed record CalendarRecord(
     RecordId Id,
-    int Speed,
+    int TimeScale,
     int DaysPerWeek,
     int WeeksPerSeason,
     IReadOnlyList<SeasonNames> Seasons,

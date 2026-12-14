@@ -423,7 +423,7 @@ public sealed class ScriptWays
                 return subject is { } id && owner._plugins.TryGet<ItemRecord>(id) is { } item && item.Kind == kind.Kind;
             if (check is ScriptOp.CheckOutcome ended)
                 return outcome != BattleOutcome.None && ended.Outcome == outcome;
-            var range = check.Range ?? new ScriptRange(1, 1);
+            var range = check.Between ?? new ScriptRange(1, 1);
             var value = Answer(check, Breaks([range]));
             return range.Holds(value);
         }

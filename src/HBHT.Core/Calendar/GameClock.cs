@@ -31,7 +31,7 @@ public sealed class GameClock(CalendarRecord calendar)
     public uint Year { get; } = (uint)(calendar.Seasons.Count * calendar.WeeksPerSeason * calendar.DaysPerWeek) * Day;
 
     /// <summary>In-game ticks a tick of play (<c>World.Init</c>): 72.</summary>
-    public int Speed => calendar.Speed;
+    public int Speed => calendar.TimeScale;
 
     public uint Time { get; set; }
 
