@@ -134,7 +134,7 @@ public sealed class MapObjectImportTests(Na10Import fixture)
             var chunk = teleporter.Leads is { } leads ? Data.Set.TryGet<ChunkRecord>(leads) : null;
             if (chunk is null)
                 failures.Add($"{id}: no chunk {teleporter.Leads}");
-            foreach (var point in new[] { teleporter.Arrival, teleporter.Camera }.OfType<RecordId>())
+            foreach (var point in new[] { teleporter.Arrival, teleporter.CameraPoint }.OfType<RecordId>())
             {
                 if (chunk is null || ChunkRecord.ChunkOf(point) != chunk.Id || Data.Objects[point] is not ReferencePointObject)
                     failures.Add($"{id}: {point} isn't a reference point of {teleporter.Leads}");
@@ -145,10 +145,10 @@ public sealed class MapObjectImportTests(Na10Import fixture)
             if (!Data.Set.Contains(dialogue.Stage!.Value))
                 failures.Add($"{id}: no chunk {dialogue.Stage}");
         }
-        foreach (var (id, _, npc) in Data.Of<NpcObject>().Where(n => n.Object.Stage is not null))
+        foreach (var (id, _, npc) in Data.Of<NpcObject>().Where(n => n.Object.MarksFrom is not null))
         {
-            if (Data.Objects.GetValueOrDefault(npc.Stage!.Value) is not ScriptObject { Stage: not null })
-                failures.Add($"{id}: its stage {npc.Stage} isn't a script object with a stage");
+            if (Data.Objects.GetValueOrDefault(npc.MarksFrom!.Value) is not ScriptObject { Stage: not null })
+                failures.Add($"{id}: its stage {npc.MarksFrom} isn't a script object with a stage");
         }
         Assert.Empty(failures);
     }
@@ -228,13 +228,13 @@ public sealed class MapObjectImportTests(Na10Import fixture)
 
                 var noCamera = data.CameraRefPoint == 0;
                 var lostCamera = cameras.Contains((borg, rom.Index));
-                if ((o.Camera is null) != (noCamera || lostCamera))
-                    failures.Add($"{where}: camera {o.Camera}, ROM point {data.CameraRefPoint}");
+                if ((o.CameraPoint is null) != (noCamera || lostCamera))
+                    failures.Add($"{where}: camera {o.CameraPoint}, ROM point {data.CameraRefPoint}");
                 if (lostCamera && noCamera)
                     failures.Add($"{where}: the missing camera point is 0");
 
                 // A point that's there is the first with the ROM's ID.
-                foreach (var (point, id) in new[] { (o.Arrival, data.RefPoint), (o.Camera, data.CameraRefPoint) })
+                foreach (var (point, id) in new[] { (o.Arrival, data.RefPoint), (o.CameraPoint, data.CameraRefPoint) })
                 {
                     if (point is not { } found)
                         continue;

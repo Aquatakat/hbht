@@ -120,7 +120,7 @@ public sealed class HitFormulas(Hitting rules)
         if (!Holds(term.When, term.Beyond, scene))
             return 0;
         var q = term.Stat is null && term.Skill is null && term.Of is null ? 0 : Value(term, scene);
-        if (term.BySkill is { } by)
+        if (term.WeaponSkill is { } by)
             q *= SkillLevel(Side(term, scene).Sheet, by);
         q -= term.Less;
         if (term.Over is { } over && over > 1)

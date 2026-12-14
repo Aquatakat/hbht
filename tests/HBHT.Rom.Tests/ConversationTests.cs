@@ -45,7 +45,7 @@ internal static class ConversationPlugins
 
     /// <summary>A cut-scene of Alaron and Trahern.</summary>
     private static ScriptRecord Cut(RecordId id, params ScriptNode[] nodes) =>
-        new(id, 9001, ScriptMode.Cutscene, nodes, Actors: [Ids.Alaron, Trahern]);
+        new(id, 9001, ScriptMode.Cutscene, nodes, Entities: [Ids.Alaron, Trahern]);
 
     private static ScriptOp Request(RecordId actor, int n) => new ScriptOp.ActorAnimate(actor, RecordIds.Request(n));
 
@@ -98,7 +98,7 @@ internal static class ConversationPlugins
             Line(0, "", 1, Trahern, new ScriptOp.ActorSpawn(Trahern, 2), new ScriptOp.CameraCutTo { Mark = 3 }, new ScriptOp.CameraLookAt { Mark = 4 }),
             Line(1, "", 2, null, new ScriptOp.CameraTime(40), new ScriptOp.CameraTurnTo(Steady: true) { Mark = 1 }, new ScriptOp.CameraWait()),
             Line(2, "", 3, null, new ScriptOp.CameraTurnTo { Mark = 4 }, new ScriptOp.CameraWait()),
-            Line(3, "Eyes.", null, Trahern, new ScriptOp.CameraCutTo { Actor = Trahern }, End)),
+            Line(3, "Eyes.", null, Trahern, new ScriptOp.CameraCutTo { Entity = Trahern }, End)),
         // Alaron holds a short sword, then a spell, which has no model, then nothing.
         Cut(CutItems,
             Line(0, "", 1, alaron, new ScriptOp.ActorSpawn(alaron, 1), new ScriptOp.CameraCutTo { Mark = 3 }, new ScriptOp.CameraLookAt { Mark = 4 }),

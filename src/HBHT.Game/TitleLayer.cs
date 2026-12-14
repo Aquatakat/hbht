@@ -150,7 +150,7 @@ public partial class TitleLayer : CanvasLayer
                 case ImageCard image:
                     Centred(image.Image, new Rgba(255, 255, 255, a));
                     break;
-                case SceneCard { Caption: { } caption }:
+                case SceneCard { CaptionImage: { } caption }:
                     ui.Image(this, caption, FrameWidth / 2 - ui.Size(caption).X / 2, IntroCards.CaptionTop, color: new Rgba(a, a, a, a));
                     break;
                 case TextCard text:

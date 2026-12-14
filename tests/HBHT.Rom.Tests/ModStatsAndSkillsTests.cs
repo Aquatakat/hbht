@@ -40,12 +40,12 @@ public sealed class ModStatsAndSkillsTests(Na10Import fixture)
             Checks: new SkillChecks(Script: new SkillCheck(SkillCheckWho.MostSkilled, PerLevel: 10, Stats: new Dictionary<RecordId, int> { [CharismaId] = 2 })),
             Actions: [healer.Actions!.Single(a => a.Key == "layOnHands")], Starts: 0);
         var whipSkill = new SkillRecord(WhipSkillId, "Whip", "Lashing.", TrainingCost: 400, BaseCap: 10, Cap: 15, Drops: true, Starts: 0);
-        var sword = Base.All<ItemRecord>(RecordTypes.Item).First(i => i.Kind == ItemKind.Weapon && i.Weapon!.Skill == SkillId.WeaponSkill(8).Record);
+        var sword = Base.All<ItemRecord>(RecordTypes.Item).First(i => i.Kind == ItemKind.Weapon && i.Weapon!.WeaponSkill == SkillId.WeaponSkill(8).Record);
         var whip = sword with
         {
             Id = WhipId,
             Name = "Whip",
-            Weapon = sword.Weapon! with { Skill = WhipSkillId },
+            Weapon = sword.Weapon! with { WeaponSkill = WhipSkillId },
             Requirements = new Dictionary<RecordId, int> { [CharismaId] = 12 },
         };
         var temp = new TempPlugins();

@@ -65,7 +65,7 @@ public sealed partial class GameSessionTests
     {
         var terrains = Data.Set.All<TerrainRecord>(RecordTypes.Terrain).ToList();
         Assert.NotEmpty(terrains);
-        var images = terrains.Select(t => t.Sky).Append(Data.Set.TrySingleton<WeatherRecord>()!.RainSky!.Value).Distinct();
+        var images = terrains.Select(t => t.SkyImage).Append(Data.Set.TrySingleton<WeatherRecord>()!.RainSky!.Value).Distinct();
         foreach (var image in images)
         {
             var png = PngImage.Read(Data.Set.FindAsset(image, "png")!);
@@ -74,7 +74,7 @@ public sealed partial class GameSessionTests
 
         // The new game's chunk, I08, is terrain 2, under sky 0: its noon column, 6.
         var plains = Data.Set.Get<TerrainRecord>(RecordId.Decimal(RecordTypes.Terrain, 2));
-        var gradient = new SkyGradient(PngImage.Read(Data.Set.FindAsset(plains.Sky, "png")!)!.Value.Rgba);
+        var gradient = new SkyGradient(PngImage.Read(Data.Set.FindAsset(plains.SkyImage, "png")!)!.Value.Rgba);
         (int, int, int) Bytes(int row) => ((int)MathF.Round(gradient[6, row].X * 255), (int)MathF.Round(gradient[6, row].Y * 255), (int)MathF.Round(gradient[6, row].Z * 255));
         Assert.Equal((225, 225, 225), Bytes(SkyGradient.TintRow));
         Assert.Equal((188, 205, 217), Bytes(SkyGradient.SkyRow));

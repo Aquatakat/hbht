@@ -9,15 +9,15 @@ namespace HBHT.Plugins.Records;
 /// the map set's (<see cref="MapSetRecord.Music"/>, <see cref="ChunkRecord.Music"/>).
 /// </summary>
 /// <param name="Menu">The menus' sounds.</param>
-/// <param name="Script">What a script's <c>PlaySound</c> plays, by its operand (<c>dialoug_SFX</c>).</param>
+/// <param name="ScriptSounds">What a script's <c>PlaySound</c> plays, by its operand (<c>dialoug_SFX</c>).</param>
 /// <param name="Experience">A script gives a party member experience.</param>
 /// <param name="GoldGained">Gold is gained: a script's, a container's or a sale's.</param>
 /// <param name="GoldPaid">Gold is paid.</param>
 /// <param name="Explosions">A trapped container exploding: one at random.</param>
 /// <param name="Rain">Plays while it rains.</param>
 /// <param name="Thunder">One at random as lightning flashes, or none for lightning without a sound.</param>
-/// <param name="Title">The title screen's music.</param>
-/// <param name="Credits">The credits' music.</param>
+/// <param name="TitleMusic">The title screen's music.</param>
+/// <param name="CreditsMusic">The credits' music.</param>
 /// <param name="Kinds">
 /// The bodies' kinds (<see cref="BodySounds.Kind"/>): how loud their footsteps are and which they make. A kind past
 /// the list's end, or null, makes none.
@@ -30,15 +30,15 @@ namespace HBHT.Plugins.Records;
 public sealed record SoundsRecord(
     RecordId Id,
     MenuSounds Menu,
-    [property: RefersTo(RecordTypes.Sequence)] IReadOnlyList<RecordId> Script,
+    [property: RefersTo(RecordTypes.Sequence)] IReadOnlyList<RecordId> ScriptSounds,
     [property: RefersTo(RecordTypes.Sequence)] RecordId Experience,
     [property: RefersTo(RecordTypes.Sequence)] RecordId GoldGained,
     [property: RefersTo(RecordTypes.Sequence)] RecordId GoldPaid,
     [property: RefersTo(RecordTypes.Sequence)] IReadOnlyList<RecordId> Explosions,
     [property: RefersTo(RecordTypes.Sequence)] RecordId Rain,
     IReadOnlyList<TimedSound> Thunder,
-    [property: RefersTo(RecordTypes.Sequence)] RecordId Title,
-    [property: RefersTo(RecordTypes.Sequence)] RecordId Credits,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId TitleMusic,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId CreditsMusic,
     IReadOnlyList<BodyKind?> Kinds,
     BodySounds? Body = null);
 

@@ -152,7 +152,7 @@ public record ScriptOp
         public int? Mark { get; init; }
         /// <summary>The actor whose eyes it goes to. Null if it's a mark.</summary>
         [RefersTo(RecordTypes.Entity)]
-        public RecordId? Actor { get; init; }
+        public RecordId? Entity { get; init; }
     }
 
     /// <summary>The camera jumps to the mark, or to the actor's eyes, hiding the actor (Borg13 4 and 5).</summary>
@@ -176,8 +176,8 @@ public record ScriptOp
     public sealed record CameraMoveTo(int? Ticks = null) : CameraMove;
 
     /// <summary>The camera keeps aiming at the actor (14, which follows the speaker).</summary>
-    /// <param name="Actor">The actor it keeps aiming at.</param>
-    public sealed record CameraFollow([property: RefersTo(RecordTypes.Entity)] RecordId Actor) : ScriptOp
+    /// <param name="Entity">The actor it keeps aiming at.</param>
+    public sealed record CameraFollow([property: RefersTo(RecordTypes.Entity)] RecordId Entity) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
     }
@@ -189,18 +189,18 @@ public record ScriptOp
         protected override OpUse Places() => OpUse.Setup;
     }
 
-    /// <summary>The actor, one of the script's <see cref="ScriptRecord.Actors"/>, appears standing at the mark (18).</summary>
-    /// <param name="Actor">The actor that appears.</param>
+    /// <summary>The actor, one of the script's <see cref="ScriptRecord.Entities"/>, appears standing at the mark (18).</summary>
+    /// <param name="Entity">The actor that appears.</param>
     /// <param name="Mark">The mark it stands at.</param>
-    public sealed record ActorSpawn([property: RefersTo(RecordTypes.Entity)] RecordId Actor, [property: KeepZero] int Mark) : ScriptOp
+    public sealed record ActorSpawn([property: RefersTo(RecordTypes.Entity)] RecordId Entity, [property: KeepZero] int Mark) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
     }
 
     /// <summary>The actor turns to face the mark (17).</summary>
-    /// <param name="Actor">The actor that turns.</param>
+    /// <param name="Entity">The actor that turns.</param>
     /// <param name="Mark">The mark it faces.</param>
-    public sealed record ActorFace([property: RefersTo(RecordTypes.Entity)] RecordId Actor, [property: KeepZero] int Mark) : ScriptOp
+    public sealed record ActorFace([property: RefersTo(RecordTypes.Entity)] RecordId Entity, [property: KeepZero] int Mark) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
     }
@@ -409,19 +409,19 @@ public record ScriptOp
     }
 
     /// <summary>The actor walks to the mark, and the script waits until it's there unless <see cref="Wait"/> is false (40).</summary>
-    /// <param name="Actor">The actor that walks.</param>
+    /// <param name="Entity">The actor that walks.</param>
     /// <param name="Mark">The mark it walks to.</param>
     /// <param name="Wait">Whether the script waits for it. Null for the original's way, which waits.</param>
-    public sealed record ActorWalkTo([property: RefersTo(RecordTypes.Entity)] RecordId Actor, [property: KeepZero] int Mark, bool? Wait = null) : ScriptOp
+    public sealed record ActorWalkTo([property: RefersTo(RecordTypes.Entity)] RecordId Entity, [property: KeepZero] int Mark, bool? Wait = null) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }
 
     /// <summary>The actor runs to the mark, and the script waits until it's there unless <see cref="Wait"/> is false (41).</summary>
-    /// <param name="Actor">The actor that runs.</param>
+    /// <param name="Entity">The actor that runs.</param>
     /// <param name="Mark">The mark it runs to.</param>
     /// <param name="Wait">Whether the script waits for it. Null for the original's way, which waits.</param>
-    public sealed record ActorRunTo([property: RefersTo(RecordTypes.Entity)] RecordId Actor, [property: KeepZero] int Mark, bool? Wait = null) : ScriptOp
+    public sealed record ActorRunTo([property: RefersTo(RecordTypes.Entity)] RecordId Entity, [property: KeepZero] int Mark, bool? Wait = null) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }
@@ -430,10 +430,10 @@ public record ScriptOp
     /// The actor plays the request's animation, and a cut-scene waits until it ends unless <see cref="Wait"/> is false (42). In a
     /// conversation the speaker of the line plays it as the line shows, in place of the talk, and nothing waits: the port's fix.
     /// </summary>
-    /// <param name="Actor">The actor that plays it.</param>
+    /// <param name="Entity">The actor that plays it.</param>
     /// <param name="Request">The request (<c>aidyn:request/n</c>) whose animation it plays.</param>
     /// <param name="Wait">Whether a cut-scene waits until it ends. Null for the original's way, which waits.</param>
-    public sealed record ActorAnimate([property: RefersTo(RecordTypes.Entity)] RecordId Actor, [property: RefersTo(RecordTypes.Request)] RecordId Request, bool? Wait = null) : ScriptOp
+    public sealed record ActorAnimate([property: RefersTo(RecordTypes.Entity)] RecordId Entity, [property: RefersTo(RecordTypes.Request)] RecordId Request, bool? Wait = null) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }
@@ -446,7 +446,7 @@ public record ScriptOp
     }
 
     /// <summary>Ends the script and opens the keeper's shop (44). Talking to a wanderer, the wanderer keeps it.</summary>
-    /// <param name="Keeper">Whose shop opens.</param>
+    /// <param name="Keeper">The keeper when no wanderer is talking (a script object's script); a talking wanderer is the keeper, as 1.0's <c>Conversation.Keeper</c> (<c>0x80050A34</c>) takes the speaker in force.</param>
     public sealed record ShopOpen([property: RefersTo(RecordTypes.Entity)] RecordId Keeper) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
@@ -459,7 +459,7 @@ public record ScriptOp
     }
 
     /// <summary>Ends the script and opens the trainer's training (46). Talking to a wanderer, the wanderer trains.</summary>
-    /// <param name="Trainer">Who trains.</param>
+    /// <param name="Trainer">The trainer when no wanderer is talking (a script object's script); a talking wanderer is the trainer, as in 1.0.</param>
     public sealed record TrainingOpen([property: RefersTo(RecordTypes.Entity)] RecordId Trainer) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
@@ -483,27 +483,27 @@ public record ScriptOp
     /// Shows a random line of another script, under this node's speaker, and waits for the player (50). The roll sticks to the
     /// map object that started the script, so talking again shows the same line.
     /// </summary>
-    /// <param name="From">The script whose lines it picks from.</param>
+    /// <param name="Script">The script whose lines it picks from.</param>
     /// <param name="FirstLineWeight">
     /// How many chances the other script's first node has, against one each for the rest: 2 where 1.0 counted the empty node a
     /// script ended with, which shows the first node's text. Left out for 1.
     /// </param>
-    public sealed record ScriptRandomLine([property: RefersTo(RecordTypes.Script)] RecordId From, int? FirstLineWeight = null) : ScriptOp
+    public sealed record ScriptRandomLine([property: RefersTo(RecordTypes.Script)] RecordId Script, int? FirstLineWeight = null) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }
 
     /// <summary>The actor holds the item's model (51).</summary>
-    /// <param name="Actor">The actor that holds it.</param>
+    /// <param name="Entity">The actor that holds it.</param>
     /// <param name="Item">The item whose model it holds.</param>
-    public sealed record ActorHold([property: RefersTo(RecordTypes.Entity)] RecordId Actor, [property: RefersTo(RecordTypes.Item)] RecordId Item) : ScriptOp
+    public sealed record ActorHold([property: RefersTo(RecordTypes.Entity)] RecordId Entity, [property: RefersTo(RecordTypes.Item)] RecordId Item) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }
 
     /// <summary>The actor holds nothing (52).</summary>
-    /// <param name="Actor">The actor that puts it away.</param>
-    public sealed record ActorPutAway([property: RefersTo(RecordTypes.Entity)] RecordId Actor) : ScriptOp
+    /// <param name="Entity">The actor that puts it away.</param>
+    public sealed record ActorPutAway([property: RefersTo(RecordTypes.Entity)] RecordId Entity) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }
@@ -550,11 +550,11 @@ public record ScriptOp
     }
 
     /// <summary>
-    /// The script a script object starts (<paramref name="From"/>, an <c>aidyn:mapobject/…</c>) plays as walking into it would,
+    /// The script a script object starts (<paramref name="ScriptObject"/>, an <c>aidyn:mapobject/…</c>) plays as walking into it would,
     /// a cut-scene on the object's stage from its marks, but at once, with no trek before it. Takes over.
     /// </summary>
-    /// <param name="From">The script object whose script plays.</param>
-    public sealed record StartScript([property: RefersTo(RecordTypes.MapObject)] RecordId From) : ScriptOp
+    /// <param name="ScriptObject">The script object whose script plays.</param>
+    public sealed record StartScript([property: RefersTo(RecordTypes.MapObject)] RecordId ScriptObject) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Trigger;
     }

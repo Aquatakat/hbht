@@ -73,7 +73,7 @@ public sealed record EntityRecord(
 /// <param name="Morale">How likely an enemy is to flee. 12 or more never flees.</param>
 /// <param name="Resistances">What each element's damage is multiplied by: 0 is immune, 2 vulnerable. Sense Aura shows the first two.</param>
 /// <param name="Experience">What beating it is worth, before the award multiplier (<see cref="ProgressionRecord.ExpAward"/>).</param>
-/// <param name="Chest">
+/// <param name="Loot">
 /// The loot table a beaten enemy rolls (<c>Combat.AddChestLoot</c>, <c>0x8005E0F0</c>), or none: the importer's loot record <c>0x7FF</c> + the
 /// entity's chest byte (its <c>+0x7E</c>), none for 0.
 /// </param>
@@ -108,7 +108,7 @@ public sealed record EntitySheet(
     int Morale,
     [property: KeyedList(nameof(Resistance.Element))] IReadOnlyList<Resistance> Resistances,
     int Experience,
-    [property: RefersTo(RecordTypes.Loot)] RecordId? Chest,
+    [property: RefersTo(RecordTypes.Loot)] RecordId? Loot,
     [property: RefersTo(RecordTypes.Flag)] RecordId? TrueNameFlag = null,
     [property: RefersTo(RecordTypes.Item)] RecordId? SoleWeapon = null,
     [property: RefersTo(RecordTypes.School)] IReadOnlyList<RecordId>? Learns = null)

@@ -250,7 +250,7 @@ public sealed class TradeRuleParityTests(Na10Import fixture)
               "bonuses": { "spell": { "spell": "{{Fireball}}", "level": 1, {{spell}} } } }
             """;
         const string Spent = "\"charges\": 2, \"spendsCharges\": true", Gone = Spent + ", \"goneWhenSpent\": true";
-        const string Sword = "\"weapon\": { \"skill\": \"aidyn:weaponskill/8\", \"damage\": 5, \"range\": 3, \"hit\": 0, \"animation\": \"aidyn:request/16\" },";
+        const string Sword = "\"weapon\": { \"weaponSkill\": \"aidyn:weaponskill/8\", \"damage\": 5, \"range\": 3, \"hit\": 0, \"request\": \"aidyn:request/16\" },";
         var set = PluginSet.Load([fixture.Data.Dir, temp.Add("mymod", ["aidyn"], ("items.json",
             $"[{Item("wand", "Wand", Gone)}, {Item("belt", "Belt", "\"charges\": 2")}, {Item("keeps", "Weapon", Spent, Sword)}, {Item("goes", "Weapon", Gone, Sword)}]"))]);
         Assert.Empty(set.Validate(unread: false).Problems);

@@ -160,7 +160,7 @@ public sealed class BattleSetupParityTests(Na10Import fixture)
             var sheet = entities[DbRecordIds.For(rom.Id)!.Value].Sheet!;
             // Battle.ChestOf: the loot record 0x7FF + the byte, for a byte that isn't 0.
             var old = rom.LootCategory != 0 ? Set.TryGet<LootRecord>(RecordId.Hex(RecordTypes.Loot, 0x7FF + rom.LootCategory)) : null;
-            var now = sheet.Chest is { } chest ? Set.TryGet<LootRecord>(chest) : null;
+            var now = sheet.Loot is { } chest ? Set.TryGet<LootRecord>(chest) : null;
             Assert.Same(old, now);
             if (now is not null)
                 chests++;

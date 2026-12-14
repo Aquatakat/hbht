@@ -199,7 +199,7 @@ public sealed class HitParityTests(Na10Import fixture)
         {
             var weapon = weapons[random.Next(weapons.Count)];
             sheet.Equipment.Restore(new ItemInstance(weapon));
-            if (SkillId.TryOf(weapon.Weapon!.Skill) is { } skill)
+            if (SkillId.TryOf(weapon.Weapon!.WeaponSkill) is { } skill)
                 sheet.Skills.Modify(skill, random.Next(0, 9) - sheet.Skills.RawModified(skill));
         }
         if (random.Next(3) == 0)

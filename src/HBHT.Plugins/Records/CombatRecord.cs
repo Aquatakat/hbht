@@ -156,11 +156,11 @@ public sealed record ShadowBoost(IReadOnlyList<StatGain> Stats, int Protection, 
 public sealed record StatGain([property: RefersTo(RecordTypes.Stat)] RecordId Stat, int Amount);
 
 /// <summary>
-/// The game over: the script of the script object <paramref name="From"/> (the Dreamscape's), started from it as a cut-scene. The
+/// The game over: the script of the script object <paramref name="ScriptObject"/> (the Dreamscape's), started from it as a cut-scene. The
 /// original names the script and starts it from the first script object in the Dreamscape's map that plays it, which the importer finds.
 /// </summary>
-/// <param name="From">The script object the game-over script is started from.</param>
-public sealed record GameOverScene([property: RefersTo(RecordTypes.MapObject)] RecordId From);
+/// <param name="ScriptObject">The script object the game-over script is started from.</param>
+public sealed record GameOverScene([property: RefersTo(RecordTypes.MapObject)] RecordId ScriptObject);
 
 /// <summary>
 /// How a battle ended: what <c>battle.ended</c>'s <see cref="ScriptOp.CheckOutcome"/> asks, and what the core carries out after it

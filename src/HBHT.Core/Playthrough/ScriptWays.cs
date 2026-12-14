@@ -400,7 +400,7 @@ public sealed class ScriptWays
                             }
                             return;
                         case ScriptOp.StartScript start:
-                            _effects.Add(new StartScript(start.From));
+                            _effects.Add(new StartScript(start.ScriptObject));
                             _tookOver = true;
                             return;
                         case ScriptOp.CreditsRoll credits:

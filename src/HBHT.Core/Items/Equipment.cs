@@ -130,7 +130,7 @@ public sealed class Equipment
             return EquipRefusal.CantUse;
         if (Requirements(weapon) is var unmet and not EquipRefusal.None)
             return unmet;
-        if (SkillId.TryOf(record.Skill) is not { } skill || _owner.Skills.Modified(skill) == 0)
+        if (SkillId.TryOf(record.WeaponSkill) is not { } skill || _owner.Skills.Modified(skill) == 0)
             return EquipRefusal.CantUse;
         return _owner.SoleWeapon is { } sole && sole != weapon.Id ? EquipRefusal.CantUse : EquipRefusal.None;
     }

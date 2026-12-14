@@ -59,7 +59,7 @@ public sealed class ReferenceValidationTests : IDisposable
         var dir = _temp.Add("aidyn", null, ("world.json", """
             [
               { "id": "aidyn:mapset/0", "label": "Overworld", "cellSize": 100, "music": ["aidyn:sequence/0x0002"] },
-              { "id": "aidyn:terrain/1", "sky": "aidyn:image/0x0001", "camera": "Outdoor" }
+              { "id": "aidyn:terrain/1", "skyImage": "aidyn:image/0x0001", "camera": "Outdoor" }
             ]
             """));
         var image = Path.Combine(dir, "assets", "aidyn", "image", "0x0001.png");

@@ -53,7 +53,7 @@ public static class ItemText
     {
         EquipRefusal.CantUse => item.Kind switch
         {
-            ItemKind.Weapon => $"they can't wield weapons of {item.Weapon!.Skill}",
+            ItemKind.Weapon => $"they can't wield weapons of {item.Weapon!.WeaponSkill}",
             ItemKind.Shield => "they have no shield skill",
             _ => "it isn't worn",
         },
@@ -131,9 +131,9 @@ public partial class ItemPanel : PagePanel
         if (item.Weapon is { } weapon)
         {
             Heading("Wielding it");
-            Body.AddChild(LinkButton(weapon.Skill, $"{NameOf(weapon.Skill)} skill, which must be above 0"));
+            Body.AddChild(LinkButton(weapon.WeaponSkill, $"{NameOf(weapon.WeaponSkill)} skill, which must be above 0"));
             Line($"Damage {weapon.Damage}, hit {weapon.Hit}, range {weapon.Range}" + (weapon.DamageType is { } type ? $", {NameOf(type)} damage" : "") + ".");
-            Body.AddChild(LinkButton(weapon.Animation, $"Attacks with {NameOf(weapon.Animation)}"));
+            Body.AddChild(LinkButton(weapon.Request, $"Attacks with {NameOf(weapon.Request)}"));
             if (weapon.Missile is { } missile)
                 Line($"Flies to its target in battle (speed {missile.Speed.ToString(CultureInfo.InvariantCulture)}).");
             if (weapon.StrikesInMelee)

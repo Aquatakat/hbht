@@ -117,7 +117,7 @@ public partial class ScriptPanel : VBoxContainer
             header.AddChild(Link(done, "Sets when done: "));
         if (_script.BattleFlag is { } battle)
             header.AddChild(Link(battle, "Winning its battle sets: "));
-        foreach (var actor in _script.Actors ?? [])
+        foreach (var actor in _script.Entities ?? [])
             header.AddChild(Link(actor, "Actor: "));
         return header;
     }

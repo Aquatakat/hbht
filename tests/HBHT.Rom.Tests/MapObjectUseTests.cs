@@ -891,7 +891,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
                 Assert.Null(arrival.Heading);
             }
 
-            if (t.Camera is { } camera)
+            if (t.CameraPoint is { } camera)
                 Assert.Equal(((ReferencePointObject)Data.Objects[camera]).Position, arrival.Camera);
             else
                 withoutCamera.Add($"{id} {t.Name}");

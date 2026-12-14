@@ -671,7 +671,7 @@ public sealed class GameSession
         // The title's music plays from the cards on, looped at the music volume (Title.StartMusic, 0x8001b0b0), and the scenery's
         // chunks don't play their music objects (Audio.StartChunk on Zones.Mode 2).
         Zone.Audio.StopMusic();
-        Zone.Audio.Music = Game.Sounds.Title;
+        Zone.Audio.Music = Game.Sounds.TitleMusic;
         Zone.Sounds.SkipsMusic = true;
         _trekZones = false;
         Title = new TitleScreen(Game,
@@ -1027,9 +1027,9 @@ public sealed class GameSession
     private void PlayGameOver()
     {
         if (Game.Plugins.Singleton<CombatRecord>().GameOver is { } gameOver
-            && ChunkRecord.Find(Game.Plugins, gameOver.From) is ScriptObject dialogue
+            && ChunkRecord.Find(Game.Plugins, gameOver.ScriptObject) is ScriptObject dialogue
             && Game.Plugins.TryGet<ScriptRecord>(dialogue.Plays) is { } script
-            && CutSceneLaunch.Of(script, dialogue, gameOver.From) is { } launch)
+            && CutSceneLaunch.Of(script, dialogue, gameOver.ScriptObject) is { } launch)
         {
             StartCutScene(launch);
             return;
@@ -1375,7 +1375,7 @@ public sealed class GameSession
             case ScriptOp.CinematicPlay { Cinematic: var id } when Game.Plugins.TryGet<CinematicRecord>(id) is { } cinematic:
                 PlayCinematic(cinematic, fromTheatre: false);
                 return true;
-            case ScriptOp.StartScript { From: var from } when StartFrom(from):
+            case ScriptOp.StartScript { ScriptObject: var from } when StartFrom(from):
                 return true;
             case ScriptOp.CreditsRoll credits:
                 PlayCredits(Game.Plugins.Singleton<CreditsRecord>(), credits.Ending, fromMenu: false);

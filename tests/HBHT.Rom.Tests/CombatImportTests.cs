@@ -69,8 +69,8 @@ public sealed class CombatImportTests(Na10Import fixture)
     [Fact]
     public void BowsAreTheBowsOfTheMissileClassAndThrownWeaponsTheThrownOnes()
     {
-        Assert.All(Flyers.Where(m => m.Weapon!.Missile!.Scene is not null), m => Assert.Equal(RomIds.WeaponSkill(WeaponClass.Missile), m.Weapon!.Skill));
-        Assert.All(Flyers.Where(m => m.Weapon!.Missile!.Scene is null), m => Assert.Equal(RomIds.WeaponSkill(WeaponClass.Thrown), m.Weapon!.Skill));
+        Assert.All(Flyers.Where(m => m.Weapon!.Missile!.Scene is not null), m => Assert.Equal(RomIds.WeaponSkill(WeaponClass.Missile), m.Weapon!.WeaponSkill));
+        Assert.All(Flyers.Where(m => m.Weapon!.Missile!.Scene is null), m => Assert.Equal(RomIds.WeaponSkill(WeaponClass.Thrown), m.Weapon!.WeaponSkill));
         Assert.Equal(8, Flyers.Count(m => m.Weapon!.Missile!.Scene is not null));
     }
 
@@ -196,9 +196,9 @@ public sealed class CombatImportTests(Na10Import fixture)
     public void TheGameOverStartsFromItsDialogueObjectInTheDreamscape()
     {
         var gameOver = Combat.GameOver!;
-        var dreamscape = (ScriptObject)ChunkRecord.Find(Set, gameOver.From)!;
+        var dreamscape = (ScriptObject)ChunkRecord.Find(Set, gameOver.ScriptObject)!;
         Assert.Equal(RecordId.Hex(RecordTypes.Script, 0x0512), dreamscape.Plays);
-        Assert.Equal(Ids.MapObject(6, "C03", 2), gameOver.From);
+        Assert.Equal(Ids.MapObject(6, "C03", 2), gameOver.ScriptObject);
         Assert.NotNull(dreamscape.Stage);
         Assert.Equal(new[] { 0x0512, 0x0513, 0x0514 }.Select(n => RecordId.Hex(RecordTypes.Script, n)), Set.All<TriggerRecord>(RecordTypes.Trigger)
             .Where(t => t.Do is [ScriptOp.GameOver]).Select(t => t.Subject!.Value));

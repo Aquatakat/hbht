@@ -928,7 +928,7 @@ public sealed partial class TrekLoop : IMapObjectHost
         Game.Flags.TrySet(rules.Checking, false);
         if (started is not null and not ScriptOp.StartScript)
             _host.Warn($"A trigger on {GameEvents.CampStarted} takes over with {started.Name}; only script.start can, and it's passed over.");
-        var source = started is ScriptOp.StartScript start ? start.From : rules.Campsite;
+        var source = started is ScriptOp.StartScript start ? start.ScriptObject : rules.Campsite;
         if (ChunkRecord.Find(Game.Plugins, source) is ScriptObject scene && CutSceneLaunch.Of(Game.Plugins, scene, source) is { } launch)
             Cue(launch);
         else
@@ -1078,7 +1078,7 @@ public sealed partial class TrekLoop : IMapObjectHost
     /// by the user, for the cut-scenes 1.0 crashes on that way (docs/systems/scripts.md). What the script remembers is the npc's.
     /// </summary>
     public static CutSceneLaunch TalkerLaunch(PluginSet plugins, ScriptRecord script, NpcObject npc, RecordId npcId, RecordId playerChunk) =>
-        npc.Stage is { } stage && ChunkRecord.Find(plugins, stage) is ScriptObject { Stage: { } chunk } staged
+        npc.MarksFrom is { } stage && ChunkRecord.Find(plugins, stage) is ScriptObject { Stage: { } chunk } staged
             ? new CutSceneLaunch(script, new ScriptStart(staged.Marks, npcId), chunk)
             : new CutSceneLaunch(script, new ScriptStart(0, npcId), playerChunk);
 

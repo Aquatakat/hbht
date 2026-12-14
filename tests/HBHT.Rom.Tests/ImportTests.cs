@@ -87,8 +87,8 @@ public sealed class ImportTests(Na10Import fixture)
         // Every terrain names its sky gradient, which is there as PNG. I08's is sky 1 (BORG8_SkyGradient0).
         var terrains = set.All<TerrainRecord>(RecordTypes.Terrain).ToList();
         Assert.Equal(28, terrains.Count);
-        Assert.All(terrains, t => Assert.NotNull(set.FindAsset(t.Sky, "png")));
-        Assert.Equal(RecordId.Hex(RecordTypes.Image, 0x19F), set.Get<TerrainRecord>(i08.Terrain).Sky);
+        Assert.All(terrains, t => Assert.NotNull(set.FindAsset(t.SkyImage, "png")));
+        Assert.Equal(RecordId.Hex(RecordTypes.Image, 0x19F), set.Get<TerrainRecord>(i08.Terrain).SkyImage);
         // Every terrain's battles take an arena (BattleSetup.ChooseArena): terrain 20 takes G01 or G03, or I01, I03, I05 or I07 (arenas
         // 6-7 or 8-11 of the original); terrain 6 arena 18 alone.
         Assert.All(terrains, t => Assert.NotEmpty(t.Arenas!));
@@ -152,8 +152,8 @@ public sealed class ImportTests(Na10Import fixture)
         // The camp scenes are triggers on camp.started, each about a chunk and starting one of its script objects while its flag A holds:
         // every one of the eight flags has one.
         var camps = set.All<TriggerRecord>(RecordTypes.Trigger).Where(t => t.On == "camp.started").ToList();
-        Assert.All(camps, t => Assert.Equal(t.Subject, ChunkRecord.ChunkOf(Assert.IsType<ScriptOp.StartScript>(Assert.Single(t.Do)).From)));
-        Assert.All(camps, t => Assert.IsType<ScriptObject>(ChunkRecord.Find(set, ((ScriptOp.StartScript)t.Do[0]).From)));
+        Assert.All(camps, t => Assert.Equal(t.Subject, ChunkRecord.ChunkOf(Assert.IsType<ScriptOp.StartScript>(Assert.Single(t.Do)).ScriptObject)));
+        Assert.All(camps, t => Assert.IsType<ScriptObject>(ChunkRecord.Find(set, ((ScriptOp.StartScript)t.Do[0]).ScriptObject)));
         Assert.Equal(8, camps.Select(t => Assert.IsType<ScriptOp.CheckFlag>(Assert.Single(t.If!)).Flag).Distinct().Count());
         Assert.Equal(Ids.MapObject(6, "C05", 0), camping.Campsite);
         Assert.IsType<ScriptObject>(ChunkRecord.Find(set, camping.Campsite));
@@ -167,13 +167,13 @@ public sealed class ImportTests(Na10Import fixture)
         // The engine's sounds and the map sets' music: every one a sequence. The Overworld's two lists of chunks with
         // music, thirteen and twenty-two, and five battle pieces.
         var engineSounds = set.Get<SoundsRecord>(RecordId.Parse("aidyn:sounds/0"));
-        Assert.Equal((39, 4), (engineSounds.Script.Count, engineSounds.Explosions.Count));
+        Assert.Equal((39, 4), (engineSounds.ScriptSounds.Count, engineSounds.Explosions.Count));
         Assert.Equal((13, 22), (overworldChunks.Count(c => c.Music?.Key == "0x062C"), overworldChunks.Count(c => c.Music?.Key == "0x05EA")));
         Assert.Equal("0x062C", overworldChunks.Single(c => c.Name == "M23").Music?.Key);
         Assert.Equal(5, set.Get<MapSetRecord>(RecordId.Parse("aidyn:mapset/16")).Music?.Count);
         var music = mapSets.SelectMany(s => (s.Music ?? []).Concat(set.ChunksIn(s.Id).Select(c => c.Music).OfType<RecordId>()));
-        Assert.All(engineSounds.Script.Concat(set.All<ContainerKindRecord>(RecordTypes.ContainerKind).Select(k => k.Sound).OfType<RecordId>()).Concat(engineSounds.Explosions).Concat(music)
-            .Append(engineSounds.Menu.Cursor).Append(engineSounds.Title), s => Assert.NotNull(set.TryGet<SequenceRecord>(s)));
+        Assert.All(engineSounds.ScriptSounds.Concat(set.All<ContainerKindRecord>(RecordTypes.ContainerKind).Select(k => k.Sound).OfType<RecordId>()).Concat(engineSounds.Explosions).Concat(music)
+            .Append(engineSounds.Menu.Cursor).Append(engineSounds.TitleMusic), s => Assert.NotNull(set.TryGet<SequenceRecord>(s)));
 
         // Bodies' sounds: Alaron's eight keys, his hurt voice two sequences, and people's footsteps on grass (surface 4)
         // four, walking at the walk's last frame. The squid makes none.

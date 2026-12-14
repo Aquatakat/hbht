@@ -131,7 +131,7 @@ public sealed class StatAndSkillParityTests(Na10Import fixture)
             return EquipRefusal.CantUse;
         if (owner.Stats.Base(Stat.Strength) < weapon.RequiredStrength)
             return EquipRefusal.NeedsStrength;
-        if (OldSlot(record.Skill) is not { } slot || owner.Skills.Modified(SkillId.Original[slot]) == 0)
+        if (OldSlot(record.WeaponSkill) is not { } slot || owner.Skills.Modified(SkillId.Original[slot]) == 0)
             return EquipRefusal.CantUse;
         return owner.SoleWeapon is { } sole && sole != weapon.Id ? EquipRefusal.CantUse : EquipRefusal.None;
     }

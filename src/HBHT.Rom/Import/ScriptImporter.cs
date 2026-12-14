@@ -264,16 +264,16 @@ internal static class ScriptImporter
     private static ScriptOp? Setup(Borg13Op op, RecordId? speaker, string where, Report report, Func<int, RecordId> arena) => op.Opcode switch
     {
         Borg13Opcode.CameraCutTo => new ScriptOp.CameraCutTo { Mark = op.Value },
-        Borg13Opcode.CameraCutToActor => Need(Entity(op), a => new ScriptOp.CameraCutTo { Actor = a }, op, where, report),
+        Borg13Opcode.CameraCutToActor => Need(Entity(op), a => new ScriptOp.CameraCutTo { Entity = a }, op, where, report),
         Borg13Opcode.CameraOn => new ScriptOp.CameraLookAt { Mark = op.Value },
-        Borg13Opcode.CameraOnActor => Need(Entity(op), a => new ScriptOp.CameraLookAt { Actor = a }, op, where, report),
+        Borg13Opcode.CameraOnActor => Need(Entity(op), a => new ScriptOp.CameraLookAt { Entity = a }, op, where, report),
         // 1.0's angle-to a point pans at a steady speed, and its pan-to a point eases; on an actor, the other way round.
         Borg13Opcode.CameraAngleTo => new ScriptOp.CameraTurnTo(Steady: true) { Mark = op.Value },
-        Borg13Opcode.CameraAngleToActor => Need(Entity(op), a => new ScriptOp.CameraTurnTo { Actor = a }, op, where, report),
+        Borg13Opcode.CameraAngleToActor => Need(Entity(op), a => new ScriptOp.CameraTurnTo { Entity = a }, op, where, report),
         Borg13Opcode.CameraPanTo => new ScriptOp.CameraTurnTo { Mark = op.Value },
-        Borg13Opcode.CameraPanToActor => Need(Entity(op), a => new ScriptOp.CameraTurnTo(Steady: true) { Actor = a }, op, where, report),
+        Borg13Opcode.CameraPanToActor => Need(Entity(op), a => new ScriptOp.CameraTurnTo(Steady: true) { Entity = a }, op, where, report),
         Borg13Opcode.CameraSineTo => new ScriptOp.CameraMoveTo { Mark = op.Value },
-        Borg13Opcode.CameraSineToActor => Need(Entity(op), a => new ScriptOp.CameraMoveTo { Actor = a }, op, where, report),
+        Borg13Opcode.CameraSineToActor => Need(Entity(op), a => new ScriptOp.CameraMoveTo { Entity = a }, op, where, report),
         // It follows the speaker; its operand is ignored.
         Borg13Opcode.CameraTrackOn => Need(speaker, a => new ScriptOp.CameraFollow(a), op, where, report),
         Borg13Opcode.CameraTime => new ScriptOp.CameraTime(op.Value),

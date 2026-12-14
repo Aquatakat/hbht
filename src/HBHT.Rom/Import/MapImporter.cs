@@ -322,7 +322,7 @@ internal static class MapImporter
                 return o;
             var stage = chunk.Objects.OfType<ScriptObject>().Where(s => s.Plays == npc.Script && s.Stage is not null)
                 .FirstOrDefault(s => Finds(byId.GetValueOrDefault(s.Stage!.Value), s.Marks, named));
-            return stage is null ? o : npc with { Stage = chunk.ObjectId(stage.Index) };
+            return stage is null ? o : npc with { MarksFrom = chunk.ObjectId(stage.Index) };
         }).ToList();
         return chunk with { Objects = objects };
     }

@@ -445,7 +445,7 @@ public sealed class ValidationTests : IDisposable
                       "terms": [{ "of": "Step", "times": 2 }, { "of": "Protection", "target": true, "times": -1 }], "least": 0 } },
                   "ranged": { "chance": { "terms": [{ "plus": 50 }] }, "damage": { "dice": [{ "plus": 1 }], "sides": 6, "terms": [], "frontal": true } },
                   "thrown": { "chance": { "terms": [{ "plus": 50 }] } },
-                  "shieldDefence": [{ "of": "Shield", "bySkill": "aidyn:weaponskill/11" }],
+                  "shieldDefence": [{ "of": "Shield", "weaponSkill": "aidyn:weaponskill/11" }],
                   "protection": { "terms": [{ "of": "ArmorProtection" }, { "skill": "aidyn:skill/10", "over": 4 }],
                     "then": [{ "of": "ShieldDefence", "when": "Front" }] },
                   "behindDot": 0.5 } },
@@ -806,7 +806,7 @@ public sealed class ValidationTests : IDisposable
                 "ambushScale": 0.1, "heal": 0.5, "hours": -1, "checking": "aidyn:flag/2", "campsite": "aidyn:mapobject/0/I08/0", "ambushLevels": [5] },
               { "id": "aidyn:title/0",
                 "cards": [{ "type": "image", "hold": 0, "image": "aidyn:scene/0x0001" }, { "type": "text", "hold": 1, "strings": "aidyn:strings/99" },
-                  { "type": "scene", "hold": 1, "scene": "aidyn:image/0x0001", "caption": "aidyn:scene/0x0001", "turn": 1, "distance": 0, "height": 1 }],
+                  { "type": "scene", "hold": 1, "scene": "aidyn:image/0x0001", "captionImage": "aidyn:scene/0x0001", "turn": 1, "distance": 0, "height": 1 }],
                 "flycams": [{ "scene": "aidyn:scene/0x0001", "animation": "aidyn:animation/0x0001", "length": 100, "chunk": "aidyn:chunk/0/A01",
                   "origin": { "row": 11, "column": 6 } }] },
               { "id": "aidyn:chunk/0/A01", "mapSet": "aidyn:mapset/0", "row": 1, "column": 1, "terrain": "aidyn:terrain/0", "objects": [] },
@@ -822,7 +822,7 @@ public sealed class ValidationTests : IDisposable
         Assert.Equal(["moon.turns[1].day", "moon.turns[1].phase", "moon.turns[2].day", "partsOfDay", "seasons", "speed", "weeksPerSeason"], At("aidyn:calendar/0"));
         Assert.Equal(["date.day", "date.hour", "date.season", "date.week"], At("aidyn:newgame/0"));
         Assert.Equal(["hours"], At("aidyn:camping/0"));
-        Assert.Equal(["cards[0].hold", "cards[0].image", "cards[2].caption", "cards[2].distance", "cards[2].scene",
+        Assert.Equal(["cards[0].hold", "cards[0].image", "cards[2].captionImage", "cards[2].distance", "cards[2].scene",
             ], At("aidyn:title/0"));
         Assert.Equal(["memory"], At("aidyn:game/0"));
         Assert.Equal(["nodes[0].effect.heal", "nodes[0].effect.hours"], At("aidyn:script/0x0002"));
@@ -834,8 +834,8 @@ public sealed class ValidationTests : IDisposable
         Assert.Equal([("aidyn:sounds/0", "thunder[0].ticks")], Problems($$"""
             { "id": "aidyn:sounds/0", "menu": { "cursor": "{{None}}", "pageCursor": "{{None}}", "accept": "{{None}}", "back": "{{None}}",
                 "tabBack": "{{None}}", "tabForward": "{{None}}", "member": "{{None}}", "levelUp": "{{None}}", "cheatAccepted": "{{None}}",
-                "cheatRejected": "{{None}}" }, "script": [], "experience": "{{None}}", "goldGained": "{{None}}", "goldPaid": "{{None}}",
-              "explosions": [], "rain": "{{None}}", "thunder": [{ "sound": "{{None}}", "ticks": 0 }], "title": "{{None}}", "credits": "{{None}}",
+                "cheatRejected": "{{None}}" }, "scriptSounds": [], "experience": "{{None}}", "goldGained": "{{None}}", "goldPaid": "{{None}}",
+              "explosions": [], "rain": "{{None}}", "thunder": [{ "sound": "{{None}}", "ticks": 0 }], "titleMusic": "{{None}}", "creditsMusic": "{{None}}",
               "kinds": [] }
             """));
         Assert.Contains(("aidyn:title/0", "cards"), Problems("""{ "id": "aidyn:title/0", "cards": [{ "type": "movie", "hold": 1 }], "flycams": [] }""")
@@ -866,7 +866,7 @@ public sealed class ValidationTests : IDisposable
                 Script(1, "Backdrop", null), Script(2, "Help", "aidyn:backdrop/12"), Script(3, "Conversation", "aidyn:backdrop/11"),
                 Script(4, "Backdrop", "aidyn:image/0x3602")).Order());
 
-        const string Terrain = """{ "id": "aidyn:terrain/0", "sky": "aidyn:image/0x019F", "skyDrawn": false, "camera": "Interior" }""";
+        const string Terrain = """{ "id": "aidyn:terrain/0", "skyImage": "aidyn:image/0x019F", "skyDrawn": false, "camera": "Interior" }""";
         Assert.Empty(Problems(Terrain));
         // A missing field is the reader's problem, on the record as a whole, naming the field.
         using var temp = new TempPlugins();

@@ -96,17 +96,17 @@ public sealed record ItemRecord(
 }
 
 /// <summary>What only a weapon has (docs/systems/items.md#the-records), from the weapon DB (<c>WeaponDB::Load</c>, <c>createTempWeapon</c>). Monsters' natural weapons, such as bites and breath, are weapons too.</summary>
-/// <param name="Skill">
+/// <param name="WeaponSkill">
 /// The weapon skill it uses (<c>aidyn:weaponskill/n</c>, the original's weapon class): wielding it needs that skill above 0
 /// (<c>Entity::canEquipWeapon</c>).
 /// </param>
 /// <param name="Damage">Its damage dice's base.</param>
-/// <param name="Range">Its reach in combat, the ROM's byte × 5 / 3 up to 255 (<c>WeaponDB::Load</c>).</param>
+/// <param name="Range">Its reach in combat, in battle cells (one world unit of the arena): 0 is melee, 200 and up the whole arena; the ROM's byte × 5 / 3 up to 255 (<c>WeaponDB::Load</c>, <c>0x8006DD2C</c>).</param>
 /// <param name="Hit">
 /// Added to its wielder's melee and ranged hit chances (<c>Combat.RangedChance</c>, <c>0x80062F50</c>, and the melee one;
 /// <c>Battle.MeleeChance</c>, <c>RangedChance</c>).
 /// </param>
-/// <param name="Animation">
+/// <param name="Request">
 /// The request its attack asks of its wielder's actor (<c>aidyn:request/12</c>–<c>18</c>): the importer turns the ROM's animation
 /// byte into it by <c>Combat.AnimationByWeaponClass</c> (<c>0x800D27E0</c>, <c>Combatant.AnimationForWeapon</c>, <c>0x8005FEE4</c>).
 /// </param>
@@ -122,11 +122,11 @@ public sealed record ItemRecord(
 /// </param>
 /// <param name="Sounds">What it plays as it strikes, in combat: one at random (<c>AudioKeys.WeaponSound</c>). Null for none.</param>
 public sealed record WeaponStats(
-    [property: RefersTo(RecordTypes.WeaponSkill)] RecordId Skill,
+    [property: RefersTo(RecordTypes.WeaponSkill)] RecordId WeaponSkill,
     int Damage,
     [property: KeepZero] int Range,
     int Hit,
-    [property: RefersTo(RecordTypes.Request)] RecordId Animation,
+    [property: RefersTo(RecordTypes.Request)] RecordId Request,
     [property: RefersTo(RecordTypes.Element)] RecordId? DamageType = null,
     Missile? Missile = null,
     bool StrikesInMelee = false,

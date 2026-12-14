@@ -27,7 +27,7 @@ public sealed record TeleportArrival(MapSetRecord Set, ChunkRecord Chunk, Vector
         // The original flattens the point's facing and turns the player to it if it isn't nothing.
         if (arrival?.Facing is { } facing && new Vector2(facing.X, facing.Z) is var flat && flat.Length() > 1e-6f)
             heading = Vector2.Normalize(flat);
-        var camera = teleporter.Camera is { } cameraId ? Point(plugins, cameraId)?.Position : null;
+        var camera = teleporter.CameraPoint is { } cameraId ? Point(plugins, cameraId)?.Position : null;
         return new TeleportArrival(set, chunk, arrival?.Position ?? teleporter.Position, heading, camera);
     }
 

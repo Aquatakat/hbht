@@ -147,13 +147,13 @@ public sealed partial class Battle
         var strike = new AttackOutcome(chance, roll, adjusted, 0, behind);
         if (!strike.Hit)
         {
-            GainExperience(a, skill, made: false, weapon.Skill);
+            GainExperience(a, skill, made: false, weapon.WeaponSkill);
             LogMiss(a, t, ranged);
             return strike;
         }
         var damage = Damage(a, chance, adjusted, t, attack, behind);
         if (!ranged)
-            GainExperience(a, skill, made: true, weapon.Skill);
+            GainExperience(a, skill, made: true, weapon.WeaponSkill);
         var line = Line2(strike.Critical ? CriticalLine : AttacksLine, a, t);
         Write(line);
         Lines.Queue(line);
@@ -162,7 +162,7 @@ public sealed partial class Battle
         else
             LogHpLoss(t, damage);
         if (ranged)
-            GainExperience(a, skill, made: true, weapon.Skill);
+            GainExperience(a, skill, made: true, weapon.WeaponSkill);
         return strike with { Damage = damage };
     }
 
@@ -253,7 +253,7 @@ public sealed partial class Battle
 
     /// <summary>The modified level of the weapon skill a weapon uses; one no plugin has is 0.</summary>
     internal static int WeaponSkill(Character sheet, WeaponStats weapon) =>
-        SkillId.TryOf(weapon.Skill) is { } id ? sheet.Skills.Modified(id) : 0;
+        SkillId.TryOf(weapon.WeaponSkill) is { } id ? sheet.Skills.Modified(id) : 0;
 
     // Combatant.LogMiss and LogMissed: the attack shown, and "avoids the attack" or "misses" queued.
     private void LogMiss(Combatant a, Combatant t, bool ranged)

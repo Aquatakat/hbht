@@ -11,7 +11,7 @@ namespace HBHT.Plugins.Records;
 /// <param name="Mode">How it's presented.</param>
 /// <param name="Nodes">Its nodes; node 0 is where it starts.</param>
 /// <param name="Label">For tools: the number and the first speaker's name, or the mode where no one speaks.</param>
-/// <param name="Actors">The entities a cut-scene directs, which <see cref="ScriptOp.ActorSpawn"/> spawns.</param>
+/// <param name="Entities">The entities a cut-scene directs, which <see cref="ScriptOp.ActorSpawn"/> spawns.</param>
 /// <param name="DoneFlag">
 /// Set when a cut-scene, backdrop or the help menu ends, however it ends. Conversations and signs
 /// have none.
@@ -38,7 +38,7 @@ public sealed record ScriptRecord(
     ScriptMode Mode,
     [property: KeyedList(nameof(ScriptNode.Index)), JsonPropertyOrder(1)] IReadOnlyList<ScriptNode> Nodes,
     string? Label = null,
-    [property: RefersTo(RecordTypes.Entity)] IReadOnlyList<RecordId>? Actors = null,
+    [property: RefersTo(RecordTypes.Entity)] IReadOnlyList<RecordId>? Entities = null,
     [property: RefersTo(RecordTypes.Flag)] RecordId? DoneFlag = null,
     [property: RefersTo(RecordTypes.Backdrop)] RecordId? Backdrop = null,
     [property: RefersTo(RecordTypes.Flag)] RecordId? BattleFlag = null,

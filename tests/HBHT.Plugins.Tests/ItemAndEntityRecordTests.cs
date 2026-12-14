@@ -12,9 +12,9 @@ public sealed class ItemAndEntityRecordTests : IDisposable
     private const string Items = """
         [
           { "id": "aidyn:item/0x0712", "name": "Club", "icon": "aidyn:image/0x0001", "price": 5, "kind": "Weapon",
-            "weapon": { "skill": "aidyn:weaponskill/3", "damage": 3, "range": 0, "hit": 0, "animation": "aidyn:request/12" } },
+            "weapon": { "weaponSkill": "aidyn:weaponskill/3", "damage": 3, "range": 0, "hit": 0, "request": "aidyn:request/12" } },
           { "id": "aidyn:item/0x0C01", "name": "Ring", "icon": "aidyn:image/0x0001", "price": 5, "kind": "Ring",
-            "weapon": { "skill": "aidyn:weaponskill/3", "damage": 3, "range": 0, "hit": 0, "animation": "aidyn:request/12" } },
+            "weapon": { "weaponSkill": "aidyn:weaponskill/3", "damage": 3, "range": 0, "hit": 0, "request": "aidyn:request/12" } },
           { "id": "aidyn:item/0x0713", "name": "Mace", "icon": "aidyn:image/0x0001", "price": 5, "kind": "Weapon" },
         ]
         """;
@@ -38,7 +38,7 @@ public sealed class ItemAndEntityRecordTests : IDisposable
               { "id": "aidyn:entity/0x023F", "name": "Alaron", "trainsAs": "aidyn:entity/0x02C4",
                 "sheet": { "category": "Party", "school": "aidyn:school/0", "trueName": false, "heavy": true, "level": 1,
                   "attributes": {}, "skills": {}, "weaponSkills": {}, "spells": [], "weapons": {},
-                  "armor": null, "shield": null, "protection": 0, "damage": 2, "morale": 0, "resistances": [], "experience": 0, "chest": null } },
+                  "armor": null, "shield": null, "protection": 0, "damage": 2, "morale": 0, "resistances": [], "experience": 0, "loot": null } },
             ]
             """)).ValidateHeld().Problems;
 
@@ -55,7 +55,7 @@ public sealed class ItemAndEntityRecordTests : IDisposable
                   "sheet": { "category": "Party", "school": "aidyn:school/0", "trueName": false, "heavy": true, "level": 1,
                     "attributes": { "aidyn:stat/0": 18 }, "skills": { "aidyn:skill/7": 1, "aidyn:skill/10": 3 },
                     "weaponSkills": { "aidyn:weaponskill/8": 3, "aidyn:weaponskill/11": 3 }, "spells": [], "weapons": { "joins": "aidyn:item/0x0712" },
-                    "armor": null, "shield": null, "protection": 0, "damage": 2, "morale": 0, "resistances": [], "experience": 0, "chest": null } }
+                    "armor": null, "shield": null, "protection": 0, "damage": 2, "morale": 0, "resistances": [], "experience": 0, "loot": null } }
                 """)),
             _temp.Add("mymod", ["aidyn"], ("alaron.json", """
                 { "patch": "aidyn:entity/0x023F", "sheet": { "skills": { "aidyn:skill/7": 4, "mymod:skill/herbalism": 2 } } }

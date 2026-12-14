@@ -34,7 +34,7 @@ public class WeatherImportTests
         Assert.Equal(150f / 648, weather.WindMaxSpeed, 6);
         // Sky 2, Borg8 0x19E, the Battlefields' sky.
         Assert.Equal(RecordId.Hex(RecordTypes.Image, 0x19E), weather.RainSky);
-        Assert.Equal(terrains[18].Sky, weather.RainSky);
+        Assert.Equal(terrains[18].SkyImage, weather.RainSky);
         Assert.Equal(1.5f / 648, weather.WindGust, 6);
     }
 

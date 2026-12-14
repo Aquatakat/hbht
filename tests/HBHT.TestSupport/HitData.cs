@@ -100,7 +100,7 @@ public static class HitData
                 Least: 5),
             Critical),
         // The shield's defense × the shield skill, + Warrior, which counts without a shield too; a byte.
-        ShieldDefence: [new(Of: FormulaQuantity.Shield, BySkill: ShieldSkill), new(Skill: Warrior)],
+        ShieldDefence: [new(Of: FormulaQuantity.Shield, WeaponSkill: ShieldSkill), new(Skill: Warrior)],
         // TotalProtection (0x8005F570): the sheet's, body armor's, a fifth of Warrior and the potions', none if under 1, a byte; then the
         // shield's unless the blow is from behind, a byte.
         Protection: new ProtectionFormula(

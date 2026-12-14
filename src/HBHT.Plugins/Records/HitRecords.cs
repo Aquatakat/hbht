@@ -97,7 +97,7 @@ public enum FormulaQuantity
 {
     /// <summary>The weapon's hit (<see cref="WeaponStats.Hit"/>); 0 without one.</summary>
     WeaponHit,
-    /// <summary>The modified level of the weapon's own skill (<see cref="WeaponStats.Skill"/>); 0 without one.</summary>
+    /// <summary>The modified level of the weapon's own skill (<see cref="WeaponStats.WeaponSkill"/>); 0 without one.</summary>
     WeaponSkill,
     /// <summary>The weapon's dice (<see cref="WeaponStats.Damage"/>); 0 without one.</summary>
     WeaponDamage,
@@ -190,7 +190,7 @@ public interface IFormulaRead
 
 /// <summary>
 /// A term of a sum: what it reads (a <see cref="Stat"/>, a <see cref="Skill"/> or a quantity, <see cref="Of"/>; or nothing, for
-/// a constant), times the modified level of <see cref="BySkill"/>, less <see cref="Less"/>, divided by <see cref="Over"/> (truncated
+/// a constant), times the modified level of <see cref="WeaponSkill"/>, less <see cref="Less"/>, divided by <see cref="Over"/> (truncated
 /// toward 0), times <see cref="Times"/>, plus <see cref="Plus"/>, in whole numbers; counted only when <see cref="When"/> holds and
 /// the two are more than <see cref="Beyond"/> cells apart.
 /// </summary>
@@ -199,7 +199,7 @@ public interface IFormulaRead
 /// <param name="Of">Something else it reads.</param>
 /// <param name="Base">Reads the stat's base value rather than its modified one.</param>
 /// <param name="Target">Reads the target's rather than the attacker's.</param>
-/// <param name="BySkill">A skill or weapon skill whose modified level it's multiplied by.</param>
+/// <param name="WeaponSkill">A weapon skill whose modified level it's multiplied by.</param>
 /// <param name="Less">What's taken off the product.</param>
 /// <param name="Over">What it's divided by first; none, not divided.</param>
 /// <param name="Times">What it's multiplied by; none, 1. A negative takes it off.</param>
@@ -212,7 +212,7 @@ public sealed record FormulaTerm(
     FormulaQuantity? Of = null,
     bool Base = false,
     bool Target = false,
-    [property: RefersTo(RecordTypes.Skill, RecordTypes.WeaponSkill)] RecordId? BySkill = null,
+    [property: RefersTo(RecordTypes.WeaponSkill)] RecordId? WeaponSkill = null,
     int Less = 0,
     int? Over = null,
     int? Times = null,

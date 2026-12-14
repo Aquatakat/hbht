@@ -356,7 +356,7 @@ public sealed class ScriptRunner
     {
         Push(node, Node(node).Text);
         if (_script.Mode == ScriptMode.Conversation && Node(node).Effect is ScriptOp.ActorAnimate animate)
-            _host.Cue(new AnimateCue(animate.Actor, Requests.Number(animate.Request)));
+            _host.Cue(new AnimateCue(animate.Entity, Requests.Number(animate.Request)));
     }
 
     /// <summary>The start: node 0 is reached, and shown or walked through (<c>DialogNode_func</c>).</summary>
@@ -607,27 +607,27 @@ public sealed class ScriptRunner
                     Array.Clear(_visited);
                     break;
                 case ScriptOp.CameraCutTo cut:
-                    _host.Cue(new CameraCue(CameraShot.CutTo, Mark(cut.Mark), cut.Actor, 1));
+                    _host.Cue(new CameraCue(CameraShot.CutTo, Mark(cut.Mark), cut.Entity, 1));
                     break;
                 case ScriptOp.CameraLookAt look:
-                    _host.Cue(new CameraCue(CameraShot.LookAt, Mark(look.Mark), look.Actor, 1));
+                    _host.Cue(new CameraCue(CameraShot.LookAt, Mark(look.Mark), look.Entity, 1));
                     break;
                 case ScriptOp.CameraTurnTo turn:
-                    _host.Cue(new CameraCue(CameraShot.TurnTo, Mark(turn.Mark), turn.Actor, turn.Ticks ?? _cameraTime, turn.Steady));
+                    _host.Cue(new CameraCue(CameraShot.TurnTo, Mark(turn.Mark), turn.Entity, turn.Ticks ?? _cameraTime, turn.Steady));
                     break;
                 case ScriptOp.CameraMoveTo move:
-                    _host.Cue(new CameraCue(CameraShot.MoveTo, Mark(move.Mark), move.Actor, move.Ticks ?? _cameraTime));
+                    _host.Cue(new CameraCue(CameraShot.MoveTo, Mark(move.Mark), move.Entity, move.Ticks ?? _cameraTime));
                     break;
                 case ScriptOp.CameraFollow follow:
-                    _host.Cue(new CameraCue(CameraShot.Follow, null, follow.Actor, _cameraTime));
+                    _host.Cue(new CameraCue(CameraShot.Follow, null, follow.Entity, _cameraTime));
                     break;
                 case ScriptOp.ActorFace face:
-                    _host.Cue(new FaceCue(face.Actor, Mark(face.Mark)));
+                    _host.Cue(new FaceCue(face.Entity, Mark(face.Mark)));
                     break;
                 case ScriptOp.ActorSpawn spawn:
-                    if (IsActor(spawn.Actor))
-                        _spawned.Add(spawn.Actor);
-                    _host.Cue(new SpawnCue(spawn.Actor, Mark(spawn.Mark)));
+                    if (IsActor(spawn.Entity))
+                        _spawned.Add(spawn.Entity);
+                    _host.Cue(new SpawnCue(spawn.Entity, Mark(spawn.Mark)));
                     break;
             }
         }
@@ -672,12 +672,12 @@ public sealed class ScriptRunner
             case ScriptOp.ActorWalkTo walk:
                 if (walk.Wait != false)
                     WaitOn(node, ScriptWait.Move);
-                _host.Cue(new MoveCue(walk.Actor, Mark(walk.Mark), Run: false));
+                _host.Cue(new MoveCue(walk.Entity, Mark(walk.Mark), Run: false));
                 break;
             case ScriptOp.ActorRunTo run:
                 if (run.Wait != false)
                     WaitOn(node, ScriptWait.Move);
-                _host.Cue(new MoveCue(run.Actor, Mark(run.Mark), Run: true));
+                _host.Cue(new MoveCue(run.Entity, Mark(run.Mark), Run: true));
                 break;
             case ScriptOp.ActorAnimate animate:
                 // In a conversation the original looks the actor up from the page it has just cleared (FUN_800591e4), so
@@ -686,7 +686,7 @@ public sealed class ScriptRunner
                 // spawned (FUN_80059ae8).
                 if (_script.Mode == ScriptMode.Conversation)
                     break;
-                var actor = _spawned.Contains(animate.Actor) ? animate.Actor : (RecordId?)null;
+                var actor = _spawned.Contains(animate.Entity) ? animate.Entity : (RecordId?)null;
                 if (animate.Wait != false)
                     WaitOn(node, actor is null ? ScriptWait.Player : ScriptWait.Animation);
                 _host.Cue(new AnimateCue(actor, Requests.Number(animate.Request)));
@@ -708,10 +708,10 @@ public sealed class ScriptRunner
                 RandomLine(node, random);
                 break;
             case ScriptOp.ActorHold hold:
-                _host.Cue(new HoldCue(hold.Actor, hold.Item));
+                _host.Cue(new HoldCue(hold.Entity, hold.Item));
                 break;
             case ScriptOp.ActorPutAway putAway:
-                _host.Cue(new HoldCue(putAway.Actor, null));
+                _host.Cue(new HoldCue(putAway.Entity, null));
                 break;
             case ScriptOp.PartyCampHeal heal:
                 _world.CampHeal(heal.Heal, heal.Hours);
@@ -733,7 +733,7 @@ public sealed class ScriptRunner
         _wait = wait;
     }
 
-    private bool IsActor(RecordId entity) => _script.Actors?.Contains(entity) == true;
+    private bool IsActor(RecordId entity) => _script.Entities?.Contains(entity) == true;
 
     /// <summary>
     /// Shows a line of another script, chosen by a roll of 0–100 that the map object remembers
@@ -743,9 +743,9 @@ public sealed class ScriptRunner
     /// </summary>
     private void RandomLine(int node, ScriptOp.ScriptRandomLine op)
     {
-        if (_scripts(op.From) is not { } other)
+        if (_scripts(op.Script) is not { } other)
         {
-            Fault($"Node {node} shows a random line of {op.From}, which isn't loaded.");
+            Fault($"Node {node} shows a random line of {op.Script}, which isn't loaded.");
             return;
         }
         var roll = _random.Range(0, 100);

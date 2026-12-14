@@ -789,7 +789,7 @@ public sealed record NpcObject(
     /// that marks 0 doesn't find in its chunk, and a script object in its chunk that plays the same script finds them all.
     /// </summary>
     [RefersTo(RecordTypes.MapObject)]
-    public RecordId? Stage { get; init; }
+    public RecordId? MarksFrom { get; init; }
 
     [JsonIgnore]
     public override IReadOnlyList<PartyEnemy> Fighters => Enemies ?? [];
@@ -837,7 +837,7 @@ public sealed record ReferencePointObject(
 /// own position in the destination. One base-game teleporter, patioL2 in Jundar's interiors K07,
 /// names a point its destination doesn't have, where the original would crash; it has none.
 /// </param>
-/// <param name="Camera">
+/// <param name="CameraPoint">
 /// A reference point in the destination chunk for the camera. Five base-game teleporters into
 /// Jundar's interiors A01 name points it doesn't have, which the original ignores, so they have none.
 /// </param>
@@ -860,7 +860,7 @@ public sealed record TeleporterObject(
     FlagGate? Visible,
     [property: RefersTo(RecordTypes.Chunk)] RecordId? Destination,
     [property: RefersTo(RecordTypes.MapObject)] RecordId? Arrival,
-    [property: RefersTo(RecordTypes.MapObject)] RecordId? Camera,
+    [property: RefersTo(RecordTypes.MapObject)] RecordId? CameraPoint,
     int LockLevel,
     [property: RefersTo(RecordTypes.Flag)] RecordId? LockFlag,
     [property: RefersTo(RecordTypes.Flag)] RecordId? PickedFlag,

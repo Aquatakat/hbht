@@ -540,7 +540,7 @@ public sealed class PluginSet
         else if ((op.Use & place) == 0)
             yield return $"{op.Name} can't run in {where}" + ((op.Use & OpUse.Trigger) == 0 && place == OpUse.Trigger
                 ? ": it needs a stage, an actor or a running script." : ".");
-        if (op is ScriptOp.CameraMove move && (move.Mark is null) == (move.Actor is null))
+        if (op is ScriptOp.CameraMove move && (move.Mark is null) == (move.Entity is null))
             yield return $"{op.Name} needs a mark or an actor, and not both.";
     }
 

@@ -334,7 +334,7 @@ public sealed class Outfitting(IMenuPolicy? inner = null) : IMenuPolicy
         {
             case ItemKind.Weapon when weapon is { Missile: null }:
             {
-                if (SkillId.TryOf(weapon.Skill) is not { } skill)
+                if (SkillId.TryOf(weapon.WeaponSkill) is not { } skill)
                     return null;
                 var level = Stat(Characters.Stat.Level);
                 var chance = Stat(Characters.Stat.Strength) + Stat(Characters.Stat.Endurance) + level + weapon.Hit

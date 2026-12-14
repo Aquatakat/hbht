@@ -672,8 +672,8 @@ public sealed class ItemImportTests(Na10Import fixture)
         {
             if (i.Weapon is { } weapon)
             {
-                references.Add(($"{i.Id}", weapon.Skill));
-                references.Add(($"{i.Id}", weapon.Animation));
+                references.Add(($"{i.Id}", weapon.WeaponSkill));
+                references.Add(($"{i.Id}", weapon.Request));
                 if (weapon.DamageType is { } type)
                     references.Add(($"{i.Id}", type));
             }

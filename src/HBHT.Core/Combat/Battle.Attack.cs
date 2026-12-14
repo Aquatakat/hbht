@@ -551,7 +551,7 @@ public sealed partial class Battle
         }
         LastAttack = outcome;
         if (WeaponOf(a) is { } weapon)
-            Animate(a, Requests.Number(weapon.Animation));
+            Animate(a, Requests.Number(weapon.Request));
         return outcome.Damage;
     }
 

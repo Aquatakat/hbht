@@ -4,7 +4,7 @@ namespace HBHT.Plugins.Records;
 /// A terrain type (<c>aidyn:terrain/n</c>), which each chunk carries (<see cref="ChunkRecord.Terrain"/>).
 /// The chunk the player is in sets the sky, whether the party can camp, the weather, and later camp encounters.
 /// </summary>
-/// <param name="Sky">
+/// <param name="SkyImage">
 /// The sky gradient, an image 12 × 37: rows 0–31 are the sky from top to bottom and rows 32–36
 /// the scenery's tint and the sky, fog, cloud and sun colours, with a column every two hours from
 /// midnight.
@@ -39,7 +39,7 @@ namespace HBHT.Plugins.Records;
 /// <see cref="CampingRecord.AmbushLevels"/>' first, then each after, and the last for any above (the camp encounters,
 /// <c>CampEncounters.Load</c>). Empty if not given: no ambush comes.
 /// </param>
-public sealed record TerrainRecord(RecordId Id, [property: RefersTo(RecordTypes.Image)] RecordId Sky, bool SkyDrawn, TerrainCamera Camera, float Camp = 0, [property: KeepZero] int Precipitation = 0,
+public sealed record TerrainRecord(RecordId Id, [property: RefersTo(RecordTypes.Image)] RecordId SkyImage, bool SkyDrawn, TerrainCamera Camera, float Camp = 0, [property: KeepZero] int Precipitation = 0,
     float PrecipitationScale = 0, bool Snow = false, IReadOnlyList<IReadOnlyList<RecordId>>? Arenas = null,
     IReadOnlyList<CampAmbush>? Ambushes = null)
 {

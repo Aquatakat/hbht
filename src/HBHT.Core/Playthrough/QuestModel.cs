@@ -162,7 +162,7 @@ public sealed class QuestModel
 
         var camping = Plugins.TrySingleton<CampingRecord>();
         // The camp scenes are the script objects the triggers on camp.started start.
-        var campScenes = triggers.On(GameEvents.CampStarted).SelectMany(t => t.Do.OfType<ScriptOp.StartScript>()).Select(s => s.From).ToHashSet();
+        var campScenes = triggers.On(GameEvents.CampStarted).SelectMany(t => t.Do.OfType<ScriptOp.StartScript>()).Select(s => s.ScriptObject).ToHashSet();
         foreach (var (id, o, chunk) in objects)
         {
             switch (o)

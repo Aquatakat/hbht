@@ -58,7 +58,7 @@ public sealed partial class Battle
             if (Game.Plugins.TryGet<EntityRecord>(id)?.Sheet is not { } entity)
                 continue;
             ExperiencePool += entity.Experience;
-            if (entity.Chest is { } table && Game.Plugins.TryGet<LootRecord>(table) is { } chest)
+            if (entity.Loot is { } table && Game.Plugins.TryGet<LootRecord>(table) is { } chest)
                 AddChestLoot(chest, entity);
         }
         // Combat.AddBonusLoot (0x8005E238): a chest rolled with no entity, or one of an item, which is worth no experience.
@@ -132,7 +132,7 @@ public sealed partial class Battle
         var chances = chest.WeaponChances;
         foreach (var (weapon, chance) in new[] { (entity.Weapons.Joins, chances.Joins), (entity.Weapons.Spare, chances.Spare), (entity.Weapons.Fights, chances.Fights) })
         {
-            if (weapon is { } w && Game.Items.TryGet(w)?.Weapon is { } stats && Game.Plugins.TryGet<SkillRecord>(stats.Skill)?.Drops != true)
+            if (weapon is { } w && Game.Items.TryGet(w)?.Weapon is { } stats && Game.Plugins.TryGet<SkillRecord>(stats.WeaponSkill)?.Drops != true)
                 continue;
             Roll(weapon, chance);
         }

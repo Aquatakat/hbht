@@ -11,7 +11,7 @@ public sealed class MergeTests : IDisposable
 
     private const string Sword = """
         [{ "id": "aidyn:item/0x0713", "name": "Sword", "icon": "aidyn:image/0x0001", "price": 10, "kind": "Weapon",
-           "weapon": { "skill": "aidyn:weaponskill/3", "damage": 3, "range": 0, "hit": 0, "animation": "aidyn:request/12" } }]
+           "weapon": { "weaponSkill": "aidyn:weaponskill/3", "damage": 3, "range": 0, "hit": 0, "request": "aidyn:request/12" } }]
         """;
 
     [Fact]

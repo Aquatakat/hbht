@@ -18,7 +18,7 @@ public sealed partial class GameSessionTests
         Assert.Equal(GameMode.Title, session.Mode);
         Assert.False(session.Zone.WorldLoaded);
         Assert.False(session.StreamsTrek);
-        Assert.Equal(session.Game.Sounds.Title, session.Zone.Audio.Music);
+        Assert.Equal(session.Game.Sounds.TitleMusic, session.Zone.Audio.Music);
         Assert.IsType<Transition.ShowTitle>(host.Transitions[^1]);
         // Nothing skips the original's cards.
         Assert.Equal(PressOutcome.Ignored, session.Press(MenuAction.Start));
@@ -115,6 +115,6 @@ public sealed partial class GameSessionTests
         Assert.True(session.Zone.WorldLoaded);
         Assert.Equal("Alaronn", session.Game.Party.Members.First().Name);
         Assert.Contains(host.Transitions, t => t is Transition.EndTitle);
-        Assert.NotEqual(session.Game.Sounds.Title, session.Zone.Audio.Music);
+        Assert.NotEqual(session.Game.Sounds.TitleMusic, session.Zone.Audio.Music);
     }
 }

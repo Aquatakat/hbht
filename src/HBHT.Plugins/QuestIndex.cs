@@ -214,7 +214,7 @@ public sealed class QuestIndex
                             uses.Add(new FlagUse(clear.Flag, script.Id, FlagAccess.Clear, FlagRole.ScriptOp, node.Index));
                             break;
                         case ScriptOp.ScriptRandomLine lines:
-                            starters.Add(new ScriptStarter(lines.From, script.Id, node.Index));
+                            starters.Add(new ScriptStarter(lines.Script, script.Id, node.Index));
                             break;
                         case ScriptOp.BattleStart:
                             battles.Add(script.Id);

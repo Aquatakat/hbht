@@ -105,7 +105,7 @@ public static class MenuDetailsBuilder
     private static MenuDetails Weapon(ItemInstance instance, WeaponStats weapon, MenuText text, Func<RecordId, SpellRecord?> spells,
         Character? wearer)
     {
-        var lines = new List<DetailLine> { Pair(text[MenuText.Skill], SkillName(wearer, weapon.Skill)) };
+        var lines = new List<DetailLine> { Pair(text[MenuText.Skill], SkillName(wearer, weapon.WeaponSkill)) };
         AspectLine(lines, instance.Item.Bonuses.Aspect, text, wearer);
         if (instance.Item.RequiredStrength != 0)
             lines.Add(Pair(text[MenuText.MinStrength], Num(instance.Item.RequiredStrength)));

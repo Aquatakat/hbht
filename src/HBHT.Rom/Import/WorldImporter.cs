@@ -346,7 +346,7 @@ internal static class WorldImporter
     [
         new ImageCard(30, RecordId.Hex(RecordTypes.Image, 0x3758)),
         new TextCard(120, RecordId.Decimal(RecordTypes.Strings, (int)RomStringTable.Copyright), GapsAfter: [1, 3, 7]),
-        new SceneCard(120, RecordId.Hex(RecordTypes.Scene, 0x25A8), Caption: RecordId.Hex(RecordTypes.Image, 0x00FA), Turn: 2, Distance: 40, Height: 15),
+        new SceneCard(120, RecordId.Hex(RecordTypes.Scene, 0x25A8), CaptionImage: RecordId.Hex(RecordTypes.Image, 0x00FA), Turn: 2, Distance: 40, Height: 15),
         new ImageCard(120, RecordId.Hex(RecordTypes.Image, 0x0101)),
         new ImageCard(120, RecordId.Hex(RecordTypes.Image, 0x00DE)),
     ];

@@ -39,11 +39,11 @@ public sealed record TextCard(int Hold, [property: RefersTo(RecordTypes.Strings)
 /// N64 logo. The camera looks at the scene's origin, with planes of 1 and 256.
 /// </summary>
 /// <param name="Scene">The scene the camera goes round (<c>aidyn:scene/0x…</c>).</param>
-/// <param name="Caption">The picture under it, or none.</param>
+/// <param name="CaptionImage">The picture under it, or none.</param>
 /// <param name="Turn">How far the camera goes round a tick, in degrees.</param>
 /// <param name="Distance">How far out from the origin it is, across the ground.</param>
 /// <param name="Height">How far above it.</param>
-public sealed record SceneCard(int Hold, [property: RefersTo(RecordTypes.Scene)] RecordId Scene, [property: RefersTo(RecordTypes.Image)] RecordId? Caption, [property: KeepZero] float Turn, float Distance, float Height) : TitleCard(Hold);
+public sealed record SceneCard(int Hold, [property: RefersTo(RecordTypes.Scene)] RecordId Scene, [property: RefersTo(RecordTypes.Image)] RecordId? CaptionImage, [property: KeepZero] float Turn, float Distance, float Height) : TitleCard(Hold);
 
 /// <summary>
 /// One fly-through: a camera animation over a map set, drawn with the 3×3 chunks round <paramref name="Chunk"/>.

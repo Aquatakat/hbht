@@ -48,16 +48,16 @@ public sealed class ChunkImportTests(Na10Import fixture)
     [Fact]
     public void SixNpcsStageTheirCutSceneFromAScriptObject()
     {
-        var staged = Data.Of<NpcObject>().Where(n => n.Object.Stage is not null)
-            .Select(n => $"{n.Id.Key} -> {n.Object.Stage!.Value.Key}").Order(StringComparer.Ordinal).ToList();
+        var staged = Data.Of<NpcObject>().Where(n => n.Object.MarksFrom is not null)
+            .Select(n => $"{n.Id.Key} -> {n.Object.MarksFrom!.Value.Key}").Order(StringComparer.Ordinal).ToList();
         Assert.Equal(new[]
         {
             "0/C15/39 -> 0/C15/27", "0/I08/19 -> 0/I08/4", "0/I08/27 -> 0/I08/6", "0/I19/4 -> 0/I19/2",
             "4/I01/5 -> 4/I01/2", "8/C05/17 -> 8/C05/12",
         }.Order(StringComparer.Ordinal), staged);
         // Each stage is a script object that stages a cut-scene.
-        Assert.All(Data.Of<NpcObject>().Where(n => n.Object.Stage is not null),
-            n => Assert.NotNull(Assert.IsType<ScriptObject>(Data.Objects[n.Object.Stage!.Value]).Stage));
+        Assert.All(Data.Of<NpcObject>().Where(n => n.Object.MarksFrom is not null),
+            n => Assert.NotNull(Assert.IsType<ScriptObject>(Data.Objects[n.Object.MarksFrom!.Value]).Stage));
         // Edur's, in I08.
         Assert.Equal(RecordId.Hex(RecordTypes.Script, 0x0391), Data.Objects[Ids.MapObject(0, "I08", 19)] is NpcObject edur ? edur.Script : default);
     }
@@ -76,11 +76,11 @@ public sealed class ChunkImportTests(Na10Import fixture)
         Assert.Equal(script, launch.Script);
         Assert.Equal(new ScriptStart(128, keelinId), launch.Start);
         Assert.Equal(Ids.Chunk(8, "C05"), launch.Stage);
-        var stage = Assert.IsType<ScriptObject>(Data.Objects[keelin.Stage!.Value]);
+        var stage = Assert.IsType<ScriptObject>(Data.Objects[keelin.MarksFrom!.Value]);
         Assert.Equal((128, Ids.Chunk(8, "C05")), (stage.Marks, stage.Stage));
 
         // Without a stage it starts from mark 0 in the chunk the player is in.
-        var plain = Data.Of<NpcObject>().First(n => n.Object.Stage is null && plugins.Get<ScriptRecord>(n.Object.Script).Mode == ScriptMode.Cutscene);
+        var plain = Data.Of<NpcObject>().First(n => n.Object.MarksFrom is null && plugins.Get<ScriptRecord>(n.Object.Script).Mode == ScriptMode.Cutscene);
         var plainLaunch = TrekLoop.TalkerLaunch(plugins, plugins.Get<ScriptRecord>(plain.Object.Script), plain.Object, plain.Id, Ids.Chunk(0, "K11"));
         Assert.Equal(new ScriptStart(0, plain.Id), plainLaunch.Start);
         Assert.Equal(Ids.Chunk(0, "K11"), plainLaunch.Stage);
@@ -105,11 +105,11 @@ public sealed class ChunkImportTests(Na10Import fixture)
         var plugins = Data.Set;
         Assert.Equal(Ids.Chunk(0, "I08"), plugins.Singleton<NewGameRecord>().Chunk);
         Assert.Equal(Ids.Chunk(16, "A01"), plugins.Singleton<CombatRecord>().DefaultArena);
-        Assert.Equal(Ids.MapObject(6, "C03", 2), plugins.Singleton<CombatRecord>().GameOver!.From);
+        Assert.Equal(Ids.MapObject(6, "C03", 2), plugins.Singleton<CombatRecord>().GameOver!.ScriptObject);
         Assert.Equal(Ids.MapObject(6, "C05", 0), plugins.Singleton<CampingRecord>().Campsite);
 
         var start = plugins.Get<TriggerRecord>(RecordId.Decimal(RecordTypes.Trigger, 1)).Do.OfType<ScriptOp.StartScript>().Single();
-        Assert.Equal(Ids.MapObject(0, "I08", 7), start.From);
+        Assert.Equal(Ids.MapObject(0, "I08", 7), start.ScriptObject);
 
         var arenas = plugins.All<ScriptRecord>().SelectMany(s => s.Nodes).SelectMany(n => n.Ops).OfType<ScriptOp.BattleArena>()
             .GroupBy(a => a.Arena.Key).ToDictionary(g => g.Key, g => g.Count());

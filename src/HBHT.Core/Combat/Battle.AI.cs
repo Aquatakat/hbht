@@ -649,7 +649,7 @@ public sealed partial class Battle
     /// <inheritdoc cref="AllowsMelee(WeaponStats)"/>
     /// <param name="plugins">The skill records; without them, only a weapon's own say counts.</param>
     internal static bool AllowsMelee(WeaponStats w, PluginSet? plugins) =>
-        w.Range == 0 || w.StrikesInMelee || plugins?.TryGet<SkillRecord>(w.Skill)?.StrikesInMelee == true;
+        w.Range == 0 || w.StrikesInMelee || plugins?.TryGet<SkillRecord>(w.WeaponSkill)?.StrikesInMelee == true;
 
     /// <summary>
     /// Trades the held weapon for the spare (<c>EnemyAI.SwapWeapon</c>, <c>0x8005A560</c>): "changes weapons", and the turn's spent

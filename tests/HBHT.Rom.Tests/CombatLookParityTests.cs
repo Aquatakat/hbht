@@ -58,7 +58,7 @@ public sealed class CombatLookParityTests(Na10Import fixture)
 
     /// <summary><c>Battle.AllowsMelee</c> as it was, with its Breath and Spit.</summary>
     private static bool OldAllowsMelee(WeaponStats w) =>
-        w.Range == 0 || w.Skill == RecordId.Decimal(RecordTypes.WeaponSkill, 1) || w.Skill == RecordId.Decimal(RecordTypes.WeaponSkill, 6)
+        w.Range == 0 || w.WeaponSkill == RecordId.Decimal(RecordTypes.WeaponSkill, 1) || w.WeaponSkill == RecordId.Decimal(RecordTypes.WeaponSkill, 6)
         || w.StrikesInMelee;
 
     // The constants as they were: Battle.FlaskScene, Combatant.NotesScene and NotesRaise, CombatMarkers.Scene, AimMarkerView.Scene,
@@ -125,7 +125,7 @@ public sealed class CombatLookParityTests(Na10Import fixture)
             foreach (var weapon in (WeaponStats[])[w, w with { Range = 10 }, w with { Range = 10, StrikesInMelee = false }])
             {
                 Assert.Equal(OldAllowsMelee(weapon), built.Battle.AllowsMelee(weapon));
-                seen.Add($"{weapon.Skill} {OldAllowsMelee(weapon)}");
+                seen.Add($"{weapon.WeaponSkill} {OldAllowsMelee(weapon)}");
             }
         }
         Assert.Contains("aidyn:weaponskill/1 True", seen);

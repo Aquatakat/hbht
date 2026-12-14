@@ -3,7 +3,7 @@ namespace HBHT.Plugins.Records;
 /// <summary>
 /// The credits (<c>aidyn:credits/0</c>, the only one): their cards in order, each a heading over its names, which the
 /// System tab's Credits row and the ending play (docs/systems/ui.md#the-credits). Their music is the sounds record's
-/// (<see cref="SoundsRecord.Credits"/>).
+/// (<see cref="SoundsRecord.CreditsMusic"/>).
 /// </summary>
 /// <param name="Cards">The cards, in order.</param>
 /// <param name="Shown">How many cards, from the first, show one at a time in the screen's middle before the rest scroll.</param>

@@ -156,7 +156,7 @@ public sealed class SkyDirector
         _chunk = (chunk.Row, chunk.Column);
         _entered = chunk;
         if (_plugins.TryGet<TerrainRecord>(chunk.Terrain) is not { } terrain ||
-            Gradient(terrain.Sky) is not { } gradient)
+            Gradient(terrain.SkyImage) is not { } gradient)
         {
             Warn($"No sky for terrain {chunk.Terrain}.");
             return;

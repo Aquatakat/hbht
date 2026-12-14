@@ -79,11 +79,11 @@ public class ScriptImportTests
                     Assert.All(Named(op), r => Assert.Equal(RecordTypes.Flag, r.Type));
                     break;
                 case ScriptOp.ScriptRandomLine random:
-                    Assert.Equal(RecordTypes.Script, random.From.Type);
-                    Assert.Equal(BorgType.Dialogue, archive.Listings[Convert.ToInt32(random.From.Key, 16)].Type);
+                    Assert.Equal(RecordTypes.Script, random.Script.Type);
+                    Assert.Equal(BorgType.Dialogue, archive.Listings[Convert.ToInt32(random.Script.Key, 16)].Type);
                     break;
                 case ScriptOp.ActorHold hold:
-                    Assert.Equal(RecordTypes.Entity, hold.Actor.Type);
+                    Assert.Equal(RecordTypes.Entity, hold.Entity.Type);
                     Assert.Contains(hold.Item.Type, new[] { RecordTypes.Item, RecordTypes.Spell });
                     break;
                 case ScriptOp.CheckItem or ScriptOp.PartyAddItem or ScriptOp.PartyTakeItem:
@@ -97,7 +97,7 @@ public class ScriptImportTests
                     break;
                 case ScriptOp.ActorAnimate animate:
                     Assert.Equal(RecordTypes.Request, animate.Request.Type);
-                    Assert.Equal(RecordTypes.Entity, animate.Actor.Type);
+                    Assert.Equal(RecordTypes.Entity, animate.Entity.Type);
                     break;
                 case ScriptOp.BattleArena arena:
                     Assert.Equal(RecordTypes.Chunk, arena.Arena.Type);
@@ -150,7 +150,7 @@ public class ScriptImportTests
             Assert.Equal(r.Mode is ScriptMode.Backdrop or ScriptMode.Help, r.Backdrop is not null);
         });
         Assert.Equal([596, 211, 78, 6, 1], Enum.GetValues<ScriptMode>().Select(m => records.Count(r => r.Mode == m)));
-        Assert.All(records.Where(r => r.Actors is not null), r => Assert.All(r.Actors!, a => Assert.Equal(RecordTypes.Entity, a.Type)));
+        Assert.All(records.Where(r => r.Entities is not null), r => Assert.All(r.Entities!, a => Assert.Equal(RecordTypes.Entity, a.Type)));
     }
 
     [Fact]
@@ -161,14 +161,14 @@ public class ScriptImportTests
         var source = Borg13Script.Parse(archive.Read(1294));
         Assert.Contains(new ItemId(0xCCCC), source.Actors);
         var script = Script(1294);
-        Assert.Equal(source.Actors.Count(a => a.Value != 0xCCCC), script.Actors?.Count ?? 0);
+        Assert.Equal(source.Actors.Count(a => a.Value != 0xCCCC), script.Entities?.Count ?? 0);
         var unset = source.Nodes.Where(n => n.Ops.Contains(new Borg13Op(Borg13Opcode.SetSpeaker, 0xCCCC))).Select(n => n.Index).ToList();
         Assert.NotEmpty(unset);
         Assert.All(unset, n => Assert.Null(script.Nodes[n].Speaker));
 
         // Everywhere else, every actor names a record.
         foreach (var record in records.Where(r => r.Id != script.Id))
-            Assert.Equal(Borg13Script.Parse(archive.Read(Convert.ToInt32(record.Id.Key, 16))).Actors.Count, record.Actors?.Count ?? 0);
+            Assert.Equal(Borg13Script.Parse(archive.Read(Convert.ToInt32(record.Id.Key, 16))).Actors.Count, record.Entities?.Count ?? 0);
     }
 
     /// <summary>What the import left out or chose where the original was unclear (docs/systems/scripts.md has each).</summary>
@@ -289,9 +289,9 @@ public class ScriptImportTests
         Assert.Equal(26_838, records.Sum(r => r.Nodes.Count + blanks[r.Id]));
 
         var lines = Ops(records).OfType<ScriptOp.ScriptRandomLine>().ToList();
-        Assert.All(lines, line => Assert.Equal(blanks[line.From] == 1 ? 2 : (int?)null, line.FirstLineWeight));
+        Assert.All(lines, line => Assert.Equal(blanks[line.Script] == 1 ? 2 : (int?)null, line.FirstLineWeight));
         Assert.Equal(13, lines.Count(l => l.FirstLineWeight == 2));
-        Assert.Equal(12, lines.Where(l => l.FirstLineWeight == 2).Select(l => l.From).Distinct().Count());
+        Assert.Equal(12, lines.Where(l => l.FirstLineWeight == 2).Select(l => l.Script).Distinct().Count());
     }
 
     [Fact]
@@ -306,7 +306,7 @@ public class ScriptImportTests
         {
             Assert.Equal((a.Id, a.Number, a.Label, a.Mode, a.DoneFlag, a.Backdrop, a.BattleFlag, a.Rest),
                 (b.Id, b.Number, b.Label, b.Mode, b.DoneFlag, b.Backdrop, b.BattleFlag, b.Rest));
-            Assert.Equal(a.Actors ?? [], b.Actors ?? []);
+            Assert.Equal(a.Entities ?? [], b.Entities ?? []);
             Assert.Equal(a.Nodes.Count, b.Nodes.Count);
             foreach (var (x, y) in a.Nodes.Zip(b.Nodes))
             {
@@ -370,7 +370,7 @@ public class ScriptImportTests
         Assert.Equal("Healing Potion", names[RecordId.Hex(RecordTypes.Item, 0x1004)]);
 
         var named = Build(RomVersionId.Na10).Records
-            .SelectMany(r => (r.Actors ?? []).Concat(r.Nodes.Select(n => n.Speaker).OfType<RecordId>()).Concat(Ops([r]).SelectMany(Named)))
+            .SelectMany(r => (r.Entities ?? []).Concat(r.Nodes.Select(n => n.Speaker).OfType<RecordId>()).Concat(Ops([r]).SelectMany(Named)))
             .Where(id => id.Type is RecordTypes.Entity or RecordTypes.Item or RecordTypes.Spell)
             .Distinct().ToList();
         Assert.NotEmpty(named);

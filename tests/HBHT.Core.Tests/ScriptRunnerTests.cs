@@ -415,7 +415,7 @@ public class ScriptRunnerTests
     {
         var script = Script(ScriptMode.Cutscene,
             Line(0, "", 1, new ScriptOp.ActorSpawn(Trahern, 2), new ScriptOp.ActorAnimate(Trahern, RecordIds.Request(5))),
-            Line(1, "Ta-da.", null, End)) with { Actors = [Trahern] };
+            Line(1, "Ta-da.", null, End)) with { Entities = [Trahern] };
 
         var run = Start(script);
 
@@ -656,7 +656,7 @@ public class ScriptRunnerTests
     {
         var run = Start(Script(ScriptMode.Cutscene,
             Spoken(0, Trahern, "Look.", null, new ScriptOp.CameraTime(90),
-                new ScriptOp.CameraCutTo { Mark = 3 }, new ScriptOp.CameraTurnTo { Mark = 4 }, new ScriptOp.CameraLookAt { Actor = Alaron })),
+                new ScriptOp.CameraCutTo { Mark = 3 }, new ScriptOp.CameraTurnTo { Mark = 4 }, new ScriptOp.CameraLookAt { Entity = Alaron })),
             start: new ScriptStart(Marks: 10));
 
         Assert.Equal(
