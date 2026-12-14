@@ -606,7 +606,10 @@ public enum WanderFlags
 /// <summary>A point npcs and encounters wander between. Each names its home node.</summary>
 /// <param name="WanderRadius">How far a wanderer can stray from its goal before it walks back.</param>
 /// <param name="Scatter">Each visit's goal is up to this far from the node, in a random direction.</param>
-/// <param name="Chance">The chance of going on to <see cref="Next"/>[1] rather than [0].</param>
+/// <param name="Chance">
+/// The chance of going on to <see cref="Next"/>[1] rather than [0], as a fraction from 0 to 1: the original's float, which isn't a
+/// whole percent for most base nodes.
+/// </param>
 /// <param name="Wait">Ticks before moving on.</param>
 /// <param name="Flags">What wanderers do at the node.</param>
 /// <param name="Next">The nodes that follow, in the same chunk.</param>

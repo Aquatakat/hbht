@@ -21,7 +21,8 @@ namespace HBHT.Plugins.Records;
 /// <param name="FallFog">The fog that comes with rain or snow: a share from the first to the second.</param>
 /// <param name="Fog">The fog of a foggy spell of weather: a share from the first to the second.</param>
 /// <param name="WindChance">
-/// The chance, each frame of the clock, that the wind turns, and separately that its speed changes.
+/// The chance, each frame of the clock, that the wind turns, and separately that its speed changes, as a fraction from 0 to 1: the
+/// original's float (0.05), which × 100 isn't a whole percent in single precision.
 /// </param>
 /// <param name="WindTurn">How far the wind's direction can move in X and Z when it turns, before it's normalised.</param>
 /// <param name="WindRise">How far it can move in Y: more often down than up.</param>

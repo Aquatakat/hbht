@@ -61,7 +61,7 @@ public sealed record MoonImages([property: RefersTo(RecordTypes.Image)] RecordId
 /// <param name="Image">Which of <see cref="SkyRecord.CloudImages"/>.</param>
 /// <param name="X">Where it starts, within 750 of the camera.</param>
 /// <param name="Z">Where it starts, within 750 of the camera, as <paramref name="X"/>.</param>
-/// <param name="Alpha">Its alpha before its distance fades it (its colour is the sky's cloud colour).</param>
+/// <param name="Alpha">Its alpha before its distance fades it, 0 to 255 as a colour's (its colour is the sky's cloud colour).</param>
 /// <param name="Cover">
 /// The cloud cover from which it shows, 0.2 to 1 (<c>cloudStruct.f3</c>, against <c>gGlobals.cloudsFloat</c>,
 /// which nothing sets from 1, so all show).
