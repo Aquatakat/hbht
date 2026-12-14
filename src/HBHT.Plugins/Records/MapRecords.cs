@@ -745,9 +745,9 @@ public sealed record EncounterObject(
     [JsonIgnore]
     public override RecordId? EncounterFlag => Used?.Flag;
 
-    /// <summary>An encounter hunts unless it says otherwise.</summary>
+    /// <summary>An encounter hunts only if it says so, as every base encounter does.</summary>
     [JsonPropertyOrder(-1)]
-    public override bool Hunts { get; init; } = true;
+    public override bool Hunts { get; init; }
 }
 
 /// <summary>

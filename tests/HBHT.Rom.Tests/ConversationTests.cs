@@ -217,7 +217,7 @@ public sealed class ConversationTests(Na10Import fixture)
         var home = ChunkRecord.ObjectId(MapId, 0);
         PartyObject party = (dialogue is { } script
             ? (PartyObject)new NpcObject(1, new Vector3(10, 0, 10), 20, null, Entity, home, flags, script)
-            : new EncounterObject(1, new Vector3(10, 0, 10), 20, null, Entity, home, flags, [], null, 0, 0))
+            : new EncounterObject(1, new Vector3(10, 0, 10), 20, null, Entity, home, flags, [], null, 0, 0) { Hunts = true })
             with { Used = withUsed ? new FlagWrite(SpareFlag(game)) : null };
         var map = LoadedMap.Activate(TestChunk.Of(MapId, [node, party]), Worlds.Chunk(), game.Flags, game.Memory, Kinds.Container, game.Party, new Lcg());
         var world = Worlds.Ground(-50, 80);

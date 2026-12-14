@@ -28,7 +28,7 @@ public class DialogueWandererSoundTests
         var record = new DbRecord(Talker, "Amann", null, new EntityBody(RecordId.Hex(RecordTypes.Actor, 1), 0.55f, 1, 2), sounds);
         var plugins = temp.Aidyn(("dialogentities.json", JsonSerializer.Serialize(new[] { record }, PluginJson.Options)), WandererData.File);
         var node = new WanderNodeObject(0, new Vector3(5, 0, 5), 0, null, 2, 0, 0, 1000, WanderFlags.Move, []);
-        var party = new EncounterObject(1, new Vector3(5, 0, 5), 20, null, Talker, ChunkRecord.ObjectId(MapId, 0), PartyFlags.Walks, [], null, 0, 0);
+        var party = new EncounterObject(1, new Vector3(5, 0, 5), 20, null, Talker, ChunkRecord.ObjectId(MapId, 0), PartyFlags.Walks, [], null, 0, 0) { Hunts = true };
         var map = LoadedMap.Activate(TestChunk.Of(MapId, [node, party]), Worlds.Chunk(0), ItemData.Flags(), new MapObjectMemory(BattleData.Memory), Kinds.Container, ItemData.NewParty(), new Lcg());
         return Assert.Single(new Wanderers(plugins).Load(map, 20, Worlds.Flat(), new MapObjectMemory(BattleData.Memory)));
     }

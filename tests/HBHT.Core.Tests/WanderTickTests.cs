@@ -116,7 +116,7 @@ public class WanderTickTests
     private static PartyObject PartyAt(Vector3 at, float leash, PartyFlags flags = PartyFlags.Walks, RecordId? dialogue = null) =>
         dialogue is { } script
             ? new NpcObject(PartyIndex, at, leash, null, RecordId.Hex(RecordTypes.Entity, 0x300), Voxel(0), flags, script)
-            : new EncounterObject(PartyIndex, at, leash, null, RecordId.Hex(RecordTypes.Entity, 0x300), Voxel(0), flags, [], null, 0, 0);
+            : new EncounterObject(PartyIndex, at, leash, null, RecordId.Hex(RecordTypes.Entity, 0x300), Voxel(0), flags, [], null, 0, 0) { Hunts = true };
 
     private sealed record Setup(Wanderer Wanderer, LoadedMap Map, CollisionWorld World)
     {
@@ -605,7 +605,7 @@ public class WanderersTickTests(WanderersFixture fixture) : IClassFixture<Wander
     public void TickWeighsEveryWandererAndReturnsTheHuntersThatAmbush()
     {
         var node = new WanderNodeObject(0, new Vector3(5, 0, 5), 0, null, 2, 0, 0, 1000, WanderFlags.Move, []);
-        var party = new EncounterObject(1, new Vector3(5, 0, 5), 20, null, WanderersFixture.Entity, ChunkRecord.ObjectId(ChunkId, 0), PartyFlags.Walks, [], null, 0, 0);
+        var party = new EncounterObject(1, new Vector3(5, 0, 5), 20, null, WanderersFixture.Entity, ChunkRecord.ObjectId(ChunkId, 0), PartyFlags.Walks, [], null, 0, 0) { Hunts = true };
         var map = LoadedMap.Activate(TestChunk.Of(ChunkId, [node, party]), Worlds.Chunk(0), ItemData.Flags(), new MapObjectMemory(BattleData.Memory), Kinds.Container, ItemData.NewParty(), new Lcg());
         var world = Worlds.Flat();
         var wanderers = new Wanderers(fixture.Plugins);
@@ -635,7 +635,7 @@ public class WanderersTickTests(WanderersFixture fixture) : IClassFixture<Wander
     {
         // Setup 9's seventh battle: Alaron ran at the Wolves, then sneaked as they closed, and 1.0's byte was 3 (0x8000FAD4).
         var node = new WanderNodeObject(0, new Vector3(5, 0, 5), 0, null, 2, 0, 0, 1000, WanderFlags.Move, []);
-        var party = new EncounterObject(1, new Vector3(5, 0, 5), 20, null, WanderersFixture.Entity, ChunkRecord.ObjectId(ChunkId, 0), PartyFlags.Walks, [], null, 0, 0);
+        var party = new EncounterObject(1, new Vector3(5, 0, 5), 20, null, WanderersFixture.Entity, ChunkRecord.ObjectId(ChunkId, 0), PartyFlags.Walks, [], null, 0, 0) { Hunts = true };
         var map = LoadedMap.Activate(TestChunk.Of(ChunkId, [node, party]), Worlds.Chunk(0), ItemData.Flags(), new MapObjectMemory(BattleData.Memory), Kinds.Container, ItemData.NewParty(), new Lcg());
         var world = Worlds.Flat();
         var wanderers = new Wanderers(fixture.Plugins);
@@ -658,7 +658,7 @@ public class WanderersTickTests(WanderersFixture fixture) : IClassFixture<Wander
     public void WanderersStepAsFarFromTheAimAsTheirReach()
     {
         var node = new WanderNodeObject(0, new Vector3(5, 0, 5), 0, null, 2, 0, 0, 1000, WanderFlags.Move, []);
-        var party = new EncounterObject(1, new Vector3(5, 0, 5), 20, null, WanderersFixture.Entity, ChunkRecord.ObjectId(ChunkId, 0), PartyFlags.Walks, [], null, 0, 0);
+        var party = new EncounterObject(1, new Vector3(5, 0, 5), 20, null, WanderersFixture.Entity, ChunkRecord.ObjectId(ChunkId, 0), PartyFlags.Walks, [], null, 0, 0) { Hunts = true };
         var map = LoadedMap.Activate(TestChunk.Of(ChunkId, [node, party]), Worlds.Chunk(0), ItemData.Flags(), new MapObjectMemory(BattleData.Memory), Kinds.Container, ItemData.NewParty(), new Lcg());
         var world = Worlds.Flat();
         var wanderers = new Wanderers(fixture.Plugins);

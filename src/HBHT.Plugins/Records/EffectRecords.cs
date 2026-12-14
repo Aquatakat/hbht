@@ -165,7 +165,7 @@ public sealed record PoisonEffect(Magnitude Amount) : Effect;
 /// <param name="DayOnly">It heals only while it's day.</param>
 /// <param name="Amount">What it heals at the cast's level, or none for just the margin's.</param>
 /// <param name="PerMargin">Hit points for each point of the cast's margin after the resist step; a potion's margin is 0, an enchantment's its level.</param>
-public sealed record HealPerRoundEffect(bool DayOnly = true, Magnitude? Amount = null,
+public sealed record HealPerRoundEffect(bool DayOnly = false, Magnitude? Amount = null,
     int PerMargin = 0) : Effect;
 
 /// <summary>

@@ -313,7 +313,7 @@ public class WandererReachTests
         var entity = RecordId.Hex(RecordTypes.Entity, 0x300);
         PartyObject party = talks
             ? new NpcObject(0, Vector3.Zero, 20, null, entity, null, flags, RecordId.Hex(RecordTypes.Script, 1))
-            : new EncounterObject(0, Vector3.Zero, 20, null, entity, null, flags, [], null, 0, 0);
+            : new EncounterObject(0, Vector3.Zero, 20, null, entity, null, flags, [], null, 0, 0) { Hunts = true };
         var map = LoadedMap.Activate(TestChunk.Of(MapId, [party]), Worlds.Chunk(0), ItemData.Flags(), new MapObjectMemory(BattleData.Memory), Kinds.Container, ItemData.NewParty(), new Lcg());
         return new Wanderer(map, party, new EntityBody(RecordId.Hex(RecordTypes.Actor, 1), 0.5f, scale, 2), new Body(new Vector3(0, 0.5f, 0), 0.5f, scale), 10, WandererData.Rules);
     }

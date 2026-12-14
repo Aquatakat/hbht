@@ -15,7 +15,7 @@ public class MapObjectPresenceTests
     private static PartyObject Party(RecordId? dialogue) =>
         (dialogue is { } script
             ? (PartyObject)new NpcObject(0, Vector3.Zero, 5, null, Entity, null, PartyFlags.None, script)
-            : new EncounterObject(0, Vector3.Zero, 5, null, Entity, null, PartyFlags.None, [], null, 1, 1))
+            : new EncounterObject(0, Vector3.Zero, 5, null, Entity, null, PartyFlags.None, [], null, 1, 1) { Hunts = true })
         with
         {
             Enabled = new FlagGate(Flag(10)),

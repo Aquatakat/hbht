@@ -123,7 +123,7 @@ public sealed class WandererParityTests(Na10Import fixture)
                 new(1, nodeAt + new Vector3(6, 0, 3), 0, null, 1, 1, 0.5f, random.Next(1, 400), WanderFlags.Move, [Voxel(0)]),
             ];
             PartyObject partyObject = hunts
-                ? new EncounterObject(PartyIndex, Vector3.Zero, leash, null, RecordId.Hex(RecordTypes.Entity, 0x300), Voxel(0), PartyFlags.Walks, [], null, 0, 0)
+                ? new EncounterObject(PartyIndex, Vector3.Zero, leash, null, RecordId.Hex(RecordTypes.Entity, 0x300), Voxel(0), PartyFlags.Walks, [], null, 0, 0) { Hunts = true }
                 : new NpcObject(PartyIndex, Vector3.Zero, leash, null, RecordId.Hex(RecordTypes.Entity, 0x300), Voxel(0), PartyFlags.Walks, RecordId.Hex(RecordTypes.Script, 1));
             var map = LoadedMap.Activate(TestChunk.Of(ChunkId, [.. nodes, partyObject]), Worlds.Chunk(0), game.Flags, new MapObjectMemory(BattleData.Memory), Kinds.Container,
                 party, new Lcg());

@@ -657,8 +657,8 @@ public sealed class ValidationTests : IDisposable
         Assert.Equal(new NoticeShare(0.4f, Hides: true), good.Notice.Otherwise);
         Assert.Equal(RecordId.Parse("aidyn:stat/0"), good.Notice.Stat);
         var objects = set.Get<ChunkRecord>(RecordId.Parse("mymod:chunk/isle")).Objects.Cast<PartyObject>().ToList();
-        // An encounter hunts and an npc doesn't unless it says otherwise.
-        Assert.Equal([true, true, false, false], objects.Select(o => o.Hunts));
+        // Neither an encounter nor an npc hunts unless it says so.
+        Assert.Equal([false, true, false, false], objects.Select(o => o.Hunts));
         Assert.Equal(RecordId.Parse("mymod:wanderers/1"), objects[0].Wanderers);
         Assert.Null(objects[3].Wanderers);
         Assert.Equal(

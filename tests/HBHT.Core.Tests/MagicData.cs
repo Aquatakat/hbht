@@ -82,7 +82,7 @@ internal static class MagicData
     public static readonly SpellRecord DispelNaming = Spell(0x0322, "Dispel Naming", BaseSchools.Unschooled, [new DispelEffect(BaseSchools.Naming)],
         type: SpellTargetType.Area, count: SpellTargetCount.All, ai: 81);
 
-    public static readonly SpellRecord Photosynthesis = Spell(0x0339, "Photosynthesis", BaseSchools.Star, [new HealPerRoundEffect(PerMargin: 1)], Cast,
+    public static readonly SpellRecord Photosynthesis = Spell(0x0339, "Photosynthesis", BaseSchools.Star, [new HealPerRoundEffect(DayOnly: true, PerMargin: 1)], Cast,
         ai: 83);
 
     public static readonly SpellRecord VsNaming = Spell(0x031E, "vs. Naming", BaseSchools.Unschooled,
