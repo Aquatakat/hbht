@@ -92,5 +92,5 @@ internal static class BodySoundImporter
     }
 
     private static SoundKey Key(RomSoundKey key, IReadOnlyList<int> sounds) =>
-        new(key.Frac, Requests.Id(key.Request), [.. key.Ids.Select(id => Sequence(sounds[id]))]);
+        new(SoundKey.Share(key.Frac), Requests.Id(key.Request), [.. key.Ids.Select(id => Sequence(sounds[id]))]);
 }

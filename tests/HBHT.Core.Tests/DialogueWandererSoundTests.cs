@@ -43,10 +43,10 @@ public class DialogueWandererSoundTests
     [Fact]
     public void ADialogueEntitysWandererStepsAudibly()
     {
-        var wanderer = Load(new BodySounds(1, [new SoundKey(65500, RecordIds.Request(Walk), [Step])]));
+        var wanderer = Load(new BodySounds(1, [new SoundKey(1, RecordIds.Request(Walk), [Step])]));
         var none = RecordId.Hex(RecordTypes.Sequence, 0);
         var surfaces = Enumerable.Range(0, 26)
-            .Select(s => new FootstepSurface(null, s == Grass ? new SoundKey(65500, RecordIds.Request(Walk), [Step]) : null, null)).ToList();
+            .Select(s => new FootstepSurface(null, s == Grass ? new SoundKey(1, RecordIds.Request(Walk), [Step]) : null, null)).ToList();
         var sounds = new SoundsRecord(RecordId.Decimal(RecordTypes.Sounds, 0),
             new MenuSounds(none, none, none, none, none, none, none, none, none, none),
             [], none, none, none, [], none, [], none, none, [null, new BodyKind(0.5f, surfaces)]);
@@ -67,7 +67,7 @@ public class DialogueWandererSoundTests
     {
         public bool Equals(BodySounds? a, BodySounds? b) =>
             a is not null && b is not null && a.Kind == b.Kind && a.Keys.Count == b.Keys.Count
-            && a.Keys.Zip(b.Keys).All(k => (k.First.Frac, k.First.Request) == (k.Second.Frac, k.Second.Request) && k.First.Sounds.SequenceEqual(k.Second.Sounds));
+            && a.Keys.Zip(b.Keys).All(k => (k.First.At, k.First.Request) == (k.Second.At, k.Second.Request) && k.First.Sounds.SequenceEqual(k.Second.Sounds));
 
         public int GetHashCode(BodySounds? s) => s?.Kind ?? 0;
     }

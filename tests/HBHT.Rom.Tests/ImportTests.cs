@@ -181,7 +181,7 @@ public sealed class ImportTests(Na10Import fixture)
         Assert.Equal((2, 8), (alaron.Kind, alaron.Keys.Count));
         Assert.Equal(["0x06C1", "0x06C2"], alaron.Keys.Single(k => k.Request == Requests.Id(7)).Sounds.Select(s => s.Key).Distinct().Order());
         var grass = engineSounds.Kinds[2]!.Surfaces[4].Walk!;
-        Assert.Equal((65500, Requests.Id(2), "0x0649"), (grass.Frac, grass.Request, grass.Sounds.Select(s => s.Key).Order().First()));
+        Assert.Equal((1d, Requests.Id(2), "0x0649"), (grass.At, grass.Request, grass.Sounds.Select(s => s.Key).Order().First()));
         Assert.Null(engineSounds.Kinds[0]);
         Assert.Contains(set.All<ItemRecord>(RecordTypes.Item), w => w.Weapon?.Sounds is [_, _]);
         Assert.Equal(59, set.All<SpellRecord>(RecordTypes.Spell).Count(s => s.Presentation?.Sound is not null));

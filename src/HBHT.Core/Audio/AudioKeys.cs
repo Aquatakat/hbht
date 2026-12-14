@@ -58,8 +58,8 @@ public sealed class AudioKeys(ISoundOutput audio, SoundsRecord sounds, IRandom r
     /// <summary>How far from what the camera looks at bodies are stepped at all (<c>Players+0x68</c>).</summary>
     public const float Reach = 50;
 
-    /// <summary>The frac that's an animation's whole length (<c>0x800D205C</c>).</summary>
-    public const float WholeFrac = 65500;
+    /// <summary>1.0's number for an animation's whole length (<c>0x800D205C</c>), a key's <see cref="SoundKey.At"/> of 1.</summary>
+    public const float WholeFrac = SoundKey.Whole;
 
     /// <summary>The camera's eye, which sounds pan from, set before bodies step.</summary>
     public Vector3 Eye { get; set; }

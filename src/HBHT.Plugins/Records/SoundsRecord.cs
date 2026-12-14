@@ -49,12 +49,26 @@ public sealed record TimedSound([property: RefersTo(RecordTypes.Sequence)] Recor
 
 /// <summary>
 /// A point in a body's animation that plays a sound (an audio key, <c>AudioKeys.PlayEntityKey</c>): on the tick the
-/// animation started by <paramref name="Request"/> reaches <c>Frac / 65500</c> of its length, at least its first frame.
+/// animation started by <paramref name="Request"/> reaches <paramref name="At"/> of its length, at least its first frame.
 /// </summary>
-/// <param name="Frac">How far through the animation it plays, as a number over 65500 (65500 is the end).</param>
+/// <param name="At">
+/// How far through the animation it plays, a share from 0 (the first frame) to 1 (the last). 1.0 gives it as a whole number
+/// over 65500, which the core works from (<see cref="Frac"/>): every base key's is a whole number of 65500ths.
+/// </param>
 /// <param name="Request">The animation request (<c>aidyn:request/n</c>) whose animation it's keyed to.</param>
 /// <param name="Sounds">One plays at random. With none, the body's weapon's sound plays, in combat.</param>
-public sealed record SoundKey([property: KeepZero] int Frac, [property: RefersTo(RecordTypes.Request)] RecordId Request, [property: RefersTo(RecordTypes.Sequence)] IReadOnlyList<RecordId> Sounds);
+public sealed record SoundKey([property: KeepZero] double At, [property: RefersTo(RecordTypes.Request)] RecordId Request, [property: RefersTo(RecordTypes.Sequence)] IReadOnlyList<RecordId> Sounds)
+{
+    /// <summary>1.0's whole length of an animation, as a key gives it (<c>0x800D205C</c>).</summary>
+    public const int Whole = 65500;
+
+    /// <summary><see cref="At"/> as 1.0's whole number over <see cref="Whole"/>, the nearest.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int Frac => (int)Math.Round(At * Whole);
+
+    /// <summary>A key at 1.0's whole number over <see cref="Whole"/>.</summary>
+    public static double Share(int frac) => (double)frac / Whole;
+}
 
 /// <summary>A body's sounds: its kind, which its footsteps go by, and its voice's and weapon's keys.</summary>
 /// <param name="Kind">An index into <see cref="SoundsRecord.Kinds"/>. Kind 0 makes no sound at all.</param>
