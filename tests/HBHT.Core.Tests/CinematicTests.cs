@@ -161,7 +161,7 @@ public class CinematicTests
     public void ARecordWithoutAnAspectIsFramedForTheConsole()
     {
         var record = JsonSerializer.Deserialize<CinematicRecord>(
-            """{ "id": "aidyn:cinematic/0", "title": null, "shots": [], "doneFlag": "aidyn:flag/3" }""", PluginJson.Options)!;
+            """{ "id": "aidyn:cinematic/0", "title": null, "shots": [], "done": "aidyn:flag/3" }""", PluginJson.Options)!;
 
         Assert.Equal(4f / 3, record.Aspect);
     }

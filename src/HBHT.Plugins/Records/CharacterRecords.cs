@@ -52,7 +52,7 @@ public sealed record EntityRecord(
 /// Its school (<c>aidyn:school/n</c>): whose spells it can learn, with the unschooled's, or every school's for one that
 /// <see cref="SchoolRecord.LearnsEverySchool"/>, unless it says which itself (<paramref name="Learns"/>).
 /// </param>
-/// <param name="TrueName">It has a True Name, which spells that need one can use on it. Alaron gets his from <paramref name="TrueNameFlag"/>.</param>
+/// <param name="TrueName">It has a True Name, which spells that need one can use on it. Alaron gets his from <paramref name="TrueNameLearned"/>.</param>
 /// <param name="Heavy">Spells that need a heavy target work on it (<c>Magic_IsHeavy</c>).</param>
 /// <param name="Level">Its level, which sets the experience it starts with (the progression table's) and adds to its hit points.</param>
 /// <param name="Attributes">
@@ -77,7 +77,7 @@ public sealed record EntityRecord(
 /// The loot table a beaten enemy rolls (<c>Combat.AddChestLoot</c>, <c>0x8005E0F0</c>), or none: the importer's loot record <c>0x7FF</c> + the
 /// entity's chest byte (its <c>+0x7E</c>), none for 0.
 /// </param>
-/// <param name="TrueNameFlag">
+/// <param name="TrueNameLearned">
 /// While this flag is set, the character has a True Name even if <paramref name="TrueName"/> is false. It's Alaron's, set when
 /// the Roog cinematic ends (<c>CharExp::Init</c>).
 /// </param>
@@ -109,7 +109,7 @@ public sealed record EntitySheet(
     [property: KeyedList(nameof(Resistance.Element))] IReadOnlyList<Resistance> Resistances,
     int Experience,
     [property: RefersTo(RecordTypes.Loot)] RecordId? Loot,
-    [property: RefersTo(RecordTypes.Flag)] RecordId? TrueNameFlag = null,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? TrueNameLearned = null,
     [property: RefersTo(RecordTypes.Item)] RecordId? SoleWeapon = null,
     [property: RefersTo(RecordTypes.School)] IReadOnlyList<RecordId>? Learns = null)
 {
@@ -169,7 +169,7 @@ public sealed record EntityWeapons([property: RefersTo(RecordTypes.Item)] Record
 /// refuses a target whose entity is the entity list's place <c>0xAC</c>, and <c>Combatant.CanCast</c> (<c>0x80060C38</c>) a
 /// caster or target in <c>Combat.ShadowSlot</c> (<c>0x800D94CC</c>).
 /// </param>
-/// <param name="BossFlag">
+/// <param name="Defeated">
 /// The flag a won battle sets with it among the enemy list's first four (<c>Combat.SetKillFlags</c>, <c>0x80067860</c>, by the
 /// jump table <c>0x800D2B60</c>), however the battle started and whether it fell or not.
 /// </param>
@@ -191,7 +191,7 @@ public sealed record EntityCombat(
     FleeSay? Flee = null,
     bool Rooted = false,
     bool Untargetable = false,
-    [property: RefersTo(RecordTypes.Flag)] RecordId? BossFlag = null,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? Defeated = null,
     [property: RefersTo(RecordTypes.Ai)] RecordId? Ai = null,
     AiStyle? Style = null,
     IReadOnlyList<StyleSwap>? Restyle = null,
@@ -572,7 +572,7 @@ public sealed record SpellRecord(
 }
 
 /// <summary>Whom a spell takes, and how its area is placed.</summary>
-/// <param name="Type">Which side it takes.</param>
+/// <param name="Kind">Which side it takes.</param>
 /// <param name="Count">How many it takes.</param>
 /// <param name="Placed">
 /// The caster places its area, and its range is about that point (state 11): the ROM's <c>unk1E</c> bit 0x10, which <c>CanCast</c>,
@@ -590,7 +590,7 @@ public sealed record SpellRecord(
 /// </param>
 /// <param name="AnyDistance">Its target may be any distance off, whatever its range, but still in sight (<c>CanCast</c>): Sense Aura.</param>
 public sealed record SpellTargeting(
-    SpellTargetType Type,
+    SpellTargetType Kind,
     SpellTargetCount Count,
     bool Placed = false,
     bool Blast = false,

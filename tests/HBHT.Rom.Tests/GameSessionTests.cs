@@ -378,7 +378,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         Assert.DoesNotContain(ops, o => o is ScriptOp.BattleArena);
 
         // The script's op leaves arena 0, a forest; the conversation's end chooses by the terrain, arena 26 (M19) alone.
-        var scripted = BattleSetup.Scripted([], Battlefield.Chunk(0), 0, 0, cutScene: false, dialogue.BattleFlag);
+        var scripted = BattleSetup.Scripted([], Battlefield.Chunk(0), 0, 0, cutScene: false, dialogue.Won);
         var place = chunk.Chunk.Id;
         var ending = new ScriptEnding(ScriptEndKind.Battle, null, scripted, 0, Camp: false, false);
         var game = GameState.NewGame(Data.Set);
@@ -507,7 +507,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         var (place, terrain) = session.Trek.Here();
         var setup = BattleSetup.WithParty(BattleSource.Encounter, id, rats, place, terrain, ambush: false) with { Arena = Battlefield.Chunk(1) };
         if (flag is { } f)
-            setup = setup with { EncounterFlag = f, Rules = Data.Set.All<ScriptRecord>().FirstOrDefault(s => s.BattleFlag == f)?.BattleRules };
+            setup = setup with { EncounterFlag = f, Rules = Data.Set.All<ScriptRecord>().FirstOrDefault(s => s.Won == f)?.BattleRules };
         session.CueBattle(setup);
         var step = SessionStep.Trek;
         for (var i = 0; i < 200 && step != SessionStep.BattleCued; i++)
@@ -797,7 +797,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         session.MenuClosed(PauseExit.Theatre(cinematic));
         Assert.Equal(new Transition.PlayCinematic(cinematic), host.Transitions[^1]);
         PlayOut(session);
-        Assert.True(session.Game.Flags.IsSet(cinematic.DoneFlag));
+        Assert.True(session.Game.Flags.IsSet(cinematic.Done));
         Assert.Equal(new Transition.ReopenMenu(Theatre: true), TickUntilReopened(session, host));
     }
 
@@ -837,7 +837,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         var length = opening.Shots.Sum(s => s.Length);
         Assert.InRange(ticks, length - 2 * opening.Shots.Count, length + 2 * opening.Shots.Count + 4);
         Assert.Equal([typeof(Transition.EndCinematic)], host.Transitions.Select(t => t.GetType()));
-        Assert.True(session.Game.Flags.IsSet(opening.DoneFlag));
+        Assert.True(session.Game.Flags.IsSet(opening.Done));
         Assert.Equal((GameMode.Trek, null), (session.Mode, session.Cinematic));
         Assert.Equal(new Transition.ReopenMenu(Theatre: true), TickUntilReopened(session, host));
 

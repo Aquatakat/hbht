@@ -174,7 +174,7 @@ public sealed class PlaythroughBattleTests(Na10Import fixture, ITestOutputHelper
         // turn. With no hit for three minutes, the battle is won outright, said as a stalemate, its flag (3758) set as a win's.
         var overworld = RecordId.Decimal(RecordTypes.MapSet, 0);
         var (id, map, npc) = Data.Of<NpcObject>().Single(n => n.Map.MapSet == overworld && n.Map.Name == "B06" && n.Object.Index == 5);
-        var flag = npc.BattleFlag!.Value;
+        var flag = npc.Won!.Value;
         Assert.Equal(Flag(3758), flag);
         var start = new GameStart(Set.Get<MapSetRecord>(map.MapSet), map.Name, npc.Position + new Vector3(0, 2, 1.2f), new Vector2(0, -1), SetDown: true);
         var pilot = new BattlePilot();

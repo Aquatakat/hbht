@@ -84,7 +84,7 @@ public sealed class CharacterImportTests(Na10Import fixture)
         Assert.Equal([18, 12, 15, 15, 15, 30], Enumerable.Range(0, 6).Select(n => sheet.Attributes[RecordIds.Stat(n)]));
         Assert.Equal(6, sheet.Attributes.Count);
         Assert.False(sheet.TrueName);
-        Assert.Equal(RecordId.Decimal(RecordTypes.Flag, 590), sheet.TrueNameFlag);
+        Assert.Equal(RecordId.Decimal(RecordTypes.Flag, 590), sheet.TrueNameLearned);
         Assert.True(sheet.Heavy);
         Assert.Equal(((RecordId?)BaseAspects.Solar, RomIds.School(MagicSchool.Chaos), EntityCategory.Party),
             (sheet.Aspect, sheet.School, sheet.Category));
@@ -145,7 +145,7 @@ public sealed class CharacterImportTests(Na10Import fixture)
 
         // 221 entities with sheets and the 33 dialogue entities that are not an entity too: 254.
         Assert.Equal(254, entities.Count);
-        Assert.Equal([Alaron], entities.Where(e => e.Sheet?.TrueNameFlag is not null).Select(e => e.Id));
+        Assert.Equal([Alaron], entities.Where(e => e.Sheet?.TrueNameLearned is not null).Select(e => e.Id));
     }
 
     /// <summary>The flags of each recruitable member (<c>Party::CheckFlags</c>), from the engine's table in 1.0, and whose sheets the game keeps.</summary>

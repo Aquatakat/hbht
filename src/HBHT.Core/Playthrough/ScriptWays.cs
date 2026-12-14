@@ -333,7 +333,7 @@ public sealed class ScriptWays
                 runner.Choose(choice);
             }
             var ending = runner.Ending!;
-            if (s.DoneFlag is { } done)
+            if (s.Done is { } done)
                 Write(done, true);
             if (s.Mode == ScriptMode.Cutscene)
                 Fire(GameEvents.ScriptEnded, s.Id);
@@ -393,7 +393,7 @@ public sealed class ScriptWays
                             _tookOver = true;
                             if (owner._plugins.TryGet<CinematicRecord>(play.Cinematic) is { } cinematic)
                             {
-                                Write(cinematic.DoneFlag, true);
+                                Write(cinematic.Done, true);
                                 _tookOver = false;
                                 Fire(GameEvents.CinematicEnded, cinematic.Id);
                                 _tookOver = true;

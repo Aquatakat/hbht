@@ -264,7 +264,7 @@ internal static class MapImporter
                 MinSize = kept ? m.MinSize : 0,
                 MaxSize = kept ? m.MaxSize : 0,
                 Loot = OptionalDb(m.Loot),
-                BattleFlag = OptionalFlag(o.FlagC),
+                Won = OptionalFlag(o.FlagC),
                 BattleRules = Rules(o.FlagC),
             };
         }

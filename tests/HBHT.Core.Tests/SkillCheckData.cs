@@ -70,7 +70,7 @@ internal static class SkillActionData
         0 => ([new SkillAction("alchemy", Line(454), SkillActionPlaces.Menu, Craft: CraftManner.Potion,
             Text: new ActionText(Says(456), Failed: Says(455), Missing: Says(457), Flask: new CraftLines(Says(459), Says(458), Says(460))))], null),
         2 => ([LayOnHands, HealWithHerbs, Restore], Line(465)),
-        4 => ([new SkillAction("armorcraft", Line(462), SkillActionPlaces.Menu, Craft: CraftManner.Armor,
+        4 => ([new SkillAction("armorCraft", Line(462), SkillActionPlaces.Menu, Craft: CraftManner.Armor,
             Text: new ActionText(Says(464), Failed: Says(463), None: Says(461)))], null),
         9 => ([Perform], null),
         _ => (null, null),

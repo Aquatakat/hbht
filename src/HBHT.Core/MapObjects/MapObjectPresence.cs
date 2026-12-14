@@ -11,7 +11,7 @@ namespace HBHT.Core.MapObjects;
 public static class MapObjectPresence
 {
     /// <summary>Whether a flag gate holds: whether the flag differs from its <see cref="FlagGate.Invert"/>.</summary>
-    public static bool Holds(FlagGate gate, Func<RecordId, bool> isSet) => isSet(gate.Flag) != gate.Invert;
+    public static bool Holds(FlagGate gate, Func<RecordId, bool> isSet) => isSet(gate.Flag) != gate.Inverted;
 
     /// <summary>
     /// Whether the object is there. Most types are there while their <see cref="MapObject.Visible"/>

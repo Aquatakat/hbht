@@ -63,11 +63,11 @@ public enum FlagOperation
 
 /// <summary>How a derived flag is worked out from other flags.</summary>
 /// <param name="Kind">How the inputs are combined.</param>
-/// <param name="Op">The operation applied to them.</param>
+/// <param name="Operation">The operation applied to them.</param>
 /// <param name="Operand">What value, count and check flags compare with, and what a mask must equal.</param>
 /// <param name="Inputs">At most 16, as the original counts them in 16 bits. A check flag has none.</param>
 /// <param name="Check">A check flag's condition op, one that runs in a formula (<see cref="OpUse.Formula"/>).</param>
-public sealed record FlagFormula(FlagFormulaKind Kind, FlagOperation Op, [property: KeepZero] int Operand, IReadOnlyList<RecordId>? Inputs = null, ScriptOp? Check = null)
+public sealed record FlagFormula(FlagFormulaKind Kind, FlagOperation Operation, [property: KeepZero] int Operand, IReadOnlyList<RecordId>? Inputs = null, ScriptOp? Check = null)
 {
     /// <summary>The flags it works from, at most 16.</summary>
     [RefersTo(RecordTypes.Flag)]
@@ -77,7 +77,7 @@ public sealed record FlagFormula(FlagFormulaKind Kind, FlagOperation Op, [proper
     public string Describe()
     {
         var n = Inputs.Count;
-        var compare = Op switch
+        var compare = Operation switch
         {
             FlagOperation.Equal => "=",
             FlagOperation.Greater => ">",
@@ -85,7 +85,7 @@ public sealed record FlagFormula(FlagFormulaKind Kind, FlagOperation Op, [proper
             FlagOperation.NotEqual => "≠",
             _ => null,
         };
-        return (Kind, Op) switch
+        return (Kind, Operation) switch
         {
             (FlagFormulaKind.Logic, FlagOperation.And) => $"all of {n} set",
             (FlagFormulaKind.Logic, FlagOperation.Or) => $"any of {n} set",
@@ -95,7 +95,7 @@ public sealed record FlagFormula(FlagFormulaKind Kind, FlagOperation Op, [proper
             (FlagFormulaKind.Value, _) when compare is not null => $"{n} as bits {compare} {Operand}",
             (FlagFormulaKind.Count, _) when compare is not null => $"how many of {n} set {compare} {Operand}",
             (FlagFormulaKind.Check, _) when compare is not null => $"{Subject()} {compare} {Operand}",
-            _ => $"{Kind} {Op}, always clear",
+            _ => $"{Kind} {Operation}, always clear",
         };
     }
 

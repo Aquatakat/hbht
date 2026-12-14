@@ -227,7 +227,7 @@ public partial class CharacterPanel : PagePanel
                 traits.Add($"plays by the AI {ai}");
             if (traits.Count > 0)
                 Line(char.ToUpperInvariant(traits[0][0]) + string.Join("; ", traits)[1..] + ".");
-            if (combat.BossFlag is { } boss)
+            if (combat.Defeated is { } boss)
                 Body.AddChild(LinkButton(boss, $"A won battle with it sets flag {boss.Key}"));
         }
         if (_party is null)
@@ -340,7 +340,7 @@ public partial class CharacterPanel : PagePanel
             traits.Insert(1, NameOf(aspect));
         if (c.TrueName)
             traits.Add("True Name");
-        else if (_entity.CharacterSheet.TrueNameFlag is { } flag)
+        else if (_entity.CharacterSheet.TrueNameLearned is { } flag)
             traits.Add($"True Name from {flag}");
         if (c.Heavy)
             traits.Add("heavy");

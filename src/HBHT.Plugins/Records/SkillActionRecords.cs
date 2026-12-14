@@ -16,7 +16,7 @@ namespace HBHT.Plugins.Records;
 /// </remarks>
 /// <param name="Key">Names it within its skill, for a patch: <c>layOnHands</c>.</param>
 /// <param name="Name">Its row's words in the Party tab's popup, and the title of the list it opens there; and in the battle's.</param>
-/// <param name="In">Where it's offered.</param>
+/// <param name="Places">Where it's offered.</param>
 /// <param name="Target">Whom it's used at; none for a craft.</param>
 /// <param name="BattleName">Its row's words in the battle's skill list, where they aren't <see cref="Name"/>.</param>
 /// <param name="Icon">Its row's icon in the battle's skill list; none, and the skill's own.</param>
@@ -39,7 +39,7 @@ namespace HBHT.Plugins.Records;
 public sealed record SkillAction(
     string Key,
     string Name,
-    SkillActionPlaces In,
+    SkillActionPlaces Places,
     ActionTarget? Target = null,
     string? BattleName = null,
     [property: RefersTo(RecordTypes.Image)] RecordId? Icon = null,

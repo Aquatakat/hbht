@@ -344,11 +344,11 @@ public sealed class PluginSet
         {
             var at = $"actions[{action.Key}]";
             var effects = action.Effects ?? [];
-            if (action.In == SkillActionPlaces.None)
+            if (action.Places == SkillActionPlaces.None)
                 yield return ($"{at}.in", "An action is offered in the Party tab (Menu), the battle (Battle) or both.");
             if (action.Craft is not null)
             {
-                if (action.In != SkillActionPlaces.Menu)
+                if (action.Places != SkillActionPlaces.Menu)
                     yield return ($"{at}.in", "A craft is offered in the Party tab alone.");
                 if (action.Target is not null || effects.Count > 0 || action.Check is not null || action.Uses is not null
                     || action.Stamina is not null || action.Offered is not null)
@@ -369,11 +369,11 @@ public sealed class PluginSet
             if (action.Stamina is { Paid: StaminaPaid.OnPass })
                 yield return ($"{at}.stamina.paid", "An action's own Stamina is paid before its check (First); its check's may be paid on a pass.");
             var performance = effects.OfType<PerformanceEffect>().Any();
-            if (performance && (action.Target != ActionTarget.Self || action.In != SkillActionPlaces.Battle || effects.Count > 1))
+            if (performance && (action.Target != ActionTarget.Self || action.Places != SkillActionPlaces.Battle || effects.Count > 1))
                 yield return ($"{at}.effects", "A performance is a battle action's alone, used on its user, with no other effect.");
             if (!performance && action.Target == ActionTarget.Self)
                 yield return ($"{at}.target", "Only a performance is used on its user; an action that heals is used at an ally.");
-            if (effects.OfType<RestoreStatEffect>().Any(r => r.Stats.Count != 1) && action.In.HasFlag(SkillActionPlaces.Battle))
+            if (effects.OfType<RestoreStatEffect>().Any(r => r.Stats.Count != 1) && action.Places.HasFlag(SkillActionPlaces.Battle))
                 yield return ($"{at}.in", "The battle can't ask which stat to restore: an action that chooses one is the Party tab's alone.");
         }
     }
@@ -406,8 +406,8 @@ public sealed class PluginSet
                         yield return ("formula.check", $"Only a formula of the kind Check has a check, and this is a {formula.Kind}.");
                     break;
                 }
-                if (formula.Op is not (FlagOperation.Equal or FlagOperation.Greater or FlagOperation.Less or FlagOperation.NotEqual))
-                    yield return ("formula.op", $"A check is compared with the operand, and {formula.Op} compares nothing.");
+                if (formula.Operation is not (FlagOperation.Equal or FlagOperation.Greater or FlagOperation.Less or FlagOperation.NotEqual))
+                    yield return ("formula.op", $"A check is compared with the operand, and {formula.Operation} compares nothing.");
                 if (formula.Inputs.Count > 0)
                     yield return ("formula.inputs", "A check flag reads its check alone, so it has no inputs.");
                 if (formula.Check is not { } reads)

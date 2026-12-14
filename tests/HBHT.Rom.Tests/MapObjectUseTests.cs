@@ -181,7 +181,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
         // A door whose radius reaches past its map's grid: within its radius but off the grid, the first
         // cell's list counts, which doesn't hold it.
         var play = NewGame();
-        bool Works(MapObject o) => o.Enabled is not { } gate || play.Flag(gate.Flag) != gate.Invert;
+        bool Works(MapObject o) => o.Enabled is not { } gate || play.Flag(gate.Flag) != gate.Inverted;
         foreach (var record in Data.ChunkRecords)
         {
             var grid = record.Grid!;
@@ -304,7 +304,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
     {
         var flags = NewGame().Game.Flags;
         var doors = Data.Of<TeleporterObject>()
-            .Where(t => t.Object.LockLevel > 0 && t.Object.LockFlag is { } flag && flags.TryHandle(flag, out var h) && !flags.IsDerived(h)).ToList();
+            .Where(t => t.Object.LockLevel > 0 && t.Object.Unlocked is { } flag && flags.TryHandle(flag, out var h) && !flags.IsDerived(h)).ToList();
         Assert.NotEmpty(doors);
         var checkedDoors = 0;
         foreach (var (_, map, door) in doors)
@@ -315,7 +315,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
             if (before.LockLevel == 0)
                 continue;
             Assert.Equal(door.LockLevel, before.LockLevel);
-            play.Game.Flags.Set(door.LockFlag!.Value, true);
+            play.Game.Flags.Set(door.Unlocked!.Value, true);
             var loaded = Load(play, map);
             Assert.Equal(0, loaded.Teleporter(door.Index)!.LockLevel);
             Assert.Equal(door.TrapLevel, loaded.Teleporter(door.Index)!.TrapLevel);
@@ -565,7 +565,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
     [Fact]
     public void ALockedDoorAlaronCannotPickShowsHowFarBeyondHimItIsAndStaysLocked()
     {
-        var doors = Data.Of<TeleporterObject>().Where(t => t.Object.LockLevel > 0 && t.Object.TrapLevel == 0 && t.Object.SecretFlag is null).ToList();
+        var doors = Data.Of<TeleporterObject>().Where(t => t.Object.LockLevel > 0 && t.Object.TrapLevel == 0 && t.Object.Found is null).ToList();
         Assert.NotEmpty(doors);
         var shown = 0;
         foreach (var (_, map, door) in doors)
@@ -618,7 +618,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
 
             // Closing it sets the disarm flag and uses the door again.
             play.Use.Accept();
-            if (door.DisarmFlag is { } disarmed)
+            if (door.Disarmed is { } disarmed)
                 Assert.True(play.Flag(disarmed));
             Assert.Equal(0, teleporter.TrapLevel);
             if (locked != 0)
@@ -639,7 +639,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
     [Fact]
     public void ASecretDoorIsFoundWhenUsedAndThenTakesThePlayerThrough()
     {
-        var secrets = Data.Of<TeleporterObject>().Where(t => t.Object.SecretFlag is not null).ToList();
+        var secrets = Data.Of<TeleporterObject>().Where(t => t.Object.Found is not null).ToList();
         Assert.Equal(11, secrets.Count);
         Assert.Equal(["EhudUnder"], secrets.Select(s => Placed(s.Map).Set.Label).Distinct());
         Assert.Equal(["C11", "E03", "E11", "I09"], secrets.Select(s => Placed(s.Map).Chunk.Name).Distinct().Order());
@@ -650,14 +650,14 @@ public sealed class MapObjectUseTests(Na10Import fixture)
         {
             var play = NewGame();
             var loaded = Load(play, map);
-            Assert.False(play.Flag(door.SecretFlag!.Value));
+            Assert.False(play.Flag(door.Found!.Value));
             Assert.Equal(0, loaded.Teleporter(door.Index)!.SecretLevel);
 
             play.Use.Use(loaded, door);
 
             Assert.Equal(TrekPopupKind.Message, play.Use.Popup!.Kind);
             Assert.Equal("You've just discovered a secret door!", play.Use.Popup.Text);
-            Assert.True(play.Flag(door.SecretFlag!.Value));
+            Assert.True(play.Flag(door.Found!.Value));
             Assert.Empty(play.Host.Teleports);
 
             play.Use.Accept();

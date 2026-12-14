@@ -205,38 +205,38 @@ public sealed class ValidationTests : IDisposable
               { "id": "mymod:skill/0", "name": "Herbalism", "description": null, "trainingCost": 500, "baseCap": 10, "cap": 15,
                 "actionsTitle": "Herbalist's Tasks",
                 "actions": [
-                  { "key": "poultice", "name": "Poultice", "in": "Menu, Battle", "target": "OtherAlly", "uses": [{ "item": "aidyn:item/0x0112", "count": 2 }],
+                  { "key": "poultice", "name": "Poultice", "places": "Menu, Battle", "target": "OtherAlly", "uses": [{ "item": "aidyn:item/0x0112", "count": 2 }],
                     "offered": { "from": 8, "least": 1 }, "stamina": { "from": 4, "perLevel": 0, "paid": "First" },
                     "check": { "who": "Chosen", "perLevel": 9, "passesAtTotal": true },
                     "effects": [{ "type": "heal", "amount": { "flat": 3, "perLevel": 2 } }, { "type": "restoreStat", "amount": { "flat": 1 }, "stats": ["aidyn:stat/4"] }],
                     "text": { "done": "{user} binds {target}'s wounds: {amount} back.", "notNeeded": "{target} is whole.", "failed": "{user} fumbles the poultice.",
                       "battleDone": "{user} binds {target}", "battleFailed": "{user} fumbles" } },
-                  { "key": "tinctures", "name": "Brew Tinctures", "in": "Menu", "craft": "Potion",
+                  { "key": "tinctures", "name": "Brew Tinctures", "places": "Menu", "craft": "Potion",
                     "text": { "done": "{user} brews {product}.", "failed": "The tincture spoils.", "missing": "{user} lacks what {product} needs.",
                       "flask": { "done": "Sealed.", "failed": "Cracked.", "missing": "No glass." } } },
-                  { "key": "song", "name": "Song", "in": "Battle", "target": "Self",
+                  { "key": "song", "name": "Song", "places": "Battle", "target": "Self",
                     "effects": [{ "type": "performance", "allies": { "flat": 1.1, "perLevel": 0.02 }, "opponents": { "flat": 0.9 }, "stamina": 2, "staminaPerRound": 1 }],
                     "text": { "battleDone": "{user} sings", "battleFailed": "{user} croaks", "tooWeak": "{user} has no breath",
                       "alreadyPerforming": "{performer} is singing already", "continues": "{user} sings on" } } ] },
               { "id": "mymod:skill/1", "name": "Bad", "description": null, "trainingCost": 500, "baseCap": 10, "cap": 15,
                 "actions": [
-                  { "key": "a", "name": "A", "in": "None", "target": "Ally", "effects": [{ "type": "heal", "low": 1, "high": 2 }],
+                  { "key": "a", "name": "A", "places": "None", "target": "Ally", "effects": [{ "type": "heal", "low": 1, "high": 2 }],
                     "check": { "who": "Best" }, "stamina": { "from": 3 } },
-                  { "key": "b", "name": "B", "in": "Battle", "craft": "Armor", "target": "Ally",
+                  { "key": "b", "name": "B", "places": "Battle", "craft": "Armor", "target": "Ally",
                     "text": { "done": "Made.", "failed": "Not made.", "missing": "No hide." } },
-                  { "key": "c", "name": "C", "in": "Battle", "target": "Ally",
+                  { "key": "c", "name": "C", "places": "Battle", "target": "Ally",
                     "effects": [{ "type": "restoreStat", "amount": { "flat": 1 }, "stats": ["aidyn:stat/0", "aidyn:stat/1"] }],
                     "text": { "battleDone": "{user} restores {amount}", "battleFailed": "{user} fails {target}" } },
-                  { "key": "d", "name": "D", "in": "Menu", "target": "Self",
+                  { "key": "d", "name": "D", "places": "Menu", "target": "Self",
                     "effects": [{ "type": "performance", "allies": {}, "opponents": {} }] },
-                  { "key": "d", "name": "E", "in": "Menu", "text": { "none": "Nothing." } } ] },
+                  { "key": "d", "name": "E", "places": "Menu", "text": { "none": "Nothing." } } ] },
             ]
             """))]);
 
         var herbalism = set.Get<SkillRecord>(RecordId.Parse("mymod:skill/0"))!;
         Assert.Equal("Herbalist's Tasks", herbalism.ActionsTitle);
         var poultice = herbalism.Actions![0];
-        Assert.Equal((SkillActionPlaces.Menu | SkillActionPlaces.Battle, ActionTarget.OtherAlly), (poultice.In, poultice.Target));
+        Assert.Equal((SkillActionPlaces.Menu | SkillActionPlaces.Battle, ActionTarget.OtherAlly), (poultice.Places, poultice.Target));
         Assert.Equal(new Ingredient(RecordId.Parse("aidyn:item/0x0112"), 2), poultice.Uses![0]);
         Assert.True(poultice.Check!.PassesAtTotal);
         Assert.Equal(new Magnitude(3, 2), Assert.IsType<HealEffect>(poultice.Effects![0]).Amount);
@@ -691,7 +691,7 @@ public sealed class ValidationTests : IDisposable
               { "id": "mymod:aspect/bad", "name": "Bad", "needed": "No!", "fighting": { "night": -1 }, "castingByMoon": [1, -1] },
               { "id": "mymod:school/tide", "name": "Tide", "spellbook": ["mymod:school/tide", "mymod:school/none"] },
               { "id": "mymod:element/tide", "name": "Tide", "school": "mymod:school/tide", "aspect": "mymod:aspect/none", "covers": ["mymod:aspect/dusk"] },
-              { "id": "mymod:spell/gloam", "name": "Gloam", "school": "mymod:school/tide", "stamina": 5, "targeting": { "type": "Enemy", "count": "One" },
+              { "id": "mymod:spell/gloam", "name": "Gloam", "school": "mymod:school/tide", "stamina": 5, "targeting": { "kind": "Enemy", "count": "One" },
                 "wizard": 1, "special": "None", "range": 3, "trainingCost": 100, "aspect": "mymod:aspect/dusk", "needsAspect": "mymod:school/tide",
                 "byPartOfDay": { "evening": -2 } }
             ]
@@ -721,7 +721,7 @@ public sealed class ValidationTests : IDisposable
             { "id": "mymod:spell/{{id}}", "name": "{{id}}", "school": "mymod:school/tide", "stamina": 5, "targeting": { {{targeting}} },
               "wizard": 1, "special": "None", "range": 3, "trainingCost": 100, "effects": [ {{effects}} ] {{more}} }
             """;
-        const string One = "\"type\": \"Party\", \"count\": \"One\"", Placed = "\"type\": \"Area\", \"count\": \"All\", \"placed\": true";
+        const string One = "\"kind\": \"Party\", \"count\": \"One\"", Placed = "\"kind\": \"Area\", \"count\": \"All\", \"placed\": true";
         var set = PluginSet.Load([Plugin("mymod", null, ("magic.json", $$"""
             [
               { "id": "mymod:school/tide", "name": "Tide" },

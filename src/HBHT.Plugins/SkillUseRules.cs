@@ -36,8 +36,8 @@ internal static class SkillUseRules
         var chooses = action.Effects?.OfType<RestoreStatEffect>().Any(r => r.Stats.Count > 1) == true;
         string[] people = chooses ? [ActionText.User, ActionText.Target, ActionText.Stat] : [ActionText.User, ActionText.Target];
         // A performance is the battle's alone, whatever its places say (which SkillActionRules refuses otherwise).
-        var menu = !craft && !performance && action.In.HasFlag(SkillActionPlaces.Menu);
-        var battle = !craft && (performance || action.In.HasFlag(SkillActionPlaces.Battle));
+        var menu = !craft && !performance && action.Places.HasFlag(SkillActionPlaces.Menu);
+        var battle = !craft && (performance || action.Places.HasFlag(SkillActionPlaces.Battle));
         string[] fighting = performance ? [ActionText.User] : [ActionText.User, ActionText.Target];
         lines.Add(("done", text.Done, craft || menu, false, craft ? crafted : [.. people, ActionText.Amount]));
         lines.Add(("notNeeded", text.NotNeeded, menu, false, people));

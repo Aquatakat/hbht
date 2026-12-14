@@ -269,7 +269,7 @@ public partial class Game
             var (at, kind) = Trek!.Here();
             var scripted = Core.Combat.BattleSetup.Scripted(enemies, field,
                 ops.OfType<ScriptOp.BattleCollisionByte>().LastOrDefault()?.Value ?? 0, ops.OfType<ScriptOp.BattleAnimationByte>().LastOrDefault()?.Value ?? 0,
-                script.Mode == ScriptMode.Cutscene, script.BattleFlag, script.BattleRules)
+                script.Mode == ScriptMode.Cutscene, script.Won, script.BattleRules)
                 with { Place = at, Terrain = kind };
             _session!.CueBattle(scripted);
             return;

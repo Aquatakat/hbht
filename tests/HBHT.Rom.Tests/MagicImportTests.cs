@@ -116,11 +116,11 @@ public sealed class MagicImportTests(Na10Import fixture)
             var id = Number(s);
             var expected = Dispels.Contains(id) || id == 0x033A ? Resisted.Never
                 : id == 0x0309 ? Resisted.Opponents
-                : s.Targeting.Type == SpellTargetType.Enemy || s.Targeting.Placed ? Resisted.Always
+                : s.Targeting.Kind == SpellTargetType.Enemy || s.Targeting.Placed ? Resisted.Always
                 : Resisted.Never;
             Assert.True(expected == s.Resisted, $"{s.Name}: {s.Resisted}, the rule says {expected}.");
         }
-        Assert.All(Spells.Where(s => s.Targeting.Type == SpellTargetType.Enemy), s => Assert.Equal(Resisted.Always, s.Resisted));
+        Assert.All(Spells.Where(s => s.Targeting.Kind == SpellTargetType.Enemy), s => Assert.Equal(Resisted.Always, s.Resisted));
     }
 
     [Fact]

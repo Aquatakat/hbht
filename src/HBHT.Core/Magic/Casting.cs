@@ -131,7 +131,7 @@ public static class Casting
         if (target.Flags.HasFlag(CombatantFlags.Gone) || target.Sheet.IsDead)
             return false;
         var sameSide = target.Hostile == caster.Hostile;
-        if (spell.Targeting.Type == SpellTargetType.Party && !sameSide || spell.Targeting.Type == SpellTargetType.Enemy && sameSide)
+        if (spell.Targeting.Kind == SpellTargetType.Party && !sameSide || spell.Targeting.Kind == SpellTargetType.Enemy && sameSide)
             return false;
         if (spell.Targeting.Count == SpellTargetCount.Self && target != caster)
             return false;

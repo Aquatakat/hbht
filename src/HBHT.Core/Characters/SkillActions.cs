@@ -35,7 +35,7 @@ public static class SkillActions
                 continue;
             foreach (var action in actions)
             {
-                if (!action.In.HasFlag(SkillActionPlaces.Battle) || !HasUses(action, inventory))
+                if (!action.Places.HasFlag(SkillActionPlaces.Battle) || !HasUses(action, inventory))
                     continue;
                 if (action.Offered is { } offered && member.Stats.Modified(Stat.Stamina) < offered.Cost(level))
                     continue;
@@ -46,7 +46,7 @@ public static class SkillActions
 
     /// <summary>A skill's actions in the Party tab's popup, in their order (<c>get_crafting_menu</c>).</summary>
     public static IReadOnlyList<SkillAction> InMenu(CharacterRules rules, SkillId skill) =>
-        [.. (rules[skill].Actions ?? []).Where(a => a.In.HasFlag(SkillActionPlaces.Menu))];
+        [.. (rules[skill].Actions ?? []).Where(a => a.Places.HasFlag(SkillActionPlaces.Menu))];
 
     /// <summary>The manner a skill crafts its recipes in, by its first action that crafts; null if it crafts nothing.</summary>
     public static CraftManner? Craft(CharacterRules rules, SkillId skill) => rules[skill].Actions?.FirstOrDefault(a => a.Craft is not null)?.Craft;

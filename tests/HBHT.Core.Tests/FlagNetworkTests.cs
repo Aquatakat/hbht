@@ -237,12 +237,12 @@ public class FlagNetworkTests
         var removed = RecordId.Parse("mymod:flag/removed");
 
         Assert.False(flags.Holds(new FlagGate(Flag(2))));
-        Assert.True(flags.Holds(new FlagGate(Flag(2), Invert: true)));
+        Assert.True(flags.Holds(new FlagGate(Flag(2), Inverted: true)));
         flags.Set(2, true);
         Assert.True(flags.Holds(new FlagGate(Flag(2))));
-        Assert.False(flags.Holds(new FlagGate(Flag(2), Invert: true)));
+        Assert.False(flags.Holds(new FlagGate(Flag(2), Inverted: true)));
         Assert.False(flags.Holds(new FlagGate(removed)));
-        Assert.True(flags.Holds(new FlagGate(removed, Invert: true)));
+        Assert.True(flags.Holds(new FlagGate(removed, Inverted: true)));
     }
 
     [Fact]

@@ -49,7 +49,7 @@ public sealed class QuestIndexImportTests(Na10Import fixture)
         {
             var uses = index.UsesBy(voxel);
             if (Number(gate.Flag) > 1)
-                Assert.Equal([new FlagUse(gate.Flag, voxel, FlagAccess.Read, FlagRole.ObjectVisible, Inverted: gate.Invert)], uses);
+                Assert.Equal([new FlagUse(gate.Flag, voxel, FlagAccess.Read, FlagRole.ObjectVisible, Inverted: gate.Inverted)], uses);
             else
                 Assert.Empty(uses);
         }

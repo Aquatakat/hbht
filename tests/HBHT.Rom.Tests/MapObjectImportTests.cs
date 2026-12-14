@@ -244,9 +244,9 @@ public sealed class MapObjectImportTests(Na10Import fixture)
                         failures.Add($"{where}: {found} isn't the first point with ID {id}");
                 }
 
-                if ((o.SecretFlag is null) != (data.SecretFlag is 0 or 1))
-                    failures.Add($"{where}: secret flag {o.SecretFlag}, ROM flag {data.SecretFlag}");
-                else if (o.SecretFlag is { } secret && Number(secret) != data.SecretFlag)
+                if ((o.Found is null) != (data.SecretFlag is 0 or 1))
+                    failures.Add($"{where}: secret flag {o.Found}, ROM flag {data.SecretFlag}");
+                else if (o.Found is { } secret && Number(secret) != data.SecretFlag)
                     failures.Add($"{where}: secret flag {secret}, ROM flag {data.SecretFlag}");
             }
         }
@@ -267,11 +267,11 @@ public sealed class MapObjectImportTests(Na10Import fixture)
             // Parties, dialogues and save points are always there, and so are the plain containers until they're opened.
             // A gate that always holds, flag 0 inverted, is written as none.
             var alwaysThere = o is PartyObject or ScriptObject or SavePointObject || crate;
-            if (o.Visible is not null && alwaysThere || o.Visible is { Invert: true } v && Number(v.Flag) == 0)
+            if (o.Visible is not null && alwaysThere || o.Visible is { Inverted: true } v && Number(v.Flag) == 0)
                 failures.Add($"{where}: a {o.GetType().Name} {kind} has visible gate {o.Visible}");
 
             var works = o is TeleporterObject or TripwireObject or ScriptObject or PartyObject || (kind is not null && !crate);
-            if (o.Enabled is not null && !works || o.Enabled is { Invert: true } e && Number(e.Flag) == 0)
+            if (o.Enabled is not null && !works || o.Enabled is { Inverted: true } e && Number(e.Flag) == 0)
                 failures.Add($"{where}: a {o.GetType().Name} {kind} has enabled gate {o.Enabled}");
 
             if (o.Used is not null && o is not (ContainerObject or TripwireObject or PartyObject))
@@ -286,7 +286,7 @@ public sealed class MapObjectImportTests(Na10Import fixture)
 
         // Each gate is used somewhere.
         Assert.Contains(Data.ChunkRecords.SelectMany(m => m.Objects), o => o.Used is { Clear: true });
-        Assert.Contains(Data.ChunkRecords.SelectMany(m => m.Objects), o => o.Enabled is { Invert: true });
+        Assert.Contains(Data.ChunkRecords.SelectMany(m => m.Objects), o => o.Enabled is { Inverted: true });
         Assert.Contains(Data.ChunkRecords.SelectMany(m => m.Objects), o => o.Tangible);
     }
 
@@ -463,7 +463,7 @@ public sealed class MapObjectImportTests(Na10Import fixture)
         Assert.Equal(Ids.MapObject(3, "A03", 26), door.Arrival);
         Assert.Equal(
             (4, Flag(5221), Flag(976), 4, Flag(975), Flag(975)),
-            (door.LockLevel, door.LockFlag!.Value, door.PickedFlag!.Value, door.TrapLevel, door.TrapFlag!.Value, door.DisarmFlag!.Value));
+            (door.LockLevel, door.Unlocked!.Value, door.Picked!.Value, door.TrapLevel, door.TrapDisarmed!.Value, door.Disarmed!.Value));
     }
 
     [Fact]

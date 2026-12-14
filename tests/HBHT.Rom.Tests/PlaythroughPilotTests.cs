@@ -261,7 +261,7 @@ public sealed class PlaythroughPilotTests(Na10Import fixture, ITestOutputHelper 
         var enabled = starters.Select(s => Data.Objects[s].Enabled!).Distinct().ToList();
         var gate = Assert.Single(enabled);
         var formula = Data.Set.Get<FlagRecord>(gate.Flag).Formula!;
-        Assert.Equal(FlagOperation.Mask, formula.Op);
+        Assert.Equal(FlagOperation.Mask, formula.Operation);
         // The inputs the mask wants set (its operand's bits, the first input lowest) and are clear.
         var wanted = formula.Inputs.Where((f, i) => (formula.Operand >> i & 1) == 1 && !game.Flags.IsSet(f)).ToList();
         var flag = Assert.Single(wanted);

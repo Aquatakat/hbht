@@ -190,7 +190,7 @@ public sealed class FlagNetwork
     /// Whether a gate holds: whether its flag differs from its <see cref="FlagGate.Invert"/>, an unknown flag reading
     /// as clear (see <see cref="IsSet(RecordId)"/>).
     /// </summary>
-    public bool Holds(FlagGate gate) => IsSet(gate.Flag) != gate.Invert;
+    public bool Holds(FlagGate gate) => IsSet(gate.Flag) != gate.Inverted;
 
     /// <summary>A flag as it's stored, without bringing the network up to date (<c>get_EventFlag</c>).</summary>
     public bool Peek(int handle) => _values[handle] != 0;
@@ -422,6 +422,6 @@ public sealed class FlagNetwork
             reads = _checks.Count;
             _checks.Add(check);
         }
-        return new Formula(formula.Kind, formula.Op, formula.Operand, [.. formula.Inputs.Select(Handle)], reads);
+        return new Formula(formula.Kind, formula.Operation, formula.Operand, [.. formula.Inputs.Select(Handle)], reads);
     }
 }

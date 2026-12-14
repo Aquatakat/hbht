@@ -188,7 +188,7 @@ public partial class FlagPanel : VBoxContainer
             var now = formula.Kind switch
             {
                 FlagFormulaKind.Count => $"{count} set",
-                _ when formula.Op == FlagOperation.Mask || formula.Kind == FlagFormulaKind.Value =>
+                _ when formula.Operation == FlagOperation.Mask || formula.Kind == FlagFormulaKind.Value =>
                     $"{bits} (0b{Convert.ToString(bits, 2).PadLeft(formula.Inputs.Count, '0')})",
                 _ => $"{count} of {formula.Inputs.Count} set",
             };

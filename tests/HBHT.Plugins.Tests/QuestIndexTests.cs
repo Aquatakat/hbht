@@ -21,7 +21,7 @@ public sealed class QuestIndexTests : IDisposable
             [
               {
                 "id": "aidyn:script/0x0100", "number": 1, "mode": "Cutscene",
-                "doneFlag": "aidyn:flag/30", "battleFlag": "aidyn:flag/31",
+                "done": "aidyn:flag/30", "won": "aidyn:flag/31",
                 "nodes": [
                   { "index": 0, "kind": "If", "text": "The Lighthouse is dark.",
                     "speaker": "aidyn:entity/0x0001", "condition": { "op": "check.flag", "flag": "aidyn:flag/10" } },
@@ -44,16 +44,16 @@ public sealed class QuestIndexTests : IDisposable
               { "id": "aidyn:flag/10" },
               { "id": "aidyn:flag/20" },
               { "id": "aidyn:flag/50",
-                "formula": { "kind": "Logic", "op": "And", "operand": 0, "inputs": [ "aidyn:flag/10", "aidyn:flag/20" ] } },
+                "formula": { "kind": "Logic", "operation": "And", "operand": 0, "inputs": [ "aidyn:flag/10", "aidyn:flag/20" ] } },
               { "id": "aidyn:flag/60", "journal": "aidyn:journal/2" },
               { "id": "aidyn:journal/2", "text": "Find the key." },
               {
                 "id": "aidyn:chunk/0/A01", "mapSet": "aidyn:mapset/0", "row": 1, "column": 1, "terrain": "aidyn:terrain/1",
                 "objects": [
                   { "type": "chest", "index": 0, "position": [0, 0, 0], "radius": 1, "visible": { "flag": "aidyn:flag/10" } },
-                  { "type": "chest", "index": 1, "position": [0, 0, 0], "radius": 1, "visible": { "flag": "aidyn:flag/20", "invert": true } },
+                  { "type": "chest", "index": 1, "position": [0, 0, 0], "radius": 1, "visible": { "flag": "aidyn:flag/20", "inverted": true } },
                   { "type": "chest", "index": 2, "position": [0, 0, 0], "radius": 1, "visible": { "flag": "aidyn:flag/0" } },
-                  { "type": "chest", "index": 3, "position": [0, 0, 0], "radius": 1, "visible": { "flag": "aidyn:flag/1", "invert": true } },
+                  { "type": "chest", "index": 3, "position": [0, 0, 0], "radius": 1, "visible": { "flag": "aidyn:flag/1", "inverted": true } },
                 ],
               },
               {
@@ -132,13 +132,13 @@ public sealed class QuestIndexTests : IDisposable
     {
         var problems = _temp.Aidyn(("flags.json", """
             [
-              { "id": "aidyn:flag/0", "formula": { "kind": "Check", "op": "Greater", "operand": 3, "check": { "op": "check.world", "value": "PartOfDay" } } },
-              { "id": "aidyn:flag/1", "formula": { "kind": "Check", "op": "Greater", "operand": 3 } },
-              { "id": "aidyn:flag/2", "formula": { "kind": "Check", "op": "And", "operand": 3, "check": { "op": "check.world", "value": "Season" } } },
-              { "id": "aidyn:flag/3", "formula": { "kind": "Check", "op": "Equal", "operand": 3, "check": { "op": "check.gold" } } },
-              { "id": "aidyn:flag/4", "formula": { "kind": "Check", "op": "Equal", "operand": 1, "inputs": [ "aidyn:flag/0" ],
+              { "id": "aidyn:flag/0", "formula": { "kind": "Check", "operation": "Greater", "operand": 3, "check": { "op": "check.world", "value": "PartOfDay" } } },
+              { "id": "aidyn:flag/1", "formula": { "kind": "Check", "operation": "Greater", "operand": 3 } },
+              { "id": "aidyn:flag/2", "formula": { "kind": "Check", "operation": "And", "operand": 3, "check": { "op": "check.world", "value": "Season" } } },
+              { "id": "aidyn:flag/3", "formula": { "kind": "Check", "operation": "Equal", "operand": 3, "check": { "op": "check.gold" } } },
+              { "id": "aidyn:flag/4", "formula": { "kind": "Check", "operation": "Equal", "operand": 1, "inputs": [ "aidyn:flag/0" ],
                 "check": { "op": "check.world", "value": "Season" } } },
-              { "id": "aidyn:flag/5", "formula": { "kind": "Logic", "op": "Not", "operand": 0, "inputs": [ "aidyn:flag/0" ],
+              { "id": "aidyn:flag/5", "formula": { "kind": "Logic", "operation": "Not", "operand": 0, "inputs": [ "aidyn:flag/0" ],
                 "check": { "op": "check.world", "value": "Season" } } },
             ]
             """)).ValidateHeld().Problems;
@@ -152,8 +152,8 @@ public sealed class QuestIndexTests : IDisposable
     {
         var plugins = _temp.Aidyn(("entities.json", """
             [
-              { "id": "aidyn:entity/0x0248", "name": "Boss", "combat": { "bossFlag": "aidyn:flag/90" } },
-              { "id": "aidyn:entity/0x0243", "name": "Other", "combat": { "bossFlag": "aidyn:flag/0" } },
+              { "id": "aidyn:entity/0x0248", "name": "Boss", "combat": { "defeated": "aidyn:flag/90" } },
+              { "id": "aidyn:entity/0x0243", "name": "Other", "combat": { "defeated": "aidyn:flag/0" } },
             ]
             """));
         var index = QuestIndex.Build(plugins);

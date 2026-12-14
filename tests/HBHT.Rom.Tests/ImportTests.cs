@@ -136,7 +136,7 @@ public sealed class ImportTests(Na10Import fixture)
         Assert.Equal((RecordId.Parse("aidyn:flag/3617"), RecordId.Parse("aidyn:flag/3717")), (state.NewJournalEntry, state.RandomSkillChecks!.Value));
         // 1.0's number in a run of flags is a check of the number, as night is, and nothing reads the run.
         Assert.Equal((FlagFormulaKind.Check, FlagOperation.Greater, 3, new ScriptOp.CheckWorld(WorldValue.PartOfDay)),
-            set.Get<FlagRecord>(RecordId.Parse("aidyn:flag/5283")).Formula is { } night ? (night.Kind, night.Op, night.Operand, night.Check) : default);
+            set.Get<FlagRecord>(RecordId.Parse("aidyn:flag/5283")).Formula is { } night ? (night.Kind, night.Operation, night.Operand, night.Check) : default);
         Assert.Equal(72, set.All<FlagRecord>(RecordTypes.Flag).Count(f => f.Formula?.Kind == FlagFormulaKind.Check));
         Assert.DoesNotContain(set.All<FlagRecord>(RecordTypes.Flag).SelectMany(f => f.Formula?.Inputs ?? []), i => int.Parse(i.Key) is >= 2299 and <= 2369);
 

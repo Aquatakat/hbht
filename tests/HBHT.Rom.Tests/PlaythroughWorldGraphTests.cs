@@ -395,7 +395,7 @@ public sealed class PlaythroughWorldGraphTests(Na10Import fixture)
         foreach (var o in map.Record.Objects.OfType<TripwireObject>())
         {
             if (o.Does is ChangeCollisionAction change && o.Tangible && map.IsActive(o.Index) && Vector3.Distance(o.Position, sphere - map.Origin) <= o.Radius
-                && (o.Enabled is not { } enabled || state.Flags.IsSet(enabled.Flag) != enabled.Invert))
+                && (o.Enabled is not { } enabled || state.Flags.IsSet(enabled.Flag) != enabled.Inverted))
                 world.ChangeToggles(map.Key, change.Toggle, change.KeepFlags, change.AddFlags);
         }
     }

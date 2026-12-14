@@ -314,10 +314,10 @@ public sealed record ObjectGrid(Vector2 Origin, Vector2 CellSize, int Columns, i
     }
 }
 
-/// <summary>A condition on an event flag: true when the flag's value differs from <see cref="Invert"/>.</summary>
+/// <summary>A condition on an event flag: true when the flag's value differs from <see cref="Inverted"/>.</summary>
 /// <param name="Flag">The flag it reads.</param>
-/// <param name="Invert">The gate holds while the flag is clear rather than set.</param>
-public sealed record FlagGate([property: RefersTo(RecordTypes.Flag)] RecordId Flag, bool Invert = false);
+/// <param name="Inverted">The gate holds while the flag is clear rather than set.</param>
+public sealed record FlagGate([property: RefersTo(RecordTypes.Flag)] RecordId Flag, bool Inverted = false);
 
 /// <summary>
 /// The scenes a chunk draws in place of its own while a flag holds, such as the lighthouse's lit ones
@@ -676,7 +676,7 @@ public abstract record PartyObject(
 
     /// <summary>
     /// The battle's encounter flag (<c>BattleSetup.FromMonsterParty</c>): an encounter's <see cref="MapObject.Used"/>, which winning
-    /// sets, or an npc's <see cref="NpcObject.BattleFlag"/>, which winning its battle sets too.
+    /// sets, or an npc's <see cref="NpcObject.Won"/>, which winning its battle sets too.
     /// </summary>
     [JsonIgnore]
     public abstract RecordId? EncounterFlag { get; }
@@ -748,7 +748,7 @@ public sealed record EncounterObject(
 /// Someone who wanders from its home node and talks: using it starts its script and sets <see cref="MapObject.Used"/>. A silent npc
 /// is the body in a scene a script object starts, and using it does nothing. Its script can start a battle, which the original fights
 /// against the npc's party rather than the script's list (<c>0x80051A4C</c>): its <see cref="Enemies"/>, <see cref="Loot"/> and size,
-/// with <see cref="BattleFlag"/> set by winning. 35 of the base game's npcs fight that way.
+/// with <see cref="Won"/> set by winning. 35 of the base game's npcs fight that way.
 /// </summary>
 /// <param name="Script">The script talking to it starts.</param>
 public sealed record NpcObject(
@@ -780,7 +780,7 @@ public sealed record NpcObject(
 
     /// <summary>The flag winning the battle its script starts sets (the original's flag C), which the battle's rules keyed on.</summary>
     [RefersTo(RecordTypes.Flag)]
-    public RecordId? BattleFlag { get; init; }
+    public RecordId? Won { get; init; }
 
     /// <summary>
     /// The script object whose marks and stage its script plays a cut-scene with, rather than from marks 0 in the chunk the player is
@@ -804,7 +804,7 @@ public sealed record NpcObject(
     public override int MostFighters => MaxSize;
 
     [JsonIgnore]
-    public override RecordId? EncounterFlag => BattleFlag;
+    public override RecordId? EncounterFlag => Won;
 
     /// <summary>An npc doesn't hunt unless it says so; one that does talks to the player as it catches him (docs/systems/wanderers.md#wandering-noticing-and-chasing).</summary>
     [JsonPropertyOrder(-1)]
@@ -842,12 +842,12 @@ public sealed record ReferencePointObject(
 /// Jundar's interiors A01 name points it doesn't have, which the original ignores, so they have none.
 /// </param>
 /// <param name="LockLevel">The lock's level, or 0 for none.</param>
-/// <param name="LockFlag">Unlocked while set.</param>
-/// <param name="PickedFlag">Set when the lock is picked.</param>
+/// <param name="Unlocked">Unlocked while set.</param>
+/// <param name="Picked">Set when the lock is picked.</param>
 /// <param name="TrapLevel">The trap's level, or 0 for none.</param>
-/// <param name="TrapFlag">Disarmed while set.</param>
-/// <param name="DisarmFlag">Set when the trap is disarmed.</param>
-/// <param name="SecretFlag">
+/// <param name="TrapDisarmed">Disarmed while set.</param>
+/// <param name="Disarmed">Set when the trap is disarmed.</param>
+/// <param name="Found">
 /// A secret door: using it while the flag is clear finds it and sets the flag, and only then does
 /// it work.
 /// </param>
@@ -862,12 +862,12 @@ public sealed record TeleporterObject(
     [property: RefersTo(RecordTypes.MapObject)] RecordId? Arrival,
     [property: RefersTo(RecordTypes.MapObject)] RecordId? CameraPoint,
     int LockLevel,
-    [property: RefersTo(RecordTypes.Flag)] RecordId? LockFlag,
-    [property: RefersTo(RecordTypes.Flag)] RecordId? PickedFlag,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? Unlocked,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? Picked,
     int TrapLevel,
-    [property: RefersTo(RecordTypes.Flag)] RecordId? TrapFlag,
-    [property: RefersTo(RecordTypes.Flag)] RecordId? DisarmFlag,
-    [property: RefersTo(RecordTypes.Flag)] RecordId? SecretFlag,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? TrapDisarmed,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? Disarmed,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? Found,
     int SecretLevel,
     string Name) : MapObject(Index, Position, Radius, Visible)
 {

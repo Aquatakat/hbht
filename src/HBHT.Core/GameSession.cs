@@ -1293,7 +1293,7 @@ public sealed class GameSession
         Cinematic = null;
         var cinematic = player.Cinematic;
         Send(new Transition.EndCinematic(cinematic));
-        Game.Flags.TrySet(cinematic.DoneFlag, true);
+        Game.Flags.TrySet(cinematic.Done, true);
         if (!fromTheatre && Fire(GameEvents.CinematicEnded, cinematic.Id))
             return;
         var freed = !Zone.WorldLoaded;

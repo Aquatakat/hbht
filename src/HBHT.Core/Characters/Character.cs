@@ -56,7 +56,7 @@ public sealed partial class Character
         Stats = stats;
         Skills = skills;
         _spells = spells;
-        TrueName = Sheet.TrueName || (Sheet.TrueNameFlag is { } flag && flags?.Invoke(flag) == true);
+        TrueName = Sheet.TrueName || (Sheet.TrueNameLearned is { } flag && flags?.Invoke(flag) == true);
         Protection = (byte)Sheet.Protection;
         Damage = (byte)Sheet.Damage;
         Equipment = new Equipment(this);

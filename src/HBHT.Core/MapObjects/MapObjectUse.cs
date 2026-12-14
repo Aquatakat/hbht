@@ -398,18 +398,18 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
     private void UseTeleporter(LoadedMap map, TeleporterObject o)
     {
         var teleporter = map.Teleporter(o.Index)!;
-        if (o.SecretFlag is { } secret && !Flags.IsSet(secret))
+        if (o.Found is { } secret && !Flags.IsSet(secret))
         {
             // secret_door_func: closing the message tries the door again.
             teleporter.SecretLevel = 0;
             Flags.TrySetAndProcess(secret, true);
             Show(TrekPopup.Message(text[MenuText.SecretDoor]), () => UseTeleporter(map, o));
         }
-        else if (teleporter.TrapLevel != 0 && !(o.TrapFlag is { } trap && Flags.IsSet(trap)))
+        else if (teleporter.TrapLevel != 0 && !(o.TrapDisarmed is { } trap && Flags.IsSet(trap)))
         {
             TrapMenu(map, o, teleporter.TrapLevel);
         }
-        else if (teleporter.LockLevel != 0 && !(o.LockFlag is { } locked && Flags.IsSet(locked)))
+        else if (teleporter.LockLevel != 0 && !(o.Unlocked is { } locked && Flags.IsSet(locked)))
         {
             PickLock(map, o, teleporter.LockLevel);
         }
@@ -568,7 +568,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
     // TrapMenu::CloseMenu: a door's disarm flag is set, and the object is used again.
     private void AfterTrap(LoadedMap map, MapObject o)
     {
-        if (o is TeleporterObject { DisarmFlag: { } disarmed })
+        if (o is TeleporterObject { Disarmed: { } disarmed })
             Flags.TrySet(disarmed, true);
         Use(map, o);
     }
@@ -599,7 +599,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
             teleporter.LockLevel = 0;
         Show(TrekPopup.Message(message), () =>
         {
-            if (o is TeleporterObject { PickedFlag: { } picked })
+            if (o is TeleporterObject { Picked: { } picked })
                 Flags.TrySet(picked, true);
             Use(map, o);
         });

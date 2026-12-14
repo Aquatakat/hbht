@@ -12,7 +12,7 @@ namespace HBHT.Plugins.Records;
 /// <param name="Nodes">Its nodes; node 0 is where it starts.</param>
 /// <param name="Label">For tools: the number and the first speaker's name, or the mode where no one speaks.</param>
 /// <param name="Entities">The entities a cut-scene directs, which <see cref="ScriptOp.ActorSpawn"/> spawns.</param>
-/// <param name="DoneFlag">
+/// <param name="Done">
 /// Set when a cut-scene, backdrop or the help menu ends, however it ends. Conversations and signs
 /// have none.
 /// </param>
@@ -20,7 +20,7 @@ namespace HBHT.Plugins.Records;
 /// How a backdrop or the help menu dresses its page (<see cref="BackdropRecord"/>), which every one names and no other script does:
 /// in the base plugin the record of the original's picture number (<c>libraryType</c>, read by <c>BigBGDialoug</c>).
 /// </param>
-/// <param name="BattleFlag">
+/// <param name="Won">
 /// Set by winning the battle this script starts. Only the Goblin Ambush and Lugash's fight have
 /// one; the original keeps them in a table (<c>dialoug_func</c>).
 /// </param>
@@ -29,7 +29,7 @@ namespace HBHT.Plugins.Records;
 /// script (<c>isCampfireScene</c>). Left out when false.
 /// </param>
 /// <param name="BattleRules">
-/// The rules of the battle this script starts when it's played from a script object, under its <paramref name="BattleFlag"/>
+/// The rules of the battle this script starts when it's played from a script object, under its <paramref name="Won"/>
 /// (docs/formats/maps.md#chunks-in-the-base-plugin): the Goblin Ambush's and Lugash's. A battle an npc's script starts is the npc's, with the npc's rules.
 /// </param>
 public sealed record ScriptRecord(
@@ -39,9 +39,9 @@ public sealed record ScriptRecord(
     [property: KeyedList(nameof(ScriptNode.Index)), JsonPropertyOrder(1)] IReadOnlyList<ScriptNode> Nodes,
     string? Label = null,
     [property: RefersTo(RecordTypes.Entity)] IReadOnlyList<RecordId>? Entities = null,
-    [property: RefersTo(RecordTypes.Flag)] RecordId? DoneFlag = null,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? Done = null,
     [property: RefersTo(RecordTypes.Backdrop)] RecordId? Backdrop = null,
-    [property: RefersTo(RecordTypes.Flag)] RecordId? BattleFlag = null,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? Won = null,
     bool Rest = false,
     BattleRules? BattleRules = null);
 

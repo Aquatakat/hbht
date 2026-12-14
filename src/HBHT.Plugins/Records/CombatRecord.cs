@@ -141,14 +141,14 @@ public sealed record ShadowRule([property: RefersTo(RecordTypes.Entity)] RecordI
 /// What merging with the Shadow gives (<c>Combat.ShadowMergeBoost</c>): <paramref name="Stats"/> added to the merger's base,
 /// <paramref name="Protection"/> to its protection; for each skill the Shadow has, the merger's raised by the difference, or by
 /// <paramref name="Least"/> if that isn't positive; each of the Shadow's spells learned, or raised the same way to at most
-/// <paramref name="SpellCap"/>; then <paramref name="Flag"/> set.
+/// <paramref name="SpellCap"/>; then <paramref name="Merged"/> set.
 /// </summary>
 /// <param name="Stats">The stats it adds to the merger's base.</param>
 /// <param name="Protection">What it adds to the merger's protection.</param>
 /// <param name="Least">The least it raises a skill or spell by.</param>
 /// <param name="SpellCap">The most a spell is raised to.</param>
-/// <param name="Flag">The flag set once it's done.</param>
-public sealed record ShadowBoost(IReadOnlyList<StatGain> Stats, int Protection, int Least, int SpellCap, [property: RefersTo(RecordTypes.Flag)] RecordId Flag);
+/// <param name="Merged">Set once it's done.</param>
+public sealed record ShadowBoost(IReadOnlyList<StatGain> Stats, int Protection, int Least, int SpellCap, [property: RefersTo(RecordTypes.Flag)] RecordId Merged);
 
 /// <summary>A stat (<c>aidyn:stat/n</c>) raised by so much.</summary>
 /// <param name="Stat">The stat.</param>

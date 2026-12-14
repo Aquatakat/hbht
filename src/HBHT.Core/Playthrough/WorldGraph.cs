@@ -242,12 +242,12 @@ public sealed partial class WorldGraph
         // A tangible teleporter takes the player through at once, skipping its secret, trap and lock (MapObjectUse.Touch).
         if (!t.Tangible)
         {
-            if (t.SecretFlag is { } secret)
+            if (t.Found is { } secret)
                 gates.Add(new RouteGate(id, GateKind.Secret, secret, false, t.SecretLevel, t.SecretLevel > 0));
             if (t.TrapLevel != 0)
-                gates.Add(new RouteGate(id, GateKind.Trapped, t.TrapFlag, false, t.TrapLevel, false));
+                gates.Add(new RouteGate(id, GateKind.Trapped, t.TrapDisarmed, false, t.TrapLevel, false));
             if (t.LockLevel != 0)
-                gates.Add(new RouteGate(id, GateKind.Locked, t.LockFlag, false, t.LockLevel, true));
+                gates.Add(new RouteGate(id, GateKind.Locked, t.Unlocked, false, t.LockLevel, true));
         }
         return gates;
     }
@@ -260,11 +260,11 @@ public sealed partial class WorldGraph
     {
         var gates = new List<RouteGate>();
         if (o.Visible is { } visible)
-            gates.Add(new RouteGate(id, GateKind.Visible, visible.Flag, visible.Invert, 0, true));
+            gates.Add(new RouteGate(id, GateKind.Visible, visible.Flag, visible.Inverted, 0, true));
         void Enabled()
         {
             if (o.Enabled is { } enabled)
-                gates.Add(new RouteGate(id, GateKind.Enabled, enabled.Flag, enabled.Invert, 0, true));
+                gates.Add(new RouteGate(id, GateKind.Enabled, enabled.Flag, enabled.Inverted, 0, true));
         }
         switch (o)
         {

@@ -43,7 +43,7 @@ public sealed class PlaythroughHostTests(Na10Import fixture, ITestOutputHelper o
             typeof(Transition.EndCutScene), typeof(Transition.ResumeTrek)], host.Transitions.Select(t => t.Transition.GetType()));
         Assert.Equal(new Transition.PlayCinematic(opening), host.Transitions[0].Transition);
         Assert.Equal(Script(0x0362), ((Transition.StartCutScene)host.Transitions[2].Transition).Scene.Runner.Script.Id);
-        Assert.True(host.Game.Flags.IsSet(opening.DoneFlag));
+        Assert.True(host.Game.Flags.IsSet(opening.Done));
         Assert.Equal(13, host.Pages.Count);
         Assert.All(host.Pages, p => Assert.Equal((PageSource.CutScene, Script(0x0362), (int?)null), (p.Source, p.Script, p.Choice)));
         Assert.Empty(host.BattlesFought);
@@ -136,7 +136,7 @@ public sealed class PlaythroughHostTests(Na10Import fixture, ITestOutputHelper o
         // flag Combat.StateVictory sets). The player stands before it, facing it, and presses A.
         var overworld = RecordId.Decimal(RecordTypes.MapSet, 0);
         var (id, map, npc) = Data.Of<NpcObject>().Single(n => n.Map.MapSet == overworld && n.Map.Name == "B06" && n.Object.Index == 5);
-        var flag = npc.BattleFlag!.Value;
+        var flag = npc.Won!.Value;
         Assert.Equal(Flag(3758), flag);
         var at = npc.Position + new Vector3(0, 2, 1.2f);
         var start = new GameStart(Data.Set.Get<MapSetRecord>(map.MapSet), map.Name, at, new Vector2(0, -1), SetDown: true);

@@ -511,7 +511,7 @@ public class ScriptRunnerTests
     [InlineData(ScriptMode.Conversation, false)]
     public void ScriptsWithADoneFlagSetItWhenTheyEnd(ScriptMode mode, bool set)
     {
-        var script = Script(mode, Line(0, "The end.", null, End)) with { DoneFlag = set ? Flag(4) : null };
+        var script = Script(mode, Line(0, "The end.", null, End)) with { Done = set ? Flag(4) : null };
         var run = Start(script);
 
         Assert.False(run.Flags.Get(4));
@@ -522,7 +522,7 @@ public class ScriptRunnerTests
     [Fact]
     public void SkippingEndsTheScriptAndSetsItsDoneFlag()
     {
-        var script = Script(ScriptMode.Cutscene, Line(0, "A long scene.", 1), Line(1, "Still going.", null, End)) with { DoneFlag = Flag(4) };
+        var script = Script(ScriptMode.Cutscene, Line(0, "A long scene.", 1), Line(1, "Still going.", null, End)) with { Done = Flag(4) };
         var run = Start(script);
 
         run.Runner.Skip();
@@ -538,7 +538,7 @@ public class ScriptRunnerTests
         var script = Script(mode,
             Line(0, "Get them!", null, new ScriptOp.BattleAddEnemy(Goblin), new ScriptOp.BattleAddEnemy(Goblin),
                 new ScriptOp.BattleArena(Chunk(16, "I03")), new ScriptOp.BattleCollisionByte(2), new ScriptOp.BattleStart()))
-            with { BattleFlag = Flag(6) };
+            with { Won = Flag(6) };
         var run = Start(script);
         run.Runner.Continue();
 

@@ -55,7 +55,7 @@ internal static class Characters
     public static EntityRecord Trainer(RecordId id, SkillLevels skills, KnownSpell[]? spells = null)
     {
         var alaron = Alaron();
-        return (alaron with { Id = id, Name = "Trainer", TrainsFree = id == Oriana, Sheet = alaron.CharacterSheet with { TrueNameFlag = null } })
+        return (alaron with { Id = id, Name = "Trainer", TrainsFree = id == Oriana, Sheet = alaron.CharacterSheet with { TrueNameLearned = null } })
             .WithSkills(skills).WithWeaponSkills(new WeaponSkillLevels(Sword: 6)).WithShieldSkill(null).WithSpells(spells ?? []);
     }
 

@@ -258,7 +258,7 @@ public sealed class FlagModel
         var all = (1 << count) - 1;
         bits &= all;
         var value = formula.Kind == FlagFormulaKind.Count ? BitOperations.PopCount((uint)bits) : bits;
-        return (formula.Kind, formula.Op) switch
+        return (formula.Kind, formula.Operation) switch
         {
             (FlagFormulaKind.Logic, FlagOperation.And) => bits == all,
             (FlagFormulaKind.Logic, FlagOperation.Or) => bits != 0,

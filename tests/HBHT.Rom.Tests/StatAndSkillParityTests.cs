@@ -77,7 +77,7 @@ public sealed class StatAndSkillParityTests(Na10Import fixture)
                 continue;
             foreach (var action in actions)
             {
-                if (!action.In.HasFlag(SkillActionPlaces.Battle) || action.Uses?.All(u => inventory.Count(u.Item) >= u.Count) == false)
+                if (!action.Places.HasFlag(SkillActionPlaces.Battle) || action.Uses?.All(u => inventory.Count(u.Item) >= u.Count) == false)
                     continue;
                 if (action.Offered is { } offered && member.Stats.Modified(Stat.Stamina) < offered.Cost(level))
                     continue;

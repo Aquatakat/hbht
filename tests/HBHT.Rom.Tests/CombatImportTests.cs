@@ -189,7 +189,7 @@ public sealed class CombatImportTests(Na10Import fixture)
     {
         // The jump table's cases by entity list place, read as the entities the old fact table named by ID.
         Assert.Equal(Quests.EngineFlags.BossFlags.OrderBy(b => b.Value).Select(b => (Import.DbRecordIds.For(b.Key), RecordId.Decimal(RecordTypes.Flag, b.Value))),
-            Entities.Where(e => e.Combat?.BossFlag is not null).OrderBy(e => int.Parse(e.Combat!.BossFlag!.Value.Key)).Select(e => ((RecordId?)e.Id, e.Combat!.BossFlag!.Value)));
+            Entities.Where(e => e.Combat?.Defeated is not null).OrderBy(e => int.Parse(e.Combat!.Defeated!.Value.Key)).Select(e => ((RecordId?)e.Id, e.Combat!.Defeated!.Value)));
     }
 
     [Fact]
@@ -210,11 +210,11 @@ public sealed class CombatImportTests(Na10Import fixture)
         // The rules are on what starts the battle (docs/formats/maps.md#chunks-in-the-base-plugin): script 0x0365 and the three npcs that fight under its flag, 978.
         var script = Set.Get<ScriptRecord>(RecordId.Hex(RecordTypes.Script, 0x0365));
         var rule = script.BattleRules!;
-        Assert.Equal(RecordId.Decimal(RecordTypes.Flag, 978), script.BattleFlag);
+        Assert.Equal(RecordId.Decimal(RecordTypes.Flag, 978), script.Won);
         Assert.True(rule is { Flee: false, NonLethal: true, QuietVictory: true });
         // However it ends, a trigger on battle.ended about its flag carries Combat.Exit's branch: the leader's Strength back, flag 47,
         // the party in Oriana's hut, Alaron healed.
-        var end = Assert.Single(Set.All<TriggerRecord>(RecordTypes.Trigger), t => t.On == "battle.ended" && t.Subject == script.BattleFlag);
+        var end = Assert.Single(Set.All<TriggerRecord>(RecordTypes.Trigger), t => t.On == "battle.ended" && t.Subject == script.Won);
         Assert.Null(end.If);
         var alaron = RecordId.Hex(RecordTypes.Entity, 0x023F);
         Assert.Equal<ScriptOp>([new ScriptOp.PartyRestoreStat(RecordId.Decimal(RecordTypes.Stat, 4)), new ScriptOp.FlagSet(RecordId.Decimal(RecordTypes.Flag, 47)),
@@ -243,8 +243,8 @@ public sealed class CombatImportTests(Na10Import fixture)
         var merged = Assert.Single(Set.All<TriggerRecord>(RecordTypes.Trigger), t => t.On == "battle.ended" && t.Subject is null);
         Assert.Equal<ScriptOp>([new ScriptOp.CheckOutcome(BattleOutcome.Merged)], merged.If!);
         var cinematic = Assert.IsType<ScriptOp.CinematicPlay>(Assert.Single(merged.Do)).Cinematic;
-        Assert.Equal(RecordId.Decimal(RecordTypes.Flag, 569), Set.Get<CinematicRecord>(cinematic).DoneFlag);
-        Assert.Equal((5, 2, 10, RecordId.Decimal(RecordTypes.Flag, 566)), (shadow.Boost.Protection, shadow.Boost.Least, shadow.Boost.SpellCap, shadow.Boost.Flag));
+        Assert.Equal(RecordId.Decimal(RecordTypes.Flag, 569), Set.Get<CinematicRecord>(cinematic).Done);
+        Assert.Equal((5, 2, 10, RecordId.Decimal(RecordTypes.Flag, 566)), (shadow.Boost.Protection, shadow.Boost.Least, shadow.Boost.SpellCap, shadow.Boost.Merged));
         Assert.Equal([("4", 6), ("0", 3), ("1", 3), ("3", 3), ("5", 10)], shadow.Boost.Stats.Select(g => (g.Stat.Key, g.Amount)));
     }
 

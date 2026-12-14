@@ -131,11 +131,11 @@ public class ScriptImportTests
         // Line 24 of script 1040 has no link: a known data bug that the script runner must handle.
         var node = Script(1040).Nodes[24];
         Assert.Equal((ScriptNodeKind.Line, null), (node.Kind, node.Links));
-        Assert.Equal(RecordId.Parse("aidyn:flag/5"), Script(866).DoneFlag);
+        Assert.Equal(RecordId.Parse("aidyn:flag/5"), Script(866).Done);
 
         // The Goblin Ambush starts a battle whose win sets a flag.
-        Assert.Equal(RecordId.Decimal(RecordTypes.Flag, tables.ScriptBattleFlags[869]), Script(869).BattleFlag);
-        Assert.Equal(tables.ScriptBattleFlags.Count, records.Count(r => r.BattleFlag is not null));
+        Assert.Equal(RecordId.Decimal(RecordTypes.Flag, tables.ScriptBattleFlags[869]), Script(869).Won);
+        Assert.Equal(tables.ScriptBattleFlags.Count, records.Count(r => r.Won is not null));
         Assert.Equal(tables.CampfireScenes.OrderBy(i => i), records.Where(r => r.Rest).Select(r => int.Parse(r.Id.Key[2..], System.Globalization.NumberStyles.HexNumber, null)));
         Assert.Equal(9, records.Count(r => r.Rest));
 
@@ -146,7 +146,7 @@ public class ScriptImportTests
         // Only cut-scenes, backdrops and the help menu have a done flag, and only backdrops and help a picture.
         Assert.All(records, r =>
         {
-            Assert.Equal(r.Mode is ScriptMode.Cutscene or ScriptMode.Backdrop or ScriptMode.Help, r.DoneFlag is not null);
+            Assert.Equal(r.Mode is ScriptMode.Cutscene or ScriptMode.Backdrop or ScriptMode.Help, r.Done is not null);
             Assert.Equal(r.Mode is ScriptMode.Backdrop or ScriptMode.Help, r.Backdrop is not null);
         });
         Assert.Equal([596, 211, 78, 6, 1], Enum.GetValues<ScriptMode>().Select(m => records.Count(r => r.Mode == m)));
@@ -304,8 +304,8 @@ public class ScriptImportTests
         Assert.Equal(records.Count, back.Count);
         foreach (var (a, b) in records.Zip(back))
         {
-            Assert.Equal((a.Id, a.Number, a.Label, a.Mode, a.DoneFlag, a.Backdrop, a.BattleFlag, a.Rest),
-                (b.Id, b.Number, b.Label, b.Mode, b.DoneFlag, b.Backdrop, b.BattleFlag, b.Rest));
+            Assert.Equal((a.Id, a.Number, a.Label, a.Mode, a.Done, a.Backdrop, a.Won, a.Rest),
+                (b.Id, b.Number, b.Label, b.Mode, b.Done, b.Backdrop, b.Won, b.Rest));
             Assert.Equal(a.Entities ?? [], b.Entities ?? []);
             Assert.Equal(a.Nodes.Count, b.Nodes.Count);
             foreach (var (x, y) in a.Nodes.Zip(b.Nodes))

@@ -346,16 +346,16 @@ public sealed class LoadedMap
             return false;
         if (teleporter.SecretLevel != 0)
         {
-            if (o.SecretFlag is not { } secret || !isSet(secret))
+            if (o.Found is not { } secret || !isSet(secret))
             {
                 if (rolls is not var (party, random) || party.SecretSearch(random) < teleporter.SecretLevel)
                     return false;
             }
             teleporter.SecretLevel = 0;
         }
-        if (o.TrapFlag is { } trap && isSet(trap))
+        if (o.TrapDisarmed is { } trap && isSet(trap))
             teleporter.TrapLevel = 0;
-        if (o.LockFlag is { } locked && isSet(locked))
+        if (o.Unlocked is { } locked && isSet(locked))
             teleporter.LockLevel = 0;
         return true;
     }

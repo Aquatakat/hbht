@@ -171,7 +171,7 @@ public sealed class AiParityTests(Na10Import fixture)
             // Now and then an AI with a spell for its own side has it selected.
             foreach (var c in ais.Where(_ => random.Next(3) == 0))
             {
-                if (c.Sheet.Spells.Select((k, i) => (k, i)).FirstOrDefault(p => p.k.Spell.Targeting.Type == SpellTargetType.Party) is ({ } _, var i))
+                if (c.Sheet.Spells.Select((k, i) => (k, i)).FirstOrDefault(p => p.k.Spell.Targeting.Kind == SpellTargetType.Party) is ({ } _, var i))
                     c.Spell = new SpellChoice(SpellSourceKind.Known, i);
             }
             battle.ActiveCounts = (0, random.Next(0, battle.PartySize + 1), random.Next(0, battle.EnemiesOnField + 1));
@@ -347,7 +347,7 @@ public sealed class AiParityTests(Na10Import fixture)
 
         public static Combatant? LeaderNow(Battle b) => b.LeaderSlot >= 0 ? b.Slots[b.LeaderSlot] : null;
 
-        public static bool IsFriendlySpell(Battle b, Combatant c) => c.CurrentSpell(b)?.Spell.Targeting.Type == SpellTargetType.Party;
+        public static bool IsFriendlySpell(Battle b, Combatant c) => c.CurrentSpell(b)?.Spell.Targeting.Kind == SpellTargetType.Party;
 
         /// <summary>The morale <c>Battle.Morale</c> gave, without its clearing the check or keeping the leader's.</summary>
         public static int Morale(Battle b, Combatant c, bool own)

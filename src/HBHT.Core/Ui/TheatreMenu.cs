@@ -34,7 +34,7 @@ public sealed class TheatreMenu
         Items = new MenuList<TheatreRow>([.. plugins.All<CinematicRecord>(RecordTypes.Cinematic)
             .Where(c => c.Title is not null)
             .OrderBy(c => int.Parse(c.Id.Key, System.Globalization.CultureInfo.InvariantCulture))
-            .Select(c => new TheatreRow(c, isSet(c.DoneFlag)))]);
+            .Select(c => new TheatreRow(c, isSet(c.Done)))]);
     }
 
     public MenuList<TheatreRow> Items { get; }

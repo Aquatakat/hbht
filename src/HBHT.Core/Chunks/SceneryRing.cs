@@ -180,7 +180,7 @@ public sealed class SceneryRing(GameState game, ChunkStreamer inner)
     /// changes nothing (<see cref="Flags.FlagNetwork.IsSetAsStored"/>).
     /// </summary>
     private ChunkRecord Drawn(MapSetRecord set, ChunkKey key) =>
-        game.Plugins.ChunkAt(set.Id, key.Row, key.Column)!.Drawn(gate => game.Flags.IsSetAsStored(gate.Flag) != gate.Invert);
+        game.Plugins.ChunkAt(set.Id, key.Row, key.Column)!.Drawn(gate => game.Flags.IsSetAsStored(gate.Flag) != gate.Inverted);
 
     private void Unload(ChunkKey key)
     {

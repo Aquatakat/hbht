@@ -32,7 +32,7 @@ public class MapObjectPresenceTests
     [Fact]
     public void MostObjectsAreThereWhileTheirVisibleGateHolds()
     {
-        var sound = new SoundObject(0, Vector3.Zero, 5, new FlagGate(Flag(12), Invert: true),
+        var sound = new SoundObject(0, Vector3.Zero, 5, new FlagGate(Flag(12), Inverted: true),
             RecordId.Parse("aidyn:sample/0x0001"), 1, 0, 0, SoundFlags.None);
         Assert.True(MapObjectPresence.There(sound, Set()));
         Assert.False(MapObjectPresence.There(sound, Set(12)));

@@ -157,7 +157,7 @@ public sealed class PlaythroughRunTests(Na10Import fixture, ITestOutputHelper ou
         // whose conversation (0x0394) sets 50, and once it was set the step after left the hut.
         var hut = Ids.MapObject(6, "E03", 2);
         var door = Assert.IsType<TeleporterObject>(Data.Objects[hut]);
-        Assert.Equal(Ids.Flag(50), door.LockFlag);
+        Assert.Equal(Ids.Flag(50), door.Unlocked);
         var oriana = run.Played.FindIndex(s => s.Action.Place == Ids.MapObject(6, "E03", 6) && s.Action.Script == Ids.Script(0x0394));
         Assert.True(oriana > 0, "No step talked to Oriana.");
         Assert.True(run.Played[oriana].Done, run.Played[oriana].Summary);

@@ -48,7 +48,7 @@ public sealed partial class GameSessionTests
         // Its end sets its done flag, and script 866 starts from its object in Overworld I08 at once, on its stage.
         host.Transitions.Clear();
         PlayOut(session);
-        Assert.True(session.Game.Flags.IsSet(opening.DoneFlag));
+        Assert.True(session.Game.Flags.IsSet(opening.Done));
         Assert.Equal([typeof(Transition.EndCinematic), typeof(Transition.StartCutScene)], host.Transitions.Select(t => t.GetType()));
         var started = (Transition.StartCutScene)host.Transitions[1];
         Assert.Equal(RecordId.Hex(RecordTypes.Script, 0x0362), started.Scene.Runner.Script.Id);
@@ -119,7 +119,7 @@ public sealed partial class GameSessionTests
         // Its end: its done flag, and the ending's credits, which can't be skipped, over everything.
         host.Transitions.Clear();
         PlayOut(session);
-        Assert.True(session.Game.Flags.IsSet(ending.DoneFlag));
+        Assert.True(session.Game.Flags.IsSet(ending.Done));
         Assert.Equal([new Transition.EndCinematic(ending), new Transition.PlayCredits(Ending: true)], host.Transitions);
         Assert.Equal(GameMode.Credits, session.Mode);
         Assert.True(session.Credits!.Ending);

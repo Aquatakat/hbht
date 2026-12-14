@@ -336,6 +336,6 @@ public sealed partial class Battle
             else
                 member.LearnSpell(spell.Spell, spell.Level);
         }
-        Game.Flags.TrySet(boost.Flag, true);
+        Game.Flags.TrySet(boost.Merged, true);
     }
 }

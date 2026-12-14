@@ -88,7 +88,7 @@ public sealed class StoryTriggers
                 continue;
             if (effects.OfType<SetFlag>().LastOrDefault(s => s.Flag == g.Flag) is not { } last)
                 continue;
-            if (last.Value == g.Invert)
+            if (last.Value == g.Inverted)
                 return false;
             opened = true;
         }

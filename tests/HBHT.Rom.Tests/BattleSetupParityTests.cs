@@ -186,7 +186,7 @@ public sealed class BattleSetupParityTests(Na10Import fixture)
         var strings = Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Name == "Combat");
         var script = Set.Get<ScriptRecord>(RecordId.Hex(RecordTypes.Script, 0x0365)).BattleRules!;
         var npcs = Set.All<ChunkRecord>(RecordTypes.Chunk).SelectMany(c => c.Objects.OfType<NpcObject>())
-            .Where(n => n.BattleFlag == RecordId.Decimal(RecordTypes.Flag, 978)).Select(n => n.BattleRules!).ToList();
+            .Where(n => n.Won == RecordId.Decimal(RecordTypes.Flag, 978)).Select(n => n.BattleRules!).ToList();
         Assert.Equal(3, npcs.Count);
         foreach (var rules in npcs.Prepend(script))
         {

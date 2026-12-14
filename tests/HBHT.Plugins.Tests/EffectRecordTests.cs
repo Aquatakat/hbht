@@ -71,7 +71,7 @@ public sealed class EffectRecordTests : IDisposable
     public void ASpellWithoutEffectsKeepsTheDefaults()
     {
         var read = Load("spells.json", """
-            [{ "id": "aidyn:spell/0x0311", "name": "Opening", "school": "aidyn:school/2", "stamina": 5, "targeting": { "type": "Field", "count": "Self" },
+            [{ "id": "aidyn:spell/0x0311", "name": "Opening", "school": "aidyn:school/2", "stamina": 5, "targeting": { "kind": "Field", "count": "Self" },
                "wizard": 4, "special": "None", "range": 1, "reagent": "aidyn:item/0x1101", "trainingCost": 200 }]
             """).Get<SpellRecord>(RecordId.Parse("aidyn:spell/0x0311"));
         Assert.Null(read.Effects);
@@ -84,7 +84,7 @@ public sealed class EffectRecordTests : IDisposable
     public void AnEffectTypeNoBuildKnowsLoadsAsThePlainEffectBase()
     {
         var read = Load("spells.json", """
-            [{ "id": "aidyn:spell/0x0311", "name": "Opening", "school": "aidyn:school/2", "stamina": 5, "targeting": { "type": "Field", "count": "Self" },
+            [{ "id": "aidyn:spell/0x0311", "name": "Opening", "school": "aidyn:school/2", "stamina": 5, "targeting": { "kind": "Field", "count": "Self" },
                "wizard": 4, "special": "None", "range": 1, "trainingCost": 200,
                "effects": [ { "type": "fromTheFuture", "for": "allies", "power": 9 }, { "type": "charm" } ] }]
             """).Get<SpellRecord>(RecordId.Parse("aidyn:spell/0x0311"));

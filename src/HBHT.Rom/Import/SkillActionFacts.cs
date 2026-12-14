@@ -113,7 +113,7 @@ public static class SkillActionFacts
                         Failed: healed.Failed)),
             ], common(HealerTasksLine)),
             // Mechanic: its recipes in armor's manner, under "Create Armor", saying so with no hide for any.
-            4 => ([new SkillAction("armorcraft", common(CreateArmorLine), SkillActionPlaces.Menu, Craft: CraftManner.Armor,
+            4 => ([new SkillAction("armorCraft", common(CreateArmorLine), SkillActionPlaces.Menu, Craft: CraftManner.Armor,
                 Text: new ActionText(Done: common(ArmorMadeLine), Failed: common(ArmorFailedLine), None: common(NoArmorLine)))], null),
             // Troubadour: Perform, the battle's alone, (Troubadour × 5 + Intelligence) × 2 against a d100, passing at it: 3 Stamina, then 1
             // a round; the party's chances × (1.05 + the step × 0.01), the enemies' × (0.95 − the step × 0.01).

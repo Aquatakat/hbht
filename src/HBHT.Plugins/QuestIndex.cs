@@ -238,9 +238,9 @@ public sealed class QuestIndex
                     }
                 }
             }
-            if (script.DoneFlag is { } done)
+            if (script.Done is { } done)
                 uses.Add(new FlagUse(done, script.Id, FlagAccess.Set, FlagRole.ScriptDone));
-            if (script.BattleFlag is { } battle)
+            if (script.Won is { } battle)
                 uses.Add(new FlagUse(battle, script.Id, FlagAccess.Read, FlagRole.ScriptBattle));
         }
 
@@ -268,9 +268,9 @@ public sealed class QuestIndex
         void AddObject(RecordId voxel, MapObject o)
         {
             if (o.Visible is { } visible)
-                Use(visible.Flag, voxel, FlagAccess.Read, FlagRole.ObjectVisible, visible.Invert);
+                Use(visible.Flag, voxel, FlagAccess.Read, FlagRole.ObjectVisible, visible.Inverted);
             if (o.Enabled is { } enabled)
-                Use(enabled.Flag, voxel, FlagAccess.Read, FlagRole.ObjectEnabled, enabled.Invert);
+                Use(enabled.Flag, voxel, FlagAccess.Read, FlagRole.ObjectEnabled, enabled.Inverted);
             var used = o.Used is { Clear: true } ? FlagAccess.Clear : FlagAccess.Set;
             switch (o)
             {
@@ -296,7 +296,7 @@ public sealed class QuestIndex
                         // The script decides whether there's a fight, and only a fought party drops its loot.
                         if (battles.Contains(script))
                         {
-                            Use(m.BattleFlag, voxel, FlagAccess.Set, FlagRole.PartyFought);
+                            Use(m.Won, voxel, FlagAccess.Set, FlagRole.PartyFought);
                             GiveKeyItems(KeyItemsIn(m.Loot), voxel);
                         }
                     }
@@ -309,16 +309,16 @@ public sealed class QuestIndex
                 case TeleporterObject t:
                     if (t.LockLevel != 0)
                     {
-                        Use(t.LockFlag, voxel, FlagAccess.Read, FlagRole.DoorLocked);
-                        Use(t.PickedFlag, voxel, FlagAccess.Set, FlagRole.DoorUnlocked);
+                        Use(t.Unlocked, voxel, FlagAccess.Read, FlagRole.DoorLocked);
+                        Use(t.Picked, voxel, FlagAccess.Set, FlagRole.DoorUnlocked);
                     }
                     if (t.TrapLevel != 0)
                     {
-                        Use(t.TrapFlag, voxel, FlagAccess.Read, FlagRole.TrapArmed);
-                        Use(t.DisarmFlag, voxel, FlagAccess.Set, FlagRole.TrapDisarmed);
+                        Use(t.TrapDisarmed, voxel, FlagAccess.Read, FlagRole.TrapArmed);
+                        Use(t.Disarmed, voxel, FlagAccess.Set, FlagRole.TrapDisarmed);
                     }
-                    Use(t.SecretFlag, voxel, FlagAccess.Read, FlagRole.SecretFound);
-                    Use(t.SecretFlag, voxel, FlagAccess.Set, FlagRole.SecretFound);
+                    Use(t.Found, voxel, FlagAccess.Read, FlagRole.SecretFound);
+                    Use(t.Found, voxel, FlagAccess.Set, FlagRole.SecretFound);
                     break;
                 case ScriptObject d:
                     starters.Add(new ScriptStarter(d.Plays, voxel));
@@ -339,7 +339,7 @@ public sealed class QuestIndex
 
         // Winning a battle with the boss sets its flag, however the battle started.
         foreach (var entity in plugins.All<EntityRecord>(RecordTypes.Entity))
-            if (entity.Combat?.BossFlag is { } boss)
+            if (entity.Combat?.Defeated is { } boss)
                 Use(boss, entity.Id, FlagAccess.Set, FlagRole.BossFlag);
 
         foreach (var (item, key) in keyItems)

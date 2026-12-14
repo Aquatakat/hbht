@@ -113,9 +113,9 @@ public partial class ScriptPanel : VBoxContainer
         if (_script.Rest)
             facts.Add($"a camp's hours pass when it ends ({_catalog.Plugins.TrySingleton<CampingRecord>()?.Hours})");
         header.AddChild(new Label { Text = string.Join(", ", facts) + "." });
-        if (_script.DoneFlag is { } done)
+        if (_script.Done is { } done)
             header.AddChild(Link(done, "Sets when done: "));
-        if (_script.BattleFlag is { } battle)
+        if (_script.Won is { } battle)
             header.AddChild(Link(battle, "Winning its battle sets: "));
         foreach (var actor in _script.Entities ?? [])
             header.AddChild(Link(actor, "Actor: "));

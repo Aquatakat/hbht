@@ -115,7 +115,7 @@ public sealed class TrekLoopTests(Na10Import fixture)
         // and the weather's one decision says so; the rain loop stops there.
         var weather = trek.Game.Weather;
         var map = trek.Chunks.MapAt(trek.Player.Sphere.Position)!;
-        var door = map.Objects.OfType<TeleporterObject>().First(t => t.LockLevel == 0 && t.TrapLevel == 0 && t.SecretFlag is null
+        var door = map.Objects.OfType<TeleporterObject>().First(t => t.LockLevel == 0 && t.TrapLevel == 0 && t.Found is null
             && TeleportArrival.For(Data.Set, t) is { } a && a.Set.Id != Overworld
             && Data.Set.Get<TerrainRecord>(a.Chunk.Terrain) is { SkyDrawn: false });
         ((IMapObjectHost)trek).Teleport(map, door);
@@ -240,7 +240,7 @@ public sealed class TrekLoopTests(Na10Import fixture)
         var (trek, host) = Start("M07", 40, 55);
         var map = trek.Chunks.MapAt(trek.Player.Sphere.Position)!;
         // A door in Gwernia to another map set, with nothing to stop it.
-        var door = map.Objects.OfType<TeleporterObject>().First(t => t.LockLevel == 0 && t.TrapLevel == 0 && t.SecretFlag is null
+        var door = map.Objects.OfType<TeleporterObject>().First(t => t.LockLevel == 0 && t.TrapLevel == 0 && t.Found is null
             && TeleportArrival.For(Data.Set, t) is { } a && a.Set.Id != Overworld);
         var arrival = TeleportArrival.For(Data.Set, door)!;
         var memory = trek.Game.Memory.Remember(new Memory(map.Record.ObjectId(door.Index), MemoryKind.Opened), 0);
@@ -489,7 +489,7 @@ public sealed class TrekLoopTests(Na10Import fixture)
     {
         var (trek, _) = Start("M07", 40, 55);
         var map = trek.Chunks.MapAt(trek.Player.Sphere.Position)!;
-        var door = map.Objects.OfType<TeleporterObject>().First(t => t.LockLevel == 0 && t.TrapLevel == 0 && t.SecretFlag is null
+        var door = map.Objects.OfType<TeleporterObject>().First(t => t.LockLevel == 0 && t.TrapLevel == 0 && t.Found is null
             && TeleportArrival.For(Data.Set, t) is { } a && a.Set.Id != Overworld
             && trek.Use.Reach(map, t.Position, trek.Player.Heading, trek.Player.Sphere.Radius) == t);
         trek.Player.Sphere.Position = map.Origin + door.Position;

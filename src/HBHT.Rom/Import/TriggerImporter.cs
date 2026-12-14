@@ -110,7 +110,7 @@ internal static class TriggerImporter
                 if (scene.Enabled is not { } gate || !scenes.Contains(gate.Flag))
                     continue;
                 triggers.Add(("camp.started", chunk.Id,
-                    [new ScriptOp.CheckFlag(gate.Flag) { Range = gate.Invert ? new ScriptRange(0, 0) : null }],
+                    [new ScriptOp.CheckFlag(gate.Flag) { Range = gate.Inverted ? new ScriptRange(0, 0) : null }],
                     [new ScriptOp.StartScript(chunk.ObjectId(scene.Index))]));
             }
         }

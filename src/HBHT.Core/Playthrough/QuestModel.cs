@@ -170,7 +170,7 @@ public sealed class QuestModel
                 case NpcObject npc when (npc.Flags & PartyFlags.Silent) == 0:
                     AddScript(ActionKind.Talk, id, npc.Script, Presence(id, o.Visible, o.Enabled), npc.Used?.Flag, npc, shops);
                     break;
-                case ScriptObject play when camping is not null && o.Enabled is { Invert: false } && campScenes.Contains(id):
+                case ScriptObject play when camping is not null && o.Enabled is { Inverted: false } && campScenes.Contains(id):
                     AddCamp(id, play, chunk, camping);
                     break;
                 case ScriptObject play:
@@ -252,7 +252,7 @@ public sealed class QuestModel
             _notes.Add($"{id}: its camp scene's chunk allows no camping.");
             return;
         }
-        if (!Flags.TryHandle(flag, out var h) || Flags.Formula(h) is not ({ Kind: FlagFormulaKind.Logic, Op: FlagOperation.Mask } or { Kind: FlagFormulaKind.Value, Op: FlagOperation.Equal }) || Flags.Formula(h) is not { } formula)
+        if (!Flags.TryHandle(flag, out var h) || Flags.Formula(h) is not ({ Kind: FlagFormulaKind.Logic, Operation: FlagOperation.Mask } or { Kind: FlagFormulaKind.Value, Operation: FlagOperation.Equal }) || Flags.Formula(h) is not { } formula)
         {
             _notes.Add($"{id}: its camp scene's flag {flag} isn't a value its inputs make, so camping there isn't modelled.");
             return;
@@ -301,7 +301,7 @@ public sealed class QuestModel
     {
         if (Plugins.TrySingleton<CombatRecord>()?.Shadow is not { } shadow || !enemies.Contains(shadow.Entity))
             return null;
-        var effects = new List<Effect> { new SetFlag(shadow.Boost.Flag, true) };
+        var effects = new List<Effect> { new SetFlag(shadow.Boost.Merged, true) };
         effects.AddRange(BattleEnded(battleFlag, BattleOutcome.Merged));
         return ([new ItemIs(shadow.Item, true), new CodeGate("the Shadow reaching Alaron and merging") { Check = new(CodeCheckKind.Merge) }], effects);
     }
@@ -357,14 +357,14 @@ public sealed class QuestModel
                 continue;
             if (Flags.TryHandle(g.Flag, out var h) && Flags.Kind(h) == FlagKind.Constant)
             {
-                if ((h == 1) == g.Invert)
+                if ((h == 1) == g.Inverted)
                 {
                     _neverThere.Add(id);
                     return null;
                 }
                 continue;
             }
-            literals.Add(new FlagIs(g.Flag, !g.Invert));
+            literals.Add(new FlagIs(g.Flag, !g.Inverted));
         }
         literals.Add(new Reaches(id));
         return literals;
@@ -387,7 +387,7 @@ public sealed class QuestModel
             if (wins)
             {
                 var fighters = npc is not null ? npc.Fighters.Select(f => f.Entity) : way.Enemies;
-                var battleFlag = npc is not null ? npc.BattleFlag : script.BattleFlag;
+                var battleFlag = npc is not null ? npc.Won : script.Won;
                 if (Merge(fighters, battleFlag) is { } merge)
                     Add(kind, id, scriptId, way.Choices, presence, [.. requires, .. merge.Requires], [.. effects, .. merge.Effects], true,
                         fault: way.Fault, others: way.OtherChoices, way: way);
@@ -401,8 +401,8 @@ public sealed class QuestModel
                     requires.Add(Won);
                     // In a conversation with someone who wanders, the original fights their party instead (BattleSetup.Against).
                     effects.AddRange(npc is not null
-                        ? Battle(Sure(npc.Fighters), npc.BattleFlag, npc.Loot, npc.BattleFlag)
-                        : Battle(way.Enemies, null, null, script.BattleFlag));
+                        ? Battle(Sure(npc.Fighters), npc.Won, npc.Loot, npc.Won)
+                        : Battle(way.Enemies, null, null, script.Won));
                 }
             }
             var action = Add(kind, id, scriptId, way.Choices, presence, requires, effects, wins, fault: way.Fault, others: way.OtherChoices, way: way);
@@ -475,20 +475,20 @@ public sealed class QuestModel
         var presence = Presence(id, door.Visible, door.Enabled);
         if (presence is null)
             return;
-        if (door.SecretFlag is { } secret)
+        if (door.Found is { } secret)
         {
             Add(ActionKind.FindSecret, id, null, [], [.. presence, new FlagIs(secret, false)], [], [new SetFlag(secret, true)]);
             presence.Add(new FlagIs(secret, true));
         }
-        if (door.TrapLevel != 0 && door.DisarmFlag is { } disarmed)
+        if (door.TrapLevel != 0 && door.Disarmed is { } disarmed)
         {
-            List<Literal> requires = door.TrapFlag is { } trap ? [new FlagIs(trap, false)] : [];
+            List<Literal> requires = door.TrapDisarmed is { } trap ? [new FlagIs(trap, false)] : [];
             Add(ActionKind.Disarm, id, null, [], presence, [.. requires, new CodeGate($"disarming a trap of level {door.TrapLevel}") { Check = new(CodeCheckKind.Trap, door.TrapLevel) }],
                 [new SetFlag(disarmed, true)]);
         }
-        if (door.LockLevel != 0 && door.PickedFlag is { } picked)
+        if (door.LockLevel != 0 && door.Picked is { } picked)
         {
-            List<Literal> requires = door.LockFlag is { } locked ? [new FlagIs(locked, false)] : [];
+            List<Literal> requires = door.Unlocked is { } locked ? [new FlagIs(locked, false)] : [];
             Add(ActionKind.PickLock, id, null, [], presence, [.. requires, new CodeGate($"picking a lock of level {door.LockLevel}") { Check = new(CodeCheckKind.Lock, door.LockLevel) }],
                 [new SetFlag(picked, true)]);
         }
@@ -507,7 +507,7 @@ public sealed class QuestModel
         effects.AddRange(BattleEnded(battleFlag, BattleOutcome.Won));
         foreach (var enemy in enemies.Take(4))
         {
-            if (Plugins.TryGet<EntityRecord>(enemy)?.Combat?.BossFlag is { } boss)
+            if (Plugins.TryGet<EntityRecord>(enemy)?.Combat?.Defeated is { } boss)
                 effects.Add(new SetFlag(boss, true));
         }
         foreach (var (item, _) in Given(null, loot))

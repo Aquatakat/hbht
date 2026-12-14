@@ -112,7 +112,7 @@ public sealed class PlaythroughEngineActionsTests(Na10Import fixture, ITestOutpu
         // player stands, eight hours a camp, rather than standing through them. No flag of the base game's reads the season, so a mod's does.
         using var temp = new TempPlugins();
         var mod = temp.Add("seasons", ["aidyn"], ("flags.json", """
-            [ { "id": "seasons:flag/second", "formula": { "kind": "Check", "op": "Equal", "operand": 1, "check": { "op": "check.world", "value": "Season" } } } ]
+            [ { "id": "seasons:flag/second", "formula": { "kind": "Check", "operation": "Equal", "operand": 1, "check": { "op": "check.world", "value": "Season" } } } ]
             """));
         var set = PluginSet.Load([Data.Dir, mod]);
         Assert.True(set.Validate().IsClean);
@@ -363,7 +363,7 @@ public sealed class PlaythroughEngineActionsTests(Na10Import fixture, ITestOutpu
         foreach (var (index, least) in new[] { (3, 5), (2, 6), (1, 6) })
         {
             var letter = Ids.MapObject(12, "G03", index);
-            var read = Data.Set.Get<ScriptRecord>(((ScriptObject)Data.Objects[letter]).Plays).DoneFlag!.Value;
+            var read = Data.Set.Get<ScriptRecord>(((ScriptObject)Data.Objects[letter]).Plays).Done!.Value;
             foreach (var level in new[] { least - 1, least })
             {
                 var host = Near(letter, game => Raise(game, level), off: 0);

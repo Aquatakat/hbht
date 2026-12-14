@@ -169,7 +169,7 @@ public sealed partial class Battle
     {
         foreach (var id in Enemies.Take(_rules.Enemies.OnField))
         {
-            if (Game.Plugins.TryGet<EntityRecord>(id)?.Combat?.BossFlag is { } boss)
+            if (Game.Plugins.TryGet<EntityRecord>(id)?.Combat?.Defeated is { } boss)
                 Game.Flags.TrySet(boss, true);
         }
     }

@@ -163,7 +163,7 @@ public sealed class TradeRuleParityTests(Na10Import fixture)
                     var (opened, exploded) = (o.Opened is { } a && IsSet(a), o.Exploded is { } b && IsSet(b));
                     var chest = int.Parse(o.Kind.Key) < 4;
                     var was = chest ? !opened && !exploded
-                        : (o.Visible is not { } v || IsSet(v.Flag) != v.Invert) && (o.Enabled is not { } e || IsSet(e.Flag) != e.Invert);
+                        : (o.Visible is not { } v || IsSet(v.Flag) != v.Inverted) && (o.Enabled is not { } e || IsSet(e.Flag) != e.Inverted);
                     if (was && !chest && opened)
                     {
                         Assert.False(MapObjectPresence.There(o, IsSet));

@@ -145,7 +145,7 @@ internal static class CombatImporter
         Set(ShadowPlace, c => c with { Flee = FleeSay.Allows, Untargetable = true, Bars = new EffectBar(["heal", "teleport"], healingBarred) });
         Set(0xAB, c => c with { Rooted = true });
         foreach (var (place, flag) in BossFlags)
-            Set(place, c => c with { BossFlag = DbRecordIds.Flag(flag) });
+            Set(place, c => c with { Defeated = DbRecordIds.Flag(flag) });
         foreach (var place in BossStylePlaces)
             Set(place, c => c with { Restyle = AiFacts.BossRestyle });
         return new EntityFacts(combat, UndrawnWeaponPlaces.Select(At).ToHashSet(), OtherHandPlaces.Select(At).ToHashSet());
@@ -204,7 +204,7 @@ internal static class CombatImporter
         Dexterity: 30,
         new ShadowBoost(
             [Gain(4, 6), Gain(0, 3), Gain(1, 3), Gain(3, 3), Gain(5, 10)],
-            Protection: 5, Least: 2, SpellCap: 10, Flag: DbRecordIds.Flag(566)),
+            Protection: 5, Least: 2, SpellCap: 10, Merged: DbRecordIds.Flag(566)),
         Harms: new TargetFilter(NotCategories: [EntityCategory.Chaos]));
 
     private static StatGain Gain(int stat, int amount) => new(RecordId.Decimal(RecordTypes.Stat, stat), amount);

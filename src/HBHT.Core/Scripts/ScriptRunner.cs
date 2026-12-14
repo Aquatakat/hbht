@@ -781,12 +781,12 @@ public sealed class ScriptRunner
         if (kind == ScriptEndKind.Battle)
         {
             battle = BattleSetup.Scripted(_enemies, _battlefield, _collisionByte, _aniByte,
-                _script.Mode == ScriptMode.Cutscene, _script.BattleFlag, _script.BattleRules);
+                _script.Mode == ScriptMode.Cutscene, _script.Won, _script.BattleRules);
         }
         Ending = new ScriptEnding(kind, keeper ?? _speaker, battle, hours, _script.Rest, _partnerJoined, fault);
         _waitingNode = null;
         _wait = null;
-        if (_script.DoneFlag is { } done)
+        if (_script.Done is { } done)
             _flags.TrySet(done, true);
     }
 

@@ -239,5 +239,5 @@ public sealed partial class Battle
     /// Whether the selected spell is one cast at its own side (<c>Combatant.IsFriendlySpell</c>, <c>0x80061008</c>), whether or not it
     /// casts this turn: then its target's having no Stamina gives its morale nothing.
     /// </summary>
-    private bool IsFriendlySpell(Combatant c) => c.CurrentSpell(this)?.Spell.Targeting.Type == Plugins.Records.SpellTargetType.Party;
+    private bool IsFriendlySpell(Combatant c) => c.CurrentSpell(this)?.Spell.Targeting.Kind == Plugins.Records.SpellTargetType.Party;
 }
