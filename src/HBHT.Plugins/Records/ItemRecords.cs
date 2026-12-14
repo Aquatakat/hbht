@@ -213,7 +213,7 @@ public enum ItemKind
 public sealed record ItemBonuses(
     [property: RefersTo(RecordTypes.Aspect)] RecordId? Aspect = null,
     [property: RefersTo(RecordTypes.Stat)] IReadOnlyDictionary<RecordId, int>? Stats = null,
-    [property: RefersTo(RecordTypes.Skill)] IReadOnlyDictionary<RecordId, int>? Skills = null,
+    [property: RefersTo(RecordTypes.Skill, RecordTypes.WeaponSkill)] IReadOnlyDictionary<RecordId, int>? Skills = null,
     ItemSpell? Spell = null,
     ItemEnchantment? Enchantment = null,
     [property: RefersTo(RecordTypes.Element)] IReadOnlyDictionary<RecordId, float>? Resistances = null,
