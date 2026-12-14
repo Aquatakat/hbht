@@ -136,7 +136,7 @@ Alaron's death and the ending's credits restart the game at the title: the death
 ### In the port
 
 - **The session** (`GameSession.ShowTitle`): trek's world is freed and its music stopped; the title's music plays as the zone engine's, and its scenery's chunks skip their music objects, as the original's do on `Zones.Mode` 2 (`MapSounds.SkipsMusic`). Each fly-through's scenery is a stage of trek's zone engine on the Overworld (`GameSession.Scenery`), its chunks following the camera, its sounds heard from it, and the sky entering its chunk. No time is played on the title.
-- **The camera:** the runtime poses the fly-through's scene, hidden, at the title's time (`FlycamDriver`), its root at the origin chunk's corner, puts the view where its camera is, roll and all (`CameraRig.ShowFrom`), and tells the core (`TitleScreen.Look`). The view's field of view is trek's 45°, near 0.1 and the sky's far plane.
+- **The camera:** the runtime poses the fly-through's scene, hidden, at the title's time (`FlycamDriver`), its root at the corner of its origin cell (`origin`, a row and column of the map set it flies over, which needn't have a chunk: the base game's are all K06), puts the view where its camera is, roll and all (`CameraRig.ShowFrom`), and tells the core (`TitleScreen.Look`). The view's field of view is trek's 45°, near 0.1 and the sky's far plane.
 - **The fades:** the fly-through's darkens the world (the trek UI's black layer), under the logo and the menu; the leaving fade darkens everything.
 
 ## The credits

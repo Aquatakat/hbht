@@ -364,7 +364,7 @@ public static class RecordSchema
     /// pattern), and an ID of a type its field doesn't refer to (by a pattern, and named under <see cref="RefersToKeyword"/>); vectors and
     /// colours are arrays. Each property carries its doc comment as its <c>description</c> (<see cref="Description(Type, string)"/>). It doesn't say
     /// what <see cref="PluginSet.Validate"/> checks across records or fields: whether an ID names a record a plugin has, and the rules of
-    /// fields together (docs/systems/plugins.md#validation). A record object may carry <c>$schema</c>, which the loader ignores. With
+    /// fields together (docs/systems/plugins.md). A record object may carry <c>$schema</c>, which the loader ignores. With
     /// <paramref name="patch"/>, the schema of a patch to one instead: <c>patch</c> names the record, every field is optional and may be
     /// <c>null</c> to remove it, and a keyed list's elements may carry <c>$remove</c> (<see cref="MergePatch"/>).
     /// </summary>

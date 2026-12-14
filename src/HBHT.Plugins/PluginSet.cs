@@ -1088,7 +1088,7 @@ public static class MergePatch
             }
             else if (value is JsonObject nested && target[field] is JsonObject into && property is not null && !Rekinds(property.Type, into, nested))
             {
-                // Field by field, each path its own setter's (docs/systems/plugins.md#conflicts).
+                // Field by field, each path its own setter's (docs/systems/plugins.md).
                 Apply(into, nested, RecordSchema.Concrete(property.Type, into), path + ".", touched, null);
             }
             else

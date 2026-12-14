@@ -2,7 +2,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Tests;
 
-/// <summary>What a patch does to a nested object, a kind and a script's nodes (docs/systems/plugins.md#conflicts).</summary>
+/// <summary>What a patch does to a nested object, a kind and a script's nodes (docs/systems/plugins.md).</summary>
 public sealed class MergeTests : IDisposable
 {
     private readonly TempPlugins _temp = new();

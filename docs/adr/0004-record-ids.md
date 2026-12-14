@@ -46,6 +46,8 @@ The parser rejects non-canonical spellings, such as lowercase hex, a missing `0x
 
 Human-readable names are **labels**, not IDs. A record can carry a `label` field (for example "Met Oriana"), and tools show it, but references always use the ID. Renaming a label never breaks anything.
 
+A field that holds IDs says which record types they may name, on the record type, and a reference is held to it: an ID of another type, or one no loaded plugin has, is a load error blamed on the plugin that set it. A field's name doesn't settle its target; the declaration does ([plugins](../systems/plugins.md#references)).
+
 ### Runtime handles
 
 At load time, IDs resolve to dense integer handles for each record type. Base records keep their original numbers as handles: `aidyn:flag/n` is flag handle `n`, so ported code and emulator comparisons use the same numbers. Mod records get handles after the base range, allocated in load order.

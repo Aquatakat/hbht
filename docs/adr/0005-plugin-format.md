@@ -38,7 +38,7 @@ A record file holds new records (full objects with an ID in the plugin's own nam
 }
 ```
 
-- **Objects merge field by field**, following JSON Merge Patch (RFC 7386). A scalar replaces the old value, a nested object merges recursively, and `null` removes a field.
+- **Objects merge field by field**, following JSON Merge Patch (RFC 7386). A scalar replaces the old value, a nested object merges recursively, and `null` removes a field. An object of several kinds whose kind the patch changes is replaced, not merged into the old kind's fields.
 - **Lists are declared in the schema.** A list whose elements have identity, such as shop stock or a chunk's map objects, is keyed and merges element by element. Any other list is replaced whole, so two mods that each add to one conflict. That's why a fact about one record is a field on it and not an entry in a list elsewhere ([0051](0051-how-content-comes-out-of-the-code.md)). Finer list operations, such as insert-before in a script, are designed in Phase 5.
 - The loader reports every field that more than one plugin set, with the winner. This is the conflict report.
 
