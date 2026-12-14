@@ -755,7 +755,7 @@ public partial class ScriptPanel : VBoxContainer
         MoveCue m => $"{Who(m.Actor)} {(m.Run ? "runs" : "walks")} to mark {m.Mark}",
         AnimateCue a => a.Actor is { } actor ? $"{NameOf(actor)} plays animation {a.Request}" : $"Animation {a.Request} with no actor: nothing plays",
         HoldCue h => h.Item is { } item ? $"{Who(h.Actor)} holds {NameOf(item)}" : $"{Who(h.Actor)} puts it away",
-        SoundCue s => s.Sound == ScriptSound.Table ? $"Sound {s.Index}" : $"Sound: {s.Sound}",
+        SoundCue s => s.Named is { } named ? $"Sound {named}" : $"Sound: {s.Sound}",
         FadeOutCue => "Fade out",
         _ => cue.ToString(),
     };

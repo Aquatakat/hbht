@@ -832,9 +832,8 @@ public sealed class ValidationTests : IDisposable
         Assert.Equal([("aidyn:sounds/0", "thunder[0].ticks")], Problems($$"""
             { "id": "aidyn:sounds/0", "menu": { "cursor": "{{None}}", "pageCursor": "{{None}}", "accept": "{{None}}", "back": "{{None}}",
                 "tabBack": "{{None}}", "tabForward": "{{None}}", "member": "{{None}}", "levelUp": "{{None}}", "cheatAccepted": "{{None}}",
-                "cheatRejected": "{{None}}" }, "scriptSounds": [], "experience": "{{None}}", "goldGained": "{{None}}", "goldPaid": "{{None}}",
-              "explosions": [], "rain": "{{None}}", "thunder": [{ "sound": "{{None}}", "ticks": 0 }], "titleMusic": "{{None}}", "creditsMusic": "{{None}}",
-              "kinds": [] }
+                "cheatRejected": "{{None}}" }, "experience": "{{None}}", "goldGained": "{{None}}", "goldPaid": "{{None}}",
+              "explosions": [], "rain": "{{None}}", "thunder": [{ "sound": "{{None}}", "ticks": 0 }], "titleMusic": "{{None}}", "creditsMusic": "{{None}}" }
             """));
         Assert.Contains(("aidyn:title/0", "cards"), Problems("""{ "id": "aidyn:title/0", "cards": [{ "type": "movie", "hold": 1 }], "flycams": [] }""")
             .Select(p => (p.Record, p.Path.Split('[')[0])));

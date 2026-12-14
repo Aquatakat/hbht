@@ -5,7 +5,6 @@ namespace HBHT.Rom.Engine;
 /// <summary>
 /// The Borg12 sequences engine code plays from its tables (docs/systems/audio.md), read from the code segment.
 /// </summary>
-/// <param name="Script">What a script's <c>PlaySound</c> plays, by its operand (<c>dialoug_SFX</c>).</param>
 /// <param name="Containers">A container opening, by its kind.</param>
 /// <param name="Explosions">A trapped container exploding, one at random.</param>
 /// <param name="OverworldMusicScenes">
@@ -15,7 +14,6 @@ namespace HBHT.Rom.Engine;
 /// <param name="JundarMusicScenes">The Jundar interiors' chunks with music, by their Borg5 scenes.</param>
 /// <param name="BattleMusic">The battle music with the Expansion Pak: one at random.</param>
 public sealed record AudioTables(
-    IReadOnlyList<int> Script,
     IReadOnlyList<int> Containers,
     IReadOnlyList<int> Explosions,
     IReadOnlyList<IReadOnlyList<int>> OverworldMusicScenes,
@@ -24,13 +22,11 @@ public sealed record AudioTables(
 {
     public static AudioTables Read(RomImage rom)
     {
-        var script = rom.Table(CodeTable.ScriptSounds);
         var containers = Be.S32s(rom.Table(CodeTable.ContainerSounds)[..(12 * 4)]);
         var scenes = rom.Table(CodeTable.OverworldMusicScenes);
         var first = Be.U16sUntilZero(scenes);
         var second = Be.U16sUntilZero(scenes, (first.Count + 1) * 2);
         return new AudioTables(
-            Be.U32sUntilZero(script),
             containers[..8],
             containers[8..],
             [first, second],

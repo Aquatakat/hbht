@@ -62,8 +62,8 @@ public sealed record AnimateCue(RecordId? Actor, int Request) : ScriptCue;
 /// <summary>An actor holds an item's model, or nothing when <paramref name="Item"/> is null.</summary>
 public sealed record HoldCue(RecordId Actor, RecordId? Item) : ScriptCue;
 
-/// <param name="Index">For <see cref="ScriptSound.Table"/>, the entry of the dialogue sound table.</param>
-public sealed record SoundCue(ScriptSound Sound, int Index = 0) : ScriptCue;
+/// <param name="Named">For <see cref="ScriptSound.Named"/>, what it plays.</param>
+public sealed record SoundCue(ScriptSound Sound, RecordId? Named = null) : ScriptCue;
 
 /// <summary>
 /// The screen dips to black over 60 ticks and comes back over 60 more, by itself; the script carries on meanwhile
@@ -73,8 +73,8 @@ public sealed record FadeOutCue : ScriptCue;
 
 public enum ScriptSound
 {
-    /// <summary>An entry of the dialogue sound table (<c>dialoug_SFX</c>).</summary>
-    Table,
+    /// <summary>The sound a script's <c>sound.play</c> names (<see cref="SoundCue.Named"/>).</summary>
+    Named,
     /// <summary>Gold was gained (<c>BORG12_CoinJingle</c>).</summary>
     GoldGained,
     /// <summary>Gold was paid (<c>BORG12_CoinJingle2</c>).</summary>

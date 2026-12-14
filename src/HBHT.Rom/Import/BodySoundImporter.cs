@@ -46,7 +46,14 @@ internal static class BodySoundImporter
     }
 
     private static BodySounds Profile(RomBodySounds profile, BodySoundTables tables) =>
-        new(profile.Kind, [.. profile.Keys.Select(k => Key(k, tables.VoiceSounds))]);
+        new(HasFootsteps(profile.Kind, tables) ? FootstepsId(profile.Kind) : null, [.. profile.Keys.Select(k => Key(k, tables.VoiceSounds))]);
+
+    /// <summary>A body kind's footsteps record.</summary>
+    public static RecordId FootstepsId(int kind) => RecordId.Decimal(RecordTypes.Footsteps, kind);
+
+    /// <summary>Whether a body kind has footsteps: 1–5, whose step sets are there; 0 is silent, and one past them makes none.</summary>
+    private static bool HasFootsteps(int kind, BodySoundTables tables) =>
+        kind > 0 && kind < BodySoundTables.KindStepSet.Length && BodySoundTables.KindStepSet[kind] is >= 0 and var set && set < tables.StepSets.Count;
 
     /// <summary>
     /// The profile a body has until it's given its entity's (<c>Player.Reset</c>, <c>0x80011C90</c>, which writes 153 to the body's
@@ -79,15 +86,15 @@ internal static class BodySoundImporter
             : s)];
     }
 
-    /// <summary>Each body kind's footsteps: its loudness and its set's keys by surface, through the step sounds.</summary>
-    public static List<BodyKind?> Kinds(BodySoundTables tables)
+    /// <summary>Each body kind's footsteps, a record keyed by the kind: its loudness and its set's keys by surface, through the step sounds.</summary>
+    public static List<FootstepsRecord> Footsteps(BodySoundTables tables)
     {
         SoundKey? Step(int entry) => tables.Footsteps.ElementAtOrDefault(entry) is { } key ? Key(key, tables.StepSounds) : null;
         return
         [
-            .. BodySoundTables.KindStepSet.Select((set, kind) => set < 0 || set >= tables.StepSets.Count ? null : new BodyKind(
-                (float)BodySoundTables.KindLoudness[kind],
-                [.. tables.StepSets[set].Select(s => new FootstepSurface(Step(s.Sneak), Step(s.Walk), Step(s.Run)))])),
+            .. Enumerable.Range(0, BodySoundTables.KindStepSet.Length).Where(kind => HasFootsteps(kind, tables)).Select(kind => new FootstepsRecord(
+                FootstepsId(kind), (float)BodySoundTables.KindLoudness[kind],
+                [.. tables.StepSets[BodySoundTables.KindStepSet[kind]].Select(s => new FootstepSurface(Step(s.Sneak), Step(s.Walk), Step(s.Run)))])),
         ];
     }
 

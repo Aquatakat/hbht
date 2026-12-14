@@ -9,7 +9,6 @@ namespace HBHT.Plugins.Records;
 /// the map set's (<see cref="MapSetRecord.Music"/>, <see cref="ChunkRecord.Music"/>).
 /// </summary>
 /// <param name="Menu">The menus' sounds.</param>
-/// <param name="ScriptSounds">What a script's <c>PlaySound</c> plays, by its operand (<c>dialoug_SFX</c>).</param>
 /// <param name="Experience">A script gives a party member experience.</param>
 /// <param name="GoldGained">Gold is gained: a script's, a container's or a sale's.</param>
 /// <param name="GoldPaid">Gold is paid.</param>
@@ -18,10 +17,6 @@ namespace HBHT.Plugins.Records;
 /// <param name="Thunder">One at random as lightning flashes, or none for lightning without a sound.</param>
 /// <param name="TitleMusic">The title screen's music.</param>
 /// <param name="CreditsMusic">The credits' music.</param>
-/// <param name="Kinds">
-/// The bodies' kinds (<see cref="BodySounds.Kind"/>): how loud their footsteps are and which they make. A kind past
-/// the list's end, or null, makes none.
-/// </param>
 /// <param name="Body">
 /// The footsteps and voice of a cut-scene's actors, whoever they are but the party's leader, who has their own
 /// (<see cref="EntityRecord.Sounds"/>): what every body has until it's given its entity's (<c>Player.Reset</c>, <c>0x80011C90</c>,
@@ -30,7 +25,6 @@ namespace HBHT.Plugins.Records;
 public sealed record SoundsRecord(
     RecordId Id,
     MenuSounds Menu,
-    [property: RefersTo(RecordTypes.Sequence)] IReadOnlyList<RecordId> ScriptSounds,
     [property: RefersTo(RecordTypes.Sequence)] RecordId Experience,
     [property: RefersTo(RecordTypes.Sequence)] RecordId GoldGained,
     [property: RefersTo(RecordTypes.Sequence)] RecordId GoldPaid,
@@ -39,7 +33,6 @@ public sealed record SoundsRecord(
     IReadOnlyList<TimedSound> Thunder,
     [property: RefersTo(RecordTypes.Sequence)] RecordId TitleMusic,
     [property: RefersTo(RecordTypes.Sequence)] RecordId CreditsMusic,
-    IReadOnlyList<BodyKind?> Kinds,
     BodySounds? Body = null);
 
 /// <summary>A sound and how many ticks it's let play before it's stopped (<c>RenderSky</c>, <c>0x8001D840</c>: 240, 360, 420 and 360 for the thunders).</summary>
@@ -70,15 +63,26 @@ public sealed record SoundKey([property: KeepZero] double At, [property: RefersT
     public static double Share(int frac) => (double)frac / Whole;
 }
 
-/// <summary>A body's sounds: its kind, which its footsteps go by, and its voice's and weapon's keys.</summary>
-/// <param name="Kind">An index into <see cref="SoundsRecord.Kinds"/>. Kind 0 makes no sound at all.</param>
+/// <summary>
+/// A body's sounds: its footsteps, and its voice's and weapon's keys. A body without them is silent, as 1.0's kind 0 is, which the
+/// importer leaves out.
+/// </summary>
+/// <param name="Footsteps">The footsteps it makes by surface (<c>aidyn:footsteps/n</c>, 1.0's body kind), or none.</param>
 /// <param name="Keys">The keys that play a footstep, a voice or a weapon's sound as animations pass them.</param>
-public sealed record BodySounds([property: KeepZero] int Kind, IReadOnlyList<SoundKey> Keys);
+public sealed record BodySounds([property: RefersTo(RecordTypes.Footsteps), JsonPropertyOrder(-1)] RecordId? Footsteps, IReadOnlyList<SoundKey> Keys);
 
-/// <summary>A kind of body's footsteps (<c>AudioKeys.PlaySurfaceSteps</c>).</summary>
+/// <summary>
+/// A kind of body's footsteps (<c>aidyn:footsteps/n</c>, keyed by 1.0's body kind, <c>AudioKeys.PlaySurfaceSteps</c>): how loud they
+/// are and what each surface plays. An entity names its own (<see cref="BodySounds.Footsteps"/>); a mod adds a kind as a record in its
+/// namespace.
+/// </summary>
 /// <param name="Loudness">Scales them, 0 to 1.</param>
-/// <param name="Surfaces">By the collision surface last walked on.</param>
-public sealed record BodyKind(float Loudness, IReadOnlyList<FootstepSurface> Surfaces);
+/// <param name="Surfaces">
+/// By the collision surface last walked on, at its number (a collision triangle's <c>_SURFACE</c>, one of the 26 1.0 names in
+/// <c>String/Common</c>: 0 Default, 1 and 2 the two collisions, then the footstep materials, docs/formats/maps.md). The surface is the last
+/// one 3 or more that the body touched; a surface past the list's end plays none.
+/// </param>
+public sealed record FootstepsRecord(RecordId Id, float Loudness, IReadOnlyList<FootstepSurface> Surfaces);
 
 /// <summary>A surface's footsteps: its keys for sneaking, walking and running, null for none.</summary>
 /// <param name="Sneak">The key played as it sneaks, or null for none.</param>

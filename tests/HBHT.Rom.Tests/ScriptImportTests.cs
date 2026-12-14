@@ -99,6 +99,9 @@ public class ScriptImportTests
                     Assert.Equal(RecordTypes.Request, animate.Request.Type);
                     Assert.Equal(RecordTypes.Entity, animate.Entity.Type);
                     break;
+                case ScriptOp.SoundPlay sound:
+                    Assert.Equal(RecordTypes.Sequence, sound.Sound.Type);
+                    break;
                 case ScriptOp.BattleArena arena:
                     Assert.Equal(RecordTypes.Chunk, arena.Arena.Type);
                     break;

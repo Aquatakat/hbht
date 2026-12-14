@@ -438,9 +438,9 @@ public record ScriptOp
         protected override OpUse Places() => OpUse.Effect;
     }
 
-    /// <summary>Plays an entry of the script sound table (<c>sounds.script</c>) (43).</summary>
-    /// <param name="Sound">The entry of the script sound table.</param>
-    public sealed record SoundPlay([property: KeepZero] int Sound) : ScriptOp
+    /// <summary>Plays a sound for five seconds (43): 1.0's operand is an entry of its script sound table (<c>dialoug_SFX</c>), which the importer names.</summary>
+    /// <param name="Sound">What it plays (<c>aidyn:sequence/…</c>).</param>
+    public sealed record SoundPlay([property: RefersTo(RecordTypes.Sequence)] RecordId Sound) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }

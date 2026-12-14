@@ -258,7 +258,7 @@ public sealed class ZoneEngine
 
         public MapSounds Sounds { get; } = new(audio, game.Random.Cosmetic, o => MapObjectPresence.There(o, f => game.Flags.IsSet(f)));
 
-        public AudioKeys Keys { get; } = new(audio, game.Sounds, game.Random.Cosmetic);
+        public AudioKeys Keys { get; } = new(audio, game.Plugins, game.Random.Cosmetic);
 
         public WeatherSounds WeatherSounds { get; } = new(audio, game.Sounds);
 

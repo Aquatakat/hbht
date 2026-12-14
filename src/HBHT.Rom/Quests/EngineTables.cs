@@ -53,6 +53,7 @@ public enum ScriptEnding
 /// When the party is wiped out, this script starts from its script object in the Dreamscape
 /// Borg9. The code's list has two more death scenes that it never uses.
 /// </param>
+/// <param name="ScriptSounds">The Borg12 a script's <c>PlaySound</c> plays, by its operand (<c>dialoug_SFX</c>).</param>
 public sealed record EngineTables(
     IReadOnlyList<ItemId> EntityList,
     IReadOnlyList<PartyMemberFlags> Party,
@@ -63,7 +64,8 @@ public sealed record EngineTables(
     IReadOnlyList<int> CampfireScenes,
     IReadOnlyDictionary<int, ScriptEnding> ScriptEndings,
     int GameOverScript,
-    IReadOnlyList<WorldMapPiece> WorldMap)
+    IReadOnlyList<WorldMapPiece> WorldMap,
+    IReadOnlyList<int> ScriptSounds)
 {
     private const ushort End = 0xFFFF;
 
@@ -127,7 +129,8 @@ public sealed record EngineTables(
 
         var gameOver = (int)Be.U32(rom.Table(CodeTable.GameOverScenes), 0);
 
-        return new EngineTables(entityList, party, keyItems, chunks, camp, battles, campfire, endings, gameOver, pieces);
+        return new EngineTables(entityList, party, keyItems, chunks, camp, battles, campfire, endings, gameOver, pieces,
+            Be.U32sUntilZero(rom.Table(CodeTable.ScriptSounds)));
     }
 
     /// <summary>Fixed-width rows up to the one that starts with 0xFFFF, which must be the table's last.</summary>

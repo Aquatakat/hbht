@@ -118,7 +118,7 @@ internal static class ScriptImporter
                 {
                     if (effects[0].Opcode == Borg13Opcode.Unknown53)
                         report.Unknown53++;
-                    effect = Effect(effects[0], speaker, where, report, blanks);
+                    effect = Effect(effects[0], speaker, where, report, blanks, tables.ScriptSounds);
                 }
                 var text = DialogueText.Clean(node.Text);
                 // Only a node that shows a line carries its speaker.
@@ -307,7 +307,8 @@ internal static class ScriptImporter
     /// A random line's target that ended with a blank node, which 1.0 counts and shows as the first, gives its first line that
     /// much more weight.
     /// </summary>
-    private static ScriptOp? Effect(Borg13Op op, RecordId? speaker, string where, Report report, IReadOnlyDictionary<int, int> blanks) => op.Opcode switch
+    private static ScriptOp? Effect(Borg13Op op, RecordId? speaker, string where, Report report, IReadOnlyDictionary<int, int> blanks,
+        IReadOnlyList<int> sounds) => op.Opcode switch
     {
         Borg13Opcode.SetFlag => new ScriptOp.FlagSet(DbRecordIds.Flag(op.Value)),
         Borg13Opcode.ClearFlag => new ScriptOp.FlagClear(DbRecordIds.Flag(op.Value)),
@@ -320,7 +321,9 @@ internal static class ScriptImporter
         Borg13Opcode.WalkTo => Need(speaker, a => new ScriptOp.ActorWalkTo(a, op.Value), op, where, report),
         Borg13Opcode.RunTo => Need(speaker, a => new ScriptOp.ActorRunTo(a, op.Value), op, where, report),
         Borg13Opcode.PlayAnimation => Need(speaker, a => new ScriptOp.ActorAnimate(a, RecordId.Decimal(RecordTypes.Request, op.Value)), op, where, report),
-        Borg13Opcode.PlaySound => new ScriptOp.SoundPlay(op.Value),
+        // The table's entry the operand names, as the record names what it plays.
+        Borg13Opcode.PlaySound => Need(op.Value >= 0 && op.Value < sounds.Count ? RecordId.Hex(RecordTypes.Sequence, sounds[op.Value]) : (RecordId?)null,
+            s => new ScriptOp.SoundPlay(s), op, where, report),
         Borg13Opcode.Shop => Need(speaker, k => new ScriptOp.ShopOpen(k), op, where, report),
         Borg13Opcode.Battle => new ScriptOp.BattleStart(),
         Borg13Opcode.Train => Need(speaker, t => new ScriptOp.TrainingOpen(t), op, where, report),

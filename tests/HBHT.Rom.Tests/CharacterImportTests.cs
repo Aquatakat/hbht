@@ -66,6 +66,8 @@ public class CharacterTablesTests
 
 public sealed class CharacterImportTests(Na10Import fixture)
 {
+    private static readonly RecordId Footsteps2 = RecordId.Decimal(RecordTypes.Footsteps, 2);
+
     private static readonly RecordId Alaron = RecordId.Hex(RecordTypes.Entity, 0x023F);
 
     private PluginSet Set => fixture.Data.Set;
@@ -127,7 +129,7 @@ public sealed class CharacterImportTests(Na10Import fixture)
             var talker = Set.Get<DbRecord>(DbRecordIds.For(db.DialogEntities[place].Id)!.Value);
             var entity = Set.Get<EntityRecord>(DbRecordIds.For(db.Entities[place].Id)!.Value);
             Assert.Equal(Json(entity.Sounds), Json(talker.Sounds));
-            Assert.True(talker.Sounds is null or { Kind: 2 }, $"{talker.Name} is kind {talker.Sounds?.Kind}");
+            Assert.True(talker.Sounds is null || talker.Sounds.Footsteps == Footsteps2, $"{talker.Name} steps as {talker.Sounds?.Footsteps}");
         }
 
         // The dialogue entities that monster parties walk as.
@@ -135,7 +137,7 @@ public sealed class CharacterImportTests(Na10Import fixture)
             .Select(p => p.Entity).Where(e => e.Key.StartsWith("0x14", StringComparison.Ordinal)).Distinct().ToList();
         // (16 of what were 18: two of the walkers were twins, which are their entities now.)
         Assert.Equal(16, walkers.Count);
-        Assert.All(walkers, w => Assert.Equal(2, Set.Get<DbRecord>(w).Sounds?.Kind));
+        Assert.All(walkers, w => Assert.Equal(Footsteps2, Set.Get<DbRecord>(w).Sounds?.Footsteps));
     }
 
     [Fact]

@@ -15,14 +15,11 @@ public class AudioKeysTests
     private static Sequence LongNote() =>
         new(1, [new Instrument([.. Enumerable.Repeat((short)8000, 1_000_000)], null)], [0x7A, 0x22, 0x76, 0xFF, 0x80, 0x00, .. new byte[1000]]);
 
-    private static SoundsRecord Sounds()
+    private static FootstepsRecord Sounds()
     {
-        var none = RecordId.Hex(RecordTypes.Sequence, 0);
         var surfaces = Enumerable.Range(0, 26)
             .Select(s => new FootstepSurface(null, s == Grass ? new SoundKey(1, RecordIds.Request(Walk), [Step]) : null, null)).ToList();
-        return new SoundsRecord(RecordId.Decimal(RecordTypes.Sounds, 0),
-            new MenuSounds(none, none, none, none, none, none, none, none, none, none),
-            [], none, none, none, [], none, [], none, none, [null, new BodyKind(0.5f, surfaces)]);
+        return new FootstepsRecord(Kind, 0.5f, surfaces);
     }
 
     private static (AudioKeys Keys, GameAudio Audio) Make()
@@ -31,10 +28,12 @@ public class AudioKeysTests
         bank.Add(Step, LongNote());
         bank.Add(Ouch, LongNote());
         var audio = new GameAudio(bank, 44100);
-        return (new AudioKeys(audio, Sounds(), new Lcg()), audio);
+        return (new AudioKeys(audio, id => id == Kind ? Sounds() : null, new Lcg()), audio);
     }
 
-    private static readonly BodySounds Profile = new(1, [new SoundKey(0.5, RecordIds.Request(Hurt), [Ouch])]);
+    private static readonly RecordId Kind = RecordId.Decimal(RecordTypes.Footsteps, 1);
+
+    private static readonly BodySounds Profile = new(Kind, [new SoundKey(0.5, RecordIds.Request(Hurt), [Ouch])]);
 
     private static bool Heard(GameAudio audio)
     {
@@ -88,7 +87,7 @@ public class AudioKeysTests
     [Fact]
     public void AKeyWithNoSoundsPlaysTheWeaponsAndWithoutAWeaponNothing()
     {
-        var swing = new BodySounds(1, [new SoundKey(0, RecordIds.Request(12), []), new SoundKey(0, RecordIds.Request(12), [Step])]);
+        var swing = new BodySounds(Kind, [new SoundKey(0, RecordIds.Request(12), []), new SoundKey(0, RecordIds.Request(12), [Step])]);
         var (keys, audio) = Make();
         var body = new BodyAudio();
         keys.Process(body, swing, 12, 1, 20, Vector3.Zero, 0, new Vector3(0, 0, 5), Vector3.Zero);

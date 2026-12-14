@@ -17,7 +17,7 @@ A `script` record (`ScriptRecord`, `aidyn:script/0xHHHH`, one file each in the b
 
 ### The ops
 
-The actor in force is the node's speaker in 1.0; the importer writes it (see [speakers](#speakers)). Marks, ticks, gold and arenas are numbers; a sound is an entry of `sounds.scriptSounds`.
+The actor in force is the node's speaker in 1.0; the importer writes it (see [speakers](#speakers)). Marks, ticks, gold and arenas are numbers; `sound.play` names the sequence it plays, which 1.0 gives as an entry of its script sound table (`dialoug_SFX`, 39 entries, five of them played).
 
 | Op | Parameters | Where | 1.0's command |
 | --- | --- | --- | --- |

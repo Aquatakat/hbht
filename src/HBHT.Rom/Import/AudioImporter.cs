@@ -22,6 +22,7 @@ internal static class AudioImporter
         ctx.Report("Audio");
         var archive = ctx.Archive;
         ctx.WriteRecords("sounds.json", new[] { BuildSounds(ctx.Audio, ctx.BodySounds) });
+        ctx.WriteRecords("footsteps.json", BodySoundImporter.Footsteps(ctx.BodySounds));
         var sequences = archive.Listings.Where(l => l.Type == BorgType.Sequence)
             .Select(l => (l.Index, Sequence: Borg12Sequence.Parse(archive.Read(l.Index)))).ToList();
         ctx.WriteRecordFiles(RecordTypes.Sequence, sequences.Select(s => new SequenceRecord(
@@ -52,7 +53,6 @@ internal static class AudioImporter
             new MenuSounds(Sequence(AudioFacts.Cursor), Sequence(AudioFacts.PageCursor), Sequence(AudioFacts.Accept), Sequence(AudioFacts.Back),
                 Sequence(AudioFacts.TabBack), Sequence(AudioFacts.TabForward), Sequence(AudioFacts.Member), Sequence(AudioFacts.LevelUp),
                 Sequence(AudioFacts.CheatAccepted), Sequence(AudioFacts.CheatRejected)),
-            [.. tables.Script.Select(Sequence)],
             Sequence(AudioFacts.Experience),
             Sequence(AudioFacts.GoldGained),
             Sequence(AudioFacts.GoldPaid),
@@ -61,7 +61,6 @@ internal static class AudioImporter
             [.. AudioFacts.Thunder.Select(t => new TimedSound(Sequence(t.Sound), t.Ticks))],
             Sequence(AudioFacts.Title),
             Sequence(AudioFacts.Credits),
-            BodySoundImporter.Kinds(bodies),
             BodySoundImporter.Unset(bodies));
     }
 }

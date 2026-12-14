@@ -689,7 +689,7 @@ public sealed class ScriptRunner
                 _host.Cue(new AnimateCue(actor, Requests.Number(animate.Request)));
                 break;
             case ScriptOp.SoundPlay sound:
-                _host.Cue(new SoundCue(ScriptSound.Table, sound.Sound));
+                _host.Cue(new SoundCue(ScriptSound.Named, sound.Sound));
                 break;
             case ScriptOp.ShopOpen shop:
                 End(ScriptEndKind.Shop, keeper: shop.Keeper);

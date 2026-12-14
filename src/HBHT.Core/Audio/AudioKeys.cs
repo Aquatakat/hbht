@@ -36,10 +36,18 @@ public sealed class BodyAudio
 /// <summary>
 /// Bodies' footsteps and voices (<c>audiokey.cpp</c>, <c>AudioKeys.ProcessPlayer</c>, 1.0 <c>0x80053560</c>): each tick,
 /// after a body's animation has stepped, the key that its request and frame reach plays, heard within 30 of what the
-/// camera looks at (docs/systems/audio.md).
+/// camera looks at (docs/systems/audio.md). <paramref name="footsteps"/> finds a body's footsteps record by its ID, or none.
 /// </summary>
-public sealed class AudioKeys(ISoundOutput audio, SoundsRecord sounds, IRandom random)
+public sealed class AudioKeys(ISoundOutput audio, Func<RecordId, FootstepsRecord?> footsteps, IRandom random)
 {
+    /// <summary>Bodies' sounds over a plugin set's footsteps records.</summary>
+    public AudioKeys(ISoundOutput audio, PluginSet plugins, IRandom random)
+        : this(audio, id => plugins.TryGet<FootstepsRecord>(id), random)
+    {
+    }
+
+    private readonly Dictionary<RecordId, FootstepsRecord?> _footsteps = [];
+
     /// <summary>
     /// What the bodies' sounds play through: the game's audio, or something that takes them in its place, as a battle's recording will
     /// (Start Early). Every call a body's key makes goes through it, and none reads back how far the mixer has got.
@@ -116,10 +124,10 @@ public sealed class AudioKeys(ISoundOutput audio, SoundsRecord sounds, IRandom r
         if (Vector3.Distance(position, aim) > Reach)
             return;
         var (volume, pan) = VolumeAndPan(position, eye, aim);
-        if (volume == 0 || profile is not { Kind: not 0 })
+        if (volume == 0 || profile is null)
             return;
 
-        if (sounds.Kinds.ElementAtOrDefault(profile.Kind) is { } kind && kind.Surfaces.ElementAtOrDefault(body.Surface) is { } steps)
+        if (Footsteps(profile) is { } kind && kind.Surfaces.ElementAtOrDefault(body.Surface) is { } steps)
         {
             var stepVolume = (byte)(int)(volume * (double)kind.Loudness);
             if (stepVolume != 0)
@@ -153,6 +161,15 @@ public sealed class AudioKeys(ISoundOutput audio, SoundsRecord sounds, IRandom r
 
     /// <summary>The request a spell's cast plays as, which its sound waits for (<c>Player.SetCastSound</c>'s 5).</summary>
     public const int CastRequest = 5;
+
+    private FootstepsRecord? Footsteps(BodySounds profile)
+    {
+        if (profile.Footsteps is not { } id)
+            return null;
+        if (!_footsteps.TryGetValue(id, out var kind))
+            _footsteps[id] = kind = footsteps(id);
+        return kind;
+    }
 
     private sealed class SoundingMotion(AudioKeys keys, IActorMotion animation, BodyAudio body, BodySounds? profile, CollisionSphere sphere)
         : IActorMotion

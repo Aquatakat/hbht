@@ -161,6 +161,12 @@ public static class RecordTypes
     /// <summary>The sounds engine code plays: the menus', the scripts', the weather's and so on. There's one, <c>aidyn:sounds/0</c>.</summary>
     public const string Sounds = "sounds";
 
+    /// <summary>
+    /// A kind of body's footsteps by surface, keyed by the original's decimal body kind (1–5), which an entity's <c>sounds.footsteps</c>
+    /// names (docs/systems/audio.md#bodies-sounds).
+    /// </summary>
+    public const string Footsteps = "footsteps";
+
     /// <summary>How the weather changes. There's one, <c>aidyn:weather/0</c>.</summary>
     public const string Weather = "weather";
 
@@ -250,6 +256,7 @@ public static class RecordTypes
         new(Recipe, typeof(RecipeRecord), KeyKind.Decimal),
         new(Inventory, typeof(InventoryRecord), KeyKind.Decimal, Singleton: true),
         new(Sounds, typeof(SoundsRecord), KeyKind.Decimal, Singleton: true),
+        new(Footsteps, typeof(FootstepsRecord), KeyKind.Decimal),
         new(Weather, typeof(WeatherRecord), KeyKind.Decimal, Singleton: true),
         new(Emitters, typeof(EmittersRecord), KeyKind.Borg, LazyFolder: "emitters"),
         new(Cinematic, typeof(CinematicRecord), KeyKind.Decimal),

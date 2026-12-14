@@ -232,7 +232,9 @@ public static class BasePlugin
     /// 108 writes the objects a chunk's grid cells list on the objects, as their <c>cells</c> or <c>unlisted</c>, for the kinds something
     /// weighs by them, and the grid as its shape alone (docs/formats/maps.md#the-grid-in-the-base-plugin); and a flag record only for a flag
     /// with something to say, the numbers skipping the rest (docs/systems/flags.md#the-records).
-    /// 109 writes an actor's states with their <c>index</c>, a positional keyed list (docs/formats/actors.md).
+    /// 109 writes an actor's states with their <c>index</c>, a positional keyed list (docs/formats/actors.md); the body kinds' footsteps as
+    /// records, <c>aidyn:footsteps/n</c>, which a body's <c>sounds.footsteps</c> names in place of its kind's number; and <c>sound.play</c>
+    /// naming the sequence it plays, the sounds record without its script sound table (docs/systems/audio.md#bodies-sounds).
     /// </summary>
     public const int ImporterVersion = 109;
 

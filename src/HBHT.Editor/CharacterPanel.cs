@@ -454,6 +454,6 @@ public partial class SpeakerPanel : PagePanel
             Body.AddChild(LinkButton(body.Actor, $"Its actor, at scale {body.Scale.ToString(CultureInfo.InvariantCulture)}"));
         if (entity.Portrait is { } portrait)
             Body.AddChild(LinkButton(portrait, "Its portrait"));
-        Line(entity.Sounds is null ? "Silent." : $"Its sounds are body kind {entity.Sounds.Kind}'s.", Dim);
+        Line(entity.Sounds is null ? "Silent." : entity.Sounds.Footsteps is { } steps ? $"Its footsteps are {steps}." : "It makes no footsteps.", Dim);
     }
 }

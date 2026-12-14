@@ -20,7 +20,9 @@ public class DialogueWandererSoundTests
 
     private const int Walk = 2, Grass = 4;
 
-    private static readonly BodySounds Profile = new(1, [new SoundKey(0, RecordIds.Request(7), [Step])]);
+    private static readonly RecordId Kind = RecordId.Decimal(RecordTypes.Footsteps, 1);
+
+    private static readonly BodySounds Profile = new(Kind, [new SoundKey(0, RecordIds.Request(7), [Step])]);
 
     private static Wanderer Load(BodySounds? sounds)
     {
@@ -43,17 +45,14 @@ public class DialogueWandererSoundTests
     [Fact]
     public void ADialogueEntitysWandererStepsAudibly()
     {
-        var wanderer = Load(new BodySounds(1, [new SoundKey(1, RecordIds.Request(Walk), [Step])]));
-        var none = RecordId.Hex(RecordTypes.Sequence, 0);
+        var wanderer = Load(new BodySounds(Kind, [new SoundKey(1, RecordIds.Request(Walk), [Step])]));
         var surfaces = Enumerable.Range(0, 26)
             .Select(s => new FootstepSurface(null, s == Grass ? new SoundKey(1, RecordIds.Request(Walk), [Step]) : null, null)).ToList();
-        var sounds = new SoundsRecord(RecordId.Decimal(RecordTypes.Sounds, 0),
-            new MenuSounds(none, none, none, none, none, none, none, none, none, none),
-            [], none, none, none, [], none, [], none, none, [null, new BodyKind(0.5f, surfaces)]);
+        var sounds = new FootstepsRecord(Kind, 0.5f, surfaces);
         var bank = new SoundBank(PluginSet.Load([]));
         bank.Add(Step, new Sequence(1, [new Instrument([.. Enumerable.Repeat((short)8000, 1_000_000)], null)], [0x7A, 0x22, 0x76, 0xFF, 0x80, 0x00, .. new byte[1000]]));
         var audio = new GameAudio(bank, 44100);
-        var keys = new AudioKeys(audio, sounds, new Lcg());
+        var keys = new AudioKeys(audio, id => id == Kind ? sounds : null, new Lcg());
 
         var eye = new Vector3(0, 0, 5);
         keys.Process(wanderer.Audio, wanderer.Sounds, Walk, 1, 20, Vector3.Zero, Grass, eye, Vector3.Zero);
@@ -66,9 +65,9 @@ public class DialogueWandererSoundTests
     private sealed class BodySoundsComparer : IEqualityComparer<BodySounds?>
     {
         public bool Equals(BodySounds? a, BodySounds? b) =>
-            a is not null && b is not null && a.Kind == b.Kind && a.Keys.Count == b.Keys.Count
+            a is not null && b is not null && a.Footsteps == b.Footsteps && a.Keys.Count == b.Keys.Count
             && a.Keys.Zip(b.Keys).All(k => (k.First.At, k.First.Request) == (k.Second.At, k.Second.Request) && k.First.Sounds.SequenceEqual(k.Second.Sounds));
 
-        public int GetHashCode(BodySounds? s) => s?.Kind ?? 0;
+        public int GetHashCode(BodySounds? s) => s?.Footsteps?.GetHashCode() ?? 0;
     }
 }

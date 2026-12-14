@@ -169,22 +169,22 @@ public sealed class ImportTests(Na10Import fixture)
         // The engine's sounds and the map sets' music: every one a sequence. The Overworld's two lists of chunks with
         // music, thirteen and twenty-two, and five battle pieces.
         var engineSounds = set.Get<SoundsRecord>(RecordId.Parse("aidyn:sounds/0"));
-        Assert.Equal((39, 4), (engineSounds.ScriptSounds.Count, engineSounds.Explosions.Count));
+        Assert.Equal(4, engineSounds.Explosions.Count);
         Assert.Equal((13, 22), (overworldChunks.Count(c => c.Music?.Key == "0x062C"), overworldChunks.Count(c => c.Music?.Key == "0x05EA")));
         Assert.Equal("0x062C", overworldChunks.Single(c => c.Name == "M23").Music?.Key);
         Assert.Equal(5, set.Get<MapSetRecord>(RecordId.Parse("aidyn:mapset/16")).Music?.Count);
         var music = mapSets.SelectMany(s => (s.Music ?? []).Concat(set.ChunksIn(s.Id).Select(c => c.Music).OfType<RecordId>()));
-        Assert.All(engineSounds.ScriptSounds.Concat(set.All<ContainerKindRecord>(RecordTypes.ContainerKind).Select(k => k.Sound).OfType<RecordId>()).Concat(engineSounds.Explosions).Concat(music)
+        Assert.All(set.All<ContainerKindRecord>(RecordTypes.ContainerKind).Select(k => k.Sound).OfType<RecordId>().Concat(engineSounds.Explosions).Concat(music)
             .Append(engineSounds.Menu.Cursor).Append(engineSounds.TitleMusic), s => Assert.NotNull(set.TryGet<SequenceRecord>(s)));
 
         // Bodies' sounds: Alaron's eight keys, his hurt voice two sequences, and people's footsteps on grass (surface 4)
         // four, walking at the walk's last frame. The squid makes none.
         var alaron = set.All<EntityRecord>(RecordTypes.Entity).Single(e => e.Name == "Alaron").Sounds!;
-        Assert.Equal((2, 8), (alaron.Kind, alaron.Keys.Count));
+        Assert.Equal((RecordId.Parse("aidyn:footsteps/2"), 8), (alaron.Footsteps, alaron.Keys.Count));
         Assert.Equal(["0x06C1", "0x06C2"], alaron.Keys.Single(k => k.Request == Requests.Id(7)).Sounds.Select(s => s.Key).Distinct().Order());
-        var grass = engineSounds.Kinds[2]!.Surfaces[4].Walk!;
+        var grass = set.Get<FootstepsRecord>(RecordId.Parse("aidyn:footsteps/2")).Surfaces[4].Walk!;
         Assert.Equal((1d, Requests.Id(2), "0x0649"), (grass.At, grass.Request, grass.Sounds.Select(s => s.Key).Order().First()));
-        Assert.Null(engineSounds.Kinds[0]);
+        Assert.Equal(["1", "2", "3", "4", "5"], set.All<FootstepsRecord>(RecordTypes.Footsteps).Select(f => f.Id.Key));
         Assert.Contains(set.All<ItemRecord>(RecordTypes.Item), w => w.Weapon?.Sounds is [_, _]);
         Assert.Equal(59, set.All<SpellRecord>(RecordTypes.Spell).Count(s => s.Presentation?.Sound is not null));
 
