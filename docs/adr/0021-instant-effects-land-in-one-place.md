@@ -44,5 +44,5 @@ A spell record carries `area`: the AI centres it on its opponents and scores it 
 
 - A plugin can give any spell, potion or flask any effect type, and it does what it does for the base game's carriers. One that needs a battle does nothing in trek, as before.
 - The base plugin is importer 53. `CombatRecord.AreaSpells` and `HBHT.Core.Items.Potion` are gone; tests name the base game's potions by `BasePotion` in `HBHT.TestSupport`.
-- A dispel of the unschooled school takes nothing off, which 0020 says and the code now enforces in the one place.
+- A dispel of a school whose record is `undispellable` (the unschooled) takes nothing off, which the code enforces in the one place. It is the port's rule for what a mod could write: 1.0's dispel never names school 4.
 - The blast's distance rule (the damage over the squared distance, kept in a byte) is the flask's, and a spell's or potion's blast uses it too. A spell that blasts at several targets bursts once for each.

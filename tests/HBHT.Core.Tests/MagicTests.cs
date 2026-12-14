@@ -84,6 +84,23 @@ public sealed class MagicTests
     }
 
     [Fact]
+    public void ADispelNamingAnUndispellableSchoolTakesNothingOffAndOneNamingAnotherDoes()
+    {
+        var alaron = Alaron();
+        var on = new EffectTarget(alaron, null, null);
+        Cast(alaron, MagicData.Endurance, 4);
+        var poison = alaron.AddEffect(MagicData.Poison.Id, [new StatEffect(Stat.Endurance.Record, Magnitude.Per(1))], 4, BaseSchools.Unschooled, 0, 9999, null, null, null);
+        Assert.True(alaron.Rules.IsUndispellable(BaseSchools.Unschooled));
+        Assert.False(alaron.Rules.IsUndispellable(BaseSchools.Naming));
+
+        EffectLanding.Land([new DispelEffect(BaseSchools.Unschooled)], null, new Landing(MagicData.DispelNaming.Id, BaseSchools.Unschooled, 4, 255, on, on, new Lcg()));
+        Assert.Equal(2, alaron.Effects.Count);
+
+        EffectLanding.Land([new DispelEffect(BaseSchools.Naming)], null, new Landing(MagicData.DispelNaming.Id, BaseSchools.Unschooled, 4, 255, on, on, new Lcg()));
+        Assert.Same(poison, Assert.Single(alaron.Effects));
+    }
+
+    [Fact]
     public void SpiritShieldLeavesALevelOfProtectionAndAirShieldNone()
     {
         var alaron = Alaron();

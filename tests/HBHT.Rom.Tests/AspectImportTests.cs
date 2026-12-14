@@ -32,6 +32,14 @@ public sealed class AspectImportTests(Na10Import fixture)
             actual.Select(a => JsonSerializer.Serialize(a, PluginJson.Options)).Order(StringComparer.Ordinal));
     }
 
+    [Fact]
+    public void OnlyTheUnschooledIsUndispellable()
+    {
+        var schools = Set.All<SchoolRecord>(RecordTypes.School).ToList();
+        Assert.Equal(6, schools.Count);
+        Assert.Equal([RecordId.Decimal(RecordTypes.School, 4)], schools.Where(s => s.Undispellable).Select(s => s.Id));
+    }
+
     [Theory]
     [MemberData(nameof(TestRoms.Versions), MemberType = typeof(TestRoms))]
     public void TheAspectsReadTheSameInEveryVersion(RomVersionId id)

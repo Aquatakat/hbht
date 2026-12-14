@@ -235,7 +235,7 @@ public sealed record CureEffect([property: RefersTo(RecordTypes.Spell)] IReadOnl
 
 /// <summary>
 /// Ends every effect of one school on the target, once, if the cast's margin times their number reaches the sum of their margins
-/// (<c>Entity.Dispel</c>). Unschooled effects can't be dispelled. The four dispels.
+/// (<c>Battle.Dispel</c>). A school whose record is <see cref="SchoolRecord.Undispellable"/> (the unschooled) takes nothing off, which is the port's rule: 1.0's dispels each name one of the other schools. The four dispels.
 /// </summary>
 /// <param name="School">The school (<c>aidyn:school/n</c>) whose effects it ends.</param>
 public sealed record DispelEffect([property: RefersTo(RecordTypes.School)] RecordId School) : Effect;

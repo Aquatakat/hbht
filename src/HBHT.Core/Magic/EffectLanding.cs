@@ -206,11 +206,12 @@ internal static class EffectLanding
         EffectRules.Start(record, 0, on, landing.Random);
     }
 
-    // Entity.Dispel (0x80071CD8): every effect of the school comes off, if the margin times their number reaches their margins.
-    // Unschooled effects can't be dispelled, and a potion's aren't among a character's spells' effects.
+    // Battle.Dispel (0x80071CD8): every effect of the school comes off, if the margin times their number reaches their margins.
+    // A school whose record is Undispellable (the unschooled) takes nothing off: the port's rule for what a mod could write, as 1.0's dispel
+    // never names school 4 (it picks the school from the dispel spell's own number).
     private static bool Dispel(EffectTarget target, RecordId school, int margin)
     {
-        if (school == CharacterRules.Unschooled)
+        if (target.Sheet.Rules.IsUndispellable(school))
             return false;
         var effects = target.Sheet.Effects.Where(e => e.School == school).ToList();
         if (effects.Count == 0 || (uint)(byte)margin * (uint)effects.Count < (uint)effects.Sum(e => e.Margin))

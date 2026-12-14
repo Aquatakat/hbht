@@ -262,11 +262,14 @@ public sealed class CharacterRules
     /// <summary>The record of an aspect, or null for none.</summary>
     public AspectRecord? AspectOf(RecordId? aspect) => aspect is { } id ? Aspects.GetValueOrDefault(id) : null;
 
-    /// <summary>The unschooled, <c>aidyn:school/4</c>: anyone may learn its spells, and its effects can't be dispelled.</summary>
+    /// <summary>The unschooled, <c>aidyn:school/4</c>: anyone may learn its spells, and a dispel of it takes nothing off (<see cref="SchoolRecord.Undispellable"/>, the port's rule).</summary>
     public static readonly RecordId Unschooled = RecordId.Decimal(RecordTypes.School, 4);
 
     /// <summary>Whether a character of <paramref name="school"/> learns every school's spells: Chaos.</summary>
     public bool LearnsEverySchool(RecordId school) => Schools.GetValueOrDefault(school)?.LearnsEverySchool == true;
+
+    /// <summary>Whether a dispel naming <paramref name="school"/> takes nothing off (<see cref="SchoolRecord.Undispellable"/>); a school without a record can be dispelled.</summary>
+    public bool IsUndispellable(RecordId school) => Schools.GetValueOrDefault(school)?.Undispellable == true;
 
     /// <summary>The rules from the loaded plugins: the original's stats and skills in 1.0's numbers, then a mod's (<see cref="ModOrder"/>).</summary>
     public static CharacterRules From(PluginSet plugins) => new(

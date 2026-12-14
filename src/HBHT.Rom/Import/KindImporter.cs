@@ -57,8 +57,9 @@ internal static class KindImporter
 
     /// <summary>
     /// The six schools, with their icons (<c>Spell.SchoolIcons</c>, <c>0x800DEFC0</c>, by school; 0 for none). A Chaos character learns
-    /// any school's spells (<c>Entity::CanLearnSpell</c>), and the unschooled's effects can't be dispelled (<c>Entity.Dispel</c>,
-    /// <c>0x80071CD8</c>, returns at once for school 4), which the core's <c>EffectLanding</c> keeps. Chaos's spellbook is Alaron's, its only member: the Star spells' block, then the
+    /// any school's spells (<c>Entity::CanLearnSpell</c>). A dispel of the unschooled takes nothing off (<see cref="SchoolRecord.Undispellable"/>):
+    /// the port's rule for what a mod could write, as 1.0's dispel (<c>Battle.Dispel</c>, <c>0x80071CD8</c>) picks its school from the dispel
+    /// spell's own number and never names school 4. Chaos's spellbook is Alaron's, its only member: the Star spells' block, then the
     /// three his save has of his own (<c>SaveParty::LoadAlaron</c>).
     /// </summary>
     public static List<SchoolRecord> BuildSchools(ItemTables tables) =>
@@ -67,6 +68,7 @@ internal static class KindImporter
             (int)school < tables.SchoolIcons.Count && tables.SchoolIcons[(int)school] != 0
                 ? RecordId.Hex(RecordTypes.Image, tables.SchoolIcons[(int)school]) : null,
             LearnsEverySchool: school == MagicSchool.Chaos,
+            Undispellable: school == MagicSchool.None,
             Spellbook: school != MagicSchool.Chaos ? null
                 : [.. new[] { MagicSchool.Star, MagicSchool.Elemental, MagicSchool.Naming, MagicSchool.Necromancy }.Select(Numbering.School)])),
     ];

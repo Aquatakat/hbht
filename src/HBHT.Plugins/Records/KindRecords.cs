@@ -13,12 +13,17 @@ namespace HBHT.Plugins.Records;
 /// <c>0x800DEFC0</c>). The unschooled have none.
 /// </param>
 /// <param name="LearnsEverySchool">A character of this school learns any school's spells: Chaos.</param>
+/// <param name="Undispellable">
+/// A dispel naming this school takes nothing off: the unschooled. That's the port's rule for what a mod could write, not 1.0's: its dispel
+/// (<c>Battle.Dispel</c>, <c>0x80071CD8</c>) never tests the school, and picks it from the dispel spell's own number (0x2A school 1, 0x2B 2, 0x2C 3,
+/// 0x2D 5, any other 0), so none of the base's four can name the unschooled, whose effects (a potion's and a skill's) it never meets.
+/// </param>
 /// <param name="Spellbook">
 /// The schools whose spells a member's spellbook keeps after the unschooled, in order, as loading a save puts them
 /// (<c>SaveParty::LoadSpellsFromSchool</c>, <c>LoadAlaron</c>; docs/systems/magic.md#the-records): Chaos's are Star, Elemental, Naming and Necromancy. With
 /// none, its own.
 /// </param>
-public sealed record SchoolRecord(RecordId Id, string Name, [property: RefersTo(RecordTypes.Image)] RecordId? Icon = null, bool LearnsEverySchool = false,
+public sealed record SchoolRecord(RecordId Id, string Name, [property: RefersTo(RecordTypes.Image)] RecordId? Icon = null, bool LearnsEverySchool = false, bool Undispellable = false,
     [property: RefersTo(RecordTypes.School)] IReadOnlyList<RecordId>? Spellbook = null);
 
 /// <summary>
