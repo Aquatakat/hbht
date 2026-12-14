@@ -1,6 +1,6 @@
 # hbht
 
-A PC reimplementation of Aidyn Chronicles: The First Mage (N64). It runs on content imported from a user-supplied ROM and has a plugin-based mod system. The whole game is playable to its ending (M1 to M5), and 2.10's events and triggers carry the cinematics. The hardcoded content is out of the code; next is the rest of Phase 5, the mod system and its tools. The roadmap's [Where things stand](docs/roadmap.md#where-things-stand) has the rest.
+A PC reimplementation of Aidyn Chronicles: The First Mage (N64). It runs on content imported from a user-supplied ROM and has a plugin-based mod system. The whole game is playable to its ending (M1 to M5), and 2.10's events and triggers carry the cinematics. The hardcoded content is out of the code and the data format has been audited as one format (ADR 0051's names and values); next is the rest of Phase 5, the mod system and its tools. The roadmap's [Where things stand](docs/roadmap.md#where-things-stand) has the rest.
 
 ## Where to look
 

@@ -56,6 +56,5 @@ A modder guesses a field's name from the last record they read, so a word means 
 ## Consequences
 
 - A modder who has read one record can guess at the next: where a fact about a thing is, how a formula is written, what `/0` means.
-- The base plugin's records are brought to the names above by the data format audit ([roadmap](../roadmap.md#where-things-stand)); until its rename pass lands, older fields still break them.
 - A mod can't write arbitrary arithmetic in JSON. That's Lua's, once it exists.
 - The ADRs that held one slice's shape each are rescinded, and the [index](README.md) says which doc has each.
