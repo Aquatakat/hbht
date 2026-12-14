@@ -26,13 +26,14 @@ public sealed class PointLight
 {
     private Rgba _from, _to;
 
-    public PointLight(Vector3 position, float radius, LightKind kind, float speed, Rgba from, Rgba to,
+    public PointLight(Vector3 position, float radius, LightKind kind, int period, Rgba from, Rgba to,
         bool occludable = false, bool facesCamera = false)
     {
         Position = position;
         Radius = radius;
         Kind = kind;
-        Speed = speed;
+        // 1.0's speed, in seconds: its float exactly for every base light (LightObject.Period).
+        Speed = period / 60f;
         _from = from;
         _to = to;
         Occludable = occludable;
@@ -43,7 +44,7 @@ public sealed class PointLight
 
     /// <summary>A light map object, in its chunk at <paramref name="origin"/>.</summary>
     public static PointLight For(LightObject light, Vector3 origin) =>
-        new(origin + light.Position, light.Radius, light.Kind, light.Speed, light.From, light.To, light.Occludable, light.FacesCamera);
+        new(origin + light.Position, light.Radius, light.Kind, light.Period, light.From, light.To, light.Occludable, light.FacesCamera);
 
     /// <summary>Where it is in the world. A flying fire's light follows its fire (<see cref="Particles.Explosion"/>).</summary>
     public Vector3 Position { get; internal set; }
@@ -53,7 +54,7 @@ public sealed class PointLight
 
     public LightKind Kind { get; }
 
-    /// <summary>Seconds a way (alternate), a cycle (sine) or the whole way (random), at 60 ticks a second.</summary>
+    /// <summary>1.0's speed: seconds a way (alternate), a cycle (sine) or the whole way (random), at 60 ticks a second.</summary>
     public float Speed { get; }
 
     /// <summary>Collision between it and what it lights blocks it (header bit 0x1000).</summary>

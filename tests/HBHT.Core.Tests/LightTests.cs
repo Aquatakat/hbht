@@ -12,8 +12,8 @@ public class LightTests
 {
     private static readonly Rgba Red = new(255, 0, 0, 255), Blue = new(0, 0, 255, 255), White = new(200, 200, 200, 255);
 
-    private static PointLight Light(LightKind kind, float speed, Rgba? from = null, Rgba? to = null) =>
-        new(Vector3.Zero, 5, kind, speed, from ?? Red, to ?? Blue);
+    private static PointLight Light(LightKind kind, int period, Rgba? from = null, Rgba? to = null) =>
+        new(Vector3.Zero, 5, kind, period, from ?? Red, to ?? Blue);
 
     [Fact]
     public void AMapLightSitsAtItsChunksOriginPlusItsPosition()
@@ -45,7 +45,7 @@ public class LightTests
     [Fact]
     public void AlternateFadesOverSpeedTimes30TicksThenTurnsBack()
     {
-        var light = Light(LightKind.Alternate, 1);
+        var light = Light(LightKind.Alternate, 60);
         for (var i = 0; i < 15; i++)
             light.Step(1, new ScriptedRandom());
         Assert.Equal(0.5f, light.Phase, 4);
@@ -60,13 +60,13 @@ public class LightTests
     [Fact]
     public void SineCyclesOverSpeedTimes60TicksFromHalfWay()
     {
-        var light = Light(LightKind.Sine, 0.5f);
+        var light = Light(LightKind.Sine, 30);
         // A cycle is 30 ticks, 12° a tick. Half a cycle in, sin 180° = 0: half way again.
         for (var i = 0; i < 15; i++)
             light.Step(1, new ScriptedRandom());
         Assert.Equal(180, light.Phase, 2);
         Assert.Equal(new Rgba(128, 0, 127, 255), light.Working);
-        light = Light(LightKind.Sine, 0.5f);
+        light = Light(LightKind.Sine, 30);
         light.Step(7, new ScriptedRandom());
         light.Step(1, new ScriptedRandom());
         Assert.Equal(96, light.Phase, 2);
@@ -76,7 +76,7 @@ public class LightTests
     [Fact]
     public void RandomDriftsTowardItsTargetAndDrawsAnotherOnReachingIt()
     {
-        var light = Light(LightKind.Random, 1);
+        var light = Light(LightKind.Random, 60);
         // Starting on its target (0), the first step reaches it and draws the next: half way.
         light.Step(1, new ScriptedRandom(0x8000_0000));
         Assert.Equal(0, light.Phase);

@@ -891,7 +891,7 @@ public sealed class ValidationTests : IDisposable
             Fire = e.Fire with { Ticks = 0, Light = e.Fire.Light with { Radius = -1 } },
             Thrown = e.Thrown with { Count = -1, Ticks = 40000 },
             Flames = e.Flames with { Ticks = 0, PerFrame = 0 },
-            Burst = e.Burst with { Ticks = 1, Count = -1, LightTicks = 0, Light = e.Burst.Light with { Speed = 0 } },
+            Burst = e.Burst with { Ticks = 1, Count = -1, LightTicks = 0, Light = e.Burst.Light with { Period = 0 } },
         };
         var set = PluginSet.Load([Plugin("aidyn", null, ("weather.json", JsonSerializer.Serialize(weather, PluginJson.Options)),
             ("explosion.json", JsonSerializer.Serialize(explosion, PluginJson.Options)))]);
@@ -900,11 +900,11 @@ public sealed class ValidationTests : IDisposable
             .Select(p => p.Path).Distinct().Order(StringComparer.Ordinal);
 
         Assert.Equal(["area.spread", "rain.splashLife", "skyChange", "snow.splashLife"], At("aidyn:weather/0"));
-        Assert.Equal(["burst.count", "burst.light.speed", "burst.lightTicks", "burst.ticks", "fire.light.radius", "fire.ticks", "flames.perFrame",
+        Assert.Equal(["burst.count", "burst.light.period", "burst.lightTicks", "burst.ticks", "fire.light.radius", "fire.ticks", "flames.perFrame",
             "flames.ticks", "thrown.count", "thrown.ticks"], At("aidyn:explosion/0"));
-        // 1.0's are clean, and a static light needs no speed.
+        // 1.0's are clean, and a static light needs no period.
         var good = PluginSet.Load([Plugin("aidyn", null, ("explosion.json", JsonSerializer.Serialize(
-            e with { Burst = e.Burst with { Light = e.Burst.Light with { Kind = LightKind.Static, Speed = 0 } } }, PluginJson.Options)))]);
+            e with { Burst = e.Burst with { Light = e.Burst.Light with { Kind = LightKind.Static, Period = 0 } } }, PluginJson.Options)))]);
         Assert.DoesNotContain(good.ValidateHeld().Problems, p => p.Record.ToString() == "aidyn:explosion/0");
     }
 

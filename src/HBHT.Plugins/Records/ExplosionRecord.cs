@@ -108,7 +108,7 @@ public sealed record ExplosionBurst(
 /// <summary>A dynamic light an explosion adds (<c>AllocDynamicLight</c>, <c>0x8004db1c</c>), which lights bodies and actors as a light map object does.</summary>
 /// <param name="Radius">How far it reaches.</param>
 /// <param name="Kind">How it changes between its colours (<see cref="LightKind"/>).</param>
-/// <param name="Speed">How fast it changes, by its kind.</param>
+/// <param name="Period">How long it takes to change, in ticks, by its kind (<see cref="LightObject.Period"/>).</param>
 /// <param name="From">One colour.</param>
 /// <param name="To">The other.</param>
-public sealed record ExplosionLight(float Radius, LightKind Kind, float Speed, Rgba From, Rgba To);
+public sealed record ExplosionLight(float Radius, LightKind Kind, int Period, Rgba From, Rgba To);

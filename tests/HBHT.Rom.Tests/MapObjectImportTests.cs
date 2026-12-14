@@ -72,6 +72,15 @@ public sealed class MapObjectImportTests(Na10Import fixture)
     }
 
     [Fact]
+    public void ALightsPeriodInTicksOverSixtyIsTheRomsSpeedBitForBit()
+    {
+        var lights = Paired().Where(p => p.Object is LightObject).ToList();
+        Assert.Equal(777, lights.Count);
+        Assert.All(lights, p => Assert.Equal(BitConverter.SingleToInt32Bits(((Maps.LightData)p.Rom.Data!).Speed),
+            BitConverter.SingleToInt32Bits(((LightObject)p.Object).Period / 60f)));
+    }
+
+    [Fact]
     public void LinksStayInTheirMapAndLeadContainersAndAnimatedActorsToTheirScenes()
     {
         var objects = Data.Objects;

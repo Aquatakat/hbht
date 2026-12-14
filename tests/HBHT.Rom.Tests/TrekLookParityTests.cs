@@ -72,12 +72,12 @@ public sealed class TrekLookParityTests(Na10Import fixture)
         Assert.Equal(Single(0x800cdd3c), f.Scale); // Explosion.SpawnFlame
         Assert.Equal((Immediate(0x80017648, 0x8001764c), Immediate(0x8001765c, 0x80017660)), (e.Thrown.Out, e.Thrown.Up));
         var light = e.Fire.Light;
-        Assert.Equal((Immediate(0x8001767c), (LightKind)Small(0x8001769c), Single(0x800cdd58)), (light.Radius, light.Kind, light.Speed));
+        Assert.Equal((Immediate(0x8001767c), (LightKind)Small(0x8001769c), Single(0x800cdd58)), (light.Radius, light.Kind, light.Period / 60f));
         Assert.Equal((new Rgba((byte)Small(0x80017688), 0, 0, 0), new Rgba((byte)Small(0x80017690), (byte)Small(0x80017690), 0, 0)), (light.From, light.To));
         // Explosion.Burst (0x80016c00): its scale and its light.
         Assert.Equal(Single(0x800cdd24), e.Burst.Scale);
         var burst = e.Burst.Light;
-        Assert.Equal((Small(0x80016e14), Immediate(0x80016e18), Single(0x800cdd28)), (e.Burst.LightTicks, burst.Radius, burst.Speed));
+        Assert.Equal((Small(0x80016e14), Immediate(0x80016e18), Single(0x800cdd28)), (e.Burst.LightTicks, burst.Radius, burst.Period / 60f));
         Assert.Equal((LightKind)Small(0x80016e24), burst.Kind);
         Assert.Equal((new Rgba((byte)Small(0x80016ddc), (byte)Small(0x80016de4), 0, 0), default(Rgba)), (burst.From, burst.To));
 
@@ -307,9 +307,9 @@ public sealed class TrekLookParityTests(Na10Import fixture)
         }
 
         public static PointLight? FireLight(DynamicLights lights, Vector3 at, int ticks) =>
-            lights.Add(ticks, at, 5, LightKind.Random, 0.75f, new Rgba(0x60, 0, 0, 0), new Rgba(0xFF, 0xFF, 0, 0));
+            lights.Add(ticks, at, 5, LightKind.Random, 45, new Rgba(0x60, 0, 0, 0), new Rgba(0xFF, 0xFF, 0, 0));
 
-        public static PointLight? BurstLight(DynamicLights lights, Vector3 at) => lights.Add(120, at, 10, LightKind.Alternate, 4, new Rgba(0xFF, 0x80, 0, 0), default);
+        public static PointLight? BurstLight(DynamicLights lights, Vector3 at) => lights.Add(120, at, 10, LightKind.Alternate, 240, new Rgba(0xFF, 0x80, 0, 0), default);
     }
 
     // The port's explosion and rain and snow before docs/systems/map-objects.md#containers and docs/systems/weather.md#rain-and-snow, as they were.

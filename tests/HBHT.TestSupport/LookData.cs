@@ -16,13 +16,13 @@ public static class LookData
         RecordId.Hex(RecordTypes.Texture, 1),
         new SprungTrap(Die: 4, ModerateFrom: 3, VeryFrom: 6),
         new ExplosionFire(Ticks: 600, Growth: 1,
-            new ExplosionLight(Radius: 5, LightKind.Random, Speed: 0.75f, new Rgba(0x60, 0, 0, 0), new Rgba(0xFF, 0xFF, 0, 0))),
+            new ExplosionLight(Radius: 5, LightKind.Random, Period: 45, new Rgba(0x60, 0, 0, 0), new Rgba(0xFF, 0xFF, 0, 0))),
         new ThrownFires(Count: 3, Ticks: 60, Growth: 0.35f, Out: 0.036f, Up: 0.12f),
         new ExplosionFlames(Ticks: 120, PerFrame: 2, Scale: 0.1f, Spread: 0.05f, Rise: 0.4f, Drift: 0.0025f, Lift: 6e-5f,
             Color: new FloatColor(1, 1, 0, 1), Fade: new FloatColor(0.5f, 0, 0, 0), Warmth: new FloatColor(0.2f, 0.1f, 0, 0)),
         new ExplosionBurst(Count: 75, Ticks: 420, Scale: 0.25f, Slowest: 0.04f, Fastest: 0.06f, Gravity: 6f / 7000,
             Color: new FloatColor(0.35f, 0.3f, 0.25f, 1),
-            new ExplosionLight(Radius: 10, LightKind.Alternate, Speed: 4, new Rgba(0xFF, 0x80, 0, 0), default), LightTicks: 120));
+            new ExplosionLight(Radius: 10, LightKind.Alternate, Period: 240, new Rgba(0xFF, 0x80, 0, 0), default), LightTicks: 120));
 
     /// <summary>How many ticks 1.0's sky takes to change.</summary>
     public const int SkyChange = 600;

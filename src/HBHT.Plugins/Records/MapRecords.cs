@@ -526,11 +526,11 @@ public sealed record ContainerObject(
 public enum LightKind
 {
     Static,
-    /// <summary>Fades back and forth between the colours, each way taking <see cref="LightObject.Speed"/> × 30 ticks.</summary>
+    /// <summary>Fades back and forth between the colours, each way taking half of <see cref="LightObject.Period"/>.</summary>
     Alternate,
-    /// <summary>Swings between the colours along a sine, a cycle taking <see cref="LightObject.Speed"/> × 60 ticks.</summary>
+    /// <summary>Swings between the colours along a sine, a cycle taking <see cref="LightObject.Period"/>.</summary>
     Sine,
-    /// <summary>Drifts toward random points between the colours, 1 / (<see cref="LightObject.Speed"/> × 60) of the way a tick.</summary>
+    /// <summary>Drifts toward random points between the colours, 1 / <see cref="LightObject.Period"/> of the way a tick.</summary>
     Random,
 }
 
@@ -541,7 +541,10 @@ public enum LightKind
 /// <param name="From">The colour it starts at. <see cref="LightKind.Static"/> lights stay there.</param>
 /// <param name="To">The colour it moves toward, which <see cref="Kind"/> says how. A static light doesn't use it.</param>
 /// <param name="Kind">How its colour changes.</param>
-/// <param name="Speed">Seconds a way, a cycle or the whole way, by <see cref="Kind"/>.</param>
+/// <param name="Period">
+/// Ticks there and back, a cycle or the whole way, by <see cref="Kind"/>. 1.0 gives it in seconds as a float; the core works in
+/// those, <c>Period / 60f</c>, which is 1.0's float for every base light.
+/// </param>
 /// <param name="Occludable">Collision between it and a body blocks it.</param>
 /// <param name="FacesCamera">It shines on a body from the camera's eye, not from where it is, which only its distance is measured from.</param>
 public sealed record LightObject(
@@ -552,7 +555,7 @@ public sealed record LightObject(
     Rgba From,
     Rgba To,
     LightKind Kind,
-    float Speed,
+    int Period,
     bool Occludable,
     bool FacesCamera = false) : MapObject(Index, Position, Radius, Visible);
 

@@ -109,11 +109,11 @@ An emitter the pool has no room for comes without its light. `HBHT.Core.Particle
 **The explosion record** (`aidyn:explosion/0`, `ExplosionRecord`, `GraphicsImporter.Explosion`) holds all of it but the how, each a literal of `Containers.Explode` or what it calls, with its address in the importer; `TrekLookParityTests` holds the records to the code they replaced and to 1.0's.
 
 - `texture` and `trap` ([items](items.md#containers)).
-- `fire`, the one that stays: its `ticks` (600) and `growth` (1), and every fire's `light` (`radius` 5, `kind` Random, `speed` 0.75, `from` (0x60, 0, 0, 0), `to` (0xFF, 0xFF, 0, 0)), which a thrown one carries with it.
+- `fire`, the one that stays: its `ticks` (600) and `growth` (1), and every fire's `light` (`radius` 5, `kind` Random, `period` 45, `from` (0x60, 0, 0, 0), `to` (0xFF, 0xFF, 0, 0)), which a thrown one carries with it.
 - `thrown`: its `count` (3), `ticks` (60), `growth` (0.35), and how fast it leaves, `out` across the ground (0.036) and `up` (0.12).
 - `flames`, every fire's: `ticks` (120), `perFrame` (2), `scale` (0.1), `spread` (0.05), `rise` (0.4), `drift` (0.0025), `lift` (6×10⁻⁵), `color`, `fade` and `warmth`, floats from 0 to 1.
-- `burst`: its `count` (75), `ticks` (420), `scale` (0.25), `slowest` and `fastest` (0.04, 0.06), `gravity` (6/7000), `color`, its `light` (`radius` 10, Alternate, `speed` 4, orange to nothing) and `lightTicks` (120).
-- **Validation** (`WorldRules`) refuses a fire, thrown fire or flame that lives outside 1 to 32767 ticks (a light of 0 never goes out, and the pool's modifiers are particles, with 16-bit lives), a burst outside 2 to 32767 (it fades over its life less one), a count below 0, no flames a frame, a burst light of 0 ticks, a light's radius below 0, and a light that changes at a speed of 0 or less.
+- `burst`: its `count` (75), `ticks` (420), `scale` (0.25), `slowest` and `fastest` (0.04, 0.06), `gravity` (6/7000), `color`, its `light` (`radius` 10, Alternate, `period` 240, orange to nothing) and `lightTicks` (120).
+- **Validation** (`WorldRules`) refuses a fire, thrown fire or flame that lives outside 1 to 32767 ticks (a light of 0 never goes out, and the pool's modifiers are particles, with 16-bit lives), a burst outside 2 to 32767 (it fades over its life less one), a count below 0, no flames a frame, a burst light of 0 ticks, a light's radius below 0, and a light that changes with a `period` of 0 or less.
 - **What stays code:** the thrown fire's sphere, radius 0.25 with a gravity of 0.006, the pool's for every emitter that moves itself (`0x800a7b88`); a flame's rates as its numbers over its life, the burst fading over its life less one and bouncing as the pool bounces; how a light flickers by its kind ([rendering](rendering.md)); and the order the emitters are made and draw in.
 
 ## Map objects write flags

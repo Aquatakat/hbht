@@ -36,11 +36,11 @@ public sealed class DynamicLights
     /// Adds a light for <paramref name="ticks"/> ticks, or for good with 0, or does nothing when all 16 are lit
     /// (the original stops on an assert, "Out of Dynamic Lights").
     /// </summary>
-    public PointLight? Add(int ticks, Vector3 position, float radius, LightKind kind, float speed, Rgba from, Rgba to)
+    public PointLight? Add(int ticks, Vector3 position, float radius, LightKind kind, int period, Rgba from, Rgba to)
     {
         if (Count >= Slots)
             return null;
-        var light = new PointLight(position, radius, kind, speed, from, to);
+        var light = new PointLight(position, radius, kind, period, from, to);
         _lights[Count] = light;
         _life[Count] = ticks;
         Count++;
@@ -88,9 +88,9 @@ public sealed class DynamicLights
 
     /// <summary>A fire's light (<c>Explosion.Fire</c>, 0x800174f8), for as long as it burns: in 1.0, drifting at random (speed 0.75) between dark red and yellow, within 5.</summary>
     public PointLight? FireLight(Vector3 at, int ticks, ExplosionLight light) =>
-        Add(ticks, at, light.Radius, light.Kind, light.Speed, light.From, light.To);
+        Add(ticks, at, light.Radius, light.Kind, light.Period, light.From, light.To);
 
     /// <summary>A burst's light (<c>Explosion.Burst</c>, 0x80016c00): in 1.0, orange fading to nothing (alternate, speed 4) over 120 ticks, within 10.</summary>
     public PointLight? BurstLight(Vector3 at, ExplosionBurst burst) =>
-        Add(burst.LightTicks, at, burst.Light.Radius, burst.Light.Kind, burst.Light.Speed, burst.Light.From, burst.Light.To);
+        Add(burst.LightTicks, at, burst.Light.Radius, burst.Light.Kind, burst.Light.Period, burst.Light.From, burst.Light.To);
 }

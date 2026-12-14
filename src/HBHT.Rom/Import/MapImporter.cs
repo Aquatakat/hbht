@@ -190,7 +190,7 @@ internal static class MapImporter
                         Used = used,
                     },
                 LightData l => new LightObject(o.Index, o.Position, o.Radius, visible, l.From, l.To,
-                    l.Kind, l.Speed, o.Flags.HasFlag(VoxelFlags.Occludable), o.Flags.HasFlag(VoxelFlags.FacesCamera)),
+                    l.Kind, Ticks(l.Speed), o.Flags.HasFlag(VoxelFlags.Occludable), o.Flags.HasFlag(VoxelFlags.FacesCamera)),
                 AudioData a => new SoundObject(o.Index, o.Position, o.Radius, visible, Borg(BorgType.Sequence, a.Sequence, RecordTypes.Sequence),
                     a.Volume, Ticks(a.MinWait), Ticks(a.MaxWait), a.AudioFlags),
                 WanderNodeData w => new WanderNodeObject(o.Index, o.Position, o.Radius, visible, w.Radius, w.Scatter, w.Chance, w.Wait,

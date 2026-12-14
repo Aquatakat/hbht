@@ -164,8 +164,8 @@ internal static class WorldRules
         {
             if (light is { Radius: < 0 })
                 yield return ($"{at}.radius", "A light's radius isn't below 0.");
-            if (light is { Kind: not LightKind.Static, Speed: <= 0 })
-                yield return ($"{at}.speed", "A light that changes changes at a speed above 0.");
+            if (light is { Kind: not LightKind.Static, Period: <= 0 })
+                yield return ($"{at}.period", "A light that changes takes a tick at least to.");
         }
     }
 

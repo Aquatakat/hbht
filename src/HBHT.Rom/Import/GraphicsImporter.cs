@@ -98,10 +98,10 @@ internal static class GraphicsImporter
     /// <summary>
     /// The fire that stays, 600 ticks (<c>Containers.Explode</c>'s immediate at <c>0x8000fff0</c>) growing its flames by 1.0
     /// (<c>0x8001000c</c>); and every fire's light, its radius 5.0 (<c>Explosion.Fire</c>'s immediate at <c>0x8001767c</c>), kind 3 (random,
-    /// <c>0x8001769c</c>), speed 0.75 (<c>0x800cdd58</c>) and colours (0x60, 0, 0, 0) and (0xFF, 0xFF, 0, 0) (<c>0x80017688</c>–<c>0x800176b0</c>).
+    /// <c>0x8001769c</c>), speed 0.75 s (<c>0x800cdd58</c>), 45 ticks, and colours (0x60, 0, 0, 0) and (0xFF, 0xFF, 0, 0) (<c>0x80017688</c>–<c>0x800176b0</c>).
     /// </summary>
     private static readonly ExplosionFire ExplosionFire = new(Ticks: 600, Growth: 1,
-        new ExplosionLight(Radius: 5, LightKind.Random, Speed: 0.75f, new Rgba(0x60, 0, 0, 0), new Rgba(0xFF, 0xFF, 0, 0)));
+        new ExplosionLight(Radius: 5, LightKind.Random, Period: 45, new Rgba(0x60, 0, 0, 0), new Rgba(0xFF, 0xFF, 0, 0)));
 
     /// <summary>
     /// The thrown fires: three (<c>Containers.Explode</c>'s loop, <c>0x80010074</c>), 60 ticks (<c>0x80010060</c>), growing their flames by
@@ -124,11 +124,11 @@ internal static class GraphicsImporter
     /// The burst, <c>Containers.Explode</c>'s arguments to <c>Explosion.Burst</c>: 75 (<c>0x800100cc</c>) of 420 ticks (<c>0x80010088</c>) at
     /// 0.04 to 0.06 a tick (<c>0x800cda10</c>, <c>0x800cda14</c>), pulled down by 6/7000 (−, <c>0x800cda18</c>), grey (<c>0x800cda00</c>); Burst's
     /// scale, 0.25 at <c>0x800cdd24</c>; and its light, 120 ticks (<c>0x80016e14</c>) within 10.0 (<c>0x80016e18</c>), kind 1 (alternate), speed
-    /// 4.0 (<c>0x800cdd28</c>), from (0xFF, 0x80, 0, 0) to nothing (<c>0x80016ddc</c>–<c>0x80016e08</c>).
+    /// 4.0 s (<c>0x800cdd28</c>), 240 ticks,, from (0xFF, 0x80, 0, 0) to nothing (<c>0x80016ddc</c>–<c>0x80016e08</c>).
     /// </summary>
     private static readonly ExplosionBurst ExplosionBurst = new(Count: 75, Ticks: 420, Scale: 0.25f, Slowest: 0.04f, Fastest: 0.06f,
         Gravity: -BitConverter.Int32BitsToSingle(unchecked((int)0xBA60B1E2)), Color: new FloatColor(0.35f, 0.3f, 0.25f, 1),
-        new ExplosionLight(Radius: 10, LightKind.Alternate, Speed: 4, new Rgba(0xFF, 0x80, 0, 0), default), LightTicks: 120);
+        new ExplosionLight(Radius: 10, LightKind.Alternate, Period: 240, new Rgba(0xFF, 0x80, 0, 0), default), LightTicks: 120);
 
     /// <summary>
     /// How a trapped container's explosion is drawn: the texture of the slot its emitters name, looked up in the engine's
