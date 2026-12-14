@@ -20,7 +20,7 @@ The game plays end to end (M1–M5), Phase 4 is done, and the [hardcoded content
 
 1. **The data format audit**: every record type the base plugin writes, gone over as one format before mods and the editor build on it.
    The audit's reports (Dec 13, 2026) are in the gitignored `out/schema-audit/`, and its naming rules in [ADR 0051](adr/0051-how-content-comes-out-of-the-code.md#names-and-values). What they found is built in slices, in this order:
-   1. Actors and entities a file each, read as they're asked for, as chunks and scripts are; fields nothing reads taken out (`chunk.borg`, `item.aiSpreadOrder`); a field left out only where that means zero, false or none.
+   1. ~~Actors and entities a file each, read as they're asked for; fields nothing reads taken out; a field left out only where that means zero, false or none.~~ Done Dec 13, 2026 ([plugins](systems/plugins.md#how-records-are-written)).
    2. Typed references: each ID field says what it refers to, so validation refuses a dangling one, and the schema carries each field's description and target.
    3. The rename pass, to ADR 0051's names.
    4. A chunk's grid without its scenery entries, an object no cell lists counting as listed everywhere; base flags may skip numbers, so a flag nothing names needs no record.

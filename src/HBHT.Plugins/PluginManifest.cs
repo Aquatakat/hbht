@@ -219,8 +219,12 @@ public static class BasePlugin
     /// <c>area</c> and its looks' sizes and fades (docs/systems/weather.md#rain-and-snow).
     /// 103 writes the magic record's cast and resist weights as maps by stat, <c>chance.stats</c> and <c>baseStats</c>, <c>resist.stats</c> and
     /// <c>baseStats</c>, in place of their fields named for the original's stats (docs/systems/characters.md#a-mods-own-stats-and-skills).
+    /// 104 writes entities, actors, sequences and emitters a file each (docs/systems/plugins.md#lazy-loading), leaves a field out where it's
+    /// none, nothing, zero or false (docs/systems/plugins.md#how-records-are-written), and drops the fields nothing read: a chunk's <c>borg</c>,
+    /// an item's <c>aiSpreadOrder</c>, a school's <c>dispellable</c>, the inventory's <c>defaultIcon</c>, the sky's sun and moon <c>height</c>,
+    /// a request's <c>description</c>, an emitter's <c>textureSlot</c>, a map object's <c>reachable</c> and a footstep surface's <c>keys</c>.
     /// </summary>
-    public const int ImporterVersion = 103;
+    public const int ImporterVersion = 104;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if
