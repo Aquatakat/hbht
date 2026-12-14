@@ -23,7 +23,7 @@ public sealed record Arena(MapSetRecord Set, ChunkRecord Chunk)
 
     /// <summary>A reference point by its name, or null (<c>FindReferencePointName</c>, <c>0x8000B7C8</c>).</summary>
     public ReferencePointObject? Point(string name) =>
-        Chunk.Objects.OfType<ReferencePointObject>().FirstOrDefault(p => p.Name == name);
+        Chunk.Objects.OfType<ReferencePointObject>().FirstOrDefault(p => p.Key == name);
 
     /// <summary>The arena in a chunk, or null if no plugin has the chunk or its map set.</summary>
     public static Arena? For(PluginSet plugins, RecordId chunk) =>

@@ -131,9 +131,9 @@ public sealed class PluginCatalog
     /// </summary>
     public string Describe(MapObject? o) => o switch
     {
-        ScriptObject d => $"Script object {d.Name}",
+        ScriptObject d => $"Script object {d.Label}",
         PartyObject m => $"{MapObjectKinds.Name(m)}: {Find(m.Entity)?.Summary ?? m.Entity.ToString()}",
-        TeleporterObject t => $"Teleporter {t.Name}",
+        TeleporterObject t => $"Teleporter {t.Label}",
         ContainerObject c => Plugins.TryGet<ContainerKindRecord>(c.Kind)?.Name ?? $"Container: {c.Kind}",
         TripwireObject t => t.Does switch
         {
@@ -142,7 +142,7 @@ public sealed class PluginCatalog
             ChangeCollisionAction => "Tripwire: changes collision",
             _ => "Tripwire",
         },
-        ReferencePointObject r => $"Reference point {r.Name}",
+        ReferencePointObject r => $"Reference point {r.Key}",
         SceneObject s => s.Models.Count > 0 ? $"Scene object: {s.Models[0].Model}" : "Scene object",
         { } other => MapObjectKinds.Name(other),
         null => "Object",
@@ -180,7 +180,7 @@ public sealed class PluginCatalog
                     parts.Add($"head {Key(head["scene"])}");
                 break;
             case RecordTypes.Terrain when json is not null:
-                parts.Add($"sky {Key(json["sky"])}" + ((bool?)json["skyDrawn"] != true ? ", not drawn" : ""));
+                parts.Add($"sky {Key(json["skyImage"])}" + ((bool?)json["skyDrawn"] != true ? ", not drawn" : ""));
                 break;
             case RecordTypes.Flag when json is not null:
                 if (json["formula"] is JsonObject formula)
@@ -208,8 +208,11 @@ public sealed class PluginCatalog
             case RecordTypes.Item when json is not null:
                 parts.Add($"{(string?)json["name"]}, {(string?)json["kind"]}");
                 break;
-            case RecordTypes.Spell or RecordTypes.Loot or RecordTypes.School or RecordTypes.Element or RecordTypes.Aspect or RecordTypes.Request when json is not null:
+            case RecordTypes.Spell or RecordTypes.School or RecordTypes.Element or RecordTypes.Aspect when json is not null:
                 parts.Add((string?)json["name"] ?? "");
+                break;
+            case RecordTypes.Loot or RecordTypes.Request when json is not null:
+                parts.Add((string?)json["label"] ?? "");
                 break;
             case RecordTypes.Stat when json is not null:
                 parts.Add($"{(string?)json["name"]}, cap {(int?)json["baseCap"]}/{(int?)json["cap"]}");

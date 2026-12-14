@@ -67,7 +67,7 @@ public static class AiData
                 new([MoraleCondition.EnemiesHalfOrFewer], Unless: [MoraleCondition.Fleeing]),
             ]),
         new LeaderRule(Intelligence),
-        new FlightRules(Turns: 4, LeaveWithin: 1.5f, WalkWithin: 2.25f, Points: 8, Name: "flee{n}"),
+        new FlightRules(Turns: 4, LeaveWithin: 1.5f, WalkWithin: 2.25f, Points: 8, KeyTemplate: "flee{n}"),
         Approach: 2.25f,
         new ArmsRule([WeaponSlot.Fights, WeaponSlot.Joins], WeaponSlot.Joins),
         new PartyDanger(BlastRadii: 2));

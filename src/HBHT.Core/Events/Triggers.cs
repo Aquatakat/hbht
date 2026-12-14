@@ -226,7 +226,7 @@ public sealed class Triggers
     {
         switch (op)
         {
-            case ScriptOp.PartyAddExp { Member: null } each:
+            case ScriptOp.PartyAddExperience { Member: null } each:
                 // Each member, as !cheater gives it (Cheats.Cheater, 0x8003EE28, Character.AddExp on each slot).
                 foreach (var member in game.Party.Members.ToList())
                     ops.Effect(each with { Member = member.Entity });

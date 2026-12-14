@@ -226,16 +226,20 @@ internal static class CombatImporter
     /// rows' are their actions', <see cref="SkillActionFacts"/>); the element
     /// names are the elements' own (<see cref="KindImporter"/>). Sense Aura's <c>Entity.AppendResistanceLine</c> picks the resistance
     /// line by the multiplier <c>m</c> (<c>0x8006FFB0</c>): "Immune" for <c>m &lt;= 0</c>, "Resistant" for <c>0 &lt; m &lt; 2.0</c>
-    /// (the float at <c>0x800D3248</c>), "Vulnerable" for <c>m &gt;= 2.0</c>.
+    /// (the float at <c>0x800D3248</c>), "Vulnerable" for <c>m &gt;= 2.0</c>. Their printf forms become <c>{name}</c> placeholders: the
+    /// hit points' <c>%d</c> <c>{hitPoints}</c>, the level's <c>%lu</c> <c>{level}</c>, the protection's <c>%d</c> <c>{protection}</c> and a
+    /// resistance's <c>%s</c> <c>{element}</c>.
     /// </summary>
     internal static CombatText ReadText(RomImage rom)
     {
         string Line(CodeTable table) => MenuTables.Text(rom, table);
+        string Filled(CodeTable table, string printf, string name) => Line(table).Replace(printf, name, StringComparison.Ordinal);
         var below = rom.Table(CodeTable.AuraResistantBelow);
         return new CombatText(Line(CodeTable.CombatNoSpells), Line(CodeTable.CombatNoItems),
-            new SenseAuraText(Line(CodeTable.AuraFollower), Line(CodeTable.AuraLeader), Line(CodeTable.AuraHitpoints), Line(CodeTable.AuraLevel),
-                Line(CodeTable.AuraProtection), Line(CodeTable.AuraImmune), Line(CodeTable.AuraResistant), Line(CodeTable.AuraVulnerable),
-                Be.F32(below, 0)));
+            new SenseAuraText(Line(CodeTable.AuraFollower), Line(CodeTable.AuraLeader), Filled(CodeTable.AuraHitpoints, "%d", SenseAuraText.HitPointsName),
+                Filled(CodeTable.AuraLevel, "%lu", SenseAuraText.LevelName), Filled(CodeTable.AuraProtection, "%d", SenseAuraText.ProtectionName),
+                Filled(CodeTable.AuraImmune, "%s", SenseAuraText.ElementName), Filled(CodeTable.AuraResistant, "%s", SenseAuraText.ElementName),
+                Filled(CodeTable.AuraVulnerable, "%s", SenseAuraText.ElementName), Be.F32(below, 0)));
     }
 
     /// <summary>

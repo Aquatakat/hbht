@@ -217,13 +217,13 @@ public sealed class BattleRulesTests
         return BattleFixtures.Create(setup, new Combat.Arena(set, chunk));
     }
 
-    private static BattleSetup Setup(bool ambush = false, int collision = 0, int animation = 0) =>
-        new(BattleSource.Wanderer, null, null, null, [], null, ambush, false, null, collision, animation);
+    private static BattleSetup Setup(bool ambush = false, int approach = 0, int pace = 0) =>
+        new(BattleSource.Wanderer, null, null, null, [], null, ambush, false, null, approach, pace);
 
     private static (string Name, ReferencePointObject? Point, int Direction) Spawn(Battle battle, bool party, bool reserve = false, int roll = 2,
         int letter = 0, int draw = 2, bool enemyFacing = false)
     {
-        // The party's direction and the enemies' with collision 1 or 2 are Range(1, 3); only the enemies' with 0 are Range(5, 7).
+        // The party's direction and the enemies' with approach 1 or 2 are Range(1, 3); only the enemies' with 0 are Range(5, 7).
         var raw = enemyFacing ? BattleDice.Range(5, 7, draw) : BattleDice.Range(1, 3, draw);
         var random = new ScriptedRandom(raw);
         var spawn = battle.Spawn(party, reserve, letter, roll, random);
@@ -232,35 +232,35 @@ public sealed class BattleRulesTests
     }
 
     [Theory]
-    [InlineData(0, true, "good4a")] // the party takes good, the nearest set for animation 0
+    [InlineData(0, true, "good4a")] // the party takes good, the nearest set for pace 0
     [InlineData(0, false, "bad4a")]
     [InlineData(2, true, "good2a")]
     [InlineData(2, false, "bad2a")]
     [InlineData(3, true, "good1a")]
     [InlineData(3, false, "bad1a")]
-    public void ThePartyTakesGoodAndTheEnemiesBadWithTheSetFourLessTheAnimationByte(int animation, bool party, string expected)
+    public void ThePartyTakesGoodAndTheEnemiesBadWithTheSetFourLessThePace(int pace, bool party, string expected)
     {
-        var battle = InArena(Setup(animation: animation));
+        var battle = InArena(Setup(pace: pace));
 
         var (name, point, _) = Spawn(battle, party, enemyFacing: !party);
 
         Assert.Equal(expected, name);
         Assert.NotNull(point);
-        Assert.Equal(expected, point.Name);
+        Assert.Equal(expected, point.Key);
     }
 
     [Fact]
     public void ReservesTakeSetZeroAndTheirOwnLetter()
     {
-        var battle = InArena(Setup(animation: 2));
+        var battle = InArena(Setup(pace: 2));
 
         Assert.Equal("bad0c", Spawn(battle, party: false, reserve: true, letter: 2, enemyFacing: true).Name);
     }
 
     [Fact]
-    public void TheDirectionIsOneDrawOneToThreeForThePartyAndFiveToSevenForEnemiesWithCollisionZero()
+    public void TheDirectionIsOneDrawOneToThreeForThePartyAndFiveToSevenForEnemiesWithApproachZero()
     {
-        var battle = InArena(Setup(collision: 0));
+        var battle = InArena(Setup(approach: 0));
 
         Assert.Equal(3, Spawn(battle, party: true, draw: 3).Direction);
         Assert.Equal(1, Spawn(battle, party: true, draw: 1).Direction);
@@ -271,18 +271,18 @@ public sealed class BattleRulesTests
     [Theory]
     [InlineData(1)] // the player came at them from outside their front
     [InlineData(2)]
-    public void EnemiesFaceOneToThreeLikeThePartyWithCollisionOneOrTwo(int collision)
+    public void EnemiesFaceOneToThreeLikeThePartyWithApproachOneOrTwo(int approach)
     {
-        var battle = InArena(Setup(collision: collision));
+        var battle = InArena(Setup(approach: approach));
 
         Assert.Equal(3, Spawn(battle, party: false, draw: 3).Direction);
         Assert.Equal(1, Spawn(battle, party: false, draw: 1).Direction);
     }
 
     [Fact]
-    public void AScriptsCollisionOfOneIsNotAnAmbush()
+    public void AScriptsApproachOfOneIsNotAnAmbush()
     {
-        var battle = InArena(Setup(collision: 1, animation: 0));
+        var battle = InArena(Setup(approach: 1, pace: 0));
 
         Assert.Equal("good4a", Spawn(battle, party: true).Name);
         Assert.Equal("bad4a", Spawn(battle, party: false).Name);
@@ -291,7 +291,7 @@ public sealed class BattleRulesTests
     // The ambush: the party takes bad and the enemies good; only the party's set moves by the Ranger's roll.
     [Theory]
     [InlineData(0, 0, "bad4")]
-    [InlineData(0, 1, "bad4")] // animation 0 stays at 4
+    [InlineData(0, 1, "bad4")] // pace 0 stays at 4
     [InlineData(0, 2, "bad4")]
     [InlineData(0, 3, "bad4")]
     [InlineData(0, 4, "bad3")]
@@ -302,15 +302,15 @@ public sealed class BattleRulesTests
     [InlineData(2, 3, "bad2")]
     [InlineData(2, 4, "bad1")]
     [InlineData(2, 15, "bad1")]
-    [InlineData(3, 0, "bad3")] // a failed roll with animation 3 is 3, not 4
+    [InlineData(3, 0, "bad3")] // a failed roll with pace 3 is 3, not 4
     [InlineData(3, 1, "bad2")]
     [InlineData(3, 2, "bad1")]
     [InlineData(3, 3, "bad1")]
-    [InlineData(3, 4, "bad1")] // animation 3 doesn't go lower
+    [InlineData(3, 4, "bad1")] // pace 3 doesn't go lower
     [InlineData(3, 21, "bad1")]
-    public void InAnAmbushThePartyTakesBadAndTheRangersRollMovesItsSet(int animation, int roll, string expected)
+    public void InAnAmbushThePartyTakesBadAndTheRangersRollMovesItsSet(int pace, int roll, string expected)
     {
-        var battle = InArena(Setup(ambush: true, animation: animation));
+        var battle = InArena(Setup(ambush: true, pace: pace));
 
         Assert.Equal(expected + "a", Spawn(battle, party: true, roll: roll).Name);
     }
@@ -320,9 +320,9 @@ public sealed class BattleRulesTests
     [InlineData(2, 0, "good2")]
     [InlineData(2, 5, "good2")]
     [InlineData(3, 1, "good1")]
-    public void InAnAmbushTheEnemiesTakeGoodAtTheirSetWhateverTheRoll(int animation, int roll, string expected)
+    public void InAnAmbushTheEnemiesTakeGoodAtTheirSetWhateverTheRoll(int pace, int roll, string expected)
     {
-        var battle = InArena(Setup(ambush: true, animation: animation));
+        var battle = InArena(Setup(ambush: true, pace: pace));
 
         Assert.Equal(expected + "a", Spawn(battle, party: false, roll: roll).Name);
     }
@@ -330,7 +330,7 @@ public sealed class BattleRulesTests
     [Fact]
     public void InAnAmbushTheEnemiesReservesTakeGoodZero()
     {
-        var battle = InArena(Setup(ambush: true, animation: 2));
+        var battle = InArena(Setup(ambush: true, pace: 2));
 
         Assert.Equal("good0b", Spawn(battle, party: false, reserve: true, letter: 1).Name);
     }
@@ -338,7 +338,7 @@ public sealed class BattleRulesTests
     [Fact]
     public void ASpawnTheArenaLacksComesBackWithNoPoint()
     {
-        var battle = InArena(Setup(animation: 0));
+        var battle = InArena(Setup(pace: 0));
 
         var (name, point, _) = Spawn(battle, party: true, letter: 5);
 

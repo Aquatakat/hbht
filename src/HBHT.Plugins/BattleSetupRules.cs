@@ -42,7 +42,7 @@ internal static class BattleSetupRules
         }
         foreach (var part in new[] { "{side}", "{set}", "{letter}" })
         {
-            if (!spawns.Name.Contains(part, StringComparison.Ordinal))
+            if (!spawns.KeyTemplate.Contains(part, StringComparison.Ordinal))
                 yield return ("spawns.name", $"A spawn's name needs its {part}, or two spawns would share a name.");
         }
         if (string.IsNullOrEmpty(spawns.Party) || string.IsNullOrEmpty(spawns.Enemies) || spawns.Party == spawns.Enemies)
@@ -131,7 +131,7 @@ internal static class BattleSetupRules
                 ops = ops.Append(($"nodes[{node.Index}].effect", effect));
             foreach (var (path, op) in ops)
             {
-                if (op is ScriptOp.BattleAnimationByte { Value: var pace } && (pace < 0 || pace >= sets))
+                if (op is ScriptOp.BattlePace { Pace: var pace } && (pace < 0 || pace >= sets))
                     yield return (path, $"A battle's pace is one the combat record's spawns have a set for: 0 to {sets - 1}.");
             }
         }

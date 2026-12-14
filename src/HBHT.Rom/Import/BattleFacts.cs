@@ -33,13 +33,13 @@ public static class BattleFacts
     public static BattleRewards Rewards { get; } = new(Shared: false, PaysWhenFled: true);
 
     /// <summary>A weapon skill's chance to rise (<c>Combatant.GainSkillExperience</c>, <c>0x80062650</c>).</summary>
-    public static UseImprovement Weapon { get; } = new(From: 8, Below: 6, Above: 5, Failed: 0.5f, Share: 0.1f);
+    public static UseImprovement Weapon { get; } = new(Pivot: 8, Below: 6, Above: 5, Failed: 0.5f, Share: 0.1f);
 
     /// <summary>The Troubadour's as it performs (<c>Combatant.GainSmallExperience</c>, <c>0x8006620C</c>, whose division by 10 the share gives).</summary>
-    public static UseImprovement Performance { get; } = new(From: 8, Below: 6, Above: 8, Failed: 0.5f, Share: 0.1f);
+    public static UseImprovement Performance { get; } = new(Pivot: 8, Below: 6, Above: 8, Failed: 0.5f, Share: 0.1f);
 
     /// <summary>A spell's as it's cast (<c>Combatant.ResolveCastRoll</c>, <c>0x80063DF4</c>), with the ROM's share.</summary>
-    public static UseImprovement Spell(float share) => new(From: 5, Below: 4, Above: 3, Failed: 0.5f, share);
+    public static UseImprovement Spell(float share) => new(Pivot: 5, Below: 4, Above: 3, Failed: 0.5f, share);
 
     /// <summary>
     /// The enemies' trim by thirds of their level (<see cref="CodeTable.LevelTrim"/>): the table's first three. Its fourth, for a party at

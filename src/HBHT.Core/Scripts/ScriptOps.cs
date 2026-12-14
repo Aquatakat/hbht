@@ -46,7 +46,7 @@ public sealed class ScriptOps
     /// <summary>The effect ops this runs: those that change the game's state, with no actor, camera or ending in them.</summary>
     public static bool ChangesState(ScriptOp op) => op is ScriptOp.FlagSet or ScriptOp.FlagClear or ScriptOp.PartyAddGold
         or ScriptOp.PartyTakeGold or ScriptOp.PartyAddItem or ScriptOp.PartyTakeItem or ScriptOp.PartyAddMember
-        or ScriptOp.PartyRemoveMember or ScriptOp.PartyAddExp;
+        or ScriptOp.PartyRemoveMember or ScriptOp.PartyAddExperience;
 
     /// <summary>
     /// A condition op's value (<c>DialogEvalCallback</c>); 0 for an op this build doesn't know. The party's gold is whole, the port's
@@ -138,7 +138,7 @@ public sealed class ScriptOps
             case ScriptOp.PartyRemoveMember leaving:
                 _world.RemoveMember(leaving.Entity);
                 return true;
-            case ScriptOp.PartyAddExp { Member: { } member } exp when _world.AddExp(member, exp.Amount):
+            case ScriptOp.PartyAddExperience { Member: { } member } exp when _world.AddExp(member, exp.Amount):
                 _host?.Cue(new SoundCue(ScriptSound.Experience));
                 return true;
             default:

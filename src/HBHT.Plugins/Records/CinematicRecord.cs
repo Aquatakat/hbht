@@ -5,14 +5,14 @@ namespace HBHT.Plugins.Records;
 /// the ending), from the cinematic table in the code segment (<c>Cinematics.cpp</c>), with its captions and its title
 /// from the DB. A cinematic plays its shots in order, each a scene's animation through the scene's own camera.
 /// </summary>
-/// <param name="Title">What the Theatre menu lists it as once <paramref name="Done"/> is set, or null if it isn't listed.</param>
+/// <param name="Name">What the Theatre menu lists it as once <paramref name="Done"/> is set, or null if it isn't listed.</param>
 /// <param name="Shots">The shots it plays, in order.</param>
 /// <param name="Done">Set when it ends or is skipped, including when the Theatre menu plays it again.</param>
 /// <param name="Aspect">
 /// The shape its shots are framed for, width over height: the original's are all 4:3, the console's screen, and their
 /// sets end beyond it, with actors waiting there for the camera. The runtime pillarboxes or letterboxes it to fit.
 /// </param>
-public sealed record CinematicRecord(RecordId Id, string? Title, IReadOnlyList<CinematicShot> Shots, [property: RefersTo(RecordTypes.Flag)] RecordId Done,
+public sealed record CinematicRecord(RecordId Id, string? Name, IReadOnlyList<CinematicShot> Shots, [property: RefersTo(RecordTypes.Flag)] RecordId Done,
     float Aspect = CinematicRecord.ConsoleAspect)
 {
     /// <summary>The console's screen, 4:3, which the original's cinematics are framed for.</summary>

@@ -23,7 +23,7 @@ public sealed class ChunkPlacementImportTests(Na10Import fixture)
             Assert.Equal(chunk.Id, ChunkRecord.IdOf(chunk.MapSet, chunk.Row, chunk.Column));
         });
         Assert.Equal(629, data.MapSets.Sum(s => index.In(s.Id).Count));
-        Assert.Equal(543, data.MapSets.Sum(s => index.In(s.Id).Count(id => data.Chunk(id).Scene is not null || data.Chunk(id).AltScene is not null)));
+        Assert.Equal(543, data.MapSets.Sum(s => index.In(s.Id).Count(id => data.Chunk(id).Scene is not null || data.Chunk(id).AlternateScene is not null)));
 
         var i08 = data.Set.ChunkAt(RecordId.Decimal(RecordTypes.MapSet, 0), 9, 8)!;
         Assert.Equal(Ids.Chunk(0, "I08"), i08.Id);

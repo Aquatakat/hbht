@@ -45,6 +45,6 @@ public sealed record FontRecord(
 /// Lines hold <c>\n</c> as a newline and <c>\xHH</c> as that character, as the game turns them when it
 /// loads the table. <c>%s</c> and <c>%d</c> are for the engine to fill in.
 /// </remarks>
-/// <param name="Name">What the table is for, such as <c>Common</c>.</param>
+/// <param name="Key">What the table is for, such as <c>Common</c>.</param>
 /// <param name="Lines">The table's lines, by position.</param>
-public sealed record StringsRecord(RecordId Id, string Name, IReadOnlyList<string> Lines);
+public sealed record StringsRecord(RecordId Id, string Key, IReadOnlyList<string> Lines);

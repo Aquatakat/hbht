@@ -21,7 +21,7 @@ public sealed record BackdropStyle(RecordId Picture, Rgba Text, Rgba PulseFrom, 
         null, BackdropPage.Right);
 
     /// <summary>A backdrop record's style: a narrowed text wraps at <see cref="BackdropPage.NarrowRight"/>.</summary>
-    public static BackdropStyle Of(BackdropRecord record) => new(record.Picture, record.Text, record.PulseFrom, record.PulseTo, record.Shadow,
+    public static BackdropStyle Of(BackdropRecord record) => new(record.Picture, record.TextColor, record.PulseFrom, record.PulseTo, record.Shadow,
         record.Narrow ? BackdropPage.NarrowRight : BackdropPage.Right);
 
     /// <summary>The style of the backdrop a script names (<see cref="ScriptRecord.Backdrop"/>), or the book's where it names none.</summary>

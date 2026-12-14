@@ -171,13 +171,13 @@ public sealed class ValidationTests : IDisposable
                 "checks": {
                   "script": { "who": "Party", "living": true, "perLevel": 10, "stats": { "aidyn:stat/0": 3 }, "plus": 50, "summed": true,
                     "secondRoll": { "from": 3, "below": 2 } },
-                  "trap": { "who": "Able", "perLevel": 10, "stats": { "aidyn:stat/0": 4 }, "stamina": { "from": 10, "least": 1 } },
-                  "craft": { "who": "Chosen", "perLevel": 6, "stamina": { "from": 5, "paid": "First" } } } },
+                  "trap": { "who": "Able", "perLevel": 10, "stats": { "aidyn:stat/0": 4 }, "stamina": { "flat": 10, "least": 1 } },
+                  "craft": { "who": "Chosen", "perLevel": 6, "stamina": { "flat": 5, "paid": "First" } } } },
               { "id": "mymod:skill/1", "name": "Bad", "description": null, "trainingCost": 500, "baseCap": 10, "cap": 15,
-                "checks": { "script": { "who": "Party", "stamina": { "from": 3 } }, "lock": { "summed": true } } },
+                "checks": { "script": { "who": "Party", "stamina": { "flat": 3 } }, "lock": { "summed": true } } },
             ]
             """), ("progression.json", """
-            { "id": "mymod:progression/0", "levels": [0, 500], "expAward": 1.5,
+            { "id": "mymod:progression/0", "levels": [0, 500], "experienceAward": 1.5,
               "training": { "firstLevelGold": 200, "goldPerLevel": 40, "trainerExp": 0.8, "spellMaxLevel": 10 }, "steps": [0, 30, 20] }
             """))]);
 
@@ -206,7 +206,7 @@ public sealed class ValidationTests : IDisposable
                 "actionsTitle": "Herbalist's Tasks",
                 "actions": [
                   { "key": "poultice", "name": "Poultice", "places": "Menu, Battle", "target": "OtherAlly", "uses": [{ "item": "aidyn:item/0x0112", "count": 2 }],
-                    "offered": { "from": 8, "least": 1 }, "stamina": { "from": 4, "perLevel": 0, "paid": "First" },
+                    "offered": { "flat": 8, "least": 1 }, "stamina": { "flat": 4, "perLevel": 0, "paid": "First" },
                     "check": { "who": "Chosen", "perLevel": 9, "passesAtTotal": true },
                     "effects": [{ "type": "heal", "amount": { "flat": 3, "perLevel": 2 } }, { "type": "restoreStat", "amount": { "flat": 1 }, "stats": ["aidyn:stat/4"] }],
                     "text": { "done": "{user} binds {target}'s wounds: {amount} back.", "notNeeded": "{target} is whole.", "failed": "{user} fumbles the poultice.",
@@ -221,7 +221,7 @@ public sealed class ValidationTests : IDisposable
               { "id": "mymod:skill/1", "name": "Bad", "description": null, "trainingCost": 500, "baseCap": 10, "cap": 15,
                 "actions": [
                   { "key": "a", "name": "A", "places": "None", "target": "Ally", "effects": [{ "type": "heal", "low": 1, "high": 2 }],
-                    "check": { "who": "Best" }, "stamina": { "from": 3 } },
+                    "check": { "who": "Best" }, "stamina": { "flat": 3 } },
                   { "key": "b", "name": "B", "places": "Battle", "craft": "Armor", "target": "Ally",
                     "text": { "done": "Made.", "failed": "Not made.", "missing": "No hide." } },
                   { "key": "c", "name": "C", "places": "Battle", "target": "Ally",
@@ -256,13 +256,13 @@ public sealed class ValidationTests : IDisposable
 
     private const string CombatText = """
         "fallback": "aidyn:entity/0x02BB", "defaultArena": "aidyn:chunk/16/A01", "lootGoldMultiplier": 2, "ai": "mymod:ai/0",
-        "text": { "noSpells": "", "noItems": "", "aura": { "follower": "", "leader": "", "hitpoints": "", "level": "", "protection": "",
+        "text": { "noSpells": "", "noItems": "", "aura": { "follower": "", "leader": "", "hitPoints": "", "level": "", "protection": "",
           "immune": "", "resistant": "", "vulnerable": "", "resistantBelow": 2 } },
         "round": { "turnsBy": "aidyn:stat/2", "acting": ["aidyn:stat/0"], "clockTicks": 600 },
         "field": { "by": "aidyn:stat/2", "most": 13, "held": 1, "reach": 0.75, "shootBeyond": 2 },
         "enemies": { "most": 12, "onField": 4, "trim": [0.3] }, "rewards": { "shared": false, "paysWhenFled": true },
-        "improvement": { "from": 8, "below": 6, "above": 5, "failed": 0.5, "share": 0.1 },
-        "spawns": { "name": "{side}{set}{letter}", "party": "good", "enemies": "bad", "sets": [4, 3, 2, 1],
+        "improvement": { "pivot": 8, "below": 6, "above": 5, "failed": 0.5, "share": 0.1 },
+        "spawns": { "keyTemplate": "{side}{set}{letter}", "party": "good", "enemies": "bad", "sets": [4, 3, 2, 1],
           "paces": { "aidyn:request/3": 3, "aidyn:request/2": 2, "aidyn:request/25": 1 }, "reserves": [0, 1, 2, 3, 4],
           "approaches": [{ "party": { "from": 1, "to": 3 }, "enemies": { "from": 5, "to": 7 } },
             { "party": { "from": 1, "to": 3 }, "enemies": { "from": 1, "to": 3 } },
@@ -328,7 +328,7 @@ public sealed class ValidationTests : IDisposable
             Fleeing = null,
             Spawns = BattleData.Spawns with
             {
-                Name = "{side}{letter}", Party = "bad",
+                KeyTemplate = "{side}{letter}", Party = "bad",
                 Paces = new Dictionary<RecordId, int> { [RecordId.Parse("aidyn:request/3")] = 4, [RecordId.Parse("aidyn:stat/0")] = 1 },
                 Approaches = [new(new DirectionRange(3, 1), new DirectionRange(5, 8))],
                 Behind = 1,
@@ -344,7 +344,7 @@ public sealed class ValidationTests : IDisposable
                 "memory": { "slots": 20, "lines": 0, "checks": 10, "opened": 10, "beaten": 128, "putOut": 16 } },
               { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation",
                 "battleRules": { "sparedLine": "Spared.", "sparedFrames": -1, "wakes": 24 },
-                "nodes": [{ "index": 0, "kind": "Line", "setup": [{ "op": "battle.animationByte", "value": 4 }] }] }
+                "nodes": [{ "index": 0, "kind": "Line", "setup": [{ "op": "battle.pace", "pace": 4 }] }] }
             ]
             """)), Plugin("mymod", ["aidyn"], ("combat.json", Json(bad)))]);
 
@@ -533,7 +533,7 @@ public sealed class ValidationTests : IDisposable
                   "least": 0, "most": 15, "fearless": 15, "roll": { "dice": 3, "sides": 6 },
                   "checks": [{ "when": ["Exhausted", "Night"] }, { "when": [], "unless": ["Fleeing", "CheckDue"] }] },
                 "leader": { "stat": "aidyn:stat/6" },
-                "flight": { "turns": 2, "leaveWithin": 1, "walkWithin": 3, "points": 4, "name": "run{n}" },
+                "flight": { "turns": 2, "leaveWithin": 1, "walkWithin": 3, "points": 4, "keyTemplate": "run{n}" },
                 "approach": 1.5,
                 "arms": { "wields": ["Joins"] },
                 "danger": { "blastRadii": 3 }
@@ -549,7 +549,7 @@ public sealed class ValidationTests : IDisposable
                   "least": 5, "most": 4, "fearless": 15, "roll": { "dice": 0, "sides": 6 },
                   "checks": [{ "when": ["CheckDue"] }, { "when": ["Exhausted"], "unless": ["LeaderMorale"] }] },
                 "leader": { "stat": "aidyn:skill/6" },
-                "flight": { "turns": 0, "leaveWithin": -1, "walkWithin": 3, "points": -1, "name": "" },
+                "flight": { "turns": 0, "leaveWithin": -1, "walkWithin": 3, "points": -1, "keyTemplate": "" },
                 "approach": -1,
                 "arms": { "wields": [] },
                 "danger": { "blastRadii": -1 }
@@ -560,7 +560,7 @@ public sealed class ValidationTests : IDisposable
                 "scores": { "ownCell": 25, "flanking": 20, "above": 50, "hurt": 15, "rangedTarget": 10, "ally": 5, "spellTarget": 10, "spellLevel": 1 },
                 "morale": { "rows": [], "arriving": [], "least": 2, "most": 11, "fearless": 12, "roll": { "dice": 2, "sides": 6 }, "checks": [] },
                 "leader": { "stat": "aidyn:stat/0" },
-                "flight": { "turns": 4, "leaveWithin": 1.5, "walkWithin": 2.25, "points": 8, "name": "flee" },
+                "flight": { "turns": 4, "leaveWithin": 1.5, "walkWithin": 2.25, "points": 8, "keyTemplate": "flee" },
                 "approach": 2.25,
                 "arms": { "wields": ["Fights", "Fights"], "spare": "Joins" },
                 "danger": { "blastRadii": 0 }
@@ -850,7 +850,7 @@ public sealed class ValidationTests : IDisposable
     public void BackdropsThePageCantDressAndTerrainsWithNoCameraAreProblems()
     {
         const string Stone = """
-            { "id": "aidyn:backdrop/10", "picture": "aidyn:image/0x3602", "text": [30, 26, 0, 255], "pulseFrom": [14, 0, 61, 255],
+            { "id": "aidyn:backdrop/10", "picture": "aidyn:image/0x3602", "textColor": [30, 26, 0, 255], "pulseFrom": [14, 0, 61, 255],
               "pulseTo": [254, 254, 222, 255], "shadow": { "color": [217, 209, 204, 177], "x": 1, "y": -1 } }
             """;
         static string Script(int n, string mode, string? backdrop)

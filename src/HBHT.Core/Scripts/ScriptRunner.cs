@@ -166,7 +166,7 @@ public sealed class ScriptRunner
     /// <summary>The speaker of the last line shown.</summary>
     private RecordId? _speaker;
     private int _cameraTime = 60;
-    private int _collisionByte, _aniByte;
+    private int _approach, _pace;
     /// <summary>The battle's arena, if a <see cref="ScriptOp.BattleArena"/> named one.</summary>
     private RecordId? _battlefield;
     /// <summary>A case's value, when fewer than two of its links matched (<c>unk10e</c>).</summary>
@@ -594,14 +594,14 @@ public sealed class ScriptRunner
                     }
                     _enemies.Add(enemy.Entity);
                     break;
-                case ScriptOp.BattleCollisionByte collision:
-                    _collisionByte = collision.Value & 0xFF;
+                case ScriptOp.BattleApproach approach:
+                    _approach = approach.Approach & 0xFF;
                     break;
                 case ScriptOp.BattleArena arena:
                     _battlefield = arena.Arena;
                     break;
-                case ScriptOp.BattleAnimationByte animation:
-                    _aniByte = animation.Value & 0xFF;
+                case ScriptOp.BattlePace pace:
+                    _pace = pace.Pace & 0xFF;
                     break;
                 case ScriptOp.ScriptResetChoices:
                     Array.Clear(_visited);
@@ -780,7 +780,7 @@ public sealed class ScriptRunner
         BattleSetup? battle = null;
         if (kind == ScriptEndKind.Battle)
         {
-            battle = BattleSetup.Scripted(_enemies, _battlefield, _collisionByte, _aniByte,
+            battle = BattleSetup.Scripted(_enemies, _battlefield, _approach, _pace,
                 _script.Mode == ScriptMode.Cutscene, _script.Won, _script.BattleRules);
         }
         Ending = new ScriptEnding(kind, keeper ?? _speaker, battle, hours, _script.Rests, _partnerJoined, fault);

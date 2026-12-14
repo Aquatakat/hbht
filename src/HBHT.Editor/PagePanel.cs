@@ -112,7 +112,7 @@ public partial class PagePanel : ScrollContainer
     }
 
     /// <summary>A record's <c>name</c> field, or its key if it has none.</summary>
-    protected string NameOf(RecordId id) => (string?)Plugins.GetJson(id)?["name"] ?? id.Key;
+    protected string NameOf(RecordId id) => Plugins.GetJson(id) is { } json ? (string?)json["name"] ?? (string?)json["label"] ?? id.Key : id.Key;
 
     protected static string Num(int value) => value.ToString(CultureInfo.InvariantCulture);
 

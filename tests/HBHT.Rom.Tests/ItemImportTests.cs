@@ -492,7 +492,7 @@ public sealed class ItemImportTests(Na10Import fixture)
         Assert.All(db.Loot, rom =>
         {
             var l = loot[DbRecordIds.For(rom.Id)!.Value];
-            Assert.Equal(rom.Name, l.Name);
+            Assert.Equal(rom.Name, l.Label);
             Assert.Equal((rom.GoldMin, rom.GoldMax, rom.ArmorChance, rom.ShieldChance), (l.GoldMin, l.GoldMax, l.ArmorChance, l.ShieldChance));
             Assert.Equal(rom.WeaponChances.Select(c => (int)c), [l.WeaponChances.Joins, l.WeaponChances.Spare, l.WeaponChances.Fights]);
             Assert.Equal((rom.ReagentChance, rom.ReagentMin, rom.ReagentMax), (l.ReagentChance, l.ReagentMin, l.ReagentMax));

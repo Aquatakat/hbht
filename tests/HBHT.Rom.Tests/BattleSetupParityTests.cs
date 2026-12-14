@@ -183,7 +183,7 @@ public sealed class BattleSetupParityTests(Na10Import fixture)
     public void TheGoblinAmbushSparesThePartyAsItDid()
     {
         var game = Core.GameState.NewGame(Set);
-        var strings = Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Name == "Combat");
+        var strings = Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Key == "Combat");
         var script = Set.Get<ScriptRecord>(RecordId.Hex(RecordTypes.Script, 0x0365)).BattleRules!;
         var npcs = Set.All<ChunkRecord>(RecordTypes.Chunk).SelectMany(c => c.Objects.OfType<NpcObject>())
             .Where(n => n.Won == RecordId.Decimal(RecordTypes.Flag, 978)).Select(n => n.BattleRules!).ToList();
@@ -210,7 +210,7 @@ public sealed class BattleSetupParityTests(Na10Import fixture)
     {
         Assert.Equal(BattleLoss.Leader, Combat.Loses);
         Assert.Equal(BattleData.Fleeing, Combat.Fleeing);
-        Assert.Equal(BattleData.Spawns.Name, Spawns.Name);
+        Assert.Equal(BattleData.Spawns.KeyTemplate, Spawns.KeyTemplate);
         Assert.Equal((BattleData.Spawns.Party, BattleData.Spawns.Enemies), (Spawns.Party, Spawns.Enemies));
         Assert.Equal(BattleData.Spawns.Sets, Spawns.Sets);
         Assert.Equal(BattleData.Spawns.Paces, Spawns.Paces);

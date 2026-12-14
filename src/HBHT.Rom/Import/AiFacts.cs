@@ -30,7 +30,7 @@ public static class AiFacts
     ];
 
     /// <summary>1.0's AI, its flee points named as its combat strings name them (<see cref="ReadFleeName"/>).</summary>
-    public static AiRecord Read(Db.GameDb db) => Ai with { Flight = Ai.Flight with { Name = ReadFleeName(db) } };
+    public static AiRecord Read(Db.GameDb db) => Ai with { Flight = Ai.Flight with { KeyTemplate = ReadFleeName(db) } };
 
     /// <summary>The combat strings' line of the flee points' name: <c>0xD8</c>.</summary>
     private const int FleeNameLine = 0xD8 / 4;
@@ -96,7 +96,7 @@ public static class AiFacts
                 new([MoraleCondition.EnemiesHalfOrFewer], Unless: [MoraleCondition.Fleeing]),
             ]),
         new LeaderRule(Intelligence),
-        new FlightRules(Turns: 4, LeaveWithin: 1.5f, WalkWithin: 2.25f, Points: 8, Name: "flee{n}"),
+        new FlightRules(Turns: 4, LeaveWithin: 1.5f, WalkWithin: 2.25f, Points: 8, KeyTemplate: "flee{n}"),
         Approach: 2.25f,
         new ArmsRule([WeaponSlot.Fights, WeaponSlot.Joins], WeaponSlot.Joins),
         // Combat.CreatePartyCombatants and CreateSholeh: twice a known blast spell's radius at the casting level.

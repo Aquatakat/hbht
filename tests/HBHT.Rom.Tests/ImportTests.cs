@@ -23,8 +23,8 @@ public sealed class ImportTests(Na10Import fixture)
         var allChunks = mapSets.SelectMany(s => set.ChunksIn(s.Id)).ToList();
         Assert.Equal(629, allChunks.Count);
         Assert.Equal(629, set.IdsOf(RecordTypes.Chunk).Count);
-        Assert.Equal(543, allChunks.Count(c => c.Scene is not null || c.AltScene is not null));
-        Assert.Equal(86, allChunks.Count(c => c.Scene is null && c.AltScene is null));
+        Assert.Equal(543, allChunks.Count(c => c.Scene is not null || c.AlternateScene is not null));
+        Assert.Equal(86, allChunks.Count(c => c.Scene is null && c.AlternateScene is null));
         var overworld = set.Get<MapSetRecord>(RecordId.Parse("aidyn:mapset/0"));
         var overworldChunks = set.ChunksIn(overworld.Id).ToList();
         Assert.Equal(("Overworld", 100f), (overworld.Label, overworld.CellSize));
@@ -33,7 +33,7 @@ public sealed class ImportTests(Na10Import fixture)
         var sceneObjects = 0;
         foreach (var chunk in allChunks)
         {
-            foreach (var scene in new[] { chunk.Scene, chunk.AltScene }.OfType<RecordId>())
+            foreach (var scene in new[] { chunk.Scene, chunk.AlternateScene }.OfType<RecordId>())
                 Assert.NotNull(set.FindAsset(scene, "glb"));
             Assert.NotNull(set.FindAsset(chunk.Collision!.Value, "glb"));
             foreach (var o in chunk.Objects.OfType<SceneObject>())
@@ -200,7 +200,7 @@ public sealed class ImportTests(Na10Import fixture)
         Assert.Equal([13, 4, 3, 6], cinematics.Select(c => c.Shots.Count));
         Assert.Equal((0.1f, 35f), (cinematics[0].Shots[0].Near, cinematics[0].Shots[0].Far));
         Assert.All(cinematics.SelectMany(c => c.Shots), s => Assert.NotNull(set.TryGet<SequenceRecord>(s.Music)));
-        Assert.Equal(["Gabrion's Search", "Shadow Self Merge", "Rooughah Naming", "Coronation of Alaron"], cinematics.Select(c => c.Title));
+        Assert.Equal(["Gabrion's Search", "Shadow Self Merge", "Rooughah Naming", "Coronation of Alaron"], cinematics.Select(c => c.Name));
         Assert.All(cinematics.SelectMany(c => c.Shots), s => Assert.NotNull(set.FindAsset(s.Scene, "glb")));
         // The opening's door hinges are environment-mapped (Borg2 flag 0x1), and keep their texture for it.
         var glb = File.ReadAllBytes(set.FindAsset(RecordId.Hex(RecordTypes.Scene, 0x2218), "glb")!);

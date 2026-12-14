@@ -116,9 +116,9 @@ public sealed class MapObjectImportTests(Na10Import fixture)
             else if (!flags.HasFlag(WanderFlags.Move))
                 failures.Add($"{id}: home {home} has {flags}, not Move");
         }
-        foreach (var (id, map, camera) in Data.Of<CameraObject>().Where(c => c.Object.RefPoint is not null))
+        foreach (var (id, map, camera) in Data.Of<CameraObject>().Where(c => c.Object.ReferencePoint is not null))
         {
-            var point = camera.RefPoint!.Value;
+            var point = camera.ReferencePoint!.Value;
             if (ChunkRecord.ChunkOf(point) != map.Id || objects[point] is not ReferencePointObject)
                 failures.Add($"{id}: reference point {point} isn't in its map");
         }
@@ -457,7 +457,7 @@ public sealed class MapObjectImportTests(Na10Import fixture)
         Assert.False(string.IsNullOrEmpty(Data.Set.Get<DbRecord>(chest.Loot.Value).Name));
 
         var door = Assert.IsType<TeleporterObject>(Assert.Single(Data.Chunk(Ids.Chunk(0, "A15")).Objects, o => o.Index == 4));
-        Assert.Equal("Front_enter", door.Name);
+        Assert.Equal("Front_enter", door.Label);
         Assert.Equal(Ids.Chunk(3, "A03"), door.Leads);
         Assert.Null(door.Destination);
         Assert.Equal(Ids.MapObject(3, "A03", 26), door.Arrival);

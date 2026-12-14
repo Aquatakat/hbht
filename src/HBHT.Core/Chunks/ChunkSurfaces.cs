@@ -31,7 +31,7 @@ public sealed class ChunkSurfaces(PluginSet plugins)
             foreach (var t in Scene(scene))
                 yield return t;
         }
-        if (chunk.AltScene is { } water)
+        if (chunk.AlternateScene is { } water)
         {
             foreach (var t in Scene(water))
                 yield return t;

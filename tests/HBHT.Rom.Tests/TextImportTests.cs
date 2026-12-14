@@ -27,9 +27,9 @@ public class TextImportTests
         Assert.Equal(12, records.Count);
         Assert.Equal(Enumerable.Range(0, 12).Select(i => RecordId.Decimal(RecordTypes.Strings, i)), records.Select(r => r.Id));
         Assert.Equal(["Items", "Stats", "Spells", "Skills", "PotionDetails", "Common", "Copyright", "Controller", "Combat", "Cheats", "Credits", "PotionNames"],
-            records.Select(r => r.Name));
+            records.Select(r => r.Key));
 
-        var counts = records.ToDictionary(r => r.Name, r => r.Lines.Count);
+        var counts = records.ToDictionary(r => r.Key, r => r.Lines.Count);
         Assert.Equal(common, counts["Common"]);
         Assert.Equal(controller, counts["Controller"]);
         Assert.Equal(credits, counts["Credits"]);
@@ -46,7 +46,7 @@ public class TextImportTests
 
         foreach (var record in records)
         {
-            var raw = db.Strings[Enum.Parse<RomStringTable>(record.Name)];
+            var raw = db.Strings[Enum.Parse<RomStringTable>(record.Key)];
             Assert.Equal(raw.Count, record.Lines.Count);
             Assert.All(record.Lines, line => Assert.DoesNotContain('\\', line));
             for (var i = 0; i < raw.Count; i++)
@@ -58,7 +58,7 @@ public class TextImportTests
 
         // Common's button glyphs are C-down (line 488 and 521) and C-up (497), where the source had the escapes.
         var rawCommon = db.Strings[RomStringTable.Common];
-        var importedCommon = records.Single(r => r.Name == "Common").Lines;
+        var importedCommon = records.Single(r => r.Key == "Common").Lines;
         Assert.Equal([488, 521], Indexes(rawCommon, l => l.Contains("\\x83")));
         Assert.Equal([497], Indexes(rawCommon, l => l.Contains("\\x84")));
         Assert.Equal([488, 521], Indexes(importedCommon, l => l.Contains('\u0083')));

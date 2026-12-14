@@ -127,8 +127,8 @@ public sealed record ContainerKindRecord(RecordId Id, string Name, bool Stays = 
 /// number (0 idle, 2 walk, 5 cast and so on). An actor's states and branches say what each request plays, whether it loops and
 /// whether it interrupts; the request is its name, and docs/formats/actors.md says what the engine asks it for.
 /// </summary>
-/// <param name="Name">What it's called (<c>idle</c>, <c>walk</c>).</param>
-public sealed record RequestRecord(RecordId Id, string Name);
+/// <param name="Label">What it's called (<c>idle</c>, <c>walk</c>), for tools.</param>
+public sealed record RequestRecord(RecordId Id, string Label);
 
 /// <summary>
 /// The numbers requests are played by (ADR 0004's handles): a base request's is its key, the original's number, and a mod's is

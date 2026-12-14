@@ -161,7 +161,7 @@ public class CinematicTests
     public void ARecordWithoutAnAspectIsFramedForTheConsole()
     {
         var record = JsonSerializer.Deserialize<CinematicRecord>(
-            """{ "id": "aidyn:cinematic/0", "title": null, "shots": [], "done": "aidyn:flag/3" }""", PluginJson.Options)!;
+            """{ "id": "aidyn:cinematic/0", "name": null, "shots": [], "done": "aidyn:flag/3" }""", PluginJson.Options)!;
 
         Assert.Equal(4f / 3, record.Aspect);
     }
@@ -218,7 +218,7 @@ public class CinematicTests
         Assert.Null(theatre.Chosen);
         theatre.MoveCursor(1);
         theatre.Accept();
-        Assert.Equal("Rooughah Naming", theatre.Chosen?.Title);
+        Assert.Equal("Rooughah Naming", theatre.Chosen?.Name);
     }
 
     [Fact]
@@ -233,7 +233,7 @@ public class CinematicTests
         Assert.Equal(SystemPage.Theatre, system.Page);
         // A on a seen cinematic ends the menu to play it, the original's exit code 2.
         var exit = system.Accept();
-        Assert.Equal((PauseExitCode.Theatre, "Gabrion's Search"), (exit?.Code, exit?.Cinematic?.Title));
+        Assert.Equal((PauseExitCode.Theatre, "Gabrion's Search"), (exit?.Code, exit?.Cinematic?.Name));
         Assert.True(system.Back());
         Assert.Equal((SystemPage.List, SystemItem.Theater), (system.Page, system.Items.Current));
         Assert.Null(system.Theatre);

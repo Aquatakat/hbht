@@ -36,9 +36,9 @@ public static class Backdrops
     public static BackdropRecord For(int number) => number switch
     {
         // 0x80047978: the leaf book, its text and the choices' (54, 64, 0), the pulse from black (0x80047b4c).
-        1 => Default(number) with { Picture = Image(0x3606), Text = new Rgba(54, 64, 0, 255), PulseFrom = Black, PulseTo = new Rgba(189, 99, 205, 255) },
+        1 => Default(number) with { Picture = Image(0x3606), TextColor = new Rgba(54, 64, 0, 255), PulseFrom = Black, PulseTo = new Rgba(189, 99, 205, 255) },
         // 0x80047a00: the white book.
-        2 => Default(number) with { Picture = Image(0x3603), Text = new Rgba(0, 41, 68, 255), PulseFrom = Black, PulseTo = new Rgba(173, 162, 51, 255) },
+        2 => Default(number) with { Picture = Image(0x3603), TextColor = new Rgba(0, 41, 68, 255), PulseFrom = Black, PulseTo = new Rgba(173, 162, 51, 255) },
         // 0x80047a88: the torn parchment, otherwise the book's page.
         3 => Default(number) with { Picture = Image(0x3605) },
         // 0x80047a90: the rolled scroll; Backdrop.Widgets narrows the text by 16 for 4 alone (0x80046ea0).
@@ -48,19 +48,19 @@ public static class Backdrops
         // 0x80047b78: the engraved stone, its text drawn as shadow text with a shadow at (1, −1).
         10 => Default(number) with
         {
-            Picture = Image(0x3602), Text = new Rgba(30, 26, 0, 255), PulseFrom = new Rgba(14, 0, 61, 255), PulseTo = new Rgba(254, 254, 222, 255),
+            Picture = Image(0x3602), TextColor = new Rgba(30, 26, 0, 255), PulseFrom = new Rgba(14, 0, 61, 255), PulseTo = new Rgba(254, 254, 222, 255),
             Shadow = new TextShadow(new Rgba(217, 209, 204, 177), 1, -1),
         },
         // 0x80047c5c: the blue stone.
         11 => Default(number) with
         {
-            Picture = Image(0x3607), Text = new Rgba(0, 0, 0, 255), PulseFrom = new Rgba(133, 13, 13, 255), PulseTo = new Rgba(226, 144, 63, 255),
+            Picture = Image(0x3607), TextColor = new Rgba(0, 0, 0, 255), PulseFrom = new Rgba(133, 13, 13, 255), PulseTo = new Rgba(226, 144, 63, 255),
             Shadow = new TextShadow(new Rgba(230, 225, 221, 177), 1, 1),
         },
         // 0x80047a98: the gold plaque.
         12 => Default(number) with
         {
-            Picture = Image(0x3604), Text = new Rgba(65, 27, 0, 255), PulseFrom = Black, PulseTo = new Rgba(220, 128, 30, 255),
+            Picture = Image(0x3604), TextColor = new Rgba(65, 27, 0, 255), PulseFrom = Black, PulseTo = new Rgba(220, 128, 30, 255),
             Shadow = new TextShadow(new Rgba(255, 242, 166, 204), 1, 1),
         },
         // 0, 5–8 (0x80047d48) and 13 up, the default (0x80047d6c): the book.

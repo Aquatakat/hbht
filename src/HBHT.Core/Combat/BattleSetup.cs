@@ -49,13 +49,13 @@ public enum BattleSource
 /// winning sets too; or a script's <see cref="ScriptRecord.BattleFlag"/>, which a win doesn't set. The original keys a battle's own rules
 /// by it, which the port reads from the battle's source (<see cref="Rules"/>).
 /// </param>
-/// <param name="CollisionByte">
-/// How the battle was come to, for its spawns (<see cref="SpawnRules.Approaches"/>): a script's <see cref="ScriptOp.BattleCollisionByte"/>,
+/// <param name="Approach">
+/// How the battle was come to, for its spawns (<see cref="SpawnRules.Approaches"/>): a script's <see cref="ScriptOp.BattleApproach"/>,
 /// or whether the player used an encounter in front of it or behind (<see cref="SpawnRules.Facing"/>, <see cref="SpawnRules.Behind"/>).
 /// An ambush takes <see cref="SpawnRules.Ambush"/>'s whatever this is.
 /// </param>
-/// <param name="AniByte">
-/// The player's pace, for the spawns' set (<see cref="SpawnRules.Sets"/>): a script's <see cref="ScriptOp.BattleAnimationByte"/>, or what a
+/// <param name="Pace">
+/// The player's pace, for the spawns' set (<see cref="SpawnRules.Sets"/>): a script's <see cref="ScriptOp.BattlePace"/>, or what a
 /// hunter noticed him doing (<see cref="SpawnRules.Paces"/>); 0 standing, talking or camped.
 /// </param>
 public sealed record BattleSetup(
@@ -68,8 +68,8 @@ public sealed record BattleSetup(
     bool Ambush,
     bool CutScene,
     RecordId? EncounterFlag,
-    int CollisionByte = 0,
-    int AniByte = 0)
+    int Approach = 0,
+    int Pace = 0)
 {
     /// <summary>A party's least and most enemies (<see cref="PartyObject.FewestFighters"/>, <see cref="PartyObject.MostFighters"/>).</summary>
     public (int Min, int Max) Size { get; init; } = (0, Battle.MaxEnemies);
@@ -140,10 +140,10 @@ public sealed record BattleSetup(
     /// takes the combat record's <see cref="CombatRecord.DefaultArena"/>, the original's 0, rather than the terrain's) and bytes, whether
     /// it's a cut-scene's, and its battle flag and rules.
     /// </summary>
-    public static BattleSetup Scripted(IEnumerable<RecordId> enemies, RecordId? arena, int collisionByte, int aniByte, bool cutScene, RecordId? flag,
+    public static BattleSetup Scripted(IEnumerable<RecordId> enemies, RecordId? arena, int approach, int pace, bool cutScene, RecordId? flag,
         BattleRules? rules = null) =>
         new(BattleSource.Script, null, null, null, [.. enemies.Select(e => new PartyEnemy(e, 1, 1))], arena, Ambush: false, cutScene, flag,
-            collisionByte, aniByte) { Rules = rules };
+            approach, pace) { Rules = rules };
 
     /// <summary>
     /// Whether the party may flee by where the battle comes from (<see cref="CombatRecord.Fleeing"/>), before the enemies on the field and
@@ -169,7 +169,7 @@ public sealed record BattleSetup(
         this with
         {
             Party = id, Enemies = party.Fighters, EncounterFlag = party.EncounterFlag, Size = (party.FewestFighters, party.MostFighters),
-            BonusLoot = party.BonusLoot, PartyGate = party.Enabled, Arena = null, CollisionByte = facing, AniByte = 0, CutScene = false,
+            BonusLoot = party.BonusLoot, PartyGate = party.Enabled, Arena = null, Approach = facing, Pace = 0, CutScene = false,
             Rules = party.BattleRules,
         };
 

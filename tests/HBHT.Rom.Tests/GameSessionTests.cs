@@ -318,12 +318,12 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         var here = place.Chunk.Id;
         Assert.Equal(new BattleSetup(BattleSource.Encounter, here, place.Chunk.Terrain, id, party.Enemies, null, false, false, party.Used?.Flag)
             with { Enemies = fight.Enemies, Size = (party.MinSize, party.MaxSize), BonusLoot = party.Loot, PartyGate = party.Enabled,
-                CollisionByte = faces }, fight);
+                Approach = faces }, fight);
         Assert.Equal(party.Enemies, fight.Enemies);
 
         // A wanderer catching the party is the same, as an ambush.
         var ambush = BattleSetup.WithParty(BattleSource.Wanderer, id, party, here, place.Chunk.Terrain, ambush: true);
-        Assert.Equal(fight with { Source = BattleSource.Wanderer, Ambush = true, CollisionByte = 0 }, ambush);
+        Assert.Equal(fight with { Source = BattleSource.Wanderer, Ambush = true, Approach = 0 }, ambush);
 
         // A camp ambush where the player stands, in G14 (terrain 0): the terrain's two kinds at the party's level's tier, its least
         // and most theirs summed, and no fleeing. Two of the Gwernia recruits make ambushes possible; each camp that isn't one heals and cues the scene.
@@ -360,7 +360,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         Assert.Equal(scripted with { Place = here, Terrain = RecordId.Decimal(RecordTypes.Terrain, 4) }, battle);
         var talking = Assert.IsType<Transition.StartBattle>(Assert.Single(Transition.AfterScript(game, ending, null, (here, RecordId.Decimal(RecordTypes.Terrain, 4)), (id, party)))).Setup;
         Assert.Equal((BattleSource.Script, id, party.Enemies, party.EncounterFlag, null, 0, 0, true),
-            (talking.Source, talking.Party, talking.Enemies, talking.EncounterFlag, talking.Arena, talking.CollisionByte, talking.AniByte, talking.CanFleeBy(Data.Set.Singleton<CombatRecord>().Fleeing!)));
+            (talking.Source, talking.Party, talking.Enemies, talking.EncounterFlag, talking.Arena, talking.Approach, talking.Pace, talking.CanFleeBy(Data.Set.Singleton<CombatRecord>().Fleeing!)));
         Assert.Equal(Battlefield.Chunk(19), talking.ChooseArena(Data.Set, new Lcg(1)));
     }
 

@@ -78,9 +78,9 @@ internal static class AiRules
             yield return ("flight", "How near a flee point is near enough isn't below 0.");
         if (ai.Flight.Points < 0)
             yield return ("flight.points", "An arena's flee points aren't fewer than none.");
-        if (string.IsNullOrEmpty(ai.Flight.Name))
+        if (string.IsNullOrEmpty(ai.Flight.KeyTemplate))
             yield return ("flight.name", "A flee point is found by its name: give one.");
-        else if (ai.Flight.Points > 1 && !ai.Flight.Name.Contains("{n}", StringComparison.Ordinal))
+        else if (ai.Flight.Points > 1 && !ai.Flight.KeyTemplate.Contains("{n}", StringComparison.Ordinal))
             yield return ("flight.name", "A flee point's name needs its {n}, or every point would share one.");
         if (ai.Danger.BlastRadii < 0)
             yield return ("danger.blastRadii", "How far apart a blast spell makes the enemies keep isn't below 0.");

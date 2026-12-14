@@ -280,9 +280,9 @@ internal static class ScriptImporter
         Borg13Opcode.AddEnemy => Need(Entity(op), e => new ScriptOp.BattleAddEnemy(e), op, where, report),
         Borg13Opcode.FaceRefPoint => Need(speaker, a => new ScriptOp.ActorFace(a, op.Value), op, where, report),
         Borg13Opcode.CreateActor => Need(speaker, a => new ScriptOp.ActorSpawn(a, op.Value), op, where, report),
-        Borg13Opcode.SetCollideByte => new ScriptOp.BattleCollisionByte(op.Value),
+        Borg13Opcode.SetCollideByte => new ScriptOp.BattleApproach(op.Value),
         Borg13Opcode.SetBattlefield => new ScriptOp.BattleArena(arena(op.Value)),
-        Borg13Opcode.SetAniByte => new ScriptOp.BattleAnimationByte(op.Value),
+        Borg13Opcode.SetAniByte => new ScriptOp.BattlePace(op.Value),
         Borg13Opcode.ResetVisited => new ScriptOp.ScriptResetChoices(),
         _ => throw new InvalidDataException($"{where}: {op} isn't a setup op."),
     };
@@ -332,7 +332,7 @@ internal static class ScriptImporter
         Borg13Opcode.HideItem => Need(speaker, a => new ScriptOp.ActorPutAway(a), op, where, report),
         // Party::CampHeal's whole heal (the table {1.0, 0.5} at 0x800d386c), and GameState.Lapse's eight hours (0x8007c098).
         Borg13Opcode.CampHeal => new ScriptOp.PartyCampHeal(Heal: 1, Hours: 8),
-        Borg13Opcode.AddExp => Need(speaker, m => new ScriptOp.PartyAddExp(m, op.Value), op, where, report),
+        Borg13Opcode.AddExp => Need(speaker, m => new ScriptOp.PartyAddExperience(m, op.Value), op, where, report),
         Borg13Opcode.Wait => new ScriptOp.ScriptWait(op.Value),
         Borg13Opcode.WaitForCamera => new ScriptOp.CameraWait(),
         Borg13Opcode.Unknown53 or Borg13Opcode.Unimplemented => null,

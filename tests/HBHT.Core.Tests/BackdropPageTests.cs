@@ -150,7 +150,7 @@ public class BackdropPageTests
         using var temp = new TempPlugins();
         var plugins = temp.Aidyn(("backdrops.json", JsonSerializer.Serialize(new[] { stone }, PluginJson.Options)));
 
-        Assert.Equal(new BackdropStyle(stone.Picture, stone.Text, stone.PulseFrom, stone.PulseTo, stone.Shadow, BackdropPage.Right),
+        Assert.Equal(new BackdropStyle(stone.Picture, stone.TextColor, stone.PulseFrom, stone.PulseTo, stone.Shadow, BackdropPage.Right),
             BackdropStyle.For(plugins, stone.Id));
         Assert.Same(BackdropStyle.Book, BackdropStyle.For(plugins, null));
         Assert.Same(BackdropStyle.Book, BackdropStyle.For(plugins, RecordId.Decimal(RecordTypes.Backdrop, 3)));

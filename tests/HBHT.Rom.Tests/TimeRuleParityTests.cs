@@ -91,7 +91,7 @@ public sealed class TimeRuleParityTests(Na10Import fixture)
     public void TheWorldTabNamesAndPlacesEveryDayAsItDid()
     {
         HashSet<int> oneLeft = [4, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 21, 23, 26, 28, 29];
-        var common = Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Name == "Common").Lines;
+        var common = Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Key == "Common").Lines;
         var font = new TextLayout(Set.Get<FontRecord>(RecordId.Decimal(RecordTypes.Font, 0)));
         var game = GameState.NewGame(Set);
         for (var day = 0u; day < Year / Day; day++)
@@ -167,7 +167,7 @@ public sealed class TimeRuleParityTests(Na10Import fixture)
     {
         var title = Set.Singleton<TitleRecord>();
         static RecordId Image(int borg8) => RecordId.Hex(RecordTypes.Image, borg8);
-        var copyright = Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Name == "Copyright");
+        var copyright = Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Key == "Copyright");
         Assert.Equal(12, copyright.Lines.Count);
         Assert.Equal(5, title.Cards.Count);
         Assert.Equal(new ImageCard(30, Image(0x3758)), title.Cards[0]);

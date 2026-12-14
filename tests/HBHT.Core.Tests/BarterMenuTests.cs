@@ -34,7 +34,7 @@ public sealed class BarterPlugins : IDisposable
             MenuText.SellSome => $"L{i} %d",
             _ => $"L{i}",
         });
-        var strings = new { id = "aidyn:strings/5", name = "Common", lines };
+        var strings = new { id = "aidyn:strings/5", key = "Common", lines };
         Plugins = _temp.Aidyn(("strings.json", JsonSerializer.Serialize(new[] { strings })));
     }
 

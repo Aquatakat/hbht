@@ -412,7 +412,7 @@ public sealed class CharacterImportTests(Na10Import fixture)
 
         Assert.Equal(CharacterTables.Read(rom).LevelExperience, progression.Levels);
         Assert.Equal(41, progression.Levels.Count);
-        Assert.Equal(1.5f, progression.ExpAward);
+        Assert.Equal(1.5f, progression.ExperienceAward);
         Assert.Equal((200, 40, 0.8f, 10), (progression.Training.FirstLevelGold, progression.Training.GoldPerLevel, progression.Training.TrainerExp, progression.Training.SpellMaxLevel));
 
         var oriana = Assert.Single(Set.All<EntityRecord>(RecordTypes.Entity), e => e.TrainsFree);
@@ -435,7 +435,7 @@ public sealed class CharacterImportTests(Na10Import fixture)
 
         Assert.Contains(catalog.ReferencesTo(RecordId.Hex(RecordTypes.Item, 0x072C)), r => r.From == Alaron && r.Path == "sheet.weapons.joins");
         Assert.Contains(catalog.ReferencesTo(RecordId.Hex(RecordTypes.Item, 0x0612)), r => r.From == Alaron && r.Path == "sheet.shield");
-        Assert.Contains(catalog.ReferencesTo(RecordId.Decimal(RecordTypes.Flag, 590)), r => r.From == Alaron && r.Path == "sheet.trueNameFlag");
+        Assert.Contains(catalog.ReferencesTo(RecordId.Decimal(RecordTypes.Flag, 590)), r => r.From == Alaron && r.Path == "sheet.trueNameLearned");
         // The progression no longer names Oriana: she trains free by her own entity (TrainsFree).
         Assert.DoesNotContain(catalog.ReferencesTo(RecordId.Hex(RecordTypes.Entity, 0x0236)), r => r.From == RecordId.Decimal(RecordTypes.Progression, 0));
         Assert.Equal("Oriana", catalog.Find(RecordId.Hex(RecordTypes.Entity, 0x0236))!.Summary);

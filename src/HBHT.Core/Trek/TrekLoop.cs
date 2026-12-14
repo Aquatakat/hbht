@@ -423,7 +423,7 @@ public sealed partial class TrekLoop : IMapObjectHost
                 if (w.Talks)
                     ((IMapObjectHost)this).Talk(w.Map, w.Party);
                 else
-                    CueBattle(Battle(BattleSource.Wanderer, w.Map, w.Party, ambush: true) with { AniByte = Wanderers.NoticedAs });
+                    CueBattle(Battle(BattleSource.Wanderer, w.Map, w.Party, ambush: true) with { Pace = Wanderers.NoticedAs });
             }
         }
         // ProcessPlayers: the player is the first body, then the rest move and push.
@@ -539,7 +539,7 @@ public sealed partial class TrekLoop : IMapObjectHost
     {
         if (TeleportArrival.For(Game.Plugins, teleporter) is not { } arrival)
         {
-            _host.Transition(new Transition.Say($"{teleporter.Name} leads to a chunk no plugin has."));
+            _host.Transition(new Transition.Say($"{teleporter.Label} leads to a chunk no plugin has."));
             return;
         }
         Game.Memory.Age();
@@ -1126,7 +1126,7 @@ public sealed partial class TrekLoop : IMapObjectHost
         if (_lastScript == dialogue.Plays)
             return;
         _lastScript = dialogue.Plays;
-        _host.Transition(new Transition.Say($"{dialogue.Name} would start {dialogue.Plays}."));
+        _host.Transition(new Transition.Say($"{dialogue.Label} would start {dialogue.Plays}."));
     }
 
     /// <summary>
@@ -1154,7 +1154,7 @@ public sealed partial class TrekLoop : IMapObjectHost
             if (Peaceful)
                 return;
             CueBattle(Battle(BattleSource.Encounter, map, party, ambush: false)
-                with { CollisionByte = TalkByte(Combat.Battle.SpawnsOf(Game.Plugins.Singleton<CombatRecord>()), wanderer.Body.Sphere.Position,
+                with { Approach = TalkByte(Combat.Battle.SpawnsOf(Game.Plugins.Singleton<CombatRecord>()), wanderer.Body.Sphere.Position,
                     wanderer.Body.Heading, Player.Sphere.Position) });
             return;
         }

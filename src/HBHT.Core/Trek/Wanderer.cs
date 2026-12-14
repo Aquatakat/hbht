@@ -246,7 +246,7 @@ public sealed class Wanderer
         if (MathF.Abs(from.Y - to.Y) >= sight.Height
             || SpherePhysics.Sweep(tick.World, from, to, sight.Radius, skipSeeThrough: false, out _, out _))
             return false;
-        // The battle starts here, as an ambush (collisionByte 2), and trek fades out into it; the party
+        // The battle starts here, as an ambush (approach 2), and trek fades out into it; the party
         // stops where it is and no longer hunts. A hunting npc's talk starts instead.
         Hunts = false;
         Body.Stop();

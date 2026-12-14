@@ -21,7 +21,7 @@ public sealed class LazyLoadingTests : IDisposable
 
     /// <summary>A teleporter with every field the type requires, and these (<paramref name="extra"/>) besides.</summary>
     private static string Door(int index, string name, string extra = "") =>
-        $$"""{ "type": "teleporter", "index": {{index}}, "position": [0, 0, 0], "radius": 1, "lockLevel": 0, "trapLevel": 0, "secretLevel": 0, "name": "{{name}}"{{extra}} }""";
+        $$"""{ "type": "teleporter", "index": {{index}}, "position": [0, 0, 0], "radius": 1, "lockLevel": 0, "trapLevel": 0, "secretLevel": 0, "label": "{{name}}"{{extra}} }""";
 
     private static readonly string Teleporters = $$"""[{{Door(0, "door", """, "arrival": "aidyn:mapobject/8/C05/1" """)}}]""";
 
@@ -126,7 +126,7 @@ public sealed class LazyLoadingTests : IDisposable
         var set = PluginSet.Load([
             Base(),
             Plugin("one", ["aidyn"], ("c.json", """{ "patch": "aidyn:chunk/8/C05", "terrain": "aidyn:terrain/2", "objects": [{ "type": "savePoint", "index": 5, "position": [1, 0, 1], "radius": 1 }] }""")),
-            Plugin("two", ["aidyn"], ("c.json", """{ "patch": "aidyn:chunk/8/C05", "terrain": "aidyn:terrain/3", "objects": [{ "index": 0, "name": "gate" }] }""")),
+            Plugin("two", ["aidyn"], ("c.json", """{ "patch": "aidyn:chunk/8/C05", "terrain": "aidyn:terrain/3", "objects": [{ "index": 0, "label": "gate" }] }""")),
         ]);
 
         // The patched record is read; the ones nobody patched are not.
@@ -135,7 +135,7 @@ public sealed class LazyLoadingTests : IDisposable
         var read = set.Get<ChunkRecord>(chunk);
         Assert.Equal("aidyn:terrain/3", read.Terrain.ToString());
         Assert.Equal([0, 5], read.Objects.Select(o => o.Index));
-        Assert.Equal("gate", Assert.IsType<TeleporterObject>(read.Objects[0]).Name);
+        Assert.Equal("gate", Assert.IsType<TeleporterObject>(read.Objects[0]).Label);
 
         // The merge and the report work as for any record: the definer set the fields, and both mods set the terrain.
         var conflict = Assert.Single(set.Conflicts);

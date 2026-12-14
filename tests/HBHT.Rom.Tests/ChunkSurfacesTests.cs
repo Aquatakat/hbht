@@ -114,7 +114,7 @@ public sealed class ChunkSurfacesTests(Na10Import fixture)
         Assert.InRange(below, 50, 100);
         Assert.True(drawnOnly > 5000, $"{drawnOnly}");
         Assert.True(absorbing > 4500, $"{absorbing} of {drawnOnly}");
-        Assert.NotNull(streamer.Find("M07")!.AltScene);
+        Assert.NotNull(streamer.Find("M07")!.AlternateScene);
     }
 
     [Fact]

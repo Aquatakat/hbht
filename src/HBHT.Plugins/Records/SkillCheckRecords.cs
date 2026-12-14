@@ -124,21 +124,21 @@ public enum SkillCheckWho
 }
 
 /// <summary>
-/// What a check costs in Stamina: <see cref="From"/> less the skill's level × <see cref="PerLevel"/>, at least <see cref="Least"/>.
+/// What a check costs in Stamina: <see cref="Flat"/> less the skill's level × <see cref="PerLevel"/>, at least <see cref="Least"/>.
 /// Who can't pay it fails.
 /// </summary>
-/// <param name="From">What it costs at level 0.</param>
+/// <param name="Flat">What it costs at level 0.</param>
 /// <param name="Least">The least it costs.</param>
 /// <param name="PerLevel">What each level of the skill takes off the cost.</param>
 /// <param name="Paid">When it's paid.</param>
 public sealed record SkillStamina(
-    [property: KeepZero] int From,
+    [property: KeepZero] int Flat,
     int Least = 0,
     int PerLevel = 1,
     StaminaPaid Paid = StaminaPaid.OnPass)
 {
     /// <summary>What it costs at <paramref name="level"/>.</summary>
-    public int Cost(int level) => Math.Max(From - PerLevel * level, Least);
+    public int Cost(int level) => Math.Max(Flat - PerLevel * level, Least);
 }
 
 /// <summary>When a check's Stamina is paid.</summary>

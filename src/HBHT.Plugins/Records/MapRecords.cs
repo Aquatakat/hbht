@@ -74,7 +74,7 @@ public sealed record SpawnPoint(int Portal, [property: KeepZero] int Row, [prope
 /// shares between 9 cells (the sea's and 21 arenas'): the importer copies such a Borg9 into each, and its chunks name the same. None, no collision.
 /// </param>
 /// <param name="Scene">Its scenery, drawn at its origin.</param>
-/// <param name="AltScene">Its see-through scenery, such as water, drawn after everything else.</param>
+/// <param name="AlternateScene">Its see-through scenery, such as water, drawn after everything else.</param>
 /// <param name="Music">The music that plays as the player comes into it, before its map set's own.</param>
 /// <param name="Region">
 /// The world map region flag entering it sets, in trek or a cut-scene's stage, where its terrain draws the sky and its map set has
@@ -106,7 +106,7 @@ public sealed record ChunkRecord(
     [property: KeyedList(nameof(MapObject.Index)), JsonPropertyOrder(2)] IReadOnlyList<MapObject> Objects,
     [property: RefersTo(RecordTypes.Collision)] RecordId? Collision = null,
     [property: RefersTo(RecordTypes.Scene)] RecordId? Scene = null,
-    [property: RefersTo(RecordTypes.Scene)] RecordId? AltScene = null,
+    [property: RefersTo(RecordTypes.Scene)] RecordId? AlternateScene = null,
     [property: RefersTo(RecordTypes.Sequence)] RecordId? Music = null,
     [property: RefersTo(RecordTypes.Flag)] RecordId? Region = null,
     SceneSwap? Swap = null,
@@ -128,12 +128,12 @@ public sealed record ChunkRecord(
     /// while that holds, else as it is.
     /// </summary>
     public ChunkRecord Drawn(Func<FlagGate, bool> holds) =>
-        Swap is { } swap && holds(swap.While) ? this with { Scene = swap.Scene, AltScene = swap.AltScene } : this;
+        Swap is { } swap && holds(swap.While) ? this with { Scene = swap.Scene, AlternateScene = swap.AlternateScene } : this;
 
     /// <summary>Every scene it could draw: its own, its <see cref="Swap"/>'s, and its <see cref="Fill"/>.</summary>
     [JsonIgnore]
     public IEnumerable<RecordId> AllScenes =>
-        new[] { Scene, AltScene, Swap?.Scene, Swap?.AltScene, Fill }.OfType<RecordId>().Distinct();
+        new[] { Scene, AlternateScene, Swap?.Scene, Swap?.AlternateScene, Fill }.OfType<RecordId>().Distinct();
 
     /// <summary>The chunk as the debug overlay names it, such as <c>I08</c> (<see cref="NameOf"/>), whatever its ID.</summary>
     [JsonIgnore]
@@ -325,8 +325,8 @@ public sealed record FlagGate([property: RefersTo(RecordTypes.Flag)] RecordId Fl
 /// </summary>
 /// <param name="While">The flag, read as the chunk loads.</param>
 /// <param name="Scene">Its scenery then, as <see cref="ChunkRecord.Scene"/>.</param>
-/// <param name="AltScene">Its see-through scenery then, as <see cref="ChunkRecord.AltScene"/>.</param>
-public sealed record SceneSwap(FlagGate While, [property: RefersTo(RecordTypes.Scene)] RecordId? Scene, [property: RefersTo(RecordTypes.Scene)] RecordId? AltScene);
+/// <param name="AlternateScene">Its see-through scenery then, as <see cref="ChunkRecord.AlternateScene"/>.</param>
+public sealed record SceneSwap(FlagGate While, [property: RefersTo(RecordTypes.Scene)] RecordId? Scene, [property: RefersTo(RecordTypes.Scene)] RecordId? AlternateScene);
 
 /// <summary>A flag an object writes when it's used: it sets it, or clears it if <see cref="Clear"/>.</summary>
 /// <param name="Flag">The flag it writes.</param>
@@ -357,7 +357,7 @@ public sealed record FlagWrite([property: RefersTo(RecordTypes.Flag)] RecordId F
 [JsonDerivedType(typeof(WanderNodeObject), "wanderNode")]
 [JsonDerivedType(typeof(EncounterObject), "encounter")]
 [JsonDerivedType(typeof(NpcObject), "npc")]
-[JsonDerivedType(typeof(ReferencePointObject), "refPoint")]
+[JsonDerivedType(typeof(ReferencePointObject), "referencePoint")]
 [JsonDerivedType(typeof(TeleporterObject), "teleporter")]
 [JsonDerivedType(typeof(CameraObject), "camera")]
 [JsonDerivedType(typeof(ScriptObject), "script")]
@@ -815,7 +815,7 @@ public sealed record NpcObject(
 /// <param name="Mark">
 /// What scripts name it by, counting from the number they were started with: a script object's <see cref="ScriptObject.Marks"/>.
 /// </param>
-/// <param name="Name">Battle arenas find their spawn and retreat points by name.</param>
+/// <param name="Key">What battle arenas find their spawn and retreat points by.</param>
 /// <param name="Facing">The way a teleporter that arrives at it turns the player.</param>
 public sealed record ReferencePointObject(
     int Index,
@@ -823,7 +823,7 @@ public sealed record ReferencePointObject(
     float Radius,
     FlagGate? Visible,
     [property: KeepZero] int Mark,
-    string Name,
+    string Key,
     Vector3? Facing) : MapObject(Index, Position, Radius, Visible);
 
 /// <summary>A door, ladder or portal to another chunk or map set.</summary>
@@ -852,7 +852,7 @@ public sealed record ReferencePointObject(
 /// it work.
 /// </param>
 /// <param name="SecretLevel">The skill a secret door needs before it's there at all, until it's found. 0 in the base game.</param>
-/// <param name="Name">For tools.</param>
+/// <param name="Label">For tools.</param>
 public sealed record TeleporterObject(
     int Index,
     Vector3 Position,
@@ -869,7 +869,7 @@ public sealed record TeleporterObject(
     [property: RefersTo(RecordTypes.Flag)] RecordId? Disarmed,
     [property: RefersTo(RecordTypes.Flag)] RecordId? Found,
     int SecretLevel,
-    string Name) : MapObject(Index, Position, Radius, Visible)
+    string Label) : MapObject(Index, Position, Radius, Visible)
 {
     /// <summary>The chunk it leads to: its <see cref="Arrival"/>'s, else its <see cref="Destination"/>; null for a teleporter with neither.</summary>
     [JsonIgnore]
@@ -904,7 +904,7 @@ public enum CameraFlags
 }
 
 /// <summary>Takes over the camera while the player is within its radius, or walks on a trigger triangle that names it.</summary>
-/// <param name="RefPoint">The reference point in the same chunk to move to. Without one, just above the player.</param>
+/// <param name="ReferencePoint">The reference point in the same chunk to move to. Without one, just above the player.</param>
 /// <param name="Flags">What it does to the camera, and which of its values it uses.</param>
 /// <param name="Ticks">How long a pan, sine, ease in or ease out takes (the original's values' Z). 0 if not given.</param>
 /// <param name="Pitch">Degrees up the outdoor camera follows at, for <see cref="CameraFlags.Pitch"/> (X). 0 if not given.</param>
@@ -914,7 +914,7 @@ public sealed record CameraObject(
     Vector3 Position,
     float Radius,
     FlagGate? Visible,
-    [property: RefersTo(RecordTypes.MapObject)] RecordId? RefPoint,
+    [property: RefersTo(RecordTypes.MapObject)] RecordId? ReferencePoint,
     CameraFlags Flags,
     float Ticks = 0,
     [property: KeepZero] float Pitch = 0,
@@ -930,7 +930,7 @@ public sealed record CameraObject(
 /// The number the script's marks count from (<c>ScriptStart.Marks</c>): a script names mark 3, and the stage's reference point
 /// <see cref="ReferencePointObject.Mark"/> <c>Marks + 3</c> is meant. A script names marks, not map objects.
 /// </param>
-/// <param name="Name">For tools.</param>
+/// <param name="Label">For tools.</param>
 public sealed record ScriptObject(
     int Index,
     Vector3 Position,
@@ -939,7 +939,7 @@ public sealed record ScriptObject(
     [property: RefersTo(RecordTypes.Script)] RecordId Plays,
     [property: RefersTo(RecordTypes.Chunk)] RecordId? Stage,
     [property: KeepZero] int Marks,
-    string Name) : MapObject(Index, Position, Radius, Visible);
+    string Label) : MapObject(Index, Position, Radius, Visible);
 
 /// <summary>
 /// Goes off while <see cref="MapObject.Enabled"/> holds, when the player walks within its radius if

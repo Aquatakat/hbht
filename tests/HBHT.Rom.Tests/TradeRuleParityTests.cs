@@ -297,7 +297,7 @@ public sealed class TradeRuleParityTests(Na10Import fixture)
               { "id": "mymod:containerkind/ring", "name": "Mushroom ring", "harvest": "aidyn:item/0x0124", "sound": "aidyn:sequence/0x072D" },
               { "id": "mymod:containerkind/cabinet", "name": "Cabinet", "stays": true },
               { "patch": "aidyn:skill/5", "checks": { "barter": null, "appraise": null } },
-              { "patch": "aidyn:skill/1", "checks": { "barter": { "who": "Best", "perLevel": 1, "stamina": { "from": 2 } } } }
+              { "patch": "aidyn:skill/1", "checks": { "barter": { "who": "Best", "perLevel": 1, "stamina": { "flat": 2 } } } }
             ]
             """))]);
         Assert.Empty(set.Validate(unread: false).Problems);

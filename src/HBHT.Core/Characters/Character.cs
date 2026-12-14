@@ -283,7 +283,7 @@ public sealed partial class Character
     /// </summary>
     public void AddExp(int amount)
     {
-        var gained = (int)(amount * Rules.Progression.ExpAward);
+        var gained = (int)(amount * Rules.Progression.ExperienceAward);
         SpendableExp += (uint)gained;
         TotalExp += (uint)gained;
         Stats.Train(Stat.Level, Rules.LevelFor(TotalExp) - Stats.Base(Stat.Level));

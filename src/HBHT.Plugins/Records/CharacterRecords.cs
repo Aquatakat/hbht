@@ -72,7 +72,7 @@ public sealed record EntityRecord(
 /// <param name="Damage">Base damage (<c>CharExp::damage</c>). Gear adds to it.</param>
 /// <param name="Morale">How likely an enemy is to flee. 12 or more never flees.</param>
 /// <param name="Resistances">What each element's damage is multiplied by: 0 is immune, 2 vulnerable. Sense Aura shows the first two.</param>
-/// <param name="Experience">What beating it is worth, before the award multiplier (<see cref="ProgressionRecord.ExpAward"/>).</param>
+/// <param name="Experience">What beating it is worth, before the award multiplier (<see cref="ProgressionRecord.ExperienceAward"/>).</param>
 /// <param name="Loot">
 /// The loot table a beaten enemy rolls (<c>Combat.AddChestLoot</c>, <c>0x8005E0F0</c>), or none: the importer's loot record <c>0x7FF</c> + the
 /// entity's chest byte (its <c>+0x7E</c>), none for 0.
@@ -465,7 +465,7 @@ public sealed record SkillRecord(RecordId Id, string Name, string? Description, 
 /// The experience each level starts at, by level, from 0 (<c>EXP_TNL</c>). A character's level is the
 /// highest whose threshold its total experience has reached, up to the level's <see cref="StatRecord.BaseCap"/>.
 /// </param>
-/// <param name="ExpAward">
+/// <param name="ExperienceAward">
 /// What every award of experience is multiplied by, and then truncated (<c>Entity::AddExp</c>). The
 /// original's 1.5 is why beating an entity gives 75 per point of its record's reward byte.
 /// </param>
@@ -475,7 +475,7 @@ public sealed record SkillRecord(RecordId Id, string Name, string? Description, 
 /// last whose entry it reaches, and 1 below the first. A skill check's margin goes through it, and so do a strike's, a cast's and a
 /// resist roll's.
 /// </param>
-public sealed record ProgressionRecord(RecordId Id, IReadOnlyList<int> Levels, float ExpAward, TrainingPrices Training, IReadOnlyList<int> Steps);
+public sealed record ProgressionRecord(RecordId Id, IReadOnlyList<int> Levels, float ExperienceAward, TrainingPrices Training, IReadOnlyList<int> Steps);
 
 /// <summary>
 /// What training costs (<c>WidgetSkillTrain</c>, <c>WidgetSpellTrain</c>, <c>WidgetStatTrain</c>).

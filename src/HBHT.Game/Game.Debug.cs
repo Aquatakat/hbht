@@ -268,7 +268,7 @@ public partial class Game
             var field = ops.OfType<ScriptOp.BattleArena>().LastOrDefault()?.Arena;
             var (at, kind) = Trek!.Here();
             var scripted = Core.Combat.BattleSetup.Scripted(enemies, field,
-                ops.OfType<ScriptOp.BattleCollisionByte>().LastOrDefault()?.Value ?? 0, ops.OfType<ScriptOp.BattleAnimationByte>().LastOrDefault()?.Value ?? 0,
+                ops.OfType<ScriptOp.BattleApproach>().LastOrDefault()?.Approach ?? 0, ops.OfType<ScriptOp.BattlePace>().LastOrDefault()?.Pace ?? 0,
                 script.Mode == ScriptMode.Cutscene, script.Won, script.BattleRules)
                 with { Place = at, Terrain = kind };
             _session!.CueBattle(scripted);

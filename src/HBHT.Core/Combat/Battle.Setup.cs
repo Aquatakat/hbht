@@ -116,7 +116,7 @@ public sealed partial class Battle
         rules.Visuals ?? throw new InvalidOperationException("The combat record has no visuals (docs/systems/combat-actions.md#what-the-bodies-hold), which every battle needs.");
 
     /// <summary>What the battle's collision byte does (<see cref="SpawnRules.Approaches"/>): an ambush's, or the setup's own.</summary>
-    private Approach Approach => Spawns.ApproachOf(Setup.Ambush ? Spawns.Ambush : Setup.CollisionByte);
+    private Approach Approach => Spawns.ApproachOf(Setup.Ambush ? Spawns.Ambush : Setup.Approach);
 
     /// <summary><c>Combat.Setup</c> and the rest of <c>Combat.Init</c> once the list is made.</summary>
     private void Build(CombatRecord rules, RecordId? ally)
@@ -344,7 +344,7 @@ public sealed partial class Battle
     /// </summary>
     public (string Name, ReferencePointObject? Point, int Direction) Spawn(bool party, bool reserve, int letter, int? roll, IRandom random)
     {
-        var (name, direction) = SpawnOf(Spawns, Approach, Setup.AniByte, party, reserve, letter, roll, random);
+        var (name, direction) = SpawnOf(Spawns, Approach, Setup.Pace, party, reserve, letter, roll, random);
         return (name, Arena.Point(name), direction);
     }
 
@@ -473,5 +473,5 @@ public sealed partial class Battle
 
     /// <summary>A line of the combat strings (String/Combat), by its byte offset in the original's table, a line every 4.</summary>
     public string CombatText(int offset) =>
-        Game.Plugins.All<StringsRecord>(RecordTypes.Strings).FirstOrDefault(s => s.Name == "Combat")?.Lines.ElementAtOrDefault(offset / 4) ?? "";
+        Game.Plugins.All<StringsRecord>(RecordTypes.Strings).FirstOrDefault(s => s.Key == "Combat")?.Lines.ElementAtOrDefault(offset / 4) ?? "";
 }

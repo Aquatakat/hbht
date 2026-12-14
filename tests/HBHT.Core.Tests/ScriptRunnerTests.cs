@@ -560,7 +560,7 @@ public class ScriptRunnerTests
     {
         var script = Script(mode,
             Line(0, "Get them!", null, new ScriptOp.BattleAddEnemy(Goblin), new ScriptOp.BattleAddEnemy(Goblin),
-                new ScriptOp.BattleArena(Chunk(16, "I03")), new ScriptOp.BattleCollisionByte(2), new ScriptOp.BattleStart()))
+                new ScriptOp.BattleArena(Chunk(16, "I03")), new ScriptOp.BattleApproach(2), new ScriptOp.BattleStart()))
             with { Won = Flag(6) };
         var run = Start(script);
         run.Runner.Continue();
@@ -570,7 +570,7 @@ public class ScriptRunnerTests
         Assert.Equal(BattleSource.Script, ending.Battle!.Source);
         Assert.Equal([new PartyEnemy(Goblin, 1, 1), new PartyEnemy(Goblin, 1, 1)], ending.Battle.Enemies);
         Assert.Equal(Chunk(16, "I03"), ending.Battle.Arena);
-        Assert.Equal(2, ending.Battle.CollisionByte);
+        Assert.Equal(2, ending.Battle.Approach);
         Assert.Equal(!canFlee, ending.Battle.CutScene);
         Assert.Equal(canFlee, ending.Battle.CanFleeBy(BattleData.Fleeing));
         Assert.Equal(Flag(6), ending.Battle.EncounterFlag);
@@ -646,7 +646,7 @@ public class ScriptRunnerTests
     public void ExperienceGoesToTheSpeakerIfTheyAreAMember()
     {
         var script = Script(ScriptMode.Conversation,
-            Spoken(0, Alaron, "Well done.", 1, new ScriptOp.PartyAddExp(Alaron, 100)),
+            Spoken(0, Alaron, "Well done.", 1, new ScriptOp.PartyAddExperience(Alaron, 100)),
             Line(1, "Thanks.", null, End));
         var member = Start(script, new World { Members = { Alaron } });
         var stranger = Start(script);

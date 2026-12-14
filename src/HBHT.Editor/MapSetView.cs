@@ -700,7 +700,7 @@ public partial class MapSetView : VBoxContainer
             _selection.AddChild(Points([.. linked.Select(l => l.Position)], Colors.White, 8, 0.97f));
 
         _open.Visible = o is ContainerObject && _game is not null;
-        _lookThrough.Visible = o is CameraObject { RefPoint: not null } camera && (camera.Flags & CameraFlags.Position) != 0;
+        _lookThrough.Visible = o is CameraObject { ReferencePoint: not null } camera && (camera.Flags & CameraFlags.Position) != 0;
         _opened.Text = "";
         var there = Shown(o) ? "" : " It isn't there with these switches.";
         _title.Text = $"{catalog.Describe(o)}\nObject {o.Index} of {marked.Chunk.Id}, in {_set!.Label} {marked.Chunk.Name}.{there}";
@@ -722,7 +722,7 @@ public partial class MapSetView : VBoxContainer
     /// </summary>
     public void LookThrough()
     {
-        if (_selected is not { Object: CameraObject { RefPoint: { } id } camera } marked || _objects.FirstOrDefault(m => m.Id == id) is not { } point)
+        if (_selected is not { Object: CameraObject { ReferencePoint: { } id } camera } marked || _objects.FirstOrDefault(m => m.Id == id) is not { } point)
             return;
         // The middle of the triangles, raised to the player's sphere's centre and his camera's height.
         var target = _collisionLayer.TriggerCentre(marked.Chunk, camera.Index) is { } floor

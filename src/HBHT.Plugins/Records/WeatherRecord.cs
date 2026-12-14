@@ -29,7 +29,7 @@ namespace HBHT.Plugins.Records;
 /// <param name="WindMaxSpeed">Its fastest, a tick's distance.</param>
 /// <param name="FallRate">How fast rain or snow sets in and dies away, a share of full a tick.</param>
 /// <param name="FogRate">How fast the fog thickens and thins toward the weather's, a share a tick.</param>
-/// <param name="LightningEvery">Lightning can strike once in this many frames of the sky.</param>
+/// <param name="LightningFrames">Lightning can strike once in this many frames of the sky.</param>
 /// <param name="LightningShare">Then it strikes on a share from 0 to 1 under this times the storm.</param>
 /// <param name="RainSky">
 /// The sky gradient rain and snow bring in place of the terrain's (sky 2, a literal in <c>ProcessWeather</c>,
@@ -58,7 +58,7 @@ public sealed record WeatherRecord(
     float WindMaxSpeed,
     float FallRate,
     float FogRate,
-    int LightningEvery,
+    int LightningFrames,
     float LightningShare,
     int SkyChange,
     PrecipitationArea Area,

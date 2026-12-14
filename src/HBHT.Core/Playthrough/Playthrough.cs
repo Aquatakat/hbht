@@ -846,7 +846,7 @@ public sealed partial class Playthrough
         foreach (var entry in _journal.Where(f => game.Flags.IsSet(f) && !before.Journal.Contains(f)).OrderBy(f => f.Key.Length).ThenBy(f => f.Key, StringComparer.Ordinal))
             milestones.Add((MilestoneKind.Journal, $"journal entry {Model.Plugins.Get<FlagRecord>(entry).Journal!.Value.Key} (flag {entry.Key})"));
         foreach (var cinematic in Host.Transitions.Skip(before.Transitions).Select(t => t.Transition).OfType<Transition.PlayCinematic>())
-            milestones.Add((MilestoneKind.Cinematic, $"cinematic {cinematic.Cinematic.Title ?? cinematic.Cinematic.Id.Key}"));
+            milestones.Add((MilestoneKind.Cinematic, $"cinematic {cinematic.Cinematic.Name ?? cinematic.Cinematic.Id.Key}"));
         if (Here() is { } here && _visited.Add(here.MapSet))
             milestones.Add((MilestoneKind.MapSet, $"entered {Model.Plugins.Get<MapSetRecord>(here.MapSet).Label}"));
         foreach (var (kind, what) in milestones)

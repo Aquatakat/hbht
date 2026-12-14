@@ -424,7 +424,7 @@ public sealed partial class Battle
     /// <summary>
     /// Sense Aura's popup (<c>Entity.SenseAura</c>, <c>0x80070070</c>), by the cast's level: the target's name, then each detail from the
     /// level the effect shows it at (<see cref="SenseAuraEffect"/>): whether it leads the enemies; its maximum hit points; its Level; its
-    /// resistances, immune, resistant or vulnerable; its protection. A line each, in the original's printf forms.
+    /// resistances, immune, resistant or vulnerable; its protection. A line each, filled at its placeholders.
     /// </summary>
     private void ShowAura(Combatant target, int level, SenseAuraEffect shows)
     {
@@ -433,27 +433,26 @@ public sealed partial class Battle
         if (level >= shows.Rank)
             lines.Add(target.Slot == LeaderSlot && !LeaderGone ? text.Leader : text.Follower);
         if (level >= shows.HitPoints)
-            lines.Add(Printf(text.Hitpoints, target.Sheet.MaxHp));
+            lines.Add(Fill(text.HitPoints, SenseAuraText.HitPointsName, target.Sheet.MaxHp));
         if (level >= shows.Level)
-            lines.Add(Printf(text.Level, target.Sheet.Stats.Base(Stat.Level)));
+            lines.Add(Fill(text.Level, SenseAuraText.LevelName, target.Sheet.Stats.Base(Stat.Level)));
         if (level >= shows.Resistances)
         {
             foreach (var resistance in target.Sheet.Sheet.Resistances.Take(2))
             {
                 var form = resistance.Damage <= 0 ? text.Immune : resistance.Damage < text.ResistantBelow ? text.Resistant : text.Vulnerable;
                 var name = target.Sheet.Rules.Elements.GetValueOrDefault(resistance.Element)?.Name ?? resistance.Element.Key;
-                lines.Add((form ?? "").Replace("%s", name, StringComparison.Ordinal));
+                lines.Add((form ?? "").Replace(SenseAuraText.ElementName, name, StringComparison.Ordinal));
             }
         }
         if (level >= shows.Protection)
-            lines.Add(Printf(text.Protection, Formulas.Protection(target.Sheet, behind: false)));
+            lines.Add(Fill(text.Protection, SenseAuraText.ProtectionName, Formulas.Protection(target.Sheet, behind: false)));
         Aura = string.Join('\n', lines);
     }
 
-    // The popup's numbers, the original's %d and %lu.
-    private static string Printf(string form, int value) =>
-        form.Replace("%lu", value.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
-            .Replace("%d", value.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    // A popup line's number, at its placeholder.
+    private static string Fill(string form, string placeholder, int value) =>
+        form.Replace(placeholder, value.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
 
     /// <summary>
     /// Any press while Sense Aura's popup is up (<c>Combat.DismissPopup</c>, <c>0x80083E30</c>, before every state's input): it closes,

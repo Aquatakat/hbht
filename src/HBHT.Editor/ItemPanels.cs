@@ -282,7 +282,7 @@ public partial class ShopPanel : PagePanel
     {
         (_game, _rules, _items, _record) = (game, rules, items, record);
         _shopkeeper = Plugins.TryGet<EntityRecord>(record.Shopkeeper);
-        _common = Plugins.All<StringsRecord>(RecordTypes.Strings).FirstOrDefault(s => s.Name == "Common")?.Lines;
+        _common = Plugins.All<StringsRecord>(RecordTypes.Strings).FirstOrDefault(s => s.Key == "Common")?.Lines;
         _party = _rules is null ? new Party(_items) : EditorCharacters.CopyParty(Plugins, _rules, _game, _items);
         if (_shopkeeper is not null)
         {
@@ -394,7 +394,7 @@ public partial class LootPanel : PagePanel
     private void Build()
     {
         var loot = _loot;
-        var name = new Label { Text = loot.Name };
+        var name = new Label { Text = loot.Label };
         name.AddThemeFontSizeOverride("font_size", 20);
         Body.AddChild(name);
         var times = _items.LootGoldMultiplier;
@@ -446,7 +446,7 @@ public partial class LootPanel : PagePanel
             pile.Add(item, count);
         // With no items, a container gives the gold alone: "You just picked up n gold!"
         if (_game is not null && pile.Stacks.Count > 0)
-            _window.AddChild(BarterWindowPanel.ForLoot(Catalog.Plugins, _game, pile, roll.Gold, $"A roll of {_loot.Name}"));
+            _window.AddChild(BarterWindowPanel.ForLoot(Catalog.Plugins, _game, pile, roll.Gold, $"A roll of {_loot.Label}"));
     }
 
     private static string Count(int min, int max) => min == max ? $"{min}" : $"{min} to {max}";
@@ -537,7 +537,7 @@ public partial class RecipePanel : PagePanel
             if (check.Plus != 0)
                 terms.Add(check.Plus.ToString(System.Globalization.CultureInfo.InvariantCulture));
             var stamina = check.Stamina is { } st
-                ? $", costing {st.From} less {skill} × {st.PerLevel} in Stamina, at least {st.Least}, {(st.Paid == StaminaPaid.First ? "before the roll" : "if it passes")}"
+                ? $", costing {st.Flat} less {skill} × {st.PerLevel} in Stamina, at least {st.Least}, {(st.Paid == StaminaPaid.First ? "before the roll" : "if it passes")}"
                 : "";
             Line($"The check is {string.Join(" + ", terms)} on d100{stamina}.", Dim);
         }

@@ -66,7 +66,7 @@ public sealed class PostBattleMenu : IPartyWindow
         new(PartyMenu.From(plugins, party, member, random), spoils);
 
     /// <summary>The award's multiplier the line shows the pool times (<c>Entity::AddExp</c>'s 1.5).</summary>
-    private static float Award(PartyMenu party) => party.Shown?.Rules.Progression.ExpAward ?? 1.5f;
+    private static float Award(PartyMenu party) => party.Shown?.Rules.Progression.ExperienceAward ?? 1.5f;
 
     /// <summary>The header and the member's lists.</summary>
     public PartyMenu Party { get; }

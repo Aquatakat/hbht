@@ -2,7 +2,7 @@
 BattleSetup.ChooseArena (0x80008698) by the world's terrain, Party.BattleAmbushRoll (0x80076C60) and Combat.SpawnPosition (0x8005C294),
 on the Combat checkpoints and the parity logs' states with one input changed at a time: parties of every shape the game has and the edges
 past them, the party's level against the enemies' for the trim, every terrain, the Ranger's skill, Intelligence and Stamina with the roll
-at its margins, and the setup block's collision and animation bytes with each roll for each side; and setup 9's eight battles at the
+at its margins, and the setup block's approach and pace with each roll for each side; and setup 9's eight battles at the
 original's seeds. Args are the function (0 FillEnemies: least, most, then each kind's entity, least and most; 1 ChooseArena: the terrain;
 2 the Ranger's roll; 3 SpawnPosition: party, reserve, letter and roll). Each vector gives what the function came to (the enemy list; the
 arena, or none where nothing's written; the roll and each member's current and modified Stamina after; the spawn's cell and direction)
@@ -19,7 +19,7 @@ SPAWN_POSITION = 0x8005C294
 SPRINTF = 0x800C2F80              # FillEnemies' debug lines, stubbed for speed (FindSpawnPoint's makes the point's name)
 PARTY = 0x800D9684                # GameState.Party: a pointer to the party, its four members first
 WORLD = 0x800E303C                # World: +0x24 the terrain
-SETUP = 0x800D9458                # the setup block's enemy list; +0x26 the collision byte, +0x27 the arena, +0x28 the animation byte
+SETUP = 0x800D9458                # the setup block's enemy list; +0x26 the approach, +0x27 the arena, +0x28 the pace
 NONE = 0xEE                       # an arena byte no terrain writes
 
 SEED = 0x1234
@@ -27,7 +27,7 @@ FILL, ARENA, AMBUSH, SPAWN = range(4)
 
 
 def _block(st, a):
-    # block:collision,animation: the setup block's bytes (0x800D947E, 0x800D9480).
+    # block:approach,pace (named collision,animation in the keys): the setup block's bytes (0x800D947E, 0x800D9480).
     st.cpu.wr8(SETUP + 0x26, state._int(a[0]))
     st.cpu.wr8(SETUP + 0x28, state._int(a[1]))
 

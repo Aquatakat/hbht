@@ -275,10 +275,10 @@ public sealed class ChunkCutsImportTests(Na10Import fixture)
         float Reach(RecordId scene) => SceneMesh.For(Data.Set, scene).SelectMany(t => new[] { t.A, t.B, t.C })
             .Select(v => MathF.Max(MathF.Max(-v.X, v.X - set.CellSize), MathF.Max(-v.Z, v.Z - set.CellSize))).DefaultIfEmpty(0).Max();
         // The islands' scenes are left whole, as 1.0 draws them: Namer's Isle's sea reaches three cells past A22.
-        Assert.True(Reach(Chunk("A22").AltScene!.Value) > 2 * set.CellSize);
+        Assert.True(Reach(Chunk("A22").AlternateScene!.Value) > 2 * set.CellSize);
         foreach (var chunk in OverworldChunks.Where(c => c.Extended))
         {
-            foreach (var scene in new[] { chunk.Scene, chunk.AltScene }.OfType<RecordId>())
+            foreach (var scene in new[] { chunk.Scene, chunk.AlternateScene }.OfType<RecordId>())
             {
                 var reach = Reach(scene);
                 // To a hair, where a triangle reaches by a sliver too thin to cut off.
@@ -318,7 +318,7 @@ public sealed class ChunkCutsImportTests(Na10Import fixture)
     public void WhatsOverACellWithNoChunkIsAChunkOfItsOwn()
     {
         var set = Overworld;
-        var made = OverworldChunks.Where(c => c.Scene is null && c.AltScene is null && c.Fill is not null).ToList();
+        var made = OverworldChunks.Where(c => c.Scene is null && c.AlternateScene is null && c.Fill is not null).ToList();
         Assert.InRange(made.Count, 75, 100);
         // On the original's own map for its chunks of sea, which has no objects.
         Assert.All(made, c => Assert.Equal(RecordId.Hex(RecordTypes.Collision, 0x3559), c.Collision));
@@ -364,7 +364,7 @@ public sealed class ChunkCutsImportTests(Na10Import fixture)
     {
         // A22's sea runs east to x 200, where B22's starts, 700 units north to south, most of it far past both cells: 0.009 apart in
         // the ROM, and every point of each side's edge now one of the other's.
-        IEnumerable<Vector3> Edge(string name, float localX) => SceneMesh.For(Data.Set, Chunk(name).AltScene!.Value)
+        IEnumerable<Vector3> Edge(string name, float localX) => SceneMesh.For(Data.Set, Chunk(name).AlternateScene!.Value)
             .Where(t => t.Scrolls).SelectMany(t => new[] { t.A, t.B, t.C }).Where(v => MathF.Abs(v.X - localX) < 0.05f)
             .Select(v => v with { X = v.X - localX }).Distinct();
         // In B22's coordinates, A22's are 100 further west, so its edge's points are where B22's are, x and all.

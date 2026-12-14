@@ -6,8 +6,8 @@ namespace HBHT.Plugins.Records;
 /// sets, and which way each side faces. The engine keeps how a spawn is chosen (<c>Combat.SpawnPosition</c>, <c>0x8005C294</c>;
 /// <c>Combat.ChooseSpawn</c>, <c>0x8005D748</c>); a mod's arena that follows the convention names its points the same way.
 /// </summary>
-/// <param name="Name">
-/// A spawn's name, with <c>{side}</c>, <c>{set}</c> and <c>{letter}</c> for the side's word, the set's number and the letter, <c>a</c> for
+/// <param name="KeyTemplate">
+/// A spawn's key, with <c>{side}</c>, <c>{set}</c> and <c>{letter}</c> for the side's word, the set's number and the letter, <c>a</c> for
 /// the first place: 1.0's <c>%s%u%c</c>, the combat strings' <c>0xDC</c>, as <c>{side}{set}{letter}</c>.
 /// </param>
 /// <param name="Party">The party's side's word: <c>good</c>, the combat strings' <c>0xF4</c>. In an ambush the party takes <paramref name="Enemies"/>' instead.</param>
@@ -25,7 +25,7 @@ namespace HBHT.Plugins.Records;
 /// turn (<c>Combat.FindFreeSpawn</c>, <c>0x8005D5B0</c>, sets 0–4).
 /// </param>
 /// <param name="Approaches">
-/// What each collision byte (<c>EncounterDat.collisionByte</c>) does, by the byte: which way each side faces, and whether it's an ambush, where
+/// What each approach (how the battle was come to: 1.0's setup byte at <c>0x800D947E</c>, <c>EncounterDat.collisionByte</c>) does, by its number: which way each side faces, and whether it's an ambush, where
 /// the sides swap words and the Ranger's roll moves the party's set. 1.0's 0 has the enemies face 5–7, its 1 and 2 face 1–3, and its 2 is
 /// the ambush. A byte with none plays as <paramref name="Behind"/>'s, as 1.0's above 2 do.
 /// </param>
@@ -37,7 +37,7 @@ namespace HBHT.Plugins.Records;
 /// 1 one, 2 and 3 none, 4 and up (the last) one back; held within the least and most of <paramref name="Sets"/>. With no one to roll, none.
 /// </param>
 public sealed record SpawnRules(
-    string Name,
+    string KeyTemplate,
     string Party,
     string Enemies,
     IReadOnlyList<int> Sets,
@@ -49,15 +49,15 @@ public sealed record SpawnRules(
     int Ambush,
     IReadOnlyList<int> RangerShifts)
 {
-    /// <summary>A spawn's name: <see cref="Name"/> with the side's word, the set and the letter (0 is <c>a</c>).</summary>
+    /// <summary>A spawn's key: <see cref="KeyTemplate"/> with the side's word, the set and the letter (0 is <c>a</c>).</summary>
     public string PointName(bool party, int set, int letter) =>
-        Name.Replace("{side}", party ? Party : Enemies, StringComparison.Ordinal)
+        KeyTemplate.Replace("{side}", party ? Party : Enemies, StringComparison.Ordinal)
             .Replace("{set}", set.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("{letter}", ((char)('a' + letter)).ToString(), StringComparison.Ordinal);
 
     /// <summary>What a collision byte does: its approach, or <see cref="Behind"/>'s for one with none.</summary>
-    public Approach ApproachOf(int collisionByte) =>
-        collisionByte >= 0 && collisionByte < Approaches.Count ? Approaches[collisionByte] : Approaches[Behind];
+    public Approach ApproachOf(int approach) =>
+        approach >= 0 && approach < Approaches.Count ? Approaches[approach] : Approaches[Behind];
 
     /// <summary>The set a pace starts in: its <see cref="Sets"/>, or the first's for a pace with none.</summary>
     public int SetOf(int pace) => pace >= 0 && pace < Sets.Count ? Sets[pace] : Sets[0];

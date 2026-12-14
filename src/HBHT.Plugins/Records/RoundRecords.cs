@@ -72,17 +72,17 @@ public sealed record BattleRewards(bool Shared, bool PaysWhenFled);
 /// a share of them raises it by one. 1.0 has the one shape three times: a weapon skill's (<see cref="CombatRecord.Improvement"/>), a
 /// performance's (<see cref="PerformanceEffect.Improvement"/>) and a spell's (<see cref="MagicRecord.Improvement"/>).
 /// </summary>
-/// <param name="From">Under <paramref name="Below"/>, the points are (<paramref name="From"/> − the level)².</param>
+/// <param name="Pivot">Under <paramref name="Below"/>, the points are (<paramref name="Pivot"/> − the level)².</param>
 /// <param name="Below">The level from which the points are <paramref name="Above"/> whatever it is.</param>
 /// <param name="Above">The points at <paramref name="Below"/> and up.</param>
 /// <param name="Failed">What a miss or a failed cast multiplies the points by, truncated: a half.</param>
 /// <param name="Share">What the points are multiplied by, truncated, for the d100 to come at or under: a tenth.</param>
-public sealed record UseImprovement([property: KeepZero] int From, int Below, int Above, float Failed, float Share)
+public sealed record UseImprovement([property: KeepZero] int Pivot, int Below, int Above, float Failed, float Share)
 {
     /// <summary>What a d100 must come at or under to raise something at <paramref name="level"/>.</summary>
     public int Chance(int level, bool made)
     {
-        var points = level < Below ? (From - level) * (From - level) : Above;
+        var points = level < Below ? (Pivot - level) * (Pivot - level) : Above;
         if (!made)
             points = (int)(points * Failed);
         return (int)(points * Share);

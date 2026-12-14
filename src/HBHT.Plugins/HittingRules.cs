@@ -81,7 +81,7 @@ internal static class HittingRules
         if (reads == 0 && term.Plus == 0)
             yield return "A term reads a stat, a skill or a quantity (of), or is a constant (plus).";
         if (term.WeaponSkill is not null && reads == 0)
-            yield return "bySkill multiplies what a term reads by a skill's or weapon skill's level.";
+            yield return "weaponSkill multiplies what a term reads by a weapon skill's level.";
         if (term.Over is < 1)
             yield return "A term is divided (over) by 1 at least.";
         if (term.Of == FormulaQuantity.Rain)

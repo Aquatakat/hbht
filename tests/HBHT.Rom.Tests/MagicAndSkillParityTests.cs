@@ -22,9 +22,9 @@ public sealed class MagicAndSkillParityTests(Na10Import fixture)
 
     private PluginSet Set => fixture.Data.Set;
 
-    private IReadOnlyList<string> Common => Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Name == "Common").Lines;
+    private IReadOnlyList<string> Common => Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Key == "Common").Lines;
 
-    private IReadOnlyList<string> CombatStrings => Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Name == "Combat").Lines;
+    private IReadOnlyList<string> CombatStrings => Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Key == "Combat").Lines;
 
     private SkillActionChoice Action(Skill skill, string key) =>
         new(skill, Set.Get<SkillRecord>(((SkillId)skill).Record)!.Actions!.Single(a => a.Key == key));

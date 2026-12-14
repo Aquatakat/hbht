@@ -30,9 +30,9 @@ public sealed class ChunkPlacementTests : IDisposable
             ("chunks.json", """
                 [
                   { "id": "aidyn:chunk/0/I08", "mapSet": "aidyn:mapset/0", "row": 9, "column": 8, "terrain": "aidyn:terrain/1", "objects": [
-                    { "type": "teleporter", "index": 0, "name": "patioL2", "arrival": "aidyn:mapobject/1/C03/0" },
+                    { "type": "teleporter", "index": 0, "label": "patioL2", "arrival": "aidyn:mapobject/1/C03/0" },
                     { "type": "encounter", "index": 1, "entity": "aidyn:entity/0x023F" },
-                    { "type": "script", "index": 2, "name": "stagenorth", "plays": "aidyn:script/0x0364" },
+                    { "type": "script", "index": 2, "label": "stagenorth", "plays": "aidyn:script/0x0364" },
                     { "type": "savePoint", "index": 3 },
                     { "type": "wanderNode", "index": 4 },
                     { "type": "wanderNode", "index": 5 },

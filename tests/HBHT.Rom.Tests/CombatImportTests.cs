@@ -93,7 +93,7 @@ public sealed class CombatImportTests(Na10Import fixture)
         Assert.Equal([53, 55, 59, 54, 58, 56, 57, 60, 0xFF], rom.Table(CodeTable.BowKindWeapons).ToArray());
         Assert.Equal([99, 98, 97, 101, 102, 96, 94, 95, 0xFF], rom.Table(CodeTable.ThrownKindWeapons).ToArray());
     }
-    /// <summary>The combat menus' and Sense Aura's strings with their 1.0 addresses (<c>0x800D…</c>), as the plugin should have them.</summary>
+    /// <summary>The combat menus' and Sense Aura's strings with their 1.0 addresses (<c>0x800D…</c>), as the ROM has them.</summary>
     public static TheoryData<int, string> TextAt => new()
     {
         { 0x4880, "Lay On Hands" },
@@ -127,11 +127,20 @@ public sealed class CombatImportTests(Na10Import fixture)
         Assert.Equal(text, CString(TestRoms.Get(RomVersionId.Na10), address));
         var c = Combat.Text!;
         var aura = c.Aura;
-        Assert.Equal(text, address switch
+        // The plugin has Sense Aura's printf forms as {name} placeholders.
+        var placeheld = address switch
+        {
+            0x3264 => text.Replace("%d", "{hitPoints}", StringComparison.Ordinal),
+            0x3278 => text.Replace("%lu", "{level}", StringComparison.Ordinal),
+            0x3284 => text.Replace("%d", "{protection}", StringComparison.Ordinal),
+            0x3214 or 0x3224 or 0x3234 => text.Replace("%s", "{element}", StringComparison.Ordinal),
+            _ => text,
+        };
+        Assert.Equal(placeheld, address switch
         {
             0x4880 => BattleWords(2, "layOnHands"), 0x4890 => BattleWords(2, "healWithHerbs"), 0x48A0 => BattleWords(9, "perform"),
             0x4858 => c.NoSpells, 0x4834 => c.NoItems,
-            0x3250 => aura.Follower, 0x325C => aura.Leader, 0x3264 => aura.Hitpoints, 0x3278 => aura.Level, 0x3284 => aura.Protection,
+            0x3250 => aura.Follower, 0x325C => aura.Leader, 0x3264 => aura.HitPoints, 0x3278 => aura.Level, 0x3284 => aura.Protection,
             0x3214 => aura.Immune, 0x3224 => aura.Resistant, 0x3234 => aura.Vulnerable,
             _ => throw new ArgumentOutOfRangeException(nameof(address)),
         });

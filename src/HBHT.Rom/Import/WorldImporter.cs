@@ -88,7 +88,7 @@ internal static class WorldImporter
         var cells = chunks.Select(c => (new ChunkRecord(MapImporter.ChunkId(c), Set(c.Set), c.Row, c.Column, TerrainId(c.Terrain), [],
             Collision: RecordId.Hex(RecordTypes.Collision, c.Collision),
             Scene: c.Scene == 0 ? null : RecordId.Hex(RecordTypes.Scene, c.Scene),
-            AltScene: c.AltScene == 0 ? null : RecordId.Hex(RecordTypes.Scene, c.AltScene),
+            AlternateScene: c.AltScene == 0 ? null : RecordId.Hex(RecordTypes.Scene, c.AltScene),
             Music: AudioFacts.ChunkMusic(c, audio) is { } music ? RecordId.Hex(RecordTypes.Sequence, music) : null,
             Region: region.TryGetValue((c.Row, c.Column), out var flag) ? flag : null,
             Swap: lit.TryGetValue(c.Scene, out var swap)
@@ -212,7 +212,7 @@ internal static class WorldImporter
         FallRate: (float)(1.0 / 300),
         FogRate: (float)(1.0 / 900),
         // RenderSky (0x8001d840): every 20th frame, a share under the storm × 0.25 (a double).
-        LightningEvery: 20,
+        LightningFrames: 20,
         LightningShare: 0.25f,
         // The float ProcessWeather (0x8001e87c, 0x8001e904, 0x8001e954) and LoadGameBorgScenes (0x8000b540) give SetBackgroundType:
         // 600.0, the top half 0x4416.

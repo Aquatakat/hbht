@@ -219,14 +219,14 @@ public sealed record LeaderRule([property: RefersTo(RecordTypes.Stat)] RecordId 
 /// The flee points an arena may have, the first numbered 0 (<c>Combat.FindFleePoints</c>): 8. Read from the combat record's AI only, as the
 /// arena's are the battle's.
 /// </param>
-/// <param name="Name">
-/// A flee point's reference point's name, with <c>{n}</c> for its number: 1.0's <c>flee%d</c>, the combat strings' <c>0xD8</c>, as
+/// <param name="KeyTemplate">
+/// A flee point's reference point's key, with <c>{n}</c> for its number: 1.0's <c>flee%d</c>, the combat strings' <c>0xD8</c>, as
 /// <c>flee{n}</c>. Read from the combat record's AI only.
 /// </param>
-public sealed record FlightRules(int Turns, float LeaveWithin, float WalkWithin, int Points, string Name)
+public sealed record FlightRules(int Turns, float LeaveWithin, float WalkWithin, int Points, string KeyTemplate)
 {
-    /// <summary>Flee point <paramref name="n"/>'s name: <see cref="Name"/> with its number.</summary>
-    public string PointName(int n) => Name.Replace("{n}", n.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    /// <summary>Flee point <paramref name="n"/>'s key: <see cref="KeyTemplate"/> with its number.</summary>
+    public string PointName(int n) => KeyTemplate.Replace("{n}", n.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
 
     /// <summary>Every flee point's name, the first numbered 0.</summary>
     [JsonIgnore]

@@ -63,7 +63,7 @@ public sealed class CameraObjectTests(Na10Import fixture)
 
     private ChunkRecord Chunk(RecordId set, int row, int column) => Data.Set.ChunkAt(set, row, column)!;
 
-    private ReferencePointObject RefPoint(ChunkRecord map, CameraObject camera) => (ReferencePointObject)map.Objects.Single(o => o.Index == ChunkRecord.IndexOf(camera.RefPoint!.Value));
+    private ReferencePointObject RefPoint(ChunkRecord map, CameraObject camera) => (ReferencePointObject)map.Objects.Single(o => o.Index == ChunkRecord.IndexOf(camera.ReferencePoint!.Value));
 
     private sealed class Play
     {
@@ -118,16 +118,16 @@ public sealed class CameraObjectTests(Na10Import fixture)
         {
             var id = map.ObjectId(camera.Index);
             Assert.True((camera.Flags & Moves) != 0, $"{id} has no move type: {camera.Flags}");
-            Assert.NotNull(camera.RefPoint);
-            Assert.Equal(map.Id, ChunkRecord.ChunkOf(camera.RefPoint!.Value));
-            Assert.IsType<ReferencePointObject>(map.Objects.Single(o => o.Index == ChunkRecord.IndexOf(camera.RefPoint.Value)));
+            Assert.NotNull(camera.ReferencePoint);
+            Assert.Equal(map.Id, ChunkRecord.ChunkOf(camera.ReferencePoint!.Value));
+            Assert.IsType<ReferencePointObject>(map.Objects.Single(o => o.Index == ChunkRecord.IndexOf(camera.ReferencePoint.Value)));
         }
 
         // The rest only set how the outdoor camera follows.
         Assert.All(still, c =>
         {
             Assert.Equal(CameraFlags.Distance | CameraFlags.Pitch, c.Camera.Flags);
-            Assert.Null(c.Camera.RefPoint);
+            Assert.Null(c.Camera.ReferencePoint);
         });
     }
 
@@ -179,12 +179,12 @@ public sealed class CameraObjectTests(Na10Import fixture)
         Assert.Equal(3.3f, camera.Position.Z, 0.1f);
         var point = RefPoint(map, camera);
         Assert.Equal(10, point.Index);
-        Assert.Equal("M07_HosACam1", point.Name);
+        Assert.Equal("M07_HosACam1", point.Key);
         Assert.Equal(4.28f, point.Position.X, 0.01f);
         Assert.Equal(3.15f, point.Position.Y, 0.01f);
         Assert.Equal(0.61f, point.Position.Z, 0.01f);
         var arrival = (ReferencePointObject)map.Objects.Single(o => o.Index == 9);
-        Assert.Equal("Ahouse", arrival.Name);
+        Assert.Equal("Ahouse", arrival.Key);
 
         var origin = new Vector3(100, 0, 200);
         var play = Start(map, origin);
@@ -233,7 +233,7 @@ public sealed class CameraObjectTests(Na10Import fixture)
         });
         var point = RefPoint(map, cameras[0]);
         Assert.Equal(40, point.Index);
-        Assert.Equal("M06_InnCam1", point.Name);
+        Assert.Equal("M06_InnCam1", point.Key);
         Assert.Equal(16.7f, point.Position.X, 0.1f);
         Assert.Equal(3.0f, point.Position.Y, 0.1f);
         Assert.Equal(11.0f, point.Position.Z, 0.1f);

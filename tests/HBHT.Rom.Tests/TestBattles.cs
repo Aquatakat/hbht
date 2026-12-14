@@ -35,7 +35,7 @@ internal static class TestBattles
         var streamer = new ChunkStreamer(set, game, new CollisionWorld(), set.Get<MapSetRecord>(Arena.MapSet), new VisibleWorld());
         streamer.Update(arena.Origin + Battle.ZonePoint);
         var setup = new BattleSetup(BattleSource.Wanderer, null, null, null, [.. enemies ?? Enumerable.Repeat(new PartyEnemy(Rat, 1, 1), 10)],
-            Arena: Battlefield.Chunk(3), Ambush: true, CutScene: false, EncounterFlag: null, CollisionByte: 0, AniByte: 2);
+            Arena: Battlefield.Chunk(3), Ambush: true, CutScene: false, EncounterFlag: null, Approach: 0, Pace: 2);
         game.Random.Combat.Seed = seed;
         return new Built(Battle.Begin(game, setup, arena, streamer.World, host, streamer.Visible), game, streamer);
     }
@@ -54,7 +54,7 @@ internal static class TestBattles
         var streamer = new ChunkStreamer(set, game, new CollisionWorld(), set.Get<MapSetRecord>(Arena.MapSet), new VisibleWorld());
         streamer.Update(at.Origin + Battle.ZonePoint);
         var setup = new BattleSetup(BattleSource.Wanderer, null, null, null, [.. enemies], Arena: chunk, Ambush: true, CutScene: false,
-            EncounterFlag: null, CollisionByte: 0, AniByte: 2);
+            EncounterFlag: null, Approach: 0, Pace: 2);
         game.Random.Combat.Seed = seed;
         return new Built(Battle.Begin(game, setup, at, streamer.World, host, streamer.Visible), game, streamer);
     }

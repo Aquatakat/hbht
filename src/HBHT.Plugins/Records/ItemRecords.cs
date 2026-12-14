@@ -262,7 +262,7 @@ public sealed record KeyItemFlags([property: RefersTo(RecordTypes.Flag)] RecordI
 /// A loot table (<c>aidyn:loot/0x08…</c>, the original's <c>ChestDB</c>): what a container gives
 /// when opened, and what beaten enemies drop. See <c>get_chest_loot</c>.
 /// </summary>
-/// <param name="Name">Its name.</param>
+/// <param name="Label">Its name, for tools.</param>
 /// <param name="GoldMin">
 /// Gold is rolled from here to <paramref name="GoldMax"/>, then multiplied by <see cref="CombatRecord.LootGoldMultiplier"/>: a
 /// container's at once, a battle's once its chests are all rolled.
@@ -287,7 +287,7 @@ public sealed record KeyItemFlags([property: RefersTo(RecordTypes.Flag)] RecordI
 /// </param>
 public sealed record LootRecord(
     RecordId Id,
-    string Name,
+    string Label,
     int GoldMin,
     int GoldMax,
     int ArmorChance,

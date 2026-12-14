@@ -886,7 +886,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
             }
             else
             {
-                withoutPoint.Add($"{id} {t.Name}");
+                withoutPoint.Add($"{id} {t.Label}");
                 Assert.Equal(t.Position, arrival.Position);
                 Assert.Null(arrival.Heading);
             }
@@ -894,7 +894,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
             if (t.CameraPoint is { } camera)
                 Assert.Equal(((ReferencePointObject)Data.Objects[camera]).Position, arrival.Camera);
             else
-                withoutCamera.Add($"{id} {t.Name}");
+                withoutCamera.Add($"{id} {t.Label}");
         }
         Assert.Equal(["aidyn:mapobject/11/K07/0 patioL2"], withoutPoint);
         // 197 teleporters name a camera point, and the rest leave the camera where it is.
@@ -904,7 +904,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
     [Fact]
     public void TheOneTeleporterWhosePointIsMissingArrivesAtItsOwnPosition()
     {
-        var (_, _, patio) = Data.Of<TeleporterObject>().Single(t => t.Object.Name == "patioL2" && Placed(t.Map) is { Set.Label: "JundarInteriors", Chunk.Name: "K07" });
+        var (_, _, patio) = Data.Of<TeleporterObject>().Single(t => t.Object.Label == "patioL2" && Placed(t.Map) is { Set.Label: "JundarInteriors", Chunk.Name: "K07" });
         Assert.Null(patio.Arrival);
         var arrival = TeleportArrival.For(Data.Set, patio)!;
         Assert.Equal(patio.Position, arrival.Position);
@@ -924,7 +924,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
             total++;
             var (settled, grounded) = Body.SetDown(world, point, 0.5f, null, near: point.Y - 0.5f);
             if (!grounded)
-                floating.Add($"{id} {t.Name}");
+                floating.Add($"{id} {t.Label}");
             else
                 Assert.True(new Vector2(settled.X - point.X, settled.Z - point.Z).Length() <= 0.5f + 1e-3f);
         }

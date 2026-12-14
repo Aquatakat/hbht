@@ -104,7 +104,7 @@ public sealed class LoadedMap
     {
         if (!_cameraMoves.TryGetValue(camera.Index, out var move))
         {
-            var point = camera.RefPoint is { } id && ChunkRecord.ChunkOf(id) == Record.Id && this[ChunkRecord.IndexOf(id)] is ReferencePointObject reference
+            var point = camera.ReferencePoint is { } id && ChunkRecord.ChunkOf(id) == Record.Id && this[ChunkRecord.IndexOf(id)] is ReferencePointObject reference
                 ? Origin + reference.Position
                 : (Vector3?)null;
             _cameraMoves[camera.Index] = move = new CameraMove(camera.Flags, point, new Vector3(camera.Pitch, camera.Distance, camera.Ticks));

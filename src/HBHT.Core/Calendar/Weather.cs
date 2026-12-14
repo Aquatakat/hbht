@@ -431,7 +431,7 @@ public sealed class Weather
         Thunder = null;
         if (!skyDrawn)
             return;
-        _skyFrame = (_skyFrame + 1) % Math.Max(_rules.LightningEvery, 1);
+        _skyFrame = (_skyFrame + 1) % Math.Max(_rules.LightningFrames, 1);
         var share = Storm > 0 ? cosmetic.Float(1) : 0;
         if (share < Storm * _rules.LightningShare && _skyFrame == 0)
         {

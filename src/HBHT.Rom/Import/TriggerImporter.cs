@@ -135,7 +135,7 @@ internal static class TriggerImporter
         var set = (int flag) => new ScriptOp.FlagSet(DbRecordIds.Flag(flag));
         yield return ("cheat.entered", null, [typed(3)], [set(3673)]);
         yield return ("cheat.entered", null, [typed(4)], [set(3675)]);
-        yield return ("cheat.entered", null, [typed(8), clear(3693)], [set(3693), new ScriptOp.PartyAddExp(null, 500000)]);
+        yield return ("cheat.entered", null, [typed(8), clear(3693)], [set(3693), new ScriptOp.PartyAddExperience(null, 500000)]);
         yield return ("cheat.entered", null, [typed(9), clear(3694)], [set(3694), new ScriptOp.PartyAddGold(100000)]);
         yield return ("cheat.entered", null, [typed(10)], [new ScriptOp.MessageShow(lines[11])]);
         yield return ("cheat.entered", null, [typed(12)], [new ScriptOp.MessageShow(lines[13])]);

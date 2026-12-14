@@ -202,7 +202,7 @@ public partial class CharacterPanel : PagePanel
         Heading("In combat");
         var armor = c.Equipment.ArmorProtection;
         Line($"Protection {c.Protection + armor}{(armor != 0 ? $" ({armor} of it from armor and shield)" : "")}, damage {c.Damage}, morale {_entity.CharacterSheet.Morale}. "
-            + $"Worth {_entity.CharacterSheet.Experience:N0} experience before the award's × {_rules.Progression.ExpAward.ToString(CultureInfo.InvariantCulture)}.");
+            + $"Worth {_entity.CharacterSheet.Experience:N0} experience before the award's × {_rules.Progression.ExperienceAward.ToString(CultureInfo.InvariantCulture)}.");
         var sheet = _entity.CharacterSheet;
         if (sheet.Resistances.Count > 0)
             Line("Takes " + string.Join(", ", sheet.Resistances.Select(r => $"{r.Damage.ToString(CultureInfo.InvariantCulture)} × {NameOf(r.Element)} damage")) + ".");

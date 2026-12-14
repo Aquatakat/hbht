@@ -241,8 +241,8 @@ public sealed record KeelOver([property: RefersTo(RecordTypes.Entity)] RecordId 
 
 /// <summary>
 /// The combat menus' words and Sense Aura's, which 1.0 keeps as C strings in its code segment, not in a string table; the skills'
-/// rows are their actions' (<see cref="SkillAction.Name"/>, docs/systems/characters.md#skill-actions). A Sense Aura line's <c>%d</c>, <c>%lu</c> and <c>%s</c> are
-/// printf's, as the ROM has them.
+/// rows are their actions' (<see cref="SkillAction.Name"/>, docs/systems/characters.md#skill-actions). A Sense Aura line's numbers and element are
+/// <c>{name}</c> placeholders (<see cref="SenseAuraText"/>), where the ROM has printf's.
 /// </summary>
 /// <param name="NoSpells">What C-down's list says when it has no spells or skills (<c>CombatMenu.OpenSpells</c>), <c>0x800D4858</c>.</param>
 /// <param name="NoItems">What C-up's list says when it has no potions or item spells (<c>CombatMenu.OpenItems</c>), <c>0x800D4834</c>.</param>
@@ -258,10 +258,10 @@ public sealed record CombatText(
 /// </summary>
 /// <param name="Follower">The line for a party member who isn't the leader, <c>0x800D3250</c>.</param>
 /// <param name="Leader">The line for the party's leader, <c>0x800D325C</c>.</param>
-/// <param name="Hitpoints">The total hitpoints, printf's <c>%d</c>, <c>0x800D3264</c>.</param>
-/// <param name="Level">The level, printf's <c>%lu</c>, <c>0x800D3278</c>.</param>
-/// <param name="Protection">The armor's total protection, printf's <c>%d</c>, <c>0x800D3284</c>.</param>
-/// <param name="Immune">A resistance line, printf's <c>%s</c> the element, for a multiplier of 0 or less, <c>0x800D3214</c>.</param>
+/// <param name="HitPoints">The total hit points, at <c>{hitPoints}</c>, <c>0x800D3264</c>.</param>
+/// <param name="Level">The level, at <c>{level}</c>, <c>0x800D3278</c>.</param>
+/// <param name="Protection">The armor's total protection, at <c>{protection}</c>, <c>0x800D3284</c>.</param>
+/// <param name="Immune">A resistance line, with the element's name at <c>{element}</c>, for a multiplier of 0 or less, <c>0x800D3214</c>.</param>
 /// <param name="Resistant">A resistance line for a multiplier above 0 and below <paramref name="ResistantBelow"/>, <c>0x800D3224</c>.</param>
 /// <param name="Vulnerable">A resistance line for a multiplier of <paramref name="ResistantBelow"/> or more, <c>0x800D3234</c>.</param>
 /// <param name="ResistantBelow">
@@ -271,10 +271,14 @@ public sealed record CombatText(
 public sealed record SenseAuraText(
     string Follower,
     string Leader,
-    string Hitpoints,
+    string HitPoints,
     string Level,
     string Protection,
     string Immune,
     string Resistant,
     string Vulnerable,
-    float ResistantBelow);
+    float ResistantBelow)
+{
+    /// <summary>The placeholders the lines are filled at.</summary>
+    public const string HitPointsName = "{hitPoints}", LevelName = "{level}", ProtectionName = "{protection}", ElementName = "{element}";
+}

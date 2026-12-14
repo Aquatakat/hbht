@@ -10,7 +10,7 @@ public sealed record TheatreRow(CinematicRecord Cinematic, bool Seen)
     public const string Dashes = "----------------";
 
     /// <summary>The title, or the dashes.</summary>
-    public string Label => Seen ? Cinematic.Title! : Dashes;
+    public string Label => Seen ? Cinematic.Name! : Dashes;
 }
 
 /// <summary>
@@ -32,7 +32,7 @@ public sealed class TheatreMenu
     public TheatreMenu(PluginSet plugins, Func<RecordId, bool> isSet)
     {
         Items = new MenuList<TheatreRow>([.. plugins.All<CinematicRecord>(RecordTypes.Cinematic)
-            .Where(c => c.Title is not null)
+            .Where(c => c.Name is not null)
             .OrderBy(c => int.Parse(c.Id.Key, System.Globalization.CultureInfo.InvariantCulture))
             .Select(c => new TheatreRow(c, isSet(c.Done)))]);
     }

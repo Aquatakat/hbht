@@ -69,8 +69,8 @@ public enum WorldValue
 [JsonDerivedType(typeof(ActorFace), "actor.face")]
 [JsonDerivedType(typeof(BattleAddEnemy), "battle.addEnemy")]
 [JsonDerivedType(typeof(BattleArena), "battle.arena")]
-[JsonDerivedType(typeof(BattleCollisionByte), "battle.collisionByte")]
-[JsonDerivedType(typeof(BattleAnimationByte), "battle.animationByte")]
+[JsonDerivedType(typeof(BattleApproach), "battle.approach")]
+[JsonDerivedType(typeof(BattlePace), "battle.pace")]
 [JsonDerivedType(typeof(ScriptResetChoices), "script.resetChoices")]
 // Conditions.
 [JsonDerivedType(typeof(CheckMember), "check.member")]
@@ -110,7 +110,7 @@ public enum WorldValue
 [JsonDerivedType(typeof(ActorHold), "actor.hold")]
 [JsonDerivedType(typeof(ActorPutAway), "actor.putAway")]
 [JsonDerivedType(typeof(PartyCampHeal), "party.campHeal")]
-[JsonDerivedType(typeof(PartyAddExp), "party.addExp")]
+[JsonDerivedType(typeof(PartyAddExperience), "party.addExperience")]
 [JsonDerivedType(typeof(ScriptWait), "script.wait")]
 [JsonDerivedType(typeof(CameraWait), "camera.wait")]
 // A trigger's alone.
@@ -222,16 +222,16 @@ public record ScriptOp
         protected override OpUse Places() => OpUse.Setup;
     }
 
-    /// <summary>The battle's collision byte (20).</summary>
-    /// <param name="Value">The byte.</param>
-    public sealed record BattleCollisionByte([property: KeepZero] int Value) : ScriptOp
+    /// <summary>How the battle was come to (20, the script's byte at <c>0x1C6</c>, which <c>BattleSetup.Scripted</c> copies to <c>0x800D947E</c>).</summary>
+    /// <param name="Approach">An index into the combat record's <see cref="SpawnRules.Approaches"/>: 0 facing, 1 behind, 2 an ambush; any other plays as behind's.</param>
+    public sealed record BattleApproach([property: KeepZero] int Approach) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
     }
 
-    /// <summary>The battle's animation byte (22).</summary>
-    /// <param name="Value">The byte.</param>
-    public sealed record BattleAnimationByte([property: KeepZero] int Value) : ScriptOp
+    /// <summary>The player's pace as the battle began (22, the script's byte at <c>0x1C7</c>, which <c>BattleSetup.Scripted</c> copies to <c>0x800D9480</c>).</summary>
+    /// <param name="Pace">An index into the combat record's <see cref="SpawnRules.Sets"/>: 0 standing, 1 sneaking, 2 walking, 3 running.</param>
+    public sealed record BattlePace([property: KeepZero] int Pace) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
     }
@@ -522,7 +522,7 @@ public record ScriptOp
     /// <summary>Gives a member experience (56, the speaker); in a trigger, with no member, each member (as <c>!cheater</c> does).</summary>
     /// <param name="Member">Who gets it, or null for the speaker, or in a trigger each member.</param>
     /// <param name="Amount">How much experience.</param>
-    public sealed record PartyAddExp([property: RefersTo(RecordTypes.Entity)] RecordId? Member, int Amount) : ScriptOp
+    public sealed record PartyAddExperience([property: RefersTo(RecordTypes.Entity)] RecordId? Member, int Amount) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
     }
