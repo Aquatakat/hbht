@@ -65,6 +65,7 @@ MakeGameZoneNames = 0x8000aa94; // string debug 0x800d8424 (debug 0x8000dc2c): (
 Zones.BuildCell = 0x8000afb4; // coined; docs/systems/wanderers.md: builds a cell's zone from its map once, with a new load id (+0x18): LoadedMap.Activate, Wanderers.Load, its sounds
 LoadGameBorgScenes = 0x8000b05c; // the debug build's string 0x800d85ac (debug 0x8000e284): loads the 3x3; the centre chunk chooses its sky (docs/systems/weather.md)
 CutSceneStage.Point = 0x8000b6f0; // CutScene.cs
+CutSceneStage.PointOfScript = 0x8000b75c; // coined; docs/systems/scripts.md: the same lookup as CutSceneStage.Point (a reference point by its signed 16-bit id), the copy DialoguePreCallback and Dialogue.Effect call
 Zones.SetSceneColors = 0x8000c298; // coined; docs/systems/rendering.md
 SceneObjectFade.Between = 0x8000c430; // SceneObjectFade.cs: (position, camera, aim, &across, &aimToPoint): how far a scene object is off the camera-to-aim line, and the way on from there to the aim; false if the aim is nearer than the object. RenderVoxelScenes calls (0x8000c974) before the 0.35-wide alpha band
 RenderVoxelScenes = 0x8000c67c; // string 0x800cd634
@@ -688,12 +689,16 @@ Script.Start = 0x8004ff80; // coined; (script, ref point base, then a cut-scene'
 CutScene.EndFrame = 0x80050270; // coined; docs/systems/weather.md: CutScene.ModeFrame's state 2, the ending's fade-out frame
 CutScene.ModeFrame = 0x8005039c; // coined; docs/systems/weather.md: game mode 0xC's frame, which sets and clears CutScene.Playing
 Dialogue.PressDispatch = 0x800505a0; // coined; docs/systems/ui.md: calls the mode's press function (Backdrop.Start sets it)
+Script.FreeBox = 0x80050768; // coined; docs/systems/scripts.md: frees the dialogue box's widget once (sets Script+0xA0)
+Script.StartTimer = 0x800507c8; // coined; docs/systems/scripts.md: op 57, a wait: Script+0x9C = ticks, Script+0xA4 = 1
 BattleSetup.Scripted = 0x80050804; // BattleSetup.cs: a script's battle fills the setup block: its enemies, collision, arena (above 27 made 0) and animation bytes, flee unless a cut-scene
 GameState.AddMember = 0x80050970; // GameState.cs
 Script.ApplyStimulus = 0x800509c8; // coined; docs/systems/wanderers.md: a PlayAnimation op's body, Conversation.Speaker's in a conversation or CutScene.SpeakerBody's in a cut-scene, then Script.PlayOnBody
 Conversation.Keeper = 0x80050a34; // Conversation.cs
 Trainer.From = 0x80050a70; // Training.cs
 Shop.Open = 0x80050c0c; // Shop.cs: the keeper's first shop stocked, then PauseMenu.PrepareLoot
+Script.StartAnimationTimer = 0x80050e9c; // coined; docs/systems/scripts.md: after an animation is pressed (+0xAD), starts the timer with the actor state's length
+Script.StepTimer = 0x80050ef8; // coined; docs/systems/scripts.md: CutScene.PlayFrame calls it each frame: +0x9C -= the frame's ticks, the wait ending at 0
 CutScene.PlayFrame = 0x80050f50; // coined; docs/systems/weather.md: CutScene.ModeFrame's state 1 for a cut-scene, HandleZoneEngineFrame and the bubbles
 Script.PlayOnBody = 0x80050ff4; // coined; docs/systems/wanderers.md: (body, request): with a body, its request (+0x14) and the script's +0xAC, +0xAD and +0x88, which spare it the next press's talk
 Dialogue.ModeTable = 0x8005102c; // coined; docs/systems/ui.md: five functions a phase, by start_func
@@ -873,6 +878,7 @@ EntityBody.Perception = 0x8006c56c; // coined; docs/systems/wanderers.md: an ent
 ItemDb.IndexOfId = 0x8006ccf4; // coined, in ids.cpp; docs/systems/importer.md#edited-roms: (id): the place in ItemDb.ReagentIds of an id of kind 1, 9, 0xA-0xF or 0x11-0x13, by a scan of the list, else 0; the record's own id is never read
 ItemDb.LoadRecord = 0x8006d1bc; // coined, in ./data/itemdb.cpp; 0x2C ROM bytes to a 0x30 record: the name at +2, the ROM's id u16 at +0
 ItemDb.Load = 0x8006d344; // coined; reads the 11 groups' counts and each record through ItemDb.LoadRecord
+WeaponDb.LoadRecord = 0x8006dd2c; // coined; docs/systems/items.md: loads one weapondb.cpp record; its range is the ROM's byte x 5/3 capped at 255, at +0x1F
 Entity.AppendResistanceLine = 0x8006ffb0; // coined; docs/formats/code-tables.md: (resistance entry, text, buffer, length): "Immune to %s" at a multiplier of 0 or less, "Resistant to %s" below 2.0 (0x800d3248), else "Vulnerable to %s", the element name from Entity.ElementNames[element byte]; nothing for element 0
 Entity.CanLayOnHands = 0x80071ed0; // coined; docs/systems/combat.md: modified Healer != 0 and modified Stamina >= max(1, 11 - Healer)
 Entity.CanHealWithHerbs = 0x80071f38; // coined; docs/systems/combat.md: modified Healer != 0, a Herb (0x0112) in the party's inventory, modified Stamina >= max(1, 5 - Healer)
@@ -920,6 +926,7 @@ Skills.AddModifiedNotify = 0x8007a6ec; // coined; docs/systems/magic.md: (skills
 Skills.BaseLevel = 0x8007a7ec; // coined; docs/systems/combat.md: (skills, skill): the base byte, signed, 10 at most
 Skills.WeaponBaseLevel = 0x8007a814; // coined; docs/systems/combat.md: (skills, weapon class): the base weapon byte (+0x0C), 10 at most
 Skills.ShieldBaseLevel = 0x8007a83c; // coined; docs/systems/combat.md: (skills): the base shield byte (+0x17), 10 at most
+Weapon.Init = 0x8007b670; // coined; docs/systems/items.md: copies a weapon record to an instance; the range at +0x1F goes to +0x27, which Combatant.WeaponReach reads
 PakCheck.Frame = 0x80082280; // coined; docs/systems/ui.md: app state 3: the Controller Pak's check at boot, its states in the table at 0x800d4240
 PakCheck.Done = 0x80082758; // coined; sets App.State 0
 App.StateNoController = 0x80083290; // coined; docs/systems/ui.md: app state 4: the sky and "WARNING NO CONTROLLER" (Borg8 0xFB), with no way out
