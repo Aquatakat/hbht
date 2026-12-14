@@ -22,8 +22,7 @@ internal static class ScriptImporter
             .Concat(ctx.Db.DialogEntities.Select(e => (Id: DbRecordIds.For(e.Id), e.Name)))
             .Where(e => e.Id is not null).DistinctBy(e => e.Id).ToDictionary(e => e.Id!.Value, e => e.Name);
         var scripts = BuildScripts(ctx.Archive, ctx.Engine, names.GetValueOrDefault, new Report(), ctx.ArenaChunks, CombatImporter.SparedLine(ctx.Db));
-        foreach (var script in scripts)
-            ctx.WriteRecords($"scripts/{script.Id.Key}.json", script);
+        ctx.WriteRecordFiles(RecordTypes.Script, scripts, s => s.Id);
         ctx.WriteRecords("backdrops.json", Backdrops.All());
         ctx.Scripts = scripts;
     }

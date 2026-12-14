@@ -133,14 +133,18 @@ public sealed class ChunkImportTests(Na10Import fixture)
     }
 
     [Fact]
-    public void TheBaseChunksAndScriptsAreIndexedWithoutBeingRead()
+    public void TheBaseLazyRecordsAreIndexedWithoutBeingRead()
     {
-        // A fresh load of the imported plugin reads no chunk or script until it is asked for (docs/systems/plugins.md#lazy-loading).
+        // A fresh load of the imported plugin reads no chunk, script, entity, actor, sequence or emitters until it is asked for
+        // (docs/systems/plugins.md#lazy-loading).
         var fresh = PluginSet.Load([Data.Dir]);
         var chunks = fresh.IdsOf(RecordTypes.Chunk);
         Assert.Equal(629, chunks.Count);
         Assert.All(chunks, id => Assert.False(fresh.IsRead(id)));
-        Assert.All(fresh.IdsOf(RecordTypes.Script), id => Assert.False(fresh.IsRead(id)));
+        foreach (var (type, count) in new[] { (RecordTypes.Entity, 254), (RecordTypes.Actor, 203), (RecordTypes.Sequence, 476), (RecordTypes.Emitters, 75) })
+            Assert.Equal(count, fresh.IdsOf(type).Count);
+        foreach (var type in new[] { RecordTypes.Script, RecordTypes.Entity, RecordTypes.Actor, RecordTypes.Sequence, RecordTypes.Emitters })
+            Assert.All(fresh.IdsOf(type), id => Assert.False(fresh.IsRead(id)));
         var index = ChunkIndex.For(fresh);
         Assert.Equal(Ids.Chunk(0, "I08"), index.At(RecordId.Decimal(RecordTypes.MapSet, 0), 9, 8));
         Assert.All(chunks, id => Assert.False(fresh.IsRead(id)));

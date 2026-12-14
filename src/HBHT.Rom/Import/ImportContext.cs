@@ -123,6 +123,17 @@ internal sealed class ImportContext(RomImage rom, string staging, IProgress<stri
     /// <summary>Writes the record file <paramref name="file"/>, under <c>records/</c>.</summary>
     public void WriteRecords<T>(string file, T value) => WriteJson(Path.Combine("records", file), value);
 
+    /// <summary>
+    /// Writes each of <paramref name="records"/>, of a type with a <see cref="RecordTypeInfo.LazyFolder"/>, a file of its own named for its key
+    /// (<c>records/actors/0x0CD9.json</c>), which the plugin set reads only once it's asked for (docs/systems/plugins.md#lazy-loading).
+    /// </summary>
+    public void WriteRecordFiles<T>(string type, IEnumerable<T> records, Func<T, RecordId> id)
+    {
+        var folder = RecordTypes.Info(type).LazyFolder ?? throw new ArgumentException($"The base plugin writes {type} records in one file.", nameof(type));
+        foreach (var record in records)
+            WriteRecords($"{folder}/{id(record).Key}.json", record);
+    }
+
     /// <summary>Writes an asset of record <paramref name="id"/>, at the path the record's ID names.</summary>
     public void WriteAsset(RecordId id, string extension, byte[] bytes) =>
         Write(Path.Combine([Staging, "assets", id.Namespace, id.Type, .. id.Key.Split('/')]) + "." + extension, bytes);

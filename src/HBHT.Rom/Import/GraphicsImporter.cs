@@ -37,7 +37,7 @@ internal static class GraphicsImporter
                     [.. s.Branches.Select(b => new ActorBranch(b.Request == Requests.Any ? null : Requests.Id(b.Request), b.Chance, b.Interrupts, b.State))]))],
                 index == AlaronActor ? new ActorHead(RecordId.Hex(RecordTypes.Scene, AlaronHead), 3) : null));
         }
-        ctx.WriteRecords("actors.json", actorRecords);
+        ctx.WriteRecordFiles(RecordTypes.Actor, actorRecords, a => a.Id);
 
         ctx.Report("Scenes");
         var animations = ctx.Animations;
@@ -69,7 +69,7 @@ internal static class GraphicsImporter
         Parallel.For(0, cuts.Fills.Count, i =>
             ctx.WriteAsset(WorldImporter.FillId(i), "glb", SceneGltf.ExportFill(cuts.Fills[i].Pieces, archive.Read)));
 
-        ctx.WriteRecords("emitters.json", emitters.OrderBy(e => e.Id.Key, StringComparer.Ordinal).ToList());
+        ctx.WriteRecordFiles(RecordTypes.Emitters, emitters, e => e.Id);
         ctx.WriteRecords("explosion.json", new[] { Explosion(particleTextures) });
 
         // Scenes carry their own textures. These are for what the engine draws with a texture

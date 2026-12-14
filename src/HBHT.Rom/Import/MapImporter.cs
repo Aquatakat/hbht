@@ -26,8 +26,7 @@ internal static class MapImporter
             maps.ToDictionary(m => m.Key, m => Grid(m.Value)), maps.ToDictionary(m => m.Key, m => m.Value.DrawnNeighbours),
             CombatImporter.BattleRules(ctx.Engine, CombatImporter.SparedLine(ctx.Db)), ctx.Scripts);
         ctx.ChunkRecords = records;
-        foreach (var chunk in records)
-            ctx.WriteRecords($"chunks/{chunk.Id.Key}.json", chunk);
+        ctx.WriteRecordFiles(RecordTypes.Chunk, records, c => c.Id);
         foreach (var (index, map) in maps)
         {
             var chunk = chunks.First(c => c.Collision == index);

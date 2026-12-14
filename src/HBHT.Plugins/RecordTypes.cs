@@ -217,7 +217,7 @@ public static class RecordTypes
     /// <summary>Every type, in the registry's order: the DB records, the flags, the Borgs, then the rest as they were added.</summary>
     public static IReadOnlyList<RecordTypeInfo> Registry { get; } =
     [
-        new(Entity, typeof(EntityRecord), KeyKind.Db, Views: DbViews),
+        new(Entity, typeof(EntityRecord), KeyKind.Db, Views: DbViews, LazyFolder: "entities"),
         new(Spell, typeof(SpellRecord), KeyKind.Db, Views: DbViews),
         new(Item, typeof(ItemRecord), KeyKind.Db, Views: DbViews),
         new(Loot, typeof(LootRecord), KeyKind.Db, Views: DbViews),
@@ -225,11 +225,11 @@ public static class RecordTypes
         new(Texture, null, KeyKind.Borg),
         new(Scene, null, KeyKind.Borg),
         new(Animation, null, KeyKind.Borg),
-        new(Actor, typeof(ActorRecord), KeyKind.Borg),
+        new(Actor, typeof(ActorRecord), KeyKind.Borg, LazyFolder: "actors"),
         new(Image, null, KeyKind.Borg),
         new(Collision, null, KeyKind.Borg),
         new(Sample, null, KeyKind.Borg),
-        new(Sequence, typeof(SequenceRecord), KeyKind.Borg),
+        new(Sequence, typeof(SequenceRecord), KeyKind.Borg, LazyFolder: "sequences"),
         new(Script, typeof(ScriptRecord), KeyKind.Borg, LazyFolder: "scripts"),
         new(Chunk, typeof(ChunkRecord), KeyKind.Chunk, LazyFolder: "chunks"),
         new(MapObject, null, KeyKind.MapObject),
@@ -251,7 +251,7 @@ public static class RecordTypes
         new(Inventory, typeof(InventoryRecord), KeyKind.Decimal, Singleton: true),
         new(Sounds, typeof(SoundsRecord), KeyKind.Decimal, Singleton: true),
         new(Weather, typeof(WeatherRecord), KeyKind.Decimal, Singleton: true),
-        new(Emitters, typeof(EmittersRecord), KeyKind.Borg),
+        new(Emitters, typeof(EmittersRecord), KeyKind.Borg, LazyFolder: "emitters"),
         new(Cinematic, typeof(CinematicRecord), KeyKind.Decimal),
         new(Credits, typeof(CreditsRecord), KeyKind.Decimal, Singleton: true),
         new(NewGame, typeof(NewGameRecord), KeyKind.Decimal, Singleton: true),

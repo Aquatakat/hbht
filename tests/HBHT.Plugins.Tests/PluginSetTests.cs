@@ -397,7 +397,8 @@ public sealed class PluginSetTests : IDisposable
         Assert.Equal(KeyKind.MapObject, RecordTypes.Info(RecordTypes.MapObject).Key);
         Assert.Equal("chunks", RecordTypes.Info(RecordTypes.Chunk).LazyFolder);
         Assert.Equal("scripts", RecordTypes.Info(RecordTypes.Script).LazyFolder);
-        Assert.Null(RecordTypes.Info(RecordTypes.Entity).LazyFolder);
+        Assert.Equal("entities", RecordTypes.Info(RecordTypes.Entity).LazyFolder);
+        Assert.Null(RecordTypes.Info(RecordTypes.Item).LazyFolder);
         Assert.Equal(RecordTypes.Entity, RecordTypes.Of<EntityRecord>().Name);
         Assert.Throws<ArgumentException>(() => RecordTypes.Info("widget"));
         Assert.Equal(RecordTypes.Registry.Select(t => t.Name), RecordTypes.Names);

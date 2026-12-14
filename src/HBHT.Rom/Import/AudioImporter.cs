@@ -24,13 +24,13 @@ internal static class AudioImporter
         ctx.WriteRecords("sounds.json", new[] { BuildSounds(ctx.Audio, ctx.BodySounds) });
         var sequences = archive.Listings.Where(l => l.Type == BorgType.Sequence)
             .Select(l => (l.Index, Sequence: Borg12Sequence.Parse(archive.Read(l.Index)))).ToList();
-        ctx.WriteRecords("sequences.json", sequences.Select(s => new SequenceRecord(
+        ctx.WriteRecordFiles(RecordTypes.Sequence, sequences.Select(s => new SequenceRecord(
             RecordId.Hex(RecordTypes.Sequence, s.Index), s.Sequence.Tracks,
             [
                 .. s.Sequence.Instruments.Select(i => new SequenceInstrument(RecordId.Hex(RecordTypes.Sample, i.Sample),
                     i is { LoopStart: { } start, LoopEnd: { } end } ? new SampleLoop(start, end) : null)),
             ],
-            s.Sequence.LoopPosition)).ToList());
+            s.Sequence.LoopPosition)), s => s.Id);
         foreach (var (index, sequence) in sequences)
             ctx.WriteAsset(RecordId.Hex(RecordTypes.Sequence, index), "dcm", sequence.Stream);
 
