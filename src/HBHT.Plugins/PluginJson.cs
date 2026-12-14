@@ -1,4 +1,7 @@
+using System.Collections;
+using System.Collections.Concurrent;
 using System.Numerics;
+using System.Reflection;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -8,10 +11,23 @@ using HBHT.Plugins.Records;
 namespace HBHT.Plugins;
 
 /// <summary>
+/// Marks a record's number whose zero is one value among others, such as an index, a row, a coordinate or an hour, so that it's
+/// written when it's 0 (docs/systems/plugins.md#how-records-are-written). Any other number of a record is left out at 0, which
+/// it reads back as.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class KeepZeroAttribute : Attribute;
+
+/// <summary>
 /// How plugin source is read and written: JSON with comments and trailing commas (ADR 0005),
 /// camelCase fields, enums as names, IDs as strings and vectors as arrays. Saves use the same. The importer writes
 /// indented output so that two imports diff cleanly.
 /// </summary>
+/// <remarks>
+/// A record's field is left out where it's none, nothing, zero or false (ADR 0051, <see cref="LeaveOutNone"/>), and reads back as
+/// that: null, false, an empty list or map, or 0 where the zero means none (a number marked <see cref="KeepZeroAttribute"/>, or the
+/// key of a keyed list, is written at 0). A field whose C# default is something else is written whatever its value.
+/// </remarks>
 public static class PluginJson
 {
     public static JsonSerializerOptions Options { get; } = new()
@@ -26,8 +42,27 @@ public static class PluginJson
         Converters = { new RecordIdConverter(), new Vector2Converter(), new Vector3Converter(), new RgbaConverter(), new JsonStringEnumConverter() },
         // Explicit, so a type's metadata can be asked for (RecordSchema, MapObjectKinds) before anything is read with these:
         // without it, GetTypeInfo throws until the first read fills the resolver in, as the editor's map view did at start.
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { LeaveOutNone } },
     };
+
+    /// <summary>
+    /// <see cref="Options"/> that write every field, null, false, empty and 0 among them, which nothing reads: two records written so
+    /// are the same JSON only if they hold the same values, which is how the importer checks that what it wrote reads back as it built it.
+    /// </summary>
+    public static JsonSerializerOptions Complete { get; } = new(Options)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.Never,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { WriteEverything } },
+    };
+
+    private static void WriteEverything(JsonTypeInfo info)
+    {
+        foreach (var property in info.Properties)
+        {
+            if (property.AttributeProvider is not PropertyInfo member || member.GetCustomAttribute<JsonIgnoreAttribute>() is not { Condition: JsonIgnoreCondition.Always })
+                property.ShouldSerialize = null;
+        }
+    }
 
     public static JsonDocumentOptions DocumentOptions { get; } = new()
     {
@@ -46,7 +81,7 @@ public static class PluginJson
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         RespectNullableAnnotations = true,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { Stricten } },
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { LeaveOutNone, Stricten } },
     };
 
     private static void Stricten(JsonTypeInfo info)
@@ -55,11 +90,104 @@ public static class PluginJson
             polymorphism.IgnoreUnrecognizedTypeDiscriminators = false;
         foreach (var property in info.Properties)
         {
-            // ShouldSerialize is set by a JsonIgnore condition: such a field is left out when it's the default, so it isn't required.
+            // ShouldSerialize is set by LeaveOutNone: such a field is left out when it's none, so it isn't required.
             if (property.AssociatedParameter is { HasDefaultValue: false, IsNullable: false } && property.ShouldSerialize is null)
                 property.IsRequired = true;
         }
     }
+
+    /// <summary>
+    /// The rule a record's fields are written by (ADR 0051): what's none, nothing, zero or false is left out, and read back as that.
+    /// It applies to the records' own types (<see cref="ChunkRecord"/>'s namespace), not to saves or settings, which keep every field.
+    /// <list type="bullet">
+    /// <item>A field whose constructor parameter defaults to something other than null, false or 0 is always written, so that
+    /// leaving it out can't read back as another value.</item>
+    /// <item>A <c>bool</c> is written when true, a flags enum when it has a flag, a list or map when it has an element, and a
+    /// number when it isn't 0, unless it's marked <see cref="KeepZeroAttribute"/> or is a keyed list's key. Null is left out
+    /// everywhere (<see cref="JsonIgnoreCondition.WhenWritingNull"/>).</item>
+    /// <item>A list or map that isn't nullable reads back as an empty one where it was left out.</item>
+    /// </list>
+    /// A nullable number or enum, a plain enum, a string and a struct such as a vector are written whatever they hold, null aside.
+    /// </summary>
+    private static void LeaveOutNone(JsonTypeInfo info)
+    {
+        if (info.Kind != JsonTypeInfoKind.Object || info.Type.Namespace != typeof(ChunkRecord).Namespace)
+            return;
+        List<(PropertyInfo Member, Type Type)>? emptyWhenMissing = null;
+        foreach (var property in info.Properties)
+        {
+            if (property.AttributeProvider is not PropertyInfo member || member.GetCustomAttribute<JsonIgnoreAttribute>() is { Condition: JsonIgnoreCondition.Always })
+                continue;
+            if (property.AssociatedParameter is { HasDefaultValue: true } parameter && !IsNone(parameter.DefaultValue))
+            {
+                property.ShouldSerialize = null;
+                continue;
+            }
+            var type = property.PropertyType;
+            if (type == typeof(bool))
+                property.ShouldSerialize = static (_, value) => (bool)value!;
+            else if (type.IsEnum && type.IsDefined(typeof(FlagsAttribute)))
+                property.ShouldSerialize = static (_, value) => Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture) != 0;
+            else if (type.IsPrimitive)
+                property.ShouldSerialize = member.IsDefined(typeof(KeepZeroAttribute)) || IsKey(info.Type, member.Name) ? null : static (_, value) => !IsNone(value);
+            else if (type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type))
+            {
+                property.ShouldSerialize = static (_, value) => value is IEnumerable items && items.GetEnumerator() is var e && e.MoveNext();
+                if (new NullabilityInfoContext().Create(member).ReadState != NullabilityState.Nullable && member.CanWrite)
+                    (emptyWhenMissing ??= []).Add((member, type));
+            }
+        }
+        if (emptyWhenMissing is { } lists)
+        {
+            var then = info.OnDeserialized;
+            info.OnDeserialized = record =>
+            {
+                then?.Invoke(record);
+                foreach (var (member, type) in lists)
+                {
+                    if (member.GetValue(record) is null)
+                        member.SetValue(record, Empty(type));
+                }
+            };
+        }
+    }
+
+    /// <summary>Whether a value is what a record leaves out: null, false or 0.</summary>
+    private static bool IsNone(object? value) => value switch
+    {
+        null => true,
+        bool b => !b,
+        int i => i == 0,
+        float f => f == 0,
+        double d => d == 0,
+        byte b => b == 0,
+        uint u => u == 0,
+        short s => s == 0,
+        ushort u => u == 0,
+        long l => l == 0,
+        sbyte s => s == 0,
+        ulong u => u == 0,
+        _ => false,
+    };
+
+    /// <summary>The element types of the keyed lists (<see cref="KeyedListAttribute"/>), with the members that key them.</summary>
+    private static readonly Lazy<IReadOnlyList<(Type Element, IReadOnlyList<string> Keys)>> KeyedElements = new(() =>
+    [
+        .. typeof(ChunkRecord).Assembly.GetTypes().Where(t => t.Namespace == typeof(ChunkRecord).Namespace)
+            .SelectMany(t => t.GetProperties())
+            .Where(p => p.IsDefined(typeof(KeyedListAttribute)))
+            .Select(p => (Element: p.PropertyType.GetGenericArguments().Single(), p.GetCustomAttribute<KeyedListAttribute>()!.Keys)),
+    ]);
+
+    /// <summary>Whether a member of <paramref name="type"/> keys a keyed list it's an element of, which a patch finds it by, so it's always written.</summary>
+    private static bool IsKey(Type type, string member) => KeyedElements.Value.Any(k => k.Element.IsAssignableFrom(type) && k.Keys.Contains(member));
+
+    private static readonly ConcurrentDictionary<Type, object> Empties = new();
+
+    /// <summary>An empty list or map of a record's field's type, as reading <c>[]</c> or <c>{}</c> gives.</summary>
+    private static object Empty(Type type) => Empties.GetOrAdd(type, static t =>
+        JsonSerializer.Deserialize(t.IsGenericType && t.GetGenericTypeDefinition() is var g
+            && (g == typeof(IReadOnlyDictionary<,>) || g == typeof(IDictionary<,>) || g == typeof(Dictionary<,>)) ? "{}" : "[]", t, Options)!);
 
     private sealed class RecordIdConverter : JsonConverter<RecordId>
     {

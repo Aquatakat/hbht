@@ -49,11 +49,11 @@ public sealed record TimedSound(RecordId Sound, int Ticks);
 /// animation started by <paramref name="Request"/> reaches <c>Frac / 65500</c> of its length, at least its first frame.
 /// </summary>
 /// <param name="Sounds">One plays at random. With none, the body's weapon's sound plays, in combat.</param>
-public sealed record SoundKey(int Frac, RecordId Request, IReadOnlyList<RecordId> Sounds);
+public sealed record SoundKey([property: KeepZero] int Frac, RecordId Request, IReadOnlyList<RecordId> Sounds);
 
 /// <summary>A body's sounds: its kind, which its footsteps go by, and its voice's and weapon's keys.</summary>
 /// <param name="Kind">An index into <see cref="SoundsRecord.Kinds"/>. Kind 0 makes no sound at all.</param>
-public sealed record BodySounds(int Kind, IReadOnlyList<SoundKey> Keys);
+public sealed record BodySounds([property: KeepZero] int Kind, IReadOnlyList<SoundKey> Keys);
 
 /// <summary>A kind of body's footsteps (<c>AudioKeys.PlaySurfaceSteps</c>).</summary>
 /// <param name="Loudness">Scales them, 0 to 1.</param>

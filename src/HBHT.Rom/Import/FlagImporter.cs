@@ -15,7 +15,7 @@ internal static class FlagImporter
         ctx.Report("Flags");
         ctx.WriteRecords("flags.json", BuildFlags(ctx.Db, FlagLabels.Read(ctx.Rom, ctx.Db)));
         ctx.WriteRecords("journal.json", BuildJournal(ctx.Db));
-        ctx.WriteRecords("stateflags.json", BuildStateFlags());
+        ctx.WriteRecords("stateflags.json", new[] { BuildStateFlags() });
     }
 
     internal static List<JournalRecord> BuildJournal(GameDb db) =>

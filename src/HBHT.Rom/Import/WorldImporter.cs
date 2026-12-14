@@ -31,7 +31,7 @@ internal static class WorldImporter
             Memory) });
 
         ctx.Report("Sky");
-        ctx.WriteRecords("sky.json", BuildSky(ctx.Rom, ctx.Archive));
+        ctx.WriteRecords("sky.json", new[] { BuildSky(ctx.Rom, ctx.Archive) });
     }
 
     /// <summary>

@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
@@ -56,14 +58,26 @@ public static class BaseImporter
         GraphicsImporter.Import(context);
         AudioImporter.Import(context);
 
-        // What was written reads back, every record of it (PluginSet.Validate), before it replaces the old import.
+        // What was written reads back, every record of it (PluginSet.Validate), as it was built, before it replaces the old import: a
+        // field left out reads back as what it was (docs/systems/plugins.md#how-records-are-written).
         progress?.Report("Checking");
-        var report = PluginSet.Load([staging]).Validate();
+        var written = PluginSet.Load([staging]);
+        var report = written.Validate();
         if (!report.IsClean)
             throw new InvalidDataException($"The import doesn't read back. {report.Describe(20)}");
+        if (ReadBackDiffers(written, context.Built) is { Count: > 0 } differ)
+            throw new InvalidDataException($"The import doesn't read back as it was built: {string.Join(", ", differ.Take(20))}{(differ.Count > 20 ? $" and {differ.Count - 20} more" : "")}.");
 
         if (Directory.Exists(directory))
             Directory.Delete(directory, recursive: true);
         Directory.Move(staging, directory);
     }
+
+    /// <summary>The records that, read back, don't hold what the importer built, each written whole (<see cref="PluginJson.Complete"/>).</summary>
+    internal static List<RecordId> ReadBackDiffers(PluginSet written, IReadOnlyDictionary<RecordId, JsonObject> built) =>
+    [
+        .. built.Where(b => RecordTypes.ClassOf(b.Key.Type) is not { } type || written.GetJson(b.Key) is not { } json
+                || !JsonNode.DeepEquals(JsonSerializer.SerializeToNode(json.Deserialize(type, PluginJson.Options), type, PluginJson.Complete), b.Value))
+            .Select(b => b.Key).OrderBy(id => id.ToString(), StringComparer.Ordinal),
+    ];
 }

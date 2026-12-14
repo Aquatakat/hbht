@@ -90,15 +90,15 @@ public sealed record LockLevels(int Most, int ALittle, int Definitely);
 /// <param name="SecondRoll">A first roll can lead to a second, which counts in its place.</param>
 public sealed record SkillCheck(
     SkillCheckWho Who = SkillCheckWho.MostSkilled,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Living = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int PerLevel = 0,
+    bool Living = false,
+    int PerLevel = 0,
     IReadOnlyDictionary<RecordId, int>? Stats = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Plus = 0,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Summed = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Inverted = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PassesAtTotal = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool NeedsSkill = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Forgotten = false,
+    int Plus = 0,
+    bool Summed = false,
+    bool Inverted = false,
+    bool PassesAtTotal = false,
+    bool NeedsSkill = false,
+    bool Forgotten = false,
     SkillStamina? Stamina = null,
     SkillCheckSecondRoll? SecondRoll = null);
 
@@ -129,10 +129,10 @@ public enum SkillCheckWho
 /// </summary>
 /// <param name="Paid">When it's paid.</param>
 public sealed record SkillStamina(
-    int From,
+    [property: KeepZero] int From,
     int Least = 0,
     int PerLevel = 1,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] StaminaPaid Paid = StaminaPaid.OnPass)
+    StaminaPaid Paid = StaminaPaid.OnPass)
 {
     /// <summary>What it costs at <paramref name="level"/>.</summary>
     public int Cost(int level) => Math.Max(From - PerLevel * level, Least);
@@ -151,4 +151,4 @@ public enum StaminaPaid
 /// A first roll whose step reaches <see cref="From"/> is rolled again, and the second counts; under it, the check gives
 /// <see cref="Below"/> (1.0's Diplomat: 3 and 2).
 /// </summary>
-public sealed record SkillCheckSecondRoll(int From, int Below);
+public sealed record SkillCheckSecondRoll([property: KeepZero] int From, int Below);

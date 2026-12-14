@@ -43,7 +43,7 @@ public enum ParticleEmitterFlags
 /// Where an emitter or its target sits: locator <see cref="Index"/> (0–7) of its own scene (<see cref="Scene"/> 0),
 /// or of a scene attached to it at run time (1 or 2: a spell's caster and target, an attack's victim).
 /// </summary>
-public readonly record struct ParticleLocator(int Index, int Scene);
+public readonly record struct ParticleLocator([property: KeepZero] int Index, [property: KeepZero] int Scene);
 
 /// <summary>
 /// A particle emitter (<c>Borg5_particle</c>, run by <c>particles.cpp</c>), its fields as the Borg5 holds them. Times are

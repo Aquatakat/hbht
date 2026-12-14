@@ -82,7 +82,7 @@ public sealed class ValidationTests : IDisposable
         var set = PluginSet.Load([
             Base(),
             Plugin("mymod", ["aidyn"],
-                ("map.json", """{ "id": "mymod:chunk/short", "objects": [{ "type": "savePoint", "index": 0, "position": [1, 0, 1] }] }"""),
+                ("map.json", """{ "id": "mymod:chunk/short", "objects": [{ "type": "savePoint", "index": 0, "radius": 2 }] }"""),
                 ("shop.json", """{ "id": "mymod:shop/twice", "shopkeeper": null, "stock": [{ "item": "aidyn:item/0x0801" }, { "item": "aidyn:item/0x0801" }] }""")),
         ]);
         var problems = set.Validate().Problems;
@@ -90,7 +90,7 @@ public sealed class ValidationTests : IDisposable
         Assert.All(problems, p => Assert.Equal("mymod", p.Plugin));
         var map = Assert.Single(problems, p => p.Record.ToString() == "mymod:chunk/short");
         Assert.Equal("objects[0]", map.Path);
-        Assert.Contains("'radius'", map.Message, StringComparison.Ordinal);
+        Assert.Contains("'position'", map.Message, StringComparison.Ordinal);
         Assert.Contains(problems, p => p.Path == "shopkeeper" && p.Message.Contains("null", StringComparison.Ordinal));
         var twice = Assert.Single(problems, p => p.Path == "stock[aidyn:item/0x0801]");
         Assert.Equal("Two elements of stock are keyed aidyn:item/0x0801.", twice.Message);

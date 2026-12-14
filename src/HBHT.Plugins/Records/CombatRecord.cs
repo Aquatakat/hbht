@@ -114,7 +114,7 @@ public sealed record CombatVisuals(
 /// (<see cref="EntityBody.BowHand"/>) holds the bow at <paramref name="Hand"/> and the arrow here.
 /// </param>
 /// <param name="Head">The Troubadour's notes: 3.</param>
-public sealed record HeldLocators(int Hand, int Arm, int Bow, int Head);
+public sealed record HeldLocators([property: KeepZero] int Hand, [property: KeepZero] int Arm, [property: KeepZero] int Bow, [property: KeepZero] int Head);
 
 /// <summary>
 /// The Shadow's rules, in any battle it's in (<c>Combat.ShadowSlot</c>, <c>0x800D94CC</c>, set as its combatant is made): ADR 0008's

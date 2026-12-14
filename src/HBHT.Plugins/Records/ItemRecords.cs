@@ -120,7 +120,7 @@ public sealed record ItemRecord(
 public sealed record WeaponStats(
     RecordId Skill,
     int Damage,
-    int Range,
+    [property: KeepZero] int Range,
     int Hit,
     RecordId Animation,
     RecordId? DamageType = null,
@@ -134,7 +134,7 @@ public sealed record WeaponStats(
 /// <param name="Scene">What flies: a bow's arrow (<c>aidyn:scene/0x348F</c>), or null for the weapon's own model (<see cref="ItemRecord.Model"/>), as a thrown one does.</param>
 /// <param name="Speed">Its muzzle number, the first of <c>WeaponMuzzle</c>'s: the higher, the faster and flatter it flies.</param>
 /// <param name="Turn">Degrees it's rolled about its own X axis as it flies, before it's turned along its flight, <c>WeaponMuzzle</c>'s fourth: 90 for the Javelin, else 0.</param>
-public sealed record Missile(RecordId? Scene, float Speed, float Turn = 0);
+public sealed record Missile(RecordId? Scene, float Speed, [property: KeepZero] float Turn = 0);
 
 /// <summary>
 /// How a potion is used (docs/systems/magic.md#how-effects-land). The base game's potions are drunk anywhere but Stealth, which C-up's menu leaves out
@@ -231,8 +231,8 @@ public sealed record ItemSpell(
     RecordId Spell,
     int Level,
     int Charges,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SpendsCharges = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool GoneWhenSpent = false);
+    bool SpendsCharges = false,
+    bool GoneWhenSpent = false);
 
 /// <summary>A spell always on while an item is worn (<c>Temp_enchant</c> with no timer).</summary>
 public sealed record ItemEnchantment(RecordId Spell, int Level);

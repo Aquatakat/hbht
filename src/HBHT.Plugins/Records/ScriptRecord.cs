@@ -32,7 +32,7 @@ namespace HBHT.Plugins.Records;
 /// </param>
 public sealed record ScriptRecord(
     RecordId Id,
-    int Number,
+    [property: KeepZero] int Number,
     ScriptMode Mode,
     [property: KeyedList(nameof(ScriptNode.Index)), JsonPropertyOrder(1)] IReadOnlyList<ScriptNode> Nodes,
     string? Label = null,
@@ -40,7 +40,7 @@ public sealed record ScriptRecord(
     RecordId? DoneFlag = null,
     RecordId? Backdrop = null,
     RecordId? BattleFlag = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Rest = false,
+    bool Rest = false,
     BattleRules? BattleRules = null);
 
 /// <summary>How a script is presented (the original's <c>start_func</c>).</summary>
@@ -106,7 +106,7 @@ public sealed record ScriptNode(
 
 /// <summary>A range of values a Case, or a trigger's condition, matches.</summary>
 /// <param name="Max">Inclusive. Null for no upper bound.</param>
-public sealed record ScriptRange(int Min, int? Max = null)
+public sealed record ScriptRange([property: KeepZero] int Min, int? Max = null)
 {
     public bool Holds(int value) => Min <= value && (Max is not { } max || value <= max);
 }

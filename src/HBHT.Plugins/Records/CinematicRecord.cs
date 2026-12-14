@@ -45,7 +45,7 @@ public sealed record CinematicShot(
 /// What it says. <c>{player}</c> stands for the party leader's name, as in a script's text, and <c>{PLAYER}</c> for it in capitals.
 /// The original's captions say "Alaron" and "ALARON" there, which it replaces as it plays them (<c>Text.ReplaceAll</c>, <c>0x800548f0</c>).
 /// </param>
-public sealed record CinematicCaption(int Start, int End, string Text);
+public sealed record CinematicCaption([property: KeepZero] int Start, [property: KeepZero] int End, string Text);
 
 /// <summary>The colour a cinematic's fade goes to. <see cref="Clear"/> fades from the colour on screen back to the picture.</summary>
 public enum CinematicFadeColor
@@ -57,4 +57,4 @@ public enum CinematicFadeColor
 }
 
 /// <summary>A fade during a shot, from <paramref name="Start"/> over <paramref name="Length"/>, its colour held <paramref name="Hold"/> more.</summary>
-public sealed record CinematicFade(CinematicFadeColor Color, int Start, int Length, int Hold);
+public sealed record CinematicFade(CinematicFadeColor Color, [property: KeepZero] int Start, int Length, int Hold);

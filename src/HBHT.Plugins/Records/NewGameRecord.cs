@@ -45,4 +45,4 @@ public sealed record NewGameRecord(
 /// <summary>A date and hour on the calendar (<see cref="CalendarRecord"/>), each counted from 0.</summary>
 /// <param name="Week">The week of the season.</param>
 /// <param name="Day">The day of the week.</param>
-public sealed record StartDate(int Season, int Week, int Day, int Hour);
+public sealed record StartDate([property: KeepZero] int Season, [property: KeepZero] int Week, [property: KeepZero] int Day, [property: KeepZero] int Hour);

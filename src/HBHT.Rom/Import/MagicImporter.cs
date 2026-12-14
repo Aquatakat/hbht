@@ -278,7 +278,7 @@ internal static class MagicImporter
                 throw new InvalidDataException($"{s.Id} ({s.Name}) is an area, but the code keys the area by kind {AreaKind}, not {s.Position}.");
             return s with
             {
-                Effects = fact.Effects, Duration = fact.Duration, Resisted = fact.Resisted,
+                Effects = fact.Effects is { Count: > 0 } ? fact.Effects : null, Duration = fact.Duration, Resisted = fact.Resisted,
                 NotResistedBy = fact.NotResistedBy, Filter = fact.Filter, Appeal = fact.Ai,
                 Targeting = Targeting(s.Targeting, fact),
             };

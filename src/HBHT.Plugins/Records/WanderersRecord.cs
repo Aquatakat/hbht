@@ -18,7 +18,7 @@ public sealed record WanderersRecord(
     NoticeRules Notice,
     SneakRule Sneak,
     ChaseRules Chase,
-    float Face)
+    [property: KeepZero] float Face)
 {
     /// <summary>What a wanderer plays by when it names none: <c>aidyn:wanderers/0</c>.</summary>
     public static RecordId Default { get; } = RecordId.Decimal(RecordTypes.Wanderers, 0);

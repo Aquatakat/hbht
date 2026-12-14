@@ -29,11 +29,9 @@ public sealed class MagicImportTests(Na10Import fixture)
     public void EverySpellHasItsFacts()
     {
         Assert.Equal(59, Spells.Count);
-        Assert.All(Spells, s =>
-        {
-            Assert.NotNull(s.Effects);
-            Assert.NotNull(s.Appeal);
-        });
+        // Detecting Traps and Opening have none, which the record leaves out (docs/systems/plugins.md#how-records-are-written).
+        Assert.Equal([0x030F, 0x0311], Spells.Where(s => s.Effects is null).Select(Number));
+        Assert.All(Spells, s => Assert.NotNull(s.Appeal));
         // The ROM's 59 IDs run 0x0300 to 0x033F with five gaps.
         Assert.All(new[] { 0x0307, 0x030B, 0x030E, 0x0325, 0x032C }, id => Assert.DoesNotContain(Spell(id), Spells.Select(s => s.Id)));
         Assert.All(Spells, s => Assert.InRange(Number(s), 0x0300, 0x033F));
@@ -173,8 +171,8 @@ public sealed class MagicImportTests(Na10Import fixture)
         ];
         Assert.Equal(once.Order(), Spells.Where(s => s.Duration is null).Select(Number).Order());
         Assert.All(Spells.Where(s => Number(s) != 0x0333 && s.Duration is not null), s => Assert.Equal(new EffectDuration(PerLevel: 1800), s.Duration));
-        Assert.Empty(Get(0x030F).Effects!);
-        Assert.Empty(Get(0x0311).Effects!);
+        Assert.Null(Get(0x030F).Effects);
+        Assert.Null(Get(0x0311).Effects);
     }
 
     [Fact]

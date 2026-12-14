@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
 using System.Numerics;
 using System.Text.Json;
 using HBHT.Plugins;
@@ -120,8 +122,25 @@ internal sealed class ImportContext(RomImage rom, string staging, IProgress<stri
     /// <summary>Writes <paramref name="value"/> as JSON at <paramref name="path"/> under the staging folder.</summary>
     public void WriteJson<T>(string path, T value) => Write(Path.Combine(Staging, path), JsonSerializer.SerializeToUtf8Bytes(value, PluginJson.Options));
 
-    /// <summary>Writes the record file <paramref name="file"/>, under <c>records/</c>.</summary>
-    public void WriteRecords<T>(string file, T value) => WriteJson(Path.Combine("records", file), value);
+    /// <summary>Writes the record file <paramref name="file"/>, under <c>records/</c>, and keeps what each of its records holds (<see cref="Built"/>).</summary>
+    public void WriteRecords<T>(string file, T value)
+    {
+        WriteJson(Path.Combine("records", file), value);
+        var complete = JsonSerializer.SerializeToNode(value, PluginJson.Complete);
+        foreach (var record in complete is JsonArray records ? records.OfType<JsonObject>() : complete is JsonObject one ? [one] : [])
+        {
+            if (!_built.TryAdd(RecordId.Parse((string)record["id"]!), record))
+                throw new InvalidDataException($"{file}: the importer wrote {record["id"]} twice.");
+        }
+    }
+
+    private readonly ConcurrentDictionary<RecordId, JsonObject> _built = new();
+
+    /// <summary>
+    /// Every record written, by ID, with every field it holds (<see cref="PluginJson.Complete"/>), which the import compares what it
+    /// reads back with.
+    /// </summary>
+    public IReadOnlyDictionary<RecordId, JsonObject> Built => _built;
 
     /// <summary>
     /// Writes each of <paramref name="records"/>, of a type with a <see cref="RecordTypeInfo.LazyFolder"/>, a file of its own named for its key

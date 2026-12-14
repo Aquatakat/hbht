@@ -151,7 +151,7 @@ public sealed record PoisonEffect(Magnitude Amount) : Effect;
 /// </summary>
 /// <param name="PerMargin">Hit points for each point of the cast's margin after the resist step; a potion's margin is 0, an enchantment's its level.</param>
 public sealed record HealPerRoundEffect(bool DayOnly = true, Magnitude? Amount = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int PerMargin = 0) : Effect;
+    int PerMargin = 0) : Effect;
 
 /// <summary>
 /// Heals once: a share of the maximum hit points, drawn whole from <c>Low</c>–<c>High</c> percent (<c>Entity::HealByPotion</c>), the
@@ -159,8 +159,8 @@ public sealed record HealPerRoundEffect(bool DayOnly = true, Magnitude? Amount =
 /// level of Healer) and Heal With Herbs (4 a step of its check). Nothing where healing is barred (the Shadow's battle).
 /// </summary>
 public sealed record HealEffect(
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Low = 0,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int High = 0,
+    int Low = 0,
+    int High = 0,
     Magnitude? Amount = null) : Effect;
 
 /// <summary>
@@ -226,7 +226,7 @@ public sealed record DispelEffect(RecordId School) : Effect;
 /// The hour the sky eases to as it's cast, 0 to 24, ahead of the hour now or back (<c>World.SetTimeOfDayGoal</c> from <c>CombatSpellFx.Start</c>):
 /// Darkness's 24, the coming midnight (1.0 at <c>0x8008C604</c>), and Light's 12, noon (0.5 at <c>0x8008C624</c>).
 /// </param>
-public sealed record PartOfDayEffect(PartOfDay Part, float SkyHour) : Effect;
+public sealed record PartOfDayEffect(PartOfDay Part, [property: KeepZero] float SkyHour) : Effect;
 
 /// <summary>
 /// When a hit would kill the target, it heals <paramref name="Amount"/> at the level and <paramref name="PerMargin"/> times the cast's
@@ -234,7 +234,7 @@ public sealed record PartOfDayEffect(PartOfDay Part, float SkyHour) : Effect;
 /// </summary>
 /// <param name="PerMargin">Hit points for each point of the cast's margin after the resist step; a potion's margin is 0, an enchantment's its level.</param>
 public sealed record CheatDeathEffect(Magnitude? Amount = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int PerMargin = 0) : Effect;
+    int PerMargin = 0) : Effect;
 
 /// <summary>Adds to the target's counter, which a resist roll spends to turn a spell away (<c>Combatant</c> <c>+0x28</c>). Mirror, 3 a level.</summary>
 public sealed record ReflectEffect(Magnitude Amount) : Effect;
@@ -408,7 +408,7 @@ public sealed record MagicRecord(
 public sealed record MagicPresentation(
     RecordId? Caster = null,
     RecordId? Target = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool TargetAtHead = false,
+    bool TargetAtHead = false,
     RecordId? Aura = null,
     RecordId? Sound = null);
 

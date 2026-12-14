@@ -165,7 +165,7 @@ public record ScriptOp
     /// <param name="Ticks">How long it takes; without, the latest <see cref="CameraTime"/>'s.</param>
     public sealed record CameraTurnTo(
         int? Ticks = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Steady = false) : CameraMove;
+        bool Steady = false) : CameraMove;
 
     /// <summary>The camera moves to the mark or the actor's eyes over <see cref="Ticks"/>, eased (12 and 13).</summary>
     /// <param name="Ticks">How long it takes; without, the latest <see cref="CameraTime"/>'s.</param>
@@ -184,13 +184,13 @@ public record ScriptOp
     }
 
     /// <summary>The actor, one of the script's <see cref="ScriptRecord.Actors"/>, appears standing at the mark (18).</summary>
-    public sealed record ActorSpawn(RecordId Actor, int Mark) : ScriptOp
+    public sealed record ActorSpawn(RecordId Actor, [property: KeepZero] int Mark) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
     }
 
     /// <summary>The actor turns to face the mark (17).</summary>
-    public sealed record ActorFace(RecordId Actor, int Mark) : ScriptOp
+    public sealed record ActorFace(RecordId Actor, [property: KeepZero] int Mark) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
     }
@@ -211,13 +211,13 @@ public record ScriptOp
     }
 
     /// <summary>The battle's collision byte (20).</summary>
-    public sealed record BattleCollisionByte(int Value) : ScriptOp
+    public sealed record BattleCollisionByte([property: KeepZero] int Value) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
     }
 
     /// <summary>The battle's animation byte (22).</summary>
-    public sealed record BattleAnimationByte(int Value) : ScriptOp
+    public sealed record BattleAnimationByte([property: KeepZero] int Value) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
     }
@@ -372,13 +372,13 @@ public record ScriptOp
     }
 
     /// <summary>The actor walks to the mark, and the script waits until it's there unless <see cref="Wait"/> is false (40).</summary>
-    public sealed record ActorWalkTo(RecordId Actor, int Mark, bool? Wait = null) : ScriptOp
+    public sealed record ActorWalkTo(RecordId Actor, [property: KeepZero] int Mark, bool? Wait = null) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }
 
     /// <summary>The actor runs to the mark, and the script waits until it's there unless <see cref="Wait"/> is false (41).</summary>
-    public sealed record ActorRunTo(RecordId Actor, int Mark, bool? Wait = null) : ScriptOp
+    public sealed record ActorRunTo(RecordId Actor, [property: KeepZero] int Mark, bool? Wait = null) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }
@@ -393,7 +393,7 @@ public record ScriptOp
     }
 
     /// <summary>Plays an entry of the script sound table (<c>sounds.script</c>) (43).</summary>
-    public sealed record SoundPlay(int Sound) : ScriptOp
+    public sealed record SoundPlay([property: KeepZero] int Sound) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }
@@ -500,7 +500,7 @@ public record ScriptOp
     }
 
     /// <summary>The credits roll; the ending's can't be skipped, end with "The End", and end the game. Takes over.</summary>
-    public sealed record CreditsRoll([property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Ending = false) : ScriptOp
+    public sealed record CreditsRoll(bool Ending = false) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Trigger;
     }

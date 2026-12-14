@@ -18,7 +18,7 @@ namespace HBHT.Plugins.Records;
 /// when false.
 /// </param>
 public sealed record BackdropRecord(RecordId Id, RecordId Picture, Rgba Text, Rgba PulseFrom, Rgba PulseTo, TextShadow? Shadow = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Narrow = false);
+    bool Narrow = false);
 
 /// <summary>A shadow drawn under text, in its colour and offset by so many pixels (<c>WidgetShadowText</c>).</summary>
 public readonly record struct TextShadow(Rgba Color, int X, int Y);

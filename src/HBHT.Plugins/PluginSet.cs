@@ -957,8 +957,8 @@ public sealed class PluginSet
 /// value, an object merges field by field and <c>null</c> removes a field, except that a keyed list
 /// (<see cref="KeyedListAttribute"/>) merges element by element. Each element of the patch's list names its element by
 /// the key fields: one the record has merges into it as an object does, one it lacks is added at the end, and one with
-/// <c>"$remove": true</c> is removed. A keyed list patched with something other than a list, or whose record lacks the
-/// list, is replaced like any other value.
+/// <c>"$remove": true</c> is removed. A record that lacks the list has it empty (docs/systems/plugins.md#how-records-are-written), so the
+/// patch's elements are added to an empty one. A keyed list patched with something other than a list is replaced like any other value.
 /// </summary>
 public static class MergePatch
 {
@@ -981,7 +981,7 @@ public static class MergePatch
                 continue;
             var path = prefix + field;
             var property = RecordSchema.Find(type, field);
-            if (property?.Keyed is { } keyed && value is JsonArray elements && target[field] is JsonArray existing)
+            if (property?.Keyed is { } keyed && value is JsonArray elements && (target[field] ?? (target[field] = new JsonArray())) is JsonArray existing)
             {
                 foreach (var element in elements)
                     ApplyElement(existing, element, keyed, path, touched);

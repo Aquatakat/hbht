@@ -44,8 +44,8 @@ public sealed record SpawnRules(
     IReadOnlyDictionary<RecordId, int> Paces,
     IReadOnlyList<int> Reserves,
     IReadOnlyList<Approach> Approaches,
-    int Facing,
-    int Behind,
+    [property: KeepZero] int Facing,
+    [property: KeepZero] int Behind,
     int Ambush,
     IReadOnlyList<int> RangerShifts)
 {
@@ -89,7 +89,7 @@ public sealed record SpawnRules(
 public sealed record Approach(DirectionRange Party, DirectionRange Enemies, bool IsAmbush = false);
 
 /// <summary>The directions a combatant may face, one drawn from <paramref name="From"/> to <paramref name="To"/> (<c>Rng.Range</c>).</summary>
-public sealed record DirectionRange(int From, int To);
+public sealed record DirectionRange([property: KeepZero] int From, [property: KeepZero] int To);
 
 /// <summary>
 /// Whether the party may flee a battle by where it comes from (<c>BattleSetup.FromMonsterParty</c>, <c>CampEncounters.Load</c>,

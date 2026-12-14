@@ -30,11 +30,11 @@ public sealed record SkyRecord(
 /// <param name="Image">What it's drawn with. The moon's is its full phase; <see cref="SkyRecord.MoonPhases"/> has the rest.</param>
 /// <param name="Scale">The image's scale on the 320 × 240 screen. Stars are 0.19 (<c>Skyobjects::Init</c> overrides the table's 0.2).</param>
 /// <param name="Color">Its colour and alpha. The sun is drawn in the sky's sun colour instead, and stars twinkle in greys.</param>
-public record SkyBody(RecordId Image, float Scale, float Azimuth, Rgba Color);
+public record SkyBody(RecordId Image, float Scale, [property: KeepZero] float Azimuth, Rgba Color);
 
 /// <summary>A star: a <see cref="SkyBody"/> at a height of its own.</summary>
 /// <param name="Height">How high it stands, in degrees.</param>
-public sealed record SkyStar(RecordId Image, float Scale, float Height, float Azimuth, Rgba Color) : SkyBody(Image, Scale, Azimuth, Color);
+public sealed record SkyStar(RecordId Image, float Scale, [property: KeepZero] float Height, float Azimuth, Rgba Color) : SkyBody(Image, Scale, Azimuth, Color);
 
 /// <summary>The moon's images by phase (<c>Skyobjects::Init</c>, <c>World::set_moonPhase</c>).</summary>
 public sealed record MoonImages(RecordId New, RecordId WaxingCrescent, RecordId WaningCrescent, RecordId FirstQuarter, RecordId ThirdQuarter, RecordId Full);
@@ -50,7 +50,7 @@ public sealed record MoonImages(RecordId New, RecordId WaxingCrescent, RecordId 
 /// The cloud cover from which it shows, 0.2 to 1 (<c>cloudStruct.f3</c>, against <c>gGlobals.cloudsFloat</c>,
 /// which nothing sets from 1, so all show).
 /// </param>
-public sealed record Cloud(int Image, float X, float Z, byte Alpha, float Cover);
+public sealed record Cloud([property: KeepZero] int Image, [property: KeepZero] float X, [property: KeepZero] float Z, byte Alpha, float Cover);
 
 /// <summary>
 /// One of the lens flare's images (<c>lensflare_data</c>), drawn along the line from the middle of
@@ -59,4 +59,4 @@ public sealed record Cloud(int Image, float X, float Z, byte Alpha, float Cover)
 /// <param name="Image">Which of <see cref="SkyRecord.FlareImages"/>.</param>
 /// <param name="Distance">How far along the line, as a multiple of the sun's distance from the middle.</param>
 /// <param name="Scale">Its scale when the sun is 80 or more from the middle; nearer, it shrinks, and it isn't drawn at 0.2 or less.</param>
-public sealed record FlarePiece(int Image, float Distance, float Scale, Rgba Color);
+public sealed record FlarePiece([property: KeepZero] int Image, float Distance, float Scale, Rgba Color);

@@ -67,7 +67,7 @@ public sealed record WeatherRecord(
     PrecipitationLook? Snow = null);
 
 /// <summary>A value the weather draws evenly from <paramref name="Min"/> to <paramref name="Max"/>.</summary>
-public sealed record WeatherRange(float Min, float Max);
+public sealed record WeatherRange([property: KeepZero] float Min, [property: KeepZero] float Max);
 
 /// <summary>
 /// How rain or snow is drawn: the particles of two emitters, one of drops that fall and one of the splashes they make
@@ -125,7 +125,7 @@ public sealed record PrecipitationLook(
 /// Rain's own splashes (a look's <see cref="PrecipitationLook.Splashes"/>) land from <paramref name="Nearest"/> to this share of
 /// <paramref name="Spread"/> from the centre: 0.5 (<c>0x800ce098</c>), so 10.
 /// </param>
-public sealed record PrecipitationArea(float Spread, float Nearest, float Ahead, float Above, float AboveLess, float Start, float Splashes);
+public sealed record PrecipitationArea(float Spread, float Nearest, float Ahead, float Above, float AboveLess, [property: KeepZero] float Start, float Splashes);
 
 /// <summary>A colour from 0 to 1 a channel, as the original keeps it in floats.</summary>
-public sealed record FloatColor(float R, float G, float B, float A);
+public sealed record FloatColor([property: KeepZero] float R, [property: KeepZero] float G, [property: KeepZero] float B, [property: KeepZero] float A);

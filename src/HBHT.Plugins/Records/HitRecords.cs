@@ -59,7 +59,7 @@ public sealed record DamageFormula(
     int Sides,
     IReadOnlyList<FormulaTerm> Terms,
     int Least = 0,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Frontal = false);
+    bool Frontal = false);
 
 /// <summary>
 /// Protection against a blow (<c>Combatant.ProtectionVsAttack</c>, <c>0x8005F71C</c>): the <see cref="Terms"/>, read of the one
@@ -186,13 +186,13 @@ public sealed record FormulaTerm(
     RecordId? Stat = null,
     RecordId? Skill = null,
     FormulaQuantity? Of = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Base = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Target = false,
+    bool Base = false,
+    bool Target = false,
     RecordId? BySkill = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Less = 0,
+    int Less = 0,
     int? Over = null,
     int? Times = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Plus = 0,
+    int Plus = 0,
     HitCondition? When = null,
     int? Beyond = null) : IFormulaRead;
 
@@ -209,7 +209,7 @@ public sealed record FormulaFactor(
     RecordId? Stat = null,
     RecordId? Skill = null,
     FormulaQuantity? Of = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Base = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Target = false,
+    bool Base = false,
+    bool Target = false,
     HitCondition? When = null,
     int? Beyond = null) : IFormulaRead;

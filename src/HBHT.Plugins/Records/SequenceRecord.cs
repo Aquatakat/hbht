@@ -11,7 +11,7 @@ public sealed record SequenceRecord(
     RecordId Id,
     int Tracks,
     IReadOnlyList<SequenceInstrument> Instruments,
-    int LoopPosition = 0);
+    [property: KeepZero] int LoopPosition = 0);
 
 /// <summary>A sample a sequence plays, and its loop.</summary>
 /// <param name="Sample">An <c>aidyn:sample/…</c>, a mono WAV asset.</param>
@@ -22,4 +22,4 @@ public sealed record SequenceInstrument(RecordId Sample, SampleLoop? Loop = null
 /// Where a sample loops, in samples: on reaching <paramref name="End"/> it goes back to
 /// <paramref name="Start"/>, for ever, until the note stops.
 /// </summary>
-public sealed record SampleLoop(int Start, int End);
+public sealed record SampleLoop([property: KeepZero] int Start, [property: KeepZero] int End);

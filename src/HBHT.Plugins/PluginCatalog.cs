@@ -167,8 +167,9 @@ public sealed class PluginCatalog
             case RecordTypes.Chunk:
                 if (chunks.CellOf(id) is { } cell && plugins.TryGet<MapSetRecord>(cell.MapSet) is { } set)
                     parts.Add($"{set.Label} {ChunkRecord.NameOf(cell.Row, cell.Column)}");
-                if (json?["objects"] is JsonArray objects)
+                if (json is not null)
                 {
+                    var objects = json["objects"] as JsonArray ?? [];
                     parts.Add(objects.Count == 0 ? "no objects" : string.Join(", ", objects.OfType<JsonObject>()
                         .GroupBy(o => (string?)o["type"] ?? "?").Select(g => Plural(g.Count(), MapObjectKinds.Name(g.Key).ToLowerInvariant()))));
                 }
@@ -179,7 +180,7 @@ public sealed class PluginCatalog
                     parts.Add($"head {Key(head["scene"])}");
                 break;
             case RecordTypes.Terrain when json is not null:
-                parts.Add($"sky {Key(json["sky"])}" + ((bool?)json["skyDrawn"] == false ? ", not drawn" : ""));
+                parts.Add($"sky {Key(json["sky"])}" + ((bool?)json["skyDrawn"] != true ? ", not drawn" : ""));
                 break;
             case RecordTypes.Flag when json is not null:
                 if (json["formula"] is JsonObject formula)
@@ -214,7 +215,7 @@ public sealed class PluginCatalog
                 parts.Add($"{(string?)json["name"]}, cap {(int?)json["baseCap"]}/{(int?)json["cap"]}");
                 break;
             case RecordTypes.Skill or RecordTypes.WeaponSkill when json is not null:
-                parts.Add($"{(string?)json["name"]}, training cost {(int?)json["trainingCost"]}");
+                parts.Add($"{(string?)json["name"]}, training cost {(int?)json["trainingCost"] ?? 0}");
                 break;
             case RecordTypes.Progression when json is not null:
                 parts.Add(Count(json["levels"], "level"));

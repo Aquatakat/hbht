@@ -39,7 +39,7 @@ namespace HBHT.Plugins.Records;
 /// <see cref="CampingRecord.AmbushLevels"/>' first, then each after, and the last for any above (the camp encounters,
 /// <c>CampEncounters.Load</c>). Empty if not given: no ambush comes.
 /// </param>
-public sealed record TerrainRecord(RecordId Id, RecordId Sky, bool SkyDrawn, TerrainCamera Camera, float Camp = 0, int Precipitation = 0,
+public sealed record TerrainRecord(RecordId Id, RecordId Sky, bool SkyDrawn, TerrainCamera Camera, float Camp = 0, [property: KeepZero] int Precipitation = 0,
     float PrecipitationScale = 0, bool Snow = false, IReadOnlyList<IReadOnlyList<RecordId>>? Arenas = null,
     IReadOnlyList<CampAmbush>? Ambushes = null)
 {

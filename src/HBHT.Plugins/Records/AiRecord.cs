@@ -145,7 +145,7 @@ public sealed record MoraleCheck(IReadOnlyList<MoraleCondition> When, IReadOnlyL
 public sealed record MoraleRow(
     MoraleCondition When,
     int Change,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Own = false,
+    bool Own = false,
     int? Least = null,
     int? Most = null);
 

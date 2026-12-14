@@ -20,11 +20,11 @@ public sealed record WorldMapRecord(
     RecordId Marker,
     RecordId MapSet,
     Vector2 Origin,
-    int FirstColumn,
+    [property: KeepZero] int FirstColumn,
     Vector2 Step);
 
 /// <summary>A region of the world map, shown while <paramref name="Flag"/> is set.</summary>
-public sealed record MapPiece(RecordId Flag, RecordId Image, int X, int Y);
+public sealed record MapPiece(RecordId Flag, RecordId Image, [property: KeepZero] int X, [property: KeepZero] int Y);
 
 /// <summary>A town's name and dot on the world map.</summary>
-public sealed record MapTown(RecordId Image, int X, int Y);
+public sealed record MapTown(RecordId Image, [property: KeepZero] int X, [property: KeepZero] int Y);

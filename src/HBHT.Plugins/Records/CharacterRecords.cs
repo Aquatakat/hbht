@@ -231,7 +231,7 @@ public enum EntityCategory
 
 /// <param name="Damage">What that element's damage is multiplied by, in quarters in the original.</param>
 /// <param name="Element">The element (<c>aidyn:element/n</c>).</param>
-public sealed record Resistance(RecordId Element, float Damage);
+public sealed record Resistance(RecordId Element, [property: KeepZero] float Damage);
 
 /// <summary>The six attributes, as the original numbers them (stats 0–5), as a save holds them.</summary>
 public sealed record Attributes(int Intelligence, int Willpower, int Dexterity, int Endurance, int Strength, int Stamina);
@@ -552,10 +552,10 @@ public sealed record SpellRecord(
 public sealed record SpellTargeting(
     SpellTargetType Type,
     SpellTargetCount Count,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Placed = false,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Blast = false,
+    bool Placed = false,
+    bool Blast = false,
     Magnitude? Radius = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool AnyDistance = false);
+    bool AnyDistance = false);
 
 /// <summary>How many targets a spell takes.</summary>
 public enum SpellTargetCount

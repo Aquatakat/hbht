@@ -19,7 +19,7 @@ public sealed record RoundRules(RecordId TurnsBy, IReadOnlyList<RecordId> Acting
 /// One of a stat's bands of turns a round: from a value of <paramref name="From"/> up to the next band's, <paramref name="Turns"/> a
 /// round, or in every other round <paramref name="Alternate"/> if it's given.
 /// </summary>
-public sealed record TurnBand(int From, int Turns, int? Alternate = null);
+public sealed record TurnBand([property: KeepZero] int From, int Turns, int? Alternate = null);
 
 /// <summary>
 /// A combatant's field, how far it may walk in its turn, and how near is in reach (docs/systems/combat.md#a-turn), on the combat record
@@ -74,7 +74,7 @@ public sealed record BattleRewards(bool Shared, bool FledPay);
 /// <param name="Above">The points at <paramref name="Below"/> and up.</param>
 /// <param name="Failed">What a miss or a failed cast multiplies the points by, truncated: a half.</param>
 /// <param name="Share">What the points are multiplied by, truncated, for the d100 to come at or under: a tenth.</param>
-public sealed record UseImprovement(int From, int Below, int Above, float Failed, float Share)
+public sealed record UseImprovement([property: KeepZero] int From, int Below, int Above, float Failed, float Share)
 {
     /// <summary>What a d100 must come at or under to raise something at <paramref name="level"/>.</summary>
     public int Chance(int level, bool made)

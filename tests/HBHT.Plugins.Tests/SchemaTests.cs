@@ -11,7 +11,8 @@ public sealed class SchemaTests
     {
         var schema = RecordSchema.JsonSchema(typeof(ShopRecord));
         Assert.Equal("https://json-schema.org/draft/2020-12/schema", (string)schema["$schema"]!);
-        Assert.Equal(["id", "shopkeeper", "stock"], schema["required"]!.AsArray().Select(r => (string)r!));
+        // A shop with no stock leaves its stock out, as an empty list (docs/systems/plugins.md#how-records-are-written).
+        Assert.Equal(["id", "shopkeeper"], schema["required"]!.AsArray().Select(r => (string)r!));
         Assert.False((bool)schema["additionalProperties"]!);
         var properties = schema["properties"]!.AsObject();
         Assert.Equal(["$schema", "id", "shopkeeper", "stock"], properties.Select(p => p.Key));

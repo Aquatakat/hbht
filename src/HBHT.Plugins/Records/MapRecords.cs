@@ -50,7 +50,7 @@ public sealed record MapSetRecord(
 /// <param name="Portal">The number the code is asked for: 0, or 1 in the Misc interiors. A Battle arena's is its number.</param>
 /// <param name="Row">As in <see cref="ChunkRecord.Row"/>.</param>
 /// <param name="Position">Where in the chunk, x and z.</param>
-public sealed record SpawnPoint(int Portal, int Row, int Column, Vector2 Position);
+public sealed record SpawnPoint(int Portal, [property: KeepZero] int Row, [property: KeepZero] int Column, Vector2 Position);
 
 /// <summary>
 /// One cell of a map set (<c>aidyn:chunk/&lt;set&gt;/&lt;name&gt;</c>, docs/formats/maps.md#chunks-in-the-base-plugin): its scenery, its collision, and its map objects. The
@@ -99,8 +99,8 @@ public sealed record SpawnPoint(int Portal, int Row, int Column, Vector2 Positio
 public sealed record ChunkRecord(
     RecordId Id,
     RecordId MapSet,
-    int Row,
-    int Column,
+    [property: KeepZero] int Row,
+    [property: KeepZero] int Column,
     RecordId Terrain,
     [property: KeyedList(nameof(MapObject.Index)), JsonPropertyOrder(2)] IReadOnlyList<MapObject> Objects,
     RecordId? Collision = null,
@@ -110,7 +110,7 @@ public sealed record ChunkRecord(
     RecordId? Region = null,
     SceneSwap? Swap = null,
     RecordId? Fill = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Extended = false,
+    bool Extended = false,
     IReadOnlyList<RecordId>? Shows = null,
     [property: JsonPropertyOrder(1)] ObjectGrid? Grid = null)
 {
@@ -237,13 +237,13 @@ public sealed record MinimapPlan(IReadOnlyList<MinimapSection> Sections, IReadOn
 /// <param name="Row">The row in its map set, counting from 1 for A, of the chunk the piece is for.</param>
 /// <param name="Group">Pieces drawn together: a floor or a building.</param>
 /// <param name="Seen">Whether it's seen from the start.</param>
-public sealed record MinimapSection(int Row, int Column, int Group, RecordId Image, int X, int Y, bool Seen = false);
+public sealed record MinimapSection([property: KeepZero] int Row, [property: KeepZero] int Column, [property: KeepZero] int Group, RecordId Image, [property: KeepZero] int X, [property: KeepZero] int Y, bool Seen = false);
 
 /// <summary>
 /// In the chunk at <paramref name="Row"/> and <paramref name="Column"/> of its map set, chooses piece <paramref name="Section"/>, or
 /// none when it's null, while <paramref name="Flag"/> is set and the player is within <paramref name="Bounds"/>.
 /// </summary>
-public sealed record MinimapRule(int Row, int Column, int? Section, RecordId? Flag = null, IReadOnlyList<MinimapBound>? Bounds = null);
+public sealed record MinimapRule([property: KeepZero] int Row, [property: KeepZero] int Column, int? Section, RecordId? Flag = null, IReadOnlyList<MinimapBound>? Bounds = null);
 
 /// <summary>A bound on where the player stands in the chunk, in its own coordinates: below a value, above one, or both.</summary>
 public sealed record MinimapBound(MinimapAxis Axis, float? Below = null, float? Above = null);
@@ -367,7 +367,6 @@ public record MapObject(
     /// rather than when the player uses it. A tangible teleporter skips its lock, trap and secret.
     /// </summary>
     [JsonPropertyOrder(-1)]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Tangible { get; init; }
 
     /// <summary>
@@ -412,7 +411,6 @@ public sealed record SceneModel(RecordId Model, float DrawDistance)
     /// path lights (<c>0x1910</c>) is one, a grey quad whose model is hidden, which only marks where the light goes
     /// out. The nearest detail draws nothing where the original draws only it (<c>ObjectDistance.NearestDetail</c>).
     /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Empty { get; init; }
 }
 
@@ -441,7 +439,6 @@ public sealed record SceneObject(
     /// for the objects whose second model is <c>BORG5_OrianaLight</c> (0x374A), Oriana's path lights, testing that
     /// index in <c>RenderVoxelScenes</c>; the importer marks them.
     /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool GoesOut { get; init; }
 
     /// <summary>
@@ -529,8 +526,8 @@ public sealed record LightObject(
     Rgba To,
     LightKind Kind,
     float Speed,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Occludable,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool FacesCamera = false) : MapObject(Index, Position, Radius, Visible);
+    bool Occludable,
+    bool FacesCamera = false) : MapObject(Index, Position, Radius, Visible);
 
 /// <summary>How a sound plays (the original's <c>VoxAudioFlags</c>).</summary>
 [Flags]
@@ -740,11 +737,9 @@ public sealed record NpcObject(
     public RecordId? Loot { get; init; }
 
     /// <summary>A battle with fewer enemies than this, after the random extras, has none. 0 if not given.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int MinSize { get; init; }
 
     /// <summary>The most enemies its battle has. 0 if not given.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int MaxSize { get; init; }
 
     /// <summary>The flag winning the battle its script starts sets (the original's flag C), which the battle's rules keyed on.</summary>
@@ -789,7 +784,7 @@ public sealed record ReferencePointObject(
     Vector3 Position,
     float Radius,
     FlagGate? Visible,
-    int Mark,
+    [property: KeepZero] int Mark,
     string Name,
     Vector3? Facing) : MapObject(Index, Position, Radius, Visible);
 
@@ -882,9 +877,9 @@ public sealed record CameraObject(
     FlagGate? Visible,
     RecordId? RefPoint,
     CameraFlags Flags,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] float Ticks = 0,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] float Pitch = 0,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] float Distance = 0) : MapObject(Index, Position, Radius, Visible);
+    float Ticks = 0,
+    [property: KeepZero] float Pitch = 0,
+    float Distance = 0) : MapObject(Index, Position, Radius, Visible);
 
 /// <summary>
 /// Starts a script while <see cref="MapObject.Enabled"/> holds: when the player uses it, walks
@@ -904,7 +899,7 @@ public sealed record ScriptObject(
     FlagGate? Visible,
     RecordId Plays,
     RecordId? Stage,
-    int Marks,
+    [property: KeepZero] int Marks,
     string Name) : MapObject(Index, Position, Radius, Visible);
 
 /// <summary>

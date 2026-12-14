@@ -41,7 +41,7 @@ public sealed record TextCard(int Hold, RecordId Strings, IReadOnlyList<int>? Ga
 /// <param name="Turn">How far the camera goes round a tick, in degrees.</param>
 /// <param name="Distance">How far out from the origin it is, across the ground.</param>
 /// <param name="Height">How far above it.</param>
-public sealed record SceneCard(int Hold, RecordId Scene, RecordId? Caption, float Turn, float Distance, float Height) : TitleCard(Hold);
+public sealed record SceneCard(int Hold, RecordId Scene, RecordId? Caption, [property: KeepZero] float Turn, float Distance, float Height) : TitleCard(Hold);
 
 /// <summary>
 /// One fly-through: a camera animation over a map set, drawn with the 3×3 chunks round <paramref name="Chunk"/>.
