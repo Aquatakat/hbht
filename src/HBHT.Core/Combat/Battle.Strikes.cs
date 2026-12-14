@@ -205,10 +205,10 @@ public sealed partial class Battle
         if (element is not { } e)
             return damage;
         float? product = null;
-        foreach (var resistance in t.Sheet.Sheet.Resistances.Concat(t.Sheet.Equipment.Resistances))
+        foreach (var (resisted, resists) in t.Sheet.Sheet.Resistances.Concat(t.Sheet.Equipment.Resistances))
         {
-            if (t.Sheet.Rules.Elements.GetValueOrDefault(resistance.Element)?.Meets(e) ?? resistance.Element == e)
-                product = (product ?? 1) * resistance.Damage;
+            if (t.Sheet.Rules.Elements.GetValueOrDefault(resisted)?.Meets(e) ?? resisted == e)
+                product = (product ?? 1) * resists;
         }
         if (product is not { } multiplier)
             return damage;

@@ -438,10 +438,10 @@ public sealed partial class Battle
             lines.Add(Fill(text.Level, SenseAuraText.LevelName, target.Sheet.Stats.Base(Stat.Level)));
         if (level >= shows.Resistances)
         {
-            foreach (var resistance in target.Sheet.Sheet.Resistances.Take(2))
+            foreach (var (element, damage) in target.Sheet.Sheet.Resistances.Take(2))
             {
-                var form = resistance.Damage <= 0 ? text.Immune : resistance.Damage < text.ResistantBelow ? text.Resistant : text.Vulnerable;
-                var name = target.Sheet.Rules.Elements.GetValueOrDefault(resistance.Element)?.Name ?? resistance.Element.Key;
+                var form = damage <= 0 ? text.Immune : damage < text.ResistantBelow ? text.Resistant : text.Vulnerable;
+                var name = target.Sheet.Rules.Elements.GetValueOrDefault(element)?.Name ?? element.Key;
                 lines.Add((form ?? "").Replace(SenseAuraText.ElementName, name, StringComparison.Ordinal));
             }
         }

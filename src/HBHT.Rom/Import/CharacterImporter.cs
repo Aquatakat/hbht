@@ -211,12 +211,12 @@ internal static class CharacterImporter
         var category = (EntityCategory)e.Category;
         if (!Enum.IsDefined(category))
             throw new InvalidDataException($"Entity {e.Id} is in category {e.Category}.");
-        var spells = new List<KnownSpell>();
+        var spells = new Dictionary<RecordId, int>();
         for (var i = 0; i < e.Spells.Count; i++)
         {
-            // Empty slots keep their level byte, usually 10, but name no spell.
+            // Empty slots keep their level byte, usually 10, but name no spell. No entity knows a spell twice.
             if (!e.Spells[i].IsNone)
-                spells.Add(new KnownSpell(Record(e.Spells[i], DbType.Spell, e.Id), e.SpellLevels[i]));
+                spells.Add(Record(e.Spells[i], DbType.Spell, e.Id), e.SpellLevels[i]);
         }
         if (e.Weapons.Count != 3)
             throw new InvalidDataException($"Entity {e.Id} has {e.Weapons.Count} weapon slots.");
@@ -229,7 +229,7 @@ internal static class CharacterImporter
             e.Armor.IsNone ? null : Record(e.Armor, DbType.Armor, e.Id),
             e.Shield.IsNone ? null : Record(e.Shield, DbType.Shield, e.Id),
             e.BaseProtection, e.Unk4E, e.Morale,
-            [.. e.Resistances.Where(r => r.Element != Element.None).Select(r => new Resistance(Numbering.Element(r.Element)!.Value, r.Amount * ResistanceStep))],
+            e.Resistances.Where(r => r.Element != Element.None).ToDictionary(r => Numbering.Element(r.Element)!.Value, r => r.Amount * ResistanceStep),
             e.ExpReward * ExpPerRewardPoint, Chest(e.LootCategory),
             alaron ? DbRecordIds.Flag(AlaronTrueNameFlag) : null);
         return new EntityRecord(DbRecordIds.For(e.Id)!.Value, e.Name, portrait, e.Unk55, Sheet: sheet);

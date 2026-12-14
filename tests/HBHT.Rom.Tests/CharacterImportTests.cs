@@ -275,9 +275,9 @@ public sealed class CharacterImportTests(Na10Import fixture)
         {
             var known = Enumerable.Range(0, 5).Where(i => !rom.Spells[i].IsNone).ToList();
             var spells = entities[DbRecordIds.For(rom.Id)!.Value].Sheet!.Spells;
-            Assert.Equal(known.Select(i => DbRecordIds.For(rom.Spells[i])!.Value), spells.Select(s => s.Spell));
-            Assert.Equal(known.Select(i => (int)rom.SpellLevels[i]), spells.Select(s => s.Level));
-            Assert.All(spells, s => Assert.Equal(RecordTypes.Spell, s.Spell.Type));
+            Assert.Equal(known.Select(i => DbRecordIds.For(rom.Spells[i])!.Value), spells.Keys);
+            Assert.Equal(known.Select(i => (int)rom.SpellLevels[i]), spells.Values);
+            Assert.All(spells, s => Assert.Equal(RecordTypes.Spell, s.Key.Type));
         }
         Assert.Contains(entities.Values, e => e.Sheet!.Spells.Count > 0);
         Assert.Contains(entities.Values, e => e.Sheet!.Spells.Count == 0);
@@ -303,10 +303,10 @@ public sealed class CharacterImportTests(Na10Import fixture)
             Assert.InRange(e.Resistances.Count, 0, 2);
             Assert.All(e.Resistances, r =>
             {
-                Assert.Equal(RecordTypes.Element, r.Element.Type);
-                Assert.True(Set.Contains(r.Element));
-                Assert.InRange(r.Damage, 0f, 2.5f);
-                Assert.Equal(0f, r.Damage * 4 % 1f);
+                Assert.Equal(RecordTypes.Element, r.Key.Type);
+                Assert.True(Set.Contains(r.Key));
+                Assert.InRange(r.Value, 0f, 2.5f);
+                Assert.Equal(0f, r.Value * 4 % 1f);
             });
         });
         Assert.Contains(entities, e => e.Resistances.Count > 0);

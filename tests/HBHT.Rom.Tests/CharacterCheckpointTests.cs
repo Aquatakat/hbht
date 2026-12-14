@@ -100,7 +100,7 @@ public sealed class CharacterCheckpointTests(Na10Import fixture)
             Assert.All(book, s => Assert.NotNull(Set.TryGet<SpellRecord>(s)));
             // Saves keep spells by school in the spell DB's order (SaveParty::SaveSpell), so after a
             // load the book is in that order rather than the order learnt.
-            Assert.Subset(book.ToHashSet(), entity.CharacterSheet.Spells.Select(s => s.Spell).ToHashSet());
+            Assert.Subset(book.ToHashSet(), entity.CharacterSheet.Spells.Keys.ToHashSet());
         }
     }
 }

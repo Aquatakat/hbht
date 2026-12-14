@@ -64,14 +64,17 @@ public sealed record EntityRecord(
 /// Base weapon skill levels by weapon skill (<c>aidyn:weaponskill/n</c>), the shield's <c>aidyn:weaponskill/11</c>. As
 /// <paramref name="Skills"/>.
 /// </param>
-/// <param name="Spells">Spells it knows, at their levels, in its record's order.</param>
+/// <param name="Spells">Spells it knows (<c>aidyn:spell/n</c>), at their levels from 1 to 10, in its record's order; a trainer teaches up to its level.</param>
 /// <param name="Weapons">What it wields as a member and as an enemy, and the spare it carries.</param>
 /// <param name="Armor">The body armor it wears (<c>aidyn:item/0x05…</c>), or null for none.</param>
 /// <param name="Shield">The shield it carries (<c>aidyn:item/0x06…</c>), or null for none.</param>
 /// <param name="Protection">Base protection (<c>CharExp::protection</c>). Protective spells and gear add to it.</param>
 /// <param name="Damage">Base damage (<c>CharExp::damage</c>). Gear adds to it.</param>
 /// <param name="Morale">How likely an enemy is to flee. 12 or more never flees.</param>
-/// <param name="Resistances">What each element's damage is multiplied by: 0 is immune, 2 vulnerable. Sense Aura shows the first two.</param>
+/// <param name="Resistances">
+/// What each element's damage (<c>aidyn:element/n</c>) is multiplied by, in quarters in the original: 0 is immune, 2 vulnerable. In its
+/// record's order, which multiplies them; Sense Aura shows the first two.
+/// </param>
 /// <param name="Experience">What beating it is worth, before the award multiplier (<see cref="ProgressionRecord.ExperienceAward"/>).</param>
 /// <param name="Loot">
 /// The loot table a beaten enemy rolls (<c>Combat.AddChestLoot</c>, <c>0x8005E0F0</c>), or none: the importer's loot record <c>0x7FF</c> + the
@@ -99,14 +102,14 @@ public sealed record EntitySheet(
     [property: RefersTo(RecordTypes.Stat)] IReadOnlyDictionary<RecordId, int> Attributes,
     [property: RefersTo(RecordTypes.Skill)] IReadOnlyDictionary<RecordId, int> Skills,
     [property: RefersTo(RecordTypes.WeaponSkill)] IReadOnlyDictionary<RecordId, int> WeaponSkills,
-    [property: KeyedList(nameof(KnownSpell.Spell))] IReadOnlyList<KnownSpell> Spells,
+    [property: RefersTo(RecordTypes.Spell)] IReadOnlyDictionary<RecordId, int> Spells,
     EntityWeapons Weapons,
     [property: RefersTo(RecordTypes.Item)] RecordId? Armor,
     [property: RefersTo(RecordTypes.Item)] RecordId? Shield,
     int Protection,
     int Damage,
     int Morale,
-    [property: KeyedList(nameof(Resistance.Element))] IReadOnlyList<Resistance> Resistances,
+    [property: RefersTo(RecordTypes.Element)] IReadOnlyDictionary<RecordId, float> Resistances,
     int Experience,
     [property: RefersTo(RecordTypes.Loot)] RecordId? Loot,
     [property: RefersTo(RecordTypes.Flag)] RecordId? TrueNameLearned = null,
@@ -234,9 +237,6 @@ public enum EntityCategory
     Natural = 6,
 }
 
-/// <param name="Damage">What that element's damage is multiplied by, in quarters in the original.</param>
-/// <param name="Element">The element (<c>aidyn:element/n</c>).</param>
-public sealed record Resistance([property: RefersTo(RecordTypes.Element)] RecordId Element, [property: KeepZero] float Damage);
 
 /// <summary>The six attributes, as the original numbers them (stats 0–5), as a save holds them.</summary>
 /// <param name="Intelligence">Its base Intelligence (<c>aidyn:stat/0</c>).</param>
@@ -381,7 +381,7 @@ public static class SkillSlots
     }
 }
 
-/// <summary>A spell a sheet knows, at a level.</summary>
+/// <summary>A spell a member knows, at a level, as a save keeps it (<see cref="Saves.SaveGame"/>).</summary>
 /// <param name="Spell">The spell (<c>aidyn:spell/n</c>).</param>
 /// <param name="Level">1–10. A trainer teaches up to this level.</param>
 public sealed record KnownSpell([property: RefersTo(RecordTypes.Spell)] RecordId Spell, int Level);

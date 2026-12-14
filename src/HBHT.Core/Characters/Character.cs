@@ -141,7 +141,7 @@ public sealed partial class Character
         var stats = new CharacterStats(rules, StatValues(entity, rules));
         var skills = new CharacterSkills(rules, SkillLevels(entity, rules));
         var character = new Character(entity, flags, rules, stats, skills,
-            [.. sheet.Spells.Select(s => new LearnedSpell(spells(s.Spell), s.Level))]);
+            [.. sheet.Spells.Select(s => new LearnedSpell(spells(s.Key), s.Value))]);
         if (items is not null)
         {
             if (sheet.Armor is { } armor)

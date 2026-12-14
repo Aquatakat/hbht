@@ -46,7 +46,7 @@ internal static class EntityEdits
 
     public static EntityRecord WithSchool(this EntityRecord entity, RecordId school) => entity.Sheeted(s => s with { School = school });
 
-    public static EntityRecord WithSpells(this EntityRecord entity, IReadOnlyList<KnownSpell> spells) => entity.Sheeted(s => s with { Spells = spells });
+    public static EntityRecord WithSpells(this EntityRecord entity, IReadOnlyList<KnownSpell> spells) => entity.Sheeted(s => s with { Spells = spells.ToDictionary(k => k.Spell, k => k.Level) });
 
     public static EntityRecord WithWeapons(this EntityRecord entity, RecordId? joins = null, RecordId? spare = null, RecordId? fights = null) =>
         entity.Sheeted(s => s with { Weapons = new EntityWeapons(joins, spare, fights) });

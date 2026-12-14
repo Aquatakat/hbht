@@ -100,8 +100,7 @@ public sealed class Equipment
         new[] { Armor, Shield }.Concat(_gear).OfType<ItemInstance>().Select(i => i.Item.Bonuses.Enchantment).OfType<ItemEnchantment>();
 
     /// <summary>The resistances what's worn gives, which combat reads (2.5).</summary>
-    public IEnumerable<Resistance> Resistances =>
-        All.SelectMany(i => i.Item.Bonuses.Resistances ?? Resisting).Select(r => new Resistance(r.Key, r.Value));
+    public IEnumerable<KeyValuePair<RecordId, float>> Resistances => All.SelectMany(i => i.Item.Bonuses.Resistances ?? Resisting);
 
     private static readonly Dictionary<RecordId, float> Resisting = [];
 

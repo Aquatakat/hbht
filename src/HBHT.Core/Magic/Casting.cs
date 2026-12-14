@@ -275,10 +275,10 @@ public static class Casting
     public static float? ResistanceMultiplier(SpellRecord spell, IReadOnlyList<RecordId> elements, Character target)
     {
         float? product = null;
-        foreach (var resistance in target.Sheet.Resistances.Concat(target.Equipment.Resistances))
+        foreach (var (element, damage) in target.Sheet.Resistances.Concat(target.Equipment.Resistances))
         {
-            if (target.Rules.Elements.GetValueOrDefault(resistance.Element)?.Meets(spell, elements) ?? elements.Contains(resistance.Element))
-                product = (product ?? 1) * resistance.Damage;
+            if (target.Rules.Elements.GetValueOrDefault(element)?.Meets(spell, elements) ?? elements.Contains(element))
+                product = (product ?? 1) * damage;
         }
         return product;
     }

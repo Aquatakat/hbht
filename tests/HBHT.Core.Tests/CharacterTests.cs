@@ -49,7 +49,8 @@ internal static class Characters
             TrueName: false, Heavy: true, level, new Dictionary<RecordId, int>
             {
                 [RecordIds.Stat(0)] = 18, [RecordIds.Stat(1)] = 12, [RecordIds.Stat(2)] = 15, [RecordIds.Stat(3)] = 15, [RecordIds.Stat(4)] = 15, [RecordIds.Stat(5)] = 30,
-            }, skills, weaponSkills, spells ?? [], new EntityWeapons(), null, null, 0, 2, 0, [], 0, null, RecordId.Decimal(RecordTypes.Flag, 590)));
+            }, skills, weaponSkills, (spells ?? []).ToDictionary(s => s.Spell, s => s.Level), new EntityWeapons(), null, null, 0, 2, 0,
+            new Dictionary<RecordId, float>(), 0, null, RecordId.Decimal(RecordTypes.Flag, 590)));
     }
 
     public static EntityRecord Trainer(RecordId id, SkillLevels skills, KnownSpell[]? spells = null)
