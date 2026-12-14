@@ -819,7 +819,9 @@ public sealed record NpcObject(
 
 /// <summary>A named point that teleporters, cameras and scripts refer to. Most sit in clusters where cut-scenes place their cameras.</summary>
 /// <param name="Mark">
-/// What scripts name it by, counting from the number they were started with: a script object's <see cref="ScriptObject.Marks"/>.
+/// What scripts name it by, counting from the number they were started with: a script object's <see cref="ScriptObject.Marks"/>. None
+/// for a point no script names, which teleporters, cameras and arenas find by its ID or its key: in the base plugin, the points whose
+/// ROM id has bit 15 set (docs/formats/maps.md#reference-points).
 /// </param>
 /// <param name="Key">What battle arenas find their spawn and retreat points by.</param>
 /// <param name="Facing">The way a teleporter that arrives at it turns the player.</param>
@@ -828,7 +830,7 @@ public sealed record ReferencePointObject(
     Vector3 Position,
     float Radius,
     FlagGate? Visible,
-    [property: KeepZero] int Mark,
+    [property: KeepZero] int? Mark,
     string Key,
     Vector3? Facing) : MapObject(Index, Position, Radius, Visible);
 

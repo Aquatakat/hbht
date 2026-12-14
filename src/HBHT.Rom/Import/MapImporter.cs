@@ -208,7 +208,7 @@ internal static class MapImporter
                     Hunts = true,
                 },
                 MonsterPartyData m => Npc(o, m, enabled, used),
-                ReferencePointData r => new ReferencePointObject(o.Index, o.Position, o.Radius, visible, r.Id, r.Name,
+                ReferencePointData r => new ReferencePointObject(o.Index, o.Position, o.Radius, visible, r.Id < ReferencePointData.Unmarked ? r.Id : null, r.Name,
                     r.Facing == System.Numerics.Vector3.Zero ? null : r.Facing),
                 TeleporterData t => Teleporter(o, t, visible, enabled),
                 CameraData c => new CameraObject(o.Index, o.Position, o.Radius, visible,

@@ -274,7 +274,14 @@ public sealed record MonsterPartyData(
 /// <param name="Id">What teleporters, cameras and scripts name it by.</param>
 /// <param name="Name">Battle arenas find their spawn and retreat points by name.</param>
 /// <param name="Facing">The way a teleporter that arrives at it turns the player, or zero.</param>
-public sealed record ReferencePointData(ushort Id, string Name, Vector3 Facing) : VoxelData;
+public sealed record ReferencePointData(ushort Id, string Name, Vector3 Facing) : VoxelData
+{
+    /// <summary>
+    /// The least id of the points no script names: those a teleporter, camera or camera object names, and the arenas' (bit 15). Nothing
+    /// in 1.0 tests the bit; the data keeps the two groups apart by it, and the lookups compare the whole id.
+    /// </summary>
+    public const ushort Unmarked = 0x8000;
+}
 
 /// <param name="Script">The Borg13 to start.</param>
 /// <param name="Map">For cut-scenes, the chunk to stage it in.</param>

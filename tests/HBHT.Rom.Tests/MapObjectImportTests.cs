@@ -58,6 +58,57 @@ public sealed class MapObjectImportTests(Na10Import fixture)
         from o in chunk.Objects
         select (pair.Value.First(r => r.Index == o.Index), o);
 
+    /// <summary>The ROM's objects of a chunk's Borg9.</summary>
+    private IReadOnlyList<Maps.VoxelObject> RomOf(ChunkRecord chunk) =>
+        Data.RomObjects.First(kv => RecordId.Hex(RecordTypes.Collision, kv.Key) == chunk.Collision).Value;
+
+    /// <summary>
+    /// A reference point's mark is a script mark only (docs/systems/map-objects.md#reference-points): the points whose ROM id has bit 15
+    /// set have none, and every mark a script object's or npc's script names finds in its stage the point the ROM's whole id found.
+    /// </summary>
+    [Fact]
+    public void EveryMarkAScriptNamesFindsThePointTheRomsIdFound()
+    {
+        var points = Paired().Where(p => p.Object is ReferencePointObject).ToList();
+        Assert.Equal(9381, points.Count);
+        Assert.All(points, p =>
+        {
+            int id = ((Maps.ReferencePointData)p.Rom.Data!).Id;
+            Assert.Equal(id < 0x8000 ? id : null, ((ReferencePointObject)p.Object).Mark);
+        });
+        Assert.Equal(2477, points.Count(p => ((ReferencePointObject)p.Object).Mark is null));
+
+        var scripts = Data.Set.All<ScriptRecord>(RecordTypes.Script).ToDictionary(s => s.Id);
+        var found = 0;
+        var failures = new List<string>();
+        foreach (var (chunk, starter) in Data.ChunkRecords.SelectMany(c => c.Objects.Select(o => (c, o))))
+        {
+            (RecordId Plays, RecordId Stage, int Marks)? start = starter switch
+            {
+                ScriptObject s => (s.Plays, s.Stage ?? chunk.Id, s.Marks),
+                NpcObject { MarksFrom: { } from } n when Data.Objects[from] is ScriptObject s => (n.Script, s.Stage ?? chunk.Id, s.Marks),
+                NpcObject n => (n.Script, chunk.Id, 0),
+                _ => null,
+            };
+            if (start is not { } st || !scripts.TryGetValue(st.Plays, out var script))
+                continue;
+            var stage = Data.Chunk(st.Stage);
+            var rom = RomOf(stage);
+            foreach (var mark in MapImporter.MarksNamed(script))
+            {
+                var target = st.Marks + mark;
+                // As the port found it before: the first point whose ROM id, bit 15 and all, is the mark.
+                var before = rom.FirstOrDefault(o => o.Data is Maps.ReferencePointData p && p.Id == target)?.Index;
+                var now = stage.Objects.OfType<ReferencePointObject>().FirstOrDefault(p => p.Mark == target)?.Index;
+                if (before != now)
+                    failures.Add($"{chunk.ObjectId(starter.Index)}: mark {target} in {stage.Id} found {before}, now {now}");
+                found += now is null ? 0 : 1;
+            }
+        }
+        Assert.Empty(failures);
+        Assert.True(found > 1000, $"{found} marks found");
+    }
+
     [Fact]
     public void ASoundsWaitsInTicksOverSixtyAreTheRomsSecondsBitForBit()
     {
@@ -268,7 +319,7 @@ public sealed class MapObjectImportTests(Na10Import fixture)
                     if (point is not { } found)
                         continue;
                     var destination = Data.Chunk(o.Leads!.Value);
-                    var first = destination.Objects.OfType<ReferencePointObject>().First(r => r.Mark == id);
+                    var first = RomOf(destination).First(r => r.Data is Maps.ReferencePointData p && p.Id == id);
                     if (found != destination.ObjectId(first.Index))
                         failures.Add($"{where}: {found} isn't the first point with ID {id}");
                 }
