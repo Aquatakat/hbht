@@ -30,7 +30,7 @@ Ported from `objectJumpTables.cpp`, `voxObjects.cpp`, `voxObjects2.cpp` (`obj_re
 | Save point | Within its radius, and using it does nothing |
 | Npc, encounter | Only the player's nearest body, if it's a wanderer's within reach and its party isn't silent, weighed by its distance and its body's position ([wanderers](wanderers.md#talking)). Using an encounter starts its battle and an npc its script whether or not it hunts (`hunts`, [wanderers](wanderers.md#wandering-noticing-and-chasing)) |
 
-One alone is used. Of several, the one with the best (farthest − its distance) / farthest + (1 + the cosine of its bearing off the player's heading) / 2 is used, the later on a tie. The original walks its grid cell's object list rather than the chunk's; every container, teleporter, trigger and save point is listed in every cell it reaches, so the two agree, except for the 11 dialogues that trigger triangles name, which no cell lists (below).
+One alone is used. Of several, the one with the best (farthest − its distance) / farthest + (1 + the cosine of its bearing off the player's heading) / 2 is used, the later on a tie. The original walks its grid cell's object list rather than the chunk's; every container, teleporter, trigger and save point is listed in every cell it reaches, so the two agree, except for the 11 dialogues that trigger triangles name, which no cell lists (below). The port asks the chunk for the cell's list (`ChunkRecord.ListedAt`), from the cells each object carries; a mod's object that names none is listed by every cell, and its reach decides ([maps](../formats/maps.md#the-grid-in-the-base-plugin)).
 
 ### The player's animation for a use
 

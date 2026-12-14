@@ -115,11 +115,11 @@ public sealed class WorldLights(IRandom random)
             scene.Kept++;
         }
         AddNear(scene, centre, Dynamic.Lit.Select(l => (l, true)));
-        if (party && map is not null && map.Record.Grid is { } grid && _maps.ContainsKey(map))
+        if (party && map is not null && map.Record.Grid is not null && _maps.ContainsKey(map))
         {
             var lights = In(map).ToArray();
             var byIndex = map.Record.Objects.OfType<LightObject>().Select((o, i) => (o.Index, i)).ToDictionary(p => p.Index, p => p.i);
-            var listed = grid.At(centre - map.Origin).Where(byIndex.ContainsKey).Select(i => lights[byIndex[i]]);
+            var listed = map.Record.ListedAt(centre - map.Origin).Where(byIndex.ContainsKey).Select(i => lights[byIndex[i]]);
             AddNear(scene, centre, listed);
         }
         // The moon's is handed on with the rest, black or not: it takes its room in the RSP's lights.

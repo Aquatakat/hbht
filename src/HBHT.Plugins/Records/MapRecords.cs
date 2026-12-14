@@ -96,7 +96,10 @@ public sealed record SpawnPoint(int Portal, [property: KeepZero] int Row, [prope
 /// drawn while it's loaded, out to one past the 3×3 or the 5×5 round the player, so the view past the loaded chunks is the
 /// chunks themselves rather than a copy of them. Null for none.
 /// </param>
-/// <param name="Grid">The objects each cell of the chunk's collision grid lists, or none for a chunk without one.</param>
+/// <param name="Grid">
+/// The chunk's collision grid, by whose cells its objects are found (<see cref="ListedAt"/>), or none for a chunk without one, whose
+/// objects are all weighed everywhere.
+/// </param>
 public sealed record ChunkRecord(
     RecordId Id,
     [property: RefersTo(RecordTypes.MapSet)] RecordId MapSet,
@@ -151,6 +154,54 @@ public sealed record ChunkRecord(
 
     /// <summary>Its object at an index, or null.</summary>
     public MapObject? Object(int index) => Objects.FirstOrDefault(o => o.Index == index);
+
+    /// <summary>
+    /// The indices of the objects weighed at a point, in the chunk's coordinates, in order of index: those the grid's cell there lists
+    /// (<see cref="MapObject.Cells"/>, off the grid the first cell's; see <see cref="ObjectGrid.CellAt"/>), and those that say nothing of
+    /// cells and aren't <see cref="MapObject.Unlisted"/>, which every cell lists (a mod's, found by their own position and radius, which
+    /// each reader tests). Without a grid, every object.
+    /// </summary>
+    public IReadOnlyList<int> ListedAt(Vector3 point)
+    {
+        var table = ListTable();
+        return Grid is { } grid ? table.ByCell[grid.CellAt(point)] : table.All;
+    }
+
+    /// <summary>Whether some cell of the grid lists an object (<see cref="ListedAt"/>): every object, without a grid.</summary>
+    public bool Lists(MapObject o) => Grid is null || (o.Cells is { Count: > 0 } || (o.Cells is null && !o.Unlisted));
+
+    private sealed record Listing(int[][] ByCell, int[] All);
+
+    // Built once per record, kept beside it rather than in it, so it isn't part of the record's equality.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ChunkRecord, Listing> Listings = [];
+
+    private Listing ListTable() => Listings.GetValue(this, c => c.BuildListing());
+
+    private Listing BuildListing()
+    {
+        var ordered = Objects.OrderBy(o => o.Index).ToList();
+        var cells = Grid is { } grid ? Math.Max(1, grid.Columns * grid.Rows) : 0;
+        var lists = new List<int>[cells];
+        for (var c = 0; c < cells; c++)
+            lists[c] = [];
+        foreach (var o in ordered)
+        {
+            if (o.Cells is { } listed)
+            {
+                foreach (var c in listed.Distinct())
+                {
+                    if ((uint)c < (uint)cells)
+                        lists[c].Add(o.Index);
+                }
+            }
+            else if (!o.Unlisted)
+            {
+                foreach (var list in lists)
+                    list.Add(o.Index);
+            }
+        }
+        return new Listing([.. lists.Select(l => l.ToArray())], [.. ordered.Select(o => o.Index)]);
+    }
 
     /// <summary>The ID of its object at <paramref name="index"/>, such as <c>aidyn:mapobject/8/C05/17</c>.</summary>
     public RecordId ObjectId(int index) => ObjectId(Id, index);
@@ -290,27 +341,26 @@ public enum Neighbours
 }
 
 /// <summary>
-/// The chunk's collision grid as it lists objects (<c>CollideSection</c>): A weighs only the objects the
-/// cell the player is in lists (<c>obj_ref_func</c>), which an object's radius alone doesn't bound. The
-/// grid is in the chunk's coordinates, from <see cref="Origin"/> in X and Z.
+/// The chunk's collision grid, whose cells list the objects the game weighs at a point (<c>CollideSection</c>): A weighs only the
+/// objects the cell the player is in lists (<c>obj_ref_func</c>), which an object's radius alone doesn't bound. Each object says
+/// which cells list it (<see cref="MapObject.Cells"/>). The grid is in the chunk's coordinates, from <see cref="Origin"/> in X and Z.
 /// </summary>
 /// <param name="Origin">Where the grid starts, in X and Z, in the chunk's coordinates.</param>
 /// <param name="CellSize">The size of one cell in X and Z.</param>
 /// <param name="Columns">How many cells run along X.</param>
 /// <param name="Rows">How many cells run along Z.</param>
-/// <param name="Cells">Row by row: the cell at (x, z) is <c>Cells[z × Columns + x]</c>, each the indices of the objects it lists.</param>
-public sealed record ObjectGrid(Vector2 Origin, Vector2 CellSize, int Columns, int Rows, IReadOnlyList<IReadOnlyList<int>> Cells)
+public sealed record ObjectGrid(Vector2 Origin, Vector2 CellSize, int Columns, int Rows)
 {
     /// <summary>
-    /// The objects listed by the cell a point is in (<c>getZonePositionShorts</c>, <c>getCollideSection</c>).
-    /// The cell is found truncating toward zero, so up to a cell before the grid counts as its first, and a
-    /// point off the grid, either way, counts as in the first cell, (0, 0), as the machine code has it.
+    /// The number of the cell a point is in (<c>getZonePositionShorts</c>, <c>getCollideSection</c>), row by row: the cell at (x, z)
+    /// is z × <see cref="Columns"/> + x. The cell is found truncating toward zero, so up to a cell before the grid counts as its
+    /// first, and a point off the grid, either way, counts as in the first cell, 0, as the machine code has it.
     /// </summary>
-    public IReadOnlyList<int> At(Vector3 point)
+    public int CellAt(Vector3 point)
     {
         var x = (int)((point.X - Origin.X) / CellSize.X);
         var z = (int)((point.Z - Origin.Y) / CellSize.Y);
-        return x < 0 || z < 0 || x >= Columns || z >= Rows ? Cells[0] : Cells[z * Columns + x];
+        return x < 0 || z < 0 || x >= Columns || z >= Rows ? 0 : z * Columns + x;
     }
 }
 
@@ -398,6 +448,24 @@ public record MapObject(
     [RefersTo(RecordTypes.MapObject)]
     [JsonPropertyOrder(1)]
     public RecordId? Link { get; init; }
+
+    /// <summary>
+    /// The cells of its chunk's grid that list it (<see cref="ObjectGrid.CellAt"/>), the only places the game weighs it from: where A
+    /// reaches it, where walking sets it off, where a camera object takes the camera and a light lights the party
+    /// (<see cref="ChunkRecord.ListedAt"/>). The original's lists, which an object's radius alone doesn't bound, so they're kept as they
+    /// are; the base plugin gives them for the kinds something weighs by them (containers, teleporters, tripwires, script objects, save
+    /// points, cameras and lights). Left out, the object is weighed from every cell, by its own position and radius, as a mod's object
+    /// needs no more; see <see cref="Unlisted"/>.
+    /// </summary>
+    [JsonPropertyOrder(3)]
+    public IReadOnlyList<int>? Cells { get; init; }
+
+    /// <summary>
+    /// No cell lists it, so nothing finds it by where the player is: only a trigger triangle naming it, or the code, sets it off.
+    /// The original has 75 such (62 cameras, 12 script objects and a container). Not with <see cref="Cells"/>.
+    /// </summary>
+    [JsonPropertyOrder(3)]
+    public bool Unlisted { get; init; }
 }
 
 /// <summary>A colour, 0–255 per channel.</summary>

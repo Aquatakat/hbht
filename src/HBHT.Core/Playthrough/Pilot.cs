@@ -563,7 +563,7 @@ public sealed class Pilot : IInputPolicy
             {
                 foreach (var o in chunk.Objects)
                 {
-                    if (o is not ScriptObject { Tangible: true } || !Listed(chunk).Contains(o.Index))
+                    if (o is not ScriptObject { Tangible: true } || !chunk.Lists(o))
                         continue;
                     var id = chunk.ObjectId(o.Index);
                     if (id == walk.Step.MapObject || WorldGraph.ObjectGates(id, o).Any(g => g.Closed(game.Flags)))
@@ -627,15 +627,6 @@ public sealed class Pilot : IInputPolicy
     /// <summary>How far past a standing body's zone a waypoint of the way without the bodies counts as crossing it, the walk graph's cells being a unit across.</summary>
     private const float WallSlack = 0.75f;
 
-    private readonly Dictionary<RecordId, HashSet<int>> _listed = [];
-
-    /// <summary>The map objects a chunk's grid lists in some cell: all of them without a grid.</summary>
-    private HashSet<int> Listed(ChunkRecord chunk)
-    {
-        if (!_listed.TryGetValue(chunk.Id, out var listed))
-            _listed[chunk.Id] = listed = chunk.Grid is { } grid ? [.. grid.Cells.SelectMany(c => c)] : [.. chunk.Objects.Select(o => o.Index)];
-        return listed;
-    }
 
     /// <summary>
     /// Pushes the stick toward a point across the ground, through the trek camera's look, and watches for a stall: no

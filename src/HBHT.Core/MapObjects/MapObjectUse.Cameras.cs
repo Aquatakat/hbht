@@ -74,9 +74,9 @@ public sealed partial class MapObjectUse
     /// </summary>
     public void TouchCameras(LoadedMap map, Vector3 at)
     {
-        if (Camera is null || map.Record.Grid is not { } grid)
+        if (Camera is null || map.Record.Grid is null)
             return;
-        foreach (var index in grid.At(at))
+        foreach (var index in map.Record.ListedAt(at))
         {
             if (map[index] is CameraObject camera)
                 Step(map, camera, at);
@@ -85,7 +85,7 @@ public sealed partial class MapObjectUse
 
     /// <summary>Whether a camera object would take the camera with the player at <paramref name="at"/>, in the chunk's coordinates.</summary>
     public bool CameraReaches(LoadedMap map, Vector3 at) =>
-        map.Record.Grid is { } grid && grid.At(at).Any(i => map[i] is CameraObject camera && map.IsActive(i)
+        map.Record.Grid is not null && map.Record.ListedAt(at).Any(i => map[i] is CameraObject camera && map.IsActive(i)
             && Vector3.Distance(at, camera.Position) <= camera.Radius);
 
     private void Step(LoadedMap map, CameraObject camera, Vector3 at)

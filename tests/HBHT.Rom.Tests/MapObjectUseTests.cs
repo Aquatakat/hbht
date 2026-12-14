@@ -126,7 +126,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
             var away = new Vector2(way.X, way.Z);
             var near = chest.Position + way * (chest.Reach + PlayerRadius - 0.1f);
             var far = chest.Position + way * (chest.Reach + PlayerRadius + 0.5f);
-            if (I08.Grid!.At(near).Contains(chest.Index))
+            if (I08.ListedAt(near).Contains(chest.Index))
             {
                 Assert.Same(chest, play.Use.Reach(map, near, away, PlayerRadius));
                 reachedNear++;
@@ -166,7 +166,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
             foreach (var o in map.Objects.Where(o => !o.Tangible && o is ContainerObject or TeleporterObject or ScriptObject or TripwireObject))
             {
                 var reach = o is ContainerObject c ? c.Reach + PlayerRadius : o.Radius;
-                if (Disc(o.Position, reach).Any(p => OnGrid(map.Grid!, p) && !map.Grid!.At(p).Contains(o.Index)))
+                if (Disc(o.Position, reach).Any(p => OnGrid(map.Grid!, p) && !map.ListedAt(p).Contains(o.Index)))
                     missed.Add($"{map.ObjectId(o.Index)}");
             }
         }
@@ -185,7 +185,7 @@ public sealed class MapObjectUseTests(Na10Import fixture)
         foreach (var record in Data.ChunkRecords)
         {
             var grid = record.Grid!;
-            foreach (var door in record.Objects.OfType<TeleporterObject>().Where(t => !t.Tangible && Works(t) && !grid.Cells[0].Contains(t.Index)))
+            foreach (var door in record.Objects.OfType<TeleporterObject>().Where(t => !t.Tangible && Works(t) && !record.ListedAt(new Vector3(grid.Origin.X, 0, grid.Origin.Y)).Contains(t.Index)))
             {
                 var points = Disc(door.Position, door.Radius * 0.9f).ToList();
                 var off = points.FirstOrDefault(p => !OnGrid(grid, p));

@@ -23,7 +23,7 @@ internal static class MapImporter
         MapCorrections.Apply(chunks, maps, ctx.Options);
         var cells = WorldImporter.BuildCells(ctx);
         var records = BuildChunks(ctx.Archive, chunks, cells, maps.ToDictionary(m => m.Key, m => m.Value.Objects), [.. ctx.Db.Loot.Select(l => l.Id)],
-            maps.ToDictionary(m => m.Key, m => Grid(m.Value)), maps.ToDictionary(m => m.Key, m => m.Value.DrawnNeighbours),
+            maps.ToDictionary(m => m.Key, m => (Grid(m.Value), OriginalCells(m.Value))), maps.ToDictionary(m => m.Key, m => m.Value.DrawnNeighbours),
             CombatImporter.BattleRules(ctx.Engine, CombatImporter.SparedLine(ctx.Db)), ctx.Scripts);
         ctx.ChunkRecords = records;
         ctx.WriteRecordFiles(RecordTypes.Chunk, records, c => c.Id);
@@ -49,14 +49,17 @@ internal static class MapImporter
     /// <param name="chunks">The original's chunks, which teleporters and script objects name.</param>
     /// <param name="cells">Every cell's chunk without its objects, with the Borg9 it takes them from (<see cref="WorldImporter.BuildCells"/>).</param>
     /// <param name="lootTables">ChestDB's IDs, in order.</param>
-    /// <param name="grids">Each Borg9's grid of the objects its cells list, if it's known.</param>
+    /// <param name="grids">
+    /// Each Borg9's grid and the objects its cells list (<see cref="OriginalCells"/>), if it's known, which the objects something
+    /// weighs by their cells carry (<see cref="Listed"/>).
+    /// </param>
     /// <param name="neighbours">Each Borg9's neighbours drawn whatever the view (<see cref="Borg9Map.DrawnNeighbours"/>), if known.</param>
     /// <param name="rules">The battles' own rules by their encounter flag (<see cref="CombatImporter.BattleRules"/>), if known.</param>
     /// <param name="scripts">The scripts, by which an npc's battle and its stage are found, if known.</param>
     internal static List<ChunkRecord> BuildChunks(BorgArchive archive, IReadOnlyList<MapChunk> chunks,
         IReadOnlyList<(ChunkRecord Chunk, int Borg)> cells,
         IReadOnlyDictionary<int, IReadOnlyList<VoxelObject>> maps, IReadOnlyList<ItemId> lootTables,
-        IReadOnlyDictionary<int, ObjectGrid>? grids = null, IReadOnlyDictionary<int, byte>? neighbours = null,
+        IReadOnlyDictionary<int, (ObjectGrid Grid, IReadOnlyList<IReadOnlyList<int>> Cells)>? grids = null, IReadOnlyDictionary<int, byte>? neighbours = null,
         IReadOnlyDictionary<int, BattleRules>? rules = null, IReadOnlyList<ScriptRecord>? scripts = null)
     {
         var types = archive.Listings.ToDictionary(l => l.Index, l => l.Type);
@@ -78,8 +81,10 @@ internal static class MapImporter
         var context = new Context(types, chunkMaps, maps, lootTables, Empty, rules ?? new Dictionary<int, BattleRules>(), scriptsById);
         var built = cells.Select(c => c.Chunk with
         {
-            Objects = BuildObjects(c.Chunk.Id, c.Borg, maps[c.Borg], context),
-            Grid = grids?.GetValueOrDefault(c.Borg),
+            Objects = grids is not null && grids.TryGetValue(c.Borg, out var grid)
+                ? WithCells(BuildObjects(c.Chunk.Id, c.Borg, maps[c.Borg], context), grid.Cells)
+                : BuildObjects(c.Chunk.Id, c.Borg, maps[c.Borg], context),
+            Grid = grids is not null && grids.TryGetValue(c.Borg, out var g) ? g.Grid : null,
             DrawnNeighbours = neighbours?.GetValueOrDefault(c.Borg) is > 0 and var bits ? (Neighbours)bits : null,
         }).ToList();
         return scripts is null ? built : [.. built.Select(c => Staged(c, built, scriptsById))];
@@ -102,15 +107,51 @@ internal static class MapImporter
     /// </summary>
     internal const int OrianaLight = 0x374A;
 
+    /// <summary>A Borg9's grid, without its cells' lists, which the objects carry.</summary>
+    private static ObjectGrid Grid(Borg9Map map) =>
+        new(new System.Numerics.Vector2(map.Origin.X, map.Origin.Z), map.CellSize, map.Columns, map.Rows);
+
     /// <summary>
-    /// A Borg9's grid as its cells list objects, without the code objects and those only there without the Expansion Pak, which
-    /// the records leave out.
+    /// The objects each cell of a Borg9's grid lists, row by row, without the code objects and those only there without the Expansion
+    /// Pak, which the records leave out.
     /// </summary>
-    private static ObjectGrid Grid(Borg9Map map)
+    internal static IReadOnlyList<IReadOnlyList<int>> OriginalCells(Borg9Map map)
     {
         var code = map.Objects.Where(o => o.Type == VoxelType.Code || o.Flags.HasFlag(VoxelFlags.NoExpansionPak)).Select(o => o.Index).ToHashSet();
-        return new ObjectGrid(new System.Numerics.Vector2(map.Origin.X, map.Origin.Z), map.CellSize, map.Columns, map.Rows,
-            [.. map.Cells.Select(c => (IReadOnlyList<int>)[.. c.Objects.Where(i => !code.Contains(i))])]);
+        return [.. map.Cells.Select(c => (IReadOnlyList<int>)[.. c.Objects.Where(i => !code.Contains(i))])];
+    }
+
+    /// <summary>
+    /// Whether something weighs an object by the grid's cells (<see cref="ChunkRecord.ListedAt"/>): A's reach and walking into
+    /// objects (containers, teleporters, tripwires, script objects, save points), the camera objects and the party's lights. Only
+    /// these carry their cells; the scenery the original's cells list too (94% of their entries), nothing reads there.
+    /// </summary>
+    internal static bool Listed(MapObject o) =>
+        o is ContainerObject or TeleporterObject or TripwireObject or ScriptObject or SavePointObject or CameraObject or LightObject;
+
+    /// <summary>
+    /// The objects with the cells that list them, for those something weighs by them (<see cref="Listed"/>); one no cell lists is
+    /// <see cref="MapObject.Unlisted"/>. Each cell lists its objects in order of index, as <see cref="ChunkRecord.ListedAt"/> gives
+    /// them back.
+    /// </summary>
+    private static List<MapObject> WithCells(List<MapObject> objects, IReadOnlyList<IReadOnlyList<int>> cells)
+    {
+        var weighed = objects.Where(Listed).Select(o => o.Index).ToHashSet();
+        var byObject = new Dictionary<int, List<int>>();
+        for (var c = 0; c < cells.Count; c++)
+        {
+            var last = -1;
+            foreach (var i in cells[c].Where(weighed.Contains))
+            {
+                if (i <= last)
+                    throw new InvalidDataException($"Cell {c} lists object {i} after {last}: the records give a cell's objects in order of index.");
+                last = i;
+                (byObject.TryGetValue(i, out var list) ? list : byObject[i] = []).Add(c);
+            }
+        }
+        return [.. objects.Select(o => !Listed(o) ? o
+            : byObject.TryGetValue(o.Index, out var listed) ? o with { Cells = listed }
+            : o with { Unlisted = true })];
     }
 
     /// <summary>Whether a script starts a battle: an effect of one of its nodes is <see cref="ScriptOp.BattleStart"/>.</summary>

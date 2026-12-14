@@ -491,6 +491,11 @@ public sealed class PluginSet
                         yield return ($"objects[{o.Index}]", "A teleporter needs a destination or an arrival.");
                     else if (o is TeleporterObject { Destination: { } to, Arrival: { } arrival } && ChunkRecord.ChunkOf(arrival) != to)
                         yield return ($"objects[{o.Index}]", $"The teleporter's arrival is in {ChunkRecord.ChunkOf(arrival)}, not its destination {to}.");
+                    if (o.Unlisted && o.Cells is not null)
+                        yield return ($"objects[{o.Index}].cells", "An object listed in no cell has no cells.");
+                    else if (o.Cells is { } cells && (chunk.Grid is not { } grid || cells.Any(c => c < 0 || c >= grid.Columns * grid.Rows)))
+                        yield return ($"objects[{o.Index}].cells",
+                            chunk.Grid is null ? "A chunk without a grid has no cells." : $"The grid's cells are 0 to {chunk.Grid.Columns * chunk.Grid.Rows - 1}.");
                 }
                 break;
             case CombatRecord { Hitting: null }:

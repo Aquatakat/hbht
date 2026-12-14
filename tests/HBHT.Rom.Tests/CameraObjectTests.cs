@@ -59,7 +59,7 @@ public sealed class CameraObjectTests(Na10Import fixture)
         return named;
     }
 
-    private static bool ListedByAGridCell(ChunkRecord map, CameraObject camera) => map.Grid is { } grid && grid.Cells.Any(c => c.Contains(camera.Index));
+    private static bool ListedByAGridCell(ChunkRecord map, CameraObject camera) => map.Grid is not null && map.Lists(camera);
 
     private ChunkRecord Chunk(RecordId set, int row, int column) => Data.Set.ChunkAt(set, row, column)!;
 
@@ -189,7 +189,7 @@ public sealed class CameraObjectTests(Na10Import fixture)
         var origin = new Vector3(100, 0, 200);
         var play = Start(map, origin);
         var at = arrival.Position + new Vector3(0, 0.5f, 0);
-        Assert.Contains(0, map.Grid!.At(at));
+        Assert.Contains(0, map.ListedAt(at));
 
         play.Use.Touch(play.Map, at);
 

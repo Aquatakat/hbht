@@ -179,7 +179,8 @@ public sealed class PlaythroughWorldGraphTests(Na10Import fixture)
         var id = Object("0/R27/3");
         var chunk = Plugins.Get<ChunkRecord>(ChunkRecord.ChunkOf(id));
         var o = chunk.Object(ChunkRecord.IndexOf(id))!;
-        Assert.DoesNotContain(chunk.Grid!.Cells, c => c.Contains(o.Index));
+        Assert.True(o.Unlisted);
+        Assert.False(chunk.Lists(o));
         Assert.Equal(WorldGraph.TreadRange, Graph.RangeOf(id, chunk, o));
         var target = Graph.TargetOf(id, chunk, o);
         var placed = Plugins.Get<MapSetRecord>(chunk.MapSet).Origin(chunk) + o.Position;

@@ -229,8 +229,10 @@ public static class BasePlugin
     /// 106 writes every field by ADR 0051's names (docs/adr/0051-how-content-comes-out-of-the-code.md#names-and-values): the same values
     /// under new names, such as an op's <c>entity</c> for its <c>actor</c>, <c>done</c> for <c>doneFlag</c>, <c>referencePoint</c> for
     /// <c>refPoint</c>, <c>battle.approach</c> and <c>battle.pace</c>, and Sense Aura's lines with <c>{name}</c> placeholders.
+    /// 108 writes the objects a chunk's grid cells list on the objects, as their <c>cells</c> or <c>unlisted</c>, for the kinds something
+    /// weighs by them, and the grid as its shape alone (docs/formats/maps.md#the-grid-in-the-base-plugin).
     /// </summary>
-    public const int ImporterVersion = 107;
+    public const int ImporterVersion = 108;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

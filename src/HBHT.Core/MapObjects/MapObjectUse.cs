@@ -200,7 +200,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
 
     /// <summary>
     /// The object A uses (<c>obj_ref_func</c>): of the objects the grid cell the player is in lists (off the
-    /// grid, the first cell's; see <see cref="ObjectGrid.At"/>), those active, not tangible and within
+    /// grid, the first cell's; see <see cref="ChunkRecord.ListedAt"/>), those active, not tangible and within
     /// reach by each type's test, after the body A reaches, if any; the one alone, or else the best by
     /// nearness and by facing: (farthest − its distance) / farthest + (1 + the cosine of its bearing off
     /// the heading) / 2, the later on a tie. Null if none.
@@ -219,8 +219,8 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
     public MapObject? Reach(LoadedMap map, Vector3 at, Vector2 heading, float radius, (PartyObject Party, Vector3 At, float Distance)? body = null,
         float? farther = null)
     {
-        // A map without a grid, which only a mod's could be, weighs all its objects; so does a reach past the grid's.
-        var listed = map.Record.Grid is { } grid && farther is null ? grid.At(at).Select(i => map[i]).OfType<MapObject>() : map.Objects;
+        // A reach past the grid's weighs all the chunk's objects.
+        var listed = farther is null ? map.Record.ListedAt(at).Select(i => map[i]).OfType<MapObject>() : map.Objects;
         var candidates = new List<(MapObject Object, Vector3 At, float Distance)>();
         if (body is var (party, bodyAt, bodyDistance))
             candidates.Add((party, bodyAt, bodyDistance));
@@ -307,8 +307,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
     public void Touch(LoadedMap map, Vector3 at)
     {
         TouchCameras(map, at);
-        // A map without a grid, which only a mod's could be, walks all its objects.
-        var listed = map.Record.Grid is { } grid ? grid.At(at).Select(i => map[i]).OfType<MapObject>() : map.Objects;
+        var listed = map.Record.ListedAt(at).Select(i => map[i]).OfType<MapObject>();
         foreach (var o in listed)
         {
             if (!Reaches(map, at, o))
@@ -336,7 +335,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
     /// <see cref="MapObject.Enabled"/> holds. The playthrough bot's pilot asks it, to know a tripwire has gone off.
     /// </summary>
     public bool Touches(LoadedMap map, Vector3 at, MapObject o) =>
-        (map.Record.Grid is not { } grid || grid.At(at).Contains(o.Index)) && Reaches(map, at, o);
+        map.Record.ListedAt(at).Contains(o.Index) && Reaches(map, at, o);
 
     private bool Reaches(LoadedMap map, Vector3 at, MapObject o) =>
         o.Tangible && map.IsActive(o.Index) && Vector3.Distance(o.Position, at) <= o.Radius && Holds(o.Enabled);

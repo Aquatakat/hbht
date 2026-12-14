@@ -12,7 +12,7 @@ public sealed class ArenaGridTests
 {
     private static ChunkRecord MapOf(float cellX, float cellZ, int columns, int rows) =>
         new(Chunk(16, "A01"), RecordId.Decimal(RecordTypes.MapSet, 16), 1, 1, RecordId.Decimal(RecordTypes.Terrain, 0), [],
-            Grid: new ObjectGrid(Vector2.Zero, new Vector2(cellX, cellZ), columns, rows, []));
+            Grid: new ObjectGrid(Vector2.Zero, new Vector2(cellX, cellZ), columns, rows));
 
     private static ArenaGrid Sized(int width, int depth)
     {

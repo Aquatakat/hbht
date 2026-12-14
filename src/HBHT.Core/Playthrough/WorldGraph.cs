@@ -367,7 +367,7 @@ public sealed partial class WorldGraph
     /// </summary>
     private Vector3? TreadOf(RecordId mapObject, ChunkRecord chunk, MapObject o)
     {
-        if (o is not ScriptObject || chunk.Grid is not { } grid || grid.Cells.Any(c => c.Contains(o.Index)))
+        if (o is not ScriptObject || chunk.Lists(o))
             return null;
         return _treads.GetOrAdd(mapObject, _ =>
         {
