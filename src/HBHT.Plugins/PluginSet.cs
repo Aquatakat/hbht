@@ -541,7 +541,7 @@ public sealed class PluginSet
             yield return $"{op.Name} can't run in {where}" + ((op.Use & OpUse.Trigger) == 0 && place == OpUse.Trigger
                 ? ": it needs a stage, an actor or a running script." : ".");
         if (op is ScriptOp.CameraMove move && (move.Mark is null) == (move.Entity is null))
-            yield return $"{op.Name} needs a mark or an actor, and not both.";
+            yield return $"{op.Name} needs a mark or an entity, and not both.";
     }
 
     /// <summary>The plugin that last set <paramref name="path"/> or what encloses it, else the record's definer.</summary>

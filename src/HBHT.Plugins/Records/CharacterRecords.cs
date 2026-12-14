@@ -10,7 +10,7 @@ namespace HBHT.Plugins.Records;
 /// <param name="Name">Its name, as dialogue and the menus show it.</param>
 /// <param name="Portrait">The image beside what it says (<c>EntityDB::GetPortrait</c>).</param>
 /// <param name="Perception">
-/// How far it notices the party in trek, 10 or 0 (<c>EntityDB::GetPerception</c>); 10 for one from the dialogue entity table
+/// How far it notices the party in trek, in world units: where it notices a walking player in clear weather (<c>EntityBody.Perception</c>, <c>0x8006C56C</c>); 10 or 0 (<c>EntityDB::GetPerception</c>); 10 for one from the dialogue entity table
 /// (<c>Wanderers.DialoguePerception</c>).
 /// </param>
 /// <param name="Body">How it stands in the world, as a wanderer or a cut-scene's actor.</param>

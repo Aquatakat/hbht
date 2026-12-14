@@ -126,7 +126,7 @@ What the AI plays by is a plugin record, not the combatant's `+0x44`: `aidyn:ai/
 | `morale.least`, `most`, `fearless`, `roll` | 2, 11, 12, 2d6 | `Morale`, `CheckFlee`, `ReserveFleesOnArrival` |
 | `morale.checks` | `CheckDue`; `Exhausted`; `EnemiesHalfOrFewer` unless `Fleeing` (`EnemyAI.MayCheckMorale`, `0x8005722C`) | `Battle.MayCheckMorale` |
 | `leader.stat` | Intelligence | `Battle.Build` |
-| `flight` | `turns` 4, `leaveWithin` 1.5 (`0x800D2498`, `0x800D249C`), `walkWithin` 2.25 (`0x800D2480`), `points` 8, `name` `flee{n}` (the combat strings' `flee%d`, `0xD8`, read from the ROM) | `StartFleeing`, `BeginFleeWalk`, `FleeAdvance`, `FleeStep`, `NearestFleePoint`, `Battle.FleePoints` (the reachability check's) |
+| `flight` | `turns` 4, `leaveWithin` 1.5 (`0x800D2498`, `0x800D249C`), `walkWithin` 2.25 (`0x800D2480`), `points` 8, `keyTemplate` `flee{n}` (the combat strings' `flee%d`, `0xD8`, read from the ROM) | `StartFleeing`, `BeginFleeWalk`, `FleeAdvance`, `FleeStep`, `NearestFleePoint`, `Battle.FleePoints` (the reachability check's) |
 | `approach` | 2.25 (`0x800D2488`) | `ApproachTarget` |
 | `arms` | wield `Fights`, then `Joins`; the spare `Joins` | `Battle.ArmFromList` |
 | `danger` | `blastRadii` 2: twice a known blast spell's radius at its caster's level (`Combat.CreatePartyCombatants`, `0x8005C7C8`, `CreateSholeh`, `0x8005CA60`, into `Combat+0x12`) | `Battle.PartyDanger` |

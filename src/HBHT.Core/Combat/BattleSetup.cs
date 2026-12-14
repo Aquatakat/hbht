@@ -45,8 +45,8 @@ public enum BattleSource
 /// (<see cref="CanFleeBy"/>).
 /// </param>
 /// <param name="EncounterFlag">
-/// The battle's encounter flag: an encounter's used flag, which winning sets; an npc's <see cref="NpcObject.BattleFlag"/>, which
-/// winning sets too; or a script's <see cref="ScriptRecord.BattleFlag"/>, which a win doesn't set. The original keys a battle's own rules
+/// The battle's encounter flag: an encounter's used flag, which winning sets; an npc's <see cref="NpcObject.Won"/>, which
+/// winning sets too; or a script's <see cref="ScriptRecord.Won"/>, which a win doesn't set. The original keys a battle's own rules
 /// by it, which the port reads from the battle's source (<see cref="Rules"/>).
 /// </param>
 /// <param name="Approach">

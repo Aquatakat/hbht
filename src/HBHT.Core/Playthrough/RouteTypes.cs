@@ -16,7 +16,7 @@ public enum GateKind
     /// <summary>The map object's enabled flag: a teleporter, tripwire, script object, herb source or party works only while it holds.</summary>
     Enabled,
 
-    /// <summary>A lock the teleporter's <c>LockFlag</c> unlocks: picking it (or the key) sets the flag. A tangible teleporter has none in the way.</summary>
+    /// <summary>A lock the teleporter's <c>Unlocked</c> flag unlocks: picking it (or the key) sets the flag. A tangible teleporter has none in the way.</summary>
     Locked,
 
     /// <summary>A trap on a teleporter: using it opens the trap menu, which the flag says is disarmed. It never stops the way.</summary>

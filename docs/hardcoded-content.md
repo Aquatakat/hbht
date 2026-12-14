@@ -40,9 +40,9 @@ of the record, so two mods adding to one no longer conflict. Each is layer 1, do
 | combat `noFlee`, `flee` | entity `combat.flee`: `Forbids` or `Allows` | `Combat.NoFleeEntities` `0x800D2688`, `ForbidFleeForBosses` `0x8005CCCC` |
 | combat `rooted` | entity `combat.rooted` (Pochanargat) | `Combatant.UpdateRadius`, `0x800E28EB` |
 | combat `untargetable` | entity `combat.untargetable` (the Shadow) | `Combatant.CanAttack`, `CanCast` |
-| combat `bosses` | entity `combat.bossFlag` | `Combat.SetKillFlags` `0x80067860` |
+| combat `bosses` | entity `combat.defeated` | `Combat.SetKillFlags` `0x80067860` |
 | combat `bossStyles` | entity `combat.bossStyle` | `EnemyAI.HasBossStyle` `0x8005BA40` |
-| combat `undrawnWeapons` | entity `body.weaponsInModel` | `Combatant.HasNoWeaponAttachment` `0x80066C5C` |
+| combat `undrawnWeapons` | entity `body.armed` | `Combatant.HasNoWeaponAttachment` `0x80066C5C` |
 | combat `otherHand` | entity `body.bowHand: "Other"` | `EntityBody.Hand` `0x8006C8BC` |
 | progression `training.freeTrainers` | entity `trainsFree` (Oriana) | `shopkeepNotOriana` |
 | combat `missiles` | item `weapon.missile` | `Combat.BowKindWeapons`, `ThrownKindWeapons`, `Combatant.WeaponMuzzle` |
@@ -82,7 +82,7 @@ ADR 0008 names six behaviours as bespoke. Brenna's Ranger check is the camp ambu
 | The first member healed in full as it starts | `healsLeader` | `Combat.Init` `0x80022D1C` |
 | Each blow on Alaron deals 1; the second drops his Strength to 0 and plays his fall, so the battle is lost with him alive | `keelOver` (Alaron, 2 hits) | `Combatant.ShadowFightTrick` `0x80065DCC`, `Combat.ApplyHit` `0x80021930` |
 | No game over: the "PlotPoison" line, locked to Alaron, the fade, the flag, the clock at 6:00 the next day | `nonLethal`, `speaker` | `TurnOrder.Defeat`, `Combat.StateDefeatWait`, `Combat.StateDefeat` |
-| No victory line; boss flags and loot still come | `quietVictory` | `TurnOrder.Victory` |
+| No victory line; boss flags and loot still come | `winsQuietly` | `TurnOrder.Victory` |
 | However it ends: the leader's Strength back, Alaron healed, flag 47, the party in Oriana's hut (MiscInteriors E03) at (5.9, 0.5, 3.0) | a trigger on `battle.ended` about 978 ([events](systems/events.md#the-base-plugins)) | `Combat.Exit` |
 | The loss's line, the field held 120 frames, the clock at 6:00 the next day | `sparedLine`, `sparedFrames`, `wakes` | `TurnOrder.Defeat`, `Combat.StateDefeatWait` `0x80022998`, `World.SetDate` `0x8007B914` |
 

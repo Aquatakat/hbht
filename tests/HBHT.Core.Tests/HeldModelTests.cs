@@ -28,10 +28,10 @@ public sealed class HeldModelTests
     private static CombatRecord Rules() => Combats.Rules(Ids.Entity(1));
 
     private static Combatant Holding(ItemRecord? weapon, ItemRecord? shield = null, bool shieldSkill = true, BowHand bowHand = BowHand.Usual,
-        bool weaponsInModel = false)
+        bool armed = false)
     {
         var fighter = BattleFixtures.Fighter(0, 20);
-        var look = fighter.Look with { BowHand = bowHand, Armed = weaponsInModel };
+        var look = fighter.Look with { BowHand = bowHand, Armed = armed };
         var record = shieldSkill ? fighter.Sheet.Record : fighter.Sheet.Record.WithShieldSkill(null);
         fighter = new Combatant(0, Characters.Create(record), look, fighter.Body, fighter.Flags);
         if (weapon is not null)
@@ -81,7 +81,7 @@ public sealed class HeldModelTests
     [Fact]
     public void AnEntityWhoseModelHasItsWeaponHoldsOnlyItsShieldOrBow()
     {
-        var c = Holding(Bow, weaponsInModel: true);
+        var c = Holding(Bow, armed: true);
         c.SetDefaultAction(Rules(), w => w.Range == 0);
 
         Assert.Null(c.Held[Combatant.HandSlot]);

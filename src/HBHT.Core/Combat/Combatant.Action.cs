@@ -54,7 +54,7 @@ public sealed partial class Combatant
     /// <c>0x80066C18</c>). With no action the hand holds nothing; a flask or a potion in hand holds the record's flask; a bow holds its
     /// arrow in the hand and the bow itself in the arm in place of the shield, at 1.0's locators 0 and 1, or 1 and 0 for a body whose
     /// <see cref="EntityBody.BowHand"/> is the other; any other weapon holds its own model, none for a bite or a claw. The hand stays
-    /// empty for a body whose model has its weapons (<see cref="EntityBody.WeaponsInModel"/>). Whether it aims freely is worked out
+    /// empty for a body whose model has its weapons (<see cref="EntityBody.Armed"/>). Whether it aims freely is worked out
     /// again here too (<see cref="UpdateDrawn"/>), as the original's does, whatever changed the action.
     /// </summary>
     internal void EquipVisuals(CombatRecord rules)

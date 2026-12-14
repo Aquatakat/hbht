@@ -421,7 +421,7 @@ public sealed class Weather
 
     /// <summary>
     /// A frame of the sky (<c>RenderSky</c>), in an outdoor sky only: while the rain is stormy, every
-    /// <see cref="WeatherRecord.LightningEvery"/>th frame, lightning strikes on a share under the storm times
+    /// <see cref="WeatherRecord.LightningFrames"/>th frame, lightning strikes on a share under the storm times
     /// <see cref="WeatherRecord.LightningShare"/>, and one of the <paramref name="thunders"/> plays.
     /// </summary>
     /// <param name="thunders">How many thunder sounds there are (<see cref="SoundsRecord.Thunder"/>): 4.</param>

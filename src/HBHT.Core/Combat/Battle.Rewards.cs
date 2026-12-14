@@ -33,7 +33,7 @@ public sealed partial class Battle
 
     private readonly List<Character> _levelled = [];
 
-    /// <summary>The enemies that fled, on the field (<see cref="Leave"/>) or as they arrived, for a record that doesn't pay them (<see cref="BattleRewards.FledPay"/>).</summary>
+    /// <summary>The enemies that fled, on the field (<see cref="Leave"/>) or as they arrived, for a record that doesn't pay them (<see cref="BattleRewards.PaysWhenFled"/>).</summary>
     private readonly List<RecordId> _fled = [];
 
     /// <summary>The members whose level the award raised, in the party's order.</summary>
@@ -41,7 +41,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// The rewards (<c>Combat.TallyRewards</c>, <c>0x8005E2AC</c>, as the battle's won): for every entry of the enemy list, killed,
-    /// fled or never come alike, its experience and its chest (<see cref="EntitySheet.Chest"/>, <see cref="AddChestLoot"/>); then the bonus loot; then each living
+    /// fled or never come alike, its experience and its chest (<see cref="EntitySheet.Loot"/>, <see cref="AddChestLoot"/>); then the bonus loot; then each living
     /// member gains the whole experience pool (<see cref="Character.AddExp"/>), where the combat record doesn't have the fled unpaid or
     /// the pool shared (<see cref="BattleRewards"/>, docs/systems/combat.md#a-turn); and last the gold pool is doubled. The draws are on
     /// the loot stream.
@@ -162,7 +162,7 @@ public sealed partial class Battle
     /// <summary>
     /// The bosses' flags (<c>Combat.SetKillFlags</c>, <c>0x80067860</c>): for each of the enemy list's first on the field
     /// (<see cref="EnemyCounts.OnField"/>, 1.0's four) that's a boss
-    /// (<see cref="EntityCombat.BossFlag"/>), its flag, whether it fell or not. A win sets them twice, as the battle's won and once
+    /// (<see cref="EntityCombat.Defeated"/>), its flag, whether it fell or not. A win sets them twice, as the battle's won and once
     /// it has faded out.
     /// </summary>
     internal void SetKillFlags()

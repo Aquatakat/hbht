@@ -454,7 +454,7 @@ public sealed class MapObjectImportTests(Na10Import fixture)
             (chest.Kind, chest.Opened!.Value, chest.Exploded!.Value, chest.LockLevel, chest.TrapLevel, chest.Loot!.Value, chest.Gold));
         Assert.Equal(Ids.MapObject(0, "B09", 11), chest.Link);
         Assert.IsType<SceneObject>(Data.Objects[chest.Link!.Value]);
-        Assert.False(string.IsNullOrEmpty(Data.Set.Get<DbRecord>(chest.Loot.Value).Name));
+        Assert.False(string.IsNullOrEmpty(Data.Set.Get<LootRecord>(chest.Loot.Value).Label));
 
         var door = Assert.IsType<TeleporterObject>(Assert.Single(Data.Chunk(Ids.Chunk(0, "A15")).Objects, o => o.Index == 4));
         Assert.Equal("Front_enter", door.Label);

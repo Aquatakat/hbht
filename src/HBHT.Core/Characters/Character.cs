@@ -133,7 +133,7 @@ public sealed partial class Character
     /// is lost.
     /// </summary>
     /// <param name="spells">The spell records its spells name.</param>
-    /// <param name="flags">Whether a flag is set, for <see cref="EntitySheet.TrueNameFlag"/>.</param>
+    /// <param name="flags">Whether a flag is set, for <see cref="EntitySheet.TrueNameLearned"/>.</param>
     public static Character Create(EntityRecord entity, CharacterRules rules, Func<RecordId, SpellRecord> spells,
         Func<RecordId, bool>? flags = null, ItemCatalog? items = null)
     {
@@ -169,7 +169,7 @@ public sealed partial class Character
     /// traits that don't change from <paramref name="entity"/>'s record, which is the one installed now, whatever
     /// the sheet was made from. The caller sets the rest.
     /// </summary>
-    /// <param name="flags">Whether a flag is set, for <see cref="EntitySheet.TrueNameFlag"/>. Without it, only the record's True Name counts.</param>
+    /// <param name="flags">Whether a flag is set, for <see cref="EntitySheet.TrueNameLearned"/>. Without it, only the record's True Name counts.</param>
     public static Character Restore(EntityRecord entity, CharacterRules rules, CharacterStats stats, CharacterSkills skills,
         IEnumerable<LearnedSpell> spells, Func<RecordId, bool>? flags = null) =>
         new(entity, flags, rules, stats, skills, [.. spells]);

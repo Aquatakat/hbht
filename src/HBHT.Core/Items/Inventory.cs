@@ -19,7 +19,7 @@ public sealed class ItemStack(ItemInstance instance, int quantity)
 /// The party's inventory (<c>PartyInventory</c>). Each item is one stack of up to
 /// <see cref="Plugins.Records.InventoryRecord.StackLimit"/>. Most items share
 /// <see cref="Plugins.Records.InventoryRecord.GeneralSlots"/> slots; those with a slot of their own
-/// (<see cref="Plugins.Records.ItemTraits.OwnSlot"/>) don't count against them. Gold is the party's.
+/// (<see cref="Plugins.Records.ItemTraits.KeptApart"/>) don't count against them. Gold is the party's.
 /// </summary>
 /// <remarks>
 /// A key item sets its region flag and its held flag when the party first gains it, and clears the

@@ -1074,7 +1074,7 @@ public sealed partial class TrekLoop : IMapObjectHost
 
     /// <summary>
     /// What a talker's cut-scene starts (<c>monsterpary_func</c>): the script from mark 0 staged in the chunk the player stands in, as
-    /// 1.0 does; or with the npc's <see cref="NpcObject.Stage"/>, from that script object's marks and on its stage, the port's fix, chosen
+    /// 1.0 does; or with the npc's <see cref="NpcObject.MarksFrom"/>, from that script object's marks and on its stage, the port's fix, chosen
     /// by the user, for the cut-scenes 1.0 crashes on that way (docs/systems/scripts.md). What the script remembers is the npc's.
     /// </summary>
     public static CutSceneLaunch TalkerLaunch(PluginSet plugins, ScriptRecord script, NpcObject npc, RecordId npcId, RecordId playerChunk) =>
@@ -1159,7 +1159,7 @@ public sealed partial class TrekLoop : IMapObjectHost
             return;
         }
         // A talker whose script is a cut-scene stages it in the chunk the player is in, from mark 0 (monsterpary_func), and holds
-        // still as trek fades out; or, with a stage (the port's fix, NpcObject.Stage), as that script object stages it.
+        // still as trek fades out; or, with a stage (the port's fix, NpcObject.MarksFrom), as that script object stages it.
         if (Game.Plugins.TryGet<ScriptRecord>(npc.Script) is { Mode: ScriptMode.Cutscene } cutscene)
         {
             if ((party.Flags & PartyFlags.Silent) != 0 || Chunks.ChunkAt(Player.Sphere.Position) is not { } chunk)

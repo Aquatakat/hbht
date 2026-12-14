@@ -187,7 +187,7 @@ public sealed class FlagNetwork
     public bool IsSetAsStored(RecordId id) => TryHandle(id, out var handle) && handle != False && (handle == True || Peek(handle));
 
     /// <summary>
-    /// Whether a gate holds: whether its flag differs from its <see cref="FlagGate.Invert"/>, an unknown flag reading
+    /// Whether a gate holds: whether its flag differs from its <see cref="FlagGate.Inverted"/>, an unknown flag reading
     /// as clear (see <see cref="IsSet(RecordId)"/>).
     /// </summary>
     public bool Holds(FlagGate gate) => IsSet(gate.Flag) != gate.Inverted;

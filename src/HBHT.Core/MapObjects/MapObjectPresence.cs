@@ -10,7 +10,7 @@ namespace HBHT.Core.MapObjects;
 /// </summary>
 public static class MapObjectPresence
 {
-    /// <summary>Whether a flag gate holds: whether the flag differs from its <see cref="FlagGate.Invert"/>.</summary>
+    /// <summary>Whether a flag gate holds: whether the flag differs from its <see cref="FlagGate.Inverted"/>.</summary>
     public static bool Holds(FlagGate gate, Func<RecordId, bool> isSet) => isSet(gate.Flag) != gate.Inverted;
 
     /// <summary>

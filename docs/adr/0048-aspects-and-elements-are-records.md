@@ -16,7 +16,7 @@ ADR 0033 made schools and elements records and left the aspect an enum, Lunar or
 - **An aspect is against the time where its `fighting` is under 1.** Morale and the AI's value of Darkness and Light read that, rather than a list of their own that could disagree.
 - **A spell may have a `byPartOfDay` of its own**, on its chance to cast whoever casts it. 1.0 has nothing like it, as its time of day is the caster's aspect's alone, and no base spell has one. It's there so that a spell can be best at an hour.
 - **A spell that needs its target's aspect names it** (`needsAspect`), in place of the `SolarAspect` and `LunarAspect` specials. That's the aspect whose icon its row shows, as 1.0's `GetSpellIcons`; `aspect` stays the spell's own.
-- **An element says which spells its resistance meets**: one of its `school`, one of its `aspect`, any at all (`everySpell`, Magic's), or one whose damage is of it or of an element it `covers`, as a blow's is.
+- **An element says which spells its resistance meets**: one of its `school`, one of its `aspect`, any at all (`meetsEverySpell`, Magic's), or one whose damage is of it or of an element it `covers`, as a blow's is.
 - **A school's `spellbook`** is the schools whose spells a member's spellbook keeps after the unschooled, in order: Chaos's is Star, Elemental, Naming and Necromancy. Without one it's the school itself. Alaron isn't named: he's the only Chaos member.
 - **`PluginSet.Validate` refuses** a name that isn't an aspect's, a school's or an element's that a plugin has, where one is asked for, a factor below 0, and a moon's table that isn't four phases.
 

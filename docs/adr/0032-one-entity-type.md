@@ -16,7 +16,7 @@ Facts about one entity were kept in lists on the combat and progression singleto
 - **Dialogue entities become entities.** The 33 with no twin keep their keys under the entity type, `aidyn:entity/0x14xx`, with no sheet and a perception of 10 (what the port gave them). The four twins merge into their entity, whose body and portrait win, and the importer points every reference to them at the entity: SetSpeaker ops, dialogues' actors, camera ops on an actor, and NPC map objects.
 - **The sheet's skills and stats are maps keyed by record ID**: `attributes: { "aidyn:stat/0": 14, … }`, `skills: { "aidyn:skill/6": 3 }` (a skill left out can't be learnt), and `weaponSkills: { "aidyn:weaponskill/8": 4 }`, with the shield as `aidyn:weaponskill/11`.
 - **The weapon slots are named**: `weapons: { joins, spare, fights }`. A member wields `joins` on joining and carries the rest; an enemy wields `fights`, else `joins`; loot rolls each with its own chance (`loot.weaponChances`, keyed the same way).
-- **The lists about one entity are fields on it**: `combat: { fightsForParty, bystander, flee, rooted, untargetable, bossFlag, bossStyle }`, `body.weaponsInModel` and `body.bowHand`, and `trainsFree`. `combat` and `trainsFree` need a sheet.
+- **The lists about one entity are fields on it**: `combat: { fightsForParty, bystander, flee, rooted, untargetable, defeated, bossStyle }`, `body.armed` and `body.bowHand`, and `trainsFree`. `combat` and `trainsFree` need a sheet.
 
 ## Consequences
 

@@ -297,7 +297,7 @@ internal static class MapImporter
         }).OfType<int>().Distinct();
 
     /// <summary>
-    /// The chunk with each npc's <see cref="NpcObject.Stage"/>: the port's fix for a talker's cut-scene that names a mark marks 0 doesn't
+    /// The chunk with each npc's <see cref="NpcObject.MarksFrom"/>: the port's fix for a talker's cut-scene that names a mark marks 0 doesn't
     /// find in its chunk, which 1.0 starts from there and crashes on. Where a script object in the npc's chunk plays the same script and
     /// its marks find every mark in its stage, the first such is the npc's stage.
     /// </summary>

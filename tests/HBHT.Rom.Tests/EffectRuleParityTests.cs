@@ -111,9 +111,9 @@ public sealed class EffectRuleParityTests(Na10Import fixture)
                 if (level >= 1)
                     Assert.Contains(lines[1], new[] { text.Leader, text.Follower });
                 if (level >= 3)
-                    Assert.Equal(text.HitPoints.Replace("%d", $"{target.Sheet.MaxHp}").Replace("%lu", $"{target.Sheet.MaxHp}"), lines[2]);
+                    Assert.Equal(text.HitPoints.Replace(SenseAuraText.HitPointsName, $"{target.Sheet.MaxHp}"), lines[2]);
                 if (level >= 5)
-                    Assert.Equal(text.Level.Replace("%d", $"{target.Sheet.Stats.Base(Stat.Level)}").Replace("%lu", $"{target.Sheet.Stats.Base(Stat.Level)}"), lines[3]);
+                    Assert.Equal(text.Level.Replace(SenseAuraText.LevelName, $"{target.Sheet.Stats.Base(Stat.Level)}"), lines[3]);
             }
         }
     }

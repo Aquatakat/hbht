@@ -14,7 +14,7 @@ Weapon classes were also a copy of the `weaponskill` records, one per class, kep
   - **`school`** (`aidyn:school/0`–`5`): its name, icon, whether a character of it learns every school's spells (Chaos), and whether its effects can be dispelled (not the unschooled, 4).
   - **`element`** (`aidyn:element/1`–`16`): its name, which Sense Aura shows, and the elements a resistance to it covers too (Physical covers Cutting and Smashing; Magic the magical ones). The original's element 0, none, is no record: a weapon with no damage type leaves it out.
   - **`weaponskill`** takes the weapon classes' place: the `WeaponClass` enum is gone, a weapon names its `weaponskill`, and each says whether its weapons can drop as loot (`drops`).
-  - **`request`** (`aidyn:request/0`–`25`): its name and what the engine asks it for. A weapon's `animation` names the request its attack asks for; actors' branches, emitters, sound keys, the tripwire's `animate` and the body's strikes name requests. A branch for any request leaves its request out.
+  - **`request`** (`aidyn:request/0`–`25`): its name and what the engine asks it for. A weapon's `request` names the request its attack asks for; actors' branches, emitters, sound keys, the tripwire's `animate` and the body's strikes name requests. A branch for any request leaves its request out.
 - **Entities', spells' and effects' `school`, `element` and `damageType` are IDs.**
 - Whether an animation loops or can be interrupted belongs to the actor's states and branches, not the request, so request records don't carry it.
 

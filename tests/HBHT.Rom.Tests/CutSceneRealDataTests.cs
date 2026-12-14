@@ -32,7 +32,7 @@ public sealed class CutSceneRealDataTests(Na10Import fixture, ITestOutputHelper 
 
     /// <summary>
     /// What starts a cut-scene: script objects with their stage and marks, and talkers from mark 0 in their own chunk, or with a stage
-    /// (<see cref="NpcObject.Stage"/>) as that script object starts it (<see cref="TrekLoop.TalkerLaunch"/>).
+    /// (<see cref="NpcObject.MarksFrom"/>) as that script object starts it (<see cref="TrekLoop.TalkerLaunch"/>).
     /// </summary>
     private IEnumerable<Start> Starts(PluginSet plugins)
     {

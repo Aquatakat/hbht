@@ -207,7 +207,7 @@ public sealed partial class Battle
     /// A combatant leaves the field (<c>Combatant.Leave</c>, <c>0x80061480</c>), fled or banished: it leaves the grid, it's gone, the
     /// counts of those able fall, its effects and potions come off, and its body fades out over <see cref="FadeTicks"/>, its portrait
     /// marked fled. It isn't dead: a fled enemy still pays its experience and chest, unless the combat record says not
-    /// (<see cref="BattleRewards.FledPay"/>).
+    /// (<see cref="BattleRewards.PaysWhenFled"/>).
     /// </summary>
     internal void Leave(Combatant c)
     {

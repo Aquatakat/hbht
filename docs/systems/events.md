@@ -15,14 +15,14 @@ ADR 0008's layer 2: *on an event, if its conditions hold, do its ops*. The core 
 
 | Op | What | Takes over |
 | --- | --- | --- |
-| `flag.set`, `flag.clear`, `party.addGold`, `party.takeGold`, `party.addItem`, `party.takeItem`, `party.addMember`, `party.removeMember`, `party.addExp` | As a node's effect runs them; `party.addExp` with no `member` gives each member it | |
+| `flag.set`, `flag.clear`, `party.addGold`, `party.takeGold`, `party.addItem`, `party.takeItem`, `party.addMember`, `party.removeMember`, `party.addExperience` | As a node's effect runs them; `party.addExperience` with no `member` gives each member it | |
 | `party.learnTrueName` | The party member `member` knows his True Name, which a save keeps ([saves](saves.md)) | |
 | `party.heal` | The party member `member` is healed in full, if he's in the party | |
 | `party.restoreStat` | The `stat`'s current value goes back to its base: `member`'s, or with none the party's leader's (slot 0) | |
 | `trek.returnTo` | Trek comes back at `place`, a chunk, at `position` in it, facing `heading` across the ground, rather than where it would. Only on the events after which trek comes back: `battle.ended`, `script.ended` and `cinematic.ended`; elsewhere it's passed over with a warning, and `Triggers.Problems` reports it | |
 | `cinematic.play` | The `cinematic` plays over everything; trek comes back after it unless its own end leads elsewhere | Yes |
-| `script.start` | The cut-scene a script object (`from`, an `aidyn:mapobject/…`) starts plays at once, on its stage from its marks, with no trek before it | Yes |
-| `credits.roll` | The credits roll; with `ending`, they can't be skipped, end with "The End", and end the game | Yes |
+| `script.start` | The cut-scene a script object (`scriptObject`, an `aidyn:mapobject/…`) starts plays at once, on its stage from its marks, with no trek before it | Yes |
+| `credits.roll` | The credits roll; with `final`, they can't be skipped, end with "The End", and end the game | Yes |
 | `game.over` | The game is over: it goes back to the title, its intro cards first ([ui](ui.md#coming-back-to-it)) | Yes |
 | `message.show` | Its `text`, where the event was fired: over the training or barter window, as the window's help on the parchment, which A, B or Start closes; in trek, in the message box. On an event fired where nothing can be shown (`game.started`, `script.ended`, `cinematic.ended`) it's passed over with a warning | |
 | `lua` | Reserved for Phase 5: does nothing, and is reported | |
@@ -63,14 +63,14 @@ The three in-place events are fired through a `FireEvent` that the session hands
 | 3 | `script.ended` 0x04FE (the last scene, 1278) | | `cinematic.play` the ending (`cinematic/3`) | Kind 1: `Cinematic.Load(3, 2, 0)` |
 | 4–6 | `script.ended` 0x0512–0x0514 (the death scenes) | | `game.over` | Kind 2: the return mode 0, the restart at the title (`Game.Restart`, `0x8001f284`) |
 | 7 | `cinematic.ended` 2 | | `party.learnTrueName` Alaron | `Cinematic.EndRoog` (`0x80054104`) finds the member whose id is entity DB record 153's, Alaron's, and sets his sheet's True Name bit, then returns trek (the literal 1) |
-| 8 | `cinematic.ended` 3 | | `credits.roll` with `ending` | `Cinematic.EndEnding` (`0x800540f0`) sets `Credits.Source` to 2 and returns the credits' mode 0x13; their end (`Credits.Frame`, `0x8001f648`) takes source 2 to mode 0, the title |
+| 8 | `cinematic.ended` 3 | | `credits.roll` with `final` | `Cinematic.EndEnding` (`0x800540f0`) sets `Credits.Source` to 2 and returns the credits' mode 0x13; their end (`Credits.Frame`, `0x8001f648`) takes source 2 to mode 0, the title |
 | 9 | `spell.trained` | `check.flag` 3611 in 0–0 | `flag.set` 3611, `message.show` the Common string table's line 497, "You've learned a new spell! …" | `WidgetSpellTrain::Purchase` |
 | 10 | `item.gained` | `check.subjectKind` `Potion`, `check.flag` 3612 in 0–0 | `flag.set` 3612, `message.show` line 521, "You've acquired a potion! …" | `WidgetBarter::AFunc` |
 | 11 | `journal.added` | | `message.show` "A new journal entry has been added.", read from the code segment (`CodeTable.JournalNotice`, `0x800ce28c` in 1.0) | `NewJournalEntryPopup` |
 | 12 | `battle.ended` 978 (the Goblin Ambush) | | `party.restoreStat` Strength (the leader's), `flag.set` 47, `trek.returnTo` Oriana's hut (MiscInteriors E03, (5.9, 0.5, 3.0), facing (−1, 0)), `party.heal` Alaron | `Combat.Exit`'s branch for 978, however the battle ended: the leader's Strength, the flag, the kept place and facing (`Zones.SavedPosition`, `0x800D9078`, written (1, 0), the original's reversed facing), Alaron's heal |
 | 13 | `battle.ended` | `check.outcome` `Merged` | `cinematic.play` the Shadow's (`cinematic/1`) | `Combat.StateShadowMerge` returns game mode `0xE`, the cinematic, once the battle has gone |
 | 14 on | `camp.started` the scene's chunk | `check.flag` its flag A | `script.start` the scene's script object | `dialoug_ref_obj_func`: one for each script object, in each chunk, whose flag A is a camp scene's ([camping](camping.md)) |
-| the last six | `cheat.entered` | `check.name` the code, from the Cheats string table; `!cheater` and `!bingo` also `check.flag` 3693 and 3694 in 0–0 | `!slashing`: `flag.set` 3673. `!darkside`: 3675. `!cheater`: `flag.set` 3693, `party.addExp` 500,000 to each member. `!bingo`: `flag.set` 3694, `party.addGold` 100,000. `Keepbusy` and `Imadoofus`: `message.show` the table's next line, which names the other | `Cheats.Slashing` `0x8003ED24`, `Darkside` `0x8003ED48`, `Cheater` `0x8003EE28`, `Bingo` `0x8003EFA4` (a 32-bit add, no cap), `Keepbusy` `0x8003F030`, `Imadoofus` `0x8003F094` |
+| the last six | `cheat.entered` | `check.name` the code, from the Cheats string table; `!cheater` and `!bingo` also `check.flag` 3693 and 3694 in 0–0 | `!slashing`: `flag.set` 3673. `!darkside`: 3675. `!cheater`: `flag.set` 3693, `party.addExperience` 500,000 to each member. `!bingo`: `flag.set` 3694, `party.addGold` 100,000. `Keepbusy` and `Imadoofus`: `message.show` the table's next line, which names the other | `Cheats.Slashing` `0x8003ED24`, `Darkside` `0x8003ED48`, `Cheater` `0x8003EE28`, `Bingo` `0x8003EFA4` (a 32-bit add, no cap), `Keepbusy` `0x8003F030`, `Imadoofus` `0x8003F094` |
 
 The user played triggers 9–11 on Nov 5, 2026: the first potion's and first spell's help each show once, and the journal notice comes in trek's message box, as before they were triggers.
 

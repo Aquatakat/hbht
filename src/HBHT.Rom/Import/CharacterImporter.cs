@@ -45,7 +45,7 @@ internal static class CharacterImporter
     internal const int SpellMaxLevel = 10;
 
     /// <summary>What every award of experience is multiplied by (<c>Entity::AddExp</c>).</summary>
-    internal const float ExpAward = 1.5f;
+    internal const float ExperienceAward = 1.5f;
 
     /// <summary><c>SKILLMAXBASE</c>: the most a skill's base level reads as.</summary>
     internal const int SkillBaseCap = 10;
@@ -87,7 +87,7 @@ internal static class CharacterImporter
     /// <summary>A resistance's byte is a damage multiplier in quarters (<c>EntityDB::Load</c>).</summary>
     private const float ResistanceStep = 0.25f;
 
-    /// <summary>The experience a record's reward byte is worth before <see cref="ExpAward"/> (<c>EntityDB::Load</c>).</summary>
+    /// <summary>The experience a record's reward byte is worth before <see cref="ExperienceAward"/> (<c>EntityDB::Load</c>).</summary>
     private const int ExpPerRewardPoint = 50;
 
     /// <summary>A spell's training cost per point of its record's byte (<c>TempSpell::Init</c>).</summary>
@@ -366,6 +366,6 @@ internal static class CharacterImporter
 
     /// <summary>The progression, <c>aidyn:progression/0</c>, with the step table.</summary>
     public static ProgressionRecord BuildProgression(CharacterTables tables) => new(
-        RecordId.Decimal(RecordTypes.Progression, 0), tables.LevelExperience, ExpAward,
+        RecordId.Decimal(RecordTypes.Progression, 0), tables.LevelExperience, ExperienceAward,
         new TrainingPrices(FirstLevelGold, GoldPerLevel, TrainerExp, SpellMaxLevel), tables.SkillSteps);
 }

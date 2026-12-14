@@ -226,8 +226,11 @@ public static class BasePlugin
     /// 105 writes a title fly-through's <c>origin</c> as a cell, <c>{ "row", "column" }</c>, in place of a chunk ID no chunk had, and no
     /// <c>actor.hold</c> of a spell ID (docs/systems/scripts.md), so that every reference names a record or asset there is
     /// (docs/systems/plugins.md#references).
+    /// 106 writes every field by ADR 0051's names (docs/adr/0051-how-content-comes-out-of-the-code.md#names-and-values): the same values
+    /// under new names, such as an op's <c>entity</c> for its <c>actor</c>, <c>done</c> for <c>doneFlag</c>, <c>referencePoint</c> for
+    /// <c>refPoint</c>, <c>battle.approach</c> and <c>battle.pace</c>, and Sense Aura's lines with <c>{name}</c> placeholders.
     /// </summary>
-    public const int ImporterVersion = 105;
+    public const int ImporterVersion = 106;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

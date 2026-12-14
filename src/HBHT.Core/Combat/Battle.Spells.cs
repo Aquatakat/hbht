@@ -70,7 +70,7 @@ public sealed partial class Battle
     /// <see cref="CombatRecord.Untargetable"/>; the spell may take it (<see cref="Casting.CanTarget"/>, with its requirement met); the
     /// AI's own tests for an AI's; a spell for the caster alone, Teleportation among them, only the caster; then within its reach
     /// (<see cref="Casting.Reach"/>, from <paramref name="from"/>, or for a placed area from <paramref name="centre"/>), unless it's at any
-    /// distance (<see cref="SpellTargeting.AnyDistance"/>, Sense Aura); and a clear walk over the grid, the same cell, or a line of sight from 2 above the floor under the cell it's cast
+    /// distance (<see cref="SpellTargeting.ReachesAnyDistance"/>, Sense Aura); and a clear walk over the grid, the same cell, or a line of sight from 2 above the floor under the cell it's cast
     /// from to the target's head, which only the target's body doesn't block. It changes nothing. It's the target sets' test, the
     /// player's and the AI's, and what the AI tries each cell, spell and centre with.
     /// </summary>

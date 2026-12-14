@@ -92,7 +92,7 @@ public interface IScriptProbe
 /// someone who wanders, the original has them keep the shop or train instead (<c>set_shopkeep</c>), and for a battle, their party.
 /// </param>
 /// <param name="HealHours">The hours a camp heal took (<see cref="ScriptOp.PartyCampHeal.Hours"/>), or 0 without one.</param>
-/// <param name="Camp">Whether the script is a camp (<see cref="ScriptRecord.Rest"/>), whose hours pass too (<see cref="RestHours"/>).</param>
+/// <param name="Camp">Whether the script is a camp (<see cref="ScriptRecord.Rests"/>), whose hours pass too (<see cref="RestHours"/>).</param>
 /// <param name="PartnerJoined">
 /// A member joined during a conversation, so the one talking leaves the map rather than going back
 /// to wandering (<c>DialougeAddPartyMember</c>).

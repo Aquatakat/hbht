@@ -5,7 +5,7 @@ How the weather changes, what it holds, and how the original draws and plays it,
 ## The records
 
 - **The weather record** (`aidyn:weather/0`, `WeatherRecord`, `WorldImporter.BuildWeather`): each season's chance of precipitation, from the code's table (`0x800e3040`, ROM `0xE3C40`: 43, 48, 33, 25, 36, 40 for the six seasons), the literals of the roll, the wind and the drawing, how long the sky takes to change (`skyChange`, [the rain sky](#the-rain-sky)), where rain and snow fall about the camera (`area`, [rain and snow](#rain-and-snow)), and the rain's and snow's look (`rain`, `snow`: `PrecipitationLook`).
-- **The terrain records** (`aidyn:terrain/n`): what each terrain adds to the season's chance (`precipitation`, s8s at `0x800e3048`), how hard it falls there (`precipitationScale`, floats at `0x800e3064`) and whether it's snow (`snow`, terrain 5 alone, a literal in the roll). The tables are identical in 1.0, 1.1 and the debug ROM (`WeatherTables`).
+- **The terrain records** (`aidyn:terrain/n`): what each terrain adds to the season's chance (`precipitation`, s8s at `0x800e3048`), how hard it falls there (`precipitationScale`, floats at `0x800e3064`) and whether it's snow (`snowy`, terrain 5 alone, a literal in the roll). The tables are identical in 1.0, 1.1 and the debug ROM (`WeatherTables`).
 
 | Terrain | 0–2 | 3 | 4 | 5 | 6 | 7 | 8–17 | 18 | 19–22 | 23 | 24 | 25 | 26–27 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -150,7 +150,7 @@ The collision of the chunk the player is in (`Zones.PlayerMap`, `0x800d8288`), n
 
 **The port lands rain and snow on what's drawn**, the user's choice, so splashes never float on invisible walls. It tests every loaded chunk, the 3×3, rather than the player's alone (also the user's choice); the cut-scene's stage and the arena test their centre chunk's alone. The chunk streamer keeps a second world beside the collision, `VisibleWorld`, filled as each chunk loads and again as a scene object comes or goes, a container's model changes or a path light goes out. `ChunkSurfaces` says what goes in:
 
-- **Every draw** of the chunk's scene, its see-through scene (`AltScene`) and each scene object it places, at its nearest level of detail with the model a container shows, placed as `ChunkScenery.Place` places it, before anything animates it.
+- **Every draw** of the chunk's scene, its see-through scene (`alternateScene`) and each scene object it places, at its nearest level of detail with the model a container shows, placed as `ChunkScenery.Place` places it, before anything animates it.
 - **What splashes:** solid draws (glTF `OPAQUE`, from the N64's render mode; see [rendering](rendering.md#the-n64-material)) whose texture doesn't scroll.
 - **What absorbs:** everything else. Cut-outs (`MASK`: canopies, bushes, fences), translucent draws (`BLEND`: water, glass, light), and scrolling textures (Borg1 flag 0x8: water, lava, fire, magic). A drop that reaches one ends there with no splash. A canopy absorbs as whole triangles, gaps between the leaves and all.
 - **Not billboards or bodies:** rain passes through them, as the original's falls through bodies.
