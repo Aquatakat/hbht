@@ -70,7 +70,7 @@ public sealed class LensFlare(SkyRecord sky)
             var scale = piece.Scale * along;
             if (scale <= 0.2f)
                 continue;
-            var image = sky.FlareImages[piece.Image];
+            var image = piece.Image;
             var extent = size(image);
             var half = new Vector2((int)extent.X >> 1, (int)extent.Y >> 1);
             var at = SkyScreen.Middle + piece.Distance * offset - half * scale;

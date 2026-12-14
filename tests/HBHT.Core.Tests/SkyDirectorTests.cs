@@ -22,10 +22,8 @@ public sealed class SkyDirectorTests : IDisposable
         new SkyBody(Image(0x198), 1, 0, White),
         new MoonImages(Image(0x194), Image(0x379F), Image(0x195), Image(0x37A0), Image(0x196), Image(0x198)),
         [new SkyStar(Image(0x1A1), 0.19f, 10, 90, White), new SkyStar(Image(0x1A1), 0.19f, 20, 180, White), new SkyStar(Image(0x1A1), 0.19f, 30, 270, White)],
-        [Image(0x18F)],
-        [new Cloud(0, 0, -530, 255, 0.2f), new Cloud(0, 700, 300, 255, 0.4f)],
-        [Image(0x192)],
-        [new FlarePiece(0, 1, 5.02f, new Rgba(250, 250, 250, 50))]);
+        [new Cloud(Image(0x18F), 0, -530, 255, 0.2f), new Cloud(Image(0x18F), 700, 300, 255, 0.4f)],
+        [new FlarePiece(Image(0x192), 1, 5.02f, new Rgba(250, 250, 250, 50))]);
 
     /// <summary>The gradients: a day's, a dark one and the rain's, each one colour down every column but for the sky row.</summary>
     private const int Day = 1, Dark = 2, Rain = 3;

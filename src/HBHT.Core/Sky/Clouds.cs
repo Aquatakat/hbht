@@ -80,7 +80,7 @@ public sealed class Clouds
                 continue;
             var toCamera = -_at[i] / distance;
             var near = 1 - distance / Reach;
-            var image = _sky.CloudImages[_sky.Clouds[i].Image];
+            var image = _sky.Clouds[i].Image;
             var extent = size(image);
             // Centred by nearness, not by the scale it's drawn at, so a little off.
             var offset = -extent * near * 0.5f;

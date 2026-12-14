@@ -15,9 +15,7 @@ namespace HBHT.Plugins.Records;
 /// <param name="Moon">The moon, drawn with its full-phase image.</param>
 /// <param name="MoonPhases">The moon's images by phase.</param>
 /// <param name="Stars">The stars, each with a height of its own.</param>
-/// <param name="CloudImages">The images the clouds are drawn with.</param>
-/// <param name="Clouds">The clouds, each an image of <paramref name="CloudImages"/>.</param>
-/// <param name="FlareImages">The images the lens flare's pieces are drawn with.</param>
+/// <param name="Clouds">The clouds.</param>
 /// <param name="LensFlare">The lens flare's pieces.</param>
 public sealed record SkyRecord(
     RecordId Id,
@@ -25,9 +23,7 @@ public sealed record SkyRecord(
     SkyBody Moon,
     MoonImages MoonPhases,
     IReadOnlyList<SkyStar> Stars,
-    [property: RefersTo(RecordTypes.Image)] IReadOnlyList<RecordId> CloudImages,
     IReadOnlyList<Cloud> Clouds,
-    [property: RefersTo(RecordTypes.Image)] IReadOnlyList<RecordId> FlareImages,
     IReadOnlyList<FlarePiece> LensFlare);
 
 /// <summary>
@@ -55,10 +51,10 @@ public sealed record SkyStar(RecordId Image, float Scale, [property: KeepZero] f
 public sealed record MoonImages([property: RefersTo(RecordTypes.Image)] RecordId New, [property: RefersTo(RecordTypes.Image)] RecordId WaxingCrescent, [property: RefersTo(RecordTypes.Image)] RecordId WaningCrescent, [property: RefersTo(RecordTypes.Image)] RecordId FirstQuarter, [property: RefersTo(RecordTypes.Image)] RecordId ThirdQuarter, [property: RefersTo(RecordTypes.Image)] RecordId Full);
 
 /// <summary>
-/// A cloud (<c>cloudStruct</c>): an image of <see cref="SkyRecord.CloudImages"/>, placed on a plane
+/// A cloud (<c>cloudStruct</c>): an image placed on a plane
 /// around the camera, which the wind moves. The nearer the middle, the higher and larger it's drawn.
 /// </summary>
-/// <param name="Image">Which of <see cref="SkyRecord.CloudImages"/>.</param>
+/// <param name="Image">What it's drawn with: 1.0's three, <c>BORG8_CloudA</c>, <c>B</c> and <c>C</c>.</param>
 /// <param name="X">Where it starts, within 750 of the camera.</param>
 /// <param name="Z">Where it starts, within 750 of the camera, as <paramref name="X"/>.</param>
 /// <param name="Alpha">Its alpha before its distance fades it, 0 to 255 as a colour's (its colour is the sky's cloud colour).</param>
@@ -66,14 +62,14 @@ public sealed record MoonImages([property: RefersTo(RecordTypes.Image)] RecordId
 /// The cloud cover from which it shows, 0.2 to 1 (<c>cloudStruct.f3</c>, against <c>gGlobals.cloudsFloat</c>,
 /// which nothing sets from 1, so all show).
 /// </param>
-public sealed record Cloud([property: KeepZero] int Image, [property: KeepZero] float X, [property: KeepZero] float Z, byte Alpha, float Cover);
+public sealed record Cloud([property: RefersTo(RecordTypes.Image)] RecordId Image, [property: KeepZero] float X, [property: KeepZero] float Z, byte Alpha, float Cover);
 
 /// <summary>
 /// One of the lens flare's images (<c>lensflare_data</c>), drawn along the line from the middle of
 /// the screen through the sun.
 /// </summary>
-/// <param name="Image">Which of <see cref="SkyRecord.FlareImages"/>.</param>
+/// <param name="Image">What it's drawn with: 1.0's filled or ring image.</param>
 /// <param name="Distance">How far along the line, as a multiple of the sun's distance from the middle.</param>
 /// <param name="Scale">Its scale when the sun is 80 or more from the middle; nearer, it shrinks, and it isn't drawn at 0.2 or less.</param>
 /// <param name="Color">Its colour and alpha.</param>
-public sealed record FlarePiece([property: KeepZero] int Image, float Distance, float Scale, Rgba Color);
+public sealed record FlarePiece([property: RefersTo(RecordTypes.Image)] RecordId Image, float Distance, float Scale, Rgba Color);

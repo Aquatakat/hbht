@@ -388,9 +388,7 @@ internal static class WorldImporter
             new MoonImages(Image(moon.New), Image(moon.WaxingCrescent), Image(moon.WaningCrescent),
                 Image(moon.FirstQuarter), Image(moon.ThirdQuarter), Image(moon.Full)),
             [.. objects.Where(o => o.Kind == SkyObjectKind.Star).Select(o => new SkyStar(Image(Skies.StarImage), Skies.StarScale, o.Height, o.Azimuth, o.Color))],
-            [.. Skies.CloudImages.Select(Image)],
-            [.. Skies.ReadClouds(rom).Select(c => new Cloud(c.Image, c.X, c.Z, c.Alpha, c.Cover))],
-            [.. Skies.FlareImages.Select(Image)],
-            [.. Skies.ReadLensFlare(rom).Select(f => new FlarePiece(f.Image, f.Distance, f.Scale, f.Color))]);
+            [.. Skies.ReadClouds(rom).Select(c => new Cloud(Image(Skies.CloudImages[c.Image]), c.X, c.Z, c.Alpha, c.Cover))],
+            [.. Skies.ReadLensFlare(rom).Select(f => new FlarePiece(Image(Skies.FlareImages[f.Image]), f.Distance, f.Scale, f.Color))]);
     }
 }

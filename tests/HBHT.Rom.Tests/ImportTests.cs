@@ -105,12 +105,13 @@ public sealed class ImportTests(Na10Import fixture)
         var phases = sky.MoonPhases;
         RecordId[] skyImages =
         [
-            sky.Sun.Image, sky.Moon.Image, .. sky.Stars.Select(s => s.Image), .. sky.CloudImages, .. sky.FlareImages,
+            sky.Sun.Image, sky.Moon.Image, .. sky.Stars.Select(s => s.Image), .. sky.Clouds.Select(c => c.Image), .. sky.LensFlare.Select(p => p.Image),
             phases.New, phases.WaxingCrescent, phases.WaningCrescent, phases.FirstQuarter, phases.ThirdQuarter, phases.Full,
         ];
         Assert.All(skyImages, id => Assert.NotNull(set.FindAsset(id, "png")));
-        Assert.All(sky.Clouds, c => Assert.InRange(c.Image, 0, sky.CloudImages.Count - 1));
-        Assert.All(sky.LensFlare, f => Assert.InRange(f.Image, 0, sky.FlareImages.Count - 1));
+        // 1.0's three cloud images, and its two flare images, the filled one twice in its list of three.
+        Assert.Equal(3, sky.Clouds.Select(c => c.Image).Distinct().Count());
+        Assert.Equal(2, sky.LensFlare.Select(p => p.Image).Distinct().Count());
 
         // Every flag, and a network that runs on them. 5423 ("5 set, 9 and 47 clear") enables the Shadow
         // after the Kendall cut-scene sets 5.
