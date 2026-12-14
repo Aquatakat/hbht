@@ -8,6 +8,8 @@ namespace HBHT.Plugins.Records;
 /// own, <c>records/scripts/0xHHHH.json</c>.
 /// </summary>
 /// <param name="Number">The script's number in the original tools (1004–13147). The debug build prints it.</param>
+/// <param name="Mode">How it's presented.</param>
+/// <param name="Nodes">Its nodes; node 0 is where it starts.</param>
 /// <param name="Label">For tools: the number and the first speaker's name, or the mode where no one speaks.</param>
 /// <param name="Actors">The entities a cut-scene directs, which <see cref="ScriptOp.ActorSpawn"/> spawns.</param>
 /// <param name="DoneFlag">
@@ -22,13 +24,13 @@ namespace HBHT.Plugins.Records;
 /// Set by winning the battle this script starts. Only the Goblin Ambush and Lugash's fight have
 /// one; the original keeps them in a table (<c>dialoug_func</c>).
 /// </param>
-/// <param name="BattleRules">
-/// The rules of the battle this script starts when it's played from a script object, under its <paramref name="BattleFlag"/>
-/// (docs/formats/maps.md#chunks-in-the-base-plugin): the Goblin Ambush's and Lugash's. A battle an npc's script starts is the npc's, with the npc's rules.
-/// </param>
 /// <param name="Rest">
 /// It's a camp: the camping record's hours (<see cref="CampingRecord.Hours"/>) pass when it ends. The camp scenes and the Campsite's own
 /// script (<c>isCampfireScene</c>). Left out when false.
+/// </param>
+/// <param name="BattleRules">
+/// The rules of the battle this script starts when it's played from a script object, under its <paramref name="BattleFlag"/>
+/// (docs/formats/maps.md#chunks-in-the-base-plugin): the Goblin Ambush's and Lugash's. A battle an npc's script starts is the npc's, with the npc's rules.
 /// </param>
 public sealed record ScriptRecord(
     RecordId Id,
@@ -75,6 +77,7 @@ public enum ScriptNodeKind
 
 /// <summary>A node of a script.</summary>
 /// <param name="Index">Its position, which links use.</param>
+/// <param name="Kind">What it does once reached.</param>
 /// <param name="Text">
 /// What it shows, with line breaks. <c>{player}</c> stands for the name of the party's first
 /// member, and characters U+007F–U+0087 are the font's button pictures.
@@ -105,6 +108,7 @@ public sealed record ScriptNode(
 }
 
 /// <summary>A range of values a Case, or a trigger's condition, matches.</summary>
+/// <param name="Min">Inclusive.</param>
 /// <param name="Max">Inclusive. Null for no upper bound.</param>
 public sealed record ScriptRange([property: KeepZero] int Min, int? Max = null)
 {

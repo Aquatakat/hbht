@@ -127,6 +127,9 @@ public enum SkillCheckWho
 /// What a check costs in Stamina: <see cref="From"/> less the skill's level × <see cref="PerLevel"/>, at least <see cref="Least"/>.
 /// Who can't pay it fails.
 /// </summary>
+/// <param name="From">What it costs at level 0.</param>
+/// <param name="Least">The least it costs.</param>
+/// <param name="PerLevel">What each level of the skill takes off the cost.</param>
 /// <param name="Paid">When it's paid.</param>
 public sealed record SkillStamina(
     [property: KeepZero] int From,
@@ -151,4 +154,6 @@ public enum StaminaPaid
 /// A first roll whose step reaches <see cref="From"/> is rolled again, and the second counts; under it, the check gives
 /// <see cref="Below"/> (1.0's Diplomat: 3 and 2).
 /// </summary>
+/// <param name="From">The step a first roll must reach to be rolled again.</param>
+/// <param name="Below">The step the check gives for a first roll under <paramref name="From"/>.</param>
 public sealed record SkillCheckSecondRoll([property: KeepZero] int From, int Below);

@@ -60,5 +60,6 @@ public enum TerrainCamera
 }
 
 /// <summary>A camp ambush's enemies at one level tier: each kind with how many always come and how many can.</summary>
+/// <param name="Enemies">Each kind of enemy, with how many always come and how many can.</param>
 public sealed record CampAmbush(IReadOnlyList<PartyEnemy> Enemies);
 

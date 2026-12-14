@@ -13,8 +13,9 @@ public sealed class SchemaRoundTripTests(Na10Import fixture)
 {
     private static readonly EvaluationOptions Options = new() { OutputFormat = OutputFormat.List };
 
+    // Draft 2020-12, as the schemas say, allows the annotations it doesn't know (x-refersTo, x-flags).
     private static JsonSchema Schema(Type type, bool patch = false) =>
-        JsonSchema.FromText(RecordSchema.JsonSchema(type, patch).ToJsonString());
+        JsonSchema.FromText(RecordSchema.JsonSchema(type, patch).ToJsonString(), new BuildOptions { Dialect = Dialect.Draft202012 });
 
     [Fact]
     public void OneRealRecordOfEachTypeValidatesAndReadsBackTheSame()

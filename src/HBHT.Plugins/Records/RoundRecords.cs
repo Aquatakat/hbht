@@ -19,6 +19,9 @@ public sealed record RoundRules([property: RefersTo(RecordTypes.Stat)] RecordId 
 /// One of a stat's bands of turns a round: from a value of <paramref name="From"/> up to the next band's, <paramref name="Turns"/> a
 /// round, or in every other round <paramref name="Alternate"/> if it's given.
 /// </summary>
+/// <param name="From">The least value of the stat in this band.</param>
+/// <param name="Turns">How many turns a round it gives.</param>
+/// <param name="Alternate">If given, every other round gives this many turns instead.</param>
 public sealed record TurnBand([property: KeepZero] int From, int Turns, int? Alternate = null);
 
 /// <summary>

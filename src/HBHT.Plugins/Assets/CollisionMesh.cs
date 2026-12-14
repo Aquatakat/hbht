@@ -13,7 +13,7 @@ public enum CollisionFlags
     None = 0,
     /// <summary>
     /// Things pass through it, and only its callbacks run. A trigger
-    /// (<see cref="Records.TriggerKind.ChangeCollision"/>) can set this on a toggle to open the way.
+    /// (<see cref="Records.ChangeCollisionAction"/>) can set this on a toggle to open the way.
     /// </summary>
     Passable = 0x1,
     /// <summary>Whatever touches it takes on its surface's speed property (gravity and drag). Never set.</summary>

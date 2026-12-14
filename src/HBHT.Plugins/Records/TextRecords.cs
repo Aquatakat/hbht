@@ -13,6 +13,10 @@ namespace HBHT.Plugins.Records;
 /// measures them the same way, so a mod that redraws the sheet sets them too.
 /// </remarks>
 /// <param name="Image">The sheet. The text's colour multiplies it, alpha too.</param>
+/// <param name="Rows">How many cells high the sheet is.</param>
+/// <param name="Columns">How many cells wide the sheet is.</param>
+/// <param name="CellWidth">A cell's width in texels.</param>
+/// <param name="CellHeight">A cell's height in texels, which a glyph's is.</param>
 /// <param name="Widths">Each glyph's width in texels, by glyph number.</param>
 /// <param name="Glyphs">
 /// Which glyph each character draws, keyed by the character. A character that isn't here isn't
@@ -42,4 +46,5 @@ public sealed record FontRecord(
 /// loads the table. <c>%s</c> and <c>%d</c> are for the engine to fill in.
 /// </remarks>
 /// <param name="Name">What the table is for, such as <c>Common</c>.</param>
+/// <param name="Lines">The table's lines, by position.</param>
 public sealed record StringsRecord(RecordId Id, string Name, IReadOnlyList<string> Lines);

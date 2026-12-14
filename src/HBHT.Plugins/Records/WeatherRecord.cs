@@ -67,6 +67,8 @@ public sealed record WeatherRecord(
     PrecipitationLook? Snow = null);
 
 /// <summary>A value the weather draws evenly from <paramref name="Min"/> to <paramref name="Max"/>.</summary>
+/// <param name="Min">The least it draws.</param>
+/// <param name="Max">The most it draws.</param>
 public sealed record WeatherRange([property: KeepZero] float Min, [property: KeepZero] float Max);
 
 /// <summary>
@@ -79,8 +81,11 @@ public sealed record WeatherRange([property: KeepZero] float Min, [property: Kee
 /// <param name="Color">The drops' colour, from 0 to 1, alpha last, which they fade by <paramref name="Fade"/> of over their life.</param>
 /// <param name="Splashes">Whether splashes also land of themselves, about the drops: rain's do.</param>
 /// <param name="Fall">How far down the drops fall a tick, on top of the wind (doubles in the code).</param>
+/// <param name="FallPerIntensity">What <paramref name="Fall"/> gains per unit of intensity.</param>
 /// <param name="Interval">A drop every this many ticks, truncated to a whole number; at 0, once a frame, and under, more.</param>
+/// <param name="IntervalPerIntensity">What <paramref name="Interval"/> gains per unit of intensity.</param>
 /// <param name="Life">How many ticks a drop lives, truncated.</param>
+/// <param name="LifePerIntensity">What <paramref name="Life"/> gains per unit of intensity.</param>
 /// <param name="SplashesSooner">With <paramref name="Splashes"/>, how many ticks sooner than a drop a splash lands.</param>
 /// <param name="Scale">A drop's scale: 0.25 (<c>0x800ce0b0</c>). Rain's own splashes start at it too (their 0.25 is <c>0x800ce0a0</c>).</param>
 /// <param name="Fade">The share of its colour, alpha too, a drop fades by over its life (a double): 0.75 (<c>0x800ce0c0</c>), so to a quarter.</param>
@@ -128,4 +133,8 @@ public sealed record PrecipitationLook(
 public sealed record PrecipitationArea(float Spread, float Nearest, float Ahead, float Above, float AboveLess, [property: KeepZero] float Start, float Splashes);
 
 /// <summary>A colour from 0 to 1 a channel, as the original keeps it in floats.</summary>
+/// <param name="R">Red, 0 to 1.</param>
+/// <param name="G">Green, 0 to 1.</param>
+/// <param name="B">Blue, 0 to 1.</param>
+/// <param name="A">Alpha, 0 to 1.</param>
 public sealed record FloatColor([property: KeepZero] float R, [property: KeepZero] float G, [property: KeepZero] float B, [property: KeepZero] float A);

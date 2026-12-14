@@ -71,12 +71,16 @@ public enum AiStyle
 /// whatever. Validation refuses a table some combatant would find no row in.
 /// </summary>
 /// <param name="Clever">What makes a combatant clever.</param>
+/// <param name="Table">The rows, in order.</param>
 public sealed record AiStyles(CleverRule Clever, IReadOnlyList<StyleRow> Table);
 
 /// <summary>A combatant is clever with a base <paramref name="Stat"/> of <paramref name="Least"/> or more: 1.0's Intelligence 15.</summary>
+/// <param name="Stat">The base stat (<c>aidyn:stat/n</c>) that's tested.</param>
+/// <param name="Least">The least base value of it that makes a combatant clever.</param>
 public sealed record CleverRule([property: RefersTo(RecordTypes.Stat)] RecordId Stat, int Least);
 
 /// <summary>A row of the style table: <paramref name="Style"/> for a combatant its conditions all hold for.</summary>
+/// <param name="Style">The style a combatant that matches takes.</param>
 /// <param name="Weapon">What it wields: none, a weapon with no range, or one with range.</param>
 /// <param name="Spells">Whether it has a spell to cast: its own five, or its armor's, shield's or weapon's.</param>
 /// <param name="Clever">Whether it's clever (<see cref="AiStyles.Clever"/>).</param>
@@ -95,6 +99,8 @@ public enum AiWeapon
 }
 
 /// <summary>An entity's style taken as another (<see cref="EntityCombat.Restyle"/>): 1.0's bosses take 9 and 10 for 6, 7 and 8.</summary>
+/// <param name="From">The style the entity would take.</param>
+/// <param name="To">The style it takes instead.</param>
 public sealed record StyleSwap(AiStyle From, AiStyle To);
 
 /// <summary>
@@ -120,6 +126,8 @@ public sealed record AiScoring(int OwnCell, int Flanking, int Above, int Hurt, i
 /// </summary>
 /// <param name="Rows">What moves an AI's morale, worked out for its own check and the leader's.</param>
 /// <param name="Arriving">What moves a reserve's as it arrives, before it's on the field.</param>
+/// <param name="Least">The least a combatant's morale is held to.</param>
+/// <param name="Most">The most a combatant's morale is held to.</param>
 /// <param name="Fearless">An entity's morale at which it never checks: 12.</param>
 /// <param name="Roll">The dice its morale is rolled against, on the combat stream: 2d6.</param>
 /// <param name="Checks">
@@ -133,12 +141,16 @@ public sealed record MoraleRules(IReadOnlyList<MoraleRow> Rows, IReadOnlyList<Mo
 /// A time a morale check is called for: every condition of <paramref name="When"/> holds, and none of <paramref name="Unless"/>. With
 /// none in <paramref name="When"/>, it's always called for but for <paramref name="Unless"/>.
 /// </summary>
+/// <param name="When">The conditions that must all hold.</param>
+/// <param name="Unless">Conditions of which none may hold. Null for none.</param>
 public sealed record MoraleCheck(IReadOnlyList<MoraleCondition> When, IReadOnlyList<MoraleCondition>? Unless = null);
 
 /// <summary>
 /// A term of morale: <paramref name="Change"/> while <paramref name="When"/> holds. Their order doesn't matter: they're added in whole
 /// numbers.
 /// </summary>
+/// <param name="When">The condition it hangs on.</param>
+/// <param name="Change">What it adds to morale while the condition holds; negative lowers it.</param>
 /// <param name="Own">Only in a combatant's own check, not when the leader's is worked out for another's.</param>
 /// <param name="Least">For <see cref="MoraleCondition.LeaderMorale"/>, the leader's least morale it holds at.</param>
 /// <param name="Most">For <see cref="MoraleCondition.LeaderMorale"/>, the leader's most.</param>
@@ -188,12 +200,15 @@ public enum MoraleCondition
 }
 
 /// <summary>Dice rolled and summed: <paramref name="Dice"/> d <paramref name="Sides"/>.</summary>
+/// <param name="Dice">How many dice are rolled.</param>
+/// <param name="Sides">How many sides each has.</param>
 public sealed record MoraleRoll(int Dice, int Sides);
 
 /// <summary>
 /// Who leads the enemies: the first on the field, unless a later one has strictly more of the base <paramref name="Stat"/>
 /// (1.0's Intelligence). Its morale moves the others' (<see cref="MoraleCondition.LeaderMorale"/>).
 /// </summary>
+/// <param name="Stat">The base stat (<c>aidyn:stat/n</c>) that decides it.</param>
 public sealed record LeaderRule([property: RefersTo(RecordTypes.Stat)] RecordId Stat);
 
 /// <summary>A flight (<c>EnemyAI.StartFleeing</c>, <c>0x8005B9E4</c>, and its walk).</summary>
@@ -224,6 +239,7 @@ public sealed record FlightRules(int Turns, float LeaveWithin, float WalkWithin,
 /// <c>EnemyAI.AreaDanger</c>): the greatest of the flasks' the party holds (<see cref="ItemRecord.AiSpread"/>) and, for each blast spell a
 /// living member knows, its radius at the member's casting level times <paramref name="BlastRadii"/>: 2.
 /// </summary>
+/// <param name="BlastRadii">What a blast spell's radius is multiplied by.</param>
 public sealed record PartyDanger(int BlastRadii);
 
 /// <summary>
@@ -231,6 +247,8 @@ public sealed record PartyDanger(int BlastRadii);
 /// and can hold; and the <paramref name="Spare"/> slot's, which its AI swaps to, when it has a weapon in a slot listed before that one
 /// too (or, the spare's slot unlisted, in any).
 /// </summary>
+/// <param name="Wields">The slots it tries, in order, for what it wields.</param>
+/// <param name="Spare">The slot its AI swaps to, or null for none.</param>
 public sealed record ArmsRule(IReadOnlyList<WeaponSlot> Wields, WeaponSlot? Spare = null);
 
 /// <summary>An entity's weapon slots (<see cref="EntityWeapons"/>).</summary>

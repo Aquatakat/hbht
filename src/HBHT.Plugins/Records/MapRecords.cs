@@ -49,6 +49,7 @@ public sealed record MapSetRecord(
 /// </summary>
 /// <param name="Portal">The number the code is asked for: 0, or 1 in the Misc interiors. A Battle arena's is its number.</param>
 /// <param name="Row">As in <see cref="ChunkRecord.Row"/>.</param>
+/// <param name="Column">As in <see cref="ChunkRecord.Column"/>.</param>
 /// <param name="Position">Where in the chunk, x and z.</param>
 public sealed record SpawnPoint(int Portal, [property: KeepZero] int Row, [property: KeepZero] int Column, Vector2 Position);
 
@@ -235,7 +236,11 @@ public sealed record MinimapPlan(IReadOnlyList<MinimapSection> Sections, IReadOn
 /// screen pixels.
 /// </summary>
 /// <param name="Row">The row in its map set, counting from 1 for A, of the chunk the piece is for.</param>
+/// <param name="Column">The column in its map set, counting from 1, of the chunk the piece is for.</param>
 /// <param name="Group">Pieces drawn together: a floor or a building.</param>
+/// <param name="Image">The piece's drawn image (<c>aidyn:image/n</c>).</param>
+/// <param name="X">Where its image's left edge is, in screen pixels in its group's plan.</param>
+/// <param name="Y">Where its image's top edge is, in screen pixels in its group's plan.</param>
 /// <param name="Seen">Whether it's seen from the start.</param>
 public sealed record MinimapSection([property: KeepZero] int Row, [property: KeepZero] int Column, [property: KeepZero] int Group, [property: RefersTo(RecordTypes.Image)] RecordId Image, [property: KeepZero] int X, [property: KeepZero] int Y, bool Seen = false);
 
@@ -243,9 +248,17 @@ public sealed record MinimapSection([property: KeepZero] int Row, [property: Kee
 /// In the chunk at <paramref name="Row"/> and <paramref name="Column"/> of its map set, chooses piece <paramref name="Section"/>, or
 /// none when it's null, while <paramref name="Flag"/> is set and the player is within <paramref name="Bounds"/>.
 /// </summary>
+/// <param name="Row">The row in its map set, counting from 1 for A, of the chunk the rule is for.</param>
+/// <param name="Column">The column in its map set, counting from 1, of the chunk the rule is for.</param>
+/// <param name="Section">The index of the chosen piece in <see cref="MinimapPlan.Sections"/>, or null to show no minimap.</param>
+/// <param name="Flag">The flag that must be set for the rule to hold, or null for none.</param>
+/// <param name="Bounds">Where the player must stand in the chunk for the rule to hold, or null for anywhere. All must hold.</param>
 public sealed record MinimapRule([property: KeepZero] int Row, [property: KeepZero] int Column, int? Section, [property: RefersTo(RecordTypes.Flag)] RecordId? Flag = null, IReadOnlyList<MinimapBound>? Bounds = null);
 
 /// <summary>A bound on where the player stands in the chunk, in its own coordinates: below a value, above one, or both.</summary>
+/// <param name="Axis">The axis of the chunk's own coordinates the bound is on.</param>
+/// <param name="Below">The player's coordinate must be below this. Null for no limit.</param>
+/// <param name="Above">The player's coordinate must be above this. Null for no limit.</param>
 public sealed record MinimapBound(MinimapAxis Axis, float? Below = null, float? Above = null);
 
 public enum MinimapAxis { X, Y, Z }
@@ -281,6 +294,10 @@ public enum Neighbours
 /// cell the player is in lists (<c>obj_ref_func</c>), which an object's radius alone doesn't bound. The
 /// grid is in the chunk's coordinates, from <see cref="Origin"/> in X and Z.
 /// </summary>
+/// <param name="Origin">Where the grid starts, in X and Z, in the chunk's coordinates.</param>
+/// <param name="CellSize">The size of one cell in X and Z.</param>
+/// <param name="Columns">How many cells run along X.</param>
+/// <param name="Rows">How many cells run along Z.</param>
 /// <param name="Cells">Row by row: the cell at (x, z) is <c>Cells[z × Columns + x]</c>, each the indices of the objects it lists.</param>
 public sealed record ObjectGrid(Vector2 Origin, Vector2 CellSize, int Columns, int Rows, IReadOnlyList<IReadOnlyList<int>> Cells)
 {
@@ -298,6 +315,8 @@ public sealed record ObjectGrid(Vector2 Origin, Vector2 CellSize, int Columns, i
 }
 
 /// <summary>A condition on an event flag: true when the flag's value differs from <see cref="Invert"/>.</summary>
+/// <param name="Flag">The flag it reads.</param>
+/// <param name="Invert">The gate holds while the flag is clear rather than set.</param>
 public sealed record FlagGate([property: RefersTo(RecordTypes.Flag)] RecordId Flag, bool Invert = false);
 
 /// <summary>
@@ -310,6 +329,8 @@ public sealed record FlagGate([property: RefersTo(RecordTypes.Flag)] RecordId Fl
 public sealed record SceneSwap(FlagGate While, [property: RefersTo(RecordTypes.Scene)] RecordId? Scene, [property: RefersTo(RecordTypes.Scene)] RecordId? AltScene);
 
 /// <summary>A flag an object writes when it's used: it sets it, or clears it if <see cref="Clear"/>.</summary>
+/// <param name="Flag">The flag it writes.</param>
+/// <param name="Clear">It clears the flag rather than setting it.</param>
 public sealed record FlagWrite([property: RefersTo(RecordTypes.Flag)] RecordId Flag, bool Clear = false);
 
 /// <summary>
@@ -423,6 +444,9 @@ public sealed record SceneModel([property: RefersTo(RecordTypes.Scene, RecordTyp
 /// In radians: roll about X, then pitch about Y, then heading about Z (libultra's
 /// <c>guRotateRPYF</c>). Most objects only turn about Y, the vertical.
 /// </param>
+/// <param name="Scale">Its scale along each axis, applied before it's rotated.</param>
+/// <param name="Tint">Its tint, used while <see cref="SceneObjectFlags.Tint"/> is set.</param>
+/// <param name="Flags">How its model is drawn.</param>
 public sealed record SceneObject(
     int Index,
     Vector3 Position,
@@ -515,6 +539,8 @@ public enum LightKind
 /// <c>HBHT.Core.Lights.WorldLights</c>).
 /// </summary>
 /// <param name="From">The colour it starts at. <see cref="LightKind.Static"/> lights stay there.</param>
+/// <param name="To">The colour it moves toward, which <see cref="Kind"/> says how. A static light doesn't use it.</param>
+/// <param name="Kind">How its colour changes.</param>
 /// <param name="Speed">Seconds a way, a cycle or the whole way, by <see cref="Kind"/>.</param>
 /// <param name="Occludable">Collision between it and a body blocks it.</param>
 /// <param name="FacesCamera">It shines on a body from the camera's eye, not from where it is, which only its distance is measured from.</param>
@@ -548,6 +574,10 @@ public enum SoundFlags
 
 /// <summary>A sound or piece of music that plays while the player is within its radius.</summary>
 /// <param name="Sound">What it plays.</param>
+/// <param name="Volume">How loud it plays, before the sound or music volume.</param>
+/// <param name="MinWait">The least wait before a <see cref="SoundFlags.Repeat"/> sound plays again, in seconds.</param>
+/// <param name="MaxWait">The most wait before a <see cref="SoundFlags.Repeat"/> sound plays again, in seconds.</param>
+/// <param name="Flags">How it plays.</param>
 public sealed record SoundObject(
     int Index,
     Vector3 Position,
@@ -575,6 +605,7 @@ public enum WanderFlags
 /// <param name="Scatter">Each visit's goal is up to this far from the node, in a random direction.</param>
 /// <param name="Chance">The chance of going on to <see cref="Next"/>[1] rather than [0].</param>
 /// <param name="Wait">Ticks before moving on.</param>
+/// <param name="Flags">What wanderers do at the node.</param>
 /// <param name="Next">The nodes that follow, in the same chunk.</param>
 public sealed record WanderNodeObject(
     int Index,
@@ -589,6 +620,7 @@ public sealed record WanderNodeObject(
     [property: RefersTo(RecordTypes.MapObject)] IReadOnlyList<RecordId> Next) : MapObject(Index, Position, Radius, Visible);
 
 /// <summary>One kind of enemy in a party.</summary>
+/// <param name="Entity">The kind of enemy (<c>aidyn:entity/0x…</c>).</param>
 /// <param name="Min">How many a battle always has.</param>
 /// <param name="Max">How many it can have, with random extras.</param>
 public sealed record PartyEnemy([property: RefersTo(RecordTypes.Entity)] RecordId Entity, int Min, int Max);
@@ -616,6 +648,7 @@ public enum PartyFlags
 /// </summary>
 /// <param name="Entity">Who the player sees: the npc, or an encounter's leader.</param>
 /// <param name="Home">The wander node it starts from, in the same chunk.</param>
+/// <param name="Flags">What's true of it besides who it is.</param>
 public abstract record PartyObject(
     int Index,
     Vector3 Position,
@@ -872,6 +905,7 @@ public enum CameraFlags
 
 /// <summary>Takes over the camera while the player is within its radius, or walks on a trigger triangle that names it.</summary>
 /// <param name="RefPoint">The reference point in the same chunk to move to. Without one, just above the player.</param>
+/// <param name="Flags">What it does to the camera, and which of its values it uses.</param>
 /// <param name="Ticks">How long a pan, sine, ease in or ease out takes (the original's values' Z). 0 if not given.</param>
 /// <param name="Pitch">Degrees up the outdoor camera follows at, for <see cref="CameraFlags.Pitch"/> (X). 0 if not given.</param>
 /// <param name="Distance">How far behind the outdoor camera follows, for <see cref="CameraFlags.Distance"/> (Y). 0 if not given.</param>
@@ -932,15 +966,20 @@ public sealed record TripwireObject(
 public record TripwireAction;
 
 /// <summary>Sets a flag.</summary>
+/// <param name="Flag">The flag it sets.</param>
 public sealed record SetFlagAction([property: RefersTo(RecordTypes.Flag)] RecordId Flag) : TripwireAction;
 
 /// <summary>Asks the tripwire's linked model, an actor, for an animation request.</summary>
+/// <param name="Request">The request it asks the actor for (<c>aidyn:request/n</c>).</param>
 public sealed record AnimateAction([property: RefersTo(RecordTypes.Request)] RecordId Request) : TripwireAction;
 
 /// <summary>
 /// Changes the collision flags of the chunk's toggle triangles with id <see cref="Toggle"/>: ANDs them with <see cref="KeepFlags"/>,
 /// then ORs in <see cref="AddFlags"/>.
 /// </summary>
+/// <param name="Toggle">The id of the toggle triangles it changes.</param>
+/// <param name="KeepFlags">The mask their flags are ANDed with.</param>
+/// <param name="AddFlags">The bits their flags are then ORed with.</param>
 public sealed record ChangeCollisionAction(int Toggle, int KeepFlags, int AddFlags) : TripwireAction;
 
 /// <summary>A save point. The game saves anywhere, and does nothing with them; there are three.</summary>

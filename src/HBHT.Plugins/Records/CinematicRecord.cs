@@ -6,6 +6,7 @@ namespace HBHT.Plugins.Records;
 /// from the DB. A cinematic plays its shots in order, each a scene's animation through the scene's own camera.
 /// </summary>
 /// <param name="Title">What the Theatre menu lists it as once <paramref name="DoneFlag"/> is set, or null if it isn't listed.</param>
+/// <param name="Shots">The shots it plays, in order.</param>
 /// <param name="DoneFlag">Set when it ends or is skipped, including when the Theatre menu plays it again.</param>
 /// <param name="Aspect">
 /// The shape its shots are framed for, width over height: the original's are all 4:3, the console's screen, and their
@@ -41,6 +42,8 @@ public sealed record CinematicShot(
     IReadOnlyList<CinematicFade> Fades);
 
 /// <summary>A caption: a line shown from <paramref name="Start"/> until <paramref name="End"/>.</summary>
+/// <param name="Start">The tick of the shot it appears.</param>
+/// <param name="End">The tick of the shot it goes.</param>
 /// <param name="Text">
 /// What it says. <c>{player}</c> stands for the party leader's name, as in a script's text, and <c>{PLAYER}</c> for it in capitals.
 /// The original's captions say "Alaron" and "ALARON" there, which it replaces as it plays them (<c>Text.ReplaceAll</c>, <c>0x800548f0</c>).
@@ -57,4 +60,8 @@ public enum CinematicFadeColor
 }
 
 /// <summary>A fade during a shot, from <paramref name="Start"/> over <paramref name="Length"/>, its colour held <paramref name="Hold"/> more.</summary>
+/// <param name="Color">The colour it fades to.</param>
+/// <param name="Start">The tick of the shot it begins.</param>
+/// <param name="Length">How many ticks it takes to reach the colour.</param>
+/// <param name="Hold">How many more ticks the colour stays.</param>
 public sealed record CinematicFade(CinematicFadeColor Color, [property: KeepZero] int Start, int Length, int Hold);

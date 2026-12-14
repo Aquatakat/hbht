@@ -215,6 +215,8 @@ public enum CraftManner
 /// A battle's chance scaled by a performance: <see cref="Flat"/> + <see cref="PerLevel"/> × the performance's level (its step, a byte),
 /// in single precision, as 1.0's <c>Combatant.TroubadourScale</c> (<c>0x80062C58</c>) works it.
 /// </summary>
+/// <param name="Flat">What the chance is multiplied by at level 0.</param>
+/// <param name="PerLevel">What each level of the performance adds to that.</param>
 public sealed record ChanceScale(float Flat = 1, float PerLevel = 0)
 {
     public float At(int level) => Flat + PerLevel * (byte)level;

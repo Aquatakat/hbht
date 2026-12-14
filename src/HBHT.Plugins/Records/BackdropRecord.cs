@@ -21,4 +21,7 @@ public sealed record BackdropRecord(RecordId Id, [property: RefersTo(RecordTypes
     bool Narrow = false);
 
 /// <summary>A shadow drawn under text, in its colour and offset by so many pixels (<c>WidgetShadowText</c>).</summary>
+/// <param name="Color">The shadow's colour.</param>
+/// <param name="X">How many pixels right of the text it's drawn.</param>
+/// <param name="Y">How many pixels below the text it's drawn.</param>
 public readonly record struct TextShadow(Rgba Color, int X, int Y);

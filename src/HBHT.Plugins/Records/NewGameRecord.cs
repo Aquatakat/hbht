@@ -43,6 +43,8 @@ public sealed record NewGameRecord(
     [property: RefersTo(RecordTypes.Terrain)] RecordId? FirstWeather = null);
 
 /// <summary>A date and hour on the calendar (<see cref="CalendarRecord"/>), each counted from 0.</summary>
+/// <param name="Season">The season of the year.</param>
 /// <param name="Week">The week of the season.</param>
 /// <param name="Day">The day of the week.</param>
+/// <param name="Hour">The hour of the day.</param>
 public sealed record StartDate([property: KeepZero] int Season, [property: KeepZero] int Week, [property: KeepZero] int Day, [property: KeepZero] int Hour);

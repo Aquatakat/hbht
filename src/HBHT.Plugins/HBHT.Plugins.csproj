@@ -1,5 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <!-- The records' doc comments are their fields' descriptions, which RecordSchema reads from HBHT.Plugins.xml beside the assembly
+         (docs/systems/plugins.md#the-json-schema). Only the records' are held to it. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+  </PropertyGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="HBHT.Plugins.Tests" />
   </ItemGroup>

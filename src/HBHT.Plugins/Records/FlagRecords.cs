@@ -12,6 +12,7 @@ namespace HBHT.Plugins.Records;
 /// </remarks>
 /// <param name="Label">What the flag means, by the rules in docs/systems/flags.md#labels. Most base flags have none.</param>
 /// <param name="Initial">Whether a plain flag starts a new game set. Written only where it does; one base flag does.</param>
+/// <param name="Formula">How a derived flag is worked out from other flags; null for a plain flag.</param>
 /// <param name="Journal">
 /// The journal entry this flag lists. The journal shows the entry while the flag is set, and when the flag turns on the game raises
 /// the new-entry flag (<see cref="StateFlagsRecord.NewJournalEntry"/>) and opens the journal at it, as the derived flags next come up
@@ -60,11 +61,15 @@ public enum FlagOperation
     NotEqual,
 }
 
+/// <summary>How a derived flag is worked out from other flags.</summary>
+/// <param name="Kind">How the inputs are combined.</param>
+/// <param name="Op">The operation applied to them.</param>
 /// <param name="Operand">What value, count and check flags compare with, and what a mask must equal.</param>
 /// <param name="Inputs">At most 16, as the original counts them in 16 bits. A check flag has none.</param>
 /// <param name="Check">A check flag's condition op, one that runs in a formula (<see cref="OpUse.Formula"/>).</param>
 public sealed record FlagFormula(FlagFormulaKind Kind, FlagOperation Op, [property: KeepZero] int Operand, IReadOnlyList<RecordId>? Inputs = null, ScriptOp? Check = null)
 {
+    /// <summary>The flags it works from, at most 16.</summary>
     [RefersTo(RecordTypes.Flag)]
     public IReadOnlyList<RecordId> Inputs { get; init; } = Inputs ?? [];
 
@@ -119,6 +124,7 @@ public sealed record FlagFormula(FlagFormulaKind Kind, FlagOperation Op, [proper
 /// A journal entry (<c>aidyn:journal/n</c>). The flag that lists it names it (<see cref="FlagRecord.Journal"/>): the journal shows
 /// it while that flag is set.
 /// </summary>
+/// <param name="Text">What the journal says.</param>
 public sealed record JournalRecord(RecordId Id, string Text);
 
 /// <summary>

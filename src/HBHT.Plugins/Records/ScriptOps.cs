@@ -148,7 +148,9 @@ public record ScriptOp
     public abstract record CameraMove : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
+        /// <summary>The mark to move to, counted from the script's marks. Null if it's an actor.</summary>
         public int? Mark { get; init; }
+        /// <summary>The actor whose eyes it goes to. Null if it's a mark.</summary>
         [RefersTo(RecordTypes.Entity)]
         public RecordId? Actor { get; init; }
     }
@@ -164,6 +166,7 @@ public record ScriptOp
     /// <see cref="Steady"/> (8–11: 1.0's angle-to a point and pan-to an actor are steady, the other two eased).
     /// </summary>
     /// <param name="Ticks">How long it takes; without, the latest <see cref="CameraTime"/>'s.</param>
+    /// <param name="Steady">It turns at a steady speed rather than eased.</param>
     public sealed record CameraTurnTo(
         int? Ticks = null,
         bool Steady = false) : CameraMove;
@@ -173,30 +176,37 @@ public record ScriptOp
     public sealed record CameraMoveTo(int? Ticks = null) : CameraMove;
 
     /// <summary>The camera keeps aiming at the actor (14, which follows the speaker).</summary>
+    /// <param name="Actor">The actor it keeps aiming at.</param>
     public sealed record CameraFollow([property: RefersTo(RecordTypes.Entity)] RecordId Actor) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
     }
 
     /// <summary>How long the camera moves after it take, until another says otherwise, across nodes. It starts at 60 (15).</summary>
+    /// <param name="Ticks">How many ticks later camera moves take.</param>
     public sealed record CameraTime(int Ticks) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
     }
 
     /// <summary>The actor, one of the script's <see cref="ScriptRecord.Actors"/>, appears standing at the mark (18).</summary>
+    /// <param name="Actor">The actor that appears.</param>
+    /// <param name="Mark">The mark it stands at.</param>
     public sealed record ActorSpawn([property: RefersTo(RecordTypes.Entity)] RecordId Actor, [property: KeepZero] int Mark) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
     }
 
     /// <summary>The actor turns to face the mark (17).</summary>
+    /// <param name="Actor">The actor that turns.</param>
+    /// <param name="Mark">The mark it faces.</param>
     public sealed record ActorFace([property: RefersTo(RecordTypes.Entity)] RecordId Actor, [property: KeepZero] int Mark) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
     }
 
     /// <summary>Adds an enemy to the battle <see cref="BattleStart"/> starts, up to 12 (16).</summary>
+    /// <param name="Entity">The enemy (<c>aidyn:entity/0x…</c>).</param>
     public sealed record BattleAddEnemy([property: RefersTo(RecordTypes.Entity)] RecordId Entity) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
@@ -206,18 +216,21 @@ public record ScriptOp
     /// The battle's arena, a chunk of the Battle arenas (21). The original names it by its number (<c>Zones.ArenaChunks</c>, the order of
     /// map set 16's chunks), and one above 27 is arena 0, which the importer resolves.
     /// </summary>
+    /// <param name="Arena">The arena chunk.</param>
     public sealed record BattleArena([property: RefersTo(RecordTypes.Chunk)] RecordId Arena) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
     }
 
     /// <summary>The battle's collision byte (20).</summary>
+    /// <param name="Value">The byte.</param>
     public sealed record BattleCollisionByte([property: KeepZero] int Value) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
     }
 
     /// <summary>The battle's animation byte (22).</summary>
+    /// <param name="Value">The byte.</param>
     public sealed record BattleAnimationByte([property: KeepZero] int Value) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
@@ -244,21 +257,26 @@ public record ScriptOp
     }
 
     /// <summary>1 if the entity is in the party (23).</summary>
+    /// <param name="Entity">The entity looked for in the party.</param>
     public sealed record CheckMember([property: RefersTo(RecordTypes.Entity)] RecordId Entity) : Check;
 
     /// <summary>The flag's value (24).</summary>
+    /// <param name="Flag">The flag read.</param>
     public sealed record CheckFlag([property: RefersTo(RecordTypes.Flag)] RecordId Flag) : Check;
 
     /// <summary>
     /// The party's best level in the skill, rolled 0–21 while the random flag is set (25). A script keeps its first check of
     /// each skill, and the map object that started it remembers it.
     /// </summary>
+    /// <param name="Skill">The skill (<c>aidyn:skill/n</c>).</param>
     public sealed record CheckSkill([property: RefersTo(RecordTypes.Skill)] RecordId Skill) : Check;
 
     /// <summary>1 if the party has the item, carried or equipped (26).</summary>
+    /// <param name="Item">The item looked for.</param>
     public sealed record CheckItem([property: RefersTo(RecordTypes.Item)] RecordId Item) : Check;
 
     /// <summary>The party's best value of the stat (27).</summary>
+    /// <param name="Stat">The stat (<c>aidyn:stat/n</c>).</param>
     public sealed record CheckBestStat([property: RefersTo(RecordTypes.Stat)] RecordId Stat) : Check
     {
         protected override OpUse Places() => OpUse.Condition | OpUse.Formula;
@@ -268,27 +286,33 @@ public record ScriptOp
     /// The highest modified level of the skill among the party's living members, with no roll and nothing paid or remembered: the port's
     /// own op, for what 1.0's flags for the party's best skills were to hold (ADR 0046). <see cref="CheckSkill"/> is a check made.
     /// </summary>
+    /// <param name="Skill">The skill (<c>aidyn:skill/n</c>).</param>
     public sealed record CheckBestSkill([property: RefersTo(RecordTypes.Skill)] RecordId Skill) : Check
     {
         protected override OpUse Places() => OpUse.Condition | OpUse.Formula;
     }
 
     /// <summary>One of the calendar's or the weather's numbers: the port's own op, for what 1.0 writes into runs of flags (ADR 0046).</summary>
+    /// <param name="Value">Which number it reads.</param>
     public sealed record CheckWorld(WorldValue Value) : Check
     {
         protected override OpUse Places() => OpUse.Condition | OpUse.Formula;
     }
 
     /// <summary>1 if the chunk the player is in is of this terrain: the port's own op, in place of 1.0's four flags for 28 terrains (ADR 0046).</summary>
+    /// <param name="Terrain">The terrain (<c>aidyn:terrain/n</c>).</param>
     public sealed record CheckTerrain([property: RefersTo(RecordTypes.Terrain)] RecordId Terrain) : Check
     {
         protected override OpUse Places() => OpUse.Condition | OpUse.Formula;
     }
 
     /// <summary>The party's worst value of the stat (28).</summary>
+    /// <param name="Stat">The stat (<c>aidyn:stat/n</c>).</param>
     public sealed record CheckWorstStat([property: RefersTo(RecordTypes.Stat)] RecordId Stat) : Check;
 
     /// <summary>The member's value of the stat (29, the speaker's).</summary>
+    /// <param name="Member">The party member whose value it reads.</param>
+    /// <param name="Stat">The stat (<c>aidyn:stat/n</c>).</param>
     public sealed record CheckStat([property: RefersTo(RecordTypes.Entity)] RecordId Member, [property: RefersTo(RecordTypes.Stat)] RecordId Stat) : Check;
 
     /// <summary>How many are in the party (30).</summary>
@@ -301,6 +325,7 @@ public record ScriptOp
     /// 1 if the event is about an item of this kind, such as the potion <c>item.gained</c> is about. A trigger's alone: a script
     /// node's condition has no event.
     /// </summary>
+    /// <param name="Kind">The kind of item.</param>
     public sealed record CheckSubjectKind(ItemKind Kind) : Check
     {
         protected override OpUse Places() => OpUse.EventCondition;
@@ -310,6 +335,7 @@ public record ScriptOp
     /// 1 if the battle <c>battle.ended</c> is about ended so: won, lost, spared, fled, the Shadow vanished or merged. A trigger's
     /// alone, and 0 on any other event.
     /// </summary>
+    /// <param name="Outcome">How the battle ended.</param>
     public sealed record CheckOutcome(BattleOutcome Outcome) : Check
     {
         protected override OpUse Places() => OpUse.EventCondition;
@@ -320,6 +346,7 @@ public record ScriptOp
     /// entry writes it (its first letter and any after a space capitals, the rest small). A trigger's alone. A name some trigger on
     /// <c>cheat.entered</c> checks for is a code, which isn't taken as the name.
     /// </summary>
+    /// <param name="Text">The name it must be.</param>
     public sealed record CheckName(string Text) : Check
     {
         protected override OpUse Places() => OpUse.EventCondition;
@@ -327,11 +354,15 @@ public record ScriptOp
 
     // ---- Effects -----------------------------------------------------------------------------------------------------------
 
+    /// <summary>Sets the flag.</summary>
+    /// <param name="Flag">The flag.</param>
     public sealed record FlagSet([property: RefersTo(RecordTypes.Flag)] RecordId Flag) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
     }
 
+    /// <summary>Clears the flag.</summary>
+    /// <param name="Flag">The flag.</param>
     public sealed record FlagClear([property: RefersTo(RecordTypes.Flag)] RecordId Flag) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
@@ -350,35 +381,46 @@ public record ScriptOp
     }
 
     /// <summary>Gives the party gold (36).</summary>
+    /// <param name="Amount">How much gold.</param>
     public sealed record PartyAddGold(int Amount) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
     }
 
     /// <summary>Takes gold, or does nothing if the party has less (37).</summary>
+    /// <param name="Amount">How much gold.</param>
     public sealed record PartyTakeGold(int Amount) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
     }
 
+    /// <summary>Gives the party the item.</summary>
+    /// <param name="Item">The item.</param>
     public sealed record PartyAddItem([property: RefersTo(RecordTypes.Item)] RecordId Item) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
     }
 
     /// <summary>Takes the item, if the party has it; the debug build crashes if it hasn't (39).</summary>
+    /// <param name="Item">The item.</param>
     public sealed record PartyTakeItem([property: RefersTo(RecordTypes.Item)] RecordId Item) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
     }
 
     /// <summary>The actor walks to the mark, and the script waits until it's there unless <see cref="Wait"/> is false (40).</summary>
+    /// <param name="Actor">The actor that walks.</param>
+    /// <param name="Mark">The mark it walks to.</param>
+    /// <param name="Wait">Whether the script waits for it. Null for the original's way, which waits.</param>
     public sealed record ActorWalkTo([property: RefersTo(RecordTypes.Entity)] RecordId Actor, [property: KeepZero] int Mark, bool? Wait = null) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }
 
     /// <summary>The actor runs to the mark, and the script waits until it's there unless <see cref="Wait"/> is false (41).</summary>
+    /// <param name="Actor">The actor that runs.</param>
+    /// <param name="Mark">The mark it runs to.</param>
+    /// <param name="Wait">Whether the script waits for it. Null for the original's way, which waits.</param>
     public sealed record ActorRunTo([property: RefersTo(RecordTypes.Entity)] RecordId Actor, [property: KeepZero] int Mark, bool? Wait = null) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
@@ -388,18 +430,23 @@ public record ScriptOp
     /// The actor plays the request's animation, and a cut-scene waits until it ends unless <see cref="Wait"/> is false (42). In a
     /// conversation the speaker of the line plays it as the line shows, in place of the talk, and nothing waits: the port's fix.
     /// </summary>
+    /// <param name="Actor">The actor that plays it.</param>
+    /// <param name="Request">The request (<c>aidyn:request/n</c>) whose animation it plays.</param>
+    /// <param name="Wait">Whether a cut-scene waits until it ends. Null for the original's way, which waits.</param>
     public sealed record ActorAnimate([property: RefersTo(RecordTypes.Entity)] RecordId Actor, [property: RefersTo(RecordTypes.Request)] RecordId Request, bool? Wait = null) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }
 
     /// <summary>Plays an entry of the script sound table (<c>sounds.script</c>) (43).</summary>
+    /// <param name="Sound">The entry of the script sound table.</param>
     public sealed record SoundPlay([property: KeepZero] int Sound) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }
 
     /// <summary>Ends the script and opens the keeper's shop (44). Talking to a wanderer, the wanderer keeps it.</summary>
+    /// <param name="Keeper">Whose shop opens.</param>
     public sealed record ShopOpen([property: RefersTo(RecordTypes.Entity)] RecordId Keeper) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
@@ -412,18 +459,21 @@ public record ScriptOp
     }
 
     /// <summary>Ends the script and opens the trainer's training (46). Talking to a wanderer, the wanderer trains.</summary>
+    /// <param name="Trainer">Who trains.</param>
     public sealed record TrainingOpen([property: RefersTo(RecordTypes.Entity)] RecordId Trainer) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }
 
     /// <summary>The entity joins the party, if there's room (47).</summary>
+    /// <param name="Entity">Who joins.</param>
     public sealed record PartyAddMember([property: RefersTo(RecordTypes.Entity)] RecordId Entity) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
     }
 
     /// <summary>A living member leaves the party without dying (48).</summary>
+    /// <param name="Entity">Who leaves.</param>
     public sealed record PartyRemoveMember([property: RefersTo(RecordTypes.Entity)] RecordId Entity) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
@@ -433,6 +483,7 @@ public record ScriptOp
     /// Shows a random line of another script, under this node's speaker, and waits for the player (50). The roll sticks to the
     /// map object that started the script, so talking again shows the same line.
     /// </summary>
+    /// <param name="From">The script whose lines it picks from.</param>
     /// <param name="FirstLineWeight">
     /// How many chances the other script's first node has, against one each for the rest: 2 where 1.0 counted the empty node a
     /// script ended with, which shows the first node's text. Left out for 1.
@@ -443,12 +494,15 @@ public record ScriptOp
     }
 
     /// <summary>The actor holds the item's model (51).</summary>
+    /// <param name="Actor">The actor that holds it.</param>
+    /// <param name="Item">The item whose model it holds.</param>
     public sealed record ActorHold([property: RefersTo(RecordTypes.Entity)] RecordId Actor, [property: RefersTo(RecordTypes.Item)] RecordId Item) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }
 
     /// <summary>The actor holds nothing (52).</summary>
+    /// <param name="Actor">The actor that puts it away.</param>
     public sealed record ActorPutAway([property: RefersTo(RecordTypes.Entity)] RecordId Actor) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
@@ -466,12 +520,15 @@ public record ScriptOp
     }
 
     /// <summary>Gives a member experience (56, the speaker); in a trigger, with no member, each member (as <c>!cheater</c> does).</summary>
+    /// <param name="Member">Who gets it, or null for the speaker, or in a trigger each member.</param>
+    /// <param name="Amount">How much experience.</param>
     public sealed record PartyAddExp([property: RefersTo(RecordTypes.Entity)] RecordId? Member, int Amount) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
     }
 
     /// <summary>Waits this many ticks (57).</summary>
+    /// <param name="Ticks">How many ticks it waits.</param>
     public sealed record ScriptWait(int Ticks) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
@@ -486,6 +543,7 @@ public record ScriptOp
     // ---- A trigger's alone ---------------------------------------------------------------------------------------------------
 
     /// <summary>The cinematic plays, over everything; trek comes back after it, unless its own end leads elsewhere. Takes over.</summary>
+    /// <param name="Cinematic">The cinematic that plays.</param>
     public sealed record CinematicPlay([property: RefersTo(RecordTypes.Cinematic)] RecordId Cinematic) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Trigger;
@@ -495,12 +553,14 @@ public record ScriptOp
     /// The script a script object starts (<paramref name="From"/>, an <c>aidyn:mapobject/…</c>) plays as walking into it would,
     /// a cut-scene on the object's stage from its marks, but at once, with no trek before it. Takes over.
     /// </summary>
+    /// <param name="From">The script object whose script plays.</param>
     public sealed record StartScript([property: RefersTo(RecordTypes.MapObject)] RecordId From) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Trigger;
     }
 
     /// <summary>The credits roll; the ending's can't be skipped, end with "The End", and end the game. Takes over.</summary>
+    /// <param name="Ending">They're the ending's.</param>
     public sealed record CreditsRoll(bool Ending = false) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Trigger;
@@ -513,6 +573,7 @@ public record ScriptOp
     }
 
     /// <summary>The party member who is <paramref name="Member"/> knows his True Name (as Roog's cinematic gives Alaron his).</summary>
+    /// <param name="Member">Who learns it.</param>
     public sealed record PartyLearnTrueName([property: RefersTo(RecordTypes.Entity)] RecordId Member) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Trigger;
@@ -522,12 +583,14 @@ public record ScriptOp
     /// Shows <paramref name="Text"/> where the event was fired: over a menu, as its help on the parchment, which A, B or Start
     /// closes; in trek, in the message box. An event fired where nothing can be shown passes over it, and says so.
     /// </summary>
+    /// <param name="Text">What it shows.</param>
     public sealed record MessageShow(string Text) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Trigger;
     }
 
     /// <summary>The party member who is <paramref name="Member"/> is healed in full, if he's in the party (as the Goblin Ambush's end heals Alaron).</summary>
+    /// <param name="Member">Who's healed.</param>
     public sealed record PartyHeal([property: RefersTo(RecordTypes.Entity)] RecordId Member) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Trigger;
@@ -537,12 +600,13 @@ public record ScriptOp
     /// The stat's current value goes back to its base: <see cref="Member"/>'s, or with none the party's leader's (as the Goblin
     /// Ambush's end gives back the Strength its second blow took).
     /// </summary>
+    /// <param name="Stat">The stat (<c>aidyn:stat/n</c>).</param>
     public sealed record PartyRestoreStat([property: RefersTo(RecordTypes.Stat)] RecordId Stat) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Trigger;
 
+        /// <summary>Whose stat it restores, or null for the party's leader.</summary>
         [RefersTo(RecordTypes.Entity)]
-
         public RecordId? Member { get; init; }
     }
 
@@ -551,6 +615,9 @@ public record ScriptOp
     /// across the ground, rather than where it would. Only on an event after which trek comes back: <c>battle.ended</c>,
     /// <c>script.ended</c> and <c>cinematic.ended</c>.
     /// </summary>
+    /// <param name="Place">The chunk.</param>
+    /// <param name="Position">Where in the chunk.</param>
+    /// <param name="Heading">Which way it faces across the ground.</param>
     public sealed record TrekReturnTo([property: RefersTo(RecordTypes.Chunk)] RecordId Place, System.Numerics.Vector3 Position, System.Numerics.Vector2 Heading) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Trigger;
@@ -562,6 +629,8 @@ public record ScriptOp
     /// Reserved for Phase 5's Lua (ADR 0008): a function in one of the plugin's <c>lua/</c> files, called where the op runs. It
     /// does nothing until then, and loading reports it.
     /// </summary>
+    /// <param name="File">The Lua file in the plugin's <c>lua/</c> folder.</param>
+    /// <param name="Handler">The function in it that's called.</param>
     public sealed record Lua(string File, string Handler) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup | OpUse.Condition | OpUse.Effect | OpUse.Trigger;

@@ -6,6 +6,7 @@ namespace HBHT.Plugins.Records;
 /// the original's encoding (docs/formats/audio.md#in-the-base-plugin); docs/formats/audio.md has it.
 /// </summary>
 /// <param name="Tracks">How many tracks each row has an event for.</param>
+/// <param name="Instruments">The samples its tracks play.</param>
 /// <param name="LoopPosition">Where in the events a looping play starts again, in bytes. Whether it loops is up to whatever plays it.</param>
 public sealed record SequenceRecord(
     RecordId Id,
@@ -22,4 +23,6 @@ public sealed record SequenceInstrument([property: RefersTo(RecordTypes.Sample)]
 /// Where a sample loops, in samples: on reaching <paramref name="End"/> it goes back to
 /// <paramref name="Start"/>, for ever, until the note stops.
 /// </summary>
+/// <param name="Start">The sample where the loop starts again.</param>
+/// <param name="End">The sample where it goes back to <paramref name="Start"/>.</param>
 public sealed record SampleLoop([property: KeepZero] int Start, [property: KeepZero] int End);

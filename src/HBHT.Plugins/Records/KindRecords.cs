@@ -7,6 +7,7 @@ namespace HBHT.Plugins.Records;
 /// 4 the unschooled and 5 Star. A spell is of one; a character learns spells of its own school and the unschooled
 /// (<c>Entity::CanLearnSpell</c>).
 /// </summary>
+/// <param name="Name">Its name, as the spell lists show it.</param>
 /// <param name="Icon">
 /// Its icon beside a spell's in the spell lists and on the Party tab (<c>getSchoolIcon</c>, <c>Spell.SchoolIcons</c> at
 /// <c>0x800DEFC0</c>). The unschooled have none.
@@ -24,6 +25,7 @@ public sealed record SchoolRecord(RecordId Id, string Name, [property: RefersTo(
 /// An aspect (<c>aidyn:aspect/n</c>, docs/systems/magic.md#the-records), by the original's number: 1 Lunar and 2 Solar (0, "Neutral", is no record, and no
 /// entity has it). An entity has one, an item may be for one's alone, and a spell may be of one or need its target's to be one.
 /// </summary>
+/// <param name="Name">Its name, as the Party tab shows it.</param>
 /// <param name="Needed">What a spell that needs it says of a target without it (<c>Spell.CastMessages</c>, <c>0x800E2C00</c>): "Target must have Solar aspect!".</param>
 /// <param name="Icon">Its icon on the Party tab and beside what needs it (<c>getAspectIcon</c>).</param>
 /// <param name="Fighting">
@@ -108,6 +110,7 @@ public sealed record ElementRecord(RecordId Id, string Name, [property: RefersTo
 /// <c>TreasureType</c>): 0 a chest, 1 a sack, 2 a crate, 3 a barrel, the sources of herbs (4), spice (5) and gems (6), and 7 a loose item,
 /// loot with a model of its own.
 /// </summary>
+/// <param name="Name">Its name.</param>
 /// <param name="Stays">
 /// Its model stays once it's opened or destroyed, and shows that (<see cref="SceneObject.Opened"/>, <see cref="SceneObject.Destroyed"/>),
 /// and with nothing in it, it can't be used. Without it, its model is there only while it is.
@@ -124,6 +127,7 @@ public sealed record ContainerKindRecord(RecordId Id, string Name, bool Stays = 
 /// number (0 idle, 2 walk, 5 cast and so on). An actor's states and branches say what each request plays, whether it loops and
 /// whether it interrupts; the request is its name, and docs/formats/actors.md says what the engine asks it for.
 /// </summary>
+/// <param name="Name">What it's called (<c>idle</c>, <c>walk</c>).</param>
 public sealed record RequestRecord(RecordId Id, string Name);
 
 /// <summary>

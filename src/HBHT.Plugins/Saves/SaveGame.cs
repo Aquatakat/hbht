@@ -203,11 +203,11 @@ public sealed record SaveStack(RecordId Item, int Quantity)
 /// <param name="Kind">
 /// <c>RandomLine</c>, <c>SkillCheck</c>, <c>Opened</c> or <c>Beaten</c>, as <c>HBHT.Core.MapObjects.MemoryKind</c> names them.
 /// </param>
-/// <param name="Skill">For a skill check, the skill's record (<c>aidyn:skill/n</c>, or a mod's).</param>
 /// <param name="Value">A random line's roll (0–100) or a skill check's step.</param>
 /// <param name="Lifetime">Map loads it lasts.</param>
 public sealed record SaveMemory(RecordId MapObject, string Kind, int Value, int Lifetime)
 {
+    /// <summary>For a skill check, the skill's record (<c>aidyn:skill/n</c>, or a mod's).</summary>
     public RecordId? Skill { get; init; }
 }
 

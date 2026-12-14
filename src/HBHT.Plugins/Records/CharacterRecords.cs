@@ -7,6 +7,7 @@ namespace HBHT.Plugins.Records;
 /// (<c>0x14xx</c>, <c>dailougEnt_info_array</c>), who talks and walks but can't fight or join the party. A trainer teaches from its
 /// own skills and spells (<c>init_skill_trainer</c>), so a recruit who also trains, such as Becan, has one record for both.
 /// </summary>
+/// <param name="Name">Its name, as dialogue and the menus show it.</param>
 /// <param name="Portrait">The image beside what it says (<c>EntityDB::GetPortrait</c>).</param>
 /// <param name="Perception">
 /// How far it notices the party in trek, 10 or 0 (<c>EntityDB::GetPerception</c>); 10 for one from the dialogue entity table
@@ -51,11 +52,9 @@ public sealed record EntityRecord(
 /// Its school (<c>aidyn:school/n</c>): whose spells it can learn, with the unschooled's, or every school's for one that
 /// <see cref="SchoolRecord.LearnsEverySchool"/>, unless it says which itself (<paramref name="Learns"/>).
 /// </param>
-/// <param name="TrueNameFlag">
-/// While this flag is set, the character has a True Name even if <paramref name="TrueName"/> is false. It's Alaron's, set when
-/// the Roog cinematic ends (<c>CharExp::Init</c>).
-/// </param>
+/// <param name="TrueName">It has a True Name, which spells that need one can use on it. Alaron gets his from <paramref name="TrueNameFlag"/>.</param>
 /// <param name="Heavy">Spells that need a heavy target work on it (<c>Magic_IsHeavy</c>).</param>
+/// <param name="Level">Its level, which sets the experience it starts with (the progression table's) and adds to its hit points.</param>
 /// <param name="Attributes">
 /// Base attributes by stat (<c>aidyn:stat/0</c>–<c>5</c>). Some enemies' are above what a base value can reach
 /// (<see cref="StatRecord.BaseCap"/>); they read as the cap, but the excess still counts toward modified values.
@@ -67,6 +66,8 @@ public sealed record EntityRecord(
 /// </param>
 /// <param name="Spells">Spells it knows, at their levels, in its record's order.</param>
 /// <param name="Weapons">What it wields as a member and as an enemy, and the spare it carries.</param>
+/// <param name="Armor">The body armor it wears (<c>aidyn:item/0x05…</c>), or null for none.</param>
+/// <param name="Shield">The shield it carries (<c>aidyn:item/0x06…</c>), or null for none.</param>
 /// <param name="Protection">Base protection (<c>CharExp::protection</c>). Protective spells and gear add to it.</param>
 /// <param name="Damage">Base damage (<c>CharExp::damage</c>). Gear adds to it.</param>
 /// <param name="Morale">How likely an enemy is to flee. 12 or more never flees.</param>
@@ -75,6 +76,10 @@ public sealed record EntityRecord(
 /// <param name="Chest">
 /// The loot table a beaten enemy rolls (<c>Combat.AddChestLoot</c>, <c>0x8005E0F0</c>), or none: the importer's loot record <c>0x7FF</c> + the
 /// entity's chest byte (its <c>+0x7E</c>), none for 0.
+/// </param>
+/// <param name="TrueNameFlag">
+/// While this flag is set, the character has a True Name even if <paramref name="TrueName"/> is false. It's Alaron's, set when
+/// the Roog cinematic ends (<c>CharExp::Init</c>).
 /// </param>
 /// <param name="SoleWeapon">
 /// The only weapon it can equip (<c>Entity::canEquipWeapon</c>): Niesen's Archmage Staff. Null for everyone else.
@@ -234,9 +239,27 @@ public enum EntityCategory
 public sealed record Resistance([property: RefersTo(RecordTypes.Element)] RecordId Element, [property: KeepZero] float Damage);
 
 /// <summary>The six attributes, as the original numbers them (stats 0–5), as a save holds them.</summary>
+/// <param name="Intelligence">Its base Intelligence (<c>aidyn:stat/0</c>).</param>
+/// <param name="Willpower">Its base Willpower (<c>aidyn:stat/1</c>).</param>
+/// <param name="Dexterity">Its base Dexterity (<c>aidyn:stat/2</c>).</param>
+/// <param name="Endurance">Its base Endurance (<c>aidyn:stat/3</c>).</param>
+/// <param name="Strength">Its base Strength (<c>aidyn:stat/4</c>).</param>
+/// <param name="Stamina">Its base Stamina (<c>aidyn:stat/5</c>).</param>
 public sealed record Attributes(int Intelligence, int Willpower, int Dexterity, int Endurance, int Strength, int Stamina);
 
 /// <summary>Skill levels, as the original numbers them (skills 0–11), as a save holds them. Null is a skill that can't be learnt.</summary>
+/// <param name="Alchemist">Its Alchemist level (<c>aidyn:skill/0</c>), or null if it can't learn it.</param>
+/// <param name="Diplomat">Its Diplomat level (<c>aidyn:skill/1</c>), or null if it can't learn it.</param>
+/// <param name="Healer">Its Healer level (<c>aidyn:skill/2</c>), or null if it can't learn it.</param>
+/// <param name="Loremaster">Its Loremaster level (<c>aidyn:skill/3</c>), or null if it can't learn it.</param>
+/// <param name="Mechanic">Its Mechanic level (<c>aidyn:skill/4</c>), or null if it can't learn it.</param>
+/// <param name="Merchant">Its Merchant level (<c>aidyn:skill/5</c>), or null if it can't learn it.</param>
+/// <param name="Ranger">Its Ranger level (<c>aidyn:skill/6</c>), or null if it can't learn it.</param>
+/// <param name="Stealth">Its Stealth level (<c>aidyn:skill/7</c>), or null if it can't learn it.</param>
+/// <param name="Thief">Its Thief level (<c>aidyn:skill/8</c>), or null if it can't learn it.</param>
+/// <param name="Troubadour">Its Troubadour level (<c>aidyn:skill/9</c>), or null if it can't learn it.</param>
+/// <param name="Warrior">Its Warrior level (<c>aidyn:skill/10</c>), or null if it can't learn it.</param>
+/// <param name="Wizard">Its Wizard level (<c>aidyn:skill/11</c>), or null if it can't learn it.</param>
 public sealed record SkillLevels(
     int? Alchemist = null,
     int? Diplomat = null,
@@ -255,6 +278,17 @@ public sealed record SkillLevels(
 /// Weapon skill levels, by weapon class (weapon skills 0–10). Party members use Hafted to Thrown;
 /// the rest are monsters' natural weapons. Null is one that can't be learnt.
 /// </summary>
+/// <param name="Bite">Its Bite level (<c>aidyn:weaponskill/0</c>), or null if it can't learn it.</param>
+/// <param name="Breath">Its Breath level (<c>aidyn:weaponskill/1</c>), or null if it can't learn it.</param>
+/// <param name="Claw">Its Claw level (<c>aidyn:weaponskill/2</c>), or null if it can't learn it.</param>
+/// <param name="Hafted">Its Hafted level (<c>aidyn:weaponskill/3</c>), or null if it can't learn it.</param>
+/// <param name="Missile">Its Missile level (<c>aidyn:weaponskill/4</c>), or null if it can't learn it.</param>
+/// <param name="Pole">Its Pole level (<c>aidyn:weaponskill/5</c>), or null if it can't learn it.</param>
+/// <param name="Spit">Its Spit level (<c>aidyn:weaponskill/6</c>), or null if it can't learn it.</param>
+/// <param name="Sting">Its Sting level (<c>aidyn:weaponskill/7</c>), or null if it can't learn it.</param>
+/// <param name="Sword">Its Sword level (<c>aidyn:weaponskill/8</c>), or null if it can't learn it.</param>
+/// <param name="Thrown">Its Thrown level (<c>aidyn:weaponskill/9</c>), or null if it can't learn it.</param>
+/// <param name="Tusk">Its Tusk level (<c>aidyn:weaponskill/10</c>), or null if it can't learn it.</param>
 public sealed record WeaponSkillLevels(
     int? Bite = null,
     int? Breath = null,
@@ -347,6 +381,8 @@ public static class SkillSlots
     }
 }
 
+/// <summary>A spell a sheet knows, at a level.</summary>
+/// <param name="Spell">The spell (<c>aidyn:spell/n</c>).</param>
 /// <param name="Level">1–10. A trainer teaches up to this level.</param>
 public sealed record KnownSpell([property: RefersTo(RecordTypes.Spell)] RecordId Spell, int Level);
 
@@ -355,6 +391,7 @@ public sealed record KnownSpell([property: RefersTo(RecordTypes.Spell)] RecordId
 /// Endurance, Strength, Stamina and Level), as the original numbers them (<c>StatEnum</c>).
 /// Scripts check them by number. Endurance, Stamina and Level together are hit points.
 /// </summary>
+/// <param name="Name">Its name, as the menus show it.</param>
 /// <param name="Description">What the attribute screen says of it (<c>aidyn:strings/1</c>).</param>
 /// <param name="BaseCap">The most its base value reads as, and the most training raises it to (<c>base_stat_cap</c>).</param>
 /// <param name="Cap">The most it reads as with gear and spells (<c>modded_stat_cap</c>).</param>
@@ -388,6 +425,7 @@ public sealed record StatRecord(RecordId Id, string Name, string? Description, i
 /// (<c>aidyn:weaponskill/0</c>–<c>10</c> by weapon class, and <c>aidyn:weaponskill/11</c> the
 /// shield), as the original numbers them (<c>SkillEnum</c>, <c>WeaponClassEnum</c>).
 /// </summary>
+/// <param name="Name">Its name, as the menus show it.</param>
 /// <param name="Description">What the skill screen says of it (<c>aidyn:strings/3</c>). Monsters' weapon skills have none.</param>
 /// <param name="TrainingCost">
 /// Raising it from <c>n</c> to <c>n + 1</c> costs (n + 1)² × this in experience
@@ -431,6 +469,7 @@ public sealed record SkillRecord(RecordId Id, string Name, string? Description, 
 /// What every award of experience is multiplied by, and then truncated (<c>Entity::AddExp</c>). The
 /// original's 1.5 is why beating an entity gives 75 per point of its record's reward byte.
 /// </param>
+/// <param name="Training">What trainers charge in gold and experience.</param>
 /// <param name="Steps">
 /// The step table (<c>gSkillCheck</c>, docs/systems/characters.md#skill-checks): the least margin of each step, from step 1, in rising order. A margin's step is the
 /// last whose entry it reaches, and 1 below the first. A skill check's margin goes through it, and so do a strike's, a cast's and a
@@ -450,6 +489,7 @@ public sealed record ProgressionRecord(RecordId Id, IReadOnlyList<int> Levels, f
 public sealed record TrainingPrices(int FirstLevelGold, int GoldPerLevel, float TrainerExp, int SpellMaxLevel);
 
 /// <summary>A spell (<c>aidyn:spell/0x…</c>), from the spell DB (<c>SpellDB</c>, <c>TempSpell::Init</c>).</summary>
+/// <param name="Name">Its name, as the menus show it.</param>
 /// <param name="School">A character can learn it if its school is the same, the spell is unschooled or the character is Chaos.</param>
 /// <param name="Stamina">What casting it costs (<c>Entity::SpellStaminaSubtract</c>).</param>
 /// <param name="Targeting">Whom it takes, how many, and how its area is placed.</param>

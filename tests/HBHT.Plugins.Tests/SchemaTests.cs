@@ -65,4 +65,46 @@ public sealed class SchemaTests
         Assert.Null(models["items"]!["properties"]!["$remove"]);
         Assert.Null(models["items"]!["required"]);
     }
+
+    [Fact]
+    public void AFieldCarriesItsDescriptionTargetsAndFlagMembers()
+    {
+        var schema = RecordSchema.JsonSchema(typeof(EntityRecord));
+        Assert.StartsWith("An entity (aidyn:entity/", (string)schema["description"]!);
+        var portrait = schema["properties"]!["portrait"]!;
+        // A nullable ID keeps its type, and its pattern holds it to its targets in any namespace.
+        Assert.Equal(["string", "null"], portrait["type"]!.AsArray().Select(t => (string)t!));
+        Assert.Equal("^[a-z0-9_]+:(image)/.+$", (string)portrait["pattern"]!);
+        Assert.Equal(["image"], portrait[RecordSchema.RefersToKeyword]!.AsArray().Select(t => (string)t!));
+        Assert.False(string.IsNullOrEmpty((string?)portrait["description"]));
+        // A map keyed by IDs holds its keys to its targets.
+        var skills = schema["properties"]!["sheet"]!["properties"]!["skills"]!;
+        Assert.Equal("^[a-z0-9_]+:(skill)/.+$", (string)skills["propertyNames"]!["pattern"]!);
+
+        var chunk = RecordSchema.JsonSchema(typeof(ChunkRecord));
+        var kinds = chunk["properties"]!["objects"]!["items"]!["anyOf"]!.AsArray();
+        var sound = kinds.First(k => (string)k!["properties"]!["type"]!["const"]! == "sound")!["properties"]!["flags"]!;
+        Assert.Equal(["None", "Loop", "Repeat", "NoFalloff", "NoPan", "Music"], sound[RecordSchema.FlagsKeyword]!.AsArray().Select(t => (string)t!));
+        var pattern = new System.Text.RegularExpressions.Regex((string)sound["pattern"]!);
+        Assert.Matches(pattern, "Loop, Repeat");
+        Assert.DoesNotMatch(pattern, "Loop, Repet");
+        var models = kinds.First(k => (string)k!["properties"]!["type"]!["const"]! == "scene")!["properties"]!["models"]!["items"]!["properties"]!["model"]!;
+        Assert.Equal("^[a-z0-9_]+:(scene|actor)/.+$", (string)models["pattern"]!);
+    }
+
+    [Fact]
+    public void AFieldIsFoundByItsPath()
+    {
+        var model = RecordSchema.Field(RecordTypes.Chunk, "objects<scene>.models.model")!;
+        Assert.Equal([RecordTypes.Scene, RecordTypes.Actor], model.Targets);
+        Assert.False(string.IsNullOrEmpty(model.Description));
+        // A setter path reads, and a kind is found by its field without one.
+        Assert.Equal(typeof(System.Numerics.Vector3), RecordSchema.Field(RecordTypes.Chunk, "objects[12].position")!.Type);
+        var flags = RecordSchema.Field(RecordTypes.Chunk, "objects<sound>.flags")!;
+        Assert.True(flags.Flags);
+        Assert.Contains("Repeat", flags.Members!);
+        Assert.Equal([RecordTypes.Skill], RecordSchema.Field(RecordTypes.Entity, "sheet.skills.aidyn:skill/1")!.Targets);
+        Assert.Null(RecordSchema.Field(RecordTypes.Chunk, "objects<scene>.nothing"));
+        Assert.Null(RecordSchema.Field(RecordTypes.Scene, "anything"));
+    }
 }

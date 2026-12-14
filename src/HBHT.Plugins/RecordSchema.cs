@@ -274,18 +274,99 @@ public static class RecordSchema
             ?? throw new InvalidOperationException($"{type.Name} has no member {member} to key a list by.");
     }
 
+    // ---- What a field is, for an editor ------------------------------------------------------------------------------------
+
+    /// <summary>What a record type's field is, as an editor's record page shows it and the JSON Schema says it.</summary>
+    /// <param name="Type">The property's C# type.</param>
+    /// <param name="Description">Its doc comment as plain text, or null for none (or no <c>HBHT.Plugins.xml</c> beside the assembly).</param>
+    /// <param name="Targets">The record types its IDs refer to (<see cref="RefersToAttribute"/>), or null for a field that holds none.</param>
+    /// <param name="Members">An enum's members, or null for a field that isn't one.</param>
+    /// <param name="Flags">Whether it's a flags enum, whose members it joins with commas.</param>
+    public sealed record FieldInfo(Type Type, string? Description, IReadOnlyList<string>? Targets, IReadOnlyList<string>? Members, bool Flags);
+
+    /// <summary>A property's description, its doc comment as plain text, or null for none.</summary>
+    public static string? Description(Type type, string field) => Find(type, field)?.Member is { } member ? RecordDocs.Of(member) : null;
+
+    /// <summary>A type's description, its doc comment as plain text, or null for none.</summary>
+    public static string? Description(Type type) => RecordDocs.Of(type);
+
+    /// <summary>
+    /// A field of a record type by its path: JSON names joined by dots, through objects, a list's elements (a <c>[…]</c> after a name is
+    /// passed over, so a setter path such as <c>objects[12].position</c> reads) and a map's values (a segment of their key, as
+    /// <c>sheet.skills.aidyn:skill/1</c>). A polymorphic object's kind may follow its field as <c>&lt;kind&gt;</c>
+    /// (<c>objects&lt;scene&gt;.models.model</c>); without one, the first of its kinds with the field. Null for a path the type lacks.
+    /// </summary>
+    public static FieldInfo? Field(string recordType, string path)
+    {
+        if (RecordTypes.ClassOf(recordType) is not { } type)
+            return null;
+        Property? property = null;
+        foreach (var raw in path.Split('.'))
+        {
+            var segment = raw;
+            string? kind = null;
+            if (segment.IndexOf('<', StringComparison.Ordinal) is var open and >= 0 && segment.EndsWith('>'))
+                (segment, kind) = (segment[..open], segment[(open + 1)..^1]);
+            if (segment.IndexOf('[', StringComparison.Ordinal) is var bracket and >= 0)
+                segment = segment[..bracket];
+            // A map's key: what follows is in its value, or the key names the map's own value.
+            var holder = Nullable.GetUnderlyingType(type) ?? type;
+            if (property is not null && DictionaryTypes(holder) is { } map)
+            {
+                type = map.Value;
+                continue;
+            }
+            type = Unwrap(holder);
+            property = Find(type, segment) ?? DerivedTypes(type).Select(d => Find(d.Type, segment)).FirstOrDefault(p => p is not null);
+            if (property is null)
+                return null;
+            type = property.Type;
+            if (kind is not null)
+            {
+                var element = Unwrap(type);
+                if (DerivedTypes(element).FirstOrDefault(d => d.Discriminator == kind).Type is not { } derived)
+                    return null;
+                type = derived;
+            }
+        }
+        if (property is null)
+            return null;
+        var enumType = Nullable.GetUnderlyingType(property.Type) ?? property.Type;
+        return new FieldInfo(property.Type, property.Member is { } member ? RecordDocs.Of(member) : null, property.Targets,
+            enumType.IsEnum ? Enum.GetNames(enumType) : null, enumType.IsEnum && enumType.IsDefined(typeof(FlagsAttribute), false));
+
+        // A list's element type, a nullable's underlying type, or the type itself.
+        static Type Unwrap(Type t)
+        {
+            t = Nullable.GetUnderlyingType(t) ?? t;
+            return t != typeof(string) && DictionaryTypes(t) is null && ElementType(t) is { } element ? Unwrap(element) : t;
+        }
+    }
+
     // ---- JSON Schema (ADR 0005) ------------------------------------------------------------------------------------------
 
     /// <summary>The pattern a record ID matches (ADR 0004), loosely: the parser is the judge of the key's spelling.</summary>
     public const string IdPattern = "^[a-z0-9_]+:[a-z0-9_]+/.+$";
 
+    /// <summary>The pattern of an ID of one of <paramref name="types"/>, in any namespace.</summary>
+    public static string IdPatternOf(IEnumerable<string> types) => $"^[a-z0-9_]+:({string.Join('|', types)})/.+$";
+
+    /// <summary>The annotation that names the record types a reference field's IDs refer to, for an editor's picker.</summary>
+    public const string RefersToKeyword = "x-refersTo";
+
+    /// <summary>The annotation that lists a flags enum's members, which its field joins with commas.</summary>
+    public const string FlagsKeyword = "x-flags";
+
     /// <summary>
     /// The JSON Schema (draft 2020-12) of a record of <paramref name="type"/> as a plugin defines it, exported from
-    /// <see cref="PluginJson.Strict"/> so that it says what <see cref="PluginSet.Validate"/> says: no field the type lacks,
-    /// every field without a default, the <c>type</c> discriminators a kind has, IDs as strings, vectors and colours as arrays.
-    /// A record object may carry <c>$schema</c>, which the loader ignores. With <paramref name="patch"/>, the schema of a
-    /// patch to one instead: <c>patch</c> names the record, every field is optional and may be <c>null</c> to remove it, and a
-    /// keyed list's elements may carry <c>$remove</c> (<see cref="MergePatch"/>).
+    /// <see cref="PluginJson.Strict"/> so that it refuses what strict reading refuses: a field the type lacks, a missing field without a
+    /// default, a kind no <c>type</c> discriminator names, an enum's misspelt member (a flags enum's, a comma-separated string, by a
+    /// pattern), and an ID of a type its field doesn't refer to (by a pattern, and named under <see cref="RefersToKeyword"/>); vectors and
+    /// colours are arrays. Each property carries its doc comment as its <c>description</c> (<see cref="Description(Type, string)"/>). It doesn't say
+    /// what <see cref="PluginSet.Validate"/> checks across records or fields: whether an ID names a record a plugin has, and the rules of
+    /// fields together (docs/systems/plugins.md#validation). A record object may carry <c>$schema</c>, which the loader ignores. With
+    /// <paramref name="patch"/>, the schema of a patch to one instead: <c>patch</c> names the record, every field is optional and may be
+    /// <c>null</c> to remove it, and a keyed list's elements may carry <c>$remove</c> (<see cref="MergePatch"/>).
     /// </summary>
     public static JsonObject JsonSchema(Type type, bool patch = false)
     {
@@ -295,6 +376,9 @@ public static class RecordSchema
             TransformSchemaNode = (context, node) => Transform(context, node, patch),
         };
         var schema = (JsonObject)PluginJson.Strict.GetJsonSchemaAsNode(type, exporter);
+        Decorate(schema, type);
+        if (RecordDocs.Of(type) is { } about)
+            schema.Insert(0, "description", about);
         var properties = (JsonObject)schema["properties"]!;
         properties.Insert(0, PluginSet.SchemaField, new JsonObject { ["type"] = "string" });
         if (patch)
@@ -356,6 +440,91 @@ public static class RecordSchema
             }
         }
         return node;
+    }
+
+    /// <summary>
+    /// Adds what the exporter doesn't say to an object's schema, by its type's properties: each one's description, the types an ID
+    /// field refers to, and a flags enum's members; and into its properties' objects, lists' elements, maps' values and kinds.
+    /// </summary>
+    private static void Decorate(JsonObject node, Type type)
+    {
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        if (node["anyOf"] is JsonArray branches && DiscriminatorField(type) is { } discriminator)
+        {
+            foreach (var branch in branches.OfType<JsonObject>())
+            {
+                var kind = (string?)branch["properties"]?[discriminator]?["const"];
+                if (DerivedTypes(type).FirstOrDefault(d => d.Discriminator == kind).Type is { } derived)
+                    Decorate(branch, derived);
+            }
+            return;
+        }
+        if (node["properties"] is not JsonObject properties)
+        {
+            if (node["items"] is JsonObject items && ElementType(type) is { } element)
+                Decorate(items, element);
+            else if (node["additionalProperties"] is JsonObject values && DictionaryTypes(type) is { } map)
+                Decorate(values, map.Value);
+            return;
+        }
+        foreach (var (name, value) in properties.ToList())
+        {
+            if (Find(type, name) is not { } property)
+                continue;
+            var schema = value as JsonObject ?? [];
+            if (property.Targets is { } targets)
+                schema = Refers(schema, property.Type, targets);
+            if ((Nullable.GetUnderlyingType(property.Type) ?? property.Type) is { IsEnum: true } e && e.IsDefined(typeof(FlagsAttribute), false))
+            {
+                var member = $"({string.Join('|', Enum.GetNames(e))})";
+                schema["type"] = Nullable.GetUnderlyingType(property.Type) is null ? "string" : new JsonArray("string", "null");
+                schema["pattern"] = $"^{member}(, *{member})*$";
+                schema[FlagsKeyword] = new JsonArray([.. Enum.GetNames(e).Select(n => (JsonNode)n)]);
+            }
+            if (property.Member is { } m && RecordDocs.Of(m) is { } description)
+                schema.Insert(0, "description", description);
+            properties[name] = schema;
+            Decorate(schema, property.Type);
+        }
+    }
+
+    /// <summary>The schema of a value of <paramref name="type"/>, a reference field's or within one, with its IDs held to <paramref name="targets"/>.</summary>
+    private static JsonObject Refers(JsonObject schema, Type type, IReadOnlyList<string> targets)
+    {
+        var underlying = Nullable.GetUnderlyingType(type);
+        type = underlying ?? type;
+        if (type == typeof(RecordId))
+        {
+            // The exporter writes a nullable struct's schema with a default as the default alone.
+            var nullable = underlying is not null || schema["type"] is JsonArray types && types.Any(t => (string?)t == "null");
+            var id = IdSchema(nullable, targets);
+            if (schema.TryGetPropertyValue("default", out var defaultValue))
+                id["default"] = defaultValue?.DeepClone();
+            return id;
+        }
+        if (DictionaryTypes(type) is { } map)
+        {
+            if (HoldsIds(map.Key))
+                schema["propertyNames"] = new JsonObject { ["pattern"] = IdPatternOf(targets) };
+            if (HoldsIds(map.Value))
+                schema["additionalProperties"] = Refers(schema["additionalProperties"] as JsonObject ?? [], map.Value, targets);
+            schema[RefersToKeyword] = Targets(targets);
+        }
+        else if (ElementType(type) is { } element)
+        {
+            schema["items"] = Refers(schema["items"] as JsonObject ?? [], element, targets);
+        }
+        return schema;
+    }
+
+    private static JsonArray Targets(IReadOnlyList<string> targets) => [.. targets.Select(t => (JsonNode)t)];
+
+    private static JsonObject IdSchema(bool nullable, IReadOnlyList<string> targets)
+    {
+        var id = IdSchema(nullable);
+        id["pattern"] = IdPatternOf(targets);
+        id[RefersToKeyword] = Targets(targets);
+        return id;
     }
 
     private static JsonObject IdSchema(bool nullable) => new()

@@ -6,8 +6,9 @@ namespace HBHT.Plugins.Records;
 /// The sounds engine code plays (<c>aidyn:sounds/0</c>, the only one): the menus', the scripts', an explosion's, the
 /// weather's, and the title's and credits' music. Each is an <c>aidyn:sequence/…</c>. A container's opening is its kind's
 /// (<see cref="ContainerKindRecord.Sound"/>). Which music a map set plays is
-/// the map set's (<see cref="MapSetRecord.Music"/>, <see cref="ChunkEntry.Music"/>).
+/// the map set's (<see cref="MapSetRecord.Music"/>, <see cref="ChunkRecord.Music"/>).
 /// </summary>
+/// <param name="Menu">The menus' sounds.</param>
 /// <param name="Script">What a script's <c>PlaySound</c> plays, by its operand (<c>dialoug_SFX</c>).</param>
 /// <param name="Experience">A script gives a party member experience.</param>
 /// <param name="GoldGained">Gold is gained: a script's, a container's or a sale's.</param>
@@ -42,17 +43,22 @@ public sealed record SoundsRecord(
     BodySounds? Body = null);
 
 /// <summary>A sound and how many ticks it's let play before it's stopped (<c>RenderSky</c>, <c>0x8001D840</c>: 240, 360, 420 and 360 for the thunders).</summary>
+/// <param name="Sound">The sound (<c>aidyn:sequence/…</c>).</param>
+/// <param name="Ticks">How many ticks it plays before it's stopped.</param>
 public sealed record TimedSound([property: RefersTo(RecordTypes.Sequence)] RecordId Sound, int Ticks);
 
 /// <summary>
 /// A point in a body's animation that plays a sound (an audio key, <c>AudioKeys.PlayEntityKey</c>): on the tick the
 /// animation started by <paramref name="Request"/> reaches <c>Frac / 65500</c> of its length, at least its first frame.
 /// </summary>
+/// <param name="Frac">How far through the animation it plays, as a number over 65500 (65500 is the end).</param>
+/// <param name="Request">The animation request (<c>aidyn:request/n</c>) whose animation it's keyed to.</param>
 /// <param name="Sounds">One plays at random. With none, the body's weapon's sound plays, in combat.</param>
 public sealed record SoundKey([property: KeepZero] int Frac, [property: RefersTo(RecordTypes.Request)] RecordId Request, [property: RefersTo(RecordTypes.Sequence)] IReadOnlyList<RecordId> Sounds);
 
 /// <summary>A body's sounds: its kind, which its footsteps go by, and its voice's and weapon's keys.</summary>
 /// <param name="Kind">An index into <see cref="SoundsRecord.Kinds"/>. Kind 0 makes no sound at all.</param>
+/// <param name="Keys">The keys that play a footstep, a voice or a weapon's sound as animations pass them.</param>
 public sealed record BodySounds([property: KeepZero] int Kind, IReadOnlyList<SoundKey> Keys);
 
 /// <summary>A kind of body's footsteps (<c>AudioKeys.PlaySurfaceSteps</c>).</summary>
@@ -61,6 +67,9 @@ public sealed record BodySounds([property: KeepZero] int Kind, IReadOnlyList<Sou
 public sealed record BodyKind(float Loudness, IReadOnlyList<FootstepSurface> Surfaces);
 
 /// <summary>A surface's footsteps: its keys for sneaking, walking and running, null for none.</summary>
+/// <param name="Sneak">The key played as it sneaks, or null for none.</param>
+/// <param name="Walk">The key played as it walks, or null for none.</param>
+/// <param name="Run">The key played as it runs, or null for none.</param>
 public sealed record FootstepSurface(SoundKey? Sneak, SoundKey? Walk, SoundKey? Run)
 {
     [JsonIgnore]

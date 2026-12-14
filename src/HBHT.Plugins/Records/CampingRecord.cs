@@ -12,6 +12,8 @@ namespace HBHT.Plugins.Records;
 /// The ambush's chance in percent is trunc((<paramref name="AmbushBase"/> − the party's best modified <paramref name="Skill"/>, from 0
 /// to <paramref name="SkillCap"/>) × <paramref name="AmbushScale"/> × the terrain's factor), in single precision.
 /// </param>
+/// <param name="SkillCap">The most of the party's best <paramref name="Skill"/> that counts against the chance.</param>
+/// <param name="AmbushScale">What the chance is multiplied by, before the terrain's factor.</param>
 /// <param name="Heal">The share of maximum hit points and of every battery's capacity that camping restores.</param>
 /// <param name="Hours">
 /// How long a camp is, in the clock's hours: that much passes for the members' potions and other effects as they heal, and on the clock as

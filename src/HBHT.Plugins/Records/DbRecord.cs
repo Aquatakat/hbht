@@ -3,6 +3,7 @@ namespace HBHT.Plugins.Records;
 /// <summary>
 /// A DB record's name, and an entity's portrait, body and sounds: how entities, spells, items and loot tables read alone.
 /// </summary>
+/// <param name="Name">Its name.</param>
 /// <param name="Portrait">The image beside what an entity says (<c>EntityDB::GetPortrait</c>). None for other records.</param>
 /// <param name="Body">How an entity stands in the world. None for other records.</param>
 /// <param name="Sounds">An entity's footsteps and voice (<see cref="EntityRecord.Sounds"/>). None for silence, and for other records.</param>

@@ -6,6 +6,8 @@ namespace HBHT.Plugins.Records;
 /// How big an effect is at a cast's level: <c>flat + perLevel × level</c>, truncated (ADR 0020). The level is the cast's
 /// effective level: the lower of the spell's level and the caster's Wizard, an item's own level, or a potion's, 0.
 /// </summary>
+/// <param name="Flat">The part that doesn't depend on the level.</param>
+/// <param name="PerLevel">What each level adds before truncation; may be a fraction.</param>
 public sealed record Magnitude(int Flat = 0, float PerLevel = 0)
 {
     public int At(int level) => Flat + (int)(PerLevel * level);
@@ -16,6 +18,9 @@ public sealed record Magnitude(int Flat = 0, float PerLevel = 0)
 }
 
 /// <summary>Dice: <c>Count</c>d<c>Sides</c>, plus <c>Flat</c>.</summary>
+/// <param name="Count">How many dice.</param>
+/// <param name="Sides">How many sides each has.</param>
+/// <param name="Flat">Added to the total.</param>
 public sealed record Dice(int Count, int Sides = 6, int Flat = 0);
 
 /// <summary>Whom an effect is for, when a spell can be cast at either side (Wind's two faces).</summary>
@@ -48,7 +53,6 @@ public sealed record EffectDuration(int PerLevel = 0, uint Flat = 0, bool Battle
 /// way whatever carries it (docs/systems/magic.md#how-effects-land). A type no build knows loads as a plain <see cref="Effect"/>, which does nothing and is
 /// reported.
 /// </summary>
-/// <param name="For">Whom it's for, when the spell can take either side.</param>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type", IgnoreUnrecognizedTypeDiscriminators = true)]
 [JsonDerivedType(typeof(StatEffect), "stat")]
 [JsonDerivedType(typeof(SkillEffect), "skill")]
@@ -83,6 +87,7 @@ public sealed record EffectDuration(int PerLevel = 0, uint Flat = 0, bool Battle
 [JsonDerivedType(typeof(LuaEffect), "lua")]
 public record Effect
 {
+    /// <summary>Whom it's for, when the spell can take either side.</summary>
     [JsonPropertyOrder(1)]
     public EffectFor For { get; init; }
 
@@ -113,16 +118,19 @@ public sealed record EffectBar(IReadOnlyList<string> Effects, string? Says = nul
 /// change a dead character's. The ten stat spells (2 a level) and the Strength and Dexterity potions (10).
 /// </summary>
 /// <param name="Stat">One of <c>aidyn:stat/0</c>–<c>6</c>.</param>
+/// <param name="Amount">What it adds to the stat at the cast's level; negative lowers it.</param>
 public sealed record StatEffect([property: RefersTo(RecordTypes.Stat)] RecordId Stat, Magnitude Amount) : Effect;
 
 /// <summary>Changes a skill's modified level while it lasts. The Stealth spell (6 a level) and the Clarity, Charisma and Stealth potions (3).</summary>
 /// <param name="Skill">One of <c>aidyn:skill/0</c>–<c>11</c>.</param>
+/// <param name="Amount">What it adds to the skill at the cast's level; negative lowers it.</param>
 public sealed record SkillEffect([property: RefersTo(RecordTypes.Skill)] RecordId Skill, Magnitude Amount) : Effect;
 
 /// <summary>
 /// Changes protection (the sheet's, <c>entity+0x14</c>'s <c>+2</c>) while it lasts. The shields (2 a level), the Defence potion (15)
 /// and the Acid flask's corrosion, which <see cref="CorrodeEffect"/> sizes.
 /// </summary>
+/// <param name="Amount">What it adds to protection at the cast's level; negative lowers it.</param>
 /// <param name="Leaves">
 /// What stays when it ends. The original's Spirit and Starlight Shield take off only a level of the two they put on
 /// (<c>0x800707EC</c>), so each cast leaves a level of protection for good; the user kept it.
@@ -130,6 +138,8 @@ public sealed record SkillEffect([property: RefersTo(RecordTypes.Skill)] RecordI
 public sealed record ProtectionEffect(Magnitude Amount, Magnitude? Leaves = null) : Effect;
 
 /// <summary>Adds to the target's resist roll against one school's spells while it lasts (<c>Combatant.ResistBonusFromEffects</c>). The four vs. spells, 6 a level.</summary>
+/// <param name="School">The school (<c>aidyn:school/n</c>) whose spells the target resists better.</param>
+/// <param name="Amount">What it adds to the resist roll at the cast's level.</param>
 public sealed record WardEffect([property: RefersTo(RecordTypes.School)] RecordId School, Magnitude Amount) : Effect;
 
 /// <summary>
@@ -137,18 +147,23 @@ public sealed record WardEffect([property: RefersTo(RecordTypes.School)] RecordI
 /// (<c>Combatant.SpellDamage</c>). The spell's school and aspect always meet resistances; these elements add to them.
 /// </summary>
 /// <param name="Dice">The dice over the margin: the damage byte (Lightning's 2), or a level each (Fireball's).</param>
+/// <param name="Elements">Elements the damage also has, which the target's resistances to them multiply by (<c>aidyn:element/n</c>).</param>
 public sealed record DamageEffect(Magnitude Dice, [property: RefersTo(RecordTypes.Element)] IReadOnlyList<RecordId> Elements) : Effect;
 
 /// <summary>Damage each round while it lasts, no more than the target's hit points (<c>Entity.AgeEffects</c>). Immolation and Acid Bolt 1d6, Web of Starlight 2d6.</summary>
+/// <param name="Dice">What it rolls each round.</param>
 public sealed record DamagePerRoundEffect(Dice Dice) : Effect;
 
 /// <summary>Takes Endurance each round while it lasts, up to what it has, and not while hit points are below it. Poison, half a level.</summary>
+/// <param name="Amount">How much Endurance it takes each round at the cast's level.</param>
 public sealed record PoisonEffect(Magnitude Amount) : Effect;
 
 /// <summary>
 /// Heals <paramref name="Amount"/> at the level and <paramref name="PerMargin"/> times the cast's margin each round while it lasts, and
 /// each time trek ages it; by day only if <see cref="DayOnly"/>. Photosynthesis, and the Ring of Healing worn: the margin.
 /// </summary>
+/// <param name="DayOnly">It heals only while it's day.</param>
+/// <param name="Amount">What it heals at the cast's level, or none for just the margin's.</param>
 /// <param name="PerMargin">Hit points for each point of the cast's margin after the resist step; a potion's margin is 0, an enchantment's its level.</param>
 public sealed record HealPerRoundEffect(bool DayOnly = true, Magnitude? Amount = null,
     int PerMargin = 0) : Effect;
@@ -158,6 +173,9 @@ public sealed record HealPerRoundEffect(bool DayOnly = true, Magnitude? Amount =
 /// Healing and Curing potions; or with <see cref="Amount"/>, that many hit points at the level, the Healer's Lay On Hands (5 + 2 a
 /// level of Healer) and Heal With Herbs (4 a step of its check). Nothing where healing is barred (the Shadow's battle).
 /// </summary>
+/// <param name="Low">The least share of maximum hit points it heals, in percent.</param>
+/// <param name="High">The most share of maximum hit points it heals, in percent.</param>
+/// <param name="Amount">Hit points it heals at the cast's level, in place of the share. Null for the share.</param>
 public sealed record HealEffect(
     int Low = 0,
     int High = 0,
@@ -178,15 +196,19 @@ public sealed record ImmobiliseEffect(int Escape = 0, [property: RefersTo(Record
 public sealed record CharmEffect : Effect;
 
 /// <summary>Changes the field's radius while it lasts, at least 1 and at most 13 (<c>Combatant.UpdateRadius</c>). Haste (a level) and Stellar Gravity (less a level).</summary>
+/// <param name="Amount">What it adds to the field's radius at the cast's level, in cells; negative shrinks it.</param>
 public sealed record FieldRadiusEffect(Magnitude Amount) : Effect;
 
 /// <summary>Changes an enemy's morale while it lasts, by no more than it has. Aura of Death and Solar Wrath (less a level).</summary>
+/// <param name="Amount">What it takes off the enemy's morale at the cast's level; negative adds.</param>
 public sealed record MoraleEffect(Magnitude Amount) : Effect;
 
 /// <summary>
 /// Moves Stamina, once. A loss takes no more than the target has; a gain restores up to its base, or with
 /// <see cref="ToBase"/> all the way. Tap Stamina's two halves (2 a level), the Stamina potion.
 /// </summary>
+/// <param name="Amount">How much Stamina it moves at the cast's level; negative takes it.</param>
+/// <param name="ToBase">A gain restores all the way to the base, not just up to it by <paramref name="Amount"/>.</param>
 /// <param name="ToCaster">It's for the caster, not the target: Tap Stamina's gain. The caster gets the spell's record too.</param>
 /// <param name="RaisesMaximum">
 /// It raises the base and modified Stamina, uncapped, and nothing takes it back: Wind on an ally, as the original does
@@ -207,6 +229,7 @@ public sealed record WeatherEffect(int? During = null, int? AtEnd = null) : Effe
 /// Ends the target's effects of the named spells, once. Remove Poison and the Antidote (Poison), Restore (the six weakening spells)
 /// and the Stamina potion (Exhaustion).
 /// </summary>
+/// <param name="Spells">The spells (<c>aidyn:spell/n</c>) whose effects it ends.</param>
 /// <param name="BeatsMargin">Only those cast with a lower margin than this cast's: Remove Poison.</param>
 public sealed record CureEffect([property: RefersTo(RecordTypes.Spell)] IReadOnlyList<RecordId> Spells, bool BeatsMargin = false) : Effect;
 
@@ -214,6 +237,7 @@ public sealed record CureEffect([property: RefersTo(RecordTypes.Spell)] IReadOnl
 /// Ends every effect of one school on the target, once, if the cast's margin times their number reaches the sum of their margins
 /// (<c>Entity.Dispel</c>). Unschooled effects can't be dispelled. The four dispels.
 /// </summary>
+/// <param name="School">The school (<c>aidyn:school/n</c>) whose effects it ends.</param>
 public sealed record DispelEffect([property: RefersTo(RecordTypes.School)] RecordId School) : Effect;
 
 /// <summary>
@@ -232,14 +256,18 @@ public sealed record PartOfDayEffect(PartOfDay Part, [property: KeepZero] float 
 /// When a hit would kill the target, it heals <paramref name="Amount"/> at the level and <paramref name="PerMargin"/> times the cast's
 /// margin instead, and the effect ends. Cheat Death: twice the margin.
 /// </summary>
+/// <param name="Amount">What it heals at the cast's level, or none for just the margin's.</param>
 /// <param name="PerMargin">Hit points for each point of the cast's margin after the resist step; a potion's margin is 0, an enchantment's its level.</param>
 public sealed record CheatDeathEffect(Magnitude? Amount = null,
     int PerMargin = 0) : Effect;
 
 /// <summary>Adds to the target's counter, which a resist roll spends to turn a spell away (<c>Combatant</c> <c>+0x28</c>). Mirror, 3 a level.</summary>
+/// <param name="Amount">What it adds to the counter at the cast's level.</param>
 public sealed record ReflectEffect(Magnitude Amount) : Effect;
 
 /// <summary>Takes one of <see cref="Stats"/>, drawn, by <see cref="Dice"/> from its base and modified values while it lasts. Wraith Touch: Intelligence, Willpower, Dexterity or Strength by 2d6.</summary>
+/// <param name="Stats">The stats (<c>aidyn:stat/n</c>) it draws one from.</param>
+/// <param name="Dice">How much it takes.</param>
 public sealed record DrainStatEffect([property: RefersTo(RecordTypes.Stat)] IReadOnlyList<RecordId> Stats, Dice Dice) : Effect;
 
 /// <summary>Damage of (the cast's margin + the target's hit points) d6, once: Banishing.</summary>
@@ -263,6 +291,7 @@ public sealed record TeleportEffect : Effect;
 public sealed record SenseAuraEffect(int? Rank = null, int? HitPoints = null, int? Level = null, int? Resistances = null, int? Protection = null) : Effect;
 
 /// <summary>Shows the moon's or the sun's phase on the HUD. Detect Moon Phase and Detect Sun Phase.</summary>
+/// <param name="Sun">It shows the sun's phase; otherwise the moon's.</param>
 public sealed record RevealPhaseEffect(bool Sun) : Effect;
 
 /// <summary>What a burst is divided by, by how far off a combatant is in cells (<c>Combatant.FlaskExplosion</c>, <c>0x800652F8</c>).</summary>
@@ -281,6 +310,8 @@ public enum BurstFalloff
 /// distance from where it bursts, from hit points, or from Stamina with <see cref="Stamina"/>. A flask's bursts where it lands, with
 /// the dice its throw rolled; a spell's or a drunk potion's about its target, rolled as it lands. The four flasks, by the square.
 /// </summary>
+/// <param name="Dice">What the blast rolls.</param>
+/// <param name="Stamina">It hurts Stamina rather than hit points.</param>
 /// <param name="Falloff">What the dice are divided by for each; one whose share is under 1 takes nothing.</param>
 /// <param name="Reach">How many cells off it reaches at most; with none, as far as a share is 1.</param>
 public sealed record BlastEffect(Dice Dice, bool Stamina = false, BurstFalloff Falloff = BurstFalloff.Square, int? Reach = null) : Effect;
@@ -291,6 +322,7 @@ public sealed record BlastEffect(Dice Dice, bool Stamina = false, BurstFalloff F
 /// blast's share. The Acid flask: a point off for each.
 /// </summary>
 /// <param name="Radius">The strength: by the square, 1.0's falloff, it's the furthest squared distance it reaches.</param>
+/// <param name="Amount">How much protection each combatant in reach loses at its share, as at a cast's level.</param>
 /// <param name="Falloff">What the strength is divided by for each.</param>
 /// <param name="Reach">How many cells off it reaches at most; with none, as far as a share is 1.</param>
 public sealed record CorrodeEffect(Dice Radius, Magnitude Amount, BurstFalloff Falloff = BurstFalloff.Square, int? Reach = null) : Effect;
@@ -300,6 +332,8 @@ public sealed record CorrodeEffect(Dice Radius, Magnitude Amount, BurstFalloff F
 /// (<c>Party::HealingFunc2</c>). The stat is one of <see cref="Stats"/>: a skill's action asks which, in this order; with one, it's
 /// that. The Healer's Restore: 2 a step of its check, Intelligence, Willpower, Dexterity, Endurance, Strength or Stamina.
 /// </summary>
+/// <param name="Amount">How much it raises the stat at the cast's level.</param>
+/// <param name="Stats">The stats (<c>aidyn:stat/n</c>) it can restore, in the order a skill's action asks.</param>
 public sealed record RestoreStatEffect(Magnitude Amount, [property: RefersTo(RecordTypes.Stat)] IReadOnlyList<RecordId> Stats) : Effect;
 
 /// <summary>
@@ -312,10 +346,17 @@ public sealed record RestoreStatEffect(Magnitude Amount, [property: RefersTo(Rec
 /// <see cref="Improvement"/> (<c>Combatant.GainSmallExperience</c>, <c>0x8006620C</c>: (8 − the level)² points under 6, else 8), and with
 /// none it doesn't, nor is anything rolled.
 /// </summary>
+/// <param name="Allies">What its side's chances are scaled by.</param>
+/// <param name="Opponents">What the other side's chances are scaled by.</param>
+/// <param name="Stamina">The Stamina the performer pays as it starts.</param>
+/// <param name="StaminaPerRound">The Stamina the performer pays at each round's end.</param>
+/// <param name="Improvement">How its skill may rise, or null for never.</param>
 public sealed record PerformanceEffect(ChanceScale Allies, ChanceScale Opponents, int Stamina = 0, int StaminaPerRound = 0,
     UseImprovement? Improvement = null) : Effect;
 
 /// <summary>Reserved for Phase 5's scripts (ADR 0008): a handler called with the cast. It does nothing until then, and loading reports it.</summary>
+/// <param name="Script">The Lua file.</param>
+/// <param name="Handler">The function in it.</param>
 public sealed record LuaEffect(string Script, string Handler) : Effect;
 
 /// <summary>Who a spell may be cast at, beyond its side and requirement: Banishing and Control Elem the elementals, Charming no Chaos.</summary>
@@ -419,6 +460,12 @@ public sealed record MagicPresentation(
 /// has its own (<see cref="AspectRecord.Casting"/>, <see cref="AspectRecord.CastingByMoon"/>: Lunar's is by the moon). The roll against it is turned by <c>Critical</c> (docs/systems/combat-actions.md#an-attack), as a blow's: 1.0's Wizard, at
 /// most a fifth of the chance.
 /// </summary>
+/// <param name="Stats">The weight of each stat's modified value (<c>aidyn:stat/n</c>).</param>
+/// <param name="Level">The weight of the cast's level.</param>
+/// <param name="Minimum">The least the chance is.</param>
+/// <param name="ByPartOfDay">The factor the sum is multiplied by, by the part of the day.</param>
+/// <param name="Critical">How the roll against it turns into a critical or a fumble, or null for none.</param>
+/// <param name="BaseStats">The weight of each stat's base value (<c>aidyn:stat/n</c>).</param>
 public sealed record CastChance([property: RefersTo(RecordTypes.Stat)] IReadOnlyDictionary<RecordId, int> Stats, int Level, int Minimum,
     DayFactors ByPartOfDay, CriticalRoll? Critical = null, [property: RefersTo(RecordTypes.Stat)] IReadOnlyDictionary<RecordId, int>? BaseStats = null);
 
@@ -426,6 +473,8 @@ public sealed record CastChance([property: RefersTo(RecordTypes.Stat)] IReadOnly
 /// What a cast costs in Stamina (<c>0x80070EFC</c>): the spell's Stamina less <c>PerLevel</c> a level of the cast, at least <c>Least</c>.
 /// 1.0's is a point a level, and 1.
 /// </summary>
+/// <param name="PerLevel">How much a level of the cast takes off the spell's Stamina.</param>
+/// <param name="Least">The least a cast costs.</param>
 public sealed record CastCost(int PerLevel, int Least);
 
 /// <summary>
@@ -433,5 +482,9 @@ public sealed record CastCost(int PerLevel, int Least);
 /// 1.0's Willpower × 3 + Endurance + the base Level. A spell of an aspect's is times <c>SameAspect</c> or <c>OtherAspect</c> by the target's
 /// aspect against the caster's.
 /// </summary>
+/// <param name="Stats">The weight of each stat's modified value (<c>aidyn:stat/n</c>).</param>
+/// <param name="SameAspect">What the roll's target is multiplied by when the target has the caster's aspect, for a spell of an aspect.</param>
+/// <param name="OtherAspect">What it's multiplied by when the target has another aspect.</param>
+/// <param name="BaseStats">The weight of each stat's base value (<c>aidyn:stat/n</c>).</param>
 public sealed record ResistRoll([property: RefersTo(RecordTypes.Stat)] IReadOnlyDictionary<RecordId, int> Stats, float SameAspect, float OtherAspect,
     [property: RefersTo(RecordTypes.Stat)] IReadOnlyDictionary<RecordId, int>? BaseStats = null);

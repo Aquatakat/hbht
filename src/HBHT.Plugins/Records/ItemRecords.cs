@@ -9,6 +9,9 @@ namespace HBHT.Plugins.Records;
 /// (<c>ItemDB::LoadItem</c>), but a potion, which is named by its own string table and priced by a table in code
 /// (<c>ItemInstance::InitPotion</c>).
 /// </summary>
+/// <param name="Name">Its name, as the menus show it.</param>
+/// <param name="Icon">Its inventory icon (<c>aidyn:image/n</c>).</param>
+/// <param name="Price">Its worth in gold. A shop asks this times its stock's multiplier. Key items have 0.</param>
 /// <param name="Kind">What it is, which decides where it's worn. The original takes it from the ID's high byte.</param>
 /// <param name="Weapon">What only a weapon has: required on a <see cref="ItemKind.Weapon"/>, and on no other kind.</param>
 /// <param name="Requirements">
@@ -27,6 +30,7 @@ namespace HBHT.Plugins.Records;
 /// A shield's defense: times the wearer's shield skill, plus Warrior, it's taken off a melee or ranged hit chance against them
 /// (<c>Combatant.ShieldDefence</c>, <c>0x8005F6B0</c>; the combat record's <c>hitting.shieldDefence</c>, docs/systems/combat-actions.md#an-attack).
 /// </param>
+/// <param name="Traits">Where the inventory holds it and what the loot window does with it. Null for the usual.</param>
 /// <param name="Fixed">
 /// Once equipped, it can't be taken off (<c>Party::RemoveWeaponsFrom</c>): the Archmage Staff, which is Niesen's
 /// <see cref="EntitySheet.SoleWeapon"/>.
@@ -220,6 +224,7 @@ public sealed record ItemBonuses(
 }
 
 /// <summary>A spell an item lets its wearer cast (<c>SpellCharges</c>).</summary>
+/// <param name="Spell">The spell (<c>aidyn:spell/n</c>).</param>
 /// <param name="Level">The level it's cast at, whatever the caster's Wizard.</param>
 /// <param name="Charges">How many casts it has. One with none left can't be cast.</param>
 /// <param name="SpendsCharges">
@@ -235,6 +240,8 @@ public sealed record ItemSpell(
     bool GoneWhenSpent = false);
 
 /// <summary>A spell always on while an item is worn (<c>Temp_enchant</c> with no timer).</summary>
+/// <param name="Spell">The spell (<c>aidyn:spell/n</c>).</param>
+/// <param name="Level">The level it's on at.</param>
 public sealed record ItemEnchantment([property: RefersTo(RecordTypes.Spell)] RecordId Spell, int Level);
 
 /// <summary>Where the party's inventory holds an item, and what the loot window does with it.</summary>
@@ -255,15 +262,21 @@ public sealed record KeyItemFlags([property: RefersTo(RecordTypes.Flag)] RecordI
 /// A loot table (<c>aidyn:loot/0x08…</c>, the original's <c>ChestDB</c>): what a container gives
 /// when opened, and what beaten enemies drop. See <c>get_chest_loot</c>.
 /// </summary>
+/// <param name="Name">Its name.</param>
 /// <param name="GoldMin">
 /// Gold is rolled from here to <paramref name="GoldMax"/>, then multiplied by <see cref="CombatRecord.LootGoldMultiplier"/>: a
 /// container's at once, a battle's once its chests are all rolled.
 /// </param>
+/// <param name="GoldMax">The most gold it rolls (see <paramref name="GoldMin"/>).</param>
 /// <param name="ArmorChance">
 /// Percent chance that a beaten enemy drops its body armor; <paramref name="ShieldChance"/> its shield,
 /// and <paramref name="WeaponChances"/> each of its weapons, by the slot it holds it in (<see cref="EntityWeapons"/>).
 /// </param>
+/// <param name="ShieldChance">Percent chance that a beaten enemy drops its shield.</param>
+/// <param name="WeaponChances">Percent chance that a beaten enemy drops each of its weapons, by slot.</param>
 /// <param name="ReagentChance">Percent chance of a reagent, one of <paramref name="Reagents"/>, between the two counts.</param>
+/// <param name="ReagentMin">The fewest a successful reagent roll gives.</param>
+/// <param name="ReagentMax">The most a successful reagent roll gives.</param>
 /// <param name="Drops">
 /// Rolls in order, each a percent chance of an item and then its count. The original has six, of which only the first two have a
 /// count of their own; the importer leaves out its empty ones, whose chance is always 0, so they never roll.
@@ -287,9 +300,13 @@ public sealed record LootRecord(
     [property: RefersTo(RecordTypes.Item)] IReadOnlyList<RecordId>? Reagents = null);
 
 /// <summary>Percent chances that a beaten enemy drops the weapon in each of its slots (<see cref="EntityWeapons"/>), each rolled apart (<c>Combat.RollEquipmentDrops</c>, <c>0x8005DC78</c>).</summary>
+/// <param name="Joins">Percent chance for the weapon in the first slot (<see cref="EntityWeapons.Joins"/>).</param>
+/// <param name="Spare">Percent chance for the weapon in the second slot (<see cref="EntityWeapons.Spare"/>).</param>
+/// <param name="Fights">Percent chance for the weapon in the third slot (<see cref="EntityWeapons.Fights"/>).</param>
 public sealed record WeaponChances(int Joins = 0, int Spare = 0, int Fights = 0);
 
 /// <summary>One of a loot table's rolls: a percent chance of an item, then how many, from <see cref="Min"/> to <see cref="Max"/>.</summary>
+/// <param name="Item">The item it gives.</param>
 /// <param name="Chance">Percent; 0 never rolls.</param>
 /// <param name="Min">The fewest it gives, 1 if not given.</param>
 /// <param name="Max">The most it gives, <see cref="Min"/> if not given. A count of one number draws nothing from the random numbers.</param>
@@ -315,6 +332,8 @@ public sealed record LootDrop([property: RefersTo(RecordTypes.Item)] RecordId It
 /// </param>
 public sealed record ShopRecord(RecordId Id, [property: RefersTo(RecordTypes.Entity)] RecordId Shopkeeper, [property: KeyedList(nameof(ShopStock.Item))] IReadOnlyList<ShopStock> Stock);
 
+/// <summary>One item a shop sells.</summary>
+/// <param name="Item">The item (<c>aidyn:item/0x…</c>).</param>
 /// <param name="PriceMultiplier">One of ×0.5, ×0.75, ×1, ×1.25, ×1.5, ×2, ×3 and ×5 in the base game.</param>
 public sealed record ShopStock([property: RefersTo(RecordTypes.Item)] RecordId Item, float PriceMultiplier = 1);
 
@@ -338,6 +357,9 @@ public sealed record RecipeRecord(
     int Level,
     int Step);
 
+/// <summary>One item a recipe uses up.</summary>
+/// <param name="Item">The item.</param>
+/// <param name="Count">How many it uses up.</param>
 public sealed record Ingredient([property: RefersTo(RecordTypes.Item)] RecordId Item, int Count);
 
 /// <summary>
@@ -350,11 +372,17 @@ public sealed record Ingredient([property: RefersTo(RecordTypes.Item)] RecordId 
 /// (<see cref="ItemTraits.OwnSlot"/>).
 /// </param>
 /// <param name="Spice">The reagents: what loot's reagent roll picks from, and what Alchemists and Healers use. What a source gives is its kind's (<see cref="ContainerKindRecord.Harvest"/>).</param>
+/// <param name="Herb">The herb reagent: loot's reagent roll picks from it, and Alchemists and Healers use it (as <paramref name="Spice"/>).</param>
+/// <param name="Gemstone">
+/// The gemstone reagent: loot's reagent roll picks from it, and Alchemists and Healers use it (as <paramref
+/// name="Spice"/>).
+/// </param>
 /// <param name="MerchantStep">
 /// Each level the shopkeeper has over whoever barters for the party (<see cref="SkillChecks.Barter"/>, the Merchant) moves prices by this much: buying
 /// costs the price × (1 + steps × this), and selling pays the price × (1 − steps × this) ×
 /// <paramref name="SellShare"/> (<c>Party::Barter</c>, <c>WidgetInvShop::GetGoldPrice</c>).
 /// </param>
+/// <param name="SellShare">The share of an item's price a sale pays, before the merchant's step.</param>
 /// <param name="LeastSale">
 /// The least whole gold an item is sold or dropped for: one that would sell for less is refused, and so is dropping one worth less at its
 /// price × <paramref name="SellShare"/> (<c>WidgetInvShop</c>, <c>WidgetBarter</c>). 2, which keeps key items, whose price is 0, out of both.
@@ -386,6 +414,10 @@ public sealed record InventoryRecord(
 /// ÷ 100 of its worth, at least 0. That share of its price × <see cref="Times"/>, over what the shop asks, rounds to one of seven lines,
 /// 0 "This is highway robbery!" to 6.
 /// </summary>
+/// <param name="Squared">The x² term of the percentage.</param>
+/// <param name="PerPoint">The x term of the percentage.</param>
+/// <param name="Plus">The constant added to the percentage.</param>
+/// <param name="Times">What the item's price is multiplied by before it's compared with the shop's asking price.</param>
 public sealed record Appraisal(float Squared, float PerPoint, float Plus, float Times);
 
 /// <param name="PotionNotNow">A potion that would do nothing now: one that heals at full health, and so on (<c>Entity::CanUsePotion</c>).</param>

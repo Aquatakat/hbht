@@ -143,15 +143,23 @@ public sealed record ShadowRule([property: RefersTo(RecordTypes.Entity)] RecordI
 /// <paramref name="Least"/> if that isn't positive; each of the Shadow's spells learned, or raised the same way to at most
 /// <paramref name="SpellCap"/>; then <paramref name="Flag"/> set.
 /// </summary>
+/// <param name="Stats">The stats it adds to the merger's base.</param>
+/// <param name="Protection">What it adds to the merger's protection.</param>
+/// <param name="Least">The least it raises a skill or spell by.</param>
+/// <param name="SpellCap">The most a spell is raised to.</param>
+/// <param name="Flag">The flag set once it's done.</param>
 public sealed record ShadowBoost(IReadOnlyList<StatGain> Stats, int Protection, int Least, int SpellCap, [property: RefersTo(RecordTypes.Flag)] RecordId Flag);
 
 /// <summary>A stat (<c>aidyn:stat/n</c>) raised by so much.</summary>
+/// <param name="Stat">The stat.</param>
+/// <param name="Amount">How much it's raised by.</param>
 public sealed record StatGain([property: RefersTo(RecordTypes.Stat)] RecordId Stat, int Amount);
 
 /// <summary>
 /// The game over: the script of the script object <paramref name="From"/> (the Dreamscape's), started from it as a cut-scene. The
 /// original names the script and starts it from the first script object in the Dreamscape's map that plays it, which the importer finds.
 /// </summary>
+/// <param name="From">The script object the game-over script is started from.</param>
 public sealed record GameOverScene([property: RefersTo(RecordTypes.MapObject)] RecordId From);
 
 /// <summary>
@@ -227,6 +235,8 @@ public sealed record BattleRules(bool? Flee = null, bool NonLethal = false, bool
 /// Alaron): each blow that would hurt <paramref name="Member"/> takes 1 hit point instead, and the <paramref name="Hits"/>th takes its
 /// Strength to 0, so it can't act.
 /// </summary>
+/// <param name="Member">The member it holds up.</param>
+/// <param name="Hits">Which blow takes its Strength to 0.</param>
 public sealed record KeelOver([property: RefersTo(RecordTypes.Entity)] RecordId Member, int Hits);
 
 /// <summary>

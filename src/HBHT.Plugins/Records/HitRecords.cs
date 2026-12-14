@@ -43,6 +43,9 @@ public sealed record AttackRule(ChanceFormula Chance, CriticalRoll? Critical = n
 /// The terms add in whole numbers and wrap at 16 bits, so their order doesn't matter; the factors multiply in single precision and
 /// truncate, so theirs does, and an add after a factor isn't a term: none of 1.0's has one.
 /// </remarks>
+/// <param name="Terms">The terms that are summed first.</param>
+/// <param name="Factors">The factors applied after, in order. Null for none.</param>
+/// <param name="Least">The least the chance is.</param>
 public sealed record ChanceFormula(IReadOnlyList<FormulaTerm> Terms, IReadOnlyList<FormulaFactor>? Factors = null, int Least = 0);
 
 /// <summary>
@@ -50,6 +53,10 @@ public sealed record ChanceFormula(IReadOnlyList<FormulaTerm> Terms, IReadOnlyLi
 /// bits unsigned; the <see cref="Terms"/> added, as 16 bits; at least <see cref="Least"/>. Then the target's resistances to the weapon's
 /// element and the weapon's spell, which are the engine's.
 /// </summary>
+/// <param name="Dice">Terms summed to how many dice are rolled.</param>
+/// <param name="Sides">How many sides each die has.</param>
+/// <param name="Terms">Terms added to the dice's total.</param>
+/// <param name="Least">The least the damage is.</param>
 /// <param name="Frontal">
 /// The damage reads every blow as from the front: <see cref="HitCondition.Behind"/> doesn't hold in it, and the target's
 /// <see cref="FormulaQuantity.Protection"/> counts its shield. 1.0's shot (<c>ResolveRanged</c>).
@@ -66,6 +73,8 @@ public sealed record DamageFormula(
 /// defending, summed, none if under 1, as a byte; then the <see cref="Then"/> terms added, as a byte. Its conditions are
 /// <see cref="HitCondition.Behind"/> and <see cref="HitCondition.Front"/>; Sense Aura reads it as from the front.
 /// </summary>
+/// <param name="Terms">Terms, read of the one defending, summed.</param>
+/// <param name="Then">Terms added to that sum after it's floored at 0. Null for none.</param>
 public sealed record ProtectionFormula(IReadOnlyList<FormulaTerm> Terms, IReadOnlyList<FormulaTerm>? Then = null);
 
 /// <summary>
@@ -73,6 +82,11 @@ public sealed record ProtectionFormula(IReadOnlyList<FormulaTerm> Terms, IReadOn
 /// <see cref="Skill"/>, and at or under <see cref="Share"/> of the chance, has a second d100 taken off it, a critical. Its only
 /// effect is the bigger margin, and the log's line.
 /// </summary>
+/// <param name="Skill">
+/// The skill or weapon skill (<c>aidyn:skill/n</c> or <c>aidyn:weaponskill/n</c>) whose modified level the d100 must be at
+/// or under.
+/// </param>
+/// <param name="Share">The share of the chance, 0 to 1, the d100 must also be at or under.</param>
 public sealed record CriticalRoll([property: RefersTo(RecordTypes.Skill, RecordTypes.WeaponSkill)] RecordId Skill, float Share);
 
 /// <summary>
@@ -180,8 +194,18 @@ public interface IFormulaRead
 /// toward 0), times <see cref="Times"/>, plus <see cref="Plus"/>, in whole numbers; counted only when <see cref="When"/> holds and
 /// the two are more than <see cref="Beyond"/> cells apart.
 /// </summary>
-/// <param name="Times">What it's multiplied by; none, 1. A negative takes it off.</param>
+/// <param name="Stat">A stat (<c>aidyn:stat/n</c>) it reads, its modified value or its base with <paramref name="Base"/>.</param>
+/// <param name="Skill">A skill or weapon skill it reads, its modified level.</param>
+/// <param name="Of">Something else it reads.</param>
+/// <param name="Base">Reads the stat's base value rather than its modified one.</param>
+/// <param name="Target">Reads the target's rather than the attacker's.</param>
+/// <param name="BySkill">A skill or weapon skill whose modified level it's multiplied by.</param>
+/// <param name="Less">What's taken off the product.</param>
 /// <param name="Over">What it's divided by first; none, not divided.</param>
+/// <param name="Times">What it's multiplied by; none, 1. A negative takes it off.</param>
+/// <param name="Plus">What's added at the end.</param>
+/// <param name="When">The condition it counts under; none, always.</param>
+/// <param name="Beyond">It counts only when the two are more than this many cells apart; none, at any distance.</param>
 public sealed record FormulaTerm(
     [property: RefersTo(RecordTypes.Stat)] RecordId? Stat = null,
     [property: RefersTo(RecordTypes.Skill, RecordTypes.WeaponSkill)] RecordId? Skill = null,
@@ -202,6 +226,16 @@ public sealed record FormulaTerm(
 /// <see cref="Share"/> × the chance + the chance; q what it reads (as <see cref="FormulaTerm"/> does). The last two differ only in their
 /// rounding: 1.0's melee height takes a share, its shot's height and rain a per.
 /// </summary>
+/// <param name="Times">The chance is multiplied by this.</param>
+/// <param name="Per">The chance is multiplied by (what it reads × this + 1).</param>
+/// <param name="Share">The chance gains what it reads × this × the chance.</param>
+/// <param name="Stat">A stat (<c>aidyn:stat/n</c>) it reads, its modified value or its base with <paramref name="Base"/>.</param>
+/// <param name="Skill">A skill or weapon skill it reads, its modified level.</param>
+/// <param name="Of">Something else it reads.</param>
+/// <param name="Base">Reads the stat's base value rather than its modified one.</param>
+/// <param name="Target">Reads the target's rather than the attacker's.</param>
+/// <param name="When">The condition it applies under; none, always.</param>
+/// <param name="Beyond">It applies only when the two are more than this many cells apart; none, at any distance.</param>
 public sealed record FormulaFactor(
     float? Times = null,
     float? Per = null,

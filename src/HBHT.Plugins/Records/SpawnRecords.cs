@@ -89,6 +89,8 @@ public sealed record SpawnRules(
 public sealed record Approach(DirectionRange Party, DirectionRange Enemies, bool IsAmbush = false);
 
 /// <summary>The directions a combatant may face, one drawn from <paramref name="From"/> to <paramref name="To"/> (<c>Rng.Range</c>).</summary>
+/// <param name="From">The first direction.</param>
+/// <param name="To">The last direction.</param>
 public sealed record DirectionRange([property: KeepZero] int From, [property: KeepZero] int To);
 
 /// <summary>

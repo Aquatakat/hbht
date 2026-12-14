@@ -33,6 +33,11 @@ public sealed record SeasonNames(string First, string Second);
 /// The hour each part of the day begins (<c>World.UpdatePartOfDay</c>, <c>0x8007BD3C</c>), from 0 to 23, each after the last: 6, 9, 12, 18
 /// and 21. Night runs on to the next morning.
 /// </summary>
+/// <param name="Morning">The hour morning begins.</param>
+/// <param name="Midday">The hour midday begins.</param>
+/// <param name="Afternoon">The hour afternoon begins.</param>
+/// <param name="Evening">The hour evening begins.</param>
+/// <param name="Night">The hour night begins.</param>
 public sealed record DayHours(int Morning, int Midday, int Afternoon, int Evening, int Night);
 
 /// <summary>The moon's phases (<c>World.UpdateMoonPhase</c>, <c>0x8007BC70</c>), over and over from the first day of the year.</summary>

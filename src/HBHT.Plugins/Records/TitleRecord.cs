@@ -26,6 +26,7 @@ public sealed record TitleRecord(RecordId Id, IReadOnlyList<TitleCard> Cards, IR
 public record TitleCard(int Hold);
 
 /// <summary>A picture at the middle of the screen (<c>Title.DrawCardImage</c>, <c>0x8001B778</c>).</summary>
+/// <param name="Image">The picture (<c>aidyn:image/n</c>).</param>
 public sealed record ImageCard(int Hold, [property: RefersTo(RecordTypes.Image)] RecordId Image) : TitleCard(Hold);
 
 /// <summary>Text in the slim font, each line centred across (<c>Title.CardLegal</c>, <c>0x8001B9BC</c>).</summary>
@@ -37,6 +38,7 @@ public sealed record TextCard(int Hold, [property: RefersTo(RecordTypes.Strings)
 /// A scene the camera goes round, over a caption (<c>Title.CardN64</c>, <c>0x8001BBA8</c>; <c>Title.LoadN64Logo</c>, <c>0x8001B354</c>): the
 /// N64 logo. The camera looks at the scene's origin, with planes of 1 and 256.
 /// </summary>
+/// <param name="Scene">The scene the camera goes round (<c>aidyn:scene/0x…</c>).</param>
 /// <param name="Caption">The picture under it, or none.</param>
 /// <param name="Turn">How far the camera goes round a tick, in degrees.</param>
 /// <param name="Distance">How far out from the origin it is, across the ground.</param>
