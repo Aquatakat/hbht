@@ -19,6 +19,13 @@ This is the one list of what's open. A task's status is in its phase's table bel
 The game plays end to end (M1–M5), Phase 4 is done, and the [hardcoded content](hardcoded-content.md) log is closed (Dec 13, 2026). What's left is the rest of [Phase 5](#phase-5-mod-system-and-tools), in this order:
 
 1. **The data format audit**: every record type the base plugin writes, gone over as one format before mods and the editor build on it.
+   The audit's reports (Dec 13, 2026) are in the gitignored `out/schema-audit/`, and its naming rules in [ADR 0051](adr/0051-how-content-comes-out-of-the-code.md#names-and-values). What they found is built in slices, in this order:
+   1. Actors and entities a file each, read as they're asked for, as chunks and scripts are; fields nothing reads taken out (`chunk.borg`, `item.aiSpreadOrder`); a field left out only where that means zero, false or none.
+   2. Typed references: each ID field says what it refers to, so validation refuses a dangling one, and the schema carries each field's description and target.
+   3. The rename pass, to ADR 0051's names.
+   4. A chunk's grid without its scenery entries, an object no cell lists counting as listed everywhere; base flags may skip numbers, so a flag nothing names needs no record.
+   5. Keys in place of positions for a script's nodes, a chunk's map objects and an actor's states, a patch that adds to an ordered list, and an order for triggers on one event. This takes in task 2.
+   6. Events inside a battle, which task 3's one-offs need.
 2. **Flags and IDs for mods' namespaces**, which a sample mod needs.
 3. **The Lua host**, then **one-offs out of the data**: what the audit finds configured for a single battle or character, moved into Lua.
 4. **The editor** in earnest, over the format the first three settle.

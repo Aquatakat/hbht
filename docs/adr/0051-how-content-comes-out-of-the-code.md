@@ -18,6 +18,21 @@ The data format overhaul of November 2026 (one item type, one entity type, enums
 - **The code names no base record where a record can name it.** A rule that goes by a stat or a skill is told which by its record (the combat record's `turnsBy`, the AI's `leader`), and nothing in the code names an entity ([0049](0049-the-player-is-the-partys-leader.md)). Where the engine itself must ask for one (the idle request, the hit points' stats, the Wizard that gates spells), [hardcoded content](../hardcoded-content.md) lists it. What a character holds per stat or skill is keyed by record too, so a mod's own play as the original's do ([characters](../systems/characters.md#a-mods-own-stats-and-skills)).
 - **Rules for the whole game are a singleton record** (`aidyn:combat/0`, `aidyn:magic/0`). Where one creature or place could want rules of its own, they're a type of their own instead, whose `/0` is 1.0's, and the entity or map object may name another (`aidyn:ai/0`, `aidyn:wanderers/0`). A mod changes everyone's by patching `/0`, field by field.
 
+### Names and values
+
+A modder guesses a field's name from the last record they read, so a word means one thing across the format. The audit of December 2026 found `actor` naming an entity 6,080 times and an actor 255, and nine vocabularies for a pair of bounds.
+
+- **A type's name means only that type.** A field that refers to a record is named for the part the record plays (`speaker`, `portrait`, `arrival`), or for its type where it plays none (`entity`, `item`, `request`). `actor` is a Borg7's record and never an entity; the `actor.*` ops keep the stage's word for who they direct, and name them by `entity`.
+- **`type` says which fields an object has**, and nothing else is called that; an op's is `op`. A choice among named values is a `kind`, or a plainer noun where one reads better (`mode`, `style`), and is never a number. A discriminator's values are lower camel case (`container`, `actor.spawn`); an enum's are whole words in Pascal case (`Cutscene`, `LooseItem`).
+- **A flag's field says what the flag being set means**, with no `Flag` on the end: `defeated`, `done`, `disarmed`. A flag the record sets or keeps is its ID alone. A condition the record reads is a gate (`FlagGate`), whose `inverted` turns it round.
+- **A boolean says what's true when it's set, and false is what leaving it out means.** It's an adjective, a participle or a verb in the third person (`rooted`, `kept`, `hunts`), with no `is` and no bare noun. Where there are three answers, they're named values.
+- **`name` is what the player reads; `label` is ours, for tools, and the game never reads it.** `description` and `text` are the player's too. What the engine finds a thing by is its ID or a key, not its name.
+- **A bare number is in the format's unit**: ticks for time, world units for a distance, degrees for an angle, a percent from 0 to 100 for a chance, and 1 for a share or a multiplier that changes nothing. Any other unit is in the field's name (`hours`, `days`, `rounds`). The original's scales, such as a fraction over 65500 or a byte for a range, are the importer's to convert. A scene object's `rotation` stays in radians, since the original's floats have to survive.
+- **One word has one shape.** `dice` is `{count, sides, flat}` wherever it appears, a `radius` is a number, and what a record holds per stat, skill, element or spell is a map keyed by record ID.
+- **Words are whole, and ours**: no `frac`, `borg` or `…Byte`. A placeholder in a text is `{name}`.
+- **Bounds come as a pair in one vocabulary** (`min` and `max`, `least` and `most`, `from` and `to`), whichever reads best for what's bounded. `from` is a range's start wherever it's used.
+- **A field is left out only where that means none, nothing, zero or false.** No field has another default a reader has to know: a value every record shares belongs on the rules' record, or is written on each.
+
 ### Formulas
 
 - **A formula is fields in a closed vocabulary, not an expression language.** A hit chance is terms summed, then factors applied in the record's order; a skill check is who makes it, its weights and its Stamina; a spell is a list of effects. The original's results depend on its integer widths, its truncations and the order of its float operations, and a vocabulary can fix each of those where an expression couldn't. Validation can also refuse what the core can't evaluate, and the AI and the editor can read what a record does.
@@ -41,5 +56,6 @@ The data format overhaul of November 2026 (one item type, one entity type, enums
 ## Consequences
 
 - A modder who has read one record can guess at the next: where a fact about a thing is, how a formula is written, what `/0` means.
+- The base plugin's records are brought to the names above by the data format audit ([roadmap](../roadmap.md#where-things-stand)); until its rename pass lands, older fields still break them.
 - A mod can't write arbitrary arithmetic in JSON. That's Lua's, once it exists.
 - The ADRs that held one slice's shape each are rescinded, and the [index](README.md) says which doc has each.
