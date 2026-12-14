@@ -63,11 +63,11 @@ namespace HBHT.Plugins.Records;
 public sealed record ItemRecord(
     RecordId Id,
     string Name,
-    RecordId Icon,
+    [property: RefersTo(RecordTypes.Image)] RecordId Icon,
     int Price,
     ItemKind Kind,
     WeaponStats? Weapon = null,
-    IReadOnlyDictionary<RecordId, int>? Requirements = null,
+    [property: RefersTo(RecordTypes.Stat)] IReadOnlyDictionary<RecordId, int>? Requirements = null,
     ItemBonuses? Bonuses = null,
     int LootExperience = 0,
     int Damage = 0,
@@ -77,14 +77,14 @@ public sealed record ItemRecord(
     bool Fixed = false,
     KeyItemFlags? KeyItem = null,
     string? Description = null,
-    RecordId? Model = null,
+    [property: RefersTo(RecordTypes.Scene)] RecordId? Model = null,
     IReadOnlyList<Effect>? Effects = null,
     EffectDuration? Duration = null,
     MagicPresentation? Presentation = null,
     PotionUse? Use = null,
     int AiSpread = 0,
     bool Refused = false,
-    RecordId? Becomes = null,
+    [property: RefersTo(RecordTypes.Item)] RecordId? Becomes = null,
     bool KeptAfterBattle = false)
 {
     /// <summary>The least base value of <paramref name="stat"/> it needs, 0 for none.</summary>
@@ -118,15 +118,15 @@ public sealed record ItemRecord(
 /// </param>
 /// <param name="Sounds">What it plays as it strikes, in combat: one at random (<c>AudioKeys.WeaponSound</c>). Null for none.</param>
 public sealed record WeaponStats(
-    RecordId Skill,
+    [property: RefersTo(RecordTypes.WeaponSkill)] RecordId Skill,
     int Damage,
     [property: KeepZero] int Range,
     int Hit,
-    RecordId Animation,
-    RecordId? DamageType = null,
+    [property: RefersTo(RecordTypes.Request)] RecordId Animation,
+    [property: RefersTo(RecordTypes.Element)] RecordId? DamageType = null,
     Missile? Missile = null,
     bool StrikesInMelee = false,
-    IReadOnlyList<RecordId>? Sounds = null);
+    [property: RefersTo(RecordTypes.Sequence)] IReadOnlyList<RecordId>? Sounds = null);
 
 /// <summary>
 /// A weapon that flies (<c>Combatant.LoadWeaponScene</c>, <c>0x80066CF8</c>, and <c>Combatant.WeaponMuzzle</c>, <c>0x80066DD0</c>).
@@ -134,7 +134,7 @@ public sealed record WeaponStats(
 /// <param name="Scene">What flies: a bow's arrow (<c>aidyn:scene/0x348F</c>), or null for the weapon's own model (<see cref="ItemRecord.Model"/>), as a thrown one does.</param>
 /// <param name="Speed">Its muzzle number, the first of <c>WeaponMuzzle</c>'s: the higher, the faster and flatter it flies.</param>
 /// <param name="Turn">Degrees it's rolled about its own X axis as it flies, before it's turned along its flight, <c>WeaponMuzzle</c>'s fourth: 90 for the Javelin, else 0.</param>
-public sealed record Missile(RecordId? Scene, float Speed, [property: KeepZero] float Turn = 0);
+public sealed record Missile([property: RefersTo(RecordTypes.Scene)] RecordId? Scene, float Speed, [property: KeepZero] float Turn = 0);
 
 /// <summary>
 /// How a potion is used (docs/systems/magic.md#how-effects-land). The base game's potions are drunk anywhere but Stealth, which C-up's menu leaves out
@@ -207,12 +207,12 @@ public enum ItemKind
 /// <c>ItemCampStamina</c>): the original's bonus to Stamina, which raises no one's.
 /// </param>
 public sealed record ItemBonuses(
-    RecordId? Aspect = null,
-    IReadOnlyDictionary<RecordId, int>? Stats = null,
-    IReadOnlyDictionary<RecordId, int>? Skills = null,
+    [property: RefersTo(RecordTypes.Aspect)] RecordId? Aspect = null,
+    [property: RefersTo(RecordTypes.Stat)] IReadOnlyDictionary<RecordId, int>? Stats = null,
+    [property: RefersTo(RecordTypes.Skill)] IReadOnlyDictionary<RecordId, int>? Skills = null,
     ItemSpell? Spell = null,
     ItemEnchantment? Enchantment = null,
-    IReadOnlyDictionary<RecordId, float>? Resistances = null,
+    [property: RefersTo(RecordTypes.Element)] IReadOnlyDictionary<RecordId, float>? Resistances = null,
     int? Battery = null)
 {
     /// <summary>What it adds to <paramref name="stat"/>, 0 for none.</summary>
@@ -228,14 +228,14 @@ public sealed record ItemBonuses(
 /// </param>
 /// <param name="GoneWhenSpent">The item is gone as the turn its last charge was spent in ends (<c>Entity.UnequipGear</c>, <c>0x8006F5C4</c>), rather than worn on empty.</param>
 public sealed record ItemSpell(
-    RecordId Spell,
+    [property: RefersTo(RecordTypes.Spell)] RecordId Spell,
     int Level,
     int Charges,
     bool SpendsCharges = false,
     bool GoneWhenSpent = false);
 
 /// <summary>A spell always on while an item is worn (<c>Temp_enchant</c> with no timer).</summary>
-public sealed record ItemEnchantment(RecordId Spell, int Level);
+public sealed record ItemEnchantment([property: RefersTo(RecordTypes.Spell)] RecordId Spell, int Level);
 
 /// <summary>Where the party's inventory holds an item, and what the loot window does with it.</summary>
 /// <param name="OwnSlot">
@@ -249,7 +249,7 @@ public sealed record ItemTraits(bool OwnSlot = false, bool MustTake = false);
 /// <summary>The flags a key item sets (<c>PartyInventory::AddKeyItem2</c>).</summary>
 /// <param name="Held">Set while the party has it, and cleared when the last is taken. A save restores the item from it (<c>LoadKeyItems</c>).</param>
 /// <param name="Region">A world map region it reveals, set when it's gained and never cleared.</param>
-public sealed record KeyItemFlags(RecordId Held, RecordId? Region = null);
+public sealed record KeyItemFlags([property: RefersTo(RecordTypes.Flag)] RecordId Held, [property: RefersTo(RecordTypes.Flag)] RecordId? Region = null);
 
 /// <summary>
 /// A loot table (<c>aidyn:loot/0x08…</c>, the original's <c>ChestDB</c>): what a container gives
@@ -284,7 +284,7 @@ public sealed record LootRecord(
     int ReagentMin,
     int ReagentMax,
     IReadOnlyList<LootDrop> Drops,
-    IReadOnlyList<RecordId>? Reagents = null);
+    [property: RefersTo(RecordTypes.Item)] IReadOnlyList<RecordId>? Reagents = null);
 
 /// <summary>Percent chances that a beaten enemy drops the weapon in each of its slots (<see cref="EntityWeapons"/>), each rolled apart (<c>Combat.RollEquipmentDrops</c>, <c>0x8005DC78</c>).</summary>
 public sealed record WeaponChances(int Joins = 0, int Spare = 0, int Fights = 0);
@@ -293,7 +293,7 @@ public sealed record WeaponChances(int Joins = 0, int Spare = 0, int Fights = 0)
 /// <param name="Chance">Percent; 0 never rolls.</param>
 /// <param name="Min">The fewest it gives, 1 if not given.</param>
 /// <param name="Max">The most it gives, <see cref="Min"/> if not given. A count of one number draws nothing from the random numbers.</param>
-public sealed record LootDrop(RecordId Item, int Chance, int? Min = null, int? Max = null)
+public sealed record LootDrop([property: RefersTo(RecordTypes.Item)] RecordId Item, int Chance, int? Min = null, int? Max = null)
 {
     /// <summary>The fewest it gives.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -313,10 +313,10 @@ public sealed record LootDrop(RecordId Item, int Chance, int? Min = null, int? M
 /// What it sells, in order, each at its price times a multiplier. When an item is listed twice, the
 /// original multiplies the one entry's price again.
 /// </param>
-public sealed record ShopRecord(RecordId Id, RecordId Shopkeeper, [property: KeyedList(nameof(ShopStock.Item))] IReadOnlyList<ShopStock> Stock);
+public sealed record ShopRecord(RecordId Id, [property: RefersTo(RecordTypes.Entity)] RecordId Shopkeeper, [property: KeyedList(nameof(ShopStock.Item))] IReadOnlyList<ShopStock> Stock);
 
 /// <param name="PriceMultiplier">One of ×0.5, ×0.75, ×1, ×1.25, ×1.5, ×2, ×3 and ×5 in the base game.</param>
-public sealed record ShopStock(RecordId Item, float PriceMultiplier = 1);
+public sealed record ShopStock([property: RefersTo(RecordTypes.Item)] RecordId Item, float PriceMultiplier = 1);
 
 /// <summary>
 /// Something a skill makes from items in the inventory (<c>aidyn:recipe/&lt;n&gt;</c>): a potion the
@@ -332,13 +332,13 @@ public sealed record ShopStock(RecordId Item, float PriceMultiplier = 1);
 /// <param name="Step">The least step of the skill's check that makes it (see <c>gSkillCheck</c>). 0 for every potion.</param>
 public sealed record RecipeRecord(
     RecordId Id,
-    RecordId Skill,
-    RecordId Product,
+    [property: RefersTo(RecordTypes.Skill)] RecordId Skill,
+    [property: RefersTo(RecordTypes.Item)] RecordId Product,
     [property: KeyedList(nameof(Ingredient.Item))] IReadOnlyList<Ingredient> Ingredients,
     int Level,
     int Step);
 
-public sealed record Ingredient(RecordId Item, int Count);
+public sealed record Ingredient([property: RefersTo(RecordTypes.Item)] RecordId Item, int Count);
 
 /// <summary>
 /// How the party carries, buys and finds items (<c>aidyn:inventory/0</c>, the only one): facts from the
@@ -370,9 +370,9 @@ public sealed record InventoryRecord(
     RecordId Id,
     int StackLimit,
     int GeneralSlots,
-    RecordId Spice,
-    RecordId Herb,
-    RecordId Gemstone,
+    [property: RefersTo(RecordTypes.Item)] RecordId Spice,
+    [property: RefersTo(RecordTypes.Item)] RecordId Herb,
+    [property: RefersTo(RecordTypes.Item)] RecordId Gemstone,
     float MerchantStep,
     float SellShare,
     int LeastSale,

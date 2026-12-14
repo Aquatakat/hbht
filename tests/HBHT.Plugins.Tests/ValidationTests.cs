@@ -27,7 +27,7 @@ public sealed class ValidationTests : IDisposable
     public void ACleanSetHasNoProblemsAndItsRecordsAreReadOnce()
     {
         var set = PluginSet.Load([Base()]);
-        var report = set.Validate();
+        var report = set.ValidateHeld();
         Assert.True(report.IsClean, report.Describe());
         Assert.Equal("Every record reads.", report.Describe());
         var map = set.Get<ChunkRecord>(RecordId.Parse("aidyn:chunk/0/I08"));
@@ -42,7 +42,7 @@ public sealed class ValidationTests : IDisposable
             Base(),
             Plugin("mymod", ["aidyn"], ("shop.json", """{ "patch": "aidyn:shop/0", "shopkeper": "aidyn:entity/0x0202" }""")),
         ]);
-        var problem = Assert.Single(set.Validate().Problems);
+        var problem = Assert.Single(set.ValidateHeld().Problems);
         Assert.Equal("aidyn:shop/0", problem.Record.ToString());
         Assert.Equal("shopkeper", problem.Path);
         Assert.Equal("mymod", problem.Plugin);
@@ -57,7 +57,7 @@ public sealed class ValidationTests : IDisposable
             Base(),
             Plugin("mymod", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "type": "chest", "index": 5, "position": [1, 0, 1], "radius": 1 }] }""")),
         ]);
-        var problem = Assert.Single(set.Validate().Problems);
+        var problem = Assert.Single(set.ValidateHeld().Problems);
         Assert.Equal("objects[5]", problem.Path);
         Assert.Equal("mymod", problem.Plugin);
         Assert.Contains("'chest'", problem.Message, StringComparison.Ordinal);
@@ -71,7 +71,7 @@ public sealed class ValidationTests : IDisposable
             Plugin("one", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "index": 1, "radius": 2 }] }""")),
             Plugin("two", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "index": 1, "radius": "wide" }] }""")),
         ]);
-        var problem = Assert.Single(set.Validate().Problems);
+        var problem = Assert.Single(set.ValidateHeld().Problems);
         Assert.Equal("objects[1].radius", problem.Path);
         Assert.Equal("two", problem.Plugin);
     }
@@ -85,7 +85,7 @@ public sealed class ValidationTests : IDisposable
                 ("map.json", """{ "id": "mymod:chunk/short", "objects": [{ "type": "savePoint", "index": 0, "radius": 2 }] }"""),
                 ("shop.json", """{ "id": "mymod:shop/twice", "shopkeeper": null, "stock": [{ "item": "aidyn:item/0x0801" }, { "item": "aidyn:item/0x0801" }] }""")),
         ]);
-        var problems = set.Validate().Problems;
+        var problems = set.ValidateHeld().Problems;
         Assert.Equal(3, problems.Count);
         Assert.All(problems, p => Assert.Equal("mymod", p.Plugin));
         var map = Assert.Single(problems, p => p.Record.ToString() == "mymod:chunk/short");
@@ -95,7 +95,7 @@ public sealed class ValidationTests : IDisposable
         var twice = Assert.Single(problems, p => p.Path == "stock[aidyn:item/0x0801]");
         Assert.Equal("Two elements of stock are keyed aidyn:item/0x0801.", twice.Message);
 
-        var text = set.Validate().Describe(limit: 2);
+        var text = set.ValidateHeld().Describe(limit: 2);
         Assert.StartsWith("3 records can't be read. Fix or remove the plugin:\nmymod:\n", text, StringComparison.Ordinal);
         Assert.EndsWith("… and 1 more.", text, StringComparison.Ordinal);
     }
@@ -112,7 +112,7 @@ public sealed class ValidationTests : IDisposable
                       "effects": [{ "type": "stamina", "amount": { "flat": 1 } }, { "amount": { "flat": 2 } }] }
                     """)),
         ]);
-        var problems = set.Validate().Problems.Where(p => p.Message.Contains("lacks its type", StringComparison.Ordinal)).ToList();
+        var problems = set.ValidateHeld().Problems.Where(p => p.Message.Contains("lacks its type", StringComparison.Ordinal)).ToList();
         Assert.Equal(2, problems.Count);
         Assert.Contains(problems, p => p.Record.ToString() == "aidyn:chunk/0/I08" && p.Path == "objects[9]" && p.Plugin == "mymod"
             && p.Message.StartsWith("objects[9] lacks its type: one of scene, container, ", StringComparison.Ordinal));
@@ -123,7 +123,7 @@ public sealed class ValidationTests : IDisposable
     public void RecordsWithoutAClassArentValidated()
     {
         var set = PluginSet.Load([Plugin("aidyn", null, ("scenes.json", """{ "id": "aidyn:scene/0x0A0E", "whatever": 1 }"""))]);
-        Assert.True(set.Validate().IsClean);
+        Assert.True(set.ValidateHeld().IsClean);
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class ValidationTests : IDisposable
             ]
             """))]);
 
-        var problem = Assert.Single(set.Validate().Problems);
+        var problem = Assert.Single(set.ValidateHeld().Problems);
 
         Assert.Equal(("mymod:trigger/1", "do[0]"), (problem.Record.ToString(), problem.Path));
         Assert.Contains("check.subjectKind can't run in a trigger's do", problem.Message, StringComparison.Ordinal);
@@ -194,7 +194,7 @@ public sealed class ValidationTests : IDisposable
                 ("mymod:progression/0", "steps"), ("mymod:skill/1", "checks.lock.summed"), ("mymod:skill/1", "checks.lockLevels"),
                 ("mymod:skill/1", "checks.script.stamina"),
             ],
-            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).OrderBy(p => p.Item1).ThenBy(p => p.Path, StringComparer.Ordinal));
+            set.ValidateHeld().Problems.Select(p => (p.Record.ToString(), p.Path)).OrderBy(p => p.Item1).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
 
     [Fact]
@@ -250,8 +250,8 @@ public sealed class ValidationTests : IDisposable
             "actions[d].text.alreadyPerforming", "actions[d].text.battleDone", "actions[d].text.battleFailed", "actions[d].text.continues",
             "actions[d].text.done", "actions[d].text.failed", "actions[d].text.none", "actions[d].text.notNeeded", "actions[d].text.tooWeak",
         ],
-            set.Validate().Problems.Where(p => p.Record.ToString() == "mymod:skill/1").Select(p => p.Path).Order(StringComparer.Ordinal));
-        Assert.DoesNotContain(set.Validate().Problems, p => p.Record.ToString() == "mymod:skill/0");
+            set.ValidateHeld().Problems.Where(p => p.Record.ToString() == "mymod:skill/1").Select(p => p.Path).Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(set.ValidateHeld().Problems, p => p.Record.ToString() == "mymod:skill/0");
     }
 
     private const string CombatText = """
@@ -311,7 +311,7 @@ public sealed class ValidationTests : IDisposable
             ("mymod:stat/1", "field"),
             ("mymod:stat/1", "turns"),
         ],
-            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
+            set.ValidateHeld().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
                 .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
 
@@ -369,7 +369,7 @@ public sealed class ValidationTests : IDisposable
             ("mymod:combat/1", "spawns.paces.aidyn:stat/0"),
             ("mymod:combat/1", "spawns.party"),
         ],
-            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
+            set.ValidateHeld().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
                 .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
 
         // A mod's spared loss that says no more holds 1.0's 120 frames, shows the party's line alone and leaves the clock be.
@@ -423,7 +423,7 @@ public sealed class ValidationTests : IDisposable
             ("mymod:combat/2", "visuals"),
             ("mymod:skill/0", "strikesInMelee"),
         ],
-            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
+            set.ValidateHeld().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
                 .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
 
@@ -474,7 +474,7 @@ public sealed class ValidationTests : IDisposable
         Assert.Equal(new FormulaTerm(Stat: RecordId.Parse("aidyn:stat/4"), Of: FormulaQuantity.Tier), good.Melee.Damage!.Dice[1]);
         Assert.True(good.Ranged.Damage!.Frontal);
         Assert.Equal(HitCondition.Front, good.Protection.Then![0].When);
-        Assert.DoesNotContain(set.Validate().Problems, p => p.Record.ToString() == "mymod:combat/0");
+        Assert.DoesNotContain(set.ValidateHeld().Problems, p => p.Record.ToString() == "mymod:combat/0");
         Assert.Equal(
         [
             ("mymod:combat/1", "hitting.behindDot"),
@@ -486,7 +486,7 @@ public sealed class ValidationTests : IDisposable
             ("mymod:combat/1", "hitting.melee.chance.terms[2]"),
             ("mymod:combat/1", "hitting.melee.chance.terms[3]"),
             ("mymod:combat/1", "hitting.melee.chance.terms[4]"),
-            ("mymod:combat/1", "hitting.melee.chance.terms[5]"),
+            ("mymod:combat/1", "hitting.melee.chance.terms[5].skill"),
             ("mymod:combat/1", "hitting.melee.chance.terms[6]"),
             ("mymod:combat/1", "hitting.melee.chance.terms[7]"),
             ("mymod:combat/1", "hitting.melee.critical.share"),
@@ -504,7 +504,7 @@ public sealed class ValidationTests : IDisposable
             ("mymod:combat/2", "hitting"),
             ("mymod:stat/0", "tiers"),
         ],
-            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
+            set.ValidateHeld().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
                 .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
 
@@ -582,7 +582,7 @@ public sealed class ValidationTests : IDisposable
         Assert.Equal([MoraleCondition.Fleeing, MoraleCondition.CheckDue], good.Morale.Checks[1].Unless!);
         Assert.Equal(["run0", "run1", "run2", "run3"], good.Flight.PointNames);
         Assert.Equal(3, good.Danger.BlastRadii);
-        var problems = set.Validate().Problems;
+        var problems = set.ValidateHeld().Problems;
         Assert.DoesNotContain(problems, p => p.Record.ToString() is "mymod:ai/1" or "mymod:ai/0" || p.Record.ToString() == "mymod:combat/0" && p.Path != "hitting");
         Assert.Equal(
         [
@@ -610,7 +610,6 @@ public sealed class ValidationTests : IDisposable
             ("mymod:ai/2", "styles.table"),
             ("mymod:ai/3", "arms.wields"),
             ("mymod:ai/3", "flight.name"),
-            ("mymod:combat/1", "ai"),
             ("mymod:combat/2", "ai"),
             ("mymod:entity/1", "combat"),
             ("mymod:entity/1", "combat.ai"),
@@ -667,19 +666,18 @@ public sealed class ValidationTests : IDisposable
         Assert.Equal(
         [
             ("mymod:chunk/isle", "objects"),
-            ("mymod:chunk/isle", "objects[1].wanderers"),
             ("mymod:chunk/isle", "objects[2].wanderers"),
             ("mymod:wanderers/2", "chase"),
             ("mymod:wanderers/2", "chase.sight.radius"),
             ("mymod:wanderers/2", "chase.stands"),
             ("mymod:wanderers/2", "face"),
-            ("mymod:wanderers/2", "notice.ranges[0].request"),
             ("mymod:wanderers/2", "notice.ranges[aidyn:request/2]"),
+            ("mymod:wanderers/2", "notice.ranges[aidyn:stat/3].request"),
             ("mymod:wanderers/2", "notice.stat"),
             ("mymod:wanderers/2", "sneak.full"),
             ("mymod:wanderers/2", "sneak.skill"),
         ],
-            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
+            set.ValidateHeld().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
                 .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
 
@@ -707,13 +705,11 @@ public sealed class ValidationTests : IDisposable
         [
             ("mymod:aspect/bad", "castingByMoon"),
             ("mymod:aspect/bad", "fighting"),
-            ("mymod:element/tide", "aspect"),
             ("mymod:element/tide", "covers[0]"),
-            ("mymod:school/tide", "spellbook[1]"),
             ("mymod:spell/gloam", "byPartOfDay"),
             ("mymod:spell/gloam", "needsAspect"),
         ],
-            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
+            set.ValidateHeld().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
                 .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
 
@@ -747,7 +743,7 @@ public sealed class ValidationTests : IDisposable
             ("mymod:spell/strayradius", "effects[0]"),
             ("mymod:spell/strayradius", "targeting.radius"),
         ],
-            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
+            set.ValidateHeld().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
                 .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
 
@@ -782,14 +778,13 @@ public sealed class ValidationTests : IDisposable
             ("aidyn:explosion/0", "trap.die"),
             ("aidyn:explosion/0", "trap.veryFrom"),
             ("mymod:containerkind/evergreen", "stays"),
-            ("mymod:containerkind/nothing", "harvest"),
             ("mymod:item/empty", "bonuses.spell.charges"),
             ("mymod:item/flat", "bonuses.battery"),
             ("mymod:item/raises", "bonuses.stats"),
             ("mymod:item/stuck", "bonuses.spell.goneWhenSpent"),
             ("mymod:skill/haggling", "checks.barter.who"),
         ],
-            set.Validate().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
+            set.ValidateHeld().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
                 .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
 
@@ -813,30 +808,30 @@ public sealed class ValidationTests : IDisposable
                 "cards": [{ "type": "image", "hold": 0, "image": "aidyn:scene/0x0001" }, { "type": "text", "hold": 1, "strings": "aidyn:strings/99" },
                   { "type": "scene", "hold": 1, "scene": "aidyn:image/0x0001", "caption": "aidyn:scene/0x0001", "turn": 1, "distance": 0, "height": 1 }],
                 "flycams": [{ "scene": "aidyn:scene/0x0001", "animation": "aidyn:animation/0x0001", "length": 100, "chunk": "aidyn:chunk/0/A01",
-                  "origin": "aidyn:chunk/1/A01" }] },
+                  "origin": { "row": 11, "column": 6 } }] },
               { "id": "aidyn:chunk/0/A01", "mapSet": "aidyn:mapset/0", "row": 1, "column": 1, "terrain": "aidyn:terrain/0", "objects": [] },
               { "id": "aidyn:game/0", "help": "aidyn:script/0x0001" },
               { "id": "aidyn:script/0x0002", "number": 2, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line",
                 "effect": { "op": "party.campHeal", "heal": 2, "hours": -1 } }] }
             ]
             """))]);
-        var problems = set.Validate().Problems;
+        var problems = set.ValidateHeld().Problems;
         IEnumerable<string> At(string record) => problems.Where(p => p.Record.ToString() == record)
             .Select(p => p.Path).Distinct().Order(StringComparer.Ordinal);
 
         Assert.Equal(["moon.turns[1].day", "moon.turns[1].phase", "moon.turns[2].day", "partsOfDay", "seasons", "speed", "weeksPerSeason"], At("aidyn:calendar/0"));
-        Assert.Equal(["date.day", "date.hour", "date.season", "date.week", "firstWeather", "leader"], At("aidyn:newgame/0"));
+        Assert.Equal(["date.day", "date.hour", "date.season", "date.week"], At("aidyn:newgame/0"));
         Assert.Equal(["hours"], At("aidyn:camping/0"));
-        Assert.Equal(["cards[0].hold", "cards[0].image", "cards[1].strings", "cards[2].caption", "cards[2].distance", "cards[2].scene",
-            "flycams[0].origin"], At("aidyn:title/0"));
-        Assert.Equal(["help", "memory"], At("aidyn:game/0"));
+        Assert.Equal(["cards[0].hold", "cards[0].image", "cards[2].caption", "cards[2].distance", "cards[2].scene",
+            ], At("aidyn:title/0"));
+        Assert.Equal(["memory"], At("aidyn:game/0"));
         Assert.Equal(["nodes[0].effect.heal", "nodes[0].effect.hours"], At("aidyn:script/0x0002"));
 
         // A year with seasons the weather record has no chance for, a thunder no one hears, and a card of a kind there isn't.
         Assert.Contains(("aidyn:calendar/0", "seasons"), Problems("""{ "id": "aidyn:weather/0", "seasons": [40] }""", Calendar));
         Assert.DoesNotContain(("aidyn:calendar/0", "seasons"), Problems("""{ "id": "aidyn:weather/0", "seasons": [40, 50] }""", Calendar));
         const string None = "aidyn:sequence/0x0001";
-        Assert.Equal([("aidyn:sounds/0", "thunder[0].sound"), ("aidyn:sounds/0", "thunder[0].ticks")], Problems($$"""
+        Assert.Equal([("aidyn:sounds/0", "thunder[0].ticks")], Problems($$"""
             { "id": "aidyn:sounds/0", "menu": { "cursor": "{{None}}", "pageCursor": "{{None}}", "accept": "{{None}}", "back": "{{None}}",
                 "tabBack": "{{None}}", "tabForward": "{{None}}", "member": "{{None}}", "levelUp": "{{None}}", "cheatAccepted": "{{None}}",
                 "cheatRejected": "{{None}}" }, "script": [], "experience": "{{None}}", "goldGained": "{{None}}", "goldPaid": "{{None}}",
@@ -865,7 +860,7 @@ public sealed class ValidationTests : IDisposable
         }
 
         Assert.Empty(Problems(Stone, Script(1, "Backdrop", "aidyn:backdrop/10"), Script(2, "Conversation", null)));
-        Assert.Equal([("aidyn:backdrop/11", "picture"), ("aidyn:script/0x0001", "backdrop"), ("aidyn:script/0x0002", "backdrop"),
+        Assert.Equal([("aidyn:backdrop/11", "picture"), ("aidyn:script/0x0001", "backdrop"),
             ("aidyn:script/0x0003", "backdrop"), ("aidyn:script/0x0004", "backdrop")],
             Problems(Stone.Replace("backdrop/10", "backdrop/11", StringComparison.Ordinal).Replace("image/0x3602", "scene/0x3602", StringComparison.Ordinal),
                 Script(1, "Backdrop", null), Script(2, "Help", "aidyn:backdrop/12"), Script(3, "Conversation", "aidyn:backdrop/11"),
@@ -876,7 +871,7 @@ public sealed class ValidationTests : IDisposable
         // A missing field is the reader's problem, on the record as a whole, naming the field.
         using var temp = new TempPlugins();
         var problem = Assert.Single(temp.Aidyn(("terrains.json", $"[{Terrain.Replace(", \"camera\": \"Interior\"", "", StringComparison.Ordinal)}]"))
-            .Validate().Problems);
+            .ValidateHeld().Problems);
         Assert.Equal("aidyn:terrain/0", problem.Record.ToString());
         Assert.Contains("camera", problem.Message, StringComparison.Ordinal);
     }
@@ -900,7 +895,7 @@ public sealed class ValidationTests : IDisposable
         };
         var set = PluginSet.Load([Plugin("aidyn", null, ("weather.json", JsonSerializer.Serialize(weather, PluginJson.Options)),
             ("explosion.json", JsonSerializer.Serialize(explosion, PluginJson.Options)))]);
-        var problems = set.Validate().Problems;
+        var problems = set.ValidateHeld().Problems;
         IEnumerable<string> At(string record) => problems.Where(p => p.Record.ToString() == record)
             .Select(p => p.Path).Distinct().Order(StringComparer.Ordinal);
 
@@ -910,7 +905,7 @@ public sealed class ValidationTests : IDisposable
         // 1.0's are clean, and a static light needs no speed.
         var good = PluginSet.Load([Plugin("aidyn", null, ("explosion.json", JsonSerializer.Serialize(
             e with { Burst = e.Burst with { Light = e.Burst.Light with { Kind = LightKind.Static, Speed = 0 } } }, PluginJson.Options)))]);
-        Assert.DoesNotContain(good.Validate().Problems, p => p.Record.ToString() == "aidyn:explosion/0");
+        Assert.DoesNotContain(good.ValidateHeld().Problems, p => p.Record.ToString() == "aidyn:explosion/0");
     }
 
     private const string Calendar = """
@@ -924,7 +919,7 @@ public sealed class ValidationTests : IDisposable
     private static List<(string Record, string Path)> Problems(params string[] records)
     {
         using var temp = new TempPlugins();
-        return [.. temp.Aidyn(("records.json", $"[{string.Join(", ", records)}]")).Validate().Problems.Select(p => (p.Record.ToString(), p.Path))];
+        return [.. temp.Aidyn(("records.json", $"[{string.Join(", ", records)}]")).ValidateHeld().Problems.Select(p => (p.Record.ToString(), p.Path))];
     }
 
     [Fact]
@@ -933,6 +928,6 @@ public sealed class ValidationTests : IDisposable
         var set = PluginSet.Load([Plugin("mymod", null, ("items.json", """
             [{ "id": "mymod:item/ring", "name": "Ring", "icon": "aidyn:image/0x0001", "price": 1, "kind": "Ring", "bonuses": { "aspect": "Solar" } }]
             """))]);
-        Assert.Contains(set.Validate().Problems, p => p.Path == "bonuses.aspect");
+        Assert.Contains(set.ValidateHeld().Problems, p => p.Path == "bonuses.aspect");
     }
 }

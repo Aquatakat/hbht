@@ -16,7 +16,7 @@ public sealed record SequenceRecord(
 /// <summary>A sample a sequence plays, and its loop.</summary>
 /// <param name="Sample">An <c>aidyn:sample/…</c>, a mono WAV asset.</param>
 /// <param name="Loop">Null if it plays once.</param>
-public sealed record SequenceInstrument(RecordId Sample, SampleLoop? Loop = null);
+public sealed record SequenceInstrument([property: RefersTo(RecordTypes.Sample)] RecordId Sample, SampleLoop? Loop = null);
 
 /// <summary>
 /// Where a sample loops, in samples: on reaching <paramref name="End"/> it goes back to

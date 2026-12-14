@@ -6,7 +6,7 @@ namespace HBHT.Plugins.Records;
 /// <param name="Portrait">The image beside what an entity says (<c>EntityDB::GetPortrait</c>). None for other records.</param>
 /// <param name="Body">How an entity stands in the world. None for other records.</param>
 /// <param name="Sounds">An entity's footsteps and voice (<see cref="EntityRecord.Sounds"/>). None for silence, and for other records.</param>
-public sealed record DbRecord(RecordId Id, string Name, RecordId? Portrait = null, EntityBody? Body = null, BodySounds? Sounds = null);
+public sealed record DbRecord(RecordId Id, string Name, [property: RefersTo(RecordTypes.Image)] RecordId? Portrait = null, EntityBody? Body = null, BodySounds? Sounds = null);
 
 /// <summary>
 /// How an entity stands in the world, as a wanderer, a cut-scene's actor or a combatant
@@ -72,8 +72,8 @@ public sealed record DbRecord(RecordId Id, string Name, RecordId? Portrait = nul
 /// 0.5, which the original makes the player's body with whoever he is, and which every base entity has. A map set may hold it up
 /// (<see cref="MapSetRecord.MinPlayerRadius"/>). In the original's movement a sphere climbs only ledges lower than its radius.
 /// </param>
-public sealed record EntityBody(RecordId Actor, float Radius, float Scale, float Height, float Strike = EntityBody.DefaultStrike,
-    IReadOnlyDictionary<RecordId, float>? Strikes = null,
+public sealed record EntityBody([property: RefersTo(RecordTypes.Actor)] RecordId Actor, float Radius, float Scale, float Height, float Strike = EntityBody.DefaultStrike,
+    [property: RefersTo(RecordTypes.Request)] IReadOnlyDictionary<RecordId, float>? Strikes = null,
     float StopReach = EntityBody.DefaultStopReach, float StopPace = EntityBody.DefaultStopPace, int Stride = EntityBody.DefaultStride,
     float SetOffTurn = EntityBody.DefaultSetOffTurn, byte Alpha = EntityBody.DefaultAlpha, bool WeaponsInModel = false,
     BowHand BowHand = BowHand.Usual, bool FallsStraight = false, float TrekRadius = EntityBody.DefaultTrekRadius)

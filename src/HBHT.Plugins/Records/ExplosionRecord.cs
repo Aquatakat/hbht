@@ -17,7 +17,7 @@ namespace HBHT.Plugins.Records;
 /// <param name="Burst">The burst of debris.</param>
 public sealed record ExplosionRecord(
     RecordId Id,
-    RecordId? Texture,
+    [property: RefersTo(RecordTypes.Texture)] RecordId? Texture,
     SprungTrap Trap,
     ExplosionFire Fire,
     ThrownFires Thrown,

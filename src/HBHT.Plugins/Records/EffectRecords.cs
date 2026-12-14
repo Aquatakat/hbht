@@ -113,11 +113,11 @@ public sealed record EffectBar(IReadOnlyList<string> Effects, string? Says = nul
 /// change a dead character's. The ten stat spells (2 a level) and the Strength and Dexterity potions (10).
 /// </summary>
 /// <param name="Stat">One of <c>aidyn:stat/0</c>–<c>6</c>.</param>
-public sealed record StatEffect(RecordId Stat, Magnitude Amount) : Effect;
+public sealed record StatEffect([property: RefersTo(RecordTypes.Stat)] RecordId Stat, Magnitude Amount) : Effect;
 
 /// <summary>Changes a skill's modified level while it lasts. The Stealth spell (6 a level) and the Clarity, Charisma and Stealth potions (3).</summary>
 /// <param name="Skill">One of <c>aidyn:skill/0</c>–<c>11</c>.</param>
-public sealed record SkillEffect(RecordId Skill, Magnitude Amount) : Effect;
+public sealed record SkillEffect([property: RefersTo(RecordTypes.Skill)] RecordId Skill, Magnitude Amount) : Effect;
 
 /// <summary>
 /// Changes protection (the sheet's, <c>entity+0x14</c>'s <c>+2</c>) while it lasts. The shields (2 a level), the Defence potion (15)
@@ -130,14 +130,14 @@ public sealed record SkillEffect(RecordId Skill, Magnitude Amount) : Effect;
 public sealed record ProtectionEffect(Magnitude Amount, Magnitude? Leaves = null) : Effect;
 
 /// <summary>Adds to the target's resist roll against one school's spells while it lasts (<c>Combatant.ResistBonusFromEffects</c>). The four vs. spells, 6 a level.</summary>
-public sealed record WardEffect(RecordId School, Magnitude Amount) : Effect;
+public sealed record WardEffect([property: RefersTo(RecordTypes.School)] RecordId School, Magnitude Amount) : Effect;
 
 /// <summary>
 /// Damage, once: (the cast's margin + <see cref="Dice"/>) d6, times the target's resistances to the spell
 /// (<c>Combatant.SpellDamage</c>). The spell's school and aspect always meet resistances; these elements add to them.
 /// </summary>
 /// <param name="Dice">The dice over the margin: the damage byte (Lightning's 2), or a level each (Fireball's).</param>
-public sealed record DamageEffect(Magnitude Dice, IReadOnlyList<RecordId> Elements) : Effect;
+public sealed record DamageEffect(Magnitude Dice, [property: RefersTo(RecordTypes.Element)] IReadOnlyList<RecordId> Elements) : Effect;
 
 /// <summary>Damage each round while it lasts, no more than the target's hit points (<c>Entity.AgeEffects</c>). Immolation and Acid Bolt 1d6, Web of Starlight 2d6.</summary>
 public sealed record DamagePerRoundEffect(Dice Dice) : Effect;
@@ -172,7 +172,7 @@ public sealed record HealEffect(
 /// never with 0.
 /// </param>
 /// <param name="Immune">Entities it never holds: the Shadow.</param>
-public sealed record ImmobiliseEffect(int Escape = 0, IReadOnlyList<RecordId>? Immune = null) : Effect;
+public sealed record ImmobiliseEffect(int Escape = 0, [property: RefersTo(RecordTypes.Entity)] IReadOnlyList<RecordId>? Immune = null) : Effect;
 
 /// <summary>The target fights for the other side while it lasts, and counts toward <see cref="MagicRecord.MostDisabled"/>. Charming and the three Controls.</summary>
 public sealed record CharmEffect : Effect;
@@ -208,13 +208,13 @@ public sealed record WeatherEffect(int? During = null, int? AtEnd = null) : Effe
 /// and the Stamina potion (Exhaustion).
 /// </summary>
 /// <param name="BeatsMargin">Only those cast with a lower margin than this cast's: Remove Poison.</param>
-public sealed record CureEffect(IReadOnlyList<RecordId> Spells, bool BeatsMargin = false) : Effect;
+public sealed record CureEffect([property: RefersTo(RecordTypes.Spell)] IReadOnlyList<RecordId> Spells, bool BeatsMargin = false) : Effect;
 
 /// <summary>
 /// Ends every effect of one school on the target, once, if the cast's margin times their number reaches the sum of their margins
 /// (<c>Entity.Dispel</c>). Unschooled effects can't be dispelled. The four dispels.
 /// </summary>
-public sealed record DispelEffect(RecordId School) : Effect;
+public sealed record DispelEffect([property: RefersTo(RecordTypes.School)] RecordId School) : Effect;
 
 /// <summary>
 /// Holds the battle's part of the day at <paramref name="Part"/> while it lasts, ending everyone's effects that hold another part (<c>Entity.SetLight</c>,
@@ -240,7 +240,7 @@ public sealed record CheatDeathEffect(Magnitude? Amount = null,
 public sealed record ReflectEffect(Magnitude Amount) : Effect;
 
 /// <summary>Takes one of <see cref="Stats"/>, drawn, by <see cref="Dice"/> from its base and modified values while it lasts. Wraith Touch: Intelligence, Willpower, Dexterity or Strength by 2d6.</summary>
-public sealed record DrainStatEffect(IReadOnlyList<RecordId> Stats, Dice Dice) : Effect;
+public sealed record DrainStatEffect([property: RefersTo(RecordTypes.Stat)] IReadOnlyList<RecordId> Stats, Dice Dice) : Effect;
 
 /// <summary>Damage of (the cast's margin + the target's hit points) d6, once: Banishing.</summary>
 public sealed record BanishEffect : Effect;
@@ -300,7 +300,7 @@ public sealed record CorrodeEffect(Dice Radius, Magnitude Amount, BurstFalloff F
 /// (<c>Party::HealingFunc2</c>). The stat is one of <see cref="Stats"/>: a skill's action asks which, in this order; with one, it's
 /// that. The Healer's Restore: 2 a step of its check, Intelligence, Willpower, Dexterity, Endurance, Strength or Stamina.
 /// </summary>
-public sealed record RestoreStatEffect(Magnitude Amount, IReadOnlyList<RecordId> Stats) : Effect;
+public sealed record RestoreStatEffect(Magnitude Amount, [property: RefersTo(RecordTypes.Stat)] IReadOnlyList<RecordId> Stats) : Effect;
 
 /// <summary>
 /// A performance through the battle (<c>Combatant.StartTroubadour</c>, <c>0x800662F4</c>), a battle action's on its user alone: one
@@ -321,7 +321,7 @@ public sealed record LuaEffect(string Script, string Handler) : Effect;
 /// <summary>Who a spell may be cast at, beyond its side and requirement: Banishing and Control Elem the elementals, Charming no Chaos.</summary>
 /// <param name="Entities">Only these.</param>
 /// <param name="NotCategories">None of these categories.</param>
-public sealed record TargetFilter(IReadOnlyList<RecordId>? Entities = null, IReadOnlyList<EntityCategory>? NotCategories = null);
+public sealed record TargetFilter([property: RefersTo(RecordTypes.Entity)] IReadOnlyList<RecordId>? Entities = null, IReadOnlyList<EntityCategory>? NotCategories = null);
 
 /// <summary>Who resists a spell (<c>Combatant.IsResistable</c>).</summary>
 public enum Resisted
@@ -379,8 +379,8 @@ public sealed record MagicRecord(
     int PotionMargin,
     int SpellEffects = 15,
     int PotionEffects = 7,
-    RecordId? Refused = null,
-    RecordId? Resisted = null);
+    [property: RefersTo(RecordTypes.Actor)] RecordId? Refused = null,
+    [property: RefersTo(RecordTypes.Actor)] RecordId? Resisted = null);
 
 /// <summary>
 /// What a spell or potion shows and plays in a battle (<c>combatspellvisuals.cpp</c>, the role tables of <c>CombatSpellFx.AddVisual</c>):
@@ -406,11 +406,11 @@ public sealed record MagicRecord(
 /// <c>AudioKeys.PlaySpellCast</c>). Five spells have a sound and no actors. A potion has none in 1.0, and the port plays none for one.
 /// </param>
 public sealed record MagicPresentation(
-    RecordId? Caster = null,
-    RecordId? Target = null,
+    [property: RefersTo(RecordTypes.Actor)] RecordId? Caster = null,
+    [property: RefersTo(RecordTypes.Actor)] RecordId? Target = null,
     bool TargetAtHead = false,
-    RecordId? Aura = null,
-    RecordId? Sound = null);
+    [property: RefersTo(RecordTypes.Scene)] RecordId? Aura = null,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId? Sound = null);
 
 /// <summary>
 /// The chance to cast: (each of <c>Stats</c>' modified value × its weight + each of <c>BaseStats</c>' base value × its weight + the cast's level ×
@@ -419,8 +419,8 @@ public sealed record MagicPresentation(
 /// has its own (<see cref="AspectRecord.Casting"/>, <see cref="AspectRecord.CastingByMoon"/>: Lunar's is by the moon). The roll against it is turned by <c>Critical</c> (docs/systems/combat-actions.md#an-attack), as a blow's: 1.0's Wizard, at
 /// most a fifth of the chance.
 /// </summary>
-public sealed record CastChance(IReadOnlyDictionary<RecordId, int> Stats, int Level, int Minimum,
-    DayFactors ByPartOfDay, CriticalRoll? Critical = null, IReadOnlyDictionary<RecordId, int>? BaseStats = null);
+public sealed record CastChance([property: RefersTo(RecordTypes.Stat)] IReadOnlyDictionary<RecordId, int> Stats, int Level, int Minimum,
+    DayFactors ByPartOfDay, CriticalRoll? Critical = null, [property: RefersTo(RecordTypes.Stat)] IReadOnlyDictionary<RecordId, int>? BaseStats = null);
 
 /// <summary>
 /// What a cast costs in Stamina (<c>0x80070EFC</c>): the spell's Stamina less <c>PerLevel</c> a level of the cast, at least <c>Least</c>.
@@ -433,5 +433,5 @@ public sealed record CastCost(int PerLevel, int Least);
 /// 1.0's Willpower × 3 + Endurance + the base Level. A spell of an aspect's is times <c>SameAspect</c> or <c>OtherAspect</c> by the target's
 /// aspect against the caster's.
 /// </summary>
-public sealed record ResistRoll(IReadOnlyDictionary<RecordId, int> Stats, float SameAspect, float OtherAspect,
-    IReadOnlyDictionary<RecordId, int>? BaseStats = null);
+public sealed record ResistRoll([property: RefersTo(RecordTypes.Stat)] IReadOnlyDictionary<RecordId, int> Stats, float SameAspect, float OtherAspect,
+    [property: RefersTo(RecordTypes.Stat)] IReadOnlyDictionary<RecordId, int>? BaseStats = null);

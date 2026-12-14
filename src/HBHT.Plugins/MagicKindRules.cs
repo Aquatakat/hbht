@@ -13,24 +13,9 @@ internal static class MagicKindRules
     public static IEnumerable<(string Path, string Message)> Problems(object? record, PluginSet set) => record switch
     {
         AspectRecord aspect => [.. Factors("fighting", aspect.Fighting), .. Factors("casting", aspect.Casting), .. Moon(aspect.CastingByMoon)],
-        ElementRecord element =>
-        [
-            .. Named("school", element.School, RecordTypes.School, "a school", set), .. Named("aspect", element.Aspect, RecordTypes.Aspect, "an aspect", set),
-            .. (element.Covers ?? []).SelectMany((e, i) => Named($"covers[{i}]", e, RecordTypes.Element, "an element", set)),
-        ],
-        SchoolRecord { Spellbook: { } book } => book.SelectMany((s, i) => Named($"spellbook[{i}]", s, RecordTypes.School, "a school", set)),
-        SpellRecord spell =>
-        [
-            .. Named("aspect", spell.Aspect, RecordTypes.Aspect, "an aspect", set),
-            .. Named("needsAspect", spell.NeedsAspect, RecordTypes.Aspect, "an aspect", set), .. Factors("byPartOfDay", spell.ByPartOfDay),
-            .. Targeting(spell), .. Effects("effects", spell.Effects, spell.Duration),
-        ],
-        EntityRecord entity =>
-        [
-            .. Named("sheet.aspect", entity.Sheet?.Aspect, RecordTypes.Aspect, "an aspect", set), .. Bars(entity.Combat?.Bars),
-            .. (entity.Sheet?.Learns ?? []).SelectMany((s, i) => Named($"sheet.learns[{i}]", s, RecordTypes.School, "a school", set)),
-        ],
-        ItemRecord item => [.. Named("bonuses.aspect", item.Bonuses?.Aspect, RecordTypes.Aspect, "an aspect", set), .. Effects("effects", item.Effects, item.Duration)],
+        SpellRecord spell => [.. Factors("byPartOfDay", spell.ByPartOfDay), .. Targeting(spell), .. Effects("effects", spell.Effects, spell.Duration)],
+        EntityRecord entity => Bars(entity.Combat?.Bars),
+        ItemRecord item => Effects("effects", item.Effects, item.Duration),
         SkillRecord { Actions: { } actions } => actions.SelectMany(a => Effects($"actions[{a.Key}].effects", a.Effects, null)),
         MagicRecord magic => [.. Factors("chance.byPartOfDay", magic.Chance.ByPartOfDay), .. Numbers(magic)],
         _ => [],
@@ -96,16 +81,6 @@ internal static class MagicKindRules
             if (!Effect.Types.Contains(bars.Effects[i]))
                 yield return ($"combat.bars.effects[{i}]", $"There's no effect of the type {bars.Effects[i]}: it's one of {string.Join(", ", Effect.Types)}.");
         }
-    }
-
-    private static IEnumerable<(string, string)> Named(string at, RecordId? id, string type, string what, PluginSet set)
-    {
-        if (id is not { } named)
-            yield break;
-        if (named.Type != type)
-            yield return (at, $"{named} isn't {what}.");
-        else if (!set.Contains(named))
-            yield return (at, $"There's no {named} in any plugin.");
     }
 
     private static IEnumerable<(string, string)> Factors(string at, DayFactors? factors)

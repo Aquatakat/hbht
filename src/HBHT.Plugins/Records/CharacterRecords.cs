@@ -29,7 +29,7 @@ namespace HBHT.Plugins.Records;
 public sealed record EntityRecord(
     RecordId Id,
     string Name,
-    RecordId? Portrait = null,
+    [property: RefersTo(RecordTypes.Image)] RecordId? Portrait = null,
     int Perception = 0,
     EntityBody? Body = null,
     BodySounds? Sounds = null,
@@ -37,7 +37,7 @@ public sealed record EntityRecord(
     MemberFlags? Member = null,
     EntityCombat? Combat = null,
     bool TrainsFree = false,
-    RecordId? TrainsAs = null)
+    [property: RefersTo(RecordTypes.Entity)] RecordId? TrainsAs = null)
 {
     /// <summary>Its sheet, for an entity the rules need to fight, join or train: an <see cref="InvalidOperationException"/> without one.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -86,27 +86,27 @@ public sealed record EntityRecord(
 /// </param>
 public sealed record EntitySheet(
     EntityCategory Category,
-    RecordId? Aspect,
-    RecordId School,
+    [property: RefersTo(RecordTypes.Aspect)] RecordId? Aspect,
+    [property: RefersTo(RecordTypes.School)] RecordId School,
     bool TrueName,
     bool Heavy,
     int Level,
-    IReadOnlyDictionary<RecordId, int> Attributes,
-    IReadOnlyDictionary<RecordId, int> Skills,
-    IReadOnlyDictionary<RecordId, int> WeaponSkills,
+    [property: RefersTo(RecordTypes.Stat)] IReadOnlyDictionary<RecordId, int> Attributes,
+    [property: RefersTo(RecordTypes.Skill)] IReadOnlyDictionary<RecordId, int> Skills,
+    [property: RefersTo(RecordTypes.WeaponSkill)] IReadOnlyDictionary<RecordId, int> WeaponSkills,
     [property: KeyedList(nameof(KnownSpell.Spell))] IReadOnlyList<KnownSpell> Spells,
     EntityWeapons Weapons,
-    RecordId? Armor,
-    RecordId? Shield,
+    [property: RefersTo(RecordTypes.Item)] RecordId? Armor,
+    [property: RefersTo(RecordTypes.Item)] RecordId? Shield,
     int Protection,
     int Damage,
     int Morale,
     [property: KeyedList(nameof(Resistance.Element))] IReadOnlyList<Resistance> Resistances,
     int Experience,
-    RecordId? Chest,
-    RecordId? TrueNameFlag = null,
-    RecordId? SoleWeapon = null,
-    IReadOnlyList<RecordId>? Learns = null)
+    [property: RefersTo(RecordTypes.Loot)] RecordId? Chest,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? TrueNameFlag = null,
+    [property: RefersTo(RecordTypes.Item)] RecordId? SoleWeapon = null,
+    [property: RefersTo(RecordTypes.School)] IReadOnlyList<RecordId>? Learns = null)
 {
     /// <summary>Its base value of an attribute, 0 if the sheet leaves it out.</summary>
     public int Attribute(RecordId stat) => Attributes.GetValueOrDefault(stat);
@@ -123,7 +123,7 @@ public sealed record EntitySheet(
 /// <param name="Joins">What it wields as it joins the party (the first slot); the others go to the inventory.</param>
 /// <param name="Spare">A spare it carries (the second slot), which joining puts in the inventory.</param>
 /// <param name="Fights">What it wields as an enemy (the third slot); without one, <paramref name="Joins"/>.</param>
-public sealed record EntityWeapons(RecordId? Joins = null, RecordId? Spare = null, RecordId? Fights = null)
+public sealed record EntityWeapons([property: RefersTo(RecordTypes.Item)] RecordId? Joins = null, [property: RefersTo(RecordTypes.Item)] RecordId? Spare = null, [property: RefersTo(RecordTypes.Item)] RecordId? Fights = null)
 {
     /// <summary>The slots in the original's order, empty ones included.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -186,8 +186,8 @@ public sealed record EntityCombat(
     FleeSay? Flee = null,
     bool Rooted = false,
     bool Untargetable = false,
-    RecordId? BossFlag = null,
-    RecordId? Ai = null,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? BossFlag = null,
+    [property: RefersTo(RecordTypes.Ai)] RecordId? Ai = null,
     AiStyle? Style = null,
     IReadOnlyList<StyleSwap>? Restyle = null,
     EffectBar? Bars = null,
@@ -213,7 +213,7 @@ public enum FleeSay
 /// skills and spells, though not what they wore, which leaving puts in the inventory. The original
 /// keeps only Abrecan's, Arturo's, Becan's, Godric's and Keelin's; the others come back new.
 /// </param>
-public sealed record MemberFlags(RecordId Joined, RecordId? Left, RecordId Died, bool Kept = false);
+public sealed record MemberFlags([property: RefersTo(RecordTypes.Flag)] RecordId Joined, [property: RefersTo(RecordTypes.Flag)] RecordId? Left, [property: RefersTo(RecordTypes.Flag)] RecordId Died, bool Kept = false);
 
 /// <summary>An entity's kind (the entity DB's groups). The decomp's enum lacks 4, which is empty.</summary>
 public enum EntityCategory
@@ -231,7 +231,7 @@ public enum EntityCategory
 
 /// <param name="Damage">What that element's damage is multiplied by, in quarters in the original.</param>
 /// <param name="Element">The element (<c>aidyn:element/n</c>).</param>
-public sealed record Resistance(RecordId Element, [property: KeepZero] float Damage);
+public sealed record Resistance([property: RefersTo(RecordTypes.Element)] RecordId Element, [property: KeepZero] float Damage);
 
 /// <summary>The six attributes, as the original numbers them (stats 0–5), as a save holds them.</summary>
 public sealed record Attributes(int Intelligence, int Willpower, int Dexterity, int Endurance, int Strength, int Stamina);
@@ -348,7 +348,7 @@ public static class SkillSlots
 }
 
 /// <param name="Level">1–10. A trainer teaches up to this level.</param>
-public sealed record KnownSpell(RecordId Spell, int Level);
+public sealed record KnownSpell([property: RefersTo(RecordTypes.Spell)] RecordId Spell, int Level);
 
 /// <summary>
 /// An attribute or the level (<c>aidyn:stat/0</c>–<c>6</c>: Intelligence, Willpower, Dexterity,
@@ -415,7 +415,7 @@ public sealed record StatRecord(RecordId Id, string Name, string? Description, i
 /// The level a sheet that leaves the skill out starts at (docs/systems/characters.md#a-mods-own-stats-and-skills). None, as every base skill has, is 1.0's rule:
 /// such a sheet can never learn it. A mod's skill with 0 can be learnt by everyone.
 /// </param>
-public sealed record SkillRecord(RecordId Id, string Name, string? Description, int TrainingCost, int BaseCap, int Cap, RecordId? Icon = null,
+public sealed record SkillRecord(RecordId Id, string Name, string? Description, int TrainingCost, int BaseCap, int Cap, [property: RefersTo(RecordTypes.Image)] RecordId? Icon = null,
     bool Drops = false, SkillChecks? Checks = null,
     [property: KeyedList(nameof(SkillAction.Key))] IReadOnlyList<SkillAction>? Actions = null, string? ActionsTitle = null,
     bool StrikesInMelee = false, int? Starts = null);
@@ -504,27 +504,27 @@ public sealed record TrainingPrices(int FirstLevelGold, int GoldPerLevel, float 
 public sealed record SpellRecord(
     RecordId Id,
     string Name,
-    RecordId School,
+    [property: RefersTo(RecordTypes.School)] RecordId School,
     int Stamina,
     SpellTargeting Targeting,
     int Wizard,
     SpellSpecial Special,
     int Range,
-    RecordId? Reagent,
+    [property: RefersTo(RecordTypes.Item)] RecordId? Reagent,
     int TrainingCost,
-    RecordId? Icon = null,
+    [property: RefersTo(RecordTypes.Image)] RecordId? Icon = null,
     string? Description = null,
     int? Position = null,
     IReadOnlyList<Effect>? Effects = null,
     EffectDuration? Duration = null,
-    RecordId? Aspect = null,
+    [property: RefersTo(RecordTypes.Aspect)] RecordId? Aspect = null,
     Resisted Resisted = Resisted.Never,
-    IReadOnlyList<RecordId>? NotResistedBy = null,
+    [property: RefersTo(RecordTypes.Entity)] IReadOnlyList<RecordId>? NotResistedBy = null,
     TargetFilter? Filter = null,
     int? Appeal = null,
     MagicPresentation? Presentation = null,
     float Strike = SpellRecord.DefaultStrike,
-    RecordId? NeedsAspect = null,
+    [property: RefersTo(RecordTypes.Aspect)] RecordId? NeedsAspect = null,
     DayFactors? ByPartOfDay = null)
 {
     /// <summary>A spell's strike with none given: its effect's end.</summary>

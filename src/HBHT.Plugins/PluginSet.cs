@@ -37,11 +37,24 @@ public sealed record FieldConflict(RecordId Record, string Path, IReadOnlyList<s
 
 /// <summary>
 /// A record <see cref="PluginSet.Validate"/> couldn't read: what's wrong, where (a setter path, <see cref="FieldConflict.Path"/>,
-/// or the whole record), and the plugin that last set that, which is where to fix it.
+/// or the whole record), the plugin that last set that, which is where to fix it, and what kind of problem it is.
 /// </summary>
-public sealed record RecordProblem(RecordId Record, string Path, string Plugin, string Message)
+public sealed record RecordProblem(RecordId Record, string Path, string Plugin, string Message, ProblemKind Kind = ProblemKind.Read)
 {
     public override string ToString() => $"{Record}{(Path.Length > 0 ? " " + Path : "")}: {Message}";
+}
+
+/// <summary>What kind of problem <see cref="PluginSet.Validate"/> found.</summary>
+public enum ProblemKind
+{
+    /// <summary>The record can't be read as its type: a field it lacks, a kind no discriminator names, a missing field, two elements of one key.</summary>
+    Read,
+    /// <summary>An ID of a type its field doesn't refer to (<see cref="RefersToAttribute"/>).</summary>
+    Reference,
+    /// <summary>An ID of a type its field refers to, which no plugin has.</summary>
+    Dangling,
+    /// <summary>Fields that can't go together, or a value the core can't play (<c>PluginSet.Rules</c> and the rule classes), or a cell two chunks claim.</summary>
+    Rule,
 }
 
 /// <summary>What <see cref="PluginSet.Validate"/> found: every record it couldn't read, by plugin, in record ID order.</summary>
@@ -215,6 +228,7 @@ public sealed class PluginSet
     public ValidationReport Validate(bool unread = true)
     {
         var problems = new List<RecordProblem>();
+        var targets = new ReferenceTargets(this);
         foreach (var id in Ids.Where(id => unread || _records.ContainsKey(id)).OrderBy(r => r.ToString(), StringComparer.Ordinal))
         {
             if (RecordTypes.ClassOf(id.Type) is not { } type)
@@ -236,19 +250,85 @@ public sealed class PluginSet
             }
             catch (JsonException e)
             {
-                var path = SetterPath(json, type, e.Path);
-                problems.Add(new RecordProblem(id, path, Blame(id, path), TrimMessage(e.Message)));
+                var path = SetterPath(json, type, e.Path, out var at, out var value);
+                problems.Add(new RecordProblem(id, path, Blame(id, path), EnumMessage(at, value) ?? TrimMessage(e.Message)));
             }
             CheckShape(id, json, type, "", problems);
+            // A base record no other plugin set was checked as the import ended (docs/systems/plugins.md#references).
+            if (unread || _setters.TryGetValue(id, out var set) && set.Values.Any(p => p.Any(plugin => plugin != RecordId.BaseNamespace)))
+            {
+                foreach (var (path, message, kind) in targets.Problems(json, type))
+                    problems.Add(new RecordProblem(id, path, Blame(id, path), message, kind));
+            }
             foreach (var (path, message) in Rules(record, this).Concat(AiRules.Problems(record, this)).Concat(WandererRules.Problems(record, this))
                 .Concat(BattleNumberRules.Problems(record, this)).Concat(BattleSetupRules.Problems(record, this)).Concat(CombatVisualRules.Problems(record, this)).Concat(SheetRules.Problems(record)).Concat(MagicKindRules.Problems(record, this))
                 .Concat(TradeRules.Problems(record, this)).Concat(WorldRules.Problems(record, this)).Concat(SkillUseRules.Problems(record)))
-                problems.Add(new RecordProblem(id, path, Blame(id, path), message));
+                problems.Add(new RecordProblem(id, path, Blame(id, path), message, ProblemKind.Rule));
         }
         // docs/formats/maps.md#chunks-in-the-base-plugin: one chunk to a cell, the later plugin's claim the problem.
         foreach (var (chunk, holder) in ChunkIndex.For(this).Clashes)
-            problems.Add(new RecordProblem(chunk, "", Blame(chunk, ""), $"It claims the cell {holder} already has."));
+            problems.Add(new RecordProblem(chunk, "", Blame(chunk, ""), $"It claims the cell {holder} already has.", ProblemKind.Rule));
         return new ValidationReport(problems.OrderBy(p => p.Record.ToString(), StringComparer.Ordinal).ToList());
+    }
+
+    /// <summary>
+    /// What a record's references name, for <see cref="Validate"/> (docs/systems/plugins.md#references): an ID of a type its field allows
+    /// (<see cref="RefersToAttribute"/>), and one some plugin has. A type with a class is had as a record; a map object as an element of its
+    /// chunk's objects; an asset (a scene, texture, image, sample, collision or fill) as a file under a plugin's <c>assets/</c>, of any
+    /// extension; an animation, a clip in its scene's glTF with no file of its own, by its type alone, since finding it means reading its scene.
+    /// </summary>
+    private sealed class ReferenceTargets(PluginSet set)
+    {
+        private HashSet<RecordId>? _assets;
+        private readonly Dictionary<RecordId, HashSet<int>?> _objects = [];
+
+        public IEnumerable<(string Path, string Message, ProblemKind Kind)> Problems(JsonObject json, Type type)
+        {
+            foreach (var reference in RecordSchema.References(json, type))
+            {
+                // Strict reading refuses what isn't an ID.
+                if (!RecordId.TryParse(reference.Text, out var to) || reference.Property.Targets is not { } allowed)
+                    continue;
+                if (!allowed.Contains(to.Type))
+                    yield return (reference.Path, $"{to} is {Article(to.Type)}, where {reference.Property.Name} names {Either(allowed)}.", ProblemKind.Reference);
+                else if (!Has(to))
+                    yield return (reference.Path, $"{to} names {(RecordTypes.Info(to.Type).Class is null && to.Type != RecordTypes.MapObject ? "an asset" : "a record")} no plugin has.", ProblemKind.Dangling);
+            }
+        }
+
+        private bool Has(RecordId id)
+        {
+            if (RecordTypes.ClassOf(id.Type) is not null)
+                return set.Contains(id);
+            if (id.Type == RecordTypes.MapObject)
+            {
+                var chunk = ChunkRecord.ChunkOf(id);
+                if (!_objects.TryGetValue(chunk, out var indexes))
+                {
+                    indexes = null;
+                    try
+                    {
+                        if (set.Json(chunk)?["objects"] is JsonArray objects)
+                            indexes = [.. objects.OfType<JsonObject>().Select(o => o["index"] is JsonValue v && v.TryGetValue(out int i) ? i : -1)];
+                    }
+                    catch (InvalidDataException)
+                    {
+                        // Its chunk's file is at fault, which Validate reports where it reads it.
+                    }
+                    _objects[chunk] = indexes;
+                }
+                return indexes?.Contains(ChunkRecord.IndexOf(id)) == true;
+            }
+            if (id.Type == RecordTypes.Animation)
+                return true;
+            _assets ??= [.. set.Assets().Select(a => a.Id)];
+            return _assets.Contains(id);
+        }
+
+        private static string Article(string type) => ("aeiou".Contains(type[0], StringComparison.Ordinal) ? "an " : "a ") + type;
+
+        private static string Either(IReadOnlyList<string> types) => types.Count == 1 ? Article(types[0])
+            : string.Join(", ", types.Take(types.Count - 1).Select(Article)) + " or " + Article(types[^1]);
     }
 
     /// <summary>
@@ -357,11 +437,7 @@ public sealed class PluginSet
                     yield return ("member", "An entity with no sheet can't join the party.");
                 break;
             case NewGameRecord start:
-                if (start.Leader.Type != RecordTypes.Entity)
-                    yield return ("leader", $"The party is led by an entity, and {start.Leader} isn't one.");
-                else if (set.TryGet<EntityRecord>(start.Leader) is not { } leader)
-                    yield return ("leader", $"There's no {start.Leader} in any plugin.");
-                else if (leader.Sheet is null || leader.Body is null)
+                if (start.Leader.Type == RecordTypes.Entity && set.TryGet<EntityRecord>(start.Leader) is { } leader && (leader.Sheet is null || leader.Body is null))
                     yield return ("leader", $"The party's leader fights and walks the world, so {start.Leader} needs a sheet and a body.");
                 break;
             case EntityRecord { Sheet: not null, TrainsAs: not null }:
@@ -467,7 +543,7 @@ public sealed class PluginSet
     /// in: a keyed list's position becomes its element's key, so that the setters of that element are found; an unkeyed
     /// list's position stays, and the setters of the list are.
     /// </summary>
-    private static string SetterPath(JsonObject record, Type type, string? jsonPath)
+    private static string SetterPath(JsonObject record, Type type, string? jsonPath, out RecordSchema.Property? at, out JsonNode? value)
     {
         var path = "";
         JsonNode? node = record;
@@ -504,7 +580,20 @@ public sealed class PluginSet
                 break;
             }
         }
+        (at, value) = (property, node);
         return path;
+    }
+
+    /// <summary>What's wrong with a name an enum's field has that isn't one of its members, which the serializer says only of the field's object.</summary>
+    private static string? EnumMessage(RecordSchema.Property? at, JsonNode? value)
+    {
+        if (at is null || (Nullable.GetUnderlyingType(at.Type) ?? at.Type) is not { IsEnum: true } type
+            || value is not JsonValue v || !v.TryGetValue(out string? text))
+            return null;
+        var names = string.Join(", ", Enum.GetNames(type));
+        return type.IsDefined(typeof(FlagsAttribute), false)
+            ? $"\"{text}\" isn't {type.Name}' members, separated by commas: {names}."
+            : $"\"{text}\" isn't one of {type.Name}' members: {names}.";
     }
 
     private static string TrimMessage(string message)

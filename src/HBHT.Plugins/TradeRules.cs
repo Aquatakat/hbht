@@ -17,25 +17,13 @@ internal static class TradeRules
 
     public static IEnumerable<(string Path, string Message)> Problems(object? record, PluginSet set) => record switch
     {
-        ChunkRecord chunk => chunk.Objects.OfType<ContainerObject>()
-            .SelectMany(c => Named($"objects[{c.Index}].kind", c.Kind, RecordTypes.ContainerKind, "a container kind", set)),
-        ContainerKindRecord kind => Kind(kind, set),
+        ContainerKindRecord { Harvest: not null, Stays: true } => [("stays", "A source is gone once it's harvested, so it can't stay.")],
         ItemRecord { Bonuses: { } bonuses } => Bonuses(bonuses),
         InventoryRecord inventory => Inventory(inventory),
         ExplosionRecord explosion => Trap(explosion.Trap),
         SkillRecord { Checks: { } checks } => [.. Made("barter", checks.Barter), .. Made("appraise", checks.Appraise)],
         _ => [],
     };
-
-    private static IEnumerable<(string, string)> Kind(ContainerKindRecord kind, PluginSet set)
-    {
-        if (kind.Harvest is not { } harvest)
-            yield break;
-        foreach (var problem in Named("harvest", harvest, RecordTypes.Item, "an item", set))
-            yield return problem;
-        if (kind.Stays)
-            yield return ("stays", "A source is gone once it's harvested, so it can't stay.");
-    }
 
     private static IEnumerable<(string, string)> Bonuses(ItemBonuses bonuses)
     {
@@ -72,13 +60,5 @@ internal static class TradeRules
     {
         if (check is { Who: SkillCheckWho.Party or SkillCheckWho.Chosen })
             yield return ($"checks.{use}.who", $"A member makes it, the MostSkilled, the Able or the Best: {check.Who} names no one.");
-    }
-
-    private static IEnumerable<(string, string)> Named(string at, RecordId named, string type, string what, PluginSet set)
-    {
-        if (named.Type != type)
-            yield return (at, $"{named} isn't {what}.");
-        else if (!set.Contains(named))
-            yield return (at, $"There's no {named} in any plugin.");
     }
 }

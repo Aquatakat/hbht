@@ -24,15 +24,8 @@ internal static class WandererRules
         var unnamed = false;
         foreach (var party in chunk.Objects.OfType<PartyObject>())
         {
-            if (party.Wanderers is not { } named)
-            {
+            if (party.Wanderers is null)
                 unnamed = true;
-                continue;
-            }
-            if (named.Type != RecordTypes.Wanderers)
-                yield return ($"objects[{party.Index}].wanderers", $"{named} isn't a wanderers record.");
-            else if (set.TryGet<WanderersRecord>(named) is null)
-                yield return ($"objects[{party.Index}].wanderers", $"There's no {named} in any plugin.");
         }
         if (unnamed && set.TryGet<WanderersRecord>(WanderersRecord.Default) is null)
             yield return ("objects", $"Its npcs and encounters that name no wanderers play by {WanderersRecord.Default}, which no plugin has.");
@@ -41,15 +34,6 @@ internal static class WandererRules
     private static IEnumerable<(string, string)> Wanderers(WanderersRecord w)
     {
         var notice = w.Notice;
-        if (notice.Stat is { } stat && stat.Type != RecordTypes.Stat)
-            yield return ("notice.stat", "A wanderer's perception is the base of a stat, or its entity's own with none.");
-        for (var i = 0; i < notice.Ranges.Count; i++)
-        {
-            if (notice.Ranges[i].Request.Type != RecordTypes.Request)
-                yield return ($"notice.ranges[{i}].request", "A range is for what the player asks his body for: a request.");
-        }
-        if (w.Sneak.Skill.Type is not (RecordTypes.Skill or RecordTypes.WeaponSkill))
-            yield return ("sneak.skill", "The party hides by a skill.");
         if (w.Sneak.Full <= 0)
             yield return ("sneak.full", "The level that hides the party as much as it can is above 0.");
         if (w.Chase.Stands is < 0 or > MostStands)

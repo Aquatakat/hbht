@@ -725,10 +725,8 @@ public sealed class GameSession
         Sky.ClearSky();
         Sky.Enter(chunk);
         Sky.Apply();
-        // The animation's coordinates are from its origin chunk's corner, which needn't be a chunk any plugin has.
-        var origin = ChunkIndex.For(Game.Plugins).CellOf(flycam.Origin) is { } cell ? (cell.Row, cell.Column)
-            : ChunkRecord.PlaceOf(flycam.Origin) is { } place ? (place.Row, place.Column) : (chunk.Row, chunk.Column);
-        Send(new Transition.StartTitleScenery(flycam, zone, set.Origin(origin.Item1, origin.Item2)));
+        // The animation's coordinates are from its origin cell's corner, which needn't have a chunk.
+        Send(new Transition.StartTitleScenery(flycam, zone, set.Origin(flycam.Origin.Row, flycam.Origin.Column)));
     }
 
     /// <summary>The fly-through's scenery goes (<c>Title.FreeScenery</c>, <c>0x80055698</c>).</summary>

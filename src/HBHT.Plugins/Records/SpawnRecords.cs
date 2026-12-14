@@ -41,7 +41,7 @@ public sealed record SpawnRules(
     string Party,
     string Enemies,
     IReadOnlyList<int> Sets,
-    IReadOnlyDictionary<RecordId, int> Paces,
+    [property: RefersTo(RecordTypes.Request)] IReadOnlyDictionary<RecordId, int> Paces,
     IReadOnlyList<int> Reserves,
     IReadOnlyList<Approach> Approaches,
     [property: KeepZero] int Facing,

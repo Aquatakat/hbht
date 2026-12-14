@@ -11,7 +11,7 @@ namespace HBHT.Plugins.Records;
 /// The shape its shots are framed for, width over height: the original's are all 4:3, the console's screen, and their
 /// sets end beyond it, with actors waiting there for the camera. The runtime pillarboxes or letterboxes it to fit.
 /// </param>
-public sealed record CinematicRecord(RecordId Id, string? Title, IReadOnlyList<CinematicShot> Shots, RecordId DoneFlag,
+public sealed record CinematicRecord(RecordId Id, string? Title, IReadOnlyList<CinematicShot> Shots, [property: RefersTo(RecordTypes.Flag)] RecordId DoneFlag,
     float Aspect = CinematicRecord.ConsoleAspect)
 {
     /// <summary>The console's screen, 4:3, which the original's cinematics are framed for.</summary>
@@ -31,10 +31,10 @@ public sealed record CinematicRecord(RecordId Id, string? Title, IReadOnlyList<C
 /// <param name="Captions">What's said, shown in the caption box at the foot of the screen.</param>
 /// <param name="Fades">The screen fading to a colour and back.</param>
 public sealed record CinematicShot(
-    RecordId Scene,
-    RecordId Animation,
+    [property: RefersTo(RecordTypes.Scene)] RecordId Scene,
+    [property: RefersTo(RecordTypes.Animation)] RecordId Animation,
     int Length,
-    RecordId Music,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId Music,
     float Near,
     float Far,
     IReadOnlyList<CinematicCaption> Captions,

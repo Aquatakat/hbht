@@ -23,29 +23,19 @@ internal static class AiRules
 
     private static IEnumerable<(string, string)> Combat(CombatRecord combat, PluginSet set)
     {
-        if (combat.Ai is not { } ai)
+        if (combat.Ai is null)
             yield return ("ai", "A battle needs an AI to play its enemies: name an ai record.");
-        else if (Named(ai, set) is { } problem)
-            yield return ("ai", problem);
     }
 
     private static IEnumerable<(string, string)> Entity(EntityCombat combat, PluginSet set)
     {
-        if (combat.Ai is { } ai && Named(ai, set) is { } problem)
-            yield return ("combat.ai", problem);
         var swaps = combat.Restyle ?? [];
         if (swaps.GroupBy(s => s.From).FirstOrDefault(g => g.Count() > 1) is { } twice)
             yield return ("combat.restyle", $"{twice.Key} is taken as one style, not {twice.Count()}.");
     }
 
-    private static string? Named(RecordId ai, PluginSet set) =>
-        ai.Type != RecordTypes.Ai ? $"{ai} isn't an ai record."
-            : set.TryGet<AiRecord>(ai) is null ? $"There's no {ai} in any plugin." : null;
-
     private static IEnumerable<(string, string)> Ai(AiRecord ai)
     {
-        if (ai.Styles.Clever.Stat.Type != RecordTypes.Stat)
-            yield return ("styles.clever.stat", "A combatant is clever by a stat.");
         foreach (var missing in Uncovered(ai.Styles.Table).Take(1))
             yield return ("styles.table", $"No row gives a style to a combatant with {missing}: the table needs a row for every combatant.");
 
@@ -82,8 +72,6 @@ internal static class AiRules
                 yield return ($"morale.checks[{i}]", "A check can't ask the leader's morale, which needs a least and a most: a morale row can.");
         }
 
-        if (ai.Leader.Stat.Type != RecordTypes.Stat)
-            yield return ("leader.stat", "The leader is chosen by a stat.");
         if (ai.Flight.Turns < 1)
             yield return ("flight.turns", "A flight lasts a turn at least.");
         if (ai.Flight.LeaveWithin < 0 || ai.Flight.WalkWithin < 0)

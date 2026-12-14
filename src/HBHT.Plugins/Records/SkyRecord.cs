@@ -17,9 +17,9 @@ public sealed record SkyRecord(
     SkyBody Moon,
     MoonImages MoonPhases,
     IReadOnlyList<SkyStar> Stars,
-    IReadOnlyList<RecordId> CloudImages,
+    [property: RefersTo(RecordTypes.Image)] IReadOnlyList<RecordId> CloudImages,
     IReadOnlyList<Cloud> Clouds,
-    IReadOnlyList<RecordId> FlareImages,
+    [property: RefersTo(RecordTypes.Image)] IReadOnlyList<RecordId> FlareImages,
     IReadOnlyList<FlarePiece> LensFlare);
 
 /// <summary>
@@ -30,14 +30,14 @@ public sealed record SkyRecord(
 /// <param name="Image">What it's drawn with. The moon's is its full phase; <see cref="SkyRecord.MoonPhases"/> has the rest.</param>
 /// <param name="Scale">The image's scale on the 320 × 240 screen. Stars are 0.19 (<c>Skyobjects::Init</c> overrides the table's 0.2).</param>
 /// <param name="Color">Its colour and alpha. The sun is drawn in the sky's sun colour instead, and stars twinkle in greys.</param>
-public record SkyBody(RecordId Image, float Scale, [property: KeepZero] float Azimuth, Rgba Color);
+public record SkyBody([property: RefersTo(RecordTypes.Image)] RecordId Image, float Scale, [property: KeepZero] float Azimuth, Rgba Color);
 
 /// <summary>A star: a <see cref="SkyBody"/> at a height of its own.</summary>
 /// <param name="Height">How high it stands, in degrees.</param>
 public sealed record SkyStar(RecordId Image, float Scale, [property: KeepZero] float Height, float Azimuth, Rgba Color) : SkyBody(Image, Scale, Azimuth, Color);
 
 /// <summary>The moon's images by phase (<c>Skyobjects::Init</c>, <c>World::set_moonPhase</c>).</summary>
-public sealed record MoonImages(RecordId New, RecordId WaxingCrescent, RecordId WaningCrescent, RecordId FirstQuarter, RecordId ThirdQuarter, RecordId Full);
+public sealed record MoonImages([property: RefersTo(RecordTypes.Image)] RecordId New, [property: RefersTo(RecordTypes.Image)] RecordId WaxingCrescent, [property: RefersTo(RecordTypes.Image)] RecordId WaningCrescent, [property: RefersTo(RecordTypes.Image)] RecordId FirstQuarter, [property: RefersTo(RecordTypes.Image)] RecordId ThirdQuarter, [property: RefersTo(RecordTypes.Image)] RecordId Full);
 
 /// <summary>
 /// A cloud (<c>cloudStruct</c>): an image of <see cref="SkyRecord.CloudImages"/>, placed on a plane

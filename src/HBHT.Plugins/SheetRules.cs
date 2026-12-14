@@ -14,21 +14,6 @@ internal static class SheetRules
             [("starts", $"A sheet that leaves the stat out starts at 0 to its base cap, {stat.BaseCap}; {starts} isn't.")],
         SkillRecord { Starts: { } starts } skill when starts < 0 || starts > skill.BaseCap =>
             [("starts", $"A sheet that leaves the skill out starts at 0 to its base cap, {skill.BaseCap}; {starts} isn't. Leave it out for one that can't be learnt.")],
-        MagicRecord magic => Weights(magic),
         _ => [],
     };
-
-    // A cast's and a resist roll's weights name stats.
-    private static IEnumerable<(string, string)> Weights(MagicRecord magic)
-    {
-        foreach (var (path, weights) in new[]
-        {
-            ("chance.stats", magic.Chance.Stats), ("chance.baseStats", magic.Chance.BaseStats),
-            ("resist.stats", magic.Resist.Stats), ("resist.baseStats", magic.Resist.BaseStats),
-        })
-        {
-            foreach (var id in (weights ?? new Dictionary<RecordId, int>()).Keys.Where(k => k.Type != RecordTypes.Stat))
-                yield return (path, $"A cast's and a resist roll's weights are by stat, and {id} isn't one.");
-        }
-    }
 }

@@ -28,12 +28,10 @@ internal static class WorldRules
         NewGameRecord start => NewGame(start, set),
         CampingRecord { Hours: < 0 } => [("hours", "A camp doesn't take less than no time.")],
         TitleRecord title => Title(title, set),
-        GameRecord game => Named("help", game.Help, RecordTypes.Script, "a script", set),
         SoundsRecord sounds => Thunder(sounds, set),
         WeatherRecord weather => Weather(weather),
         ExplosionRecord explosion => Explosion(explosion),
         ScriptRecord script => script.Nodes.Where(n => n.Effect is ScriptOp.PartyCampHeal).SelectMany(n => CampHeal(n)).Concat(Backdrop(script, set)),
-        BackdropRecord { Picture: var picture } when picture.Type != RecordTypes.Image => [("picture", $"{picture} isn't an image.")],
         _ => [],
     };
 
@@ -77,11 +75,6 @@ internal static class WorldRules
 
     private static IEnumerable<(string, string)> NewGame(NewGameRecord start, PluginSet set)
     {
-        if (start.FirstWeather is { } terrain)
-        {
-            foreach (var problem in Named("firstWeather", terrain, RecordTypes.Terrain, "a terrain", set))
-                yield return problem;
-        }
         if (!float.IsFinite(start.Wind.LengthSquared()))
             yield return ("wind", "The wind is three numbers, a tick's distance.");
         if (set.TrySingleton<CalendarRecord>() is not { } calendar)
@@ -106,33 +99,12 @@ internal static class WorldRules
                 yield return ($"{at}.hold", "A card holds for a tick at least.");
             switch (card)
             {
-                case ImageCard { Image: var image } when image.Type != RecordTypes.Image:
-                    yield return ($"{at}.image", $"{image} isn't an image.");
-                    break;
-                case TextCard text:
-                    foreach (var problem in Named($"{at}.strings", text.Strings, RecordTypes.Strings, "a string table", set))
-                        yield return problem;
-                    break;
                 case SceneCard scene:
-                    if (scene.Scene.Type != RecordTypes.Scene)
-                        yield return ($"{at}.scene", $"{scene.Scene} isn't a scene.");
-                    if (scene.Caption is { } caption && caption.Type != RecordTypes.Image)
-                        yield return ($"{at}.caption", $"{caption} isn't an image.");
                     // Straight over the origin, looking down has no way up.
                     if (scene.Distance <= 0)
                         yield return ($"{at}.distance", "The camera goes round its scene from further out than 0.");
                     break;
             }
-        }
-        for (var i = 0; i < title.Flycams.Count; i++)
-        {
-            var flycam = title.Flycams[i];
-            foreach (var problem in Named($"flycams[{i}].chunk", flycam.Chunk, RecordTypes.Chunk, "a chunk", set))
-                yield return problem;
-            // The origin may be a cell of the map set that has no chunk.
-            if (set.TryGet<ChunkRecord>(flycam.Chunk)?.MapSet is { } over
-                && (set.TryGet<ChunkRecord>(flycam.Origin)?.MapSet ?? ChunkRecord.PlaceOf(flycam.Origin)?.MapSet) != over)
-                yield return ($"flycams[{i}].origin", $"The animation's coordinates are from a chunk of {over}, the map set it flies over.");
         }
     }
 
@@ -141,8 +113,6 @@ internal static class WorldRules
         for (var i = 0; i < sounds.Thunder.Count; i++)
         {
             var (thunder, at) = (sounds.Thunder[i], $"thunder[{i}]");
-            foreach (var problem in Named($"{at}.sound", thunder.Sound, RecordTypes.Sequence, "a sequence", set))
-                yield return problem;
             if (thunder.Ticks < 1)
                 yield return ($"{at}.ticks", "A sound that's let play no ticks isn't heard.");
         }
@@ -152,10 +122,8 @@ internal static class WorldRules
     private static IEnumerable<(string, string)> Backdrop(ScriptRecord script, PluginSet set)
     {
         var shows = script.Mode is ScriptMode.Backdrop or ScriptMode.Help;
-        if (script.Backdrop is { } backdrop)
-            return shows
-                ? Named("backdrop", backdrop, RecordTypes.Backdrop, "a backdrop", set)
-                : [("backdrop", "Only a backdrop or the help menu shows its text on a backdrop's page.")];
+        if (script.Backdrop is not null)
+            return shows ? [] : [("backdrop", "Only a backdrop or the help menu shows its text on a backdrop's page.")];
         return shows ? [("backdrop", "A backdrop or the help menu shows its text on a backdrop's page: it names a backdrop record.")] : [];
     }
 
@@ -211,13 +179,5 @@ internal static class WorldRules
             yield return ($"{at}.heal", "A camp heal restores a share of the most, 0 to 1.");
         if (heal.Hours < 0)
             yield return ($"{at}.hours", "A camp heal doesn't take less than no time.");
-    }
-
-    private static IEnumerable<(string, string)> Named(string at, RecordId named, string type, string what, PluginSet set)
-    {
-        if (named.Type != type)
-            yield return (at, $"{named} isn't {what}.");
-        else if (!set.Contains(named))
-            yield return (at, $"There's no {named} in any plugin.");
     }
 }

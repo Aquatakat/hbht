@@ -23,6 +23,6 @@ namespace HBHT.Plugins.Records;
 public sealed record TriggerRecord(
     RecordId Id,
     string On,
-    RecordId? Subject,
+    [property: RefersTo(RecordTypes.Cinematic, RecordTypes.Script, RecordTypes.Spell, RecordTypes.Item, RecordTypes.Flag, RecordTypes.Chunk, RecordTypes.Journal)] RecordId? Subject,
     IReadOnlyList<ScriptOp>? If,
     IReadOnlyList<ScriptOp> Do);

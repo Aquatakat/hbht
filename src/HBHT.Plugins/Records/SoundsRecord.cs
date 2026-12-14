@@ -29,27 +29,27 @@ namespace HBHT.Plugins.Records;
 public sealed record SoundsRecord(
     RecordId Id,
     MenuSounds Menu,
-    IReadOnlyList<RecordId> Script,
-    RecordId Experience,
-    RecordId GoldGained,
-    RecordId GoldPaid,
-    IReadOnlyList<RecordId> Explosions,
-    RecordId Rain,
+    [property: RefersTo(RecordTypes.Sequence)] IReadOnlyList<RecordId> Script,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId Experience,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId GoldGained,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId GoldPaid,
+    [property: RefersTo(RecordTypes.Sequence)] IReadOnlyList<RecordId> Explosions,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId Rain,
     IReadOnlyList<TimedSound> Thunder,
-    RecordId Title,
-    RecordId Credits,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId Title,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId Credits,
     IReadOnlyList<BodyKind?> Kinds,
     BodySounds? Body = null);
 
 /// <summary>A sound and how many ticks it's let play before it's stopped (<c>RenderSky</c>, <c>0x8001D840</c>: 240, 360, 420 and 360 for the thunders).</summary>
-public sealed record TimedSound(RecordId Sound, int Ticks);
+public sealed record TimedSound([property: RefersTo(RecordTypes.Sequence)] RecordId Sound, int Ticks);
 
 /// <summary>
 /// A point in a body's animation that plays a sound (an audio key, <c>AudioKeys.PlayEntityKey</c>): on the tick the
 /// animation started by <paramref name="Request"/> reaches <c>Frac / 65500</c> of its length, at least its first frame.
 /// </summary>
 /// <param name="Sounds">One plays at random. With none, the body's weapon's sound plays, in combat.</param>
-public sealed record SoundKey([property: KeepZero] int Frac, RecordId Request, IReadOnlyList<RecordId> Sounds);
+public sealed record SoundKey([property: KeepZero] int Frac, [property: RefersTo(RecordTypes.Request)] RecordId Request, [property: RefersTo(RecordTypes.Sequence)] IReadOnlyList<RecordId> Sounds);
 
 /// <summary>A body's sounds: its kind, which its footsteps go by, and its voice's and weapon's keys.</summary>
 /// <param name="Kind">An index into <see cref="SoundsRecord.Kinds"/>. Kind 0 makes no sound at all.</param>
@@ -83,13 +83,13 @@ public sealed record FootstepSurface(SoundKey? Sneak, SoundKey? Walk, SoundKey? 
 /// <param name="CheatAccepted">A cheat code is accepted.</param>
 /// <param name="CheatRejected">A cheat code is rejected.</param>
 public sealed record MenuSounds(
-    RecordId Cursor,
-    RecordId PageCursor,
-    RecordId Accept,
-    RecordId Back,
-    RecordId TabBack,
-    RecordId TabForward,
-    RecordId Member,
-    RecordId LevelUp,
-    RecordId CheatAccepted,
-    RecordId CheatRejected);
+    [property: RefersTo(RecordTypes.Sequence)] RecordId Cursor,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId PageCursor,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId Accept,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId Back,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId TabBack,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId TabForward,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId Member,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId LevelUp,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId CheatAccepted,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId CheatRejected);

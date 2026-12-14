@@ -36,10 +36,10 @@ public sealed record ScriptRecord(
     ScriptMode Mode,
     [property: KeyedList(nameof(ScriptNode.Index)), JsonPropertyOrder(1)] IReadOnlyList<ScriptNode> Nodes,
     string? Label = null,
-    IReadOnlyList<RecordId>? Actors = null,
-    RecordId? DoneFlag = null,
-    RecordId? Backdrop = null,
-    RecordId? BattleFlag = null,
+    [property: RefersTo(RecordTypes.Entity)] IReadOnlyList<RecordId>? Actors = null,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? DoneFlag = null,
+    [property: RefersTo(RecordTypes.Backdrop)] RecordId? Backdrop = null,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? BattleFlag = null,
     bool Rest = false,
     BattleRules? BattleRules = null);
 
@@ -92,7 +92,7 @@ public sealed record ScriptNode(
     [property: JsonPropertyOrder(-1)] int Index,
     [property: JsonPropertyOrder(-1)] ScriptNodeKind Kind,
     string Text = "",
-    [property: JsonPropertyOrder(-1)] RecordId? Speaker = null,
+    [property: RefersTo(RecordTypes.Entity), JsonPropertyOrder(-1)] RecordId? Speaker = null,
     IReadOnlyList<ScriptOp>? Setup = null,
     ScriptOp? Condition = null,
     ScriptOp? Effect = null,

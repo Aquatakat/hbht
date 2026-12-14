@@ -364,7 +364,7 @@ internal static class WorldImporter
         {
             var animation = Graphics.Borg6Animation.Parse(archive.Read(f.Animation));
             return new TitleFlycam(RecordId.Hex(RecordTypes.Scene, animation.Scene), RecordId.Hex(RecordTypes.Animation, f.Animation),
-                animation.Length, MapImporter.ChunkId(MapSet.Overworld, f.Row, f.Column), MapImporter.ChunkId(MapSet.Overworld, f.OriginRow, f.OriginColumn));
+                animation.Length, MapImporter.ChunkId(MapSet.Overworld, f.Row, f.Column), new Cell(f.OriginRow, f.OriginColumn));
         })]);
 
     /// <summary>

@@ -22,7 +22,7 @@ public sealed class ItemAndEntityRecordTests : IDisposable
     [Fact]
     public void AWeaponNeedsItsWeaponFieldsAndNoOtherKindHasThem()
     {
-        var problems = _temp.Aidyn(("items.json", Items)).Validate().Problems;
+        var problems = _temp.Aidyn(("items.json", Items)).ValidateHeld().Problems;
 
         Assert.Equal(["aidyn:item/0x0713 weapon", "aidyn:item/0x0C01 weapon"],
             problems.Select(p => $"{p.Record} {p.Path}").Order(StringComparer.Ordinal));
@@ -40,7 +40,7 @@ public sealed class ItemAndEntityRecordTests : IDisposable
                   "attributes": {}, "skills": {}, "weaponSkills": {}, "spells": [], "weapons": {},
                   "armor": null, "shield": null, "protection": 0, "damage": 2, "morale": 0, "resistances": [], "experience": 0, "chest": null } },
             ]
-            """)).Validate().Problems;
+            """)).ValidateHeld().Problems;
 
         Assert.Equal(["aidyn:entity/0x023F trainsAs", "aidyn:entity/0x1402 combat", "aidyn:entity/0x1402 trainsFree"],
             problems.Select(p => $"{p.Record} {p.Path}").Order(StringComparer.Ordinal));
@@ -69,7 +69,7 @@ public sealed class ItemAndEntityRecordTests : IDisposable
         Assert.Null(sheet.SkillLevel(RecordId.Parse("aidyn:skill/0")));
         Assert.Equal(3, sheet.SkillLevel(RecordId.Parse("aidyn:weaponskill/11")));
         Assert.Equal(RecordId.Parse("aidyn:item/0x0712"), sheet.Weapons.AsEnemy);
-        Assert.Empty(set.Validate().Problems);
+        Assert.Empty(set.ValidateHeld().Problems);
     }
 
     [Fact]

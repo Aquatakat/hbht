@@ -80,7 +80,7 @@ public sealed class LazyLoadingTests : IDisposable
         Assert.All(other.IdsOf(RecordTypes.Chunk), id => Assert.True(other.IsRead(id)));
 
         var validated = PluginSet.Load([Base()]);
-        Assert.True(validated.Validate().IsClean);
+        Assert.True(validated.ValidateHeld().IsClean);
         Assert.All(validated.IdsOf(RecordTypes.Chunk), id => Assert.True(validated.IsRead(id)));
         Assert.True(validated.IsRead(script));
     }
@@ -113,7 +113,7 @@ public sealed class LazyLoadingTests : IDisposable
     {
         var set = PluginSet.Load([Base(("chunks/8/E07.json", Chunk("aidyn:chunk/8/F08", 8, 6, 8)))]);
         var wrong = Id("aidyn:chunk/8/E07");
-        var problem = Assert.Single(set.Validate().Problems);
+        var problem = Assert.Single(set.ValidateHeld().Problems);
         Assert.Equal(wrong, problem.Record);
         Assert.Equal("aidyn", problem.Plugin);
         Assert.Contains("its path names aidyn:chunk/8/E07", problem.Message, StringComparison.Ordinal);
@@ -193,7 +193,7 @@ public sealed class LazyLoadingTests : IDisposable
         Assert.Equal([Id("aidyn:chunk/8/C05"), Id("aidyn:chunk/8/D06"), isle], index.In(Id("aidyn:mapset/8")));
         Assert.Equal("mymod:mapobject/hermit_isle/3", ChunkRecord.ObjectId(isle, 3).ToString());
         Assert.IsType<SavePointObject>(ChunkRecord.Find(set, ChunkRecord.ObjectId(isle, 3)));
-        Assert.True(set.Validate().IsClean);
+        Assert.True(set.ValidateHeld().IsClean);
     }
 
     [Fact]
@@ -210,7 +210,7 @@ public sealed class LazyLoadingTests : IDisposable
         Assert.Equal(Id("mymod:chunk/usurper"), loser);
         Assert.Equal(Id("aidyn:chunk/8/C05"), holder);
 
-        var problem = Assert.Single(set.Validate().Problems);
+        var problem = Assert.Single(set.ValidateHeld().Problems);
         Assert.Equal(Id("mymod:chunk/usurper"), problem.Record);
         Assert.Equal("mymod", problem.Plugin);
         Assert.Equal("It claims the cell aidyn:chunk/8/C05 already has.", problem.Message);
@@ -220,7 +220,7 @@ public sealed class LazyLoadingTests : IDisposable
     public void ABaseChunkWhoseFieldsDisagreeWithItsIdIsAProblem()
     {
         var set = PluginSet.Load([Base(("chunks/8/E07.json", Chunk("aidyn:chunk/8/E07", 8, 5, 8)))]);
-        var problem = Assert.Single(set.Validate().Problems);
+        var problem = Assert.Single(set.ValidateHeld().Problems);
         Assert.Equal(Id("aidyn:chunk/8/E07"), problem.Record);
         Assert.Contains("A base chunk's ID names its cell", problem.Message, StringComparison.Ordinal);
     }
@@ -234,7 +234,7 @@ public sealed class LazyLoadingTests : IDisposable
             Door(2, "disagree", """, "destination": "aidyn:chunk/8/D06", "arrival": "aidyn:mapobject/8/C05/1" """),
             Door(3, "destination", """, "destination": "aidyn:chunk/8/D06" """)) + "]";
         var set = PluginSet.Load([Base(("chunks/8/E07.json", Chunk("aidyn:chunk/8/E07", 8, 5, 7, objects)))]);
-        var problems = set.Validate().Problems;
+        var problems = set.ValidateHeld().Problems;
         Assert.Equal(2, problems.Count);
         Assert.Contains(problems, p => p.Path == "objects[0]" && p.Message == "A teleporter needs a destination or an arrival.");
         Assert.Contains(problems, p => p.Path == "objects[2]"

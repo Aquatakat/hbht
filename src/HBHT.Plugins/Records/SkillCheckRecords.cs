@@ -92,7 +92,7 @@ public sealed record SkillCheck(
     SkillCheckWho Who = SkillCheckWho.MostSkilled,
     bool Living = false,
     int PerLevel = 0,
-    IReadOnlyDictionary<RecordId, int>? Stats = null,
+    [property: RefersTo(RecordTypes.Stat)] IReadOnlyDictionary<RecordId, int>? Stats = null,
     int Plus = 0,
     bool Summed = false,
     bool Inverted = false,

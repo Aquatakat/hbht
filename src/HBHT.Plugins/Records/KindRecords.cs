@@ -17,8 +17,8 @@ namespace HBHT.Plugins.Records;
 /// (<c>SaveParty::LoadSpellsFromSchool</c>, <c>LoadAlaron</c>; docs/systems/magic.md#the-records): Chaos's are Star, Elemental, Naming and Necromancy. With
 /// none, its own.
 /// </param>
-public sealed record SchoolRecord(RecordId Id, string Name, RecordId? Icon = null, bool LearnsEverySchool = false,
-    IReadOnlyList<RecordId>? Spellbook = null);
+public sealed record SchoolRecord(RecordId Id, string Name, [property: RefersTo(RecordTypes.Image)] RecordId? Icon = null, bool LearnsEverySchool = false,
+    [property: RefersTo(RecordTypes.School)] IReadOnlyList<RecordId>? Spellbook = null);
 
 /// <summary>
 /// An aspect (<c>aidyn:aspect/n</c>, docs/systems/magic.md#the-records), by the original's number: 1 Lunar and 2 Solar (0, "Neutral", is no record, and no
@@ -38,7 +38,7 @@ public sealed record SchoolRecord(RecordId Id, string Name, RecordId? Icon = nul
 /// The same by the moon's phase, 0 new to 3 full: Lunar's (<c>0x800D29CC</c>, <c>Combatant.CastChance</c>, <c>0x80063CA0</c>). With
 /// <paramref name="Casting"/> too, the two multiply.
 /// </param>
-public sealed record AspectRecord(RecordId Id, string Name, string Needed, RecordId? Icon = null, DayFactors? Fighting = null,
+public sealed record AspectRecord(RecordId Id, string Name, string Needed, [property: RefersTo(RecordTypes.Image)] RecordId? Icon = null, DayFactors? Fighting = null,
     DayFactors? Casting = null, IReadOnlyList<float>? CastingByMoon = null)
 {
     /// <summary>The moon's phases, which <see cref="CastingByMoon"/> has a factor for each of.</summary>
@@ -89,8 +89,8 @@ public sealed record DayFactors(float Morning = 1, float Midday = 1, float After
 /// <param name="School">A resistance to it meets every spell of this school (<c>Combatant.SpellResistanceApplies</c>, <c>0x80061C5C</c>; docs/systems/magic.md#the-records).</param>
 /// <param name="Aspect">A resistance to it meets every spell of this aspect: Solar's and Lunar's.</param>
 /// <param name="EverySpell">A resistance to it meets any spell: Magic's.</param>
-public sealed record ElementRecord(RecordId Id, string Name, IReadOnlyList<RecordId>? Covers = null, RecordId? School = null,
-    RecordId? Aspect = null, bool EverySpell = false)
+public sealed record ElementRecord(RecordId Id, string Name, [property: RefersTo(RecordTypes.Element)] IReadOnlyList<RecordId>? Covers = null, [property: RefersTo(RecordTypes.School)] RecordId? School = null,
+    [property: RefersTo(RecordTypes.Aspect)] RecordId? Aspect = null, bool EverySpell = false)
 {
     /// <summary>Whether a resistance to this element meets damage of <paramref name="element"/>: its own, or one it covers.</summary>
     public bool Meets(RecordId element) => element == Id || Covers?.Contains(element) == true;
@@ -117,7 +117,7 @@ public sealed record ElementRecord(RecordId Id, string Name, IReadOnlyList<Recor
 /// (the <see cref="SkillChecks.Harvest"/> check), whatever its lock, trap and loot, and it's gone.
 /// </param>
 /// <param name="Sound">What plays as it's opened or harvested (<c>aidyn:sequence/0x…</c>), or null for nothing.</param>
-public sealed record ContainerKindRecord(RecordId Id, string Name, bool Stays = false, RecordId? Harvest = null, RecordId? Sound = null);
+public sealed record ContainerKindRecord(RecordId Id, string Name, bool Stays = false, [property: RefersTo(RecordTypes.Item)] RecordId? Harvest = null, [property: RefersTo(RecordTypes.Sequence)] RecordId? Sound = null);
 
 /// <summary>
 /// An animation request (<c>aidyn:request/n</c>, docs/formats/actors.md): the number the game asks a body's actor for, by the original's

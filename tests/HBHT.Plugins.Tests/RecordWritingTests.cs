@@ -82,6 +82,6 @@ public sealed class RecordWritingTests : IDisposable
         var chunk = set.Get<ChunkRecord>(RecordId.Parse("aidyn:chunk/0/I08"));
         Assert.Equal(7, Assert.IsType<ContainerObject>(Assert.Single(chunk.Objects)).Gold);
         Assert.Equal(["mymod"], set.Setters(chunk.Id, "objects[4]"));
-        Assert.Empty(set.Validate().Problems.Select(p => p.ToString()));
+        Assert.Empty(set.ValidateHeld().Problems.Select(p => p.ToString()));
     }
 }

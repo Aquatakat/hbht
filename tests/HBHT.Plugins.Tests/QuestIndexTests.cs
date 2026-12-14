@@ -141,7 +141,7 @@ public sealed class QuestIndexTests : IDisposable
               { "id": "aidyn:flag/5", "formula": { "kind": "Logic", "op": "Not", "operand": 0, "inputs": [ "aidyn:flag/0" ],
                 "check": { "op": "check.world", "value": "Season" } } },
             ]
-            """)).Validate().Problems;
+            """)).ValidateHeld().Problems;
 
         Assert.Equal(["aidyn:flag/1 formula.check", "aidyn:flag/2 formula.op", "aidyn:flag/3 formula.check", "aidyn:flag/4 formula.inputs", "aidyn:flag/5 formula.check"],
             problems.Select(p => $"{p.Record} {p.Path}").Order(StringComparer.Ordinal));

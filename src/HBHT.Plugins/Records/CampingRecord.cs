@@ -29,13 +29,13 @@ namespace HBHT.Plugins.Records;
 public sealed record CampingRecord(
     RecordId Id,
     string CannotCamp,
-    RecordId Ambushes,
-    RecordId Skill,
+    [property: RefersTo(RecordTypes.Flag)] RecordId Ambushes,
+    [property: RefersTo(RecordTypes.Skill)] RecordId Skill,
     int AmbushBase,
     int SkillCap,
     float AmbushScale,
     float Heal,
     int Hours,
-    RecordId Checking,
-    RecordId Campsite,
+    [property: RefersTo(RecordTypes.Flag)] RecordId Checking,
+    [property: RefersTo(RecordTypes.MapObject)] RecordId Campsite,
     IReadOnlyList<int> AmbushLevels);

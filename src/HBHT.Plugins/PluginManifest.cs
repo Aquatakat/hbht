@@ -223,8 +223,11 @@ public static class BasePlugin
     /// none, nothing, zero or false (docs/systems/plugins.md#how-records-are-written), and drops the fields nothing read: a chunk's <c>borg</c>,
     /// an item's <c>aiSpreadOrder</c>, a school's <c>dispellable</c>, the inventory's <c>defaultIcon</c>, the sky's sun and moon <c>height</c>,
     /// a request's <c>description</c>, an emitter's <c>textureSlot</c>, a map object's <c>reachable</c> and a footstep surface's <c>keys</c>.
+    /// 105 writes a title fly-through's <c>origin</c> as a cell, <c>{ "row", "column" }</c>, in place of a chunk ID no chunk had, and no
+    /// <c>actor.hold</c> of a spell ID (docs/systems/scripts.md), so that every reference names a record or asset there is
+    /// (docs/systems/plugins.md#references).
     /// </summary>
-    public const int ImporterVersion = 104;
+    public const int ImporterVersion = 105;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

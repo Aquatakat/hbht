@@ -95,7 +95,7 @@ public abstract record Transition
 
     /// <summary>
     /// A fly-through starts on the title, its scenery the Overworld's chunks about it in a zone engine of its own (<c>Title.StartScenery</c>).
-    /// Its animation's coordinates are from the corner of its origin chunk (<see cref="TitleFlycam.OriginRow"/>): <paramref name="Corner"/> in the world's.
+    /// Its animation's coordinates are from the corner of its origin chunk (<see cref="TitleFlycam.Origin"/>): <paramref name="Corner"/> in the world's.
     /// </summary>
     public sealed record StartTitleScenery(TitleFlycam Flycam, ZoneEngine Scenery, System.Numerics.Vector3 Corner) : Transition;
 

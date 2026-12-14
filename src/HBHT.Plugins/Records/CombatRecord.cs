@@ -53,8 +53,8 @@ namespace HBHT.Plugins.Records;
 /// </param>
 public sealed record CombatRecord(
     RecordId Id,
-    RecordId Fallback,
-    RecordId DefaultArena,
+    [property: RefersTo(RecordTypes.Entity)] RecordId Fallback,
+    [property: RefersTo(RecordTypes.Chunk)] RecordId DefaultArena,
     int LootGoldMultiplier,
     CombatText Text,
     RoundRules Round,
@@ -65,12 +65,12 @@ public sealed record CombatRecord(
     GameOverScene? GameOver = null,
     ShadowRule? Shadow = null,
     Hitting? Hitting = null,
-    RecordId? Ai = null,
+    [property: RefersTo(RecordTypes.Ai)] RecordId? Ai = null,
     SpawnRules? Spawns = null,
     BattleFleeing? Fleeing = null,
     BattleLoss Loses = BattleLoss.Leader,
     CombatVisuals? Visuals = null,
-    RecordId? FlaskSkill = null);
+    [property: RefersTo(RecordTypes.WeaponSkill)] RecordId? FlaskSkill = null);
 
 /// <summary>
 /// What a battle draws that's no one record's (docs/systems/combat-actions.md#what-the-bodies-hold, docs/systems/combat.md#the-combat-struct):
@@ -94,12 +94,12 @@ public sealed record CombatRecord(
 /// radius of 0.55, at scale and height 1. Every base entity has a body, so only a mod's can want it.
 /// </param>
 public sealed record CombatVisuals(
-    RecordId Flask,
-    RecordId Notes,
+    [property: RefersTo(RecordTypes.Scene)] RecordId Flask,
+    [property: RefersTo(RecordTypes.Scene)] RecordId Notes,
     float NotesRaise,
-    RecordId Ring,
-    RecordId Aim,
-    IReadOnlyList<RecordId> Digits,
+    [property: RefersTo(RecordTypes.Scene)] RecordId Ring,
+    [property: RefersTo(RecordTypes.Scene)] RecordId Aim,
+    [property: RefersTo(RecordTypes.Texture)] IReadOnlyList<RecordId> Digits,
     HeldLocators Locators,
     EntityBody NoBody);
 
@@ -134,7 +134,7 @@ public sealed record HeldLocators([property: KeepZero] int Hand, [property: Keep
 /// <param name="Dexterity">Its base Dexterity as it's made while the party carries the item, which gives it the turns to reach him.</param>
 /// <param name="Boost">What the merger gains.</param>
 /// <param name="Harms">Whom its aura hurts (<c>Combat.ShadowAura</c>): all but those of chaos. With none, everyone.</param>
-public sealed record ShadowRule(RecordId Entity, RecordId Item, RecordId Merges, float Radius, int VanishRounds, float MergeReach,
+public sealed record ShadowRule([property: RefersTo(RecordTypes.Entity)] RecordId Entity, [property: RefersTo(RecordTypes.Item)] RecordId Item, [property: RefersTo(RecordTypes.Entity)] RecordId Merges, float Radius, int VanishRounds, float MergeReach,
     int Dexterity, ShadowBoost Boost, TargetFilter? Harms = null);
 
 /// <summary>
@@ -143,16 +143,16 @@ public sealed record ShadowRule(RecordId Entity, RecordId Item, RecordId Merges,
 /// <paramref name="Least"/> if that isn't positive; each of the Shadow's spells learned, or raised the same way to at most
 /// <paramref name="SpellCap"/>; then <paramref name="Flag"/> set.
 /// </summary>
-public sealed record ShadowBoost(IReadOnlyList<StatGain> Stats, int Protection, int Least, int SpellCap, RecordId Flag);
+public sealed record ShadowBoost(IReadOnlyList<StatGain> Stats, int Protection, int Least, int SpellCap, [property: RefersTo(RecordTypes.Flag)] RecordId Flag);
 
 /// <summary>A stat (<c>aidyn:stat/n</c>) raised by so much.</summary>
-public sealed record StatGain(RecordId Stat, int Amount);
+public sealed record StatGain([property: RefersTo(RecordTypes.Stat)] RecordId Stat, int Amount);
 
 /// <summary>
 /// The game over: the script of the script object <paramref name="From"/> (the Dreamscape's), started from it as a cut-scene. The
 /// original names the script and starts it from the first script object in the Dreamscape's map that plays it, which the importer finds.
 /// </summary>
-public sealed record GameOverScene(RecordId From);
+public sealed record GameOverScene([property: RefersTo(RecordTypes.MapObject)] RecordId From);
 
 /// <summary>
 /// How a battle ended: what <c>battle.ended</c>'s <see cref="ScriptOp.CheckOutcome"/> asks, and what the core carries out after it
@@ -214,7 +214,7 @@ public enum BattleOutcome
 /// The hour of the next day a non-lethal loss moves the clock on to, whatever the hour (<c>World.SetDate</c>, <c>0x8007B914</c>): the Goblin
 /// Ambush's 6. With none, the clock stays where it is.
 /// </param>
-public sealed record BattleRules(bool? Flee = null, bool NonLethal = false, bool QuietVictory = false, RecordId? Speaker = null,
+public sealed record BattleRules(bool? Flee = null, bool NonLethal = false, bool QuietVictory = false, [property: RefersTo(RecordTypes.Entity)] RecordId? Speaker = null,
     bool HealsLeader = false, KeelOver? KeelOver = null, string? SparedLine = null, int SparedFrames = BattleRules.DefaultSparedFrames,
     int? Wakes = null)
 {
@@ -227,7 +227,7 @@ public sealed record BattleRules(bool? Flee = null, bool NonLethal = false, bool
 /// Alaron): each blow that would hurt <paramref name="Member"/> takes 1 hit point instead, and the <paramref name="Hits"/>th takes its
 /// Strength to 0, so it can't act.
 /// </summary>
-public sealed record KeelOver(RecordId Member, int Hits);
+public sealed record KeelOver([property: RefersTo(RecordTypes.Entity)] RecordId Member, int Hits);
 
 /// <summary>
 /// The combat menus' words and Sense Aura's, which 1.0 keeps as C strings in its code segment, not in a string table; the skills'

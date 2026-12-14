@@ -182,11 +182,14 @@ public class ScriptImportTests
         // Second effects 1.0 never runs.
         Assert.Equal([(1076, 33), (1901, 88), (1906, 78), (3626, 78)], report.DeadEffects.OrderBy(d => d));
         Assert.Equal(212, report.Unknown53);
-        // The one op that names no record: script 1796's node 35 checks 0x04AE, an ID with no record, so it has no condition.
-        var dropped = Assert.Single(report.Dropped);
-        Assert.Contains("1796 node 35", dropped, StringComparison.Ordinal);
+        // The ops that name no record: script 1796's node 35 checks 0x04AE, an ID with no record, so it has no condition, and
+        // script 1076 shows spell IDs past the spells (0x03EB, 0x03ED), which have no model to hold.
+        Assert.Equal(3, report.Dropped.Count);
+        var dropped = Assert.Single(report.Dropped, d => d.Contains("1796 node 35", StringComparison.Ordinal));
         Assert.Contains("CheckItem(1198)", dropped, StringComparison.Ordinal);
         Assert.Null(ByNumber(1796).Nodes[35].Condition);
+        Assert.Single(report.Dropped, d => d.Contains("ShowItem(1003)", StringComparison.Ordinal));
+        Assert.Single(report.Dropped, d => d.Contains("ShowItem(1005)", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -371,8 +374,7 @@ public class ScriptImportTests
             .Where(id => id.Type is RecordTypes.Entity or RecordTypes.Item or RecordTypes.Spell)
             .Distinct().ToList();
         Assert.NotEmpty(named);
-        // Scene 1076 shows two "spells", which have no model, so nothing shows (get_item_borg5).
-        Assert.Equal(["aidyn:spell/0x03EB", "aidyn:spell/0x03ED"],
-            named.Where(id => !names.ContainsKey(id)).Select(id => id.ToString()).Order());
+        // Scene 1076's two "spells", which have no model, so nothing shows (get_item_borg5), aren't written.
+        Assert.DoesNotContain(named, id => !names.ContainsKey(id));
     }
 }

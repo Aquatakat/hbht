@@ -33,14 +33,14 @@ namespace HBHT.Plugins.Records;
 /// </param>
 public sealed record NewGameRecord(
     RecordId Id,
-    RecordId Chunk,
+    [property: RefersTo(RecordTypes.Chunk)] RecordId Chunk,
     Vector2 Position,
     float Height,
-    RecordId Leader,
+    [property: RefersTo(RecordTypes.Entity)] RecordId Leader,
     uint Gold,
     StartDate Date,
     Vector3 Wind,
-    RecordId? FirstWeather = null);
+    [property: RefersTo(RecordTypes.Terrain)] RecordId? FirstWeather = null);
 
 /// <summary>A date and hour on the calendar (<see cref="CalendarRecord"/>), each counted from 0.</summary>
 /// <param name="Week">The week of the season.</param>

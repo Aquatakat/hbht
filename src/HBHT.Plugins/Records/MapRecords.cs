@@ -31,7 +31,7 @@ public sealed record MapSetRecord(
     RecordId Id,
     string Label,
     float CellSize,
-    IReadOnlyList<RecordId>? Music = null,
+    [property: RefersTo(RecordTypes.Sequence)] IReadOnlyList<RecordId>? Music = null,
     [property: KeyedList(nameof(SpawnPoint.Portal))] IReadOnlyList<SpawnPoint>? Spawns = null,
     MinimapPlan? Minimap = null,
     float? MinPlayerRadius = null)
@@ -98,20 +98,20 @@ public sealed record SpawnPoint(int Portal, [property: KeepZero] int Row, [prope
 /// <param name="Grid">The objects each cell of the chunk's collision grid lists, or none for a chunk without one.</param>
 public sealed record ChunkRecord(
     RecordId Id,
-    RecordId MapSet,
+    [property: RefersTo(RecordTypes.MapSet)] RecordId MapSet,
     [property: KeepZero] int Row,
     [property: KeepZero] int Column,
-    RecordId Terrain,
+    [property: RefersTo(RecordTypes.Terrain)] RecordId Terrain,
     [property: KeyedList(nameof(MapObject.Index)), JsonPropertyOrder(2)] IReadOnlyList<MapObject> Objects,
-    RecordId? Collision = null,
-    RecordId? Scene = null,
-    RecordId? AltScene = null,
-    RecordId? Music = null,
-    RecordId? Region = null,
+    [property: RefersTo(RecordTypes.Collision)] RecordId? Collision = null,
+    [property: RefersTo(RecordTypes.Scene)] RecordId? Scene = null,
+    [property: RefersTo(RecordTypes.Scene)] RecordId? AltScene = null,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId? Music = null,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? Region = null,
     SceneSwap? Swap = null,
-    RecordId? Fill = null,
+    [property: RefersTo(RecordTypes.Fill)] RecordId? Fill = null,
     bool Extended = false,
-    IReadOnlyList<RecordId>? Shows = null,
+    [property: RefersTo(RecordTypes.Chunk)] IReadOnlyList<RecordId>? Shows = null,
     [property: JsonPropertyOrder(1)] ObjectGrid? Grid = null)
 {
     /// <summary>
@@ -237,13 +237,13 @@ public sealed record MinimapPlan(IReadOnlyList<MinimapSection> Sections, IReadOn
 /// <param name="Row">The row in its map set, counting from 1 for A, of the chunk the piece is for.</param>
 /// <param name="Group">Pieces drawn together: a floor or a building.</param>
 /// <param name="Seen">Whether it's seen from the start.</param>
-public sealed record MinimapSection([property: KeepZero] int Row, [property: KeepZero] int Column, [property: KeepZero] int Group, RecordId Image, [property: KeepZero] int X, [property: KeepZero] int Y, bool Seen = false);
+public sealed record MinimapSection([property: KeepZero] int Row, [property: KeepZero] int Column, [property: KeepZero] int Group, [property: RefersTo(RecordTypes.Image)] RecordId Image, [property: KeepZero] int X, [property: KeepZero] int Y, bool Seen = false);
 
 /// <summary>
 /// In the chunk at <paramref name="Row"/> and <paramref name="Column"/> of its map set, chooses piece <paramref name="Section"/>, or
 /// none when it's null, while <paramref name="Flag"/> is set and the player is within <paramref name="Bounds"/>.
 /// </summary>
-public sealed record MinimapRule([property: KeepZero] int Row, [property: KeepZero] int Column, int? Section, RecordId? Flag = null, IReadOnlyList<MinimapBound>? Bounds = null);
+public sealed record MinimapRule([property: KeepZero] int Row, [property: KeepZero] int Column, int? Section, [property: RefersTo(RecordTypes.Flag)] RecordId? Flag = null, IReadOnlyList<MinimapBound>? Bounds = null);
 
 /// <summary>A bound on where the player stands in the chunk, in its own coordinates: below a value, above one, or both.</summary>
 public sealed record MinimapBound(MinimapAxis Axis, float? Below = null, float? Above = null);
@@ -298,7 +298,7 @@ public sealed record ObjectGrid(Vector2 Origin, Vector2 CellSize, int Columns, i
 }
 
 /// <summary>A condition on an event flag: true when the flag's value differs from <see cref="Invert"/>.</summary>
-public sealed record FlagGate(RecordId Flag, bool Invert = false);
+public sealed record FlagGate([property: RefersTo(RecordTypes.Flag)] RecordId Flag, bool Invert = false);
 
 /// <summary>
 /// The scenes a chunk draws in place of its own while a flag holds, such as the lighthouse's lit ones
@@ -307,10 +307,10 @@ public sealed record FlagGate(RecordId Flag, bool Invert = false);
 /// <param name="While">The flag, read as the chunk loads.</param>
 /// <param name="Scene">Its scenery then, as <see cref="ChunkRecord.Scene"/>.</param>
 /// <param name="AltScene">Its see-through scenery then, as <see cref="ChunkRecord.AltScene"/>.</param>
-public sealed record SceneSwap(FlagGate While, RecordId? Scene, RecordId? AltScene);
+public sealed record SceneSwap(FlagGate While, [property: RefersTo(RecordTypes.Scene)] RecordId? Scene, [property: RefersTo(RecordTypes.Scene)] RecordId? AltScene);
 
 /// <summary>A flag an object writes when it's used: it sets it, or clears it if <see cref="Clear"/>.</summary>
-public sealed record FlagWrite(RecordId Flag, bool Clear = false);
+public sealed record FlagWrite([property: RefersTo(RecordTypes.Flag)] RecordId Flag, bool Clear = false);
 
 /// <summary>
 /// A placed map object: a voxel in the original (<c>aidyn:mapobject/&lt;chunk&gt;/&lt;index&gt;</c>, docs/formats/maps.md#chunks-in-the-base-plugin). The flag slots are the
@@ -374,6 +374,7 @@ public record MapObject(
     /// tripwire animates, the game follows links from object to object until it reaches one of the
     /// type it wants (<c>GetVoxelObjectFromLink</c>, checked in 1.0's code).
     /// </summary>
+    [RefersTo(RecordTypes.MapObject)]
     [JsonPropertyOrder(1)]
     public RecordId? Link { get; init; }
 }
@@ -404,7 +405,7 @@ public enum SceneObjectFlags
 /// <summary>A model, or one level of detail of one.</summary>
 /// <param name="Model">A scene, or an actor.</param>
 /// <param name="DrawDistance">Drawn out to this far from the camera, and from 2 short of the previous level's distance.</param>
-public sealed record SceneModel(RecordId Model, float DrawDistance)
+public sealed record SceneModel([property: RefersTo(RecordTypes.Scene, RecordTypes.Actor)] RecordId Model, float DrawDistance)
 {
     /// <summary>
     /// The scene draws nothing: every draw is one the game skips, as a hidden model's. The first level of Oriana's
@@ -487,14 +488,14 @@ public sealed record ContainerObject(
     Vector3 Position,
     float Radius,
     FlagGate? Visible,
-    RecordId Kind,
-    RecordId? Opened,
-    RecordId? Exploded,
+    [property: RefersTo(RecordTypes.ContainerKind)] RecordId Kind,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? Opened,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? Exploded,
     int LockLevel,
     int TrapLevel,
-    RecordId? Loot,
+    [property: RefersTo(RecordTypes.Loot)] RecordId? Loot,
     int Gold,
-    RecordId? Item,
+    [property: RefersTo(RecordTypes.Item)] RecordId? Item,
     float Reach = 2) : MapObject(Index, Position, Radius, Visible);
 
 /// <summary>How a light's colour changes (the original's <c>LightTypes</c>).</summary>
@@ -552,7 +553,7 @@ public sealed record SoundObject(
     Vector3 Position,
     float Radius,
     FlagGate? Visible,
-    RecordId Sound,
+    [property: RefersTo(RecordTypes.Sequence)] RecordId Sound,
     float Volume,
     float MinWait,
     float MaxWait,
@@ -585,12 +586,12 @@ public sealed record WanderNodeObject(
     float Chance,
     int Wait,
     WanderFlags Flags,
-    IReadOnlyList<RecordId> Next) : MapObject(Index, Position, Radius, Visible);
+    [property: RefersTo(RecordTypes.MapObject)] IReadOnlyList<RecordId> Next) : MapObject(Index, Position, Radius, Visible);
 
 /// <summary>One kind of enemy in a party.</summary>
 /// <param name="Min">How many a battle always has.</param>
 /// <param name="Max">How many it can have, with random extras.</param>
-public sealed record PartyEnemy(RecordId Entity, int Min, int Max);
+public sealed record PartyEnemy([property: RefersTo(RecordTypes.Entity)] RecordId Entity, int Min, int Max);
 
 /// <summary>The original's <c>monsterparty_dat.flags</c>.</summary>
 [Flags]
@@ -620,8 +621,8 @@ public abstract record PartyObject(
     Vector3 Position,
     float Radius,
     FlagGate? Visible,
-    [property: JsonPropertyOrder(-1)] RecordId Entity,
-    [property: JsonPropertyOrder(-1)] RecordId? Home,
+    [property: RefersTo(RecordTypes.Entity), JsonPropertyOrder(-1)] RecordId Entity,
+    [property: RefersTo(RecordTypes.MapObject), JsonPropertyOrder(-1)] RecordId? Home,
     [property: JsonPropertyOrder(-1)] PartyFlags Flags) : MapObject(Index, Position, Radius, Visible)
 {
     /// <summary>Who fights the party in a battle with it. An npc whose script starts no battle has none.</summary>
@@ -664,6 +665,7 @@ public abstract record PartyObject(
 
     /// <summary>The wanderers record it notices and hunts by, or null for <see cref="WanderersRecord.Default"/> (docs/systems/wanderers.md#wandering-noticing-and-chasing).</summary>
     [JsonPropertyOrder(1)]
+    [RefersTo(RecordTypes.Wanderers)]
     public RecordId? Wanderers { get; init; }
 }
 
@@ -685,7 +687,7 @@ public sealed record EncounterObject(
     RecordId? Home,
     PartyFlags Flags,
     IReadOnlyList<PartyEnemy> Enemies,
-    RecordId? Loot,
+    [property: RefersTo(RecordTypes.Item)] RecordId? Loot,
     int MinSize,
     int MaxSize) : PartyObject(Index, Position, Radius, Visible, Entity, Home, Flags)
 {
@@ -724,7 +726,7 @@ public sealed record NpcObject(
     RecordId Entity,
     RecordId? Home,
     PartyFlags Flags,
-    RecordId Script) : PartyObject(Index, Position, Radius, Visible, Entity, Home, Flags)
+    [property: RefersTo(RecordTypes.Script)] RecordId Script) : PartyObject(Index, Position, Radius, Visible, Entity, Home, Flags)
 {
     /// <summary>
     /// Who fights the party when its script starts a battle, or none. The original gives every npc a list, most naming only the npc
@@ -734,6 +736,7 @@ public sealed record NpcObject(
     public IReadOnlyList<PartyEnemy>? Enemies { get; init; }
 
     /// <summary>A loot table the party drops in its battle, besides its enemies', or a single item.</summary>
+    [RefersTo(RecordTypes.Item)]
     public RecordId? Loot { get; init; }
 
     /// <summary>A battle with fewer enemies than this, after the random extras, has none. 0 if not given.</summary>
@@ -743,6 +746,7 @@ public sealed record NpcObject(
     public int MaxSize { get; init; }
 
     /// <summary>The flag winning the battle its script starts sets (the original's flag C), which the battle's rules keyed on.</summary>
+    [RefersTo(RecordTypes.Flag)]
     public RecordId? BattleFlag { get; init; }
 
     /// <summary>
@@ -751,6 +755,7 @@ public sealed record NpcObject(
     /// (Keelin's in Terminor C05; docs/systems/scripts.md). The importer sets it where the npc isn't silent, its cut-scene names a mark
     /// that marks 0 doesn't find in its chunk, and a script object in its chunk that plays the same script finds them all.
     /// </summary>
+    [RefersTo(RecordTypes.MapObject)]
     public RecordId? Stage { get; init; }
 
     [JsonIgnore]
@@ -820,16 +825,16 @@ public sealed record TeleporterObject(
     Vector3 Position,
     float Radius,
     FlagGate? Visible,
-    RecordId? Destination,
-    RecordId? Arrival,
-    RecordId? Camera,
+    [property: RefersTo(RecordTypes.Chunk)] RecordId? Destination,
+    [property: RefersTo(RecordTypes.MapObject)] RecordId? Arrival,
+    [property: RefersTo(RecordTypes.MapObject)] RecordId? Camera,
     int LockLevel,
-    RecordId? LockFlag,
-    RecordId? PickedFlag,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? LockFlag,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? PickedFlag,
     int TrapLevel,
-    RecordId? TrapFlag,
-    RecordId? DisarmFlag,
-    RecordId? SecretFlag,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? TrapFlag,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? DisarmFlag,
+    [property: RefersTo(RecordTypes.Flag)] RecordId? SecretFlag,
     int SecretLevel,
     string Name) : MapObject(Index, Position, Radius, Visible)
 {
@@ -875,7 +880,7 @@ public sealed record CameraObject(
     Vector3 Position,
     float Radius,
     FlagGate? Visible,
-    RecordId? RefPoint,
+    [property: RefersTo(RecordTypes.MapObject)] RecordId? RefPoint,
     CameraFlags Flags,
     float Ticks = 0,
     [property: KeepZero] float Pitch = 0,
@@ -897,8 +902,8 @@ public sealed record ScriptObject(
     Vector3 Position,
     float Radius,
     FlagGate? Visible,
-    RecordId Plays,
-    RecordId? Stage,
+    [property: RefersTo(RecordTypes.Script)] RecordId Plays,
+    [property: RefersTo(RecordTypes.Chunk)] RecordId? Stage,
     [property: KeepZero] int Marks,
     string Name) : MapObject(Index, Position, Radius, Visible);
 
@@ -927,10 +932,10 @@ public sealed record TripwireObject(
 public record TripwireAction;
 
 /// <summary>Sets a flag.</summary>
-public sealed record SetFlagAction(RecordId Flag) : TripwireAction;
+public sealed record SetFlagAction([property: RefersTo(RecordTypes.Flag)] RecordId Flag) : TripwireAction;
 
 /// <summary>Asks the tripwire's linked model, an actor, for an animation request.</summary>
-public sealed record AnimateAction(RecordId Request) : TripwireAction;
+public sealed record AnimateAction([property: RefersTo(RecordTypes.Request)] RecordId Request) : TripwireAction;
 
 /// <summary>
 /// Changes the collision flags of the chunk's toggle triangles with id <see cref="Toggle"/>: ANDs them with <see cref="KeepFlags"/>,

@@ -6,7 +6,7 @@ namespace HBHT.Plugins.Records;
 /// How much map objects remember, and for how long (docs/systems/saves.md#map-objects-memory): conversations', containers', beaten npcs' and
 /// encounters' and put-out lights' alike, so no one system's. The game needs it.
 /// </param>
-public sealed record GameRecord(RecordId Id, RecordId Help, MemoryRules? Memory = null);
+public sealed record GameRecord(RecordId Id, [property: RefersTo(RecordTypes.Script)] RecordId Help, MemoryRules? Memory = null);
 
 /// <summary>
 /// What map objects remember (the original's <c>VoxelChart</c>, <c>MapObjectMemory.Write</c>, <c>0x80056950</c>): how many memories it

@@ -74,7 +74,7 @@ public enum AiStyle
 public sealed record AiStyles(CleverRule Clever, IReadOnlyList<StyleRow> Table);
 
 /// <summary>A combatant is clever with a base <paramref name="Stat"/> of <paramref name="Least"/> or more: 1.0's Intelligence 15.</summary>
-public sealed record CleverRule(RecordId Stat, int Least);
+public sealed record CleverRule([property: RefersTo(RecordTypes.Stat)] RecordId Stat, int Least);
 
 /// <summary>A row of the style table: <paramref name="Style"/> for a combatant its conditions all hold for.</summary>
 /// <param name="Weapon">What it wields: none, a weapon with no range, or one with range.</param>
@@ -194,7 +194,7 @@ public sealed record MoraleRoll(int Dice, int Sides);
 /// Who leads the enemies: the first on the field, unless a later one has strictly more of the base <paramref name="Stat"/>
 /// (1.0's Intelligence). Its morale moves the others' (<see cref="MoraleCondition.LeaderMorale"/>).
 /// </summary>
-public sealed record LeaderRule(RecordId Stat);
+public sealed record LeaderRule([property: RefersTo(RecordTypes.Stat)] RecordId Stat);
 
 /// <summary>A flight (<c>EnemyAI.StartFleeing</c>, <c>0x8005B9E4</c>, and its walk).</summary>
 /// <param name="Turns">The turns it lasts: it leaves on the last if it hasn't before: 4.</param>

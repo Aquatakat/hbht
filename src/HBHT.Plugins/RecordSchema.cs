@@ -19,6 +19,20 @@ public sealed class KeyedListAttribute(params string[] keys) : Attribute
 }
 
 /// <summary>
+/// Marks a record's property that holds record IDs (a <see cref="RecordId"/>, a nullable one, a list of them, or a map keyed by them
+/// or holding them) with the record types its IDs may name, by their <see cref="RecordTypes"/> names: <c>[property: RefersTo(RecordTypes.Scene,
+/// RecordTypes.Actor)]</c>. <see cref="PluginSet.Validate"/> refuses an ID of another type, or one no plugin has
+/// (docs/systems/plugins.md#references), and the JSON Schema says the types (<see cref="RecordSchema.JsonSchema"/>). Every such property of a
+/// record type says it, but a record's own <c>id</c>: a test holds them to it.
+/// </summary>
+/// <param name="types">The types its IDs may name, at least one.</param>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class RefersToAttribute(params string[] types) : Attribute
+{
+    public IReadOnlyList<string> Types { get; } = types;
+}
+
+/// <summary>
 /// What the record types say about their JSON, read from the serializer's own metadata so that the merge and the
 /// record types can't drift: each property's JSON name and type, which lists are keyed and by what, and which
 /// class a polymorphic object's discriminator names.
@@ -50,8 +64,15 @@ public static class RecordSchema
         public string Describe => Keys.Count == 1 ? Keys[0] : string.Join(", ", Keys.Take(Keys.Count - 1)) + " and " + Keys[^1];
     }
 
-    /// <summary>A property as JSON: its name there, its type, and how its list is keyed, if it's a keyed list.</summary>
-    public sealed record Property(string Name, Type Type, KeyedList? Keyed);
+    /// <summary>
+    /// A property as JSON: its name there, its type, how its list is keyed, if it's a keyed list, the C# property it is, and the record
+    /// types its IDs may name (<see cref="RefersToAttribute"/>), or null for a property that holds none.
+    /// </summary>
+    public sealed record Property(string Name, Type Type, KeyedList? Keyed, PropertyInfo? Member = null, IReadOnlyList<string>? Targets = null)
+    {
+        /// <summary>Whether its value holds record IDs: an ID, or a list or map with them in it (<see cref="HoldsIds"/>).</summary>
+        public bool HoldsIds => RecordSchema.HoldsIds(Type);
+    }
 
     private static readonly ConcurrentDictionary<Type, IReadOnlyDictionary<string, Property>> _properties = new();
 
@@ -72,7 +93,18 @@ public static class RecordSchema
                     ?? throw new InvalidOperationException($"{t.Name}.{p.Name} is marked keyed but isn't a list.");
                 list = new KeyedList(element, [.. keyed.Keys.Select(k => JsonName(element, k))]);
             }
-            properties[p.Name] = new Property(p.Name, p.PropertyType, list);
+            var member = p.AttributeProvider as PropertyInfo;
+            var refers = member?.GetCustomAttribute<RefersToAttribute>(inherit: true);
+            if (refers is not null)
+            {
+                if (!HoldsIds(p.PropertyType))
+                    throw new InvalidOperationException($"{t.Name}.{p.Name} says what it refers to but holds no record ID.");
+                if (refers.Types.Count == 0)
+                    throw new InvalidOperationException($"{t.Name}.{p.Name} says it refers to no type.");
+                if (refers.Types.FirstOrDefault(n => !RecordTypes.IsKnown(n)) is { } unknown)
+                    throw new InvalidOperationException($"{t.Name}.{p.Name} refers to \"{unknown}\", which isn't a record type.");
+            }
+            properties[p.Name] = new Property(p.Name, p.PropertyType, list, member, refers?.Types);
         }
         return properties;
     });
@@ -106,6 +138,123 @@ public static class RecordSchema
         PluginJson.Options.GetTypeInfo(type).PolymorphismOptions is { } p
             ? [.. p.DerivedTypes.Select(d => ((string)d.TypeDiscriminator!, d.DerivedType))]
             : [];
+
+    /// <summary>
+    /// Whether a property of <paramref name="type"/> holds record IDs itself, not through an object of its own: a <see cref="RecordId"/>, a
+    /// nullable one, or a list or map with them as elements, keys or values, however deep.
+    /// </summary>
+    public static bool HoldsIds(Type type)
+    {
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        if (type == typeof(RecordId))
+            return true;
+        if (DictionaryTypes(type) is { } kv)
+            return HoldsIds(kv.Key) || HoldsIds(kv.Value);
+        return ElementType(type) is { } element && HoldsIds(element);
+    }
+
+    /// <summary>A map type's key and value types, or null for a type that isn't a map.</summary>
+    public static (Type Key, Type Value)? DictionaryTypes(Type type)
+    {
+        var map = type.IsGenericType && type.GetGenericTypeDefinition() is var g && (g == typeof(IReadOnlyDictionary<,>) || g == typeof(IDictionary<,>))
+            ? type
+            : type.GetInterfaces().FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>));
+        return map is null ? null : (map.GetGenericArguments()[0], map.GetGenericArguments()[1]);
+    }
+
+    /// <summary>An ID a record holds: where (a setter path, as <see cref="FieldConflict.Path"/> spells them), its text, and the property it's in.</summary>
+    public readonly record struct Reference(string Path, string Text, Property Property);
+
+    /// <summary>
+    /// Every record ID that <paramref name="json"/>, an object of <paramref name="type"/>, holds in a property that holds IDs
+    /// (<see cref="Property.HoldsIds"/>), however deep, by the kinds its discriminators name: a map's keys and values among them, but not a
+    /// record's own <c>id</c>. Text that isn't
+    /// a string where an ID goes is passed over, for strict reading to refuse.
+    /// </summary>
+    public static IEnumerable<Reference> References(JsonObject json, Type type) => References(json, type, "");
+
+    private static IEnumerable<Reference> References(JsonObject json, Type type, string prefix)
+    {
+        type = Concrete(type, json);
+        foreach (var (field, value) in json)
+        {
+            // A record's own ID is no reference.
+            if (value is null || prefix.Length == 0 && field == "id" || Find(type, field) is not { } property)
+                continue;
+            var path = prefix + field;
+            if (property.HoldsIds)
+            {
+                foreach (var (at, text) in Ids(value, property.Type, path))
+                    yield return new Reference(at, text, property);
+            }
+            else if (value is JsonArray elements && ElementType(property.Type) is { } elementType)
+            {
+                for (var i = 0; i < elements.Count; i++)
+                {
+                    if (elements[i] is JsonObject o)
+                    {
+                        var key = property.Keyed?.KeyOf(o) ?? i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        foreach (var r in References(o, elementType, $"{path}[{key}]."))
+                            yield return r;
+                    }
+                }
+            }
+            else if (value is JsonObject nested && DictionaryTypes(Nullable.GetUnderlyingType(property.Type) ?? property.Type) is { } map)
+            {
+                // A map of objects, such as the combat record's paces: each value's own IDs.
+                foreach (var (key, item) in nested)
+                {
+                    if (item is JsonObject o)
+                    {
+                        foreach (var r in References(o, map.Value, $"{path}.{key}."))
+                            yield return r;
+                    }
+                }
+            }
+            else if (value is JsonObject o)
+            {
+                foreach (var r in References(o, property.Type, path + "."))
+                    yield return r;
+            }
+        }
+    }
+
+    // The IDs in a value of a type that holds them: the value itself, a list's elements, a map's keys and values.
+    private static IEnumerable<(string Path, string Text)> Ids(JsonNode value, Type type, string path)
+    {
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        if (type == typeof(RecordId))
+        {
+            if (value is JsonValue v && v.TryGetValue(out string? text))
+                yield return (path, text);
+        }
+        else if (DictionaryTypes(type) is { } map)
+        {
+            if (value is not JsonObject o)
+                yield break;
+            foreach (var (key, item) in o)
+            {
+                if (HoldsIds(map.Key))
+                    yield return ($"{path}.{key}", key);
+                if (item is not null && HoldsIds(map.Value))
+                {
+                    foreach (var r in Ids(item, map.Value, $"{path}.{key}"))
+                        yield return r;
+                }
+            }
+        }
+        else if (ElementType(type) is { } element && value is JsonArray elements)
+        {
+            for (var i = 0; i < elements.Count; i++)
+            {
+                if (elements[i] is { } item)
+                {
+                    foreach (var r in Ids(item, element, $"{path}[{i}]"))
+                        yield return r;
+                }
+            }
+        }
+    }
 
     /// <summary>The element type of a list type, or null for a type that isn't one.</summary>
     public static Type? ElementType(Type type)

@@ -27,7 +27,7 @@ internal static class BattleNumberRules
         var round = combat.Round;
         if (Held(round.TurnsBy) is { } turnsBy)
             yield return ("round.turnsBy", turnsBy);
-        else if (set.TryGet<StatRecord>(round.TurnsBy) is { } stat && stat.Turns is not { Count: > 0 })
+        else if (round.TurnsBy.Type == RecordTypes.Stat && set.TryGet<StatRecord>(round.TurnsBy) is { } stat && stat.Turns is not { Count: > 0 })
             yield return ("round.turnsBy", $"{round.TurnsBy} gives no turns a round: its record needs its turns.");
         for (var i = 0; i < round.Acting.Count; i++)
         {
@@ -40,7 +40,7 @@ internal static class BattleNumberRules
         var field = combat.Field;
         if (Held(field.By) is { } fieldBy)
             yield return ("field.by", fieldBy);
-        else if (set.TryGet<StatRecord>(field.By) is { } stat && stat.Field is not { Count: > 0 })
+        else if (field.By.Type == RecordTypes.Stat && set.TryGet<StatRecord>(field.By) is { } stat && stat.Field is not { Count: > 0 })
             yield return ("field.by", $"{field.By} gives no field: its record needs its field.");
         if (field.Held < 0 || field.Held > field.Most)
             yield return ("field.held", "A field held is from 0 cells to the most a field has.");
@@ -82,6 +82,5 @@ internal static class BattleNumberRules
 
     /// <summary>What's wrong with a stat a battle reads of a combatant: characters hold the original's seven alone (docs/systems/characters.md#the-records).</summary>
     private static string? Held(RecordId stat) =>
-        stat.Type != RecordTypes.Stat ? $"{stat} isn't a stat."
-            : stat.Namespace != RecordId.BaseNamespace ? $"{stat} is a stat no character holds: they hold the original's alone." : null;
+        stat.Type == RecordTypes.Stat && stat.Namespace != RecordId.BaseNamespace ? $"{stat} is a stat no character holds: they hold the original's alone." : null;
 }

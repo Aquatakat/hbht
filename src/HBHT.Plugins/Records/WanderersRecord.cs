@@ -48,13 +48,13 @@ public sealed record NoticeRules(
     [property: KeyedList(nameof(NoticeRange.Request))] IReadOnlyList<NoticeRange> Ranges,
     NoticeShare Otherwise,
     float Lose,
-    RecordId? Stat = null);
+    [property: RefersTo(RecordTypes.Stat)] RecordId? Stat = null);
 
 /// <summary>A hunter's range while the player asks for a request, as a share of its walking range.</summary>
 /// <param name="Request">What he asks for (<c>aidyn:request/n</c>).</param>
 /// <param name="Times">The share of the walking range.</param>
 /// <param name="Sneak">Whether it's also times what the party's skill at hiding leaves (<see cref="SneakRule"/>), after the share.</param>
-public sealed record NoticeRange(RecordId Request, float Times, bool Sneak = false);
+public sealed record NoticeRange([property: RefersTo(RecordTypes.Request)] RecordId Request, float Times, bool Sneak = false);
 
 /// <summary>A hunter's range while the player asks for a request no row names.</summary>
 /// <param name="Times">The share of the walking range.</param>
@@ -68,7 +68,7 @@ public sealed record NoticeShare(float Times, bool Sneak = false);
 /// <param name="Skill">The skill that hides the party: Stealth (<c>aidyn:skill/7</c>).</param>
 /// <param name="Full">The level that hides as much as it can: 10 (<c>0x800CD950</c>).</param>
 /// <param name="Most">The most it takes away: 0.8 (<c>0x800CD980</c>, the argument <c>Wanderer.Tick</c> passes).</param>
-public sealed record SneakRule(RecordId Skill, float Full, float Most);
+public sealed record SneakRule([property: RefersTo(RecordTypes.Skill, RecordTypes.WeaponSkill)] RecordId Skill, float Full, float Most);
 
 /// <summary>How a chase goes.</summary>
 /// <param name="Within">How near the player a chasing hunter runs: 2 (<c>0x8000FC18</c>'s immediate).</param>

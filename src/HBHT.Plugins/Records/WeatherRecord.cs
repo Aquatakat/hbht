@@ -62,7 +62,7 @@ public sealed record WeatherRecord(
     float LightningShare,
     int SkyChange,
     PrecipitationArea Area,
-    RecordId? RainSky = null,
+    [property: RefersTo(RecordTypes.Image)] RecordId? RainSky = null,
     PrecipitationLook? Rain = null,
     PrecipitationLook? Snow = null);
 
@@ -90,8 +90,8 @@ public sealed record WeatherRange([property: KeepZero] float Min, [property: Kee
 /// <param name="SplashFade">The share of its colour a splash fades by a tick: 1/120 (<c>MakeSplash</c>'s immediate), so to black over its life.</param>
 /// <param name="SplashShrink">What the splashes' emitter takes off each one's scale a tick: 1/120 (<c>0x800ce0c8</c>), so 0.75 is nothing at 90.</param>
 public sealed record PrecipitationLook(
-    RecordId Drop,
-    RecordId Splash,
+    [property: RefersTo(RecordTypes.Texture)] RecordId Drop,
+    [property: RefersTo(RecordTypes.Texture)] RecordId Splash,
     FloatColor Color,
     bool Splashes,
     double Fall,

@@ -243,6 +243,13 @@ internal static class ScriptImporter
 
     private static RecordId? Entity(Borg13Op op) => DbRecordIds.For(new ItemId(op.Value));
 
+    /// <summary>
+    /// What op 51 holds: an item, whose model the original finds by its DB type (<c>ItemTables.ItemModels</c>, <c>0x8006d018</c>, a table
+    /// at <c>0x800d2fac</c>). It has no model for another type, so the op holds nothing: script 1076's spell IDs 0x03EB and 0x03ED, past the
+    /// spells, are dropped.
+    /// </summary>
+    private static RecordId? HeldItem(Borg13Op op) => Entity(op) is { Type: RecordTypes.Item } item ? item : null;
+
     /// <summary>An op that needs a record or an actor, or nothing and a line in the report if it has none.</summary>
     private static ScriptOp? Need<T>(T? value, Func<T, ScriptOp> op, Borg13Op raw, string where, Report report) where T : struct =>
         value is { } v ? op(v) : Drop(raw, where, report);
@@ -321,7 +328,7 @@ internal static class ScriptImporter
         Borg13Opcode.RemoveMember => Need(Entity(op), e => new ScriptOp.PartyRemoveMember(e), op, where, report),
         Borg13Opcode.RandomLine => new ScriptOp.ScriptRandomLine(RecordId.Hex(RecordTypes.Script, op.Value),
             blanks.GetValueOrDefault(op.Value) is > 0 and var blank ? 1 + blank : null),
-        Borg13Opcode.ShowItem => speaker is { } holder && Entity(op) is { } item ? new ScriptOp.ActorHold(holder, item) : Drop(op, where, report),
+        Borg13Opcode.ShowItem => speaker is { } holder && HeldItem(op) is { } item ? new ScriptOp.ActorHold(holder, item) : Drop(op, where, report),
         Borg13Opcode.HideItem => Need(speaker, a => new ScriptOp.ActorPutAway(a), op, where, report),
         // Party::CampHeal's whole heal (the table {1.0, 0.5} at 0x800d386c), and GameState.Lapse's eight hours (0x8007c098).
         Borg13Opcode.CampHeal => new ScriptOp.PartyCampHeal(Heal: 1, Hours: 8),

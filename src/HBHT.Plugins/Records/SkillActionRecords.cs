@@ -42,7 +42,7 @@ public sealed record SkillAction(
     SkillActionPlaces In,
     ActionTarget? Target = null,
     string? BattleName = null,
-    RecordId? Icon = null,
+    [property: RefersTo(RecordTypes.Image)] RecordId? Icon = null,
     [property: KeyedList(nameof(Ingredient.Item))] IReadOnlyList<Ingredient>? Uses = null,
     SkillStamina? Offered = null,
     SkillStamina? Stamina = null,

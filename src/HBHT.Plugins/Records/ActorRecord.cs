@@ -9,7 +9,7 @@ namespace HBHT.Plugins.Records;
 /// The scene transform drawn with its position zeroed. Its motion moves the actor instead.
 /// </param>
 /// <param name="Head">A head drawn on the actor, which it turns to look at things nearby.</param>
-public sealed record ActorRecord(RecordId Id, RecordId Scene, [property: KeepZero] int RootTransform, [property: KeepZero] int InitialState, IReadOnlyList<ActorState> States,
+public sealed record ActorRecord(RecordId Id, [property: RefersTo(RecordTypes.Scene)] RecordId Scene, [property: KeepZero] int RootTransform, [property: KeepZero] int InitialState, IReadOnlyList<ActorState> States,
     ActorHead? Head = null);
 
 /// <summary>
@@ -17,16 +17,16 @@ public sealed record ActorRecord(RecordId Id, RecordId Scene, [property: KeepZer
 /// has only a placeholder at the neck (<c>Actor::ChangeAppearance</c>, <c>some_borg5</c>).
 /// </summary>
 /// <param name="Locator">The locator of the actor's scene it sits on, and faces along.</param>
-public sealed record ActorHead(RecordId Scene, [property: KeepZero] int Locator);
+public sealed record ActorHead([property: RefersTo(RecordTypes.Scene)] RecordId Scene, [property: KeepZero] int Locator);
 
 /// <param name="Branches">Tried in order when the animation ends, or when the request changes.</param>
-public sealed record ActorState(RecordId Animation, IReadOnlyList<ActorBranch> Branches);
+public sealed record ActorState([property: RefersTo(RecordTypes.Animation)] RecordId Animation, IReadOnlyList<ActorBranch> Branches);
 
 /// <summary>
 /// A way out of a state: taken for <see cref="Request"/> (<c>aidyn:request/n</c>; none is any, the original's 255) with a chance in 100.
 /// </summary>
 /// <param name="Interrupts">Rolled for as soon as the request changes, not only when the animation ends.</param>
-public sealed record ActorBranch(RecordId? Request, int Chance, bool Interrupts, [property: KeepZero] int State)
+public sealed record ActorBranch([property: RefersTo(RecordTypes.Request)] RecordId? Request, int Chance, bool Interrupts, [property: KeepZero] int State)
 {
     /// <summary>The number its request is played by, or <see cref="Requests.Any"/> for any.</summary>
     [System.Text.Json.Serialization.JsonIgnore]

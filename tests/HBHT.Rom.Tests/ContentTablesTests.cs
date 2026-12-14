@@ -180,7 +180,7 @@ public class ContentTablesTests
             Assert.Equal(6, title.Flycams.Count);
             var first = title.Flycams[0];
             Assert.Equal(RecordId.Hex(RecordTypes.Animation, 0x21DC), first.Animation);
-            Assert.Equal((Ids.Chunk(0, "K09"), Ids.Chunk(0, "K06")), (first.Chunk, first.Origin));
+            Assert.Equal((Ids.Chunk(0, "K09"), new Cell(11, 6)), (first.Chunk, first.Origin));
             Assert.All(title.Flycams, f => Assert.Equal(RecordTypes.Scene, f.Scene.Type));
             // The Borg6s' lengths, which each fly-through fades out by.
             Assert.Equal([1561, 2631, 2181, 1601, 1853, 2401], title.Flycams.Select(f => f.Length));

@@ -24,7 +24,7 @@ namespace HBHT.Plugins.Records;
 /// </param>
 public sealed record FontRecord(
     RecordId Id,
-    RecordId Image,
+    [property: RefersTo(RecordTypes.Image)] RecordId Image,
     int Rows,
     int Columns,
     int CellWidth,

@@ -73,7 +73,7 @@ public sealed record ProtectionFormula(IReadOnlyList<FormulaTerm> Terms, IReadOn
 /// <see cref="Skill"/>, and at or under <see cref="Share"/> of the chance, has a second d100 taken off it, a critical. Its only
 /// effect is the bigger margin, and the log's line.
 /// </summary>
-public sealed record CriticalRoll(RecordId Skill, float Share);
+public sealed record CriticalRoll([property: RefersTo(RecordTypes.Skill, RecordTypes.WeaponSkill)] RecordId Skill, float Share);
 
 /// <summary>
 /// What a formula reads (<see cref="IFormulaRead"/>): a stat or a skill by its record, or one of these. Each is of the attacker, or of
@@ -183,12 +183,12 @@ public interface IFormulaRead
 /// <param name="Times">What it's multiplied by; none, 1. A negative takes it off.</param>
 /// <param name="Over">What it's divided by first; none, not divided.</param>
 public sealed record FormulaTerm(
-    RecordId? Stat = null,
-    RecordId? Skill = null,
+    [property: RefersTo(RecordTypes.Stat)] RecordId? Stat = null,
+    [property: RefersTo(RecordTypes.Skill, RecordTypes.WeaponSkill)] RecordId? Skill = null,
     FormulaQuantity? Of = null,
     bool Base = false,
     bool Target = false,
-    RecordId? BySkill = null,
+    [property: RefersTo(RecordTypes.Skill, RecordTypes.WeaponSkill)] RecordId? BySkill = null,
     int Less = 0,
     int? Over = null,
     int? Times = null,
@@ -206,8 +206,8 @@ public sealed record FormulaFactor(
     float? Times = null,
     float? Per = null,
     float? Share = null,
-    RecordId? Stat = null,
-    RecordId? Skill = null,
+    [property: RefersTo(RecordTypes.Stat)] RecordId? Stat = null,
+    [property: RefersTo(RecordTypes.Skill, RecordTypes.WeaponSkill)] RecordId? Skill = null,
     FormulaQuantity? Of = null,
     bool Base = false,
     bool Target = false,

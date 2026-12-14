@@ -55,8 +55,6 @@ internal static class BattleSetupRules
             yield return ("spawns.reserves", "The reserves need a set to come in at.");
         foreach (var (request, pace) in spawns.Paces)
         {
-            if (request.Type != RecordTypes.Request)
-                yield return ($"spawns.paces.{request}", $"A pace is noted by what the player's doing, and {request} isn't a request.");
             if (pace < 0 || pace >= spawns.Sets.Count)
                 yield return ($"spawns.paces.{request}", $"A pace is one the sets have a set for: 0 to {spawns.Sets.Count - 1}.");
         }

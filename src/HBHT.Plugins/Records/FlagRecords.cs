@@ -23,7 +23,7 @@ public sealed record FlagRecord(
     string? Label = null,
     bool Initial = false,
     FlagFormula? Formula = null,
-    RecordId? Journal = null);
+    [property: RefersTo(RecordTypes.Journal)] RecordId? Journal = null);
 
 /// <summary>How a derived flag's inputs are combined (the original's <c>event_flag_typeA</c>).</summary>
 public enum FlagFormulaKind
@@ -65,6 +65,7 @@ public enum FlagOperation
 /// <param name="Check">A check flag's condition op, one that runs in a formula (<see cref="OpUse.Formula"/>).</param>
 public sealed record FlagFormula(FlagFormulaKind Kind, FlagOperation Op, [property: KeepZero] int Operand, IReadOnlyList<RecordId>? Inputs = null, ScriptOp? Check = null)
 {
+    [RefersTo(RecordTypes.Flag)]
     public IReadOnlyList<RecordId> Inputs { get; init; } = Inputs ?? [];
 
     /// <summary>What it tests, without its inputs' IDs, such as "any of 3 set" or "5 as bits > 20".</summary>
@@ -129,4 +130,4 @@ public sealed record JournalRecord(RecordId Id, string Text);
 /// A flag the engine reads: while it's set, party skill checks in scripts roll 0–21. A debug
 /// option that nothing in the game sets.
 /// </param>
-public sealed record StateFlagsRecord(RecordId Id, RecordId NewJournalEntry, RecordId? RandomSkillChecks = null);
+public sealed record StateFlagsRecord(RecordId Id, [property: RefersTo(RecordTypes.Flag)] RecordId NewJournalEntry, [property: RefersTo(RecordTypes.Flag)] RecordId? RandomSkillChecks = null);

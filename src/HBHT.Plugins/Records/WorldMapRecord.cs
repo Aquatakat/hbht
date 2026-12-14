@@ -17,14 +17,14 @@ public sealed record WorldMapRecord(
     RecordId Id,
     [property: KeyedList(nameof(MapPiece.Flag))] IReadOnlyList<MapPiece> Pieces,
     [property: KeyedList(nameof(MapTown.Image))] IReadOnlyList<MapTown> Towns,
-    RecordId Marker,
-    RecordId MapSet,
+    [property: RefersTo(RecordTypes.Image)] RecordId Marker,
+    [property: RefersTo(RecordTypes.MapSet)] RecordId MapSet,
     Vector2 Origin,
     [property: KeepZero] int FirstColumn,
     Vector2 Step);
 
 /// <summary>A region of the world map, shown while <paramref name="Flag"/> is set.</summary>
-public sealed record MapPiece(RecordId Flag, RecordId Image, [property: KeepZero] int X, [property: KeepZero] int Y);
+public sealed record MapPiece([property: RefersTo(RecordTypes.Flag)] RecordId Flag, [property: RefersTo(RecordTypes.Image)] RecordId Image, [property: KeepZero] int X, [property: KeepZero] int Y);
 
 /// <summary>A town's name and dot on the world map.</summary>
-public sealed record MapTown(RecordId Image, [property: KeepZero] int X, [property: KeepZero] int Y);
+public sealed record MapTown([property: RefersTo(RecordTypes.Image)] RecordId Image, [property: KeepZero] int X, [property: KeepZero] int Y);

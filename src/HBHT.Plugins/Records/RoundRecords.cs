@@ -13,7 +13,7 @@ namespace HBHT.Plugins.Records;
 /// Willpower, Dexterity and Strength.
 /// </param>
 /// <param name="ClockTicks">The game ticks a turn moves the clock on (<c>World.AdvanceTurn</c>, <c>0x8007C01C</c>): 600, ten in-game seconds.</param>
-public sealed record RoundRules(RecordId TurnsBy, IReadOnlyList<RecordId> Acting, int ClockTicks);
+public sealed record RoundRules([property: RefersTo(RecordTypes.Stat)] RecordId TurnsBy, [property: RefersTo(RecordTypes.Stat)] IReadOnlyList<RecordId> Acting, int ClockTicks);
 
 /// <summary>
 /// One of a stat's bands of turns a round: from a value of <paramref name="From"/> up to the next band's, <paramref name="Turns"/> a
@@ -38,7 +38,7 @@ public sealed record TurnBand([property: KeepZero] int From, int Turns, int? Alt
 /// A ranged weapon that doesn't strike in melee too shoots at a target more than this many whole cells away
 /// (<c>Combatant.CanReachWithWeapon</c>): 2.
 /// </param>
-public sealed record FieldRules(RecordId By, int Most, int Held, float Reach, int ShootBeyond);
+public sealed record FieldRules([property: RefersTo(RecordTypes.Stat)] RecordId By, int Most, int Held, float Reach, int ShootBeyond);
 
 /// <summary>How many enemies a battle has (docs/systems/combat.md#a-turn), on the combat record (<see cref="CombatRecord.Enemies"/>).</summary>
 /// <param name="Most">The most an enemy list comes to (<c>BattleSetup.FillEnemies</c>, <c>0x80009374</c>): 12, which is all there's room for.</param>

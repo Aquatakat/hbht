@@ -32,8 +32,6 @@ internal static class HittingRules
             }
             if (attack.Critical is { } critical)
             {
-                if (!IsSkill(critical.Skill))
-                    yield return ($"{at}.critical.skill", "A critical roll is turned by a skill or a weapon skill.");
                 if (critical.Share < 0)
                     yield return ($"{at}.critical.share", "A critical roll's share of the chance isn't below 0.");
             }
@@ -82,7 +80,7 @@ internal static class HittingRules
         var reads = Reads(term);
         if (reads == 0 && term.Plus == 0)
             yield return "A term reads a stat, a skill or a quantity (of), or is a constant (plus).";
-        if (term.BySkill is { } by && (reads == 0 || !IsSkill(by)))
+        if (term.BySkill is not null && reads == 0)
             yield return "bySkill multiplies what a term reads by a skill's or weapon skill's level.";
         if (term.Over is < 1)
             yield return "A term is divided (over) by 1 at least.";
@@ -118,10 +116,6 @@ internal static class HittingRules
     {
         if (Reads(read) > 1)
             yield return "A term or factor reads one thing: a stat, a skill or a quantity (of).";
-        if (read.Stat is { } stat && stat.Type != RecordTypes.Stat)
-            yield return $"{stat} isn't a stat.";
-        if (read.Skill is { } skill && !IsSkill(skill))
-            yield return $"{skill} isn't a skill or a weapon skill.";
         if (read.Of == FormulaQuantity.Tier && read.Stat is null)
             yield return "A tier is of a stat: name it (stat).";
         if (read.Base && (read.Stat is null || read.Of is not null))
@@ -152,5 +146,4 @@ internal static class HittingRules
             yield return "A distance (beyond) isn't below 0 cells.";
     }
 
-    private static bool IsSkill(RecordId id) => id.Type is RecordTypes.Skill or RecordTypes.WeaponSkill;
 }
