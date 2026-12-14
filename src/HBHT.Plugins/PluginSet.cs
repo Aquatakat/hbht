@@ -251,7 +251,9 @@ public sealed class PluginSet
             object? record = null;
             try
             {
-                record = _typed.GetOrAdd((id, type), static (_, arg) => arg.json.Deserialize(arg.type, PluginJson.Strict)!, (json, type));
+                // Read strictly even if a lenient read (TryGet, or a rule over an earlier record) has kept the record already,
+                // which a GetOrAdd alone would hand back unchecked; the record kept is still the first one read.
+                record = _typed.GetOrAdd((id, type), json.Deserialize(type, PluginJson.Strict)!);
             }
             catch (JsonException e)
             {
