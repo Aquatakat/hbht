@@ -19,9 +19,9 @@ public class ScriptRunnerTests
     private static readonly RecordId Rumours = RecordId.Hex(RecordTypes.Script, 0x0325);
 
     /// <summary>Plain flags 0–9, with 1 set; 9 is the new journal entry flag.</summary>
-    private static FlagNetwork Flags() => new(Enumerable.Range(0, 10).Select(i => new FlagRecord(Flag(i), Initial: i == 1)), Flag(9));
+    internal static FlagNetwork Flags() => new(Enumerable.Range(0, 10).Select(i => new FlagRecord(Flag(i), Initial: i == 1)), Flag(9));
 
-    private sealed class World : IScriptWorld
+    internal sealed class World : IScriptWorld
     {
         public HashSet<RecordId> Members { get; } = [];
         public HashSet<RecordId> Items { get; } = [];
@@ -61,7 +61,7 @@ public class ScriptRunnerTests
         }
     }
 
-    private sealed class Host : IScriptHost
+    internal sealed class Host : IScriptHost
     {
         public List<ScriptCue> Cues { get; } = [];
         public void Cue(ScriptCue cue) => Cues.Add(cue);

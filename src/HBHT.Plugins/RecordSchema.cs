@@ -16,6 +16,26 @@ namespace HBHT.Plugins;
 public sealed class KeyedListAttribute(params string[] keys) : Attribute
 {
     public IReadOnlyList<string> Keys { get; } = keys;
+
+    /// <summary>
+    /// Whether its one key, an integer, is also the element's position, which the engine finds it by: a script's nodes. The record's
+    /// definer numbers its elements; a plugin that patches one in names it in its own namespace (<c>"mymod:offerWork"</c>), and the
+    /// loader gives it a position after the numbered ones (<see cref="PositionalLists"/>). Only a record's top-level list is positional.
+    /// </summary>
+    public bool Positional { get; init; }
+}
+
+/// <summary>
+/// Marks a property whose integers name elements of the record's positional list (<see cref="KeyedListAttribute.Positional"/>) by their
+/// keys: a script node's <c>index</c> and <c>links</c>. Each may be a number or a plugin's name for an element; the record is read
+/// with the names turned into positions (<see cref="PositionalLists.Resolve"/>), and <see cref="PluginSet.Validate"/> refuses a key
+/// that names no element.
+/// </summary>
+/// <param name="list">The positional list's JSON name, a top-level field of the record, such as <c>nodes</c>.</param>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class KeyOfAttribute(string list) : Attribute
+{
+    public string List { get; } = list;
 }
 
 /// <summary>
@@ -40,7 +60,8 @@ public sealed class RefersToAttribute(params string[] types) : Attribute
 public static class RecordSchema
 {
     /// <summary>A keyed list's element type and the JSON names of the fields that identify an element.</summary>
-    public sealed record KeyedList(Type ElementType, IReadOnlyList<string> Keys)
+    /// <param name="Positional">Whether its key is its element's position (<see cref="KeyedListAttribute.Positional"/>).</param>
+    public sealed record KeyedList(Type ElementType, IReadOnlyList<string> Keys, bool Positional = false)
     {
         /// <summary>
         /// An element's key as the setter paths spell it, such as <c>12</c> or <c>9,8</c>: its key fields' values, joined by
@@ -68,7 +89,8 @@ public static class RecordSchema
     /// A property as JSON: its name there, its type, how its list is keyed, if it's a keyed list, the C# property it is, and the record
     /// types its IDs may name (<see cref="RefersToAttribute"/>), or null for a property that holds none.
     /// </summary>
-    public sealed record Property(string Name, Type Type, KeyedList? Keyed, PropertyInfo? Member = null, IReadOnlyList<string>? Targets = null)
+    /// <param name="KeyOf">The positional list whose keys its integers are (<see cref="KeyOfAttribute"/>), or null.</param>
+    public sealed record Property(string Name, Type Type, KeyedList? Keyed, PropertyInfo? Member = null, IReadOnlyList<string>? Targets = null, string? KeyOf = null)
     {
         /// <summary>Whether its value holds record IDs: an ID, or a list or map with them in it (<see cref="HoldsIds"/>).</summary>
         public bool HoldsIds => RecordSchema.HoldsIds(Type);
@@ -91,7 +113,9 @@ public static class RecordSchema
             {
                 var element = ElementType(p.PropertyType)
                     ?? throw new InvalidOperationException($"{t.Name}.{p.Name} is marked keyed but isn't a list.");
-                list = new KeyedList(element, [.. keyed.Keys.Select(k => JsonName(element, k))]);
+                list = new KeyedList(element, [.. keyed.Keys.Select(k => JsonName(element, k))], keyed.Positional);
+                if (keyed.Positional && keyed.Keys.Count != 1)
+                    throw new InvalidOperationException($"{t.Name}.{p.Name} is positional, so it has one key.");
             }
             var member = p.AttributeProvider as PropertyInfo;
             var refers = member?.GetCustomAttribute<RefersToAttribute>(inherit: true);
@@ -104,7 +128,7 @@ public static class RecordSchema
                 if (refers.Types.FirstOrDefault(n => !RecordTypes.IsKnown(n)) is { } unknown)
                     throw new InvalidOperationException($"{t.Name}.{p.Name} refers to \"{unknown}\", which isn't a record type.");
             }
-            properties[p.Name] = new Property(p.Name, p.PropertyType, list, member, refers?.Types);
+            properties[p.Name] = new Property(p.Name, p.PropertyType, list, member, refers?.Types, member?.GetCustomAttribute<KeyOfAttribute>(inherit: true)?.List);
         }
         return properties;
     });
@@ -256,6 +280,16 @@ public static class RecordSchema
         }
     }
 
+    /// <summary>
+    /// Whether a property is a plain list: a list that isn't keyed, a map or a string, which a patch replaces whole or edits with list
+    /// operations (<see cref="ListOps"/>).
+    /// </summary>
+    public static bool IsPlainList(Property property)
+    {
+        var type = Nullable.GetUnderlyingType(property.Type) ?? property.Type;
+        return property.Keyed is null && DictionaryTypes(type) is null && ElementType(type) is not null;
+    }
+
     /// <summary>The element type of a list type, or null for a type that isn't one.</summary>
     public static Type? ElementType(Type type)
     {
@@ -384,6 +418,10 @@ public static class RecordSchema
         if (patch)
         {
             Loosen(schema);
+            var moved = new List<(string From, string To)>();
+            PatchLists(schema, type, "#", moved);
+            // The exporter points a repeated type's schema at its first ($ref), which may have moved under an anyOf.
+            Repoint(schema, moved);
             properties.Remove("id");
             properties.Insert(1, "patch", IdSchema(nullable: false));
             schema["required"] = new JsonArray("patch");
@@ -481,6 +519,8 @@ public static class RecordSchema
                 schema["pattern"] = $"^{member}(, *{member})*$";
                 schema[FlagsKeyword] = new JsonArray([.. Enum.GetNames(e).Select(n => (JsonNode)n)]);
             }
+            if (property.KeyOf is not null)
+                schema = KeySchema(schema);
             if (property.Member is { } m && RecordDocs.Of(m) is { } description)
                 schema.Insert(0, "description", description);
             properties[name] = schema;
@@ -540,6 +580,120 @@ public static class RecordSchema
         ["minItems"] = count,
         ["maxItems"] = count,
     };
+
+    /// <summary>
+    /// A positional list's key, or a list of them (<see cref="KeyOfAttribute"/>): a number, or a plugin's name for an element
+    /// (<see cref="PositionalLists.NamePattern"/>).
+    /// </summary>
+    private static JsonObject KeySchema(JsonObject schema)
+    {
+        var key = new JsonObject
+        {
+            ["anyOf"] = new JsonArray(
+                new JsonObject { ["type"] = "integer", ["minimum"] = 0 },
+                new JsonObject { ["type"] = "string", ["pattern"] = PositionalLists.NamePattern }),
+        };
+        if (schema["items"] is JsonObject)
+        {
+            schema["items"] = key;
+            return schema;
+        }
+        if (schema["type"] is JsonArray types && types.Any(t => (string?)t == "null"))
+            ((JsonArray)key["anyOf"]!).Add(new JsonObject { ["type"] = "null" });
+        return key;
+    }
+
+    /// <summary>
+    /// Lets a patch's plain list (<see cref="IsPlainList"/>), in <paramref name="node"/>'s properties and theirs, be either a list, which
+    /// replaces it, or an object of list operations (<see cref="ListOps"/>) on elements of its kind.
+    /// </summary>
+    private static void PatchLists(JsonObject node, Type type, string pointer, List<(string From, string To)> moved)
+    {
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        if (node["anyOf"] is JsonArray branches && DiscriminatorField(type) is { } discriminator)
+        {
+            for (var i = 0; i < branches.Count; i++)
+            {
+                var kind = (string?)branches[i]?["properties"]?[discriminator]?["const"];
+                if (branches[i] is JsonObject branch && DerivedTypes(type).FirstOrDefault(d => d.Discriminator == kind).Type is { } derived)
+                    PatchLists(branch, derived, $"{pointer}/anyOf/{i}", moved);
+            }
+            return;
+        }
+        if (node["properties"] is not JsonObject properties)
+        {
+            if (node["items"] is JsonObject items && ElementType(type) is { } element)
+                PatchLists(items, element, pointer + "/items", moved);
+            else if (node["additionalProperties"] is JsonObject values && DictionaryTypes(type) is { } map)
+                PatchLists(values, map.Value, pointer + "/additionalProperties", moved);
+            return;
+        }
+        foreach (var (name, value) in properties.ToList())
+        {
+            if (Find(type, name) is not { } property || value is not JsonObject schema)
+                continue;
+            var at = $"{pointer}/properties/{name.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal)}";
+            PatchLists(schema, property.Type, at, moved);
+            if (!IsPlainList(property))
+                continue;
+            var items = schema["items"]?.DeepClone() ?? new JsonObject();
+            JsonObject Elements() => new() { ["type"] = "array", ["items"] = items.DeepClone() };
+            JsonObject Anchored() => new()
+            {
+                ["type"] = "object",
+                ["propertyNames"] = new JsonObject { ["pattern"] = "^(0|[1-9][0-9]*)$" },
+                ["additionalProperties"] = Elements(),
+            };
+            var operations = new JsonObject
+            {
+                ["type"] = "object",
+                ["description"] = "List operations, which edit the list and leave what other plugins added: $append and $prepend add elements at the ends, "
+                    + "$before and $after add them by an anchor, a position in the list as last written whole, and $remove takes anchors out.",
+                ["properties"] = new JsonObject
+                {
+                    [ListOps.Prepend] = Elements(),
+                    [ListOps.Before] = Anchored(),
+                    [ListOps.After] = Anchored(),
+                    [ListOps.Remove] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "integer", ["minimum"] = 0 } },
+                    [ListOps.Append] = Elements(),
+                },
+                ["additionalProperties"] = false,
+            };
+            var description = schema["description"]?.DeepClone();
+            schema.Remove("description");
+            var either = new JsonObject();
+            if (description is not null)
+                either["description"] = description;
+            properties[name] = either;
+            either["anyOf"] = new JsonArray(schema, operations);
+            moved.Add((at, at + "/anyOf/0"));
+        }
+    }
+
+    /// <summary>Points every <c>$ref</c> under <paramref name="node"/> at where its target moved, in the order the targets moved.</summary>
+    private static void Repoint(JsonNode? node, List<(string From, string To)> moved)
+    {
+        switch (node)
+        {
+            case JsonObject o:
+                if (o["$ref"] is JsonValue r && r.TryGetValue(out string? target))
+                {
+                    foreach (var (from, to) in moved)
+                    {
+                        if (target == from || target.StartsWith(from + "/", StringComparison.Ordinal))
+                            target = to + target[from.Length..];
+                    }
+                    o["$ref"] = target;
+                }
+                foreach (var (_, value) in o.ToList())
+                    Repoint(value, moved);
+                break;
+            case JsonArray a:
+                foreach (var value in a)
+                    Repoint(value, moved);
+                break;
+        }
+    }
 
     /// <summary>Makes an object's schema a patch's: nothing required, and every property may be null, all the way down.</summary>
     private static void Loosen(JsonObject schema)

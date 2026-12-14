@@ -233,9 +233,8 @@ public sealed class ScriptWays
             if (node.Kind != ScriptNodeKind.If || node.Links is not [var holds, var skips])
                 continue;
             var at = holds;
-            for (var hop = 0; hop < MaxDetour && at != skips && at >= 0 && at < script.Nodes.Count; hop++)
+            for (var hop = 0; hop < MaxDetour && at != skips && script.NodeAt(at) is { } n; hop++)
             {
-                var n = script.Nodes[at];
                 if (n.Kind != ScriptNodeKind.Line || n.Links is not [var next] || (n.Ops ?? []).Any(op => ScriptOps.ChangesState(op) || op is ScriptOp.Check
                     or ScriptOp.ScriptEnd or ScriptOp.StartScript))
                     break;
@@ -435,9 +434,9 @@ public sealed class ScriptWays
             // A condition whose holding only takes a detour that changes nothing goes the short way, unasked.
             if (owner.Detours(script!).Contains(node))
                 return 0;
-            var at = script!.Nodes[node];
+            var at = script!.NodeAt(node)!;
             IEnumerable<ScriptRange> ranges = at.Kind == ScriptNodeKind.Case
-                ? (at.Links ?? []).Select(l => script.Nodes[l].Selects).OfType<ScriptRange>()
+                ? (at.Links ?? []).Select(l => script.NodeAt(l)?.Selects).OfType<ScriptRange>()
                 : [new ScriptRange(1, 1)];
             return Answer(check, Breaks(ranges));
         }
@@ -622,7 +621,7 @@ public sealed class ScriptWays
             // A backdrop's or the help menu's choices can be taken again, so what's been taken changes nothing.
             if (script!.Mode is not (ScriptMode.Backdrop or ScriptMode.Help))
             {
-                for (var i = 0; i < script.Nodes.Count; i++)
+                for (var i = 0; i < script.Positions; i++)
                 {
                     if (runner.Visited(i))
                         h.Add(i);

@@ -89,6 +89,33 @@ public sealed class SchemaRoundTripTests(Na10Import fixture)
         Assert.False(schema.Evaluate(Element(JsonNode.Parse("""{ "patch": "aidyn:map/0x0E87", "objects": [{ "index": 3, "radious": 2 }] }""")), Options).IsValid);
     }
 
+    [Theory]
+    // A mod's node by name, a link to it appended, an op prepended and anchored.
+    [InlineData(true, """{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": "mymod:offerWork", "kind": "Line", "text": "Work?" }, { "index": 0, "links": { "$append": ["mymod:offerWork", 3] } }] }""")]
+    [InlineData(true, """{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": 4, "setup": { "$prepend": [{ "op": "camera.time", "ticks": 20 }], "$before": { "0": [] }, "$after": { "1": [] }, "$remove": [0] } }] }""")]
+    [InlineData(true, """{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": 4, "links": [1, "mymod:x"] }] }""")]
+    [InlineData(false, """{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": 4, "setup": { "$insert": [] } }] }""")]
+    [InlineData(false, """{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": 4, "setup": { "$before": { "first": [] } } }] }""")]
+    [InlineData(false, """{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": 4, "setup": { "$remove": [-1] } }] }""")]
+    [InlineData(false, """{ "patch": "aidyn:script/0x0001", "nodes": { "$append": [] } }""")]
+    [InlineData(false, """{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": "offerWork" }] }""")]
+    [InlineData(false, """{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": 0, "links": ["offerWork"] }] }""")]
+    public void AScriptPatchsSchemaTakesNodeNamesAndListOperations(bool valid, string patch)
+    {
+        var result = Schema(typeof(Plugins.Records.ScriptRecord), patch: true).Evaluate(Element(JsonNode.Parse(patch)), Options);
+        Assert.True(valid == result.IsValid, string.Join("; ", Failures(result)));
+    }
+
+    [Theory]
+    [InlineData(true, """{ "patch": "aidyn:trigger/0", "priority": 5, "disabled": true, "do": { "$append": [{ "op": "flag.set", "flag": "aidyn:flag/1" }] }, "if": { "$remove": [0] } }""")]
+    [InlineData(false, """{ "patch": "aidyn:trigger/0", "do": { "$append": [{ "op": "flag.set", "flag": "aidyn:flag/1" }], "extra": 1 } }""")]
+    [InlineData(false, """{ "patch": "aidyn:trigger/0", "priority": "high" }""")]
+    public void ATriggerPatchsSchemaTakesItsOrderItsSwitchAndListOperations(bool valid, string patch)
+    {
+        var result = Schema(typeof(Plugins.Records.TriggerRecord), patch: true).Evaluate(Element(JsonNode.Parse(patch)), Options);
+        Assert.True(valid == result.IsValid, string.Join("; ", Failures(result)));
+    }
+
     private static JsonElement Element(JsonNode? node) => JsonSerializer.SerializeToElement(node);
 
     private static IEnumerable<string> Failures(EvaluationResults result) =>

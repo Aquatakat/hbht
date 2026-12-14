@@ -122,6 +122,8 @@ public sealed class PluginSet
     // By record, then setter path (FieldConflict.Path), the plugins that set it, in load order.
     private readonly Dictionary<RecordId, Dictionary<string, List<string>>> _setters = [];
     private readonly Dictionary<RecordId, string> _definedBy = [];
+    // By record, its lists as last written whole, which later plugins' list operations anchor to (ListOps). Used only while loading.
+    private readonly Dictionary<RecordId, ListOps.Layouts> _layouts = [];
     private readonly Dictionary<string, int> _loadIndex;
 
     /// <summary>An editor's pointer at the schema, allowed on any record object and ignored.</summary>
@@ -153,9 +155,19 @@ public sealed class PluginSet
     /// nested objects (<c>weapon.hit</c>), or a keyed list's element or a field in one. The record's definer doesn't count.
     /// </summary>
     public IEnumerable<FieldConflict> Conflicts => _setters
-        .SelectMany(r => r.Value.Select(s => new FieldConflict(r.Key, s.Key, [.. s.Value.Where(p => p != _definedBy.GetValueOrDefault(r.Key))])))
+        .SelectMany(r => r.Value.Where(s => !s.Key.EndsWith(ListOps.SetterSuffix, StringComparison.Ordinal)).Select(s => new FieldConflict(r.Key, s.Key,
+            ConflictingSetters(r.Value, s.Key, s.Value.Where(p => p != _definedBy.GetValueOrDefault(r.Key))))))
         .Where(c => c.Plugins.Count > 1)
         .OrderBy(c => c.Record.ToString(), StringComparer.Ordinal).ThenBy(c => c.Path, StringComparer.Ordinal);
+
+    // A list replaced whole beside another plugin's operations on it conflicts with them; operations alone never do (ListOps).
+    private List<string> ConflictingSetters(Dictionary<string, List<string>> paths, string path, IEnumerable<string> setters)
+    {
+        var plugins = setters.ToList();
+        if (plugins.Count > 0 && paths.TryGetValue(path + ListOps.SetterSuffix, out var operators))
+            return InLoadOrder(plugins.Union(operators, StringComparer.Ordinal));
+        return plugins;
+    }
 
     /// <summary>Loads plugin folders in the order given.</summary>
     public static PluginSet Load(IEnumerable<string> directories) => Load([.. directories.Select(Plugin.Open)]);
@@ -253,7 +265,7 @@ public sealed class PluginSet
             {
                 // Read strictly even if a lenient read (TryGet, or a rule over an earlier record) has kept the record already,
                 // which a GetOrAdd alone would hand back unchecked; the record kept is still the first one read.
-                record = _typed.GetOrAdd((id, type), json.Deserialize(type, PluginJson.Strict)!);
+                record = _typed.GetOrAdd((id, type), Readable(json, type).Deserialize(type, PluginJson.Strict)!);
             }
             catch (JsonException e)
             {
@@ -261,6 +273,7 @@ public sealed class PluginSet
                 problems.Add(new RecordProblem(id, path, Blame(id, path), EnumMessage(at, value) ?? TrimMessage(e.Message)));
             }
             CheckShape(id, json, type, "", problems);
+            CheckKeys(id, json, type, problems);
             // A base record no other plugin set was checked as the import ended (docs/systems/plugins.md#references).
             if (unread || _setters.TryGetValue(id, out var set) && set.Values.Any(p => p.Any(plugin => plugin != RecordId.BaseNamespace)))
             {
@@ -451,15 +464,8 @@ public sealed class PluginSet
                 yield return ("trainsAs", "An entity with a sheet teaches from its own, so it trains as no one else.");
                 break;
             case ScriptRecord script:
-                // The runner finds node i at position i (ScriptRunner); a node removed by a patch leaves a gap until nodes have keys of their own.
-                for (var i = 0; i < script.Nodes.Count; i++)
-                {
-                    if (script.Nodes[i].Index != i)
-                    {
-                        yield return ($"nodes[{i}]", $"A script's nodes are numbered from 0 in order, none missing, and node {i} is {(script.Nodes.Any(n => n.Index == i) ? "out of place" : "missing")}: a node can't be removed.");
-                        break;
-                    }
-                }
+                if (script.Nodes.Count > 0 && !script.Nodes.Any(n => n.Index == 0))
+                    yield return ("nodes", "A script starts at node 0, and this one has none.");
                 foreach (var node in script.Nodes)
                 {
                     var at = $"nodes[{node.Index}]";
@@ -627,6 +633,56 @@ public sealed class PluginSet
     }
 
     /// <summary>
+    /// What's wrong with the keys of a record's positional lists (<see cref="PositionalLists"/>): an element named in a namespace other than
+    /// the plugin's that added it, and a key written to name an element that isn't there, which names the plugin that removed it, if one did.
+    /// </summary>
+    private void CheckKeys(RecordId id, JsonObject json, Type type, List<RecordProblem> problems)
+    {
+        var concrete = RecordSchema.Concrete(type, json);
+        var lists = PositionalLists.Lists(concrete).ToList();
+        if (lists.Count == 0)
+            return;
+        var exact = _setters.GetValueOrDefault(id);
+        var refs = PositionalLists.Refs(json, concrete);
+        foreach (var list in lists)
+        {
+            var keyed = list.Keyed!;
+            var keys = new HashSet<string>(((json[list.Name] as JsonArray) ?? []).Select(keyed.KeyOf).OfType<string>(), StringComparer.Ordinal);
+            foreach (var r in refs.Where(r => r.List == list.Name))
+            {
+                if (r.Value is not JsonValue value)
+                    continue;
+                var key = value.TryGetValue(out string? text) ? text : value.ToJsonString();
+                if (text is not null && !PositionalLists.IsName(text, out _))
+                {
+                    problems.Add(new RecordProblem(id, r.Path, Blame(id, r.Path), $"\"{text}\" isn't a name for one of {list.Name}: a plugin's ID, a colon and a name, such as \"mymod:offerWork\"."));
+                    continue;
+                }
+                if (r.IsOwnKey)
+                {
+                    // The plugin that added it names it: the definer, or the first to patch it in.
+                    var adder = exact?.GetValueOrDefault($"{list.Name}[{key}]") is [var first, ..] && first != _definedBy.GetValueOrDefault(id) ? first : _definedBy.GetValueOrDefault(id);
+                    if (text is not null && PositionalLists.IsName(text, out var owner) && adder is not null && owner != adder)
+                        problems.Add(new RecordProblem(id, r.Path, adder, $"{adder} names one of its {list.Name} in {owner}'s namespace; it names its own \"{adder}:…\"."));
+                    continue;
+                }
+                if (keys.Contains(key))
+                    continue;
+                var writer = Blame(id, r.Path);
+                var remover = exact?.GetValueOrDefault($"{list.Name}[{key}]") is { Count: > 0 } touched ? touched[^1] : null;
+                if (remover is null)
+                {
+                    problems.Add(new RecordProblem(id, r.Path, writer, $"It names {list.Name}[{key}], which isn't there.", ProblemKind.Rule));
+                    continue;
+                }
+                var blamed = LoadIndex(remover) > LoadIndex(writer) ? remover : writer;
+                problems.Add(new RecordProblem(id, r.Path, blamed,
+                    $"It names {list.Name}[{key}], which {remover} removed, and {writer} {(writer == remover ? "still names it" : "names it")}.", ProblemKind.Rule));
+            }
+        }
+    }
+
+    /// <summary>
     /// What strict reading lets through: an object of a polymorphic type without its discriminator, which reads as the base
     /// kind, and a keyed list with two elements of one key. <paramref name="type"/> is the declared type, before the discriminator.
     /// </summary>
@@ -742,7 +798,7 @@ public sealed class PluginSet
         var plugins = new HashSet<string>(StringComparer.Ordinal);
         foreach (var ancestor in Ancestors(path))
         {
-            foreach (var plugin in paths.GetValueOrDefault(ancestor) ?? [])
+            foreach (var plugin in (paths.GetValueOrDefault(ancestor) ?? []).Concat(paths.GetValueOrDefault(ancestor + ListOps.SetterSuffix) ?? []))
                 plugins.Add(plugin);
         }
         return InLoadOrder(plugins);
@@ -764,8 +820,8 @@ public sealed class PluginSet
         return end < 0 ? path : path[..end];
     }
 
-    /// <summary>Where a plugin stands in the load order, for which of two claims is the later.</summary>
-    internal int LoadIndex(string plugin) => _loadIndex.GetValueOrDefault(plugin, int.MaxValue);
+    /// <summary>Where a plugin stands in the load order, from 0, the base plugin's; past the end for a plugin that isn't loaded.</summary>
+    public int LoadIndex(string plugin) => _loadIndex.GetValueOrDefault(plugin, int.MaxValue);
 
     private List<string> InLoadOrder(IEnumerable<string> plugins) => [.. plugins.OrderBy(p => _loadIndex.GetValueOrDefault(p, int.MaxValue))];
 
@@ -892,9 +948,14 @@ public sealed class PluginSet
     {
         CheckReads<T>(id.Type);
         return Json(id) is { } json
-            ? (T)_typed.GetOrAdd((id, typeof(T)), static (_, json) => json.Deserialize<T>(PluginJson.Options)!, json)
+            ? (T)_typed.GetOrAdd((id, typeof(T)), static (key, state) => state.set.Readable(state.json, RecordTypes.ClassOf(key.Item1.Type))
+                .Deserialize<T>(PluginJson.Options)!, (set: this, json))
             : null;
     }
+
+    /// <summary>A record's merged JSON as it's read: its positional lists' names turned into positions (<see cref="PositionalLists.Resolve"/>).</summary>
+    private JsonObject Readable(JsonObject json, Type? type) =>
+        type is null ? json : PositionalLists.Resolve(json, type, LoadIndex);
 
     /// <summary>Every merged record of a type, in the order of their IDs' spelling, each the object <see cref="TryGet{T}"/> returns.</summary>
     public IReadOnlyList<T> All<T>(string type) where T : class
@@ -1033,7 +1094,9 @@ public sealed class PluginSet
             o.Remove("patch");
             try
             {
-                MergePatch.Apply(target, o, RecordTypes.ClassOf(id.Type), path => AddSetter(id, path, pluginId));
+                if (!_layouts.TryGetValue(id, out var layouts))
+                    _layouts[id] = layouts = new ListOps.Layouts();
+                MergePatch.Apply(target, o, RecordTypes.ClassOf(id.Type), path => AddSetter(id, path, pluginId), pluginId, layouts);
             }
             catch (InvalidDataException e)
             {
@@ -1065,11 +1128,14 @@ public sealed class PluginSet
 /// <summary>
 /// How a patch merges into a record (ADR 0005): JSON Merge Patch (RFC 7386), where a scalar or a list replaces the old
 /// value, an object merges field by field and <c>null</c> removes a field, except that an object whose discriminator the patch changes
-/// (<c>type</c>, <c>op</c>) is replaced by the patch's, as its old kind's fields mean nothing to the new, and a keyed list
+/// (<c>type</c>, <c>op</c>) is replaced by the patch's, as its old kind's fields mean nothing to the new; a plain list given an object
+/// of operations rather than a list is edited by them (<see cref="ListOps"/>); and a keyed list
 /// (<see cref="KeyedListAttribute"/>) merges element by element. Each element of the patch's list names its element by
 /// the key fields: one the record has merges into it as an object does, one it lacks is added at the end, and one with
-/// <c>"$remove": true</c> is removed. A record that lacks the list has it empty (docs/systems/plugins.md#how-records-are-written), so the
-/// patch's elements are added to an empty one. A keyed list patched with something other than a list is replaced like any other value.
+/// <c>"$remove": true</c> is removed. In a positional list (a script's nodes) an element a patch adds is keyed by a name in the patching
+/// plugin's namespace, never a number (<see cref="PositionalLists"/>). A record that lacks the list has it empty
+/// (docs/systems/plugins.md#how-records-are-written), so the patch's elements are added to an empty one. A keyed list patched with
+/// something other than a list is replaced like any other value.
 /// </summary>
 public static class MergePatch
 {
@@ -1079,74 +1145,94 @@ public static class MergePatch
     /// <summary>
     /// Merges every field of <paramref name="patch"/> into <paramref name="target"/>, a record of class <paramref name="type"/>
     /// (null for a type without one, which merges as plain JSON), and tells <paramref name="touched"/> each path set: a
-    /// field at any depth of nested objects, a keyed element added or removed, or a field in one (<see cref="FieldConflict.Path"/>).
+    /// field at any depth of nested objects, a keyed element added or removed, or a field in one (<see cref="FieldConflict.Path"/>), and
+    /// a list's operations under its path and <see cref="ListOps.SetterSuffix"/>.
     /// </summary>
-    public static void Apply(JsonObject target, JsonObject patch, Type? type, Action<string> touched) =>
-        Apply(target, patch, type, "", touched, null);
+    /// <param name="plugin">The patching plugin, whose namespace an element it adds to a positional list is named in; null checks none.</param>
+    /// <param name="layouts">The record's lists as last written whole, which list operations anchor to; null for this patch alone.</param>
+    public static void Apply(JsonObject target, JsonObject patch, Type? type, Action<string> touched, string? plugin = null, ListOps.Layouts? layouts = null) =>
+        new Merger(touched, plugin, layouts ?? new ListOps.Layouts()).Apply(target, patch, type, "", null);
 
-    private static void Apply(JsonObject target, JsonObject patch, Type? type, string prefix, Action<string> touched, IReadOnlyList<string>? skip)
+    private sealed class Merger(Action<string> touched, string? plugin, ListOps.Layouts layouts)
     {
-        foreach (var (field, value) in patch)
+        public void Apply(JsonObject target, JsonObject patch, Type? type, string prefix, IReadOnlyList<string>? skip)
         {
-            if (skip?.Contains(field) == true)
-                continue;
-            var path = prefix + field;
-            var property = RecordSchema.Find(type, field);
-            if (property?.Keyed is { } keyed && value is JsonArray elements && (target[field] ?? (target[field] = new JsonArray())) is JsonArray existing)
+            foreach (var (field, value) in patch)
             {
-                foreach (var element in elements)
-                    ApplyElement(existing, element, keyed, path, touched);
+                if (skip?.Contains(field) == true)
+                    continue;
+                var path = prefix + field;
+                var property = RecordSchema.Find(type, field);
+                if (property?.Keyed is { } keyed && value is JsonObject)
+                    throw new InvalidDataException($"{path} is a list keyed by {keyed.Describe}: a patch names its elements in a list, and list operations are for plain lists.");
+                if (property is not null && value is JsonObject map && RecordSchema.DictionaryTypes(Nullable.GetUnderlyingType(property.Type) ?? property.Type) is not null
+                    && map.FirstOrDefault(f => f.Key.StartsWith('$')).Key is { } operation)
+                    throw new InvalidDataException($"{path} is a map, which a patch merges key by key: \"{operation}\" is a list operation, and it isn't a list.");
+                if (property?.Keyed is { } keyedList && value is JsonArray elements && (target[field] ?? (target[field] = new JsonArray())) is JsonArray existing)
+                {
+                    foreach (var element in elements)
+                        ApplyElement(existing, element, keyedList, path);
+                }
+                else if (property is not null && RecordSchema.IsPlainList(property) && value is JsonObject operations)
+                {
+                    ListOps.Apply(target, field, operations, path, layouts);
+                    touched(path + ListOps.SetterSuffix);
+                }
+                else if (value is JsonObject nested && target[field] is JsonObject into && property is not null && !Rekinds(property.Type, into, nested))
+                {
+                    // Field by field, each path its own setter's (docs/systems/plugins.md).
+                    Apply(into, nested, RecordSchema.Concrete(property.Type, into), path + ".", null);
+                }
+                else
+                {
+                    if (value is JsonObject replacing && property is not null && target[field] is JsonObject)
+                        target[field] = Replacement(replacing, property.Type);
+                    else
+                        Merge(target, field, value);
+                    layouts.Forget(path);
+                    touched(path);
+                }
             }
-            else if (value is JsonObject nested && target[field] is JsonObject into && property is not null && !Rekinds(property.Type, into, nested))
+        }
+
+        private void ApplyElement(JsonArray existing, JsonNode? element, RecordSchema.KeyedList keyed, string path)
+        {
+            if (element is not JsonObject o || keyed.KeyOf(o) is not { } key)
+                throw new InvalidDataException($"{path} is a list keyed by {keyed.Describe}: each element of a patch is an object with {(keyed.Keys.Count == 1 ? "it" : "them")}.");
+            var elementPath = $"{path}[{key}]";
+            var at = -1;
+            for (var i = 0; i < existing.Count && at < 0; i++)
             {
-                // Field by field, each path its own setter's (docs/systems/plugins.md).
-                Apply(into, nested, RecordSchema.Concrete(property.Type, into), path + ".", touched, null);
+                if (keyed.KeyOf(existing[i]) == key)
+                    at = i;
+            }
+            var remove = o[RemoveField] is JsonValue flag && flag.TryGetValue(out bool wanted) && wanted;
+            if (keyed.Positional)
+                PositionalLists.CheckPatchKey((JsonValue)o[keyed.Keys[0]]!, exists: at >= 0, remove, plugin, elementPath);
+            if (remove)
+            {
+                if (at >= 0)
+                    existing.RemoveAt(at);
+            }
+            else if (at < 0)
+            {
+                var added = (JsonObject)o.DeepClone();
+                added.Remove(RemoveField);
+                existing.Add(added);
+            }
+            else if (Rekinds(keyed.ElementType, (JsonObject)existing[at]!, o))
+            {
+                existing[at] = Replacement(o, keyed.ElementType);
             }
             else
             {
-                if (value is JsonObject replacing && property is not null && target[field] is JsonObject)
-                    target[field] = Replacement(replacing, property.Type);
-                else
-                    Merge(target, field, value);
-                touched(path);
+                var current = (JsonObject)existing[at]!;
+                Apply(current, o, RecordSchema.Concrete(keyed.ElementType, current), elementPath + ".", [.. keyed.Keys, RemoveField]);
+                return;
             }
+            layouts.Forget(elementPath);
+            touched(elementPath);
         }
-    }
-
-    private static void ApplyElement(JsonArray existing, JsonNode? element, RecordSchema.KeyedList keyed, string path, Action<string> touched)
-    {
-        if (element is not JsonObject o || keyed.KeyOf(o) is not { } key)
-            throw new InvalidDataException($"{path} is a list keyed by {keyed.Describe}: each element of a patch is an object with {(keyed.Keys.Count == 1 ? "it" : "them")}.");
-        var elementPath = $"{path}[{key}]";
-        var at = -1;
-        for (var i = 0; i < existing.Count && at < 0; i++)
-        {
-            if (keyed.KeyOf(existing[i]) == key)
-                at = i;
-        }
-        var remove = o[RemoveField] is JsonValue flag && flag.TryGetValue(out bool wanted) && wanted;
-        if (remove)
-        {
-            if (at >= 0)
-                existing.RemoveAt(at);
-        }
-        else if (at < 0)
-        {
-            var added = (JsonObject)o.DeepClone();
-            added.Remove(RemoveField);
-            existing.Add(added);
-        }
-        else if (Rekinds(keyed.ElementType, (JsonObject)existing[at]!, o))
-        {
-            existing[at] = Replacement(o, keyed.ElementType);
-        }
-        else
-        {
-            var current = (JsonObject)existing[at]!;
-            Apply(current, o, RecordSchema.Concrete(keyed.ElementType, current), elementPath + ".", touched, [.. keyed.Keys, RemoveField]);
-            return;
-        }
-        touched(elementPath);
     }
 
     /// <summary>

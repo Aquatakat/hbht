@@ -150,10 +150,10 @@ public partial class ScriptPanel : VBoxContainer
     /// </summary>
     private void BuildGraph()
     {
-        foreach (var card in Cards(_script.Nodes))
+        foreach (var card in Cards(_script))
         {
-            var head = _script.Nodes[card[0]];
-            var tail = _script.Nodes[card[^1]];
+            var head = _script.NodeAt(card[0])!;
+            var tail = _script.NodeAt(card[^1])!;
             var graphNode = new GraphNode
             {
                 Name = $"n{head.Index}",
@@ -164,7 +164,7 @@ public partial class ScriptPanel : VBoxContainer
             graphNode.AddThemeStyleboxOverride("titlebar_selected", new StyleBoxFlat { BgColor = color.Darkened(0.1f), ContentMarginLeft = 8, ContentMarginTop = 4, ContentMarginBottom = 4 });
             foreach (var index in card)
             {
-                var section = Section(_script.Nodes[index], numbered: card.Count > 1, withLinks: index == tail.Index);
+                var section = Section(_script.NodeAt(index)!, numbered: card.Count > 1, withLinks: index == tail.Index);
                 graphNode.AddChild(section);
                 _sections[index] = section;
                 _nodes[index] = graphNode;
@@ -178,7 +178,7 @@ public partial class ScriptPanel : VBoxContainer
         }
         foreach (var card in _cards)
         {
-            foreach (var link in _script.Nodes[card[^1]].Links ?? [])
+            foreach (var link in _script.NodeAt(card[^1])!.Links ?? [])
                 _graph.ConnectNode(_nodes[card[0]].Name, 0, _nodes[link].Name, 0);
         }
         // Cards are placed by their size, which they have once their text has wrapped.
@@ -191,12 +191,13 @@ public partial class ScriptPanel : VBoxContainer
     /// Splits the nodes into cards: a line with one link continues into the node it links to, when
     /// that's a line with nothing else leading to it. Each card lists its nodes in reading order.
     /// </summary>
-    private static List<List<int>> Cards(IReadOnlyList<ScriptNode> nodes)
+    private static List<List<int>> Cards(ScriptRecord script)
     {
-        var into = new int[nodes.Count];
-        foreach (var link in nodes.SelectMany(n => n.Links ?? []))
+        var nodes = script.Nodes;
+        var into = new int[script.Positions];
+        foreach (var link in nodes.SelectMany(n => n.Links ?? []).Where(l => l >= 0 && l < into.Length))
             into[link]++;
-        var carded = new bool[nodes.Count];
+        var carded = new bool[script.Positions];
         var cards = new List<List<int>>();
         // Heads first, so a card starts where its run does, then any loop that nothing leads into.
         foreach (var start in nodes.Where(n => !Continued(n.Index)).Concat(nodes).Select(n => n.Index))
@@ -214,8 +215,8 @@ public partial class ScriptPanel : VBoxContainer
         return cards;
 
         bool Runs(ScriptNode node) => node.Kind == ScriptNodeKind.Line && node.Links is { Count: 1 };
-        int? Next(int index) => Runs(nodes[index]) && Continued(nodes[index].Links![0]) ? nodes[index].Links![0] : null;
-        bool Continued(int index) => index != 0 && nodes[index].Kind == ScriptNodeKind.Line && into[index] == 1
+        int? Next(int index) => Runs(script.NodeAt(index)!) && Continued(script.NodeAt(index)!.Links![0]) ? script.NodeAt(index)!.Links![0] : null;
+        bool Continued(int index) => index != 0 && script.NodeAt(index) is { Kind: ScriptNodeKind.Line } && into[index] == 1
             && nodes.Any(n => Runs(n) && n.Links![0] == index);
     }
 
@@ -344,7 +345,7 @@ public partial class ScriptPanel : VBoxContainer
         void Reach(GraphNode card)
         {
             reached.Add(card);
-            foreach (var link in _script.Nodes[heads[card][^1]].Links ?? [])
+            foreach (var link in _script.NodeAt(heads[card][^1])!.Links ?? [])
             {
                 if (reached.Add(_nodes[link]))
                 {

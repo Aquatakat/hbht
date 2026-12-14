@@ -25,6 +25,8 @@ The game plays end to end (M1–M5), Phase 4 is done, and the [hardcoded content
    3. ~~The rename pass, to ADR 0051's names: names (importer 106), then units, shapes and defaults (importer 107).~~ Done Dec 14, 2026.
    4. ~~A chunk's grid without its scenery entries, each object carrying its cells and one that names none found by its position; base flags may skip numbers, so a flag nothing names has no record (importer 108).~~ Done Dec 14, 2026 ([maps](formats/maps.md#the-grid-in-the-base-plugin), [flags](systems/flags.md#the-records)).
    5. Keys in place of positions for a script's nodes, a chunk's map objects and an actor's states, a patch that adds to an ordered list, and an order for triggers on one event. This takes in task 2.
+      1. ~~5a: a script's nodes as a positional list (a mod's nodes named in its namespace), list operations on every plain list, triggers' `priority` and `disabled`.~~ Done Dec 14, 2026 ([plugins](systems/plugins.md#list-operations)).
+      2. 5b: map objects' keys, actor states, minimap sections and the sounds' kinds on 5a's positional lists.
    6. Events inside a battle, which task 3's one-offs need.
 2. **Flags and IDs for mods' namespaces**, which a sample mod needs.
 3. **The Lua host**, then **one-offs out of the data**: what the audit finds configured for a single battle or character, moved into Lua.

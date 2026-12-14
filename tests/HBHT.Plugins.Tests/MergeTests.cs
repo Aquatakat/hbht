@@ -54,18 +54,4 @@ public sealed class MergeTests : IDisposable
         var sound = Assert.IsType<SoundObject>(PluginSet.Load([chunk, same]).Get<ChunkRecord>(RecordId.Parse("aidyn:chunk/0/I08")).Object(1));
         Assert.Equal((0.5f, SoundFlags.Loop), (sound.Volume, sound.Flags));
     }
-
-    [Fact]
-    public void RemovingAScriptsNodeIsAProblemOfTheModThatRemovedIt()
-    {
-        var script = _temp.Add("aidyn", null, ("scripts.json", """
-            [{ "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation", "nodes": [
-              { "index": 0, "kind": "Line", "text": "One." }, { "index": 1, "kind": "Line", "text": "Two." }, { "index": 2, "kind": "Line", "text": "Three." }
-            ] }]
-            """));
-        var mod = _temp.Add("mymod", ["aidyn"], ("p.json", """{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": 1, "$remove": true }] }"""));
-        var problem = Assert.Single(PluginSet.Load([script, mod]).ValidateHeld().Problems);
-        Assert.Equal(("nodes[1]", "mymod", ProblemKind.Rule), (problem.Path, problem.Plugin, problem.Kind));
-        Assert.Contains("can't be removed", problem.Message, StringComparison.Ordinal);
-    }
 }

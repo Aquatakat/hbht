@@ -199,12 +199,8 @@ public sealed class ScriptRunner
         _start = start ?? new ScriptStart();
         // The first check of each skill is kept for the rest of the script (dialougeInstance's skill levels).
         _ops = new ScriptOps(flags, world, random, randomSkillChecks, host, new Dictionary<RecordId, int>(), _start.MapObject);
-        _visited = new bool[script.Nodes.Count];
-        for (var i = 0; i < script.Nodes.Count; i++)
-        {
-            if (script.Nodes[i].Index != i)
-                throw new InvalidDataException($"{script.Id} node {i} says it's node {script.Nodes[i].Index}.");
-        }
+        // Node i at position i; a node a plugin removed leaves its position empty (docs/systems/plugins.md#adding-to-a-conversation).
+        _visited = new bool[script.Positions];
     }
 
     public ScriptRecord Script => _script;
@@ -319,7 +315,8 @@ public sealed class ScriptRunner
             Fault("Nothing to show: the original would be left with no text on screen.");
     }
 
-    private ScriptNode Node(int index) => _script.Nodes[index];
+    private ScriptNode Node(int index) => _script.NodeAt(index) ??
+        throw new InvalidDataException($"{_script.Id} has no node {index}.");
 
     private static IReadOnlyList<int> Links(ScriptNode node) => node.Links ?? [];
 

@@ -1,6 +1,6 @@
 # 0005. Plugin format
 
-Status: Accepted · Sep 26, 2026 · Revised Dec 12, 2026
+Status: Accepted · Sep 26, 2026 · Revised Dec 14, 2026
 
 ## Context
 
@@ -39,8 +39,9 @@ A record file holds new records (full objects with an ID in the plugin's own nam
 ```
 
 - **Objects merge field by field**, following JSON Merge Patch (RFC 7386). A scalar replaces the old value, a nested object merges recursively, and `null` removes a field. An object of several kinds whose kind the patch changes is replaced, not merged into the old kind's fields.
-- **Lists are declared in the schema.** A list whose elements have identity, such as shop stock or a chunk's map objects, is keyed and merges element by element. Any other list is replaced whole, so two mods that each add to one conflict. That's why a fact about one record is a field on it and not an entry in a list elsewhere ([0051](0051-how-content-comes-out-of-the-code.md)). Finer list operations, such as insert-before in a script, are designed in Phase 5.
-- The loader reports every field that more than one plugin set, with the winner. This is the conflict report.
+- **Lists are declared in the schema.** A list whose elements have identity, such as shop stock or a chunk's map objects, is keyed and merges element by element. Any other list is plain. A patch's array replaces a plain list whole; a patch's object of **list operations** edits it and keeps what other plugins added: `$append` and `$prepend`, `$before` and `$after` an anchor, and `$remove` of anchors. An anchor is a position in the list as it was last written whole, by its definer or a plugin that replaced it, never as other plugins' operations left it, so mods that don't know each other can't move each other's anchors; one another mod removed still holds its place, and what's added at one place goes in load order. Matching an element by value was left out: the elements of most plain lists are ops and effects with no identity, and a position in the list a modder reads is always there. A fact about one record is still a field on it and not an entry in a list elsewhere ([0051](0051-how-content-comes-out-of-the-code.md)).
+- **A positional list's keys are numbers and names.** Where the engine finds an element by its position, as the script runner finds node *i* at *i*, the definer numbers the elements and a plugin that adds one names it in its own namespace (`"mymod:offerWork"`), so two mods' elements never share a key, nor one a number the definer may take. One field holds either, so a link reads the same whichever it names. The loader gives each name a position after the numbered ones, in load order then by name, as [0004](0004-record-ids.md)'s handles are, and the record is read with positions; a removed element leaves its position empty. Positions never leave the process.
+- The loader reports every field that more than one plugin set, with the winner. This is the conflict report. Plugins' operations on one list don't conflict with each other; a plugin that replaces the list conflicts with all of them.
 
 ### Assets
 

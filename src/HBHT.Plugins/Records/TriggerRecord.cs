@@ -18,11 +18,23 @@ namespace HBHT.Plugins.Records;
 /// always holds.
 /// </param>
 /// <param name="Do">
-/// What it does, in order. An op that takes over from trek (a cinematic, a script, the credits, the game over) ends the list.
+/// What it does, in order. An op that takes over from trek (a cinematic, a script, the credits, the game over) ends the list,
+/// and the firing: the triggers after it on the event don't go off.
+/// </param>
+/// <param name="Priority">
+/// When it goes among the triggers on its event: higher first, and those of one priority in the load order of the plugins that define
+/// them, then by ID. Left out for 0, as every base trigger's is, so a plugin's trigger with a priority above 0 goes before them all, and
+/// before one that takes over.
+/// </param>
+/// <param name="Disabled">
+/// It never goes off. A plugin switches another's trigger off by patching this in, which leaves the rest of it to any other plugin
+/// that patches it. Left out when false.
 /// </param>
 public sealed record TriggerRecord(
     RecordId Id,
     string On,
     [property: RefersTo(RecordTypes.Cinematic, RecordTypes.Script, RecordTypes.Spell, RecordTypes.Item, RecordTypes.Flag, RecordTypes.Chunk, RecordTypes.Journal)] RecordId? Subject,
     IReadOnlyList<ScriptOp>? If,
-    IReadOnlyList<ScriptOp> Do);
+    IReadOnlyList<ScriptOp> Do,
+    int Priority = 0,
+    bool Disabled = false);

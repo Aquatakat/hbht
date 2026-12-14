@@ -61,7 +61,7 @@ public sealed class SchemaTests
             Assert.Equal(["number", "null"], kind["properties"]!["radius"]!["type"]!.AsArray().Select(t => (string)t!));
         }
         // An unkeyed list's elements have no $remove, and its own fields stay as they are but for null.
-        var models = properties["objects"]!["items"]!["anyOf"]!.AsArray().First(k => (string)k!["properties"]!["type"]!["const"]! == "scene")!["properties"]!["models"]!;
+        var models = properties["objects"]!["items"]!["anyOf"]!.AsArray().First(k => (string)k!["properties"]!["type"]!["const"]! == "scene")!["properties"]!["models"]!["anyOf"]![0]!;
         Assert.Null(models["items"]!["properties"]!["$remove"]);
         Assert.Null(models["items"]!["required"]);
     }

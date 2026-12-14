@@ -89,14 +89,22 @@ public sealed class Triggers
     private readonly List<string> _problems = [];
 
     public Triggers(PluginSet plugins)
-        : this(plugins.All<TriggerRecord>(RecordTypes.Trigger))
+        : this(plugins.All<TriggerRecord>(RecordTypes.Trigger), plugins.LoadIndex)
     {
     }
 
-    /// <param name="triggers">The triggers, in the plugins' order.</param>
-    public Triggers(IEnumerable<TriggerRecord> triggers)
+    /// <param name="triggers">The triggers.</param>
+    /// <param name="loadIndex">Where a plugin stands in the load order, by its ID; null takes the triggers' order as it.</param>
+    public Triggers(IEnumerable<TriggerRecord> triggers, Func<string, int>? loadIndex = null)
     {
-        var all = triggers.ToList();
+        // Higher priority first, then the definers' load order, then the IDs (TriggerRecord.Priority). A plugin's own records are in its namespace.
+        var given = triggers.ToList();
+        var all = given.Where(t => !t.Disabled)
+            .OrderByDescending(t => t.Priority)
+            .ThenBy(t => loadIndex?.Invoke(t.Id.Namespace) ?? 0)
+            .ThenBy(t => loadIndex is null ? given.IndexOf(t) : 0)
+            .ThenBy(t => t.Id.ToString(), StringComparer.Ordinal)
+            .ToList();
         foreach (var trigger in all)
         {
             if (!GameEvents.All.Contains(trigger.On))
@@ -128,7 +136,7 @@ public sealed class Triggers
     /// <summary>What's wrong with the installed triggers: an event never fired, an op no build knows or a trigger can't run.</summary>
     public IReadOnlyList<string> Problems => _problems;
 
-    /// <summary>The triggers on an event, in the plugins' order.</summary>
+    /// <summary>The triggers on an event that aren't switched off, in the order they go off (<see cref="TriggerRecord.Priority"/>).</summary>
     public IEnumerable<TriggerRecord> On(string name) => _byEvent[name];
 
     /// <summary>

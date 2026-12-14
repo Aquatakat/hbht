@@ -9,7 +9,10 @@ namespace HBHT.Plugins.Records;
 /// </summary>
 /// <param name="Number">The script's number in the original tools (1004–13147). The debug build prints it.</param>
 /// <param name="Mode">How it's presented.</param>
-/// <param name="Nodes">Its nodes; node 0 is where it starts.</param>
+/// <param name="Nodes">
+/// Its nodes; node 0 is where it starts. A positional list (docs/systems/plugins.md#adding-to-a-conversation): the script's definer numbers
+/// them, and a plugin that adds one to another's script names it in its own namespace.
+/// </param>
 /// <param name="Label">For tools: the number and the first speaker's name, or the mode where no one speaks.</param>
 /// <param name="Entities">The entities a cut-scene directs, which <see cref="ScriptOp.ActorSpawn"/> spawns.</param>
 /// <param name="Done">
@@ -36,14 +39,42 @@ public sealed record ScriptRecord(
     RecordId Id,
     [property: KeepZero] int Number,
     ScriptMode Mode,
-    [property: KeyedList(nameof(ScriptNode.Index)), JsonPropertyOrder(1)] IReadOnlyList<ScriptNode> Nodes,
+    [property: KeyedList(nameof(ScriptNode.Index), Positional = true), JsonPropertyOrder(1)] IReadOnlyList<ScriptNode> Nodes,
     string? Label = null,
     [property: RefersTo(RecordTypes.Entity)] IReadOnlyList<RecordId>? Entities = null,
     [property: RefersTo(RecordTypes.Flag)] RecordId? Done = null,
     [property: RefersTo(RecordTypes.Backdrop)] RecordId? Backdrop = null,
     [property: RefersTo(RecordTypes.Flag)] RecordId? Won = null,
     bool Rests = false,
-    BattleRules? BattleRules = null);
+    BattleRules? BattleRules = null)
+{
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ScriptRecord, ScriptNode?[]> _byPosition = new();
+
+    /// <summary>
+    /// The node at a position, or null for none: past the last, or one a plugin removed, whose position stays empty
+    /// (<see cref="PositionalLists"/>). Node <i>i</i> is at <i>i</i>.
+    /// </summary>
+    public ScriptNode? NodeAt(int position)
+    {
+        var nodes = ByPosition;
+        return position >= 0 && position < nodes.Length ? nodes[position] : null;
+    }
+
+    /// <summary>One past the last node's position: how many positions there are, empty ones among them.</summary>
+    [JsonIgnore]
+    public int Positions => ByPosition.Length;
+
+    private ScriptNode?[] ByPosition => _byPosition.GetValue(this, static script =>
+    {
+        var nodes = new ScriptNode?[script.Nodes.Count == 0 ? 0 : Math.Max(0, script.Nodes.Max(n => n.Index) + 1)];
+        foreach (var node in script.Nodes)
+        {
+            if (node.Index >= 0)
+                nodes[node.Index] ??= node;
+        }
+        return nodes;
+    });
+}
 
 /// <summary>How a script is presented (the original's <c>start_func</c>).</summary>
 public enum ScriptMode
@@ -76,7 +107,10 @@ public enum ScriptNodeKind
 }
 
 /// <summary>A node of a script.</summary>
-/// <param name="Index">Its position, which links use.</param>
+/// <param name="Index">
+/// Its key, which links name: a number from the script's definer, which is also its position, or a name a plugin gave the node it added,
+/// <c>"mymod:offerWork"</c>, which the loader gives a position after the numbered nodes' (<see cref="PositionalLists"/>). Read, it's the position.
+/// </param>
 /// <param name="Kind">What it does once reached.</param>
 /// <param name="Text">
 /// What it shows, with line breaks. <c>{player}</c> stands for the name of the party's first
@@ -89,17 +123,17 @@ public enum ScriptNodeKind
 /// <param name="Setup">Run in order when the node is reached: the camera, the actors, the battle to come.</param>
 /// <param name="Condition">What an If or Case evaluates. Other kinds never do.</param>
 /// <param name="Effect">Run as a line is left, or at once for menus and cases.</param>
-/// <param name="Links">Node indices, in order. What they mean depends on the <see cref="Kind"/>.</param>
+/// <param name="Links">The nodes' keys, numbers or names, in order: read, their positions. What they mean depends on the <see cref="Kind"/>.</param>
 /// <param name="Selects">When a Case links to this node: the values that select it. A node without one is never selected.</param>
 public sealed record ScriptNode(
-    [property: JsonPropertyOrder(-1)] int Index,
+    [property: KeyOf("nodes"), JsonPropertyOrder(-1)] int Index,
     [property: JsonPropertyOrder(-1)] ScriptNodeKind Kind,
     string Text = "",
     [property: RefersTo(RecordTypes.Entity), JsonPropertyOrder(-1)] RecordId? Speaker = null,
     IReadOnlyList<ScriptOp>? Setup = null,
     ScriptOp? Condition = null,
     ScriptOp? Effect = null,
-    IReadOnlyList<int>? Links = null,
+    [property: KeyOf("nodes")] IReadOnlyList<int>? Links = null,
     ScriptRange? Selects = null)
 {
     /// <summary>Its ops: the setup's in order, then the condition, then the effect.</summary>

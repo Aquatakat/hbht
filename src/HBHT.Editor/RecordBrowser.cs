@@ -399,7 +399,7 @@ public partial class RecordBrowser : Control
             foreach (var (script, node) in quests.FindText(search))
             {
                 if (!said.ContainsKey(script) && _catalog.Plugins.TryGet<ScriptRecord>(script) is { } record)
-                    said[script] = $"node {node}: {record.Nodes[node].Text.Replace('\n', ' ')}";
+                    said[script] = $"node {node}: {(record.NodeAt(node)?.Text ?? "").Replace('\n', ' ')}";
             }
         }
         var root = _list.CreateItem();

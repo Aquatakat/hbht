@@ -108,10 +108,10 @@ internal sealed class FlagReport
         var queue = new Queue<int>([node]);
         while (queue.TryDequeue(out var i))
         {
-            if (!seen.Add(i) || i >= script.Nodes.Count)
+            if (!seen.Add(i) || script.NodeAt(i) is not { } at)
                 continue;
-            if (script.Nodes[i].Text.Length > 0)
-                return script.Nodes[i].Text;
+            if (at.Text.Length > 0)
+                return at.Text;
             foreach (var parent in script.Nodes.Where(n => n.Links?.Contains(i) == true))
                 queue.Enqueue(parent.Index);
         }
