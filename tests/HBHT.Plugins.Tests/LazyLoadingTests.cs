@@ -250,4 +250,34 @@ public sealed class LazyLoadingTests : IDisposable
         Assert.Equal(Id("aidyn:chunk/8/C05"), Door(Id("aidyn:chunk/8/C05"), null).Leads);
         Assert.Null(Door(null, null).Leads);
     }
+
+    /// <summary>
+    /// A record read on one thread while another lists the type's IDs is listed once and always: the list takes the lazy index whole
+    /// rather than the read records and then the lazy ones not yet read, between which a record read on another thread fell out of
+    /// both. The chunk streamer's builder reads chunks while the main thread plays (ADR 0025), and a short list kept by All would stay short.
+    /// </summary>
+    [Fact]
+    public async Task RecordsReadOnOneThreadAreListedOnAnother()
+    {
+        const int Count = 2000;
+        var path = Plugin("aidyn", null, [.. Enumerable.Range(0, Count).Select(n => ($"scripts/0x{n:X4}.json",
+            $$"""{ "id": "aidyn:script/0x{{n:X4}}", "number": {{n}}, "mode": "Conversation", "nodes": [] }"""))]);
+        for (var round = 0; round < 10; round++)
+        {
+            var set = PluginSet.Load([path]);
+            var ids = set.IdsOf(RecordTypes.Script);
+            var reader = Task.Run(() => Parallel.ForEach(ids, id => set.GetJson(id)), TestContext.Current.CancellationToken);
+            var shortest = Count;
+            while (!reader.IsCompleted)
+                shortest = Math.Min(shortest, set.IdsOf(RecordTypes.Script).Count);
+            await reader;
+            Assert.Equal(Count, shortest);
+
+            var fresh = PluginSet.Load([path]);
+            var lists = new IReadOnlyList<ScriptRecord>[8];
+            Parallel.For(0, lists.Length, i => lists[i] = fresh.All<ScriptRecord>());
+            Assert.All(lists, list => Assert.Equal(Count, list.Count));
+            Assert.All(fresh.IdsOf(RecordTypes.Script), id => Assert.All(lists, list => Assert.Contains(fresh.Get<ScriptRecord>(id), list)));
+        }
+    }
 }

@@ -141,8 +141,12 @@ public sealed class PluginSet
     /// <summary>In load order.</summary>
     public IReadOnlyList<Plugin> Plugins { get; }
 
-    /// <summary>Every record's ID, read or not.</summary>
-    public IEnumerable<RecordId> Ids => _records.Keys.Concat(_lazy.Keys.Where(id => !_records.ContainsKey(id)));
+    /// <summary>
+    /// Every record's ID, read or not. The lazy index comes whole first, then the records read that aren't in it: the lazy index
+    /// never changes after loading, while another thread may read one of its records at any moment, which listing the read records
+    /// first and then the lazy ones not yet read let fall out of both.
+    /// </summary>
+    public IEnumerable<RecordId> Ids => _lazy.Keys.Concat(_records.Keys.Where(id => !_lazy.ContainsKey(id)));
 
     /// <summary>
     /// Every field that more than one plugin patched, by record then path (ADR 0005's conflict report): a field, at any depth of
