@@ -24,7 +24,7 @@ namespace HBHT.Plugins.Records;
 /// Set by winning the battle this script starts. Only the Goblin Ambush and Lugash's fight have
 /// one; the original keeps them in a table (<c>dialoug_func</c>).
 /// </param>
-/// <param name="Rest">
+/// <param name="Rests">
 /// It's a camp: the camping record's hours (<see cref="CampingRecord.Hours"/>) pass when it ends. The camp scenes and the Campsite's own
 /// script (<c>isCampfireScene</c>). Left out when false.
 /// </param>
@@ -42,7 +42,7 @@ public sealed record ScriptRecord(
     [property: RefersTo(RecordTypes.Flag)] RecordId? Done = null,
     [property: RefersTo(RecordTypes.Backdrop)] RecordId? Backdrop = null,
     [property: RefersTo(RecordTypes.Flag)] RecordId? Won = null,
-    bool Rest = false,
+    bool Rests = false,
     BattleRules? BattleRules = null);
 
 /// <summary>How a script is presented (the original's <c>start_func</c>).</summary>

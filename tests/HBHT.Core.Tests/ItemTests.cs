@@ -801,7 +801,7 @@ public class PartyInventoryTests
     private static readonly ItemRecord A = ItemData.NewItem(1);
     private static readonly ItemRecord B = ItemData.NewItem(2);
     private static readonly ItemRecord C = ItemData.NewItem(3);
-    private static readonly ItemRecord Herb = ItemData.NewItem(4, traits: new ItemTraits(OwnSlot: true));
+    private static readonly ItemRecord Herb = ItemData.NewItem(4, traits: new ItemTraits(KeptApart: true));
 
     [Fact]
     public void AddingAnItemThePartyHasAddsToItsStackUpToTheLimit()

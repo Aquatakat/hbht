@@ -336,6 +336,29 @@ public class ScriptRunnerTests
     }
 
     [Fact]
+    public void AWalkThatContinuesDoesntWait()
+    {
+        var run = Start(Script(ScriptMode.Cutscene,
+            Spoken(0, Trahern, "Follow me.", 1, new ScriptOp.ActorWalkTo(Trahern, 4, Continues: true)),
+            Line(1, "Here we are.", null, End)), start: new ScriptStart(Marks: 20));
+
+        run.Runner.Continue();
+        Assert.Equal(new MoveCue(Trahern, 24, Run: false), run.Host.Cues[^1]);
+        Assert.Equal("Here we are.", Text(run.Runner));
+
+        var waits = Start(Script(ScriptMode.Cutscene,
+            Spoken(0, Trahern, "Follow me.", 1, new ScriptOp.ActorWalkTo(Trahern, 4)),
+            Line(1, "Here we are.", null, End)), start: new ScriptStart(Marks: 20));
+        waits.Runner.Continue();
+        Assert.Equal(ScriptWait.Move, waits.Runner.Wait);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(
+            System.Text.Json.JsonSerializer.Serialize<ScriptOp>(new ScriptOp.ActorWalkTo(Trahern, 4, Continues: true), PluginJson.Options))!;
+        Assert.True((bool)json["continues"]!);
+        Assert.Null(System.Text.Json.Nodes.JsonNode.Parse(
+            System.Text.Json.JsonSerializer.Serialize<ScriptOp>(new ScriptOp.ActorWalkTo(Trahern, 4), PluginJson.Options))!["continues"]);
+    }
+
+    [Fact]
     public void AWaitCountsDownTicks()
     {
         var run = Start(Script(ScriptMode.Cutscene,
@@ -594,7 +617,7 @@ public class ScriptRunnerTests
     {
         var script = Script(ScriptMode.Conversation, Line(0, "Rest now.", null, new ScriptOp.PartyCampHeal(0.75f, 6)));
         var heal = Start(script);
-        var campScene = Start(script with { Rest = true });
+        var campScene = Start(script with { Rests = true });
         heal.Runner.Continue();
         campScene.Runner.Continue();
 

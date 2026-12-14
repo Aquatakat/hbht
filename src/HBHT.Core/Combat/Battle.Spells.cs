@@ -96,7 +96,7 @@ public sealed partial class Battle
         {
             centre = from;
         }
-        if (!spell.Targeting.AnyDistance && !InSpellRange(t, reach, centre))
+        if (!spell.Targeting.ReachesAnyDistance && !InSpellRange(t, reach, centre))
             return false;
         // The caster at itself is where it's taken to stand, as the original's, which moves its place.
         var at = t == c ? from : t.Cell;

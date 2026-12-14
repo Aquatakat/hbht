@@ -115,7 +115,7 @@ internal static class CharacterImporter
                 Combat = facts.Combat.GetValueOrDefault(e.Id),
                 Body = e.Body! with
                 {
-                    WeaponsInModel = facts.WeaponsInModel.Contains(e.Id),
+                    Armed = facts.WeaponsInModel.Contains(e.Id),
                     BowHand = facts.OtherHand.Contains(e.Id) ? BowHand.Other : BowHand.Usual,
                 },
             })

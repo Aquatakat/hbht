@@ -17,7 +17,7 @@ namespace HBHT.Plugins.Records;
 /// <param name="Heal">The share of maximum hit points and of every battery's capacity that camping restores.</param>
 /// <param name="Hours">
 /// How long a camp is, in the clock's hours: that much passes for the members' potions and other effects as they heal, and on the clock as
-/// a script marked <see cref="ScriptRecord.Rest"/> ends. 8 (<c>GameState.Lapse</c>, <c>0x8007C098</c>).
+/// a script marked <see cref="ScriptRecord.Rests"/> ends. 8 (<c>GameState.Lapse</c>, <c>0x8007C098</c>).
 /// </param>
 /// <param name="Checking">Set while <c>camp.started</c> fires, which the camp scenes' flags read.</param>
 /// <param name="Campsite">

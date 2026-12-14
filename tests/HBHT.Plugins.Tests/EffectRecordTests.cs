@@ -28,7 +28,7 @@ public sealed class EffectRecordTests : IDisposable
                 new StaminaEffect(Magnitude.Per(2), RaisesMaximum: true) { For = EffectFor.Allies },
                 new CureEffect([RecordId.Parse("aidyn:spell/0x0332")], BeatsMargin: true),
                 new CharmEffect(),
-                new BlastEffect(new Dice(0, 6, 15), Stamina: true),
+                new BlastEffect(new Dice(0, 6, 15), HitsStamina: true),
             ],
             Duration: new EffectDuration(PerLevel: 1800),
             Aspect: BaseAspects.Lunar, Resisted: Resisted.Always,
@@ -55,7 +55,7 @@ public sealed class EffectRecordTests : IDisposable
         Assert.True(((StaminaEffect)read.Effects[4]).RaisesMaximum);
         Assert.True(((CureEffect)read.Effects[5]).BeatsMargin);
         Assert.Equal(new Dice(0, 6, 15), ((BlastEffect)read.Effects[7]).Dice);
-        Assert.True(((BlastEffect)read.Effects[7]).Stamina);
+        Assert.True(((BlastEffect)read.Effects[7]).HitsStamina);
         Assert.Equal(original.Duration, read.Duration);
         Assert.Equal((BaseAspects.Lunar, true, Resisted.Always, 43), (read.Aspect, read.Targeting.Placed, read.Resisted, read.Appeal));
         Assert.Equal(original.Targeting, read.Targeting);

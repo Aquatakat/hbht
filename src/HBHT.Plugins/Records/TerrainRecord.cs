@@ -27,7 +27,7 @@ namespace HBHT.Plugins.Records;
 /// (<c>0x800e3048</c> in 1.0): see <see cref="WeatherRecord"/>. −100 keeps it dry whatever the season.
 /// </param>
 /// <param name="PrecipitationScale">How hard rain or snow falls here: its intensity is this give or take the weather record's spread.</param>
-/// <param name="Snow">Precipitation here is snow rather than rain.</param>
+/// <param name="Snowy">Precipitation here is snow rather than rain.</param>
 /// <param name="Arenas">
 /// Which of the Battle arenas (chunks of <c>aidyn:mapset/16</c>) a battle here takes: one of a group at random, or with two groups,
 /// one of them half the time, the first if a d2 says 1, then one of its arenas (<c>BattleSetup.ChooseArena</c>, which rolls over a
@@ -40,7 +40,7 @@ namespace HBHT.Plugins.Records;
 /// <c>CampEncounters.Load</c>). Empty if not given: no ambush comes.
 /// </param>
 public sealed record TerrainRecord(RecordId Id, [property: RefersTo(RecordTypes.Image)] RecordId SkyImage, bool SkyDrawn, TerrainCamera Camera, float Camp = 0, [property: KeepZero] int Precipitation = 0,
-    float PrecipitationScale = 0, bool Snow = false, IReadOnlyList<IReadOnlyList<RecordId>>? Arenas = null,
+    float PrecipitationScale = 0, bool Snowy = false, IReadOnlyList<IReadOnlyList<RecordId>>? Arenas = null,
     IReadOnlyList<CampAmbush>? Ambushes = null)
 {
     [RefersTo(RecordTypes.Chunk)]

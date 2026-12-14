@@ -116,7 +116,7 @@ internal static class KindImporter
                     Element.Lunar => Numbering.Aspect(Aspect.Lunar),
                     _ => null,
                 },
-                EverySpell: e == Element.Magic)),
+                MeetsEverySpell: e == Element.Magic)),
         ];
     }
 

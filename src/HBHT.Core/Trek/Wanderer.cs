@@ -275,7 +275,7 @@ public readonly record struct NoticeRanges(float Walking, float Sneak, WanderRul
                 return sneak ? Walking * times * Sneak : Walking * times;
         }
         var otherwise = Rules.Notice.Otherwise;
-        return otherwise.Sneak ? Walking * otherwise.Times * Sneak : Walking * otherwise.Times;
+        return otherwise.Hides ? Walking * otherwise.Times * Sneak : Walking * otherwise.Times;
     }
 }
 

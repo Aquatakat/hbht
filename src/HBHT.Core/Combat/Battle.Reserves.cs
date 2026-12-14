@@ -84,7 +84,7 @@ public sealed partial class Battle
         {
             if (_slots[slot] is { } old && !old.Sheet.IsDead && !old.Gone)
                 continue;
-            var name = SpawnPoint(Approach.IsAmbush, Spawns.Reserves[0], slot - PartySize);
+            var name = SpawnPoint(Approach.Ambush, Spawns.Reserves[0], slot - PartySize);
             if (Arena.Point(name) is not { } point)
                 continue;
             var cell = CellOf(point);
@@ -114,7 +114,7 @@ public sealed partial class Battle
         if (!Grid.IsOccupied((int)cell.X, (int)cell.Y, footprint) && Clear(cell, reach))
             return (cell, direction);
         // The enemies' own side first: the party's word in an ambush, else theirs.
-        var partyWord = Approach.IsAmbush;
+        var partyWord = Approach.Ambush;
         foreach (var set in Spawns.Reserves)
         {
             foreach (var good in (ReadOnlySpan<bool>)[partyWord, !partyWord])

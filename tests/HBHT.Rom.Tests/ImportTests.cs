@@ -282,7 +282,7 @@ public sealed class ImportTests(Na10Import fixture)
         Assert.Equal(["A04", "A05", "A06", "B04", "B05", "B06", "B07", "B08", "C07", "C10"],
             overworld.Where(c => c.Terrain.Key == "5" && c.Scene is not null).Select(c => c.Name).Order(StringComparer.Ordinal));
         Assert.All(new[] { "B09", "C08", "C09" }, name => Assert.Equal(RecordId.Decimal(RecordTypes.Terrain, 19), overworld.Single(c => c.Name == name).Terrain));
-        Assert.Equal(["5"], set.All<TerrainRecord>(RecordTypes.Terrain).Where(t => t.Snow).Select(t => t.Id.Key));
+        Assert.Equal(["5"], set.All<TerrainRecord>(RecordTypes.Terrain).Where(t => t.Snowy).Select(t => t.Id.Key));
     }
 
     [Fact]

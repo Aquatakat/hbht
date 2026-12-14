@@ -136,8 +136,8 @@ public class ScriptImportTests
         // The Goblin Ambush starts a battle whose win sets a flag.
         Assert.Equal(RecordId.Decimal(RecordTypes.Flag, tables.ScriptBattleFlags[869]), Script(869).Won);
         Assert.Equal(tables.ScriptBattleFlags.Count, records.Count(r => r.Won is not null));
-        Assert.Equal(tables.CampfireScenes.OrderBy(i => i), records.Where(r => r.Rest).Select(r => int.Parse(r.Id.Key[2..], System.Globalization.NumberStyles.HexNumber, null)));
-        Assert.Equal(9, records.Count(r => r.Rest));
+        Assert.Equal(tables.CampfireScenes.OrderBy(i => i), records.Where(r => r.Rests).Select(r => int.Parse(r.Id.Key[2..], System.Globalization.NumberStyles.HexNumber, null)));
+        Assert.Equal(9, records.Count(r => r.Rests));
 
         // For tools, a script's number and its first speaker's name.
         Assert.Equal(RecordId.Hex(RecordTypes.Script, 0x0362), ByNumber(1004).Id);
@@ -304,8 +304,8 @@ public class ScriptImportTests
         Assert.Equal(records.Count, back.Count);
         foreach (var (a, b) in records.Zip(back))
         {
-            Assert.Equal((a.Id, a.Number, a.Label, a.Mode, a.Done, a.Backdrop, a.Won, a.Rest),
-                (b.Id, b.Number, b.Label, b.Mode, b.Done, b.Backdrop, b.Won, b.Rest));
+            Assert.Equal((a.Id, a.Number, a.Label, a.Mode, a.Done, a.Backdrop, a.Won, a.Rests),
+                (b.Id, b.Number, b.Label, b.Mode, b.Done, b.Backdrop, b.Won, b.Rests));
             Assert.Equal(a.Entities ?? [], b.Entities ?? []);
             Assert.Equal(a.Nodes.Count, b.Nodes.Count);
             foreach (var (x, y) in a.Nodes.Zip(b.Nodes))

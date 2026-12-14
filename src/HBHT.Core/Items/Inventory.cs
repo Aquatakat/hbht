@@ -42,7 +42,7 @@ public sealed class PartyInventory(ItemCatalog catalog, FlagNetwork? flags = nul
     public int Count(RecordId item) => Find(item)?.Quantity ?? 0;
 
     /// <summary>How many of the general slots are used.</summary>
-    public int GeneralSlotsUsed => _stacks.Count(s => !s.Item.Traits.OwnSlot);
+    public int GeneralSlotsUsed => _stacks.Count(s => !s.Item.Traits.KeptApart);
 
     /// <summary>
     /// Adds items (<c>PartyInventory::AddItem</c>): to their stack, up to the limit, or as a new stack
@@ -60,7 +60,7 @@ public sealed class PartyInventory(ItemCatalog catalog, FlagNetwork? flags = nul
             Change(stack, quantity);
             return true;
         }
-        if (!item.Traits.OwnSlot && GeneralSlotsUsed >= Catalog.Rules.GeneralSlots)
+        if (!item.Traits.KeptApart && GeneralSlotsUsed >= Catalog.Rules.GeneralSlots)
             return false;
         if (item.KeyItem is { Region: { } region })
             flags?.Set(region, true);

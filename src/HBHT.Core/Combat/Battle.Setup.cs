@@ -129,7 +129,7 @@ public sealed partial class Battle
         // BattleSetup's source says whether the party may flee, before the bosses and the battle's own rules.
         CanFlee = Setup.CanFleeBy(rules.Fleeing ?? throw new InvalidOperationException(
             "The combat record doesn't say when the party may flee (docs/systems/combat.md#in-and-out), which every battle needs."));
-        var roll = Approach.IsAmbush ? AmbushRoll(Game.Party, random) : null;
+        var roll = Approach.Ambush ? AmbushRoll(Game.Party, random) : null;
 
         // Combat.CreatePartyCombatants: the living members in order, each its spawn's letter by the count so far.
         var slot = 0;
@@ -355,10 +355,10 @@ public sealed partial class Battle
         var range = party ? approach.Party : approach.Enemies;
         var direction = random.Range(range.From, range.To);
         var set = reserve ? spawns.Reserves[0] : spawns.SetOf(pace);
-        if (approach.IsAmbush && party)
+        if (approach.Ambush && party)
             set = spawns.Shifted(set, roll);
         // The party's on its own side's points and the enemies on theirs, the other way round in an ambush.
-        return (spawns.PointName(party != approach.IsAmbush, set, letter), direction);
+        return (spawns.PointName(party != approach.Ambush, set, letter), direction);
     }
 
     /// <summary>

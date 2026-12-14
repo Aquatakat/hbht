@@ -92,7 +92,7 @@ internal static class MagicImporter
             {
                 Presentation = (s.Presentation ?? new MagicPresentation()) with
                 {
-                    Caster = caster, Target = target, TargetAtHead = tables.TargetAtHead.Contains(kind), Aura = aura,
+                    Caster = caster, Target = target, HeadHigh = tables.TargetAtHead.Contains(kind), Aura = aura,
                 },
                 Strike = target is not null ? SpellStrike.Share(SpellStrike.CastLength(archive, tables.Target[kind].Borg))
                     : caster is not null ? SpellStrike.Share(SpellStrike.CastLength(archive, tables.Caster[kind].Borg))
@@ -140,7 +140,7 @@ internal static class MagicImporter
     private static readonly EffectDuration PotionLasts = new(Flat: 648000);
 
     /// <summary>Wraith Touch's record has the timer <c>0xFFFFFFFF</c>, which only the battle's end undoes (<c>Entity.WraithDrain</c>, <c>0x80071B0C</c>).</summary>
-    private static readonly EffectDuration UntilBattleEnds = new(Battle: true);
+    private static readonly EffectDuration UntilBattleEnds = new(EndsWithBattle: true);
 
     /// <summary>One spell's facts.</summary>
     private sealed record Fact(
@@ -229,7 +229,7 @@ internal static class MagicImporter
             F(0x0318, "Exhaustion", 34, [Boost(Stamina, -2)], Lasting, Resisted.Always),
             F(0x0319, "Stamina", 54, [Boost(Stamina, 2)], Lasting),
             F(0x031A, "Tap Stamina", 55,
-                [new StaminaEffect(Magnitude.Per(-2)), new StaminaEffect(Magnitude.Per(2), ToCaster: true)], Lasting, Resisted.Always),
+                [new StaminaEffect(Magnitude.Per(-2)), new StaminaEffect(Magnitude.Per(2), TargetsCaster: true)], Lasting, Resisted.Always),
             F(0x031B, "Wall Of Bones", 42, [new ImmobiliseEffect(Immune: immuneShadow)], Lasting, Resisted.Always, notResistedBy: [marquis]),
             F(0x031C, "Spirit Shield", 61, [LeakyShield()], Lasting),
             F(0x0332, "Poison", 21, [new PoisonEffect(Magnitude.Per(0.5f))], Lasting, Resisted.Always),
@@ -245,8 +245,8 @@ internal static class MagicImporter
             F(0x0339, "Photosynthesis", 83, [new HealPerRoundEffect(DayOnly: true, PerMargin: 1)], Lasting),
             F(0x0335, "Solar Wrath", 0, [new MoraleEffect(Magnitude.Per(-1))], Lasting, Resisted.Always),
             F(0x0326, "Starlight Shield", 61, [LeakyShield()], Lasting),
-            F(0x0327, "Detect Moon Phase", 0, [new RevealPhaseEffect(Sun: false)]),
-            F(0x0328, "Detect Sun Phase", 0, [new RevealPhaseEffect(Sun: true)]),
+            F(0x0327, "Detect Moon Phase", 0, [new RevealPhaseEffect(Solar: false)]),
+            F(0x0328, "Detect Sun Phase", 0, [new RevealPhaseEffect(Solar: true)]),
             F(0x0329, "Dexterity", 56, [Boost(Dexterity, 2)], Lasting),
             F(0x032A, "Clumsiness", 35, [Boost(Dexterity, -2)], Lasting, Resisted.Always),
             F(0x032B, "Frozen Doom", 42, [new ImmobiliseEffect(Immune: immuneShadow)], Lasting, Resisted.Always),
@@ -298,7 +298,7 @@ internal static class MagicImporter
             Count = teleports ? SpellTargetCount.Self : db.Count,
             Blast = fact.Area,
             Radius = teleports ? Magnitude.Fixed(1) : db.Placed ? Magnitude.Per(1) : null,
-            AnyDistance = fact.Effects.Any(e => e is SenseAuraEffect),
+            ReachesAnyDistance = fact.Effects.Any(e => e is SenseAuraEffect),
         };
     }
 
@@ -328,11 +328,11 @@ internal static class MagicImporter
         // over the squared distance; the corrosion is a potion record of kind 3 and that power, a point of protection off for each.
         0 => ([new BlastEffect(new Dice(4))], null),
         1 => ([new BlastEffect(new Dice(8))], null),
-        2 => ([new BlastEffect(new Dice(0, 6, 15), Stamina: true)], null),
+        2 => ([new BlastEffect(new Dice(0, 6, 15), HitsStamina: true)], null),
         3 => ([new BlastEffect(new Dice(2)), new CorrodeEffect(new Dice(2), Magnitude.Per(-1))], PotionLasts),
         // Healing and Curing heal 15-25 and 40-60 percent of the maximum (Entity.HealPercent, 0x800715DC).
         4 => ([new HealEffect(15, 25)], null),
-        5 => ([new CureEffect([Spell(0x0318)]), new StaminaEffect(Magnitude.Fixed(0), ToBase: true)], null),
+        5 => ([new CureEffect([Spell(0x0318)]), new StaminaEffect(Magnitude.Fixed(0), RestoresFully: true)], null),
         6 => ([new HealEffect(40, 60)], null),
         7 => ([new CureEffect([Spell(0x0332)])], null),
         // Entity.CureWeakness's list (0x800D34B4): Wraith Touch, Debilitation, Weakness, Exhaustion, Stupidity, Clumsiness.

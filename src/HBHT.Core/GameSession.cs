@@ -1378,7 +1378,7 @@ public sealed class GameSession
             case ScriptOp.StartScript { ScriptObject: var from } when StartFrom(from):
                 return true;
             case ScriptOp.CreditsRoll credits:
-                PlayCredits(Game.Plugins.Singleton<CreditsRecord>(), credits.Ending, fromMenu: false);
+                PlayCredits(Game.Plugins.Singleton<CreditsRecord>(), credits.Final, fromMenu: false);
                 return true;
             case ScriptOp.GameOver:
                 Send(new Transition.GameOver());

@@ -14,7 +14,7 @@ public sealed class WanderRules
     public WanderRules(WanderersRecord record)
     {
         Record = record;
-        Ranges = [.. record.Notice.Ranges.Select(r => (Requests.Number(r.Request), r.Times, r.Sneak))];
+        Ranges = [.. record.Notice.Ranges.Select(r => (Requests.Number(r.Request), r.Times, r.Hides))];
         _hides = SkillId.TryOf(record.Sneak.Skill);
     }
 

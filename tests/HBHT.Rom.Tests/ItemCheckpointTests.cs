@@ -132,7 +132,7 @@ public sealed class ItemCheckpointTests(Na10Import fixture)
             Assert.InRange(stack.Quantity, 1, items.Rules.StackLimit);
             Assert.Equal(item.Price, stack.Item.Price);
             // The general slots come first; items with slots of their own are after them.
-            Assert.Equal(item.Traits.OwnSlot, stack.Slot >= items.Rules.GeneralSlots);
+            Assert.Equal(item.Traits.KeptApart, stack.Slot >= items.Rules.GeneralSlots);
         }
         Assert.Equal(checkpoint.Inventory.Count, checkpoint.Inventory.Select(s => s.Item.Id).Distinct().Count());
     }

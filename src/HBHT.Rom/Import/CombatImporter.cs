@@ -42,7 +42,7 @@ internal static class CombatImporter
         RecordId At(int place) => EntityAt(tables, place);
         return new Dictionary<int, BattleRules>
         {
-            [GoblinAmbush] = new(Flee: false, NonLethal: true, QuietVictory: true, Speaker: At(AlaronPlace),
+            [GoblinAmbush] = new(Flee: false, NonLethal: true, WinsQuietly: true, Speaker: At(AlaronPlace),
                 HealsLeader: true, KeelOver: new KeelOver(At(AlaronPlace), KeelOverHits), SparedLine: sparedLine, SparedFrames: 120, Wakes: 6),
             [5250] = new(Flee: true),
             [3749] = new(Flee: true),

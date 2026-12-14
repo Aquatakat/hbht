@@ -260,13 +260,13 @@ public sealed class ValidationTests : IDisposable
           "immune": "", "resistant": "", "vulnerable": "", "resistantBelow": 2 } },
         "round": { "turnsBy": "aidyn:stat/2", "acting": ["aidyn:stat/0"], "clockTicks": 600 },
         "field": { "by": "aidyn:stat/2", "most": 13, "held": 1, "reach": 0.75, "shootBeyond": 2 },
-        "enemies": { "most": 12, "onField": 4, "trim": [0.3] }, "rewards": { "shared": false, "fledPay": true },
+        "enemies": { "most": 12, "onField": 4, "trim": [0.3] }, "rewards": { "shared": false, "paysWhenFled": true },
         "improvement": { "from": 8, "below": 6, "above": 5, "failed": 0.5, "share": 0.1 },
         "spawns": { "name": "{side}{set}{letter}", "party": "good", "enemies": "bad", "sets": [4, 3, 2, 1],
           "paces": { "aidyn:request/3": 3, "aidyn:request/2": 2, "aidyn:request/25": 1 }, "reserves": [0, 1, 2, 3, 4],
           "approaches": [{ "party": { "from": 1, "to": 3 }, "enemies": { "from": 5, "to": 7 } },
             { "party": { "from": 1, "to": 3 }, "enemies": { "from": 1, "to": 3 } },
-            { "party": { "from": 1, "to": 3 }, "enemies": { "from": 1, "to": 3 }, "isAmbush": true }],
+            { "party": { "from": 1, "to": 3 }, "enemies": { "from": 1, "to": 3 }, "ambush": true }],
           "facing": 0, "behind": 1, "ambush": 2, "rangerShifts": [2, 1, 0, 0, -1] },
         "fleeing": { "caught": true, "used": true, "camp": false, "conversation": true, "cutScene": false },
         "visuals": { "flask": "aidyn:scene/0x34C5", "notes": "aidyn:scene/0x1ABB", "notesRaise": 1, "ring": "aidyn:scene/0x0794",
@@ -437,12 +437,12 @@ public sealed class ValidationTests : IDisposable
                   "melee": {
                     "chance": {
                       "terms": [{ "stat": "aidyn:stat/4", "times": 3 }, { "of": "WeaponSkill", "times": 5 }, { "plus": 15, "when": "Behind" },
-                        { "of": "Distance", "less": 1, "times": -2, "beyond": 1 }, { "stat": "aidyn:stat/6", "base": true, "target": true, "times": -1 }],
+                        { "of": "Distance", "less": 1, "times": -2, "beyond": 1 }, { "stat": "aidyn:stat/6", "readsBase": true, "readsTarget": true, "times": -1 }],
                       "factors": [{ "times": 1.5, "when": "TargetHeld" }, { "per": 0.01, "stat": "aidyn:stat/2" }, { "share": -0.1, "of": "Rain" }],
                       "least": 1 },
                     "critical": { "skill": "aidyn:skill/7", "share": 0.1 },
                     "damage": { "dice": [{ "of": "WeaponDamage" }, { "of": "Tier", "stat": "aidyn:stat/4" }], "sides": 8,
-                      "terms": [{ "of": "Step", "times": 2 }, { "of": "Protection", "target": true, "times": -1 }], "least": 0 } },
+                      "terms": [{ "of": "Step", "times": 2 }, { "of": "Protection", "readsTarget": true, "times": -1 }], "least": 0 } },
                   "ranged": { "chance": { "terms": [{ "plus": 50 }] }, "damage": { "dice": [{ "plus": 1 }], "sides": 6, "terms": [], "frontal": true } },
                   "thrown": { "chance": { "terms": [{ "plus": 50 }] } },
                   "shieldDefence": [{ "of": "Shield", "weaponSkill": "aidyn:weaponskill/11" }],
@@ -454,12 +454,12 @@ public sealed class ValidationTests : IDisposable
                   "melee": {
                     "chance": {
                       "terms": [{ "stat": "aidyn:stat/4", "skill": "aidyn:skill/1" }, { "times": 2 }, { "of": "Rain" }, { "of": "Step" },
-                        { "of": "Tier" }, { "skill": "aidyn:stat/1" }, { "of": "WeaponHit", "base": true }, { "plus": 1, "over": 0 }],
+                        { "of": "Tier" }, { "skill": "aidyn:stat/1" }, { "of": "WeaponHit", "readsBase": true }, { "plus": 1, "over": 0 }],
                       "factors": [{ "times": 2, "per": 0.1, "of": "Height" }, { "per": 0.1 }, { "times": 0.5, "of": "Distance" }] },
                     "critical": { "skill": "aidyn:stat/1", "share": -1 } },
                   "ranged": { "chance": { "terms": [{ "plus": 50 }] }, "damage": { "dice": [], "sides": 0, "terms": [] } },
                   "thrown": { "chance": { "terms": [{ "plus": 50 }] }, "damage": { "dice": [{ "plus": 1 }], "sides": 6, "terms": [] } },
-                  "shieldDefence": [{ "of": "ShieldDefence" }, { "skill": "aidyn:skill/10", "when": "Behind" }, { "stat": "aidyn:stat/2", "target": true }],
+                  "shieldDefence": [{ "of": "ShieldDefence" }, { "skill": "aidyn:skill/10", "when": "Behind" }, { "stat": "aidyn:stat/2", "readsTarget": true }],
                   "protection": { "terms": [{ "of": "Protection" }, { "of": "Height" }, { "plus": 1, "when": "Night" }] },
                   "behindDot": 2 } },
               { "id": "mymod:combat/2", {{CombatText}} "shadow": null }
@@ -627,7 +627,7 @@ public sealed class ValidationTests : IDisposable
               {
                 "id": "mymod:wanderers/1",
                 "notice": { "ahead": 0, "watch": 3, "fog": 0.5, "ranges": [{ "request": "aidyn:request/3", "times": 2 }],
-                  "otherwise": { "times": 0.4, "sneak": true }, "lose": 2.5, "stat": "aidyn:stat/0" },
+                  "otherwise": { "times": 0.4, "hides": true }, "lose": 2.5, "stat": "aidyn:stat/0" },
                 "sneak": { "skill": "aidyn:skill/7", "full": 12, "most": 0.9 },
                 "chase": { "within": 1, "ambush": 5, "beyond": 3, "stands": 600, "sight": { "above": 1.5, "radius": 0, "height": 2 } },
                 "face": 2
@@ -656,7 +656,7 @@ public sealed class ValidationTests : IDisposable
             """))]);
 
         var good = set.Get<WanderersRecord>(RecordId.Parse("mymod:wanderers/1"));
-        Assert.Equal(new NoticeShare(0.4f, Sneak: true), good.Notice.Otherwise);
+        Assert.Equal(new NoticeShare(0.4f, Hides: true), good.Notice.Otherwise);
         Assert.Equal(RecordId.Parse("aidyn:stat/0"), good.Notice.Stat);
         var objects = set.Get<ChunkRecord>(RecordId.Parse("mymod:chunk/isle")).Objects.Cast<PartyObject>().ToList();
         // An encounter hunts and an npc doesn't unless it says otherwise.

@@ -30,7 +30,7 @@ internal static class EffectRules
         StatEffect s => s.Amount.At(power) < 0,
         FieldRadiusEffect r => r.Amount.At(power) < 0,
         MoraleEffect m => m.Amount.At(power) < 0,
-        StaminaEffect s => !s.ToCaster && s.Amount.At(power) < 0,
+        StaminaEffect s => !s.TargetsCaster && s.Amount.At(power) < 0,
         ProtectionEffect p => p.Amount.At(power) < 0,
         CharmEffect or ImmobiliseEffect or DamagePerRoundEffect or PoisonEffect or DrainStatEffect => true,
         _ => false,
@@ -145,7 +145,7 @@ internal static class EffectRules
         {
             sheet.AddStat(Stat.Stamina, amount);
         }
-        else if (s.ToBase)
+        else if (s.RestoresFully)
         {
             sheet.RestoreStamina();
         }

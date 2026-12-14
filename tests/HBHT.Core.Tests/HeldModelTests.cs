@@ -31,7 +31,7 @@ public sealed class HeldModelTests
         bool weaponsInModel = false)
     {
         var fighter = BattleFixtures.Fighter(0, 20);
-        var look = fighter.Look with { BowHand = bowHand, WeaponsInModel = weaponsInModel };
+        var look = fighter.Look with { BowHand = bowHand, Armed = weaponsInModel };
         var record = shieldSkill ? fighter.Sheet.Record : fighter.Sheet.Record.WithShieldSkill(null);
         fighter = new Combatant(0, Characters.Create(record), look, fighter.Body, fighter.Flags);
         if (weapon is not null)

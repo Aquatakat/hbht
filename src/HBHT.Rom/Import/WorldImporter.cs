@@ -135,7 +135,7 @@ internal static class WorldImporter
             // TeleportPlayer (0x8000bb54) sets the interiors' camera under sky type 4, the sky not drawn, and the outdoor one under 3.
             return new TerrainRecord(TerrainId(t), RecordId.Hex(RecordTypes.Image, gradients[sky]), drawn,
                 drawn ? TerrainCamera.Outdoor : TerrainCamera.Interior, campFactors[t],
-                weather.Terrains[t], weather.Scales[t], Snow: t == SnowTerrain,
+                weather.Terrains[t], weather.Scales[t], Snowy: t == SnowTerrain,
                 Arenas: arenas is null ? null : [.. Arenas.ForTerrain(t).Select(r => (IReadOnlyList<RecordId>)[.. Enumerable.Range(r.Min, r.Max - r.Min + 1).Select(n => arenas[n])])],
                 Ambushes: camp is null ? null : CampAmbushes(camp, t));
         })];

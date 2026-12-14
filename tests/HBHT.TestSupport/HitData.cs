@@ -30,11 +30,11 @@ public static class HitData
             // Stamina of its own, × 0.9 at night; at least 5.
             new ChanceFormula(
                 [
-                    new(Stat: Strength), new(Stat: Endurance), new(Stat: Level, Base: true), new(Of: FormulaQuantity.WeaponHit),
+                    new(Stat: Strength), new(Stat: Endurance), new(Stat: Level, ReadsBase: true), new(Of: FormulaQuantity.WeaponHit),
                     new(Of: FormulaQuantity.WeaponSkill, Times: 6), new(Skill: Warrior, Times: 2),
-                    new(Stat: Dexterity, Target: true, Times: -2, When: HitCondition.TargetFree),
-                    new(Stat: Level, Base: true, Target: true, Times: -1),
-                    new(Of: FormulaQuantity.ShieldDefence, Target: true, Times: -1, When: HitCondition.TargetFree),
+                    new(Stat: Dexterity, ReadsTarget: true, Times: -2, When: HitCondition.TargetFree),
+                    new(Stat: Level, ReadsBase: true, ReadsTarget: true, Times: -1),
+                    new(Of: FormulaQuantity.ShieldDefence, ReadsTarget: true, Times: -1, When: HitCondition.TargetFree),
                     new(Plus: 20, When: HitCondition.Behind), new(Skill: Thief, Times: 10),
                 ],
                 [
@@ -47,7 +47,7 @@ public static class HitData
             new DamageFormula(
                 [new(Of: FormulaQuantity.WeaponDamage), new(Stat: Strength, Of: FormulaQuantity.Tier)], 6,
                 [
-                    new(Of: FormulaQuantity.Step), new(Stat: Level, Base: true), new(Of: FormulaQuantity.Protection, Target: true, Times: -1),
+                    new(Of: FormulaQuantity.Step), new(Stat: Level, ReadsBase: true), new(Of: FormulaQuantity.Protection, ReadsTarget: true, Times: -1),
                     new(Skill: Thief, Times: 2, When: HitCondition.Behind),
                 ],
                 Least: 1)),
@@ -58,12 +58,12 @@ public static class HitData
             // × (1 − rain × 0.3), × 0.7 at night, × 0.8 at a target that has moved or acted; at least 5.
             new ChanceFormula(
                 [
-                    new(Stat: Intelligence), new(Stat: Dexterity), new(Stat: Level, Base: true), new(Of: FormulaQuantity.WeaponHit),
+                    new(Stat: Intelligence), new(Stat: Dexterity), new(Stat: Level, ReadsBase: true), new(Of: FormulaQuantity.WeaponHit),
                     new(Of: FormulaQuantity.WeaponSkill, Times: 6), new(Skill: Warrior, Times: 2),
                     new(Of: FormulaQuantity.Distance, Less: 5, Times: -1, Beyond: 6),
-                    new(Stat: Level, Base: true, Target: true, Times: -1),
-                    new(Stat: Dexterity, Target: true, Times: -2, When: HitCondition.TargetFree),
-                    new(Of: FormulaQuantity.ShieldDefence, Target: true, Times: -1, When: HitCondition.TargetFree),
+                    new(Stat: Level, ReadsBase: true, ReadsTarget: true, Times: -1),
+                    new(Stat: Dexterity, ReadsTarget: true, Times: -2, When: HitCondition.TargetFree),
+                    new(Of: FormulaQuantity.ShieldDefence, ReadsTarget: true, Times: -1, When: HitCondition.TargetFree),
                     new(Plus: 20, When: HitCondition.Behind),
                 ],
                 [
@@ -77,7 +77,7 @@ public static class HitData
             // MeleeDamage with no Strength dice, and no blow from behind: the shield always counts, and Thief never.
             new DamageFormula(
                 [new(Of: FormulaQuantity.WeaponDamage)], 6,
-                [new(Of: FormulaQuantity.Step), new(Stat: Level, Base: true), new(Of: FormulaQuantity.Protection, Target: true, Times: -1)],
+                [new(Of: FormulaQuantity.Step), new(Stat: Level, ReadsBase: true), new(Of: FormulaQuantity.Protection, ReadsTarget: true, Times: -1)],
                 Least: 1, Frontal: true)),
         Thrown: new AttackRule(
             // The thrower's modified Intelligence and Dexterity, base Level, 6 × Thrown, 2 × Warrior and 40; less half the target's
@@ -86,10 +86,10 @@ public static class HitData
             // the distance again (Combat.WeatherPenalty); at least 5.
             new ChanceFormula(
                 [
-                    new(Stat: Intelligence), new(Stat: Dexterity), new(Stat: Level, Base: true), new(Skill: Thrown, Times: 6),
+                    new(Stat: Intelligence), new(Stat: Dexterity), new(Stat: Level, ReadsBase: true), new(Skill: Thrown, Times: 6),
                     new(Skill: Warrior, Times: 2), new(Plus: 40),
-                    new(Of: FormulaQuantity.ShieldDefence, Target: true, Over: 2, Times: -1),
-                    new(Stat: Dexterity, Target: true, Times: -1), new(Stat: Level, Base: true, Target: true, Times: -1),
+                    new(Of: FormulaQuantity.ShieldDefence, ReadsTarget: true, Over: 2, Times: -1),
+                    new(Stat: Dexterity, ReadsTarget: true, Times: -1), new(Stat: Level, ReadsBase: true, ReadsTarget: true, Times: -1),
                     new(Of: FormulaQuantity.Distance, Less: 5, Times: -1, Beyond: 6),
                     new(Plus: 20, When: HitCondition.Behind), new(Plus: 10, When: HitCondition.TargetExhausted),
                     new(Plus: -20, When: HitCondition.TargetMoving), new(Plus: -25, When: HitCondition.Moved),

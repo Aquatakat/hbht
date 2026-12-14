@@ -206,7 +206,7 @@ public sealed class Weather
             if (random.RollD(1, 100) < _rules.FallBelow)
             {
                 Kind = WeatherKind.Precipitation;
-                Precipitation = terrain?.Snow == true ? Precipitation.Snow : Precipitation.Rain;
+                Precipitation = terrain?.Snowy == true ? Precipitation.Snow : Precipitation.Rain;
                 var scale = terrain?.PrecipitationScale ?? 0;
                 Intensity = MathF.Max(random.Between(scale - _rules.IntensitySpread, scale + _rules.IntensitySpread), 0);
                 fog = _rules.FallFog;

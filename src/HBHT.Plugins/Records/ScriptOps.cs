@@ -408,32 +408,32 @@ public record ScriptOp
         protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
     }
 
-    /// <summary>The actor walks to the mark, and the script waits until it's there unless <see cref="Wait"/> is false (40).</summary>
+    /// <summary>The actor walks to the mark, and the script waits until it's there unless it <see cref="Continues"/> (40).</summary>
     /// <param name="Entity">The actor that walks.</param>
     /// <param name="Mark">The mark it walks to.</param>
-    /// <param name="Wait">Whether the script waits for it. Null for the original's way, which waits.</param>
-    public sealed record ActorWalkTo([property: RefersTo(RecordTypes.Entity)] RecordId Entity, [property: KeepZero] int Mark, bool? Wait = null) : ScriptOp
+    /// <param name="Continues">The script goes on at once rather than waiting for it, as the original always waits.</param>
+    public sealed record ActorWalkTo([property: RefersTo(RecordTypes.Entity)] RecordId Entity, [property: KeepZero] int Mark, bool Continues = false) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }
 
-    /// <summary>The actor runs to the mark, and the script waits until it's there unless <see cref="Wait"/> is false (41).</summary>
+    /// <summary>The actor runs to the mark, and the script waits until it's there unless it <see cref="Continues"/> (41).</summary>
     /// <param name="Entity">The actor that runs.</param>
     /// <param name="Mark">The mark it runs to.</param>
-    /// <param name="Wait">Whether the script waits for it. Null for the original's way, which waits.</param>
-    public sealed record ActorRunTo([property: RefersTo(RecordTypes.Entity)] RecordId Entity, [property: KeepZero] int Mark, bool? Wait = null) : ScriptOp
+    /// <param name="Continues">The script goes on at once rather than waiting for it, as the original always waits.</param>
+    public sealed record ActorRunTo([property: RefersTo(RecordTypes.Entity)] RecordId Entity, [property: KeepZero] int Mark, bool Continues = false) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }
 
     /// <summary>
-    /// The actor plays the request's animation, and a cut-scene waits until it ends unless <see cref="Wait"/> is false (42). In a
+    /// The actor plays the request's animation, and a cut-scene waits until it ends unless it <see cref="Continues"/> (42). In a
     /// conversation the speaker of the line plays it as the line shows, in place of the talk, and nothing waits: the port's fix.
     /// </summary>
     /// <param name="Entity">The actor that plays it.</param>
     /// <param name="Request">The request (<c>aidyn:request/n</c>) whose animation it plays.</param>
-    /// <param name="Wait">Whether a cut-scene waits until it ends. Null for the original's way, which waits.</param>
-    public sealed record ActorAnimate([property: RefersTo(RecordTypes.Entity)] RecordId Entity, [property: RefersTo(RecordTypes.Request)] RecordId Request, bool? Wait = null) : ScriptOp
+    /// <param name="Continues">A cut-scene goes on at once rather than waiting until it ends, as the original always waits.</param>
+    public sealed record ActorAnimate([property: RefersTo(RecordTypes.Entity)] RecordId Entity, [property: RefersTo(RecordTypes.Request)] RecordId Request, bool Continues = false) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }
@@ -512,7 +512,7 @@ public record ScriptOp
     /// <param name="Heal">The share of maximum hit points and of every battery's capacity it restores: 1, all.</param>
     /// <param name="Hours">
     /// How long it takes, for the members' effects at once and on the clock as the script ends: 8. A script marked
-    /// <see cref="ScriptRecord.Rest"/> adds its camp's.
+    /// <see cref="ScriptRecord.Rests"/> adds its camp's.
     /// </param>
     public sealed record PartyCampHeal(float Heal, int Hours) : ScriptOp
     {
@@ -560,8 +560,8 @@ public record ScriptOp
     }
 
     /// <summary>The credits roll; the ending's can't be skipped, end with "The End", and end the game. Takes over.</summary>
-    /// <param name="Ending">They're the ending's.</param>
-    public sealed record CreditsRoll(bool Ending = false) : ScriptOp
+    /// <param name="Final">They're the ending's.</param>
+    public sealed record CreditsRoll(bool Final = false) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Trigger;
     }

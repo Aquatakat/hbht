@@ -96,5 +96,5 @@ public static class Kinds
         },
         School: n switch { 4 => BaseSchools.Necromancy, 7 => BaseSchools.Naming, 11 => BaseSchools.Star, 12 => BaseSchools.Elemental, 13 => BaseSchools.Chaos, _ => null },
         Aspect: n switch { 2 => BaseAspects.Solar, 6 => BaseAspects.Lunar, _ => null },
-        EverySpell: n == 9)).ToDictionary(e => e.Id);
+        MeetsEverySpell: n == 9)).ToDictionary(e => e.Id);
 }

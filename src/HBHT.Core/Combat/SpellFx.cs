@@ -299,7 +299,7 @@ public sealed class SpellFx
                 break;
             default:
                 cast.First = Add(cast.Caster, SpellFxRole.Caster, visuals?.Caster, atHead: false);
-                cast.Second = Add(cast.Target, SpellFxRole.Target, visuals?.Target, visuals?.TargetAtHead == true);
+                cast.Second = Add(cast.Target, SpellFxRole.Target, visuals?.Target, visuals?.HeadHigh == true);
                 cast.Lasting = Add(cast.Target, SpellFxRole.Aura, visuals?.Aura, atHead: false);
                 Attach(cast.First, cast.Target);
                 Attach(cast.Second, cast.Caster);

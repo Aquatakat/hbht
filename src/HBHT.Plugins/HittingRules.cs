@@ -118,10 +118,10 @@ internal static class HittingRules
             yield return "A term or factor reads one thing: a stat, a skill or a quantity (of).";
         if (read.Of == FormulaQuantity.Tier && read.Stat is null)
             yield return "A tier is of a stat: name it (stat).";
-        if (read.Base && (read.Stat is null || read.Of is not null))
+        if (read.ReadsBase && (read.Stat is null || read.Of is not null))
             yield return "base reads a stat's base value.";
         var defending = place is Place.ShieldDefence or Place.Protection;
-        if (defending && read.Target)
+        if (defending && read.ReadsTarget)
             yield return "A shield defence or protection reads the one defending: it has no target.";
         if (read.Of is { } of)
         {

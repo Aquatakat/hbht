@@ -131,7 +131,7 @@ public sealed class SpellVisualTests(Na10Import fixture)
             Assert.Equal(tables.Caster.TryGetValue(kind, out var c) ? Actor(c.Borg) : (RecordId?)null, v.Caster);
             Assert.Equal(tables.Target.TryGetValue(kind, out var t) ? Actor(t.Borg) : (RecordId?)null, v.Target);
             Assert.Equal(tables.Aura.TryGetValue(kind, out var a) ? Scene(a.Borg) : (RecordId?)null, v.Aura);
-            Assert.Equal(tables.TargetAtHead.Contains(kind), v.TargetAtHead);
+            Assert.Equal(tables.TargetAtHead.Contains(kind), v.HeadHigh);
         });
     }
 

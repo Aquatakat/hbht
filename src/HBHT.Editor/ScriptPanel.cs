@@ -110,7 +110,7 @@ public partial class ScriptPanel : VBoxContainer
         var facts = new List<string> { $"{_script.Label ?? $"Number {_script.Number}"}: {_script.Mode}, {_script.Nodes.Count} nodes" };
         if (_script.Backdrop is { } backdrop)
             facts.Add($"backdrop {backdrop}");
-        if (_script.Rest)
+        if (_script.Rests)
             facts.Add($"a camp's hours pass when it ends ({_catalog.Plugins.TrySingleton<CampingRecord>()?.Hours})");
         header.AddChild(new Label { Text = string.Join(", ", facts) + "." });
         if (_script.Done is { } done)

@@ -21,9 +21,9 @@ public static class WandererData
             [
                 new(Requests.Id(2), 1),
                 new(Requests.Id(3), 1.5f),
-                new(Requests.Id(25), 0.6f, Sneak: true),
+                new(Requests.Id(25), 0.6f, Hides: true),
             ],
-            new NoticeShare(0.55f, Sneak: true),
+            new NoticeShare(0.55f, Hides: true),
             Lose: 2),
         new SneakRule(RecordId.Decimal(RecordTypes.Skill, 7), Full: 10, Most: 0.8f),
         new ChaseRules(Within: 2, Ambush: 7, Beyond: 2, Stands: 300, new AmbushSight(Above: 1, Radius: 0.5f, Height: 3)),

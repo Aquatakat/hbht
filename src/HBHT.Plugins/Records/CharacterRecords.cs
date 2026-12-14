@@ -588,14 +588,14 @@ public sealed record SpellRecord(
 /// (<c>Combatant.CanCast</c>, <c>0x80060C38</c>), and the marker of Teleportation, which takes its caster wherever it's placed, 1
 /// (<c>Combat.DrawTargetCounts</c>, <c>0x80021448</c>). How far off it may be placed is the spell's range.
 /// </param>
-/// <param name="AnyDistance">Its target may be any distance off, whatever its range, but still in sight (<c>CanCast</c>): Sense Aura.</param>
+/// <param name="ReachesAnyDistance">Its target may be any distance off, whatever its range, but still in sight (<c>CanCast</c>): Sense Aura.</param>
 public sealed record SpellTargeting(
     SpellTargetType Kind,
     SpellTargetCount Count,
     bool Placed = false,
     bool Blast = false,
     Magnitude? Radius = null,
-    bool AnyDistance = false);
+    bool ReachesAnyDistance = false);
 
 /// <summary>How many targets a spell takes.</summary>
 public enum SpellTargetCount

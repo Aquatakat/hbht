@@ -82,7 +82,7 @@ internal static class TriggerImporter
             });
         }
         triggers.Add(("cinematic.ended", cinematic(Roog), null, [new ScriptOp.PartyLearnTrueName(DbRecordIds.Required(new ItemId(Alaron)))]));
-        triggers.Add(("cinematic.ended", cinematic(Ending), null, [new ScriptOp.CreditsRoll(Ending: true)]));
+        triggers.Add(("cinematic.ended", cinematic(Ending), null, [new ScriptOp.CreditsRoll(Final: true)]));
         var clear = (int flag) => new ScriptOp.CheckFlag(DbRecordIds.Flag(flag)) { Range = new ScriptRange(0, 0) };
         triggers.Add(("spell.trained", null, [clear(FirstSpellFlag)],
             [new ScriptOp.FlagSet(DbRecordIds.Flag(FirstSpellFlag)), new ScriptOp.MessageShow(messages.FirstSpell)]));

@@ -53,13 +53,13 @@ public sealed record NoticeRules(
 /// <summary>A hunter's range while the player asks for a request, as a share of its walking range.</summary>
 /// <param name="Request">What he asks for (<c>aidyn:request/n</c>).</param>
 /// <param name="Times">The share of the walking range.</param>
-/// <param name="Sneak">Whether it's also times what the party's skill at hiding leaves (<see cref="SneakRule"/>), after the share.</param>
-public sealed record NoticeRange([property: RefersTo(RecordTypes.Request)] RecordId Request, float Times, bool Sneak = false);
+/// <param name="Hides">Whether it's also times what the party's skill at hiding leaves (<see cref="SneakRule"/>), after the share.</param>
+public sealed record NoticeRange([property: RefersTo(RecordTypes.Request)] RecordId Request, float Times, bool Hides = false);
 
 /// <summary>A hunter's range while the player asks for a request no row names.</summary>
 /// <param name="Times">The share of the walking range.</param>
-/// <param name="Sneak">Whether it's also times what the party's skill at hiding leaves, after the share.</param>
-public sealed record NoticeShare(float Times, bool Sneak = false);
+/// <param name="Hides">Whether it's also times what the party's skill at hiding leaves, after the share.</param>
+public sealed record NoticeShare(float Times, bool Hides = false);
 
 /// <summary>
 /// What the party's skill at hiding leaves of the ranges it hides from: 1 − min(the best modified <paramref name="Skill"/> in the party ÷

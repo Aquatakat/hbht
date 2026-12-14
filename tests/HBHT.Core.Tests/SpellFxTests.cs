@@ -80,7 +80,7 @@ public sealed class SpellFxTests
     public void AnActorShownAtTheHeadStandsTheEntitysHeightAboveTheFeet()
     {
         var (fx, a, b) = Battle();
-        var spell = MagicData.Weakness with { Presentation = new MagicPresentation(Target: TargetActor, TargetAtHead: true) };
+        var spell = MagicData.Weakness with { Presentation = new MagicPresentation(Target: TargetActor, HeadHigh: true) };
 
         fx.Start(a, b, spell, SpellVisualKind.Cast);
 

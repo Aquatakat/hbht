@@ -50,7 +50,7 @@ public sealed partial class Battle
     {
         Loot = new ItemPile(Game.Party.Inventory.Catalog);
         GoldPool = ExperiencePool = 0;
-        List<RecordId> unpaid = _rules.Rewards.FledPay ? [] : [.. _fled];
+        List<RecordId> unpaid = _rules.Rewards.PaysWhenFled ? [] : [.. _fled];
         foreach (var id in Enemies.Take(MaxEnemies))
         {
             if (unpaid.Remove(id))

@@ -295,7 +295,7 @@ public sealed class ItemImportTests(Na10Import fixture)
 
         Assert.Equal("Healing Potion", healing.Name);
         Assert.Equal((ItemKind.Potion, 50, ImageId(0x35E5)), (healing.Kind, healing.Price, healing.Icon));
-        Assert.True(healing.Traits!.OwnSlot);
+        Assert.True(healing.Traits!.KeptApart);
         Assert.All(Items.Where(i => i.Kind == ItemKind.Potion), p => Assert.Equal(ImageId(ItemTables.PotionIcon), p.Icon));
         Assert.Equal(ItemTables.Read(Rom).PotionPrices, Enumerable.Range(0, 17).Select(i => Item(0x1000 + i).Price));
     }
@@ -431,11 +431,11 @@ public sealed class ItemImportTests(Na10Import fixture)
         Assert.Equal(31, keys.Count);
         Assert.Equal("Amaranth", amaranth.Name);
         Assert.Equal(new KeyItemFlags(RecordId.Decimal(RecordTypes.Flag, keys.Single(k => k.Item.Value == 0x0101).Held), null), amaranth.KeyItem);
-        Assert.Equal(new ItemTraits(OwnSlot: true, MustTake: true), amaranth.Traits);
+        Assert.Equal(new ItemTraits(KeptApart: true, MustTake: true), amaranth.Traits);
 
         var records = Items.Where(i => i.KeyItem is not null).ToList();
         Assert.Equal(keys.Select(k => ItemRecordId(k.Item.Value)).OrderBy(i => i.Key, StringComparer.Ordinal), records.Select(i => i.Id).OrderBy(i => i.Key, StringComparer.Ordinal));
-        Assert.All(records, i => Assert.True(i.Traits!.OwnSlot));
+        Assert.All(records, i => Assert.True(i.Traits!.KeptApart));
         foreach (var key in keys)
         {
             var flags = Item(key.Item.Value).KeyItem!;
@@ -460,10 +460,10 @@ public sealed class ItemImportTests(Na10Import fixture)
         var mustTake = tables.MustTakeItems.Select(i => DbRecordIds.For(i)!.Value).OrderBy(i => i.Key, StringComparer.Ordinal).ToList();
 
         var traits = AllItems.Select(i => (i.Id, i.Traits)).ToList();
-        Assert.Equal(ownSlot, traits.Where(t => t.Traits?.OwnSlot == true).Select(t => t.Id).OrderBy(i => i.Key, StringComparer.Ordinal));
+        Assert.Equal(ownSlot, traits.Where(t => t.Traits?.KeptApart == true).Select(t => t.Id).OrderBy(i => i.Key, StringComparer.Ordinal));
         Assert.Equal(mustTake, traits.Where(t => t.Traits?.MustTake == true).Select(t => t.Id).OrderBy(i => i.Key, StringComparer.Ordinal));
-        Assert.Contains(Weapons, w => w.Traits?.OwnSlot == true);
-        Assert.Contains(Armor, a => a.Traits?.OwnSlot == true);
+        Assert.Contains(Weapons, w => w.Traits?.KeptApart == true);
+        Assert.Contains(Armor, a => a.Traits?.KeptApart == true);
     }
 
     [Fact]

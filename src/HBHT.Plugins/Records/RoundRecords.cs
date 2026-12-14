@@ -64,8 +64,8 @@ public sealed record EnemyCounts(int Most, int OnField, IReadOnlyList<float> Tri
 /// <param name="Shared">
 /// The living members share the experience evenly, the remainder lost; 1.0's false gives each of them the whole of it.
 /// </param>
-/// <param name="FledPay">Whether an enemy that fled, on the field or as it arrived, gives its experience and its chest as one killed does: 1.0's does.</param>
-public sealed record BattleRewards(bool Shared, bool FledPay);
+/// <param name="PaysWhenFled">Whether an enemy that fled, on the field or as it arrived, gives its experience and its chest as one killed does: 1.0's does.</param>
+public sealed record BattleRewards(bool Shared, bool PaysWhenFled);
 
 /// <summary>
 /// A chance to learn by using a skill or a spell (docs/systems/combat.md#a-turn): points by the level it's at, fewer for a failure, and a d100 at or under

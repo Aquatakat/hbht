@@ -206,7 +206,7 @@ public enum BattleOutcome
 /// the screen fades, the encounter flag is set, the party fought is remembered, and the clock goes on to <paramref name="Wakes"/> the next
 /// day (<c>Combat.StateDefeat</c>, <c>0x80022590</c>); then trek.
 /// </param>
-/// <param name="QuietVictory">A win shows no victory line (<c>TurnOrder.Victory</c>).</param>
+/// <param name="WinsQuietly">A win shows no victory line (<c>TurnOrder.Victory</c>).</param>
 /// <param name="Speaker">Whose portrait the non-lethal defeat line shows: Alaron.</param>
 /// <param name="HealsLeader">The party's first member is healed in full as the battle starts (<c>Combat.Init</c>, <c>0x80022D1C</c>).</param>
 /// <param name="KeelOver">A member who keels over after so many hits rather than dying (<c>Combatant.ShadowFightTrick</c>, <c>0x80065DCC</c>).</param>
@@ -222,7 +222,7 @@ public enum BattleOutcome
 /// The hour of the next day a non-lethal loss moves the clock on to, whatever the hour (<c>World.SetDate</c>, <c>0x8007B914</c>): the Goblin
 /// Ambush's 6. With none, the clock stays where it is.
 /// </param>
-public sealed record BattleRules(bool? Flee = null, bool NonLethal = false, bool QuietVictory = false, [property: RefersTo(RecordTypes.Entity)] RecordId? Speaker = null,
+public sealed record BattleRules(bool? Flee = null, bool NonLethal = false, bool WinsQuietly = false, [property: RefersTo(RecordTypes.Entity)] RecordId? Speaker = null,
     bool HealsLeader = false, KeelOver? KeelOver = null, string? SparedLine = null, int SparedFrames = BattleRules.DefaultSparedFrames,
     int? Wakes = null)
 {

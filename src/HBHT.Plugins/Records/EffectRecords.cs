@@ -41,10 +41,10 @@ public enum EffectFor
 /// </summary>
 /// <param name="PerLevel">Ticks for each level of the cast: 1800 for a spell.</param>
 /// <param name="Flat">Ticks whatever the level: 648,000 for a potion, 3 hours of game time.</param>
-/// <param name="Battle">It lasts until the battle ends, never running down: Wraith Touch.</param>
-public sealed record EffectDuration(int PerLevel = 0, uint Flat = 0, bool Battle = false)
+/// <param name="EndsWithBattle">It lasts until the battle ends, never running down: Wraith Touch.</param>
+public sealed record EffectDuration(int PerLevel = 0, uint Flat = 0, bool EndsWithBattle = false)
 {
-    public uint At(int level) => Battle ? uint.MaxValue : Flat + (uint)(PerLevel * level);
+    public uint At(int level) => EndsWithBattle ? uint.MaxValue : Flat + (uint)(PerLevel * level);
 }
 
 /// <summary>
@@ -205,16 +205,16 @@ public sealed record MoraleEffect(Magnitude Amount) : Effect;
 
 /// <summary>
 /// Moves Stamina, once. A loss takes no more than the target has; a gain restores up to its base, or with
-/// <see cref="ToBase"/> all the way. Tap Stamina's two halves (2 a level), the Stamina potion.
+/// <see cref="RestoresFully"/> all the way. Tap Stamina's two halves (2 a level), the Stamina potion.
 /// </summary>
 /// <param name="Amount">How much Stamina it moves at the cast's level; negative takes it.</param>
-/// <param name="ToBase">A gain restores all the way to the base, not just up to it by <paramref name="Amount"/>.</param>
-/// <param name="ToCaster">It's for the caster, not the target: Tap Stamina's gain. The caster gets the spell's record too.</param>
+/// <param name="RestoresFully">A gain restores all the way to the base, not just up to it by <paramref name="Amount"/>.</param>
+/// <param name="TargetsCaster">It's for the caster, not the target: Tap Stamina's gain. The caster gets the spell's record too.</param>
 /// <param name="RaisesMaximum">
 /// It raises the base and modified Stamina, uncapped, and nothing takes it back: Wind on an ally, as the original does
 /// (<c>Entity.AddStaminaEffect</c>, <c>0x80072158</c>); the user kept it.
 /// </param>
-public sealed record StaminaEffect(Magnitude Amount, bool ToBase = false, bool ToCaster = false, bool RaisesMaximum = false) : Effect;
+public sealed record StaminaEffect(Magnitude Amount, bool RestoresFully = false, bool TargetsCaster = false, bool RaisesMaximum = false) : Effect;
 
 /// <summary>
 /// Combat's class of bad weather (<c>World+4</c>: 0 none, 1 fog, 2 storm), which a throw's chance reads. Wind on an ally holds it
@@ -291,8 +291,8 @@ public sealed record TeleportEffect : Effect;
 public sealed record SenseAuraEffect(int? Rank = null, int? HitPoints = null, int? Level = null, int? Resistances = null, int? Protection = null) : Effect;
 
 /// <summary>Shows the moon's or the sun's phase on the HUD. Detect Moon Phase and Detect Sun Phase.</summary>
-/// <param name="Sun">It shows the sun's phase; otherwise the moon's.</param>
-public sealed record RevealPhaseEffect(bool Sun) : Effect;
+/// <param name="Solar">It shows the sun's phase; otherwise the moon's.</param>
+public sealed record RevealPhaseEffect(bool Solar) : Effect;
 
 /// <summary>What a burst is divided by, by how far off a combatant is in cells (<c>Combatant.FlaskExplosion</c>, <c>0x800652F8</c>).</summary>
 public enum BurstFalloff
@@ -307,14 +307,14 @@ public enum BurstFalloff
 
 /// <summary>
 /// A blast, once (<c>Combatant.FlaskDamage</c>, <c>FlaskExplosion</c>): the dice, then each combatant takes its share of them by its
-/// distance from where it bursts, from hit points, or from Stamina with <see cref="Stamina"/>. A flask's bursts where it lands, with
+/// distance from where it bursts, from hit points, or from Stamina with <see cref="HitsStamina"/>. A flask's bursts where it lands, with
 /// the dice its throw rolled; a spell's or a drunk potion's about its target, rolled as it lands. The four flasks, by the square.
 /// </summary>
 /// <param name="Dice">What the blast rolls.</param>
-/// <param name="Stamina">It hurts Stamina rather than hit points.</param>
+/// <param name="HitsStamina">It hurts Stamina rather than hit points.</param>
 /// <param name="Falloff">What the dice are divided by for each; one whose share is under 1 takes nothing.</param>
 /// <param name="Reach">How many cells off it reaches at most; with none, as far as a share is 1.</param>
-public sealed record BlastEffect(Dice Dice, bool Stamina = false, BurstFalloff Falloff = BurstFalloff.Square, int? Reach = null) : Effect;
+public sealed record BlastEffect(Dice Dice, bool HitsStamina = false, BurstFalloff Falloff = BurstFalloff.Square, int? Reach = null) : Effect;
 
 /// <summary>
 /// A corrosion, bursting with any blast: a strength drawn, and each combatant whose share of it by its distance is 1 or more has its
@@ -434,7 +434,7 @@ public sealed record MagicRecord(
 /// A spell's actor at its target (role 1, <c>CombatSpellFx.TargetActor</c>, <c>0x8008CCE0</c>), or a potion's at the one who
 /// drinks it or a flask's at each one its blast hurts (role 2, <c>CombatSpellFx.PotionActor</c>, <c>0x8008D038</c>).
 /// </param>
-/// <param name="TargetAtHead">
+/// <param name="HeadHigh">
 /// The target's actor stands at the height of the target's entity rather than at its feet (<c>CombatSpellFx.TargetAtHead</c>,
 /// <c>0x8008CCA8</c>): the charms, holds and drains.
 /// </param>
@@ -449,7 +449,7 @@ public sealed record MagicRecord(
 public sealed record MagicPresentation(
     [property: RefersTo(RecordTypes.Actor)] RecordId? Caster = null,
     [property: RefersTo(RecordTypes.Actor)] RecordId? Target = null,
-    bool TargetAtHead = false,
+    bool HeadHigh = false,
     [property: RefersTo(RecordTypes.Scene)] RecordId? Aura = null,
     [property: RefersTo(RecordTypes.Sequence)] RecordId? Sound = null);
 

@@ -162,7 +162,7 @@ public sealed class MagicImportTests(Na10Import fixture)
     [Fact]
     public void TheDurationsAreALevelOf1800TicksOrTheBattle()
     {
-        Assert.Equal(new EffectDuration(Battle: true), Get(0x0333).Duration);
+        Assert.Equal(new EffectDuration(EndsWithBattle: true), Get(0x0333).Duration);
         Assert.Equal(uint.MaxValue, Get(0x0333).Duration!.At(3));
         int[] once =
         [
@@ -181,7 +181,7 @@ public sealed class MagicImportTests(Na10Import fixture)
         var tap = Get(0x031A).Effects!;
         Assert.Equal(Magnitude.Per(-2), Assert.IsType<StaminaEffect>(tap[0]).Amount);
         var gain = Assert.IsType<StaminaEffect>(tap[1]);
-        Assert.True(gain.ToCaster);
+        Assert.True(gain.TargetsCaster);
         Assert.Equal(Magnitude.Per(2), gain.Amount);
 
         var web = Get(0x0330).Effects!;
@@ -228,7 +228,7 @@ public sealed class MagicImportTests(Na10Import fixture)
         Assert.Equal(new Dice(4), One<BlastEffect>(0).Dice);
         Assert.Equal(new Dice(8), One<BlastEffect>(1).Dice);
         var gas = One<BlastEffect>(2);
-        Assert.Equal((new Dice(0, 6, 15), true), (gas.Dice, gas.Stamina));
+        Assert.Equal((new Dice(0, 6, 15), true), (gas.Dice, gas.HitsStamina));
         var acid = P(3).Effects!;
         Assert.Equal(new Dice(2), Assert.IsType<BlastEffect>(acid[0]).Dice);
         Assert.Equal(new Dice(2), Assert.IsType<CorrodeEffect>(acid[1]).Radius);
@@ -236,7 +236,7 @@ public sealed class MagicImportTests(Na10Import fixture)
         Assert.Equal((40, 60), (One<HealEffect>(6).Low, One<HealEffect>(6).High));
         var stamina = P(5).Effects!;
         Assert.Equal([Spell(0x0318)], Assert.IsType<CureEffect>(stamina[0]).Spells);
-        Assert.Equal((Magnitude.Fixed(0), true), (((StaminaEffect)stamina[1]).Amount, ((StaminaEffect)stamina[1]).ToBase));
+        Assert.Equal((Magnitude.Fixed(0), true), (((StaminaEffect)stamina[1]).Amount, ((StaminaEffect)stamina[1]).RestoresFully));
         Assert.Equal([Spell(0x0332)], One<CureEffect>(7).Spells);
         Assert.Equal([Spell(0x0333), Spell(0x0302), Spell(0x0313), Spell(0x0318), Spell(0x0336), Spell(0x032A)], One<CureEffect>(8).Spells);
         Assert.Equal((Stat(4), Magnitude.Fixed(10)), (One<StatEffect>(9).Stat, One<StatEffect>(9).Amount));

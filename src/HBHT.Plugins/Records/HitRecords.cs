@@ -172,7 +172,7 @@ public enum HitCondition
 /// <summary>What a term or factor reads: one of a stat, a skill or a <see cref="FormulaQuantity"/>, of the attacker or the target.</summary>
 public interface IFormulaRead
 {
-    /// <summary>A stat's modified value, or its base with <see cref="Base"/>; with <see cref="FormulaQuantity.Tier"/>, the stat whose tiers.</summary>
+    /// <summary>A stat's modified value, or its base with <see cref="ReadsBase"/>; with <see cref="FormulaQuantity.Tier"/>, the stat whose tiers.</summary>
     RecordId? Stat { get; }
 
     /// <summary>A skill's or weapon skill's modified level.</summary>
@@ -182,10 +182,10 @@ public interface IFormulaRead
     FormulaQuantity? Of { get; }
 
     /// <summary>The stat's base value rather than its modified one.</summary>
-    bool Base { get; }
+    bool ReadsBase { get; }
 
     /// <summary>The target's, rather than the attacker's.</summary>
-    bool Target { get; }
+    bool ReadsTarget { get; }
 }
 
 /// <summary>
@@ -194,11 +194,11 @@ public interface IFormulaRead
 /// toward 0), times <see cref="Times"/>, plus <see cref="Plus"/>, in whole numbers; counted only when <see cref="When"/> holds and
 /// the two are more than <see cref="Beyond"/> cells apart.
 /// </summary>
-/// <param name="Stat">A stat (<c>aidyn:stat/n</c>) it reads, its modified value or its base with <paramref name="Base"/>.</param>
+/// <param name="Stat">A stat (<c>aidyn:stat/n</c>) it reads, its modified value or its base with <paramref name="ReadsBase"/>.</param>
 /// <param name="Skill">A skill or weapon skill it reads, its modified level.</param>
 /// <param name="Of">Something else it reads.</param>
-/// <param name="Base">Reads the stat's base value rather than its modified one.</param>
-/// <param name="Target">Reads the target's rather than the attacker's.</param>
+/// <param name="ReadsBase">Reads the stat's base value rather than its modified one.</param>
+/// <param name="ReadsTarget">Reads the target's rather than the attacker's.</param>
 /// <param name="WeaponSkill">A weapon skill whose modified level it's multiplied by.</param>
 /// <param name="Less">What's taken off the product.</param>
 /// <param name="Over">What it's divided by first; none, not divided.</param>
@@ -210,8 +210,8 @@ public sealed record FormulaTerm(
     [property: RefersTo(RecordTypes.Stat)] RecordId? Stat = null,
     [property: RefersTo(RecordTypes.Skill, RecordTypes.WeaponSkill)] RecordId? Skill = null,
     FormulaQuantity? Of = null,
-    bool Base = false,
-    bool Target = false,
+    bool ReadsBase = false,
+    bool ReadsTarget = false,
     [property: RefersTo(RecordTypes.WeaponSkill)] RecordId? WeaponSkill = null,
     int Less = 0,
     int? Over = null,
@@ -229,11 +229,11 @@ public sealed record FormulaTerm(
 /// <param name="Times">The chance is multiplied by this.</param>
 /// <param name="Per">The chance is multiplied by (what it reads × this + 1).</param>
 /// <param name="Share">The chance gains what it reads × this × the chance.</param>
-/// <param name="Stat">A stat (<c>aidyn:stat/n</c>) it reads, its modified value or its base with <paramref name="Base"/>.</param>
+/// <param name="Stat">A stat (<c>aidyn:stat/n</c>) it reads, its modified value or its base with <paramref name="ReadsBase"/>.</param>
 /// <param name="Skill">A skill or weapon skill it reads, its modified level.</param>
 /// <param name="Of">Something else it reads.</param>
-/// <param name="Base">Reads the stat's base value rather than its modified one.</param>
-/// <param name="Target">Reads the target's rather than the attacker's.</param>
+/// <param name="ReadsBase">Reads the stat's base value rather than its modified one.</param>
+/// <param name="ReadsTarget">Reads the target's rather than the attacker's.</param>
 /// <param name="When">The condition it applies under; none, always.</param>
 /// <param name="Beyond">It applies only when the two are more than this many cells apart; none, at any distance.</param>
 public sealed record FormulaFactor(
@@ -243,7 +243,7 @@ public sealed record FormulaFactor(
     [property: RefersTo(RecordTypes.Stat)] RecordId? Stat = null,
     [property: RefersTo(RecordTypes.Skill, RecordTypes.WeaponSkill)] RecordId? Skill = null,
     FormulaQuantity? Of = null,
-    bool Base = false,
-    bool Target = false,
+    bool ReadsBase = false,
+    bool ReadsTarget = false,
     HitCondition? When = null,
     int? Beyond = null) : IFormulaRead;

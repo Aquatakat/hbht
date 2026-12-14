@@ -27,7 +27,7 @@ public class WeatherImportTests
         var rom = TestRoms.Get(RomVersionId.Na10);
         var terrains = WorldImporter.BuildTerrains(Skies.ReadGradients(rom), CampFactors.Read(rom), WeatherTables.Read(rom));
         Assert.Equal(Skies.TerrainCount, terrains.Count);
-        Assert.Equal([5], Enumerable.Range(0, terrains.Count).Where(t => terrains[t].Snow));
+        Assert.Equal([5], Enumerable.Range(0, terrains.Count).Where(t => terrains[t].Snowy));
         Assert.Equal((30, 0.6f), (terrains[5].Precipitation, terrains[5].PrecipitationScale));
         Assert.Equal((100, 0.8f), (terrains[18].Precipitation, terrains[18].PrecipitationScale));
         var weather = WorldImporter.BuildWeather(WeatherTables.Read(rom), Skies.ReadGradients(rom));

@@ -211,7 +211,7 @@ public sealed class CombatImportTests(Na10Import fixture)
         var script = Set.Get<ScriptRecord>(RecordId.Hex(RecordTypes.Script, 0x0365));
         var rule = script.BattleRules!;
         Assert.Equal(RecordId.Decimal(RecordTypes.Flag, 978), script.Won);
-        Assert.True(rule is { Flee: false, NonLethal: true, QuietVictory: true });
+        Assert.True(rule is { Flee: false, NonLethal: true, WinsQuietly: true });
         // However it ends, a trigger on battle.ended about its flag carries Combat.Exit's branch: the leader's Strength back, flag 47,
         // the party in Oriana's hut, Alaron healed.
         var end = Assert.Single(Set.All<TriggerRecord>(RecordTypes.Trigger), t => t.On == "battle.ended" && t.Subject == script.Won);
@@ -271,7 +271,7 @@ public sealed class CombatImportTests(Na10Import fixture)
     {
         // They are flags on the entities' bodies now, so by ID rather than in the code's order.
         Assert.Equal(new[] { "Shamsuk", "Gorgon", "Chaos Lieutenant", "Harpy", "Marquis", "Minotaur", "Minotaur Lord", "Niesen" }.Order(StringComparer.Ordinal),
-            Entities.Where(e => e.Body!.WeaponsInModel).Select(e => e.Name).Order(StringComparer.Ordinal));
+            Entities.Where(e => e.Body!.Armed).Select(e => e.Name).Order(StringComparer.Ordinal));
         Assert.Equal(new[] { "Bandit Boss", "Bandit Boss", "Bandit Boss", "Bandit Woodsman", "Bandit Woodsman", "Bandit Boss", "Bandit Boss",
             "Bandit Woodsman", "Bandit Boss", "Becan", "Keelin" }.Order(StringComparer.Ordinal),
             Entities.Where(e => e.Body!.BowHand == BowHand.Other).Select(e => e.Name).Order(StringComparer.Ordinal));

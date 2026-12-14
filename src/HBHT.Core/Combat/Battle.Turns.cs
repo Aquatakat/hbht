@@ -306,7 +306,7 @@ public sealed partial class Battle
         TallyRewards();
         State = CombatState.Victory;
         Fade.Out(FadeOutPerTick);
-        if (Current is not null && Rule is not { QuietVictory: true })
+        if (Current is not null && Rule is not { WinsQuietly: true })
             Write(CombatText(Victorious));
     }
 

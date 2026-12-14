@@ -132,7 +132,7 @@ public sealed class HitFormulas(Hitting rules)
     private float Fraction(FormulaFactor factor, in HitScene scene) =>
         factor.Of == FormulaQuantity.Rain ? scene.Rain : Value(factor, scene);
 
-    private static HitSide Side(IFormulaRead read, in HitScene scene) => read.Target
+    private static HitSide Side(IFormulaRead read, in HitScene scene) => read.ReadsTarget
         ? scene.Target ?? throw new InvalidOperationException("A shield defence or protection reads only the one defending.")
         : scene.Attacker;
 
@@ -163,7 +163,7 @@ public sealed class HitFormulas(Hitting rules)
             };
         }
         if (read.Stat is { } stat)
-            return Stat.TryOf(stat) is { } s ? read.Base ? c.Stats.Base(s) : c.Stats.Modified(s) : 0;
+            return Stat.TryOf(stat) is { } s ? read.ReadsBase ? c.Stats.Base(s) : c.Stats.Modified(s) : 0;
         return read.Skill is { } skill ? SkillLevel(c, skill) : 0;
     }
 

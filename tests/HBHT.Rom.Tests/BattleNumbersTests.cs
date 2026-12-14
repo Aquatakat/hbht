@@ -89,8 +89,8 @@ public sealed class BattleNumbersTests(Na10Import fixture)
         var plain = Modded("plain", "{}");
         Assert.Equal((rat * 10, rat * 10), (Pool(plain, 0).Experience, Pool(plain, 2).Experience));
 
-        var unpaid = Modded("unpaid", """{ "fledPay": false }""");
-        Assert.Equal(BattleData.Rewards with { FledPay = false }, unpaid.Singleton<CombatRecord>().Rewards);
+        var unpaid = Modded("unpaid", """{ "paysWhenFled": false }""");
+        Assert.Equal(BattleData.Rewards with { PaysWhenFled = false }, unpaid.Singleton<CombatRecord>().Rewards);
         Assert.Equal((rat * 10, rat * 8), (Pool(unpaid, 0).Experience, Pool(unpaid, 2).Experience));
 
         var (each, living) = Pool(Modded("shared", """{ "shared": true }"""), 0);

@@ -15,7 +15,7 @@ public static class BattleData
 
     public static readonly EnemyCounts Enemies = new(Most: 12, OnField: 4, [0.3f, 0.2f, 0.1f]);
 
-    public static readonly BattleRewards Rewards = new(Shared: false, FledPay: true);
+    public static readonly BattleRewards Rewards = new(Shared: false, PaysWhenFled: true);
 
     /// <summary>A weapon skill's, a performance's and a spell's chance to improve.</summary>
     public static readonly UseImprovement Weapon = new(8, 6, 5, 0.5f, 0.1f), Performance = new(8, 6, 8, 0.5f, 0.1f), Spell = new(5, 4, 3, 0.5f, 0.1f);
@@ -32,7 +32,7 @@ public static class BattleData
         [
             new(new DirectionRange(1, 3), new DirectionRange(5, 7)),
             new(new DirectionRange(1, 3), new DirectionRange(1, 3)),
-            new(new DirectionRange(1, 3), new DirectionRange(1, 3), IsAmbush: true),
+            new(new DirectionRange(1, 3), new DirectionRange(1, 3), Ambush: true),
         ],
         Facing: 0, Behind: 1, Ambush: 2, RangerShifts: [2, 1, 0, 0, -1]);
 

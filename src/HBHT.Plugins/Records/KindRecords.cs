@@ -90,9 +90,9 @@ public sealed record DayFactors(float Morning = 1, float Midday = 1, float After
 /// </param>
 /// <param name="School">A resistance to it meets every spell of this school (<c>Combatant.SpellResistanceApplies</c>, <c>0x80061C5C</c>; docs/systems/magic.md#the-records).</param>
 /// <param name="Aspect">A resistance to it meets every spell of this aspect: Solar's and Lunar's.</param>
-/// <param name="EverySpell">A resistance to it meets any spell: Magic's.</param>
+/// <param name="MeetsEverySpell">A resistance to it meets any spell: Magic's.</param>
 public sealed record ElementRecord(RecordId Id, string Name, [property: RefersTo(RecordTypes.Element)] IReadOnlyList<RecordId>? Covers = null, [property: RefersTo(RecordTypes.School)] RecordId? School = null,
-    [property: RefersTo(RecordTypes.Aspect)] RecordId? Aspect = null, bool EverySpell = false)
+    [property: RefersTo(RecordTypes.Aspect)] RecordId? Aspect = null, bool MeetsEverySpell = false)
 {
     /// <summary>Whether a resistance to this element meets damage of <paramref name="element"/>: its own, or one it covers.</summary>
     public bool Meets(RecordId element) => element == Id || Covers?.Contains(element) == true;
@@ -102,7 +102,7 @@ public sealed record ElementRecord(RecordId Id, string Name, [property: RefersTo
     /// or aspect, or one that deals damage it meets.
     /// </summary>
     public bool Meets(SpellRecord spell, IReadOnlyList<RecordId> elements) =>
-        EverySpell || School == spell.School || Aspect is not null && Aspect == spell.Aspect || elements.Any(Meets);
+        MeetsEverySpell || School == spell.School || Aspect is not null && Aspect == spell.Aspect || elements.Any(Meets);
 }
 
 /// <summary>

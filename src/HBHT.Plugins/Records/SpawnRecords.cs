@@ -85,8 +85,8 @@ public sealed record SpawnRules(
 /// </summary>
 /// <param name="Party">The directions the party faces: 1–3.</param>
 /// <param name="Enemies">The directions the enemies face: 5–7 for 1.0's byte 0, else 1–3.</param>
-/// <param name="IsAmbush">The sides swap words, and the Ranger's roll moves the party's set (1.0's byte 2).</param>
-public sealed record Approach(DirectionRange Party, DirectionRange Enemies, bool IsAmbush = false);
+/// <param name="Ambush">The sides swap words, and the Ranger's roll moves the party's set (1.0's byte 2).</param>
+public sealed record Approach(DirectionRange Party, DirectionRange Enemies, bool Ambush = false);
 
 /// <summary>The directions a combatant may face, one drawn from <paramref name="From"/> to <paramref name="To"/> (<c>Rng.Range</c>).</summary>
 /// <param name="From">The first direction.</param>

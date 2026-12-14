@@ -32,7 +32,7 @@ public sealed class EffectRuleParityTests(Na10Import fixture)
         {
             var teleports = spell.Effects?.Any(e => e is TeleportEffect) == true;
             Assert.Equal(teleports || spell.Targeting.Count == SpellTargetCount.Self && !spell.Targeting.Placed, spell.Targeting.Count == SpellTargetCount.Self);
-            Assert.Equal(spell.Effects?.Any(e => e is SenseAuraEffect) == true, spell.Targeting.AnyDistance);
+            Assert.Equal(spell.Effects?.Any(e => e is SenseAuraEffect) == true, spell.Targeting.ReachesAnyDistance);
             for (var level = 0; level <= 20; level++)
             {
                 Assert.Equal(Math.Max(1, spell.Stamina - level), Casting.Cost(spell, level, Magic.Cost));

@@ -30,7 +30,7 @@ public static class BattleFacts
     public static EnemyCounts Enemies(IReadOnlyList<float> trim) => new(Most: 12, OnField: 4, trim);
 
     /// <summary>Every living member gains the whole pool, the fled paying as the killed (<c>Combat.TallyRewards</c>, <c>0x8005E2AC</c>).</summary>
-    public static BattleRewards Rewards { get; } = new(Shared: false, FledPay: true);
+    public static BattleRewards Rewards { get; } = new(Shared: false, PaysWhenFled: true);
 
     /// <summary>A weapon skill's chance to rise (<c>Combatant.GainSkillExperience</c>, <c>0x80062650</c>).</summary>
     public static UseImprovement Weapon { get; } = new(From: 8, Below: 6, Above: 5, Failed: 0.5f, Share: 0.1f);
@@ -85,7 +85,7 @@ public static class BattleFacts
         [
             new(new DirectionRange(1, 3), new DirectionRange(5, 7)),
             new(new DirectionRange(1, 3), new DirectionRange(1, 3)),
-            new(new DirectionRange(1, 3), new DirectionRange(1, 3), IsAmbush: true),
+            new(new DirectionRange(1, 3), new DirectionRange(1, 3), Ambush: true),
         ],
         Facing: 0, Behind: 1, Ambush: 2,
         RangerShifts: [2, 1, 0, 0, -1]);

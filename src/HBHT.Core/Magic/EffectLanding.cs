@@ -106,14 +106,14 @@ internal static class EffectLanding
         if (duration is { } d)
         {
             var timer = d.At(landing.Level);
-            var lasting = effects.Where(e => EffectRules.Lasting(e) && e is not StaminaEffect { ToCaster: true }).ToList();
+            var lasting = effects.Where(e => EffectRules.Lasting(e) && e is not StaminaEffect { TargetsCaster: true }).ToList();
             var target = landing.Target;
             if (lasting.Count > 0)
             {
                 target.Sheet.AddEffect(landing.Source, lasting, landing.Level, landing.School, landing.RecordMargin, timer, target.Combatant,
                     target.Host, landing.Random);
             }
-            if (effects.OfType<StaminaEffect>().Where(s => s.ToCaster).ToList() is [_, ..] toCaster)
+            if (effects.OfType<StaminaEffect>().Where(s => s.TargetsCaster).ToList() is [_, ..] toCaster)
             {
                 var caster = landing.Caster;
                 caster.Sheet.AddEffect(landing.Source, toCaster, landing.Level, landing.School, 0, timer, caster.Combatant, caster.Host, landing.Random);
@@ -189,7 +189,7 @@ internal static class EffectLanding
                 host?.SenseAura(sensed, landing.Level, shows);
                 break;
             case RevealPhaseEffect phase:
-                host?.RevealPhase(phase.Sun);
+                host?.RevealPhase(phase.Solar);
                 break;
         }
     }
@@ -201,7 +201,7 @@ internal static class EffectLanding
     // gain goes on the caster.
     private static void StartOnce(Effect effect, Landing landing)
     {
-        var on = effect is StaminaEffect { ToCaster: true } ? landing.Caster : landing.Target;
+        var on = effect is StaminaEffect { TargetsCaster: true } ? landing.Caster : landing.Target;
         var record = new ActiveEffect(landing.Source, [effect], landing.Level, landing.School, landing.RecordMargin, 0);
         EffectRules.Start(record, 0, on, landing.Random);
     }

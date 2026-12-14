@@ -186,7 +186,7 @@ public sealed partial class Battle
                 continue;
             if (e == t && e != _blastTarget)
                 LogHpLoss(t, n);
-            if (blast!.Stamina)
+            if (blast!.HitsStamina)
             {
                 if (e != t && e.Sheet.Stats.Modified(Stat.Stamina) <= n)
                     n = (short)(e.Sheet.Stats.Modified(Stat.Stamina) - 1);
@@ -264,7 +264,7 @@ public sealed partial class Battle
         }
         if (record is not null)
             AttachPotionVisual(a, record);
-        SayBoth(effects.Any(e => e is StaminaEffect { ToBase: true }) ? FullStaminaLine : PotionAppliedLine, a.Sheet.Name);
+        SayBoth(effects.Any(e => e is StaminaEffect { RestoresFully: true }) ? FullStaminaLine : PotionAppliedLine, a.Sheet.Name);
     }
 
     /// <summary>"%s gains %d hit points", or "gains 1 hit point" (<c>Combatant.LogHpGain</c>, <c>0x8006723C</c>).</summary>

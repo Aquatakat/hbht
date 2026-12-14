@@ -89,7 +89,7 @@ public sealed partial class Combatant
         }
         if (arm is { } a)
             _held[ArmSlot] = new HeldModel(a, armLocator);
-        if (hand is { } h && !Look.WeaponsInModel)
+        if (hand is { } h && !Look.Armed)
             _held[HandSlot] = new HeldModel(h, handLocator);
         HandLocator = handLocator;
     }

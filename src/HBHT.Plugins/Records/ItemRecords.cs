@@ -245,13 +245,13 @@ public sealed record ItemSpell(
 public sealed record ItemEnchantment([property: RefersTo(RecordTypes.Spell)] RecordId Spell, int Level);
 
 /// <summary>Where the party's inventory holds an item, and what the loot window does with it.</summary>
-/// <param name="OwnSlot">
+/// <param name="KeptApart">
 /// It has a slot of its own and doesn't take one of the inventory's general slots
 /// (<see cref="InventoryRecord.GeneralSlots"/>): reagents, hides, scrolls, potions, key items and some
 /// unique gear (<c>PartyInventory::AddKeyItem</c>, <c>AddKeyEquipment</c>).
 /// </param>
 /// <param name="MustTake">Loot that holds it can't be left behind (<c>IInventory::HasNoKeyItem</c>).</param>
-public sealed record ItemTraits(bool OwnSlot = false, bool MustTake = false);
+public sealed record ItemTraits(bool KeptApart = false, bool MustTake = false);
 
 /// <summary>The flags a key item sets (<c>PartyInventory::AddKeyItem2</c>).</summary>
 /// <param name="Held">Set while the party has it, and cleared when the last is taken. A save restores the item from it (<c>LoadKeyItems</c>).</param>
@@ -369,7 +369,7 @@ public sealed record Ingredient([property: RefersTo(RecordTypes.Item)] RecordId 
 /// <param name="StackLimit">The most of one item a stack holds (<c>IncItemQuantity</c>).</param>
 /// <param name="GeneralSlots">
 /// How many different items the inventory holds, besides those with a slot of their own
-/// (<see cref="ItemTraits.OwnSlot"/>).
+/// (<see cref="ItemTraits.KeptApart"/>).
 /// </param>
 /// <param name="Spice">The reagents: what loot's reagent roll picks from, and what Alchemists and Healers use. What a source gives is its kind's (<see cref="ContainerKindRecord.Harvest"/>).</param>
 /// <param name="Herb">The herb reagent: loot's reagent roll picks from it, and Alchemists and Healers use it (as <paramref name="Spice"/>).</param>

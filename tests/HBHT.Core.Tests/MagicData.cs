@@ -76,7 +76,7 @@ internal static class MagicData
 
     public static readonly SpellRecord WraithTouch = Spell(0x0333, "Wraith Touch", BaseSchools.Necromancy,
         [new DrainStatEffect([Stat(HBHT.Core.Characters.Stat.Intelligence), Stat(HBHT.Core.Characters.Stat.Willpower), Stat(HBHT.Core.Characters.Stat.Dexterity),
-            Stat(HBHT.Core.Characters.Stat.Strength)], new Dice(2))], new EffectDuration(Battle: true), SpellTargetType.Enemy, SpellTargetCount.One,
+            Stat(HBHT.Core.Characters.Stat.Strength)], new Dice(2))], new EffectDuration(EndsWithBattle: true), SpellTargetType.Enemy, SpellTargetCount.One,
         Resisted.Always, ai: 36);
 
     public static readonly SpellRecord DispelNaming = Spell(0x0322, "Dispel Naming", BaseSchools.Unschooled, [new DispelEffect(BaseSchools.Naming)],
@@ -104,11 +104,11 @@ internal static class MagicData
     {
         BasePotion.FireFlask => ([new BlastEffect(new Dice(4))], null),
         BasePotion.InfernoFlask => ([new BlastEffect(new Dice(8))], null),
-        BasePotion.SleepGas => ([new BlastEffect(new Dice(0, 6, 15), Stamina: true)], null),
+        BasePotion.SleepGas => ([new BlastEffect(new Dice(0, 6, 15), HitsStamina: true)], null),
         BasePotion.AcidFlask => ([new BlastEffect(new Dice(2)), new CorrodeEffect(new Dice(2), Magnitude.Per(-1))], PotionTime),
         BasePotion.Healing => ([new HealEffect(15, 25)], null),
         BasePotion.Curing => ([new HealEffect(40, 60)], null),
-        BasePotion.Stamina => ([new CureEffect([Exhaustion.Id]), new StaminaEffect(Magnitude.Fixed(0), ToBase: true)], null),
+        BasePotion.Stamina => ([new CureEffect([Exhaustion.Id]), new StaminaEffect(Magnitude.Fixed(0), RestoresFully: true)], null),
         BasePotion.Antidote => ([new CureEffect([Poison.Id])], null),
         BasePotion.Restore => ([new CureEffect([WraithTouch.Id, Weakening2.Id, Weakness.Id, Exhaustion.Id,
             RecordId.Hex(RecordTypes.Spell, 0x0336), Clumsiness.Id])], null),

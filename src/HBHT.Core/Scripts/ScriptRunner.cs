@@ -670,12 +670,12 @@ public sealed class ScriptRunner
                 _host.Cue(new FadeOutCue());
                 break;
             case ScriptOp.ActorWalkTo walk:
-                if (walk.Wait != false)
+                if (!walk.Continues)
                     WaitOn(node, ScriptWait.Move);
                 _host.Cue(new MoveCue(walk.Entity, Mark(walk.Mark), Run: false));
                 break;
             case ScriptOp.ActorRunTo run:
-                if (run.Wait != false)
+                if (!run.Continues)
                     WaitOn(node, ScriptWait.Move);
                 _host.Cue(new MoveCue(run.Entity, Mark(run.Mark), Run: true));
                 break;
@@ -687,7 +687,7 @@ public sealed class ScriptRunner
                 if (_script.Mode == ScriptMode.Conversation)
                     break;
                 var actor = _spawned.Contains(animate.Entity) ? animate.Entity : (RecordId?)null;
-                if (animate.Wait != false)
+                if (!animate.Continues)
                     WaitOn(node, actor is null ? ScriptWait.Player : ScriptWait.Animation);
                 _host.Cue(new AnimateCue(actor, Requests.Number(animate.Request)));
                 break;
@@ -783,7 +783,7 @@ public sealed class ScriptRunner
             battle = BattleSetup.Scripted(_enemies, _battlefield, _collisionByte, _aniByte,
                 _script.Mode == ScriptMode.Cutscene, _script.Won, _script.BattleRules);
         }
-        Ending = new ScriptEnding(kind, keeper ?? _speaker, battle, hours, _script.Rest, _partnerJoined, fault);
+        Ending = new ScriptEnding(kind, keeper ?? _speaker, battle, hours, _script.Rests, _partnerJoined, fault);
         _waitingNode = null;
         _wait = null;
         if (_script.Done is { } done)

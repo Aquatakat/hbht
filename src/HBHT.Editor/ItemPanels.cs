@@ -118,7 +118,7 @@ public partial class ItemPanel : PagePanel
         name.AddThemeFontSizeOverride("font_size", 20);
         text.AddChild(name);
         var traits = new List<string> { Kind(item), $"{item.Price:N0} gold" };
-        if (item.Traits.OwnSlot)
+        if (item.Traits.KeptApart)
             traits.Add("a slot of its own");
         if (item.Traits.MustTake)
             traits.Add("loot can't be left with it");

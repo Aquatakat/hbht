@@ -317,7 +317,7 @@ public sealed class PartyMemberTests(Na10Import fixture)
         var worn = Worn(godric);
         Assert.Equal(2, worn.Count);
         var slots = game.Items.Rules.GeneralSlots;
-        foreach (var item in game.Items.All.Where(i => !i.Traits.OwnSlot && i.KeyItem is null && !worn.Contains(i.Id)))
+        foreach (var item in game.Items.All.Where(i => !i.Traits.KeptApart && i.KeyItem is null && !worn.Contains(i.Id)))
         {
             if (game.Party.Inventory.GeneralSlotsUsed >= slots)
                 break;

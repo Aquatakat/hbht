@@ -404,7 +404,7 @@ public sealed class ScriptWays
                             _tookOver = true;
                             return;
                         case ScriptOp.CreditsRoll credits:
-                            if (credits.Ending)
+                            if (credits.Final)
                                 _effects.Add(new RollCredits());
                             _tookOver = true;
                             return;
