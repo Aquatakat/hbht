@@ -184,6 +184,7 @@ public sealed partial class Battle
         if (_rules.Loses == BattleLoss.Leader && Game.Party.Leader is { IsDead: true })
         {
             Lose();
+            NotifyLost();
             return;
         }
         if (Current is { } last && !last.Sheet.IsDead && !last.Gone && !last.Freed)
@@ -200,6 +201,7 @@ public sealed partial class Battle
             if (counts.Party == 0 && Combatants.Any(c => !c.Hostile && c.Gone && !c.Sheet.IsDead))
             {
                 EndAs(BattleOutcome.Fled, CombatState.LeaveFled);
+                Notify(Events.GameEvents.BattleFled, About, outcome: BattleOutcome.Fled);
                 return;
             }
             // A reserve still to come counts as an enemy for the battle's end.
@@ -294,6 +296,7 @@ public sealed partial class Battle
         Write(CombatText(PartyIncapacitated));
         if (NonLethal && Rule!.SparedLine is { } line)
             Lines.Lock(line, Rule.Speaker);
+        NotifyLost();
     }
 
     /// <summary>
@@ -308,6 +311,7 @@ public sealed partial class Battle
         Fade.Out(FadeOutPerTick);
         if (Current is not null && Rule is not { WinsQuietly: true })
             Write(CombatText(Victorious));
+        Notify(Events.GameEvents.BattleWon, About, outcome: BattleOutcome.Won);
     }
 
     /// <summary>
@@ -354,6 +358,8 @@ public sealed partial class Battle
         Order.Toggle = !Order.Toggle;
         Order.Build(this, Game.Random.Combat);
         Current = Order.Current(this);
+        Notify(Events.GameEvents.RoundEnded, About);
+        Round++;
         return false;
     }
 

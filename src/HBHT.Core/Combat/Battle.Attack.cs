@@ -603,6 +603,7 @@ public sealed partial class Battle
             if (c.Performing)
                 c.StopPerforming(this);
         }
+        Notify(Events.GameEvents.CombatantDied, c.Entity, c);
     }
 
     /// <summary>

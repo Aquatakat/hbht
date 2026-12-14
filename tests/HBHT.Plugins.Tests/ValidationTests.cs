@@ -149,6 +149,27 @@ public sealed class ValidationTests : IDisposable
     }
 
     [Fact]
+    public void AnOpThatWouldChangeTheBattleIsAProblemOfTheModOnAnEventInsideOne()
+    {
+        var set = PluginSet.Load([Base(), Plugin("mymod", ["aidyn"], ("triggers.json", """
+            [
+              { "id": "mymod:trigger/0", "on": "combatant.died", "subject": "aidyn:entity/0x026E",
+                "if": [{ "op": "check.subjectSide", "side": "Enemies" }, { "op": "check.round", "between": { "min": 1, "max": 3 } }],
+                "do": [{ "op": "flag.set", "flag": "aidyn:flag/1" }, { "op": "message.show", "text": "A rat!" }] },
+              { "id": "mymod:trigger/1", "on": "battle.won",
+                "do": [{ "op": "party.heal", "member": "aidyn:entity/0x0099" }, { "op": "party.addGold", "amount": 5 }] },
+              { "id": "mymod:trigger/2", "on": "battle.ended",
+                "do": [{ "op": "party.heal", "member": "aidyn:entity/0x0099" }] }
+            ]
+            """))]);
+
+        var problem = Assert.Single(set.ValidateHeld().Problems);
+
+        Assert.Equal(("mymod:trigger/1", "do[0]", "mymod"), (problem.Record.ToString(), problem.Path, problem.Plugin));
+        Assert.Contains("party.heal can't run on battle.won, inside a battle", problem.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void LoadInstalledCheckedRefusesASetWithProblems()
     {
         var baseDir = Path.Combine(_temp.Root, BasePlugin.Folder);

@@ -19,6 +19,21 @@ public enum OpUse
     EventCondition = 0x10,
     /// <summary>A derived flag's <see cref="FlagFormula.Check"/>: a condition that only reads, whose value changes as time passes or the party does (ADR 0046).</summary>
     Formula = 0x20,
+    /// <summary>
+    /// A trigger's <c>do</c> on an event fired inside a battle (<see cref="BattleEvents"/>): an op that changes nothing the battle is
+    /// playing with, so it can run while one is.
+    /// </summary>
+    InBattle = 0x40,
+}
+
+/// <summary>Which side of a battle a combatant fights on, as <see cref="ScriptOp.CheckSubjectSide"/> asks.</summary>
+public enum BattleSide
+{
+    /// <summary>The party's, Sholeh's among them when she fights for it.</summary>
+    Party,
+
+    /// <summary>The enemies'.</summary>
+    Enemies,
 }
 
 /// <summary>What <see cref="ScriptOp.CheckWorld"/> reads: the calendar's numbers and the weather's, which 1.0 writes into runs of flags.</summary>
@@ -88,6 +103,9 @@ public enum WorldValue
 [JsonDerivedType(typeof(CheckSubjectKind), "check.subjectKind")]
 [JsonDerivedType(typeof(CheckOutcome), "check.outcome")]
 [JsonDerivedType(typeof(CheckName), "check.name")]
+[JsonDerivedType(typeof(CheckRound), "check.round")]
+[JsonDerivedType(typeof(CheckSubjectSide), "check.subjectSide")]
+[JsonDerivedType(typeof(CheckEnemy), "check.enemy")]
 // Effects.
 [JsonDerivedType(typeof(FlagSet), "flag.set")]
 [JsonDerivedType(typeof(FlagClear), "flag.clear")]
@@ -352,20 +370,49 @@ public record ScriptOp
         protected override OpUse Places() => OpUse.EventCondition;
     }
 
+    /// <summary>
+    /// The battle's round, counted from 1, on an event fired inside a battle (<see cref="BattleEvents"/>): the round that has just ended
+    /// on <c>round.ended</c>, the one being played on the others, 1 on <c>battle.started</c>. A trigger's alone, and 0 outside a battle.
+    /// </summary>
+    public sealed record CheckRound : Check
+    {
+        protected override OpUse Places() => OpUse.EventCondition;
+    }
+
+    /// <summary>
+    /// 1 if the combatant the event is about fights on <paramref name="Side"/>: <c>combatant.died</c>'s. A trigger's alone, and 0 on an
+    /// event about no combatant.
+    /// </summary>
+    /// <param name="Side">The side.</param>
+    public sealed record CheckSubjectSide(BattleSide Side) : Check
+    {
+        protected override OpUse Places() => OpUse.EventCondition;
+    }
+
+    /// <summary>
+    /// How many of the entity's combatants stand on the enemies' side of the battle an event is fired in (<see cref="BattleEvents"/>): on the
+    /// field, neither dead nor gone, reserves still to come not counted. A trigger's alone, and 0 outside a battle.
+    /// </summary>
+    /// <param name="Entity">The enemy's entity.</param>
+    public sealed record CheckEnemy([property: RefersTo(RecordTypes.Entity)] RecordId Entity) : Check
+    {
+        protected override OpUse Places() => OpUse.EventCondition;
+    }
+
     // ---- Effects -----------------------------------------------------------------------------------------------------------
 
     /// <summary>Sets the flag.</summary>
     /// <param name="Flag">The flag.</param>
     public sealed record FlagSet([property: RefersTo(RecordTypes.Flag)] RecordId Flag) : ScriptOp
     {
-        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
+        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger | OpUse.InBattle;
     }
 
     /// <summary>Clears the flag.</summary>
     /// <param name="Flag">The flag.</param>
     public sealed record FlagClear([property: RefersTo(RecordTypes.Flag)] RecordId Flag) : ScriptOp
     {
-        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
+        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger | OpUse.InBattle;
     }
 
     /// <summary>Ends the script (34).</summary>
@@ -384,21 +431,21 @@ public record ScriptOp
     /// <param name="Amount">How much gold.</param>
     public sealed record PartyAddGold(int Amount) : ScriptOp
     {
-        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
+        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger | OpUse.InBattle;
     }
 
     /// <summary>Takes gold, or does nothing if the party has less (37).</summary>
     /// <param name="Amount">How much gold.</param>
     public sealed record PartyTakeGold(int Amount) : ScriptOp
     {
-        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
+        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger | OpUse.InBattle;
     }
 
     /// <summary>Gives the party the item.</summary>
     /// <param name="Item">The item.</param>
     public sealed record PartyAddItem([property: RefersTo(RecordTypes.Item)] RecordId Item) : ScriptOp
     {
-        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
+        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger | OpUse.InBattle;
     }
 
     /// <summary>Takes the item, if the party has it; the debug build crashes if it hasn't (39).</summary>
@@ -576,7 +623,7 @@ public record ScriptOp
     /// <param name="Member">Who learns it.</param>
     public sealed record PartyLearnTrueName([property: RefersTo(RecordTypes.Entity)] RecordId Member) : ScriptOp
     {
-        protected override OpUse Places() => OpUse.Trigger;
+        protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
     }
 
     /// <summary>
@@ -586,7 +633,7 @@ public record ScriptOp
     /// <param name="Text">What it shows.</param>
     public sealed record MessageShow(string Text) : ScriptOp
     {
-        protected override OpUse Places() => OpUse.Trigger;
+        protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
     }
 
     /// <summary>The party member who is <paramref name="Member"/> is healed in full, if he's in the party (as the Goblin Ambush's end heals Alaron).</summary>

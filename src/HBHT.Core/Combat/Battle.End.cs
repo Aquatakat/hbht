@@ -1,5 +1,6 @@
 using HBHT.Core.Characters;
 using HBHT.Core.MapObjects;
+using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Combat;
@@ -10,6 +11,27 @@ namespace HBHT.Core.Combat;
 /// </summary>
 public sealed partial class Battle
 {
+    /// <summary>
+    /// The battle's round, counted from 1: one more at each round's end, after <c>round.ended</c> (<see cref="EndRound"/>). What a trigger's
+    /// <c>check.round</c> reads; the rules read none of it.
+    /// </summary>
+    public int Round { get; private set; } = 1;
+
+    /// <summary>
+    /// Fires one of the events inside a battle (<see cref="BattleEvents"/>) on the game's triggers, about <paramref name="subject"/>: a
+    /// <c>message.show</c> takes the log box's line (<see cref="Write"/>), and what can't be done is one of the battle's problems. With no
+    /// trigger on it, nothing at all happens, so the battle plays as it would with no events (<see cref="Events.Triggers.Heard"/>).
+    /// </summary>
+    private void Notify(string name, RecordId? subject, Combatant? about = null, BattleOutcome outcome = BattleOutcome.None)
+    {
+        if (Game is null || !Game.Triggers.Heard(name))
+            return;
+        Game.Triggers.Fire(Game, name, subject, _problems.Add, show: Write, outcome: outcome, battle: this, combatant: about);
+    }
+
+    /// <summary>The encounter flag, what the battle's events but a death are about, as <c>battle.ended</c> is.</summary>
+    private RecordId? About => Setup.EncounterFlag;
+
     /// <summary>How the battle ended, once it has left.</summary>
     public BattleOutcome Outcome { get; private set; }
 
@@ -47,6 +69,9 @@ public sealed partial class Battle
         }
         EnterDefeat();
     }
+
+    /// <summary><c>battle.lost</c>, as the loss is decided: lost, or spared in a non-lethal battle.</summary>
+    private void NotifyLost() => Notify(Events.GameEvents.BattleLost, About, outcome: NonLethal ? BattleOutcome.Spared : BattleOutcome.Lost);
 
     /// <summary><c>Combat.EnterDefeat</c> (<c>0x80023FD0</c>): state 13, and the screen fades out.</summary>
     private void EnterDefeat()

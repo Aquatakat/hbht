@@ -60,14 +60,39 @@ public static class GameEvents
     /// </summary>
     public const string CheatEntered = "cheat.entered";
 
+    /// <inheritdoc cref="BattleEvents.Started"/>
+    public const string BattleStarted = BattleEvents.Started;
+
+    /// <inheritdoc cref="BattleEvents.RoundEnded"/>
+    public const string RoundEnded = BattleEvents.RoundEnded;
+
+    /// <inheritdoc cref="BattleEvents.CombatantDied"/>
+    public const string CombatantDied = BattleEvents.CombatantDied;
+
+    /// <inheritdoc cref="BattleEvents.Won"/>
+    public const string BattleWon = BattleEvents.Won;
+
+    /// <inheritdoc cref="BattleEvents.Lost"/>
+    public const string BattleLost = BattleEvents.Lost;
+
+    /// <inheritdoc cref="BattleEvents.Fled"/>
+    public const string BattleFled = BattleEvents.Fled;
+
     /// <summary>Every event the core fires.</summary>
-    public static IReadOnlyList<string> All { get; } = [GameStarted, ScriptEnded, CinematicEnded, BattleEnded, CampStarted, CheatEntered, SpellTrained, ItemGained, JournalAdded];
+    public static IReadOnlyList<string> All { get; } = [GameStarted, ScriptEnded, CinematicEnded, BattleEnded, CampStarted, CheatEntered, SpellTrained, ItemGained, JournalAdded,
+        .. BattleEvents.All];
 
     /// <summary>The events after which trek comes back, its world built again, so a trigger can say where (<see cref="ScriptOp.TrekReturnTo"/>).</summary>
     public static IReadOnlyList<string> ReturnToTrek { get; } = [ScriptEnded, CinematicEnded, BattleEnded];
 
     /// <summary>The events fired where nothing can take over from what's showing: a window's, and trek's notice.</summary>
     public static IReadOnlyList<string> InPlace { get; } = [SpellTrained, ItemGained, JournalAdded, CheatEntered];
+
+    /// <summary>
+    /// The events fired inside a battle as it's played (<see cref="BattleEvents"/>): nothing can take over, and only the ops marked
+    /// <see cref="OpUse.InBattle"/> run.
+    /// </summary>
+    public static IReadOnlyList<string> InBattle => BattleEvents.All;
 }
 
 /// <summary>
@@ -122,12 +147,14 @@ public sealed class Triggers
                     _problems.Add($"{trigger.Id} has a lua op, which does nothing until Lua comes.");
                 else if ((op.Use & OpUse.Trigger) == 0)
                     _problems.Add($"{trigger.Id} has {op.Name}, which a trigger can't run: it needs a stage, an actor or a running script.");
-                else if (TakesOver(op) && GameEvents.InPlace.Contains(trigger.On))
+                else if (TakesOver(op) && (GameEvents.InPlace.Contains(trigger.On) || GameEvents.InBattle.Contains(trigger.On)))
                     _problems.Add($"{trigger.Id} has {op.Name} on {trigger.On}, where nothing can take over, so it's passed over.");
                 else if (TakesOver(op) && op is not ScriptOp.StartScript && trigger.On == GameEvents.CampStarted)
                     _problems.Add($"{trigger.Id} has {op.Name} on {trigger.On}, where only script.start can take over, so it's passed over.");
                 else if (op is ScriptOp.TrekReturnTo && !GameEvents.ReturnToTrek.Contains(trigger.On))
                     _problems.Add($"{trigger.Id} has {op.Name} on {trigger.On}, after which trek doesn't come back, so it's passed over.");
+                else if ((op.Use & OpUse.InBattle) == 0 && GameEvents.InBattle.Contains(trigger.On))
+                    _problems.Add($"{trigger.Id} has {op.Name} on {trigger.On}, inside a battle, where it would change what the battle plays with, so it's passed over.");
             }
         }
         _byEvent = all.ToLookup(t => t.On);
@@ -148,9 +175,15 @@ public sealed class Triggers
     /// <param name="show">Where a <c>message.show</c>'s text goes. None shows nothing, and says so.</param>
     /// <param name="outcome">How the battle ended, on <see cref="GameEvents.BattleEnded"/>, for <see cref="ScriptOp.CheckOutcome"/>.</param>
     /// <param name="returnTo">Where a <c>trek.returnTo</c> goes, where trek comes back after the event. None passes over it, and says so.</param>
+    /// <param name="battle">The battle an event inside one is fired in (<see cref="GameEvents.InBattle"/>), which <c>check.round</c> and <c>check.enemy</c> read.</param>
+    /// <param name="combatant">The combatant the event is about, which <c>check.subjectSide</c> reads.</param>
     public ScriptOp? Fire(GameState game, string name, RecordId? subject, Action<string> warn, IScriptHost? host = null,
-        Action<string>? show = null, BattleOutcome outcome = BattleOutcome.None, Action<ScriptOp.TrekReturnTo>? returnTo = null) =>
-        Run(game, name, subject, null, warn, host, show, outcome, returnTo).TakeOver;
+        Action<string>? show = null, BattleOutcome outcome = BattleOutcome.None, Action<ScriptOp.TrekReturnTo>? returnTo = null,
+        Combat.Battle? battle = null, Combat.Combatant? combatant = null) =>
+        Run(game, name, subject, null, warn, host, show, outcome, returnTo, battle, combatant).TakeOver;
+
+    /// <summary>Whether any trigger is on the event, so that firing it can do anything: an event no trigger is on costs nothing.</summary>
+    public bool Heard(string name) => _byEvent.Contains(name);
 
     /// <summary>Whether a name typed into the name entry is a cheat code: a trigger on <see cref="GameEvents.CheatEntered"/> checks for it.</summary>
     public bool IsCode(string name) =>
@@ -162,20 +195,25 @@ public sealed class Triggers
     /// no sounds of their own; a <c>message.show</c>'s text goes to <paramref name="show"/>.
     /// </summary>
     public bool Cheat(GameState game, string code, Action<string> warn, Action<string> show) =>
-        Run(game, GameEvents.CheatEntered, null, code, warn, null, show, BattleOutcome.None, null).WentOff > 0;
+        Run(game, GameEvents.CheatEntered, null, code, warn, null, show, BattleOutcome.None, null, null, null).WentOff > 0;
 
     private (ScriptOp? TakeOver, int WentOff) Run(GameState game, string name, RecordId? subject, string? text, Action<string> warn,
-        IScriptHost? host, Action<string>? show, BattleOutcome outcome, Action<ScriptOp.TrekReturnTo>? returnTo)
+        IScriptHost? host, Action<string>? show, BattleOutcome outcome, Action<ScriptOp.TrekReturnTo>? returnTo, Combat.Battle? battle,
+        Combat.Combatant? combatant)
     {
+        // An event no trigger is on does nothing at all: no ops made, no random number drawn (the battle's events are fired every round).
+        if (!_byEvent.Contains(name))
+            return (null, 0);
         // Skill checks roll from the world stream as a script's do, and honour the random flag, but none is kept.
         var ops = new ScriptOps(game.Flags, game, game.Random.World, game.StateFlagsRecord.RandomSkillChecks, host);
-        var inPlace = GameEvents.InPlace.Contains(name);
+        var inBattle = GameEvents.InBattle.Contains(name);
+        var inPlace = inBattle || GameEvents.InPlace.Contains(name);
         var wentOff = 0;
         foreach (var trigger in _byEvent[name])
         {
             if (trigger.Subject is { } about && about != subject)
                 continue;
-            if (trigger.If is { } conditions && !conditions.All(c => Holds(game, ops, subject, outcome, text, c)))
+            if (trigger.If is { } conditions && !conditions.All(c => Holds(game, ops, subject, outcome, text, battle, combatant, c)))
                 continue;
             wentOff++;
             foreach (var op in trigger.Do)
@@ -185,6 +223,11 @@ public sealed class Triggers
                     if (!inPlace)
                         return (op, wentOff);
                     warn($"{trigger.Id}: {op.Name} can't take over on {name}, and is passed over.");
+                    continue;
+                }
+                if (inBattle && (op.Use & OpUse.InBattle) == 0)
+                {
+                    warn($"{trigger.Id}: {op.Name ?? "an op this build doesn't know"} can't run on {name}, inside a battle, and is passed over.");
                     continue;
                 }
                 Apply(game, ops, trigger, op, warn, show, returnTo);
@@ -209,7 +252,8 @@ public sealed class Triggers
     /// its range, or exactly 1. A check of what the event is about looks at <paramref name="subject"/>, and a battle's outcome at
     /// <paramref name="outcome"/>. Anything but a check never holds.
     /// </summary>
-    private static bool Holds(GameState game, ScriptOps ops, RecordId? subject, BattleOutcome outcome, string? text, ScriptOp condition)
+    private static bool Holds(GameState game, ScriptOps ops, RecordId? subject, BattleOutcome outcome, string? text, Combat.Battle? battle,
+        Combat.Combatant? combatant, ScriptOp condition)
     {
         if (condition is not ScriptOp.Check check)
             return false;
@@ -219,6 +263,9 @@ public sealed class Triggers
                 subject is { } id && game.Plugins.TryGet<ItemRecord>(id) is { } item && item.Kind == kind.Kind ? 1 : 0,
             ScriptOp.CheckOutcome ended => outcome != BattleOutcome.None && ended.Outcome == outcome ? 1 : 0,
             ScriptOp.CheckName typed => text is not null && typed.Text == text ? 1 : 0,
+            ScriptOp.CheckRound => battle?.Round ?? 0,
+            ScriptOp.CheckSubjectSide side => combatant is { } c && c.Hostile == (side.Side == BattleSide.Enemies) ? 1 : 0,
+            ScriptOp.CheckEnemy enemy => battle?.Combatants.Count(c => c.Hostile && c.Entity == enemy.Entity && !c.Sheet.IsDead && !c.Gone && !c.Freed) ?? 0,
             _ => ops.Condition(check),
         };
         return check.Between is { } range ? range.Holds(value) : value == 1;

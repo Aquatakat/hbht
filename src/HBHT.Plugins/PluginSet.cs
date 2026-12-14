@@ -549,6 +549,8 @@ public sealed class PluginSet
                 {
                     foreach (var problem in OpRules(trigger.Do[i], OpUse.Trigger, "a trigger's do"))
                         yield return ($"do[{i}]", problem);
+                    if ((trigger.Do[i].Use & OpUse.Trigger) != 0 && (trigger.Do[i].Use & OpUse.InBattle) == 0 && BattleEvents.All.Contains(trigger.On))
+                        yield return ($"do[{i}]", $"{trigger.Do[i].Name} can't run on {trigger.On}, inside a battle: only an op that changes nothing the battle plays with can.");
                 }
                 break;
         }

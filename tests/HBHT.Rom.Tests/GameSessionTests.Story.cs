@@ -33,7 +33,8 @@ public sealed partial class GameSessionTests
     {
         var triggers = new Triggers(Data.Set);
         Assert.Empty(triggers.Problems);
-        Assert.Equal(GameEvents.All.Order(), Data.Set.All<TriggerRecord>(RecordTypes.Trigger).Select(t => t.On).Distinct().Order());
+        // Every event but those inside a battle, which the base listens to none of (docs/systems/events.md#inside-a-battle).
+        Assert.Equal(GameEvents.All.Except(GameEvents.InBattle).Order(), Data.Set.All<TriggerRecord>(RecordTypes.Trigger).Select(t => t.On).Distinct().Order());
     }
 
     [Fact]

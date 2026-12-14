@@ -29,6 +29,8 @@ ADR 0008's layer 2: *on an event, if its conditions hold, do its ops*. The core 
 
 Conditions and ops go through the script VM's own, `ScriptOps` in `HBHT.Core.Scripts`, so they mask and roll as a node does, and the gold's and experience's sounds go to the session's host. The one difference is that a trigger has no map object and keeps nothing: each `check.skill` rolls the party's check afresh, honouring the random-checks flag. An op that needs a stage, an actor or a running script (`actor.*`, `camera.*`, `battle.*`, `script.end`, `shop.open` and the rest) is refused in a trigger by its type: `PluginSet.Validate` reports it, `Triggers.Problems` says so, and firing passes over it with a warning. A trigger's own ops are refused in a script the same way.
 
+A trigger on an event inside a battle ([below](#inside-a-battle)) runs only `flag.set`, `flag.clear`, `party.addGold`, `party.takeGold`, `party.addItem`, `party.learnTrueName` and `message.show` (`OpUse.InBattle`); `PluginSet.Validate` refuses the rest there, blamed on the plugin that wrote them.
+
 - **`priority`**: when it goes among the triggers on its event: higher first. Left out for 0, as every base trigger's is.
 - **`disabled`**: it never goes off. Left out when false.
 
@@ -55,6 +57,46 @@ An op that takes over from trek ends the firing: the triggers after it on that e
 The three in-place events are fired through a `FireEvent` that the session hands the pause menu, which hands it to the training and barter windows (`GameSession.FireInPlace`), and that the editor's windows get from their game (`EditorGame.Events`); trek's notice fires on `GameState.Triggers` itself. A window given none, as in the Core tests, fires nothing.
 
 `script.ended` fires for cut-scenes alone: the table is read only by `CutScene.Free`, reached only from `CutScene.ModeFrame` (`0x8005039c`); a conversation's end (`Conversation.End`, `0x80051ccc`) never reads it, and all six of its scripts are cut-scenes.
+
+## Inside a battle
+
+Six events are fired inside a battle as it's played (`BattleEvents` in `HBHT.Plugins.Records`, which `GameEvents` names too, and `Battle.Notify`). 1.0 has no such hook: they're the port's, the places a mod hangs a notice of what happened, and where the Lua host's handlers will go. They are notices: nothing a trigger on one does changes what the battle does after it. None takes over (an op that would is passed over with a warning, as in a window), the battle's own state is out of reach of the ops that may run, and the base plugin has no trigger on any.
+
+| Event | Subject | Fired | Then |
+| --- | --- | --- | --- |
+| `battle.started` | the encounter flag, or none | `Battle.Begin`'s end: the enemy list rolled, every combatant made and set down, the first round's order built, the first turn's line written, the fade in begun; before the first turn | The intro's fade, the first turn |
+| `round.ended` | the encounter flag, or none | `Battle.EndRound`'s end (`TurnOrder.EndRound`): the performers paid, the moves forgotten, every effect aged and those it killed dead, the reserves come in, the next round's order built. Not when the Shadow's aura ends the battle first. `check.round` is the round just ended | The battle's end checked, the next turn |
+| `combatant.died` | the combatant's entity | `Battle.Death`'s end (`Combatant.Death`): the counts lowered and the died flags written, on either side, whether from a blow (as it's resolved, before its line shows), an effect's ageing at a round's end, or the debug keys. A Cheat Death that holds isn't a death. `check.subjectSide` says the side | The body falls and is freed |
+| `battle.won` | the encounter flag, or none | `Battle.Win`'s end (`TurnOrder.Victory`): the kill flags set and the rewards tallied, the victory line written, the fade out begun; before the encounter flag is set and the gold given (state 12, once faded) | The fade, the spoils, `battle.ended` |
+| `battle.lost` | the encounter flag, or none | As the loss is decided: `Battle.Defeat`'s end (`TurnOrder.Defeat`), its lines written, or the leader's death where the combat record has the battle hang on him (`Battle.Advance`). `check.outcome` is `Lost`, or `Spared` in a non-lethal battle | The hold and the fade, `battle.ended` |
+| `battle.fled` | the encounter flag, or none | The party has fled: the pause menu's Flee (`Battle.Unpause`) or Escape taking the last member able to fight off the field (`Battle.Advance`), the battle already left. `check.outcome` is `Fled` | `battle.ended` |
+
+The Shadow vanishing or merging fires none of the last three: `battle.ended` with `check.outcome` covers them, after the arena has gone.
+
+**What a trigger can test** there: every condition a trigger has, and `check.round` (the round being played, from 1; on `round.ended` the round that has just ended), `check.subjectSide` (on `combatant.died`) and `check.enemy` (how many of an entity's combatants stand on the enemies' side, on the field, not dead, fled or gone; reserves still to come aren't counted), which read the battle the event is fired in, and are 0 outside one; `check.outcome` on the last three. Whether the party's leader stands is `check.stat` of his Hit Points, as in a script.
+
+**What it can do**: the ops that change nothing the battle plays with (`OpUse.InBattle`):
+
+| Op | Inside a battle | Why |
+| --- | --- | --- |
+| `flag.set`, `flag.clear` | Runs | A flag is the game's, not the battle's; a mod that sets one the battle reads (its rules', the bosses' kill flags) chooses to |
+| `party.addGold`, `party.takeGold` | Runs | The battle's gold is its pool, added at its end |
+| `party.addItem` | Runs | Into the party's bags, which the item menu reads afresh |
+| `party.takeItem` | Refused | It could take a flask or weapon a combatant holds |
+| `party.addMember`, `party.removeMember` | Refused | The combatants were made from the party |
+| `party.addExperience` | Refused | It may raise a fighting member's level and hit points mid-battle, and the battle's rewards count levels |
+| `party.learnTrueName` | Runs | A bit of the sheet the battle doesn't read |
+| `party.heal`, `party.restoreStat` | Refused | A combatant's hit points and stats are the battle's: healing one at 0 would stand a corpse up |
+| `message.show` | Runs | Its text takes the battle screen's log box at once, as the battle's own lines do (`Battle.Write`), so the battle's next line replaces it. On `battle.won` and `battle.lost` the screen is fading |
+| `trek.returnTo` | Refused | Not one of the events after which trek comes back |
+| `cinematic.play`, `script.start`, `credits.roll`, `game.over` | Refused | Nothing takes over a battle; what follows one hangs on `battle.ended` |
+| `lua` | Reserved | |
+
+A refused op is a `Validate` problem of the plugin that wrote it, `Triggers.Problems` reports it, and firing passes over it with a warning, which goes to the battle's `Problems`. The ops' sounds (the gold's) aren't played: a battle has no script host.
+
+**An event no trigger is on costs nothing.** `Battle.Notify` asks `Triggers.Heard` first, and firing returns at once without one, so a battle with none draws, allocates and branches as it did before the events: the base plugin's battles are untouched, as every combat test shows, and `BattleEventTests.ABattlePlaysTheSameTickForTickWithATriggerListening` plays the rats' battle with and without a mod whose triggers set a flag on all six, every random stream and every combatant the same each tick. A trigger that goes off and rolls a `check.skill` draws from the world stream, as a trigger always does; the battle's own draws are the combat stream's.
+
+**Left out**: a turn starting (a dozen a round; what a mod would do there is change the turn, which is Lua's), a blow landing and a spell being cast (the handlers that matter there change the damage or the effect, which a notice can't: Lua's too, with an API), a reserve coming in (`round.ended` follows it, and `check.enemy` counts what came), and a combatant fleeing (an enemy's morale or a member's Escape: rare, and the party's flight is `battle.fled`).
 
 ## The base plugin's
 

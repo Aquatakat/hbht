@@ -321,7 +321,10 @@ public sealed partial class Battle
     public void Unpause(bool flee)
     {
         if (State == CombatState.Pause && flee && CanFlee)
+        {
             EndAs(BattleOutcome.Fled, CombatState.LeaveFled);
+            Notify(Events.GameEvents.BattleFled, About, outcome: BattleOutcome.Fled);
+        }
         else if (State == CombatState.Pause)
             State = NextState;
     }

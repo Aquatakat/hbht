@@ -66,6 +66,7 @@ public sealed partial class Battle
             battle.Lens = LensWorld.Of(drawn, CameraScene.FieldOf(battle), CameraArena.Reach);
             Recording.WallTimes.Once("LensWorld.Of", lens);
         }
+        battle.Notify(Events.GameEvents.BattleStarted, setup.EncounterFlag);
         return battle;
     }
 

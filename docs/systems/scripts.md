@@ -49,6 +49,9 @@ The actor in force is the node's speaker in 1.0; the importer writes it (see [sp
 | `check.subjectKind` | `kind` | a trigger's `if` | (engine code: the item the event is about, [events](events.md)) |
 | `check.outcome` | `outcome` | a trigger's `if` | (engine code: how `battle.ended`'s battle ended) |
 | `check.name` | `text` | a trigger's `if` | (engine code: the cheat code typed, `Cheats.Check`) |
+| `check.round` | | a trigger's `if` | (the port's: the battle's round, from 1, on an event inside a battle, [events](events.md#inside-a-battle)) |
+| `check.subjectSide` | `side`: `Party` or `Enemies` | a trigger's `if` | (the port's: 1 when the combatant `combatant.died` is about fought on that side) |
+| `check.enemy` | `entity` | a trigger's `if` | (the port's: how many of the entity's combatants stand on the enemies' side of the battle) |
 | `flag.set`, `flag.clear` | `flag` | effect, trigger | 32 SetFlag, 33 ClearFlag |
 | `script.end` | | effect | 34 EndDialogue |
 | `screen.dip` | | effect | 35 FadeOut |
