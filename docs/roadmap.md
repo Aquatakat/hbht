@@ -26,7 +26,9 @@ The game plays end to end (M1–M5), Phase 4 is done, and the [hardcoded content
    4. ~~A chunk's grid without its scenery entries, each object carrying its cells and one that names none found by its position; base flags may skip numbers, so a flag nothing names has no record (importer 108).~~ Done Dec 14, 2026 ([maps](formats/maps.md#the-grid-in-the-base-plugin), [flags](systems/flags.md#the-records)).
    5. Keys in place of positions for a script's nodes, a chunk's map objects and an actor's states, a patch that adds to an ordered list, and an order for triggers on one event. This takes in task 2.
       1. ~~5a: a script's nodes as a positional list (a mod's nodes named in its namespace), list operations on every plain list, triggers' `priority` and `disabled`.~~ Done Dec 14, 2026 ([plugins](systems/plugins.md#list-operations)).
-      2. 5b: map objects' keys, actor states, minimap sections and the sounds' kinds on 5a's positional lists.
+      2. ~~5b: a mod's map objects in a base chunk named in its namespace, in their IDs and in saves.~~ Done Dec 14, 2026 ([maps](formats/maps.md#a-mods-objects-in-a-base-chunk)).
+      3. ~~5c: an actor's states as a positional list; a body's footsteps as records (`aidyn:footsteps/n`); `sound.play` names its sequence (importer 109).~~ Done Dec 14, 2026 ([actors](formats/actors.md), [audio](systems/audio.md)).
+      4. Left: a map set's minimap sections are still found by position, which a save's seen pieces go by; a terrain surface has no record, so a footsteps record's `surfaces` is a list by surface number.
    6. Events inside a battle, which task 3's one-offs need.
 2. **Flags and IDs for mods' namespaces**, which a sample mod needs.
 3. **The Lua host**, then **one-offs out of the data**: what the audit finds configured for a single battle or character, moved into Lua.
