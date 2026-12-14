@@ -529,7 +529,7 @@ public partial class RecordBrowser : Control
         var references = catalog.ReferencesTo(id);
 
         _header.Text = voxel ? ObjectHeader(catalog, id, json) : Header(catalog, id, entry, json, references.Count);
-        _fields.Show(json, field => voxel ? plugins.Setters(ChunkRecord.ChunkOf(id), $"objects[{ChunkRecord.IndexOf(id)}].{field}") : plugins.Setters(id, field),
+        _fields.Show(json, field => voxel ? plugins.Setters(ChunkRecord.ChunkOf(id), $"objects[{ChunkRecord.KeyOf(id)}].{field}") : plugins.Setters(id, field),
             other => catalog.Find(other) is not null || other.Type == RecordTypes.MapObject);
         ShowUsedBy(catalog, references);
         if (_quests is { } quests)
@@ -582,7 +582,7 @@ public partial class RecordBrowser : Control
         var map = ChunkRecord.ChunkOf(id);
         if (json is null)
             return $"{id}\nNo plugin has this map object.";
-        return $"{id}\n{catalog.Describe(id)}\nObject {ChunkRecord.IndexOf(id)} of {map}, defined by {catalog.Plugins.DefinedBy(map)}";
+        return $"{id}\n{catalog.Describe(id)}\nObject {ChunkRecord.KeyOf(id)} of {map}, defined by {catalog.Plugins.DefinedBy(map)}";
     }
 
     private void ShowUsedBy(PluginCatalog catalog, IReadOnlyList<RecordReference> references)

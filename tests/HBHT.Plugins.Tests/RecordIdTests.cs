@@ -21,6 +21,8 @@ public class RecordIdTests
     [InlineData("mymod:chunk/hermit_isle")]
     [InlineData("mymod:mapobject/isle/3")]
     [InlineData("my_mod2:mapobject/camp/3")]
+    [InlineData("aidyn:mapobject/8/C05/mymod:shrine")] // a plugin's object in another's chunk, by its name
+    [InlineData("mymod:mapobject/isle/other:Lever_2")]
     public void CanonicalIdsRoundTrip(string text)
     {
         Assert.Equal(text, RecordId.Parse(text).ToString());
@@ -48,6 +50,9 @@ public class RecordIdTests
     [InlineData("aidyn:chunk/C05")] // a base chunk's key starts with its map set
     [InlineData("aidyn:chunk/8/0_013")] // a numbered cell has no leading zeros
     [InlineData("aidyn:mapobject/8/C05/017")] // an index has none either
+    [InlineData("aidyn:mapobject/8/C05/shrine")] // a name is in a plugin's namespace
+    [InlineData("aidyn:mapobject/8/C05/MyMod:shrine")] // whose ID is lowercase
+    [InlineData("aidyn:mapobject/8/C05/mymod:")] // and has a name after it
     [InlineData("aidyn:map/0x1A20")] // maps are chunks now
     [InlineData("aidyn:voxel/0x1A20/12")] // and map objects are named by their chunk
     [InlineData("mymod:chunk/Isle")] // a mod's key is a lowercase name
@@ -108,13 +113,19 @@ public class RecordIdTests
         var id = ChunkRecord.ObjectId(chunk, 17);
         Assert.Equal("aidyn:mapobject/8/C05/17", id.ToString());
         Assert.Equal(chunk, ChunkRecord.ChunkOf(id));
-        Assert.Equal(17, ChunkRecord.IndexOf(id));
+        Assert.Equal(17, ChunkRecord.NumberOf(id));
 
         var mod = RecordId.Parse("mymod:chunk/isle");
         var modObject = ChunkRecord.ObjectId(mod, 3);
         Assert.Equal("mymod:mapobject/isle/3", modObject.ToString());
         Assert.Equal(mod, ChunkRecord.ChunkOf(modObject));
-        Assert.Equal(3, ChunkRecord.IndexOf(modObject));
+        Assert.Equal(3, ChunkRecord.NumberOf(modObject));
+
+        var named = ChunkRecord.ObjectId(chunk, "mymod:shrine");
+        Assert.Equal("aidyn:mapobject/8/C05/mymod:shrine", named.ToString());
+        Assert.Equal(chunk, ChunkRecord.ChunkOf(named));
+        Assert.Equal("mymod:shrine", ChunkRecord.KeyOf(named));
+        Assert.Null(ChunkRecord.NumberOf(named));
 
         var negative = ChunkRecord.ObjectId(RecordId.Parse("aidyn:chunk/0/-1_13"), 0);
         Assert.Equal("aidyn:mapobject/0/-1_13/0", negative.ToString());

@@ -99,7 +99,7 @@ internal sealed class FlagReport
     }
 
     /// <summary>A map object as text: what it is, where its chunk sits, and its index.</summary>
-    private string Object(RecordId mapObject) => $"{_catalog.Describe(mapObject)} (object {ChunkRecord.IndexOf(mapObject)})";
+    private string Object(RecordId mapObject) => $"{_catalog.Describe(mapObject)} (object {ChunkRecord.KeyOf(mapObject)})";
 
     /// <summary>The node's own text, or the nearest text on the way to it.</summary>
     private static string LineNear(ScriptRecord script, int node)

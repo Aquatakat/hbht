@@ -69,7 +69,7 @@ public sealed class PluginSetTests : IDisposable
                 { "patch": "aidyn:chunk/0/I08", "objects": [
                   { "index": 0, "reach": 5 },
                   { "index": 1, "$remove": true },
-                  { "type": "savePoint", "index": 7, "position": [9, 0, 9], "radius": 2 },
+                  { "type": "savePoint", "index": "mymod:rest", "position": [9, 0, 9], "radius": 2 },
                 ] }
                 """)),
         ]);
@@ -77,7 +77,7 @@ public sealed class PluginSetTests : IDisposable
         var objects = (JsonArray)set.GetJson(id)!["objects"]!;
 
         // Object 0 keeps every field but the one patched, 1 is gone, 2 survives untouched and 7 is added after it.
-        Assert.Equal([0, 2, 7], objects.Select(o => (int)o!["index"]!));
+        Assert.Equal(["0", "2", "\"mymod:rest\""], objects.Select(o => o!["index"]!.ToJsonString()));
         Assert.Equal(5, (int)objects[0]!["reach"]!);
         Assert.Equal("aidyn:containerkind/0", (string)objects[0]!["kind"]!);
         Assert.Equal("aidyn:loot/0x0401", (string)objects[0]!["loot"]!);
@@ -92,7 +92,7 @@ public sealed class PluginSetTests : IDisposable
         Assert.Equal(["aidyn", "mymod"], set.Setters(id, "objects[0].reach"));
         Assert.Equal(["aidyn"], set.Setters(id, "objects[0].kind"));
         Assert.Equal(["aidyn", "mymod"], set.Setters(id, "objects[1]"));
-        Assert.Equal(["aidyn", "mymod"], set.Setters(id, "objects[7].position"));
+        Assert.Equal(["aidyn", "mymod"], set.Setters(id, "objects[mymod:rest].position"));
         Assert.Equal(["aidyn"], set.Setters(id, "objects"));
         Assert.Empty(set.Conflicts);
     }

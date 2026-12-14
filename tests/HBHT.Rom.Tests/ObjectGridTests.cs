@@ -136,10 +136,10 @@ public sealed class ObjectGridTests(Na10Import fixture)
         var talk = at + new Vector3(0, 0, -6);
         var door = at + new Vector3(-4, 0, 3);
         var a = temp.Add("chests", ["aidyn"], ("chunk.json", Mod("chests", at,
-            $$"""{ "type": "container", "index": 470, "position": {{V(chest)}}, "radius": 10, "kind": "aidyn:containerkind/0", "gold": 5, "reach": 2 }""",
-            $$"""{ "type": "script", "index": 472, "position": {{V(talk)}}, "radius": 2, "tangible": true, "plays": "aidyn:script/0x0391", "stage": "aidyn:chunk/0/I08", "marks": 256, "label": "ModTalk" }""")));
+            $$"""{ "type": "container", "index": "chests:chest", "position": {{V(chest)}}, "radius": 10, "kind": "aidyn:containerkind/0", "gold": 5, "reach": 2 }""",
+            $$"""{ "type": "script", "index": "chests:talk", "position": {{V(talk)}}, "radius": 2, "tangible": true, "plays": "aidyn:script/0x0391", "stage": "aidyn:chunk/0/I08", "marks": 256, "label": "ModTalk" }""")));
         var b = temp.Add("doors", ["aidyn"], ("chunk.json", Mod("doors", at,
-            $$"""{ "type": "teleporter", "index": 471, "position": {{V(door)}}, "radius": 3, "arrival": "aidyn:mapobject/0/P17/162", "label": "ModDoor" }""")));
+            $$"""{ "type": "teleporter", "index": "doors:door", "position": {{V(door)}}, "radius": 3, "arrival": "aidyn:mapobject/0/P17/162", "label": "ModDoor" }""")));
         var set = PluginSet.Load([Data.Dir, a, b]);
         Assert.Empty(set.Validate(unread: false).Problems);
         var chunk = set.Get<ChunkRecord>(I08);
@@ -150,15 +150,16 @@ public sealed class ObjectGridTests(Na10Import fixture)
 
         var play = NewGame(set);
         var map = Load(play, chunk);
+        // Read, their positions follow the base's 470, by load order then name: chests:chest, chests:talk, doors:door.
         Assert.Equal(470, play.Use.Reach(map, at, Vector2.UnitX, PlayerRadius)?.Index);
-        Assert.Equal(471, play.Use.Reach(map, door + new Vector3(1, 0, 0), -Vector2.UnitX, PlayerRadius)?.Index);
+        Assert.Equal(472, play.Use.Reach(map, door + new Vector3(1, 0, 0), -Vector2.UnitX, PlayerRadius)?.Index);
         // Out of their reach, neither is.
         Assert.Null(play.Use.Reach(map, door + new Vector3(10, 0, 10), Vector2.UnitX, PlayerRadius));
         // Walking into the script object starts it, from whatever cell it's in.
         play.Use.Touch(map, talk + new Vector3(0.5f, 0, 0));
-        Assert.Equal(472, Assert.Single(play.Host.Scripts).Index);
-        Assert.True(play.Use.Touches(map, talk, chunk.Object(472)!));
-        Assert.True(chunk.Lists(chunk.Object(472)!));
+        Assert.Equal(471, Assert.Single(play.Host.Scripts).Index);
+        Assert.True(play.Use.Touches(map, talk, chunk.Object(471)!));
+        Assert.True(chunk.Lists(chunk.Object(471)!));
     }
 
     [Fact]
@@ -169,8 +170,8 @@ public sealed class ObjectGridTests(Na10Import fixture)
         using var temp = new TempPlugins();
         var other = grid.CellAt(at) == 0 ? 1 : 0;
         var mod = temp.Add("listed", ["aidyn"], ("chunk.json", Mod("listed", at,
-            $$"""{ "type": "container", "index": 470, "position": {{V(at)}}, "radius": 10, "kind": "aidyn:containerkind/0", "gold": 5, "reach": 2, "cells": [{{other}}] }""",
-            $$"""{ "type": "container", "index": 471, "position": {{V(at)}}, "radius": 10, "kind": "aidyn:containerkind/0", "gold": 5, "reach": 2, "unlisted": true }""")));
+            $$"""{ "type": "container", "index": "listed:here", "position": {{V(at)}}, "radius": 10, "kind": "aidyn:containerkind/0", "gold": 5, "reach": 2, "cells": [{{other}}] }""",
+            $$"""{ "type": "container", "index": "listed:nowhere", "position": {{V(at)}}, "radius": 10, "kind": "aidyn:containerkind/0", "gold": 5, "reach": 2, "unlisted": true }""")));
         var set = PluginSet.Load([Data.Dir, mod]);
         Assert.Empty(set.Validate(unread: false).Problems);
         var play = NewGame(set);

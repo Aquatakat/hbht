@@ -704,7 +704,7 @@ public partial class MapSetView : VBoxContainer
         _opened.Text = "";
         var there = Shown(o) ? "" : " It isn't there with these switches.";
         _title.Text = $"{catalog.Describe(o)}\nObject {o.Index} of {marked.Chunk.Id}, in {_set!.Label} {marked.Chunk.Name}.{there}";
-        _fields.Show(json, field => catalog.Plugins.Setters(marked.Chunk.Id, $"objects[{o.Index}].{field}"), id => catalog.Find(id) is not null || id.Type == RecordTypes.MapObject);
+        _fields.Show(json, field => catalog.Plugins.Setters(marked.Chunk.Id, $"objects[{ChunkRecord.KeyOf(o)}].{field}"), id => catalog.Find(id) is not null || id.Type == RecordTypes.MapObject);
 
         var outOfView = _camera.IsPositionBehind(marked.Position) ||
             !new Rect2(Vector2.Zero, _container.Size).HasPoint(_camera.UnprojectPosition(marked.Position)) ||

@@ -58,7 +58,7 @@ public readonly record struct RecordId
         KeyKind.Borg => "its archive index, 0xHHHH",
         KeyKind.Decimal => "a decimal index",
         KeyKind.Chunk => "its map set's number then its cell's name",
-        _ => "its chunk's key then its decimal index",
+        _ => "its chunk's key then its key, a decimal or a plugin's name",
     };
 
     public static RecordId Parse(string text) =>
@@ -101,7 +101,8 @@ public readonly record struct RecordId
     /// <summary>
     /// The key's shape, by the type's <see cref="KeyKind"/> (ADR 0004): in <c>aidyn</c>, a u16 as <c>0xHHHH</c> for a DB record or a
     /// Borg, a decimal without leading zeros for most, a chunk's map set then its cell's name (docs/formats/maps.md#chunks-in-the-base-plugin), and a map object's chunk key
-    /// then its decimal index; in a mod, a name, or for a map object its chunk's name then its decimal index.
+    /// then its key; in a mod, a name, or for a map object its chunk's name then its key. A map object's key is a decimal, or a plugin's name
+    /// for an object it added to a chunk, <c>mymod:shrine</c> (<see cref="PositionalLists.NamePattern"/>).
     /// </summary>
     private static string? CheckKey(string ns, RecordTypeInfo info, string key)
     {
@@ -120,7 +121,7 @@ public readonly record struct RecordId
             return info.Key switch
             {
                 KeyKind.Chunk => mod ? $"a mod's {info.Name} key is one name" : $"a {info.Name} key is its map set's number then its cell's name, such as 8/C05",
-                KeyKind.MapObject => mod ? $"a mod's {info.Name} key is its chunk's name then its index" : $"a {info.Name} key is its chunk's key then its index, such as 8/C05/17",
+                KeyKind.MapObject => mod ? $"a mod's {info.Name} key is its chunk's name then its key" : $"a {info.Name} key is its chunk's key then its key, such as 8/C05/17 or 8/C05/mymod:shrine",
                 _ => $"a {info.Name} key is one segment",
             };
         }
@@ -128,8 +129,8 @@ public readonly record struct RecordId
         {
             if (mod ? !IsName(segments[0]) : !IsCanonicalDecimal(segments[0]) || !IsCellName(segments[1]))
                 return mod ? "a mod's chunk key is [a-z0-9_]+" : "a chunk key is its map set's number then its cell's name, such as 8/C05 or 0/0_13";
-            if (info.Key == KeyKind.MapObject && !IsCanonicalDecimal(segments[^1]))
-                return "a map object's index is a decimal without leading zeros";
+            if (info.Key == KeyKind.MapObject && !IsCanonicalDecimal(segments[^1]) && !PositionalLists.IsName(segments[^1], out _))
+                return "a map object's key is a decimal without leading zeros, or a plugin's name for its object, such as mymod:shrine";
             return null;
         }
         var first = segments[0];

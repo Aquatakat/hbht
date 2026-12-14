@@ -461,7 +461,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
             host.Changed(map, scene);
         }
         if (stays)
-            game.Memory.Remember(new Memory(ChunkRecord.ObjectId(map.Record.Id, o.Index), MemoryKind.Opened), 0);
+            game.Memory.Remember(new Memory(map.Record.ObjectId(o), MemoryKind.Opened), 0);
         if (container.Kind.Sound is { } harvested)
             host.Sound(new Audio.OneShot(harvested, ContainerSoundTicks));
         host.OpenLoot(loot, 0);
@@ -485,7 +485,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
         map.SetActive(o.Index, false);
         // Without an opened flag, it's remembered as emptied for a while.
         if (o.Opened is null && !(o.Exploded is { } exploded && Flags.IsSet(exploded)))
-            game.Memory.Remember(new Memory(ChunkRecord.ObjectId(map.Record.Id, o.Index), MemoryKind.Opened), 0);
+            game.Memory.Remember(new Memory(map.Record.ObjectId(o), MemoryKind.Opened), 0);
         Party.Gold += (uint)gold;
         if (loot.Stacks.Count == 0)
         {
@@ -509,7 +509,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
         var danger = text[level < Sprung.ModerateFrom ? MenuText.TrapSlightly : level < Sprung.VeryFrom ? MenuText.TrapModerately : MenuText.TrapVery];
         Popup = TrekPopup.Choice(MenuText.Fill(text[MenuText.TrapDanger], danger), 180, 10, TrekPopup.PaleGreen,
             [text[MenuText.TrapDisarm], text[MenuText.TrapExit]]);
-        Trap = (ChunkRecord.ObjectId(map.Record.Id, o.Index), level);
+        Trap = (map.Record.ObjectId(o), level);
         _onClose = null;
         _onChoose = choice =>
         {

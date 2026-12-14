@@ -77,6 +77,9 @@ public sealed class LoadedMap
 
     public MapObject? this[int index] => _objects.GetValueOrDefault(index);
 
+    /// <summary>Its object a map object's ID names, by its key (a number or a plugin's name), or null if the ID names another chunk or none.</summary>
+    public MapObject? this[RecordId id] => Record.PositionOf(id) is { } position ? this[position] : null;
+
     public IEnumerable<MapObject> Objects => Record.Objects;
 
     /// <summary>Whether an object is active: there, and for one that can be used, not used up (<c>VOXEL_Active</c>).</summary>
@@ -104,7 +107,7 @@ public sealed class LoadedMap
     {
         if (!_cameraMoves.TryGetValue(camera.Index, out var move))
         {
-            var point = camera.ReferencePoint is { } id && ChunkRecord.ChunkOf(id) == Record.Id && this[ChunkRecord.IndexOf(id)] is ReferencePointObject reference
+            var point = camera.ReferencePoint is { } id && this[id] is ReferencePointObject reference
                 ? Origin + reference.Position
                 : (Vector3?)null;
             _cameraMoves[camera.Index] = move = new CameraMove(camera.Flags, point, new Vector3(camera.Pitch, camera.Distance, camera.Ticks));
@@ -134,14 +137,14 @@ public sealed class LoadedMap
     /// trigger animates. An object with no link is its own. Null where the chain ends elsewhere, which the
     /// original crashes on.
     /// </summary>
-    public T? Linked<T>(MapObject from) where T : MapObject => Follow<T>(_objects, from);
+    public T? Linked<T>(MapObject from) where T : MapObject => Follow<T>(Record, from);
 
-    private static T? Follow<T>(IReadOnlyDictionary<int, MapObject> objects, MapObject from) where T : MapObject
+    private static T? Follow<T>(ChunkRecord record, MapObject from) where T : MapObject
     {
         var o = from;
         for (var i = 0; i < MaxLinks && o.Link is { } link; i++)
         {
-            if (!objects.TryGetValue(ChunkRecord.IndexOf(link), out var next))
+            if (record.Object(link) is not { } next)
                 return null;
             o = next;
             if (o is T found)
@@ -160,7 +163,7 @@ public sealed class LoadedMap
     {
         if (!kind.Stays)
             return null;
-        if (o.Opened is { } opened && isSet(opened) || Remembered(memory, map, o.Index))
+        if (o.Opened is { } opened && isSet(opened) || Remembered(memory, map, o))
             return ContainerLook.Opened;
         return o.Exploded is { } exploded && isSet(exploded) ? ContainerLook.Destroyed : ContainerLook.Closed;
     }
@@ -173,12 +176,11 @@ public sealed class LoadedMap
     public static IReadOnlyDictionary<int, ContainerLook> Looks(ChunkRecord record, Func<RecordId, bool> isSet, MapObjectMemory memory,
         Func<RecordId, ContainerKindRecord> kinds)
     {
-        var objects = record.Objects.ToDictionary(o => o.Index);
         var looks = new Dictionary<int, ContainerLook>();
         foreach (var container in record.Objects.OfType<ContainerObject>())
         {
             if (LookOf(record.Id, container, kinds(container.Kind), isSet, memory) is { } look and not ContainerLook.Closed
-                && Follow<SceneObject>(objects, container) is { } scene)
+                && Follow<SceneObject>(record, container) is { } scene)
                 looks[scene.Index] = look;
         }
         return looks;
@@ -267,7 +269,7 @@ public sealed class LoadedMap
 
     /// <summary>Whether a scene object is remembered as put out.</summary>
     public bool Remembered(MapObjectMemory memory, SceneObject scene) =>
-        memory.Find(new Memory(ChunkRecord.ObjectId(Record.Id, scene.Index), MemoryKind.PutOut)) is not null;
+        memory.Find(new Memory(Record.ObjectId(scene), MemoryKind.PutOut)) is not null;
 
     /// <summary>
     /// The distances what goes out once reached is put out by (<see cref="PutOut"/>): the original's, whatever the Draw distance
@@ -310,17 +312,17 @@ public sealed class LoadedMap
             if (alphas[0] == 0 || alphas[1] != 0)
                 continue;
             SetActive(scene.Index, false);
-            memory.Remember(new Memory(ChunkRecord.ObjectId(centre, scene.Index), MemoryKind.PutOut), 0);
+            memory.Remember(new Memory(ChunkRecord.ObjectId(centre, ChunkRecord.KeyOf(scene)), MemoryKind.PutOut), 0);
             (putOut ??= []).Add(scene);
         }
         return putOut ?? [];
     }
 
     /// <summary>Whether a container is remembered as emptied, which it is when it has no opened flag.</summary>
-    public bool Remembered(MapObjectMemory memory, ContainerObject container) => Remembered(memory, Record.Id, container.Index);
+    public bool Remembered(MapObjectMemory memory, ContainerObject container) => Remembered(memory, Record.Id, container);
 
-    private static bool Remembered(MapObjectMemory memory, RecordId map, int index) =>
-        memory.Find(new Memory(ChunkRecord.ObjectId(map, index), MemoryKind.Opened)) is not null;
+    private static bool Remembered(MapObjectMemory memory, RecordId map, MapObject o) =>
+        memory.Find(new Memory(ChunkRecord.ObjectId(map, ChunkRecord.KeyOf(o)), MemoryKind.Opened)) is not null;
 
     // exploding_container_check.
     private bool ActivateContainer(ContainerObject o, ContainerKindRecord kind, Func<RecordId, bool> isSet, MapObjectMemory memory)

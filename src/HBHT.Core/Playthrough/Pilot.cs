@@ -219,7 +219,7 @@ public sealed class Pilot : IInputPolicy
     private void Begin(Walk walk)
     {
         var id = walk.Step.MapObject;
-        if (_graph.Plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(id)) is not { } chunk || chunk.Object(ChunkRecord.IndexOf(id)) is not { } o)
+        if (_graph.Plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(id)) is not { } chunk || chunk.Object(id) is not { } o)
         {
             walk.Fail(StepFailure.NoRoute, $"no chunk has {id}");
             return;
@@ -537,7 +537,7 @@ public sealed class Pilot : IInputPolicy
         foreach (var id in Options.Shun ?? [])
         {
             if (id == walk.Step.MapObject || _graph.Plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(id)) is not { } chunk
-                || chunk.Object(ChunkRecord.IndexOf(id)) is not { } o)
+                || chunk.Object(id) is not { } o)
                 continue;
             var at = _graph.Plugins.Get<MapSetRecord>(chunk.MapSet).Origin(chunk) + o.Position;
             var radius = o.Radius + 1;
@@ -591,7 +591,7 @@ public sealed class Pilot : IInputPolicy
         var bodies = new List<(RecordId, RouteZone)>();
         foreach (var w in trek.Wanderers.All)
         {
-            var id = ChunkRecord.ObjectId(w.Map.Record.Id, w.Party.Index);
+            var id = w.Map.Record.ObjectId(w.Party);
             if (id == walk.Step.MapObject || !Stands(w))
                 continue;
             var feet = w.Body.Sphere.Position - new Vector3(0, w.Body.ScaledRadius, 0);
@@ -617,7 +617,7 @@ public sealed class Pilot : IInputPolicy
                 return false;
             foreach (var next in node.Next)
             {
-                if (w.Map[ChunkRecord.IndexOf(next)] is WanderNodeObject n)
+                if (w.Map[next] is WanderNodeObject n)
                     nodes.Push(n);
             }
         }

@@ -35,10 +35,12 @@ public static partial class PositionalLists
     /// </summary>
     internal static void CheckPatchKey(JsonValue key, bool exists, bool remove, string? plugin, string path)
     {
+        // An example name for the list's elements: a map object's, or a script node's.
+        var example = $"{plugin ?? "mymod"}:{(path.StartsWith("objects[", StringComparison.Ordinal) ? "shrine" : "offerWork")}";
         if (key.TryGetValue(out string? text))
         {
             if (!IsName(text, out var owner))
-                throw new InvalidDataException($"{path}: \"{text}\" isn't a name for an element: a plugin's ID, a colon and a name, such as \"{plugin ?? "mymod"}:offerWork\".");
+                throw new InvalidDataException($"{path}: \"{text}\" isn't a name for an element: a plugin's ID, a colon and a name, such as \"{example}\".");
             if (!exists && !remove && plugin is not null && owner != plugin)
                 throw new InvalidDataException($"{path}: {plugin} adds an element named in {owner}'s namespace; it names its own \"{plugin}:…\".");
         }
@@ -48,7 +50,7 @@ public static partial class PositionalLists
         }
         else if (!exists && !remove)
         {
-            throw new InvalidDataException($"{path}: there's no element {number} to patch, and only the record's definer numbers its elements: name a new one in your namespace, such as \"{plugin ?? "mymod"}:offerWork\".");
+            throw new InvalidDataException($"{path}: there's no element {number} to patch, and only the record's definer numbers its elements: name a new one in your namespace, such as \"{example}\".");
         }
     }
 
@@ -157,17 +159,31 @@ public static partial class PositionalLists
     /// (<see cref="Positions"/>), a key that names no element into -1, and each positional list in order of position. A record that names
     /// none is returned as it is; otherwise a copy.
     /// </summary>
-    public static JsonObject Resolve(JsonObject json, Type type, Func<string, int> loadIndex)
+    public static JsonObject Resolve(JsonObject json, Type type, Func<string, int> loadIndex) => Resolve(json, type, loadIndex, out _);
+
+    /// <summary>
+    /// <see cref="Resolve(JsonObject, Type, Func{string, int})"/>, and the names of the elements a plugin named, by list and position, which
+    /// <see cref="Name"/> attaches to the record read from it. Null when nothing was named.
+    /// </summary>
+    public static JsonObject Resolve(JsonObject json, Type type, Func<string, int> loadIndex, out Dictionary<string, Dictionary<int, string>>? names)
     {
+        names = null;
         var concrete = RecordSchema.Concrete(type, json);
         var lists = Lists(concrete).ToList();
         if (lists.Count == 0 || !Refs(json, concrete).Any(r => r.Value is JsonValue v && v.TryGetValue(out string? _)))
             return json;
         var copy = (JsonObject)json.DeepClone();
+        names = [];
         foreach (var list in lists)
         {
             var keyField = list.Keyed!.Keys[0];
             var positions = Positions(copy[list.Name] as JsonArray, keyField, loadIndex);
+            var named = names[list.Name] = [];
+            foreach (var (key, position) in positions)
+            {
+                if (IsName(key, out _))
+                    named[position] = key;
+            }
             foreach (var r in Refs(copy, concrete).Where(r => r.List == list.Name))
             {
                 if (r.Value is JsonValue v && v.TryGetValue(out string? name))
@@ -180,5 +196,55 @@ public static partial class PositionalLists
             }
         }
         return copy;
+    }
+
+    /// <summary>
+    /// A setter path into the record as it's read (<c>objects[471].arrival</c>) as the merged record spells it, a named element by its name
+    /// (<c>objects[mymod:door].arrival</c>).
+    /// </summary>
+    public static string Rename(string path, Dictionary<string, Dictionary<int, string>>? names)
+    {
+        if (names is null)
+            return path;
+        foreach (var (list, named) in names)
+        {
+            var open = list.Length;
+            if (!path.StartsWith(list + "[", StringComparison.Ordinal) || path.IndexOf(']', open) is not (> 0 and var close)
+                || !int.TryParse(path.AsSpan(open + 1, close - open - 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var position)
+                || !named.TryGetValue(position, out var name))
+                continue;
+            return $"{list}[{name}]{path[(close + 1)..]}";
+        }
+        return path;
+    }
+
+    // The names of elements a plugin named, beside the elements read rather than in them, so a record's equality is untouched.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, string> _names = [];
+
+    /// <summary>
+    /// The name a plugin gave an element of a positional list, such as <c>mymod:shrine</c>, or null for a numbered one: what the element's
+    /// key is in JSON and in any ID that names it, where its key field holds its position. Known for an element of a record the plugin set read;
+    /// an element made in code, or copied with <c>with</c>, has none.
+    /// </summary>
+    public static string? NameOf(object element) => _names.TryGetValue(element, out var name) ? name : null;
+
+    /// <summary>Attaches the names <see cref="Resolve(JsonObject, Type, Func{string, int}, out Dictionary{string, Dictionary{int, string}}?)"/> gave to the elements of <paramref name="record"/> read from its copy.</summary>
+    public static T Name<T>(T record, Dictionary<string, Dictionary<int, string>>? names) where T : class
+    {
+        if (names is null)
+            return record;
+        var properties = RecordSchema.Properties(record.GetType());
+        foreach (var (list, named) in names)
+        {
+            if (named.Count == 0 || !properties.TryGetValue(list, out var property) || property.Member?.GetValue(record) is not System.Collections.IEnumerable elements
+                || property.Keyed is not { } keyed || RecordSchema.Properties(keyed.ElementType).GetValueOrDefault(keyed.Keys[0])?.Member is not { } keyMember)
+                continue;
+            foreach (var element in elements)
+            {
+                if (element is not null && keyMember.GetValue(element) is int position && named.TryGetValue(position, out var name))
+                    _names.AddOrUpdate(element, name);
+            }
+        }
+        return record;
     }
 }

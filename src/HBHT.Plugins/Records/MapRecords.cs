@@ -65,8 +65,9 @@ public sealed record SpawnPoint(int Portal, [property: KeepZero] int Row, [prope
 /// <param name="Terrain">The terrain type, which the sky, the weather, camping and a battle's arena go by.</param>
 /// <param name="Objects">
 /// Its map objects, keyed by <see cref="MapObject.Index"/>, which is also the last segment of the object's ID
-/// (<c>aidyn:mapobject/8/C05/17</c>, <see cref="ObjectId(int)"/>). Every type is imported but the code objects, which the game does
-/// nothing with.
+/// (<c>aidyn:mapobject/8/C05/17</c>, or for an object a plugin added to another's chunk <c>aidyn:mapobject/8/C05/mymod:shrine</c>,
+/// <see cref="ObjectId(MapObject)"/>), a positional list (<see cref="PositionalLists"/>). Every type is imported but the code objects,
+/// which the game does nothing with.
 /// </param>
 /// <param name="Collision">
 /// Its collision, an asset (<c>aidyn:collision/0xHHHH</c>): a glTF mesh in chunk coordinates whose vertices carry their triangle's
@@ -106,7 +107,7 @@ public sealed record ChunkRecord(
     [property: KeepZero] int Row,
     [property: KeepZero] int Column,
     [property: RefersTo(RecordTypes.Terrain)] RecordId Terrain,
-    [property: KeyedList(nameof(MapObject.Index)), JsonPropertyOrder(2)] IReadOnlyList<MapObject> Objects,
+    [property: KeyedList(nameof(MapObject.Index), Positional = true), JsonPropertyOrder(2)] IReadOnlyList<MapObject> Objects,
     [property: RefersTo(RecordTypes.Collision)] RecordId? Collision = null,
     [property: RefersTo(RecordTypes.Scene)] RecordId? Scene = null,
     [property: RefersTo(RecordTypes.Scene)] RecordId? AlternateScene = null,
@@ -152,8 +153,22 @@ public sealed record ChunkRecord(
             ? region
             : null;
 
-    /// <summary>Its object at an index, or null.</summary>
-    public MapObject? Object(int index) => Objects.FirstOrDefault(o => o.Index == index);
+    /// <summary>Its object at a position (<see cref="MapObject.Index"/> as it's read), or null.</summary>
+    public MapObject? Object(int position) =>
+        ListTable().ByPosition.TryGetValue(position, out var o) ? o : null;
+
+    /// <summary>Its object a map object's ID names, or null if the ID names another chunk or no object of this one.</summary>
+    public MapObject? Object(RecordId mapObject) => PositionOf(mapObject) is { } p ? Object(p) : null;
+
+    /// <summary>
+    /// The position of the object a map object's ID names (its last segment: a number, or a plugin's name for its object), or null if the
+    /// ID names another chunk or no object of this one.
+    /// </summary>
+    public int? PositionOf(RecordId mapObject) =>
+        mapObject.Type == RecordTypes.MapObject && ChunkOf(mapObject) == Id && ListTable().ByKey.TryGetValue(KeyOf(mapObject), out var p) ? p : null;
+
+    /// <summary>An object's key as its ID spells it: its number, or the name a plugin gave it (<see cref="MapObject.Index"/>).</summary>
+    public static string KeyOf(MapObject o) => PositionalLists.NameOf(o) ?? o.Index.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
     /// The indices of the objects weighed at a point, in the chunk's coordinates, in order of index: those the grid's cell there lists
@@ -170,7 +185,7 @@ public sealed record ChunkRecord(
     /// <summary>Whether some cell of the grid lists an object (<see cref="ListedAt"/>): every object, without a grid.</summary>
     public bool Lists(MapObject o) => Grid is null || (o.Cells is { Count: > 0 } || (o.Cells is null && !o.Unlisted));
 
-    private sealed record Listing(int[][] ByCell, int[] All);
+    private sealed record Listing(int[][] ByCell, int[] All, Dictionary<int, MapObject> ByPosition, Dictionary<string, int> ByKey);
 
     // Built once per record, kept beside it rather than in it, so it isn't part of the record's equality.
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ChunkRecord, Listing> Listings = [];
@@ -200,11 +215,24 @@ public sealed record ChunkRecord(
                     list.Add(o.Index);
             }
         }
-        return new Listing([.. lists.Select(l => l.ToArray())], [.. ordered.Select(o => o.Index)]);
+        var byPosition = new Dictionary<int, MapObject>();
+        var byKey = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var o in ordered)
+        {
+            if (byPosition.TryAdd(o.Index, o))
+                byKey.TryAdd(KeyOf(o), o.Index);
+        }
+        return new Listing([.. lists.Select(l => l.ToArray())], [.. ordered.Select(o => o.Index)], byPosition, byKey);
     }
 
-    /// <summary>The ID of its object at <paramref name="index"/>, such as <c>aidyn:mapobject/8/C05/17</c>.</summary>
-    public RecordId ObjectId(int index) => ObjectId(Id, index);
+    /// <summary>
+    /// The ID of its object at a position, such as <c>aidyn:mapobject/8/C05/17</c> or <c>aidyn:mapobject/8/C05/mymod:shrine</c>: by the
+    /// object's key, never its position. A position no object has gets the number.
+    /// </summary>
+    public RecordId ObjectId(int position) => Object(position) is { } o ? ObjectId(o) : ObjectId(Id, position);
+
+    /// <summary>The ID of one of its objects, by its key (<see cref="KeyOf(MapObject)"/>).</summary>
+    public RecordId ObjectId(MapObject o) => ObjectId(Id, KeyOf(o));
 
     /// <summary>
     /// A cell's name, as the original's debug build prints it (<c>"New Grid: %d-%c%02d"</c>): the row's letter, <c>row − 1 + 'A'</c>,
@@ -252,21 +280,34 @@ public sealed record ChunkRecord(
             : null;
     }
 
-    /// <summary>The ID of the object at <paramref name="index"/> in <paramref name="chunk"/>, such as <c>aidyn:mapobject/8/C05/17</c>.</summary>
+    /// <summary>
+    /// The ID of the numbered object <paramref name="index"/> in <paramref name="chunk"/>, such as <c>aidyn:mapobject/8/C05/17</c>: the base's,
+    /// or a chunk's definer's. An object a plugin named has the name in its ID (<see cref="ObjectId(MapObject)"/>).
+    /// </summary>
     public static RecordId ObjectId(RecordId chunk, int index) =>
-        RecordId.Parse(string.Create(CultureInfo.InvariantCulture, $"{chunk.Namespace}:{RecordTypes.MapObject}/{chunk.Key}/{index}"));
+        ObjectId(chunk, index.ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>The ID of the object keyed <paramref name="key"/> (a number or a plugin's name) in <paramref name="chunk"/>.</summary>
+    public static RecordId ObjectId(RecordId chunk, string key) =>
+        RecordId.Parse($"{chunk.Namespace}:{RecordTypes.MapObject}/{chunk.Key}/{key}");
 
     /// <summary>The chunk a map object's ID names an object of.</summary>
     public static RecordId ChunkOf(RecordId mapObject) =>
         RecordId.Parse($"{mapObject.Namespace}:{RecordTypes.Chunk}/{mapObject.Key[..mapObject.Key.LastIndexOf('/')]}");
 
-    /// <summary>The index within its chunk of the object a map object's ID names, <see cref="MapObject.Index"/>.</summary>
-    public static int IndexOf(RecordId mapObject) =>
-        int.Parse(mapObject.Key.AsSpan(mapObject.Key.LastIndexOf('/') + 1), NumberStyles.None, CultureInfo.InvariantCulture);
+    /// <summary>The key within its chunk of the object a map object's ID names: its last segment, a number or a plugin's name.</summary>
+    public static string KeyOf(RecordId mapObject) => mapObject.Key[(mapObject.Key.LastIndexOf('/') + 1)..];
 
-    /// <summary>The object a map object's ID names, or null if no plugin has its chunk or the chunk has none at that index.</summary>
+    /// <summary>
+    /// The number a map object's ID keys it by, which is its position, or null for an object a plugin named. Only for what knows the object
+    /// is the base's, such as the original's saves; anything else finds it through its chunk (<see cref="PositionOf"/>).
+    /// </summary>
+    public static int? NumberOf(RecordId mapObject) =>
+        int.TryParse(KeyOf(mapObject), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
+
+    /// <summary>The object a map object's ID names, or null if no plugin has its chunk or the chunk has no object of that key.</summary>
     public static MapObject? Find(PluginSet plugins, RecordId mapObject) =>
-        plugins.TryGet<ChunkRecord>(ChunkOf(mapObject))?.Object(IndexOf(mapObject));
+        plugins.TryGet<ChunkRecord>(ChunkOf(mapObject))?.Object(mapObject);
 }
 
 /// <summary>
@@ -387,7 +428,12 @@ public sealed record FlagWrite([property: RefersTo(RecordTypes.Flag)] RecordId F
 /// A placed map object: a voxel in the original (<c>aidyn:mapobject/&lt;chunk&gt;/&lt;index&gt;</c>, docs/formats/maps.md#chunks-in-the-base-plugin). The flag slots are the
 /// original's C, A and B, and each type has the ones the game reads; the others are left out.
 /// </summary>
-/// <param name="Index">Within its chunk.</param>
+/// <param name="Index">
+/// Its key within its chunk, the last segment of its ID. In JSON a number, the base's and a chunk's definer's, or a name in a plugin's
+/// namespace, <c>"mymod:shrine"</c>, which a plugin that adds an object to another's chunk must give (<see cref="PositionalLists"/>). Read,
+/// its position: a number's own, a name's after the chunk's highest number, in load order then by name. Positions never leave the process;
+/// an ID made from one (<see cref="ChunkRecord.ObjectId(MapObject)"/>) carries the key.
+/// </param>
 /// <param name="Position">In chunk coordinates.</param>
 /// <param name="Radius">
 /// How near the player has to be to use it or to set it off, or for scenery, how far away it's
@@ -414,7 +460,7 @@ public sealed record FlagWrite([property: RefersTo(RecordTypes.Flag)] RecordId F
 [JsonDerivedType(typeof(TripwireObject), "tripwire")]
 [JsonDerivedType(typeof(SavePointObject), "savePoint")]
 public record MapObject(
-    [property: JsonPropertyOrder(-2)] int Index,
+    [property: KeyOf("objects"), JsonPropertyOrder(-2)] int Index,
     [property: JsonPropertyOrder(-2)] Vector3 Position,
     [property: JsonPropertyOrder(-2)] float Radius,
     [property: JsonPropertyOrder(-2)] FlagGate? Visible)

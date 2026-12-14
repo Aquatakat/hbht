@@ -1035,7 +1035,7 @@ public sealed partial class TrekLoop : IMapObjectHost
             var ending = conversation.Runner.Ending!;
             if (ending.Fault is { } fault)
                 _host.Warn($"{conversation.Runner.Script.Id}: {fault}");
-            var talker = conversation.With is { } with ? (ChunkRecord.ObjectId(with.Map.Record.Id, with.Party.Index), with.Party) : default((RecordId, PartyObject)?);
+            var talker = conversation.With is { } with ? (with.Map.Record.ObjectId(with.Party), with.Party) : default((RecordId, PartyObject)?);
             CarryOut(Transition.AfterScript(Game, ending, conversation.Keeper, Here(), talker));
             return;
         }
@@ -1086,7 +1086,7 @@ public sealed partial class TrekLoop : IMapObjectHost
     private BattleSetup Battle(BattleSource source, LoadedMap map, PartyObject party, bool ambush)
     {
         var (place, terrain) = Here();
-        return BattleSetup.WithParty(source, ChunkRecord.ObjectId(map.Record.Id, party.Index), party, place, terrain, ambush);
+        return BattleSetup.WithParty(source, map.Record.ObjectId(party), party, place, terrain, ambush);
     }
 
     // What using map objects asks of trek.
@@ -1105,7 +1105,7 @@ public sealed partial class TrekLoop : IMapObjectHost
         // One script at a time (dialoug_func).
         if (Conversation is not null)
             return;
-        var source = ChunkRecord.ObjectId(map.Record.Id, dialogue.Index);
+        var source = map.Record.ObjectId(dialogue);
         if (Game.Plugins.TryGet<ScriptRecord>(dialogue.Plays) is { Mode: ScriptMode.Sign } sign)
         {
             Conversation = Conversation.Show(Game, sign, new ScriptStart(dialogue.Marks, source), _host, Player);
@@ -1166,7 +1166,7 @@ public sealed partial class TrekLoop : IMapObjectHost
                 return;
             wanderer.Calmed = true;
             wanderer.Body.Held = true;
-            Cue(TalkerLaunch(Game.Plugins, cutscene, npc, ChunkRecord.ObjectId(map.Record.Id, party.Index), chunk.Id));
+            Cue(TalkerLaunch(Game.Plugins, cutscene, npc, map.Record.ObjectId(party), chunk.Id));
             Game.Flags.TrySetAndProcess(party.Used?.Flag, true);
             return;
         }

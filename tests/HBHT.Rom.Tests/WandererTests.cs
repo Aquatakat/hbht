@@ -33,7 +33,7 @@ public sealed class WandererTests(Na10Import fixture)
     private ChunkRecord Chunk(int row, int column) => Data.Set.ChunkAt(Overworld, row, column)!;
 
     private static WanderNodeObject? HomeOf(ChunkRecord map, PartyObject party) =>
-        party.Home is { } home && ChunkRecord.ChunkOf(home) == map.Id ? map.Objects.FirstOrDefault(o => o.Index == ChunkRecord.IndexOf(home)) as WanderNodeObject : null;
+        party.Home is { } home && ChunkRecord.ChunkOf(home) == map.Id ? map.Objects.FirstOrDefault(o => o.Index == ChunkRecord.NumberOf(home)!.Value) as WanderNodeObject : null;
 
     private static bool HasMovingHome(ChunkRecord map, PartyObject party) => HomeOf(map, party) is { } home && (home.Flags & WanderFlags.Move) != 0;
 

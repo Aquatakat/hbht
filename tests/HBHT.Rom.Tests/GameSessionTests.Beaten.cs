@@ -19,7 +19,7 @@ public sealed partial class GameSessionTests
     public void AFlaglessPartyBeatenStaysAwayUntilThePlayerHasLeftTheAreaAndComeBack()
     {
         var map = Data.Set.Get<ChunkRecord>(ChunkRecord.ChunkOf(CaveBear));
-        var bear = Assert.IsType<EncounterObject>(map.Objects.Single(o => o.Index == ChunkRecord.IndexOf(CaveBear)));
+        var bear = Assert.IsType<EncounterObject>(map.Objects.Single(o => o.Index == ChunkRecord.NumberOf(CaveBear)!.Value));
         Assert.Equal("Cave Bear", Data.Set.Get<EntityRecord>(bear.Entity).Name);
         Assert.Null(bear.Used);
         

@@ -32,7 +32,5 @@ public sealed record TeleportArrival(MapSetRecord Set, ChunkRecord Chunk, Vector
     }
 
     private static ReferencePointObject? Point(PluginSet plugins, RecordId voxel) =>
-        plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(voxel)) is { } map
-            ? map.Objects.OfType<ReferencePointObject>().FirstOrDefault(o => o.Index == ChunkRecord.IndexOf(voxel))
-            : null;
+        ChunkRecord.Find(plugins, voxel) as ReferencePointObject;
 }

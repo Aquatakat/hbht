@@ -74,14 +74,14 @@ public sealed class RecordWritingTests : IDisposable
                 ("kinds.json", """[{ "id": "aidyn:containerkind/0", "name": "Chest" }]""")),
             _temp.Add("mymod", ["aidyn"], ("chest.json", """
                 { "patch": "aidyn:chunk/0/I08", "objects": [
-                  { "type": "container", "index": 4, "position": [0, 0, 0], "kind": "aidyn:containerkind/0", "gold": 7 },
-                  { "index": 5, "$remove": true },
+                  { "type": "container", "index": "mymod:chest", "position": [0, 0, 0], "kind": "aidyn:containerkind/0", "gold": 7 },
+                  { "index": "mymod:gone", "$remove": true },
                 ] }
                 """)),
         ]);
         var chunk = set.Get<ChunkRecord>(RecordId.Parse("aidyn:chunk/0/I08"));
         Assert.Equal(7, Assert.IsType<ContainerObject>(Assert.Single(chunk.Objects)).Gold);
-        Assert.Equal(["mymod"], set.Setters(chunk.Id, "objects[4]"));
+        Assert.Equal(["mymod"], set.Setters(chunk.Id, "objects[mymod:chest]"));
         Assert.Empty(set.ValidateHeld().Problems.Select(p => p.ToString()));
     }
 }

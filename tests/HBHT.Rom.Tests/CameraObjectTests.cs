@@ -63,7 +63,7 @@ public sealed class CameraObjectTests(Na10Import fixture)
 
     private ChunkRecord Chunk(RecordId set, int row, int column) => Data.Set.ChunkAt(set, row, column)!;
 
-    private ReferencePointObject RefPoint(ChunkRecord map, CameraObject camera) => (ReferencePointObject)map.Objects.Single(o => o.Index == ChunkRecord.IndexOf(camera.ReferencePoint!.Value));
+    private ReferencePointObject RefPoint(ChunkRecord map, CameraObject camera) => (ReferencePointObject)map.Objects.Single(o => o.Index == ChunkRecord.NumberOf(camera.ReferencePoint!.Value)!.Value);
 
     private sealed class Play
     {
@@ -120,7 +120,7 @@ public sealed class CameraObjectTests(Na10Import fixture)
             Assert.True((camera.Flags & Moves) != 0, $"{id} has no move type: {camera.Flags}");
             Assert.NotNull(camera.ReferencePoint);
             Assert.Equal(map.Id, ChunkRecord.ChunkOf(camera.ReferencePoint!.Value));
-            Assert.IsType<ReferencePointObject>(map.Objects.Single(o => o.Index == ChunkRecord.IndexOf(camera.ReferencePoint.Value)));
+            Assert.IsType<ReferencePointObject>(map.Objects.Single(o => o.Index == ChunkRecord.NumberOf(camera.ReferencePoint.Value)!.Value));
         }
 
         // The rest only set how the outdoor camera follows.

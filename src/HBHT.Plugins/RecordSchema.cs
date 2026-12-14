@@ -28,7 +28,7 @@ public sealed class KeyedListAttribute(params string[] keys) : Attribute
 /// <summary>
 /// Marks a property whose integers name elements of the record's positional list (<see cref="KeyedListAttribute.Positional"/>) by their
 /// keys: a script node's <c>index</c> and <c>links</c>. Each may be a number or a plugin's name for an element; the record is read
-/// with the names turned into positions (<see cref="PositionalLists.Resolve"/>), and <see cref="PluginSet.Validate"/> refuses a key
+/// with the names turned into positions (<see cref="PositionalLists.Resolve(System.Text.Json.Nodes.JsonObject, Type, Func{string, int})"/>), and <see cref="PluginSet.Validate"/> refuses a key
 /// that names no element.
 /// </summary>
 /// <param name="list">The positional list's JSON name, a top-level field of the record, such as <c>nodes</c>.</param>

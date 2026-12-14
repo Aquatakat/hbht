@@ -261,15 +261,17 @@ public sealed class PluginSet
                 continue;
             }
             object? record = null;
+            var readable = PositionalLists.Resolve(json, type, LoadIndex, out var names);
             try
             {
                 // Read strictly even if a lenient read (TryGet, or a rule over an earlier record) has kept the record already,
                 // which a GetOrAdd alone would hand back unchecked; the record kept is still the first one read.
-                record = _typed.GetOrAdd((id, type), Readable(json, type).Deserialize(type, PluginJson.Strict)!);
+                record = _typed.GetOrAdd((id, type), PositionalLists.Name(readable.Deserialize(type, PluginJson.Strict)!, names));
             }
             catch (JsonException e)
             {
-                var path = SetterPath(json, type, e.Path, out var at, out var value);
+                // The serializer's path is into the list as it's read, in order of position: a named element's key is its name again.
+                var path = PositionalLists.Rename(SetterPath(readable, type, e.Path, out var at, out var value), names);
                 problems.Add(new RecordProblem(id, path, Blame(id, path), EnumMessage(at, value) ?? TrimMessage(e.Message)));
             }
             CheckShape(id, json, type, "", problems);
@@ -299,8 +301,11 @@ public sealed class PluginSet
     /// </summary>
     private sealed class ReferenceTargets(PluginSet set)
     {
+        // A chunk's objects as they're keyed in JSON: a number or a plugin's name, as an ID's last segment spells it.
+        private static readonly RecordSchema.KeyedList KeyedObjects = RecordSchema.Properties(typeof(ChunkRecord))["objects"].Keyed!;
+
         private HashSet<RecordId>? _assets;
-        private readonly Dictionary<RecordId, HashSet<int>?> _objects = [];
+        private readonly Dictionary<RecordId, HashSet<string>?> _objects = [];
 
         public IEnumerable<(string Path, string Message, ProblemKind Kind)> Problems(JsonObject json, Type type)
         {
@@ -329,7 +334,7 @@ public sealed class PluginSet
                     try
                     {
                         if (set.Json(chunk)?["objects"] is JsonArray objects)
-                            indexes = [.. objects.OfType<JsonObject>().Select(o => o["index"] is JsonValue v && v.TryGetValue(out int i) ? i : -1)];
+                            indexes = [.. objects.Select(KeyedObjects.KeyOf).OfType<string>()];
                     }
                     catch (InvalidDataException)
                     {
@@ -337,7 +342,7 @@ public sealed class PluginSet
                     }
                     _objects[chunk] = indexes;
                 }
-                return indexes?.Contains(ChunkRecord.IndexOf(id)) == true;
+                return indexes?.Contains(ChunkRecord.KeyOf(id)) == true;
             }
             if (id.Type == RecordTypes.Animation)
                 return true;
@@ -494,13 +499,13 @@ public sealed class PluginSet
                 foreach (var o in chunk.Objects)
                 {
                     if (o is TeleporterObject { Destination: null, Arrival: null })
-                        yield return ($"objects[{o.Index}]", "A teleporter needs a destination or an arrival.");
+                        yield return ($"objects[{ChunkRecord.KeyOf(o)}]", "A teleporter needs a destination or an arrival.");
                     else if (o is TeleporterObject { Destination: { } to, Arrival: { } arrival } && ChunkRecord.ChunkOf(arrival) != to)
-                        yield return ($"objects[{o.Index}]", $"The teleporter's arrival is in {ChunkRecord.ChunkOf(arrival)}, not its destination {to}.");
+                        yield return ($"objects[{ChunkRecord.KeyOf(o)}]", $"The teleporter's arrival is in {ChunkRecord.ChunkOf(arrival)}, not its destination {to}.");
                     if (o.Unlisted && o.Cells is not null)
-                        yield return ($"objects[{o.Index}].cells", "An object listed in no cell has no cells.");
+                        yield return ($"objects[{ChunkRecord.KeyOf(o)}].cells", "An object listed in no cell has no cells.");
                     else if (o.Cells is { } cells && (chunk.Grid is not { } grid || cells.Any(c => c < 0 || c >= grid.Columns * grid.Rows)))
-                        yield return ($"objects[{o.Index}].cells",
+                        yield return ($"objects[{ChunkRecord.KeyOf(o)}].cells",
                             chunk.Grid is null ? "A chunk without a grid has no cells." : $"The grid's cells are 0 to {chunk.Grid.Columns * chunk.Grid.Rows - 1}.");
                 }
                 break;
@@ -948,14 +953,21 @@ public sealed class PluginSet
     {
         CheckReads<T>(id.Type);
         return Json(id) is { } json
-            ? (T)_typed.GetOrAdd((id, typeof(T)), static (key, state) => state.set.Readable(state.json, RecordTypes.ClassOf(key.Item1.Type))
-                .Deserialize<T>(PluginJson.Options)!, (set: this, json))
+            ? (T)_typed.GetOrAdd((id, typeof(T)), static (key, state) => state.set.Read<T>(state.json, RecordTypes.ClassOf(key.Item1.Type)), (set: this, json))
             : null;
     }
 
-    /// <summary>A record's merged JSON as it's read: its positional lists' names turned into positions (<see cref="PositionalLists.Resolve"/>).</summary>
-    private JsonObject Readable(JsonObject json, Type? type) =>
-        type is null ? json : PositionalLists.Resolve(json, type, LoadIndex);
+    /// <summary>
+    /// A record's merged JSON read as <typeparamref name="T"/>: its positional lists' names turned into positions
+    /// (<see cref="PositionalLists.Resolve(JsonObject, Type, Func{string, int})"/>), and the elements a plugin named knowing their names.
+    /// </summary>
+    private T Read<T>(JsonObject json, Type? type) where T : class
+    {
+        if (type is null)
+            return json.Deserialize<T>(PluginJson.Options)!;
+        var readable = PositionalLists.Resolve(json, type, LoadIndex, out var names);
+        return PositionalLists.Name(readable.Deserialize<T>(PluginJson.Options)!, names);
+    }
 
     /// <summary>Every merged record of a type, in the order of their IDs' spelling, each the object <see cref="TryGet{T}"/> returns.</summary>
     public IReadOnlyList<T> All<T>(string type) where T : class

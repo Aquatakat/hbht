@@ -442,7 +442,12 @@ public sealed class PakSaves
             problems.Add($"{memory.MapObject} is in no chunk a plugin has, so its memory isn't saved.");
             return null;
         }
-        var index = ChunkRecord.IndexOf(memory.MapObject);
+        // The original's saves hold a chunk's object by its index: an object a plugin named has none.
+        if (ChunkRecord.NumberOf(memory.MapObject) is not { } index)
+        {
+            problems.Add($"{memory.MapObject} is a plugin's object, which the original's save can't hold, so its memory isn't saved.");
+            return null;
+        }
         (int Type, uint Value)? kind = memory.Kind switch
         {
             "RandomLine" => (9, (uint)BitConverter.SingleToInt32Bits(memory.Value / 100f)),

@@ -90,7 +90,7 @@ public sealed class Conversation
         var party = wanderer.Party;
         if (party is not NpcObject { Script: var id } || (party.Flags & PartyFlags.Silent) != 0 || game.Plugins.TryGet<ScriptRecord>(id) is not { } script)
             return null;
-        var conversation = new Conversation(game, script, new ScriptStart(0, ChunkRecord.ObjectId(wanderer.Map.Record.Id, party.Index)), host,
+        var conversation = new Conversation(game, script, new ScriptStart(0, wanderer.Map.Record.ObjectId(party)), host,
             player, wanderer);
         conversation.Runner.Start();
         conversation.Hold();
@@ -194,7 +194,7 @@ public sealed class Conversation
     {
         if (With is not null && Runner.Script.Mode == ScriptMode.Conversation)
         {
-            var seed = DialoguePlanner.SeedOf(ChunkRecord.ObjectId(With.Map.Record.Id, With.Party.Index), Runner.Script.Id, conversation);
+            var seed = DialoguePlanner.SeedOf(With.Map.Record.ObjectId(With.Party), Runner.Script.Id, conversation);
             Director = new DialogueCamera(new DialoguePlanner(Runner.Script, _game.Leader, tuning, seed, last), tuning);
         }
     }

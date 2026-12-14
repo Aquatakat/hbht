@@ -51,7 +51,7 @@ public sealed class PlaythroughEngineActionsTests(Na10Import fixture, ITestOutpu
     private PlaythroughHost Near(RecordId mapObject, Action<GameState>? setUp = null, float off = 4)
     {
         var chunk = Data.Set.Get<ChunkRecord>(ChunkRecord.ChunkOf(mapObject));
-        var o = chunk.Object(ChunkRecord.IndexOf(mapObject))!;
+        var o = chunk.Object(ChunkRecord.NumberOf(mapObject)!.Value)!;
         var start = new GameStart(Data.Set.Get<MapSetRecord>(chunk.MapSet), chunk.Name, o.Position + new System.Numerics.Vector3(off, 2, 0),
             new System.Numerics.Vector2(-1, 0), SetDown: true);
         var game = GameState.NewGame(Data.Set);

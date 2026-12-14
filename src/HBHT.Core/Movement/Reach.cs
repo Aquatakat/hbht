@@ -205,7 +205,7 @@ public sealed class Reach
         if (tripped is { Count: > 0 })
         {
             var changes = tripped.Select(id => (Chunk: ChunkRecord.ChunkOf(id),
-                Change: plugins.Get<ChunkRecord>(ChunkRecord.ChunkOf(id)).Object(ChunkRecord.IndexOf(id)) is TripwireObject { Does: ChangeCollisionAction c }
+                Change: plugins.Get<ChunkRecord>(ChunkRecord.ChunkOf(id)).Object(id) is TripwireObject { Does: ChangeCollisionAction c }
                     ? c : throw new ArgumentException($"{id} isn't a tripwire that changes collision.", nameof(tripped)))).ToList();
             // Every loaded chunk's again, whichever loaded: a neighbour's copy of a toggle changes with it (CollisionWorld.ChangeToggles).
             chunks.Loaded += (_, _) =>

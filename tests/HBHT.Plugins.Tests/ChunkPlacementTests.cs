@@ -57,8 +57,8 @@ public sealed class ChunkPlacementTests : IDisposable
         var id = ChunkRecord.ObjectId(Patio, 12);
         Assert.Equal("aidyn:mapobject/0/I08/12", id.ToString());
         Assert.Equal(Patio, ChunkRecord.ChunkOf(id));
-        Assert.Equal(12, ChunkRecord.IndexOf(id));
-        Assert.Equal(0, ChunkRecord.IndexOf(ChunkRecord.ObjectId(Patio, 0)));
+        Assert.Equal(12, ChunkRecord.NumberOf(id));
+        Assert.Equal(0, ChunkRecord.NumberOf(ChunkRecord.ObjectId(Patio, 0)));
 
         Assert.IsType<SceneObject>(ChunkRecord.Find(_set, id));
         Assert.Null(ChunkRecord.Find(_set, ChunkRecord.ObjectId(Patio, 13)));

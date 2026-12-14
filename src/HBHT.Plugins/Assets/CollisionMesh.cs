@@ -1,4 +1,5 @@
 using System.Numerics;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Assets;
 
@@ -62,7 +63,8 @@ public enum CollisionRole
 /// the player and the camera, 2 blocks only the player, then Snow, Grass, Sand and so on.
 /// </param>
 /// <param name="Target">
-/// For a <see cref="CollisionRole.Trigger"/>, the index in its map of the object it runs; for a
+/// For a <see cref="CollisionRole.Trigger"/>, the number in its map of the object it runs (read for a chunk,
+/// <see cref="CollisionMesh.For(PluginSet, ChunkRecord)"/>, its position, which a name in the file's <see cref="CollisionMesh.TargetsExtra"/> gives); for a
 /// <see cref="CollisionRole.Toggle"/>, the id its triggers name. Otherwise 0.
 /// </param>
 public readonly record struct CollisionTriangle(Vector3 A, Vector3 B, Vector3 C, int Surface, CollisionRole Role, CollisionFlags Flags, int Target = 0);
@@ -82,14 +84,59 @@ public static class CollisionMesh
     /// <summary><see cref="CollisionTriangle.Target"/>; a file without it has none.</summary>
     public const string TargetAttribute = "_TARGET";
 
+    /// <summary>
+    /// The file's root extras: the objects some trigger triangles' <see cref="TargetAttribute"/> numbers stand for, by name, such as
+    /// <c>{ "targets": { "1000": "mymod:shrine" } }</c>: how a plugin's collision names an object a plugin named in a chunk
+    /// (docs/formats/maps.md#a-mods-objects-in-a-base-chunk). A number it doesn't list is the chunk's object of that number. The base's have none.
+    /// </summary>
+    public const string TargetsExtra = "targets";
+
+    /// <summary>
+    /// A chunk's collision (<see cref="ChunkRecord.Collision"/>), or none, with each trigger triangle's target the position of the object it
+    /// names in that chunk as it's read: a number in the file's <see cref="TargetsExtra"/> by its name, -1 for a name the chunk lacks.
+    /// </summary>
+    public static IReadOnlyList<CollisionTriangle> For(PluginSet plugins, ChunkRecord chunk)
+    {
+        if (chunk.Collision is not { } asset || plugins.FindAsset(asset, "glb") is not { } path)
+            return [];
+        var triangles = Read(File.ReadAllBytes(path), out var names);
+        if (names is null)
+            return triangles;
+        var resolved = new CollisionTriangle[triangles.Count];
+        for (var i = 0; i < resolved.Length; i++)
+        {
+            var t = triangles[i];
+            resolved[i] = t.Role == CollisionRole.Trigger && names.TryGetValue(t.Target, out var name)
+                ? t with { Target = chunk.PositionOf(ChunkRecord.ObjectId(chunk.Id, name)) ?? -1 }
+                : t;
+        }
+        return resolved;
+    }
+
     /// <summary>A map's collision, from the plugin that provides its asset, or none if no plugin has one.</summary>
     public static IReadOnlyList<CollisionTriangle> For(PluginSet plugins, RecordId map) =>
         plugins.FindAsset(map, "glb") is { } path ? Read(File.ReadAllBytes(path)) : [];
 
-    public static IReadOnlyList<CollisionTriangle> Read(byte[] glb)
+    public static IReadOnlyList<CollisionTriangle> Read(byte[] glb) => Read(glb, out _);
+
+    /// <summary>The triangles, and the names the file's <see cref="TargetsExtra"/> gives some targets, or null for none.</summary>
+    public static IReadOnlyList<CollisionTriangle> Read(byte[] glb, out IReadOnlyDictionary<int, string>? names)
     {
         using var file = GlbReader.Parse(glb);
         var root = file.Root;
+        names = null;
+        if (root.TryGetProperty("extras", out var extras) && extras.ValueKind == System.Text.Json.JsonValueKind.Object
+            && extras.TryGetProperty(TargetsExtra, out var table) && table.ValueKind == System.Text.Json.JsonValueKind.Object)
+        {
+            var named = new Dictionary<int, string>();
+            foreach (var entry in table.EnumerateObject())
+            {
+                if (int.TryParse(entry.Name, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number)
+                    && entry.Value.ValueKind == System.Text.Json.JsonValueKind.String && PositionalLists.IsName(entry.Value.GetString()!, out _))
+                    named[number] = entry.Value.GetString()!;
+            }
+            names = named.Count > 0 ? named : null;
+        }
 
         var triangles = new List<CollisionTriangle>();
         if (!root.TryGetProperty("meshes", out var meshes))

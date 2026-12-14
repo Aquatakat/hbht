@@ -889,7 +889,7 @@ public sealed class GameSession
                 || dialogue.Enabled is { } gate && !Game.Flags.Holds(gate))
                 continue;
             // The original starts any script there; every one the data reaches is a cut-scene with a stage.
-            return CutSceneLaunch.Of(Game.Plugins, dialogue, ChunkRecord.ObjectId(map.Id, dialogue.Index));
+            return CutSceneLaunch.Of(Game.Plugins, dialogue, map.ObjectId(dialogue));
         }
         return null;
     }

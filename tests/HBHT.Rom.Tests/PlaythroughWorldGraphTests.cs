@@ -158,7 +158,7 @@ public sealed class PlaythroughWorldGraphTests(Na10Import fixture)
     {
         var id = Object(name);
         var chunk = Plugins.Get<ChunkRecord>(ChunkRecord.ChunkOf(id));
-        var o = chunk.Object(ChunkRecord.IndexOf(id))!;
+        var o = chunk.Object(ChunkRecord.NumberOf(id)!.Value)!;
         var placed = Plugins.Get<MapSetRecord>(chunk.MapSet).Origin(chunk) + o.Position;
         var walk = Graph.Walk(chunk.MapSet);
 
@@ -178,7 +178,7 @@ public sealed class PlaythroughWorldGraphTests(Na10Import fixture)
         // triangles start it, so the route goes onto one, not within its radius.
         var id = Object("0/R27/3");
         var chunk = Plugins.Get<ChunkRecord>(ChunkRecord.ChunkOf(id));
-        var o = chunk.Object(ChunkRecord.IndexOf(id))!;
+        var o = chunk.Object(ChunkRecord.NumberOf(id)!.Value)!;
         Assert.True(o.Unlisted);
         Assert.False(chunk.Lists(o));
         Assert.Equal(WorldGraph.TreadRange, Graph.RangeOf(id, chunk, o));
@@ -189,7 +189,7 @@ public sealed class PlaythroughWorldGraphTests(Na10Import fixture)
         // One the grid lists keeps its radius.
         var listed = Object("0/I08/6");
         var castle = Plugins.Get<ChunkRecord>(ChunkRecord.ChunkOf(listed));
-        Assert.Equal(10, Graph.RangeOf(listed, castle, castle.Object(ChunkRecord.IndexOf(listed))!));
+        Assert.Equal(10, Graph.RangeOf(listed, castle, castle.Object(ChunkRecord.NumberOf(listed)!.Value)!));
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public sealed class PlaythroughWorldGraphTests(Na10Import fixture)
         // through to the pit's floor about 14 below, where trek's wanderers spawn it. The route goes down into the pit, not to the rim.
         var id = Object("0/P26/2");
         var chunk = Plugins.Get<ChunkRecord>(ChunkRecord.ChunkOf(id));
-        var o = chunk.Object(ChunkRecord.IndexOf(id))!;
+        var o = chunk.Object(ChunkRecord.NumberOf(id)!.Value)!;
         var placed = Plugins.Get<MapSetRecord>(chunk.MapSet).Origin(chunk) + o.Position;
         var target = Graph.TargetOf(id, chunk, o);
         Assert.True(target.Y < placed.Y - 10, $"set down at {target.Y}, placed at {placed.Y}");
@@ -499,7 +499,7 @@ public sealed class PlaythroughWorldGraphTests(Na10Import fixture)
                 continue;
             }
             var chunk = Plugins.Get<ChunkRecord>(ChunkRecord.ChunkOf(target));
-            var at2 = set.Origin(chunk) + chunk.Object(ChunkRecord.IndexOf(target))!.Position;
+            var at2 = set.Origin(chunk) + chunk.Object(ChunkRecord.NumberOf(target)!.Value)!.Position;
             // On to the object for a second or two, as the pilot goes on to it once the route is walked.
             for (var t = 0; t < 120 && Vector3.Distance(player.Sphere.Position, at2) > route.UseRange; t++)
             {

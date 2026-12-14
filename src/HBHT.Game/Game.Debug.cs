@@ -304,7 +304,7 @@ public partial class Game
         foreach (var map in maps)
         {
             if (map.Objects.OfType<ScriptObject>().FirstOrDefault(d => d.Plays == script && d.Stage is not null) is { } dialogue
-                && CutSceneLaunch.Of(record, dialogue, ChunkRecord.ObjectId(map.Id, dialogue.Index)) is { } launch)
+                && CutSceneLaunch.Of(record, dialogue, map.ObjectId(dialogue)) is { } launch)
             {
                 _session!.Cue(launch);
                 return;

@@ -55,10 +55,10 @@ public sealed class ValidationTests : IDisposable
     {
         var set = PluginSet.Load([
             Base(),
-            Plugin("mymod", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "type": "chest", "index": 5, "position": [1, 0, 1], "radius": 1 }] }""")),
+            Plugin("mymod", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "type": "chest", "index": "mymod:chest", "position": [1, 0, 1], "radius": 1 }] }""")),
         ]);
         var problem = Assert.Single(set.ValidateHeld().Problems);
-        Assert.Equal("objects[5]", problem.Path);
+        Assert.Equal("objects[mymod:chest]", problem.Path);
         Assert.Equal("mymod", problem.Plugin);
         Assert.Contains("'chest'", problem.Message, StringComparison.Ordinal);
     }
@@ -106,7 +106,7 @@ public sealed class ValidationTests : IDisposable
         var set = PluginSet.Load([
             Base(),
             Plugin("mymod", ["aidyn"],
-                ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "index": 9, "position": [1, 0, 1], "radius": 1 }] }"""),
+                ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "index": "mymod:thing", "position": [1, 0, 1], "radius": 1 }] }"""),
                 ("spell.json", """
                     { "id": "mymod:spell/zap", "name": "Zap", "school": "Star", "symbol": 0, "level": 1, "stamina": 1, "range": 1, "appeal": 1,
                       "effects": [{ "type": "stamina", "amount": { "flat": 1 } }, { "amount": { "flat": 2 } }] }
@@ -114,8 +114,8 @@ public sealed class ValidationTests : IDisposable
         ]);
         var problems = set.ValidateHeld().Problems.Where(p => p.Message.Contains("lacks its type", StringComparison.Ordinal)).ToList();
         Assert.Equal(2, problems.Count);
-        Assert.Contains(problems, p => p.Record.ToString() == "aidyn:chunk/0/I08" && p.Path == "objects[9]" && p.Plugin == "mymod"
-            && p.Message.StartsWith("objects[9] lacks its type: one of scene, container, ", StringComparison.Ordinal));
+        Assert.Contains(problems, p => p.Record.ToString() == "aidyn:chunk/0/I08" && p.Path == "objects[mymod:thing]" && p.Plugin == "mymod"
+            && p.Message.StartsWith("objects[mymod:thing] lacks its type: one of scene, container, ", StringComparison.Ordinal));
         Assert.Contains(problems, p => p.Record.ToString() == "mymod:spell/zap" && p.Path == "effects[1]" && p.Plugin == "mymod");
     }
 

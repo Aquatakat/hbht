@@ -79,7 +79,7 @@ public sealed class ChunkPlacementImportTests(Na10Import fixture)
         Assert.All(data.Objects, o =>
         {
             Assert.Same(o.Value, ChunkRecord.Find(data.Set, o.Key));
-            Assert.Equal(o.Value.Index, ChunkRecord.IndexOf(o.Key));
+            Assert.Equal(o.Value.Index, ChunkRecord.NumberOf(o.Key)!.Value);
             var text = catalog.Describe(o.Key);
             Assert.DoesNotContain(", in chunk ", text, StringComparison.Ordinal);
             Assert.Equal($"{catalog.Describe(o.Value)}, in {ChunkPlace.Of(data.Set, ChunkRecord.ChunkOf(o.Key))}", text);

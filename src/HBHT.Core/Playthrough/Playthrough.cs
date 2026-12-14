@@ -874,7 +874,7 @@ public sealed partial class Playthrough
             if (_trained.TryGetValue(entity, out var at) && exp <= at)
                 continue;
             var chunk = Model.Plugins.Get<ChunkRecord>(ChunkRecord.ChunkOf(id));
-            if (chunk.MapSet != here.MapSet || chunk.Object(ChunkRecord.IndexOf(id)) is not { } o)
+            if (chunk.MapSet != here.MapSet || chunk.Object(id) is not { } o)
                 continue;
             var at3 = Model.Plugins.Get<MapSetRecord>(chunk.MapSet).Origin(chunk) + o.Position;
             if (System.Numerics.Vector3.Distance(at3, here.Feet) > Options.TrainerReach
@@ -922,7 +922,7 @@ public sealed partial class Playthrough
             if (_shopped.TryGetValue(id, out var at) && party.Gold <= at)
                 continue;
             var chunk = Model.Plugins.Get<ChunkRecord>(ChunkRecord.ChunkOf(id));
-            if (chunk.MapSet != here.MapSet || chunk.Object(ChunkRecord.IndexOf(id)) is not NpcObject npc)
+            if (chunk.MapSet != here.MapSet || chunk.Object(id) is not NpcObject npc)
                 continue;
             var at3 = Model.Plugins.Get<MapSetRecord>(chunk.MapSet).Origin(chunk) + npc.Position;
             if (System.Numerics.Vector3.Distance(at3, here.Feet) > Options.ShopReach
@@ -1005,7 +1005,7 @@ public sealed partial class Playthrough
     private bool Camps(RecordId? terrain) => terrain is { } t && Model.Plugins.TryGet<TerrainRecord>(t) is { Camp: > 0 };
 
     private bool ArrivesWhereCamps(Portal portal) =>
-        Model.Plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(portal.Id)) is { } chunk && chunk.Object(ChunkRecord.IndexOf(portal.Id)) is TeleporterObject { Arrival: { } arrival }
+        Model.Plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(portal.Id)) is { } chunk && chunk.Object(portal.Id) is TeleporterObject { Arrival: { } arrival }
         && Model.Plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(arrival)) is { } there && Camps(there.Terrain);
 
     // Saves and the report.

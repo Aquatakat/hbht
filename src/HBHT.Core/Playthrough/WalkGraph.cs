@@ -293,9 +293,9 @@ public sealed class WalkGraph
         foreach (var chunk in plugins.ChunksIn(set.Id))
         {
             var tripwires = chunk.Objects.OfType<TripwireObject>().Where(t => t.Does is ChangeCollisionAction).ToList();
-            if (tripwires.Count == 0 || chunk.Collision is not { } asset)
+            if (tripwires.Count == 0 || chunk.Collision is null)
                 continue;
-            var mesh = HBHT.Plugins.Assets.CollisionMesh.For(plugins, asset);
+            var mesh = HBHT.Plugins.Assets.CollisionMesh.For(plugins, chunk);
             var origin = set.Origin(chunk);
             foreach (var t in tripwires)
             {

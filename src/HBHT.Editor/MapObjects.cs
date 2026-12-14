@@ -37,7 +37,9 @@ public static class MapObjects
     /// <summary>An object's fields as its chunk record holds them.</summary>
     public static JsonObject? Json(PluginSet plugins, RecordId voxel)
     {
-        var index = ChunkRecord.IndexOf(voxel);
-        return (plugins.GetJson(ChunkRecord.ChunkOf(voxel))?["objects"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(o => (int?)o["index"] == index);
+        // Keyed as the ID's last segment spells it: a number, or a plugin's name for its object.
+        var key = ChunkRecord.KeyOf(voxel);
+        return (plugins.GetJson(ChunkRecord.ChunkOf(voxel))?["objects"] as JsonArray)?.OfType<JsonObject>()
+            .FirstOrDefault(o => o["index"] is JsonValue v && (v.TryGetValue(out string? name) ? name : v.ToJsonString()) == key);
     }
 }

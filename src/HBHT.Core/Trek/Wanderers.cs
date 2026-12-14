@@ -77,9 +77,9 @@ public sealed class Wanderers(PluginSet plugins)
         var added = new List<Wanderer>();
         foreach (var party in map.Objects.OfType<PartyObject>())
         {
-            if (!map.IsActive(party.Index) || memory.Find(new Memory(ChunkRecord.ObjectId(map.Record.Id, party.Index), MemoryKind.Beaten)) is not null)
+            if (!map.IsActive(party.Index) || memory.Find(new Memory(map.Record.ObjectId(party), MemoryKind.Beaten)) is not null)
                 continue;
-            if (party.Home is not { } homeId || map[ChunkRecord.IndexOf(homeId)] is not WanderNodeObject home || (home.Flags & WanderFlags.Move) == 0)
+            if (party.Home is not { } homeId || map[homeId] is not WanderNodeObject home || (home.Flags & WanderFlags.Move) == 0)
                 continue;
             var record = plugins.TryGet<DbRecord>(party.Entity);
             if (record?.Body is not { } look)

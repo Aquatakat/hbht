@@ -27,7 +27,7 @@ internal static class BattleSetupRules
         EntityRecord { Combat: { } combat } => Entity(combat),
         GameRecord game => Memory(game.Memory),
         ScriptRecord script => [.. Rules("battleRules", script.BattleRules), .. Paces(script, set)],
-        ChunkRecord chunk => chunk.Objects.OfType<PartyObject>().SelectMany(o => Rules($"objects[{o.Index}].battleRules", o.BattleRules)),
+        ChunkRecord chunk => chunk.Objects.OfType<PartyObject>().SelectMany(o => Rules($"objects[{ChunkRecord.KeyOf(o)}].battleRules", o.BattleRules)),
         _ => [],
     };
 

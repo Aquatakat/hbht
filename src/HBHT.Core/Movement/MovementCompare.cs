@@ -156,7 +156,7 @@ public static class MovementCompare
         {
             foreach (var o in map.Objects)
             {
-                var source = ChunkRecord.ObjectId(map.Id, o.Index);
+                var source = map.ObjectId(o);
                 if (o is ScriptObject { Stage: { } stage } d && Mode(plugins, d.Plays) == ScriptMode.Cutscene)
                     found.Add((d.Plays, new ScriptStart(d.Marks, source), stage));
                 else if (o is NpcObject p && (p.Flags & PartyFlags.Silent) == 0 && plugins.TryGet<ScriptRecord>(p.Script) is { Mode: ScriptMode.Cutscene } talked)

@@ -125,7 +125,7 @@ public sealed class LazyLoadingTests : IDisposable
         var chunk = Id("aidyn:chunk/8/C05");
         var set = PluginSet.Load([
             Base(),
-            Plugin("one", ["aidyn"], ("c.json", """{ "patch": "aidyn:chunk/8/C05", "terrain": "aidyn:terrain/2", "objects": [{ "type": "savePoint", "index": 5, "position": [1, 0, 1], "radius": 1 }] }""")),
+            Plugin("one", ["aidyn"], ("c.json", """{ "patch": "aidyn:chunk/8/C05", "terrain": "aidyn:terrain/2", "objects": [{ "type": "savePoint", "index": "one:rest", "position": [1, 0, 1], "radius": 1 }] }""")),
             Plugin("two", ["aidyn"], ("c.json", """{ "patch": "aidyn:chunk/8/C05", "terrain": "aidyn:terrain/3", "objects": [{ "index": 0, "label": "gate" }] }""")),
         ]);
 
@@ -134,7 +134,8 @@ public sealed class LazyLoadingTests : IDisposable
         Assert.False(set.IsRead(Id("aidyn:chunk/8/D06")));
         var read = set.Get<ChunkRecord>(chunk);
         Assert.Equal("aidyn:terrain/3", read.Terrain.ToString());
-        Assert.Equal([0, 5], read.Objects.Select(o => o.Index));
+        Assert.Equal([0, 1], read.Objects.Select(o => o.Index));
+        Assert.Equal("aidyn:mapobject/8/C05/one:rest", read.ObjectId(read.Objects[1]).ToString());
         Assert.Equal("gate", Assert.IsType<TeleporterObject>(read.Objects[0]).Label);
 
         // The merge and the report work as for any record: the definer set the fields, and both mods set the terrain.

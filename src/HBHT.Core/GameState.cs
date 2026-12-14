@@ -193,6 +193,8 @@ public sealed class GameState : IScriptWorld
         {
             if (!Enum.TryParse<MemoryKind>(memory.Kind, out var kind))
                 game._problems.Add($"{memory.MapObject} remembers {memory.Kind}, which isn't a kind of memory.");
+            else if (Forgotten(plugins, memory.MapObject) is { } why)
+                game._problems.Add($"{memory.MapObject} remembers {memory.Kind}, but {why}, so it's left out.");
             else
                 game.Memory.Remember(new Memory(memory.MapObject, kind, memory.Skill), memory.Value, memory.Lifetime);
         }
@@ -221,6 +223,18 @@ public sealed class GameState : IScriptWorld
         game.Flags.MarkOutOfDate();
         game.Flags.Process();
         return game;
+    }
+
+    /// <summary>
+    /// Why a save's memory of a map object can't be kept, or null if it can: its chunk no plugin has, or a plugin's name for an object its
+    /// chunk doesn't have, as when the plugin that added it is gone. A number its chunk lacks is kept, since a path light's memory names the
+    /// light's number in the chunk the player stood in (<see cref="LoadedMap.PutOut"/>), and the original keeps one so.
+    /// </summary>
+    private static string? Forgotten(PluginSet plugins, RecordId mapObject)
+    {
+        if (mapObject.Type != RecordTypes.MapObject || plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(mapObject)) is not { } chunk)
+            return "no plugin has its chunk";
+        return ChunkRecord.NumberOf(mapObject) is null && chunk.Object(mapObject) is null ? "its chunk has no such object" : null;
     }
 
     /// <summary>The game as a save, with the installed plugins named in it.</summary>

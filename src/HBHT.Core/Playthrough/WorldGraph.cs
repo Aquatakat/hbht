@@ -337,7 +337,7 @@ public sealed partial class WorldGraph
     /// ask it of every place in every round.
     /// </summary>
     internal Standing? StandingOf(RecordId mapObject) => _standing.GetOrAdd(mapObject, id =>
-        _plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(id)) is { } chunk && chunk.Object(ChunkRecord.IndexOf(id)) is { } o && RangeOf(id, chunk, o) is { } range
+        _plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(id)) is { } chunk && chunk.Object(id) is { } o && RangeOf(id, chunk, o) is { } range
             ? new Standing(this, id, chunk.MapSet, TargetOf(id, chunk, o), range)
             : null);
 
@@ -601,7 +601,7 @@ public sealed partial class WorldGraph
     public RouteResult Route(GameState state, Place from, RecordId mapObject, RouteOptions? options = null)
     {
         var pick = options?.PickLocks ?? false;
-        if (_plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(mapObject)) is not { } chunk || chunk.Object(ChunkRecord.IndexOf(mapObject)) is not { } o)
+        if (_plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(mapObject)) is not { } chunk || chunk.Object(mapObject) is not { } o)
             return Refuse(RefusalKind.UnknownObject, $"No chunk has {mapObject}.");
         if (RangeOf(mapObject, chunk, o) is not { } range)
             return Refuse(RefusalKind.NotUsable, $"{mapObject} is a {o.GetType().Name.Replace("Object", "", StringComparison.Ordinal).ToLowerInvariant()}, which the player doesn't use.");
@@ -896,7 +896,7 @@ public sealed partial class WorldGraph
     public bool CanReach(RecordId mapObject, GameState state, Place from, RouteOptions? options = null)
     {
         var pick = options?.PickLocks ?? false;
-        if (_plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(mapObject)) is not { } chunk || chunk.Object(ChunkRecord.IndexOf(mapObject)) is not { } o
+        if (_plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(mapObject)) is not { } chunk || chunk.Object(mapObject) is not { } o
             || RangeOf(mapObject, chunk, o) is not { } range)
             return false;
         if (ObjectGates(mapObject, o).Any(g => g.Closed(state.Flags, pick)))

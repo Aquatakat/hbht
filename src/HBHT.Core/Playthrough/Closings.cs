@@ -66,7 +66,7 @@ public sealed class Closings
         }
 
         bool Wanders(RecordId place) => place.Type != RecordTypes.Chunk
-            && plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(place))?.Object(ChunkRecord.IndexOf(place)) is PartyObject;
+            && plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(place))?.Object(place) is PartyObject;
         bool Counts(int h) => flags.Kind(h) == FlagKind.Plain && !cleared[h] && !game.Flags.Get(h) && setters[h] is { Count: > 0 } by
             && by.All(a => model.Actions[a].Place is { } p && !Wanders(p));
         // A gate wanting a plain flag's value that no action writes and the game doesn't hold never opens.

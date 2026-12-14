@@ -260,7 +260,7 @@ public sealed class WandererParityTests(Na10Import fixture)
                 1 => node.Next[0],
                 _ => node.Next[roll < node.Chance ? 1 : 0],
             };
-            var next = link is { } id ? map[ChunkRecord.IndexOf(id)] as WanderNodeObject ?? node : node;
+            var next = link is { } id ? map[ChunkRecord.NumberOf(id)!.Value] as WanderNodeObject ?? node : node;
             Take(next);
             if ((next.Flags & WanderFlags.Move) == 0)
                 return;

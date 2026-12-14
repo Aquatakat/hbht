@@ -227,7 +227,7 @@ public sealed class ChunkStreamer
         var cell = ChunkKey.Of(own);
         var chunk = _chunks[cell] = own.Drawn(_game.Flags.Holds);
         var origin = Origin(chunk);
-        if (chunk.Collision is { } asset && CollisionMesh.For(_plugins, asset) is { Count: > 0 } collision)
+        if (CollisionMesh.For(_plugins, chunk) is { Count: > 0 } collision)
             World.Add(cell, collision, origin);
         var map = _maps[cell] = LoadedMap.Activate(chunk, cell, _game.Flags, _game.Memory, _game.Plugins.Get<ContainerKindRecord>, _game.Party, _game.Random.World, origin);
         Visible?.Add(cell, _surfaces!.For(chunk, map), origin);
