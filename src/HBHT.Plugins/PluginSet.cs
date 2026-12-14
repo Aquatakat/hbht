@@ -26,8 +26,9 @@ public sealed record Plugin(string Directory, PluginManifest Manifest)
 /// among them: the base plugin sets every field of its records, and one mod patching a field is a patch, not a conflict.
 /// </summary>
 /// <param name="Path">
-/// A top-level field, such as <c>damage</c>, or through a keyed list (<see cref="KeyedListAttribute"/>) a keyed element or a
-/// field in one: <c>objects[12]</c>, <c>objects[12].position</c>, <c>chunks[9,8].music</c>.
+/// A field, such as <c>damage</c>, one of a nested object, such as <c>weapon.hit</c>, or through a keyed list (<see cref="KeyedListAttribute"/>)
+/// a keyed element or a field in one: <c>objects[12]</c>, <c>objects[12].position</c>, <c>chunks[9,8].music</c>. A nested object a patch
+/// replaces, as it had none or changed its kind, is set as a whole.
 /// </param>
 /// <param name="Plugins">The plugins that patched it, in load order; the last one's value holds.</param>
 public sealed record FieldConflict(RecordId Record, string Path, IReadOnlyList<string> Plugins)
@@ -144,8 +145,8 @@ public sealed class PluginSet
     public IEnumerable<RecordId> Ids => _records.Keys.Concat(_lazy.Keys.Where(id => !_records.ContainsKey(id)));
 
     /// <summary>
-    /// Every field that more than one plugin patched, by record then path (ADR 0005's conflict report): a top-level field,
-    /// or a keyed list's element or a field in one. The record's definer doesn't count.
+    /// Every field that more than one plugin patched, by record then path (ADR 0005's conflict report): a field, at any depth of
+    /// nested objects (<c>weapon.hit</c>), or a keyed list's element or a field in one. The record's definer doesn't count.
     /// </summary>
     public IEnumerable<FieldConflict> Conflicts => _setters
         .SelectMany(r => r.Value.Select(s => new FieldConflict(r.Key, s.Key, [.. s.Value.Where(p => p != _definedBy.GetValueOrDefault(r.Key))])))
@@ -444,6 +445,15 @@ public sealed class PluginSet
                 yield return ("trainsAs", "An entity with a sheet teaches from its own, so it trains as no one else.");
                 break;
             case ScriptRecord script:
+                // The runner finds node i at position i (ScriptRunner); a node removed by a patch leaves a gap until nodes have keys of their own.
+                for (var i = 0; i < script.Nodes.Count; i++)
+                {
+                    if (script.Nodes[i].Index != i)
+                    {
+                        yield return ($"nodes[{i}]", $"A script's nodes are numbered from 0 in order, none missing, and node {i} is {(script.Nodes.Any(n => n.Index == i) ? "out of place" : "missing")}: a node can't be removed.");
+                        break;
+                    }
+                }
                 foreach (var node in script.Nodes)
                 {
                     var at = $"nodes[{node.Index}]";
@@ -697,7 +707,7 @@ public sealed class PluginSet
 
     /// <summary>
     /// The plugins that set a field of the record, in load order, the definer among them. The last one's value holds.
-    /// <paramref name="path"/> is a top-level field, or through a keyed list an element or a field in one, as
+    /// <paramref name="path"/> is a field, at any depth, or through a keyed list an element or a field in one, as
     /// <see cref="FieldConflict.Path"/> spells them; what set an enclosing path counts too, so <c>objects[12].position</c>
     /// lists whoever set the position, added or removed object 12, or replaced the list.
     /// </summary>
@@ -1043,7 +1053,8 @@ public sealed class PluginSet
 
 /// <summary>
 /// How a patch merges into a record (ADR 0005): JSON Merge Patch (RFC 7386), where a scalar or a list replaces the old
-/// value, an object merges field by field and <c>null</c> removes a field, except that a keyed list
+/// value, an object merges field by field and <c>null</c> removes a field, except that an object whose discriminator the patch changes
+/// (<c>type</c>, <c>op</c>) is replaced by the patch's, as its old kind's fields mean nothing to the new, and a keyed list
 /// (<see cref="KeyedListAttribute"/>) merges element by element. Each element of the patch's list names its element by
 /// the key fields: one the record has merges into it as an object does, one it lacks is added at the end, and one with
 /// <c>"$remove": true</c> is removed. A record that lacks the list has it empty (docs/systems/plugins.md#how-records-are-written), so the
@@ -1057,7 +1068,7 @@ public static class MergePatch
     /// <summary>
     /// Merges every field of <paramref name="patch"/> into <paramref name="target"/>, a record of class <paramref name="type"/>
     /// (null for a type without one, which merges as plain JSON), and tells <paramref name="touched"/> each path set: a
-    /// top-level field, a keyed element added or removed, or a field in one (<see cref="FieldConflict.Path"/>).
+    /// field at any depth of nested objects, a keyed element added or removed, or a field in one (<see cref="FieldConflict.Path"/>).
     /// </summary>
     public static void Apply(JsonObject target, JsonObject patch, Type? type, Action<string> touched) =>
         Apply(target, patch, type, "", touched, null);
@@ -1075,10 +1086,15 @@ public static class MergePatch
                 foreach (var element in elements)
                     ApplyElement(existing, element, keyed, path, touched);
             }
+            else if (value is JsonObject nested && target[field] is JsonObject into && property is not null && !Rekinds(property.Type, into, nested))
+            {
+                // Field by field, each path its own setter's (docs/systems/plugins.md#conflicts).
+                Apply(into, nested, RecordSchema.Concrete(property.Type, into), path + ".", touched, null);
+            }
             else
             {
-                if (value is JsonObject nested && target[field] is JsonObject into && property is not null)
-                    Apply(into, nested, RecordSchema.Concrete(property.Type, into), path + ".", static _ => { }, null);
+                if (value is JsonObject replacing && property is not null && target[field] is JsonObject)
+                    target[field] = Replacement(replacing, property.Type);
                 else
                     Merge(target, field, value);
                 touched(path);
@@ -1109,6 +1125,10 @@ public static class MergePatch
             added.Remove(RemoveField);
             existing.Add(added);
         }
+        else if (Rekinds(keyed.ElementType, (JsonObject)existing[at]!, o))
+        {
+            existing[at] = Replacement(o, keyed.ElementType);
+        }
         else
         {
             var current = (JsonObject)existing[at]!;
@@ -1116,6 +1136,27 @@ public static class MergePatch
             return;
         }
         touched(elementPath);
+    }
+
+    /// <summary>
+    /// Whether a patch changes a polymorphic object's kind: its discriminator names another, so it replaces the object rather than merging
+    /// into the old kind's fields.
+    /// </summary>
+    private static bool Rekinds(Type type, JsonObject current, JsonObject patch) =>
+        RecordSchema.DiscriminatorField(Nullable.GetUnderlyingType(type) ?? type) is { } field && patch[field] is JsonValue kind
+            && !JsonNode.DeepEquals(kind, current[field]);
+
+    /// <summary>A patch's object as the whole new value, its nulls left out and its discriminator first, where the serializer reads it.</summary>
+    private static JsonObject Replacement(JsonObject patch, Type type)
+    {
+        var replaced = new JsonObject();
+        var discriminator = RecordSchema.DiscriminatorField(Nullable.GetUnderlyingType(type) ?? type);
+        foreach (var (field, value) in patch.OrderBy(f => f.Key == discriminator ? 0 : 1))
+        {
+            if (field != RemoveField)
+                Merge(replaced, field, value);
+        }
+        return replaced;
     }
 
     /// <summary>JSON Merge Patch of one field: <c>null</c> removes it, an object merges into an object, anything else replaces.</summary>
