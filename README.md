@@ -39,6 +39,10 @@ Examples of some fixed bugs:
 - Some larger enemy spellcasters (Hobgoblins) cast their spells in situations
   where the original would cause them to freeze depending on the position of
   their targets.
+- Gold calculations and shop prices are limited to 65,536 in the original, and
+  if they exceeded that would roll over to zero, causing some items to be priced
+  much lower than they were intended to be. HBHT fixes this, which means some
+  items can no longer be sold for more than they cost to buy.
 
 The type of things not fixed:
 - Debuffing an enemy's stats makes them immobile.
