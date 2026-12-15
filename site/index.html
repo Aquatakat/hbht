@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hoo Boy, Here's Trouble: an Aidyn Chronicles engine reimplementation for PC</title>
+<meta name="description" content="HBHT is a from-scratch reimplementation of the Aidyn Chronicles: The First Mage engine for PC, in C# and Godot. Bring your own US ROM.">
+<meta property="og:title" content="Hoo Boy, Here's Trouble">
+<meta property="og:description" content="An Aidyn Chronicles engine reimplementation for PC. Like you remember, but faster and more stable.">
+<meta property="og:image" content="https://aquatakat.github.io/hbht/media/social.jpg">
+<meta property="og:url" content="https://aquatakat.github.io/hbht/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Forest dusk */
+    --forest:      #0f1d1b;
+    --forest-2:    #172b27;
+    --forest-line: #24403a;
+    /* Bark and leather */
+    --bark:        #1d1611;
+    --bark-2:      #2a2018;
+    --bark-line:   #45352a;
+    --leather:     #8a5a34;
+    --leather-hi:  #c08d5d;
+    /* Shared */
+    --ink:         #ece8dc;
+    --muted:       #a9b2a5;
+    --muted-warm:  #bba894;
+    --moss:        #c3b24a;
+    --moss-ink:    #14110c;
+
+    --display: 'Marcellus', Georgia, serif;
+    --body: 'Alegreya Sans', system-ui, sans-serif;
+    --wrap: 1120px;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--forest); color: var(--ink); font: 18px/1.6 var(--body); }
+  a { color: var(--leather-hi); }
+  a:hover { color: var(--moss); }
+  img, video { max-width: 100%; display: block; }
+  h1, h2, h3 { font-family: var(--display); font-weight: 400; letter-spacing: .02em; line-height: 1.2; }
+  .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 24px; }
+
+  section { padding: 88px 0; }
+  /* A thin leather line where one background meets the next, and the section above casting a soft shadow onto it. */
+  section, footer { border-top: 1px solid rgba(192,141,93,.22); box-shadow: inset 0 14px 20px -14px rgba(0,0,0,.6); }
+  section.forest { background: var(--forest); --surface: var(--forest-2); --line: var(--forest-line); }
+  section.bark   { background: var(--bark);   --surface: var(--bark-2);   --line: var(--bark-line); --muted: var(--muted-warm); }
+  .section-head { max-width: 720px; margin-bottom: 40px; }
+  .section-head h2 { font-size: 38px; margin: 0 0 10px; }
+  .section-head p { margin: 0; color: var(--muted); font-size: 19px; }
+
+  /* ---------- Placeholders for media not made yet ---------- */
+  .placeholder { position: relative; display: grid; place-items: center; text-align: center; color: rgba(255,255,255,.85);
+                 font-size: 14px; line-height: 1.35; padding: 12px; border: 1px dashed rgba(255,255,255,.18);
+                 background: linear-gradient(170deg, #0b1714 0%, #1f3b37 40%, #4f5e2a 72%, #3a2a1c 100%); }
+  .placeholder.warm { background: linear-gradient(170deg, #1d1611 0%, #4a3322 50%, #8a5a34 100%); }
+  .placeholder span { background: rgba(0,0,0,.45); padding: 6px 10px; border-radius: 4px; max-width: 90%; }
+
+  /* ---------- Nav ---------- */
+  nav.top { position: sticky; top: 0; z-index: 10; background: rgba(15,29,27,.88); backdrop-filter: blur(8px);
+            border-bottom: 1px solid var(--forest-line); }
+  nav.top .wrap { display: flex; align-items: center; gap: 24px; height: 60px; }
+  nav.top .brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-size: 20px; color: var(--ink); text-decoration: none; }
+  nav.top .brand img { width: 34px; height: 34px; }
+  nav.top .links { margin-left: auto; display: flex; gap: 24px; font-size: 16px; }
+  nav.top .links a { color: var(--muted); text-decoration: none; }
+  nav.top .links a:hover { color: var(--ink); }
+
+  /* ---------- Hero ---------- */
+  .hero { padding: 64px 0 72px; background: linear-gradient(180deg, var(--forest) 0%, #121d18 55%, var(--bark) 100%); }
+  .hero .wordmark { display: flex; align-items: center; gap: 22px; }
+  .hero .wordmark img { width: 104px; height: 104px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); }
+  .hero h1 { font-size: 52px; margin: 0; }
+  .hero .subtitle { margin: 4px 0 0; font-size: 20px; color: var(--muted); }
+  .hero .tagline { margin: 36px 0 0; font-size: 22px; max-width: 720px; }
+  .hero .clip { aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.5);
+                border: 1px solid var(--bark-line); }
+  .hero .clip video { width: 100%; height: 100%; object-fit: cover; }
+  .cta { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 28px; }
+  .hero .clip { margin-top: 40px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 24px; border-radius: 6px; font-weight: 700;
+         font-size: 18px; text-decoration: none; transition: transform .1s, background .15s; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn.primary { background: var(--moss); color: var(--moss-ink); }
+  .btn.primary:hover { background: #d4c35a; color: var(--moss-ink); }
+  .btn.secondary { color: var(--ink); border: 1px solid var(--leather); background: rgba(138,90,52,.15); }
+  .btn.secondary:hover { background: rgba(138,90,52,.3); color: var(--ink); }
+  .cta-notes { margin: 12px 0 0; font-size: 15px; color: var(--muted-warm); }
+  .cta-notes a { color: var(--muted-warm); }
+
+  /* ---------- Feature cards ---------- */
+  .features { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 22px; }
+  .feature { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+             border-top: 3px solid var(--leather); }
+  .feature .media { aspect-ratio: 16 / 9; display: block; width: 100%; background: #000; }
+  .feature video.media { height: auto; object-fit: cover; }
+  .feature .media img, .compare img { width: 100%; height: 100%; object-fit: cover; }
+  .feature .text { padding: 18px 20px 22px; }
+  .feature h3 { margin: 0 0 6px; font-size: 22px; }
+  .feature p { margin: 0; color: var(--muted); font-size: 17px; }
+  .closing { margin: 40px 0 0; font-size: 19px; color: var(--muted); max-width: 720px; }
+  .closing strong { color: var(--ink); font-weight: 500; }
+
+  /* Before and after slider */
+  .compare { position: relative; aspect-ratio: 16 / 9; overflow: hidden; cursor: ew-resize; user-select: none; touch-action: pan-y; }
+  .compare > div { position: absolute; inset: 0; }
+  .compare .after { clip-path: inset(0 0 0 var(--split, 50%)); }
+  .compare .handle { position: absolute; top: 0; bottom: 0; left: var(--split, 50%); width: 2px; background: var(--moss); transform: translateX(-1px); }
+  .compare .handle::after { content: '⇆'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+                            background: var(--moss); color: var(--moss-ink); width: 30px; height: 30px; border-radius: 50%;
+                            display: grid; place-items: center; font-size: 16px; }
+  .compare .tag { position: absolute; bottom: 8px; font-size: 12px; background: rgba(0,0,0,.55); padding: 2px 8px; border-radius: 3px; }
+  .compare .before .tag { left: 8px; }
+  .compare .after .tag { right: 8px; }
+
+  /* ---------- Fixed ---------- */
+  .fixed-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+  .fixed-col { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 24px 26px; }
+  .fixed-col h3 { margin: 0 0 14px; font-size: 22px; }
+  .fixed-col ul { margin: 0; padding: 0; list-style: none; }
+  .fixed-col li { padding: 8px 0 8px 28px; position: relative; color: var(--ink); font-size: 17px; border-top: 1px solid var(--line); }
+  .fixed-col li:first-child { border-top: 0; }
+  .fixed-col li::before { position: absolute; left: 0; top: 8px; font-size: 16px; }
+  .fixed-col.fixed li::before { content: '✓'; color: var(--moss); }
+  .fixed-col.kept li::before  { content: '~'; color: var(--leather-hi); font-weight: 700; }
+  .fixed-col .aside { display: block; color: var(--muted); font-size: 15px; }
+  .hook { margin: 36px 0 0; font-family: var(--display); font-size: 22px; text-align: center; }
+
+  /* ---------- Status ---------- */
+  table.status { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  table.status th, table.status td { text-align: left; padding: 14px 20px; border-top: 1px solid var(--line); vertical-align: top; }
+  table.status th { font-family: var(--display); font-weight: 400; font-size: 19px; width: 30%; white-space: nowrap; }
+  table.status tr:first-child th, table.status tr:first-child td { border-top: 0; }
+  table.status td { color: var(--muted); }
+  .pill { display: inline-block; font-size: 13px; font-weight: 700; padding: 1px 9px; border-radius: 99px; margin-right: 8px; vertical-align: 1px; }
+  .pill.done { background: rgba(195,178,74,.18); color: var(--moss); }
+  .pill.soon { background: rgba(192,141,93,.18); color: var(--leather-hi); }
+  .after-table { margin: 16px 0 0; font-size: 16px; color: var(--muted); }
+
+  /* ---------- Get started ---------- */
+  ol.steps { list-style: none; margin: 0; padding: 10px 26px; counter-reset: step; max-width: 560px;
+             background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+  ol.steps li { counter-increment: step; position: relative; padding: 12px 0 12px 28px; font-size: 18px; border-top: 1px solid var(--line); }
+  ol.steps li:first-child { border-top: 0; }
+  ol.steps li::before { content: counter(step); position: absolute; left: 0; top: 12px; color: var(--leather-hi); font-weight: 700; }
+  ol.steps code { font-size: 16px; background: rgba(0,0,0,.25); padding: 1px 5px; border-radius: 3px; }
+  .fine { margin: 22px 0 0; font-size: 16px; color: var(--muted); }
+
+  /* ---------- What's next ---------- */
+  .next { display: grid; grid-template-columns: 1.1fr 1fr; gap: 36px; align-items: center; }
+  .next .media { aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; }
+  .next dl { margin: 0; }
+  .next dt { font-family: var(--display); font-size: 22px; margin: 0 0 4px; }
+  .next dd { margin: 0 0 24px; color: var(--muted); }
+  .next dd ul { margin: 6px 0 0; padding-left: 20px; }
+
+  /* ---------- Honest notes ---------- */
+  .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; }
+  .notes h3 { font-size: 21px; margin: 0 0 10px; color: var(--leather-hi); }
+  .notes p { margin: 0 0 12px; color: var(--muted); font-size: 17px; }
+
+  /* ---------- Footer ---------- */
+  footer { background: #0a1412; padding: 36px 0 48px; font-size: 15px; color: var(--muted); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: center; }
+  footer .brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); color: var(--ink); font-size: 18px; }
+  footer .brand img { width: 28px; height: 28px; }
+  footer .right { margin-left: auto; display: flex; gap: 20px; }
+  footer p { margin: 0; flex-basis: 100%; }
+
+  /* ---------- Narrow screens ---------- */
+  @media (max-width: 900px) {
+    .fixed-cols, .notes, .next { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 17px; }
+    section { padding: 64px 0; }
+    nav.top .links a:not(.gh) { display: none; }
+    .hero { padding-top: 40px; }
+    .hero .wordmark { gap: 14px; }
+    .hero .wordmark img { width: 68px; height: 68px; }
+    .hero h1 { font-size: 34px; }
+    .hero .subtitle { font-size: 17px; }
+    .hero .tagline { font-size: 19px; margin-top: 28px; }
+    .section-head h2 { font-size: 30px; }
+    table.status th { white-space: normal; width: 38%; padding: 12px 14px; }
+    table.status td { padding: 12px 14px; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="logo.png" alt="">HBHT</a>
+    <div class="links">
+      <a href="#features">Enhancements</a>
+      <a href="#accuracy">Accuracy</a>
+      <a href="#status">Status</a>
+      <a href="#get-started">Get started</a>
+      <a class="gh" href="https://github.com/Aquatakat/hbht">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<!-- 1. Hero -->
+<header class="hero">
+  <div class="wrap">
+    <div class="wordmark">
+      <img src="logo.png" alt="HBHT logo">
+      <div>
+        <h1>Hoo Boy, Here's Trouble</h1>
+        <p class="subtitle">An Aidyn Chronicles engine reimplementation for PC</p>
+      </div>
+    </div>
+
+    <p class="tagline">A from-scratch rebuild of the N64 engine in C# and Godot. Like you remember, but faster and more stable.</p>
+
+    <div class="cta">
+      <a class="btn primary" id="download" href="https://github.com/Aquatakat/hbht/releases/latest">Download the latest release</a>
+      <a class="btn secondary" href="https://github.com/Aquatakat/hbht">View on GitHub</a>
+    </div>
+    <p class="cta-notes"><span id="download-note">Windows and Linux.</span> A US Aidyn Chronicles ROM is required.
+      <a href="https://github.com/Aquatakat/hbht/releases/latest">All downloads</a></p>
+
+    <div class="clip">
+      <video class="loop" src="media/hero.mp4" poster="media/hero.jpg" muted loop playsinline preload="auto" aria-label="Alaron running along the coast, through the desert and past Gwernia, then a Fireball hitting several rats at once"></video>
+    </div>
+  </div>
+</header>
+
+<!-- 2. Enhancements -->
+<section class="bark" id="features">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Enhancements</h2>
+      <p>HBHT keeps the original art and feel. The goal is to enhance the experience without changing it.</p>
+    </div>
+
+    <div class="features">
+      <article class="feature">
+        <video class="media loop" src="media/combat-bandits.mp4" poster="media/combat-bandits.jpg" muted loop playsinline preload="none" aria-label="Two bandits taking their turns at the same time, one attacking Alaron and one attacking Sholeh"></video>
+        <div class="text"><h3>Faster combat</h3><p>The next turn starts as soon as it can, so enemies move together rather than one at a time.</p></div>
+      </article>
+      <article class="feature">
+        <video class="media loop" src="media/spell-flames.mp4" poster="media/spell-flames.jpg" muted loop playsinline preload="none" aria-label="Dragon Flames hitting several rats at once"></video>
+        <div class="text"><h3>Spells that hit at once</h3><p>Spells land on every target together instead of one by one.</p></div>
+      </article>
+      <article class="feature">
+        <video class="media loop" src="media/camera-conversation.mp4" poster="media/camera-conversation.jpg" muted loop playsinline preload="none" aria-label="The camera cutting between angles in a conversation with a gate guard"></video>
+        <div class="text"><h3>A better camera</h3><p>New cameras for exploring, combat, and dialogue.</p></div>
+      </article>
+      <article class="feature">
+        <video class="media loop" src="media/movement-stairs.mp4" poster="media/movement-stairs.jpg" muted loop playsinline preload="none" aria-label="Alaron running up the Wizard's School stairs"></video>
+        <div class="text"><h3>Smoother movement</h3><p>Gone are the days of Alaron struggling to climb the Wizard's School stairs.</p></div>
+      </article>
+      <article class="feature">
+        <a class="media" href="media/hires.jpg"><img src="media/hires.jpg" alt="A 4K frame of Alaron on the coastal path" loading="lazy"></a>
+        <div class="text"><h3>High resolution and frame rate</h3><p>No cap on frame rate or resolution, including rendering above your screen's.</p></div>
+      </article>
+      <article class="feature">
+        <div class="media compare" id="draw-distance">
+          <div class="before"><img src="media/draw-distance-original.jpg" alt="The original draw distance" loading="lazy" draggable="false"><span class="tag">Original</span></div>
+          <div class="after"><img src="media/draw-distance-extended.jpg" alt="The extended draw distance" loading="lazy" draggable="false"><span class="tag">Extended</span></div>
+          <div class="handle"></div>
+        </div>
+        <div class="text"><h3>Extended draw distance</h3><p>See further across the world. Drag to compare.</p></div>
+      </article>
+      <article class="feature">
+        <video class="media loop" src="media/rain.mp4" poster="media/rain.jpg" muted loop playsinline preload="none" aria-label="Rain falling over a field"></video>
+        <div class="text"><h3>Heavier rain and snow</h3><p>Denser weather, which now splashes on what you can actually see.</p></div>
+      </article>
+      <article class="feature">
+        <video class="media loop" src="media/setup.mp4" poster="media/setup.jpg" muted loop playsinline preload="none" aria-label="The inventory menu at its three sizes, then the controls screen"></video>
+        <div class="text"><h3>Your setup</h3><p>Three sizes for the HUD and menus, and rebindable controls.</p></div>
+      </article>
+    </div>
+
+    <p class="closing"><strong>All enhancements are optional.</strong> Turn them all off and you're close to the console. There's no going back to 15 FPS though, sorry.</p>
+  </div>
+</section>
+
+<!-- 3. Accuracy -->
+<section class="forest" id="accuracy">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Accuracy</h2>
+      <p>The original engine was very underappreciated, but it had a bunch of problems.</p>
+    </div>
+
+    <div class="fixed-cols">
+      <div class="fixed-col fixed">
+        <h3>Won't crash or softlock</h3>
+        <ul>
+          <li>Walking through certain areas</li>
+          <li>Camping in the south of the desert</li>
+          <li>Talking to Keelin in Terminor from certain angles</li>
+          <li>Talking to Keelin in Port Saiid with Dougal in your party</li>
+        </ul>
+      </div>
+      <div class="fixed-col fixed">
+        <h3>Other fixed bugs</h3>
+        <ul>
+          <li>Flasks show the damage they actually deal</li>
+          <li>Larger casters no longer get stuck depending on where their targets stand</li>
+          <li>Weather doesn't restart when you enter a cut-scene</li>
+          <li>Items can cost more than 65,535<span class="aside">This one might be a little controversial.</span></li>
+        </ul>
+      </div>
+      <div class="fixed-col kept">
+        <h3>Some stuff stays the same</h3>
+        <ul>
+          <li>You can still immobilize your enemies with Stupidity</li>
+          <li>Enemies still get stuck on each other in combat</li>
+          <li>Every weird cut-scene is exactly as you remember it</li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="hook">On first run, you choose whether to fix the mushroom. You know the one.</p>
+  </div>
+</section>
+
+<!-- 4. Status -->
+<section class="bark" id="status">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Status</h2>
+      <p>The whole game is playable to its ending.</p>
+    </div>
+
+    <table class="status">
+      <tr><th>Trek</th><td><span class="pill done">Complete</span>Tested by hand from a new game to the final battle.</td></tr>
+      <tr><th>Quest progression</th><td><span class="pill done">Complete</span>Every flag reached in automated testing.</td></tr>
+      <tr><th>Cut-scenes</th><td><span class="pill done">Complete</span>All story cut-scenes play through.</td></tr>
+      <tr><th>Combat</th><td><span class="pill done">Complete</span>Formulas match the ROM, and every encounter has been cleared.</td></tr>
+      <tr><th>Menus</th><td><span class="pill done">Complete</span></td></tr>
+      <tr><th>Editor</th><td><span class="pill soon">In progress</span>An inspector is available now. Editing is on the way.</td></tr>
+    </table>
+    <p class="after-table">The <a href="https://github.com/Aquatakat/hbht#status">full status table</a> on GitHub has the details and the known rough edges.</p>
+  </div>
+</section>
+
+<!-- 5. Get started -->
+<section class="forest" id="get-started">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Get started</h2>
+    </div>
+
+    <ol class="steps">
+      <li><a href="https://github.com/Aquatakat/hbht/releases/latest">Download the latest release</a></li>
+      <li>Run <code>hbht</code> or <code>hbht.exe</code></li>
+      <li>Pick your ROM, and decide about the mushroom</li>
+      <li>Play</li>
+    </ol>
+    <p class="fine">No game content is included: you need your own copy of the US 1.0 ROM. Best experience with a graphics card.</p>
+  </div>
+</section>
+
+<!-- 6. What's next -->
+<section class="bark" id="next">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>What's next</h2>
+      <p>HBHT is heading toward a full mod editor, in the spirit of OpenMW-CS.</p>
+    </div>
+
+    <div class="next">
+      <div class="media placeholder"><span>Still: the inspector, on a map set or a conversation</span></div>
+      <dl>
+        <dt>Today</dt>
+        <dd>An inspector for maps, characters, scenes and dialogue.</dd>
+        <dt>Planned</dt>
+        <dd>
+          <ul>
+            <li>Editing, and a plugin format for mods</li>
+            <li>A battle AI overhaul with sensible pathfinding</li>
+            <li>Replaceable menus at native resolution</li>
+          </ul>
+        </dd>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<!-- 7. Notes -->
+<section class="forest" id="notes">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Notes</h2>
+    </div>
+
+    <div class="notes">
+      <div>
+        <h3>How it's made</h3>
+        <p>HBHT is primarily written by the Claude 5.5 models, directed and playtested by hand.</p>
+        <p>It's not a decomp. It's a reimplementation of the engine in a different language, built mostly from reading the original's machine code.</p>
+      </div>
+      <div>
+        <h3>Credits</h3>
+        <p><a href="https://github.com/TiberGuy/AidynEditor">AidynEditor</a> (MIT licensed), used to cross-check the database's fields.</p>
+        <p>The <a href="https://github.com/blackgamma7/Aidyn">Aidyn Chronicles decompilation</a> by blackgamma7, which the project used as a map early on. Since October 2026 the project <a href="https://github.com/Aquatakat/hbht/blob/main/docs/adr/0015-the-port-no-longer-reads-the-decomp.md">no longer reads it</a>, and the <a href="https://github.com/Aquatakat/hbht#credits">README</a> explains why, with an apology.</p>
+      </div>
+      <div>
+        <h3>Also check out</h3>
+        <p><a href="https://github.com/spitzdano/AidynReChronicled">Aidyn ReChronicled</a>, a static recomp of the game by Spitzdano. It takes the original game and adds modern conveniences on top, as well as upscaled artwork.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. Footer -->
+<footer>
+  <div class="wrap">
+    <span class="brand"><img src="logo.png" alt="">Hoo Boy, Here's Trouble</span>
+    <span class="right">
+      <a href="https://github.com/Aquatakat/hbht/blob/main/LICENSE">MIT license</a>
+      <a href="https://github.com/Aquatakat/hbht">GitHub</a>
+    </span>
+    <p>Not affiliated with H2O Entertainment or THQ. Aidyn Chronicles is their trademark. No game content is included.</p>
+  </div>
+</footer>
+
+<script>
+  // The download button: the right package for the visitor's system, from the latest release.
+  (async () => {
+    const btn = document.getElementById('download');
+    const note = document.getElementById('download-note');
+    const ua = navigator.userAgent;
+    const os = /Windows/i.test(ua) ? 'windows' : (/Linux/i.test(ua) && !/Android/i.test(ua)) ? 'linux' : null;
+    if (!os) { note.textContent = 'For Windows and Linux.'; return; }
+    try {
+      const r = await fetch('https://api.github.com/repos/Aquatakat/hbht/releases/latest');
+      if (!r.ok) return;
+      const rel = await r.json();
+      const want = os === 'windows' ? /-windows\.msi$/ : /-linux-x86_64\.tar\.gz$/;
+      const asset = rel.assets.find(a => want.test(a.name));
+      if (!asset) return;
+      const name = rel.name || rel.tag_name;                    // e.g. "HBHT beta 4"
+      const version = name.replace(/^HBHT\s*/i, '');
+      btn.href = asset.browser_download_url;
+      btn.textContent = `Download ${version} for ${os === 'windows' ? 'Windows' : 'Linux'}`;
+      const mb = (asset.size / 1048576).toFixed(0);
+      note.textContent = os === 'windows' ? `Installer, ${mb} MB. A portable zip and Linux are under all downloads.`
+                                          : `Tarball, ${mb} MB.`;
+    } catch { /* keep the link to the releases page */ }
+  })();
+
+  // Loops play while they're on screen, and not at all for visitors who ask for reduced motion.
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const loops = document.querySelectorAll('video.loop');
+  if (!still) {
+    const io = new IntersectionObserver(entries => {
+      for (const e of entries) e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause();
+    }, { rootMargin: '200px 0px' });
+    loops.forEach(v => io.observe(v));
+  }
+
+  // The before and after slider.
+  document.querySelectorAll('.compare').forEach(el => {
+    const move = e => {
+      const r = el.getBoundingClientRect();
+      const x = Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1);
+      el.style.setProperty('--split', `${x * 100}%`);
+    };
+    el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); move(e); });
+    el.addEventListener('pointermove', e => { if (el.hasPointerCapture(e.pointerId)) move(e); });
+  });
+</script>
+</body>
+</html>
