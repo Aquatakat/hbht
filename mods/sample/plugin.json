@@ -1,0 +1,8 @@
+{
+  // The plugin's ID is its namespace: every record it adds is sample:<type>/<name>.
+  "id": "sample",
+  "name": "Maren the Ranger (sample mod)",
+  "version": "1.0.0",
+  // The base game, which the importer writes from your ROM.
+  "dependencies": ["aidyn"]
+}

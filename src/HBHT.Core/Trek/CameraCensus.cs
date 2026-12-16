@@ -47,7 +47,8 @@ public static class CameraCensus
     public static IReadOnlyList<CameraArrival> Run(PluginSet plugins, TrekCameraTuning? tuning = null)
     {
         var doors = new List<(ChunkRecord From, TeleporterObject Door, TeleportArrival Arrival)>();
-        foreach (var chunk in plugins.All<ChunkRecord>(RecordTypes.Chunk))
+        // The base game's map sets alone: a walk names its set by number.
+        foreach (var chunk in plugins.All<ChunkRecord>(RecordTypes.Chunk).Where(c => c.MapSet.Namespace == RecordId.BaseNamespace))
             foreach (var t in chunk.Objects.OfType<TeleporterObject>())
                 if (TeleportArrival.For(plugins, t) is { } arrival)
                     doors.Add((chunk, t, arrival));

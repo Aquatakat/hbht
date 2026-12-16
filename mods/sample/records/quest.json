@@ -1,0 +1,40 @@
+// The quest's state: its flags, its two journal entries and the bow it's about.
+// A file may hold an array of records of any types.
+[
+  // A flag needs a record for anything to name it. One with a journal entry adds the entry when it's set.
+  { "id": "sample:flag/met_maren", "label": "Met Maren" },
+  { "id": "sample:flag/asked", "label": "Maren asked for her bow", "journal": "sample:journal/asked" },
+  { "id": "sample:flag/chest_opened", "label": "Opened the chest with Maren's bow" },
+  { "id": "sample:flag/returned", "label": "Showed Maren her bow", "journal": "sample:journal/returned" },
+
+  {
+    "id": "sample:journal/asked",
+    "text": "Maren, an old ranger camped below the Mirari's village, lost her father's bow fleeing goblins, on past the Mirari houses where the land drops away. I said I'd look for it. "
+  },
+  {
+    "id": "sample:journal/returned",
+    "text": "I found Maren's bow. She gave it to me to keep, and she'll teach me what she knows of the woods. "
+  },
+
+  // Better than a Short Bow, not as good as a Long Bow, and light enough to draw early on. The look and the arrow are the Hunter's Bow's.
+  {
+    "id": "sample:item/marens_bow",
+    "name": "Maren's Bow",
+    "icon": "aidyn:image/0x35CA",
+    "price": 900,
+    "kind": "Weapon",
+    "weapon": {
+      "weaponSkill": "aidyn:weaponskill/4",
+      "damage": 3,
+      "range": 200,
+      "hit": 40,
+      "request": "aidyn:request/14",
+      "damageType": "aidyn:element/14",
+      "missile": { "scene": "aidyn:scene/0x348F", "speed": 8, "turn": 0 },
+      "sounds": ["aidyn:sequence/0x0706", "aidyn:sequence/0x0706"]
+    },
+    "requirements": { "aidyn:stat/4": 12 },
+    "bonuses": { "skills": { "aidyn:skill/6": 1 } },
+    "model": "aidyn:scene/0x34CF"
+  }
+]

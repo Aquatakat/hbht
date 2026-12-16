@@ -1,0 +1,50 @@
+// Maren's conversation. A script is a graph of nodes from node 0. A new script numbers its own nodes; a mod that adds
+// nodes to someone else's names them instead (docs/modding.md). Alaron is aidyn:entity/0x023F; {player} is his name.
+//
+// Line: shows its text, runs its effect as it's left, and goes to its one link.
+// If:   tests its condition; 1 goes to the first link, anything else to the second.
+// Menu: shows its text and offers its links as choices.
+// An op's fields are in docs/systems/scripts.md; party.addExperience goes to its member, or with none to its node's speaker.
+{
+  "id": "sample:script/maren",
+  "number": 0,
+  "mode": "Conversation",
+  "label": "Maren",
+  "nodes": [
+    // Where the quest stands.
+    { "index": 0, "kind": "If", "condition": { "op": "check.flag", "flag": "sample:flag/returned" }, "links": [30, 1] },
+    { "index": 1, "kind": "If", "condition": { "op": "check.flag", "flag": "sample:flag/asked" }, "links": [20, 2] },
+    { "index": 2, "kind": "If", "condition": { "op": "check.flag", "flag": "sample:flag/met_maren" }, "links": [8, 3] },
+
+    // The first meeting.
+    { "index": 3, "kind": "Line", "speaker": "sample:entity/maren", "text": "Well met, young one. Mind the goblins on the road. They've grown bold this season.", "links": [4] },
+    { "index": 4, "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "You're not one of the Mirari.", "links": [5] },
+    { "index": 5, "kind": "Line", "speaker": "sample:entity/maren", "text": "No. I ranged these woods for thirty years, before my knees gave out. Now I camp here, and teach whoever has the patience.", "links": [6] },
+    { "index": 6, "kind": "Line", "text": "", "effect": { "op": "flag.set", "flag": "sample:flag/met_maren" }, "links": [7] },
+    { "index": 7, "kind": "Line", "speaker": "sample:entity/maren", "text": "But I've no heart for teaching today.", "links": [8] },
+    { "index": 8, "kind": "Line", "speaker": "sample:entity/maren", "text": "I lost my father's bow. I dropped it running from a goblin band, on past the Mirari houses where the land drops away, and I'm too slow to go back for it.", "links": [9] },
+    { "index": 9, "kind": "Menu", "speaker": "sample:entity/maren", "text": "Would you look for it?", "links": [10, 12] },
+    { "index": 10, "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "I'll find it.", "effect": { "op": "flag.set", "flag": "sample:flag/asked" }, "links": [11] },
+    { "index": 11, "kind": "Line", "speaker": "sample:entity/maren", "text": "Bless you. Someone will have shut it in a chest for safekeeping, if the goblins didn't take it.", "links": [40] },
+    { "index": 12, "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "Not now.", "links": [40] },
+
+    // While she waits.
+    { "index": 20, "kind": "If", "condition": { "op": "check.item", "item": "sample:item/marens_bow" }, "links": [22, 21] },
+    { "index": 21, "kind": "Line", "speaker": "sample:entity/maren", "text": "No luck yet? Look on past the Mirari houses, where the land drops away.", "links": [40] },
+    { "index": 22, "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "Is this it?", "links": [23] },
+    { "index": 23, "kind": "Line", "speaker": "sample:entity/maren", "text": "It is! I'd know that grip anywhere.", "links": [24] },
+    { "index": 24, "kind": "Line", "speaker": "sample:entity/maren", "text": "Keep it, {player}. My arms can't draw it anymore, and it ought to be used.", "effect": { "op": "party.addGold", "amount": 50 }, "links": [25] },
+    { "index": 25, "kind": "Line", "text": "", "effect": { "op": "party.addExperience", "member": "aidyn:entity/0x023F", "amount": 150 }, "links": [26] },
+    { "index": 26, "kind": "Line", "text": "", "effect": { "op": "flag.set", "flag": "sample:flag/returned" }, "links": [27] },
+    { "index": 27, "kind": "Line", "speaker": "sample:entity/maren", "text": "And come to me when you want to learn the bow, or the ways of the woods.", "links": [31] },
+
+    // Once the bow is back: she teaches.
+    { "index": 30, "kind": "Line", "speaker": "sample:entity/maren", "text": "Back again? Good.", "links": [31] },
+    { "index": 31, "kind": "Menu", "speaker": "sample:entity/maren", "text": "Shall we begin a lesson?", "links": [32, 34] },
+    { "index": 32, "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "Yes, teach me.", "links": [33] },
+    { "index": 33, "kind": "Line", "text": "", "effect": { "op": "training.open", "trainer": "sample:entity/maren" } },
+    { "index": 34, "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "Another time.", "links": [40] },
+
+    { "index": 40, "kind": "Line", "text": "", "effect": { "op": "script.end" } }
+  ]
+}

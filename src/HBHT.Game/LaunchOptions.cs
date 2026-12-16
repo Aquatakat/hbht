@@ -143,9 +143,13 @@ public sealed class LaunchOptions(Dictionary<string, string> values)
     /// <summary>The time of day in hours.</summary>
     public float? Time => Number("time");
 
-    /// <summary>Plain flags to set before anything loads, such as 5,11 for after the Kendall and ambush cut-scenes.</summary>
-    public IEnumerable<int> Flags =>
-        (Text("flags") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(f => int.Parse(f, CultureInfo.InvariantCulture));
+    /// <summary>
+    /// Plain flags to set before anything loads, such as 5,11 for after the Kendall and ambush cut-scenes: the base game's by number, a
+    /// mod's by its ID (<c>sample:flag/asked</c>).
+    /// </summary>
+    public IEnumerable<RecordId> Flags =>
+        (Text("flags") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(f =>
+            int.TryParse(f, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? RecordId.Decimal(RecordTypes.Flag, n) : RecordId.Parse(f));
 
     /// <summary>
     /// <c>--peaceful on</c>: no hunter notices the player, walking into an encounter starts no battle, and camping isn't ambushed

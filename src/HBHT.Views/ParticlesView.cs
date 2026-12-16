@@ -171,7 +171,7 @@ public partial class ParticlesView : Node3D
     /// <paramref name="other"/>'s for those that name an attached scene (locator bits 7 and 8: a spell's visual's).
     /// </summary>
     public ActorParticles? For(ActorRecord actor, Node3D instance, IParticleAnchor? owner = null, IParticleAnchor? other = null) =>
-        _plugins.TryGet<EmittersRecord>(RecordId.Hex(RecordTypes.Emitters, Convert.ToInt32(actor.Scene.Key, 16))) is { } emitters
+        _plugins.TryGet<EmittersRecord>(EmittersRecord.IdOf(actor.Scene)) is { } emitters
             ? new ActorParticles(Head, emitters, new NodeAnchor(instance, owner, other))
             : null;
 

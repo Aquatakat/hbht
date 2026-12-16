@@ -31,9 +31,8 @@ public sealed class TheatreMenu
     /// <param name="isSet">Whether a flag is set, for the cinematics' done flags.</param>
     public TheatreMenu(PluginSet plugins, Func<RecordId, bool> isSet)
     {
-        Items = new MenuList<TheatreRow>([.. plugins.All<CinematicRecord>(RecordTypes.Cinematic)
+        Items = new MenuList<TheatreRow>([.. plugins.InOrder(plugins.All<CinematicRecord>(RecordTypes.Cinematic), c => c.Id)
             .Where(c => c.Name is not null)
-            .OrderBy(c => int.Parse(c.Id.Key, System.Globalization.CultureInfo.InvariantCulture))
             .Select(c => new TheatreRow(c, isSet(c.Done)))]);
     }
 

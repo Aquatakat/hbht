@@ -136,8 +136,12 @@ public sealed class PakSaves
         problems ??= [];
         var place = save.Place ?? NewGamePlace(problems);
         var members = save.Party.Members;
-        if (members.Count is 0 or > PakSave.PartySheets || Number(members[0].Entity) != Alaron)
+        if (members.Count is 0 or > PakSave.PartySheets || members[0].Entity != RecordId.Hex(RecordTypes.Entity, Alaron))
             throw new InvalidDataException("The original's save has Alaron first, and at most four in the party.");
+        if (members.FirstOrDefault(m => !IsBase(m.Entity)) is { } modMember)
+            throw new InvalidDataException($"{modMember.Entity} is a mod's, and the original's save holds its own party members alone.");
+        if (!IsBase(place.MapSet))
+            throw new InvalidDataException($"The party is in {place.MapSet}, a mod's map set, which the original's save can't hold.");
 
         var mapSet = _plugins.TryGet<MapSetRecord>(place.MapSet) ?? throw new InvalidDataException($"No plugin has {place.MapSet}.");
         var chunk = (ChunkRecord.CellOf(place.Chunk) is { } cell ? _plugins.ChunkAt(mapSet.Id, cell.Row, cell.Column) : null)
@@ -147,7 +151,9 @@ public sealed class PakSaves
         var flags = new HashSet<int> { 1 };
         foreach (var flag in save.Flags)
         {
-            if (Number(flag) is var n and < PakSave.FlagBits)
+            if (!IsBase(flag))
+                problems.Add($"{flag} is a mod's, which the original doesn't save.");
+            else if (Number(flag) is var n and < PakSave.FlagBits)
                 flags.Add(n);
             else
                 problems.Add($"{flag} isn't a plain flag, which is all the original saves.");
@@ -159,7 +165,7 @@ public sealed class PakSaves
         for (var i = 0; i < members.Count; i++)
             party[i] = Sheet(members[i], true, problems);
         var kept = PakSave.KeptEntities.Select(e =>
-            members.Concat(save.Party.Kept).FirstOrDefault(c => Number(c.Entity) == e) is { } c ? Sheet(c, false, problems) : null).ToArray();
+            members.Concat(save.Party.Kept).FirstOrDefault(c => c.Entity == RecordId.Hex(RecordTypes.Entity, e)) is { } c ? Sheet(c, false, problems) : null).ToArray();
 
         var general = new List<PakStack>();
         var reserved = new int[PakSave.ReservedSlots];
@@ -167,6 +173,11 @@ public sealed class PakSaves
         var keyItems = KeyItems().ToDictionary(k => k.Item, k => k.Flag);
         foreach (var stack in save.Party.Inventory)
         {
+            if (!IsBase(stack.Item))
+            {
+                problems.Add($"{stack.Item} is a mod's, which the original doesn't save.");
+                continue;
+            }
             var id = Number(stack.Item);
             if (keyItems.TryGetValue(stack.Item, out var held))
                 flags.Add(held);
@@ -233,7 +244,10 @@ public sealed class PakSaves
 
     private static readonly string[] Falls = ["None", "Rain", "Snow"];
 
-    /// <summary>The number a record's key gives: hex for DB and archive keys, decimal for the rest.</summary>
+    /// <summary>Whether a record is the base game's, the only ones the original's save can hold: a mod's keys are names, not numbers.</summary>
+    private static bool IsBase(RecordId id) => id.Namespace == RecordId.BaseNamespace;
+
+    /// <summary>The number a base record's key gives: hex for DB and archive keys, decimal for the rest.</summary>
     private static int Number(RecordId id)
     {
         var key = id.Key.Split('/')[0];
@@ -244,7 +258,7 @@ public sealed class PakSaves
 
     /// <summary>The key items, each with the flag set while the party has it.</summary>
     private IEnumerable<(RecordId Item, int Flag)> KeyItems() =>
-        _plugins.All<ItemRecord>(RecordTypes.Item).Where(i => i.KeyItem is not null).Select(i => (i.Id, Number(i.KeyItem!.Held)));
+        _plugins.All<ItemRecord>(RecordTypes.Item).Where(i => i.KeyItem is not null && IsBase(i.Id) && IsBase(i.KeyItem.Held)).Select(i => (i.Id, Number(i.KeyItem!.Held)));
 
     private IReadOnlyList<RecordId> Group(MagicSchool school) => _spellGroups.GetValueOrDefault(school) ?? [];
 
@@ -297,7 +311,9 @@ public sealed class PakSaves
         var levels = SkillSlots.ToArray(c.Skills);
         foreach (var mod in c.Skills.Keys.Where(k => SkillSlots.Slot(k) is null).Concat(c.Trained.Keys.Where(k => k.Namespace != RecordId.BaseNamespace)))
             problems.Add($"{c.Entity}'s {mod} isn't saved: the original keeps its own stats and skills alone.");
-        var gear = c.Gear.Select(Item).Cast<PakItem?>().ToList();
+        foreach (var mod in c.Gear.Where(g => !IsBase(g.Item)))
+            problems.Add($"{c.Entity}'s {mod.Item} is a mod's, which the original doesn't save.");
+        var gear = c.Gear.Where(g => IsBase(g.Item)).Select(Item).Cast<PakItem?>().ToList();
         if (gear.Count > 12)
             problems.Add($"{c.Entity} wears {gear.Count} gear; the save keeps 12.");
         while (gear.Count < 12)
@@ -440,6 +456,11 @@ public sealed class PakSaves
         if (memory.MapObject.Type != RecordTypes.MapObject || _plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(memory.MapObject)) is not { } chunk)
         {
             problems.Add($"{memory.MapObject} is in no chunk a plugin has, so its memory isn't saved.");
+            return null;
+        }
+        if (!IsBase(chunk.MapSet))
+        {
+            problems.Add($"{memory.MapObject} is in a mod's map set, which the original's save can't hold, so its memory isn't saved.");
             return null;
         }
         // The original's saves hold a chunk's object by its index: an object a plugin named has none.

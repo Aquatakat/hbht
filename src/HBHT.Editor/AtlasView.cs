@@ -86,7 +86,7 @@ public partial class AtlasView : VBoxContainer
         (_catalog, _index, _open) = (catalog, index, open);
         _engine = [.. catalog.Plugins.All<StateFlagsRecord>(RecordTypes.StateFlags).SelectMany(s => index.UsesBy(s.Id)).Select(u => u.Flag)];
         _keys = id.Type == RecordTypes.Chunk && catalog.Plugins.TryGet<ChunkRecord>(id) is { } map
-            ? [.. map.Objects.Select(o => RecordId.Parse($"{id.Namespace}:{RecordTypes.MapObject}/{id.Key}/{o.Index}"))]
+            ? [.. map.Objects.Select(map.ObjectId)]
             : [id];
         ListUses();
         DrawGraph();

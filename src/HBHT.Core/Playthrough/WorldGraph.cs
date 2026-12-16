@@ -139,7 +139,7 @@ public sealed partial class WorldGraph
 
     // The map sets' graphs.
 
-    private string PathOf(RecordId mapSet) => Path.Combine(_cache, $"walk-{mapSet.Key}.bin");
+    private string PathOf(RecordId mapSet) => Path.Combine(_cache, mapSet.Namespace == RecordId.BaseNamespace ? $"walk-{mapSet.Key}.bin" : $"walk-{mapSet.Namespace}-{mapSet.Key}.bin");
 
     /// <summary>A map set's walk graph: read from the cache if it holds one for these plugins, else explored and kept.</summary>
     public WalkGraph Walk(RecordId mapSet) => _walks.GetOrAdd(mapSet, id => new Lazy<WalkGraph>(() => Make(id))).Value;

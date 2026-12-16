@@ -1,0 +1,39 @@
+// The chest that holds Maren's bow, in the Overworld's K08, two chunks on from her, where the land drops away.
+//
+// It's there once she's asked for the bow. A map object's gates are tested as its chunk loads, as 1.0 does, and a
+// loaded chunk stays loaded while the player is in it or next to it. So an object gated on a flag shows up only once
+// its chunk loads after the flag is set: two chunks from where it's set, this one is always loaded fresh.
+//
+// Its look is a base chest's, a scene object linked to the container, as the base's chests are.
+{
+  "patch": "aidyn:chunk/0/K08",
+  "objects": [
+    {
+      "type": "container",
+      "index": "sample:chest",
+      "position": [76, -27, 48],
+      "radius": 10,
+      "visible": { "flag": "sample:flag/asked" },
+      "kind": "aidyn:containerkind/0",
+      "opened": "sample:flag/chest_opened",
+      "item": "sample:item/marens_bow",
+      "reach": 2,
+      "link": "aidyn:mapobject/0/K08/sample:chest_look"
+    },
+    {
+      "type": "scene",
+      "index": "sample:chest_look",
+      "position": [76, -27, 48],
+      "radius": 30,
+      "visible": { "flag": "sample:flag/asked" },
+      "models": [{ "model": "aidyn:scene/0x0907", "drawDistance": 10 }],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "tint": [0, 0, 0, 0],
+      "flags": "Solid",
+      "opened": { "model": "aidyn:scene/0x0909" },
+      "destroyed": { "model": "aidyn:scene/0x0905" },
+      "link": "aidyn:mapobject/0/K08/sample:chest"
+    }
+  ]
+}

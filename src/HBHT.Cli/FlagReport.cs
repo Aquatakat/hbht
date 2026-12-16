@@ -18,17 +18,18 @@ internal sealed class FlagReport
         _plugins = plugins;
         _index = index;
         _catalog = PluginCatalog.Build(plugins);
-        Flags = [.. plugins.All<FlagRecord>(RecordTypes.Flag).OrderBy(f => Number(f.Id))];
-        Journal = [.. plugins.All<JournalRecord>(RecordTypes.Journal).OrderBy(j => Number(j.Id))];
+        Flags = [.. plugins.InOrder(plugins.All<FlagRecord>(RecordTypes.Flag), f => f.Id)];
+        Journal = [.. plugins.InOrder(plugins.All<JournalRecord>(RecordTypes.Journal), j => j.Id)];
     }
 
-    /// <summary>Every flag, by number.</summary>
+    /// <summary>Every flag, the base game's by number, then each mod's.</summary>
     public IReadOnlyList<FlagRecord> Flags { get; }
 
-    /// <summary>Every journal entry, by number.</summary>
+    /// <summary>Every journal entry, the base game's by number, then each mod's.</summary>
     private IReadOnlyList<JournalRecord> Journal { get; }
 
-    private static int Number(RecordId id) => int.Parse(id.Key, CultureInfo.InvariantCulture);
+    /// <summary>A base record's number, or a mod's whole ID, whose key is a name.</summary>
+    private static string Number(RecordId id) => id.Namespace == RecordId.BaseNamespace ? id.Key : id.ToString();
 
     public string Describe(int number)
     {

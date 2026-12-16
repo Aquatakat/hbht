@@ -359,7 +359,7 @@ public sealed class SpellFx
                 && ActorMotion.AsDrawn(_plugins, actor, new Rng.Lcg(0)) is { } motion)
             {
                 visual.Actor = motion;
-                if (_plugins.TryGet<EmittersRecord>(RecordId.Hex(RecordTypes.Emitters, Convert.ToInt32(actor.Scene.Key, 16))) is { } emitters)
+                if (_plugins.TryGet<EmittersRecord>(EmittersRecord.IdOf(actor.Scene)) is { } emitters)
                 {
                     visual.Emitters = new ActorParticles(_emitters, emitters, new VisualAnchor(visual));
                     visual.Emitters.Entered(motion.Request);

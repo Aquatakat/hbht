@@ -72,7 +72,7 @@ public sealed partial class PartyMenu : IPartyWindow
     public static PartyMenu From(PluginSet plugins, Party party, int member = 0, IRandom? random = null) => new(party, MenuText.From(plugins),
         id => plugins.TryGet<SpellRecord>(id), id => plugins.TryGet<EntityRecord>(id)?.Portrait, member)
     {
-        Recipes = [.. plugins.All<RecipeRecord>(RecordTypes.Recipe).OrderBy(r => int.Parse(r.Id.Key, System.Globalization.CultureInfo.InvariantCulture))],
+        Recipes = [.. plugins.InOrder(plugins.All<RecipeRecord>(RecordTypes.Recipe), r => r.Id)],
         Random = random ?? new Lcg(),
     };
 

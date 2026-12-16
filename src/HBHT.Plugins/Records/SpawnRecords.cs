@@ -63,7 +63,7 @@ public sealed record SpawnRules(
     public int SetOf(int pace) => pace >= 0 && pace < Sets.Count ? Sets[pace] : Sets[0];
 
     /// <summary>The pace a hunter notes of the player doing <paramref name="request"/>.</summary>
-    public int PaceOf(int request) => Paces.GetValueOrDefault(RecordId.Decimal(RecordTypes.Request, request));
+    public int PaceOf(int request) => Paces.GetValueOrDefault(Requests.Id(request));
 
     /// <summary>The party's set in an ambush, <paramref name="set"/> moved by the Ranger's <paramref name="roll"/> (none with no roll).</summary>
     public int Shifted(int set, int? roll)

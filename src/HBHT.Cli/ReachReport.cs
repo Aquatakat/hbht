@@ -72,7 +72,7 @@ internal static class ReachReport
             }
         }
         if (sets.Count == 0)
-            sets = [.. plugins.All<MapSetRecord>(RecordTypes.MapSet).OrderBy(s => int.Parse(s.Id.Key, CultureInfo.InvariantCulture))];
+            sets = [.. plugins.InOrder(plugins.All<MapSetRecord>(RecordTypes.MapSet), s => s.Id)];
 
         var modern = new Reach.Options(self ? MovementMode.Original : MovementMode.Modern,
             Rules: plainFloor ? ModernRules.Default with { PlainIsWall = false } : null);

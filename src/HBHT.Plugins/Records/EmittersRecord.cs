@@ -7,7 +7,11 @@ namespace HBHT.Plugins.Records;
 /// Borg5. An actor of the scene starts the ones for a request when it enters a state for that request.
 /// </summary>
 /// <param name="Emitters">The scene's emitters.</param>
-public sealed record EmittersRecord(RecordId Id, IReadOnlyList<ParticleEmitter> Emitters);
+public sealed record EmittersRecord(RecordId Id, IReadOnlyList<ParticleEmitter> Emitters)
+{
+    /// <summary>The ID of a scene's emitters, which share its namespace and key: <c>aidyn:emitters/0x2BCB</c> for <c>aidyn:scene/0x2BCB</c>.</summary>
+    public static RecordId IdOf(RecordId scene) => RecordId.Parse($"{scene.Namespace}:{RecordTypes.Emitters}/{scene.Key}");
+}
 
 /// <summary>A <see cref="ParticleEmitter"/>'s flags (<c>Borg5PartFlag</c>).</summary>
 [Flags]

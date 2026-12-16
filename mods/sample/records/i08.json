@@ -1,0 +1,29 @@
+// What the mod puts in the Overworld's I08, where a new game starts: Maren at the foot of the slope by the start, and
+// her post. A patch to a base chunk adds objects to its keyed list of objects, each named in this plugin's namespace;
+// the loader puts them after the base's.
+{
+  "patch": "aidyn:chunk/0/I08",
+  "objects": [
+    {
+      "type": "npc",
+      "index": "sample:maren",
+      "position": [17, -20.7, 77],
+      "radius": 4,
+      "entity": "sample:entity/maren",
+      "home": "aidyn:mapobject/0/I08/sample:post",
+      "flags": "Walks",
+      "script": "sample:script/maren"
+    },
+    // Every npc wanders from a home node; Maren keeps close to hers.
+    {
+      "type": "wanderNode",
+      "index": "sample:post",
+      "position": [17, -20.7, 77],
+      "wanderRadius": 1,
+      "scatter": 1,
+      "wait": 240,
+      "flags": "Move",
+      "next": ["aidyn:mapobject/0/I08/sample:post"]
+    }
+  ]
+}

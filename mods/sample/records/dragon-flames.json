@@ -1,0 +1,18 @@
+// A rebalanced spell. In 1.0, Dragon Flames does what Lightning does (two dice to each target its rank reaches) for 10 Stamina
+// against Lightning's 3. Here it costs 7, and its dice grow with its rank: 2, and one more for every two ranks.
+// A patch sets only the fields it names; every other field of the spell, and every other mod's change to it, stays.
+{
+  "patch": "aidyn:spell/0x0303",
+  "stamina": 7,
+  "description": "The target(s) of this spell are attacked by wicked dragon flames emanating from the caster, which burn hotter as the caster's Rank in the spell rises.",
+  // A spell's effects are a plain list. Replacing the array would drop what another mod added to it; these operations
+  // take out the first effect and put the new one in its place, and leave anything another mod added.
+  "effects": {
+    "$remove": [0],
+    "$after": {
+      "0": [
+        { "type": "damage", "diceCount": { "flat": 2, "perLevel": 0.5 }, "elements": ["aidyn:element/5"], "for": "Any" }
+      ]
+    }
+  }
+}

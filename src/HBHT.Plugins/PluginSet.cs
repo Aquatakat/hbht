@@ -298,6 +298,7 @@ public sealed class PluginSet
     /// (<see cref="RefersToAttribute"/>), and one some plugin has. A type with a class is had as a record; a map object as an element of its
     /// chunk's objects; an asset (a scene, texture, image, sample, collision or fill) as a file under a plugin's <c>assets/</c>, of any
     /// extension; an animation, a clip in its scene's glTF with no file of its own, by its type alone, since finding it means reading its scene.
+    /// A mod's own animation is refused: the engine finds a clip by its number (<c>SceneNames.Animation</c>), which a mod's key isn't.
     /// </summary>
     private sealed class ReferenceTargets(PluginSet set)
     {
@@ -316,6 +317,8 @@ public sealed class PluginSet
                     continue;
                 if (!allowed.Contains(to.Type))
                     yield return (reference.Path, $"{to} is {Article(to.Type)}, where {reference.Property.Name} names {Either(allowed)}.", ProblemKind.Reference);
+                else if (to.Type == RecordTypes.Animation && to.Namespace != RecordId.BaseNamespace)
+                    yield return (reference.Path, $"{to} names a mod's own animation, which the engine can't play yet: an actor plays the base game's clips, aidyn:animation/0xHHHH, by their numbers.", ProblemKind.Dangling);
                 else if (!Has(to))
                     yield return (reference.Path, $"{to} names {(RecordTypes.Info(to.Type).Class is null && to.Type != RecordTypes.MapObject ? "an asset" : "a record")} no plugin has.", ProblemKind.Dangling);
             }
@@ -829,6 +832,22 @@ public sealed class PluginSet
 
     /// <summary>Where a plugin stands in the load order, from 0, the base plugin's; past the end for a plugin that isn't loaded.</summary>
     public int LoadIndex(string plugin) => _loadIndex.GetValueOrDefault(plugin, int.MaxValue);
+
+    /// <summary>
+    /// Records in the order a list shows them: by their plugins' load order, the base game's first, then by key, by number
+    /// where a key is one (a decimal or a base record's <c>0xHHHH</c>) and by name after those. A mod's keys are names
+    /// (<see cref="RecordId"/>), so nothing may read one as a number.
+    /// </summary>
+    public IEnumerable<T> InOrder<T>(IEnumerable<T> records, Func<T, RecordId> id) => records
+        .OrderBy(r => LoadIndex(id(r).Namespace))
+        .ThenBy(r => KeyNumber(id(r).Key) is null ? 1 : 0)
+        .ThenBy(r => KeyNumber(id(r).Key) ?? 0)
+        .ThenBy(r => id(r).Key, StringComparer.Ordinal);
+
+    private static long? KeyNumber(string key) =>
+        long.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n
+        : key.StartsWith("0x", StringComparison.Ordinal) && long.TryParse(key.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out n) ? n
+        : null;
 
     private List<string> InLoadOrder(IEnumerable<string> plugins) => [.. plugins.OrderBy(p => _loadIndex.GetValueOrDefault(p, int.MaxValue))];
 

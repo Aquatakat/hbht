@@ -1,0 +1,165 @@
+using HBHT.Core;
+using HBHT.Core.Characters;
+using HBHT.Core.Items;
+using HBHT.Core.MapObjects;
+using HBHT.Core.Rng;
+using HBHT.Core.Scripts;
+using HBHT.Core.Ui;
+using HBHT.Plugins;
+using HBHT.Plugins.Records;
+
+namespace HBHT.Rom.Tests;
+
+/// <summary>
+/// The sample mod in <c>mods/sample</c> (docs/modding.md) over NA 1.0's base plugin: Maren, a trainer it adds to the Overworld's I08,
+/// her quest for the bow in a chest it adds to K08, and its rebalanced Dragon Flames. The quest plays as a player would
+/// play it, through her conversation, the chest and her training, and lives on through a save.
+/// <c>hbht playthrough run --goal flag:sample:flag/returned</c> plays the same quest in trek, with the mod installed.
+/// </summary>
+public sealed class SampleModTests(Na10Import fixture)
+{
+    private static readonly RecordId Maren = RecordId.Parse("sample:entity/maren");
+    private static readonly RecordId Talk = RecordId.Parse("sample:script/maren");
+    private static readonly RecordId Bow = RecordId.Parse("sample:item/marens_bow");
+    private static readonly RecordId Asked = RecordId.Parse("sample:flag/asked");
+    private static readonly RecordId Returned = RecordId.Parse("sample:flag/returned");
+    private static readonly RecordId ChestId = RecordId.Parse("aidyn:mapobject/0/K08/sample:chest");
+
+    private static string ModFolder => Path.Combine(TestRoms.RepoRoot(), "mods", "sample");
+
+    private PluginSet Load() => PluginSet.Load([fixture.Data.Dir, ModFolder]);
+
+    [Fact]
+    public void TheSampleModLoadsCleanOverTheBaseGame()
+    {
+        var set = Load();
+        var report = set.Validate(unread: false);
+        Assert.True(report.IsClean, report.Describe());
+        Assert.Empty(set.Conflicts);
+
+        // Its objects follow each chunk's own, by their names.
+        var i08 = set.Get<ChunkRecord>(RecordId.Parse("aidyn:chunk/0/I08"));
+        var maren = Assert.IsType<NpcObject>(i08.Object(RecordId.Parse("aidyn:mapobject/0/I08/sample:maren")));
+        Assert.Equal((Maren, Talk), (maren.Entity, maren.Script));
+        Assert.True(maren.Index >= fixture.Data.Chunk(i08.Id).Objects.Count);
+        var k08 = set.Get<ChunkRecord>(RecordId.Parse("aidyn:chunk/0/K08"));
+        Assert.Equal(Bow, Assert.IsType<ContainerObject>(k08.Object(ChestId)).Item);
+    }
+
+    [Fact]
+    public void MarensQuestPlaysFromHerFirstWordsToHerLessons()
+    {
+        var set = Load();
+        var game = GameState.NewGame(set);
+        var log = new CueLog();
+        var gold = game.Party.Gold;
+
+        // Meeting her: she asks for the bow, and the journal says so.
+        var first = ToMenu(TalkTo(game, log));
+        Assert.Equal("Would you look for it?", first.Page!.Line.Text);
+        first.Choose(0);
+        Finish(first);
+        Assert.True(game.Flags.IsSet(Asked));
+        Assert.True(game.Flags.Lists(RecordId.Parse("sample:journal/asked")));
+
+        // Without it she sends the party on.
+        var again = TalkTo(game, log);
+        Assert.Contains("Look on past the Mirari houses", again.Page!.Line.Text, StringComparison.Ordinal);
+        Finish(again);
+
+        // The chest in K08 is there now that she's asked, and holds the bow.
+        var host = new LootHost();
+        var use = new MapObjectUse(game, MenuText.From(set), host);
+        var k08 = LoadedMap.Activate(set.Get<ChunkRecord>(RecordId.Parse("aidyn:chunk/0/K08")), Worlds.Chunk(), game.Flags, game.Memory,
+            Kinds.Container, game.Party, new Lcg());
+        var chest = (ContainerObject)k08[ChestId]!;
+        Assert.True(k08.IsActive(chest.Index));
+        use.Use(k08, chest);
+        Assert.True(game.Flags.IsSet(RecordId.Parse("sample:flag/chest_opened")));
+        Assert.Contains(host.Loot!.Stacks, s => s.Item.Id == Bow);
+        Assert.True(game.Party.Inventory.Add(Bow));
+
+        // Showing it to her: she lets the party keep it, pays them and offers her lessons.
+        var experience = game.Party.Leader!.TotalExp;
+        var back = ToMenu(TalkTo(game, log));
+        Assert.Equal("Shall we begin a lesson?", back.Page!.Line.Text);
+        Assert.True(game.Flags.IsSet(Returned));
+        Assert.True(game.Flags.Lists(RecordId.Parse("sample:journal/returned")));
+        Assert.True(game.Party.HasItem(Bow));
+        Assert.Equal(gold + 50, game.Party.Gold);
+        // 150, by the progression record's award, as every award is.
+        Assert.Equal(experience + (uint)(150 * game.Rules.Progression.ExperienceAward), game.Party.Leader.TotalExp);
+
+        // Her lessons: the conversation ends in training, with her as the trainer, teaching from her own sheet.
+        back.Choose(0);
+        Finish(back);
+        Assert.Equal((ScriptEndKind.Train, Maren), (back.Ending!.Kind, back.Ending.Speaker));
+        Assert.IsType<Transition.OpenTraining>(Assert.Single(Transition.AfterScript(game, back.Ending, Maren)));
+        var trainer = Trainer.Of(set.Get<EntityRecord>(Maren), game.Rules, set)!;
+        Assert.False(trainer.Free);
+        Assert.Equal([SkillId.Of(RecordIds.Skill(2)), SkillId.Of(RecordIds.Skill(6)), SkillId.Of(RecordIds.Skill(7)), SkillId.WeaponSkill(4), SkillId.WeaponSkill(9)],
+            trainer.SkillsOffered);
+
+        // A save keeps the mod's flags, journal and item, and loads with the mod. The journal takes its entries as the flags come up
+        // to date, which each tick does.
+        game.Flags.Process();
+        Assert.Equal([RecordId.Parse("sample:journal/asked"), RecordId.Parse("sample:journal/returned")], game.Flags.JournalOrder);
+        var loaded = GameState.Load(set, game.Save());
+        Assert.True(loaded.Flags.IsSet(Returned));
+        Assert.True(loaded.Party.HasItem(Bow));
+        Assert.Equal(game.Flags.JournalOrder, loaded.Flags.JournalOrder);
+    }
+
+    [Fact]
+    public void DragonFlamesCostsLessAndBurnsHotterWithRankAndKeepsTheRestOfItsRecord()
+    {
+        var id = RecordId.Hex(RecordTypes.Spell, 0x0303);
+        var before = fixture.Data.Set.Get<SpellRecord>(id);
+        var after = Load().Get<SpellRecord>(id);
+        Assert.Equal((10, 7), (before.Stamina, after.Stamina));
+        var flames = Assert.IsType<DamageEffect>(Assert.Single(after.Effects!));
+        Assert.Equal([2, 2, 3, 7], new[] { 0, 1, 2, 10 }.Select(flames.DiceCount.At));
+        Assert.Equal(Assert.IsType<DamageEffect>(Assert.Single(before.Effects!)).Elements, flames.Elements);
+        Assert.Equal(before with { Stamina = 7, Description = after.Description, Effects = after.Effects }, after);
+    }
+
+    /// <summary>Starts her conversation, at its first page.</summary>
+    private static ScriptRunner TalkTo(GameState game, CueLog log)
+    {
+        var runner = game.RunScript(game.Plugins.Get<ScriptRecord>(Talk), log);
+        runner.Start();
+        return runner;
+    }
+
+    /// <summary>Goes on to the conversation's next menu.</summary>
+    private static ScriptRunner ToMenu(ScriptRunner runner)
+    {
+        for (var i = 0; i < 50 && runner.Page is { Choices.Count: 0 }; i++)
+            runner.Continue();
+        return runner;
+    }
+
+    private static void Finish(ScriptRunner runner)
+    {
+        for (var i = 0; i < 50 && runner.Status != ScriptStatus.Ended; i++)
+            runner.Continue();
+        Assert.Equal(ScriptStatus.Ended, runner.Status);
+    }
+
+    private sealed class LootHost : IMapObjectHost
+    {
+        public ItemPile? Loot { get; private set; }
+
+        public void Teleport(LoadedMap from, TeleporterObject teleporter) { }
+
+        public void OpenLoot(ItemPile loot, int gold) => Loot = loot;
+
+        public void StartScript(LoadedMap map, ScriptObject dialogue) { }
+
+        public void Animate(LoadedMap map, SceneObject actor, int request) { }
+
+        public void Changed(LoadedMap map, SceneObject scene) { }
+
+        public void Sound(HBHT.Core.Audio.OneShot sound) { }
+    }
+}

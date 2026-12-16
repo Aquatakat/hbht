@@ -1,6 +1,6 @@
 # Aidyn Chronicles Reimplementation: Roadmap
 
-Sep 26, 2026 · Updated Dec 13, 2026
+Sep 26, 2026 · Updated Dec 15, 2026
 
 ## Summary
 
@@ -16,16 +16,19 @@ This is the one list of what's open. A task's status is in its phase's table bel
 
 ### Next
 
-The game plays end to end (M1–M5), Phase 4 is done, the [hardcoded content](hardcoded-content.md) log is closed (Dec 13, 2026) and the data format audit is done (Dec 14, 2026). What's left is the rest of [Phase 5](#phase-5-mod-system-and-tools), in this order:
+The game plays end to end (M1–M5), Phase 4 is done, the [hardcoded content](hardcoded-content.md) log is closed (Dec 13, 2026), the data format audit is done (Dec 14, 2026), and the sample mod plays (Dec 15, 2026, [modding](modding.md)). What's left is the rest of [Phase 5](#phase-5-mod-system-and-tools), in this order:
 
-1. **Flags and IDs for mods' namespaces**, which a sample mod needs. The data format audit built most of it: a mod's script nodes, map objects and actor states are named in its namespace, and its flags and animation requests get handles after the base's. Left is to take a mod's record of every type through a load by its own key, which the sample mod does.
-2. **The Lua host**, then **one-offs out of the data**: what's configured for a single battle or character, moved into Lua. The audit's battle events ([events](systems/events.md#inside-a-battle)) are the hooks, and the gitignored `out/reports/audit-s6-handoff.md` lists, for each one-off, the event its handler hangs on and what the handler has to be able to change that a trigger can't.
-3. **The editor** in earnest, over the format the first two settle.
+1. **The Lua host**, then **one-offs out of the data**: what's configured for a single battle or character, moved into Lua. The audit's battle events ([events](systems/events.md#inside-a-battle)) are the hooks, and the gitignored `out/reports/audit-s6-handoff.md` lists, for each one-off, the event its handler hangs on and what the handler has to be able to change that a trigger can't.
+2. **The editor** in earnest, over the format the first settles.
 
-The **enhanced battle AI** ([Phase 6](#phase-6-enhancements-optional-post-parity)) is independent of all three and can go at any time.
+The **enhanced battle AI** ([Phase 6](#phase-6-enhancements-optional-post-parity)) and **a mod's own assets** (models, animations, textures and sounds, and overriding the base game's) are independent of both and can go at any time.
 
 ### Left over from finished work
 
+- **The sample mod** (Dec 15, 2026, [modding](modding.md), `mods/sample`) left these:
+  - Two lookups take the first of a type's records where a mod's could shadow or lose to the base's by its namespace's spelling: the strings tables by their `key` ("Common", "Combat": `Battle.Setup`, `Battle.Spells`, `PartyMenuRows`, the editor's `ItemPanels`), and a keeper's shop (`Shop.For`). Either a rule for which wins, or validation refusing a second.
+  - `hbht flag <n>` describes a flag by its number alone, so a mod's can't be asked about; its lists name a mod's by ID. The editor's titles show a flag's, script's or journal entry's key without its namespace.
+  - A mod's own animation is refused as it loads until a mod's own assets come: the engine finds a clip by its number (`SceneNames.Animation`, in `ActorMotion`, `ActorClips`, `ActorAnimator`, `CinematicView`, the title, `ModelView`, `RecordBrowser`).
 - **The data format audit** (Dec 14, 2026, [plugins](systems/plugins.md), [ADR 0051](adr/0051-how-content-comes-out-of-the-code.md#names-and-values)) left these:
   - A map set's minimap sections are still found by position, which a save's seen pieces go by, so a mod can't add one to a base map set without a step in the save format. A terrain surface has no record, so a footsteps record's `surfaces` is a list by surface number.
   - Flags 2299–2324, the runs 1.0 writes the calendar, rain and terrain into, are set in the port's own saves, though [flags](systems/flags.md) says nothing writes them: find what does, and whether it should.
@@ -125,13 +128,13 @@ The base game is a plugin, so the mod format is exercised all the time; Phase 5 
 | Task | Size | Status |
 | --- | --- | --- |
 | ~~**The data format audit.** Every record type the base plugin writes, gone over as one format: fields nothing reads taken out and a field left out only where that means none, zero or false; every reference typed and checked; ADR 0051's names; a chunk's grid on its objects and flags that skip numbers; mods' nodes, map objects and actor states named, with list operations and trigger priority; events inside a battle.~~ | L | Done Dec 14, 2026 (importer 109). [plugins](systems/plugins.md), [ADR 0051](adr/0051-how-content-comes-out-of-the-code.md#names-and-values), [ADR 0005](adr/0005-plugin-format.md); what it left is [above](#left-over-from-finished-work) |
-| Flag and ID allocation for mods' namespaces | S | Mostly built by the audit ([above](#next)); a mod's record of every type through a load is left |
+| ~~Flag and ID allocation for mods' namespaces~~ | S | Done Dec 15, 2026. A mod's keys are names: what listed or numbered records by key takes a mod's (`PluginSet.InOrder`, `ModKeysTests`), and the original's save leaves a mod's out ([plugins](systems/plugins.md), [saves](systems/saves.md#the-originals-save)) |
 | Scripting: a Borg13 superset for dialogue and cut-scenes, plus sandboxed Lua event handlers on the 2.10 events ([ADR 0008](adr/0008-content-logic-layers.md)). Mods can't load .NET assemblies | L | |
 | **One-offs out of the data.** Fields that configure an engine feature for a single use, such as the Goblin Ambush's `battleRules` (`keelOver`, `healsLeader`, `winsQuietly`, `nonLethal`) and the combat record's `shadow` rule (`merges`, `boost`, `vanishRounds`), with whatever else the audit finds. As layer 3 they're features no mod will reuse, in record types every modder reads; as Lua handlers they're content, and the record types stay general. Some need events inside a battle (a blow landing, a round's end) that 2.10 doesn't fire yet. ADR 0008 says the base game should rarely need Lua, and it's edited in place when the first moves. Needs the Lua host | M | |
 | Asset overrides (glTF, PNG, OGG) and new assets | M | |
 | Kinds of weather as records, so a mod can add one with its own look (a sandstorm for the desert); clear, fog, rain and snow are the engine's four today ([hardcoded content](hardcoded-content.md#trek-and-the-world)). Later, the user's call | M | |
 | **Editor.** Grow the editor into a Construction Set over the audited format: record editing, dialogue graph editing, map object placement, the triggers (which it has no view of yet), and a quest atlas that includes mod content and what triggers read and set. It shows the HUD and the World tab, which the runtime draws and the editor doesn't yet; its map object pages use doors, tripwires and teleporters; its map shows wanderers; and how it shows a cut-scene on its map, past the reference points it draws, is to be worked out with the user | XL | |
-| Documentation and a sample mod (a new trainer, a new quest and a rebalanced spell) | M | |
+| ~~Documentation and a sample mod (a new trainer, a new quest and a rebalanced spell)~~ | M | Done Dec 15, 2026. [Modding](modding.md), and `mods/sample`: Maren, a trainer in I08, her bow's quest with a chest in K08, and Dragon Flames rebalanced, played by `SampleModTests` and the playthrough bot |
 | A bugfix mod: the content fixes the user chooses, as patches to the base plugin ([ADR 0029](adr/0029-content-fixes-wait-for-a-bugfix-mod.md)), for what crashed or softlocked the original and wording the game is inconsistent in. So far: script 1040's node 24 linked to node 25, so the harbour reunion plays with Dougal in the party ([scripts](systems/scripts.md#faults)), and Sense Aura's "Hitpoints" as "Hit Points" ([combat-actions](systems/combat-actions.md#spells-potions-and-skills-in-a-turn)) | S | |
 | The cheats' toggles and `!version`, which need engine options first ([hardcoded content](hardcoded-content.md#cheats)) | S | |
 

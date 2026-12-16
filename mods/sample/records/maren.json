@@ -1,0 +1,51 @@
+// Maren, a retired ranger who camps by the Mirari's village and, once her bow is found, teaches what her sheet holds.
+// A new record: the whole entity, keyed in this plugin's namespace. Her body and portrait are a base Female Commoner's
+// (aidyn:entity/0x022F); her sheet is her own, and a trainer teaches the skills on it above 0, at its levels.
+{
+  "id": "sample:entity/maren",
+  "name": "Maren",
+  "portrait": "aidyn:image/0x0124",
+  "body": {
+    "actor": "aidyn:actor/0x279C",
+    "radius": 0.5,
+    "scale": 1,
+    "height": 1.7,
+    "strike": 0.4,
+    "stopReach": 0.3,
+    "stopPace": 3,
+    "stride": 10,
+    "setOffTurn": 20,
+    "alpha": 255,
+    "bowHand": "Usual",
+    "trekRadius": 0.5
+  },
+  "sounds": { "footsteps": "aidyn:footsteps/2" },
+  "sheet": {
+    "category": "Named",
+    "aspect": "aidyn:aspect/2",
+    "school": "aidyn:school/0",
+    "trueName": true,
+    "level": 9,
+    "attributes": {
+      "aidyn:stat/0": 14,
+      "aidyn:stat/1": 16,
+      "aidyn:stat/2": 17,
+      "aidyn:stat/3": 13,
+      "aidyn:stat/4": 12,
+      "aidyn:stat/5": 14
+    },
+    "skills": {
+      "aidyn:skill/2": 4,
+      "aidyn:skill/6": 7,
+      "aidyn:skill/7": 5
+    },
+    "weaponSkills": {
+      "aidyn:weaponskill/4": 8,
+      "aidyn:weaponskill/9": 3
+    },
+    "weapons": {},
+    "damage": 1
+  },
+  // She stands aside in a battle her conversation could start; this one starts none.
+  "combat": { "bystander": true }
+}

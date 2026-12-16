@@ -262,9 +262,13 @@ public sealed record ChunkRecord(
     public static RecordId IdOf(int mapSet, int row, int column) =>
         RecordId.Parse(string.Create(CultureInfo.InvariantCulture, $"{RecordId.BaseNamespace}:{RecordTypes.Chunk}/{mapSet}/{NameOf(row, column)}"));
 
-    /// <summary>A base-game chunk's ID in a map set by its record, <c>aidyn:mapset/n</c>.</summary>
+    /// <summary>
+    /// A base-game chunk's ID in a base map set by its record, <c>aidyn:mapset/n</c>. A mod's map set names no cells this way: its
+    /// chunks are named, and found by their cells through <see cref="ChunkIndex"/>.
+    /// </summary>
     public static RecordId IdOf(RecordId mapSet, int row, int column) =>
-        IdOf(int.Parse(mapSet.Key, CultureInfo.InvariantCulture), row, column);
+        mapSet.Namespace == RecordId.BaseNamespace ? IdOf(int.Parse(mapSet.Key, CultureInfo.InvariantCulture), row, column)
+            : throw new ArgumentException($"{mapSet} is a mod's map set, whose chunks are named; find one by its cell with ChunkIndex.", nameof(mapSet));
 
     /// <summary>
     /// The map set, row and column a base-game chunk's ID names, read from the ID alone (the plugin set indexes the base plugin's
