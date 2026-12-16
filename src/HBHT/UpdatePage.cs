@@ -49,9 +49,8 @@ public partial class UpdatePage : VBoxContainer
         heading.AddThemeFontSizeOverride("font_size", 30);
         AddChild(heading);
         Gap(10);
-        AddChild(Wrapped($"HBHT {ProgramUpdates.Name} is installed. {(kind == InstallKind.Installer
-            ? "The installer will replace it, then start HBHT again."
-            : "Its files will be replaced, then HBHT starts again.")} Your import, saves and settings stay as they are."));
+        // The user's words (Dec 15, 2026): the version was on the title menu a moment ago, and the import may need doing again after.
+        AddChild(Wrapped("Your save files and settings will carry over to the new version."));
         Gap(24);
 
         if (release.Changes() is { Count: > 0 } changes)
