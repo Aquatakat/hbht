@@ -71,7 +71,7 @@ In 1.0, Dragon Flames does what Lightning does for 10 Stamina against 3. The pat
 
 ## Traps
 
-- **A map object's gates are tested as its chunk loads**, as in 1.0, and a chunk stays loaded while the player is in it or next to it. An object that should appear when a flag is set appears only once its chunk loads after that. The sample's chest is two chunks from where its flag is set, so that chunk always loads fresh; one beside Maren would appear only after the player had wandered off and come back.
+- **A map object's gates are tested as its chunk loads**, as in 1.0, and a chunk stays loaded while the player is in it or next to it. An object that should appear when a flag is set appears only once its chunk loads after that. The sample's chest is two chunks from where its flag is set, so that chunk always loads fresh; one beside Maren would appear only after the player had wandered off and come back. (A scene object alone is gated again as the pause menu closes, and after a shop, training, a battle or a cut-scene; an op to gate everything again from a conversation is [planned](roadmap.md#phase-5-mod-system-and-tools).)
 - **`party.addExperience` goes to its `member`**, or with none to its node's speaker. A node with no speaker gives it to no one. Every award is multiplied by the progression record's `experienceAward` (1.5 in the base game).
 - **The original's Controller Pak can't hold a mod's records.** A save converted to it with `hbht save to-pak` leaves out your flags and items and says so ([saves](systems/saves.md#the-originals-save)). The port's own saves keep them.
 
