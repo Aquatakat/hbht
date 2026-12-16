@@ -19,6 +19,15 @@ public interface IPauseMenuHost
 
     /// <summary>The screen the game is on, which the options' Video page lists its sizes from.</summary>
     ScreenInfo Screen => ScreenInfo.Default;
+
+    /// <summary>The program's release, "beta 4" or "dev", which the title menu shows under its list, or null to show none.</summary>
+    string? Release => null;
+
+    /// <summary>
+    /// A newer release's name ("beta 5"), once the program has found one it can update to, which the title menu offers; null until then, and
+    /// if there's none (docs/systems/updates.md).
+    /// </summary>
+    string? NewerRelease => null;
 }
 
 /// <summary>A one-off the pause menu asks its host for.</summary>

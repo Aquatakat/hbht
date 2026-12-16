@@ -91,10 +91,56 @@ public class TitleMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugins
         Assert.False(menu.Back());
         Assert.Equal(SystemPage.List, menu.Page);
 
-        // Its options have no Rename Character.
+        // Its options have no Rename Character, but whether to check for updates, which A turns off and on.
         menu.Items.Point(2);
         menu.Accept();
-        Assert.Equal(["Audio", "Video", "Enhancements", "Controls"], menu.Options!.Rows.Rows.Select(r => r.Label));
+        Assert.Equal(["Audio", "Video", "Enhancements", "Controls", OptionsMenu.UpdatesRow], menu.Options!.Rows.Rows.Select(r => r.Label));
+        menu.Options.Rows.Point(4);
+        Assert.Equal("On", menu.Options.Rows.Current!.ValueName);
+        menu.Accept();
+        Assert.False(menu.Settings.CheckForUpdates);
+        Assert.Equal("Off", menu.Options.Rows.Current!.ValueName);
+        menu.Accept();
+        Assert.True(menu.Settings.CheckForUpdates);
+    }
+
+    [Fact]
+    public void UpdateJoinsTheListUnderTheVersionOnceANewerReleaseIsFoundAndEndsTheMenu()
+    {
+        string? newer = null;
+        var menu = new SystemMenu(fixture.Plugins, new Settings(), TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(),
+            Characters.Create(Characters.Alaron())), Path.GetTempPath(), _ => [], title: true)
+        {
+            Version = "HBHT beta 4",
+            NewerRelease = () => newer,
+        };
+        menu.Step();
+        Assert.Equal([SystemItem.NewGame, SystemItem.LoadGame, SystemItem.Options, SystemItem.Quit], menu.Items.Rows);
+
+        // The check comes back while the menu is up: Update joins the list, last.
+        newer = "beta 5";
+        menu.Step();
+        Assert.Equal([SystemItem.NewGame, SystemItem.LoadGame, SystemItem.Options, SystemItem.Quit, SystemItem.Update], menu.Items.Rows);
+        Assert.Equal("Update to beta 5", menu.Label(SystemItem.Update));
+        Assert.Equal(SystemItem.NewGame, menu.Items.Current);
+
+        // The cursor wraps up onto it from New Game, and A ends the menu with it.
+        menu.MoveCursor(-1);
+        Assert.Equal(SystemItem.Update, menu.Items.Current);
+        Assert.Equal(PauseExit.Update, menu.Accept());
+        Assert.Equal(PauseExit.Update, menu.Ended);
+    }
+
+    [Fact]
+    public void ThePauseMenuNeverOffersAnUpdate()
+    {
+        var menu = new SystemMenu(fixture.Plugins, new Settings(), TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(),
+            Characters.Create(Characters.Alaron())), Path.GetTempPath(), _ => [])
+        {
+            NewerRelease = () => "beta 5",
+        };
+        menu.Step();
+        Assert.DoesNotContain(SystemItem.Update, menu.Items.Rows);
     }
 
     [Fact]

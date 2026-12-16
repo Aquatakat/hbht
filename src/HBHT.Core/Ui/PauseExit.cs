@@ -64,6 +64,9 @@ public enum PauseExitCode
 
     /// <summary>The short pause's Skip, over a cinematic: the cinematic is skipped, as B skips it. The port's own.</summary>
     Skip = 11,
+
+    /// <summary>The title menu's Update: the program updates itself to the newer release it found (docs/systems/updates.md). The port's own.</summary>
+    Update = 12,
 }
 
 /// <summary>
@@ -94,6 +97,8 @@ public sealed record PauseExit(PauseExitCode Code, CinematicRecord? Cinematic = 
     public static readonly PauseExit ToTitle = new(PauseExitCode.ToTitle);
 
     public static readonly PauseExit Skip = new(PauseExitCode.Skip);
+
+    public static readonly PauseExit Update = new(PauseExitCode.Update);
 
     /// <summary>The Theatre chose <paramref name="cinematic"/>.</summary>
     public static PauseExit Theatre(CinematicRecord cinematic) => new(PauseExitCode.Theatre, cinematic);

@@ -13,6 +13,7 @@ param(
     [string]$RepositoryUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY"
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'release-name.ps1')
 $maxCommits = 100
 $maxHeadline = 280
 
@@ -38,7 +39,9 @@ function Get-Headline([string]$subject) {
 }
 
 $lines = [System.Collections.Generic.List[string]]::new()
-$lines.Add("A beta of HBHT: it plays, with some rough edges left. HBHT doesn't include the game. When it first runs, you import your own ROM of Aidyn Chronicles: The First Mage.")
+# The opening says it's a beta while releases are called so (tools/release-name.ps1).
+$opening = if ($ReleaseStage -eq 'beta') { 'A beta of HBHT: it plays, with some rough edges left. ' } else { '' }
+$lines.Add("$($opening)HBHT doesn't include the game. When it first runs, you import your own ROM of Aidyn Chronicles: The First Mage.")
 $lines.Add('')
 $lines.Add('**Windows:** the `.msi` installs HBHT for everyone on the PC. The `-portable.zip` runs from wherever you unzip it and keeps its data there. ' +
     '**Linux:** unpack the `.tar.gz` and run `hbht`.')

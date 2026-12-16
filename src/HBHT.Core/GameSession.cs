@@ -676,7 +676,12 @@ public sealed class GameSession
         _trekZones = false;
         Title = new TitleScreen(Game,
             () => new SystemMenu(Game.Plugins, _playerSettings, Game.Party, _savesFolder, listSaves, Game.Flags.Get, screen: () => _menuHost.Screen,
-                title: true) { Cheat = (name, _) => Triggers.IsCode(name) },
+                title: true)
+            {
+                Cheat = (name, _) => Triggers.IsCode(name),
+                Version = _menuHost.Release is { } release ? $"HBHT {release}" : null,
+                NewerRelease = () => _menuHost.NewerRelease,
+            },
             sound => _menuHost.Cue(new MenuSoundCue(sound)), cards, skippable, place);
         Send(new Transition.ShowTitle(Title));
     }
@@ -759,6 +764,11 @@ public sealed class GameSession
         if (exit is { Code: PauseExitCode.Restart, Renderer: { } renderer })
         {
             Send(new Transition.Restart(renderer, FromTitle: true));
+            return;
+        }
+        if (exit.Code == PauseExitCode.Update)
+        {
+            Send(new Transition.InstallUpdate());
             return;
         }
         if (Game.Party.Leader is { } leader && exit.Name is { } name)

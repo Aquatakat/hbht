@@ -274,9 +274,15 @@ public partial class SystemTabView : Control
         switch (Menu.Page)
         {
             case SystemPage.List:
-                var top = RowsTop();
-                var row = (int)Math.Floor((at.Y - top + 2) / RowPitch);
-                return at.X >= ListCentre - 70 && at.X < ListCentre + 70 && row >= 0 && row < Menu.Items.Rows.Count ? row : null;
+                if (at.X < ListCentre - 70 || at.X >= ListCentre + 70)
+                    return null;
+                for (var i = 0; i < Menu.Items.Rows.Count; i++)
+                {
+                    var top = RowTop(i) - 2;
+                    if (at.Y >= top && at.Y < top + (Menu.Items.Rows[i] == SystemItem.Update ? UpdatePitch : RowPitch))
+                        return i;
+                }
+                return null;
             case SystemPage.Options when Menu.Options is { } options:
                 at -= OptionsShift(options);
                 var rows = OptionRows(options);
@@ -356,7 +362,18 @@ public partial class SystemTabView : Control
     /// </summary>
     private const int TitleListTop = 75, TitleRowsTop = 115, TitleRowPitch = 19, TitleListRows = 3;
 
-    private ScreenRect TitleListBox => new(94, 67, 226, 183 + (Menu.Items.Rows.Count - TitleListRows) * TitleRowPitch);
+    /// <summary>
+    /// The port's version line under the title's rows, a row's pitch under Quit Game, and Update under it, closer, as the user laid them out
+    /// (docs/systems/updates.md#the-title-menu): the two read as one note, set apart from the rows.
+    /// </summary>
+    private const int UpdatePitch = 13;
+
+    /// <summary>The list's rows bar Update, which goes under the version.</summary>
+    private int PlainRows => Menu.Items.Rows.Count(r => r != SystemItem.Update);
+
+    /// <summary>The title's box reaches a row's pitch further for the version, and Update's for Update.</summary>
+    private ScreenRect TitleListBox => new(94, 67, 226, 183 + (PlainRows - TitleListRows) * TitleRowPitch
+        + (Menu.Version is not null ? TitleRowPitch : 0) + (Menu.UpdateTo is not null ? UpdatePitch : 0));
 
     /// <summary>The name entry's box (<c>IntroMenu.ShowNameEntry</c>, <c>0x800437f8</c>): from 8 left of the grid, and from y 43 to 179.</summary>
     private static readonly ScreenRect NameBox = new(52, 43, 268, 179);
@@ -370,17 +387,25 @@ public partial class SystemTabView : Control
 
     private int RowPitch => Menu.Boxed ? TitleRowPitch : ListPitch;
 
+    /// <summary>The version line's top: where the next row would be.</summary>
+    private int VersionTop() => RowsTop() + PlainRows * RowPitch;
+
+    /// <summary>A row's top: the rows a pitch apart, and Update under the version.</summary>
+    private int RowTop(int row) => Menu.Items.Rows[row] == SystemItem.Update ? VersionTop() + UpdatePitch : RowsTop() + row * RowPitch;
+
     private void List()
     {
         CentredImage(MenuImages.MenuTitle, ListCentre, ListTop());
-        var y = RowsTop();
         var cursor = Menu.Pulse.Now(Style.CursorFrom, Style.CursorTo);
         for (var i = 0; i < Menu.Items.Rows.Count; i++)
         {
             var item = Menu.Items.Rows[i];
             var color = i == Menu.Items.Cursor ? cursor : Style.Text;
-            CentredText(Menu.Label(item), ListCentre, y + i * RowPitch, color);
+            CentredText(Menu.Label(item), ListCentre, RowTop(i), color);
         }
+        // The title's version, dimmed, which the cursor passes over.
+        if (Menu.Version is { } version)
+            CentredText(version, ListCentre, VersionTop(), Style.Blank);
         // The arrow to the Party tab; the title has no tabs.
         if (!Menu.Boxed)
             _ui.Image(this, MenuImages.SliderRight, ListArrow.X, ListArrow.Y, color: Style.Text);
@@ -560,7 +585,8 @@ public partial class SystemTabView : Control
             }
             if (row.Kind != OptionKind.Volume)
             {
-                CentredText(row.Label, centre, top, color);
+                // The title's Check for Updates, a choice among the links, with its value after it.
+                CentredText(row.Kind == OptionKind.Choice ? $"{row.Label}: {row.ValueName}" : row.Label, centre, top, color);
                 continue;
             }
             _ui.Text(this, _ui.Main, row.Label, OptionsLeft, top, color);

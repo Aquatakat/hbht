@@ -190,6 +190,12 @@ public sealed class Settings
     /// <summary>How far the mouse turns the camera and moves a battle's cursors, as a multiple of the runtime's (<c>Game.DragToStick</c>): 1x is a quarter of the drag it first had.</summary>
     public float MouseSensitivity { get; set; } = 1;
 
+    /// <summary>
+    /// Whether a release build asks GitHub for a newer release as it starts, which the title menu offers (docs/systems/updates.md). On by
+    /// default; the options' main page on the title turns it off.
+    /// </summary>
+    public bool CheckForUpdates { get; set; } = true;
+
     /// <summary>Whether the mouse's up raises the camera rather than lowering it, as moving it up looks up by default.</summary>
     public bool InvertMouseY { get; set; }
 

@@ -12,6 +12,7 @@ config_version=5
 
 config/name="HBHT"
 config/version="0"
+config/release="dev"
 run/main_scene="res://Main.tscn"
 config/project_settings_override="user://renderer.cfg"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")

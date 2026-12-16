@@ -123,6 +123,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         hud.AddChild(_overlay);
         hud.AddChild(_message);
         AddChild(hud);
+        // GitHub's latest release, asked for once a run as the cards play, which the title menu offers (docs/systems/updates.md).
+        Views.ProgramUpdates.Check(_settings.CheckForUpdates);
 
         var options = LaunchOptions.Parse(CommandLine.Args());
         DecideRecording(options);
@@ -1184,6 +1186,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
             case Transition.Quit:
                 Quit();
                 break;
+            case Transition.InstallUpdate:
+                InstallUpdate();
+                break;
             case Transition.ToTitle:
                 ToTitle();
                 break;
@@ -1262,6 +1267,12 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
             return new ScreenInfo(size.X, size.Y, usable.X, usable.Y, window.X, window.Y, RefreshRate(screen), Renderers.Running);
         }
     }
+
+    /// <summary>The release this is, which the title menu shows under its list.</summary>
+    string? IPauseMenuHost.Release => Views.ProgramUpdates.Name;
+
+    /// <summary>A newer release the check found, which the title menu offers.</summary>
+    string? IPauseMenuHost.NewerRelease => Views.ProgramUpdates.Newer?.Name;
 
     /// <summary>A screen's refresh rate to the nearest hertz, or 60 if the system doesn't say.</summary>
     private static int RefreshRate(int screen) => DisplayServer.ScreenGetRefreshRate(screen) is var rate and > 0 ? (int)Math.Round(rate) : 60;
@@ -1362,6 +1373,24 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         if (_windowSave is { } pending && !pending.IsStopped())
             _settings.Save(DataPaths.Settings);
         GetTree().Quit();
+    }
+
+    /// <summary>
+    /// What the title menu's Update does once the game has gone, which the boot node sets: it shows the update page in the game's place
+    /// (docs/systems/updates.md#the-update-page). Without it, Update quits.
+    /// </summary>
+    public Action? Update { get; init; }
+
+    /// <summary>The title menu's Update (<see cref="Transition.InstallUpdate"/>): the settings are kept, and the boot node takes over.</summary>
+    private void InstallUpdate()
+    {
+        _settings.Save(DataPaths.Settings);
+        if (Update is null)
+        {
+            GetTree().Quit();
+            return;
+        }
+        Update();
     }
 
     /// <summary>Quit Game's Return to Title (<see cref="Transition.ToTitle"/>): the scene starts again on a new game, at the title's logo.</summary>

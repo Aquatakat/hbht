@@ -27,6 +27,12 @@ public enum SystemItem
 
     /// <summary>The short pause's over a cinematic, first in its list: the cinematic is skipped (<see cref="PauseExit.Skip"/>). The port's.</summary>
     Skip,
+
+    /// <summary>
+    /// The title's, under its version, once a newer release is found: the program updates itself to it (<see cref="PauseExit.Update"/>,
+    /// docs/systems/updates.md). The port's.
+    /// </summary>
+    Update,
 }
 
 /// <summary>
@@ -126,7 +132,7 @@ public sealed class SystemMenu
     public static readonly Rgba TextColor = PartyMenu.TextColor;
 
     /// <summary>The rows' strings, by <see cref="SystemItem"/>: common lines, but Credits, which the code spells out.</summary>
-    private static readonly int[] Lines = [160, 377, 161, 162, -1, 173, 378, 159, -1, -1];
+    private static readonly int[] Lines = [160, 377, 161, 162, -1, 173, 378, 159, -1, -1, -1];
 
     /// <summary>The quit box's choices, and what it says above them while there's progress to lose.</summary>
     public const string QuitToDesktop = "Quit to Desktop", ReturnToTitle = "Return to Title", Unsaved = "Unsaved progress will be lost.";
@@ -205,11 +211,35 @@ public sealed class SystemMenu
         {
             null when title => [SystemItem.NewGame, SystemItem.LoadGame, SystemItem.Options, SystemItem.Quit],
             null when rows is not null => rows,
-            null => [.. Enum.GetValues<SystemItem>().Where(i => i is not (SystemItem.Flee or SystemItem.NewGame or SystemItem.Skip))],
+            null => [.. Enum.GetValues<SystemItem>().Where(i => i is not (SystemItem.Flee or SystemItem.NewGame or SystemItem.Skip or SystemItem.Update))],
             true => [SystemItem.Options, SystemItem.Flee, SystemItem.Quit],
             false => [SystemItem.Options, SystemItem.Quit],
         });
         _page = new ListPage(this);
+    }
+
+    /// <summary>
+    /// The title's line under its list, dimmed, saying which release this is ("HBHT beta 4"), or null for none. Not a row: the cursor
+    /// passes over it.
+    /// </summary>
+    public string? Version { get; init; }
+
+    /// <summary>
+    /// The title's: the name of a newer release ("beta 5") once the program has found one, else null. The menu adds Update under its
+    /// version as it's found, which can be after the menu is up (<see cref="UpdateTo"/>).
+    /// </summary>
+    public Func<string?>? NewerRelease { get; init; }
+
+    /// <summary>The newer release Update offers, once it's in the list.</summary>
+    public string? UpdateTo { get; private set; }
+
+    /// <summary>Adds Update to the title's list as a newer release is found.</summary>
+    private void OfferUpdate()
+    {
+        if (!Title || UpdateTo is not null || NewerRelease?.Invoke() is not { Length: > 0 } name)
+            return;
+        UpdateTo = name;
+        Items.Rows = [.. Items.Rows, SystemItem.Update];
     }
 
     public Settings Settings { get; }
@@ -283,10 +313,11 @@ public sealed class SystemMenu
 
     /// <summary>A row's text: common lines, but Credits, which the code spells out, and Quit Game, the port's.</summary>
     public string Label(SystemItem item) => Lines[(int)item] is var line and >= 0 ? _text[line]
-        : item switch { SystemItem.Quit => "Quit Game", SystemItem.Skip => "Skip", _ => "Credits" };
+        : item switch { SystemItem.Quit => "Quit Game", SystemItem.Skip => "Skip", SystemItem.Update => $"Update to {UpdateTo}", _ => "Credits" };
 
     public void Step()
     {
+        OfferUpdate();
         PageAlpha = (byte)WidgetFade.In(PageAlpha, FadeStep);
         if (Outgoing is not null)
         {
@@ -570,6 +601,8 @@ public sealed class SystemMenu
                     return PauseExit.Skip;
                 case SystemItem.Quit when menu.Title:
                     return menu.Ended = PauseExit.Quit;
+                case SystemItem.Update:
+                    return menu.Ended = PauseExit.Update;
                 case SystemItem.Quit:
                     menu.AskQuit();
                     return null;

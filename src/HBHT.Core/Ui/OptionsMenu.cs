@@ -303,8 +303,17 @@ public sealed partial class OptionsMenu
         ];
         if (_inGame)
             rows.Add(Link("Rename Character", OptionLink.RenameCharacter, gapBefore: true));
+        else
+            rows.Add(Choice(UpdatesRow, ["On", "Off"], () => Settings.CheckForUpdates ? 0 : 1, v => Settings.CheckForUpdates = v == 0)
+                with { GapBefore = true });
         return rows;
     }
+
+    /// <summary>
+    /// The title's options' last row on the main page, set off as Rename Character is in a game: whether the program looks for a newer release
+    /// as it starts (<see cref="Settings.CheckForUpdates"/>), drawn with its value after it.
+    /// </summary>
+    public const string UpdatesRow = "Check for Updates";
 
     private static OptionRow Link(string label, OptionLink link, bool gapBefore = false) =>
         new(label, OptionKind.Link, () => 0, _ => { }, [], link, gapBefore);

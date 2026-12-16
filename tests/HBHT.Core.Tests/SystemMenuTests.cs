@@ -50,8 +50,10 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
 
         Assert.Equal(["Audio", "Video", "Enhancements", "Controls", "Rename Character"], options.Rows.Rows.Select(r => r.Label));
         Assert.Equal([false, false, false, false, true], options.Rows.Rows.Select(r => r.GapBefore));
-        // The title screen's has no rename, as the original's leaves out its GAME rows.
-        Assert.Equal(4, new OptionsMenu(new Settings(), inGame: false).Rows.Rows.Count);
+        // The title screen's has no rename, as the original's leaves out its GAME rows, but the port's Check for Updates in its place.
+        var title = new OptionsMenu(new Settings(), inGame: false);
+        Assert.Equal(["Audio", "Video", "Enhancements", "Controls", OptionsMenu.UpdatesRow], title.Rows.Rows.Select(r => r.Label));
+        Assert.True(title.Rows.Rows[^1].GapBefore);
     }
 
     [Theory]
@@ -600,7 +602,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron()));
         var system = new SystemMenu(fixture.Plugins, new Settings(), party, _saves);
 
-        Assert.Equal(Enum.GetValues<SystemItem>().Where(i => i is not (SystemItem.Flee or SystemItem.NewGame or SystemItem.Skip)), system.Items.Rows);
+        Assert.Equal(Enum.GetValues<SystemItem>().Where(i => i is not (SystemItem.Flee or SystemItem.NewGame or SystemItem.Skip or SystemItem.Update)), system.Items.Rows);
         Assert.Equal("L160", system.Label(SystemItem.LoadGame));
         Assert.Equal("L377", system.Label(SystemItem.SaveGame));
         Assert.Equal("Credits", system.Label(SystemItem.Credits));

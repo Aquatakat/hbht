@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using HBHT.Plugins;
+using HBHT.Plugins.Updates;
 using HBHT.Views;
 using Godot;
 using EditorNode = HBHT.Editor.Editor;
@@ -10,7 +12,8 @@ namespace HBHT;
 /// <summary>
 /// The program's main node (docs/systems/releases.md#one-program): HBHT is one program, which starts as the game, as the editor
 /// with <c>--edit</c> (which <c>hbht-editor</c> passes), or on the editor's import page when there's no current import, whose Play
-/// starts the game in the same window (runtime.md#with-no-import).
+/// starts the game in the same window (runtime.md#with-no-import). The title menu's Update brings it back to show the update page, and
+/// <c>--finish-update</c> is a folder install's new program putting itself in place (updates.md).
 /// </summary>
 /// <remarks>
 /// Each start is a method of its own, so a run loads only its own assemblies: the game's never loads the editor's or
@@ -28,9 +31,28 @@ public partial class Boot : Node
     /// <summary>A portable install's data folder is found before anything reads a path.</summary>
     static Boot() => AppFolder.Use();
 
+    /// <summary>The title menu's Update has reloaded the scene, for the update page.</summary>
+    private static bool _updating;
+
+    /// <summary>Whether this run has cleared what an update left beside the program.</summary>
+    private static bool _cleaned;
+
     public override void _Ready()
     {
-        if (CommandLine.Parse(CommandLine.Args()).ContainsKey(EditOption))
+        var args = CommandLine.Parse(CommandLine.Args());
+        if (args.TryGetValue(Installation.FinishOption, out var oldProcess))
+        {
+            FinishUpdate(oldProcess);
+            return;
+        }
+        if (!_cleaned && ProgramUpdates.AppFolder is { } app)
+        {
+            _cleaned = true;
+            Installation.CleanUp(app);
+        }
+        if (_updating && ProgramUpdates.Newer is { } release && ProgramUpdates.AppFolder is { } folder)
+            StartUpdate(release, folder);
+        else if (args.ContainsKey(EditOption))
             StartEditor();
         else if (BasePlugin.Diagnose(DataPaths.Plugins) is { } problem)
         {
@@ -42,7 +64,72 @@ public partial class Boot : Node
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void StartGame() => AddChild(new GameNode());
+    private void StartGame() => AddChild(new GameNode
+    {
+        Update = () =>
+        {
+            _updating = true;
+            GetTree().ReloadCurrentScene();
+        },
+    });
+
+    /// <summary>The update page in the game's place, whose Back starts the game again (updates.md#the-update-page).</summary>
+    private void StartUpdate(Release release, string app)
+    {
+        _updating = false;
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        var center = new CenterContainer();
+        center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        center.AddChild(new UpdatePage(release, ProgramUpdates.Kind, app, () => GetTree().ReloadCurrentScene()));
+        var layer = new CanvasLayer();
+        layer.AddChild(center);
+        AddChild(layer);
+        // --screenshot, as the import page takes it: the page after --wait seconds (2 by default), then the program quits.
+        var args = CommandLine.Parse(CommandLine.Args());
+        if (args.TryGetValue("screenshot", out var png))
+            _ = Screenshot(png, args.TryGetValue("wait", out var wait) ? double.Parse(wait, System.Globalization.CultureInfo.InvariantCulture) : 2);
+    }
+
+    private async Task Screenshot(string path, double seconds)
+    {
+        await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+        await CommandLine.Frames(this, 2);
+        var error = CommandLine.Save(GetViewport().GetTexture().GetImage(), path);
+        GetTree().Quit(error == Error.Ok ? 0 : 1);
+    }
+
+    /// <summary>
+    /// A Windows folder install's update, run as the new program, unpacked in the old one's <c>update\new</c>, without a window
+    /// (updates.md#replacing-the-files): once the old program has quit, its files are set aside and this one's copied in their place, and
+    /// the updated program starts. If they can't be, the old ones are put back and it starts as it was. Either way this one then quits.
+    /// </summary>
+    private void FinishUpdate(string oldProcess)
+    {
+        var package = Path.GetDirectoryName(OS.GetExecutablePath())!;
+        var update = Path.GetDirectoryName(package);
+        var app = update is null ? null : Path.GetDirectoryName(update);
+        var program = Installation.ProgramFile(OperatingSystem.IsWindows());
+        if (app is null || !File.Exists(Path.Combine(app, program)) || !string.Equals(Path.GetFileName(update), Installation.UpdateFolder,
+            StringComparison.OrdinalIgnoreCase))
+        {
+            GD.PrintErr($"--{Installation.FinishOption} runs from an install's {Installation.UpdateFolder}/{Installation.NewFolder}, not {package}.");
+            GetTree().Quit(1);
+            return;
+        }
+        if (int.TryParse(oldProcess, out var id) && !Installation.WaitForExit(id, TimeSpan.FromMinutes(1)))
+            GD.PrintErr($"The old program, process {id}, is still running; trying anyway.");
+        try
+        {
+            Installation.Apply(package, app, Path.Combine(update!, Installation.OldFolder), copy: true);
+            GD.Print($"Updated {app} to {ProgramUpdates.Name}.");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            GD.PrintErr($"The update couldn't replace the files in {app}, which are as they were: {e}");
+        }
+        Process.Start(new ProcessStartInfo(Path.Combine(app, program)) { UseShellExecute = false, WorkingDirectory = app })?.Dispose();
+        GetTree().Quit();
+    }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void StartEditor()

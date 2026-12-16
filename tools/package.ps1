@@ -4,6 +4,8 @@
 #   Windows: HBHT-beta-<n>-windows.msi and HBHT-beta-<n>-windows-portable.zip
 #   Linux:   HBHT-beta-<n>-linux-x86_64.tar.gz
 #
+# "beta <n>" is the release's name, from tools/release-name.ps1, which the game shows on its title menu.
+#
 # macOS isn't packaged (docs/systems/releases.md#macos).
 #
 # It fetches the pinned Godot into .tools/ (tools/godot-pin.ps1), builds HBHT's own export
@@ -32,11 +34,14 @@ $ProgressPreference = 'SilentlyContinue'
 
 . (Join-Path $PSScriptRoot 'godot-pin.ps1')
 . (Join-Path $PSScriptRoot 'godot-template.ps1')
+. (Join-Path $PSScriptRoot 'release-name.ps1')
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (-not $OutDir) { $OutDir = Join-Path $repo 'out/packages' }
 $OutDir = [IO.Path]::GetFullPath($OutDir)
 $platform = Get-HostPlatform
-$name = "HBHT-beta-$Version"
+$name = Get-ReleaseFileStem $Version
+# A local build without a number is a development build, which the game shows as such and never updates.
+$releaseName = if ($Version -gt 0) { Get-ReleaseName $Version } else { 'dev' }
 $work = Join-Path $OutDir "work-$platform"
 if ($platform -eq 'macos') { throw "macOS isn't packaged: docs/systems/releases.md#macos says why and how to bring it back" }
 
@@ -87,12 +92,14 @@ function Export-App($app, [string]$preset, [string]$target) {
             Invoke-Native dotnet @('new', 'sln', '--format', 'sln', '-n', $app.Project, '-o', $dir)
             Invoke-Native dotnet @('sln', $sln, 'add', (Join-Path $dir "$($app.Project).csproj"))
         }
-        # The version: Godot gives it to the Windows file and product versions.
+        # The version: Godot gives it to the Windows file and product versions. Beside it, the release's name, which the
+        # title menu shows and Godot leaves alone (application/config/release).
         $text = [Text.Encoding]::UTF8.GetString($original)
-        $versioned = [regex]::Replace($text, '(?m)^config/version="[^"]*"', "config/version=`"$Version`"")
-        if ($versioned -eq $text -and $text -notmatch "(?m)^config/version=`"$Version`"") {
-            throw "$projectFile has no config/version line"
+        if ($text -notmatch '(?m)^config/version="[^"]*"' -or $text -notmatch '(?m)^config/release="[^"]*"') {
+            throw "$projectFile has no config/version or config/release line"
         }
+        $versioned = [regex]::Replace($text, '(?m)^config/version="[^"]*"', "config/version=`"$Version`"")
+        $versioned = [regex]::Replace($versioned, '(?m)^config/release="[^"]*"', "config/release=`"$releaseName`"")
         [IO.File]::WriteAllText($projectFile, $versioned)
         # The template, which the preset names for the run (custom_template/release).
         if ($script:template) {

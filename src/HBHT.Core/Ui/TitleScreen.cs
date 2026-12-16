@@ -234,9 +234,9 @@ public sealed class TitleScreen
                     Menu.Sideways(by);
             }
             Menu.Step();
-            if (Menu.Ended is { Code: PauseExitCode.Quit or PauseExitCode.Restart } quit)
+            if (Menu.Ended is { Code: PauseExitCode.Quit or PauseExitCode.Restart or PauseExitCode.Update } quit)
             {
-                // Quit Game, the port's, ends the title at once, with no fade, and so does a change of renderer, which restarts.
+                // Quit Game, the port's, ends the title at once, with no fade, and so do a change of renderer, which restarts, and Update.
                 Phase = TitlePhase.Leaving;
                 Exit = quit;
             }

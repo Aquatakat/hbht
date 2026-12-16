@@ -80,6 +80,9 @@ public abstract record Transition
     /// <summary>Quit Game, in the pause menu or the title's (<see cref="PauseExit.Quit"/>): the program ends.</summary>
     public sealed record Quit : Transition;
 
+    /// <summary>The title menu's Update (<see cref="PauseExit.Update"/>): the game ends, and the program updates itself (docs/systems/updates.md).</summary>
+    public sealed record InstallUpdate : Transition;
+
     /// <summary>Quit Game's Return to Title (<see cref="PauseExit.ToTitle"/>): this game ends, and the title shows over a new one, at its logo.</summary>
     public sealed record ToTitle : Transition;
 
