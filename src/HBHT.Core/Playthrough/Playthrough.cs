@@ -544,6 +544,29 @@ public sealed partial class Playthrough
         PickLocks = pickLocks, Rest = Resting, Triggers = Triggers, Dress = Outfitting, Waits = WaitsForTheHour, Shun = (Goal as CoverGoal)?.Shun,
     });
 
+    /// <summary>
+    /// How far a place is from the player, as the crow flies within his map set; another map set's is 10,000 on, since only a teleporter
+    /// gets there. No distance where either is unknown.
+    /// </summary>
+    public static float Distance(Place? at, Place? here)
+    {
+        if (at is not { } a || here is not { } h)
+            return 0;
+        return a.MapSet == h.MapSet ? System.Numerics.Vector3.Distance(a.Feet, h.Feet) : 10_000 + a.Feet.Length() / 100;
+    }
+
+    /// <summary>Where an action's place is: a map object's position, or a chunk's middle; null if it's nowhere.</summary>
+    public static Place? PositionOf(PluginSet plugins, RecordId place)
+    {
+        if (place.Type == RecordTypes.Chunk)
+        {
+            if (plugins.TryGet<ChunkRecord>(place) is not { } chunk || plugins.TryGet<MapSetRecord>(chunk.MapSet) is not { } set)
+                return null;
+            return new Place(chunk.MapSet, set.Origin(chunk) + new System.Numerics.Vector3(set.CellSize / 2, 0, set.CellSize / 2));
+        }
+        return WorldGraph.PlacementOf(plugins, place);
+    }
+
     private Place? Here() => Host.Session is { Mode: GameMode.Trek } s ? new Place(s.Trek.Chunks.MapSet.Id, s.Trek.Player.Feet) : null;
 
     /// <summary>Why the run is out of its game ticks or its wall time, and whether it was the wall time; null if it isn't.</summary>
@@ -695,7 +718,7 @@ public sealed partial class Playthrough
     /// <summary>
     /// After a roll went against a step, the game starts again on the save from before it, and is saved and loaded where the player stands
     /// once a try (<see cref="PlaythroughHost.SaveAndLoad"/>), so that the world's random stream rolls anew. Standing doesn't move it:
-    /// stage 9's 17 ticks a try played every try's roll the same. Whether it did.
+    /// standing 17 ticks a try played every try's roll the same. Whether it did.
     /// </summary>
     private bool LoadBefore(string save, int tries)
     {
