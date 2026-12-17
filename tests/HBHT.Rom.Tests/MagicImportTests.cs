@@ -1,3 +1,6 @@
+using HBHT.Core.Characters;
+using HBHT.Core.Combat;
+using HBHT.Core.Magic;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using HBHT.Rom.Db;
@@ -9,6 +12,8 @@ namespace HBHT.Rom.Tests;
 /// <summary>The spells', potions' and casting's records the importer writes as facts (ADR 0020), checked against the ROM and 1.0's code.</summary>
 public sealed class MagicImportTests(Na10Import fixture)
 {
+    private PluginSet Set => fixture.Data.Set;
+
     private IReadOnlyList<SpellRecord> Spells => fixture.Data.Set.All<SpellRecord>(RecordTypes.Spell);
 
     private SpellRecord Get(int id) => fixture.Data.Set.Get<SpellRecord>(RecordIds.Spell(id));
@@ -270,5 +275,32 @@ public sealed class MagicImportTests(Na10Import fixture)
         Assert.Equal([0.5f, 0.75f, 1.25f, 1.5f], factors.ByMoon);
         Assert.Equal([0.75f, 1.25f, 1.25f, 0.75f, 0.75f], factors.ByPartOfDay);
         Assert.Equal((0.1f, 0.75f, 1.25f), (factors.Improvement, factors.SameAspect, factors.OtherAspect));
+    }
+
+    [Fact]
+    public void DarknessAndLightHoldNightAndMiddayAndTheAiCastsThemToChangeIt()
+    {
+        var rules = CharacterRules.From(Set);
+        PartOfDayEffect Hold(int spell) => Set.Get<SpellRecord>(RecordId.Hex(RecordTypes.Spell, spell))!.Effects!.OfType<PartOfDayEffect>().Single();
+        // Night for Darkness and midday for Light: the part held (EffectRules), the sky (SpellFx) and the AI's test (SpellValues).
+        foreach (var (effect, night) in new[] { (Hold(0x0316), true), (Hold(0x032D), false) })
+        {
+            Assert.Equal(night ? PartOfDay.Night : PartOfDay.Midday, effect.Part);
+            Assert.Equal(night ? 1.0f : 0.5f, effect.SkyHour / 24f);
+            foreach (var now in Enum.GetValues<PartOfDay>())
+                Assert.Equal((now == PartOfDay.Night) != night, SpellValues.ChangesAspects(rules, now, effect.Part));
+        }
+        // Each takes the other's records off, and not its own.
+        Assert.NotEqual(Hold(0x0316).Part, Hold(0x032D).Part);
+    }
+
+    [Fact]
+    public void TheLocksLevelsAre1Point0s()
+    {
+        var thief = Set.Get<SkillRecord>(((SkillId)Skill.Thief).Record)!;
+        Assert.NotNull(thief.Checks!.Lock);
+        // The most a lock can be, and the moderate and very hard levels.
+        Assert.Equal(new LockLevels(10, 3, 6), thief.Checks.LockLevels);
+        Assert.All(Set.All<SkillRecord>(RecordTypes.Skill).Where(s => s.Id != thief.Id), s => Assert.Null(s.Checks?.LockLevels));
     }
 }

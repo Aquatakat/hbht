@@ -62,8 +62,8 @@ public static class TestRoms
 
     /// <summary>
     /// The checkpoint with this file name, or a skip if there is none: the empty name <see cref="Checkpoints"/> gives, or a file that isn't there.
-    /// Each is read once and shared (<see cref="AresCheckpoint"/> is read-only): the formula vectors build a battle from one apiece, and
-    /// reading its 8.5 MB afresh each time, on every core at once, kept the collector busy.
+    /// Each is read once and shared (<see cref="AresCheckpoint"/> is read-only): reading its 8.5 MB afresh for each test, on every core at
+    /// once, keeps the collector busy.
     /// </summary>
     public static AresCheckpoint Checkpoint(string name)
     {

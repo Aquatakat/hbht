@@ -5,8 +5,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Tests;
 
 /// <summary>
-/// The skills' actions carried out from their records (docs/systems/characters.md#skill-actions): what a mod can change, beyond the base game's numbers the parity
-/// test holds them to.
+/// The skills' actions carried out from their records (docs/systems/characters.md#skill-actions): what a mod can change, beyond the base game's numbers.
 /// </summary>
 public class SkillActionTests
 {

@@ -14,115 +14,16 @@ namespace HBHT.Rom.Tests;
 
 /// <summary>
 /// A battle's setup and ending as the importer writes them (docs/systems/combat.md#the-arenas, #in-and-out, saves.md#map-objects-memory):
-/// the arenas' spawns, fleeing by where a battle comes from, the chest byte, map objects' memory, the Goblin Ambush's spared loss and whose
-/// death loses, against the port's code for them before they came out of it, which this keeps a copy of.
+/// Sholeh's spawn, fleeing by where a battle comes from, the chest byte, map objects' memory, the Goblin Ambush's spared loss and whose
+/// death loses, and the core's tests' hand-made copies of them.
 /// </summary>
-public sealed class BattleSetupParityTests(Na10Import fixture)
+public sealed class BattleSetupTests(Na10Import fixture)
 {
     private PluginSet Set => fixture.Data.Set;
 
     private CombatRecord Combat => Set.Singleton<CombatRecord>();
 
     private SpawnRules Spawns => Combat.Spawns!;
-
-    /// <summary><c>Battle.Spawn</c> as it was: the effective collision byte an ambush's 2, the set 4 − the pace, and the old roll's 2 for no one.</summary>
-    private static (string Name, int Direction) OldSpawn(int collisionByte, bool ambush, int animation, bool party, bool reserve, int letter, int roll,
-        IRandom random)
-    {
-        var bytes = ambush ? 2 : collisionByte;
-        var direction = !party && bytes == 0 ? random.Range(5, 7) : random.Range(1, 3);
-        int set = reserve ? 0 : (byte)(4 - animation);
-        var good = true;
-        if (bytes == 2)
-        {
-            good = false;
-            if (party)
-            {
-                if (roll == 0)
-                    set = animation == 3 ? 3 : 4;
-                else if (roll == 1 && animation != 0)
-                    set++;
-                else if (roll >= 4 && animation != 3)
-                    set--;
-            }
-        }
-        if (!party)
-            good = !good;
-        return (string.Create(CultureInfo.InvariantCulture, $"{(good ? "good" : "bad")}{set}{(char)('a' + letter)}"), direction);
-    }
-
-    /// <summary><c>TrekLoop.AniByte</c> as it was.</summary>
-    private static int OldPace(int request) => request switch
-    {
-        Body.Run => 3,
-        Body.Walk => 2,
-        Body.Sneak => 1,
-        _ => 0,
-    };
-
-    /// <summary><c>TrekLoop.TalkByte</c> as it was.</summary>
-    private static int OldTalkByte(Vector3 party, Vector2 heading, Vector3 player)
-    {
-        var distance = Vector3.Distance(party, player);
-        var ahead = party + Vector3.Normalize(new Vector3(heading.X, 0, heading.Y)) * distance;
-        return Vector3.Distance(ahead, player) < distance ? 0 : 1;
-    }
-
-    [Fact]
-    public void EverySpawnIsNamedAndFacesAsItWasWithTheSameDraw()
-    {
-        var count = 0;
-        // Collision bytes past the three 1.0 has (scripts set 0 and 2) play as 1's; rolls 0 to 6, and none, which was 2.
-        foreach (var bytes in new[] { 0, 1, 2, 3, 7 })
-        foreach (var ambush in new[] { false, true })
-        foreach (var pace in new[] { 0, 1, 2, 3 })
-        foreach (var (party, reserve) in new[] { (true, false), (false, false), (false, true) })
-        foreach (var letter in new[] { 0, 1, 2, 3 })
-        foreach (var roll in new int?[] { null, 0, 1, 2, 3, 4, 5, 6 })
-        {
-            foreach (var seed in new uint[] { 1, 0x3DBB6CD, 0xDEADBEEF })
-            {
-                var (oldRandom, newRandom) = (new Lcg(seed), new Lcg(seed));
-                var old = OldSpawn(bytes, ambush, pace, party, reserve, letter, roll ?? 2, oldRandom);
-                var now = Battle.SpawnOf(Spawns, Spawns.ApproachOf(ambush ? Spawns.Ambush : bytes), pace, party, reserve, letter, roll, newRandom);
-                Assert.Equal(old, now);
-                Assert.Equal(oldRandom.Seed, newRandom.Seed);
-                count++;
-            }
-        }
-        Assert.Equal(5 * 2 * 4 * 3 * 4 * 8 * 3, count);
-    }
-
-    [Fact]
-    public void TheSetsTheReservesLookThroughAndEverySpawnNameAreTheOldOnes()
-    {
-        Assert.Equal([0, 1, 2, 3, 4], Spawns.Reserves);
-        var old = from good in new[] { true, false } from set in Enumerable.Range(0, 5) from letter in Enumerable.Range(0, Battle.OnField)
-            select string.Create(CultureInfo.InvariantCulture, $"{(good ? "good" : "bad")}{set}{(char)('a' + letter)}");
-        var now = from good in new[] { true, false } from set in Spawns.AllSets from letter in Enumerable.Range(0, Battle.OnField)
-            select Spawns.PointName(good, set, letter);
-        Assert.Equal(old, now);
-    }
-
-    [Fact]
-    public void AHuntersPaceAndATalksByteAreAsTheyWere()
-    {
-        for (var request = 0; request < 64; request++)
-            Assert.Equal(OldPace(request), Spawns.PaceOf(request));
-        var party = new Vector3(10, 0.5f, 10);
-        for (var degrees = -180; degrees <= 180; degrees += 3)
-        {
-            var angle = degrees * MathF.PI / 180;
-            foreach (var reach in new[] { 0.5f, 1.5f, 7f })
-            {
-                var player = party + new Vector3(MathF.Cos(angle), 0.2f, MathF.Sin(angle)) * reach;
-                foreach (var heading in new[] { Vector2.UnitX, Vector2.Normalize(new Vector2(-1, 2)) })
-                    Assert.Equal(OldTalkByte(party, heading, player), TrekLoop.TalkByte(Spawns, party, heading, player));
-            }
-        }
-        // A conversation talked into its party's fight wrote byte 0, as BattleSetup.Against did.
-        Assert.Equal(0, Spawns.Front);
-    }
 
     [Fact]
     public void SholehStartsAtTheLetterDAsShedid()

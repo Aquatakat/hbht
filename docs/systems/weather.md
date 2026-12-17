@@ -135,7 +135,7 @@ The user chose each of these.
 
 #### On the records
 
-1.0 has all of this as literals; the importer writes them onto the weather record, and `WeatherParticles` reads them. `TrekLookParityTests` holds them to the code they replaced and to 1.0's.
+1.0 has all of this as literals; the importer writes them onto the weather record, and `WeatherParticles` reads them. `TrekLookTests` holds them to 1.0's code.
 
 - **The fields** and their 1.0 addresses are on `PrecipitationArea` (where it falls) and `PrecipitationLook` (how each looks); rain and snow have the same in 1.0. `above` and `aboveLess` give the centre's height as `above − (I − aboveLess)` in single precision, 1.0's order, which isn't always 9 − I to the bit.
 - **Validation** (`WorldRules`) refuses a nearest below 0 or past the spread, and a splash's life outside 1 to 32767, which a particle holds.

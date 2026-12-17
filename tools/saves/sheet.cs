@@ -9,7 +9,7 @@ using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using HBHT.Plugins.Saves;
 
-// Edits the party's sheets, the gold and the clock of a save, for a user check (combat parity's setups):
+// Edits the party's sheets, the gold and the clock of a save, for a user check:
 //   dotnet run tools/saves/sheet.cs -- <in.json> <out.json> [--gold <n>] [--hour <h[:mm]>] [--days <n>]
 //       [--member <name or entity hex>
 //           [--stats <stat>=<n>,...] [--current <stat>=<n>,...] [--skills <skill>=<n>,...]

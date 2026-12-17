@@ -1,3 +1,5 @@
+using HBHT.Core.Characters;
+using System.Text.Json;
 using System.Numerics;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -338,5 +340,17 @@ public sealed class CombatImportTests(Na10Import fixture)
         Assert.Equal(["Oriana"], Entities.Where(e => e.TrainsFree).Select(e => e.Name));
         Assert.Single(fixture.Data.Set.All<ItemRecord>(RecordTypes.Item), i => i.Weapon?.StrikesInMelee == true);
         Assert.Equal("Spikes", fixture.Data.Set.All<ItemRecord>(RecordTypes.Item).Single(i => i.Weapon?.StrikesInMelee == true).Name);
+    }
+
+    [Fact]
+    public void TheImportedHittingTiersAndCastCriticalAre1Point0s()
+    {
+        Assert.Equal([4, 9, 17, 24, 28, 32, 36, 39], Set.Get<StatRecord>((Stat.Strength).Record).Tiers);
+        Assert.All(Stat.Original.Where(s => s != Stat.Strength), s => Assert.Null(Set.Get<StatRecord>((s).Record).Tiers));
+        // The core's tests' hand-made copy is the import's.
+        Assert.Equal(JsonSerializer.Serialize(HitData.Hitting, PluginJson.Options),
+            JsonSerializer.Serialize(Set.Singleton<CombatRecord>().Hitting, PluginJson.Options));
+        Assert.Equal(HitData.CastCritical, Set.Singleton<MagicRecord>().Casting.Critical);
+        Assert.True(Set.Validate().IsClean);
     }
 }
