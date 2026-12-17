@@ -22,18 +22,15 @@ using Godot;
 namespace HBHT.Game;
 
 /// <summary>
-/// The runtime (roadmap M1, M2): loads the installed plugins and a game, a new one or a save, and
-/// walks the player through a map set. It never reads the ROM; <c>hbht import &lt;rom&gt;</c> writes
-/// the base plugin it loads (ADR 0001).
+/// The runtime (docs/systems/runtime.md): the host of the game the core plays (<see cref="GameSession"/>). It loads the installed
+/// plugins and a game, a new one or a save, steps the session once per 60 Hz tick in the physics process, and draws what each tick
+/// left, trek, a cut-scene, a battle, the menus, the title, a cinematic or the credits, carrying out the transitions it hands over.
+/// It never reads the ROM; <c>hbht import &lt;rom&gt;</c> writes the base plugin it loads (ADR 0001).
 /// </summary>
 /// <remarks>
-/// The player and camera are the core's port of the original, stepped once per 60 Hz tick in the
-/// physics process; Godot interpolates between ticks for display. Start opens the pause menu, and A
-/// uses the map object the player reaches (<see cref="MapObjectUse"/>).
-/// The command line's options are <see cref="LaunchOptions"/>, and what they and the debug keys drive is in Game.Debug.cs.
-/// F toggles the free camera, F3 the debug overlay, F5 the pace, F6 the sky's placement and F7 the
-/// UI screen's height, and F8 saves to <c>quick.json</c> in the saves folder. In a battle, F9 moves the radar between
-/// the log box and the screen's corner.
+/// The command line's options are <see cref="LaunchOptions"/>, and what they drive is in Game.Launch.cs. A debug build's keys: F
+/// toggles the free camera, F3 the overlay (Game.Overlay.cs), F5 the pace, F6 the sky's placement and F7 the UI screen's height,
+/// and F8 saves to <c>quick</c> in the saves folder. In a battle, F9 moves the radar between the log box and the screen's corner.
 /// </remarks>
 public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
 {
@@ -100,8 +97,37 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
     /// <summary>What plays: the music, map objects' sounds and one-shots, mixed by the core.</summary>
     private GameAudio? _audio;
 
-    /// <summary>The save the System tab loaded, which the scene starts again from.</summary>
-    private static SaveGame? _pendingSave;
+    /// <summary>
+    /// What a run hands the scene it starts again, as a save loaded from the menu or the title, a game over and Return to Title do
+    /// (<see cref="StartAgain"/>): the run's settings, which hold for the run, and where the scene starts. <see cref="_Ready"/> takes it once.
+    /// The command line's actions aren't in it: they're made once a run.
+    /// </summary>
+    /// <param name="Launch">The command line's settings, as the player has left them (<see cref="LaunchSettings"/>).</param>
+    /// <param name="PointLights"><c>--lights</c>.</param>
+    /// <param name="SpellFx"><c>--spell-fx</c>.</param>
+    /// <param name="BattlePlan"><c>--battle-plan</c>'s plan.</param>
+    /// <param name="TitlePlace">The fly-through the title shows next, kept from one title to the next as the original keeps its place (<c>Title.FlycamPlace</c>).</param>
+    private sealed record Relaunch(LaunchSettings? Launch, bool PointLights, bool SpellFx, Core.Combat.BattlePlan? BattlePlan, int TitlePlace)
+    {
+        /// <summary>The save the System tab or the title loaded, which the scene starts from.</summary>
+        public SaveGame? Save { get; init; }
+
+        /// <summary>Whether the scene starts on the title, on a new game, as after the game over or the ending's credits (<c>Game.Restart</c>).</summary>
+        public bool ToTitle { get; init; }
+
+        /// <summary>Whether that title starts at its logo, without the intro cards, as Quit Game's Return to Title does.</summary>
+        public bool TitleLogo { get; init; }
+    }
+
+    /// <summary>What the last run of the scene handed this one, or null for the program's first.</summary>
+    private static Relaunch? _relaunch;
+
+    /// <summary>Starts the scene again, handing it the run's settings and where it starts (<see cref="Relaunch"/>).</summary>
+    private void StartAgain(SaveGame? save = null, bool toTitle = false, bool titleLogo = false)
+    {
+        _relaunch = new Relaunch(_launch, _pointLights, _spellFx, _battlePlan, _titlePlace) { Save = save, ToTitle = toTitle, TitleLogo = titleLogo };
+        GetTree().ReloadCurrentScene();
+    }
 
     public override void _Ready()
     {
@@ -127,14 +153,17 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         Views.ProgramUpdates.Check(_settings.CheckForUpdates);
 
         var options = LaunchOptions.Parse(CommandLine.Args());
-        DecideRecording(options);
+        var relaunch = _relaunch;
+        _relaunch = null;
+        if (relaunch is null)
+            DecideRecording(options);
         // A save loaded from the menu starts where it stands, and the command line's presses aren't made again; so does the title
-        // the game over goes back to.
-        if (_pendingSave is not null || _toTitle)
+        // the game over goes back to. The run's settings carry on (Relaunch).
+        else
             options = options.OnlyScreenshot();
         try
         {
-            Start(options);
+            Start(options, relaunch);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or KeyNotFoundException or System.Text.Json.JsonException
             or ArgumentException)
@@ -149,19 +178,18 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
     /// <summary>
     /// Builds the game from the command line's options, in the order its parts need each other: the plugins and audio,
     /// the game, the sky, the session started where the game starts (<see cref="GameSession.Start"/>), the player's and
-    /// the camera's views, the UI over them, and the menus.
+    /// the camera's views, the UI over them, and the menus. A scene started again takes what the run before it handed on.
     /// </summary>
-    private void Start(LaunchOptions options)
+    private void Start(LaunchOptions options, Relaunch? relaunch)
     {
         var plugins = _plugins = _loadedPlugins ??= LoadPlugins();
         StartAudio(plugins);
         // A plain launch shows the title, as the game over and the ending's credits go back to it, over a new game that its New Game
         // begins.
-        var title = _pendingSave is null && (_toTitle || options.ShowsTitle);
-        if (title)
-            _newGame = true;
-        _toTitle = false;
-        var game = StartingGame(plugins, options);
+        var title = relaunch?.Save is null && (relaunch is { ToTitle: true } || options.ShowsTitle);
+        _titlePlace = relaunch?.TitlePlace ?? 0;
+        _battlePlan = relaunch?.BattlePlan;
+        var game = StartingGame(plugins, options, relaunch?.Save, newGame: title);
         // A new game plays what the title's New Game does (GameSession.StartNewGame): the opening, then its script. So does
         // a save of one loaded from the menu, which stands nowhere yet; a save made in play doesn't.
         var fresh = game.StartsAsNewGame && options.PlaysOpening && !title;
@@ -169,15 +197,15 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         var start = StartingPlace(plugins, game, options);
 
         BuildEnvironment();
-        _pointLights = options.PointLights;
-        _spellFx = options.SpellFx;
+        _pointLights = relaunch?.PointLights ?? options.PointLights;
+        _spellFx = relaunch?.SpellFx ?? options.SpellFx;
         options.SetTimeOfDay(game);
         // The flags over the time read the new one, and any plain flags --flags sets are set, such as --flags 5,11
         // for after the Kendall and ambush cut-scenes.
         game.Flags.MarkOutOfDate();
         options.SetFlags(game);
-        // The command line's settings are for this run, over the player's, and never kept.
-        _launch = new LaunchSettings(options, _settings);
+        // The command line's settings are for this run, the scene started again included, over the player's, and never kept.
+        _launch = relaunch?.Launch ?? new LaunchSettings(options, _settings);
         _playing = _launch.Session(_settings);
 
         // The game as the session is about to be made on it, for the recording's new segment (Game.Recording.cs).
@@ -216,9 +244,10 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         };
         AddChild(_resizeSettle);
         if (title)
-            StartTitle(options.TitleCards && !_titleLogo);
-        _titleLogo = false;
-        RunLaunchActions(options);
+            StartTitle(options.TitleCards && relaunch is not { TitleLogo: true });
+        // Once a run: the scene started again doesn't make them again.
+        if (relaunch is null)
+            RunLaunchActions(options);
         if (fresh)
         {
             _recording?.Event(new TapeEvent(TapeEventKind.StartNewGame));
@@ -238,14 +267,15 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         AddChild(new AudioOutput(_audio));
     }
 
-    /// <summary>The game the System tab's Load asked for, else the save or the new game the options ask for.</summary>
-    private GameState StartingGame(PluginSet plugins, LaunchOptions options)
+    /// <summary>
+    /// The save the System tab's or the title's Load asked for, else the save or the new game the options ask for: a new game whatever
+    /// the command line's save for the title, as the title's is.
+    /// </summary>
+    private static GameState StartingGame(PluginSet plugins, LaunchOptions options, SaveGame? loaded, bool newGame)
     {
-        var game = _pendingSave is { } pending ? GameState.Load(plugins, pending)
-            : options.Save is { } savePath && !_newGame ? GameState.Load(plugins, SaveFile.Read(savePath, plugins))
+        var game = loaded is not null ? GameState.Load(plugins, loaded)
+            : options.Save is { } savePath && !newGame ? GameState.Load(plugins, SaveFile.Read(savePath, plugins))
             : GameState.NewGame(plugins);
-        _newGame = false;
-        _pendingSave = null;
         foreach (var problem in game.Problems)
             GD.PushWarning(problem);
         return game;
@@ -637,7 +667,11 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
     /// <summary>One 60 Hz tick: the game's, which steps the pause menu too, then the menu's view on what it left.</summary>
     public override void _PhysicsProcess(double delta)
     {
-        BenchTick(Tick);
+        // Timed only while the bench runs, which makes a delegate of the tick.
+        if (_bench is null)
+            Tick();
+        else
+            BenchTick(Tick);
         TapeTicked();
         _menu?.Sync();
     }
@@ -733,7 +767,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         if (_pointLights)
             LightBodies();
         var motion = _player.Motion;
-        TrackPlayer(motion.Sphere.Position);
+        if (_overlay.Visible)
+            TrackPlayer(motion.Sphere.Position);
         // A fall that sends him back to safe ground is a jump, not a move.
         if (System.Numerics.Vector3.Distance(before, motion.Sphere.Position) > 2)
             ResetInterpolation();
@@ -915,7 +950,10 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
     public override void _Process(double delta)
     {
         BenchFrame();
-        BenchProcess(() => Process(delta));
+        if (_bench is null)
+            Process(delta);
+        else
+            BenchProcess(() => Process(delta));
     }
 
     /// <summary>A frame of the game's own: the chunks streamed round where it's watched from, faded and faced to the eye.</summary>
@@ -997,14 +1035,6 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
     }
 
     /// <summary>
-    /// A press: Godot's event becomes a <see cref="MenuAction"/> (<see cref="MenuStick.Translate"/>), the session sends it to
-    /// the mode that runs and says what it came to (<see cref="GameSession.Press"/>), and the views draw what changed. The
-    /// keyboard types into the pause menu's name entry first. Then the debug keys, where the mode leaves them: a cinematic,
-    /// the credits, a backdrop's page, a popup and a conversation take every press; the pause menu every one it has a use
-    /// for; a cut-scene and a battle let the free camera's and the overlay's keys through; and in trek anything the press
-    /// didn't do.
-    /// </summary>
-    /// <summary>
     /// Every event, before the views take theirs: whether the pointer moved (<see cref="Views.UiPointer.Watch"/>), and which the
     /// player is using in the menus, the mouse or a controller (<see cref="TrackPointer"/>).
     /// </summary>
@@ -1014,6 +1044,14 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         TrackPointer(e);
     }
 
+    /// <summary>
+    /// A press: Godot's event becomes a <see cref="MenuAction"/> (<see cref="MenuStick.Translate"/>), the session sends it to
+    /// the mode that runs and says what it came to (<see cref="GameSession.Press"/>), and the views draw what changed. The
+    /// keyboard types into the pause menu's name entry first. Then the debug keys, where the mode leaves them: a cinematic,
+    /// the credits, a backdrop's page, a popup and a conversation take every press; the pause menu every one it has a use
+    /// for; a cut-scene and a battle let the free camera's and the overlay's keys through; and in trek anything the press
+    /// didn't do.
+    /// </summary>
     public override void _UnhandledInput(InputEvent e)
     {
         if (RecordingKey(e))
@@ -1087,6 +1125,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         {
             _overlay.Visible = !_overlay.Visible;
             _cameraIntent.Visible = _overlay.Visible;
+            // Its speed is measured afresh from when it shows.
+            _track.Clear();
         }
         else if (e.IsActionPressed("toggle_pace") && _player is not null)
         {
@@ -1314,7 +1354,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
             session.Game.Label = null;
             SaveFile.Write(path, session.Game.Save());
             if (snapshot is not null)
-                Screenshot(snapshot).SavePng(SaveSlot.ScreenshotPath(path));
+                SaveSnapshot(snapshot).SavePng(SaveSlot.ScreenshotPath(path));
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -1325,7 +1365,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
     }
 
     /// <summary>The centre half of a view, cut to 4:3 and scaled to 208 × 156.</summary>
-    private static Image Screenshot(Image view)
+    private static Image SaveSnapshot(Image view)
     {
         var height = view.GetHeight() / 2;
         var width = Math.Min(view.GetWidth() / 2, height * 4 / 3);
@@ -1340,20 +1380,18 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
     /// </summary>
     private void LoadFrom(string path)
     {
+        SaveGame save;
         try
         {
-            _pendingSave = SaveFile.Read(path, _plugins);
+            save = SaveFile.Read(path, _plugins);
         }
         catch (Exception e) when (e is IOException or System.Text.Json.JsonException or InvalidDataException)
         {
             Say(e.Message);
             return;
         }
-        GetTree().ReloadCurrentScene();
+        StartAgain(save);
     }
-
-    /// <summary>Whether the scene starts again on a new game, whatever the command line's save, as the title's does.</summary>
-    private static bool _newGame;
 
     /// <summary>
     /// The game is over (<see cref="Transition.GameOver"/>): Alaron's death scene or the ending's credits have ended, and the game starts
@@ -1362,8 +1400,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
     private void GameOver()
     {
         GD.Print("The game is over: back to the title.");
-        _toTitle = true;
-        GetTree().ReloadCurrentScene();
+        StartAgain(toTitle: true);
     }
 
     /// <summary>Quit Game (<see cref="Transition.Quit"/>): the program ends, the window's size kept if it was waiting to be.</summary>
@@ -1393,24 +1430,14 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
     }
 
     /// <summary>Quit Game's Return to Title (<see cref="Transition.ToTitle"/>): the scene starts again on a new game, at the title's logo.</summary>
-    private void ToTitle()
-    {
-        _toTitle = _titleLogo = true;
-        GetTree().ReloadCurrentScene();
-    }
+    private void ToTitle() => StartAgain(toTitle: true, titleLogo: true);
 
-    /// <summary>Saves the game to <c>quick.json</c> in the saves folder, with where the player stands.</summary>
+    /// <summary>Saves the game to <c>quick</c> in the saves folder, as the System tab's Save does but without a picture (<see cref="SaveTo"/>).</summary>
     private void QuickSave()
     {
         _recording?.Event(new TapeEvent(TapeEventKind.NotePlace));
-        if (!_session!.NotePlace())
-        {
-            Say("Can't save: the player isn't in a chunk.");
-            return;
-        }
         var path = Path.Combine(DataPaths.Saves, "quick" + SaveFile.Extension);
-        SaveFile.Write(path, _session.Game.Save());
-        Say($"Saved to {path}");
+        Say(SaveTo(path, null) is { } error ? $"Can't save. {error}" : $"Saved to {path}");
     }
 
     /// <summary>Shows a message for a few seconds.</summary>

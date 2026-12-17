@@ -31,11 +31,17 @@ public partial class Game
     /// </summary>
     private void BeginCutScene()
     {
+        LeaveTrek();
+        _session!.BeginCutScene();
+    }
+
+    /// <summary>Trek's world has gone: the player's body and shadow go with it, and its chunks aren't built again.</summary>
+    private void LeaveTrek()
+    {
         _changed.Clear();
         _player!.Visible = false;
         if (_shadow is not null)
             _shadow.Visible = false;
-        _session!.BeginCutScene();
     }
 
     /// <summary>
@@ -46,10 +52,7 @@ public partial class Game
     {
         // Trek's world has gone, the player's body with it, however the cut-scene began: cued in trek, or at once, as after
         // a cinematic or another cut-scene.
-        _changed.Clear();
-        _player!.Visible = false;
-        if (_shadow is not null)
-            _shadow.Visible = false;
+        LeaveTrek();
         _stageView = new ChunkStreamerView(_plugins!, _models!, stage.Chunks, null, _shadowTexture) { Name = "Stage" };
         AddChild(_stageView);
         _camera!.Follow = scene.Camera;

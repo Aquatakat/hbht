@@ -98,12 +98,6 @@ public partial class ChunkStreamerView : Node3D
 
     public ChunkStreamer Chunks => _chunks!;
 
-    /// <summary>The ring's chunks as drawn, and those still building.</summary>
-    public int RingCount => _ringLoaded.Count;
-
-    /// <summary>How many chunks' scenery is building off the main thread.</summary>
-    public int BuildingCount => _building.Count;
-
     public override void _ExitTree()
     {
         if (_chunks is null)
@@ -463,9 +457,10 @@ public partial class ChunkStreamerView : Node3D
         _standIns[key] = scenery;
     }
 
-    // Whether a scene object is there is decided as its chunk loads, not every frame. The runtime
-    // plays with the Expansion Pak. The ring's actors start no emitters: they share the particles' pool with
-    // what's near, and are drawn only within their levels of detail, nearer than the ring.
+    /// <summary>
+    /// A chunk's scenery, with the scene objects that are there as it loads, which isn't decided again every frame. The ring's actors
+    /// start no emitters: they share the particles' pool with what's near, and are drawn only within their levels of detail, nearer than the ring.
+    /// </summary>
     private ChunkScenery Scenery(ChunkRecord chunk, LoadedMap map, bool ring) =>
         ChunkScenery.Load(_plugins!, _models!, Chunks.MapSet, chunk, o => map.IsActive(o.Index), map.Nearest, particles: !ring);
 

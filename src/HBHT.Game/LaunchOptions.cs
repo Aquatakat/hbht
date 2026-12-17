@@ -11,33 +11,6 @@ namespace HBHT.Game;
 /// one that's badly written fails where it would apply. <see cref="Game"/> reads the ones that say where and how a game
 /// starts; <c>Game.RunLaunchActions</c> carries out the ones that drive it.
 /// </summary>
-/// <remarks>
-/// <c>--save &lt;path&gt;</c> starts from a save (see docs/systems/saves.md), where it stands unless <c>--chunk</c> or
-/// <c>--at</c> say otherwise; <c>--set &lt;n&gt;</c> (default the new game record's, the overworld), <c>--chunk &lt;name&gt;</c> and
-/// <c>--at &lt;x&gt;,&lt;z&gt;</c> in the chunk's coordinates (default where a new game starts, I08 at 16, 62), <c>--yaw</c>
-/// in degrees for the way the player and camera face (0 looks along −Z), <c>--pitch</c> (negative looks down, default −15)
-/// and <c>--distance</c> for the camera, <c>--pace</c> for the player's speed (1 is the original's), <c>--movement
-/// original|smoother</c> for how he moves, <c>--fly
-/// &lt;x&gt;,&lt;y&gt;,&lt;z&gt;</c> to start with the free camera there in world coordinates, looking along <c>--yaw</c>
-/// and <c>--pitch</c>, <c>--time &lt;hours&gt;</c> for the time of day (a new game starts at 12), <c>--flags &lt;n&gt;,…</c>
-/// to set plain flags, <c>--weather rain|snow|fog|clear[,intensity[,fog]]</c> for the weather at once,
-/// <c>--precipitation &lt;scale&gt;</c> for that many times the original's raindrops and snowflakes, <c>--object-distance
-/// &lt;scale&gt;</c>, <c>--detail nearest</c>, <c>--lights off</c>, <c>--spell-fx off</c>, <c>--camera-mode outdoor|interior</c> for the original
-/// camera's mode (by default, what going through a door into the chunk gives), <c>--camera original|enhanced</c> for the options' Camera, and <c>--hold &lt;action&gt;,&lt;seconds&gt;</c>, which
-/// holds an input such as <c>move_forward</c> (join several with <c>+</c>, as in <c>move_forward+walk</c>), and
-/// <c>--screenshot &lt;png&gt;</c>, which saves the window after that and quits; with <c>--frames &lt;n&gt;</c>, the next n
-/// frames as rendered, in real time, as <c>&lt;png&gt;-000.png</c> on, and <c>--ui-screenshot &lt;png&gt;</c> trek's UI screen
-/// with it, in its own pixels. <c>--sky original</c> places the sky's sprites as
-/// the original does rather than projected. <c>--menu 1</c> opens the pause menu on the tab it last showed, <c>--menu
-/// system</c>, <c>party</c> or <c>world</c> on that tab, and <c>--menu loot</c> an empty loot window; <c>--ui-lines
-/// &lt;n&gt;</c> sets the UI screen's height, and <c>--press &lt;action&gt;,…</c> presses each action in turn, such as
-/// <c>pause,menu_member_left</c>. <c>--cutscene &lt;id&gt;</c> plays a cut-scene at once, as what starts it would,
-/// <c>--cinematic &lt;n&gt;</c> a cinematic, <c>--opening on|off</c> whether a new game plays its opening (by default, when
-/// no option says where to start or drives the run), and <c>--battle &lt;id&gt;</c> a battle with an encounter or an npc
-/// (<c>aidyn:mapobject/…</c>) where the player stands, or <c>--battle &lt;id&gt;,&lt;arena&gt;[,ambush]</c> one in that arena (its
-/// chunk's ID, or its name in the Battle arenas, such as <c>E11</c>), with <c>--radar box</c> to put the battle screen's radar in the
-/// log box.
-/// </remarks>
 public sealed class LaunchOptions(Dictionary<string, string> values)
 {
     /// <summary>The options in the arguments after <c>--</c>.</summary>
@@ -122,6 +95,7 @@ public sealed class LaunchOptions(Dictionary<string, string> values)
     /// <summary>The camera's pitch in degrees, negative looking down.</summary>
     public float Pitch => Number("pitch") ?? -15;
 
+    /// <summary>The camera's distance from the player, or null for the original's.</summary>
     public float? Distance => Number("distance");
 
     /// <summary><c>--camera-mode outdoor|interior</c>: the original camera's mode, or null for what going through a door into the chunk gives.</summary>
@@ -240,6 +214,7 @@ public sealed class LaunchOptions(Dictionary<string, string> values)
 
     // What drives the run.
 
+    /// <summary>The weather at once (<see cref="ForceWeather"/>).</summary>
     public string? Weather => Text("weather");
 
     /// <summary>Where to put the free camera in world coordinates, which also turns it on.</summary>
