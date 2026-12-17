@@ -65,18 +65,13 @@ tools/ghidra.ps1 run us Decompile.java 0x80078d14   # a script from tools/ghidra
 - **The import.** The code segment is extracted to `out/ghidra/<rom>.bin` and loaded raw at `0x80000400` as `MIPS:BE:64:64-32addr` with the o32 compiler spec. 1.0 loads `0x80000400`–`0x800E6620` (ROM `0x1000`–`0xE7220`) with BSS to `0x800F0EA0`; the debug build loads to `0x800F51A0` with BSS to `0x800FFA50`. `SetupN64.java` maps the BSS, low memory, the rest of RDRAM and the hardware registers so references to them resolve.
 - **The text** ends at `0x800CCEC0` in 1.0 and `0x800D6F80` in the debug build, with data after it. Besides what calls reach, `FindPointedFunctions.java` makes a function wherever data or a `lui` pair points into undisassembled text (vtables and callbacks), and from each remaining run that disassembles cleanly and returns, bookmarked as unreferenced (dead code, or code only the debug build calls). What stays undisassembled in 1.0 is chiefly the RSP microcode at `0x80000470`–`0x80002700`.
 - **The export** writes `<rom>.index.json`, the code index, and `<rom>.c`, every function's pseudocode, after `ApplySymbols.java` names functions and globals from the symbol map. It takes about half a minute a ROM.
+- **`Gaps.java`** lists the undisassembled runs of non-zero words in 1.0's text range, to check what analysis missed.
 - **The pseudocode** is cheaper to research from than the disassembly. Since the CPU is modelled as 64-bit, ints often show as `longlong`, and an address above `0x80000000` that's built by arithmetic can show as negative (`-0x7ff1d0c8` is `0x800E2F38`). The index's references and `n64dis.py` have the real address. Check a constant or a branch that matters against the disassembly.
 - **Ghidra misses many `lui` pairs,** a jump table's own address among them, so `ExportIndex.java` follows each `lui` through its function to the `addiu`, `ori`, load or store that completes it.
 
 ## Existing saves
 
-Mupen64Plus saves are in `%APPDATA%\Mupen64Plus\save`. Only `AIDYN_CHRONICLES (unknown rom).mpk` holds Aidyn data. Its four slots, all named "Alaron", are at the four story checkpoints' positions (below), and load on the debug ROM too. The playthrough used a hacked ROM with low-level enemies, so the party's stats, equipment and spells are below par for the story: good for flag, map and quest state, not for combat parity. `<1.0 rom basename> - story saves.pak` keeps the four as they were, for the tests, since the pak ares uses for 1.0 has saves written into it for checks ([below](#setting-up-a-check)). The pak's layout is in [saves](systems/saves.md#the-originals-save). The pak ares used for 1.0 (`<1.0 rom basename>.pak`), with the saves written into it for the user's checks, was lost on 2026-11-13; rewrite those from the story pak ([below](#setting-up-a-check)).
-
-A Mupen `.mpk` is four 32 KB paks back to back. ares keeps one 32 KB Controller Pak beside the ROM as `<rom basename>.pak`, in the same raw layout, so converting means taking the first 32 KB:
-
-```bash
-head -c 32768 "AIDYN_CHRONICLES (unknown rom).mpk" > "roms/Aidyn Chronicles - The First Mage (U) (V1.0) [!].pak"
-```
+`<1.0 rom basename> - story saves.pak`, in `roms/`, holds the user's four story saves (A before the final encounter, B before Shamsuk's Tower, C before Rooughah, D in Terminor), all named "Alaron", which the tests read and the checks start from. They were played on a hacked ROM with low-level enemies, so the party is below par for the story: good for flag, map and quest state, not for combat parity. The pak's layout is in [saves](systems/saves.md#the-originals-save). ares keeps one 32 KB Controller Pak beside each ROM as `<rom basename>.pak`, which the checks write into ([below](#setting-up-a-check)).
 
 ## Setting up a check
 
@@ -90,7 +85,7 @@ A check far into the story needn't be played to. A save of the port's is edited 
    - `sheet.cs <in> <out> --gold <n> --hour <h[:mm]> --days <n> --member <name> --stats <stat>=<n>,… --current <stat>=<n>,… --skills <skill>=<n>,… --spells <spell>=<level>,… --forget <spell,…|all> --weapon|--armor|--shield <item|none> --gear <item,…|none> --exp <total>[/<spendable>]` edits the party's sheets, the gold and the clock, each `--member`'s options until the next. Items and spells go by name or ID. It refuses what the pak's sheet can't hold (Stamina to 255, Endurance and Level to 63, the other stats to 31, skills to 14, spell levels 1–15) and a spell the original's load would drop: only unschooled ones and the member's school's (Star for Chaos), and Alaron's Elemental, Naming and Necromancy too. It prints the party as the save loads.
    - `flags.cs <save> <n,…>` prints flags, derived ones included, as the save loads: check the object's enabling flag holds, and that what should be hidden is.
 4. **Write it:** `hbht save to-pak <rom> <save> <slot>`. Close ares first, since it writes its pak back as it closes. The command keeps the pak as it was (`<pak>.<time>.bak`), and the story saves stay untouched in `- story saves.pak`, which the tests read. Tell the user which slot holds which save.
-5. **For the runtime,** the same JSON loads with `tools/godot.ps1 --path src/HBHT --save <path>`. Keep it in the gitignored `out/` (the checks' saves are in `out/user-checks/`; combat parity's, in `out/parity/saves/`, were lost on 2026-11-13) and give the user the path: what Claude writes under `%LOCALAPPDATA%` lands in the Claude app's private copy, not the data folder the user's runtime reads.
+5. **For the runtime,** the same JSON loads with `tools/godot.ps1 --path src/HBHT --save <path>`. Keep it in the gitignored `out/` (the checks' saves are in `out/user-checks/`) and give the user the path: what Claude writes under `%LOCALAPPDATA%` lands in the Claude app's private copy, not the data folder the user's runtime reads.
 
 When the user reports back, the finding goes in the system's doc and the item comes off [user-checks](user-checks.md). The port's fixes follow [ADR 0018](adr/0018-the-port-fixes-bugs-and-sets-enhancements.md) and, for the game's data, [ADR 0029](adr/0029-content-fixes-wait-for-a-bugfix-mod.md).
 
@@ -125,17 +120,19 @@ Entries 1 and 4–13 are null in the function table.
 
 ## Checkpoint library
 
-Save states are captured by the user playing, not scripted. They live in `roms/` and are named `<rom basename> - <label>.bsN`, made with ares v148. What exists now:
+Save states are captured by the user playing, not scripted. They live in `roms/` and are named `<rom basename> - <label>.bsN`, made with ares v148. What exists:
 
-- **1.0's "Before final encounter"** (slot A's position, chunk M06). Load it by label: `tools/ares.ps1 debug -Checkpoint "Before final encounter"`, which copies the named state to the ROM's `.bs9` slot and passes `--save-state 9`. Slot 9 is scratch, and the named files are never written. The ares slot convention is `<rom basename>.bsN`.
-- **The story pak**, `<1.0 rom basename> - story saves.pak`, the four story saves (A before the final encounter, B before Shamsuk's Tower in P17, C before Rooughah in B01, D in Terminor at G01), which the playthrough's tests start from (`StorySaves`).
-- **The port's saves of the checkpoints**, in `roms/checkpoints/`: what `hbht save from <checkpoint>` made of them (save format 1), the lost ones among them: the four story checkpoints and the debug build's (`AidynDebug.json`), `combat01.json` ("Combat 01, before"), and the user's own runtime saves (`Save N.json` with their screenshots, and named ones such as `every-spell.json` or `dire-wolves.json`). They hold what a save holds, not the RAM, so they start the runtime or a test at a place but can't stand in for a checkpoint in a test that reads 1.0's memory. The rat fight's party in `combat01.json` is slot A's exactly, sheets, gear and gold, which is why `TestBattles` builds it from slot A.
+- **1.0's "Before final encounter"** (slot A's position, chunk M06). Load it by label: `tools/ares.ps1 debug -Checkpoint "Before final encounter"`, which copies the named state to the ROM's `.bs9` slot and passes `--save-state 9`. Slot 9 is scratch, and the named files are never written.
+- **The story pak** ([above](#existing-saves)), which the playthrough's tests start from (`StorySaves`).
+- **The port's saves of the checkpoints**, in `roms/checkpoints/`: what `hbht save from <checkpoint>` made of them, those since lost among them (the other story checkpoints, the debug build's, `combat01.json`), and the user's own runtime saves. They start the runtime or a test at a place but can't stand in for a checkpoint in a test that reads 1.0's memory. The rat fight's party in `combat01.json` is slot A's exactly, which is why `TestBattles` builds it from slot A.
 
-On 2026-11-13 a worktree cleanup emptied `roms/` of the rest, which are gone: the other three story checkpoints for 1.0 and all four for the debug build, the 14 "Combat 01 … 14" states of one battle against ten rats (the checkpoints combat was read and checked from), and "Wanderers around H13" (a new game's Alaron standing in Overworld H13 at noon with 27 wanderers loaded, [wanderers](systems/wanderers.md#bodies-as-their-chunk-loads)). They can only come back by the user playing and capturing them again, so read the docs' findings from them as settled rather than checkable until then. The findings stand in [combat](systems/combat.md) and the rest.
+The other checkpoints the docs cite (the other story checkpoints, the debug build's, the 14 "Combat 01 … 14" states of one battle against ten rats, "Wanderers around H13") and the user's emulator screenshots are lost: read the findings from them as settled rather than checkable, until the user captures them again.
 
-### Emulator captures
+**A worktree's junctions.** In a worktree, `roms/` and `out/` can be junctions to the main checkout's. Remove them (`cmd /c rmdir <path>`, which deletes only the link) before the worktree goes: `git worktree remove` follows a junction and empties the folder it points to, which is how the checkpoints were lost.
 
-The user's screenshots of the original, for matching UI against. They live in `roms/` with the checkpoints, named for what they show (lost on 2026-11-13; the user can retake them), such as `menu-party-inventory-info.png` (the pause menu's Party tab with an item's details open). ares saves them at 2560 × 960, four times the 640 × 240 its video output gives (see [ui](systems/ui.md#the-screen)), so taking every fourth pixel both ways recovers that exactly; doubling its lines then shows it at 4:3.
+**Emulator screenshots.** ares saves them at 2560 × 960, four times the 640 × 240 its video output gives ([ui](systems/ui.md#the-screen)), so taking every fourth pixel both ways recovers that exactly; doubling its lines then shows it at 4:3.
+
+## Tools
 
 ### Reading the original's code: `tools/n64dis.py`
 
@@ -256,42 +253,20 @@ python tools/gdb/parity.py --summary out/parity/<run>/battle-01   # the entry po
 ```
 
 - **Reading them in C#:** `ParityLog` (`HBHT.Rom.Rig`) reads a battle's folder, and `AresCheckpoint.FromRdram` reads a dump as it reads a state.
-- **Cost:** a hardware watchpoint on the seed stops at every draw, about 15 ms each in ares. Most draws are `Weather.DriftWind`'s few a frame, so a battle runs at about 60% speed, and its frames run longer than at full speed (which the replay's cadence turns allow for, [combat parity](systems/combat-parity.md)). At night `SkyObjects.Draw` draws for its stars every frame, which would stop the game for seconds a frame, so the logger turns the watchpoint off from its entry to its return (`QUIET` in `tools/gdb/parity.py`) and logs none of its draws. They're cosmetic, and the replay sets the stream before each rules draw from the log, so it doesn't need them. Another cosmetic function that draws in a loop can go on the same list. Dumping RAM takes about 2 s, which the game waits out, and about 1.7 MB gzipped.
-- **Playing a setup:** the battles are set up as [above](#setting-up-a-check) and played by the user. The battle plays at about 60% speed and stops for 2 s as each turn begins, while trek runs at full speed. Save states aren't needed, as the RAM at each turn's start stands in for them, but one on the field before the battle saves walking there again. If 1.0 locks up, save a state before closing ares, so the RAM at the lock can settle it.
+- **Cost:** a hardware watchpoint on the seed stops at every draw, so a battle runs at about 60% speed (most draws are `Weather.DriftWind`'s) and stops about 2 s as each turn begins to dump RAM. At night `SkyObjects.Draw` draws for its stars every frame, so the logger turns the watchpoint off inside it (`QUIET` in `tools/gdb/parity.py`); another cosmetic function that draws in a loop can go on the same list.
+- **Playing a setup:** the battles are set up as [above](#setting-up-a-check) and played by the user. If 1.0 locks up, save a state before closing ares, so the RAM at the lock can settle it.
 - **Where a draw stops:** `Rng.Next` and `Float0To1` store the seed in their return's delay slot, so gdb stops with `$pc` already back in the caller, and `$ra` equal to it. `Rng.Below` stores it in the delay slot of its jump to `__udivdi3`, so a draw through `RandomExtensions.Range`, as every rule's is, stops at `__udivdi3`'s first instruction. The chain above it is unwound by each function's prologue: its start from the code index, then its `addiu sp, sp, -N` and `sw ra, off(sp)`, through the generator's own functions to the third caller outside them. gdb's own unwinder can't do this without symbols.
 - **A watchpoint's old and new values** don't come back in the text `gdb.execute(..., to_string=True)` returns. So the script reads the seed after each stop, and steps the generator back once for the old value.
 - **`Combat.Exit` runs every frame** and tears down only when `Combat.ExitRequested` is set. The script breaks at `0x80023090`, past that check.
-- **Entering mid-battle**, from a checkpoint or a state loaded during a battle, logs from there. A checkpoint that soon waits on a player's turn (the lost Combat 06, 10 and 11 did) shows the AI's turns and the cosmetic draws, not an action's.
+- **Entering mid-battle**, from a checkpoint or a state loaded during a battle, logs from there. A checkpoint that soon waits on a player's turn shows the AI's turns and the cosmetic draws, not an action's.
 
-### Replaying the original's AI: `tools/aivectors/`
+### Replaying the original's AI: `tools/aivectors/` (retired)
 
-`tools/aivectors/aivectors.py` wrote `tests/HBHT.Rom.Tests/CasterVectors.cs`, the table the casters' tests checked the port's casters and bosses against. **The tables it and `formulas.py` wrote (`CasterVectors.cs`, `CasterExtraVectors.cs`, the `Formulas/` tables) and the tests that read them were retired on 2026-11-13, when the checkpoints and parity logs they run on were lost; the tooling stays as tooling, and a rerun would need new captures and new tests.** It runs 1.0's own `ChooseSpellOrAttack`, `RunStyle` and `EnemyAI.Step` in a MIPS interpreter (`cpu.py`) over the RAM of the (lost) Combat 02 and 08–11 checkpoints, with each enemy caster built by the original's entity builder in a rat's place (`ovl.py`, `vec.py`, `vec2.py`). The cases are in `cases.py`, the one-off vectors (`ScoreSpellCells` by action slot, `SpellValue` by kind, `AICanCast`, the area danger, the morale spells) in `extras.py`, and `emit.py` writes the C# and a `vectors.json` with every case's full state. `emit_extra.py` wrote the one-off vectors (`aivectors.py --extras` reruns just those, about half a minute); the five `itemspell` cases wear a weapon as the armor or shield.
-
-```bash
-pip install capstone numpy
-python tools/aivectors/aivectors.py                  # every case, some minutes
-python tools/aivectors/aivectors.py --only Lugash    # a few cases, to out/aivectors/vectors.json only
-```
-
-- **Inputs:** the 1.0 ROM in `roms/` (or `HBHT_ROMS`, or `--roms`), whose code is disassembled with capstone and cached in the gitignored `out/aivectors/insns.pkl`, and the checkpoints' RDRAM through `bst.py`'s `load_rdram`.
-- **The output was checked in,** the inputs aren't. It is deterministic: running it again gives the same file.
-- **The interpreter** covers the integer and single/double float instructions these functions use, runs a function with `cpu.run(address, args)` and can replace one with a Python stub (`cpu.hooks`, in `sim.py`) for drawing, message queues and sounds. A case that hits an instruction it lacks stops with `unimpl`.
-
-**The formula vectors** (combat parity's, [combat-parity](systems/combat-parity.md#the-formula-vectors)) are the same interpreter made general: `formulas.py` runs a family of 1.0's combat functions (`families/<name>.py`) on a Combat checkpoint's or a parity log's RAM, with typed pokes (`state.py`) and the main stream's draws recorded by function and scripted by index (`draws.py`), and wrote `tests/HBHT.Rom.Tests/Formulas/<Family>Vectors.cs` for the retired `<Family>VectorTests`.
-
-```bash
-python tools/aivectors/formulas.py --list                # the families
-python tools/aivectors/formulas.py melee                 # every melee vector, about a second on 16 workers
-python tools/aivectors/formulas.py melee --only behind   # the vectors whose id has the text, printed, nothing written
-```
-
-- **Inputs:** as above, and for the vectors on a log's state, the parity logs in `out/parity/` (or `HBHT_PARITY`), lost. In a worktree, `roms/` and `out/parity/` can be junctions to the main checkout's. Remove the junctions (`cmd /c rmdir <path>`, which deletes only the link) before the worktree goes: `git worktree remove` follows a junction and empties the folder it points to, which on 2026-11-13 took the main checkout's ROMs, checkpoints, parity logs and Ghidra output.
-- **A source** is `cp05`, or `log:<session>/<battle>:<dump>` for a dump beside a log, read gzipped as `AresCheckpoint.FromRdram` reads it. A poke is `name:arg,…`, several joined by `|`: `mod`, `base` and `cur` for a stat's parts, `skill`, `place`, `face`, `height`, `daypart`, `troubadour`, `weapon`, `noshield`, `resist`, `aspect`, `effect` and `acted`, listed in `state.py`'s docstring.
-- **Draws:** `draws.d100(r)` is the raw value of a d100 that comes up `r`; a script sets the stream to the seed before the value (`draws.seed_before`) at that draw's index, and the port's `Lcg.BeforeDraw` can do the same.
+`tools/aivectors/` runs 1.0's own functions in a MIPS interpreter (`cpu.py`, `sim.py`, with Python stubs for drawing, message queues and sounds) over a checkpoint's or a parity log's RAM: `aivectors.py` the AI's (`ChooseSpellOrAttack`, `RunStyle`, `EnemyAI.Step`) with each caster built in a rat's place, and `formulas.py` a family of combat functions (`families/`) with typed pokes and scripted draws. It wrote test tables that the casters' and formula tests checked the port against ([combat parity](systems/combat-parity.md)). The tests and tables are retired, and the Combat checkpoints and parity logs it read are lost. A rerun needs new captures (`tools/parity.ps1` and the user's checkpoints), new tests to write into, and a way to set the port's stream before a draw, which the port no longer has. It needs `pip install capstone numpy`.
 
 ## Finding the original's code
 
-The project doesn't read the decomp ([ADR 0015](adr/0015-the-port-no-longer-reads-the-decomp.md)). A research run finds a system's code from what the project already knows and what the ROM and the checkpoints show, cheapest first:
+A research run finds a system's code from what the project already knows and what the ROM and the checkpoints show, cheapest first:
 
 1. **The docs.** Each system's doc cites the functions it ports with their 1.0 addresses, and the symbol map names them. Start from the nearest known function.
 2. **Strings.** The function that loads a string is near the code that uses it. That includes the debug build's file names and assert messages, such as `GetAttackActor(), Attack type %i is not defined!`, and the ROM's own string tables, such as the combat strings.
@@ -313,4 +288,4 @@ A name comes from the first of these that has one:
 
 Library code takes the C library's or the N64 SDK's public names (`memcpy`, `sprintf`, `osRecvMesg`), recognised by what the function does. In 1.0 the library is one run, `0x800B3B64`–`0x800CAE00`: libultra, libgu, libm, the printf family, the 64-bit divide helpers, the audio synthesizer and the Controller Pak code. The debug build has the same code at `+0x9F30`. The game's own string and memory functions (`memset`, `strcpy`, `strcmp`) sit apart, at `0x8008EF30`–`0x8008F644`.
 
-A name that the docs or the code cite only as the decomp's, whether in a `<c>` tag or in prose written before [ADR 0015](adr/0015-the-port-no-longer-reads-the-decomp.md), never goes in the map, even where it's apt. Leave those citations where they are, as credit.
+A name the docs or the code cite only as the decomp's (in a `<c>` tag or older prose) never goes in the map; the citation stays where it is, as credit.
