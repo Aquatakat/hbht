@@ -21,7 +21,7 @@ public class ShortPauseTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         var alaron = Characters.Create(Characters.Alaron());
         var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), alaron);
         var played = new List<RecordId>();
-        var pause = new ShortPause(over, rows => new SystemMenu(fixture.Plugins, new Settings(), party, Path.GetTempPath(), rows: rows), Sounds,
+        var pause = new ShortPause(over, rows => SystemMenu.ForShortPause(fixture.Plugins, new Settings(), party, Path.GetTempPath(), rows), Sounds,
             s => played.Add(s.Sequence));
         return (pause, played);
     }

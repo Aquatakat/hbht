@@ -293,8 +293,12 @@ public sealed class PauseMenu
         _member = party.Member;
         party.Combat = rules;
         Window = party;
-        System = new SystemMenu(_game.Plugins, _settings, _game.Party, _savesFolder, isSet: _game.Flags.Get, combat: _combat?.CanFlee,
-            screen: () => _host.Screen, unsaved: () => Unsaved) { Cheat = _cheat };
+        System = _combat is { CanFlee: var canFlee }
+            ? SystemMenu.ForCombat(_game.Plugins, _settings, _game.Party, _savesFolder, canFlee, isSet: _game.Flags.Get,
+                screen: () => _host.Screen, unsaved: () => Unsaved)
+            : SystemMenu.ForTrek(_game.Plugins, _settings, _game.Party, _savesFolder, isSet: _game.Flags.Get,
+                screen: () => _host.Screen, unsaved: () => Unsaved);
+        System.Cheat = _cheat;
         var (place, outdoors) = _where();
         World = new WorldMenu(_game.Plugins, _game, _mainFont ??= new TextLayout(_game.Plugins.Get<FontRecord>(RecordId.Decimal(RecordTypes.Font, 0))),
             place, outdoors);
