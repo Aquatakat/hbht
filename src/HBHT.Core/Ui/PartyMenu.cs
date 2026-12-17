@@ -135,9 +135,6 @@ public sealed partial class PartyMenu : IPartyWindow
     private RecordId? ShownIcon(EquipmentSlot slot) =>
         slot == EquipmentSlot.Weapon && Shown is { } member && Combat?.Held?.Invoke(member) is { } held ? held.Icon : Worn(slot)?.Item.Icon;
 
-    /// <summary>What a slot of the silhouette shows for a member.</summary>
-    public static RecordId SlotImage(EquipmentSlot slot, Character? member) => Worn(slot, member)?.Item.Icon ?? MenuImages.EmptySlots[(int)slot];
-
     /// <summary>What the member shown wears in a slot.</summary>
     public ItemInstance? Worn(EquipmentSlot slot) => Worn(slot, Shown);
 
@@ -171,15 +168,6 @@ public sealed partial class PartyMenu : IPartyWindow
 
         ItemInstance? Nth(ItemKind kind, int n) => equipment.Gear.OfType<ItemInstance>().Where(i => i.Item.Kind == kind).ElementAtOrDefault(n);
     }
-
-    /// <summary>The list showing's cursor row, if it has any rows.</summary>
-    public int Cursor => List switch
-    {
-        PartyList.Inventory => Inventory.Cursor,
-        PartyList.Stats => Stats.Cursor,
-        PartyList.Skills => Skills.Cursor,
-        _ => Spells.Cursor,
-    };
 
     /// <summary>
     /// Shows the next member, or with a negative step the one before: C-left shows the next and C-right the one before

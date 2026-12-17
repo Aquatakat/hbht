@@ -128,9 +128,6 @@ public interface ISystemPage
 /// </remarks>
 public sealed partial class SystemMenu
 {
-    /// <summary>The list's colour (<c>COLOR_RED1</c>).</summary>
-    public static readonly Rgba TextColor = PartyMenu.TextColor;
-
     /// <summary>The quit box's choices, and what it says above them while there's progress to lose.</summary>
     public const string QuitToDesktop = "Quit to Desktop", ReturnToTitle = "Return to Title", Unsaved = "Unsaved progress will be lost.";
 

@@ -73,9 +73,6 @@ public sealed class StoryTriggers
         }
     }
 
-    /// <summary>Every story trigger, by its map object.</summary>
-    public IReadOnlyDictionary<RecordId, StoryTrigger> All => _triggers;
-
     public StoryTrigger? Get(RecordId id) => _triggers.GetValueOrDefault(id);
 
     /// <summary>Whether a way's effects open a door's gates: the last word on a gate's flag is the value it wants, where it wasn't before.</summary>
@@ -111,10 +108,6 @@ public sealed class StoryTriggers
     /// <summary>Whether a trigger turns the player back in a state: it's working, and a way it would play there does.</summary>
     public bool Blocks(StoryTrigger trigger, PlanState state) =>
         trigger.Blocking.Count > 0 && Working(trigger, state) && WaysIn(trigger, state).Any(trigger.Blocking.Contains);
-
-    /// <summary>Whether a trigger turns the player back as the game stands.</summary>
-    public bool Blocks(RecordId id, GameState game) =>
-        Get(id) is { Blocking.Count: > 0 } trigger && Blocks(trigger, PlanState.From(_model, game));
 
     /// <summary>The ways a trigger would play as the game stands.</summary>
     public IReadOnlyList<int> WaysNow(RecordId id, GameState game) =>

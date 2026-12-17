@@ -41,9 +41,6 @@ public sealed class SaveMenu
     /// </summary>
     public const int SlideFrames = 30;
 
-    /// <summary>The list's colour, and its cursor's pulse, which is the System tab's (<c>COLOR_RED1</c> to <c>COLOR_PURPLE1</c>).</summary>
-    public static readonly Rgba TextColor = PartyMenu.TextColor;
-
     /// <summary>"Create New Save" and the blank slot's text (<c>COLOR_DARKBROWN</c>).</summary>
     public static readonly Rgba BlankColor = new(103, 70, 60, 255);
 

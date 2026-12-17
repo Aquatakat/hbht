@@ -81,7 +81,7 @@ public sealed partial class Battle
         var spell = source.Spell;
         if (!Casting.CanTarget(c, spell, t) || Casting.Requirement(spell, t.Sheet) != CastRefusal.None)
             return false;
-        if (c.Controlled && !AiCanCast(c, source, t))
+        if (c.Controlled && !AiCanCast(c, source))
             return false;
         if (spell.Targeting.Targets == Plugins.Records.SpellTargetCount.Self)
             return t == c;
@@ -133,7 +133,7 @@ public sealed partial class Battle
     /// cost at the casting level, a charge left on an item's, and the part of the day. (The target's requirement
     /// <see cref="CanCast"/> tests for everyone.)
     /// </summary>
-    private bool AiCanCast(Combatant c, SpellSource source, Combatant t)
+    private bool AiCanCast(Combatant c, SpellSource source)
     {
         if (source.IsItem && source.Item!.Charges is not > 0)
             return false;

@@ -55,9 +55,6 @@ public sealed class PlanState : IEquatable<PlanState>
     /// <summary>Who's in the party, in order.</summary>
     public IReadOnlyList<RecordId> Party => _party;
 
-    /// <summary>The items the model tracks (<see cref="QuestModel.TrackedItems"/>) that the party holds.</summary>
-    public IReadOnlyList<RecordId> Items => _items;
-
     /// <summary>The ending's credits have rolled.</summary>
     public bool Credits { get; }
 

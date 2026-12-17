@@ -59,8 +59,6 @@ public sealed class LensWorld
             _cells = [.. lists.Select(l => l is null ? [] : l.ToArray())];
         }
 
-        public int Count => _faces.Length;
-
         private static int Cell(float v, float origin, int n) => Math.Clamp((int)MathF.Floor((v - origin) / CellSize), 0, n - 1);
 
         /// <summary>The faces whose cells the box touches, each once; replaces what <paramref name="into"/> held.</summary>

@@ -506,8 +506,6 @@ public sealed class CombatGui
             Radar = radar,
         };
     }
-
-    private static readonly Rgba White = new(255, 255, 255, 255);
 }
 
 /// <summary>A filled rectangle on the UI screen (<c>Screen.FillRect</c>, <c>0x8009CBE8</c>), its colour blended by its alpha.</summary>
@@ -634,14 +632,6 @@ public sealed class CombatRadar
 
     /// <summary>The ring, its frame's place moved by (<paramref name="x"/>, <paramref name="y"/>).</summary>
     public HudSprite Ring(int x, int y) => new(RingImage, X - 30 + 1 + x, Y - 30 + 1 + y, 1, new Rgba(255, 255, 255, Alpha));
-
-    /// <summary>
-    /// The dots (<c>CombatRadar.Draw</c>, <c>0x8008DF04</c>), by slot, around the camera's owner (<see cref="Battle.CameraOwner"/>):
-    /// the current combatant, or the cursor's target while an attack is aimed. A body gone from the field has none. While a target is chosen (states 10, 11 and
-    /// 18), the dots of set B's selected pulse and the rest are dimmed. The frame's place is moved by
-    /// (<paramref name="x"/>, <paramref name="y"/>).
-    /// </summary>
-    public IReadOnlyList<HudFill> Draw(Battle battle, int x, int y, CombatState? state = null) => Dots(Entries(battle, state), x, y);
 
     /// <summary>
     /// What <see cref="Draw"/> draws its dots from: the camera's owner and where it stands, which way the camera looks, and each body on

@@ -789,19 +789,4 @@ public sealed class PauseMenu
         }
         Window.MoveCursor(by);
     }
-
-    // The keyboard in the name entry, before any key reaches the menu's actions: a printable key types its character, Backspace
-    // rubs out, Enter confirms and Escape cancels. Each is true if the name entry was up to take it.
-
-    /// <summary>Types a character into the name entry (<see cref="SystemMenu.TypeName"/>).</summary>
-    public bool TypeName(char c) => NameEntryOpen && System.TypeName(c);
-
-    /// <summary>Rubs the last letter out.</summary>
-    public bool RubOutName() => NameEntryOpen && System.RubOutName();
-
-    /// <summary>Confirms the name, as OK does.</summary>
-    public bool ConfirmName() => NameEntryOpen && System.ConfirmName();
-
-    /// <summary>Cancels the name entry.</summary>
-    public bool CancelName() => NameEntryOpen && System.CancelName();
 }

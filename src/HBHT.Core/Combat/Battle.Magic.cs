@@ -57,9 +57,6 @@ public sealed partial class Battle : IMagicHost
         Game.Weather.PartOfDay = StartPartOfDay;
     }
 
-    /// <summary>Whether Darkness or Light holds the part of the day (<c>World+5</c>), so it doesn't change and the weather doesn't roll.</summary>
-    public bool PartOfDayHeld => Game.Weather.PartOfDayLocks > 0;
-
     int IMagicHost.MoonPhase => Game.Clock.Moon.Phase;
 
     void IMagicHost.HoldWeatherClass(int weatherClass)
@@ -86,8 +83,6 @@ public sealed partial class Battle : IMagicHost
     public ActionText? PerformanceText { get; internal set; }
 
     bool IMagicHost.ReservesLeft => NextReserve < Enemies.Count;
-
-    Combatant? IMagicHost.CombatantOf(Character sheet) => Combatants.FirstOrDefault(c => c.Sheet == sheet);
 
     bool IMagicHost.Flee(Combatant combatant)
     {
@@ -146,8 +141,6 @@ public sealed partial class Battle : IMagicHost
     void IMagicHost.SenseAura(Combatant target, int level, SenseAuraEffect shows) => ShowAura(target, level, shows);
 
     void IMagicHost.RevealPhase(bool sun) => PhasesShown = sun ? PhasesShown with { Sun = true } : PhasesShown with { Moon = true };
-
-    void IMagicHost.Log(string line) => Write(line);
 
     /// <summary>The point <see cref="Cast"/> was given, for a cast outside the states; theirs is the aim's (<see cref="AimCentre"/>).</summary>
     private Vector2? _placed;

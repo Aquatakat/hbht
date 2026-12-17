@@ -86,9 +86,6 @@ public sealed class CombatMenu
     /// <summary>The pulse's length, up and back (<c>WidgetPulseMenu.Step</c>), and how fast the list scrolls to the cursor.</summary>
     public const int PulseSteps = 20, ScrollSpeed = 10;
 
-    /// <summary>The message's width.</summary>
-    public const int MessageWidth = 150;
-
     public CombatMenu(bool items, IReadOnlyList<CombatMenuRow> rows, string? empty, int cursor = -1)
     {
         Items = items;

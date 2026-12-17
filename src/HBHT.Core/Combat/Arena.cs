@@ -18,9 +18,6 @@ public sealed record Arena(MapSetRecord Set, ChunkRecord Chunk)
     /// <summary>Where the chunk's coordinates start in the map set.</summary>
     public Vector3 Origin => Set.Origin(Chunk.Row, Chunk.Column);
 
-    /// <summary>The chunk, for what asks where the battle is.</summary>
-    public RecordId Place => Chunk.Id;
-
     /// <summary>A reference point by its name, or null (<c>FindReferencePointName</c>, <c>0x8000B7C8</c>).</summary>
     public ReferencePointObject? Point(string name) =>
         Chunk.Objects.OfType<ReferencePointObject>().FirstOrDefault(p => p.Key == name);

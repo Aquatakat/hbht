@@ -30,9 +30,6 @@ public sealed class Relaxation
         }
     }
 
-    /// <summary>The actions it relaxes over.</summary>
-    public IReadOnlyList<int> Actions => _actions;
-
     /// <summary>What came true, when and by what.</summary>
     public sealed class Result
     {

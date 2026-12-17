@@ -31,8 +31,6 @@ public sealed class QuestPlanner
         }
     }
 
-    public QuestModel Model => _model;
-
     /// <summary>The story triggers, for <see cref="PassGoal"/>s; none if null.</summary>
     public StoryTriggers? Triggers { get; set; }
 

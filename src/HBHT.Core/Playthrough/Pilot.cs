@@ -82,8 +82,6 @@ public sealed class Pilot : IInputPolicy
 
     public PilotOptions Options { get; }
 
-    public WorldGraph Graph => _graph;
-
     /// <summary>The step being played, and what the pilot knows of it; null between steps.</summary>
     private Walk? _walk;
 

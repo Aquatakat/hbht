@@ -63,9 +63,6 @@ public sealed class WalkGraph
     public ReadOnlySpan<(int To, int Toggle)> GatedSteps(int i) =>
         (_hasGated[i >> 6] & (1UL << i)) != 0 && _gated.TryGetValue(i, out var steps) ? steps : default;
 
-    /// <summary>Every cell with a gated step from it.</summary>
-    public IEnumerable<int> GatedFrom => _gated.Keys;
-
     /// <summary>How many cells.</summary>
     public int Count => _x.Length;
 
@@ -313,14 +310,6 @@ public sealed class WalkGraph
     /// corner the open ground already goes round isn't the toggle's.
     /// </summary>
     private const int ShortCut = 8;
-
-    /// <summary>
-    /// Keeps a reach (made with <see cref="Reach.Options.Edges"/>) as a graph, with the explorations about its toggles, each with its
-    /// tripwire taken as gone off: a step one of them made from ground the reach or another exploration has into ground it alone
-    /// found, or between cells of the reach that are more than <see cref="ShortCut"/> of its steps apart, is a gated step of the
-    /// toggle; a step from ground it alone found is open, since only a gated step leads there.
-    /// </summary>
-    public static WalkGraph From(Reach reach, IReadOnlyList<(RecordId Tripwire, Reach Opened)>? opened = null) => From([reach], opened);
 
     /// <summary>As <see cref="From(Reach, IReadOnlyList{ValueTuple{RecordId, Reach}}?)"/>, with the ground a new game loads joined from several explorations of it.</summary>
     public static WalkGraph From(IReadOnlyList<Reach> bases, IReadOnlyList<(RecordId Tripwire, Reach Opened)>? opened = null)

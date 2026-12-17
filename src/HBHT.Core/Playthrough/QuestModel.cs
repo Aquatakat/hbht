@@ -104,9 +104,6 @@ public sealed class QuestModel
     /// <summary>The items whose holding the model follows: key items, and those a script checks for or takes.</summary>
     public IReadOnlyCollection<RecordId> TrackedItems => _itemIndex.Keys;
 
-    /// <summary>Everyone the model follows in or out of the party: the members, and anyone a script checks for, adds or removes.</summary>
-    public IReadOnlyCollection<RecordId> People => _memberIndex.Keys;
-
     /// <summary>The entities who can join, with their joined, left and died flags.</summary>
     public IReadOnlyDictionary<RecordId, MemberFlags> Members => _members;
 
@@ -684,9 +681,6 @@ public sealed class QuestModel
 
     /// <summary>Whether an action can never be done for its places: one the reach says nothing gets to (<see cref="IPlaceReach.Gates"/> null).</summary>
     public bool Unplaced(int action) => PlaceNeeds(action) is null;
-
-    /// <summary>The facts a forced action needs: its requirements alone, not its object's gates.</summary>
-    public IEnumerable<int> RequiresFacts(PlayerAction action) => action.Requires.Select(Fact).OfType<int>().Distinct();
 
     private void Index()
     {

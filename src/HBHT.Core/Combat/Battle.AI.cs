@@ -49,9 +49,6 @@ public sealed partial class Battle
     /// <summary>Where the walking body was a tick ago (<c>0x800E6850</c>).</summary>
     private Vector3 _walkedFrom;
 
-    /// <summary>The AI's path as it planned it: its corners, the goal last.</summary>
-    public IReadOnlyList<(int X, int Z)> PathOf(EnemyAI ai) => ai.PathLength is > 0 and < 144 ? _path[..ai.PathLength] : [];
-
     /// <summary>
     /// The party's danger to bunched enemies (<c>+0x12</c>): its flask's radius, or twice its best Fireball's casting level, a radius
     /// the AI spreads out by (<c>EnemyAI.AreaDanger</c>), set as the battle begins (<see cref="PartyDanger"/>). 0 for the

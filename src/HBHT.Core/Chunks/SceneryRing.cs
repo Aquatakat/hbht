@@ -48,9 +48,6 @@ public sealed class SceneryRing(GameState game, ChunkStreamer inner)
     /// </summary>
     public int Reach => Active && Extended && inner.Chunk(inner.Centre) is { Extended: true } ? ExtendedReach : 1;
 
-    /// <summary>The 3×3 it's drawn around.</summary>
-    public ChunkStreamer Inner => inner;
-
     /// <summary>A chunk's scenery has come into the ring.</summary>
     public event Action<ChunkRecord, LoadedMap>? Loaded;
 

@@ -110,9 +110,6 @@ public sealed partial class OptionsMenu
     /// <summary>The volume bars' empty part, drawn under the full part at a quarter of its alpha.</summary>
     public static readonly Rgba BarEmpty = new(100, 100, 100, 63);
 
-    /// <summary>The cursor's row's colour now.</summary>
-    public Rgba HighlightNow => Pulse.Now(TextColor, HighlightColor);
-
     private readonly bool _inGame;
     private readonly bool _renderer;
 

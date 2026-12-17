@@ -90,18 +90,12 @@ public sealed class PostBattleMenu : IPartyWindow
     /// <summary>The popups over the window: the refusal and the question, and C-down's details.</summary>
     public MenuOverlay Overlay { get; } = new();
 
-    /// <summary>A refusal, over everything, which A, B or C-down closes.</summary>
-    public MenuMessage? Message => Overlay.Message;
-
     /// <summary>The question that trains the row, Yes or No.</summary>
     public MenuChoice? Choice => Overlay.Choice;
 
     public bool HasPopup => Overlay.HasPopup || Party.HasPopup;
 
     public DetailsPane DetailsPane => Overlay.Details;
-
-    /// <summary>The colour the popups' cursors pulse to now.</summary>
-    public Rgba PopupHighlight => Overlay.Highlight;
 
     /// <summary>
     /// The two lines under the parchment (<c>PartyMenu.CostLines</c>): what raising the cursor's row costs, or MAX, blank with no row;

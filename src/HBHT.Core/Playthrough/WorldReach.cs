@@ -72,9 +72,6 @@ public sealed class WorldReach : IPlaceReach
 
     public Place From { get; }
 
-    /// <summary>The last round's flood.</summary>
-    public GateFlood Flood => FloodOf(_rounds[^1]);
-
     private GateFlood FloodOf(Round round) => round.Flood ??= Graph.Flood(From, round.Tolls);
 
     /// <summary>How many rounds of floods it took.</summary>

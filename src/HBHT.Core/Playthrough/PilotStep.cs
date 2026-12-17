@@ -51,16 +51,6 @@ public sealed record ExpectedEffect(EffectKind Kind, RecordId Id, bool Present =
 {
     public static ExpectedEffect FlagSet(RecordId flag) => new(EffectKind.Flag, flag);
 
-    public static ExpectedEffect FlagCleared(RecordId flag) => new(EffectKind.Flag, flag, false);
-
-    public static ExpectedEffect Joins(RecordId entity) => new(EffectKind.Member, entity);
-
-    public static ExpectedEffect Leaves(RecordId entity) => new(EffectKind.Member, entity, false);
-
-    public static ExpectedEffect Gains(RecordId item) => new(EffectKind.Item, item);
-
-    public static ExpectedEffect Loses(RecordId item) => new(EffectKind.Item, item, false);
-
     /// <summary>Whether the game is as expected.</summary>
     public bool Holds(GameState game) => Kind switch
     {

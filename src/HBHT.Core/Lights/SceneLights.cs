@@ -62,11 +62,5 @@ public sealed class SceneLights(int max)
     public IReadOnlyList<DirectionalLight> After(int skip) =>
         [.. _lights.Skip(skip).Select(l => new DirectionalLight(new Vector3(l.Colour.R, l.Colour.G, l.Colour.B) / 255, l.Toward))];
 
-    public void Clear()
-    {
-        _lights.Clear();
-        Kept = 0;
-    }
-
     private static int Brightness(Rgba c) => c.R * c.R + c.G * c.G + c.B * c.B;
 }

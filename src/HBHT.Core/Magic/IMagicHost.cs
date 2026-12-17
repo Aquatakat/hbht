@@ -39,9 +39,6 @@ public interface IMagicHost
     /// <summary>Whether reserves are still to come, while the most enemies disabled at once holds (<c>Combat+7 != 0xC</c>).</summary>
     bool ReservesLeft { get; }
 
-    /// <summary>The first combatant whose sheet is <paramref name="sheet"/>, if it's in the battle.</summary>
-    Combatant? CombatantOf(Characters.Character sheet);
-
     /// <summary>A combatant leaves as one who flees, if the battle allows it (<c>Combatant.Leave</c>). Whether it left.</summary>
     bool Flee(Combatant combatant);
 
@@ -74,7 +71,4 @@ public interface IMagicHost
     /// <param name="timer">How long the corrosion lasts, in the clock's ticks.</param>
     /// <param name="centre">The cell it bursts about; null for the target's.</param>
     void Burst(Combatant target, RecordId source, int damage, BlastEffect? blast, CorrodeEffect? corrode, uint timer, (int X, int Z)? centre);
-
-    /// <summary>A line for the battle's log.</summary>
-    void Log(string line);
 }

@@ -703,7 +703,7 @@ public sealed partial class Playthrough
                     BanHere(other, state);
             }
         }
-        AfterStep(action, before, startTick);
+        AfterStep(action, before);
         // A conversation leaves its npc standing where it ended, to be talked to again whatever their gates now say.
         _lingering = done && Model.Lingers(action.Index) && action.Place is { } npc
             && Host.Session.Trek.Wanderers.All.FirstOrDefault(w => w.Map.Record.ObjectId(w.Party.Index) == npc) is { } body ? (npc, body) : null;
@@ -837,7 +837,7 @@ public sealed partial class Playthrough
     }
 
     /// <summary>After a step: the battles' and the host's entries, and the milestones it came to, each with a save.</summary>
-    private void AfterStep(PlayerAction? action, Before before, long startTick)
+    private void AfterStep(PlayerAction? action, Before before)
     {
         var game = Game;
         // Battles over since the last step's: one still playing as a step runs out is told once it's over, undone or not.

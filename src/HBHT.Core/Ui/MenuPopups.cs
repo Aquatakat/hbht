@@ -118,9 +118,6 @@ public sealed class CraftingMenu(CraftingTask task, string title, IReadOnlyList<
     /// <summary>How far it's faded in or out: it opens from nothing, and takes presses only once it's open.</summary>
     public PopupFade Fade { get; } = fade ?? new();
 
-    /// <summary>Whether the rows are members, with their portraits.</summary>
-    public bool ListsMembers => ListsMembersOf(Task);
-
     private static bool ListsMembersOf(CraftingTask task) => task == CraftingTask.Members;
 
     private static ListLayout LayoutOf(CraftingTask task)
