@@ -34,15 +34,22 @@ public sealed class Lcg(uint seed = Lcg.BootSeed) : IRandom
     }
 }
 
+/// <summary>A stream whose every d100 (<c>RollD(1, 100)</c>) comes up the same number.</summary>
+public sealed class FixedRoll(int roll) : IRandom
+{
+    private readonly uint _next = D100(roll);
+
+    /// <summary>The value that makes a d100 come up <paramref name="roll"/>.</summary>
+    public static uint D100(int roll) => (uint)Math.Ceiling((roll - 1) * 4294967296.0 / 100);
+
+    public uint Next() => _next;
+}
+
 public static class RandomExtensions
 {
     /// <summary>A number from 0 to <paramref name="n"/> − 1: (n × next) >> 32 (<c>Random::MultiByB</c>). 0 draws nothing.</summary>
     public static uint Below(this IRandom random, uint n) => n == 0 ? 0 : (uint)((ulong)n * random.Next() >> 32);
 
-    /// <summary>
-    /// A number from <paramref name="a"/> to <paramref name="b"/> inclusive, in either order
-    /// (<c>Random::Range</c>). Equal bounds draw nothing.
-    /// </summary>
     /// <summary>
     /// A float between two, in either order, or the first with no draw if they're equal (<c>FloatRange</c>, <c>0x80093470</c>):
     /// what the weather and the particles draw their spreads with.
@@ -55,6 +62,10 @@ public static class RandomExtensions
         return random.Float(1) * (high - low) + low;
     }
 
+    /// <summary>
+    /// A number from <paramref name="a"/> to <paramref name="b"/> inclusive, in either order
+    /// (<c>Random::Range</c>). Equal bounds draw nothing.
+    /// </summary>
     public static int Range(this IRandom random, int a, int b)
     {
         if (a == b)

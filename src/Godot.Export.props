@@ -1,8 +1,8 @@
 <Project>
   <!--
-    How the two Godot projects publish when Godot exports them (docs/systems/releases.md#the-net-runtime).
-    The export publishes each project self-contained, with a whole .NET runtime of its own; trimming the
-    framework's assemblies to what the apps use takes that from about 85 MB to about 25.
+    How the Godot project (src/HBHT) publishes when Godot exports it (docs/systems/releases.md#the-net-runtime).
+    The export publishes it self-contained, with a whole .NET runtime of its own; trimming the framework's
+    assemblies to what the program uses takes that from about 85 MB to about 25.
   -->
   <PropertyGroup>
     <PublishTrimmed>true</PublishTrimmed>
@@ -18,8 +18,8 @@
     <!--
       Precompiled code beside the IL, so a battle's first ticks don't wait on the JIT. Trimming rewrites the framework's
       assemblies without the code the runtime pack ships them with, so this puts it back for them too. Only the publish
-      reads it. GodotSharp's, 9 MB an app, is in too (the user, Dec 6): each binding the game calls is compiled once at its
-      first call otherwise. Composite was larger still (one 38 MB image an app).
+      reads it. GodotSharp's, 9 MB, is in too: each binding the game calls is compiled once at its first call otherwise.
+      Composite was larger still.
     -->
     <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>

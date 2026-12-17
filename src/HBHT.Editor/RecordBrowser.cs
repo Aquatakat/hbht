@@ -98,7 +98,7 @@ public partial class RecordBrowser : Control
     /// <summary>The map set preview, for scripted screenshots.</summary>
     public MapSetView Map => _map;
 
-    /// <summary>Shows the Preview, Fields or Used by tab.</summary>
+    /// <summary>Shows the Preview, Fields, Used by or Atlas tab.</summary>
     public void SelectTab(string tab) => _tabs.CurrentTab = tab.ToLowerInvariant() switch { "fields" => 1, "used-by" => 2, "atlas" => 3, _ => 0 };
 
     /// <summary>Loads the plugins in a folder, as the runtime does: <c>aidyn.base</c> first, then the rest in <see cref="PluginSet.LoadOrder"/>.</summary>

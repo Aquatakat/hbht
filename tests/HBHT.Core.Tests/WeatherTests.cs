@@ -22,8 +22,7 @@ public class WeatherTests
     private static TerrainRecord Terrain(int n, int chance, float scale, bool snow = false) =>
         new(RecordId.Decimal(RecordTypes.Terrain, n), RecordId.Hex(RecordTypes.Image, 0), true, TerrainCamera.Outdoor, 0, chance, scale, snow);
 
-    /// <summary>The value that makes a d100 (<c>RollD(1, 100)</c>) come up <paramref name="roll"/>.</summary>
-    private static uint D100(int roll) => (uint)Math.Ceiling((roll - 1) * 4294967296.0 / 100);
+    private static uint D100(int roll) => Rng.FixedRoll.D100(roll);
 
     /// <summary>The value that makes a float from 0 to 1 come up about <paramref name="share"/>.</summary>
     private static uint Share(double share) => (uint)(share * 4294967295.0);

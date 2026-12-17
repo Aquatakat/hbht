@@ -9,63 +9,6 @@ using Godot;
 namespace HBHT.Editor;
 
 /// <summary>
-/// The characters the editor works with: an entity's sheet as its record starts it, or a copy of
-/// the editor's game's party to try things on.
-/// </summary>
-public static class EditorCharacters
-{
-    /// <summary>The character rules, or null if the plugins are older than the characters' records.</summary>
-    public static CharacterRules? Rules(PluginSet plugins)
-    {
-        try
-        {
-            return CharacterRules.From(plugins);
-        }
-        catch (Exception e) when (e is KeyNotFoundException or ArgumentException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>The items, or null if the plugins are older than the item records.</summary>
-    public static ItemCatalog? Items(PluginSet plugins)
-    {
-        try
-        {
-            return ItemCatalog.From(plugins);
-        }
-        catch (Exception e) when (e is KeyNotFoundException or ArgumentException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>An entity as its record starts it, with its True Name by the editor's flags, wearing its gear.</summary>
-    public static Character? Create(PluginSet plugins, CharacterRules rules, RecordId entity, EditorGame? game, ItemCatalog? items) =>
-        plugins.TryGet<EntityRecord>(entity) is { } record
-            ? Character.Create(record, rules, plugins.Get<SpellRecord>,
-                flag => game is not null && game.Network.IsSet(flag), items)
-            : null;
-
-    /// <summary>
-    /// A copy of the editor's game's party to try things on, with its gold and inventory, or for plugins
-    /// too old for a game, a new game's leader alone.
-    /// </summary>
-    public static Party CopyParty(PluginSet plugins, CharacterRules rules, EditorGame? game, ItemCatalog items)
-    {
-        if (game is not null)
-            return game.CopyParty();
-        var party = new Party(items);
-        if (plugins.TrySingleton<NewGameRecord>()?.Leader is { } id && Create(plugins, rules, id, null, items) is { } leader)
-            party.Add(leader);
-        return party;
-    }
-
-    /// <summary>A member of the editor's party as pages that try things on it name them: "New game Alaron", or a loaded game's member by name.</summary>
-    public static string Label(EditorGame? game, Character member) => game is { IsNewGame: false } ? member.Name : $"New game {member.Name}";
-}
-
-/// <summary>
 /// An entity's page: its character sheet, with its hit points, experience, attributes, skills,
 /// spells and equipment, and what raising each costs. Experience can be added, training tried after
 /// a battle or at a trainer, and items put on and taken off, with the core's rules. A party member's
@@ -434,26 +377,4 @@ public partial class CharacterPanel : PagePanel
     };
 
     private static string Modified(int modified, int @base) => modified == @base ? Num(modified) : $"{modified} ({modified - @base:+0;-0})";
-
-}
-
-/// <summary>
-/// An entity with no character sheet (docs/systems/characters.md#the-records): one from the original's dialogue entity table, a sign, an animal or a passer-by. It
-/// talks and walks, but can't fight or join the party.
-/// </summary>
-public partial class SpeakerPanel : PagePanel
-{
-    public SpeakerPanel(PluginCatalog catalog, EntityRecord entity, Action<RecordId> open) : base(catalog, open)
-    {
-        var name = new Label { Text = entity.Name };
-        name.AddThemeFontSizeOverride("font_size", 20);
-        Body.AddChild(name);
-        Line("No character sheet: it talks and walks, but can't fight or join the party.", Dim);
-        Line($"Notices the party at {entity.Perception}.");
-        if (entity.Body is { } body)
-            Body.AddChild(LinkButton(body.Actor, $"Its actor, at scale {body.Scale.ToString(CultureInfo.InvariantCulture)}"));
-        if (entity.Portrait is { } portrait)
-            Body.AddChild(LinkButton(portrait, "Its portrait"));
-        Line(entity.Sounds is null ? "Silent." : entity.Sounds.Footsteps is { } steps ? $"Its footsteps are {steps}." : "It makes no footsteps.", Dim);
-    }
 }

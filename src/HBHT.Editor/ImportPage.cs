@@ -2,6 +2,7 @@ using HBHT.Plugins;
 using HBHT.Rom;
 using HBHT.Rom.Import;
 using Godot;
+using static HBHT.Views.PageStyle;
 
 namespace HBHT.Editor;
 
@@ -13,11 +14,6 @@ namespace HBHT.Editor;
 /// </summary>
 public partial class ImportPage : VBoxContainer
 {
-    private static readonly Color Dim = new(0.65f, 0.65f, 0.65f);
-    private static readonly Color Problem = new(1f, 0.5f, 0.45f);
-    private static readonly Color Accent = new(0.27f, 0.49f, 0.78f);
-    private static readonly FontVariation Bold = new() { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = 0.7f };
-
     private readonly string _pluginsDirectory;
     private readonly Action? _playGame;
     private readonly LineEdit _rom = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, PlaceholderText = "The ROM file: .z64, .n64 or .v64" };
@@ -278,24 +274,12 @@ public partial class ImportPage : VBoxContainer
             _status.RemoveThemeColorOverride("font_color");
     }
 
-    private static Label Wrapped(string text) => new() { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-
     /// <summary>A fixed space between sections.</summary>
     private Control Gap(float height)
     {
-        var gap = new Control { CustomMinimumSize = new Vector2(0, height), MouseFilter = MouseFilterEnum.Ignore };
+        var gap = PageStyle.Gap(height);
         AddChild(gap);
         return gap;
-    }
-
-    /// <summary>A small dim label over a field.</summary>
-    private static Label Caption(string text)
-    {
-        var label = new Label { Text = text };
-        label.AddThemeFontOverride("font", Bold);
-        label.AddThemeFontSizeOverride("font_size", 15);
-        label.AddThemeColorOverride("font_color", Dim);
-        return label;
     }
 
     /// <summary>A choice of two, with what it means beneath, set in under the buttons' text.</summary>
@@ -311,49 +295,5 @@ public partial class ImportPage : VBoxContainer
         indent.AddThemeConstantOverride("margin_top", 6);
         indent.AddChild(text);
         into.AddChild(indent);
-    }
-
-    /// <summary>A rounded box around a section; with <paramref name="accentEdge"/>, a notice, edged on the left in the border's colour.</summary>
-    private static PanelContainer Boxed(Control content, Color fill, Color border, bool accentEdge = false)
-    {
-        var style = new StyleBoxFlat { BgColor = fill, BorderColor = border };
-        style.SetCornerRadiusAll(10);
-        style.SetContentMarginAll(20);
-        if (accentEdge)
-        {
-            style.BorderWidthLeft = 4;
-            style.SetContentMarginAll(14);
-            style.ContentMarginLeft = 18;
-        }
-        else
-            style.SetBorderWidthAll(1);
-        var box = new PanelContainer();
-        box.AddThemeStyleboxOverride("panel", style);
-        box.AddChild(content);
-        return box;
-    }
-
-    /// <summary>The page's one action, filled in the accent colour.</summary>
-    private static void Primary(Button button)
-    {
-        StyleBoxFlat Fill(Color color)
-        {
-            var style = new StyleBoxFlat { BgColor = color };
-            style.SetCornerRadiusAll(8);
-            return style;
-        }
-        button.AddThemeStyleboxOverride("normal", Fill(Accent));
-        button.AddThemeStyleboxOverride("hover", Fill(Accent.Lightened(0.12f)));
-        button.AddThemeStyleboxOverride("pressed", Fill(Accent.Darkened(0.15f)));
-        button.AddThemeStyleboxOverride("disabled", Fill(new Color(1, 1, 1, 0.08f)));
-        var focus = new StyleBoxFlat { DrawCenter = false, BorderColor = new Color(1, 1, 1, 0.75f) };
-        focus.SetBorderWidthAll(2);
-        focus.SetCornerRadiusAll(8);
-        button.AddThemeStyleboxOverride("focus", focus);
-        button.AddThemeColorOverride("font_color", Colors.White);
-        button.AddThemeColorOverride("font_hover_color", Colors.White);
-        button.AddThemeColorOverride("font_pressed_color", Colors.White);
-        button.AddThemeColorOverride("font_focus_color", Colors.White);
-        button.AddThemeFontOverride("font", Bold);
     }
 }
