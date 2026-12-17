@@ -17,7 +17,7 @@ public sealed class ChunkPlacementImportTests(Na10Import fixture)
         Assert.All(data.ChunkRecords, chunk =>
         {
             Assert.Equal(chunk.Id, index.At(chunk.MapSet, chunk.Row, chunk.Column));
-            Assert.Equal(new ChunkCell(chunk.MapSet, chunk.Row, chunk.Column), index.CellOf(chunk.Id));
+            Assert.Equal(new ChunkKey(chunk.MapSet, chunk.Row, chunk.Column), index.CellOf(chunk.Id));
             // The ID alone says it, which is how the plugin set finds a chunk without reading its file.
             Assert.Equal((chunk.MapSet, chunk.Row, chunk.Column), ChunkRecord.PlaceOf(chunk.Id));
             Assert.Equal(chunk.Id, ChunkRecord.IdOf(chunk.MapSet, chunk.Row, chunk.Column));

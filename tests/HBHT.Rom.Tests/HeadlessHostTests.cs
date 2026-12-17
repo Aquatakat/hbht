@@ -1,7 +1,6 @@
 using System.Numerics;
 using HBHT.Core;
-using HBHT.Core.Combat;
-using HBHT.Core.Playthrough;
+using HBHT.Core.Headless;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -12,13 +11,13 @@ namespace HBHT.Rom.Tests;
 /// The playthrough bot's headless host (docs/systems/playthrough.md, layer 3) on NA 1.0's data: a new game played with nobody at the
 /// controls, a cut-scene's choice taken and recorded, and a battle won outright through the game's own victory.
 /// </summary>
-public sealed class PlaythroughHostTests(Na10Import fixture, ITestOutputHelper output)
+public sealed class HeadlessHostTests(Na10Import fixture, ITestOutputHelper output)
 {
     private Na10Import.Loaded Data => fixture.Data;
 
     private static RecordId Script(int n) => RecordId.Hex(RecordTypes.Script, n);
 
-    private void Report(PlaythroughHost host)
+    private void Report(HeadlessHost host)
     {
         output.WriteLine(host.Clock.ToString());
         foreach (var t in host.Transitions)
@@ -32,7 +31,7 @@ public sealed class PlaythroughHostTests(Na10Import fixture, ITestOutputHelper o
     [Fact]
     public void ANewGameWithNobodyAtTheControlsPlaysTheOpeningAndItsCutSceneThenStandsInTrek()
     {
-        var host = PlaythroughHost.NewGame(Data.Set);
+        var host = HeadlessHost.NewGame(Data.Set);
         Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
         Report(host);
 
@@ -63,7 +62,7 @@ public sealed class PlaythroughHostTests(Na10Import fixture, ITestOutputHelper o
     [Fact]
     public void WithCinematicsWatchedTheOpeningPlaysToItsEndAndTheSameFollows()
     {
-        var host = PlaythroughHost.NewGame(Data.Set, PlaythroughOptions.Default with { SkipCinematics = false });
+        var host = HeadlessHost.NewGame(Data.Set, HeadlessOptions.Default with { SkipCinematics = false });
         Assert.Equal(HostRun.Done, host.RunUntilControl(30_000));
         var ended = host.Transitions.Single(t => t.Transition is Transition.EndCinematic);
         output.WriteLine($"The opening ended on tick {ended.Tick}.");
@@ -82,9 +81,9 @@ public sealed class PlaythroughHostTests(Na10Import fixture, ITestOutputHelper o
     }
 
     /// <summary>A new game played to trek, then script 0x039A cued from its object in I08, as walking into it would, and played out.</summary>
-    private PlaythroughHost PlayChoiceScene(IConversationPolicy? policy = null)
+    private HeadlessHost PlayChoiceScene(IConversationPolicy? policy = null)
     {
-        var host = PlaythroughHost.NewGame(Data.Set);
+        var host = HeadlessHost.NewGame(Data.Set);
         Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
         if (policy is not null)
             host.Conversations = policy;
@@ -125,7 +124,7 @@ public sealed class PlaythroughHostTests(Na10Import fixture, ITestOutputHelper o
     /// <summary>A every ten ticks until a conversation has turned a page, then nothing: talking to whoever the player faces.</summary>
     private sealed class TalkOnce : IInputPolicy
     {
-        public TickInput Next(PlaythroughHost host) =>
+        public TickInput Next(HeadlessHost host) =>
             host.Pages.Count == 0 && host.Clock.Ticks % 10 == 0 ? new TickInput(default, [MenuAction.Accept]) : TickInput.None;
     }
 
@@ -140,7 +139,7 @@ public sealed class PlaythroughHostTests(Na10Import fixture, ITestOutputHelper o
         Assert.Equal(Flag(3758), flag);
         var at = npc.Position + new Vector3(0, 2, 1.2f);
         var start = new GameStart(Data.Set.Get<MapSetRecord>(map.MapSet), map.Name, at, new Vector2(0, -1), SetDown: true);
-        var host = PlaythroughHost.From(GameState.NewGame(Data.Set), start: start, opening: false);
+        var host = HeadlessHost.From(GameState.NewGame(Data.Set), start: start, opening: false);
         host.Input = new TalkOnce();
         var gold = host.Game.Party.Gold;
         var exp = host.Game.Party.Slots[0]!.TotalExp;

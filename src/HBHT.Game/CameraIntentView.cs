@@ -2,7 +2,6 @@ using System.Globalization;
 using Godot;
 using HBHT.Core.Cameras;
 using HBHT.Core.Combat;
-using HBHT.Views;
 using N = System.Numerics;
 
 namespace HBHT.Game;

@@ -1,5 +1,4 @@
 using HBHT.Core.Characters;
-using HBHT.Core.Items;
 
 namespace HBHT.Core.Tests;
 

@@ -2,8 +2,8 @@ using System.Numerics;
 using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
-using HBHT.Rom.Graphics;
-using static HBHT.Rom.Graphics.ChunkCuts;
+using HBHT.Rom.Maps;
+using static HBHT.Rom.Maps.ChunkCuts;
 
 namespace HBHT.Rom.Tests;
 

@@ -1,4 +1,5 @@
 using HBHT.Core.Characters;
+using HBHT.Core.Headless;
 using HBHT.Core.Items;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Ui;
@@ -58,7 +59,7 @@ public sealed class Outfitting(IMenuPolicy? inner = null) : IMenuPolicy
     /// Opens the Party tab to dress the party, if the player has the controls in trek and the inventory holds something better for a
     /// member than what they wear: true if it did.
     /// </summary>
-    public bool TryDress(PlaythroughHost host)
+    public bool TryDress(HeadlessHost host)
     {
         var ticks = host.Clock.Ticks;
         if (_looked >= 0 && ticks - _looked < Every)
@@ -95,7 +96,7 @@ public sealed class Outfitting(IMenuPolicy? inner = null) : IMenuPolicy
     private RecordId? _buying;
     private readonly HashSet<RecordId> _unbought = [];
 
-    public MenuAction Press(PlaythroughHost host, PauseMenu menu)
+    public MenuAction Press(HeadlessHost host, PauseMenu menu)
     {
         if (Shopping && menu.Tab == PauseTab.Party && menu.Window is BarterMenu { Shop: { } shop } barter)
             return Shop(host, barter, shop);
@@ -164,14 +165,14 @@ public sealed class Outfitting(IMenuPolicy? inner = null) : IMenuPolicy
         return MenuAction.Accept;
     }
 
-    public int? Popup(PlaythroughHost host, TrekPopup popup) => Inner.Popup(host, popup);
+    public int? Popup(HeadlessHost host, TrekPopup popup) => Inner.Popup(host, popup);
 
     /// <summary>
     /// In a shop: the stock's row that gains the party most over the best it has of its kind (<see cref="Gain"/>), within the gold less
     /// <see cref="GoldReserve"/>, is bought by the stick to the stock, its row and A, one at a time; then B leaves. Outfitting puts it on
     /// after.
     /// </summary>
-    private MenuAction Shop(PlaythroughHost host, BarterMenu barter, Shop shop)
+    private MenuAction Shop(HeadlessHost host, BarterMenu barter, Shop shop)
     {
         if (++_presses > 2000)
         {

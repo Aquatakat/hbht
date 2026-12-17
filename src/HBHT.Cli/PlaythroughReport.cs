@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime;
 using HBHT.Core;
+using HBHT.Core.Headless;
 using HBHT.Core.Playthrough;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -221,7 +222,7 @@ internal static class PlaythroughReport
         Console.WriteLine($"{model.Actions.Count} actions over {model.Ways.Count} scripts, in {clock.Elapsed.TotalSeconds:F1} s; walk graphs in {graph.Fingerprint[..8]}'s cache");
         if (copies > 0)
             return Copies(plugins, model, graph, goal, options, save, report, copies);
-        var host = save is null ? PlaythroughHost.NewGame(plugins) : PlaythroughHost.From(GameState.Load(plugins, SaveFile.Read(save, plugins)));
+        var host = save is null ? HeadlessHost.NewGame(plugins) : HeadlessHost.From(GameState.Load(plugins, SaveFile.Read(save, plugins)));
         var run = new Playthrough(host, model, graph, goal, options) { Progress = Console.WriteLine };
         Console.WriteLine($"Goal: {goal}, from {(save is null ? "a new game" : Path.GetFileName(save))}; saves in {run.SavesFolder}");
         var result = run.Run();
@@ -247,7 +248,7 @@ internal static class PlaythroughReport
         var clock = Stopwatch.StartNew();
         var threads = Enumerable.Range(0, copies).Select(i => new Thread(() =>
         {
-            var host = save is null ? PlaythroughHost.NewGame(plugins) : PlaythroughHost.From(GameState.Load(plugins, SaveFile.Read(save, plugins)));
+            var host = save is null ? HeadlessHost.NewGame(plugins) : HeadlessHost.From(GameState.Load(plugins, SaveFile.Read(save, plugins)));
             var run = new Playthrough(host, model, graph, goal, options with { Saves = Path.Combine(folder, $"copy-{i}") });
             var result = results[i] = run.Run();
             if (report is not null)

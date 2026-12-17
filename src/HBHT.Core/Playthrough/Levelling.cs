@@ -1,4 +1,5 @@
 using HBHT.Core.Characters;
+using HBHT.Core.Headless;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
@@ -69,7 +70,7 @@ public sealed class Levelling(IMenuPolicy? inner = null, IReadOnlyList<Build>? b
     /// <summary>What this window refused, by member and what it was, left till it closes.</summary>
     private readonly HashSet<(RecordId Member, string What)> _refused = [];
 
-    public MenuAction Press(PlaythroughHost host, PauseMenu menu)
+    public MenuAction Press(HeadlessHost host, PauseMenu menu)
     {
         if (menu.Tab != PauseTab.Party)
             return Inner.Press(host, menu);
@@ -85,13 +86,13 @@ public sealed class Levelling(IMenuPolicy? inner = null, IReadOnlyList<Build>? b
         }
     }
 
-    public int? Popup(PlaythroughHost host, TrekPopup popup) => Inner.Popup(host, popup);
+    public int? Popup(HeadlessHost host, TrekPopup popup) => Inner.Popup(host, popup);
 
     /// <summary>
     /// The next press in the post-battle window or training: a refusal or help closed, the question answered Yes, or on to the next thing
     /// the builds want, B once there's nothing more.
     /// </summary>
-    private MenuAction Shop(PlaythroughHost host, IPartyWindow window, PartyMenu party, Trainer? trainer, MenuOverlay overlay)
+    private MenuAction Shop(HeadlessHost host, IPartyWindow window, PartyMenu party, Trainer? trainer, MenuOverlay overlay)
     {
         if (!ReferenceEquals(window, _window))
         {
@@ -234,7 +235,7 @@ public sealed class Levelling(IMenuPolicy? inner = null, IReadOnlyList<Build>? b
     /// this buys by the builds what the experience and gold allow, through its presses, and closes it. The host must have the player's
     /// controls in trek. What was bought; the host's menu policy is put back after.
     /// </summary>
-    public IReadOnlyList<Purchase> Train(PlaythroughHost host, Trainer trainer, long most = 60 * 60 * 10)
+    public IReadOnlyList<Purchase> Train(HeadlessHost host, Trainer trainer, long most = 60 * 60 * 10)
     {
         if (!host.PlayerHasControl)
             throw new InvalidOperationException("Training opens from trek, with the player at the controls.");

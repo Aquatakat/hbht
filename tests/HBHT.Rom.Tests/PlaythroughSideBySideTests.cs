@@ -1,3 +1,4 @@
+using HBHT.Core.Headless;
 using HBHT.Core.Playthrough;
 
 namespace HBHT.Rom.Tests;
@@ -23,7 +24,7 @@ public sealed class PlaythroughSideBySideTests(Na10Import fixture, ITestOutputHe
         var set = fixture.Data.Set;
         var model = QuestModel.Build(set);
         var graph = new WorldGraph(set, Path.Combine(Path.GetTempPath(), "hbht-playthrough-cache"));
-        RunReport Play(int copy) => new Playthrough(PlaythroughHost.NewGame(set), model, graph, new MemberGoal(),
+        RunReport Play(int copy) => new Playthrough(HeadlessHost.NewGame(set), model, graph, new MemberGoal(),
             new RunOptions(MostTicks: 200_000, MostFailures: 4, Saves: Path.Combine(_saves, $"copy-{copy}"))).Run();
 
         var alone = Play(0);

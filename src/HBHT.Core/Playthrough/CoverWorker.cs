@@ -1,6 +1,6 @@
 using System.Diagnostics;
+using HBHT.Core.Headless;
 using HBHT.Plugins;
-using HBHT.Plugins.Records;
 using HBHT.Plugins.Saves;
 
 namespace HBHT.Core.Playthrough;
@@ -52,12 +52,12 @@ public sealed class CoverWorker(CoverQueue queue, QuestModel model, WorldGraph g
             return Skipped("nothing left: every target was seen by another job", null);
         if (job.Save is { } s && !File.Exists(Queue.Resolve(s)))
             return Skipped($"its save {s} is missing", $"the job's save {s} is missing");
-        PlaythroughHost host;
+        HeadlessHost host;
         try
         {
             host = job.Save is { } save
-                ? PlaythroughHost.From(GameState.Load(plugins, SaveFile.Read(Queue.Resolve(save), plugins)))
-                : PlaythroughHost.NewGame(plugins);
+                ? HeadlessHost.From(GameState.Load(plugins, SaveFile.Read(Queue.Resolve(save), plugins)))
+                : HeadlessHost.NewGame(plugins);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or System.Text.Json.JsonException)
         {

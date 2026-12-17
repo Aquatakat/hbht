@@ -3,7 +3,7 @@ using System.Diagnostics;
 using HBHT.Core.Combat;
 using HBHT.Plugins;
 
-namespace HBHT.Core.Playthrough;
+namespace HBHT.Core.Headless;
 
 /// <summary>
 /// How the host plays: the session's settings, and what it hurries since nobody's watching. The original's settings by default, with
@@ -15,14 +15,14 @@ namespace HBHT.Core.Playthrough;
 /// <param name="SkipCredits">Whether credits that can be skipped are, with A.</param>
 /// <param name="CreditsPace">How many ticks of the ending's credits, which can't be skipped, play in each of the session's ticks.</param>
 /// <param name="SavesFolder">Where the pause menu's save and load screens list saves: the data folder's if none.</param>
-public sealed record PlaythroughOptions(
+public sealed record HeadlessOptions(
     SessionSettings? Settings = null,
     bool SkipCinematics = true,
     bool SkipCredits = true,
     int CreditsPace = 8,
     string? SavesFolder = null)
 {
-    public static readonly PlaythroughOptions Default = new();
+    public static readonly HeadlessOptions Default = new();
 
     public SessionSettings Playing => Settings ?? SessionSettings.Original;
 }
@@ -63,7 +63,7 @@ public sealed record PageTurned(long Tick, PageSource Source, RecordId Script, i
 
 /// <summary>
 /// A battle the host played: when it began and ended, what started it, how it ended, whether the battle policy won it outright
-/// (<see cref="PlaythroughHost.WinBattleOutright"/>), and the party's members who died in it.
+/// (<see cref="HeadlessHost.WinBattleOutright"/>), and the party's members who died in it.
 /// </summary>
 public sealed class BattleFought(long begun, BattleSetup setup)
 {
@@ -115,7 +115,7 @@ public enum HostEnd
     ToTitle,
 
     /// <summary>
-    /// A tape's System tab loaded a save (<see cref="PlaythroughHost.ReplayTape"/>): the runtime began a new segment on it, which its own
+    /// A tape's System tab loaded a save (<see cref="HeadlessHost.ReplayTape"/>): the runtime began a new segment on it, which its own
     /// tape replays.
     /// </summary>
     TapeLoaded,

@@ -1,6 +1,5 @@
 using HBHT.Core.Ui;
 using HBHT.Plugins;
-using HBHT.Plugins.Records;
 using Godot;
 
 namespace HBHT.Game;

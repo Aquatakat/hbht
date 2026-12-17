@@ -1,5 +1,4 @@
 using System.Globalization;
-using HBHT.Core;
 using HBHT.Core.Characters;
 using HBHT.Core.Items;
 using HBHT.Plugins;

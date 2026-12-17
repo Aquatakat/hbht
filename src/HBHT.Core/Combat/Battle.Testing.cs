@@ -1,5 +1,4 @@
 using HBHT.Core.Characters;
-using HBHT.Core.Magic;
 using HBHT.Core.Physics;
 using HBHT.Plugins.Records;
 

@@ -1,4 +1,3 @@
-using HBHT.Core.Magic;
 using HBHT.Core.Combat;
 using HBHT.Core.Items;
 using HBHT.Core.Characters;

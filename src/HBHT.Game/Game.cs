@@ -2,11 +2,8 @@ using System.Globalization;
 using HBHT.Core;
 using HBHT.Core.Recording;
 using HBHT.Core.Audio;
-using HBHT.Core.Cameras;
 using HBHT.Core.Chunks;
 using HBHT.Core.Combat;
-using HBHT.Core.Flags;
-using HBHT.Core.Items;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Movement;
 using HBHT.Core.Particles;
@@ -691,7 +688,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         var before = _player.Motion.Sphere.Position;
         // --battle-plan plays the party's turns by script, its stick over the player's.
         var planned = _battlePlan is { } plan && Drawing is { } drawing ? plan.Tick(drawing) : null;
-        Func<Core.Trek.PlayerInput> read = planned is { } input ? () => input : ReadInput;
+        Func<Core.Controls.PlayerInput> read = planned is { } input ? () => input : ReadInput;
         if (_recording is { } recording)
         {
             read = recording.Read(read);
@@ -979,7 +976,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         // A cut-scene's and an arena's 3×3 stay as they loaded, and trek's world, which went with a battle, isn't built again
         // under the post-battle windows.
         if ((_session?.StreamsTrek ?? true) && chunks.Chunks.Update(focus.ToNumerics()))
-            _recording?.Event(new TapeEvent(TapeEventKind.Stream, Core.Playthrough.PlaythroughHost.WritePoint(focus.ToNumerics())));
+            _recording?.Event(new TapeEvent(TapeEventKind.Stream, Core.Recording.SessionTape.WritePoint(focus.ToNumerics())));
         StreamFurther();
         chunks.Fade(View(), _objectDistance);
         // From where the scenery is drawn this frame: between ticks, the camera interpolated.

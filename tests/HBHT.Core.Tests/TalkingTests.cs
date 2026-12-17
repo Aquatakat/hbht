@@ -7,7 +7,6 @@ using HBHT.Core.Rng;
 using HBHT.Core.Trek;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
-using CharacterParty = HBHT.Core.Characters.Party;
 
 namespace HBHT.Core.Tests;
 

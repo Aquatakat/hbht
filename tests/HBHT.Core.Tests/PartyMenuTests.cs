@@ -1,5 +1,3 @@
-using HBHT.Core.Characters;
-using CharacterParty = HBHT.Core.Characters.Party;
 using HBHT.Core.Items;
 using HBHT.Core.Ui;
 using HBHT.Plugins.Records;

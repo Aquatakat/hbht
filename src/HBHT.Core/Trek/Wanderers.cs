@@ -1,6 +1,5 @@
 using System.Numerics;
 using HBHT.Core.Characters;
-using HBHT.Core.Chunks;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Movement;
 using HBHT.Core.Physics;

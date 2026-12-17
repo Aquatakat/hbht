@@ -1,11 +1,11 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using HBHT.Core.Cameras;
 using HBHT.Core.Combat;
-using HBHT.Core.Trek;
-using HBHT.Core.Ui;
+using HBHT.Core.Controls;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
@@ -206,6 +206,17 @@ public static class SessionTape
 
     /// <summary>The plugins' JSON on one line, as a tape's lines are.</summary>
     internal static readonly JsonSerializerOptions Compact = new(PluginJson.Options) { WriteIndented = false };
+
+    /// <summary>A point as a tape writes it, "x,y,z", each to the bit.</summary>
+    public static string WritePoint(Vector3 v) => string.Create(CultureInfo.InvariantCulture, $"{v.X:R},{v.Y:R},{v.Z:R}");
+
+    /// <summary>A point a tape wrote (<see cref="WritePoint"/>).</summary>
+    public static Vector3 ReadPoint(string text)
+    {
+        var parts = text.Split(',');
+        return new Vector3(float.Parse(parts[0], CultureInfo.InvariantCulture), float.Parse(parts[1], CultureInfo.InvariantCulture),
+            float.Parse(parts[2], CultureInfo.InvariantCulture));
+    }
 
     /// <summary>The files of segment <paramref name="segment"/> of the recording in <paramref name="folder"/>, by their suffix.</summary>
     public static string File(string folder, int segment, string suffix) => Path.Combine(folder, $"segment-{segment:D2}{suffix}");

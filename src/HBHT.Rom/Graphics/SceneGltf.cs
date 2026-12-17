@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
 using HBHT.Plugins.Assets;
-using HBHT.Plugins.Records;
+using HBHT.Rom.Maps;
 
 namespace HBHT.Rom.Graphics;
 

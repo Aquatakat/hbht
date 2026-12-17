@@ -371,7 +371,7 @@ public sealed partial class WorldGraph
             lock (gate)
             {
                 chunks.Update(at);
-                var key = Chunks.ChunkKey.Of(chunk);
+                var key = ChunkKey.Of(chunk);
                 var near = new List<CollisionWorld.Triangle>();
                 world.Near(at.X - o.Radius, at.Z - o.Radius, at.X + o.Radius, at.Z + o.Radius, near);
                 Vector3? best = null;

@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text.Json;
 using HBHT.Core.Cameras;
 using HBHT.Core.Combat;
+using HBHT.Core.Controls;
 using HBHT.Core.Physics;
 using HBHT.Core.Trek;
 

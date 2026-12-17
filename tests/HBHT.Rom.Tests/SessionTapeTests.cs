@@ -6,9 +6,9 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using HBHT.Core;
 using HBHT.Core.Combat;
-using HBHT.Core.Playthrough;
+using HBHT.Core.Controls;
+using HBHT.Core.Headless;
 using HBHT.Core.Recording;
-using HBHT.Core.Trek;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -31,7 +31,7 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
     {
         private int _tick;
 
-        public TickInput Next(PlaythroughHost host)
+        public TickInput Next(HeadlessHost host)
         {
             var t = _tick++;
             var phase = t / 240 % 4;
@@ -54,7 +54,7 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
             using var recording = SessionRecording.Start(root);
             var playing = SessionSettings.From(new Settings());
             Assert.Equal(Core.Cameras.CameraStyle.Enhanced, playing.TrekCamera);
-            var host = PlaythroughHost.NewGame(Data.Set, PlaythroughOptions.Default with { Settings = playing }, recording);
+            var host = HeadlessHost.NewGame(Data.Set, HeadlessOptions.Default with { Settings = playing }, recording);
             Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
             host.Input = new Wander();
             Assert.Equal(HostRun.OutOfTicks, host.RunUntil(_ => false, 3_000));
@@ -109,7 +109,7 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
         private bool _refused;
         private int _ticks;
 
-        public PlayerInput Tick(PlaythroughHost host, Battle battle)
+        public PlayerInput Tick(HeadlessHost host, Battle battle)
         {
             var still = new PlayerInput(Vector2.Zero);
             var drawing = host.Session.Drawing!;
@@ -146,7 +146,7 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
     }
 
     /// <summary>The four Chaos Scouts of Overworld O17 (object 4), fought where the player stands, as trek fights an encounter used there.</summary>
-    private BattleSetup Scouts(PlaythroughHost host)
+    private BattleSetup Scouts(HeadlessHost host)
     {
         var (objectId, _, party) = Data.Of<PartyObject>().Single(p => p.Id == RecordId.Parse("aidyn:mapobject/0/O17/4"));
         var (place, terrain) = host.Session.Trek.Here();
@@ -154,7 +154,7 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
     }
 
     /// <summary>What a tick drew of a battle: the camera, and every body where and how it's drawn, to the bit.</summary>
-    private static string Drawn(PlaythroughHost host)
+    private static string Drawn(HeadlessHost host)
     {
         if (host.Session.Drawing is not { } drawing)
             return "-";
@@ -189,7 +189,7 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
         var playing = SessionSettings.From(new Settings { CombatTurns = CombatTurns.StartEarly });
         if (atOnce)
             playing = playing with { CameraTuning = CameraTuning.Default.Parse("PlannerThread=2") };
-        var host = PlaythroughHost.From(StorySaves.Game(Data.Set, 'C'), PlaythroughOptions.Default with { Settings = playing }, opening: false,
+        var host = HeadlessHost.From(StorySaves.Game(Data.Set, 'C'), HeadlessOptions.Default with { Settings = playing }, opening: false,
             recording: recording);
         host.Battles = new Fighter(walks, jitter);
         Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
@@ -395,7 +395,7 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
         try
         {
             using var recording = SessionRecording.Start(root);
-            var host = PlaythroughHost.NewGame(Data.Set, PlaythroughOptions.Default, recording);
+            var host = HeadlessHost.NewGame(Data.Set, HeadlessOptions.Default, recording);
             Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
             // A clock as the scroll actor's: from 1 in each phase, 53 frames long.
             var session = host.Session;

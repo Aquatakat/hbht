@@ -1,7 +1,6 @@
 using HBHT.Core;
 using HBHT.Core.Items;
 using HBHT.Core.Scripts;
-using HBHT.Core.Trek;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -36,7 +35,7 @@ public sealed partial class GameSessionTests
         Assert.Equal(SessionStep.MenuClosed, Tick(session));
 
         // With the free camera flying, the world is frozen: A and B do nothing, and Start still opens the menu.
-        session.Tick(SessionSettings.Original, () => new Core.Trek.PlayerInput(System.Numerics.Vector2.Zero), frozen: true, _ => null);
+        session.Tick(SessionSettings.Original, () => new Core.Controls.PlayerInput(System.Numerics.Vector2.Zero), frozen: true, _ => null);
         Assert.Equal(PressOutcome.Ignored, session.Press(MenuAction.Back));
         Assert.Equal(PressOutcome.Ignored, session.Press(MenuAction.Accept));
         Assert.Equal(PressOutcome.MenuOpened, session.Press(MenuAction.Start));
@@ -100,7 +99,7 @@ public sealed partial class GameSessionTests
         // The stick lowers them; standing still after doesn't raise them.
         void Lower()
         {
-            session.Tick(SessionSettings.Original, () => new Core.Trek.PlayerInput(new System.Numerics.Vector2(0, 0.3f)), false, _ => null);
+            session.Tick(SessionSettings.Original, () => new Core.Controls.PlayerInput(new System.Numerics.Vector2(0, 0.3f)), false, _ => null);
             for (var i = 0; i < 10; i++)
                 Tick(session);
             Assert.False(hud.Portraits.Shown || hud.Minimap.Large);

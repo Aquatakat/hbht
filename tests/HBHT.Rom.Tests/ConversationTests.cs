@@ -3,7 +3,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using HBHT.Core;
 using HBHT.Core.Cameras;
-using HBHT.Core.Items;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Movement;
 using HBHT.Core.Physics;
@@ -12,7 +11,6 @@ using HBHT.Core.Scripts;
 using HBHT.Core.Trek;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
-using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Rom.Tests;

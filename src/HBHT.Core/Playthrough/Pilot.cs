@@ -1,4 +1,6 @@
 using System.Numerics;
+using HBHT.Core.Controls;
+using HBHT.Core.Headless;
 using HBHT.Core.Items;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Trek;
@@ -60,7 +62,7 @@ public sealed record PilotOptions(
 }
 
 /// <summary>
-/// The playthrough bot's fourth layer (docs/systems/playthrough.md): plays one step of a plan in a <see cref="PlaythroughHost"/>'s real
+/// The playthrough bot's fourth layer (docs/systems/playthrough.md): plays one step of a plan in a <see cref="HeadlessHost"/>'s real
 /// session. It routes from where the player stands over the <see cref="WorldGraph"/>, walks the route with the stick turned through the
 /// trek camera's look, takes the teleporters on it by walking in or pressing A, and once within range uses the object: presses A when A
 /// would reach it, walks into it, or walks up to the npc's body where it wanders now and talks. It asks for a new route after a stall,
@@ -93,7 +95,7 @@ public sealed class Pilot : IInputPolicy
     /// conversation policies are the pilot's while it runs, and are put back after. <paramref name="mostTicks"/> counts the ticks the
     /// player has the controls; the step may take <see cref="WholeBudget"/> times it all told.
     /// </summary>
-    public StepOutcome Run(PlaythroughHost host, PilotStep step, long mostTicks)
+    public StepOutcome Run(HeadlessHost host, PilotStep step, long mostTicks)
     {
         var before = GameSnapshot.Take(host.Game);
         var (input, conversations, menus) = (host.Input, host.Conversations, host.Menus);
@@ -189,7 +191,7 @@ public sealed class Pilot : IInputPolicy
     /// stands, before its script runs. The second time one cues the same ways on a step, it has turned him back: the triggers learn
     /// those ways, and the step fails <see cref="StepFailure.Blocked"/>.
     /// </summary>
-    private void Watch(PlaythroughHost host, Walk walk)
+    private void Watch(HeadlessHost host, Walk walk)
     {
         if (host.Session is not { Mode: GameMode.Trek } session)
             return;
@@ -242,7 +244,7 @@ public sealed class Pilot : IInputPolicy
     }
 
     /// <summary>After a tick: whether walking in set the object off, read from what the tick started.</summary>
-    private static void Noticed(PlaythroughHost host, Walk walk, bool hadControl)
+    private static void Noticed(HeadlessHost host, Walk walk, bool hadControl)
     {
         if (walk.How != UseKind.WalkInto || walk.Object is null || host.Session is not { } session)
             return;
@@ -274,7 +276,7 @@ public sealed class Pilot : IInputPolicy
     /// The stick and presses for a tick of trek: nothing unless the player has the controls and the step is under way; else steering
     /// along the route, at a teleporter or at the object, and A when A would reach what's wanted.
     /// </summary>
-    public TickInput Next(PlaythroughHost host)
+    public TickInput Next(HeadlessHost host)
     {
         if (_walk is not { Failure: null, Used: false } walk || !host.PlayerHasControl)
             return TickInput.None;
@@ -437,7 +439,7 @@ public sealed class Pilot : IInputPolicy
     }
 
     /// <summary>Asks for a route from where the player stands; false, failing the step, if there's none or the budget is spent.</summary>
-    private bool Plan(PlaythroughHost host, Walk walk, Place from)
+    private bool Plan(HeadlessHost host, Walk walk, Place from)
     {
         walk.Replan = false;
         // An npc whose body trek holds is there to talk to whatever their gates now say: 1.0 gates them only as their chunk loads or trek
@@ -683,7 +685,7 @@ public sealed class Pilot : IInputPolicy
         new(-look.Y * way.X + look.X * way.Y, look.X * way.X + look.Y * way.Y);
 
     /// <summary>Presses A, as the player does before the tick. A use of the step's object marks it used.</summary>
-    private static TickInput Use(PlaythroughHost host, Walk walk, bool isTarget)
+    private static TickInput Use(HeadlessHost host, Walk walk, bool isTarget)
     {
         if (host.Press(MenuAction.Accept) == PressOutcome.Used && isTarget)
             walk.Used = true;
@@ -728,10 +730,10 @@ public sealed class Pilot : IInputPolicy
         Avoid(walk, leg.MapSet, leg.Waypoints.Count > 0 ? leg.Waypoints[^1] : feet);
 
     /// <summary>How long the player waits before the way is asked for again, when only the hour shuts it: a game hour.</summary>
-    private static int WaitStep(PlaythroughHost host) => (int)Calendar.GameClock.Hour / host.Game.Clock.Speed;
+    private static int WaitStep(HeadlessHost host) => (int)Calendar.GameClock.Hour / host.Game.Clock.Speed;
 
     /// <summary>The longest the player waits for the hour to open a way: a game day, 20 minutes of play.</summary>
-    private static long MostWait(PlaythroughHost host) => Calendar.GameClock.Day / host.Game.Clock.Speed;
+    private static long MostWait(HeadlessHost host) => Calendar.GameClock.Day / host.Game.Clock.Speed;
 
     /// <summary>
     /// The turns, in degrees, from the way along a stair's step that each push up it takes, in turn. From the landing of the Wizard's School library's
@@ -782,9 +784,9 @@ public sealed class Pilot : IInputPolicy
     /// </summary>
     private sealed class TrapTiming(Walk walk, IMenuPolicy inner) : IMenuPolicy
     {
-        public MenuAction Press(PlaythroughHost host, PauseMenu menu) => inner.Press(host, menu);
+        public MenuAction Press(HeadlessHost host, PauseMenu menu) => inner.Press(host, menu);
 
-        public int? Popup(PlaythroughHost host, TrekPopup popup)
+        public int? Popup(HeadlessHost host, TrekPopup popup)
         {
             if (host.Session.Trek.Use.Trap is not var (id, level) || id != walk.Step.MapObject || walk.Step.Disarms is not { } want
                 || walk.TrapTries >= MostTrapTries)

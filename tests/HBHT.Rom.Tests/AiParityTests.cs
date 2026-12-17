@@ -1,6 +1,4 @@
 using System.Text.Json;
-using HBHT.Core;
-using HBHT.Core.Calendar;
 using HBHT.Core.Characters;
 using HBHT.Core.Combat;
 using HBHT.Core.Items;
@@ -8,7 +6,6 @@ using HBHT.Core.Magic;
 using HBHT.Core.Rng;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
-using HBHT.TestSupport;
 
 namespace HBHT.Rom.Tests;
 

@@ -1,7 +1,7 @@
 using System.Numerics;
 using HBHT.Core.Characters;
+using HBHT.Core.Controls;
 using HBHT.Core.Movement;
-using HBHT.Core.Trek;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 

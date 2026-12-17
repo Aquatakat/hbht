@@ -2,17 +2,16 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using HBHT.Core.Actors;
-using HBHT.Core.Cameras;
 using HBHT.Core.Chunks;
+using HBHT.Core.Controls;
 using HBHT.Core.MapObjects;
-using HBHT.Core.Movement;
 using HBHT.Core.Physics;
 using HBHT.Core.Playthrough;
-using HBHT.Core.Scripts;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using HBHT.Core.Trek;
 
-namespace HBHT.Core.Trek;
+namespace HBHT.Core.Cameras;
 
 /// <summary>
 /// A fixed walk for <see cref="CameraTrace"/>: trek started at a chunk's point (on the ground), optionally through the
@@ -395,41 +394,11 @@ public static class CameraTrace
 
     private static float Peak(List<float> values) => values.Count == 0 ? 0 : values.Max();
 
-    /// <summary>A host that presents nothing.</summary>
-    private sealed class Host : ITrekHost
+    /// <summary>A host that presents nothing and counts arrivals.</summary>
+    private sealed class Host : NullTrekHost
     {
         public int Arrivals { get; private set; }
 
-        void ITrekHost.Arrived() => Arrivals++;
-
-        void ITrekHost.ConversationChanged()
-        {
-        }
-
-        IRootMotion ITrekHost.Motion(Wanderer wanderer) => IActorMotion.Still;
-
-        void ITrekHost.Animate(LoadedMap map, SceneObject actor, int request)
-        {
-        }
-
-        void ITrekHost.Changed(LoadedMap map, SceneObject scene)
-        {
-        }
-
-        void ITrekHost.Log(string text)
-        {
-        }
-
-        void ITrekHost.Warn(string text)
-        {
-        }
-
-        void ITransitionHost.Transition(Transition next)
-        {
-        }
-
-        void IScriptHost.Cue(ScriptCue cue)
-        {
-        }
+        public override void Arrived() => Arrivals++;
     }
 }

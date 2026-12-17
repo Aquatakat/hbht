@@ -1,5 +1,4 @@
 using HBHT.Core;
-using HBHT.Core.Items;
 using HBHT.Plugins;
 using HBHT.Plugins.Saves;
 using HBHT.Rom.Rig;

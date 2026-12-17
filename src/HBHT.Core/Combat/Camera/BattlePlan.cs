@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Numerics;
-using HBHT.Core.Trek;
+using HBHT.Core.Controls;
 using HBHT.Core.Ui;
 
 namespace HBHT.Core.Combat;

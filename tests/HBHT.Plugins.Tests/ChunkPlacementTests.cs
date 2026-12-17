@@ -80,7 +80,7 @@ public sealed class ChunkPlacementTests : IDisposable
         Assert.Null(index.At(RecordId.Parse("aidyn:mapset/0"), 9, 9));
         Assert.Equal([Lonely, Patio], index.In(RecordId.Parse("aidyn:mapset/0")));
         Assert.Equal([Battle, Far], index.In(RecordId.Parse("aidyn:mapset/1")));
-        Assert.Equal(new ChunkCell(RecordId.Parse("aidyn:mapset/1"), 27, 4), index.CellOf(Far));
+        Assert.Equal(new ChunkKey(RecordId.Parse("aidyn:mapset/1"), 27, 4), index.CellOf(Far));
         Assert.Equal(Patio, _set.ChunkAt(RecordId.Parse("aidyn:mapset/0"), 9, 8)!.Id);
         Assert.Equal([Lonely, Patio], _set.ChunksIn(RecordId.Parse("aidyn:mapset/0")).Select(c => c.Id));
     }

@@ -5,6 +5,7 @@ using HBHT.Core.Calendar;
 using HBHT.Core.Cameras;
 using HBHT.Core.Chunks;
 using HBHT.Core.Combat;
+using HBHT.Core.Controls;
 using HBHT.Core.Events;
 using HBHT.Core.Items;
 using HBHT.Core.MapObjects;

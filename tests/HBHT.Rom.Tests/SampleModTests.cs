@@ -1,6 +1,5 @@
 using HBHT.Core;
 using HBHT.Core.Characters;
-using HBHT.Core.Items;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Rng;
 using HBHT.Core.Scripts;

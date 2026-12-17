@@ -1,8 +1,7 @@
 using System.Numerics;
 using HBHT.Core;
-using HBHT.Core.Actors;
 using HBHT.Core.Chunks;
-using HBHT.Core.MapObjects;
+using HBHT.Core.Controls;
 using HBHT.Core.Movement;
 using HBHT.Core.Physics;
 using HBHT.Core.Scripts;

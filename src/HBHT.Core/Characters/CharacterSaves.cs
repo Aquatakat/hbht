@@ -1,4 +1,3 @@
-using HBHT.Core.Magic;
 using HBHT.Core.Flags;
 using HBHT.Core.Items;
 using HBHT.Plugins;

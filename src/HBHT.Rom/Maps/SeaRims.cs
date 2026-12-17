@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace HBHT.Rom.Graphics;
+namespace HBHT.Rom.Maps;
 
 /// <summary>
 /// Meets the water the cut leaves at a cell's edge with the water on the other side, point for point (docs/systems/rendering.md#draw-distance).

@@ -1,4 +1,3 @@
-using HBHT.Core.Characters;
 using HBHT.Core.Events;
 using CharacterParty = HBHT.Core.Characters.Party;
 using HBHT.Core.Flags;

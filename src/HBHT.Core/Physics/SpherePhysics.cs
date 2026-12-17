@@ -1,5 +1,5 @@
 using System.Numerics;
-using HBHT.Core.Chunks;
+using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using Triangle = HBHT.Core.Physics.CollisionWorld.Triangle;
 

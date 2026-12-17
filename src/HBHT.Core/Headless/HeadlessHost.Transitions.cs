@@ -7,10 +7,10 @@ using HBHT.Core.Ui;
 using HBHT.Plugins.Records;
 using HBHT.Plugins.Saves;
 
-namespace HBHT.Core.Playthrough;
+namespace HBHT.Core.Headless;
 
 /// <summary>What the session and its parts ask of the host: the transitions, trek's, the pause menu's and a battle's.</summary>
-public sealed partial class PlaythroughHost : ITrekHost, IPauseMenuHost, ICombatHost
+public sealed partial class HeadlessHost : ITrekHost, IPauseMenuHost, ICombatHost
 {
     /// <summary>
     /// A transition, carried out as <c>Game.cs</c>'s switch does, less what only draws. The session has already carried out its rules,

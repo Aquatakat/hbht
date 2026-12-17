@@ -1,6 +1,5 @@
 using System.Numerics;
 using HBHT.Core.Controls;
-using HBHT.Core.Trek;
 
 namespace HBHT.Core.Tests;
 

@@ -1,7 +1,6 @@
 using System.Numerics;
 using HBHT.Core.Calendar;
 using HBHT.Core.Characters;
-using HBHT.Core.Items;
 using HBHT.Core.Magic;
 using HBHT.Core.Movement;
 using HBHT.Core.Rng;

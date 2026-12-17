@@ -2,7 +2,6 @@ using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using HBHT.Rom.Engine;
 using HBHT.Rom.Import;
-using HBHT.Rom.Rig;
 
 namespace HBHT.Rom.Tests;
 

@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Numerics;
-using System.Text;
 using HBHT.Core.Cameras;
 
 namespace HBHT.Core.Combat;

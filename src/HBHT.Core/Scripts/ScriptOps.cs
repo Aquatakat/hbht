@@ -1,4 +1,3 @@
-using HBHT.Core.Characters;
 using HBHT.Core.Flags;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Rng;

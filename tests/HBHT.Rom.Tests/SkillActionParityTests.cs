@@ -2,7 +2,6 @@ using HBHT.Core.Characters;
 using HBHT.Core.Items;
 using HBHT.Core.Magic;
 using HBHT.Core.Rng;
-using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using HBHT.Rom.Engine;

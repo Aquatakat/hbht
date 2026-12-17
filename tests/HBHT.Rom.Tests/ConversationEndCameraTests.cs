@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using HBHT.Core.Trek;
+using HBHT.Core.Cameras;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 

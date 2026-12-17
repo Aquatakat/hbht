@@ -1,3 +1,4 @@
+using HBHT.Core.Headless;
 using HBHT.Plugins;
 
 namespace HBHT.Core.Playthrough;
@@ -120,7 +121,7 @@ public enum StepFailure
     /// <summary>The step's ticks ran out.</summary>
     OutOfTicks,
 
-    /// <summary>The game ended under it (<see cref="PlaythroughHost.End"/>): a game over, Quit or Return to Title.</summary>
+    /// <summary>The game ended under it (<see cref="HeadlessHost.End"/>): a game over, Quit or Return to Title.</summary>
     GameOver,
 
     /// <summary>

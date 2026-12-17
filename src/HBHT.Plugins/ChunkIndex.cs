@@ -4,13 +4,6 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins;
 
-/// <summary>A chunk's cell: its map set, row and column.</summary>
-public readonly record struct ChunkCell(RecordId MapSet, int Row, int Column)
-{
-    /// <summary>As the editor and the quest report name it, such as <c>aidyn:mapset/0 I08</c>.</summary>
-    public override string ToString() => $"{MapSet} {ChunkRecord.NameOf(Row, Column)}";
-}
-
 /// <summary>A chunk with its map set, as the editor and the quest report name it: <c>Overworld I08</c>.</summary>
 public sealed record ChunkPlace(MapSetRecord Set, ChunkRecord Chunk)
 {
@@ -31,14 +24,14 @@ public sealed class ChunkIndex
 {
     private static readonly ConditionalWeakTable<PluginSet, ChunkIndex> Cache = [];
 
-    private readonly Dictionary<ChunkCell, RecordId> _cells = [];
-    private readonly Dictionary<RecordId, ChunkCell> _places = [];
+    private readonly Dictionary<ChunkKey, RecordId> _cells = [];
+    private readonly Dictionary<RecordId, ChunkKey> _places = [];
     private readonly Dictionary<RecordId, List<RecordId>> _sets = [];
-    private readonly List<(RecordId Chunk, ChunkCell Cell)> _clashes = [];
+    private readonly List<(RecordId Chunk, ChunkKey Cell)> _clashes = [];
 
     private ChunkIndex(PluginSet plugins)
     {
-        var claims = new List<(RecordId Id, ChunkCell Cell, int Order)>();
+        var claims = new List<(RecordId Id, ChunkKey Cell, int Order)>();
         foreach (var id in plugins.IdsOf(RecordTypes.Chunk))
         {
             if (CellOf(plugins, id) is { } cell)
@@ -67,7 +60,7 @@ public sealed class ChunkIndex
     public RecordId? At(RecordId mapSet, int row, int column) => _cells.TryGetValue(new(mapSet, row, column), out var id) ? id : null;
 
     /// <summary>A chunk's cell, or null for a chunk no plugin has or whose claim lost.</summary>
-    public ChunkCell? CellOf(RecordId chunk) => _places.TryGetValue(chunk, out var cell) ? cell : null;
+    public ChunkKey? CellOf(RecordId chunk) => _places.TryGetValue(chunk, out var cell) ? cell : null;
 
     /// <summary>The chunks of a map set, by row then column.</summary>
     public IReadOnlyList<RecordId> In(RecordId mapSet) => _sets.GetValueOrDefault(mapSet) ?? [];
@@ -79,15 +72,15 @@ public sealed class ChunkIndex
     /// Where a chunk says it is: a base chunk's ID names its cell (docs/formats/maps.md#chunks-in-the-base-plugin, which validation holds its fields to), a mod's chunk
     /// says it in its fields.
     /// </summary>
-    private static ChunkCell? CellOf(PluginSet plugins, RecordId id)
+    private static ChunkKey? CellOf(PluginSet plugins, RecordId id)
     {
         if (ChunkRecord.PlaceOf(id) is { } place)
-            return new ChunkCell(place.MapSet, place.Row, place.Column);
+            return new ChunkKey(place.MapSet, place.Row, place.Column);
         if (plugins.GetJson(id) is not { } json)
             return null;
         return json["mapSet"] is JsonValue set && set.TryGetValue(out string? text) && RecordId.TryParse(text, out var mapSet)
             && json["row"] is JsonValue row && row.TryGetValue(out int r) && json["column"] is JsonValue column && column.TryGetValue(out int c)
-            ? new ChunkCell(mapSet, r, c)
+            ? new ChunkKey(mapSet, r, c)
             : null;
     }
 }

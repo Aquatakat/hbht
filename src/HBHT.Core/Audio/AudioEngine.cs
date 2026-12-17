@@ -1,5 +1,3 @@
-using HBHT.Plugins.Records;
-
 namespace HBHT.Core.Audio;
 
 /// <summary>A sequence <see cref="AudioEngine.Play"/> started. The default plays nothing.</summary>

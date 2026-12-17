@@ -2,8 +2,8 @@ using System.Collections.Concurrent;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using HBHT.Rom.Borg;
-using HBHT.Rom.Engine;
 using HBHT.Rom.Graphics;
+using HBHT.Rom.Maps;
 
 namespace HBHT.Rom.Import;
 

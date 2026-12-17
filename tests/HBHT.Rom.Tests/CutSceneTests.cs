@@ -2,10 +2,8 @@ using System.Numerics;
 using HBHT.Core;
 using HBHT.Core.Actors;
 using HBHT.Core.Movement;
-using HBHT.Core.Physics;
 using HBHT.Core.Scripts;
 using HBHT.Plugins;
-using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Rom.Tests;

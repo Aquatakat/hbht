@@ -2,12 +2,11 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
-using HBHT.Core.Cameras;
 using HBHT.Core.MapObjects;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
-namespace HBHT.Core.Trek;
+namespace HBHT.Core.Cameras;
 
 /// <summary>
 /// One run of an arrival (<see cref="CameraCensus"/>): the trace, and what the census asks of the arrival. <paramref name="SeenAtFirst"/>:

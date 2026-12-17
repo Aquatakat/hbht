@@ -1,3 +1,4 @@
+using HBHT.Core.Headless;
 using HBHT.Plugins;
 
 namespace HBHT.Core.Playthrough;

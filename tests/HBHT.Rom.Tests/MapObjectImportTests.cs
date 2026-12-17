@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;

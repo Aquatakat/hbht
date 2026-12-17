@@ -1,5 +1,5 @@
 using HBHT.Core.Combat;
-using HBHT.Core.Trek;
+using HBHT.Core.Controls;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using static HBHT.Rom.Tests.TestBattles;

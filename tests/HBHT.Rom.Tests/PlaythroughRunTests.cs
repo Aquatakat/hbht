@@ -1,9 +1,9 @@
 using HBHT.Core;
+using HBHT.Core.Headless;
 using HBHT.Core.Playthrough;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using HBHT.Plugins.Saves;
-using HBHT.Rom.Rig;
 
 namespace HBHT.Rom.Tests;
 
@@ -42,7 +42,7 @@ public sealed class PlaythroughRunTests(Na10Import fixture, ITestOutputHelper ou
         }
     }
 
-    private Playthrough Run(PlaythroughHost host, Goal goal, RunOptions? options = null)
+    private Playthrough Run(HeadlessHost host, Goal goal, RunOptions? options = null)
     {
         var (model, graph) = Built;
         return new Playthrough(host, model, graph, goal, (options ?? RunOptions.Default) with { Saves = _saves }) { Progress = output.WriteLine };
@@ -139,7 +139,7 @@ public sealed class PlaythroughRunTests(Na10Import fixture, ITestOutputHelper ou
     [Fact]
     public void FromANewGameTheMemberGoalPlaysThroughTheAmbushAndOutOfOrianasHutUntilSomeoneJoins()
     {
-        var host = PlaythroughHost.NewGame(Data.Set);
+        var host = HeadlessHost.NewGame(Data.Set);
         var run = Run(host, new MemberGoal(), new RunOptions(MostTicks: 200_000, MostFailures: 4));
         var report = run.Run();
         Print(report);
@@ -193,7 +193,7 @@ public sealed class PlaythroughRunTests(Na10Import fixture, ITestOutputHelper ou
         var game = AtStorySave('C');
         Assert.False(game.Party.HasEmptySlot());
         var options = new RunOptions(MostTicks: 1, StepTicks: 30_000, PlanBudget: 300, WriteSaves: false);
-        var full = Run(PlaythroughHost.From(game), new EndingGoal(), options);
+        var full = Run(HeadlessHost.From(game), new EndingGoal(), options);
         var before = full.Run();
         Print(before);
         Assert.All(full.Played, s => Assert.IsNotType<MemberGoal>(s.Goal));
@@ -206,7 +206,7 @@ public sealed class PlaythroughRunTests(Na10Import fixture, ITestOutputHelper ou
         game.Party.Strip(dead);
         game.Party.Remove(dead.Entity);
         Assert.True(game.Party.HasEmptySlot());
-        var gone = Run(PlaythroughHost.From(game), new EndingGoal(), options);
+        var gone = Run(HeadlessHost.From(game), new EndingGoal(), options);
         var after = gone.Run();
         Print(after);
         // The member goal came first: a step towards someone joining, or, with none to be had, the goal resting with why.
@@ -223,7 +223,7 @@ public sealed class PlaythroughRunTests(Na10Import fixture, ITestOutputHelper ou
         // shop is talked through, and with Shopping set the barter window buys from the stock what gains the party most over what it has, with the
         // party's gold, by its presses; then the shop is left.
         var (model, graph) = Built;
-        var host = PlaythroughHost.From(AtStorySave('D'));
+        var host = HeadlessHost.From(AtStorySave('D'));
         Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
         var outfitting = new Outfitting { GoldReserve = 0 };
         host.Menus = new Levelling(outfitting);
@@ -255,7 +255,7 @@ public sealed class PlaythroughRunTests(Na10Import fixture, ITestOutputHelper ou
         var npc = Assert.IsType<NpcObject>(Data.Objects[Yeraza]);
         var start = new GameStart(Data.Set.Get<MapSetRecord>(chunk.MapSet), chunk.Name, npc.Position + new System.Numerics.Vector3(4, 2, 0),
             new System.Numerics.Vector2(-1, 0), SetDown: true);
-        var host = PlaythroughHost.From(GameState.NewGame(Data.Set), start: start, opening: false);
+        var host = HeadlessHost.From(GameState.NewGame(Data.Set), start: start, opening: false);
         Assert.Equal(HostRun.Done, host.RunUntilControl(600));
         var run = Run(host, new FlagGoal(Ids.Flag(84)));
 

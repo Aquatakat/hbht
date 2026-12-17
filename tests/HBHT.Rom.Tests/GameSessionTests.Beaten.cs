@@ -3,7 +3,6 @@ using HBHT.Core;
 using HBHT.Core.Combat;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Movement;
-using HBHT.Core.Trek;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;

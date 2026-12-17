@@ -1,7 +1,7 @@
 using System.Numerics;
-using HBHT.Rom.Maps;
+using HBHT.Rom.Graphics;
 
-namespace HBHT.Rom.Graphics;
+namespace HBHT.Rom.Maps;
 
 /// <summary>
 /// A vertex as the scene export writes it, on its draw's node: where it is, its normal (a lit list's) or colour (an unlit one's),

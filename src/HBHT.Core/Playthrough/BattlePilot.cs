@@ -1,8 +1,9 @@
+using HBHT.Core.Controls;
+using HBHT.Core.Headless;
 using HBHT.Plugins.Records;
 using System.Numerics;
 using HBHT.Core.Characters;
 using HBHT.Core.Combat;
-using HBHT.Core.Trek;
 using HBHT.Plugins.Saves;
 
 namespace HBHT.Core.Playthrough;
@@ -71,7 +72,7 @@ public sealed class BattlePilot : IBattlePolicy
     private long _quiet;
 
     /// <summary>Saves the game as it stands in trek, the battle cued, unless it's the replay of one lost.</summary>
-    public void Cued(PlaythroughHost host, BattleSetup setup)
+    public void Cued(HeadlessHost host, BattleSetup setup)
     {
         if (_replayNext)
             return;
@@ -82,7 +83,7 @@ public sealed class BattlePilot : IBattlePolicy
     }
 
     /// <summary>The party's members are handed to the AI; the replay of a lost battle is left to be won outright.</summary>
-    public void Begin(PlaythroughHost host, Battle battle)
+    public void Begin(HeadlessHost host, Battle battle)
     {
         (_ticks, _quiet, _hp) = (0, 0, -1);
         _routed = false;
@@ -115,7 +116,7 @@ public sealed class BattlePilot : IBattlePolicy
         }
     }
 
-    public PlayerInput Tick(PlaythroughHost host, Battle battle)
+    public PlayerInput Tick(HeadlessHost host, Battle battle)
     {
         var still = new PlayerInput(Vector2.Zero);
         if (_replaying)
@@ -149,7 +150,7 @@ public sealed class BattlePilot : IBattlePolicy
     /// turn after turn and kill the party before it has one, a fight the story means to be lost; waiting for the party's turn lost it
     /// again and ended the game. Not with the Shadow on the field, whose battle is never won.
     /// </summary>
-    private static void WinOnTheirTurn(PlaythroughHost host, Battle battle)
+    private static void WinOnTheirTurn(HeadlessHost host, Battle battle)
     {
         if (battle.State != CombatState.AI || battle.Fade.Fading || battle.Current is not { } current || battle.Shadow is not null || battle.Over)
             return;
@@ -160,7 +161,7 @@ public sealed class BattlePilot : IBattlePolicy
     }
 
     /// <summary>A loss starts the game again from the save made as the battle was cued, and cues it again, to be won outright.</summary>
-    public void End(PlaythroughHost host, Battle battle)
+    public void End(HeadlessHost host, Battle battle)
     {
         var replayed = _replaying;
         _replaying = false;
@@ -188,7 +189,7 @@ public sealed class BattlePilot : IBattlePolicy
     /// doesn't. Brenna, held up by the Endurance spell in Shamsuk's Tower (EhudUnder O05/84) and left at 1 of 96, loaded dead (0 of 88)
     /// while 1.0's rule left the raise's rest in her base; the port now takes a raise off whole (docs/systems/magic.md).
     /// </summary>
-    private void CheckHitPoints(PlaythroughHost host, GameState game)
+    private void CheckHitPoints(HeadlessHost host, GameState game)
     {
         foreach (var member in game.Party.Members)
         {
