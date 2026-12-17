@@ -1,6 +1,6 @@
 # 0008. Content logic: records, triggers, features, scripts
 
-Status: Accepted · Sep 27, 2026 · Revised Dec 12, 2026
+Status: Accepted · Sep 27, 2026 · Revised Dec 17, 2026
 
 ## Context
 
@@ -29,7 +29,7 @@ Content logic uses four layers. Each piece of logic goes in the **first layer th
 
 1. **Records.** Everything table-shaped. The importer writes these from what it reads in the ROM, its code segment's tables among them, and from facts settled in 1.0's code. [0051](0051-how-content-comes-out-of-the-code.md) says how a record is shaped.
 2. **Triggers.** Declarative rules of the form *on event, if condition, do effects*:
-   - The core publishes named events, such as `combat.ended`, `item.acquired`, `spell.learned`, `journal.added` and `camp.started`.
+   - The core publishes named events, such as `battle.ended`, `item.gained`, `spell.trained`, `journal.added` and `camp.started`.
    - Conditions and effects are the scripts' typed ops, one vocabulary for both ([scripts](../systems/scripts.md), [events](../systems/events.md)). Conditions check a flag, item, party member, skill or gold. Effects set a flag, add an item, show a prompt, start a script, or teleport.
    - Triggers are records, so plugins add and patch them like anything else.
 3. **Parameterised engine features.** When bespoke code hides a reusable idea, it becomes a C# feature configured by data. For example, the Goblin Ambush is `battleRules` on what starts its battle, with fields such as `nonLethal`, `keelOver`, `winsQuietly` and `end`.

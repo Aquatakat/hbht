@@ -6,19 +6,16 @@ Status: Accepted · Sep 28, 2026 · Revised Dec 12, 2026
 
 The project is written across many sessions, and none of them sees all of it at once. Where code goes and what it's called has to be predictable, or the same idea gets built twice under two names.
 
-Two things prompted this record:
-
-- **The first core code was named after a game mode.** The player's movement, the sphere physics and the outdoor camera went into `HBHT.Core.Trek`. The original shares all of them with combat. `gameCombat.cpp` starts the same zone engine (`InitZoneEngine(GameMode_Combat)`) and steps it each frame, `combat/control.cpp` moves the active combatant with `Actor::Move`, and `CombatCamera.cpp` drives the same `Camera` class and collision test. `gametrek.cpp` and `gameCombat.cpp` are sibling game states over shared systems, and neither extends the other.
-- **There were two sets of viewers.** Three.js pages in `tools/` (scene, map and quest atlas) came first, beside the Godot tool then called the Inspector, and each session extended whichever one it opened.
+The original's game modes are sibling states over shared systems: `gameCombat.cpp` starts the same zone engine as `gametrek.cpp`, moves its combatants with the same movement code and drives the same camera class. So code named after the mode that first used it ends up shared under the wrong name.
 
 ## Decision
 
 ### The core is organised by subsystem
 
-- `HBHT.Core` namespaces name **subsystems**: `Physics` (collision and the sphere physics), `Movement` (moving bodies through the world), `Cameras`, and later `Flags`, `Scripts` (the Borg13 VM), `Characters`, `Items`, `Combat` rules and so on. What the whole core shares, such as the tick `Cadence`, sits at the root.
+- `HBHT.Core` namespaces name **subsystems**: `Physics` (collision and the sphere physics), `Movement` (moving bodies through the world), `Cameras`, `Flags`, `Scripts` (the Borg13 VM), `Characters`, `Items`, `Combat` and the rest (`CLAUDE.md` lists them). What the whole core shares, such as the tick `Cadence`, sits at the root.
 - **Game modes are thin loops that compose subsystems**, as the original's game states do. Trek and combat get their own namespaces only for what belongs to that mode alone: in trek, wandering, stealth and starting encounters; in combat, turn order, targeting and AI. Neither mode inherits from the other.
 - A class that ports one of the original's variants is named after what it does, not the mode that happens to use it first: the trek camera that follows the player is `FollowCamera`, not `TrekCamera`. Where the original keeps one object and switches its mode, so does the port: `FollowCamera` is one camera with the original's outdoor and interior modes, not a class for each ([cameras](../systems/cameras.md)).
-- **Terms follow the glossary in CLAUDE.md.** Where the original's name for something clashes with ours, such as `Actor` or `World`, the code uses ours and cites the original's in a `<c>` tag in the doc comment. New citations name the original's code by address and our symbol map's name ([0015](0015-the-port-no-longer-reads-the-decomp.md)).
+- **Terms follow the glossary in CLAUDE.md.** Where the original's name for something clashes with ours, such as `Actor` or `World`, the code uses ours and cites the original's in a `<c>` tag in the doc comment. Citations of the decomp's names already written stay; new ones name the original's code by address and the project's symbol map's name, which [0015](0015-the-port-no-longer-reads-the-decomp.md) replaces this rule with for new work.
 
 ### The editor is the one tool
 

@@ -20,7 +20,7 @@ Status: Accepted · Dec 12, 2026
 - **The sounds a cut-scene's actors keep are the sounds record's `body`**, Alaron's profile in the base game, and the leader among them has their own.
 - **The cinematics' captions say `{player}` and `{PLAYER}`**, as scripts' text already did, rather than being searched for "Alaron".
 - **A leader with member flags joins by them** as a new game starts, so no script offers them again.
-- **The player's size in trek is the leader's body's and the place's.** 1.0 walks the player as a sphere of 0.5 whoever he is, which isn't Alaron's own 0.7. A body has a `trekRadius`, 0.5 left out, and a map set a `minPlayerRadius`, the smallest the player's sphere is there, since a place's gaps and steps are made for a size. The base game's sets have 0.5, so it plays as before whoever leads; a mod's set has no floor unless it says so ([movement](../systems/movement.md)). A share of the body's `radius` was considered and dropped by the user: it would make most of the base party smaller or bigger than the world is made for.
+- **The player's size in trek is the leader's body's and the place's**: a body's `trekRadius`, held up to the map set's `minPlayerRadius`, so the base game plays as before whoever leads ([movement](../systems/movement.md)).
 - **`PluginSet.Validate` refuses** a `leader` who isn't an entity, whom no plugin has, or who has no sheet or body.
 
 ## Consequences

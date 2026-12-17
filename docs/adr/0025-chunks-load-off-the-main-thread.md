@@ -4,7 +4,7 @@ Status: Accepted · Oct 24, 2026
 
 ## Context
 
-Crossing into another chunk loads the chunks that come into the 3×3, and the original stalls as it does. The port stalled too, for longer than a frame: the core took the chunks' collision, map objects and drawn surfaces, and the runtime parsed their scenes' glTFs and built their scenery, their scene objects and the wanderers' bodies, all on the main thread in the frame of the crossing. The user wanted it smoothed. Draw Distance's Extended, which draws 16 chunks more round the 3×3, made it matter more.
+Crossing into another chunk loads the chunks that come into the 3×3, and building their scenery on the main thread stalls the frame, the more so with Draw Distance's Extended.
 
 Two things constrain how. The core is deterministic per tick ([ADR 0003](0003-headless-rules-core.md), [0017](0017-the-core-steps-every-tick.md)): what it does mustn't depend on how fast another thread runs. And Godot's renderer, in the thread model the projects use, serves other threads' calls on the main thread, between frames: a thread building a scene can be waiting on the main thread, so the main thread waiting on it never goes on.
 

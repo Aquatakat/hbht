@@ -36,9 +36,9 @@ A record ID is a string:
 | Borg assets | `Borg_List` index, as `0x` plus 4 uppercase hex digits | `aidyn:script/0x0B12` |
 | Chunks | The map set's number, then the original's name for the cell. A cell with a row outside A–Z is `<row>_<column>` | `aidyn:chunk/8/C05`, `aidyn:chunk/0/0_13` |
 | Nested records | The parent's key, then the index within it | `aidyn:mapobject/8/C05/17` |
-
-**A map object is keyed by its chunk, then its key in the chunk**, in any namespace: the chunk's own ID's namespace and key, then the object's. The object's key is a decimal, the base's and a chunk's definer's numbering, or, for an object a plugin adds to another's chunk, a name in the adding plugin's namespace, `<plugin>:<name>` (`[a-z0-9_]+:[A-Za-z0-9_]+`): `aidyn:mapobject/8/C05/mymod:shrine` is mymod's shrine in the base's C05, `mymod:mapobject/isle/3` the third object of mymod's own chunk, and `mymod:mapobject/isle/other:lever` another plugin's lever in it. The ID says where the object is first and whose it is second, so two plugins' objects can't collide with each other or with a number the chunk's definer may take later ([plugins](../systems/plugins.md#positional-lists), [maps](../formats/maps.md#a-mods-objects-in-a-base-chunk)).
 | Closed lists the original numbers (schools, elements, weapon skills, animation requests, aspects) | The original's number, in decimal | `aidyn:school/5` |
+
+**A map object is keyed by its chunk, then its key in the chunk**, in any namespace: a decimal for the base's objects and a chunk definer's, or, for an object a plugin adds to another's chunk, a name in the adding plugin's namespace (`aidyn:mapobject/8/C05/mymod:shrine`). So two plugins' objects can't collide with each other or with a number the chunk's definer takes later ([plugins](../systems/plugins.md#positional-lists), [maps](../formats/maps.md#a-mods-objects-in-a-base-chunk)).
 
 The ID for a DB record keeps the type byte even though the record type already implies it. That way the key matches the original's code, AidynEditor and memory dumps exactly.
 
@@ -54,7 +54,7 @@ A field that holds IDs says which record types they may name, on the record type
 
 At load time, IDs resolve to dense integer handles for each record type. Base records keep their original numbers as handles: `aidyn:flag/n` is flag handle `n`, so ported code and emulator comparisons use the same numbers. Mod records get handles after the base range, allocated in load order.
 
-A chunk's map objects have handles within their chunk, their **positions**, given as the chunk is read: a numbered object's position is its number, so the base's objects are where the original's code finds them, and the named ones follow the chunk's highest number, in the load order of their plugins, then by name. The engine indexes a loaded chunk's objects, orders a grid cell's list and finds a trigger triangle's object by position; an ID made from one carries the object's key again.
+A chunk's map objects have handles within their chunk too, their **positions**, given as the chunk is read ([plugins](../systems/plugins.md#positional-lists)); an ID made from one carries the object's key again.
 
 **Handles never leave the running process.** Saves store record IDs, or a table that maps IDs to the handles used in that save. Changing the load order or removing a mod can't silently point a save at the wrong flag, nor adding a mod a save's memory at the wrong chest.
 

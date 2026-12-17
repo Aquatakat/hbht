@@ -19,6 +19,6 @@ All game rules live in `HBHT.Core`, a plain .NET library with no Godot reference
 ## Consequences
 
 - Rules get unit tests from the start, and differential tests later (roadmap 2.9).
-- The core follows the original's structure as its machine code shows it, which keeps the two easy to compare ([0015](0015-the-port-no-longer-reads-the-decomp.md)).
+- The core follows the original's structure as its machine code shows it, which keeps the two easy to compare. [0015](0015-the-port-no-longer-reads-the-decomp.md) replaces what this record first said, that the port stays close to the decomp's structure.
 - The host interfaces have to be designed with care. Borg13 mixes rules effects (set a flag, add an item) with presentation cues (pan the camera, walk an actor) in one script. The VM runs both, and it waits on the host where the original waits on an animation.
 - Godot-side code stays thin. If Godot code needs a rules answer, that's a sign the logic belongs in the core.

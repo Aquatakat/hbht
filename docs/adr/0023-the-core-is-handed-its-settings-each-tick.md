@@ -4,15 +4,7 @@ Status: Accepted · Oct 21, 2026
 
 ## Context
 
-[0018](0018-the-port-fixes-bugs-and-sets-enhancements.md) says a setting the core needs is passed to it like any other input, but not how. By M3 the settings reached the core five ways:
-
-- **Read live from `Settings`:** the audio's volumes (`GameAudio`).
-- **Pushed on `Settings.Changed`:** the runtime's `ApplySettings` set the rain's density, the sky's placement, the player's pace, a battle's spell auras and the credits' screen height on the core's objects.
-- **Hard-coded:** Oriana's path lights go out by the original's distances (`LoadedMap.PutOut`), which looked like a setting forgotten.
-- **Written over by the command line:** `--draw-distance`, `--sky` and the rest were written into the player's `Settings` for the run, so the next change in the menu saved them to `settings.json`, and `--pace` was set on the player's body after `ApplySettings`, so any change of setting wiped it.
-- **Set from two places:** a battle's spell auras, by `ApplySettings` and as the arena was shown.
-
-So a headless run played by whatever the objects were left at, and when a setting took effect depended on which way it came.
+[0018](0018-the-port-fixes-bugs-and-sets-enhancements.md) says a setting the core needs is passed to it like any other input. Settings read live, pushed on a change event, or written over by the command line make a headless run play by whatever its objects were left at, and make when a setting takes effect depend on how it came.
 
 ## Decision
 
@@ -25,6 +17,6 @@ So a headless run played by whatever the objects were left at, and when a settin
 
 ## Consequences
 
-- A new setting the core needs is a property on `Settings`, a row in `OptionsMenu`, a property on `SessionSettings` with the original's as its default and a line in `From`, and a line in `GameSession.Apply`. One only drawn is a line in the runtime's `ApplySettings`. A setting for a run is a property on `LaunchOptions` and a line in `LaunchSettings`.
+- A new setting the core needs is a property on `Settings` and on `SessionSettings`, with the original's as its default, a line in `SessionSettings.From` and in `GameSession.Apply`. One only drawn is a line in the runtime's `ApplySettings`; one for a run, a line in `LaunchSettings`.
 - The options menu shows the player's own settings, not the run's.
 - The editor runs no session, so it needs nothing; one that did would pass a record as the tests do.

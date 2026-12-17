@@ -4,9 +4,7 @@ Status: Accepted · Sep 29, 2026 · Revised Dec 12, 2026
 
 ## Context
 
-[0009](0009-code-organisation.md) makes the editor the one tool. Its first feature, when it was called the Inspector, was browsing raw Borgs from the ROM. Keeping that would make it read two sources: the ROM directly, and the plugins the importer writes. Every view added to it would have to pick a source, and views such as the quest atlas would be built twice: once over the ROM's types, and again over plugin records.
-
-There are two models to follow. Bethesda's Construction Set edits Morrowind's ESM files, which are the game's own moddable data. OpenMW-CS edits content in OpenMW's own terms. Our ROM is not a moddable data format. It's closer to a compiled binary, and nobody will ship a ROM patch through this tool. Everything the runtime uses already goes through the importer ([0001](0001-importer-owns-the-rom.md)), and `aidyn.base` is our master file. So OpenMW-CS is the model to follow.
+[0009](0009-code-organisation.md) makes the editor the one tool. Reading the ROM beside the plugins would make every view pick a source, and views such as the quest atlas would be built twice. The ROM isn't a moddable data format, and everything the runtime uses already goes through the importer ([0001](0001-importer-owns-the-rom.md)), so `aidyn.base` is the master file and the editor follows OpenMW-CS: it edits content in the port's own terms.
 
 ## Decision
 

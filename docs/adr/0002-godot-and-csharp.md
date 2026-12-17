@@ -12,19 +12,7 @@ The alternatives were Godot with GDScript, which would need a second language fo
 
 Use **Godot 4 with C# (.NET)** for the runtime and tools. One language covers the importer, the rules core, the runtime and the mod tools.
 
-The code is split into plain .NET projects that the Godot project references:
-
-| Project | Contents | Depends on Godot |
-| --- | --- | --- |
-| `HBHT.Rom` | ROM identification, Borg archive, DB readers, the importer | No |
-| `HBHT.Plugins` | Plugin format, loading, merging, ID resolution | No |
-| `HBHT.Core` | Rules core ([0003](0003-headless-rules-core.md)) | No |
-| `HBHT.Cli` | The `hbht` command line tool: the import, research dumps, queries over the plugins, saves | No |
-| `HBHT.Views` | What the runtime and the editor both draw with ([0022](0022-views-library.md)) | Yes |
-| `HBHT.Game` | The runtime: rendering, input, UI, audio | Yes |
-| `HBHT.Editor` | The editor: it browses the imported plugins, holds the importer ([0012](0012-editor-holds-the-importer.md)) and grows into the mod editor | Yes |
-| `HBHT` | The Godot project: the one program, which starts the runtime or the editor ([0012](0012-editor-holds-the-importer.md)) | Yes |
-| `*.Tests` | Unit and differential tests | No |
+The code is split into plain .NET projects that the Godot project references. Only the views library ([0022](0022-views-library.md)), the runtime, the editor and the Godot project itself reference Godot; the ROM reader, the plugin format, the rules core ([0003](0003-headless-rules-core.md)), the command line tool and the tests don't. `CLAUDE.md` lists the projects.
 
 Pin the Godot version and the .NET SDK (with `global.json`) in the repository, the same way the rig pins ares.
 
