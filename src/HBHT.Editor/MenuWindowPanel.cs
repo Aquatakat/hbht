@@ -61,10 +61,6 @@ public abstract partial class MenuWindowPanel : VBoxContainer
         return button;
     }
 
-    /// <summary>
-    /// The checkbox that holds C-down. With <paramref name="closesMessage"/>, checking it closes a message first, as C-down
-    /// does, instead of showing the details.
-    /// </summary>
     /// <summary>A button on the window, as the game's pause menu sends it (<see cref="IPartyWindow.Press"/>), drawn again.</summary>
     protected void Press(MenuAction action)
     {
@@ -72,6 +68,7 @@ public abstract partial class MenuWindowPanel : VBoxContainer
         View.QueueRedraw();
     }
 
+    /// <summary>The checkbox that holds C-down, which closes a message first, as C-down does.</summary>
     protected void AddDetails(string tooltip)
     {
         var box = DetailsBox = new CheckBox { Text = "Details (C-down)", TooltipText = tooltip };
@@ -87,11 +84,28 @@ public abstract partial class MenuWindowPanel : VBoxContainer
     /// <summary>Presses C-down if it is up, or lets it go (<c>--press details</c>).</summary>
     protected void ToggleDetails() => DetailsBox!.ButtonPressed = !DetailsBox.ButtonPressed;
 
-    /// <summary>The names <c>--press</c> takes, in the order the message lists them, and what each does.</summary>
-    protected void Presses(params (string Name, Action Act)[] presses)
+    /// <summary>
+    /// The names <c>--press</c> takes, in the order the message lists them: <c>a</c> and <c>b</c>, the stick's four ways, the window's
+    /// own C buttons (<c>cleft</c>, <c>cright</c>, <c>cup</c>) and <c>details</c>. All but <c>b</c> and <c>details</c> press the window.
+    /// </summary>
+    protected void Presses(Action accept, Action back, params MenuAction[] buttons)
     {
-        foreach (var (name, act) in presses)
-            _presses[name] = act;
+        _presses["a"] = accept;
+        _presses["b"] = back;
+        foreach (var (name, action) in new[] { ("up", MenuAction.Up), ("down", MenuAction.Down), ("left", MenuAction.Left), ("right", MenuAction.Right) })
+            _presses[name] = () => Press(action);
+        foreach (var action in buttons)
+        {
+            var name = action switch
+            {
+                MenuAction.MemberLeft => "cleft",
+                MenuAction.MemberRight => "cright",
+                MenuAction.Appraise => "cup",
+                _ => throw new ArgumentOutOfRangeException(nameof(buttons), action, null),
+            };
+            _presses[name] = () => Press(action);
+        }
+        _presses["details"] = ToggleDetails;
     }
 
     /// <summary>Lays out the bar, the screen's options and the screen, and the line for when the window closes if there is one.</summary>

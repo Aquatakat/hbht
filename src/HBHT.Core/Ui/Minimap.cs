@@ -19,7 +19,7 @@ namespace HBHT.Core.Ui;
 public sealed class Minimap(MinimapSeen seen, Func<RecordId, (int Width, int Height)> size)
 {
     /// <summary>The dark box, stretched around the plan (<c>WhiteBorderGraySquare</c>), and the dark vignette over it (<c>WhiteBorderAlphaSquare</c>).</summary>
-    public static readonly RecordId Box = HudSprite.Id(0x00F5), Vignette = HudSprite.Id(0x00F3);
+    public static readonly RecordId Box = MenuImages.Image(0x00F5), Vignette = MenuImages.Image(0x00F3);
 
     /// <summary>Where the plan shows, small and large (<c>MiniMap::LoadData</c>, <c>toggle_show_minimap</c>): its top-left and size.</summary>
     public static readonly (int Left, int Top, int Size) SmallBox = (237, 163, 60), LargeBox = (177, 52, 120);

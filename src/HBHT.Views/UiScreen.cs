@@ -20,7 +20,10 @@ namespace HBHT.Views;
 public partial class UiScreen : Control
 {
     /// <summary>The original's screen.</summary>
-    public const int Width = 320, Height = 240;
+    public const int Width = UiFrame.Width, Height = UiFrame.Height;
+
+    /// <summary>Where the original's frame's top-left sits, centred on a screen of this size (<see cref="UiFrame.Origin"/>).</summary>
+    public static Vector2I FrameOrigin(Vector2I size) => new((size.X - Width) / 2, (size.Y - Height) / 2);
 
     // The canvas is premultiplied: alpha blending into a transparent target leaves colour times alpha.
     private const string ShaderCode = """

@@ -18,6 +18,4 @@ public readonly record struct HudSprite(RecordId Image, float X, float Y, float 
     /// <summary>A colour times the screen's brightness, each channel truncated, as the HUD's are.</summary>
     public static Rgba Times(Rgba color, float brightness) =>
         new(ColorBytes.Single(color.R * brightness), ColorBytes.Single(color.G * brightness), ColorBytes.Single(color.B * brightness), ColorBytes.Single(color.A * brightness));
-
-    internal static RecordId Id(int index) => RecordId.Hex(RecordTypes.Image, index);
 }

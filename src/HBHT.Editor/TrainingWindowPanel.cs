@@ -31,9 +31,8 @@ public partial class TrainingWindowPanel : MenuWindowPanel
         AddButton("A", "Ask to train the trainer's row, choose Yes or No, or close a message.", () => Press(MenuAction.Accept));
         AddButton("B", "Close a message, or leave.", Back);
         AddDetails("Show what C-down shows for the trainer's row, as it does while held.");
-        Presses(("a", () => Press(MenuAction.Accept)), ("b", Back), ("up", () => Press(MenuAction.Up)), ("down", () => Press(MenuAction.Down)),
-            ("left", () => Press(MenuAction.Left)), ("right", () => Press(MenuAction.Right)), ("cleft", () => Press(MenuAction.MemberLeft)),
-            ("cright", () => Press(MenuAction.MemberRight)), ("details", ToggleDetails));
+        Presses(() => Press(MenuAction.Accept), Back, MenuAction.MemberLeft, MenuAction.MemberRight);
+
         Finish("with room, the trainer's list goes right of the member's.", closes: true);
     }
 

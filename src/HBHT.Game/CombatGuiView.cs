@@ -75,11 +75,11 @@ public partial class CombatGuiView : Control
             _ui.Message(this, screen, new MenuMessage(empty));
             return;
         }
-        var (ox, oy) = ((screen.X - 320) / 2, (screen.Y - 240) / 2);
+        var (ox, oy) = UiFrame.Origin(screen.X, screen.Y);
         var textHeight = _ui.Main.Layout.LineHeight();
         var heights = menu.Rows.Select(r => menu.RowHeight(IconSize(r.Icon).Y, textHeight)).ToList();
         var layout = menu.Layout(heights);
-        _ui.Images.DrawPanel(this, PanelAround(Offset(layout.Panel, ox, oy)));
+        _ui.Images.DrawPanel(this, CombatMenu.PanelAround(_ui.Images.Around(Offset(layout.Panel, ox, oy))));
         var band = Offset(layout.List, ox, oy);
         var cut = Offset(layout.Clip, ox, oy);
         var clip = new Rect2I(cut.Left, cut.Top, cut.Right - cut.Left, cut.Bottom - cut.Top);
@@ -92,38 +92,20 @@ public partial class CombatGuiView : Control
             var color = i == menu.Cursor ? menu.CursorColor(row.Color) : row.Color;
             if (row.Icon is { } icon)
                 _ui.Image(this, icon, band.Left, top, clip: clip);
-            var x = band.Left + menu.IconWidth + 5;
+            var x = layout.TextX + ox;
             _ui.Text(this, _ui.Main, row.Text, x, top + menu.TextTop(textHeight), new ScreenRect(x, cut.Top, cut.Right + 40, cut.Bottom), color, clip);
         }
-        // The arrows' places are set as the menu is built, 8 left of the list and 2 off its top and bottom (BuildSpellsMenu, BuildItemsMenu).
-        if (layout.UpArrow > 0)
-            _ui.Image(this, CombatMenu.UpArrow, band.Left - 8, band.Top - 2 - IconSize(CombatMenu.UpArrow).Y, color: new Rgba(255, 255, 255, (byte)layout.UpArrow));
-        if (layout.DownArrow > 0)
-            _ui.Image(this, CombatMenu.DownArrow, band.Left - 8, band.Bottom + 2, color: new Rgba(255, 255, 255, (byte)layout.DownArrow));
+        if (layout.UpArrow > 0 && layout.UpArrowAt(IconSize(CombatMenu.UpArrow).Y) is var (ux, uy))
+            _ui.Image(this, CombatMenu.UpArrow, ux + ox, uy + oy, color: new Rgba(255, 255, 255, (byte)layout.UpArrow));
+        if (layout.DownArrow > 0 && layout.DownArrowAt is var (dx, dy))
+            _ui.Image(this, CombatMenu.DownArrow, dx + ox, dy + oy, color: new Rgba(255, 255, 255, (byte)layout.DownArrow));
     }
 
     private static ScreenRect Offset(ScreenRect r, int x, int y) => new(r.Left + x, r.Top + y, r.Right + x, r.Bottom + y);
 
-    /// <summary>
-    /// The feathered pieces round a <c>ChoicePopup</c>'s centre piece, each a pixel larger than its image, as <c>ChoicePopup.CreatePanel</c>
-    /// (<c>0x80045F24</c>) sizes them to inclusive rectangles: the top and bottom one taller, the sides one wider and a pixel further out.
-    /// </summary>
-    private FeatheredPanel PanelAround(ScreenRect centre)
-    {
-        var fitted = _ui.Images.Around(centre);
-        return fitted with { Top = fitted.Top + 1, Bottom = fitted.Bottom + 1, Left = fitted.Left + 1, Right = fitted.Right + 1 };
-    }
 
-    /// <summary>
-    /// Sense Aura's popup (<c>Entity.SenseAura</c>'s message box, the Party tab's): its lines, white, centred, as wide as its longest up
-    /// to seven pixels a character.
-    /// </summary>
-    private void DrawAura(string aura, Vector2I screen)
-    {
-        var lines = aura.Split('\n');
-        var wrap = Math.Min(7 * lines.Max(l => l.Length), lines.Max(_ui.Main.Width));
-        _ui.Message(this, screen, aura, wrap, MenuMessage.Color);
-    }
+    /// <summary>Sense Aura's popup: its lines, white, centred (<see cref="CombatMenu.AuraWrap"/>).</summary>
+    private void DrawAura(string aura, Vector2I screen) => _ui.Message(this, screen, aura, CombatMenu.AuraWrap(aura, _ui.Main.Width), MenuMessage.Color);
 
     private Vector2I IconSize(RecordId? image) => image is { } id && _ui.Images.Get(id) is { } texture ? (Vector2I)texture.GetSize() : Vector2I.Zero;
 

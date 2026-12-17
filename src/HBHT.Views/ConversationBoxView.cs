@@ -15,28 +15,24 @@ public partial class ConversationBoxView : Control
 {
     // Engine code's literals: the portrait's border (BORG8_PortraitHighlight) and the portrait of a
     // speaker without one (BORG8_PortraitNPCMale1).
-    private static readonly RecordId BorderImage = RecordId.Hex(RecordTypes.Image, 0x00DF);
-    private static readonly RecordId FallbackPortrait = RecordId.Hex(RecordTypes.Image, 0x0125);
+    private static readonly RecordId BorderImage = MenuImages.PortraitBorder;
+    private static readonly RecordId FallbackPortrait = MenuImages.NoPortrait;
 
     private readonly PluginSet _plugins;
-    private readonly UiImages _images;
-    private readonly TextLayout _text;
-    private readonly Texture2D? _sheet, _border;
+    private readonly UiPainter _ui;
+    private readonly Texture2D? _border;
 
     /// <param name="player">The player's entity, whose portrait its own box shows over choices alone: a new game's leader by default.</param>
     public ConversationBoxView(PluginSet plugins, Func<RecordId?>? player = null)
     {
         _plugins = plugins;
-        _images = new UiImages(plugins);
+        _ui = new UiPainter(plugins);
         Name = "Conversation";
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsPreset(LayoutPreset.FullRect);
-        var font = plugins.Get<FontRecord>(RecordId.Decimal(RecordTypes.Font, 0));
-        _text = new TextLayout(font);
-        _sheet = _images.Get(font.Image);
-        _border = _images.Get(BorderImage);
+        _border = _ui.Images.Get(BorderImage);
         var border = _border?.GetSize() ?? new Vector2(52, 52);
-        Box = new DialogueBox(_text, (int)border.X, (int)border.Y, player ?? (() => plugins.TrySingleton<NewGameRecord>()?.Leader));
+        Box = new DialogueBox(_ui.Main.Layout, (int)border.X, (int)border.Y, player ?? (() => plugins.TrySingleton<NewGameRecord>()?.Leader));
     }
 
     /// <summary>
@@ -116,10 +112,10 @@ public partial class ConversationBoxView : Control
         _drawnAlpha = Box.Alpha;
         // The fade is the whole box's, its panel, portrait and text alike.
         SelfModulate = new Color(1, 1, 1, Box.Alpha / 255f);
-        _images.DrawPanel(this, layout.Panel);
+        _ui.Images.DrawPanel(this, layout.Panel);
         if (_border is not null)
             DrawTexture(_border, new Vector2(layout.BorderX, layout.BorderY));
-        if (_images.Get(PortraitOf(layout.Speaker)) is { } portrait)
+        if (_ui.Images.Get(PortraitOf(layout.Speaker)) is { } portrait)
             DrawTexture(portrait, new Vector2(layout.PortraitX, layout.PortraitY));
 
         if (layout.Line is { } line)
@@ -128,16 +124,7 @@ public partial class ConversationBoxView : Control
             Print(layout.Choices[i], i == layout.Highlight ? Box.HighlightNow : DialogueBox.ChoiceColor);
     }
 
-    private void Print(TextBlock block, Rgba color)
-    {
-        if (_sheet is null)
-            return;
-        foreach (var glyph in _text.Print(block.Text, block.X, block.Y, block.Bounds, color).Glyphs)
-        {
-            DrawTextureRectRegion(_sheet, new Rect2(glyph.X, glyph.Y, glyph.Width, glyph.Height),
-                new Rect2(glyph.SourceX, glyph.SourceY, glyph.Width, glyph.Height), UiPainter.Color8(glyph.Color));
-        }
-    }
+    private void Print(TextBlock block, Rgba color) => _ui.Text(this, _ui.Main, block.Text, block.X, block.Y, block.Bounds, color);
 
     /// <summary>A speaker's portrait, or the code's fallback for one without.</summary>
     private RecordId PortraitOf(RecordId? speaker) =>

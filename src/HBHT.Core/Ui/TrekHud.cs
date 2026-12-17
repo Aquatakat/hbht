@@ -93,14 +93,21 @@ public sealed class TrekHud
     /// place from the bottom and from its side, the sundial the left and the compass or minimap the right, and the
     /// portraits stay centred.
     /// </summary>
-    public IEnumerable<HudSprite> Draw(GameState game, bool outdoors, Vector2 look, float brightness, int width = 320, int height = 240)
+    public IEnumerable<HudSprite> Draw(GameState game, bool outdoors, Vector2 look, float brightness, int width = UiFrame.Width, int height = UiFrame.Height)
     {
         var portraits = game.Party.Slots.Select(m => m is null ? null : game.Plugins.TryGet<EntityRecord>(m.Entity)?.Portrait).ToList();
         var corner = Minimap.Showing ? Minimap.Draw(brightness) : outdoors ? Compass.Draw(look, brightness) : [];
-        var down = height - 240;
+        var down = height - UiFrame.Height;
         return Shift(Sundial.Draw(game.Clock, brightness, SunAndMoon), 0, down)
-            .Concat(Shift(Portraits.Draw(portraits, brightness), (width - 320) / 2, down))
-            .Concat(Shift(corner, width - 320, down));
+            .Concat(Shift(Portraits.Draw(portraits, brightness), (width - UiFrame.Width) / 2, down))
+            .Concat(Shift(corner, width - UiFrame.Width, down));
+    }
+
+    /// <summary>The camera's look across the ground, as the compass takes it: its x and z, made a unit, or north when it looks straight up or down.</summary>
+    public static Vector2 FlatLook(Vector3 look)
+    {
+        var flat = new Vector2(look.X, look.Z);
+        return flat.LengthSquared() < 1e-6f ? new Vector2(0, -1) : Vector2.Normalize(flat);
     }
 
     private static IEnumerable<HudSprite> Shift(IEnumerable<HudSprite> sprites, int x, int y) => sprites.Select(s => s with

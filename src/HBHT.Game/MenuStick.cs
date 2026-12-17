@@ -17,7 +17,7 @@ public sealed class MenuStick
 {
     /// <summary>
     /// How far the stick or a trigger must go to count, and how far back to let go. The original counts a direction
-    /// from 56 of the N64 stick's 80 (0.7, <c>Controller::ReadInput</c>), which the user read as 0.58 on a PC stick
+    /// from 56 of the N64 stick's 80 (0.7, <c>Controller::ReadInput</c>), which is 0.58 on a PC stick
     /// through the emulator, as ares scales a stick pushed all the way to about 100. The original has no hysteresis.
     /// </summary>
     public const float Press = 0.58f, Release = 0.5f;

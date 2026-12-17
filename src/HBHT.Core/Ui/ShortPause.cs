@@ -20,7 +20,7 @@ public enum ShortPauseOver
 }
 
 /// <summary>
-/// The short pause, the port's (the user's, Dec 6, 2026): Start where the full pause menu has nothing to offer, in a battle drawn off the
+/// The short pause, the port's (the user's choice): Start where the full pause menu has nothing to offer, in a battle drawn off the
 /// player's turn, in a cinematic and in a cut-scene, brings up the title's menu (<see cref="SystemMenu"/> drawn as the title's, on its
 /// feathered black box under the "Menu" title art) with only what can be done there, over the world darkened as the pause menu darkens
 /// it (<see cref="PauseScroll.Dark"/>, <see cref="PauseScroll.TintStep"/> a tick), with no scroll. While it's up the session steps

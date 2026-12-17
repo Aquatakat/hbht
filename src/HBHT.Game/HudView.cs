@@ -32,12 +32,9 @@ public partial class HudView : Control
     {
         if (Trek is not { } trek || !(trek.HudShown || trek.Conversation is { ShowsBackdrop: true }))
             return;
-        var look = trek.Camera.Look;
-        var flat = new System.Numerics.Vector2(look.X, look.Z);
-        flat = flat.LengthSquared() < 1e-6f ? new System.Numerics.Vector2(0, -1) : System.Numerics.Vector2.Normalize(flat);
         var screen = (Vector2I)Size;
         // At full brightness: the runtime's fade darkens trek's whole UI screen, as the original dims the HUD with the scene.
-        foreach (var sprite in trek.Hud.Draw(trek.Game, Outdoors, flat, 1, screen.X, screen.Y))
+        foreach (var sprite in trek.Hud.Draw(trek.Game, Outdoors, TrekHud.FlatLook(trek.Camera.Look), 1, screen.X, screen.Y))
             _ui.Sprite(this, sprite);
     }
 }

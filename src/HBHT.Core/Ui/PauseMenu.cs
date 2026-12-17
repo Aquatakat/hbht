@@ -223,8 +223,8 @@ public sealed class PauseMenu
     /// </summary>
     public void OpenLoot(ItemPile loot, int gold)
     {
-        _combat = null;
-        Open(PauseTab.Party, tabsLocked: true, brightens: false);
+        OpenWindow(brightens: false);
+
         Window = BarterMenu.ForLoot(_game.Plugins, _game.Party, loot, gold, _fire, _game.Random.World, Member);
         if (gold > 0)
             _onBuilt.Add(CoinsSound);
@@ -233,16 +233,16 @@ public sealed class PauseMenu
     /// <summary>Opens the menu in its barter state on a shop (<c>InitShop</c>), which <see cref="Shop.Open"/> has opened on the game's party.</summary>
     public void OpenShop(Shop shop)
     {
-        _combat = null;
-        Open(PauseTab.Party, tabsLocked: true, brightens: false);
+        OpenWindow(brightens: false);
+
         Window = BarterMenu.ForShop(_game.Plugins, shop, _game.Random.World, Member, _fire);
     }
 
     /// <summary>Opens the menu in its training state at a trainer (<c>init_skill_trainer</c>). Training acts on the game.</summary>
     public void OpenTraining(Trainer trainer)
     {
-        _combat = null;
-        Open(PauseTab.Party, tabsLocked: true);
+        OpenWindow(brightens: true);
+
         Window = TrainingMenu.For(_game.Plugins, _game.Party, trainer, _fire, _game.Random.World, Member);
     }
 
@@ -255,14 +255,21 @@ public sealed class PauseMenu
     /// </summary>
     public void OpenPostBattle(BattleSpoils spoils)
     {
-        _combat = null;
-        Open(PauseTab.Party, tabsLocked: true, brightens: false);
+        OpenWindow(brightens: false);
+
         _spoils = spoils;
         _swap = 0;
         _windowAlpha = 255;
         Window = PostBattleMenu.For(_game.Plugins, _game.Party, spoils, _game.Random.World, Member);
         if (spoils.Levelled.Count > 0)
             _onBuilt.Add(new OneShot(_game.Sounds.Menu.LevelUp, OneShot.LongTicks, OneShot.MenuTicks));
+    }
+
+    /// <summary>Opens a window on the Party tab, out of any battle, with the tabs locked to it.</summary>
+    private void OpenWindow(bool brightens)
+    {
+        _combat = null;
+        Open(PauseTab.Party, tabsLocked: true, brightens);
     }
 
     /// <param name="brightens">Whether the world brightens again as it closes; the loot window and shops snap back.</param>
@@ -277,10 +284,10 @@ public sealed class PauseMenu
         _windowAlpha = 255;
         _onBuilt.Clear();
         _saved = null;
-        // Skill checks and potions in trek draw from the world's stream.
         // The tab opens on the member last shown, or in a battle's pause the member whose turn it is (Combat.StatePause).
         if (rules?.Member is { } current && _game.Party.Slots.ToList().IndexOf(current) is >= 0 and var slot)
             _member = slot;
+        // Skill checks and potions in trek draw from the world's stream.
         var party = Party = PartyMenu.From(_game.Plugins, _game.Party, _member, random: _game.Random.World);
         // An empty slot steps back to a member's, which is kept (DollMenu::InitMenu).
         _member = party.Member;
@@ -739,7 +746,7 @@ public sealed class PauseMenu
 
     /// <summary>
     /// Up or down: the menu's cursor sound, and the World tab's own besides. The Party tab's lists play the cursor's
-    /// themselves too, so with no popup up it plays twice at once, louder, as the user confirmed. The journal takes the
+    /// themselves too, so with no popup up it plays twice at once, louder, as in the original. The journal takes the
     /// presses itself, and scrolls silently.
     /// </summary>
     private void CursorSound()

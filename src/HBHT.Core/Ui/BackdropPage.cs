@@ -55,7 +55,7 @@ public sealed record BackdropLayout(BackdropStyle Style, TextBlock Text, IReadOn
 /// </para>
 /// <para>
 /// The port fades the page in and out, as the journal does, 60 an alpha a frame, which the original doesn't: its page
-/// appears and goes at once. The user chose it (Oct 15, 2026).
+/// appears and goes at once. The user chose it.
 /// </para>
 /// </remarks>
 public sealed class BackdropPage(TextLayout font, BackdropStyle style)
@@ -79,7 +79,7 @@ public sealed class BackdropPage(TextLayout font, BackdropStyle style)
 
     /// <summary>
     /// The cursor's pulse, a step a tick, as the menus' widgets step at 60 frames a second: 38 steps a cycle, 1.6 a
-    /// second, which the user timed in the original's help menu at about 48 in 30 seconds (Oct 16, 2026).
+    /// second, as the original's help menu's cursor pulses.
     /// </summary>
     public MenuPulse Pulse { get; } = new();
 

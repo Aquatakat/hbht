@@ -45,7 +45,7 @@ public readonly record struct ScrollCue(int Request, int Join = 0, bool WorldHel
 /// </para>
 /// <para>
 /// The port's own, for screens wider and taller than the console's frame, where what the original's scroll does
-/// beyond it shows. The user asked for these (Oct 13, 2026):
+/// beyond it shows. The user asked for these:
 /// </para>
 /// <list type="bullet">
 /// <item>The Party tab's scroll runs on into the System and World tabs' opening, so its rollers go on out to their
@@ -58,7 +58,7 @@ public readonly record struct ScrollCue(int Request, int Join = 0, bool WorldHel
 /// <item>Barter and training, which can't change tab, run on only a little way and hold there, the rollers just past
 /// what the Party tab draws, its parchment's edges still under them.</item>
 /// <item>A battle's pause on a turn has the System and Party tabs but no World tab, so its World end's roller holds where
-/// barter's does while the System end's runs on out past the System tab (Nov 2, 2026). The view draws each end's
+/// barter's does while the System end's runs on out past the System tab. The view draws each end's
 /// roller from a copy of the scroll of its own, so the two can be at different frames.</item>
 /// <item>A battle's pause off a turn has the System tab alone, which unrolls and rolls up as barter does, the whole
 /// scroll a tab over, centred on it (<see cref="CentredOnSystem"/>).</item>
@@ -126,7 +126,7 @@ public sealed class PauseScroll
     private const int RiseFrames = 12;
 
     /// <summary>The frame's width, which the clip is in.</summary>
-    private const int FrameWidth = 320;
+    private const int FrameWidth = UiFrame.Width;
 
     /// <summary>The columns at each side of the frame that the TV's overscan hides: the captures are black over them.</summary>
     public const int Overscan = 16;

@@ -39,7 +39,7 @@ public static class CombatLogBox
     public static readonly Rgba TextColor = new(225, 225, 225, 200);
 
     /// <summary>The portrait's border (<c>BORG8_PortraitHighlight</c>), the conversation box's.</summary>
-    public static readonly RecordId Border = HudSprite.Id(0x00DF);
+    public static readonly RecordId Border = MenuImages.PortraitBorder;
 
     /// <summary>Lays the box out on a UI screen of the given size, in the original's frame at its bottom centre.</summary>
     public static CombatLogBoxLayout Layout(string text, RecordId? portrait, int screenWidth, int screenHeight)

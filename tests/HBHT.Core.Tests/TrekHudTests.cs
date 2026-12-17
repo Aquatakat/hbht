@@ -12,6 +12,13 @@ public class TrekHudTests
     private static GameClock At(float hours) => Calendars.Clock(Calendars.On(0, 6, 2, 0).Time + (uint)(hours * GameClock.Hour));
 
     [Fact]
+    public void TheCompassTakesTheLookAcrossTheGroundOrNorthStraightDown()
+    {
+        Assert.Equal(new Vector2(0.6f, 0.8f), TrekHud.FlatLook(new Vector3(3, -7, 4)));
+        Assert.Equal(new Vector2(0, -1), TrekHud.FlatLook(new Vector3(0, -1, 0)));
+    }
+
+    [Fact]
     public void TheSunGoesRoundTheSundialTwiceADay()
     {
         // The capture's glow is centred about (72.5, 208.8), peach: a quarter to four in the afternoon.

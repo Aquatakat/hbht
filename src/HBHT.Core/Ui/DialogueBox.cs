@@ -75,7 +75,7 @@ public sealed class DialogueBox(TextLayout font, int borderWidth, int borderHeig
     public const int BaseTop = 180;
 
     /// <summary>The original's screen, which the box is laid out in.</summary>
-    public const int FrameWidth = 320, FrameHeight = 240;
+    public const int FrameWidth = UiFrame.Width, FrameHeight = UiFrame.Height;
 
     /// <summary>How much of the frame's edges the original covers with black bars: 16 pixels either side and 12 at the bottom (1.0 and 1.1).</summary>
     public const int OverscanSide = 16, OverscanBottom = 12;

@@ -37,8 +37,8 @@ public partial class BarterWindowPanel : MenuWindowPanel
         if (shop)
             AddButton("C-up", "Appraise the stock's row: how the party judges its price.", () => Press(MenuAction.Appraise));
         AddDetails("Show what C-down shows for the active row, as it does while held.");
-        Presses(("a", Accept), ("b", Back), ("cup", () => Press(MenuAction.Appraise)), ("up", () => Press(MenuAction.Up)), ("down", () => Press(MenuAction.Down)),
-            ("left", () => Press(MenuAction.Left)), ("right", () => Press(MenuAction.Right)), ("details", ToggleDetails));
+        Presses(Accept, Back, MenuAction.Appraise);
+
         Finish("with room, the pile goes right of the party's list.", closes: true);
     }
 

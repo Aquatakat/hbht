@@ -19,13 +19,13 @@ public sealed record CaptionBoxLayout(FeatheredPanel Panel, TextBlock Text);
 /// <c>0x1C3</c>, 11 tall. The band is drawn from x 0, under the overscan bar, and the bottom bar hides it below 228, so it
 /// touches the screen's bottom and left; but <c>SetText</c> lays it out again to the rectangle's right, 300, where the
 /// constructor had 320, so it stops 4 short of the right bar. The port takes that for a slip and runs it to the right as
-/// well, as the user chose (Oct 17, 2026).
+/// well, the user's choice.
 /// </para>
 /// <para>
 /// The port lays it out in the original's frame at the bottom centre of the UI screen, as the conversation box is, so the
 /// text wraps as authored at any size. Like that box it floats rather than running under bars it doesn't draw: the band
 /// is inside where the side bars would be, feathered beside it and above it with the popups' pieces, but it runs down
-/// to the screen's bottom, which it's anchored to, with no feathering there. The user chose this shape (Oct 17, 2026).
+/// to the screen's bottom, which it's anchored to, with no feathering there. The user chose this shape.
 /// The battle's log box is the same widget, floated as the conversation box instead.
 /// </para>
 /// </remarks>

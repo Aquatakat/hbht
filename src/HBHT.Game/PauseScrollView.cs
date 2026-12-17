@@ -15,12 +15,12 @@ namespace HBHT.Game;
 /// It's drawn at the UI screen's own pixels, with its 45° of view across the original's 240 lines, so it lines up with
 /// the tabs at any of the screen's heights. Its scene's own two lights light it, a dim blue one from the right and a
 /// warm one from the left, with no ambient (<see cref="N64Material.Lighting.Own"/>), not the world's: so lit, the
-/// System tab's roller matches the user's capture within 4 a channel on average.
+/// System tab's roller matches the original's within 4 a channel on average.
 /// </para>
 /// <para>
 /// Each roller is seen from no further off to the side than it is when its own tab is open, which is as far as the
 /// console's frame ever shows it. Further out, as a wider screen shows the World tab's roller beside the Party tab, the
-/// one camera would show its side, wider and reaching in over the tab, which the user found wrong (Oct 13, 2026). So
+/// one camera would show its side, wider and reaching in over the tab, which the original's frame never shows. So
 /// there each roller has a camera of its own, which follows it out, and its picture moves out with the tabs, 320
 /// pixels a tab from where it is open: from its own tab's centre, the scroll is 27 to the Party tab's and 26 on to
 /// the World tab's (<see cref="PauseScroll.TabX"/>), and 320 pixels at both. The two cameras see one world, each
