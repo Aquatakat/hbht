@@ -10,7 +10,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Combat;
 
 // Attacking (states 9, 18, 6, 2, 3 and 4): aiming, turning to the target, the action, the swing, the hit and the fallen taken
-// off. docs/systems/combat.md's "An attack" has the original's.
+// off. docs/systems/combat-actions.md#an-attack has the original's.
 public sealed partial class Battle
 {
     private const int KilledLine = 0x50, CheatsDeathLine = 0xFC;
@@ -36,7 +36,7 @@ public sealed partial class Battle
     /// <summary>Target set A, what the current combatant can attack (<c>+0x4E64</c>).</summary>
     public TargetSet TargetsA { get; } = new(spells: false);
 
-    /// <summary>Target set B, what its selected spell can reach (<c>+0x4F0C</c>), session 9's.</summary>
+    /// <summary>Target set B, what its selected spell can reach (<c>+0x4F0C</c>).</summary>
     public TargetSet TargetsB { get; } = new(spells: true);
 
     /// <summary>
@@ -350,7 +350,7 @@ public sealed partial class Battle
     private void ReturnToTurn(Combatant c)
     {
         State = CombatState.Turn;
-        // Combatant.RevertAction: the healing modes go (a flask goes back to the held action, session 9).
+        // Combatant.RevertAction: the healing modes go (a flask goes back to the held action).
         c.SkillAction = null;
         FocusOn(c);
         RebuildTargets(c);
@@ -445,8 +445,7 @@ public sealed partial class Battle
     /// <summary>
     /// State 6 (<c>Combat.StateFacing</c>, <c>0x800221B0</c>): once the attacker's body has turned (state 6's own input snaps it,
     /// <c>Combat.InputFacing</c>, so it takes a frame or two whatever the angle), its facing is the combatant's, and it carries out
-    /// its attack on the target (<see cref="ExecuteAction"/>); after the AI's walk, what follows it (<see cref="FleeAdvance"/>). A
-    /// spell's target is session 9's; for now its turn ends.
+    /// its attack on the target (<see cref="ExecuteAction"/>); after the AI's walk, what follows it (<see cref="FleeAdvance"/>).
     /// </summary>
     private void StepFacing()
     {
@@ -525,8 +524,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// The attack by the combatant's action (<c>Combatant.ResolveAction</c>, <c>0x80065ACC</c>): melee or ranged, or for a weapon that
-    /// does both, melee if the target is within reach as for melee, else ranged; then its body swings
-    /// (<see cref="AttackRequest(int)"/>). A flask is session 9's. The damage.
+    /// does both, melee if the target is within reach as for melee, else ranged; then its body swings (<see cref="EntityBody.StrikeFor"/>). The damage.
     /// </summary>
     private int ResolveAction(Combatant a, Combatant t)
     {
@@ -603,7 +601,7 @@ public sealed partial class Battle
             if (c.Performing)
                 c.StopPerforming(this);
         }
-        Notify(Events.GameEvents.CombatantDied, c.Entity, c);
+        Notify(BattleEvents.CombatantDied, c.Entity, c);
     }
 
     /// <summary>

@@ -10,7 +10,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Combat;
 
 // Spells in a battle (docs/systems/magic.md): the battle as the effects' host, a cast at its targets (Combatant.CastCurrentSpell,
-// 0x80065C08), a weapon's spell as it strikes, and a round's ageing. Sessions 3, 5 and 9 call these from the states.
+// 0x80065C08), a weapon's spell as it strikes, and a round's ageing.
 public sealed partial class Battle : IMagicHost
 {
     private const int CastsLine = 0x6C, CastOnLine = 0x70, ResistsLine = 0x68, FailsToCastLine = 0x64, MissingComponentLine = 0x5C,
@@ -33,7 +33,7 @@ public sealed partial class Battle : IMagicHost
     /// <summary>Whether Detect Moon Phase or Detect Sun Phase was cast: the HUD shows the moon's or the sun's phase.</summary>
     public (bool Moon, bool Sun) PhasesShown { get; private set; }
 
-    /// <summary>The combatant whose details Sense Aura shows, at the cast's level; session 9 draws the popup.</summary>
+    /// <summary>The combatant whose details Sense Aura shows, at the cast's level.</summary>
     public (Combatant Target, int Level)? AuraShown { get; private set; }
 
     IEnumerable<Combatant> IMagicHost.Combatants => Combatants;
@@ -79,7 +79,7 @@ public sealed partial class Battle : IMagicHost
             _weatherClassSet = weatherClass;
     }
 
-    /// <summary>The Troubadour's bonus (<c>+0x13</c>), which session 9 sets: the performance's level, its check's step.</summary>
+    /// <summary>The Troubadour's bonus (<c>+0x13</c>): the performance's level, its check's step.</summary>
     public int TroubadourBonus { get; internal set; }
 
     /// <summary>The performance in play (docs/systems/characters.md#skill-actions), whose scales the bonus works through; null with none.</summary>
@@ -199,7 +199,7 @@ public sealed partial class Battle : IMagicHost
 
     /// <summary>
     /// A round's end for every combatant's effects (<c>TurnOrder.EndRound</c>, <c>0x8006A62C</c>, through <c>Entity.Age</c>): each
-    /// combatant in play ages its effects a round. <see cref="EndRound"/> calls it; session 5 deals with any who died of them.
+    /// combatant in play ages its effects a round. <see cref="EndRound"/> calls it, and deals with any who died of them.
     /// </summary>
     public IReadOnlyList<(Combatant Combatant, EffectAgeing Ageing)> AgeEffects()
     {
@@ -216,7 +216,7 @@ public sealed partial class Battle : IMagicHost
     internal EffectAgeing AgeEffects(Combatant combatant)
     {
         var ageing = combatant.Sheet.AgeRound(combatant, this, PartOfDay, Game.Random.Combat);
-        // Combatant.Death (0x80062080) takes off what holds it; the rest of a death is session 5's.
+        // Combatant.Death (0x80062080) takes off what holds it; EndRound carries out the rest of the death.
         if (ageing.Died)
         {
             foreach (var held in combatant.Sheet.Effects.Where(e => e.Effects.Any(x => x is ImmobiliseEffect)).ToList())

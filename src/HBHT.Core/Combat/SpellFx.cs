@@ -169,7 +169,7 @@ public sealed class SpellFxCast : IEffectVisual
 /// scene over the target's head while the effect lasts, shown one at a time across the whole battle, round-robin; the bodies' glow
 /// and the sky's dimming as a spell is cast; Darkness's and Light's hold on the sky's time of day; and the webs' and holds' hold on
 /// their target's pose. Three pools, as the original's: casts (A, 64), visuals (B, 128) and bodies (C, 16, the original's
-/// "players"). See docs/systems/combat.md.
+/// "players"). See docs/systems/combat-actions.md#what-spells-look-like.
 /// </summary>
 /// <remarks>
 /// The original runs it once a drawn frame with the frame's ticks (<c>CombatSpellFx.Frame</c>, <c>0x8008C754</c>); the port runs it

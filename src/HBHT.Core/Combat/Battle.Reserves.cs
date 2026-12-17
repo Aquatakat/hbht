@@ -3,7 +3,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Combat;
 
-// Reserves joining at a round's end (Combat.SpawnReserves, 0x8005D914). docs/systems/combat.md's "Reserves" has the original's.
+// Reserves joining at a round's end (Combat.SpawnReserves, 0x8005D914). docs/systems/combat.md#a-turn has the original's (Reserves).
 public sealed partial class Battle
 {
     /// <summary>Whether a reserve fled as it arrived this round (<c>+0x543C</c>), which the turn's change holds the battle for.</summary>

@@ -10,7 +10,7 @@ namespace HBHT.Core.Combat;
 
 // Potions, flasks and skills in a turn: drinking (Combatant.DrinkPotion), throwing a flask and its blast (ThrowFlask, FlaskExplosion),
 // a skill's performance (StartTroubadour, states 25 and 26), a skill's action at an ally (ResolveHealer), both docs/systems/characters.md#skill-actions's, and
-// Sense Aura's popup. docs/systems/combat.md's "Spells, potions and skills in a turn" has the original's.
+// Sense Aura's popup. docs/systems/combat-actions.md#spells-potions-and-skills-in-a-turn has the original's.
 public sealed partial class Battle
 {
     /// <summary>
@@ -133,7 +133,7 @@ public sealed partial class Battle
     /// damage its throw rolled (<see cref="IMagicHost.Burst"/>), and any damage of its own adding to the target's share.
     /// The original's blast takes the target's share (from its hit points, or Sleep Gas's from its Stamina, which hit points count),
     /// keeps it as the blow's and says it; the blow takes it again as it lands (<c>Combat.EndCast</c>) and shows it, so a rat of 31 hit
-    /// for 10 is left with 11 having shown 10, as the user saw in 1.0 and 1.1. The port's fix, the user's choice: the damage is the
+    /// for 10 is left with 11 having shown 10. The port's fix, the user's choice: the damage is the
     /// original's, but the line and the blow's number say both. What the blast took, which <see cref="Land"/> shows with the blow's.
     /// </summary>
     internal int FlaskExplosion(Combatant a, Combatant t, int damage)

@@ -17,11 +17,6 @@ namespace HBHT.Core.Combat;
 /// <see cref="BattleSetup"/> as <c>Combat.Init</c> and <c>Combat.Setup</c> do, and <see cref="Tick"/> steps the state.
 /// docs/systems/combat.md maps the original's.
 /// </summary>
-/// <remarks>
-/// The states are filled in session by session (the roadmap's M3): so far the intro, a turn the player walks in its field,
-/// skips or attacks in (aiming, turning, the action, an arrow's flight and the result), the AI's turn (its walk, its turn to the
-/// target, its attack and its rest), the pause and leaving.
-/// </remarks>
 public sealed partial class Battle
 {
     /// <summary>The combatants a battle holds (<c>Combat.Bodies</c>, 14 by slot).</summary>
@@ -323,7 +318,7 @@ public sealed partial class Battle
         if (State == CombatState.Pause && flee && CanFlee)
         {
             EndAs(BattleOutcome.Fled, CombatState.LeaveFled);
-            Notify(Events.GameEvents.BattleFled, About, outcome: BattleOutcome.Fled);
+            Notify(BattleEvents.Fled, About, outcome: BattleOutcome.Fled);
         }
         else if (State == CombatState.Pause)
             State = NextState;

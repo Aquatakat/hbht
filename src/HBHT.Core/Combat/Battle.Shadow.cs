@@ -259,7 +259,7 @@ public sealed partial class Battle
         if (++ShadowRounds < VanishFrames)
             return;
         ShadowRounds = 0;
-        Fade.Out(FadeOutPerTick);
+        Fade.Out(FadePerTick);
         State = CombatState.ShadowVanishLeave;
     }
 

@@ -25,7 +25,7 @@ public readonly record struct AttackOutcome(int Chance, int Roll, int Adjusted, 
 }
 
 // Melee and ranged attacks (combatEntity.cpp, 0x800622C4-0x80063548): the chance, the roll, the damage and the log's lines.
-// docs/systems/combat.md's "Melee and ranged" has the original's.
+// docs/systems/combat-actions.md#an-attack has the original's.
 public sealed partial class Battle
 {
     private const int AvoidsLine = 0x20, AttacksLine = 0x24, LosesLine = 0x30, LosesOneLine = 0x34, CriticalLine = 0x2C, MissesLine = 0x38;

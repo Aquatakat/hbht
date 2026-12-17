@@ -98,8 +98,7 @@ public sealed partial class Combatant
     public bool Party { get; internal init; }
 
     /// <summary>
-    /// Whether the AI plays its turns (<c>+0x44</c>, the AI record): every enemy, and Sholeh on the party's side. The record
-    /// itself is session 6's.
+    /// Whether the AI plays its turns (<c>+0x44</c>, the AI record): every enemy, and Sholeh on the party's side.
     /// </summary>
     public bool Controlled { get; internal set; }
 
@@ -208,7 +207,6 @@ public sealed partial class Combatant
         return radius;
     }
 
-    /// <summary>The battle its effects reach beyond it, for those that end as it dies: Darkness and Light.</summary>
     /// <summary>The battle, for the effects that end as the combatant dies (<see cref="Characters.Character.TakeDamage"/>); set as it is made.</summary>
     internal Magic.IMagicHost? MagicHost { get; init; }
 

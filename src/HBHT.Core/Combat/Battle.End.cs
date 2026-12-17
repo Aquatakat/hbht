@@ -71,13 +71,13 @@ public sealed partial class Battle
     }
 
     /// <summary><c>battle.lost</c>, as the loss is decided: lost, or spared in a non-lethal battle.</summary>
-    private void NotifyLost() => Notify(Events.GameEvents.BattleLost, About, outcome: NonLethal ? BattleOutcome.Spared : BattleOutcome.Lost);
+    private void NotifyLost() => Notify(BattleEvents.Lost, About, outcome: NonLethal ? BattleOutcome.Spared : BattleOutcome.Lost);
 
     /// <summary><c>Combat.EnterDefeat</c> (<c>0x80023FD0</c>): state 13, and the screen fades out.</summary>
     private void EnterDefeat()
     {
         State = CombatState.Defeat;
-        Fade.Out(FadeOutPerTick);
+        Fade.Out(FadePerTick);
     }
 
     /// <summary>

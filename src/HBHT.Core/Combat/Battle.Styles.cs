@@ -5,7 +5,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Combat;
 
 // The AI's attack styles (EnemyAI.StyleTable, 0x800E0B80) and what they score with: the opponents, the cells it could attack from,
-// and how good each is. docs/systems/combat.md's "The AI" has the original's.
+// and how good each is. docs/systems/combat-ai.md has the original's.
 public sealed partial class Battle
 {
     /// <summary>

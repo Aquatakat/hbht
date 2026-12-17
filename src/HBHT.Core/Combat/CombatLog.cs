@@ -45,7 +45,7 @@ public sealed class CombatLog
     /// <summary>
     /// A line that holds the battle (<c>+0x543C</c>): while it's up the box shows it in place of the shown line, and the
     /// battle's states and input wait. Only a reserve that flees as it arrives sets it, with "Enemy reinforcements flee"
-    /// (<c>Combat.HoldForMessage</c>, <c>0x80022AEC</c>); session 5's reserves set and step it.
+    /// (<c>Combat.HoldForMessage</c>, <c>0x80022AEC</c>).
     /// </summary>
     public string? Hold { get; private set; }
 

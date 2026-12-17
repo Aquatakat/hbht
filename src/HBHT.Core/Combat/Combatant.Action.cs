@@ -17,7 +17,7 @@ public enum CombatAction : byte
     /// <summary>A ranged attack, at a target 3 or more cells away and in range, with no opponent within reach.</summary>
     Ranged = 2,
 
-    /// <summary>A flask thrown or a potion drunk (session 9).</summary>
+    /// <summary>A flask thrown or a potion drunk.</summary>
     Flask = 3,
 
     /// <summary>A ranged weapon that strikes in melee too: melee within reach, else ranged, out to its range.</summary>
@@ -99,11 +99,6 @@ public sealed partial class Combatant
     /// <c>0x80066BBC</c>, whichever way the hand was filled): with a potion's action, a flask (kinds 0 to 3, <c>+0x27</c>); with any
     /// other, a weapon that flies, a bow (<c>WeaponIsBowKind</c>) or one of the missiles' table (<c>0x800E0C14</c>); with no weapon, not.
     /// </summary>
-    /// <remarks>
-    /// The port had set it wherever the action changed, and put a potion's action back with it cleared: a member with a bow who took
-    /// a potion in hand, drunk or put away with B, aimed like a blow (state 9) and shot no arrow, the hit landing as the swing ended,
-    /// for the rest of the battle (the user's Sholeh, Nov 11).
-    /// </remarks>
     private void UpdateDrawn() =>
         Drawn = Action == CombatAction.Flask
             ? Potion is { } potion && Items.Potions.IsFlask(potion)
@@ -166,7 +161,7 @@ public sealed partial class Combatant
     /// </summary>
     public SkillActionChoice? SkillAction { get; internal set; }
 
-    /// <summary>Whether it's aiming a skill action at an ally (<see cref="SkillAction"/>), healing in the base game, which session 9 sets.</summary>
+    /// <summary>Whether it's aiming a skill action at an ally (<see cref="SkillAction"/>), healing in the base game.</summary>
     public bool Healing => SkillAction is not null;
 
     /// <summary>
@@ -175,7 +170,7 @@ public sealed partial class Combatant
     /// </summary>
     public int Damage { get; internal set; }
 
-    /// <summary>The healing done to it and yet to show (<c>+0x2A</c>), session 9's.</summary>
+    /// <summary>The healing done to it and yet to show (<c>+0x2A</c>).</summary>
     public int Healed { get; internal set; }
 
     /// <summary>

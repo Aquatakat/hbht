@@ -12,7 +12,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Combat;
 
 // Spells in a turn (states 22, 23, 10 and 11): the held menus, target set B's rules, aiming a spell and placing an area, and the cast
-// carried out at each target through the action's states. docs/systems/combat.md's "Spells, potions and skills in a turn" has the
+// carried out at each target through the action's states. docs/systems/combat-actions.md#spells-potions-and-skills-in-a-turn has the
 // original's.
 public sealed partial class Battle
 {
@@ -103,7 +103,7 @@ public sealed partial class Battle
         var (tx, tz) = (ArenaGrid.CellOf(at.X), ArenaGrid.CellOf(at.Y));
         // The port's fix: the caster's own footprint doesn't block its walk. 1.0's AI scores its spells with the footprint lifted off
         // the grid (ScoreSpellCells) and acts with it on (Execute), so a 2-cell caster with its targets toward +X or +Z, whose walk
-        // starts under its own footprint, scored a cast from where it stood and then rested every turn (docs/systems/combat.md).
+        // starts under its own footprint, scored a cast from where it stood and then rested every turn (docs/systems/combat-ai.md#stuck-and-resting-for-no-visible-reason).
         var own = spell.Targeting.Placed ? 0 : c.Footprint;
         if (Grid.WalkClear(cellX, cellZ, tx, tz, own) || (cellX, cellZ) == (tx, tz))
             return true;

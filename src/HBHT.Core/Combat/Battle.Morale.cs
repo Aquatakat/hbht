@@ -8,7 +8,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Combat;
 
 // Morale and fleeing (EnemyAI.Morale, CheckFlee, StartFleeing and the flight's walk, Combatant.Leave, and reserves that flee as they
-// arrive). docs/systems/combat.md's "Morale and fleeing" has the original's.
+// arrive). docs/systems/combat-ai.md#morale and #fleeing have the original's.
 public sealed partial class Battle
 {
     /// <summary>The combat strings' "Enemy reinforcements flee" (0xEC).</summary>
@@ -46,7 +46,7 @@ public sealed partial class Battle
     /// rows whose condition holds (docs/systems/combat-ai.md#the-ai-record), those marked own only for its own check; the sum taken as a signed byte, then held to the
     /// AI's bounds. 1.0's: less 1 for its aspect against the time, 2 once a weakness has hit it, 1 with no Stamina, 1 with strictly fewer
     /// than half the enemies that began able, and 1 under a harmful effect; 2 more with fewer than half the party able, 3 more if its
-    /// target has no Stamina (but not while it casts a friendly spell, session 11's), and 2 for the flag nothing sets; then for its own
+    /// target has no Stamina (but not while it casts a friendly spell), and 2 for the flag nothing sets; then for its own
     /// check, 4 less with the leader gone or unable, and 1 more for the leader's morale from 8 to 10, 2 from 11. From 2 to 11. The
     /// leader's own (<paramref name="own"/> false) is kept as <see cref="LeaderMorale"/>.
     /// </summary>

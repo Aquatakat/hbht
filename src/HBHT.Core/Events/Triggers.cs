@@ -8,7 +8,8 @@ namespace HBHT.Core.Events;
 /// <summary>
 /// The core's named events (roadmap 2.10, ADR 0008): what <see cref="TriggerRecord.On"/> names. Each is fired where the
 /// original's engine code does what the base plugin's triggers carry, and is public mod surface, the base game's too.
-/// docs/systems/events.md says what each is about and where it's fired.
+/// docs/systems/events.md says what each is about and where it's fired. A battle's own are <see cref="BattleEvents"/>, in the plugins
+/// so validation can see them; <see cref="All"/> takes them in.
 /// </summary>
 public static class GameEvents
 {
@@ -59,24 +60,6 @@ public static class GameEvents
     /// menu, where nothing can take over; at the title's name entry the game hasn't begun, and it isn't fired.
     /// </summary>
     public const string CheatEntered = "cheat.entered";
-
-    /// <inheritdoc cref="BattleEvents.Started"/>
-    public const string BattleStarted = BattleEvents.Started;
-
-    /// <inheritdoc cref="BattleEvents.RoundEnded"/>
-    public const string RoundEnded = BattleEvents.RoundEnded;
-
-    /// <inheritdoc cref="BattleEvents.CombatantDied"/>
-    public const string CombatantDied = BattleEvents.CombatantDied;
-
-    /// <inheritdoc cref="BattleEvents.Won"/>
-    public const string BattleWon = BattleEvents.Won;
-
-    /// <inheritdoc cref="BattleEvents.Lost"/>
-    public const string BattleLost = BattleEvents.Lost;
-
-    /// <inheritdoc cref="BattleEvents.Fled"/>
-    public const string BattleFled = BattleEvents.Fled;
 
     /// <summary>Every event the core fires.</summary>
     public static IReadOnlyList<string> All { get; } = [GameStarted, ScriptEnded, CinematicEnded, BattleEnded, CampStarted, CheatEntered, SpellTrained, ItemGained, JournalAdded,

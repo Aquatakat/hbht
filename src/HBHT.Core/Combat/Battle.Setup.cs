@@ -14,7 +14,7 @@ public sealed partial class Battle
     /// <summary>Where the zone engine's point is put in the arena chunk (<c>Zones.SetMapSet</c>'s case for the Battle arenas).</summary>
     public static readonly Vector3 ZonePoint = new(20, 0, 20);
 
-    /// <summary>The fade in as a battle starts: a sixtieth a tick (<c>Combat.Init</c>, <c>0x800CE308</c>).</summary>
+    /// <summary>The fade in as a battle starts (<c>Combat.Init</c>, <c>0x800CE308</c>), and out as it's won or lost (<c>ScreenFade.State</c> 1): a sixtieth a tick.</summary>
     public const float FadePerTick = 1f / 60;
 
     /// <summary>The height a body is made at before it's set down (<c>Combat.CreateBody</c>).</summary>
@@ -66,7 +66,7 @@ public sealed partial class Battle
             battle.Lens = LensWorld.Of(drawn, CameraScene.FieldOf(battle), CameraArena.Reach);
             Recording.WallTimes.Once("LensWorld.Of", lens);
         }
-        battle.Notify(Events.GameEvents.BattleStarted, setup.EncounterFlag);
+        battle.Notify(BattleEvents.Started, setup.EncounterFlag);
         return battle;
     }
 

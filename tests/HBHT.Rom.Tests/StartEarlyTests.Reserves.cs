@@ -31,7 +31,7 @@ public sealed partial class StartEarlyTests
         void Felling(Run run)
         {
             var battle = run.Battle;
-            if (!felled && battle.State == CombatState.Turn && battle.Current is { Controlled: false } && battle.ReservesToCome)
+            if (!felled && battle.State == CombatState.Turn && battle.Current is { Controlled: false } && battle.ReserveWaits)
             {
                 felled = true;
                 foreach (var c in battle.Combatants.Where(c => c.Hostile && !c.Sheet.IsDead && !c.Freed).ToList())
