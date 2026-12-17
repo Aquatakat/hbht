@@ -181,12 +181,6 @@ public sealed partial class BattleComposer
         return false;
     }
 
-    /// <summary>
-    /// Whether a body is still drawn behind the battle's present: idling behind it, or in an episode of an action the drawing hasn't
-    /// finished. What a turn the player plays can fast-forward (Start Early).
-    /// </summary>
-    public bool Behind(Combatant body) => _tracks.TryGetValue(body, out var t) && !t.Gone && t.Cursor < _actions.Last;
-
     /// <summary>The tick of the recording a body is drawn from now, or null for one not drawn.</summary>
     public int? DrawnTickOf(Combatant body) => _tracks.TryGetValue(body, out var t) && !t.Gone ? t.Cursor : null;
 
@@ -202,13 +196,6 @@ public sealed partial class BattleComposer
             return all[^1] is { Opened: true, Closed: false, Start: { } s } a && s <= _drawn ? a : null;
         }
     }
-
-    /// <summary>
-    /// Whether the battle's run-ahead is still looking for what comes next (Start Early): it has reached neither a turn of the player's,
-    /// the battle's end, nor how far it may run ahead. Set by the drawing each tick; what's drawn meanwhile may be all there is till
-    /// the next turn of the player's, so the watch sets off on nothing new but a result (<see cref="BattleDirector"/>).
-    /// </summary>
-    public bool Looking { get; set; }
 
     /// <summary>
     /// About how many drawn ticks till a turn the player plays opens, where one waits to (the battle's last action, the player's, not yet
@@ -1003,24 +990,6 @@ public sealed partial class BattleComposer
     }
 
     /// <summary>
-    /// Where <paramref name="body"/> is drawn at the end of the episode it's drawn in now, as far as it's recorded (Start Early's director
-    /// holds where a walk ends from its start), or null if it's in none.
-    /// </summary>
-    public Vector3? EpisodeEnd(Combatant body)
-    {
-        foreach (var a in DrawingNow())
-        {
-            foreach (var e in a.Episodes)
-            {
-                var at = a.TickAt(_drawn, e.Part);
-                if (e.Body == body && a.Decided(e.Part) && e.From <= at && at <= e.To)
-                    return CentreAt(body, Math.Min(e.To, _actions.Last));
-            }
-        }
-        return null;
-    }
-
-    /// <summary>
     /// The beats to come of every action scheduled (Start Early's director plans ahead from them): those that strike after the drawn tick
     /// now and no more than <paramref name="horizon"/> drawn ticks after it, each as a shot would hold it as it strikes, with how many drawn
     /// ticks off it strikes. Every one is recorded already; an action not yet scheduled has none here.
@@ -1090,9 +1059,6 @@ public sealed partial class BattleComposer
         public List<Placed>[] Mine { get; } = mine;
         public List<Pair> Pairs { get; } = pairs;
 
-        /// <summary>The first delay tried that only the camera's travel ruled out, or -1.</summary>
-        public int FirstTravel { get; set; } = -1;
-
         /// <summary>The earlier actions' beats that end on the search's first drawn tick or after, by the drawn ticks they play on.</summary>
         public List<(Beat Beat, int From, int To)> Beats { get; } = beats;
 
@@ -1151,16 +1117,11 @@ public sealed partial class BattleComposer
         _shapes.Clear();
         for (var delay = Math.Max(search.Next, _drawn - search.Start); delay < delays; delay++)
         {
-            _travelBlocked = false;
             if (Clear(search, delay))
             {
                 _search = null;
-                if (search.FirstTravel >= 0)
-                    (TravelDelays, TravelDelayed) = (TravelDelays + 1, TravelDelayed + delay - search.FirstTravel);
                 return search.Start + delay;
             }
-            if (_travelBlocked && search.FirstTravel < 0)
-                search.FirstTravel = delay;
             if (budget.Spent())
             {
                 search.Next = delay + 1;
@@ -1200,18 +1161,10 @@ public sealed partial class BattleComposer
     {
         var search = new Searching(b, start, start - 1, [], [], BeatsNear(b, start));
         var most = Pacing.OutcomeHold + Pacing.TravelReach;
-        var first = -1;
         for (var k = 0; k < most; k++)
         {
-            _travelBlocked = false;
             if (BeatsClear(search, start + k))
-            {
-                if (first >= 0)
-                    (TravelDelays, TravelDelayed) = (TravelDelays + 1, TravelDelayed + k - first);
                 return start + k;
-            }
-            if (_travelBlocked && first < 0)
-                first = k;
         }
         return start + most;
     }
@@ -1290,11 +1243,7 @@ public sealed partial class BattleComposer
                 // the camera given the time to fly from the one to the other where one stop doesn't feature both (BeatShots.Travel).
                 var gap = Math.Abs(from - theirFrom);
                 if (gap < hold || gap < hold + Travel(mine, theirs, from < theirFrom))
-                {
-                    if (Math.Abs(from - theirFrom) >= hold)
-                        _travelBlocked = true;
                     return false;
-                }
                 if (theirTo < from || theirFrom > to)
                     continue;
                 var d = Math.Max(from, theirFrom);
@@ -1318,12 +1267,6 @@ public sealed partial class BattleComposer
     }
 
     private readonly Dictionary<(Beat, Beat), int> _travels = [];
-    private bool _travelBlocked;
-
-    /// <summary>How many actions were started later for the camera's travel alone, and by how many drawn ticks in all.</summary>
-    public int TravelDelays { get; private set; }
-
-    public int TravelDelayed { get; private set; }
 
     /// <summary>
     /// The camera's travel between two results of different actions (<see cref="IBeatFraming.Travel"/>), each as recorded as it strikes,

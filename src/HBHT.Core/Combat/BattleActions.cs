@@ -659,9 +659,6 @@ public sealed class DrawnAction
     /// <summary>The drawn tick it starts drawing on, once it's scheduled.</summary>
     public int? Start { get; internal set; }
 
-    /// <summary>Whether it's scheduled to start, or has started.</summary>
-    public bool Scheduled => Start is not null;
-
     /// <summary>
     /// Whether it's a turn the player plays, opened once its combatant was free in the drawing (Start Early): drawn on the
     /// battle's present while it waits on the player, the earlier actions drawing on behind it.
@@ -676,9 +673,6 @@ public sealed class DrawnAction
 
     /// <summary>The last base tick its timelines have played to.</summary>
     public int Played { get; internal set; }
-
-    /// <summary>Whether its timeline has played to its end, or was caught up.</summary>
-    public bool Done { get; internal set; }
 
     /// <summary>Whether a part's shift is decided, so it can be drawn; the action's own timeline always is.</summary>
     public bool Decided(int part) => part < 0 || _parts[part].Shift is not null;

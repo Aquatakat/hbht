@@ -176,9 +176,6 @@ public readonly record struct DrawnBody(
 {
     /// <summary>Where its feet are.</summary>
     public Vector3 Feet => Centre - new Vector3(0, Combatant.Body.Sphere.Radius, 0);
-
-    /// <summary>What it holds, slot by slot (<see cref="Combatant.Held"/>).</summary>
-    public HeldModel? Held(int slot) => slot switch { 0 => Arm, 1 => Hand, 2 => Notes, _ => null };
 }
 
 /// <summary>

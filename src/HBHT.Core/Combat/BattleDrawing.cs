@@ -219,8 +219,6 @@ public sealed class BattleDrawing
                 WallTimes.Stop(WallTimes.Part.Rules, ran);
                 HurryAim();
             }
-            _composer.Looking = FromRecording && !Battle.WaitsOnPlayer && !SceneFacts.Decided(Battle)
-                && _composer.Actions.Last - _composer.Slowest() < MaxAhead;
             var clock = Stopwatch.StartNew();
             var search = taped is { } searched ? TickBudget.Taped(searched.Search)
                 : _composer.SearchChecks is { } checks ? TickBudget.Taped(checks) : TickBudget.Timed(_composer.SearchBudget);

@@ -114,11 +114,6 @@ public sealed record StartEarlyPacing
     /// </summary>
     public float Buffer { get; init; } = 1;
 
-    /// <summary>
-    /// The greatest travel a tick of a combatant whose actor has no run to measure, a little over the fastest tick of Alaron's run.
-    /// </summary>
-    public float DefaultTravel { get; init; } = 0.15f;
-
     /// <summary>How many drawn ticks ahead a body's walk is followed for the player's reach, at most.</summary>
     public int ReachTicks { get; init; } = 1200;
 }
