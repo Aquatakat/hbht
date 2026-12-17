@@ -8,11 +8,11 @@ using HBHT.Plugins.Records;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// What effects do and casting's numbers (docs/systems/magic.md#the-effect-vocabulary), as the importer writes them, against the port's
-/// code for them before they came out of it: a cast's cost, targets and reach, a burst's shares, what Cheat Death and Photosynthesis
+/// What effects do and casting's numbers (docs/systems/magic.md#the-effect-vocabulary), as the importer writes them, against 1.0's
+/// rules written out here: a cast's cost, targets and reach, a burst's shares, what Cheat Death and Photosynthesis
 /// heal, Sense Aura's details, and what the Shadow bars and harms.
 /// </summary>
-public sealed class EffectRuleParityTests(Na10Import fixture)
+public sealed class EffectRuleTests(Na10Import fixture)
 {
     private PluginSet Set => fixture.Data.Set;
 
@@ -89,7 +89,7 @@ public sealed class EffectRuleParityTests(Na10Import fixture)
         }
     }
 
-    /// <summary><c>Battle.ShowAura</c> as it was, for each entity with a sheet's first resistances and the rest, at each level.</summary>
+    /// <summary>Sense Aura's lines, for each entity with a sheet's first resistances and the rest, at each level.</summary>
     [Fact]
     public void SenseAuraShowsWhatItDidAtEachLevel()
     {

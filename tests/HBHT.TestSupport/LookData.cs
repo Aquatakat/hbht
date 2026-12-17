@@ -6,7 +6,7 @@ namespace HBHT.TestSupport;
 /// <summary>
 /// 1.0's trek look as the importer writes it: a trapped container's explosion (docs/systems/map-objects.md#containers) and where rain and
 /// snow fall and how big and how faded they are (docs/systems/weather.md#rain-and-snow), for the records tests make by hand.
-/// <c>TrekLookParityTests</c> holds these copies to the import.
+/// <c>TrekLookTests</c> holds these copies to the import.
 /// </summary>
 public static class LookData
 {

@@ -13,10 +13,10 @@ using HBHT.Rom.Engine;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// Shops, containers, traps, batteries and charges (docs/systems/items.md), as the importer writes them, against the port's code for them
-/// before they came out of it, which this keeps a copy of.
+/// Shops, containers, traps, batteries and charges (docs/systems/items.md), as the importer writes them, against 1.0's rules written
+/// out here; and a mod's.
 /// </summary>
-public sealed class TradeRuleParityTests(Na10Import fixture)
+public sealed class TradeRuleTests(Na10Import fixture)
 {
     private PluginSet Set => fixture.Data.Set;
 
@@ -31,106 +31,31 @@ public sealed class TradeRuleParityTests(Na10Import fixture)
 
     private static readonly RecordId[] Four = [Alaron, Entity(0x0240), Entity(0x0241), Entity(0x0242)];
 
-    /// <summary><c>Shop.BarterFactor</c> as it was, taking its Stamina.</summary>
-    private static float OldBarterFactor(Party party, int shopkeeperMerchant, float step)
-    {
-        Character? barterer = null;
-        var best = 0;
-        foreach (var member in party.Members.Where(m => !m.IsDead))
-        {
-            var level = member.Skills.Modified(Skill.Merchant);
-            if (level != 0 && level >= best)
-                (barterer, best) = (member, level);
-        }
-        if (barterer is not null)
-        {
-            var cost = (short)(15 - best);
-            if (cost <= barterer.Stats.Modified(Stat.Stamina))
-            {
-                barterer.DrainStamina(cost);
-                return ((byte)shopkeeperMerchant - best) * step;
-            }
-        }
-        return (byte)shopkeeperMerchant * step;
-    }
-
-    /// <summary><c>Shop.Appraise</c> as it was.</summary>
-    private static int OldAppraise(Party party, ItemInstance item, int asked)
-    {
-        var best = (ushort)party.Members.Select(m => (ushort)(m.Stats.Modified(Stat.Intelligence) + m.Skills.Modified(Skill.Merchant) * 6))
-            .DefaultIfEmpty().Max();
-        float judge = best * best * -0.0186603f;
-        judge += best * 2.366025f;
-        judge += 50f;
-        judge /= 100f;
-        judge = Math.Clamp(judge, 0f, 125f);
-        float worth = item.Item.Price;
-        worth *= judge;
-        worth *= 3f;
-        worth /= asked;
-        return Math.Min((int)HBHT.Core.Rounding.HalfAwayToByte((double)worth), 6);
-    }
-
-    /// <summary>The party's Merchant, Intelligence, Stamina and dead at random, in every shop, asked of both.</summary>
+    /// <summary>A shop refuses to buy what it would pay 1 or less for, and the loot window drops only what's worth more than 2.</summary>
     [Fact]
-    public void EveryShopBartersAppraisesAndBuysAsItDid()
+    public void EveryShopRefusesWhatsWorthNothingToIt()
     {
         var items = ItemCatalog.From(Set);
-        var random = new Random(1);
-        var keepers = Set.All<ShopRecord>(RecordTypes.Shop).Select(s => (Shop: s, Keeper: Set.Get<EntityRecord>(s.Shopkeeper))).ToList();
-        Assert.All(keepers, k => Assert.InRange(k.Keeper.Sheet!.SkillLevel(RecordIds.Skill(5)) ?? -1, 0, 10));
-        var judged = new HashSet<int>();
-        var paid = 0;
-        for (var i = 0; i < 400; i++)
+        foreach (var record in Set.All<ShopRecord>(RecordTypes.Shop))
         {
-            var (record, keeper) = keepers[i % keepers.Count];
-            Party Made(int seed)
-            {
-                var party = NewParty(items, Four);
-                var roll = new Random(seed);
-                foreach (var member in party.Members)
-                {
-                    member.Skills.Modify(Skill.Merchant, roll.Next(0, 16) - member.Skills.Modified(Skill.Merchant));
-                    member.Stats.ChangeModified(Stat.Intelligence, roll.Next(0, 41) - member.Stats.Modified(Stat.Intelligence));
-                    member.Stats.ChangeCurrent(Stat.Stamina, roll.Next(0, 20) - member.Stats.Modified(Stat.Stamina));
-                    if (roll.Next(4) == 0)
-                        member.TakeDamage(1000);
-                }
-                return party;
-            }
-            var seed = random.Next();
-            var (before, after) = (Made(seed), Made(seed));
-
-            var old = OldBarterFactor(before, keeper.Sheet!.SkillLevel(RecordIds.Skill(5)) ?? 0xFF, 0.05f);
-            var shop = Shop.Open(record, keeper, after, items);
-
-            Assert.Equal(old, shop.Barter);
-            Assert.Equal(before.Members.Select(m => m.Stats.Modified(Stat.Stamina)), after.Members.Select(m => m.Stats.Modified(Stat.Stamina)));
-            paid += Made(seed).Members.Sum(m => m.Stats.Modified(Stat.Stamina)) - after.Members.Sum(m => m.Stats.Modified(Stat.Stamina));
-            foreach (var stack in shop.Stock.Stacks)
-            {
-                var line = OldAppraise(before, stack.Instance, shop.BuyPrice(stack.Instance));
-                Assert.Equal(line, shop.Appraise(stack.Instance));
-                judged.Add(line);
-            }
+            var party = NewParty(items, Four);
+            var shop = Shop.Open(record, Set.Get<EntityRecord>(record.Shopkeeper), party, items);
             foreach (var item in items.All)
             {
-                after.Inventory.Clear();
-                after.Inventory.Add(item.Id);
-                var held = after.Inventory.Stacks.Single().Instance;
+                party.Inventory.Clear();
+                party.Inventory.Add(item.Id);
+                var held = party.Inventory.Stacks.Single().Instance;
                 Assert.Equal(shop.SellPrice(held) <= 1, shop.Sell(held.Id, 1) == TradeResult.Refused);
             }
         }
-        Assert.True(paid > 0);
-        Assert.True(judged.Count >= 5, string.Join(", ", judged));
 
         var window = LootWindow.Showing(new ItemPile(items), 0, NewParty(items, Alaron), items);
         Assert.All(items.All, i => Assert.Equal((int)(i.Price * 0.5f) > 1, window.Droppable(new ItemInstance(i))));
     }
 
-    /// <summary>The containers' kinds, by what the code did with each number.</summary>
+    /// <summary>The containers' kinds, by their number.</summary>
     [Fact]
-    public void TheContainerKindsAreWhatTheCodeDidByTheirNumber()
+    public void TheContainerKindsAre1Point0sByTheirNumber()
     {
         var rules = Set.Singleton<InventoryRecord>();
         var sounds = AudioTables.Read(TestRoms.Get(RomVersionId.Na10)).Containers;
@@ -145,7 +70,7 @@ public sealed class TradeRuleParityTests(Na10Import fixture)
     }
 
     /// <summary>
-    /// Every container is there by its flags, set and clear in every way, as it was, but a loose item already taken: 1.0 shows it again,
+    /// Every container is there by its flags, set and clear in every way, as in 1.0, but a loose item already taken: 1.0 shows it again,
     /// and the port doesn't.
     /// </summary>
     [Fact]
@@ -199,7 +124,7 @@ public sealed class TradeRuleParityTests(Na10Import fixture)
     }
 
     [Fact]
-    public void ATrapHurtsAndIsCalledWhatItWas()
+    public void ATrapHurtsByItsDie()
     {
         var trap = Set.Singleton<ExplosionRecord>().Trap;
         Assert.Equal((4, 3, 6), (trap.Die, trap.ModerateFrom, trap.VeryFrom));

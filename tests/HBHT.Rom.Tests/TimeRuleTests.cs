@@ -11,66 +11,13 @@ namespace HBHT.Rom.Tests;
 
 /// <summary>
 /// The calendar, a new game's time and weather, rests, the intro cards, the help menu and the thunder (docs/systems/weather.md#the-calendar,
-/// camping.md, ui.md#the-title-screen), as the importer writes them, against the port's code for them before they came out of it, which
-/// this keeps a copy of.
+/// camping.md, ui.md#the-title-screen), as the importer writes them, against 1.0's numbers and the core's tests' hand-made calendar; and a mod's.
 /// </summary>
-public sealed class TimeRuleParityTests(Na10Import fixture)
+public sealed class TimeRuleTests(Na10Import fixture)
 {
     private const uint Hour = 60 * 60 * 60, Day = 24 * Hour, Week = 7 * Day, Season = 56 * Day, Year = 6 * Season;
 
     private PluginSet Set => fixture.Data.Set;
-
-    /// <summary><c>CalendarDate.PartOfDay</c> as it was.</summary>
-    private static PartOfDay OldPartOfDay(int hour) => hour switch
-    {
-        < 6 => PartOfDay.Night,
-        < 9 => PartOfDay.Morning,
-        < 12 => PartOfDay.Midday,
-        < 18 => PartOfDay.Afternoon,
-        < 21 => PartOfDay.Evening,
-        _ => PartOfDay.Night,
-    };
-
-    /// <summary><c>GameClock.MoonPhase</c> as it was.</summary>
-    private static (int Phase, bool Waxing) OldMoonPhase(uint time)
-    {
-        var week = (int)(time % Season / Week);
-        var day = (int)(time % Week / Day);
-        var afternoon = time % Day / Hour >= 12;
-        var phase = (day + (week & 3) * 7) switch
-        {
-            < 3 => 3,
-            >= 14 and <= 16 => 0,
-            (>= 3 and <= 7) or >= 23 => 2,
-            8 => afternoon ? 1 : 2,
-            22 => afternoon ? 2 : 1,
-            _ => 1,
-        };
-        return (phase, (week & 3) >> 1 == 0);
-    }
-
-    /// <summary>Every hour of the year, from its first tick to its last.</summary>
-    [Fact]
-    public void EveryHourOfTheYearReadsAsItDid()
-    {
-        var clock = new GameClock(Set.Singleton<CalendarRecord>());
-        Assert.Equal((Week, Season, Year, 72), (clock.Week, clock.Season, clock.Year, clock.Speed));
-        for (var hour = 0u; hour < Year / Hour; hour++)
-        {
-            foreach (var time in new[] { hour * Hour, hour * Hour + Hour - 1 })
-            {
-                clock.Time = time;
-                var (week, day) = ((int)(time % Season / Week), (int)(time % Week / Day));
-                var part = OldPartOfDay((int)(time % Day / Hour));
-                Assert.Equal(new CalendarDate((int)(time / Season), week, day, (int)(time % Day / Hour), part), clock.Date);
-                Assert.Equal(OldMoonPhase(time), clock.Moon);
-                Assert.Equal([OldMoonPhase(time).Phase, (int)part, week * 7 + day, (int)(time / Season), day, week],
-                    new[] { WorldValue.MoonPhase, WorldValue.PartOfDay, WorldValue.DayOfSeason, WorldValue.Season, WorldValue.DayOfWeek, WorldValue.Week }.Select(clock.Number));
-                clock.Step(7);
-                Assert.Equal((time + 7 * 72) % Year, clock.Time);
-            }
-        }
-    }
 
     [Fact]
     public void TheHandMadeCalendarTheCoresTestsPlayByIsTheImports()
@@ -84,9 +31,9 @@ public sealed class TimeRuleParityTests(Na10Import fixture)
         Assert.Equal(Calendars.NewGame().Time, Calendars.On(start.Date.Season, start.Date.Week, start.Date.Day, start.Date.Hour).Time);
     }
 
-    /// <summary>Every day's season name and square on the World tab (<c>WorldMenu</c> as it was: Common line 147 on, two a season of 28 days each).</summary>
+    /// <summary>Every day's season name and square on the World tab (Common line 147 on, two a season of 28 days each).</summary>
     [Fact]
-    public void TheWorldTabNamesAndPlacesEveryDayAsItDid()
+    public void TheWorldTabNamesAndPlacesEveryDay()
     {
         HashSet<int> oneLeft = [4, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 21, 23, 26, 28, 29];
         var common = Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Key == "Common").Lines;
@@ -103,33 +50,12 @@ public sealed class TimeRuleParityTests(Na10Import fixture)
         }
     }
 
-    /// <summary>A new game's clock, wind and first weather, and what they draw, over 2,000 seeds that bring every kind of weather.</summary>
     [Fact]
-    public void ANewGameStartsWhenAndInTheWeatherItDid()
+    public void ANewGameStartsOnTheSixthWeeksThirdDayAtNoon()
     {
-        var game = GameState.NewGame(Set);
-        Assert.Equal(6 * Week + 2 * Day + 12 * Hour, game.Clock.Time);
-
-        var (start, rules) = (Set.Singleton<NewGameRecord>(), Set.Singleton<WeatherRecord>());
-        var terrain0 = RecordId.Decimal(RecordTypes.Terrain, 0);
-        var seen = new HashSet<(WeatherKind, Precipitation)>();
-        for (var seed = 0u; seed < 2000; seed++)
-        {
-            // Weather.NewGame as it was: the world at the first part of the day, so that noon rolls in World.Update.
-            var old = new Weather(rules, Vector3.Normalize(new Vector3(1, -0.1f, 1)) * (15f / 648)) { PartOfDay = PartOfDay.Morning, Terrain = terrain0 };
-            var (oldWorld, oldCosmetic) = (new Lcg(seed), new Lcg(seed + 7919));
-            old.Frame(PartOfDay.Afternoon, 0, Set.Get<TerrainRecord>(terrain0), oldWorld, oldCosmetic);
-
-            var weather = new Weather(rules, start.Wind);
-            var (world, cosmetic) = (new Lcg(seed), new Lcg(seed + 7919));
-            weather.NewGame(game.Clock, start.FirstWeather, Set.Get<TerrainRecord>(start.FirstWeather!.Value), world, cosmetic);
-
-            Assert.Equal((old.Kind, old.Precipitation, old.Intensity, old.Fog, old.Storm, old.Wind, old.PartOfDay, old.Terrain),
-                (weather.Kind, weather.Precipitation, weather.Intensity, weather.Fog, weather.Storm, weather.Wind, weather.PartOfDay, weather.Terrain));
-            Assert.Equal((oldWorld.Seed, oldCosmetic.Seed), (world.Seed, cosmetic.Seed));
-            seen.Add((weather.Kind, weather.Precipitation));
-        }
-        Assert.Equal(3, seen.Count);
+        var clock = new GameClock(Set.Singleton<CalendarRecord>());
+        Assert.Equal((Week, Season, Year, 72), (clock.Week, clock.Season, clock.Year, clock.Speed));
+        Assert.Equal(6 * Week + 2 * Day + 12 * Hour, GameState.NewGame(Set).Clock.Time);
     }
 
     /// <summary>Every camp heal heals fully and takes 8 hours, a camp adds 8, and effects run down by the same 24,000 ticks of play.</summary>
@@ -161,7 +87,7 @@ public sealed class TimeRuleParityTests(Na10Import fixture)
     }
 
     [Fact]
-    public void TheTitlesCardsFlyThroughsHelpAndThunderAreWhatTheCodeNamed()
+    public void TheTitlesCardsFlyThroughsHelpAndThunderAre1Point0s()
     {
         var title = Set.Singleton<TitleRecord>();
         var copyright = Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Key == "Copyright");

@@ -1,3 +1,5 @@
+using HBHT.Rom.Engine;
+using System.Text.Json;
 using System.Collections.Concurrent;
 using System.Numerics;
 using HBHT.Core;
@@ -380,5 +382,53 @@ public sealed class WandererTests(Na10Import fixture)
         Assert.Equal([(8, 13)], over);
         Assert.Equal(44, Block(8, 13));
         Assert.Equal(44, counts.Keys.Max(k => Block(k.Row, k.Column)));
+    }
+
+    private WanderersRecord Record => fixture.Data.Set.Get<WanderersRecord>(WanderersRecord.Default);
+
+    [Fact]
+    public void TheImportedWanderersAre1Point0sAndMatchTheRomsNumbers()
+    {
+        // The core's tests' hand-made copy is the import's.
+        Assert.Equal(JsonSerializer.Serialize(WandererData.Wanderers, PluginJson.Options), JsonSerializer.Serialize(Record, PluginJson.Options));
+        Assert.True(fixture.Data.Set.Validate().IsClean);
+
+        var rom = TestRoms.Get(RomVersionId.Na10);
+        double Double(uint address) => System.Buffers.Binary.BinaryPrimitives.ReadDoubleBigEndian(CodeSegment.At(rom, address));
+        float Single(uint address) => Be.F32(CodeSegment.At(rom, address), 0);
+        var w = Record;
+        // Wanderer.Tick's doubles, which the port has as the nearest singles.
+        Assert.Equal((float)Double(0x800CD988), w.Notice.Ahead);
+        Assert.Equal((float)Double(0x800CD990), w.Notice.Fog);
+        Assert.Equal(1.0, Double(0x800CD998));
+        Assert.Equal((float)Double(0x800CD9A0), w.Notice.Ranges.Single(r => r.Request == Requests.Id(Body.Run)).Times);
+        Assert.Equal((float)Double(0x800CD9A8), w.Notice.Ranges.Single(r => r.Request == Requests.Id(Body.Sneak)).Times);
+        Assert.Equal((float)Double(0x800CD9B0), w.Notice.Otherwise.Times);
+        // Its floats.
+        Assert.Equal(Single(0x800CD9B8), w.Chase.Beyond);
+        Assert.Equal(Single(0x800CD9BC), w.Face);
+        Assert.Equal(Single(0x800CD9C0), w.Chase.Ambush);
+        // The sneak value's: its argument and its full level.
+        Assert.Equal(Single(0x800CD980), w.Sneak.Most);
+        Assert.Equal(Single(0x800CD950), w.Sneak.Full);
+        Assert.Equal(1f, Single(0x800CD954));
+        // The immediates: 300 (addiu at 0x8000FA44) and 2.0's top half (lui at 0x8000FC18).
+        Assert.Equal(0x2402012Cu, Be.U32(CodeSegment.At(rom, 0x8000FA44), 0));
+        Assert.Equal(0x3C074000u, Be.U32(CodeSegment.At(rom, 0x8000FC18), 0));
+        Assert.Equal((300, 2f), (w.Chase.Stands, w.Chase.Within));
+        // The ambush's sight: 1.0 above each centre (0x800CD9C4), under 3 apart in height either way (0x800CD9C8, 0x800CD9CC), and a
+        // sphere of 0.5 (lui a3, 0x3F00 at 0x8000FCFC).
+        Assert.Equal((Single(0x800CD9C4), Single(0x800CD9C8), Single(0x800CD9CC)), (w.Chase.Sight.Above, w.Chase.Sight.Height, w.Chase.Sight.Height));
+        Assert.Equal(0x3C073F00u, Be.U32(CodeSegment.At(rom, 0x8000FCFC), 0));
+        Assert.Equal(0.5f, w.Chase.Sight.Radius);
+    }
+
+    [Fact]
+    public void EveryEncounterHuntsAndNoNpcDoesAsIn1Point0sMoveType()
+    {
+        var parties = fixture.Data.Of<PartyObject>().ToList();
+        Assert.Equal(1079, parties.Count);
+        Assert.All(parties, p => Assert.Equal(p.Object is EncounterObject, p.Object.Hunts));
+        Assert.All(parties, p => Assert.Null(p.Object.Wanderers));
     }
 }
