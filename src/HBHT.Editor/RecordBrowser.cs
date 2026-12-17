@@ -66,7 +66,7 @@ public partial class RecordBrowser : Control
     public override void _Ready() => BuildUi();
 
     /// <summary>
-    /// The game's sky lights the previews' lit display lists, as the runtime's sky lights trek's (<see cref="N64Material.RspLighting"/>),
+    /// The game's sky lights the previews' lit display lists, as the runtime's sky lights trek's,
     /// worked out again each frame for its time of day, which a script played here can move on. The scenery stays untinted and
     /// unfogged.
     /// </summary>
@@ -98,7 +98,7 @@ public partial class RecordBrowser : Control
     /// <summary>The map set preview, for scripted screenshots.</summary>
     public MapSetView Map => _map;
 
-    /// <summary>Shows the Preview, Fields or Used by tab.</summary>
+    /// <summary>Shows the Preview, Fields, Used by or Atlas tab.</summary>
     public void SelectTab(string tab) => _tabs.CurrentTab = tab.ToLowerInvariant() switch { "fields" => 1, "used-by" => 2, "atlas" => 3, _ => 0 };
 
     /// <summary>Loads the plugins in a folder, as the runtime does: <c>aidyn.base</c> first, then the rest in <see cref="PluginSet.LoadOrder"/>.</summary>

@@ -38,9 +38,6 @@ public partial class SkyBackdropView : Control
         SetAnchorsPreset(LayoutPreset.FullRect);
         _domeTexture = ImageTexture.CreateFromImage(_domeImage);
         _domeMaterial.SetShaderParameter("lines", _domeTexture);
-        _domeMaterial.SetShaderParameter("dome_pitch", SkyBackdrop.DomePitch);
-        _domeMaterial.SetShaderParameter("dome_down", (float)SkyBackdrop.DomeDown);
-        _domeMaterial.SetShaderParameter("focal", SkyScreen.Focal);
         _dome = new ColorRect { Name = "Dome", Material = _domeMaterial, MouseFilter = MouseFilterEnum.Ignore, ShowBehindParent = true, Visible = false };
         _dome.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_dome);
@@ -51,7 +48,7 @@ public partial class SkyBackdropView : Control
     /// elevation of the way through it, so the rows stay fixed against the scenery. It's drawn behind the sky's
     /// objects, which its parent draws.
     /// </summary>
-    private const string DomeShader = """
+    private static readonly string DomeShader = $$"""
         shader_type canvas_item;
         uniform sampler2D lines : filter_linear, repeat_disable;
         uniform vec3 right;
@@ -59,16 +56,11 @@ public partial class SkyBackdropView : Control
         uniform vec3 back;
         uniform float tan_half;
         uniform float aspect;
-        uniform float dome_pitch;
-        uniform float dome_down;
-        uniform float focal;
+        {{ShaderGlsl.DomeV}}
         void fragment() {
             vec2 ndc = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0) * tan_half;
             vec3 way = normalize(right * ndc.x * aspect + up * ndc.y - back);
-            float angle = asin(clamp(way.y, -1.0, 1.0)) + dome_pitch;
-            float line = angle >= 1.5698 ? -1.0e9 : 120.0 - focal * tan(angle) + dome_down;
-            float f = clamp(line, 1.0, 199.0);
-            COLOR = vec4(texture(lines, vec2(0.5, (f - 0.5) / 199.0)).rgb, 1.0);
+            COLOR = vec4(texture(lines, vec2(0.5, dome_v(way))).rgb, 1.0);
         }
         """;
 

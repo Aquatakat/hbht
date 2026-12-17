@@ -48,8 +48,8 @@ public sealed class ChunkBuilder : IDisposable
     /// Stops once the job under way is done, leaving the rest, and waits for it however long it takes: Godot frees everything
     /// once the tree has gone, and a job still running then used what was freed, which crashed the game as it quit
     /// (runtime.md#loading-chunks). The job waits on the main thread for each call into the renderer that returns something,
-    /// which the main thread serves between frames, so here it serves them as fast as they come, without sleeping: a sleep
-    /// of Windows' 15.6 ms tick a call made a scenery build's thousand or so calls take 16 s. The thread works below the
+    /// which the main thread serves between frames, so here it serves them as fast as they come, without sleeping, as a sleep a call
+    /// starved the build. The thread works below the
     /// main thread's priority, and is raised above it to finish, as a busy machine can leave it waiting for its turn.
     /// </summary>
     public void Dispose()

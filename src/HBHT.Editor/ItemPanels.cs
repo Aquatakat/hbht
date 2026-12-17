@@ -575,7 +575,7 @@ public partial class RecipePanel : PagePanel
                     party.Inventory.Add(ingredient.Item, ingredient.Count);
                 if (!Crafting.Offered(party, member, [_recipe]).Any())
                     result = $"not offered; their {NameOf(_recipe.Skill)} is below {_recipe.Level}";
-                else if (Crafting.Make(party, member, _recipe, new Roll(roll)) == CraftResult.Made)
+                else if (Crafting.Make(party, member, _recipe, new FixedRoll(roll)) == CraftResult.Made)
                     made++;
             }
             grid.AddChild(new Label { Text = name });
@@ -584,11 +584,4 @@ public partial class RecipePanel : PagePanel
         Body.AddChild(grid);
     }
 
-    /// <summary>A stream whose every d100 rolls the same number.</summary>
-    private sealed class Roll(int roll) : IRandom
-    {
-        private readonly uint _next = (uint)Math.Ceiling((roll - 1) * 4294967296.0 / 100);
-
-        public uint Next() => _next;
-    }
 }

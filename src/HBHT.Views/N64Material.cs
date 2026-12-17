@@ -34,17 +34,15 @@ namespace HBHT.Views;
 /// from white to a dim teal, came out warm where the original's is green).
 /// </para>
 /// <para>
-/// With <see cref="RspLighting"/>, as in the runtime and the editor, lit display lists are lit per vertex as the
-/// RSP lights them: an ambient plus the sun's colour times the cosine to it, clamped to 1, in
-/// on-screen values, from the sky's globals (<see cref="SetSky"/>, <see cref="SetSkyLight"/>). A body's or an actor's lights
-/// reach only the vertices the RSP loaded first of a pair (the export's second coordinates); the rest take the ambient alone.
-/// Without it, Godot's lights stand in.
+/// Lit display lists are lit per vertex as the RSP lights them, never by Godot's lights: an ambient plus the sun's colour
+/// times the cosine to it, clamped to 1, in on-screen values, from the sky's globals (<see cref="SetSky"/>,
+/// <see cref="SetSkyLight"/>). A body's or an actor's lights reach only the vertices the RSP loaded first of a pair (the
+/// export's second coordinates); the rest take the ambient alone.
 /// </para>
 /// <para>
 /// Fog is the RSP's: a per-vertex amount from the depth buffer's <c>z / w</c>, between the fog
 /// start and end on the 0–1000 scale <c>gSPFogPosition</c> takes, blended toward the fog colour
-/// in on-screen values before the pixel is drawn (<c>G_RM_FOG_SHADE_A</c>). Draws that Godot's
-/// lights light fog through its <c>FOG</c> instead, after its lighting, in linear light.
+/// in on-screen values before the pixel is drawn (<c>G_RM_FOG_SHADE_A</c>).
 /// </para>
 /// <para>
 /// Under the Draw Distance setting's Extended (<see cref="RadialParameter"/>), the fog goes by the distance from the eye
@@ -132,14 +130,10 @@ public static class N64Material
         Own,
     }
 
-    /// <summary>Whether lit display lists are lit as the RSP does, from the globals, rather than by Godot's lights.</summary>
-    public static bool RspLighting { get; set; }
-
     /// <summary>
     /// Whether draws write on-screen values rather than linear light, so that Godot blends them as
     /// the N64 does. Godot's output then needs to show them as they are, as the runtime's
-    /// <c>OnScreenOutput</c> has it. Draws that Godot's lights light still write linear light, so it's for use with
-    /// <see cref="RspLighting"/>.
+    /// <c>OnScreenOutput</c> has it.
     /// </summary>
     public static bool OnScreenFramebuffer { get; set; }
 
@@ -286,7 +280,7 @@ public static class N64Material
     private static SkyBehind _skyBehind = SkyBehind.None;
 
     /// <summary>
-    /// Sets the globals that light lit display lists as the RSP does (<see cref="RspLighting"/>) from the core's sky: bodies'
+    /// Sets the globals that light lit display lists as the RSP does from the core's sky: bodies'
     /// ambient, half the sky colour, and the sun's light and its way. The editor sets these alone, from its game's sky, and
     /// leaves the scenery untinted and unfogged. Nothing until a sky has been chosen.
     /// </summary>
@@ -513,14 +507,22 @@ public static class N64Material
     /// </summary>
     public static void SetOwnLights(Node root, Color ambient, IReadOnlyList<(Color Color, Vector3 Toward)> lights)
     {
-        SetOnMeshes(root, "own_ambient", new Vector3(ambient.R, ambient.G, ambient.B));
+        var meshes = MeshesUnder(root);
+        foreach (var mesh in meshes)
+            mesh.SetInstanceShaderParameter(Names.OwnAmbientParameter, new Vector3(ambient.R, ambient.G, ambient.B));
         for (var i = 0; i < MaxLights; i++)
         {
             var (color, toward) = i < lights.Count ? lights[i] : (Colors.Black, Vector3.Up);
-            SetOnMeshes(root, LightColor[i], new Vector3(color.R, color.G, color.B));
-            SetOnMeshes(root, LightDirection[i], toward.Normalized());
+            foreach (var mesh in meshes)
+            {
+                mesh.SetInstanceShaderParameter(LightColor[i], new Vector3(color.R, color.G, color.B));
+                mesh.SetInstanceShaderParameter(LightDirection[i], toward.Normalized());
+            }
         }
     }
+
+    /// <summary>Per instance: the ambient of <see cref="Lighting.Own"/> (<see cref="SetOwnLights"/>), in on-screen values.</summary>
+    public const string OwnAmbientParameter = "own_ambient";
 
     /// <summary>The most directional lights a mesh takes besides the sun.</summary>
     public const int MaxLights = 4;
@@ -586,8 +588,7 @@ public static class N64Material
     /// <summary>
     /// Gives every mesh under <paramref name="root"/> a scene object's tint, which the original averages with the
     /// scenery's. It's set as a <see cref="Vector4"/>: Godot turns a <see cref="Color"/> given to an instance
-    /// uniform linear, which made Oriana's path lights' pale cyan (153, 236, 255) come out as (81, 214, 255), so
-    /// their red was a fifth short and they looked bluer than the N64's.
+    /// uniform linear.
     /// </summary>
     public static void SetObjectTint(Node root, Color onScreen) =>
         SetOnMeshes(root, ObjectTintParameter, new Vector4(onScreen.R, onScreen.G, onScreen.B, 1));
@@ -617,6 +618,13 @@ public static class N64Material
 
     private static void SetOnMeshes(Node root, StringName parameter, Variant value)
     {
+        foreach (var geometry in MeshesUnder(root))
+            geometry.SetInstanceShaderParameter(parameter, value);
+    }
+
+    private static List<GeometryInstance3D> MeshesUnder(Node root)
+    {
+        var meshes = new List<GeometryInstance3D>();
         var stack = new Stack<Node>([root]);
         while (stack.Count > 0)
         {
@@ -624,8 +632,9 @@ public static class N64Material
             foreach (var child in node.GetChildren())
                 stack.Push(child);
             if (node is GeometryInstance3D geometry)
-                geometry.SetInstanceShaderParameter(parameter, value);
+                meshes.Add(geometry);
         }
+        return meshes;
     }
 
     private static ShaderMaterial Create(JsonElement root, JsonElement m, Func<int, Texture2D> texture)
@@ -716,9 +725,8 @@ public static class N64Material
     /// <summary>A shader for a material's fixed state. Each combination is compiled once.</summary>
     private static Shader ShaderFor(bool unlit, bool cull, bool nearest, Blend blend, bool textured, bool texgen, bool mirrored = false)
     {
-        var rsp = RspLighting && !unlit;
-        var onScreen = OnScreenFramebuffer && (unlit || rsp);
-        var key = $"{unlit} {rsp} {onScreen} {cull} {nearest} {blend} {textured} {texgen} {mirrored}";
+        var onScreen = OnScreenFramebuffer;
+        var key = $"{unlit} {onScreen} {cull} {nearest} {blend} {textured} {texgen} {mirrored}";
         // Scenery is built off the main thread too (docs/adr/0025-chunks-load-off-the-main-thread.md). The lock is held for the
         // cache alone, never while the renderer compiles, which another thread may have to wait on the main thread for: two
         // threads wanting a new shader at once each compile one, and the first kept is used from then on.
@@ -727,18 +735,17 @@ public static class N64Material
             if (Shaders.TryGetValue(key, out var cached))
                 return cached;
         }
-        var shader = CompileShader(unlit, rsp, onScreen, cull, nearest, blend, textured, texgen, mirrored);
+        var shader = CompileShader(unlit, onScreen, cull, nearest, blend, textured, texgen, mirrored);
         lock (Shaders)
             return Shaders.TryAdd(key, shader) ? shader : Shaders[key];
     }
 
-    private static Shader CompileShader(bool unlit, bool rsp, bool onScreen, bool cull, bool nearest, Blend blend, bool textured, bool texgen, bool mirrored)
+    private static Shader CompileShader(bool unlit, bool onScreen, bool cull, bool nearest, Blend blend, bool textured, bool texgen, bool mirrored)
     {
         Shader shader;
 
         // Godot turns the culling round for a mirrored instance; a mirrored copy turns it back (see MirroredMeshes).
-        var modes = new List<string> { !cull ? "cull_disabled" : mirrored ? "cull_front" : "cull_back" };
-        modes.AddRange(unlit || rsp ? ["unshaded"] : ["diffuse_lambert", "specular_disabled"]);
+        var modes = new List<string> { !cull ? "cull_disabled" : mirrored ? "cull_front" : "cull_back", "unshaded" };
         if (blend is Blend.Blend or Blend.Fade)
             modes.Add("depth_draw_opaque");
 
@@ -755,8 +762,8 @@ public static class N64Material
                 """
             : "vec4 texel = vec4(1.0);";
         // The shade at each vertex, in on-screen values: the vertex colour on unlit lists, the RSP's lighting on lit ones.
-        var vertexShade = unlit ? "vec4(to_screen(COLOR.rgb), COLOR.a)" : rsp ? "vec4(lit_shade, 1.0)" : "vec4(1.0)";
-        var light = rsp
+        var vertexShade = unlit ? "vec4(to_screen(COLOR.rgb), COLOR.a)" : "vec4(lit_shade, 1.0)";
+        var light = !unlit
             ? """
 
                 	// The RSP's lighting, per vertex, in on-screen values.
@@ -773,14 +780,7 @@ public static class N64Material
                 	vec3 lit_shade = min(ambient + lights * reach, vec3(1.0));
                 """
             : "";
-        var fog = onScreen
-            ? "ALBEDO = mix(color, behind, fog);"
-            : unlit || rsp
-            ? "ALBEDO = to_linear(mix(color, behind, fog));"
-            : "ALBEDO = to_linear(color);\n\tFOG = vec4(to_linear(behind), fog);";
-        var dome = (Core.Sky.SkyBackdrop.DomeLines, Core.Sky.SkyScreen.Middle.Y, Core.Sky.SkyScreen.Focal,
-            Core.Sky.SkyBackdrop.DomePitch, Core.Sky.SkyBackdrop.DomeDown);
-        static string F(float x) => x.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + (x == MathF.Floor(x) ? ".0" : "");
+        var fog = onScreen ? "ALBEDO = mix(color, behind, fog);" : "ALBEDO = to_linear(mix(color, behind, fog));";
         // A blended draw fades by its model's fade (SetFade), an opaque one's faded copy by that alone.
         var alpha = blend switch
         {
@@ -853,13 +853,9 @@ public static class N64Material
                 // 1 where the fog is drawn at all.
                 varying float fog_on;
 
-                vec3 to_screen(vec3 c) {
-                	return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, lessThan(c, vec3(0.0031308)));
-                }
+                {{ShaderGlsl.ToScreen}}
 
-                vec3 to_linear(vec3 c) {
-                	return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
-                }
+                {{ShaderGlsl.ToLinear}}
 
                 float wrap_axis(float x, int mode, float half_texel) {
                 	if (mode == 1) {
@@ -872,6 +868,8 @@ public static class N64Material
                 	return x;
                 }
 
+                {{ShaderGlsl.DomeV}}
+
                 // What the fog moves toward: the fog colour, or under Draw Distance's Extended the sky's gradient behind the
                 // pixel, as the backdrop lays it (SkyBackdropView), so the scenery melts into the sky at the sphere it's cut at.
                 vec3 fog_toward(vec3 seen, vec2 screen, mat4 inv_view) {
@@ -881,11 +879,7 @@ public static class N64Material
                 	if (n64_sky_behind == 1) {
                 		return texture(n64_sky_lines, vec2(0.5, screen.y)).rgb;
                 	}
-                	vec3 way = normalize((inv_view * vec4(seen, 0.0)).xyz);
-                	float angle = asin(clamp(way.y, -1.0, 1.0)) + {{F(dome.DomePitch)}};
-                	float line = angle >= 1.5698 ? -1.0e9 : {{F(dome.Y)}} - {{F(dome.Focal)}} * tan(angle) + {{F(dome.DomeDown)}};
-                	float f = clamp(line, 1.0, {{F(dome.DomeLines)}});
-                	return texture(n64_sky_lines, vec2(0.5, (f - 0.5) / {{F(dome.DomeLines)}})).rgb;
+                	return texture(n64_sky_lines, vec2(0.5, dome_v(normalize((inv_view * vec4(seen, 0.0)).xyz)))).rgb;
                 }
 
                 // The fog this far out, by the depth buffer's z / w for the original's planes on the 0–1000 scale.
@@ -967,6 +961,7 @@ public static class N64Material
         public static readonly StringName TintParameter = N64Material.TintParameter;
         public static readonly StringName UnfoggedParameter = N64Material.UnfoggedParameter;
         public static readonly StringName FadeParameter = N64Material.FadeParameter;
+        public static readonly StringName OwnAmbientParameter = N64Material.OwnAmbientParameter;
     }
 }
 

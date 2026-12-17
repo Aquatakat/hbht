@@ -19,14 +19,15 @@ internal static class OnScreenOutput
 
     private static readonly Shader EncodeShader = new()
     {
-        Code = """
+        Code = $$"""
             shader_type canvas_item;
 
             uniform sampler2D screen : hint_screen_texture, filter_nearest;
 
+            {{ShaderGlsl.ToScreen}}
+
             void fragment() {
-            	vec3 c = texture(screen, SCREEN_UV).rgb;
-            	COLOR = vec4(mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, lessThan(c, vec3(0.0031308))), 1.0);
+            	COLOR = vec4(to_screen(texture(screen, SCREEN_UV).rgb), 1.0);
             }
             """,
     };

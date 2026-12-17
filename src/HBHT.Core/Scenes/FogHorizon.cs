@@ -30,8 +30,7 @@ namespace HBHT.Core.Scenes;
 /// player, only ever nearer: they change by no more than <see cref="MaxTurn"/> a radian, and then each is rounded over
 /// <see cref="SmoothSectors"/> either side (<see cref="Smooth"/>). The fog thickens fast toward its end, so an edge that steps
 /// even 30 units between two ways a degree or two apart drew a curtain of fog across a hill or a bridge there, which swept
-/// across it as the player walked; the user found one at J16, toward I19 and H19, which don't have
-/// Extended. It's only what's drawn, as <see cref="DrawDistance"/> is.
+/// across it as the player walked. It's only what's drawn, as <see cref="DrawDistance"/> is.
 /// </para>
 /// </remarks>
 public sealed class FogHorizon

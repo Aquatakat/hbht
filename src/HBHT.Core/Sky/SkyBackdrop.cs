@@ -32,7 +32,7 @@ public static class SkyBackdrop
     /// <param name="fogTime">How thick the weather's fog is, 0 to 1 (<c>weather.fogTime</c>). The sky is fully fogged from a half.</param>
     /// <param name="lensFlare">Brightens the sky while the camera looks toward the sun (<c>lensFlareVal</c>).</param>
     public static void Draw(SkyGradient from, SkyGradient? to, float change, float timeOfDay, Vector3 look, Vector3 fog,
-        Span<Vector3> lines, float fogTime = 0, float lensFlare = 0, float brightness = 1, float dim = 1)
+        Span<Vector3> lines, float fogTime = 0, float lensFlare = 0)
     {
         if (lines.Length < ScreenLines)
             throw new ArgumentException($"The screen has {ScreenLines} lines.", nameof(lines));
@@ -47,7 +47,7 @@ public static class SkyBackdrop
         }
         drawn = Math.Min(drawn, (short)(Span - 1));
         var top = Span - drawn;
-        Lines(from, to, change, timeOfDay, fog, lines[..drawn], top, fogTime, lensFlare, brightness, dim);
+        Lines(from, to, change, timeOfDay, fog, lines[..drawn], top, fogTime, lensFlare);
         lines[drawn..ScreenLines].Fill(lines[drawn - 1]);
     }
 
@@ -93,12 +93,12 @@ public static class SkyBackdrop
     {
         if (lines.Length < DomeLines)
             throw new ArgumentException($"The dome has {DomeLines} lines.", nameof(lines));
-        Lines(from, to, change, timeOfDay, fog, lines[..DomeLines], 1, fogTime, lensFlare, 1, 1);
+        Lines(from, to, change, timeOfDay, fog, lines[..DomeLines], 1, fogTime, lensFlare);
     }
 
     /// <summary>The gradient's lines from <paramref name="top"/> two-hundredths of the way down, one a two-hundredth.</summary>
     private static void Lines(SkyGradient from, SkyGradient? to, float change, float timeOfDay, Vector3 fog, Span<Vector3> lines,
-        int top, float fogTime, float lensFlare, float brightness, float dim)
+        int top, float fogTime, float lensFlare)
     {
         var x = timeOfDay * SkyGradient.Columns;
         var column = (short)(int)x % SkyGradient.Columns;
@@ -119,10 +119,6 @@ public static class SkyBackdrop
                 c -= (c - fog * fogged) * fogged;
                 c = Vector3.Clamp(c, Vector3.Zero, Vector3.One);
             }
-            if (brightness < 1)
-                c *= brightness;
-            if (dim < 1)
-                c *= dim;
             lines[i] = SkyColors.ToBytes(c);
         }
     }

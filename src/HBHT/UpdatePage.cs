@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using HBHT.Plugins.Updates;
 using HBHT.Views;
+using static HBHT.Views.PageStyle;
 using Godot;
 
 namespace HBHT;
@@ -14,11 +15,6 @@ namespace HBHT;
 /// </summary>
 public partial class UpdatePage : VBoxContainer
 {
-    private static readonly Color Dim = new(0.65f, 0.65f, 0.65f);
-    private static readonly Color Problem = new(1f, 0.5f, 0.45f);
-    private static readonly Color Accent = new(0.27f, 0.49f, 0.78f);
-    private static readonly FontVariation Bold = new() { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = 0.7f };
-
     /// <summary>A download stalls at most this long before it's given up on; the whole may take as long as it takes.</summary>
     private static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(30);
 
@@ -49,7 +45,7 @@ public partial class UpdatePage : VBoxContainer
         heading.AddThemeFontSizeOverride("font_size", 30);
         AddChild(heading);
         Gap(10);
-        // The user's words (Dec 15, 2026): the version was on the title menu a moment ago, and the import may need doing again after.
+        // The user's words: the version was on the title menu a moment ago, and the import may need doing again after.
         AddChild(Wrapped("Your save files and settings will carry over to the new version."));
         Gap(24);
 
@@ -104,7 +100,7 @@ public partial class UpdatePage : VBoxContainer
         Primary(_page);
         AddChild(buttons);
 
-        _retry.Pressed += () => _ = Report(UpdateAsync());
+        _retry.Pressed += () => _ = BackgroundTask.Report(UpdateAsync());
         _page.Pressed += () => OS.ShellOpen(_release.Page.ToString());
         _backButton.Pressed += Back;
     }
@@ -120,7 +116,7 @@ public partial class UpdatePage : VBoxContainer
                 problem: true);
             return;
         }
-        _ = Report(UpdateAsync());
+        _ = BackgroundTask.Report(UpdateAsync());
     }
 
     /// <summary>
@@ -233,65 +229,7 @@ public partial class UpdatePage : VBoxContainer
         _status.AddThemeColorOverride("font_color", problem ? Problem : Dim);
     }
 
-    /// <summary>Prints what a task started and not waited for threw, which would otherwise vanish.</summary>
-    private static async Task Report(Task task)
-    {
-        try
-        {
-            await task;
-        }
-        catch (Exception e)
-        {
-            GD.PrintErr(e.ToString());
-        }
-    }
-
     private static string Megabytes(long bytes) => (bytes / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture);
 
-    private static Label Wrapped(string text) => new() { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-
-    private void Gap(float height) => AddChild(new Control { CustomMinimumSize = new Vector2(0, height), MouseFilter = MouseFilterEnum.Ignore });
-
-    private static Label Caption(string text)
-    {
-        var label = new Label { Text = text };
-        label.AddThemeFontOverride("font", Bold);
-        label.AddThemeFontSizeOverride("font_size", 15);
-        label.AddThemeColorOverride("font_color", Dim);
-        return label;
-    }
-
-    private static PanelContainer Boxed(Control content, Color fill, Color border)
-    {
-        var style = new StyleBoxFlat { BgColor = fill, BorderColor = border };
-        style.SetCornerRadiusAll(10);
-        style.SetContentMarginAll(20);
-        style.SetBorderWidthAll(1);
-        var box = new PanelContainer();
-        box.AddThemeStyleboxOverride("panel", style);
-        box.AddChild(content);
-        return box;
-    }
-
-    /// <summary>The page's actions, filled in the accent colour, as the import page's.</summary>
-    private static void Primary(Button button)
-    {
-        StyleBoxFlat Fill(Color color)
-        {
-            var style = new StyleBoxFlat { BgColor = color };
-            style.SetCornerRadiusAll(8);
-            return style;
-        }
-        button.AddThemeStyleboxOverride("normal", Fill(Accent));
-        button.AddThemeStyleboxOverride("hover", Fill(Accent.Lightened(0.12f)));
-        button.AddThemeStyleboxOverride("pressed", Fill(Accent.Darkened(0.15f)));
-        button.AddThemeStyleboxOverride("disabled", Fill(new Color(1, 1, 1, 0.08f)));
-        var focus = new StyleBoxFlat { DrawCenter = false, BorderColor = new Color(1, 1, 1, 0.75f) };
-        focus.SetBorderWidthAll(2);
-        focus.SetCornerRadiusAll(8);
-        button.AddThemeStyleboxOverride("focus", focus);
-        foreach (var color in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color" })
-            button.AddThemeColorOverride(color, Colors.White);
-        button.AddThemeFontOverride("font", Bold);
-    }
+    private void Gap(float height) => AddChild(PageStyle.Gap(height));
 }

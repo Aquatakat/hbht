@@ -8,24 +8,9 @@ namespace HBHT.Editor;
 /// The editor (roadmap 0.6, ADR 0010): the installed plugins in <see cref="RecordBrowser"/>.
 /// </summary>
 /// <remarks>
-/// Command-line options, after <c>--</c>: <c>--data &lt;plugins folder&gt;</c> (default: the
-/// data folder's), <c>--record &lt;id&gt;</c>, <c>--tab preview|fields|used-by|atlas</c>, and
-/// <c>--screenshot &lt;png&gt;</c>, which saves the window once the record is shown and quits. For a record's 3D preview,
-/// <c>--drive &lt;request&gt;</c> runs an actor's state machine, <c>--wireframe 1</c> and
-/// <c>--scene-camera 1</c> set those switches, <c>--collision surface|role</c> colours a map's
-/// collision, and <c>--wait &lt;seconds&gt;</c> waits before the
-/// screenshot. <c>--checkpoint &lt;state&gt;</c> and <c>--save &lt;save&gt;</c> load a checkpoint's or a
-/// save's game, which flag pages, scripts and the party's pages show, and
-/// <c>--play &lt;moves&gt;</c> plays a script's page that many moves, with its conversation box shown at
-/// <c>--zoom &lt;1-3&gt;</c>, <c>--ui-filter pixels|videoout|smooth</c>, <c>--aspect 4:3|16:9</c> and
-/// <c>--ui-lines 240|360|480</c>. The inventory record's Party tab takes the same, and
-/// <c>--member &lt;slot&gt;</c>, <c>--list inventory|spells|skills|stats</c>, <c>--row &lt;n&gt;</c> and
-/// <c>--details 1</c>, and <c>--press &lt;a,b,up,down&gt;</c> presses those buttons in turn after. <c>--roll 1</c> rolls a
-/// loot table's page, or opens the container a map object's page picks, in the loot window, whose buttons
-/// <c>--press</c> also takes, with <c>left</c> and <c>right</c>. <c>--look 1</c>, after the wait, looks through a camera object's page's camera. <c>--ui-screenshot &lt;png&gt;</c> saves the UI screen too, in its own pixels,
-/// before it's scaled up. With no current import it shows the import page (<see cref="ImportPage"/>) instead, and
-/// <c>--rom &lt;path&gt;</c>, <c>--keep-mushroom 1</c>, <c>--keep-seams 1</c> and <c>--import 1</c> fill it in and press Import. The program
-/// starts the editor with <c>--edit</c>, and with no current import shows it as the import page alone, ending with Play (<see cref="Play"/>).
+/// Its command-line options, after <c>--</c>, are listed in docs/systems/editor.md#the-command-line; <see cref="StartAsync"/>
+/// reads them. The program starts the editor with <c>--edit</c>, and with no current import shows it as the import page
+/// alone (<see cref="ImportPage"/>), ending with Play (<see cref="Play"/>).
 /// </remarks>
 public partial class Editor : Control
 {
@@ -46,9 +31,7 @@ public partial class Editor : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         GD.Print(JitReport.Line());
-        // Lit meshes are lit as the RSP lights them, by the game's sky, as in the runtime (ADR 0010), not by Godot's lights.
-        // The editor keeps linear light, so its own overlays draw as they are: no on-screen framebuffer.
-        N64Material.RspLighting = true;
+        // The editor keeps linear light, so its own overlays draw as they are: no on-screen framebuffer (N64Material.OnScreenFramebuffer).
         _records.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_records);
         _ = BackgroundTask.Report(StartAsync(CommandLine.Parse(CommandLine.Args())));

@@ -1,8 +1,8 @@
 using Godot;
 
-namespace HBHT.Editor;
+namespace HBHT.Views;
 
-/// <summary>Tasks the editor starts and doesn't wait for.</summary>
+/// <summary>Tasks the editor and the program's pages start and don't wait for.</summary>
 public static class BackgroundTask
 {
     /// <summary>Prints what a fire-and-forget task threw, which would otherwise vanish, and hands it to <paramref name="failed"/> too.</summary>
