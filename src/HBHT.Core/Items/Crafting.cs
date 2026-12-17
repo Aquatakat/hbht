@@ -19,37 +19,12 @@ public enum CraftResult
     TooLow,
 }
 
-/// <summary>How a skill's action at someone went (docs/systems/characters.md#skill-actions; <c>Party::PrintHeal</c>, <c>HerbHeal</c>, <c>HealingFunc2</c>).</summary>
-public enum HealOutcome
-{
-    /// <summary>It was done: the target gained <see cref="HealResult.Amount"/>.</summary>
-    Healed,
-    /// <summary>Its effects would do nothing: the target's hit points are full, or the stat isn't hurt. Nothing is used.</summary>
-    AlreadyWell,
-    /// <summary>The user lacked the Stamina, or the check failed, or it healed nothing. What it uses is used up all the same.</summary>
-    Failed,
-    /// <summary>Something it uses (the Healer's herb) isn't in the inventory.</summary>
-    Missing,
-    /// <summary>
-    /// Healing is barred in a battle with the Shadow (Common line 437, "The Shadow's presence prevents all healing."): once what it
-    /// uses is taken and its check's Stamina found, before its own Stamina, so Lay On Hands is refused before its cost and Heal With
-    /// Herbs after its herb is used up.
-    /// </summary>
-    Barred,
-}
-
-public readonly record struct HealResult(HealOutcome Outcome, int Amount = 0);
-
 /// <summary>
 /// Making a recipe (<c>potionCraft.cpp</c>, <c>Armorcraft.cpp</c>): a skill whose action crafts (<see cref="SkillAction.Craft"/>,
 /// docs/systems/characters.md#skill-actions) makes the recipes that name it, in its manner, the potions' or armor's, each by the skill's craft check.
 /// </summary>
 public static class Crafting
 {
-    /// <summary>The base game's crafting skills: the Alchemist's potions, the Mechanic's armor.</summary>
-    public static readonly RecordId Alchemist = ((SkillId)Skill.Alchemist).Record;
-    public static readonly RecordId Mechanic = ((SkillId)Skill.Mechanic).Record;
-
     /// <summary>
     /// The recipes a member is offered, in order, by each recipe's skill's craft manner: a potion's whose level the member's modified
     /// level reaches (<c>WidgetPotionCraft</c>), armor's whose ingredients the party has and whose level their base level reaches

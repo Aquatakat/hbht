@@ -15,6 +15,10 @@ public static class Ids
     /// <summary>Alaron, who the base game's party is led by: who the player is.</summary>
     public static readonly RecordId Alaron = Entity(0x023F);
 
+    /// <summary>The base game's crafting skills: the Alchemist's potions, the Mechanic's armor.</summary>
+    public static readonly RecordId AlchemistSkill = RecordId.Decimal(RecordTypes.Skill, 0);
+    public static readonly RecordId MechanicSkill = RecordId.Decimal(RecordTypes.Skill, 4);
+
     /// <summary>The script in Borg13 archive index <paramref name="borg"/>, <c>aidyn:script/0x…</c>.</summary>
     public static RecordId Script(int borg) => RecordId.Hex(RecordTypes.Script, borg);
 

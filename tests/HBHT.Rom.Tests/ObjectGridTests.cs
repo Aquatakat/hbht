@@ -34,7 +34,7 @@ public sealed class ObjectGridTests(Na10Import fixture)
         // MapObjectUse.Touch and Touches: tangible objects within their radius; only these three do anything, and the first
         // teleporter or script object ends the walk.
         ("Touch", o => o.Tangible && o is TeleporterObject or TripwireObject or ScriptObject),
-        // MapObjectUse.TouchCameras and CameraReaches.
+        // MapObjectUse.TouchCameras.
         ("Cameras", o => o is CameraObject),
         // WorldLights.ForBody.
         ("Lights", o => o is LightObject),

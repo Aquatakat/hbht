@@ -48,8 +48,8 @@ public enum EquipRefusal
 /// </para>
 /// <para>
 /// A skill bonus applies only while the character's base level in it is above 0; raising a skill from 0
-/// to 1 at a trainer applies the bonuses already worn (<see cref="SkillBonus"/>). Armor's Dexterity
-/// and Stealth apply whatever the levels.
+/// to 1 at a trainer applies the bonuses already worn (<see cref="SkillBonus"/>). Armor's and shields'
+/// skill bonuses (Stealth) apply whatever the level (<see cref="Item.SkillBonusesApplyUnlearnt"/>).
 /// </para>
 /// <para>
 /// Enchantments are on while armor or gear is worn, as effects that never run down (<see cref="Character.Effects"/>); a
@@ -92,14 +92,14 @@ public sealed class Equipment
     /// <summary>Body armor's and the shield's protection (<c>Entity::GetArmorProtect</c>). Gear's is in <see cref="Character.Protection"/>.</summary>
     public int ArmorProtection => (Armor?.Item.Protection ?? 0) + (Shield?.Item.Protection ?? 0);
 
-    /// <summary>The shield's defense (<c>Entity::GetShieldDefence</c>), which combat reads (2.5).</summary>
+    /// <summary>The shield's defense (<c>Entity::GetShieldDefence</c>), which combat reads.</summary>
     public int ShieldDefense => Shield?.Item.Record.Defense ?? 0;
 
     /// <summary>The spells on the character while armor and gear are worn (<c>Entity::ApplyEquipEffect</c>).</summary>
     public IEnumerable<ItemEnchantment> Enchantments =>
         new[] { Armor, Shield }.Concat(_gear).OfType<ItemInstance>().Select(i => i.Item.Bonuses.Enchantment).OfType<ItemEnchantment>();
 
-    /// <summary>The resistances what's worn gives, which combat reads (2.5).</summary>
+    /// <summary>The resistances what's worn gives, which combat reads.</summary>
     public IEnumerable<KeyValuePair<RecordId, float>> Resistances => All.SelectMany(i => i.Item.Bonuses.Resistances ?? Resisting);
 
     private static readonly Dictionary<RecordId, float> Resisting = [];
@@ -177,7 +177,7 @@ public sealed class Equipment
     public void EquipArmor(ItemInstance armor)
     {
         Armor = armor;
-        ApplyArmor(armor, 1);
+        Bonus(armor, 1);
         _owner.PutOnEnchantment(armor);
     }
 
@@ -187,7 +187,7 @@ public sealed class Equipment
         if (!CanCarryShield)
             return EquipRefusal.CantUse;
         Shield = shield;
-        ApplyArmor(shield, 1);
+        Bonus(shield, 1);
         _owner.PutOnEnchantment(shield);
         return EquipRefusal.None;
     }
@@ -226,7 +226,7 @@ public sealed class Equipment
         if (Armor is not { } armor)
             return null;
         _owner.TakeOffEnchantment(armor);
-        ApplyArmor(armor, -1);
+        Bonus(armor, -1);
         Armor = null;
         return armor;
     }
@@ -237,7 +237,7 @@ public sealed class Equipment
         if (Shield is not { } shield)
             return null;
         _owner.TakeOffEnchantment(shield);
-        ApplyArmor(shield, -1);
+        Bonus(shield, -1);
         Shield = null;
         return shield;
     }
@@ -391,7 +391,8 @@ public sealed class Equipment
     // FUN_80078874): the skill bonuses, each if the skill's base level isn't 0 or the item's kind counts them unlearnt (armor's
     // Stealth, which Skills.AddModifiedNotify 0x8007A6EC adds whatever the level), then the stat bonuses, which Bounded limits
     // either way (armor's Dexterity a modified-only add, Stats.AddModdedOnly 0x8007B498, as any but Endurance is). A mod's skill or stat
-    // takes its bonus as the original's do.
+    // takes its bonus as the original's do. Body armor and shields take theirs the same way (Entity::EquipArmorOrShield,
+    // RemoveArmorOrShield).
     private void Bonus(ItemInstance item, int sign)
     {
         var bonuses = item.Item.Bonuses;
@@ -411,9 +412,6 @@ public sealed class Equipment
                 _owner.Stats.ChangeModified(which, amount);
         }
     }
-
-    // Armor's bonuses, its Dexterity and Stealth among them (Entity::EquipArmorOrShield, RemoveArmorOrShield).
-    private void ApplyArmor(ItemInstance armor, int sign) => Bonus(armor, sign);
 
     /// <summary>
     /// How much of a bonus to Endurance or the Level applies, so it can't take it to 0

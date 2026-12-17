@@ -124,8 +124,8 @@ public sealed class PartyMenuCheckpointTests(Na10Import fixture)
 
         Assert.Equal(20, recipes.Count);
         Assert.Equal(Enumerable.Range(0, 20).Select(i => RecordId.Decimal(RecordTypes.Recipe, i)), recipes.Select(r => r.Id));
-        Assert.All(recipes.Take(15), r => Assert.Equal(Crafting.Alchemist, r.Skill));
-        Assert.All(recipes.Skip(15), r => Assert.Equal(Crafting.Mechanic, r.Skill));
+        Assert.All(recipes.Take(15), r => Assert.Equal(Ids.AlchemistSkill, r.Skill));
+        Assert.All(recipes.Skip(15), r => Assert.Equal(Ids.MechanicSkill, r.Skill));
     }
 
     /// <summary>The party is Alaron, Rheda, Brenna and Sholeh in slots 0 to 3, with the gold the capture shows.</summary>

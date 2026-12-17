@@ -7,6 +7,27 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Characters;
 
+/// <summary>How a skill's action at someone went (docs/systems/characters.md#skill-actions; <c>Party::PrintHeal</c>, <c>HerbHeal</c>, <c>HealingFunc2</c>).</summary>
+public enum HealOutcome
+{
+    /// <summary>It was done: the target gained <see cref="HealResult.Amount"/>.</summary>
+    Healed,
+    /// <summary>Its effects would do nothing: the target's hit points are full, or the stat isn't hurt. Nothing is used.</summary>
+    AlreadyWell,
+    /// <summary>The user lacked the Stamina, or the check failed, or it healed nothing. What it uses is used up all the same.</summary>
+    Failed,
+    /// <summary>Something it uses (the Healer's herb) isn't in the inventory.</summary>
+    Missing,
+    /// <summary>
+    /// Healing is barred in a battle with the Shadow (Common line 437, "The Shadow's presence prevents all healing."): once what it
+    /// uses is taken and its check's Stamina found, before its own Stamina, so Lay On Hands is refused before its cost and Heal With
+    /// Herbs after its herb is used up.
+    /// </summary>
+    Barred,
+}
+
+public readonly record struct HealResult(HealOutcome Outcome, int Amount = 0);
+
 /// <summary>A skill's action as a member takes it up: the skill, and the action (<see cref="SkillRecord.Actions"/>, docs/systems/characters.md#skill-actions).</summary>
 public readonly record struct SkillActionChoice(SkillId Skill, SkillAction Action);
 
