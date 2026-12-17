@@ -1,6 +1,6 @@
 # Updates
 
-A release build asks GitHub for the latest release as it starts. If there's a newer one, the title menu offers it under the version line, and choosing it downloads the package for the install and puts it in place. Then HBHT starts again on the new release. It's the port's own: the original, on a cartridge, had none. The user asked for it (Dec 15, 2026), laid out the menu, and chose to keep the release's name in the packaging scripts rather than the game.
+A release build asks GitHub for the latest release as it starts. If there's a newer one, the title menu offers it under the version line, and choosing it downloads the package for the install and puts it in place. Then HBHT starts again on the new release. It's the port's own: the original, on a cartridge, had none. The release's name lives in the packaging scripts, not the game.
 
 ## The release's name and number
 
@@ -25,9 +25,7 @@ A release found counts as **newer** (`ProgramUpdates.Newer`) when its tag's numb
 
 ## The title menu
 
-Under Quit Game, a row's pitch down (19), the version shows dimmed in the load screen's blank grey (160): "HBHT beta 4" (`SystemMenu.Version`, from `IPauseMenuHost.Release`). The cursor passes over it.
-
-When the check finds a newer release, **Update to beta 5** joins the list 13 under the version: a row like the others, but closer to the version line, so the two read as one note set apart from the rows. The menu asks the host each tick (`SystemMenu.NewerRelease`), so Update appears even if the check comes back after the menu is up, for example when the cards were skipped. The list's box grows to take both lines (`SystemTabView.TitleListBox`), and the mouse finds Update where it's drawn.
+The version shows dimmed under Quit Game (`SystemMenu.Version`, from `IPauseMenuHost.Release`), and the cursor passes over it. When the check finds a newer release, **Update to beta N** joins the list just under it. The menu asks the host each tick (`SystemMenu.NewerRelease`), so Update appears even if the check comes back after the menu is up, as when the cards were skipped.
 
 The pause menu never offers it. Choosing it ends the title at once, as Quit Game does (`PauseExit.Update`, then `Transition.InstallUpdate`). The game saves the settings, and the boot node starts the scene again on the update page (`Boot._updating`).
 
@@ -44,9 +42,9 @@ How the program was installed says which package updates it (`Installation.Detec
 
 ## The update page
 
-`UpdatePage` (in `src/HBHT`, so a game run never loads the editor's assemblies) is laid out like the import page. It shows the new release's changes, the bullets of its notes without their commit links (`Release.Changes`), then starts downloading at once. A folder install downloads into `update/` beside the program; the installer downloads into `%TEMP%\HBHT-update`, as Program Files can't be written to.
+`UpdatePage` (in `src/HBHT`, so a game run never loads the editor's assemblies) shows the new release's changes (`Release.Changes`) and starts downloading at once. A folder install downloads into `update/` beside the program; the installer downloads into `%TEMP%\HBHT-update`, as Program Files can't be written to.
 
-`Installation.DownloadAsync` checks the size the release lists and, where GitHub gives one, the asset's SHA-256 (its `digest`, which every package from beta 4 on has). If either differs, nothing is left behind. While downloading, Back cancels and starts the game again. If the update fails, the page says why and offers Try Again, Open the Release Page and Back. A folder install in a folder the program can't write to (a portable zip unpacked into Program Files, say) doesn't try at all: the page says why and offers the release page.
+`Installation.DownloadAsync` checks the size the release lists and, where GitHub gives one, the asset's SHA-256 (its `digest`, which every package from beta 4 on has). If either differs, nothing is left behind. A folder install in a folder the program can't write to (a portable zip unpacked into Program Files, say) doesn't try at all: the page says why and offers the release page.
 
 ## Replacing the files
 
@@ -60,8 +58,4 @@ The downloads come from HttpClient, so Windows marks none of them as from the in
 
 ## Checked, and what's left
 
-The library's rules are tested (`UpdatesTests`): reading the release and its notes (the generated list and the user's own prose under a rule), the package for each install, the download's checks, unpacking, what `Apply` keeps and replaces, and cleaning up. The title menu's rows are tested in `TitleMenuTests`.
-
-The Windows folder update was run on Dec 15, 2026, from a portable package of this tree built as release 3. It found GitHub's beta 4 and offered it, and Update downloaded the zip, checked it against GitHub's size and digest, unpacked it, and started its program to finish. Beta 4 predates the finishing step, so that step was run on its own, from a copy of release 3 staged in `update/new`. It replaced the files, kept a file of the player's, and started the updated program, which cleared `update/` as it started.
-
-Releases before beta 5 have no updater, so their players update by hand once. The first full update is beta 5 to beta 6. The MSI's update and Linux's haven't been run yet ([user checks](../user-checks.md)).
+`UpdatesTests` holds the library's rules. The Windows folder update has been run by hand; the MSI's and Linux's haven't ([user checks](../user-checks.md)). Releases before beta 5 have no updater, so their players update by hand once: the first full update is beta 5 to beta 6.
