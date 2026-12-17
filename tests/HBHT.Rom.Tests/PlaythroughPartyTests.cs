@@ -44,9 +44,8 @@ public sealed class PlaythroughPartyTests(Na10Import fixture, ITestOutputHelper 
         var start = NewGame();
         var targets = CoverGoal.StaticTargets(Model, start).Select(Model.Flags.Handle).ToList();
         var needs = PartyNeeds.Needs(Model, start, targets);
-        var present = PartyNeeds.Present(Model, start, targets);
         foreach (var (member, lost) in needs.OrderBy(n => n.Key.ToString(), StringComparer.Ordinal))
-            output.WriteLine($"{member.Key}: {lost.Count} lost if they never join, {present.GetValueOrDefault(member)?.Count ?? 0} need them in the party then");
+            output.WriteLine($"{member.Key}: {lost.Count} lost if they never join");
         Assert.All(needs.Keys, m => Assert.Contains(m, Model.Members.Keys));
 
         bool Needs(RecordId member, int flag) => needs.TryGetValue(member, out var lost) && lost.Contains(Model.Flags.Handle(Ids.Flag(flag)));
@@ -55,8 +54,6 @@ public sealed class PlaythroughPartyTests(Na10Import fixture, ITestOutputHelper 
         Assert.True(Needs(Godric, 73) && Needs(Godric, 5431));
         Assert.True(Needs(Brenna, 600) && Needs(Brenna, 1515));
         Assert.False(Needs(Becan, 73));
-        // A setter that needs Becan in the party as it's done.
-        Assert.Contains(Model.Flags.Handle(Ids.Flag(5410)), present[Becan]);
         var all = PartyNeeds.ByTarget(needs);
         Assert.InRange(all.Count, 100, 300);
         // Dougal's left flag needs him to leave, which needs him in the party first: lost with him gone for good and with him kept for
@@ -85,7 +82,7 @@ public sealed class PlaythroughPartyTests(Na10Import fixture, ITestOutputHelper 
         Assert.All(sholeh, a => Assert.False(full.CanDo(a)));
 
         // Godric from the full party, Brenna kept: some step asks someone else to leave, and the party never holds more than four.
-        var keep = PartyJobs.Leaving(Model, [Brenna]);
+        var keep = PartyNeeds.Leaves(Model, [Brenna]);
         Assert.All(keep, a => Assert.Contains(new Leave(Brenna), Model.Actions[a].Effects));
         var plan = planner.Plan(full, new PartyGoal([Godric]), banned: keep);
         Assert.True(plan.Found, plan.Why);

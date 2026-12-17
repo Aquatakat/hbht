@@ -31,6 +31,28 @@ public sealed record PartyStart(int Step, IReadOnlyList<RecordId> Members, float
 /// <param name="Party">The trunk's party before it, in its order.</param>
 public sealed record Crowd(int Step, IReadOnlySet<RecordId> Leavers, IReadOnlyList<RecordId> Party);
 
+/// <summary>A party round's choice (<see cref="PartyJobs.Choose"/>).</summary>
+/// <param name="Chosen">Each target's start, for those given one.</param>
+/// <param name="Second">A second start from another save, for those whose party is reached there too.</param>
+/// <param name="Tried">By target, the keys of the starts it's now been tried from (<see cref="PartyStart.Key"/>), in order.</param>
+public sealed record PartyChoice(Dictionary<RecordId, PartyStart> Chosen, Dictionary<RecordId, PartyStart> Second, Dictionary<RecordId, List<string>> Tried)
+{
+    /// <summary>
+    /// The round's jobs: one for each start chosen, and one for each second start that's no first one's, for targets whose first start
+    /// keeps no members (or who have none).
+    /// </summary>
+    /// <param name="folder">The trunk's folder, relative to the tree's root.</param>
+    public List<CoverJob> Jobs(TrunkManifest manifest, string folder, int round)
+    {
+        var jobs = PartyJobs.Jobs(manifest, Chosen, folder, round);
+        var firsts = Chosen.Values.ToHashSet();
+        var ids = jobs.Select(j => j.Id).ToHashSet();
+        jobs.AddRange(PartyJobs.Jobs(manifest, Second.Where(s => !firsts.Contains(s.Value) && Chosen.GetValueOrDefault(s.Key) is { Members.Count: 0 } or null)
+            .ToDictionary(s => s.Key, s => s.Value), folder, round).Where(j => ids.Add(j.Id)));
+        return jobs;
+    }
+}
+
 /// <summary>
 /// Party jobs (docs/systems/playthrough.md, "Party jobs"): once a trunk tree is done, the targets still uncovered that need someone in the
 /// party from a trunk save get a job from the save best for them, which first gets that party (<see cref="CoverGoal.Party"/>), then
@@ -76,9 +98,9 @@ public static class PartyJobs
             // Those the trunk brings in later come with the story, which the job rides on with the rest kept: Niesen, whose joining in
             // Terminor is the story's way on, so that every target past it seems to need him, and who dies in Shamsuk's Tower; Abrecan,
             // who leaves at Erromon and comes back at Overworld I13. Kept from the start, a job could never take the story past them.
-            // With someone to keep out, members the trunk brings in later are left to the story too, though they're all it needs: Gwernia
-            // castle's conversations need Abrecan and Godric out, and in stage 9's tree Rheda in as well, and kept from the castle's save
-            // the job had her join there first and never went back out by Oriana's door (51) to the questioning (63) they wait on.
+            // With someone to keep out, members the trunk brings in later are left to the story too, though they're all it needs: kept
+            // from Gwernia castle's save, Rheda joins there first, and the job never goes back out by Oriana's door (51) to the questioning
+            // (63) the castle's conversations wait on.
             if (later is not null && (outs.Count > 0 || members.Any(m => !later.Contains(m))))
                 members = [.. members.Where(m => !later.Contains(m))];
             // Members the story's later joins can't send away, crowding the members kept, are kept out too, as a start of its own ahead of
@@ -202,6 +224,99 @@ public static class PartyJobs
             Party: [.. g.Key.Members.Select(m => m.ToString())], Out: g.Key.Out.Count > 0 ? [.. g.Key.Out.Select(m => m.ToString())] : null))];
     }
 
+    /// <summary>How many of its starts, best first, a target's party is planned from before it's given no party job.</summary>
+    public const int MostPartyStarts = 4;
+
+    /// <summary>
+    /// A party round's choice: each target needing a party (<paramref name="needing"/>) given a start, of its <see cref="Starts"/>
+    /// (<paramref name="every"/>), whose party the planner reaches by a way that keeps the target. Each start asked about is planned once,
+    /// side by side on <paramref name="threads"/> threads, by <paramref name="plan"/> (<see cref="PlanParty"/>, as the job would plan it).
+    /// </summary>
+    /// <param name="looks">The looks from the trunk's saves, for the party standing at each.</param>
+    public static PartyChoice Choose(IReadOnlyList<RecordId> needing, IReadOnlyDictionary<RecordId, List<PartyStart>> every, IEnumerable<TrunkLook> looks,
+        Func<PartyStart, (Plan Plan, IReadOnlySet<RecordId> Keeps)> plan, int threads = 1)
+    {
+        var starts = every.ToDictionary(s => s.Key, s => s.Value.Take(MostPartyStarts).ToList());
+        var verdicts = new System.Collections.Concurrent.ConcurrentDictionary<PartyStart, (Plan Plan, IReadOnlySet<RecordId> Keeps)>();
+        bool Takes(RecordId target, PartyStart start) => verdicts.TryGetValue(start, out var v) && v.Plan.Found && v.Keeps.Contains(target);
+        void PlanAll(IEnumerable<PartyStart> asked) => BigStack.ForEach([.. asked], threads, start => verdicts[start] = plan(start));
+
+        // The first start of each target's from at[target] on whose party the planner reaches keeping it, but those at a step to skip.
+        Dictionary<RecordId, PartyStart> Pick(Dictionary<RecordId, int> at, Func<RecordId, PartyStart, bool> skip)
+        {
+            var chosen = new Dictionary<RecordId, PartyStart>();
+            while (true)
+            {
+                var asked = new HashSet<PartyStart>();
+                foreach (var target in needing.Where(t => !chosen.ContainsKey(t)))
+                {
+                    while (at[target] < starts[target].Count && (skip(target, starts[target][at[target]])
+                        || verdicts.ContainsKey(starts[target][at[target]]) && !Takes(target, starts[target][at[target]])))
+                        at[target]++;
+                    if (at[target] >= starts[target].Count)
+                        continue;
+                    var start = starts[target][at[target]];
+                    if (verdicts.ContainsKey(start))
+                        chosen[target] = start;
+                    else
+                        asked.Add(start);
+                }
+                if (asked.Count == 0)
+                    return chosen;
+                PlanAll(asked);
+            }
+        }
+        var at = needing.ToDictionary(t => t, _ => 0);
+        var chosen = Pick(at, (_, _) => false);
+        // And a second start, from another save, where one's party is reached too: a start the relaxation calls good may be closed by the
+        // story's order, which it can't see. Gwernia castle's conversations, from after Phelan's talk, want Oriana's door and the
+        // questioning outside the castle (51, 63), which only two joined (5004) lets the party go back out to, closing them; from before it,
+        // the job goes out by the door first.
+        var at2 = needing.ToDictionary(t => t, t => chosen.ContainsKey(t) ? at[t] + 1 : starts[t].Count);
+        var second = Pick(at2, (t, s) => chosen.TryGetValue(t, out var first) && first.Step == s.Step);
+        // A target none of whose best starts would do rides along with a start chosen for another, further down its own list, whose
+        // party the planner reaches keeping it.
+        foreach (var target in needing.Where(t => !chosen.ContainsKey(t)))
+        {
+            if (every[target].Skip(MostPartyStarts).FirstOrDefault(s => chosen.ContainsValue(s) && Takes(target, s)) is { } along)
+                chosen[target] = along;
+        }
+        // One still with none takes, further down its own list, the first of the next few starts whose party already stands at its save
+        // (its members in, those it keeps out out) and whose look keeps it: no plan to the party to fail, only the save being further
+        // off. Rheda's talk in Port Saiid (262, 1001) is nearest the saves there, from which every way to take her out is after Shamsuk.
+        var party = looks.ToDictionary(l => l.Step, l => l.Party);
+        bool Stands(PartyStart s) => party.TryGetValue(s.Step, out var p) && s.Members.All(p.Contains) && !s.Out.Any(p.Contains);
+        var further = needing.Where(t => !chosen.ContainsKey(t))
+            .ToDictionary(t => t, t => every[t].Skip(MostPartyStarts).Where(Stands).Take(MostPartyStarts).ToList());
+        PlanAll(further.Values.SelectMany(s => s).Distinct().Where(s => !verdicts.ContainsKey(s)));
+        foreach (var (target, list) in further)
+        {
+            if (list.FirstOrDefault(s => Takes(target, s)) is { } standing)
+                chosen[target] = standing;
+        }
+        // One that needs, from a save, the members a start chosen there keeps and others besides rides along with it too, if its plan keeps
+        // the target: the others join as the job gets to it. Godric and Becan's camp after Shamsuk (468, 5150) goes with Becan's job, which
+        // rides the story past Shamsuk; Godric, who leaves on the way, comes back at Overworld H13 (0x0529) before the camp.
+        // It does so before a start of its own that keeps them all from the start: theirs strand where the members kept close what the
+        // story's order needs first.
+        var starts0 = chosen.Values.Distinct().Where(s => s.Members.Count > 0).OrderBy(s => s.Step).ToList();
+        foreach (var target in needing)
+        {
+            var own = chosen.GetValueOrDefault(target);
+            if (starts0.FirstOrDefault(s => s != own && Takes(target, s) && (own is null || own.Members.Count > s.Members.Count)
+                && every[target].Concat(starts[target]).Any(o => o.Step == s.Step && s.Members.All(o.Members.Contains) && o.Members.Count > s.Members.Count)) is { } with)
+                chosen[target] = with;
+        }
+        // The starts planned and found wanting are tried too: they'd be found wanting again.
+        var tried = new Dictionary<RecordId, List<string>>();
+        foreach (var target in needing)
+        {
+            var upTo = Math.Max(at[target] + (chosen.ContainsKey(target) ? 1 : 0), Math.Min(starts[target].Count, at2[target] + (second.ContainsKey(target) ? 1 : 0)));
+            tried[target] = [.. starts[target].Take(upTo).Select(s => s.Key), .. further.GetValueOrDefault(target, []).Select(s => s.Key)];
+        }
+        return new PartyChoice(chosen, second, tried);
+    }
+
     /// <summary>
     /// The plan from a game to the party, as a job would plan it: on a model of its own, with the world graph's places from where the
     /// player stands, within <paramref name="budget"/> states, never leaving one of the members out nor bringing in one it keeps out
@@ -229,7 +344,7 @@ public static class PartyJobs
     /// <summary>What a party job never takes: the steps that leave one of its members out, and those that bring one it keeps out in.</summary>
     public static HashSet<int> Banned(QuestModel model, PartyGoal party, IEnumerable<RecordId> targets)
     {
-        var banned = Leaving(model, party.Members);
+        var banned = PartyNeeds.Leaves(model, party.Members);
         banned.UnionWith(Joining(model, party.Without, targets));
         return banned;
     }
@@ -246,10 +361,4 @@ public static class PartyJobs
         taking.RemoveWhere(a => model.Adds(a).Any(facts.Contains));
         return taking;
     }
-
-    /// <summary>
-    /// The actions that leave one of the members out of the party: their last word on the member is a <see cref="Leave"/>. A party job
-    /// never takes them, so the party it made stays made.
-    /// </summary>
-    public static HashSet<int> Leaving(QuestModel model, IEnumerable<RecordId> members) => PartyNeeds.Leaves(model, members);
 }

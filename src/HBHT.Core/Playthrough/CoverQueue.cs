@@ -84,9 +84,9 @@ public enum JobStatus
 
 /// <summary>
 /// The cover tree's jobs on disk (docs/systems/playthrough.md, "Flag coverage"), safe for several processes on one root folder at once.
-/// A job is a file that moves between <c>jobs/pending</c>, <c>jobs/claimed</c> and <c>jobs/done</c>: a claim is an atomic rename into
-/// <c>claimed</c> under a name carrying the claimer's machine, process ID and process start time, so a claim whose process has died
-/// goes back to pending the next time anything claims. Each job writes its result to <c>results/&lt;id&gt;.json</c>, and the ledger
+/// A job is a file that moves between <c>jobs/pending</c>, <c>jobs/claimed</c> and <c>jobs/done</c>: a claim is a lock made new, then
+/// the move into <c>claimed</c> under a name carrying the claimer's machine, process ID and process start time, so a claim whose process
+/// has died goes back to pending the next time anything claims. Each job writes its result to <c>results/&lt;id&gt;.json</c>, and the ledger
 /// of every flag seen is their union, read on demand, so no two processes write one file.
 /// </summary>
 public sealed class CoverQueue
@@ -276,8 +276,9 @@ public sealed class CoverQueue
 
     /// <summary>
     /// Claims the next pending job for <paramref name="claimant"/> (this process by default), the shallowest first, then the one with
-    /// the most targets (so the trunk's biggest jobs, the longest, start first), then by name: null if none is left. Dead claims go back to pending first. A claim is the job's lock made new (<see cref="FileMode.CreateNew"/>, which
-    /// only one maker wins), then the job moved into <c>claimed</c> under the claimer's name.
+    /// the most targets (so the trunk's biggest jobs, the longest, start first), then by name: null if none is left. Dead claims go back
+    /// to pending first. A claim is the job's lock made new (<see cref="FileMode.CreateNew"/>, which only one maker wins), then the job
+    /// moved into <c>claimed</c> under the claimer's name.
     /// </summary>
     public CoverJob? Claim(Claimant? claimant = null)
     {
@@ -321,17 +322,14 @@ public sealed class CoverQueue
             Add(next);
         var claimed = Path.Combine(Jobs(JobStatus.Claimed), $"{job.Id}@{me.Name}.json");
         var done = Path.Combine(Jobs(JobStatus.Done), job.Id + ".json");
+        // A move that failed with the claimed file still there (held open, or done there already) leaves it, so it goes too: a job
+        // both done and claimed would go back to pending once its claimant was gone, to be played again.
         if (!TryMove(claimed, done))
+        {
             WriteAtomic(done, JsonSerializer.Serialize(job, Json));
+            TryDelete(claimed);
+        }
         TryDelete(LockOf(job.Id));
-    }
-
-    /// <summary>Gives a claimed job back to pending unplayed, as a process stopping before it began does.</summary>
-    public void Release(CoverJob job, Claimant? claimant = null)
-    {
-        var me = claimant ?? Claimant.Mine();
-        if (TryMove(Path.Combine(Jobs(JobStatus.Claimed), $"{job.Id}@{me.Name}.json"), Path.Combine(Jobs(JobStatus.Pending), job.Id + ".json")))
-            TryDelete(LockOf(job.Id));
     }
 
     /// <summary>Every job's result, oldest first.</summary>

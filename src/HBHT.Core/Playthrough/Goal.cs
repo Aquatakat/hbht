@@ -114,12 +114,13 @@ public sealed record CoverGoal(IReadOnlyList<RecordId> Targets) : Goal
     public int MostFailures { get; init; } = 3;
 
     /// <summary>The planner's plans to one target that may find nothing, at different steps, before it's given up.</summary>
-    public int MostNoPlans { get; init; } = 2;
+    public const int MostNoPlans = 2;
 
     /// <summary>The flags other jobs have seen set, asked at the start and every <see cref="RefreshSteps"/> steps; none if null.</summary>
     public Func<IReadOnlySet<RecordId>>? CoveredElsewhere { get; init; }
 
-    public int RefreshSteps { get; init; } = 10;
+    /// <summary>How many steps apart a run asks again what other jobs have seen set (<see cref="CoveredElsewhere"/>).</summary>
+    public const int RefreshSteps = 10;
 
     /// <summary>
     /// Steps the run never takes: the ways that lost the targets of the jobs it branched from, or stranded them. Each is
@@ -133,7 +134,7 @@ public sealed record CoverGoal(IReadOnlyList<RecordId> Targets) : Goal
     /// <summary>
     /// Members to have in the party at once, a party job's (docs/systems/playthrough.md, "Party jobs"): once no step nearby sets a target,
     /// the run plans to this party (<see cref="PartyGoal"/>) before anything else, and never takes a step that leaves one of them out
-    /// (<see cref="PartyJobs.Leaving"/>). None for an ordinary job.
+    /// (<see cref="PartyNeeds.Leaves"/>). None for an ordinary job.
     /// </summary>
     public IReadOnlyList<RecordId> Party { get; init; } = [];
 

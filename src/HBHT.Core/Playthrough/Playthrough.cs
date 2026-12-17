@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Text;
 using HBHT.Core.Characters;
 using HBHT.Core.Scripts;
 using HBHT.Plugins;
@@ -18,7 +17,7 @@ namespace HBHT.Core.Playthrough;
 /// <param name="Saves">The folder the milestones' saves go in: the data folder's <c>saves/playthrough</c> if null.</param>
 /// <param name="WriteSaves">Whether saves are written at all.</param>
 /// <param name="TrainerReach">How far, in units of walking, a trainer may be from where a step leaves the player to be visited.</param>
-/// <param name="GoldReserve">The gold kept back from training.</param>
+/// <param name="TrainerGoldReserve">The gold kept back from training (the shops keep their own, <see cref="Outfitting.GoldReserve"/>).</param>
 /// <param name="ShopReach">
 /// How far a shop may be from where a step leaves the player to be visited, 1.5 times it of walking: further than a trainer, since the
 /// shops are in the towns' interiors, where nothing wanders.
@@ -38,7 +37,7 @@ public sealed record RunOptions(
     string? Saves = null,
     bool WriteSaves = true,
     float TrainerReach = 40,
-    uint GoldReserve = 300,
+    uint TrainerGoldReserve = 300,
     int MenuPatience = 60 * 60 * 10,
     float ShopReach = 150,
     bool SaveEveryStep = false)
@@ -143,7 +142,7 @@ public sealed partial class Playthrough
         _planner = new QuestPlanner(model) { Triggers = Triggers };
         Battles = new BattlePilot();
         Outfitting = new Outfitting();
-        Levelling = new Levelling(Outfitting) { GoldReserve = Options.GoldReserve, Hold = HoldsMechanic };
+        Levelling = new Levelling(Outfitting) { GoldReserve = Options.TrainerGoldReserve, Hold = HoldsMechanic };
         host.Battles = Battles;
         Resting = new Resting(Levelling);
         host.Menus = Resting;
@@ -241,9 +240,10 @@ public sealed partial class Playthrough
                     why = $"the game ended ({Host.End})";
                     break;
                 }
-                if (OutOfBudget() is { } budget)
+                if (OutOfBudget(out var wall) is { } budget)
                 {
                     why = budget;
+                    _outOfWallTime = wall;
                     break;
                 }
                 if (!Host.PlayerHasControl && Host.RunUntilControl(Options.StepTicks) != HostRun.Done)
@@ -359,6 +359,7 @@ public sealed partial class Playthrough
         catch (Exception e)
         {
             why = $"an exception: {e.Message}";
+            _outOfWallTime = false;
             Entry(EntryKind.Exception, null, "the run plays on", e.ToString(), fromStep: false);
         }
         _wall.Stop();
@@ -537,16 +538,53 @@ public sealed partial class Playthrough
     /// <summary>The places' reach last made, for saying why a target has no plan.</summary>
     private WorldReach? _reach;
 
+    /// <summary>The pilot a step or a visit is played with: the run's policies, and the cover goal's triggers to shun.</summary>
+    private Pilot StepPilot(bool pickLocks = false) => new(Graph, PilotOptions.Default with
+    {
+        PickLocks = pickLocks, Rest = Resting, Triggers = Triggers, Dress = Outfitting, Waits = WaitsForTheHour, Shun = (Goal as CoverGoal)?.Shun,
+    });
+
+    /// <summary>
+    /// How far a place is from the player, as the crow flies within his map set; another map set's is 10,000 on, since only a teleporter
+    /// gets there. No distance where either is unknown.
+    /// </summary>
+    public static float Distance(Place? at, Place? here)
+    {
+        if (at is not { } a || here is not { } h)
+            return 0;
+        return a.MapSet == h.MapSet ? System.Numerics.Vector3.Distance(a.Feet, h.Feet) : 10_000 + a.Feet.Length() / 100;
+    }
+
+    /// <summary>Where an action's place is: a map object's position, or a chunk's middle; null if it's nowhere.</summary>
+    public static Place? PositionOf(PluginSet plugins, RecordId place)
+    {
+        if (place.Type == RecordTypes.Chunk)
+        {
+            if (plugins.TryGet<ChunkRecord>(place) is not { } chunk || plugins.TryGet<MapSetRecord>(chunk.MapSet) is not { } set)
+                return null;
+            return new Place(chunk.MapSet, set.Origin(chunk) + new System.Numerics.Vector3(set.CellSize / 2, 0, set.CellSize / 2));
+        }
+        return WorldGraph.PlacementOf(plugins, place);
+    }
+
     private Place? Here() => Host.Session is { Mode: GameMode.Trek } s ? new Place(s.Trek.Chunks.MapSet.Id, s.Trek.Player.Feet) : null;
 
-    private string? OutOfBudget()
+    /// <summary>Why the run is out of its game ticks or its wall time, and whether it was the wall time; null if it isn't.</summary>
+    private string? OutOfBudget(out bool wallTime)
     {
+        wallTime = false;
         if (Host.Clock.Ticks - _startTicks >= Options.MostTicks)
             return $"{Options.MostTicks} ticks of game time ran out";
         if (Options.MostWall is { } wall && _wall.Elapsed >= wall)
+        {
+            wallTime = true;
             return $"{wall.TotalMinutes:0} minutes of wall time ran out";
+        }
         return null;
     }
+
+    /// <summary>The run stopped for its wall time (<see cref="RunSummary.OutOfWallTime"/>).</summary>
+    private bool _outOfWallTime;
 
     // Steps.
 
@@ -600,7 +638,7 @@ public sealed partial class Playthrough
         }
         else
         {
-            var pilot = new Pilot(Graph, PilotOptions.Default with { PickLocks = translated.PickLocks, Rest = Resting, Triggers = Triggers, Dress = Outfitting, Waits = WaitsForTheHour, Shun = (Goal as CoverGoal)?.Shun });
+            var pilot = StepPilot(translated.PickLocks);
             // In a cover run, the story triggers the step opens are played by the way that sets the most live targets.
             if (_cover is not null && Consequences(action, state) is { Count: > 0 } consequences)
                 pilotStep = pilotStep with { Consequences = consequences };
@@ -680,7 +718,7 @@ public sealed partial class Playthrough
     /// <summary>
     /// After a roll went against a step, the game starts again on the save from before it, and is saved and loaded where the player stands
     /// once a try (<see cref="PlaythroughHost.SaveAndLoad"/>), so that the world's random stream rolls anew. Standing doesn't move it:
-    /// stage 9's 17 ticks a try played every try's roll the same. Whether it did.
+    /// standing 17 ticks a try played every try's roll the same. Whether it did.
     /// </summary>
     private bool LoadBefore(string save, int tries)
     {
@@ -855,285 +893,6 @@ public sealed partial class Playthrough
 
     private string Name(RecordId entity) => Model.Plugins.TryGet<EntityRecord>(entity)?.Name ?? entity.ToString();
 
-    // Trainers.
-
-    /// <summary>
-    /// After a step done, a trainer within <see cref="RunOptions.TrainerReach"/> of walking from where it left the player, whose own gates
-    /// are open, and who teaches something a member's build wants that the experience and gold (less the reserve) can pay for, is
-    /// walked up to and trained with. A trainer isn't visited again until the party has more experience to spend than when it last was.
-    /// </summary>
-    private void VisitTrainer()
-    {
-        if (!Host.PlayerHasControl || Here() is not { } here)
-            return;
-        var party = Game.Party;
-        var exp = (uint)party.Members.Sum(m => m.SpendableExp);
-        var gold = party.Gold > Options.GoldReserve ? party.Gold - Options.GoldReserve : 0;
-        foreach (var (id, entity) in _trainers)
-        {
-            if (_trained.TryGetValue(entity, out var at) && exp <= at)
-                continue;
-            var chunk = Model.Plugins.Get<ChunkRecord>(ChunkRecord.ChunkOf(id));
-            if (chunk.MapSet != here.MapSet || chunk.Object(id) is not { } o)
-                continue;
-            var at3 = Model.Plugins.Get<MapSetRecord>(chunk.MapSet).Origin(chunk) + o.Position;
-            if (System.Numerics.Vector3.Distance(at3, here.Feet) > Options.TrainerReach
-                || WorldGraph.ObjectGates(id, o).Any(g => g.Closed(Game.Flags)))
-                continue;
-            // One with no sheet teaches from the one it trains as; with neither, as Fyrsil (0x140D at Overworld Q27/9), it's no trainer.
-            if (Model.Plugins.TryGet<EntityRecord>(entity) is not { } record || Trainer.Of(record, Game.Rules, Model.Plugins) is not { } trainer)
-                continue;
-            if (!party.Members.Any(m => Builds.Next(m, Levelling.Builds, trainer, gold, p => Levelling.Holds(m, p)) is not null))
-                continue;
-            if (Graph.Route(Game, here, id) is not { Route: { } route } || route.Length > Options.TrainerReach * 1.5f)
-                continue;
-            var walk = new Pilot(Graph, PilotOptions.Default with { Rest = Resting, Triggers = Triggers, Dress = Outfitting, Waits = WaitsForTheHour, Shun = (Goal as CoverGoal)?.Shun }).Run(Host, new PilotStep(id, UseKind.Arrive), Options.StepTicks);
-            if (!walk.Done || !Host.PlayerHasControl)
-                return;
-            var bought = Levelling.Train(Host, trainer);
-            _trained[entity] = (uint)Game.Party.Members.Sum(m => m.SpendableExp);
-            foreach (var b in bought)
-                Report.Purchases.Add(b.ToString());
-            Trainings++;
-            Progress?.Invoke($"     trained with {record.Name} at {id}: {bought.Count} bought");
-            return;
-        }
-    }
-
-    /// <summary>
-    /// After a step done, a shop within <see cref="RunOptions.ShopReach"/> of walking from where it left the player, whose keeper's
-    /// conversation has a way to it that can be taken now, and whose stock has something better than the party has of its kind
-    /// (<see cref="Outfitting.Gain"/>) within the gold less its reserve, is walked up to and talked to by that way; the shop policy buys
-    /// (<see cref="Outfitting.Shopping"/>), and the pilot's dressing puts it on. A shop isn't visited again until the party has more gold
-    /// than when it last was.
-    /// </summary>
-    private void VisitShop()
-    {
-        if (!Host.PlayerHasControl || Here() is not { } here)
-            return;
-        var party = Game.Party;
-        if (party.Gold <= Outfitting.GoldReserve)
-            return;
-        var gold = party.Gold - Outfitting.GoldReserve;
-        var catalog = party.Inventory.Catalog;
-        PlanState? state = null;
-        foreach (var (id, actions) in _shops)
-        {
-            if (_shopped.TryGetValue(id, out var at) && party.Gold <= at)
-                continue;
-            var chunk = Model.Plugins.Get<ChunkRecord>(ChunkRecord.ChunkOf(id));
-            if (chunk.MapSet != here.MapSet || chunk.Object(id) is not NpcObject npc)
-                continue;
-            var at3 = Model.Plugins.Get<MapSetRecord>(chunk.MapSet).Origin(chunk) + npc.Position;
-            if (System.Numerics.Vector3.Distance(at3, here.Feet) > Options.ShopReach
-                || WorldGraph.ObjectGates(id, npc).Any(g => g.Closed(Game.Flags))
-                || Items.Shop.For(Model.Plugins.All<ShopRecord>(RecordTypes.Shop), npc.Entity) is not { } shop
-                || !shop.Stock.Any(s => catalog[s.Item] is var item && item.Price * 3 / 2 <= gold && Outfitting.Gain(party, item) > Outfitting.Least))
-                continue;
-            state ??= PlanState.From(Model, Game);
-            if (actions.FirstOrDefault(state.CanDo) is not { } action
-                || StepTranslation.Translate(action, Model, Game, Graph) is not { Step: { } step, Unmet.Count: 0 })
-                continue;
-            if (Graph.Route(Game, here, id) is not { Route: { } route } || route.Length > Options.ShopReach * 1.5f)
-                continue;
-            _shopped[id] = party.Gold;
-            var bought = Outfitting.Bought.Count;
-            Outfitting.Shopping = true;
-            try
-            {
-                new Pilot(Graph, PilotOptions.Default with { Rest = Resting, Triggers = Triggers, Dress = Outfitting, Waits = WaitsForTheHour, Shun = (Goal as CoverGoal)?.Shun })
-                    .Run(Host, step with { Expect = [] }, Options.StepTicks);
-            }
-            finally
-            {
-                Outfitting.Shopping = false;
-            }
-            foreach (var b in Outfitting.Bought.Skip(bought))
-                Report.Purchases.Add($"bought {b}");
-            Shops++;
-            Progress?.Invoke($"     shopped with {Name(npc.Entity)} at {id}: {Outfitting.Bought.Count - bought} bought");
-            return;
-        }
-    }
-
-    /// <summary>How many times a shop was visited.</summary>
-    public int Shops { get; private set; }
-
-    /// <summary>How many times a trainer was visited.</summary>
-    public int Trainings { get; private set; }
-
-    /// <summary>How many times the party went out to camp from ground it can't camp on (<see cref="GoRest"/>).</summary>
-    public int RestTrips { get; private set; }
-
-    /// <summary>The step a rest trip was last tried at: one a step at most.</summary>
-    private int _restTripAt = -1;
-
-    /// <summary>
-    /// The party hurt (<see cref="Resting.Hurt"/>) where the ground won't let it camp is walked out through the nearest door of the map set
-    /// it's in whose far side lets it and has a way back to the door, and camps there, until it isn't hurt (at most <see cref="MostRestCamps"/> camps), as a player whose
-    /// party is worn takes it out to rest. The pilot camps by the way only on ground that lets it, so a party worn in Maxxen, where no
-    /// chunk does, went on worn: damage comes off Stamina first, and the thief at 0 couldn't pick a lock again (stage 10's 1110).
-    /// </summary>
-    internal void GoRest()
-    {
-        if (_restTripAt == _step || !Host.PlayerHasControl || !Resting.Hurt(Game.Party) || Here() is not { } here
-            || Host.Session.Trek is not { } trek || Camps(trek.Chunks.ChunkAt(trek.Player.Sphere.Position)?.Terrain))
-            return;
-        _restTripAt = _step;
-        // Only a door with a way back to it from its far side: a party isn't rested out of where it was going, as the tower's way out.
-        var best = Graph.Portals.Where(p => p.FromSet == here.MapSet && ArrivesWhereCamps(p))
-            .Select(p => (Portal: p, Route: Graph.Route(Game, here, p.Id).Route)).Where(p => p.Route is not null)
-            .OrderBy(p => p.Route!.Length).Select(p => p.Portal)
-            .FirstOrDefault(p => Graph.Route(Game, new Place(p.ToSet, p.Arrives), p.Id).Found);
-        if (best is null)
-            return;
-        var walk = new Pilot(Graph, PilotOptions.Default with { Rest = Resting, Triggers = Triggers, Dress = Outfitting, Waits = WaitsForTheHour, Shun = (Goal as CoverGoal)?.Shun })
-            .Run(Host, new PilotStep(best.Id), Options.StepTicks);
-        var camps = 0;
-        while (walk.Done && camps < MostRestCamps && Resting.Hurt(Game.Party) && Host.PlayerHasControl && Resting.CampNow(Host))
-        {
-            camps++;
-            Host.RunUntilControl(Options.StepTicks);
-        }
-        RestTrips++;
-        Progress?.Invoke($"     went out through {best.Id} to rest, hurt where the party can't camp: {(walk.Done ? $"camped {camps} times" : walk.Failure.ToString())}");
-    }
-
-    /// <summary>How many camps a rest trip makes at most.</summary>
-    private const int MostRestCamps = 4;
-
-    private bool Camps(RecordId? terrain) => terrain is { } t && Model.Plugins.TryGet<TerrainRecord>(t) is { Camp: > 0 };
-
-    private bool ArrivesWhereCamps(Portal portal) =>
-        Model.Plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(portal.Id)) is { } chunk && chunk.Object(portal.Id) is TeleporterObject { Arrival: { } arrival }
-        && Model.Plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(arrival)) is { } there && Camps(there.Terrain);
-
-    // Saves and the report.
-
-    /// <summary>
-    /// Keeps the game as it stands before a step, to write if the step has an entry (<see cref="ReportEntry.Save"/>): the player in
-    /// trek with the controls, as a save from the menu is made.
-    /// </summary>
-    private void KeepSaveBefore()
-    {
-        _beforePath = null;
-        _before = Host.PlayerHasControl && Host.Session.NotePlace() ? SaveFile.Serialize(Save()) : null;
-    }
-
-    private SaveGame Save()
-    {
-        Game.Label = null;
-        return Game.Save();
-    }
-
-    /// <summary>The save before the step, written once its first entry needs it.</summary>
-    private string? SaveBefore()
-    {
-        if (_beforePath is not null || _before is null || !Options.WriteSaves)
-            return _beforePath;
-        _beforePath = NextSavePath($"before-step-{_step}");
-        File.WriteAllText(_beforePath, _before);
-        return _beforePath;
-    }
-
-    /// <summary>With <see cref="RunOptions.SaveEveryStep"/>: the save before each step the player had the controls for, in order.</summary>
-    public List<TrunkSave> StepSaves { get; } = [];
-
-    /// <summary>
-    /// With <see cref="RunOptions.SaveEveryStep"/> and a ledger on the host: every flag first seen, put down to the step it was seen in
-    /// (what a trainer or shop visit after it sets included), with that step's save; step 0 is before the first step.
-    /// </summary>
-    public List<CoverSeen> StepSeen { get; } = [];
-
-    private string? _stepSave;
-
-    /// <summary>With <see cref="RunOptions.SaveEveryStep"/>, the save kept before this step written as the step's own, and listed.</summary>
-    private void SaveStep(PlayerAction action)
-    {
-        _stepSave = null;
-        if (!Options.SaveEveryStep || _before is null)
-            return;
-        var folder = Path.Combine(SavesFolder, "steps");
-        Directory.CreateDirectory(folder);
-        var path = Path.Combine(folder, $"t{_step:000}.sav");
-        File.WriteAllText(path, _before);
-        // An entry from this step names this save rather than writing another.
-        _beforePath = _stepSave = path;
-        var party = Game.Party.Members.Select(m => new MemberLevel(m.Entity.ToString(), m.Name, m.Level, m.SpendableExp)).ToList();
-        StepSaves.Add(new TrunkSave(_step, action.Describe(), Host.Clock.Ticks, Spot.Of(Here()), party, path));
-    }
-
-    /// <summary>The flags a ledger saw first since the last step began, put down to that step (a cover run puts them down itself).</summary>
-    private void TakeStepSeen()
-    {
-        if (!Options.SaveEveryStep || _cover is not null || Host.Ledger is not { } ledger)
-            return;
-        foreach (var h in ledger.TakeFresh())
-            StepSeen.Add(new CoverSeen(Model.Flags.Id(h), _step, Host.Clock.Ticks, _step > 0 ? _stepSave : null));
-    }
-
-    private string NextSavePath(string slug)
-    {
-        Directory.CreateDirectory(SavesFolder);
-        return Path.Combine(SavesFolder, $"{++_saves:00}-{Slug(slug)}.sav");
-    }
-
-    /// <summary>A file name's words: lower case, letters and digits, the rest dashes.</summary>
-    public static string Slug(string text)
-    {
-        var slug = new StringBuilder();
-        foreach (var c in text.ToLowerInvariant())
-        {
-            if (char.IsAsciiLetterOrDigit(c))
-                slug.Append(c);
-            else if (slug.Length > 0 && slug[^1] != '-')
-                slug.Append('-');
-        }
-        return slug.ToString().Trim('-') is { Length: > 0 } s ? s[..Math.Min(s.Length, 48)].TrimEnd('-') : "milestone";
-    }
-
-    /// <summary>A milestone: a save written (the player in trek), the party's levels, and the member goal woken.</summary>
-    private void Milestone(MilestoneKind kind, string what)
-    {
-        _memberResting = false;
-        _hopeless.Clear();
-        string? path = null;
-        if (Options.WriteSaves && Host.End == HostEnd.None && Host.PlayerHasControl && Host.Session.NotePlace())
-        {
-            path = NextSavePath($"{kind}-{what}");
-            SaveFile.Write(path, Save());
-        }
-        var party = Game.Party.Members.Select(m => new MemberLevel(m.Entity.ToString(), m.Name, m.Level, m.SpendableExp)).ToList();
-        var milestone = new Milestone(Report.Milestones.Count + 1, kind, what, _step, Host.Clock.Ticks, Spot.Of(Here()), path, party);
-        Report.Milestones.Add(milestone);
-        Progress?.Invoke($"     milestone {milestone}");
-    }
-
-    private void Entry(EntryKind kind, PlayerAction? action, string expected, string happened, Place? where = null, bool fromStep = true) =>
-        Report.Entries.Add(new ReportEntry(kind, fromStep ? _step : 0, action?.Describe(), expected, happened, Host.Clock.Ticks,
-            Spot.Of(where ?? Here()), fromStep ? SaveBefore() : null));
-
-    private void Summarise(bool reached, string? why)
-    {
-        var battles = Host.BattlesFought;
-        Report.Summary = new RunSummary(
-            Goal.Describe(),
-            reached,
-            reached ? null : why ?? "the run stopped",
-            _step,
-            Host.Clock.Ticks - _startTicks,
-            _wall.Elapsed.TotalSeconds,
-            battles.Count,
-            battles.Count(b => b.LostFirst),
-            battles.Count(b => b.Stalemate),
-            battles.Where(b => b.Outcome != Plugins.Records.BattleOutcome.Lost && !b.Undone).Sum(b => b.Deaths.Count),
-            Trainings,
-            Report.Entries.GroupBy(e => e.Kind.ToString()).OrderBy(g => g.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count()))
-        {
-            Camps = Resting.Camps,
-            DiedFirst = battles.Count(b => b.DiedFirst),
-        };
-    }
 
     /// <summary>A line on how the run stands, for progress.</summary>
     public override string ToString() => string.Create(CultureInfo.InvariantCulture,

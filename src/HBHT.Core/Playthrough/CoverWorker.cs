@@ -40,19 +40,18 @@ public sealed class CoverWorker(CoverQueue queue, QuestModel model, WorldGraph g
         var targets = Open(job, ledger);
         var plugins = model.Plugins;
         var made = new List<CoverJob>();
+        // A job that isn't played: its targets given up, why.
+        CoverResult Skipped(string outcome, string? why)
+        {
+            var skipped = new CoverResult(job.Id, outcome, 0, 0, 0, [],
+                why is null ? [] : [.. targets.Select(t => new CoverTargetEntry(t.ToString(), TargetState.GivenUp, why))], [], DateTimeOffset.UtcNow);
+            Queue.Complete(job, skipped, made);
+            return skipped;
+        }
         if (targets.Count == 0)
-        {
-            var empty = new CoverResult(job.Id, "nothing left: every target was seen by another job", 0, 0, 0, [], [], [], DateTimeOffset.UtcNow);
-            Queue.Complete(job, empty, made);
-            return empty;
-        }
+            return Skipped("nothing left: every target was seen by another job", null);
         if (job.Save is { } s && !File.Exists(Queue.Resolve(s)))
-        {
-            var missing = new CoverResult(job.Id, $"its save {s} is missing", 0, 0, 0, [],
-                [.. targets.Select(t => new CoverTargetEntry(t.ToString(), TargetState.GivenUp, $"the job's save {s} is missing"))], [], DateTimeOffset.UtcNow);
-            Queue.Complete(job, missing, made);
-            return missing;
-        }
+            return Skipped($"its save {s} is missing", $"the job's save {s} is missing");
         PlaythroughHost host;
         try
         {
@@ -62,10 +61,7 @@ public sealed class CoverWorker(CoverQueue queue, QuestModel model, WorldGraph g
         }
         catch (Exception e) when (e is IOException or InvalidDataException or System.Text.Json.JsonException)
         {
-            var unread = new CoverResult(job.Id, $"its save didn't load: {e.Message}", 0, 0, 0, [],
-                [.. targets.Select(t => new CoverTargetEntry(t.ToString(), TargetState.GivenUp, $"the job's save didn't load: {e.Message}"))], [], DateTimeOffset.UtcNow);
-            Queue.Complete(job, unread, made);
-            return unread;
+            return Skipped($"its save didn't load: {e.Message}", $"the job's save didn't load: {e.Message}");
         }
         var goal = new CoverGoal(targets)
         {
@@ -84,10 +80,20 @@ public sealed class CoverWorker(CoverQueue queue, QuestModel model, WorldGraph g
         report.Write(Queue.ReportOf(job.Id));
         var cover = run.Coverage!;
         var summary = report.Summary;
-        var outOfTime = summary?.Why?.Contains("wall time", StringComparison.Ordinal) == true;
+        var outOfTime = summary?.OutOfWallTime == true;
 
         // Whether a job from the save before a step starts with the party made: the parent's was, or was made before that step.
         bool? Made(int step) => job.PartyMade == true || cover.PartyAt is { } at && at < step ? true : null;
+
+        // A branch not made: the targets it was for given up, why.
+        void GiveUp(CoverBranch branch, string why)
+        {
+            foreach (var t in cover.Targets.Where(t => branch.Targets.Contains(t.Flag)))
+            {
+                t.State = TargetState.GivenUp;
+                t.Why = why;
+            }
+        }
 
         // Branches, from the saves before the steps that lost their targets.
         var n = 0;
@@ -102,33 +108,21 @@ public sealed class CoverWorker(CoverQueue queue, QuestModel model, WorldGraph g
             if (!branch.Stranded && job.Parent is not null && branch.Step == 1 && branch.Targets.All(t => job.Targets.Contains(t.ToString()))
                 && shun.Count == (job.Shun?.Count ?? 0))
             {
-                foreach (var t in cover.Targets.Where(t => branch.Targets.Contains(t.Flag)))
-                {
-                    t.State = TargetState.GivenUp;
-                    t.Why = $"lost again on the branch's first step ({branch.Action}), as its parent lost it at step {job.Step}: no first step from there keeps it";
-                }
+                GiveUp(branch, $"lost again on the branch's first step ({branch.Action}), as its parent lost it at step {job.Step}: no first step from there keeps it");
                 continue;
             }
             // A stranded branch avoids the step that stranded it, and what its parent avoided. Stranded again on the first step of a job
             // that already avoids its parents' strandings, its targets are given up: no first step from there leaves the player anywhere.
             if (branch.Stranded && branch.Step == 1 && job.Avoid is { Count: > 0 })
             {
-                foreach (var t in cover.Targets.Where(t => branch.Targets.Contains(t.Flag)))
-                {
-                    t.State = TargetState.GivenUp;
-                    t.Why = $"stranded again on the first step ({branch.Action}) of a job that avoids the steps that stranded its parents";
-                }
+                GiveUp(branch, $"stranded again on the first step ({branch.Action}) of a job that avoids the steps that stranded its parents");
                 continue;
             }
-            // No deeper than MostDepth: a target lost again and again, eight steps into each branch, made a chain thirteen deep that
-            // played on long after the rest of the tree was done. A retry round starts it from another trunk save instead.
+            // No deeper than MostDepth: a target lost again and again makes a chain that plays on long after the rest of the tree is
+            // done. A retry round starts it from another trunk save instead.
             if (job.Depth + 1 > MostDepth)
             {
-                foreach (var t in cover.Targets.Where(t => branch.Targets.Contains(t.Flag)))
-                {
-                    t.State = TargetState.GivenUp;
-                    t.Why = $"lost at step {branch.Step} ({branch.Action}) in a branch {job.Depth} deep: no branch deeper than {MostDepth}";
-                }
+                GiveUp(branch, $"lost at step {branch.Step} ({branch.Action}) in a branch {job.Depth} deep: no branch deeper than {MostDepth}");
                 continue;
             }
             // Every branch avoids the step that lost its targets (or stranded the run), and what its parent avoided: taking it again from
