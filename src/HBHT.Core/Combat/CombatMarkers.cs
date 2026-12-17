@@ -1,4 +1,5 @@
 using System.Numerics;
+using HBHT.Core.Movement;
 using HBHT.Core.Physics;
 using HBHT.Core.Rng;
 using HBHT.Plugins;
@@ -106,12 +107,7 @@ public sealed class CombatMarkers
         {
             var start = at;
             if (tries > 0 && random is not null)
-            {
-                var angle = random.Float(2 * MathF.PI);
-                var reach = random.Float(0.25f);
-                start.X += (MathF.Sin(angle) + 1) * 0.5f * reach;
-                start.Z += (MathF.Cos(angle) + 1) * 0.5f * reach;
-            }
+                Body.Nudge(ref start, random);
             if (SpherePhysics.Sweep(world, start with { Y = Top }, start with { Y = Bottom }, Probe, skipSeeThrough: true, out var hit, out var normal))
                 return new Vector3(hit.X + normal.X * Probe, hit.Y + 0.01f + normal.Y * Probe, hit.Z + normal.Z * Probe);
             if (tries >= Tries - 1 || random is null)

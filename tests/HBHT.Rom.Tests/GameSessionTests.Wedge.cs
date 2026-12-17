@@ -87,7 +87,7 @@ public sealed partial class GameSessionTests
             for (var i = 0; i < 120; i++)
             {
                 player.Step(world, new MoveInput(stick), inward, run);
-                Assert.True(player.Pinned < PlayerMotion.PinnedTicks, $"way {way}: pinned {player.Pinned}");
+                Assert.True(player.Body.Pinned < Body.PinnedTicks, $"way {way}: pinned {player.Body.Pinned}");
             }
             Assert.False(player.FellOut);
             Assert.True(Vector3.Distance(notch, player.Sphere.Position) > 1, $"way {way}: from {notch} to {player.Sphere.Position}");
@@ -116,9 +116,9 @@ public sealed partial class GameSessionTests
             for (var i = 0; i < 90; i++)
             {
                 player.Step(world, new MoveInput(new Vector2(0, 1)), inward, run);
-                held = Math.Max(held, player.Pinned);
+                held = Math.Max(held, player.Body.Pinned);
             }
-            Assert.True(held >= PlayerMotion.PinnedTicks, $"held {held}");
+            Assert.True(held >= Body.PinnedTicks, $"held {held}");
             var notch = player.Sphere.Position;
             var stick = new Vector2(MathF.Sin(way * MathF.PI / 4), MathF.Cos(way * MathF.PI / 4));
             var ticks = 0;

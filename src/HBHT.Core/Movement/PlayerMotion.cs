@@ -61,30 +61,6 @@ public sealed class PlayerMotion
     /// <summary>Below this height, he has fallen out of the world (<c>ConfirmPlayerWithinZone</c>).</summary>
     public const float Floor = -50;
 
-    /// <summary>
-    /// Falling faster than this a tick, he can't steer and his animation doesn't move him: the falling rule of a body that
-    /// falls straight, as the base game's leader's does (<see cref="Body.Falling"/>, <see cref="Body.Falls"/>).
-    /// </summary>
-    public const float Falling = Body.Falling;
-
-    /// <inheritdoc cref="Body.PinnedTicks"/>
-    public const int PinnedTicks = Body.PinnedTicks;
-
-    /// <inheritdoc cref="Body.Pinned"/>
-    public int Pinned => Body.Pinned;
-
-    /// <summary>
-    /// Counts the ticks to the end of a 30 fps frame (<see cref="Cadence.FrameTicks"/>), on which <c>ProcessPlayers</c>, once a
-    /// frame, moves and collides him.
-    /// </summary>
-    private readonly FrameGate _frame = new(Cadence.FrameTicks);
-
-    /// <summary>How far his animation's root has moved him forward over the frame so far, which moves him as it ends.</summary>
-    private float _frameForward;
-
-    /// <summary>The fraction of a tick of gravity and velocity carried to the next frame, at a <see cref="Pace"/> other than 1.</summary>
-    private float _physicsTicks;
-
     /// <param name="position">His sphere's centre.</param>
     /// <param name="radius">His sphere's radius: <see cref="RadiusFor"/> his body and where he is.</param>
     public PlayerMotion(Vector3 position, Vector2 heading, float radius = Radius)
@@ -104,12 +80,7 @@ public sealed class PlayerMotion
     public MovementMode Movement
     {
         get => Body.Movement;
-        set
-        {
-            if (value == Body.Movement)
-                return;
-            Body.Movement = value;
-        }
+        set => Body.Movement = value;
     }
 
     /// <summary>What Modern movement takes for ground and wall, and the party leader's body's steps.</summary>
@@ -124,7 +95,7 @@ public sealed class PlayerMotion
     /// <summary>Whether he stood on the ground on the last step: touching something that faces up, or under Modern movement, on its ground.</summary>
     public bool Grounded => Movement == MovementMode.Modern
         ? Body.Modern.OnGround
-        : Sphere.Touching && Sphere.ContactNormal.Y > 0.5f && Sphere.Velocity.Y > -0.048f;
+        : Body.StandsOnGround;
 
     /// <summary>
     /// Whether he fell out of the world on the last step (<c>ConfirmPlayerWithinZone</c>): faster than <see cref="FallLimit"/> a
@@ -214,27 +185,8 @@ public sealed class PlayerMotion
             }
             return;
         }
-        _frameForward += Body.Animate(animation);
-        if (!_frame.Tick())
+        if (!Body.StepOriginal(world, animation, physicsPace: Pace))
             return;
-        var forward = _frameForward;
-        _frameForward = 0;
-
-        // At a faster pace his gravity and velocity run as fast as his steps, the port's, the user's choice: the frame's fall
-        // still balances his climb up a steep plain face where it does at the original's pace.
-        _physicsTicks += Cadence.FrameTicks * Pace;
-        var ticks = Math.Max(1, (int)_physicsTicks);
-        _physicsTicks = Math.Max(0, _physicsTicks - ticks);
-        var height = Sphere.Position.Y;
-        SpherePhysics.Step(world, Sphere, ticks);
-        // On plain collision, which keeps velocity, don't slide down when there's ground just below.
-        Body.KeepHeight(world, height);
-        // And press down onto it.
-        Body.Press();
-
-        // Falling: no steering, unless he has been held where he is for a while, falling by his velocity alone.
-        if (!Body.Falls(height))
-            Body.Advance(forward);
         FellOut = Sphere.Velocity.Y < -FallLimit || Sphere.Position.Y < Floor;
         if (FellOut)
             Sphere.Velocity = Vector3.Zero;
