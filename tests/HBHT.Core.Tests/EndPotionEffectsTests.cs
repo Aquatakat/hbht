@@ -6,12 +6,10 @@ namespace HBHT.Core.Tests;
 /// <summary>A battle's end takes a character's potion effects off but Stealth's (<c>Entity.ClearEffects</c>, <c>0x80071830</c>).</summary>
 public sealed class EndPotionEffectsTests
 {
-    private static Character Alaron() => Characters.Create(Characters.Alaron());
-
     [Fact]
     public void EveryPotionButTheKeptOneEndsAndIsUndone()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         var strength = alaron.Stats.Base(Stat.Strength);
         var dexterity = alaron.Stats.Base(Stat.Dexterity);
         var loremaster = alaron.Skills.Modified(Skill.Loremaster);
@@ -37,7 +35,7 @@ public sealed class EndPotionEffectsTests
     [Fact]
     public void StrengthsTenPointsComeOffTheBase()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         var modified = alaron.Stats.Modified(Stat.Strength);
         alaron.ApplyPotionEffect(PotionId(BasePotion.Strength), 0, 1000);
         Assert.Equal(modified + 10, alaron.Stats.Modified(Stat.Strength));
@@ -51,7 +49,7 @@ public sealed class EndPotionEffectsTests
     [Fact]
     public void TheKeptPotionsTimerIsLeftAlone()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         alaron.ApplyPotionEffect(PotionId(BasePotion.Stealth), 0, 1234);
         alaron.ApplyPotionEffect(PotionId(BasePotion.Strength), 0, 99);
 
@@ -63,7 +61,7 @@ public sealed class EndPotionEffectsTests
     [Fact]
     public void ThePotionsLeftKeepTheirOrder()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         foreach (var potion in new[] { BasePotion.Clarity, BasePotion.Stealth, BasePotion.Charisma, BasePotion.Stealth })
             alaron.ApplyPotionEffect(PotionId(potion), 0, 1000);
 
@@ -75,7 +73,7 @@ public sealed class EndPotionEffectsTests
     [Fact]
     public void WithNoPotionsNothingChanges()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         var strength = alaron.Stats.Base(Stat.Strength);
 
         alaron.EndBattleEffects();

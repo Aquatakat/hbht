@@ -34,8 +34,6 @@ public sealed class ListEditTests : IDisposable
 
     public string BaseDir() => _temp.Add("aidyn", null, ("base.json", Base));
 
-    public string Mod(string id, string json) => _temp.Add(id, ["aidyn"], ("mod.json", json));
-
     /// <summary>A mod that adds a reply to the menu: a node of its own, and a link to it appended to the menu's.</summary>
     public static string AddsReply(string mod, string text) => $$"""
         { "patch": "aidyn:script/0x0001", "nodes": [
@@ -55,7 +53,7 @@ public sealed class ListEditTests : IDisposable
     [Fact]
     public void AModsReplyGetsAPositionAfterTheBasesAndTheMenuLinksToIt()
     {
-        var set = PluginSet.Load([BaseDir(), Mod("work", AddsReply("work", "Any work?"))]);
+        var set = PluginSet.Load([BaseDir(), _temp.Mod("work", AddsReply("work", "Any work?"))]);
 
         var script = Script(set);
         Assert.Equal([1, 2, 5], script.NodeAt(0)!.Links);
@@ -70,8 +68,8 @@ public sealed class ListEditTests : IDisposable
     [Fact]
     public void TwoModsRepliesAreBothThereInLoadOrderWhicheverLoadsFirst()
     {
-        var a = Mod("amod", AddsReply("amod", "A's reply."));
-        var b = Mod("bmod", AddsReply("bmod", "B's reply."));
+        var a = _temp.Mod("amod", AddsReply("amod", "A's reply."));
+        var b = _temp.Mod("bmod", AddsReply("bmod", "B's reply."));
 
         foreach (var order in new[] { new[] { a, b }, [b, a] })
         {
@@ -89,7 +87,7 @@ public sealed class ListEditTests : IDisposable
     [Fact]
     public void AModInsertsALineBetweenTwoBaseLines()
     {
-        var set = PluginSet.Load([BaseDir(), Mod("gossip", """
+        var set = PluginSet.Load([BaseDir(), _temp.Mod("gossip", """
             { "patch": "aidyn:script/0x0001", "nodes": [
               { "index": "gossip:aside", "kind": "Line", "text": "Mind, the mill's haunted.", "links": [4] },
               { "index": 3, "links": ["gossip:aside"] }
@@ -105,7 +103,7 @@ public sealed class ListEditTests : IDisposable
     [Fact]
     public void AModRemovesANodeAndRelinksAroundItLeavingItsPositionEmpty()
     {
-        var set = PluginSet.Load([BaseDir(), Mod("terse", """
+        var set = PluginSet.Load([BaseDir(), _temp.Mod("terse", """
             { "patch": "aidyn:script/0x0001", "nodes": [
               { "index": 3, "$remove": true },
               { "index": 1, "links": [4] }
@@ -122,13 +120,13 @@ public sealed class ListEditTests : IDisposable
     [Fact]
     public void RemovingANodeAnotherModLinksToIsAProblemNamingBoth()
     {
-        var gossip = Mod("gossip", """
+        var gossip = _temp.Mod("gossip", """
             { "patch": "aidyn:script/0x0001", "nodes": [
               { "index": "gossip:aside", "kind": "Line", "text": "Mind the mill.", "links": [3] },
               { "index": 0, "links": { "$append": ["gossip:aside"] } }
             ] }
             """);
-        var terse = Mod("terse", """{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": 3, "$remove": true }, { "index": 1, "links": [4] }] }""");
+        var terse = _temp.Mod("terse", """{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": 3, "$remove": true }, { "index": 1, "links": [4] }] }""");
 
         var problem = Assert.Single(PluginSet.Load([BaseDir(), gossip, terse]).ValidateHeld().Problems);
 
@@ -140,7 +138,7 @@ public sealed class ListEditTests : IDisposable
     [Fact]
     public void ALinkToANodeNoOneHasIsAProblemOfTheModThatWroteIt()
     {
-        var set = PluginSet.Load([BaseDir(), Mod("typo", """{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": 0, "links": { "$append": ["typo:reqly"] } }] }""")]);
+        var set = PluginSet.Load([BaseDir(), _temp.Mod("typo", """{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": 0, "links": { "$append": ["typo:reqly"] } }] }""")]);
 
         var problem = Assert.Single(set.ValidateHeld().Problems);
         Assert.Equal(("nodes[0].links[2]", "typo", ProblemKind.Rule), (problem.Path, problem.Plugin, problem.Kind));
@@ -153,7 +151,7 @@ public sealed class ListEditTests : IDisposable
     [InlineData("""{ "index": "reply", "kind": "Line", "text": "Mine." }""", "isn't a name for an element")]
     public void AModsNodeIsNamedInItsOwnNamespace(string node, string message)
     {
-        var mod = Mod("mymod", $$"""{ "patch": "aidyn:script/0x0001", "nodes": [{{node}}] }""");
+        var mod = _temp.Mod("mymod", $$"""{ "patch": "aidyn:script/0x0001", "nodes": [{{node}}] }""");
         var e = Assert.Throws<InvalidDataException>(() => PluginSet.Load([BaseDir(), mod]));
         Assert.Contains(message, e.Message, StringComparison.Ordinal);
         Assert.Contains("nodes[", e.Message, StringComparison.Ordinal);
@@ -163,7 +161,7 @@ public sealed class ListEditTests : IDisposable
     [Fact]
     public void AModMayPatchAndRemoveAnotherModsNode()
     {
-        var set = PluginSet.Load([BaseDir(), Mod("work", AddsReply("work", "Any work?")), Mod("polish", """
+        var set = PluginSet.Load([BaseDir(), _temp.Mod("work", AddsReply("work", "Any work?")), _temp.Mod("polish", """
             { "patch": "aidyn:script/0x0001", "nodes": [{ "index": "work:reply", "text": "Got any work?" }] }
             """)]);
         Assert.Equal("Got any work?", Script(set).NodeAt(5)!.Text);
@@ -177,7 +175,7 @@ public sealed class ListEditTests : IDisposable
             [{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": 4, "setup": { "$append": [{ "op": "camera.time", "ticks": {{ticks}} }] } }] },
              { "patch": "aidyn:trigger/0", "do": { "$prepend": [{ "op": "flag.set", "flag": "{{flag}}" }] } }]
             """;
-        var set = PluginSet.Load([BaseDir(), Mod("amod", Adds("aidyn:flag/2", 20)), Mod("bmod", Adds("aidyn:flag/3", 30))]);
+        var set = PluginSet.Load([BaseDir(), _temp.Mod("amod", Adds("aidyn:flag/2", 20)), _temp.Mod("bmod", Adds("aidyn:flag/3", 30))]);
 
         var setup = Script(set).NodeAt(4)!.Setup!.Cast<ScriptOp.CameraTime>().Select(o => o.Ticks);
         Assert.Equal([10, 20, 30], setup);
@@ -191,8 +189,8 @@ public sealed class ListEditTests : IDisposable
     public void AnchorsAreTheListAsWrittenWholeSoModsInsertionsDontMoveEachOthers()
     {
         // The setup as the definer wrote it is [flag 1]; with two more, each mod's anchors still count from it.
-        var widened = Mod("wide", """{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": 4, "setup": { "$prepend": [{ "op": "camera.time", "ticks": 20 }] } }] }""");
-        var after = Mod("zafter", """{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": 4, "setup": { "$after": { "0": [{ "op": "camera.time", "ticks": 30 }] }, "$remove": [0] } }] }""");
+        var widened = _temp.Mod("wide", """{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": 4, "setup": { "$prepend": [{ "op": "camera.time", "ticks": 20 }] } }] }""");
+        var after = _temp.Mod("zafter", """{ "patch": "aidyn:script/0x0001", "nodes": [{ "index": 4, "setup": { "$after": { "0": [{ "op": "camera.time", "ticks": 30 }] }, "$remove": [0] } }] }""");
 
         var set = PluginSet.Load([BaseDir(), widened, after]);
 
@@ -206,7 +204,7 @@ public sealed class ListEditTests : IDisposable
     [InlineData("""{ "index": 4, "setup": { "$append": { "op": "script.end" } } }""", "a list of the elements")]
     public void AMalformedListOperationIsALoadProblemWithItsPath(string node, string message)
     {
-        var mod = Mod("mymod", $$"""{ "patch": "aidyn:script/0x0001", "nodes": [{{node}}] }""");
+        var mod = _temp.Mod("mymod", $$"""{ "patch": "aidyn:script/0x0001", "nodes": [{{node}}] }""");
         var e = Assert.Throws<InvalidDataException>(() => PluginSet.Load([BaseDir(), mod]));
         Assert.Contains("nodes[4].setup", e.Message, StringComparison.Ordinal);
         Assert.Contains("mymod", e.Message, StringComparison.Ordinal);
@@ -216,7 +214,7 @@ public sealed class ListEditTests : IDisposable
     [Fact]
     public void ListOperationsAreForPlainListsNotKeyedListsOrMaps()
     {
-        var keyed = Mod("keyed", """{ "patch": "aidyn:script/0x0001", "nodes": { "$append": [] } }""");
+        var keyed = _temp.Mod("keyed", """{ "patch": "aidyn:script/0x0001", "nodes": { "$append": [] } }""");
         Assert.Contains("list operations are for plain lists", Assert.Throws<InvalidDataException>(() => PluginSet.Load([BaseDir(), keyed])).Message, StringComparison.Ordinal);
 
         var (type, map) = RecordTypes.Registry.Select(t => t.Class).OfType<Type>()
@@ -248,8 +246,8 @@ public sealed class ListEditTests : IDisposable
     public void AWholeListReplacedBesideAnotherModsOperationsIsAConflict()
     {
         static string Adds(string flag) => $$"""{ "patch": "aidyn:trigger/0", "do": { "$append": [{ "op": "flag.set", "flag": "{{flag}}" }] } }""";
-        var set = PluginSet.Load([BaseDir(), Mod("amod", Adds("aidyn:flag/2")), Mod("bmod", Adds("aidyn:flag/3")),
-            Mod("cmod", """{ "patch": "aidyn:trigger/0", "do": [{ "op": "flag.set", "flag": "aidyn:flag/3" }] }""")]);
+        var set = PluginSet.Load([BaseDir(), _temp.Mod("amod", Adds("aidyn:flag/2")), _temp.Mod("bmod", Adds("aidyn:flag/3")),
+            _temp.Mod("cmod", """{ "patch": "aidyn:trigger/0", "do": [{ "op": "flag.set", "flag": "aidyn:flag/3" }] }""")]);
 
         var conflict = Assert.Single(set.Conflicts);
         Assert.Equal("do", conflict.Path);
@@ -261,7 +259,7 @@ public sealed class ListEditTests : IDisposable
     [Fact]
     public void AModSwitchesABaseTriggerOffAndOrdersItsOwn()
     {
-        var set = PluginSet.Load([BaseDir(), Mod("quiet", """
+        var set = PluginSet.Load([BaseDir(), _temp.Mod("quiet", """
             [{ "patch": "aidyn:trigger/0", "disabled": true },
              { "id": "quiet:trigger/first", "on": "script.ended", "priority": 10, "do": [{ "op": "flag.set", "flag": "aidyn:flag/2" }] }]
             """)]);

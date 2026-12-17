@@ -1,6 +1,7 @@
 using HBHT.Core.Audio;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using static HBHT.Core.Tests.AudioData;
 
 namespace HBHT.Core.Tests;
 
@@ -8,13 +9,9 @@ public class GameAudioTests
 {
     private static readonly RecordId Tune = RecordId.Hex(RecordTypes.Sequence, 1), Other = RecordId.Hex(RecordTypes.Sequence, 2);
 
-    /// <summary>A sequence of one long note at full volume, a row every 20 ms.</summary>
-    private static Sequence LongNote(int rows) =>
-        new(1, [new Instrument([.. Enumerable.Repeat((short)8000, 1_000_000)], null)], [0x7A, 0x22, 0x76, 0xFF, 0x80, 0x00, .. new byte[rows]]);
-
     private static GameAudio Audio(SessionSettings? settings = null)
     {
-        var bank = new SoundBank(PluginSet.Load([]));
+        var bank = AudioData.Bank();
         bank.Add(Tune, LongNote(1000));
         bank.Add(Other, LongNote(1000));
         return new GameAudio(bank, 44100) { Settings = settings ?? SessionSettings.Original };
@@ -61,7 +58,7 @@ public class GameAudioTests
         var saw = new Sequence(1, [new Instrument([.. Enumerable.Range(0, 200_000).Select(i => (short)(i % 3000))], null)], [0x7A, 0x22, 0x76, 0xFF, 0x80, 0x00, .. new byte[1000]]);
         GameAudio Started(Action<GameAudio> start)
         {
-            var bank = new SoundBank(PluginSet.Load([]));
+            var bank = AudioData.Bank();
             bank.Add(Tune, saw);
             var audio = new GameAudio(bank, 44100) { Settings = SessionSettings.Original, Music = Tune };
             start(audio);

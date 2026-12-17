@@ -55,9 +55,7 @@ public class WeatherImportTests
     [MemberData(nameof(TestRoms.Checkpoints), MemberType = typeof(TestRoms))]
     public void ACheckpointsWeatherAgreesWithItsRainFlags(string name)
     {
-        if (name.Length == 0)
-            Assert.Skip($"No checkpoints in {TestRoms.Folder}.");
-        var checkpoint = AresCheckpoint.Read(Path.Combine(TestRoms.Folder, name));
+        var checkpoint = TestRoms.Checkpoint(name);
         var weather = checkpoint.Weather;
         Assert.Equal(weather.Precipitation, (checkpoint.Flags[2319] ? 1 : 0) + (checkpoint.Flags[2320] ? 2 : 0));
         Assert.InRange(weather.Precipitation, 0, 2);

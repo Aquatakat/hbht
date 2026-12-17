@@ -27,7 +27,7 @@ public sealed class ConversationModTests(Na10Import fixture) : IDisposable
         """;
 
     private PluginSet Load(params string[] mods) =>
-        PluginSet.Load([fixture.Data.Dir, .. mods.Select(m => _temp.Add(m, ["aidyn"], ("mod.json", AddsReply(m))))]);
+        fixture.Data.With(_temp, [.. mods.Select(m => (m, AddsReply(m)))]);
 
     /// <summary>Starts Abrecan's greeting in a new game and moves on to its menu's choices.</summary>
     private static ScriptRunner ToTheMenu(PluginSet set)

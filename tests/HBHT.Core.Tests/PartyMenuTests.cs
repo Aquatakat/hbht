@@ -3,6 +3,7 @@ using CharacterParty = HBHT.Core.Characters.Party;
 using HBHT.Core.Items;
 using HBHT.Core.Ui;
 using HBHT.Plugins.Records;
+using static HBHT.Core.Tests.MenuSteps;
 
 namespace HBHT.Core.Tests;
 
@@ -221,12 +222,6 @@ public class PartyMenuPulseTests
         return new PartyMenu(party, new MenuText([]), _ => null, _ => null);
     }
 
-    private static void Frames(PartyMenu menu, int frames)
-    {
-        for (var tick = 0; tick < frames * Cadence.MenuFrameTicks; tick++)
-            menu.Step();
-    }
-
     /// <summary>The cursor's colour starts at its low colour and moves two steps a frame, as the original's lists step it twice.</summary>
     [Fact]
     public void ThePulseStartsAtItsLowColourAndMovesTwoStepsAFrame()
@@ -268,12 +263,6 @@ public class PartyMenuMotionTests
         for (var n = 0; n < members; n++)
             Assert.True(party.Add(PotionData.Member($"Member {n}", n)));
         return new PartyMenu(party, new MenuText([]), _ => null, _ => null);
-    }
-
-    private static void Frames(PartyMenu menu, int frames)
-    {
-        for (var tick = 0; tick < frames * Cadence.MenuFrameTicks; tick++)
-            menu.Step();
     }
 
     /// <summary>The menu's curve eases in and out: none of the way at first, half at the middle, all of it at the end.</summary>

@@ -10,8 +10,6 @@ public sealed class ValidationTests : IDisposable
 
     public void Dispose() => _temp.Dispose();
 
-    private string Plugin(string id, string[]? dependencies, params (string File, string Json)[] files) => _temp.Add(id, dependencies, files);
-
     private const string Map = """
         [{ "id": "aidyn:chunk/0/I08", "mapSet": "aidyn:mapset/0", "row": 9, "column": 8, "terrain": "aidyn:terrain/1", "objects": [
           { "type": "savePoint", "index": 0, "position": [1, 0, 1], "radius": 1 },
@@ -19,7 +17,7 @@ public sealed class ValidationTests : IDisposable
         ] }]
         """;
 
-    private string Base() => Plugin("aidyn", null, ("chunks.json", Map), ("shops.json", """
+    private string Base() => _temp.Add("aidyn", null, ("chunks.json", Map), ("shops.json", """
         { "id": "aidyn:shop/0", "shopkeeper": "aidyn:entity/0x0201", "stock": [{ "item": "aidyn:item/0x0801", "priceMultiplier": 1.5 }] }
         """));
 
@@ -40,7 +38,7 @@ public sealed class ValidationTests : IDisposable
     {
         var set = PluginSet.Load([
             Base(),
-            Plugin("mymod", ["aidyn"], ("shop.json", """{ "patch": "aidyn:shop/0", "shopkeper": "aidyn:entity/0x0202" }""")),
+            _temp.Add("mymod", ["aidyn"], ("shop.json", """{ "patch": "aidyn:shop/0", "shopkeper": "aidyn:entity/0x0202" }""")),
         ]);
         var problem = Assert.Single(set.ValidateHeld().Problems);
         Assert.Equal("aidyn:shop/0", problem.Record.ToString());
@@ -55,7 +53,7 @@ public sealed class ValidationTests : IDisposable
     {
         var set = PluginSet.Load([
             Base(),
-            Plugin("mymod", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "type": "chest", "index": "mymod:chest", "position": [1, 0, 1], "radius": 1 }] }""")),
+            _temp.Add("mymod", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "type": "chest", "index": "mymod:chest", "position": [1, 0, 1], "radius": 1 }] }""")),
         ]);
         var problem = Assert.Single(set.ValidateHeld().Problems);
         Assert.Equal("objects[mymod:chest]", problem.Path);
@@ -68,8 +66,8 @@ public sealed class ValidationTests : IDisposable
     {
         var set = PluginSet.Load([
             Base(),
-            Plugin("one", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "index": 1, "radius": 2 }] }""")),
-            Plugin("two", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "index": 1, "radius": "wide" }] }""")),
+            _temp.Add("one", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "index": 1, "radius": 2 }] }""")),
+            _temp.Add("two", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "index": 1, "radius": "wide" }] }""")),
         ]);
         var problem = Assert.Single(set.ValidateHeld().Problems);
         Assert.Equal("objects[1].radius", problem.Path);
@@ -81,7 +79,7 @@ public sealed class ValidationTests : IDisposable
     {
         var set = PluginSet.Load([
             Base(),
-            Plugin("mymod", ["aidyn"],
+            _temp.Add("mymod", ["aidyn"],
                 ("map.json", """{ "id": "mymod:chunk/short", "objects": [{ "type": "savePoint", "index": 0, "radius": 2 }] }"""),
                 ("shop.json", """{ "id": "mymod:shop/twice", "shopkeeper": null, "stock": [{ "item": "aidyn:item/0x0801" }, { "item": "aidyn:item/0x0801" }] }""")),
         ]);
@@ -105,7 +103,7 @@ public sealed class ValidationTests : IDisposable
     {
         var set = PluginSet.Load([
             Base(),
-            Plugin("mymod", ["aidyn"],
+            _temp.Add("mymod", ["aidyn"],
                 ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "index": "mymod:thing", "position": [1, 0, 1], "radius": 1 }] }"""),
                 ("spell.json", """
                     { "id": "mymod:spell/zap", "name": "Zap", "school": "Star", "symbol": 0, "level": 1, "stamina": 1, "range": 1, "appeal": 1,
@@ -122,14 +120,14 @@ public sealed class ValidationTests : IDisposable
     [Fact]
     public void RecordsWithoutAClassArentValidated()
     {
-        var set = PluginSet.Load([Plugin("aidyn", null, ("scenes.json", """{ "id": "aidyn:scene/0x0A0E", "whatever": 1 }"""))]);
+        var set = PluginSet.Load([_temp.Add("aidyn", null, ("scenes.json", """{ "id": "aidyn:scene/0x0A0E", "whatever": 1 }"""))]);
         Assert.True(set.ValidateHeld().IsClean);
     }
 
     [Fact]
     public void ACheckOfWhatTheEventIsAboutRunsOnlyInATriggersIf()
     {
-        var set = PluginSet.Load([Base(), Plugin("mymod", ["aidyn"], ("triggers.json", """
+        var set = PluginSet.Load([Base(), _temp.Add("mymod", ["aidyn"], ("triggers.json", """
             [
               { "id": "mymod:trigger/0", "on": "item.gained",
                 "if": [{ "op": "check.subjectKind", "kind": "Potion" }],
@@ -151,7 +149,7 @@ public sealed class ValidationTests : IDisposable
     [Fact]
     public void AnOpThatWouldChangeTheBattleIsAProblemOfTheModOnAnEventInsideOne()
     {
-        var set = PluginSet.Load([Base(), Plugin("mymod", ["aidyn"], ("triggers.json", """
+        var set = PluginSet.Load([Base(), _temp.Add("mymod", ["aidyn"], ("triggers.json", """
             [
               { "id": "mymod:trigger/0", "on": "combatant.died", "subject": "aidyn:entity/0x026E",
                 "if": [{ "op": "check.subjectSide", "side": "Enemies" }, { "op": "check.round", "between": { "min": 1, "max": 3 } }],
@@ -177,7 +175,7 @@ public sealed class ValidationTests : IDisposable
         File.WriteAllText(Path.Combine(baseDir, "plugin.json"),
             $$"""{ "id": "aidyn", "name": "Base", "version": "1.0.0", "import": { "importer": {{BasePlugin.ImporterVersion}}, "rom": "x", "romVersion": "NA 1.0" } }""");
         File.WriteAllText(Path.Combine(baseDir, "records", "chunks.json"), Map);
-        Plugin("mymod", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "index": 0, "radious": 3 }] }"""));
+        _temp.Add("mymod", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "index": 0, "radious": 3 }] }"""));
 
         var error = Assert.Throws<InvalidDataException>(() => PluginSet.LoadInstalledChecked(_temp.Root));
         Assert.Contains("mymod:\n  aidyn:chunk/0/I08 objects[0].radious:", error.Message, StringComparison.Ordinal);
@@ -186,7 +184,7 @@ public sealed class ValidationTests : IDisposable
     [Fact]
     public void ASkillsChecksReadAndAPartyCheckThatCostsStaminaIsAProblem()
     {
-        var set = PluginSet.Load([Plugin("mymod", null, ("skills.json", """
+        var set = PluginSet.Load([_temp.Add("mymod", null, ("skills.json", """
             [
               { "id": "mymod:skill/0", "name": "Smithing", "description": null, "trainingCost": 500, "baseCap": 10, "cap": 15,
                 "checks": {
@@ -221,7 +219,7 @@ public sealed class ValidationTests : IDisposable
     [Fact]
     public void ASkillsActionsReadAndShapesTheCoreCantCarryAreProblems()
     {
-        var set = PluginSet.Load([Plugin("mymod", null, ("skills.json", """
+        var set = PluginSet.Load([_temp.Add("mymod", null, ("skills.json", """
             [
               { "id": "mymod:skill/0", "name": "Herbalism", "description": null, "trainingCost": 500, "baseCap": 10, "cap": 15,
                 "actionsTitle": "Herbalist's Tasks",
@@ -313,7 +311,7 @@ public sealed class ValidationTests : IDisposable
         var good = Combats.Rules(bad.Fallback) with { Id = RecordId.Parse("mymod:combat/0"), Ai = bad.Ai };
         var stat = new StatRecord(RecordId.Parse("mymod:stat/0"), "Luck", null, 30, 40, 12, Turns: BattleData.DexterityTurns, Field: BattleData.DexterityField);
         static string Json<T>(params T[] records) => System.Text.Json.JsonSerializer.Serialize(records, PluginJson.Options);
-        var set = PluginSet.Load([Plugin("mymod", null, ("combat.json", Json(good, bad)), ("ai.json", AiJson), ("stats.json", Json(
+        var set = PluginSet.Load([_temp.Add("mymod", null, ("combat.json", Json(good, bad)), ("ai.json", AiJson), ("stats.json", Json(
             stat, stat with { Id = RecordId.Parse("mymod:stat/1"), Turns = [new TurnBand(5, 1), new TurnBand(5, -1)], Field = [3, 2] })))]);
 
         Assert.Equal(
@@ -356,7 +354,7 @@ public sealed class ValidationTests : IDisposable
         };
         var good = Combats.Rules(bad.Fallback);
         static string Json<T>(params T[] records) => System.Text.Json.JsonSerializer.Serialize(records, PluginJson.Options);
-        var set = PluginSet.Load([Plugin("aidyn", null, ("combat.json", Json(good with { Id = RecordId.Parse("aidyn:combat/0") })), ("ai.json", Json(AiData.Ai)),
+        var set = PluginSet.Load([_temp.Add("aidyn", null, ("combat.json", Json(good with { Id = RecordId.Parse("aidyn:combat/0") })), ("ai.json", Json(AiData.Ai)),
             ("records.json", """
             [
               { "id": "aidyn:entity/0x0001", "name": "Ally", "combat": { "spawnLetter": "dd" } },
@@ -366,7 +364,7 @@ public sealed class ValidationTests : IDisposable
                 "battleRules": { "sparedLine": "Spared.", "sparedFrames": -1, "wakes": 24 },
                 "nodes": [{ "index": 0, "kind": "Line", "setup": [{ "op": "battle.pace", "pace": 4 }] }] }
             ]
-            """)), Plugin("mymod", ["aidyn"], ("combat.json", Json(bad)))]);
+            """)), _temp.Add("mymod", ["aidyn"], ("combat.json", Json(bad)))]);
 
         Assert.Equal(
         [
@@ -421,7 +419,7 @@ public sealed class ValidationTests : IDisposable
         var none = good with { Id = RecordId.Parse("mymod:combat/2"), Visuals = null, FlaskSkill = null };
         var modSkill = good with { Id = RecordId.Parse("mymod:combat/3"), FlaskSkill = RecordId.Parse("mymod:weaponskill/0") };
         static string Json<T>(params T[] records) => System.Text.Json.JsonSerializer.Serialize(records, PluginJson.Options);
-        var set = PluginSet.Load([Plugin("mymod", null, ("combat.json", Json(good, bad, none, modSkill)), ("ai.json", AiJson), ("skills.json", """
+        var set = PluginSet.Load([_temp.Add("mymod", null, ("combat.json", Json(good, bad, none, modSkill)), ("ai.json", AiJson), ("skills.json", """
             [
               { "id": "mymod:weaponskill/0", "name": "Tail", "description": null, "trainingCost": 0, "baseCap": 10, "cap": 15, "strikesInMelee": true },
               { "id": "mymod:skill/0", "name": "Juggling", "description": null, "trainingCost": 1, "baseCap": 10, "cap": 15, "strikesInMelee": true }
@@ -449,7 +447,7 @@ public sealed class ValidationTests : IDisposable
     [Fact]
     public void HittingFormulasReadAndOnesTheCoreCantEvaluateAreProblems()
     {
-        var set = PluginSet.Load([Plugin("mymod", null, ("combat.json", $$"""
+        var set = PluginSet.Load([_temp.Add("mymod", null, ("combat.json", $$"""
             [
               { "id": "mymod:combat/0", {{CombatText}}
                 "hitting": {
@@ -534,7 +532,7 @@ public sealed class ValidationTests : IDisposable
     [Fact]
     public void AnAiReadsAndOnesTheCoreCantPlayByAreProblems()
     {
-        var set = PluginSet.Load([Plugin("mymod", null, ("combat.json", $$"""
+        var set = PluginSet.Load([_temp.Add("mymod", null, ("combat.json", $$"""
             [
               { "id": "mymod:combat/0", {{CombatText}} "hitting": null },
               { "id": "mymod:combat/1", {{CombatText.Replace("mymod:ai/0", "mymod:ai/9")}} "hitting": null },
@@ -641,7 +639,7 @@ public sealed class ValidationTests : IDisposable
     [Fact]
     public void WanderersReadAndOnesTheCoreCantPlayByAreProblems()
     {
-        var set = PluginSet.Load([Plugin("mymod", null, ("wanderers.json", """
+        var set = PluginSet.Load([_temp.Add("mymod", null, ("wanderers.json", """
             [
               {
                 "id": "mymod:wanderers/1",
@@ -703,7 +701,7 @@ public sealed class ValidationTests : IDisposable
     [Fact]
     public void AspectsReadAndWhatNamesNoneOrAFactorBelow0IsAProblem()
     {
-        var set = PluginSet.Load([Plugin("mymod", null, ("magic.json", """
+        var set = PluginSet.Load([_temp.Add("mymod", null, ("magic.json", """
             [
               { "id": "mymod:aspect/dusk", "name": "Dusk", "needed": "Only dusk will do!", "fighting": { "evening": 1.5, "midday": 0.5 },
                 "casting": { "evening": 2 }, "castingByMoon": [1, 1, 1, 2] },
@@ -741,7 +739,7 @@ public sealed class ValidationTests : IDisposable
               "wizard": 1, "special": "None", "range": 3, "trainingCost": 100, "effects": [ {{effects}} ] {{more}} }
             """;
         const string One = "\"kind\": \"Party\", \"targets\": \"One\"", Placed = "\"kind\": \"Area\", \"targets\": \"All\", \"placed\": true";
-        var set = PluginSet.Load([Plugin("mymod", null, ("magic.json", $$"""
+        var set = PluginSet.Load([_temp.Add("mymod", null, ("magic.json", $$"""
             [
               { "id": "mymod:school/tide", "name": "Tide" },
               {{Spell("good", One, "{ \"type\": \"healPerRound\", \"amount\": { \"flat\": 2 } }, { \"type\": \"cheatDeath\", \"perMargin\": 1 }")}},
@@ -775,9 +773,9 @@ public sealed class ValidationTests : IDisposable
             """;
         static string Kind(string id, string fields) => $$"""{ "id": "mymod:containerkind/{{id}}", "name": "{{id}}" {{fields}} }""";
         const string Cast = "\"spell\": \"aidyn:spell/0x0305\", \"level\": 1";
-        var set = PluginSet.Load([Plugin("aidyn", null, ("explosion.json",
+        var set = PluginSet.Load([_temp.Add("aidyn", null, ("explosion.json",
             JsonSerializer.Serialize(LookData.Explosion with { Trap = new SprungTrap(Die: 0, ModerateFrom: 6, VeryFrom: 3) }, PluginJson.Options))),
-            Plugin("mymod", ["aidyn"], ("trade.json", $$"""
+            _temp.Add("mymod", ["aidyn"], ("trade.json", $$"""
             [
               {{Ring("good", "\"battery\": 10, \"spell\": { " + Cast + ", \"charges\": 3, \"spendsCharges\": true, \"goneWhenSpent\": true }")}},
               {{Ring("raises", "\"stats\": { \"aidyn:stat/5\": 10 }")}},
@@ -811,7 +809,7 @@ public sealed class ValidationTests : IDisposable
     [Fact]
     public void TimesAndTitlesThatCantPlayAreProblems()
     {
-        var set = PluginSet.Load([Plugin("aidyn", null, ("world.json", """
+        var set = PluginSet.Load([_temp.Add("aidyn", null, ("world.json", """
             [
               { "id": "aidyn:calendar/0", "timeScale": 0, "daysPerWeek": 7, "weeksPerSeason": 9,
                 "seasons": [{ "first": "SPRING", "second": "LATE SPRING" }, { "first": "AUTUMN", "second": "LATE AUTUMN" }],
@@ -911,7 +909,7 @@ public sealed class ValidationTests : IDisposable
             Flames = e.Flames with { Ticks = 0, PerFrame = 0 },
             Burst = e.Burst with { Ticks = 1, Count = -1, LightTicks = 0, Light = e.Burst.Light with { Period = 0 } },
         };
-        var set = PluginSet.Load([Plugin("aidyn", null, ("weather.json", JsonSerializer.Serialize(weather, PluginJson.Options)),
+        var set = PluginSet.Load([_temp.Add("aidyn", null, ("weather.json", JsonSerializer.Serialize(weather, PluginJson.Options)),
             ("explosion.json", JsonSerializer.Serialize(explosion, PluginJson.Options)))]);
         var problems = set.ValidateHeld().Problems;
         IEnumerable<string> At(string record) => problems.Where(p => p.Record.ToString() == record)
@@ -921,7 +919,7 @@ public sealed class ValidationTests : IDisposable
         Assert.Equal(["burst.count", "burst.light.period", "burst.lightTicks", "burst.ticks", "fire.light.radius", "fire.ticks", "flames.perFrame",
             "flames.ticks", "thrown.count", "thrown.ticks"], At("aidyn:explosion/0"));
         // 1.0's are clean, and a static light needs no period.
-        var good = PluginSet.Load([Plugin("aidyn", null, ("explosion.json", JsonSerializer.Serialize(
+        var good = PluginSet.Load([_temp.Add("aidyn", null, ("explosion.json", JsonSerializer.Serialize(
             e with { Burst = e.Burst with { Light = e.Burst.Light with { Kind = LightKind.Static, Period = 0 } } }, PluginJson.Options)))]);
         Assert.DoesNotContain(good.ValidateHeld().Problems, p => p.Record.ToString() == "aidyn:explosion/0");
     }
@@ -943,7 +941,7 @@ public sealed class ValidationTests : IDisposable
     [Fact]
     public void AnAspectsOldNameIsAProblemRatherThanAnAspect()
     {
-        var set = PluginSet.Load([Plugin("mymod", null, ("items.json", """
+        var set = PluginSet.Load([_temp.Add("mymod", null, ("items.json", """
             [{ "id": "mymod:item/ring", "name": "Ring", "icon": "aidyn:image/0x0001", "price": 1, "kind": "Ring", "bonuses": { "aspect": "Solar" } }]
             """))]);
         Assert.Contains(set.ValidateHeld().Problems, p => p.Path == "bonuses.aspect");

@@ -6,6 +6,7 @@ using HBHT.Core.Rng;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using CharacterParty = HBHT.Core.Characters.Party;
+using static HBHT.Core.Tests.AudioData;
 
 namespace HBHT.Core.Tests;
 
@@ -13,13 +14,9 @@ public class MapSoundsTests
 {
     private static readonly RecordId Tune = RecordId.Hex(RecordTypes.Sequence, 1), Song = RecordId.Hex(RecordTypes.Sequence, 2);
 
-    /// <summary>A long note at full volume.</summary>
-    private static Sequence LongNote() =>
-        new(1, [new Instrument([.. Enumerable.Repeat((short)8000, 1_000_000)], null)], [0x7A, 0x22, 0x76, 0xFF, 0x80, 0x00, .. new byte[1000]]);
-
     private static GameAudio Audio()
     {
-        var bank = new SoundBank(PluginSet.Load([]));
+        var bank = AudioData.Bank();
         bank.Add(Tune, LongNote());
         bank.Add(Song, LongNote());
         return new GameAudio(bank, 44100);

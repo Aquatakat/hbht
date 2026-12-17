@@ -10,9 +10,7 @@ public sealed class PluginSetTests : IDisposable
 
     public void Dispose() => _temp.Dispose();
 
-    private string Plugin(string id, string[]? dependencies, params (string File, string Json)[] files) => _temp.Add(id, dependencies, files);
-
-    private string Base() => Plugin("aidyn", null, ("weapons.json", """
+    private string Base() => _temp.Add("aidyn", null, ("weapons.json", """
         [
           // Comments and trailing commas are allowed.
           { "id": "aidyn:item/0x0712", "name": "Club", "damage": 3, "stats": { "hit": 5, "range": 1 }, },
@@ -25,7 +23,7 @@ public sealed class PluginSetTests : IDisposable
     {
         var set = PluginSet.Load([
             Base(),
-            Plugin("mymod", ["aidyn"], ("club.json", """{ "patch": "aidyn:item/0x0712", "damage": 9, "stats": { "range": null } }""")),
+            _temp.Add("mymod", ["aidyn"], ("club.json", """{ "patch": "aidyn:item/0x0712", "damage": 9, "stats": { "range": null } }""")),
         ]);
 
         var club = set.GetJson(RecordId.Parse("aidyn:item/0x0712"))!;
@@ -40,8 +38,8 @@ public sealed class PluginSetTests : IDisposable
     {
         var set = PluginSet.Load([
             Base(),
-            Plugin("one", ["aidyn"], ("a.json", """{ "patch": "aidyn:item/0x0712", "damage": 9 }""")),
-            Plugin("two", ["aidyn"], ("b.json", """{ "patch": "aidyn:item/0x0712", "damage": 7, "name": "Big club" }""")),
+            _temp.Add("one", ["aidyn"], ("a.json", """{ "patch": "aidyn:item/0x0712", "damage": 9 }""")),
+            _temp.Add("two", ["aidyn"], ("b.json", """{ "patch": "aidyn:item/0x0712", "damage": 7, "name": "Big club" }""")),
         ]);
 
         // The base sets every field of its records, and "name" patched by one mod is a patch, not a conflict.
@@ -64,8 +62,8 @@ public sealed class PluginSetTests : IDisposable
     public void KeyedListsMergeElementByElement()
     {
         var set = PluginSet.Load([
-            Plugin("aidyn", null, ("chunks.json", MapWithThreeObjects)),
-            Plugin("mymod", ["aidyn"], ("map.json", """
+            _temp.Add("aidyn", null, ("chunks.json", MapWithThreeObjects)),
+            _temp.Add("mymod", ["aidyn"], ("map.json", """
                 { "patch": "aidyn:chunk/0/I08", "objects": [
                   { "index": 0, "reach": 5 },
                   { "index": 1, "$remove": true },
@@ -101,9 +99,9 @@ public sealed class PluginSetTests : IDisposable
     public void KeyedElementsPatchedByTwoModsConflictAndOthersDoNot()
     {
         var set = PluginSet.Load([
-            Plugin("aidyn", null, ("chunks.json", MapWithThreeObjects)),
-            Plugin("one", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "index": 0, "reach": 5 }, { "index": 2, "radius": 3 }] }""")),
-            Plugin("two", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "index": 0, "reach": 6 }, { "index": 1, "$remove": true }] }""")),
+            _temp.Add("aidyn", null, ("chunks.json", MapWithThreeObjects)),
+            _temp.Add("one", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "index": 0, "reach": 5 }, { "index": 2, "radius": 3 }] }""")),
+            _temp.Add("two", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "index": 0, "reach": 6 }, { "index": 1, "$remove": true }] }""")),
         ]);
         var conflict = Assert.Single(set.Conflicts);
         Assert.Equal("objects[0].reach", conflict.Path);
@@ -115,7 +113,7 @@ public sealed class PluginSetTests : IDisposable
     public void CompositeKeysAndNestedObjectsInKeyedElementsMerge()
     {
         var set = PluginSet.Load([
-            Plugin("aidyn", null, ("mapsets.json", """
+            _temp.Add("aidyn", null, ("mapsets.json", """
                 [{ "id": "aidyn:mapset/0", "label": "Overworld", "cellSize": 100, "spawns": [
                   { "portal": 0, "row": 9, "column": 8, "position": [1, 2] },
                   { "portal": 1, "row": 9, "column": 9, "position": [3, 4] },
@@ -123,7 +121,7 @@ public sealed class PluginSetTests : IDisposable
                 """), ("chunks.json", """
                 [{ "id": "aidyn:chunk/0/I08", "mapSet": "aidyn:mapset/0", "row": 9, "column": 8, "terrain": "aidyn:terrain/1", "music": "aidyn:sequence/0x0001", "objects": [] }]
                 """)),
-            Plugin("mymod", ["aidyn"], ("mapset.json", """
+            _temp.Add("mymod", ["aidyn"], ("mapset.json", """
                 { "patch": "aidyn:mapset/0", "spawns": [{ "portal": 0, "column": 9 }, { "portal": 1, "position": [5, 6] }] }
                 """), ("chunk.json", """
                 { "patch": "aidyn:chunk/0/I08", "music": null, "terrain": "aidyn:terrain/4" }
@@ -147,8 +145,8 @@ public sealed class PluginSetTests : IDisposable
     public void UnkeyedListsAreReplacedWhole()
     {
         var set = PluginSet.Load([
-            Plugin("aidyn", null, ("chunks.json", MapWithThreeObjects)),
-            Plugin("mymod", ["aidyn"], ("map.json", """
+            _temp.Add("aidyn", null, ("chunks.json", MapWithThreeObjects)),
+            _temp.Add("mymod", ["aidyn"], ("map.json", """
                 { "patch": "aidyn:chunk/0/I08", "objects": [{ "index": 2, "models": [{ "model": "aidyn:scene/0x0B49", "drawDistance": 20 }] }] }
                 """)),
         ]);
@@ -160,8 +158,8 @@ public sealed class PluginSetTests : IDisposable
         // A list without a class, or a keyed list patched with something other than a list, is replaced too.
         var weapons = PluginSet.Load([
             Base(),
-            Plugin("mymod", ["aidyn"], ("club.json", """{ "patch": "aidyn:item/0x0712", "tags": ["a"] }""")),
-            Plugin("other", ["mymod"], ("club.json", """{ "patch": "aidyn:item/0x0712", "tags": ["b", "c"] }""")),
+            _temp.Add("mymod", ["aidyn"], ("club.json", """{ "patch": "aidyn:item/0x0712", "tags": ["a"] }""")),
+            _temp.Add("other", ["mymod"], ("club.json", """{ "patch": "aidyn:item/0x0712", "tags": ["b", "c"] }""")),
         ]);
         Assert.Equal(["b", "c"], ((JsonArray)weapons.GetJson(RecordId.Parse("aidyn:item/0x0712"))!["tags"]!).Select(t => (string)t!));
     }
@@ -170,8 +168,8 @@ public sealed class PluginSetTests : IDisposable
     public void AKeyedElementWithoutItsKeyIsRefused()
     {
         var error = Assert.Throws<InvalidDataException>(() => PluginSet.Load([
-            Plugin("aidyn", null, ("chunks.json", MapWithThreeObjects)),
-            Plugin("mymod", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "reach": 5 }] }""")),
+            _temp.Add("aidyn", null, ("chunks.json", MapWithThreeObjects)),
+            _temp.Add("mymod", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "reach": 5 }] }""")),
         ]));
         Assert.Contains("keyed by index", error.Message, StringComparison.Ordinal);
         Assert.Contains("aidyn:chunk/0/I08", error.Message, StringComparison.Ordinal);
@@ -181,8 +179,8 @@ public sealed class PluginSetTests : IDisposable
     public void AnEditorsSchemaPointerIsIgnored()
     {
         var set = PluginSet.Load([
-            Plugin("aidyn", null, ("weapons.json", """{ "$schema": "weapon.schema.json", "id": "aidyn:item/0x0712", "name": "Club" }""")),
-            Plugin("mymod", ["aidyn"], ("club.json", """{ "$schema": "weapon.patch.schema.json", "patch": "aidyn:item/0x0712", "name": "Big club" }""")),
+            _temp.Add("aidyn", null, ("weapons.json", """{ "$schema": "weapon.schema.json", "id": "aidyn:item/0x0712", "name": "Club" }""")),
+            _temp.Add("mymod", ["aidyn"], ("club.json", """{ "$schema": "weapon.patch.schema.json", "patch": "aidyn:item/0x0712", "name": "Big club" }""")),
         ]);
         var club = set.GetJson(RecordId.Parse("aidyn:item/0x0712"))!;
         Assert.False(club.ContainsKey("$schema"));
@@ -195,14 +193,14 @@ public sealed class PluginSetTests : IDisposable
     {
         var error = Assert.Throws<InvalidDataException>(() => PluginSet.Load([
             Base(),
-            Plugin("mymod", ["aidyn"], ("new.json", """{ "id": "aidyn:item/0x0799", "damage": 1 }""")),
+            _temp.Add("mymod", ["aidyn"], ("new.json", """{ "id": "aidyn:item/0x0799", "damage": 1 }""")),
         ]));
         Assert.Contains("own namespace", error.Message, StringComparison.Ordinal);
 
         Directory.Delete(_temp.Root, recursive: true);
         var set = PluginSet.Load([
             Base(),
-            Plugin("mymod", ["aidyn"], ("new.json", """{ "id": "mymod:item/sword_of_tests", "damage": 1 }""")),
+            _temp.Add("mymod", ["aidyn"], ("new.json", """{ "id": "mymod:item/sword_of_tests", "damage": 1 }""")),
         ]);
         Assert.True(set.Contains(RecordId.Parse("mymod:item/sword_of_tests")));
     }
@@ -211,21 +209,21 @@ public sealed class PluginSetTests : IDisposable
     public void PatchesNeedATarget()
     {
         Assert.Throws<InvalidDataException>(() => PluginSet.Load([
-            Base(), Plugin("mymod", ["aidyn"], ("p.json", """{ "patch": "aidyn:item/0x0799", "damage": 1 }""")),
+            Base(), _temp.Add("mymod", ["aidyn"], ("p.json", """{ "patch": "aidyn:item/0x0799", "damage": 1 }""")),
         ]));
     }
 
     [Fact]
     public void DependenciesLoadFirst()
     {
-        Assert.Throws<InvalidDataException>(() => PluginSet.Load([Plugin("mymod", ["aidyn"]), Base()]));
+        Assert.Throws<InvalidDataException>(() => PluginSet.Load([_temp.Add("mymod", ["aidyn"]), Base()]));
     }
 
     [Fact]
     public void RecordsAreDefinedOnce()
     {
         Assert.Throws<InvalidDataException>(() => PluginSet.Load([
-            Plugin("aidyn", null, ("a.json", """[{ "id": "aidyn:flag/1" }, { "id": "aidyn:flag/1" }]""")),
+            _temp.Add("aidyn", null, ("a.json", """[{ "id": "aidyn:flag/1" }, { "id": "aidyn:flag/1" }]""")),
         ]));
     }
 
@@ -233,7 +231,7 @@ public sealed class PluginSetTests : IDisposable
     public void AssetsComeFromTheLastPluginThatHasThem()
     {
         var baseDir = Base();
-        var modDir = Plugin("mymod", ["aidyn"]);
+        var modDir = _temp.Add("mymod", ["aidyn"]);
         foreach (var dir in new[] { baseDir, modDir })
         {
             Directory.CreateDirectory(Path.Combine(dir, "assets", "aidyn", "scene"));
@@ -253,7 +251,7 @@ public sealed class PluginSetTests : IDisposable
     {
         var set = PluginSet.Load([
             Base(),
-            Plugin("mymod", ["aidyn"], ("club.json", """{ "patch": "aidyn:item/0x0712", "damage": 9 }""")),
+            _temp.Add("mymod", ["aidyn"], ("club.json", """{ "patch": "aidyn:item/0x0712", "damage": 9 }""")),
         ]);
         var club = RecordId.Parse("aidyn:item/0x0712");
         Assert.Equal("aidyn", set.DefinedBy(club));
@@ -266,7 +264,7 @@ public sealed class PluginSetTests : IDisposable
     [Fact]
     public void TheCatalogListsRecordsAndAssetsAndWhatNamesThem()
     {
-        var baseDir = Plugin("aidyn", null,
+        var baseDir = _temp.Add("aidyn", null,
             ("mapsets.json", """[{ "id": "aidyn:mapset/0", "label": "Overworld", "cellSize": 100 }]"""),
             ("chunks.json", """
                 [{ "id": "aidyn:chunk/0/I08", "mapSet": "aidyn:mapset/0", "row": 9, "column": 8, "terrain": "aidyn:terrain/1",
@@ -275,7 +273,7 @@ public sealed class PluginSetTests : IDisposable
                   { "type": "scene", "index": 1, "visible": { "flag": "aidyn:flag/0" }, "models": [{ "model": "aidyn:scene/0x0B48" }] },
                 ] }]
                 """));
-        var modDir = Plugin("mymod", ["aidyn"]);
+        var modDir = _temp.Add("mymod", ["aidyn"]);
         void Asset(string dir, string path, byte[] bytes)
         {
             var full = Path.Combine([dir, "assets", .. path.Split('/')]);
@@ -325,7 +323,7 @@ public sealed class PluginSetTests : IDisposable
     {
         var set = PluginSet.Load([
             Base(),
-            Plugin("mymod", ["aidyn"], ("club.json", """{ "patch": "aidyn:item/0x0712", "name": "Big club", "price": 9 }""")),
+            _temp.Add("mymod", ["aidyn"], ("club.json", """{ "patch": "aidyn:item/0x0712", "name": "Big club", "price": 9 }""")),
         ]);
         var club = RecordId.Parse("aidyn:item/0x0712");
 
@@ -350,10 +348,10 @@ public sealed class PluginSetTests : IDisposable
     public void AllOfATypeIsInIdOrder()
     {
         var set = PluginSet.Load([
-            Plugin("aidyn", null,
+            _temp.Add("aidyn", null,
                 ("b.json", """[{ "id": "aidyn:item/0x0713", "name": "Mace" }, { "id": "aidyn:flag/1" }]"""),
                 ("a.json", """{ "id": "aidyn:item/0x0712", "name": "Club" }""")),
-            Plugin("mymod", ["aidyn"], ("sword.json", """{ "id": "mymod:item/sword", "name": "Sword" }""")),
+            _temp.Add("mymod", ["aidyn"], ("sword.json", """{ "id": "mymod:item/sword", "name": "Sword" }""")),
         ]);
 
         var weapons = set.All<DbRecord>(RecordTypes.Item);
@@ -367,8 +365,8 @@ public sealed class PluginSetTests : IDisposable
     public void ASingletonIsTheBaseGamesRecordZero()
     {
         var set = PluginSet.Load([
-            Plugin("aidyn", null, ("camping.json", """{ "id": "aidyn:camping/0", "name": "Camping" }""")),
-            Plugin("mymod", ["aidyn"],
+            _temp.Add("aidyn", null, ("camping.json", """{ "id": "aidyn:camping/0", "name": "Camping" }""")),
+            _temp.Add("mymod", ["aidyn"],
                 ("camping.json", """[{ "patch": "aidyn:camping/0", "name": "Better camping" }, { "id": "mymod:camping/0", "name": "Another" }]""")),
         ]);
 
@@ -422,7 +420,7 @@ public sealed class PluginSetTests : IDisposable
         Assert.Contains("\"type\": \"scene\"", json, StringComparison.Ordinal);
         Assert.Contains("[1.5, 2, -3]", json, StringComparison.Ordinal);
 
-        var read = PluginSet.Load([Plugin("aidyn", null, ("chunks.json", json))]).Get<ChunkRecord>(map.Id);
+        var read = PluginSet.Load([_temp.Add("aidyn", null, ("chunks.json", json))]).Get<ChunkRecord>(map.Id);
         var scene = Assert.IsType<SceneObject>(Assert.Single(read.Objects));
         Assert.Equal(original.Models, scene.Models);
         Assert.Equal(original with { Models = scene.Models }, scene);

@@ -3,6 +3,7 @@ using HBHT.Core.Audio;
 using HBHT.Core.Rng;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using static HBHT.Core.Tests.AudioData;
 
 namespace HBHT.Core.Tests;
 
@@ -11,9 +12,6 @@ public class AudioKeysTests
     private static readonly RecordId Step = RecordId.Hex(RecordTypes.Sequence, 1), Ouch = RecordId.Hex(RecordTypes.Sequence, 2);
 
     private const int Walk = 2, Hurt = 7, Grass = 4;
-
-    private static Sequence LongNote() =>
-        new(1, [new Instrument([.. Enumerable.Repeat((short)8000, 1_000_000)], null)], [0x7A, 0x22, 0x76, 0xFF, 0x80, 0x00, .. new byte[1000]]);
 
     private static FootstepsRecord Sounds()
     {
@@ -24,7 +22,7 @@ public class AudioKeysTests
 
     private static (AudioKeys Keys, GameAudio Audio) Make()
     {
-        var bank = new SoundBank(PluginSet.Load([]));
+        var bank = AudioData.Bank();
         bank.Add(Step, LongNote());
         bank.Add(Ouch, LongNote());
         var audio = new GameAudio(bank, 44100);

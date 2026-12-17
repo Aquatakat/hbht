@@ -192,8 +192,7 @@ public class BodyTests
         Assert.True(grounded);
         Assert.Equal(0.51f, at.Y, 1e-5f);
 
-        var high = new CollisionWorld();
-        high.Add(Worlds.Chunk(3), Worlds.Floor(120, -5, 5, -5, 5), Vector3.Zero);
+        var high = Worlds.Of(Worlds.Floor(120, -5, 5, -5, 5), 3);
         Assert.False(Body.SetDown(high, new Vector3(0, 125, 0), 0.5f, null).Grounded);
     }
 
@@ -388,8 +387,7 @@ public class BodyTests
     /// <summary>Level ground to x = 5 and nothing beyond, so a body walking +X from x = 3 steps off it and falls.</summary>
     private static CollisionWorld Cliff()
     {
-        var world = new CollisionWorld();
-        world.Add(Worlds.Chunk(Worlds.OwnParts), Worlds.Floor(0, -20, 5, -20, 20), Vector3.Zero);
+        var world = Worlds.Of(Worlds.Floor(0, -20, 5, -20, 20), Worlds.OwnParts);
         return world;
     }
 

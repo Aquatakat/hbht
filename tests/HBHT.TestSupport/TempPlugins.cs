@@ -39,6 +39,9 @@ public sealed class TempPlugins : IDisposable
         return dir;
     }
 
+    /// <summary>Writes a mod of the base game, <paramref name="id"/>, depending on <c>aidyn</c>, whose one record file, <c>mod.json</c>, holds <paramref name="json"/>.</summary>
+    public string Mod(string id, string json) => Add(id, ["aidyn"], ("mod.json", json));
+
     /// <summary>Writes a plugin folder named <paramref name="folder"/> with this <c>plugin.json</c> as it is, and returns the folder.</summary>
     public string AddRaw(string folder, string manifestJson)
     {

@@ -3,6 +3,7 @@ using HBHT.Core.Scripts;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using static HBHT.Core.Tests.TextData;
 
 namespace HBHT.Core.Tests;
 
@@ -12,8 +13,6 @@ public class BackdropPageTests
 
     private static readonly BackdropRecord Scroll = new(RecordId.Decimal(RecordTypes.Backdrop, 4), RecordId.Hex(RecordTypes.Image, 0x3608),
         new Rgba(103, 70, 60, 255), MenuPulse.ScrollFrom, MenuPulse.ScrollTo, Narrow: true);
-
-    private static string Lines(int count) => string.Join('\n', Enumerable.Repeat("a", count));
 
     private static ScriptPage Node(string text, params string[] choices) =>
         new(new ScriptLine(0, null, text), [.. choices.Select((c, i) => new ScriptLine(i + 1, null, c))]);

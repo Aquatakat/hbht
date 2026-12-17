@@ -56,6 +56,14 @@ public static class Worlds
         return world;
     }
 
+    /// <summary>A world of these triangles alone, put under <see cref="Chunk"/>(<paramref name="chunk"/>) at <paramref name="origin"/>.</summary>
+    public static CollisionWorld Of(IEnumerable<CollisionTriangle> triangles, int chunk = 0, Vector3 origin = default)
+    {
+        var world = new CollisionWorld();
+        world.Add(Chunk(chunk), triangles, origin);
+        return world;
+    }
+
     /// <summary>Level ground from <paramref name="min"/> to <paramref name="max"/> on both axes, placed at <paramref name="origin"/>.</summary>
     public static CollisionWorld Ground(float min, float max, Vector3 origin = default)
     {
@@ -69,12 +77,7 @@ public static class Worlds
     /// game counts a point on an edge as inside only half its triangles, so a sphere exactly on
     /// the diagonal falls through.
     /// </summary>
-    public static CollisionWorld Flat()
-    {
-        var world = new CollisionWorld();
-        world.Add(Chunk(OwnParts), Floor(0, -50, 60, -50, 60), Vector3.Zero);
-        return world;
-    }
+    public static CollisionWorld Flat() => Of(Floor(0, -50, 60, -50, 60), OwnParts);
 }
 
 /// <summary>An animation whose root moves a fixed amount a tick while he's asked to move.</summary>

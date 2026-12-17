@@ -5,6 +5,7 @@ using HBHT.Core.Items;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using static HBHT.Core.Tests.MenuSteps;
 
 namespace HBHT.Core.Tests;
 
@@ -471,12 +472,6 @@ public class PartyMenuActionTests
         Assert.NotNull(menu.Message);
         Assert.Null(menu.PreviousSlots);
         Assert.Null(menu.PreviousNumbers);
-    }
-
-    private static void Frames(PartyMenu menu, int frames)
-    {
-        for (var tick = 0; tick < frames * Cadence.MenuFrameTicks; tick++)
-            menu.Step();
     }
 
     /// <summary>Reading a scroll teaches its spell and says so, naming the reader and the spell; reading it again says they know it.</summary>
