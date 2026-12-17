@@ -16,17 +16,17 @@ The CLI makes saves without the game, with the installed plugins:
 
 - `hbht save new [<save>]` writes a new game.
 - `hbht save from <checkpoint> [<save>]` turns a checkpoint into a save (below).
-- `hbht save show <save>` loads a save with the core and prints what it makes of it (the format it was written in, time, place, flags, each member's sheet, gold, inventory, memories), then anything it couldn't use, with exit code 1. A format-1 save's line says it was read as format 2 and how many memories were left out ([below](#older-formats)).
+- `hbht save show <save>` loads a save with the core and prints what it makes of it (the format it was written in, time, place, flags, each member's sheet, gold, inventory, memories), then anything it couldn't use, with exit code 1. An older save's line says which format it was, that it was read as the current one, and how many things were left out ([below](#older-formats)).
 
 They write to the data folder's `saves` unless given a path, where the System tab's save and load screens find them too, newest first. A save can be edited by hand, and `save show` says whether the game can use it.
 
 Three more read and write the original's saves in a Controller Pak ([below](#the-originals-save)). They take the ROM, for the inventory's slots, and use the pak ares keeps beside it (`<rom basename>.pak`) unless given `--pak`. How to build a save for one of the user's checks is in the [reference rig](../reference-rig.md).
 
 - `hbht save pak <rom>` lists the pak's saves: slot, name, time played, place and party.
-- `hbht save to-pak <rom> <save> [<slot>]` writes a save into a slot, A to P (default A), replacing the one there. It keeps the pak as it was beside it first (`<pak>.<time>.bak`), and makes a blank pak if there's none. A save without a place, a new game's, is written where a new game arrives, on the ground; loading it in 1.0 skips the opening cinematic, but trek there starts the opening's script ([events](events.md#where-the-port-differs)). ares writes its pak back as it closes, over anything written while it ran.
+- `hbht save to-pak <rom> <save> [<slot>]` writes a save into a slot, replacing the one there, after backing the pak up beside it. A save without a place, a new game's, is written where a new game arrives, on the ground; loading it in 1.0 skips the opening cinematic, but trek there starts the opening's script ([events](events.md#where-the-port-differs)). ares writes its pak back as it closes, over anything written while it ran.
 - `hbht save from-pak <rom> [<slot>] [--out <save>]` turns a slot's save into one of the port's.
 
-Every command that writes a save writes format 2, and every one that reads one reads format 1 too, through the same `SaveFile.Read`.
+Every command that writes a save writes the current format, and every one that reads one brings an older one up, through the same `SaveFile.Read`.
 
 ## The format
 
@@ -84,21 +84,11 @@ A save made from the "Before final encounter" checkpoint, cut short:
 
 ## Older formats
 
-A save is brought up one format at a time, each step rewriting its JSON before the typed read, so a format-1 save goes through both.
+A save is brought up one format at a time, each step rewriting its JSON before the typed read (`SaveFile.Parse`, `SaveUpconverter`), so a format-1 save goes through both. Nothing is asked of the player, and the next save is the current format. [ADR 0037](../adr/0037-save-format-2.md) has the rules every step follows: what can't be brought up is left out, never a failure, and said in `SaveGame.Upconverted`, which `GameState.Load` adds to its problems.
 
-**Format 2** is the save from the data format overhaul (importer 67) to the mods' own stats and skills (Dec 13, 2026, importer 103), which named the stats and skills by the original's names rather than by record. `SaveUpconverter.FromFormat2` brings one up, in each member and kept sheet and each memory:
+**Format 2** named the stats and skills by the original's names (`intelligence`, `alchemist` to `wizard`, `bite` to `tusk`, `shieldSkill`) rather than by record; format 3 keys them by record ID, the weapon skills and the shield among the `skills` (`SaveUpconverter.FromFormat2` holds the mapping). Nothing in a format-2 save can't be brought up: it named the original's stats and skills only, as nothing else was played.
 
-| Format 2 | Format 3 |
-| --- | --- |
-| `trained` and `current`: `intelligence`, `willpower`, `dexterity`, `endurance`, `strength`, `stamina`, `level` | `aidyn:stat/0` to `6` |
-| `skills`: `alchemist` to `wizard` | `skills`: `aidyn:skill/0` to `11` |
-| `weaponSkills`: `bite` to `tusk` | `skills`: `aidyn:weaponskill/0` to `10` |
-| `shieldSkill` | `skills`: `aidyn:weaponskill/11` |
-| a memory's `skill`, 0 to 11 | `aidyn:skill/0` to `11` |
-
-Nothing in a format-2 save can't be brought up: it named the original's stats and skills only, as nothing else was played.
-
-**Format 1** is the save as the port wrote it before the data format overhaul of November 2026, to importer 66. `SaveFile.Parse` reads one, or a save with no `format`, which only format 1's writers could have left out, by rewriting its JSON as format 2 before the typed read (`SaveUpconverter.FromFormat1`, [ADR 0037](../adr/0037-save-format-2.md)). Nothing is asked of the player, and the next save is format 2. The rules, by ID wherever the save names one:
+**Format 1** is the save before the data format overhaul, or a save with no `format`, which only format 1's writers could have left out (`SaveUpconverter.FromFormat1`). The rules, by ID wherever the save names one:
 
 | Format 1 | Format 2 |
 | --- | --- |
@@ -109,9 +99,9 @@ Nothing in a format-2 save can't be brought up: it named the original's stats an
 | a minimap's `minimap`, `aidyn:minimap/n` | `mapSet`, `aidyn:mapset/n` |
 | the place's chunk `"<row>,<column>"`, outside rows A–Z | `"<row>_<column>"` (the importer's northern sea) |
 
-What can't be brought up is left out, never a failure, and said in `SaveGame.Upconverted`, which `GameState.Load` adds to its problems: a memory of a shared Borg9 the save doesn't stand in, of a Borg9 no chunk came from, or of a mod's map. None can be met in a save of the base game, as the shared Borg9s hold no object a memory names. A flag no plugin has is a load problem already, as for any save; format 1 saved only plain flags, so it never named the derived journal flags 5556–5626 the overhaul stopped importing.
+What a format-1 save can lose is a memory of a shared Borg9 the save doesn't stand in, of a Borg9 no chunk came from, or of a mod's map. None can be met in a save of the base game, as the shared Borg9s hold no object a memory names. Format 1 saved only plain flags, so it never named the derived journal flags 5556–5626 the overhaul stopped importing.
 
-The Borg9 → chunks table is built from the installed plugins only when a format-1 save names a map object, by scanning each base chunk's file for its `borg` without keeping it (`PluginSet.PeekString`), about 45 ms for the 629 chunks; reading a format-2 save doesn't build it. The four story saves on the rig's pak, written as format 1 by the port at `aca1a8b` and brought up, are byte for byte what `from-pak` writes from them now. `tests/HBHT.Rom.Tests/Saves/format-1.json` is a format-1 save that old code wrote, with memories in five chunks, a northern-sea place and a twin's kept sheet (`SaveFormat1Tests`). The user has played on from their own format-1 saves since the overhaul, detailed ones with many spells and items among them, and found them as they were (Nov 6, 2026).
+The Borg9 → chunks table is built from the installed plugins only when a format-1 save names a map object, by scanning each base chunk's file for its `borg` without keeping it (`PluginSet.PeekString`), which is why `SaveFile.Read` takes the plugins. `tests/HBHT.Rom.Tests/Saves/format-1.json` is a format-1 save that old code wrote, with memories in five chunks, a northern-sea place and a twin's kept sheet (`SaveFormat1Tests`).
 
 ## Loading, as the original does
 
@@ -120,7 +110,7 @@ The Borg9 → chunks table is built from the installed plugins only when a forma
 - **Flags.** Every plain flag is set as saved, but the new journal entry flag (3617), which `LoadFile` clears, and then the derived flags are evaluated. The original clears 3617 before it next evaluates them, lazily, from what its network held (a new game's values, when loading from the title screen), so every journal entry the save has turns on again, which sets 3617, and the last in the network's order becomes the newest (`newestJournal`, not saved). Yet 1.0 never says "A new journal entry has been added." after loading and highlights no entry, so something forgets both; what isn't known. The port clears 3617 once the save has loaded, and `FlagNetwork.Restore` leaves no entry the newest.
 - **The clock** is set, and its flags written.
 - **Each member** starts from their record (`Entity::Init`) with the save's experience, and trained and current stats, from which their base and modified values start (`CharStats::Load`). Base skills are the save's, with the modified levels at them; a skill the record can't learn stays so whatever the save says, with its modified level at 0, as the checkpoints hold it (`CharSkills::LoadOne`). Then the armor, shield, weapon and gear go on by the rules (`Entity::EquipArmor` and the rest, which check as `Party`'s equipping does), which applies what they do. One the rules refuse is lost, and listed. Gear goes in the first free slot, so loading closes gaps. The aspect, school, protection and damage come from the record, and the True Name is the save's, or without it the record's and the flags'.
-  - **A raise a spell left isn't kept**, so the port leaves none. A save keeps each stat's trained and current values, and loading puts what's worn back on them, so a base above that is lost. 1.0's rule for a spell's Endurance coming off left a hurt member's rest of the raise in the base, and a save of it loaded them dead (Brenna, after Rheda's Endurance in Shamsuk's Tower, stage 9 of the playthrough bot: 1 of 96, loaded at 0 of 88). The port takes the raise off whole and leaves the member at 1 ([magic](magic.md#where-the-port-differs)). Wind's Stamina, Spirit's and Starlight Shield's protection, and a dead member's buffs still leave a raise a load drops, as 1.0's do (the user kept them).
+  - **A raise a spell left isn't kept**, so the port leaves none. A save keeps each stat's trained and current values, and loading puts what's worn back on them, so a base above that is lost. 1.0's rule for a spell's Endurance coming off left a hurt member's rest of the raise in the base, and a save of it loaded them dead. The port takes the raise off whole and leaves the member at 1 ([magic](magic.md#where-the-port-differs)). Wind's Stamina, Spirit's and Starlight Shield's protection, and a dead member's buffs still leave a raise a load drops, as 1.0's do (the user kept them).
 - **The spellbook** is reordered, as the original saves spells school by school in the spell table's order (`SaveParty::SaveSpell`, `LoadSpellsFromSchool`): unschooled spells, then the character's school's (Star for Chaos), then for the party's first member, Alaron, the Elemental, Naming and Necromancy spells (`SaveAlaron`). Within a school, spells go in the table's order, which isn't their IDs' (Elemental runs 0x033D, 0x033C, 0x0338, then 0x0300 up), so the importer gives each spell its `order`. The original drops a spell of any other school, which no character in the base game can learn; the port keeps it, last. The user chose to keep it.
 - **The inventory**'s stacks are added in order. A key item's flags are set again, which they already are.
 - **Memories** are remembered in order, and the random streams seeded.
