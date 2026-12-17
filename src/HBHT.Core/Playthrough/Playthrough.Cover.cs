@@ -66,7 +66,7 @@ public sealed partial class Playthrough
             _bannedForGood.UnionWith(CoverGoal.Avoided(Model, avoid));
         // A party job keeps the party it makes: no step leaves one of its members out, or brings in one it keeps out but to set a target.
         if (goal.Party.Count > 0)
-            _bannedForGood.UnionWith(PartyJobs.Leaving(Model, goal.Party));
+            _bannedForGood.UnionWith(PartyNeeds.Leaves(Model, goal.Party));
         if (goal.Out.Count > 0)
         {
             _outBans = PartyJobs.Joining(Model, goal.Out, goal.Targets);
@@ -105,7 +105,7 @@ public sealed partial class Playthrough
     {
         var clock = Stopwatch.StartNew();
         TakeSeen();
-        if (_cover!.Goal.CoveredElsewhere is { } elsewhere && _step - _refreshedAt >= _cover.Goal.RefreshSteps)
+        if (_cover!.Goal.CoveredElsewhere is { } elsewhere && _step - _refreshedAt >= CoverGoal.RefreshSteps)
         {
             _elsewhere = elsewhere();
             _refreshedAt = _step;
@@ -259,7 +259,7 @@ public sealed partial class Playthrough
 
         // Steps that can be done now and set a live target, nearest first.
         var candidates = new List<(PlayerAction Action, int Target, float Far)>();
-        var derived = DerivedInputs(live);
+        var derived = Model.Flags.PlainInputs(live);
         foreach (var action in Model.Actions)
         {
             if (banned.Contains(action.Index) || !state.CanDo(action) || Gains(state, action, live, derived) is not { } target
@@ -351,7 +351,7 @@ public sealed partial class Playthrough
                 // The planner's why is kept from the first, so a target given up where the run stood says it.
                 var stuck = _reach is { } reach ? Stuck(state, goal, reach) : "";
                 target.Why = $"no plan: {plan?.Why?.Split(Environment.NewLine)[0] ?? "the planner found none"}{(stuck.Length > 0 ? $"; {stuck}" : "")}";
-                if (target.NoPlans >= _cover.Goal.MostNoPlans && !rides)
+                if (target.NoPlans >= CoverGoal.MostNoPlans && !rides)
                     target.State = TargetState.GivenUp;
                 continue;
             }
@@ -456,7 +456,7 @@ public sealed partial class Playthrough
                 target.Why = "seen by another job";
             }
             waiting.RemoveAll(t => t.State != TargetState.Waits);
-            if (waiting.Count == 0 || waited >= waiting.Max(t => Model.Flags.Horizon(t.Handle)) || OutOfBudget() is not null || Host.End != HostEnd.None)
+            if (waiting.Count == 0 || waited >= waiting.Max(t => Model.Flags.Horizon(t.Handle)) || OutOfBudget(out _) is not null || Host.End != HostEnd.None)
                 break;
             // Months for the date and the season pass by camping, eight hours a camp, where the ground lets the party camp; an ambush is a
             // battle the battle pilot plays. Elsewhere, and for the hour, the moon and the rain, he stands and waits an hour at a time.
@@ -508,7 +508,7 @@ public sealed partial class Playthrough
         var again = AnyLetGo;
         if (again && _step - _partyAgainAt < RideReplan)
             return null;
-        var slot = again ? PartyJobs.Leaving(Model, Game.Party.Members.Select(m => m.Entity)) : [];
+        var slot = again ? PartyNeeds.Leaves(Model, Game.Party.Members.Select(m => m.Entity)) : [];
         if (again)
             _partyAgainAt = _step;
         (List<PlayerAction> Steps, Plan? Plan, int Lost)? best = null;
@@ -556,7 +556,7 @@ public sealed partial class Playthrough
     {
         if (_pending is not { } pending || pending.Index != action.Index || pending.Live.Count == 0)
             return [];
-        var derived = DerivedInputs(pending.Live);
+        var derived = Model.Flags.PlainInputs(pending.Live);
         var wanted = new List<ChoiceWanted>();
         var notes = new List<string>();
         var relaxation = new Relaxation(Model, Enumerable.Range(0, Model.Actions.Count));
@@ -694,7 +694,7 @@ public sealed partial class Playthrough
         var kept = _cover!.Goal.Party.Where(Game.Party.Contains).ToList();
         if (kept.Count == 0)
             return null;
-        var letGo = PartyJobs.Leaving(Model, kept);
+        var letGo = PartyNeeds.Leaves(Model, kept);
         letGo.RemoveWhere(a => !Model.Actions[a].Effects.OfType<Join>().Any(j => !kept.Contains(j.Entity)));
         if (letGo.Count == 0)
             return null;
@@ -721,7 +721,7 @@ public sealed partial class Playthrough
             return;
         _rodeTo = _step;
         Progress?.Invoke($"     the story is ridden no further: {why}");
-        foreach (var target in _cover!.Targets.Where(t => t.State == TargetState.Live && t.NoPlans >= _cover.Goal.MostNoPlans))
+        foreach (var target in _cover!.Targets.Where(t => t.State == TargetState.Live && t.NoPlans >= CoverGoal.MostNoPlans))
         {
             target.State = TargetState.GivenUp;
             target.Why = $"{target.Why}; the story was ridden to step {_step}, and then {why}";
@@ -825,30 +825,6 @@ public sealed partial class Playthrough
     private CodeGate? Unmet(PlayerAction action) => action.Gates.Distinct().FirstOrDefault(g => CodeGates.Meets(g, Game) == false);
 
     private bool SetFor(PlanState state, int handle) => LossCheck.SetFor(state, handle);
-
-    /// <summary>The plain flags the live derived targets are made from, through any derived flags between.</summary>
-    private HashSet<int> DerivedInputs(HashSet<int> live)
-    {
-        var inputs = new HashSet<int>();
-        var queue = new Queue<int>(live.Where(h => Model.Flags.Kind(h) == FlagKind.Derived));
-        var seen = new HashSet<int>(queue);
-        while (queue.TryDequeue(out var d))
-        {
-            foreach (var i in Model.Flags.Inputs(d))
-            {
-                if (Model.Flags.Kind(i) == FlagKind.Derived)
-                {
-                    if (seen.Add(i))
-                        queue.Enqueue(i);
-                }
-                else
-                {
-                    inputs.Add(i);
-                }
-            }
-        }
-        return inputs;
-    }
 
     /// <summary>A live target the action sets for certain that isn't set now, the first such; null if none.</summary>
     private int? Gains(PlanState state, PlayerAction action, HashSet<int> live, HashSet<int> derivedInputs)

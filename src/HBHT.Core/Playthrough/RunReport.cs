@@ -121,6 +121,9 @@ public sealed record RunSummary(
 
     /// <summary>Battles won with a member dead, played again from their start and won outright.</summary>
     public int DiedFirst { get; init; }
+
+    /// <summary>The run stopped because its wall time (<see cref="RunOptions.MostWall"/>) ran out.</summary>
+    public bool OutOfWallTime { get; init; }
 }
 
 /// <summary>

@@ -96,6 +96,47 @@ public sealed record TrunkAssignment(
 }
 
 /// <summary>
+/// <c>trunk/assignment.json</c>: where each target went (<see cref="TrunkAssignment"/>), and the window it was chosen from, for whoever
+/// asks why, and for the retry rounds (<see cref="Trunk.Retry"/>).
+/// </summary>
+/// <param name="Nowhere">
+/// Targets live from nowhere the trunk stood (<see cref="TrunkAssignment.Nowhere"/>), for whoever reads the file: <see cref="Read"/> leaves
+/// them out.
+/// </param>
+public sealed record TrunkAssignmentFile(List<TrunkAssignmentFile.Target> Targets, List<string>? Nowhere = null)
+{
+    public const string Name = "assignment.json";
+
+    /// <summary>A save a target is live from.</summary>
+    /// <param name="Far">The target's distance from it (<see cref="TrunkLook.Live"/>).</param>
+    /// <param name="Start">How near the target's relaxed plan starts (<see cref="TrunkLook.Starts"/>).</param>
+    /// <param name="Layer">The target's layer in the relaxation (<see cref="TrunkLook.Layers"/>).</param>
+    public sealed record Window(int Step, float Far, float? Start = null, int? Layer = null);
+
+    /// <param name="Job">The job it was given to (<c>t&lt;step&gt;</c>, <c>t000</c> from the start), <c>trunk</c> if the trunk saw it set, else null.</param>
+    public sealed record Target(string Flag, string? Job, List<Window> Window);
+
+    /// <summary>The file for an assignment, with each target's window from the looks at the trunk's saves.</summary>
+    public static TrunkAssignmentFile Of(IReadOnlyList<RecordId> targets, TrunkAssignment assignment, IReadOnlyList<TrunkLook> saves,
+        IReadOnlySet<RecordId> covered) =>
+        new([.. targets.Select(t => new Target(t.ToString(),
+            assignment.Chosen.TryGetValue(t, out var step) ? $"t{step:000}" : assignment.FromStart.Contains(t) ? "t000" : covered.Contains(t) ? "trunk" : null,
+            [.. saves.Where(l => l.Live.ContainsKey(t)).Select(l => new Window(l.Step, (float)Math.Round(l.Live[t], 1),
+                l.Starts.TryGetValue(t, out var s) ? (float)Math.Round(s, 1) : null,
+                l.Layers.TryGetValue(t, out var layer) ? layer : null))]))],
+            [.. assignment.Nowhere.Select(t => t.ToString())]);
+
+    public void Write(string folder) =>
+        File.WriteAllText(Path.Combine(folder, Name), JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+
+    public static TrunkAssignmentFile Read(string folder) =>
+        new(JsonSerializer.Deserialize<Reading>(File.ReadAllText(Path.Combine(folder, Name)))?.Targets
+            ?? throw new InvalidDataException($"{Path.Combine(folder, Name)} is empty."));
+
+    private sealed record Reading(List<Target> Targets);
+}
+
+/// <summary>
 /// The trunk of flag coverage (docs/systems/playthrough.md, "Flag coverage"): the story run to the ending with a save before every step,
 /// the targets live from each save, and each target given to the save it's best started from, so that the jobs start at the story's own
 /// pace and level, all at once.
@@ -213,7 +254,7 @@ public static class Trunk
             var relaxed = relaxation.Extract(result, [fact]);
             if (model.Flags.Kind(h) == FlagKind.Derived)
             {
-                var inputs = PlainInputs(model.Flags, h);
+                var inputs = model.Flags.PlainInputs([h]);
                 var plan = relaxed?.Plan ?? [];
                 by = plan.Where(a => model.Adds(a).Any(f => f < 2 * model.Flags.Count && inputs.Contains(f / 2)));
             }
@@ -277,42 +318,18 @@ public static class Trunk
             { Party = state.Party, Starts = starts, Layers = layers, Needs = needs, Joins = joins, Out = outs, Leaves = leaves };
     }
 
-    /// <summary>The plain flags a derived one is made from, through any derived flags between.</summary>
-    private static HashSet<int> PlainInputs(FlagModel flags, int derived)
-    {
-        var inputs = new HashSet<int>();
-        var queue = new Queue<int>([derived]);
-        var seen = new HashSet<int> { derived };
-        while (queue.TryDequeue(out var d))
-        {
-            foreach (var i in flags.Inputs(d))
-            {
-                if (flags.Kind(i) == FlagKind.Derived)
-                {
-                    if (seen.Add(i))
-                        queue.Enqueue(i);
-                }
-                else
-                {
-                    inputs.Add(i);
-                }
-            }
-        }
-        return inputs;
-    }
-
     /// <summary>
     /// The save a target is given to, of those in its window (the saves it's live from, by step and distance): the nearest, and of the
     /// saves within <see cref="Slack"/> or <see cref="Ratio"/> of the nearest, whichever is more, the latest, so it's started from near
     /// where it is with the party as far on in the story as that allows. Null for an empty window.
     /// </summary>
-    public static int? Choose(IEnumerable<(int Step, float Far)> window, float slack = Slack, float ratio = Ratio)
+    public static int? Choose(IEnumerable<(int Step, float Far)> window)
     {
         var list = window.ToList();
         if (list.Count == 0)
             return null;
         var nearest = list.Min(w => w.Far);
-        var within = Math.Max(nearest + slack, nearest * ratio);
+        var within = Math.Max(nearest + Slack, nearest * Ratio);
         return list.Where(w => w.Far <= within).Max(w => w.Step);
     }
 
@@ -323,7 +340,7 @@ public static class Trunk
     /// <param name="saves">The looks from the trunk's saves.</param>
     /// <param name="start">The look from the trunk's start (a new game), or null.</param>
     public static TrunkAssignment Assign(IReadOnlyList<RecordId> targets, IReadOnlyList<TrunkLook> saves, TrunkLook? start,
-        IReadOnlySet<RecordId> covered, float slack = Slack, float ratio = Ratio)
+        IReadOnlySet<RecordId> covered)
     {
         var chosen = new Dictionary<RecordId, int>();
         var fromStart = new List<RecordId>();
@@ -337,7 +354,7 @@ public static class Trunk
                 continue;
             }
             var window = saves.Where(s => s.Live.ContainsKey(target)).Select(s => (s.Step, s.Live[target]));
-            if (Choose(window, slack, ratio) is { } step)
+            if (Choose(window) is { } step)
                 chosen[target] = step;
             else if (start?.Live.ContainsKey(target) == true)
                 fromStart.Add(target);

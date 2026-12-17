@@ -240,9 +240,10 @@ public sealed partial class Playthrough
                     why = $"the game ended ({Host.End})";
                     break;
                 }
-                if (OutOfBudget() is { } budget)
+                if (OutOfBudget(out var wall) is { } budget)
                 {
                     why = budget;
+                    _outOfWallTime = wall;
                     break;
                 }
                 if (!Host.PlayerHasControl && Host.RunUntilControl(Options.StepTicks) != HostRun.Done)
@@ -358,6 +359,7 @@ public sealed partial class Playthrough
         catch (Exception e)
         {
             why = $"an exception: {e.Message}";
+            _outOfWallTime = false;
             Entry(EntryKind.Exception, null, "the run plays on", e.ToString(), fromStep: false);
         }
         _wall.Stop();
@@ -544,14 +546,22 @@ public sealed partial class Playthrough
 
     private Place? Here() => Host.Session is { Mode: GameMode.Trek } s ? new Place(s.Trek.Chunks.MapSet.Id, s.Trek.Player.Feet) : null;
 
-    private string? OutOfBudget()
+    /// <summary>Why the run is out of its game ticks or its wall time, and whether it was the wall time; null if it isn't.</summary>
+    private string? OutOfBudget(out bool wallTime)
     {
+        wallTime = false;
         if (Host.Clock.Ticks - _startTicks >= Options.MostTicks)
             return $"{Options.MostTicks} ticks of game time ran out";
         if (Options.MostWall is { } wall && _wall.Elapsed >= wall)
+        {
+            wallTime = true;
             return $"{wall.TotalMinutes:0} minutes of wall time ran out";
+        }
         return null;
     }
+
+    /// <summary>The run stopped for its wall time (<see cref="RunSummary.OutOfWallTime"/>).</summary>
+    private bool _outOfWallTime;
 
     // Steps.
 

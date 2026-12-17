@@ -109,4 +109,26 @@ public sealed class TrunkAssignmentTests
         var starts = new Dictionary<int, (float Start, int Layer)> { [2] = (3.5f, 1) };
         Assert.Equal(7, Trunk.Retry(window, new HashSet<int> { 6 }, round: 1, starts));
     }
+
+    [Fact]
+    public void TheAssignmentFileReadsBackAsItWasWritten()
+    {
+        List<TrunkLook> saves = [Look(3, (10, 20.04f)) with { Starts = new Dictionary<HBHT.Plugins.RecordId, float> { [Ids.Flag(10)] = 6 }, Layers = new Dictionary<HBHT.Plugins.RecordId, int> { [Ids.Flag(10)] = 4 } }, Look(5, (10, 60), (11, 7))];
+        var assignment = Trunk.Assign([Ids.Flag(10), Ids.Flag(11), Ids.Flag(12)], saves, null, new HashSet<HBHT.Plugins.RecordId>());
+        var folder = Path.Combine(Path.GetTempPath(), "hbht-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            TrunkAssignmentFile.Of([Ids.Flag(10), Ids.Flag(11), Ids.Flag(12)], assignment, saves, new HashSet<HBHT.Plugins.RecordId>()).Write(folder);
+            var file = TrunkAssignmentFile.Read(folder);
+            var ten = file.Targets.Single(t => t.Flag == Ids.Flag(10).ToString());
+            Assert.Equal("t005", ten.Job);
+            Assert.Equal([new TrunkAssignmentFile.Window(3, 20f, 6, 4), new TrunkAssignmentFile.Window(5, 60)], ten.Window);
+            Assert.Null(file.Targets.Single(t => t.Flag == Ids.Flag(12).ToString()).Job);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }

@@ -84,7 +84,7 @@ public sealed class CoverWorker(CoverQueue queue, QuestModel model, WorldGraph g
         report.Write(Queue.ReportOf(job.Id));
         var cover = run.Coverage!;
         var summary = report.Summary;
-        var outOfTime = summary?.Why?.Contains("wall time", StringComparison.Ordinal) == true;
+        var outOfTime = summary?.OutOfWallTime == true;
 
         // Whether a job from the save before a step starts with the party made: the parent's was, or was made before that step.
         bool? Made(int step) => job.PartyMade == true || cover.PartyAt is { } at && at < step ? true : null;

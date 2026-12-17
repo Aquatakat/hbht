@@ -178,27 +178,7 @@ internal static partial class CoverReport
         queue.WriteResult(Trunk.Result(manifest, assignment, root.Trunk!, jobs));
 
         // The assignment, for whoever asks why a target went where it did.
-        var windows = targets.ToDictionary(t => t, t => looks.Skip(1).Where(l => l.Live.ContainsKey(t))
-            .Select(l => new
-            {
-                l.Step,
-                Far = Math.Round(l.Live[t], 1),
-                Start = l.Starts.TryGetValue(t, out var s) ? Math.Round(s, 1) : (double?)null,
-                Layer = l.Layers.TryGetValue(t, out var layer) ? layer : (int?)null,
-            }).ToList());
-        File.WriteAllText(Path.Combine(folder, "assignment.json"), System.Text.Json.JsonSerializer.Serialize(new
-        {
-            Slack = Trunk.Slack,
-            Ratio = Trunk.Ratio,
-            Targets = targets.Select(t => new
-            {
-                Flag = t.ToString(),
-                Job = assignment.Chosen.TryGetValue(t, out var step) ? $"t{step:000}" : assignment.FromStart.Contains(t) ? "t000"
-                    : covered.Contains(t) ? "trunk" : null,
-                Window = windows[t],
-            }),
-            assignment.Nowhere,
-        }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        TrunkAssignmentFile.Of(targets, assignment, [.. looks.Skip(1)], covered).Write(folder);
 
         var sizes = jobs.Select(j => (j.Id, j.Targets.Count)).OrderByDescending(j => j.Count).ToList();
         Console.WriteLine($"A cover tree in {queue.Root}: {targets.Count} targets; the trunk covered {assignment.Covered.Count}; " +
@@ -213,14 +193,6 @@ internal static partial class CoverReport
         }
         return 0;
     }
-
-    /// <param name="Start">How near the target's relaxed plan starts (<see cref="TrunkLook.Starts"/>); null in a tree from before stage 10.</param>
-    /// <param name="Layer">The target's layer in the relaxation (<see cref="TrunkLook.Layers"/>); null in a tree from before stage 10.</param>
-    private sealed record AssignedWindow(int Step, float Far, float? Start = null, int? Layer = null);
-
-    private sealed record AssignedTarget(string Flag, string? Job, List<AssignedWindow> Window);
-
-    private sealed record AssignmentFile(List<AssignedTarget> Targets);
 
     /// <summary>The saves each given-up target has been tried from, and the rounds of retries made: <c>trunk/retries.json</c>.</summary>
     private sealed record RetriesFile(int Rounds, Dictionary<string, List<int>> Tried);
@@ -239,7 +211,7 @@ internal static partial class CoverReport
             throw new ArgumentException("Jobs are still pending or claimed: work them first.");
         var folder = Path.Combine(queue.Root, trunk);
         var json = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
-        var assignment = System.Text.Json.JsonSerializer.Deserialize<AssignmentFile>(File.ReadAllText(Path.Combine(folder, "assignment.json")))!;
+        var assignment = TrunkAssignmentFile.Read(folder);
         var retriesPath = Path.Combine(folder, "retries.json");
         var retries = File.Exists(retriesPath)
             ? System.Text.Json.JsonSerializer.Deserialize<RetriesFile>(File.ReadAllText(retriesPath))!

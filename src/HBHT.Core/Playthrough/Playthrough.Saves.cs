@@ -130,6 +130,7 @@ public sealed partial class Playthrough
         {
             Camps = Resting.Camps,
             DiedFirst = battles.Count(b => b.DiedFirst),
+            OutOfWallTime = !reached && _outOfWallTime,
         };
     }
 }

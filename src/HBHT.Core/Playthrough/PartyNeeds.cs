@@ -6,8 +6,7 @@ namespace HBHT.Core.Playthrough;
 /// The targets that need someone in the party (docs/systems/playthrough.md, "Party jobs"). The relaxation lets anyone join whenever
 /// their joining action can be done, as if the party had no cap, so a target only someone outside the party leads to looks live from a
 /// full party. Each member's part is measured by taking something away and running the relaxation again: the member, out of the party
-/// with their joining actions left out (gone for good); the actions that take them out (kept for good); or the actions that need them in
-/// the party then (<see cref="Present"/>).
+/// with their joining actions left out (gone for good), or the actions that take them out (kept for good).
 /// </summary>
 public static class PartyNeeds
 {
@@ -16,12 +15,10 @@ public static class PartyNeeds
         model.PersonFact(member, true) is not { } fact ? []
         : [.. model.Actions.Where(a => model.Adds(a.Index).Contains(fact)).Select(a => a.Index)];
 
-    /// <summary>The actions that need a member in the party as they're done: their person fact among their preconditions.</summary>
-    public static IReadOnlyList<int> NeedingIn(QuestModel model, RecordId member) =>
-        model.PersonFact(member, true) is not { } fact ? []
-        : [.. model.Actions.Where(a => model.Pre(a.Index).Contains(fact)).Select(a => a.Index)];
-
-    /// <summary>The actions that leave one of the members out of the party: their last word on one of them is a <see cref="Leave"/>.</summary>
+    /// <summary>
+    /// The actions that leave one of the members out of the party: their last word on one of them is a <see cref="Leave"/>. A party job
+    /// never takes them for its members, so the party it made stays made.
+    /// </summary>
     public static HashSet<int> Leaves(QuestModel model, IEnumerable<RecordId> members)
     {
         var set = members.ToHashSet();
@@ -173,13 +170,6 @@ public static class PartyNeeds
     /// <summary>For each member who can join, the targets that need them to leave: the relaxation with the member kept for good loses them.</summary>
     public static Dictionary<RecordId, HashSet<int>> Away(QuestModel model, PlanState state, IEnumerable<int> targets) =>
         Without(model, state, targets, m => [.. Leaves(model, [m])], takeOut: false);
-
-    /// <summary>
-    /// For each member who can join, the targets the relaxation sets only through actions that need the member in the party then: with
-    /// those actions left out, and the member joining as before, it no longer sets them.
-    /// </summary>
-    public static Dictionary<RecordId, HashSet<int>> Present(QuestModel model, PlanState state, IEnumerable<int> targets) =>
-        Without(model, state, targets, m => NeedingIn(model, m), takeOut: false);
 
     private static Dictionary<RecordId, HashSet<int>> Without(QuestModel model, PlanState state, IEnumerable<int> targets,
         Func<RecordId, IReadOnlyList<int>> leftOut, bool takeOut)

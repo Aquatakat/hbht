@@ -127,6 +127,21 @@ public sealed class PlaythroughCoverTests(Na10Import fixture, ITestOutputHelper 
     }
 
     [Fact]
+    public void ARunStoppedByItsWallTimeSaysSoAndOneStoppedByItsTicksDoesnt()
+    {
+        // A cover job is carried on only when the worker's own wall time stopped it (CoverWorker.Work).
+        var (model, graph) = Built;
+        var goal = new CoverGoal([Ids.Flag(1902)]);
+        var options = RunOptions.Default with { WriteSaves = false };
+        var wall = new Playthrough(PlaythroughHost.NewGame(Data.Set), model, graph, goal, options with { MostWall = TimeSpan.Zero }).Run();
+        Assert.False(wall.Summary!.Reached);
+        Assert.True(wall.Summary.OutOfWallTime);
+        var ticks = new Playthrough(PlaythroughHost.NewGame(Data.Set), model, graph, goal, options with { MostTicks = 0 }).Run();
+        Assert.False(ticks.Summary!.Reached);
+        Assert.False(ticks.Summary.OutOfWallTime);
+    }
+
+    [Fact]
     [Trait("Category", "Slow")]
     public void ACoverJobFromANewGameCoversTheChestsAboutWhereItBeginsNearestFirst()
     {

@@ -135,6 +135,30 @@ public sealed class FlagModel
     /// <summary>A derived flag's inputs, by handle.</summary>
     public IReadOnlyList<int> Inputs(int handle) => _inputs[handle];
 
+    /// <summary>The plain flags the derived ones of these are made from, through any derived flags between.</summary>
+    public HashSet<int> PlainInputs(IEnumerable<int> handles)
+    {
+        var inputs = new HashSet<int>();
+        var queue = new Queue<int>(handles.Where(h => Kind(h) == FlagKind.Derived));
+        var seen = new HashSet<int>(queue);
+        while (queue.TryDequeue(out var d))
+        {
+            foreach (var i in Inputs(d))
+            {
+                if (Kind(i) == FlagKind.Derived)
+                {
+                    if (seen.Add(i))
+                        queue.Enqueue(i);
+                }
+                else
+                {
+                    inputs.Add(i);
+                }
+            }
+        }
+        return inputs;
+    }
+
     public FlagFormula? Formula(int handle) => _formulas[handle];
 
     /// <summary>The derived flags that read a flag.</summary>

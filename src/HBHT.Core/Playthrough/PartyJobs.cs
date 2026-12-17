@@ -344,7 +344,7 @@ public static class PartyJobs
     /// <summary>What a party job never takes: the steps that leave one of its members out, and those that bring one it keeps out in.</summary>
     public static HashSet<int> Banned(QuestModel model, PartyGoal party, IEnumerable<RecordId> targets)
     {
-        var banned = Leaving(model, party.Members);
+        var banned = PartyNeeds.Leaves(model, party.Members);
         banned.UnionWith(Joining(model, party.Without, targets));
         return banned;
     }
@@ -361,10 +361,4 @@ public static class PartyJobs
         taking.RemoveWhere(a => model.Adds(a).Any(facts.Contains));
         return taking;
     }
-
-    /// <summary>
-    /// The actions that leave one of the members out of the party: their last word on the member is a <see cref="Leave"/>. A party job
-    /// never takes them, so the party it made stays made.
-    /// </summary>
-    public static HashSet<int> Leaving(QuestModel model, IEnumerable<RecordId> members) => PartyNeeds.Leaves(model, members);
 }
