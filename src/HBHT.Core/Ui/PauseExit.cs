@@ -86,8 +86,6 @@ public sealed record PauseExit(PauseExitCode Code, CinematicRecord? Cinematic = 
 
     public static readonly PauseExit Help = new(PauseExitCode.Help);
 
-    public static readonly PauseExit Load = new(PauseExitCode.Load);
-
     public static readonly PauseExit Credits = new(PauseExitCode.Credits);
 
     public static readonly PauseExit Flee = new(PauseExitCode.Flee);

@@ -60,9 +60,6 @@ public static class Installation
         return linux ? InstallKind.Folder : InstallKind.None;
     }
 
-    /// <summary>How a package's name ends, for an install of a kind on this machine, or null for none.</summary>
-    public static string? PackageSuffix(InstallKind kind) => PackageSuffix(kind, OperatingSystem.IsWindows());
-
     /// <summary>How a package's name ends (tools/package.ps1): the MSI, the portable zip or the Linux tarball.</summary>
     public static string? PackageSuffix(InstallKind kind, bool windows) => kind switch
     {

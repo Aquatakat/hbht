@@ -49,7 +49,7 @@ public static class StepTranslation
         RecordId target;
         if (place.Type == RecordTypes.Chunk)
         {
-            if (InChunk(model.Plugins, graph, game, place) is not { } inside)
+            if (InChunk(model.Plugins, game, place) is not { } inside)
             {
                 notes.Add($"{place} has no map object the pilot can walk up to");
                 return new TranslatedStep(action, null, false, unmet, rolls, notes);
@@ -96,7 +96,7 @@ public static class StepTranslation
     /// A map object to walk up to in a chunk, to enter it: the nearest its middle of those the player uses by standing near that walking
     /// up to sets off nothing (no tangible object, no npc or encounter), and whose own gates are open.
     /// </summary>
-    private static RecordId? InChunk(PluginSet plugins, WorldGraph graph, GameState game, RecordId chunkId)
+    private static RecordId? InChunk(PluginSet plugins, GameState game, RecordId chunkId)
     {
         if (plugins.TryGet<ChunkRecord>(chunkId) is not { } chunk)
             return null;

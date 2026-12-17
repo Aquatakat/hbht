@@ -349,7 +349,7 @@ public partial class ChunkStreamerView : Node3D
                     if (inner)
                         chunks.Prepare(chunk);
                     // Each asset a step, as the game quitting waits for the job (ChunkBuilder.Dispose).
-                    foreach (var asset in ChunkScenery.Assets(plugins, chunk).TakeWhile(_ => !builder.Stopping))
+                    foreach (var asset in ChunkScenery.Assets(chunk).TakeWhile(_ => !builder.Stopping))
                         models.Warm(asset);
                     if (inner)
                     {

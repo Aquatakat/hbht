@@ -161,9 +161,6 @@ public sealed class FlagModel
 
     public FlagFormula? Formula(int handle) => _formulas[handle];
 
-    /// <summary>The derived flags that read a flag.</summary>
-    public IReadOnlyList<int> Readers(int handle) => _readers[handle];
-
     /// <summary>
     /// What every flag can be, from what each plain flag can be: constants as they are, engine flags either way, derived flags by
     /// their formulas in the network's order, again until nothing changes (their forward references), each counting every

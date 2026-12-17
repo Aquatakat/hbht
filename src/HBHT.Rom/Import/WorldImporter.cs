@@ -23,7 +23,7 @@ internal static class WorldImporter
         ctx.WriteRecords("weather.json", new[] { BuildWeather(ctx.Weather, ctx.Gradients, ctx.ParticleSlots) });
         ctx.WriteRecords("calendar.json", new[] { BuildCalendar(ctx.Db) });
         ctx.WriteRecords("worldmap.json", new[] { BuildWorldMap(ctx.Engine, WorldMapTowns.Read(ctx.Rom)) });
-        ctx.WriteRecords("camping.json", new[] { BuildCamping(ctx.Engine, ctx.Chunks, ctx.Archive) });
+        ctx.WriteRecords("camping.json", new[] { BuildCamping(ctx.Chunks, ctx.Archive) });
         ctx.WriteRecords("wanderers.json", new[] { WandererFacts.Wanderers });
         ctx.WriteRecords("newgame.json", new[] { BuildNewGame(ctx.Db, ctx.Chunks) });
         ctx.WriteRecords("title.json", new[] { BuildTitle(ctx.Rom, ctx.Archive) });
@@ -278,7 +278,7 @@ internal static class WorldImporter
     /// (<c>get_ranger_camping_bool</c>, <c>Party::CampAmbushCheck</c>, <c>campfire_func</c>), carried as facts: the Campsite is the first
     /// script object in Borg9 <see cref="CampsiteMap"/>, in the chunk of it.
     /// </summary>
-    internal static CampingRecord BuildCamping(EngineTables tables, IReadOnlyList<MapChunk> chunks, BorgArchive archive) => new(
+    internal static CampingRecord BuildCamping(IReadOnlyList<MapChunk> chunks, BorgArchive archive) => new(
         RecordId.Decimal(RecordTypes.Camping, 0),
         "The party cannot camp here.",
         DbRecordIds.Flag(EngineFlags.CampAmbushes),

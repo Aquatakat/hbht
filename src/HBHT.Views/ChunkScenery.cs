@@ -173,7 +173,7 @@ public sealed class ChunkScenery
     /// The assets a chunk's scenery copies: its scenes and the models of its scene objects, actors as they are. For parsing
     /// them ahead of time (<see cref="Models.Warm"/>).
     /// </summary>
-    public static IEnumerable<RecordId> Assets(PluginSet plugins, ChunkRecord chunk)
+    public static IEnumerable<RecordId> Assets(ChunkRecord chunk)
     {
         foreach (var scene in chunk.AllScenes)
             yield return scene;

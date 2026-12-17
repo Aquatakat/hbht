@@ -27,11 +27,11 @@ internal static class WorldRules
         CalendarRecord calendar => Calendar(calendar, set),
         NewGameRecord start => NewGame(start, set),
         CampingRecord { Hours: < 0 } => [("hours", "A camp doesn't take less than no time.")],
-        TitleRecord title => Title(title, set),
-        SoundsRecord sounds => Thunder(sounds, set),
+        TitleRecord title => Title(title),
+        SoundsRecord sounds => Thunder(sounds),
         WeatherRecord weather => Weather(weather),
         ExplosionRecord explosion => Explosion(explosion),
-        ScriptRecord script => script.Nodes.Where(n => n.Effect is ScriptOp.PartyCampHeal).SelectMany(n => CampHeal(n)).Concat(Backdrop(script, set)),
+        ScriptRecord script => script.Nodes.Where(n => n.Effect is ScriptOp.PartyCampHeal).SelectMany(n => CampHeal(n)).Concat(Backdrop(script)),
         _ => [],
     };
 
@@ -90,7 +90,7 @@ internal static class WorldRules
             yield return ("date.hour", "A day has hours 0 to 23.");
     }
 
-    private static IEnumerable<(string, string)> Title(TitleRecord title, PluginSet set)
+    private static IEnumerable<(string, string)> Title(TitleRecord title)
     {
         for (var i = 0; i < title.Cards.Count; i++)
         {
@@ -108,7 +108,7 @@ internal static class WorldRules
         }
     }
 
-    private static IEnumerable<(string, string)> Thunder(SoundsRecord sounds, PluginSet set)
+    private static IEnumerable<(string, string)> Thunder(SoundsRecord sounds)
     {
         for (var i = 0; i < sounds.Thunder.Count; i++)
         {
@@ -119,7 +119,7 @@ internal static class WorldRules
     }
 
     /// <summary>A backdrop's or the help menu's page is dressed by a backdrop record, which no other script's is.</summary>
-    private static IEnumerable<(string, string)> Backdrop(ScriptRecord script, PluginSet set)
+    private static IEnumerable<(string, string)> Backdrop(ScriptRecord script)
     {
         var shows = script.Mode is ScriptMode.Backdrop or ScriptMode.Help;
         if (script.Backdrop is not null)

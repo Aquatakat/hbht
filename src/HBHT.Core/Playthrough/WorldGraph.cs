@@ -160,19 +160,6 @@ public sealed partial class WorldGraph
         return graph;
     }
 
-    /// <summary>What making each map set's graph so far took.</summary>
-    public IReadOnlyCollection<WalkInfo> Info => _info.Values.OrderBy(i => i.MapSet.Key.Length).ThenBy(i => i.MapSet.Key, StringComparer.Ordinal).ToList();
-
-    /// <summary>Makes the graphs of the given map sets (the playable ones, not the Battle arenas, if none), side by side.</summary>
-    public void Prepare(IEnumerable<RecordId>? mapSets = null, bool parallel = true)
-    {
-        var sets = (mapSets ?? _plugins.All<MapSetRecord>(RecordTypes.MapSet).Select(s => s.Id).Where(id => id != Arena.MapSet)).ToList();
-        if (parallel)
-            Parallel.ForEach(sets, id => Walk(id));
-        else
-            sets.ForEach(id => Walk(id));
-    }
-
     // The collision toggles.
 
     /// <summary>Every tripwire that changes collision, outside the Battle arenas, with its gates: what the walk graphs' gated steps need open.</summary>
@@ -548,10 +535,6 @@ public sealed partial class WorldGraph
     /// <summary>The cell a portal's arrival is on the graph of its destination, or null if he never walked near it, for tools.</summary>
     public int? ArrivalOf(Portal portal) => ArrivalCell(IndexOf(portal));
 
-    /// <summary>How many cells of its map set a portal can be taken from.</summary>
-    public int StandingCells(Portal portal) =>
-        PortalCells(portal.FromSet).Portals.Count(c => c.Value.Contains(IndexOf(portal)));
-
     private int IndexOf(Portal portal)
     {
         var i = 0;
@@ -635,7 +618,7 @@ public sealed partial class WorldGraph
             var blockers = found.Value.Ways.SelectMany(w => Way(w).Gates).Where(g => g.Closed(state.Flags, pick)).Distinct().ToList();
             return Refuse(RefusalKind.Gated, $"The way to {mapObject} crosses closed gates: {string.Join("; ", blockers)}.", blockers);
         }
-        return new RouteResult(Assemble(state, mapObject, own, found.Value, goalCells, range, target), null);
+        return new RouteResult(Assemble(mapObject, own, found.Value, goalCells, range), null);
 
         static RouteResult Refuse(RefusalKind kind, string message, IReadOnlyList<RouteGate>? blockers = null) =>
             new(null, new RouteRefusal(kind, message, blockers ?? []));
@@ -832,7 +815,7 @@ public sealed partial class WorldGraph
         return null;
     }
 
-    private WorldRoute Assemble(GameState state, RecordId target, List<RouteGate> own, Found found, Dictionary<int, float> goalCells, float range, Vector3 at)
+    private WorldRoute Assemble(RecordId target, List<RouteGate> own, Found found, Dictionary<int, float> goalCells, float range)
     {
         var legs = new List<RouteLeg>();
         var gates = new List<RouteGate>();

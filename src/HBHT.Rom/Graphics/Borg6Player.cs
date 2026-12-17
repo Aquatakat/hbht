@@ -59,21 +59,6 @@ public sealed class Borg6Player
     /// <summary>The scene's animation clock (<c>SceneData.aniTime</c>): 1 at the start, then one more per tick.</summary>
     public int Time { get; private set; }
 
-    /// <summary>
-    /// Goes back to the start, as an actor does when it takes a branch or its animation ends. Unlike
-    /// loading, this keeps the state the first key leaves out, but no track steps that state before
-    /// a later key overwrites it.
-    /// </summary>
-    public void Restart()
-    {
-        for (var i = 0; i < _tracks.Length; i++)
-        {
-            Load(i, 0, fill: Fill.Keep);
-            _counter[i] = 1;
-        }
-        Time = 1;
-    }
-
     /// <summary>Advances every track by one tick (<c>FUN_800a0a74</c>).</summary>
     public void Tick()
     {

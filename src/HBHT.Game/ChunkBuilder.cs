@@ -28,9 +28,6 @@ public sealed class ChunkBuilder : IDisposable
     /// <summary>Reads something ahead of its being needed, once nothing waits to be built.</summary>
     public void ReadAhead(Action job) => _reads.Add(job);
 
-    /// <summary>How many reads ahead wait, which a new centre makes stale.</summary>
-    public int ReadsWaiting => _reads.Count;
-
     /// <summary>Drops the reads ahead that haven't started, as a new centre makes them stale.</summary>
     public void DropReads()
     {

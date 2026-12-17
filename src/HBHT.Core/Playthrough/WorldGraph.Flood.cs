@@ -214,9 +214,6 @@ public sealed class GateFlood
     public int? CellCost(RecordId mapSet, int cell) =>
         _byId.TryGetValue(mapSet, out var set) && set.Cost[cell] != int.MaxValue ? set.Cost[cell] : null;
 
-    /// <summary>Whether the flood reached a map set at all.</summary>
-    public bool Reached(RecordId mapSet) => _byId.ContainsKey(mapSet);
-
     private List<IGatedWay> Ways(int chain)
     {
         var list = new List<IGatedWay>();

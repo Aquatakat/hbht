@@ -53,9 +53,6 @@ public static class SkyLight
     /// </summary>
     public static Vector3 BodyAmbient(SkyColors colors) => SkyColors.ToBytes(colors.Sky * 0.5f);
 
-    /// <summary>An animated scene object's ambient: the scenery's tint (<c>set_sun_light</c>).</summary>
-    public static Vector3 ObjectAmbient(SkyColors colors) => colors.Tint;
-
     /// <summary>The sun's light, which only an outdoor sky gives (<c>SkyTypeOutdoor</c>); in caves it's black.</summary>
     public static Vector3 SunColor(SkyColors colors, bool outdoor) => outdoor ? colors.Sun : Vector3.Zero;
 

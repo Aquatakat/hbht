@@ -24,8 +24,6 @@ public enum ContainerLook
 /// </summary>
 public sealed class Teleporter(TeleporterObject record)
 {
-    public TeleporterObject Record { get; } = record;
-
     /// <summary>The lock's level, or 0 once it's open.</summary>
     public int LockLevel { get; internal set; } = record.LockLevel;
 

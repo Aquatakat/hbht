@@ -84,9 +84,6 @@ public sealed class Reach
     /// <summary>The run each place he set off from came to rest at the end of.</summary>
     private readonly Dictionary<Vector3, (Vector3, Vector2)> _parents;
 
-    /// <summary>The places he came to rest at and set off from again.</summary>
-    public IReadOnlyCollection<Vector3> Rests => _parents.Keys;
-
     /// <summary>
     /// The runs that took him to a cell, the last first: where each set off from and the way it ran, back to one of the places
     /// play puts him, for following them.

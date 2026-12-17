@@ -91,20 +91,4 @@ public sealed class SchemaTests
         var models = kinds.First(k => (string)k!["properties"]!["type"]!["const"]! == "scene")!["properties"]!["models"]!["items"]!["properties"]!["model"]!;
         Assert.Equal("^[a-z0-9_]+:(scene|actor)/.+$", (string)models["pattern"]!);
     }
-
-    [Fact]
-    public void AFieldIsFoundByItsPath()
-    {
-        var model = RecordSchema.Field(RecordTypes.Chunk, "objects<scene>.models.model")!;
-        Assert.Equal([RecordTypes.Scene, RecordTypes.Actor], model.Targets);
-        Assert.False(string.IsNullOrEmpty(model.Description));
-        // A setter path reads, and a kind is found by its field without one.
-        Assert.Equal(typeof(System.Numerics.Vector3), RecordSchema.Field(RecordTypes.Chunk, "objects[12].position")!.Type);
-        var flags = RecordSchema.Field(RecordTypes.Chunk, "objects<sound>.flags")!;
-        Assert.True(flags.Flags);
-        Assert.Contains("Repeat", flags.Members!);
-        Assert.Equal([RecordTypes.Skill], RecordSchema.Field(RecordTypes.Entity, "sheet.skills.aidyn:skill/1")!.Targets);
-        Assert.Null(RecordSchema.Field(RecordTypes.Chunk, "objects<scene>.nothing"));
-        Assert.Null(RecordSchema.Field(RecordTypes.Scene, "anything"));
-    }
 }

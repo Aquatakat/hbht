@@ -53,8 +53,6 @@ public sealed class BodyTint
     /// <summary>The tint as it stands, which a battle's recording keeps (<see cref="DrawnBody.Tint"/>).</summary>
     public TintState State => new(Level, Rate, Colour);
 
-    /// <summary>Back to none, as a body is made (<c>Player.Reset</c>).</summary>
-    public void Reset() => (Level, Rate, Colour) = (0, 0, default);
 }
 
 /// <summary>A body's tint as it stood on one tick (<see cref="BodyTint"/>): its level, rate and colour.</summary>

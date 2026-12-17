@@ -157,12 +157,7 @@ public static partial class PositionalLists
     /// <summary>
     /// <paramref name="json"/> as the engine reads it: every name of a positional list's element turned into its position
     /// (<see cref="Positions"/>), a key that names no element into -1, and each positional list in order of position. A record that names
-    /// none is returned as it is; otherwise a copy.
-    /// </summary>
-    public static JsonObject Resolve(JsonObject json, Type type, Func<string, int> loadIndex) => Resolve(json, type, loadIndex, out _);
-
-    /// <summary>
-    /// <see cref="Resolve(JsonObject, Type, Func{string, int})"/>, and the names of the elements a plugin named, by list and position, which
+    /// none is returned as it is; otherwise a copy. <paramref name="names"/> are the names of the elements a plugin named, by list and position, which
     /// <see cref="Name"/> attaches to the record read from it. Null when nothing was named.
     /// </summary>
     public static JsonObject Resolve(JsonObject json, Type type, Func<string, int> loadIndex, out Dictionary<string, Dictionary<int, string>>? names)

@@ -16,18 +16,18 @@ internal static class AiRules
     public static IEnumerable<(string Path, string Message)> Problems(object? record, PluginSet set) => record switch
     {
         AiRecord ai => Ai(ai),
-        CombatRecord combat => Combat(combat, set),
-        EntityRecord { Combat: { } combat } => Entity(combat, set),
+        CombatRecord combat => Combat(combat),
+        EntityRecord { Combat: { } combat } => Entity(combat),
         _ => [],
     };
 
-    private static IEnumerable<(string, string)> Combat(CombatRecord combat, PluginSet set)
+    private static IEnumerable<(string, string)> Combat(CombatRecord combat)
     {
         if (combat.Ai is null)
             yield return ("ai", "A battle needs an AI to play its enemies: name an ai record.");
     }
 
-    private static IEnumerable<(string, string)> Entity(EntityCombat combat, PluginSet set)
+    private static IEnumerable<(string, string)> Entity(EntityCombat combat)
     {
         var swaps = combat.Restyle ?? [];
         if (swaps.GroupBy(s => s.From).FirstOrDefault(g => g.Count() > 1) is { } twice)

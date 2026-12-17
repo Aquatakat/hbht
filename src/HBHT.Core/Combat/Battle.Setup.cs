@@ -222,9 +222,6 @@ public sealed partial class Battle
     /// <summary>The AIs entities name of their own, as they're read.</summary>
     private readonly Dictionary<RecordId, AiRecord> _ais = [];
 
-    /// <summary>The combat record's AI (docs/systems/combat-ai.md#the-ai-record).</summary>
-    internal AiRecord AiRules => _ai;
-
     /// <summary>The AI an entity plays by: its own (<see cref="EntityCombat.Ai"/>), else the combat record's.</summary>
     internal AiRecord AiFor(EntityRecord? entity)
     {
@@ -423,7 +420,6 @@ public sealed partial class Battle
 
     /// <summary>The combat strings' "%s begins action" (offset 0).</summary>
     public const int BeginsAction = 0x00;
-
 
     /// <summary>A line of the combat strings (String/Combat), by its byte offset in the original's table, a line every 4.</summary>
     public string CombatText(int offset) =>

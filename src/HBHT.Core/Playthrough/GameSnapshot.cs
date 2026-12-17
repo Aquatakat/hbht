@@ -73,8 +73,6 @@ public sealed record GameChanges(
     IReadOnlyList<ItemChange> Items,
     long Gold)
 {
-    public static readonly GameChanges None = new([], [], [], [], [], 0);
-
     public bool IsEmpty => FlagsSet.Count == 0 && FlagsCleared.Count == 0 && Joined.Count == 0 && Left.Count == 0 && Items.Count == 0 && Gold == 0;
 
     /// <summary>These changes less those the expectations account for: a flag expected set that was set, a member expected to join who joined, and so on.</summary>

@@ -314,7 +314,7 @@ public partial class MapSetView : VBoxContainer
     /// </summary>
     private void BuildScenery(PluginSet plugins, Models models, MapSetRecord set, ChunkRecord chunk)
     {
-        var looks = ContainerLooks(plugins, chunk);
+        var looks = ContainerLooks(chunk);
         var scenery = _chunks[(chunk.Row, chunk.Column)] = ChunkScenery.Load(plugins, models, set, chunk, _ => true,
             o => LoadedMap.Nearest(o, looks.GetValueOrDefault(o.Index)));
         _looks[(chunk.Row, chunk.Column)] = looks;
@@ -325,7 +325,7 @@ public partial class MapSetView : VBoxContainer
             placed.Levels.FirstOrDefault(l => l is not null)?.Show(0xFF);
     }
 
-    private IReadOnlyDictionary<int, ContainerLook> ContainerLooks(PluginSet plugins, ChunkRecord chunk) =>
+    private IReadOnlyDictionary<int, ContainerLook> ContainerLooks(ChunkRecord chunk) =>
         _gate.ButtonPressed && _game is { } game
             ? LoadedMap.Looks(chunk, game.Network.IsSet, game.Game.Memory, game.Game.Plugins.Get<ContainerKindRecord>)
             : new Dictionary<int, ContainerLook>();
@@ -338,7 +338,7 @@ public partial class MapSetView : VBoxContainer
         foreach (var chunk in _chunkOfId.Values.Where(c => _chunks.ContainsKey((c.Row, c.Column))).ToList())
         {
             var key = (chunk.Row, chunk.Column);
-            var looks = ContainerLooks(catalog.Plugins, chunk);
+            var looks = ContainerLooks(chunk);
             if (looks.Count == _looks[key].Count && looks.All(l => _looks[key].TryGetValue(l.Key, out var built) && built == l.Value))
                 continue;
             _chunks[key].Root.QueueFree();

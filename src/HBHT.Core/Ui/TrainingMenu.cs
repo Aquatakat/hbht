@@ -131,9 +131,6 @@ public sealed class TrainingMenu : IPartyWindow
     /// <summary>C-down let go: the details fade out once they're open.</summary>
     public void ReleaseDetails() => Overlay.ReleaseDetails();
 
-    /// <summary>The colour the popups' cursors pulse to now.</summary>
-    public Rgba PopupHighlight => Overlay.Highlight;
-
     /// <summary>
     /// The three lines under the trainer's list (<c>GetPrices</c>, <c>0x80032088</c>): what the member's own
     /// list says the trainer's row costs in experience, what the member has to spend, and the gold. The

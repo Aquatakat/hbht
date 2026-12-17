@@ -317,18 +317,6 @@ public static class SkillSlots
 {
     public const int Count = 24;
 
-    /// <summary>The original's skills' and weapon skills' levels on a sheet, in 1.0's row. A mod's own aren't in the row.</summary>
-    public static int?[] ToArray(EntitySheet sheet)
-    {
-        var row = new int?[Count];
-        foreach (var (skill, level) in sheet.Skills.Concat(sheet.WeaponSkills))
-        {
-            if (Slot(skill) is { } slot)
-                row[slot] = level;
-        }
-        return row;
-    }
-
     /// <summary>The slot a base skill (<c>aidyn:skill/0</c>–<c>11</c>) or weapon skill (<c>aidyn:weaponskill/0</c>–<c>11</c>) is held in, or null for another.</summary>
     public static int? Slot(RecordId skill) =>
         skill.Namespace != RecordId.BaseNamespace || !int.TryParse(skill.Key, out var n) ? null
