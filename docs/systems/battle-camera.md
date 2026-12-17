@@ -436,7 +436,7 @@ The camera is finished, so a change here is a bug fix that should leave the pict
 
 **Proving a change leaves the camera as it was.** An exact change proves itself by the same chain at every plan (`HBHT_TRACE_PLANS` writes every plan's work; diff it) and the same pose every drawn tick (`HBHT_PLANNER_POSES`). A change that moves pictures lists each strike before and after. A change for the original turns leaves Start Early's pictures as they are, and the reverse. The camera log a tick is the same byte for byte whatever is measured.
 
-**Reading a tape.** The camera log and `camera replay` are in [cameras](cameras.md#the-camera-recordings). What's the battle camera's own:
+**Reading a tape.** The camera log and `camera replay` are in [recordings](recordings.md). What's the battle camera's own:
 
 - *What it would do now*: `dotnet run --project src/HBHT.Cli -- camera plan <tape> --chain` prints each sequence's moments, the driver's plans and the dry chain, a `watch` line a strike beside a `chainwatch` line, a line an opening and an aim, and totals; `--score` prints the take chosen for each moment alone, by term; `--chain-json` both cameras' eyes and aims, for a view from above; `--verify` checks the timeline (`TimelineCheck`). Add `--battle-camera "Name=value,…"` to try a number.
 - *A log a tick*: `camera replay <tape> --same-path --log --log-as <name> --battle-camera enhanced,…` writes `segment-01.<name>.jsonl` beside the tape. Copy the tape's folder first. `--same-path` matters: the stick is camera-relative, so a plain replay under a changed camera walks the player elsewhere and the battle diverges.

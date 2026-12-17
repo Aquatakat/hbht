@@ -8,7 +8,7 @@ Status: Accepted · Oct 4, 2026 · Revised Dec 17, 2026 · Replaces part of [000
 
 ## Decision
 
-- **The project doesn't read the decomp.** No session, subagent or tool reads its code, headers, symbol tables or history: don't clone, fetch or search it, and tell subagents the same.
+- **The project doesn't read the decomp.** No session, subagent or tool reads its code, headers, symbol tables or history: don't clone, fetch or search it.
 - **What's already ported stays, and so does every citation of its names** (the `<c>` names in the code, the docs' notes of where it reads differently), as credit.
 - **New work names the original's code by its 1.0 address,** with a name from the project's own symbol map or from the ROM's own strings, as the debug build's are (`Entity::GetSpell()`, `./src/gamecombat.cpp`). New code follows the original's structure as the machine code shows it.
 - **What the project reads:** the ROMs' machine code and data (1.0 first, the debug build for its strings), the emulator and the user's checkpoints, its own docs and symbol map ([reference rig](../reference-rig.md#finding-the-originals-code)), [TiberGuy/AidynEditor](https://github.com/TiberGuy/AidynEditor) (MIT), and other community work only where its licence allows, after checking how its author feels about this project's use of LLMs, and with credit.

@@ -139,7 +139,7 @@ The base game is a plugin, so the mod format is exercised all the time; Phase 5 
 | Kinds of weather as records, so a mod can add one with its own look (a sandstorm for the desert); clear, fog, rain and snow are the engine's four today ([hardcoded content](hardcoded-content.md#whats-left)). Later, the user's call | M | |
 | **Editor.** Grow the editor into a Construction Set over the audited format: record editing, dialogue graph editing, map object placement, the triggers (which it has no view of yet), and a quest atlas that includes mod content and what triggers read and set. It shows the HUD and the World tab, which the runtime draws and the editor doesn't yet; its map object pages use doors, tripwires and teleporters; its map shows wanderers; and how it shows a cut-scene on its map, past the reference points it draws, is to be worked out with the user | XL | |
 | A bugfix mod: the content fixes the user chooses, as patches to the base plugin ([ADR 0029](adr/0029-content-fixes-wait-for-a-bugfix-mod.md)), for what crashed or softlocked the original and wording the game is inconsistent in. So far: script 1040's node 24 linked to node 25, so the harbour reunion plays with Dougal in the party ([scripts](systems/scripts.md#faults)), and Sense Aura's "Hitpoints" as "Hit Points" ([combat-actions](systems/combat-actions.md#spells-potions-and-skills-in-a-turn)) | S | |
-| The cheats' toggles and `!version`, which need engine options first ([hardcoded content](hardcoded-content.md#cheats)); the sounds of a code accepted or refused (0x0718, 0x0721) aren't played ([audio](systems/audio.md#not-played-yet)) | S | |
+| The cheats' toggles and `!version`, which need engine options first ([hardcoded content](hardcoded-content.md#cheats)) | S | |
 
 Done:
 

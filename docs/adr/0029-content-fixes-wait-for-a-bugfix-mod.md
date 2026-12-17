@@ -8,7 +8,7 @@ Status: Accepted · Oct 25, 2026 · Revised Dec 12, 2026
 
 The harbour reunion shows the difference ([scripts](../systems/scripts.md#faults)). Node 24 of script 1040, where Dougal's actor is made, has lost its link to node 25. With Dougal in the party, 1.0 runs off the end of the script and softlocks. The runner already ends any script that runs out of nodes, as `EndDialogue` would, so the port doesn't softlock: the scene just ends early. Linking node 24 to node 25 in the import would play the whole scene, but it would mean editing imported data by hand, one script at a time, in the plugin that's meant to be the ROM's content as the ROM has it.
 
-The importer already makes one such fix, the Roog Cave's mushroom (`ImportOptions.FixMushroom`, [hardcoded content](../hardcoded-content.md)), which blocks the way through.
+The importer already makes one such fix, the Roog Cave's mushroom (`ImportOptions.FixMushroom`, [importer](../systems/importer.md#the-players-choices)), which blocks the way through.
 
 ## Decision
 
