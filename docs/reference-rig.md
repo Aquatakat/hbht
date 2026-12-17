@@ -71,7 +71,7 @@ tools/ghidra.ps1 run us Decompile.java 0x80078d14   # a script from tools/ghidra
 
 ## Existing saves
 
-`<1.0 rom basename> - story saves.pak`, in `roms/`, holds the user's four story saves (A before the final encounter, B before Shamsuk's Tower, C before Rooughah, D in Terminor), all named "Alaron", which the tests read and the checks start from. They were played on a hacked ROM with low-level enemies, so the party is below par for the story: good for flag, map and quest state, not for combat parity. The pak's layout is in [saves](systems/saves.md#the-originals-save). ares keeps one 32 KB Controller Pak beside each ROM as `<rom basename>.pak`, which the checks write into ([below](#setting-up-a-check)).
+`<1.0 rom basename> - story saves.pak`, in `roms/`, holds the user's four story saves (A before the final encounter, B before Shamsuk's Tower, C before Rooughah, D in Terminor), all named "Alaron", which the tests read and the checks start from. They were played on a hacked ROM with low-level enemies, so the party is below par for the story: good for flag, map and quest state, not for checking combat's numbers. The pak's layout is in [saves](systems/saves.md#the-originals-save). ares keeps one 32 KB Controller Pak beside each ROM as `<rom basename>.pak`, which the checks write into ([below](#setting-up-a-check)).
 
 ## Setting up a check
 
@@ -239,32 +239,6 @@ python tools/gdb/trace.py --report out/trace-<time>.log                         
 - **Cost:** setting a breakpoint on every function takes about 20 s, and the game then runs at about half speed until the hot functions have used theirs up, within about 20 s of standing still in trek. `-Files` or `-Range` sets fewer breakpoints and keeps the game near full speed.
 - **Input is the user's.** Scripting key presses into ares isn't worth it: taking the foreground needs a key first, and an Alt tap opens ares's menu bar. Do the action by hand at the two beeps.
 - **How it's built:** `tools/gdb/trace.py` runs inside gdb, with gdb's own Python, and is driven through `tools/gdb.ps1 -Source`. A timer interrupts the target to close each window. gdb is given an empty stdin, because without a console (as in `trace.ps1`'s background job) it blocks before starting.
-
-### Combat parity logs: `tools/parity.ps1`
-
-What did a battle draw, and where? `tools/parity.ps1` boots 1.0 cold (the Controller Pak beside the ROM loads as usual) or at a checkpoint (`-Checkpoint`). gdb logs every battle until ares is closed, one beep as a battle begins and two as it ends. Each battle goes to a folder of its own, `out/parity/<time>-<label>/battle-NN`, which holds three things:
-
-- **`log.jsonl`:** every step of the stream (`0x800D8088`) from `Combat.Setup` to `Combat.Exit`, with the function that drew it and up to three callers above it. It also has the rules' entry points, each with the stream's state, the combat state, the frame's delta and counter, and the current combatant's 0x90 bytes. `Combat.Setup`'s lists the entry points watched. One of them is the player's A skipping a walk (`Combat.InputMoving` at its call of `Body.GiveUp`, `0x80085000`), which the replay presses where the player did.
-- **`NNNN.rdram.gz`:** RAM, 8 MB from `0x80000000`, big-endian (not a state's word-swapped layout), taken at `Combat.Setup`, at the first turn's start (`Combat.StartFirstTurn`), at each `TurnOrder.BeginTurn`, at each turn's first `Combatant.ExecuteAction` (a spell runs it once for each target) and at `Combat.Exit`'s teardown.
-- **The setup's draws:** outside a battle only the functions that fill the setup block are watched, from entry to return (`BattleSetup.FromMonsterParty`, `CampEncounters.Load`, `BattleSetup.Scripted`). Their draws go at the head of the next battle's log.
-
-```powershell
-tools/parity.ps1 -Label rats                                   # boot, load the pak's save, fight
-tools/parity.ps1 -Label test -Checkpoint "<a checkpoint label>" -Hours 0.02
-python tools/gdb/parity.py --summary out/parity/<run>/battle-01   # the entry points, and the draws by caller, named
-```
-
-- **Reading them in C#:** `ParityLog` (`HBHT.Rom.Rig`) reads a battle's folder, and `AresCheckpoint.FromRdram` reads a dump as it reads a state.
-- **Cost:** a hardware watchpoint on the seed stops at every draw, so a battle runs at about 60% speed (most draws are `Weather.DriftWind`'s) and stops about 2 s as each turn begins to dump RAM. At night `SkyObjects.Draw` draws for its stars every frame, so the logger turns the watchpoint off inside it (`QUIET` in `tools/gdb/parity.py`); another cosmetic function that draws in a loop can go on the same list.
-- **Playing a setup:** the battles are set up as [above](#setting-up-a-check) and played by the user. If 1.0 locks up, save a state before closing ares, so the RAM at the lock can settle it.
-- **Where a draw stops:** `Rng.Next` and `Float0To1` store the seed in their return's delay slot, so gdb stops with `$pc` already back in the caller, and `$ra` equal to it. `Rng.Below` stores it in the delay slot of its jump to `__udivdi3`, so a draw through `RandomExtensions.Range`, as every rule's is, stops at `__udivdi3`'s first instruction. The chain above it is unwound by each function's prologue: its start from the code index, then its `addiu sp, sp, -N` and `sw ra, off(sp)`, through the generator's own functions to the third caller outside them. gdb's own unwinder can't do this without symbols.
-- **A watchpoint's old and new values** don't come back in the text `gdb.execute(..., to_string=True)` returns. So the script reads the seed after each stop, and steps the generator back once for the old value.
-- **`Combat.Exit` runs every frame** and tears down only when `Combat.ExitRequested` is set. The script breaks at `0x80023090`, past that check.
-- **Entering mid-battle**, from a checkpoint or a state loaded during a battle, logs from there. A checkpoint that soon waits on a player's turn shows the AI's turns and the cosmetic draws, not an action's.
-
-### Replaying the original's AI: `tools/aivectors/`
-
-Retired. `tools/aivectors/` runs 1.0's own functions in a MIPS interpreter (`cpu.py`, `sim.py`, with Python stubs for drawing, message queues and sounds) over a checkpoint's or a parity log's RAM: `aivectors.py` the AI's (`ChooseSpellOrAttack`, `RunStyle`, `EnemyAI.Step`) with each caster built in a rat's place, and `formulas.py` a family of combat functions (`families/`) with typed pokes and scripted draws. It wrote test tables that the casters' and formula tests checked the port against ([combat parity](systems/combat-parity.md)). The tests and tables are retired, and the Combat checkpoints and parity logs it read are lost. A rerun needs new captures (`tools/parity.ps1` and the user's checkpoints), new tests to write into, and a way to set the port's stream before a draw, which the port no longer has. It needs `pip install capstone numpy`.
 
 ## Finding the original's code
 

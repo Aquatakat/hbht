@@ -100,7 +100,7 @@ The source files are the debug build's.
 | **2.6 Enemy AI** ([combat ai](systems/combat-ai.md)) | `combatengine/aiInfo.cpp`, `aiscores.cpp` | Done Oct 19, 2026 |
 | **2.7 Time & camping** ([camping](systems/camping.md)) | `sundial.cpp`, `menus/campmenucontroller.cpp` | Done Oct 18, 2026 |
 | **2.8 Save/load** ([saves](systems/saves.md)) | `questdata.cpp`, `saveParty.cpp` | Done Oct 1, 2026 |
-| **2.9 Differential tests** ([combat parity](systems/combat-parity.md)) | | Done Nov 7, 2026; the tests were retired Nov 13 when their captures were lost, and the findings stand |
+| **2.9 Differential tests** | | Done Nov 7, 2026: 1.0's own functions run on its RAM and the user's logged battles, against the port's; the findings are in the combat docs, and the tests and tooling are gone |
 | **2.10 Events and triggers** ([events](systems/events.md)) | The 1H audit | Done Oct 19, 2026 |
 
 ### Phase 3: Godot runtime

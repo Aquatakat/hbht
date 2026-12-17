@@ -1,6 +1,6 @@
 # Combat: the AI (2.5, 2.6)
 
-The enemies' turns in a [battle](combat.md), and Sholeh's: what an enemy chooses, how it walks, why it rests, its morale and its flight. Read from 1.0's code (`0x80056E10`–`0x8005C0C0`, `aiInfo.cpp` and `aiscores.cpp`), and checked in its day by running 1.0's own functions on its RAM and by replaying the user's logged battles ([combat-parity](combat-parity.md), retired). Names are in the symbol map, prefixed `EnemyAI.`, `AiScores.` and `ArenaGrid.`. A spell's worth to the AI and what it may cast are [magic](magic.md#the-ais-values)'s.
+The enemies' turns in a [battle](combat.md), and Sholeh's: what an enemy chooses, how it walks, why it rests, its morale and its flight. Read from 1.0's code (`0x80056E10`–`0x8005C0C0`, `aiInfo.cpp` and `aiscores.cpp`), and checked against 1.0's own functions run on its RAM and the user's logged battles (roadmap 2.9). Names are in the symbol map, prefixed `EnemyAI.`, `AiScores.` and `ArenaGrid.`. A spell's worth to the AI and what it may cast are [magic](magic.md#the-ais-values)'s.
 
 The numbers below are 1.0's, which the base plugin's AI record holds ([below](#the-ai-record)): the port reads them from there.
 
@@ -122,7 +122,7 @@ What the AI plays by is a plugin record, `aidyn:ai/0` for 1.0's (`AiRecord`, val
 - **Morale rows** add in whole numbers, so their order doesn't matter. Their sum is taken as a signed byte before the bounds in a combatant's check, and not in a reserve's, as 1.0's are. `own` marks the rows a combatant's own check counts but the leader's, worked out for it, doesn't. `CheckDue` (a weakness or a spell shook it since its morale was last worked out, which clears it) can only call a check, not be a row's condition. `EnemiesHalfOrFewer` (the check) and `EnemiesUnderHalf` (the term) are where 1.0's check and term part.
 - **Arms are the AI's**, not each entity's: an entity's own choice is which weapon is in which slot; `arms` lists the slots tried to wield and the spare.
 
-`AiParityTests` holds the base plugin's record to a frozen copy of the port's code from before it moved into the record.
+`CombatAiTests` holds the imported record to the core's tests' hand-made copy (`AiData`).
 
 ## The port
 
@@ -146,7 +146,7 @@ The user's choices:
 - The original runs `Execute` after `FleeAdvance` even for a fleeing enemy that has just left, its body gone; the port stops there and rests. It differs only in time: where 1.0's finds someone in reach, its turn ends the next frame rather than after the rest's 120 ticks ([Fleeing](#fleeing)).
 - A walk the AI gives up is forgotten at the turn's end; the original's body would run on into the next turn.
 
-By the tick, the same as 1.0's at 30 fps but not at the parity logger's slower frames ([combat-parity](combat-parity.md#the-known-differences)):
+By the tick, the same as 1.0's at 30 fps but not at slower frames of 3–6 ticks:
 
 - The AI's walk counts a tick's move toward the stuck timer, times a 30 fps frame's ticks, where the original counts a frame's; its body's 30 ticks of no progress are counted once a 30 fps frame by 0.01 a frame, two ticks at a time, as all steering toward a goal is ([wanderers](wanderers.md)). The stuck test leaves out the original's actor term: 1.0 counts the timer down too while the body's actor (body `+4`) moved its root forward by under 1e-6 this tick, its `+0x34`, the Z of the root's step that `ActorStateMachine.Tick` (`0x80096744`–`0x8009674C`) and `Advance` (`0x800969B8`–`0x800969C0`) write each tick and zero on a branch (about 0.037 for a running rat; a signed compare, so a step back counts). An actor standing still moves its body under 0.03 anyway; the two part only for a body pushed 0.03 or more in a frame while its actor stands or steps back, whose timer 1.0 counts and the port doesn't.
 - **An AI body turns 10° a tick as it walks,** where 1.0's turns 20° a frame whatever the frame's ticks ([movement](movement.md)). At frames of 3–6 ticks 1.0's bodies turn 3–7° a tick, so a body that sets off facing away walks a wider curve, and its stick keeps its last way while it comes no nearer ([wanderers](wanderers.md)), so it may give up where it stands. Which way a body whose first corner is dead astern first curves is left unsettled, the user's choice: at the logger's frames 1.0's once curved one way and the port's the other, though 1.0's own `Facing.Turn` turns as the port's does.
