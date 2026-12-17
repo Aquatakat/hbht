@@ -10,7 +10,7 @@ namespace HBHT.Core.Combat;
 /// (<c>Combat.Current</c>'s <c>+0x4E64</c>) and B for spells (<c>+0x4F0C</c>). The battle screen tints the portraits by them
 /// (<see cref="Battle.Marks"/>) and the selected bodies' light pulses.
 /// </summary>
-public sealed class TargetSet
+public sealed partial class TargetSet
 {
     private readonly bool[] _candidate = new bool[Battle.SlotCount];
     private readonly bool[] _selected = new bool[Battle.SlotCount];
@@ -63,17 +63,6 @@ public sealed class TargetSet
     {
         Array.Clear(_selected);
         Selected = 0;
-    }
-
-    /// <summary>Marks a slot as a candidate, and selected, by hand, for tests.</summary>
-    internal void Mark(int slot, bool selected)
-    {
-        if (!_candidate[slot])
-            Candidates++;
-        _candidate[slot] = true;
-        Most = Math.Max(Most, Selected + (selected ? 1 : 0));
-        if (selected)
-            Select(slot);
     }
 
     /// <summary>

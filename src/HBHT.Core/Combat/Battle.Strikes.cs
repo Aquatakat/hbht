@@ -141,9 +141,7 @@ public sealed partial class Battle
         var damage = Damage(a, chance, adjusted, t, attack, behind);
         if (!ranged)
             GainExperience(a, skill, made: true, weapon.WeaponSkill);
-        var line = Line2(strike.Critical ? CriticalLine : AttacksLine, a, t);
-        Write(line);
-        Lines.Queue(line);
+        ShowAndQueue(Line2(strike.Critical ? CriticalLine : AttacksLine, a, t));
         if (damage == 0)
             LogMiss(a, t, ranged);
         else
@@ -254,15 +252,5 @@ public sealed partial class Battle
         Lines.Queue(damage < 2 ? Line(LosesOneLine, t) : Line(LosesLine, t).Replace("%d", damage.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
 
     /// <summary>A line of the combat strings with two combatants' names.</summary>
-    private string Line2(int offset, Combatant first, Combatant second)
-    {
-        var line = CombatText(offset);
-        var at = line.IndexOf("%s", StringComparison.Ordinal);
-        if (at >= 0)
-            line = string.Concat(line.AsSpan(0, at), first.Sheet.Name, line.AsSpan(at + 2));
-        at = line.IndexOf("%s", StringComparison.Ordinal);
-        if (at >= 0)
-            line = string.Concat(line.AsSpan(0, at), second.Sheet.Name, line.AsSpan(at + 2));
-        return line;
-    }
+    private string Line2(int offset, Combatant first, Combatant second) => Format(CombatText(offset), [first.Sheet.Name, second.Sheet.Name]);
 }

@@ -150,7 +150,7 @@ public sealed partial class Battle
 
     /// <summary>The top of a body's head: its feet and its entity's height.</summary>
     private static Vector3 Head(Combatant c) =>
-        c.Body.Sphere.Position with { Y = c.Body.Sphere.Position.Y - c.Body.ScaledRadius + c.Look.Height * c.Look.Scale };
+        c.Body.Sphere.Position with { Y = c.Body.Sphere.Position.Y - c.Body.ScaledRadius + c.Tall };
 
     /// <summary>
     /// Whether <paramref name="a"/>'s weapon reaches <paramref name="t"/> doing <paramref name="action"/>
@@ -513,7 +513,7 @@ public sealed partial class Battle
         a.Moves = 1;
         if (spell || a.Action != CombatAction.Flask)
             t.Damage = (byte)damage;
-        CombatCamera.StartGlide(a.Body, t.Body, a.Look.Height * a.Look.Scale - 0.2f - a.Body.ScaledRadius);
+        CombatCamera.StartGlide(a.Body, t.Body, a.Tall - 0.2f - a.Body.ScaledRadius);
         State = NextState = CombatState.Action;
         ActionActive = true;
         _actionTimer = 0;
@@ -710,7 +710,7 @@ public sealed partial class Battle
 
     /// <summary>The middle of a body: its feet and half its entity's height.</summary>
     private static Vector3 Middle(Combatant c) =>
-        c.Body.Sphere.Position with { Y = c.Body.Sphere.Position.Y + c.Look.Height * c.Look.Scale * 0.5f - c.Body.Sphere.Radius };
+        c.Body.Sphere.Position with { Y = c.Body.Sphere.Position.Y + c.Tall * 0.5f - c.Body.Sphere.Radius };
 
     /// <summary>
     /// State 3 for an attack (<c>Combat.StateCast</c>, <c>0x80021B24</c>): the arrow flies to the target, and the blow lands once it

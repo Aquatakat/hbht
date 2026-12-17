@@ -612,7 +612,14 @@ public sealed partial class Battle
         return true;
     }
 
-    // Shows a line and queues it as the next, as the original's failure lines do (ShowLog, then QueueLog).
+    // Shows a line and queues it as the next (ShowLog, then QueueLog): the line itself, even while a held line keeps the box.
+    private void ShowAndQueue(string line)
+    {
+        Write(line);
+        Lines.Queue(line);
+    }
+
+    // Shows a line and queues what the box shows, as the original's failure lines do (ShowLog, then QueueLog of the shown line).
     private void SayBoth(int offset, params string[] values)
     {
         Say(offset, values);

@@ -42,7 +42,7 @@ public sealed class CombatNumbers
         }
         var body = over.Body;
         var at = body.Sphere.Position;
-        at.Y += -body.ScaledRadius + over.Look.Height * over.Look.Scale + (healing ? 0.5f : 0);
+        at.Y += -body.ScaledRadius + over.Tall + (healing ? 0.5f : 0);
         var number = new CombatNumber(over.Slot, at, amount, healing);
         _shown.Add(number);
         Cue?.Invoke(new NumberShown(number));

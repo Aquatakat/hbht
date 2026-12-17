@@ -71,22 +71,6 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// A battle of combatants already made, for tests of the rules that read only its sides, setup, arena and combat record
-    /// (<paramref name="rules"/>): no game, grid, camera or turn yet.
-    /// </summary>
-    internal static Battle Of(BattleSetup setup, CombatRecord rules, Arena? arena, int partySize, int enemiesOnField, IReadOnlyList<Combatant?> slots)
-    {
-        var battle = new Battle(null!, setup, arena!, new CollisionWorld(), [])
-        {
-            PartySize = partySize, EnemiesOnField = enemiesOnField, _rules = rules, CanFlee = setup.CanFleeBy(rules.Fleeing),
-        };
-        for (var i = 0; i < slots.Count; i++)
-            battle._slots[i] = slots[i];
-        battle.Gui = Ui.CombatGui.For(battle);
-        return battle;
-    }
-
-    /// <summary>
     /// The arenas' convention (docs/systems/combat.md#the-arenas), the combat record's: where combatants start, and how the battle was come to.
     /// </summary>
     internal SpawnRules Spawns => SpawnsOf(_rules);
@@ -156,13 +140,8 @@ public sealed partial class Battle
                 _problems.Add($"{entity} has no character sheet, so it can't fight, and is left out.");
                 continue;
             }
-            if (Game.Recruit(entity) is not { } sheet)
-            {
-                _problems.Add($"{entity} is in no plugin.");
+            if (RecruitEnemy(entity) is not var (sheet, spare))
                 continue;
-            }
-            var spare = ArmFromList(sheet, Game.Items, AiFor(sheet.Record).Arms);
-            QuickenShadow(sheet);
             var enemy = Add(slot, sheet, hostile: true, party: false, letter: i, roll);
             GiveAi(enemy, spare);
             // Combat.ForbidFleeForBosses: the last on the field with a say has it.
@@ -256,37 +235,23 @@ public sealed partial class Battle
         return ai;
     }
 
-      /// <summary>
-    /// For tests: the combatant at <paramref name="slot"/> made again from another sheet where it stands (<c>Combatant.Init</c> on a
-    /// new entity), keeping its body, cell, turn's start, direction, footprint and flags, with the new entity's look (the heights the attack's sight reads); armed, with its first spell selected, its
-    /// action from its weapon and a new AI record, as an enemy is made. Its field radius is worked out again.
+    /// <summary>
+    /// An enemy's sheet, started from its entity, armed from its AI's list (with the weapon it holds spare) and, for the Shadow,
+    /// quickened; null, with the problem noted, for one no plugin has.
     /// </summary>
-    internal Combatant Recast(int slot, Character sheet)
+    private (Character Sheet, Items.ItemInstance? Spare)? RecruitEnemy(RecordId entity)
     {
-        var old = _slots[slot]!;
-        var spare = ArmFromList(sheet, Game.Items, AiFor(sheet.Record).Arms);
-        var c = new Combatant(slot, sheet, sheet.Record.Body ?? old.Look, old.Body, old.Flags)
+        if (Game.Recruit(entity) is not { } sheet)
         {
-            MagicHost = this,
-            Cell = old.Cell,
-            TurnStart = old.TurnStart,
-            Direction = old.Direction,
-            Facing = old.Facing,
-            ReadFrom = old.ReadFrom,
-            Footprint = old.Footprint,
-            Party = old.Party,
-            Sounds = sheet.Record.Sounds,
-        };
-        c.SetDefaultAction(_rules, AllowsMelee);
-        if (sheet.Spells.Count > 0)
-            c.Spell = new SpellChoice(SpellSourceKind.Known);
-        _slots[slot] = c;
-        GiveAi(c, spare);
-        c.UpdateRadius(this);
-        return c;
+            _problems.Add($"{entity} is in no plugin.");
+            return null;
+        }
+        var spare = ArmFromList(sheet, Game.Items, AiFor(sheet.Record).Arms);
+        QuickenShadow(sheet);
+        return (sheet, spare);
     }
 
-  /// <summary>A combatant the AI plays, with its record (<see cref="EnemyAI.Init"/>).</summary>
+    /// <summary>A combatant the AI plays, with its record (<see cref="EnemyAI.Init"/>).</summary>
     private void GiveAi(Combatant c, Items.ItemInstance? spare)
     {
         c.Controlled = true;

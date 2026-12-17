@@ -450,7 +450,7 @@ public sealed class SpellFx
         if (id is not { } record || owner < 0 || _bodies[owner] is not { } p)
             return -1;
         var c = p.Combatant;
-        var height = atHead ? c.Look.Height * c.Look.Scale : 0;
+        var height = atHead ? c.Tall : 0;
         var handle = _visualPool.Take();
         if (handle < 0)
             return -1;

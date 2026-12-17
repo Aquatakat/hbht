@@ -73,6 +73,9 @@ public sealed partial class Combatant
     /// <summary>Its entity's actor, radius, scale and height, and when its blows land and its casts' effects start.</summary>
     public EntityBody Look { get; internal set; }
 
+    /// <summary>How tall it stands: its entity's height at its scale.</summary>
+    public float Tall => Look.Height * Look.Scale;
+
     /// <summary>Its body in the arena.</summary>
     public Body Body { get; }
 

@@ -61,8 +61,7 @@ public sealed partial class Battle
             return 0;
         }
         var random = Game.Random.Combat;
-        var distance = (byte)(float)System.Numerics.Vector2.Distance(a.Cell, t.Cell);
-        var chance = ThrowChance(a, t, distance);
+        var chance = ThrowChance(a, t, CellsBetween(a, t));
         var roll = HitFormulas.Turn(random.RollD(1, 100), chance, Formulas.Rules.Thrown.Critical, a.Sheet, random);
         var trains = _rules.FlaskSkill is { } id ? SkillId.TryOf(id) : null;
         var skill = trains is { } s ? a.Sheet.Skills.Modified(s) : 0;
@@ -78,8 +77,7 @@ public sealed partial class Battle
             return 0;
         }
         var damage = FlaskDamage(potion.Id);
-        Write(Line2(AttacksLine, a, t));
-        Lines.Queue(Line2(AttacksLine, a, t));
+        ShowAndQueue(Line2(AttacksLine, a, t));
         BlastCell = (ArenaGrid.CellOf(t.Cell.X), ArenaGrid.CellOf(t.Cell.Y));
         a.Damage = (byte)damage;
         if (trains is { } onHit)
@@ -257,9 +255,7 @@ public sealed partial class Battle
             if (record is not null)
                 AttachPotionVisual(a, record);
             // LogHpGain, then FlushQueuedLog: shown and queued.
-            var line = Gains(a, gained);
-            Write(line);
-            Lines.Queue(line);
+            ShowAndQueue(Gains(a, gained));
             return;
         }
         if (record is not null)
@@ -294,13 +290,13 @@ public sealed partial class Battle
         {
             // One at a time: the line names the party's performer, or with none found says it fails.
             var performer = Enumerable.Range(0, Math.Min(4, SlotCount)).Select(i => _slots[i]).FirstOrDefault(p => p is { Performing: true });
-            SayBoth(performer is null ? text?.BattleFailed : text?.AlreadyPerforming, sheet.Name, performer: performer?.Sheet.Name);
+            SayActionLine(performer is null ? text?.BattleFailed : text?.AlreadyPerforming, sheet.Name, performer: performer?.Sheet.Name);
             State = CombatState.Turn;
             return;
         }
         if (sheet.Stats.Modified(Stat.Stamina) == 0)
         {
-            SayBoth(text?.TooWeak, sheet.Name);
+            SayActionLine(text?.TooWeak, sheet.Name);
             State = CombatState.Turn;
             return;
         }
@@ -308,7 +304,7 @@ public sealed partial class Battle
         var step = SkillActions.Attempt(sheet, choice, Game.Random.Combat);
         if (step == 0)
         {
-            SayBoth(text?.BattleFailed, sheet.Name);
+            SayActionLine(text?.BattleFailed, sheet.Name);
             GainPerformance(c, choice.Skill, performance.Improvement?.Chance(skill, made: false));
         }
         else
@@ -320,7 +316,7 @@ public sealed partial class Battle
             PerformanceText = text;
             c.HoldNotes(Visuals);
             sheet.DrainStamina(performance.Stamina);
-            SayBoth(text?.BattleDone, sheet.Name);
+            SayActionLine(text?.BattleDone, sheet.Name);
             GainPerformance(c, choice.Skill, performance.Improvement?.Chance(skill, made: true));
         }
         Animate(c, CastRequest);
@@ -330,7 +326,7 @@ public sealed partial class Battle
     }
 
     // An action's line (ActionText), shown and queued as the original's skill lines are; with none, nothing's said.
-    private void SayBoth(string? line, string user, string? target = null, string? performer = null)
+    private void SayActionLine(string? line, string user, string? target = null, string? performer = null)
     {
         if (line is null)
             return;
@@ -365,7 +361,7 @@ public sealed partial class Battle
         if (result.Outcome == HealOutcome.Healed && gained > 0)
         {
             Animate(a, CastRequest);
-            SayBoth(a.SkillAction?.Action.Text?.BattleDone, a.Sheet.Name, t.Sheet.Name);
+            SayActionLine(a.SkillAction?.Action.Text?.BattleDone, a.Sheet.Name, t.Sheet.Name);
             Lines.Queue(Gains(t, gained));
             t.Healed = (byte)gained;
         }
@@ -378,7 +374,7 @@ public sealed partial class Battle
         }
         else
         {
-            SayBoth(a.SkillAction?.Action.Text?.BattleFailed, a.Sheet.Name, t.Sheet.Name);
+            SayActionLine(a.SkillAction?.Action.Text?.BattleFailed, a.Sheet.Name, t.Sheet.Name);
         }
         t.Damage = 0;
         return 0;
