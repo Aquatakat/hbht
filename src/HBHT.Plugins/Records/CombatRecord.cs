@@ -118,7 +118,7 @@ public sealed record HeldLocators([property: KeepZero] int Hand, [property: Keep
 
 /// <summary>
 /// The Shadow's rules, in any battle it's in (<c>Combat.ShadowSlot</c>, <c>0x800D94CC</c>, set as its combatant is made): ADR 0008's
-/// layer 3, a feature on the entity with its item. docs/hardcoded-content.md's "The Shadow" has the original's.
+/// layer 3, a feature on the entity with its item. docs/systems/combat.md#the-special-battles has the original's.
 /// </summary>
 /// <param name="Entity">The Shadow.</param>
 /// <param name="Item">What the party carries for it to merge rather than vanish: the Horn of Kynon.</param>

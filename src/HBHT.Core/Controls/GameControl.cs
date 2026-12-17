@@ -81,7 +81,7 @@ public sealed record GameControl(string Id, string Label, Situation Heading, Sit
 
 /// <summary>
 /// The player's controls, in the order the Controls page lists them: what the runtime reads in trek, the menus, a battle and a
-/// conversation (its <c>MenuStick</c> and <c>Game.ReadInput</c>). The controller's defaults are the bindings the runtime always
+/// conversation (its <c>MenuStick</c> and <see cref="PlayerControls.Combine"/>). The controller's defaults are the bindings the runtime always
 /// had; the keyboard's put the mouse first (docs/systems/pause-menu.md#controls): mouse look, the left button as A and the right as B. The menus' Accept
 /// has no mouse button, since a click there takes what's under the pointer rather than the cursor's row.
 /// The debug keys (the F-keys, the free camera and fast-forward) aren't among them.
