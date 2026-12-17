@@ -317,7 +317,7 @@ public sealed class Body
             if (value == _movement)
                 return;
             if (value == MovementMode.Modern)
-                Modern.Begin(Sphere.Touching && Sphere.ContactNormal.Y > 0.5f && Sphere.Velocity.Y > -0.048f);
+                Modern.Begin(StandsOnGround);
             _movement = value;
             _frameForward = 0;
             Pinned = 0;
@@ -325,6 +325,9 @@ public sealed class Body
     }
 
     private MovementMode _movement;
+
+    /// <summary>Whether it stood on the ground on its last collision: touching something that faces up, and not falling faster than <see cref="Falling"/>.</summary>
+    internal bool StandsOnGround => Sphere.Touching && Sphere.ContactNormal.Y > 0.5f && Sphere.Velocity.Y > Falling;
 
     /// <summary>What Modern movement takes for ground and wall, and its own steps (<see cref="ModernRules.For"/>).</summary>
     public ModernRules Rules { get; set; } = ModernRules.Default;
@@ -364,20 +367,51 @@ public sealed class Body
         }
         else
         {
-            _frameForward += Animate(animation);
-            if (_frame.Tick())
-            {
-                var height = Sphere.Position.Y;
-                SpherePhysics.Step(world, Sphere, Cadence.FrameTicks);
-                KeepHeight(world, height);
-                Press();
-                if (!Falls(height))
-                    Advance(_frameForward);
-                _frameForward = 0;
-            }
+            StepOriginal(world, animation, physicsPace: null);
         }
         _driven = false;
         KeepInField();
+    }
+
+    /// <summary>The fraction of a tick of gravity and velocity carried to the next frame, at a physics pace other than 1.</summary>
+    private float _physicsTicks;
+
+    /// <summary>
+    /// One tick of <see cref="MovementMode.Original"/> movement (<c>ProcessPlayers</c>): its animation every tick, and on the tick
+    /// that ends a 30 fps frame, in this order, the frame's ticks of gravity and velocity and one collision
+    /// (<c>ProcessCollisionSphere</c>, <c>0x80012e84</c>), the ground rule (<see cref="KeepHeight"/>), the push down on plain
+    /// collision, the falling rule (<see cref="Falls"/>), and last the frame's root motion, which the next frame's collision clips.
+    /// </summary>
+    /// <param name="physicsPace">
+    /// Null for the original's two ticks of gravity and velocity a frame. The player's (<see cref="PlayerMotion.Step"/>) runs them
+    /// at his <see cref="Pace"/>, the port's, the user's choice: at a faster pace the frame's fall still balances his climb up a
+    /// steep plain face where it does at the original's.
+    /// </param>
+    /// <returns>Whether a frame ended, and it moved.</returns>
+    internal bool StepOriginal(CollisionWorld world, IRootMotion animation, float? physicsPace)
+    {
+        _frameForward += Animate(animation);
+        if (!_frame.Tick())
+            return false;
+        var forward = _frameForward;
+        _frameForward = 0;
+
+        var ticks = Cadence.FrameTicks;
+        if (physicsPace is { } pace)
+        {
+            _physicsTicks += Cadence.FrameTicks * pace;
+            ticks = Math.Max(1, (int)_physicsTicks);
+            _physicsTicks = Math.Max(0, _physicsTicks - ticks);
+        }
+        var height = Sphere.Position.Y;
+        SpherePhysics.Step(world, Sphere, ticks);
+        // On plain collision, which keeps velocity, don't slide down when there's ground just below, and press down onto it.
+        KeepHeight(world, height);
+        Press();
+        // Falling: no steering, unless it has been held where it is for a while, falling by its velocity alone.
+        if (!Falls(height))
+            Advance(forward);
+        return true;
     }
 
     /// <summary>Whether a stick drove it since its last step (<see cref="Drive"/>), which alone stops short and turns fast setting off.</summary>
@@ -741,16 +775,26 @@ public sealed class Body
                 return (ground, true);
             if (tries >= SetDownTries - 1 || random is null)
                 return (at, false);
-            var angle = random.Float(2 * MathF.PI);
-            var reach = random.Float(0.25f);
-            at.X += (MathF.Sin(angle) + 1) * 0.5f * reach;
-            at.Z += (MathF.Cos(angle) + 1) * 0.5f * reach;
+            Nudge(ref at, random);
         }
 
         Vector3? Sweep(Vector3 from, Vector3 to) =>
             SpherePhysics.Sweep(world, from, to, radius, skipSeeThrough: true, out var hit, out var normal)
                 ? new Vector3(hit.X + normal.X * radius, hit.Y + 0.01f + normal.Y * radius, hit.Z + normal.Z * radius)
                 : null;
+    }
+
+    /// <summary>
+    /// Moves <paramref name="at"/> a little to the side before another sweep down, by up to 0.25 in X and Z, with two draws from
+    /// <paramref name="random"/>, an angle and then a reach, as the original's set-downs do (<see cref="SetDown"/>,
+    /// <see cref="Combat.CombatMarkers"/>).
+    /// </summary>
+    internal static void Nudge(ref Vector3 at, IRandom random)
+    {
+        var angle = random.Float(2 * MathF.PI);
+        var reach = random.Float(0.25f);
+        at.X += (MathF.Sin(angle) + 1) * 0.5f * reach;
+        at.Z += (MathF.Cos(angle) + 1) * 0.5f * reach;
     }
 
     /// <summary>

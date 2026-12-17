@@ -63,8 +63,8 @@ public static class SpherePhysics
 
     /// <summary>
     /// Whether a sphere moving from <paramref name="from"/> to <paramref name="to"/> hits a
-    /// triangle facing it, and where its front touches (<c>CheckCollision</c>). The camera uses
-    /// this, skipping see-through triangles. The original sweeps one chunk's collision; the port
+    /// triangle facing it, and where its front touches (<c>CheckCollision</c>), optionally
+    /// looking past see-through triangles. The original sweeps one chunk's collision; the port
     /// sweeps every loaded chunk's, or with <paramref name="part"/> the one added under that key.
     /// </summary>
     public static bool Sweep(CollisionWorld world, Vector3 from, Vector3 to, float radius, bool skipSeeThrough, out Vector3 point, out Vector3 normal,
@@ -160,43 +160,15 @@ public static class SpherePhysics
     /// <paramref name="passes"/> says the sphere may pass (the enhanced trek camera's furniture rule).
     /// </summary>
     internal static float? SweepEitherSide(CollisionWorld world, Vector3 from, Vector3 to, float radius, bool skipSeeThrough,
-        Func<CollisionWorld.Triangle, bool>? passes)
-    {
-        var delta = to - from;
-        var best = float.MaxValue;
-        var near = _near ??= [];
-        world.Along(new Vector2(from.X, from.Z), new Vector2(to.X, to.Z), radius + 1, near);
-        foreach (var t in near)
-        {
-            if (t.Has(CollisionFlags.Passable) || (skipSeeThrough && t.Has(CollisionFlags.SeeThrough)) || (passes is not null && passes(t)))
-                continue;
-            var facing = Vector3.Dot(delta, t.Normal) <= 0 ? t : t with { Normal = -t.Normal };
-            if (SweepPlane(from, delta, radius, facing, out _, out var share) && share < best)
-                best = share;
-        }
-        return best == float.MaxValue ? null : best;
-    }
+        Func<CollisionWorld.Triangle, bool>? passes) =>
+        SweepFacing(world, from, to, radius, new EitherSideSkip(skipSeeThrough, passes));
 
     /// <summary>
     /// <see cref="SweepEitherSide"/> over walls alone: triangles whose normal is less than <paramref name="maxUp"/> upward or
     /// downward, so ground rising or falling ahead isn't counted. The enhanced trek camera's path's bend uses it.
     /// </summary>
-    public static float? SweepWalls(CollisionWorld world, Vector3 from, Vector3 to, float radius, float maxUp)
-    {
-        var delta = to - from;
-        var best = float.MaxValue;
-        var near = _near ??= [];
-        world.Along(new Vector2(from.X, from.Z), new Vector2(to.X, to.Z), radius + 1, near);
-        foreach (var t in near)
-        {
-            if (t.Has(CollisionFlags.Passable) || t.Has(CollisionFlags.SeeThrough) || MathF.Abs(t.Normal.Y) >= maxUp)
-                continue;
-            var facing = Vector3.Dot(delta, t.Normal) <= 0 ? t : t with { Normal = -t.Normal };
-            if (SweepPlane(from, delta, radius, facing, out _, out var share) && share < best)
-                best = share;
-        }
-        return best == float.MaxValue ? null : best;
-    }
+    public static float? SweepWalls(CollisionWorld world, Vector3 from, Vector3 to, float radius, float maxUp) =>
+        SweepFacing(world, from, to, radius, new WallSkip(maxUp));
 
     /// <summary>
     /// <see cref="SweepEitherSide"/> over what stops him walking, whatever it lets through to look at: every triangle that
@@ -206,7 +178,35 @@ public static class SpherePhysics
     /// walls (surface 2, see-through), which a sweep for the camera's sake passes. The enhanced trek camera asks it where
     /// he can go: the path's bend and the reach.
     /// </summary>
-    public static float? SweepBarriers(CollisionWorld world, Vector3 from, Vector3 to, float radius, float floorUp, float plainLevelUp)
+    public static float? SweepBarriers(CollisionWorld world, Vector3 from, Vector3 to, float radius, float floorUp, float plainLevelUp) =>
+        SweepFacing(world, from, to, radius, new BarrierSkip(floorUp, plainLevelUp));
+
+    /// <summary>Which triangles an either-side sweep leaves out: a struct, so the per-frame loop neither allocates nor calls through a delegate.</summary>
+    private interface ISweepSkip
+    {
+        bool Skip(in CollisionWorld.Triangle t);
+    }
+
+    private readonly record struct EitherSideSkip(bool SkipSeeThrough, Func<CollisionWorld.Triangle, bool>? Passes) : ISweepSkip
+    {
+        public bool Skip(in CollisionWorld.Triangle t) =>
+            t.Has(CollisionFlags.Passable) || (SkipSeeThrough && t.Has(CollisionFlags.SeeThrough)) || (Passes is not null && Passes(t));
+    }
+
+    private readonly record struct WallSkip(float MaxUp) : ISweepSkip
+    {
+        public bool Skip(in CollisionWorld.Triangle t) =>
+            t.Has(CollisionFlags.Passable) || t.Has(CollisionFlags.SeeThrough) || MathF.Abs(t.Normal.Y) >= MaxUp;
+    }
+
+    private readonly record struct BarrierSkip(float FloorUp, float PlainLevelUp) : ISweepSkip
+    {
+        public bool Skip(in CollisionWorld.Triangle t) =>
+            t.Has(CollisionFlags.Passable) || MathF.Abs(t.Normal.Y) >= (t.Surface is 1 or 2 ? PlainLevelUp : FloorUp);
+    }
+
+    /// <summary>The nearest share of the way a sphere touches a triangle <paramref name="skip"/> keeps, each turned to face the sweep.</summary>
+    private static float? SweepFacing<TSkip>(CollisionWorld world, Vector3 from, Vector3 to, float radius, TSkip skip) where TSkip : struct, ISweepSkip
     {
         var delta = to - from;
         var best = float.MaxValue;
@@ -214,7 +214,7 @@ public static class SpherePhysics
         world.Along(new Vector2(from.X, from.Z), new Vector2(to.X, to.Z), radius + 1, near);
         foreach (var t in near)
         {
-            if (t.Has(CollisionFlags.Passable) || MathF.Abs(t.Normal.Y) >= (t.Surface is 1 or 2 ? plainLevelUp : floorUp))
+            if (skip.Skip(t))
                 continue;
             var facing = Vector3.Dot(delta, t.Normal) <= 0 ? t : t with { Normal = -t.Normal };
             if (SweepPlane(from, delta, radius, facing, out _, out var share) && share < best)

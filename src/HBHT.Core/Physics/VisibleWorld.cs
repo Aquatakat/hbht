@@ -102,25 +102,5 @@ public sealed class VisibleWorld
         return best == float.MaxValue ? null : (best, normal);
     }
 
-    // How far along the line it crosses the triangle, from 0 to 1, or null (Möller–Trumbore, both faces).
-    private static float? Cross(Vector3 from, Vector3 delta, in Triangle t)
-    {
-        var ab = t.B - t.A;
-        var ac = t.C - t.A;
-        var p = Vector3.Cross(delta, ac);
-        var det = Vector3.Dot(ab, p);
-        if (MathF.Abs(det) < 1e-9f)
-            return null;
-        var inverse = 1 / det;
-        var s = from - t.A;
-        var u = Vector3.Dot(s, p) * inverse;
-        if (u < 0 || u > 1)
-            return null;
-        var q = Vector3.Cross(s, ab);
-        var v = Vector3.Dot(delta, q) * inverse;
-        if (v < 0 || u + v > 1)
-            return null;
-        var share = Vector3.Dot(ac, q) * inverse;
-        return share is >= 0 and <= 1 ? share : null;
-    }
+    private static float? Cross(Vector3 from, Vector3 delta, in Triangle t) => RayTriangle.Cross(t.A, t.B, t.C, from, delta);
 }

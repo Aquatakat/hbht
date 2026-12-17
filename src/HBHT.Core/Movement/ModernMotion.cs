@@ -20,8 +20,8 @@ internal sealed class ModernMotion(Body body)
     private ModernRules Rules => body.Rules;
     private float Radius => body.Sphere.Radius;
 
-    /// <inheritdoc cref="PlayerMotion.Falling"/>
-    private const float Falling = PlayerMotion.Falling;
+    /// <inheritdoc cref="Body.Falling"/>
+    private const float Falling = Body.Falling;
 
     /// <summary>How far clear of what he touches he's kept, so the next move starts outside it.</summary>
     private const float Skin = 0.005f;
@@ -185,7 +185,7 @@ internal sealed class ModernMotion(Body body)
         var root = Body.Animate(animation, stopping ? Rules.StopPace : 1, Climb(driven && !stopping));
         if (stopping)
         {
-            // A step whose root goes back a little as it stops, as some actors' walks do, goes back: Math.Clamp threw on it.
+            // A step whose root goes back a little as it stops, as some actors' walks do, goes back.
             root = MathF.Min(root, MathF.Max(0, Rules.StopReach - _stopped));
             _stopped += root;
         }
