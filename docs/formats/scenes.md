@@ -35,6 +35,6 @@ The importer writes each scene into the base plugin, and `hbht scenes <rom> [<in
   - Cut-outs are `MASK` with an `alphaCutoff` of 0.125, where the N64's coverage leaves nothing of a pixel ([rendering](../systems/rendering.md#the-n64-material)).
   - Environment-mapped draws lose their texture, because glTF can't generate texture coordinates.
   - A textured material's `extras` has its Borg1 as `borg1`. The scene's `extras` lists the textures that scroll as `scrollingTextures`, each with its Borg1, width, scroll byte and how many times the scene's instructions load it ([textures](textures.md)).
-- **Names and keys.** `SceneNames` and `ExtrasKeys` (`HBHT.Plugins.Assets`) hold the node, animation and image names above and the extras' keys; `SceneGltf` writes with them, and every reader (`GlbReader`, `SceneExtras`, `ActorClips`) looks by them.
+- **Names and keys.** `SceneNames` and `ExtrasKeys` (`HBHT.Plugins.Assets`) hold the node, animation and image names above and the extras' keys; `SceneGltf` writes with them, and every reader looks by them.
 
 The editor views the imported scenes ([editor](../systems/editor.md)), and [rendering](../systems/rendering.md) has how the runtime draws them.
