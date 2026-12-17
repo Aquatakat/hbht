@@ -235,7 +235,7 @@ public sealed class SpellVisualTests(Na10Import fixture)
         var head = new ParticleHead(new Lcg(), maxParticles: 0x4000, capacity: 0x4000, emitterCapacity: 1000) { Room = new ParticleRoom(1000, 0) };
         var walkers = Enumerable.Range(0, 8).Select(i =>
         {
-            var motion = ActorMotion.For(set, elemental, new Lcg((uint)i + 1))!;
+            var motion = ActorMotion.AsDrawn(set, elemental, new Lcg((uint)i + 1))!;
             motion.Particles = new ActorParticles(head, EmittersOf(set, elemental), new Still());
             return motion;
         }).ToList();

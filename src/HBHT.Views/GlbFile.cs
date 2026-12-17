@@ -77,19 +77,10 @@ public static class GlbFile
         }
         else
         {
-            var basis = Basis.Identity;
-            if (json.TryGetProperty("rotation", out _))
-            {
-                var r = F("rotation");
-                basis = new Basis(new Quaternion(r[0], r[1], r[2], r[3]));
-            }
-            if (json.TryGetProperty("scale", out _))
-            {
-                var c = F("scale");
-                basis = basis.Scaled(new Vector3(c[0], c[1], c[2]));
-            }
-            var t = json.TryGetProperty("translation", out _) ? F("translation") : [0, 0, 0];
-            node.Transform = new Transform3D(basis, new Vector3(t[0], t[1], t[2]));
+            var rest = GlbReader.Rest(json);
+            var r = rest.Rotation;
+            var basis = new Basis(new Quaternion(r.X, r.Y, r.Z, r.W)).Scaled(new Vector3(rest.Scale.X, rest.Scale.Y, rest.Scale.Z));
+            node.Transform = new Transform3D(basis, new Vector3(rest.Translation.X, rest.Translation.Y, rest.Translation.Z));
         }
         if (json.TryGetProperty("children", out var children))
         {

@@ -31,6 +31,7 @@ public static class CollisionGltf
             var node = new JsonObject
             {
                 ["name"] = $"{chunk.Name} borg9 {chunk.Collision}",
+                // Labels for a person reading the glb: nothing reads them.
                 ["extras"] = new JsonObject { ["chunk"] = chunk.Name, ["borg9"] = chunk.Collision },
             };
             var origin = placeInSet ? MapSets.ChunkOrigin(chunk) : Vector3.Zero;

@@ -553,8 +553,9 @@ public partial class RecordBrowser : Control
                 break;
             case (byte[] glb, string animation, string note):
                 SetPreview(_model);
-                _model.Show(glb, animation.Length > 0 ? animation : null, note.Length > 0 ? note : null,
-                    id.Type == RecordTypes.Actor ? plugins.TryGet<ActorRecord>(id) : null);
+                var actor = id.Type == RecordTypes.Actor ? plugins.TryGet<ActorRecord>(id) : null;
+                _model.Show(glb, animation.Length > 0 ? animation : null, note.Length > 0 ? note : null, actor,
+                    actor?.Scene ?? (id.Type == RecordTypes.Scene ? id : (RecordId?)null));
                 break;
         }
     }
@@ -639,7 +640,7 @@ public partial class RecordBrowser : Control
             // Read as the engine reads it, a mod's named states given their positions.
             var actor = plugins.TryGet<ActorRecord>(id);
             var initial = actor?.InitialState ?? 0;
-            var animation = actor?.StateAt(initial) is { } state ? SceneNames.Animation(Convert.ToInt32(state.Animation.Key, 16)) : "";
+            var animation = actor?.StateAt(initial) is { } state ? SceneNames.Animation(state.Animation) : "";
             var note = $"Scene {scene.Key}, in its initial state ({initial})." + (json["head"] is not null ? " Its head isn't drawn here yet." : "");
             return (await File.ReadAllBytesAsync(path), animation, note);
         }

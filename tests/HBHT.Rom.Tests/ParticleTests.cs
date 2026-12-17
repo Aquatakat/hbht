@@ -1,3 +1,4 @@
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 using HBHT.Rom.Borg;
 using HBHT.Rom.Engine;
@@ -29,11 +30,9 @@ public class ParticleTests
                 continue;
             var glb = SceneGltf.Export(scene, archive.Read, listing.Index);
             var json = System.Text.Json.JsonDocument.Parse(glb.AsMemory(20, BitConverter.ToInt32(glb, 12))).RootElement;
-            foreach (var e in json.GetProperty("scenes")[0].GetProperty("extras").GetProperty("particleEmitters").EnumerateArray())
-            {
-                listed++;
-                placed += e.TryGetProperty("node", out _) ? 1 : 0;
-            }
+            listed += scene.ParticleEmitters.Count;
+            placed += json.GetProperty("nodes").EnumerateArray()
+                .Count(n => n.TryGetProperty("name", out var name) && SceneNames.TryEmitter(name.GetString()!, out _));
         }
 
         Assert.Equal((218, 183), (listed, placed));

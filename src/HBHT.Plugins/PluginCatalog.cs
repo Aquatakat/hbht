@@ -17,7 +17,7 @@ public sealed record CatalogEntry(RecordId Id, bool HasRecord, IReadOnlyList<Ass
     /// as a chunk names its Borg9.
     /// </summary>
     public int? Borg => Id.Namespace == RecordId.BaseNamespace && RecordTypes.Info(Id.Type).Key == KeyKind.Borg
-        ? int.Parse(Id.Key.AsSpan(2, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture)
+        ? Id.HexValue
         : Imported;
 
     public AssetFile? Asset(string extension) => Assets.FirstOrDefault(a => a.Extension == extension);
@@ -102,7 +102,7 @@ public sealed class PluginCatalog
     internal static int? BorgOf(JsonNode? id) =>
         id is JsonValue value && value.TryGetValue(out string? text) && RecordId.TryParse(text, out var parsed)
         && parsed.Namespace == RecordId.BaseNamespace && RecordTypes.TryInfo(parsed.Type)?.Key == KeyKind.Borg
-            ? int.Parse(parsed.Key.AsSpan(2, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture)
+            ? parsed.HexValue
             : null;
 
     private static void FindReferences(RecordId from, string path, JsonNode? node, Dictionary<RecordId, List<RecordReference>> references)

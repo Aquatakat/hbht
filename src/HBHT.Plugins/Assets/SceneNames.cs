@@ -52,6 +52,9 @@ public static class SceneNames
     /// <summary>An animation (Borg6 <paramref name="borg6"/>, its archive index).</summary>
     public static string Animation(int borg6) => Name(AnimationPrefix, borg6);
 
+    /// <summary>An animation record's node name (<see cref="RecordId.HexValue"/>, so a mod's named animation throws).</summary>
+    public static string Animation(RecordId animation) => Animation(animation.HexValue);
+
     /// <summary>
     /// How many samples a second an animation has: one a tick, the original's values at each. The exporter writes
     /// sample <c>i</c> at <c>i / 60</c> seconds, and the views have Godot bake the clips at the same rate as they load

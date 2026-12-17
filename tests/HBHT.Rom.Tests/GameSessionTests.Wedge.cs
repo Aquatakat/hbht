@@ -39,7 +39,7 @@ public sealed partial class GameSessionTests
         {
             var (session, _) = StartIn(0, "A22", 46.7f, 40.1f, y: -25.8f, setDown: false);
             var player = session.Trek.Player;
-            session.Trek.PlayerAnimation = ActorMotion.For(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
+            session.Trek.PlayerAnimation = ActorMotion.AsDrawn(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
             for (var i = 0; i < 90; i++)
                 Hold(session, new Vector2(0, 1));
             var crease = player.Sphere.Position;
@@ -111,7 +111,7 @@ public sealed partial class GameSessionTests
         for (var way = 0; way < 8; way++)
         {
             var player = new PlayerMotion(start, inward);
-            var run = ActorMotion.For(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
+            var run = ActorMotion.AsDrawn(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
             var held = 0;
             for (var i = 0; i < 90; i++)
             {
@@ -163,7 +163,7 @@ public sealed partial class GameSessionTests
         new ChunkStreamer(Data.Set, GameState.NewGame(Data.Set), world, set).Update(start);
         var up = Vector2.Normalize(toward - new Vector2(local.X, local.Z));
         var player = new PlayerMotion(start, up) { Pace = pace };
-        var run = ActorMotion.For(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
+        var run = ActorMotion.AsDrawn(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
         var top = start.Y;
         for (var i = 0; i < 600; i++)
         {

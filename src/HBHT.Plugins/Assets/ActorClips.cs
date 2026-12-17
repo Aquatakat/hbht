@@ -36,7 +36,7 @@ public sealed class ActorClips
 
     /// <summary>The Borg6 <paramref name="animation"/>'s clip, or null if the scene has none of it.</summary>
     public ActorClip? Clip(RecordId animation) =>
-        _clips.GetValueOrDefault(Convert.ToInt32(animation.Key, 16));
+        _clips.GetValueOrDefault(animation.HexValue);
 
     /// <summary>The scene's clips for an actor rooted at <paramref name="rootTransform"/>, or null if no plugin has its asset.</summary>
     public static ActorClips? For(PluginSet plugins, RecordId scene, int rootTransform) =>
@@ -89,18 +89,15 @@ public sealed class ActorClips
             if (rootNode < 0)
                 return null;
             float[]? translation = null, rotation = null, scale = null;
-            var samplers = animation.GetProperty("samplers");
-            foreach (var channel in animation.GetProperty("channels").EnumerateArray())
+            foreach (var channel in GlbReader.Channels(animation))
             {
-                var target = channel.GetProperty("target");
-                if (!target.TryGetProperty("node", out var n) || n.GetInt32() != rootNode)
+                if (channel.Node != rootNode)
                     continue;
-                var output = samplers[channel.GetProperty("sampler").GetInt32()].GetProperty("output").GetInt32();
-                switch (target.GetProperty("path").GetString())
+                switch (channel.Path)
                 {
-                    case "translation": translation = file.Floats(output); break;
-                    case "rotation": rotation = file.Floats(output); break;
-                    case "scale": scale = file.Floats(output); break;
+                    case GlbReader.Translation: translation = file.Floats(channel.Keys); break;
+                    case GlbReader.Rotation: rotation = file.Floats(channel.Keys); break;
+                    case GlbReader.Scale: scale = file.Floats(channel.Keys); break;
                 }
             }
             if (translation is null)
@@ -122,7 +119,11 @@ public sealed class ActorClips
         }
     }
 
-    /// <summary><paramref name="v"/> turned by <paramref name="q"/>, in single precision as Godot turns a vector by a quaternion.</summary>
+    /// <summary>
+    /// <paramref name="v"/> turned by <paramref name="q"/>, in single precision as Godot turns a vector by a quaternion. The root's pivot
+    /// turned so is what the views' <c>ActorAnimator.HoldRoot</c> and <see cref="SceneSkeleton.Locator"/> negate to hold the root: a
+    /// change to one is a change to all three. Each keeps its own float order, as root motion is compared bit for bit.
+    /// </summary>
     private static Vector3 Turn(Quaternion q, Vector3 v)
     {
         var u = new Vector3(q.X, q.Y, q.Z);

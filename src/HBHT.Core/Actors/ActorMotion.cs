@@ -40,19 +40,12 @@ public sealed class ActorMotion : IActorMotion
     }
 
     /// <summary>
-    /// The actor's motion, from its scene's asset, or null if no plugin has the asset or the scene has no animations, as
-    /// the runtime then draws it still.
-    /// </summary>
-    public static ActorMotion? For(PluginSet plugins, ActorRecord actor, IRandom rolls) =>
-        ActorClips.For(plugins, actor.Scene, actor.RootTransform) is { Animated: true } clips ? new ActorMotion(actor, clips, rolls) : null;
-
-    /// <summary>
     /// The actor's motion as the views draw it (<c>Models.InstantiateActor</c>), with its locators: for a scene with animations, moving
     /// or still, which the views give an animator; null for one without, or with no asset, which they draw still. The core owns it, and
     /// the views pose its scene where it stands (Start Early).
     /// </summary>
     public static ActorMotion? AsDrawn(PluginSet plugins, ActorRecord actor, IRandom rolls) =>
-        ActorScenes.Of(plugins).Get(actor.Scene) is { Plays: true } scene
+        ActorScenes.Of(plugins).Get(actor.Scene) is { HasAnimator: true } scene
             ? new ActorMotion(actor, scene.Clips(actor.RootTransform), rolls, scene.Skeleton)
             : null;
 
@@ -205,7 +198,7 @@ public sealed class ActorMotion : IActorMotion
             _posed = (Machine.State, Machine.Clock);
     }
 
-    private int Borg6(int state) => Convert.ToInt32(_actor.StateAt(state)!.Animation.Key, 16);
+    private int Borg6(int state) => _actor.StateAt(state)!.Animation.HexValue;
 
     /// <summary>A state's length in ticks: its clip's, or 1 for an animation the scene doesn't have.</summary>
     private int Length(int state) => _actor.StateAt(state) is { } s ? _clips.Clip(s.Animation)?.Length ?? 1 : 1;
