@@ -133,7 +133,7 @@ internal static class CharacterImporter
     /// <summary>
     /// The dialogue entity table's entities, with their portraits and bodies and no sheet, but the twins (<see cref="DbRecordIds.Twins"/>).
     /// The five without a portrait get the code's fallback at run time, and a bat for a body. Each notices the party at 10
-    /// (<see cref="DialoguePerception"/>). None trains as anyone (<see cref="EntityRecord.TrainsAs"/>): 1.0's training reads the entity
+    /// (<see cref="EntityRecord.DialoguePerception"/>). None trains as anyone (<see cref="EntityRecord.TrainsAs"/>): 1.0's training reads the entity
     /// DB at a dialogue entity's place in its own table (<c>Trainer.From</c>, 0x80050a70, from <c>GetIdIndex</c>, 0x8006cbf8, which for
     /// a <c>0x14</c> searches <c>DialogEntityList</c>, 0x800e0d00), so Fyrsil, 28th, taught as STUG02, the entity DB's 28th, a slip
     /// the port doesn't keep: he teaches nothing (importer 83).
@@ -150,16 +150,10 @@ internal static class CharacterImporter
             .. db.DialogEntities
                 .Where(e => !DbRecordIds.Twins.ContainsKey(e.Id.Value) && DbRecordIds.For(e.Id) is not null)
                 .Select(e => new EntityRecord(DbRecordIds.For(e.Id)!.Value, e.Name,
-                    portraits.TryGetValue(e.Id, out var portrait) ? portrait : null, DialoguePerception, bodies.GetValueOrDefault(e.Id, fallback)))
+                    portraits.TryGetValue(e.Id, out var portrait) ? portrait : null, EntityRecord.DialoguePerception, bodies.GetValueOrDefault(e.Id, fallback)))
                 .DistinctBy(e => e.Id),
         ];
     }
-
-    /// <summary>
-    /// How far one from the dialogue entity table notices the party: 10, the port's (<c>Wanderers.DialoguePerception</c>), as the
-    /// original's own entity check (<c>EntityDB::GetPerception</c>) reads past the entity DB for one.
-    /// </summary>
-    internal const int DialoguePerception = 10;
 
     /// <summary>
     /// The entity list positions whose sheets <c>SaveEntity::GetSlot</c> keeps in slots 4 to 8 (a jump

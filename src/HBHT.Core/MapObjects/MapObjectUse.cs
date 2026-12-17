@@ -59,7 +59,7 @@ public interface IMapObjectHost
 /// the object again, so the next step follows; so does closing a door's trap's damage, which then opens it.
 /// </para>
 /// <para>
-/// Monster parties, which A also reaches, come with their wanderers (M2's fifth session). Camera
+/// Npcs and encounters, which A also reaches, are the wanderers' (<see cref="Trek.TrekLoop.UseNearest"/> adds the body A reaches). Camera
 /// objects take the camera (<see cref="Camera"/>).
 /// </para>
 /// </remarks>
@@ -244,27 +244,29 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
         return best;
     }
 
+    /// <summary>
+    /// How near the middle of a player of <paramref name="playerRadius"/> must be to a map object to use it with A
+    /// (<c>gVoxelProxFuncs</c>): a container's reach past the player's sphere, another's radius; null for a kind A doesn't use
+    /// this way (npcs and encounters are the wanderers', <see cref="Trek.Wanderers.Reaches"/>).
+    /// </summary>
+    public static float? UseRange(MapObject o, float playerRadius) => o switch
+    {
+        ContainerObject c => c.Reach + playerRadius,
+        TeleporterObject or TripwireObject or ScriptObject or SavePointObject => o.Radius,
+        _ => null,
+    };
+
     // gVoxelProxFuncs.
     private bool InReach(LoadedMap map, MapObject o, Vector3 at, float radius, float? farther)
     {
-        var distance = Vector3.Distance(o.Position, at);
-        bool Within(float reach) => distance <= (farther ?? reach);
+        if (UseRange(o, radius) is not { } reach || Vector3.Distance(o.Position, at) > (farther ?? reach))
+            return false;
         return o switch
         {
-            ContainerObject c => Within(c.Reach + radius) && map.Container(o.Index)!.Usable(Flags),
-            TeleporterObject or TripwireObject or ScriptObject => Within(o.Radius) && Holds(o.Enabled),
-            SavePointObject => Within(o.Radius),
-            _ => false,
+            ContainerObject => map.Container(o.Index)!.Usable(Flags),
+            SavePointObject => true,
+            _ => Holds(o.Enabled),
         };
-    }
-
-    /// <summary>A pressed in trek: uses what the player reaches, if anything. False if nothing.</summary>
-    public bool UseNearest(LoadedMap map, Vector3 at, Vector2 heading, float radius, (PartyObject Party, Vector3 At, float Distance)? body = null)
-    {
-        if (Popup is not null || Reach(map, at, heading, radius, body) is not { } o)
-            return false;
-        Use(map, o);
-        return true;
     }
 
     /// <summary>Uses an object, as A does (<c>gVoxelUseFuncs</c>).</summary>

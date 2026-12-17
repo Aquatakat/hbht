@@ -24,12 +24,6 @@ public sealed class Wanderers(PluginSet plugins)
     public const int OriginalLimit = 39;
 
     /// <summary>
-    /// The perception of one from the original's dialogue entity table (<c>EntityDB::GetPerception</c>), which the importer gives
-    /// those entities (docs/systems/characters.md#the-records), and a wanderer whose entity no plugin has.
-    /// </summary>
-    public const int DialoguePerception = 10;
-
-    /// <summary>
     /// How far from what the camera looks at wanderers move and animate under Object Distance's 2× and 3×, the port's own,
     /// the user's choice: well past where they're drawn (<see cref="Scenes.ObjectDistance.Bodies"/>, 40 and 60), so one
     /// that comes into view is already wandering rather than standing where it stopped.
@@ -91,7 +85,7 @@ public sealed class Wanderers(PluginSet plugins)
             var rules = RulesOf(party.Wanderers ?? WanderersRecord.Default);
             var entity = plugins.TryGet<EntityRecord>(party.Entity);
             var perception = rules.Notice.Stat is { } stat && entity?.Sheet is { } sheet ? sheet.Attribute(stat)
-                : entity?.Perception ?? DialoguePerception;
+                : entity?.Perception ?? EntityRecord.DialoguePerception;
             var wanderer = new Wanderer(map, party, look, body, perception, rules) { Sounds = record.Sounds };
             wanderer.Take(home);
             wanderer.Resume();
@@ -151,11 +145,11 @@ public sealed class Wanderers(PluginSet plugins)
     /// <param name="party">The party, whose best Stealth hides him; null for none.</param>
     /// <param name="random">The wandering stream.</param>
     /// <param name="fogTime">How thick the weather's fog is, 0 to 1.</param>
+    /// <param name="peaceful">No hunter notices him (<see cref="SessionSettings.Peaceful"/>).</param>
     /// <returns>
     /// The hunters that catch the player: an encounter's ambush, starting a battle, or a hunting npc's talk (<see cref="PartyObject.Hunts"/>,
     /// the port's own).
     /// </returns>
-    /// <param name="peaceful">No hunter notices him (<see cref="SessionSettings.Peaceful"/>).</param>
     public IReadOnlyList<Wanderer> Tick(CollisionWorld world, Vector3 player, int playerRequest, Party? party, IRandom random, float fogTime = 0,
         bool peaceful = false)
     {

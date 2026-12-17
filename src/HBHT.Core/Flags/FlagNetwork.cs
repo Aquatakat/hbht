@@ -140,8 +140,8 @@ public sealed class FlagNetwork
 
     /// <summary>
     /// The journal entries in the order they were added, which the journal lists them in. The original lists them in
-    /// its table's order, and its saves keep only the flags; the port keeps the order, which the user chose
-    /// (Oct 3, 2026). An entry whose flag clears stays in its place, and the journal shows it if it's set again.
+    /// its table's order, and its saves keep only the flags; the port keeps the order, the user's choice.
+    /// An entry whose flag clears stays in its place, and the journal shows it if it's set again.
     /// </summary>
     public IReadOnlyList<RecordId> JournalOrder => _journalOrder;
 
@@ -294,8 +294,8 @@ public sealed class FlagNetwork
 
     /// <summary>
     /// Sets every plain flag and brings the derived flags up to date, as loading a save does
-    /// (<c>LoadGameState</c>). Journal flags that turn on add their entries, but none is left the newest:
-    /// the user found the original's journal highlights nothing just after loading (Oct 17, 2026).
+    /// (<c>LoadGameState</c>). Journal flags that turn on add their entries, but none is left the newest,
+    /// as the original's journal highlights nothing just after loading.
     /// </summary>
     /// <param name="journal">
     /// The journal's order as saved. Entries that turn on and aren't in it, as from a save made before the port kept

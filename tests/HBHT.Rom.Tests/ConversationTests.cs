@@ -806,10 +806,12 @@ public sealed class ConversationTests(Na10Import fixture)
     public void UsingTheBodyTalksToItsParty()
     {
         var (use, map, party, host) = Reaching(Far);
-        Assert.False(use.UseNearest(map, Player, Vector2.UnitX, 0.5f));
+        Assert.Null(use.Reach(map, Player, Vector2.UnitX, 0.5f));
         Assert.Empty(host.Talks);
 
-        Assert.True(use.UseNearest(map, Player, Vector2.UnitX, 0.5f, (party, new Vector3(2, 0, 0), 2)));
+        var reached = use.Reach(map, Player, Vector2.UnitX, 0.5f, (party, new Vector3(2, 0, 0), 2));
+        Assert.NotNull(reached);
+        use.Use(map, reached);
         Assert.Same(party, Assert.Single(host.Talks));
     }
 

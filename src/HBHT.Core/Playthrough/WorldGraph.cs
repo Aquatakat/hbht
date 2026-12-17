@@ -288,13 +288,7 @@ public sealed partial class WorldGraph
     }
 
     /// <summary>How near the player's sphere must be to use an object, or null for a type he doesn't use by walking up to it.</summary>
-    public static float? UseRange(MapObject o) => o switch
-    {
-        ContainerObject c => c.Reach + PlayerMotion.Radius,
-        TeleporterObject or TripwireObject or ScriptObject or SavePointObject => o.Radius,
-        PartyObject => PartyTalkRange,
-        _ => null,
-    };
+    public static float? UseRange(MapObject o) => o is PartyObject ? PartyTalkRange : MapObjectUse.UseRange(o, PlayerMotion.Radius);
 
     /// <summary>
     /// How near the sphere of the player gets to the middle of an npc or encounter that talks to him: its body's scaled radius plus his

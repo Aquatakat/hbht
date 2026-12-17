@@ -11,7 +11,7 @@ namespace HBHT.Plugins.Records;
 /// <param name="Portrait">The image beside what it says (<c>EntityDB::GetPortrait</c>).</param>
 /// <param name="Perception">
 /// How far it notices the party in trek, in world units: where it notices a walking player in clear weather (<c>EntityBody.Perception</c>, <c>0x8006C56C</c>); 10 or 0 (<c>EntityDB::GetPerception</c>); 10 for one from the dialogue entity table
-/// (<c>Wanderers.DialoguePerception</c>).
+/// (<see cref="DialoguePerception"/>).
 /// </param>
 /// <param name="Body">How it stands in the world, as a wanderer or a cut-scene's actor.</param>
 /// <param name="Sounds">
@@ -40,6 +40,12 @@ public sealed record EntityRecord(
     bool TrainsFree = false,
     [property: RefersTo(RecordTypes.Entity)] RecordId? TrainsAs = null)
 {
+    /// <summary>
+    /// The perception of one from the original's dialogue entity table, which the importer gives those entities, and of a wanderer whose
+    /// entity no plugin has: 10, as the original's entity check (<c>EntityDB::GetPerception</c>) reads past the entity DB for one.
+    /// </summary>
+    public const int DialoguePerception = 10;
+
     /// <summary>Its sheet, for an entity the rules need to fight, join or train: an <see cref="InvalidOperationException"/> without one.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public EntitySheet CharacterSheet => Sheet ?? throw new InvalidOperationException($"{Name} ({Id}) has no character sheet, so it can't fight or join.");
