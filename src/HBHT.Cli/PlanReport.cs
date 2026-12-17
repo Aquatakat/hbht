@@ -139,7 +139,7 @@ internal static partial class PlanReport
 
         public bool Failed => _notInOne > 0 || _checks.Any(c => c.Failures.Count > 0);
 
-        public void Visit(HBHT.Core.Playthrough.PlaythroughHost host, TapeTick tick)
+        public void Visit(HBHT.Core.Headless.HeadlessHost host, TapeTick tick)
         {
             var drawing = host.Session.Drawing;
             if (drawing != _drawing)

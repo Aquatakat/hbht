@@ -1,5 +1,5 @@
 using System.Numerics;
-using HBHT.Core.Playthrough;
+using HBHT.Core.Headless;
 using HBHT.Plugins;
 using HBHT.Plugins.Saves;
 
@@ -46,7 +46,7 @@ public sealed record TapeReplayResult(int Segment, long Played, long OnTape, lon
 
 /// <summary>
 /// Plays a segment of a recording again headless (docs/systems/cameras.md, the camera recordings): its start loaded, its session made as
-/// the runtime made it, and each tick fed what the runtime's was (<see cref="PlaythroughHost.ReplayTape"/>), checked against the tape
+/// the runtime made it, and each tick fed what the runtime's was (<see cref="HeadlessHost.ReplayTape"/>), checked against the tape
 /// after it. Optionally writes the camera log (<see cref="CameraLog"/>) as it goes, as often as asked, with the player's notes in it.
 /// </summary>
 public static class TapeReplay
@@ -61,7 +61,7 @@ public static class TapeReplay
     /// is checked against the tape, the camera being what's compared.
     /// </param>
     public static TapeReplayResult Run(PluginSet plugins, string tapePath, TextWriter? log = null, int logEvery = 1,
-        Action<PlaythroughHost, TapeTick>? visit = null, Func<SessionSettings, SessionSettings>? retune = null, bool samePath = false, SessionRecording? recording = null)
+        Action<HeadlessHost, TapeTick>? visit = null, Func<SessionSettings, SessionSettings>? retune = null, bool samePath = false, SessionRecording? recording = null)
     {
         var (header, ticks) = SessionTape.Read(tapePath);
         var folder = Path.GetDirectoryName(Path.GetFullPath(tapePath))!;
@@ -70,7 +70,7 @@ public static class TapeReplay
         var saves = CopySaves(header.SavesFolder);
         try
         {
-            var host = PlaythroughHost.ReplayTape(game, header, saves, retune, samePath, header.SearchesTaped ? SessionTape.Searches(tapePath) : null, recording);
+            var host = HeadlessHost.ReplayTape(game, header, saves, retune, samePath, header.SearchesTaped ? SessionTape.Searches(tapePath) : null, recording);
             var playerOff = 0f;
             var camera = new CameraLog();
             if (log is not null)

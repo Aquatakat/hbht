@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using HBHT.Core.Flags;
+using HBHT.Core.Headless;
 using HBHT.Plugins;
 using HBHT.Plugins.Saves;
 
@@ -155,7 +156,7 @@ public static class Trunk
     /// Plays the trunk from the host's game to <paramref name="goal"/> (the ending), with a save before every step and a ledger on the host,
     /// and writes its saves, its report and its manifest to <paramref name="folder"/>.
     /// </summary>
-    public static TrunkManifest Run(PlaythroughHost host, QuestModel model, WorldGraph graph, string folder, Goal? goal = null,
+    public static TrunkManifest Run(HeadlessHost host, QuestModel model, WorldGraph graph, string folder, Goal? goal = null,
         RunOptions? options = null, Action<string>? progress = null)
     {
         folder = Path.GetFullPath(folder);

@@ -1,5 +1,6 @@
 using HBHT.Core;
 using HBHT.Core.Flags;
+using HBHT.Core.Headless;
 using HBHT.Core.Playthrough;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -41,14 +42,14 @@ public sealed class PlaythroughEngineActionsTests(Na10Import fixture, ITestOutpu
         }
     }
 
-    private Playthrough Run(PlaythroughHost host, Goal goal, RunOptions? options = null)
+    private Playthrough Run(HeadlessHost host, Goal goal, RunOptions? options = null)
     {
         var (model, graph) = Built;
         return new Playthrough(host, model.ForRun(), graph, goal, (options ?? RunOptions.Default) with { Saves = _saves }) { Progress = output.WriteLine };
     }
 
     /// <summary>A new game with the player set down a little way from a map object, its opening not played.</summary>
-    private PlaythroughHost Near(RecordId mapObject, Action<GameState>? setUp = null, float off = 4)
+    private HeadlessHost Near(RecordId mapObject, Action<GameState>? setUp = null, float off = 4)
     {
         var chunk = Data.Set.Get<ChunkRecord>(ChunkRecord.ChunkOf(mapObject));
         var o = chunk.Object(ChunkRecord.NumberOf(mapObject)!.Value)!;
@@ -56,7 +57,7 @@ public sealed class PlaythroughEngineActionsTests(Na10Import fixture, ITestOutpu
             new System.Numerics.Vector2(-1, 0), SetDown: true);
         var game = GameState.NewGame(Data.Set);
         setUp?.Invoke(game);
-        var host = PlaythroughHost.From(game, start: start, opening: false);
+        var host = HeadlessHost.From(game, start: start, opening: false);
         Assert.Equal(HostRun.Done, host.RunUntilControl(600));
         return host;
     }
@@ -119,7 +120,7 @@ public sealed class PlaythroughEngineActionsTests(Na10Import fixture, ITestOutpu
         var second = RecordId.Parse("seasons:flag/second");
         var model = QuestModel.Build(set);
         Assert.Equal(336 * Core.Calendar.GameClock.Day - 1, model.Flags.Horizon(model.Flags.Handle(second)));
-        var host = PlaythroughHost.NewGame(set);
+        var host = HeadlessHost.NewGame(set);
         Assert.Equal(HostRun.Done, host.RunUntilControl(60 * 60 * 5));
         Assert.False(host.Game.Flags.Get(second));
         var start = host.Clock.Ticks;
@@ -280,7 +281,7 @@ public sealed class PlaythroughEngineActionsTests(Na10Import fixture, ITestOutpu
     [Fact]
     public void TheHelpMenuIsReadFromTheSystemTab()
     {
-        var host = PlaythroughHost.NewGame(Data.Set);
+        var host = HeadlessHost.NewGame(Data.Set);
         Assert.Equal(HostRun.Done, host.RunUntilControl(60 * 60 * 5));
         var run = Run(host, new FlagGoal(Ids.Flag(3759)));
         var help = run.Model.Actions.Single(a => a.Kind == ActionKind.Help);
@@ -310,7 +311,7 @@ public sealed class PlaythroughEngineActionsTests(Na10Import fixture, ITestOutpu
 
         // Before Rooughah, in Terminor, at the fighters' shop (STTE02, 8/A07/2): the item a step is to buy comes first, though it gains
         // the party least of the stock; then what's better.
-        var host = PlaythroughHost.From(AtStorySave('D'));
+        var host = HeadlessHost.From(AtStorySave('D'));
         Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
         var outfitting = new Outfitting();
         host.Menus = new Levelling(outfitting);
@@ -341,7 +342,7 @@ public sealed class PlaythroughEngineActionsTests(Na10Import fixture, ITestOutpu
     {
         // After the opening it's a little past noon: night (5283) comes in about nine
         // hours, which a cover run waits for where the player stands once nothing else is live.
-        var host = PlaythroughHost.NewGame(Data.Set);
+        var host = HeadlessHost.NewGame(Data.Set);
         Assert.Equal(HostRun.Done, host.RunUntilControl(60 * 60 * 5));
         Assert.False(host.Game.Flags.Get(Ids.Flag(5283)));
         var start = host.Clock.Ticks;

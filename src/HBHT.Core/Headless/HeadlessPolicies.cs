@@ -7,7 +7,7 @@ using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
-namespace HBHT.Core.Playthrough;
+namespace HBHT.Core.Headless;
 
 /// <summary>What the host hands trek for a tick: the stick, and the presses delivered before it, in order.</summary>
 public readonly record struct TickInput(PlayerInput Stick, IReadOnlyList<MenuAction> Presses)
@@ -23,7 +23,7 @@ public readonly record struct TickInput(PlayerInput Stick, IReadOnlyList<MenuAct
 public interface IInputPolicy
 {
     /// <summary>This tick's input, asked once a tick in trek before the session ticks.</summary>
-    TickInput Next(PlaythroughHost host);
+    TickInput Next(HeadlessHost host);
 }
 
 /// <summary>Nobody at the controls.</summary>
@@ -31,7 +31,7 @@ public sealed class NoInput : IInputPolicy
 {
     public static readonly NoInput Instance = new();
 
-    public TickInput Next(PlaythroughHost host) => TickInput.None;
+    public TickInput Next(HeadlessHost host) => TickInput.None;
 }
 
 /// <summary>Where a page the host turns is shown.</summary>
@@ -56,7 +56,7 @@ public enum PageSource
 /// The nodes of the choices already taken at this page's node since the script started (<see cref="ScriptLine.Node"/>): a loop back to the
 /// page brings up again those a backdrop or the help menu shows, where a conversation hides them.
 /// </param>
-public sealed record ChoiceContext(PlaythroughHost Host, PageSource Source, ScriptRecord Script, ScriptPage Page, IReadOnlySet<int> Taken);
+public sealed record ChoiceContext(HeadlessHost Host, PageSource Source, ScriptRecord Script, ScriptPage Page, IReadOnlySet<int> Taken);
 
 /// <summary>
 /// How conversations, signs, backdrops and cut-scenes' pages are read: how long each shows before it's pressed on, and which choice a
@@ -95,7 +95,7 @@ public sealed class FirstChoice : IConversationPolicy
 
 /// <summary>
 /// Who plays a battle (layer 5's seam): asked as it begins, every tick it runs before the session ticks it, and as it ends. It plays by
-/// the stick it returns, which the battle reads in a turn the player plays, and by pressing (<see cref="PlaythroughHost.Press"/>) or acting
+/// the stick it returns, which the battle reads in a turn the player plays, and by pressing (<see cref="HeadlessHost.Press"/>) or acting
 /// on the battle as the combat AI does. The default wins outright (<see cref="WinOutright"/>).
 /// </summary>
 public interface IBattlePolicy
@@ -104,20 +104,20 @@ public interface IBattlePolicy
     /// Trek has cued a battle and faded out, and it's about to begin (<see cref="GameSession.BeginBattle"/>): the last moment the game stands in
     /// trek, where a save can be made.
     /// </summary>
-    void Cued(PlaythroughHost host, BattleSetup setup)
+    void Cued(HeadlessHost host, BattleSetup setup)
     {
     }
 
     /// <summary>The battle has begun on its arena (<see cref="Transition.StartedBattle"/>).</summary>
-    void Begin(PlaythroughHost host, Battle battle)
+    void Begin(HeadlessHost host, Battle battle)
     {
     }
 
     /// <summary>A tick of the battle, before the session steps it: the stick for a turn the player plays.</summary>
-    PlayerInput Tick(PlaythroughHost host, Battle battle);
+    PlayerInput Tick(HeadlessHost host, Battle battle);
 
     /// <summary>The battle is over and its arena gone (<see cref="Transition.EndBattle"/>); its <see cref="Battle.Outcome"/> is set.</summary>
-    void End(PlaythroughHost host, Battle battle)
+    void End(HeadlessHost host, Battle battle)
     {
     }
 }
@@ -132,7 +132,7 @@ public sealed class WinOutright : IBattlePolicy
 {
     public static readonly WinOutright Instance = new();
 
-    public PlayerInput Tick(PlaythroughHost host, Battle battle)
+    public PlayerInput Tick(HeadlessHost host, Battle battle)
     {
         host.WinBattleOutright();
         return new PlayerInput(Vector2.Zero);
@@ -141,16 +141,16 @@ public sealed class WinOutright : IBattlePolicy
 
 /// <summary>
 /// What's done in the pause menu, opened as a container's loot, a shop, training, the post-battle windows, Start or a battle's pause, and
-/// in trek's popups. The host asks for a press each time the menu takes one (<see cref="PlaythroughHost.MenuPressGap"/> ticks apart), and
+/// in trek's popups. The host asks for a press each time the menu takes one (<see cref="HeadlessHost.MenuPressGap"/> ticks apart), and
 /// presses it as the player would; <see cref="MenuAction.None"/> waits.
 /// </summary>
 public interface IMenuPolicy
 {
     /// <summary>The next press for the open menu.</summary>
-    MenuAction Press(PlaythroughHost host, PauseMenu menu);
+    MenuAction Press(HeadlessHost host, PauseMenu menu);
 
     /// <summary>Which of a trek popup's choices to take, from 0, or null to back out with B. A message is closed with A whatever this says.</summary>
-    int? Popup(PlaythroughHost host, TrekPopup popup);
+    int? Popup(HeadlessHost host, TrekPopup popup);
 }
 
 /// <summary>
@@ -170,7 +170,7 @@ public sealed class TakeLootLeaveTheRest : IMenuPolicy
     /// <summary>A loot window whose next stack wouldn't go, which is left with what's on it.</summary>
     private BarterMenu? _gaveUp;
 
-    public MenuAction Press(PlaythroughHost host, PauseMenu menu)
+    public MenuAction Press(HeadlessHost host, PauseMenu menu)
     {
         if (menu.Tab != PauseTab.Party)
             return MenuAction.Back;
@@ -212,5 +212,5 @@ public sealed class TakeLootLeaveTheRest : IMenuPolicy
         return MenuAction.Accept;
     }
 
-    public int? Popup(PlaythroughHost host, TrekPopup popup) => 0;
+    public int? Popup(HeadlessHost host, TrekPopup popup) => 0;
 }

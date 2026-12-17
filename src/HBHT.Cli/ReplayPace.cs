@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using HBHT.Core.Playthrough;
+using HBHT.Core.Headless;
 using HBHT.Core.Recording;
 
 /// <summary>
@@ -11,7 +11,7 @@ internal static class ReplayPace
 {
     private static readonly bool On = Environment.GetEnvironmentVariable("HBHT_REPLAY_PACE") is not null;
 
-    public static Action<PlaythroughHost, TapeTick>? Wrap(Action<PlaythroughHost, TapeTick>? visit)
+    public static Action<HeadlessHost, TapeTick>? Wrap(Action<HeadlessHost, TapeTick>? visit)
     {
         if (!On)
             return visit;

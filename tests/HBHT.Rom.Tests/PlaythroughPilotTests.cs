@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Numerics;
 using HBHT.Core;
 using HBHT.Core.Combat;
+using HBHT.Core.Headless;
 using HBHT.Core.Playthrough;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -9,7 +10,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The playthrough bot's pilot (docs/systems/playthrough.md, layer 4) on NA 1.0's data, through a real <see cref="PlaythroughHost"/>
+/// The playthrough bot's pilot (docs/systems/playthrough.md, layer 4) on NA 1.0's data, through a real <see cref="HeadlessHost"/>
 /// session: from a new game played to trek, it walks to an npc and talks, goes through a door to open a chest, takes a wanted choice,
 /// and plays the story on from where the opening leaves the player to the Goblin Ambush and Oriana's hut. The walk graphs come from the
 /// cache the world graph's tests keep under the temp folder.
@@ -31,14 +32,14 @@ public sealed class PlaythroughPilotTests(Na10Import fixture, ITestOutputHelper 
     }
 
     /// <summary>A new game played to trek at Overworld I08, where nothing more comes to the player.</summary>
-    private static PlaythroughHost NewGame(PluginSet plugins)
+    private static HeadlessHost NewGame(PluginSet plugins)
     {
-        var host = PlaythroughHost.NewGame(plugins);
+        var host = HeadlessHost.NewGame(plugins);
         Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
         return host;
     }
 
-    private StepOutcome Run(PlaythroughHost host, PilotStep step, long most, PilotOptions? options = null)
+    private StepOutcome Run(HeadlessHost host, PilotStep step, long most, PilotOptions? options = null)
     {
         var wall = Stopwatch.StartNew();
         var outcome = new Pilot(Graph, options).Run(host, step, most);
@@ -66,7 +67,7 @@ public sealed class PlaythroughPilotTests(Na10Import fixture, ITestOutputHelper 
     /// leg of the route to <paramref name="target"/>, facing along it. Everything out of where the opening leaves the player goes through
     /// the story (Edur's cut-scene, the ambush, Oriana's hut, whose door is locked), so a walk anywhere else begins nearer.
     /// </summary>
-    private PlaythroughHost Short(RecordId target, float back)
+    private HeadlessHost Short(RecordId target, float back)
     {
         var played = NewGame(Data.Set);
         var leg = Graph.Route(played.Game, target).Route!.Legs[0];
@@ -80,7 +81,7 @@ public sealed class PlaythroughPilotTests(Na10Import fixture, ITestOutputHelper 
         var on = w[Math.Min(i + 3, w.Count - 1)] - at;
         var heading = Vector2.Normalize(new Vector2(on.X, on.Z));
         output.WriteLine($"begun at {chunk.Name} {at}, {walked:0} units of walking short of {(leg.Teleporter is { } t ? t : target)}");
-        return PlaythroughHost.From(played.Game, start: new GameStart(set, chunk.Name, at - set.Origin(chunk) + Vector3.UnitY, heading, SetDown: true),
+        return HeadlessHost.From(played.Game, start: new GameStart(set, chunk.Name, at - set.Origin(chunk) + Vector3.UnitY, heading, SetDown: true),
             opening: false);
     }
 
@@ -155,7 +156,7 @@ public sealed class PlaythroughPilotTests(Na10Import fixture, ITestOutputHelper 
         // goes by trek's touch, not the flag, so it walks into the room from the next chunk.
         var tripwire = Ids.MapObject(4, "E03", 0);
         var set = Data.Set.Get<MapSetRecord>(RecordId.Decimal(RecordTypes.MapSet, 4));
-        var host = PlaythroughHost.From(GameState.NewGame(Data.Set), start: new GameStart(set, "E05", new Vector3(6.9f, 1, 13.2f), new Vector2(0, -1), SetDown: true),
+        var host = HeadlessHost.From(GameState.NewGame(Data.Set), start: new GameStart(set, "E05", new Vector3(6.9f, 1, 13.2f), new Vector2(0, -1), SetDown: true),
             opening: false);
         var flag = Ids.Flag(33);
         host.Ledger = new HBHT.Core.Flags.FlagLedger(host.Game.Flags.Count);
@@ -169,12 +170,12 @@ public sealed class PlaythroughPilotTests(Na10Import fixture, ITestOutputHelper 
     }
 
     /// <summary>A new game's state, with the player set down a little way from Yeraza, facing her.</summary>
-    private PlaythroughHost NearYeraza()
+    private HeadlessHost NearYeraza()
     {
         var chunk = Data.Set.Get<ChunkRecord>(ChunkRecord.ChunkOf(Yeraza));
         var npc = Data.Objects[Yeraza];
         var start = new GameStart(Data.Set.Get<MapSetRecord>(chunk.MapSet), chunk.Name, npc.Position + new Vector3(4, 2, 0), new Vector2(-1, 0), SetDown: true);
-        return PlaythroughHost.From(GameState.NewGame(Data.Set), start: start, opening: false);
+        return HeadlessHost.From(GameState.NewGame(Data.Set), start: start, opening: false);
     }
 
     [Fact]
@@ -242,18 +243,18 @@ public sealed class PlaythroughPilotTests(Na10Import fixture, ITestOutputHelper 
     private static bool Open(GameState game, RecordId id, MapObject o) => WorldGraph.ObjectGates(id, o).All(g => !g.Closed(game.Flags));
 
     /// <summary>The nearest of some map objects to where the player stands, on foot, by the world graph's route.</summary>
-    private RecordId Nearest(PlaythroughHost host, IEnumerable<RecordId> objects) =>
+    private RecordId Nearest(HeadlessHost host, IEnumerable<RecordId> objects) =>
         objects.Select(id => (Id: id, Route: Graph.Route(host.Game, PlaceOf(host), id).Route)).Where(r => r.Route is not null)
             .OrderBy(r => r.Route!.Length).First().Id;
 
-    private static Place PlaceOf(PlaythroughHost host) => new(host.Session.Trek.Chunks.MapSet.Id, host.Session.Trek.Player.Feet);
+    private static Place PlaceOf(HeadlessHost host) => new(host.Session.Trek.Chunks.MapSet.Id, host.Session.Trek.Player.Feet);
 
     /// <summary>
     /// What leads the story on from where the opening leaves the player, read from the data: every map object that starts the Goblin
     /// Ambush (script 0x0365) is shut in a new game by its enabled flag, a mask of plain flags; the ones it wants set and that are clear
     /// are set by scripts, and the map objects that start those scripts and are open now are the way on, the nearest first.
     /// </summary>
-    private (RecordId Leads, RecordId Flag, RecordId Script) StoryStep(PlaythroughHost host)
+    private (RecordId Leads, RecordId Flag, RecordId Script) StoryStep(HeadlessHost host)
     {
         var game = host.Game;
         var starters = Data.Index.StartersOf(Ambush).Select(s => s.By).ToList();
@@ -354,7 +355,7 @@ public sealed class PlaythroughPilotTests(Na10Import fixture, ITestOutputHelper 
         Assert.True(game.Flags.IsSet(Ids.Flag(5397)), "Tamberlain stands behind the counter");
         var set = Data.Set.Get<MapSetRecord>(RecordId.Decimal(RecordTypes.MapSet, 8));
         // Where the stalls ended, facing the counter.
-        var host = PlaythroughHost.From(game, start: new GameStart(set, "C05", new Vector3(15.2f, 1, 4.25f), new Vector2(0, -1), SetDown: true),
+        var host = HeadlessHost.From(game, start: new GameStart(set, "C05", new Vector3(15.2f, 1, 4.25f), new Vector2(0, -1), SetDown: true),
             opening: false);
         Assert.Equal(HostRun.Done, host.RunUntilControl(600));
         var arturo = Assert.Single(host.Session.Trek.Wanderers.All, w => w.Map.Record.ObjectId(w.Party.Index) == Arturo);

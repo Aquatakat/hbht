@@ -1,4 +1,5 @@
 using CharacterParty = HBHT.Core.Characters.Party;
+using HBHT.Core.Headless;
 using HBHT.Core.Items;
 using HBHT.Core.Playthrough;
 using HBHT.Core.Ui;

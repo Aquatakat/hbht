@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using HBHT.Core.Characters;
+using HBHT.Core.Headless;
 using HBHT.Core.Scripts;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -130,7 +131,7 @@ public sealed partial class Playthrough
     /// <param name="model">The quest model over the same plugins; the run plays on a model of its own made from it (<see cref="QuestModel.ForRun"/>), so runs side by side may share one.</param>
     /// <param name="graph">The world graph over the same plugins, which runs side by side may share.</param>
     /// <param name="goal">What the run is after.</param>
-    public Playthrough(PlaythroughHost host, QuestModel model, WorldGraph graph, Goal goal, RunOptions? options = null)
+    public Playthrough(HeadlessHost host, QuestModel model, WorldGraph graph, Goal goal, RunOptions? options = null)
     {
         Host = host;
         model = model.ForRun();
@@ -167,7 +168,7 @@ public sealed partial class Playthrough
         }
     }
 
-    public PlaythroughHost Host { get; }
+    public HeadlessHost Host { get; }
 
     public QuestModel Model { get; }
 
@@ -717,7 +718,7 @@ public sealed partial class Playthrough
 
     /// <summary>
     /// After a roll went against a step, the game starts again on the save from before it, and is saved and loaded where the player stands
-    /// once a try (<see cref="PlaythroughHost.SaveAndLoad"/>), so that the world's random stream rolls anew. Standing doesn't move it:
+    /// once a try (<see cref="HeadlessHost.SaveAndLoad"/>), so that the world's random stream rolls anew. Standing doesn't move it:
     /// standing 17 ticks a try played every try's roll the same. Whether it did.
     /// </summary>
     private bool LoadBefore(string save, int tries)

@@ -5,7 +5,7 @@ using HBHT.Core.Recording;
 using HBHT.Core.Trek;
 using HBHT.Core.Ui;
 
-namespace HBHT.Core.Playthrough;
+namespace HBHT.Core.Headless;
 
 /// <summary>
 /// The host replaying a segment of a recording (<see cref="SessionTape"/>, docs/systems/cameras.md): in place of its policies, each tick
@@ -14,7 +14,7 @@ namespace HBHT.Core.Playthrough;
 /// as the runtime's <c>Game.Tick</c> does. Where the replay asks the session differently from the tape (a press comes to something else,
 /// the session reads the controls more or fewer times), it's said in <see cref="TapeProblems"/>.
 /// </summary>
-public sealed partial class PlaythroughHost
+public sealed partial class HeadlessHost
 {
     private TapeState? _tape;
 
@@ -41,12 +41,12 @@ public sealed partial class PlaythroughHost
     /// <see cref="Combat.CameraTuning.PlannerThread"/> 1 lands by; needed where the header says it carries them.
     /// </param>
     /// <param name="recording">A recording the replay writes as it plays, as the runtime would have: a re-record.</param>
-    public static PlaythroughHost ReplayTape(GameState game, TapeHeader header, string? savesFolder,
+    public static HeadlessHost ReplayTape(GameState game, TapeHeader header, string? savesFolder,
         Func<SessionSettings, SessionSettings>? retune = null, bool samePath = false, IReadOnlyDictionary<int, TapedSearch>? searches = null,
         SessionRecording? recording = null)
     {
         var playing = retune?.Invoke(header.Playing) ?? header.Playing;
-        var host = new PlaythroughHost(game.Plugins, new PlaythroughOptions(playing, SavesFolder: savesFolder))
+        var host = new HeadlessHost(game.Plugins, new HeadlessOptions(playing, SavesFolder: savesFolder))
         {
             Battles = TapedBattles.Instance,
             _tape = new TapeState(playing, header.Format),
@@ -184,7 +184,7 @@ public sealed partial class PlaythroughHost
                     session.NotePlace();
                     break;
                 case TapeEventKind.Stream:
-                    session.Trek.Chunks.Update(ParsePoint(e.Text!));
+                    session.Trek.Chunks.Update(SessionTape.ReadPoint(e.Text!));
                     break;
                 case TapeEventKind.Point:
                     Point(session, e.Text!, e.Number);
@@ -236,16 +236,6 @@ public sealed partial class PlaythroughHost
                 _tape!.Problems.Add($"the mouse pointed at {whose} {row}, which isn't up.");
                 break;
         }
-    }
-
-    /// <summary>A point as a tape writes it, "x,y,z", each to the bit.</summary>
-    public static string WritePoint(Vector3 v) => string.Create(CultureInfo.InvariantCulture, $"{v.X:R},{v.Y:R},{v.Z:R}");
-
-    private static Vector3 ParsePoint(string text)
-    {
-        var parts = text.Split(',');
-        return new Vector3(float.Parse(parts[0], CultureInfo.InvariantCulture), float.Parse(parts[1], CultureInfo.InvariantCulture),
-            float.Parse(parts[2], CultureInfo.InvariantCulture));
     }
 
     private SessionSettings TapeSettings(TapeTick tick)
@@ -309,6 +299,6 @@ public sealed partial class PlaythroughHost
     {
         public static readonly TapedBattles Instance = new();
 
-        public PlayerInput Tick(PlaythroughHost host, Battle battle) => new(Vector2.Zero);
+        public PlayerInput Tick(HeadlessHost host, Battle battle) => new(Vector2.Zero);
     }
 }

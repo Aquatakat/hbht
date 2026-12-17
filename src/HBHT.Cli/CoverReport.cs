@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using HBHT.Core;
+using HBHT.Core.Headless;
 using HBHT.Core.Playthrough;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -157,7 +158,7 @@ internal static partial class CoverReport
         }
         else
         {
-            var host = root.Save is null ? PlaythroughHost.NewGame(plugins) : PlaythroughHost.From(Start());
+            var host = root.Save is null ? HeadlessHost.NewGame(plugins) : HeadlessHost.From(Start());
             manifest = Trunk.Run(host, model, graph, folder, new EndingGoal(), RunOptions.Default, Console.WriteLine);
             Console.WriteLine($"The trunk: {manifest.Steps} steps, {manifest.Saves.Count} saves, {(manifest.Reached ? "the ending reached" : $"stopped: {manifest.Why}")}, " +
                 $"in {clock.Elapsed.TotalSeconds:0} s");

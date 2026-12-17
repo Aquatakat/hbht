@@ -2,6 +2,7 @@ using System.Numerics;
 using HBHT.Core;
 using HBHT.Core.Characters;
 using HBHT.Core.Combat;
+using HBHT.Core.Headless;
 using HBHT.Core.Playthrough;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
@@ -25,9 +26,9 @@ public sealed class PlaythroughBattleTests(Na10Import fixture, ITestOutputHelper
     private GameState AtStorySave(char slot) => StorySaves.Game(Set, slot);
 
     /// <summary>A host on the game, played to trek with the player at the controls.</summary>
-    private static PlaythroughHost Host(GameState game, IBattlePolicy battles, Levelling? levelling = null, GameStart? start = null)
+    private static HeadlessHost Host(GameState game, IBattlePolicy battles, Levelling? levelling = null, GameStart? start = null)
     {
-        var host = PlaythroughHost.From(game, start: start, opening: false);
+        var host = HeadlessHost.From(game, start: start, opening: false);
         host.Battles = battles;
         if (levelling is not null)
             host.Menus = levelling;
@@ -38,7 +39,7 @@ public sealed class PlaythroughBattleTests(Na10Import fixture, ITestOutputHelper
     }
 
     /// <summary>The encounter at a map object, as trek fights one used where the player stands (<c>TrekLoop.Battle</c>).</summary>
-    private BattleSetup Encounter(PlaythroughHost host, string id)
+    private BattleSetup Encounter(HeadlessHost host, string id)
     {
         var (objectId, _, party) = Data.Of<PartyObject>().Single(p => p.Id == RecordId.Parse(id));
         var (place, terrain) = host.Session.Trek.Here();
@@ -46,7 +47,7 @@ public sealed class PlaythroughBattleTests(Na10Import fixture, ITestOutputHelper
     }
 
     /// <summary>Cues a battle and plays until it's over and trek has the player again: the last battle fought.</summary>
-    private static BattleFought Fight(PlaythroughHost host, BattleSetup setup, long most = 200_000)
+    private static BattleFought Fight(HeadlessHost host, BattleSetup setup, long most = 200_000)
     {
         var before = host.BattlesFought.Count;
         host.Session.CueBattle(setup);
@@ -54,7 +55,7 @@ public sealed class PlaythroughBattleTests(Na10Import fixture, ITestOutputHelper
         return host.BattlesFought[^1];
     }
 
-    private void Report(PlaythroughHost host, BattlePilot? pilot = null, Levelling? levelling = null)
+    private void Report(HeadlessHost host, BattlePilot? pilot = null, Levelling? levelling = null)
     {
         output.WriteLine(host.Clock.ToString());
         foreach (var b in host.BattlesFought)
@@ -94,7 +95,7 @@ public sealed class PlaythroughBattleTests(Na10Import fixture, ITestOutputHelper
     /// <summary>A every ten ticks until a conversation has turned a page, then nothing: talking to whoever the player faces.</summary>
     private sealed class TalkOnce : IInputPolicy
     {
-        public TickInput Next(PlaythroughHost host) =>
+        public TickInput Next(HeadlessHost host) =>
             host.Pages.Count == 0 && host.Clock.Ticks % 10 == 0 ? new TickInput(default, [MenuAction.Accept]) : TickInput.None;
     }
 
@@ -106,7 +107,7 @@ public sealed class PlaythroughBattleTests(Na10Import fixture, ITestOutputHelper
         // the battle is cued again and won on his first turn, through the game's own victory, so its flag is set, the gold and
         // experience come, the post-battle windows open, and trek comes back where the battle began, all once.
         var pilot = new BattlePilot();
-        var host = PlaythroughHost.NewGame(Set);
+        var host = HeadlessHost.NewGame(Set);
         host.Battles = pilot;
         Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
         var flag = Flag(1238);
@@ -150,7 +151,7 @@ public sealed class PlaythroughBattleTests(Na10Import fixture, ITestOutputHelper
         // take the first turns and their Lightning kills the party before it has one. So the replay isn't won on the party's first turn,
         // which never comes, but on the first turn anyone takes, theirs, through the game's own victory, and the game doesn't end.
         var pilot = new BattlePilot();
-        var host = PlaythroughHost.NewGame(Set);
+        var host = HeadlessHost.NewGame(Set);
         host.Battles = pilot;
         Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
         var setup = Encounter(host, "aidyn:mapobject/0/H12/1");

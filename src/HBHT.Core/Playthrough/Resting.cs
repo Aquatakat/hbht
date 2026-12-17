@@ -1,4 +1,5 @@
 using HBHT.Core.Characters;
+using HBHT.Core.Headless;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Ui;
 using HBHT.Plugins.Records;
@@ -37,7 +38,7 @@ public sealed class Resting(IMenuPolicy inner) : IMenuPolicy
     /// Opens the pause menu on the World tab to camp, if the party is hurt, the player has the controls in trek, the terrain he stands on
     /// lets the party camp, and the last camp was <see cref="Cooldown"/> ago: true if it did, and the camp follows.
     /// </summary>
-    public bool TryCamp(PlaythroughHost host)
+    public bool TryCamp(HeadlessHost host)
     {
         var ticks = host.Clock.Ticks;
         if (_asked >= 0 && ticks - _asked < Cooldown)
@@ -59,7 +60,7 @@ public sealed class Resting(IMenuPolicy inner) : IMenuPolicy
     /// Opens the pause menu on the World tab to camp where the player stands, hurt or not, for a step that camps (a camp scene's,
     /// <see cref="UseKind.Camp"/>): true if it did, the player having the controls in trek on ground the terrain lets the party camp on.
     /// </summary>
-    public bool CampNow(PlaythroughHost host)
+    public bool CampNow(HeadlessHost host)
     {
         _wanted = false;
         if (!host.PlayerHasControl || host.Session is not { Mode: GameMode.Trek } session)
@@ -78,7 +79,7 @@ public sealed class Resting(IMenuPolicy inner) : IMenuPolicy
     /// Opens the pause menu on the System tab to read the help menu (a <see cref="ActionKind.Help"/> step): true if it did, the player
     /// having the controls in trek. The help's script follows as the menu rolls up, and trek comes back after it.
     /// </summary>
-    public bool ReadHelp(PlaythroughHost host)
+    public bool ReadHelp(HeadlessHost host)
     {
         _help = false;
         if (!host.PlayerHasControl || host.Session is not { Mode: GameMode.Trek } session)
@@ -90,7 +91,7 @@ public sealed class Resting(IMenuPolicy inner) : IMenuPolicy
 
     private bool _help;
 
-    public MenuAction Press(PlaythroughHost host, PauseMenu menu)
+    public MenuAction Press(HeadlessHost host, PauseMenu menu)
     {
         if (_help && menu.Tab == PauseTab.System)
         {
@@ -118,5 +119,5 @@ public sealed class Resting(IMenuPolicy inner) : IMenuPolicy
         return MenuAction.Accept;
     }
 
-    public int? Popup(PlaythroughHost host, TrekPopup popup) => Inner.Popup(host, popup);
+    public int? Popup(HeadlessHost host, TrekPopup popup) => Inner.Popup(host, popup);
 }

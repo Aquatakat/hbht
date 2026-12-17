@@ -13,7 +13,7 @@ using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using HBHT.Plugins.Saves;
 
-namespace HBHT.Core.Playthrough;
+namespace HBHT.Core.Headless;
 
 /// <summary>
 /// What the runtime is to a <see cref="GameSession"/>, without drawing (docs/systems/playthrough.md, layer 3): it owns the session and
@@ -22,9 +22,9 @@ namespace HBHT.Core.Playthrough;
 /// <c>Game.cs</c> does, recording each with its tick. Bodies move by their actors' own animations, made as the runtime's views make them.
 /// What a player would press it asks of its policies: trek's input (<see cref="Input"/>), the pages and choices of conversations, signs,
 /// backdrops and cut-scenes (<see cref="Conversations"/>), battles (<see cref="Battles"/>), and the pause menu's windows and trek's popups
-/// (<see cref="Menus"/>). Cinematics and the credits are skipped or hurried as <see cref="PlaythroughOptions"/> says.
+/// (<see cref="Menus"/>). Cinematics and the credits are skipped or hurried as <see cref="HeadlessOptions"/> says.
 /// </summary>
-public sealed partial class PlaythroughHost
+public sealed partial class HeadlessHost
 {
     private readonly PluginSet _plugins;
     private readonly List<TransitionAt> _transitions = [];
@@ -44,19 +44,19 @@ public sealed partial class PlaythroughHost
     /// <summary>A save the System tab's Load chose, loaded once the tick that chose it is over.</summary>
     private string? _load;
 
-    private PlaythroughHost(PluginSet plugins, PlaythroughOptions? options)
+    private HeadlessHost(PluginSet plugins, HeadlessOptions? options)
     {
         _plugins = plugins;
-        Options = options ?? PlaythroughOptions.Default;
+        Options = options ?? HeadlessOptions.Default;
     }
 
     /// <summary>
     /// A new game (<see cref="GameState.NewGame"/>), begun as the title's New Game begins one: trek built where it arrives, and the
     /// triggers on the game's start fired (<see cref="GameSession.StartNewGame"/>), the base plugin's playing the opening cinematic.
     /// </summary>
-    public static PlaythroughHost NewGame(PluginSet plugins, PlaythroughOptions? options = null, SessionRecording? recording = null)
+    public static HeadlessHost NewGame(PluginSet plugins, HeadlessOptions? options = null, SessionRecording? recording = null)
     {
-        var host = new PlaythroughHost(plugins, options) { Recording = recording };
+        var host = new HeadlessHost(plugins, options) { Recording = recording };
         var game = GameState.NewGame(plugins);
         host.StartSession(game, GameStart.For(game), opening: true);
         return host;
@@ -67,15 +67,15 @@ public sealed partial class PlaythroughHost
     /// stands (<see cref="GameStart.For"/>). A save of a new game, which stands nowhere, plays the opening as the runtime's load does,
     /// unless <paramref name="opening"/> says otherwise.
     /// </summary>
-    public static PlaythroughHost From(GameState game, PlaythroughOptions? options = null, GameStart? start = null, bool? opening = null,
+    public static HeadlessHost From(GameState game, HeadlessOptions? options = null, GameStart? start = null, bool? opening = null,
         SessionRecording? recording = null)
     {
-        var host = new PlaythroughHost(game.Plugins, options) { Recording = recording };
+        var host = new HeadlessHost(game.Plugins, options) { Recording = recording };
         host.StartSession(game, start ?? GameStart.For(game), opening ?? game.StartsAsNewGame);
         return host;
     }
 
-    public PlaythroughOptions Options { get; }
+    public HeadlessOptions Options { get; }
 
     /// <summary>The session playing. A save loaded from the System tab replaces it.</summary>
     public GameSession Session { get; private set; } = null!;
@@ -109,7 +109,7 @@ public sealed partial class PlaythroughHost
     /// Called each tick trek has the controls, before <see cref="Input"/> is asked: a trace's look at the player and the bodies about him,
     /// which a step's policies can't give while the pilot holds the input.
     /// </summary>
-    public Action<PlaythroughHost>? Watch { get; set; }
+    public Action<HeadlessHost>? Watch { get; set; }
 
     /// <summary>How pages are read and choices taken: each page at once, the first choice not yet taken there by default.</summary>
     public IConversationPolicy Conversations { get; set; } = FirstChoice.Instance;
@@ -273,7 +273,7 @@ public sealed partial class PlaythroughHost
         {
             var at = session.Trek.Player.Sphere.Position;
             if (session.Trek.Chunks.Update(at))
-                Recording?.Event(new TapeEvent(TapeEventKind.Stream, WritePoint(at)));
+                Recording?.Event(new TapeEvent(TapeEventKind.Stream, SessionTape.WritePoint(at)));
         }
         if (session.Scene is { } scene)
             MakeActors(scene);
@@ -289,7 +289,7 @@ public sealed partial class PlaythroughHost
     }
 
     /// <summary>A game to start again on once the tick being stepped is over, and what to do then (<see cref="Restart"/>).</summary>
-    private (GameState Game, Action<PlaythroughHost>? Then)? _restart;
+    private (GameState Game, Action<HeadlessHost>? Then)? _restart;
 
     /// <summary>Whether a tick is being stepped.</summary>
     private bool _stepping;
@@ -300,7 +300,7 @@ public sealed partial class PlaythroughHost
     /// being stepped is over when a policy asks for it. The game goes on even if it had ended; the records so far are kept, and the
     /// policies stay.
     /// </summary>
-    public void Restart(GameState game, Action<PlaythroughHost>? then = null)
+    public void Restart(GameState game, Action<HeadlessHost>? then = null)
     {
         if (_stepping)
             _restart = (game, then);
@@ -308,7 +308,7 @@ public sealed partial class PlaythroughHost
             RestartNow(game, then);
     }
 
-    private void RestartNow(GameState game, Action<PlaythroughHost>? then)
+    private void RestartNow(GameState game, Action<HeadlessHost>? then)
     {
         End = HostEnd.None;
         _menuOpen = 0;
@@ -333,7 +333,7 @@ public sealed partial class PlaythroughHost
     }
 
     /// <summary>Steps until <paramref name="done"/> holds, the game ends, or <paramref name="most"/> ticks have been stepped. Why it stopped.</summary>
-    public HostRun RunUntil(Func<PlaythroughHost, bool> done, long most)
+    public HostRun RunUntil(Func<HeadlessHost, bool> done, long most)
     {
         for (long i = 0; i < most; i++)
         {
@@ -378,13 +378,13 @@ public sealed partial class PlaythroughHost
     private void Warn(string text) => Note(NoteKind.Warn, text);
 }
 
-/// <summary>Why <see cref="PlaythroughHost.RunUntil"/> stopped.</summary>
+/// <summary>Why <see cref="HeadlessHost.RunUntil"/> stopped.</summary>
 public enum HostRun
 {
     /// <summary>What it ran for came about.</summary>
     Done,
 
-    /// <summary>The game ended (<see cref="PlaythroughHost.End"/>).</summary>
+    /// <summary>The game ended (<see cref="HeadlessHost.End"/>).</summary>
     Ended,
 
     /// <summary>It stepped as many ticks as it was given.</summary>

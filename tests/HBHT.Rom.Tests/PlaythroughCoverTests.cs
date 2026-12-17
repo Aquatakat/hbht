@@ -1,5 +1,6 @@
 using HBHT.Core;
 using HBHT.Core.Flags;
+using HBHT.Core.Headless;
 using HBHT.Core.Playthrough;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -44,7 +45,7 @@ public sealed class PlaythroughCoverTests(Na10Import fixture, ITestOutputHelper 
     public void TheLedgerSeesWhatANewGamesOpeningSetsAndKeepsItAcrossALoadedSave()
     {
         // The host begins the new game as the title does, which sets a few flags before anyone can watch (788 and 2322 among them).
-        var host = PlaythroughHost.NewGame(Data.Set);
+        var host = HeadlessHost.NewGame(Data.Set);
         var flags = host.Game.Flags;
         var begun = Enumerable.Range(0, flags.Count).Select(flags.Get).ToArray();
         var ledger = host.Ledger = new FlagLedger(flags.Count);
@@ -133,10 +134,10 @@ public sealed class PlaythroughCoverTests(Na10Import fixture, ITestOutputHelper 
         var (model, graph) = Built;
         var goal = new CoverGoal([Ids.Flag(1902)]);
         var options = RunOptions.Default with { WriteSaves = false };
-        var wall = new Playthrough(PlaythroughHost.NewGame(Data.Set), model, graph, goal, options with { MostWall = TimeSpan.Zero }).Run();
+        var wall = new Playthrough(HeadlessHost.NewGame(Data.Set), model, graph, goal, options with { MostWall = TimeSpan.Zero }).Run();
         Assert.False(wall.Summary!.Reached);
         Assert.True(wall.Summary.OutOfWallTime);
-        var ticks = new Playthrough(PlaythroughHost.NewGame(Data.Set), model, graph, goal, options with { MostTicks = 0 }).Run();
+        var ticks = new Playthrough(HeadlessHost.NewGame(Data.Set), model, graph, goal, options with { MostTicks = 0 }).Run();
         Assert.False(ticks.Summary!.Reached);
         Assert.False(ticks.Summary.OutOfWallTime);
     }

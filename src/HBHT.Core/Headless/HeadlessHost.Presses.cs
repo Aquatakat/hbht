@@ -4,13 +4,13 @@ using HBHT.Core.Scripts;
 using HBHT.Core.Trek;
 using HBHT.Core.Ui;
 
-namespace HBHT.Core.Playthrough;
+namespace HBHT.Core.Headless;
 
 /// <summary>
 /// The presses a player makes, asked of the policies by the mode that runs and pressed before the tick, as the runtime's input events come
 /// before its physics tick: one button a tick, as a player presses them.
 /// </summary>
-public sealed partial class PlaythroughHost
+public sealed partial class HeadlessHost
 {
     /// <summary>The page being read, how many ticks it has shown, and the choice the policy chose for it.</summary>
     private (object Key, int Age, int? Choice)? _page;
@@ -72,7 +72,7 @@ public sealed partial class PlaythroughHost
         }
     }
 
-    /// <summary>The ending's credits, which can't be skipped, roll on <see cref="PlaythroughOptions.CreditsPace"/> ticks a tick; the session's own tick is the last.</summary>
+    /// <summary>The ending's credits, which can't be skipped, roll on <see cref="HeadlessOptions.CreditsPace"/> ticks a tick; the session's own tick is the last.</summary>
     private void Hurry(CreditsRoll roll)
     {
         for (var i = 1; i < Options.CreditsPace && !roll.Ended; i++)

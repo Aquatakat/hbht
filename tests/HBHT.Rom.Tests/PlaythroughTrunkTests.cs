@@ -1,4 +1,5 @@
 using HBHT.Core;
+using HBHT.Core.Headless;
 using HBHT.Core.Playthrough;
 using HBHT.Plugins;
 using HBHT.Plugins.Saves;
@@ -47,7 +48,7 @@ public sealed class PlaythroughTrunkTests(Na10Import fixture, ITestOutputHelper 
         var folder = Path.Combine(_root, "trunk");
 
         // The story run to the first member joining: a handful of steps from a new game.
-        var manifest = Trunk.Run(PlaythroughHost.NewGame(Data.Set), model, graph, folder, new MemberGoal(), progress: output.WriteLine);
+        var manifest = Trunk.Run(HeadlessHost.NewGame(Data.Set), model, graph, folder, new MemberGoal(), progress: output.WriteLine);
         Assert.True(manifest.Reached, manifest.Why);
         output.WriteLine($"{manifest.Steps} steps, {manifest.Saves.Count} saves, {manifest.Seen.Count} flags seen");
 
