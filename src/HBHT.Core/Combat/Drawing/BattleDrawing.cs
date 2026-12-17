@@ -3,6 +3,7 @@ using System.Numerics;
 using HBHT.Core.Audio;
 using HBHT.Core.Cameras;
 using HBHT.Core.Chunks;
+using HBHT.Core.Controls;
 using HBHT.Core.Recording;
 using HBHT.Core.Ui;
 using HBHT.Core.Trek;

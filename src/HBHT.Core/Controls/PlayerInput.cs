@@ -1,7 +1,7 @@
 using System.Numerics;
 using HBHT.Core.Movement;
 
-namespace HBHT.Core.Trek;
+namespace HBHT.Core.Controls;
 
 /// <summary>The player's controls for one tick of trek, as the original reads its controller.</summary>
 /// <param name="Stick">The movement stick, each axis −1 to 1, up and right positive.</param>

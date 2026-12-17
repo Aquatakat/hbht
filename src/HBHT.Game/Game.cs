@@ -691,7 +691,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         var before = _player.Motion.Sphere.Position;
         // --battle-plan plays the party's turns by script, its stick over the player's.
         var planned = _battlePlan is { } plan && Drawing is { } drawing ? plan.Tick(drawing) : null;
-        Func<Core.Trek.PlayerInput> read = planned is { } input ? () => input : ReadInput;
+        Func<Core.Controls.PlayerInput> read = planned is { } input ? () => input : ReadInput;
         if (_recording is { } recording)
         {
             read = recording.Read(read);

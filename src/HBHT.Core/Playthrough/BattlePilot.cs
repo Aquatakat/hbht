@@ -1,3 +1,4 @@
+using HBHT.Core.Controls;
 using HBHT.Core.Headless;
 using HBHT.Plugins.Records;
 using System.Numerics;

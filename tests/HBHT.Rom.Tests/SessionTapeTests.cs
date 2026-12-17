@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using HBHT.Core;
 using HBHT.Core.Combat;
+using HBHT.Core.Controls;
 using HBHT.Core.Headless;
 using HBHT.Core.Recording;
 using HBHT.Core.Trek;

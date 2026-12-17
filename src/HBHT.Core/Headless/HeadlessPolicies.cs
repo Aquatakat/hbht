@@ -1,5 +1,6 @@
 using System.Numerics;
 using HBHT.Core.Combat;
+using HBHT.Core.Controls;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Scripts;
 using HBHT.Core.Trek;

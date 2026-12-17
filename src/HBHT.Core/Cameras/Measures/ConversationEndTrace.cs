@@ -1,5 +1,6 @@
 using System.Numerics;
 using HBHT.Core.Cameras;
+using HBHT.Core.Controls;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Playthrough;
 using HBHT.Core.Scripts;

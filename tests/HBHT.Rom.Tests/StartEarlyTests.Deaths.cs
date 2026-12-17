@@ -1,4 +1,5 @@
 using HBHT.Core.Combat;
+using HBHT.Core.Controls;
 using HBHT.Core.Trek;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;

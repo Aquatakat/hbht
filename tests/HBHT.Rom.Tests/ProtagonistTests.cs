@@ -5,6 +5,7 @@ using HBHT.Core.Actors;
 using HBHT.Core.Cameras;
 using HBHT.Core.Chunks;
 using HBHT.Core.Cinematics;
+using HBHT.Core.Controls;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Movement;
 using HBHT.Core.Physics;
