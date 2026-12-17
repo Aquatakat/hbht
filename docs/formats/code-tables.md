@@ -211,8 +211,6 @@ Which events the base plugin's triggers carry, with the call sites, is [events](
 
 **Portraits:** a speaker with none shows `BORG8_PortraitNPCMale1` (`0x0125`), and Alaron's portrait shows over a conversation's choices when the line before them was the other speaker's alone (`DialougeClass::Setup`).
 
-**Debug only:** the boulder that replaces scene models, and the debug menu's models. The debug ROM's game state cheats menu reads only its "appear" option.
-
 ## Findings in the tables
 
 - **Map 13's region flag is on Cradawgh's Body.** Gaining Map 13 reveals nothing.
