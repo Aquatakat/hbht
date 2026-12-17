@@ -77,16 +77,16 @@ public static partial class CameraChain
     }
 
     /// <summary>
-    /// A group of moments <paramref name="first"/> to <paramref name="last"/> as one take: its span (slice 3's for a moment alone, from
-    /// the later of its first's start and now to its last's end, at least <see cref="CameraTuning.TakeLeast"/>), the tick it may be left
+    /// A group of moments <paramref name="first"/> to <paramref name="last"/> as one take: its span (for a moment alone, from the later of
+    /// its first's start and now to its last's end, at least <see cref="CameraTuning.TakeLeast"/>), the tick it may be left
     /// (its last strike's hold ending; with none, its end) and the one it's due by (its first strike less
     /// <see cref="CameraTuning.ChainLead"/>; with none, a lull's end or a walk's subject tick less it; sooner for an approach, by the start
     /// of its walk's last <see cref="CameraTuning.TakeWalkWindow"/> ticks; never before now), and its
     /// candidates through the cheap tests, the eye and pitch at those two ticks too, thinned; the group lands in <paramref name="into"/>.
     /// Only the takes from base poses near <paramref name="present"/>'s yaw are made into candidates (<see cref="CameraTuning.TakeNear"/>);
-    /// the rest wait in the group's <see cref="Group.Wide"/> for <see cref="Widen"/>. Returns how many takes were judged cheaply.
+    /// the rest wait in the group's <see cref="Group.Wide"/> for <see cref="Widen"/>.
     /// </summary>
-    private static int Making(IReadOnlyList<CameraMoment> moments, int first, int last, int now, Shot? present, CameraDice dice,
+    private static void Making(IReadOnlyList<CameraMoment> moments, int first, int last, int now, Shot? present, CameraDice dice,
         CameraField field, List<Group> into)
     {
         var t = field.Arena.Tuning;
@@ -140,13 +140,12 @@ public static partial class CameraChain
         var takes = CameraTakes.Moves(bases, m, start, end, field);
         if (near < 180 && present is { } p)
         {
-            var within = near * Deg + 1e-4f;
+            var within = near * Degrees.InRadians + 1e-4f;
             g.Wide = [.. takes.Where(k => MathF.Abs(Shot.Wrap(k.From.Yaw - p.Yaw)) > within)];
             takes = [.. takes.Where(k => MathF.Abs(Shot.Wrap(k.From.Yaw - p.Yaw)) <= within)];
         }
-        var cheap = Candidates(g, takes, present, field);
+        Candidates(g, takes, present, field);
         into.Add(g);
-        return cheap;
 
         // A strike of the group the face is asked of (CameraStrike.Faced) whose struck, as it lands, faces away from the eye of the pose the plan starts from by
         // more than the face's band.
@@ -183,9 +182,9 @@ public static partial class CameraChain
 
     /// <summary>
     /// <paramref name="takes"/> judged cheaply, the eye and pitch at the group's due and ready ticks too, those allowed added to its
-    /// candidates after those it has, and the group thinned. Returns how many were judged.
+    /// candidates after those it has, and the group thinned.
     /// </summary>
-    private static int Candidates(Group g, IReadOnlyList<CameraTake> takes, Shot? present, CameraField field)
+    private static void Candidates(Group g, IReadOnlyList<CameraTake> takes, Shot? present, CameraField field)
     {
         var t = field.Arena.Tuning;
         var none = new CameraInstant(0, [], [], []);
@@ -207,13 +206,12 @@ public static partial class CameraChain
         for (var i = 0; i < added.Count; i++)
         {
             var c = added[i];
-            (c.Seq, c.Pitch) = (had + i, (int)MathF.Round(c.Take.From.Pitch / Deg));
+            (c.Seq, c.Pitch) = (had + i, (int)MathF.Round(c.Take.From.Pitch / Degrees.InRadians));
             (c.Entering, c.Leaving) = (Bin(c.Entry.Pose.Yaw, t), Bin(c.Exit.Pose.Yaw, t));
         }
         g.All = [.. g.All, .. added];
         g.Made += takes.Count;
         g.Candidates = Thin(g.All, present, t);
-        return takes.Count;
 
         // The eye and the pitch alone allow a pose (the scorer at an instant with nothing in it), judged into the arena's own list.
         bool Bare(Shot pose)
@@ -249,12 +247,12 @@ public static partial class CameraChain
         return false;
     }
 
-    /// <summary>The rest of a group's grid, its <see cref="Group.Wide"/>, made into candidates. Returns how many were judged cheaply.</summary>
-    private static int Widen(Group g, Shot? present, CameraField field)
+    /// <summary>The rest of a group's grid, its <see cref="Group.Wide"/>, made into candidates.</summary>
+    private static void Widen(Group g, Shot? present, CameraField field)
     {
         var wide = g.Wide;
         g.Wide = [];
-        return Candidates(g, wide, present, field);
+        Candidates(g, wide, present, field);
     }
 
     /// <summary>
@@ -297,5 +295,5 @@ public static partial class CameraChain
         }
     }
 
-    private static int Bin(float yaw, CameraTuning t) => (int)MathF.Floor((Shot.Wrap(yaw) / Deg + 180) / MathF.Max(1, t.ChainBin));
+    private static int Bin(float yaw, CameraTuning t) => (int)MathF.Floor((Shot.Wrap(yaw) / Degrees.InRadians + 180) / MathF.Max(1, t.ChainBin));
 }

@@ -13,6 +13,9 @@ namespace HBHT.Core;
 /// </remarks>
 public static class Cadence
 {
+    /// <summary>The ticks in a second: the core's unit of time is a 60th of one.</summary>
+    public const int TicksPerSecond = 60;
+
     /// <summary>The ticks in the frame that per-frame behaviour is matched to: 30 fps.</summary>
     public const int FrameTicks = 2;
 

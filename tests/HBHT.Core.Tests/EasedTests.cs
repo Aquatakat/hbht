@@ -91,10 +91,10 @@ public class EasedTests
         var run = Drive(ref g, 60, _ => 1000, _ => limits);
         Assert.Equal(90, g.V, 0.5f);
         var before = g.V;
-        g.Step(1000, limits.Within(10));
+        g.Step(1000, limits with { Speed = 10 });
         // The tick the limit falls, the speed has hardly changed.
         Assert.True(before - g.V <= 1500 * Tick * Tick * 1.01f);
-        run = Drive(ref g, 120, _ => 1000, _ => limits.Within(10));
+        run = Drive(ref g, 120, _ => 1000, _ => limits with { Speed = 10 });
         Assert.True(run.Brake <= 200 * 1.001f + 1500 * Tick);
         Assert.True(run.Jerk <= 1500 * 1.001f);
         Assert.Equal(10, g.V, 0.5f);

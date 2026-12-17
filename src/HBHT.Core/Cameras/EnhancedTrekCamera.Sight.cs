@@ -4,7 +4,7 @@ using HBHT.Core.Physics;
 namespace HBHT.Core.Cameras;
 
 /// <summary>
-/// The sight lean (the user's design of Nov 21, 2026, the fourth round): outdoors, in a sustained bend, while the lens can't see
+/// The sight lean: outdoors, in a sustained bend, while the lens can't see
 /// the reach's point (a hill on the inside of the bend hides where he's going), the boom comes round him toward the outside of
 /// the bend until it can. A slow closed loop on the eye itself, with hysteresis: it grows while the point is hidden and seen
 /// from a place further out, comes back while it would still be seen from <see cref="TrekCameraTuning.SightInside"/> further
@@ -32,7 +32,7 @@ public sealed partial class EnhancedTrekCamera
     private float StepSight(CollisionWorld world, bool moving)
     {
         var t = Tuning;
-        var bend = _turnSlow / Degree;
+        var bend = _turnSlow / Degrees.InRadians;
         var side = MathF.Sign(bend);
         var asked = moving && !_interior && Sneak.Weight <= 0 && _reach > t.SightReach
             && MathF.Abs(bend) > t.SightBend && (_sightSide == 0 || _sightSide == side || _sight <= 0);
@@ -92,8 +92,8 @@ public sealed partial class EnhancedTrekCamera
     /// <summary>Where the eye would be with the boom <paramref name="degrees"/> further round, at the arm and pitch it has.</summary>
     private Vector3 Round(float degrees)
     {
-        var yaw = _yaw + degrees * Degree;
-        var (sinPitch, cosPitch) = MathF.SinCos(_pitch * Degree);
+        var yaw = _yaw + degrees * Degrees.InRadians;
+        var (sinPitch, cosPitch) = MathF.SinCos(_pitch * Degrees.InRadians);
         return _pivot + new Vector3(MathF.Cos(yaw) * cosPitch, sinPitch, MathF.Sin(yaw) * cosPitch) * _arm;
     }
 }

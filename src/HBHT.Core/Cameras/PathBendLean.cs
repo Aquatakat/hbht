@@ -13,8 +13,7 @@ namespace HBHT.Core.Cameras;
 /// </summary>
 public sealed class PathBendLean(EnhancedTrekCamera camera, Func<CollisionWorld> world) : ITrekCameraLean
 {
-    private const float Tick = 1f / 60;
-    private const float Degree = MathF.PI / 180;
+    private const float Tick = 1f / Cadence.TicksPerSecond;
 
     private float _lean, _goal, _speed;
     private int _last = int.MinValue;
@@ -60,7 +59,7 @@ public sealed class PathBendLean(EnhancedTrekCamera camera, Func<CollisionWorld>
         var ahead = t.BendReach;
         for (var k = -half; k <= half; k++)
         {
-            var off = t.BendSpread * Degree * k / half;
+            var off = t.BendSpread * Degrees.InRadians * k / half;
             var way = new Vector3(MathF.Cos(heading + off), 0, MathF.Sin(heading + off));
             var share = SpherePhysics.SweepBarriers(world, player, player + way * t.BendReach, t.BendRadius, ModernRules.Default.FloorUp, ModernRules.Default.PlainLevelUp) ?? 1;
             var open = share * t.BendReach;
@@ -81,6 +80,6 @@ public sealed class PathBendLean(EnhancedTrekCamera camera, Func<CollisionWorld>
         // and the stick turning together. It fades from 2 free to nothing at 0.8.
         var against = Math.Clamp((ahead - 0.8f) / 1.2f, 0, 1);
         blocked *= against * against * (3 - 2 * against);
-        return Math.Clamp(blocked * t.BendGain * MathF.Atan2(sum.Y, sum.X) / Degree, -t.BendBound, t.BendBound);
+        return Math.Clamp(blocked * t.BendGain * MathF.Atan2(sum.Y, sum.X) / Degrees.InRadians, -t.BendBound, t.BendBound);
     }
 }

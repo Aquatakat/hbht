@@ -31,7 +31,6 @@ public static partial class CameraChain
         private readonly Dictionary<Group, (Group? G, int K)[]> _next = [];
         private readonly Dictionary<(Candidate, Candidate), float> _priced = new(ReferenceEqualityComparer2.Instance);
         private readonly int _tests;
-        private readonly long _lensTested;
         private readonly LinkScratch _scratch = new();
         private int _evaluated;
 
@@ -39,17 +38,7 @@ public static partial class CameraChain
         {
             (_moments, _now, _present, _dice, _field, _t) = (moments, now, present, dice, field, field.Arena.Tuning);
             _tests = field.Arena.SightTests;
-            _lensTested = field.Arena.LensTested;
         }
-
-        /// <summary>
-        /// The work it counted: a candidate judged cheaply <see cref="CheapWork"/>, a sight test <see cref="SightWork"/>, a transition priced
-        /// or a pair the path looks at 1. Not a budget: for measuring what a plan costs (<c>HBHT_TRACE_PLANS</c>).
-        /// </summary>
-        public long Work { get; private set; }
-
-        /// <summary>The units <see cref="Work"/> counts, as the planner once metered its search by.</summary>
-        private const int CheapWork = 25, SightWork = 28;
 
         /// <summary>Whether it's finished, <see cref="Result"/> the chain.</summary>
         public bool Done { get; private set; }
@@ -59,9 +48,6 @@ public static partial class CameraChain
 
         // Set by Hurry on the main thread while a worker searches: volatile, so the worker's next check sees it.
         private volatile bool _capped;
-
-        /// <summary>The drawn tick it was begun on, which its groups' spans and dues are measured from.</summary>
-        public int Now => _now;
 
         private volatile bool _cancelled, _searchOver, _searched;
         private Exception? _fault;
@@ -138,8 +124,8 @@ public static partial class CameraChain
             var n = _moments.Count;
             var most = Math.Max(1, _t.ChainGroupMost);
             // Each moment's own group first, then those joining two, then three: a plan hurried while making has a group for every moment,
-            // so its path needn't run through a joined take, made first, that spans moments made too late to have any (tape 201640's
-            // hurried replan at 1255 chose a wide orbit over three moments, the struck 23 from the eye where the chain has 12). Each group is
+            // so its path needn't run through a joined take, made first, that spans moments made too late to have any (a hurried replan
+            // once chose a wide orbit over three moments, the struck 23 from the eye where the chain has 12). Each group is
             // made as it was, so a plan not hurried is the same.
             for (var len = 1; len <= most; len++)
             {
@@ -149,7 +135,7 @@ public static partial class CameraChain
                     // candidates only, which are few.
                     if (len > 1 && Over())
                         break;
-                    Work += (long)CheapWork * Making(_moments, i, i + len - 1, _now, _present, _dice.Fork(i * most + len - 1), _field, _groups);
+                    Making(_moments, i, i + len - 1, _now, _present, _dice.Fork(i * most + len - 1), _field, _groups);
                 }
             }
             _groups.Sort((a, b) => a.First != b.First ? a.First.CompareTo(b.First) : a.Last.CompareTo(b.Last));
@@ -160,13 +146,10 @@ public static partial class CameraChain
                 Settle(g);
                 if (g.Wide.Count == 0 || Over())
                     continue;
-                var tests = _field.Arena.SightTests;
-                var shows = Shows(g, _field.Arena);
-                Work += (long)(_field.Arena.SightTests - tests) * SightWork;
-                if (shows)
+                if (Shows(g, _field.Arena))
                     continue;
                 Widened++;
-                Work += (long)CheapWork * Widen(g, _present, _field);
+                Widen(g, _present, _field);
                 Settle(g);
             }
             // Hurried, each group is judged with sight, cheapest first, until it has PlannerCappedTake alive (or has none left), so the path
@@ -181,7 +164,7 @@ public static partial class CameraChain
                     if (alive == 0 && g.Wide.Count > 0)
                     {
                         Widened++;
-                        Work += (long)CheapWork * Widen(g, _present, _field);
+                        Widen(g, _present, _field);
                         Alive(g);
                     }
                 }
@@ -252,7 +235,6 @@ public static partial class CameraChain
         /// <summary>A candidate judged with sight: refused, it's dead. Whether it was refused or rose.</summary>
         private bool JudgeWithSight(Candidate c, Group g)
         {
-            var tests = _field.Arena.SightTests;
             var j = CameraTakes.Judge(c.Take, g.Moment, g.Instants, _field, sight: true, c.OwnToFill, refuseFirst: true);
             var changed = true;
             if (!j.Allowed)
@@ -262,12 +244,6 @@ public static partial class CameraChain
                 changed = j.Cost > c.Cost + 1e-3f;
                 (c.Judgement, c.Cost) = (j, j.Cost);
             }
-            _judged++;
-            if (c.Dead)
-                (_died, _testsDead) = (_died + 1, _testsDead + _field.Arena.SightTests - tests);
-            else
-                _testsLive += _field.Arena.SightTests - tests;
-            Work += Math.Max(1, (_field.Arena.SightTests - tests) * SightWork);
             return changed;
         }
 
@@ -280,12 +256,9 @@ public static partial class CameraChain
             if (_moments.Count == 0)
                 return;
             // A strike the path leaves unseen (a take reached late, a glide past a body) is the driver's net's to cut for (section 10).
-            var (path, priced) = Choose(_from);
+            var path = Choose(_from);
             Result = Assemble(path, _now, Present, _from, _field.Arena, _groups.Sum(g => g.Made), _groups.Sum(g => g.Candidates.Count),
-                _field.Arena.SightTests - _tests, _evaluated, 1);
-            Work += Math.Max(1, priced);
-            if (PlansFile is not null)
-                TracePlan(Result);
+                _field.Arena.SightTests - _tests, _evaluated);
         }
 
         private ChainStart? _from;
@@ -312,7 +285,7 @@ public static partial class CameraChain
                     var cs = g.Candidates;
                     (_suffix[g], _next[g]) = (new float[cs.Count], new (Group? G, int K)[cs.Count]);
                     for (var k = 0; k < cs.Count; k++)
-                        Work += WayOn(g, k);
+                        WayOn(g, k);
                     Sort(g);
                 }
             }
@@ -327,17 +300,17 @@ public static partial class CameraChain
         }
 
         /// <summary>The cheapest way on from <paramref name="g"/>'s <paramref name="k"/>th candidate to the last moment, into its suffix and
-        /// next; returns the work (0 for one not taken).</summary>
-        private long WayOn(Group g, int k)
+        /// next.</summary>
+        private void WayOn(Group g, int k)
         {
             var n = _moments.Count;
             var (c, sg, ng) = (g.Candidates[k], _suffix[g], _next[g]);
             if (c.Dead || !c.Judged)
             {
                 (sg[k], ng[k]) = (float.PositiveInfinity, (null, -1));
-                return 0;
+                return;
             }
-            var (v, via, looked, priced, sight) = (float.PositiveInfinity, ((Group?)null, -1), 0, _evaluated, _field.Arena.SightTests);
+            var (v, via) = (float.PositiveInfinity, ((Group?)null, -1));
             if (g.Last == n - 1)
                 v = 0;
             else
@@ -353,9 +326,6 @@ public static partial class CameraChain
                         var b = sq[kq];
                         if (b > v || float.IsPositiveInfinity(b))
                             break;
-                        looked++;
-                        if (PlansFile is not null)
-                            _looked.Add(q.Candidates[kq]);
                         var sum = b + Price(c, q.Candidates[kq]);
                         if (sum < v || sum == v && (qi < vq || qi == vq && kq < vk))
                             (v, via, vq, vk) = (sum, (q, kq), qi, kq);
@@ -363,9 +333,6 @@ public static partial class CameraChain
                 }
             }
             (sg[k], ng[k]) = (v + c.Cost, via);
-            _pairs += looked;
-            // A late arrival's wind-up judged on the chain (LateWindUp) is sight tests too.
-            return Math.Max(1, looked + (_evaluated - priced) + (long)(_field.Arena.SightTests - sight) * SightWork);
         }
 
         /// <summary>Every candidate it made and didn't price out, cheapest first: where the driver's net looks for a pose to cut to.</summary>
@@ -438,36 +405,11 @@ public static partial class CameraChain
             return Result;
         }
 
-        /// <summary>For measuring (env <c>HBHT_TRACE_PLANS</c>): every plan finished, appended to the file it names: what it was asked
-        /// (its tick, moments, start pose and where it's left from), what was judged, and the chain it found take for take, so two builds'
-        /// plans can be set side by side.</summary>
-        private static readonly string? PlansFile = Environment.GetEnvironmentVariable("HBHT_TRACE_PLANS");
-
-        /// <summary>Counts for <see cref="TracePlan"/>: candidates judged with sight, those refused, and the sight tests each took.</summary>
-        private int _judged, _died, _testsDead, _testsLive;
-
-        private readonly HashSet<Candidate> _looked = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<SightKey, CameraSight> _memo = [];
-        private long _pairs;
 
-        private void TracePlan(CameraChainPlan plan)
+        private List<(Group G, Candidate C)> Choose(ChainStart? from)
         {
-            static string P(Shot s) => string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                $"{s.Aim.X:F4},{s.Aim.Y:F4},{s.Aim.Z:F4},{s.Yaw:F5},{s.Pitch:F5},{s.Distance:F4}");
-            var ic = System.Globalization.CultureInfo.InvariantCulture;
-            var key = string.Create(ic, $"now {_now} n {_moments.Count} m {string.Join(";", _moments.Select(m => $"{m.Start}-{m.End}:{string.Join(".", m.Strikes.Select(s => s.Tick))}"))} present {(_present is { } p ? P(p) : "-")} from {_from?.Tick}/{_from?.Move}");
-            var kept = _groups.Sum(g => g.Candidates.Count);
-            var judgedLooked = _groups.SelectMany(g => g.Candidates).Count(c => c.Judged && !c.Dead && _looked.Contains(c));
-            var work = string.Create(ic, $"work {Work} capped {Capped} widened {Widened} made {_groups.Sum(g => g.Made)} all {_groups.Sum(g => g.All.Count)} kept {kept} judged {_judged} died {_died} testsDead {_testsDead} testsLive {_testsLive} looked {judgedLooked} priced {_evaluated} pairs {_pairs} memo {_memo.Count} sight {_field.Arena.SightTests - _tests} lens {_field.Arena.LensTested - _lensTested}");
-            var chain = string.Join(" | ", plan.Takes.Select((x, i) => string.Create(ic,
-                $"{x.First}-{x.Last} {x.Take.Move} {P(x.Take.From)} {x.Take.Start}-{x.Take.End} [{string.Join(" ", x.Judgement.Terms.Select(t => $"{t.Name}={t.Cost:F4}"))}] tr [{string.Join(" ", plan.Transitions[i].Terms.Select(t => $"{t.Name}={t.Cost:F4}"))}] at {plan.Transitions[i].Leave}+{plan.Transitions[i].Need}/{plan.Transitions[i].Early}->{plan.Transitions[i].Arrive} land {plan.Transitions[i].Land}")));
-            lock (PlansFile!)
-                File.AppendAllText(PlansFile, $"PLAN {key} || {work} || {chain}{Environment.NewLine}");
-        }
-
-        private (List<(Group G, Candidate C)> Path, int Priced) Choose(ChainStart? from)
-        {
-            var (least, first, priced) = (float.PositiveInfinity, ((Group?)null, -1), 0);
+            var (least, first) = (float.PositiveInfinity, ((Group?)null, -1));
             foreach (var g in _groups.Where(g => g.First == 0))
             {
                 var sg = _suffix[g];
@@ -475,13 +417,10 @@ public static partial class CameraChain
                 {
                     if (float.IsPositiveInfinity(sg[k]))
                         continue;
-                    if (PlansFile is not null)
-                        _looked.Add(g.Candidates[k]);
                     var key = (g.Candidates[k], from?.Tick ?? _now, from?.Move, from?.Carry ?? default, from?.Pose);
                     if (!_starts.TryGetValue(key, out var start))
                     {
                         _evaluated++;
-                        priced++;
                         _starts[key] = start = StartCost(g, g.Candidates[k], _now, Present, from, _field.Arena, _scratch);
                     }
                     var v = start + sg[k];
@@ -495,7 +434,7 @@ public static partial class CameraChain
                 path.Add((g, g.Candidates[at.Item2]));
                 at = _next[g][at.Item2];
             }
-            return (path, priced);
+            return path;
         }
     }
 }

@@ -19,7 +19,7 @@ public readonly record struct CalendarDate(int Season, int Week, int DayOfWeek, 
 /// </summary>
 public sealed class GameClock(CalendarRecord calendar)
 {
-    public const int TicksPerSecond = 60;
+    public const int TicksPerSecond = Cadence.TicksPerSecond;
     public const uint Hour = 60 * 60 * TicksPerSecond;
     public const uint Day = 24 * Hour;
 

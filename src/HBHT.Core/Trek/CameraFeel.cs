@@ -11,7 +11,6 @@ namespace HBHT.Core.Trek;
 /// </summary>
 public sealed class CameraFeel
 {
-    private const float TicksPerSecond = 60;
     private int _ticks, _standing, _standingBad, _standingOut, _standingOutDrawn, _cuts;
     private int? _cutsBefore;
     private Vector3? _p1, _p2;
@@ -70,7 +69,7 @@ public sealed class CameraFeel
                 }
         }
         if (_p1 is { } p1 && _p2 is { } p2 && Vector3.Distance(p, p1) < 1 && Vector3.Distance(p1, p2) < 1)
-            _accels.Add((p - 2 * p1 + p2).Length() * TicksPerSecond * TicksPerSecond);
+            _accels.Add((p - 2 * p1 + p2).Length() * Cadence.TicksPerSecond * Cadence.TicksPerSecond);
         (_p2, _p1) = (_p1, p);
         var at = trek.Player.Sphere.Position;
         if (_lastPlayer is { } last && new Vector2(at.X - last.X, at.Z - last.Z).Length() < 0.002f)
@@ -98,20 +97,16 @@ public sealed class CameraFeel
     /// <summary>The arm's falls of more than 35% within half a second.</summary>
     public int Excursions => _excursions;
 
-    public float ExcursionsPerMinute => _ticks == 0 ? 0 : _excursions * 3600f / _ticks;
 
     /// <summary>The ticks the enhanced camera's follow was quickened to save the boom.</summary>
     public int Urgent => _urgent;
 
-    public float UrgentShare => _arms.Count == 0 ? 0 : (float)_urgent / _arms.Count;
 
     public float ArmMedian => CameraCensus.Percentile(_arms, 0.5f);
 
-    public float Arm10 => CameraCensus.Percentile(_arms, 0.1f);
 
     public int Cuts => _cuts;
 
-    public float CutsPerMinute => _ticks == 0 ? 0 : _cuts * 3600f / _ticks;
 
     public float AccelPeak => _accels.Count == 0 ? 0 : _accels.Max();
 
@@ -121,10 +116,7 @@ public sealed class CameraFeel
 
     public int StandingBad => _standingBad;
 
-    public float StandingBadShare => _standing == 0 ? 0 : (float)_standingBad / _standing;
 
-    /// <summary>Of the standing ticks, the share he's out of the frame or hidden, whatever the arm.</summary>
-    public float StandingOutShare => _standing == 0 ? 0 : (float)_standingOut / _standing;
 
     public int StandingOut => _standingOut;
 

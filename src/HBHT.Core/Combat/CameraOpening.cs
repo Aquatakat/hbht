@@ -29,7 +29,6 @@ public sealed record CameraOpeningChoice(Shot Pose, CameraJudgement Judgement, i
 /// </summary>
 public static class CameraOpening
 {
-    private const float Deg = MathF.PI / 180;
 
     // The opening's terms, by name.
     public const string NearestHidden = "nearest hidden", Shoulder = "shoulder", OthersOut = "others out", Turned = "turned", Outside = "outside", Nearer = "nearer";
@@ -72,14 +71,14 @@ public static class CameraOpening
 
         // The yaws all the way round in the band's step, from its middle: those inside it free, those past its edge costing
         // PlannerOpenOutside a degree past it; and the view last had's where it's inside.
-        var band = t.PlannerOpenBand * Deg;
+        var band = t.PlannerOpenBand * Degrees.InRadians;
         var count = Math.Max(2, t.PlannerOpenBandYaws);
         var step = 2 * band / (count - 1);
         var yaws = new List<(float Yaw, float Past)>();
         for (var k = 0; k * step < MathF.PI + 1e-4f; k++)
         {
             var off = k * step;
-            var past = MathF.Max(0, off - band - 1e-4f) / Deg;
+            var past = MathF.Max(0, off - band - 1e-4f) / Degrees.InRadians;
             yaws.Add((Shot.Wrap(centre + off), past));
             if (k > 0 && off < MathF.PI - 1e-4f)
                 yaws.Add((Shot.Wrap(centre - off), past));
@@ -87,7 +86,7 @@ public static class CameraOpening
         if (last is { } had && MathF.Abs(Shot.Wrap(had.Yaw - centre)) <= band)
             yaws.Add((had.Yaw, 0));
         // Over either shoulder: the nearest enemy just beside the character in the picture, where the shot would rather stand.
-        var shoulder = Math.Clamp(t.PlannerOpenShoulder, 0, t.PlannerOpenBand) * Deg;
+        var shoulder = Math.Clamp(t.PlannerOpenShoulder, 0, t.PlannerOpenBand) * Degrees.InRadians;
         if (near is not null && shoulder > 0)
         {
             yaws.Add((Shot.Wrap(centre + shoulder), 0));
@@ -96,7 +95,7 @@ public static class CameraOpening
 
         // Every pose, at the set distance and nearer: coming nearer costs PlannerOpenNearerCost a unit. Cheap terms first; sight
         // tested cheapest first, till the cheap cost alone passes the best seen.
-        var pitch = t.PlannerOpenPitch * Deg;
+        var pitch = t.PlannerOpenPitch * Degrees.InRadians;
         var judged = 0;
         var distances = new List<float> { t.PlannerOpenDistance };
         distances.AddRange(t.PlannerOpenNearer.Where(d => d < t.PlannerOpenDistance));
@@ -115,13 +114,13 @@ public static class CameraOpening
                     continue;
                 }
                 var terms = new List<CameraTerm>();
-                var turned = last is { } from ? MathF.Abs(Shot.Wrap(yaw - from.Yaw)) / Deg * t.PlannerOpenTurnCost : 0;
+                var turned = last is { } from ? MathF.Abs(Shot.Wrap(yaw - from.Yaw)) / Degrees.InRadians * t.PlannerOpenTurnCost : 0;
                 if (turned > 0)
                     terms.Add(new(Turned, turned));
                 // Inside the band, each degree off the shoulder (PlannerOpenShoulder), further out or nearer the line, costs; the turn
                 // from the view last had then only picks the side.
                 if (near is not null && past == 0
-                    && MathF.Abs(MathF.Abs(Shot.Wrap(yaw - centre)) - shoulder) / Deg * t.PlannerOpenShoulderCost is var sh and > 1e-4f)
+                    && MathF.Abs(MathF.Abs(Shot.Wrap(yaw - centre)) - shoulder) / Degrees.InRadians * t.PlannerOpenShoulderCost is var sh and > 1e-4f)
                     terms.Add(new(Shoulder, sh));
                 var others = 0f;
                 for (var i = 1; i < enemies.Count; i++)
@@ -196,10 +195,10 @@ public static class CameraOpening
     public static bool Keeps(Shot shown, CameraOpeningChoice chosen, CameraTuning t)
     {
         var c = chosen.Pose;
-        return MathF.Abs(Shot.Wrap(shown.Yaw - c.Yaw)) <= t.PlannerOpenSameYaw * Deg
+        return MathF.Abs(Shot.Wrap(shown.Yaw - c.Yaw)) <= t.PlannerOpenSameYaw * Degrees.InRadians
             && Vector3.Distance(shown.Aim, c.Aim) <= t.PlannerOpenSameAim
             && MathF.Abs(shown.Distance - c.Distance) <= t.PlannerOpenSameDistance
-            && MathF.Abs(shown.Pitch - c.Pitch) <= t.PlannerOpenSamePitch * Deg;
+            && MathF.Abs(shown.Pitch - c.Pitch) <= t.PlannerOpenSamePitch * Degrees.InRadians;
     }
 
     private static float Flat(Vector3 v) => MathF.Sqrt(v.X * v.X + v.Z * v.Z);

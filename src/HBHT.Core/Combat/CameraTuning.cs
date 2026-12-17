@@ -167,7 +167,7 @@ public sealed record CameraTuning
 
     /// <summary>
     /// The least and the most an orbit's rate is scaled by its shot's distance (<see cref="WatchOrbitAt"/>). Two numbers and not a pair:
-    /// a tape keeps the tuning as JSON, which wrote a pair as nothing, so every replay orbited at no rate where the game orbited.
+    /// a tape keeps the tuning as JSON, which writes a pair as nothing, so a replay would orbit at no rate.
     /// </summary>
     public float WatchOrbitScaleLeast { get; init; } = 0.75f;
 
@@ -637,7 +637,7 @@ public sealed record CameraTuning
     /// the pose the sequence began from and which begins within <see cref="PlannerLeftoverYaw"/> degrees of its yaw is still that view,
     /// which a replan or extension doesn't keep: it plans everything the timeline holds from the mover (section 10). A first plan covers
     /// the horizon, but one begun before the timeline was complete is replanned behind the take it's travelling to, which is often that
-    /// view: over the ten tapes searched at once it leaves 4 attackers hidden where 7 are without it. 0: the view kept as any take.
+    /// view, and would leave attackers hidden. 0: the view kept as any take.
     /// </summary>
     public float PlannerLeftoverWithin { get; init; } = 0.5f;
 
@@ -651,7 +651,7 @@ public sealed record CameraTuning
     /// <summary>
     /// A plan hurried (not done when it's due) judges each group with sight, cheapest first, until it has this many alive, and finds its
     /// path among those judged, never among a whole group judged only cheaply (whose every pair with the next group's would be priced: 80
-    /// to 119 thousand transitions). 6 and 12 left attackers hidden on the tapes that 24 shows.
+    /// to 119 thousand transitions). 6 and 12 left attackers hidden that 24 shows.
     /// </summary>
     public int PlannerCappedTake { get; init; } = 24;
 
@@ -851,7 +851,7 @@ public sealed record CameraTuning
 
     /// <summary>
     /// The nearest a stop's shot stands, units: a result and its source at about 28% of the screen's height, where the finder's
-    /// <see cref="MinDistance"/> (6) had them at 36% (the user's "could be zoomed out a tad").
+    /// <see cref="MinDistance"/> (6) had them at 36%, a tad close.
     /// </summary>
     public float StopLeast { get; init; } = 7.5f;
 
@@ -896,26 +896,7 @@ public sealed record CameraTuning
     /// These numbers with some set by name, as <c>AimAcceleration=20,ConeAngle=30</c>: any above, its name's case ignored. The lists
     /// (<see cref="TakePitches"/> and the like) take values joined with <c>;</c>.
     /// </summary>
-    public CameraTuning Parse(string settings)
-    {
-        var tuning = this with { };
-        foreach (var part in settings.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            var eq = part.IndexOf('=');
-            if (eq < 0)
-                throw new FormatException($"'{part}' isn't Name=value.");
-            var name = part[..eq].Trim();
-            var value = part[(eq + 1)..].Trim();
-            var property = typeof(CameraTuning).GetProperties().FirstOrDefault(p => p.CanWrite && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))
-                ?? throw new FormatException($"The camera has no setting '{name}'.");
-            object parsed = property.PropertyType == typeof(int) ? int.Parse(value, CultureInfo.InvariantCulture)
-                : property.PropertyType == typeof(float) ? float.Parse(value, CultureInfo.InvariantCulture)
-                : property.PropertyType == typeof(float[]) ? value.Split(';').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray()
-                : throw new FormatException($"'{name}' can't be set.");
-            property.SetValue(tuning, parsed);
-        }
-        return tuning;
-    }
+    public CameraTuning Parse(string settings) => TuningText.Apply(this with { }, settings, "camera");
 
     /// <summary>Every setting that differs from the defaults, as <see cref="Parse"/> reads them.</summary>
     public override string ToString()

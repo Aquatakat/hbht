@@ -7,9 +7,8 @@ namespace HBHT.Core.Combat;
 
 /// <summary>
 /// What a battle's camera reads of a tick (<see cref="BattleCamera"/>): where each body is and what it can do, whose turn it is, its
-/// state, whom it acts on, its walk, its missile and its aim. Camera: Enhanced reads it from the live battle as it steps
-/// (<see cref="Read"/>); Start Early's director from the drawing, each body where it's drawn and the rest from the tick of the action it
-/// films (<see cref="BattleDirector"/>). So the same camera films either, and under Original reads just what it read of the battle.
+/// state, whom it acts on, its walk, its missile and its aim. The director fills it from the drawing, each body where it's drawn and
+/// the rest from the tick of the action it films (<see cref="BattleDirector"/>).
 /// </summary>
 public sealed class CameraScene
 {
@@ -30,14 +29,6 @@ public sealed class CameraScene
 
     /// <summary>The bodies, in the battle's order (<see cref="Battle.Combatants"/>), or the drawing's (slot order).</summary>
     public IReadOnlyList<SceneBody> Bodies => _bodies;
-
-    /// <summary>The live battle as it steps: Camera: Enhanced's.</summary>
-    public void Read(Battle battle)
-    {
-        Begin(battle.World, FieldOf(battle), battle.Origin, SceneFacts.Of(battle));
-        foreach (var c in battle.Combatants)
-            Add(new SceneBody(c, c.Body.Sphere.Position, c.Body.ScaledRadius, c.Body.Heading, BodyStateOf(c)));
-    }
 
     /// <summary>Starts a scene afresh: its arena, the tick's facts, and no bodies yet (<see cref="Add"/>).</summary>
     public void Begin(CollisionWorld world, (Vector2 Min, Vector2 Max)? field, Vector3 origin, SceneFacts facts)
@@ -73,12 +64,6 @@ public sealed class CameraScene
 
     /// <summary>Whether a combatant is freed: its body fading or gone, or not in the scene.</summary>
     public bool Freed(Combatant c) => Of(c) is not { } b || b.Freed;
-
-    public bool Dead(Combatant c) => Of(c) is { } b ? b.Dead : c.Sheet.IsDead;
-
-    public bool Active(Combatant c) => Of(c) is { } b && b.Active;
-
-    public bool Hostile(Combatant c) => Of(c) is { } b ? b.Hostile : c.Hostile;
 
     public bool Controlled(Combatant c) => Of(c) is { } b ? b.Controlled : c.Controlled;
 

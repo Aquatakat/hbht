@@ -29,7 +29,7 @@ public sealed partial class CameraDriver
         _opening = (who, choice, keep ? last : choice?.Pose, keep);
         Log?.Openings.Add((tick, who, choice, keep));
         Log?.Note(choice is { } c
-            ? FormattableString.Invariant($"{tick}: {who.Sheet.Name}'s turn opens{(keep ? " on the pose shown" : "")}, the pose chosen turned {Shot.Wrap(c.Pose.Yaw - last.Yaw) / Deg:F0}°, cost {c.Judgement.Cost:F1}{(c.Nearer || c.Outside ? FormattableString.Invariant($", fell back to {c.Pose.Distance:F1} at {Shot.Wrap(c.Pose.Yaw - last.Yaw) / Deg:F0}° ({c.Why})") : "")}{(c.Unseen ? $", NO POSE IN THE BAND SEES THEM ({c.Why})" : "")}{(c.Reserve is { } r ? $", no enemy on the field, looking to {r}, where a reserve will stand" : "")} ({c.Candidates} poses, {c.Judged} judged)")
+            ? FormattableString.Invariant($"{tick}: {who.Sheet.Name}'s turn opens{(keep ? " on the pose shown" : "")}, the pose chosen turned {Shot.Wrap(c.Pose.Yaw - last.Yaw) / Degrees.InRadians:F0}°, cost {c.Judgement.Cost:F1}{(c.Nearer || c.Outside ? FormattableString.Invariant($", fell back to {c.Pose.Distance:F1} at {Shot.Wrap(c.Pose.Yaw - last.Yaw) / Degrees.InRadians:F0}° ({c.Why})") : "")}{(c.Unseen ? $", NO POSE IN THE BAND SEES THEM ({c.Why})" : "")}{(c.Reserve is { } r ? $", no enemy on the field, looking to {r}, where a reserve will stand" : "")} ({c.Candidates} poses, {c.Judged} judged)")
             : FormattableString.Invariant($"{tick}: {who.Sheet.Name}'s turn opens, no opening shot sees them"));
         return _opening.Value.Pose is { } q ? (q, keep) : null;
     }

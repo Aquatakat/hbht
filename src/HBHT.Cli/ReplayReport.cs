@@ -7,7 +7,7 @@ using static Cli;
 
 /// <summary>
 /// <c>hbht camera replay</c>: a recording made with the runtime's <c>--record</c> played again headless, each segment checked against its
-/// tape, and the camera log written as often as asked (docs/systems/cameras.md#the-camera-recordings).
+/// tape, and the camera log written as often as asked (docs/systems/recordings.md).
 /// </summary>
 internal static class ReplayReport
 {

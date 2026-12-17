@@ -333,7 +333,7 @@ public sealed class CameraMeasures(BattleDrawing drawing)
             all.Sum(b => b.ShortWalks), all.Sum(b => b.ShortWalksWithMoment), all.Sum(b => b.NotDriven)) { Lingers = [.. all.SelectMany(b => b.Lingers)] };
     }
 
-    /// <summary>The measures' totals, which the slices after 32 assert against (section 15).</summary>
+    /// <summary>The measures' totals, which a test asserts against (section 15).</summary>
     public sealed record Totals(IReadOnlyList<Lag> Lags, IReadOnlyList<Walk> Walks, IReadOnlyList<Wait> Waits, int ShortWalks, int ShortWalksWithMoment, int NotDriven)
     {
         /// <summary>The stretches waited in a finished action's take with another still to come (a measure only, section 15).</summary>

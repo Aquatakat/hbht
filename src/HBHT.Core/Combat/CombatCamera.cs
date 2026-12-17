@@ -92,13 +92,11 @@ public sealed class CombatCamera
     /// <summary>Hands the battle the camera drawn, or takes it back (null) (<see cref="Handed"/>).</summary>
     internal void Hand(BattleCamera? drawn) => _handed = drawn;
 
-    /// <summary>One tick of the original's camera (<c>ProcessCombatCamera</c>).</summary>
-    public void Step(Battle battle) => StepOriginal(battle);
-
     /// <summary>The player turns the camera in their turn (R or the camera's stick): the camera drawn lets go until the turn ends. Nothing under Original.</summary>
     internal void TakeHand() => _handed?.TakeHand(Camera);
 
-    private void StepOriginal(Battle battle)
+    /// <summary>One tick of the original's camera (<c>ProcessCombatCamera</c>).</summary>
+    public void Step(Battle battle)
     {
         var world = battle.World;
         if (_placing)

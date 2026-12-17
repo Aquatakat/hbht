@@ -76,7 +76,7 @@ public sealed record SessionSettings
     public float WanderReach { get; init; } = Body.StepDistance;
 
     /// <summary>
-    /// Peaceful, a debug setting for the camera recordings (<c>--peaceful on</c>, docs/systems/cameras.md#the-camera-recordings): no hunter
+    /// Peaceful, a debug setting for the camera recordings (<c>--peaceful on</c>, docs/systems/recordings.md): no hunter
     /// notices the player, walking into an encounter starts no battle, and camping is never ambushed. A script's battle still starts.
     /// </summary>
     public bool Peaceful { get; init; }

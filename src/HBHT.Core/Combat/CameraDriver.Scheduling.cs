@@ -58,7 +58,7 @@ public sealed partial class CameraDriver
         {
             var landed = to.Running(now);
             var wider = CameraChain.Widens(shown, landed, t);
-            log.Cuts.Add(new DriverCut(now, k + 1, r.Strike, string.Create(CultureInfo.InvariantCulture, $"{now}: cut for {r.Target.Sheet.Name} struck at {r.Strike}, unseen ({why}), to {(ReferenceEquals(to, i >= 0 ? plan.Takes[i].Take : null) ? "the take holding it" : "a candidate")}, {(wider ? "wider" : "the fallback, none wider")}: {shown.Distance:F1} to {landed.Distance:F1} units, turned {MathF.Abs(Shot.Wrap(landed.Yaw - shown.Yaw)) / Deg:F0}°, the aim it left {(field.Arena.Framed(landed, new ShotSubject(shown.Aim)) ? "in frame" : "out of frame")}, the strike {(field.Arena.Sees(to.Running(r.Strike), subject, bodies) is null ? "seen" : "unseen")}")));
+            log.Cuts.Add(new DriverCut(now, k + 1, r.Strike, string.Create(CultureInfo.InvariantCulture, $"{now}: cut for {r.Target.Sheet.Name} struck at {r.Strike}, unseen ({why}), to {(ReferenceEquals(to, i >= 0 ? plan.Takes[i].Take : null) ? "the take holding it" : "a candidate")}, {(wider ? "wider" : "the fallback, none wider")}: {shown.Distance:F1} to {landed.Distance:F1} units, turned {MathF.Abs(Shot.Wrap(landed.Yaw - shown.Yaw)) / Degrees.InRadians:F0}°, the aim it left {(field.Arena.Framed(landed, new ShotSubject(shown.Aim)) ? "in frame" : "out of frame")}, the strike {(field.Arena.Sees(to.Running(r.Strike), subject, bodies) is null ? "seen" : "unseen")}")));
             log.Note(log.Cuts[^1].Note);
         }
         Make(tl, composer, motion, field, t, keep: true, new PlanReason(PlanCause.AfterTheNetsCut, tl.Complete));
@@ -297,7 +297,7 @@ public sealed partial class CameraDriver
 
     private bool Leftover(CameraTake take, CameraTuning t) => _leftover is { } v
         && Vector3.Distance(take.From.Aim, v.Aim) <= t.PlannerLeftoverWithin && Vector3.Distance(take.To.Aim, v.Aim) <= t.PlannerLeftoverWithin
-        && MathF.Abs(Shot.Wrap(take.From.Yaw - v.Yaw)) <= t.PlannerLeftoverYaw * Deg;
+        && MathF.Abs(Shot.Wrap(take.From.Yaw - v.Yaw)) <= t.PlannerLeftoverYaw * Degrees.InRadians;
 
     private static string Signature(IReadOnlyList<CameraMoment> rest, int k) => string.Create(CultureInfo.InvariantCulture,
         $"{k}|{string.Join(";", rest.Select(m => $"{m.Start},{m.End},{m.Lull},{string.Join(".", m.Strikes.Select(x => $"{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(x.Beat)}@{x.Tick}"))}"))}");
@@ -347,7 +347,6 @@ public sealed partial class CameraDriver
                 Terms = after?.Terms ?? [],
                 TransitionsEvaluated = after?.TransitionsEvaluated ?? 0,
                 SightTests = after?.SightTests ?? 0,
-                Passes = after?.Passes ?? 0,
             };
             (beats, subjects) = ([.. _placed!.Beats.Take(p.Kept), .. Beats(after, rest)], [.. _placed!.Subjects.Take(p.Kept), .. SubjectsOf(after, rest)]);
         }
@@ -530,7 +529,7 @@ public sealed partial class CameraDriver
         const int span = 600;
         CameraTake Orbit(int w, int ticks)
         {
-            var turn = w * t.PlannerIdleTurn * Deg * ticks / 60;
+            var turn = w * t.PlannerIdleTurn * Degrees.InRadians * ticks / 60;
             return new CameraTake(w > 0 ? TakeMove.OrbitLeft : TakeMove.OrbitRight, pose, pose with { Yaw = pose.Yaw + turn }, start, start + ticks, turn);
         }
         var ticks = span;
@@ -554,7 +553,7 @@ public sealed partial class CameraDriver
         var orbit = Orbit(way, ticks);
         // Set off from rest into the orbit over a half second, within the watch's limits, rather than at its speed at once.
         return new CameraChainPlan(start, pose, [new ChainTake(orbit, 0, -1, new CameraJudgement(null, []), start, start)],
-            [new CameraTransition(0, 0, 0, 30, 30, false, start, [])], [], 0, 0, 0, 0, 0) { Limits = PathLimits.Of(t) };
+            [new CameraTransition(0, 0, 0, 30, 30, false, start, [])], [], 0, 0, 0, 0) { Limits = PathLimits.Of(t) };
     }
 
     private static List<HashSet<Beat>> Beats(CameraChainPlan? plan, IReadOnlyList<CameraMoment> moments) =>

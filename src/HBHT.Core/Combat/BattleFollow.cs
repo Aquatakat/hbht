@@ -142,7 +142,7 @@ public sealed class BattleFollow
 /// </summary>
 public sealed class BattleLean(EnhancedTrekCamera camera, float share, Func<Vector3, Vector2, IEnumerable<Vector3>> targets) : ITrekCameraLean
 {
-    private const float Tick = 1f / 60;
+    private const float Tick = 1f / Cadence.TicksPerSecond;
     private float _lean;
     private int _last = int.MinValue;
 

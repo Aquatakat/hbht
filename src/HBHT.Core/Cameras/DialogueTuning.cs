@@ -4,7 +4,7 @@ namespace HBHT.Core.Cameras;
 /// Every number the enhanced conversation camera goes by (<see cref="DialogueCamera"/>, <see cref="DialoguePlanner"/>), in one
 /// place. Distances are in units, angles in degrees, times in ticks unless named.
 /// </summary>
-    public sealed record DialogueTuning
+public sealed record DialogueTuning
 {
     public static DialogueTuning Default { get; } = new();
 
@@ -32,7 +32,7 @@ namespace HBHT.Core.Cameras;
     /// <summary>
     /// A shoulder, each side, for how much of the frame a talker covers (<see cref="DialogueCamera.ListenerCover"/>): this far below the
     /// eyes, this far out from the body's middle along the line's perpendicular, and this big, so it reaches past the body's sphere as a
-    /// pauldron or a cloak's shoulder does, which the body's spheres don't know about (the user's ask of Nov 14, 2026).
+    /// pauldron or a cloak's shoulder does, which the body's spheres don't know about.
     /// </summary>
     public float ShoulderPadDrop { get; init; } = 0.35f;
     public float ShoulderPadOut { get; init; } = 0.3f;
@@ -54,20 +54,17 @@ namespace HBHT.Core.Cameras;
 
     /// <summary>
     /// Over the shoulder, roomy, tried first: behind the listener's eyes by this much, out to the side by this, and up by this, the
-    /// listener nearer the frame's edge and the speaker clear: pulled out from the snug placing below, which was the first, at the
-    /// user's ask of Nov 14, 2026 (Alaron's pauldron crowded it).
+    /// listener nearer the frame's edge and the speaker clear: pulled out from the snug placing below, which was the first and let
+    /// Alaron's pauldron crowd the frame.
     /// </summary>
     public float ShoulderBack { get; init; } = 2.6f;
     public float ShoulderSide { get; init; } = 1.5f;
     public float ShoulderRise { get; init; } = 0.35f;
 
-    /// <summary>Over the shoulder, snug, tried second where the roomy one doesn't fit (the user's, in the game at Baldric, before the roomy one).</summary>
+    /// <summary>Over the shoulder, snug, tried second where the roomy one doesn't fit.</summary>
     public float SnugShoulderBack { get; init; } = 2.0f;
     public float SnugShoulderSide { get; init; } = 0.95f;
     public float SnugShoulderRise { get; init; } = 0.3f;
-
-    /// <summary>How far an over-the-shoulder's view is turned away from the listener, as a share of the half-width: the speaker a little off-centre, the listener nearer the edge.</summary>
-    public float ShoulderLead { get; init; } = 0;
 
     /// <summary>Over the shoulder, tight, tried third, for small rooms: the listener fills more of the frame.</summary>
     public float TightShoulderBack { get; init; } = 1.3f;
@@ -124,7 +121,7 @@ namespace HBHT.Core.Cameras;
     /// </summary>
     public string RunPattern { get; init; } = "SSSSOOOWOOOL";
 
-    // Variety (the user's ask of Nov 14, 2026: walking from person to person, every talk opened and cut the same way). Drawn from a
+    // Variety (walking from person to person, every talk would otherwise open and cut the same way). Drawn from a
     // cosmetic seed (DialoguePlanner.SeedOf), never the game's own random numbers. Variety=false, or every weight and chance 0, is the
     // unvaried plan.
 

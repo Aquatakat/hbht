@@ -1,5 +1,5 @@
 """A stretch of a recording, a line every few ticks, a block a log name (see trek_measures.py): his travel and speed, then
-the look, its turn rate, the arm, and the trek camera's pan, tilt, leash, conviction, wall ahead and lean.
+the look, its turn rate, the arm, and the trek camera's pan, tilt, turn cap, conviction, wall ahead and lean.
 
     python tools/camera/trek_series.py 2026-11-20_184031 4780 5124 20 replay final"""
 import json, math, sys, os
@@ -15,7 +15,7 @@ def rows(name):
         if a - 6 <= d['t'] <= b + 6: out[d['t']] = d
     return out
 data = {n: rows(n) for n in names}
-print('t     trav spd | ' + ' | '.join(f'{n}: look rate arm pan tilt lsh conv swh lean' for n in names))
+print('t     trav spd | ' + ' | '.join(f'{n}: look rate arm pan tilt cap conv swh lean' for n in names))
 for t in range(a, b, step):
     d0 = data[names[0]]
     if t not in d0 or t - 6 not in d0 or t + 6 not in d0: continue

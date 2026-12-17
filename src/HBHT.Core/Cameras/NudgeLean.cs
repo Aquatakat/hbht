@@ -8,13 +8,12 @@ namespace HBHT.Core.Cameras;
 /// <c>MapObjectUse.Reach</c>'s own choice), and toward the nearest hunter (<see cref="Hunter"/>). Each weighs by how near it
 /// is, falling to nothing at its reach and close by, and by how far ahead it is, to nothing beside or behind him, so it never
 /// turns the camera round and nothing pops; and only by how far outside the frame's middle it is
-/// (<see cref="TrekCameraTuning.NudgeFrame"/>): a thing the view shows already draws no turn (the user's note of Nov 21, 2026).
+/// (<see cref="TrekCameraTuning.NudgeFrame"/>): a thing the view shows already draws no turn.
 /// Not while sneaking, which frames the hunter itself.
 /// </summary>
 public sealed class NudgeLean(EnhancedTrekCamera camera) : ITrekCameraLean
 {
-    private const float Tick = 1f / 60;
-    private const float Degree = MathF.PI / 180;
+    private const float Tick = 1f / Cadence.TicksPerSecond;
 
     private float _lean;
     private int _last = int.MinValue;
@@ -43,7 +42,7 @@ public sealed class NudgeLean(EnhancedTrekCamera camera) : ITrekCameraLean
         var goal = 0f;
         if (!Sneaking())
         {
-            var look = (yaw + 180) * Degree;
+            var look = (yaw + 180) * Degrees.InRadians;
             if (Usable(player, travel) is { } usable)
                 goal += Toward(player, travel, usable, t.NudgeReach, t, look);
             if (Hunter(player) is { } hunter)
@@ -79,10 +78,10 @@ public sealed class NudgeLean(EnhancedTrekCamera camera) : ITrekCameraLean
         if (look is { } heading)
         {
             var view = MathF.Atan2(to.Y, to.X) - heading;
-            view = MathF.Abs(MathF.Atan2(MathF.Sin(view), MathF.Cos(view))) / Degree;
+            view = MathF.Abs(MathF.Atan2(MathF.Sin(view), MathF.Cos(view))) / Degrees.InRadians;
             weight *= Smooth((view - t.NudgeFrame) / MathF.Max(t.NudgeFrame, 1e-3f));
         }
-        return Math.Clamp(Math.Clamp(off / Degree, -60, 60) * weight, -t.NudgeBound, t.NudgeBound);
+        return Math.Clamp(Math.Clamp(off / Degrees.InRadians, -60, 60) * weight, -t.NudgeBound, t.NudgeBound);
     }
 
     private static float Smooth(float x)

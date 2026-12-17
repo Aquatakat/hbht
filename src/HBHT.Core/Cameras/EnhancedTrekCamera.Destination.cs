@@ -4,7 +4,7 @@ using HBHT.Core.Physics;
 namespace HBHT.Core.Cameras;
 
 /// <summary>
-/// The destination (<see cref="TrekCameraTuning.DestinationTime"/>, a battle's follow camera's, rule 20 of
+/// The destination (<see cref="TrekCameraTuning.DestinationTime"/>, a battle's follow camera's, the battle camera's rule 20,
 /// docs/systems/battle-camera.md): the yaw's goal answers where he's going, not every step. One mechanism with a shaped response, in
 /// place of coming round behind his eased way: the goal is behind the bearing from him to a point ahead along the reach's arc (its
 /// slow direction and slow turn rate, so a jink of the stick hardly moves it), which leans into a steady arc, and it pulls by how
@@ -48,9 +48,9 @@ public sealed partial class EnhancedTrekCamera
         // Where he's going: along his way, leaning on into an arc by a share of how far his way has come round off his course.
         var along = wayGoal - MathF.PI;
         // A run at the lens: his way within LensAt of straight at the camera begins one, and it lasts till the view has come round.
-        if (MathF.Abs(Wrap(along - _yaw)) < LensAt * Degree)
+        if (MathF.Abs(Shot.Wrap(along - _yaw)) < LensAt * Degrees.InRadians)
             _lensRun = true;
-        var bend = Math.Clamp(t.DestinationBend * Wrap(along - MathF.Atan2(_course.Y, _course.X)), -t.DestinationLean * Degree, t.DestinationLean * Degree);
+        var bend = Math.Clamp(t.DestinationBend * Shot.Wrap(along - MathF.Atan2(_course.Y, _course.X)), -t.DestinationLean * Degrees.InRadians, t.DestinationLean * Degrees.InRadians);
         var head = new Vector3(player.X, _headY, player.Z);
         var (sin, cos) = MathF.SinCos(along + bend);
         var point = head + new Vector3(cos, 0, sin) * speed * t.DestinationTime * Conviction;
@@ -67,7 +67,7 @@ public sealed partial class EnhancedTrekCamera
         // Behind the bearing, leaning into his arc no more than DestinationLean off behind the arc's own direction.
         var behindArc = along + MathF.PI;
         var bearing = MathF.Atan2(-off.Y, -off.X);
-        var lean = Math.Clamp(Wrap(bearing - behindArc), -t.DestinationLean * Degree, t.DestinationLean * Degree);
+        var lean = Math.Clamp(Shot.Wrap(bearing - behindArc), -t.DestinationLean * Degrees.InRadians, t.DestinationLean * Degrees.InRadians);
         DestinationPull = pull;
         return (behindArc + lean, pull);
     }
@@ -110,10 +110,10 @@ public sealed partial class EnhancedTrekCamera
         var t = Tuning;
         // Still faster than the curve allows after coming round (the stick let go, or the pull gone), the view is still coming round,
         // braking out of it: by the share of its speed over the curve's.
-        var carry = _comingWas > 0 && t.LensTurn * Degree > most
-            ? Math.Clamp((MathF.Abs(_yawSpeed) - most) / (t.LensTurn * Degree - most), 0, 1) : 0;
+        var carry = _comingWas > 0 && t.LensTurn * Degrees.InRadians > most
+            ? Math.Clamp((MathF.Abs(_yawSpeed) - most) / (t.LensTurn * Degrees.InRadians - most), 0, 1) : 0;
         Coming = _comingWas = carry;
-        if (MathF.Abs(e) < t.LensFrom * Degree || DestinationPull <= 0)
+        if (MathF.Abs(e) < t.LensFrom * Degrees.InRadians || DestinationPull <= 0)
             _lensRun = false;
         // Only a run at the lens comes round faster: a stick held well off forward, or a circle, also leaves the goal far off the view,
         // and coming round for those fed back through the camera-relative stick, turning a held 90 degrees from 34 to 50 a second with
@@ -121,9 +121,9 @@ public sealed partial class EnhancedTrekCamera
         _lensGate += ((_lensRun ? 1 : 0) - _lensGate) * (1 - MathF.Exp(-Tick / PullEase));
         if (t.LensTurn <= 0 || DestinationPull <= 0)
             return most;
-        var k = Smooth((MathF.Abs(e) / Degree - t.LensFrom) / MathF.Max(t.TurnFrom - t.LensFrom, 1e-3f)) * DestinationPull * _lensGate;
+        var k = Smooth((MathF.Abs(e) / Degrees.InRadians - t.LensFrom) / MathF.Max(t.TurnFrom - t.LensFrom, 1e-3f)) * DestinationPull * _lensGate;
         Coming = _comingWas = MathF.Max(k, carry);
-        return MathF.Max(most, most + (t.LensTurn * Degree - most) * k);
+        return MathF.Max(most, most + (t.LensTurn * Degrees.InRadians - most) * k);
     }
 
     /// <summary>

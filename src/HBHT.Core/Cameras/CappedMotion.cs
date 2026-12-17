@@ -26,7 +26,7 @@ public readonly record struct MotionCaps(float Aim, float Turn, float Zoom, floa
 /// </remarks>
 public sealed class CappedMotion
 {
-    private const float Tick = 1f / 60;
+    private const float Tick = 1f / Cadence.TicksPerSecond;
 
     private Vector3 _aimSpeed;
     private float _yawSpeed, _pitchSpeed, _distanceSpeed;
@@ -91,9 +91,6 @@ public sealed class CappedMotion
             }
         }
     }
-
-    /// <summary>A copy, its speeds and caps as they are, to be stepped ahead without moving this one (the chain's driver's prediction).</summary>
-    public CappedMotion Copy() => (CappedMotion)MemberwiseClone();
 
     /// <summary>
     /// Takes up a shot something else moved the camera to, with the speeds it was moving at (the aim's in units a second, the
@@ -183,7 +180,7 @@ public sealed class CappedMotion
     /// <c>√(2a(e − a/(2·settle²)))</c>, the curve braking at the cap <paramref name="most"/> that meets it there with the same speed and
     /// deceleration. So the deceleration along it is the cap on the way in and falls to none through the last part, and following it
     /// never asks more than the cap: the old <c>min(√(2ae), settle·e)</c> crossed at twice the cap, which the camera couldn't follow, so it
-    /// braked at the cap to a tiny error and let go in a tick (the user's 10629, Nov 23).
+    /// braked at the cap to a tiny error and let go in a tick.
     /// </summary>
     public static float Approach(float e, float most, float settle)
     {

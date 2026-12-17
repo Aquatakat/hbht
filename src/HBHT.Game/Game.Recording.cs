@@ -6,7 +6,7 @@ using Godot;
 namespace HBHT.Game;
 
 /// <summary>
-/// The camera recordings (docs/systems/cameras.md#the-camera-recordings): under <c>--record</c>, every tick's input, the presses and
+/// The camera recordings (docs/systems/recordings.md): under <c>--record</c>, every tick's input, the presses and
 /// what else the runtime asks of the session go on a tape a headless replay plays again (<see cref="SessionRecording"/>), with the camera
 /// log beside it; and the player's notes and marks, each with a screenshot. N pauses the game to type a note; minus and equals mark the
 /// moment bad or good without stopping; a controller's Back is N.

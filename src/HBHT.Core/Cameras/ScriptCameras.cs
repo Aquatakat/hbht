@@ -83,17 +83,6 @@ public sealed class ScriptCameras
         }
     }
 
-    /// <summary>Frees every move, as the cut-scene ends.</summary>
-    public void Clear()
-    {
-        for (var i = 0; i < _slots.Length; i++)
-        {
-            if (_slots[i] is not null)
-                Free(i);
-        }
-        _counter0 = _counter1 = 0;
-    }
-
     private void Free(int slot)
     {
         _slots[slot] = null;
