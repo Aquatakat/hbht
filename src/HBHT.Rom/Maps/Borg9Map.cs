@@ -109,8 +109,6 @@ public sealed record Borg9Map(
     /// </summary>
     public byte DrawnNeighbours { get; init; }
 
-    public CollisionCell Cell(int x, int z) => Cells[z * Columns + x];
-
     /// <summary>
     /// Parses a Borg9. The parts are back to back, each 8-byte aligned: the cells' triangle
     /// indices, their object indices, the vertices, the triangles, the objects and the cells. The

@@ -15,7 +15,7 @@ namespace HBHT.Game;
 /// </summary>
 public partial class CameraIntentView : Control
 {
-    private static readonly Color Held = new(1, 0.9f, 0.2f), Lesser = new(1, 0.55f, 0.1f), TargetRed = new(1, 0.25f, 0.25f),
+    private static readonly Color Held = new(1, 0.9f, 0.2f), Lesser = new(1, 0.55f, 0.1f),
         Shown = Colors.White, GoalCyan = new(0.3f, 0.95f, 1),
         Party = new(0.4f, 0.65f, 1), Enemy = new(1, 0.4f, 0.4f), Dead = new(0.5f, 0.5f, 0.5f), Frame = new(1, 1, 1, 0.5f),
         Legend = new(1, 1, 1, 0.7f), MovedPink = new(1, 0.3f, 0.75f);

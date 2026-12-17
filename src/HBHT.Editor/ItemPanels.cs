@@ -66,16 +66,6 @@ public static class ItemText
         _ => "",
     };
 
-    public static string Trade(TradeResult result) => result switch
-    {
-        TradeResult.CantAfford => "The party can't afford it.",
-        TradeResult.StackFull => "The party's stack of it is full.",
-        TradeResult.InventoryFull => "The inventory has no slot for it.",
-        TradeResult.Refused => "The shopkeeper won't buy it: it would sell for 1 gold or less.",
-        TradeResult.NoneLeft => "There's none of it.",
-        _ => "",
-    };
-
     public static string Stack(RecordId id, int count, ItemCatalog items) =>
         (items.TryGet(id)?.Name ?? id.ToString()) + (count > 1 ? $" × {count}" : "");
 }
@@ -583,5 +573,4 @@ public partial class RecipePanel : PagePanel
         }
         Body.AddChild(grid);
     }
-
 }

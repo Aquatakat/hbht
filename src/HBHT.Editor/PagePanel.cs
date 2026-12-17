@@ -11,8 +11,6 @@ namespace HBHT.Editor;
 public partial class PagePanel : ScrollContainer
 {
     protected static readonly Color Dim = new(0.65f, 0.65f, 0.65f);
-    protected static readonly Color Refused = new(0.85f, 0.55f, 0.45f);
-
     private readonly Dictionary<RecordId, Texture2D?> _icons = [];
 
     protected PagePanel(PluginCatalog catalog, Action<RecordId> open)

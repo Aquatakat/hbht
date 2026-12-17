@@ -22,8 +22,8 @@ namespace HBHT.Game;
 /// </remarks>
 public partial class SkyView : Node
 {
-    /// <summary>Trek's clip planes, which battles keep (<see cref="SkyDirector.TrekNear"/>).</summary>
-    public const float Near = SkyDirector.TrekNear, Far = SkyDirector.TrekFar;
+    /// <summary>Trek's far clip plane, which battles keep (<see cref="SkyDirector.TrekFar"/>).</summary>
+    public const float Far = SkyDirector.TrekFar;
 
     private readonly PluginSet _plugins;
     private readonly UiImages _images;

@@ -43,12 +43,6 @@ public sealed record Borg13Node(
 
     /// <summary>The op an If or Case evaluates: the first condition op.</summary>
     public Borg13Op? Condition => Ops.Cast<Borg13Op?>().FirstOrDefault(op => op!.Value.Opcode.IsCondition());
-
-    /// <summary>The one effect op that runs: the first.</summary>
-    public Borg13Op? Effect => Ops.Cast<Borg13Op?>().FirstOrDefault(op => op!.Value.Opcode.IsEffect());
-
-    /// <summary>Whether a Case's value selects this node.</summary>
-    public bool Matches(int value) => Min <= value && (value <= Max || Max == NoUpperBound);
 }
 
 /// <summary>
