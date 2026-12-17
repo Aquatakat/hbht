@@ -3,7 +3,7 @@ using HBHT.Plugins;
 using HBHT.Rom.Borg;
 using HBHT.Rom.Graphics;
 using HBHT.Rom.Maps;
-using static HBHT.Rom.Graphics.SeamWelds;
+using static HBHT.Rom.Maps.SeamWelds;
 
 namespace HBHT.Rom.Tests;
 

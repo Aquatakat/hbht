@@ -1,7 +1,7 @@
 using System.Numerics;
-using HBHT.Rom.Maps;
+using HBHT.Rom.Graphics;
 
-namespace HBHT.Rom.Graphics;
+namespace HBHT.Rom.Maps;
 
 /// <summary>A vertex a scene draws: its draw's place in <see cref="Borg5Scene.Draws"/>, and its place in that draw's mesh.</summary>
 public readonly record struct DrawVertex(int Draw, int Vertex);
