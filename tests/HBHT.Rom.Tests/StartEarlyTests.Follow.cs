@@ -120,8 +120,6 @@ public sealed partial class StartEarlyTests
                 var goalNow = director.Follow.Trek.YawGoal;
                 var goalStep = goalWas is { } gw ? MathF.Abs(Unwrap(goalNow - gw)) : 0;
                 goalWas = goalNow;
-                if (!stick && !anyMoved && c.Ticks > 1 && goalStep > 0.05f && Environment.GetEnvironmentVariable("HBHT_FOLLOW_PROBE") is not null)
-                    TestContext.Current.TestOutputHelper?.WriteLine($"still goal {fight} {tick}: step {goalStep:F2} moving {moving} walking {director.Follow.Walking} travel {director.Follow.Trek.Travel.Length():F3} lean {director.Follow.Leaning.Pack:F2}/{director.Follow.Leaning.Walkers:F2} stopped {(stoppedAt < 0 ? -1 : tick - stoppedAt)} input {run.LastInput?.Stick}");
                 // Still from half a second after the character last moved: their way eases out over FollowWayEase, and the goal with it
                 // (a stick held against a body stops them while it does).
                 movedAt = moving ? tick : movedAt;
@@ -160,12 +158,6 @@ public sealed partial class StartEarlyTests
                         StickOff.Add((Unwrap(wentAngle - lookAngle), screen, MathF.Atan2(body.Heading.X, body.Heading.Y) * deg));
                 }
                 lookWas = fc.LookXZ;
-                if (Environment.GetEnvironmentVariable("HBHT_FOLLOW_PROBE") is { } probe && probe.Split('-') is [var a, var z]
-                    && tick >= int.Parse(a) && tick <= int.Parse(z) && fight == (Environment.GetEnvironmentVariable("HBHT_FOLLOW_PROBE_FIGHT") ?? "wolves circling"))
-                {
-                    var tr = director.Follow.Trek;
-                    TestContext.Current.TestOutputHelper?.WriteLine($"probe {tick}: rate {yawStep * 60:F1} coming {coming:F2} pull {tr.DestinationPull:F2} straight {tr.Straightness:F2} cap {tr.TurnCap:F1} off {tr.YawOff:F1} yaw {shot.Yaw * deg:F1} goal {tr.YawGoal:F1} boom {tr.Yaw:F1} lean {director.Follow.Leaning.Pack:F2}/{director.Follow.Leaning.Walkers:F2} pan {tr.Pan:F1} reach {tr.Reach:F2} heading {heading:F0} way {wayNow:F0} step {stepXZ.Length():F4} stick {stick} travel {tr.Travel.Length():F2}");
-                }
                 cur = c;
                 (last, meWas) = (shot, me);
                 bodiesWas = bodies.ToDictionary(b => b.Combatant, b => b.Centre);

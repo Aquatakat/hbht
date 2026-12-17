@@ -74,7 +74,7 @@ public sealed partial class StartEarlyTests
             {
                 turnOf = c;
                 walked = 0;
-                if (walkers.Count < Walkers() && !c.Hostile && !walkers.Contains(c))
+                if (walkers.Count < SplitWalkers && !c.Hostile && !walkers.Contains(c))
                     walkers.Add(c);
                 counts[c] = counts.GetValueOrDefault(c) + 1;
             }
@@ -99,11 +99,7 @@ public sealed partial class StartEarlyTests
         };
     }
 
-    private static int Turns() => int.Parse(Environment.GetEnvironmentVariable("SPLIT_TURNS") ?? "3");
-
-    private static int Ticks() => int.Parse(Environment.GetEnvironmentVariable("SPLIT_TICKS") ?? "300");
-
-    private static int Walkers() => int.Parse(Environment.GetEnvironmentVariable("SPLIT_WALKERS") ?? "2");
+    private const int SplitTurns = 3, SplitTicks = 300, SplitWalkers = 2;
 
     /// <summary>
     /// The five scripted fights: the dwelling player's wolves', bandits' and rats', and
@@ -115,8 +111,8 @@ public sealed partial class StartEarlyTests
         "wolves" => ((p, b) => Wolves(p, b), null),
         "bandits" => ((p, b) => Bandits(p, b), null),
         "rats" => ((p, b) => Play(host => Plain(Set, host), CombatTurns.StartEarly, p, begun: b), null),
-        "wolves split" => ((p, b) => Wolves(p, b), Splitting(Turns(), 200)),
-        "bandits split" => ((p, b) => Bandits(p, b), Splitting(Turns(), Ticks())),
+        "wolves split" => ((p, b) => Wolves(p, b), Splitting(SplitTurns, 200)),
+        "bandits split" => ((p, b) => Bandits(p, b), Splitting(SplitTurns, SplitTicks)),
         _ => throw new ArgumentException(name),
     };
 
