@@ -25,7 +25,7 @@ A release found counts as **newer** (`ProgramUpdates.Newer`) when its tag's numb
 
 ## The title menu
 
-The version shows dimmed under Quit Game (`SystemMenu.Version`, from `IPauseMenuHost.Release`), and the cursor passes over it. When the check finds a newer release, **Update to beta N** joins the list just under it. The menu asks the host each tick (`SystemMenu.NewerRelease`), so Update appears even if the check comes back after the menu is up, as when the cards were skipped.
+The version shows dimmed under Quit Game (`SystemMenu.Version`, from `ITitleHost.Release`), and the cursor passes over it. When the check finds a newer release, **Update to beta N** joins the list just under it. The menu asks the host each tick (`SystemMenu.NewerRelease`), so Update appears even if the check comes back after the menu is up, as when the cards were skipped.
 
 The pause menu never offers it. Choosing it ends the title at once, as Quit Game does (`PauseExit.Update`, then `Transition.InstallUpdate`). The game saves the settings, and the boot node starts the scene again on the update page (`Boot._updating`).
 
