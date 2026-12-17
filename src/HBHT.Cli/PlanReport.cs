@@ -4,6 +4,8 @@ using HBHT.Core.Combat;
 using HBHT.Core.Recording;
 using HBHT.Plugins;
 
+using static Cli;
+
 /// <summary>
 /// <c>hbht camera plan</c>: a recording replayed headless on its own path (<c>camera replay --same-path</c>), printing for each
 /// sequence of watching the moments the camera must show (docs/systems/battle-camera.md, section 6), as known when it began and again
@@ -113,11 +115,6 @@ internal static partial class PlanReport
         return failed ? 2 : 0;
     }
 
-    private static int Fail(string message)
-    {
-        Console.Error.WriteLine(message);
-        return 1;
-    }
 
     /// <summary>One segment's sequences and moments, a session tick at a time.</summary>
     private sealed partial class Planner(string segment, CameraTuning tuning, long from, long to, bool verify)

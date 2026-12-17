@@ -68,7 +68,7 @@ public enum WorldValue
 /// <b>actor</b> is an entity the cut-scene has spawned, or in a conversation the one talking.
 /// </para>
 /// <para>
-/// Ops that take time wait for it, as 1.0's do, unless their <c>wait</c> is false. The runner runs a node's effect and then
+/// Ops that take time wait for it, as 1.0's do, unless their <c>continues</c> is true. The runner runs a node's effect and then
 /// its wait; a camera move doesn't wait (<see cref="CameraWait"/> does).
 /// </para>
 /// </remarks>

@@ -1,0 +1,229 @@
+using HBHT.Plugins.Records;
+
+namespace HBHT.Plugins;
+
+/// <summary>
+/// The rules <see cref="PluginSet.Validate"/> checks each record by, in the order it reports them: these, then each type group's own.
+/// </summary>
+internal static class RecordRules
+{
+    /// <summary>Every rule class's <c>Problems</c>, in the order their problems are reported.</summary>
+    public static readonly Func<object?, PluginSet, IEnumerable<(string Path, string Message)>>[] All =
+    [
+        Problems, AiRules.Problems, WandererRules.Problems, BattleNumberRules.Problems, BattleSetupRules.Problems,
+        CombatVisualRules.Problems, SheetRules.Problems, MagicKindRules.Problems, TradeRules.Problems, WorldRules.Problems,
+        SkillUseRules.Problems,
+    ];
+
+    /// <summary>
+    /// What a skill's actions ask of their fields together (docs/systems/characters.md#skill-actions): a place to be offered, a target or a craft but
+    /// not both, a check the user makes, Stamina of their own paid first, effects to land, a performance its user's alone in the battle,
+    /// and a stat to restore chosen only in the Party tab.
+    /// </summary>
+    private static IEnumerable<(string Path, string Message)> SkillActionRules(SkillRecord skill)
+    {
+        var actions = skill.Actions ?? [];
+        foreach (var action in actions)
+        {
+            var at = $"actions[{action.Key}]";
+            var effects = action.Effects ?? [];
+            if (action.Places == SkillActionPlaces.None)
+                yield return ($"{at}.in", "An action is offered in the Party tab (Menu), the battle (Battle) or both.");
+            if (action.Craft is not null)
+            {
+                if (action.Places != SkillActionPlaces.Menu)
+                    yield return ($"{at}.in", "A craft is offered in the Party tab alone.");
+                if (action.Target is not null || effects.Count > 0 || action.Check is not null || action.Uses is not null
+                    || action.Stamina is not null || action.Offered is not null)
+                    yield return ($"{at}.craft", "A craft makes its skill's recipes by the skill's craft check: it has no target, effects, check, uses or Stamina of its own.");
+                continue;
+            }
+            if (action.Target is null)
+                yield return ($"{at}.target", "An action that isn't a craft is used at someone.");
+            if (effects.Count == 0)
+                yield return ($"{at}.effects", "An action that isn't a craft does something: it has effects.");
+            if (action.Check is { } check)
+            {
+                if (check.Who != SkillCheckWho.Chosen)
+                    yield return ($"{at}.check.who", "An action's check is made by the member who uses it: Chosen.");
+                if (check.Summed || check.Inverted || check.SecondRoll is not null || check.Forgotten)
+                    yield return ($"{at}.check", "An action's check is the user's roll against their total: not summed, inverted, rolled twice or forgotten.");
+            }
+            if (action.Stamina is { Paid: StaminaPaid.OnPass })
+                yield return ($"{at}.stamina.paid", "An action's own Stamina is paid before its check (First); its check's may be paid on a pass.");
+            var performance = effects.OfType<PerformanceEffect>().Any();
+            if (performance && (action.Target != ActionTarget.Self || action.Places != SkillActionPlaces.Battle || effects.Count > 1))
+                yield return ($"{at}.effects", "A performance is a battle action's alone, used on its user, with no other effect.");
+            if (!performance && action.Target == ActionTarget.Self)
+                yield return ($"{at}.target", "Only a performance is used on its user; an action that heals is used at an ally.");
+            if (effects.OfType<RestoreStatEffect>().Any(r => r.Stats.Count != 1) && action.Places.HasFlag(SkillActionPlaces.Battle))
+                yield return ($"{at}.in", "The battle can't ask which stat to restore: an action that chooses one is the Party tab's alone.");
+        }
+    }
+
+    /// <summary>
+    /// What a record's type asks of its fields together, which their shapes alone can't say: a weapon's own fields on a weapon alone
+    /// (docs/systems/items.md#the-records), an entity's combat traits and free training only with a sheet and training as another only without one (docs/systems/characters.md#the-records),
+    /// each script or trigger op where it can run, a camera move with one target, and a range only on a trigger's condition
+    /// (docs/systems/scripts.md#the-format), a check flag's check one a formula can read (ADR 0046), a step table that rises from 0 and no Stamina or summed levels on a check the party makes together (docs/systems/characters.md#skill-checks),
+    /// skill actions the core can carry out (docs/systems/characters.md#skill-actions), and hitting formulas it can evaluate, with a stat's tiers rising (docs/systems/combat-actions.md#an-attack).
+    /// An AI record's, and an AI named where it's named, are <see cref="AiRules"/>' (docs/systems/combat-ai.md#the-ai-record).
+    /// A wanderers record's, and the wanderers an npc or encounter plays by, are <see cref="WandererRules"/>' (docs/systems/wanderers.md#wandering-noticing-and-chasing).
+    /// A lock check's levels and a skill action's words are <see cref="SkillUseRules"/>' (docs/systems/characters.md#skill-actions).
+    /// A battle's numbers, on the combat, stat, magic, skill and loot records, are <see cref="BattleNumberRules"/>' (docs/systems/combat.md#a-turn).
+    /// A battle's visuals, a flask's skill and the weapon skills that strike in melee are <see cref="CombatVisualRules"/>' (docs/systems/combat-actions.md#what-the-bodies-hold).
+    /// Containers', items' charges and batteries, and shops' numbers are <see cref="TradeRules"/>' (docs/systems/items.md).
+    /// The calendar's, a new game's date, a camp's hours, the title's, the help script's and the thunder's are <see cref="WorldRules"/>' (docs/systems/weather.md#the-calendar).
+    /// A new game's leader is an entity who can fight and walk the world (ADR 0049), and the player's sphere has a size (docs/systems/movement.md).
+    /// </summary>
+    public static IEnumerable<(string Path, string Message)> Problems(object? record, PluginSet set)
+    {
+        if (record is EntityRecord { Body.TrekRadius: not > 0 })
+            yield return ("body.trekRadius", "The player's sphere needs a size: a trek radius is above 0.");
+        switch (record)
+        {
+            case FlagRecord { Formula: { } formula }:
+                if (formula.Kind != FlagFormulaKind.Check)
+                {
+                    if (formula.Check is not null)
+                        yield return ("formula.check", $"Only a formula of the kind Check has a check, and this is a {formula.Kind}.");
+                    break;
+                }
+                if (formula.Operation is not (FlagOperation.Equal or FlagOperation.Greater or FlagOperation.Less or FlagOperation.NotEqual))
+                    yield return ("formula.op", $"A check is compared with the operand, and {formula.Operation} compares nothing.");
+                if (formula.Inputs.Count > 0)
+                    yield return ("formula.inputs", "A check flag reads its check alone, so it has no inputs.");
+                if (formula.Check is not { } reads)
+                {
+                    yield return ("formula.check", "A formula of the kind Check needs its check.");
+                    break;
+                }
+                foreach (var problem in OpRules(reads, OpUse.Formula, "a flag's formula"))
+                    yield return ("formula.check", problem);
+                if (reads is ScriptOp.Check { Between: not null })
+                    yield return ("formula.check", "Only a trigger's condition has a between; a formula compares with its operand.");
+                break;
+            case MapSetRecord { MinPlayerRadius: not null and not > 0 }:
+                yield return ("minPlayerRadius", "The smallest the player's sphere can be is above 0; leave it out for no floor.");
+                break;
+            case ItemRecord { Kind: ItemKind.Weapon, Weapon: null }:
+                yield return ("weapon", "A weapon needs its weapon fields.");
+                break;
+            case ItemRecord { Weapon: not null } item when item.Kind != ItemKind.Weapon:
+                yield return ("weapon", $"Only a weapon has weapon fields, and this is a {item.Kind}.");
+                break;
+            case EntityRecord { Sheet: null } entity:
+                if (entity.Combat is not null)
+                    yield return ("combat", "An entity with no sheet can't fight, so it has no combat traits.");
+                if (entity.TrainsFree)
+                    yield return ("trainsFree", "An entity with no sheet can't train anyone.");
+                if (entity.Member is not null)
+                    yield return ("member", "An entity with no sheet can't join the party.");
+                break;
+            case NewGameRecord start:
+                if (start.Leader.Type == RecordTypes.Entity && set.TryGet<EntityRecord>(start.Leader) is { } leader && (leader.Sheet is null || leader.Body is null))
+                    yield return ("leader", $"The party's leader fights and walks the world, so {start.Leader} needs a sheet and a body.");
+                break;
+            case EntityRecord { Sheet: not null, TrainsAs: not null }:
+                yield return ("trainsAs", "An entity with a sheet teaches from its own, so it trains as no one else.");
+                break;
+            case ScriptRecord script:
+                if (script.Nodes.Count > 0 && !script.Nodes.Any(n => n.Index == 0))
+                    yield return ("nodes", "A script starts at node 0, and this one has none.");
+                foreach (var node in script.Nodes)
+                {
+                    var at = $"nodes[{node.Index}]";
+                    for (var i = 0; i < (node.Setup?.Count ?? 0); i++)
+                    {
+                        foreach (var problem in OpRules(node.Setup![i], OpUse.Setup, "a node's setup"))
+                            yield return ($"{at}.setup[{i}]", problem);
+                    }
+                    if (node.Condition is { } condition)
+                    {
+                        foreach (var problem in OpRules(condition, OpUse.Condition, "a node's condition"))
+                            yield return ($"{at}.condition", problem);
+                        if (condition is ScriptOp.Check { Between: not null })
+                            yield return ($"{at}.condition", "Only a trigger's condition has a between; a Case's links select by theirs.");
+                    }
+                    if (node.Effect is { } effect)
+                    {
+                        foreach (var problem in OpRules(effect, OpUse.Effect, "a node's effect"))
+                            yield return ($"{at}.effect", problem);
+                    }
+                }
+                break;
+            case ChunkRecord chunk:
+                if (ChunkRecord.PlaceOf(chunk.Id) is { } place && place != (chunk.MapSet, chunk.Row, chunk.Column))
+                    yield return ("", $"A base chunk's ID names its cell, and this one's names {place.MapSet} {ChunkRecord.NameOf(place.Row, place.Column)}.");
+                foreach (var o in chunk.Objects)
+                {
+                    if (o is TeleporterObject { Destination: null, Arrival: null })
+                        yield return ($"objects[{ChunkRecord.KeyOf(o)}]", "A teleporter needs a destination or an arrival.");
+                    else if (o is TeleporterObject { Destination: { } to, Arrival: { } arrival } && ChunkRecord.ChunkOf(arrival) != to)
+                        yield return ($"objects[{ChunkRecord.KeyOf(o)}]", $"The teleporter's arrival is in {ChunkRecord.ChunkOf(arrival)}, not its destination {to}.");
+                    if (o.Unlisted && o.Cells is not null)
+                        yield return ($"objects[{ChunkRecord.KeyOf(o)}].cells", "An object listed in no cell has no cells.");
+                    else if (o.Cells is { } cells && (chunk.Grid is not { } grid || cells.Any(c => c < 0 || c >= grid.Columns * grid.Rows)))
+                        yield return ($"objects[{ChunkRecord.KeyOf(o)}].cells",
+                            chunk.Grid is null ? "A chunk without a grid has no cells." : $"The grid's cells are 0 to {chunk.Grid.Columns * chunk.Grid.Rows - 1}.");
+                }
+                break;
+            case CombatRecord { Hitting: null }:
+                yield return ("hitting", "A battle needs the hitting rules: each attack's chance and damage, the shield defence and protection.");
+                break;
+            case CombatRecord { Hitting: { } hitting }:
+                foreach (var problem in HittingRules.Problems(hitting))
+                    yield return problem;
+                break;
+            case StatRecord { Tiers: { } tiers } when tiers.Zip(tiers.Skip(1)).Any(p => p.First >= p.Second):
+                yield return ("tiers", "A stat's tiers rise, each above the one before.");
+                break;
+            case ProgressionRecord progression when progression.Steps is not [0, ..]
+                || progression.Steps.Zip(progression.Steps.Skip(1)).Any(p => p.First >= p.Second):
+                yield return ("steps", "The step table rises from a margin of 0, each step's least margin above the one before.");
+                break;
+            case SkillRecord skill:
+                foreach (var (use, check) in new[]
+                {
+                    ("script", skill.Checks?.Script), ("lock", skill.Checks?.Lock), ("trap", skill.Checks?.Trap),
+                    ("harvest", skill.Checks?.Harvest), ("secretDoor", skill.Checks?.SecretDoor), ("craft", skill.Checks?.Craft),
+                    ("ambush", skill.Checks?.Ambush), ("barter", skill.Checks?.Barter), ("appraise", skill.Checks?.Appraise),
+                })
+                {
+                    if (check is { Who: SkillCheckWho.Party, Stamina: not null })
+                        yield return ($"checks.{use}.stamina", "The party together pays no Stamina: only a member who makes a check does.");
+                    if (check is { Summed: true } && check.Who != SkillCheckWho.Party)
+                        yield return ($"checks.{use}.summed", "Only the party together sums its levels.");
+                }
+                foreach (var (path, message) in SkillActionRules(skill))
+                    yield return (path, message);
+                break;
+            case TriggerRecord trigger:
+                for (var i = 0; i < (trigger.If?.Count ?? 0); i++)
+                {
+                    foreach (var problem in OpRules(trigger.If![i], OpUse.Condition | OpUse.EventCondition, "a trigger's if"))
+                        yield return ($"if[{i}]", problem);
+                }
+                for (var i = 0; i < trigger.Do.Count; i++)
+                {
+                    foreach (var problem in OpRules(trigger.Do[i], OpUse.Trigger, "a trigger's do"))
+                        yield return ($"do[{i}]", problem);
+                    if ((trigger.Do[i].Use & OpUse.Trigger) != 0 && (trigger.Do[i].Use & OpUse.InBattle) == 0 && BattleEvents.All.Contains(trigger.On))
+                        yield return ($"do[{i}]", $"{trigger.Do[i].Name} can't run on {trigger.On}, inside a battle: only an op that changes nothing the battle plays with can.");
+                }
+                break;
+        }
+    }
+
+    /// <summary>What's wrong with an op where it is: it can't run there, or a camera move doesn't say where to.</summary>
+    private static IEnumerable<string> OpRules(ScriptOp op, OpUse place, string where)
+    {
+        if (op.Use == OpUse.None)
+            yield return $"{where} has an op this build doesn't know, which does nothing.";
+        else if ((op.Use & place) == 0)
+            yield return $"{op.Name} can't run in {where}" + ((op.Use & OpUse.Trigger) == 0 && place == OpUse.Trigger
+                ? ": it needs a stage, an actor or a running script." : ".");
+        if (op is ScriptOp.CameraMove move && (move.Mark is null) == (move.Entity is null))
+            yield return $"{op.Name} needs a mark or an entity, and not both.";
+    }
+}

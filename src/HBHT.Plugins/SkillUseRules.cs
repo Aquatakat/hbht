@@ -9,7 +9,7 @@ namespace HBHT.Plugins;
 /// </summary>
 internal static class SkillUseRules
 {
-    public static IEnumerable<(string Path, string Message)> Problems(object? record) => record is SkillRecord skill
+    public static IEnumerable<(string Path, string Message)> Problems(object? record, PluginSet set) => record is SkillRecord skill
         ? [.. Locks(skill.Checks), .. (skill.Actions ?? []).SelectMany(Text)]
         : [];
 

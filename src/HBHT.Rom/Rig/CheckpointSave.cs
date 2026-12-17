@@ -102,8 +102,6 @@ public static class CheckpointSave
     /// <summary>What's left in a battery: the Stamina (stat 5) its <c>StatMod</c> holds.</summary>
     private static int? Battery(CheckpointItem item) => item.StatMod is { Stat: 5, Amount: var left } ? left : null;
 
-    private const int FirstSkillCheck = 0x49, LastSkillCheck = 0x54;
-
     internal static SaveMemory? Memory(CheckpointMemory memory, PluginSet plugins, ICollection<string> problems)
     {
         var mapSet = RecordId.Decimal(RecordTypes.MapSet, memory.MapSet);
@@ -117,15 +115,15 @@ public static class CheckpointSave
         var mapObject = chunk.ObjectId(memory.Index);
         switch (memory.Type)
         {
-            case 9:
+            case MemoryTypes.RandomLine:
                 return new SaveMemory(mapObject, "RandomLine", (int)MathF.Round(BitConverter.Int32BitsToSingle((int)memory.Value) * 100), memory.Lifetime);
-            case >= FirstSkillCheck and <= LastSkillCheck:
-                return new SaveMemory(mapObject, "SkillCheck", (int)memory.Value, memory.Lifetime) { Skill = RecordId.Decimal(RecordTypes.Skill, memory.Type - FirstSkillCheck) };
-            case 1:
+            case >= MemoryTypes.FirstSkillCheck and <= MemoryTypes.LastSkillCheck:
+                return new SaveMemory(mapObject, "SkillCheck", (int)memory.Value, memory.Lifetime) { Skill = RecordId.Decimal(RecordTypes.Skill, memory.Type - MemoryTypes.FirstSkillCheck) };
+            case MemoryTypes.Opened:
                 return new SaveMemory(mapObject, "Opened", (int)memory.Value, memory.Lifetime);
-            case 5:
+            case MemoryTypes.Beaten:
                 return new SaveMemory(mapObject, "Beaten", (int)memory.Value, memory.Lifetime);
-            case 0:
+            case MemoryTypes.PutOut:
                 return new SaveMemory(mapObject, "PutOut", (int)memory.Value, memory.Lifetime);
             default:
                 problems.Add($"{where} remembers type {memory.Type}, which the port doesn't know.");

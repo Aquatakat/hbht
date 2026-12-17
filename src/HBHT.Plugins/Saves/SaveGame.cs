@@ -13,14 +13,13 @@ namespace HBHT.Plugins.Saves;
 /// as the original's do: see <c>HBHT.Core.GameState</c>.
 /// </summary>
 /// <remarks>
-/// Not kept yet: spell effects (2.5), the screenshot, and the
-/// party's three movement timers, which nothing reads.
+/// What isn't kept, and why: docs/systems/saves.md#the-format.
 /// </remarks>
 public sealed record SaveGame
 {
     /// <summary>
-    /// The format's version, raised when it changes in a way older readers can't follow. 2 since the data format overhaul
-    /// (ADR 0037); a format-1 save is brought up as it's read (<see cref="SaveUpconverter"/>).
+    /// The format's version, raised when it changes in a way older readers can't follow. 3 since the mods' own stats and skills
+    /// (ADR 0037); a format-1 or 2 save is brought up as it's read (<see cref="SaveUpconverter"/>).
     /// </summary>
     public const int CurrentFormat = 3;
 
@@ -28,7 +27,7 @@ public sealed record SaveGame
 
     /// <summary>
     /// What reading brought up from an older format, if it was written in one (ADR 0037), with what it left out, which
-    /// <c>GameState.Load</c> lists in its problems. Not saved: the save is format 2 once read.
+    /// <c>GameState.Load</c> lists in its problems. Not saved: the save is the current format once read.
     /// </summary>
     [JsonIgnore]
     public SaveUpconversion? Upconverted { get; init; }

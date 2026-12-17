@@ -3,6 +3,8 @@ using System.Text;
 using HBHT.Core.Recording;
 using HBHT.Plugins;
 
+using static Cli;
+
 /// <summary>
 /// <c>hbht camera replay</c>: a recording made with the runtime's <c>--record</c> played again headless, each segment checked against its
 /// tape, and the camera log written as often as asked (docs/systems/cameras.md#the-camera-recordings).
@@ -158,9 +160,4 @@ internal static class ReplayReport
         return segment is { } only ? [.. tapes.Where(t => Path.GetFileName(t) == $"segment-{only:D2}{SessionTape.TapeSuffix}")] : tapes;
     }
 
-    private static int Fail(string message)
-    {
-        Console.Error.WriteLine(message);
-        return 1;
-    }
 }
