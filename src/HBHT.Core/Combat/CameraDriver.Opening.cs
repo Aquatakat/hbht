@@ -44,7 +44,7 @@ public sealed partial class CameraDriver
     /// first turn is the battle's), so a battle run ahead of the drawing is never read for a later state. Nothing drawn, nothing changed.
     /// </summary>
     private static IReadOnlyList<(string Name, Vector3 At)>? Reserves(Battle battle, Combatant who) =>
-        battle.Current == who && battle.ReservesToCome ? battle.ReserveSpawns() : null;
+        battle.Current == who && battle.ReserveWaits ? battle.ReserveSpawns() : null;
 
     /// <summary>The intro's push in (<see cref="Intro"/>): whose turn it opens, the opening chosen, its path and its length, drawn ticks.</summary>
     private (Combatant Who, CameraOpeningChoice Choice, CameraPath Path, int Ticks)? _intro;

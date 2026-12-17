@@ -4,7 +4,7 @@ using HBHT.Core.Magic;
 namespace HBHT.Core.Combat;
 
 // The AI's casters (styles 5 to 10): each action slot's spell scored from each cell of the field, the best and nearest chosen, and
-// Fireball's centre. docs/systems/combat.md's "The AI" has the original's.
+// Fireball's centre. docs/systems/combat-ai.md has the original's.
 public sealed partial class Battle
 {
     /// <summary>

@@ -22,15 +22,12 @@ public sealed partial class Battle
     /// <summary>The combat strings' party-incapacitated line (offset 0xD4).</summary>
     public const int PartyIncapacitated = 0xD4;
 
-    /// <summary>The fade as a battle is won or lost (<c>ScreenFade.State</c> 1), a sixtieth a tick as it fades in.</summary>
-    public const float FadeOutPerTick = FadePerTick;
-
     /// <summary>The ring of teardrops round the current combatant's field.</summary>
     public CombatMarkers Ring { get; } = new();
 
     /// <summary>
     /// Whether an action is playing (<c>Combat.ActionActive</c>, <c>0x800DB0CC</c>), from <c>Combatant.ExecuteAction</c> to
-    /// the turn's end, which hides the ring. Session 5's attacks set it.
+    /// the turn's end, which hides the ring.
     /// </summary>
     public bool ActionActive { get; internal set; }
 
@@ -201,7 +198,7 @@ public sealed partial class Battle
             if (counts.Party == 0 && Combatants.Any(c => !c.Hostile && c.Gone && !c.Sheet.IsDead))
             {
                 EndAs(BattleOutcome.Fled, CombatState.LeaveFled);
-                Notify(Events.GameEvents.BattleFled, About, outcome: BattleOutcome.Fled);
+                Notify(BattleEvents.Fled, About, outcome: BattleOutcome.Fled);
                 return;
             }
             // A reserve still to come counts as an enemy for the battle's end.
@@ -237,11 +234,8 @@ public sealed partial class Battle
         }
     }
 
-    /// <summary>Whether a reserve is still to come (<c>+0x07</c> short of the list's end).</summary>
-    private bool ReserveWaits => NextReserve < Math.Min(Enemies.Count, MaxEnemies);
-
-    /// <summary>Whether a reserve is still to come onto the field (<see cref="ReserveWaits"/>).</summary>
-    public bool ReservesToCome => ReserveWaits;
+    /// <summary>Whether a reserve is still to come onto the field (<c>+0x07</c> short of the list's end).</summary>
+    public bool ReserveWaits => NextReserve < Math.Min(Enemies.Count, MaxEnemies);
 
     /// <summary>
     /// The combatants able to act, all, the party's side and the enemies' (<c>TurnOrder.CountActive</c>,
@@ -308,10 +302,10 @@ public sealed partial class Battle
         SetKillFlags();
         TallyRewards();
         State = CombatState.Victory;
-        Fade.Out(FadeOutPerTick);
+        Fade.Out(FadePerTick);
         if (Current is not null && Rule is not { WinsQuietly: true })
             Write(CombatText(Victorious));
-        Notify(Events.GameEvents.BattleWon, About, outcome: BattleOutcome.Won);
+        Notify(BattleEvents.Won, About, outcome: BattleOutcome.Won);
     }
 
     /// <summary>
@@ -358,10 +352,14 @@ public sealed partial class Battle
         Order.Toggle = !Order.Toggle;
         Order.Build(this, Game.Random.Combat);
         Current = Order.Current(this);
-        Notify(Events.GameEvents.RoundEnded, About);
+        Notify(BattleEvents.RoundEnded, About);
         Round++;
         return false;
     }
+
+    // A performer's turn's line (TurnOrder.BeginTurn, 0x8006AAB0), its performance's ActionText.Continues, in place of the turn's own.
+    private string? KeepsPerforming(Combatant combatant) =>
+        combatant.Performing && PerformanceText?.Continues is { } line ? ActionText.Fill(line, user: combatant.Sheet.Name) : null;
 
     /// <summary>
     /// A turn begins (<c>TurnOrder.BeginTurn</c>, <c>0x8006A9C8</c>): the camera's given to its body, which drops an
@@ -370,12 +368,8 @@ public sealed partial class Battle
     /// player's (1) or the AI's (8), as the state to go on to too; and unless it's fleeing, its target sets.
     /// </summary>
     /// <remarks>
-    /// The AI checks whether it flees first (<see cref="CheckFlee"/>); a flask or spell carried over is session 9's.
+    /// The AI checks whether it flees first (<see cref="CheckFlee"/>).
     /// </remarks>
-    // A performer's turn's line (TurnOrder.BeginTurn, 0x8006AAB0), its performance's ActionText.Continues, in place of the turn's own.
-    private string? KeepsPerforming(Combatant combatant) =>
-        combatant.Performing && PerformanceText?.Continues is { } line ? ActionText.Fill(line, user: combatant.Sheet.Name) : null;
-
     private void BeginTurn(Combatant combatant)
     {
         CameraOwner = combatant;

@@ -357,9 +357,9 @@ public sealed class BattleRulesTests
     {
         var look = new EntityBody(RecordId.Hex(RecordTypes.Actor, 0x302A), 1, 1, 1, Strike: 0.23f,
             Strikes: new Dictionary<RecordId, float> { [RecordIds.Request(14)] = 0.7f, [RecordIds.Request(15)] = 0.55f });
-        Assert.Equal(expected, Battle.StrikeShare(look, request));
+        Assert.Equal(expected, look.StrikeFor(request));
         var plain = JsonSerializer.Deserialize<EntityBody>("""{"actor": "aidyn:actor/0x302A", "radius": 1, "scale": 1, "height": 1}""",
             PluginJson.Options)!;
-        Assert.Equal(0.4f, Battle.StrikeShare(plain, request));
+        Assert.Equal(0.4f, plain.StrikeFor(request));
     }
 }

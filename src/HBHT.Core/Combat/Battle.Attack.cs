@@ -10,7 +10,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Combat;
 
 // Attacking (states 9, 18, 6, 2, 3 and 4): aiming, turning to the target, the action, the swing, the hit and the fallen taken
-// off. docs/systems/combat.md's "An attack" has the original's.
+// off. docs/systems/combat-actions.md#an-attack has the original's.
 public sealed partial class Battle
 {
     private const int KilledLine = 0x50, CheatsDeathLine = 0xFC;
@@ -36,7 +36,7 @@ public sealed partial class Battle
     /// <summary>Target set A, what the current combatant can attack (<c>+0x4E64</c>).</summary>
     public TargetSet TargetsA { get; } = new(spells: false);
 
-    /// <summary>Target set B, what its selected spell can reach (<c>+0x4F0C</c>), session 9's.</summary>
+    /// <summary>Target set B, what its selected spell can reach (<c>+0x4F0C</c>).</summary>
     public TargetSet TargetsB { get; } = new(spells: true);
 
     /// <summary>
@@ -53,9 +53,6 @@ public sealed partial class Battle
 
     /// <summary>An arrow or thrown weapon in flight (state 3), or null.</summary>
     public MissileFlight? Flight { get; private set; }
-
-    /// <summary>Whether the first enemy has died (<c>+0x08</c>).</summary>
-    public bool FirstEnemyDied { get; internal set; }
 
     /// <summary>The action timer (<c>+0x52CC</c>), in ticks.</summary>
     private int _actionTimer;
@@ -153,7 +150,7 @@ public sealed partial class Battle
 
     /// <summary>The top of a body's head: its feet and its entity's height.</summary>
     private static Vector3 Head(Combatant c) =>
-        c.Body.Sphere.Position with { Y = c.Body.Sphere.Position.Y - c.Body.ScaledRadius + c.Look.Height * c.Look.Scale };
+        c.Body.Sphere.Position with { Y = c.Body.Sphere.Position.Y - c.Body.ScaledRadius + c.Tall };
 
     /// <summary>
     /// Whether <paramref name="a"/>'s weapon reaches <paramref name="t"/> doing <paramref name="action"/>
@@ -350,7 +347,7 @@ public sealed partial class Battle
     private void ReturnToTurn(Combatant c)
     {
         State = CombatState.Turn;
-        // Combatant.RevertAction: the healing modes go (a flask goes back to the held action, session 9).
+        // Combatant.RevertAction: the healing modes go (a flask goes back to the held action).
         c.SkillAction = null;
         FocusOn(c);
         RebuildTargets(c);
@@ -445,8 +442,7 @@ public sealed partial class Battle
     /// <summary>
     /// State 6 (<c>Combat.StateFacing</c>, <c>0x800221B0</c>): once the attacker's body has turned (state 6's own input snaps it,
     /// <c>Combat.InputFacing</c>, so it takes a frame or two whatever the angle), its facing is the combatant's, and it carries out
-    /// its attack on the target (<see cref="ExecuteAction"/>); after the AI's walk, what follows it (<see cref="FleeAdvance"/>). A
-    /// spell's target is session 9's; for now its turn ends.
+    /// its attack on the target (<see cref="ExecuteAction"/>); after the AI's walk, what follows it (<see cref="FleeAdvance"/>).
     /// </summary>
     private void StepFacing()
     {
@@ -517,7 +513,7 @@ public sealed partial class Battle
         a.Moves = 1;
         if (spell || a.Action != CombatAction.Flask)
             t.Damage = (byte)damage;
-        CombatCamera.StartGlide(a.Body, t.Body, a.Look.Height * a.Look.Scale - 0.2f - a.Body.ScaledRadius);
+        CombatCamera.StartGlide(a.Body, t.Body, a.Tall - 0.2f - a.Body.ScaledRadius);
         State = NextState = CombatState.Action;
         ActionActive = true;
         _actionTimer = 0;
@@ -525,8 +521,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// The attack by the combatant's action (<c>Combatant.ResolveAction</c>, <c>0x80065ACC</c>): melee or ranged, or for a weapon that
-    /// does both, melee if the target is within reach as for melee, else ranged; then its body swings
-    /// (<see cref="AttackRequest(int)"/>). A flask is session 9's. The damage.
+    /// does both, melee if the target is within reach as for melee, else ranged; then its body swings, by its weapon's request. The damage.
     /// </summary>
     private int ResolveAction(Combatant a, Combatant t)
     {
@@ -549,14 +544,10 @@ public sealed partial class Battle
             default:
                 return 0;
         }
-        LastAttack = outcome;
         if (WeaponOf(a) is { } weapon)
             Animate(a, Requests.Number(weapon.Request));
         return outcome.Damage;
     }
-
-    /// <summary>What the last attack came to.</summary>
-    public AttackOutcome? LastAttack { get; private set; }
 
     /// <summary>
     /// Whether a blow kills (<c>CheckDeath</c>, <c>0x80065E98</c>): one that takes its hit points, but a Cheat Death on it says so
@@ -578,7 +569,7 @@ public sealed partial class Battle
     /// <summary>
     /// A combatant dies (<c>Combatant.Death</c>, <c>0x80062080</c>): the ally's died flag is set, whichever side it's on (Sholeh's
     /// 622); what holds it comes off, it leaves the grid, the counts of those able to act fall, a party member's died flags are
-    /// written (<see cref="GameState.WriteDeathFlags"/>), a performer stops, and the first enemy's death is noted. It isn't marked
+    /// written (<see cref="GameState.WriteDeathFlags"/>) and a performer stops. It isn't marked
     /// gone: its hit points at 0 say it's dead, and its body goes once it has fallen (<see cref="FreeBody"/>).
     /// </summary>
     internal void Death(Combatant c)
@@ -593,7 +584,6 @@ public sealed partial class Battle
         if (c.Hostile)
         {
             ActiveCounts = (all - 1, party, enemies - 1);
-            FirstEnemyDied = true;
         }
         else
         {
@@ -603,7 +593,7 @@ public sealed partial class Battle
             if (c.Performing)
                 c.StopPerforming(this);
         }
-        Notify(Events.GameEvents.CombatantDied, c.Entity, c);
+        Notify(BattleEvents.CombatantDied, c.Entity, c);
     }
 
     /// <summary>
@@ -720,7 +710,7 @@ public sealed partial class Battle
 
     /// <summary>The middle of a body: its feet and half its entity's height.</summary>
     private static Vector3 Middle(Combatant c) =>
-        c.Body.Sphere.Position with { Y = c.Body.Sphere.Position.Y + c.Look.Height * c.Look.Scale * 0.5f - c.Body.Sphere.Radius };
+        c.Body.Sphere.Position with { Y = c.Body.Sphere.Position.Y + c.Tall * 0.5f - c.Body.Sphere.Radius };
 
     /// <summary>
     /// State 3 for an attack (<c>Combat.StateCast</c>, <c>0x80021B24</c>): the arrow flies to the target, and the blow lands once it
@@ -838,14 +828,14 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// The attacks' requests (12 to 18), whose blow lands partway through (<see cref="AtStrike"/>), and the two that take a share of
-    /// their own rather than the entity's strike (<see cref="StrikeShare"/>): a bow's (14) and a thrown weapon's (<see cref="ThrowRequest"/>).
+    /// The attacks' requests (12 to 18), whose blow lands partway through (<see cref="AtStrike"/>), a bow's (14) and a thrown weapon's (15)
+    /// at a share of their own rather than the entity's strike (<see cref="EntityBody.StrikeFor"/>).
     /// </summary>
-    public const int FirstAttackRequest = 12, LastAttackRequest = 18, ShotRequest = 14;
+    public const int FirstAttackRequest = 12, LastAttackRequest = 18;
 
     /// <summary>
     /// Whether a body playing an attack is at the frame its blow lands, before its actor steps this tick (<c>ProcessPlayers</c>,
-    /// <c>0x80013108</c>–<c>0x80013210</c>): its frame is <c>(u16)(int)(length × share)</c> (<see cref="StrikeShare"/>). There the
+    /// <c>0x80013108</c>–<c>0x80013210</c>): its frame is <c>(u16)(int)(length × share)</c> (<see cref="EntityBody.StrikeFor"/>). There the
     /// body stops counting as playing it (<see cref="AfterBodies"/>), so the action's timer lets the blow land or the missile leave
     /// while the swing plays on.
     /// </summary>
@@ -854,16 +844,8 @@ public sealed partial class Battle
         var playing = c.Body.Playing;
         if (playing is < FirstAttackRequest or > LastAttackRequest)
             return false;
-        return animation.Frame == (ushort)(int)(animation.StateLength * StrikeShare(c.Look, playing));
+        return animation.Frame == (ushort)(int)(animation.StateLength * c.Look.StrikeFor(playing));
     }
-
-    /// <summary>
-    /// The share of an attack's animation at which its blow lands or its missile leaves: the entity's strike
-    /// (<see cref="EntityBody.Strike"/>, <c>EntityBody.StrikePoint</c>, <c>0x8006C7FC</c>), or for a bow's shot or a throw the
-    /// entity's own for the request (<see cref="EntityBody.StrikeFor"/>), which <c>EntityBody.ShotStrike</c> (<c>0x8006C884</c>)
-    /// makes 0.4 for both and every entity, unless a mod sets them.
-    /// </summary>
-    public static float StrikeShare(EntityBody look, int request) => look.StrikeFor(request);
 
     /// <summary>
     /// After each tick's bodies have stepped (<c>Combat.AfterFrame</c>, and <c>ProcessPlayers</c>'s part): a body takes the request its

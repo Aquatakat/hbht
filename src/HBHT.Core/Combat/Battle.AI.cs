@@ -7,7 +7,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Combat;
 
 // The enemy AI's turn (EnemyAI.Step, 0x8005B314, each frame of state 8; states 5, 6 and 24 for its walk, its turn to the target and
-// its rest): it decides once, walks at most one leg, and acts or rests. docs/systems/combat.md's "The AI" has the original's.
+// its rest): it decides once, walks at most one leg, and acts or rests. docs/systems/combat-ai.md has the original's.
 public sealed partial class Battle
 {
     /// <summary>The combat strings' "%s changes weapons" (0x88).</summary>

@@ -3,7 +3,7 @@ namespace HBHT.Core.Combat;
 /// <summary>
 /// The states of a battle (<c>Combat.State</c>, <c>0x800D9454</c>), 32 in <c>Combat.StateTable</c> (<c>0x800DB0D4</c>).
 /// There's no machine of a turn's own: choosing, targeting, the menus, the pause and the AI's turn are all states.
-/// docs/systems/combat.md has each one's function; the port fills them in session by session.
+/// docs/systems/combat.md has each one's function. The port has no state 27 (see below).
 /// </summary>
 public enum CombatState
 {
@@ -16,7 +16,7 @@ public enum CombatState
     /// <summary>An attack's or spell's animation, then the hit or miss (<c>Combat.StateAction</c>).</summary>
     Action = 2,
 
-    /// <summary>The camera glides to a spell (<c>Combat.StateCast</c>).</summary>
+    /// <summary>An arrow, a thrown weapon or a flask flies, then lands; never a spell (<c>Combat.StateCast</c>).</summary>
     Cast = 3,
 
     /// <summary>The numbers, then the fallen taken off and the turn ended (<c>Combat.StateResult</c>).</summary>
@@ -28,7 +28,7 @@ public enum CombatState
     /// <summary>Turns to the target, then carries out the action (<c>Combat.StateFacing</c>).</summary>
     Facing = 6,
 
-    /// <summary>Waits for the body to stop, then <see cref="Moving"/> (<c>Combat.StateWaitIdle</c>).</summary>
+    /// <summary>Waits for the body to stop, then <see cref="Moving"/> (<c>Combat.StateWaitIdle</c>). Never entered.</summary>
     WaitIdle = 7,
 
     /// <summary>An enemy's turn: <c>EnemyAI.Step</c> each frame (<c>Combat.StateAI</c>).</summary>
@@ -52,19 +52,19 @@ public enum CombatState
     /// <summary>The pause menu is up (<c>Combat.StatePause</c>): the only state that offers flee.</summary>
     Pause = 14,
 
-    /// <summary>The pause menu sliding out.</summary>
+    /// <summary>The pause menu sliding out. Never entered.</summary>
     Unpause = 15,
 
     /// <summary>Leave for trek (<c>Combat.StateLeave</c>).</summary>
     Leave = 16,
 
-    /// <summary>After the Shadow's cinematic (<c>Combat.StateShadowMerge</c>).</summary>
+    /// <summary>The Shadow merges on its first frame, and the battle leaves for its cinematic (<c>Combat.StateShadowMerge</c>).</summary>
     ShadowMerge = 17,
 
     /// <summary>Aiming a bow, a thrown weapon that flies or a flask, with a free cursor (<c>Combat.StateTargetThrown</c>).</summary>
     TargetThrown = 18,
 
-    /// <summary>Ends the turn: a potion drunk in the pause menu (<c>Combat.StateEndTurn</c>).</summary>
+    /// <summary>Ends the turn: a weapon equipped or a flask taken in hand in the pause menu (<c>Combat.StateEndTurn</c>).</summary>
     EndTurn = 19,
 
     /// <summary>Leave for trek, with <c>0x800D9376</c> set (<c>Combat.StateLeaveFled</c>).</summary>
@@ -93,7 +93,7 @@ public enum CombatState
     /// <summary>120 frames, then <see cref="Defeat"/> (<c>Combat.StateDefeatWait</c>).</summary>
     DefeatWait = 28,
 
-    /// <summary>The Shadow vanishes without the Horn: its text.</summary>
+    /// <summary>The Shadow vanishes without the Horn: "The Shadow dissipates" held for 60 frames.</summary>
     ShadowVanish = 29,
 
     /// <summary>The Shadow vanishes: the fade, and leave.</summary>

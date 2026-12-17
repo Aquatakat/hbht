@@ -58,7 +58,7 @@ public sealed class HeadlessBattleTests(Na10Import fixture)
         Assert.NotNull(flight);
         // Thrown at or after the throw's strike, its frame (u16)(int)(length × 0.4), while the throw plays on.
         var throwing = alaron.Actor!;
-        Assert.InRange(throwing.Frame, (int)(throwing.StateLength * Battle.StrikeShare(alaron.Look, Battle.ThrowRequest)), throwing.StateLength);
+        Assert.InRange(throwing.Frame, (int)(throwing.StateLength * alaron.Look.StrikeFor(Battle.ThrowRequest)), throwing.StateLength);
 
         // From his hand, as the core poses his actor's scene at the strike, which the runtime's posed scene agrees with: not his middle.
         var hand = alaron.LocatorAt(alaron.HandLocator)!.Value.Translation;

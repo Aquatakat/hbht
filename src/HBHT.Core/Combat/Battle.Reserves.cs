@@ -3,7 +3,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Combat;
 
-// Reserves joining at a round's end (Combat.SpawnReserves, 0x8005D914). docs/systems/combat.md's "Reserves" has the original's.
+// Reserves joining at a round's end (Combat.SpawnReserves, 0x8005D914). docs/systems/combat.md#a-turn has the original's (Reserves).
 public sealed partial class Battle
 {
     /// <summary>Whether a reserve fled as it arrived this round (<c>+0x543C</c>), which the turn's change holds the battle for.</summary>
@@ -47,13 +47,10 @@ public sealed partial class Battle
                     LeaderGone = true;
             }
             NextReserve++;
-            if (Game.Recruit(entity) is not { } sheet)
-            {
-                _problems.Add($"{entity} is in no plugin.");
+            // Unlike the enemies on the field at the start, a bystander or an entity with no sheet isn't checked for here: the base
+            // game's lists hold none, so only a mod's could bring one in as a reserve, and 1.0's SpawnReserves wasn't read for it.
+            if (RecruitEnemy(entity) is not var (sheet, spare))
                 continue;
-            }
-            var spare = ArmFromList(sheet, Game.Items, AiFor(sheet.Record).Arms);
-            QuickenShadow(sheet);
             var look = sheet.Record.Body ?? Visuals.NoBody;
             var (cell, direction) = ChooseSpawn(Footprint(look), slot - PartySize, look);
             var newcomer = Make(slot, sheet, hostile: true, party: false, cell, direction);

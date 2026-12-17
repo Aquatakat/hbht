@@ -14,7 +14,7 @@ public enum AiKind : byte
     /// <summary>Fight at range.</summary>
     Ranged = 1,
 
-    /// <summary>Cast first (session 11's).</summary>
+    /// <summary>Cast first.</summary>
     Caster = 2,
 }
 

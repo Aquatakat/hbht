@@ -93,7 +93,7 @@ public sealed record EntityBody([property: RefersTo(RecordTypes.Actor)] RecordId
 
     /// <summary>
     /// The share of <paramref name="request"/>'s animation at which what it does happens: the body's own (<see cref="Strikes"/>), else
-    /// the original's, which is 0.4 for a shot or a throw, 0 for a cast, a container or a teleporter, and <see cref="Strike"/> for any
+    /// the original's, which is 0.4 for a shot or a throw for every entity (<c>EntityBody.ShotStrike</c>, <c>0x8006C884</c>), 0 for a cast, a container or a teleporter, and <see cref="Strike"/> for any
     /// other.
     /// </summary>
     public float StrikeFor(int request)

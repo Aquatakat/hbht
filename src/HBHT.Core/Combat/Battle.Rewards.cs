@@ -16,7 +16,7 @@ namespace HBHT.Core.Combat;
 /// <param name="Levelled">The members whose level the award raised, in the party's order.</param>
 public sealed record BattleSpoils(int Gold, int Experience, ItemPile Loot, IReadOnlyList<Character> Levelled);
 
-/// <summary>The rewards of a won battle (<c>Combat.TallyRewards</c> and the loot it rolls). docs/systems/combat.md's "Rewards".</summary>
+/// <summary>The rewards of a won battle (<c>Combat.TallyRewards</c> and the loot it rolls). docs/systems/combat.md#a-turn (Rewards).</summary>
 public sealed partial class Battle
 {
     /// <summary>The gold pool (<c>+0x20</c>): every chest's gold, doubled once all are rolled.</summary>

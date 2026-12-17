@@ -10,7 +10,7 @@ namespace HBHT.Core.Combat;
 
 // Potions, flasks and skills in a turn: drinking (Combatant.DrinkPotion), throwing a flask and its blast (ThrowFlask, FlaskExplosion),
 // a skill's performance (StartTroubadour, states 25 and 26), a skill's action at an ally (ResolveHealer), both docs/systems/characters.md#skill-actions's, and
-// Sense Aura's popup. docs/systems/combat.md's "Spells, potions and skills in a turn" has the original's.
+// Sense Aura's popup. docs/systems/combat-actions.md#spells-potions-and-skills-in-a-turn has the original's.
 public sealed partial class Battle
 {
     /// <summary>
@@ -22,8 +22,8 @@ public sealed partial class Battle
     /// <summary>How far a flask's free cursor may go from the thrower (<c>Combatant.WeaponReach</c>): the grid alone.</summary>
     public const float FlaskReach = 400;
 
-    /// <summary>The throw's request, the thrower's body (15).</summary>
-    public const int ThrowRequest = 15;
+    /// <summary>The throw's request, the thrower's body's.</summary>
+    public const int ThrowRequest = EntityBody.ThrowRequest;
 
     private const int GainsLine = 0x14, GainsOneLine = 0x18, PotionOnLine = 0x3C, PotionAppliedLine = 0x40, PotionFailsLine = 0x44,
         FullStaminaLine = 0x48, ThrowMissesLine = 0x4C;
@@ -61,8 +61,7 @@ public sealed partial class Battle
             return 0;
         }
         var random = Game.Random.Combat;
-        var distance = (byte)(float)System.Numerics.Vector2.Distance(a.Cell, t.Cell);
-        var chance = ThrowChance(a, t, distance);
+        var chance = ThrowChance(a, t, CellsBetween(a, t));
         var roll = HitFormulas.Turn(random.RollD(1, 100), chance, Formulas.Rules.Thrown.Critical, a.Sheet, random);
         var trains = _rules.FlaskSkill is { } id ? SkillId.TryOf(id) : null;
         var skill = trains is { } s ? a.Sheet.Skills.Modified(s) : 0;
@@ -78,8 +77,7 @@ public sealed partial class Battle
             return 0;
         }
         var damage = FlaskDamage(potion.Id);
-        Write(Line2(AttacksLine, a, t));
-        Lines.Queue(Line2(AttacksLine, a, t));
+        ShowAndQueue(Line2(AttacksLine, a, t));
         BlastCell = (ArenaGrid.CellOf(t.Cell.X), ArenaGrid.CellOf(t.Cell.Y));
         a.Damage = (byte)damage;
         if (trains is { } onHit)
@@ -133,7 +131,7 @@ public sealed partial class Battle
     /// damage its throw rolled (<see cref="IMagicHost.Burst"/>), and any damage of its own adding to the target's share.
     /// The original's blast takes the target's share (from its hit points, or Sleep Gas's from its Stamina, which hit points count),
     /// keeps it as the blow's and says it; the blow takes it again as it lands (<c>Combat.EndCast</c>) and shows it, so a rat of 31 hit
-    /// for 10 is left with 11 having shown 10, as the user saw in 1.0 and 1.1. The port's fix, the user's choice: the damage is the
+    /// for 10 is left with 11 having shown 10. The port's fix, the user's choice: the damage is the
     /// original's, but the line and the blow's number say both. What the blast took, which <see cref="Land"/> shows with the blow's.
     /// </summary>
     internal int FlaskExplosion(Combatant a, Combatant t, int damage)
@@ -257,9 +255,7 @@ public sealed partial class Battle
             if (record is not null)
                 AttachPotionVisual(a, record);
             // LogHpGain, then FlushQueuedLog: shown and queued.
-            var line = Gains(a, gained);
-            Write(line);
-            Lines.Queue(line);
+            ShowAndQueue(Gains(a, gained));
             return;
         }
         if (record is not null)
@@ -294,13 +290,13 @@ public sealed partial class Battle
         {
             // One at a time: the line names the party's performer, or with none found says it fails.
             var performer = Enumerable.Range(0, Math.Min(4, SlotCount)).Select(i => _slots[i]).FirstOrDefault(p => p is { Performing: true });
-            SayBoth(performer is null ? text?.BattleFailed : text?.AlreadyPerforming, sheet.Name, performer: performer?.Sheet.Name);
+            SayActionLine(performer is null ? text?.BattleFailed : text?.AlreadyPerforming, sheet.Name, performer: performer?.Sheet.Name);
             State = CombatState.Turn;
             return;
         }
         if (sheet.Stats.Modified(Stat.Stamina) == 0)
         {
-            SayBoth(text?.TooWeak, sheet.Name);
+            SayActionLine(text?.TooWeak, sheet.Name);
             State = CombatState.Turn;
             return;
         }
@@ -308,7 +304,7 @@ public sealed partial class Battle
         var step = SkillActions.Attempt(sheet, choice, Game.Random.Combat);
         if (step == 0)
         {
-            SayBoth(text?.BattleFailed, sheet.Name);
+            SayActionLine(text?.BattleFailed, sheet.Name);
             GainPerformance(c, choice.Skill, performance.Improvement?.Chance(skill, made: false));
         }
         else
@@ -320,7 +316,7 @@ public sealed partial class Battle
             PerformanceText = text;
             c.HoldNotes(Visuals);
             sheet.DrainStamina(performance.Stamina);
-            SayBoth(text?.BattleDone, sheet.Name);
+            SayActionLine(text?.BattleDone, sheet.Name);
             GainPerformance(c, choice.Skill, performance.Improvement?.Chance(skill, made: true));
         }
         Animate(c, CastRequest);
@@ -330,7 +326,7 @@ public sealed partial class Battle
     }
 
     // An action's line (ActionText), shown and queued as the original's skill lines are; with none, nothing's said.
-    private void SayBoth(string? line, string user, string? target = null, string? performer = null)
+    private void SayActionLine(string? line, string user, string? target = null, string? performer = null)
     {
         if (line is null)
             return;
@@ -365,7 +361,7 @@ public sealed partial class Battle
         if (result.Outcome == HealOutcome.Healed && gained > 0)
         {
             Animate(a, CastRequest);
-            SayBoth(a.SkillAction?.Action.Text?.BattleDone, a.Sheet.Name, t.Sheet.Name);
+            SayActionLine(a.SkillAction?.Action.Text?.BattleDone, a.Sheet.Name, t.Sheet.Name);
             Lines.Queue(Gains(t, gained));
             t.Healed = (byte)gained;
         }
@@ -378,7 +374,7 @@ public sealed partial class Battle
         }
         else
         {
-            SayBoth(a.SkillAction?.Action.Text?.BattleFailed, a.Sheet.Name, t.Sheet.Name);
+            SayActionLine(a.SkillAction?.Action.Text?.BattleFailed, a.Sheet.Name, t.Sheet.Name);
         }
         t.Damage = 0;
         return 0;

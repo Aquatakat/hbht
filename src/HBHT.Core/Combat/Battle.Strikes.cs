@@ -25,7 +25,7 @@ public readonly record struct AttackOutcome(int Chance, int Roll, int Adjusted, 
 }
 
 // Melee and ranged attacks (combatEntity.cpp, 0x800622C4-0x80063548): the chance, the roll, the damage and the log's lines.
-// docs/systems/combat.md's "Melee and ranged" has the original's.
+// docs/systems/combat-actions.md#an-attack has the original's.
 public sealed partial class Battle
 {
     private const int AvoidsLine = 0x20, AttacksLine = 0x24, LosesLine = 0x30, LosesOneLine = 0x34, CriticalLine = 0x2C, MissesLine = 0x38;
@@ -38,19 +38,6 @@ public sealed partial class Battle
     /// </summary>
     public HitFormulas Formulas => _formulas ??= new HitFormulas(
         _rules.Hitting ?? throw new InvalidOperationException("The combat record has no hitting rules (docs/systems/combat-actions.md#an-attack), which every battle needs."));
-
-    /// <summary>
-    /// The attacker's request by its weapon's animation (<c>Combat.AnimationByWeaponClass</c>, <c>0x800D27E0</c>,
-    /// <c>Combatant.AnimationForWeapon</c>, <c>0x8005FEE4</c>), 18 for any other.
-    /// </summary>
-    public static readonly IReadOnlyList<int> AttackRequests = [16, 17, 13, 12, 15, 14];
-
-    /// <summary>The attack request for a weapon animation not in <see cref="AttackRequests"/>.</summary>
-    public const int OtherAttackRequest = 18;
-
-    /// <summary>The request a weapon's animation asks of the attacker's body.</summary>
-    public static int AttackRequest(int animation) =>
-        animation >= 0 && animation < AttackRequests.Count ? AttackRequests[animation] : OtherAttackRequest;
 
     /// <summary>The weapon a combatant attacks with (the sheet's <c>+0x24</c>): a party member's in hand, an enemy's natural one.</summary>
     public static WeaponStats? WeaponOf(Combatant c) => c.Sheet.Equipment.Weapon?.Item.Weapon;
@@ -154,9 +141,7 @@ public sealed partial class Battle
         var damage = Damage(a, chance, adjusted, t, attack, behind);
         if (!ranged)
             GainExperience(a, skill, made: true, weapon.WeaponSkill);
-        var line = Line2(strike.Critical ? CriticalLine : AttacksLine, a, t);
-        Write(line);
-        Lines.Queue(line);
+        ShowAndQueue(Line2(strike.Critical ? CriticalLine : AttacksLine, a, t));
         if (damage == 0)
             LogMiss(a, t, ranged);
         else
@@ -267,15 +252,5 @@ public sealed partial class Battle
         Lines.Queue(damage < 2 ? Line(LosesOneLine, t) : Line(LosesLine, t).Replace("%d", damage.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
 
     /// <summary>A line of the combat strings with two combatants' names.</summary>
-    private string Line2(int offset, Combatant first, Combatant second)
-    {
-        var line = CombatText(offset);
-        var at = line.IndexOf("%s", StringComparison.Ordinal);
-        if (at >= 0)
-            line = string.Concat(line.AsSpan(0, at), first.Sheet.Name, line.AsSpan(at + 2));
-        at = line.IndexOf("%s", StringComparison.Ordinal);
-        if (at >= 0)
-            line = string.Concat(line.AsSpan(0, at), second.Sheet.Name, line.AsSpan(at + 2));
-        return line;
-    }
+    private string Line2(int offset, Combatant first, Combatant second) => Format(CombatText(offset), [first.Sheet.Name, second.Sheet.Name]);
 }

@@ -9,7 +9,7 @@ namespace HBHT.Core.Combat;
 /// The arena's grid (<c>Combat.Current</c>'s <c>+0x3C</c>, <c>ArenaGrid</c>, <c>0x800674A0</c>–<c>0x80068F7C</c>): 100 × 100
 /// cells of a byte, a unit across in the arena chunk's own coordinates, holding the floor's height × 2 in the low seven bits
 /// and whether the cell is taken in bit 7. Cells the collision doesn't reach are taken. Combatants stand on it in whole
-/// cells (<see cref="Occupy"/> and <see cref="Vacate"/>, as they move), and paths and lines of sight run over it (sessions 5 and 6).
+/// cells (<see cref="Occupy"/> and <see cref="Vacate"/>, as they move), and paths and lines of sight run over it.
 /// </summary>
 public sealed class ArenaGrid
 {
@@ -89,9 +89,6 @@ public sealed class ArenaGrid
         }
         Array.Copy(_cells, _filled, _cells.Length);
     }
-
-    /// <summary>Sets a cell's byte, for tests that lay a checkpoint's grid over the port's.</summary>
-    internal void Set(int x, int z, byte value) => _cells[x * Side + z] = value;
 
     /// <summary>
     /// Takes the <paramref name="footprint"/> × <paramref name="footprint"/> cells from (x, z) on in +X and +Z

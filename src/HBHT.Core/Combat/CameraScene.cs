@@ -187,7 +187,7 @@ public sealed record SceneFacts
     /// </summary>
     public bool Over { get; init; }
 
-    /// <summary>Whether an enemy reserve is still to come onto the field (<see cref="Battle.ReservesToCome"/>).</summary>
+    /// <summary>Whether an enemy reserve is still to come onto the field (<see cref="Battle.ReserveWaits"/>).</summary>
     public bool ReservesToCome { get; init; }
 
     /// <summary>Whether the current combatant flees.</summary>
@@ -292,7 +292,7 @@ public sealed record SceneFacts
             AiTarget = current?.Ai is { } ai ? Slot(ai.Target) : null,
             Fleeing = current?.Fleeing ?? false,
             Over = Decided(battle),
-            ReservesToCome = battle.ReservesToCome,
+            ReservesToCome = battle.ReserveWaits,
             Ranged = current is not null && IsRanged(current),
             Flask = current?.Action == CombatAction.Flask,
             SpellTargets = spellTargets,

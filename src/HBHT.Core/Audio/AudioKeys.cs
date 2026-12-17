@@ -152,15 +152,13 @@ public sealed class AudioKeys(ISoundOutput audio, Func<RecordId, FootstepsRecord
         }
 
         // AudioKeys.PlaySpellCast (0x800534BC): the cast's sound on the first tick the body's latched request is the cast's.
-        if (body.Cast is { } cast && body.Request == CastRequest)
+        if (body.Cast is { } cast && body.Request == EntityBody.CastRequest)
         {
             Play(body, [cast], volume, pan);
             body.Cast = null;
         }
     }
 
-    /// <summary>The request a spell's cast plays as, which its sound waits for (<c>Player.SetCastSound</c>'s 5).</summary>
-    public const int CastRequest = 5;
 
     private FootstepsRecord? Footsteps(BodySounds profile)
     {
