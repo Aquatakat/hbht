@@ -130,7 +130,9 @@ The other checkpoints the docs cite (the other story checkpoints, the debug buil
 
 **A worktree's junctions.** In a worktree, `roms/` and `out/` can be junctions to the main checkout's. Remove them (`cmd /c rmdir <path>`, which deletes only the link) before the worktree goes: `git worktree remove` follows a junction and empties the folder it points to, which is how the checkpoints were lost.
 
-**Emulator screenshots.** ares saves them at 2560 × 960, four times the 640 × 240 its video output gives ([ui](systems/ui.md#the-screen)), so taking every fourth pixel both ways recovers that exactly; doubling its lines then shows it at 4:3.
+### Emulator captures
+
+The user's screenshots of the original (lost; the user can retake them). ares saves them at 2560 × 960, four times the 640 × 240 its video output gives ([ui](systems/ui.md#the-screen)), so taking every fourth pixel both ways recovers that exactly; doubling its lines then shows it at 4:3.
 
 ## Tools
 
@@ -260,9 +262,9 @@ python tools/gdb/parity.py --summary out/parity/<run>/battle-01   # the entry po
 - **`Combat.Exit` runs every frame** and tears down only when `Combat.ExitRequested` is set. The script breaks at `0x80023090`, past that check.
 - **Entering mid-battle**, from a checkpoint or a state loaded during a battle, logs from there. A checkpoint that soon waits on a player's turn shows the AI's turns and the cosmetic draws, not an action's.
 
-### Replaying the original's AI: `tools/aivectors/` (retired)
+### Replaying the original's AI: `tools/aivectors/`
 
-`tools/aivectors/` runs 1.0's own functions in a MIPS interpreter (`cpu.py`, `sim.py`, with Python stubs for drawing, message queues and sounds) over a checkpoint's or a parity log's RAM: `aivectors.py` the AI's (`ChooseSpellOrAttack`, `RunStyle`, `EnemyAI.Step`) with each caster built in a rat's place, and `formulas.py` a family of combat functions (`families/`) with typed pokes and scripted draws. It wrote test tables that the casters' and formula tests checked the port against ([combat parity](systems/combat-parity.md)). The tests and tables are retired, and the Combat checkpoints and parity logs it read are lost. A rerun needs new captures (`tools/parity.ps1` and the user's checkpoints), new tests to write into, and a way to set the port's stream before a draw, which the port no longer has. It needs `pip install capstone numpy`.
+Retired. `tools/aivectors/` runs 1.0's own functions in a MIPS interpreter (`cpu.py`, `sim.py`, with Python stubs for drawing, message queues and sounds) over a checkpoint's or a parity log's RAM: `aivectors.py` the AI's (`ChooseSpellOrAttack`, `RunStyle`, `EnemyAI.Step`) with each caster built in a rat's place, and `formulas.py` a family of combat functions (`families/`) with typed pokes and scripted draws. It wrote test tables that the casters' and formula tests checked the port against ([combat parity](systems/combat-parity.md)). The tests and tables are retired, and the Combat checkpoints and parity logs it read are lost. A rerun needs new captures (`tools/parity.ps1` and the user's checkpoints), new tests to write into, and a way to set the port's stream before a draw, which the port no longer has. It needs `pip install capstone numpy`.
 
 ## Finding the original's code
 
