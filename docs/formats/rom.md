@@ -43,7 +43,7 @@ The debug ROM's Borg archive and `Borg_List` are 1.0's too, and its DB block is 
 
 ## Where each version has its tables
 
-`RomVersions` holds one table of what the code reads: each code-segment table (`CodeTable`) and each table of the DB block (`DbTable`), with its length and NA 1.0's offset, and for a code-segment table the debug ROM's offset too. Readers take a table's range through `RomImage.Table`. The other versions are NA 1.0 moved: a list of steps, each moving the 1.0 offsets from where it starts up to the next step by one amount, and the string tables whose length changed. What each code-segment table holds, and which reader and record carry it, is in [code tables](code-tables.md).
+`RomVersions` holds one table of what the code reads: each code-segment table (`CodeTable`), each table of the DB block (`DbTable`) and each string table, with its length and NA 1.0's offset, and for a code-segment table the debug ROM's offset where the port has settled it. Readers take a table's range through `RomImage.Table`. The other versions are NA 1.0 moved: a list of steps, each moving the 1.0 offsets from where it starts up to the next step by one amount, and the string tables whose length changed. What each code-segment table holds, and which reader and record carry it, is in [code tables](code-tables.md).
 
 | 1.0 offsets from | NA 1.1 moves them | What's there |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ The debug ROM moves 1.0's Borg archive and DB block by `+0xEB80`, and `String/Po
 
 The tables' bytes are 1.0's in every version except where the build put addresses in them: the spell visuals' code and jump tables, and the pointer tables (`Cinematics`, `CinematicFades`, `MinimapSections`). `RomLayoutTests` checks every table in every version against 1.0's: the same bytes, the same strings (but for the three that changed), the same instructions without their immediates, jump table entries landing at the same place in the same function, and pointers to the same bytes.
 
-A new table is one row: its length, 1.0's offset and the debug ROM's. 1.1 needs nothing more unless the table is before `0x8BAC4`.
+A new table is one row: its length, 1.0's offset and, optionally, the debug ROM's. 1.1 needs nothing more unless the table is before `0x8BAC4`.
 
 ## How the code finds the archive and the DB block
 
@@ -77,7 +77,7 @@ Players use community edits of the game, ROM hacks such as Aidyn Plus and Action
 
 `RomImage.Edits` holds what an edited ROM changes (null for a version, or an edit of nothing the importer reads, such as the header's name, which imports as the version does), and `RomImage.Version` is the version it was made from. A change to `code` is the one the import can't carry, since the port doesn't run the original's code: the player is told so. The import itself is in [importer](../systems/importer.md#edited-roms).
 
-Both hacks the user brought, Aidyn Plus (December 2023, SHA-1 `d57f9459…`) and Action Edition (February 2026, `4bbb9fcd…`), are edits of 1.0 that change only tables the importer reads, in place: the entity, weapon, armor, item, chest and shop databases (and the spells, for Aidyn Plus), and the code's potion prices and recipes and training costs (and the entities' models, for Aidyn Plus; the stats' training costs, for Action Edition). Neither changes the code, the Borg archive or a string table.
+The two known hacks, Aidyn Plus (December 2023, SHA-1 `d57f9459…`) and Action Edition (February 2026, `4bbb9fcd…`), are edits of 1.0 that change only tables the importer reads, in place: the entity, weapon, armor, item, chest and shop databases (and the spells, for Aidyn Plus), and the code's potion prices and recipes and training costs (and the entities' models, for Aidyn Plus; the stats' training costs, for Action Edition). Neither changes the code, the Borg archive or a string table.
 
 ## The Borg archive
 
