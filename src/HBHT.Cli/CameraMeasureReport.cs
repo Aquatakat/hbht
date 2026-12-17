@@ -4,7 +4,7 @@ using HBHT.Plugins;
 
 /// <summary>
 /// <c>hbht camera measure</c>: the enhanced trek camera's path's bend, slopes, nudges and sneaking measured headless on real
-/// walks (<see cref="CameraMeasures"/>), under both cameras (docs/systems/trek-camera.md).
+/// walks (<see cref="TrekWalkMeasures"/>), under both cameras (docs/systems/trek-camera.md).
 /// </summary>
 internal static class CameraMeasureReport
 {
@@ -24,8 +24,8 @@ internal static class CameraMeasureReport
         var results = new List<MeasureResult>();
         foreach (var walk in MeasureWalk.Standard.Where(w => w.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
             foreach (var style in new[] { CameraStyle.Original, CameraStyle.Enhanced })
-                results.Add(CameraMeasures.Run(plugins, walk, style, style == CameraStyle.Enhanced ? tuning : null));
-        Console.Write(CameraMeasures.Table(results));
+                results.Add(TrekWalkMeasures.Run(plugins, walk, style, style == CameraStyle.Enhanced ? tuning : null));
+        Console.Write(TrekWalkMeasures.Table(results));
         return 0;
     }
 }

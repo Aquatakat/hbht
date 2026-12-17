@@ -6,8 +6,9 @@ using HBHT.Core.Scripts;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using HBHT.Core.Trek;
 
-namespace HBHT.Core.Trek;
+namespace HBHT.Core.Cameras;
 
 /// <summary>
 /// How trek's camera turned after a conversation ended (<see cref="ConversationEndTrace"/>): the view's total turn (every

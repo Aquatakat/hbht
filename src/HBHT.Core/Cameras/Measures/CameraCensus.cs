@@ -6,8 +6,9 @@ using HBHT.Core.Cameras;
 using HBHT.Core.MapObjects;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using HBHT.Core.Trek;
 
-namespace HBHT.Core.Trek;
+namespace HBHT.Core.Cameras;
 
 /// <summary>
 /// One run of an arrival (<see cref="CameraCensus"/>): the trace, and what the census asks of the arrival. <paramref name="SeenAtFirst"/>:

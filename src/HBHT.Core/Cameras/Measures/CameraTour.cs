@@ -1,7 +1,8 @@
 using System.Numerics;
 using HBHT.Core.Physics;
+using HBHT.Core.Trek;
 
-namespace HBHT.Core.Trek;
+namespace HBHT.Core.Cameras;
 
 /// <summary>
 /// A tour of the walkable space about where the player stands, for the camera's rig (<see cref="CameraTrace"/>): the floor

@@ -1,7 +1,8 @@
 using System.Numerics;
 using HBHT.Core.Cameras;
+using HBHT.Core.Trek;
 
-namespace HBHT.Core.Trek;
+namespace HBHT.Core.Cameras;
 
 /// <summary>
 /// What a player would feel of trek's camera over a run, fed a tick at a time (docs/systems/trek-camera.md):

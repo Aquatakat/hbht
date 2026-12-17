@@ -8,8 +8,9 @@ using HBHT.Core.Physics;
 using HBHT.Core.Playthrough;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using HBHT.Core.Trek;
 
-namespace HBHT.Core.Trek;
+namespace HBHT.Core.Cameras;
 
 /// <summary>How a <see cref="MeasureWalk"/> is steered.</summary>
 public enum MeasureSteer
@@ -21,7 +22,7 @@ public enum MeasureSteer
 }
 
 /// <summary>
-/// A walk for <see cref="CameraMeasures"/>: trek started in a chunk at (X, Z) <see cref="Local"/>, set down on the ground,
+/// A walk for <see cref="TrekWalkMeasures"/>: trek started in a chunk at (X, Z) <see cref="Local"/>, set down on the ground,
 /// facing <see cref="Heading"/>, then steered for at most <see cref="Ticks"/> along <see cref="Path"/> (the chunk's
 /// coordinates), sneaking or not. <see cref="Target"/> is what the walk passes, where it matters: an encounter, a container
 /// or an npc, in the chunk's coordinates.
@@ -87,7 +88,7 @@ public sealed record MeasureResult(string Walk, CameraStyle Style, int Ticks, fl
 /// holding forward gets along a bending path and how much of it he spends pressed against the trees; the bend's lean on open
 /// ground and how fast it changes; the pitch against the slope; how much of a sneak the hunter is in the frame; the nudges.
 /// </summary>
-public static class CameraMeasures
+public static class TrekWalkMeasures
 {
     private const float VerticalFov = 45, Aspect = 16f / 9, FrameMargin = 0.9f;
 
@@ -263,42 +264,4 @@ public static class CameraMeasures
     /// <summary>The table of results, a line each, under its header.</summary>
     public static string Table(IEnumerable<MeasureResult> results) =>
         string.Join(Environment.NewLine, new[] { MeasureResult.Header }.Concat(results.Select(r => r.ToString()))) + Environment.NewLine;
-
-    /// <summary>A host that presents nothing.</summary>
-    private sealed class NullTrekHost : ITrekHost
-    {
-        void ITrekHost.Arrived()
-        {
-        }
-
-        void ITrekHost.ConversationChanged()
-        {
-        }
-
-        Movement.IRootMotion ITrekHost.Motion(Wanderer wanderer) => IActorMotion.Still;
-
-        void ITrekHost.Animate(LoadedMap map, SceneObject actor, int request)
-        {
-        }
-
-        void ITrekHost.Changed(LoadedMap map, SceneObject scene)
-        {
-        }
-
-        void ITrekHost.Log(string text)
-        {
-        }
-
-        void ITrekHost.Warn(string text)
-        {
-        }
-
-        void ITransitionHost.Transition(Transition next)
-        {
-        }
-
-        void Scripts.IScriptHost.Cue(Scripts.ScriptCue cue)
-        {
-        }
-    }
 }

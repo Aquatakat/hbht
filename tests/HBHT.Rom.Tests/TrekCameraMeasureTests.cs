@@ -4,7 +4,7 @@ using HBHT.Core.Trek;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The enhanced trek camera's path's bend, slopes, nudges and sneaking measured on NA 1.0's data (<see cref="CameraMeasures"/>,
+/// The enhanced trek camera's path's bend, slopes, nudges and sneaking measured on NA 1.0's data (<see cref="TrekWalkMeasures"/>,
 /// docs/systems/trek-camera.md), as <c>hbht camera measure</c> prints them.
 /// </summary>
 public sealed class TrekCameraMeasureTests(Na10Import fixture, ITestOutputHelper output)
@@ -12,9 +12,9 @@ public sealed class TrekCameraMeasureTests(Na10Import fixture, ITestOutputHelper
     private (MeasureResult Original, MeasureResult Enhanced) Both(string name)
     {
         var walk = MeasureWalk.Standard.Single(w => w.Name.StartsWith(name, StringComparison.Ordinal));
-        var original = CameraMeasures.Run(fixture.Data.Set, walk, CameraStyle.Original);
-        var enhanced = CameraMeasures.Run(fixture.Data.Set, walk, CameraStyle.Enhanced);
-        output.WriteLine(CameraMeasures.Table([original, enhanced]));
+        var original = TrekWalkMeasures.Run(fixture.Data.Set, walk, CameraStyle.Original);
+        var enhanced = TrekWalkMeasures.Run(fixture.Data.Set, walk, CameraStyle.Enhanced);
+        output.WriteLine(TrekWalkMeasures.Table([original, enhanced]));
         return (original, enhanced);
     }
 
@@ -94,7 +94,7 @@ public sealed class TrekCameraMeasureTests(Na10Import fixture, ITestOutputHelper
     public void TheNudgeDriftsHimLittleTowardIt(string name, float most)
     {
         var (original, enhanced) = Both(name);
-        output.WriteLine(CameraMeasures.Table([original, enhanced]));
+        output.WriteLine(TrekWalkMeasures.Table([original, enhanced]));
         Assert.True(enhanced.NudgePeak > 0.5f, "the nudge never leaned");
         Assert.True(enhanced.Drift - original.Drift < most, $"drifted {enhanced.Drift - original.Drift:F2} further toward it");
     }

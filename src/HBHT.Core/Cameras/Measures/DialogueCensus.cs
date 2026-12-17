@@ -4,6 +4,7 @@ using HBHT.Core.Movement;
 using HBHT.Core.Physics;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using HBHT.Core.Trek;
 
 namespace HBHT.Core.Cameras;
 
