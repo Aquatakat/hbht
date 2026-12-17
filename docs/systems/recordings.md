@@ -1,6 +1,6 @@
 # Recordings
 
-`HBHT.Core.Recording`. A recording is a run of play kept so it can be played again headless, to the bit: what the player did, everything the session was asked, and the player's notes on how it felt. The cameras are measured against them ([the trek camera](trek-camera.md#11-measuring-it), [the battle camera](battle-camera.md#15-how-to-work-on-it)), and the playthrough bot's headless host both records and replays them.
+`HBHT.Core.Recording`. A recording is a run of play kept so it can be played again headless, to the bit: what the player did, everything the session was asked, and the player's notes on how it felt. A change is proved to leave the cameras as they were against them, and the playthrough bot's headless host both records and replays them.
 
 ## Recording one
 
@@ -8,7 +8,7 @@
 
 - `segment-NN.start.json`: the game just before the session was made on it (`GameState.Save`, after the launch options' time and flags).
 - `segment-NN.tape.jsonl.gz`, the **tape** (`SessionTape`): a header (where trek starts, the settings, the plugins, the command line), then every tick's reads of the controls (`PlayerInput`, all of it), the settings when they change, and a check after the tick (the mode, the player's place, the camera drawn, and in a battle `TapeBattle`). Between ticks, in order, everything the runtime asked of the session (`TapeEvent`): presses and what they came to, the mouse on menus' rows, names typed, trek's chunks streamed (`Stream`, as the runtime streams by frame, round the player or the free camera).
-- `segment-NN.log.jsonl`: the camera log, ten lines a second (`CameraLog`, the same code live and in a replay), each line flushed as it's written. Its fields are named in `CameraLog`; each script in `tools/camera/` says in its docstring which it reads.
+- `segment-NN.log.jsonl`: the camera log, ten lines a second (`CameraLog`, the same code live and in a replay), each line flushed as it's written. Its fields are named in `CameraLog`.
 - `notes.jsonl` and screenshots. **N** (or a controller's Back) pauses the game and opens a box for a note, Enter keeping it and Escape throwing it away; **minus** marks the moment bad and **equals** good, without stopping. Each takes a JPEG of the screen, F3's overlay included if it's up, named by segment and tick, and a note goes on the tape and in the log too.
 
 `--peaceful on` (`SessionSettings.Peaceful`, so it's on the tape and the replay plays by it) keeps battles out of a trek recording: no hunter notices the player, walking into an encounter starts no battle, and camping is never ambushed. A script's battle still starts.
@@ -22,11 +22,11 @@ The bot's host records the same way (`HeadlessHost.NewGame` and `From` take a `S
 What to reach for:
 
 - **A question asked later** is answered by replaying with `--log` (every tick by default), not by having logged it live: the live log is a summary, the replay the full record.
-- **A camera changed since**, over the same play: `--same-path`. Trek's stick is turned by the look the recording's camera had each tick (`TrekLoop.SteerBy`, null in play) rather than the replay's own, so he walks the path he walked and only the camera differs; in a battle the walk, a ranged or thrown aim's cursor and an area's are read against the look the player had (`Battle.SteerBy`, kept each battle tick as `TapeBattle.Look`), so the battle keeps the tape's rules and schedule whatever the camera. Target stepping and the menus go by order and row, so they need neither. Under another camera the player's path is checked against the tape's (`TapeReplayResult.PlayerOff`). `--trek-camera` and `--battle-camera` play by other numbers, by name, and `--log-as <name>` writes that camera's log beside the others.
-- **What a player would steer differently** under another camera, a replay can't show: that's `hbht camera measure` ([the trek camera](trek-camera.md#11-measuring-it)).
-- **A new recording of a replay**: `--record <folder>`, as the runtime would have written it. With `--same-path` the new tape keeps the looks it steered by (`TapeTick.Steer`, `TapeHeader.SteersTaped`), and a replay of it steers by them without `--same-path`. With `HBHT_REPLAY_PACE` the replay's battle ticks are paced at 60 a second, so the battle camera's worker lands its plans as in play: that's how a tape under the worker is made with nobody playing.
+- **A camera changed since**, over the same play: `--same-path`. Trek's stick is turned by the look the recording's camera had each tick (`TrekLoop.SteerBy`, null in play) rather than the replay's own, so he walks the path he walked and only the camera differs; in a battle the walk, a ranged or thrown aim's cursor and an area's are read against the look the player had (`Battle.SteerBy`, kept each battle tick as `TapeBattle.Look`), so the battle keeps the tape's rules and schedule whatever the camera. Target stepping and the menus go by order and row, so they need neither. Under another camera the player's path is checked against the tape's (`TapeReplayResult.PlayerOff`).
+- **What a player would steer differently** under another camera, a replay can't show: the trek camera's measure walks do ([the trek camera](trek-camera.md#11-measuring-it)).
+- **A new recording of a replay**: `--record <folder>`, as the runtime would have written it. With `--same-path` the new tape keeps the looks it steered by (`TapeTick.Steer`, `TapeHeader.SteersTaped`), and a replay of it steers by them without `--same-path`.
 
-**Proving a change leaves the cameras as they were.** Replay every recording with the build before and the build after, `hbht camera replay <recording> --same-path --battle-camera PlannerThread=2 --log-as <name>`, and compare the two logs of each. A format 1 recording whose battles went by the clock differs between two runs of one build, so it shows nothing.
+**Proving a change leaves the cameras as they were.** Replay the recordings with the build before and the build after, `hbht camera replay <recording>`, and compare the verdicts: the ones recorded with the finished cameras match their tapes tick for tick, and a change that leaves the cameras alone leaves every verdict as it was. A format 1 recording whose battles went by the clock differs between two runs of one build, so it shows nothing.
 
 ## Where a replay can part
 
