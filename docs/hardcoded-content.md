@@ -16,7 +16,7 @@ What stays in code is engine vocabulary:
 
 - **Kinds of weather** (layer 3): clear, fog, rain and snow are the engine's four, rain or snow by the terrain. Records for them would let a mod add one (a sandstorm for the desert) with its own look ([roadmap](roadmap.md#phase-5-mod-system-and-tools)).
 - **The cheats' options** (layer 3), below.
-- **Unsettled**: whether 1.0 reads perception per dialogue entity (`EntityDB::GetPerception`). The importer writes 10 on the dialogue entities (`CharacterImporter.DialoguePerception`), and `Wanderers.DialoguePerception` covers a wanderer whose entity no plugin has.
+- **Unsettled**: whether 1.0 reads perception per dialogue entity (`EntityDB::GetPerception`). The importer writes 10 on the dialogue entities (`EntityRecord.DialoguePerception`), which also covers a wanderer whose entity no plugin has.
 
 ## Cheats
 

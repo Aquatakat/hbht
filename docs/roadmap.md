@@ -37,10 +37,7 @@ The **enhanced battle AI** ([Phase 6](#phase-6-enhancements-optional-post-parity
   - The schema's descriptions come from `HBHT.Plugins.xml` beside the assembly; that a packaged release carries it hasn't been looked at ([releases](systems/releases.md)).
   - A map object copied with `with` loses the name it was read with (nothing copies one today).
 - **A mod's own skills and stats** (Dec 13, 2026, [characters](systems/characters.md#a-mods-own-stats-and-skills)): the engine's own rules (hit points, Stamina's cost, the Level, Wizard's spells, the shield) stay about the original's stats and skills, and a mod's are left out of a 1.0 Controller Pak save. The menus haven't been looked at with a mod's skill in play: a user check.
-- **Found by the docs cleanup:**
-  - Detect Moon Phase and Detect Sun Phase show nothing: their effect (`revealPhase`) sets a value nothing reads ([magic](systems/magic.md)).
-  - A script object whose script isn't a sign, cut-scene, backdrop or help page only says a stand-in line when touched (`TrekLoop`, [map objects](systems/map-objects.md)).
-  - Check a test covers a reserve coming onto the field over a body still falling ([combat](systems/combat.md)).
+- **A script object that only says a stand-in line.** `aidyn:mapobject/7/A09/2` plays `aidyn:script/0x03E2`, which isn't a sign, cut-scene, backdrop or help page, so touching it shows a stand-in line where 1.0 does something the port hasn't settled (`TrekLoop.StartScript`, [map objects](systems/map-objects.md)).
 - **Releases** ([releases](systems/releases.md#not-done-yet)): no macOS build, no signing, no arm64; each for when it's asked for.
 - **The packages' ReadyToRun** (Dec 6, 2026, [releases](systems/releases.md#the-net-runtime)): run on Windows only: whether Linux's precompiled build runs hasn't been checked, and the package's startup line says `HBHT.Plugins` isn't optimized, which wasn't looked at in the export.
 

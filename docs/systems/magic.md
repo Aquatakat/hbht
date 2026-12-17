@@ -161,7 +161,3 @@ The user chose to keep these, which look like bugs, as the original has them:
 - Any spell, potion or flask can carry any effect type ([How effects land](#how-effects-land)); the original's code carries each instant one for its own kinds only. The base game's records hold them where the original has them, so nothing it plays changes.
 - Trek's ageing runs every tick, and what the effects do each round once a 30 fps frame (`Cadence.FrameTicks`), as the original does once a drawn frame.
 - A worn enchantment is on after a load (`Equipment.Restore`), where 1.0's is lost until the item is put on again or a battle ends. The user chose the fix: 1.0 restores other state badly on a load too.
-
-## What's left
-
-- **Detect Moon Phase and Detect Sun Phase** land their `revealPhase` effect, which sets a value nothing reads: showing the phases on trek's sundial isn't ported, so in the port they show nothing.

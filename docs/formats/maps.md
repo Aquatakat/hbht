@@ -1,6 +1,6 @@
 # Maps: chunk lists and Borg9
 
-A map set is a grid of chunks, and each chunk is a Borg9 (collision, its grid and the map objects) plus up to two Borg5 scenes. `MapChunks` reads the chunk lists, `Borg9Map` the collision and grid, `Borg9Voxels` the map objects (`VoxelObject.cs`) and `CollisionGltf` writes the collision as glTF, all in `HBHT.Rom.Maps`. The base plugin has a `chunk` record per cell, which holds all of it ([below](#chunks-in-the-base-plugin)).
+A map set is a grid of chunks, and each chunk is a Borg9 (collision, its grid and the map objects) plus up to two Borg5 scenes. `MapChunks` reads the chunk lists, `Borg9Map` the collision and grid, `Borg9Voxels` the map objects and `CollisionGltf` writes the collision as glTF, all in `HBHT.Rom.Maps`. The base plugin has a `chunk` record per cell, which holds all of it ([below](#chunks-in-the-base-plugin)).
 
 ## Map objects
 
