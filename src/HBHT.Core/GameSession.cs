@@ -678,12 +678,17 @@ public sealed class GameSession
         Zone.Sounds.SkipsMusic = true;
         _trekZones = false;
         Title = new TitleScreen(Game,
-            () => new SystemMenu(Game.Plugins, _playerSettings, Game.Party, _savesFolder, listSaves, Game.Flags.Get, screen: () => _menuHost.Screen,
-                title: true)
+            () =>
             {
-                Cheat = (name, _) => Triggers.IsCode(name),
-                Version = _menuHost.Release is { } release ? $"HBHT {release}" : null,
-                NewerRelease = () => _menuHost.NewerRelease,
+                var menu = SystemMenu.ForTitle(Game.Plugins, _playerSettings, Game.Party, _savesFolder, listSaves, Game.Flags.Get,
+                    screen: () => _menuHost.Screen);
+                menu.Cheat = (name, _) => Triggers.IsCode(name);
+                if (_menuHost is ITitleHost title)
+                {
+                    menu.Version = title.Release is { } release ? $"HBHT {release}" : null;
+                    menu.NewerRelease = () => title.NewerRelease;
+                }
+                return menu;
             },
             sound => _menuHost.Cue(new MenuSoundCue(sound)), cards, skippable, place);
         Send(new Transition.ShowTitle(Title));
@@ -1062,8 +1067,13 @@ public sealed class GameSession
     private void OpenShortPause(ShortPauseOver over)
     {
         ShortPause = new ShortPause(over,
-            rows => new SystemMenu(Game.Plugins, _playerSettings, Game.Party, _savesFolder, isSet: Game.Flags.Get, screen: () => _menuHost.Screen,
-                rows: rows) { Cheat = (name, show) => EnterCheat(name, show) },
+            rows =>
+            {
+                var menu = SystemMenu.ForShortPause(Game.Plugins, _playerSettings, Game.Party, _savesFolder, rows, isSet: Game.Flags.Get,
+                    screen: () => _menuHost.Screen);
+                menu.Cheat = (name, show) => EnterCheat(name, show);
+                return menu;
+            },
             Game.Sounds.Menu, sound => _menuHost.Cue(new MenuSoundCue(sound)));
         Zone.Audio.Hold();
     }

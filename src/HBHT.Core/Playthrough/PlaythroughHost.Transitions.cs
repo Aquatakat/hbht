@@ -147,7 +147,7 @@ public sealed partial class PlaythroughHost : ITrekHost, IPauseMenuHost, ICombat
 
     void ITrekHost.Warn(string text) => Warn(text);
 
-    /// <summary>A script's cue: the runtime plays its sounds, and the cut-scene carries out the rest. Nothing to hear here.</summary>
+    /// <summary>A script's cue: the session plays its sounds (<see cref="GameSession"/>) and the cut-scene carries out the rest. Nothing to hear here.</summary>
     void IScriptHost.Cue(ScriptCue cue)
     {
     }

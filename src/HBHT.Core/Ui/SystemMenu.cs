@@ -164,65 +164,83 @@ public sealed partial class SystemMenu
     /// <summary>The renderers the Renderer's box offers, in its choices' order: the one running, then the others.</summary>
     private Renderer[] _renderers = [];
 
-    /// <param name="party">The party, whose Alaron the options menu renames.</param>
-    /// <param name="savesFolder">Where the save and load screens find saves.</param>
-    /// <param name="listSaves">Lists the saves in a folder; <see cref="SaveSlot.List"/> by default.</param>
-    /// <param name="isSet">Whether a flag is set, for the Theatre's cinematics; none are, by default.</param>
-    /// <param name="combat">
-    /// In combat, whether the party can flee: the list is Options alone, and Flee with it (<see cref="Combat.Battle.CanFlee"/>).
-    /// Null in trek.
-    /// </param>
-    /// <param name="screen">The screen the game is on as the options open, for the Video page; <see cref="ScreenInfo.Default"/> by default.</param>
-    /// <param name="title">
-    /// The title's menu (<c>IntroMenu</c>): New Game, Load Game and Options, in <see cref="SystemStyle.Title"/>, its pages crossfading 20 a
-    /// tick (<c>IntroMenu.Step</c>, <c>0x80042d0c</c>). Its options have no Rename Character, and its load screen loads.
-    /// </param>
-    /// <param name="unsaved">Whether quitting would lose progress, which the quit box warns of; always, by default.</param>
-    /// <param name="rows">
-    /// The short pause's rows (<see cref="ShortPause"/>): its list is these, drawn as the title's is, on its feathered box in
-    /// <see cref="SystemStyle.Title"/>, while its options and its Quit Game are the pause menu's, in the game. No Renderer: a restart
-    /// needs a save, which a battle, a cut-scene or a cinematic can't be.
-    /// </param>
-    public SystemMenu(PluginSet plugins, Settings settings, Party party, string savesFolder, Func<string, IReadOnlyList<SaveSlot>>? listSaves = null,
-        Func<RecordId, bool>? isSet = null, bool? combat = null, Func<ScreenInfo>? screen = null, bool title = false, Func<bool>? unsaved = null,
-        IReadOnlyList<SystemItem>? rows = null)
+    private SystemMenu(PluginSet plugins, Settings settings, Party party, string savesFolder, IReadOnlyList<SystemItem> rows, bool boxed, bool title,
+        bool renderer, Func<string, IReadOnlyList<SaveSlot>>? listSaves, Func<RecordId, bool>? isSet, Func<ScreenInfo>? screen, Func<bool>? unsaved)
     {
         Title = title;
-        Boxed = title || rows is not null;
-        Style = Boxed ? SystemStyle.Title : SystemStyle.Pause;
+        Boxed = boxed;
+        Style = boxed ? SystemStyle.Title : SystemStyle.Pause;
         _isSet = isSet ?? (_ => false);
         _screen = screen ?? (() => ScreenInfo.Default);
         _unsaved = unsaved ?? (() => true);
-        // A change of renderer restarts the game from a save, which a battle can't be.
-        _renderer = combat is null && rows is null;
+        _renderer = renderer;
         _plugins = plugins;
         _text = MenuText.From(plugins);
         Settings = settings;
         Party = party;
         _savesFolder = savesFolder;
         _listSaves = listSaves;
-        Items = new MenuList<SystemItem>(combat switch
-        {
-            null when title => [SystemItem.NewGame, SystemItem.LoadGame, SystemItem.Options, SystemItem.Quit],
-            null when rows is not null => rows,
-            null => [SystemItem.LoadGame, SystemItem.SaveGame, SystemItem.Options, SystemItem.Theater, SystemItem.Credits, SystemItem.Help, SystemItem.Quit],
-            true => [SystemItem.Options, SystemItem.Flee, SystemItem.Quit],
-            false => [SystemItem.Options, SystemItem.Quit],
-        });
+        Items = new MenuList<SystemItem>(rows);
         _page = new ListPage(this);
     }
+
+    /// <summary>
+    /// The pause menu's tab in trek: every row but Flee and the title's. <paramref name="party"/> is the party, whose Alaron the options
+    /// menu renames; <paramref name="savesFolder"/> is where the save and load screens find saves; <paramref name="isSet"/> says whether a
+    /// flag is set, for the Theatre's cinematics (none are, by default); <paramref name="screen"/> is the screen the game is on as the
+    /// options open, for the Video page (<see cref="ScreenInfo.Default"/> by default); <paramref name="unsaved"/> says whether quitting
+    /// would lose progress, which the quit box warns of (always, by default).
+    /// </summary>
+    public static SystemMenu ForTrek(PluginSet plugins, Settings settings, Party party, string savesFolder,
+        Func<string, IReadOnlyList<SaveSlot>>? listSaves = null, Func<RecordId, bool>? isSet = null, Func<ScreenInfo>? screen = null,
+        Func<bool>? unsaved = null) =>
+        new(plugins, settings, party, savesFolder,
+            [SystemItem.LoadGame, SystemItem.SaveGame, SystemItem.Options, SystemItem.Theater, SystemItem.Credits, SystemItem.Help, SystemItem.Quit],
+            boxed: false, title: false, renderer: true, listSaves, isSet, screen, unsaved);
+
+    /// <summary>
+    /// The pause menu's tab in combat (<c>OptionsMenu.OptionsMenu</c>'s branch for game mode 3): Options alone, and Flee with it while the
+    /// party can flee (<see cref="Combat.Battle.CanFlee"/>). No Renderer: a change of renderer restarts the game from a save, which a
+    /// battle can't be.
+    /// </summary>
+    public static SystemMenu ForCombat(PluginSet plugins, Settings settings, Party party, string savesFolder, bool canFlee,
+        Func<string, IReadOnlyList<SaveSlot>>? listSaves = null, Func<RecordId, bool>? isSet = null, Func<ScreenInfo>? screen = null,
+        Func<bool>? unsaved = null) =>
+        new(plugins, settings, party, savesFolder,
+            canFlee ? [SystemItem.Options, SystemItem.Flee, SystemItem.Quit] : [SystemItem.Options, SystemItem.Quit],
+            boxed: false, title: false, renderer: false, listSaves, isSet, screen, unsaved);
+
+    /// <summary>
+    /// The title's menu (<c>IntroMenu</c>): New Game, Load Game, Options and Quit Game, in <see cref="SystemStyle.Title"/>, its pages
+    /// crossfading 20 a tick (<c>IntroMenu.Step</c>, <c>0x80042d0c</c>). Its options have no Rename Character, and its load screen loads.
+    /// </summary>
+    public static SystemMenu ForTitle(PluginSet plugins, Settings settings, Party party, string savesFolder,
+        Func<string, IReadOnlyList<SaveSlot>>? listSaves = null, Func<RecordId, bool>? isSet = null, Func<ScreenInfo>? screen = null,
+        Func<bool>? unsaved = null) =>
+        new(plugins, settings, party, savesFolder, [SystemItem.NewGame, SystemItem.LoadGame, SystemItem.Options, SystemItem.Quit],
+            boxed: true, title: true, renderer: true, listSaves, isSet, screen, unsaved);
+
+    /// <summary>
+    /// The short pause's list (<see cref="ShortPause"/>): <paramref name="rows"/>, drawn as the title's is, on its feathered box in
+    /// <see cref="SystemStyle.Title"/>, while its options and its Quit Game are the pause menu's, in the game. No Renderer: a restart
+    /// needs a save, which a battle, a cut-scene or a cinematic can't be.
+    /// </summary>
+    public static SystemMenu ForShortPause(PluginSet plugins, Settings settings, Party party, string savesFolder, IReadOnlyList<SystemItem> rows,
+        Func<string, IReadOnlyList<SaveSlot>>? listSaves = null, Func<RecordId, bool>? isSet = null, Func<ScreenInfo>? screen = null,
+        Func<bool>? unsaved = null) =>
+        new(plugins, settings, party, savesFolder, rows, boxed: true, title: false, renderer: false, listSaves, isSet, screen, unsaved);
 
     /// <summary>
     /// The title's line under its list, dimmed, saying which release this is ("HBHT beta 4"), or null for none. Not a row: the cursor
     /// passes over it.
     /// </summary>
-    public string? Version { get; init; }
+    public string? Version { get; set; }
 
     /// <summary>
     /// The title's: the name of a newer release ("beta 5") once the program has found one, else null. The menu adds Update under its
     /// version as it's found, which can be after the menu is up (<see cref="UpdateTo"/>).
     /// </summary>
-    public Func<string?>? NewerRelease { get; init; }
+    public Func<string?>? NewerRelease { get; set; }
 
     /// <summary>The newer release Update offers, once it's in the list.</summary>
     public string? UpdateTo { get; private set; }
@@ -249,7 +267,7 @@ public sealed partial class SystemMenu
     /// (<c>Cheats.Check</c>, <c>0x8003E940</c>, from <c>InputMenu.OnA</c> and <c>OnStart</c>): a code isn't taken as the name, which
     /// is put back as it was, and the entry stays open. None takes every name.
     /// </summary>
-    public Func<string, Action<string>, bool>? Cheat { get; init; }
+    public Func<string, Action<string>, bool>? Cheat { get; set; }
 
     /// <summary>The colours its pages are drawn in.</summary>
     public SystemStyle Style { get; }

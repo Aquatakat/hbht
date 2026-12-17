@@ -196,7 +196,7 @@ public partial class Game
                 if (page.Choices.Count == 0)
                     break;
                 var screen = _backdrop.Screen;
-                var frame = (screen.CanvasSize - new Vector2I(320, 240)) / 2;
+                var frame = Views.UiScreen.FrameOrigin(screen.CanvasSize);
                 choice = Views.UiPointer.BlockAt(page.Choices, screen.ToCanvas(mouse.Position) - frame);
                 if (choice is { } row)
                 {
@@ -234,7 +234,7 @@ public partial class Game
         var turn = Views.UiPointer.Wheel(e);
         if (battle.Menu is { Empty: null } menu)
         {
-            var frame = _trekScreen.ToCanvas(mouse.Position) - (Vector2)((_trekScreen.CanvasSize - new Vector2I(320, 240)) / 2);
+            var frame = _trekScreen.ToCanvas(mouse.Position) - (Vector2)Views.UiScreen.FrameOrigin(_trekScreen.CanvasSize);
             var row = menu.RowAt(frame.X, frame.Y);
             if (turn != 0)
             {

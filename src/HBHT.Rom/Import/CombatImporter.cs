@@ -193,8 +193,7 @@ internal static class CombatImporter
     internal static readonly IReadOnlyList<int> OtherHandPlaces = [0x57, 0x58, 0x59, 0x5C, 0x5D, 0x5E, 0x5F, 0x6C, 0x7A, 0x9C, 0xA1];
 
     /// <summary>
-    /// The Shadow's rules (<c>gamecombat.cpp</c>'s Shadow functions, carried as facts read in 1.0's code; docs/hardcoded-content.md's
-    /// "The Shadow"): entity list place 0xAC, the Horn of Kynon (<c>Combat.PartyHasHorn</c>, <c>0x80023AA4</c>), Alaron (place 0x99,
+    /// The Shadow's rules (<c>gamecombat.cpp</c>'s Shadow functions, carried as facts read in 1.0's code; docs/systems/combat.md#the-special-battles): entity list place 0xAC, the Horn of Kynon (<c>Combat.PartyHasHorn</c>, <c>0x80023AA4</c>), Alaron (place 0x99,
     /// <c>Combat.AlaronSlot</c>), the radius (the float at <c>0x800CE3CC</c>), the rounds without the Horn (<c>Combat.ShadowAura</c>,
     /// <c>0x80023AD0</c>, which passes over those of chaos), the merge's reach, the Dexterity it's made with when the party has the Horn, and the merge's boost
     /// (<c>Combat.ShadowMergeBoost</c>). The cinematic a merge plays is a trigger's (<see cref="TriggerImporter"/>).

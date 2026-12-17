@@ -1,5 +1,5 @@
 // Maren's conversation. A script is a graph of nodes from node 0. A new script numbers its own nodes; a mod that adds
-// nodes to someone else's names them instead (docs/modding.md). Alaron is aidyn:entity/0x023F; {player} is his name.
+// nodes to someone else's names them instead (docs/systems/plugins.md#adding-to-a-conversation). Alaron is aidyn:entity/0x023F; {player} is his name.
 //
 // Line: shows its text, runs its effect as it's left, and goes to its one link.
 // If:   tests its condition; 1 goes to the first link, anything else to the second.

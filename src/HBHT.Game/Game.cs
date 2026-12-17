@@ -32,7 +32,7 @@ namespace HBHT.Game;
 /// toggles the free camera, F3 the overlay (Game.Overlay.cs), F5 the pace, F6 the sky's placement and F7 the UI screen's height,
 /// and F8 saves to <c>quick</c> in the saves folder. In a battle, F9 moves the radar between the log box and the screen's corner.
 /// </remarks>
-public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
+public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, ICombatHost
 {
     private readonly Label _message = new() { Position = new Vector2(8, 64) };
     private readonly CollisionWorld _world = new();
@@ -1307,10 +1307,10 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
     }
 
     /// <summary>The release this is, which the title menu shows under its list.</summary>
-    string? IPauseMenuHost.Release => Views.ProgramUpdates.Name;
+    string? ITitleHost.Release => Views.ProgramUpdates.Name;
 
     /// <summary>A newer release the check found, which the title menu offers.</summary>
-    string? IPauseMenuHost.NewerRelease => Views.ProgramUpdates.Newer?.Name;
+    string? ITitleHost.NewerRelease => Views.ProgramUpdates.Newer?.Name;
 
     /// <summary>A screen's refresh rate to the nearest hertz, or 60 if the system doesn't say.</summary>
     private static int RefreshRate(int screen) => DisplayServer.ScreenGetRefreshRate(screen) is var rate and > 0 ? (int)Math.Round(rate) : 60;

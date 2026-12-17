@@ -19,8 +19,7 @@ public class TitleMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugins
     ];
 
     private SystemMenu TitleMenu(Core.Characters.Character alaron) =>
-        new(fixture.Plugins, new Settings(), TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), alaron), Path.GetTempPath(), _ => [],
-            title: true);
+        SystemMenu.ForTitle(fixture.Plugins, new Settings(), TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), alaron), Path.GetTempPath(), _ => []);
 
     [Fact]
     public void TheCardsFadeIn15ATickHoldAndAreBlack36TicksFromTheirFadeOut()
@@ -106,12 +105,10 @@ public class TitleMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugins
     public void UpdateJoinsTheListUnderTheVersionOnceANewerReleaseIsFoundAndEndsTheMenu()
     {
         string? newer = null;
-        var menu = new SystemMenu(fixture.Plugins, new Settings(), TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(),
-            Characters.Create(Characters.Alaron())), Path.GetTempPath(), _ => [], title: true)
-        {
-            Version = "HBHT beta 4",
-            NewerRelease = () => newer,
-        };
+        var menu = SystemMenu.ForTitle(fixture.Plugins, new Settings(), TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(),
+            Characters.Create(Characters.Alaron())), Path.GetTempPath(), _ => []);
+        menu.Version = "HBHT beta 4";
+        menu.NewerRelease = () => newer;
         menu.Step();
         Assert.Equal([SystemItem.NewGame, SystemItem.LoadGame, SystemItem.Options, SystemItem.Quit], menu.Items.Rows);
 
@@ -132,11 +129,9 @@ public class TitleMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugins
     [Fact]
     public void ThePauseMenuNeverOffersAnUpdate()
     {
-        var menu = new SystemMenu(fixture.Plugins, new Settings(), TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(),
-            Characters.Create(Characters.Alaron())), Path.GetTempPath(), _ => [])
-        {
-            NewerRelease = () => "beta 5",
-        };
+        var menu = SystemMenu.ForTrek(fixture.Plugins, new Settings(), TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(),
+            Characters.Create(Characters.Alaron())), Path.GetTempPath(), _ => []);
+        menu.NewerRelease = () => "beta 5";
         menu.Step();
         Assert.DoesNotContain(SystemItem.Update, menu.Items.Rows);
     }

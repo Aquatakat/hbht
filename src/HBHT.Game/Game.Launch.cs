@@ -182,7 +182,7 @@ public partial class Game
             : _menu is { IsOpen: true } menu ? menu.Screen
             : _backdrop is { Page: not null } backdrop ? backdrop.Screen
             : _trekScreen;
-        var canvas = frame + (Vector2)((screen.CanvasSize - new Vector2I(320, 240)) / 2);
+        var canvas = frame + (Vector2)Views.UiScreen.FrameOrigin(screen.CanvasSize);
         var window = screen.ToWindow(canvas);
         // The window may not have the system's pointer over it, which a hover needs; a player's mouse would be.
         GetViewport().Notification((int)Viewport.NotificationVpMouseEnter);

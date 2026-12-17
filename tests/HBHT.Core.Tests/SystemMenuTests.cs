@@ -491,7 +491,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     {
         var alaron = Characters.Create(Characters.Alaron());
         var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), alaron);
-        var system = new SystemMenu(fixture.Plugins, new Settings(), party, _saves);
+        var system = SystemMenu.ForTrek(fixture.Plugins, new Settings(), party, _saves);
 
         Assert.True(system.OnList);
         system.Items.Point((int)SystemItem.Options);
@@ -518,16 +518,14 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         var alaron = Characters.Create(Characters.Alaron());
         var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), alaron);
         var asked = new List<string>();
-        var system = new SystemMenu(fixture.Plugins, new Settings(), party, _saves)
+        var system = SystemMenu.ForTrek(fixture.Plugins, new Settings(), party, _saves);
+        system.Cheat = (name, show) =>
         {
-            Cheat = (name, show) =>
-            {
-                asked.Add(name);
-                if (name != "Keepbusy")
-                    return false;
-                show("Enter Imadoofus.");
-                return true;
-            },
+            asked.Add(name);
+            if (name != "Keepbusy")
+                return false;
+            show("Enter Imadoofus.");
+            return true;
         };
         system.Items.Point((int)SystemItem.Options);
         system.Accept();
@@ -565,7 +563,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     public void EachPageCrossfadesWithTheOneBeforeIn5Ticks()
     {
         var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron()));
-        var system = new SystemMenu(fixture.Plugins, new Settings(), party, _saves);
+        var system = SystemMenu.ForTrek(fixture.Plugins, new Settings(), party, _saves);
         Assert.Equal((255, null), (system.PageAlpha, system.Outgoing));
 
         // The new page comes in at 0 and the old stays at 255, then each tick 60 more and 60 less (0x8003f81c).
@@ -600,7 +598,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     public void CreditsAndHelpCloseTheMenuForWhatTheyStart()
     {
         var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron()));
-        var system = new SystemMenu(fixture.Plugins, new Settings(), party, _saves);
+        var system = SystemMenu.ForTrek(fixture.Plugins, new Settings(), party, _saves);
 
         Assert.Equal(Enum.GetValues<SystemItem>().Where(i => i is not (SystemItem.Flee or SystemItem.NewGame or SystemItem.Skip or SystemItem.Update)), system.Items.Rows);
         Assert.Equal("L160", system.Label(SystemItem.LoadGame));
@@ -610,14 +608,14 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         system.Items.Point((int)SystemItem.Credits);
         Assert.Equal(PauseExit.Credits, system.Accept());
         Assert.Equal(5, (int)PauseExitCode.Credits);
-        system = new SystemMenu(fixture.Plugins, new Settings(), party, _saves);
+        system = SystemMenu.ForTrek(fixture.Plugins, new Settings(), party, _saves);
         system.Items.Point((int)SystemItem.Help);
         Assert.Equal(PauseExit.Help, system.Accept());
         Assert.Equal(3, (int)PauseExitCode.Help);
         // The other rows open their screens, and the menu stays open.
         foreach (var item in new[] { SystemItem.LoadGame, SystemItem.SaveGame, SystemItem.Options, SystemItem.Theater })
         {
-            system = new SystemMenu(fixture.Plugins, new Settings(), party, _saves);
+            system = SystemMenu.ForTrek(fixture.Plugins, new Settings(), party, _saves);
             system.Items.Point((int)item);
             Assert.Null(system.Accept());
             Assert.False(system.OnList);
@@ -629,12 +627,12 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     {
         var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron()));
         // OptionsMenu's combat branch: Options (161) and, while the party can flee from a turn's pause, Flee (378).
-        var system = new SystemMenu(fixture.Plugins, new Settings(), party, _saves, combat: true);
+        var system = SystemMenu.ForCombat(fixture.Plugins, new Settings(), party, _saves, canFlee: true);
         Assert.Equal([SystemItem.Options, SystemItem.Flee, SystemItem.Quit], system.Items.Rows);
         Assert.Equal("L378", system.Label(SystemItem.Flee));
         system.Items.Point(1);
         Assert.Equal(PauseExit.Flee, system.Accept());
-        Assert.Equal([SystemItem.Options, SystemItem.Quit], new SystemMenu(fixture.Plugins, new Settings(), party, _saves, combat: false).Items.Rows);
+        Assert.Equal([SystemItem.Options, SystemItem.Quit], SystemMenu.ForCombat(fixture.Plugins, new Settings(), party, _saves, canFlee: false).Items.Rows);
     }
 
     // The renderer, which restarts the game to change.
@@ -656,7 +654,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     {
         var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron()));
         var settings = new Settings();
-        var system = new SystemMenu(fixture.Plugins, settings, party, _saves, screen: () => ScreenInfo.Default with { Renderer = Renderer.Mobile });
+        var system = SystemMenu.ForTrek(fixture.Plugins, settings, party, _saves, screen: () => ScreenInfo.Default with { Renderer = Renderer.Mobile });
 
         // The row shows the renderer running; the stick doesn't change it.
         var row = OpenRenderer(system);
@@ -690,7 +688,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     public void TheTitlesRendererEndsItsMenuAtOnce()
     {
         var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron()));
-        var system = new SystemMenu(fixture.Plugins, new Settings(), party, _saves, title: true);
+        var system = SystemMenu.ForTitle(fixture.Plugins, new Settings(), party, _saves);
         OpenRenderer(system);
         system.Accept();
         system.MoveCursor(1);
@@ -703,7 +701,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     public void CombatsOptionsLeaveTheRendererOut()
     {
         var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron()));
-        var system = new SystemMenu(fixture.Plugins, new Settings(), party, _saves, combat: true);
+        var system = SystemMenu.ForCombat(fixture.Plugins, new Settings(), party, _saves, canFlee: true);
         OpenRenderer(system);
 
         Assert.DoesNotContain(system.Options!.Rows.Rows, r => r.Label == OptionsMenu.RendererRow);
@@ -716,7 +714,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     public void ComingBackSaysHowTheRestartWent(Renderer asked, Renderer running, string said)
     {
         var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron()));
-        var system = new SystemMenu(fixture.Plugins, new Settings(), party, _saves, screen: () => ScreenInfo.Default with { Renderer = running });
+        var system = SystemMenu.ForTrek(fixture.Plugins, new Settings(), party, _saves, screen: () => ScreenInfo.Default with { Renderer = running });
 
         system.ShowRestarted(asked, running);
 
@@ -746,17 +744,17 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     {
         var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron()));
 
-        Assert.Equal(SystemItem.Quit, new SystemMenu(fixture.Plugins, new Settings(), party, _saves).Items.Rows[^1]);
+        Assert.Equal(SystemItem.Quit, SystemMenu.ForTrek(fixture.Plugins, new Settings(), party, _saves).Items.Rows[^1]);
         Assert.Equal([SystemItem.NewGame, SystemItem.LoadGame, SystemItem.Options, SystemItem.Quit],
-            new SystemMenu(fixture.Plugins, new Settings(), party, _saves, title: true).Items.Rows);
-        Assert.Equal("Quit Game", new SystemMenu(fixture.Plugins, new Settings(), party, _saves).Label(SystemItem.Quit));
+            SystemMenu.ForTitle(fixture.Plugins, new Settings(), party, _saves).Items.Rows);
+        Assert.Equal("Quit Game", SystemMenu.ForTrek(fixture.Plugins, new Settings(), party, _saves).Label(SystemItem.Quit));
     }
 
     [Fact]
     public void TheTitlesQuitGameQuitsAtOnce()
     {
         var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron()));
-        var system = new SystemMenu(fixture.Plugins, new Settings(), party, _saves, title: true);
+        var system = SystemMenu.ForTitle(fixture.Plugins, new Settings(), party, _saves);
         system.Items.Point(3);
 
         Assert.Equal(PauseExit.Quit, system.Accept());
@@ -769,7 +767,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     {
         var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron()));
         var unsaved = true;
-        var system = new SystemMenu(fixture.Plugins, new Settings(), party, _saves, unsaved: () => unsaved);
+        var system = SystemMenu.ForTrek(fixture.Plugins, new Settings(), party, _saves, unsaved: () => unsaved);
         system.Items.Point(system.Items.Rows.Count - 1);
 
         Assert.Null(system.Accept());

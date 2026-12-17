@@ -224,7 +224,7 @@ public class CinematicTests
     public void TheaterOpensItsPageAndBGoesBackToTheListOnTheaterStill()
     {
         using var plugins = new CinematicPlugins();
-        var system = new SystemMenu(plugins.Plugins, new Settings(), TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron())), plugins.Saves,
+        var system = SystemMenu.ForTrek(plugins.Plugins, new Settings(), TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron())), plugins.Saves,
             isSet: id => id == RecordId.Decimal(RecordTypes.Flag, 3));
         system.MoveCursor((int)SystemItem.Theater);
         system.Accept();

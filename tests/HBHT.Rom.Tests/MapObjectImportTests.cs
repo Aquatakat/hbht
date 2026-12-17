@@ -63,7 +63,7 @@ public sealed class MapObjectImportTests(Na10Import fixture)
         Data.RomObjects.First(kv => RecordId.Hex(RecordTypes.Collision, kv.Key) == chunk.Collision).Value;
 
     /// <summary>
-    /// A reference point's mark is a script mark only (docs/systems/map-objects.md#reference-points): the points whose ROM id has bit 15
+    /// A reference point's mark is a script mark only (docs/formats/maps.md#reference-points): the points whose ROM id has bit 15
     /// set have none, and every mark a script object's or npc's script names finds in its stage the point the ROM's whole id found.
     /// </summary>
     [Fact]
