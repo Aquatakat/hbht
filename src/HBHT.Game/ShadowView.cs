@@ -11,7 +11,7 @@ namespace HBHT.Game;
 /// The original draws a flat square without testing depth, before the bodies and the nearby scene
 /// objects, which draw over it. So it never sinks into ground that's uneven or that isn't quite
 /// where the collision is. A decal of the same square, projected onto the ground, looks the same
-/// without that trouble. It leaves out <see cref="BodyLayer"/>, so bodies stay on top.
+/// without that trouble. It leaves out <see cref="RenderLayers.Body"/>, so bodies stay on top.
 /// <para>
 /// Where the ground bends, the flat square would carry on through it. The decal instead fades out
 /// toward the top and bottom of its box, so no edge of the box shows, and a bank or wall beside
@@ -27,9 +27,6 @@ namespace HBHT.Game;
 /// </remarks>
 public partial class ShadowView : Node3D
 {
-    /// <summary>The visual layer bodies are drawn on, which shadows leave out.</summary>
-    public const int BodyLayer = 2;
-
     /// <summary>How far above and below the collision's ground it projects, to reach the visible ground.</summary>
     private const float Depth = 0.75f;
 
@@ -87,7 +84,7 @@ public partial class ShadowView : Node3D
         else
         {
             _decal = new Decal { Name = "Decal", TextureAlbedo = texture, UpperFade = EndFade, LowerFade = EndFade };
-            _decal.CullMask &= ~(1u << (BodyLayer - 1));
+            _decal.CullMask &= ~RenderLayers.BodyMask;
             AddChild(_decal);
         }
         Visible = false;
@@ -148,11 +145,11 @@ public partial class ShadowView : Node3D
         Visible &= alpha is not null;
     }
 
-    /// <summary>Puts a body's meshes on <see cref="BodyLayer"/>, so shadows leave them out.</summary>
+    /// <summary>Puts a body's meshes on <see cref="RenderLayers.Body"/>, so shadows leave them out.</summary>
     public static void MarkBody(Node node)
     {
         if (node is VisualInstance3D visual)
-            visual.Layers = 1u << (BodyLayer - 1);
+            visual.Layers = RenderLayers.BodyMask;
         foreach (var child in node.GetChildren())
             MarkBody(child);
     }

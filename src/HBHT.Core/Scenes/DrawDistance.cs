@@ -39,6 +39,22 @@ public static class DrawDistance
     }
 
     /// <summary>
+    /// The planes a frame's fog is measured against, and the radius it's cut at about the eye, or 0 for the original's far
+    /// plane: the original's (<see cref="Sky.SkyDirector.Planes"/>) unless trek's frame is drawn under Extended
+    /// (<paramref name="radial"/>, never in a cut-scene), and with the Overworld's 5×5 (<paramref name="further"/>), moved
+    /// out by <see cref="Planes"/>.
+    /// </summary>
+    public static (float Near, float Far, float Radial) Frame(Sky.SkyDirector sky, bool radial, bool further)
+    {
+        var planes = sky.Planes;
+        if (!radial || sky.CutScene)
+            return (planes.Near, planes.Far, 0);
+        if (further)
+            planes = Planes(planes, sky.FogTime);
+        return (planes.Near, planes.Far, planes.Far);
+    }
+
+    /// <summary>
     /// How far from the eye a point on the depth buffer's 0–1000 scale is for these planes, as the fog measures it: the inverse
     /// of <c>z / w</c>. Trek's 996 is about 105 for 1 and 180.
     /// </summary>

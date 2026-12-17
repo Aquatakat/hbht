@@ -278,4 +278,17 @@ public sealed class SkyDirectorTests : IDisposable
         Assert.Null(sky.State.Current);
         Assert.Equal(["No sky for terrain aidyn:terrain/9."], told);
     }
+
+    [Fact]
+    public void ACutScenesFrameKeepsItsOwnPlanesUnderExtendedAndTreksIsCutAtTheFarPlane()
+    {
+        var sky = Director();
+        Assert.Equal((SkyDirector.TrekNear, SkyDirector.TrekFar, 0f), Scenes.DrawDistance.Frame(sky, radial: false, further: true));
+        Assert.Equal((SkyDirector.TrekNear, SkyDirector.TrekFar, SkyDirector.TrekFar), Scenes.DrawDistance.Frame(sky, radial: true, further: false));
+        var further = Scenes.DrawDistance.Planes((SkyDirector.TrekNear, SkyDirector.TrekFar), sky.FogTime);
+        Assert.Equal((further.Near, further.Far, further.Far), Scenes.DrawDistance.Frame(sky, radial: true, further: true));
+
+        sky.CutScene = true;
+        Assert.Equal((Scripts.CutScene.Near, Scripts.CutScene.Far, 0f), Scenes.DrawDistance.Frame(sky, radial: true, further: true));
+    }
 }

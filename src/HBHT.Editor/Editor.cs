@@ -46,9 +46,7 @@ public partial class Editor : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         GD.Print(JitReport.Line());
-        // Lit meshes are lit as the RSP lights them, by the game's sky, as in the runtime (ADR 0010), not by Godot's lights.
-        // The editor keeps linear light, so its own overlays draw as they are: no on-screen framebuffer.
-        N64Material.RspLighting = true;
+        // The editor keeps linear light, so its own overlays draw as they are: no on-screen framebuffer (N64Material.OnScreenFramebuffer).
         _records.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_records);
         _ = BackgroundTask.Report(StartAsync(CommandLine.Parse(CommandLine.Args())));

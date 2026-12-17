@@ -8,8 +8,8 @@ namespace HBHT.Views;
 /// <summary>
 /// A chunk's scenery as nodes, at the chunk's origin: its scene, its see-through scene, and the
 /// levels of detail of its scene objects, hidden until <see cref="Fade"/> or
-/// <see cref="Level.Show"/> shows them. The runtime's <see cref="ChunkStreamer"/> keeps the 3×3
-/// around the player, and the editor draws a map set's with it.
+/// <see cref="Level.Show"/> shows them. The runtime draws the 3×3 around the player the core's
+/// <see cref="Core.Chunks.ChunkStreamer"/> keeps with it, and the editor a map set's.
 /// </summary>
 /// <remarks>
 /// It can be built on any thread, its nodes outside the tree, which only the main thread adds its <see cref="Root"/> to

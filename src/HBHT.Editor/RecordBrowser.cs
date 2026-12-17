@@ -66,7 +66,7 @@ public partial class RecordBrowser : Control
     public override void _Ready() => BuildUi();
 
     /// <summary>
-    /// The game's sky lights the previews' lit display lists, as the runtime's sky lights trek's (<see cref="N64Material.RspLighting"/>),
+    /// The game's sky lights the previews' lit display lists, as the runtime's sky lights trek's,
     /// worked out again each frame for its time of day, which a script played here can move on. The scenery stays untinted and
     /// unfogged.
     /// </summary>

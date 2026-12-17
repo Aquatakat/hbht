@@ -25,12 +25,9 @@ public partial class ParticlesView : Node3D
     /// <summary>The render priority of slot 0's particles, which puts them after every other translucent draw.</summary>
     private const int Priority = 100;
 
-    /// <summary>Bodies' visual layer (<c>ShadowView.BodyLayer</c>), which the shadow's decal leaves out.</summary>
-    private const int BodyLayer = 2;
-
     private static readonly Shader Shader = new()
     {
-        Code = """
+        Code = $$"""
             shader_type spatial;
             render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, skip_vertex_transform;
 
@@ -40,9 +37,7 @@ public partial class ParticlesView : Node3D
 
             varying vec4 shade;
 
-            vec3 to_linear(vec3 c) {
-            	return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
-            }
+            {{ShaderGlsl.ToLinear}}
 
             void vertex() {
             	// Turned to face along the camera's look, upright (guAlign with the look), and sized by the instance's
@@ -96,7 +91,7 @@ public partial class ParticlesView : Node3D
                 MaterialOverride = material,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 // Bodies' layer, which the shadow's decal leaves out.
-                Layers = 1u << (BodyLayer - 1),
+                Layers = RenderLayers.BodyMask,
                 CustomAabb = new Aabb(new Vector3(-1e5f, -1e5f, -1e5f), new Vector3(2e5f, 2e5f, 2e5f)),
                 // The view moves the sprites on itself, every frame drawn. With Godot's physics interpolation, a
                 // multimesh blends each instance from where the last physics tick left that index, and an index is a

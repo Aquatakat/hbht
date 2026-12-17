@@ -285,8 +285,6 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
         // The scene is drawn in on-screen values, and blended there as the N64 blends.
         OnScreenOutput.Apply(environment);
         AddChild(new WorldEnvironment { Environment = environment });
-        // Lit meshes are lit as the RSP lights them, by the sky and the sun, not by Godot's lights.
-        N64Material.RspLighting = true;
         N64Material.OnScreenFramebuffer = true;
     }
 

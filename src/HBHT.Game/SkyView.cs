@@ -49,22 +49,8 @@ public partial class SkyView : Node
     /// <summary>Whether, besides, the Overworld's 5×5 is drawn, so the planes move out with it (<see cref="DrawDistance.Planes"/>).</summary>
     public bool Further { get; set; }
 
-    /// <summary>
-    /// The planes the frame's fog is measured against, and the radius it's cut at about the eye, or 0 for the original's
-    /// far plane: the original's (<see cref="SkyDirector.Planes"/>) unless trek's frame is drawn further.
-    /// </summary>
-    public (float Near, float Far, float Radial) Frame
-    {
-        get
-        {
-            var planes = Sky.Planes;
-            if (!Radial || Sky.CutScene)
-                return (planes.Near, planes.Far, 0);
-            if (Further)
-                planes = DrawDistance.Planes(planes, Sky.FogTime);
-            return (planes.Near, planes.Far, planes.Far);
-        }
-    }
+    /// <summary>The planes the frame's fog is measured against, and the radius it's cut at (<see cref="DrawDistance.Frame"/>).</summary>
+    public (float Near, float Far, float Radial) Frame => DrawDistance.Frame(Sky, Radial, Further);
 
     /// <summary>
     /// How far the follow camera's own far plane is set: the original's 180, or under <see cref="Radial"/> far enough that
