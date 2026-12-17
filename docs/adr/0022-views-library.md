@@ -4,13 +4,7 @@ Status: Accepted · Oct 21, 2026 · Revised Dec 13, 2026
 
 ## Context
 
-[0010](0010-editor-reads-plugins.md) has the editor draw with the runtime's code, and [0012](0012-editor-holds-the-importer.md) has code flow one way. At first the editor did it by linking the runtime's files into its `.csproj`. By October that was 25 files: the N64 material, the scene and actor loaders, the chunk scenery, particles, billboards, scrolling textures, the UI screen and painter, the conversation box and the Party tab, and the command line's parser and screenshot.
-
-Linking compiled them twice, once into each assembly, and both times in the `HBHT.Game` namespace. That hid three problems:
-
-- **Two copies of every type.** Once the runtime and the editor ship as one program ([0012](0012-editor-holds-the-importer.md)), the two assemblies' `HBHT.Game.N64Material` would collide, and so would every other.
-- **`internal` worked by accident.** The runtime called the shared files' `internal` members (`N64Material`, `Models.InstantiateActor`) and the editor called its own copy's (`GlbFile`), which only compiled because each project had the source.
-- **Nothing showed what was shared.** The list lived in the editor's `.csproj`, and a file moved into it only when the editor first needed it. A shared file that came to use one of the runtime's own types would break the editor's build, not the runtime's.
+[0010](0010-editor-reads-plugins.md) has the editor draw with the runtime's code, and [0012](0012-editor-holds-the-importer.md) has code flow one way. Linking the runtime's files into the editor's project compiles them twice, once into each assembly: two copies of every type, which collide once both ship as one program, `internal` members that work only because each project has the source, and no line showing what's shared, so a shared file that comes to use a runtime-only type breaks the editor's build instead of the runtime's.
 
 ## Decision
 
@@ -18,10 +12,10 @@ Linking compiled them twice, once into each assembly, and both times in the `HBH
 - **Its namespace is `HBHT.Views`.** Not `HBHT.Godot`: inside any `HBHT.*` namespace, `Godot.Node` would then find `HBHT.Godot` first and stop resolving to Godot's. The runtime's classes that draw the core are its views ([0019](0019-how-the-core-tells-the-views.md)), and this is where the shared ones live.
 - **Code flows one way: core, then views, then runtime, then editor.** The library uses nothing of the runtime's or the editor's. Something the runtime draws moves into the library when the editor first draws it too, and something built in the editor first moves into the runtime, or into the library if the editor keeps it as well, once the runtime uses it. The runtime still uses nothing of the editor's.
 - **What the other projects call is `public`.** A member stays `internal` only when the library alone uses it.
-- **Only the program's boot node is a script a scene attaches.** Godot finds that by path (`res://Boot.cs`, in `src/HBHT`). The library's nodes are made by code, and Godot 4.7 gives each a script of its own as it's first made, so they need no path. The runtime and the editor became libraries the same way (Dec 13, 2026), and `Boot` makes `Game` and `Editor`. Each uses Godot's SDK for its source generators, without which no `_Ready` or `_Process` is called, and turns off the one that writes script paths, which would name files outside the Godot project.
+- **Only the program's boot node is a script a scene attaches** (`res://Boot.cs`, in `src/HBHT`). The library's nodes, the runtime's and the editor's are made by code ([runtime](../systems/runtime.md)).
 
 ## Consequences
 
 - The pause menu's tab interface (`IPauseTab`) is public in the library, beside the Party tab, which is one of the tabs and which the editor shows on its own. The runtime's System and World tabs implement it there.
 - The program loads one `HBHT.Views.dll` for the runtime and the editor both.
-- Moving a file into the library is a `git mv` and a namespace line. A shared file can't reach the runtime's own types any more, so the build says when one would.
+- A shared file can't reach the runtime's own types any more, so the build says when one would.

@@ -1,6 +1,6 @@
 # 0006. RNG, and how the original keeps time
 
-Status: Accepted · Sep 27, 2026 · Revised Dec 12, 2026
+Status: Accepted · Sep 27, 2026 · Revised Dec 17, 2026
 
 ## Context
 
@@ -13,7 +13,7 @@ Game time is counted in 60 Hz ticks (the file and function names in this section
 - Every game state computes `delta` this way: trek (`gametrek.cpp`), combat (`gameCombat.cpp`), dialogue, pause, and credits.
 - Systems consume `delta` in different ways. Timers subtract it (wander nodes: `timer -= delta` in `WanderTick`), `PlayTime` adds it, and animation scales by it (`Borg7_TickAnimation`). Some systems act once per frame, whatever the delta.
 
-So the original is variable-step with integer steps. How a system behaves can depend on frame rate. For example, a per-frame chance roll fires more often at a higher frame rate.
+So the original is variable-step with integer steps, and a per-frame chance roll fires more often at a higher frame rate.
 
 ### How the original draws random numbers
 
@@ -23,9 +23,7 @@ So the original is variable-step with integer steps. How a system behaves can de
 - An integer in `[0, n)` is `(n × next) >> 32`. `Range(a, b)` and `RollD(dice, sides)` are built on it.
 - A float in `[0, 1]` is `next × 2⁻³²`, in single precision.
 
-**One global stream (`gGlobals.rngSeed`, the first field of `gGlobals`) serves almost everything.** Its users include combat, loot, weather rolls, and wander paths. It also serves purely cosmetic effects that draw every frame: wind jitter (`world.cpp`), thunder (`sky.cpp`), combat marker placement, and SFX variant choice. Particles and quicksort have their own streams, seeded from the clock.
-
-`appProc_init` seeds the global stream to `0x3DBB6CD` at boot. The seed isn't in the save file. This was checked against the rig: the live seed in all eight checkpoint states is between 412 and 11,513 generator steps from `0x3DBB6CD`, despite 7–18 hours of play time on the saves. Random values would almost never be that close. So every session starts from the same seed, and the address (`0x800D8088` on 1.0, `0x800E68A8` on debug) is confirmed.
+**One global stream (`gGlobals.rngSeed`, the first field of `gGlobals`) serves almost everything**: combat, loot, weather rolls and wander paths, and cosmetic effects that draw every frame (wind jitter, thunder, combat marker placement, SFX variant choice). `appProc_init` seeds it to `0x3DBB6CD` at boot (`0x800D8088` on 1.0, `0x800E68A8` on debug), and the seed isn't in the save: the live seed in all eight checkpoints is a few thousand steps from `0x3DBB6CD` after hours of play.
 
 ### What that means for parity
 
@@ -41,8 +39,8 @@ The core's unit of time is the 60 Hz tick. [0017](0017-the-core-steps-every-tick
 
 - Port the generator exactly, including the integer-range and float conversions.
 - The core takes randomness through an `IRandom` interface. Nothing calls a global generator.
-- The reimplementation uses **separate named streams**, all using the original generator: `combat`, `loot`, `world` (weather and camp ambushes), `wander`, and `cosmetic`. Cosmetic effects can no longer shift combat and loot results. Stream states live in the save.
-- New games seed the streams from `0x3DBB6CD`, to stay faithful to the original. Loaded games restore the saved stream states.
+- The port draws from **separate named streams** (`RandomStreams`), all the original generator, among them combat, loot, world (weather and camp ambushes), wander and cosmetic, so cosmetic effects can't shift combat and loot results.
+- New games seed the streams from `0x3DBB6CD`, as the original seeds its one, and a save keeps their states; a stream the original itself never seeds or saves (an actor's branch rolls, the AI's sort) starts at 0 with every game, as the original's does.
 
 ### Differential tests
 

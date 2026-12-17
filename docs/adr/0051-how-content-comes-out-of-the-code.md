@@ -20,7 +20,7 @@ The data format overhaul of November 2026 (one item type, one entity type, enums
 
 ### Names and values
 
-A modder guesses a field's name from the last record they read, so a word means one thing across the format. The audit of December 2026 found `actor` naming an entity 6,080 times and an actor 255, and nine vocabularies for a pair of bounds.
+A modder guesses a field's name from the last record they read, so a word means one thing across the format.
 
 - **A type's name means only that type.** A field that refers to a record is named for the part the record plays (`speaker`, `portrait`, `arrival`), or for its type where it plays none (`entity`, `item`, `request`). `actor` is a Borg7's record and never an entity; the `actor.*` ops keep the stage's word for who they direct, and name them by `entity`.
 - **`type` says which fields an object has**, and nothing else is called that; an op's is `op`. A choice among named values is a `kind`, or a plainer noun where one reads better (`mode`, `style`), and is never a number. A discriminator's values are lower camel case (`container`, `actor.spawn`); an enum's are whole words in Pascal case (`Cutscene`, `LooseItem`).

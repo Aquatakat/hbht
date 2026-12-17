@@ -4,7 +4,7 @@ A record here is a decision that binds work across systems: something a session 
 
 - **Is it an ADR?** Only if it constrains code outside the system it came from, or settles how the project works. One system's design, such as a record's shape, a class's structure, a setting or a page's layout, goes in that system's doc under [systems](../systems/) or [formats](../formats/), with its reasons. A slice that moves content out of the code follows [0051](0051-how-content-comes-out-of-the-code.md) and writes no ADR.
 - **Records are kept true.** When a decision changes, edit its record so it says what holds now, and add `Revised` and the date to its status. There's no chain of supersessions to follow: what a record says is in force.
-- **A record that no longer earns its place is rescinded.** Its file stays and its number isn't reused, but nothing cites it, and the table below says why and which doc has its subject. A rescinded record isn't kept up to date, so don't work from one.
+- **A record that no longer earns its place is rescinded.** Its file stays, holding only its title and its status line, and its number isn't reused. Nothing cites it, and the table below says why and which doc has its subject.
 - **Code and docs cite an ADR for a rule, and a system doc for how something is built.**
 
 ## In force
@@ -24,7 +24,7 @@ A record here is a decision that binds work across systems: something a session 
 | [0012](0012-editor-holds-the-importer.md) | The editor holds the importer and is the game's first run. Code flows one way: core, views, runtime, editor |
 | [0013](0013-settings-in-the-options-menu.md) | The port's settings are in the game's own options menu, on pages by kind, and are the player's, not a save's |
 | [0014](0014-menus-keep-the-originals-layouts.md) | The menus keep the original's layouts at every screen size. New layouts are a modding feature after 1.0 |
-| [0015](0015-the-port-no-longer-reads-the-decomp.md) | The port doesn't read the decomp. The original's code is cited by address, with names from our own symbol map |
+| [0015](0015-the-port-no-longer-reads-the-decomp.md) | The port doesn't read the decomp. Its names already cited stay, as credit; new work cites the original's code by address, with names from the project's symbol map or the ROM's own strings |
 | [0017](0017-the-core-steps-every-tick.md) | The core steps one tick at a time. Per-frame behaviour is matched to a frame each system names in `Cadence`, and the frame isn't a setting |
 | [0018](0018-the-port-fixes-bugs-and-sets-enhancements.md) | A bug of the original's is fixed outright, as the user decides each. An enhancement is a setting. There's no fidelity toggle |
 | [0019](0019-how-the-core-tells-the-views.md) | How the core tells the views: host calls and cues for what happens once, events for lifecycle, polling for continuous state, returned endings |

@@ -6,7 +6,7 @@ Status: Accepted · Nov 7, 2026 · Revised Dec 12, 2026
 
 Godot has three renderers. Forward+, which the runtime has always run, clusters lights over Vulkan or Direct3D 12 and can draw everything Godot can: global illumination, screen-space effects, volumetric fog, hundreds of lights. Mobile draws each object once with a few lights of its own, over the same APIs, and skips what Forward+ spends on clustering and a depth prepass. Compatibility is OpenGL 3.3, for old or weak graphics, and what Godot falls back to on its own where Vulkan and Direct3D 12 aren't there (`rendering/rendering_device/fallback_to_opengl3`).
 
-The original's look needs none of Forward+'s features: the N64 material lights per vertex from the sky's globals, and Godot's lights don't touch it. So at the Overworld's busiest spot the user's machine drew 365 fps under Forward+ and 445 under Mobile, and their Intel UHD 770 at 1080p 37 and 61 ([runtime](../systems/runtime.md#measuring-it)). But a mod that remodels and relights the game would want Forward+'s features, and the user wants both open: the port fast on modest hardware, and room for that mod.
+The original's look needs none of Forward+'s features: the N64 material lights per vertex from the sky's globals, and Godot's lights don't touch it. So the lighter renderers draw it markedly faster on modest hardware ([runtime](../systems/runtime.md#measuring-it)). But a mod that remodels and relights the game would want Forward+'s features, and the user wants both open: the port fast on modest hardware, and room for that mod.
 
 ## Decision
 

@@ -1,6 +1,6 @@
 # 0001. The runtime never reads the ROM
 
-Status: Accepted · Sep 27, 2026
+Status: Accepted · Sep 27, 2026 · Revised Dec 17, 2026
 
 ## Context
 
@@ -10,12 +10,9 @@ OpenMW solves both problems by treating `Morrowind.esm` as just another content 
 
 ## Decision
 
-A one-time **importer** is the only code that reads the ROM. It converts the ROM into:
+A one-time **importer** is the only code that reads the ROM. It converts the ROM into **`aidyn.base`**, a plugin in the normal plugin format ([0005](0005-plugin-format.md)) that holds every record and, in its `assets/`, the converted meshes, textures and audio in open formats, named by record ID.
 
-- **`aidyn.base`**, a plugin in the normal plugin format ([0005](0005-plugin-format.md)) that holds every record, and
-- an **asset cache** of converted meshes, textures and audio in open formats, keyed by record ID.
-
-The engine loads only plugins and the asset cache. It has no code path that opens a ROM.
+The engine loads only plugins. It has no code path that opens a ROM.
 
 The importer is a C# library with two front ends: a command-line tool and a first-run screen in the game. Its output goes to the user's data directory, never into the repository or a release.
 

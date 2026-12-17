@@ -6,9 +6,7 @@ Status: Accepted · Oct 3, 2026 · Revised Dec 13, 2026
 
 [0010](0010-editor-reads-plugins.md) made the editor read only plugins. It still references `HBHT.Rom`, for two things: the editor runs the importer (**Import ROM…**), and it loads checkpoints, which `HBHT.Rom.Rig` reads from an emulator's save state without a ROM.
 
-That raised what a player sees on first running the game, and where the importer lives at the end: in a third utility, in the runtime, or in the editor.
-
-Separately, the runtime and the editor share code, and sharing had come to run both ways. Features are often built in the editor first, since it's easier to drive and screenshot there, and then moved to the runtime. Nothing said which way the code should end up flowing.
+That raises what a player sees on first running the game, and where the importer lives. And the runtime and the editor share code, often built in the editor first, so the direction the code flows in has to be settled.
 
 ## Decision
 
