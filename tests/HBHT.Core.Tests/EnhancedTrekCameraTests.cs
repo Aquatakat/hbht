@@ -172,16 +172,6 @@ public class EnhancedTrekCameraTests
     }
 
     [Fact]
-    public void ItsNumbersAreSetByName()
-    {
-        var tuning = TrekCameraTuning.Default.Parse("TurnMost=75, interiorlength=3");
-        Assert.Equal(75, tuning.TurnMost);
-        Assert.Equal(3, tuning.InteriorLength);
-        Assert.Equal(TrekCameraTuning.Default.OutdoorLength, tuning.OutdoorLength);
-        Assert.Throws<FormatException>(() => TrekCameraTuning.Default.Parse("Nothing=1"));
-    }
-
-    [Fact]
     public void BackedAgainstADoorItFramesHimFromTheSideAndSwingsBehindTheOpenWay()
     {
         // A wall 0.6 behind him, as at the door he came through, with a drawn ceiling 4.8 up.

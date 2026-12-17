@@ -110,7 +110,7 @@ public sealed partial class StartEarlyTests
             Attacking(run);
         }, begun: r =>
         {
-            r.Battle.CombatCamera.Tuning = (r.Battle.CombatCamera.Tuning with { PlannerThread = 2 }).Parse(Environment.GetEnvironmentVariable("HBHT_PLANNER_TUNING") ?? "");
+            r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning with { PlannerThread = 2 };
             r.Each = run =>
             {
                 var director = run.Drawing.Director;

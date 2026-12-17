@@ -25,7 +25,7 @@ public sealed partial class StartEarlyTests
             CameraDriver? driver = null;
             play(player ?? Dwelling, r =>
             {
-                r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning.Parse("PlannerThread=2");
+                r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning with { PlannerThread = 2 };
                 var director = r.Drawing.Director;
                 driver = director.Driver;
                 r.Watch!.Trace = (f, composer, d, cut) =>

@@ -47,7 +47,7 @@ public sealed partial class StartEarlyTests
         var struck = new HashSet<Beat>();
         play(Dwelling, r =>
         {
-            r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning.Parse("PlannerThread=2");
+            r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning with { PlannerThread = 2 };
             var director = r.Drawing.Director;
             var lens = r.Battle.Lens!;
             var field = CameraScene.FieldOf(r.Battle);

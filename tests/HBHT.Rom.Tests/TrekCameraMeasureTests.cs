@@ -4,7 +4,7 @@ namespace HBHT.Rom.Tests;
 
 /// <summary>
 /// The enhanced trek camera's path's bend, slopes, nudges and sneaking measured on NA 1.0's data (<see cref="TrekWalkMeasures"/>,
-/// docs/systems/trek-camera.md), as <c>hbht camera measure</c> prints them.
+/// docs/systems/trek-camera.md), the table written to the test's output.
 /// </summary>
 public sealed class TrekCameraMeasureTests(Na10Import fixture, ITestOutputHelper output)
 {
