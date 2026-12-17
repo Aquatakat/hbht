@@ -897,10 +897,7 @@ public sealed partial class Playthrough
                 return null;
             return new Place(chunk.MapSet, set.Origin(chunk) + new Vector3(set.CellSize / 2, 0, set.CellSize / 2));
         }
-        if (plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(place)) is not { } c || c.Object(place) is not { } o
-            || plugins.TryGet<MapSetRecord>(c.MapSet) is not { } s)
-            return null;
-        return new Place(c.MapSet, s.Origin(c) + o.Position);
+        return WorldGraph.PlacementOf(plugins, place);
     }
 
     /// <summary>The walk to a step's map object by the world graph's route, or its distance as the crow flies and more where there's none.</summary>

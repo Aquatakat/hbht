@@ -351,6 +351,19 @@ public sealed partial class WorldGraph
         : _plugins.Get<MapSetRecord>(chunk.MapSet).Origin(chunk) + o.Position;
 
     /// <summary>
+    /// Where a map object is placed, in its map set's world coordinates: its position as the chunk gives it, not where it's used at
+    /// (<see cref="TargetOf"/>). Null if no chunk has it.
+    /// </summary>
+    public Place? PositionOf(RecordId mapObject) => PlacementOf(_plugins, mapObject);
+
+    /// <inheritdoc cref="PositionOf(RecordId)"/>
+    public static Place? PlacementOf(PluginSet plugins, RecordId mapObject) =>
+        plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(mapObject)) is { } chunk && chunk.Object(mapObject) is { } o
+        && plugins.TryGet<MapSetRecord>(chunk.MapSet) is { } set
+            ? new Place(chunk.MapSet, set.Origin(chunk) + o.Position)
+            : null;
+
+    /// <summary>
     /// How near the player's sphere must be to use a map object of a chunk (<see cref="UseRange"/>), or for a script object only trigger
     /// triangles name, to tread on one (<see cref="TreadOf"/>).
     /// </summary>
