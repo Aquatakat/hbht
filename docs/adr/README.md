@@ -4,7 +4,7 @@ A record here is a decision that binds work across systems: something a session 
 
 - **Is it an ADR?** Only if it constrains code outside the system it came from, or settles how the project works. One system's design, such as a record's shape, a class's structure, a setting or a page's layout, goes in that system's doc under [systems](../systems/) or [formats](../formats/), with its reasons. A slice that moves content out of the code follows [0051](0051-how-content-comes-out-of-the-code.md) and writes no ADR.
 - **Records are kept true.** When a decision changes, edit its record so it says what holds now, and add `Revised` and the date to its status. There's no chain of supersessions to follow: what a record says is in force.
-- **A record that no longer earns its place is rescinded.** Its file stays and its number isn't reused, but nothing cites it, and the table below says why and which doc has its subject. A rescinded record isn't kept up to date, so don't work from one.
+- **A record that no longer earns its place is rescinded.** Its file stays, holding only its title and its status line, and its number isn't reused. Nothing cites it, and the table below says why and which doc has its subject.
 - **Code and docs cite an ADR for a rule, and a system doc for how something is built.**
 
 ## In force
