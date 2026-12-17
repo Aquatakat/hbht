@@ -13,10 +13,14 @@ namespace HBHT.Views;
 /// under it. A further window is drawn by a case in <see cref="_Draw"/> and <see cref="Hover"/>, and takes its presses
 /// through <see cref="IPartyWindow"/>.
 /// </summary>
-public partial class PartyTabView : Control
+public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
 {
+    IPartyWindow IPauseTab<IPartyWindow>.Model { set => Window = value; }
+
+    void IPauseTab.Activate(bool showing) => IPauseTab.Activate(this, showing);
+
     /// <summary>The original's frame.</summary>
-    private const int FrameWidth = 320, FrameHeight = 240;
+    private const int FrameWidth = UiFrame.Width, FrameHeight = UiFrame.Height;
 
     // The blocks, as pieces of 0x00D9 and what's drawn on them relative to each piece.
 
@@ -35,7 +39,7 @@ public partial class PartyTabView : Control
 
     /// <summary>
     /// The silhouette and its slots' frames (DollEquipmentMenu::SetSlotCoords). The shield's is level with the first
-    /// scroll's, as its frame painted into <c>0x00D9</c> is and the user's captures show; at 45 it stood 2 above it.
+    /// scroll's, as its frame painted into <c>0x00D9</c> is and the original shows.
     /// </summary>
     private static readonly Rect2I SilhouettePiece = new(18, 72, 114, 142);
 
@@ -477,7 +481,7 @@ public partial class PartyTabView : Control
         _overlay.QueueRedraw();
         if (Menu.Shown is null)
             return;
-        _origin = new Vector2I(((int)Size.X - FrameWidth) / 2, ((int)Size.Y - FrameHeight) / 2);
+        _origin = UiScreen.FrameOrigin((Vector2I)Size);
         _listClip.Position = _origin + ListClip.Position;
         _listClip.Size = ListClip.Size;
         _listLayer.Position = -ListClip.Position;

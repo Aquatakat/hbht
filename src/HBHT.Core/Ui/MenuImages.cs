@@ -59,6 +59,9 @@ public static class MenuImages
     /// <summary>The arrows beside a list's title that show it has rows above or below (<c>BORG8_ScrollBarArrowUp</c>, <c>Down</c>).</summary>
     public static readonly RecordId ScrollUp = Image(0x38D0), ScrollDown = Image(0x38CF);
 
+    /// <summary>The portrait border (<c>BORG8_PortraitHighlight</c>), and the portrait drawn for one who has none.</summary>
+    public static readonly RecordId PortraitBorder = Image(0x00DF), NoPortrait = Image(0x0125);
+
     /// <summary>
     /// The red arrows that say there's more either way: under the Party tab's knotwork, both ways in trek and left
     /// only in combat; under the System tab's list, right only; and over a save's name (<c>BORG8_SliderArrowLR</c>,
@@ -80,7 +83,8 @@ public static class MenuImages
     /// <summary>Each school's icon (<c>getSchoolIcon</c>). Unschooled has none.</summary>
     public static RecordId? SchoolIcon(CharacterRules rules, RecordId school) => rules.Schools.GetValueOrDefault(school)?.Icon;
 
-    private static RecordId Image(int borg8) => RecordId.Hex(RecordTypes.Image, borg8);
+    /// <summary>The image record of a Borg8 the engine's code names.</summary>
+    internal static RecordId Image(int borg8) => RecordId.Hex(RecordTypes.Image, borg8);
 }
 
 /// <summary>

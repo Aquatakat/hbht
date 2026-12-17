@@ -14,10 +14,10 @@ public static class Sundial
     /// The ring (also the compass's), the rays, the moon by phase (new, crescent and quarter in the first and second
     /// halves of the moon's four weeks, full), and the sun's glow and dot.
     /// </summary>
-    public static readonly RecordId Ring = HudSprite.Id(0x001B), Rays = HudSprite.Id(0x01BA),
-        NewMoon = HudSprite.Id(0x01B8), CrescentEarly = HudSprite.Id(0x01B3), CrescentLate = HudSprite.Id(0x01B4),
-        QuarterEarly = HudSprite.Id(0x01B6), QuarterLate = HudSprite.Id(0x01B7), FullMoon = HudSprite.Id(0x01B5),
-        SunGlow = HudSprite.Id(0x01BB), SunDot = HudSprite.Id(0x01B9);
+    public static readonly RecordId Ring = MenuImages.Image(0x001B), Rays = MenuImages.Image(0x01BA),
+        NewMoon = MenuImages.Image(0x01B8), CrescentEarly = MenuImages.Image(0x01B3), CrescentLate = MenuImages.Image(0x01B4),
+        QuarterEarly = MenuImages.Image(0x01B6), QuarterLate = MenuImages.Image(0x01B7), FullMoon = MenuImages.Image(0x01B5),
+        SunGlow = MenuImages.Image(0x01BB), SunDot = MenuImages.Image(0x01B9);
 
     /// <summary>The centre, (49, 199), which the sun circles 25 pixels out.</summary>
     public const float CentreX = 49, CentreY = 199, Radius = 25;

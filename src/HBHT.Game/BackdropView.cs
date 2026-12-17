@@ -13,7 +13,7 @@ namespace HBHT.Game;
 /// </summary>
 public partial class BackdropView : Control
 {
-    private const int FrameWidth = 320, FrameHeight = 240;
+    private const int FrameWidth = UiFrame.Width, FrameHeight = UiFrame.Height;
 
     /// <summary>
     /// How far in from each edge the picture fades out, left, top, right and bottom: the original's overscan bars, 16
@@ -48,7 +48,7 @@ public partial class BackdropView : Control
         if (Page is not { Layout: { } layout } page)
             return;
         var size = new Vector2I((int)Size.X, (int)Size.Y);
-        DrawSetTransform(new Vector2I((size.X - FrameWidth) / 2, (size.Y - FrameHeight) / 2));
+        DrawSetTransform(UiScreen.FrameOrigin(size));
         var alpha = page.Alpha / 255f;
         var style = layout.Style;
         Picture(style.Picture, alpha);

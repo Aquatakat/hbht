@@ -53,10 +53,10 @@ public sealed class CombatMenu
     public static readonly Rgba PulseFrom = new(100, 100, 100, 100);
 
     /// <summary>A potion's icon (a flask). A skill's action shows its own, or its skill's (the Healer's red cross, the Troubadour's lute).</summary>
-    public static readonly RecordId PotionIcon = HudSprite.Id(0x35E5);
+    public static readonly RecordId PotionIcon = MenuImages.Image(0x35E5);
 
     /// <summary>The scroll arrows, up and down, 5 × 8.</summary>
-    public static readonly RecordId UpArrow = HudSprite.Id(0x38D0), DownArrow = HudSprite.Id(0x38CF);
+    public static readonly RecordId UpArrow = MenuImages.ScrollUp, DownArrow = MenuImages.ScrollDown;
 
     /// <summary>The schools' icons (<c>Spell.SchoolIcons</c>, <c>0x800DEFC0</c>): none for the unschooled.</summary>
     public static RecordId? SchoolIcon(CharacterRules rules, RecordId school) => rules.Schools.GetValueOrDefault(school)?.Icon;
@@ -264,7 +264,7 @@ public sealed class CombatMenu
         _lastFoot = Rows.Count > 0 ? tops[^1] + heights[^1] : 0;
         (_tops, _heights, _listTop) = (tops, [.. heights], top);
         return new CombatMenuLayout(new ScreenRect(ListLeft, top, ListLeft + Width, top + height), tops, Scroll,
-            UpArrow: UpArrowAlpha, DownArrow: DownArrowAlpha,
+            UpArrow: UpArrowAlpha, DownArrow: DownArrowAlpha, TextX: ListLeft + IconWidth + 5,
             Panel: new ScreenRect(PanelLeft, top, PanelRight + 1, top + height),
             Clip: new ScreenRect(ListLeft, top, PanelRight + 2, top + height + 1));
     }
@@ -277,12 +277,39 @@ public sealed class CombatMenu
 
     /// <summary>Where a row's text starts below its top (<c>CombatMenu.MakeEntry</c>).</summary>
     public int TextTop(int textHeight) => IconWidth / 2 - textHeight / 2;
+
+    /// <summary>
+    /// The feathered pieces round a <c>ChoicePopup</c>'s centre piece, each a pixel larger than its image (<paramref name="fitted"/>), as
+    /// <c>ChoicePopup.CreatePanel</c> (<c>0x80045F24</c>) sizes them to inclusive rectangles: the top and bottom one taller, the sides one
+    /// wider and a pixel further out.
+    /// </summary>
+    public static FeatheredPanel PanelAround(FeatheredPanel fitted) =>
+        fitted with { Top = fitted.Top + 1, Bottom = fitted.Bottom + 1, Left = fitted.Left + 1, Right = fitted.Right + 1 };
+
+    /// <summary>
+    /// How wide Sense Aura's popup wraps (<c>Entity.SenseAura</c>'s message box, the Party tab's): as wide as its longest line, up to
+    /// seven pixels a character of the longest.
+    /// </summary>
+    public static int AuraWrap(string aura, Func<string, int> width)
+    {
+        var lines = aura.Split('\n');
+        return Math.Min(7 * lines.Max(l => l.Length), lines.Max(width));
+    }
 }
 
 /// <summary>
 /// Where a held menu draws: its list (the rows' left edge and the visible height), each row's top in the list, the scroll, the
 /// arrows' alphas, the panel's centre piece the feathered edges go round, and what the rows are cut to (<c>ChoicePopup.CreateList</c>'s
-/// clip, x 99 to 221 and the list's top to its bottom, inclusive).
+/// clip, x 99 to 221 and the list's top to its bottom, inclusive), and where the rows' text starts, past the icons.
 /// </summary>
 public sealed record CombatMenuLayout(ScreenRect List, IReadOnlyList<int> RowTops, int Scroll, int UpArrow, int DownArrow, ScreenRect Panel,
-    ScreenRect Clip);
+    ScreenRect Clip, int TextX)
+{
+    // The arrows' places are set as the menu is built, 8 left of the list and 2 off its top and bottom (BuildSpellsMenu, BuildItemsMenu).
+
+    /// <summary>The up arrow's top-left, for an arrow <paramref name="height"/> tall: 8 left of the list, its foot 2 above it.</summary>
+    public (int X, int Y) UpArrowAt(int height) => (List.Left - 8, List.Top - 2 - height);
+
+    /// <summary>The down arrow's top-left: 8 left of the list, 2 below it.</summary>
+    public (int X, int Y) DownArrowAt => (List.Left - 8, List.Bottom + 2);
+}

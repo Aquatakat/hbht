@@ -304,7 +304,7 @@ public sealed partial class PartyMenu : IPartyWindow
     /// fades step once a menu update, a tick (<see cref="PopupFade"/>). The pulse steps twice a frame, as each
     /// of the original's lists steps its scroll menu twice (<c>PartyMenu.ListBaseStep</c>, <c>0x80030888</c>, ends by
     /// stepping the list's children, and the list's own step steps them again, as at <c>0x80035770</c>): 19 frames a
-    /// cycle, 3.2 a second, which the user timed at about 3.4 (Oct 16, 2026), twice the other menus'.
+    /// cycle, 3.2 a second, twice the other menus'.
     /// </summary>
     public void Step()
     {

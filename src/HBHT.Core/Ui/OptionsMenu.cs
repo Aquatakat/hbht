@@ -202,8 +202,8 @@ public sealed partial class OptionsMenu
 
     /// <summary>
     /// The stick's left or right: steps a volume, which stops at its ends, or a choice, which wraps round. A volume
-    /// steps once a tick while the stick is held, at once and with no wait: the user timed the original's bar from
-    /// empty to full at about 1.5 s, and 100 steps at 60 a second take 1.67 s.
+    /// steps once a tick while the stick is held, at once and with no wait, so 100 steps take 1.67 s from
+    /// empty to full, near the original's bar.
     /// </summary>
     public void Change(int by)
     {

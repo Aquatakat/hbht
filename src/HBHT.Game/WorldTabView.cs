@@ -11,9 +11,14 @@ namespace HBHT.Game;
 /// party's ring, the season's name, today's square, Camp and Journal, and over them the refusal's message. The journal
 /// is drawn over the whole menu, by <see cref="JournalView"/>.
 /// </summary>
-public partial class WorldTabView : Control
+public partial class WorldTabView : Control, IPauseTab<WorldMenu>
 {
-    private const int FrameWidth = 320, FrameHeight = 240;
+    WorldMenu IPauseTab<WorldMenu>.Model { set => Menu = value; }
+
+    // The World tab steps from the menu's own frame (WorldMenu.Step), so showing changes only whether it takes the mouse.
+    void IPauseTab.Activate(bool showing) => MouseFilter = showing ? MouseFilterEnum.Pass : MouseFilterEnum.Ignore;
+
+    private const int FrameWidth = UiFrame.Width, FrameHeight = UiFrame.Height;
 
     /// <summary>The season's name, wrapping between 160 and 260 (<c>0x800408a8</c>).</summary>
     private static readonly Vector2I SeasonName = new(160, 40);
@@ -93,7 +98,7 @@ public partial class WorldTabView : Control
         else if (@event is InputEventMouseMotion && !UiPointer.Still || click)
         {
             var size = new Vector2I((int)Size.X, (int)Size.Y);
-            var at = mouse.Position - (Vector2)((size - new Vector2I(FrameWidth, FrameHeight)) / 2);
+            var at = mouse.Position - (Vector2)UiScreen.FrameOrigin(size);
             if (ChoiceAt(at) is not { } choice)
             {
                 // The arrow painted at the map's foot, or the tab beside, slides back to the Party tab.
@@ -129,7 +134,7 @@ public partial class WorldTabView : Control
     public override void _Draw()
     {
         var size = new Vector2I((int)Size.X, (int)Size.Y);
-        var origin = new Vector2I((size.X - FrameWidth) / 2, (size.Y - FrameHeight) / 2);
+        var origin = UiScreen.FrameOrigin(size);
         DrawSetTransform(origin);
         _ui.Image(this, MenuImages.WorldTab, 0, 0);
         Map();

@@ -6,8 +6,7 @@ namespace HBHT.Core.Ui;
 /// A cursor's pulse (<c>WidgetFastScrollMenu.Step</c>, <c>WidgetScrollMenu.Step</c>): a step a frame from 0 up
 /// to its top, <see cref="Frames"/> − 1 for a scroll menu's, and back, and the colour that far from one colour
 /// toward another, by whole steps of a 20th of the way (or the pulse's period's), rounded toward zero. The menus' widgets step at 60 frames a second, so by
-/// default a step is a tick: 38 ticks a cycle, 1.6 cycles a second, as the user timed the original's
-/// (Oct 16, 2026).
+/// default a step is a tick: 38 ticks a cycle, 1.6 cycles a second.
 /// </summary>
 /// <param name="ticksPerStep">The ticks a step takes: a tick by default, at the menus' 60, or a 30 fps frame in trek.</param>
 /// <param name="frames">The period, which the colour moves a whole share of a step: 20, or 15 for the save screen's actions.</param>

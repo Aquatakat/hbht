@@ -11,7 +11,7 @@ namespace HBHT.Core.Ui;
 public sealed class PartyPortraits
 {
     /// <summary>The portrait's frame (<c>BORG8_PortraitHighlight</c>), the conversation box's too.</summary>
-    public static readonly RecordId Frame = HudSprite.Id(0x00DF);
+    public static readonly RecordId Frame = MenuImages.PortraitBorder;
 
     /// <summary>The frames' tops when down, out of the screen, and when up; they move 4 a frame between.</summary>
     public const int Down = 240, Up = 184, Step = 4;

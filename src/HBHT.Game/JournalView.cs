@@ -13,7 +13,7 @@ namespace HBHT.Game;
 /// </summary>
 public partial class JournalView : Control
 {
-    private const int FrameWidth = 320, FrameHeight = 240;
+    private const int FrameWidth = UiFrame.Width, FrameHeight = UiFrame.Height;
 
     // The arrows, and the strips of the book redrawn over the text at its edges, by how much of the book's alpha
     // (0x80052a90 on).
@@ -79,7 +79,7 @@ public partial class JournalView : Control
         if (Journal is not { } journal)
             return;
         var size = new Vector2I((int)Size.X, (int)Size.Y);
-        DrawSetTransform(new Vector2I((size.X - FrameWidth) / 2, (size.Y - FrameHeight) / 2));
+        DrawSetTransform(UiScreen.FrameOrigin(size));
         var alpha = journal.Alpha / 255f;
         _ui.Image(this, MenuImages.Book, 0, 0, color: new Rgba(255, 255, 255, (byte)journal.Alpha));
         var bounds = new ScreenRect(JournalMenu.Left, JournalMenu.Top, JournalMenu.Right, JournalMenu.Bottom);

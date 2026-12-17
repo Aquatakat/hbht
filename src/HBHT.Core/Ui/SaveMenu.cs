@@ -37,7 +37,7 @@ public sealed class SaveMenu
 {
     /// <summary>
     /// The ticks a save takes to slide in as the stick changes it: the original's 60 frames
-    /// (<c>WidgetGroup.Next</c>, <c>0x8002bc68</c>) halved, as the user chose (Oct 17, 2026).
+    /// (<c>WidgetGroup.Next</c>, <c>0x8002bc68</c>) halved, the user's choice.
     /// </summary>
     public const int SlideFrames = 30;
 
@@ -150,7 +150,7 @@ public sealed class SaveMenu
 
     /// <summary>
     /// "Hours: h:mm:ss" from the time played in 60 Hz ticks. The original prints the minutes and seconds unpadded,
-    /// as in 18:4:28; the port pads them, which the user chose (Oct 3, 2026).
+    /// as in 18:4:28; the port pads them, which the user chose.
     /// </summary>
     public string Hours(SaveSlot slot)
     {

@@ -96,6 +96,31 @@ public sealed class CombatMenuTests
     }
 
     [Fact]
+    public void TheTextFollowsTheIconsAndTheArrowsSitOffTheListsCorners()
+    {
+        // The text 5 past the icons' width, 10 for spells and 16 for potions, from the list's left at 99.
+        Assert.Equal(114, Menu(items: false, rows: 3).Layout([11, 11, 11]).TextX);
+        var layout = Menu(items: true, rows: 8).Layout(Enumerable.Repeat(16, 8).ToList());
+        Assert.Equal(120, layout.TextX);
+
+        // The arrows 8 left of the list, the up arrow's foot 2 above its top and the down arrow 2 below its foot.
+        Assert.Equal((91, 73 - 2 - 7), layout.UpArrowAt(7));
+        Assert.Equal((91, 168 + 2), layout.DownArrowAt);
+
+        // The feathered pieces a pixel larger each way than their images, as inclusive rectangles.
+        var fitted = new FeatheredPanel(layout.Panel, 6, 6, 8, 8);
+        Assert.Equal(fitted with { Top = 7, Bottom = 7, Left = 9, Right = 9 }, CombatMenu.PanelAround(fitted));
+    }
+
+    [Fact]
+    public void SenseAurasPopupWrapsAtItsLongestLineOrSevenPixelsACharacter()
+    {
+        // Each character 9 wide: 7 a character of the longest line's 5 wins; at 6 wide, the line's own 30.
+        Assert.Equal(35, CombatMenu.AuraWrap("ab\nabcde", s => 9 * s.Length));
+        Assert.Equal(30, CombatMenu.AuraWrap("ab\nabcde", s => 6 * s.Length));
+    }
+
+    [Fact]
     public void AShortListCountsItsLastGap()
     {
         // Three of C-down's rows: 42 high with the gap under the third, centred on 120.

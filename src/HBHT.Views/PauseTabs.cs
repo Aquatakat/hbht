@@ -9,7 +9,7 @@ namespace HBHT.Views;
 /// </summary>
 /// <remarks>
 /// Public, and here rather than with the pause menu in the runtime, because the Party tab is one and the editor shows it
-/// too (ADR 0022). The runtime's System and World tabs implement it there.
+/// too (ADR 0022).
 /// </remarks>
 public interface IPauseTab
 {
@@ -18,6 +18,13 @@ public interface IPauseTab
 
     /// <summary>Whether it's the tab showing, which alone steps and takes the mouse.</summary>
     void Activate(bool showing);
+
+    /// <summary>What <see cref="Activate"/> does for a tab that steps on its own: only the tab showing steps and takes the mouse.</summary>
+    static void Activate(Control tab, bool showing)
+    {
+        tab.ProcessMode = showing ? Node.ProcessModeEnum.Inherit : Node.ProcessModeEnum.Disabled;
+        tab.MouseFilter = showing ? Control.MouseFilterEnum.Pass : Control.MouseFilterEnum.Ignore;
+    }
 }
 
 /// <summary>A pause menu tab drawn from a model that each opening of the menu builds afresh.</summary>
@@ -27,13 +34,3 @@ public interface IPauseTab<in TModel> : IPauseTab
     TModel Model { set; }
 }
 
-public partial class PartyTabView : IPauseTab<IPartyWindow>
-{
-    IPartyWindow IPauseTab<IPartyWindow>.Model { set => Window = value; }
-
-    void IPauseTab.Activate(bool showing)
-    {
-        ProcessMode = showing ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
-        MouseFilter = showing ? MouseFilterEnum.Pass : MouseFilterEnum.Ignore;
-    }
-}

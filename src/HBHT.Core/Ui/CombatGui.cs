@@ -192,13 +192,13 @@ public enum RadarAnchor
 public sealed class CombatGui
 {
     /// <summary>A large frame (28 × 26) and a small one (14 × 13), opaque: a white ring, a black one and grey within.</summary>
-    public static readonly RecordId LargeFrame = HudSprite.Id(0x01C6), SmallFrame = HudSprite.Id(0x01C7);
+    public static readonly RecordId LargeFrame = MenuImages.Image(0x01C6), SmallFrame = MenuImages.Image(0x01C7);
 
     /// <summary>The skull over the dead and fled (40 square, sized to the portrait).</summary>
-    public static readonly RecordId SkullImage = HudSprite.Id(0x016D);
+    public static readonly RecordId SkullImage = MenuImages.Image(0x016D);
 
     /// <summary>A portrait for an entity without one (<c>Entity.PortraitImage</c>, <c>0x8006C2D4</c>).</summary>
-    public static readonly RecordId NoPortrait = HudSprite.Id(0x0125);
+    public static readonly RecordId NoPortrait = MenuImages.NoPortrait;
 
     /// <summary>The ticks a portrait takes to slide into its frame, and the skull to fade in (<c>0x800D43E4</c>, 60.0).</summary>
     public const int TweenTicks = 60;
@@ -455,7 +455,7 @@ public sealed class CombatGui
     /// caption boxes do, and the radar in the log box or in the bottom right corner (<paramref name="radar"/>).
     /// </remarks>
     public CombatScreen Draw(Battle battle, Func<RecordId, RecordId?> portrait, RadarAnchor radar = RadarAnchor.LogBox,
-        int width = 320, int height = 240) => Snapshot(battle).Draw(portrait, radar, width, height);
+        int width = UiFrame.Width, int height = UiFrame.Height) => Snapshot(battle).Draw(portrait, radar, width, height);
 
     /// <summary>
     /// What the screen draws now, laid out in the original's frame and before it's placed on a screen: what a battle's recording keeps
@@ -558,7 +558,7 @@ public sealed record CombatGuiFrame(
     /// <see cref="CombatGui.Draw"/> lays it out: the enemies' column from the top left corner, the party's from the top right, the log box
     /// at the bottom centre, and the radar in the log box or the bottom right corner.
     /// </summary>
-    public CombatScreen Draw(Func<RecordId, RecordId?> portrait, RadarAnchor radar = RadarAnchor.LogBox, int width = 320, int height = 240)
+    public CombatScreen Draw(Func<RecordId, RecordId?> portrait, RadarAnchor radar = RadarAnchor.LogBox, int width = UiFrame.Width, int height = UiFrame.Height)
     {
         var right = width - DialogueBox.FrameWidth;
         var (centreX, foot) = ((width - DialogueBox.FrameWidth) / 2, height - DialogueBox.FrameHeight);
@@ -598,7 +598,7 @@ public sealed record CombatScreen(
 public sealed class CombatRadar
 {
     /// <summary>The ring, the sundial's (60 square).</summary>
-    public static readonly RecordId RingImage = HudSprite.Id(0x001B);
+    public static readonly RecordId RingImage = Sundial.Ring;
 
     /// <summary>The radar's place: its dots' top left for a body where the camera's owner is (<c>CombatRadar.Create</c>).</summary>
     public const int X = 274, Y = 199;

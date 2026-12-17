@@ -12,8 +12,8 @@ namespace HBHT.Core.Ui;
 public static class Compass
 {
     /// <summary>The letters, images rather than text. The decomp's names for them are wrong.</summary>
-    public static readonly RecordId North = HudSprite.Id(0x0018), South = HudSprite.Id(0x0019), West = HudSprite.Id(0x001A),
-        East = HudSprite.Id(0x0017);
+    public static readonly RecordId North = MenuImages.Image(0x0018), South = MenuImages.Image(0x0019), West = MenuImages.Image(0x001A),
+        East = MenuImages.Image(0x0017);
 
     /// <summary>The centre, (271, 199), which the letters' centres circle 25 pixels out.</summary>
     public const float CentreX = 271, CentreY = 199, Radius = 25;

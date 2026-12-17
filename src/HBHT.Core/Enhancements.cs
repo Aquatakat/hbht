@@ -26,15 +26,17 @@ public sealed record Enhancements(bool ExtendedDrawDistance, float ObjectDistanc
     int UiLines, UiFilter UiFilter, bool BriskPace, MovementMode Movement, AuraTurns SpellAuras, CombatTurns CombatTurns, CameraStyle Camera)
 {
     /// <summary>The N64's.</summary>
-    public static readonly Enhancements Original = new(false, 1, false, 1, 240, UiFilter.VideoOut, false, MovementMode.Original,
-        AuraTurns.Battle, CombatTurns.Original, CameraStyle.Original);
+    public static readonly Enhancements Original = new(ExtendedDrawDistance: false, ObjectDistance: 1, NearestDetail: false,
+        PrecipitationDensity: 1, UiLines: 240, UiFilter: UiFilter.VideoOut, BriskPace: false, Movement: MovementMode.Original,
+        SpellAuras: AuraTurns.Battle, CombatTurns: CombatTurns.Original, Camera: CameraStyle.Original);
 
     /// <summary>
     /// Every enhancement at its fullest, the user's choice, but for Menu Size at Smaller and the menus through the video out: a new
     /// player's settings (<see cref="Settings()"/>).
     /// </summary>
-    public static readonly Enhancements Enhanced = new(true, 3, true, 8, 360, UiFilter.VideoOut, true, MovementMode.Modern,
-        AuraTurns.EachCharacter, CombatTurns.StartEarly, CameraStyle.Enhanced);
+    public static readonly Enhancements Enhanced = new(ExtendedDrawDistance: true, ObjectDistance: 3, NearestDetail: true,
+        PrecipitationDensity: 8, UiLines: 360, UiFilter: UiFilter.VideoOut, BriskPace: true, Movement: MovementMode.Modern,
+        SpellAuras: AuraTurns.EachCharacter, CombatTurns: CombatTurns.StartEarly, Camera: CameraStyle.Enhanced);
 
     /// <summary>A preset's settings, or null for Custom, which has none of its own.</summary>
     public static Enhancements? Of(EnhancementPreset preset) => preset switch

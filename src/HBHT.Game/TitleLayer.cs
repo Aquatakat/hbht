@@ -97,12 +97,12 @@ public partial class TitleLayer : CanvasLayer
     /// <summary>The cards and the logo, in the 320 × 240 frame at the screen's centre.</summary>
     private sealed partial class TitleView(UiPainter ui, PluginSet plugins) : Control
     {
-        private const int FrameWidth = 320, FrameHeight = 240;
+        private const int FrameWidth = UiFrame.Width, FrameHeight = UiFrame.Height;
 
         public TitleScreen? Title { get; set; }
 
         /// <summary>Where the frame's corner is on the screen.</summary>
-        public Vector2I Origin => new(((int)Size.X - FrameWidth) / 2, ((int)Size.Y - FrameHeight) / 2);
+        public Vector2I Origin => UiScreen.FrameOrigin((Vector2I)Size);
 
         public override void _Ready() => MouseFilter = MouseFilterEnum.Pass;
 
@@ -195,7 +195,7 @@ public partial class TitleLayer : CanvasLayer
     /// </summary>
     private sealed partial class SceneCardView : SubViewportContainer
     {
-        private readonly SubViewport _viewport = new() { OwnWorld3D = true, HandleInputLocally = false, Size = new Vector2I(320, 240) };
+        private readonly SubViewport _viewport = new() { OwnWorld3D = true, HandleInputLocally = false, Size = new Vector2I(UiFrame.Width, UiFrame.Height) };
         private readonly Camera3D _camera = new() { Fov = 45, Near = 1, Far = 256 };
         private readonly Models _models;
         private Node3D? _scene;
@@ -208,7 +208,7 @@ public partial class TitleLayer : CanvasLayer
             Name = "Card's scene";
             Stretch = true;
             MouseFilter = MouseFilterEnum.Ignore;
-            Size = new Vector2(320, 240);
+            Size = new Vector2(UiFrame.Width, UiFrame.Height);
             var environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = Colors.Black };
             OnScreenOutput.Apply(environment);
             _viewport.AddChild(new WorldEnvironment { Environment = environment });
@@ -239,7 +239,7 @@ public partial class TitleLayer : CanvasLayer
             var shade = alpha / 255f;
             Modulate = new Color(shade, shade, shade);
             Position = origin;
-            Size = new Vector2(320, 240);
+            Size = new Vector2(UiFrame.Width, UiFrame.Height);
         }
     }
 }

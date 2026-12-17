@@ -10,9 +10,13 @@ namespace HBHT.Game;
 /// options with their pages, the save and load screens and the name entry, in the original's 320 × 240 frame
 /// at the screen's centre, on the tab's image, <c>0x00D8</c>.
 /// </summary>
-public partial class SystemTabView : Control
+public partial class SystemTabView : Control, IPauseTab<SystemMenu>
 {
-    private const int FrameWidth = 320, FrameHeight = 240;
+    SystemMenu IPauseTab<SystemMenu>.Model { set => Menu = value; }
+
+    void IPauseTab.Activate(bool showing) => IPauseTab.Activate(this, showing);
+
+    private const int FrameWidth = UiFrame.Width, FrameHeight = UiFrame.Height;
 
     /// <summary>The list (<c>WidgetOptionsMenu::MakeScrollList</c>): six rows 16 apart, centred, and the arrow under it.</summary>
     private const int ListPitch = 16, ListCentre = 160;
@@ -85,7 +89,7 @@ public partial class SystemTabView : Control
     public override void _PhysicsProcess(double delta) => QueueRedraw();
 
     /// <summary>Where the frame's corner is on the screen: the frame is centred.</summary>
-    private Vector2I Origin() => new(((int)Size.X - FrameWidth) / 2, ((int)Size.Y - FrameHeight) / 2);
+    private Vector2I Origin() => UiScreen.FrameOrigin((Vector2I)Size);
 
     /// <summary>
     /// The mouse (docs/systems/ui.md#input): hovering a row, a choice or a key puts the cursor on it; the wheel scrolls a page that scrolls, steps a

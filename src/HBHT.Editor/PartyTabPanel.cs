@@ -35,9 +35,8 @@ public partial class PartyTabPanel : MenuWindowPanel
         AddButton("A", "Use the cursor's row, choose in a popup, or close a message.", () => Press(MenuAction.Accept));
         AddButton("B", "Close the popup or the message.", () => _menu.Back());
         AddDetails("Show what C-down shows for the cursor's row, as it does while held.");
-        Presses(("a", () => Press(MenuAction.Accept)), ("b", () => _menu.Back()), ("up", () => Press(MenuAction.Up)), ("down", () => Press(MenuAction.Down)),
-            ("left", () => Press(MenuAction.Left)), ("right", () => Press(MenuAction.Right)), ("cleft", () => Press(MenuAction.MemberLeft)),
-            ("cright", () => Press(MenuAction.MemberRight)), ("details", ToggleDetails));
+        Presses(() => Press(MenuAction.Accept), () => _menu.Back(), MenuAction.MemberLeft, MenuAction.MemberRight);
+
         Finish("on a wider one the tab stays at the centre, or with room, opens out.", closes: false);
     }
 
