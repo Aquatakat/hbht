@@ -60,7 +60,6 @@ public static partial class CameraChain
         /// </summary>
         public void Search()
         {
-            var began = Recording.WallTimes.Start();
             try
             {
                 WithMemo(Searching);
@@ -74,17 +73,9 @@ public static partial class CameraChain
             }
             finally
             {
-                if (began != 0)
-                    (SearchTook, SearchThread) = (System.Diagnostics.Stopwatch.GetTimestamp() - began, Environment.CurrentManagedThreadId);
                 _searchOver = true;
             }
         }
-
-        /// <summary>For measuring (<see cref="Recording.WallTimes"/>): the search's wall time in stopwatch ticks, and the thread it ran on.</summary>
-        public long SearchTook { get; private set; }
-
-        /// <inheritdoc cref="SearchTook"/>
-        public int SearchThread { get; private set; }
 
         /// <summary>Whether <see cref="Search"/> has returned: searched, cancelled or faulted.</summary>
         public bool SearchOver => _searchOver;
