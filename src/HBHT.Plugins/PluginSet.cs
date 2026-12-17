@@ -767,7 +767,7 @@ public sealed class PluginSet
 
     /// <summary>
     /// A record's merged JSON read as <typeparamref name="T"/>: its positional lists' names turned into positions
-    /// (<see cref="PositionalLists.Resolve(JsonObject, Type, Func{string, int})"/>), and the elements a plugin named knowing their names.
+    /// (<see cref="PositionalLists.Resolve(JsonObject, Type, Func{string, int}, out Dictionary{string, Dictionary{int, string}}?)"/>), and the elements a plugin named knowing their names.
     /// </summary>
     private T Read<T>(JsonObject json, Type? type) where T : class
     {

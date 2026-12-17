@@ -33,9 +33,6 @@ public static class ListOps
     /// </summary>
     public const string SetterSuffix = "[+]";
 
-    /// <summary>Whether a patch's value is a list's operations rather than a value: an object.</summary>
-    public static bool Are(JsonNode? value) => value is JsonObject;
-
     /// <summary>
     /// Applies a patch's <paramref name="operations"/> to the list at <paramref name="path"/> in <paramref name="target"/>, field
     /// <paramref name="field"/>, keeping its anchors in <paramref name="layouts"/> (a fresh one per record when null).

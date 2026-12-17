@@ -66,17 +66,11 @@ public sealed class ChunkIndex
     /// <summary>The chunk in a cell, or null where the map set has none.</summary>
     public RecordId? At(RecordId mapSet, int row, int column) => _cells.TryGetValue(new(mapSet, row, column), out var id) ? id : null;
 
-    /// <summary>The chunk in a cell, or null.</summary>
-    public RecordId? At(ChunkCell cell) => _cells.TryGetValue(cell, out var id) ? id : null;
-
     /// <summary>A chunk's cell, or null for a chunk no plugin has or whose claim lost.</summary>
     public ChunkCell? CellOf(RecordId chunk) => _places.TryGetValue(chunk, out var cell) ? cell : null;
 
     /// <summary>The chunks of a map set, by row then column.</summary>
     public IReadOnlyList<RecordId> In(RecordId mapSet) => _sets.GetValueOrDefault(mapSet) ?? [];
-
-    /// <summary>Every chunk that holds a cell.</summary>
-    public IEnumerable<RecordId> All => _places.Keys;
 
     /// <summary>The chunks whose claim on a cell lost to an earlier plugin's, with the chunk that holds it.</summary>
     public IEnumerable<(RecordId Chunk, RecordId Holder)> Clashes => _clashes.Select(c => (c.Chunk, _cells[c.Cell]));
