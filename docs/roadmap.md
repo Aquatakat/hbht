@@ -25,6 +25,7 @@ The **enhanced battle AI** ([Phase 6](#phase-6-enhancements-optional-post-parity
 
 ### Left over from finished work
 
+- **The UI's layout that's still in the views** ([ui](systems/ui.md)), to come back to: a popup's layout and its mouse hit-testing are worked out in the views' `UiPainter` from the measured text, where the core lays text out and could own both, in a layout a test can reach; each of eleven views builds a `UiPainter` of its own, so each decodes the same fonts and panel pieces into textures of its own; and the aim marker's view sweeps the world for its floor on every drawn frame, which the battle's frame could carry as it does the ring's ground.
 - **The sample mod** (Dec 15, 2026, [modding](modding.md), `mods/sample`) left these:
   - Two lookups take the first of a type's records where a mod's could shadow or lose to the base's by its namespace's spelling: the strings tables by their `key` ("Common", "Combat": `Battle.Setup`, `Battle.Spells`, `PartyMenuRows`, the editor's item panels), and a keeper's shop (`Shop.For`). Either a rule for which wins, or validation refusing a second.
   - `hbht flag <n>` describes a flag by its number alone, so a mod's can't be asked about; its lists name a mod's by ID. The editor's titles show a flag's, script's or journal entry's key without its namespace.
