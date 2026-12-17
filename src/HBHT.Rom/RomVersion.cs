@@ -63,7 +63,10 @@ public static class RomVersions
     // NA 1.0's regions. Table order and 1.0 offsets follow the decomp's us.yaml, which folds ShopDB into ChestDB.
     private const int BorgArchive = 0x00E7220, BorgList = 0x1F89C10, DbBlock = 0x1FC2BB0, MapChunkLists = 0x00DBD90, BorgLoader = 0x001B324;
 
-    /// <summary>The code segment's tables, in NA 1.0's order: length, NA 1.0's offset and the debug ROM's.</summary>
+    /// <summary>
+    /// The code segment's tables, in NA 1.0's order: length, NA 1.0's offset and, where it's been found, the debug ROM's. A table
+    /// without one isn't in the debug ROM's layout, which only research reads.
+    /// </summary>
     private static readonly CodeRow[] Code =
     [
         // NA 1.1 moves this by -0x100: the zone engine's code.
@@ -232,7 +235,7 @@ public static class RomVersions
             resized: new() { [RomStringTable.Common] = 0x2960, [RomStringTable.Controller] = 0x510 }));
 
     // The debug ROM's archive and DB block are 1.0's moved by +0xEB80, but for its credits, which are 0x30 bytes shorter.
-    // Its code segment is its own build, whose tables are the code table's debug column.
+    // Its code segment is its own build, whose tables are the code table's debug column, where a row has one.
     public static RomVersion Debug { get; } = new(
         RomVersionId.Debug, "Debug 02.01d-PRERELEASE", "8169959ae059869b46461712a829ca0fe15c902c", ResearchOnly: true,
         Place(
@@ -254,7 +257,7 @@ public static class RomVersions
     /// <param name="borgLoader">Where the version's boot code loads the archive, if not where <paramref name="moves"/> puts NA 1.0's.</param>
     /// <param name="resized">The string tables whose length isn't NA 1.0's. The moves carry what follows them.</param>
     private static RomLayout Place(
-        Moves moves, Func<CodeRow, int>? code = null, int? mapChunkLists = null, int? borgLoader = null,
+        Moves moves, Func<CodeRow, int?>? code = null, int? mapChunkLists = null, int? borgLoader = null,
         Dictionary<RomStringTable, int>? resized = null)
     {
         code ??= row => moves.Of(row.Na10);
@@ -268,7 +271,7 @@ public static class RomVersions
             DbBlock = moves.Of(DbBlock),
             MapChunkLists = mapChunkLists ?? moves.Of(MapChunkLists),
             BorgLoader = borgLoader ?? moves.Of(BorgLoader),
-            CodeTables = Code.ToDictionary(row => row.Table, row => new RomRange(code(row), row.Length)),
+            CodeTables = Code.Where(row => code(row) is not null).ToDictionary(row => row.Table, row => new RomRange(code(row)!.Value, row.Length)),
             DbTables = Block.Where(row => row.Table is DbTable)
                 .ToDictionary(row => (DbTable)row.Table, row => new RomRange(moves.Of(row.Na10), row.Length)),
             StringTables = Block.Where(row => row.Table is RomStringTable)
@@ -276,7 +279,7 @@ public static class RomVersions
         };
     }
 
-    private readonly record struct CodeRow(CodeTable Table, int Length, int Na10, int Debug);
+    private readonly record struct CodeRow(CodeTable Table, int Length, int Na10, int? Debug = null);
 
     /// <param name="Table">A <see cref="DbTable"/> or a <see cref="RomStringTable"/>.</param>
     private readonly record struct BlockRow(Enum Table, int Length, int Na10);

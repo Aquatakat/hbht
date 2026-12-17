@@ -271,13 +271,13 @@ public sealed class CharacterRules
     /// <summary>Whether a dispel naming <paramref name="school"/> takes nothing off (<see cref="SchoolRecord.Undispellable"/>); a school without a record can be dispelled.</summary>
     public bool IsUndispellable(RecordId school) => Schools.GetValueOrDefault(school)?.Undispellable == true;
 
-    /// <summary>The rules from the loaded plugins: the original's stats and skills in 1.0's numbers, then a mod's (<see cref="ModOrder"/>).</summary>
+    /// <summary>The rules from the loaded plugins: the original's stats and skills in 1.0's numbers, then a mod's, in load order then by key (<see cref="PluginSet.InOrder"/>).</summary>
     public static CharacterRules From(PluginSet plugins) => new(
         [.. Stat.Original.Select(s => plugins.Get<StatRecord>(s.Record)),
-            .. ModOrder(plugins.All<StatRecord>(RecordTypes.Stat).Where(s => !Stat.Of(s.Id).IsBase), s => s.Id)],
+            .. plugins.InOrder(plugins.All<StatRecord>(RecordTypes.Stat).Where(s => !Stat.Of(s.Id).IsBase), s => s.Id)],
         [.. SkillId.Original.Select(s => plugins.Get<SkillRecord>(s.Record)),
-            .. ModOrder(plugins.All<SkillRecord>(RecordTypes.Skill).Where(s => !SkillId.Of(s.Id).IsBase), s => s.Id),
-            .. ModOrder(plugins.All<SkillRecord>(RecordTypes.WeaponSkill).Where(s => !SkillId.Of(s.Id).IsBase), s => s.Id)],
+            .. plugins.InOrder(plugins.All<SkillRecord>(RecordTypes.Skill).Where(s => !SkillId.Of(s.Id).IsBase), s => s.Id),
+            .. plugins.InOrder(plugins.All<SkillRecord>(RecordTypes.WeaponSkill).Where(s => !SkillId.Of(s.Id).IsBase), s => s.Id)],
         plugins.Singleton<ProgressionRecord>())
     {
         Magic = HBHT.Core.Magic.MagicRules.From(plugins),
@@ -285,13 +285,6 @@ public sealed class CharacterRules
         Elements = plugins.All<ElementRecord>(RecordTypes.Element).ToDictionary(e => e.Id),
         Aspects = plugins.All<AspectRecord>(RecordTypes.Aspect).ToDictionary(a => a.Id),
     };
-
-    /// <summary>A mod's stats or skills in the order the rules hold them: by namespace, then by key, numerically where it's a number.</summary>
-    public static IEnumerable<T> ModOrder<T>(IEnumerable<T> records, Func<T, RecordId> id) => records
-        .OrderBy(r => id(r).Namespace, StringComparer.Ordinal)
-        .ThenBy(r => long.TryParse(id(r).Key, out _) ? 0 : 1)
-        .ThenBy(r => long.TryParse(id(r).Key, out var n) ? n : 0)
-        .ThenBy(r => id(r).Key, StringComparer.Ordinal);
 
     /// <summary>
     /// The level <paramref name="exp"/> reaches: the last whose threshold it's reached

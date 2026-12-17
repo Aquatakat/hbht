@@ -73,10 +73,7 @@ internal sealed class ImportContext(RomImage rom, string staging, IProgress<stri
     public EntityModels Models => field ??= EntityModels.Read(Rom);
 
     /// <summary>Every Borg6 with its index, by the scene it animates.</summary>
-    public ILookup<int, (int Index, Borg6Animation Animation)> Animations => field ??= Archive.Listings
-        .Where(l => l.Type == BorgType.Animation)
-        .Select(l => (l.Index, Animation: Borg6Animation.Parse(Archive.Read(l.Index))))
-        .ToLookup(a => a.Animation.Scene);
+    public ILookup<int, (int Index, Borg6Animation Animation)> Animations => field ??= Borg6Animation.ByScene(Archive);
 
     /// <summary>
     /// The scenes chunks swap in while a flag holds, with the chunks that do (<see cref="ToggledScenes"/>).

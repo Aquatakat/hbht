@@ -84,6 +84,12 @@ public sealed class Borg6Animation
 
     public IReadOnlyList<Borg6Target> Targets { get; }
 
+    /// <summary>Every Borg6 in <paramref name="archive"/> with its index, by the scene it animates.</summary>
+    public static ILookup<int, (int Index, Borg6Animation Animation)> ByScene(Borg.BorgArchive archive) => archive.Listings
+        .Where(l => l.Type == Borg.BorgType.Animation)
+        .Select(l => (l.Index, Animation: Parse(archive.Read(l.Index))))
+        .ToLookup(a => a.Animation.Scene);
+
     public static Borg6Animation Parse(byte[] data)
     {
         int Word(int offset) => Be.S32(Be.Slice(data, offset, 4, "Borg6"), 0);

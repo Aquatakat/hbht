@@ -46,7 +46,7 @@ public enum DbTable
     /// <summary>The debug flag viewer's sort order. Not read yet.</summary>
     GameStateMod,
     GameStateFunnel,
-    /// <summary>Audio key data (track 1D). Not read yet.</summary>
+    /// <summary>Audio key data (track 1D): each body's voices and footsteps (<see cref="Engine.BodySoundTables"/>).</summary>
     AudioKeys,
     Journal,
     TheatreMenu,

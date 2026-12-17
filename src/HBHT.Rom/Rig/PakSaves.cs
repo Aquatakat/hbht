@@ -448,8 +448,6 @@ public sealed class PakSaves
         return bits;
     }
 
-    private const int FirstSkillCheck = 0x49;
-
     /// <summary>A memory as the chart holds one, by its object's chunk's cell and its index.</summary>
     private CheckpointMemory? Memory(SaveMemory memory, ICollection<string> problems)
     {
@@ -471,12 +469,12 @@ public sealed class PakSaves
         }
         (int Type, uint Value)? kind = memory.Kind switch
         {
-            "RandomLine" => (9, (uint)BitConverter.SingleToInt32Bits(memory.Value / 100f)),
+            "RandomLine" => (MemoryTypes.RandomLine, (uint)BitConverter.SingleToInt32Bits(memory.Value / 100f)),
             // The original remembers its own twelve skills' checks alone; a mod's skill's isn't saved.
-            "SkillCheck" when memory.Skill is { Type: RecordTypes.Skill } skill && SkillSlots.Slot(skill) is { } slot => (FirstSkillCheck + slot, (uint)memory.Value),
-            "Opened" => (1, (uint)memory.Value),
-            "Beaten" => (5, (uint)memory.Value),
-            "PutOut" => (0, (uint)memory.Value),
+            "SkillCheck" when memory.Skill is { Type: RecordTypes.Skill } skill && SkillSlots.Slot(skill) is { } slot => (MemoryTypes.FirstSkillCheck + slot, (uint)memory.Value),
+            "Opened" => (MemoryTypes.Opened, (uint)memory.Value),
+            "Beaten" => (MemoryTypes.Beaten, (uint)memory.Value),
+            "PutOut" => (MemoryTypes.PutOut, (uint)memory.Value),
             _ => null,
         };
         if (kind is not { } k)

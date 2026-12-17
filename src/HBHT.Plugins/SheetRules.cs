@@ -8,7 +8,7 @@ namespace HBHT.Plugins;
 /// </summary>
 internal static class SheetRules
 {
-    public static IEnumerable<(string Path, string Message)> Problems(object? record) => record switch
+    public static IEnumerable<(string Path, string Message)> Problems(object? record, PluginSet set) => record switch
     {
         StatRecord { Starts: { } starts } stat when starts < 0 || starts > stat.BaseCap =>
             [("starts", $"A sheet that leaves the stat out starts at 0 to its base cap, {stat.BaseCap}; {starts} isn't.")],
