@@ -4,8 +4,8 @@ namespace HBHT.Core.Combat;
 
 /// <summary>
 /// Whether one shot can hold beats that play at once (Start Early): the question the composer asks before it lets two actions'
-/// results overlap, and before it opens a turn the player plays while an earlier result still plays. Piece C's director answers it
-/// with the shots it can take; until then <see cref="SpreadFraming"/> stands in.
+/// results overlap, and before it opens a turn the player plays while an earlier result still plays. The director answers it with
+/// the shots it can take (<see cref="BattleDirector"/>); <see cref="SpreadFraming"/> is a simple one for tests.
 /// </summary>
 /// <remarks>
 /// The composer asks only about beats of different actions: an action's own beats play as its parts have them (a Fireball's targets
@@ -38,13 +38,13 @@ public interface IBeatFraming
 public readonly record struct FramedBeat(Beat Beat, int Tick, Vector3 Subject, Vector3? Source);
 
 /// <summary>
-/// The stand-in for piece C's shots (Start Early): beats share a shot if their subjects, and the player's combatant if a turn is
+/// A simple framing for tests (Start Early): beats share a shot if their subjects, and the player's combatant if a turn is
 /// asked about, all lie within <see cref="Spread"/> of one another across the ground. The sources aren't held: a ranged attacker can
 /// be far from what it hits.
 /// </summary>
 public sealed class SpreadFraming(float spread = SpreadFraming.DefaultSpread) : IBeatFraming
 {
-    /// <summary>How far apart, across the ground, the stand-in's shot holds subjects by default: a guess, about a dozen bodies' widths, for C to replace.</summary>
+    /// <summary>How far apart, across the ground, its shot holds subjects by default: about a dozen bodies' widths.</summary>
     public const float DefaultSpread = 6;
 
     /// <summary>How far apart, across the ground, the bodies one shot holds may be.</summary>
@@ -68,52 +68,6 @@ public sealed class SpreadFraming(float spread = SpreadFraming.DefaultSpread) : 
         return true;
     }
 
-    /// <summary>The stand-in has no camera to fly: no travel.</summary>
+    /// <summary>It has no camera to fly: no travel.</summary>
     public int Travel(FramedBeat from, FramedBeat to) => 0;
-}
-
-/// <summary>
-/// Start Early's pacing (<see cref="BattleComposer"/>): how long a beat lasts at least and at most, and how much room the player's
-/// combatant is kept from a body still walking in the drawing before its turn takes the stick.
-/// </summary>
-public sealed record StartEarlyPacing
-{
-    /// <summary>The fewest ticks a beat lasts, so a result shows long enough to be seen: half a second.</summary>
-    public int BeatLeast { get; init; } = 30;
-
-    /// <summary>The most ticks a beat lasts, however long its reaction: three seconds.</summary>
-    public int BeatMost { get; init; } = 180;
-
-    /// <summary>
-    /// The outcome hold (the user's, Nov 10): the drawn ticks a result is held on the screen once it strikes, a second. Two actions' results
-    /// strike at least this far apart, a player's turn opens no sooner after the last result before it, and the director keeps the shot
-    /// that showed it strike.
-    /// </summary>
-    public int OutcomeHold { get; init; } = 60;
-
-    /// <summary>
-    /// How many drawn ticks past an earlier action's result's hold the composer still asks the framing for the camera's travel from it
-    /// (<see cref="IBeatFraming.Travel"/>): no less than the longest travel the framing answers (the director's
-    /// <see cref="CameraTuning.TravelMost"/>, 150).
-    /// </summary>
-    public int TravelReach { get; init; } = 240;
-
-    /// <summary>
-    /// How wide an arc about its caster, in degrees, the targets of a spell cast at several at once may spread over and still be faced:
-    /// the caster turns to the middle of them. Spread wider, they surround the caster, who casts as they stood
-    /// (<see cref="BattleComposer"/>, the user's, Nov 11).
-    /// </summary>
-    public float CastArc { get; init; } = 120;
-
-    /// <summary>How many ticks a beat waits for its body's actor to leave its idle loop before it counts as having no reaction.</summary>
-    public int ReactionWait { get; init; } = 12;
-
-    /// <summary>
-    /// The room kept between where the player's combatant could have got to and a body still walking in the drawing, beyond both
-    /// their radii, as a multiple of the walking body's radius: the bigger the body, the wider its berth.
-    /// </summary>
-    public float Buffer { get; init; } = 1;
-
-    /// <summary>How many drawn ticks ahead a body's walk is followed for the player's reach, at most.</summary>
-    public int ReachTicks { get; init; } = 1200;
 }

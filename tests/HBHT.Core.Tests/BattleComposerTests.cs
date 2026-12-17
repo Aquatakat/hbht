@@ -146,7 +146,7 @@ public sealed class BattleComposerTests
     }
 
     // ---------------------------------------------------------------------------------------------------------------------------
-    // Stage 4: the player's turns open early
+    // The player's turns open early
 
     [Fact]
     public void APlayersTurnOpensWhileOthersStillDrawOnceItsCombatantIsFree()
@@ -173,7 +173,7 @@ public sealed class BattleComposerTests
     {
         // As at a battle's beginning, the first tick is drawn while the battle has recorded only the first tick of C's walk, and the
         // rest comes after. The walk was then counted as played: C went to the present with A's turn as it opened, and stood frozen
-        // till the walk it was still counted in had drawn its last (the first fight's Giant Bat, tape 2026-12-10_190512).
+        // till the walk it was still counted in had drawn its last (the first fight's Giant Bat).
         var script = new Script(_a, _b, _c, _d);
         script.Place(_a, new(-10, 0, -5)).Place(_b, new(0, 0, 20)).Place(_c, new(10, 0, -5)).Place(_d, new(0, 0, -20));
         script.Walk(_c, new(10, 0, 5), 100);
@@ -194,6 +194,24 @@ public sealed class BattleComposerTests
             Assert.Equal(was + 1, t);
             Assert.Equal(script.Frames[t].Bodies.Single(b => b.Combatant == _c).Centre, frame.Bodies.Single(b => b.Combatant == _c).Centre);
         }
+    }
+
+    [Fact]
+    public void APlayersTurnDoesntOpenWhileABodyItBringsOnWouldStandOnOneStillFading()
+    {
+        // C's turn, while D lies fading where it fell for 100 ticks and then goes; then A's turn, as which a reserve, R, joins where D
+        // lay. Drawn together, R would stand on D still fading behind.
+        var r = BattleFixtures.Fighter(6, 10);
+        var script = new Script(_a, _b, _c, _d, r);
+        script.Place(_a, new(-10, 0, -5)).Place(_b, new(0, 0, 20)).Place(_c, new(10, 0, -5)).Place(_d, new(0, 0, -20)).Off(r);
+        script.Fade(_d, _c, 100);
+        script.Join(r, new(0, 0, -20));
+        script.Stand(_a, 1, CombatState.Turn);
+
+        var composer = Recorded(script);
+        var opened = OpenedAt(composer);
+        // Not till D's fade is drawn, though nothing else holds the turn.
+        Assert.True(opened >= 100, $"opened on drawn tick {opened}");
     }
 
     [Fact]
@@ -246,7 +264,7 @@ public sealed class BattleComposerTests
     [Fact]
     public void ATailCarriedIntoAPlayersTurnSinceClosedIsDrawnInOneActionAtATime()
     {
-        // The bandits' battle with the party split (Nov 23): the Bandit Boss's Tap Stamina on Brenna, whose actor plays some 400 ticks,
+        // The bandits' battle with the party split: the Bandit Boss's Tap Stamina on Brenna, whose actor plays some 400 ticks,
         // kept her involved past the cast's tail (BattleActions.TailCap), so the rest was an episode of the next action, Sholeh's turn.
         // That turn had opened while the cast still drew, ahead of it, and had closed (the attack chosen, the battle run ahead) before
         // its timeline came to Brenna's episode: nothing placed it against the cast, and Brenna was in both on one drawn tick.
@@ -311,7 +329,7 @@ public sealed class BattleComposerTests
     }
 
     // ---------------------------------------------------------------------------------------------------------------------------
-    // Piece A: beats, the turn's wait, and the held stick
+    // Beats, the turn's wait, and the held stick
 
     [Fact]
     public void BeatsOneShotCantHoldDontOverlapThoughTheLaterWalkStartsEarly()
@@ -345,7 +363,7 @@ public sealed class BattleComposerTests
     public void StartEarlysShotQuestionLetsBeatsAcrossTheFieldOverlapAndKeepsFarOnesApart()
     {
         // The composer's question (BeatShots): two beats 24 apart share a wide shot, so without the camera's travel C's turn starts on the
-        // first drawn tick; with it (Nov 22), they don't share a stop, and C's waits for the camera to fly between them. 120 apart, none
+        // first drawn tick; with it, they don't share a stop, and C's waits for the camera to fly between them. 120 apart, none
         // holds both, and C's beat waits. Each question it's asked again is answered as before, without looking again.
         var shots = new BeatShots(null, null, HBHT.Core.Combat.CameraTuning.Default with { TravelMost = 0 });
         Assert.Equal(1, Draw(Beating(new(-12, 0, 5), new(12, 0, 5)), shots).Starts[1]);
@@ -379,7 +397,7 @@ public sealed class BattleComposerTests
     }
 
     // ---------------------------------------------------------------------------------------------------------------------------
-    // The outcome hold (the user's, Nov 10)
+    // The outcome hold
 
     [Fact]
     public void TwoActionsResultsStrikeAnOutcomeHoldApartThoughOneShotHoldsBoth()
@@ -398,7 +416,7 @@ public sealed class BattleComposerTests
     [Fact]
     public void TwoActionsResultsAcrossTheFieldStrikeAHoldAndTheCamerasTravelApart()
     {
-        // The same two beats, 24 apart, under the composer's question (the camera's travel, Nov 22): they don't share a stop, so C's strikes
+        // The same two beats, 24 apart, under the composer's question (the camera's travel): they don't share a stop, so C's strikes
         // the outcome hold and the camera's flight from B's to it after B's, which BeatShots.Travel says.
         var hold = new StartEarlyPacing().OutcomeHold;
         var shots = new BeatShots(null, null, HBHT.Core.Combat.CameraTuning.Default);
@@ -489,7 +507,7 @@ public sealed class BattleComposerTests
     }
 
     [Theory]
-    // A at B, then at itself: the last part's target (Alaron's Strength at Abrecan and himself, tape 2026-11-28_092559).
+    // A at B, then at itself: the last part's target (Alaron's Strength at Abrecan and himself).
     [InlineData(false)]
     // A at B, itself, then C: a middle part's.
     [InlineData(true)]
@@ -809,6 +827,8 @@ public sealed class BattleComposerTests
     {
         private readonly Dictionary<Combatant, Vector3> _at = [];
         private readonly List<CombatCue> _cues = [];
+        private readonly Dictionary<Combatant, BodyState> _standing = [];
+        private readonly HashSet<Combatant> _off = [];
 
         public List<BattleFrame> Frames { get; } = [];
 
@@ -819,6 +839,32 @@ public sealed class BattleComposerTests
         {
             _at[c] = at;
             return this;
+        }
+
+        /// <summary>Leaves <paramref name="c"/> off the field till it joins.</summary>
+        public Script Off(Combatant c)
+        {
+            _off.Add(c);
+            return this;
+        }
+
+        /// <summary><paramref name="c"/> joins the field at <paramref name="at"/> on the next tick.</summary>
+        public void Join(Combatant c, Vector3 at)
+        {
+            _off.Remove(c);
+            _at[c] = at;
+            Cue(new CombatantJoined(c));
+        }
+
+        /// <summary>
+        /// <paramref name="current"/>'s turn goes on (or begins) for <paramref name="ticks"/> while <paramref name="c"/> lies dead and fading
+        /// where it is, and then <paramref name="c"/> is gone.
+        /// </summary>
+        public void Fade(Combatant c, Combatant current, int ticks)
+        {
+            _standing[c] = BodyState.Dead | BodyState.Freed;
+            Stand(current, ticks);
+            _off.Add(c);
         }
 
         /// <summary>A cue on the next tick.</summary>
@@ -860,7 +906,8 @@ public sealed class BattleComposerTests
                 Step = BattleStep.Ran,
                 State = state,
                 Current = current,
-                Bodies = [.. bodies.Select(b => new DrawnBody(b, _at[b], Vector2.UnitY, MovementMode.Modern, 255, default, false, 0, 0, null, null, null, 30))],
+                Bodies = [.. bodies.Where(b => !_off.Contains(b)).Select(b => new DrawnBody(b, _at[b], Vector2.UnitY, MovementMode.Modern, 255, default,
+                    false, 0, 0, null, null, null, 30, _standing.GetValueOrDefault(b, BodyState.Active)))],
                 Missile = null,
                 Visuals = [],
                 Numbers = [],
