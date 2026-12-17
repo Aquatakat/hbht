@@ -132,6 +132,8 @@ public sealed class GameSession
     public SearchTape Searches { get; } = new();
 
     private readonly ITrekHost _host;
+    /// <summary>The host as trek, a cut-scene and the triggers are given it: the session plays a script's sounds on the way (<see cref="Relay"/>).</summary>
+    private readonly Relay _relay;
     private readonly ICombatHost? _combatHost;
     private readonly IPauseMenuHost _menuHost;
     private readonly Settings _playerSettings;
@@ -161,7 +163,8 @@ public sealed class GameSession
         _menuHost = menuHost ?? NoMenuHost.Instance;
         _playerSettings = settings ?? new Settings();
         _savesFolder = savesFolder ?? DataPaths.Saves;
-        Trek = new TrekLoop(game, new Relay(this, host), zone, player, camera);
+        _relay = new Relay(this, host);
+        Trek = new TrekLoop(game, _relay, zone, player, camera);
         zone.Sky.Warn = host.Warn;
         Menu = new PauseMenu(game, _playerSettings, _savesFolder, Where, _menuHost, Stick, FireInPlace, EnterCheat);
         _settings = playing ?? SessionSettings.Original;
@@ -841,7 +844,7 @@ public sealed class GameSession
         zone.Chunks.Update(stage.Origin + new Vector3(stage.Set.CellSize / 2, 0, stage.Set.CellSize / 2));
         if (_trekZones)
             zone.EnterRegion(stage.Chunk);
-        var scene = Scene = new CutScene(Game, script, start, stage, _host) { Movement = _settings.Movement };
+        var scene = Scene = new CutScene(Game, script, start, stage, _relay) { Movement = _settings.Movement };
         zone.Camera = scene.Camera;
         scene.Start();
         Send(new Transition.StartCutScene(scene, zone));
@@ -1001,7 +1004,7 @@ public sealed class GameSession
         Arena = null;
         Send(new Transition.EndBattle(battle));
         // Combat.Exit's branch for the Goblin Ambush comes before the effects come off, and the triggers carry it.
-        var takeover = Triggers.Fire(Game, GameEvents.BattleEnded, battle.Setup.EncounterFlag, _host.Warn, _host,
+        var takeover = Triggers.Fire(Game, GameEvents.BattleEnded, battle.Setup.EncounterFlag, _host.Warn, _relay,
             outcome: _battleEnd, returnTo: r => Trek.Keep(r.Place, r.Position, r.Heading));
         battle.Leave();
         if (_battleEnd == BattleOutcome.Won && battle.Spoils is { } spoils)
@@ -1273,7 +1276,16 @@ public sealed class GameSession
 
         public void Warn(string text) => host.Warn(text);
 
-        public void Cue(ScriptCue cue) => host.Cue(cue);
+        /// <summary>
+        /// A script's cue: its sounds play as one-shots (<see cref="Audio.ScriptSounds"/>), as the menus' do, and the host hears every cue,
+        /// the rest being the cut-scene's to carry out.
+        /// </summary>
+        public void Cue(ScriptCue cue)
+        {
+            if (cue is SoundCue sound && Audio.ScriptSounds.For(session.Game.Sounds, sound) is { } play)
+                session.Zone.Audio.Play(play);
+            host.Cue(cue);
+        }
     }
 
     /// <summary>
@@ -1286,6 +1298,9 @@ public sealed class GameSession
         if (Cinematic is not null)
             return;
         Cinematic = new CinematicShowing(new CinematicPlayer(cinematic, Game.PlayerName ?? ""), fromTheatre);
+        // Every sound stops, and trek's music with them, so it starts again from its beginning after.
+        Zone.Audio.Music = null;
+        Zone.Audio.StopAll();
         Send(new Transition.PlayCinematic(cinematic));
     }
 
@@ -1321,7 +1336,25 @@ public sealed class GameSession
     private void PlayCredits(CreditsRecord credits, bool ending, bool fromMenu)
     {
         Credits = new CreditsShowing(new CreditsRoll(credits, Font.LineHeight(), _settings.UiLines, ending), fromMenu);
+        // Their music from its start at the music volume, in the middle, and the game's own muted, not stopped, until they end.
+        var audio = Zone.Audio;
+        _creditsMusic = audio.Start(Game.Sounds.CreditsMusic, Audio.GameAudio.Volume(audio.MusicVolume), MiddlePan, loop: true);
+        audio.Muted = true;
         Send(new Transition.PlayCredits(ending));
+    }
+
+    /// <summary>The credits' music, which plays over the game's muted (<see cref="PlayCredits"/>).</summary>
+    private Audio.SoundHandle _creditsMusic;
+
+    /// <summary>The pan in the middle (<see cref="Audio.AudioEngine.Play"/>).</summary>
+    private const byte MiddlePan = 0x80;
+
+    /// <summary>The credits' music stops at once, and the game's comes back where it was.</summary>
+    private void StopCreditsMusic()
+    {
+        Zone.Audio.Stop(_creditsMusic);
+        _creditsMusic = default;
+        Zone.Audio.Muted = false;
     }
 
     /// <summary>
@@ -1336,6 +1369,7 @@ public sealed class GameSession
         Credits = null;
         if (roll.Ending)
         {
+            StopCreditsMusic();
             Send(new Transition.EndCredits(Ending: true));
             Send(new Transition.GameOver());
             return;
@@ -1345,6 +1379,7 @@ public sealed class GameSession
             Trek.Resume();
         else
             Trek.CutSceneFade.In(TrekLoop.CutSceneFadePerTick);
+        StopCreditsMusic();
         Send(new Transition.EndCredits(Ending: false));
         if (freed)
             Send(new Transition.ResumeTrek());
@@ -1365,12 +1400,12 @@ public sealed class GameSession
     }
 
     /// <summary>
-    /// Fires an event on the triggers (<see cref="Triggers.Fire"/>), their sounds to the host, and carries out an op that takes over from trek.
+    /// Fires an event on the triggers (<see cref="Triggers.Fire"/>), their sounds played, and carries out an op that takes over from trek.
     /// True if one did, so what would come next at the event's place, trek coming back, doesn't. Trek's world may have gone,
     /// as under a cut-scene; what takes over builds it again after.
     /// </summary>
     private bool Fire(string name, RecordId? subject) =>
-        Triggers.Fire(Game, name, subject, _host.Warn, _host,
+        Triggers.Fire(Game, name, subject, _host.Warn, _relay,
             returnTo: GameEvents.ReturnToTrek.Contains(name) ? r => Trek.Keep(r.Place, r.Position, r.Heading) : null) is { } effect
         && TakeOver(effect, name);
 
@@ -1420,10 +1455,10 @@ public sealed class GameSession
 
     /// <summary>
     /// Fires an event where nothing can take over (<see cref="GameEvents.InPlace"/>), as the pause menu's windows and trek's
-    /// journal notice do: the ops' sounds to the host, a message to <paramref name="show"/>.
+    /// journal notice do: the ops' sounds played, a message to <paramref name="show"/>.
     /// </summary>
     internal void FireInPlace(string name, RecordId? subject, Action<string> show) =>
-        Triggers.Fire(Game, name, subject, _host.Warn, _host, show);
+        Triggers.Fire(Game, name, subject, _host.Warn, _relay, show);
 
     /// <summary>
     /// Starts the script a script object starts, at once and in place of trek: a cut-scene on the object's stage from its

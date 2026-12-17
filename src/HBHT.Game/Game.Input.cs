@@ -9,15 +9,6 @@ namespace HBHT.Game;
 
 public partial class Game
 {
-    /// <summary>
-    /// Mouse drag in pixels to stick units at Mouse Sensitivity 1x: about 0.075° of orbit, and 0.005 of height, a pixel. A quarter of
-    /// what the drag first had, which the user found too fast and set 0.25x for; so with the free cursors and the targets' steps below.
-    /// </summary>
-    private static readonly Vector2 DragToStick = new(0.05f, 0.1f);
-
-    /// <summary>The mouse's movement in pixels to a free cursor's frames of the stick's step at Mouse Sensitivity 1x: 160 pixels a unit of the arena.</summary>
-    private const float AimPerPixel = 1 / 128f;
-
     /// <summary>Mouse movement across, in pixels at Mouse Sensitivity 1x, that steps an aim's target once.</summary>
     private const float PixelsPerTarget = 320;
 
@@ -85,65 +76,23 @@ public partial class Game
 
     private static readonly Dictionary<string, StringName> ActionNames = [];
 
-    /// <summary>
-    /// The controls as the original reads them: the stick walks under 80% tilt and runs above, and R with the stick orbits the
-    /// camera, holding him still. On a PC, Shift walks and Ctrl sneaks, and the camera turns by the sources Camera takes alone, by
-    /// Camera Left and Right, and, while Camera Hold is held, by the sources Move and Camera share (instead of moving him) and the
-    /// mouse; with the mouse on Camera, the mouse always turns it (ADR 0026).
-    /// </summary>
+    /// <summary>The controls read from Godot's actions and the mouse, as what they mean makes them the player's input (<see cref="PlayerControls.Combine"/>).</summary>
     private PlayerInput ReadInput()
     {
-        var hold = Input.IsActionPressed(Action(GameControls.CameraHold));
-        var own = Vector(InputBindings.Move);
-        var sharedKeys = Vector(InputBindings.Steer);
-        var sharedPad = Vector(InputBindings.SteerPad);
-        var shared = (sharedKeys + sharedPad).LimitLength(1);
-        // Invert Camera Y turns the controller's up and down on the camera, not his walking.
-        var padY = _settings.InvertCameraY ? new Vector2(1, -1) : Vector2.One;
-        var move = hold ? own : (own + shared).LimitLength(1);
-        var stick = new System.Numerics.Vector2(move.X, -move.Y);
-        if (Input.IsActionPressed(Action(GameControls.Walk)) && stick.Length() > 0.5f)
-            stick = System.Numerics.Vector2.Normalize(stick) * 0.5f;
-        _stickTilt = stick.Length();
-
-        var orbit = false;
-        var orbitStick = System.Numerics.Vector2.Zero;
-        // What turns the camera while what moves him still does: Camera's own sources and its turning keys.
-        var look = Vector(InputBindings.Look) + Vector(InputBindings.LookPad) * padY
-            + new Vector2(Input.GetAxis(Action(GameControls.CameraLeft), Action(GameControls.CameraRight)), 0);
-        if (look != Vector2.Zero)
-        {
-            orbit = true;
-            orbitStick += new System.Numerics.Vector2(look.X, -look.Y);
-        }
-        // Camera Hold, as the N64's R: what moves him and Camera shares steers instead.
-        if (hold)
-        {
-            orbit = true;
-            var steer = (sharedKeys + sharedPad * padY).LimitLength(1);
-            orbitStick += new System.Numerics.Vector2(steer.X, -steer.Y);
-        }
         var drag = _camera!.TakeDrag();
-        // A thrown weapon's or an area spell's free cursor takes the mouse instead of the camera, which the battle holds as it aims.
-        var aim = Vector2.Zero;
-        if (_camera.MouseSteers && Battle?.State is Core.Combat.CombatState.TargetThrown or Core.Combat.CombatState.PlaceArea
-            && _session is { Mode: GameMode.Combat })
-        {
-            aim = new Vector2(drag.X, -drag.Y) * AimPerPixel * _settings.MouseSensitivity;
-        }
-        else if (_camera.MouseSteers)
-        {
-            orbit = true;
-            var scale = DragToStick * _settings.MouseSensitivity * (_settings.InvertMouseY ? new Vector2(1, -1) : Vector2.One);
-            orbitStick += new System.Numerics.Vector2(drag.X * scale.X, drag.Y * scale.Y);
-        }
-        // He stands still only while what would move him steers, as with R; a source of Move's alone still walks him.
-        var free = !(hold && shared != Vector2.Zero) || own != Vector2.Zero;
-        return new PlayerInput(stick, Input.IsActionPressed(Action(GameControls.Sneak)), orbit, orbitStick, Free: free,
-            Aim: new System.Numerics.Vector2(aim.X, aim.Y), Held: hold);
+        var aiming = Battle?.State is Core.Combat.CombatState.TargetThrown or Core.Combat.CombatState.PlaceArea
+            && _session is { Mode: GameMode.Combat };
+        var read = new ControlReading(Vector(InputBindings.Move), Vector(InputBindings.Steer), Vector(InputBindings.SteerPad),
+            Vector(InputBindings.Look), Vector(InputBindings.LookPad), Input.GetAxis(Action(GameControls.CameraLeft), Action(GameControls.CameraRight)),
+            drag.ToNumerics(), Hold: Input.IsActionPressed(Action(GameControls.CameraHold)), Walk: Input.IsActionPressed(Action(GameControls.Walk)),
+            Sneak: Input.IsActionPressed(Action(GameControls.Sneak)), MouseSteers: _camera.MouseSteers, Aiming: aiming);
+        var input = PlayerControls.Combine(read, _settings);
+        _stickTilt = input.Stick.Length();
+        return input;
 
         // Up, down, left and right as Godot's vector: up is negative y.
-        static Vector2 Vector(string[] actions) => Input.GetVector(Action(actions[2]), Action(actions[3]), Action(actions[0]), Action(actions[1]));
+        static System.Numerics.Vector2 Vector(string[] actions) =>
+            Input.GetVector(Action(actions[2]), Action(actions[3]), Action(actions[0]), Action(actions[1])).ToNumerics();
     }
 
     /// <summary>

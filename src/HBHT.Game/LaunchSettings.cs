@@ -1,5 +1,7 @@
 using HBHT.Core;
+using HBHT.Core.Cameras;
 using HBHT.Core.Combat;
+using HBHT.Core.Movement;
 using HBHT.Core.Sky;
 
 namespace HBHT.Game;
@@ -14,17 +16,12 @@ namespace HBHT.Game;
 /// </summary>
 public sealed class LaunchSettings
 {
-    private SkyPlacement? _sky;
-    private float? _objectDistance;
-    private bool? _extendedDrawDistance;
-    private bool? _nearestDetail;
-    private float? _precipitation;
-    private int? _uiLines;
-    private AuraTurns? _spellAuras;
-    private CombatTurns? _combatTurns;
-    private Core.Cameras.CameraStyle? _camera;
+    /// <summary>The settings the command line set, each over the player's own until the player changes it.</summary>
+    private readonly List<IOverride> _overrides;
+
+    /// <summary><c>--pace</c>, which isn't one of the player's settings but gives way to Pace's.</summary>
     private float? _pace;
-    private Core.Movement.MovementMode? _movement;
+
     private readonly bool _peaceful;
 
     /// <summary>The player's settings as last seen, which a change is told from.</summary>
@@ -33,17 +30,20 @@ public sealed class LaunchSettings
     /// <param name="player">The player's settings, as the run starts.</param>
     public LaunchSettings(LaunchOptions options, Settings player)
     {
-        _sky = options.SkyPlacement;
-        _objectDistance = options.ObjectDistance;
-        _extendedDrawDistance = options.ExtendedDrawDistance;
-        _nearestDetail = options.NearestDetail;
-        _precipitation = options.PrecipitationDensity;
-        _uiLines = options.UiLines;
-        _spellAuras = options.SpellAuras;
-        _combatTurns = options.CombatTurns;
-        _camera = options.Camera;
+        _overrides =
+        [
+            new Override<SkyPlacement>(options.SkyPlacement, s => s.SkyPlacement, (s, v) => s.SkyPlacement = v),
+            new Override<float>(options.ObjectDistance, s => s.ObjectDistance, (s, v) => s.ObjectDistance = v),
+            new Override<bool>(options.ExtendedDrawDistance, s => s.ExtendedDrawDistance, (s, v) => s.ExtendedDrawDistance = v),
+            new Override<bool>(options.NearestDetail, s => s.NearestDetail, (s, v) => s.NearestDetail = v),
+            new Override<float>(options.PrecipitationDensity, s => s.PrecipitationDensity, (s, v) => s.PrecipitationDensity = v),
+            new Override<int>(options.UiLines, s => s.UiLines, (s, v) => s.UiLines = v),
+            new Override<AuraTurns>(options.SpellAuras, s => s.SpellAuras, (s, v) => s.SpellAuras = v),
+            new Override<CombatTurns>(options.CombatTurns, s => s.CombatTurns, (s, v) => s.CombatTurns = v),
+            new Override<CameraStyle>(options.Camera, s => s.Camera, (s, v) => s.Camera = v),
+            new Override<MovementMode>(options.Movement, s => s.Movement, (s, v) => s.Movement = v),
+        ];
         _pace = options.Pace;
-        _movement = options.Movement;
         _peaceful = options.Peaceful;
         _seen = player.Copy();
     }
@@ -52,26 +52,8 @@ public sealed class LaunchSettings
     public Settings Over(Settings player)
     {
         var settings = player.Copy();
-        if (_sky is { } sky)
-            settings.SkyPlacement = sky;
-        if (_objectDistance is { } objectDistance)
-            settings.ObjectDistance = objectDistance;
-        if (_extendedDrawDistance is { } extended)
-            settings.ExtendedDrawDistance = extended;
-        if (_nearestDetail is { } nearest)
-            settings.NearestDetail = nearest;
-        if (_precipitation is { } precipitation)
-            settings.PrecipitationDensity = precipitation;
-        if (_uiLines is { } lines)
-            settings.UiLines = lines;
-        if (_spellAuras is { } auras)
-            settings.SpellAuras = auras;
-        if (_combatTurns is { } turns)
-            settings.CombatTurns = turns;
-        if (_camera is { } camera)
-            settings.Camera = camera;
-        if (_movement is { } movement)
-            settings.Movement = movement;
+        foreach (var setting in _overrides)
+            setting.Apply(settings);
         return settings;
     }
 
@@ -85,28 +67,38 @@ public sealed class LaunchSettings
     /// <summary>The player's settings changed: this run's setting for each one that did gives way to the player's.</summary>
     public void Changed(Settings player)
     {
-        if (player.SkyPlacement != _seen.SkyPlacement)
-            _sky = null;
-        if (player.ObjectDistance != _seen.ObjectDistance)
-            _objectDistance = null;
-        if (player.ExtendedDrawDistance != _seen.ExtendedDrawDistance)
-            _extendedDrawDistance = null;
-        if (player.NearestDetail != _seen.NearestDetail)
-            _nearestDetail = null;
-        if (player.PrecipitationDensity != _seen.PrecipitationDensity)
-            _precipitation = null;
-        if (player.UiLines != _seen.UiLines)
-            _uiLines = null;
-        if (player.SpellAuras != _seen.SpellAuras)
-            _spellAuras = null;
-        if (player.CombatTurns != _seen.CombatTurns)
-            _combatTurns = null;
-        if (player.Camera != _seen.Camera)
-            _camera = null;
+        foreach (var setting in _overrides)
+            setting.GiveWayIfChanged(_seen, player);
         if (player.BriskPace != _seen.BriskPace)
             _pace = null;
-        if (player.Movement != _seen.Movement)
-            _movement = null;
         _seen = player.Copy();
+    }
+
+    /// <summary>One setting the command line may set.</summary>
+    private interface IOverride
+    {
+        /// <summary>Puts the command line's value, if it still has one, over the player's.</summary>
+        void Apply(Settings settings);
+
+        /// <summary>Drops the command line's value if the player's setting changed from what was seen.</summary>
+        void GiveWayIfChanged(Settings seen, Settings now);
+    }
+
+    /// <summary>A setting the command line may set: its value, or null once it gives way, and how it's read and written.</summary>
+    private sealed class Override<T>(T? value, Func<Settings, T> get, Action<Settings, T> set) : IOverride where T : struct
+    {
+        private T? _value = value;
+
+        public void Apply(Settings settings)
+        {
+            if (_value is { } value)
+                set(settings, value);
+        }
+
+        public void GiveWayIfChanged(Settings seen, Settings now)
+        {
+            if (!EqualityComparer<T>.Default.Equals(get(now), get(seen)))
+                _value = null;
+        }
     }
 }

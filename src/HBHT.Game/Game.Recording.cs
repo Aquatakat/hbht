@@ -16,9 +16,6 @@ public partial class Game
     /// <summary>The recording, kept across the scene's reloads (a save loaded, the title), which each start a segment of it.</summary>
     private static SessionRecording? _recording;
 
-    /// <summary>Whether this run has looked at the command line for <c>--record</c>: the reloads' options leave it out.</summary>
-    private static bool _recordingDecided;
-
     /// <summary>The settings and the free camera the tick being stepped had, for the tape once the tick is over; null if none ticked.</summary>
     private (SessionSettings Playing, bool Frozen)? _taped;
 
@@ -29,11 +26,9 @@ public partial class Game
     private string? _noteShot;
     private Input.MouseModeEnum _noteMouse;
 
+    /// <summary>Starts recording if the command line asks for it, once a run, as the scene first starts.</summary>
     private static void DecideRecording(LaunchOptions options)
     {
-        if (_recordingDecided)
-            return;
-        _recordingDecided = true;
         if (options.Record is not { } root)
             return;
         _recording = SessionRecording.Start(root.Length == 0 ? SessionRecording.DefaultRoot(ProjectSettings.GlobalizePath("res://")) : root);
