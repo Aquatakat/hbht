@@ -137,8 +137,6 @@ public sealed class PlaythroughPlannerTests(Na10Import fixture)
         Assert.False(CodeGates.Meets(Trap(10), game));
     }
 
-    private static RecordId Flag(int n) => RecordId.Decimal(RecordTypes.Flag, n);
-
     [Fact]
     public void ANewGameStartsWithItsOpeningToPlayAndAlaronAlone()
     {

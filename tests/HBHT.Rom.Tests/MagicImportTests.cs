@@ -9,17 +9,9 @@ namespace HBHT.Rom.Tests;
 /// <summary>The spells', potions' and casting's records the importer writes as facts (ADR 0020), checked against the ROM and 1.0's code.</summary>
 public sealed class MagicImportTests(Na10Import fixture)
 {
-    private static RecordId Spell(int id) => RecordId.Hex(RecordTypes.Spell, id);
-
-    private static RecordId Potion(int n) => RecordId.Hex(RecordTypes.Item, 0x1000 + n);
-
-    private static RecordId Stat(int n) => RecordId.Decimal(RecordTypes.Stat, n);
-
-    private static RecordId Skill(int n) => RecordId.Decimal(RecordTypes.Skill, n);
-
     private IReadOnlyList<SpellRecord> Spells => fixture.Data.Set.All<SpellRecord>(RecordTypes.Spell);
 
-    private SpellRecord Get(int id) => fixture.Data.Set.Get<SpellRecord>(Spell(id));
+    private SpellRecord Get(int id) => fixture.Data.Set.Get<SpellRecord>(RecordIds.Spell(id));
 
     private static int Number(SpellRecord spell) => Convert.ToInt32(spell.Id.Key, 16);
 
@@ -33,7 +25,7 @@ public sealed class MagicImportTests(Na10Import fixture)
         Assert.Equal([0x030F, 0x0311], Spells.Where(s => s.Effects is null).Select(Number));
         Assert.All(Spells, s => Assert.NotNull(s.Appeal));
         // The ROM's 59 IDs run 0x0300 to 0x033F with five gaps.
-        Assert.All(new[] { 0x0307, 0x030B, 0x030E, 0x0325, 0x032C }, id => Assert.DoesNotContain(Spell(id), Spells.Select(s => s.Id)));
+        Assert.All(new[] { 0x0307, 0x030B, 0x030E, 0x0325, 0x032C }, id => Assert.DoesNotContain(RecordIds.Spell(id), Spells.Select(s => s.Id)));
         Assert.All(Spells, s => Assert.InRange(Number(s), 0x0300, 0x033F));
     }
 
@@ -42,7 +34,7 @@ public sealed class MagicImportTests(Na10Import fixture)
     {
         var list = TestRoms.Get(RomVersionId.Na10).Table(CodeTable.SpellList).ToArray();
         Assert.Equal(59, list.Length);
-        Assert.All(Spells, s => Assert.Equal(s.Id, Spell(0x300 | list[s.Order!.Value])));
+        Assert.All(Spells, s => Assert.Equal(s.Id, RecordIds.Spell(0x300 | list[s.Order!.Value])));
     }
 
     [Fact]
@@ -50,7 +42,7 @@ public sealed class MagicImportTests(Na10Import fixture)
     {
         var endurance = Get(0x0310);
         var stat = Assert.IsType<StatEffect>(Assert.Single(endurance.Effects!));
-        Assert.Equal(Stat(3), stat.Stat);
+        Assert.Equal(RecordIds.Stat(3), stat.Stat);
         Assert.Equal(Magnitude.Per(2), stat.Amount);
         Assert.Equal(new EffectDuration(PerLevel: 1800), endurance.Duration);
         Assert.Equal(52, endurance.Appeal);
@@ -191,14 +183,14 @@ public sealed class MagicImportTests(Na10Import fixture)
         Assert.Single(held.Immune!);
 
         var wraith = Assert.IsType<DrainStatEffect>(Assert.Single(Get(0x0333).Effects!));
-        Assert.Equal([Stat(0), Stat(1), Stat(2), Stat(4)], wraith.Stats);
+        Assert.Equal([RecordIds.Stat(0), RecordIds.Stat(1), RecordIds.Stat(2), RecordIds.Stat(4)], wraith.Stats);
         Assert.Equal(new Dice(2), wraith.Dice);
 
         Assert.Equal(Magnitude.Per(1), Assert.IsType<ProtectionEffect>(Assert.Single(Get(0x031C).Effects!)).Leaves);
         Assert.Null(Assert.IsType<ProtectionEffect>(Assert.Single(Get(0x0300).Effects!)).Leaves);
         Assert.Equal(Magnitude.Per(0.5f), Assert.IsType<PoisonEffect>(Assert.Single(Get(0x0332).Effects!)).Amount);
         Assert.Equal(3, Magnitude.Per(0.5f).At(7));
-        Assert.Equal(Skill(7), Assert.IsType<SkillEffect>(Assert.Single(Get(0x032E).Effects!)).Skill);
+        Assert.Equal(RecordIds.Skill(7), Assert.IsType<SkillEffect>(Assert.Single(Get(0x032E).Effects!)).Skill);
     }
 
     /// <summary>
@@ -210,18 +202,18 @@ public sealed class MagicImportTests(Na10Import fixture)
     {
         var rom = TestRoms.Get(RomVersionId.Na10);
         var list = rom.Table(CodeTable.SpellList).ToArray();
-        var restore = CodeSegment.At(rom, 0x800D34B4)[..6].ToArray().Select(k => Spell(0x300 | list[k])).ToList();
-        var cure = Assert.IsType<CureEffect>(Assert.Single(fixture.Data.Set.Get<ItemRecord>(Potion(8)).Effects!));
+        var restore = CodeSegment.At(rom, 0x800D34B4)[..6].ToArray().Select(k => RecordIds.Spell(0x300 | list[k])).ToList();
+        var cure = Assert.IsType<CureEffect>(Assert.Single(fixture.Data.Set.Get<ItemRecord>(RecordIds.Potion(8)).Effects!));
         Assert.Equal(restore, cure.Spells);
         Assert.Equal(0xFF, CodeSegment.At(rom, 0x800D34B4)[6]);
-        var wraith = CodeSegment.At(rom, 0x800D34B0)[..4].ToArray().Select(s => Stat(s)).ToList();
+        var wraith = CodeSegment.At(rom, 0x800D34B0)[..4].ToArray().Select(s => RecordIds.Stat(s)).ToList();
         Assert.Equal(wraith, ((DrainStatEffect)Get(0x0333).Effects![0]).Stats);
     }
 
     [Fact]
     public void ThePotionsEffects()
     {
-        ItemRecord P(int n) => fixture.Data.Set.Get<ItemRecord>(Potion(n));
+        ItemRecord P(int n) => fixture.Data.Set.Get<ItemRecord>(RecordIds.Potion(n));
         T One<T>(int n) where T : Effect => Assert.IsType<T>(Assert.Single(P(n).Effects!));
         var timed = new EffectDuration(Flat: 648000);
 
@@ -235,16 +227,16 @@ public sealed class MagicImportTests(Na10Import fixture)
         Assert.Equal((15, 25), (One<HealEffect>(4).Low, One<HealEffect>(4).High));
         Assert.Equal((40, 60), (One<HealEffect>(6).Low, One<HealEffect>(6).High));
         var stamina = P(5).Effects!;
-        Assert.Equal([Spell(0x0318)], Assert.IsType<CureEffect>(stamina[0]).Spells);
+        Assert.Equal([RecordIds.Spell(0x0318)], Assert.IsType<CureEffect>(stamina[0]).Spells);
         Assert.Equal((Magnitude.Fixed(0), true), (((StaminaEffect)stamina[1]).Amount, ((StaminaEffect)stamina[1]).RestoresFully));
-        Assert.Equal([Spell(0x0332)], One<CureEffect>(7).Spells);
-        Assert.Equal([Spell(0x0333), Spell(0x0302), Spell(0x0313), Spell(0x0318), Spell(0x0336), Spell(0x032A)], One<CureEffect>(8).Spells);
-        Assert.Equal((Stat(4), Magnitude.Fixed(10)), (One<StatEffect>(9).Stat, One<StatEffect>(9).Amount));
-        Assert.Equal((Stat(2), Magnitude.Fixed(10)), (One<StatEffect>(10).Stat, One<StatEffect>(10).Amount));
-        Assert.Equal((Skill(3), Magnitude.Fixed(3)), (One<SkillEffect>(13).Skill, One<SkillEffect>(13).Amount));
-        Assert.Equal((Skill(1), Magnitude.Fixed(3)), (One<SkillEffect>(14).Skill, One<SkillEffect>(14).Amount));
+        Assert.Equal([RecordIds.Spell(0x0332)], One<CureEffect>(7).Spells);
+        Assert.Equal([RecordIds.Spell(0x0333), RecordIds.Spell(0x0302), RecordIds.Spell(0x0313), RecordIds.Spell(0x0318), RecordIds.Spell(0x0336), RecordIds.Spell(0x032A)], One<CureEffect>(8).Spells);
+        Assert.Equal((RecordIds.Stat(4), Magnitude.Fixed(10)), (One<StatEffect>(9).Stat, One<StatEffect>(9).Amount));
+        Assert.Equal((RecordIds.Stat(2), Magnitude.Fixed(10)), (One<StatEffect>(10).Stat, One<StatEffect>(10).Amount));
+        Assert.Equal((RecordIds.Skill(3), Magnitude.Fixed(3)), (One<SkillEffect>(13).Skill, One<SkillEffect>(13).Amount));
+        Assert.Equal((RecordIds.Skill(1), Magnitude.Fixed(3)), (One<SkillEffect>(14).Skill, One<SkillEffect>(14).Amount));
         Assert.Equal(Magnitude.Fixed(15), One<ProtectionEffect>(15).Amount);
-        Assert.Equal((Skill(7), Magnitude.Fixed(3)), (One<SkillEffect>(16).Skill, One<SkillEffect>(16).Amount));
+        Assert.Equal((RecordIds.Skill(7), Magnitude.Fixed(3)), (One<SkillEffect>(16).Skill, One<SkillEffect>(16).Amount));
 
         Assert.Null(P(11).Effects);
         Assert.Null(P(12).Effects);
@@ -267,7 +259,7 @@ public sealed class MagicImportTests(Na10Import fixture)
             (Weights(magic.Resist.Stats), Weights(magic.Resist.BaseStats), magic.Resist.SameAspect, magic.Resist.OtherAspect));
         Assert.Equal((600, 2, BattleData.Spell, 10, 15, 7), (magic.RoundTicks, magic.MostDisabled, magic.Improvement, magic.MaxLevel, magic.SpellEffects, magic.PotionEffects));
         // The potion kept after a battle, the Stealth potion, is its item's own flag now (docs/systems/items.md#the-records).
-        Assert.Equal([Potion(16)], fixture.Data.Set.All<ItemRecord>(RecordTypes.Item).Where(i => i.KeptAfterBattle).Select(i => i.Id));
+        Assert.Equal([RecordIds.Potion(16)], fixture.Data.Set.All<ItemRecord>(RecordTypes.Item).Where(i => i.KeptAfterBattle).Select(i => i.Id));
     }
 
     [Theory]

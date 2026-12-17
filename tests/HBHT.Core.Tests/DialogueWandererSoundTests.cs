@@ -49,7 +49,7 @@ public class DialogueWandererSoundTests
         var surfaces = Enumerable.Range(0, 26)
             .Select(s => new FootstepSurface(null, s == Grass ? new SoundKey(1, RecordIds.Request(Walk), [Step]) : null, null)).ToList();
         var sounds = new FootstepsRecord(Kind, 0.5f, surfaces);
-        var bank = new SoundBank(PluginSet.Load([]));
+        var bank = AudioData.Bank();
         bank.Add(Step, new Sequence(1, [new Instrument([.. Enumerable.Repeat((short)8000, 1_000_000)], null)], [0x7A, 0x22, 0x76, 0xFF, 0x80, 0x00, .. new byte[1000]]));
         var audio = new GameAudio(bank, 44100);
         var keys = new AudioKeys(audio, id => id == Kind ? sounds : null, new Lcg());

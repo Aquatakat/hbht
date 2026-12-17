@@ -18,8 +18,6 @@ public sealed class PartyMenuCheckpointTests(Na10Import fixture)
 
     private PluginSet Set => fixture.Data.Set;
 
-    private static RecordId Image(int id) => RecordId.Hex(RecordTypes.Image, id);
-
     private static ItemInstance Instance(ItemCatalog items, CheckpointItem held) => new(items[TestRoms.ItemId(held.Id)])
     {
         Price = held.Price,
@@ -212,9 +210,9 @@ public sealed class PartyMenuCheckpointTests(Na10Import fixture)
         var rows = Menu().Spells.Rows;
 
         Assert.Equal(
-            [("vs. Elemental", 10, null, Image(0x01AA)), ("vs. Naming", 10, null, Image(0x01AA)), ("vs. Necromancy", 10, null, Image(0x01AA)),
-                ("vs. Star", 10, null, Image(0x01AA)), ("Air Shield", 3, Image(0x01A5), Image(0x01AB)), ("Wind", 10, Image(0x01A5), Image(0x01B1)),
-                ("Spirit Shield", 10, Image(0x01A7), Image(0x01AB))],
+            [("vs. Elemental", 10, null, RecordIds.Image(0x01AA)), ("vs. Naming", 10, null, RecordIds.Image(0x01AA)), ("vs. Necromancy", 10, null, RecordIds.Image(0x01AA)),
+                ("vs. Star", 10, null, RecordIds.Image(0x01AA)), ("Air Shield", 3, RecordIds.Image(0x01A5), RecordIds.Image(0x01AB)), ("Wind", 10, RecordIds.Image(0x01A5), RecordIds.Image(0x01B1)),
+                ("Spirit Shield", 10, RecordIds.Image(0x01A7), RecordIds.Image(0x01AB))],
             rows.Select(r => (r.Name, r.Rank, r.School, r.Symbol)));
         Assert.All(rows, r => Assert.Null(r.Aspect));
     }
@@ -280,7 +278,7 @@ public sealed class PartyMenuCheckpointTests(Na10Import fixture)
             Assert.Null(menu.Worn(slot));
             Assert.Equal(MenuImages.EmptySlots[(int)slot], menu.SlotImage(slot));
         });
-        Assert.Equal(Image(0x35F9), menu.SlotImage(EquipmentSlot.Helmet));
+        Assert.Equal(RecordIds.Image(0x35F9), menu.SlotImage(EquipmentSlot.Helmet));
     }
 
     /// <summary>C-down on Lodin's Sword lists its skill, aspect, requirements, hit and damage, then what it adds, its spell and its resistance.</summary>
@@ -301,7 +299,7 @@ public sealed class PartyMenuCheckpointTests(Na10Import fixture)
                 ("Strength", "(+5)", false), ("Warrior", "(+3)", false), ("Spell:", "", false), ("Whitefire", "", true), ("Resists:", "", false),
                 ("Necromancy", "50", true)],
             details.Lines.Select(l => (Text(l), l.Right.Count == 0 ? "" : l.Right.OfType<DetailText>().Select(t => t.Text).FirstOrDefault(), l.Indent)));
-        Assert.Equal(new DetailImage(Image(0x01A4)), Assert.Single(details.Lines[1].Right));
+        Assert.Equal(new DetailImage(RecordIds.Image(0x01A4)), Assert.Single(details.Lines[1].Right));
     }
 
     /// <summary>Worn gear's details name what it resists and whose it is, as a weapon's and armor's do: the Belt of Life's, Solar and against Necromancy.</summary>
@@ -313,7 +311,7 @@ public sealed class PartyMenuCheckpointTests(Na10Import fixture)
 
         var details = MenuDetailsBuilder.Item(belt, Menu().Shown, MenuText.From(set), set.TryGet<SpellRecord>, null)!;
 
-        Assert.Equal(new DetailImage(Image(0x01A4)), Assert.Single(details.Lines[0].Right));
+        Assert.Equal(new DetailImage(RecordIds.Image(0x01A4)), Assert.Single(details.Lines[0].Right));
         Assert.Equal("Necromancy", Text(details.Lines[^1]));
     }
 

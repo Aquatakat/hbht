@@ -30,7 +30,7 @@ public static class Ids
         RecordId.Parse($"{RecordId.BaseNamespace}:{RecordTypes.MapObject}/{mapSet}/{name}/{index}");
 
     /// <summary>The base game's potion or flask <paramref name="potion"/>, <c>aidyn:item/0x10nn</c>.</summary>
-    public static RecordId PotionId(BasePotion potion) => RecordId.Hex(RecordTypes.Item, 0x1000 + (int)potion);
+    public static RecordId PotionId(BasePotion potion) => RecordIds.Potion((int)potion);
 
     /// <summary>A flag's number.</summary>
     public static int Number(RecordId flag) => int.Parse(flag.Key, CultureInfo.InvariantCulture);
@@ -44,6 +44,15 @@ public static class RecordIds
 {
     /// <summary>Item <paramref name="n"/>, <c>aidyn:item/0x…</c>: weapons 0x07…, body armor 0x05…, shields 0x06… and the rest (docs/systems/items.md#the-records).</summary>
     public static RecordId Item(int n) => RecordId.Hex(RecordTypes.Item, n);
+
+    /// <summary>The base game's potion or flask <paramref name="n"/> (<see cref="BasePotion"/>), <c>aidyn:item/0x10nn</c>.</summary>
+    public static RecordId Potion(int n) => Item(0x1000 + n);
+
+    /// <summary>Image <paramref name="n"/>, its Borg8 archive index, <c>aidyn:image/0x…</c>.</summary>
+    public static RecordId Image(int n) => RecordId.Hex(RecordTypes.Image, n);
+
+    /// <summary>Spell <paramref name="n"/>, <c>aidyn:spell/0x…</c>.</summary>
+    public static RecordId Spell(int n) => RecordId.Hex(RecordTypes.Spell, n);
 
     /// <summary>Stat <paramref name="n"/>, <c>aidyn:stat/n</c>: 0 Intelligence to 6 Level.</summary>
     public static RecordId Stat(int n) => RecordId.Decimal(RecordTypes.Stat, n);

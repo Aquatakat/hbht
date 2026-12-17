@@ -208,14 +208,6 @@ public sealed class ItemImportTests(Na10Import fixture)
 
     private List<RecipeRecord> Recipes => [.. Set.All<RecipeRecord>(RecordTypes.Recipe).OrderBy(r => int.Parse(r.Id.Key))];
 
-    private static RecordId Stat(int n) => RecordId.Decimal(RecordTypes.Stat, n);
-
-    private static RecordId SkillId(int n) => RecordId.Decimal(RecordTypes.Skill, n);
-
-    private static RecordId ItemRecordId(int id) => RecordId.Hex(RecordTypes.Item, id);
-
-    private static RecordId ImageId(int id) => RecordId.Hex(RecordTypes.Image, id);
-
     [Fact]
     public void TheImportHasEveryWeaponArmorAndItemAndTheSeventeenPotions()
     {
@@ -294,9 +286,9 @@ public sealed class ItemImportTests(Na10Import fixture)
         var healing = Item(0x1004);
 
         Assert.Equal("Healing Potion", healing.Name);
-        Assert.Equal((ItemKind.Potion, 50, ImageId(0x35E5)), (healing.Kind, healing.Price, healing.Icon));
+        Assert.Equal((ItemKind.Potion, 50, RecordIds.Image(0x35E5)), (healing.Kind, healing.Price, healing.Icon));
         Assert.True(healing.Traits!.KeptApart);
-        Assert.All(Items.Where(i => i.Kind == ItemKind.Potion), p => Assert.Equal(ImageId(ItemTables.PotionIcon), p.Icon));
+        Assert.All(Items.Where(i => i.Kind == ItemKind.Potion), p => Assert.Equal(RecordIds.Image(ItemTables.PotionIcon), p.Icon));
         Assert.Equal(ItemTables.Read(Rom).PotionPrices, Enumerable.Range(0, 17).Select(i => Item(0x1000 + i).Price));
     }
 
@@ -307,8 +299,8 @@ public sealed class ItemImportTests(Na10Import fixture)
 
         Assert.Equal("Wizard's Wand", wand.Name);
         Assert.Equal(20, wand.Bonuses!.Battery);
-        Assert.Equal(1, wand.Bonuses.Skills![SkillId(11)]);
-        Assert.Equal(15, wand.Requires(Stat(0)));
+        Assert.Equal(1, wand.Bonuses.Skills![RecordIds.Skill(11)]);
+        Assert.Equal(15, wand.Requires(RecordIds.Stat(0)));
     }
 
     [Fact]
@@ -319,7 +311,7 @@ public sealed class ItemImportTests(Na10Import fixture)
         Assert.Equal("Helm of Tempests", helm.Name);
         Assert.Equal(ItemKind.Helmet, helm.Kind);
         Assert.Equal(new ItemSpell(RecordId.Hex(RecordTypes.Spell, 0x0306), 3, 25), helm.Bonuses!.Spell);
-        Assert.Equal(2, helm.Bonuses.Skills![SkillId(10)]);
+        Assert.Equal(2, helm.Bonuses.Skills![RecordIds.Skill(10)]);
         Assert.Equal(0.5f, helm.Bonuses.Resistances![RomIds.Element(Db.Element.Air)]);
         Assert.Equal((1, 1), (helm.Damage, helm.Protection));
     }
@@ -331,9 +323,9 @@ public sealed class ItemImportTests(Na10Import fixture)
         var amulet = Item(0x1307);
 
         Assert.Equal("Kendall's Hat", hat.Name);
-        Assert.Equal(-1, hat.Bonuses!.Skills![SkillId(7)]);
+        Assert.Equal(-1, hat.Bonuses!.Skills![RecordIds.Skill(7)]);
         Assert.Equal("Amulet of Pork", amulet.Name);
-        Assert.Equal(-5, amulet.Bonuses!.Stat(Stat(3)));
+        Assert.Equal(-5, amulet.Bonuses!.Stat(RecordIds.Stat(3)));
         Assert.Equal(2f, amulet.Bonuses.Resistances![RomIds.Element(Db.Element.Physical)]);
     }
 
@@ -352,7 +344,7 @@ public sealed class ItemImportTests(Na10Import fixture)
 
         Assert.Equal("Chainmail", chainmail.Name);
         Assert.Equal((ItemKind.Body, 5, -2, -5),
-            (chainmail.Kind, chainmail.Protection, chainmail.Bonuses!.Stat(Stat(2)), chainmail.Bonuses.Skills![SkillId(7)]));
+            (chainmail.Kind, chainmail.Protection, chainmail.Bonuses!.Stat(RecordIds.Stat(2)), chainmail.Bonuses.Skills![RecordIds.Skill(7)]));
     }
 
     [Fact]
@@ -390,7 +382,7 @@ public sealed class ItemImportTests(Na10Import fixture)
 
         Assert.Equal("Tower Shield", shield.Name);
         Assert.Equal((ItemKind.Shield, 6, 5, -6),
-            (shield.Kind, shield.Defense, shield.Protection, shield.Bonuses!.Stat(Stat(2))));
+            (shield.Kind, shield.Defense, shield.Protection, shield.Bonuses!.Stat(RecordIds.Stat(2))));
         Assert.All(Armor.Where(a => a.Kind == ItemKind.Body), a => Assert.Equal(0, a.Defense));
         Assert.All(Armor, a => Assert.Equal(a.Id.Key.StartsWith("0x06", StringComparison.Ordinal) ? ItemKind.Shield : ItemKind.Body, a.Kind));
     }
@@ -401,7 +393,7 @@ public sealed class ItemImportTests(Na10Import fixture)
         var robes = ArmorPiece(0x053D);
 
         Assert.Equal("Chaos Robes", robes.Name);
-        Assert.Equal(-2, robes.Bonuses!.Stat(Stat(3)));
+        Assert.Equal(-2, robes.Bonuses!.Stat(RecordIds.Stat(3)));
         Assert.Equal(0.75f, robes.Bonuses.Resistances![RomIds.Element(Db.Element.Magic)]);
     }
 
@@ -434,7 +426,7 @@ public sealed class ItemImportTests(Na10Import fixture)
         Assert.Equal(new ItemTraits(KeptApart: true, MustTake: true), amaranth.Traits);
 
         var records = Items.Where(i => i.KeyItem is not null).ToList();
-        Assert.Equal(keys.Select(k => ItemRecordId(k.Item.Value)).OrderBy(i => i.Key, StringComparer.Ordinal), records.Select(i => i.Id).OrderBy(i => i.Key, StringComparer.Ordinal));
+        Assert.Equal(keys.Select(k => RecordIds.Item(k.Item.Value)).OrderBy(i => i.Key, StringComparer.Ordinal), records.Select(i => i.Id).OrderBy(i => i.Key, StringComparer.Ordinal));
         Assert.All(records, i => Assert.True(i.Traits!.KeptApart));
         foreach (var key in keys)
         {
@@ -565,8 +557,8 @@ public sealed class ItemImportTests(Na10Import fixture)
 
         Assert.Equal(20, recipes.Count);
         Assert.Equal(Enumerable.Range(0, 20).Select(i => RecordId.Decimal(RecordTypes.Recipe, i)), recipes.Select(r => r.Id));
-        Assert.All(recipes.Take(15), r => Assert.Equal((SkillId(0), RecordTypes.Item), (r.Skill, r.Product.Type)));
-        Assert.All(recipes.Skip(15), r => Assert.Equal((SkillId(4), RecordTypes.Item), (r.Skill, r.Product.Type)));
+        Assert.All(recipes.Take(15), r => Assert.Equal((RecordIds.Skill(0), RecordTypes.Item), (r.Skill, r.Product.Type)));
+        Assert.All(recipes.Skip(15), r => Assert.Equal((RecordIds.Skill(4), RecordTypes.Item), (r.Skill, r.Product.Type)));
     }
 
     [Fact]
@@ -574,9 +566,9 @@ public sealed class ItemImportTests(Na10Import fixture)
     {
         var recipe = Recipes[0];
 
-        Assert.Equal(SkillId(0), recipe.Skill);
-        Assert.Equal(ItemRecordId(0x1000), recipe.Product);
-        Assert.Equal([new Ingredient(ItemRecordId(0x0111), 1), new Ingredient(ItemRecordId(0x0113), 2)], recipe.Ingredients);
+        Assert.Equal(RecordIds.Skill(0), recipe.Skill);
+        Assert.Equal(RecordIds.Item(0x1000), recipe.Product);
+        Assert.Equal([new Ingredient(RecordIds.Item(0x0111), 1), new Ingredient(RecordIds.Item(0x0113), 2)], recipe.Ingredients);
         Assert.Equal((1, 0), (recipe.Level, recipe.Step));
     }
 
@@ -590,9 +582,9 @@ public sealed class ItemImportTests(Na10Import fixture)
         {
             var p = tables.PotionRecipes[i];
             var expected = new[] { (0x0111, p.Spice), (0x0112, p.Herb), (0x0113, p.Gemstone) }.Where(x => x.Item2 > 0)
-                .Select(x => new Ingredient(ItemRecordId(x.Item1), x.Item2));
+                .Select(x => new Ingredient(RecordIds.Item(x.Item1), x.Item2));
             Assert.Equal(expected, recipes[i].Ingredients);
-            Assert.Equal(ItemRecordId(0x1000 + p.Potion), recipes[i].Product);
+            Assert.Equal(RecordIds.Item(0x1000 + p.Potion), recipes[i].Product);
             Assert.Equal((p.Alchemist, p.Step), (recipes[i].Level, recipes[i].Step));
         }
     }
@@ -604,13 +596,13 @@ public sealed class ItemImportTests(Na10Import fixture)
         var hellhound = recipes[15];
         var scorpion = recipes[19];
 
-        Assert.Equal(SkillId(4), hellhound.Skill);
+        Assert.Equal(RecordIds.Skill(4), hellhound.Skill);
         Assert.Equal(RecordId.Hex(RecordTypes.Item, 0x051F), hellhound.Product);
-        Assert.Equal([new Ingredient(ItemRecordId(0x0121), 1)], hellhound.Ingredients);
+        Assert.Equal([new Ingredient(RecordIds.Item(0x0121), 1)], hellhound.Ingredients);
         Assert.Equal((5, 7), (hellhound.Level, hellhound.Step));
 
         Assert.Equal(RecordId.Hex(RecordTypes.Item, 0x061D), scorpion.Product);
-        Assert.Equal([new Ingredient(ItemRecordId(0x0124), 1)], scorpion.Ingredients);
+        Assert.Equal([new Ingredient(RecordIds.Item(0x0124), 1)], scorpion.Ingredients);
         Assert.Equal((3, 4), (scorpion.Level, scorpion.Step));
     }
 
@@ -621,12 +613,12 @@ public sealed class ItemImportTests(Na10Import fixture)
         var inventory = Set.Get<InventoryRecord>(RecordId.Decimal(RecordTypes.Inventory, 0));
 
         Assert.Equal((99, 128), (inventory.StackLimit, inventory.GeneralSlots));
-        Assert.Equal((ItemRecordId(0x0111), ItemRecordId(0x0112), ItemRecordId(0x0113)), (inventory.Spice, inventory.Herb, inventory.Gemstone));
+        Assert.Equal((RecordIds.Item(0x0111), RecordIds.Item(0x0112), RecordIds.Item(0x0113)), (inventory.Spice, inventory.Herb, inventory.Gemstone));
         Assert.Equal((0.05f, 0.5f, 2), (inventory.MerchantStep, inventory.SellShare, inventory.LeastSale));
         Assert.Equal(new Appraisal(-0.0186603f, 2.366025f, 50, 3), inventory.Appraisal);
         Assert.Equal([RecordId.Hex(RecordTypes.Item, db.Weapons[32].Id.Value)], AllItems.Where(i => i.Refused).Select(i => i.Id));
         Assert.Equal("Cyclops Club", Weapon(db.Weapons[32].Id.Value).Name);
-        Assert.Equal([(ItemRecordId(0x100B), ItemRecordId(0x1004))], AllItems.Where(i => i.Becomes is not null).Select(i => (i.Id, i.Becomes!.Value)));
+        Assert.Equal([(RecordIds.Item(0x100B), RecordIds.Item(0x1004))], AllItems.Where(i => i.Becomes is not null).Select(i => (i.Id, i.Becomes!.Value)));
         Assert.Equal([ItemKind.Body, ItemKind.Shield], inventory.SkillBonusesApplyUnlearnt);
         Assert.Equal(["Spice", "Herb", "Gemstone"], new[] { inventory.Spice, inventory.Herb, inventory.Gemstone }.Select(i => Set.Get<ItemRecord>(i).Name));
         var messages = MenuTables.Read(Rom).Messages;
@@ -641,9 +633,9 @@ public sealed class ItemImportTests(Na10Import fixture)
         var skills = ItemImporter.WithIcons(ItemTables.Read(rom), CharacterImporter.BuildSkills(db, CharacterTables.Read(rom)));
 
         Assert.Equal(12, skills.Count);
-        Assert.Equal(ImageId(0x0183), skills[0].Icon);
+        Assert.Equal(RecordIds.Image(0x0183), skills[0].Icon);
         Assert.All(skills, s => Assert.NotNull(s.Icon));
-        Assert.Equal(skills.Select(s => s.Icon), Enumerable.Range(0, 12).Select(n => Set.Get<SkillRecord>(SkillId(n)).Icon));
+        Assert.Equal(skills.Select(s => s.Icon), Enumerable.Range(0, 12).Select(n => Set.Get<SkillRecord>(RecordIds.Skill(n)).Icon));
         Assert.All(Enumerable.Range(0, 12), n => Assert.Null(Set.Get<SkillRecord>(RecordId.Decimal(RecordTypes.WeaponSkill, n)).Icon));
     }
 
@@ -703,7 +695,7 @@ public sealed class ItemImportTests(Na10Import fixture)
         var inventory = Set.Get<InventoryRecord>(RecordId.Decimal(RecordTypes.Inventory, 0));
         references.AddRange(new[] { inventory.Spice, inventory.Herb, inventory.Gemstone }.Select(x => ("the inventory", x)));
         references.AddRange(AllItems.Where(i => i.Becomes is not null).Select(i => ($"{i.Id}", i.Becomes!.Value)));
-        foreach (var s in Enumerable.Range(0, 12).Select(n => Set.Get<SkillRecord>(SkillId(n))))
+        foreach (var s in Enumerable.Range(0, 12).Select(n => Set.Get<SkillRecord>(RecordIds.Skill(n))))
             Image($"{s.Id}", s.Icon!.Value);
         references.AddRange(Set.All<EntityRecord>(RecordTypes.Entity).Where(e => e.Sheet?.SoleWeapon is not null).Select(e => ($"{e.Id}", e.Sheet!.SoleWeapon!.Value)));
 
@@ -718,7 +710,7 @@ public sealed class ItemImportTests(Na10Import fixture)
         var catalog = PluginCatalog.Build(Set);
 
         // The summary names an item's kind now that weapons and armor are items too.
-        Assert.Equal("Healing Potion, Potion", catalog.Find(ItemRecordId(0x1004))!.Summary);
+        Assert.Equal("Healing Potion, Potion", catalog.Find(RecordIds.Item(0x1004))!.Summary);
         Assert.Contains("Archmage", catalog.Find(RecordId.Hex(RecordTypes.Item, 0x0735))!.Summary);
         Assert.Contains(catalog.ReferencesTo(RecordId.Hex(RecordTypes.Item, 0x0735)), r => r.From == RecordId.Hex(RecordTypes.Entity, 0x024A));
     }

@@ -45,10 +45,6 @@ public sealed class SpellVisualTests(Na10Import fixture)
         table.Split(' ').Select(e => e.Split(':')).ToDictionary(
             p => int.Parse(p[0]), p => new VisualBorg(Convert.ToInt32(p[1], 16), Convert.ToInt32(p[2], 16)));
 
-    private static RecordId Spell(int id) => RecordId.Hex(RecordTypes.Spell, id);
-
-    private static RecordId PotionItem(int n) => RecordId.Hex(RecordTypes.Item, 0x1000 + n);
-
     private static RecordId Actor(int borg) => RecordId.Hex(RecordTypes.Actor, borg);
 
     private static RecordId Scene(int borg) => RecordId.Hex(RecordTypes.Scene, borg);
@@ -106,11 +102,11 @@ public sealed class SpellVisualTests(Na10Import fixture)
     {
         var set = fixture.Data.Set;
         // Endurance (kind 19) shows an actor at the caster and a lasting aura on the target.
-        Assert.Equal(new MagicPresentation(Actor(0x1C8E), null, false, Scene(0x1C76)), set.Get<SpellRecord>(Spell(0x0310)).Presentation! with { Sound = null });
+        Assert.Equal(new MagicPresentation(Actor(0x1C8E), null, false, Scene(0x1C76)), set.Get<SpellRecord>(RecordIds.Spell(0x0310)).Presentation! with { Sound = null });
         // Fireball (kind 8) an actor at the target; Banishing (15) both, sharing Escape's; Crushing Death (28) lifts its actor to the head.
-        Assert.Equal(new MagicPresentation(null, Actor(0x1CC9), false, null), set.Get<SpellRecord>(Spell(0x0305)).Presentation! with { Sound = null });
-        Assert.Equal(new MagicPresentation(Actor(0x1B37), Actor(0x1C9F), false, null), set.Get<SpellRecord>(Spell(0x030A)).Presentation! with { Sound = null });
-        Assert.Equal(new MagicPresentation(null, Actor(0x1BBC), true, null), set.Get<SpellRecord>(Spell(0x0315)).Presentation! with { Sound = null });
+        Assert.Equal(new MagicPresentation(null, Actor(0x1CC9), false, null), set.Get<SpellRecord>(RecordIds.Spell(0x0305)).Presentation! with { Sound = null });
+        Assert.Equal(new MagicPresentation(Actor(0x1B37), Actor(0x1C9F), false, null), set.Get<SpellRecord>(RecordIds.Spell(0x030A)).Presentation! with { Sound = null });
+        Assert.Equal(new MagicPresentation(null, Actor(0x1BBC), true, null), set.Get<SpellRecord>(RecordIds.Spell(0x0315)).Presentation! with { Sound = null });
     }
 
     [Fact]
@@ -140,12 +136,12 @@ public sealed class SpellVisualTests(Na10Import fixture)
     {
         var set = fixture.Data.Set;
         // The Strength Potion's actor is the Strength spell's, with its own aura; the Healing Potion has an actor alone.
-        Assert.Equal(new MagicPresentation(null, Actor(0x1AB9), false, Scene(0x1AA1)), set.Get<ItemRecord>(PotionItem(9)).Presentation);
-        Assert.Equal(new MagicPresentation(null, Actor(0x1A65), false, null), set.Get<ItemRecord>(PotionItem(4)).Presentation);
-        Assert.Equal(Scene(0x1A14), set.Get<ItemRecord>(PotionItem(15)).Presentation!.Aura);
+        Assert.Equal(new MagicPresentation(null, Actor(0x1AB9), false, Scene(0x1AA1)), set.Get<ItemRecord>(RecordIds.Potion(9)).Presentation);
+        Assert.Equal(new MagicPresentation(null, Actor(0x1A65), false, null), set.Get<ItemRecord>(RecordIds.Potion(4)).Presentation);
+        Assert.Equal(Scene(0x1A14), set.Get<ItemRecord>(RecordIds.Potion(15)).Presentation!.Aura);
         // The two placeholders, Clarity, Charisma and Stealth show nothing.
-        Assert.All(new[] { 11, 12, 13, 14, 16 }, n => Assert.Null(set.Get<ItemRecord>(PotionItem(n)).Presentation));
-        Assert.Equal(12, Enumerable.Range(0, 17).Count(n => set.Get<ItemRecord>(PotionItem(n)).Presentation is not null));
+        Assert.All(new[] { 11, 12, 13, 14, 16 }, n => Assert.Null(set.Get<ItemRecord>(RecordIds.Potion(n)).Presentation));
+        Assert.Equal(12, Enumerable.Range(0, 17).Count(n => set.Get<ItemRecord>(RecordIds.Potion(n)).Presentation is not null));
         // Nothing else has visuals.
         Assert.All(set.All<ItemRecord>(RecordTypes.Item).Where(i => i.Kind != ItemKind.Potion), i => Assert.Null(i.Presentation));
     }
@@ -175,7 +171,7 @@ public sealed class SpellVisualTests(Na10Import fixture)
             spells.Single(s => s.Name == "Banishing").Presentation!.Target!.Value,
             spells.Single(s => s.Name == "vs. Star").Presentation!.Caster!.Value,
             spells.Single(s => s.Name == "Wraith Touch").Presentation!.Caster!.Value,
-            set.Get<ItemRecord>(PotionItem(0)).Presentation!.Target!.Value,
+            set.Get<ItemRecord>(RecordIds.Potion(0)).Presentation!.Target!.Value,
         };
         Assert.Equal([Actor(0x1CAA), Actor(0x37F1), Actor(0x1C55), Actor(0x1C9F), Actor(0x1E9D), Actor(0x1EF7), Actor(0x1A56)], actors);
         Assert.All(actors, id =>

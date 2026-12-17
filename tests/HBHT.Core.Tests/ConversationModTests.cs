@@ -41,7 +41,7 @@ public sealed class ConversationModTests : IDisposable
         """;
 
     private PluginSet Load(params (string Id, string Json)[] mods) =>
-        PluginSet.Load([_temp.Add("aidyn", null, ("base.json", Base)), .. mods.Select(m => _temp.Add(m.Id, ["aidyn"], ("mod.json", m.Json)))]);
+        PluginSet.Load([_temp.Add("aidyn", null, ("base.json", Base)), .. mods.Select(m => _temp.Mod(m.Id, m.Json))]);
 
     private static ScriptRunner Play(PluginSet set)
     {

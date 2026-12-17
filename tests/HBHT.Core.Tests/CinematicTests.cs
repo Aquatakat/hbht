@@ -3,6 +3,7 @@ using HBHT.Core.Cinematics;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using static HBHT.Core.Tests.TextData;
 
 namespace HBHT.Core.Tests;
 
@@ -169,8 +170,6 @@ public class CinematicTests
     // The caption box.
 
     private static TextLayout Font() => new(TextLayoutTests.Font());
-
-    private static string Lines(int count) => string.Join('\n', Enumerable.Repeat("a", count));
 
     [Fact]
     public void TheCaptionBoxRunsFromItsTopToTheScreensFootInsideTheBars()

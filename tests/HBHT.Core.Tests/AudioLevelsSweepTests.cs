@@ -24,7 +24,7 @@ public class AudioLevelsSweepTests
 
     private static GameAudio Audio(SessionSettings settings)
     {
-        var bank = new SoundBank(PluginSet.Load([]));
+        var bank = AudioData.Bank();
         bank.Add(Tune, Note);
         return new GameAudio(bank, 44100) { Settings = settings };
     }

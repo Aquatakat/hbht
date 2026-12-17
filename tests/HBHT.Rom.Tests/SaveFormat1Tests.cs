@@ -35,19 +35,6 @@ public sealed class SaveFormat1Tests(Na10Import fixture)
 
     private const string Dropped = "Its memory of aidyn:voxel/0x0E87/0 (RandomLine) was left out: Borg9 0x0E87 is 2 chunks', and the save doesn't stand in one of them.";
 
-    private sealed class Host : ITrekHost
-    {
-        void ITransitionHost.Transition(Transition next) { }
-        void ITrekHost.Arrived() { }
-        IRootMotion ITrekHost.Motion(Wanderer wanderer) => IActorMotion.Still;
-        void IScriptHost.Cue(ScriptCue cue) { }
-        void ITrekHost.ConversationChanged() { }
-        void ITrekHost.Animate(LoadedMap map, SceneObject actor, int request) { }
-        void ITrekHost.Changed(LoadedMap map, SceneObject scene) { }
-        void ITrekHost.Log(string text) { }
-        void ITrekHost.Warn(string text) { }
-    }
-
     [Fact]
     public void AFormat1SaveLoadsPlaysAndIsWrittenBackInTheCurrentFormat()
     {
@@ -61,7 +48,7 @@ public sealed class SaveFormat1Tests(Na10Import fixture)
         // A tick of trek where it stands.
         var start = GameStart.For(game);
         var streamer = new ChunkStreamer(Set, game, new CollisionWorld(), start.Set, new VisibleWorld());
-        var session = GameSession.Start(game, new Host(), new ZoneEngine(game, streamer), start);
+        var session = GameSession.Start(game, new NullTrekHost(), new ZoneEngine(game, streamer), start);
         session.Tick(SessionSettings.Original, () => new PlayerInput(Vector2.Zero), false, _ => null);
         Assert.Equal("0_13", session.Trek.Chunks.ChunkAt(session.Trek.Player.Sphere.Position)?.Name);
 

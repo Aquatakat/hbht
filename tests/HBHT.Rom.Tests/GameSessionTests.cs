@@ -26,7 +26,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
 {
     private Na10Import.Loaded Data => fixture.Data;
 
-    private sealed class Host : ITrekHost, IPauseMenuHost
+    private sealed class Host : NullTrekHost, IPauseMenuHost
     {
         public List<Transition> Transitions { get; } = [];
         public List<string> Warnings { get; } = [];
@@ -46,36 +46,13 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         /// <summary>The menu sounds cued so far, by sequence, in order.</summary>
         public List<RecordId> Sounds => Cues.OfType<MenuSoundCue>().Select(c => c.Sound.Sequence).ToList();
 
-        void ITransitionHost.Transition(Transition next) => Transitions.Add(next);
-
-        void ITrekHost.Arrived()
-        {
-        }
+        public override void Transition(Transition next) => Transitions.Add(next);
 
         public int ConversationChanges { get; private set; }
 
-        void ITrekHost.ConversationChanged() => ConversationChanges++;
+        public override void ConversationChanged() => ConversationChanges++;
 
-        IRootMotion ITrekHost.Motion(Wanderer wanderer) => IActorMotion.Still;
-
-        void ITrekHost.Animate(LoadedMap map, SceneObject actor, int request)
-        {
-        }
-
-        void ITrekHost.Changed(LoadedMap map, SceneObject scene)
-        {
-        }
-
-
-        void ITrekHost.Log(string text)
-        {
-        }
-
-        void ITrekHost.Warn(string text) => Warnings.Add(text);
-
-        void IScriptHost.Cue(ScriptCue cue)
-        {
-        }
+        public override void Warn(string text) => Warnings.Add(text);
     }
 
     /// <summary>A new game's session, started as the runtime starts one (<see cref="GameSession.Start"/>), with the player set down at a chunk's point of a map set, the Overworld unless another is given.</summary>

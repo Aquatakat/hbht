@@ -12,8 +12,6 @@ public sealed class LazyLoadingTests : IDisposable
 
     public void Dispose() => _temp.Dispose();
 
-    private string Plugin(string id, string[]? dependencies, params (string File, string Json)[] files) => _temp.Add(id, dependencies, files);
-
     private static RecordId Id(string text) => RecordId.Parse(text);
 
     private static string Chunk(string id, int set, int row, int column, string objects = "[]", string extra = "") =>
@@ -25,7 +23,7 @@ public sealed class LazyLoadingTests : IDisposable
 
     private static readonly string Teleporters = $$"""[{{Door(0, "door", """, "arrival": "aidyn:mapobject/8/C05/1" """)}}]""";
 
-    private string Base(params (string File, string Json)[] more) => Plugin("aidyn", null,
+    private string Base(params (string File, string Json)[] more) => _temp.Add("aidyn", null,
         [
             ("mapsets.json", """[{ "id": "aidyn:mapset/8", "label": "Gwernia", "cellSize": 100 }, { "id": "aidyn:mapset/0", "label": "Overworld", "cellSize": 100 }]"""),
             ("chunks/8/C05.json", Chunk("aidyn:chunk/8/C05", 8, 3, 5, Teleporters)),
@@ -93,7 +91,7 @@ public sealed class LazyLoadingTests : IDisposable
         Assert.True(set.IsRead(id));
         Assert.Equal(7, set.Get<ChunkRecord>(id).Column);
         // Nor does a plugin that isn't the base plugin get the lazy folders.
-        var mod = PluginSet.Load([Base(), Plugin("mymod", ["aidyn"], ("chunks/isle.json", Chunk("mymod:chunk/isle", 8, 9, 9)))]);
+        var mod = PluginSet.Load([Base(), _temp.Add("mymod", ["aidyn"], ("chunks/isle.json", Chunk("mymod:chunk/isle", 8, 9, 9)))]);
         Assert.True(mod.IsRead(Id("mymod:chunk/isle")));
         Assert.False(mod.IsRead(Id("aidyn:chunk/8/C05")));
     }
@@ -125,8 +123,8 @@ public sealed class LazyLoadingTests : IDisposable
         var chunk = Id("aidyn:chunk/8/C05");
         var set = PluginSet.Load([
             Base(),
-            Plugin("one", ["aidyn"], ("c.json", """{ "patch": "aidyn:chunk/8/C05", "terrain": "aidyn:terrain/2", "objects": [{ "type": "savePoint", "index": "one:rest", "position": [1, 0, 1], "radius": 1 }] }""")),
-            Plugin("two", ["aidyn"], ("c.json", """{ "patch": "aidyn:chunk/8/C05", "terrain": "aidyn:terrain/3", "objects": [{ "index": 0, "label": "gate" }] }""")),
+            _temp.Add("one", ["aidyn"], ("c.json", """{ "patch": "aidyn:chunk/8/C05", "terrain": "aidyn:terrain/2", "objects": [{ "type": "savePoint", "index": "one:rest", "position": [1, 0, 1], "radius": 1 }] }""")),
+            _temp.Add("two", ["aidyn"], ("c.json", """{ "patch": "aidyn:chunk/8/C05", "terrain": "aidyn:terrain/3", "objects": [{ "index": 0, "label": "gate" }] }""")),
         ]);
 
         // The patched record is read; the ones nobody patched are not.
@@ -155,7 +153,7 @@ public sealed class LazyLoadingTests : IDisposable
     public void APatchToARecordNothingDefinesIsStillRefused()
     {
         var error = Assert.Throws<InvalidDataException>(() =>
-            PluginSet.Load([Base(), Plugin("mymod", ["aidyn"], ("c.json", """{ "patch": "aidyn:chunk/8/Z26", "terrain": "aidyn:terrain/2" }"""))]));
+            PluginSet.Load([Base(), _temp.Add("mymod", ["aidyn"], ("c.json", """{ "patch": "aidyn:chunk/8/Z26", "terrain": "aidyn:terrain/2" }"""))]));
         Assert.Contains("aidyn:chunk/8/Z26", error.Message, StringComparison.Ordinal);
     }
 
@@ -184,7 +182,7 @@ public sealed class LazyLoadingTests : IDisposable
     {
         var set = PluginSet.Load([
             Base(),
-            Plugin("mymod", ["aidyn"], ("isle.json", Chunk("mymod:chunk/hermit_isle", 8, 9, 9, "[{ \"type\": \"savePoint\", \"index\": 3, \"position\": [1, 0, 1], \"radius\": 1 }]"))),
+            _temp.Add("mymod", ["aidyn"], ("isle.json", Chunk("mymod:chunk/hermit_isle", 8, 9, 9, "[{ \"type\": \"savePoint\", \"index\": 3, \"position\": [1, 0, 1], \"radius\": 1 }]"))),
         ]);
         var index = ChunkIndex.For(set);
         var isle = Id("mymod:chunk/hermit_isle");
@@ -202,7 +200,7 @@ public sealed class LazyLoadingTests : IDisposable
     {
         var set = PluginSet.Load([
             Base(),
-            Plugin("mymod", ["aidyn"], ("isle.json", Chunk("mymod:chunk/usurper", 8, 3, 5))),
+            _temp.Add("mymod", ["aidyn"], ("isle.json", Chunk("mymod:chunk/usurper", 8, 3, 5))),
         ]);
         var index = ChunkIndex.For(set);
         Assert.Equal(Id("aidyn:chunk/8/C05"), index.At(Id("aidyn:mapset/8"), 3, 5));
@@ -261,7 +259,7 @@ public sealed class LazyLoadingTests : IDisposable
     public async Task RecordsReadOnOneThreadAreListedOnAnother()
     {
         const int Count = 2000;
-        var path = Plugin("aidyn", null, [.. Enumerable.Range(0, Count).Select(n => ($"scripts/0x{n:X4}.json",
+        var path = _temp.Add("aidyn", null, [.. Enumerable.Range(0, Count).Select(n => ($"scripts/0x{n:X4}.json",
             $$"""{ "id": "aidyn:script/0x{{n:X4}}", "number": {{n}}, "mode": "Conversation", "nodes": [] }"""))]);
         for (var round = 0; round < 10; round++)
         {

@@ -131,8 +131,7 @@ public class ModernMovementTests
 
         // Down a slope of 45° from where he starts: the same distance across the ground in the same time. Up it he's slower
         // (ClimbsSteepGroundSlower).
-        var world = new CollisionWorld();
-        world.Add(Worlds.Chunk(Worlds.OwnParts), Slope(-1, 20, MathF.Sqrt(0.5f), Sand), Vector3.Zero);
+        var world = Worlds.Of(Slope(-1, 20, MathF.Sqrt(0.5f), Sand), Worlds.OwnParts);
         var climber = Player(new Vector3(18, 19 + 0.5f * MathF.Sqrt(2) + 0.01f, 0), -Vector2.UnitX);
         climber.Step(world, new MoveInput(Vector2.Zero), -Vector2.UnitX, Run);
         Assert.True(climber.Grounded);
@@ -330,8 +329,7 @@ public class ModernMovementTests
     [Fact]
     public void ARootGoingBackAsHeStopsTakesHimBack()
     {
-        var world = new CollisionWorld();
-        world.Add(Worlds.Chunk(Worlds.OwnParts), Worlds.Floor(0, -20, 20, -20, 20), Vector3.Zero);
+        var world = Worlds.Of(Worlds.Floor(0, -20, 20, -20, 20), Worlds.OwnParts);
         var body = new Body(new Vector3(0, 0.5f, 0), 0.5f) { Movement = MovementMode.Modern, Heading = Vector2.UnitX };
         var walk = new SnapBack();
         var furthest = 0f;
@@ -376,8 +374,7 @@ public class ModernMovementTests
     [Fact]
     public void HisTalkPlaysAtHisOwnPace()
     {
-        var world = new CollisionWorld();
-        world.Add(Worlds.Chunk(Worlds.OwnParts), Worlds.Floor(0, -20, 20, -20, 20), Vector3.Zero);
+        var world = Worlds.Of(Worlds.Floor(0, -20, 20, -20, 20), Worlds.OwnParts);
         var player = Player(new Vector3(0, 0.5f, 0), Vector2.UnitX);
         var talk = new Counted();
         player.Asked = Body.Talk;

@@ -9,9 +9,9 @@ namespace HBHT.TestSupport;
 /// </summary>
 public static class BattleData
 {
-    public static readonly RoundRules Round = new(Stat(2), [Stat(0), Stat(1), Stat(2), Stat(4)], ClockTicks: 600);
+    public static readonly RoundRules Round = new(RecordIds.Stat(2), [RecordIds.Stat(0), RecordIds.Stat(1), RecordIds.Stat(2), RecordIds.Stat(4)], ClockTicks: 600);
 
-    public static readonly FieldRules Field = new(Stat(2), Most: 13, Held: 1, Reach: 0.75f, ShootBeyond: 2);
+    public static readonly FieldRules Field = new(RecordIds.Stat(2), Most: 13, Held: 1, Reach: 0.75f, ShootBeyond: 2);
 
     public static readonly EnemyCounts Enemies = new(Most: 12, OnField: 4, [0.3f, 0.2f, 0.1f]);
 
@@ -28,7 +28,7 @@ public static class BattleData
 
     /// <summary>The arenas' convention: <c>good</c> and <c>bad</c>, sets 4 to 1 by pace, reserves at 0, and 1.0's approaches and Ranger shifts.</summary>
     public static readonly SpawnRules Spawns = new("{side}{set}{letter}", "good", "bad", [4, 3, 2, 1],
-        new Dictionary<RecordId, int> { [Request(3)] = 3, [Request(2)] = 2, [Request(25)] = 1 }, [0, 1, 2, 3, 4],
+        new Dictionary<RecordId, int> { [RecordIds.Request(3)] = 3, [RecordIds.Request(2)] = 2, [RecordIds.Request(25)] = 1 }, [0, 1, 2, 3, 4],
         [
             new(new DirectionRange(1, 3), new DirectionRange(5, 7)),
             new(new DirectionRange(1, 3), new DirectionRange(1, 3)),
@@ -54,7 +54,4 @@ public static class BattleData
     /// <summary>What map objects remember: 19 slots; lines, checks and containers 10 map loads, a beaten party 3, a put-out light 16.</summary>
     public static readonly MemoryRules Memory = new(19, 10, 10, 10, 3, 16);
 
-    private static RecordId Stat(int n) => RecordId.Decimal(RecordTypes.Stat, n);
-
-    private static RecordId Request(int n) => RecordId.Decimal(RecordTypes.Request, n);
 }

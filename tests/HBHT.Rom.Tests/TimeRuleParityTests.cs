@@ -166,20 +166,19 @@ public sealed class TimeRuleParityTests(Na10Import fixture)
     public void TheTitlesCardsFlyThroughsHelpAndThunderAreWhatTheCodeNamed()
     {
         var title = Set.Singleton<TitleRecord>();
-        static RecordId Image(int borg8) => RecordId.Hex(RecordTypes.Image, borg8);
         var copyright = Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Key == "Copyright");
         Assert.Equal(12, copyright.Lines.Count);
         Assert.Equal(5, title.Cards.Count);
-        Assert.Equal(new ImageCard(30, Image(0x3758)), title.Cards[0]);
+        Assert.Equal(new ImageCard(30, RecordIds.Image(0x3758)), title.Cards[0]);
         var legal = Assert.IsType<TextCard>(title.Cards[1]);
         Assert.Equal((120, copyright.Id), (legal.Hold, legal.Strings));
         Assert.Equal([1, 3, 7], legal.GapsAfter!);
-        Assert.Equal(new SceneCard(120, RecordId.Hex(RecordTypes.Scene, 0x25A8), Image(0x00FA), 2, 40, 15), title.Cards[2]);
-        Assert.Equal(new ImageCard(120, Image(0x0101)), title.Cards[3]);
-        Assert.Equal(new ImageCard(120, Image(0x00DE)), title.Cards[4]);
+        Assert.Equal(new SceneCard(120, RecordId.Hex(RecordTypes.Scene, 0x25A8), RecordIds.Image(0x00FA), 2, 40, 15), title.Cards[2]);
+        Assert.Equal(new ImageCard(120, RecordIds.Image(0x0101)), title.Cards[3]);
+        Assert.Equal(new ImageCard(120, RecordIds.Image(0x00DE)), title.Cards[4]);
         Assert.Equal(775, new IntroCards(title.Cards, skippable: false).Ticks);
         // Every card's pictures and scene are the importer's.
-        Assert.All(new[] { 0x3758, 0x00FA, 0x0101, 0x00DE }, i => Assert.NotNull(Set.FindAsset(Image(i), "png")));
+        Assert.All(new[] { 0x3758, 0x00FA, 0x0101, 0x00DE }, i => Assert.NotNull(Set.FindAsset(RecordIds.Image(i), "png")));
         Assert.NotNull(Set.FindAsset(RecordId.Hex(RecordTypes.Scene, 0x25A8), "glb"));
         Assert.All(title.Flycams, f => Assert.Equal(RecordId.Decimal(RecordTypes.MapSet, 0), Set.Get<ChunkRecord>(f.Chunk).MapSet));
 

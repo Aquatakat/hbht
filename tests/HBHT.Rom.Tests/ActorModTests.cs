@@ -26,7 +26,7 @@ public sealed class ActorModTests(Na10Import fixture) : IDisposable
         """;
 
     private PluginSet Load(params (string Mod, string Json)[] mods) =>
-        PluginSet.Load([fixture.Data.Dir, .. mods.Select(m => _temp.Add(m.Mod, ["aidyn"], ("mod.json", m.Json)))]);
+        fixture.Data.With(_temp, mods);
 
     private static ActorStateMachine Machine(ActorRecord actor) => new(actor, _ => 4, new Lcg(0));
 

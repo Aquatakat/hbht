@@ -9,9 +9,9 @@ namespace HBHT.TestSupport;
 /// </summary>
 public static class HitData
 {
-    private static readonly RecordId Intelligence = Stat(0), Dexterity = Stat(2), Endurance = Stat(3), Strength = Stat(4), Level = Stat(6);
+    private static readonly RecordId Intelligence = RecordIds.Stat(0), Dexterity = RecordIds.Stat(2), Endurance = RecordIds.Stat(3), Strength = RecordIds.Stat(4), Level = RecordIds.Stat(6);
 
-    private static readonly RecordId Thief = Skill(8), Warrior = Skill(10), Wizard = Skill(11);
+    private static readonly RecordId Thief = RecordIds.Skill(8), Warrior = RecordIds.Skill(10), Wizard = RecordIds.Skill(11);
 
     private static readonly RecordId Thrown = RecordId.Decimal(RecordTypes.WeaponSkill, 9), ShieldSkill = RecordId.Decimal(RecordTypes.WeaponSkill, 11);
 
@@ -114,7 +114,4 @@ public static class HitData
     /// <summary>Strength's tiers (<c>0x800E0C30</c>), which the importer reads from the ROM onto Strength's record.</summary>
     public static readonly IReadOnlyList<int> StrengthTiers = [4, 9, 17, 24, 28, 32, 36, 39];
 
-    private static RecordId Stat(int n) => RecordId.Decimal(RecordTypes.Stat, n);
-
-    private static RecordId Skill(int n) => RecordId.Decimal(RecordTypes.Skill, n);
 }

@@ -35,41 +35,17 @@ public sealed class MapObjectUseTests(Na10Import fixture)
     {
         public required GameState Game { get; init; }
         public required MenuText Text { get; init; }
-        public required RecordingHost Host { get; init; }
+        public required RecordingMapObjectHost Host { get; init; }
         public required MapObjectUse Use { get; init; }
 
         public bool Flag(RecordId flag) => Game.Flags.Get(flag);
-    }
-
-    private sealed class RecordingHost : IMapObjectHost
-    {
-        public List<TeleporterObject> Teleports { get; } = [];
-        public List<(ItemPile Loot, int Gold)> Loots { get; } = [];
-        public List<ScriptObject> Scripts { get; } = [];
-        public List<(SceneObject Actor, int Request)> Animations { get; } = [];
-        public List<SceneObject> Changes { get; } = [];
-        public List<HBHT.Core.Audio.OneShot> Sounds { get; } = [];
-
-        public bool Idle => Teleports.Count + Loots.Count + Scripts.Count + Animations.Count + Changes.Count + Sounds.Count == 0;
-
-        public void Teleport(LoadedMap from, TeleporterObject teleporter) => Teleports.Add(teleporter);
-
-        public void OpenLoot(ItemPile loot, int gold) => Loots.Add((loot, gold));
-
-        public void StartScript(LoadedMap map, ScriptObject dialogue) => Scripts.Add(dialogue);
-
-        public void Animate(LoadedMap map, SceneObject actor, int request) => Animations.Add((actor, request));
-
-        public void Changed(LoadedMap map, SceneObject scene) => Changes.Add(scene);
-
-        public void Sound(HBHT.Core.Audio.OneShot sound) => Sounds.Add(sound);
     }
 
     private Play NewGame()
     {
         var game = GameState.NewGame(Data.Set);
         var text = MenuText.From(Data.Set);
-        var host = new RecordingHost();
+        var host = new RecordingMapObjectHost();
         return new Play { Game = game, Text = text, Host = host, Use = new MapObjectUse(game, text, host) };
     }
 

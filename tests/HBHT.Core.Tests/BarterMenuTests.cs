@@ -8,6 +8,7 @@ using HBHT.Core.Items;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using static HBHT.Core.Tests.MenuSteps;
 
 namespace HBHT.Core.Tests;
 
@@ -70,9 +71,6 @@ public class BarterMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         fill?.Invoke(loot);
         return (BarterMenu.ForLoot(_plugins, party, loot, gold, fire), party, loot, flags);
     }
-
-    private static int PartyRow(BarterMenu menu, RecordId item) =>
-        menu.Party.Inventory.Rows.Select((r, i) => (r, i)).First(e => e.r.Wearer is null && e.r.Item.Id == item).i;
 
     private static int WornRow(BarterMenu menu, RecordId item) =>
         menu.Party.Inventory.Rows.Select((r, i) => (r, i)).First(e => e.r.Wearer is not null && e.r.Item.Id == item).i;
@@ -1025,12 +1023,12 @@ public class MenuPulseTests
 
 public class ContainerContentsTests
 {
-    private static readonly RecordId Opened = ItemData.Flag(4);
-    private static readonly RecordId Used = ItemData.Flag(7);
+    private static readonly RecordId Opened = Flag(4);
+    private static readonly RecordId Used = Flag(7);
     private static readonly RecordId Table = RecordId.Hex(RecordTypes.Loot, 0x0800);
 
     private static ContainerObject Chest(RecordId? kind = null, RecordId? loot = null, int gold = 0, RecordId? item = null) => new(
-        0, Vector3.Zero, 1f, null, kind ?? BaseContainers.Chest, Opened, ItemData.Flag(6), 0, 0, loot, gold, item)
+        0, Vector3.Zero, 1f, null, kind ?? BaseContainers.Chest, Opened, Flag(6), 0, 0, loot, gold, item)
     {
         Used = new FlagWrite(Used),
     };
@@ -1082,7 +1080,7 @@ public class ContainerContentsTests
     public void AContainerWhoseFlagsAModRemovedIsUsableAndOpensWithoutThem()
     {
         // The chest's opened, exploded and used flags (4, 6 and 7) are gone; the network has only flags 0 to 3.
-        var flags = new FlagNetwork(Enumerable.Range(0, 4).Select(i => new FlagRecord(ItemData.Flag(i))), ItemData.Flag(3));
+        var flags = new FlagNetwork(Enumerable.Range(0, 4).Select(i => new FlagRecord(Flag(i))), Flag(3));
         var chest = TradeData.Holder(Chest(gold: 25, item: TradeData.Trinket.Id));
 
         Assert.True(chest.Usable(flags));

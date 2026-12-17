@@ -2,6 +2,7 @@ using HBHT.Core.Scripts;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using static HBHT.Core.Tests.TextData;
 
 namespace HBHT.Core.Tests;
 
@@ -14,8 +15,6 @@ public class DialogueBoxTests
     private static DialogueBox Box() => new(new TextLayout(TextLayoutTests.Font()), 52, 52, () => Player);
 
     private static ScriptLine Line(string text, RecordId? speaker) => new(0, speaker, text);
-
-    private static string Lines(int count) => string.Join('\n', Enumerable.Repeat("a", count));
 
     /// <summary>Choices from one speaker under a line from another.</summary>
     private static ScriptPage Page(string line, params string[] choices) =>

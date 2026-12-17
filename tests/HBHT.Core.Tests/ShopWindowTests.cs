@@ -6,6 +6,7 @@ using HBHT.Core.Items;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using static HBHT.Core.Tests.MenuSteps;
 
 namespace HBHT.Core.Tests;
 
@@ -43,9 +44,6 @@ public class ShopWindowTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     }
 
     private static int StockRow(BarterMenu menu, RecordId item) => menu.Pile.Rows.ToList().FindIndex(r => r.Item.Id == item);
-
-    private static int PartyRow(BarterMenu menu, RecordId item) =>
-        menu.Party.Inventory.Rows.Select((r, i) => (r, i)).First(e => e.r.Wearer is null && e.r.Item.Id == item).i;
 
     [Fact]
     public void TheStockIsTitledBuyBesideTheSellListAndHasNoCounts()

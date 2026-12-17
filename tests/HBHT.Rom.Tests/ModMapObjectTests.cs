@@ -73,8 +73,8 @@ public sealed class ModMapObjectTests(Na10Import fixture)
         Assert.Equal([BaseObjects, BaseObjects + 1], chunk.ListedAt(at).Where(i => i >= BaseObjects));
         Assert.True(chunk.ListedAt(at).SkipLast(2).All(i => i < BaseObjects));
 
-        var play = NewGame(set);
-        var map = Load(play, chunk);
+        var play = MapObjectPlay.NewGame(set);
+        var map = play.Load(chunk);
         Assert.Same(chest, play.Use.Reach(map, at, Vector2.UnitX, PlayerRadius));
         play.Use.Touch(map, door + new Vector3(0.5f, 0, 0));
         Assert.Same(doorObject, Assert.Single(play.Host.Teleports));
@@ -134,8 +134,8 @@ public sealed class ModMapObjectTests(Na10Import fixture)
         var patched = (TeleporterObject)set.Get<ChunkRecord>(portalChunk.Id).Object(portal.Index)!;
         Assert.Equal(new Vector3(1, 2, 3), TeleportArrival.For(set, patched)!.Position);
 
-        var play = NewGame(set);
-        var map = Load(play, chunk);
+        var play = MapObjectPlay.NewGame(set);
+        var map = play.Load(chunk);
         var w1 = (WanderNodeObject)map[RecordId.Parse("aidyn:mapobject/0/I08/mymod:w1")]!;
         var w2 = (WanderNodeObject)map[w1.Next[0]]!;
         Assert.Same(w1, map[w2.Next[0]]);
@@ -153,8 +153,8 @@ public sealed class ModMapObjectTests(Na10Import fixture)
         var chestId = RecordId.Parse("aidyn:mapobject/0/I08/chests:chest");
 
         var set = PluginSet.Load([Data.Dir, chests]);
-        var play = NewGame(set);
-        var map = Load(play, set.Get<ChunkRecord>(I08));
+        var play = MapObjectPlay.NewGame(set);
+        var map = play.Load(set.Get<ChunkRecord>(I08));
         var chest = (ContainerObject)map[chestId]!;
         Assert.Equal(BaseObjects, chest.Index);
         Assert.True(map.IsActive(chest.Index));
@@ -179,8 +179,8 @@ public sealed class ModMapObjectTests(Na10Import fixture)
         bool Opened(PluginSet plugins, HBHT.Plugins.Saves.SaveGame saved, out GameState loaded)
         {
             loaded = GameState.Load(plugins, saved);
-            var reloaded = new Play(loaded, new Host(), new MapObjectUse(loaded, MenuText.From(plugins), new Host()));
-            var m = Load(reloaded, plugins.Get<ChunkRecord>(I08));
+            var reloaded = new MapObjectPlay(loaded, new RecordingMapObjectHost(), new MapObjectUse(loaded, MenuText.From(plugins), new RecordingMapObjectHost()));
+            var m = reloaded.Load(plugins.Get<ChunkRecord>(I08));
             var c = (ContainerObject)m[chestId]!;
             return !m.IsActive(c.Index) && m.Remembered(loaded.Memory, c);
         }
@@ -241,33 +241,4 @@ public sealed class ModMapObjectTests(Na10Import fixture)
         }
         Assert.True(objects > 20_000, $"{objects} objects");
     }
-
-    private sealed class Host : IMapObjectHost
-    {
-        public List<TeleporterObject> Teleports { get; } = [];
-
-        public void Teleport(LoadedMap from, TeleporterObject teleporter) => Teleports.Add(teleporter);
-
-        public void OpenLoot(ItemPile loot, int gold) { }
-
-        public void StartScript(LoadedMap map, ScriptObject dialogue) { }
-
-        public void Animate(LoadedMap map, SceneObject actor, int request) { }
-
-        public void Changed(LoadedMap map, SceneObject scene) { }
-
-        public void Sound(HBHT.Core.Audio.OneShot sound) { }
-    }
-
-    private sealed record Play(GameState Game, Host Host, MapObjectUse Use);
-
-    private static Play NewGame(PluginSet set)
-    {
-        var game = GameState.NewGame(set);
-        var host = new Host();
-        return new Play(game, host, new MapObjectUse(game, MenuText.From(set), host));
-    }
-
-    private static LoadedMap Load(Play play, ChunkRecord map) =>
-        LoadedMap.Activate(map, Worlds.Chunk(), play.Game.Flags, play.Game.Memory, Kinds.Container, play.Game.Party, new Lcg());
 }

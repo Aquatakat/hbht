@@ -71,6 +71,10 @@ public sealed class Na10Import : IDisposable
         /// <summary>Every object of a type, with its ID and chunk.</summary>
         public IEnumerable<(RecordId Id, ChunkRecord Map, T Object)> Of<T>() where T : MapObject =>
             ChunkRecords.SelectMany(m => m.Objects.OfType<T>().Select(o => (m.ObjectId(o.Index), m, o)));
+
+        /// <summary>The import with these mods over it, in this order, each written to <paramref name="temp"/> by <see cref="TempPlugins.Mod"/>.</summary>
+        public PluginSet With(TempPlugins temp, params (string Id, string Json)[] mods) =>
+            PluginSet.Load([Dir, .. mods.Select(m => temp.Mod(m.Id, m.Json))]);
     }
 }
 

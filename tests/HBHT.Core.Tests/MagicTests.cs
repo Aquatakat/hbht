@@ -12,8 +12,6 @@ namespace HBHT.Core.Tests;
 /// <summary>Effects on a character (ADR 0020, docs/systems/magic.md): adding, ageing, ending, and what each type does.</summary>
 public sealed class MagicTests
 {
-    private static Character Alaron() => Characters.Create(Characters.Alaron());
-
     private static ActiveEffect Cast(Character on, SpellRecord spell, int level, int margin = 4, HBHT.Core.Rng.IRandom? random = null) =>
         on.AddEffect(spell.Id, [.. spell.Effects!.Where(EffectRules.Lasting)], level, spell.School, margin, spell.Duration!.At(level), null,
             null, random)!;
@@ -21,7 +19,7 @@ public sealed class MagicTests
     [Fact]
     public void AStatSpellRaisesBaseAndModifiedAndLastsThreeRoundsALevel()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         var endurance = alaron.Stats.Base(Stat.Endurance);
         var effect = Cast(alaron, MagicData.Endurance, 4);
         Assert.Equal(7200u, effect.Timer);
@@ -46,7 +44,7 @@ public sealed class MagicTests
     {
         // The port's: the raise comes off whole and the member is left at 1 hit point, where 1.0 leaves the rest in the base as
         // maximum hit points a save doesn't hold, so loading it killed them.
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         var endurance = alaron.Stats.Base(Stat.Endurance);
         var maxHp = alaron.MaxHp;
         Cast(alaron, MagicData.Endurance, 4);
@@ -64,7 +62,7 @@ public sealed class MagicTests
     [Fact]
     public void ASpellAlreadyOnDoesntGoOnAgainOrRefresh()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         var first = Cast(alaron, MagicData.Endurance, 4);
         alaron.AgeRound(null, null, PartOfDay.Midday, new Lcg());
         Assert.Null(alaron.AddEffect(MagicData.Endurance.Id, MagicData.Endurance.Effects!, 6, BaseSchools.Naming, 4, 9999, null, null, null));
@@ -77,7 +75,7 @@ public sealed class MagicTests
     {
         // Entity.AddEffect's case for Aura of Death and Solar Wrath (0x800702F0) adds nothing to a target with no AI record.
         var aura = MagicData.Spell(0x0334, "Aura of Death", BaseSchools.Necromancy, [new MoraleEffect(Magnitude.Per(-1))], MagicData.Cast);
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         var on = new EffectTarget(alaron, null, null);
         EffectLanding.Land(aura.Effects!, aura.Duration, new Landing(aura.Id, aura.School, 4, 5, on, on, new Lcg()));
         Assert.Empty(alaron.Effects);
@@ -86,7 +84,7 @@ public sealed class MagicTests
     [Fact]
     public void ADispelNamingAnUndispellableSchoolTakesNothingOffAndOneNamingAnotherDoes()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         var on = new EffectTarget(alaron, null, null);
         Cast(alaron, MagicData.Endurance, 4);
         var poison = alaron.AddEffect(MagicData.Poison.Id, [new StatEffect(Stat.Endurance.Record, Magnitude.Per(1))], 4, BaseSchools.Unschooled, 0, 9999, null, null, null);
@@ -103,7 +101,7 @@ public sealed class MagicTests
     [Fact]
     public void SpiritShieldLeavesALevelOfProtectionAndAirShieldNone()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         var protection = alaron.Protection;
         alaron.RemoveEffect(Cast(alaron, MagicData.AirShield, 4));
         Assert.Equal(protection, alaron.Protection);
@@ -117,7 +115,7 @@ public sealed class MagicTests
     [Fact]
     public void CheatDeathHealsTwiceItsMarginAndEnds()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         Cast(alaron, MagicData.CheatDeath, 6, margin: 5);
         Assert.True(alaron.HasCheatDeath);
 
@@ -130,7 +128,7 @@ public sealed class MagicTests
     [Fact]
     public void ACheatDeathAndAHealEachRoundCanHaveAnAmountOfTheirOwn()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         Cast(alaron, MagicData.CheatDeath with { Effects = [new CheatDeathEffect(new Magnitude(4, 1))] }, 6, margin: 0);
         Assert.True(alaron.TakeDamage(alaron.Hp + 10));
         Assert.Equal(10, alaron.Hp);
@@ -143,7 +141,7 @@ public sealed class MagicTests
     [Fact]
     public void DyingOutsideABattleLosesThePotionsButNotTheSpells()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         Cast(alaron, MagicData.Haste, 3);
         alaron.ApplyPotionEffect(PotionId(BasePotion.Clarity), 0, 1000);
 
@@ -157,7 +155,7 @@ public sealed class MagicTests
     public void ADeadCharactersBuffIsntTakenBack()
     {
         // Entity.SubStat does nothing to the dead, so dying under Endurance keeps its base raised, as the original's does.
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         var endurance = alaron.Stats.Base(Stat.Endurance);
         var effect = Cast(alaron, MagicData.Endurance, 2);
         alaron.TakeDamage(alaron.Hp);
@@ -168,7 +166,7 @@ public sealed class MagicTests
     [Fact]
     public void PoisonTakesHalfALevelOfEnduranceARound()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         var endurance = alaron.Stats.Modified(Stat.Endurance);
         Cast(alaron, MagicData.Poison, 5);
         var aged = alaron.AgeRound(null, null, PartOfDay.Midday, new Lcg());
@@ -180,7 +178,7 @@ public sealed class MagicTests
     [Fact]
     public void PhotosynthesisHealsItsMarginByDayOnly()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         alaron.TakeDamage(20);
         Cast(alaron, MagicData.Photosynthesis, 3, margin: 4);
         var hp = alaron.Hp;
@@ -193,7 +191,7 @@ public sealed class MagicTests
     [Fact]
     public void AWebIsEscapedByAD100UnderTwiceStrengthAndOtherwiseHurts()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         var strength = alaron.Stats.Modified(Stat.Strength);
         Cast(alaron, MagicData.WebOfStarlight, 3);
         // A roll at twice Strength holds, and 2d6 follow.
@@ -208,7 +206,7 @@ public sealed class MagicTests
     [Fact]
     public void WraithTouchDrainsADrawnStatUntilItEnds()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         var dexterity = alaron.Stats.Base(Stat.Dexterity);
         // The third of Intelligence, Willpower, Dexterity and Strength, then 2d6 = 7.
         var effect = Cast(alaron, MagicData.WraithTouch, 8, random: new ScriptedRandom(RandomFor.D(4, 3), RandomFor.D(6, 3), RandomFor.D(6, 4)));
@@ -223,7 +221,7 @@ public sealed class MagicTests
     public void ABattlesEndClearsSpellsAndPutsTheWornEnchantmentBack()
     {
         var amulet = ItemData.NewItem(5, ItemKind.Amulet) with { Bonuses = ItemData.Enchants(MagicData.Haste.Id) };
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         alaron.Equipment.EquipGear(ItemData.Inst(amulet));
         var worn = Assert.Single(alaron.Effects);
         Assert.True(worn.Worn);
@@ -241,7 +239,7 @@ public sealed class MagicTests
     [Fact]
     public void HasteAndStellarGravityChangeTheRadiusInTurn()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         Cast(alaron, MagicData.StellarGravity, 5);
         Cast(alaron, MagicData.Haste, 3);
         var combatant = BattleCombatant(alaron);
@@ -290,7 +288,7 @@ public sealed class MagicTests
     [Fact]
     public void AWardAddsItsMagnitudeAgainstItsSchoolOnly()
     {
-        var alaron = Alaron();
+        var alaron = ItemData.Alaron();
         Cast(alaron, MagicData.VsNaming, 2);
         Assert.Equal(12, Casting.Ward(alaron, BaseSchools.Naming));
         Assert.Equal(0, Casting.Ward(alaron, BaseSchools.Star));

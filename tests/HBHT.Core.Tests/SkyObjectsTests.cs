@@ -9,19 +9,17 @@ namespace HBHT.Core.Tests;
 
 public class SkyObjectsTests
 {
-    private static RecordId Image(int n) => RecordId.Hex(RecordTypes.Image, n);
-
     private static readonly Rgba White = new(250, 250, 250, 250);
 
     /// <summary>A sky like the ROM's: two stars, the sun, the moon, two clouds and two flare pieces.</summary>
     private static SkyRecord Sky() => new(
         RecordId.Decimal(RecordTypes.Sky, 0),
-        new SkyBody(Image(0x1A2), 1, 90, White),
-        new SkyBody(Image(0x198), 1, 0, White),
-        new MoonImages(Image(0x194), Image(0x379F), Image(0x195), Image(0x37A0), Image(0x196), Image(0x198)),
-        [new SkyStar(Image(0x1A1), 0.19f, 10, 90, White), new SkyStar(Image(0x1A1), 0.19f, 10, 270, White)],
-        [new Cloud(Image(0x18F), 0, -530, 255, 0.2f), new Cloud(Image(0x190), 0, 530, 255, 0.4f)],
-        [new FlarePiece(Image(0x192), 1, 5.02f, new Rgba(250, 250, 250, 50)), new FlarePiece(Image(0x193), 0.5f, 1.12f, new Rgba(250, 250, 250, 50))]);
+        new SkyBody(RecordIds.Image(0x1A2), 1, 90, White),
+        new SkyBody(RecordIds.Image(0x198), 1, 0, White),
+        new MoonImages(RecordIds.Image(0x194), RecordIds.Image(0x379F), RecordIds.Image(0x195), RecordIds.Image(0x37A0), RecordIds.Image(0x196), RecordIds.Image(0x198)),
+        [new SkyStar(RecordIds.Image(0x1A1), 0.19f, 10, 90, White), new SkyStar(RecordIds.Image(0x1A1), 0.19f, 10, 270, White)],
+        [new Cloud(RecordIds.Image(0x18F), 0, -530, 255, 0.2f), new Cloud(RecordIds.Image(0x190), 0, 530, 255, 0.4f)],
+        [new FlarePiece(RecordIds.Image(0x192), 1, 5.02f, new Rgba(250, 250, 250, 50)), new FlarePiece(RecordIds.Image(0x193), 0.5f, 1.12f, new Rgba(250, 250, 250, 50))]);
 
     private static Vector2 Size(RecordId image) => image.Key switch
     {
@@ -61,12 +59,12 @@ public class SkyObjectsTests
         var objects = new SkyObjects(Sky());
         var sprites = new List<SkySprite>();
         objects.Draw(sprites, At(12), Vector3.UnitX, Vector3.One, Size);
-        Assert.DoesNotContain(sprites, s => s.Image == Image(0x1A1));
+        Assert.DoesNotContain(sprites, s => s.Image == RecordIds.Image(0x1A1));
 
         sprites.Clear();
         objects.Twinkle(new Lcg(1), 3 / 24f);
         objects.Draw(sprites, At(3), Vector3.UnitX, Vector3.One, Size);
-        var star = Assert.Single(sprites, s => s.Image == Image(0x1A1));
+        var star = Assert.Single(sprites, s => s.Image == RecordIds.Image(0x1A1));
         // Twinkling in greys, brighter the lower the sun: at 03:00 it's 45° down, so alpha × sin 45°.
         Assert.Equal(star.Color.X, star.Color.Y);
         Assert.InRange(star.Color.X, 160 / 255f, 1);
@@ -98,7 +96,7 @@ public class SkyObjectsTests
         var color = new Vector3(0.9f, 0.6f, 0.3f);
         objects.Draw(sprites, At(6), Vector3.UnitX, color, Size);
 
-        var sun = Assert.Single(sprites, s => s.Image == Image(0x1A2));
+        var sun = Assert.Single(sprites, s => s.Image == RecordIds.Image(0x1A2));
         Assert.Equal(color, sun.Color, new Tolerance());
         Near(new Vector2(160, 120), sun.At);
         Near(new Vector2(192, 152), objects.SunMiddle);
@@ -125,7 +123,7 @@ public class SkyObjectsTests
     public void ANewGameStartsUnderANewMoon()
     {
         Assert.Equal((0, false), Calendars.NewGame().Moon);
-        Assert.Equal(Image(0x194), SkyObjects.MoonImage(Sky().MoonPhases, Calendars.NewGame().Moon));
+        Assert.Equal(RecordIds.Image(0x194), SkyObjects.MoonImage(Sky().MoonPhases, Calendars.NewGame().Moon));
         // Day 8 turns from quarter to crescent at noon.
         Assert.Equal((2, true), Calendars.On(0, 1, 1, 11).Moon);
         Assert.Equal((1, true), Calendars.On(0, 1, 1, 12).Moon);
