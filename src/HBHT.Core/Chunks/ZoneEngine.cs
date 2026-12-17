@@ -7,6 +7,7 @@ using HBHT.Core.MapObjects;
 using HBHT.Core.Particles;
 using HBHT.Core.Physics;
 using HBHT.Core.Sky;
+using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Chunks;

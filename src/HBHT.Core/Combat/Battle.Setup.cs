@@ -99,7 +99,7 @@ public sealed partial class Battle
         _rules = rules;
         _ai = Game.Plugins.Get<AiRecord>(rules.Ai ?? throw new InvalidOperationException("The combat record names no AI (docs/systems/combat-ai.md#the-ai-record), which every battle needs."));
         Grid.Init(Arena.Chunk);
-        Grid.Fill(World, Arena.Origin, Chunks.ChunkKey.Of(Arena.Chunk));
+        Grid.Fill(World, Arena.Origin, ChunkKey.Of(Arena.Chunk));
         // BattleSetup's source says whether the party may flee, before the bosses and the battle's own rules.
         CanFlee = Setup.CanFleeBy(rules.Fleeing);
         var roll = Approach.Ambush ? AmbushRoll(Game.Party, random) : null;

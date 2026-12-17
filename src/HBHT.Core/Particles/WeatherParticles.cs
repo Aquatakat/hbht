@@ -4,6 +4,7 @@ using HBHT.Core.Chunks;
 using HBHT.Core.Physics;
 using HBHT.Core.Rng;
 using HBHT.Core.Scenes;
+using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Particles;

@@ -165,7 +165,7 @@ public sealed class LazyLoadingTests : IDisposable
         var gwernia = Id("aidyn:mapset/8");
 
         Assert.Equal(Id("aidyn:chunk/8/C05"), index.At(gwernia, 3, 5));
-        Assert.Equal(new ChunkCell(Id("aidyn:mapset/0"), 0, 13), index.CellOf(Id("aidyn:chunk/0/0_13")));
+        Assert.Equal(new ChunkKey(Id("aidyn:mapset/0"), 0, 13), index.CellOf(Id("aidyn:chunk/0/0_13")));
         Assert.Equal([Id("aidyn:chunk/8/C05"), Id("aidyn:chunk/8/D06")], index.In(gwernia));
         Assert.Null(index.At(gwernia, 9, 9));
         Assert.All(set.IdsOf(RecordTypes.Chunk), id => Assert.False(set.IsRead(id)));
@@ -188,7 +188,7 @@ public sealed class LazyLoadingTests : IDisposable
         var isle = Id("mymod:chunk/hermit_isle");
 
         Assert.Equal(isle, index.At(Id("aidyn:mapset/8"), 9, 9));
-        Assert.Equal(new ChunkCell(Id("aidyn:mapset/8"), 9, 9), index.CellOf(isle));
+        Assert.Equal(new ChunkKey(Id("aidyn:mapset/8"), 9, 9), index.CellOf(isle));
         Assert.Equal([Id("aidyn:chunk/8/C05"), Id("aidyn:chunk/8/D06"), isle], index.In(Id("aidyn:mapset/8")));
         Assert.Equal("mymod:mapobject/hermit_isle/3", ChunkRecord.ObjectId(isle, 3).ToString());
         Assert.IsType<SavePointObject>(ChunkRecord.Find(set, ChunkRecord.ObjectId(isle, 3)));
