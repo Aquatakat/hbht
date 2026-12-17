@@ -36,15 +36,11 @@ public sealed class DrivenNodes
             if (!animation.TryGetProperty("name", out var nameProperty) || nameProperty.GetString() is not { } name)
                 continue;
             var paths = new Dictionary<int, HashSet<string>>();
-            foreach (var channel in animation.GetProperty("channels").EnumerateArray())
+            foreach (var channel in GlbReader.Channels(animation))
             {
-                var target = channel.GetProperty("target");
-                if (!target.TryGetProperty("node", out var n))
-                    continue;
-                var node = n.GetInt32();
-                if (!paths.TryGetValue(node, out var set))
-                    paths[node] = set = [];
-                set.Add(target.GetProperty("path").GetString()!);
+                if (!paths.TryGetValue(channel.Node, out var set))
+                    paths[channel.Node] = set = [];
+                set.Add(channel.Path);
             }
             byAnimation[name] = [.. paths.OrderBy(p => p.Key).Select(p => Driven(nodes[p.Key], p.Value))];
         }
@@ -54,23 +50,10 @@ public sealed class DrivenNodes
     private static DrivenNode Driven(JsonElement node, HashSet<string> paths)
     {
         var name = node.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+        var rest = GlbReader.Rest(node);
         return new DrivenNode(name,
-            paths.Contains("translation") ? Vector(node, "translation", Vector3.Zero) : null,
-            paths.Contains("rotation") ? Rotation(node) : null,
-            paths.Contains("scale") ? Vector(node, "scale", Vector3.One) : null);
-    }
-
-    private static Vector3 Vector(JsonElement node, string key, Vector3 fallback)
-    {
-        if (!node.TryGetProperty(key, out var v))
-            return fallback;
-        return new Vector3(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle());
-    }
-
-    private static Quaternion Rotation(JsonElement node)
-    {
-        if (!node.TryGetProperty("rotation", out var r))
-            return Quaternion.Identity;
-        return new Quaternion(r[0].GetSingle(), r[1].GetSingle(), r[2].GetSingle(), r[3].GetSingle());
+            paths.Contains(GlbReader.Translation) ? rest.Translation : null,
+            paths.Contains(GlbReader.Rotation) ? rest.Rotation : null,
+            paths.Contains(GlbReader.Scale) ? rest.Scale : null);
     }
 }

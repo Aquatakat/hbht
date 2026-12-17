@@ -95,7 +95,7 @@ public sealed partial class GameSessionTests
         var heading = Vector2.Normalize(way[1] - way[0]);
         var start = way[0] + new Vector2(-heading.Y, heading.X) * side;
         var player = new PlayerMotion(origin + new Vector3(start.X, PlayerMotion.Radius + 0.01f, start.Y), heading) { Movement = movement };
-        var animation = ActorMotion.For(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
+        var animation = ActorMotion.AsDrawn(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
         for (var i = 0; i < 10; i++)
             player.Step(world, new MoveInput(Vector2.Zero), heading, animation);
         var next = 1;

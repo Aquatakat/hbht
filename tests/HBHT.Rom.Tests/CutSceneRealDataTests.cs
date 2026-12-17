@@ -92,7 +92,7 @@ public sealed class CutSceneRealDataTests(Na10Import fixture, ITestOutputHelper 
         IActorMotion Motion(CutSceneActor actor)
         {
             if (!motions.TryGetValue(actor, out var motion))
-                motions[actor] = motion = (IActorMotion?)ActorMotion.For(plugins, plugins.Get<ActorRecord>(actor.Look.Actor), new Core.Rng.Lcg(1)) ?? IActorMotion.Still;
+                motions[actor] = motion = (IActorMotion?)ActorMotion.AsDrawn(plugins, plugins.Get<ActorRecord>(actor.Look.Actor), new Core.Rng.Lcg(1)) ?? IActorMotion.Still;
             return motion;
         }
         scene.Start();
@@ -170,7 +170,7 @@ public sealed class CutSceneRealDataTests(Na10Import fixture, ITestOutputHelper 
         IActorMotion Motion(CutSceneActor actor)
         {
             if (!motions.TryGetValue(actor, out var motion))
-                motions[actor] = motion = ActorMotion.For(plugins, plugins.Get<ActorRecord>(actor.Look.Actor), new Core.Rng.Lcg(1))!;
+                motions[actor] = motion = ActorMotion.AsDrawn(plugins, plugins.Get<ActorRecord>(actor.Look.Actor), new Core.Rng.Lcg(1))!;
             return motion;
         }
         scene.Start();

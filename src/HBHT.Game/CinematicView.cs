@@ -64,7 +64,7 @@ public partial class CinematicView : SubViewportContainer
             _camera.MakeCurrent();
         }
         _player = Nodes.FindAll<AnimationPlayer>(scene).FirstOrDefault();
-        _animation = SceneNames.Animation(Convert.ToInt32(shot.Animation.Key, 16));
+        _animation = SceneNames.Animation(shot.Animation);
         if (_player is not null && _player.HasAnimation(_animation))
         {
             // Posed here by the shot's time, not Godot's clock.

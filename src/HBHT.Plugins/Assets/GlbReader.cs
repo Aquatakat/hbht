@@ -1,7 +1,16 @@
 using System.Buffers.Binary;
+using System.Numerics;
 using System.Text.Json;
 
 namespace HBHT.Plugins.Assets;
+
+/// <summary>One channel of a glTF animation: the node it drives, which of the node's <see cref="GlbReader.Translation"/>,
+/// <see cref="GlbReader.Rotation"/> or <see cref="GlbReader.Scale"/> it drives, and its sampler's output accessor, its keys
+/// (<see cref="GlbReader.Floats"/>).</summary>
+public readonly record struct GlbChannel(int Node, string Path, int Keys);
+
+/// <summary>A glTF node's rest transform, each part at glTF's default where the node leaves it out.</summary>
+public readonly record struct GlbRest(Vector3 Translation, Quaternion Rotation, Vector3 Scale);
 
 /// <summary>
 /// A binary glTF (<c>.glb</c>) the importer wrote, open for reading: the header's chunks, the JSON, and the float and
@@ -48,6 +57,31 @@ public sealed class GlbReader : IDisposable
     public JsonElement? Scene =>
         Root.TryGetProperty("scenes", out var scenes) && scenes.GetArrayLength() > 0
             ? scenes[Root.TryGetProperty("scene", out var index) ? index.GetInt32() : 0] : null;
+
+    /// <summary>An animation channel's paths, the transform parts it can drive.</summary>
+    public const string Translation = "translation", Rotation = "rotation", Scale = "scale";
+
+    /// <summary>The channels of one of the file's animations that drive a node, in the file's order.</summary>
+    public static IEnumerable<GlbChannel> Channels(JsonElement animation)
+    {
+        var samplers = animation.GetProperty("samplers");
+        foreach (var channel in animation.GetProperty("channels").EnumerateArray())
+        {
+            var target = channel.GetProperty("target");
+            if (!target.TryGetProperty("node", out var node))
+                continue;
+            yield return new GlbChannel(node.GetInt32(), target.GetProperty("path").GetString()!,
+                samplers[channel.GetProperty("sampler").GetInt32()].GetProperty("output").GetInt32());
+        }
+    }
+
+    /// <summary>A node's rest transform, from its <c>translation</c>, <c>rotation</c> and <c>scale</c>.</summary>
+    public static GlbRest Rest(JsonElement node) => new(
+        node.TryGetProperty(Translation, out var t) ? Vec3(t) : Vector3.Zero,
+        node.TryGetProperty(Rotation, out var r) ? new Quaternion(r[0].GetSingle(), r[1].GetSingle(), r[2].GetSingle(), r[3].GetSingle()) : Quaternion.Identity,
+        node.TryGetProperty(Scale, out var s) ? Vec3(s) : Vector3.One);
+
+    private static Vector3 Vec3(JsonElement v) => new(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle());
 
     /// <summary>A float accessor's values, a vertex or sample at a time (the accessor's type gives the width: 1, 2, 3 or 4), honouring its view's stride.</summary>
     public float[] Floats(int accessorIndex)

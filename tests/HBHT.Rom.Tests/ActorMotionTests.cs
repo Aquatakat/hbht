@@ -35,7 +35,7 @@ public sealed class ActorMotionTests(Na10Import fixture)
     [InlineData(0x3019, "159,27,27,23,43,43,219,159,219,99,139,139")]
     public void StatesLastAsLongAsTheRuntimesClips(int actor, string lengths)
     {
-        var motion = ActorMotion.For(Plugins, Actor(RecordId.Hex(RecordTypes.Actor, actor)), new Lcg(0))!;
+        var motion = ActorMotion.AsDrawn(Plugins, Actor(RecordId.Hex(RecordTypes.Actor, actor)), new Lcg(0))!;
         var machine = motion.Machine;
         Assert.Equal(lengths, string.Join(",", Enumerable.Range(0, machine.Actor.States.Count).Select(machine.Length)));
     }
@@ -76,7 +76,7 @@ public sealed class ActorMotionTests(Na10Import fixture)
     [Fact]
     public void ABodyWalksByItsAnimationAsTheRuntimeMovedIt()
     {
-        var motion = ActorMotion.For(Plugins, Actor(Alaron), new Lcg(0))!;
+        var motion = ActorMotion.AsDrawn(Plugins, Actor(Alaron), new Lcg(0))!;
         var body = new Body(new Vector3(0, 100, 0), 0.5f) { Heading = Vector2.UnitY };
         var world = new CollisionWorld();
         var last = WalkTick(Walk.Length - 1);
@@ -139,8 +139,8 @@ public sealed class ActorMotionTests(Na10Import fixture)
     {
         int[] States(IRandom rolls, IRandom? beside = null)
         {
-            var motion = ActorMotion.For(Plugins, Actor(Brenna), rolls)!;
-            var other = beside is null ? null : ActorMotion.For(Plugins, Actor(RecordId.Hex(RecordTypes.Actor, 0x2CC0)), beside)!;
+            var motion = ActorMotion.AsDrawn(Plugins, Actor(Brenna), rolls)!;
+            var other = beside is null ? null : ActorMotion.AsDrawn(Plugins, Actor(RecordId.Hex(RecordTypes.Actor, 0x2CC0)), beside)!;
             var states = new int[12000];
             for (var i = 0; i < states.Length; i++)
             {

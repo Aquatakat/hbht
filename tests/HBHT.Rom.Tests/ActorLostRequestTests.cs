@@ -25,11 +25,11 @@ public sealed class ActorLostRequestTests(Na10Import fixture, ITestOutputHelper 
         public uint Next() => 0;
     }
 
-    private int Length(ActorRecord actor, int state) => ActorMotion.For(Plugins, actor, new FirstBranch())!.Machine.Length(state);
+    private int Length(ActorRecord actor, int state) => ActorMotion.AsDrawn(Plugins, actor, new FirstBranch())!.Machine.Length(state);
 
     private ActorStateMachine Machine(ActorRecord actor, int state, int clock, bool keeps)
     {
-        var lengths = ActorMotion.For(Plugins, actor, new FirstBranch())!.Machine;
+        var lengths = ActorMotion.AsDrawn(Plugins, actor, new FirstBranch())!.Machine;
         var machine = new ActorStateMachine(actor, lengths.Length, new FirstBranch()) { KeepsLostRequests = keeps };
         machine.Enter(state);
         for (var i = 1; i < clock; i++)
@@ -84,7 +84,7 @@ public sealed class ActorLostRequestTests(Na10Import fixture, ITestOutputHelper 
     {
         var actors = Plugins.All<EntityRecord>(RecordTypes.Entity)
             .Where(e => e.Sheet is not null && e.Body is not null).Select(e => e.Body!.Actor).Distinct().OrderBy(a => a.ToString())
-            .Select(id => Plugins.TryGet<ActorRecord>(id)).Where(a => a is not null && ActorMotion.For(Plugins, a, new FirstBranch()) is not null).ToList();
+            .Select(id => Plugins.TryGet<ActorRecord>(id)).Where(a => a is not null && ActorMotion.AsDrawn(Plugins, a, new FirstBranch()) is not null).ToList();
         int ties = 0, withInterrupt = 0, sameState = 0, endsOnAny = 0;
         var tied = new HashSet<RecordId>();
         foreach (var actor in actors)

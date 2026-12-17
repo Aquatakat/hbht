@@ -41,7 +41,7 @@ public sealed partial class GameSessionTests
         IActorMotion? Motion(CutSceneActor actor)
         {
             if (!motions.TryGetValue(actor, out var motion))
-                motions[actor] = motion = ActorMotion.For(Data.Set, Data.Set.Get<ActorRecord>(actor.Look.Actor), new Lcg(0));
+                motions[actor] = motion = ActorMotion.AsDrawn(Data.Set, Data.Set.Get<ActorRecord>(actor.Look.Actor), new Lcg(0));
             return motion;
         }
         var profile = Data.Set.Get<EntityRecord>(Ids.Alaron).Sounds!;

@@ -29,6 +29,12 @@ public readonly record struct RecordId
     public override string ToString() => $"{Namespace}:{Type}/{Key}";
 
     /// <summary>
+    /// The number a hex key spells (<see cref="Hex"/>'s, <c>0x</c> and four digits), such as a Borg's archive index. A key that
+    /// isn't hex, a mod's name, throws <see cref="FormatException"/>.
+    /// </summary>
+    public int HexValue => Convert.ToInt32(Key, 16);
+
+    /// <summary>
     /// A base-game record keyed by an archive index or a u16 <c>ItemID</c>: <c>0x</c> and four uppercase hex digits
     /// (<see cref="KeyKind.Db"/> and <see cref="KeyKind.Borg"/>). A type keyed otherwise is an <see cref="ArgumentException"/>.
     /// </summary>

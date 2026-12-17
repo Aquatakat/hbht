@@ -31,7 +31,7 @@ public sealed partial class GameSessionTests
             var (world, origin) = Loaded(0, "Q25", from);
             var way = Vector2.Normalize(toward - new Vector2(from.X, from.Z));
             var player = new PlayerMotion(origin + from, way) { Movement = MovementMode.Modern, Pace = pace };
-            var run = ActorMotion.For(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
+            var run = ActorMotion.AsDrawn(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
             for (var i = 0; i < 600; i++)
             {
                 player.Step(world, new MoveInput(new Vector2(0, 1)), way, run);
@@ -51,7 +51,7 @@ public sealed partial class GameSessionTests
         var (world, origin) = Loaded(0, "Q25", new Vector3(88.3f, -1.2f, 48.0f));
         var way = Vector2.Normalize(new Vector2(98.5f - 88.3f, 44.3f - 48.0f));
         var player = new PlayerMotion(origin + new Vector3(88.3f, -1.2f, 48.0f), way) { Movement = MovementMode.Modern, Pace = pace };
-        var run = ActorMotion.For(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
+        var run = ActorMotion.AsDrawn(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
         for (var i = 0; i < 20; i++)
             player.Step(world, new MoveInput(Vector2.Zero), way, run);
         for (var i = 0; i < 300 && Vector2.Distance(Local(player, origin), new Vector2(98.5f, 44.3f)) > 0.5f; i++)
@@ -73,7 +73,7 @@ public sealed partial class GameSessionTests
         var (world, origin) = Loaded(11, "A01", new Vector3(17.5f, 0.6f, 22.2f));
         var way = -Vector2.UnitX;
         var player = new PlayerMotion(origin + new Vector3(17.5f, 0.6f, 22.2f), way) { Movement = movement };
-        var run = ActorMotion.For(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
+        var run = ActorMotion.AsDrawn(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
         for (var i = 0; i < 20; i++)
             player.Step(world, new MoveInput(Vector2.Zero), way, run);
         var top = 0f;
@@ -107,7 +107,7 @@ public sealed partial class GameSessionTests
         // narrowing to less than his width held him 0.26 short of the top while faces kept him his whole radius off.
         var (world, origin) = Loaded(6, "E05", new Vector3(60, 6, 50));
         var chunk = Data.Set.ChunksIn(RecordId.Decimal(RecordTypes.MapSet, 6)).Single(c => c.Name == "E05");
-        var run = ActorMotion.For(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
+        var run = ActorMotion.AsDrawn(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
         foreach (var rules in new[] { ModernRules.Default, ModernRules.Default with { WallFace = 1 } })
         foreach (var (index, foot, top) in E05Ramps)
         foreach (var side in new[] { -0.4f, 0f, 0.4f })
@@ -159,7 +159,7 @@ public sealed partial class GameSessionTests
         // normal Y 0.44 and 0.34, too steep for ground: he climbs it as a step (ModernRules.SlopeStep), straight or slanting,
         // as the original's sphere is pushed up it.
         var (world, origin) = Loaded(0, "E15", new Vector3(22, -27.3f, 11.5f));
-        var run = ActorMotion.For(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
+        var run = ActorMotion.AsDrawn(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
         foreach (var rules in new[] { ModernRules.Default, ModernRules.Default with { SlopeStep = 0 } })
         foreach (var (from, to) in new (Vector2, Vector2)[]
                  { (new(19.5f, 11.5f), new(19.5f, 5)), (new(21.5f, 11.5f), new(21.5f, 5)), (new(23.5f, 11.5f), new(23.5f, 5)),
@@ -390,7 +390,7 @@ public sealed partial class GameSessionTests
     private (PlayerMotion Player, ActorMotion Run) StandingOnFlat(ModernRules rules, Vector2 heading)
     {
         var player = new PlayerMotion(new Vector3(0, 0.6f, 0), heading) { Movement = MovementMode.Modern, Rules = rules };
-        var run = ActorMotion.For(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
+        var run = ActorMotion.AsDrawn(Data.Set, Data.Set.Get<ActorRecord>(AlaronActor), new Lcg(0))!;
         for (var i = 0; i < 20; i++)
             player.Step(Flat, new MoveInput(Vector2.Zero), heading, run);
         return (player, run);

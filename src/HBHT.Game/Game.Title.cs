@@ -145,7 +145,7 @@ public partial class Game
             scene.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
             driver.AddChild(scene);
             var player = Nodes.FindAll<AnimationPlayer>(scene).FirstOrDefault();
-            var animation = SceneNames.Animation(Convert.ToInt32(flycam.Animation.Key, 16));
+            var animation = SceneNames.Animation(flycam.Animation);
             if (player is not null && player.HasAnimation(animation))
             {
                 player.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;

@@ -1,0 +1,81 @@
+namespace HBHT.Plugins.Assets;
+
+/// <summary>
+/// A scene's glTF binary, parsed once for what Godot's importer doesn't keep: its <see cref="SceneExtras"/>, the actor clips of
+/// a root transform, its transforms (<see cref="SceneSkeleton"/>) and what its animations drive (<see cref="DrivenNodes"/>), each
+/// read once as it's first asked for. The core's <c>ActorScenes</c> holds one per scene for a plugin set, and the views'
+/// <c>GlbScene</c> is one. Safe across threads. The owner disposes it.
+/// </summary>
+public class SceneAsset : IDisposable
+{
+    private readonly Dictionary<int, ActorClips> _clips = [];
+    private SceneSkeleton? _skeleton;
+    private DrivenNodes? _driven;
+
+    protected SceneAsset(byte[] glb)
+    {
+        Bytes = glb;
+        Reader = GlbReader.Parse(glb);
+        Extras = SceneExtras.Read(Reader);
+    }
+
+    /// <summary>Parses a binary glTF. Throws <see cref="InvalidDataException"/> if it isn't one.</summary>
+    public static SceneAsset Parse(byte[] glb) => new(glb);
+
+    /// <summary>The binary, for Godot's own glTF import.</summary>
+    public byte[] Bytes { get; }
+
+    /// <summary>The binary's JSON and accessors.</summary>
+    public GlbReader Reader { get; }
+
+    /// <summary>What the importer keeps in the scene's extras.</summary>
+    public SceneExtras Extras { get; }
+
+    /// <summary>Whether the binary has geometry, which a scene with none doesn't (and Godot's reader warns about).</summary>
+    public bool HasBinaryChunk => Reader.HasBinaryChunk;
+
+    /// <summary>
+    /// Whether an actor of the scene has an animator in the views, and so a motion in the core: the scene has a glTF animation,
+    /// which Godot gives an animation player, or still animations.
+    /// </summary>
+    public bool HasAnimator =>
+        Extras.StillAnimations.Count > 0 || Reader.Root.TryGetProperty("animations", out var animations) && animations.GetArrayLength() > 0;
+
+    /// <summary>The scene's animations for an actor rooted at <paramref name="rootTransform"/>, read once.</summary>
+    public ActorClips Clips(int rootTransform)
+    {
+        // Under a lock, as scenery is built off the main thread too, and battles' bodies side by side.
+        lock (_clips)
+        {
+            if (!_clips.TryGetValue(rootTransform, out var clips))
+                _clips[rootTransform] = clips = ActorClips.Read(Reader, Extras, rootTransform);
+            return clips;
+        }
+    }
+
+    /// <summary>The scene's transforms, which the core poses a locator by, read once.</summary>
+    public SceneSkeleton Skeleton
+    {
+        get
+        {
+            lock (_clips)
+                return _skeleton ??= SceneSkeleton.Read(Reader);
+        }
+    }
+
+    /// <summary>What each of the scene's animations drives, with the nodes' rest values, read once (the views' <c>TransformTracks</c>).</summary>
+    public DrivenNodes Driven
+    {
+        get
+        {
+            lock (_clips)
+                return _driven ??= DrivenNodes.Read(Reader);
+        }
+    }
+
+    public void Dispose()
+    {
+        Reader.Dispose();
+        GC.SuppressFinalize(this);
+    }
+}

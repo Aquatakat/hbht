@@ -98,7 +98,7 @@ public sealed class ActorAnimator : IActorMotion
     /// <paramref name="rolls"/>. Returns null if the scene has no animations, still or moving.
     /// </summary>
     public static ActorAnimator? Create(Node3D instance, ActorRecord actor, GlbScene glb, IRandom rolls) =>
-        Find<AnimationPlayer>(instance) is null && glb.Extras.StillAnimations.Count == 0 ? null : Create(instance, MotionFor(actor, glb, rolls), glb);
+        !glb.HasAnimator ? null : Create(instance, MotionFor(actor, glb, rolls), glb);
 
     /// <summary>
     /// An animator for an instance of the actor's scene that poses it as <paramref name="motion"/> plays, a motion made
@@ -116,8 +116,7 @@ public sealed class ActorAnimator : IActorMotion
     /// Whether an actor's scene has an animator (<see cref="Create(Node3D, ActorRecord, GlbScene, IRandom)"/>), from its glTF
     /// alone, before Godot has read it: it has animations, which Godot gives an animation player, or still animations.
     /// </summary>
-    public static bool Animated(GlbScene glb) =>
-        glb.Extras.StillAnimations.Count > 0 || glb.Reader.Root.TryGetProperty("animations", out var animations) && animations.GetArrayLength() > 0;
+    public static bool Animated(GlbScene glb) => glb.HasAnimator;
 
     /// <summary>The core's motion for an actor, starting in its initial state, whose branches roll on <paramref name="rolls"/>.</summary>
     public static ActorMotion MotionFor(ActorRecord actor, GlbScene glb, IRandom rolls) => new(actor, glb.Clips(actor.RootTransform), rolls);
@@ -311,7 +310,7 @@ public sealed class ActorAnimator : IActorMotion
         if (_player is null || !animation.Has)
         {
             // A still animation leaves the scene as it is.
-            if (_warned != index && !_still.Contains(Convert.ToInt32(state.Animation.Key, 16)))
+            if (_warned != index && !_still.Contains(state.Animation.HexValue))
                 GD.PushWarning($"{Machine.Actor.Id} has no animation {animation.Name}.");
             _warned = index;
             return;
@@ -336,7 +335,9 @@ public sealed class ActorAnimator : IActorMotion
 
     /// <summary>
     /// Zeroes a root transform's position, as the original draws it, and returns the position it had.
-    /// With its position zeroed, a pivot-rotate transform's translation is −(pivot × scale) rotated.
+    /// With its position zeroed, a pivot-rotate transform's translation is −(pivot × scale) rotated. The core's
+    /// <see cref="ActorClips"/> (the root's motion) and <see cref="SceneSkeleton.Locator"/> (the held root) turn the pivot the same
+    /// way: change the three together.
     /// </summary>
     public static Vector3 HoldRoot(Node3D root, Vector3 pivot)
     {
@@ -347,7 +348,7 @@ public sealed class ActorAnimator : IActorMotion
     }
 
     /// <summary>The name the importer gives a state's animation in the scene's glTF.</summary>
-    public static string AnimationName(ActorState state) => SceneNames.Animation(Convert.ToInt32(state.Animation.Key, 16));
+    public static string AnimationName(ActorState state) => SceneNames.Animation(state.Animation);
 
     private static T? Find<T>(Node root) where T : Node => FindNode(root, n => n is T) as T;
 

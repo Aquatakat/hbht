@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Text.Json;
 
 namespace HBHT.Plugins.Assets;
 
@@ -54,8 +53,9 @@ public sealed class SceneSkeleton
             for (var i = 0; i < parents.Length; i++)
             {
                 var n = array[i];
+                var rest = GlbReader.Rest(n);
                 nodes.Add(new Node(n.TryGetProperty("name", out var name) ? name.GetString() ?? "" : "", parents[i],
-                    Vector(n, "translation", Vector3.Zero), Rotation(n), Vector(n, "scale", Vector3.One)));
+                    rest.Translation, rest.Rotation, rest.Scale));
             }
         }
         var animations = new Dictionary<int, Dictionary<int, Channels>>();
@@ -65,21 +65,16 @@ public sealed class SceneSkeleton
             {
                 if (!animation.TryGetProperty("extras", out var extras) || !extras.TryGetProperty(ExtrasKeys.Borg6, out var borg6))
                     continue;
-                var samplers = animation.GetProperty("samplers");
                 var driven = new Dictionary<int, Channels>();
-                foreach (var channel in animation.GetProperty("channels").EnumerateArray())
+                foreach (var channel in GlbReader.Channels(animation))
                 {
-                    var target = channel.GetProperty("target");
-                    if (!target.TryGetProperty("node", out var node))
-                        continue;
-                    var keys = file.Floats(samplers[channel.GetProperty("sampler").GetInt32()].GetProperty("output").GetInt32());
-                    var at = node.GetInt32();
-                    var c = driven.GetValueOrDefault(at) ?? new Channels(null, null, null);
-                    driven[at] = target.GetProperty("path").GetString() switch
+                    var keys = file.Floats(channel.Keys);
+                    var c = driven.GetValueOrDefault(channel.Node) ?? new Channels(null, null, null);
+                    driven[channel.Node] = channel.Path switch
                     {
-                        "translation" => c with { Translation = keys },
-                        "rotation" => c with { Rotation = keys },
-                        "scale" => c with { Scale = keys },
+                        GlbReader.Translation => c with { Translation = keys },
+                        GlbReader.Rotation => c with { Rotation = keys },
+                        GlbReader.Scale => c with { Scale = keys },
                         _ => c,
                     };
                 }
@@ -128,6 +123,7 @@ public sealed class SceneSkeleton
                 if (c.Scale is { } ss)
                     s = Vec3(ss, key);
             }
+            // The held root, as ActorAnimator.HoldRoot zeroes it and ActorClips turns its pivot: change the three together.
             if (i == heldRoot)
                 t = -Vector3.Transform(pivot * s, r);
             world *= Matrix4x4.CreateScale(s) * Matrix4x4.CreateFromQuaternion(r) * Matrix4x4.CreateTranslation(t);
@@ -146,10 +142,4 @@ public sealed class SceneSkeleton
         var k = Math.Clamp(key, 0, keys.Length / 4 - 1) * 4;
         return Quaternion.Normalize(new Quaternion(keys[k], keys[k + 1], keys[k + 2], keys[k + 3]));
     }
-
-    private static Vector3 Vector(JsonElement node, string key, Vector3 fallback) =>
-        node.TryGetProperty(key, out var v) ? new Vector3(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle()) : fallback;
-
-    private static Quaternion Rotation(JsonElement node) =>
-        node.TryGetProperty("rotation", out var r) ? new Quaternion(r[0].GetSingle(), r[1].GetSingle(), r[2].GetSingle(), r[3].GetSingle()) : Quaternion.Identity;
 }
