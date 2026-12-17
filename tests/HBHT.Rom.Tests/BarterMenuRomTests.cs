@@ -100,7 +100,7 @@ public sealed class BarterMenuRomTests(Na10Import fixture)
         var chest = map.Objects.OfType<ContainerObject>().Single(c => c.Index == 111);
         Assert.Equal(RecordId.Parse("aidyn:loot/0x0839"), chest.Loot);
         var game = GameState.NewGame(Set);
-        var host = new LootHost();
+        var host = new RecordingMapObjectHost();
         var use = new HBHT.Core.MapObjects.MapObjectUse(game, MenuText.From(Set), host);
         var loaded = HBHT.Core.MapObjects.LoadedMap.Activate(map, Worlds.Chunk(), game.Flags, game.Memory, Kinds.Container, game.Party, new Lcg());
 
@@ -108,23 +108,6 @@ public sealed class BarterMenuRomTests(Na10Import fixture)
 
         var (loot, gold) = Assert.Single(host.Loots);
         return (game, loot, gold);
-    }
-
-    private sealed class LootHost : HBHT.Core.MapObjects.IMapObjectHost
-    {
-        public List<(ItemPile Loot, int Gold)> Loots { get; } = [];
-
-        public void Teleport(HBHT.Core.MapObjects.LoadedMap from, TeleporterObject teleporter) { }
-
-        public void OpenLoot(ItemPile loot, int gold) => Loots.Add((loot, gold));
-
-        public void StartScript(HBHT.Core.MapObjects.LoadedMap map, ScriptObject dialogue) { }
-
-        public void Animate(HBHT.Core.MapObjects.LoadedMap map, SceneObject actor, int request) { }
-
-        public void Changed(HBHT.Core.MapObjects.LoadedMap map, SceneObject scene) { }
-
-        public void Sound(HBHT.Core.Audio.OneShot sound) { }
     }
 
     [Fact]

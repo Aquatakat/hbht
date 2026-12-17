@@ -36,44 +36,7 @@ public class ProtagonistTests(Na10Import fixture)
         var game = GameState.NewGame(plugins);
         var start = GameStart.OfNewGame(plugins);
         var streamer = new ChunkStreamer(plugins, game, new CollisionWorld(), start.Set, new VisibleWorld());
-        return GameSession.Start(game, new Host(), new ZoneEngine(game, streamer), start);
-    }
-
-    private sealed class Host : ITrekHost
-    {
-        void ITransitionHost.Transition(Transition next)
-        {
-        }
-
-        void ITrekHost.Arrived()
-        {
-        }
-
-        void ITrekHost.ConversationChanged()
-        {
-        }
-
-        IRootMotion ITrekHost.Motion(Wanderer wanderer) => IActorMotion.Still;
-
-        void ITrekHost.Animate(LoadedMap map, SceneObject actor, int request)
-        {
-        }
-
-        void ITrekHost.Changed(LoadedMap map, SceneObject scene)
-        {
-        }
-
-        void ITrekHost.Log(string text)
-        {
-        }
-
-        void ITrekHost.Warn(string text)
-        {
-        }
-
-        void IScriptHost.Cue(ScriptCue cue)
-        {
-        }
+        return GameSession.Start(game, new NullTrekHost(), new ZoneEngine(game, streamer), start);
     }
 
     private static string Json<T>(T value) => JsonSerializer.Serialize(value, PluginJson.Options);

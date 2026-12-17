@@ -137,34 +137,6 @@ internal static class ConversationPlugins
     }
 }
 
-/// <summary>Records the cues a script sends.</summary>
-internal sealed class CueLog : IScriptHost
-{
-    public List<ScriptCue> Seen { get; } = [];
-
-    public void Cue(ScriptCue cue) => Seen.Add(cue);
-}
-
-/// <summary>Records which monster party A talked to.</summary>
-internal sealed class TalkHost : IMapObjectHost
-{
-    public List<PartyObject> Talks { get; } = [];
-
-    public void Teleport(LoadedMap from, TeleporterObject teleporter) { }
-
-    public void OpenLoot(ItemPile loot, int gold) { }
-
-    public void StartScript(LoadedMap map, ScriptObject dialogue) { }
-
-    public void Talk(LoadedMap map, PartyObject party) => Talks.Add(party);
-
-    public void Animate(LoadedMap map, SceneObject actor, int request) { }
-
-    public void Changed(LoadedMap map, SceneObject scene) { }
-
-    public void Sound(HBHT.Core.Audio.OneShot sound) { }
-}
-
 /// <summary>
 /// Talking to a wanderer, over a hand-made chunk of one party on flat ground, in a new game with small scripts of our own:
 /// how a conversation starts, what each press asks of the two talking, each tick, and its end.
@@ -730,19 +702,19 @@ public sealed class ConversationTests(Na10Import fixture)
 
     // Reaching a body with A.
 
-    private static MapObjectUse UseOver(GameState game, TalkHost host) => new(game, MenuText.From(game.Plugins), host);
+    private static MapObjectUse UseOver(GameState game, RecordingMapObjectHost host) => new(game, MenuText.From(game.Plugins), host);
 
     private static SavePointObject Spot(int index, Vector3 at, float radius = 10) => new(index, at, radius, null);
 
     private static NpcObject Party(Vector3 at) =>
         new(1, at, 20, null, RecordId.Hex(RecordTypes.Entity, 0x300), null, PartyFlags.None, ConversationPlugins.Talk);
 
-    private (MapObjectUse Use, LoadedMap Map, NpcObject Party, TalkHost Host) Reaching(Vector3 partyAt, params SavePointObject[] objects)
+    private (MapObjectUse Use, LoadedMap Map, NpcObject Party, RecordingMapObjectHost Host) Reaching(Vector3 partyAt, params SavePointObject[] objects)
     {
         var game = GameState.NewGame(Plugins);
         var party = Party(partyAt);
         var map = LoadedMap.Activate(TestChunk.Of(MapId, [party, .. objects]), Worlds.Chunk(), game.Flags, game.Memory, Kinds.Container, game.Party, new Lcg());
-        var host = new TalkHost();
+        var host = new RecordingMapObjectHost();
         return (UseOver(game, host), map, party, host);
     }
 

@@ -28,45 +28,23 @@ public sealed class TrekLoopTests(Na10Import fixture)
 
     private Na10Import.Loaded Data => fixture.Data;
 
-    private sealed class Host : ITrekHost
+    private sealed class Host : NullTrekHost
     {
         public int Arrivals { get; set; }
         public int ConversationChanges { get; set; }
 
-        void ITrekHost.Arrived() => Arrivals++;
+        public override void Arrived() => Arrivals++;
 
-        void ITrekHost.ConversationChanged() => ConversationChanges++;
+        public override void ConversationChanged() => ConversationChanges++;
 
         public List<Transition> Transitions { get; } = [];
 
-        void ITransitionHost.Transition(Transition next) => Transitions.Add(next);
-
-        void ITrekHost.Warn(string text)
-        {
-        }
-
-        IRootMotion ITrekHost.Motion(Wanderer wanderer) => IActorMotion.Still;
-
-        void ITrekHost.Animate(LoadedMap map, SceneObject actor, int request)
-        {
-        }
-
-        void ITrekHost.Changed(LoadedMap map, SceneObject scene)
-        {
-        }
+        public override void Transition(Transition next) => Transitions.Add(next);
 
         /// <summary>What trek put out, in order.</summary>
-        public List<(LoadedMap Map, SceneObject Scene)> PutOut { get; } = [];
+        public List<(LoadedMap Map, SceneObject Scene)> PutOuts { get; } = [];
 
-        void ITrekHost.PutOut(LoadedMap map, SceneObject scene) => PutOut.Add((map, scene));
-
-        void ITrekHost.Log(string text)
-        {
-        }
-
-        void IScriptHost.Cue(ScriptCue cue)
-        {
-        }
+        public override void PutOut(LoadedMap map, SceneObject scene) => PutOuts.Add((map, scene));
     }
 
     /// <summary>Trek as a new game starts it, with the player on the ground at a chunk's point.</summary>
@@ -163,10 +141,10 @@ public sealed class TrekLoopTests(Na10Import fixture)
             for (var tick = 0; tick < 600; tick++)
             {
                 Assert.Equal(TrekStep.Ran, trek.Tick(() => new PlayerInput(new Vector2(0, 1))));
-                if (host.PutOut.Count == 0)
+                if (host.PutOuts.Count == 0)
                     continue;
                 // Within 3 of it, on a tick that ends a frame, and remembered under the player's chunk for 16 map loads.
-                var (outMap, scene) = Assert.Single(host.PutOut);
+                var (outMap, scene) = Assert.Single(host.PutOuts);
                 Assert.Same(map, outMap);
                 Assert.Equal(light.Index, scene.Index);
                 Assert.False(map.IsActive(light.Index));
@@ -180,7 +158,7 @@ public sealed class TrekLoopTests(Na10Import fixture)
                 for (var i = 0; i < 60; i++)
                     trek.Tick(() => new PlayerInput(new Vector2(0, 1)));
                 Assert.False(map.IsActive(light.Index));
-                Assert.Single(host.PutOut);
+                Assert.Single(host.PutOuts);
                 return (tick, position);
             }
             Assert.Fail($"The light never went out: the player got to {trek.Player.Sphere.Position}, the light's at {at}.");
@@ -197,13 +175,13 @@ public sealed class TrekLoopTests(Na10Import fixture)
         var (trek, host, map) = StartByPathLight(2);
         for (var i = 0; i < 10; i++)
             Assert.Equal(TrekStep.Frozen, trek.Tick(Still, frozen: true));
-        Assert.Empty(host.PutOut);
+        Assert.Empty(host.PutOuts);
         Assert.True(map.IsActive(PathLight.Index));
 
         // The frame it lands, within 3 of it and looking at it, it goes out.
         for (var i = 0; i < Cadence.FrameTicks; i++)
             trek.Tick(Still);
-        Assert.Equal(PathLight.Index, Assert.Single(host.PutOut).Scene.Index);
+        Assert.Equal(PathLight.Index, Assert.Single(host.PutOuts).Scene.Index);
     }
 
     /// <summary>How many chunks the map set has in the 3×3 around one: fewer at its edges.</summary>

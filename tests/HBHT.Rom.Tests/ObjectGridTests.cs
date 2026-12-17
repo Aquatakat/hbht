@@ -104,8 +104,8 @@ public sealed class ObjectGridTests(Na10Import fixture)
     {
         var chunk = Data.Set.Get<ChunkRecord>(I08);
         var grid = chunk.Grid!;
-        var play = NewGame(Data.Set);
-        var map = Load(play, chunk);
+        var play = MapObjectPlay.NewGame(Data.Set);
+        var map = play.Load(chunk);
         for (var cell = 0; cell < grid.Columns * grid.Rows; cell++)
         {
             var at = new Vector3(grid.Origin.X + (cell % grid.Columns + 0.5f) * grid.CellSize.X, -20.7f,
@@ -148,8 +148,8 @@ public sealed class ObjectGridTests(Na10Import fixture)
         // The base's objects are found where they were.
         Assert.All(base_.Objects, o => Assert.Equal(o.Cells, chunk.Object(o.Index)!.Cells));
 
-        var play = NewGame(set);
-        var map = Load(play, chunk);
+        var play = MapObjectPlay.NewGame(set);
+        var map = play.Load(chunk);
         // Read, their positions follow the base's 470, by load order then name: chests:chest, chests:talk, doors:door.
         Assert.Equal(470, play.Use.Reach(map, at, Vector2.UnitX, PlayerRadius)?.Index);
         Assert.Equal(472, play.Use.Reach(map, door + new Vector3(1, 0, 0), -Vector2.UnitX, PlayerRadius)?.Index);
@@ -174,37 +174,8 @@ public sealed class ObjectGridTests(Na10Import fixture)
             $$"""{ "type": "container", "index": "listed:nowhere", "position": {{V(at)}}, "radius": 10, "kind": "aidyn:containerkind/0", "gold": 5, "reach": 2, "unlisted": true }""")));
         var set = PluginSet.Load([Data.Dir, mod]);
         Assert.Empty(set.Validate(unread: false).Problems);
-        var play = NewGame(set);
-        var map = Load(play, set.Get<ChunkRecord>(I08));
+        var play = MapObjectPlay.NewGame(set);
+        var map = play.Load(set.Get<ChunkRecord>(I08));
         Assert.Null(play.Use.Reach(map, at, Vector2.UnitX, PlayerRadius));
     }
-
-    private sealed class Host : IMapObjectHost
-    {
-        public List<ScriptObject> Scripts { get; } = [];
-
-        public void Teleport(LoadedMap from, TeleporterObject teleporter) { }
-
-        public void OpenLoot(ItemPile loot, int gold) { }
-
-        public void StartScript(LoadedMap map, ScriptObject dialogue) => Scripts.Add(dialogue);
-
-        public void Animate(LoadedMap map, SceneObject actor, int request) { }
-
-        public void Changed(LoadedMap map, SceneObject scene) { }
-
-        public void Sound(HBHT.Core.Audio.OneShot sound) { }
-    }
-
-    private sealed record Play(GameState Game, Host Host, MapObjectUse Use);
-
-    private static Play NewGame(PluginSet set)
-    {
-        var game = GameState.NewGame(set);
-        var host = new Host();
-        return new Play(game, host, new MapObjectUse(game, MenuText.From(set), host));
-    }
-
-    private static LoadedMap Load(Play play, ChunkRecord map) =>
-        LoadedMap.Activate(map, Worlds.Chunk(), play.Game.Flags, play.Game.Memory, Kinds.Container, play.Game.Party, new Lcg());
 }

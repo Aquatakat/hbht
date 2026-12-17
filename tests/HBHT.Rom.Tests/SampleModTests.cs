@@ -68,7 +68,7 @@ public sealed class SampleModTests(Na10Import fixture)
         Finish(again);
 
         // The chest in K08 is there now that she's asked, and holds the bow.
-        var host = new LootHost();
+        var host = new RecordingMapObjectHost();
         var use = new MapObjectUse(game, MenuText.From(set), host);
         var k08 = LoadedMap.Activate(set.Get<ChunkRecord>(RecordId.Parse("aidyn:chunk/0/K08")), Worlds.Chunk(), game.Flags, game.Memory,
             Kinds.Container, game.Party, new Lcg());
@@ -76,7 +76,7 @@ public sealed class SampleModTests(Na10Import fixture)
         Assert.True(k08.IsActive(chest.Index));
         use.Use(k08, chest);
         Assert.True(game.Flags.IsSet(RecordId.Parse("sample:flag/chest_opened")));
-        Assert.Contains(host.Loot!.Stacks, s => s.Item.Id == Bow);
+        Assert.Contains(host.Loots[^1].Loot.Stacks, s => s.Item.Id == Bow);
         Assert.True(game.Party.Inventory.Add(Bow));
 
         // Showing it to her: she lets the party keep it, pays them and offers her lessons.
@@ -144,22 +144,5 @@ public sealed class SampleModTests(Na10Import fixture)
         for (var i = 0; i < 50 && runner.Status != ScriptStatus.Ended; i++)
             runner.Continue();
         Assert.Equal(ScriptStatus.Ended, runner.Status);
-    }
-
-    private sealed class LootHost : IMapObjectHost
-    {
-        public ItemPile? Loot { get; private set; }
-
-        public void Teleport(LoadedMap from, TeleporterObject teleporter) { }
-
-        public void OpenLoot(ItemPile loot, int gold) => Loot = loot;
-
-        public void StartScript(LoadedMap map, ScriptObject dialogue) { }
-
-        public void Animate(LoadedMap map, SceneObject actor, int request) { }
-
-        public void Changed(LoadedMap map, SceneObject scene) { }
-
-        public void Sound(HBHT.Core.Audio.OneShot sound) { }
     }
 }

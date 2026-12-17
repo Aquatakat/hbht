@@ -60,7 +60,7 @@ public sealed class WorldMapRegionTests(Na10Import fixture)
         Assert.False(game.Flags.IsSet(Gwernia));
         var overworld = Set(0);
         var streamer = new ChunkStreamer(Data.Set, game, new CollisionWorld(), overworld, new VisibleWorld());
-        var session = GameSession.Start(game, new Host(), new ZoneEngine(game, streamer), GameStart.OfNewGame(Data.Set));
+        var session = GameSession.Start(game, new NullTrekHost(), new ZoneEngine(game, streamer), GameStart.OfNewGame(Data.Set));
         Assert.Equal("I08", session.Trek.Chunks.ChunkAt(session.Trek.Player.Sphere.Position)?.Name);
         Assert.True(game.Flags.IsSet(Gwernia));
         Assert.Equal([Gwernia], Pieces(game));
@@ -106,7 +106,7 @@ public sealed class WorldMapRegionTests(Na10Import fixture)
             .First(d => d.Region is { } r && r != Gwernia);
         var game = GameState.NewGame(Data.Set);
         var streamer = new ChunkStreamer(Data.Set, game, new CollisionWorld(), overworld, new VisibleWorld());
-        var session = GameSession.Start(game, new Host(), new ZoneEngine(game, streamer), GameStart.OfNewGame(Data.Set));
+        var session = GameSession.Start(game, new NullTrekHost(), new ZoneEngine(game, streamer), GameStart.OfNewGame(Data.Set));
         session.Cue(Data.Set.Get<ScriptRecord>(dialogue.Plays), new ScriptStart(dialogue.Marks, map.ObjectId(dialogue.Index)),
             dialogue.Stage!.Value);
         var step = SessionStep.Trek;
@@ -133,18 +133,5 @@ public sealed class WorldMapRegionTests(Na10Import fixture)
         trek.Chunks.Update(trek.Player.Sphere.Position);
         session.Tick(SessionSettings.Original, () => new PlayerInput(Vector2.Zero), false, _ => null);
         Assert.Equal(name, trek.Chunks.ChunkAt(trek.Player.Sphere.Position)?.Name);
-    }
-
-    private sealed class Host : ITrekHost
-    {
-        void ITransitionHost.Transition(Transition next) { }
-        void ITrekHost.Arrived() { }
-        IRootMotion ITrekHost.Motion(Wanderer wanderer) => IActorMotion.Still;
-        void IScriptHost.Cue(ScriptCue cue) { }
-        void ITrekHost.ConversationChanged() { }
-        void ITrekHost.Animate(LoadedMap map, SceneObject actor, int request) { }
-        void ITrekHost.Changed(LoadedMap map, SceneObject scene) { }
-        void ITrekHost.Log(string text) { }
-        void ITrekHost.Warn(string text) { }
     }
 }

@@ -23,43 +23,6 @@ public sealed class SceneryRingTests(Na10Import fixture)
 
     private MapSetRecord Set(int id) => Data.Set.Get<MapSetRecord>(RecordId.Decimal(RecordTypes.MapSet, id));
 
-    private sealed class Host : ITrekHost
-    {
-        void ITransitionHost.Transition(Transition next)
-        {
-        }
-
-        void ITrekHost.Arrived()
-        {
-        }
-
-        void ITrekHost.ConversationChanged()
-        {
-        }
-
-        IRootMotion ITrekHost.Motion(Wanderer wanderer) => IActorMotion.Still;
-
-        void ITrekHost.Animate(LoadedMap map, SceneObject actor, int request)
-        {
-        }
-
-        void ITrekHost.Changed(LoadedMap map, SceneObject scene)
-        {
-        }
-
-        void ITrekHost.Log(string text)
-        {
-        }
-
-        void ITrekHost.Warn(string text)
-        {
-        }
-
-        void IScriptHost.Cue(ScriptCue cue)
-        {
-        }
-    }
-
     [Fact]
     public void OnTheOverworldItDrawsTheChunksRoundTheThreeByThreeAsSceneryAlone()
     {
@@ -235,7 +198,7 @@ public sealed class SceneryRingTests(Na10Import fixture)
         var game = GameState.NewGame(Data.Set);
         var streamer = new ChunkStreamer(Data.Set, game, new CollisionWorld(), Set(0), new VisibleWorld());
         var start = GameStart.OfNewGame(Data.Set) with { Set = Set(0), Chunk = "I08", Local = new Vector3(16, 10, 62) };
-        var session = GameSession.Start(game, new Host(), new ZoneEngine(game, streamer), start);
+        var session = GameSession.Start(game, new NullTrekHost(), new ZoneEngine(game, streamer), start);
         var scenery = new SceneryRing(game, streamer) { Enabled = ring, Extended = ring };
         var from = streamer.Origin(streamer.Find("I09")!) + new Vector3(50, 0, 50);
         var shown = 0;
