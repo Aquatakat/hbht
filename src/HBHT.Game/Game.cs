@@ -1279,11 +1279,10 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ICombatHost
 
     /// <summary>A battle no trek cued (<see cref="Transition.StartBattle"/>), which nothing in the runtime sends: it's said.</summary>
     private void SayBattle(BattleSetup setup) => Say($"A battle with {setup.Party?.ToString() ?? "a script's enemies"} would start.");
-    /// <summary>A script's sounds. The cut-scene carries out the rest of its cues.</summary>
+
+    /// <summary>A script's cue: the session has played its sounds, and the cut-scene carries out the rest.</summary>
     void Core.Scripts.IScriptHost.Cue(Core.Scripts.ScriptCue cue)
     {
-        if (cue is Core.Scripts.SoundCue sound && _session is { } session && ScriptSounds.For(session.Game.Sounds, sound) is { } play)
-            _audio!.Play(play);
     }
 
     void ITrekHost.Animate(LoadedMap map, SceneObject actor, int request)

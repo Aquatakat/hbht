@@ -4,8 +4,8 @@ using HBHT.Plugins.Records;
 namespace HBHT.Game;
 
 /// <summary>
-/// Cinematics in the runtime (<see cref="CinematicLayer"/>): trek's music and sounds stop and the cinematic plays over
-/// everything with the game held still. The session steps it and ends it (<see cref="Core.GameSession.Cinematic"/>); this
+/// Cinematics in the runtime (<see cref="CinematicLayer"/>): the cinematic plays over everything with the game held still. The
+/// session stops trek's music and sounds, steps it and ends it (<see cref="Core.GameSession.Cinematic"/>); this
 /// draws each tick's shot, caption and fade, and plays each shot's music. See docs/systems/cinematics.md.
 /// </summary>
 public partial class Game
@@ -13,15 +13,10 @@ public partial class Game
     private CinematicLayer? _cinematic;
 
     /// <summary>
-    /// Shows the cinematic the session has started (<c>Cinematic.Load</c>, <c>Cinematic.Begin</c>): every sound stops, and
-    /// trek's music with them, so it starts again from its beginning after.
+    /// Shows the cinematic the session has started (<c>Cinematic.Load</c>, <c>Cinematic.Begin</c>), which has stopped every sound,
+    /// and trek's music with them.
     /// </summary>
-    private void PlayCinematic(CinematicRecord cinematic)
-    {
-        _audio!.Music = null;
-        _audio.StopAll();
-        _cinematic!.Play(cinematic);
-    }
+    private void PlayCinematic(CinematicRecord cinematic) => _cinematic!.Play(cinematic);
 
     /// <summary>A tick of the cinematic, which the session stepped: its shot, caption and fade as they stand, unless it's held for a screenshot.</summary>
     private void DrawCinematic()
