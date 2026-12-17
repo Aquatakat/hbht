@@ -1,6 +1,6 @@
 # Aidyn Chronicles Reimplementation: Roadmap
 
-Sep 26, 2026 · Updated Dec 15, 2026
+Sep 26, 2026 · Updated Dec 17, 2026
 
 ## Summary
 
@@ -8,7 +8,7 @@ A PC reimplementation of Aidyn Chronicles: The First Mage that runs on content i
 
 **Quest logic is almost entirely data, not code.** The game runs on three data systems: an event-flag logic network (`GameStateFunnel`, [flags](systems/flags.md)), a dialogue and cut-scene bytecode (Borg13, [scripts](systems/scripts.md)), and map objects gated by flags (Borg9, [map-objects](systems/map-objects.md)). So extracting quests was a file-format problem, and the code-lifting work was in combat formulas, the AI, and the places where engine code hardcoded content ([hardcoded-content](hardcoded-content.md)). The game's content is keyed records in tables and one big asset archive ([rom](formats/rom.md)), which makes a Bethesda-style mod system a natural fit.
 
-These systems are ported from the machine code rather than parsed from data: combat (the debug build's `combatengine/combat.cpp`, `combatEntity.cpp`, `turn.cpp` and `src/gamecombat.cpp`), its AI (`combatengine/aiInfo.cpp` and `aiscores.cpp`), character and party logic (2.2, 2.3), movement and physics (M1), wanderers (M2), and the hardcoded content (1H). The debug build "02.01d-PRERELEASE" names the original's source files and some functions, which the port uses (0.9).
+Combat, its AI, characters, movement and wanderers are ported from the machine code rather than parsed from data; the debug build "02.01d-PRERELEASE" names the original's source files and some functions (0.9).
 
 ## Where things stand
 
@@ -26,7 +26,7 @@ The **enhanced battle AI** ([Phase 6](#phase-6-enhancements-optional-post-parity
 ### Left over from finished work
 
 - **The sample mod** (Dec 15, 2026, [modding](modding.md), `mods/sample`) left these:
-  - Two lookups take the first of a type's records where a mod's could shadow or lose to the base's by its namespace's spelling: the strings tables by their `key` ("Common", "Combat": `Battle.Setup`, `Battle.Spells`, `PartyMenuRows`, the editor's `ItemPanels`), and a keeper's shop (`Shop.For`). Either a rule for which wins, or validation refusing a second.
+  - Two lookups take the first of a type's records where a mod's could shadow or lose to the base's by its namespace's spelling: the strings tables by their `key` ("Common", "Combat": `Battle.Setup`, `Battle.Spells`, `PartyMenuRows`, the editor's item panels), and a keeper's shop (`Shop.For`). Either a rule for which wins, or validation refusing a second.
   - `hbht flag <n>` describes a flag by its number alone, so a mod's can't be asked about; its lists name a mod's by ID. The editor's titles show a flag's, script's or journal entry's key without its namespace.
   - A mod's own animation is refused as it loads until a mod's own assets come: the engine finds a clip by its number (`SceneNames.Animation`, in `ActorMotion`, `ActorClips`, `ActorAnimator`, `CinematicView`, the title, `ModelView`, `RecordBrowser`).
 - **The data format audit** (Dec 14, 2026, [plugins](systems/plugins.md), [ADR 0051](adr/0051-how-content-comes-out-of-the-code.md#names-and-values)) left these:
@@ -37,7 +37,12 @@ The **enhanced battle AI** ([Phase 6](#phase-6-enhancements-optional-post-parity
   - The schema's descriptions come from `HBHT.Plugins.xml` beside the assembly; that a packaged release carries it hasn't been looked at ([releases](systems/releases.md)).
   - A map object copied with `with` loses the name it was read with (nothing copies one today).
 - **A mod's own skills and stats** (Dec 13, 2026, [characters](systems/characters.md#a-mods-own-stats-and-skills)): the engine's own rules (hit points, Stamina's cost, the Level, Wizard's spells, the shield) stay about the original's stats and skills, and a mod's are left out of a 1.0 Controller Pak save. The menus haven't been looked at with a mod's skill in play: a user check.
-- **The packages' ReadyToRun** (Dec 6, 2026, [releases](systems/releases.md#the-net-runtime)): exported and run on Windows only. Linux's precompiling is untried until a release is built, and the package's startup line says `HBHT.Plugins` isn't optimized, which wasn't looked at in the export.
+- **Found by the docs cleanup:**
+  - Detect Moon Phase and Detect Sun Phase show nothing: their effect (`revealPhase`) sets a value nothing reads ([magic](systems/magic.md)).
+  - A script object whose script isn't a sign, cut-scene, backdrop or help page only says a stand-in line when touched (`TrekLoop`, [map objects](systems/map-objects.md)).
+  - Check a test covers a reserve coming onto the field over a body still falling ([combat](systems/combat.md)).
+- **Releases** ([releases](systems/releases.md#not-done-yet)): no macOS build, no signing, no arm64; each for when it's asked for.
+- **The packages' ReadyToRun** (Dec 6, 2026, [releases](systems/releases.md#the-net-runtime)): run on Windows only: whether Linux's precompiled build runs hasn't been checked, and the package's startup line says `HBHT.Plugins` isn't optimized, which wasn't looked at in the export.
 
 ## Phases
 
@@ -54,9 +59,9 @@ Sizes are relative: S, M, L, XL. **Bold** tasks block other work. Phase 0 settle
 | **0.5 Architecture decisions** as ADRs | Done |
 | **0.6 Asset inspector,** which becomes the editor ([ADR 0010](adr/0010-editor-reads-plugins.md), [editor](systems/editor.md)) | Done Sep 30, 2026; grows into the mod editor (Phase 5) |
 
-#### Reading the code without the decomp
+#### The code index and the symbol map
 
-[ADR 0015](adr/0015-the-port-no-longer-reads-the-decomp.md) stopped the project reading the decomp. These tasks give the rig what it gave: a way to find a system's code, names for it, and the layout of what it touches. The [reference rig](reference-rig.md) says how to use each.
+These tasks give the rig the project's own way to find a system's code, names for it, and the layout of what it touches. The [reference rig](reference-rig.md) says how to use each.
 
 | Task | Status |
 | --- | --- |
@@ -66,7 +71,7 @@ Sizes are relative: S, M, L, XL. **Bold** tasks block other work. Phase 0 settle
 | **0.10 RAM maps:** `bst.py --diff` between checkpoints | Done Oct 4, 2026 |
 | **0.11 gdb on a checkpoint** (`tools/gdb.ps1`, 1.0's only) | Done Oct 4, 2026 |
 | **0.12 Traces:** the code an action runs (`tools/trace.ps1`) | Done Oct 4, 2026 |
-| **0.13 Combat captures** (the user): 14 checkpoints of one battle, from the field before it to the loot | Done Oct 18, 2026 |
+| **0.13 Combat captures** (the user): 14 checkpoints of one battle, from the field before it to the loot | Done Oct 18, 2026; lost Nov 13, 2026 |
 | **0.14 A decompiler of our own:** Ghidra headless over 1.0, with the symbol map | Done Oct 4, 2026 |
 
 ### Phase 1: Format decoding
@@ -127,20 +132,20 @@ The base game is a plugin, so the mod format is exercised all the time; Phase 5 
 
 | Task | Size | Status |
 | --- | --- | --- |
-| ~~**The data format audit.** Every record type the base plugin writes, gone over as one format: fields nothing reads taken out and a field left out only where that means none, zero or false; every reference typed and checked; ADR 0051's names; a chunk's grid on its objects and flags that skip numbers; mods' nodes, map objects and actor states named, with list operations and trigger priority; events inside a battle.~~ | L | Done Dec 14, 2026 (importer 109). [plugins](systems/plugins.md), [ADR 0051](adr/0051-how-content-comes-out-of-the-code.md#names-and-values), [ADR 0005](adr/0005-plugin-format.md); what it left is [above](#left-over-from-finished-work) |
-| ~~Flag and ID allocation for mods' namespaces~~ | S | Done Dec 15, 2026. A mod's keys are names: what listed or numbered records by key takes a mod's (`PluginSet.InOrder`, `ModKeysTests`), and the original's save leaves a mod's out ([plugins](systems/plugins.md), [saves](systems/saves.md#the-originals-save)) |
 | Scripting: a Borg13 superset for dialogue and cut-scenes, plus sandboxed Lua event handlers on the 2.10 events ([ADR 0008](adr/0008-content-logic-layers.md)). Mods can't load .NET assemblies | L | |
 | **One-offs out of the data.** Fields that configure an engine feature for a single use, such as the Goblin Ambush's `battleRules` (`keelOver`, `healsLeader`, `winsQuietly`, `nonLethal`) and the combat record's `shadow` rule (`merges`, `boost`, `vanishRounds`), with whatever else the audit finds. As layer 3 they're features no mod will reuse, in record types every modder reads; as Lua handlers they're content, and the record types stay general. Some need events inside a battle (a blow landing, a round's end) that 2.10 doesn't fire yet. ADR 0008 says the base game should rarely need Lua, and it's edited in place when the first moves. Needs the Lua host | M | |
 | Asset overrides (glTF, PNG, OGG) and new assets | M | |
 | **Gating again from a script.** An op a conversation or trigger runs (`world.regate`, say) that gates the loaded chunks' map objects again by the flags as the conversation ends, so a quest's object can appear beside whoever set its flag, as the sample mod's chest can't ([modding](modding.md#traps)). 1.0 gates a chunk's objects as it loads, and its scene objects alone again as it reloads the map after the pause menu, a shop, training, a battle or a cut-scene ([scripts](systems/scripts.md#its-boundary), `ChunkStreamer.Regate`). Settle from 1.0's code first what that reload activates besides scene objects, and what a regate mustn't roll or place again (a source's Ranger share, a secret door's search, a wanderer's body where it stands, the npc being talked to). The base plugin doesn't use it, so 1.0's own gating is kept | S–M | |
-| Kinds of weather as records, so a mod can add one with its own look (a sandstorm for the desert); clear, fog, rain and snow are the engine's four today ([hardcoded content](hardcoded-content.md#trek-and-the-world)). Later, the user's call | M | |
+| Kinds of weather as records, so a mod can add one with its own look (a sandstorm for the desert); clear, fog, rain and snow are the engine's four today ([hardcoded content](hardcoded-content.md#whats-left)). Later, the user's call | M | |
 | **Editor.** Grow the editor into a Construction Set over the audited format: record editing, dialogue graph editing, map object placement, the triggers (which it has no view of yet), and a quest atlas that includes mod content and what triggers read and set. It shows the HUD and the World tab, which the runtime draws and the editor doesn't yet; its map object pages use doors, tripwires and teleporters; its map shows wanderers; and how it shows a cut-scene on its map, past the reference points it draws, is to be worked out with the user | XL | |
-| ~~Documentation and a sample mod (a new trainer, a new quest and a rebalanced spell)~~ | M | Done Dec 15, 2026. [Modding](modding.md), and `mods/sample`: Maren, a trainer in I08, her bow's quest with a chest in K08, and Dragon Flames rebalanced, played by `SampleModTests` and the playthrough bot |
 | A bugfix mod: the content fixes the user chooses, as patches to the base plugin ([ADR 0029](adr/0029-content-fixes-wait-for-a-bugfix-mod.md)), for what crashed or softlocked the original and wording the game is inconsistent in. So far: script 1040's node 24 linked to node 25, so the harbour reunion plays with Dougal in the party ([scripts](systems/scripts.md#faults)), and Sense Aura's "Hitpoints" as "Hit Points" ([combat-actions](systems/combat-actions.md#spells-potions-and-skills-in-a-turn)) | S | |
-| The cheats' toggles and `!version`, which need engine options first ([hardcoded content](hardcoded-content.md#cheats)) | S | |
+| The cheats' toggles and `!version`, which need engine options first ([hardcoded content](hardcoded-content.md#cheats)); the sounds of a code accepted or refused (0x0718, 0x0721) aren't played ([audio](systems/audio.md#not-played-yet)) | S | |
 
 Done:
 
+- **The data format audit** (Dec 14, 2026, importer 109): every record type gone over as one format ([plugins](systems/plugins.md), [ADR 0051](adr/0051-how-content-comes-out-of-the-code.md#names-and-values)); what it left is [above](#left-over-from-finished-work).
+- **Mods' namespaces** (Dec 15, 2026): a mod's keys are names, and what lists or numbers records takes a mod's (`PluginSet.InOrder`, `ModKeysTests`).
+- **Documentation and a sample mod** (Dec 15, 2026): [modding](modding.md) and `mods/sample`, played by `SampleModTests` and the playthrough bot.
 - **The plugin loader:** load order, dependencies, field-level merges, the conflict report (`PluginSet`, `hbht conflicts`, `hbht schema`).
 - **Edited ROMs and NA 1.1**, in the editor as in the CLI (Dec 13, 2026, [rom](formats/rom.md#edited-roms), [importer](systems/importer.md#edited-roms)): Aidyn Plus and Action Edition import. A hack that moves or resizes a DB table is refused, which no hack needs yet.
 - **Content out of code** (Dec 13, 2026): the [hardcoded content](hardcoded-content.md) log is closed, and how a record is shaped is [ADR 0051](adr/0051-how-content-comes-out-of-the-code.md).
@@ -159,9 +164,5 @@ Each a setting on the options menu ([ADR 0018](adr/0018-the-port-fixes-bugs-and-
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Combat and AI formulas are hard to verify by eye | Balance feels "off" | Exact RNG port plus differential tests (2.9). Read constants from the machine code rather than inferring them from play. |
-| Finding code without the decomp's map ([ADR 0015](adr/0015-the-port-no-longer-reads-the-decomp.md)) | Research runs cost more, and a system's code can be missed | The code index, the symbol map and the debug build's source files (0.7–0.9), with watchpoints and traces on checkpoints (0.11, 0.12). |
-| Content hardcoded in code that the audit missed | Mods can't reach it | The 1H log, closed Dec 13, 2026, and the playthrough bot's flag coverage |
-| The record format changes after mods exist | Mods break on an update | The data format audit lands before the editor and the sample mod |
 | Scope fatigue over several years | Project dies | Vertical slices so something is always playable. The editor is useful to the community on its own. |
-| Legal | Takedown | Never distribute ROM-derived assets or data; plugins ship only as deltas and original assets. The project no longer reads the decomp, which has **no licence** ([ADR 0015](adr/0015-the-port-no-longer-reads-the-decomp.md)), and never copied its code. The README credits it for the early research. |
+| Legal | Takedown | Never distribute ROM-derived assets or data; plugins ship only as deltas and original assets. The port never copied the decomp's code (the README credits its early research). |
