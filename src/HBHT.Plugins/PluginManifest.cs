@@ -62,7 +62,7 @@ public static class BasePlugin
     /// <see cref="Diagnose"/> refuses a base plugin another version wrote. Branches made in parallel
     /// each raise it, so renumber on merge; the commit says what changed.
     /// </summary>
-    public const int ImporterVersion = 109;
+    public const int ImporterVersion = 110;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

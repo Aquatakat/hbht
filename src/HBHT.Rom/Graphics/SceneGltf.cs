@@ -153,6 +153,9 @@ public static class SceneGltf
         SetTrs(gltf, roots[^1], Vector3.One, Quaternion.CreateFromRotationMatrix(view), view.Translation);
         nodes[0] = roots[^1];
 
+        // The bare keys here and on the lights', emitters' and locators' nodes ("borg5", "borg3", "ambientBorg4", "borg4",
+        // "emitter", "locator") are labels for a person reading the glb, and nothing reads them; the keys the readers look for
+        // are ExtrasKeys'.
         var extras = new JsonObject { ["borg5"] = index, ["borg3"] = scene.Camera };
         if (ScrollingTextures(scene, textures) is { Count: > 0 } scrolling)
             extras[ExtrasKeys.ScrollingTextures] = scrolling;
@@ -185,31 +188,23 @@ public static class SceneGltf
         }
 
         // Emitters on one of the scene's own locators become child nodes of the locator's transform,
-        // so they follow its animation. The others sit on scenes attached at run time.
-        if (scene.ParticleEmitters.Count > 0)
+        // so they follow its animation. The others sit on scenes attached at run time. Their fields are
+        // the plugin's emitters record (GraphicsImporter), not the glTF's.
+        for (var i = 0; i < scene.ParticleEmitters.Count; i++)
         {
-            var list = new JsonArray();
-            for (var i = 0; i < scene.ParticleEmitters.Count; i++)
+            var emitter = scene.ParticleEmitters[i];
+            if (emitter.Locator.Scene != 0 || Locator(emitter.Locator.Index) is not var (t, position) || !nodes.TryGetValue(t, out var parent))
+                continue;
+            var node = gltf.AddNode(new JsonObject
             {
-                var emitter = scene.ParticleEmitters[i];
-                var json = EmitterJson(emitter);
-                if (emitter.Locator.Scene == 0 && Locator(emitter.Locator.Index) is var (t, position) && nodes.TryGetValue(t, out var parent))
-                {
-                    var node = gltf.AddNode(new JsonObject
-                    {
-                        ["name"] = SceneNames.Emitter(i),
-                        ["translation"] = new JsonArray(position.X, position.Y, position.Z),
-                        ["extras"] = new JsonObject { ["emitter"] = i },
-                    });
-                    var p = gltf.Node(parent);
-                    if (p["children"] is not JsonArray children)
-                        p["children"] = children = [];
-                    children.Add(node);
-                    json["node"] = node;
-                }
-                list.Add(json);
-            }
-            extras[ExtrasKeys.ParticleEmitters] = list;
+                ["name"] = SceneNames.Emitter(i),
+                ["translation"] = new JsonArray(position.X, position.Y, position.Z),
+                ["extras"] = new JsonObject { ["emitter"] = i },
+            });
+            var p = gltf.Node(parent);
+            if (p["children"] is not JsonArray children)
+                p["children"] = children = [];
+            children.Add(node);
         }
 
         // Every locator becomes a node on its transform, for what the game attaches there at run
@@ -553,41 +548,6 @@ public static class SceneGltf
                 m *= posed[parent].LocalMatrix();
             return m;
         }
-    }
-
-    private static JsonObject EmitterJson(Borg5ParticleEmitter e)
-    {
-        static JsonArray V3(Vector3 v) => new(v.X, v.Y, v.Z);
-        static JsonArray V4(Vector4 v) => new(v.X, v.Y, v.Z, v.W);
-        return new JsonObject
-        {
-            ["locator"] = e.Locator.Index,
-            ["locatorScene"] = e.Locator.Scene,
-            ["flags"] = e.Flags.ToString(),
-            ["request"] = e.Flags.HasFlag(ParticleEmitterFlags.ActorRequest) ? e.Request : null,
-            ["texture"] = e.Texture,
-            ["delay"] = e.Delay,
-            ["lifetime"] = e.Lifetime,
-            ["particleLifetime"] = e.ParticleLifetime,
-            ["interval"] = e.Interval,
-            ["burst"] = e.Burst,
-            ["spawnJitter"] = e.SpawnJitter,
-            ["velocityJitter"] = e.VelocityJitter,
-            ["direction"] = V3(e.Direction),
-            ["speed"] = e.Speed,
-            ["acceleration"] = V4(e.Acceleration),
-            ["accelerationChange"] = V4(e.AccelerationChange),
-            ["target"] = e.Flags.HasFlag(ParticleEmitterFlags.Target) ? new JsonObject
-            {
-                ["locator"] = e.Target.Index,
-                ["locatorScene"] = e.Target.Scene,
-                ["jitter"] = e.TargetJitter,
-            } : null,
-            ["scale"] = new JsonArray(e.MinScale, e.MaxScale),
-            ["endScale"] = e.EndScale,
-            [ExtrasKeys.Color] = new JsonArray(V4(e.MinColor), V4(e.MaxColor)),
-            ["fadeColor"] = V4(e.FadeColor),
-        };
     }
 
     /// <summary>What the game skips: hidden models, missing or empty display lists, and fully transparent ones.</summary>

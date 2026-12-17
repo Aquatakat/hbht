@@ -11,8 +11,6 @@ public static class ExtrasKeys
     public const string ScrollingTextures = "scrollingTextures";
     /// <summary>The scene's extras: its ambient light's colour.</summary>
     public const string AmbientLight = "ambientLight";
-    /// <summary>The scene's extras: its particle emitters.</summary>
-    public const string ParticleEmitters = "particleEmitters";
     /// <summary>The scene's extras: its animations with nothing to move.</summary>
     public const string StillAnimations = "stillAnimations";
     /// <summary>The scene's extras: set when a model's transform mirrors it.</summary>
@@ -39,6 +37,4 @@ public static class ExtrasKeys
 
     /// <summary>A scrolling texture's keys, in the scene's <see cref="ScrollingTextures"/>.</summary>
     public const string Width = "width", Move = "move", Loads = "loads";
-    /// <summary>A particle emitter's colours (minimum, maximum), in the scene's <see cref="ParticleEmitters"/>.</summary>
-    public const string Color = "color";
 }

@@ -15,7 +15,7 @@ public readonly record struct StillAnimation(int Borg6, int Length);
 
 /// <summary>
 /// What the importer keeps in a scene's glTF extras (docs/formats/scenes.md), read once: the scene's scrolling textures,
-/// whether it mirrors a model, its lights' colours, ambient and emitters, its still animations and its transforms'
+/// whether it mirrors a model, its lights' colours and ambient, its still animations and its transforms'
 /// pivots. The keys are <see cref="ExtrasKeys"/>'s.
 /// </summary>
 public sealed class SceneExtras
@@ -33,9 +33,6 @@ public sealed class SceneExtras
 
     /// <summary>The colour of each of the scene's directional lights (the glTF's <c>KHR_lights_punctual</c>), by light number.</summary>
     public IReadOnlyList<Vector3> LightColors { get; private init; } = [];
-
-    /// <summary>The brighter of each particle emitter's two colours (its maximum), by emitter number, without the alpha.</summary>
-    public IReadOnlyList<Vector3> EmitterColors { get; private init; } = [];
 
     /// <summary>The animations that only hold the scene still.</summary>
     public IReadOnlyList<StillAnimation> StillAnimations { get; private init; } = [];
@@ -72,8 +69,6 @@ public sealed class SceneExtras
             Mirrored = sceneExtras.TryGetProperty(ExtrasKeys.Mirrors, out var mirrors) && mirrors.GetBoolean(),
             Ambient = sceneExtras.TryGetProperty(ExtrasKeys.AmbientLight, out var ambient) ? Vec3(ambient) : null,
             LightColors = lights,
-            EmitterColors = sceneExtras.TryGetProperty(ExtrasKeys.ParticleEmitters, out var emitters)
-                ? [.. emitters.EnumerateArray().Select(e => Vec3(e.GetProperty(ExtrasKeys.Color)[1]))] : [],
             StillAnimations = sceneExtras.TryGetProperty(ExtrasKeys.StillAnimations, out var still)
                 ? [.. still.EnumerateArray().Select(a => new StillAnimation(a.GetProperty(ExtrasKeys.Borg6).GetInt32(), a.GetProperty(ExtrasKeys.Length).GetInt32()))] : [],
             Pivots = pivots,

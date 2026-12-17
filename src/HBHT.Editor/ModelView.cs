@@ -164,7 +164,8 @@ public partial class ModelView : VBoxContainer
     /// <summary>Shows a glTF binary, playing <paramref name="animation"/> if it has one by that name.</summary>
     /// <param name="note">What the preview shows, when that isn't just the asset itself.</param>
     /// <param name="actor">The actor whose scene this is, to show its states and drive it.</param>
-    public void Show(byte[] glb, string? animation, string? note, ActorRecord? actor = null)
+    /// <param name="asset">The scene the binary is, whose emitters are marked.</param>
+    public void Show(byte[] glb, string? animation, string? note, ActorRecord? actor = null, HBHT.Plugins.RecordId? asset = null)
     {
         Clear();
         _note.Text = note ?? "";
@@ -202,7 +203,7 @@ public partial class ModelView : VBoxContainer
         _sceneCamera.Visible = _ownCamera is not null;
         UseCamera();
         // Sized for the view, so they show on effects with little or no geometry.
-        MarkEmitters(file.Extras, scene, _orbit.Distance / 90);
+        MarkEmitters(asset is { } id ? _plugins?.TryGet<EmittersRecord>(EmittersRecord.IdOf(id)) : null, scene, _orbit.Distance / 90);
 
         _mirroring = MirroredMeshes.For(scene, file.Extras);
         _player = Nodes.FindAll<AnimationPlayer>(scene).FirstOrDefault();
@@ -445,7 +446,7 @@ public partial class ModelView : VBoxContainer
             return;
         var shot = Plugins is null || !SceneNames.TryAnimation(animation, out var borg6) ? null
             : Plugins.All<CinematicRecord>(HBHT.Plugins.RecordTypes.Cinematic).SelectMany(c => c.Shots)
-                .FirstOrDefault(s => Convert.ToInt32(s.Animation.Key, 16) == borg6);
+                .FirstOrDefault(s => s.Animation.HexValue == borg6);
         (_ownCamera.Near, _ownCamera.Far) = shot is null ? (_ownNear, _ownFar) : (shot.Near, shot.Far);
     }
 
@@ -463,22 +464,21 @@ public partial class ModelView : VBoxContainer
     /// Puts a marker on each particle emitter on the scene's own locators (nodes the importer
     /// names <see cref="SceneNames.Emitter"/>), drawn through the model in its particles' brightest colour.
     /// </summary>
-    private void MarkEmitters(SceneExtras extras, Node3D scene, float radius)
+    private void MarkEmitters(EmittersRecord? record, Node3D scene, float radius)
     {
-        var emitters = extras.EmitterColors;
-        if (emitters.Count == 0)
+        if (record is not { Emitters: { Count: > 0 } emitters })
             return;
         foreach (var node in Nodes.FindAll<Node3D>(scene).ToList())
         {
             if (!SceneNames.TryEmitter(node.Name.ToString(), out var i) || i >= emitters.Count)
                 continue;
-            var c = emitters[i];
+            var c = emitters[i].MaxColor;
             var marker = new MeshInstance3D
             {
                 Mesh = new SphereMesh { Radius = radius, Height = radius * 2, RadialSegments = 12, Rings = 6 },
                 MaterialOverride = new StandardMaterial3D
                 {
-                    AlbedoColor = new Color(c.X, c.Y, c.Z, 0.8f),
+                    AlbedoColor = Color.Color8(c.R, c.G, c.B, 204),
                     ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                     Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                     NoDepthTest = true,

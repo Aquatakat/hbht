@@ -161,7 +161,6 @@ public class GlbReaderTests
              "scenes":[{"nodes":[0],"extras":{
                "scrollingTextures":[{"borg1":3755,"width":32,"move":2,"loads":1}],
                "ambientLight":[0.1,0.2,0.3],
-               "particleEmitters":[{"color":[[0,0,0,0],[1,0.5,0.25,1]]},{"color":[[0,0,0,0],[0,1,0,1]]}],
                "stillAnimations":[{"borg6":12,"length":40}],
                "mirrors":true}}]}
             """;
@@ -171,7 +170,6 @@ public class GlbReaderTests
         Assert.True(extras.Mirrored);
         Assert.Equal(new Vector3(0.1f, 0.2f, 0.3f), extras.Ambient);
         Assert.Equal([new Vector3(1, 0.5f, 0.25f), Vector3.UnitY], extras.LightColors);
-        Assert.Equal([new Vector3(1, 0.5f, 0.25f), Vector3.UnitY], extras.EmitterColors);
         Assert.Equal([new StillAnimation(12, 40)], extras.StillAnimations);
         // Only a transform's own node, not a billboard's, gives its pivot.
         Assert.Equal(new Dictionary<int, Vector3> { [3] = new(1, 2, 3) }, extras.Pivots);
@@ -186,7 +184,6 @@ public class GlbReaderTests
         Assert.False(extras.Mirrored);
         Assert.Null(extras.Ambient);
         Assert.Empty(extras.LightColors);
-        Assert.Empty(extras.EmitterColors);
         Assert.Empty(extras.StillAnimations);
         Assert.Empty(extras.Pivots);
     }
