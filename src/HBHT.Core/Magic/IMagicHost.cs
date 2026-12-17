@@ -52,7 +52,7 @@ public interface IMagicHost
     /// Whether someone in the battle bars an effect (<see cref="EntityCombat.Bars"/>), so it doesn't land: the Shadow, healing
     /// (<c>Entity.HealPercent</c>, <c>0x800715DC</c>) and Teleportation.
     /// </summary>
-    bool Bars(Effect effect) => false;
+    bool Bars(Effect effect);
 
     /// <summary>Shows the target's details at the cast's level (Sense Aura, <c>0x80070070</c>).</summary>
     void SenseAura(Combatant target, int level, SenseAuraEffect shows);
@@ -73,9 +73,7 @@ public interface IMagicHost
     /// <param name="corrode">A corrosion, whose strength is to draw: the Acid flask's.</param>
     /// <param name="timer">How long the corrosion lasts, in the clock's ticks.</param>
     /// <param name="centre">The cell it bursts about; null for the target's.</param>
-    void Burst(Combatant target, RecordId source, int damage, BlastEffect? blast, CorrodeEffect? corrode, uint timer, (int X, int Z)? centre)
-    {
-    }
+    void Burst(Combatant target, RecordId source, int damage, BlastEffect? blast, CorrodeEffect? corrode, uint timer, (int X, int Z)? centre);
 
     /// <summary>A line for the battle's log.</summary>
     void Log(string line);

@@ -78,7 +78,7 @@ public static class Potions
             return can;
         var record = item.Record;
         var drinker = new EffectTarget(member, on, host);
-        var landing = new Landing(record.Id, CharacterRules.Unschooled, 0, member.Rules.Magic.Record.PotionMargin, drinker, drinker, random) { RecordMargin = 0 };
+        var landing = Landing.OfPotion(record, member.Rules.Magic.Record.PotionMargin, drinker, drinker, random);
         var result = EffectLanding.Land(record.Effects!, record.Duration, landing);
         if (result.Dice is { } dice)
             member.TakeDamage(random.RollD(dice & 0xFF, 6), on);

@@ -24,6 +24,10 @@ internal sealed record Landing(RecordId Source, RecordId School, int Level, int 
     /// <summary>The margin a lasting record keeps, which Photosynthesis and Cheat Death heal by: the cast's, or a potion's 0.</summary>
     public int RecordMargin { get; init; } = Margin;
 
+    /// <summary>A potion's or flask's landing: unschooled, at level 0, at <paramref name="potionMargin"/>, its lasting record's margin 0.</summary>
+    public static Landing OfPotion(ItemRecord potion, int potionMargin, EffectTarget caster, EffectTarget target, IRandom random) =>
+        new(potion.Id, CharacterRules.Unschooled, 0, potionMargin, caster, target, random) { RecordMargin = 0 };
+
     /// <summary>The cell a blast or corrosion bursts about: where a flask landed (<c>+0x5444</c>), or with none the target's.</summary>
     public (int X, int Z)? Centre { get; init; }
 

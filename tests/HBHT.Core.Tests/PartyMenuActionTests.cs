@@ -500,13 +500,13 @@ public class PartyMenuActionTests
         Assert.Equal(MenuText.AlreadyKnows, Line(menu));
     }
 
-    private static readonly RecipeRecord Strength = TradeData.Recipe(0, Crafting.Alchemist, PotionId(BasePotion.Strength), 1, 0,
+    private static readonly RecipeRecord Strength = TradeData.Recipe(0, Ids.AlchemistSkill, PotionId(BasePotion.Strength), 1, 0,
         new Ingredient(TradeData.Herb.Id, 1));
 
-    private static readonly RecipeRecord Fire = TradeData.Recipe(1, Crafting.Alchemist, PotionId(BasePotion.FireFlask), 3, 0,
+    private static readonly RecipeRecord Fire = TradeData.Recipe(1, Ids.AlchemistSkill, PotionId(BasePotion.FireFlask), 3, 0,
         new Ingredient(TradeData.Spice.Id, 1));
 
-    private static readonly RecipeRecord Armor = TradeData.Recipe(2, Crafting.Mechanic, TradeData.Leather.Id, 1, 0,
+    private static readonly RecipeRecord Armor = TradeData.Recipe(2, Ids.MechanicSkill, TradeData.Leather.Id, 1, 0,
         new Ingredient(TradeData.Hide.Id, 1));
 
     private static void OpenSkill(PartyMenu menu, Skill skill)

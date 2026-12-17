@@ -140,8 +140,8 @@ public sealed partial class Battle
     {
         if (a.Potion is not { } potion || Game.Rules.Magic.Potion(potion.Id) is not { } record)
             return 0;
-        var landing = new Landing(record.Id, CharacterRules.Unschooled, 0, Magic.Record.PotionMargin, new EffectTarget(a.Sheet, a, this),
-            new EffectTarget(t.Sheet, t, this), Game.Random.Combat) { RecordMargin = 0, Centre = BlastCell, Blast = damage };
+        var landing = Landing.OfPotion(record, Magic.Record.PotionMargin, new EffectTarget(a.Sheet, a, this),
+            new EffectTarget(t.Sheet, t, this), Game.Random.Combat) with { Centre = BlastCell, Blast = damage };
         (_blastTarget, _blastTaken) = (t, null);
         var result = EffectLanding.Land(record.Effects ?? [], record.Duration, landing);
         _blastTarget = null;

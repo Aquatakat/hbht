@@ -46,7 +46,7 @@ public class SkillActionTests
         {
             TradeData.Recipe(1, lore, TradeData.Potion.Id, 3, 0),
             TradeData.Recipe(2, lore, TradeData.Potion.Id, 4, 0),
-            TradeData.Recipe(3, Crafting.Alchemist, TradeData.Potion.Id, 1, 0),
+            TradeData.Recipe(3, Ids.AlchemistSkill, TradeData.Potion.Id, 1, 0),
         };
 
         Assert.Equal([recipes[0]], Crafting.Offered(party, member, recipes));
@@ -62,7 +62,7 @@ public class SkillActionTests
         var rules = With((int)Skill.Alchemist, s => s with { Actions = null });
         var member = Member(rules, new SkillLevels(Alchemist: 5));
         var party = TradeData.PartyOf(TradeData.Catalog(), null, member);
-        var recipe = TradeData.Recipe(1, Crafting.Alchemist, TradeData.Potion.Id, 1, 0);
+        var recipe = TradeData.Recipe(1, Ids.AlchemistSkill, TradeData.Potion.Id, 1, 0);
 
         Assert.Empty(Crafting.Offered(party, member, [recipe]));
         Assert.Equal(CraftResult.TooLow, Crafting.Make(party, member, recipe, new ScriptedRandom()));

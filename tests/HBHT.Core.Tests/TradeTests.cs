@@ -1331,8 +1331,8 @@ public class ContainerTests
 public class CraftingTests
 {
     private static readonly ItemRecord Armor = TradeData.Leather;
-    private static readonly RecordId AlchemistSkill = Crafting.Alchemist;
-    private static readonly RecordId MechanicSkill = Crafting.Mechanic;
+    private static readonly RecordId AlchemistSkill = Ids.AlchemistSkill;
+    private static readonly RecordId MechanicSkill = Ids.MechanicSkill;
 
     private static (CharacterParty Party, Character Member) Setup(SkillLevels skills, int stamina = 30, int intelligence = 18)
     {
@@ -1355,8 +1355,8 @@ public class CraftingTests
     [Fact]
     public void TheSkillsAreTheRecordIdsOfAlchemistAndMechanic()
     {
-        Assert.Equal(RecordId.Decimal(RecordTypes.Skill, 0), Crafting.Alchemist);
-        Assert.Equal(RecordId.Decimal(RecordTypes.Skill, 4), Crafting.Mechanic);
+        Assert.Equal(((SkillId)Skill.Alchemist).Record, Ids.AlchemistSkill);
+        Assert.Equal(((SkillId)Skill.Mechanic).Record, Ids.MechanicSkill);
     }
 
     [Fact]

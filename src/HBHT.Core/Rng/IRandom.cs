@@ -21,17 +21,7 @@ public sealed class Lcg(uint seed = Lcg.BootSeed) : IRandom
 
     public uint Seed { get; set; } = seed;
 
-    /// <summary>
-    /// Called before each draw, and may set <see cref="Seed"/>: combat parity's replay feeds the original's draws through it, its
-    /// one stream's state before each draw of the rules, past the cosmetic draws between them.
-    /// </summary>
-    public Action<Lcg>? BeforeDraw { get; set; }
-
-    public uint Next()
-    {
-        BeforeDraw?.Invoke(this);
-        return Seed = Seed * 0x19660D + 0x3C6EF35F;
-    }
+    public uint Next() => Seed = Seed * 0x19660D + 0x3C6EF35F;
 }
 
 public static class RandomExtensions
@@ -39,10 +29,6 @@ public static class RandomExtensions
     /// <summary>A number from 0 to <paramref name="n"/> − 1: (n × next) >> 32 (<c>Random::MultiByB</c>). 0 draws nothing.</summary>
     public static uint Below(this IRandom random, uint n) => n == 0 ? 0 : (uint)((ulong)n * random.Next() >> 32);
 
-    /// <summary>
-    /// A number from <paramref name="a"/> to <paramref name="b"/> inclusive, in either order
-    /// (<c>Random::Range</c>). Equal bounds draw nothing.
-    /// </summary>
     /// <summary>
     /// A float between two, in either order, or the first with no draw if they're equal (<c>FloatRange</c>, <c>0x80093470</c>):
     /// what the weather and the particles draw their spreads with.
@@ -55,6 +41,10 @@ public static class RandomExtensions
         return random.Float(1) * (high - low) + low;
     }
 
+    /// <summary>
+    /// A number from <paramref name="a"/> to <paramref name="b"/> inclusive, in either order
+    /// (<c>Random::Range</c>). Equal bounds draw nothing.
+    /// </summary>
     public static int Range(this IRandom random, int a, int b)
     {
         if (a == b)

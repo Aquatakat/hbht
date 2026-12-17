@@ -184,7 +184,7 @@ public sealed class SkillActionParityTests(Na10Import fixture)
                     var expected = Original.Make(before, before.Members.ElementAt(m), recipe, new Lcg(stream));
                     Assert.Equal(expected, Crafting.Make(after, after.Members.ElementAt(m), recipe, new Lcg(stream)));
                     Assert.Equal(State(before), State(after));
-                    outcomes.Add($"{(recipe.Skill == Crafting.Mechanic ? "armor" : "potion")} {expected}");
+                    outcomes.Add($"{(recipe.Skill == Ids.MechanicSkill ? "armor" : "potion")} {expected}");
                 }
             }
         }

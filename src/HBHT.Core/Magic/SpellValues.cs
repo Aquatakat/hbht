@@ -9,7 +9,7 @@ namespace HBHT.Core.Magic;
 /// <summary>
 /// What the enemies' AI makes of a spell (<c>EnemyAI.SpellValue</c>, <c>0x80057498</c>, ADR 0020): the spell's own value, or with
 /// none its first effect's type's, the highest the loaded spells give that type; and 0 when its type finds nothing to do now.
-/// Session 11's AI scores spells by it.
+/// The enemies' AI scores spells by it.
 /// </summary>
 public static class SpellValues
 {

@@ -132,12 +132,12 @@ public sealed class SkillCheckParityTests(Na10Import fixture)
                     after.Inventory.Add(ingredient.Item, ingredient.Count);
                 }
                 var (member, ported) = (before.Members.First(), after.Members.First());
-                var expected = recipe.Skill == Crafting.Mechanic
+                var expected = recipe.Skill == Ids.MechanicSkill
                     ? Original.MakeArmor(member, recipe, new Lcg(stream))
                     : Original.Brew(member, recipe, new Lcg(stream));
                 Assert.Equal(expected, Crafting.Make(after, ported, recipe, new Lcg(stream)));
                 AssertSameStamina(before, after);
-                outcomes.Add($"{(recipe.Skill == Crafting.Mechanic ? "armor" : "potion")} {expected}");
+                outcomes.Add($"{(recipe.Skill == Ids.MechanicSkill ? "armor" : "potion")} {expected}");
             }
         }
         Assert.Superset(new HashSet<string> { "potion Made", "potion Failed", "potion TooLow", "armor Made", "armor Failed" }, outcomes);
