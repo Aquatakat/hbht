@@ -103,7 +103,7 @@ So in 1.0 an entry's notice waits for whatever near the player next reads a deri
 
 ## The ledger
 
-The port's own, read by the playthrough bot's [flag coverage](flag-coverage.md): a `FlagLedger` on `FlagNetwork.Ledger` notes every flag that turns on, by handle. A plain flag is noted as it's written set, a derived flag as the network's evaluation turns it on, and the new journal entry flag as an entry raises it. So a flag set and cleared again before anyone looks still counts, and a derived flag is seen only if the network comes up to date while it holds. Loading a save and a new game set flags without noting them. With no ledger the cost is a null check. The ledger isn't saved, and outlives the network: `PlaythroughHost.Ledger` moves it to each game the host starts again on.
+The port's own, read by the playthrough bot's [flag coverage](flag-coverage.md): a `FlagLedger` on `FlagNetwork.Ledger` notes every flag that turns on, by handle. A plain flag is noted as it's written set, a derived flag as the network's evaluation turns it on, and the new journal entry flag as an entry raises it. So a flag set and cleared again before anyone looks still counts, and a derived flag is seen only if the network comes up to date while it holds. Loading a save and a new game set flags without noting them. With no ledger the cost is a null check. The ledger isn't saved, and outlives the network: `HeadlessHost.Ledger` moves it to each game the host starts again on.
 
 ## Checked against the checkpoints
 

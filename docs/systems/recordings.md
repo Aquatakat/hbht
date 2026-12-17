@@ -13,11 +13,11 @@
 
 `--peaceful on` (`SessionSettings.Peaceful`, so it's on the tape and the replay plays by it) keeps battles out of a trek recording: no hunter notices the player, walking into an encounter starts no battle, and camping is never ambushed. A script's battle still starts.
 
-The bot's host records the same way (`PlaythroughHost.NewGame` and `From` take a `SessionRecording`), its own direct steps (a battle won outright, the credits hurried, a menu closed) marked `Unreplayable`. `SessionTapeTests` holds a trek recording and a Start Early battle recording replaying to the bit.
+The bot's host records the same way (`HeadlessHost.NewGame` and `From` take a `SessionRecording`), its own direct steps (a battle won outright, the credits hurried, a menu closed) marked `Unreplayable`. `SessionTapeTests` holds a trek recording and a Start Early battle recording replaying to the bit.
 
 ## Replaying one
 
-`hbht camera replay <recording>` plays each segment again headless (`TapeReplay`) on `PlaythroughHost.ReplayTape`, which carries out the session's endings as the runtime's `Game.Tick` does: the start loaded, the session made where the header says, each tick fed the tape's events, settings and reads, and checked against the tape's check to the bit. A battle's ticks are checked by more than the camera: how far it has been stepped, a digest of its rules and one of its schedule, so the replay says whether a battle parted and at which tick (`TapeReplayResult.BattlePartedAt`). It reports where it first parted and where it asked the session differently from the tape; the exit code is 2 when it parted. Its usage text (`ReplayReport.Usage`) has the options.
+`hbht camera replay <recording>` plays each segment again headless (`TapeReplay`) on `HeadlessHost.ReplayTape`, which carries out the session's endings as the runtime's `Game.Tick` does: the start loaded, the session made where the header says, each tick fed the tape's events, settings and reads, and checked against the tape's check to the bit. A battle's ticks are checked by more than the camera: how far it has been stepped, a digest of its rules and one of its schedule, so the replay says whether a battle parted and at which tick (`TapeReplayResult.BattlePartedAt`). It reports where it first parted and where it asked the session differently from the tape; the exit code is 2 when it parted. Its usage text (`ReplayReport.Usage`) has the options.
 
 What to reach for:
 
