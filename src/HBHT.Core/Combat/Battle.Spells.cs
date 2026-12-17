@@ -414,12 +414,15 @@ public sealed partial class Battle
         var at = c.Body.Sphere.Position - Origin;
         var body = new Vector2(at.X, at.Z);
         var off = centre - body;
-        var most = source.Spell.Range * Casting.Level(c.Sheet, source);
+        var most = AreaReach(c, source);
         if (off.LengthSquared() > 0)
             centre = body + Vector2.Normalize(off) * MathF.Min(off.Length(), most);
         AreaAim = centre;
         TargetsB.Rebuild(this, c);
     }
+
+    /// <summary>The farthest a placed area's centre goes from its caster's body: the spell's range times its level.</summary>
+    public static int AreaReach(Combatant caster, SpellSource source) => source.Spell.Range * Casting.Level(caster.Sheet, source);
 
     /// <summary>
     /// What marks an aim on the ground (<c>Combat.DrawTargetCounts</c>, <c>0x80021448</c>, every frame): a translucent cylinder at the

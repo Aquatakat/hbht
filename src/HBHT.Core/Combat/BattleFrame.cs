@@ -39,6 +39,17 @@ public sealed class BattleFrame
     /// <summary>The combatants' bodies on the field, from each one's joining until it's gone (<see cref="Combatant.OnField"/>), in slot order.</summary>
     public required DrawnBody[] Bodies { get; init; }
 
+    /// <summary>The body a combatant is drawn as in this frame, or null for one it doesn't draw.</summary>
+    public DrawnBody? BodyOf(Combatant c)
+    {
+        foreach (var b in Bodies)
+        {
+            if (b.Combatant == c)
+                return b;
+        }
+        return null;
+    }
+
     /// <summary>An arrow, thrown weapon or flask in flight, or none.</summary>
     public required DrawnMissile? Missile { get; init; }
 
@@ -127,11 +138,10 @@ public sealed class BattleFrame
     public bool Walking => State == CombatState.Moving;
 
     /// <summary>
-    /// Whether this is a turn the player plays, waiting on them: its walk and aim, its held menus and the Troubadour's prompt (Start Early's
-    /// stage 4 opens one early).
+    /// Whether this is a turn the player plays, waiting on them (<see cref="Battle.PlayersTurn"/>), which Start Early can open before the
+    /// drawing reaches it.
     /// </summary>
-    public bool PlayersTurn => State is CombatState.Turn or CombatState.TargetAttack or CombatState.TargetThrown or CombatState.TargetSpell
-        or CombatState.PlaceArea or CombatState.TroubadourPrompt or CombatState.MenuSpells or CombatState.MenuItems;
+    public bool PlayersTurn => Battle.PlayersTurn(State);
 
     /// <summary>
     /// Every arrow, thrown weapon or flask in flight: the battle's one (<see cref="Missile"/>) on a frame it recorded, or under Start Early
@@ -176,9 +186,6 @@ public readonly record struct DrawnBody(
 {
     /// <summary>Where its feet are.</summary>
     public Vector3 Feet => Centre - new Vector3(0, Combatant.Body.Sphere.Radius, 0);
-
-    /// <summary>What it holds, slot by slot (<see cref="Combatant.Held"/>).</summary>
-    public HeldModel? Held(int slot) => slot switch { 0 => Arm, 1 => Hand, 2 => Notes, _ => null };
 }
 
 /// <summary>

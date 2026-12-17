@@ -183,7 +183,7 @@ public sealed class BattleActions
         foreach (var body in frame.Bodies)
         {
             var c = body.Combatant;
-            var was = Find(before.Bodies, c);
+            var was = before.BodyOf(c);
             // A freed body, dead or fled, is involved every tick of its fade, still or not, so its whole fade is drawn.
             var freed = (body.Standing & BodyState.Freed) != 0;
             var busy = cued.Contains(c) || freed || Busy(body, was, frame);
@@ -193,8 +193,8 @@ public sealed class BattleActions
         // A body gone this tick is no longer in the frame, but its going is its.
         foreach (var c in cued)
         {
-            if (Find(frame.Bodies, c) is null)
-                Involve(c, t, action, cue: true, freed: Find(before.Bodies, c) is { } gone && (gone.Standing & BodyState.Freed) != 0);
+            if (frame.BodyOf(c) is null)
+                Involve(c, t, action, cue: true, freed: before.BodyOf(c) is { } gone && (gone.Standing & BodyState.Freed) != 0);
         }
         if (action.Current is { } current)
             action.Own = _episodes[current][^1];
@@ -333,21 +333,21 @@ public sealed class BattleActions
             }
             var beat = new Beat(action, body, kind, t, action.Recording.Index);
             action.AddBeat(beat);
-            _reacting[body] = new Reaction(beat, Find(before.Bodies, body)?.ActorState);
+            _reacting[body] = new Reaction(beat, before.BodyOf(body)?.ActorState);
         }
 
         foreach (var (body, r) in _reacting.ToList())
         {
             var beat = r.Beat;
             var length = t - beat.From + 1;
-            if (Find(frame.Bodies, body) is not { } drawn)
+            if (frame.BodyOf(body) is not { } drawn)
             {
                 beat.To = Math.Max(beat.From, t - 1);
                 _reacting.Remove(body);
                 continue;
             }
             var over = true;
-            var was = Find(before.Bodies, body);
+            var was = before.BodyOf(body);
             if (body.Actor?.Machine.Actor is { } actor)
             {
                 // Back where it stood before the strike: its idle loop, the state it stood in, or still, as a body lies where it fell.
@@ -441,7 +441,7 @@ public sealed class BattleActions
     /// the part casting at it, which it's a target of. A cue
     /// in a later part begins an episode of that part. A freed body's tick, its fade's, always carries on its last episode, whatever
     /// action or part is being recorded: begun in a later part, shifted ahead, its fade was drawn as already played and the body was
-    /// gone a tick after it was freed (the user's Fireball at the rats, Nov 11).
+    /// gone a tick after it was freed.
     /// </summary>
     private void Involve(Combatant c, int t, DrawnAction action, bool cue, bool freed = false)
     {
@@ -475,15 +475,6 @@ public sealed class BattleActions
         action.Add(episode);
     }
 
-    private static DrawnBody? Find(DrawnBody[] bodies, Combatant c)
-    {
-        foreach (var b in bodies)
-        {
-            if (b.Combatant == c)
-                return b;
-        }
-        return null;
-    }
 
     /// <summary>The timeline a cue plays on.</summary>
     private Timeline TimelineOf(CombatCue cue, DrawnAction action) => cue switch
@@ -659,9 +650,6 @@ public sealed class DrawnAction
     /// <summary>The drawn tick it starts drawing on, once it's scheduled.</summary>
     public int? Start { get; internal set; }
 
-    /// <summary>Whether it's scheduled to start, or has started.</summary>
-    public bool Scheduled => Start is not null;
-
     /// <summary>
     /// Whether it's a turn the player plays, opened once its combatant was free in the drawing (Start Early): drawn on the
     /// battle's present while it waits on the player, the earlier actions drawing on behind it.
@@ -676,9 +664,6 @@ public sealed class DrawnAction
 
     /// <summary>The last base tick its timelines have played to.</summary>
     public int Played { get; internal set; }
-
-    /// <summary>Whether its timeline has played to its end, or was caught up.</summary>
-    public bool Done { get; internal set; }
 
     /// <summary>Whether a part's shift is decided, so it can be drawn; the action's own timeline always is.</summary>
     public bool Decided(int part) => part < 0 || _parts[part].Shift is not null;

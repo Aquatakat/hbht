@@ -87,10 +87,11 @@ public sealed partial class Battle
     /// the pause; Sense Aura's popup, which waits for a press; or the battle's end. Under Start Early the core runs ahead of the drawing
     /// until it does (<see cref="BattleDrawing"/>).
     /// </summary>
-    public bool WaitsOnPlayer => Over || Aura is not null || Menu is not null
-        || State is CombatState.Turn or CombatState.TargetAttack or CombatState.TargetThrown or CombatState.TargetSpell
-            or CombatState.PlaceArea or CombatState.TroubadourPrompt or CombatState.MenuSpells or CombatState.MenuItems
-            or CombatState.Pause;
+    public bool WaitsOnPlayer => Over || Aura is not null || Menu is not null || PlayersTurn(State) || State == CombatState.Pause;
+
+    /// <summary>Whether a state is a turn the player plays: its walk and aim, its held menus and the Troubadour's prompt.</summary>
+    public static bool PlayersTurn(CombatState state) => state is CombatState.Turn or CombatState.TargetAttack or CombatState.TargetThrown
+        or CombatState.TargetSpell or CombatState.PlaceArea or CombatState.TroubadourPrompt or CombatState.MenuSpells or CombatState.MenuItems;
 
     /// <summary>A one-off to whatever presents the battle.</summary>
     internal void Cue(CombatCue cue) => Host?.Cue(cue);

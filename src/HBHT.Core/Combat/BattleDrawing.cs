@@ -43,8 +43,7 @@ public sealed class BattleDrawing
     /// <param name="battle">The battle, begun with <paramref name="recorder"/> as its host.</param>
     /// <param name="host">What presents the battle's one-offs as they're drawn: the runtime, or none.</param>
     /// <param name="audio">Where the drawn sounds play: the game's audio, or none.</param>
-    /// <param name="pacing">Start Early's pacing (<see cref="StartEarlyPacing"/>); the defaults if none.</param>
-    public BattleDrawing(Battle battle, BattleRecorder recorder, ICombatHost? host, ISoundOutput? audio, StartEarlyPacing? pacing = null)
+    public BattleDrawing(Battle battle, BattleRecorder recorder, ICombatHost? host, ISoundOutput? audio)
     {
         Battle = battle;
         Recorder = recorder;
@@ -52,7 +51,7 @@ public sealed class BattleDrawing
         _audio = audio;
         // What Battle.Begin cued, the bodies made: drawn at once, before the first tick.
         var first = recorder.Sample(battle, BattleStep.Ran);
-        _composer = new BattleComposer(first, () => Battle.WaitsOnPlayer, pacing);
+        _composer = new BattleComposer(first, () => Battle.WaitsOnPlayer);
         Director = new BattleDirector(battle) { Tuning = battle.CombatCamera.Tuning };
         _composer.Framing = Director.Framing;
         Draw(first);
@@ -95,8 +94,8 @@ public sealed class BattleDrawing
     /// What the views' particle head hands out beyond the original's 16 emitters and 384 particles while a battle is drawn under Start
     /// Early (<see cref="Particles.ParticleHead.Room"/>), where a spell's casts at several targets are drawn at once with every emitter
     /// the original gives each. Twice what the worst the user set out needs: eight Fire Elementals idling, each a fire of its own, while
-    /// two casts of Dispel Naming land on eight targets together, 58 emitters and 1,660 particles at most (the user's, Nov 11;
-    /// SpellVisualTests holds it).
+    /// two casts of Dispel Naming land on eight targets together, 58 emitters and 1,660 particles at most
+    /// (SpellVisualTests holds it).
     /// </summary>
     public static readonly Particles.ParticleRoom ParticleRoom = new(116, 3320);
 
@@ -219,8 +218,6 @@ public sealed class BattleDrawing
                 WallTimes.Stop(WallTimes.Part.Rules, ran);
                 HurryAim();
             }
-            _composer.Looking = FromRecording && !Battle.WaitsOnPlayer && !SceneFacts.Decided(Battle)
-                && _composer.Actions.Last - _composer.Slowest() < MaxAhead;
             var clock = Stopwatch.StartNew();
             var search = taped is { } searched ? TickBudget.Taped(searched.Search)
                 : _composer.SearchChecks is { } checks ? TickBudget.Taped(checks) : TickBudget.Timed(_composer.SearchBudget);
@@ -326,13 +323,13 @@ public sealed class BattleDrawing
     }
 
     /// <summary>
-    /// Whether a placed area could take a body: within the spell's range times its level of the caster, as far as its centre goes
-    /// (<see cref="Battle.AreaAim"/>), and the area's radius and the body's own beyond.
+    /// Whether a placed area could take a body: within as far as its centre goes from the caster (<see cref="Battle.AreaReach"/>), and
+    /// the area's radius and the body's own beyond.
     /// </summary>
-    private bool InAreaReach(Combatant caster, Magic.SpellSource source, Combatant c)
+    private static bool InAreaReach(Combatant caster, Magic.SpellSource source, Combatant c)
     {
         var level = Magic.Casting.Level(caster.Sheet, source);
-        var reach = source.Spell.Range * level + Magic.Casting.Radius(source.Spell, level) + c.Body.Sphere.Radius;
+        var reach = Battle.AreaReach(caster, source) + Magic.Casting.Radius(source.Spell, level) + c.Body.Sphere.Radius;
         return System.Numerics.Vector2.Distance(c.Cell, caster.Cell) <= reach;
     }
 
@@ -362,7 +359,7 @@ public sealed class BattleDrawing
     /// <summary>
     /// As an attack's, a spell's or a placed area's aim plays (Start Early), every body it could pick that's still drawn away is brought
     /// on at once (<see cref="BattleComposer.Release"/>), so what the aim reads is what's drawn: an area's circle takes whoever's drawn in
-    /// it, and a stepped cursor never lands on a body drawn elsewhere (the user's, Dec 12). A bow's or a thrown weapon's free cursor
+    /// it, and a stepped cursor never lands on a body drawn elsewhere. A bow's or a thrown weapon's free cursor
     /// isn't hurried: it moves while the walks draw on, past what's still arriving (<see cref="Battle.Arriving"/>), and A hurries them
     /// (<see cref="Press"/>). A body coming on from farther than an area reaches draws on.
     /// </summary>
@@ -388,7 +385,7 @@ public sealed class BattleDrawing
     /// isn't a turn the player holds, decided by the drawing, not by how far the battle has run (the drawing is behind it, or the battle
     /// isn't in a turn it would pause, <see cref="Battle.TurnPausable"/>), and Start isn't dead there (<see cref="Battle.StartDead"/>, which
     /// counts only where the battle is drawn as it stands). The rules never see it, stepped live or drawn from the recording, so the fight
-    /// goes on tick for tick as with no press (the user's fix of 1.0's state 27, Dec 6).
+    /// goes on tick for tick as with no press (the user's fix of 1.0's state 27).
     /// </summary>
     public bool PausesShort => !TakesPresses || !Battle.TurnPausable && !Battle.StartDead;
 
@@ -420,7 +417,7 @@ public sealed class BattleDrawing
         if (action == MenuAction.Accept && !FromRecording && CaughtUp && Battle.WalkSkippable)
         {
             // Stepped live, A in a walk (Combat.InputMoving) skips the drawing as it does drawn from the recording: the rules play the
-            // walk in full, undrawn, and the drawing goes to its end (the user, Dec 6, fixing the original's skip).
+            // walk in full, undrawn, and the drawing goes to its end (the user's fix of the original's skip).
             Skips++;
             SkipWalks();
             return true;
@@ -487,15 +484,7 @@ public sealed class BattleDrawing
 
 
     /// <summary>Whether a frame draws a body.</summary>
-    private static bool Draws(BattleFrame frame, Combatant body)
-    {
-        foreach (var b in frame.Bodies)
-        {
-            if (b.Combatant == body)
-                return true;
-        }
-        return false;
-    }
+    private static bool Draws(BattleFrame frame, Combatant body) => frame.BodyOf(body) is not null;
 
     /// <summary>Drawn from the recording, the director films a frame composed: its camera is the director's.</summary>
     private void Direct(BattleFrame frame)
@@ -520,7 +509,7 @@ public sealed class BattleDrawing
         foreach (var cue in frame.Cues)
         {
             // A body's going is the host's once it's drawn no more: the runtime frees the body's view on it, so one handed over as the
-            // jump landed took the body off the screen whole, the fade the composer drew for it never seen (the user's bear, Dec 4).
+            // jump landed took the body off the screen whole, the fade the composer drew for it never seen.
             if (cue is CombatantGone gone && Draws(frame, gone.Combatant))
                 _going.Add(gone);
             else

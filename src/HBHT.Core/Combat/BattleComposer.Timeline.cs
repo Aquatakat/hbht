@@ -85,32 +85,11 @@ public sealed partial class BattleComposer
         var t = Math.Min(tick, _actions.Last);
         if (t < _actions.Kept)
             return null;
-        foreach (var b in _actions[t].Bodies)
-        {
-            if (b.Combatant == body)
-                return b.Heading;
-        }
-        return null;
+        return _actions[t].BodyOf(body)?.Heading;
     }
 
     /// <summary><see cref="FacingAt"/> frozen as <see cref="Frozen"/> freezes <see cref="BodyAt"/>.</summary>
-    public BodyFacing FrozenFacing(IReadOnlyList<Combatant> bodies)
-    {
-        Refresh();
-        var from = _drawn;
-        var table = new Dictionary<Combatant, Vector2?[]>(bodies.Count, ReferenceEqualityComparer.Instance);
-        foreach (var b in bodies)
-        {
-            var last = from + 1;
-            if (_index.TryGetValue(b, out var index))
-                last = Math.Max(last, _indexAt + index.Cursors.Count);
-            var facings = new Vector2?[last - from + 1];
-            for (var d = from; d <= last; d++)
-                facings[d - from] = FacingAt(b, d);
-            table[b] = facings;
-        }
-        return (body, tick) => tick < from || !table.TryGetValue(body, out var p) ? null : p[Math.Min(tick - from, p.Length - 1)];
-    }
+    public BodyFacing FrozenFacing(IReadOnlyList<Combatant> bodies) => Freeze<Vector2>(bodies, FacingAt).Invoke;
 
     /// <summary>
     /// <see cref="BodyAt"/> for <paramref name="bodies"/> frozen as it answers on the drawn tick now, for a plan searched on another
@@ -118,20 +97,23 @@ public sealed partial class BattleComposer
     /// answers as on that tick (the forecast's cursors stop there), null before now and for a body not among them. It reads nothing of
     /// the composer once made.
     /// </summary>
-    public BodyPlace Frozen(IReadOnlyList<Combatant> bodies)
+    public BodyPlace Frozen(IReadOnlyList<Combatant> bodies) => Freeze<Vector3>(bodies, BodyAt).Invoke;
+
+    /// <summary>What <paramref name="at"/> answers for <paramref name="bodies"/>, frozen as <see cref="Frozen"/> says.</summary>
+    private Func<Combatant, int, T?> Freeze<T>(IReadOnlyList<Combatant> bodies, Func<Combatant, int, T?> at) where T : struct
     {
         Refresh();
         var from = _drawn;
-        var table = new Dictionary<Combatant, Vector3?[]>(bodies.Count, ReferenceEqualityComparer.Instance);
+        var table = new Dictionary<Combatant, T?[]>(bodies.Count, ReferenceEqualityComparer.Instance);
         foreach (var b in bodies)
         {
             var last = from + 1;
             if (_index.TryGetValue(b, out var index))
                 last = Math.Max(last, _indexAt + index.Cursors.Count);
-            var places = new Vector3?[last - from + 1];
+            var values = new T?[last - from + 1];
             for (var d = from; d <= last; d++)
-                places[d - from] = BodyAt(b, d);
-            table[b] = places;
+                values[d - from] = at(b, d);
+            table[b] = values;
         }
         return (body, tick) => tick < from || !table.TryGetValue(body, out var p) ? null : p[Math.Min(tick - from, p.Length - 1)];
     }

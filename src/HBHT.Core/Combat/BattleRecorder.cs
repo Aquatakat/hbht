@@ -207,14 +207,17 @@ public sealed class BattleRecorder : ICombatHost, ISoundOutput
     /// The farthest a combatant's body can go in a tick (Start Early): the fastest tick of its actor's run, the most its root moves
     /// forward in a tick over the states the run request reaches, by its scale and its pace (the brisk pace plays it quicker). Under
     /// the original's movement a body moves by its root's ticks summed, a frame at a time; under Modern by their mean over a stride,
-    /// which is never more: so the fastest tick bounds both. A body with no run to measure takes <paramref name="fallback"/>.
+    /// which is never more: so the fastest tick bounds both. A body with no run to measure takes <see cref="NoRunTravel"/>.
     /// </summary>
-    public float GreatestTravel(Combatant c, float fallback = 0.15f)
+    public float GreatestTravel(Combatant c)
     {
         if (!_runs.TryGetValue(c, out var run))
             _runs[c] = run = FastestRunTick(c);
-        return (run > 0 ? run : fallback) * c.Body.Scale * MathF.Max(1, c.Body.Pace);
+        return (run > 0 ? run : NoRunTravel) * c.Body.Scale * MathF.Max(1, c.Body.Pace);
     }
+
+    /// <summary>The greatest travel a tick of a combatant whose actor has no run to measure, a little over the fastest tick of Alaron's run.</summary>
+    private const float NoRunTravel = 0.15f;
 
     /// <summary>The most its actor's root moves forward in a tick over the states the run request reaches, or 0 for none.</summary>
     private static float FastestRunTick(Combatant c)
