@@ -1106,9 +1106,9 @@ public class ContainerRulesTests
 
 public class ContainerTests
 {
-    private static readonly RecordId Opened = ItemData.Flag(4);
-    private static readonly RecordId Exploded = ItemData.Flag(6);
-    private static readonly RecordId Used = ItemData.Flag(7);
+    private static readonly RecordId Opened = Flag(4);
+    private static readonly RecordId Exploded = Flag(6);
+    private static readonly RecordId Used = Flag(7);
 
     private static ContainerObject Chest(RecordId? kind = null, int lockLevel = 0, int trapLevel = 0, RecordId? loot = null,
         int gold = 0, RecordId? item = null, FlagWrite? used = null, bool withFlags = true) => new(

@@ -21,9 +21,7 @@ public sealed class EffectRuleParityTests(Na10Import fixture)
 
     private static readonly RecordId Shadow = RecordId.Hex(RecordTypes.Entity, 0x0226);
 
-    private static RecordId Spell(int id) => RecordId.Hex(RecordTypes.Spell, id);
-
-    private T Effect<T>(int spell) where T : Effect => Set.Get<SpellRecord>(Spell(spell)).Effects!.OfType<T>().Single();
+    private T Effect<T>(int spell) where T : Effect => Set.Get<SpellRecord>(RecordIds.Spell(spell)).Effects!.OfType<T>().Single();
 
     [Fact]
     public void EverySpellCostsTakesAndReachesWhatItDid()
@@ -84,7 +82,7 @@ public sealed class EffectRuleParityTests(Na10Import fixture)
         {
             for (var level = 0; level <= 10; level++)
             {
-                var record = new ActiveEffect(Spell(0x033F), [cheat], level, BaseSchools.Necromancy, margin, 1800);
+                var record = new ActiveEffect(RecordIds.Spell(0x033F), [cheat], level, BaseSchools.Necromancy, margin, 1800);
                 Assert.Equal((ushort)((margin & 0x7FFF) << 1), (ushort)EffectRules.Saves(cheat, record));
             }
             if (margin == sbyte.MaxValue)
@@ -148,7 +146,7 @@ public sealed class EffectRuleParityTests(Na10Import fixture)
             ]
             """))]);
         Assert.Empty(set.Validate(unread: false).Problems);
-        var fireball = set.Get<SpellRecord>(Spell(0x0305));
+        var fireball = set.Get<SpellRecord>(RecordIds.Spell(0x0305));
         Assert.Equal((3, 3), (Casting.Radius(fireball, 1), Casting.Radius(fireball, 10)));
 
         var (battle, _, _) = TestBattles.Plain(set);

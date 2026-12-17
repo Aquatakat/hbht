@@ -13,12 +13,10 @@ public class TitleMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugins
     /// <summary>Two pictures about a text and a scene, with 1.0's holds: the first's 30 ticks, the rest's 120.</summary>
     private static readonly IReadOnlyList<TitleCard> Cards =
     [
-        new ImageCard(30, Image(1)), new TextCard(120, RecordId.Decimal(RecordTypes.Strings, 1), [1, 3, 7]),
-        new SceneCard(120, RecordId.Hex(RecordTypes.Scene, 2), Image(3), Turn: 2, Distance: 40, Height: 15), new ImageCard(120, Image(4)),
-        new ImageCard(120, Image(5)),
+        new ImageCard(30, RecordIds.Image(1)), new TextCard(120, RecordId.Decimal(RecordTypes.Strings, 1), [1, 3, 7]),
+        new SceneCard(120, RecordId.Hex(RecordTypes.Scene, 2), RecordIds.Image(3), Turn: 2, Distance: 40, Height: 15), new ImageCard(120, RecordIds.Image(4)),
+        new ImageCard(120, RecordIds.Image(5)),
     ];
-
-    private static RecordId Image(int borg8) => RecordId.Hex(RecordTypes.Image, borg8);
 
     private SystemMenu TitleMenu(Core.Characters.Character alaron) =>
         new(fixture.Plugins, new Settings(), TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), alaron), Path.GetTempPath(), _ => [],

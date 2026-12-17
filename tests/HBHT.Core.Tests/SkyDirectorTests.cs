@@ -11,19 +11,17 @@ namespace HBHT.Core.Tests;
 /// <summary>The sky stepped headless, as the session steps it: from plugins with a sky record, terrains and their gradients.</summary>
 public sealed class SkyDirectorTests : IDisposable
 {
-    private static RecordId Image(int n) => RecordId.Hex(RecordTypes.Image, n);
-
     private static readonly Rgba White = new(250, 250, 250, 250);
 
     /// <summary>Three stars, the sun, the moon, two clouds and a flare piece.</summary>
     private static readonly SkyRecord Record = new(
         RecordId.Decimal(RecordTypes.Sky, 0),
-        new SkyBody(Image(0x1A2), 1, 90, White),
-        new SkyBody(Image(0x198), 1, 0, White),
-        new MoonImages(Image(0x194), Image(0x379F), Image(0x195), Image(0x37A0), Image(0x196), Image(0x198)),
-        [new SkyStar(Image(0x1A1), 0.19f, 10, 90, White), new SkyStar(Image(0x1A1), 0.19f, 20, 180, White), new SkyStar(Image(0x1A1), 0.19f, 30, 270, White)],
-        [new Cloud(Image(0x18F), 0, -530, 255, 0.2f), new Cloud(Image(0x18F), 700, 300, 255, 0.4f)],
-        [new FlarePiece(Image(0x192), 1, 5.02f, new Rgba(250, 250, 250, 50))]);
+        new SkyBody(RecordIds.Image(0x1A2), 1, 90, White),
+        new SkyBody(RecordIds.Image(0x198), 1, 0, White),
+        new MoonImages(RecordIds.Image(0x194), RecordIds.Image(0x379F), RecordIds.Image(0x195), RecordIds.Image(0x37A0), RecordIds.Image(0x196), RecordIds.Image(0x198)),
+        [new SkyStar(RecordIds.Image(0x1A1), 0.19f, 10, 90, White), new SkyStar(RecordIds.Image(0x1A1), 0.19f, 20, 180, White), new SkyStar(RecordIds.Image(0x1A1), 0.19f, 30, 270, White)],
+        [new Cloud(RecordIds.Image(0x18F), 0, -530, 255, 0.2f), new Cloud(RecordIds.Image(0x18F), 700, 300, 255, 0.4f)],
+        [new FlarePiece(RecordIds.Image(0x192), 1, 5.02f, new Rgba(250, 250, 250, 50))]);
 
     /// <summary>The gradients: a day's, a dark one and the rain's, each one colour down every column but for the sky row.</summary>
     private const int Day = 1, Dark = 2, Rain = 3;
@@ -39,14 +37,14 @@ public sealed class SkyDirectorTests : IDisposable
 
     public SkyDirectorTests()
     {
-        TerrainRecord Terrain(int n, int sky, bool drawn) => new(RecordId.Decimal(RecordTypes.Terrain, n), Image(sky), drawn, drawn ? TerrainCamera.Outdoor : TerrainCamera.Interior);
+        TerrainRecord Terrain(int n, int sky, bool drawn) => new(RecordId.Decimal(RecordTypes.Terrain, n), RecordIds.Image(sky), drawn, drawn ? TerrainCamera.Outdoor : TerrainCamera.Interior);
         _plugins = _temp.Aidyn(
             ("sky.json", JsonSerializer.Serialize(new[] { Record }, PluginJson.Options)),
             ("terrain.json", JsonSerializer.Serialize(new[] { Terrain(0, Day, true), Terrain(1, Dark, true), Terrain(2, Dark, false) }, PluginJson.Options)));
         var images = Path.Combine(_temp.Root, "aidyn", "assets", "aidyn", "image");
         Directory.CreateDirectory(images);
         foreach (var (n, level) in new[] { (Day, 200), (Dark, 40), (Rain, 120) })
-            File.WriteAllBytes(Path.Combine(images, Image(n).Key + ".png"), Gradient((byte)level));
+            File.WriteAllBytes(Path.Combine(images, RecordIds.Image(n).Key + ".png"), Gradient((byte)level));
     }
 
     public void Dispose() => _temp.Dispose();
@@ -76,7 +74,7 @@ public sealed class SkyDirectorTests : IDisposable
     private SkyDirector Director(GameClock? clock = null, Weather? weather = null, IRandom? twinkle = null) =>
         new(_plugins, clock ?? At(12), weather ?? new Weather(WeatherTests.Rules), twinkle ?? new Lcg());
 
-    private static Weather Weather() => new(WeatherTests.Rules with { RainSky = Image(Rain) });
+    private static Weather Weather() => new(WeatherTests.Rules with { RainSky = RecordIds.Image(Rain) });
 
     [Fact]
     public void AChunkChoosesItsTerrainsSkyAtOnceAndTheNextTerrainsOverSixHundredTicks()

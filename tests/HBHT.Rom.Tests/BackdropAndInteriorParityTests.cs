@@ -21,32 +21,30 @@ public sealed class BackdropAndInteriorParityTests(Na10Import fixture)
 
     private static readonly Rgba Black = new(0, 0, 0, 255);
 
-    private static RecordId Image(int id) => RecordId.Hex(RecordTypes.Image, id);
-
     private static readonly BackdropStyle OldBook = new(MenuImages.Book, new Rgba(103, 70, 60, 255), MenuPulse.ScrollFrom, MenuPulse.ScrollTo,
         null, BackdropPage.Right);
 
     /// <summary><c>BackdropStyle.For</c> as it was, by the script's picture number.</summary>
     private static BackdropStyle OldFor(int? picture) => picture switch
     {
-        1 => OldBook with { Picture = Image(0x3606), Text = new Rgba(54, 64, 0, 255), PulseFrom = Black, PulseTo = new Rgba(189, 99, 205, 255) },
-        2 => OldBook with { Picture = Image(0x3603), Text = new Rgba(0, 41, 68, 255), PulseFrom = Black, PulseTo = new Rgba(173, 162, 51, 255) },
-        3 => OldBook with { Picture = Image(0x3605) },
-        4 => OldBook with { Picture = Image(0x3608), TextRight = BackdropPage.NarrowRight },
-        9 => OldBook with { Picture = Image(0x3608) },
+        1 => OldBook with { Picture = RecordIds.Image(0x3606), Text = new Rgba(54, 64, 0, 255), PulseFrom = Black, PulseTo = new Rgba(189, 99, 205, 255) },
+        2 => OldBook with { Picture = RecordIds.Image(0x3603), Text = new Rgba(0, 41, 68, 255), PulseFrom = Black, PulseTo = new Rgba(173, 162, 51, 255) },
+        3 => OldBook with { Picture = RecordIds.Image(0x3605) },
+        4 => OldBook with { Picture = RecordIds.Image(0x3608), TextRight = BackdropPage.NarrowRight },
+        9 => OldBook with { Picture = RecordIds.Image(0x3608) },
         10 => OldBook with
         {
-            Picture = Image(0x3602), Text = new Rgba(30, 26, 0, 255), PulseFrom = new Rgba(14, 0, 61, 255), PulseTo = new Rgba(254, 254, 222, 255),
+            Picture = RecordIds.Image(0x3602), Text = new Rgba(30, 26, 0, 255), PulseFrom = new Rgba(14, 0, 61, 255), PulseTo = new Rgba(254, 254, 222, 255),
             Shadow = new TextShadow(new Rgba(217, 209, 204, 177), 1, -1),
         },
         11 => OldBook with
         {
-            Picture = Image(0x3607), Text = new Rgba(0, 0, 0, 255), PulseFrom = new Rgba(133, 13, 13, 255), PulseTo = new Rgba(226, 144, 63, 255),
+            Picture = RecordIds.Image(0x3607), Text = new Rgba(0, 0, 0, 255), PulseFrom = new Rgba(133, 13, 13, 255), PulseTo = new Rgba(226, 144, 63, 255),
             Shadow = new TextShadow(new Rgba(230, 225, 221, 177), 1, 1),
         },
         12 => OldBook with
         {
-            Picture = Image(0x3604), Text = new Rgba(65, 27, 0, 255), PulseFrom = Black, PulseTo = new Rgba(220, 128, 30, 255),
+            Picture = RecordIds.Image(0x3604), Text = new Rgba(65, 27, 0, 255), PulseFrom = Black, PulseTo = new Rgba(220, 128, 30, 255),
             Shadow = new TextShadow(new Rgba(255, 242, 166, 204), 1, 1),
         },
         _ => OldBook,

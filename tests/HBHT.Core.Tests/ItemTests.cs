@@ -28,8 +28,6 @@ internal static class ItemData
 {
     private static readonly RecordId Icon = RecordId.Hex(RecordTypes.Image, 0);
 
-    public static RecordId Flag(int n) => Ids.Flag(n);
-
     public static RecordId WeaponId(int n) => RecordIds.Item(0x0700 + n);
 
     public static RecordId ArmorId(int n) => RecordIds.Item(0x0500 + n);
@@ -882,43 +880,43 @@ public class PartyInventoryTests
     public void AKeyItemSetsItsRegionAndHeldFlagsWhenFirstGained()
     {
         var flags = ItemData.Flags();
-        var key = ItemData.NewItem(5, ItemKind.Key, key: new KeyItemFlags(ItemData.Flag(10), ItemData.Flag(11)));
+        var key = ItemData.NewItem(5, ItemKind.Key, key: new KeyItemFlags(Flag(10), Flag(11)));
         var inventory = new PartyInventory(ItemData.Catalog(key), flags);
-        Assert.False(flags.Get(ItemData.Flag(10)));
+        Assert.False(flags.Get(Flag(10)));
 
         inventory.Add(key.Id);
 
-        Assert.True(flags.Get(ItemData.Flag(10)));
-        Assert.True(flags.Get(ItemData.Flag(11)));
+        Assert.True(flags.Get(Flag(10)));
+        Assert.True(flags.Get(Flag(11)));
     }
 
     [Fact]
     public void AKeyItemClearsItsHeldFlagButNotItsRegionFlagWhenTheLastIsTaken()
     {
         var flags = ItemData.Flags();
-        var key = ItemData.NewItem(5, ItemKind.Key, key: new KeyItemFlags(ItemData.Flag(10), ItemData.Flag(11)));
+        var key = ItemData.NewItem(5, ItemKind.Key, key: new KeyItemFlags(Flag(10), Flag(11)));
         var inventory = new PartyInventory(ItemData.Catalog(key), flags);
         inventory.Add(key.Id, 2);
 
         inventory.Take(key.Id);
-        Assert.True(flags.Get(ItemData.Flag(10)));
+        Assert.True(flags.Get(Flag(10)));
 
         inventory.Take(key.Id);
-        Assert.False(flags.Get(ItemData.Flag(10)));
-        Assert.True(flags.Get(ItemData.Flag(11)));
+        Assert.False(flags.Get(Flag(10)));
+        Assert.True(flags.Get(Flag(11)));
     }
 
     [Fact]
     public void AKeyItemWithoutARegionSetsOnlyItsHeldFlag()
     {
         var flags = ItemData.Flags();
-        var key = ItemData.NewItem(5, ItemKind.Key, key: new KeyItemFlags(ItemData.Flag(10)));
+        var key = ItemData.NewItem(5, ItemKind.Key, key: new KeyItemFlags(Flag(10)));
         var inventory = new PartyInventory(ItemData.Catalog(key), flags);
 
         inventory.Add(key.Id);
 
-        Assert.True(flags.Get(ItemData.Flag(10)));
-        Assert.False(flags.Get(ItemData.Flag(11)));
+        Assert.True(flags.Get(Flag(10)));
+        Assert.False(flags.Get(Flag(11)));
     }
 
     [Fact]

@@ -13,8 +13,6 @@ namespace HBHT.Rom.Tests;
 /// </summary>
 public sealed class CombatImportTests(Na10Import fixture)
 {
-    private static RecordId Weapon(int id) => RecordId.Hex(RecordTypes.Item, id);
-
     private CombatRecord Combat => fixture.Data.Set.Get<CombatRecord>(RecordId.Decimal(RecordTypes.Combat, 0));
 
     private static readonly RecordId Arrow = RecordId.Hex(RecordTypes.Scene, 0x348F);
@@ -55,7 +53,7 @@ public sealed class CombatImportTests(Na10Import fixture)
     [MemberData(nameof(Flying))]
     public void AWeaponThatFliesIsAnArrowOrItsOwnModel(int id, string name, bool bow, float speed, float turn)
     {
-        var item = Assert.Single(Flyers, m => m.Id == Weapon(id));
+        var item = Assert.Single(Flyers, m => m.Id == RecordIds.Item(id));
         var missile = item.Weapon!.Missile!;
         Assert.Equal(name, item.Name);
         Assert.Equal(bow ? Arrow : (RecordId?)null, missile.Scene);
@@ -78,7 +76,7 @@ public sealed class CombatImportTests(Na10Import fixture)
     public void OnlySpikesMayStrikeInMelee()
     {
         var spikes = Assert.Single(fixture.Data.Set.All<ItemRecord>(RecordTypes.Item), i => i.Weapon?.StrikesInMelee == true);
-        Assert.Equal(Weapon(0x071B), spikes.Id);
+        Assert.Equal(RecordIds.Item(0x071B), spikes.Id);
         Assert.Equal("Spikes", spikes.Name);
         // It is a thrown weapon that does not fly: it is in neither list.
         Assert.Null(spikes.Weapon!.Missile);

@@ -9,8 +9,6 @@ namespace HBHT.Rom.Tests;
 
 public class MenuTablesTests
 {
-    private static RecordId Image(int borg8) => RecordId.Hex(RecordTypes.Image, borg8);
-
     /// <summary>The tables are the same in every version. Only their offsets differ.</summary>
     [Theory]
     [MemberData(nameof(TestRoms.Versions), MemberType = typeof(TestRoms))]
@@ -84,13 +82,13 @@ public class MenuTablesTests
 
         Assert.Equal(InventoryOrder.Kinds.Select(k => (int)k), menu.InventoryOrder);
         Assert.Equal(15, menu.EquipmentSlotImages.Count);
-        Assert.Equal(MenuImages.EmptySlots, menu.EquipmentSlotImages.Select(i => Image(i)));
+        Assert.Equal(MenuImages.EmptySlots, menu.EquipmentSlotImages.Select(i => RecordIds.Image(i)));
 
         // The schools' icons are the school records' now, which the importer makes from the ROM's table, as the aspects' are
         // (AspectImportTests).
         var schools = KindImporter.BuildSchools(items).ToDictionary(r => r.Id);
         foreach (var school in Enum.GetValues<MagicSchool>())
-            Assert.Equal(items.SchoolIcons[(int)school] is var s and not 0 ? Image(s) : (RecordId?)null, schools[RomIds.School(school)].Icon);
+            Assert.Equal(items.SchoolIcons[(int)school] is var s and not 0 ? RecordIds.Image(s) : (RecordId?)null, schools[RomIds.School(school)].Icon);
     }
 
     /// <summary>
