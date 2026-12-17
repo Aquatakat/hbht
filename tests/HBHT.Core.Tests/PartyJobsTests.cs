@@ -172,4 +172,30 @@ public sealed class PartyJobsTests
         var old = System.Text.Json.JsonSerializer.Deserialize<CoverJob>("""{"Id":"0","Save":null,"Targets":[],"Depth":0}""", CoverQueue.Json)!;
         Assert.Null(old.PartyMade);
     }
+
+    [Fact]
+    public void EachTargetTakesItsFirstStartWhosePartyIsReachedKeepingItAndEachStartIsPlannedOnce()
+    {
+        RecordId a = Ids.Flag(10), b = Ids.Flag(11);
+        PartyStart s1 = new(1, [Becan], 10), s2 = new(2, [Becan], 20), s3 = new(3, [Becan], 30);
+        Dictionary<RecordId, List<PartyStart>> every = new() { [a] = [s1, s2], [b] = [s2, s3] };
+        var planned = new System.Collections.Concurrent.ConcurrentDictionary<PartyStart, int>();
+        (Plan, IReadOnlySet<RecordId>) Plan(PartyStart start)
+        {
+            planned.AddOrUpdate(start, 1, (_, n) => n + 1);
+            // s1's party is never reached; s2's keeps both; s3's keeps only b.
+            IReadOnlySet<RecordId> keeps = start == s2 ? new HashSet<RecordId> { a, b } : new HashSet<RecordId> { b };
+            return (new Plan(start.Goal, start != s1, [], null, [], 0, 0), keeps);
+        }
+        var choice = PartyJobs.Choose([a, b], every, [], Plan, threads: 2);
+        Assert.Equal(s2, choice.Chosen[a]);
+        Assert.Equal(s2, choice.Chosen[b]);
+        // b's party is reached from another save too; a has no start left past s2.
+        Assert.Equal(s3, choice.Second[b]);
+        Assert.False(choice.Second.ContainsKey(a));
+        Assert.Equal([s1.Key, s2.Key], choice.Tried[a]);
+        Assert.Equal([s2.Key, s3.Key], choice.Tried[b]);
+        Assert.All(planned.Values, n => Assert.Equal(1, n));
+        Assert.Equal(3, planned.Count);
+    }
 }

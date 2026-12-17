@@ -176,30 +176,18 @@ public static class Trunk
         }
         var handles = targets.Where(t => model.Flags.TryHandle(t, out _)).Select(t => (Id: t, Handle: model.Flags.Handle(t))).ToList();
         var looks = new TrunkLook?[games.Count];
-        var errors = new List<Exception>();
-        var next = -1;
-        void Work()
+        BigStack.ForEach([.. Enumerable.Range(0, games.Count)], threads, i =>
         {
-            int i;
-            while ((i = Interlocked.Increment(ref next)) < games.Count)
+            try
             {
-                try
-                {
-                    looks[i] = LookAt(model, graph, games[i].Step, games[i].Load(), handles, positions, setters, party);
-                    progress?.Invoke($"look before step {games[i].Step}: {looks[i]!.Live.Count} live, {looks[i]!.Rounds} rounds, {looks[i]!.Seconds:0.0} s");
-                }
-                catch (Exception e)
-                {
-                    lock (errors)
-                        errors.Add(new InvalidOperationException($"the look before step {games[i].Step} failed: {e.Message}", e));
-                }
+                looks[i] = LookAt(model, graph, games[i].Step, games[i].Load(), handles, positions, setters, party);
             }
-        }
-        var workers = Enumerable.Range(0, Math.Max(1, Math.Min(threads, games.Count))).Select(_ => new Thread(Work, 64 * 1024 * 1024)).ToList();
-        workers.ForEach(t => t.Start());
-        workers.ForEach(t => t.Join());
-        if (errors.Count > 0)
-            throw new AggregateException(errors);
+            catch (Exception e)
+            {
+                throw new InvalidOperationException($"the look before step {games[i].Step} failed: {e.Message}", e);
+            }
+            progress?.Invoke($"look before step {games[i].Step}: {looks[i]!.Live.Count} live, {looks[i]!.Rounds} rounds, {looks[i]!.Seconds:0.0} s");
+        });
         return [.. looks.Select(l => l!)];
     }
 

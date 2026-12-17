@@ -287,9 +287,6 @@ internal static partial class CoverReport
     /// <summary>The starts each target has been tried from in party rounds (<see cref="PartyStart.Key"/>), and the rounds made: <c>trunk/party.json</c>.</summary>
     private sealed record PartyFile(int Rounds, Dictionary<string, List<string>> Tried);
 
-    /// <summary>How many of its starts, best first, a target's party is planned from before it's given no party job.</summary>
-    private const int MostPartyStarts = 4;
-
     /// <summary>
     /// A party round (<see cref="PartyJobs"/>): once no job is pending, the targets no job saw set are looked at from every trunk save
     /// with the members they need; each that needs someone from a save gets the best start whose party the planner reaches from it (the
@@ -332,116 +329,30 @@ internal static partial class CoverReport
             Console.WriteLine($"  t{crowd.Step:000}'s join asks only {string.Join(", ", crowd.Leavers.Select(m => m.Key))} to leave");
         var every = open.ToDictionary(t => t, t => PartyJobs.Starts(t, looks,
             file.Tried.TryGetValue(t.ToString(), out var tried) ? tried.ToHashSet() : null, brought, crowds));
-        var starts = every.ToDictionary(s => s.Key, s => s.Value.Take(MostPartyStarts).ToList());
+        var starts = every.ToDictionary(s => s.Key, s => s.Value.Take(PartyJobs.MostPartyStarts).ToList());
         var needing = starts.Where(s => s.Value.Count > 0).Select(s => s.Key).ToList();
         Console.WriteLine($"{needing.Count} of them need a party the trunk doesn't make from a trunk save they're live from, " +
             "and haven't been tried from it");
         foreach (var group in needing.GroupBy(t => starts[t][0].Goal.Describe()).OrderByDescending(g => g.Count()))
             Console.WriteLine($"  {group.Count(),4} best started with {group.Key}");
 
-        // Each target takes its first start whose party the planner reaches by a way that keeps the target; each start is planned once,
-        // side by side.
-        var verdicts = new System.Collections.Concurrent.ConcurrentDictionary<PartyStart, (Plan Plan, IReadOnlySet<RecordId> Keeps)>();
-        bool Takes(RecordId target, PartyStart start) => verdicts.TryGetValue(start, out var v) && v.Plan.Found && v.Keeps.Contains(target);
-        void PlanAll(IEnumerable<PartyStart> asked)
+        var choice = PartyJobs.Choose(needing, every, looks, start =>
         {
-            var list = asked.ToList();
-            var next = -1;
-            void Work()
-            {
-                int i;
-                while ((i = Interlocked.Increment(ref next)) < list.Count)
-                {
-                    var start = list[i];
-                    var timer = Stopwatch.StartNew();
-                    var (plan, keeps) = verdicts[start] = PartyJobs.PlanParty(model, graph, Load(start.Step), start.Goal, needing);
-                    var lost = needing.Count(t => starts[t].Contains(start) && !keeps.Contains(t));
-                    Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                        $"  t{start.Step:000}, {start.Goal.Describe()}: " +
-                        $"{(plan.Found ? $"{plan.Steps.Count} steps{(lost > 0 ? $", losing {lost} of the targets it's a start for" : "")}" : $"no plan ({plan.Why?.Split(Environment.NewLine)[0]})")}, " +
-                        $"{timer.Elapsed.TotalSeconds:0.0} s"));
-                }
-            }
-            var workers = Enumerable.Range(0, Math.Max(1, Math.Min(threads, list.Count))).Select(_ => new Thread(Work, 64 * 1024 * 1024)).ToList();
-            workers.ForEach(t => t.Start());
-            workers.ForEach(t => t.Join());
-        }
-        // The first start of each target's from at[target] on whose party the planner reaches keeping it, but those at a step to skip.
-        Dictionary<RecordId, PartyStart> Choose(Dictionary<RecordId, int> at, Func<RecordId, PartyStart, bool> skip)
-        {
-            var chosen = new Dictionary<RecordId, PartyStart>();
-            while (true)
-            {
-                var asked = new HashSet<PartyStart>();
-                foreach (var target in needing.Where(t => !chosen.ContainsKey(t)))
-                {
-                    while (at[target] < starts[target].Count && (skip(target, starts[target][at[target]])
-                        || verdicts.ContainsKey(starts[target][at[target]]) && !Takes(target, starts[target][at[target]])))
-                        at[target]++;
-                    if (at[target] >= starts[target].Count)
-                        continue;
-                    var start = starts[target][at[target]];
-                    if (verdicts.ContainsKey(start))
-                        chosen[target] = start;
-                    else
-                        asked.Add(start);
-                }
-                if (asked.Count == 0)
-                    return chosen;
-                PlanAll(asked);
-            }
-        }
-        var at = needing.ToDictionary(t => t, _ => 0);
-        var chosen = Choose(at, (_, _) => false);
-        // And a second start, from another save, where one's party is reached too: a start the relaxation calls good may be closed by the
-        // story's order, which it can't see. Gwernia castle's conversations, from after Phelan's talk (t004), want Oriana's door and the
-        // questioning outside the castle (51, 63), which only two joined (5004) lets the party go back out to, closing them; from before it
-        // (t003), the job goes out by the door first.
-        var at2 = needing.ToDictionary(t => t, t => chosen.ContainsKey(t) ? at[t] + 1 : starts[t].Count);
-        var second = Choose(at2, (t, s) => chosen.TryGetValue(t, out var first) && first.Step == s.Step);
-        // A target none of whose best starts would do rides along with a start chosen for another, further down its own list, whose
-        // party the planner reaches keeping it: Rheda's talk in Port Saiid (262) is nearer the saves where she's in the party, from which
-        // the only ways to take her out are after Shamsuk, and goes with 5245 from before she joins.
-        foreach (var target in needing.Where(t => !chosen.ContainsKey(t)))
-        {
-            if (every[target].Skip(MostPartyStarts).FirstOrDefault(s => chosen.ContainsValue(s) && Takes(target, s)) is { } along)
-                chosen[target] = along;
-        }
-        // One still with none takes, further down its own list, the first of the next few starts whose party already stands at its save
-        // (its members in, those it keeps out out) and whose look keeps it: no plan to the party to fail, only the save being further
-        // off. Rheda's talk in Port Saiid (262, 1001) is nearest the saves there, from which every way to take her out is after Shamsuk;
-        // stage 6 to 8 had it ride along with 5245 from before she joins, and once a job had covered 5245 nothing started there.
-        var party = looks.ToDictionary(l => l.Step, l => l.Party);
-        bool Stands(PartyStart s) => party.TryGetValue(s.Step, out var p) && s.Members.All(p.Contains) && !s.Out.Any(p.Contains);
-        var further = needing.Where(t => !chosen.ContainsKey(t))
-            .ToDictionary(t => t, t => every[t].Skip(MostPartyStarts).Where(Stands).Take(MostPartyStarts).ToList());
-        PlanAll(further.Values.SelectMany(s => s).Distinct().Where(s => !verdicts.ContainsKey(s)));
-        foreach (var (target, list) in further)
-        {
-            if (list.FirstOrDefault(s => Takes(target, s)) is { } standing)
-                chosen[target] = standing;
-        }
-        // One that needs, from a save, the members a start chosen there keeps and others besides rides along with it too, if its plan keeps
-        // the target: the others join as the job gets to it. Godric and Becan's camp after Shamsuk (468, 5150) goes with Becan's job, which
-        // rides the story past Shamsuk; Godric, who leaves on the way, comes back at Overworld H13 (0x0529) before the camp.
-        // It does so before a start of its own that keeps them all from the start: theirs strand where the members kept close what the
-        // story's order needs first (Phelan's talk before Oriana's door and the questioning outside the castle that Godric's joining waits on).
-        var starts0 = chosen.Values.Distinct().Where(s => s.Members.Count > 0).OrderBy(s => s.Step).ToList();
-        foreach (var target in needing)
-        {
-            var own = chosen.GetValueOrDefault(target);
-            if (starts0.FirstOrDefault(s => s != own && Takes(target, s) && (own is null || own.Members.Count > s.Members.Count)
-                && every[target].Concat(starts[target]).Any(o => o.Step == s.Step && s.Members.All(o.Members.Contains) && o.Members.Count > s.Members.Count)) is { } with)
-                chosen[target] = with;
-        }
-        foreach (var target in needing)
+            var timer = Stopwatch.StartNew();
+            var (plan, keeps) = PartyJobs.PlanParty(model, graph, Load(start.Step), start.Goal, needing);
+            var lost = needing.Count(t => starts[t].Contains(start) && !keeps.Contains(t));
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"  t{start.Step:000}, {start.Goal.Describe()}: " +
+                $"{(plan.Found ? $"{plan.Steps.Count} steps{(lost > 0 ? $", losing {lost} of the targets it's a start for" : "")}" : $"no plan ({plan.Why?.Split(Environment.NewLine)[0]})")}, " +
+                $"{timer.Elapsed.TotalSeconds:0.0} s"));
+            return (plan, keeps);
+        }, threads);
+        var chosen = choice.Chosen;
+        foreach (var (target, keys) in choice.Tried)
         {
             if (!file.Tried.TryGetValue(target.ToString(), out var tried))
                 file.Tried[target.ToString()] = tried = [];
-            // The starts planned and found wanting are tried too: they'd be found wanting again.
-            var upTo = Math.Max(at[target] + (chosen.ContainsKey(target) ? 1 : 0), Math.Min(starts[target].Count, at2[target] + (second.ContainsKey(target) ? 1 : 0)));
-            tried.AddRange(starts[target].Take(upTo).Select(s => s.Key).Where(k => !tried.Contains(k)));
-            tried.AddRange(further.GetValueOrDefault(target, []).Select(s => s.Key).Where(k => !tried.Contains(k)));
+            tried.AddRange(keys.Where(k => !tried.Contains(k)));
         }
         File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(file with { Rounds = round }, json));
         if (chosen.Count == 0)
@@ -449,12 +360,7 @@ internal static partial class CoverReport
             Console.WriteLine($"No party job: no start's party the planner reaches keeping them, for the {needing.Count} target(s) ({clock.Elapsed.TotalSeconds:0} s)");
             return 4;
         }
-        var jobs = PartyJobs.Jobs(manifest, chosen, trunk, round);
-        // The second starts' jobs, but where a start is a first one's: its job has its own targets already.
-        var firsts = chosen.Values.ToHashSet();
-        var ids = jobs.Select(j => j.Id).ToHashSet();
-        jobs.AddRange(PartyJobs.Jobs(manifest, second.Where(s => !firsts.Contains(s.Value) && chosen.GetValueOrDefault(s.Key) is { Members.Count: 0 } or null)
-            .ToDictionary(s => s.Key, s => s.Value), trunk, round).Where(j => ids.Add(j.Id)));
+        var jobs = choice.Jobs(manifest, trunk, round);
         foreach (var job in jobs)
             queue.Add(job);
         Console.WriteLine($"Party {round}: {chosen.Count} target(s) in {jobs.Count} job(s); {needing.Count - chosen.Count} with no start whose party the planner reaches keeping them; " +
