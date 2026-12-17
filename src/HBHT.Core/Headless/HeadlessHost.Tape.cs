@@ -1,9 +1,7 @@
-using System.Globalization;
 using System.Numerics;
 using HBHT.Core.Combat;
 using HBHT.Core.Controls;
 using HBHT.Core.Recording;
-using HBHT.Core.Trek;
 using HBHT.Core.Ui;
 
 namespace HBHT.Core.Headless;

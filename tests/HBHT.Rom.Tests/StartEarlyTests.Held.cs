@@ -2,8 +2,6 @@ using System.Numerics;
 using HBHT.Core.Cameras;
 using HBHT.Core.Combat;
 using HBHT.Core.Controls;
-using HBHT.Core.Trek;
-using static HBHT.Rom.Tests.TestBattles;
 
 namespace HBHT.Rom.Tests;
 

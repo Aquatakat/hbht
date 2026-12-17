@@ -6,7 +6,6 @@ using HBHT.Core.Items;
 using HBHT.Core.Magic;
 using HBHT.Core.Movement;
 using HBHT.Core.Physics;
-using HBHT.Core.Trek;
 using HBHT.Core.Ui;
 using HBHT.Plugins.Records;
 

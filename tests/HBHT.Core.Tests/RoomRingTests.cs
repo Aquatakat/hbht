@@ -1,7 +1,6 @@
 using System.Numerics;
 using HBHT.Core.Cameras;
 using HBHT.Core.Physics;
-using HBHT.TestSupport;
 
 namespace HBHT.Core.Tests;
 

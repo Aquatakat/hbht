@@ -1,13 +1,10 @@
 using System.Numerics;
-using HBHT.Core;
 using HBHT.Core.Cameras;
 using HBHT.Core.Physics;
 using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
-using HBHT.TestSupport;
 using static HBHT.TestSupport.ScriptNodes;
-using Xunit;
 
 namespace HBHT.Core.Tests;
 

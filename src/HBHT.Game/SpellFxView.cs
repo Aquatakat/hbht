@@ -1,4 +1,3 @@
-using HBHT.Core.Actors;
 using HBHT.Core.Combat;
 using HBHT.Core.Particles;
 using HBHT.Plugins;

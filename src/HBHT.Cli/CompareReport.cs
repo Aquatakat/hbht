@@ -4,7 +4,6 @@ using System.Text;
 using HBHT.Core.Movement;
 using HBHT.Core.Scripts;
 using HBHT.Plugins;
-using HBHT.Plugins.Records;
 
 /// <summary>
 /// <c>hbht movement compare</c>: every cut-scene played under the original's movement and under Modern, at the original's pace,

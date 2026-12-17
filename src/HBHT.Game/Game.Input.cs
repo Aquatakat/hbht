@@ -1,7 +1,6 @@
 using HBHT.Core;
 using HBHT.Core.Recording;
 using HBHT.Core.Controls;
-using HBHT.Core.Trek;
 using HBHT.Core.Ui;
 using Godot;
 

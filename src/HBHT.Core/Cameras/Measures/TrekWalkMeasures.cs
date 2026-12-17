@@ -1,10 +1,8 @@
 using System.Globalization;
 using System.Numerics;
 using HBHT.Core.Actors;
-using HBHT.Core.Cameras;
 using HBHT.Core.Chunks;
 using HBHT.Core.Controls;
-using HBHT.Core.MapObjects;
 using HBHT.Core.Physics;
 using HBHT.Core.Playthrough;
 using HBHT.Plugins;

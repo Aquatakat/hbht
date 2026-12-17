@@ -1,5 +1,4 @@
 using System.Numerics;
-using HBHT.Core.Cameras;
 using HBHT.Core.Trek;
 
 namespace HBHT.Core.Cameras;

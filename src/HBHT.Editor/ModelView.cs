@@ -1,4 +1,3 @@
-using System.Globalization;
 using HBHT.Core.Rng;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;

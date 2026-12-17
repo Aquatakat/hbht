@@ -1,4 +1,3 @@
-using HBHT.Core.Magic;
 using HBHT.Core.Calendar;
 using HBHT.Core.Characters;
 using HBHT.Core.Flags;

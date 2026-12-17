@@ -4,7 +4,6 @@ using System.Numerics;
 using System.Text.Json;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
-using HBHT.Plugins.Assets;
 using HBHT.Rom.Borg;
 using HBHT.Rom.Db;
 using HBHT.Rom.Engine;

@@ -1,6 +1,5 @@
 using System.Numerics;
 using HBHT.Core;
-using HBHT.Core.Combat;
 using HBHT.Core.Headless;
 using HBHT.Core.Ui;
 using HBHT.Plugins;

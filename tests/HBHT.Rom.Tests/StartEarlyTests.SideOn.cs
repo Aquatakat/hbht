@@ -1,7 +1,6 @@
 using System.Numerics;
 using HBHT.Core.Combat;
 using HBHT.Core.Controls;
-using HBHT.Core.Trek;
 
 namespace HBHT.Rom.Tests;
 

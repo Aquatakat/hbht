@@ -7,7 +7,6 @@ using HBHT.Core.Playthrough;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
-using HBHT.Rom.Rig;
 
 namespace HBHT.Rom.Tests;
 

@@ -1,5 +1,4 @@
 using HBHT.Core.Combat;
-using HBHT.Core.Items;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 

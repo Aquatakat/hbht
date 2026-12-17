@@ -2,11 +2,9 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
-using HBHT.Core.Cameras;
 using HBHT.Core.MapObjects;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
-using HBHT.Core.Trek;
 
 namespace HBHT.Core.Cameras;
 

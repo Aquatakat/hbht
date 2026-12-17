@@ -9,7 +9,6 @@ using HBHT.Core.Combat;
 using HBHT.Core.Controls;
 using HBHT.Core.Headless;
 using HBHT.Core.Recording;
-using HBHT.Core.Trek;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;

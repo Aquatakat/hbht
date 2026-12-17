@@ -1,7 +1,6 @@
 using System.Numerics;
 using HBHT.Core.Combat;
 using HBHT.Plugins;
-using HBHT.Plugins.Records;
 using static HBHT.Rom.Tests.TestBattles;
 
 namespace HBHT.Rom.Tests;

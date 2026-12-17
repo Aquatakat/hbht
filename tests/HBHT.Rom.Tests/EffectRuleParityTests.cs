@@ -1,6 +1,5 @@
 using System.Numerics;
 using HBHT.Core.Characters;
-using HBHT.Core.Combat;
 using HBHT.Core.Items;
 using HBHT.Core.Magic;
 using HBHT.Plugins;

@@ -1,5 +1,4 @@
 using System.Globalization;
-using HBHT.Core.Cameras;
 using HBHT.Core.Recording;
 
 namespace HBHT.Core.Combat;

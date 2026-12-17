@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using HBHT.Core.Characters;
 using HBHT.Core.Headless;
 using HBHT.Core.Scripts;
 using HBHT.Plugins;

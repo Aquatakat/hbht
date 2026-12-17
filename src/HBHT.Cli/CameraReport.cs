@@ -1,5 +1,4 @@
 using HBHT.Core.Cameras;
-using HBHT.Core.Trek;
 using HBHT.Plugins;
 
 /// <summary>

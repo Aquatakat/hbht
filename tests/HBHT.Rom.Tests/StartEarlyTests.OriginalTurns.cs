@@ -1,4 +1,3 @@
-using System.Globalization;
 using HBHT.Core.Combat;
 
 namespace HBHT.Rom.Tests;

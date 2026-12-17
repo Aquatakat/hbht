@@ -5,7 +5,6 @@ using HBHT.Core.Chunks;
 using HBHT.Core.Controls;
 using HBHT.Core.Movement;
 using HBHT.Core.Physics;
-using HBHT.Core.Trek;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 

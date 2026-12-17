@@ -6,7 +6,6 @@ using HBHT.Core.Controls;
 using HBHT.Core.Movement;
 using HBHT.Core.Rng;
 using HBHT.Core.Scripts;
-using HBHT.Core.Trek;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 

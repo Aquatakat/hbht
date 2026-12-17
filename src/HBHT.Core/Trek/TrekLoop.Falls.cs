@@ -1,6 +1,5 @@
 using System.Numerics;
 using HBHT.Core.Cameras;
-using HBHT.Core.Chunks;
 using HBHT.Core.Movement;
 using HBHT.Core.Physics;
 using HBHT.Plugins;

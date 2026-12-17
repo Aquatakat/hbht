@@ -1,7 +1,6 @@
 using HBHT.Core;
 using HBHT.Core.Characters;
 using HBHT.Plugins;
-using HBHT.Plugins.Records;
 using HBHT.Plugins.Saves;
 using HBHT.Rom.Rig;
 

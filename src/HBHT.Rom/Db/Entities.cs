@@ -1,5 +1,3 @@
-using HBHT.Plugins.Records;
-
 namespace HBHT.Rom.Db;
 
 /// <summary>An element resistance: the element and a step, as in <see cref="EquipmentBonuses.ResistAmount"/>.</summary>

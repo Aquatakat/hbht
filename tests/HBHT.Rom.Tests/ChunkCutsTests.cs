@@ -2,7 +2,6 @@ using System.Numerics;
 using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
-using HBHT.Rom.Graphics;
 using HBHT.Rom.Maps;
 using static HBHT.Rom.Maps.ChunkCuts;
 

@@ -4,7 +4,6 @@ using System.Text;
 using System.Text.Json;
 using HBHT.Core.Combat;
 using HBHT.Core.Controls;
-using HBHT.Core.Trek;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Saves;

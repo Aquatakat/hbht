@@ -1,8 +1,6 @@
 using System.Numerics;
 using HBHT.Plugins.Records;
 using HBHT.Rom.Db;
-using HBHT.Rom.Engine;
-using HBHT.Rom.Text;
 
 namespace HBHT.Rom.Maps;
 

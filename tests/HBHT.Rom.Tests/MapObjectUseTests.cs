@@ -3,8 +3,6 @@ using System.Numerics;
 using System.Text.RegularExpressions;
 using HBHT.Core;
 using HBHT.Core.Characters;
-using HBHT.Core.Chunks;
-using HBHT.Core.Items;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Physics;
 using HBHT.Core.Movement;

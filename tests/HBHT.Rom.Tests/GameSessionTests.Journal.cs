@@ -4,7 +4,6 @@ using HBHT.Core.Chunks;
 using HBHT.Core.Combat;
 using HBHT.Core.Physics;
 using HBHT.Core.Scripts;
-using HBHT.Core.Trek;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;

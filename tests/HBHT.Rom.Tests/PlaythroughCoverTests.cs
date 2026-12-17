@@ -3,7 +3,6 @@ using HBHT.Core.Flags;
 using HBHT.Core.Headless;
 using HBHT.Core.Playthrough;
 using HBHT.Plugins;
-using HBHT.Plugins.Records;
 using HBHT.Plugins.Saves;
 
 namespace HBHT.Rom.Tests;

@@ -2,7 +2,6 @@ using HBHT.Core.Characters;
 using HBHT.Core.Items;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
-using Godot;
 
 namespace HBHT.Editor;
 

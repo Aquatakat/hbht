@@ -1,5 +1,4 @@
 using HBHT.Core.Cameras;
-using HBHT.Core.Trek;
 
 namespace HBHT.Rom.Tests;
 

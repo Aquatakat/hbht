@@ -1,13 +1,10 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using HBHT.Core.Characters;
-using HBHT.Core.Flags;
 using HBHT.Core.Items;
 using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
-using HBHT.Rom;
-using HBHT.Rom.Import;
 using Godot;
 
 namespace HBHT.Editor;

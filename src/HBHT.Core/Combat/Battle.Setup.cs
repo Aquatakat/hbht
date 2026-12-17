@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Numerics;
 using HBHT.Core.Characters;
 using HBHT.Core.Movement;

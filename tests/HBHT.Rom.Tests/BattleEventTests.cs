@@ -1,4 +1,3 @@
-using HBHT.Core;
 using HBHT.Core.Combat;
 using HBHT.Core.Rng;
 using HBHT.Plugins;

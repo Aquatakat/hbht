@@ -1,6 +1,5 @@
 using HBHT.Core.Characters;
 using HBHT.Core.Rng;
-using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Items;

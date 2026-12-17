@@ -4,7 +4,6 @@ using HBHT.Core.Rng;
 using HBHT.Core.Scenes;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
-using CharacterParty = HBHT.Core.Characters.Party;
 
 namespace HBHT.Core.Tests;
 

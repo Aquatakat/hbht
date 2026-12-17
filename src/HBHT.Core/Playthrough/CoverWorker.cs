@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using HBHT.Core.Headless;
 using HBHT.Plugins;
-using HBHT.Plugins.Records;
 using HBHT.Plugins.Saves;
 
 namespace HBHT.Core.Playthrough;
