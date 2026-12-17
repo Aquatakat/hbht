@@ -57,11 +57,11 @@ public sealed partial class HeadlessHost
         // The worker's plans: landed as they were where the tape carries them and the replay plays under the worker too; a tape recorded
         // under the worker that carries none (a tape from before the worker, whose header names none, or a damaged one) has each searched
         // and landed at once, which is said. Replayed under any other PlannerThread, each is searched at once; a tape recorded at once and
-        // replayed under the worker runs the worker, which means something only paced (HBHT_REPLAY_PACE).
+        // replayed under the worker runs the worker, whose landings then fall where this machine's timing puts them.
         var thread = (playing.CameraTuning ?? Combat.CameraTuning.Default).PlannerThread;
         if (thread == 1 && WorkerLive)
         {
-            // Measuring: the worker runs whatever the tape carries (with HBHT_REPLAY_PACE, landing times on this machine).
+            // The worker runs whatever the tape carries, its landings where this machine's timing puts them.
         }
         else if (thread == 1 && header.SearchesTaped)
             host._tapeSearches = searches ?? throw new ArgumentException("The tape carries the worker's landings: give them (SessionTape.Searches).", nameof(searches));

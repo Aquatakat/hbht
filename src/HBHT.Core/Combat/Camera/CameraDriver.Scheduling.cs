@@ -495,11 +495,7 @@ public sealed partial class CameraDriver
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(fault);
         if (!apart.Done)
         {
-            var finishing = Recording.WallTimes.Start();
             apart.Finish(Leave(p, motion, now, t));
-            if (finishing != 0)
-                Recording.WallTimes.Landed(p.Began, now, p.Moments.Count, apart.Capped, apart.SearchTook,
-                    System.Diagnostics.Stopwatch.GetTimestamp() - finishing, apart.SearchThread != Environment.CurrentManagedThreadId);
             Log?.Landings.Add((p.Began, now, p.Moments.Count, apart.Capped, p.Why));
             // On the worker, as recorded: what a replay needs to land it the same.
             if (_battle!.Searches is { Recording: true, Replay: null, AtOnce: false } log && t.PlannerThread == 1 && p.Number >= 0)

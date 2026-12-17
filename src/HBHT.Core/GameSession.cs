@@ -950,8 +950,6 @@ public sealed class GameSession
     /// </summary>
     public void BeginBattle()
     {
-        var begun = Recording.WallTimes.Start();
-        Recording.WallTimes.Battle();
         var setup = Trek.BeginBattle();
         Zone.Particles?.Clear();
         var number = setup.Arena ?? setup.ChooseArena(Game.Plugins, Game.Random.Combat) ?? _lastArena
@@ -984,7 +982,6 @@ public sealed class GameSession
         zone.Camera = drawing.Camera;
         foreach (var line in battle.Problems)
             _host.Warn(line);
-        Recording.WallTimes.Once("BeginBattle", begun);
         Send(new Transition.StartedBattle(battle, zone));
     }
 

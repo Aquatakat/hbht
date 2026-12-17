@@ -251,20 +251,6 @@ public sealed class BattleCameraTests
         Assert.True(motion.AimSpeed == Vector3.Zero && motion.Speeds == (0, 0, 0), "a pan ends at rest");
     }
 
-    // ---- Tuning
-
-    [Fact]
-    public void TheTuningIsSetByName()
-    {
-        var t = CameraTuning.Default.Parse("aimacceleration=20, StopLeast=9,TakePitches=30;60,TakeYaws=5");
-        Assert.Equal(20, t.AimAcceleration);
-        Assert.Equal(9, t.StopLeast);
-        Assert.Equal([30, 60], t.TakePitches);
-        Assert.Equal(5, t.TakeYaws);
-        Assert.Equal("AimAcceleration=20,TakeYaws=5,TakePitches=30;60,StopLeast=9", t.ToString());
-        Assert.Throws<FormatException>(() => CameraTuning.Default.Parse("Nope=1"));
-    }
-
     [Fact]
     public void AShotsLookAcrossTheGroundIsTheWayItsEyeLooks()
     {

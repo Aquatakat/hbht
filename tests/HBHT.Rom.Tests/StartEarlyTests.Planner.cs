@@ -199,7 +199,7 @@ public sealed partial class StartEarlyTests
     /// Measures the driven camera over a battle: one of the scripted fights by its name, or any other given as <paramref name="fight"/>
     /// (the name then only labels it).
     /// </summary>
-    private PlannerMeasure MeasurePlanner(string name, string? tuning = null, SearchTape? searches = null,
+    private PlannerMeasure MeasurePlanner(string name, int plannerThread = 2, SearchTape? searches = null,
         (Func<Action<Run>, Action<Run>, Run> Play, Action<Run>? Player)? fight = null)
     {
         var m = new PlannerMeasure();
@@ -223,14 +223,13 @@ public sealed partial class StartEarlyTests
         // HBHT_PLANNER_PROBE=name:tick,tick… notes the pose, the plan's start and the coming results at those drawn ticks.
         var probe = (Environment.GetEnvironmentVariable("HBHT_PLANNER_PROBE") ?? "").Split(';').Where(p => p.StartsWith(name + ":", StringComparison.Ordinal))
             .SelectMany(p => p[(name.Length + 1)..].Split(',')).Select(int.Parse).ToHashSet();
-        // Every plan searched at once (PlannerThread 2), unless the tuning given says otherwise.
-        tuning = "PlannerThread=2," + (tuning ?? Environment.GetEnvironmentVariable("HBHT_PLANNER_TUNING") ?? "");
-        var paced = tuning.Contains("PlannerThread=1", StringComparison.Ordinal);
+        // Every plan searched at once (PlannerThread 2), unless the caller asks for the worker.
+        var paced = plannerThread == 1;
         var frame = System.Diagnostics.Stopwatch.GetTimestamp();
         var poses = new List<string>();
         var run = play(player ?? Dwelling, r =>
         {
-            r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning.Parse(tuning);
+            r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning with { PlannerThread = plannerThread };
             if (searches is not null)
                 r.Battle.Searches = searches;
             var director = r.Drawing.Director;
@@ -853,7 +852,7 @@ public sealed partial class StartEarlyTests
             var frame = System.Diagnostics.Stopwatch.GetTimestamp();
             play(player ?? Dwelling, r =>
             {
-                r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning.Parse("PlannerThread=1");
+                r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning with { PlannerThread = 1 };
                 r.Battle.Searches = log;
                 var director = r.Drawing.Director;
                 r.Watch!.Trace = (f, composer, d, cut) =>
@@ -901,7 +900,7 @@ public sealed partial class StartEarlyTests
         CameraDriver? driver = null;
         play(player ?? Dwelling, r =>
         {
-            r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning.Parse("PlannerThread=1");
+            r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning with { PlannerThread = 1 };
             r.Battle.Searches = new SearchTape { Replay = late };
             var director = r.Drawing.Director;
             driver = director.Driver;
@@ -943,7 +942,7 @@ public sealed partial class StartEarlyTests
         CameraTuning? tuning = null;
         play(player ?? Dwelling, r =>
         {
-            r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning.Parse("PlannerThread=2");
+            r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning with { PlannerThread = 2 };
             var director = r.Drawing.Director;
             (Shot Pose, int Notes)? was = null;
             r.Watch!.Trace = (f, composer, d, cut) =>
@@ -991,7 +990,7 @@ public sealed partial class StartEarlyTests
             CameraDriver? driver = null;
             play(player ?? Dwelling, r =>
             {
-                r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning.Parse("PlannerThread=2");
+                r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning with { PlannerThread = 2 };
                 var director = r.Drawing.Director;
                 driver = director.Driver;
                 r.Watch!.Trace = (f, composer, d, cut) =>
@@ -1052,7 +1051,7 @@ public sealed partial class StartEarlyTests
         void Check(bool ok, string why) { if (!ok) misses.Add(why); }
         foreach (var name in PlannerFightNames)
         {
-            var m = MeasurePlanner(name, "PlannerThread=1", new SearchTape { Stalled = true });
+            var m = MeasurePlanner(name, 1, new SearchTape { Stalled = true });
             Check(m.Landed > 0 && m.Hurried == m.Landed, $"{name}: landed {m.Landed}, hurried {m.Hurried}");
             Guarantees(name, m, Check);
             if (Environment.GetEnvironmentVariable("HBHT_PLANNER_OUT") is { Length: > 0 } file)
@@ -1070,7 +1069,7 @@ public sealed partial class StartEarlyTests
     {
         var misses = new List<string>();
         void Check(bool ok, string why) { if (!ok) misses.Add(why); }
-        var m = MeasurePlanner("bandits", "PlannerThread=1");
+        var m = MeasurePlanner("bandits", 1);
         Check(m.Tuning.PlannerThread == 1 && m.Landed > 0, "no plan searched on the worker landed");
         Guarantees("bandits", m, Check);
         var (play, player) = ChurnPlay("bandits");

@@ -11,7 +11,7 @@ namespace HBHT.Core.Combat;
 /// standing then, and the version rising exactly when what the timeline reports changes. With <see cref="Moments"/>, the moments are
 /// asked each time the version rises: every result listed to strike from then on must be in exactly one moment of each, and on the drawn tick the timeline
 /// has it strike, in exactly one moment of the plan standing.
-/// Used by the scripted fights' tests and by <c>hbht camera plan --verify</c> over a tape.
+/// Used by the scripted fights' tests.
 /// </summary>
 public sealed class TimelineCheck(string fight)
 {

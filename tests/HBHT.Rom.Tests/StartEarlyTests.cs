@@ -417,7 +417,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         // The camera's plans searched at once, not on the worker, whose landings hang on the clock: a run here steps ticks as fast as
         // it can, so a worker's plan would land hundreds of ticks late. A test of the worker sets PlannerThread itself as its fight
         // begins (MeasurePlanner).
-        built.Battle.CombatCamera.Tuning = built.Battle.CombatCamera.Tuning.Parse("PlannerThread=2");
+        built.Battle.CombatCamera.Tuning = built.Battle.CombatCamera.Tuning with { PlannerThread = 2 };
         var zone = new ZoneEngine(built.Game, built.Streamer);
         zone.Keys.Output = recorder;
         recorder.Keys = zone.Keys;

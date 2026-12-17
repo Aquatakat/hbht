@@ -393,10 +393,4 @@ public sealed record TrekCameraTuning(
     bool ReachInRange = false)
 {
     public static TrekCameraTuning Default { get; } = new();
-
-    /// <summary>
-    /// These numbers with some set by name, <c>Name=value</c> joined by commas, as the headless tools' <c>--trek-camera enhanced,TurnMost=90</c> gives
-    /// them: any member of the record, found by reflection, so a new member needs no change here.
-    /// </summary>
-    public TrekCameraTuning Parse(string settings) => TuningText.Apply(this with { }, settings, "trek camera");
 }

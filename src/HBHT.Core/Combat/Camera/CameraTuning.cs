@@ -892,13 +892,7 @@ public sealed record CameraTuning
     /// <summary>The lens shots are judged by.</summary>
     public Lens Lens => new(FieldOfView, Aspect, FrameMargin) { Floor = FrameFloor };
 
-    /// <summary>
-    /// These numbers with some set by name, as <c>AimAcceleration=20,ConeAngle=30</c>: any above, its name's case ignored. The lists
-    /// (<see cref="TakePitches"/> and the like) take values joined with <c>;</c>.
-    /// </summary>
-    public CameraTuning Parse(string settings) => TuningText.Apply(this with { }, settings, "camera");
-
-    /// <summary>Every setting that differs from the defaults, as <see cref="Parse"/> reads them.</summary>
+    /// <summary>Every setting that differs from the defaults, as <c>Name=value</c> joined by commas, a list's values by <c>;</c>.</summary>
     public override string ToString()
     {
         var changed = new List<string>();

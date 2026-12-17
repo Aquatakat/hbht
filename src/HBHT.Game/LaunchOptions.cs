@@ -201,16 +201,9 @@ public sealed class LaunchOptions(Dictionary<string, string> values)
     /// <summary>
     /// <c>--camera original|enhanced</c>: the options' Camera, for trek, a conversation and a battle alike. The cameras take nothing else
     /// from the command line: their numbers are the code's (<see cref="Core.Cameras.TrekCameraTuning"/>, <see cref="Core.Combat.CameraTuning"/>,
-    /// <see cref="Core.Cameras.DialogueTuning"/>), so a run plays the cameras a player's does.
+    /// <see cref="Core.Cameras.DialogueTuning"/>).
     /// </summary>
     public CameraStyle? Camera => Text("camera") is { } camera ? Enum.Parse<CameraStyle>(camera, ignoreCase: true) : null;
-
-    /// <summary>
-    /// The camera switches given that the runtime no longer takes (<c>--trek-camera</c>, <c>--battle-camera</c>, <c>--dialogue-camera</c>,
-    /// which set one camera's style apart from the others' and its numbers by name), for the run to say so rather than play on by the
-    /// player's setting as though they'd been heard.
-    /// </summary>
-    public IEnumerable<string> RetiredCameraSwitches => new[] { "trek-camera", "battle-camera", "dialogue-camera" }.Where(values.ContainsKey);
 
     // What drives the run.
 

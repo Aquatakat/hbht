@@ -188,7 +188,7 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
     {
         var playing = SessionSettings.From(new Settings { CombatTurns = CombatTurns.StartEarly });
         if (atOnce)
-            playing = playing with { CameraTuning = CameraTuning.Default.Parse("PlannerThread=2") };
+            playing = playing with { CameraTuning = CameraTuning.Default with { PlannerThread = 2 } };
         var host = HeadlessHost.From(StorySaves.Game(Data.Set, 'C'), HeadlessOptions.Default with { Settings = playing }, opening: false,
             recording: recording);
         host.Battles = new Fighter(walks, jitter);
@@ -324,7 +324,7 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
             // The same path under openings higher and farther back: numbers the composer's shot question
             // doesn't ask (BeatShots), so the battle and when each action is drawn are the tape's, and only the camera differs.
             var result = TapeReplay.Run(Data.Set, tape, samePath: true,
-                retune: s => s with { CameraTuning = (s.CameraTuning ?? CameraTuning.Default).Parse("PlannerOpenPitch=24,PlannerOpenDistance=10") },
+                retune: s => s with { CameraTuning = (s.CameraTuning ?? CameraTuning.Default) with { PlannerOpenPitch = 24, PlannerOpenDistance = 10 } },
                 visit: (host, tick) =>
                 {
                     if (cues.Contains(tick.Tick))
@@ -362,7 +362,7 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
             var result = TapeReplay.Run(Data.Set, tape, samePath: true,
                 retune: s => s with
                 {
-                    CameraTuning = (s.CameraTuning ?? CameraTuning.Default).Parse("PlannerOpenPitch=24,PlannerOpenDistance=10"),
+                    CameraTuning = (s.CameraTuning ?? CameraTuning.Default) with { PlannerOpenPitch = 24, PlannerOpenDistance = 10 },
                 },
                 visit: (host, tick) =>
                 {

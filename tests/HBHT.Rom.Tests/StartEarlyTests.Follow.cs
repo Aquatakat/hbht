@@ -71,7 +71,7 @@ public sealed partial class StartEarlyTests
         }
         play(r =>
         {
-            r.Battle.CombatCamera.Tuning = (r.Battle.CombatCamera.Tuning with { PlannerThread = 2 }).Parse(Environment.GetEnvironmentVariable("HBHT_PLANNER_TUNING") ?? "");
+            r.Battle.CombatCamera.Tuning = r.Battle.CombatCamera.Tuning with { PlannerThread = 2 };
             r.Each = run =>
             {
                 tick++;
