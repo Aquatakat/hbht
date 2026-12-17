@@ -2,12 +2,11 @@ using System.Buffers;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
+using HBHT.Core.Combat;
 using HBHT.Core.Trek;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Saves;
-
-using HBHT.Core.Combat;
 
 namespace HBHT.Core.Recording;
 

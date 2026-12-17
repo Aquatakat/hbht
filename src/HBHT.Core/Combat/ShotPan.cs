@@ -13,7 +13,6 @@ namespace HBHT.Core.Combat;
 /// <param name="Speed">The speeds it sets off with: the aim's in units a second, the yaw's and pitch's in radians a second, the distance's logarithm's a second.</param>
 public readonly record struct ShotPan(Shot From, int Ticks, (Vector3 Aim, float Yaw, float Pitch, float Distance) Speed)
 {
-    private const float Deg = MathF.PI / 180;
 
     /// <summary>A pan from where <paramref name="motion"/> is, at its speeds, to <paramref name="to"/>.</summary>
     public static ShotPan Of(CappedMotion motion, Shot to, CameraTuning t)
@@ -56,7 +55,7 @@ public readonly record struct ShotPan(Shot From, int Ticks, (Vector3 Aim, float 
     /// </summary>
     public static int TicksFor(Shot from, Shot to, CameraTuning t)
     {
-        var turn = MathF.Max(MathF.Abs(Shot.Wrap(to.Yaw - from.Yaw)), MathF.Abs(to.Pitch - from.Pitch)) / Deg;
+        var turn = MathF.Max(MathF.Abs(Shot.Wrap(to.Yaw - from.Yaw)), MathF.Abs(to.Pitch - from.Pitch)) / Degrees.InRadians;
         var travel = Vector3.Distance(from.Aim, to.Aim);
         var n = MathF.Max(t.PlannerAimPanTicks, MathF.Max(turn * t.PlannerAimPanPerDegree, t.PlannerAimPanTicks + travel * t.PlannerAimPanPerUnit));
         var most = MathF.Max(t.PlannerAimPanTicks, t.PlannerAimPanMost);

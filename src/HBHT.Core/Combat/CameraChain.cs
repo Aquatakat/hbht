@@ -88,11 +88,10 @@ public sealed record ChainTake(CameraTake Take, int First, int Last, CameraJudge
 
 /// <summary>
 /// A chain of takes through a sequence's moments (section 9), the transition into each (the first from <see cref="Start"/>), and the
-/// work spent: candidates made and kept for the path, sight tests, transitions priced, and the passes of the path made before the path
-/// found was judged in full.
+/// work spent: candidates made and kept for the path, sight tests and transitions priced.
 /// </summary>
 public sealed record CameraChainPlan(int Now, Shot? Start, IReadOnlyList<ChainTake> Takes, IReadOnlyList<CameraTransition> Transitions,
-    IReadOnlyList<CameraTerm> Terms, int Made, int Kept, int SightTests, int TransitionsEvaluated, int Passes)
+    IReadOnlyList<CameraTerm> Terms, int Made, int Kept, int SightTests, int TransitionsEvaluated)
 {
     public float Cost => CameraScorer.Total(Terms);
 
@@ -145,7 +144,6 @@ public sealed record CameraChainPlan(int Now, Shot? Start, IReadOnlyList<ChainTa
 /// <summary>The chain (docs/systems/battle-camera.md, section 9): the cheapest path through candidate takes for a sequence's moments.</summary>
 public static partial class CameraChain
 {
-    private const float Deg = MathF.PI / 180;
 
     // The transition's terms, by name.
     public const string Turn = "turn", Travel = "travel", Sides = "sides", SameMove = "same move", ShortOfTime = "short of time", Cut = "cut",
@@ -163,7 +161,7 @@ public static partial class CameraChain
 
     /// <summary>The plan from the path found: each take with the transition into it, priced again where the one before was reached late.</summary>
     private static CameraChainPlan Assemble(List<(Group G, Candidate C)> path, int now, Shot? present, ChainStart? from, CameraArena arena,
-        int made, int kept, int sight, int evaluated, int passes)
+        int made, int kept, int sight, int evaluated)
     {
         var t = arena.Tuning;
         var takes = new List<ChainTake>();
@@ -188,7 +186,7 @@ public static partial class CameraChain
                 terms[term.Name] = terms.GetValueOrDefault(term.Name) + term.Cost;
         }
         return new CameraChainPlan(now, present, takes, transitions,
-            [.. terms.Select(x => new CameraTerm(x.Key, x.Value)).OrderByDescending(x => x.Cost)], made, kept, sight, evaluated, passes)
+            [.. terms.Select(x => new CameraTerm(x.Key, x.Value)).OrderByDescending(x => x.Cost)], made, kept, sight, evaluated)
         { Limits = PathLimits.Of(t), Float = t };
     }
 }

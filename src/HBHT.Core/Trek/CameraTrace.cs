@@ -91,7 +91,6 @@ public static class CameraTrace
     /// <summary>The player's travel that counts as moving, units a tick.</summary>
     private const float Moving = 0.01f;
 
-    private const int TicksPerSecond = 60;
 
     /// <summary>Trek started where <paramref name="walk"/> starts, on the ground, with the drawn world.</summary>
     /// <param name="setDown">Whether he's set down on the ground under <see cref="CameraWalk.Local"/> rather than put there.</param>
@@ -245,7 +244,7 @@ public static class CameraTrace
                 if (Crosses(world, visible, camera.Aim, camera.Aim + level * reach))
                 {
                     blocked++;
-                    if (ticks >= TicksPerSecond)
+                    if (ticks >= Cadence.TicksPerSecond)
                         blockedLate++;
                 }
             }
@@ -261,7 +260,7 @@ public static class CameraTrace
             var travel = player - lastPlayer;
             travel.Y = 0;
             stuck = travel.Length() < 0.002f && ticks > 120 && push != Vector2.Zero ? stuck + 1 : 0;
-            if (ticks >= TicksPerSecond)
+            if (ticks >= Cadence.TicksPerSecond)
             {
                 late++;
                 // His front is the way his body faces, not his travel, which a bounce off a wall turns back.
@@ -271,11 +270,11 @@ public static class CameraTrace
                 if (lastLook is { } before)
                 {
                     var spin = Vector3.Cross(before, view);
-                    var angle = MathF.Asin(Math.Clamp(spin.Length(), 0, 1)) * 180 / MathF.PI * TicksPerSecond;
+                    var angle = MathF.Asin(Math.Clamp(spin.Length(), 0, 1)) * 180 / MathF.PI * Cadence.TicksPerSecond;
                     turns.Add(angle);
                     spin = spin.LengthSquared() > 0 ? Vector3.Normalize(spin) * angle : Vector3.Zero;
                     if (lastSpin is { } was)
-                        accels.Add((spin - was).Length() * TicksPerSecond);
+                        accels.Add((spin - was).Length() * Cadence.TicksPerSecond);
                     lastSpin = spin;
                 }
             }
@@ -304,17 +303,17 @@ public static class CameraTrace
                     lastHeading = heading;
                 }
                 var now = trek.Camera.LookXZ;
-                if (CameraCensus.Between(look, now) * TicksPerSecond >= 0.5f)
+                if (CameraCensus.Between(look, now) * Cadence.TicksPerSecond >= 0.5f)
                     moving = i;
                 look = now;
             }
-            settle = (float)(Math.Max(moving, changed) - changed) / TicksPerSecond;
+            settle = (float)(Math.Max(moving, changed) - changed) / Cadence.TicksPerSecond;
             settleOff = MathF.Acos(Math.Clamp(Vector2.Dot(trek.Camera.LookXZ, trek.Player.Heading), -1, 1)) * 180 / MathF.PI;
         }
 
         float Share(int n) => ticks == 0 ? 0 : (float)n / ticks;
         return new CameraTraceResult(walk.Name, style, ticks, Share(blocked), late == 0 ? 0 : (float)blockedLate / late, Share(past), Share(hidden), late == 0 ? 0 : (float)front / late,
-            Peak(turns), Percentile(turns, 0.95f), Peak(accels), Percentile(accels, 0.95f), checksum, next, route.Length, held,
+            Peak(turns), CameraCensus.Percentile(turns, 0.95f), Peak(accels), CameraCensus.Percentile(accels, 0.95f), checksum, next, route.Length, held,
             aheadCounted == 0 ? float.NaN : (float)aheadSeen / aheadCounted, aheadAtFirst, settle, settleOff);
     }
 
@@ -395,14 +394,6 @@ public static class CameraTrace
     }
 
     private static float Peak(List<float> values) => values.Count == 0 ? 0 : values.Max();
-
-    private static float Percentile(List<float> values, float share)
-    {
-        if (values.Count == 0)
-            return 0;
-        var sorted = values.Order().ToList();
-        return sorted[Math.Min(sorted.Count - 1, (int)(share * sorted.Count))];
-    }
 
     /// <summary>A host that presents nothing.</summary>
     private sealed class Host : ITrekHost

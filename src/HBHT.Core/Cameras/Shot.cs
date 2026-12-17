@@ -68,9 +68,6 @@ public readonly record struct Shot(Vector3 Aim, float Yaw, float Pitch, float Di
 /// </summary>
 public readonly record struct Lens(float FieldOfView, float Aspect, float Margin)
 {
-    /// <summary>The runtime's camera: 45° high (<c>CameraRig</c>), judged on a 4:3 screen, a subject kept within 85% of the edge.</summary>
-    public static Lens Runtime { get; } = new(45, 4f / 3, 0.85f);
-
     /// <summary>How much of the half-height below the middle a subject must sit within: <see cref="Margin"/> unless set.</summary>
     public float Floor { get; init; } = Margin;
 
@@ -180,11 +177,6 @@ public static class ShotFraming
 /// </summary>
 public sealed class SightLines(CollisionWorld? world)
 {
-    private SightLines(CollisionWorld? world, List<ShotSubject> bodies) : this(world) => Bodies = bodies;
-
-    /// <summary>The same sight lines, past the same bodies, with the bodies taken as <paramref name="by"/> times as wide.</summary>
-    public SightLines Wider(float by) => new(world, Bodies) { Radius = Radius, BodyScale = BodyScale * by };
-
     /// <summary>The bodies that may stand in the way, their spheres where they're drawn.</summary>
     public List<ShotSubject> Bodies { get; } = [];
 
@@ -249,7 +241,7 @@ public sealed class SightLines(CollisionWorld? world)
     /// meets, or null if there's none within 200 below it. Where the ray goes down a seam between two triangles, or a gap or sliver in
     /// the arena's own collision too steep to stand on, it misses for a point or two: then the highest floor a step round it meets. A
     /// sphere swept down instead (0.25 across) touched a slope a little to its own side of the point, so in a hollow between two slopes
-    /// it fell between the triangles, and the eye kept above the ground dropped 2.2 for a tick (the user's 8893, Nov 28).
+    /// it fell between the triangles, and the eye kept above the ground dropped 2.2 for a tick.
     /// </summary>
     public float? GroundAt(float x, float z, float top)
     {

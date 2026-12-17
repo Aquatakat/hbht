@@ -109,8 +109,7 @@ public sealed partial class StartEarlyTests
     /// Rule 21: in the three lens fights no watched tick's eye is within <see cref="CameraTuning.TakeClearance"/> of a drawn solid surface or
     /// under what's drawn, but where the watch took the picture so or rode the aim's pan there (the follow camera's boom and the aim's
     /// pose and pan, the player's, aren't held to the drawn world): those it leaves, in a few ticks each and at most
-    /// <see cref="InheritedMost"/> in all. HBHT_LENS_OUT names a file the
-    /// measures are appended to.
+    /// <see cref="InheritedMost"/> in all.
     /// </summary>
     private const int InheritedMost = 60;
 
@@ -123,8 +122,6 @@ public sealed partial class StartEarlyTests
         {
             var m = MeasureLens(play, clearance);
             TestContext.Current.TestOutputHelper?.WriteLine($"{name}: {m}");
-            if (Environment.GetEnvironmentVariable("HBHT_LENS_OUT") is { Length: > 0 } file)
-                File.AppendAllLines(file, [$"{name}: {m}", .. m.Against.Select(a => "  " + a), .. m.Inherited.Select(a => "  inherited " + a)]);
             if (m.Against.Count > 0)
                 misses.Add($"{name}: {m.Against.Count} watched ticks against what's drawn: {string.Join(", ", m.Against.Take(10))}");
             if (m.Inherited.Count > InheritedMost)

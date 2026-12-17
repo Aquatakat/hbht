@@ -34,12 +34,6 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     private const int Most = 60 * 60 * 20;
 
     /// <summary>
-    /// Env <c>HBHT_WALL_TIMES=&lt;file&gt;</c>, for measuring only, one fight at a time: what each drawn tick costs on the main thread
-    /// (<see cref="HBHT.Core.Recording.WallTimes"/>, as <c>camera replay --times</c> writes it), appended to the file as each fight ends.
-    /// </summary>
-    private static readonly string? WallTimesFile = Environment.GetEnvironmentVariable("HBHT_WALL_TIMES");
-
-    /// <summary>
     /// Env <c>HBHT_ORIGINAL_TURNS=1</c>, for measuring every test over the fights so (the proof scripts of earlier rounds use it): the fights
     /// scripted under Start Early are played under the original turns, drawn from the recording as Camera: Enhanced draws them.
     /// </summary>
@@ -439,8 +433,6 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         var watch = turns == CombatTurns.StartEarly || measuredOriginal ? new Watch(drawing, views) : null;
         run.Watch = watch;
         begun?.Invoke(run);
-        if (WallTimesFile is { Length: > 0 })
-            HBHT.Core.Recording.WallTimes.On = new HBHT.Core.Recording.WallTimes();
         run.Recorded.Add(Digest(drawing.Frame));
         watch?.Recorded(drawing.Frame);
         watch?.Drew(drawing.Frame);
@@ -478,12 +470,6 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
             }
             if (step is BattleStep.Ended)
             {
-                if (WallTimesFile is { Length: > 0 } timesFile && HBHT.Core.Recording.WallTimes.On is { } times)
-                {
-                    using (var w = File.AppendText(timesFile))
-                        times.Write(w, $"{turns}");
-                    HBHT.Core.Recording.WallTimes.On = null;
-                }
                 // The battle's end comes only once the drawing has caught up.
                 Assert.True(drawing.CaughtUp, "the battle ended before the drawing caught up");
                 watch?.Done();
@@ -1184,18 +1170,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
             foreach (var (start, n) in _emittersRecorded)
                 Assert.True(_emittersDrawn.GetValueOrDefault(start) == n, $"{start}'s emitters were started {n} times and drawn {_emittersDrawn.GetValueOrDefault(start)}");
             Assert.Equal(_emittersRecorded.Count, _emittersDrawn.Count);
-            if (Environment.GetEnvironmentVariable("HBHT_ACTIONS") is not null)
-            {
-                foreach (var a in drawing.Actions.Actions.Take(60))
-                {
-                    TestContext.Current.TestOutputHelper?.WriteLine(
-                        $"  {a} ({a.Last - a.First + 1}) drawn from {(Starts.TryGetValue(a, out var s) ? s : -1)}: " +
-                        string.Join(", ", a.Episodes.Select(e => $"{e.Body.Slot} {e.From - a.First}–{e.To - a.First}")) +
-                        " things " + string.Join(",", a.Things.Select(t => $"{t.Key.GetType().Name}–{t.Value - a.First}")) +
-                        " beats " + string.Join(", ", a.Beats.Select(b => $"{b.Kind} {b.Subject.Slot} {b.From - a.First}–{b.To - a.First}")) +
-                        " cues " + string.Join(",", Enumerable.Range(a.First, Math.Max(0, Math.Min(a.Last, drawing.Actions.Last) - Math.Max(a.First, drawing.Actions.Kept) + 1)).Select(t => t).Where(t => t >= drawing.Actions.Kept).SelectMany(t => drawing.Actions[t].Cues.OfType<CombatantAnimated>().Select(c => $"{c.Combatant.Slot}:{c.Request}@{t - a.First}"))));
-                }
-            }
+
             var beats = drawing.Actions.Actions.Sum(a => a.Beats.Count);
             TestContext.Current.TestOutputHelper?.WriteLine(
                 $"Start Early: {Overlapping} drawn ticks with two actions' own ticks at once, {SharedEarly} actions began while an earlier one " +

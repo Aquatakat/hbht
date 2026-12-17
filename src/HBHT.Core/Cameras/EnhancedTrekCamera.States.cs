@@ -79,15 +79,15 @@ public sealed partial class EnhancedTrekCamera
         if (state is not (TrekCameraState.Stop or TrekCameraState.Stand) || world is null || heading.LengthSquared() < 1e-8f)
             return;
         var t = Tuning;
-        var round = Wrap(MathF.Atan2(-heading.Y, -heading.X) - _yaw);
+        var round = Shot.Wrap(MathF.Atan2(-heading.Y, -heading.X) - _yaw);
         if (state == TrekCameraState.Stop)
         {
             // Only a view still turning carries on, and only the way it's turning, which near a half turn is either way round; turning
             // away from behind the way he faces, it stops (rule 8: once, and only slowing).
-            if (MathF.Abs(_yawSpeed) <= t.StopTurning * Degree)
+            if (MathF.Abs(_yawSpeed) <= t.StopTurning * Degrees.InRadians)
                 return;
             if (MathF.Sign(round) != MathF.Sign(_yawSpeed))
-                round = MathF.Abs(round) > t.HalfTurn * Degree ? round - MathF.Sign(round) * 2 * MathF.PI : 0;
+                round = MathF.Abs(round) > t.HalfTurn * Degrees.InRadians ? round - MathF.Sign(round) * 2 * MathF.PI : 0;
         }
         else
         {
@@ -95,7 +95,7 @@ public sealed partial class EnhancedTrekCamera
             _released = false;
         }
         // Behind the way he faces, more than StandFrom round, and only where the boom keeps its room all along that way (rule 15).
-        _settle = MathF.Abs(round) > t.StandFrom * Degree && MathF.Abs(round) <= t.TurnFurthest * Degree
+        _settle = MathF.Abs(round) > t.StandFrom * Degrees.InRadians && MathF.Abs(round) <= t.TurnFurthest * Degrees.InRadians
             && LeastAlong(round >= 0 ? 1 : -1, MathF.Abs(round)) >= MathF.Max(t.FadeFrom + t.StandClear, t.StandRoom * _arm);
         // Its goal is behind the way he faces now, fixed: turning on the spot with the stick (his travel not yet over MovingSpeed)
         // doesn't move it.
@@ -115,7 +115,7 @@ public sealed partial class EnhancedTrekCamera
         // He walks: the stick moves him and his travel is over MovingSpeed. He stands from the tick the stick lets go, or, the stick
         // held, once his travel has died away (pressed into a wall).
         var walking = _stick && going;
-        _atRest = MathF.Abs(_yawSpeed) < t.RestSpeed * Degree ? _atRest + Tick : 0;
+        _atRest = MathF.Abs(_yawSpeed) < t.RestSpeed * Degrees.InRadians ? _atRest + Tick : 0;
 
         if (!auto)
         {
@@ -152,7 +152,7 @@ public sealed partial class EnhancedTrekCamera
         if (settling)
         {
             // Behind the way he faced as the state was entered, the way round decided then.
-            off = KeepRound(Wrap(_travelGoal - _yaw), choose: false);
+            off = KeepRound(Shot.Wrap(_travelGoal - _yaw), choose: false);
         }
         else if (trailing)
         {
@@ -161,17 +161,17 @@ public sealed partial class EnhancedTrekCamera
             // goal stays where it was once the stick lets go: standing is still.
             if (_state is TrekCameraState.Stop or TrekCameraState.Stand && t.DestinationTime > 0)
             {
-                off = Wrap(_travelGoal - _yaw);
+                off = Shot.Wrap(_travelGoal - _yaw);
             }
             else
             {
                 var way = _way.LengthSquared() > 1e-6f ? _way : _travel;
                 var (aim, pull) = Destination(player, MathF.Atan2(-way.Y, -way.X));
-                var d = Wrap(aim - _yaw);
+                var d = Shot.Wrap(aim - _yaw);
                 if (_state == TrekCameraState.Hold)
                 {
                     // He sets off from a held view: one he didn't choose, far off behind where he's going, swings (rule 12).
-                    if (_unchosen && MathF.Abs(pull * d) > t.UnchosenSwing * Degree)
+                    if (_unchosen && MathF.Abs(pull * d) > t.UnchosenSwing * Degrees.InRadians)
                     {
                         Enter(TrekCameraState.Swing);
                         _round = ChooseRound(d);
@@ -198,7 +198,7 @@ public sealed partial class EnhancedTrekCamera
         else if (_state is TrekCameraState.Stop or TrekCameraState.Stand)
         {
             // Standing: where his travel last put the goal, leans and all.
-            off = Wrap(_travelGoal - _yaw);
+            off = Shot.Wrap(_travelGoal - _yaw);
             lean = _travelLean;
         }
         _leanNow = lean;
@@ -211,23 +211,23 @@ public sealed partial class EnhancedTrekCamera
         // Walking, where the boom behind his travel is cut and a yaw within the wedge either side keeps it: there instead.
         var striding = Math.Clamp((_travel.Length() - t.MovingSpeed) / MathF.Max(t.MovingSpeed, 1e-3f), 0, 1);
         var wedge = StepWedge(ideal, striding, _state == TrekCameraState.Trail && Sneak.Weight <= 0);
-        var e = off + (StepWhiskers(ideal, aimed) + wedge + lean + sight) * Degree;
+        var e = off + (StepWhiskers(ideal, aimed) + wedge + lean + sight) * Degrees.InRadians;
         // Sneaking past a hunter: toward his far side from it, the short way, as quickly as its weight allows (rule 19). Not in his hand.
         var sneak = auto ? Sneak.Weight : 0;
         if (sneak > 0)
-            e = Wrap(e + sneak * Wrap(Sneak.Yaw(player) - (_yaw + e)));
-        YawOff = MathF.Abs(e) / Degree;
-        YawGoal = Wrap(_yaw + e) / Degree;
+            e = Shot.Wrap(e + sneak * Shot.Wrap(Sneak.Yaw(player) - (_yaw + e)));
+        YawOff = MathF.Abs(e) / Degrees.InRadians;
+        YawGoal = Shot.Wrap(_yaw + e) / Degrees.InRadians;
         _lastE = e;
 
         if (_state == TrekCameraState.Swing)
         {
             // Within a few degrees of behind him, the swing is done; his travel turned far from where it was going, the turn is his own.
-            if (MathF.Abs(e) < t.SwingDone * Degree || MathF.Abs(Wrap(ideal - _swingFrom)) > t.SwingOwn * Degree)
+            if (MathF.Abs(e) < t.SwingDone * Degrees.InRadians || MathF.Abs(Shot.Wrap(ideal - _swingFrom)) > t.SwingOwn * Degrees.InRadians)
                 Enter(TrekCameraState.Trail);
         }
         var limits = YawLimits(e, sight, lean, sneak, striding);
-        TurnCap = limits.Speed / Degree;
+        TurnCap = limits.Speed / Degrees.InRadians;
         _carried = 0;
         switch (_state)
         {
@@ -248,8 +248,8 @@ public sealed partial class EnhancedTrekCamera
                 _yawMotion.StepBy(e, limits);
                 break;
         }
-        _yaw = Wrap(_yaw);
-        _turned = Wrap(_yaw - from);
+        _yaw = Shot.Wrap(_yaw);
+        _turned = Shot.Wrap(_yaw - from);
         Hands = (int)_state | (settling ? 32 : 0) | (WedgeEngaged ? 64 : 0) | (MathF.Abs(_whisker) > 1 ? 128 : 0)
             | (Urgency > 0.05f ? 256 : 0) | (sneak > 0 ? 512 : 0);
     }
@@ -270,39 +270,39 @@ public sealed partial class EnhancedTrekCamera
         // With no goal of its own (his hand, a held view, a stop not carried on) only sneaking moves it.
         var still = _state is TrekCameraState.Hand or TrekCameraState.Hold || _state == TrekCameraState.Stop && !_settle;
         // The swing's quicker rates where it lacks room and has far to go; a swing's, whatever the room.
-        var tight = walks ? (1 - Room) * Math.Clamp((MathF.Abs(e) / Degree - t.TightFrom) / MathF.Max(t.TightFull - t.TightFrom, 1e-3f), 0, 1) : 0;
+        var tight = walks ? (1 - Room) * Math.Clamp((MathF.Abs(e) / Degrees.InRadians - t.TightFrom) / MathF.Max(t.TightFull - t.TightFrom, 1e-3f), 0, 1) : 0;
         var swing = _state == TrekCameraState.Swing
-            ? Math.Clamp((MathF.Abs(e) / Degree - t.SwingDone) / MathF.Max(t.SwingFull - t.SwingDone, 1e-3f), 0, 1) : 0;
+            ? Math.Clamp((MathF.Abs(e) / Degrees.InRadians - t.SwingDone) / MathF.Max(t.SwingFull - t.SwingDone, 1e-3f), 0, 1) : 0;
         tight = MathF.Max(tight, swing);
 
         // How fast: the follow's curve of how far off it is, which with the stick the camera's is how far off forward he's holding
         // it. The curve sees the whole error, so in a steady bend the sight lean moves the eye out by as much as it leans; but it
         // turns no faster than the rest of the error asks plus SightTurn, so a sight lean on top of a held stick and a pan never asks
         // the curve for its wide-angle rates.
-        var curved = e - sight * Degree;
+        var curved = e - sight * Degrees.InRadians;
         var lens = LensMost(e, Follow(e));
         var most = lens;
         if (sight != 0)
-            most = MathF.Min(most, Follow(curved) + t.SightTurn * Degree);
-        most = MathF.Max(most, swing * t.TightTurn * Degree);
+            most = MathF.Min(most, Follow(curved) + t.SightTurn * Degrees.InRadians);
+        most = MathF.Max(most, swing * t.TightTurn * Degrees.InRadians);
         // A lean is answered as it is, eased already: by the curve alone a small one would turn the view hardly at all.
         if (lean * e > 0)
-            most = MathF.Max(most, t.LeanFollow * MathF.Abs(lean) * Degree);
-        var keen = Smooth((MathF.Abs(curved) / Degree - 10) / 50);
-        var accel = Lerp(Lerp(t.OpenTurnAccel, t.TurnAccel, keen), t.TightTurnAccel, tight) * Degree;
-        var jerk = Lerp(t.TurnJerk, t.TightTurnJerk, tight) * Degree;
-        most = MathF.Max(most, sneak * t.TurnMost * Degree);
-        accel = MathF.Max(accel, sneak * t.SneakTurnAccel * Degree);
-        jerk = MathF.Max(jerk, sneak * t.SneakTurnJerk * Degree);
+            most = MathF.Max(most, t.LeanFollow * MathF.Abs(lean) * Degrees.InRadians);
+        var keen = Smooth((MathF.Abs(curved) / Degrees.InRadians - 10) / 50);
+        var accel = Lerp(Lerp(t.OpenTurnAccel, t.TurnAccel, keen), t.TightTurnAccel, tight) * Degrees.InRadians;
+        var jerk = Lerp(t.TurnJerk, t.TightTurnJerk, tight) * Degrees.InRadians;
+        most = MathF.Max(most, sneak * t.TurnMost * Degrees.InRadians);
+        accel = MathF.Max(accel, sneak * t.SneakTurnAccel * Degrees.InRadians);
+        jerk = MathF.Max(jerk, sneak * t.SneakTurnJerk * Degrees.InRadians);
         // Turn first, shorten second (rule 10): where the boom is about to lose much of its length and turning toward the goal keeps
         // it, the follow quickens to get there first. Only as he trails.
         var trails = _state == TrekCameraState.Trail;
         StepUrgency(e, trails ? striding : 0, !Waiting);
         if (trails)
         {
-            most = Lerp(most, MathF.Max(most, t.TurnMost * Degree), Urgency);
-            accel = Lerp(accel, MathF.Max(accel, t.UrgentTurnAccel * Degree), Urgency);
-            jerk = Lerp(jerk, MathF.Max(jerk, t.UrgentTurnJerk * Degree), Urgency);
+            most = Lerp(most, MathF.Max(most, t.TurnMost * Degrees.InRadians), Urgency);
+            accel = Lerp(accel, MathF.Max(accel, t.UrgentTurnAccel * Degrees.InRadians), Urgency);
+            jerk = Lerp(jerk, MathF.Max(jerk, t.UrgentTurnJerk * Degrees.InRadians), Urgency);
         }
 
         // Only as far as he's really going: a jitter against a wall turns it hardly at all, and as he stops it slows. Standing, only the
@@ -314,16 +314,16 @@ public sealed partial class EnhancedTrekCamera
         if (!walks && _settle)
         {
             going = 1;
-            most = MathF.Min(most, t.StandTurn * Degree);
+            most = MathF.Min(most, t.StandTurn * Degrees.InRadians);
             fade = t.StandFade;
             if (_state == TrekCameraState.Stand)
-                accel = MathF.Min(accel, t.StandAccel * Degree);
+                accel = MathF.Min(accel, t.StandAccel * Degrees.InRadians);
         }
-        most = MathF.Max(most * going, sneak * t.TurnMost * Degree);
+        most = MathF.Max(most * going, sneak * t.TurnMost * Degrees.InRadians);
         // Never faster than TurnMost (rule 2), but for a run at the lens's own allowance where that's set (a battle's).
-        most = MathF.Min(most, MathF.Max(t.TurnMost * Degree, lens));
+        most = MathF.Min(most, MathF.Max(t.TurnMost * Degrees.InRadians, lens));
         // It brakes no harder than it quickens while he walks; otherwise it stops with him.
-        var brake = !walks ? t.StopBrake * Degree : MathF.Max(accel, t.TurnHeldBrake * Degree);
+        var brake = !walks ? t.StopBrake * Degrees.InRadians : MathF.Max(accel, t.TurnHeldBrake * Degrees.InRadians);
         return new EasedLimits(most, accel, brake, jerk, fade);
     }
 
@@ -336,17 +336,17 @@ public sealed partial class EnhancedTrekCamera
     private float KeepRound(float d, bool choose)
     {
         var t = Tuning;
-        if (_round == 0 && choose && MathF.Abs(d) > t.TurnFrom * Degree)
+        if (_round == 0 && choose && MathF.Abs(d) > t.TurnFrom * Degrees.InRadians)
             _round = ChooseRound(d);
         if (_round == 0)
             return d;
         var kept = _round > 0 && d < 0 ? d + 2 * MathF.PI : _round < 0 && d > 0 ? d - 2 * MathF.PI : d;
-        if (MathF.Abs(kept) > t.TurnFurthest * Degree)
+        if (MathF.Abs(kept) > t.TurnFurthest * Degrees.InRadians)
         {
             _round = d >= 0 ? 1 : -1;
             return d;
         }
-        if (MathF.Abs(kept) < t.TurnDone * Degree)
+        if (MathF.Abs(kept) < t.TurnDone * Degrees.InRadians)
             _round = 0;
         return kept;
     }
@@ -362,8 +362,8 @@ public sealed partial class EnhancedTrekCamera
     {
         var t = Tuning;
         var shorter = d >= 0 ? 1 : -1;
-        var turning = MathF.Abs(_yawSpeed) > t.RestSpeed * Degree ? MathF.Sign(_yawSpeed) : 0;
-        var first = MathF.Abs(d) > t.HalfTurn * Degree && turning != 0 ? turning : shorter;
+        var turning = MathF.Abs(_yawSpeed) > t.RestSpeed * Degrees.InRadians ? MathF.Sign(_yawSpeed) : 0;
+        var first = MathF.Abs(d) > t.HalfTurn * Degrees.InRadians && turning != 0 ? turning : shorter;
         var want = _length * (1 - t.ArrivalShortfall);
         var near = Arc(first, Span(d, first));
         if (near >= want)

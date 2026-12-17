@@ -121,7 +121,7 @@ public sealed partial class CameraDriver
                 var l = PathLimits.Of(t);
                 var (y0, p0, d0) = motion.Speeds;
                 var v = new PoseAxes(motion.AimSpeed, y0, p0, d0);
-                var c = (v * (1 / 60f)).Onto(motion.Current);
+                var c = (v * (1f / Cadence.TicksPerSecond)).Onto(motion.Current);
                 for (var n = 1; n <= 60; n++)
                 {
                     if (!CameraPath.Between(c, v, start, default, n, l).Fits)
@@ -172,7 +172,7 @@ public sealed partial class CameraDriver
         {
             var (y0, p0, d0) = motion.Speeds;
             v = new PoseAxes(motion.AimSpeed, y0, p0, d0);
-            on = (v * (1 / 60f)).Onto(motion.Current);
+            on = (v * (1f / Cadence.TicksPerSecond)).Onto(motion.Current);
         }
         // A bridge in flight goes on where the path it joins is the same where it joins it.
         if (_bridge is { } inFlight && now - inFlight.Begin < inFlight.Path.Ticks + inFlight.Path.EaseTicks)
@@ -183,7 +183,7 @@ public sealed partial class CameraDriver
         }
         _bridge = null;
         var (p, p1) = (PathAt(now), PathAt(now + 1));
-        if (least <= 1 && Hair(on, p, v * (1 / 60f), PoseAxes.Between(p, p1)))
+        if (least <= 1 && Hair(on, p, v * (1f / Cadence.TicksPerSecond), PoseAxes.Between(p, p1)))
             return;
         // A path of its own from the pose and speeds drawn to the path's pose and speeds some ticks on, within the watch's limits: the
         // least ticks that fit without passing where it's headed, else (the camera already moving past it) the least that fit at all;
@@ -249,7 +249,7 @@ public sealed partial class CameraDriver
         // From where it goes on to next tick, as the bridge sets off from there.
         var (y, p, d) = motion.Speeds;
         var a = motion.AimSpeed;
-        var c = (new PoseAxes(a, y, p, d) * (1 / 60f)).Onto(motion.Current);
+        var c = (new PoseAxes(a, y, p, d) * (1f / Cadence.TicksPerSecond)).Onto(motion.Current);
         var pose = new Shot(c.Aim + a * (a.Length() / (2 * l.Aim)), c.Yaw + y * MathF.Abs(y) / (2 * l.Turn), c.Pitch + p * MathF.Abs(p) / (2 * l.Pitch),
             c.Distance * MathF.Exp(d * MathF.Abs(d) / (2 * l.Zoom)));
         var ticks = (int)MathF.Ceiling(MathF.Max(MathF.Max(a.Length() / l.Aim, MathF.Abs(y) / l.Turn), MathF.Max(MathF.Abs(p) / l.Pitch, MathF.Abs(d) / l.Zoom)) * 60) + 1;

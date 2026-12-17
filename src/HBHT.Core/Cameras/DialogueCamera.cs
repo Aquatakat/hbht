@@ -11,12 +11,6 @@ public readonly record struct TalkingBody(Vector3 Centre, float Radius, Vector3 
     /// <summary>Alaron's eyes above his feet, for a body with no look (<c>CutSceneActor.Eyes</c>' formula gives about this).</summary>
     public const float DefaultEyeHeight = 1.62f;
 
-    /// <summary>
-    /// A body's sphere and eyes: <c>CutSceneActor.Eyes</c>' formula, the sphere's centre raised by its height × scale less 0.2 and its
-    /// scaled radius, and 0.15 forward along its heading. With no look, <see cref="DefaultEyeHeight"/> above its feet.
-    /// </summary>
-    public static TalkingBody Of(Body body, EntityBody? look) => At(body.Sphere.Position, body.ScaledRadius, body.Heading, look);
-
     /// <summary>A body whose sphere's centre is <paramref name="at"/>, its scaled radius <paramref name="radius"/>, facing <paramref name="heading"/>.</summary>
     public static TalkingBody At(Vector3 at, float radius, Vector2 heading, EntityBody? look)
     {
@@ -392,7 +386,7 @@ public sealed class DialogueCamera(DialoguePlanner planner, DialogueTuning? tuni
                     (t.TightShoulderBack * 0.5f, t.TightShoulderSide * 1.4f, t.TightShoulderRise) })
                 {
                     var eye = l.Eyes + toL * back + n * across + up * rise;
-                    yield return (Lead(Shot.Of(eye, aim), aim, l.Eyes, t.ShoulderLead, t), [shot.Subject], Other(shot.Subject));
+                    yield return (Shot.Of(eye, aim), [shot.Subject], Other(shot.Subject));
                 }
                 break;
             }

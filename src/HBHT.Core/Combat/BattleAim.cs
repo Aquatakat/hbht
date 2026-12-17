@@ -21,7 +21,6 @@ public sealed record CameraAimChoice(IReadOnlyDictionary<Combatant, CameraAimPos
 /// </summary>
 public static class CameraAim
 {
-    private const float Deg = MathF.PI / 180;
 
     // The aim's own terms, by name.
     public const string Round = "round", Entry = "entry";
@@ -71,7 +70,7 @@ public static class CameraAim
     public static float RoundOf(Shot pose, Vector3 from, Vector3 to)
     {
         var line = new Vector2(to.X - from.X, to.Z - from.Z);
-        return line.LengthSquared() < 1e-8f ? 0 : Shot.Wrap(pose.Yaw - Shot.YawOf(Vector2.Normalize(line))) / Deg;
+        return line.LengthSquared() < 1e-8f ? 0 : Shot.Wrap(pose.Yaw - Shot.YawOf(Vector2.Normalize(line))) / Degrees.InRadians;
     }
 
     private static CameraAimPose? Best(CameraBody me, Combatant key, IReadOnlyList<CameraBody> others, int side, bool first, Shot view, IReadOnlyList<CameraBody> bodies,
@@ -95,23 +94,23 @@ public static class CameraAim
         var cheap = new List<(Shot Pose, IReadOnlyList<CameraTerm> Own, float Cost, float Round)>();
         for (var round = MathF.Max(0, MathF.Min(25, band.Least - 20)); round <= 115.01f; round += MathF.Max(1, t.PlannerAimStep))
         {
-            var yaw = Shot.Wrap(behind + side * round * Deg);
+            var yaw = Shot.Wrap(behind + side * round * Degrees.InRadians);
             foreach (var pitch in t.PlannerAimPitches)
             {
-                var hold = MathF.Max(t.TakeNearest, ShotFraming.DistanceToHold(pair, aim, yaw, pitch * Deg, arena.Lens));
+                var hold = MathF.Max(t.TakeNearest, ShotFraming.DistanceToHold(pair, aim, yaw, pitch * Degrees.InRadians, arena.Lens));
                 var distances = t.PlannerAimDistances.Where(d => d >= hold && d <= t.PlannerAimFarthest).ToList();
                 if (distances.Count == 0)
                     distances.Add(hold);
                 foreach (var d in distances)
                 {
                     made++;
-                    var pose = new Shot(aim, yaw, pitch * Deg, d);
+                    var pose = new Shot(aim, yaw, pitch * Degrees.InRadians, d);
                     if (!arena.Framed(pose, me.Sphere))
                         continue;
                     var j = CameraScorer.Judge(pose, instant, arena, sight: false);
                     if (!j.Allowed)
                         continue;
-                    var own = Own(round, band, first ? MathF.Abs(Shot.Wrap(yaw - view.Yaw)) / Deg : null, t).ToList();
+                    var own = Own(round, band, first ? MathF.Abs(Shot.Wrap(yaw - view.Yaw)) / Degrees.InRadians : null, t).ToList();
                     // Rule 21 on the pan in from the view shown, as on the chain's paths (section 9): priced out, not refused.
                     if (first && t.ChainScenery > 0 && arena.FaultBetween(view, pose, end: false) is not null)
                         own.Add(new(CameraChain.ThroughScenery, t.ChainScenery));
@@ -183,7 +182,6 @@ public static class CameraAim
 /// </summary>
 public sealed class BattleAim
 {
-    private const float Deg = MathF.PI / 180;
 
     private CameraAimChoice? _choice;
     private (ShotPan Pan, Shot To, int Done)? _pan;
@@ -313,7 +311,7 @@ public sealed class BattleAim
         {
             var done = p.Done + 1;
             shot = p.Pan.At(done, p.To);
-            FastestTurn = MathF.Max(FastestTurn, MathF.Abs(Shot.Wrap(shot.Yaw - motion.Current.Yaw)) * 60 / Deg);
+            FastestTurn = MathF.Max(FastestTurn, MathF.Abs(Shot.Wrap(shot.Yaw - motion.Current.Yaw)) * 60 / Degrees.InRadians);
             _pan = p.Pan.Show(motion, done, p.To) ? null : p with { Done = done };
         }
         else

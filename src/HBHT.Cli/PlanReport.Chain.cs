@@ -41,7 +41,7 @@ internal static partial class PlanReport
         private readonly Dictionary<TakeMove, int> _moves = [];
         private readonly Dictionary<int, int> _chainPitches = [];
         private readonly Dictionary<string, float> _chainTerms = [];
-        private readonly List<int> _chainSight = [], _chainEvaluated = [], _chainPasses = [];
+        private readonly List<int> _chainSight = [], _chainEvaluated = [];
         private readonly List<string> _corners = [];
         private int _plans, _replansDiffering;
 
@@ -181,7 +181,7 @@ internal static partial class PlanReport
                     var asPlanned = ja.At is { } pat ? field.Arena.Sees(cp2, new ShotSubject(pat, r.Target.Body.ScaledRadius), ja.Bodies) : null;
                     var moved = string.Join(", ", ja.Bodies.Select(b => (b, now: bodies.FirstOrDefault(x => x.Body == b.Body))).Where(p => p.now.Body is not null && System.Numerics.Vector3.Distance(p.b.At, p.now.At) > 0.05f)
                         .Select(p => string.Create(CultureInfo.InvariantCulture, $"{Name(p.b.Body)} {System.Numerics.Vector3.Distance(p.b.At, p.now.At):F2}")));
-                    _strikeLines.Add(string.Create(CultureInfo.InvariantCulture, $"    as planned at {T(ja.Now, offset)} ({ja.Passes} passes): target {(ja.At is { } qa ? System.Numerics.Vector3.Distance(qa, at) : -1):F2} from where it is, {(asPlanned is null ? "seen" : $"unseen ({asPlanned})")} with the bodies as planned; bodies moved since: {moved}"));
+                    _strikeLines.Add(string.Create(CultureInfo.InvariantCulture, $"    as planned at {T(ja.Now, offset)}: target {(ja.At is { } qa ? System.Numerics.Vector3.Distance(qa, at) : -1):F2} from where it is, {(asPlanned is null ? "seen" : $"unseen ({asPlanned})")} with the bodies as planned; bodies moved since: {moved}"));
                 }
                 if (cSeen is { } why)
                     _corners.Add($"{segment} {T(tl.Now, offset)}: the chain's pose {Brief(chain)} doesn't see {Name(r.Target)} ({why}) at {source}'s strike");
@@ -191,7 +191,7 @@ internal static partial class PlanReport
         // The present poses and the bodies of the last ChainLead ticks, for the attacker through its wind-up.
         private readonly Queue<(int Tick, Shot? Present, Shot? Chain, IReadOnlyList<CameraBody> Bodies)> _recent = new();
 
-        private readonly Dictionary<Beat, (System.Numerics.Vector3? At, IReadOnlyList<CameraBody> Bodies, int Passes, int Now)> _judgedAs = [];
+        private readonly Dictionary<Beat, (System.Numerics.Vector3? At, IReadOnlyList<CameraBody> Bodies, int Now)> _judgedAs = [];
 
         /// <summary>
         /// A strike as the present camera showed it, for the survey: the eye's distance from the struck, how much of it showed, the
@@ -308,10 +308,9 @@ internal static partial class PlanReport
             _plans++;
             // As the plan judged each strike: its target and the bodies where the composer had them then.
             foreach (var s in moments.SelectMany(m => m.Strikes))
-                _judgedAs[s.Beat] = (s.TargetAt ?? field.Place(s.Target, s.Tick), field.BodiesAt(s.Tick), plan.Passes, plan.Now);
+                _judgedAs[s.Beat] = (s.TargetAt ?? field.Place(s.Target, s.Tick), field.BodiesAt(s.Tick), plan.Now);
             _chainSight.Add(plan.SightTests);
             _chainEvaluated.Add(plan.TransitionsEvaluated);
-            _chainPasses.Add(plan.Passes);
             if (print is not null && _shown)
                 PrintChain(plan, offset, $"chain planned at {T(tl.Now, offset)}{(tl.Complete ? ", the timeline complete" : ", the timeline not yet complete")}");
             return plan;
@@ -324,7 +323,7 @@ internal static partial class PlanReport
         {
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
                 $"  {head}: {plan.Takes.Count} takes, cost {plan.Cost:F0} ({Terms(plan.Terms)}); {plan.Made} candidates made, {plan.Kept} kept, "
-                + $"{plan.SightTests} sight tests, {plan.TransitionsEvaluated} transitions priced, {plan.Passes} passes"));
+                + $"{plan.SightTests} sight tests, {plan.TransitionsEvaluated} transitions priced"));
             if (plan.Start is { } s)
                 Console.WriteLine($"    from {Pose(s)}");
             for (var i = 0; i < plan.Takes.Count; i++)
@@ -484,7 +483,7 @@ internal static partial class PlanReport
             sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"  the plans' cost by term, in all {all:F0}: ") + string.Join(", ", _chainTerms.OrderByDescending(k => k.Value)
                 .Select(k => string.Create(CultureInfo.InvariantCulture, $"{k.Key} {k.Value:F0}"))));
             sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"  a plan: sight tests median {Median([.. _chainSight.Select(x => (float)x)]):F0}, most {(_chainSight.Count == 0 ? 0 : _chainSight.Max())}; ")
-                + string.Create(CultureInfo.InvariantCulture, $"transitions priced median {Median([.. _chainEvaluated.Select(x => (float)x)]):F0}, most {(_chainEvaluated.Count == 0 ? 0 : _chainEvaluated.Max())}; passes most {(_chainPasses.Count == 0 ? 0 : _chainPasses.Max())}"));
+                + string.Create(CultureInfo.InvariantCulture, $"transitions priced median {Median([.. _chainEvaluated.Select(x => (float)x)]):F0}, most {(_chainEvaluated.Count == 0 ? 0 : _chainEvaluated.Max())}"));
             // The original turns' measures (section 15), of the camera driven, and a line each item for a script.
             var totals = CameraMeasures.Over(_measured);
             sb.AppendLine($"  measures: {totals}");

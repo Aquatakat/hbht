@@ -51,8 +51,6 @@ public sealed class CameraMove(CameraFlags flags, Vector3? point, Vector3 values
     private long _due = long.MinValue;
 
     public CameraFlags Flags => flags;
-    public Vector3? Point => point;
-    public Vector3 Values => values;
 
     /// <summary>How long a pan or an ease takes, in ticks.</summary>
     public float Duration => values.Z;

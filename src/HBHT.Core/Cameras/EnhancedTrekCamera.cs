@@ -32,7 +32,7 @@ public interface ITrekCameraLean
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Trailing.</b> One rule turns the view (the user's notes of Nov 21, 2026): how fast it comes round behind the way he
+/// <b>Trailing.</b> One rule turns the view: how fast it comes round behind the way he
 /// goes is a curve of how far off forward he's going (<see cref="Follow"/>), which, the stick being the camera's, is the
 /// stick's own angle. Within <see cref="TrekCameraTuning.TurnDead"/> it doesn't turn at all, so he runs a straight line and
 /// a weave or a blip of the stick doesn't move the view; it's gentle to 20° or so, decisive by 45°, and at its fastest
@@ -42,8 +42,7 @@ public interface ITrekCameraLean
 /// <see cref="TrekCameraTuning.InputWait"/> after the last turn.
 /// </para>
 /// <para>
-/// <b>The reach.</b> The look frames him and a point along where he's going (<see cref="Reach"/>, the user's design of Nov 21,
-/// 2026), further the longer he holds his course, and the boom draws out with it; standing, he's in the middle.
+/// <b>The reach.</b> The look frames him and a point along where he's going (<see cref="Reach"/>), further the longer he holds his course, and the boom draws out with it; standing, he's in the middle.
 /// A view he didn't choose (an arrival, an authored shot let go, a conversation's end) swings behind at the tight rate as
 /// he sets off, if it's more than <see cref="TrekCameraTuning.UnchosenSwing"/> off.
 /// </para>
@@ -58,8 +57,7 @@ public interface ITrekCameraLean
 /// </remarks>
 public sealed partial class EnhancedTrekCamera
 {
-    private const float Tick = 1f / 60;
-    private const float Degree = MathF.PI / 180;
+    private const float Tick = 1f / Cadence.TicksPerSecond;
 
     /// <summary>
     /// The share of the gap his eased travel closes a tick: slow enough that a body pressed into a wall, jittering back and
@@ -136,7 +134,7 @@ public sealed partial class EnhancedTrekCamera
     public float Room { get; private set; } = 1;
 
     /// <summary>The boom's yaw in degrees: the way from the pivot to the camera, from +X toward +Z.</summary>
-    public float Yaw => _yaw / Degree;
+    public float Yaw => _yaw / Degrees.InRadians;
 
     /// <summary>The ticks the arm has been pulled in at once by more than 0.1 since it was made: a wall it didn't see coming.</summary>
     public int Cuts { get; private set; }
@@ -151,13 +149,13 @@ public sealed partial class EnhancedTrekCamera
     public float Conviction { get; private set; }
 
     /// <summary>How far the look leads the boom's turn, in degrees off the boom's own, the way the yaw turns.</summary>
-    public float Pan => _pan / Degree;
+    public float Pan => _pan / Degrees.InRadians;
 
     /// <summary>The fastest the yaw might have turned last tick, by the follow's curve and what scales it, degrees a second.</summary>
     public float TurnCap { get; private set; }
 
     /// <summary>The yaw's acceleration, degrees a second squared.</summary>
-    public float TurnAccel => _yawMotion.A / Degree;
+    public float TurnAccel => _yawMotion.A / Degrees.InRadians;
 
     /// <summary>The draw: the room about him close quarters are judged by, eased as the arm is, units.</summary>
     public float Draw => _draw.X;
@@ -206,7 +204,7 @@ public sealed partial class EnhancedTrekCamera
         Adopt(camera);
         ForgetPath(player);
         var offset = camera.Position - camera.Aim;
-        var pitch = offset.Length() > 1e-4f ? MathF.Asin(Math.Clamp(offset.Y / offset.Length(), -1, 1)) / Degree : Tuning.OutdoorPitch;
+        var pitch = offset.Length() > 1e-4f ? MathF.Asin(Math.Clamp(offset.Y / offset.Length(), -1, 1)) / Degrees.InRadians : Tuning.OutdoorPitch;
         PlaceFixed = (MathF.Max(_arm, 1), pitch);
         SetPlace(PlaceFixed.Value);
         // The place is the boom as it was taken up: at its full length there, so not in close quarters.
@@ -223,7 +221,7 @@ public sealed partial class EnhancedTrekCamera
     /// <summary>
     /// The player arrived (a teleport, a fall's rescue). A teleporter's own camera point, <paramref name="kept"/>, is an
     /// authored frame: taken up from where <paramref name="camera"/> was put there, the arm pulled in only if a wall is
-    /// nearer. Otherwise the arrival frame, the user's design of Nov 14, 2026: the place's own length at its pitch, from
+    /// nearer. Otherwise the arrival frame: the place's own length at its pitch, from
     /// behind him if the arm reaches it there, else the first angle round from behind, 20° at a time either way (the roomier
     /// side first), where the arm reaches it (but for <see cref="TrekCameraTuning.ArrivalShortfall"/>) with him in sight; if
     /// none, the angle with the longest arm; and if even that is shorter than <see cref="TrekCameraTuning.ArrivalShortest"/>
@@ -317,7 +315,7 @@ public sealed partial class EnhancedTrekCamera
                 return known;
             // Judged by the arm from above his head, and seen from there as well as from the lifted place: a lift over a
             // railing isn't room, and the pivot settles back as soon as he moves.
-            var arm = PlaceAtYaw(world, visible, player, behind + off * Degree);
+            var arm = PlaceAtYaw(world, visible, player, behind + off * Degrees.InRadians);
             var seen = Sees(world, visible, player);
             var framed = Framed(player);
             var (pivot, placed) = (_pivot, _arm);
@@ -347,7 +345,7 @@ public sealed partial class EnhancedTrekCamera
                     }
                     if (pick is { } chosen)
                     {
-                        PlaceAtYaw(world, visible, player, behind + chosen.Off * Degree);
+                        PlaceAtYaw(world, visible, player, behind + chosen.Off * Degrees.InRadians);
                         Arrival = new TrekArrival(TrekArrival.KindOf(chosen.Off), chosen.Off, chosen.Arm, !close, close);
                         return;
                     }
@@ -357,7 +355,7 @@ public sealed partial class EnhancedTrekCamera
         var best = tried.Where(x => x.Value.Seen).Select(x => (Off: x.Key, x.Value.Arm)).DefaultIfEmpty((Off: 0f, Arm: -1f)).OrderByDescending(x => x.Arm).First();
         if (best.Arm >= t.ArrivalShortest * _length)
         {
-            PlaceAtYaw(world, visible, player, behind + best.Off * Degree);
+            PlaceAtYaw(world, visible, player, behind + best.Off * Degrees.InRadians);
             Arrival = new TrekArrival(TrekArrival.KindOf(best.Off), best.Off, _arm, false, true);
             return;
         }
@@ -379,8 +377,8 @@ public sealed partial class EnhancedTrekCamera
         var up = Vector3.Cross(right, forward);
         var to = player + new Vector3(0, 0.5f, 0) - eye;
         var depth = Vector3.Dot(to, forward);
-        return depth > 0.3f && MathF.Abs(Vector3.Dot(to, up)) / depth < MathF.Tan(15 * Degree)
-            && MathF.Abs(Vector3.Dot(to, right)) / depth < MathF.Tan(30 * Degree);
+        return depth > 0.3f && MathF.Abs(Vector3.Dot(to, up)) / depth < MathF.Tan(15 * Degrees.InRadians)
+            && MathF.Abs(Vector3.Dot(to, right)) / depth < MathF.Tan(30 * Degrees.InRadians);
     }
 
     /// <summary>Whether the camera where it is now sees his chest: no collision, either side, nor drawn solid between.</summary>
@@ -444,13 +442,13 @@ public sealed partial class EnhancedTrekCamera
         _placeLengthMotion.Step(length, new EasedLimits(t.PlaceLengthSpeed, t.PlaceLengthAccel, t.PlaceLengthAccel, t.PlaceLengthJerk, t.PlaceEase));
         _basePitchMotion.Step(pitch, new EasedLimits(t.PlacePitchSpeed, t.PlacePitchAccel, t.PlacePitchAccel, t.PlacePitchJerk, t.PlaceEase));
         // It draws out by how far the look is panned toward the reach, at once: the pan and the draw-out move together.
-        _length = _placeLength + MathF.Abs(_pan) / MathF.Max(t.ReachPanMost * Degree, 1e-3f) * t.ReachLength;
+        _length = _placeLength + MathF.Abs(_pan) / MathF.Max(t.ReachPanMost * Degrees.InRadians, 1e-3f) * t.ReachLength;
 
         // The player's turn wins at once.
         if (turn != Vector2.Zero)
         {
             _sinceInput = 0;
-            _yaw = Wrap(_yaw + Cadence.PerTick(t.StickTurn * turn.X) * Degree);
+            _yaw = Shot.Wrap(_yaw + Cadence.PerTick(t.StickTurn * turn.X) * Degrees.InRadians);
             var raise = Cadence.PerTick(t.StickPitch * turn.Y);
             _userPitch += raise;
             _yawMotion.Rest(_yaw);
@@ -493,7 +491,7 @@ public sealed partial class EnhancedTrekCamera
         var cutsBefore = Cuts;
         Fit(world, visible, at: false);
         Write(camera);
-        Last = new TrekCameraTick(Cuts != cutsBefore, capped, shortened, _whisker, _leanNow, _lastE / Degree, _state == TrekCameraState.Swing);
+        Last = new TrekCameraTick(Cuts != cutsBefore, capped, shortened, _whisker, _leanNow, _lastE / Degrees.InRadians, _state == TrekCameraState.Swing);
     }
 
     /// <summary>What it did last tick, for the rig to tell its movements apart.</summary>
@@ -534,7 +532,7 @@ public sealed partial class EnhancedTrekCamera
         var ahead = heading.LengthSquared() > 1e-8f ? Vector2.Normalize(heading) : Vector2.Zero;
         var point = head + new Vector3(ahead.X, 0, ahead.Y) * t.AheadSight;
         var flat = new Vector2(point.X - eye.X, point.Z - eye.Z).Length();
-        var below = MathF.Atan2(eye.Y - point.Y, MathF.Max(flat, 0.1f)) / Degree;
+        var below = MathF.Atan2(eye.Y - point.Y, MathF.Max(flat, 0.1f)) / Degrees.InRadians;
         return below + t.LensHeight / 2 - t.SightMargin;
     }
 
@@ -685,8 +683,8 @@ public sealed partial class EnhancedTrekCamera
     public float Follow(float off)
     {
         var t = Tuning;
-        var x = Math.Clamp((MathF.Abs(off) / Degree - t.TurnDead) / MathF.Max(t.TurnFull - t.TurnDead, 1e-3f), 0, 1);
-        return t.TurnMost * MathF.Pow(x, MathF.Max(t.TurnPower, 0.1f)) * Degree;
+        var x = Math.Clamp((MathF.Abs(off) / Degrees.InRadians - t.TurnDead) / MathF.Max(t.TurnFull - t.TurnDead, 1e-3f), 0, 1);
+        return t.TurnMost * MathF.Pow(x, MathF.Max(t.TurnPower, 0.1f)) * Degrees.InRadians;
     }
 
     /// <summary>How far the way along <paramref name="way"/> is open at head height, against walls alone, up to <paramref name="reach"/>.</summary>
@@ -724,7 +722,7 @@ public sealed partial class EnhancedTrekCamera
             var floor = MathF.Min(t.CloseFloor, want - 0.1f);
             float Open(float off)
             {
-                var free = _ring.At(goal + off * Degree);
+                var free = _ring.At(goal + off * Degrees.InRadians);
                 var x = Math.Clamp((free - floor) / MathF.Max(want - floor, 1e-3f), 0, 1);
                 return x * x * (3 - 2 * x);
             }
@@ -747,7 +745,7 @@ public sealed partial class EnhancedTrekCamera
                     (weightMinus, angleMinus) = (weightMinus + minus, angleMinus + minus * off);
                 }
                 // The side: by the open whiskers' weight, softly, with a lean to the side the camera's already on.
-                var already = MathF.Tanh(Wrap(_yaw - goal) / (15 * Degree));
+                var already = MathF.Tanh(Shot.Wrap(_yaw - goal) / (15 * Degrees.InRadians));
                 var lean = (weightPlus - weightMinus) / MathF.Max(weightPlus + weightMinus, 1e-3f) + 0.3f * already;
                 var side = Math.Clamp(0.5f + lean * 2, 0, 1);
                 var toPlus = weightPlus > 1e-3f ? anglePlus / weightPlus : t.WhiskerSpread;
@@ -760,7 +758,7 @@ public sealed partial class EnhancedTrekCamera
     }
 
     /// <summary>
-    /// The walking wedge (the user's ask of Nov 14, 2026, in Port Saiid's E01 cave): behind his travel is the ideal, but a yaw
+    /// The walking wedge (as in Port Saiid's E01 cave): behind his travel is the ideal, but a yaw
     /// within <see cref="TrekCameraTuning.WedgeWidth"/> either side of it will do. Where the boom at the ideal, from the pivot
     /// now and from where it will be over <see cref="TrekCameraTuning.ArmLookahead"/>, loses more than
     /// <see cref="TrekCameraTuning.WedgeLoss"/> of the length (whole by 0.2 more), and some yaw inside the wedge keeps the place's
@@ -785,7 +783,7 @@ public sealed partial class EnhancedTrekCamera
             _wedged = true;
             var want = _length * (1 - t.ArrivalShortfall);
             // From the pivot now and from where it will be, as the arm's look ahead takes it.
-            float Room(float off) => _ring.At(ideal + off * Degree, ahead: true);
+            float Room(float off) => _ring.At(ideal + off * Degrees.InRadians, ahead: true);
             var lost = 1 - Room(0) / MathF.Max(_length, 1e-3f);
             var cut = Smooth((lost - t.WedgeLoss) / 0.2f);
             // It takes hold only where the boom itself is about to be cut, by the arm's look ahead along its own way (behind
@@ -841,7 +839,7 @@ public sealed partial class EnhancedTrekCamera
             else
             {
                 // Sticky: the side it has, while that side stays open; at first, the side the camera is on.
-                var side = _wedgeSide != 0 ? _wedgeSide : Wrap(_yaw - ideal) >= 0 ? 1 : -1;
+                var side = _wedgeSide != 0 ? _wedgeSide : Shot.Wrap(_yaw - ideal) >= 0 ? 1 : -1;
                 if ((side > 0 ? plus : minus) is null)
                     side = -side;
                 _wedgeSide = side;
@@ -896,14 +894,14 @@ public sealed partial class EnhancedTrekCamera
         var t = Tuning;
         var raw = 0f;
         // Only as he trails (the caller's walking): this is keeping up with his own turns.
-        if (auto && walking > 0 && MathF.Abs(e) > t.UrgentFrom * Degree)
+        if (auto && walking > 0 && MathF.Abs(e) > t.UrgentFrom * Degrees.InRadians)
         {
             var reach = MathF.Max(MathF.Min(_arm, _length), 0.5f);
             var lost = Math.Clamp((reach - EnvelopeLast) / reach, 0, 1);
             var need = Smooth((lost - 0.15f) / 0.35f);
             if (need > 0)
             {
-                var toward = _ring.At(_yaw + MathF.Sign(e) * MathF.Min(MathF.Abs(e), t.UrgentProbe * Degree));
+                var toward = _ring.At(_yaw + MathF.Sign(e) * MathF.Min(MathF.Abs(e), t.UrgentProbe * Degrees.InRadians));
                 var atGoal = _ring.At(_yaw + e);
                 var kept = Smooth((MathF.Min(toward, atGoal) / _length - 0.5f) / 0.35f);
                 raw = need * kept * walking;
@@ -1007,7 +1005,7 @@ public sealed partial class EnhancedTrekCamera
         var turn = _yawSpeed * t.ArmTurnLookahead;
         // Toward the goal at the swing's rate in a swing, and at the quickened follow's while it's urgent: the arm draws in
         // for the yaw it will have, not for a wall the turn is about to clear.
-        var planned = MathF.Max(_state == TrekCameraState.Swing ? t.TightTurn : 0, Urgency * t.TurnMost) * Degree * t.ArmTurnLookahead;
+        var planned = MathF.Max(_state == TrekCameraState.Swing ? t.TightTurn : 0, Urgency * t.TurnMost) * Degrees.InRadians * t.ArmTurnLookahead;
         var toward = MathF.Sign(_lastE) * MathF.Min(MathF.Abs(_lastE), MathF.Max(MathF.Abs(turn), planned));
         if (MathF.Abs(toward) > MathF.Abs(turn) && (turn == 0 || MathF.Sign(toward) == MathF.Sign(turn)))
             turn = toward;
@@ -1015,8 +1013,7 @@ public sealed partial class EnhancedTrekCamera
         const int Points = 8;
         // The pivot goes where it's going, at its own speed (which follows his travel, glides after an arrival, and lifts in
         // close quarters), but no further than a wall in its way. Straight on, not along his path's arc: carried along his
-        // path (PathAhead) it went to his full speed at once and curled back in a turn-back, and in the fifteen recordings of
-        // Nov 21, 2026 it drew the arm in for room that was there half again as often (see the camera doc).
+        // path (PathAhead) it went to his full speed at once and curled back in a turn-back, and drew the arm in for room that was there half again as often.
         var ahead = PivotAhead(world);
         for (var k = 1; k <= Points; k++)
         {
@@ -1068,7 +1065,7 @@ public sealed partial class EnhancedTrekCamera
         if (flat.LengthSquared() < 1e-6f)
             return null;
         flat = Vector3.Normalize(flat);
-        var (sinPitch, cosPitch) = MathF.SinCos(_basePitch * Degree);
+        var (sinPitch, cosPitch) = MathF.SinCos(_basePitch * Degrees.InRadians);
         var head = new Vector3(_pivot.X, _headY, _pivot.Z);
         var place = head + (flat * cosPitch + new Vector3(0, sinPitch, 0)) * _length;
         foreach (var share in new[] { 1f, 2f / 3 })
@@ -1124,7 +1121,7 @@ public sealed partial class EnhancedTrekCamera
     /// <summary>The way from the pivot along the boom's yaw at <paramref name="pitch"/>.</summary>
     private Vector3 DirectionAt(float pitch)
     {
-        var (sinPitch, cosPitch) = MathF.SinCos(pitch * Degree);
+        var (sinPitch, cosPitch) = MathF.SinCos(pitch * Degrees.InRadians);
         return new Vector3(MathF.Cos(_yaw) * cosPitch, sinPitch, MathF.Sin(_yaw) * cosPitch);
     }
 
@@ -1150,7 +1147,7 @@ public sealed partial class EnhancedTrekCamera
         if (length > 1e-4f)
         {
             _yaw = MathF.Atan2(offset.Z, offset.X);
-            _pitch = Math.Clamp(MathF.Asin(Math.Clamp(offset.Y / length, -1, 1)) / Degree, Tuning.LowestPitch, Tuning.HighestPitch);
+            _pitch = Math.Clamp(MathF.Asin(Math.Clamp(offset.Y / length, -1, 1)) / Degrees.InRadians, Tuning.LowestPitch, Tuning.HighestPitch);
             _arm = length;
         }
         _yawMotion.Rest(_yaw);
@@ -1187,18 +1184,13 @@ public sealed partial class EnhancedTrekCamera
         // The look is the boom's own, back along it at the pivot, panned and tilted (StepLook). With the arm short or at
         // nothing the aim is kept a unit ahead of the eye, so the look never degenerates.
         var yaw = _yaw + MathF.PI + _pan;
-        var (sin, cos) = MathF.SinCos((_tilt - _pitch) * Degree);
+        var (sin, cos) = MathF.SinCos((_tilt - _pitch) * Degrees.InRadians);
         camera.AimAt(eye + new Vector3(MathF.Cos(yaw) * cos, sin, MathF.Sin(yaw) * cos) * MathF.Max(_arm, 1));
         camera.Orient();
         _wrotePosition = camera.Position;
         _wroteAim = camera.Aim;
     }
 
-    private static float Wrap(float angle)
-    {
-        angle %= 2 * MathF.PI;
-        return angle > MathF.PI ? angle - 2 * MathF.PI : angle < -MathF.PI ? angle + 2 * MathF.PI : angle;
-    }
 }
 
 /// <summary>How an arrival was framed (<see cref="EnhancedTrekCamera.Arrival"/>).</summary>

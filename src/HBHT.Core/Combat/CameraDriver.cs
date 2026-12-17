@@ -68,7 +68,6 @@ public sealed record DriverCut(int Tick, int Into, int? Strike, string Note)
 /// </summary>
 public sealed partial class CameraDriver
 {
-    private const float Deg = MathF.PI / 180;
 
     private CameraField? _field;
     private (Vector2 Min, Vector2 Max)? _bounds;
@@ -272,7 +271,7 @@ public sealed partial class CameraDriver
         Landing = Where is { Take: >= 0, Travelling: false } && plan.Transitions[Where.Take] is { Cut: false, Need: > 0 } la
             && now < la.Arrive + plan.Path(Where.Take).EaseTicks;
         Lag = Where.Take >= 0 && !Where.Travelling && plan.Takes[Where.Take].Take.Running(now) is var own
-            ? (MathF.Abs(Shot.Wrap(goal.Yaw - own.Yaw)) / Deg, Vector3.Distance(goal.Aim, own.Aim)) : default;
+            ? (MathF.Abs(Shot.Wrap(goal.Yaw - own.Yaw)) / Degrees.InRadians, Vector3.Distance(goal.Aim, own.Aim)) : default;
         Unplanned(tl, now);
         Line = Where.Take < 0 ? "driver: leaving the start pose" : string.Create(CultureInfo.InvariantCulture,
             $"driver: {(Where.Travelling ? "travelling into" : "in")} take {Where.Take + 1} of {plan.Takes.Count}, {plan.Takes[Where.Take].Take.Move}, moments {plan.Takes[Where.Take].First + 1}–{plan.Takes[Where.Take].Last + 1}, cost {plan.Takes[Where.Take].Judgement.Cost:F0}");
@@ -335,8 +334,8 @@ public sealed partial class CameraDriver
         if (t.TravelAcceleration > caps.Aim)
             caps = caps with { Aim = t.TravelAcceleration, Settle = caps.Settle * MathF.Sqrt(t.TravelAcceleration / MathF.Max(caps.Aim, 1e-3f)) };
         motion.Caps = caps;
-        motion.TurnSpeedMost = t.StopTurnSpeed * Deg;
-        motion.PitchSpeedMost = t.ControlPitchRate * Deg;
+        motion.TurnSpeedMost = t.StopTurnSpeed * Degrees.InRadians;
+        motion.PitchSpeedMost = t.ControlPitchRate * Degrees.InRadians;
         motion.NearestDistance = MathF.Min(t.NearestDistance, motion.Current.Distance);
     }
 

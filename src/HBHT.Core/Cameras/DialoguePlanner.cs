@@ -66,7 +66,7 @@ public readonly record struct DialogueOpening(DialogueShot Shot, float Turn = 0)
 /// shouted line punches in; a long run by one speaker goes wide at its third line and to the listener at its fifth, then turns
 /// between the single and over the shoulder; any other line is over the listener's shoulder at the speaker. A shot lasts at least
 /// <see cref="DialogueTuning.MinShotTicks"/>: a page sooner keeps it if it shows the speaker, else goes to the two-shot.
-/// Given a seed (<see cref="SeedOf"/>), it varies a tad by it (the user's ask of Nov 14, 2026): the opening, how each shot is taken
+/// Given a seed (<see cref="SeedOf"/>), it varies a tad by it: the opening, how each shot is taken
 /// (<see cref="Style"/>), sometimes the single or a held two-shot for an ordinary line, and where a long run's cycle starts. The beats,
 /// the shouts, a run's wide and listener, and the minimum shot don't vary. Without a seed, or with <see cref="DialogueTuning.Variety"/>
 /// off, it's the unvaried plan. The seed is cosmetic: it never touches the game's own random numbers (<see cref="Rng"/>).

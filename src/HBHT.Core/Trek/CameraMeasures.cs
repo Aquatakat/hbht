@@ -31,7 +31,7 @@ public sealed record MeasureWalk(string Name, int MapSet, string Chunk, Vector2 
 {
     /// <summary>
     /// The walks the enhanced trek camera's bend, slope, nudges and sneaking are measured on (docs/systems/trek-camera.md, section 11): forward alone along
-    /// C15's forest path into its bend (walk c's) and a second forest path's bend in B15, an open stretch for the bend's lean
+    /// C15's forest path into its bend (walk c's) and a second bend further north in C15 (walk d's), an open stretch for the bend's lean
     /// staying at nothing, a slope, sneaking past an encounter, and walking past a container and an npc.
     /// </summary>
     public static IReadOnlyList<MeasureWalk> Standard { get; } =

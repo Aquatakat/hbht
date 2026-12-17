@@ -135,8 +135,8 @@ public readonly struct SightKey(Shot shot, ShotSubject s, IReadOnlyList<CameraBo
 /// within the lens's margins and most of it shows past the drawn arena and the other bodies (<see cref="Showing"/>, rule 3), and an eye
 /// is allowed where it's clear of what's drawn (<see cref="EyeFault"/>, rule 21). What's solid to it is the arena's drawn world
 /// (<see cref="LensWorld"/>), never its collision: bare collision, the tub of walls round the playable ground, neither hides a body nor
-/// holds the eye in. It counts the sight tests it makes (<see cref="SightTests"/>), which are the planner's work, and the drawn triangles
-/// tested (<see cref="LensTested"/>), and measures the share of the picture a body takes (<see cref="ShareOfPicture"/>, rule 18).
+/// holds the eye in. It counts the sight tests it makes (<see cref="SightTests"/>), which are the planner's work, and measures
+/// the share of the picture a body takes (<see cref="ShareOfPicture"/>, rule 18).
 /// </summary>
 public sealed class CameraArena
 {
@@ -158,9 +158,6 @@ public sealed class CameraArena
 
     /// <summary>The battlefield across the ground, its least and most corners, or null.</summary>
     public (Vector2 Min, Vector2 Max)? Field { get; }
-
-    /// <summary>The drawn triangles tested, by sight and by the eye's faults: the lens's share of the planner's work.</summary>
-    public long LensTested => _tested;
 
     public CameraTuning Tuning { get; }
 
@@ -249,9 +246,6 @@ public sealed class CameraArena
     /// <summary>How near the eye's places along a move are judged at the finest, units: half <see cref="CameraTuning.TakeClearance"/>,
     /// so nothing as thick as the clearance slips between.</summary>
     public float SweepStep => MathF.Max(0.1f, Tuning.TakeClearance * 0.5f);
-
-    /// <summary>The distance from the eye to the nearest drawn solid surface, at most <paramref name="within"/>.</summary>
-    public float Clearance(Vector3 eye, float within) => _lens is null ? within : _lens.Nearest(eye, within, ref _tested);
 
     /// <summary>Whether <paramref name="s"/>'s centre is within the lens's margins.</summary>
     public bool Framed(Shot shot, ShotSubject s) => ShotJudge.Fault(shot, s, new SightQuestion { Lens = Lens }) is null;
@@ -550,11 +544,10 @@ public static class CameraScorer
 
         // Distance beyond the nearest that fits every subject from this aim, yaw and pitch.
         // At a strike, against the nearest that holds that strike's own bodies (its target and source), so a wide take over several
-        // strikes pays at each for standing far from the body struck (the user's notes 5140 and 8449).
+        // strikes pays at each for standing far from the body struck.
         // At a strike, the eye's distance from that strike's own bodies (its target and source) against the nearest that would hold them
         // aimed at their middle from this yaw and pitch, whatever this pose aims at: a pose aimed away from the body struck pays for
-        // standing far from it (rule 11, the user's notes 3742 of tape 173347 and 3312 of 180651). Two ends far apart, or large bodies,
-        // need a far eye to hold, and pay nothing for it.
+        // standing far from it (rule 11). Two ends far apart, or large bodies, need a far eye to hold, and pay nothing for it.
         var own = scratch.Own;
         own.Clear();
         if (beats.Count > 0)
@@ -649,7 +642,7 @@ public static class CameraScorer
             if (b.Source is not { } src || src == b.Target)
             {
                 // A result with no line (a potion drunk, a spell on oneself): the side it's seen from, by the way the struck faces as it
-                // lands, priced past a band off its front (the user's note of 195247 9551: a healing potion watched from behind).
+                // lands, priced past a band off its front (a healing potion isn't watched from behind).
                 // Rule 25, under both turn settings: priced over the turn's own price, so a turn toward the band pays for itself.
                 var face = t.TakeFace;
                 if (face > 0 && b.Facing is { } facing && facing.LengthSquared() > 1e-6f && IndexOf(sphere, b.Target) is var fi and >= 0)
@@ -801,7 +794,7 @@ public static class CameraScorer
     }
 
     /// <summary>
-    /// <see cref="Together(IEnumerable{CameraTerm})"/> to the bit, without LINQ: the names in the order first met, each summed as
+    /// Terms summed by name, those of the pose (<see cref="OfPose"/>) at their most, without LINQ: the names in the order first met, each summed as
     /// <c>Sum</c> sums (a double, in order) or at its most as <c>Max</c> has it (a NaN first giving way to the next), then ordered by cost,
     /// most first, ties as met (a stable sort, as <c>OrderByDescending</c>). <paramref name="groups"/> is a list to reuse.
     /// </summary>
@@ -837,9 +830,4 @@ public static class CameraScorer
         }
         return all;
     }
-
-    /// <summary>Terms summed by name, those of the pose (<see cref="OfPose"/>) at their most.</summary>
-    public static IReadOnlyList<CameraTerm> Together(IEnumerable<CameraTerm> terms) =>
-        [.. terms.GroupBy(x => x.Name).Select(g => new CameraTerm(g.Key, OfPose(g.Key) ? g.Max(x => x.Cost) : g.Sum(x => x.Cost)))
-            .OrderByDescending(x => x.Cost)];
 }

@@ -10,10 +10,9 @@ namespace HBHT.Core.Combat;
 /// </summary>
 public readonly record struct PathLimits(float Turn, float TurnSpeed, float Aim, float Pitch, float PitchSpeed, float Zoom)
 {
-    private const float Deg = MathF.PI / 180;
 
-    public static PathLimits Of(CameraTuning t) => new(t.StopTurnAcceleration * Deg, t.StopTurnSpeed * Deg, MathF.Max(t.TravelAcceleration, t.Caps.Aim),
-        t.StopTurnAcceleration * Deg, t.ChainPitchSpeed * Deg, t.ZoomAcceleration);
+    public static PathLimits Of(CameraTuning t) => new(t.StopTurnAcceleration * Degrees.InRadians, t.StopTurnSpeed * Degrees.InRadians, MathF.Max(t.TravelAcceleration, t.Caps.Aim),
+        t.StopTurnAcceleration * Degrees.InRadians, t.ChainPitchSpeed * Degrees.InRadians, t.ZoomAcceleration);
 
     public static readonly PathLimits Default = Of(new CameraTuning());
 
@@ -31,8 +30,6 @@ public readonly record struct PathLimits(float Turn, float TurnSpeed, float Aim,
 public readonly record struct PoseAxes(Vector3 Aim, float Yaw, float Pitch, float Log)
 {
     public static PoseAxes Of(Shot s) => new(s.Aim, s.Yaw, s.Pitch, MathF.Log(MathF.Max(s.Distance, 1e-3f)));
-
-    public Shot Shot => new(Aim, Yaw, Pitch, MathF.Exp(Log));
 
     /// <summary>The change from <paramref name="a"/> to <paramref name="b"/>, the yaw the short way round.</summary>
     public static PoseAxes Between(Shot a, Shot b) => new(b.Aim - a.Aim, Shot.Wrap(b.Yaw - a.Yaw), b.Pitch - a.Pitch,
@@ -444,13 +441,6 @@ public readonly struct CameraPath
             Glide.Make(from.Yaw, v0.Yaw, from.Yaw + d.Yaw, v1.Yaw, s, l.Turn, l.TurnSpeed, once, exact, land, land?.StrikeTurn ?? 0),
             Glide.Make(from.Pitch, v0.Pitch, to.Pitch, v1.Pitch, s, l.Pitch, l.PitchSpeed, once, exact, land, land?.StrikeTurn ?? 0),
             Glide.Make(x0.Log, v0.Log, x0.Log + d.Log, v1.Log, s, l.Zoom, float.PositiveInfinity, once, exact, land, logTol), ticks);
-    }
-
-    /// <summary>The axes <paramref name="ticks"/> drawn ticks from leaving, past the end the eases off (as axes; the yaw unwrapped).</summary>
-    public PoseAxes At(int ticks)
-    {
-        var s = ticks / 60f;
-        return new PoseAxes(_aim.At(s), _yaw.At(s), _pitch.At(s), _log.At(s));
     }
 
     /// <summary>The pose on the path <paramref name="ticks"/> from leaving: during it, its own; once arrived, the take's pose

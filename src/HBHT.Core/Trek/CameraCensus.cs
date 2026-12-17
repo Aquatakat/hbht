@@ -220,13 +220,6 @@ public static class CameraCensus
     /// <summary>The mean of the values that are numbers.</summary>
     public static float Mean(IEnumerable<float> values) => values.Where(v => !float.IsNaN(v)).DefaultIfEmpty(float.NaN).Average();
 
-    /// <summary>The share true of the answers there are.</summary>
-    public static float Share(IEnumerable<bool?> answers)
-    {
-        var given = answers.Where(a => a is not null).ToList();
-        return given.Count == 0 ? float.NaN : (float)given.Count(a => a == true) / given.Count;
-    }
-
     public static float Percentile(IEnumerable<float> values, float share)
     {
         var sorted = values.Order().ToList();

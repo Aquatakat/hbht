@@ -132,7 +132,7 @@ public sealed class LaunchOptions(Dictionary<string, string> values)
     public bool Peaceful => Text("peaceful") is "on" or "1" or "yes" or "true";
 
     /// <summary>
-    /// Where to record play for the camera recordings (docs/systems/cameras.md#the-camera-recordings): <c>--record on</c> for the
+    /// Where to record play for the camera recordings (docs/systems/recordings.md): <c>--record on</c> for the
     /// recordings' folder (the checkout's out/recordings, or <c>HBHT_RECORDINGS</c>), <c>--record &lt;folder&gt;</c> for another; "" for the
     /// default, null for none. <c>HBHT_RECORD=on</c> in the environment records too.
     /// </summary>

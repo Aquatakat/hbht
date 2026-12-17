@@ -12,7 +12,7 @@ namespace HBHT.Core.Cameras;
 /// </summary>
 public sealed class SneakFraming
 {
-    private const float Tick = 1f / 60;
+    private const float Tick = 1f / Cadence.TicksPerSecond;
 
     private float _rise;
     private Vector3 _hunter;
@@ -48,7 +48,7 @@ public sealed class SneakFraming
                 if (distance < 1e-3f)
                     continue;
                 // The held one is followed as it moves: the nearest to where it was last tick. It's kept however far he
-                // gets from it: the player decides when he's far enough, by letting Sneak go (the user's choice, Nov 22, 2026).
+                // gets from it: the player decides when he's far enough, by letting Sneak go (the user's choice).
                 if (Holding && Flat(at - _hunter) < 1 && (held is null || Flat(at - _hunter) < Flat(held.Value.At - _hunter)))
                     held = (at, distance);
                 if (distance > watch)

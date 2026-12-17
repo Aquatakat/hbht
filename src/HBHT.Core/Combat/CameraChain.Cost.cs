@@ -129,7 +129,7 @@ public static partial class CameraChain
         // next's span to begin, it leaves up to FloatEarly of the time it needs sooner (where the even path still fits from there); and
         // it may land past its arrival as a tail under the next take's move, done by the take's soonest leaving. What it needs is as
         // priced, so the softness changes no plan's feasibility. Drawn one after another, the tail ends before the take's own aim and
-        // pitch stir (CameraTake.Stirs), so the tail's slowing and the take's easing in never add (section 16's 22.8 u/s²): a take
+        // pitch stir (CameraTake.Stirs), so the tail's slowing and the take's easing in never add: a take
         // reached ahead of its span, from a still start or due as its action begins.
         var early = Math.Min(leave - left.Tick, (int)(need * t.FloatEarly));
         if (early > 0 && running is not null)
@@ -200,14 +200,14 @@ public static partial class CameraChain
 
     /// <summary>
     /// Whether <paramref name="pose"/> reads as rule 17's opening, the shot that tells the player a character is theirs (rule 7 as the
-    /// user read it, Dec 3): a party member among <paramref name="held"/> in the middle of the frame (across and up within
+    /// user reads it): a party member among <paramref name="held"/> in the middle of the frame (across and up within
     /// <see cref="CameraTuning.ChainOpeningMiddle"/> of the margins), the eye within <see cref="CameraTuning.ChainOpeningNear"/> times
     /// either way of <see cref="CameraTuning.PlannerOpenDistance"/> from it, and the pitch at most
     /// <see cref="CameraTuning.ChainOpeningPitch"/> degrees from <see cref="CameraTuning.PlannerOpenPitch"/>.
     /// </summary>
     public static bool ReadsAsOpening(Shot pose, IReadOnlyList<HeldBody> held, CameraTuning t)
     {
-        if (MathF.Abs(pose.Pitch / Deg - t.PlannerOpenPitch) > t.ChainOpeningPitch)
+        if (MathF.Abs(pose.Pitch / Degrees.InRadians - t.PlannerOpenPitch) > t.ChainOpeningPitch)
             return false;
         for (var i = 0; i < held.Count; i++)
         {
@@ -225,13 +225,13 @@ public static partial class CameraChain
 
     private static (float Turn, float Travel, float Pitch, int Need) Needs(Shot a, Shot b, CameraTuning t, PathLimits l)
     {
-        var turn = MathF.Abs(Shot.Wrap(b.Yaw - a.Yaw)) / Deg;
+        var turn = MathF.Abs(Shot.Wrap(b.Yaw - a.Yaw)) / Degrees.InRadians;
         var travel = Vector3.Distance(a.Aim, b.Aim);
-        var pitch = MathF.Abs(b.Pitch - a.Pitch) / Deg;
+        var pitch = MathF.Abs(b.Pitch - a.Pitch) / Degrees.InRadians;
         // The pitch and the distance from rest to rest under the watch's limits too, so the path over the time can keep every axis within them.
         var zoom = MathF.Abs(MathF.Log(MathF.Max(b.Distance, 1e-3f) / MathF.Max(a.Distance, 1e-3f)));
-        var need = Math.Max(Math.Max((int)MathF.Ceiling(BeatShots.TurnTime(turn * Deg, t) * 60), t.Flight(travel)),
-            Math.Max((int)MathF.Ceiling(PathLimits.RestToRest(pitch * Deg, l.Pitch, l.PitchSpeed) * 60),
+        var need = Math.Max(Math.Max((int)MathF.Ceiling(BeatShots.TurnTime(turn * Degrees.InRadians, t) * 60), t.Flight(travel)),
+            Math.Max((int)MathF.Ceiling(PathLimits.RestToRest(pitch * Degrees.InRadians, l.Pitch, l.PitchSpeed) * 60),
                 (int)MathF.Ceiling(PathLimits.RestToRest(zoom, l.Zoom, float.PositiveInfinity) * 60)));
         return (turn, travel, pitch, need);
     }
@@ -488,7 +488,7 @@ public static partial class CameraChain
         var cost = 0f;
         var turn = Shot.Wrap(goal.Yaw - rest.Yaw);
         if (carry.Yaw * turn < 0)
-            cost += MathF.Min(MathF.Abs(carry.Yaw), MathF.Abs(turn)) / Deg * t.ChainOvershoot;
+            cost += MathF.Min(MathF.Abs(carry.Yaw), MathF.Abs(turn)) / Degrees.InRadians * t.ChainOvershoot;
         var length = carry.Aim.Length();
         if (length > 0)
         {

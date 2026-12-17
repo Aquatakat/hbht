@@ -21,7 +21,7 @@ public sealed partial class EnhancedTrekCamera
     /// Going up, the boom lowers a little (<see cref="TrekCameraTuning.SlopeShare"/>) and the look tilts up
     /// (<see cref="TrekCameraTuning.TiltShare"/>). Going down in the open, the boom lowers
     /// (<see cref="TrekCameraTuning.DescendShare"/>), the camera resting toward the slope behind him and looking out over
-    /// it, never down at it: what he's going to is at the bottom and beyond (the user's design of Nov 21, 2026). Going down
+    /// it, never down at it: what he's going to is at the bottom and beyond. Going down
     /// where the way ahead is closed in (a stairwell), there's nothing beyond, and the look tilts down the stair instead.
     /// </summary>
     private void StepSlope(CollisionWorld world, Vector3 player)
@@ -31,7 +31,7 @@ public sealed partial class EnhancedTrekCamera
         {
             // The slope he's on, by how he climbs as he goes, with the ground ahead's where a probe finds it: on a winding
             // stair the point ahead of his travel is often off the stair, and the probe alone found nothing.
-            var slope = MathF.Atan2(_climb, MathF.Max(_travel.Length(), 0.5f)) / Degree;
+            var slope = MathF.Atan2(_climb, MathF.Max(_travel.Length(), 0.5f)) / Degrees.InRadians;
             var way = Vector2.Normalize(_travel);
             if (GroundSlope(world, player, way, t.SlopeAhead) is { } ahead && MathF.Abs(ahead - slope) < 25)
                 slope = (slope + ahead) / 2;
@@ -71,11 +71,11 @@ public sealed partial class EnhancedTrekCamera
     private float? GroundPitch(CollisionWorld world, Vector3 player)
     {
         var t = Tuning;
-        var reach = _length * MathF.Cos(_basePitch * Degree);
+        var reach = _length * MathF.Cos(_basePitch * Degrees.InRadians);
         var at = new Vector3(_pivot.X + MathF.Cos(_yaw) * reach, player.Y, _pivot.Z + MathF.Sin(_yaw) * reach);
         if (!SpherePhysics.SweepNearest(world, at + new Vector3(0, 5, 0), at - new Vector3(0, 3, 0), 0.05f, false, 0.5f, out var ground, out _))
             return null;
-        return MathF.Atan2(ground.Y + t.GroundClear - _pivot.Y, MathF.Max(reach, 0.1f)) / Degree;
+        return MathF.Atan2(ground.Y + t.GroundClear - _pivot.Y, MathF.Max(reach, 0.1f)) / Degrees.InRadians;
     }
 
     /// <summary>
@@ -89,7 +89,7 @@ public sealed partial class EnhancedTrekCamera
         var there = player + new Vector3(way.X, 0, way.Y) * ahead;
         if (GroundAt(world, there) is not { } far)
             return null;
-        return MathF.Atan2(far - here, ahead) / Degree;
+        return MathF.Atan2(far - here, ahead) / Degrees.InRadians;
     }
 
     private static float? GroundAt(CollisionWorld world, Vector3 at) =>

@@ -15,9 +15,6 @@ namespace HBHT.Core.Cameras;
 /// </param>
 public readonly record struct EasedLimits(float Speed, float Accel, float Brake, float Jerk, float Fade)
 {
-    /// <summary>These limits with the speed held to <paramref name="speed"/> at most.</summary>
-    public EasedLimits Within(float speed) => this with { Speed = MathF.Min(Speed, speed) };
-
     /// <summary>
     /// The limits under which something going at <paramref name="speed"/> with <paramref name="left"/> still to go lands on its goal
     /// slowing all the way, never quicker: the brake whose landing (<see cref="Eased.Landing"/>) is that speed with that left, at
@@ -46,7 +43,7 @@ public readonly record struct EasedLimits(float Speed, float Accel, float Brake,
 /// </summary>
 public struct Eased
 {
-    internal const float Tick = 1f / 60;
+    internal const float Tick = 1f / Cadence.TicksPerSecond;
 
     /// <summary>The share of the brake a landing plans on, the rest left for a goal that moves and for the jerk's delay.</summary>
     internal const float LandingShare = 0.7f;
@@ -96,7 +93,7 @@ public struct Eased
     /// A tick toward the speed <paramref name="want"/>, with no goal: its speed fades onto it, within the limits' accel, brake and
     /// jerk. With <paramref name="want"/> nothing, it comes to rest where that takes it.
     /// </summary>
-    public void StepSpeed(float want, in EasedLimits limits)
+    internal void StepSpeed(float want, in EasedLimits limits)
     {
         var short_ = want - V;
         // Slowing: its speed falling toward nothing, or turned back.

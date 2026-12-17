@@ -5,7 +5,7 @@ using HBHT.Core.Physics;
 namespace HBHT.Core.Cameras;
 
 /// <summary>
-/// The reach (the user's design of Nov 21, 2026): a point along where he's going, which the look frames with him and the boom
+/// The reach: a point along where he's going, which the look frames with him and the boom
 /// draws out for. The path ahead is an arc from his trajectory alone, his speed and his way's turn rate; how far along it the
 /// reach goes grows with how long he has held his course (a held turn counting as steady as a straight road), and the reach
 /// is one eased state that every use of it reads, so the look's pan and the draw-out move together and come home together.
@@ -46,7 +46,7 @@ public sealed partial class EnhancedTrekCamera
     public Vector3 ReachPoint => _reachPoint;
 
     /// <summary>His way's turn rate, eased, degrees a second.</summary>
-    public float PathTurn => _turnRate / Degree;
+    public float PathTurn => _turnRate / Degrees.InRadians;
 
     /// <summary>
     /// Where he'll be <paramref name="seconds"/> from now along an arc at his present speed and turn rate, from <paramref name="from"/>;
@@ -93,7 +93,7 @@ public sealed partial class EnhancedTrekCamera
         {
             var angle = MathF.Atan2(_way.Y, _way.X);
             if (_wayKnown)
-                raw = Wrap(angle - _wayAngle) / Tick;
+                raw = Shot.Wrap(angle - _wayAngle) / Tick;
             (_wayAngle, _wayKnown) = (angle, true);
         }
         else
@@ -106,7 +106,7 @@ public sealed partial class EnhancedTrekCamera
         // second, and falls quickly as his course changes, or as he stops.
         if (moving && speed > t.MovingSpeed)
         {
-            var change = MathF.Abs(_turnRate - _turnSlow) / Degree / MathF.Max(t.ReachSteadyBand, 1e-3f);
+            var change = MathF.Abs(_turnRate - _turnSlow) / Degrees.InRadians / MathF.Max(t.ReachSteadyBand, 1e-3f);
             var grow = 1 - change;
             _steady += (grow >= 0 ? grow : grow * t.ReachSteadyFall) * Tick;
             // The arc: from his way's direction and at his turn rate, both slowly averaged, so a weave or a tap doesn't swing it;
@@ -114,8 +114,8 @@ public sealed partial class EnhancedTrekCamera
             var ease = MathF.Max(t.ReachSteadyEase, 1e-3f);
             if (!_arcKnown)
                 (_arcDir, _arcKnown) = (_wayAngle, true);
-            _arcDir = Wrap(_arcDir + Wrap(_wayAngle - _arcDir) * (1 - MathF.Exp(-Tick / ease)));
-            _arcAngle = Wrap(_arcDir + _turnSlow * (ease + t.WayEase));
+            _arcDir = Shot.Wrap(_arcDir + Shot.Wrap(_wayAngle - _arcDir) * (1 - MathF.Exp(-Tick / ease)));
+            _arcAngle = Shot.Wrap(_arcDir + _turnSlow * (ease + t.WayEase));
             _curve = _turnSlow / speed;
         }
         else
@@ -129,7 +129,7 @@ public sealed partial class EnhancedTrekCamera
         {
             var seconds = t.ReachNear + t.ReachGrow * _steady;
             if (MathF.Abs(_turnSlow) > 1e-3f)
-                seconds = MathF.Min(seconds, t.ReachArc * Degree / MathF.Abs(_turnSlow));
+                seconds = MathF.Min(seconds, t.ReachArc * Degrees.InRadians / MathF.Abs(_turnSlow));
             // As far as he's really going: a tap of the stick reaches hardly anywhere.
             goal = speed * seconds * Conviction;
         }
@@ -143,7 +143,7 @@ public sealed partial class EnhancedTrekCamera
         Approach(ref _reach, ref _reachSpeed, goal, rate, float.MaxValue, float.MaxValue);
         if (_reach < 0)
             (_reach, _reachSpeed) = (0, MathF.Max(_reachSpeed, 0));
-        var round = MathF.Abs(_curve) > 1e-4f ? t.ReachArc * Degree / MathF.Abs(_curve) : float.MaxValue;
+        var round = MathF.Abs(_curve) > 1e-4f ? t.ReachArc * Degrees.InRadians / MathF.Abs(_curve) : float.MaxValue;
         // No further than the wall: the pan's capped change of speed keeps a trunk coming into the sweep from moving the look in a step.
         _reachPoint = head + Arc(_arcAngle, _curve, MathF.Min(MathF.Min(_reach, free), round));
         if (t.ReachInRange)
@@ -200,7 +200,7 @@ public sealed partial class EnhancedTrekCamera
     public float PanCurve(float angle)
     {
         var t = Tuning;
-        var x = (MathF.Abs(angle) / Degree - t.ReachPanDead) / MathF.Max(t.ReachPanFull - t.ReachPanDead, 1e-3f);
+        var x = (MathF.Abs(angle) / Degrees.InRadians - t.ReachPanDead) / MathF.Max(t.ReachPanFull - t.ReachPanDead, 1e-3f);
         return t.ReachShare * angle * Smooth(x);
     }
 
@@ -222,21 +222,21 @@ public sealed partial class EnhancedTrekCamera
         var toPoint = new Vector2(point.X - eye.X, point.Z - eye.Z);
         if (auto && (_stick || !t.ReachPanWalking) && toHim.LengthSquared() > 1e-4f && toPoint.LengthSquared() > 1e-4f)
         {
-            var angle = Wrap(MathF.Atan2(toPoint.Y, toPoint.X) - MathF.Atan2(toHim.Y, toHim.X));
+            var angle = Shot.Wrap(MathF.Atan2(toPoint.Y, toPoint.X) - MathF.Atan2(toHim.Y, toHim.X));
             // Where a lean turns the view toward where the way goes (the path's bend among trees, a nudge), the lean shows it:
             // the pan toward his own trajectory would pull the look back off it, and with the stick the look's, steer a
             // forward-holder off a forest path's bend. The gate is a smoothstep of the lean, and the pan's own approach eases
             // whatever it lets go, so the hand-over has no corner.
             var leaned = 1 - Smooth(MathF.Abs(_leanNow) / MathF.Max(t.ReachLeanFull, 1e-3f));
-            goal = Math.Clamp(PanCurve(angle), -t.ReachPanMost * Degree, t.ReachPanMost * Degree) * (1 - Sneak.Weight) * leaned;
+            goal = Math.Clamp(PanCurve(angle), -t.ReachPanMost * Degrees.InRadians, t.ReachPanMost * Degrees.InRadians) * (1 - Sneak.Weight) * leaned;
         }
         // Critically damped toward its goal (ReachPanTime), its speed no more than ReachPanTurn and changing by no more than
         // ReachPanAccel: it eases in and out, and a goal that moves at once never turns the view in a step.
         var (pan, speed) = (_pan, _panSpeed);
-        Approach(ref pan, ref speed, goal, SettleRate(t.ReachPanTime), t.ReachPanTurn * Degree, t.ReachPanAccel * Degree);
+        Approach(ref pan, ref speed, goal, SettleRate(t.ReachPanTime), t.ReachPanTurn * Degrees.InRadians, t.ReachPanAccel * Degrees.InRadians);
         var step = pan - _pan;
         // The view turns no faster than the follow, the boom's turn and the pan together: the pan gives way.
-        var cap = t.TurnMost * Degree * Tick;
+        var cap = t.TurnMost * Degrees.InRadians * Tick;
         step = Math.Clamp(step, MathF.Min(0, -cap - _turned), MathF.Max(0, cap - _turned));
         if (!_stick && auto)
         {
@@ -247,9 +247,9 @@ public sealed partial class EnhancedTrekCamera
                 var rate = _turned + step;
                 // A settle from rest is a motion of its own: the look turns with the boom, and only the pan is held to ReachBack.
                 _lookSign = _state == TrekCameraState.Stand && _settle ? 0
-                    : MathF.Abs(_yawSpeed) > 1 * Degree ? MathF.Sign(_yawSpeed) : MathF.Abs(rate) > 1e-5f ? MathF.Sign(rate) : 0;
+                    : MathF.Abs(_yawSpeed) > 1 * Degrees.InRadians ? MathF.Sign(_yawSpeed) : MathF.Abs(rate) > 1e-5f ? MathF.Sign(rate) : 0;
             }
-            var back = t.ReachBack * Degree * Tick;
+            var back = t.ReachBack * Degrees.InRadians * Tick;
             if (_lookSign == 0)
             {
                 step = Math.Clamp(step, -back, back);
@@ -259,7 +259,7 @@ public sealed partial class EnhancedTrekCamera
                 // The look's bearing this tick, the way it was turning.
                 var s = _lookSign;
                 var forward = s * (_turned + step);
-                var stillTurning = s * _yawSpeed > 1 * Degree;
+                var stillTurning = s * _yawSpeed > 1 * Degrees.InRadians;
                 // While the boom still turns the way it was going, the look goes on with it. Where a settle carries the boom
                 // on behind the way he faces, the pan comes home over the whole of that turn, in step with it, so the look
                 // slows once with the boom; let home at once it held the look still until it was spent and then let it go on.
@@ -277,7 +277,7 @@ public sealed partial class EnhancedTrekCamera
             _released = false;
         }
         // Never past its most, whatever the boom does under a look held still.
-        var most = t.ReachPanMost * Degree;
+        var most = t.ReachPanMost * Degrees.InRadians;
         step = Math.Clamp(_pan + step, -most, most) - _pan;
         _pan += step;
         _panSpeed = step / Tick;

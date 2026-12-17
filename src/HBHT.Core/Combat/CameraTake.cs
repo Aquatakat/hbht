@@ -188,7 +188,6 @@ public sealed class CameraDice(ulong seed)
 /// <summary>Candidate takes for one moment (docs/systems/battle-camera.md, section 7), and how the scorer judges them.</summary>
 public static class CameraTakes
 {
-    private const float Deg = MathF.PI / 180;
 
     /// <summary>
     /// The base poses for a moment's take (section 7): <see cref="CameraTuning.TakeYaws"/> evenly spaced yaws, the two side-on to the
@@ -237,12 +236,12 @@ public static class CameraTakes
         foreach (var yaw in yaws)
         {
             foreach (var pitch in t.TakePitches)
-                AddAt(yaw, pitch * Deg);
+                AddAt(yaw, pitch * Degrees.InRadians);
         }
         for (var i = 0; i < t.TakeRandom; i++)
         {
-            var yaw = near < 180 && present is { } c ? c.Yaw + (2 * dice.Next() - 1) * near * Deg : dice.Next() * MathF.Tau;
-            var pitch = (t.TakeRandomLow + dice.Next() * (t.TakeRandomHigh - t.TakeRandomLow)) * Deg;
+            var yaw = near < 180 && present is { } c ? c.Yaw + (2 * dice.Next() - 1) * near * Degrees.InRadians : dice.Next() * MathF.Tau;
+            var pitch = (t.TakeRandomLow + dice.Next() * (t.TakeRandomHigh - t.TakeRandomLow)) * Degrees.InRadians;
             AddAt(yaw, pitch);
         }
         return poses;
@@ -337,7 +336,7 @@ public static class CameraTakes
             var all = rate * seconds;
             if (all > t.TakeSweepMost)
                 all = MathF.Max(t.TakeSweepMost, t.TakeRateLeast * seconds);
-            return MathF.Min(all, rate * seconds) * Deg;
+            return MathF.Min(all, rate * seconds) * Degrees.InRadians;
         }
 
         void Add(TakeMove move, Shot from, float turn, float distance, Vector3? aim, int? by = null)
