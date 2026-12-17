@@ -33,9 +33,6 @@ public sealed partial class Battle : IMagicHost
     /// <summary>Whether Detect Moon Phase or Detect Sun Phase was cast: the HUD shows the moon's or the sun's phase.</summary>
     public (bool Moon, bool Sun) PhasesShown { get; private set; }
 
-    /// <summary>The combatant whose details Sense Aura shows, at the cast's level.</summary>
-    public (Combatant Target, int Level)? AuraShown { get; private set; }
-
     IEnumerable<Combatant> IMagicHost.Combatants => Combatants;
 
     /// <summary>
@@ -146,11 +143,7 @@ public sealed partial class Battle : IMagicHost
 
     bool IMagicHost.Bars(Effect effect) => Barring([effect]) is not null;
 
-    void IMagicHost.SenseAura(Combatant target, int level, SenseAuraEffect shows)
-    {
-        AuraShown = (target, level);
-        ShowAura(target, level, shows);
-    }
+    void IMagicHost.SenseAura(Combatant target, int level, SenseAuraEffect shows) => ShowAura(target, level, shows);
 
     void IMagicHost.RevealPhase(bool sun) => PhasesShown = sun ? PhasesShown with { Sun = true } : PhasesShown with { Moon = true };
 

@@ -90,9 +90,6 @@ public sealed class ArenaGrid
         Array.Copy(_cells, _filled, _cells.Length);
     }
 
-    /// <summary>Sets a cell's byte, for tests that lay a checkpoint's grid over the port's.</summary>
-    internal void Set(int x, int z, byte value) => _cells[x * Side + z] = value;
-
     /// <summary>
     /// Takes the <paramref name="footprint"/> × <paramref name="footprint"/> cells from (x, z) on in +X and +Z
     /// (<c>ArenaGrid.Occupy</c>, <c>0x8006820C</c>), unless any of them is outside the arena, when it takes none.

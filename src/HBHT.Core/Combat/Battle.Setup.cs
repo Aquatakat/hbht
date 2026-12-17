@@ -87,17 +87,6 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// A battle on <paramref name="game"/> with only its enemy list and the combat record, for tests of what its end does to the
-    /// game: the rewards, the flags and the party. No arena, grid, combatants or turn.
-    /// </summary>
-    internal static Battle Ending(GameState game, BattleSetup setup, IReadOnlyList<RecordId> enemies)
-    {
-        var battle = new Battle(game, setup, null!, new CollisionWorld(), enemies) { NextReserve = enemies.Count };
-        battle._rules = game.Plugins.Singleton<CombatRecord>();
-        return battle;
-    }
-
-    /// <summary>
     /// The arenas' convention (docs/systems/combat.md#the-arenas), the combat record's: where combatants start, and how the battle was come to.
     /// </summary>
     internal SpawnRules Spawns => SpawnsOf(_rules);

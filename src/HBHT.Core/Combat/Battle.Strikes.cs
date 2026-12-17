@@ -39,19 +39,6 @@ public sealed partial class Battle
     public HitFormulas Formulas => _formulas ??= new HitFormulas(
         _rules.Hitting ?? throw new InvalidOperationException("The combat record has no hitting rules (docs/systems/combat-actions.md#an-attack), which every battle needs."));
 
-    /// <summary>
-    /// The attacker's request by its weapon's animation (<c>Combat.AnimationByWeaponClass</c>, <c>0x800D27E0</c>,
-    /// <c>Combatant.AnimationForWeapon</c>, <c>0x8005FEE4</c>), 18 for any other.
-    /// </summary>
-    public static readonly IReadOnlyList<int> AttackRequests = [16, 17, 13, 12, 15, 14];
-
-    /// <summary>The attack request for a weapon animation not in <see cref="AttackRequests"/>.</summary>
-    public const int OtherAttackRequest = 18;
-
-    /// <summary>The request a weapon's animation asks of the attacker's body.</summary>
-    public static int AttackRequest(int animation) =>
-        animation >= 0 && animation < AttackRequests.Count ? AttackRequests[animation] : OtherAttackRequest;
-
     /// <summary>The weapon a combatant attacks with (the sheet's <c>+0x24</c>): a party member's in hand, an enemy's natural one.</summary>
     public static WeaponStats? WeaponOf(Combatant c) => c.Sheet.Equipment.Weapon?.Item.Weapon;
 

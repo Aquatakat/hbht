@@ -22,8 +22,8 @@ public sealed partial class Battle
     /// <summary>How far a flask's free cursor may go from the thrower (<c>Combatant.WeaponReach</c>): the grid alone.</summary>
     public const float FlaskReach = 400;
 
-    /// <summary>The throw's request, the thrower's body (15).</summary>
-    public const int ThrowRequest = 15;
+    /// <summary>The throw's request, the thrower's body's.</summary>
+    public const int ThrowRequest = EntityBody.ThrowRequest;
 
     private const int GainsLine = 0x14, GainsOneLine = 0x18, PotionOnLine = 0x3C, PotionAppliedLine = 0x40, PotionFailsLine = 0x44,
         FullStaminaLine = 0x48, ThrowMissesLine = 0x4C;

@@ -639,7 +639,7 @@ public sealed class SpellFx
     /// <summary>
     /// A tick of the visuals (<c>CombatSpellFx.Frame</c>, <c>0x8008C754</c>): each visual's step (<c>ProcessSpellVisuals</c>,
     /// <c>0x8008BCA0</c>), the glows (<c>StepGlow</c>, <c>0x8008B6AC</c>), then the sky's timer, the cast's window and what's
-    /// finished (<c>Housekeeping</c>, <c>0x8008AF1C</c>). <paramref name="fade"/> is the screen's brightness.
+    /// finished (<c>Housekeeping</c>, <c>0x8008AF1C</c>).
     /// </summary>
     public void Tick()
     {

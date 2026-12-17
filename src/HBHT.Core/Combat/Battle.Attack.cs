@@ -54,9 +54,6 @@ public sealed partial class Battle
     /// <summary>An arrow or thrown weapon in flight (state 3), or null.</summary>
     public MissileFlight? Flight { get; private set; }
 
-    /// <summary>Whether the first enemy has died (<c>+0x08</c>).</summary>
-    public bool FirstEnemyDied { get; internal set; }
-
     /// <summary>The action timer (<c>+0x52CC</c>), in ticks.</summary>
     private int _actionTimer;
 
@@ -524,7 +521,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// The attack by the combatant's action (<c>Combatant.ResolveAction</c>, <c>0x80065ACC</c>): melee or ranged, or for a weapon that
-    /// does both, melee if the target is within reach as for melee, else ranged; then its body swings (<see cref="EntityBody.StrikeFor"/>). The damage.
+    /// does both, melee if the target is within reach as for melee, else ranged; then its body swings, by its weapon's request. The damage.
     /// </summary>
     private int ResolveAction(Combatant a, Combatant t)
     {
@@ -547,14 +544,10 @@ public sealed partial class Battle
             default:
                 return 0;
         }
-        LastAttack = outcome;
         if (WeaponOf(a) is { } weapon)
             Animate(a, Requests.Number(weapon.Request));
         return outcome.Damage;
     }
-
-    /// <summary>What the last attack came to.</summary>
-    public AttackOutcome? LastAttack { get; private set; }
 
     /// <summary>
     /// Whether a blow kills (<c>CheckDeath</c>, <c>0x80065E98</c>): one that takes its hit points, but a Cheat Death on it says so
@@ -576,7 +569,7 @@ public sealed partial class Battle
     /// <summary>
     /// A combatant dies (<c>Combatant.Death</c>, <c>0x80062080</c>): the ally's died flag is set, whichever side it's on (Sholeh's
     /// 622); what holds it comes off, it leaves the grid, the counts of those able to act fall, a party member's died flags are
-    /// written (<see cref="GameState.WriteDeathFlags"/>), a performer stops, and the first enemy's death is noted. It isn't marked
+    /// written (<see cref="GameState.WriteDeathFlags"/>) and a performer stops. It isn't marked
     /// gone: its hit points at 0 say it's dead, and its body goes once it has fallen (<see cref="FreeBody"/>).
     /// </summary>
     internal void Death(Combatant c)
@@ -591,7 +584,6 @@ public sealed partial class Battle
         if (c.Hostile)
         {
             ActiveCounts = (all - 1, party, enemies - 1);
-            FirstEnemyDied = true;
         }
         else
         {
@@ -836,14 +828,14 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// The attacks' requests (12 to 18), whose blow lands partway through (<see cref="AtStrike"/>), and the two that take a share of
-    /// their own rather than the entity's strike (<see cref="StrikeShare"/>): a bow's (14) and a thrown weapon's (<see cref="ThrowRequest"/>).
+    /// The attacks' requests (12 to 18), whose blow lands partway through (<see cref="AtStrike"/>), a bow's (14) and a thrown weapon's (15)
+    /// at a share of their own rather than the entity's strike (<see cref="EntityBody.StrikeFor"/>).
     /// </summary>
-    public const int FirstAttackRequest = 12, LastAttackRequest = 18, ShotRequest = 14;
+    public const int FirstAttackRequest = 12, LastAttackRequest = 18;
 
     /// <summary>
     /// Whether a body playing an attack is at the frame its blow lands, before its actor steps this tick (<c>ProcessPlayers</c>,
-    /// <c>0x80013108</c>–<c>0x80013210</c>): its frame is <c>(u16)(int)(length × share)</c> (<see cref="StrikeShare"/>). There the
+    /// <c>0x80013108</c>–<c>0x80013210</c>): its frame is <c>(u16)(int)(length × share)</c> (<see cref="EntityBody.StrikeFor"/>). There the
     /// body stops counting as playing it (<see cref="AfterBodies"/>), so the action's timer lets the blow land or the missile leave
     /// while the swing plays on.
     /// </summary>
@@ -852,16 +844,8 @@ public sealed partial class Battle
         var playing = c.Body.Playing;
         if (playing is < FirstAttackRequest or > LastAttackRequest)
             return false;
-        return animation.Frame == (ushort)(int)(animation.StateLength * StrikeShare(c.Look, playing));
+        return animation.Frame == (ushort)(int)(animation.StateLength * c.Look.StrikeFor(playing));
     }
-
-    /// <summary>
-    /// The share of an attack's animation at which its blow lands or its missile leaves: the entity's strike
-    /// (<see cref="EntityBody.Strike"/>, <c>EntityBody.StrikePoint</c>, <c>0x8006C7FC</c>), or for a bow's shot or a throw the
-    /// entity's own for the request (<see cref="EntityBody.StrikeFor"/>), which <c>EntityBody.ShotStrike</c> (<c>0x8006C884</c>)
-    /// makes 0.4 for both and every entity, unless a mod sets them.
-    /// </summary>
-    public static float StrikeShare(EntityBody look, int request) => look.StrikeFor(request);
 
     /// <summary>
     /// After each tick's bodies have stepped (<c>Combat.AfterFrame</c>, and <c>ProcessPlayers</c>'s part): a body takes the request its

@@ -157,8 +157,8 @@ public sealed class HitFormulas(Hitting rules)
                 FormulaQuantity.Tier => Tier(c, read.Stat),
                 FormulaQuantity.Distance => scene.Distance,
                 FormulaQuantity.Height => scene.Height,
-                FormulaQuantity.Rain => (int)scene.Rain,
                 FormulaQuantity.Step => scene.Step,
+                // The rain is read only as a factor's fraction (Fraction): validation refuses it in a sum.
                 _ => 0,
             };
         }

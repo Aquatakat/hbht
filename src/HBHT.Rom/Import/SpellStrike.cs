@@ -1,3 +1,4 @@
+using HBHT.Plugins.Records;
 using HBHT.Rom.Borg;
 using HBHT.Rom.Graphics;
 
@@ -17,9 +18,6 @@ internal static class SpellStrike
     /// Dougal's 201 and Rheda's 239.
     /// </summary>
     public const int ReferenceCastTicks = 153;
-
-    /// <summary>The request a cast asks its visual's actor for (the port's <c>Battle.CastRequest</c>).</summary>
-    private const int CastRequest = 5;
 
     /// <summary>
     /// The strike of a spell whose effect animation is <paramref name="length"/> ticks: <see cref="ReferenceCastTicks"/> over it, or 1
@@ -41,9 +39,9 @@ internal static class SpellStrike
     {
         var actor = Borg7Actor.Parse(archive.Read(borg));
         var scene = Borg6Animation.Parse(archive.Read(actor.States[0].Animation)).Scene;
-        var branches = actor.States[actor.InitialState].Branches.Where(b => b.Request == CastRequest).ToList();
+        var branches = actor.States[actor.InitialState].Branches.Where(b => b.Request == EntityBody.CastRequest).ToList();
         if (branches.Count > 0 && branches[0].Chance != 100)
-            throw new InvalidDataException($"The actor 0x{borg:X4}'s initial state answers request {CastRequest} with a branch that rolls.");
+            throw new InvalidDataException($"The actor 0x{borg:X4}'s initial state answers request {EntityBody.CastRequest} with a branch that rolls.");
         var state = branches.Count > 0 ? branches[0].State : actor.InitialState;
         var animation = Borg6Animation.Parse(archive.Read(actor.States[state].Animation));
         return animation.Scene == scene ? Math.Max(1, animation.Length) : 1;

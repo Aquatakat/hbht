@@ -16,8 +16,8 @@ namespace HBHT.Core.Combat;
 // original's.
 public sealed partial class Battle
 {
-    /// <summary>The ticks the cast's animation plays as (the caster's request 5), which state 2 waits for as it waits for a swing.</summary>
-    public const int CastRequest = 5;
+    /// <summary>The request a cast's animation plays as, which state 2 waits for as it waits for a swing.</summary>
+    public const int CastRequest = EntityBody.CastRequest;
 
     /// <summary>How far a placed area's centre moves a frame at the stick's full tilt (<c>Combat.MoveAreaCursor</c>, <c>0x8008465C</c>).</summary>
     public const float AreaStep = 0.8f;
@@ -461,7 +461,7 @@ public sealed partial class Battle
             return 0;
         var prepared = a.Flags.HasFlag(CombatantFlags.Acted);
         var castMargin = prepared ? a.CastMargin : -1;
-        // Teleportation's move waits for the visual, which may wait for the caster's castStrike.
+        // Teleportation's move waits for the visual, which may wait for the caster's cast strike (EntityBody.StrikeFor(CastRequest)).
         _deferTeleport = true;
         var outcome = CastAt(a, source, t, ref prepared, ref castMargin);
         _deferTeleport = false;
@@ -496,7 +496,7 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// A cast in states 2 and 4 (the port's): its visual, which starts at its caster's <see cref="EntityBody.CastStrike"/> of the cast
+    /// A cast in states 2 and 4 (the port's): its visual, which starts at its caster's cast strike (<see cref="EntityBody.StrikeFor"/> of <see cref="CastRequest"/>) of the cast
     /// animation, and its landing, at its spell's <see cref="SpellRecord.Strike"/> of its effect, after which the target's reaction is
     /// waited for no longer than <see cref="SpellReleaseTicks"/>. 1.0 starts the visual with the cast and lands it as the caster's cast
     /// animation ends.
@@ -555,7 +555,7 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// A tick of a cast whose visual waits for its caster's castStrike: it starts at that frame of the cast state, or as the cast
+    /// A tick of a cast whose visual waits for its caster's cast strike: it starts at that frame of the cast state, or as the cast
     /// state ends, or at once for a caster with no animation, no cast state or no body left.
     /// </summary>
     private void StepCastStart(CastUnderway cast, IActorMotion? animation)
