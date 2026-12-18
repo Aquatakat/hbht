@@ -51,7 +51,7 @@ Scripts run **inside the headless core** ([0003](0003-headless-rules-core.md)), 
 ### Language and runtime
 
 - **Lua**, because it's the established language for game modding (OpenMW made the same choice) and it's small and easy to sandbox.
-- It runs on a **pure-.NET interpreter**, so there are no native libraries to ship for each platform. The specific interpreter is chosen when the script layer is built. It must support sandboxing and instruction budgets.
+- It runs on a **pure-.NET interpreter**, so there are no native libraries to ship for each platform: [Lua-CSharp](https://github.com/nuskey8/Lua-CSharp) (MIT, Lua 5.2), chosen Dec 17, 2026. Its instruction hook keeps counting wherever control goes back into Lua (a `pcall` handler, a sort comparator, a `gsub` callback, a metamethod, a call back from C#), and an abort can't be caught by the script and leaves the state usable. Its `pairs` order and number formatting don't depend on the process or the system language, and its instances share nothing, so the bot's threads can each run one. MoonSharp, the long-standing alternative, fails all of these. The gaps the host has to close itself, such as pattern matching that the budget can't interrupt, are in the host's doc.
 - **Mods can't load .NET assemblies.** Modern .NET can't sandbox them, so a mod could do anything on the player's machine.
 
 ## Consequences
