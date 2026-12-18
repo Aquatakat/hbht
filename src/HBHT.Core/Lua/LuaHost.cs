@@ -93,6 +93,9 @@ public sealed class LuaHost
     /// <summary>What went wrong as handlers ran, each once, blaming the plugin first: <c>mymod: mymod:quest.lua onShown: …</c>.</summary>
     public IReadOnlyList<string> Problems => _problems;
 
+    /// <summary>Where each new problem is said as it's found, as the session's other warnings are (<see cref="GameSession"/> sets it).</summary>
+    public Action<string>? Warn { get; set; }
+
     /// <summary>Where <c>print</c> writes, for a modder's console. Nothing it writes changes the game.</summary>
     public Action<string>? Output
     {
@@ -183,7 +186,10 @@ public sealed class LuaHost
     {
         var problem = $"{(plugin.Length > 0 ? plugin : "?")}: {op.File} {op.Handler}: {message}";
         if (_seen.Add(problem))
+        {
             _problems.Add(problem);
+            Warn?.Invoke(problem);
+        }
         return LuaResult.Nothing with { Problem = problem };
     }
 

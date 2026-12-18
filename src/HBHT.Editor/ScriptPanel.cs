@@ -791,6 +791,7 @@ public partial class ScriptPanel : VBoxContainer
 
         public bool InParty(RecordId entity) => World.InParty(entity);
         public bool HasItem(RecordId item) => World.HasItem(item);
+        public int ItemCount(RecordId item) => World.ItemCount(item);
         public int BestStat(RecordId stat) => World.BestStat(stat);
         public int WorstStat(RecordId stat) => World.WorstStat(stat);
         public int BestSkill(RecordId skill) => World.BestSkill(skill);

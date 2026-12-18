@@ -13,7 +13,7 @@ A `script` record (`ScriptRecord`, `aidyn:script/0xHHHH`) holds its nodes (`Scri
 - **Ops name what they act on.** An actor op names its actor, and the shop, training, experience and member-stat ops their entity. Nothing reads a speaker but the box. 1.0's ops act on "the speaker", whom the latest SetSpeaker named, so an op's actor could only be read by walking the graph back to it; naming the actor makes a node readable alone and lets one node move two actors. The runner still runs a node's effect and then waits for one wait.
 - **Setup ops run in their order** as the node is reached. 1.0 runs the ones that set something up for later (`camera.time`, `battle.*`, `script.resetChoices`) in a pass before the cameras and actors (`Dialoug_commands`), and the importer writes them first.
 - **The condition** is what an If or a Case evaluates; on a Line or a Menu it's never read (one base node has one, kept as the data has it). **The effect** runs as a line is left, or at once for a menu or case.
-- **Where an op can run** is its type's (`ScriptOp.Use`: setup, condition, effect, trigger), and `PluginSet.Validate` refuses it anywhere else, as it does a camera move with both or neither of `mark` and `entity`, and a range on a node's condition. An op no build knows loads as a plain `ScriptOp`, which does nothing; validation reports it. `lua` is reserved in every place: it loads and does nothing until Phase 5.
+- **Where an op can run** is its type's (`ScriptOp.Use`: setup, condition, effect, trigger), and `PluginSet.Validate` refuses it anywhere else, as it does a camera move with both or neither of `mark` and `entity`, and a range on a node's condition. An op no build knows loads as a plain `ScriptOp`, which does nothing; validation reports it. `lua` runs in every place, a plugin's Lua handler that asks for the ops its place allows ([lua](lua.md)): in a setup or a condition it only reads, and as a condition its return is the value.
 
 ### The ops
 
@@ -80,7 +80,7 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `party.heal` | `member` | trigger | (engine code: the Goblin Ambush's end) |
 | `party.restoreStat` | `stat`, `member` (else the leader) | trigger | (engine code: the Goblin Ambush's end) |
 | `trek.returnTo` | `place`, `position`, `heading` | trigger | (engine code: the Goblin Ambush's end, `Zones.SavedPosition`) |
-| `lua` | `file`, `handler` | any | reserved |
+| `lua` | `file`, `handler`, `reads`?, `writes`? | any, and a trigger's `if` and `do` | (the port's: a plugin's Lua handler, [lua](lua.md)) |
 
 Not written: 3 SetSpeaker (the node's `speaker`), 1, 2, 19, 55 and 59 (never read), 53 (does nothing, and is always its node's only effect), and 49 (crashes the original; no script has it). A CheckItem of an ID with no record always gives 0, as no condition does, so it's left out. A ShowItem of anything but an item holds nothing, as the original finds a model only for an item's DB types (`ItemTables.ItemModels`, `0x8006d018`, its table at `0x800d2fac`), so it isn't written and `actor.hold` names an item. A second effect, which 1.0 never runs ([dialogue](../formats/dialogue.md)), is left out.
 

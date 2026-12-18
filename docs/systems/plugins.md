@@ -110,4 +110,4 @@ What it doesn't hold: whether an ID names a record a plugin has, and the rules o
 
 ## Lua
 
-- **Lua files** go in a plugin's `lua/` folder, kept for Phase 5's Lua (ADR 0008). Nothing loads it yet; the `lua` effect and the `lua` op name a file there and a function in it, and load as reserved: they do nothing, and are reported.
+- **Lua files** go in a plugin's `lua/` folder (ADR 0008's layer 4, [lua](lua.md)). A `lua` op names one as `<plugin>:<path>` and a function in it; `PluginSet.Lua` compiles each file once for the set, and validation blames the op's plugin for a file that isn't there or doesn't compile. A spell's `lua` effect still loads as reserved: it does nothing, and is reported.

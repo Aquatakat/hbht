@@ -33,31 +33,32 @@ Content logic uses four layers. Each piece of logic goes in the **first layer th
    - Conditions and effects are the scripts' typed ops, one vocabulary for both ([scripts](../systems/scripts.md), [events](../systems/events.md)). Conditions check a flag, item, party member, skill or gold. Effects set a flag, add an item, show a prompt, start a script, or teleport.
    - Triggers are records, so plugins add and patch them like anything else.
 3. **Parameterised engine features.** When bespoke code hides a reusable idea, it becomes a C# feature configured by data. For example, the Goblin Ambush is `battleRules` on what starts its battle, with fields such as `nonLethal`, `keelOver`, `winsQuietly` and `end`.
-4. **Scripts in Lua**, for what is truly one-off.
+4. **Lua**, for what is truly one-off: a handler, a function in a plugin's `lua/` folder that a trigger or a script node calls ([lua](../systems/lua.md)).
 
 ### No private back door
 
 The base game gets no hooks that mods don't. Every event, trigger effect, feature field and script function that the base game uses is part of the public mod surface. If base content needs a new hook, the hook is added to that public surface. This is the same principle as the base game being a plugin.
 
-### Script constraints
+### What Lua is held to
 
-Scripts run **inside the headless core** ([0003](0003-headless-rules-core.md)), so they have to keep it deterministic and saveable:
+Lua runs **inside the headless core** ([0003](0003-headless-rules-core.md)), so it has to keep it deterministic and saveable:
 
-- **Sandboxed.** Scripts can't touch files, the network, the clock, the OS or .NET reflection. Randomness comes only from the core's streams ([0006](0006-tick-model-and-rng.md)).
-- **Handlers run to completion.** A script is an event handler, or a function that a trigger or Borg13 calls. It can't wait. Anything that has to wait, such as a cut-scene, an actor walk or a conversation, starts a script (a Borg13), whose state saves cleanly. Lua coroutines can't be serialised, so none survives past the handler that created it.
-- **State lives in declared records.** Scripts keep persistent state only in flags and variables declared with IDs ([0004](0004-record-ids.md)). The state saves with the game, and the quest atlas can see what each script reads and sets. A script declares the IDs it touches, so the atlas doesn't have to guess from its source.
+- **Sandboxed.** A handler can't touch files, the network, the clock, the OS or .NET reflection. Randomness comes only from the core's streams ([0006](0006-tick-model-and-rng.md)).
+- **Handlers run to completion.** A handler is a function that a trigger or a script node calls, on an event by a trigger on it. It can't wait. Anything that has to wait, such as a cut-scene, an actor walk or a conversation, starts a script (a Borg13), whose state saves cleanly. Lua coroutines can't be serialised, and the host offers none.
+- **State lives in declared records.** A handler keeps nothing past its call: persistent state lives only in flags and the game's other records, declared with IDs ([0004](0004-record-ids.md)), which save with the game. The op that calls a handler declares the IDs it reads and writes, so the quest atlas sees what it touches without guessing from its source, and touching one it didn't declare stops it.
+- **Through the ops, all or nothing.** A handler changes the game only through the ops a trigger runs, under the same rules for where each may run, and what it asks for is carried out as it returns. One that fails changes nothing.
 - **Budgeted.** Each handler gets an instruction budget. Going over the budget aborts the handler and reports the plugin, rather than freezing the game.
 
 ### Language and runtime
 
 - **Lua**, because it's the established language for game modding (OpenMW made the same choice) and it's small and easy to sandbox.
-- It runs on a **pure-.NET interpreter**, so there are no native libraries to ship for each platform: [Lua-CSharp](https://github.com/nuskey8/Lua-CSharp) (MIT, Lua 5.2), chosen Dec 17, 2026. Its instruction hook keeps counting wherever control goes back into Lua (a `pcall` handler, a sort comparator, a `gsub` callback, a metamethod, a call back from C#), and an abort can't be caught by the script and leaves the state usable. Its `pairs` order and number formatting don't depend on the process or the system language, and its instances share nothing, so the bot's threads can each run one. MoonSharp, the long-standing alternative, fails all of these. The gaps the host has to close itself, such as pattern matching that the budget can't interrupt, are in the host's doc.
+- It runs on a **pure-.NET interpreter**, so there are no native libraries to ship for each platform: [Lua-CSharp](https://github.com/nuskey8/Lua-CSharp) (MIT, Lua 5.2), chosen Dec 17, 2026. Its instruction hook keeps counting wherever control goes back into Lua (a `pcall` handler, a sort comparator, a `gsub` callback, a metamethod, a call back from C#), and an abort can't be caught by the script and leaves the state usable. Its `pairs` order and number formatting don't depend on the process or the system language, and its instances share nothing, so the bot's threads can each run one. MoonSharp, the long-standing alternative, fails all of these. The gaps the host has to close itself, such as pattern matching that the budget can't interrupt, are in the host's doc ([lua](../systems/lua.md)).
 - **Mods can't load .NET assemblies.** Modern .NET can't sandbox them, so a mod could do anything on the player's machine.
 
 ## Consequences
 
 - Most of the hardcoded content becomes records and triggers. [hardcoded content](../hardcoded-content.md) is the log of what's still in code, with the layer each piece belongs in.
-- The core's events and the triggers on them came with the flag engine and the script VM, because the base game needs them. The Lua layer is Phase 5's, and hooks into the same events. `lua` is already a reserved effect type and op, which loads and does nothing.
+- The core's events and the triggers on them came with the flag engine and the script VM, because the base game needs them. Lua hooks into the same events through them: a trigger's `lua` op is how a handler hangs on an event, so Lua has no registry of handlers of its own, and the base game's hooks and a mod's are the same.
 - Features in layer 3 give mods capabilities the original only had as one-offs, such as non-lethal and tutorial fights.
-- Scripts can't express long-running behaviour directly, so some mod ideas need a script plus a handler. That's the price of saves working anywhere a script could have run.
+- A handler can't express long-running behaviour, so some mod ideas need a script (a Borg13) plus a handler. That's the price of saves working anywhere a handler could have run.
 - Base-game content should rarely if ever need Lua. If the audit finds that it does, the case gets a second look first, to see whether a layer-3 feature fits better.

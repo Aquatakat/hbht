@@ -1,6 +1,6 @@
 # Making a mod
 
-A mod is a plugin, a folder of JSON the game loads after the base game. The base game is a plugin too, `aidyn.base`, which the importer writes from your ROM, so everything a mod can change is something you can read there first. This guide walks through the sample mod in [`mods/sample`](../mods/sample), which adds a trainer, a quest and a rebalanced spell. The format itself is [plugins](systems/plugins.md), and each kind of record's fields are in its system's doc.
+A mod is a plugin, a folder of JSON the game loads after the base game. The base game is a plugin too, `aidyn.base`, which the importer writes from your ROM, so everything a mod can change is something you can read there first. This guide walks through the sample mod in [`mods/sample`](../mods/sample), which adds a trainer, a quest, a bounty in Lua and a rebalanced spell. The format itself is [plugins](systems/plugins.md), and each kind of record's fields are in its system's doc.
 
 ## A plugin
 
@@ -9,7 +9,7 @@ sample/
   plugin.json        its ID, name, version and what it depends on
   records/           records and patches, in any files and folders you like
   assets/            models, textures and sounds (overriding the base game's isn't ready yet)
-  lua/               kept for Lua, which isn't ready yet
+  lua/               Lua handlers, for what records can't say
 ```
 
 ```jsonc
@@ -59,9 +59,77 @@ Her conversation is a script: nodes from 0, each a `Line` (shows its text, runs 
 
 The bow is in a chest in K08, two chunks on, which is there once she's asked (`"visible": { "flag": "sample:flag/asked" }`) and holds the bow (`item`). Its look is a separate `scene` object with a base chest's models, linked to the container both ways, as the base game's chests are.
 
+### A bounty in Lua: `bounty.json`, `lua/bounty.lua`
+
+Once Maren has her bow back, she pays for every beast the party kills: more for a bigger one, double in a battle's first two rounds. A trigger can't say that without one trigger per beast and round, so a trigger calls Lua instead. `bounty.json` is a trigger on `combatant.died` whose `if` asks for an enemy and the `returned` flag, and whose `do` is one `lua` op. `lua/bounty.lua` looks the dead beast up in a table, pays, says so in the battle's log, and sets a flag whose journal entry tells of the bounty the first time. [Lua](#lua) below says how it works.
+
 ### A rebalance: `dragon-flames.json`
 
 In 1.0, Dragon Flames does what Lightning does for 10 Stamina against 3. The patch sets its Stamina and description, and replaces its one effect with one whose dice grow with its rank. It uses list operations rather than an array, so an effect another mod adds to the spell stays.
+
+## Lua
+
+For what records and triggers can't say: arithmetic, a table to look things up in, a choice among many. A handler is a function in a file in your plugin's `lua/` folder, called by a `lua` op. [Lua](systems/lua.md) has the whole of it.
+
+### Calling a handler
+
+```jsonc
+// In records/bounty.json, the trigger's do.
+{ "op": "lua", "file": "sample:bounty.lua", "handler": "onKill", "writes": ["sample:flag/hunted"] }
+```
+
+- `file` is your plugin's ID, a colon, and the file's path in `lua/`: `sample:bounty.lua`, or `sample:quests/maren.lua` in a folder.
+- `handler` is the function. Define it as a global (`function onKill(e) … end`), or as a field of a table the file returns (`local M = {} function M.onKill(e) … end return M`).
+- `reads` and `writes` list **every flag and item the handler touches**: `reads` what it only reads, `writes` what it sets, clears, gives or takes (and may also read). Gold needs no listing. Touching anything else stops the handler. The lists are how the editor's quest atlas sees what your Lua does.
+
+Put the op where it should run:
+
+- **On an event**, in a trigger's `do`. The trigger's `on`, `subject`, `if` and `priority` decide when, as for any trigger ([events](systems/events.md)), so a handler only runs when its `if` holds.
+- **As a condition**, in a trigger's `if` or a script node's `condition`. What the handler returns is the value: `true` is 1, `false` or `nil` 0, or a whole number. An `If` takes its first link at 1, and a trigger's condition holds at 1 or in its `between`.
+- **In a conversation or cut-scene**, as a node's `effect` (or `setup`).
+
+### Writing one
+
+```lua
+-- lua/bounty.lua
+local bounties = { ['aidyn:entity/0x026E'] = { name = 'giant rat', gold = 2 } }
+
+function onKill(e)
+  local beast = bounties[e.subject]
+  if beast == nil then return end
+  local gold = beast.gold
+  if e.round <= 2 then gold = gold * 2 end
+  party.addGold(gold)
+  message.show(string.format("Maren's bounty: %d gold for the %s.", gold, beast.name))
+  if not flag.isSet('sample:flag/hunted') then flag.set('sample:flag/hunted') end
+end
+```
+
+The handler is given one table, what it runs on: `e.event` (the event's name), `e.subject` (what it's about, as an ID such as `aidyn:entity/0x026E`), `e.round` and `e.side` in a battle, `e.outcome` where a battle's end says, `e.text` on `cheat.entered`, and `e.script` and `e.node` in a script. `e.place` is `"trigger"`, `"condition"`, `"setup"` or `"effect"`.
+
+It changes the game through functions named for the ops a trigger runs:
+
+| Read | Change |
+| --- | --- |
+| `flag.isSet(id)` | `flag.set(id)`, `flag.clear(id)` |
+| `party.gold()` | `party.addGold(n)`, `party.takeGold(n)` |
+| `party.hasItem(id)`, `party.itemCount(id)` | `party.addItem(id)`, `party.takeItem(id)` |
+| | `message.show(text)` |
+
+- An ID is a string, `'sample:flag/hunted'`; gold is a whole number.
+- **A handler can do only what an op where it is can.** A condition or a node's setup only reads. A node's effect can't show a message, which is a trigger's op. A trigger on an event inside a battle can't take items, as a trigger's own op can't there ([events](systems/events.md#inside-a-battle)).
+- **What it changes happens when it returns.** While it runs it sees its own changes: a flag it set reads as set, gold it gave counts. If it fails anywhere (an error, a record it didn't list, an op it can't ask for there, running too long), it changes nothing at all.
+- **Nothing lasts from one call to the next.** The file runs afresh every time, top to bottom, before the handler is called, so a `local` at the top or a global starts over each call. What should last goes in a flag, which a save keeps.
+
+### What Lua here doesn't have
+
+- No files, no clock, no `require` or `load`, no coroutines. One file can't use another's functions yet.
+- `math.random` is there, drawing on the game's own saved random stream; `math.randomseed` isn't. `math.sin`, `cos`, `exp`, `log`, `pow` and the other functions whose last digit can differ between machines aren't either.
+- A handler may run a million instructions; `string.rep`, `table.concat` and `gsub` make at most a million characters. Past either it's stopped.
+- `tostring` of a table says `table: 1`, `table: 2` in the order you asked, not an address. Numbers are written `1E+300` and `Infinity` where standard Lua writes `1e+300` and `inf`. A string's length counts characters, so `#'é'` is 1.
+- `print` writes to a console the game doesn't show yet.
+
+When a handler goes wrong, the problem names your plugin, the file, the line and what happened, and the game goes on without the handler's changes: the game's warnings show it. A file that doesn't compile or isn't there stops the game from starting, as a record's mistake does.
 
 ## Checking a mod
 
@@ -78,5 +146,5 @@ In 1.0, Dragon Flames does what Lightning does for 10 Stamina against 3. The pat
 ## Not ready yet
 
 - **Models, animations, textures and sounds of your own**, and overriding the base game's. A mod's entity uses a base actor; a mod's actor plays the base game's clips, and naming an animation of your own is refused as the mod loads.
-- **Lua**, for what records can't say ([ADR 0008](adr/0008-content-logic-layers.md)): the `lua` effect and op load, but do nothing.
+- **Lua in a battle beyond notices**: changing a blow's damage, healing a combatant, the party's flight. A spell's `lua` effect loads but does nothing.
 - **The editor** browses and validates mods; editing them in it comes later ([roadmap](roadmap.md#phase-5-mod-system-and-tools)).

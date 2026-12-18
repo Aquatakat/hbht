@@ -202,6 +202,8 @@ public sealed class GameSession
         var player = new PlayerMotion(spawn, look, PlayerMotion.RadiusFor(game.LeaderRecord?.Body, start.Set));
         var camera = new FollowCamera(spawn, look);
         var session = new GameSession(game, host, zone, player, camera, settings, menuHost, savesFolder, playing, combatHost);
+        // A plugin's Lua that goes wrong is said with the session's other warnings, once each (docs/systems/lua.md).
+        game.Lua.Warn = host.Warn;
         var trek = session.Trek;
         session.KeepPlayerBody();
         trek.Enter(chunk);

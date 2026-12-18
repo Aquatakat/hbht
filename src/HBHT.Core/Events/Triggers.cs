@@ -197,13 +197,13 @@ public sealed class Triggers
         {
             if (trigger.Subject is { } about && about != subject)
                 continue;
-            if (trigger.If is { } conditions && !conditions.All(c => Holds(game, ops, subject, outcome, text, battle, combatant, c, call, warn)))
+            if (trigger.If is { } conditions && !conditions.All(c => Holds(game, ops, subject, outcome, text, battle, combatant, c, call)))
                 continue;
             wentOff++;
             foreach (var op in trigger.Do)
             {
                 // A handler's ops are carried out as the trigger's own, in its place among them.
-                IReadOnlyList<ScriptOp> asked = op is ScriptOp.Lua lua ? RunLua(game, lua, call, warn).Ops : [op];
+                IReadOnlyList<ScriptOp> asked = op is ScriptOp.Lua lua ? game.Lua.Run(lua, call).Ops : [op];
                 foreach (var one in asked)
                 {
                     if (TakesOver(one))
@@ -225,14 +225,6 @@ public sealed class Triggers
         return (null, wentOff);
     }
 
-    /// <summary>Runs a <c>lua</c> op's handler on the game's Lua host (docs/systems/lua.md), saying what went wrong where the firing warns.</summary>
-    private static Lua.LuaResult RunLua(GameState game, ScriptOp.Lua lua, Lua.LuaCall call, Action<string> warn)
-    {
-        var result = game.Lua.Run(lua, call);
-        if (result.Problem is { } problem)
-            warn(problem);
-        return result;
-    }
 
     /// <summary>
     /// A <see cref="FireEvent"/> on <paramref name="game"/>'s triggers, for a window or trek's notice: the ops' sounds go to
@@ -251,13 +243,14 @@ public sealed class Triggers
     /// <paramref name="outcome"/>. Anything but a check never holds.
     /// </summary>
     private static bool Holds(GameState game, ScriptOps ops, RecordId? subject, BattleOutcome outcome, string? text, Combat.Battle? battle,
-        Combat.Combatant? combatant, ScriptOp condition, Lua.LuaCall call, Action<string> warn)
+        Combat.Combatant? combatant, ScriptOp condition, Lua.LuaCall call)
     {
         if (condition is not ScriptOp.Check check)
             return false;
         var value = check switch
         {
-            ScriptOp.Lua lua => RunLua(game, lua, call with { Place = OpUse.Condition }, warn).Value,
+            // A handler's problems are the Lua host's to report (LuaHost.Warn).
+            ScriptOp.Lua lua => game.Lua.Run(lua, call with { Place = OpUse.Condition }).Value,
             ScriptOp.CheckSubjectKind kind =>
                 subject is { } id && game.Plugins.TryGet<ItemRecord>(id) is { } item && item.Kind == kind.Kind ? 1 : 0,
             ScriptOp.CheckOutcome ended => outcome != BattleOutcome.None && ended.Outcome == outcome ? 1 : 0,

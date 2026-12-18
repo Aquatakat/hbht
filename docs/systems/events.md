@@ -10,7 +10,7 @@ ADR 0008's layer 2: *on an event, if its conditions hold, do its ops*. The core 
 
 - **`on`**: the event's name.
 - **`subject`**: what the event must be about, such as the script that ended. None matches any.
-- **`if`**: conditions, all of which must hold: a script's condition ops ([scripts](scripts.md#the-ops)), each holding when its value is in its `between`, or exactly 1 without one, as an If node's first link takes; and a trigger's own, which a script node's condition refuses, having no event: `check.subjectKind`, 1 when the event is about an item of its `kind` (`Potion` and the rest, as an item record writes its kind), `check.outcome`, 1 when `battle.ended`'s battle ended as its `outcome` says (`Won`, `Lost`, `Spared`, `Fled`, `Vanished`, `Merged`), and `check.name`, 1 when the name typed for `cheat.entered` is exactly its `text`.
+- **`if`**: conditions, all of which must hold: a script's condition ops ([scripts](scripts.md#the-ops)), each holding when its value is in its `between`, or exactly 1 without one, as an If node's first link takes; and a trigger's own, which a script node's condition refuses, having no event: `check.subjectKind`, 1 when the event is about an item of its `kind` (`Potion` and the rest, as an item record writes its kind), `check.outcome`, 1 when `battle.ended`'s battle ended as its `outcome` says (`Won`, `Lost`, `Spared`, `Fled`, `Vanished`, `Merged`), and `check.name`, 1 when the name typed for `cheat.entered` is exactly its `text`. A `lua` op is a condition too: its handler's return is the value ([lua](lua.md#the-op)).
 - **`do`**: ops, in order, a script's vocabulary ([scripts](scripts.md#the-format), every op in [scripts](scripts.md#the-ops)): the effects a trigger can run, which need no stage, actor or running script, and nine of a trigger's own.
 
 | Op | What | Takes over |
@@ -25,7 +25,7 @@ ADR 0008's layer 2: *on an event, if its conditions hold, do its ops*. The core 
 | `credits.roll` | The credits roll; with `final`, they can't be skipped, end with "The End", and end the game | Yes |
 | `game.over` | The game is over: it goes back to the title, its intro cards first ([ui](ui.md#coming-back-to-it)) | Yes |
 | `message.show` | Its `text`, where the event was fired: over the training or barter window, as the window's help on the parchment, which A, B or Start closes; in trek, in the message box. On an event fired where nothing can be shown (`game.started`, `script.ended`, `cinematic.ended`) it's passed over with a warning | |
-| `lua` | Reserved for Phase 5: does nothing, and is reported | |
+| `lua` | Calls a plugin's Lua handler, given the event, its subject and the rest ([lua](lua.md)), and carries out the ops it asks for in its place among the trigger's, by the rules for this event; a handler that fails asks for none, and is reported. This is how a handler hangs on an event | No: none of the ops a handler can ask for takes over |
 
 Conditions and ops go through the script VM's own, `ScriptOps` in `HBHT.Core.Scripts`, so they mask and roll as a node does, and the gold's and experience's sounds go to the session's host. The one difference is that a trigger has no map object and keeps nothing: each `check.skill` rolls the party's check afresh, honouring the random-checks flag. An op that needs a stage, an actor or a running script (`actor.*`, `camera.*`, `battle.*`, `script.end`, `shop.open` and the rest) is refused in a trigger by its type: it's reported as a problem of the plugin, and firing passes over it with a warning. A trigger's own ops are refused in a script the same way.
 
@@ -62,7 +62,7 @@ The three in-place events are fired through a `FireEvent` that the session hands
 
 ## Inside a battle
 
-Six events are fired inside a battle as it's played (named by `BattleEvents` in `HBHT.Plugins.Records`, fired by `Battle.Notify`). 1.0 has no such hook: they're the port's, the places a mod hangs a notice of what happened, and where the Lua host's handlers will go. They are notices: nothing a trigger on one does changes what the battle does after it. None takes over (an op that would is passed over with a warning, as in a window), the battle's own state is out of reach of the ops that may run, and the base plugin has no trigger on any.
+Six events are fired inside a battle as it's played (named by `BattleEvents` in `HBHT.Plugins.Records`, fired by `Battle.Notify`). 1.0 has no such hook: they're the port's, the places a mod hangs a notice of what happened, by a trigger or a Lua handler on one ([lua](lua.md)). They are notices: nothing a trigger on one does changes what the battle does after it. None takes over (an op that would is passed over with a warning, as in a window), the battle's own state is out of reach of the ops that may run, and the base plugin has no trigger on any.
 
 | Event | Subject | Fired | Then |
 | --- | --- | --- | --- |
@@ -92,7 +92,7 @@ The Shadow vanishing or merging fires none of the last three: `battle.ended` wit
 | `message.show` | Runs | Its text takes the battle screen's log box at once, as the battle's own lines do (`Battle.Write`), so the battle's next line replaces it. On `battle.won` and `battle.lost` the screen is fading |
 | `trek.returnTo` | Refused | Not one of the events after which trek comes back |
 | `cinematic.play`, `script.start`, `credits.roll`, `game.over` | Refused | Nothing takes over a battle; what follows one hangs on `battle.ended` |
-| `lua` | Reserved | |
+| `lua` | Runs | Its handler may ask only for the ops above that run; asking for another is a Lua error, and the handler changes nothing ([lua](lua.md#the-api)) |
 
 A refused op is reported as a problem of the plugin that wrote it, and firing passes over it with a warning, which goes to the battle's `Problems`. The ops' sounds (the gold's) aren't played: a battle has no script host.
 
