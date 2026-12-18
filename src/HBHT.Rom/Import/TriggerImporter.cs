@@ -42,7 +42,21 @@ internal static class TriggerImporter
         var chunks = ctx.ChunkRecords ?? throw new InvalidOperationException("The triggers are built after the chunks.");
         var cheats = ctx.Db.Strings[RomStringTable.Cheats].Select(DialogueText.Unescape).ToList();
         ctx.WriteRecords("triggers.json",
-            BuildTriggers(ctx.Engine, WorldImporter.FirstScriptObject(ctx.Chunks, ctx.Archive, OpeningMap, OpeningScript), messages, chunks, cheats));
+            BuildTriggers(ctx.Engine, WorldImporter.FirstScriptObject(ctx.Chunks, ctx.Archive, OpeningMap, OpeningScript), messages, chunks, cheats,
+                CombatImporter.SparedLine(ctx.Db)));
+        ctx.WriteLua(GoblinAmbushLua, Lua(GoblinAmbushLua));
+    }
+
+    /// <summary>The Goblin Ambush's handlers (<c>Import/Lua/goblin-ambush.lua</c>), the port's own code, which the base plugin's triggers call.</summary>
+    internal const string GoblinAmbushLua = "goblin-ambush.lua";
+
+    /// <summary>A Lua file the importer copies into the base plugin as it is, with Unix line ends whatever the checkout's.</summary>
+    internal static string Lua(string name)
+    {
+        using var stream = typeof(TriggerImporter).Assembly.GetManifestResourceStream($"HBHT.Rom.Import.Lua.{name}")
+            ?? throw new InvalidOperationException($"The importer has no Lua file {name}.");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd().ReplaceLineEndings("\n");
     }
 
     /// <summary>What the triggers on the help and the notice show.</summary>
@@ -53,13 +67,15 @@ internal static class TriggerImporter
     /// entry (<c>CutScene.Free</c>'s kinds: the game over, Roog's cinematic with its flag, the ending's), Roog's True Name
     /// after his cinematic, the ending's credits after its, the first spell's and first potion's help, each shown while its
     /// flag is clear, which it sets, the journal's notice, and then the Goblin Ambush's end and the Shadow's cinematic after a
-    /// merge, the camp scenes, and the cheats. Those added later come last, so the numbers a plugin patches stay.
+    /// merge, the camp scenes, the cheats, and the Goblin Ambush's handlers on its battle's events. Those added later come last, so the
+    /// numbers a plugin patches stay.
     /// </summary>
     /// <param name="openingObject">The script object the opening's cut-scene starts from.</param>
     /// <param name="chunks">The chunks, whose camp scenes are started by triggers on <c>camp.started</c>. None writes none.</param>
     /// <param name="cheats">The Cheats string table, the codes and the two hints. None writes no cheats.</param>
+    /// <param name="sparedLine">The line Alaron says as the party falls in the Goblin Ambush, the combat strings' <c>0x74</c>.</param>
     internal static List<TriggerRecord> BuildTriggers(EngineTables tables, RecordId openingObject, Messages messages,
-        IReadOnlyList<ChunkRecord>? chunks = null, IReadOnlyList<string>? cheats = null)
+        IReadOnlyList<ChunkRecord>? chunks = null, IReadOnlyList<string>? cheats = null, string sparedLine = "")
     {
         var cinematic = (int n) => RecordId.Decimal(RecordTypes.Cinematic, n);
         var triggers = new List<(string On, RecordId? Subject, IReadOnlyList<ScriptOp>? If, IReadOnlyList<ScriptOp> Do)>
@@ -115,6 +131,7 @@ internal static class TriggerImporter
         }
         if (cheats is not null)
             triggers.AddRange(Cheats(cheats));
+        triggers.AddRange(GoblinAmbush(sparedLine));
         return [.. triggers.Select((t, i) => new TriggerRecord(RecordId.Decimal(RecordTypes.Trigger, i), t.On, t.Subject, t.If, t.Do))];
     }
 
@@ -138,6 +155,25 @@ internal static class TriggerImporter
         yield return ("cheat.entered", null, [typed(9), clear(3694)], [set(3694), new ScriptOp.PartyAddGold(100000)]);
         yield return ("cheat.entered", null, [typed(10)], [new ScriptOp.MessageShow(lines[11])]);
         yield return ("cheat.entered", null, [typed(12)], [new ScriptOp.MessageShow(lines[13])]);
+    }
+
+    /// <summary>
+    /// The Goblin Ambush's one-offs, which 1.0 keys by its encounter flag, 978 (<c>Combat.Init</c>, <c>0x80022D1C</c>; <c>Combat.NonLethal</c>,
+    /// <c>0x800DA0DC</c>; <c>TurnOrder.Victory</c>, <c>0x8006A804</c>; <c>Combat.StateDefeat</c>, <c>0x80022590</c>): a trigger on each of its
+    /// battle's events that calls its handler in <see cref="GoblinAmbushLua"/>, which heals Alaron as it begins, keeps a win quiet, and
+    /// spares a loss, held 120 frames under <paramref name="sparedLine"/>, waking the party at 6:00 the next day.
+    /// </summary>
+    internal static IEnumerable<(string On, RecordId? Subject, IReadOnlyList<ScriptOp>? If, IReadOnlyList<ScriptOp> Do)> GoblinAmbush(string sparedLine)
+    {
+        var ambush = DbRecordIds.Flag(CombatImporter.GoblinAmbush);
+        var handler = (string name) => new ScriptOp.Lua($"{RecordId.BaseNamespace}:{GoblinAmbushLua}", name);
+        yield return (BattleEvents.Started, ambush, null, [handler("started")]);
+        yield return (BattleEvents.Won, ambush, null, [handler("won")]);
+        yield return (BattleEvents.Lost, ambush, null, [handler("lost") with
+        {
+            Reads = [DbRecordIds.Required(new ItemId(Alaron))],
+            Args = new Dictionary<string, string> { ["line"] = sparedLine },
+        }]);
     }
 
     /// <summary>Alaron's entity, who gains his True Name.</summary>

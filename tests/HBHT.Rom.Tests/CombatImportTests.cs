@@ -220,7 +220,7 @@ public sealed class CombatImportTests(Na10Import fixture)
         var script = Set.Get<ScriptRecord>(RecordId.Hex(RecordTypes.Script, 0x0365));
         var rule = script.BattleRules!;
         Assert.Equal(RecordId.Decimal(RecordTypes.Flag, 978), script.Won);
-        Assert.True(rule is { Flee: FleeSay.Forbids, NonLethal: true, WinsQuietly: true });
+        Assert.True(rule is { Flee: FleeSay.Forbids });
         // However it ends, a trigger on battle.ended about its flag carries Combat.Exit's branch: the leader's Strength back, flag 47,
         // the party in Oriana's hut, Alaron healed.
         var end = Assert.Single(Set.All<TriggerRecord>(RecordTypes.Trigger), t => t.On == "battle.ended" && t.Subject == script.Won);
@@ -235,9 +235,17 @@ public sealed class CombatImportTests(Na10Import fixture)
         Assert.Equal(new BattleRules(Flee: FleeSay.Allows), Set.Get<ScriptRecord>(RecordId.Hex(RecordTypes.Script, 0x04D1)).BattleRules);
         Assert.Equal(new BattleRules(Flee: FleeSay.Allows), Assert.IsType<NpcObject>(Set.Get<ChunkRecord>(Ids.Chunk(0, "E23")).Object(2)).BattleRules);
         Assert.All(Set.All<ChunkRecord>().SelectMany(c => c.Objects).OfType<EncounterObject>(), e => Assert.Null(e.BattleRules));
-        // Combat.Init heals the first member; Combatant.ShadowFightTrick holds Alaron to 1 a hit, and the second keels him over.
-        Assert.True(rule.HealsLeader);
+        // Combatant.ShadowFightTrick holds Alaron to 1 a hit, and the second keels him over.
         Assert.Equal(new KeelOver(RecordId.Hex(RecordTypes.Entity, 0x023F), 2), rule.KeelOver);
+        // The rest is the base plugin's Lua (docs/systems/events.md#the-base-plugins): a trigger on each of its battle's events about its flag,
+        // calling a handler in aidyn:goblin-ambush.lua, which the importer copied into the plugin, and which compiles.
+        var handlers = Set.All<TriggerRecord>(RecordTypes.Trigger).Where(t => t.Subject == script.Won && t.Do is [ScriptOp.Lua])
+            .Select(t => (t.On, ((ScriptOp.Lua)t.Do[0]).File, ((ScriptOp.Lua)t.Do[0]).Handler)).ToList();
+        Assert.Equal([(BattleEvents.Started, "aidyn:goblin-ambush.lua", "started"), (BattleEvents.Won, "aidyn:goblin-ambush.lua", "won"),
+            (BattleEvents.Lost, "aidyn:goblin-ambush.lua", "lost")], handlers);
+        Assert.Null(Set.Lua.Get("aidyn:goblin-ambush.lua").Problem);
+        Assert.Equal(File.ReadAllText(Path.Combine(Set.Plugins.Single(p => p.Manifest.Id == "aidyn").Directory, "lua", "goblin-ambush.lua")),
+            Import.TriggerImporter.Lua("goblin-ambush.lua"));
     }
 
     [Fact]

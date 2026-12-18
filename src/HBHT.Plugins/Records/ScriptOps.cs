@@ -141,6 +141,12 @@ public enum WorldValue
 [JsonDerivedType(typeof(PartyHeal), "party.heal")]
 [JsonDerivedType(typeof(PartyRestoreStat), "party.restoreStat")]
 [JsonDerivedType(typeof(TrekReturnTo), "trek.returnTo")]
+// A battle's, on the events inside one.
+[JsonDerivedType(typeof(BattleHeal), "battle.heal")]
+[JsonDerivedType(typeof(BattleLockLine), "battle.lockLine")]
+[JsonDerivedType(typeof(BattleVictoryLine), "battle.victoryLine")]
+[JsonDerivedType(typeof(BattleSpare), "battle.spare")]
+[JsonDerivedType(typeof(BattleHold), "battle.hold")]
 // Lua.
 [JsonDerivedType(typeof(Lua), "lua")]
 public record ScriptOp
@@ -151,6 +157,16 @@ public record ScriptOp
 
     /// <summary>Each type's <see cref="Use"/>: a method, so that no type's is written.</summary>
     protected virtual OpUse Places() => OpUse.None;
+
+    /// <summary>
+    /// The events it can run on, for an op that acts on what one of them is in the middle of (the battle's, <see cref="BattleEvents"/>);
+    /// null for any its places allow. Validation refuses it on another, and firing passes over it there.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyList<string>? OnlyOn => Events();
+
+    /// <summary>Each type's <see cref="OnlyOn"/>.</summary>
+    protected virtual IReadOnlyList<string>? Events() => null;
 
     /// <summary>The op's name as plugins write it, or null for one this build doesn't know.</summary>
     [JsonIgnore]
@@ -670,6 +686,74 @@ public record ScriptOp
         protected override OpUse Places() => OpUse.Trigger;
     }
 
+    // ---- A battle's --------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A party member fighting in the battle is healed: in full, or by <see cref="Amount"/> hit points (as 1.0 heals the party's first
+    /// member as the Goblin Ambush begins, <c>Combat.Init</c>, <c>0x80022D1C</c>). What the battle shows follows at once. One who has
+    /// fallen, or isn't fighting, isn't: a heal never stands a body up. Only on an event inside a battle.
+    /// </summary>
+    /// <param name="Member">Who's healed; with none, the party's leader.</param>
+    /// <param name="Amount">The hit points; with none, in full.</param>
+    public sealed record BattleHeal([property: RefersTo(RecordTypes.Entity)] RecordId? Member = null, int? Amount = null) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
+        protected override IReadOnlyList<string>? Events() => BattleEvents.All;
+    }
+
+    /// <summary>
+    /// The battle's log box shows <paramref name="Text"/> for the rest of the battle, under <paramref name="Speaker"/>'s portrait, and no
+    /// line after it replaces it (as 1.0 holds Alaron's words over the party's fall in the Goblin Ambush, <c>TurnOrder.Defeat</c>,
+    /// <c>0x8006A780</c>). Once one is held, a second does nothing. Only on an event inside a battle.
+    /// </summary>
+    /// <param name="Text">What it shows.</param>
+    /// <param name="Speaker">Whose portrait it shows under; with none, the portrait the box has.</param>
+    public sealed record BattleLockLine(string Text, [property: RefersTo(RecordTypes.Entity)] RecordId? Speaker = null) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
+        protected override IReadOnlyList<string>? Events() => BattleEvents.All;
+    }
+
+    /// <summary>
+    /// On <c>battle.won</c>, which is fired before the battle writes its victory line: <paramref name="Text"/> is written in its place, or
+    /// with none, nothing (as 1.0's Goblin Ambush is won quietly, <c>TurnOrder.Victory</c>, <c>0x8006A804</c>).
+    /// </summary>
+    /// <param name="Text">The line written in the victory line's place; with none, no line.</param>
+    public sealed record BattleVictoryLine(string? Text = null) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
+        protected override IReadOnlyList<string>? Events() => [BattleEvents.Won];
+    }
+
+    /// <summary>
+    /// On <c>battle.lost</c>: the loss isn't the game's end (as 1.0 spares the party in the Goblin Ambush, <c>Combat.NonLethal</c>,
+    /// <c>0x800DA0DC</c>). Once faded out, the encounter flag is set, the npc or encounter fought is remembered whatever its gate, the
+    /// clock goes on to <see cref="Wakes"/> if it says, and trek comes back where the battle began, unless a trigger on <c>battle.ended</c>
+    /// says where (<c>Combat.StateDefeat</c>, <c>0x80022590</c>); the outcome is <see cref="BattleOutcome.Spared"/>. With none, a loss heals
+    /// the leader and plays the game over.
+    /// </summary>
+    /// <param name="Wakes">
+    /// The hour of the next day the clock goes on to as the battle leaves, whatever the hour it is (<c>World.SetDate</c>, <c>0x8007B914</c>,
+    /// the Goblin Ambush's 6): the weather may change, no effect ages and time played doesn't move on. With none, the clock stays.
+    /// </param>
+    public sealed record BattleSpare(int? Wakes = null) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
+        protected override IReadOnlyList<string>? Events() => [BattleEvents.Lost];
+    }
+
+    /// <summary>
+    /// On <c>battle.lost</c>: the field goes on being drawn for <paramref name="Frames"/> frames of 30 a second before the screen fades out
+    /// (<c>Combat.StateDefeatWait</c>, <c>0x80022998</c>, 120 in the Goblin Ambush). With none, the fade begins at once. The last asked
+    /// for holds.
+    /// </summary>
+    /// <param name="Frames">The frames, 0 or more.</param>
+    public sealed record BattleHold([property: KeepZero] int Frames) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
+        protected override IReadOnlyList<string>? Events() => [BattleEvents.Lost];
+    }
+
     // ---- Lua ---------------------------------------------------------------------------------------------------------------
 
     /// <summary>
@@ -690,17 +774,23 @@ public record ScriptOp
         protected override OpUse Places() => OpUse.Setup | OpUse.Condition | OpUse.Effect | OpUse.Trigger | OpUse.InBattle;
 
         /// <summary>
-        /// The records the handler reads and doesn't change: flags and items. Reading one not listed here or in <see cref="Writes"/>
-        /// stops the handler, blamed on its plugin, so the quest atlas sees all it reads.
+        /// The records the handler reads and doesn't change: flags, items, and the entities it names, such as a line's speaker. Reading
+        /// one not listed here or in <see cref="Writes"/> stops the handler, blamed on its plugin, so the quest atlas sees all it reads.
         /// </summary>
-        [RefersTo(RecordTypes.Flag, RecordTypes.Item)]
+        [RefersTo(RecordTypes.Flag, RecordTypes.Item, RecordTypes.Entity)]
         public IReadOnlyList<RecordId>? Reads { get; init; }
 
         /// <summary>
-        /// The records the handler changes, and may read: the flags it sets or clears and the items it gives or takes. Changing one not
-        /// listed here stops the handler, blamed on its plugin.
+        /// The records the handler changes, and may read: the flags it sets or clears, the items it gives or takes and the members it
+        /// heals. Changing one not listed here stops the handler, blamed on its plugin.
         /// </summary>
-        [RefersTo(RecordTypes.Flag, RecordTypes.Item)]
+        [RefersTo(RecordTypes.Flag, RecordTypes.Item, RecordTypes.Entity)]
         public IReadOnlyList<RecordId>? Writes { get; init; }
+
+        /// <summary>
+        /// Strings the handler is given as its argument's <c>args</c>, by name: what a trigger tells a handler that serves several, or text
+        /// from the ROM, which the base plugin's handlers, the port's own code, don't hold.
+        /// </summary>
+        public IReadOnlyDictionary<string, string>? Args { get; init; }
     }
 }

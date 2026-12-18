@@ -115,6 +115,56 @@ public sealed class LuaApiTests : IDisposable
             _lua.Run("party.takeItem('aidyn:item/0x073A')", inBattle, writes: writes).Problem, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The battle's ops (docs/systems/lua.md#the-api) come back as written ones, each only on the events where the battle can still do as it
+    /// says, with the members they name declared and their numbers in range.
+    /// </summary>
+    [Fact]
+    public void TheBattlesOpsComeBackAsAskedOnlyWhereTheBattleCanDoAsTheySay()
+    {
+        var hero = RecordId.Hex(RecordTypes.Entity, 0x0099);
+        var lost = new LuaCall(OpUse.Trigger, BattleEvents.Lost);
+        var result = _lua.Run("battle.spare(6) battle.hold(120) battle.lockLine('Not yet.', 'aidyn:entity/0x0099') battle.heal() battle.heal('aidyn:entity/0x0099', 3)",
+            lost, writes: [hero]);
+        Assert.True(result.Completed, result.Problem);
+        Assert.Equal<ScriptOp>([new ScriptOp.BattleSpare(6), new ScriptOp.BattleHold(120), new ScriptOp.BattleLockLine("Not yet.", hero),
+            new ScriptOp.BattleHeal(), new ScriptOp.BattleHeal(hero, 3)], result.Ops);
+        Assert.Equal<ScriptOp>([new ScriptOp.BattleVictoryLine(), new ScriptOp.BattleVictoryLine("Done.")],
+            _lua.Run("battle.victoryLine() battle.victoryLine('Done.')", new LuaCall(OpUse.Trigger, BattleEvents.Won)).Ops);
+
+        Assert.Contains("battle.spare runs only on battle.lost, where the battle can still do as it says, not on battle.won",
+            _lua.Run("battle.spare()", new LuaCall(OpUse.Trigger, BattleEvents.Won)).Problem, StringComparison.Ordinal);
+        Assert.Contains("battle.victoryLine runs only on battle.won",
+            _lua.Run("battle.victoryLine()", lost).Problem, StringComparison.Ordinal);
+        Assert.Contains("battle.heal acts on the battle an event inside one is fired in, and battle.ended isn't one",
+            _lua.Run("battle.heal()", new LuaCall(OpUse.Trigger, "battle.ended")).Problem, StringComparison.Ordinal);
+        Assert.Contains("battle.heal can't run in a node's effect",
+            _lua.Run("battle.heal()", new LuaCall(OpUse.Effect)).Problem, StringComparison.Ordinal);
+        Assert.Contains("aidyn:entity/0x0099 isn't among the lua op's writes",
+            _lua.Run("battle.heal('aidyn:entity/0x0099')", lost).Problem, StringComparison.Ordinal);
+        Assert.Contains("aidyn:entity/0x0099 isn't among the lua op's reads or writes",
+            _lua.Run("battle.lockLine('x', 'aidyn:entity/0x0099')", lost).Problem, StringComparison.Ordinal);
+        Assert.Contains("bad argument #1 to 'battle.spare' (an hour from 0 to 23 expected, got 24)",
+            _lua.Run("battle.spare(24)", lost).Problem, StringComparison.Ordinal);
+        Assert.Contains("bad argument #1 to 'battle.hold' (frames from 0 expected, got -1)",
+            _lua.Run("battle.hold(-1)", lost).Problem, StringComparison.Ordinal);
+        Assert.Contains("bad argument #2 to 'battle.heal' (hit points from 1 expected, got 0)",
+            _lua.Run("battle.heal(nil, 0)", lost).Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AHandlerIsGivenItsOpsArgs()
+    {
+        var op = _lua.Op("print(e.args.line, e.args.who, e.args.none)") with
+        {
+            Args = new Dictionary<string, string> { ["line"] = "Hello.", ["who"] = "aidyn:entity/0x0099" },
+        };
+        Assert.True(_lua.Host.Run(op, new LuaCall(OpUse.Trigger)).Completed);
+        Assert.Equal("Hello.\taidyn:entity/0x0099\tnil", _lua.Printed[^1]);
+        Assert.True(_lua.Run("print(e.args)").Completed);
+        Assert.Equal("nil", _lua.Printed[^1]);
+    }
+
     [Fact]
     public void ADerivedFlagTakesNoWriteAsTheOpFindsAndReadsAsTheNetworkHasIt()
     {

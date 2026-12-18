@@ -80,7 +80,12 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `party.heal` | `member` | trigger | (engine code: the Goblin Ambush's end) |
 | `party.restoreStat` | `stat`, `member` (else the leader) | trigger | (engine code: the Goblin Ambush's end) |
 | `trek.returnTo` | `place`, `position`, `heading` | trigger | (engine code: the Goblin Ambush's end, `Zones.SavedPosition`) |
-| `lua` | `file`, `handler`, `reads`?, `writes`? | any, and a trigger's `if` and `do` | (the port's: a plugin's Lua handler, [lua](lua.md)) |
+| `battle.heal` | `member`? (else the leader), `amount`? (else in full) | trigger, on an event inside a battle | (engine code: the Goblin Ambush's start, `Combat.Init`; [events](events.md#inside-a-battle)) |
+| `battle.lockLine` | `text`, `speaker`? | trigger, on an event inside a battle | (engine code: the Goblin Ambush's fall, `TurnOrder.Defeat`) |
+| `battle.victoryLine` | `text`? (else none) | trigger, on `battle.won` | (engine code: the Goblin Ambush's quiet win, `TurnOrder.Victory`) |
+| `battle.spare` | `wakes`? (an hour) | trigger, on `battle.lost` | (engine code: the Goblin Ambush's spared loss, `Combat.NonLethal`, `Combat.StateDefeat`) |
+| `battle.hold` | `frames` | trigger, on `battle.lost` | (engine code: `Combat.StateDefeatWait`) |
+| `lua` | `file`, `handler`, `reads`?, `writes`?, `args`? | any, and a trigger's `if` and `do` | (the port's: a plugin's Lua handler, [lua](lua.md)) |
 
 Not written: 3 SetSpeaker (the node's `speaker`), 1, 2, 19, 55 and 59 (never read), 53 (does nothing, and is always its node's only effect), and 49 (crashes the original; no script has it). A CheckItem of an ID with no record always gives 0, as no condition does, so it's left out. A ShowItem of anything but an item holds nothing, as the original finds a model only for an item's DB types (`ItemTables.ItemModels`, `0x8006d018`, its table at `0x800d2fac`), so it isn't written and `actor.hold` names an item. A second effect, which 1.0 never runs ([dialogue](../formats/dialogue.md)), is left out.
 

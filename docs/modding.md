@@ -80,7 +80,8 @@ For what records and triggers can't say: arithmetic, a table to look things up i
 
 - `file` is your plugin's ID, a colon, and the file's path in `lua/`: `sample:bounty.lua`, or `sample:quests/maren.lua` in a folder.
 - `handler` is the function. Define it as a global (`function onKill(e) … end`), or as a field of a table the file returns (`local M = {} function M.onKill(e) … end return M`).
-- `reads` and `writes` list **every flag and item the handler touches**: `reads` what it only reads, `writes` what it sets, clears, gives or takes (and may also read). Gold needs no listing. Touching anything else stops the handler. The lists are how the editor's quest atlas sees what your Lua does.
+- `reads` and `writes` list **every flag, item and character the handler touches**: `reads` what it only reads (a line's speaker among them), `writes` what it sets, clears, gives, takes or heals (and may also read). Gold, and the leader `battle.heal()` heals with no one named, need no listing. Touching anything else stops the handler. The lists are how the editor's quest atlas sees what your Lua does.
+- `args`, if you give it, is a set of strings by name that the handler gets as `e.args`: `"args": { "line": "Not yet..." }`. One handler can then serve several triggers.
 
 Put the op where it should run:
 
@@ -105,7 +106,7 @@ function onKill(e)
 end
 ```
 
-The handler is given one table, what it runs on: `e.event` (the event's name), `e.subject` (what it's about, as an ID such as `aidyn:entity/0x026E`), `e.round` and `e.side` in a battle, `e.outcome` where a battle's end says, `e.text` on `cheat.entered`, and `e.script` and `e.node` in a script. `e.place` is `"trigger"`, `"condition"`, `"setup"` or `"effect"`.
+The handler is given one table, what it runs on: `e.event` (the event's name), `e.subject` (what it's about, as an ID such as `aidyn:entity/0x026E`), `e.round` and `e.side` in a battle, `e.outcome` where a battle's end says, `e.text` on `cheat.entered`, `e.script` and `e.node` in a script, and `e.args`, the op's. `e.place` is `"trigger"`, `"condition"`, `"setup"` or `"effect"`.
 
 It changes the game through functions named for the ops a trigger runs:
 
@@ -115,11 +116,18 @@ It changes the game through functions named for the ops a trigger runs:
 | `party.gold()` | `party.addGold(n)`, `party.takeGold(n)` |
 | `party.hasItem(id)`, `party.itemCount(id)` | `party.addItem(id)`, `party.takeItem(id)` |
 | | `message.show(text)` |
+| | `battle.heal([who [, amount]])`, `battle.lockLine(text [, speaker])` |
+| | `battle.victoryLine([text])`, on `battle.won` |
+| | `battle.spare([hour])`, `battle.hold(frames)`, on `battle.lost` |
 
 - An ID is a string, `'sample:flag/hunted'`; gold is a whole number.
-- **A handler can do only what an op where it is can.** A condition or a node's setup only reads. A node's effect can't show a message, which is a trigger's op. A trigger on an event inside a battle can't take items, as a trigger's own op can't there ([events](systems/events.md#inside-a-battle)).
+- **A handler can do only what an op where it is can.** A condition or a node's setup only reads. A node's effect can't show a message, which is a trigger's op. A trigger on an event inside a battle can't take items, as a trigger's own op can't there ([events](systems/events.md#inside-a-battle)). The `battle` functions work only on an event inside a battle, and those that change how it ends only on the event before it does: `battle.victoryLine` on `battle.won`, `battle.spare` and `battle.hold` on `battle.lost`.
 - **What it changes happens when it returns.** While it runs it sees its own changes: a flag it set reads as set, gold it gave counts. If it fails anywhere (an error, a record it didn't list, an op it can't ask for there, running too long), it changes nothing at all.
 - **Nothing lasts from one call to the next.** The file runs afresh every time, top to bottom, before the handler is called, so a `local` at the top or a global starts over each call. What should last goes in a flag, which a save keeps.
+
+### A scripted fight
+
+The battle's functions are how the base game's Goblin Ambush is carried (`aidyn.base/lua/goblin-ambush.lua`, which you can read after an import), and a fight of your own uses the same ones. Hang handlers on its encounter flag's battle events: `battle.started` to heal your hero, `battle.won` to write your own line in the victory line's place or none, and `battle.lost` to spare the party (`battle.spare(6)` wakes them at 6:00 the next day), hold the field a moment and hold your hero's words in the log under their portrait. Then a trigger on `battle.ended` with `check.outcome` `Spared` says where trek comes back (`trek.returnTo`). Each is an op you can also write in a trigger's `do` without Lua, such as `{ "op": "battle.spare", "wakes": 6 }` ([scripts](systems/scripts.md#the-ops)).
 
 ### What Lua here doesn't have
 
@@ -146,5 +154,5 @@ When a handler goes wrong, the problem names your plugin, the file, the line and
 ## Not ready yet
 
 - **Models, animations, textures and sounds of your own**, and overriding the base game's. A mod's entity uses a base actor; a mod's actor plays the base game's clips, and naming an animation of your own is refused as the mod loads.
-- **Lua in a battle beyond notices**: changing a blow's damage, healing a combatant, the party's flight. A spell's `lua` effect loads but does nothing.
+- **More of the battle from Lua**: changing a blow's damage before it lands, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.
 - **The editor** browses and validates mods; editing them in it comes later ([roadmap](roadmap.md#phase-5-mod-system-and-tools)).

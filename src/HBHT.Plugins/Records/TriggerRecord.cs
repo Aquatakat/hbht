@@ -40,8 +40,9 @@ public sealed record TriggerRecord(
     bool Disabled = false);
 
 /// <summary>
-/// The events the core fires inside a battle, while it's being played (docs/systems/events.md#inside-a-battle): notices, which change
-/// nothing the battle then does. A trigger on one runs only the ops marked <see cref="OpUse.InBattle"/>, and nothing can take over.
+/// The events the core fires inside a battle, while it's being played (docs/systems/events.md#inside-a-battle). A trigger on one runs only
+/// the ops marked <see cref="OpUse.InBattle"/>, and nothing can take over. Most of those change nothing the battle then does; the battle's
+/// own (<see cref="ScriptOp.OnlyOn"/>: a heal, a held line, a quiet win, a spared loss) act on it, each fired where it still can.
 /// Here, not in the core's <c>GameEvents</c>, so that <see cref="PluginSet.Validate"/> can refuse the rest.
 /// </summary>
 public static class BattleEvents
@@ -55,10 +56,16 @@ public static class BattleEvents
     /// <summary>A combatant has died, on either side. About its entity.</summary>
     public const string CombatantDied = "combatant.died";
 
-    /// <summary>The last enemy has fallen and the battle is won, its rewards tallied, as the screen begins to fade. About its encounter flag.</summary>
+    /// <summary>
+    /// The last enemy has fallen and the battle is won, its rewards tallied, as the screen begins to fade, before the victory line is
+    /// written (<see cref="ScriptOp.BattleVictoryLine"/>). About its encounter flag.
+    /// </summary>
     public const string Won = "battle.won";
 
-    /// <summary>The party has fallen, or its leader where the battle hangs on him, and the battle is lost or spared. About its encounter flag.</summary>
+    /// <summary>
+    /// The party has fallen, or its leader where the battle hangs on him, and the battle is lost: after the party's line, before the hold
+    /// and the fade, so it may still be spared (<see cref="ScriptOp.BattleSpare"/>, <see cref="ScriptOp.BattleHold"/>). About its encounter flag.
+    /// </summary>
     public const string Lost = "battle.lost";
 
     /// <summary>The party has fled, from the pause menu or by Escape. About its encounter flag.</summary>
@@ -66,4 +73,17 @@ public static class BattleEvents
 
     /// <summary>Every one.</summary>
     public static IReadOnlyList<string> All { get; } = [Started, RoundEnded, CombatantDied, Won, Lost, Fled];
+
+    /// <summary>
+    /// Why an op can't run on the event <paramref name="on"/>, for one that acts on what only some events are in the middle of
+    /// (<see cref="ScriptOp.OnlyOn"/>), or null: what validation says, and what firing warns of as it passes over it.
+    /// </summary>
+    public static string? Refuses(ScriptOp op, string? on)
+    {
+        if (op.OnlyOn is not { } only || on is not null && only.Contains(on))
+            return null;
+        return only.Count == All.Count && only.All(All.Contains)
+            ? $"{op.Name} acts on the battle an event inside one is fired in, and {on ?? "a script"} isn't one."
+            : $"{op.Name} runs only on {string.Join(" and ", only)}, where the battle can still do as it says, not on {on ?? "a script"}.";
+    }
 }

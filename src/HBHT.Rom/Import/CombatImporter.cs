@@ -30,20 +30,16 @@ internal static class CombatImporter
     /// <summary>
     /// The battles with rules of their own, by their encounter flag, as 1.0 keys them: <c>Combat.ApplyFleeRuleByFlag</c>'s three
     /// (<c>0x800D26A0</c>: the Goblin Ambush's 978 forbids fleeing, Lugash's 5250 and the Marquis's 3749 allow it), and the Goblin
-    /// Ambush's (<c>Combat.Init</c>, <c>TurnOrder.Defeat</c>, <c>Combat.StateDefeat</c> and <c>Combat.Exit</c>). The importer puts them on
-    /// each source of the flag (docs/formats/maps.md#chunks-in-the-base-plugin): a script's battle flag, an npc's, an encounter's flag B.
-    /// The Goblin Ambush's loss holds the field 120 frames (<c>Combat.StateDefeatWait</c>, <c>0x80022998</c>, comparing with <c>0x78</c>),
-    /// shows <paramref name="sparedLine"/> (<see cref="SparedLine"/>) and wakes at 6:00 the next day (<c>Combat.StateDefeat</c>, <c>0x80022590</c>,
-    /// through <c>World.SetDate</c>, <c>0x8007B914</c>).
+    /// Ambush's hold on Alaron (<c>Combat.Init</c>, <c>Combatant.ShadowFightTrick</c>). The importer puts them on each source of the flag
+    /// (docs/formats/maps.md#chunks-in-the-base-plugin): a script's battle flag, an npc's, an encounter's flag B. The Goblin Ambush's heal,
+    /// quiet win and spared loss are the base plugin's Lua on its battle's events (<see cref="TriggerImporter.GoblinAmbush"/>).
     /// </summary>
-    /// <param name="sparedLine">The Goblin Ambush's loss's line, <see cref="SparedLine"/>; none without the ROM's strings.</param>
-    internal static IReadOnlyDictionary<int, BattleRules> BattleRules(EngineTables tables, string? sparedLine = null)
+    internal static IReadOnlyDictionary<int, BattleRules> BattleRules(EngineTables tables)
     {
         RecordId At(int place) => EntityAt(tables, place);
         return new Dictionary<int, BattleRules>
         {
-            [GoblinAmbush] = new(Flee: FleeSay.Forbids, NonLethal: true, WinsQuietly: true, Speaker: At(AlaronPlace),
-                HealsLeader: true, KeelOver: new KeelOver(At(AlaronPlace), KeelOverHits), SparedLine: sparedLine, SparedFrames: 120, Wakes: 6),
+            [GoblinAmbush] = new(Flee: FleeSay.Forbids, KeelOver: new KeelOver(At(AlaronPlace), KeelOverHits)),
             [5250] = new(Flee: FleeSay.Allows),
             [3749] = new(Flee: FleeSay.Allows),
         };
@@ -53,8 +49,8 @@ internal static class CombatImporter
     internal const int GoblinAmbush = 978;
 
     /// <summary>
-    /// The line a non-lethal loss shows over the party's, the speaker's own (<c>TurnOrder.Defeat</c>): the combat strings' <c>0x74</c>,
-    /// line 29.
+    /// The line Alaron says over the party's as the Goblin Ambush is lost, under his portrait (<c>TurnOrder.Defeat</c>, <c>0x8006A780</c>): the
+    /// combat strings' <c>0x74</c>, line 29, which the base plugin's trigger on its <c>battle.lost</c> gives its handler.
     /// </summary>
     internal static string SparedLine(GameDb db) => DialogueText.Unescape(db.Strings[RomStringTable.Combat][0x74 / 4]);
 

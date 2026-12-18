@@ -177,7 +177,7 @@ public enum BattleOutcome
     /// <summary>Lost (state 13, then 21): the game over script.</summary>
     Lost,
 
-    /// <summary>Lost, but not the game's end (<see cref="BattleRules.NonLethal"/>): trek the next morning.</summary>
+    /// <summary>Lost, but not the game's end, a trigger on <c>battle.lost</c> having spared it (<see cref="ScriptOp.BattleSpare"/>): trek.</summary>
     Spared,
 
     /// <summary>Fled (state 20): trek at the farthest breadcrumb.</summary>
@@ -193,42 +193,17 @@ public enum BattleOutcome
 /// <summary>
 /// A battle's own rules (docs/systems/combat.md#a-battles-own-rules), on what starts it: a script's <see cref="ScriptRecord.BattleRules"/>, an npc's or an encounter's
 /// <see cref="PartyObject.BattleRules"/>. The original keys them by the battle's encounter flag (<c>Combat.ApplyFleeRuleByFlag</c>,
-/// <c>0x800D26A0</c>; <c>Combat.NonLethal</c>, <c>0x800DA0DC</c>; <c>Combat.Exit</c>'s branch, <c>0x80023060</c>), which is the one
-/// its source gives, so the importer puts them on each source of that flag: the Goblin Ambush's (978) on script <c>0x0365</c> and its
-/// three npcs, Lugash's (5250) on script <c>0x04D1</c>, the Marquis's (3749) on his npc.
+/// <c>0x800D26A0</c>; <c>Combat.Init</c>, <c>0x80022D1C</c>), which is the one its source gives, so the importer puts them on each source
+/// of that flag: the Goblin Ambush's (978) on script <c>0x0365</c> and its three npcs, Lugash's (5250) on script <c>0x04D1</c>, the
+/// Marquis's (3749) on his npc. The Goblin Ambush's other rules, its heal, its quiet win and its spared loss, are the base plugin's Lua
+/// on the battle's events (docs/systems/events.md#the-base-plugins).
 /// </summary>
 /// <param name="Flee">
 /// Whether the party can flee, with the last word over the bosses' (<c>Combat.ApplyFleeRuleByFlag</c>): the Goblin Ambush forbids it,
 /// Lugash's and the Marquis's fights allow it. Left out, it's the battle's source's and its enemies'.
 /// </param>
-/// <param name="NonLethal">
-/// Losing isn't the game's end: the party's defeat line has <paramref name="SparedLine"/> over it, then after <paramref name="SparedFrames"/>
-/// the screen fades, the encounter flag is set, the party fought is remembered, and the clock goes on to <paramref name="Wakes"/> the next
-/// day (<c>Combat.StateDefeat</c>, <c>0x80022590</c>); then trek.
-/// </param>
-/// <param name="WinsQuietly">A win shows no victory line (<c>TurnOrder.Victory</c>).</param>
-/// <param name="Speaker">Whose portrait the non-lethal defeat line shows: Alaron.</param>
-/// <param name="HealsLeader">The party's first member is healed in full as the battle starts (<c>Combat.Init</c>, <c>0x80022D1C</c>).</param>
 /// <param name="KeelOver">A member who keels over after so many hits rather than dying (<c>Combatant.ShadowFightTrick</c>, <c>0x80065DCC</c>).</param>
-/// <param name="SparedLine">
-/// A non-lethal loss's line, held for good under <paramref name="Speaker"/>'s portrait over the party's (<c>TurnOrder.Defeat</c>): the
-/// Goblin Ambush's is the combat strings' <c>0x74</c>. With none, the party's line alone.
-/// </param>
-/// <param name="SparedFrames">
-/// The frames a non-lethal loss holds the field before the screen fades (<c>Combat.StateDefeatWait</c>, <c>0x80022998</c>): 120, 1.0's,
-/// unless it says.
-/// </param>
-/// <param name="Wakes">
-/// The hour of the next day a non-lethal loss moves the clock on to, whatever the hour (<c>World.SetDate</c>, <c>0x8007B914</c>): the Goblin
-/// Ambush's 6. With none, the clock stays where it is.
-/// </param>
-public sealed record BattleRules(FleeSay? Flee = null, bool NonLethal = false, bool WinsQuietly = false, [property: RefersTo(RecordTypes.Entity)] RecordId? Speaker = null,
-    bool HealsLeader = false, KeelOver? KeelOver = null, string? SparedLine = null, int SparedFrames = BattleRules.DefaultSparedFrames,
-    int? Wakes = null)
-{
-    /// <summary>The frames a non-lethal loss holds when its rules don't say: 1.0's 120 (<c>Combat.StateDefeatWait</c>, <c>0x80022998</c>).</summary>
-    public const int DefaultSparedFrames = 120;
-}
+public sealed record BattleRules(FleeSay? Flee = null, KeelOver? KeelOver = null);
 
 /// <summary>
 /// A member held up in a battle with its own rules (<c>Combatant.ShadowFightTrick</c>, <c>0x80065DCC</c>, the Goblin Ambush's hold on

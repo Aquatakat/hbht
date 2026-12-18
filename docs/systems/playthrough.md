@@ -174,7 +174,7 @@ The step is done once trek has had the controls for a second after the use, so w
 
 **No blasts.** The members' blast spells are taken from their AI's action slots (`CastsBlasts` gives them back). The AI aims a Fireball at the opponents' midst, whoever of its own side stands there, and a count that catches more of its own side wraps the score byte to the best of all ([combat-ai](combat-ai.md)), so a member's Fireball takes the party with it.
 
-**Losing.** A battle is lost as the original loses one: every member down, or Alaron dead (`TurnOrder.Advance`, `Combat.Defeat`), with the game over's script following. A non-lethal battle ends `Spared` and isn't a loss. To rewind:
+**Losing.** A battle is lost as the original loses one: every member down, or Alaron dead (`TurnOrder.Advance`, `Combat.Defeat`), with the game over's script following. A battle a trigger spares (the Goblin Ambush, [events](events.md#inside-a-battle)) ends `Spared` and isn't a loss. To rewind:
 
 1. As trek cues a battle, on its last tick before `BeginBattle` (`IBattlePolicy.Cued`), the pilot notes the player's place and keeps a save.
 2. On a loss, the host starts again on that save once the tick is over (`HeadlessHost.Restart`), and cues the same setup.

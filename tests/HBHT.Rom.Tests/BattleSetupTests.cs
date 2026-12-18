@@ -85,15 +85,12 @@ public sealed class BattleSetupTests(Na10Import fixture)
     {
         var game = Core.GameState.NewGame(Set);
         var strings = Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Key == "Combat");
-        var script = Set.Get<ScriptRecord>(RecordId.Hex(RecordTypes.Script, 0x0365)).BattleRules!;
-        var npcs = Set.All<ChunkRecord>(RecordTypes.Chunk).SelectMany(c => c.Objects.OfType<NpcObject>())
-            .Where(n => n.Won == RecordId.Decimal(RecordTypes.Flag, 978)).Select(n => n.BattleRules!).ToList();
-        Assert.Equal(3, npcs.Count);
-        foreach (var rules in npcs.Prepend(script))
-        {
-            // Battle.SparedLine (the combat strings' 0x74), Battle.SparedFrames, and GameState.WakeNextMorning's 6:00.
-            Assert.Equal((strings.Lines[0x74 / 4], 120, 6), (rules.SparedLine, rules.SparedFrames, rules.Wakes));
-        }
+        // The spared line, the combat strings' 0x74, is what the trigger on the ambush's battle.lost gives its handler, under Alaron's
+        // portrait, which it declares it reads.
+        var lost = Assert.Single(Set.All<TriggerRecord>(RecordTypes.Trigger), t => t.On == BattleEvents.Lost && t.Subject == RecordId.Decimal(RecordTypes.Flag, 978));
+        var handler = Assert.IsType<ScriptOp.Lua>(Assert.Single(lost.Do));
+        Assert.Equal(strings.Lines[0x74 / 4], handler.Args!["line"]);
+        Assert.Equal([RecordId.Hex(RecordTypes.Entity, 0x023F)], handler.Reads);
 
         // WakeNextMorning as it was, at each hour of a year.
         var clock = game.Clock;
@@ -101,7 +98,7 @@ public sealed class BattleSetupTests(Na10Import fixture)
         {
             clock.Time = time;
             var old = (uint)((time - time % Core.Calendar.GameClock.Day + Core.Calendar.GameClock.Day + 6 * (ulong)Core.Calendar.GameClock.Hour) % clock.Year);
-            game.WakeNextDay(script.Wakes!.Value);
+            game.WakeNextDay(6);
             Assert.Equal(old, clock.Time);
         }
     }

@@ -136,6 +136,8 @@ public sealed class Triggers
                     _problems.Add($"{trigger.Id} has {op.Name} on {trigger.On}, after which trek doesn't come back, so it's passed over.");
                 else if ((op.Use & OpUse.InBattle) == 0 && GameEvents.InBattle.Contains(trigger.On))
                     _problems.Add($"{trigger.Id} has {op.Name} on {trigger.On}, inside a battle, where it would change what the battle plays with, so it's passed over.");
+                else if (BattleEvents.Refuses(op, trigger.On) is { } refused)
+                    _problems.Add($"{trigger.Id}: {refused} It's passed over.");
             }
         }
         _byEvent = all.ToLookup(t => t.On);
@@ -156,7 +158,10 @@ public sealed class Triggers
     /// <param name="show">Where a <c>message.show</c>'s text goes. None shows nothing, and says so.</param>
     /// <param name="outcome">How the battle ended, on <see cref="GameEvents.BattleEnded"/>, for <see cref="ScriptOp.CheckOutcome"/>.</param>
     /// <param name="returnTo">Where a <c>trek.returnTo</c> goes, where trek comes back after the event. None passes over it, and says so.</param>
-    /// <param name="battle">The battle an event inside one is fired in (<see cref="GameEvents.InBattle"/>), which <c>check.round</c> and <c>check.enemy</c> read.</param>
+    /// <param name="battle">
+    /// The battle an event inside one is fired in (<see cref="GameEvents.InBattle"/>), which <c>check.round</c> and <c>check.enemy</c> read,
+    /// and the battle's own ops act on (<see cref="ScriptOp.OnlyOn"/>).
+    /// </param>
     /// <param name="combatant">The combatant the event is about, which <c>check.subjectSide</c> reads.</param>
     public ScriptOp? Fire(GameState game, string name, RecordId? subject, Action<string> warn, IScriptHost? host = null,
         Action<string>? show = null, BattleOutcome outcome = BattleOutcome.None, Action<ScriptOp.TrekReturnTo>? returnTo = null,
@@ -197,7 +202,10 @@ public sealed class Triggers
         {
             if (trigger.Subject is { } about && about != subject)
                 continue;
-            if (trigger.If is { } conditions && !conditions.All(c => Holds(game, ops, subject, outcome, text, battle, combatant, c, call)))
+            // A loss an earlier trigger has spared reads as spared to the rest.
+            var now = name == BattleEvents.Lost && battle is { Spared: true } ? BattleOutcome.Spared : outcome;
+            call = call with { Outcome = now };
+            if (trigger.If is { } conditions && !conditions.All(c => Holds(game, ops, subject, now, text, battle, combatant, c, call)))
                 continue;
             wentOff++;
             foreach (var op in trigger.Do)
@@ -218,7 +226,12 @@ public sealed class Triggers
                         warn($"{trigger.Id}: {one.Name ?? "an op this build doesn't know"} can't run on {name}, inside a battle, and is passed over.");
                         continue;
                     }
-                    Apply(game, ops, trigger, one, warn, show, returnTo);
+                    if (BattleEvents.Refuses(one, name) is { } refused)
+                    {
+                        warn($"{trigger.Id}: {refused} It's passed over.");
+                        continue;
+                    }
+                    Apply(game, ops, trigger, one, warn, show, returnTo, battle);
                 }
             }
         }
@@ -265,11 +278,12 @@ public sealed class Triggers
 
     /// <summary>
     /// Does an op on the game's state: one a node's effect runs (<see cref="ScriptOps.Effect"/>), or a True Name, which the
-    /// member's sheet keeps and a save with it, a member's heal or stat put back, or a message, shown where the event was fired, or
-    /// where trek comes back, handed to <paramref name="returnTo"/>.
+    /// member's sheet keeps and a save with it, a member's heal or stat put back, a message, shown where the event was fired, where
+    /// trek comes back, handed to <paramref name="returnTo"/>, or what the battle the event is fired in is asked
+    /// (<paramref name="battle"/>), which it reads as the firing returns.
     /// </summary>
     private static void Apply(GameState game, ScriptOps ops, TriggerRecord trigger, ScriptOp op, Action<string> warn, Action<string>? show,
-        Action<ScriptOp.TrekReturnTo>? returnTo)
+        Action<ScriptOp.TrekReturnTo>? returnTo, Combat.Battle? battle)
     {
         switch (op)
         {
@@ -306,6 +320,26 @@ public sealed class Triggers
                     show(message.Text);
                 else
                     warn($"{trigger.Id}: message.show has nowhere to show its text on {trigger.On}.");
+                break;
+            case ScriptOp.BattleHeal or ScriptOp.BattleLockLine or ScriptOp.BattleVictoryLine or ScriptOp.BattleSpare or ScriptOp.BattleHold
+                when battle is null:
+                warn($"{trigger.Id}: {op.Name} on {trigger.On} has no battle to act on, and is passed over.");
+                break;
+            case ScriptOp.BattleHeal heal:
+                if (!battle!.Heal(heal.Member, heal.Amount))
+                    warn($"{trigger.Id}: battle.heal finds {heal.Member?.ToString() ?? "the party's leader"} fallen or not fighting, and heals no one.");
+                break;
+            case ScriptOp.BattleLockLine line:
+                battle!.LockLine(line.Text, line.Speaker);
+                break;
+            case ScriptOp.BattleVictoryLine victory:
+                battle!.SetVictoryLine(victory.Text);
+                break;
+            case ScriptOp.BattleSpare spare:
+                battle!.Spare(spare.Wakes);
+                break;
+            case ScriptOp.BattleHold hold:
+                battle!.HoldFor(hold.Frames);
                 break;
             default:
                 warn($"{trigger.Id}: {op.Name ?? "an op this build doesn't know"} isn't an op a trigger can run.");

@@ -135,7 +135,7 @@ public sealed class LuaHost
         var seed = _random.Seed;
         try
         {
-            var returned = _sandbox.Run(file.Code!, op.Handler, Argument(call));
+            var returned = _sandbox.Run(file.Code!, op.Handler, Argument(call, op.Args));
             var value = 0;
             if (call.Place == OpUse.Condition && !TryValue(returned, out value, out var why))
                 return Undo(op, file.Plugin, seed, why);
@@ -223,8 +223,8 @@ public sealed class LuaHost
         }
     }
 
-    /// <summary>The handler's argument: what the op runs on, a fresh table each call.</summary>
-    private static LuaTable Argument(LuaCall call)
+    /// <summary>The handler's argument: what the op runs on, and the op's <paramref name="args"/>, a fresh table each call.</summary>
+    private static LuaTable Argument(LuaCall call, IReadOnlyDictionary<string, string>? args)
     {
         var t = new LuaTable();
         t["place"] = call.Place switch
@@ -250,6 +250,13 @@ public sealed class LuaHost
             t["script"] = script.ToString();
         if (call.Node is { } node)
             t["node"] = node;
+        if (args is { Count: > 0 })
+        {
+            var given = new LuaTable();
+            foreach (var (key, value) in args.OrderBy(a => a.Key, StringComparer.Ordinal))
+                given[key] = value;
+            t["args"] = given;
+        }
         return t;
     }
 
@@ -271,7 +278,10 @@ public sealed class LuaHost
     private Running Now(LuaFunctionExecutionContext c) =>
         _running ?? throw LuaSandbox.Error(c, "the game's API is only there while a handler runs");
 
-    /// <summary>The API's tables, as the sandbox locks them: <c>flag</c>, <c>party</c> and <c>message</c>, named as the ops they run are.</summary>
+    /// <summary>
+    /// The API's tables, as the sandbox locks them: <c>flag</c>, <c>party</c>, <c>message</c> and <c>battle</c>, named as the ops they run
+    /// are.
+    /// </summary>
     private Dictionary<string, LuaTable> Api()
     {
         var flag = new LuaTable
@@ -335,8 +345,62 @@ public sealed class LuaHost
                 return c.Return();
             }),
         };
-        return new() { ["flag"] = flag, ["party"] = party, ["message"] = message };
+        var battle = new LuaTable
+        {
+            ["heal"] = Function("battle.heal", c =>
+            {
+                RecordId? member = Given(c, 0) ? Id(c, 0, RecordTypes.Entity, "battle.heal", write: true) : null;
+                int? amount = null;
+                if (Given(c, 1))
+                {
+                    var n = LuaSandbox.IntegerArgument(c, 1, "battle.heal");
+                    if (n is < 1 or > int.MaxValue)
+                        throw LuaSandbox.Error(c, $"bad argument #2 to 'battle.heal' (hit points from 1 expected, got {n})");
+                    amount = (int)n;
+                }
+                Ask(c, new ScriptOp.BattleHeal(member, amount));
+                return c.Return();
+            }),
+            ["lockLine"] = Function("battle.lockLine", c =>
+            {
+                var text = LuaSandbox.StringArgument(c, 0, "battle.lockLine");
+                RecordId? speaker = Given(c, 1) ? Id(c, 1, RecordTypes.Entity, "battle.lockLine", write: false) : null;
+                Ask(c, new ScriptOp.BattleLockLine(text, speaker));
+                return c.Return();
+            }),
+            ["victoryLine"] = Function("battle.victoryLine", c =>
+            {
+                var text = Given(c, 0) ? LuaSandbox.StringArgument(c, 0, "battle.victoryLine") : null;
+                Ask(c, new ScriptOp.BattleVictoryLine(text));
+                return c.Return();
+            }),
+            ["spare"] = Function("battle.spare", c =>
+            {
+                int? wakes = null;
+                if (Given(c, 0))
+                {
+                    var hour = LuaSandbox.IntegerArgument(c, 0, "battle.spare");
+                    if (hour is < 0 or > 23)
+                        throw LuaSandbox.Error(c, $"bad argument #1 to 'battle.spare' (an hour from 0 to 23 expected, got {hour})");
+                    wakes = (int)hour;
+                }
+                Ask(c, new ScriptOp.BattleSpare(wakes));
+                return c.Return();
+            }),
+            ["hold"] = Function("battle.hold", c =>
+            {
+                var frames = LuaSandbox.IntegerArgument(c, 0, "battle.hold");
+                if (frames is < 0 or > int.MaxValue)
+                    throw LuaSandbox.Error(c, $"bad argument #1 to 'battle.hold' (frames from 0 expected, got {frames})");
+                Ask(c, new ScriptOp.BattleHold((int)frames));
+                return c.Return();
+            }),
+        };
+        return new() { ["flag"] = flag, ["party"] = party, ["message"] = message, ["battle"] = battle };
     }
+
+    /// <summary>Whether argument <paramref name="i"/> is given, and not nil.</summary>
+    private static bool Given(LuaFunctionExecutionContext c, int i) => i < c.ArgumentCount && c.GetArgument(i).Type != LuaValueType.Nil;
 
     private static LuaFunction Function(string name, Func<LuaFunctionExecutionContext, int> body) =>
         new(name, (c, ct) => new ValueTask<int>(body(c)));
@@ -373,6 +437,8 @@ public sealed class LuaHost
             throw LuaSandbox.Error(c, $"{op.Name} can't run in {now.Call.Where}");
         if (now.Call.InBattle && (op.Use & OpUse.InBattle) == 0)
             throw LuaSandbox.Error(c, $"{op.Name} can't run in {now.Call.Where}: it would change what the battle plays with");
+        if (BattleEvents.Refuses(op, now.Call.Event) is { } refused)
+            throw LuaSandbox.Error(c, refused);
         now.Ops.Add(op);
     }
 

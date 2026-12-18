@@ -689,15 +689,14 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         var (session, host) = Start();
         var ambush = RecordId.Decimal(RecordTypes.Flag, 978);
         var (battle, id, _) = RatBattle(session, host, ambush);
-        Assert.True(battle.NonLethal);
         var game = session.Game;
         var day = game.Clock.Time / Core.Calendar.GameClock.Day;
 
-        // Alaron's fall holds 120 frames before the fade.
+        // Alaron's fall is spared and holds 120 frames before the fade.
         Kill(battle, battle.Current!);
         battle.EndTurn(battle.Current!);
-        Assert.Equal(CombatState.DefeatWait, battle.State);
-        for (var i = 0; i < battle.Rule!.SparedFrames * Cadence.FrameTicks - 1; i++)
+        Assert.Equal((CombatState.DefeatWait, true, 120), (battle.State, battle.Spared, battle.HoldFrames));
+        for (var i = 0; i < 120 * Cadence.FrameTicks - 1; i++)
             Tick(session);
         Assert.Equal(CombatState.DefeatWait, battle.State);
         Tick(session);

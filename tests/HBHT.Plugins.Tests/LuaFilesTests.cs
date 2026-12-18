@@ -86,11 +86,11 @@ public sealed class LuaFilesTests : IDisposable
     }
 
     [Fact]
-    public void ADeclarationNamesFlagsAndItemsThatAreThere()
+    public void ADeclarationNamesFlagsItemsAndEntitiesThatAreThere()
     {
         var set = Load("""
             [{ "id": "mymod:trigger/0", "on": "game.started", "do": [
-                { "op": "lua", "file": "mymod:quest.lua", "handler": "go", "reads": ["aidyn:entity/0x0001"], "writes": ["mymod:flag/nope"] }
+                { "op": "lua", "file": "mymod:quest.lua", "handler": "go", "reads": ["aidyn:stat/0"], "writes": ["mymod:flag/nope"] }
               ] }]
             """, ("quest.lua", "function go() end"));
 

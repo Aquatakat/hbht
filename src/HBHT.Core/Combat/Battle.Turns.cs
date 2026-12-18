@@ -178,10 +178,10 @@ public sealed partial class Battle
     {
         if (State is CombatState.Victory or CombatState.Defeat)
             return;
-        if (_rules.Loses == BattleLoss.Leader && Game.Party.Leader is { IsDead: true })
+        if (_rules.Loses == BattleLoss.Leader && Game.Party.Leader is { IsDead: true } leader)
         {
+            NotifyLost(Combatants.FirstOrDefault(c => !c.Hostile && c.Sheet == leader));
             Lose();
-            NotifyLost();
             return;
         }
         if (Current is { } last && !last.Sheet.IsDead && !last.Gone && !last.Freed)
@@ -277,25 +277,23 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// The party has fallen (<c>TurnOrder.Defeat</c>, <c>0x8006A780</c>): state 13, and the battle's lost (<see cref="Lose"/>); then
-    /// the party's line, and in a non-lethal battle its rules' line over it (<see cref="BattleRules.SparedLine"/>), for good, under the
-    /// speaker's portrait.
+    /// The party has fallen (<c>TurnOrder.Defeat</c>, <c>0x8006A780</c>): state 13, the party's line, then <c>battle.lost</c>, whose
+    /// triggers may spare it, hold the field and hold a line over the party's under a speaker's portrait, as the base plugin's do for the
+    /// Goblin Ambush; then the battle's lost (<see cref="Lose"/>).
     /// </summary>
     private void Defeat()
     {
         State = CombatState.Defeat;
-        Lose();
-        if (Current is null)
-            return;
-        Write(CombatText(PartyIncapacitated));
-        if (NonLethal && Rule!.SparedLine is { } line)
-            Lines.Lock(line, Rule.Speaker);
+        if (Current is not null)
+            Write(CombatText(PartyIncapacitated));
         NotifyLost();
+        Lose();
     }
 
     /// <summary>
     /// The battle is won (<c>TurnOrder.Victory</c>, <c>0x8006A804</c>): the bosses' flags and the rewards (<see cref="TallyRewards"/>)
-    /// at once, state 12, the screen fading out, and the victory line but in a battle that keeps it quiet (the Goblin Ambush).
+    /// at once, state 12 and the screen fading out; then <c>battle.won</c>, whose triggers may change the victory line or keep it quiet, as
+    /// the base plugin's do for the Goblin Ambush, and the line.
     /// </summary>
     private void Win()
     {
@@ -303,9 +301,10 @@ public sealed partial class Battle
         TallyRewards();
         State = CombatState.Victory;
         Fade.Out(FadePerTick);
-        if (Current is not null && Rule is not { WinsQuietly: true })
-            Write(CombatText(Victorious));
+        _victoryLine = CombatText(Victorious);
         Notify(BattleEvents.Won, About, outcome: BattleOutcome.Won);
+        if (Current is not null && _victoryLine is { } line)
+            Write(line);
     }
 
     /// <summary>

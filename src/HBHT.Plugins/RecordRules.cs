@@ -210,6 +210,8 @@ internal static class RecordRules
                         yield return ($"do[{i}]", problem);
                     if ((trigger.Do[i].Use & OpUse.Trigger) != 0 && (trigger.Do[i].Use & OpUse.InBattle) == 0 && BattleEvents.All.Contains(trigger.On))
                         yield return ($"do[{i}]", $"{trigger.Do[i].Name} can't run on {trigger.On}, inside a battle: only an op that changes nothing the battle plays with can.");
+                    if (BattleEvents.Refuses(trigger.Do[i], trigger.On) is { } refused)
+                        yield return ($"do[{i}]", refused);
                 }
                 break;
         }
@@ -243,5 +245,17 @@ internal static class RecordRules
                 ? ": it needs a stage, an actor or a running script." : ".");
         if (op is ScriptOp.CameraMove move && (move.Mark is null) == (move.Entity is null))
             yield return $"{op.Name} needs a mark or an entity, and not both.";
+        switch (op)
+        {
+            case ScriptOp.BattleSpare { Wakes: < 0 or >= 24 }:
+                yield return "The party wakes at an hour of the day, 0 to 23.";
+                break;
+            case ScriptOp.BattleHold { Frames: < 0 }:
+                yield return "A battle holds its field 0 frames or more.";
+                break;
+            case ScriptOp.BattleHeal { Amount: < 1 }:
+                yield return "A heal is of 1 hit point or more, or with no amount in full.";
+                break;
+        }
     }
 }

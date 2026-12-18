@@ -543,7 +543,7 @@ public sealed class GameState : IScriptWorld
 
     /// <summary>
     /// The clock goes on to <paramref name="hour"/> the next day, whatever the hour (<c>World.SetDate</c>, <c>0x8007B914</c>, as a
-    /// non-lethal battle is lost, <see cref="BattleRules.Wakes"/>): the weather may change, and the flags over them are out of date. No
+    /// Goblin Ambush is spared, <see cref="ScriptOp.BattleSpare.Wakes"/>): the weather may change, and the flags over them are out of date. No
     /// effects age, and time played doesn't move on.
     /// </summary>
     public void WakeNextDay(int hour)

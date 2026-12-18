@@ -90,7 +90,7 @@ public enum CombatState
 
     // 27, 1.0's Start in any state but a turn (Combat.StatePauseRequested, keeping the state at 0x800D94D4), is the port's short pause, outside the rules.
 
-    /// <summary>120 frames, then <see cref="Defeat"/> (<c>Combat.StateDefeatWait</c>).</summary>
+    /// <summary>The loss's hold, the Goblin Ambush's 120 frames, then <see cref="Defeat"/> (<c>Combat.StateDefeatWait</c>).</summary>
     DefeatWait = 28,
 
     /// <summary>The Shadow vanishes without the Horn: "The Shadow dissipates" held for 60 frames.</summary>

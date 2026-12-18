@@ -32,8 +32,10 @@ public sealed partial class GameSessionTests
     {
         var triggers = new Triggers(Data.Set);
         Assert.Empty(triggers.Problems);
-        // Every event but those inside a battle, which the base listens to none of (docs/systems/events.md#inside-a-battle).
-        Assert.Equal(GameEvents.All.Except(GameEvents.InBattle).Order(), Data.Set.All<TriggerRecord>(RecordTypes.Trigger).Select(t => t.On).Distinct().Order());
+        // Every event but round.ended, combatant.died and battle.fled, inside a battle: the Goblin Ambush's handlers are on the others
+        // (docs/systems/events.md#the-base-plugins).
+        Assert.Equal(GameEvents.All.Except([BattleEvents.RoundEnded, BattleEvents.CombatantDied, BattleEvents.Fled]).Order(),
+            Data.Set.All<TriggerRecord>(RecordTypes.Trigger).Select(t => t.On).Distinct().Order());
     }
 
     [Fact]

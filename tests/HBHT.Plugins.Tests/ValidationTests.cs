@@ -167,6 +167,43 @@ public sealed class ValidationTests : IDisposable
         Assert.Contains("party.heal can't run on battle.won, inside a battle", problem.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The battle's own ops (docs/systems/events.md#inside-a-battle) run only on the events where the battle can still do as they say, with
+    /// values it can play: a mod's scripted fight written as triggers alone is clean, and each misplaced or impossible op is its problem.
+    /// </summary>
+    [Fact]
+    public void TheBattlesOwnOpsAreProblemsOffTheEventsWhereTheBattleCanStillDoAsTheySay()
+    {
+        var set = PluginSet.Load([Base(), _temp.Add("mymod", ["aidyn"], ("triggers.json", """
+            [
+              { "id": "mymod:trigger/0", "on": "battle.started", "do": [{ "op": "battle.heal" }, { "op": "battle.heal", "member": "aidyn:entity/0x0099", "amount": 5 }] },
+              { "id": "mymod:trigger/1", "on": "battle.won", "do": [{ "op": "battle.victoryLine", "text": "Well fought." }] },
+              { "id": "mymod:trigger/2", "on": "battle.lost",
+                "do": [{ "op": "battle.spare", "wakes": 0 }, { "op": "battle.hold", "frames": 0 }, { "op": "battle.lockLine", "text": "Not yet...", "speaker": "aidyn:entity/0x0099" }] },
+              { "id": "mymod:trigger/3", "on": "battle.lost", "do": [{ "op": "battle.spare" }] },
+              { "id": "mymod:trigger/4", "on": "battle.won", "do": [{ "op": "battle.spare" }, { "op": "battle.hold", "frames": -1 }, { "op": "party.heal", "member": "aidyn:entity/0x0099" }] },
+              { "id": "mymod:trigger/5", "on": "battle.ended",
+                "do": [{ "op": "battle.heal", "amount": 0 }, { "op": "battle.victoryLine" }, { "op": "battle.spare", "wakes": 24 }] }
+            ]
+            """))]);
+
+        Assert.Equal(
+        [
+            ("mymod:trigger/4", "do[0]", "battle.spare runs only on battle.lost, where the battle can still do as it says, not on battle.won."),
+            ("mymod:trigger/4", "do[1]", "A battle holds its field 0 frames or more."),
+            ("mymod:trigger/4", "do[1]", "battle.hold runs only on battle.lost, where the battle can still do as it says, not on battle.won."),
+            ("mymod:trigger/4", "do[2]", "party.heal can't run on battle.won, inside a battle: only an op that changes nothing the battle plays with can."),
+            ("mymod:trigger/5", "do[0]", "A heal is of 1 hit point or more, or with no amount in full."),
+            ("mymod:trigger/5", "do[0]", "battle.heal acts on the battle an event inside one is fired in, and battle.ended isn't one."),
+            ("mymod:trigger/5", "do[1]", "battle.victoryLine runs only on battle.won, where the battle can still do as it says, not on battle.ended."),
+            ("mymod:trigger/5", "do[2]", "The party wakes at an hour of the day, 0 to 23."),
+            ("mymod:trigger/5", "do[2]", "battle.spare runs only on battle.lost, where the battle can still do as it says, not on battle.ended."),
+        ],
+            set.ValidateHeld().Problems.Select(p => (p.Record.ToString(), p.Path, p.Message)).OrderBy(p => p.Item1, StringComparer.Ordinal)
+                .ThenBy(p => p.Path, StringComparer.Ordinal).ThenBy(p => p.Message, StringComparer.Ordinal));
+        Assert.All(set.ValidateHeld().Problems, p => Assert.Equal("mymod", p.Plugin));
+    }
+
     [Fact]
     public void LoadInstalledCheckedRefusesASetWithProblems()
     {
@@ -335,11 +372,11 @@ public sealed class ValidationTests : IDisposable
     }
 
     /// <summary>
-    /// What a battle's spawns, fleeing and spared loss, an ally's letter and map objects' memory ask of their fields (docs/systems/combat.md#the-arenas,
+    /// What a battle's spawns, an ally's letter and map objects' memory ask of their fields (docs/systems/combat.md#the-arenas,
     /// saves.md#map-objects-memory).
     /// </summary>
     [Fact]
-    public void SpawnsSparedLossesAndMemoriesTheCoreCantPlayAreProblems()
+    public void SpawnsAndMemoriesTheCoreCantPlayAreProblems()
     {
         var bad = Combats.Rules(RecordId.Parse("aidyn:entity/0x02BB")) with
         {
@@ -361,7 +398,6 @@ public sealed class ValidationTests : IDisposable
               { "id": "aidyn:game/0", "help": "aidyn:script/0x0001",
                 "memory": { "slots": 20, "lines": 0, "checks": 10, "opened": 10, "beaten": 128, "putOut": 16 } },
               { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation",
-                "battleRules": { "sparedLine": "Spared.", "sparedFrames": -1, "wakes": 24 },
                 "nodes": [{ "index": 0, "kind": "Line", "setup": [{ "op": "battle.pace", "pace": 4 }] }] }
             ]
             """)), _temp.Add("mymod", ["aidyn"], ("combat.json", Json(bad)))]);
@@ -373,9 +409,6 @@ public sealed class ValidationTests : IDisposable
             ("aidyn:game/0", "memory.beaten"),
             ("aidyn:game/0", "memory.lines"),
             ("aidyn:game/0", "memory.slots"),
-            ("aidyn:script/0x0001", "battleRules"),
-            ("aidyn:script/0x0001", "battleRules.sparedFrames"),
-            ("aidyn:script/0x0001", "battleRules.wakes"),
             ("aidyn:script/0x0001", "nodes[0].setup[0]"),
             ("mymod:combat/1", "spawns.ambush"),
             ("mymod:combat/1", "spawns.approaches[0].enemies"),
@@ -388,11 +421,6 @@ public sealed class ValidationTests : IDisposable
         ],
             set.ValidateHeld().Problems.Select(p => (p.Record.ToString(), p.Path)).Distinct()
                 .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
-
-        // A mod's spared loss that says no more holds 1.0's 120 frames, shows the party's line alone and leaves the clock be.
-        var spared = System.Text.Json.JsonSerializer.Deserialize<BattleRules>("""{ "nonLethal": true }""", PluginJson.Options)!;
-        Assert.Equal((true, null, BattleRules.DefaultSparedFrames, null), (spared.NonLethal, spared.SparedLine, spared.SparedFrames, spared.Wakes));
-        Assert.Equal(120, BattleRules.DefaultSparedFrames);
     }
 
     /// <summary>

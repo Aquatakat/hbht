@@ -49,19 +49,25 @@ public sealed partial class Battle
     /// <summary>The battle's own rules, from what started it (<see cref="BattleSetup.Rules"/>): the Goblin Ambush's.</summary>
     public BattleRules? Rule => Setup.Rules;
 
-    /// <summary>Whether losing isn't the game's end (<c>Combat.NonLethal</c>, <c>0x800DA0DC</c>).</summary>
-    public bool NonLethal => Rule is { NonLethal: true };
+    /// <summary>
+    /// Whether the loss isn't the game's end, a trigger on <c>battle.lost</c> having spared it (<see cref="ScriptOp.BattleSpare"/>, as 1.0
+    /// does the Goblin Ambush's, <c>Combat.NonLethal</c>, <c>0x800DA0DC</c>).
+    /// </summary>
+    public bool Spared { get; private set; }
 
-    /// <summary>Ticks in the non-lethal defeat's hold (<c>Combat.IdleFrames</c>).</summary>
+    /// <summary>The frames a loss holds the field before the fade (<see cref="ScriptOp.BattleHold"/>): none unless a trigger on <c>battle.lost</c> asks.</summary>
+    public int HoldFrames { get; private set; }
+
+    /// <summary>Ticks in the loss's hold (<c>Combat.IdleFrames</c>).</summary>
     private int _defeatWait;
 
     /// <summary>
-    /// The battle is lost (<c>Combat.Defeat</c>, <c>0x80023F98</c>): state 13 and the screen fading out, or in a non-lethal battle
-    /// state 28, which holds a while first.
+    /// The battle is lost (<c>Combat.Defeat</c>, <c>0x80023F98</c>), once <c>battle.lost</c>'s triggers have had their say: state 13 and the
+    /// screen fading out, or with a hold asked for state 28, which holds a while first.
     /// </summary>
     private void Lose()
     {
-        if (NonLethal)
+        if (HoldFrames > 0)
         {
             State = CombatState.DefeatWait;
             _defeatWait = 0;
@@ -70,8 +76,11 @@ public sealed partial class Battle
         EnterDefeat();
     }
 
-    /// <summary><c>battle.lost</c>, as the loss is decided: lost, or spared in a non-lethal battle.</summary>
-    private void NotifyLost() => Notify(BattleEvents.Lost, About, outcome: NonLethal ? BattleOutcome.Spared : BattleOutcome.Lost);
+    /// <summary>
+    /// <c>battle.lost</c>, as the loss is decided, where its triggers may still spare it and hold the field (<see cref="Lose"/> after): about
+    /// the leader's combatant, <paramref name="leader"/>, where his death lost it, and none where the party fell.
+    /// </summary>
+    private void NotifyLost(Combatant? leader = null) => Notify(BattleEvents.Lost, About, leader, outcome: BattleOutcome.Lost);
 
     /// <summary><c>Combat.EnterDefeat</c> (<c>0x80023FD0</c>): state 13, and the screen fades out.</summary>
     private void EnterDefeat()
@@ -81,14 +90,50 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// State 28 (<c>Combat.StateDefeatWait</c>, <c>0x80022998</c>): the field goes on being drawn for the battle's rules' frames
-    /// (<see cref="BattleRules.SparedFrames"/>, the Goblin Ambush's 120), then the screen fades out (state 13).
+    /// State 28 (<c>Combat.StateDefeatWait</c>, <c>0x80022998</c>): the field goes on being drawn for the hold's frames (<see cref="HoldFrames"/>,
+    /// the Goblin Ambush's 120), then the screen fades out (state 13).
     /// </summary>
     private void StepDefeatWait()
     {
-        if (++_defeatWait >= Cadence.Frames(Rule!.SparedFrames))
+        if (++_defeatWait >= Cadence.Frames(HoldFrames))
             EnterDefeat();
     }
+
+    // ---- What a trigger on one of the battle's events asks of it (docs/systems/events.md#inside-a-battle) -------------------------------
+
+    /// <summary>
+    /// A party member fighting in the battle is healed, in full or by <paramref name="amount"/> (<see cref="ScriptOp.BattleHeal"/>): the
+    /// party's leader with no <paramref name="member"/>. Whether one was: one who has fallen, or isn't on the field, isn't.
+    /// </summary>
+    internal bool Heal(RecordId? member, int? amount)
+    {
+        var who = member ?? Game.Party.Leader?.Entity;
+        if (Combatants.FirstOrDefault(c => !c.Hostile && c.Entity == who) is not { } c || c.Sheet.IsDead || c.Gone || c.Freed)
+            return false;
+        c.Sheet.Heal(amount ?? c.Sheet.MaxHp - c.Sheet.Hp);
+        return true;
+    }
+
+    /// <summary>The log box shows <paramref name="text"/> for the rest of the battle under <paramref name="speaker"/>'s portrait (<see cref="ScriptOp.BattleLockLine"/>).</summary>
+    internal void LockLine(string text, RecordId? speaker) => Lines.Lock(text, speaker);
+
+    /// <summary>What the win writes in its victory line's place, as <c>battle.won</c>'s triggers say (<see cref="ScriptOp.BattleVictoryLine"/>): none for nothing.</summary>
+    internal void SetVictoryLine(string? text) => _victoryLine = text;
+
+    private string? _victoryLine;
+
+    /// <summary>The loss isn't the game's end, and the party wakes at <paramref name="wakes"/> the next day if it says (<see cref="ScriptOp.BattleSpare"/>).</summary>
+    internal void Spare(int? wakes)
+    {
+        Spared = true;
+        _wakes = wakes;
+    }
+
+    /// <summary>The hour of the next day a spared loss moves the clock on to as it leaves (<see cref="ScriptOp.BattleSpare.Wakes"/>).</summary>
+    private int? _wakes;
+
+    /// <summary>The loss holds the field <paramref name="frames"/> before the fade (<see cref="ScriptOp.BattleHold"/>).</summary>
+    internal void HoldFor(int frames) => HoldFrames = frames;
 
     /// <summary>
     /// State 12 once the screen has faded out (<c>Combat.StateVictory</c>, <c>0x80022450</c>): an npc's or encounter's battle sets its
@@ -120,13 +165,13 @@ public sealed partial class Battle
     /// <summary>
     /// State 13 once the screen has faded out (<c>Combat.StateDefeat</c>, <c>0x80022590</c>). A loss that is the game's end heals
     /// the party's first member in full, whoever's death lost it (<see cref="CombatRecord.Loses"/>), and leaves for the game over script (<c>Combat.StartGameOverScript</c>, <c>0x8001F860</c>,
-    /// then state 21). A non-lethal one sets the encounter flag, remembers the npc or encounter fought, whatever its gate, and the
-    /// clock goes on to the next day's hour its rules wake at (<see cref="BattleRules.Wakes"/>, the Goblin Ambush's 6:00); then the
-    /// battle leaves for trek.
+    /// then state 21). A spared one (<see cref="Spared"/>) sets the encounter flag, remembers the npc or encounter fought, whatever its
+    /// gate, and the clock goes on to the hour of the next day it wakes at, if it says (<see cref="ScriptOp.BattleSpare.Wakes"/>, the Goblin
+    /// Ambush's 6:00); then the battle leaves for trek.
     /// </summary>
     private void StepDefeat()
     {
-        if (!NonLethal)
+        if (!Spared)
         {
             if (Game.Party.Leader is { } leader)
                 leader.Heal(leader.MaxHp - leader.Hp);
@@ -137,7 +182,7 @@ public sealed partial class Battle
             Game.Flags.TrySet(flag, true);
         if (Setup.Party is { } party)
             RememberBeaten(party);
-        if (Rule!.Wakes is { } hour)
+        if (_wakes is { } hour)
             Game.WakeNextDay(hour);
         EndAs(BattleOutcome.Spared, CombatState.Leave);
     }

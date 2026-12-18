@@ -32,7 +32,7 @@ Content logic uses four layers. Each piece of logic goes in the **first layer th
    - The core publishes named events, such as `battle.ended`, `item.gained`, `spell.trained`, `journal.added` and `camp.started`.
    - Conditions and effects are the scripts' typed ops, one vocabulary for both ([scripts](../systems/scripts.md), [events](../systems/events.md)). Conditions check a flag, item, party member, skill or gold. Effects set a flag, add an item, show a prompt, start a script, or teleport.
    - Triggers are records, so plugins add and patch them like anything else.
-3. **Parameterised engine features.** When bespoke code hides a reusable idea, it becomes a C# feature configured by data. For example, the Goblin Ambush is `battleRules` on what starts its battle, with fields such as `nonLethal`, `keelOver`, `winsQuietly` and `end`.
+3. **Parameterised engine features.** When bespoke code hides a reusable idea, it becomes a C# feature configured by data. For example, `battleRules.flee` on what starts a battle has the last word on whether the party can flee it, as 1.0 does for three fights by their flags, and as any boss of a mod's can.
 4. **Lua**, for what is truly one-off: a handler, a function in a plugin's `lua/` folder that a trigger or a script node calls ([lua](../systems/lua.md)).
 
 ### No private back door
@@ -59,6 +59,6 @@ Lua runs **inside the headless core** ([0003](0003-headless-rules-core.md)), so 
 
 - Most of the hardcoded content becomes records and triggers. [hardcoded content](../hardcoded-content.md) is the log of what's still in code, with the layer each piece belongs in.
 - The core's events and the triggers on them came with the flag engine and the script VM, because the base game needs them. Lua hooks into the same events through them: a trigger's `lua` op is how a handler hangs on an event, so Lua has no registry of handlers of its own, and the base game's hooks and a mod's are the same.
-- Features in layer 3 give mods capabilities the original only had as one-offs, such as non-lethal and tutorial fights.
+- Layer 3's features, and the ops the base game's one-offs are carried by, give mods what the original had only as one-offs, such as a spared loss and a tutorial fight.
 - A handler can't express long-running behaviour, so some mod ideas need a script (a Borg13) plus a handler. That's the price of saves working anywhere a handler could have run.
-- Base-game content should rarely if ever need Lua. If the audit finds that it does, the case gets a second look first, to see whether a layer-3 feature fits better.
+- Base-game content uses Lua only for what's truly one-off, and what its handlers ask of the engine is ops that any trigger or mod's handler can use. The Goblin Ambush's heal, quiet win and spared loss were the first to move (Dec 17, 2026, [lua](../systems/lua.md#the-base-plugins-lua)): 1.0 keys each by that one battle's flag, so as fields of `battleRules` they were a feature every modder read for one fight, where `flee` stays a field: it's the rule the bosses carry on their entities too, and a mod's boss would.

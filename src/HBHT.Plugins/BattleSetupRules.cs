@@ -4,8 +4,8 @@ namespace HBHT.Plugins;
 
 /// <summary>
 /// What a battle's setup and ending ask of their fields (docs/systems/combat.md#the-arenas, #in-and-out), which their shapes alone can't say:
-/// the arenas' convention names a point and has a set for every pace, an ally's letter is a letter, a battle's own spared loss only where
-/// it's spared, and map objects' memory has room and lasts (docs/systems/saves.md#map-objects-memory).
+/// the arenas' convention names a point and has a set for every pace, an ally's letter is a letter, and map objects' memory has room and
+/// lasts (docs/systems/saves.md#map-objects-memory).
 /// </summary>
 internal static class BattleSetupRules
 {
@@ -18,16 +18,12 @@ internal static class BattleSetupRules
     /// <summary>The longest a memory can last: its lifetime is a signed byte.</summary>
     private const int LongestMemory = sbyte.MaxValue;
 
-    /// <summary>The hours of a day, which a spared loss wakes in.</summary>
-    private const int HoursADay = 24;
-
     public static IEnumerable<(string Path, string Message)> Problems(object? record, PluginSet set) => record switch
     {
         CombatRecord combat => Combat(combat),
         EntityRecord { Combat: { } combat } => Entity(combat),
         GameRecord game => Memory(game.Memory),
-        ScriptRecord script => [.. Rules("battleRules", script.BattleRules), .. Paces(script, set)],
-        ChunkRecord chunk => chunk.Objects.OfType<PartyObject>().SelectMany(o => Rules($"objects[{ChunkRecord.KeyOf(o)}].battleRules", o.BattleRules)),
+        ScriptRecord script => Paces(script, set),
         _ => [],
     };
 
@@ -103,18 +99,6 @@ internal static class BattleSetupRules
             if (loads is < 1 or > LongestMemory)
                 yield return ($"memory.{field}", $"A memory lasts 1 to {LongestMemory} map loads: at 0 it's forgotten as it's made.");
         }
-    }
-
-    private static IEnumerable<(string, string)> Rules(string at, BattleRules? rules)
-    {
-        if (rules is null)
-            yield break;
-        if (!rules.NonLethal && (rules.SparedLine is not null || rules.Wakes is not null))
-            yield return (at, "Only a battle that's spared when it's lost (nonLethal) has a spared line or a waking hour.");
-        if (rules.SparedFrames < 0)
-            yield return ($"{at}.sparedFrames", "A spared loss holds the field 0 frames or more.");
-        if (rules.Wakes is < 0 or >= HoursADay)
-            yield return ($"{at}.wakes", $"The party wakes at an hour of the day, 0 to {HoursADay - 1}.");
     }
 
     /// <summary>A script's paces are each one the arenas' convention has a set for.</summary>
