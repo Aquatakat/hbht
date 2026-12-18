@@ -163,12 +163,18 @@ public sealed class LuaGameTests(Na10Import fixture) : IDisposable
             + $"{host.Session.Trek.Player.Sphere.Position}";
     }
 
-    /// <summary>Cues script 0x039A from its object in I08, as walking into it would, and plays it out to trek.</summary>
-    private void PlayScene(HeadlessHost host)
+    /// <summary>Cues script 0x039A from its object in I08, as walking into it would.</summary>
+    private void CueScene(HeadlessHost host)
     {
         var id = RecordId.Hex(RecordTypes.Script, 0x039A);
         var (voxel, _, launcher) = fixture.Data.Of<ScriptObject>().Single(d => d.Object.Plays == id && d.Map.Name == "I08");
         host.Session.Cue(host.Game.Plugins.Get<ScriptRecord>(id), new Core.Scripts.ScriptStart(launcher.Marks, voxel), launcher.Stage!.Value);
+    }
+
+    /// <summary>Cues script 0x039A and plays it out to trek.</summary>
+    private void PlayScene(HeadlessHost host)
+    {
+        CueScene(host);
         var from = host.Clock.Ticks;
         Assert.Equal(HostRun.Done, host.RunUntil(h => h.Clock.Ticks > from + 1 && h.PlayerHasControl, 20_000));
     }
@@ -188,9 +194,17 @@ public sealed class LuaGameTests(Na10Import fixture) : IDisposable
         }
         Assert.True(a.PlayerHasControl);
 
-        PlayScene(a);
-        PlayScene(b);
-        Assert.Equal(State(a), State(b));
+        // The scene, its end's handlers among it, in step too.
+        CueScene(a);
+        CueScene(b);
+        var from = a.Clock.Ticks;
+        for (var tick = 0; tick < 20_000 && !(a.Clock.Ticks > from + 1 && a.PlayerHasControl); tick++)
+        {
+            a.Step();
+            b.Step();
+            Assert.Equal(State(a), State(b));
+        }
+        Assert.True(b.PlayerHasControl);
 
         var game = a.Game;
         Assert.True(game.Flags.IsSet(ModFlag("started")));

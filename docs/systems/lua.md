@@ -120,7 +120,7 @@ What runs in C# in one call is charged by hand:
 - **What builds a string** is charged a step per 8 characters (`CharactersPerInstruction`): `rep`, `table.concat`, `gsub`, `format`, `lower`, `upper`, `reverse`, `sub` and `char`.
 - **An error `pcall` or `xpcall` catches** is charged 1,000 (`CaughtError`). An error is the costliest thing an instruction can make, and a loop of caught errors otherwise reached the memory guard first.
 
-**The caps.** `string.rep`, `table.concat` and `gsub` refuse a result over 1,048,576 characters (`MaxString`) before they make it, with an error. The spike's bombs (`rep('x', 2^30)`, `rep` with a separator, a `concat` of 10 MB, a quadrupling `gsub`) stop at the cap with a few MB allocated.
+**The caps.** `string.rep` and `table.concat` refuse a result over 1,048,576 characters (`MaxString`) before they make it, and `gsub` as its result passes it, with an error. The spike's bombs (`rep('x', 2^30)`, `rep` with a separator, a `concat` of 10 MB, a quadrupling `gsub`) stop at the cap, far below the memory guard (`AMemoryBombIsRefusedBeforeItsMade`).
 
 **The memory guard.** The hook also compares the thread's allocations since the call began with 256 MB (`MemoryGuard`). Past that, the handler stops and **the plugin's Lua is off for the rest of the game** (until another is loaded), and it's reported. How much a handler allocates moves with the runtime and the JIT, so the guard is set far above any real handler and is never a game outcome. It's the deterministic budget and caps that decide. What's left for it to catch is the VM's own `..` ([what's left](#whats-left)).
 
