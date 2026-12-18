@@ -50,8 +50,12 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `check.outcome` | `outcome` | a trigger's `if` | (engine code: how `battle.ended`'s battle ended) |
 | `check.name` | `text` | a trigger's `if` | (engine code: the cheat code typed, `Cheats.Check`) |
 | `check.round` | | a trigger's `if` | (the port's: the battle's round, from 1, on an event inside a battle, [events](events.md#inside-a-battle)) |
-| `check.subjectSide` | `side`: `Party` or `Enemies` | a trigger's `if` | (the port's: 1 when the combatant the event is about fought on that side: `combatant.died`'s, or `battle.lost`'s where the leader's death lost it; 0 on an event about none, so in 0–0 it asks for no one on that side) |
+| `check.subjectSide` | `side`: `Party` or `Enemies` | a trigger's `if` | (the port's: 1 when the combatant the event is about fought on that side: `blow.landing`'s struck, `combatant.died`'s, or `battle.lost`'s where the leader's death lost it; 0 on an event about none, so in 0–0 it asks for no one on that side) |
 | `check.enemy` | `entity` | a trigger's `if` | (the port's: how many of the entity's combatants stand on the enemies' side of the battle) |
+| `check.encounter` | `flag` | a trigger's `if` | (the port's: 1 when the battle an event is fired in is fought under that encounter flag, which 1.0 keys a battle's rules by) |
+| `check.damage` | | a trigger's `if` | (the port's: the hit points the blow about to land takes, on `blow.landing`) |
+| `check.striker` | `entity` | a trigger's `if` | (the port's: 1 when the blow about to land is that entity's combatant's, on `blow.landing`) |
+| `check.hitsTaken` | | a trigger's `if` | (the port's: how many blows have hurt the combatant the event is about in this battle, before this one on `blow.landing`; the Goblin Ambush's count, `Combat.ShadowTurnsLeft`) |
 | `flag.set`, `flag.clear` | `flag` | effect, trigger | 32 SetFlag, 33 ClearFlag |
 | `script.end` | | effect | 34 EndDialogue |
 | `screen.dip` | | effect | 35 FadeOut |
@@ -85,6 +89,8 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `battle.victoryLine` | `text`? (else none) | trigger, on `battle.won` | (engine code: the Goblin Ambush's quiet win, `TurnOrder.Victory`) |
 | `battle.spare` | `wakes`? (an hour) | trigger, on `battle.lost` | (engine code: the Goblin Ambush's spared loss, `Combat.NonLethal`, `Combat.StateDefeat`) |
 | `battle.hold` | `frames` | trigger, on `battle.lost` | (engine code: `Combat.StateDefeatWait`) |
+| `battle.damage` | `amount` (1–255) | trigger, on `blow.landing` | (engine code: the Goblin Ambush's hold on Alaron, `Combatant.ShadowFightTrick`; [events](events.md#inside-a-battle)) |
+| `battle.keelOver` | | trigger, on `blow.landing` | (engine code: the Goblin Ambush's keel-over, `Combatant.ShadowFightTrick`, `Combat.ApplyHit`) |
 | `lua` | `file`, `handler`, `reads`?, `writes`?, `args`? | any, and a trigger's `if` and `do` | (the port's: a plugin's Lua handler, [lua](lua.md)) |
 
 Not written: 3 SetSpeaker (the node's `speaker`), 1, 2, 19, 55 and 59 (never read), 53 (does nothing, and is always its node's only effect), and 49 (crashes the original; no script has it). A CheckItem of an ID with no record always gives 0, as no condition does, so it's left out. A ShowItem of anything but an item holds nothing, as the original finds a model only for an item's DB types (`ItemTables.ItemModels`, `0x8006d018`, its table at `0x800d2fac`), so it isn't written and `actor.hold` names an item. A second effect, which 1.0 never runs ([dialogue](../formats/dialogue.md)), is left out.

@@ -195,8 +195,14 @@ public sealed class Triggers
         var inBattle = GameEvents.InBattle.Contains(name);
         var inPlace = inBattle || GameEvents.InPlace.Contains(name);
         // What a lua op runs on: the event, as the trigger's own conditions read it.
-        var call = new Lua.LuaCall(OpUse.Trigger, name, subject, battle?.Round, outcome,
-            combatant is null ? null : combatant.Hostile ? BattleSide.Enemies : BattleSide.Party, text);
+        var blow = battle?.Blow;
+        var call = new Lua.LuaCall(OpUse.Trigger, name, subject, battle?.Round, outcome, Side(combatant), text)
+        {
+            HitsTaken = combatant?.HitsTaken,
+            Striker = blow?.Striker.Entity,
+            StrikerSide = Side(blow?.Striker),
+            Spell = blow?.Spell,
+        };
         var wentOff = 0;
         foreach (var trigger in _byEvent[name])
         {
@@ -204,7 +210,8 @@ public sealed class Triggers
                 continue;
             // A loss an earlier trigger has spared reads as spared to the rest.
             var now = name == BattleEvents.Lost && battle is { Spared: true } ? BattleOutcome.Spared : outcome;
-            call = call with { Outcome = now };
+            // And a blow's damage as an earlier trigger left it.
+            call = call with { Outcome = now, Damage = blow?.Damage };
             if (trigger.If is { } conditions && !conditions.All(c => Holds(game, ops, subject, now, text, battle, combatant, c, call)))
                 continue;
             wentOff++;
@@ -246,6 +253,8 @@ public sealed class Triggers
     public FireEvent InPlace(GameState game, Action<string> warn, IScriptHost? host = null) =>
         (name, subject, show) => Fire(game, name, subject, warn, host, show);
 
+    private static BattleSide? Side(Combat.Combatant? c) => c is null ? null : c.Hostile ? BattleSide.Enemies : BattleSide.Party;
+
     /// <summary>Whether an op takes over from trek, so <see cref="GameSession"/> carries it out.</summary>
     public static bool TakesOver(ScriptOp op) =>
         op is ScriptOp.CinematicPlay or ScriptOp.StartScript or ScriptOp.CreditsRoll or ScriptOp.GameOver;
@@ -271,6 +280,10 @@ public sealed class Triggers
             ScriptOp.CheckRound => battle?.Round ?? 0,
             ScriptOp.CheckSubjectSide side => combatant is { } c && c.Hostile == (side.Side == BattleSide.Enemies) ? 1 : 0,
             ScriptOp.CheckEnemy enemy => battle?.Combatants.Count(c => c.Hostile && c.Entity == enemy.Entity && !c.Sheet.IsDead && !c.Gone && !c.Freed) ?? 0,
+            ScriptOp.CheckEncounter encounter => battle is not null && battle.Setup.EncounterFlag == encounter.Flag ? 1 : 0,
+            ScriptOp.CheckDamage => battle?.Blow?.Damage ?? 0,
+            ScriptOp.CheckStriker striker => battle?.Blow is { } landing && landing.Striker.Entity == striker.Entity ? 1 : 0,
+            ScriptOp.CheckHitsTaken => combatant?.HitsTaken ?? 0,
             _ => ops.Condition(check),
         };
         return check.Between is { } range ? range.Holds(value) : value == 1;
@@ -322,8 +335,20 @@ public sealed class Triggers
                     warn($"{trigger.Id}: message.show has nowhere to show its text on {trigger.On}.");
                 break;
             case ScriptOp.BattleHeal or ScriptOp.BattleLockLine or ScriptOp.BattleVictoryLine or ScriptOp.BattleSpare or ScriptOp.BattleHold
-                when battle is null:
+                or ScriptOp.BattleDamage or ScriptOp.BattleKeelOver when battle is null:
                 warn($"{trigger.Id}: {op.Name} on {trigger.On} has no battle to act on, and is passed over.");
+                break;
+            case ScriptOp.BattleDamage or ScriptOp.BattleKeelOver when battle!.Blow is null:
+                warn($"{trigger.Id}: {op.Name} on {trigger.On} has no blow about to land to act on, and is passed over.");
+                break;
+            case ScriptOp.BattleDamage { Amount: < 1 or > 255 } damage:
+                warn($"{trigger.Id}: battle.damage of {damage.Amount} isn't 1 to 255 hit points, and is passed over.");
+                break;
+            case ScriptOp.BattleDamage damage:
+                battle!.Blow!.SetDamage(damage.Amount);
+                break;
+            case ScriptOp.BattleKeelOver:
+                battle!.Blow!.KeelsOver = true;
                 break;
             case ScriptOp.BattleHeal heal:
                 if (!battle!.Heal(heal.Member, heal.Amount))

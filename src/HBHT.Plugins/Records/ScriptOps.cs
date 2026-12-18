@@ -106,6 +106,10 @@ public enum WorldValue
 [JsonDerivedType(typeof(CheckRound), "check.round")]
 [JsonDerivedType(typeof(CheckSubjectSide), "check.subjectSide")]
 [JsonDerivedType(typeof(CheckEnemy), "check.enemy")]
+[JsonDerivedType(typeof(CheckEncounter), "check.encounter")]
+[JsonDerivedType(typeof(CheckDamage), "check.damage")]
+[JsonDerivedType(typeof(CheckStriker), "check.striker")]
+[JsonDerivedType(typeof(CheckHitsTaken), "check.hitsTaken")]
 // Effects.
 [JsonDerivedType(typeof(FlagSet), "flag.set")]
 [JsonDerivedType(typeof(FlagClear), "flag.clear")]
@@ -147,6 +151,8 @@ public enum WorldValue
 [JsonDerivedType(typeof(BattleVictoryLine), "battle.victoryLine")]
 [JsonDerivedType(typeof(BattleSpare), "battle.spare")]
 [JsonDerivedType(typeof(BattleHold), "battle.hold")]
+[JsonDerivedType(typeof(BattleDamage), "battle.damage")]
+[JsonDerivedType(typeof(BattleKeelOver), "battle.keelOver")]
 // Lua.
 [JsonDerivedType(typeof(Lua), "lua")]
 public record ScriptOp
@@ -412,6 +418,44 @@ public record ScriptOp
     /// </summary>
     /// <param name="Entity">The enemy's entity.</param>
     public sealed record CheckEnemy([property: RefersTo(RecordTypes.Entity)] RecordId Entity) : Check
+    {
+        protected override OpUse Places() => OpUse.EventCondition;
+    }
+
+    /// <summary>
+    /// 1 if the battle an event is fired in (<see cref="BattleEvents"/>) is fought under the encounter flag <paramref name="Flag"/>, the one
+    /// its source gives, by which 1.0 keys a battle's own rules (the Goblin Ambush's 978): for an event about something else, such as
+    /// <c>blow.landing</c>'s struck combatant. A trigger's alone, and 0 outside a battle.
+    /// </summary>
+    /// <param name="Flag">The encounter flag.</param>
+    public sealed record CheckEncounter([property: RefersTo(RecordTypes.Flag)] RecordId Flag) : Check
+    {
+        protected override OpUse Places() => OpUse.EventCondition;
+    }
+
+    /// <summary>
+    /// The hit points the blow about to land will take, on <c>blow.landing</c>, as an earlier trigger's <see cref="BattleDamage"/> left it:
+    /// 1 or more. A trigger's alone, and 0 on any other event.
+    /// </summary>
+    public sealed record CheckDamage : Check
+    {
+        protected override OpUse Places() => OpUse.EventCondition;
+    }
+
+    /// <summary>1 if the blow about to land, on <c>blow.landing</c>, is struck by one of <paramref name="Entity"/>'s combatants. A trigger's alone, and 0 on any other event.</summary>
+    /// <param name="Entity">The striker's entity.</param>
+    public sealed record CheckStriker([property: RefersTo(RecordTypes.Entity)] RecordId Entity) : Check
+    {
+        protected override OpUse Places() => OpUse.EventCondition;
+    }
+
+    /// <summary>
+    /// How many blows have hurt the combatant the event is about in this battle (<c>blow.landing</c>'s, each that landed with damage;
+    /// <c>combatant.died</c>'s; <c>battle.lost</c>'s leader): on <c>blow.landing</c> those before the one about to land. What a battle's rule
+    /// counts by, as the Goblin Ambush's keel-over at Alaron's second (1.0's <c>Combat.ShadowTurnsLeft</c>, <c>0x800D94CE</c>). A trigger's
+    /// alone, and 0 on an event about no combatant.
+    /// </summary>
+    public sealed record CheckHitsTaken : Check
     {
         protected override OpUse Places() => OpUse.EventCondition;
     }
@@ -753,6 +797,32 @@ public record ScriptOp
     {
         protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
         protected override IReadOnlyList<string>? Events() => [BattleEvents.Lost];
+    }
+
+    /// <summary>
+    /// On <c>blow.landing</c>: the blow takes <paramref name="Amount"/> hit points instead, and shows that number as it lands, and the line it
+    /// queues says so ("%s loses 1 hit point", "%s loses %d hit points"), in place of the attack's or the cast's own (as 1.0's Goblin Ambush
+    /// lets each blow on Alaron take 1, <c>Combatant.ShadowFightTrick</c>, <c>0x80065DCC</c>). A blow that now takes all the struck's hit
+    /// points kills it, and one that no longer does doesn't. The last asked for holds.
+    /// </summary>
+    /// <param name="Amount">The hit points, 1 to 255 (the damage waits on the target in a byte as the blow plays, 1.0's <c>+0x29</c>).</param>
+    public sealed record BattleDamage(int Amount) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
+        protected override IReadOnlyList<string>? Events() => [BattleEvents.BlowLanding];
+    }
+
+    /// <summary>
+    /// On <c>blow.landing</c>: the struck combatant keels over, alive. Its Strength goes to 0, so it can't act (as 1.0's Goblin Ambush does
+    /// Alaron at his second hit, <c>Combatant.ShadowFightTrick</c>, <c>0x80065DCC</c>), and as the blow lands it falls as the dead do
+    /// (<c>Combat.ApplyHit</c>, <c>0x80021930</c>), but it hasn't died: no died flag, no <c>combatant.died</c>. A side with none left able
+    /// to act has lost, or been beaten, at the next turn's change. Its Strength stays 0 after the battle unless a trigger gives it back
+    /// (<see cref="PartyRestoreStat"/> on <c>battle.ended</c>). A blow that kills it anyway kills it.
+    /// </summary>
+    public sealed record BattleKeelOver : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
+        protected override IReadOnlyList<string>? Events() => [BattleEvents.BlowLanding];
     }
 
     // ---- Lua ---------------------------------------------------------------------------------------------------------------

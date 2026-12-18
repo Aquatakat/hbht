@@ -223,6 +223,7 @@ public sealed partial class Battle
         {
             combatant.SyncFromBody(this);
             combatant.Damage = combatant.Healed = 0;
+            combatant.KeelingOver = false;
         }
         BeginTurn(next);
         Game.AdvanceTurn(_rules.Round.ClockTicks);

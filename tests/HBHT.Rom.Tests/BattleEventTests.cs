@@ -228,9 +228,10 @@ public sealed class BattleEventTests(Na10Import fixture) : IDisposable
         }
         Assert.True(b.Battle.Over);
         Assert.Equal(BattleOutcome.Won, b.Battle.Outcome);
-        // Every event but a loss and a flight went off in the one with the triggers.
+        // Every event but a loss and a flight went off in the one with the triggers, and a blow landing if one hurt anyone.
         var fired = Core.Events.GameEvents.InBattle.Select((e, i) => (e, b.Game.Flags.IsSet(ModFlag(i)))).ToList();
-        Assert.Equal(Core.Events.GameEvents.InBattle.Select(e => (e, e is not (BattleEvents.Lost or BattleEvents.Fled))), fired);
+        var hurt = b.Battle.Combatants.Any(c => c.HitsTaken > 0);
+        Assert.Equal(Core.Events.GameEvents.InBattle.Select(e => (e, e == BattleEvents.BlowLanding ? hurt : e is not (BattleEvents.Lost or BattleEvents.Fled))), fired);
 
         void Same()
         {

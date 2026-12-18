@@ -106,7 +106,7 @@ function onKill(e)
 end
 ```
 
-The handler is given one table, what it runs on: `e.event` (the event's name), `e.subject` (what it's about, as an ID such as `aidyn:entity/0x026E`), `e.round` and `e.side` in a battle, `e.outcome` where a battle's end says, `e.text` on `cheat.entered`, `e.script` and `e.node` in a script, and `e.args`, the op's. `e.place` is `"trigger"`, `"condition"`, `"setup"` or `"effect"`.
+The handler is given one table, what it runs on: `e.event` (the event's name), `e.subject` (what it's about, as an ID such as `aidyn:entity/0x026E`), `e.round`, `e.side` and `e.hitsTaken` in a battle, `e.striker`, `e.strikerSide`, `e.damage` and `e.spell` on `blow.landing`, `e.outcome` where a battle's end says, `e.text` on `cheat.entered`, `e.script` and `e.node` in a script, and `e.args`, the op's. `e.place` is `"trigger"`, `"condition"`, `"setup"` or `"effect"`.
 
 It changes the game through functions named for the ops a trigger runs:
 
@@ -119,15 +119,18 @@ It changes the game through functions named for the ops a trigger runs:
 | | `battle.heal([who [, amount]])`, `battle.lockLine(text [, speaker])` |
 | | `battle.victoryLine([text])`, on `battle.won` |
 | | `battle.spare([hour])`, `battle.hold(frames)`, on `battle.lost` |
+| | `battle.damage(n)`, `battle.keelOver()`, on `blow.landing` |
 
 - An ID is a string, `'sample:flag/hunted'`; gold is a whole number.
-- **A handler can do only what an op where it is can.** A condition or a node's setup only reads. A node's effect can't show a message, which is a trigger's op. A trigger on an event inside a battle can't take items, as a trigger's own op can't there ([events](systems/events.md#inside-a-battle)). The `battle` functions work only on an event inside a battle, and those that change how it ends only on the event before it does: `battle.victoryLine` on `battle.won`, `battle.spare` and `battle.hold` on `battle.lost`.
+- **A handler can do only what an op where it is can.** A condition or a node's setup only reads. A node's effect can't show a message, which is a trigger's op. A trigger on an event inside a battle can't take items, as a trigger's own op can't there ([events](systems/events.md#inside-a-battle)). The `battle` functions work only on an event inside a battle, and those that change how it ends only on the event before it does: `battle.victoryLine` on `battle.won`, `battle.spare` and `battle.hold` on `battle.lost`, and those that change a blow on `blow.landing`, before it's taken.
 - **What it changes happens when it returns.** While it runs it sees its own changes: a flag it set reads as set, gold it gave counts. If it fails anywhere (an error, a record it didn't list, an op it can't ask for there, running too long), it changes nothing at all.
 - **Nothing lasts from one call to the next.** The file runs afresh every time, top to bottom, before the handler is called, so a `local` at the top or a global starts over each call. What should last goes in a flag, which a save keeps.
 
 ### A scripted fight
 
-A fight of your own needs no Lua for most of this: the battle's functions are ops first, which a trigger writes in its `do`, and that's how the base game's Goblin Ambush is carried (the last four triggers of `aidyn.base/triggers.json`, which you can read after an import). Hang triggers on its encounter flag's battle events: `battle.started` with `battle.heal` to heal your hero, `battle.won` with `battle.victoryLine` to write your own line in the victory line's place or none, and `battle.lost` with `battle.spare` to spare the party (`{ "op": "battle.spare", "wakes": 6 }` wakes them at 6:00 the next day), `battle.hold` to hold the field a moment and `battle.lockLine` to hold your hero's words in the log under their portrait. A condition of `check.subjectSide` `Party` with `between` 0–0 tells a loss where the party fell from one the leader's death decided. Then a trigger on `battle.ended` with `check.outcome` `Spared` says where trek comes back (`trek.returnTo`). A handler asks for the same as functions, such as `battle.spare(6)`, for a fight that needs what a trigger can't say ([scripts](systems/scripts.md#the-ops)).
+A fight of your own needs no Lua for most of this: the battle's functions are ops first, which a trigger writes in its `do`, and that's how the base game's Goblin Ambush is carried (the last six triggers of `aidyn.base/triggers.json`, which you can read after an import). Hang triggers on its encounter flag's battle events: `battle.started` with `battle.heal` to heal your hero, `battle.won` with `battle.victoryLine` to write your own line in the victory line's place or none, and `battle.lost` with `battle.spare` to spare the party (`{ "op": "battle.spare", "wakes": 6 }` wakes them at 6:00 the next day), `battle.hold` to hold the field a moment and `battle.lockLine` to hold your hero's words in the log under their portrait. A condition of `check.subjectSide` `Party` with `between` 0–0 tells a loss where the party fell from one the leader's death decided. Then a trigger on `battle.ended` with `check.outcome` `Spared` says where trek comes back (`trek.returnTo`).
+
+`blow.landing` is fired as each blow with damage is about to land (an attack that hits, or a spell's damage at each of its targets), about the struck combatant's entity. A trigger on it can soften or harden the blow with `battle.damage` (1 to 255 hit points, shown and said in the log as what it takes) and put the struck down alive with `battle.keelOver` (Strength 0, so it can't act; a side with no one able loses at the next turn). `check.striker` asks who struck, `check.damage` how hard, `check.hitsTaken` how many blows have hurt the struck this battle before this one, and `check.encounter` which battle it is, so a hero who keels over at the third blow of your fight is `{ "on": "blow.landing", "subject": "<your hero>", "if": [{ "op": "check.encounter", "flag": "<your fight's flag>" }, { "op": "check.hitsTaken", "between": { "min": 2, "max": 2 } }], "do": [{ "op": "battle.keelOver" }] }`, which is how the Goblin Ambush's last two triggers hold Alaron. A keel-over takes the Strength away for good: give it back on `battle.ended` with `party.restoreStat`. An effect's damage (a poison ageing, a flask's blast) isn't a blow and fires nothing. A handler asks for the same as functions, such as `battle.spare(6)`, for a fight that needs what a trigger can't say ([scripts](systems/scripts.md#the-ops)).
 
 ### What Lua here doesn't have
 
@@ -154,5 +157,5 @@ When a handler goes wrong, the problem names your plugin, the file, the line and
 ## Not ready yet
 
 - **Models, animations, textures and sounds of your own**, and overriding the base game's. A mod's entity uses a base actor; a mod's actor plays the base game's clips, and naming an animation of your own is refused as the mod loads.
-- **More of the battle from Lua**: changing a blow's damage before it lands, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.
+- **More of the battle**: an effect before it lands, choosing whom an enemy can target, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.
 - **The editor** browses and validates mods; editing them in it comes later ([roadmap](roadmap.md#phase-5-mod-system-and-tools)).

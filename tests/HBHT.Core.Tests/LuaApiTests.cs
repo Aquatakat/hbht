@@ -153,6 +153,32 @@ public sealed class LuaApiTests : IDisposable
     }
 
     [Fact]
+    public void ABlowsOpsComeBackOnlyAsItLandsAndItsHandlerReadsTheBlow()
+    {
+        var rat = RecordId.Hex(RecordTypes.Entity, 0x026E);
+        var landing = new LuaCall(OpUse.Trigger, BattleEvents.BlowLanding, RecordId.Hex(RecordTypes.Entity, 0x023F), 2, Side: BattleSide.Party)
+        {
+            HitsTaken = 1, Striker = rat, StrikerSide = BattleSide.Enemies, Damage = 7,
+        };
+        var result = _lua.Run("""
+            print(e.subject, e.side, e.round, e.striker, e.strikerSide, e.damage, e.hitsTaken, e.spell)
+            battle.damage(1) battle.keelOver() battle.damage(255)
+            """, landing);
+        Assert.True(result.Completed, result.Problem);
+        Assert.Equal("aidyn:entity/0x023F\tParty\t2\taidyn:entity/0x026E\tEnemies\t7\t1\tnil", _lua.Printed[^1]);
+        Assert.Equal<ScriptOp>([new ScriptOp.BattleDamage(1), new ScriptOp.BattleKeelOver(), new ScriptOp.BattleDamage(255)], result.Ops);
+
+        Assert.Contains("battle.damage runs only on blow.landing, where the battle can still do as it says, not on combatant.died",
+            _lua.Run("battle.damage(1)", new LuaCall(OpUse.Trigger, BattleEvents.CombatantDied)).Problem, StringComparison.Ordinal);
+        Assert.Contains("battle.keelOver runs only on blow.landing",
+            _lua.Run("battle.keelOver()", new LuaCall(OpUse.Trigger, BattleEvents.Lost)).Problem, StringComparison.Ordinal);
+        Assert.Contains("bad argument #1 to 'battle.damage' (hit points from 1 to 255 expected, got 0)",
+            _lua.Run("battle.damage(0)", landing).Problem, StringComparison.Ordinal);
+        Assert.Contains("bad argument #1 to 'battle.damage' (hit points from 1 to 255 expected, got 256)",
+            _lua.Run("battle.damage(256)", landing).Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AHandlerIsGivenItsOpsArgs()
     {
         var op = _lua.Op("print(e.args.line, e.args.who, e.args.none)") with

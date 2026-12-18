@@ -14,7 +14,7 @@ Status: Accepted · Dec 12, 2026
   - *Another story* names its own `leader`. The base plugin's scripts then mean Alaron when they say Alaron, as a character who isn't the player.
 
   There's no alias that reads one entity as another in scripts. A mod that has Alaron in the story beside its own hero needs them apart.
-- **What the data says about one person stays in the data.** The Goblin Ambush's `keelOver` and the Shadow's `merges` name Alaron on their records, and the battle goes by whom they name, where it took the first slot in some of their steps.
+- **What the data says about one person stays in the data.** The Goblin Ambush's hold (the base plugin's triggers on `blow.landing`, about his entity) and the Shadow's `merges` name Alaron in the data, and the battle goes by whom they name, where it took the first slot in some of their steps.
 - **A default name isn't a field of its own**: it's the leader's entity's `name`.
 - **Falling straight is the body's**: `fallsStraight` on an entity's `body`, in place of the test for Alaron's actor. The importer sets it on every entity of that actor, which is Alaron alone.
 - **The sounds a cut-scene's actors keep are the sounds record's `body`**, Alaron's profile in the base game, and the leader among them has their own.

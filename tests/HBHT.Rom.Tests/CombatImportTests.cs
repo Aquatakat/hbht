@@ -235,8 +235,6 @@ public sealed class CombatImportTests(Na10Import fixture)
         Assert.Equal(new BattleRules(Flee: FleeSay.Allows), Set.Get<ScriptRecord>(RecordId.Hex(RecordTypes.Script, 0x04D1)).BattleRules);
         Assert.Equal(new BattleRules(Flee: FleeSay.Allows), Assert.IsType<NpcObject>(Set.Get<ChunkRecord>(Ids.Chunk(0, "E23")).Object(2)).BattleRules);
         Assert.All(Set.All<ChunkRecord>().SelectMany(c => c.Objects).OfType<EncounterObject>(), e => Assert.Null(e.BattleRules));
-        // Combatant.ShadowFightTrick holds Alaron to 1 a hit, and the second keels him over.
-        Assert.Equal(new KeelOver(RecordId.Hex(RecordTypes.Entity, 0x023F), 2), rule.KeelOver);
         // The rest is the base plugin's triggers on its battle's events about its flag (docs/systems/events.md#the-base-plugins), by the
         // battle's ops: the heal, the quiet win, the spared loss held 120 frames and waking at 6:00, and where the party fell rather than the
         // leader died (the event about no party member), the combat strings' 0x74 under Alaron's portrait. The base plugin has no Lua.
@@ -254,6 +252,17 @@ public sealed class CombatImportTests(Na10Import fixture)
         var line = Assert.IsType<ScriptOp.BattleLockLine>(Assert.Single(ops[3].Do));
         Assert.Equal(alaron, line.Speaker);
         Assert.False(string.IsNullOrEmpty(line.Text));
+        // Combatant.ShadowFightTrick holds Alaron to 1 a hit in its battle, and the second keels him over: the last two triggers, on blow.landing
+        // about him, under the ambush's flag, after every other, so no trigger's number moved.
+        var all = Set.All<TriggerRecord>(RecordTypes.Trigger).OrderBy(t => int.Parse(t.Id.Key, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        var inAmbush = new ScriptOp.CheckEncounter(script.Won!.Value);
+        Assert.Equal((BattleEvents.BlowLanding, (RecordId?)alaron), (all[^2].On, all[^2].Subject));
+        Assert.Equal<ScriptOp>([inAmbush], all[^2].If!);
+        Assert.Equal<ScriptOp>([new ScriptOp.BattleDamage(1)], all[^2].Do);
+        Assert.Equal((BattleEvents.BlowLanding, (RecordId?)alaron), (all[^1].On, all[^1].Subject));
+        Assert.Equal<ScriptOp>([inAmbush, new ScriptOp.CheckHitsTaken { Between = new ScriptRange(1, 1) }], all[^1].If!);
+        Assert.Equal<ScriptOp>([new ScriptOp.BattleKeelOver()], all[^1].Do);
+        Assert.Equal(BattleEvents.Lost, all[^3].On);
         Assert.False(Directory.Exists(Path.Combine(Set.Plugins.Single(p => p.Manifest.Id == "aidyn").Directory, "lua")));
     }
 

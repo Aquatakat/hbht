@@ -29,21 +29,17 @@ internal static class CombatImporter
 
     /// <summary>
     /// The battles with rules of their own, by their encounter flag, as 1.0 keys them: <c>Combat.ApplyFleeRuleByFlag</c>'s three
-    /// (<c>0x800D26A0</c>: the Goblin Ambush's 978 forbids fleeing, Lugash's 5250 and the Marquis's 3749 allow it), and the Goblin
-    /// Ambush's hold on Alaron (<c>Combat.Init</c>, <c>Combatant.ShadowFightTrick</c>). The importer puts them on each source of the flag
-    /// (docs/formats/maps.md#chunks-in-the-base-plugin): a script's battle flag, an npc's, an encounter's flag B. The Goblin Ambush's heal,
-    /// quiet win and spared loss are the base plugin's triggers on its battle's events (<see cref="TriggerImporter.GoblinAmbush"/>).
+    /// (<c>0x800D26A0</c>: the Goblin Ambush's 978 forbids fleeing, Lugash's 5250 and the Marquis's 3749 allow it).
+    /// The importer puts them on each source of the flag (docs/formats/maps.md#chunks-in-the-base-plugin): a script's battle flag, an npc's,
+    /// an encounter's flag B. The Goblin Ambush's heal, hold on Alaron, quiet win and spared loss are the base plugin's triggers on its
+    /// battle's events (<see cref="TriggerImporter.GoblinAmbush"/>).
     /// </summary>
-    internal static IReadOnlyDictionary<int, BattleRules> BattleRules(EngineTables tables)
+    internal static IReadOnlyDictionary<int, BattleRules> BattleRules() => new Dictionary<int, BattleRules>
     {
-        RecordId At(int place) => EntityAt(tables, place);
-        return new Dictionary<int, BattleRules>
-        {
-            [GoblinAmbush] = new(Flee: FleeSay.Forbids, KeelOver: new KeelOver(At(AlaronPlace), KeelOverHits)),
-            [5250] = new(Flee: FleeSay.Allows),
-            [3749] = new(Flee: FleeSay.Allows),
-        };
-    }
+        [GoblinAmbush] = new(Flee: FleeSay.Forbids),
+        [5250] = new(Flee: FleeSay.Allows),
+        [3749] = new(Flee: FleeSay.Allows),
+    };
 
     /// <summary>The Goblin Ambush's encounter flag.</summary>
     internal const int GoblinAmbush = 978;
@@ -236,12 +232,6 @@ internal static class CombatImporter
                 Filled(CodeTable.AuraImmune, "%s", SenseAuraText.ElementName), Filled(CodeTable.AuraResistant, "%s", SenseAuraText.ElementName),
                 Filled(CodeTable.AuraVulnerable, "%s", SenseAuraText.ElementName), Be.F32(below, 0)));
     }
-
-    /// <summary>
-    /// The Goblin Ambush's hits on Alaron before he keels over: <c>Combat.Init</c> sets <c>Combat.ShadowTurnsLeft</c> (<c>0x800D94CE</c>) to 2
-    /// for encounter flag 978, and <c>Combatant.ShadowFightTrick</c> (<c>0x80065DCC</c>) counts it down.
-    /// </summary>
-    private const int KeelOverHits = 2;
 
     /// <summary>Alaron's place in the entity list (<c>0x99</c>), whom the Goblin Ambush's end heals and whose line its loss shows.</summary>
     private const int AlaronPlace = 153;

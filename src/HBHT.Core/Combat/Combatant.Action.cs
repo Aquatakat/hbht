@@ -174,6 +174,16 @@ public sealed partial class Combatant
     public int Healed { get; internal set; }
 
     /// <summary>
+    /// How many blows have hurt it in this battle: each attack or spell's damage that landed on it through <c>blow.landing</c>'s place, whether
+    /// or not a trigger listened (<see cref="Battle.Blow"/>), as <c>check.hitsTaken</c> reads. Not an effect's, the Shadow's aura's or a
+    /// flask's blast.
+    /// </summary>
+    public int HitsTaken { get; internal set; }
+
+    /// <summary>Whether the blow about to land keeled it over (<c>battle.keelOver</c>), so it falls as it lands, alive.</summary>
+    internal bool KeelingOver { get; set; }
+
+    /// <summary>
     /// Whether its body has gone from the field (<c>Combat.FreeBody</c>, <c>0x80021C6C</c>, which empties its place in
     /// <c>Combat.Bodies</c>): dead, once its fall has played, or fled. The combatant stays in its slot until a reserve takes it.
     /// </summary>

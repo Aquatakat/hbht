@@ -151,8 +151,12 @@ internal static class TriggerImporter
     /// the hour (<c>Combat.StateDefeat</c>, <c>0x80022590</c>, through <c>World.SetDate</c>, <c>0x8007B914</c>); <c>Combat.StateDefeatWait</c>
     /// (<c>0x80022998</c>) holds the field 120 frames before the fade. Where the party fell (<c>TurnOrder.Defeat</c>, <c>0x8006A780</c>),
     /// Alaron's words, <paramref name="sparedLine"/>, are held over the party's line under his portrait; where the leader's death lost it
-    /// (<c>TurnOrder.Advance</c>), which <c>battle.lost</c> is then about, no line is written, so the last trigger asks that the event be
-    /// about no party member.
+    /// (<c>TurnOrder.Advance</c>), which <c>battle.lost</c> is then about, no line is written, so that trigger asks that the event be
+    /// about no party member. Last, its hold on Alaron (<c>Combatant.ShadowFightTrick</c>, <c>0x80065DCC</c>, from
+    /// <c>Combatant.ExecuteAction</c> as a blow with damage is about to land, for encounter flag 978 and his entity): every blow on him takes
+    /// 1 hit point, with the line that says so, and the second (<c>Combat.ShadowTurnsLeft</c>, <c>0x800D94CE</c>, 2 from <c>Combat.Init</c>
+    /// and counted down to 0) keels him over, his Strength 0, which <c>Combat.ApplyHit</c> (<c>0x80021930</c>) plays as a fall. The count
+    /// is a byte that wraps after 0, so no later blow keels him over again.
     /// </summary>
     internal static IEnumerable<(string On, RecordId? Subject, IReadOnlyList<ScriptOp>? If, IReadOnlyList<ScriptOp> Do)> GoblinAmbush(string sparedLine)
     {
@@ -162,7 +166,15 @@ internal static class TriggerImporter
         yield return (BattleEvents.Lost, ambush, null, [new ScriptOp.BattleSpare(6), new ScriptOp.BattleHold(120)]);
         yield return (BattleEvents.Lost, ambush, [new ScriptOp.CheckSubjectSide(BattleSide.Party) { Between = new ScriptRange(0, 0) }],
             [new ScriptOp.BattleLockLine(sparedLine, DbRecordIds.Required(new ItemId(Alaron)))]);
+        var alaron = DbRecordIds.Required(new ItemId(Alaron));
+        var inAmbush = new ScriptOp.CheckEncounter(ambush);
+        yield return (BattleEvents.BlowLanding, alaron, [inAmbush], [new ScriptOp.BattleDamage(1)]);
+        yield return (BattleEvents.BlowLanding, alaron, [inAmbush, new ScriptOp.CheckHitsTaken { Between = new ScriptRange(KeelOverHits - 1, KeelOverHits - 1) }],
+            [new ScriptOp.BattleKeelOver()]);
     }
+
+    /// <summary>The Goblin Ambush's blows on Alaron, the last of which keels him over (<c>Combat.ShadowTurnsLeft</c>'s 2, <c>Combat.Init</c>).</summary>
+    private const int KeelOverHits = 2;
 
     /// <summary>Alaron's entity, who gains his True Name and says the Goblin Ambush's spared line.</summary>
     private const ushort Alaron = 0x023F;

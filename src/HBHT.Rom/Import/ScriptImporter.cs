@@ -85,7 +85,7 @@ internal static class ScriptImporter
         IReadOnlyList<RecordId>? arenas = null)
     {
         RecordId Arena(int number) => arenas is { Count: > 0 } a ? a[(number & 0xFF) < a.Count ? number & 0xFF : 0] : ChunkRecord.IdOf(16, 1, 1);
-        var rules = CombatImporter.BattleRules(tables);
+        var rules = CombatImporter.BattleRules();
         var parsed = archive.Listings.Where(l => l.Type == BorgType.Dialogue)
             .Select(l => (l.Index, Script: Split(Borg13Script.Parse(archive.Read(l.Index))))).ToList();
         var blanks = parsed.ToDictionary(p => p.Index, p => p.Script.BlankNodes);

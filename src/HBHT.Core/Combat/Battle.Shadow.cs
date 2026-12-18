@@ -6,47 +6,10 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Combat;
 
-// The special battles' rules (gamecombat.cpp's Shadow functions, Combatant.ShadowFightTrick): the Goblin Ambush's hold on Alaron, and
-// the Shadow's aura, slowing, vanishing and merging, with the combat record's rules for both (BattleRules.KeelOver, ShadowRule).
-// docs/systems/combat.md's "The special battles" has the original's.
+// The Shadow's rules (gamecombat.cpp's Shadow functions): its aura, slowing, vanishing and merging, with the combat record's rules for it
+// (ShadowRule). docs/systems/combat.md's "The special battles" has the original's. The Goblin Ambush's are the base plugin's triggers.
 public sealed partial class Battle
 {
-    // ---- The Goblin Ambush's hold ----
-
-    /// <summary>
-    /// Hits the battle's own rules still let its member take before keeling over (<c>Combat.ShadowTurnsLeft</c>, <c>0x800D94CE</c>,
-    /// which <c>Combat.Init</c> sets for the Goblin Ambush): <see cref="BattleRules.KeelOver"/>'s.
-    /// </summary>
-    public int KeelOverHits { get; private set; }
-
-    /// <summary>
-    /// The battle's own hold on a member (<c>Combatant.ShadowFightTrick</c>, <c>0x80065DCC</c>, from <c>Combatant.ExecuteAction</c>
-    /// before the death is found, for an attack, a flask thrown or a spell's first target alike): in a battle whose rules have one
-    /// (<see cref="BattleRules.KeelOver"/>, the Goblin Ambush's), a blow that would hurt its member takes 1 hit point instead,
-    /// which replaces the queued line; and the last of its hits takes the member's Strength to 0, so it can't act, and at the next
-    /// turn's change the party has fallen, though the member lives. Returns the damage.
-    /// </summary>
-    internal int KeelOver(Combatant t, int damage)
-    {
-        if (damage == 0 || Rule?.KeelOver is not { } hold || t.Entity != hold.Member)
-            return damage;
-        LogHpLoss(t, 1);
-        // A byte: after the last hit it wraps and counts on down, never 0 again in a battle.
-        KeelOverHits = (byte)(KeelOverHits - 1);
-        if (KeelOverHits == 0)
-        {
-            t.Sheet.Stats.ChangeCurrent(Stat.Strength, -t.Sheet.Stats.Modified(Stat.Strength));
-            t.UpdateActive(this);
-        }
-        return 1;
-    }
-
-    /// <summary>
-    /// Whether a hit on <paramref name="t"/> is the keel-over's own, which plays its fall (<c>Combat.ApplyHit</c>, <c>0x80021930</c>:
-    /// slot 0, while the count is at 0; the port goes by the member its rule holds up, who is the same in the base game).
-    /// </summary>
-    internal bool KeelsOver(Combatant t) => Rule?.KeelOver is { } hold && t.Entity == hold.Member && KeelOverHits == 0;
-
     // ---- The Shadow ----
 
     /// <summary>The combat strings' "%s caught in the vortex of the Shadow" (offset 0x80).</summary>

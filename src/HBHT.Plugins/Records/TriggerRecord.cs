@@ -42,7 +42,7 @@ public sealed record TriggerRecord(
 /// <summary>
 /// The events the core fires inside a battle, while it's being played (docs/systems/events.md#inside-a-battle). A trigger on one runs only
 /// the ops marked <see cref="OpUse.InBattle"/>, and nothing can take over. Most of those change nothing the battle then does; the battle's
-/// own (<see cref="ScriptOp.OnlyOn"/>: a heal, a held line, a quiet win, a spared loss) act on it, each fired where it still can.
+/// own (<see cref="ScriptOp.OnlyOn"/>: a heal, a held line, a blow's damage, a keel-over, a quiet win, a spared loss) act on it, each fired where it still can.
 /// Here, not in the core's <c>GameEvents</c>, so that <see cref="PluginSet.Validate"/> can refuse the rest.
 /// </summary>
 public static class BattleEvents
@@ -52,6 +52,13 @@ public static class BattleEvents
 
     /// <summary>A round has ended: its effects aged, its reserves in, the next round's order built. About the battle's encounter flag.</summary>
     public const string RoundEnded = "round.ended";
+
+    /// <summary>
+    /// A blow is about to land: an attack that hits, or a spell's damage at one of its targets, its damage settled but nothing taken, shown
+    /// or written of a death yet, so it may still be changed (<see cref="ScriptOp.BattleDamage"/>, <see cref="ScriptOp.BattleKeelOver"/>).
+    /// About the struck combatant's entity.
+    /// </summary>
+    public const string BlowLanding = "blow.landing";
 
     /// <summary>A combatant has died, on either side. About its entity.</summary>
     public const string CombatantDied = "combatant.died";
@@ -72,7 +79,7 @@ public static class BattleEvents
     public const string Fled = "battle.fled";
 
     /// <summary>Every one.</summary>
-    public static IReadOnlyList<string> All { get; } = [Started, RoundEnded, CombatantDied, Won, Lost, Fled];
+    public static IReadOnlyList<string> All { get; } = [Started, RoundEnded, BlowLanding, CombatantDied, Won, Lost, Fled];
 
     /// <summary>
     /// Why an op can't run on the event <paramref name="on"/>, for one that acts on what only some events are in the middle of

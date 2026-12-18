@@ -4,6 +4,7 @@ using HBHT.Core.Characters;
 using HBHT.Core.Controls;
 using HBHT.Core.Items;
 using HBHT.Core.Movement;
+using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Combat;
@@ -486,8 +487,8 @@ public sealed partial class Battle
 
     /// <summary>
     /// The attack carried out (<c>Combatant.ExecuteAction</c>, <c>0x80065F6C</c>): a performance ends; the target is its last; set B
-    /// is emptied and the attack resolved (<see cref="ResolveAction"/>); a death is found at once (<see cref="CheckDeath"/>), before
-    /// the blow lands; it has spent its moves; the damage waits on the target for the swing to end; the camera glides from the
+    /// is emptied and the attack resolved (<see cref="ResolveAction"/>); a blow with damage is about to land (<see cref="BeforeLanding"/>,
+    /// where 1.0 calls <c>Combatant.ShadowFightTrick</c>); a death is found at once (<see cref="CheckDeath"/>), before the blow lands; it has spent its moves; the damage waits on the target for the swing to end; the camera glides from the
     /// attacker to the target; and the action plays (state 2), the ring hidden.
     /// </summary>
     internal void ExecuteAction(Combatant a, Combatant t, bool spell = false)
@@ -507,7 +508,7 @@ public sealed partial class Battle
             TargetsB.Clear();
             damage = a.Healing ? ResolveHealer(a, t) : ResolveAction(a, t);
         }
-        damage = KeelOver(t, damage);
+        damage = BeforeLanding(a, t, damage, spell ? _cast?.Spell.Id : null);
         CheckDeath(t, damage);
         a.Moves = 1;
         if (spell || a.Action != CombatAction.Flask)
@@ -516,6 +517,40 @@ public sealed partial class Battle
         State = NextState = CombatState.Action;
         ActionActive = true;
         _actionTimer = 0;
+    }
+
+    /// <summary>The blow about to land, while <c>blow.landing</c> is fired about it; null otherwise.</summary>
+    internal Blow? Blow { get; private set; }
+
+    /// <summary>
+    /// A blow with damage is about to land (where 1.0's <c>Combatant.ExecuteAction</c> calls <c>Combatant.ShadowFightTrick</c>,
+    /// <c>0x80065DCC</c>, which leaves a damage of 0 alone): <c>blow.landing</c> is fired about the struck combatant, its damage settled and
+    /// nothing taken, shown or written of a death, and what its triggers asked is carried out as the firing returns, as 1.0's trick does
+    /// for the Goblin Ambush: a damage changed queues the line that says what it takes (<see cref="LogHpLoss"/>, over the attack's own), and
+    /// a keel-over takes the struck's Strength to 0 (<c>Stats.AddCurrent</c> of its modified) and finds it unable (<see cref="Combatant.UpdateActive"/>).
+    /// A blow that hurts counts as one more the struck has taken (<see cref="Combatant.HitsTaken"/>). Returns the damage.
+    /// </summary>
+    internal int BeforeLanding(Combatant a, Combatant t, int damage, RecordId? spell)
+    {
+        if (damage == 0)
+            return 0;
+        if (Game is not null && Game.Triggers.Heard(BattleEvents.BlowLanding))
+        {
+            var blow = Blow = new Blow(a, t, damage, spell);
+            Notify(BattleEvents.BlowLanding, t.Entity, t);
+            Blow = null;
+            damage = blow.Damage;
+            if (blow.Changed)
+                LogHpLoss(t, damage);
+            if (blow.KeelsOver)
+            {
+                t.Sheet.Stats.ChangeCurrent(Stat.Strength, -t.Sheet.Stats.Modified(Stat.Strength));
+                t.UpdateActive(this);
+                t.KeelingOver = true;
+            }
+        }
+        t.HitsTaken++;
+        return damage;
     }
 
     /// <summary>
@@ -770,9 +805,10 @@ public sealed partial class Battle
             var damage = t.Damage;
             t.Sheet.TakeDamage(damage, t);
             Animate(t, HitRequest);
-            // The Goblin Ambush's last hit on Alaron keels him over, alive.
-            if (KeelsOver(t))
+            // A blow that keeled it over (battle.keelOver, the Goblin Ambush's second hit on Alaron) plays its fall, alive.
+            if (t.KeelingOver)
             {
+                t.KeelingOver = false;
                 Animate(t, DeathRequest);
                 body.Playing = DeathRequest;
             }
@@ -910,5 +946,33 @@ public sealed partial class Battle
                 c.Mark = null;
             }
         }
+    }
+}
+
+/// <summary>
+/// A blow about to land, while <c>blow.landing</c> is fired about it (<see cref="Battle.Blow"/>): who strikes whom, with what, and what the
+/// event's triggers have asked of it so far, which the battle carries out as the firing returns.
+/// </summary>
+internal sealed class Blow(Combatant striker, Combatant struck, int damage, RecordId? spell)
+{
+    public Combatant Striker { get; } = striker;
+    public Combatant Struck { get; } = struck;
+
+    /// <summary>The spell whose damage it is, or null for an attack.</summary>
+    public RecordId? Spell { get; } = spell;
+
+    /// <summary>The hit points it takes and shows, as the last <c>battle.damage</c> left it.</summary>
+    public int Damage { get; private set; } = damage;
+
+    /// <summary>Whether a trigger set its damage, so the line it queues says what it takes.</summary>
+    public bool Changed { get; private set; }
+
+    /// <summary>Whether a trigger keeled the struck over.</summary>
+    public bool KeelsOver { get; set; }
+
+    public void SetDamage(int amount)
+    {
+        Damage = amount;
+        Changed = true;
     }
 }

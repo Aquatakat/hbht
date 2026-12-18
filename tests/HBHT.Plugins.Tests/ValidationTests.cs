@@ -183,7 +183,12 @@ public sealed class ValidationTests : IDisposable
               { "id": "mymod:trigger/3", "on": "battle.lost", "do": [{ "op": "battle.spare" }] },
               { "id": "mymod:trigger/4", "on": "battle.won", "do": [{ "op": "battle.spare" }, { "op": "battle.hold", "frames": -1 }, { "op": "party.heal", "member": "aidyn:entity/0x0099" }] },
               { "id": "mymod:trigger/5", "on": "battle.ended",
-                "do": [{ "op": "battle.heal", "amount": 0 }, { "op": "battle.victoryLine" }, { "op": "battle.spare", "wakes": 24 }] }
+                "do": [{ "op": "battle.heal", "amount": 0 }, { "op": "battle.victoryLine" }, { "op": "battle.spare", "wakes": 24 }] },
+              { "id": "mymod:trigger/6", "on": "blow.landing", "if": [{ "op": "check.hitsTaken", "between": { "min": 1, "max": 1 } }, { "op": "check.damage" },
+                  { "op": "check.striker", "entity": "aidyn:entity/0x0099" }, { "op": "check.encounter", "flag": "aidyn:flag/978" }],
+                "do": [{ "op": "battle.damage", "amount": 1 }, { "op": "battle.keelOver" }, { "op": "battle.heal" }] },
+              { "id": "mymod:trigger/7", "on": "combatant.died", "do": [{ "op": "battle.damage", "amount": 1 }, { "op": "battle.keelOver" }] },
+              { "id": "mymod:trigger/8", "on": "blow.landing", "do": [{ "op": "battle.damage", "amount": 0 }, { "op": "battle.damage", "amount": 256 }] }
             ]
             """))]);
 
@@ -198,6 +203,10 @@ public sealed class ValidationTests : IDisposable
             ("mymod:trigger/5", "do[1]", "battle.victoryLine runs only on battle.won, where the battle can still do as it says, not on battle.ended."),
             ("mymod:trigger/5", "do[2]", "The party wakes at an hour of the day, 0 to 23."),
             ("mymod:trigger/5", "do[2]", "battle.spare runs only on battle.lost, where the battle can still do as it says, not on battle.ended."),
+            ("mymod:trigger/7", "do[0]", "battle.damage runs only on blow.landing, where the battle can still do as it says, not on combatant.died."),
+            ("mymod:trigger/7", "do[1]", "battle.keelOver runs only on blow.landing, where the battle can still do as it says, not on combatant.died."),
+            ("mymod:trigger/8", "do[0]", "A blow takes 1 to 255 hit points."),
+            ("mymod:trigger/8", "do[1]", "A blow takes 1 to 255 hit points."),
         ],
             set.ValidateHeld().Problems.Select(p => (p.Record.ToString(), p.Path, p.Message)).OrderBy(p => p.Item1, StringComparer.Ordinal)
                 .ThenBy(p => p.Path, StringComparer.Ordinal).ThenBy(p => p.Message, StringComparer.Ordinal));

@@ -112,21 +112,24 @@ public sealed partial class GameSessionTests
         var battle = ScriptBattle(session, 0x0365);
         Assert.Equal(RecordId.Decimal(RecordTypes.Flag, 978), battle.Setup.EncounterFlag);
 
-        // Combat.Init heals the first member and counts two hits.
+        // Combat.Init heals the first member.
         Assert.Equal(leader.MaxHp, leader.Hp);
-        Assert.Equal(2, battle.KeelOverHits);
         var alaron = Assert.Single(battle.Combatants, c => c.Entity == Ids.Alaron);
+        var goblin = battle.Combatants.First(c => c.Hostile);
 
-        // A blow takes 1 and says so; nothing that misses counts.
-        Assert.Equal(0, battle.KeelOver(alaron, 0));
-        Assert.Equal(1, battle.KeelOver(alaron, 7));
+        // The base plugin's triggers on blow.landing: a blow takes 1 and says so; nothing that misses counts.
+        Assert.Equal(0, battle.BeforeLanding(goblin, alaron, 0, null));
+        Assert.Equal(0, alaron.HitsTaken);
+        Assert.Equal(1, battle.BeforeLanding(goblin, alaron, 7, null));
         Assert.Equal("Alaron loses 1 hit point", battle.Lines.Queued);
+        Assert.Equal(1, alaron.HitsTaken);
         Assert.True(alaron.Active);
 
         // The second takes his Strength to 0: he can't act, and at the next turn's change the party has fallen, though he lives.
-        Assert.Equal(1, battle.KeelOver(alaron, 3));
+        Assert.Equal(1, battle.BeforeLanding(goblin, alaron, 3, null));
         Assert.Equal(0, leader.Stats.Modified(Stat.Strength));
         Assert.False(alaron.Active);
+        Assert.True(alaron.KeelingOver);
         battle.EndTurn(battle.Current!);
         Assert.Equal(CombatState.DefeatWait, battle.State);
         Assert.False(leader.IsDead);

@@ -103,7 +103,7 @@ public sealed partial class GameSessionTests
     private static string Describe(Battle battle)
     {
         var b = new StringBuilder();
-        b.Append(CultureInfo.InvariantCulture, $"{battle.State} r{battle.Round} c{battle.Current?.Slot} k{battle.KeelOverHits} o{battle.Outcome}");
+        b.Append(CultureInfo.InvariantCulture, $"{battle.State} r{battle.Round} c{battle.Current?.Slot} o{battle.Outcome}");
         b.Append(CultureInfo.InvariantCulture, $" fade {battle.Fade.Mode}/{battle.Fade.Brightness:R} flee {battle.CanFlee}");
         b.Append(CultureInfo.InvariantCulture, $" log {battle.Log.Count}:'{battle.Lines.Text}' lock {battle.Lines.Locked}/{battle.Lines.LockedPortrait} gui {battle.Gui.LogPortrait}");
         foreach (var c in battle.Combatants)

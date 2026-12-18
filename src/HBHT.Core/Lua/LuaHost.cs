@@ -20,13 +20,28 @@ namespace HBHT.Core.Lua;
 /// <param name="Subject">What the event is about.</param>
 /// <param name="Round">The battle's round, on an event inside one.</param>
 /// <param name="Outcome">How the battle ended, on the events that say.</param>
-/// <param name="Side">The side the combatant a <c>combatant.died</c> is about fought on.</param>
+/// <param name="Side">The side the combatant the event is about fights on: <c>blow.landing</c>'s struck, <c>combatant.died</c>'s, <c>battle.lost</c>'s leader.</param>
 /// <param name="Text">The name typed, on <c>cheat.entered</c>.</param>
 /// <param name="Script">The script a node's op runs in.</param>
 /// <param name="Node">The node.</param>
 public sealed record LuaCall(OpUse Place, string? Event = null, RecordId? Subject = null, int? Round = null, BattleOutcome Outcome = BattleOutcome.None,
     BattleSide? Side = null, string? Text = null, RecordId? Script = null, int? Node = null)
 {
+    /// <summary>How many blows have hurt the combatant the event is about in this battle, before the one about to land on <c>blow.landing</c>.</summary>
+    public int? HitsTaken { get; init; }
+
+    /// <summary>The entity of the combatant whose blow is about to land, on <c>blow.landing</c>.</summary>
+    public RecordId? Striker { get; init; }
+
+    /// <summary>The side the striker fights on.</summary>
+    public BattleSide? StrikerSide { get; init; }
+
+    /// <summary>The hit points the blow about to land takes, as the triggers before left it.</summary>
+    public int? Damage { get; init; }
+
+    /// <summary>The spell whose damage the blow is, or null for an attack.</summary>
+    public RecordId? Spell { get; init; }
+
     /// <summary>Whether it runs on an event inside a battle, where only the ops marked <see cref="OpUse.InBattle"/> may.</summary>
     public bool InBattle => Event is not null && BattleEvents.All.Contains(Event);
 
@@ -244,6 +259,16 @@ public sealed class LuaHost
             t["outcome"] = call.Outcome.ToString();
         if (call.Side is { } side)
             t["side"] = side.ToString();
+        if (call.HitsTaken is { } hits)
+            t["hitsTaken"] = hits;
+        if (call.Striker is { } striker)
+            t["striker"] = striker.ToString();
+        if (call.StrikerSide is { } strikerSide)
+            t["strikerSide"] = strikerSide.ToString();
+        if (call.Damage is { } damage)
+            t["damage"] = damage;
+        if (call.Spell is { } spell)
+            t["spell"] = spell.ToString();
         if (call.Text is { } text)
             t["text"] = text;
         if (call.Script is { } script)
@@ -393,6 +418,19 @@ public sealed class LuaHost
                 if (frames is < 0 or > int.MaxValue)
                     throw LuaSandbox.Error(c, $"bad argument #1 to 'battle.hold' (frames from 0 expected, got {frames})");
                 Ask(c, new ScriptOp.BattleHold((int)frames));
+                return c.Return();
+            }),
+            ["damage"] = Function("battle.damage", c =>
+            {
+                var amount = LuaSandbox.IntegerArgument(c, 0, "battle.damage");
+                if (amount is < 1 or > 255)
+                    throw LuaSandbox.Error(c, $"bad argument #1 to 'battle.damage' (hit points from 1 to 255 expected, got {amount})");
+                Ask(c, new ScriptOp.BattleDamage((int)amount));
+                return c.Return();
+            }),
+            ["keelOver"] = Function("battle.keelOver", c =>
+            {
+                Ask(c, new ScriptOp.BattleKeelOver());
                 return c.Return();
             }),
         };

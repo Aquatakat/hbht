@@ -179,9 +179,6 @@ public sealed partial class Battle
         Gui = Ui.CombatGui.For(this);
         StartFirstTurn();
         Fade.In(FadePerTick);
-        // Combat.Init: a battle with its own rules (the Goblin Ambush's) counts the hits it holds. Its heal of the party's first member
-        // is the base plugin's trigger on battle.started.
-        KeelOverHits = Rule?.KeelOver?.Hits ?? 0;
     }
 
     /// <summary>

@@ -23,7 +23,7 @@ internal static class MapImporter
         var cells = WorldImporter.BuildCells(ctx);
         var records = BuildChunks(ctx.Archive, chunks, cells, maps.ToDictionary(m => m.Key, m => m.Value.Objects), [.. ctx.Db.Loot.Select(l => l.Id)],
             maps.ToDictionary(m => m.Key, m => (Grid(m.Value), OriginalCells(m.Value))), maps.ToDictionary(m => m.Key, m => m.Value.DrawnNeighbours),
-            CombatImporter.BattleRules(ctx.Engine), ctx.Scripts);
+            CombatImporter.BattleRules(), ctx.Scripts);
         ctx.ChunkRecords = records;
         ctx.WriteRecordFiles(RecordTypes.Chunk, records, c => c.Id);
         foreach (var (index, map) in maps)

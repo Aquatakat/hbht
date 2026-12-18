@@ -256,6 +256,9 @@ internal static class RecordRules
             case ScriptOp.BattleHeal { Amount: < 1 }:
                 yield return "A heal is of 1 hit point or more, or with no amount in full.";
                 break;
+            case ScriptOp.BattleDamage { Amount: < 1 or > 255 }:
+                yield return "A blow takes 1 to 255 hit points.";
+                break;
         }
     }
 }

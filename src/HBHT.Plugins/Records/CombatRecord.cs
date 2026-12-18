@@ -195,24 +195,14 @@ public enum BattleOutcome
 /// <see cref="PartyObject.BattleRules"/>. The original keys them by the battle's encounter flag (<c>Combat.ApplyFleeRuleByFlag</c>,
 /// <c>0x800D26A0</c>; <c>Combat.Init</c>, <c>0x80022D1C</c>), which is the one its source gives, so the importer puts them on each source
 /// of that flag: the Goblin Ambush's (978) on script <c>0x0365</c> and its three npcs, Lugash's (5250) on script <c>0x04D1</c>, the
-/// Marquis's (3749) on his npc. The Goblin Ambush's other rules, its heal, its quiet win and its spared loss, are the base plugin's triggers
+/// Marquis's (3749) on his npc. The Goblin Ambush's other rules, its heal, its hold on Alaron, its quiet win and its spared loss, are the base plugin's triggers
 /// on the battle's events (docs/systems/events.md#the-base-plugins).
 /// </summary>
 /// <param name="Flee">
 /// Whether the party can flee, with the last word over the bosses' (<c>Combat.ApplyFleeRuleByFlag</c>): the Goblin Ambush forbids it,
 /// Lugash's and the Marquis's fights allow it. Left out, it's the battle's source's and its enemies'.
 /// </param>
-/// <param name="KeelOver">A member who keels over after so many hits rather than dying (<c>Combatant.ShadowFightTrick</c>, <c>0x80065DCC</c>).</param>
-public sealed record BattleRules(FleeSay? Flee = null, KeelOver? KeelOver = null);
-
-/// <summary>
-/// A member held up in a battle with its own rules (<c>Combatant.ShadowFightTrick</c>, <c>0x80065DCC</c>, the Goblin Ambush's hold on
-/// Alaron): each blow that would hurt <paramref name="Member"/> takes 1 hit point instead, and the <paramref name="Hits"/>th takes its
-/// Strength to 0, so it can't act.
-/// </summary>
-/// <param name="Member">The member it holds up.</param>
-/// <param name="Hits">Which blow takes its Strength to 0.</param>
-public sealed record KeelOver([property: RefersTo(RecordTypes.Entity)] RecordId Member, int Hits);
+public sealed record BattleRules(FleeSay? Flee = null);
 
 /// <summary>
 /// The combat menus' words and Sense Aura's, which 1.0 keeps as C strings in its code segment, not in a string table; the skills'
