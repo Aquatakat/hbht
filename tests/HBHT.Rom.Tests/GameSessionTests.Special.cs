@@ -14,12 +14,12 @@ public sealed partial class GameSessionTests
     private static readonly RecordId Lugash = RecordId.Hex(RecordTypes.Entity, 0x0262), Pochanargat = RecordId.Hex(RecordTypes.Entity, 0x0224);
 
     /// <summary>A script's battle, as its cut-scene's end starts it (<see cref="BattleSetup.Scripted"/>), begun and faded in.</summary>
-    private Battle ScriptBattle(GameSession session, int script)
+    private Battle ScriptBattle(GameSession session, int script, RecordId? inArena = null)
     {
         var dialogue = Data.Set.Get<ScriptRecord>(RecordId.Hex(RecordTypes.Script, script));
         var ops = dialogue.Nodes.SelectMany(n => n.Ops).ToList();
         var enemies = ops.OfType<ScriptOp.BattleAddEnemy>().Select(o => o.Entity).ToList();
-        var arena = ops.OfType<ScriptOp.BattleArena>().First().Arena;
+        var arena = inArena ?? ops.OfType<ScriptOp.BattleArena>().First().Arena;
         var (place, terrain) = session.Trek.Here();
         var setup = BattleSetup.Scripted(enemies, arena, 0, 0, dialogue.Mode == ScriptMode.Cutscene, dialogue.Won, dialogue.BattleRules)
             with { Place = place, Terrain = terrain };
