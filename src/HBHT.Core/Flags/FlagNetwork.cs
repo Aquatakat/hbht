@@ -166,6 +166,9 @@ public sealed class FlagNetwork
 
     public bool IsDerived(int handle) => _formulas[handle] is not null;
 
+    /// <summary>Whether a flag is one a write changes: a plain flag some plugin has, not flag 0 or 1 (<see cref="Set(int, bool)"/>).</summary>
+    public bool IsWritable(RecordId id) => TryHandle(id, out var handle) && handle > True && !IsDerived(handle) && _isFlag[handle];
+
     /// <summary>
     /// A flag's value (<c>getEventFlag</c>). Reading a derived flag brings the network up to date first.
     /// Reading a plain one doesn't, so the new journal entry flag can lag until something else does.

@@ -215,6 +215,9 @@ public sealed record SaveRandom(uint Combat, uint Loot, uint World, uint Wander,
 {
     /// <summary>The stars' twinkle's stream, the port's own. None starts it as a new game does.</summary>
     public uint? Twinkle { get; init; }
+
+    /// <summary>The stream Lua's <c>math.random</c> draws on, the port's own. None starts it as a new game does.</summary>
+    public uint? Lua { get; init; }
 }
 
 /// <summary>

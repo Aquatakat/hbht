@@ -126,8 +126,6 @@ public sealed class Triggers
             {
                 if (op.Use == OpUse.None)
                     _problems.Add($"{trigger.Id} has an op of a type this build doesn't know, which does nothing.");
-                else if (op is ScriptOp.Lua)
-                    _problems.Add($"{trigger.Id} has a lua op, which does nothing until Lua comes.");
                 else if ((op.Use & OpUse.Trigger) == 0)
                     _problems.Add($"{trigger.Id} has {op.Name}, which a trigger can't run: it needs a stage, an actor or a running script.");
                 else if (TakesOver(op) && (GameEvents.InPlace.Contains(trigger.On) || GameEvents.InBattle.Contains(trigger.On)))
@@ -191,32 +189,49 @@ public sealed class Triggers
         var ops = new ScriptOps(game.Flags, game, game.Random.World, game.StateFlagsRecord.RandomSkillChecks, host);
         var inBattle = GameEvents.InBattle.Contains(name);
         var inPlace = inBattle || GameEvents.InPlace.Contains(name);
+        // What a lua op runs on: the event, as the trigger's own conditions read it.
+        var call = new Lua.LuaCall(OpUse.Trigger, name, subject, battle?.Round, outcome,
+            combatant is null ? null : combatant.Hostile ? BattleSide.Enemies : BattleSide.Party, text);
         var wentOff = 0;
         foreach (var trigger in _byEvent[name])
         {
             if (trigger.Subject is { } about && about != subject)
                 continue;
-            if (trigger.If is { } conditions && !conditions.All(c => Holds(game, ops, subject, outcome, text, battle, combatant, c)))
+            if (trigger.If is { } conditions && !conditions.All(c => Holds(game, ops, subject, outcome, text, battle, combatant, c, call, warn)))
                 continue;
             wentOff++;
             foreach (var op in trigger.Do)
             {
-                if (TakesOver(op))
+                // A handler's ops are carried out as the trigger's own, in its place among them.
+                IReadOnlyList<ScriptOp> asked = op is ScriptOp.Lua lua ? RunLua(game, lua, call, warn).Ops : [op];
+                foreach (var one in asked)
                 {
-                    if (!inPlace)
-                        return (op, wentOff);
-                    warn($"{trigger.Id}: {op.Name} can't take over on {name}, and is passed over.");
-                    continue;
+                    if (TakesOver(one))
+                    {
+                        if (!inPlace)
+                            return (one, wentOff);
+                        warn($"{trigger.Id}: {one.Name} can't take over on {name}, and is passed over.");
+                        continue;
+                    }
+                    if (inBattle && (one.Use & OpUse.InBattle) == 0)
+                    {
+                        warn($"{trigger.Id}: {one.Name ?? "an op this build doesn't know"} can't run on {name}, inside a battle, and is passed over.");
+                        continue;
+                    }
+                    Apply(game, ops, trigger, one, warn, show, returnTo);
                 }
-                if (inBattle && (op.Use & OpUse.InBattle) == 0)
-                {
-                    warn($"{trigger.Id}: {op.Name ?? "an op this build doesn't know"} can't run on {name}, inside a battle, and is passed over.");
-                    continue;
-                }
-                Apply(game, ops, trigger, op, warn, show, returnTo);
             }
         }
         return (null, wentOff);
+    }
+
+    /// <summary>Runs a <c>lua</c> op's handler on the game's Lua host (docs/systems/lua.md), saying what went wrong where the firing warns.</summary>
+    private static Lua.LuaResult RunLua(GameState game, ScriptOp.Lua lua, Lua.LuaCall call, Action<string> warn)
+    {
+        var result = game.Lua.Run(lua, call);
+        if (result.Problem is { } problem)
+            warn(problem);
+        return result;
     }
 
     /// <summary>
@@ -236,12 +251,13 @@ public sealed class Triggers
     /// <paramref name="outcome"/>. Anything but a check never holds.
     /// </summary>
     private static bool Holds(GameState game, ScriptOps ops, RecordId? subject, BattleOutcome outcome, string? text, Combat.Battle? battle,
-        Combat.Combatant? combatant, ScriptOp condition)
+        Combat.Combatant? combatant, ScriptOp condition, Lua.LuaCall call, Action<string> warn)
     {
         if (condition is not ScriptOp.Check check)
             return false;
         var value = check switch
         {
+            ScriptOp.Lua lua => RunLua(game, lua, call with { Place = OpUse.Condition }, warn).Value,
             ScriptOp.CheckSubjectKind kind =>
                 subject is { } id && game.Plugins.TryGet<ItemRecord>(id) is { } item && item.Kind == kind.Kind ? 1 : 0,
             ScriptOp.CheckOutcome ended => outcome != BattleOutcome.None && ended.Outcome == outcome ? 1 : 0,
@@ -297,8 +313,6 @@ public sealed class Triggers
                     show(message.Text);
                 else
                     warn($"{trigger.Id}: message.show has nowhere to show its text on {trigger.On}.");
-                break;
-            case ScriptOp.Lua:
                 break;
             default:
                 warn($"{trigger.Id}: {op.Name ?? "an op this build doesn't know"} isn't an op a trigger can run.");

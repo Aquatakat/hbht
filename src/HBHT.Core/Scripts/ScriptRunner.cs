@@ -125,8 +125,9 @@ public sealed record ScriptEnding(ScriptEndKind Kind, RecordId? Speaker, BattleS
 /// 1040 is), the runner ends the script and says why in <see cref="ScriptEnding.Fault"/>.
 /// </para>
 /// <para>
-/// Ops a node can't run where they are (a trigger's own, one this build doesn't know, a reserved <c>lua</c>) do nothing;
-/// validation reports them.
+/// Ops a node can't run where they are (a trigger's own, one this build doesn't know) do nothing; validation reports them. A <c>lua</c> op
+/// runs its handler on the game's Lua host (docs/systems/lua.md) and carries out what it asks as the node's own ops; with no host, as for a
+/// tool walking a script's ways, it does nothing.
 /// </para>
 /// </remarks>
 public sealed class ScriptRunner
@@ -156,6 +157,7 @@ public sealed class ScriptRunner
     /// <summary>The condition ops and the effect ops that change the game's state, which triggers run too.</summary>
     private readonly ScriptOps _ops;
     private readonly IScriptProbe? _probe;
+    private readonly Lua.LuaHost? _lua;
 
     // The original's dialougeInstance.
     private readonly bool[] _visited;
@@ -186,10 +188,13 @@ public sealed class ScriptRunner
     /// <param name="random">The stream skill rolls and random lines draw from.</param>
     /// <param name="randomSkillChecks">While this flag is set, skill checks roll 0–21 (<see cref="StateFlagsRecord.RandomSkillChecks"/>).</param>
     /// <param name="probe">Answers the conditions and takes the state-changing effects in the game's place, for a tool that walks a script's ways.</param>
+    /// <param name="lua">Runs the script's <c>lua</c> ops (<see cref="GameState.Lua"/>); without one they do nothing.</param>
     public ScriptRunner(ScriptRecord script, FlagNetwork flags, IScriptWorld world, IScriptHost host, IRandom random,
-        Func<RecordId, ScriptRecord?> scripts, ScriptStart? start = null, RecordId? randomSkillChecks = null, IScriptProbe? probe = null)
+        Func<RecordId, ScriptRecord?> scripts, ScriptStart? start = null, RecordId? randomSkillChecks = null, IScriptProbe? probe = null,
+        Lua.LuaHost? lua = null)
     {
         _probe = probe;
+        _lua = probe is null ? lua : null;
         _script = script;
         _flags = flags;
         _world = world;
@@ -626,6 +631,9 @@ public sealed class ScriptRunner
                         _spawned.Add(spawn.Entity);
                     _host.Cue(new SpawnCue(spawn.Entity, Mark(spawn.Mark)));
                     break;
+                case ScriptOp.Lua lua:
+                    RunLua(lua, OpUse.Setup, node);
+                    break;
             }
         }
     }
@@ -639,9 +647,30 @@ public sealed class ScriptRunner
     /// Evaluates a node's condition, or 0 if it has none (<c>DialogEvalCallback</c>, <see cref="ScriptOps.Condition"/>):
     /// a skill check's first result is kept for the rest of the script, and the map object that started it remembers it.
     /// </summary>
-    private int Condition(int node) => Node(node).Condition is ScriptOp.Check check
-        ? _probe is not null ? _probe.Condition(node, check) : _ops.Condition(check)
-        : 0;
+    private int Condition(int node) => Node(node).Condition switch
+    {
+        ScriptOp.Check check when _probe is not null => _probe.Condition(node, check),
+        ScriptOp.Lua lua => RunLua(lua, OpUse.Condition, node),
+        ScriptOp.Check check => _ops.Condition(check),
+        _ => 0,
+    };
+
+    /// <summary>
+    /// Runs a <c>lua</c> op's handler (docs/systems/lua.md) and carries out the ops it asked for as the node's own, in order: here only those
+    /// that change the game's state can be asked for. Its value, as a condition.
+    /// </summary>
+    private int RunLua(ScriptOp.Lua lua, OpUse place, int node)
+    {
+        if (_lua is null)
+            return 0;
+        var result = _lua.Run(lua, new Lua.LuaCall(place, Script: _script.Id, Node: node), _world);
+        foreach (var op in result.Ops)
+        {
+            if (ScriptOps.ChangesState(op) && _ops.Effect(op) && op is ScriptOp.PartyAddMember && _script.Mode == ScriptMode.Conversation)
+                _partnerJoined = true;
+        }
+        return result.Value;
+    }
 
     /// <summary>
     /// Runs a node's effect (<c>dialoug_func_c_check</c> and <c>DialogCallbackC</c>). Ops that take time mark the node as
@@ -660,6 +689,9 @@ public sealed class ScriptRunner
         }
         switch (op)
         {
+            case ScriptOp.Lua lua:
+                RunLua(lua, OpUse.Effect, node);
+                break;
             case ScriptOp.ScriptEnd:
                 End(ScriptEndKind.Ended);
                 break;

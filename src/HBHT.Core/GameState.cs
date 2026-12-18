@@ -2,6 +2,7 @@ using HBHT.Core.Calendar;
 using HBHT.Core.Characters;
 using HBHT.Core.Flags;
 using HBHT.Core.Items;
+using HBHT.Core.Lua;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Rng;
 using HBHT.Core.Scripts;
@@ -52,6 +53,14 @@ public sealed class GameState : IScriptWorld
 
     /// <summary>Plays these triggers in place of the plugins', for a test of a mod's (read before a session first fires one).</summary>
     internal void UseTriggers(Events.Triggers triggers) => _triggers = triggers;
+
+    /// <summary>
+    /// The game's Lua host (docs/systems/lua.md), which runs the plugins' <c>lua</c> ops: its own Lua state, made when the first runs, over the
+    /// code the plugin set compiled once. Nothing in it is saved, and nothing in it needs to be: a handler keeps nothing past its call.
+    /// </summary>
+    public LuaHost Lua => _lua ??= new LuaHost(Plugins, this, Flags, Random.Lua);
+
+    private LuaHost? _lua;
 
     public CharacterRules Rules { get; }
 
@@ -217,6 +226,8 @@ public sealed class GameState : IScriptWorld
             game.Random.Cosmetic.Seed = random.Cosmetic;
             if (random.Twinkle is { } twinkle)
                 game.Random.Twinkle.Seed = twinkle;
+            if (random.Lua is { } lua)
+                game.Random.Lua.Seed = lua;
         }
         // The flags over the party and the weather, now they're loaded.
         game.Flags.MarkOutOfDate();
@@ -255,6 +266,7 @@ public sealed class GameState : IScriptWorld
         Random = new SaveRandom(Random.Combat.Seed, Random.Loot.Seed, Random.World.Seed, Random.Wander.Seed, Random.Cosmetic.Seed)
         {
             Twinkle = Random.Twinkle.Seed,
+            Lua = Random.Lua.Seed,
         },
         Minimaps = Minimaps.Save(),
         Weather = new SaveWeather(Weather.Kind.ToString(), Weather.Precipitation.ToString(), Weather.Intensity, Weather.Fog, Weather.Storm,
@@ -398,7 +410,8 @@ public sealed class GameState : IScriptWorld
     /// <param name="start">Where it starts and which map object it remembers by, or a new game's start.</param>
     /// <param name="world">What the script reads and changes, or this game. The editor passes its own, which fixes skill checks by hand and logs.</param>
     public ScriptRunner RunScript(ScriptRecord script, IScriptHost host, ScriptStart? start = null, IScriptWorld? world = null) =>
-        new(script, Flags, world ?? this, host, Random.World, id => Plugins.TryGet<ScriptRecord>(id), start, StateFlagsRecord.RandomSkillChecks);
+        new(script, Flags, world ?? this, host, Random.World, id => Plugins.TryGet<ScriptRecord>(id), start, StateFlagsRecord.RandomSkillChecks,
+            lua: Lua);
 
     bool IScriptWorld.InParty(RecordId entity) => Party.Contains(entity);
 
@@ -440,6 +453,10 @@ public sealed class GameState : IScriptWorld
     }
 
     bool IScriptWorld.TakeItem(RecordId item) => Party.TakeItem(item);
+
+    int IScriptWorld.ItemCount(RecordId item) => Party.Inventory.Count(item) + Party.Members.Sum(m =>
+        (m.Equipment.Weapon?.Id == item ? 1 : 0) + (m.Equipment.Armor?.Id == item ? 1 : 0) + (m.Equipment.Shield?.Id == item ? 1 : 0)
+        + m.Equipment.Gear.Take(m.Equipment.GearCount).Count(g => g?.Id == item));
 
     bool IScriptWorld.AddMember(RecordId entity) => AddMember(entity);
 

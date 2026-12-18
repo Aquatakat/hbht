@@ -116,6 +116,13 @@ public sealed class RandomStreams
     public Lcg Twinkle { get; } = new();
 
     /// <summary>
+    /// The stream Lua's <c>math.random</c> draws on (docs/systems/lua.md), the port's own, so a mod's handler can't shift the combat, loot,
+    /// weather or wandering the game draws. It starts from the boot seed as the others do, and a save keeps it. A handler that fails
+    /// puts it back as it found it.
+    /// </summary>
+    public Lcg Lua { get; } = new();
+
+    /// <summary>
     /// The stream bodies' animations roll their branches on (<c>ActorStateMachine.Tick</c>'s, <c>0x800e69c0</c>): one
     /// for every body, as the original's. The original starts it at 0, never seeds it and doesn't save it, so neither
     /// does the port: it starts at 0 with every new or loaded game.

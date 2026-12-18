@@ -22,6 +22,9 @@ public interface IScriptWorld
     /// <summary>Carried or equipped.</summary>
     bool HasItem(RecordId item);
 
+    /// <summary>How many the party has, carried or equipped, which Lua can read (<c>party.itemCount</c>); without a count, 1 if it has any.</summary>
+    int ItemCount(RecordId item) => HasItem(item) ? 1 : 0;
+
     /// <summary>
     /// The party's check of a skill, 0 to 21, rolled from <paramref name="random"/>
     /// (<c>Party::SkillCheck</c>; see <see cref="Characters.Party.SkillCheck"/>): its <c>script</c> check, the original's or a mod's.

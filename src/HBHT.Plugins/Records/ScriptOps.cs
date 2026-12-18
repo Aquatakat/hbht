@@ -141,7 +141,7 @@ public enum WorldValue
 [JsonDerivedType(typeof(PartyHeal), "party.heal")]
 [JsonDerivedType(typeof(PartyRestoreStat), "party.restoreStat")]
 [JsonDerivedType(typeof(TrekReturnTo), "trek.returnTo")]
-// Reserved.
+// Lua.
 [JsonDerivedType(typeof(Lua), "lua")]
 public record ScriptOp
 {
@@ -670,16 +670,37 @@ public record ScriptOp
         protected override OpUse Places() => OpUse.Trigger;
     }
 
-    // ---- Reserved ----------------------------------------------------------------------------------------------------------
+    // ---- Lua ---------------------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Reserved for Phase 5's Lua (ADR 0008): a function in one of the plugin's <c>lua/</c> files, called where the op runs. It
-    /// does nothing until then, and loading reports it.
+    /// Calls a function in a plugin's Lua (ADR 0008's layer 4, docs/systems/lua.md), wherever the op runs: as a trigger's effect, which is
+    /// how a handler hangs on an event, in a trigger's <c>if</c>, and in a script node's setup, condition or effect. Its file runs afresh in
+    /// an environment of its own, then the handler, given what the op runs on (the event, its subject, the round), which runs to completion
+    /// within its budget. What it does (a flag set, gold given, a message) are the ops a trigger runs, taken where the op is when the
+    /// handler returns, and only those this op's place allows; a handler that fails or overruns does nothing.
+    /// As a condition, what it returns is the value: true 1, false or nil 0, or a whole number.
     /// </summary>
-    /// <param name="File">The Lua file in the plugin's <c>lua/</c> folder.</param>
-    /// <param name="Handler">The function in it that's called.</param>
-    public sealed record Lua(string File, string Handler) : ScriptOp
+    /// <param name="File">The file: its plugin's ID, a colon and its path in the plugin's <c>lua/</c> folder, as <c>mymod:quest.lua</c>.</param>
+    /// <param name="Handler">
+    /// The function it calls: one the file defines as a global, or a field of the table the file returns, given one argument, a table of
+    /// what the op runs on.
+    /// </param>
+    public sealed record Lua(string File, string Handler) : Check
     {
-        protected override OpUse Places() => OpUse.Setup | OpUse.Condition | OpUse.Effect | OpUse.Trigger;
+        protected override OpUse Places() => OpUse.Setup | OpUse.Condition | OpUse.Effect | OpUse.Trigger | OpUse.InBattle;
+
+        /// <summary>
+        /// The records the handler reads and doesn't change: flags and items. Reading one not listed here or in <see cref="Writes"/>
+        /// stops the handler, blamed on its plugin, so the quest atlas sees all it reads.
+        /// </summary>
+        [RefersTo(RecordTypes.Flag, RecordTypes.Item)]
+        public IReadOnlyList<RecordId>? Reads { get; init; }
+
+        /// <summary>
+        /// The records the handler changes, and may read: the flags it sets or clears and the items it gives or takes. Changing one not
+        /// listed here stops the handler, blamed on its plugin.
+        /// </summary>
+        [RefersTo(RecordTypes.Flag, RecordTypes.Item)]
+        public IReadOnlyList<RecordId>? Writes { get; init; }
     }
 }

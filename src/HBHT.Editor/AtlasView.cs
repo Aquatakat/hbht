@@ -173,6 +173,7 @@ public partial class AtlasView : VBoxContainer
             FlagRole.BossFlag => "winning a battle with the boss",
             FlagRole.Engine => "the engine",
             FlagRole.ChunkEntered => "entering a chunk in the region",
+            FlagRole.Lua => "a Lua handler",
             _ => use.Role.ToString(),
         };
         return $"{verb} ({how})";

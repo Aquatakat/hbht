@@ -143,6 +143,11 @@ public sealed class PluginSet
     /// <summary>In load order.</summary>
     public IReadOnlyList<Plugin> Plugins { get; }
 
+    /// <summary>The plugins' Lua files, compiled as they're first asked for, once for the set (docs/systems/lua.md).</summary>
+    public LuaFiles Lua => LazyInitializer.EnsureInitialized(ref _lua, () => new LuaFiles(this));
+
+    private LuaFiles? _lua;
+
     /// <summary>
     /// Every record's ID, read or not. The lazy index comes whole first, then the records read that aren't in it: the lazy index
     /// never changes after loading, while another thread may read one of its records at any moment, which listing the read records

@@ -11,4 +11,12 @@
     <InternalsVisibleTo Include="HBHT.Plugins.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!--
+      The Lua interpreter (ADR 0008, docs/systems/lua.md): pure IL, MIT, Lua 5.2. Pinned exactly: it's before 1.0, and a new version can
+      change what a mod's Lua means. The plugins compile a plugin's Lua as they validate it, so a mistake in one stops the load with its name.
+    -->
+    <PackageReference Include="LuaCSharp" Version="[0.5.8]" />
+  </ItemGroup>
+
 </Project>

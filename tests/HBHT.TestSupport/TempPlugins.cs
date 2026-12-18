@@ -39,6 +39,15 @@ public sealed class TempPlugins : IDisposable
         return dir;
     }
 
+    /// <summary>Writes a Lua file into a plugin's <c>lua/</c> folder (<paramref name="path"/> under it), and returns the name a <c>lua</c> op gives it.</summary>
+    public static string Lua(string pluginDirectory, string path, string source)
+    {
+        var file = Path.Combine(pluginDirectory, LuaFiles.Folder, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, source);
+        return $"{Path.GetFileName(pluginDirectory.TrimEnd('/', '\\'))}:{path}";
+    }
+
     /// <summary>Writes a mod of the base game, <paramref name="id"/>, depending on <c>aidyn</c>, whose one record file, <c>mod.json</c>, holds <paramref name="json"/>.</summary>
     public string Mod(string id, string json) => Add(id, ["aidyn"], ("mod.json", json));
 

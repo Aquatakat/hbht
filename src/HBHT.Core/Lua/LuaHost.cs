@@ -1,0 +1,396 @@
+using HBHT.Core.Flags;
+using HBHT.Core.Rng;
+using HBHT.Core.Scripts;
+using HBHT.Plugins;
+using HBHT.Plugins.Records;
+
+using Lua;
+
+namespace HBHT.Core.Lua;
+
+/// <summary>
+/// Where a <c>lua</c> op runs, and what it runs on: the handler's one argument (docs/systems/lua.md#what-a-handler-is-given).
+/// </summary>
+/// <param name="Place">
+/// Where the op is: a node's <see cref="OpUse.Setup"/>, <see cref="OpUse.Condition"/> or <see cref="OpUse.Effect"/>, a trigger's
+/// <see cref="OpUse.Condition"/> (its <c>if</c>) or <see cref="OpUse.Trigger"/> (its <c>do</c>). What the handler may do is what an op
+/// there may.
+/// </param>
+/// <param name="Event">The event a trigger's op runs on, or null in a script.</param>
+/// <param name="Subject">What the event is about.</param>
+/// <param name="Round">The battle's round, on an event inside one.</param>
+/// <param name="Outcome">How the battle ended, on the events that say.</param>
+/// <param name="Side">The side the combatant a <c>combatant.died</c> is about fought on.</param>
+/// <param name="Text">The name typed, on <c>cheat.entered</c>.</param>
+/// <param name="Script">The script a node's op runs in.</param>
+/// <param name="Node">The node.</param>
+public sealed record LuaCall(OpUse Place, string? Event = null, RecordId? Subject = null, int? Round = null, BattleOutcome Outcome = BattleOutcome.None,
+    BattleSide? Side = null, string? Text = null, RecordId? Script = null, int? Node = null)
+{
+    /// <summary>Whether it runs on an event inside a battle, where only the ops marked <see cref="OpUse.InBattle"/> may.</summary>
+    public bool InBattle => Event is not null && BattleEvents.All.Contains(Event);
+
+    /// <summary>How a message names where it is.</summary>
+    public string Where => Event is not null
+        ? (Place == OpUse.Condition ? $"a trigger's if on {Event}" : $"a trigger's do on {Event}") + (InBattle ? ", inside a battle" : "")
+        : Place switch
+        {
+            OpUse.Setup => "a node's setup",
+            OpUse.Condition => "a node's condition",
+            OpUse.Effect => "a node's effect",
+            _ => "a trigger's do",
+        };
+}
+
+/// <summary>
+/// What a handler did: whether it ran to its end, its value as a condition, and the ops it asked for, in order, which the caller carries
+/// out as it does its own ops of that place. A handler that failed asked for nothing.
+/// </summary>
+public sealed record LuaResult(bool Completed, int Value, IReadOnlyList<ScriptOp> Ops, string? Problem)
+{
+    public static readonly LuaResult Nothing = new(false, 0, [], null);
+}
+
+/// <summary>
+/// The Lua host (ADR 0008's layer 4, docs/systems/lua.md): runs the <c>lua</c> ops of a game's triggers and scripts in one sandboxed Lua
+/// state, made when the first runs. One belongs to each <see cref="GameState"/>, so each of the bot's threads, the editor's game and each
+/// loaded save has its own, over the code the plugin set compiled once (<see cref="PluginSet.Lua"/>).
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>Nothing a handler holds outlives it.</b> Each call runs the file afresh in a new environment and then the handler, so a game played
+/// straight through and one loaded from a save run the same: what lasts is in flags and the game's other records, which saves keep.
+/// </para>
+/// <para>
+/// <b>A handler is all or nothing.</b> What it does is collected as the ops a trigger runs (<c>flag.set</c>, <c>party.addGold</c>,
+/// <c>message.show</c>), each refused at once where its place doesn't allow it, and handed back when the handler returns for the caller to
+/// carry out as its own. While it runs, it reads its own writes: a flag it set reads as set, gold it gave counts. One that fails (an error,
+/// its budget spent, a record it didn't declare) asks for nothing, and the Lua stream is put back as it was.
+/// </para>
+/// </remarks>
+public sealed class LuaHost
+{
+    private readonly PluginSet _plugins;
+    private readonly IScriptWorld _world;
+    private readonly FlagNetwork _flags;
+    private readonly Lcg _random;
+    private readonly List<string> _problems = [];
+    private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _off = new(StringComparer.Ordinal);
+    private LuaSandbox? _sandbox;
+    private Running? _running;
+
+    /// <param name="world">What the handlers read, unless a call gives its own.</param>
+    /// <param name="random">The stream <c>math.random</c> draws on (<see cref="RandomStreams.Lua"/>).</param>
+    public LuaHost(PluginSet plugins, IScriptWorld world, FlagNetwork flags, Lcg random)
+    {
+        _plugins = plugins;
+        _world = world;
+        _flags = flags;
+        _random = random;
+    }
+
+    /// <summary>What went wrong as handlers ran, each once, blaming the plugin first: <c>mymod: mymod:quest.lua onShown: …</c>.</summary>
+    public IReadOnlyList<string> Problems => _problems;
+
+    /// <summary>Where <c>print</c> writes, for a modder's console. Nothing it writes changes the game.</summary>
+    public Action<string>? Output
+    {
+        get => _output;
+        set
+        {
+            _output = value;
+            if (_sandbox is not null)
+                _sandbox.Output = value;
+        }
+    }
+
+    private Action<string>? _output;
+
+    /// <summary>Whether a Lua state has been made: only once a <c>lua</c> op runs.</summary>
+    public bool Started => _sandbox is not null;
+
+    /// <summary>
+    /// Runs a <c>lua</c> op's handler where <paramref name="call"/> says, and hands back what it asked for. A problem (a file that won't
+    /// load, an error, its budget spent) is reported in <see cref="Problems"/> and in the result, and the handler asks for nothing.
+    /// </summary>
+    /// <param name="world">What it reads, where the caller reads another than the game (the editor's fixed skill checks).</param>
+    public LuaResult Run(ScriptOp.Lua op, LuaCall call, IScriptWorld? world = null)
+    {
+        var file = _plugins.Lua.Get(op.File);
+        if (file.Problem is { } broken)
+            return Fail(op, file.Plugin, broken);
+        if (_off.Contains(file.Plugin))
+            return LuaResult.Nothing;
+        if (_running is not null)
+            return Fail(op, file.Plugin, "it was called while another handler ran, which can't happen: nothing a handler does runs until it returns.");
+        _sandbox ??= new LuaSandbox(_random, Api()) { Output = _output };
+        var running = _running = new Running(op, call, world ?? _world);
+        var seed = _random.Seed;
+        try
+        {
+            var returned = _sandbox.Run(file.Code!, op.Handler, Argument(call));
+            var value = 0;
+            if (call.Place == OpUse.Condition && !TryValue(returned, out value, out var why))
+                return Undo(op, file.Plugin, seed, why);
+            return new LuaResult(true, value, running.Ops, null);
+        }
+        catch (OperationCanceledException e) when (Stopped(e) is { } stopped)
+        {
+            if (stopped.Memory)
+                _off.Add(file.Plugin);
+            return Undo(op, file.Plugin, seed, stopped.Message + (stopped.Memory ? $", so {file.Plugin}'s Lua is off for this game" : "") + ", and it was stopped");
+        }
+        catch (KeyNotFoundException e)
+        {
+            return Undo(op, file.Plugin, seed, $"{op.File} ran, but {e.Message}");
+        }
+        catch (LuaRuntimeException e)
+        {
+            // An error raised with a table, not a message, would read as where the table lives, which changes from run to run.
+            var message = e.ErrorObject.Type is LuaValueType.String or LuaValueType.Number or LuaValueType.Nil
+                ? LuaFiles.Message(e)
+                : $"it raised a {LuaSandbox.Name(e.ErrorObject)} as its error";
+            return Undo(op, file.Plugin, seed, message);
+        }
+        catch (Exception e) when (e is LuaCompileException or InvalidOperationException or OutOfMemoryException or InsufficientExecutionStackException)
+        {
+            return Undo(op, file.Plugin, seed, LuaFiles.Message(e));
+        }
+        finally
+        {
+            _running = null;
+        }
+    }
+
+    private static LuaStopped? Stopped(Exception? e)
+    {
+        for (; e is not null; e = e.InnerException)
+        {
+            if (e is LuaStopped stopped)
+                return stopped;
+        }
+        return null;
+    }
+
+    private LuaResult Undo(ScriptOp.Lua op, string plugin, uint seed, string message)
+    {
+        _random.Seed = seed;
+        return Fail(op, plugin, message + "; it changed nothing.");
+    }
+
+    private LuaResult Fail(ScriptOp.Lua op, string plugin, string message)
+    {
+        var problem = $"{(plugin.Length > 0 ? plugin : "?")}: {op.File} {op.Handler}: {message}";
+        if (_seen.Add(problem))
+            _problems.Add(problem);
+        return LuaResult.Nothing with { Problem = problem };
+    }
+
+    /// <summary>A condition's value: true 1, false or nil 0, or a whole number.</summary>
+    private static bool TryValue(LuaValue returned, out int value, out string why)
+    {
+        why = "";
+        value = 0;
+        switch (returned.Type)
+        {
+            case LuaValueType.Nil:
+                return true;
+            case LuaValueType.Boolean:
+                value = returned.ToBoolean() ? 1 : 0;
+                return true;
+            case LuaValueType.Number:
+                var d = returned.Read<double>();
+                if (d == Math.Floor(d) && d is >= int.MinValue and <= int.MaxValue)
+                {
+                    value = (int)d;
+                    return true;
+                }
+                why = $"as a condition it returned {LuaSandbox.LuaNumber(d)}, which isn't a whole number";
+                return false;
+            default:
+                why = $"as a condition it returned a {LuaSandbox.Name(returned)}, where a condition is true, false, nil or a whole number";
+                return false;
+        }
+    }
+
+    /// <summary>The handler's argument: what the op runs on, a fresh table each call.</summary>
+    private static LuaTable Argument(LuaCall call)
+    {
+        var t = new LuaTable();
+        t["place"] = call.Place switch
+        {
+            OpUse.Setup => "setup",
+            OpUse.Condition => "condition",
+            OpUse.Effect => "effect",
+            _ => "trigger",
+        };
+        if (call.Event is { } name)
+            t["event"] = name;
+        if (call.Subject is { } subject)
+            t["subject"] = subject.ToString();
+        if (call.Round is { } round)
+            t["round"] = round;
+        if (call.Outcome != BattleOutcome.None)
+            t["outcome"] = call.Outcome.ToString();
+        if (call.Side is { } side)
+            t["side"] = side.ToString();
+        if (call.Text is { } text)
+            t["text"] = text;
+        if (call.Script is { } script)
+            t["script"] = script.ToString();
+        if (call.Node is { } node)
+            t["node"] = node;
+        return t;
+    }
+
+    // ---- The API -------------------------------------------------------------------------------------------------------------
+
+    /// <summary>The call running now, with what it has asked for so far and what it reads of its own writes.</summary>
+    private sealed class Running(ScriptOp.Lua op, LuaCall call, IScriptWorld world)
+    {
+        public readonly LuaCall Call = call;
+        public readonly IScriptWorld World = world;
+        public readonly List<ScriptOp> Ops = [];
+        public readonly HashSet<RecordId> Reads = [.. op.Reads ?? [], .. op.Writes ?? []];
+        public readonly HashSet<RecordId> Writes = [.. op.Writes ?? []];
+        public readonly Dictionary<RecordId, bool> Flags = [];
+        public readonly Dictionary<RecordId, int> Items = [];
+        public uint? Gold;
+    }
+
+    private Running Now(LuaFunctionExecutionContext c) =>
+        _running ?? throw LuaSandbox.Error(c, "the game's API is only there while a handler runs");
+
+    /// <summary>The API's tables, as the sandbox locks them: <c>flag</c>, <c>party</c> and <c>message</c>, named as the ops they run are.</summary>
+    private Dictionary<string, LuaTable> Api()
+    {
+        var flag = new LuaTable
+        {
+            ["isSet"] = Function("flag.isSet", c =>
+            {
+                var id = Id(c, 0, RecordTypes.Flag, "flag.isSet", write: false);
+                var now = Now(c);
+                return c.Return(now.Flags.TryGetValue(id, out var set) ? set : _flags.IsSet(id));
+            }),
+            ["set"] = Function("flag.set", c => SetFlag(c, "flag.set", true)),
+            ["clear"] = Function("flag.clear", c => SetFlag(c, "flag.clear", false)),
+        };
+        var party = new LuaTable
+        {
+            ["gold"] = Function("party.gold", c => c.Return((double)Gold(Now(c)))),
+            ["addGold"] = Function("party.addGold", c =>
+            {
+                var amount = Amount(c, "party.addGold");
+                var now = Now(c);
+                Ask(c, new ScriptOp.PartyAddGold(amount));
+                // As the op adds it, in 32 bits.
+                now.Gold = Gold(now) + (uint)amount;
+                return c.Return();
+            }),
+            ["takeGold"] = Function("party.takeGold", c =>
+            {
+                var amount = Amount(c, "party.takeGold");
+                var now = Now(c);
+                Ask(c, new ScriptOp.PartyTakeGold(amount));
+                // The op takes nothing from a party with too little.
+                if (Gold(now) >= (uint)amount)
+                    now.Gold = Gold(now) - (uint)amount;
+                return c.Return();
+            }),
+            ["hasItem"] = Function("party.hasItem", c => c.Return(Count(c, "party.hasItem") > 0)),
+            ["itemCount"] = Function("party.itemCount", c => c.Return(Count(c, "party.itemCount"))),
+            ["addItem"] = Function("party.addItem", c =>
+            {
+                var id = Id(c, 0, RecordTypes.Item, "party.addItem", write: true);
+                var now = Now(c);
+                Ask(c, new ScriptOp.PartyAddItem(id));
+                now.Items[id] = ItemCount(now, id) + 1;
+                return c.Return();
+            }),
+            ["takeItem"] = Function("party.takeItem", c =>
+            {
+                var id = Id(c, 0, RecordTypes.Item, "party.takeItem", write: true);
+                var now = Now(c);
+                Ask(c, new ScriptOp.PartyTakeItem(id));
+                now.Items[id] = Math.Max(0, ItemCount(now, id) - 1);
+                return c.Return();
+            }),
+        };
+        var message = new LuaTable
+        {
+            ["show"] = Function("message.show", c =>
+            {
+                var text = LuaSandbox.StringArgument(c, 0, "message.show");
+                Ask(c, new ScriptOp.MessageShow(text));
+                return c.Return();
+            }),
+        };
+        return new() { ["flag"] = flag, ["party"] = party, ["message"] = message };
+    }
+
+    private static LuaFunction Function(string name, Func<LuaFunctionExecutionContext, int> body) =>
+        new(name, (c, ct) => new ValueTask<int>(body(c)));
+
+    private int SetFlag(LuaFunctionExecutionContext c, string name, bool value)
+    {
+        var id = Id(c, 0, RecordTypes.Flag, name, write: true);
+        var now = Now(c);
+        Ask(c, value ? new ScriptOp.FlagSet(id) : new ScriptOp.FlagClear(id));
+        // Only a plain flag takes a write, as the op finds.
+        if (_flags.IsWritable(id))
+            now.Flags[id] = value;
+        return c.Return();
+    }
+
+    private uint Gold(Running now) => now.Gold ?? now.World.Gold;
+
+    private static int ItemCount(Running now, RecordId item) => now.Items.TryGetValue(item, out var count) ? count : now.World.ItemCount(item);
+
+    private int Count(LuaFunctionExecutionContext c, string name)
+    {
+        var id = Id(c, 0, RecordTypes.Item, name, write: false);
+        return ItemCount(Now(c), id);
+    }
+
+    /// <summary>
+    /// Asks for an op, refusing it where the handler's place doesn't allow it, as validation refuses it in a trigger or a node there: the same
+    /// rules (<see cref="ScriptOp.Use"/>) for an op from Lua as for one written in the record.
+    /// </summary>
+    private void Ask(LuaFunctionExecutionContext c, ScriptOp op)
+    {
+        var now = Now(c);
+        if ((op.Use & now.Call.Place) == 0)
+            throw LuaSandbox.Error(c, $"{op.Name} can't run in {now.Call.Where}");
+        if (now.Call.InBattle && (op.Use & OpUse.InBattle) == 0)
+            throw LuaSandbox.Error(c, $"{op.Name} can't run in {now.Call.Where}: it would change what the battle plays with");
+        now.Ops.Add(op);
+    }
+
+    /// <summary>A record's ID, of the type given, that the op declares the handler touches.</summary>
+    private RecordId Id(LuaFunctionExecutionContext c, int i, string type, string function, bool write)
+    {
+        var value = i < c.ArgumentCount ? c.GetArgument(i) : LuaValue.Nil;
+        if (!value.TryRead<string>(out var text))
+            throw LuaSandbox.Error(c, $"bad argument #{i + 1} to '{function}' (a {type}'s ID expected, got {LuaSandbox.Name(value)})");
+        if (!RecordId.TryParse(text, out var id, out var error))
+            throw LuaSandbox.Error(c, $"bad argument #{i + 1} to '{function}' (\"{text}\" isn't a record ID: {error})");
+        if (id.Type != type)
+            throw LuaSandbox.Error(c, $"bad argument #{i + 1} to '{function}' (a {type}'s ID expected, got {id})");
+        var now = Now(c);
+        if (!(write ? now.Writes : now.Reads).Contains(id))
+            throw LuaSandbox.Error(c, write
+                ? $"{id} isn't among the lua op's writes, so the handler can't change it"
+                : $"{id} isn't among the lua op's reads or writes, so the handler can't read it");
+        return id;
+    }
+
+    /// <summary>An amount of gold: a whole number from 0, as the ops take.</summary>
+    private static int Amount(LuaFunctionExecutionContext c, string function)
+    {
+        var amount = LuaSandbox.IntegerArgument(c, 0, function);
+        if (amount is < 0 or > int.MaxValue)
+            throw LuaSandbox.Error(c, $"bad argument #1 to '{function}' (an amount from 0 to {int.MaxValue:N0} expected, got {amount})");
+        return (int)amount;
+    }
+}

@@ -98,6 +98,12 @@ public enum FlagRole
     /// <summary>The state flags record: the engine writes the flags it keeps its state in, and reads the random skill check option.</summary>
     Engine,
     /// <summary>
+    /// A <c>lua</c> op's declaration of a flag its handler reads or writes (docs/systems/lua.md#declaring-what-a-handler-touches): a script
+    /// node's (<see cref="FlagUse.At"/> is the node) or a trigger's (<see cref="FlagUse.By"/> is the trigger). A write may set or clear it,
+    /// and is <see cref="FlagAccess.Set"/>.
+    /// </summary>
+    Lua,
+    /// <summary>
     /// Not a use of a flag, but an edge of the graph: from a map object to the script it starts, or
     /// from a script to the one its RandomLine op takes a line from (<see cref="ScriptStarter"/>).
     /// Its access is <see cref="FlagAccess.Set"/>.
@@ -225,6 +231,9 @@ public sealed class QuestIndex
                         case ScriptOp.PartyTakeItem taken when keyItems.TryGetValue(taken.Item, out var lost):
                             Use(lost.Held, script.Id, FlagAccess.Clear, FlagRole.ItemTaken, at: node.Index);
                             break;
+                        case ScriptOp.Lua lua:
+                            Declared(lua, script.Id, node.Index);
+                            break;
                         case ScriptOp.PartyAddMember or ScriptOp.PartyRemoveMember:
                             var joins = op is ScriptOp.PartyAddMember;
                             var member = op is ScriptOp.PartyAddMember add ? add.Entity : ((ScriptOp.PartyRemoveMember)op).Entity;
@@ -242,6 +251,21 @@ public sealed class QuestIndex
                 uses.Add(new FlagUse(done, script.Id, FlagAccess.Set, FlagRole.ScriptDone));
             if (script.Won is { } battle)
                 uses.Add(new FlagUse(battle, script.Id, FlagAccess.Read, FlagRole.ScriptBattle));
+        }
+
+        foreach (var trigger in plugins.All<TriggerRecord>(RecordTypes.Trigger))
+        {
+            foreach (var lua in (trigger.If ?? []).Concat(trigger.Do).OfType<ScriptOp.Lua>())
+                Declared(lua, trigger.Id, null);
+        }
+
+        // What a lua op says its handler reads and writes: the handler's own code isn't read.
+        void Declared(ScriptOp.Lua lua, RecordId by, int? at)
+        {
+            foreach (var read in (lua.Reads ?? []).Where(r => r.Type == RecordTypes.Flag))
+                Use(read, by, FlagAccess.Read, FlagRole.Lua, at: at);
+            foreach (var written in (lua.Writes ?? []).Where(w => w.Type == RecordTypes.Flag))
+                Use(written, by, FlagAccess.Set, FlagRole.Lua, at: at);
         }
 
         foreach (var flag in plugins.All<FlagRecord>(RecordTypes.Flag))

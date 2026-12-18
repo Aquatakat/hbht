@@ -135,19 +135,19 @@ internal static class RecordRules
                     var at = $"nodes[{node.Index}]";
                     for (var i = 0; i < (node.Setup?.Count ?? 0); i++)
                     {
-                        foreach (var problem in OpRules(node.Setup![i], OpUse.Setup, "a node's setup"))
+                        foreach (var problem in OpRules(node.Setup![i], OpUse.Setup, "a node's setup").Concat(LuaRules(node.Setup[i], set, false)))
                             yield return ($"{at}.setup[{i}]", problem);
                     }
                     if (node.Condition is { } condition)
                     {
-                        foreach (var problem in OpRules(condition, OpUse.Condition, "a node's condition"))
+                        foreach (var problem in OpRules(condition, OpUse.Condition, "a node's condition").Concat(LuaRules(condition, set, true)))
                             yield return ($"{at}.condition", problem);
                         if (condition is ScriptOp.Check { Between: not null })
                             yield return ($"{at}.condition", "Only a trigger's condition has a between; a Case's links select by theirs.");
                     }
                     if (node.Effect is { } effect)
                     {
-                        foreach (var problem in OpRules(effect, OpUse.Effect, "a node's effect"))
+                        foreach (var problem in OpRules(effect, OpUse.Effect, "a node's effect").Concat(LuaRules(effect, set, false)))
                             yield return ($"{at}.effect", problem);
                     }
                 }
@@ -201,18 +201,36 @@ internal static class RecordRules
             case TriggerRecord trigger:
                 for (var i = 0; i < (trigger.If?.Count ?? 0); i++)
                 {
-                    foreach (var problem in OpRules(trigger.If![i], OpUse.Condition | OpUse.EventCondition, "a trigger's if"))
+                    foreach (var problem in OpRules(trigger.If![i], OpUse.Condition | OpUse.EventCondition, "a trigger's if").Concat(LuaRules(trigger.If[i], set, true)))
                         yield return ($"if[{i}]", problem);
                 }
                 for (var i = 0; i < trigger.Do.Count; i++)
                 {
-                    foreach (var problem in OpRules(trigger.Do[i], OpUse.Trigger, "a trigger's do"))
+                    foreach (var problem in OpRules(trigger.Do[i], OpUse.Trigger, "a trigger's do").Concat(LuaRules(trigger.Do[i], set, false)))
                         yield return ($"do[{i}]", problem);
                     if ((trigger.Do[i].Use & OpUse.Trigger) != 0 && (trigger.Do[i].Use & OpUse.InBattle) == 0 && BattleEvents.All.Contains(trigger.On))
                         yield return ($"do[{i}]", $"{trigger.Do[i].Name} can't run on {trigger.On}, inside a battle: only an op that changes nothing the battle plays with can.");
                 }
                 break;
         }
+    }
+
+    /// <summary>
+    /// What's wrong with a <c>lua</c> op (docs/systems/lua.md): a file that isn't named as one, isn't there or doesn't compile, a handler
+    /// that isn't a name, and a range outside a trigger's condition. What the handler touches is checked as it runs, against the
+    /// op's reads and writes, whose records the references' check finds.
+    /// </summary>
+    /// <param name="condition">Whether the op is a condition, where a trigger's may have a range.</param>
+    private static IEnumerable<string> LuaRules(ScriptOp op, PluginSet set, bool condition)
+    {
+        if (op is not ScriptOp.Lua lua)
+            yield break;
+        if (set.Lua.Get(lua.File).Problem is { } problem)
+            yield return problem;
+        if (!LuaFiles.IsHandlerName(lua.Handler))
+            yield return $"\"{lua.Handler}\" isn't a name a Lua file can give a function.";
+        if (lua.Between is not null && !condition)
+            yield return "Only a condition has a between.";
     }
 
     /// <summary>What's wrong with an op where it is: it can't run there, or a camera move doesn't say where to.</summary>
