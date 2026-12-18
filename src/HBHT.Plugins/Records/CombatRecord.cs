@@ -195,7 +195,7 @@ public enum BattleOutcome
 /// <see cref="PartyObject.BattleRules"/>. The original keys them by the battle's encounter flag (<c>Combat.ApplyFleeRuleByFlag</c>,
 /// <c>0x800D26A0</c>; <c>Combat.Init</c>, <c>0x80022D1C</c>), which is the one its source gives, so the importer puts them on each source
 /// of that flag: the Goblin Ambush's (978) on script <c>0x0365</c> and its three npcs, Lugash's (5250) on script <c>0x04D1</c>, the
-/// Marquis's (3749) on his npc. The Goblin Ambush's other rules, its heal, its quiet win and its spared loss, are the base plugin's Lua
+/// Marquis's (3749) on his npc. The Goblin Ambush's other rules, its heal, its quiet win and its spared loss, are the base plugin's triggers
 /// on the battle's events (docs/systems/events.md#the-base-plugins).
 /// </summary>
 /// <param name="Flee">

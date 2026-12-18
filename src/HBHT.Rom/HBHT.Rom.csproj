@@ -6,7 +6,6 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Quests\FlagNames.tsv" LogicalName="HBHT.Rom.Quests.FlagNames.tsv" />
-    <EmbeddedResource Include="Import\Lua\*.lua" LogicalName="HBHT.Rom.Import.Lua.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

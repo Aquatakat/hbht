@@ -237,15 +237,24 @@ public sealed class CombatImportTests(Na10Import fixture)
         Assert.All(Set.All<ChunkRecord>().SelectMany(c => c.Objects).OfType<EncounterObject>(), e => Assert.Null(e.BattleRules));
         // Combatant.ShadowFightTrick holds Alaron to 1 a hit, and the second keels him over.
         Assert.Equal(new KeelOver(RecordId.Hex(RecordTypes.Entity, 0x023F), 2), rule.KeelOver);
-        // The rest is the base plugin's Lua (docs/systems/events.md#the-base-plugins): a trigger on each of its battle's events about its flag,
-        // calling a handler in aidyn:goblin-ambush.lua, which the importer copied into the plugin, and which compiles.
-        var handlers = Set.All<TriggerRecord>(RecordTypes.Trigger).Where(t => t.Subject == script.Won && t.Do is [ScriptOp.Lua])
-            .Select(t => (t.On, ((ScriptOp.Lua)t.Do[0]).File, ((ScriptOp.Lua)t.Do[0]).Handler)).ToList();
-        Assert.Equal([(BattleEvents.Started, "aidyn:goblin-ambush.lua", "started"), (BattleEvents.Won, "aidyn:goblin-ambush.lua", "won"),
-            (BattleEvents.Lost, "aidyn:goblin-ambush.lua", "lost")], handlers);
-        Assert.Null(Set.Lua.Get("aidyn:goblin-ambush.lua").Problem);
-        Assert.Equal(File.ReadAllText(Path.Combine(Set.Plugins.Single(p => p.Manifest.Id == "aidyn").Directory, "lua", "goblin-ambush.lua")),
-            Import.TriggerImporter.Lua("goblin-ambush.lua"));
+        // The rest is the base plugin's triggers on its battle's events about its flag (docs/systems/events.md#the-base-plugins), by the
+        // battle's ops: the heal, the quiet win, the spared loss held 120 frames and waking at 6:00, and where the party fell rather than the
+        // leader died (the event about no party member), the combat strings' 0x74 under Alaron's portrait. The base plugin has no Lua.
+        var ops = Set.All<TriggerRecord>(RecordTypes.Trigger).Where(t => t.Subject == script.Won && t.On != "battle.ended")
+            .Select(t => (t.On, t.If, t.Do)).ToList();
+        Assert.Equal(4, ops.Count);
+        Assert.Equal((BattleEvents.Started, (IReadOnlyList<ScriptOp>?)null), (ops[0].On, ops[0].If));
+        Assert.Equal<ScriptOp>([new ScriptOp.BattleHeal()], ops[0].Do);
+        Assert.Equal((BattleEvents.Won, (IReadOnlyList<ScriptOp>?)null), (ops[1].On, ops[1].If));
+        Assert.Equal<ScriptOp>([new ScriptOp.BattleVictoryLine()], ops[1].Do);
+        Assert.Equal((BattleEvents.Lost, (IReadOnlyList<ScriptOp>?)null), (ops[2].On, ops[2].If));
+        Assert.Equal<ScriptOp>([new ScriptOp.BattleSpare(6), new ScriptOp.BattleHold(120)], ops[2].Do);
+        Assert.Equal(BattleEvents.Lost, ops[3].On);
+        Assert.Equal<ScriptOp>([new ScriptOp.CheckSubjectSide(BattleSide.Party) { Between = new ScriptRange(0, 0) }], ops[3].If!);
+        var line = Assert.IsType<ScriptOp.BattleLockLine>(Assert.Single(ops[3].Do));
+        Assert.Equal(alaron, line.Speaker);
+        Assert.False(string.IsNullOrEmpty(line.Text));
+        Assert.False(Directory.Exists(Path.Combine(Set.Plugins.Single(p => p.Manifest.Id == "aidyn").Directory, "lua")));
     }
 
     [Fact]

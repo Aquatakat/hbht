@@ -5,8 +5,8 @@ using HBHT.Plugins.Records;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The battle's own ops (docs/systems/events.md#inside-a-battle, docs/systems/lua.md#the-api), which the base plugin's Goblin Ambush is
-/// carried by, as a mod's scripted fight uses them: hand-made plugins over NA 1.0's base, on the rats' battle (<see cref="TestBattles"/>),
+/// The battle's own ops (docs/systems/events.md#inside-a-battle, docs/systems/lua.md#the-api), which the base plugin's Goblin Ambush's triggers
+/// are written in, as a mod's scripted fight uses them: hand-made plugins over NA 1.0's base, on the rats' battle (<see cref="TestBattles"/>),
 /// in a Lua handler and as triggers' written ops.
 /// </summary>
 public sealed class BattleOpsTests(Na10Import fixture) : IDisposable

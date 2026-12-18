@@ -152,9 +152,6 @@ internal sealed class ImportContext(RomImage rom, string staging, IProgress<stri
             WriteRecords($"{folder}/{id(record).Key}.json", record);
     }
 
-    /// <summary>Writes a Lua file, at <paramref name="path"/> in the plugin's <c>lua/</c> folder (docs/systems/lua.md).</summary>
-    public void WriteLua(string path, string source) => Write(Path.Combine(Staging, "lua", path), System.Text.Encoding.UTF8.GetBytes(source));
-
     /// <summary>Writes an asset of record <paramref name="id"/>, at the path the record's ID names.</summary>
     public void WriteAsset(RecordId id, string extension, byte[] bytes) =>
         Write(Path.Combine([Staging, "assets", id.Namespace, id.Type, .. id.Key.Split('/')]) + "." + extension, bytes);

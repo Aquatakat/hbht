@@ -1,6 +1,6 @@
 # Lua (Phase 5)
 
-ADR 0008's fourth layer: a plugin's Lua, for what records, triggers and the engine's features can't say. A handler is a function in a plugin's `lua/` folder that a `lua` op calls. It runs to completion inside the headless core, in a sandbox and within a budget, and changes the game only through the ops a trigger runs. The base plugin's one file is the Goblin Ambush's ([below](#the-base-plugins-lua)).
+ADR 0008's fourth layer: a plugin's Lua, for what records, triggers and the engine's features can't say. A handler is a function in a plugin's `lua/` folder that a `lua` op calls. It runs to completion inside the headless core, in a sandbox and within a budget, and changes the game only through the ops a trigger runs. The base plugin has none: its one-offs are triggers over ops a handler can also ask for ([below](#the-base-plugin)), and Lua is for what triggers can't say.
 
 `LuaHost`, `LuaSandbox` and `LuaPattern` in `HBHT.Core.Lua`; `LuaFiles` in `HBHT.Plugins`, which compiles the files; `ScriptOp.Lua` in `HBHT.Plugins.Records`. The interpreter is [Lua-CSharp](https://github.com/nuskey8/Lua-CSharp) 0.5.8 (NuGet `LuaCSharp`, MIT, Lua 5.2, pure IL), pinned exactly in `HBHT.Plugins.csproj`. The research behind that choice is the gitignored `out/reports/lua-s0-interpreter.md`, with its spike beside it.
 
@@ -11,7 +11,7 @@ ADR 0008's fourth layer: a plugin's Lua, for what records, triggers and the engi
 - **`file`**: the plugin's ID, a colon and the file's path in that plugin's `lua/` folder, such as `sample:bounty.lua` or `sample:quests/maren.lua`. Letters, digits, `_` and `-`, folders split by `/`, ending `.lua` (`LuaFiles.TryParse`). The plugin is named, rather than taken from the record that holds the op, because a mod's op can sit in another plugin's record: a patch that appends to a base trigger's `do`. It's also how an op calls another plugin's handler.
 - **`handler`**: the function to call. The file runs first. If it returns a table, the handler is that table's field of the name. Otherwise it's a global the file defined.
 - **`reads`, `writes`**: the records the handler touches ([below](#declaring-what-a-handler-touches)).
-- **`args`**: strings by name, which the handler is given as its argument's `args`. They let one handler serve several triggers, and they carry what the handler can't hold: the base plugin's handler is the port's code, committed with it, so the line from the ROM it shows comes from its trigger.
+- **`args`**: strings by name, which the handler is given as its argument's `args`. They let one handler serve several triggers, each telling it what it's about.
 - **`between`**: as a trigger's condition, the values it holds at, as any check's.
 
 It runs **anywhere an op can**: a trigger's `do` and `if`, and a script node's setup, condition and effect (`OpUse.Setup | Condition | Effect | Trigger | InBattle`). The record is a `ScriptOp.Check`, so it sits where a condition does. It is the only check that can also run as an effect.
@@ -75,7 +75,7 @@ The handler's environment has four tables besides the libraries. Each function i
 
 ### The battle's ops
 
-What a trigger on an event inside a battle can ask of the battle itself ([events](events.md#inside-a-battle)). They're ops first, written in a trigger's `do` as JSON or asked for from Lua, so the base game's Goblin Ambush and a mod's scripted fight use the same ones. Each is carried out by `Triggers.Apply` as the firing goes, into the battle it was fired in (`Battle.Heal`, `LockLine`, `SetVictoryLine`, `Spare`, `HoldFor`), and the battle reads what it was asked once the firing returns. That's what lets an event change what follows it: `battle.won` is fired before the victory line is written, and `battle.lost` before the loss's hold and fade are begun.
+What a trigger on an event inside a battle can ask of the battle itself ([events](events.md#inside-a-battle)). They're ops first, written in a trigger's `do` as JSON or asked for from Lua, so the base game's Goblin Ambush, which its triggers write as JSON, and a mod's scripted fight use the same ones. Each is carried out by `Triggers.Apply` as the firing goes, into the battle it was fired in (`Battle.Heal`, `LockLine`, `SetVictoryLine`, `Spare`, `HoldFor`), and the battle reads what it was asked once the firing returns. That's what lets an event change what follows it: `battle.won` is fired before the victory line is written, and `battle.lost` before the loss's hold and fade are begun.
 
 - **`battle.heal`** heals a member fighting in the battle, the leader with none, in full or by `amount`. One who has fallen, fled or isn't on the field isn't healed: a heal never stands a body up, which is why `party.heal` is refused inside a battle. The battle's view of hit points is the member's sheet, so the screen follows at once.
 - **`battle.lockLine`** holds a line in the log box for the rest of the battle under a speaker's portrait (`CombatLog.Lock`), the box's own if none. A second does nothing. On `battle.lost` it comes after the party's line, as 1.0's does.
@@ -162,21 +162,11 @@ The bot's threads, the tapes and saves need the same handler to do the same ever
 - **The compiled code is shared**: `PluginSet.Lua` compiles each file once, and every game's state closes the same `Prototype` over its own environment. The spike ran one prototype in eight states on eight threads with no mismatches. Lua-CSharp doesn't document prototypes as immutable, so a test of it should stay as the interpreter moves.
 - `GameState` isn't disposable, so a game's `LuaState` is never disposed. It holds pooled buffers the collector takes with it.
 
-## The base plugin's Lua
+## The base plugin
 
-`aidyn:goblin-ambush.lua`, the Goblin Ambush's one-offs, which 1.0 keys by its encounter flag, 978. It's the port's own code, kept in the importer as `src/HBHT.Rom/Import/Lua/goblin-ambush.lua`, an embedded resource that `TriggerImporter` copies into `aidyn.base/lua/` with Unix line ends whatever the checkout's, so every import writes the same bytes. The base plugin's ID is `aidyn` and its folder `aidyn.base`; `LuaFiles` finds the file by the plugin's folder, so the op names it `aidyn:goblin-ambush.lua`.
+The base plugin has no Lua (ADR 0008). The Goblin Ambush's heal, quiet win and spared loss, which 1.0 keys by its encounter flag, 978, are four triggers about the flag that write the battle's ops in their `do` ([events](events.md#the-base-plugins)), and its one branch, the line held only where the party fell, is a condition: `check.subjectSide` `Party` between 0 and 0. Should a base one-off ever need a handler, as the Shadow's rule might, the importer's code that copied a committed Lua file into `aidyn.base/lua/` with Unix line ends is in git (commit `1d04e93a`).
 
-Three triggers about flag 978 call it, the base plugin's last ([events](events.md#the-base-plugins)):
-
-| On | Handler | Does | 1.0 |
-| --- | --- | --- | --- |
-| `battle.started` | `started` | `battle.heal()`: the leader in full | `Combat.Init` (`0x80022D1C`) |
-| `battle.won` | `won` | `battle.victoryLine()`: no line | `TurnOrder.Victory` (`0x8006A804`) |
-| `battle.lost` | `lost` | `battle.spare(6)`, `battle.hold(120)`, and where the party fell (no `side`), `battle.lockLine(args.line, Alaron)` | `Combat.NonLethal` (`0x800DA0DC`), `Combat.StateDefeatWait` (`0x80022998`), `TurnOrder.Defeat` (`0x8006A780`), `Combat.StateDefeat` (`0x80022590`) |
-
-The line is the combat strings' `0x74`, which the importer gives as the trigger's `args.line`, since the file is committed and the ROM's text can't be. The trigger declares Alaron, the line's speaker, in its `reads`.
-
-What stays a record: `battleRules.keelOver`, which needs the hook before a blow lands, and `battleRules.flee`, which isn't a one-off. The trigger on `battle.ended` that ends the ambush in Oriana's hut (trigger 12) is written ops, as it was.
+What stays a record: `battleRules.keelOver`, which needs the hook before a blow lands, and `battleRules.flee`, which isn't a one-off.
 
 ## Where the port's choices are
 
@@ -189,7 +179,7 @@ The port's, not the original's (it has no Lua), and the user's to revisit:
 - `math.random` on a stream of its own.
 - The transcendental math functions left out.
 - The .NET number spellings.
-- The base game's one-offs in Lua rather than as features of the records (ADR 0008).
+- The base game's one-offs as triggers over the battle's ops rather than as features of the records, with Lua kept for what triggers can't say (ADR 0008).
 
 ## What's left
 

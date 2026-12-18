@@ -396,8 +396,9 @@ public record ScriptOp
     }
 
     /// <summary>
-    /// 1 if the combatant the event is about fights on <paramref name="Side"/>: <c>combatant.died</c>'s. A trigger's alone, and 0 on an
-    /// event about no combatant.
+    /// 1 if the combatant the event is about fights on <paramref name="Side"/>: <c>combatant.died</c>'s, or <c>battle.lost</c>'s where the
+    /// leader's death lost it. A trigger's alone, and 0 on an event about no combatant, so with a <see cref="Check.Between"/> of 0 to 0 it
+    /// asks that the event be about none on that side.
     /// </summary>
     /// <param name="Side">The side.</param>
     public sealed record CheckSubjectSide(BattleSide Side) : Check
@@ -788,8 +789,8 @@ public record ScriptOp
         public IReadOnlyList<RecordId>? Writes { get; init; }
 
         /// <summary>
-        /// Strings the handler is given as its argument's <c>args</c>, by name: what a trigger tells a handler that serves several, or text
-        /// from the ROM, which the base plugin's handlers, the port's own code, don't hold.
+        /// Strings the handler is given as its argument's <c>args</c>, by name: what a trigger tells a handler that serves several, such as
+        /// the record it's about or a line to say.
         /// </summary>
         public IReadOnlyDictionary<string, string>? Args { get; init; }
     }

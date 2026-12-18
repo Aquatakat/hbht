@@ -32,7 +32,7 @@ internal static class CombatImporter
     /// (<c>0x800D26A0</c>: the Goblin Ambush's 978 forbids fleeing, Lugash's 5250 and the Marquis's 3749 allow it), and the Goblin
     /// Ambush's hold on Alaron (<c>Combat.Init</c>, <c>Combatant.ShadowFightTrick</c>). The importer puts them on each source of the flag
     /// (docs/formats/maps.md#chunks-in-the-base-plugin): a script's battle flag, an npc's, an encounter's flag B. The Goblin Ambush's heal,
-    /// quiet win and spared loss are the base plugin's Lua on its battle's events (<see cref="TriggerImporter.GoblinAmbush"/>).
+    /// quiet win and spared loss are the base plugin's triggers on its battle's events (<see cref="TriggerImporter.GoblinAmbush"/>).
     /// </summary>
     internal static IReadOnlyDictionary<int, BattleRules> BattleRules(EngineTables tables)
     {
@@ -50,7 +50,7 @@ internal static class CombatImporter
 
     /// <summary>
     /// The line Alaron says over the party's as the Goblin Ambush is lost, under his portrait (<c>TurnOrder.Defeat</c>, <c>0x8006A780</c>): the
-    /// combat strings' <c>0x74</c>, line 29, which the base plugin's trigger on its <c>battle.lost</c> gives its handler.
+    /// combat strings' <c>0x74</c>, line 29, which the base plugin's trigger on its <c>battle.lost</c> holds.
     /// </summary>
     internal static string SparedLine(GameDb db) => DialogueText.Unescape(db.Strings[RomStringTable.Combat][0x74 / 4]);
 

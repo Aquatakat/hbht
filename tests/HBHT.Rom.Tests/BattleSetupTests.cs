@@ -85,12 +85,12 @@ public sealed class BattleSetupTests(Na10Import fixture)
     {
         var game = Core.GameState.NewGame(Set);
         var strings = Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Key == "Combat");
-        // The spared line, the combat strings' 0x74, is what the trigger on the ambush's battle.lost gives its handler, under Alaron's
-        // portrait, which it declares it reads.
-        var lost = Assert.Single(Set.All<TriggerRecord>(RecordTypes.Trigger), t => t.On == BattleEvents.Lost && t.Subject == RecordId.Decimal(RecordTypes.Flag, 978));
-        var handler = Assert.IsType<ScriptOp.Lua>(Assert.Single(lost.Do));
-        Assert.Equal(strings.Lines[0x74 / 4], handler.Args!["line"]);
-        Assert.Equal([RecordId.Hex(RecordTypes.Entity, 0x023F)], handler.Reads);
+        // The spared line, the combat strings' 0x74, is what a trigger on the ambush's battle.lost holds, under Alaron's portrait.
+        var line = Assert.Single(Set.All<TriggerRecord>(RecordTypes.Trigger)
+            .Where(t => t.On == BattleEvents.Lost && t.Subject == RecordId.Decimal(RecordTypes.Flag, 978))
+            .SelectMany(t => t.Do).OfType<ScriptOp.BattleLockLine>());
+        Assert.Equal(strings.Lines[0x74 / 4], line.Text);
+        Assert.Equal(RecordId.Hex(RecordTypes.Entity, 0x023F), line.Speaker);
 
         // WakeNextMorning as it was, at each hour of a year.
         var clock = game.Clock;

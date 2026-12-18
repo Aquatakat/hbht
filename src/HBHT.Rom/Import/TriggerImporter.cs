@@ -44,19 +44,6 @@ internal static class TriggerImporter
         ctx.WriteRecords("triggers.json",
             BuildTriggers(ctx.Engine, WorldImporter.FirstScriptObject(ctx.Chunks, ctx.Archive, OpeningMap, OpeningScript), messages, chunks, cheats,
                 CombatImporter.SparedLine(ctx.Db)));
-        ctx.WriteLua(GoblinAmbushLua, Lua(GoblinAmbushLua));
-    }
-
-    /// <summary>The Goblin Ambush's handlers (<c>Import/Lua/goblin-ambush.lua</c>), the port's own code, which the base plugin's triggers call.</summary>
-    internal const string GoblinAmbushLua = "goblin-ambush.lua";
-
-    /// <summary>A Lua file the importer copies into the base plugin as it is, with Unix line ends whatever the checkout's.</summary>
-    internal static string Lua(string name)
-    {
-        using var stream = typeof(TriggerImporter).Assembly.GetManifestResourceStream($"HBHT.Rom.Import.Lua.{name}")
-            ?? throw new InvalidOperationException($"The importer has no Lua file {name}.");
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd().ReplaceLineEndings("\n");
     }
 
     /// <summary>What the triggers on the help and the notice show.</summary>
@@ -67,7 +54,7 @@ internal static class TriggerImporter
     /// entry (<c>CutScene.Free</c>'s kinds: the game over, Roog's cinematic with its flag, the ending's), Roog's True Name
     /// after his cinematic, the ending's credits after its, the first spell's and first potion's help, each shown while its
     /// flag is clear, which it sets, the journal's notice, and then the Goblin Ambush's end and the Shadow's cinematic after a
-    /// merge, the camp scenes, the cheats, and the Goblin Ambush's handlers on its battle's events. Those added later come last, so the
+    /// merge, the camp scenes, the cheats, and the Goblin Ambush's one-offs on its battle's events. Those added later come last, so the
     /// numbers a plugin patches stay.
     /// </summary>
     /// <param name="openingObject">The script object the opening's cut-scene starts from.</param>
@@ -158,25 +145,26 @@ internal static class TriggerImporter
     }
 
     /// <summary>
-    /// The Goblin Ambush's one-offs, which 1.0 keys by its encounter flag, 978 (<c>Combat.Init</c>, <c>0x80022D1C</c>; <c>Combat.NonLethal</c>,
-    /// <c>0x800DA0DC</c>; <c>TurnOrder.Victory</c>, <c>0x8006A804</c>; <c>Combat.StateDefeat</c>, <c>0x80022590</c>): a trigger on each of its
-    /// battle's events that calls its handler in <see cref="GoblinAmbushLua"/>, which heals Alaron as it begins, keeps a win quiet, and
-    /// spares a loss, held 120 frames under <paramref name="sparedLine"/>, waking the party at 6:00 the next day.
+    /// The Goblin Ambush's one-offs, which 1.0 keys by its encounter flag, 978, as triggers on its battle's events. <c>Combat.Init</c>
+    /// (<c>0x80022D1C</c>) heals the party's first member as it begins, and <c>TurnOrder.Victory</c> (<c>0x8006A804</c>) writes no victory
+    /// line. <c>Combat.NonLethal</c> (<c>0x800DA0DC</c>) spares a loss, and once faded out the party wakes at 6:00 the next day, whatever
+    /// the hour (<c>Combat.StateDefeat</c>, <c>0x80022590</c>, through <c>World.SetDate</c>, <c>0x8007B914</c>); <c>Combat.StateDefeatWait</c>
+    /// (<c>0x80022998</c>) holds the field 120 frames before the fade. Where the party fell (<c>TurnOrder.Defeat</c>, <c>0x8006A780</c>),
+    /// Alaron's words, <paramref name="sparedLine"/>, are held over the party's line under his portrait; where the leader's death lost it
+    /// (<c>TurnOrder.Advance</c>), which <c>battle.lost</c> is then about, no line is written, so the last trigger asks that the event be
+    /// about no party member.
     /// </summary>
     internal static IEnumerable<(string On, RecordId? Subject, IReadOnlyList<ScriptOp>? If, IReadOnlyList<ScriptOp> Do)> GoblinAmbush(string sparedLine)
     {
         var ambush = DbRecordIds.Flag(CombatImporter.GoblinAmbush);
-        var handler = (string name) => new ScriptOp.Lua($"{RecordId.BaseNamespace}:{GoblinAmbushLua}", name);
-        yield return (BattleEvents.Started, ambush, null, [handler("started")]);
-        yield return (BattleEvents.Won, ambush, null, [handler("won")]);
-        yield return (BattleEvents.Lost, ambush, null, [handler("lost") with
-        {
-            Reads = [DbRecordIds.Required(new ItemId(Alaron))],
-            Args = new Dictionary<string, string> { ["line"] = sparedLine },
-        }]);
+        yield return (BattleEvents.Started, ambush, null, [new ScriptOp.BattleHeal()]);
+        yield return (BattleEvents.Won, ambush, null, [new ScriptOp.BattleVictoryLine()]);
+        yield return (BattleEvents.Lost, ambush, null, [new ScriptOp.BattleSpare(6), new ScriptOp.BattleHold(120)]);
+        yield return (BattleEvents.Lost, ambush, [new ScriptOp.CheckSubjectSide(BattleSide.Party) { Between = new ScriptRange(0, 0) }],
+            [new ScriptOp.BattleLockLine(sparedLine, DbRecordIds.Required(new ItemId(Alaron)))]);
     }
 
-    /// <summary>Alaron's entity, who gains his True Name.</summary>
+    /// <summary>Alaron's entity, who gains his True Name and says the Goblin Ambush's spared line.</summary>
     private const ushort Alaron = 0x023F;
 
     /// <summary>Strength's stat record, which the Goblin Ambush's end gives back.</summary>
