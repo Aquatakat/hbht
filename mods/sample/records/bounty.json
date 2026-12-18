@@ -1,0 +1,15 @@
+// Maren's bounty: a trigger on a combatant's death, for an enemy, once she has her bow back, which calls a Lua handler
+// (lua/bounty.lua). A trigger is how a handler hangs on an event: its "if" decides whether it runs, as for any trigger.
+// The lua op names its file (this plugin's ID, a colon, its path in lua/) and the function to call, and lists every record the
+// handler reads or changes: here the flag it sets. Gold needs no listing.
+{
+  "id": "sample:trigger/bounty",
+  "on": "combatant.died",
+  "if": [
+    { "op": "check.subjectSide", "side": "Enemies" },
+    { "op": "check.flag", "flag": "sample:flag/returned" }
+  ],
+  "do": [
+    { "op": "lua", "file": "sample:bounty.lua", "handler": "onKill", "writes": ["sample:flag/hunted"] }
+  ]
+}

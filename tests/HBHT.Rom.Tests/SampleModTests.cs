@@ -11,8 +11,8 @@ namespace HBHT.Rom.Tests;
 
 /// <summary>
 /// The sample mod in <c>mods/sample</c> (docs/modding.md) over NA 1.0's base plugin: Maren, a trainer it adds to the Overworld's I08,
-/// her quest for the bow in a chest it adds to K08, and its rebalanced Dragon Flames. The quest plays as a player would
-/// play it, through her conversation, the chest and her training, and lives on through a save.
+/// her quest for the bow in a chest it adds to K08, her bounty on beasts in Lua, and its rebalanced Dragon Flames. The quest plays as a
+/// player would play it, through her conversation, the chest and her training, and lives on through a save; the bounty is paid in a battle.
 /// <c>hbht playthrough run --goal flag:sample:flag/returned</c> plays the same quest in trek, with the mod installed.
 /// </summary>
 public sealed class SampleModTests(Na10Import fixture)
@@ -107,6 +107,41 @@ public sealed class SampleModTests(Na10Import fixture)
         Assert.True(loaded.Flags.IsSet(Returned));
         Assert.True(loaded.Party.HasItem(Bow));
         Assert.Equal(game.Flags.JournalOrder, loaded.Flags.JournalOrder);
+    }
+
+    [Fact]
+    public void HerBountyIsPaidInLuaForEachRatThePartyKillsOnceSheHasHerBow()
+    {
+        var set = Load();
+        var hunted = RecordId.Parse("sample:flag/hunted");
+
+        // Before the bow is back, no bounty: the trigger's if holds the handler back.
+        var before = TestBattles.Plain(set);
+        var gold = before.Game.Party.Gold;
+        TestBattles.Turn(before, TestBattles.Zone(before), _ => true);
+        Assert.True(before.Battle.ForceWin());
+        Assert.Equal(gold, before.Game.Party.Gold);
+        Assert.False(before.Game.Flags.IsSet(hunted));
+        Assert.False(before.Game.Lua.Started);
+
+        // After, each giant rat killed in the first round pays twice its 2 gold, says so in the battle's log and, the first time, sets the
+        // flag whose journal entry tells of it.
+        var after = TestBattles.Plain(set);
+        after.Game.Flags.Set(Returned, true);
+        gold = after.Game.Party.Gold;
+        TestBattles.Turn(after, TestBattles.Zone(after), _ => true);
+        Assert.Equal(1, after.Battle.Round);
+        Assert.True(after.Battle.ForceWin());
+        var rats = after.Battle.Combatants.Count(c => c.Hostile && c.Sheet.IsDead);
+        Assert.True(rats > 0);
+        Assert.Equal(gold + (uint)(4 * rats), after.Game.Party.Gold);
+        // The log notes a line as it changes, so one line for the lot.
+        Assert.Contains("Maren's bounty: 4 gold for the giant rat.", after.Battle.Log);
+        Assert.True(after.Game.Flags.IsSet(hunted));
+        after.Game.Flags.Process();
+        Assert.True(after.Game.Flags.Lists(RecordId.Parse("sample:journal/hunted")));
+        Assert.Empty(after.Game.Lua.Problems);
+        Assert.Empty(after.Battle.Problems);
     }
 
     [Fact]

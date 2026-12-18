@@ -6,6 +6,8 @@
   { "id": "sample:flag/asked", "label": "Maren asked for her bow", "journal": "sample:journal/asked" },
   { "id": "sample:flag/chest_opened", "label": "Opened the chest with Maren's bow" },
   { "id": "sample:flag/returned", "label": "Showed Maren her bow", "journal": "sample:journal/returned" },
+  // Set by Lua (lua/bounty.lua) the first time Maren pays a bounty.
+  { "id": "sample:flag/hunted", "label": "Maren paid a bounty", "journal": "sample:journal/hunted" },
 
   {
     "id": "sample:journal/asked",
@@ -14,6 +16,10 @@
   {
     "id": "sample:journal/returned",
     "text": "I found Maren's bow. She gave it to me to keep, and she'll teach me what she knows of the woods. "
+  },
+  {
+    "id": "sample:journal/hunted",
+    "text": "Maren pays a bounty on the beasts I bring down, rats to bears, and twice as much for a quick kill. "
   },
 
   // Better than a Short Bow, not as good as a Long Bow, and light enough to draw early on. The look and the arrow are the Hunter's Bow's.

@@ -36,7 +36,7 @@
     { "index": 24, "kind": "Line", "speaker": "sample:entity/maren", "text": "Keep it, {player}. My arms can't draw it anymore, and it ought to be used.", "effect": { "op": "party.addGold", "amount": 50 }, "links": [25] },
     { "index": 25, "kind": "Line", "text": "", "effect": { "op": "party.addExperience", "member": "aidyn:entity/0x023F", "amount": 150 }, "links": [26] },
     { "index": 26, "kind": "Line", "text": "", "effect": { "op": "flag.set", "flag": "sample:flag/returned" }, "links": [27] },
-    { "index": 27, "kind": "Line", "speaker": "sample:entity/maren", "text": "And come to me when you want to learn the bow, or the ways of the woods.", "links": [31] },
+    { "index": 27, "kind": "Line", "speaker": "sample:entity/maren", "text": "And come to me when you want to learn the bow, or the ways of the woods. I'll pay for every beast you bring down, too: the Mirari have lost enough goats.", "links": [31] },
 
     // Once the bow is back: she teaches.
     { "index": 30, "kind": "Line", "speaker": "sample:entity/maren", "text": "Back again? Good.", "links": [31] },
