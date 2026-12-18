@@ -78,8 +78,36 @@ public static class BattleEvents
     /// <summary>The party has fled, from the pause menu or by Escape. About its encounter flag.</summary>
     public const string Fled = "battle.fled";
 
+    /// <summary>
+    /// An enemy from the list is joining the battle: its sheet made and armed, before its combatant is placed (and, for those on the field
+    /// as it begins, before the first round's order is built), so it may still be changed (<see cref="ScriptOp.BattleRaiseStat"/>,
+    /// <see cref="ScriptOp.BattleSeek"/>). Those on the field as it begins, and each reserve as it comes in. About its entity.
+    /// </summary>
+    public const string Joining = "combatant.joining";
+
+    /// <summary>
+    /// A round is ending, first of all (<c>TurnOrder.EndRound</c>, where 1.0 works the Shadow's aura): before the performers pay, the
+    /// moves are forgotten, the effects age and the reserves come in. An aura hurts here (<see cref="ScriptOp.BattleAura"/>), and the
+    /// battle may end (<see cref="ScriptOp.BattleVanish"/>, <see cref="ScriptOp.BattleMerge"/>), when the round's end goes no further.
+    /// About the battle's encounter flag.
+    /// </summary>
+    public const string RoundEnding = "round.ending";
+
+    /// <summary>
+    /// A combatant's body has reached the one its entity <see cref="EntityCombat.Touches"/> names (as 1.0's Shadow's reaching Alaron's,
+    /// <c>Combat.CheckShadowMerge</c>, <c>0x80023884</c>): tested at each tick's end, but while the battle is paused or ending, and fired
+    /// once as they touch, again only once they've parted. About the toucher's entity.
+    /// </summary>
+    public const string Touching = "combatant.touching";
+
+    /// <summary>
+    /// An aura's hurt (<see cref="ScriptOp.BattleAura"/>) would take all of a combatant's hit points (as 1.0's Shadow's ends its battle,
+    /// <c>Combat.ShadowAura</c>, <c>0x80023AD0</c>): before it's dealt, so a trigger may end the battle instead. About the aura's entity.
+    /// </summary>
+    public const string AuraOverwhelming = "aura.overwhelming";
+
     /// <summary>Every one.</summary>
-    public static IReadOnlyList<string> All { get; } = [Started, RoundEnded, BlowLanding, CombatantDied, Won, Lost, Fled];
+    public static IReadOnlyList<string> All { get; } = [Started, RoundEnded, BlowLanding, CombatantDied, Won, Lost, Fled, Joining, RoundEnding, Touching, AuraOverwhelming];
 
     /// <summary>
     /// Why an op can't run on the event <paramref name="on"/>, for one that acts on what only some events are in the middle of

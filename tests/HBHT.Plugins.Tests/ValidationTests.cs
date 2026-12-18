@@ -516,7 +516,7 @@ public sealed class ValidationTests : IDisposable
                   "shieldDefence": [{ "of": "ShieldDefence" }, { "skill": "aidyn:skill/10", "when": "Behind" }, { "stat": "aidyn:stat/2", "readsTarget": true }],
                   "protection": { "terms": [{ "of": "Protection" }, { "of": "Height" }, { "plus": 1, "when": "Night" }] },
                   "behindDot": 2 } },
-              { "id": "mymod:combat/2", {{CombatText}} "shadow": null }
+              { "id": "mymod:combat/2", {{CombatText}} "gameOver": null }
             ]
             """), ("stats.json", """
             [{ "id": "mymod:stat/0", "name": "Luck", "description": null, "baseCap": 30, "cap": 40, "trainingCost": 12, "tiers": [3, 5, 5] }]

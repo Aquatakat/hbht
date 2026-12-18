@@ -433,6 +433,46 @@ public sealed class LuaHost
                 Ask(c, new ScriptOp.BattleKeelOver());
                 return c.Return();
             }),
+            ["aura"] = Function("battle.aura", c =>
+            {
+                var entity = Id(c, 0, RecordTypes.Entity, "battle.aura", write: false);
+                var squared = Given(c, 1) && c.GetArgument(1).ToBoolean();
+                Ask(c, new ScriptOp.BattleAura(entity, squared));
+                return c.Return();
+            }),
+            ["vanish"] = Function("battle.vanish", c =>
+            {
+                var entity = Id(c, 0, RecordTypes.Entity, "battle.vanish", write: false);
+                var text = LuaSandbox.StringArgument(c, 1, "battle.vanish");
+                var frames = LuaSandbox.IntegerArgument(c, 2, "battle.vanish");
+                if (frames is < 0 or > int.MaxValue)
+                    throw LuaSandbox.Error(c, $"bad argument #3 to 'battle.vanish' (frames from 0 expected, got {frames})");
+                Ask(c, new ScriptOp.BattleVanish(entity, text, (int)frames));
+                return c.Return();
+            }),
+            ["merge"] = Function("battle.merge", c =>
+            {
+                var entity = Id(c, 0, RecordTypes.Entity, "battle.merge", write: false);
+                var into = Id(c, 1, RecordTypes.Entity, "battle.merge", write: true);
+                Ask(c, new ScriptOp.BattleMerge(entity, into));
+                return c.Return();
+            }),
+            ["raiseStat"] = Function("battle.raiseStat", c =>
+            {
+                // A stat is a rule, not something a handler declares.
+                var stat = Parse(c, 0, RecordTypes.Stat, "battle.raiseStat");
+                var to = LuaSandbox.IntegerArgument(c, 1, "battle.raiseStat");
+                if (to is < 0 or > 255)
+                    throw LuaSandbox.Error(c, $"bad argument #2 to 'battle.raiseStat' (a stat's value from 0 to 255 expected, got {to})");
+                Ask(c, new ScriptOp.BattleRaiseStat(stat, (int)to));
+                return c.Return();
+            }),
+            ["seek"] = Function("battle.seek", c =>
+            {
+                var target = Id(c, 0, RecordTypes.Entity, "battle.seek", write: false);
+                Ask(c, new ScriptOp.BattleSeek(target));
+                return c.Return();
+            }),
         };
         return new() { ["flag"] = flag, ["party"] = party, ["message"] = message, ["battle"] = battle };
     }
@@ -483,6 +523,18 @@ public sealed class LuaHost
     /// <summary>A record's ID, of the type given, that the op declares the handler touches.</summary>
     private RecordId Id(LuaFunctionExecutionContext c, int i, string type, string function, bool write)
     {
+        var id = Parse(c, i, type, function);
+        var now = Now(c);
+        if (!(write ? now.Writes : now.Reads).Contains(id))
+            throw LuaSandbox.Error(c, write
+                ? $"{id} isn't among the lua op's writes, so the handler can't change it"
+                : $"{id} isn't among the lua op's reads or writes, so the handler can't read it");
+        return id;
+    }
+
+    /// <summary>A record's ID, of the type given.</summary>
+    private static RecordId Parse(LuaFunctionExecutionContext c, int i, string type, string function)
+    {
         var value = i < c.ArgumentCount ? c.GetArgument(i) : LuaValue.Nil;
         if (!value.TryRead<string>(out var text))
             throw LuaSandbox.Error(c, $"bad argument #{i + 1} to '{function}' (a {type}'s ID expected, got {LuaSandbox.Name(value)})");
@@ -490,11 +542,6 @@ public sealed class LuaHost
             throw LuaSandbox.Error(c, $"bad argument #{i + 1} to '{function}' (\"{text}\" isn't a record ID: {error})");
         if (id.Type != type)
             throw LuaSandbox.Error(c, $"bad argument #{i + 1} to '{function}' (a {type}'s ID expected, got {id})");
-        var now = Now(c);
-        if (!(write ? now.Writes : now.Reads).Contains(id))
-            throw LuaSandbox.Error(c, write
-                ? $"{id} isn't among the lua op's writes, so the handler can't change it"
-                : $"{id} isn't among the lua op's reads or writes, so the handler can't read it");
         return id;
     }
 

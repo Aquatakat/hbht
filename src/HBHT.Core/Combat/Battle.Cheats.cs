@@ -21,11 +21,11 @@ public sealed partial class Battle
     /// ends, so its change wins the battle. Whether it was such a turn. Not the original's.
     /// </summary>
     /// <remarks>
-    /// Not with the Shadow on the field: its battle ends in the merge or its vanishing, never a win, and felling it would skip both.
+    /// Not with an enemy no one can attack on the field (<see cref="Unbeatable"/>): the Shadow's battle ends in the merge or its vanishing, never a win, and felling it would skip both.
     /// </remarks>
     public bool ForceWin()
     {
-        if (State != CombatState.Turn || Fade.Fading || Current is not { Controlled: false } current || Shadow is not null)
+        if (State != CombatState.Turn || Fade.Fading || Current is not { Controlled: false } current || Unbeatable is not null)
             return false;
         Rout();
         EndTurn(current);

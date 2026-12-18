@@ -214,10 +214,10 @@ public partial class Game
         _winHeld += 1.0 / Engine.PhysicsTicksPerSecond;
         if (_winHeld < WinHoldSeconds)
             return;
-        if (Battle!.Shadow is not null)
+        if (Battle!.Unbeatable is { } unbeatable)
         {
             _winHeld = -1;
-            Say("The Shadow's battle can't be won by holding B");
+            Say($"A battle with {unbeatable.Sheet.Name} in it can't be won by holding B");
         }
         else if (Battle.ForceWin())
         {

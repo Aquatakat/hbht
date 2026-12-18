@@ -153,6 +153,11 @@ public enum WorldValue
 [JsonDerivedType(typeof(BattleHold), "battle.hold")]
 [JsonDerivedType(typeof(BattleDamage), "battle.damage")]
 [JsonDerivedType(typeof(BattleKeelOver), "battle.keelOver")]
+[JsonDerivedType(typeof(BattleAura), "battle.aura")]
+[JsonDerivedType(typeof(BattleVanish), "battle.vanish")]
+[JsonDerivedType(typeof(BattleMerge), "battle.merge")]
+[JsonDerivedType(typeof(BattleRaiseStat), "battle.raiseStat")]
+[JsonDerivedType(typeof(BattleSeek), "battle.seek")]
 // Lua.
 [JsonDerivedType(typeof(Lua), "lua")]
 public record ScriptOp
@@ -823,6 +828,80 @@ public record ScriptOp
     {
         protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
         protected override IReadOnlyList<string>? Events() => [BattleEvents.BlowLanding];
+    }
+
+    /// <summary>
+    /// On <c>round.ending</c>: <paramref name="Entity"/>'s aura hurts (its <see cref="EntityCombat.Aura"/>; as 1.0's Shadow's does at each
+    /// round's end, <c>Combat.ShadowAura</c>, <c>0x80023AD0</c>). Once the round's triggers have gone off, each other combatant in slot
+    /// order that its aura harms, not gone or dead, strictly within its radius of it, takes the radius less the distance, squared if
+    /// <paramref name="Squared"/>, truncated, shown over its head. A hurt that would take all of someone's hit points first fires
+    /// <c>aura.overwhelming</c> about the entity: if a trigger there ends the battle (<see cref="BattleVanish"/>, <see cref="BattleMerge"/>),
+    /// it isn't dealt and no one after is hurt; otherwise it's dealt, and the aura goes on. Nothing without its entity standing in the battle.
+    /// </summary>
+    /// <param name="Entity">Whose aura: an entity with an <see cref="EntityCombat.Aura"/>.</param>
+    /// <param name="Squared">Whether the hurt is squared (the Shadow's without the Horn of Kynon).</param>
+    public sealed record BattleAura([property: RefersTo(RecordTypes.Entity)] RecordId Entity, bool Squared = false) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
+        protected override IReadOnlyList<string>? Events() => [BattleEvents.RoundEnding];
+    }
+
+    /// <summary>
+    /// The battle ends with <paramref name="Entity"/> gone from it (as 1.0's Shadow dissipates without the Horn of Kynon,
+    /// <c>Combat.ShadowDissipates</c>, <c>0x800239B4</c>, state 29): <paramref name="Text"/> shown, every body back to its idle, the field
+    /// held <paramref name="Frames"/> frames of 30 a second less one for each round's end its aura has hurt at (1.0 counts both in one
+    /// place, <c>+0x52C8</c>), at least one, then the fade, and trek where the battle began, with nothing won, no flag set and the npc
+    /// or encounter not remembered: the outcome <see cref="BattleOutcome.Vanished"/>. The first ending asked for holds. Nothing without its
+    /// entity in the battle.
+    /// </summary>
+    /// <param name="Entity">Who leaves.</param>
+    /// <param name="Text">The line shown.</param>
+    /// <param name="Frames">The hold, less the rounds its aura has hurt at: 1.0's 60.</param>
+    public sealed record BattleVanish([property: RefersTo(RecordTypes.Entity)] RecordId Entity, string Text, [property: KeepZero] int Frames) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
+        protected override IReadOnlyList<string>? Events() => [BattleEvents.RoundEnding, BattleEvents.Touching, BattleEvents.AuraOverwhelming];
+    }
+
+    /// <summary>
+    /// The battle ends with <paramref name="Entity"/> merging into the party member <paramref name="Into"/> (as 1.0's Shadow merges with
+    /// Alaron while the party carries the Horn of Kynon, <c>Combat.ShadowDissipates</c>, <c>0x800239B4</c>, state 17): at the next frame
+    /// <paramref name="Into"/> gains what its entity's <see cref="EntityCombat.Merge"/> says from its sheet as it stands
+    /// (<c>Combat.MergeShadow</c>, <c>0x800675C0</c>), and the battle leaves at once, with nothing won: the outcome
+    /// <see cref="BattleOutcome.Merged"/>, which <c>battle.ended</c>'s triggers follow. The first ending asked for holds. Nothing without
+    /// its entity in the battle.
+    /// </summary>
+    /// <param name="Entity">Who merges: an entity with an <see cref="EntityCombat.Merge"/>.</param>
+    /// <param name="Into">The party member it merges into.</param>
+    public sealed record BattleMerge([property: RefersTo(RecordTypes.Entity)] RecordId Entity, [property: RefersTo(RecordTypes.Entity)] RecordId Into) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
+        protected override IReadOnlyList<string>? Events() => [BattleEvents.RoundEnding, BattleEvents.Touching, BattleEvents.AuraOverwhelming];
+    }
+
+    /// <summary>
+    /// On <c>combatant.joining</c>: the joining enemy's base <paramref name="Stat"/> is raised to <paramref name="To"/> if it's under, as
+    /// training raises it (trained, base, current and modified; as 1.0 makes the Shadow quick while the party carries the Horn of Kynon,
+    /// <c>Combatant.Init</c>, <c>0x8005EAE0</c>). The sheet is the battle's own, made for it.
+    /// </summary>
+    /// <param name="Stat">The stat (<c>aidyn:stat/n</c>).</param>
+    /// <param name="To">What its base is raised to.</param>
+    public sealed record BattleRaiseStat([property: RefersTo(RecordTypes.Stat)] RecordId Stat, int To) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
+        protected override IReadOnlyList<string>? Events() => [BattleEvents.Joining];
+    }
+
+    /// <summary>
+    /// On <c>combatant.joining</c>: the joining enemy's AI walks at <paramref name="Target"/>'s combatant whatever its style chose, while
+    /// one stands in the battle (as 1.0's Shadow walks at Alaron while the party carries the Horn of Kynon, <c>EnemyAI.RunStyle</c>,
+    /// <c>0x80059628</c>).
+    /// </summary>
+    /// <param name="Target">Whose combatant it walks at, on either side.</param>
+    public sealed record BattleSeek([property: RefersTo(RecordTypes.Entity)] RecordId Target) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
+        protected override IReadOnlyList<string>? Events() => [BattleEvents.Joining];
     }
 
     // ---- Lua ---------------------------------------------------------------------------------------------------------------

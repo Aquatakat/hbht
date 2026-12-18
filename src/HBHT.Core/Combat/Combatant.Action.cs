@@ -180,6 +180,18 @@ public sealed partial class Combatant
     /// </summary>
     public int HitsTaken { get; internal set; }
 
+    /// <summary>
+    /// The round ends its aura has hurt at (<c>battle.aura</c>), which a vanish's hold is counted from (<c>battle.vanish</c>; 1.0's Shadow's
+    /// <c>+0x52C8</c>, which counts both).
+    /// </summary>
+    public int AuraRounds { get; internal set; }
+
+    /// <summary>Whether its body touches the one its entity <see cref="EntityCombat.Touches"/>, so <c>combatant.touching</c> isn't fired again till they part.</summary>
+    public bool Touching { get; internal set; }
+
+    /// <summary>Whose combatant its AI walks at, whatever its style chose (<c>battle.seek</c> as it joined), or none.</summary>
+    public RecordId? Seeks { get; internal set; }
+
     /// <summary>Whether the blow about to land keeled it over (<c>battle.keelOver</c>), so it falls as it lands, alive.</summary>
     internal bool KeelingOver { get; set; }
 

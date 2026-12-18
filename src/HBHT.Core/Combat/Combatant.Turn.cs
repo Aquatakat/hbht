@@ -25,7 +25,7 @@ public sealed partial class Combatant
     /// (<see cref="FieldRules"/>, docs/systems/combat.md#a-turn), whose numbers here are 1.0's: its modified Dexterity's band;
     /// then each timed effect in its slot's order, Haste adding its level and Stellar Gravity taking its level away, to
     /// no less than 1; then 1 at most while an opponent is within reach (<see cref="CombatantFlags.Engaged"/>, set or
-    /// cleared here, which also stops a performance), or while performing, and 1 near the Shadow; 13 at most; and 0 for
+    /// cleared here, which also stops a performance), or while performing, and 1 within an aura (<see cref="EntityCombat.Aura"/>, the Shadow's); 13 at most; and 0 for
     /// those who never move (Pochanargat).
     /// </summary>
     public void UpdateRadius(Battle battle)
@@ -45,9 +45,9 @@ public sealed partial class Combatant
         {
             radius = Math.Min(radius, rules.Held);
         }
-        else if (battle.NearShadow(this))
+        else if (battle.NearAura(this))
         {
-            battle.CaughtInVortex(this);
+            battle.CaughtInAura(this);
             radius = rules.Held;
         }
         radius = Math.Min(radius, rules.Most);

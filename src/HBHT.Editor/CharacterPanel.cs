@@ -167,6 +167,12 @@ public partial class CharacterPanel : PagePanel
                 traits.Add($"takes the AI style {string.Join(", ", restyle.Select(r => $"{r.To} for {r.From}"))}");
             if (combat.Ai is { } ai)
                 traits.Add($"plays by the AI {ai}");
+            if (combat.Aura is { } aura)
+                traits.Add($"has an aura of {aura.Radius.ToString(CultureInfo.InvariantCulture)}, which slows those within it");
+            if (combat.Touches is { } touch)
+                traits.Add($"reaching {touch.Entity} fires combatant.touching");
+            if (combat.Merge is not null)
+                traits.Add("can merge into a party member (battle.merge)");
             if (traits.Count > 0)
                 Line(char.ToUpperInvariant(traits[0][0]) + string.Join("; ", traits)[1..] + ".");
             if (combat.Defeated is { } boss)

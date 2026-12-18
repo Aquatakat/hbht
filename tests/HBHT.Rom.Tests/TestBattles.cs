@@ -27,9 +27,12 @@ internal static class TestBattles
     }
 
     /// <summary>The rats' battle, or one against <paramref name="enemies"/>, from story save <paramref name="slot"/>'s party.</summary>
-    public static Built Plain(PluginSet set, ICombatHost? host = null, IReadOnlyList<PartyEnemy>? enemies = null, char slot = 'A', uint seed = Seed)
+    /// <param name="before">What's done to the game before the battle begins, such as an item given.</param>
+    public static Built Plain(PluginSet set, ICombatHost? host = null, IReadOnlyList<PartyEnemy>? enemies = null, char slot = 'A', uint seed = Seed,
+        Action<GameState>? before = null)
     {
         var game = StorySaves.Game(set, slot);
+        before?.Invoke(game);
         var arena = Arena.For(set, Battlefield.Chunk(3))!;
         Assert.NotNull(arena);
         var streamer = new ChunkStreamer(set, game, new CollisionWorld(), set.Get<MapSetRecord>(Arena.MapSet), new VisibleWorld());

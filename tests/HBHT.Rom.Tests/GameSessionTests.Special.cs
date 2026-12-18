@@ -98,7 +98,7 @@ public sealed partial class GameSessionTests
             Assert.False(shadow.ForceWin());
             Tick(shadows);
         }
-        Assert.NotNull(shadow.Shadow);
+        Assert.NotNull(shadow.Unbeatable);
     }
 
     private static readonly RecordId Horn = RecordId.Hex(RecordTypes.Item, 0x0D03), Merged = RecordId.Decimal(RecordTypes.Flag, 566);
@@ -181,14 +181,15 @@ public sealed partial class GameSessionTests
         var (strength, stamina, protection) = (alaronSheet.Stats.Base(Stat.Strength), alaronSheet.Stats.Base(Stat.Stamina), alaronSheet.Protection);
         var shield = alaronSheet.Skills.RawBase(SkillId.Shield);
         var battle = ScriptBattle(session, 0x046E);
-        var shadow = battle.Shadow!;
-        var alaron = battle.Merger!;
+        var shadow = battle.Unbeatable!;
+        var alaron = battle.Combatants.Single(c => c.Entity == Ids.Alaron);
         Assert.Equal(30, shadow.Sheet.Stats.Base(Stat.Dexterity));
+        Assert.Equal(Ids.Alaron, shadow.Seeks);
         Assert.True(battle.CanFlee);
         Assert.True(battle.Barring([new TeleportEffect()]) is not null && battle.Barring([new HealEffect(1, 1)]) is not null);
 
         // Within 10 of it, Alaron's field is 1.
-        Assert.True(battle.NearShadow(alaron) && battle.NearShadow(shadow));
+        Assert.True(battle.NearAura(alaron) && battle.NearAura(shadow));
         alaron.UpdateRadius(battle);
         Assert.Equal(1, alaron.Radius);
 
@@ -223,21 +224,23 @@ public sealed partial class GameSessionTests
         var (session, _) = Start();
         var game = session.Game;
         var battle = ScriptBattle(session, 0x046E);
-        var shadow = battle.Shadow!;
-        var alaron = battle.Merger!;
+        var shadow = battle.Unbeatable!;
+        var alaron = battle.Combatants.Single(c => c.Entity == Ids.Alaron);
         Assert.Equal(1, shadow.Sheet.Stats.Base(Stat.Dexterity));
+        Assert.Null(shadow.Seeks);
 
-        // 8 from it: (10 − 8)² = 4 a round.
+        // 8 from it: (10 − 8)² = 4 a round, the base plugin's triggers on round.ending.
         alaron.Cell = shadow.Cell + new Vector2(8, 0);
         for (var round = 1; round <= 4; round++)
         {
             var hp = alaron.Sheet.Hp;
-            Assert.False(battle.ShadowAura());
+            Assert.False(battle.EndRound());
             Assert.Equal(hp - 4, alaron.Sheet.Hp);
-            Assert.Equal(round, battle.ShadowRounds);
+            Assert.Equal(round, shadow.AuraRounds);
+            alaron.Cell = shadow.Cell + new Vector2(8, 0);
         }
         var before = alaron.Sheet.Hp;
-        Assert.True(battle.ShadowAura());
+        Assert.True(battle.EndRound());
         Assert.Equal(before, alaron.Sheet.Hp);
         Assert.Equal(CombatState.ShadowVanish, battle.State);
         Assert.Equal("The Shadow dissipates", battle.Lines.Shown);
@@ -255,12 +258,12 @@ public sealed partial class GameSessionTests
     {
         var (session, _) = Start();
         var battle = ScriptBattle(session, 0x046E);
-        var alaron = battle.Merger!;
-        // 1 from it: (10 − 1)² = 81, more than his hit points, which it leaves as they are.
-        alaron.Cell = battle.Shadow!.Cell + new Vector2(1, 0);
+        var alaron = battle.Combatants.Single(c => c.Entity == Ids.Alaron);
+        // 1 from it: (10 − 1)² = 81, more than his hit points, which it leaves as they are: aura.overwhelming, and the triggers vanish it.
+        alaron.Cell = battle.Unbeatable!.Cell + new Vector2(1, 0);
         var hp = alaron.Sheet.Hp;
         Assert.True(hp <= 81);
-        Assert.True(battle.ShadowAura());
+        Assert.True(battle.EndRound());
         Assert.Equal((CombatState.ShadowVanish, hp), (battle.State, alaron.Sheet.Hp));
     }
 
@@ -272,7 +275,7 @@ public sealed partial class GameSessionTests
         var potion = Data.Set.All<ItemRecord>(RecordTypes.Item).First(i => i.Name == "Healing Potion").Id;
         game.Party.Inventory.Add(potion, 2);
         var battle = ScriptBattle(session, 0x046E);
-        var alaron = battle.Merger!;
+        var alaron = battle.Combatants.Single(c => c.Entity == Ids.Alaron);
         alaron.Sheet.TakeDamage(10);
         var hp = alaron.Sheet.Hp;
         var draws = game.Random.Combat.Seed;

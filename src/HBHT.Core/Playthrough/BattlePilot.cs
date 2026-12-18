@@ -130,7 +130,7 @@ public sealed class BattlePilot : IBattlePolicy
         if (hp != _hp)
             (_hp, _quiet) = (hp, 0);
         _ticks++;
-        if ((++_quiet > QuietTicks || _ticks > MostTicks) && !_routed && battle.Shadow is null && !battle.Over)
+        if ((++_quiet > QuietTicks || _ticks > MostTicks) && !_routed && battle.Unbeatable is null && !battle.Over)
         {
             _routed = true;
             battle.Rout();
@@ -152,7 +152,7 @@ public sealed class BattlePilot : IBattlePolicy
     /// </summary>
     private static void WinOnTheirTurn(HeadlessHost host, Battle battle)
     {
-        if (battle.State != CombatState.AI || battle.Fade.Fading || battle.Current is not { } current || battle.Shadow is not null || battle.Over)
+        if (battle.State != CombatState.AI || battle.Fade.Fading || battle.Current is not { } current || battle.Unbeatable is not null || battle.Over)
             return;
         battle.Rout();
         battle.EndTurn(current);

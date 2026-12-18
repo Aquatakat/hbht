@@ -123,7 +123,7 @@ public sealed class EffectRuleTests(Na10Import fixture)
         Assert.Equal(Shadow, bars.Id);
         Assert.Equal(["heal", "teleport"], bars.Combat!.Bars!.Effects);
         Assert.Equal("The Shadow's presence prevents all healing.", bars.Combat.Bars.Says);
-        var harms = Set.Singleton<CombatRecord>().Shadow!.Harms;
+        var harms = bars.Combat.Aura!.Harms;
         Assert.Equal([EntityCategory.Chaos], harms!.NotCategories);
         Assert.Null(harms.Entities);
     }

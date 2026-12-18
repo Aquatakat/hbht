@@ -48,7 +48,7 @@ internal static class CombatImporter
     /// The line Alaron says over the party's as the Goblin Ambush is lost, under his portrait (<c>TurnOrder.Defeat</c>, <c>0x8006A780</c>): the
     /// combat strings' <c>0x74</c>, line 29, which the base plugin's trigger on its <c>battle.lost</c> holds.
     /// </summary>
-    internal static string SparedLine(GameDb db) => DialogueText.Unescape(db.Strings[RomStringTable.Combat][0x74 / 4]);
+    internal static string SparedLine(GameDb db) => CombatLine(db, 0x74);
 
     /// <summary>
     /// Where the Goblin Ambush's end takes the party, however it ends (<c>Combat.Exit</c>'s branch, <c>0x80023060</c>), which a trigger on
@@ -69,7 +69,7 @@ internal static class CombatImporter
     /// <summary>
     /// The combat record: the Skeleton 0xBB (<c>BattleSetup.FillEnemies</c>), arena 0 as the arena a script's battle takes when it names
     /// none, the game over's script object, the first in its map (<see cref="GameOverMap"/>) that plays the script the ROM's list names
-    /// (<see cref="EngineTables.GameOverScript"/>), the Shadow's rules, 1.0's rounds, fields, enemy counts, rewards and weapon skills'
+    /// (<see cref="EngineTables.GameOverScript"/>), 1.0's rounds, fields, enemy counts, rewards and weapon skills'
     /// improvement (<see cref="BattleFacts"/>, docs/systems/combat.md#a-turn), its hitting (<see cref="HitFacts"/>, docs/systems/combat-actions.md#an-attack), and its AI, written beside it
     /// (<see cref="AiFacts"/>, docs/systems/combat-ai.md#the-ai-record). What the code keeps about one entity or item goes on it
     /// (<see cref="Entities"/>, <see cref="Items"/>), and about one battle on what starts it (<see cref="BattleRules"/>).
@@ -95,7 +95,6 @@ internal static class CombatImporter
             Enemies: BattleFacts.Enemies(trim),
             Rewards: BattleFacts.Rewards,
             Improvement: BattleFacts.Weapon,
-            Shadow: Shadow(At),
             Hitting: HitFacts.Hitting,
             Ai: AiFacts.Id,
             Spawns: spawns ?? BattleFacts.Spawns("{side}{set}{letter}", "good", "bad"),
@@ -105,14 +104,15 @@ internal static class CombatImporter
             FlaskSkill: BattleFacts.FlaskSkill);
     }
 
-    private static RecordId EntityAt(EngineTables tables, int place) => DbRecordIds.Required(tables.EntityList[place], $"entity list place {place}");
+    internal static RecordId EntityAt(EngineTables tables, int place) => DbRecordIds.Required(tables.EntityList[place], $"entity list place {place}");
 
     /// <summary>
     /// What the code keeps of each entity by its place in the entity list (<see cref="EngineTables.EntityList"/>), read from the ROM;
     /// the places are carried as facts, checked in 1.0's code: Sholeh is 0xA4 (<c>Combat.FindSholeh</c>); the Shadow 0xAC, with whom
     /// the party can flee (<c>Combat.ForbidFleeForBosses</c>) and whom no one can attack or cast at (<c>Combatant.CanAttack</c>,
-    /// <c>Combatant.CanCast</c> through <c>Combat.ShadowSlot</c>), and who bars healing (<c>Entity.HealPercent</c>, <c>0x800715DC</c>)
-    /// and Teleportation (<c>Combatant.ResistRoll</c>, <c>0x80064298</c>); Pochanargat 0xAB, who never moves in battle
+    /// <c>Combatant.CanCast</c> through <c>Combat.ShadowSlot</c>), who bars healing (<c>Entity.HealPercent</c>, <c>0x800715DC</c>)
+    /// and Teleportation (<c>Combatant.ResistRoll</c>, <c>0x80064298</c>), and whose aura, touch on Alaron and merge are <see cref="ShadowAura"/>,
+    /// <see cref="ShadowReach"/> and <see cref="ShadowMerge"/>; Pochanargat 0xAB, who never moves in battle
     /// (<c>Combatant.UpdateRadius</c>); the bystanders 0–0x56, 0x82–0x90 and 0x92–0x96 (<c>Combat.IsExcludedEnemy</c>); the bosses who
     /// forbid fleeing the twelve of <c>Combat.NoFleeEntities</c> (<c>0x800D2688</c>); the thirteen the AI gives the bosses' styles
     /// (<c>EnemyAI.HasBossStyle</c>, <c>0x8005BA40</c>, by its jump table at <c>0x800D24B0</c>), as their AI's restyling
@@ -120,7 +120,8 @@ internal static class CombatImporter
     /// and the bodies that hold their weapons in their models and their bows the other way round.
     /// </summary>
     /// <param name="healingBarred">The Common strings' <see cref="HealingBarredLine"/>.</param>
-    internal static EntityFacts Entities(EngineTables tables, string healingBarred)
+    /// <param name="vortex">The combat strings' <see cref="VortexLine"/>, the Shadow's aura's line.</param>
+    internal static EntityFacts Entities(EngineTables tables, string healingBarred, string vortex = "")
     {
         RecordId At(int place) => EntityAt(tables, place);
         static bool Bystander(int place) => place <= 0x56 || place is >= 0x82 and <= 0x90 or >= 0x92 and <= 0x96;
@@ -134,7 +135,11 @@ internal static class CombatImporter
             Set(place, c => c with { Bystander = true });
         foreach (var place in NoFleePlaces)
             Set(place, c => c with { Flee = FleeSay.Forbids });
-        Set(ShadowPlace, c => c with { Flee = FleeSay.Allows, Untargetable = true, Bars = new EffectBar(["heal", "teleport"], healingBarred) });
+        Set(ShadowPlace, c => c with
+        {
+            Flee = FleeSay.Allows, Untargetable = true, Bars = new EffectBar(["heal", "teleport"], healingBarred),
+            Aura = ShadowAura(vortex), Touches = new Touch(At(AlaronPlace), ShadowReach), Merge = ShadowMerge,
+        });
         Set(0xAB, c => c with { Rooted = true });
         foreach (var (place, flag) in BossFlags)
             Set(place, c => c with { Defeated = DbRecordIds.Flag(flag) });
@@ -185,26 +190,52 @@ internal static class CombatImporter
     internal static readonly IReadOnlyList<int> OtherHandPlaces = [0x57, 0x58, 0x59, 0x5C, 0x5D, 0x5E, 0x5F, 0x6C, 0x7A, 0x9C, 0xA1];
 
     /// <summary>
-    /// The Shadow's rules (<c>gamecombat.cpp</c>'s Shadow functions, carried as facts read in 1.0's code; docs/systems/combat.md#the-special-battles): entity list place 0xAC, the Horn of Kynon (<c>Combat.PartyHasHorn</c>, <c>0x80023AA4</c>), Alaron (place 0x99,
-    /// <c>Combat.AlaronSlot</c>), the radius (the float at <c>0x800CE3CC</c>), the rounds without the Horn (<c>Combat.ShadowAura</c>,
-    /// <c>0x80023AD0</c>, which passes over those of chaos), the merge's reach, the Dexterity it's made with when the party has the Horn, and the merge's boost
-    /// (<c>Combat.ShadowMergeBoost</c>). The cinematic a merge plays is a trigger's (<see cref="TriggerImporter"/>).
+    /// The Shadow's aura (carried as facts read in 1.0's code; docs/systems/combat.md#the-special-battles): the radius, the float at
+    /// <c>0x800CE3CC</c>, within which a field is 1 (<c>Combat.NearShadow</c>, <c>0x80023F34</c>) and paths are cut
+    /// (<c>EnemyAI.ShadowSmoothPath</c>, <c>0x8005A734</c>), and which <c>Combat.ShadowAura</c> (<c>0x80023AD0</c>) hurts by, passing over
+    /// those of chaos; its line, the combat strings' <c>0x80</c>.
     /// </summary>
-    private static ShadowRule Shadow(Func<int, RecordId> at) => new(
-        at(ShadowPlace), RecordId.Hex(RecordTypes.Item, HornOfKynon), at(AlaronPlace), Radius: 10, VanishRounds: 4, MergeReach: 0.5f,
-        Dexterity: 30,
-        new ShadowBoost(
-            [Gain(4, 6), Gain(0, 3), Gain(1, 3), Gain(3, 3), Gain(5, 10)],
-            Protection: 5, Least: 2, SpellCap: 10, Merged: DbRecordIds.Flag(566)),
-        Harms: new TargetFilter(NotCategories: [EntityCategory.Chaos]));
+    internal static Aura ShadowAura(string vortex) => new(Radius: 10, Says: vortex, Harms: new TargetFilter(NotCategories: [EntityCategory.Chaos]));
+
+    /// <summary>What the Shadow's body and Alaron's radii are lengthened by for them to touch (<c>Combat.CheckShadowMerge</c>, <c>0x80023884</c>, the float at <c>0x800CE3C8</c>).</summary>
+    internal const float ShadowReach = 0.5f;
+
+    /// <summary>
+    /// What merging with the Shadow gives (<c>Combat.MergeShadow</c>, <c>0x800675C0</c>): Strength +6, Intelligence, Willpower and Endurance
+    /// +3, Stamina +10, protection +5, skills and spells raised by the difference or 2, spells to at most 10, then flag 566.
+    /// </summary>
+    internal static readonly MergeBoost ShadowMerge = new(
+        [Gain(4, 6), Gain(0, 3), Gain(1, 3), Gain(3, 3), Gain(5, 10)],
+        Protection: 5, Least: 2, SpellCap: 10, Merged: DbRecordIds.Flag(566));
+
+    /// <summary>The combat strings' "%s caught in the vortex of the Shadow" (offset <c>0x80</c>), the Shadow's aura's line.</summary>
+    internal const int VortexLine = 0x80;
+
+    /// <summary>The combat strings' "The Shadow dissipates" (offset <c>0xF0</c>), which <c>Combat.ShadowDissipates</c> (<c>0x800239B4</c>) shows as it vanishes.</summary>
+    internal const int DissipatesLine = 0xF0;
+
+    /// <summary>A line of the combat strings, by its byte offset, as the battle takes them.</summary>
+    internal static string CombatLine(GameDb db, int offset) => DialogueText.Unescape(db.Strings[RomStringTable.Combat][offset / 4]);
+
+    /// <summary>
+    /// The Shadow's base Dexterity as it's made while the party carries the Horn of Kynon (<c>Combatant.Init</c>, <c>0x8005EAE0</c>,
+    /// <c>Stats.AddTrained</c>), which gives it the turns to reach Alaron.
+    /// </summary>
+    internal const int ShadowDexterity = 30;
+
+    /// <summary>The round ends the Shadow's aura works without the Horn; it vanishes at the next (<c>Combat.ShadowAura</c>'s <c>sltiu v1, 4</c>).</summary>
+    internal const int ShadowVanishRounds = 4;
+
+    /// <summary>The frames state 29 counts to, from where the rounds left the count (<c>Combat.StateShadowDissipates</c>, <c>0x800229D8</c>).</summary>
+    internal const int ShadowVanishFrames = 60;
 
     private static StatGain Gain(int stat, int amount) => new(RecordId.Decimal(RecordTypes.Stat, stat), amount);
 
     /// <summary>The Shadow's place in the entity list (its ID's low byte at <c>0x800E28EC</c>).</summary>
-    private const int ShadowPlace = 0xAC;
+    internal const int ShadowPlace = 0xAC;
 
-    /// <summary>The Horn of Kynon, whose carrying makes the Shadow merge rather than vanish.</summary>
-    private const int HornOfKynon = 0x0D03;
+    /// <summary>The Horn of Kynon, whose carrying makes the Shadow merge rather than vanish (<c>Combat.PartyHasHorn</c>, <c>0x80023AA4</c>).</summary>
+    internal const int HornOfKynon = 0x0D03;
 
     /// <summary>
     /// <c>Combat.PartyPotionTier</c>'s tests (<c>0x8005C750</c>), in its order: the first flask the party holds gives the radius. The
@@ -234,7 +265,7 @@ internal static class CombatImporter
     }
 
     /// <summary>Alaron's place in the entity list (<c>0x99</c>), whom the Goblin Ambush's end heals and whose line its loss shows.</summary>
-    private const int AlaronPlace = 153;
+    internal const int AlaronPlace = 153;
 
     /// <summary>
     /// The Dreamscape's map (Borg9 <c>0xD5F</c>), in which <c>Combat.StartGameOverScript</c> (<c>0x8001F860</c>) looks for the

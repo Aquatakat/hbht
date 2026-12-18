@@ -2,7 +2,7 @@ namespace HBHT.Plugins.Records;
 
 /// <summary>
 /// What combat keeps of content, there being one, <c>aidyn:combat/0</c>: the enemy a roll that comes to none fights, the arena a
-/// script's battle takes by default, rounds, fields, enemy counts and rewards, the game over, the menus' words and the Shadow's rules. What's about one entity,
+/// script's battle takes by default, rounds, fields, enemy counts and rewards, the game over and the menus' words. What's about one entity,
 /// item or battle is on it (<see cref="EntityCombat"/>, <see cref="WeaponStats"/>, <see cref="ItemRecord"/>, and a battle's own rules,
 /// <see cref="BattleRules"/>, on the script, npc or encounter that starts it). docs/systems/combat.md says where each is in the original.
 /// </summary>
@@ -30,7 +30,6 @@ namespace HBHT.Plugins.Records;
 /// A weapon skill's chance to rise as it's used, by its modified level: each blow, shot and throw (<c>Combatant.GainSkillExperience</c>,
 /// <c>0x80062650</c>). 1.0's: (8 − the level)² points under 6, else 5, half for a miss, a tenth of them on a d100.
 /// </param>
-/// <param name="Shadow">The Shadow's rules in any battle it's in (<c>gamecombat.cpp</c>'s Shadow functions). With none, no battle has them.</param>
 /// <param name="Hitting">
 /// How a blow lands (docs/systems/combat-actions.md#an-attack): each attack's chance, critical roll and damage, the shield's defence and protection. A battle needs
 /// them; the base plugin's are 1.0's.
@@ -63,7 +62,6 @@ public sealed record CombatRecord(
     BattleRewards Rewards,
     UseImprovement Improvement,
     GameOverScene? GameOver = null,
-    ShadowRule? Shadow = null,
     Hitting? Hitting = null,
     [property: RefersTo(RecordTypes.Ai)] RecordId? Ai = null,
     SpawnRules? Spawns = null,
@@ -117,38 +115,17 @@ public sealed record CombatVisuals(
 public sealed record HeldLocators([property: KeepZero] int Hand, [property: KeepZero] int Arm, [property: KeepZero] int Bow, [property: KeepZero] int Head);
 
 /// <summary>
-/// The Shadow's rules, in any battle it's in (<c>Combat.ShadowSlot</c>, <c>0x800D94CC</c>, set as its combatant is made): ADR 0008's
-/// layer 3, a feature on the entity with its item. docs/systems/combat.md#the-special-battles has the original's.
+/// What a party member gains as an entity merges into them (<c>battle.merge</c>; 1.0's Shadow's, <c>Combat.MergeShadow</c>, <c>0x800675C0</c>,
+/// from its sheet as it stands): <paramref name="Stats"/> added as training adds them, <paramref name="Protection"/> to its protection; for each skill
+/// and weapon skill the entity has, the member's raised by the difference of their base levels, or by <paramref name="Least"/> if that isn't
+/// positive; each of its spells learned at its level, or raised the same way to at most <paramref name="SpellCap"/>; then <paramref name="Merged"/> set.
 /// </summary>
-/// <param name="Entity">The Shadow.</param>
-/// <param name="Item">What the party carries for it to merge rather than vanish: the Horn of Kynon.</param>
-/// <param name="Merges">Whom it merges with: Alaron.</param>
-/// <param name="Radius">
-/// How far its aura reaches, and within which a combatant's field is held to 1 (<c>Combat.NearShadow</c>, <c>0x80023F34</c>) and the
-/// AI's paths are cut (<c>EnemyAI.ShadowSmoothPath</c>, <c>0x8005A734</c>): 10.
-/// </param>
-/// <param name="VanishRounds">
-/// Round ends its aura works without the item; at the next it vanishes (<c>Combat.ShadowAura</c>, <c>0x80023AD0</c>): 4.
-/// </param>
-/// <param name="MergeReach">What its body's and the merger's radii are lengthened by for them to touch, and merge.</param>
-/// <param name="Dexterity">Its base Dexterity as it's made while the party carries the item, which gives it the turns to reach him.</param>
-/// <param name="Boost">What the merger gains.</param>
-/// <param name="Harms">Whom its aura hurts (<c>Combat.ShadowAura</c>): all but those of chaos. With none, everyone.</param>
-public sealed record ShadowRule([property: RefersTo(RecordTypes.Entity)] RecordId Entity, [property: RefersTo(RecordTypes.Item)] RecordId Item, [property: RefersTo(RecordTypes.Entity)] RecordId Merges, float Radius, int VanishRounds, float MergeReach,
-    int Dexterity, ShadowBoost Boost, TargetFilter? Harms = null);
-
-/// <summary>
-/// What merging with the Shadow gives (<c>Combat.ShadowMergeBoost</c>): <paramref name="Stats"/> added to the merger's base,
-/// <paramref name="Protection"/> to its protection; for each skill the Shadow has, the merger's raised by the difference, or by
-/// <paramref name="Least"/> if that isn't positive; each of the Shadow's spells learned, or raised the same way to at most
-/// <paramref name="SpellCap"/>; then <paramref name="Merged"/> set.
-/// </summary>
-/// <param name="Stats">The stats it adds to the merger's base.</param>
-/// <param name="Protection">What it adds to the merger's protection.</param>
+/// <param name="Stats">The stats it adds to the member's.</param>
+/// <param name="Protection">What it adds to the member's protection.</param>
 /// <param name="Least">The least it raises a skill or spell by.</param>
 /// <param name="SpellCap">The most a spell is raised to.</param>
 /// <param name="Merged">Set once it's done.</param>
-public sealed record ShadowBoost(IReadOnlyList<StatGain> Stats, int Protection, int Least, int SpellCap, [property: RefersTo(RecordTypes.Flag)] RecordId Merged);
+public sealed record MergeBoost(IReadOnlyList<StatGain> Stats, int Protection, int Least, int SpellCap, [property: RefersTo(RecordTypes.Flag)] RecordId Merged);
 
 /// <summary>A stat (<c>aidyn:stat/n</c>) raised by so much.</summary>
 /// <param name="Stat">The stat.</param>

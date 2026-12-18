@@ -50,7 +50,7 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `check.outcome` | `outcome` | a trigger's `if` | (engine code: how `battle.ended`'s battle ended) |
 | `check.name` | `text` | a trigger's `if` | (engine code: the cheat code typed, `Cheats.Check`) |
 | `check.round` | | a trigger's `if` | (the port's: the battle's round, from 1, on an event inside a battle, [events](events.md#inside-a-battle)) |
-| `check.subjectSide` | `side`: `Party` or `Enemies` | a trigger's `if` | (the port's: 1 when the combatant the event is about fought on that side: `blow.landing`'s struck, `combatant.died`'s, or `battle.lost`'s where the leader's death lost it; 0 on an event about none, so in 0–0 it asks for no one on that side) |
+| `check.subjectSide` | `side`: `Party` or `Enemies` | a trigger's `if` | (the port's: 1 when the combatant the event is about fought on that side: `blow.landing`'s struck, `combatant.died`'s, `combatant.touching`'s toucher, `aura.overwhelming`'s aura, or `battle.lost`'s where the leader's death lost it; 0 on an event about none, so in 0–0 it asks for no one on that side) |
 | `check.enemy` | `entity` | a trigger's `if` | (the port's: how many of the entity's combatants stand on the enemies' side of the battle) |
 | `check.encounter` | `flag` | a trigger's `if` | (the port's: 1 when the battle an event is fired in is fought under that encounter flag, which 1.0 keys a battle's rules by) |
 | `check.damage` | | a trigger's `if` | (the port's: the hit points the blow about to land takes, on `blow.landing`) |
@@ -91,6 +91,11 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `battle.hold` | `frames` | trigger, on `battle.lost` | (engine code: `Combat.StateDefeatWait`) |
 | `battle.damage` | `amount` (1–255) | trigger, on `blow.landing` | (engine code: the Goblin Ambush's hold on Alaron, `Combatant.ShadowFightTrick`; [events](events.md#inside-a-battle)) |
 | `battle.keelOver` | | trigger, on `blow.landing` | (engine code: the Goblin Ambush's keel-over, `Combatant.ShadowFightTrick`, `Combat.ApplyHit`) |
+| `battle.aura` | `entity`, `squared`? | trigger, on `round.ending` | (engine code: the Shadow's aura, `Combat.ShadowAura`; [events](events.md#inside-a-battle)) |
+| `battle.vanish` | `entity`, `text`, `frames` | trigger, on `round.ending`, `combatant.touching`, `aura.overwhelming` | (engine code: the Shadow dissipating, `Combat.ShadowDissipates`, state 29) |
+| `battle.merge` | `entity`, `into` | trigger, on `round.ending`, `combatant.touching`, `aura.overwhelming` | (engine code: the Shadow merging, state 17, `Combat.MergeShadow`) |
+| `battle.raiseStat` | `stat`, `to` | trigger, on `combatant.joining` | (engine code: the Shadow quick with the Horn, `Combatant.Init`) |
+| `battle.seek` | `target` | trigger, on `combatant.joining` | (engine code: the Shadow walking at Alaron with the Horn, `EnemyAI.RunStyle`) |
 | `lua` | `file`, `handler`, `reads`?, `writes`?, `args`? | any, and a trigger's `if` and `do` | (the port's: a plugin's Lua handler, [lua](lua.md)) |
 
 Not written: 3 SetSpeaker (the node's `speaker`), 1, 2, 19, 55 and 59 (never read), 53 (does nothing, and is always its node's only effect), and 49 (crashes the original; no script has it). A CheckItem of an ID with no record always gives 0, as no condition does, so it's left out. A ShowItem of anything but an item holds nothing, as the original finds a model only for an item's DB types (`ItemTables.ItemModels`, `0x8006d018`, its table at `0x800d2fac`), so it isn't written and `actor.hold` names an item. A second effect, which 1.0 never runs ([dialogue](../formats/dialogue.md)), is left out.

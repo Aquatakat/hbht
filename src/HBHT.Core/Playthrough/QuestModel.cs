@@ -282,25 +282,46 @@ public sealed class QuestModel
     private static readonly CodeGate Won = new("winning the battle") { Check = new(CodeCheckKind.Win) };
 
     /// <summary>
-    /// Whether a battle is never won: the Shadow's, which ends in its merging with Alaron or its vanishing, neither of which gives rewards or
-    /// sets an encounter or kill flag (docs/systems/combat.md, the special battles). Its encounter's beaten flag (Overworld H08/12's 950)
-    /// never comes.
+    /// Whether a battle is never won: one with an enemy no one can attack (<see cref="EntityCombat.Untargetable"/>), the Shadow's, which ends
+    /// in its merging with Alaron or its vanishing, neither of which gives rewards or sets an encounter or kill flag (docs/systems/combat.md,
+    /// the special battles). Its encounter's beaten flag (Overworld H08/12's 950) never comes.
     /// </summary>
     private bool NeverWon(IEnumerable<RecordId> enemies) =>
-        Plugins.TrySingleton<CombatRecord>()?.Shadow is { } shadow && enemies.Contains(shadow.Entity);
+        enemies.Any(e => Plugins.TryGet<EntityRecord>(e)?.Combat?.Untargetable == true);
 
     /// <summary>
-    /// A battle with the Shadow can end in its merging with Alaron instead, while the party carries the Horn of Kynon (the combat
-    /// record's <see cref="ShadowRule"/>): the boost's flag is set (<c>Combat.MergeShadow</c>), and what <c>battle.ended</c>'s triggers do
-    /// on a merge, its cinematic. Null if the Shadow isn't among the enemies.
+    /// How a battle with an enemy that merges can end in its merging instead (<c>battle.merge</c>, the base plugin's triggers' for the
+    /// Shadow while the party carries the Horn of Kynon): the first trigger that merges one of <paramref name="enemies"/> with a boost, the
+    /// items its conditions ask the party to carry, and the boost. Null for none.
+    /// </summary>
+    private (RecordId Entity, List<RecordId> Items, MergeBoost Boost)? Merger(IEnumerable<RecordId> enemies)
+    {
+        var fighting = enemies.ToHashSet();
+        foreach (var trigger in Plugins.All<TriggerRecord>(RecordTypes.Trigger).Where(t => !t.Disabled))
+        {
+            foreach (var merge in trigger.Do.OfType<ScriptOp.BattleMerge>())
+            {
+                if (!fighting.Contains(merge.Entity) || Plugins.TryGet<EntityRecord>(merge.Entity)?.Combat?.Merge is not { } boost)
+                    continue;
+                var items = (trigger.If ?? []).OfType<ScriptOp.CheckItem>().Where(c => c.Between is not { } r || r.Holds(1)).Select(c => c.Item).ToList();
+                return (merge.Entity, items, boost);
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// A battle with the Shadow can end in its merging with Alaron instead, while the party carries the Horn of Kynon (<see cref="Merger"/>):
+    /// the boost's flag is set (<c>Combat.MergeShadow</c>), and what <c>battle.ended</c>'s triggers do on a merge, its cinematic. Null if no
+    /// enemy merges.
     /// </summary>
     private (List<Literal> Requires, List<Effect> Effects)? Merge(IEnumerable<RecordId> enemies, RecordId? battleFlag)
     {
-        if (Plugins.TrySingleton<CombatRecord>()?.Shadow is not { } shadow || !enemies.Contains(shadow.Entity))
+        if (Merger(enemies) is not var (_, items, boost))
             return null;
-        var effects = new List<Effect> { new SetFlag(shadow.Boost.Merged, true) };
+        var effects = new List<Effect> { new SetFlag(boost.Merged, true) };
         effects.AddRange(BattleEnded(battleFlag, BattleOutcome.Merged));
-        return ([new ItemIs(shadow.Item, true), new CodeGate("the Shadow reaching Alaron and merging") { Check = new(CodeCheckKind.Merge) }], effects);
+        return ([.. items.Select(i => (Literal)new ItemIs(i, true)), new CodeGate("the Shadow reaching Alaron and merging") { Check = new(CodeCheckKind.Merge) }], effects);
     }
 
     /// <summary>
@@ -313,8 +334,9 @@ public sealed class QuestModel
         if (Plugins.TrySingleton<NewGameRecord>()?.Leader is { } leader)
             people.Add(leader);
         var items = new HashSet<RecordId>(_keyItems.Keys);
-        if (Plugins.TrySingleton<CombatRecord>()?.Shadow is { } shadow)
-            items.Add(shadow.Item);
+        // What a merge asks the party to carry (the Horn of Kynon).
+        foreach (var trigger in Plugins.All<TriggerRecord>(RecordTypes.Trigger).Where(t => t.Do.OfType<ScriptOp.BattleMerge>().Any()))
+            items.UnionWith((trigger.If ?? []).OfType<ScriptOp.CheckItem>().Select(c => c.Item));
         foreach (var way in Ways.Values.SelectMany(w => w.Ways))
         {
             foreach (var literal in way.Requires)

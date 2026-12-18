@@ -194,6 +194,9 @@ public sealed record EntityWeapons([property: RefersTo(RecordTypes.Item)] Record
 /// The letter of the spawn it starts at when it fights for the party (<paramref name="FightsForParty"/>; the arenas' convention,
 /// <see cref="SpawnRules"/>), whatever the party's size: Sholeh's <c>d</c> (<c>Combat.CreateSholeh</c>). With none, the next member's.
 /// </param>
+/// <param name="Aura">Its presence, which slows those near it and which <c>battle.aura</c> hurts by: the Shadow's.</param>
+/// <param name="Touches">Whose body reaching its own fires <c>combatant.touching</c>: the Shadow's Alaron.</param>
+/// <param name="Merge">What a party member gains as it merges into them (<c>battle.merge</c>): the Shadow's.</param>
 public sealed record EntityCombat(
     bool FightsForParty = false,
     bool Bystander = false,
@@ -205,7 +208,32 @@ public sealed record EntityCombat(
     AiStyle? Style = null,
     IReadOnlyList<StyleSwap>? Restyle = null,
     EffectBar? Bars = null,
-    string? SpawnLetter = null);
+    string? SpawnLetter = null,
+    Aura? Aura = null,
+    Touch? Touches = null,
+    MergeBoost? Merge = null);
+
+/// <summary>
+/// An entity's presence in a battle (docs/systems/combat.md#the-special-battles; 1.0's Shadow's, <c>Combat.NearShadow</c>,
+/// <c>0x80023F34</c>): a combatant within <paramref name="Radius"/> of its combatant has a field of 1 (and it has one too with anyone
+/// within it), saying <paramref name="Says"/> as its turn begins; every AI path is cut where it comes within the radius; a player's
+/// combatant walking into it has its field follow its body. <c>battle.aura</c> hurts by it at a round's end.
+/// </summary>
+/// <param name="Radius">How far it reaches, on the combatants' places: each axis at most the radius apart, and the distance strictly under it (1.0's 10, <c>0x800CE3CC</c>).</param>
+/// <param name="Says">
+/// The line a combatant whose turn begins within it says, shown and queued, with <c>%s</c> its name (the combat strings' <c>0x80</c>, "%s caught
+/// in the vortex of the Shadow"); none says nothing.
+/// </param>
+/// <param name="Harms">Whom <c>battle.aura</c> hurts: the Shadow's all but those of chaos. With none, everyone.</param>
+public sealed record Aura(float Radius, string? Says = null, TargetFilter? Harms = null);
+
+/// <summary>
+/// Whose body reaching its own fires <c>combatant.touching</c> about it (1.0's Shadow reaching Alaron, <c>Combat.CheckShadowMerge</c>,
+/// <c>0x80023884</c>): their bodies' centres no farther apart in 3D than their scaled radii and <paramref name="Reach"/>.
+/// </summary>
+/// <param name="Entity">Whose combatant it touches, on either side.</param>
+/// <param name="Reach">What the two radii are lengthened by: 1.0's 0.5 (<c>0x800CE3C8</c>).</param>
+public sealed record Touch([property: RefersTo(RecordTypes.Entity)] RecordId Entity, float Reach);
 
 /// <summary>What an entity on the field says of the party's fleeing.</summary>
 public enum FleeSay

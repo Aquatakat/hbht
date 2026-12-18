@@ -43,7 +43,7 @@ internal static class TriggerImporter
         var cheats = ctx.Db.Strings[RomStringTable.Cheats].Select(DialogueText.Unescape).ToList();
         ctx.WriteRecords("triggers.json",
             BuildTriggers(ctx.Engine, WorldImporter.FirstScriptObject(ctx.Chunks, ctx.Archive, OpeningMap, OpeningScript), messages, chunks, cheats,
-                CombatImporter.SparedLine(ctx.Db)));
+                CombatImporter.SparedLine(ctx.Db), CombatImporter.CombatLine(ctx.Db, CombatImporter.DissipatesLine)));
     }
 
     /// <summary>What the triggers on the help and the notice show.</summary>
@@ -54,15 +54,16 @@ internal static class TriggerImporter
     /// entry (<c>CutScene.Free</c>'s kinds: the game over, Roog's cinematic with its flag, the ending's), Roog's True Name
     /// after his cinematic, the ending's credits after its, the first spell's and first potion's help, each shown while its
     /// flag is clear, which it sets, the journal's notice, and then the Goblin Ambush's end and the Shadow's cinematic after a
-    /// merge, the camp scenes, the cheats, and the Goblin Ambush's one-offs on its battle's events. Those added later come last, so the
+    /// merge, the camp scenes, the cheats, the Goblin Ambush's one-offs on its battle's events, and the Shadow's. Those added later come last, so the
     /// numbers a plugin patches stay.
     /// </summary>
     /// <param name="openingObject">The script object the opening's cut-scene starts from.</param>
     /// <param name="chunks">The chunks, whose camp scenes are started by triggers on <c>camp.started</c>. None writes none.</param>
     /// <param name="cheats">The Cheats string table, the codes and the two hints. None writes no cheats.</param>
     /// <param name="sparedLine">The line Alaron says as the party falls in the Goblin Ambush, the combat strings' <c>0x74</c>.</param>
+    /// <param name="dissipates">What the Shadow's vanishing shows, the combat strings' <c>0xF0</c>.</param>
     internal static List<TriggerRecord> BuildTriggers(EngineTables tables, RecordId openingObject, Messages messages,
-        IReadOnlyList<ChunkRecord>? chunks = null, IReadOnlyList<string>? cheats = null, string sparedLine = "")
+        IReadOnlyList<ChunkRecord>? chunks = null, IReadOnlyList<string>? cheats = null, string sparedLine = "", string dissipates = "")
     {
         var cinematic = (int n) => RecordId.Decimal(RecordTypes.Cinematic, n);
         var triggers = new List<(string On, RecordId? Subject, IReadOnlyList<ScriptOp>? If, IReadOnlyList<ScriptOp> Do)>
@@ -119,6 +120,7 @@ internal static class TriggerImporter
         if (cheats is not null)
             triggers.AddRange(Cheats(cheats));
         triggers.AddRange(GoblinAmbush(sparedLine));
+        triggers.AddRange(ShadowRules(tables, dissipates));
         return [.. triggers.Select((t, i) => new TriggerRecord(RecordId.Decimal(RecordTypes.Trigger, i), t.On, t.Subject, t.If, t.Do))];
     }
 
@@ -172,6 +174,44 @@ internal static class TriggerImporter
         yield return (BattleEvents.BlowLanding, alaron, [inAmbush, new ScriptOp.CheckHitsTaken { Between = new ScriptRange(KeelOverHits - 1, KeelOverHits - 1) }],
             [new ScriptOp.BattleKeelOver()]);
     }
+
+    /// <summary>
+    /// The Shadow's rules, which 1.0 keys by its slot in any battle it's in and the Horn of Kynon (<c>Combat.PartyHasHorn</c>,
+    /// <c>0x80023AA4</c>, tested afresh at each use; the triggers test it at each event, the same while nothing gives or takes it
+    /// mid-battle), as triggers on the battle's events over its entity's aura, touch and merge (<see cref="CombatImporter.ShadowAura"/>).
+    /// With the Horn, as it joins: its base Dexterity raised to 30 (<c>Combatant.Init</c>, <c>0x8005EAE0</c>), and its walk set at Alaron
+    /// (<c>EnemyAI.RunStyle</c>, <c>0x80059628</c>). At each round's end while it stands (<c>Combat.ShadowAura</c>, <c>0x80023AD0</c>, first
+    /// in <c>TurnOrder.EndRound</c>): without the Horn, after four round ends it vanishes at the fifth (the count's <c>sltiu v1, 4</c>, which
+    /// only counts while the Horn isn't carried), and before then its aura hurts squared; with it, its aura hurts. Its body touching
+    /// Alaron's (<c>Combat.CheckShadowMerge</c>, <c>0x80023884</c>) and its aura about to fell someone both end the battle
+    /// (<c>Combat.ShadowDissipates</c>, <c>0x800239B4</c>): with the Horn it merges into him (state 17), without it vanishes (state 29),
+    /// <paramref name="dissipates"/> shown and the field held to the 60th frame. The cinematic after a merge is trigger 13's.
+    /// </summary>
+    internal static IEnumerable<(string On, RecordId? Subject, IReadOnlyList<ScriptOp>? If, IReadOnlyList<ScriptOp> Do)> ShadowRules(EngineTables tables, string dissipates)
+    {
+        var shadow = CombatImporter.EntityAt(tables, CombatImporter.ShadowPlace);
+        var alaron = CombatImporter.EntityAt(tables, CombatImporter.AlaronPlace);
+        var horn = RecordId.Hex(RecordTypes.Item, CombatImporter.HornOfKynon);
+        var carried = new ScriptOp.CheckItem(horn);
+        var notCarried = new ScriptOp.CheckItem(horn) { Between = new ScriptRange(0, 0) };
+        var standing = new ScriptOp.CheckEnemy(shadow) { Between = new ScriptRange(1) };
+        var vanish = new ScriptOp.BattleVanish(shadow, dissipates, CombatImporter.ShadowVanishFrames);
+        var merge = new ScriptOp.BattleMerge(shadow, alaron);
+        var rounds = CombatImporter.ShadowVanishRounds;
+        yield return (BattleEvents.Joining, shadow, [carried],
+            [new ScriptOp.BattleRaiseStat(RecordId.Decimal(RecordTypes.Stat, Dexterity), CombatImporter.ShadowDexterity), new ScriptOp.BattleSeek(alaron)]);
+        yield return (BattleEvents.RoundEnding, null, [standing, notCarried, new ScriptOp.CheckRound { Between = new ScriptRange(rounds + 1) }], [vanish]);
+        yield return (BattleEvents.RoundEnding, null, [standing, carried], [new ScriptOp.BattleAura(shadow)]);
+        yield return (BattleEvents.RoundEnding, null, [standing, notCarried, new ScriptOp.CheckRound { Between = new ScriptRange(1, rounds) }],
+            [new ScriptOp.BattleAura(shadow, Squared: true)]);
+        yield return (BattleEvents.Touching, shadow, [carried], [merge]);
+        yield return (BattleEvents.Touching, shadow, [notCarried], [vanish]);
+        yield return (BattleEvents.AuraOverwhelming, shadow, [carried], [merge]);
+        yield return (BattleEvents.AuraOverwhelming, shadow, [notCarried], [vanish]);
+    }
+
+    /// <summary>Dexterity's stat record, which the Shadow is made quick in with the Horn.</summary>
+    private const int Dexterity = 2;
 
     /// <summary>The Goblin Ambush's blows on Alaron, the last of which keels him over (<c>Combat.ShadowTurnsLeft</c>'s 2, <c>Combat.Init</c>).</summary>
     private const int KeelOverHits = 2;

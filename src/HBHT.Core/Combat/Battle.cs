@@ -399,8 +399,8 @@ public sealed partial class Battle
         // The arena's map sounds and weather go on at the drawing's pace (BattleDrawing), not the battle's (Start Early).
         if (!held)
             Step();
-        // Combat.AfterFrame: the Shadow reaching its merger, at every frame's end.
-        CheckShadowMerge();
+        // Combat.AfterFrame: the Shadow reaching its merger, at every frame's end; any body touching the one its entity touches.
+        CheckTouches();
         StepMarks();
         // ProcessPlayers moves each body's tint on, after the marks, before the spells' visuals.
         foreach (var c in Combatants)

@@ -167,7 +167,7 @@ internal static class CharacterImporter
         var db = ctx.Db;
         ctx.Report("Characters");
         ctx.WriteRecordFiles(RecordTypes.Entity, BodySoundImporter.WithSounds(db, ctx.BodySounds,
-            WithMembers(ItemImporter.WithSoleWeapons(db, BuildEntities(db, ctx.Models, CombatImporter.Entities(ctx.Engine, DialogueText.Unescape(db.Strings[RomStringTable.Common][CombatImporter.HealingBarredLine])), edited: ctx.Rom.Edits is not null)), ctx.Engine)), e => e.Id);
+            WithMembers(ItemImporter.WithSoleWeapons(db, BuildEntities(db, ctx.Models, CombatImporter.Entities(ctx.Engine, DialogueText.Unescape(db.Strings[RomStringTable.Common][CombatImporter.HealingBarredLine]), CombatImporter.CombatLine(db, CombatImporter.VortexLine)), edited: ctx.Rom.Edits is not null)), ctx.Engine)), e => e.Id);
         ctx.WriteRecords("spells.json", BodySoundImporter.WithSounds(db, ctx.BodySounds,
             MagicImporter.WithVisuals(MagicImporter.WithEffects(BuildSpells(db, ctx.Items, ctx.Menus), ctx.Engine, edited: ctx.Rom.Edits is not null), ctx.SpellVisuals, ctx.Archive)));
         ctx.WriteRecords("stats.json", BuildStats(db, ctx.Characters));

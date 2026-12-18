@@ -113,7 +113,7 @@ public sealed partial class Battle
         current.UpdateFromBody(this);
         _stickCentred = input.Stick == Vector2.Zero;
         _orbiting = input.Held;
-        FollowNearShadow(current);
+        FollowNearAura(current);
     }
 
     /// <summary>
@@ -311,16 +311,16 @@ public sealed partial class Battle
     /// <summary>
     /// The round's end (<c>TurnOrder.EndRound</c>, <c>0x8006A62C</c>): each performer pays its performance's Stamina a round (1.0's 1), or stops with
     /// none left; every combatant's moves are forgotten and its effects aged; the toggle flips and the next round is built. Returns whether the
-    /// battle ended, which only the Shadow's aura does (<see cref="ShadowAura"/>, first).
+    /// battle ended, which only a trigger on <c>round.ending</c> does, first (<see cref="RoundEnding"/>: the Shadow's aura and its vanishing).
     /// </summary>
     /// <remarks>
     /// Every combatant's effects age a round (<see cref="AgeEffects"/>): their damage and healing show over their heads, and one
     /// they kill dies and its body goes at once, without a fall or a line (<c>Entity.ShowAgeResult</c>, <c>0x8007138C</c>). Then the
     /// reserves come in (<see cref="SpawnReserves"/>).
     /// </remarks>
-    private bool EndRound()
+    internal bool EndRound()
     {
-        if (ShadowAura())
+        if (RoundEnding())
             return true;
         for (var i = 0; i < InPlay; i++)
         {

@@ -139,8 +139,8 @@ public sealed partial class Battle
 
     /// <summary>
     /// A path from the combatant's cell to the goal over the grid (<c>EnemyAI.PlanPath</c>, <c>0x8005A974</c>,
-    /// <see cref="ArenaGrid.FindPath"/>), its place at its start. Whether there is one. The Shadow's battle cuts it at the Shadow's
-    /// radius (<see cref="SmoothPathRoundShadow"/>).
+    /// <see cref="ArenaGrid.FindPath"/>), its place at its start. Whether there is one. An aura cuts it at its
+    /// radius (<see cref="SmoothPathRoundAuras"/>; the Shadow's).
     /// </summary>
     private bool PlanPath(EnemyAI ai, int x, int z)
     {
@@ -151,7 +151,7 @@ public sealed partial class Battle
         if (ai.PathLength >= Grid.Diagonal)
             return false;
         ai.PathPlace = 0;
-        SmoothPathRoundShadow(ai);
+        SmoothPathRoundAuras(ai);
         return true;
     }
 

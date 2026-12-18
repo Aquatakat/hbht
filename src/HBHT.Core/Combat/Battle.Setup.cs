@@ -137,10 +137,11 @@ public sealed partial class Battle
                 _problems.Add($"{entity} has no character sheet, so it can't fight, and is left out.");
                 continue;
             }
-            if (RecruitEnemy(entity) is not var (sheet, spare))
+            if (RecruitEnemy(entity) is not var (sheet, spare, seeks))
                 continue;
             var enemy = Add(slot, sheet, hostile: true, party: false, letter: i, roll);
             GiveAi(enemy, spare);
+            enemy.Seeks = seeks;
             // Combat.ForbidFleeForBosses: the last on the field with a say has it.
             if (record?.Combat?.Flee is { } say)
                 CanFlee = say == FleeSay.Allows;
@@ -223,10 +224,11 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// An enemy's sheet, started from its entity, armed from its AI's list (with the weapon it holds spare) and, for the Shadow,
-    /// quickened; null, with the problem noted, for one no plugin has.
+    /// An enemy's sheet, started from its entity and armed from its AI's list (with the weapon it holds spare), then joining
+    /// (<c>combatant.joining</c>, whose triggers may raise its stats and set whom it walks at, as the Shadow is quickened and set at Alaron
+    /// with the Horn of Kynon); null, with the problem noted, for one no plugin has.
     /// </summary>
-    private (Character Sheet, Items.ItemInstance? Spare)? RecruitEnemy(RecordId entity)
+    private (Character Sheet, Items.ItemInstance? Spare, RecordId? Seeks)? RecruitEnemy(RecordId entity)
     {
         if (Game.Recruit(entity) is not { } sheet)
         {
@@ -234,8 +236,8 @@ public sealed partial class Battle
             return null;
         }
         var spare = ArmFromList(sheet, Game.Items, AiFor(sheet.Record).Arms);
-        QuickenShadow(sheet);
-        return (sheet, spare);
+        var seeks = Join(sheet);
+        return (sheet, spare, seeks);
     }
 
     /// <summary>A combatant the AI plays, with its record (<see cref="EnemyAI.Init"/>).</summary>

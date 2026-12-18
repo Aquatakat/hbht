@@ -335,7 +335,8 @@ public sealed class Triggers
                     warn($"{trigger.Id}: message.show has nowhere to show its text on {trigger.On}.");
                 break;
             case ScriptOp.BattleHeal or ScriptOp.BattleLockLine or ScriptOp.BattleVictoryLine or ScriptOp.BattleSpare or ScriptOp.BattleHold
-                or ScriptOp.BattleDamage or ScriptOp.BattleKeelOver when battle is null:
+                or ScriptOp.BattleDamage or ScriptOp.BattleKeelOver or ScriptOp.BattleAura or ScriptOp.BattleVanish or ScriptOp.BattleMerge
+                or ScriptOp.BattleRaiseStat or ScriptOp.BattleSeek when battle is null:
                 warn($"{trigger.Id}: {op.Name} on {trigger.On} has no battle to act on, and is passed over.");
                 break;
             case ScriptOp.BattleDamage or ScriptOp.BattleKeelOver when battle!.Blow is null:
@@ -365,6 +366,29 @@ public sealed class Triggers
                 break;
             case ScriptOp.BattleHold hold:
                 battle!.HoldFor(hold.Frames);
+                break;
+            case ScriptOp.BattleAura aura:
+                if (!battle!.AskAura(aura.Entity, aura.Squared))
+                    warn($"{trigger.Id}: battle.aura finds no {aura.Entity} with an aura standing in the battle, and hurts no one.");
+                break;
+            case ScriptOp.BattleVanish { Frames: < 0 } vanish:
+                warn($"{trigger.Id}: battle.vanish holds {vanish.Frames} frames, which isn't 0 or more, and is passed over.");
+                break;
+            case ScriptOp.BattleVanish vanish:
+                if (!battle!.AskVanish(vanish.Entity, vanish.Text, vanish.Frames))
+                    warn($"{trigger.Id}: battle.vanish finds no {vanish.Entity} in the battle, and is passed over.");
+                break;
+            case ScriptOp.BattleMerge merge:
+                if (!battle!.AskMerge(merge.Entity, merge.Into))
+                    warn($"{trigger.Id}: battle.merge finds no {merge.Entity} in the battle, and is passed over.");
+                break;
+            case ScriptOp.BattleRaiseStat raise:
+                if (!battle!.RaiseJoining(raise.Stat, raise.To))
+                    warn($"{trigger.Id}: battle.raiseStat names {raise.Stat}, which isn't a stat the core plays, or no enemy is joining, and is passed over.");
+                break;
+            case ScriptOp.BattleSeek seek:
+                if (!battle!.SeekJoining(seek.Target))
+                    warn($"{trigger.Id}: battle.seek has no enemy joining to set walking, and is passed over.");
                 break;
             default:
                 warn($"{trigger.Id}: {op.Name ?? "an op this build doesn't know"} isn't an op a trigger can run.");

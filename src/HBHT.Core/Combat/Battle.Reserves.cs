@@ -49,12 +49,13 @@ public sealed partial class Battle
             NextReserve++;
             // Unlike the enemies on the field at the start, a bystander or an entity with no sheet isn't checked for here: the base
             // game's lists hold none, so only a mod's could bring one in as a reserve, and 1.0's SpawnReserves wasn't read for it.
-            if (RecruitEnemy(entity) is not var (sheet, spare))
+            if (RecruitEnemy(entity) is not var (sheet, spare, seeks))
                 continue;
             var look = sheet.Record.Body ?? Visuals.NoBody;
             var (cell, direction) = ChooseSpawn(Footprint(look), slot - PartySize, look);
             var newcomer = Make(slot, sheet, hostile: true, party: false, cell, direction);
             GiveAi(newcomer, spare);
+            newcomer.Seeks = seeks;
             newcomer.Flags |= CombatantFlags.Newcomer;
             newcomer.Joining = true;
             // Combat.CreateBody: its radius, its field and its portrait.

@@ -53,7 +53,8 @@ public sealed class LuaGameTests(Na10Import fixture) : IDisposable
             """));
         var heard = Load($"[{flags}, {triggers}]", ("listen.lua", """
             local names = {}
-            for i, e in ipairs({ 'battle.started', 'round.ended', 'blow.landing', 'combatant.died', 'battle.won', 'battle.lost', 'battle.fled' }) do names[e] = i - 1 end
+            for i, e in ipairs({ 'battle.started', 'round.ended', 'blow.landing', 'combatant.died', 'battle.won', 'battle.lost', 'battle.fled',
+              'combatant.joining', 'round.ending', 'combatant.touching', 'aura.overwhelming' }) do names[e] = i - 1 end
             function heard(e)
               local said = string.format('%s %s %s', e.event, tostring(e.round), e.subject or '-')
               if said:find('round') and math.random(6) > 9 then error('never') end
@@ -95,7 +96,9 @@ public sealed class LuaGameTests(Na10Import fixture) : IDisposable
         Assert.Equal(BattleOutcome.Won, b.Battle.Outcome);
         var fired = GameEvents().Select((e, i) => (e, b.Game.Flags.IsSet(ModFlag(i.ToString(System.Globalization.CultureInfo.InvariantCulture))))).ToList();
         var hurt = b.Battle.Combatants.Any(c => c.HitsTaken > 0);
-        Assert.Equal(GameEvents().Select(e => (e, e == BattleEvents.BlowLanding ? hurt : e is not (BattleEvents.Lost or BattleEvents.Fled))), fired);
+        // No one has an aura or a touch in the rats' battle, so neither of those goes off.
+        Assert.Equal(GameEvents().Select(e => (e, e == BattleEvents.BlowLanding ? hurt
+            : e is not (BattleEvents.Lost or BattleEvents.Fled or BattleEvents.Touching or BattleEvents.AuraOverwhelming))), fired);
         Assert.False(a.Game.Lua.Started);
         Assert.True(b.Game.Lua.Started);
         Assert.NotEqual(a.Game.Random.Lua.Seed, b.Game.Random.Lua.Seed);
