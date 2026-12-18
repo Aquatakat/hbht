@@ -113,6 +113,9 @@ public sealed class LuaHost
     /// <summary>Whether a Lua state has been made: only once a <c>lua</c> op runs.</summary>
     public bool Started => _sandbox is not null;
 
+    /// <summary>The sandbox, once made, for tests of what a call leaves behind.</summary>
+    internal LuaSandbox? Sandbox => _sandbox;
+
     /// <summary>
     /// Runs a <c>lua</c> op's handler where <paramref name="call"/> says, and hands back what it asked for. A problem (a file that won't
     /// load, an error, its budget spent) is reported in <see cref="Problems"/> and in the result, and the handler asks for nothing.

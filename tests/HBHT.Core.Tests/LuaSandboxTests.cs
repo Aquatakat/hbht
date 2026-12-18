@@ -167,6 +167,30 @@ public sealed class LuaSandboxTests : IDisposable
     }
 
     [Fact]
+    public void ACallLeavesTheStatesStackAsItFoundItHoweverItEnds()
+    {
+        StillWorks();
+        var state = _lua.Host.Sandbox!.State;
+        var (stack, frames) = (state.Stack.Count, state.CallStackFrameCount);
+        foreach (var body in new[]
+        {
+            "while true do end",
+            "return string.gsub('aaa', 'a', function() while true do end end)",
+            "local t = {} for i = 1, 100 do t[i] = i end table.sort(t, function(a, b) error('x') end)",
+            "local function f() return 1 + f() end return f()",
+            "error('plain')",
+            "flag.set('aidyn:flag/3')",
+            "return 1, 2, 3",
+        })
+        {
+            for (var i = 0; i < 20; i++)
+                _lua.Run(body);
+            Assert.Equal((stack, frames), (state.Stack.Count, state.CallStackFrameCount));
+        }
+        StillWorks();
+    }
+
+    [Fact]
     public void AnErrorRaisedWithATableSaysSoWithoutWhereTheTableLives()
     {
         var result = _lua.Run("error(setmetatable({}, { __tostring = function() while true do end end }))");
