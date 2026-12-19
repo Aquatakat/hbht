@@ -223,6 +223,9 @@ public sealed class ListEditTests : IDisposable
         var target = new JsonObject { [map.Name] = new JsonObject() };
         var e = Assert.Throws<InvalidDataException>(() => MergePatch.Apply(target, new JsonObject { [map.Name] = new JsonObject { ["$append"] = new JsonArray() } }, type, _ => { }));
         Assert.Contains("is a map", e.Message, StringComparison.Ordinal);
+        // A key that only starts like one is a key: a font's glyph for "$".
+        MergePatch.Apply(target, new JsonObject { [map.Name] = new JsonObject { ["$"] = 3 } }, type, _ => { });
+        Assert.Equal(3, (int)target[map.Name]!["$"]!);
     }
 
     [Fact]

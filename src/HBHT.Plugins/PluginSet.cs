@@ -64,7 +64,7 @@ public sealed partial class PluginSet
     // By record, then setter path (FieldConflict.Path), the plugins that set it, in load order.
     private readonly Dictionary<RecordId, Dictionary<string, List<string>>> _setters = [];
     private readonly Dictionary<RecordId, string> _definedBy = [];
-    // By record, its lists as last written whole, which later plugins' list operations anchor to (ListOps). Cleared once the set has loaded.
+    // By record a plugin patched, its lists as last written whole, which later plugins' list operations anchor to (ListOps).
     private readonly Dictionary<RecordId, ListOps.Layouts> _layouts = [];
     private readonly Dictionary<string, int> _loadIndex;
 
@@ -878,7 +878,7 @@ public static class MergePatch
             if (property?.Keyed is { } keyed && value is JsonObject)
                 throw new InvalidDataException($"{path} is a list keyed by {keyed.Describe}: a patch names its elements in a list, and list operations are for plain lists.");
             if (property is not null && value is JsonObject map && RecordSchema.DictionaryTypes(Nullable.GetUnderlyingType(property.Type) ?? property.Type) is not null
-                && map.FirstOrDefault(f => f.Key.StartsWith('$')).Key is { } operation)
+                && map.FirstOrDefault(f => ListOps.All.Contains(f.Key)).Key is { } operation)
                 throw new InvalidDataException($"{path} is a map, which a patch merges key by key: \"{operation}\" is a list operation, and it isn't a list.");
             if (property?.Keyed is { } keyedList && value is JsonArray elements && (target[field] ?? (target[field] = new JsonArray())) is JsonArray existing)
             {

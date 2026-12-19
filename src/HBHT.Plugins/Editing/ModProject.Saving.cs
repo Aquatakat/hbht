@@ -1,0 +1,221 @@
+namespace HBHT.Plugins.Editing;
+
+// The disk: reading the mod's files, finding them changed, and writing them.
+public sealed partial class ModProject
+{
+    /// <summary>The files <see cref="Save"/> would write, add or take away, from the mod's folder.</summary>
+    public IReadOnlyList<string> Unsaved => [.. _files.Keys.Union(_disk.Keys, StringComparer.OrdinalIgnoreCase)
+        .Where(f => !Equal(_files.GetValueOrDefault(f), _disk.GetValueOrDefault(f))).Order(StringComparer.Ordinal)];
+
+    /// <summary>
+    /// Writes every file that changed: the new texts are written beside the old ones, and only once they all are does each take its place. If any of them
+    /// is no longer as it was read, or can't be written, none is changed. Returns the files written. The steps can still be undone, and saved again.
+    /// </summary>
+    /// <exception cref="ModEditException">
+    /// With <see cref="ModEditException.ChangedOnDisk"/>, the files something else has changed, which <see cref="Refresh"/> leaves to the author too.
+    /// </exception>
+    public IReadOnlyList<string> Save()
+    {
+        if (_step is not null)
+            throw new InvalidOperationException("Edits are being made together.");
+        var files = Unsaved;
+        if (files.Count == 0)
+            return files;
+        var changed = files.Where(f => !Equal(OnDisk(f), _disk.GetValueOrDefault(f))).ToList();
+        if (changed.Count > 0)
+            throw new ModEditException($"Nothing was saved, as something else has changed {string.Join(", ", changed)} since {(changed.Count == 1 ? "it was" : "they were")} read.", changed);
+
+        var (written, made, beside) = (new List<string>(), new List<string>(), new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+        try
+        {
+            foreach (var file in files.Where(_files.ContainsKey))
+            {
+                var path = PathOf(file);
+                MakeFolder(Path.GetDirectoryName(path)!, made);
+                beside[file] = $"{path}.{Guid.NewGuid():N}.tmp";
+                Write(beside[file], _files[file]);
+            }
+            foreach (var file in files)
+            {
+                written.Add(file);
+                Patiently(() =>
+                {
+                    if (beside.TryGetValue(file, out var temporary))
+                        File.Move(temporary, PathOf(file), overwrite: true);
+                    else
+                        File.Delete(PathOf(file));
+                });
+            }
+        }
+        catch (Exception e) when (IsUnreadable(e))
+        {
+            var left = written.Where(f => !Restore(f)).ToList();
+            foreach (var temporary in beside.Values)
+                Try(() => File.Delete(temporary));
+            foreach (var directory in Enumerable.Reverse(made))
+                Try(() => System.IO.Directory.Delete(directory));
+            throw new ModEditException(left.Count == 0 ? $"Nothing was saved: {e.Message}"
+                : $"Saving stopped partway ({e.Message}), and {string.Join(", ", left)} couldn't be put back as {(left.Count == 1 ? "it was" : "they were")}. The edits are still here: save again.", e);
+        }
+        foreach (var file in files)
+            Note(file, _files.GetValueOrDefault(file));
+        return files;
+    }
+
+    /// <summary>
+    /// Reads again every file that something else changed, added or took away, but for those with edits that aren't saved, which are returned:
+    /// the author has to choose between the two (<see cref="Reload"/> takes the disk's for all of them). Once a file with edits in it has been
+    /// read again, they can no longer be undone.
+    /// </summary>
+    public IReadOnlyList<string> Refresh()
+    {
+        var unsaved = Unsaved.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var conflicts = new List<string>();
+        foreach (var file in FilesOnDisk().Union(_disk.Keys, StringComparer.OrdinalIgnoreCase).ToList())
+        {
+            var text = OnDisk(file);
+            if (Equal(text, _disk.GetValueOrDefault(file)))
+                continue;
+            if (unsaved.Contains(file) && !Equal(text, _files.GetValueOrDefault(file)))
+            {
+                conflicts.Add(file);
+                continue;
+            }
+            if (file == PluginManifest.FileName)
+                CheckManifestReads(text);
+            Note(file, text);
+            Take(file, text);
+            if (_done.Concat(_undone).Any(d => d.Files.ContainsKey(file)))
+            {
+                _done.Clear();
+                _undone.Clear();
+            }
+        }
+        return conflicts;
+    }
+
+    /// <summary>Reads every file again and forgets every edit that isn't saved.</summary>
+    public void Reload()
+    {
+        var texts = FilesOnDisk().Distinct(StringComparer.OrdinalIgnoreCase).Select(f => (File: f, Text: OnDisk(f))).Where(f => f.Text is not null).ToList();
+        CheckManifestReads(texts.FirstOrDefault(f => f.File == PluginManifest.FileName).Text);
+        _files.Clear();
+        _disk.Clear();
+        _done.Clear();
+        _undone.Clear();
+        foreach (var (file, text) in texts)
+        {
+            Note(file, text);
+            Take(file, text);
+        }
+    }
+
+    /// <summary>Refuses to read the mod again without a <c>plugin.json</c> of its own, as everything goes by it.</summary>
+    private void CheckManifestReads(byte[]? text)
+    {
+        try
+        {
+            if (text is not null && ReadManifest(text) is { } manifest && (_files.Count == 0 || manifest.Id == Id))
+                return;
+        }
+        catch (System.Text.Json.JsonException e)
+        {
+            throw new ModEditException($"The mod can't be read again, as its {PluginManifest.FileName} can't be: {e.Message}", e);
+        }
+        throw new ModEditException($"The mod can't be read again, as its {PluginManifest.FileName} is gone or is another mod's.");
+    }
+
+    private string PathOf(string file) => Path.Combine(Directory, file);
+
+    private void Note(string file, byte[]? text)
+    {
+        if (text is null)
+            _disk.Remove(file);
+        else
+            _disk[file] = text;
+    }
+
+    private byte[]? OnDisk(string file)
+    {
+        try
+        {
+            return File.ReadAllBytes(PathOf(file));
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+        catch (Exception e) when (IsUnreadable(e))
+        {
+            throw new ModEditException($"{file} can't be read: {e.Message}", e);
+        }
+    }
+
+    /// <summary>The files a project edits: the manifest, the records and the Lua.</summary>
+    private IEnumerable<string> FilesOnDisk()
+    {
+        var lua = Path.Combine(Directory, LuaFiles.Folder);
+        return [PluginManifest.FileName, .. ModFile.Names(Directory), .. System.IO.Directory.Exists(lua)
+            ? System.IO.Directory.EnumerateFiles(lua, "*.lua", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(Directory, f).Replace('\\', '/')) : []];
+    }
+
+    private static void Write(string path, byte[] text)
+    {
+        using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+        stream.Write(text);
+        stream.Flush(flushToDisk: true);
+    }
+
+    /// <summary>Does something to a file again for a moment where it can't be done, as Windows refuses to replace one that a virus scanner is still reading.</summary>
+    private static void Patiently(Action action)
+    {
+        for (var wait = 10; ; wait *= 2)
+        {
+            try
+            {
+                action();
+                return;
+            }
+            catch (Exception e) when (IsUnreadable(e) && wait < 500)
+            {
+                Thread.Sleep(wait);
+            }
+        }
+    }
+
+    /// <summary>Makes a folder and those it's in, noting each one made.</summary>
+    private static void MakeFolder(string directory, List<string> made)
+    {
+        if (System.IO.Directory.Exists(directory))
+            return;
+        if (Path.GetDirectoryName(directory) is { } parent)
+            MakeFolder(parent, made);
+        System.IO.Directory.CreateDirectory(directory);
+        made.Add(directory);
+    }
+
+    /// <summary>Puts a file back as it was before a save that failed, if it was changed.</summary>
+    private bool Restore(string file) => Try(() =>
+    {
+        var was = _disk.GetValueOrDefault(file);
+        if (Equal(OnDisk(file), was))
+            return;
+        if (was is null)
+            File.Delete(PathOf(file));
+        else
+            File.WriteAllBytes(PathOf(file), was);
+    });
+
+    private static bool Try(Action action)
+    {
+        try
+        {
+            action();
+            return true;
+        }
+        catch (Exception e) when (IsUnreadable(e) || e is ModEditException)
+        {
+            return false;
+        }
+    }
+}
