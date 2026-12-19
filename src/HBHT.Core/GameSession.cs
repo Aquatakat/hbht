@@ -1132,8 +1132,8 @@ public sealed class GameSession
     public void OpenTraining(Characters.Trainer trainer) => Send(new Transition.OpenTraining(trainer));
 
     /// <summary>
-    /// The pause menu has rolled up (<see cref="Ui.PauseMenu.Step"/>): the map is gated again by the flags as they are now, as
-    /// the original reloads it as the menu closes (<see cref="TrekLoop.Regate"/>), and the game carries on as the menu's exit
+    /// The pause menu has rolled up (<see cref="Ui.PauseMenu.Step"/>): the map's scene objects are gated again by the flags as they are now
+    /// (<see cref="TrekLoop.Regate"/>), and the game carries on as the menu's exit
     /// says (<see cref="PauseExit"/>): the party camps, the help menu's script starts, the credits roll, the Theatre's cinematic
     /// plays or a save is loaded; the post-battle windows close to trek, and combat's pause goes back to its turn or flees.
     /// </summary>
@@ -1281,6 +1281,8 @@ public sealed class GameSession
         public void PutOut(LoadedMap map, SceneObject scene) => host.PutOut(map, scene);
 
         public void Regated(LoadedMap map) => host.Regated(map);
+
+        public void GatedAgain(IReadOnlyList<(LoadedMap Map, IReadOnlyList<SceneObject> Scenery)> changed) => host.GatedAgain(changed);
 
         public void Log(string text) => host.Log(text);
 

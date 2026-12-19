@@ -477,6 +477,11 @@ public sealed class ScriptWays
                     _written[new Atom(AtomType.Member, remove.Entity)] = 0;
                     _effects.Add(new Leave(remove.Entity));
                     break;
+                case ScriptOp.WorldRegate:
+                    // Once is enough, as its conversation ends.
+                    if (!_effects.Any(e => e is Regate))
+                        _effects.Add(new Regate());
+                    break;
             }
             return true;
         }

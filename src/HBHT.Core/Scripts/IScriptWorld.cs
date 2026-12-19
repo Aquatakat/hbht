@@ -93,6 +93,11 @@ public interface IScriptWorld
     /// </summary>
     void CampHeal(float heal, int hours);
 
+    /// <summary>Asks for the loaded chunks' map objects to be gated again by the flags (<see cref="ScriptOp.WorldRegate"/>); nothing where no world is loaded.</summary>
+    void Regate()
+    {
+    }
+
     /// <summary>
     /// What the map object that started a script remembers from an earlier run, such as the
     /// party's skill level the last time a check was made (<see cref="MapObjectMemory"/>).

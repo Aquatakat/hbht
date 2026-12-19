@@ -314,7 +314,7 @@ public sealed class LuaHost
         _running ?? throw LuaSandbox.Error(c, "the game's API is only there while a handler runs");
 
     /// <summary>
-    /// The API's tables, as the sandbox locks them: <c>flag</c>, <c>party</c>, <c>character</c>, <c>message</c> and <c>battle</c>, named as
+    /// The API's tables, as the sandbox locks them: <c>flag</c>, <c>party</c>, <c>character</c>, <c>message</c>, <c>world</c> and <c>battle</c>, named as
     /// the ops they run are.
     /// </summary>
     private Dictionary<string, LuaTable> Api()
@@ -377,6 +377,14 @@ public sealed class LuaHost
             {
                 var text = LuaSandbox.StringArgument(c, 0, "message.show");
                 Ask(c, new ScriptOp.MessageShow(text));
+                return c.Return();
+            }),
+        };
+        var world = new LuaTable
+        {
+            ["regate"] = Function("world.regate", c =>
+            {
+                Ask(c, new ScriptOp.WorldRegate());
                 return c.Return();
             }),
         };
@@ -458,7 +466,7 @@ public sealed class LuaHost
                 return c.Return();
             }),
         };
-        return new() { ["flag"] = flag, ["party"] = party, ["character"] = Characters(), ["message"] = message, ["battle"] = battle };
+        return new() { ["flag"] = flag, ["party"] = party, ["character"] = Characters(), ["message"] = message, ["world"] = world, ["battle"] = battle };
     }
 
     /// <summary>

@@ -170,10 +170,10 @@ public sealed class ChunkStreamer
     }
 
     /// <summary>
-    /// Gates the loaded chunks' scene objects again by the flags, as the original does when it reloads
-    /// the map after the pause menu, a shop, training, a battle or a teleport (<c>loadGameBorgScenes</c>).
+    /// Gates the loaded chunks' scene objects again by the flags, as the pause menu closes: the port's, since 1.0's reload then
+    /// (<c>LoadGameBorgScenes</c>, <c>0x8000b05c</c>) keeps every chunk it holds (<c>Zones.KeepCell</c>, <c>0x8000a94c</c>).
     /// Collision and the rest of the objects stay as they are, but for a chunk the flags now draw with other scenes, which loads
-    /// again whole (<see cref="Update"/>).
+    /// again whole (<see cref="Update"/>), as it does in 1.0.
     /// </summary>
     /// <returns>The maps whose scene objects came or went, but for those loaded again.</returns>
     public IReadOnlyList<LoadedMap> Regate()
@@ -187,6 +187,26 @@ public sealed class ChunkStreamer
         foreach (var map in changed)
             Refresh(map);
         return changed;
+    }
+
+    /// <summary>
+    /// Gates every object of the loaded chunks again by the flags (<see cref="LoadedMap.GateAgain"/>), for a script's or a trigger's
+    /// <see cref="ScriptOp.WorldRegate"/>. The maps some object of which came, went or is drawn otherwise, with what did. A chunk the
+    /// flags now draw with other scenes is <see cref="Update"/>'s, which loads it again whole.
+    /// </summary>
+    public IReadOnlyList<(LoadedMap Map, GateChanges Changes)> GateAgain()
+    {
+        var all = new List<(LoadedMap Map, GateChanges Changes)>();
+        foreach (var map in _maps.Values)
+        {
+            var changes = map.GateAgain(_game.Flags, _game.Memory, _game.Party, _game.Random.World);
+            if (!changes.Any)
+                continue;
+            all.Add((map, changes));
+            if (changes.Scenery.Count > 0)
+                Refresh(map);
+        }
+        return all;
     }
 
     /// <summary>

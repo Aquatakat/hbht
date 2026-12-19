@@ -34,6 +34,10 @@ public class NullTrekHost : ITrekHost
     {
     }
 
+    public virtual void GatedAgain(IReadOnlyList<(LoadedMap Map, IReadOnlyList<SceneObject> Scenery)> changed)
+    {
+    }
+
     public virtual void Animate(LoadedMap map, SceneObject actor, int request)
     {
     }

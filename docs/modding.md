@@ -121,6 +121,7 @@ It changes the game through functions named for the ops a trigger runs:
 | `character.protection(who)` | `character.raiseProtection(who, by)` |
 | `character.hp(who)`, `character.maxHp(who)`, `character.isPresent(who)` | |
 | | `message.show(text)` |
+| | `world.regate()` |
 | | `battle.heal([who [, amount]])`, `battle.lockLine(text [, speaker])` |
 | | `battle.victoryLine([text])`, on `battle.won` |
 | | `battle.spare([hour])`, `battle.hold(frames)`, on `battle.lost` |
@@ -174,7 +175,14 @@ When a handler goes wrong, the problem names your plugin, the file, the line and
 
 ## Traps
 
-- **A map object's gates are tested as its chunk loads**, as in 1.0, and a chunk stays loaded while the player is in it or next to it. An object that should appear when a flag is set appears only once its chunk loads after that. The sample's chest is two chunks from where its flag is set, so that chunk always loads fresh; one beside Maren would appear only after the player had wandered off and come back. (A scene object alone is gated again as the pause menu closes, and after a shop, training, a battle or a cut-scene; an op to gate everything again from a conversation is [planned](roadmap.md#phase-5-mod-system-and-tools).)
+- **A map object's gates are tested as its chunk loads**, as in 1.0, and a chunk stays loaded while the player is in it or next to it. So setting the flag a chest, a person or a light waits for doesn't bring them out beside the player: run `world.regate` too, and they're there as the conversation ends, and gone if their gates have shut, the speaker included.
+
+  ```jsonc
+  { "index": 10, "kind": "Line", "text": "I'll find it.", "effect": { "op": "flag.set", "flag": "mymod:flag/asked" }, "links": [11] },
+  { "index": 11, "kind": "Line", "text": "", "effect": { "op": "world.regate" }, "links": [12] },
+  ```
+
+  It can come anywhere in the conversation, before or after the flag, and once is enough. A trigger's `do` and a Lua handler (`world.regate()`) can run it as well, and it's done once nothing is showing over the world. Objects whose gates haven't changed are left alone: an opened chest stays opened and no one moves. To fill a chest again, clear its `opened` flag and regate. You don't need it before a battle or after a cut-scene, as the world loads again then, nor for something far enough off, such as the sample's chest, two chunks from where its flag is set. [Map objects](systems/map-objects.md#gating-again) has the rest.
 - **`party.addExperience` goes to its `member`**, or with none to its node's speaker. A node with no speaker gives it to no one. Every award is multiplied by the progression record's `experienceAward` (1.5 in the base game).
 - **The original's Controller Pak can't hold a mod's records.** A save converted to it with `hbht save to-pak` leaves out your flags and items and says so ([saves](systems/saves.md#the-originals-save)). The port's own saves keep them.
 

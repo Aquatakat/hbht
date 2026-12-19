@@ -136,6 +136,12 @@ public sealed record Lose(RecordId Item) : Effect
     public override string Describe() => $"lose {Item}";
 }
 
+/// <summary>The loaded chunks' map objects are gated again (a script's <c>world.regate</c>), so an npc whose gate has shut is gone at once.</summary>
+public sealed record Regate : Effect
+{
+    public override string Describe() => "gate the loaded chunks again";
+}
+
 /// <summary>The ending's credits roll (a trigger's <c>credits.roll</c> with <c>ending</c>).</summary>
 public sealed record RollCredits : Effect
 {

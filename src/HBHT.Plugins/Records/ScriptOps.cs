@@ -140,6 +140,8 @@ public enum WorldValue
 [JsonDerivedType(typeof(CharacterRaiseSkill), "character.raiseSkill")]
 [JsonDerivedType(typeof(CharacterRaiseSpell), "character.raiseSpell")]
 [JsonDerivedType(typeof(CharacterRaiseProtection), "character.raiseProtection")]
+// The world's.
+[JsonDerivedType(typeof(WorldRegate), "world.regate")]
 // A trigger's alone.
 [JsonDerivedType(typeof(CinematicPlay), "cinematic.play")]
 [JsonDerivedType(typeof(StartScript), "script.start")]
@@ -717,6 +719,19 @@ public record ScriptOp
 
     /// <summary>Raises protection, the one number the sheet keeps of the character's own and what's worn, up to 255.</summary>
     public sealed record CharacterRaiseProtection : CharacterRaise;
+
+    // ---- The world's ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The map objects of the chunks loaded round the player are gated again by the flags, once trek next has nothing up: as the
+    /// conversation that runs it ends, or on trek's next tick for a trigger's (docs/systems/map-objects.md#gating-again). One whose gates
+    /// have come to hold appears, as its chunk loading would make it, and one whose no longer do goes; the rest are left as they are.
+    /// Without it, an object's gates are tested only as its chunk loads. A battle or a cut-scene needs none: trek's world is loaded again after it.
+    /// </summary>
+    public sealed record WorldRegate : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger | OpUse.InBattle;
+    }
 
     // ---- A trigger's alone ---------------------------------------------------------------------------------------------------
 

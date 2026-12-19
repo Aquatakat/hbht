@@ -822,6 +822,8 @@ public partial class ScriptPanel : VBoxContainer
             log("The party is healed");
         }
 
+        public void Regate() => log("The loaded chunks' map objects would be gated again");
+
         public void AddItem(RecordId item)
         {
             if (Game.Items.TryGet(item) is null)

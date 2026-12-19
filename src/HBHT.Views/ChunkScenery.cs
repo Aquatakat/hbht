@@ -23,6 +23,9 @@ public sealed class ChunkScenery
         Root = root;
     }
 
+    /// <summary>The node its scene objects are under.</summary>
+    private readonly Node3D _placed = new() { Name = "Scenery" };
+
     public ChunkRecord Chunk { get; }
 
     /// <summary>The chunk's node, at its origin in the map set.</summary>
@@ -64,12 +67,11 @@ public sealed class ChunkScenery
                 scenery.Own.Add(scrolling);
         }
 
-        var objects = new Node3D { Name = "Scenery" };
-        scenery.Root.AddChild(objects);
+        scenery.Root.AddChild(scenery._placed);
         foreach (var o in chunk.Objects.OfType<SceneObject>())
         {
             if (placed(o))
-                objects.AddChild(scenery.Place(plugins, models, o, model?.Invoke(o) ?? o.Models[0], particles).Node);
+                scenery._placed.AddChild(scenery.Place(plugins, models, o, model?.Invoke(o) ?? o.Models[0], particles).Node);
         }
         scenery.Billboards = global::HBHT.Views.Billboards.Facings(scenery.Root);
         return scenery;
@@ -118,6 +120,14 @@ public sealed class ChunkScenery
         Objects.Remove(placed);
         Billboards.RemoveAll(placed.Node.IsAncestorOf);
         placed.Node.QueueFree();
+    }
+
+    /// <summary>Places a scene object that has come since the scenery was built, its nearest level showing <paramref name="first"/>, hidden until <see cref="Fade"/> shows it.</summary>
+    public void Add(PluginSet plugins, Models models, SceneObject o, SceneModel first, bool particles = true)
+    {
+        var placed = Place(plugins, models, o, first, particles);
+        _placed.AddChild(placed.Node);
+        Billboards.AddRange(global::HBHT.Views.Billboards.Facings(placed.Node));
     }
 
     /// <summary>The placed scene object at an index in the chunk's map, if it's placed.</summary>
