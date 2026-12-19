@@ -131,12 +131,11 @@ It's on the op rather than the trigger or a file per plugin. That way each place
 | basic | `assert error getmetatable ipairs next pairs pcall print rawequal rawget rawlen rawset select setmetatable tonumber tostring type xpcall _VERSION` |
 | `string` | `byte char find format gmatch gsub len lower match rep reverse sub upper` |
 | `table` | `concat insert pack remove sort unpack` |
-| `math` | `abs ceil deg floor fmod frexp huge ldexp max min modf pi rad random sqrt` |
+| `math` | `abs acos asin atan atan2 ceil cos cosh deg exp floor fmod frexp huge ldexp log max min modf pi pow rad random sin sinh sqrt tan tanh` |
 | `bit32` | all twelve |
 | API | `flag`, `party`, `message`, `battle` |
 
 - **Left out**: `io`, `os`, `debug`, `package`, `require`, `load`, `loadstring`, `loadfile`, `dofile`, `collectgarbage`, `string.dump`, `math.randomseed`, the global `unpack`, `_G`, and the coroutine library. A coroutine starts a fresh instruction count, and a handler can't wait anyway.
-- **Also left out** are `math.sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`, `cosh`, `tanh`, `exp`, `log`, `log10` and `pow`. .NET hands them to the C runtime, whose last bit can differ between Windows and Linux, which would part a tape from its replay. The ones kept are exact everywhere. The `^` operator still calls `Math.Pow`: exact for the small whole powers a handler uses, and a trap to note if a mod's tape parts on Linux.
 - **Read-only**: a proxy's `__newindex` refuses, its metatable is hidden (so `setmetatable` refuses), `rawset` refuses a proxy, and `__pairs` walks the library without handing out the table. The string metatable is hidden too, and its `__index` is the string library as allowed, so `('x'):find(...)` reaches the budgeted `find` and nothing else.
 - **`math.random`** draws on the game's **Lua stream** (`RandomStreams.Lua`), the port's own, which a save keeps (`SaveRandom.Lua`) and a new game starts from the boot seed. A mod's handler can't shift the combat, loot, weather or wandering, and a mod with no handler leaves the stream where it was. With no argument it gives `next / 2³²`, from 0 up to 1. With bounds it gives the original's `Random::Range` over them (`RandomExtensions.Range`), and two draws for a span past 32 bits.
 - **`tostring`** names a table or function by the order the call first asked for it, `table: 1`, where the interpreter's prints a hash code that changes from run to run. A `__tostring` is honoured. `string.format('%s', t)` and the interpreter's own messages still give the hash code, and an error raised with a table is reported as `it raised a table as its error` for that reason.
@@ -162,6 +161,7 @@ The bot's threads, the tapes and saves need the same handler to do the same ever
 
 - `pairs` walks a table in insertion order, a removed key's slot reused, whatever the process's string hash seed (`PairsWalksATableInTheSameOrderInEveryState`).
 - Numbers read and print the same under any language (`1.5 .. ''` is `1.5` under de-DE). They're spelt the .NET way, `1E+300`, `Infinity`, `NaN`, where PUC Lua writes `1e+300`, `inf` and `nan`. That's settled now, before there are mods, because a string built from a number can end up a key. Lua-CSharp's main branch adds a `LuaPlatform.NumberFormat` for Lua's spellings; taking it would be a change of meaning, made on purpose.
+- `math.sin`, `exp`, `pow` and the like are the C runtime's, whose last bit may differ between Windows and Linux. The core's own movement, cameras and combat call the same functions, so Lua adds no new way for a tape made on one to part on the other.
 - Strings are UTF-16, as the game's text is: `#'é'` is 1.
 - There's no `__gc` and no `__mode`, so weak tables are strong. Nothing runs at collection.
 - A stopped handler stops on the same instruction (`AStoppedHandlerStopsOnTheSameInstructionEveryRun`). A headless session with handlers plays the same tick for tick twice, and the same straight through as after a save (`LuaGameTests`).
@@ -191,7 +191,6 @@ The port's, not the original's (it has no Lua), and the user's to revisit:
 - All or nothing, with the ops collected and handed back.
 - Declarations on the op, enforced as the handler runs.
 - `math.random` on a stream of its own.
-- The transcendental math functions left out.
 - The .NET number spellings.
 - The base game's one-offs as triggers over the battle's ops rather than as features of the records, with Lua kept for what triggers can't say (ADR 0008).
 

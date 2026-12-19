@@ -64,9 +64,9 @@ internal sealed class LuaSandbox
             "setmetatable", "tonumber", "tostring", "type", "xpcall", "_VERSION"],
         ["string"] = ["byte", "char", "find", "format", "gmatch", "gsub", "len", "lower", "match", "rep", "reverse", "sub", "upper"],
         ["table"] = ["concat", "insert", "pack", "remove", "sort", "unpack"],
-        // Not sin, cos, tan, asin, acos, atan, atan2, sinh, cosh, tanh, exp, log, log10 or pow: .NET hands them to the C runtime, whose
-        // last bit can differ between Windows and Linux, which would part a tape from its replay. These are exact everywhere.
-        ["math"] = ["abs", "ceil", "deg", "floor", "fmod", "frexp", "huge", "ldexp", "max", "min", "modf", "pi", "rad", "random", "sqrt"],
+        // All of 5.2's but randomseed: random draws on the game's own stream.
+        ["math"] = ["abs", "acos", "asin", "atan", "atan2", "ceil", "cos", "cosh", "deg", "exp", "floor", "fmod", "frexp", "huge", "ldexp", "log",
+            "max", "min", "modf", "pi", "pow", "rad", "random", "sin", "sinh", "sqrt", "tan", "tanh"],
         ["bit32"] = ["arshift", "band", "bnot", "bor", "btest", "bxor", "extract", "lrotate", "lshift", "replace", "rrotate", "rshift"],
     };
 

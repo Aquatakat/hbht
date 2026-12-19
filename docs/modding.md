@@ -146,7 +146,7 @@ A battle that ends in a vanish or a merge has `check.outcome` `Vanished` or `Mer
 ### What Lua here doesn't have
 
 - No files, no clock, no `require` or `load`, no coroutines. One file can't use another's functions yet.
-- `math.random` is there, drawing on the game's own saved random stream; `math.randomseed` isn't. `math.sin`, `cos`, `exp`, `log`, `pow` and the other functions whose last digit can differ between machines aren't either.
+- `math.random` is there, drawing on the game's own saved random stream; `math.randomseed` isn't. The rest of `math` is Lua 5.2's, with angles in radians.
 - A handler may run a million instructions; `string.rep`, `table.concat` and `gsub` make at most a million characters. Past either it's stopped.
 - `tostring` of a table says `table: 1`, `table: 2` in the order you asked, not an address. Numbers are written `1E+300` and `Infinity` where standard Lua writes `1e+300` and `inf`. A string's length counts characters, so `#'é'` is 1.
 - `print` writes to a console the game doesn't show yet.

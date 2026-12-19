@@ -51,8 +51,7 @@ public sealed class LuaSandboxTests : IDisposable
             foreach (var field in fields)
                 Assert.NotEqual("nil", _lua.Print($"print(type({reach}['{field}']))"));
         }
-        Assert.Equal("nil nil nil nil nil nil", _lua.Print(
-            "print(type(string.dump), type(math.randomseed), type(math.sin), type(math.exp), type(math.pow), type(math.log))").Replace('\t', ' '));
+        Assert.Equal("nil nil", _lua.Print("print(type(string.dump), type(math.randomseed))").Replace('\t', ' '));
         // The libraries' pairs walk only what's allowed.
         Assert.Equal(LuaSandbox.Allowed["string"].Length.ToString(CultureInfo.InvariantCulture),
             _lua.Print("local n = 0 for k in pairs(string) do n = n + 1 end print(n)"));
@@ -278,6 +277,25 @@ public sealed class LuaSandboxTests : IDisposable
         var unit = _lua.Print("print(math.random())");
         Assert.InRange(double.Parse(unit, CultureInfo.InvariantCulture), 0, 1);
     }
+
+    [Theory]
+    [InlineData("math.sin(math.pi / 6)", 0.5)]
+    [InlineData("math.cos(math.pi / 3)", 0.5)]
+    [InlineData("math.tan(math.pi / 4)", 1)]
+    [InlineData("math.asin(1)", Math.PI / 2)]
+    [InlineData("math.acos(0)", Math.PI / 2)]
+    [InlineData("math.atan(1)", Math.PI / 4)]
+    [InlineData("math.atan2(1, -1)", 3 * Math.PI / 4)] // y before x, and the quadrant kept
+    [InlineData("math.sinh(1)", 1.1752011936438014)]
+    [InlineData("math.cosh(1)", 1.5430806348152437)]
+    [InlineData("math.tanh(1)", 0.7615941559557649)]
+    [InlineData("math.exp(1)", Math.E)]
+    [InlineData("math.log(math.exp(2))", 2)]
+    [InlineData("math.log(8, 2)", 3)]
+    [InlineData("math.log(1000, 10)", 3)]
+    [InlineData("math.pow(2, 0.5)", 1.4142135623730951)]
+    public void TheMathFunctionsGiveLuasAnswers(string call, double expected) =>
+        Assert.Equal(expected, double.Parse(_lua.Print($"print({call})"), CultureInfo.InvariantCulture), 1e-12);
 
     [Fact]
     public void AnErrorNamesTheFileAndTheLineAndTheStateRunsOn()
