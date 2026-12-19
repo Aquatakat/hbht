@@ -707,7 +707,7 @@ public class SkillTrainingGearTests
     }
 
     [Fact]
-    public void WeaponSkillsDontGetTheGearBonusWhenTheyGoFromZeroToOne()
+    public void AWeaponSkillGetsTheGearBonusWhenItGoesFromZeroToOneToo()
     {
         var alaron = Student();
         alaron.Equipment.EquipGear(ItemData.Inst(ItemData.NewItem(1, ItemKind.Helmet, bonuses: ItemData.SkillGives(WeaponClass.Pole, 2))));
@@ -717,6 +717,8 @@ public class SkillTrainingGearTests
 
         Assert.True(quote.Allowed);
         Assert.Equal(1, alaron.Skills.Base(WeaponClass.Pole));
+        Assert.Equal(1 + 2, alaron.Skills.RawModified(WeaponClass.Pole));
+        alaron.Equipment.RemoveGear(0);
         Assert.Equal(1, alaron.Skills.RawModified(WeaponClass.Pole));
     }
 }

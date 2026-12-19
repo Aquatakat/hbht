@@ -338,7 +338,7 @@ public sealed partial class Battle
     private void GainPerformance(Combatant c, SkillId skill, int? chance)
     {
         if (chance is { } atMost && Game.Random.Combat.RollD(1, 100) <= atMost)
-            c.Sheet.Skills.Train(skill, 1);
+            c.Sheet.TrainSkill(skill, 1);
     }
 
     // ---- The Healer ----

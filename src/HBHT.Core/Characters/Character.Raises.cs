@@ -7,6 +7,22 @@ namespace HBHT.Core.Characters;
 public sealed partial class Character
 {
     /// <summary>
+    /// Raises a skill as training does (<see cref="CharacterSkills.Train"/>), and as one goes up from 0, what's worn adds its bonus to it, since
+    /// putting it on passed over a skill at 0 and taking it off won't (<see cref="Equipment.SkillBonus"/>). 1.0's trainer does so
+    /// (<c>WidgetSkillTrain::Purchase</c>); its merge with the Shadow doesn't, which leaves the skill short for good once the thing comes off.
+    /// </summary>
+    internal void TrainSkill(SkillId skill, int levels)
+    {
+        var before = Skills.Base(skill);
+        Skills.Train(skill, levels);
+        if (before == 0 && Skills.Base(skill) > 0)
+            Skills.Modify(skill, (_numbersOf ?? this).Equipment.SkillBonus(skill));
+    }
+
+    /// <summary>Whose numbers these are a copy of (<see cref="NumbersCopy"/>): what they wear is asked of them.</summary>
+    private Character? _numbersOf;
+
+    /// <summary>
     /// Raises a stat, a skill, a spell or protection for good (<see cref="ScriptOp.CharacterRaise"/>), by what the op says or to it, up to the
     /// thing's cap; what's at its cap, or there already, stays. Whose sheet it is, and whether the op may run, are the caller's.
     /// </summary>
@@ -30,7 +46,7 @@ public sealed partial class Character
                     return $"{raise.Skill} isn't a skill";
                 // CharacterSkills.Train takes a signed byte, as the original's does.
                 if (By(Skills.Base(skill)) is var levels and > 0 && !Skills.IsCapped(skill))
-                    Skills.Train(skill, Math.Min(levels, sbyte.MaxValue));
+                    TrainSkill(skill, Math.Min(levels, sbyte.MaxValue));
                 return null;
             case ScriptOp.CharacterRaiseSpell raise:
                 var most = Rules.Training.SpellMaxLevel;
@@ -55,12 +71,13 @@ public sealed partial class Character
 
     /// <summary>
     /// The sheet's numbers (stats, skills, spells, protection) as they stand, which change apart from this one's: what a Lua handler reads its
-    /// own raises from before they're carried out. It wears nothing and is under no effect.
+    /// own raises from before they're carried out. It wears nothing itself and is under no effect.
     /// </summary>
     internal Character NumbersCopy() =>
         new(Record, null, Rules, Stats.Copy(), Skills.Copy(), [.. _spells.Select(s => new LearnedSpell(s.Spell, s.Level))])
         {
             Protection = Protection,
             Damage = Damage,
+            _numbersOf = this,
         };
 }

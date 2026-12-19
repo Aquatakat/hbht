@@ -46,6 +46,29 @@ public sealed class CharacterRaiseTests
     }
 
     [Fact]
+    public void ASkillRaisedFrom0GainsWhatsWornSoTakingItOffLeavesTheSkillWhole()
+    {
+        var c = ItemData.Alaron(e => e.WithSkills(new SkillLevels(Thief: 0)));
+        var ring = ItemData.Inst(ItemData.NewItem(1, ItemKind.Ring, bonuses: ItemData.SkillGives(Skill.Thief, 3)));
+        c.Equipment.EquipGear(ring);
+        Assert.Equal(0, c.Skills.Modified(Skill.Thief));
+
+        // A handler's copy reads it before the raise is carried out, and leaves the sheet alone.
+        var raise = new ScriptOp.CharacterRaiseSkill(((SkillId)Skill.Thief).Record) { By = 4 };
+        var copy = c.NumbersCopy();
+        Assert.Null(Raise(copy, raise));
+        Assert.Equal((4, 7, 0), (copy.Skills.Base(Skill.Thief), copy.Skills.Modified(Skill.Thief), c.Skills.Modified(Skill.Thief)));
+
+        Assert.Null(Raise(c, raise));
+        Assert.Equal((4, 7), (c.Skills.Base(Skill.Thief), c.Skills.Modified(Skill.Thief)));
+        // Raised again, it isn't added again.
+        Assert.Null(Raise(c, raise));
+        Assert.Equal((8, 11), (c.Skills.Base(Skill.Thief), c.Skills.Modified(Skill.Thief)));
+        c.Equipment.RemoveGear(0);
+        Assert.Equal((8, 8), (c.Skills.Base(Skill.Thief), c.Skills.Modified(Skill.Thief)));
+    }
+
+    [Fact]
     public void ASpellIsTaughtFromLevel0AndRisesToTheMost()
     {
         var c = Alaron();

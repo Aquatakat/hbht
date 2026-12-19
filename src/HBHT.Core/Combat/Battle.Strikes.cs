@@ -222,7 +222,7 @@ public sealed partial class Battle
     private void GainExperience(Combatant a, int level, bool made, SkillId weapon)
     {
         if (Game.Random.Combat.RollD(1, 100) <= _rules.Improvement.Chance(level, made))
-            a.Sheet.Skills.Train(weapon, 1);
+            a.Sheet.TrainSkill(weapon, 1);
     }
 
     /// <summary>A weapon skill's chance to learn, as <see cref="GainExperience(Combatant, int, bool, SkillId)"/>; a record that isn't a skill's trains nothing, but the roll is made.</summary>
