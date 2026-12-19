@@ -91,8 +91,6 @@
 		"ChainIK3D",
 		"CharacterBody2D",
 		"CharacterBody3D",
-		"CodeEdit",
-		"CodeHighlighter",
 		"CollisionObject2D",
 		"CollisionObject3D",
 		"CollisionPolygon2D",
