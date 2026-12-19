@@ -38,7 +38,7 @@ public partial class RecordTab : VBoxContainer
         (_workspace, Layout) = (workspace, layout);
         (SizeFlagsHorizontal, SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ExpandFill);
         AddThemeConstantOverride("separation", 4);
-        var line = new HBoxContainer();
+        var line = new HBoxContainer { CustomMinimumSize = new Vector2(0, 22) };
         line.AddThemeConstantOverride("separation", 12);
         line.AddChild(_line);
         line.AddChild(_by);
