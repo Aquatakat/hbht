@@ -6,6 +6,7 @@ using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using HBHT.Plugins.Saves;
 using HBHT.Rom.Rig;
+using Godot;
 
 namespace HBHT.Editor;
 
@@ -29,13 +30,46 @@ public sealed class EditorGame
         Sky = SkyOver(Game);
     }
 
+    /// <summary>
+    /// A new game over the plugins, or where a mod's mistake keeps one from starting, over those without problems, else the base game alone. The
+    /// note says when mods are left out and why, and when there's no game at all, which leaves it null.
+    /// </summary>
+    public static (EditorGame? Game, string? Note) Over(PluginSet plugins, ValidationReport report)
+    {
+        var mods = plugins.Plugins.Select(p => p.Manifest.Id).Where(id => id != RecordId.BaseNamespace).ToList();
+        var broken = report.All.Select(p => p.Plugin).Distinct().Intersect(mods).ToList();
+        Exception? first = null;
+        foreach (var without in new[] { [], broken, mods })
+        {
+            // Nothing more is left out than the try before.
+            if (first is not null && without.Count == 0)
+                continue;
+            try
+            {
+                var game = new EditorGame(first is null ? plugins : plugins.Without(without));
+                var left = mods.Except(game.Plugins.Plugins.Select(p => p.Manifest.Id));
+                return (game, first is null ? null : $"A new game can't start with these mods ({first.Message}), so the editor's game plays without {string.Join(", ", left)}.");
+            }
+            catch (Exception e)
+            {
+                // Whatever a record a mod changed makes the rules throw; what's wrong with it is in the report.
+                GD.PrintErr($"No game{(first is null ? "" : $" without {string.Join(", ", without)}")}: {e}");
+                first ??= e;
+            }
+        }
+        return (null, $"There's no game to play: {first!.Message}");
+    }
+
+    /// <summary>The plugins it plays over: the editor's, but for any mods it can't start with (<see cref="Over"/>).</summary>
+    public PluginSet Plugins => _plugins;
+
     public GameState Game { get; private set; }
 
     /// <summary>
     /// Where the editor's windows fire their events on the game's triggers (2.10), as the pause menu's do: the first spell's
     /// and first potion's help show there too. What can't be done goes to Godot's warnings.
     /// </summary>
-    public Core.Events.FireEvent Events => Game.Triggers.InPlace(Game, Godot.GD.PushWarning);
+    public Core.Events.FireEvent Events => Game.Triggers.InPlace(Game, GD.PushWarning);
 
     /// <summary>
     /// The sky over where the game stands, at its time of day, which lights the previews' lit display lists as the RSP does

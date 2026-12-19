@@ -83,7 +83,7 @@ public sealed class PluginCatalog
             {
                 summary = Summary(plugins, id, json, files, chunks, references.GetValueOrDefault(id)?.Count ?? 0);
             }
-            catch (Exception e) when (e is InvalidOperationException or FormatException or IOException)
+            catch (Exception e) when (e is InvalidOperationException or FormatException or IOException or JsonException)
             {
                 summary = $"‹{e.Message}›";
             }

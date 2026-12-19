@@ -71,6 +71,19 @@ public static class PluginJson
     };
 
     /// <summary>
+    /// <see cref="DocumentOptions"/> that refuse a field written twice in one object, which would otherwise throw only once something
+    /// looks in it. Mods' files are read so.
+    /// </summary>
+    public static JsonDocumentOptions ModDocumentOptions { get; } = DocumentOptions with { AllowDuplicateProperties = false };
+
+    /// <summary>A JSON file's bytes, without the byte order mark some editors start one with, which the parser refuses.</summary>
+    public static ReadOnlyMemory<byte> ReadFile(string path)
+    {
+        ReadOnlyMemory<byte> bytes = File.ReadAllBytes(path);
+        return bytes.Span.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]) ? bytes[3..] : bytes;
+    }
+
+    /// <summary>
     /// <see cref="Options"/> that refuse what those overlook: a field the record type lacks, a <c>type</c> discriminator none
     /// of its kinds has, a null where the type allows none, and a missing field with no default (a constructor parameter
     /// that's neither nullable nor defaulted nor left out of the writer's output). <see cref="PluginSet.Validate"/> reads every
@@ -84,10 +97,26 @@ public static class PluginJson
         TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { LeaveOutNone, Stricten } },
     };
 
+    /// <summary>
+    /// <see cref="Strict"/> but for what it needn't know: an unknown field or kind is skipped, as <see cref="Options"/> do, while a missing
+    /// field or a null where the type allows none is refused. A set with a mod's mistakes in it reads the mod's records so
+    /// (<see cref="PluginSet.LoadInstalledWithProblems"/>), so that whatever reads is whole.
+    /// </summary>
+    public static JsonSerializerOptions Whole { get; } = new(Options)
+    {
+        RespectNullableAnnotations = true,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { LeaveOutNone, RequireFields } },
+    };
+
     private static void Stricten(JsonTypeInfo info)
     {
         if (info.PolymorphismOptions is { } polymorphism)
             polymorphism.IgnoreUnrecognizedTypeDiscriminators = false;
+        RequireFields(info);
+    }
+
+    private static void RequireFields(JsonTypeInfo info)
+    {
         foreach (var property in info.Properties)
         {
             // ShouldSerialize is set by LeaveOutNone: such a field is left out when it's none, so it isn't required.
@@ -205,12 +234,28 @@ public static class PluginJson
             writer.WritePropertyName(value.ToString());
     }
 
+    /// <summary>
+    /// A list of numbers that's one value, or a <see cref="JsonException"/> that says its shape: one with a path of its own, as reading the list
+    /// throws, would keep the serializer from giving the field's.
+    /// </summary>
+    private static T[]? Numbers<T>(ref Utf8JsonReader reader, JsonSerializerOptions options, string shape)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<T[]>(ref reader, options);
+        }
+        catch (JsonException)
+        {
+            throw new JsonException(shape);
+        }
+    }
+
     private sealed class Vector2Converter : JsonConverter<Vector2>
     {
         public override Vector2 Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
-            var values = JsonSerializer.Deserialize<float[]>(ref reader, options);
-            return values is [var x, var y] ? new Vector2(x, y) : throw new JsonException("A 2D vector is [x, y].");
+            const string shape = "A 2D vector is [x, y].";
+            return Numbers<float>(ref reader, options, shape) is [var x, var y] ? new Vector2(x, y) : throw new JsonException(shape);
         }
 
         public override void Write(Utf8JsonWriter writer, Vector2 value, JsonSerializerOptions options) =>
@@ -221,8 +266,8 @@ public static class PluginJson
     {
         public override Vector3 Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
-            var values = JsonSerializer.Deserialize<float[]>(ref reader, options);
-            return values is [var x, var y, var z] ? new Vector3(x, y, z) : throw new JsonException("A vector is [x, y, z].");
+            const string shape = "A vector is [x, y, z].";
+            return Numbers<float>(ref reader, options, shape) is [var x, var y, var z] ? new Vector3(x, y, z) : throw new JsonException(shape);
         }
 
         // On one line, even in indented output.
@@ -236,11 +281,11 @@ public static class PluginJson
     {
         public override Rgba Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
+            const string shape = "A colour is [r, g, b, a], 0–255.";
             // Not byte[], which JSON reads as base64.
-            var values = JsonSerializer.Deserialize<int[]>(ref reader, options);
-            return values is [var r, var g, var b, var a] && values.All(v => v is >= 0 and <= 255)
+            return Numbers<int>(ref reader, options, shape) is [var r, var g, var b, var a] values && values.All(v => v is >= 0 and <= 255)
                 ? new Rgba((byte)r, (byte)g, (byte)b, (byte)a)
-                : throw new JsonException("A colour is [r, g, b, a], 0–255.");
+                : throw new JsonException(shape);
         }
 
         public override void Write(Utf8JsonWriter writer, Rgba value, JsonSerializerOptions options) =>

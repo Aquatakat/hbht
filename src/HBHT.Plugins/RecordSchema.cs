@@ -94,6 +94,13 @@ public static class RecordSchema
     {
         /// <summary>Whether its value holds record IDs: an ID, or a list or map with them in it (<see cref="HoldsIds"/>).</summary>
         public bool HoldsIds => RecordSchema.HoldsIds(Type);
+
+        /// <summary>
+        /// Whether a list's elements, or a map's values, may be null, as C# declares them (<c>IReadOnlyList&lt;RecordId?&gt;</c>). The serializer
+        /// checks a property against its nullability, but not what's in a list.
+        /// </summary>
+        public bool AllowsNullElements { get; } = Member is null
+            || new NullabilityInfoContext().Create(Member).GenericTypeArguments is not [.., var held] || held.ReadState != NullabilityState.NotNull;
     }
 
     private static readonly ConcurrentDictionary<Type, IReadOnlyDictionary<string, Property>> _properties = new();
@@ -135,6 +142,32 @@ public static class RecordSchema
 
     /// <summary>The property of <paramref name="type"/> that JSON field <paramref name="name"/> is, or null for no type or no such property.</summary>
     public static Property? Find(Type? type, string name) => type is null ? null : Properties(type).GetValueOrDefault(name);
+
+    /// <summary>Whether a list or map anywhere in a record's JSON holds a null that its type doesn't allow (<see cref="Property.AllowsNullElements"/>).</summary>
+    public static bool HoldsNull(JsonObject json, Type type)
+    {
+        type = Concrete(type, json);
+        foreach (var (field, value) in json)
+        {
+            if (Find(type, field) is not { } property)
+                continue;
+            if (value is JsonArray elements && ElementType(property.Type) is { } elementType)
+            {
+                if (elements.Any(e => e is null ? !property.AllowsNullElements : e is JsonObject o && HoldsNull(o, elementType)))
+                    return true;
+            }
+            else if (value is JsonObject map && DictionaryTypes(property.Type) is { } types)
+            {
+                if (map.Any(f => f.Value is null ? !property.AllowsNullElements : f.Value is JsonObject o && HoldsNull(o, types.Value)))
+                    return true;
+            }
+            else if (value is JsonObject nested && HoldsNull(nested, property.Type))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /// <summary>
     /// The class an object is read as: for a polymorphic type, the derived type its discriminator names,

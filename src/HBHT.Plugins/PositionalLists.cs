@@ -136,7 +136,7 @@ public static partial class PositionalLists
         var next = 0;
         foreach (var element in elements ?? [])
         {
-            if (element?[keyField] is not JsonValue key)
+            if ((element as JsonObject)?[keyField] is not JsonValue key)
                 continue;
             if (key.TryGetValue(out int number))
             {
@@ -186,7 +186,7 @@ public static partial class PositionalLists
             }
             if (copy[list.Name] is JsonArray elements)
             {
-                var sorted = elements.Select(e => e?.DeepClone()).OrderBy(e => e?[keyField] is JsonValue k && k.TryGetValue(out int p) ? p : int.MaxValue).ToList();
+                var sorted = elements.Select(e => e?.DeepClone()).OrderBy(e => (e as JsonObject)?[keyField] is JsonValue k && k.TryGetValue(out int p) ? p : int.MaxValue).ToList();
                 copy[list.Name] = new JsonArray([.. sorted]);
             }
         }

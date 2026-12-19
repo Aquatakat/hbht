@@ -9,6 +9,9 @@ public static class Validation
     /// <see cref="PluginSet.Validate"/> without its dangling references (<see cref="ProblemKind.Dangling"/>): a test of another check
     /// needn't write every record its records name. An ID of a type its field doesn't allow is still a problem.
     /// </summary>
-    public static ValidationReport ValidateHeld(this PluginSet set, bool unread = true) =>
-        new([.. set.Validate(unread).Problems.Where(p => p.Kind != ProblemKind.Dangling)]);
+    public static ValidationReport ValidateHeld(this PluginSet set, bool unread = true)
+    {
+        var report = set.Validate(unread);
+        return new([.. report.Problems.Where(p => p.Kind != ProblemKind.Dangling)], report.Load, report.Following);
+    }
 }
