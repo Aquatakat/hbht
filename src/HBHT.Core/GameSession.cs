@@ -103,8 +103,8 @@ public enum SessionStep
     CombatOver,
 
     /// <summary>
-    /// The pause menu rolled up this tick and how it ended was carried out (<see cref="GameSession.MenuClosed"/>): the map was
-    /// gated again, and whoever draws the menu hides it.
+    /// The pause menu rolled up this tick and how it ended was carried out (<see cref="GameSession.MenuClosed"/>):
+    /// whoever draws the menu hides it.
     /// </summary>
     MenuClosed,
 
@@ -1132,8 +1132,7 @@ public sealed class GameSession
     public void OpenTraining(Characters.Trainer trainer) => Send(new Transition.OpenTraining(trainer));
 
     /// <summary>
-    /// The pause menu has rolled up (<see cref="Ui.PauseMenu.Step"/>): the map's scene objects are gated again by the flags as they are now
-    /// (<see cref="TrekLoop.Regate"/>), and the game carries on as the menu's exit
+    /// The pause menu has rolled up (<see cref="Ui.PauseMenu.Step"/>): the game carries on as the menu's exit
     /// says (<see cref="PauseExit"/>): the party camps, the help menu's script starts, the credits roll, the Theatre's cinematic
     /// plays or a save is loaded; the post-battle windows close to trek, and combat's pause goes back to its turn or flees.
     /// </summary>
@@ -1154,7 +1153,7 @@ public sealed class GameSession
         }
         // Trek's world is freed while a battle plays.
         if (Battle is null)
-            Trek.Regate();
+            Trek.MenuClosed();
         if (PostBattle is not null)
         {
             // The loot window closes to trek (PauseMenu.CloseToTrek): built again where the battle began, fading in, unless a trigger on
@@ -1279,8 +1278,6 @@ public sealed class GameSession
         public void Changed(LoadedMap map, SceneObject scene) => host.Changed(map, scene);
 
         public void PutOut(LoadedMap map, SceneObject scene) => host.PutOut(map, scene);
-
-        public void Regated(LoadedMap map) => host.Regated(map);
 
         public void GatedAgain(IReadOnlyList<(LoadedMap Map, IReadOnlyList<SceneObject> Scenery)> changed) => host.GatedAgain(changed);
 

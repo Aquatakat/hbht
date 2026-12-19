@@ -170,26 +170,6 @@ public sealed class ChunkStreamer
     }
 
     /// <summary>
-    /// Gates the loaded chunks' scene objects again by the flags, as the pause menu closes: the port's, since 1.0's reload then
-    /// (<c>LoadGameBorgScenes</c>, <c>0x8000b05c</c>) keeps every chunk it holds (<c>Zones.KeepCell</c>, <c>0x8000a94c</c>).
-    /// Collision and the rest of the objects stay as they are, but for a chunk the flags now draw with other scenes, which loads
-    /// again whole (<see cref="Update"/>), as it does in 1.0.
-    /// </summary>
-    /// <returns>The maps whose scene objects came or went, but for those loaded again.</returns>
-    public IReadOnlyList<LoadedMap> Regate()
-    {
-        foreach (var cell in _maps.Keys.Where(Redrawn).ToList())
-        {
-            Unload(cell);
-            Load(Chunk(cell)!);
-        }
-        IReadOnlyList<LoadedMap> changed = [.. _maps.Values.Where(m => m.Regate(_game.Flags, _game.Memory))];
-        foreach (var map in changed)
-            Refresh(map);
-        return changed;
-    }
-
-    /// <summary>
     /// Gates every object of the loaded chunks again by the flags (<see cref="LoadedMap.GateAgain"/>), for a script's or a trigger's
     /// <see cref="ScriptOp.WorldRegate"/>. The maps some object of which came, went or is drawn otherwise, with what did. A chunk the
     /// flags now draw with other scenes is <see cref="Update"/>'s, which loads it again whole.

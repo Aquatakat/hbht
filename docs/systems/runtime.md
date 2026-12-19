@@ -25,7 +25,7 @@ At startup, before the game is made, the program's `Boot` node asks `BasePlugin.
 The tick returns a `SessionStep`, and the runtime draws the mode it names, holding the world's views still by `GameSession.Mode` rather than working it out. Everything else the core asks comes through its hosts, which `Game` is:
 
 - `ITransitionHost.Transition`: every ending of a mode, the menu or a script, in order, decided in the core ([below](#transitions)).
-- `ITrekHost`: a teleporter's arrival, a conversation's page, a wanderer's root motion, a scene object's animation, change or path light put out, a chunk whose objects came or went as the map was gated again (`Regated`, which rebuilds its scenery), and the scene objects a mod's `world.regate` brought, took or changed (`GatedAgain`, which places those alone and gates the ring).
+- `ITrekHost`: a teleporter's arrival, a conversation's page, a wanderer's root motion, a scene object's animation, change or path light put out, and the scene objects a mod's `world.regate` brought, took or changed (`GatedAgain`, which places those alone and gates the ring).
 - `ICombatHost`: a battle's one-offs as cues, each as its tick is drawn ([combat](combat.md#what-a-battle-tells-its-host)).
 - `IPauseMenuHost`: the menu's sounds and the scroll's steps (`Cue`), a save with the menu's snapshot (`Save`) and the screen the window is on (`Screen`) ([pause menu](pause-menu.md)).
 

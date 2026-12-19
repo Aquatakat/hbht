@@ -123,20 +123,6 @@ public sealed class GateAgainTests
     }
 
     [Fact]
-    public void WhatThePauseMenuBroughtGoesAgainAsItsFlagClears()
-    {
-        // The menu's closing gates scene objects alone; a regate after it weighs the flags against what the menu saw.
-        var map = Load(Scene(0, Gate), Container(1, Gate), Scene(2));
-        _flags.Set(Flag(2), true);
-        Assert.True(map.Regate(_flags, _memory));
-        Assert.True(map.IsActive(0));
-        Assert.False(map.IsActive(1));
-        _flags.Set(Flag(2), false);
-        Assert.Equal([0], Indexes(Again(map).Went));
-        Assert.False(map.IsActive(0));
-    }
-
-    [Fact]
     public void APathLightPutOutStaysOutThoughItsMemoryHasRunDown()
     {
         var light = Scene(0);

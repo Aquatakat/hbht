@@ -30,10 +30,6 @@ public class NullTrekHost : ITrekHost
 
     public virtual IRootMotion Motion(Wanderer wanderer) => IActorMotion.Still;
 
-    public virtual void Regated(LoadedMap map)
-    {
-    }
-
     public virtual void GatedAgain(IReadOnlyList<(LoadedMap Map, IReadOnlyList<SceneObject> Scenery)> changed)
     {
     }

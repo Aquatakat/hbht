@@ -714,11 +714,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
                 DrawCredits();
                 return;
             case SessionStep.Held or SessionStep.MenuClosed:
-                // The ring's scenery is gated again as the 3×3's is.
-                if (step == SessionStep.MenuClosed)
-                    _ring?.Regate();
                 // Object Distance changed under the menu: the wanderers are drawn to the new distance at once, as the scenery is.
-                else if (session.StreamsTrek && _wanderersDrawnTo != _objectDistance.Bodies)
+                if (step == SessionStep.Held && session.StreamsTrek && _wanderersDrawnTo != _objectDistance.Bodies)
                     DrawWanderers();
                 return;
             case SessionStep.CutScene or SessionStep.CutSceneOver:
@@ -1332,8 +1329,6 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     void ITrekHost.Changed(LoadedMap map, SceneObject scene) => _changed.Add(map);
 
     /// <summary>The menu rolled up and the chunk's objects came or went: its scenery is built again before the frame.</summary>
-    void ITrekHost.Regated(LoadedMap map) => _chunks!.Rebuild(map);
-
     /// <summary>A script had the map gated again: what came, went or changed is drawn so before the frame, the ring's scenery too.</summary>
     void ITrekHost.GatedAgain(IReadOnlyList<(LoadedMap Map, IReadOnlyList<SceneObject> Scenery)> changed)
     {

@@ -138,11 +138,6 @@ public sealed partial class HeadlessHost : ITrekHost, IPauseMenuHost, ICombatHos
     {
     }
 
-    /// <summary>The menu rolled up and a chunk's objects came or went: the runtime rebuilds its scenery. Drawing alone.</summary>
-    void ITrekHost.Regated(LoadedMap map)
-    {
-    }
-
     void ITrekHost.Log(string text) => Note(NoteKind.Log, text);
 
     void ITrekHost.Warn(string text) => Warn(text);

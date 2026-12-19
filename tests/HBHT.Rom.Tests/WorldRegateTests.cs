@@ -240,6 +240,9 @@ public sealed class WorldRegateTests : IDisposable
         var (trek, host, map) = Start();
         Talk(trek, map, "host", 2);
         Tick(trek, 30);
+        // Nor does the pause menu's closing, as in 1.0.
+        trek.MenuClosed();
+        Tick(trek, 30);
         Assert.True(trek.Game.Flags.IsSet(Here));
         Assert.All(Gated, n => Assert.False(There(map, n), n));
         Assert.Equal(0, host.Regates);

@@ -140,8 +140,8 @@ public sealed class SceneryRing(GameState game, ChunkStreamer inner)
     }
 
     /// <summary>
-    /// Gates the ring's scene objects again by the flags and the memory, as the streamer's are when the pause menu closes
-    /// (<see cref="ChunkStreamer.Regate"/>) and as they load again, and its scenes by them (<see cref="ChunkRecord.Swap"/>): each chunk
+    /// Gates the ring's scene objects again by the flags and the memory, as the streamer's are by a script
+    /// (<see cref="ChunkStreamer.GateAgain"/>) and as they load again, and its scenes by them (<see cref="ChunkRecord.Swap"/>): each chunk
     /// whose scenery changed goes and comes back (<see cref="Unloading"/>, <see cref="Loaded"/>). Returns whether any did.
     /// </summary>
     public bool Regate()

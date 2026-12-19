@@ -72,8 +72,6 @@ public class PathLightTests
 
         var again = Load(memory, null, light);
         Assert.False(again.IsActive(0));
-        Assert.False(again.Regate(ItemData.Flags(), memory));
-        Assert.False(again.IsActive(0));
 
         for (var i = 0; i < BattleData.Memory.PutOut - 1; i++)
             memory.Age();

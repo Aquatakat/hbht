@@ -35,14 +35,6 @@ public interface ITrekHost : IScriptHost, ITransitionHost
     IRootMotion Motion(Wanderer wanderer);
 
     /// <summary>
-    /// A chunk's map objects were gated again by the flags as the pause menu rolled up (<see cref="TrekLoop.Regate"/>), and
-    /// some came or went: its scenery is to be built again. By default nothing is done.
-    /// </summary>
-    void Regated(LoadedMap map)
-    {
-    }
-
-    /// <summary>
     /// A script or a trigger had the loaded chunks' map objects gated again (<see cref="ScriptOp.WorldRegate"/>): the scene objects in
     /// <paramref name="changed"/>, if any, came, went or are drawn otherwise, by their maps, and the rest of their chunks' scenery is as
     /// it was. What's drawn of chunks that aren't loaded is to be gated again too. By default nothing is done.
@@ -686,16 +678,13 @@ public sealed partial class TrekLoop : IMapObjectHost
     }
 
     /// <summary>
-    /// Gates the loaded chunks' scene objects again by the flags as they are now, as the pause menu rolls up, so what changed in
-    /// it shows (<see cref="ChunkStreamer.Regate"/>). Each chunk whose objects came or went is told to the
-    /// host (<see cref="ITrekHost.Regated"/>).
+    /// The pause menu has rolled up. The loaded chunks stay as they are, as in 1.0, which keeps every one it holds
+    /// (docs/systems/map-objects.md#gating-again).
     /// </summary>
-    public void Regate()
+    public void MenuClosed()
     {
         // What was trained, worn or drunk in the menu may have changed what the flags over the party's skills read.
         Game.Flags.MarkOutOfDate();
-        foreach (var map in Chunks.Regate())
-            _host.Regated(map);
     }
 
     /// <summary>The npcs and encounters gating again made there whose place the player stands in, which wait for him to step out of it.</summary>

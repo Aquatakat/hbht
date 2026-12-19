@@ -274,31 +274,6 @@ public sealed class LoadedMap
         return map;
     }
 
-    /// <summary>
-    /// Gates the scene objects no container links to again by the flags, as the pause menu closes, so that what changed there shows, and
-    /// keeps those remembered as put out out. The port's: 1.0 keeps a chunk it has loaded as it is (docs/systems/map-objects.md#gating-again).
-    /// Returns whether any came or went.
-    /// </summary>
-    public bool Regate(FlagNetwork flags, MapObjectMemory memory)
-    {
-        var models = ContainerModels();
-        var changed = false;
-        foreach (var scene in Record.Objects.OfType<SceneObject>())
-        {
-            if (models.Contains(scene.Index))
-                continue;
-            var gates = GatesOf(scene, flags.IsSet);
-            if (_stored is not null)
-                _gates[scene.Index] = gates;
-            var there = gates != 0 && !Remembered(memory, scene);
-            if (there == IsActive(scene.Index))
-                continue;
-            SetActive(scene.Index, there);
-            changed = true;
-        }
-        return changed;
-    }
-
     /// <summary>The scene objects a container links to, whose being there is the container's.</summary>
     private HashSet<int> ContainerModels() =>
         Record.Objects.OfType<ContainerObject>().Select(c => Linked<SceneObject>(c)?.Index).OfType<int>().ToHashSet();

@@ -62,9 +62,9 @@ public sealed class ToggledScenesTests(Na10Import fixture)
         Assert.Equal(Scene(0x35AF), loaded[^1].Scene);
         Assert.False(chunks.Update(a05));
 
-        // So does the pause menu's closing, the other way.
+        // And the other way.
         game.Flags.Set(Ids.Flag(286), false);
-        Assert.Empty(chunks.Regate());
+        Assert.True(chunks.Update(a05));
         Assert.Equal(Scene(0x11F9), chunks.ChunkAt(a05)!.Scene);
     }
 }
