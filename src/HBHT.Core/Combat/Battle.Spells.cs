@@ -650,7 +650,7 @@ public sealed partial class Battle
 
     /// <summary>A line of the Common strings (String/Common).</summary>
     private string CommonText(int line) =>
-        Game.Plugins.All<Plugins.Records.StringsRecord>(Plugins.RecordTypes.Strings).FirstOrDefault(s => s.Key == "Common")?.Lines.ElementAtOrDefault(line) ?? "";
+        Game.Plugins.TryGet<Plugins.Records.StringsRecord>(Plugins.Records.StringsRecord.Common)?.Lines.ElementAtOrDefault(line) ?? "";
 }
 
 /// <summary>What marks an aim on the ground: the cylinder's centre in the arena's cells, its radius, and whether it's a spell's (red) or a flask's (green).</summary>

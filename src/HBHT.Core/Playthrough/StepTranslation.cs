@@ -215,7 +215,7 @@ public static class CodeGates
         var catalog = game.Party.Inventory.Catalog;
         double price = catalog[item].Price;
         if (keeper is not { } k || game.Plugins.TryGet<EntityRecord>(k) is not { } record
-            || Items.Shop.For(game.Plugins.All<ShopRecord>(RecordTypes.Shop), k) is not { } shop)
+            || game.Plugins.ShopOf(k) is not { } shop)
             return price;
         foreach (var slot in shop.Stock.Where(s => s.Item == item))
             price *= slot.PriceMultiplier;

@@ -153,7 +153,7 @@ The barter state with a shopkeeper (`WidgetBarter` with `Shopkeep` set, pause st
 - **B or Start closes the shop** at once (`BFunc` returns the widget).
 - **The shadow is drawn twice** under C-down's details, as the details' parchment and its shadow go over the pile's, in the original as in the port.
 - **Under the menu**, the original still shows the conversation box's last page at the foot of the screen. The port's box has gone by then.
-- **The conversation's end opens it** (`PauseMenu.OpenShop`): the keeper is the wanderer talked to, or the script's speaker (`Conversation.Keeper`, `set_shopkeep`), and their first shop opens (`InitShop`). The original crashes when the keeper runs none; the port says so and stays in trek.
+- **The conversation's end opens it** (`PauseMenu.OpenShop`): the keeper is the wanderer talked to, or the script's speaker (`Conversation.Keeper`, `set_shopkeep`), and their shop opens (`InitShop`). The original crashes when the keeper runs none; the port says so and stays in trek.
 
 ## Training
 

@@ -294,6 +294,13 @@ public sealed class PluginSet
         // docs/formats/maps.md#chunks-in-the-base-plugin: one chunk to a cell, the later plugin's claim the problem.
         foreach (var (chunk, holder) in ChunkIndex.For(this).Clashes)
             problems.Add(new RecordProblem(chunk, "", Blame(chunk, ""), $"It claims the cell {holder} already has.", ProblemKind.Rule));
+        // docs/systems/items.md#shops: one shop to a keeper, the later plugin's claim the problem. The base's own second would be the ROM's,
+        // of which 1.0 opens the first.
+        foreach (var (shop, keeper, runs) in ShopIndex.For(this).Clashes)
+        {
+            if (Blame(shop, "shopkeeper") is var plugin && plugin != RecordId.BaseNamespace)
+                problems.Add(new RecordProblem(shop, "shopkeeper", plugin, $"{keeper} already runs {runs}, and a keeper runs one shop: patch {runs}'s stock to change what they sell.", ProblemKind.Rule));
+        }
         return new ValidationReport(problems.OrderBy(p => p.Record.ToString(), StringComparer.Ordinal).ToList());
     }
 
@@ -323,6 +330,8 @@ public sealed class PluginSet
                     yield return (reference.Path, $"{to} is {Article(to.Type)}, where {reference.Property.Name} names {Either(allowed)}.", ProblemKind.Reference);
                 else if (to.Type == RecordTypes.Animation && to.Namespace != RecordId.BaseNamespace)
                     yield return (reference.Path, $"{to} names a mod's own animation, which the engine can't play yet: an actor plays the base game's clips, aidyn:animation/0xHHHH, by their numbers.", ProblemKind.Dangling);
+                else if (!Has(to) && EngineNumbers.Of(to) is { } number)
+                    yield return (reference.Path, number.Instead(to), ProblemKind.Dangling);
                 else if (!Has(to))
                     yield return (reference.Path, $"{to} names {(RecordTypes.Info(to.Type).Class is null && to.Type != RecordTypes.MapObject ? "an asset" : "a record")} no plugin has.", ProblemKind.Dangling);
             }

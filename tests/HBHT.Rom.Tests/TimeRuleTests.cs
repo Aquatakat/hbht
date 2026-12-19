@@ -36,7 +36,7 @@ public sealed class TimeRuleTests(Na10Import fixture)
     public void TheWorldTabNamesAndPlacesEveryDay()
     {
         HashSet<int> oneLeft = [4, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 21, 23, 26, 28, 29];
-        var common = Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Key == "Common").Lines;
+        var common = Set.Get<StringsRecord>(StringsRecord.Common).Lines;
         var font = new TextLayout(Set.Get<FontRecord>(RecordId.Decimal(RecordTypes.Font, 0)));
         var game = GameState.NewGame(Set);
         for (var day = 0u; day < Year / Day; day++)

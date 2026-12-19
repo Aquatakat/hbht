@@ -52,14 +52,12 @@ internal static class FlagImporter
 
     /// <summary>
     /// Whether the base plugin has a record for a flag: one with a label (the engine's code names it, or <c>FlagNames.tsv</c> does), a
-    /// formula, a journal entry or an initial value, one a record names, or one of the runs 1.0 writes the calendar, the rain and the
-    /// terrain into (<see cref="EngineFlags.Numbers"/> but the party's best, which it never writes), which its saves and checkpoints hold
-    /// though nothing reads them now. Any other number is no flag (docs/systems/flags.md#the-records): of 1.0's, none is set in any
-    /// checkpoint or save the user has (<c>FlagRecordTests</c>).
+    /// formula, a journal entry or an initial value, or one a record names. Any other number is no flag (docs/systems/flags.md#the-records):
+    /// the runs 1.0 keeps its numbers in are none (<see cref="EngineNumbers"/>), and no other of 1.0's is set in any checkpoint or save the
+    /// user has (<c>FlagRecordTests</c>).
     /// </summary>
     internal static bool Says(FlagRecord flag, IReadOnlySet<RecordId> named) =>
-        flag.Label is not null || flag.Formula is not null || flag.Journal is not null || flag.Initial || named.Contains(flag.Id)
-        || int.Parse(flag.Id.Key, System.Globalization.CultureInfo.InvariantCulture) is var n && EngineFlags.Numbers.Except(EngineFlags.Best).Any(r => n >= r.First && n <= r.Last);
+        flag.Label is not null || flag.Formula is not null || flag.Journal is not null || flag.Initial || named.Contains(flag.Id);
 
     internal static List<JournalRecord> BuildJournal(GameDb db) =>
         db.Journal.Select((e, i) => new JournalRecord(RecordId.Decimal(RecordTypes.Journal, i), e.Text)).ToList();
@@ -72,15 +70,15 @@ internal static class FlagImporter
 
     /// <summary>
     /// A derived flag's formula. One that reads a whole run of flags the engine writes a number into, as bits, becomes a comparison with
-    /// the number itself (ADR 0046), and the run's own flags are left plain, with nothing writing or reading them. One that read part of a
+    /// the number itself (ADR 0046), and the run's own flags get no record (<see cref="Says"/>). One that read part of a
     /// run, or a run with other flags, couldn't, and none does.
     /// </summary>
     private static FlagFormula Formula(int flag, FlagFormulaKind kind, FlagOperation op, int operand, List<ushort> inputs)
     {
-        if (!inputs.Any(n => EngineFlags.Numbers.Any(r => n >= r.First && n <= r.Last)))
+        if (!inputs.Any(n => EngineNumbers.All.Any(r => n >= r.First && n <= r.Last)))
             return new FlagFormula(kind, op, operand, [.. inputs.Select(n => DbRecordIds.Flag(n))]);
         if (kind != FlagFormulaKind.Value
-            || EngineFlags.Numbers.FirstOrDefault(r => inputs.SequenceEqual(Enumerable.Range(r.First, r.Bits).Select(n => (ushort)n))) is not { Reads: { } check })
+            || EngineNumbers.All.FirstOrDefault(r => inputs.SequenceEqual(Enumerable.Range(r.First, r.Bits).Select(n => (ushort)n))) is not { Reads: { } check })
             throw new InvalidDataException($"Derived flag {flag} reads some of a number's flags as {kind} over {string.Join(", ", inputs)}.");
         return new FlagFormula(FlagFormulaKind.Check, op, operand, Check: check);
     }

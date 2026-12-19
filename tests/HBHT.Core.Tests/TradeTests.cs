@@ -315,22 +315,6 @@ public class ShopTests
     }
 
     [Fact]
-    public void ShopForFindsTheFirstShopTheShopkeeperRuns()
-    {
-        var a = TradeData.Keeper(1);
-        var b = a with { Id = RecordId.Hex(RecordTypes.Entity, 0x0777) };
-        var shops = new[]
-        {
-            new ShopRecord(RecordId.Decimal(RecordTypes.Shop, 0), a.Id, []),
-            new ShopRecord(RecordId.Decimal(RecordTypes.Shop, 1), b.Id, []),
-            new ShopRecord(RecordId.Decimal(RecordTypes.Shop, 2), b.Id, []),
-        };
-
-        Assert.Equal(shops[1], Shop.For(shops, b.Id));
-        Assert.Null(Shop.For(shops, RecordId.Hex(RecordTypes.Entity, 0x0999)));
-    }
-
-    [Fact]
     public void BuyingCostsThePriceTimesOnePlusTheFactorTruncated()
     {
         // Factor 0.75: 100 costs 175, and 10 costs 17.5, which reads 17.

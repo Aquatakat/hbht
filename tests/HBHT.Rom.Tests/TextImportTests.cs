@@ -31,6 +31,7 @@ public class TextImportTests
 
         var counts = records.ToDictionary(r => r.Key, r => r.Lines.Count);
         Assert.Equal(common, counts["Common"]);
+        Assert.Equal((StringsRecord.Common, StringsRecord.Combat), (records.Single(r => r.Key == "Common").Id, records.Single(r => r.Key == "Combat").Id));
         Assert.Equal(controller, counts["Controller"]);
         Assert.Equal(credits, counts["Credits"]);
         Assert.Equal([82, 6, 55, 18, 15, 12, 64, 17, 17],

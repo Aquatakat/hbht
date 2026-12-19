@@ -228,5 +228,5 @@ public sealed class MenuText(IReadOnlyList<string> common)
 
     /// <summary>The installed plugins' common strings.</summary>
     public static MenuText From(PluginSet plugins) =>
-        new(plugins.All<StringsRecord>(RecordTypes.Strings).FirstOrDefault(s => s.Key == "Common")?.Lines ?? []);
+        new(plugins.TryGet<StringsRecord>(StringsRecord.Common)?.Lines ?? []);
 }

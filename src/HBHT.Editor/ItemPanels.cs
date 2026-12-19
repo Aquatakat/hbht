@@ -272,7 +272,7 @@ public partial class ShopPanel : PagePanel
     {
         (_game, _rules, _items, _record) = (game, rules, items, record);
         _shopkeeper = Plugins.TryGet<EntityRecord>(record.Shopkeeper);
-        _common = Plugins.All<StringsRecord>(RecordTypes.Strings).FirstOrDefault(s => s.Key == "Common")?.Lines;
+        _common = Plugins.TryGet<StringsRecord>(StringsRecord.Common)?.Lines;
         _party = _rules is null ? new Party(_items) : EditorCharacters.CopyParty(Plugins, _rules, _game, _items);
         if (_shopkeeper is not null)
         {

@@ -33,6 +33,76 @@ public sealed class ValidationTests : IDisposable
         Assert.Same(map, set.Get<ChunkRecord>(map.Id));
     }
 
+    private const string Keepers = """
+        [{ "id": "aidyn:shop/0", "shopkeeper": "aidyn:entity/0x0201", "stock": [{ "item": "aidyn:item/0x0801", "priceMultiplier": 1.5 }] },
+         { "id": "aidyn:shop/2", "shopkeeper": "aidyn:entity/0x0202", "stock": [] },
+         { "id": "aidyn:shop/10", "shopkeeper": "aidyn:entity/0x0203", "stock": [] }]
+        """;
+
+    /// <summary>The mod's ID is spelled before the base's, so its shop would be the first of their spellings.</summary>
+    [Theory]
+    [InlineData("aaa")]
+    [InlineData("mymod")]
+    public void AKeepersSecondShopIsRefusedAndTheEarlierPluginsIsTheirs(string mod)
+    {
+        var set = PluginSet.Load([
+            _temp.Add("aidyn", null, ("shops.json", Keepers)),
+            _temp.Mod(mod, $$"""{ "id": "{{mod}}:shop/mine", "shopkeeper": "aidyn:entity/0x0202", "stock": [] }"""),
+        ]);
+        Assert.Equal("aidyn:shop/2", set.ShopOf(RecordId.Parse("aidyn:entity/0x0202"))!.Id.ToString());
+        Assert.Null(set.ShopOf(RecordId.Parse("aidyn:entity/0x0999")));
+        var problem = Assert.Single(set.ValidateHeld().Problems);
+        Assert.Equal(($"{mod}:shop/mine", "shopkeeper", mod, ProblemKind.Rule), (problem.Record.ToString(), problem.Path, problem.Plugin, problem.Kind));
+        Assert.Equal("aidyn:entity/0x0202 already runs aidyn:shop/2, and a keeper runs one shop: patch aidyn:shop/2's stock to change what they sell.", problem.Message);
+    }
+
+    [Fact]
+    public void APatchThatGivesAShopToAKeeperWithOneIsBlamedAndASwapIsFine()
+    {
+        var given = PluginSet.Load([
+            _temp.Add("aidyn", null, ("shops.json", Keepers)),
+            _temp.Mod("mymod", """{ "patch": "aidyn:shop/0", "shopkeeper": "aidyn:entity/0x0203" }"""),
+        ]);
+        Assert.Equal("aidyn:shop/10", given.ShopOf(RecordId.Parse("aidyn:entity/0x0203"))!.Id.ToString());
+        var problem = Assert.Single(given.ValidateHeld().Problems);
+        Assert.Equal(("aidyn:shop/0", "mymod"), (problem.Record.ToString(), problem.Plugin));
+
+        var swapped = PluginSet.Load([
+            _temp.Add("aidyn", null, ("shops.json", Keepers)),
+            _temp.Mod("swap", """
+                [{ "patch": "aidyn:shop/0", "shopkeeper": "aidyn:entity/0x0203" }, { "patch": "aidyn:shop/10", "shopkeeper": "aidyn:entity/0x0201" }]
+                """),
+        ]);
+        Assert.True(swapped.ValidateHeld().IsClean, swapped.ValidateHeld().Describe());
+        Assert.Equal("aidyn:shop/10", swapped.ShopOf(RecordId.Parse("aidyn:entity/0x0201"))!.Id.ToString());
+    }
+
+    /// <summary>An edited ROM's second shop for a keeper isn't a mod's mistake: the first by number opens, as in 1.0.</summary>
+    [Fact]
+    public void TheBasesOwnSecondShopIsNoProblemAndTheFirstByNumberOpens()
+    {
+        var set = _temp.Aidyn(("shops.json", Keepers.Replace("0x0203", "0x0202", StringComparison.Ordinal)));
+        Assert.Equal("aidyn:shop/2", set.ShopOf(RecordId.Parse("aidyn:entity/0x0202"))!.Id.ToString());
+        Assert.True(set.ValidateHeld().IsClean);
+    }
+
+    [Theory]
+    [InlineData(2302, "the part of the day", "check.world with value PartOfDay")]
+    [InlineData(2319, "the rain", "check.world with value Precipitation")]
+    [InlineData(2324, "the terrain", "check.terrain with the terrain")]
+    [InlineData(2360, "the party's best Loremaster", "check.bestSkill with skill aidyn:skill/3")]
+    public void AFlagThatHeldOneOfTheEnginesNumbersIsRefusedWithWhatToUse(int flag, string number, string use)
+    {
+        var set = PluginSet.Load([
+            Base(),
+            _temp.Mod("mymod", $$"""{ "patch": "aidyn:chunk/0/I08", "objects": [{ "index": 0, "visible": { "flag": "aidyn:flag/{{flag}}" } }] }"""),
+        ]);
+        var problem = Assert.Single(set.Validate().Problems, p => p.Plugin == "mymod");
+        Assert.Equal(ProblemKind.Dangling, problem.Kind);
+        Assert.Contains($"1.0 keeps {number} in it", problem.Message, StringComparison.Ordinal);
+        Assert.Contains($"Use {use}, in a condition or a flag's Check formula.", problem.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AFieldTheTypeLacksIsBlamedOnThePluginThatSetIt()
     {

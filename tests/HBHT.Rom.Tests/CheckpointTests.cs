@@ -36,7 +36,7 @@ public class CheckpointTests
         Assert.Equal(checkpoint.Flags.Count, network.Count + 71);
 
         // The numbers 1.0 keeps in runs of flags, read from the flags themselves: the party's best are 0, since it never writes them.
-        network.Numbers = check => Value(checkpoint, EngineFlags.Numbers.Single(r => r.Reads == check));
+        network.Numbers = check => Value(checkpoint, EngineNumbers.All.Single(r => r.Reads == check));
         network.Restore(h => checkpoint.Flags[h]);
 
         var wrong = Enumerable.Range(0, network.Count)
@@ -68,7 +68,7 @@ public class CheckpointTests
         var terrainType = checkpoint.ReadByte(terrain + 0x24);
 
         var clock = Calendars.Clock(time);
-        var wrong = EngineFlags.Numbers.Except(EngineFlags.Best)
+        var wrong = EngineNumbers.Written
             .Select(r => (Range: r, Console: Value(checkpoint, r), Port: r.Reads switch
             {
                 ScriptOp.CheckWorld { Value: WorldValue.Precipitation } => rain,
@@ -79,14 +79,14 @@ public class CheckpointTests
             .Where(n => n.Console != n.Port).Select(n => $"{n.Range.Description} (port {n.Port}, console {n.Console})").ToList();
         Assert.True(wrong.Count == 0,
             $"Numbers differ in {name} (time {time}, part of the day {partOfDay}, moon {moonPhases}, magic {dayNightMagic}, rain {rain}, terrain {terrainType}): {string.Join(", ", wrong)}");
-        Assert.All(EngineFlags.Best, r => Assert.Equal(0, Value(checkpoint, r)));
+        Assert.All(EngineNumbers.Best, r => Assert.Equal(0, Value(checkpoint, r)));
 
-        Assert.Equal(partOfDay, Value(checkpoint, EngineFlags.TimeOfDay));
-        Assert.Equal(moonPhases, Value(checkpoint, EngineFlags.MoonPhase));
+        Assert.Equal(partOfDay, Value(checkpoint, EngineNumbers.PartOfDay));
+        Assert.Equal(moonPhases, Value(checkpoint, EngineNumbers.MoonPhase));
         Assert.Equal(0, dayNightMagic);
     }
 
-    private static int Value(AresCheckpoint checkpoint, EngineFlagRange range) =>
+    private static int Value(AresCheckpoint checkpoint, EngineNumber range) =>
         Enumerable.Range(0, range.Bits).Sum(i => checkpoint.Flags[range.First + i] ? 1 << i : 0);
 
     /// <summary>
@@ -106,6 +106,6 @@ public class CheckpointTests
                 ? new ScriptOp.CheckBestStat(RecordId.Decimal(RecordTypes.Stat, entry[6]))
                 : new ScriptOp.CheckBestSkill(RecordId.Decimal(RecordTypes.Skill, entry[6]))));
         }
-        Assert.Equal(read, EngineFlags.Best.Select(r => ((int)r.First, r.Bits, r.Reads!)));
+        Assert.Equal(read, EngineNumbers.Best.Select(r => ((int)r.First, r.Bits, r.Reads!)));
     }
 }

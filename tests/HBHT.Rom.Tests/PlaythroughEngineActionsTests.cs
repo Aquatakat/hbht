@@ -318,7 +318,7 @@ public sealed class PlaythroughEngineActionsTests(Na10Import fixture, ITestOutpu
         var keeper = Ids.MapObject(8, "A07", 2);
         var npc = Assert.IsType<NpcObject>(Data.Objects[keeper]);
         var catalog = host.Game.Party.Inventory.Catalog;
-        RecordId? wanted = Core.Items.Shop.For(Data.Set.All<ShopRecord>(RecordTypes.Shop), npc.Entity)!.Stock.Select(s => s.Item)
+        RecordId? wanted = Data.Set.ShopOf(npc.Entity)!.Stock.Select(s => s.Item)
             .Where(i => !host.Game.Party.HasItem(i) && catalog[i].Price <= 1_000).MinBy(i => outfitting.Gain(host.Game.Party, catalog[i]));
         Assert.NotNull(wanted);
         var state = PlanState.From(model, host.Game);

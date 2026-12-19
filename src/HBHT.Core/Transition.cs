@@ -197,14 +197,14 @@ public abstract record Transition
     }
 
     /// <summary>
-    /// The keeper's first shop, opened on the party (<c>InitShop</c>). The original crashes when the keeper runs no shop,
+    /// The keeper's shop, opened on the party (<c>InitShop</c>). The original crashes when the keeper runs no shop,
     /// which no script in the game does; the port says so.
     /// </summary>
     private static Transition ShopOf(GameState game, RecordId? keeper)
     {
         var plugins = game.Plugins;
         var entity = keeper is { Type: RecordTypes.Entity } id ? plugins.TryGet<EntityRecord>(id) : null;
-        if (entity is null || Shop.For(plugins.All<ShopRecord>(RecordTypes.Shop), entity.Id) is not { } record)
+        if (entity is null || plugins.ShopOf(entity.Id) is not { } record)
             return new Say($"{entity?.Name ?? keeper?.ToString() ?? "No one"} keeps no shop.");
         var party = game.Party;
         return new OpenShop(Shop.Open(record, entity, party, party.Inventory.Catalog));

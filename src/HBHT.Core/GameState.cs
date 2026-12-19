@@ -181,7 +181,8 @@ public sealed class GameState : IScriptWorld
         {
             if (game.Flags.TryHandle(flag, out var handle) && !game.Flags.IsDerived(handle))
                 set.Add(handle);
-            else
+            // 1.0's numbers are read as they are now (ADR 0046): the bits an older save or the original's has of them are no loss.
+            else if (EngineNumbers.Of(flag) is null)
                 game._problems.Add($"{flag} isn't a plain flag any plugin has.");
         }
         // The derived flags are evaluated from a new game's values, so every journal entry the save has turns on
@@ -317,9 +318,9 @@ public sealed class GameState : IScriptWorld
     }
 
     /// <summary>
-    /// Time passing in trek, <paramref name="ticks"/> of play: the clock runs, the weather may change, the calendar's
-    /// and the rain's flags are written, as they are every frame, and the members' effects run down
-    /// (<c>TickGameTime</c>, <c>World.Update</c>, <c>SetFlagArray_on_Time</c>). What the effects do each round they do once a
+    /// Time passing in trek, <paramref name="ticks"/> of play: the clock runs, the weather may change, the flags over
+    /// them are out of date, as they are every frame, and the members' effects run down
+    /// (<c>TickGameTime</c>, <c>World.Update</c>). What the effects do each round they do once a
     /// 30 fps frame (<see cref="Cadence.FrameTicks"/>), as the original's <c>TrekLoop.TickClock</c> does once a drawn frame:
     /// a worn Ring of Healing heals.
     /// </summary>

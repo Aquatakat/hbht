@@ -49,6 +49,18 @@ public class BarterMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
 
     private static string Line(int line) => $"L{line}";
 
+    /// <summary>The engine's tables go by ID, so a mod's own table of the same key, its ID spelled first, isn't read for the menus' text; a patch is.</summary>
+    [Fact]
+    public void AModsOwnTableKeyedCommonIsNotTheMenus()
+    {
+        using var temp = new TempPlugins();
+        var dir = temp.Add("aidyn", null, ("strings.json", """{ "id": "aidyn:strings/5", "key": "Common", "lines": ["first", "second"] }"""));
+        var own = PluginSet.Load([dir, temp.Mod("aaa", """{ "id": "aaa:strings/mine", "key": "Common", "lines": ["mine"] }""")]);
+        Assert.Equal("first", MenuText.From(own)[0]);
+        var patched = PluginSet.Load([dir, temp.Mod("bbb", """{ "patch": "aidyn:strings/5", "lines": ["patched"] }""")]);
+        Assert.Equal("patched", MenuText.From(patched)[0]);
+    }
+
     /// <summary>The events the window fired, about what.</summary>
     private readonly List<(string Name, RecordId? Subject)> _fired = [];
 

@@ -235,13 +235,13 @@ public sealed class SaveCheckpointTests(Na10Import fixture)
 
         // Every flag but the journal triggers, 5556 on, which the port doesn't keep, and the flags over the party's best stats and skills,
         // which 1.0 never writes and the port reads (ADR 0046): those read more than 1.0's, and 5237 is over one of them.
-        // A number the base skips is no flag, clear in the port; the console has it clear too.
+        // A number the base skips is no flag, clear in the port; the console has it clear too, but for the runs it keeps its numbers in.
         var best = Enumerable.Range(0, network.Count).Where(h => h == 5237 || network.IsFlag(h) && Set.Get<FlagRecord>(network.Id(h)).Formula
             is { Check: ScriptOp.CheckBestStat or ScriptOp.CheckBestSkill }).ToHashSet();
         Assert.DoesNotContain(best, h => checkpoint.Flags[h]);
         Assert.Equal(checkpoint.Flags.Count, network.Count + 71);
         var differ = Enumerable.Range(0, network.Count)
-            .Where(h => h != newJournalEntry && !best.Contains(h) && network.Peek(h) != checkpoint.Flags[h])
+            .Where(h => h != newJournalEntry && !best.Contains(h) && EngineNumbers.Of(Ids.Flag(h)) is null && network.Peek(h) != checkpoint.Flags[h])
             .Select(h => $"{h} ({(network.IsDerived(h) ? "derived" : "plain")}, port {network.Peek(h)}, console {checkpoint.Flags[h]})")
             .ToList();
         Assert.True(differ.Count == 0, $"{differ.Count} flags differ in {name}: {string.Join(", ", differ)}");

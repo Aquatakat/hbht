@@ -1,4 +1,7 @@
+using HBHT.Core;
+using HBHT.Core.Calendar;
 using HBHT.Plugins;
+using HBHT.Plugins.Records;
 using HBHT.Plugins.Saves;
 using HBHT.Rom.Rig;
 
@@ -98,9 +101,52 @@ public sealed class PakSaveTests(Na10Import fixture)
             Timers = [0, 0, 0],
             Place = pak.Place with { Camera = pak.Place.Position + new System.Numerics.Vector3(facing.X * 5, 2.3f, facing.Y * 5) },
             Weather = new PakWeather(0, 0, 0, 0),
+            // With no weather there's no rain in its flags; the calendar's and the terrain's come back as the note has them, bit for bit.
+            Flags = pak.Flags.Where(f => EngineNumbers.Of(Ids.Flag(f)) != EngineNumbers.Precipitation).ToHashSet(),
         };
         Assert.Equal(Saves.Encode(expected), Saves.Encode(written));
     }
+
+    /// <summary>
+    /// The port keeps 1.0's numbers in no flag, so a note gets them from the save's clock, weather and place, whatever stale bits an
+    /// older save has: 1.0 gates the first chunks it loads by them.
+    /// </summary>
+    [Fact]
+    public void ANotesNumbersAreTheSavesOwnNotItsStaleBits()
+    {
+        var (_, pak) = Slot('A');
+        var save = Saves.ToSave(pak);
+        var night = Calendars.On(3, 5, 4, 22);
+        var stale = save with { Time = night.Time, Weather = new SaveWeather("Precipitation", "Snow", 1, 0, 0, default, "Snow", 1, 0) };
+        foreach (var from in new[] { stale, stale with { Flags = [.. stale.Flags.Where(f => EngineNumbers.Of(f) is null)] }, GameState.Load(Set, stale).Save() })
+        {
+            var problems = new List<string>();
+            var note = Saves.FromSave(from, problems);
+            Assert.Empty(problems);
+            Assert.All(EngineNumbers.Written, n => Assert.Equal(n switch
+            {
+                _ when n == EngineNumbers.Precipitation => 2,
+                _ when n == EngineNumbers.Terrain => Value(pak.Flags, n),
+                _ => night.Number(((ScriptOp.CheckWorld)n.Reads!).Value),
+            }, Value(note.Flags, n)));
+        }
+    }
+
+    [Fact]
+    public void TheNotesCalendarIsTheClocksEveryHourOfTheYear()
+    {
+        var clock = Calendars.Clock();
+        for (uint time = 0; time < clock.Year; time += GameClock.Hour)
+        {
+            clock.Time = time;
+            var flags = OriginalNumbers.Flags(time, 0, 0).ToHashSet();
+            foreach (var number in EngineNumbers.Written.Where(n => n != EngineNumbers.Terrain))
+                Assert.True(Value(flags, number) == clock.Number(((ScriptOp.CheckWorld)number.Reads!).Value), $"{number.Description} at {clock.Date}");
+        }
+    }
+
+    private static int Value(IReadOnlySet<int> flags, EngineNumber number) =>
+        Enumerable.Range(0, number.Bits).Sum(i => flags.Contains(number.First + i) ? 1 << i : 0);
 
     [Fact]
     public void ANewGameIsWrittenWhereItArrives()

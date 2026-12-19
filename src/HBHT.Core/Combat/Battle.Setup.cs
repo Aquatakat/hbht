@@ -415,5 +415,5 @@ public sealed partial class Battle
 
     /// <summary>A line of the combat strings (String/Combat), by its byte offset in the original's table, a line every 4.</summary>
     public string CombatText(int offset) =>
-        Game.Plugins.All<StringsRecord>(RecordTypes.Strings).FirstOrDefault(s => s.Key == "Combat")?.Lines.ElementAtOrDefault(offset / 4) ?? "";
+        Game.Plugins.TryGet<StringsRecord>(StringsRecord.Combat)?.Lines.ElementAtOrDefault(offset / 4) ?? "";
 }

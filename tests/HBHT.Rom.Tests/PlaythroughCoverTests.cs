@@ -43,7 +43,7 @@ public sealed class PlaythroughCoverTests(Na10Import fixture, ITestOutputHelper 
     [Fact]
     public void TheLedgerSeesWhatANewGamesOpeningSetsAndKeepsItAcrossALoadedSave()
     {
-        // The host begins the new game as the title does, which sets a few flags before anyone can watch (788 and 2322 among them).
+        // The host begins the new game as the title does, which sets a few flags before anyone can watch (788 among them).
         var host = HeadlessHost.NewGame(Data.Set);
         var flags = host.Game.Flags;
         var begun = Enumerable.Range(0, flags.Count).Select(flags.Get).ToArray();
