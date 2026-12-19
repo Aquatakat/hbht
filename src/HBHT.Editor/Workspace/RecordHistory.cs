@@ -14,6 +14,9 @@ public sealed class RecordHistory
     private readonly List<RecordId> _visits = [];
     private int _at = -1;
 
+    /// <summary>The record gone to last, or null before any.</summary>
+    public RecordId? Current => _at >= 0 ? _visits[_at] : null;
+
     public bool CanGoBack => _at > 0;
 
     public bool CanGoForward => _at < _visits.Count - 1;

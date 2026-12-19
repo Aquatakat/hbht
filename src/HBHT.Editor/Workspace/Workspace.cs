@@ -161,13 +161,14 @@ public partial class Workspace : MarginContainer
     /// <summary>Goes back (-1) or forward (1) over the records gone to.</summary>
     public void Go(int by)
     {
-        if (_history.Go(by) is not { } record)
+        // With every tab closed, back is the last one there was.
+        if ((by < 0 && Record is null ? _history.Current : _history.Go(by)) is not { } record)
             return;
         // From a window torn off, it opens there if no tab has it.
         _ = Open(record, OpenIn.Reusable, Layout.ActiveWindow.IsMain ? null : Active);
     }
 
-    public bool CanGoBack => _history.CanGoBack;
+    public bool CanGoBack => _history.CanGoBack || Record is null && _history.Current is not null;
 
     public bool CanGoForward => _history.CanGoForward;
 

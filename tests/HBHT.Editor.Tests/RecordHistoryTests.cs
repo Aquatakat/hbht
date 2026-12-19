@@ -7,10 +7,13 @@ public sealed class RecordHistoryTests
     {
         var history = new RecordHistory();
         Assert.Null(history.Go(-1));
+        Assert.Null(history.Current);
         foreach (var flag in new[] { 1, 2, 2, 3 })
             history.Visit(Flag(flag));
         Assert.Equal((true, false), (history.CanGoBack, history.CanGoForward));
+        Assert.Equal(Flag(3), history.Current);
         Assert.Equal(Flag(2), history.Go(-1));
+        Assert.Equal(Flag(2), history.Current);
         Assert.Equal(Flag(1), history.Go(-1));
         Assert.Null(history.Go(-1));
         Assert.Equal(Flag(2), history.Go(1));

@@ -76,7 +76,7 @@ public partial class MapSetView : VBoxContainer
     private readonly CheckBox _grid = new() { Text = "Chunk grid" };
     private readonly Button _all = new() { Text = "Whole map set", TooltipText = "Load every chunk of the map set, not just those around this one" };
     private readonly HFlowContainer _legend = new();
-    private readonly HSplitContainer _split = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
+    private readonly SplitContainer _split = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
     private readonly SubViewportContainer _container = new()
     {
         Stretch = true, MouseFilter = MouseFilterEnum.Stop, FocusMode = FocusModeEnum.All,
@@ -90,7 +90,7 @@ public partial class MapSetView : VBoxContainer
     private readonly Node3D _gridNode = new() { Name = "Grid", Visible = false };
     private readonly Node3D _selection = new() { Name = "Selection" };
     private readonly CollisionLayer _collisionLayer = new();
-    private readonly VBoxContainer _panel = new() { Visible = false, CustomMinimumSize = new Vector2(380, 0) };
+    private readonly VBoxContainer _panel = new() { Visible = false, CustomMinimumSize = new Vector2(380, 200), SizeFlagsVertical = SizeFlags.ExpandFill };
     private readonly Label _title = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly Button _open = new()
     {
@@ -168,6 +168,14 @@ public partial class MapSetView : VBoxContainer
         _panel.AddChild(_fields);
         _split.AddChild(_panel);
         AddChild(_split);
+        // The picked object's panel goes under the view where there isn't room beside it.
+        Resized += () =>
+        {
+            if (_split.Vertical == Size.X < 800)
+                return;
+            _split.Vertical = !_split.Vertical;
+            _split.SplitOffsets = [0];
+        };
         // Two rows of it at most, as in a narrow tab it has many.
         _legend.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var legend = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
