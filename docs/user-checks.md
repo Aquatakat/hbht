@@ -8,5 +8,4 @@ A check far into the story needn't be played to: Claude writes a save at the pla
 
 ## Open
 
-- **A in the enemies' turns, with Combat Turns on Start Early.** Mash A through a few fights. Walks are skipped, every hit, miss, death and effect still shows, and where there's no walk to skip the fight runs half as fast again till your turn or the next walk. Does that speed feel right, and does it ever drop back when you didn't want it to? ([combat](systems/combat.md#a-skips-walks-never-results))
 - **Updating an installed HBHT**. The portable zip's update was run here; the MSI's and Linux's weren't. Once beta 5 is out and beta 6 follows, update an MSI install of beta 5 from the title menu: a UAC prompt, the installer's progress bar alone, and HBHT starting again on beta 6, with the import and saves as they were. On Linux, the same from the tarball's folder. And once, with no network: the title shows the version alone, with no wait ([updates](systems/updates.md#replacing-the-files)).
