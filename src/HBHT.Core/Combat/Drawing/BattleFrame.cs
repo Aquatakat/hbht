@@ -134,7 +134,7 @@ public sealed class BattleFrame
     /// </summary>
     public TurnField? Field { get; init; }
 
-    /// <summary>Whether this is an AI's walk (state 5), which A only fast-forwards under Start Early.</summary>
+    /// <summary>Whether this is an AI's walk (state 5), the only thing A skips, and in the drawing alone.</summary>
     public bool Walking => State == CombatState.Moving;
 
     /// <summary>

@@ -165,7 +165,7 @@ public sealed class BattleDrawing
     /// <summary>The longest a drawn tick has taken to schedule and compose under Start Early, stepping the battle aside.</summary>
     public TimeSpan SlowestCompose { get; private set; }
 
-    /// <summary>Whether an action drawn now is an AI's walk (state 5), which A only fast-forwards under Start Early.</summary>
+    /// <summary>Whether an action drawn now is an AI's walk (state 5), the only thing A skips.</summary>
     public bool Walking => _composer.Walking;
 
     /// <summary>
@@ -228,6 +228,8 @@ public sealed class BattleDrawing
             };
             _stepped = Frame.Tick;
         }
+        if (Hastened && (Turns != CombatTurns.StartEarly || _composer.Live is not null || CaughtUp && Battle.WaitsOnPlayer || _composer.WalkToSkip))
+            Hastened = false;
         _pressedAside = false;
         Battle.Arrive(Arriving());
         // Bgm.Update, ProcessAudioBubbles and the weather, as the zone engine draws the arena.
@@ -365,6 +367,16 @@ public sealed class BattleDrawing
     /// <summary>How many times an aim, as it played, had what it could pick brought on (<see cref="HurryAim"/>), or A hurried a free cursor's.</summary>
     public int Hurried { get; private set; }
 
+    /// <summary>
+    /// Whether the drawing is hastened (Start Early): A found no walk to skip, so the runtime ticks the game at
+    /// <see cref="HastenedTicksPerSecond"/> till the player's turn opens or there's a walk to skip again. Every tick is drawn as ever, and
+    /// neither the battle nor its drawing goes by it.
+    /// </summary>
+    public bool Hastened { get; private set; }
+
+    /// <summary>The ticks a second while <see cref="Hastened"/>: half as fast again.</summary>
+    public const int HastenedTicksPerSecond = Calendar.GameClock.TicksPerSecond * 3 / 2;
+
     /// <summary>How many presses have skipped or fast-forwarded the drawing (<see cref="Press"/>): what moves a drawn tick the timeline gave.</summary>
     public int Skips { get; private set; }
 
@@ -381,10 +393,9 @@ public sealed class BattleDrawing
     /// A press, as the setting has it: Start on the player's turn drawn on the present goes to the battle, the drawing behind it drawn to
     /// its end first (the Party tab reads the live sheets), and elsewhere does nothing here (<see cref="PausesShort"/>); the rest go to the
     /// battle while it takes presses (<see cref="TakesPresses"/>), but A in a free cursor's aim with nothing selected, which hurries the
-    /// candidates still drawn walking instead (<see cref="HurryAim"/>). Otherwise,
-    /// under Start Early, A skips what holds the player: while the player's turn waits to open, whatever holds it
-    /// (<see cref="BattleComposer.SkipHold"/>); else, in an AI's walk, the walks drawing go to their ends
-    /// (<see cref="BattleComposer.SkipWalks"/>). The rest wait.
+    /// candidates still drawn walking instead (<see cref="HurryAim"/>). Otherwise A skips the AI's walks drawing, and only those
+    /// (<see cref="BattleComposer.SkipWalks"/>): under Start Early never a result, and where there's no walk to skip it hastens the
+    /// drawing (<see cref="Hastened"/>), the user's choice. The rest do nothing.
     /// </summary>
     public bool Press(MenuAction action)
     {
@@ -424,32 +435,44 @@ public sealed class BattleDrawing
                 Battle.Arrive(Arriving());
                 return true;
             }
-            return Battle.Press(action);
+            if (Battle.Press(action))
+                return true;
+            if (Battle.WaitsOnPlayer)
+                return false;
         }
         if (action != MenuAction.Accept || !FromRecording)
             return false;
-        if (_composer.Pending is not null && _composer.SkipHold())
+        if (Turns == CombatTurns.Original)
         {
-            Skips++;
-            return true;
-        }
-        if (Walking)
-        {
+            if (!Walking)
+                return false;
             Skips++;
             SkipWalks();
             return true;
         }
-        return false;
+        // The player's turn opening, not yet drawn up to the present, is nothing to hurry.
+        if (_composer.Live is not null)
+            return false;
+        if (_composer.SkipWalks())
+        {
+            Skips++;
+            Hastened = false;
+        }
+        else
+        {
+            Hastened = true;
+        }
+        return true;
     }
 
     /// <summary>
-    /// A in a walk: the walks drawing go to their ends (<see cref="BattleComposer.SkipWalks"/>). Under the original turns, drawn one
-    /// action after another, the battle is first run on till the walk drawn has ended in the recording, so A skips the whole walk however
-    /// far the battle had run ahead, stepped live or not. Under Start Early the walks go as far as the battle has run.
+    /// A in a walk under the original turns: it goes to its end (<see cref="BattleComposer.SkipWalks"/>). Drawn one action after another,
+    /// the battle is first run on till the walk drawn has ended in the recording, so A skips the whole walk however far the battle had
+    /// run ahead, stepped live or not.
     /// </summary>
     private void SkipWalks()
     {
-        if (Turns == CombatTurns.Original && _arena is { } arena)
+        if (_arena is { } arena)
         {
             for (var n = 0; n < MaxAhead && _composer.Actions[_composer.Actions.Last].Walking && !Battle.WaitsOnPlayer; n++)
                 Step(arena, readInput: null, live: false);

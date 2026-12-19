@@ -9,25 +9,22 @@ public sealed partial class BattleComposer
     /// episodes in them, every beat before it has played or can stay in shot with the turn (<see cref="BeatsBefore"/>), and no body
     /// still walking in the drawing could be touched once the turn takes the stick (<see cref="Walkers"/>).
     /// </summary>
-    private bool Opens(DrawnAction b) => Started(b) && Reached(b) && BeatsBefore(b, null) && Walkers(b, null) && Unburied(b, null);
+    private bool Opens(DrawnAction b) => Started(b) && Reached(b) && BeatsBefore(b) && Walkers(b) && Unburied(b);
 
     /// <summary>
     /// Whether no body the player's turn <paramref name="b"/> brings on as it opens (a reserve, joining as the round turns) would stand
     /// on one still falling or fading behind it. In 1.0 the dead one had faded before the reserve came; drawn together, the last word
     /// brought the dead one on, and it went at once, without its fade. The last word leaves a body drawn leaving alone now
-    /// (<see cref="Resolve"/>), so this is all that keeps the two apart. Those leaving are added to <paramref name="holding"/>, if given.
+    /// (<see cref="Resolve"/>), so this is all that keeps the two apart.
     /// </summary>
-    private bool Unburied(DrawnAction b, List<Combatant>? holding)
+    private bool Unburied(DrawnAction b)
     {
-        var clear = true;
         foreach (var e in b.Episodes)
         {
-            if (e.From > b.First || FadingUnder(e.Body, Math.Min(e.From, _actions.Last)) is not { } under)
-                continue;
-            clear = false;
-            holding?.Add(under);
+            if (e.From <= b.First && FadingUnder(e.Body, Math.Min(e.From, _actions.Last)) is not null)
+                return false;
         }
-        return clear;
+        return true;
     }
 
     /// <summary>Whether every action before <paramref name="b"/> has started drawing.</summary>
@@ -59,56 +56,32 @@ public sealed partial class BattleComposer
 
     /// <summary>
     /// Whether every beat of an action before the player's turn <paramref name="b"/> has played, or those still playing can stay in
-    /// one shot with the turn's combatant (<see cref="Framing"/>); a beat yet to strike holds it. Those holding it are added to
-    /// <paramref name="holding"/>, if given.
+    /// one shot with the turn's combatant (<see cref="Framing"/>); a beat yet to strike holds it.
     /// </summary>
-    private bool BeatsBefore(DrawnAction b, List<(DrawnAction Action, Beat Beat)>? holding)
+    private bool BeatsBefore(DrawnAction b)
     {
         var last = _actions.Last;
         var playing = new List<FramedBeat>();
-        var waiting = false;
         for (var i = _live; i < b.Index; i++)
         {
             var a = _actions.Actions[i];
             if (a.Start is not { } s || s > _drawn)
             {
-                foreach (var beat in a.Beats)
-                    holding?.Add((a, beat));
-                waiting |= a.Beats.Count > 0;
+                if (a.Beats.Count > 0)
+                    return false;
                 continue;
             }
             foreach (var beat in a.Beats)
             {
                 var at = a.TickAt(_drawn, beat.Part);
-                // A result is held on the screen a moment once it strikes, ended or not (the outcome hold); once held, it has played.
-                if (at >= beat.From && at - beat.From < Pacing.OutcomeHold)
-                {
-                    waiting = true;
-                    holding?.Add((a, beat));
-                    continue;
-                }
-                if (at > Shown(beat))
-                    continue;
-                if (at < beat.From)
-                {
-                    waiting = true;
-                    holding?.Add((a, beat));
-                }
-                else if (Framed(beat, at) is { } framed)
-                {
+                // One yet to strike, or held on the screen a moment since, ended or not (the outcome hold); once held, it has played.
+                if (at - beat.From < Pacing.OutcomeHold || at < beat.From)
+                    return false;
+                if (at <= Shown(beat) && Framed(beat, at) is { } framed)
                     playing.Add(framed);
-                }
             }
         }
-        if (waiting)
-            return false;
-        if (playing.Count == 0)
-            return true;
-        if (b.Current is { } c && CentreAt(c, last) is { } turn && Framing.CanHold(_drawn, playing, turn))
-            return true;
-        foreach (var f in playing)
-            holding?.Add((f.Beat.Action, f.Beat));
-        return false;
+        return playing.Count == 0 || b.Current is { } c && CentreAt(c, last) is { } turn && Framing.CanHold(_drawn, playing, turn);
     }
 
     /// <summary>
@@ -134,9 +107,9 @@ public sealed partial class BattleComposer
     /// times t − T + 1 of where it stands, kept in its field; the body, drawn where the recording has it on the tick it's drawn from
     /// then (as the drawing would move it, its speed never asked), must stay farther from all of that than both their radii and
     /// <see cref="StartEarlyPacing.Buffer"/> of its own radius. A body drawn where the core has it can't be walked through, and one
-    /// whose path never comes near the field blocks nothing. Those holding it are added to <paramref name="holding"/>, if given.
+    /// whose path never comes near the field blocks nothing.
     /// </summary>
-    private bool Walkers(DrawnAction b, List<Combatant>? holding)
+    private bool Walkers(DrawnAction b)
     {
         var last = _actions.Last;
         if (b.Current is not { } mover || _actions[last].Field is not { } field || CentreAt(mover, last) is not { } at)
@@ -144,7 +117,6 @@ public sealed partial class BattleComposer
         var control = _drawn + Math.Max(0, last - b.First);
         var p = new Vector2(at.X, at.Z);
         var centre = new Vector2(field.Centre.X, field.Centre.Z);
-        var clear = true;
         foreach (var (body, track) in _tracks)
         {
             if (body == mover || track.Gone || track.Cursor >= last || CentreAt(body, last) is not { } present)
@@ -163,16 +135,10 @@ public sealed partial class BattleComposer
                 if (Vector2.DistanceSquared(e, new Vector2(present.X, present.Z)) < Slack * Slack)
                     continue;
                 if (Gap(e, p, field.Travel * (d - control + 1), centre, field.Radius) <= need)
-                {
-                    clear = false;
-                    holding?.Add(body);
-                    break;
-                }
+                    return false;
             }
-            if (!clear && holding is null)
-                return false;
         }
-        return clear;
+        return true;
     }
 
     /// <summary>

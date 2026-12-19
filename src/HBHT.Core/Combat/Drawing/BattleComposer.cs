@@ -148,7 +148,7 @@ public sealed partial class BattleComposer
         }
     }
 
-    /// <summary>Whether an action drawn now is an AI's walk (state 5), which A only fast-forwards under Start Early.</summary>
+    /// <summary>Whether an action drawn now is an AI's walk (state 5), the only thing A skips.</summary>
     public bool Walking
     {
         get
@@ -289,7 +289,7 @@ public sealed partial class BattleComposer
         return true;
     }
 
-    /// <summary>How many times an action has been fast-forwarded on its own (<see cref="Release"/>, <see cref="SkipWalks"/>, <see cref="SkipHold"/>).</summary>
+    /// <summary>How many times an action has been fast-forwarded on its own (<see cref="Release"/>, <see cref="SkipWalks"/>).</summary>
     public int Forwarded { get; private set; }
 
     /// <summary>
@@ -349,34 +349,6 @@ public sealed partial class BattleComposer
     /// <summary>Whether an episode's action has started and its timeline has come to the episode.</summary>
     private bool ComeTo(Episode e) =>
         e.Action.Start is { } s && s <= _drawn && e.Action.Decided(e.Part) && e.Action.TickAt(_drawn, e.Part) >= e.From;
-
-    /// <summary>
-    /// A in an AI's walk under Start Early: each action drawing that's in its walk is fast-forwarded to its walk's last tick, as Original's
-    /// A skips one walk, and plays on from there; what one depends on first is brought as far as it needs. The rest plays on.
-    /// </summary>
-    public void SkipWalks()
-    {
-        _stamp++;
-        var live = Live;
-        foreach (var a in DrawingNow().ToList())
-        {
-            var t = a.TickAt(_drawn);
-            if (a == live || t > a.Last || t < Math.Max(a.First, _actions.Kept) || !_actions[t].Walking)
-                continue;
-            var end = t;
-            while (end < Math.Min(a.Last, _actions.Last) && _actions[end + 1].Walking)
-                end++;
-            Forward(a, a.First + a.Offset(end, DrawnAction.OwnPart));
-            if (!Overlaps)
-            {
-                // One after another, what follows the walk begins as it now ends.
-                for (var i = a.Index + 1; i < _unscheduled; i++)
-                    _actions.Actions[i].Start = a.Start + (_actions.Actions[i].First - a.First);
-                // And every body idling is brought there too, as the battle's own frame has them.
-                Snap(end, _skipped);
-            }
-        }
-    }
 
     /// <summary>
     /// Whether actions may be drawn at once (Start Early). Not under the original turns drawn from the recording, where each begins as the
@@ -560,58 +532,6 @@ public sealed partial class BattleComposer
     /// </summary>
     public DrawnAction? Pending =>
         _unscheduled < _actions.Actions.Count && _actions.Actions[_unscheduled] is var b && !Settled(b) && PlayersTurn(b) ? b : null;
-
-    /// <summary>
-    /// A while the player's turn waits to open (Start Early): whatever holds it is fast-forwarded, each holder to the end of its part
-    /// and only that: its combatant's earlier parts, every beat before it that's yet to play or can't share its shot, and each body
-    /// walking within its reach, and each body fading where one the turn brings on would stand. Whether anything held it.
-    /// </summary>
-    public bool SkipHold()
-    {
-        _stamp++;
-        if (Pending is not { } b)
-            return false;
-        var any = false;
-        for (var pass = 0; pass < 4; pass++)
-        {
-            var moved = false;
-            if (b.Current is { } c && !Free(c))
-                moved |= Release(c);
-            foreach (var e in b.Episodes)
-            {
-                if (!Free(e.Body))
-                    moved |= Release(e.Body);
-            }
-            var beats = new List<(DrawnAction Action, Beat Beat)>();
-            if (!BeatsBefore(b, beats))
-            {
-                foreach (var (a, beat) in beats)
-                {
-                    if (a.Start is null)
-                        continue;
-                    var was = a.Base(_drawn);
-                    Forward(a, a.First + a.Offset(Shown(beat), beat.Part) + 1);
-                    moved |= a.Base(_drawn) > was;
-                }
-            }
-            var walkers = new List<Combatant>();
-            if (!Walkers(b, walkers))
-            {
-                foreach (var body in walkers)
-                    moved |= Release(body);
-            }
-            var fading = new List<Combatant>();
-            if (!Unburied(b, fading))
-            {
-                foreach (var body in fading)
-                    moved |= Release(body);
-            }
-            any |= moved;
-            if (!moved || Opens(b))
-                break;
-        }
-        return any;
-    }
 
     /// <summary>
     /// The beats playing on the drawn tick now, each as a shot would hold it, for the director: those of every action drawing
@@ -807,7 +727,7 @@ public sealed partial class BattleComposer
 
     /// <summary>
     /// The last word on a drawn tick (Start Early): two bodies drawn from different ticks that touch nearer than either tick
-    /// recorded them, as a fast-forward of one action can leave them (a walk skipped to its end where a body drawn behind still stands),
+    /// recorded them, as a fast-forward of one action can leave them (one an aim brings on, where a body drawn behind still stands),
     /// have the one drawn behind brought on (<see cref="Release"/>) till none do: through the actions it's drawn in, as far as its next
     /// part, which isn't finished. Finished, it took the rest of the action with it: a bandit drawn behind in its walk, too near the
     /// Bandit Boss as Alaron's Dragon Flames struck him, had the cast's later part at it finished, and three flames went by unlit.
@@ -1300,7 +1220,7 @@ public sealed partial class BattleComposer
 
     /// <summary>
     /// A body that has left the battle never pops out of the drawing (Start Early): one shown on the frame before that a jump of its
-    /// timeline (<see cref="Release"/>, <see cref="SkipHold"/>, <see cref="Bring"/>, <see cref="Resolve"/>) carried past its leaving, its
+    /// timeline (<see cref="Release"/>, <see cref="SkipWalks"/>, <see cref="Bring"/>, <see cref="Resolve"/>) carried past its leaving, its
     /// fade or its fall skipped, fades out where it was last drawn, still, at the leave's own rate: the whole leave
     /// (<see cref="Battle.FadeTicks"/>) if its fade hadn't begun, else the rest of it, and is gone. It's out of the battle: marked freed, so nothing aims at it or frames it, and in no timeline, so it
     /// blocks no one. A body that plays its own fade to its end, a tick at a time, isn't one.

@@ -4,17 +4,23 @@ namespace HBHT.Core.Combat;
 
 public sealed partial class BattleComposer
 {
-    /// <summary>A search for an action's start, which may go on over several drawn ticks.</summary>
+    /// <summary>
+    /// A search for an action's start, which may go on over several drawn ticks; or for how far on a walk drawing may be taken
+    /// (<see cref="Skippable"/>), its start moved back.
+    /// </summary>
     private sealed class Searching(DrawnAction action, int start, int window, List<Placed>[] mine, List<Pair> pairs,
-        List<(Beat Beat, int From, int To)> beats)
+        List<(Beat Beat, int From, int To)> beats, IReadOnlyList<Beat>? strikes = null)
     {
+        /// <summary>The action's own beats placed against the others': all of it, or those still to strike of one drawing.</summary>
+        public IReadOnlyList<Beat> Strikes { get; } = strikes ?? action.Beats;
+
         public DrawnAction Action { get; } = action;
         public int Start { get; } = start;
         public int Window { get; } = window;
         public List<Placed>[] Mine { get; } = mine;
         public List<Pair> Pairs { get; } = pairs;
 
-        /// <summary>The earlier actions' beats that end on the search's first drawn tick or after, by the drawn ticks they play on.</summary>
+        /// <summary>The other actions' beats near the search's first drawn tick or after, by the drawn ticks they play on (<see cref="BeatsNear"/>).</summary>
         public List<(Beat Beat, int From, int To)> Beats { get; } = beats;
 
         /// <summary>The next delay from <see cref="Start"/> to try.</summary>
@@ -51,7 +57,7 @@ public sealed partial class BattleComposer
                     start = Math.Max(start, end + 1 - b.Offset(e.From, e.Part));
                 }
             }
-            var window = Window(b);
+            var window = Window();
             if (start > window)
                 return Spaced(b, start);
             // What the others draw on each drawn tick of the window, as if this one weren't there, and what this one draws by its own ticks.
@@ -60,10 +66,10 @@ public sealed partial class BattleComposer
             var mine = new List<Placed>[n];
             for (var i = 0; i < n; i++)
             {
-                theirs[i] = Others(b, start + i);
+                theirs[i] = Others(start + i);
                 mine[i] = Mine(b, i);
             }
-            _search = new Searching(b, start, window, mine, Pairs(theirs, mine), BeatsNear(b, start));
+            _search = new Searching(b, start, window, mine, Pairs(theirs, mine), BeatsNear(start));
         }
         var search = _search;
         var delays = Math.Min(search.Window - search.Start + 1, MaxSearch + 1);
@@ -87,15 +93,14 @@ public sealed partial class BattleComposer
     }
 
     /// <summary>
-    /// The earlier actions' beats an action starting from drawn tick <paramref name="start"/> could come near: those shown then or
+    /// The scheduled actions' beats an action starting from drawn tick <paramref name="start"/> could come near: those shown then or
     /// after, or struck within an outcome hold and the camera's longest travel before (<see cref="StartEarlyPacing.TravelReach"/>).
     /// </summary>
-    private List<(Beat Beat, int From, int To)> BeatsNear(DrawnAction b, int start)
+    private List<(Beat Beat, int From, int To)> BeatsNear(int start)
     {
         var beats = new List<(Beat, int, int)>();
-        for (var i = _live; i < b.Index; i++)
+        foreach (var a in Scheduled())
         {
-            var a = _actions.Actions[i];
             foreach (var beat in a.Beats)
             {
                 var (from, to) = (a.DrawnAt(beat.From, beat.Part), a.DrawnAt(Shown(beat), beat.Part));
@@ -106,13 +111,23 @@ public sealed partial class BattleComposer
         return beats;
     }
 
+    /// <summary>The actions with a start, still drawing or to come: every one before the action searched for.</summary>
+    private IEnumerable<DrawnAction> Scheduled()
+    {
+        for (var i = _live; i < _unscheduled; i++)
+        {
+            if (_actions.Actions[i] is { Start: not null } a)
+                yield return a;
+        }
+    }
+
     /// <summary>
     /// An action starting once every earlier one has drawn its last (<paramref name="start"/>, past the window searched) has nothing to
     /// cross but the camera's travel: it starts no sooner than its results are a hold and a travel after theirs (<see cref="BeatsClear"/>).
     /// </summary>
     private int Spaced(DrawnAction b, int start)
     {
-        var search = new Searching(b, start, start - 1, [], [], BeatsNear(b, start));
+        var search = new Searching(b, start, start - 1, [], [], BeatsNear(start));
         var most = Pacing.OutcomeHold + Pacing.TravelReach;
         for (var k = 0; k < most; k++)
         {
@@ -146,7 +161,7 @@ public sealed partial class BattleComposer
 
     /// <summary>
     /// Whether the action starting <paramref name="delay"/> ticks after the search's first draws nothing through another's path: no pair's
-    /// shape it draws k ticks in crosses the other's drawn then.
+    /// shape it draws k ticks in crosses the other's drawn then. The delay is below zero for a walk taken on (<see cref="Skippable"/>).
     /// </summary>
     private bool Clear(Searching search, int delay)
     {
@@ -154,7 +169,7 @@ public sealed partial class BattleComposer
             return false;
         foreach (var (xs, ys, box, y) in search.Pairs)
         {
-            for (var k = 0; k < xs.Length && k + delay < ys.Length; k++)
+            for (var k = Math.Max(0, -delay); k < xs.Length && k + delay < ys.Length; k++)
             {
                 if (xs[k] is not { } px || ys[k + delay] is not { } py || !Near(Box(px), box) || Holds(search.Mine[k], y))
                     continue;
@@ -183,11 +198,11 @@ public sealed partial class BattleComposer
     private bool BeatsClear(Searching search, int start)
     {
         var b = search.Action;
-        if (b.Beats.Count == 0 || search.Beats.Count == 0)
+        if (search.Strikes.Count == 0 || search.Beats.Count == 0)
             return true;
         var last = _actions.Last;
         var hold = Pacing.OutcomeHold;
-        foreach (var mine in b.Beats)
+        foreach (var mine in search.Strikes)
         {
             var (from, to) = (start + b.Offset(mine.From, mine.Part), start + b.Offset(Shown(mine), mine.Part));
             foreach (var (theirs, theirFrom, theirTo) in search.Beats)
@@ -201,7 +216,7 @@ public sealed partial class BattleComposer
                     continue;
                 var d = Math.Max(from, theirFrom);
                 var playing = new List<FramedBeat>();
-                foreach (var m in b.Beats)
+                foreach (var m in search.Strikes)
                 {
                     var mf = start + b.Offset(m.From, m.Part);
                     if (mf <= d && d <= start + b.Offset(Shown(m), m.Part) && Framed(m, m.From + (d - mf)) is { } f)
@@ -306,13 +321,12 @@ public sealed partial class BattleComposer
     private static bool Near((Vector3 Min, Vector3 Max) a, (Vector3 Min, Vector3 Max) b) =>
         a.Min.X <= b.Max.X && b.Min.X <= a.Max.X && a.Min.Y <= b.Max.Y && b.Min.Y <= a.Max.Y && a.Min.Z <= b.Max.Z && b.Min.Z <= a.Max.Z;
 
-    /// <summary>The last drawn tick an earlier action draws on, or one of its beats plays to.</summary>
-    private int Window(DrawnAction b)
+    /// <summary>The last drawn tick a scheduled action draws on, or one of its beats plays to.</summary>
+    private int Window()
     {
         var end = int.MinValue;
-        for (var i = _live; i < b.Index; i++)
+        foreach (var a in Scheduled())
         {
-            var a = _actions.Actions[i];
             end = Math.Max(end, a.Start!.Value + (a.EndOffset ?? a.Offset(_actions.Last, 0)));
             foreach (var beat in a.Beats)
                 end = Math.Max(end, a.DrawnAt(beat.End(_actions.Last), beat.Part));
@@ -320,8 +334,8 @@ public sealed partial class BattleComposer
         return end;
     }
 
-    /// <summary>Every shape drawn on drawn tick <paramref name="d"/> by the actions scheduled before <paramref name="b"/>, and the bodies idling.</summary>
-    private List<Placed> Others(DrawnAction b, int d)
+    /// <summary>Every shape drawn on drawn tick <paramref name="d"/> by the scheduled actions, and the bodies idling.</summary>
+    private List<Placed> Others(int d)
     {
         var list = new List<Placed>();
         foreach (var body in _actions.Bodies)
@@ -329,9 +343,8 @@ public sealed partial class BattleComposer
             if (Place(body, d, null, 0) is { } placed)
                 list.Add(placed);
         }
-        for (var i = _live; i < b.Index; i++)
+        foreach (var a in Scheduled())
         {
-            var a = _actions.Actions[i];
             var t = a.Base(d);
             if (t < a.First || t < _actions.Kept)
                 continue;

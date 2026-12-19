@@ -24,7 +24,6 @@ The **enhanced battle AI** ([Phase 6](#phase-6-enhancements-optional-post-parity
 
 ### Left over from finished work
 
-- **Skipping an enemy's walk skips its outcome too** (the user's playtest, Dec 18, 2026). Under Start Early, A while an enemy walks should skip that walk alone, and what the enemy then does should still be seen. From the code, not yet reproduced: the battle runs ahead, so it's often waiting on the player's turn while enemies are still drawn walking, and there `BattleDrawing.Press` takes `BattleComposer.SkipHold` before it tries `SkipWalks`, which carries every result before the player's turn past its end. `SkipWalks` can do some of it as well, as its `Forward` brings on the earlier actions a walk depends on. Still to settle: what A does when nothing is walking and only results hold the player's turn ([combat](systems/combat.md#opening-the-players-turns-early)).
 - **The Lua host** (Dec 17, 2026, [lua](systems/lua.md#whats-left)) left these:
   - The VM's `..` has no length cap, so a doubling loop reaches 2 GB before it fails as a Lua error. The fix is a check in Lua-CSharp's `CONCAT`; raising it upstream is the user's call.
   - No `require` across a plugin's files, `print` goes to no console, and the ops that take over (`cinematic.play`, `script.start` and the rest) aren't in the API.

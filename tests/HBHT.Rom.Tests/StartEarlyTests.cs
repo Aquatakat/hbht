@@ -221,12 +221,13 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         });
         Assert.NotEmpty(walks);
         Assert.True(drawing.Press(MenuAction.Accept));
-        // Each walk drawing is at its end; an action sharing no body with one is where it was (Start Early).
+        // A walk drawing is taken on, none past its end, and everything else is where it was (Start Early).
+        Assert.Contains(walks, p => p.Key.TickAt(d) >= before[p.Key] + BattleComposer.LeastSkip);
         foreach (var (a, end) in walks)
-            Assert.Equal(end, a.TickAt(d));
+            Assert.InRange(a.TickAt(d), before[a], end);
         foreach (var (a, tick) in before)
         {
-            if (!walks.ContainsKey(a) && !walks.Keys.Any(w => w.Episodes.Any(x => a.Episodes.Any(y => y.Body == x.Body))))
+            if (!walks.ContainsKey(a))
                 Assert.Equal(tick, a.TickAt(d));
         }
         // The battle went on as if A weren't pressed: the walker is where it was.
@@ -315,14 +316,50 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     [Fact]
     public void AWheneverThePlayerIsHeldChangesOnlyTheDrawing()
     {
-        // The rats, the party attacking, A pressed whenever the player's turn waits to open or its aim is held: the battle plays tick
-        // for tick as Original's, and the drawing still never draws a body back, in two actions at once, through another, or a one-off
-        // twice.
+        // The rats, the party attacking, A pressed on every drawn tick the player's turn waits to open: the battle plays tick for tick as
+        // Original's, and the drawing still never draws a body back, in two actions at once, through another, or a one-off twice, nor
+        // passes any of a result's hold over (the watch checks every drawn tick).
         var original = Play(host => Plain(Set, host), CombatTurns.Original, Attacking);
         var early = Play(host => Plain(Set, host), CombatTurns.StartEarly, Attacking, meanwhile: SkippingHolds);
         Same(original, early);
-        Assert.True(early.Watch!.Skipped > 0, "A never skipped a hold");
-        TestContext.Current.TestOutputHelper?.WriteLine($"A skipped {early.Watch.Skipped} holds");
+        Assert.True(early.Drawing.Skips > 0, "A never skipped a walk");
+        Assert.True(early.Watch!.Hastened > 0, "A never hastened the drawing");
+        TestContext.Current.TestOutputHelper?.WriteLine($"A skipped {early.Drawing.Skips} times; {early.Watch.Hastened} drawn ticks hastened");
+    }
+
+    [Fact]
+    public void AMashedThroughTheStartEarlyBattlesHidesNoResult()
+    {
+        // A mashed ten times a second whenever the battle doesn't take it, over battles of archers, casters at several targets and bandits
+        // with their boss: each plays tick for tick as Original's, and every result strikes on a drawn tick and is held its second, a tick
+        // a drawn tick (the watch), however the presses fall. It's drawn in fewer ticks than with no press.
+        PartyEnemy Bandit() => new(RecordId.Hex(RecordTypes.Entity, 0x021B), 1, 1);
+        var boss = new PartyEnemy(RecordId.Hex(RecordTypes.Entity, 0x021C), 1, 1);
+        (string Name, Func<ICombatHost, Built> Build, Action<Run> Player)[] battles =
+        [
+            ("rats", host => Plain(Set, host), Attacking),
+            ("bandits and boss", host => Plain(Set, host, [Bandit(), Bandit(), Bandit(), boss, Bandit(), Bandit(), Bandit(), Bandit()]), Attacking),
+            ("chaos casters", host => InArena(Set, 17, [Spellweaver(), Spellweaver(), Sorceror(), Sorceror()], host), Skipping),
+            ("skeleton archers", host => InArena(Set, 24, [Skeleton(), Archer(), Skeleton(), Archer()], host), Attacking),
+        ];
+        foreach (var (name, build, player) in battles)
+        {
+            var original = Play(build, CombatTurns.Original, player);
+            var none = Play(build, CombatTurns.StartEarly, player);
+            var early = Play(build, CombatTurns.StartEarly, player, meanwhile: Mashing);
+            Same(original, early);
+            TestContext.Current.TestOutputHelper?.WriteLine($"{name}: drawn in {early.Drawn} ticks against {none.Drawn}; A skipped {early.Drawing.Skips} " +
+                $"times, {early.Watch!.Hastened} drawn ticks hastened; results off the shot as they struck {early.Watch.OffShot.Count} of {early.Watch.Struck} " +
+                $"against {none.Watch!.OffShot.Count} of {none.Watch.Struck}; the last word {early.Drawing.Composer.Resolved} against {none.Drawing.Composer.Resolved}; " +
+                $"slowest tick {early.Slowest:F1} ms against {none.Slowest:F1}; slowest press {early.SlowestPress:F1} ms");
+            foreach (var (w, how) in new[] { (none.Watch!, "unpressed"), (early.Watch!, "mashed") })
+            {
+                foreach (var line in w.OffShot.Concat(w.OutcomeCut).Concat(w.OutcomeLost).Concat(w.Flickers))
+                    TestContext.Current.TestOutputHelper?.WriteLine($"  {how}: {line}");
+            }
+            Assert.True(early.Drawing.Skips > 0, $"{name}: A never skipped a walk");
+            Assert.True(early.Drawn < none.Drawn, $"{name}: drawn in {early.Drawn} ticks against {none.Drawn} with no press");
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------------------
@@ -360,6 +397,9 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
 
         /// <summary>The longest a tick of the drawing took, stepping and all, in milliseconds.</summary>
         public double Slowest { get; set; }
+
+        /// <summary>The longest one of <see cref="Mashing"/>'s presses took, in milliseconds.</summary>
+        public double SlowestPress { get; set; }
 
         /// <summary>What checks the drawing under Start Early.</summary>
         public Watch? Watch { get; set; }
@@ -580,10 +620,17 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     private static void SkippingHolds(Run run)
     {
         if (run.Drawing.Composer.Pending is not null)
-        {
-            if (run.Drawing.Press(MenuAction.Accept))
-                run.Watch!.Skipped++;
-        }
+            run.Drawing.Press(MenuAction.Accept);
+    }
+
+    /// <summary>A mashed, ten times a second.</summary>
+    private static void Mashing(Run run)
+    {
+        if (run.Drawing.Drawn % 6 != 0)
+            return;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        run.Drawing.Press(MenuAction.Accept);
+        run.SlowestPress = Math.Max(run.SlowestPress, clock.Elapsed.TotalMilliseconds);
     }
 
     /// <summary>The player pauses at the first turn and flees.</summary>
@@ -653,8 +700,31 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         /// <summary>Drawn ticks a free cursor aimed with a candidate the drawing still had walking (<see cref="Battle.Arriving"/>).</summary>
         public int AimArriving { get; private set; }
 
-        /// <summary>Holds A skipped.</summary>
-        public int Skipped { get; set; }
+        /// <summary>Drawn ticks A had the drawing hastened on (<see cref="BattleDrawing.Hastened"/>).</summary>
+        public int Hastened { get; private set; }
+
+        /// <summary>The tick of its action's timeline each result not yet held its whole hold was last drawn at.</summary>
+        private readonly Dictionary<Beat, int> _results = [];
+
+        /// <summary>
+        /// No result is hidden: each strikes on a drawn tick, and from there to the end of its hold it's drawn a tick a drawn tick, so
+        /// nothing A does passes it over, nor any of the second it's held.
+        /// </summary>
+        private void Results(int d)
+        {
+            var last = drawing.Actions.Last;
+            foreach (var a in drawing.Actions.Actions)
+            {
+                foreach (var beat in a.Beats)
+                {
+                    var at = a.Start is { } s && s <= d && a.Decided(beat.Part) ? a.TickAt(d, beat.Part) : a.First - 1;
+                    var before = _results.GetValueOrDefault(beat, beat.From - 1);
+                    var held = Math.Min(beat.End(last), beat.From + drawing.Composer.Pacing.OutcomeHold - 1);
+                    Assert.True(at <= Math.Max(before, beat.From - 1) + 1 || before >= held, $"{beat} went from tick {before} to {at} at drawn tick {d}, its result held till {held}");
+                    _results[beat] = Math.Max(at, before);
+                }
+            }
+        }
 
         /// <summary>Drawn ticks a player's turn waited to open on.</summary>
         public int Pending { get; private set; }
@@ -786,6 +856,12 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
             var composer = drawing.Composer;
             var now = composer.DrawingNow().ToList();
             var d = drawing.Drawn;
+            Results(d);
+            if (drawing.Hastened)
+            {
+                Hastened++;
+                Assert.True(composer.Live is null, $"the drawing was hastened in the player's turn at drawn tick {d}");
+            }
             var ticks = new Dictionary<Combatant, int>();
             foreach (var b in f.Bodies)
             {

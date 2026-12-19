@@ -932,12 +932,15 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     /// <summary>
     /// Clicking in either thumbstick unlocks the tick rate to <see cref="FastTicksPerSecond"/>, as far as the machine
     /// keeps up. The core steps per tick whatever its length, so more ticks a second is the game running faster. The
-    /// pause menu stays at the original's pace.
+    /// pause menu stays at the original's pace. A battle the player hastens under Start Early runs half as fast again
+    /// (<see cref="Core.Combat.BattleDrawing.Hastened"/>), but not what holds it still.
     /// </summary>
     private void SetTickRate()
     {
         var fast = Input.IsActionPressed(FastForward) && _session is not { MenuOpen: true };
-        var rate = fast ? FastTicksPerSecond : HBHT.Core.Calendar.GameClock.TicksPerSecond;
+        var rate = fast ? FastTicksPerSecond
+            : _session is { Held: false, Drawing.Hastened: true } ? Core.Combat.BattleDrawing.HastenedTicksPerSecond
+            : HBHT.Core.Calendar.GameClock.TicksPerSecond;
         if (Engine.PhysicsTicksPerSecond != rate)
             Engine.PhysicsTicksPerSecond = rate;
     }

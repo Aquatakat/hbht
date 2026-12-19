@@ -666,31 +666,69 @@ public sealed class BattleComposerTests
     }
 
     [Fact]
-    public void ASkipsTheWaitForThePlayersTurn()
+    public void ASkipsAWalkHoldingThePlayersTurn()
     {
-        // As above, A pressed ten ticks in: C's walk, which holds the turn, is drawn to its end, and the turn opens.
+        // As above, A pressed ten ticks in: C's walk, which holds the turn, is drawn at its end, and the turn opens.
         var composer = Recorded(Passing(5));
         for (var i = 0; i < 10; i++)
             composer.Next();
         Assert.NotNull(composer.Pending);
         Assert.Null(composer.Live);
-        Assert.True(composer.SkipHold());
+        Assert.True(composer.WalkToSkip);
+        Assert.True(composer.SkipWalks());
         var frame = composer.Next();
-        Assert.NotNull(composer.Live);
         Assert.Equal(new Vector3(5, 0, 10), Place(frame, _c));
-        Assert.True(composer.Free(_c));
+        Assert.InRange(OpenedAt(composer), composer.Drawn, composer.Drawn + 2);
     }
 
     [Fact]
-    public void ASkipsABeatHoldingThePlayersTurn()
+    public void ASkipsTheWalkButNotTheResultHoldingThePlayersTurn()
     {
-        var composer = Recorded(Hitting(new(-10, 0, 0)));
+        // C walks up to B and hits it, then it's A's turn: A, pressed on every drawn tick, skips the walk, and the hit strikes and is held
+        // its second, a tick a drawn tick, before the turn opens.
+        var composer = Recorded(Hitting(new(-10, 0, 0)), new StartEarlyPacing());
+        var cs = composer.Actions.Actions[0];
+        var hit = Assert.Single(cs.Beats);
         for (var i = 0; i < 10; i++)
             composer.Next();
-        Assert.True(composer.SkipHold());
-        composer.Next();
+        Assert.True(composer.SkipWalks());
+        Assert.InRange(cs.TickAt(composer.Drawn), 50, hit.From - 1);
+        Assert.False(composer.WalkToSkip);
+        var struck = cs.DrawnAt(hit.From, hit.Part);
+        for (var i = 0; i < 300 && composer.Live is null; i++)
+        {
+            Assert.False(composer.SkipWalks());
+            composer.Next();
+        }
         Assert.NotNull(composer.Live);
-        Assert.True(composer.Free(_b));
+        Assert.Equal(struck, cs.DrawnAt(hit.From, hit.Part));
+        Assert.InRange(composer.Drawn - struck, composer.Pacing.OutcomeHold, composer.Pacing.OutcomeHold + 1);
+    }
+
+    [Fact]
+    public void AWalkSkippedNeverCrowdsAnotherActionsResult()
+    {
+        // A walks up to B and hits it, C up to D the while to hit it after. A pressed on every drawn tick, both hits come sooner, but C's
+        // still a hold after A's.
+        (int First, int Second, int Pressed) Struck(bool press)
+        {
+            var composer = Recorded(Beating(new(-10, 0, 0), new(10, 0, 0)), new StartEarlyPacing());
+            var (a, c) = (composer.Actions.Actions[0], composer.Actions.Actions[1]);
+            var pressed = 0;
+            for (var i = 0; i < 1000 && !composer.CaughtUp; i++)
+            {
+                composer.Next();
+                if (press && composer.SkipWalks())
+                    pressed++;
+            }
+            return (a.DrawnAt(a.Beats[0].From, a.Beats[0].Part), c.DrawnAt(c.Beats[0].From, c.Beats[0].Part), pressed);
+        }
+        var plain = Struck(press: false);
+        var skipped = Struck(press: true);
+        var hold = new StartEarlyPacing().OutcomeHold;
+        Assert.True(skipped.Pressed > 0, "no walk was skipped");
+        Assert.True(skipped.First < plain.First && skipped.Second < plain.Second, $"struck at {skipped}, unpressed {plain}");
+        Assert.True(skipped.Second - skipped.First >= hold, $"struck at {skipped}");
     }
 
     /// <summary>A walks up to B and hits it, then C walks up to D and hits it, each 60 ticks into its turn; then D's turn.</summary>
@@ -698,10 +736,10 @@ public sealed class BattleComposerTests
     {
         var script = new Script(_a, _b, _c, _d);
         script.Place(_a, b - new Vector3(0, 0, 10)).Place(_b, b).Place(_c, d - new Vector3(0, 0, 10)).Place(_d, d);
-        script.Walk(_a, b - new Vector3(0, 0, 1.2f), 60);
+        script.Walk(_a, b - new Vector3(0, 0, 1.2f), 60, CombatState.Moving);
         script.Cue(new CombatantAnimated(_b, Battle.HitRequest));
         script.Stand(_a, 60);
-        script.Walk(_c, d - new Vector3(0, 0, 1.2f), 60);
+        script.Walk(_c, d - new Vector3(0, 0, 1.2f), 60, CombatState.Moving);
         script.Cue(new CombatantAnimated(_d, Battle.HitRequest));
         script.Stand(_c, 60);
         script.Stand(_d, 10);
@@ -713,7 +751,7 @@ public sealed class BattleComposerTests
     {
         var script = new Script(_c, _a, _b, _d);
         script.Place(_a, a).Place(_b, new(10, 0, 5)).Place(_c, new(10, 0, -5)).Place(_d, new(-20, 0, -20));
-        script.Walk(_c, new(10, 0, 3.8f), 60);
+        script.Walk(_c, new(10, 0, 3.8f), 60, CombatState.Moving);
         script.Cue(new CombatantAnimated(_b, Battle.HitRequest));
         script.Stand(_c, 60);
         script.Stand(_a, 1, CombatState.Turn);
@@ -728,7 +766,7 @@ public sealed class BattleComposerTests
     {
         var script = new Script(_c, _a, _b, _d) { Field = new TurnField(Vector3.Zero, 4, 0.05f) };
         script.Place(_a, Vector3.Zero).Place(_b, new(-20, 0, 20)).Place(_c, new(x, 0, -10)).Place(_d, new(-20, 0, -20));
-        script.Walk(_c, new(x, 0, 10), 300);
+        script.Walk(_c, new(x, 0, 10), 300, CombatState.Moving);
         script.Stand(_a, 1, CombatState.Turn);
         return script;
     }

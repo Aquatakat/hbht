@@ -139,7 +139,7 @@ What the camera relies on beside the list:
 - `BodyAt(body, drawnTick)`: where any body is drawn on any tick to come, stepped by `Move`'s own rule, so it matches the drawing; null for a tick passed or a body gone.
 - `TurnOpensBy` is **a lower bound only**, from results alone: the exact tick the turn opens isn't known till it comes, so the last take simply runs long (section 10's `TooLate`).
 - `OneAfterAnother`: whether the actions are drawn one after another (the original turns, `BattleComposer.Overlaps` false), **the one fact the camera branches on** for the original turns (section 13).
-- `TimelineVersion` rises only when an entry, the ending, completeness or a body's place differs from what was said. An A press or Start (`Forward`, `Release`, `SkipWalks`, `SkipHold`, `FastForward`), a rare catch-up (`Resolve`, `BringBehind`, `Snap`) and the player's open turn can move a time already given; the version catches all of them.
+- `TimelineVersion` rises only when an entry, the ending, completeness or a body's place differs from what was said. An A press or Start (`Forward`, `Release`, `SkipWalks`, `FastForward`), a rare catch-up (`Resolve`, `BringBehind`, `Snap`) and the player's open turn can move a time already given; the version catches all of them.
 
 **The composer's question isn't the planner's.** The composer spaces results by `BeatShots` (`IBeatFraming`, [combat](combat.md#pacing-beats-and-the-players-wait)), a fixed search of its own over the arena's collision, so the schedule doesn't depend on the planner's numbers, a tape replays under any of them, and there's no loop in which the schedule depends on shots that depend on the schedule. The planner never asks the composer to delay a result.
 
