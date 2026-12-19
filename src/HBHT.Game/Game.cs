@@ -923,19 +923,26 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
 
     private static readonly StringName FastForward = "fast_forward";
 
-    /// <summary>Debug: the tick rate while a thumbstick is held down, to cross the map quickly (4×).</summary>
+    /// <summary>Debug: the tick rate while fast-forward is on, to cross the map quickly (4×).</summary>
     private const int FastTicksPerSecond = 240;
 
+    /// <summary>Debug: whether fast-forward is on, and whether its button was down last frame, so that a press turns it over once.</summary>
+    private bool _fast, _fastDown;
+
     /// <summary>
-    /// Clicking in either thumbstick unlocks the tick rate to <see cref="FastTicksPerSecond"/>, as far as the machine
-    /// keeps up. The core steps per tick whatever its length, so more ticks a second is the game running faster. The
-    /// pause menu stays at the original's pace. A battle the player hastens under Start Early runs half as fast again
+    /// Clicking in either thumbstick turns fast-forward on or off, but not in the pause menu: it unlocks the tick rate to
+    /// <see cref="FastTicksPerSecond"/>, as far as the machine keeps up. The core steps per tick whatever its
+    /// length, so more ticks a second is the game running faster. The pause menu stays at the original's pace. A battle the player hastens under Start Early runs half as fast again
     /// (<see cref="Core.Combat.BattleDrawing.Hastened"/>), but not what holds it still.
     /// </summary>
     private void SetTickRate()
     {
-        var fast = Input.IsActionPressed(FastForward) && _session is not { MenuOpen: true };
-        var rate = fast ? FastTicksPerSecond
+        var menu = _session is { MenuOpen: true };
+        var down = Input.IsActionPressed(FastForward);
+        if (down && !_fastDown && !menu)
+            _fast = !_fast;
+        _fastDown = down;
+        var rate = _fast && !menu ? FastTicksPerSecond
             : _session is { Held: false, Drawing.Hastened: true } ? Core.Combat.BattleDrawing.HastenedTicksPerSecond
             : HBHT.Core.Calendar.GameClock.TicksPerSecond;
         if (Engine.PhysicsTicksPerSecond != rate)

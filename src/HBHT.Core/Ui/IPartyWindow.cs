@@ -32,6 +32,9 @@ public interface IPartyWindow
     /// <summary>Whether C-left and C-right change the member shown, which they don't in the loot window and shops.</summary>
     bool ChangesMember { get; }
 
+    /// <summary>Whether the stick's left and right slide from list to list, with their sound; in the loot window and shops they go between the two that show.</summary>
+    bool ChangesList => true;
+
     /// <summary>Whether the window closed itself, as leaving the loot's items does. The pause menu closes when it has.</summary>
     bool Closed => false;
 

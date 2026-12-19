@@ -275,6 +275,26 @@ public sealed class TrekLoopTests(Na10Import fixture)
     }
 
     [Fact]
+    public void AScriptObjectsConversationShowsInTheBoxAndEnds()
+    {
+        // The Erromon library's unfinished book, the base game's one script object with a conversation.
+        var (trek, host) = Start();
+        var (_, record, book) = Data.Of<ScriptObject>()
+            .Single(d => Data.Set.TryGet<ScriptRecord>(d.Object.Plays) is { Mode: ScriptMode.Conversation });
+        Assert.Equal("aidyn:script/0x03E2", book.Plays.ToString());
+        var map = LoadedMap.Activate(record, Worlds.Chunk(), trek.Game.Flags, trek.Game.Memory, Kinds.Container, trek.Game.Party, new Lcg());
+
+        ((IMapObjectHost)trek).StartScript(map, book);
+        Assert.Equal("Hey, dude, this dialog isn't BORGED yet", trek.Conversation?.Runner.Page?.Line.Text);
+        for (var i = 0; i < 10 && trek.Conversation is not null; i++)
+        {
+            trek.Press(MenuAction.Accept);
+            trek.Tick(Still);
+        }
+        Assert.Null(trek.Conversation);
+    }
+
+    [Fact]
     public void CrossingIntoAnotherChunkAgesWhatMapObjectsRemember()
     {
         var (trek, _) = Start();

@@ -168,6 +168,8 @@ One script's data softlocks 1.0:
 - **Node 24 of script 1040** (the harbour reunion, id 2192) is Dougal's line, and it lost its link to node 25 (its siblings have one, and an op 2 naming the next node). Talking to Keelin in Port Saiid's inn with Dougal in the party, 1.0 reads a node past the end of the script and softlocks on an empty dialogue box with no portrait. The runner ends the scene there, setting its done flag, so the reunion and Keelin's joining don't play. The user chose not to link the node in the import: it waits for the bugfix mod ([ADR 0029](../adr/0029-content-fixes-wait-for-a-bugfix-mod.md)).
 Left as 1.0 has it, as the bugfix mod is for what crashed or softlocked: after the merge (script `0x04E7`) a point-of-view cut from Alaron's eyes hides him, and node 38's `camera.lookAt` doesn't show him again, so the camera follows his shadow until the next cut.
 
+**The Erromon library's unfinished book** is 1.0's own too: the one script object in the base game whose script is a conversation (`aidyn:mapobject/7/A09/2`, beside five books that are backdrops). `Script.Start` (`0x8004ff80`) starts it by its mode as any other, so Alaron says the placeholder "Hey, dude, this dialog isn't BORGED yet" (`0x03E2`) in the conversation box.
+
 ## Cut-scenes
 
 `CutScene`, `CutSceneActor` and `CutSceneStage` in `HBHT.Core.Scripts`, with `ScriptCameras` in `HBHT.Core.Cameras` and `ScreenFade` at the core's root. From 1.0's machine code.

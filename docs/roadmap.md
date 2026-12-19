@@ -41,7 +41,6 @@ The **enhanced battle AI** ([Phase 6](#phase-6-enhancements-optional-post-parity
 - **The quest atlas** ([editor](systems/editor.md)): the world map pieces', the minimaps' and the camping record's flags aren't in it, nor an edge from a trigger to the script or cinematic it's about, and a disabled trigger isn't shown at all.
 - **Writing a mod's files** ([mod writer](systems/mod-writer.md#whats-left-out)): renaming a record, moving one to another file and a mod's assets aren't done. Moving an element within someone else's plain list writes the whole list, so other mods' edits to it can be lost.
 - **A broken mod in the editor** ([plugins](systems/plugins.md#when-a-mod-is-broken)): each record tells of its first unreadable field alone, so fixing one can bring up the next, and nothing loads the plugins again but picking their folder.
-- **A script object that only says a stand-in line.** `aidyn:mapobject/7/A09/2` plays `aidyn:script/0x03E2`, which isn't a sign, cut-scene, backdrop or help page, so touching it shows a stand-in line where 1.0 does something the port hasn't settled (`TrekLoop.StartScript`, [map objects](systems/map-objects.md)).
 - **Releases** ([releases](systems/releases.md#not-done-yet)): no macOS build, no signing, no arm64; each for when it's asked for.
 - **The packages' ReadyToRun** (Dec 6, 2026, [releases](systems/releases.md#the-net-runtime)): run on Windows only: whether Linux's precompiled build runs hasn't been checked, and the package's startup line says `HBHT.Plugins` isn't optimized, which wasn't looked at in the export.
 

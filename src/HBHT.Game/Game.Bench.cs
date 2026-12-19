@@ -6,7 +6,7 @@ namespace HBHT.Game;
 
 /// <summary>
 /// <c>--bench &lt;seconds&gt;</c>: measures the run for that many seconds after two to settle, prints what each frame and tick
-/// cost, and quits. Hold <c>fast_forward</c> with it (<c>--hold fast_forward,30</c>) to load the ticks as fast-forward does.
+/// cost, and quits. Turn fast-forward on with it (<c>--hold fast_forward,1</c>) to load the ticks as it does.
 /// </summary>
 public partial class Game
 {

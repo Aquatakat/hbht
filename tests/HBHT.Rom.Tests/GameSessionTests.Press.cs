@@ -476,6 +476,71 @@ public sealed partial class GameSessionTests
     }
 
     [Fact]
+    public void TheListsSlideWithTheirSoundOnThePartyTabInTrainingAndAfterABattleButTheLootWindowIsSilent()
+    {
+        var (session, host) = Start("G14", 40, 40);
+        Tick(session);
+        var menu = session.Menu;
+        var page = session.Game.Sounds!.Menu.PageCursor;
+        void Slides()
+        {
+            while (!menu.Taking)
+                Tick(session);
+            foreach (var way in new[] { MenuAction.Left, MenuAction.Right })
+            {
+                var list = menu.Window.Menu.List;
+                host.Cues.Clear();
+                session.Press(way);
+                Assert.NotEqual(list, menu.Window.Menu.List);
+                Assert.Equal([page], host.Sounds);
+                // A press while they slide does nothing, silently (PartyMenu.ChangeList, 0x80031620).
+                list = menu.Window.Menu.List;
+                session.Press(way);
+                Assert.Equal(list, menu.Window.Menu.List);
+                Assert.Equal([page], host.Sounds);
+                while (menu.Window.Menu.Slide is not null)
+                    Tick(session);
+            }
+        }
+        void Close()
+        {
+            menu.CloseNow();
+            Tick(session);
+            Assert.Equal(GameMode.Trek, session.Mode);
+        }
+
+        session.OpenMenu(PauseTab.Party);
+        Slides();
+        Close();
+
+        var trainer = Data.Set.All<EntityRecord>(RecordTypes.Entity)
+            .Select(e => Core.Characters.Trainer.Of(e, session.Game.Rules, Data.Set)).First(t => t is not null)!;
+        menu.OpenTraining(trainer);
+        Assert.IsType<TrainingMenu>(menu.Window);
+        Slides();
+        Close();
+
+        // The loot window's two lists both show, as a shop's do: the stick goes from one to the other, in silence.
+        session.OpenLoot(new ItemPile(session.Game.Party.Inventory.Catalog), gold: 0);
+        while (!menu.Taking)
+            Tick(session);
+        host.Cues.Clear();
+        session.Press(MenuAction.Left);
+        session.Press(MenuAction.Right);
+        Assert.Empty(host.Sounds);
+        Close();
+
+        var (battle, _, _) = RatBattle(session, host);
+        foreach (var rat in battle.Combatants.Where(c => c.Hostile).ToList())
+            Kill(battle, rat);
+        Assert.True(battle.Skip());
+        Assert.Equal(SessionStep.CombatOver, TickUntil(session, SessionStep.CombatOver));
+        session.EndBattle();
+        Assert.IsType<PostBattleMenu>(menu.Window);
+        Slides();
+    }
+
+    [Fact]
     public void TheMenuRemembersTheMemberLastShownInEveryPartyWindowButStartsTheListAfresh()
     {
         var (session, _) = Start("G14", 40, 40);

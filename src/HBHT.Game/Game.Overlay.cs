@@ -60,7 +60,7 @@ public partial class Game
             (Scene is { } scene ?$"cut-scene {scene.Runner.Script.Id}, waiting for {scene.Runner.Wait?.ToString() ?? "nothing"}, {scene.Actors.Count} actors, {scene.Cameras.Count} camera moves\n" : "") +
             $"{chunks.Chunks.MapSet.Label} {chunk?.Name ?? "(no chunk)"}  " +
             $"({local.X:F1}, {local.Y:F1}, {local.Z:F1})  {Engine.GetFramesPerSecond()} fps" +
-            (_camera!.Flying ? "  [free camera]" : "") + "\n" +
+            (_camera!.Flying ? "  [free camera]" : "") + (_fast ? "  [fast-forward]" : "") + "\n" +
             (sphere.Touching ? $"on {SurfaceNames.Of(sphere.Surface)}" : "in the air") +
             $"  speed {Speed():F2}/s  request {motion.Request}  pace {motion.Pace:0.##} (F5)  {(motion.Movement == Core.Movement.MovementMode.Modern ? "smoother" : "original")} movement" +
             $"  camera {(Trek!.CameraStyle == Core.Cameras.CameraStyle.Enhanced ? $"enhanced arm {Trek.EnhancedCamera.Arm:F1} room {Trek.EnhancedCamera.Room:F2} off {Trek.EnhancedCamera.YawOff:F0} turn {Trek.EnhancedCamera.TurnCap:F0} pan {Trek.EnhancedCamera.Pan:F0} reach {Trek.EnhancedCamera.Reach:F1}{(Trek.EnhancedCamera.ReachHidden ? " hidden" : "")} sight {Trek.EnhancedCamera.SightLean:F0} tilt {Trek.EnhancedCamera.Tilt:F0} slope {Trek.EnhancedCamera.SlopePitch:F0} going {Trek.EnhancedCamera.Conviction:F1}{(Trek.EnhancedCamera.Waiting ? " waiting" : "")}" : Trek.Camera.Mode.ToString().ToLowerInvariant())}{(Trek.Use.CurrentCamera is { } held ? $" (object {held.Index})" : "")}" +

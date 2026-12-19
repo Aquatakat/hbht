@@ -491,7 +491,7 @@ public sealed class PauseMenu
     /// A press or release while the menu is open, which takes every one: B and Start close a popup, a screen, or else the
     /// menu; Z and R change the tab; the rest go to the tab showing. Nothing reaches the menu while it opens or closes, nor
     /// while the post-battle windows swap, nor while the tabs slide, and those presses make no sound; nor do the presses a
-    /// save's slide drops. True if the menu took it, so nothing else should.
+    /// save's slide drops, or left and right while the Party tab's lists slide. True if the menu took it, so nothing else should.
     /// </summary>
     /// <param name="keyboard">
     /// Whether a keyboard key pressed it: with the name entry up, the keyboard types into it (<see cref="TypeName"/>), and its
@@ -503,7 +503,8 @@ public sealed class PauseMenu
             return false;
         if (!Taking || _swap != 0)
             return true;
-        var sliding = Sliding || System.Saves is { Sliding: true };
+        var sliding = Sliding || System.Saves is { Sliding: true } ||
+            (Tab == PauseTab.Party && Window.Menu.Slide is not null && action is MenuAction.Left or MenuAction.Right);
         var saves = System.Saves;
         var parchments = Parchments();
         var taken = HandleInput(action);
@@ -718,14 +719,13 @@ public sealed class PauseMenu
     /// <summary>
     /// The sounds the menu makes for a press it took, whatever the page did with it (<c>BigAssMenu</c>'s callbacks): the
     /// cursor for up and down, A, B and Start, the member for C-left and C-right, and the page's cursor for the Party tab's
-    /// lists and the World tab. C-down is silent: the details play their own as they open (<see cref="ParchmentSounds"/>).
-    /// Tabs, opening and closing play their own. Under a popup they play too, where 1.0's are silent, the user's choice: in
-    /// 1.0 the popup, the widget manager's newest, takes the press alone (<c>WidgetManager.Input</c>, <c>0x800AD2D4</c>), and
+    /// lists, in training and after a battle too (<c>PartyMenu.ChangeList</c>, <c>0x80031620</c>), and the World tab. C-down is
+    /// silent: the details play their own as they open (<see cref="ParchmentSounds"/>). Tabs, opening and closing play
+    /// their own. Under a popup they play too, where 1.0's are silent, the user's choice: in 1.0 the popup, the widget manager's newest, takes the press alone (<c>WidgetManager.Input</c>, <c>0x800AD2D4</c>), and
     /// <c>BigAssMenu</c> (<c>0x8002E538</c>) never hears it.
     /// </summary>
     private void PressSound(MenuAction action, bool keyboard)
     {
-        var party = Tab == PauseTab.Party && OwnTab;
         if (Tab == PauseTab.System && System.Rename is not null && keyboard)
             return;
         switch (action)
@@ -742,7 +742,7 @@ public sealed class PauseMenu
             case MenuAction.Up or MenuAction.Down:
                 CursorSound();
                 break;
-            case MenuAction.Left or MenuAction.Right when party || (Tab == PauseTab.System && !System.OnVolume):
+            case MenuAction.Left or MenuAction.Right when (Tab == PauseTab.Party && Window.ChangesList) || (Tab == PauseTab.System && !System.OnVolume):
                 Sound(m => m.PageCursor, OneShot.ShortTicks);
                 break;
         }

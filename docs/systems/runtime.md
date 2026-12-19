@@ -52,7 +52,7 @@ A press is the session's too: the runtime turns Godot's event into a `MenuAction
 
 ## Measuring it
 
-`--bench <seconds>` lets the run settle for two seconds, measures it for that many, prints `bench:` lines (frames and ticks a second, frame and tick times, the render's CPU and GPU time, draw calls, garbage collections) and quits (`Game.Bench.cs`). Hold fast-forward with it, `--hold fast_forward,30 --bench 8`, to load four times the ticks. The rate is what the player's settings give, the frame limit and V-Sync among them; set both off to see the cost. To bench other settings without touching the player's, point `HBHT_DATA` at a folder with its own `settings.json` and a junction to the real `plugins`. Nothing else should be running: a test run in the background skews every number.
+`--bench <seconds>` lets the run settle for two seconds, measures it for that many, prints `bench:` lines (frames and ticks a second, frame and tick times, the render's CPU and GPU time, draw calls, garbage collections) and quits (`Game.Bench.cs`). Turn fast-forward on with it, `--hold fast_forward,1 --bench 8`, to load four times the ticks. The rate is what the player's settings give, the frame limit and V-Sync among them; set both off to see the cost. To bench other settings without touching the player's, point `HBHT_DATA` at a folder with its own `settings.json` and a junction to the real `plugins`. Nothing else should be running: a test run in the background skews every number.
 
 Where the time goes is a sampling profile: `dotnet-trace collect -p <pid> --duration 00:00:00:08 --format Speedscope`, and what allocates is the same with `--profile gc-verbose`, read with TraceEvent's `TraceLog` (its `GCAllocationTick` events and their stacks). The pid is the Godot process without `_console` in its name, not the wrapper `tools/godot.ps1` starts, which has no .NET in it and on which the trace waits forever.
 
@@ -93,7 +93,7 @@ Every control can be rebound on the options' Controls page ([pause menu](pause-m
 | F8 | `quick_save` | Saves to `quick.json` in the saves folder. |
 | F9 | `toggle_radar_anchor` | In a battle, moves the radar between the log box and the screen's corner. |
 | F10, F11 | `battle_rout`, `battle_collapse` | In a battle, routs the enemies or fells the party, so the next turn's change (Z) wins or loses it (`Battle.Rout`, `Collapse`). |
-| L3 or R3, held | `fast_forward` | Raises the tick rate from 60 to 240 a second, as far as the machine keeps up; the pause menu stays at 60. |
+| L3 or R3 | `fast_forward` | Turns fast-forward on or off, which the overlay shows: the tick rate goes from 60 to 240 a second, as far as the machine keeps up. The pause menu stays at 60, and doesn't take the press. A load or a game over starts with it off. |
 | B, Backspace, held 2 s | | In a battle, wins it on the next turn the player plays (`Battle.ForceWin`), by the clock's seconds, so fast-forward doesn't shorten them. Not in the Shadow's battles. |
 
 **Release builds have none of these** (`Game.Debugging`, `OS.IsDebugBuild()`): the debug actions exist with nothing bound to them, so `--press battle_rout` still works, the overlay starts hidden, fast-forward has no buttons and holding B doesn't win. A run under the Godot editor's binary is a debug build, with all of them and the overlay showing.

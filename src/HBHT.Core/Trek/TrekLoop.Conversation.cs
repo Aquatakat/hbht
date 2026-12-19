@@ -238,9 +238,10 @@ public sealed partial class TrekLoop
         if (Conversation is not null)
             return;
         var source = map.Record.ObjectId(dialogue);
-        if (Game.Plugins.TryGet<ScriptRecord>(dialogue.Plays) is { Mode: ScriptMode.Sign } sign)
+        if (Game.Plugins.TryGet<ScriptRecord>(dialogue.Plays) is { Mode: ScriptMode.Sign or ScriptMode.Conversation } box)
         {
-            Conversation = Conversation.Show(Game, sign, new ScriptStart(dialogue.Marks, source), _host, Player);
+            // Script.Start (0x8004ff80) starts any script by its mode: the base game's one conversation here is a library book's.
+            Conversation = Conversation.Show(Game, box, new ScriptStart(dialogue.Marks, source), _host, Player);
             Refresh();
             return;
         }

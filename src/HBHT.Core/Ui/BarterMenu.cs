@@ -107,6 +107,8 @@ public sealed class BarterMenu : IPartyWindow
     /// <summary>C-left and C-right don't change the member here.</summary>
     bool IPartyWindow.ChangesMember => false;
 
+    bool IPartyWindow.ChangesList => false;
+
     void IPartyWindow.ChangeMember(int by)
     {
     }
