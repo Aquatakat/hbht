@@ -42,6 +42,14 @@ public sealed class LuaApiTests : IDisposable
     }
 
     [Fact]
+    public void AHandlerAsksForARegateFromANodeATriggerAndAnEventInsideABattle()
+    {
+        foreach (var call in new[] { new LuaCall(OpUse.Effect), new LuaCall(OpUse.Trigger, "journal.added"), new LuaCall(OpUse.Trigger, BattleEvents.Won) })
+            Assert.Equal<ScriptOp>([new ScriptOp.WorldRegate()], _lua.Run("world.regate()", call).Ops);
+        Assert.Contains("world.regate can't run in", _lua.Run("world.regate()", new LuaCall(OpUse.Condition)).Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AHandlerReadsItsOwnWrites()
     {
         _lua.World.Gold = 10;

@@ -578,6 +578,15 @@ public sealed class GameState : IScriptWorld
 
     void IScriptWorld.CampHeal(float heal, int hours) => Party.CampHeal(heal, hours, Random.Combat);
 
+    /// <summary>
+    /// Whether a script or a trigger has asked for the loaded chunks' map objects to be gated again (<see cref="ScriptOp.WorldRegate"/>),
+    /// which trek does once it has nothing up (<see cref="Trek.TrekLoop"/>), or has done by loading its world again. Never saved: a game
+    /// loaded gates every object as its chunks load.
+    /// </summary>
+    public bool RegateAsked { get; internal set; }
+
+    void IScriptWorld.Regate() => RegateAsked = true;
+
     bool IScriptWorld.TryRecall(Memory memory, out int value) => Memory.TryRecall(memory, out value);
 
     void IScriptWorld.Remember(Memory memory, int value) => Memory.Remember(memory, value);

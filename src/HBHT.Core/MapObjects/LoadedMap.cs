@@ -33,11 +33,20 @@ public sealed class Teleporter(TeleporterObject record)
     public int SecretLevel { get; internal set; } = record.SecretLevel;
 }
 
+/// <summary>What gating a chunk's objects again changed (<see cref="LoadedMap.GateAgain"/>).</summary>
+/// <param name="Came">The objects now active, but for containers' models.</param>
+/// <param name="Went">The objects no longer active, but for containers' models.</param>
+/// <param name="Scenery">The scene objects to be drawn otherwise: come, gone, or a container's model showing it opened, destroyed or whole again.</param>
+public sealed record GateChanges(IReadOnlyList<MapObject> Came, IReadOnlyList<MapObject> Went, IReadOnlyList<SceneObject> Scenery)
+{
+    public bool Any => Came.Count + Went.Count + Scenery.Count > 0;
+}
+
 /// <summary>
 /// A chunk's map objects as the zone engine holds them while the chunk is loaded (a <c>Borg9Data</c>):
 /// which are active, its containers' and teleporters' locks and traps, and how containers' models show.
 /// Loading a chunk activates its objects by the flags (<see cref="Activate"/>); what using them changes
-/// lasts until the chunk is loaded again.
+/// lasts until the chunk is loaded again, and a mod's script can gate them again while it is (<see cref="GateAgain"/>).
 /// </summary>
 public sealed class LoadedMap
 {
@@ -50,6 +59,10 @@ public sealed class LoadedMap
     private readonly Dictionary<int, Teleporter> _teleporters = [];
     private readonly Dictionary<int, ContainerLook> _looks = [];
     private readonly Dictionary<int, CameraMove> _cameraMoves = [];
+    /// <summary>What each object's flags said as it was last gated (<see cref="GatesOf"/>), which gating again weighs what they say now against.</summary>
+    private readonly Dictionary<int, Gates> _gates = [];
+    /// <summary>The flags as they're stored, for noting an object's gates without bringing the network up to date.</summary>
+    private Func<RecordId, bool>? _stored;
 
     private LoadedMap(ChunkRecord record, ChunkKey key)
     {
@@ -82,12 +95,26 @@ public sealed class LoadedMap
     /// <summary>Whether an object is active: there, and for one that can be used, not used up (<c>VOXEL_Active</c>).</summary>
     public bool IsActive(int index) => _active.Contains(index);
 
-    internal void SetActive(int index, bool active)
+    private void SetActive(int index, bool active)
     {
         if (active)
             _active.Add(index);
         else
             _active.Remove(index);
+    }
+
+    /// <summary>
+    /// Makes an object active or not as play uses it: a container opened, gathered or blown up, or its model hidden with it. What its
+    /// flags say now, which using it may have written, is what gating again weighs a later change against (<see cref="GateAgain"/>), but for
+    /// whether a container whose model stays is there, which is still for gating again to see.
+    /// </summary>
+    internal void SetActiveInPlay(int index, bool active)
+    {
+        SetActive(index, active);
+        if (_stored is null || !_gates.TryGetValue(index, out var was) || this[index] is not { } o)
+            return;
+        var now = GatesOf(o, _stored);
+        _gates[index] = Container(index) is { Kind.Stays: true } ? now & ~Gates.There | was & Gates.There : now;
     }
 
     /// <summary>A container's lock and trap, or null if the object isn't one.</summary>
@@ -199,8 +226,15 @@ public sealed class LoadedMap
     /// </summary>
     /// <param name="kinds">The container kinds, which its containers name.</param>
     public static LoadedMap Activate(ChunkRecord record, ChunkKey key, FlagNetwork flags, MapObjectMemory memory,
-        Func<RecordId, ContainerKindRecord> kinds, Characters.Party party, IRandom random, Vector3 origin = default) =>
-        Activate(record, key, flags.IsSet, memory, kinds, (party, random), origin);
+        Func<RecordId, ContainerKindRecord> kinds, Characters.Party party, IRandom random, Vector3 origin = default)
+    {
+        var map = Activate(record, key, flags.IsSet, memory, kinds, (party, random), origin);
+        // As stored: activating them has read what it goes by, and reading more here could bring the network up to date sooner.
+        map._stored = flags.IsSetAsStored;
+        foreach (var o in record.Objects)
+            map._gates[o.Index] = GatesOf(o, map._stored);
+        return map;
+    }
 
     /// <summary>
     /// A chunk's objects as <see cref="Activate"/> would find them, for drawing its scenery alone, as the Draw Distance setting's
@@ -232,30 +266,31 @@ public sealed class LoadedMap
             map.SetActive(o.Index, active);
         }
 
-        // render_container: a chest's model is there whether it's opened or not; a herb source's while the source is.
         foreach (var container in record.Objects.OfType<ContainerObject>())
         {
             if (map.Linked<SceneObject>(container) is { } scene)
-                map.SetActive(scene.Index, map.IsActive(container.Index)
-                    || map.Container(container.Index)!.Kind.Stays && MapObjectPresence.Allowed(container, isSet));
+                map.ShowModel(container, scene.Index, isSet);
         }
         return map;
     }
 
     /// <summary>
-    /// Gates the scene objects no container links to again by the flags, as the runtime does when the
-    /// pause menu closes, so what changed there shows, and keeps those remembered as put out out, as
-    /// the original's reload does. Returns whether any came or went.
+    /// Gates the scene objects no container links to again by the flags, as the pause menu closes, so that what changed there shows, and
+    /// keeps those remembered as put out out. The port's: 1.0 keeps a chunk it has loaded as it is (docs/systems/map-objects.md#gating-again).
+    /// Returns whether any came or went.
     /// </summary>
     public bool Regate(FlagNetwork flags, MapObjectMemory memory)
     {
-        var models = Record.Objects.OfType<ContainerObject>().Select(c => Linked<SceneObject>(c)?.Index).OfType<int>().ToHashSet();
+        var models = ContainerModels();
         var changed = false;
         foreach (var scene in Record.Objects.OfType<SceneObject>())
         {
             if (models.Contains(scene.Index))
                 continue;
-            var there = MapObjectPresence.There(scene, flags.IsSet) && !Remembered(memory, scene);
+            var gates = GatesOf(scene, flags.IsSet);
+            if (_stored is not null)
+                _gates[scene.Index] = gates;
+            var there = gates != 0 && !Remembered(memory, scene);
             if (there == IsActive(scene.Index))
                 continue;
             SetActive(scene.Index, there);
@@ -263,6 +298,113 @@ public sealed class LoadedMap
         }
         return changed;
     }
+
+    /// <summary>The scene objects a container links to, whose being there is the container's.</summary>
+    private HashSet<int> ContainerModels() =>
+        Record.Objects.OfType<ContainerObject>().Select(c => Linked<SceneObject>(c)?.Index).OfType<int>().ToHashSet();
+
+    /// <summary>What the flags say of an object, which activating it goes by.</summary>
+    [Flags]
+    private enum Gates : byte
+    {
+        None = 0,
+        /// <summary>Its gates hold (<see cref="MapObjectPresence"/>), for a container whether or not it's been opened.</summary>
+        There = 1,
+        /// <summary>A container's opened flag is set, or a secret door's found flag.</summary>
+        Opened = 2,
+        /// <summary>A container's exploded flag is set.</summary>
+        Exploded = 4,
+    }
+
+    private static Gates GatesOf(MapObject o, Func<RecordId, bool> isSet)
+    {
+        bool Set(RecordId? flag) => flag is { } f && isSet(f);
+        return o switch
+        {
+            ContainerObject c => (MapObjectPresence.Allowed(c, isSet) ? Gates.There : 0) | (Set(c.Opened) ? Gates.Opened : 0)
+                | (Set(c.Exploded) ? Gates.Exploded : 0),
+            TeleporterObject t => (MapObjectPresence.There(t, isSet) ? Gates.There : 0) | (Set(t.Found) ? Gates.Opened : 0),
+            _ => MapObjectPresence.There(o, isSet) ? Gates.There : 0,
+        };
+    }
+
+    /// <summary>
+    /// Gates every object again by the flags, for a script's or a trigger's <see cref="ScriptOp.WorldRegate"/>: one whose flags say
+    /// otherwise than when it was last gated becomes what loading the chunk would make of it (<see cref="Activate"/>), and the rest are
+    /// left as they stand, used up, unlocked or put out, with nothing rolled again for them. The Ranger's share stays the one
+    /// rolled as the chunk loaded. The bodies of npcs and encounters, sounds and what's drawn are for the caller to bring into line with what's returned.
+    /// </summary>
+    public GateChanges GateAgain(FlagNetwork flags, MapObjectMemory memory, Characters.Party party, IRandom random)
+    {
+        var models = ContainerModels();
+        var touched = new HashSet<int>();
+        var came = new List<MapObject>();
+        var went = new List<MapObject>();
+        var scenery = new List<SceneObject>();
+        foreach (var o in Record.Objects)
+        {
+            if (models.Contains(o.Index))
+                continue;
+            var was = _gates.GetValueOrDefault(o.Index);
+            var now = GatesOf(o, flags.IsSet);
+            if (now == was)
+                continue;
+            _gates[o.Index] = now;
+            var active = IsActive(o.Index);
+            var there = (now & Gates.There) != 0;
+            switch (o)
+            {
+                case ContainerObject container:
+                    var model = Linked<SceneObject>(container)?.Index;
+                    var before = model is { } m ? (IsActive(m), Look(m)) : default;
+                    if (model is { } own)
+                        _looks.Remove(own);
+                    SetActive(o.Index, ActivateContainer(container, Container(o.Index)!.Kind, flags.IsSet, memory));
+                    if (model is { } shown)
+                    {
+                        SetModels(shown, flags.IsSet);
+                        if (before != (IsActive(shown), Look(shown)) && touched.Add(shown))
+                            scenery.Add((SceneObject)_objects[shown]);
+                    }
+                    break;
+                case TeleporterObject teleporter when !there || (was & Gates.There) == 0:
+                    SetActive(o.Index, ActivateTeleporter(teleporter, flags.IsSet, (party, random)));
+                    break;
+                case TeleporterObject when (now & Gates.Opened) != 0:
+                    // A secret door told of rather than found: there, its lock and trap as they stand.
+                    Teleporter(o.Index)!.SecretLevel = 0;
+                    SetActive(o.Index, true);
+                    break;
+                case TeleporterObject:
+                    break;
+                case SceneObject scene:
+                    SetActive(o.Index, there && !Remembered(memory, scene));
+                    if (IsActive(o.Index) != active)
+                        scenery.Add(scene);
+                    break;
+                default:
+                    SetActive(o.Index, there);
+                    break;
+            }
+            if (IsActive(o.Index) != active)
+                (active ? went : came).Add(o);
+        }
+        return new GateChanges(came, went, scenery);
+    }
+
+    /// <summary>Whether a container's model is there, by the containers that link to it, the last in the chunk having the say, as it loads.</summary>
+    private void SetModels(int scene, Func<RecordId, bool> isSet)
+    {
+        foreach (var container in Record.Objects.OfType<ContainerObject>())
+        {
+            if (Linked<SceneObject>(container)?.Index == scene)
+                ShowModel(container, scene, isSet);
+        }
+    }
+
+    // render_container: a chest's model is there whether it's opened or not; a herb source's while the source is.
+    private void ShowModel(ContainerObject container, int scene, Func<RecordId, bool> isSet) =>
+        SetActive(scene, IsActive(container.Index) || Container(container.Index)!.Kind.Stays && MapObjectPresence.Allowed(container, isSet));
 
     /// <summary>Whether a scene object is remembered as put out.</summary>
     public bool Remembered(MapObjectMemory memory, SceneObject scene) =>

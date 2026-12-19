@@ -428,7 +428,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
         var container = map.Container(o.Index)!;
         if (o.Opened is { } opened && Flags.IsSet(opened) || map.Remembered(game.Memory, o) || o.Exploded is { } exploded && Flags.IsSet(exploded))
         {
-            map.SetActive(o.Index, false);
+            map.SetActiveInPlay(o.Index, false);
             return;
         }
         if (container.Kind.Harvest is not null)
@@ -439,7 +439,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
         // 1.0 does this to a loose item before its trap and lock, which none of its has: a mod's left locked would be gone.
         if (!container.Kind.Stays && container is { TrapLevel: 0, LockLevel: 0 })
         {
-            map.SetActive(o.Index, false);
+            map.SetActiveInPlay(o.Index, false);
             Write(o.Used);
         }
         if (container.TrapLevel != 0)
@@ -456,10 +456,10 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
         var loot = container.Harvest(map.HarvestShare, Flags, game.Items);
         var scene = map.Linked<SceneObject>(o);
         var stays = MapObjectPresence.There(o, Flags.IsSet) && !map.Remembered(game.Memory, o);
-        map.SetActive(o.Index, stays);
+        map.SetActiveInPlay(o.Index, stays);
         if (scene is not null)
         {
-            map.SetActive(scene.Index, stays);
+            map.SetActiveInPlay(scene.Index, stays);
             host.Changed(map, scene);
         }
         if (stays)
@@ -478,13 +478,13 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
             if (container.Kind.Stays)
                 map.SetLook(scene.Index, ContainerLook.Opened);
             else
-                map.SetActive(scene.Index, false);
+                map.SetActiveInPlay(scene.Index, false);
             host.Changed(map, scene);
         }
         // loot_func: by its kind.
         if (container.Kind.Sound is { } opens)
             host.Sound(new Audio.OneShot(opens, ContainerSoundTicks));
-        map.SetActive(o.Index, false);
+        map.SetActiveInPlay(o.Index, false);
         // Without an opened flag, it's remembered as emptied for a while.
         if (o.Opened is null && !(o.Exploded is { } exploded && Flags.IsSet(exploded)))
             game.Memory.Remember(new Memory(map.Record.ObjectId(o), MemoryKind.Opened), 0);
@@ -536,10 +536,10 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
                     if (map.Container(o.Index)!.Kind.Stays)
                         map.SetLook(scene.Index, ContainerLook.Destroyed);
                     else
-                        map.SetActive(scene.Index, false);
+                        map.SetActiveInPlay(scene.Index, false);
                     host.Changed(map, scene);
                 }
-                map.SetActive(o.Index, false);
+                map.SetActiveInPlay(o.Index, false);
                 // Containers.Explode (0x8000ffe4): its fires and burst with their lights, then the sound.
                 host.Explode(map.Origin + container.Position);
                 // open_explosive_chest: one of four at random.

@@ -45,7 +45,8 @@ public sealed class ScriptOps
     /// <summary>The effect ops this runs: those that change the game's state, with no actor, camera or ending in them.</summary>
     public static bool ChangesState(ScriptOp op) => op is ScriptOp.FlagSet or ScriptOp.FlagClear or ScriptOp.PartyAddGold
         or ScriptOp.PartyTakeGold or ScriptOp.PartyAddItem or ScriptOp.PartyTakeItem or ScriptOp.PartyAddMember
-        or ScriptOp.PartyRemoveMember or ScriptOp.PartyAddExperience or ScriptOp.CharacterRaise;
+        or ScriptOp.PartyRemoveMember or ScriptOp.PartyAddExperience or ScriptOp.CharacterRaise
+        or ScriptOp.WorldRegate;
 
     /// <summary>Whether a raise is of the Level, which a member's experience sets, so that only a joining enemy's can be (<see cref="ScriptOp.CharacterRaiseStat"/>).</summary>
     internal static bool RaisesLevel(ScriptOp.CharacterRaise op) => op is ScriptOp.CharacterRaiseStat raise && raise.Stat == Characters.Stat.Level.Record;
@@ -145,6 +146,9 @@ public sealed class ScriptOps
                 return true;
             case ScriptOp.CharacterRaise raise:
                 return !RaisesLevel(raise) && _world.Member(raise.Entity) is { } raised && raised.Raise(raise, _world.Spell) is null;
+            case ScriptOp.WorldRegate:
+                _world.Regate();
+                return true;
             default:
                 return false;
         }

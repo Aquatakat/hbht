@@ -1334,6 +1334,14 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     /// <summary>The menu rolled up and the chunk's objects came or went: its scenery is built again before the frame.</summary>
     void ITrekHost.Regated(LoadedMap map) => _chunks!.Rebuild(map);
 
+    /// <summary>A script had the map gated again: what came, went or changed is drawn so before the frame, the ring's scenery too.</summary>
+    void ITrekHost.GatedAgain(IReadOnlyList<(LoadedMap Map, IReadOnlyList<SceneObject> Scenery)> changed)
+    {
+        foreach (var (map, scenery) in changed)
+            _chunks!.Place(map, scenery);
+        _ring?.Regate();
+    }
+
     void ITrekHost.PutOut(LoadedMap map, SceneObject scene) => _chunks!.PutOut(map, scene);
 
     /// <summary>

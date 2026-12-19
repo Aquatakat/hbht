@@ -76,6 +76,16 @@ public sealed class MapSounds(ISoundOutput audio, IRandom random, Func<MapObject
         }
     }
 
+    /// <summary>A sound object's flags no longer let it be there, as its chunk is gated again: it stops, and plays again only once they do.</summary>
+    public void Stop(LoadedMap map, SoundObject o)
+    {
+        foreach (var b in _bubbles.Where(b => b.Map == map && b.Sound == o && audio.IsPlaying(b.Handle)))
+        {
+            audio.Stop(b.Handle);
+            b.StartNeeded = true;
+        }
+    }
+
     /// <summary>
     /// Every sound stops but music, which waits for the next chunks to load it (<c>Audio.ClearSounds</c>), as trek's
     /// world goes for a cut-scene.

@@ -64,6 +64,27 @@ public class MapSoundsTests
     }
 
     [Fact]
+    public void ASoundStoppedAsItsChunkIsGatedAgainStaysQuietTillItsFlagsHold()
+    {
+        var audio = Audio();
+        var there = true;
+        var sounds = new MapSounds(audio, new Lcg(), _ => there);
+        var (gone, kept) = (Sound(0, SoundFlags.Loop), Sound(1, SoundFlags.Loop));
+        var map = Map(Worlds.Chunk(0), gone, kept);
+        sounds.Load(map);
+        sounds.Step(Vector3.Zero, Eye, Vector3.Zero);
+        Assert.Equal(2, sounds.Playing);
+        there = false;
+        sounds.Stop(map, gone);
+        sounds.Step(Vector3.Zero, Eye, Vector3.Zero);
+        // 1.0 weighs a sound's flags only as it starts, so the other plays on.
+        Assert.Equal(1, sounds.Playing);
+        there = true;
+        sounds.Step(Vector3.Zero, Eye, Vector3.Zero);
+        Assert.Equal(2, sounds.Playing);
+    }
+
+    [Fact]
     public void ARepeatingSoundStartsAtOnceAndAgainAfterItsWait()
     {
         var audio = Audio();

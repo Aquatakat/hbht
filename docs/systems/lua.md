@@ -53,7 +53,7 @@ Reading these isn't touching a record, and needs no declaration. `outcome` on `b
 
 ## The API
 
-The handler's environment has five tables besides the libraries. Each write is the op of the same name, so a trigger's author can read it. `character`'s functions are [below](#characters), and the battle's ops after them.
+The handler's environment has six tables besides the libraries. Each write is the op of the same name, so a trigger's author can read it. `character`'s functions are [below](#characters), and the battle's ops after them.
 
 | Function | Op | |
 | --- | --- | --- |
@@ -65,6 +65,7 @@ The handler's environment has five tables besides the libraries. Each write is t
 | `party.itemCount(id)` | | how many, carried and worn (`IScriptWorld.ItemCount`) |
 | `party.addItem(id)`, `party.takeItem(id)` | `party.addItem`, `party.takeItem` | |
 | `message.show(text)` | `message.show` | |
+| `world.regate()` | `world.regate` | |
 | `battle.heal([member [, amount]])` | `battle.heal` | the leader with no member, in full with no amount; `amount` from 1 |
 | `battle.lockLine(text [, speaker])` | `battle.lockLine` | `speaker` an entity, declared in `reads` |
 | `battle.victoryLine([text])` | `battle.victoryLine` | on `battle.won`: none keeps the win quiet |

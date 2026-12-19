@@ -266,6 +266,26 @@ public partial class ChunkStreamerView : Node3D
         Show(map, Scenery(chunk, map, ring: false), ring: false);
     }
 
+    /// <summary>
+    /// Draws some of a loaded chunk's scene objects as they now stand, come, gone or showing another model, leaving the rest of its
+    /// scenery, its actors' animations and particles among it, as it is.
+    /// </summary>
+    public void Place(LoadedMap map, IReadOnlyList<SceneObject> changed)
+    {
+        if (!_loaded.TryGetValue(map, out var scenery))
+        {
+            // Still building as it was: it builds again as it is now.
+            Rebuild(map);
+            return;
+        }
+        foreach (var o in changed)
+        {
+            scenery.Remove(o.Index);
+            if (map.IsActive(o.Index))
+                scenery.Add(_plugins!, _models!, o, map.Nearest(o));
+        }
+    }
+
     /// <summary>The actor a loaded chunk's scene object places, if it's placed, animated and built.</summary>
     public ActorAnimator? Animator(LoadedMap map, SceneObject actor) =>
         _loaded.TryGetValue(map, out var scenery) ? scenery.Find(actor.Index)?.Levels.FirstOrDefault()?.Animator : null;

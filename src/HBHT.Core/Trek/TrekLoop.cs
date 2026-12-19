@@ -42,6 +42,15 @@ public interface ITrekHost : IScriptHost, ITransitionHost
     {
     }
 
+    /// <summary>
+    /// A script or a trigger had the loaded chunks' map objects gated again (<see cref="ScriptOp.WorldRegate"/>): the scene objects in
+    /// <paramref name="changed"/>, if any, came, went or are drawn otherwise, by their maps, and the rest of their chunks' scenery is as
+    /// it was. What's drawn of chunks that aren't loaded is to be gated again too. By default nothing is done.
+    /// </summary>
+    void GatedAgain(IReadOnlyList<(LoadedMap Map, IReadOnlyList<SceneObject> Scenery)> changed)
+    {
+    }
+
     /// <inheritdoc cref="IMapObjectHost.Animate"/>
     void Animate(LoadedMap map, SceneObject actor, int request);
 
@@ -313,6 +322,7 @@ public sealed partial class TrekLoop : IMapObjectHost
         // Bgm.Update waits for a fade to end, so the music changes once the screen is up.
         Zone.Audio.HoldMusic = fading;
         Enter(Chunks.ChunkAt(Player.Sphere.Position));
+        GateAgain();
         // The clock stops under a popup or a conversation.
         var talking = Conversation is not null;
         // NewJournalEntryPopup: with nothing else up, a new entry is told once, and its flag cleared. The port brings the network
@@ -668,6 +678,7 @@ public sealed partial class TrekLoop : IMapObjectHost
     {
         Zone.Free();
         Wanderers.Clear();
+        _arriving.Clear();
         Nearest = default;
         _using = null;
         Player.Latched = null;
@@ -675,8 +686,8 @@ public sealed partial class TrekLoop : IMapObjectHost
     }
 
     /// <summary>
-    /// Gates the loaded chunks' map objects again by the flags as they are now, as the pause menu rolls up: the original
-    /// reloads the map as the menu closes, so what changed in it shows. Each chunk whose objects came or went is told to the
+    /// Gates the loaded chunks' scene objects again by the flags as they are now, as the pause menu rolls up, so what changed in
+    /// it shows (<see cref="ChunkStreamer.Regate"/>). Each chunk whose objects came or went is told to the
     /// host (<see cref="ITrekHost.Regated"/>).
     /// </summary>
     public void Regate()
@@ -685,6 +696,63 @@ public sealed partial class TrekLoop : IMapObjectHost
         Game.Flags.MarkOutOfDate();
         foreach (var map in Chunks.Regate())
             _host.Regated(map);
+    }
+
+    /// <summary>The npcs and encounters gating again made there whose place the player stands in, which wait for him to step out of it.</summary>
+    private readonly List<(LoadedMap Map, PartyObject Party)> _arriving = [];
+
+    /// <summary>
+    /// Gates every map object of the loaded chunks again, where a script or a trigger has asked (<see cref="GameState.RegateAsked"/>),
+    /// once trek has nothing up: no conversation, popup or page, and no fade out into a cut-scene or a battle, whose end loads
+    /// the world again anyway. So a conversation's is done on the tick after the press that ends it, before the journal's notice, and a
+    /// shop's or training's as its window has closed. Those who go leave first, so whoever takes a talker's place can stand there at once.
+    /// One whose place the player stands in comes once he's out of it (<see cref="Wanderers.HasRoom"/>).
+    /// </summary>
+    private void GateAgain()
+    {
+        if (!Game.RegateAsked && _arriving.Count == 0 || Conversation is not null || Backdrop is not null || Use.Popup is not null
+            || Cued is not null || CuedBattle is not null)
+            return;
+        if (Game.RegateAsked)
+        {
+            Game.RegateAsked = false;
+            Game.Flags.MarkOutOfDate();
+            var changes = Chunks.GateAgain();
+            foreach (var (map, change) in changes)
+            {
+                foreach (var o in change.Went)
+                {
+                    if (o is SoundObject sound)
+                        Zone.Sounds.Stop(map, sound);
+                    else if (o is PartyObject party && Wanderers.Of(map, party) is { } gone)
+                    {
+                        Wanderers.Free(gone);
+                        if (Nearest.Nearest == gone)
+                            Nearest = default;
+                    }
+                }
+                foreach (var party in change.Came.OfType<PartyObject>())
+                {
+                    if (!_arriving.Contains((map, party)))
+                        _arriving.Add((map, party));
+                }
+            }
+            _host.GatedAgain([.. changes.Where(c => c.Changes.Scenery.Count > 0).Select(c => (c.Map, c.Changes.Scenery))]);
+        }
+        for (var i = 0; i < _arriving.Count;)
+        {
+            var (map, party) = _arriving[i];
+            // Gone with its chunk, which gives it its body as it loads again, or by its gates since.
+            var waits = Chunks.Map(map.Key) == map && map.IsActive(party.Index);
+            if (waits && !Wanderers.HasRoom(map, party, Player.Sphere))
+            {
+                i++;
+                continue;
+            }
+            _arriving.RemoveAt(i);
+            if (waits)
+                Wanderers.Load(map, party, Chunks.MapSet.CellSize, Chunks.World, Game.Memory, Game.Random.Wander);
+        }
     }
 
     /// <summary>
@@ -699,6 +767,8 @@ public sealed partial class TrekLoop : IMapObjectHost
         Game.Flags.MarkOutOfDate();
         Free();
         Chunks.Update(Player.Sphere.Position);
+        // Every object has just been gated.
+        Game.RegateAsked = false;
         ResetBreadcrumbs();
         Hud.Start();
     }

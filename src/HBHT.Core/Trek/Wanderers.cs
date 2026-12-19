@@ -70,28 +70,48 @@ public sealed class Wanderers(PluginSet plugins)
         var added = new List<Wanderer>();
         foreach (var party in map.Objects.OfType<PartyObject>())
         {
-            if (!map.IsActive(party.Index) || memory.Find(new Memory(map.Record.ObjectId(party), MemoryKind.Beaten)) is not null)
-                continue;
-            if (party.Home is not { } homeId || map[homeId] is not WanderNodeObject home || (home.Flags & WanderFlags.Move) == 0)
-                continue;
-            var record = plugins.TryGet<DbRecord>(party.Entity);
-            if (record?.Body is not { } look)
-                continue;
-            var at = map.Origin + party.Position;
-            // AllocWanderer sweeps from 1 above the party to 1 below, its sphere's centre there, or failing that from on high.
-            var body = Body.Spawn(world, at, look, random, near: at.Y);
-            body.Bounds = Body.ChunkBounds(map.Origin, cellSize);
-            var rules = RulesOf(party.Wanderers ?? WanderersRecord.Default);
-            var entity = plugins.TryGet<EntityRecord>(party.Entity);
-            var perception = rules.Notice.Stat is { } stat && entity?.Sheet is { } sheet ? sheet.Attribute(stat)
-                : entity?.Perception ?? EntityRecord.DialoguePerception;
-            var wanderer = new Wanderer(map, party, look, body, perception, rules) { Sounds = record.Sounds };
-            wanderer.Take(home);
-            wanderer.Resume();
-            _all.Add(wanderer);
-            added.Add(wanderer);
+            if (Load(map, party, cellSize, world, memory, random) is { } wanderer)
+                added.Add(wanderer);
         }
         return added;
+    }
+
+    /// <summary>Gives one of a loaded chunk's npcs or encounters its body, as <see cref="Load(LoadedMap, float, CollisionWorld, MapObjectMemory, IRandom?)"/> does; null for one that gets none.</summary>
+    public Wanderer? Load(LoadedMap map, PartyObject party, float cellSize, CollisionWorld world, MapObjectMemory memory, IRandom? random = null)
+    {
+        if (!map.IsActive(party.Index) || memory.Find(new Memory(map.Record.ObjectId(party), MemoryKind.Beaten)) is not null)
+            return null;
+        if (party.Home is not { } homeId || map[homeId] is not WanderNodeObject home || (home.Flags & WanderFlags.Move) == 0)
+            return null;
+        var record = plugins.TryGet<DbRecord>(party.Entity);
+        if (record?.Body is not { } look)
+            return null;
+        var at = map.Origin + party.Position;
+        // AllocWanderer sweeps from 1 above the party to 1 below, its sphere's centre there, or failing that from on high.
+        var body = Body.Spawn(world, at, look, random, near: at.Y);
+        body.Bounds = Body.ChunkBounds(map.Origin, cellSize);
+        var rules = RulesOf(party.Wanderers ?? WanderersRecord.Default);
+        var entity = plugins.TryGet<EntityRecord>(party.Entity);
+        var perception = rules.Notice.Stat is { } stat && entity?.Sheet is { } sheet ? sheet.Attribute(stat)
+            : entity?.Perception ?? EntityRecord.DialoguePerception;
+        var wanderer = new Wanderer(map, party, look, body, perception, rules) { Sounds = record.Sounds };
+        wanderer.Take(home);
+        wanderer.Resume();
+        _all.Add(wanderer);
+        return wanderer;
+    }
+
+    /// <summary>
+    /// Whether there's room for a party's body to appear where it stands with the player where he is. The two push apart, and he's
+    /// moved at once by as much as they overlap (<see cref="Crowd.Push"/>): less than his own radius can't put him through a wall he
+    /// stands against, and more could.
+    /// </summary>
+    public bool HasRoom(LoadedMap map, PartyObject party, CollisionSphere player)
+    {
+        if (plugins.TryGet<DbRecord>(party.Entity)?.Body is not { } look)
+            return true;
+        var away = map.Origin + party.Position - player.Position;
+        return MathF.Abs(away.Y) > Crowd.Height || new Vector2(away.X, away.Z).Length() >= look.Radius * look.Scale;
     }
 
     /// <summary>
