@@ -1,0 +1,85 @@
+# Writing a mod's files
+
+`HBHT.Plugins.Editing.ModProject` makes and changes a mod: its manifest, its records, its patches and its Lua, as text an author also edits by hand. The editor's forms are to save through it. It's headless, and its only knowledge of records is what `RecordSchema` says. [Plugins](plugins.md) has the format it writes.
+
+```csharp
+var mod = ModProject.Create(pluginsFolder, new PluginManifest("mymod", "My Mod", "1.0.0", ["aidyn"]));   // or Open(pluginsFolder, "mymod")
+mod.Change(flames, r => r["stamina"] = 7);                                    // a field of the record's JSON
+mod.Set(flames, mod.TryGet<SpellRecord>(flames)! with { Stamina = 7 });       // or the record as its class
+mod.Set(RecordId.Parse("mymod:flag/met"), json, "records/quest.json");        // a new record, and where it goes
+mod.Remove(RecordId.Parse("mymod:flag/old"));
+mod.Save();
+```
+
+**The caller hands over the record as it should now be**, and the writer works out what the mod must say for the loader's merge to give that. A refusal is a `ModEditException` worded for the author, and changes nothing. Each edit is checked twice before it's taken: each changed field by the loader's own merge, then the file's new text, read again, for saying what was asked and for every other object's text being what it was.
+
+## What an edit is measured against
+
+**What the mod needs, and nothing else installed**: the base game, the mod's `dependencies` and theirs (`ModProject.Beneath`), as Bethesda's editor loads a plugin over its masters. `GetJson` and `TryGet` give the record over those with the mod's own changes.
+
+- What a mod says must hold for a player who has only what it needs. Measured over everything installed, a spell that some other mod already makes cost 7 would need no patch to cost 7, and the mod would ship without it. Worse, a list operation anchored to another mod's list makes a patch that's refused, and a game that doesn't start, wherever that mod isn't.
+- `loadAfter` doesn't count as needing, since the other plugin may not be there.
+- So **start every edit from the project's record, never the installed set's**. The installed set's has other mods' changes in it, which the writer would take for the author's.
+
+**What other mods make of it** is `Contested(id)`: each path that the mod sets and an installed plugin it doesn't need sets too, with the plugins in load order, so an edit whose `Winner` isn't the mod is one a player with both won't see. A plugin that loads before the mod is in it as well, as one the mod overrides. Two plugins' operations on one list aren't, as both apply. It goes by the edits as they are, saved or not.
+
+A record of a plugin the mod doesn't need is refused, saying to add it to the dependencies, which `SetManifest` does.
+
+## The smallest patch
+
+`PatchWriter` mirrors `MergePatch`. For the mod's own record, the fields of its definition change. For another's:
+
+- A field that's as it is without the mod leaves the patch, and an empty patch goes. What a record leaves out by its rule (false, 0, an empty list, [plugins](plugins.md#how-records-are-written)) is the same as none, so a box ticked and cleared leaves nothing.
+- An object is patched field by field, but whole where its kind changes.
+- A **keyed list** says each element by its key: a new one whole, a changed one's key and changes, a removed one's key and `$remove`. A new node, map object or state needs a name in the mod's namespace, which the caller gives it (`"mymod:shrine"`), as other fields may name it. A patch can't order a keyed list: the mod's elements come after what's there. Where the caller's order differs and could be seen, such as a shop's stock, `RecordEdit.OrderNotKept` names the list.
+
+### A plain list
+
+Another's plain list is edited by [list operations](plugins.md#list-operations), so what other mods do to it survives (`ListEdits`). An element changed is taken out and the new one put in its place by its anchor (`"$remove": [0], "$after": { "0": […] }`); one added goes after the one before it, or to `$prepend` or `$append` at the ends. The list is replaced with an array where operations can't say it:
+
+- **An element moved.** Taken out and put back elsewhere, it would be a copy, and another mod's edits about the original would miss it. With the array, later mods' anchors count along the new list, and the conflict report says the list was replaced.
+- **An element that a plugin the mod needs added by an operation**, changed or taken out: it has no anchor.
+
+A list the mod already replaces with an array goes on being one. The mod's own operations are edited where they are, so an author's `$before` isn't turned into a `$after`.
+
+### A record the mod writes in two places
+
+Each thing is changed where the mod already says it, down to a nested object's field and a keyed list's element: the person in `maren.json` moves there, and the chest in `chest.json` there. Where both set one value, the last has the say, as in the merge, and is the one changed; a value set back to the base's leaves both. What neither says goes in the last, or for the mod's own record in its definition. A plain list that both edit is said in the last alone if it must be.
+
+## Where it goes
+
+A record or patch the mod already has stays where it is. A new one goes in the file the caller names. Without one:
+
+- A chunk, script, entity, actor, sequence or emitter has a file of its own, as in the base plugin: `records/scripts/maren.json`, `records/chunks/0/I08.json`.
+- Any other goes in the last file holding a list of objects that has one of its type, so a flag joins the quest's other flags; with none, in its type's, as the base plugin names them (`records/flags.json`).
+
+These are guesses at what the author would do, and a form can offer `FilesOf` the records beside it instead. A named file that holds one object alone is made a list, with that object's text as it was.
+
+## The author's text
+
+`JsonRewriter` makes a file say something else by replacing the bytes of what differs and no others. Comments, spacing, the order of fields, line endings, a byte order mark, trailing commas, the spelling of numbers and every other object, broken ones too, stay. New text is laid out as `mods/sample` is (`JsonLayout`), with the file's own indent and line ending: on one line up to 120 characters, not counting its longest string, which would be as long anywhere.
+
+- **What's taken out takes the comment on its own line with it.** One above it stays, since it may head what follows, as the sample's `// While she waits.` does.
+- An element that moves within the mod's own list keeps the comments inside it.
+- A file whose last object goes is deleted, unless it has comments left, which stay with an empty list.
+
+**What can't be read is left alone.** A file that doesn't parse is never written, and neither is a record or patch that it seems to hold (`"id"` or `"patch"` with that ID): there would be two once it's put right. An object with a field written twice stays as it is, and its record can't be made elsewhere. A patch the loader refuses stays too, and the writer measures without it, as the loader does.
+
+## Saving and undoing
+
+Edits are made in memory, each call a step, and `Save` writes whatever files differ from the disk. `Together` makes several calls one step (a person and their post) and undoes them all if one fails. `Undo` and `Redo` work across saves: what's undone after a save is saved again as it was. A form should make an edit when a field is left rather than for each key, as each is a step.
+
+`Save` first checks that the files it's to write are as they were read, and refuses them all if not (`ModEditException.ChangedOnDisk`). It writes every new text beside the old, then swaps each in, trying again for a moment where Windows has a file held. If one fails, those swapped are put back. So a failure changes nothing, and a crash leaves each file whole, but perhaps only some of them new.
+
+`Refresh` reads again what changed on disk, leaving out files with unsaved edits, which it returns; `Reload` drops the edits and reads everything. Nothing watches the disk: call `Refresh` as the window comes back to the front.
+
+A new mod isn't on disk until it's saved. `Create` refuses an ID that isn't `[a-z0-9_]+`, the base game's, or a name Windows keeps (`con`), and a folder that has something in it. Neither `Create` nor `Open` takes `aidyn.base`, anything inside it, or any import.
+
+## What's left out
+
+- **Renaming a record**, which is refused by not being there. An ID is written in other records, other files' lists and map object names, Lua source, other mods and every save, and only the first few could be found and changed. Until a rename can say what it leaves behind, make a new record and remove the old; `Validate` lists what still names it. Renaming the mod is the same for all its records.
+- Moving a record to another file, and the mod's assets.
+
+## Tests
+
+`ModProjectTests` has a case for each rule here. In Rom.Tests, `ModProjectSampleTests` makes `mods/sample` from an empty folder by handing over its records, and changes one value in each of its files. `ModProjectFuzzTests` makes random edits to real records of every type, saves them over each other, puts an author's comments and second patches in between, loads each save and compares it with what was asked for; run it longer with `HBHT_FUZZ=1500` after changing anything here.

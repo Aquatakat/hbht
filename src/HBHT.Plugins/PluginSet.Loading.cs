@@ -33,6 +33,9 @@ public sealed partial class PluginSet
     /// </summary>
     public IReadOnlyList<RecordSource> Sources(RecordId id) => _sources.GetValueOrDefault(id) ?? [];
 
+    /// <summary>A record's lists as last written whole, with the operations on each: what a plugin loaded after these would anchor to.</summary>
+    internal ListOps.Layouts LayoutsOf(RecordId id) => _layouts.GetValueOrDefault(id)?.Clone() ?? new ListOps.Layouts();
+
     /// <summary>
     /// The object in a plugin's files that last set a path of a record, or what encloses it (as <see cref="Setters"/> counts), else something in
     /// it, else the last of the plugin's for the record; null for the base plugin, and for a plugin that doesn't touch the record.
@@ -186,7 +189,7 @@ public sealed partial class PluginSet
     /// all of these, is one), and a <c>LoadAfter</c> that isn't is ignored. A cycle is a problem naming the plugins in it, and is
     /// broken at a plugin that only loads after another in it, if there's one, else at the first by ID.
     /// </summary>
-    private static List<Plugin> LoadOrder(IReadOnlyList<Plugin> plugins, List<LoadProblem> problems, LostRecords lost)
+    internal static List<Plugin> LoadOrder(IReadOnlyList<Plugin> plugins, List<LoadProblem> problems, LostRecords lost)
     {
         var byId = new SortedDictionary<string, Plugin>(plugins.ToDictionary(p => p.Manifest.Id, StringComparer.Ordinal), StringComparer.Ordinal);
 
@@ -243,7 +246,6 @@ public sealed partial class PluginSet
             loaded.Add(id);
             set.AddRecords(plugin);
         }
-        set._layouts.Clear();
         set._lines = new SourceLines();
         return set;
     }
