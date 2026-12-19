@@ -86,10 +86,10 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         options.Point(2);
         options.Accept();
         Assert.Equal(["Preset", "Draw Distance", "Object Distance", "Model Detail", "Rain and Snow", "Menu Size", "Menu Filter", "Pace",
-                "Movement", "Status Auras", "Combat Turns", "Camera"],
+                "Movement", "Trek Camera", "Status Auras", "Combat Turns", "Combat Camera"],
             options.Rows.Rows.Select(r => r.Label));
         // A new player's are the Enhanced preset's.
-        Assert.Equal(["Enhanced", "Extended", "3x", "Highest", "8x", "Smaller", "Video Out", "Brisk", "Smoother", "More Often", "Start Early",
+        Assert.Equal(["Enhanced", "Extended", "3x", "Highest", "8x", "Smaller", "Video Out", "Brisk", "Smoother", "Enhanced", "More Often", "Start Early",
                 "Enhanced"],
             options.Rows.Rows.Select(r => r.ValueName));
     }
@@ -127,7 +127,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         Assert.Equal(["Original", "Enhanced"], options.Rows.Rows[0].Values);
         ChangeRow(options, OptionsMenu.PresetLabel, 1);
         Assert.True(options.Changed);
-        Assert.Equal(["Enhanced", "Extended", "3x", "Highest", "8x", "Smaller", "Video Out", "Brisk", "Smoother", "More Often", "Start Early",
+        Assert.Equal(["Enhanced", "Extended", "3x", "Highest", "8x", "Smaller", "Video Out", "Brisk", "Smoother", "Enhanced", "More Often", "Start Early",
                 "Enhanced"],
             options.Rows.Rows.Select(r => r.ValueName));
         ChangeRow(options, OptionsMenu.PresetLabel, 1);
@@ -153,23 +153,27 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         ChangeRow(options, "Menu Size", -1);
         ChangeRow(options, "Pace", 1);
         ChangeRow(options, "Movement", 1);
+        ChangeRow(options, "Trek Camera", 1);
         ChangeRow(options, "Status Auras", 1);
         Assert.Equal("Custom", ValueOf(options, OptionsMenu.PresetLabel));
         ChangeRow(options, "Combat Turns", 1);
-        // Under Start Early the camera was Enhanced, which it's kept as: one row left.
+        // Under Start Early the combat camera was Enhanced, which it's kept as: one row left.
         Assert.Equal("Custom", ValueOf(options, OptionsMenu.PresetLabel));
-        ChangeRow(options, "Camera", 1);
+        ChangeRow(options, "Combat Camera", 1);
         Assert.Equal("Original", ValueOf(options, OptionsMenu.PresetLabel));
         Assert.Equal(Enhancements.Original, Enhancements.From(settings));
     }
 
     [Fact]
-    public void ThePresetCountsTheCameraAsStartEarlyShowsIt()
+    public void ThePresetCountsTheCombatCameraAsStartEarlyShowsIt()
     {
         var settings = new Settings();
-        // The Camera setting kept as Original for when Combat Turns is Original again: the row shows Enhanced, so the preset is too.
-        settings.Camera = HBHT.Core.Cameras.CameraStyle.Original;
+        // Combat Camera kept as Original for when Combat Turns is Original again: the row shows Enhanced, so the preset is too.
+        settings.CombatCamera = HBHT.Core.Cameras.CameraStyle.Original;
         Assert.Equal(EnhancementPreset.Enhanced, Enhancements.From(settings).Preset);
+        // Trek's is the player's under either, so it's a mix of their own.
+        settings.TrekCamera = HBHT.Core.Cameras.CameraStyle.Original;
+        Assert.Equal(EnhancementPreset.Custom, Enhancements.From(settings).Preset);
     }
 
     [Fact]
@@ -220,28 +224,59 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     }
 
     [Fact]
-    public void TheCameraRowSaysEnhancedUnderStartEarly()
+    public void TheCombatCameraRowSaysEnhancedUnderStartEarly()
     {
         var settings = OriginalSettings();
         var options = new OptionsMenu(settings, inGame: true);
         options.Point(2);
         options.Accept();
         var labels = options.Rows.Rows.Select(r => r.Label).ToList();
-        options.Point(labels.IndexOf("Camera"));
+        options.Point(labels.IndexOf("Combat Camera"));
         options.Change(1);
-        Assert.Equal(HBHT.Core.Cameras.CameraStyle.Enhanced, settings.Camera);
-        Assert.Equal("Enhanced", options.Rows.Rows[labels.IndexOf("Camera")].ValueName);
-        // Combat Turns to Start Early: the Camera row is Enhanced, which Start Early's director always is, and can't be changed; the
+        Assert.Equal(HBHT.Core.Cameras.CameraStyle.Enhanced, settings.CombatCamera);
+        Assert.Equal("Enhanced", options.Rows.Rows[labels.IndexOf("Combat Camera")].ValueName);
+        // Combat Turns to Start Early: the Combat Camera row is Enhanced, which Start Early's director always is, and can't be changed; the
         // setting is kept for when it's Original again.
         options.Point(labels.IndexOf("Combat Turns"));
         options.Change(1);
-        Assert.Equal(["Enhanced"], options.Rows.Rows[labels.IndexOf("Camera")].Values);
-        options.Point(labels.IndexOf("Camera"));
+        Assert.Equal(["Enhanced"], options.Rows.Rows[labels.IndexOf("Combat Camera")].Values);
+        options.Point(labels.IndexOf("Combat Camera"));
         options.Change(1);
-        Assert.Equal(HBHT.Core.Cameras.CameraStyle.Enhanced, settings.Camera);
+        Assert.Equal(HBHT.Core.Cameras.CameraStyle.Enhanced, settings.CombatCamera);
         options.Point(labels.IndexOf("Combat Turns"));
         options.Change(1);
-        Assert.Equal("Enhanced", options.Rows.Rows[labels.IndexOf("Camera")].ValueName);
+        Assert.Equal("Enhanced", options.Rows.Rows[labels.IndexOf("Combat Camera")].ValueName);
+    }
+
+    [Fact]
+    public void TrekAndConversationsKeepTheirOwnCameraUnderStartEarly()
+    {
+        var settings = new Settings();
+        var options = EnhancementsPage(settings);
+        Assert.Equal("Start Early", ValueOf(options, "Combat Turns"));
+        ChangeRow(options, "Trek Camera", 1);
+        Assert.Equal(("Original", "Enhanced"), (ValueOf(options, "Trek Camera"), ValueOf(options, "Combat Camera")));
+        var playing = SessionSettings.From(settings);
+        Assert.Equal((Cameras.CameraStyle.Original, Cameras.CameraStyle.Original, Cameras.CameraStyle.Enhanced),
+            (playing.TrekCamera, playing.DialogueCamera, playing.Camera));
+    }
+
+    [Fact]
+    public void AnOlderFilesOneCameraIsBothOfTheSettingsItBecame()
+    {
+        var path = Path.Combine(_saves, "camera.json");
+        Directory.CreateDirectory(_saves);
+        File.WriteAllText(path, """{"camera": "Original", "combatTurns": "StartEarly", "customEnhancements": {"combatTurns": "Original", "camera": "Enhanced"}}""");
+        var read = Settings.Load(path);
+        Assert.Equal((Cameras.CameraStyle.Original, Cameras.CameraStyle.Original), (read.TrekCamera, read.CombatCamera));
+        Assert.Equal((Cameras.CameraStyle.Enhanced, Cameras.CameraStyle.Enhanced),
+            (read.CustomEnhancements!.TrekCamera, read.CustomEnhancements.CombatCamera));
+        // Saved, it has the two, which are then the player's each.
+        read.TrekCamera = Cameras.CameraStyle.Enhanced;
+        read.Save(path);
+        Assert.DoesNotContain("\"camera\": \"", File.ReadAllText(path), StringComparison.Ordinal);
+        read = Settings.Load(path);
+        Assert.Equal((Cameras.CameraStyle.Enhanced, Cameras.CameraStyle.Original), (read.TrekCamera, read.CombatCamera));
     }
 
     [Fact]

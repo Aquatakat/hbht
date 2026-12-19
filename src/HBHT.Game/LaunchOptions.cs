@@ -199,7 +199,7 @@ public sealed class LaunchOptions(Dictionary<string, string> values)
         : null;
 
     /// <summary>
-    /// <c>--camera original|enhanced</c>: the options' Camera, for trek, a conversation and a battle alike. The cameras take nothing else
+    /// <c>--camera original|enhanced</c>: the options' Trek Camera and Combat Camera alike. The cameras take nothing else
     /// from the command line: their numbers are the code's (<see cref="Core.Cameras.TrekCameraTuning"/>, <see cref="Core.Combat.CameraTuning"/>,
     /// <see cref="Core.Cameras.DialogueTuning"/>).
     /// </summary>

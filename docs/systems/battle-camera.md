@@ -4,7 +4,7 @@ The reference for the enhanced battle camera, a finished system: the owner's rul
 
 ## 1. What it is
 
-The camera of every battle drawn from its recording: under Combat Turns: Start Early, whatever the Camera setting says, and under Camera: Enhanced with the original turns, drawn one action after another (section 13). Camera: Enhanced is the options' setting on the Enhancements page ([pause menu](pause-menu.md#options)); Camera: Original with the original turns is the original's own combat camera, stepped live ([cameras](cameras.md#the-combat-camera-processcombatcamera)), and what's shared with it, the stick read against the camera shown among it, is in [cameras](cameras.md#the-enhanced-battle-camera-camera-enhanced).
+The camera of every battle drawn from its recording: under Combat Turns: Start Early, whatever the setting says, and under Camera: Enhanced with the original turns, drawn one action after another (section 13). Camera: Enhanced is the options' Combat Camera on the Enhancements page ([pause menu](pause-menu.md#options)); Camera: Original with the original turns is the original's own combat camera, stepped live ([cameras](cameras.md#the-combat-camera-processcombatcamera)), and what's shared with it, the stick read against the camera shown among it, is in [cameras](cameras.md#the-enhanced-battle-camera-camera-enhanced).
 
 Plans are searched on a worker (`PlannerThread` 1, the default and what's played).
 

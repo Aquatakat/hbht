@@ -51,13 +51,13 @@ public sealed record SessionSettings
     /// <summary>A battle's camera (<see cref="CombatCamera.Style"/>): the original's, or the enhanced one.</summary>
     public CameraStyle Camera { get; init; }
 
-    /// <summary>A conversation's camera (<see cref="Trek.TrekLoop.DialogueCamera"/>), where a test or an old tape sets it apart from <see cref="Camera"/>; null, <see cref="Camera"/>'s.</summary>
+    /// <summary>A conversation's camera (<see cref="Trek.TrekLoop.DialogueCamera"/>), the Trek Camera setting's in the runtime; null, <see cref="Camera"/>'s, as tapes from before the cameras had a setting each have it.</summary>
     public CameraStyle? DialogueCamera { get; init; }
 
     /// <summary>The conversation camera's numbers, or null for its defaults, which the runtime always plays by.</summary>
     public DialogueTuning? DialogueTuning { get; init; }
 
-    /// <summary>Trek's camera (<see cref="Trek.TrekLoop.CameraStyle"/>): the Camera setting's in the runtime; a headless replay, a test or an old tape may set it apart.</summary>
+    /// <summary>Trek's camera (<see cref="Trek.TrekLoop.CameraStyle"/>): the Trek Camera setting's in the runtime; a headless replay, a test or an old tape may set it apart.</summary>
     public CameraStyle TrekCamera { get; init; }
 
     /// <summary>The trek camera's numbers (<see cref="TrekCameraTuning"/>), or null for its defaults, which the runtime always plays by: a headless replay's, a test's or an old tape's.</summary>
@@ -92,8 +92,9 @@ public sealed record SessionSettings
         Movement = settings.Movement,
         SpellAuras = settings.SpellAuras,
         CombatTurns = settings.CombatTurns,
-        Camera = settings.Camera,
-        TrekCamera = settings.Camera,
+        Camera = settings.CombatCamera,
+        DialogueCamera = settings.TrekCamera,
+        TrekCamera = settings.TrekCamera,
         UiLines = Math.Max(settings.UiLines, 1),
         WanderReach = Trek.Wanderers.ReachFor(settings.ObjectDistance),
     };

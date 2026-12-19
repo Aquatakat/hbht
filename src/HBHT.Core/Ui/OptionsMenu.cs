@@ -412,14 +412,15 @@ public sealed partial class OptionsMenu
                 v => s.UiFilter = Filters[v]),
             Choice("Pace", ["Original", "Brisk"], () => s.BriskPace ? 1 : 0, v => s.BriskPace = v == 1),
             Choice("Movement", ["Original", "Smoother"], () => (int)s.Movement, v => s.Movement = (Movement.MovementMode)v),
+            Choice("Trek Camera", ["Original", "Enhanced"], () => (int)s.TrekCamera, v => s.TrekCamera = (Cameras.CameraStyle)v),
             Choice("Status Auras", ["Original", "More Often"], () => s.SpellAuras == Combat.AuraTurns.EachCharacter ? 1 : 0,
                 v => s.SpellAuras = v == 1 ? Combat.AuraTurns.EachCharacter : Combat.AuraTurns.Battle),
             Choice("Combat Turns", ["Original", "Start Early"], () => (int)s.CombatTurns, v => s.CombatTurns = (Combat.CombatTurns)v),
-            // Under Start Early the battle's camera is always Camera: Enhanced, filming the drawing (its director), so the row says so and
+            // Under Start Early a battle's camera is always the enhanced one, filming the drawing (its director), so the row says so and
             // can't be changed.
             s.CombatTurns == Combat.CombatTurns.StartEarly
-                ? Choice("Camera", ["Enhanced"], () => 0, _ => { })
-                : Choice("Camera", ["Original", "Enhanced"], () => (int)s.Camera, v => s.Camera = (Cameras.CameraStyle)v),
+                ? Choice("Combat Camera", ["Enhanced"], () => 0, _ => { })
+                : Choice("Combat Camera", ["Original", "Enhanced"], () => (int)s.CombatCamera, v => s.CombatCamera = (Cameras.CameraStyle)v),
         ];
     }
 

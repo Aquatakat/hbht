@@ -1,8 +1,9 @@
 namespace HBHT.Core.Cameras;
 
 /// <summary>
-/// The Camera setting, on the options' Enhancements page: the original's cameras, or the port's enhanced ones. Under Enhanced a battle
-/// is filmed by <see cref="Combat.BattleCamera"/> and trek by <see cref="EnhancedTrekCamera"/>.
+/// What the Trek Camera and Combat Camera settings on the options' Enhancements page choose: the original's camera, or the port's
+/// enhanced one. Enhanced films a battle with <see cref="Combat.BattleCamera"/>, trek with <see cref="EnhancedTrekCamera"/> and a
+/// conversation with <see cref="DialogueCamera"/>.
 /// </summary>
 public enum CameraStyle
 {

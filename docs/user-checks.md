@@ -9,8 +9,4 @@ A check far into the story needn't be played to: Claude writes a save at the pla
 ## Open
 
 - **Updating an installed HBHT**. The portable zip's update was run here; the MSI's and Linux's weren't. Once beta 5 is out and beta 6 follows, update an MSI install of beta 5 from the title menu: a UAC prompt, the installer's progress bar alone, and HBHT starting again on beta 6, with the import and saves as they were. On Linux, the same from the tarball's folder. And once, with no network: the title shows the version alone, with no wait ([updates](systems/updates.md#replacing-the-files)).
-- **Left from the cleanup's checks**, each a moment's look in passing:
-  - Snow falls, and the sky changes as it starts and stops, as rain's does ([weather](systems/weather.md#on-the-records)).
-  - A cinematic played from the Theatre stops the music, which starts again after ([audio](systems/audio.md#music)).
-  - Holding the turn-view control turns the view, and a mouse click picks a conversation's choice ([pause menu](systems/pause-menu.md#controls)).
-  - F8 saves, and that save loads ([runtime](systems/runtime.md)).
+- **A mouse click picks a conversation's choice** ([pause menu](systems/pause-menu.md#controls)).

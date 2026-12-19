@@ -40,7 +40,8 @@ public sealed class LaunchSettings
             new Override<int>(options.UiLines, s => s.UiLines, (s, v) => s.UiLines = v),
             new Override<AuraTurns>(options.SpellAuras, s => s.SpellAuras, (s, v) => s.SpellAuras = v),
             new Override<CombatTurns>(options.CombatTurns, s => s.CombatTurns, (s, v) => s.CombatTurns = v),
-            new Override<CameraStyle>(options.Camera, s => s.Camera, (s, v) => s.Camera = v),
+            new Override<CameraStyle>(options.Camera, s => s.TrekCamera, (s, v) => s.TrekCamera = v),
+            new Override<CameraStyle>(options.Camera, s => s.CombatCamera, (s, v) => s.CombatCamera = v),
             new Override<MovementMode>(options.Movement, s => s.Movement, (s, v) => s.Movement = v),
         ];
         _pace = options.Pace;

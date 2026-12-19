@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using HBHT.Core.Movement;
 using HBHT.Core.Sky;
@@ -134,10 +135,16 @@ public sealed class Settings
     public Combat.CombatTurns CombatTurns { get; set; }
 
     /// <summary>
-    /// The Camera setting: the original's cameras, or the enhanced ones (<see cref="Cameras.CameraStyle"/>): a battle's played turn by
-    /// turn, and trek's (<see cref="Cameras.EnhancedTrekCamera"/>); under Start Early, Start Early chooses the battle's camera.
+    /// The Trek Camera setting: the original's camera in trek and in conversations, or the enhanced ones
+    /// (<see cref="Cameras.EnhancedTrekCamera"/>, <see cref="Cameras.DialogueCamera"/>).
     /// </summary>
-    public Cameras.CameraStyle Camera { get; set; }
+    public Cameras.CameraStyle TrekCamera { get; set; }
+
+    /// <summary>
+    /// The Combat Camera setting: the original's camera in a battle, or the enhanced one (<see cref="Combat.BattleCamera"/>). Under Start
+    /// Early a battle's is always the enhanced one, and this is kept for when the turns are the original's again.
+    /// </summary>
+    public Cameras.CameraStyle CombatCamera { get; set; }
 
     /// <summary>
     /// The Enhancements page's settings as the player last had them under Custom, kept as the Preset row steps off Custom so it can step
@@ -165,7 +172,7 @@ public sealed class Settings
     {
         try
         {
-            var settings = File.Exists(path) ? JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), PluginJson.Options) ?? new() : new();
+            var settings = File.Exists(path) ? Read(File.ReadAllText(path)) : new();
             // Older settings' line counts past 480 (720, 1080 and so on) were the window's own or under it: the window's own now.
             if (settings.WorldLines is not (0 or 240 or 480))
                 settings.WorldLines = 0;
@@ -175,6 +182,23 @@ public sealed class Settings
         {
             return new();
         }
+    }
+
+    /// <summary>
+    /// The settings in a file's text. Older ones had one <c>camera</c> for trek, conversations and battles, in the player's own and in
+    /// their Custom mix: both of the settings it became take its value.
+    /// </summary>
+    private static Settings Read(string json)
+    {
+        var node = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+        foreach (var kept in new[] { node as JsonObject, (node as JsonObject)?["customEnhancements"] as JsonObject })
+        {
+            if (kept?["camera"] is not { } camera)
+                continue;
+            kept.TryAdd("trekCamera", camera.DeepClone());
+            kept.TryAdd("combatCamera", camera.DeepClone());
+        }
+        return node.Deserialize<Settings>(PluginJson.Options) ?? new();
     }
 
     public void Save(string path)
