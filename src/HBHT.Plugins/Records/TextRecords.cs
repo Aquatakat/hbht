@@ -39,12 +39,20 @@ public sealed record FontRecord(
 
 /// <summary>
 /// One of the game's string tables (<c>RomString::Load</c>), numbered in the order they sit in the ROM,
-/// such as <c>aidyn:strings/5</c>, the menus' text. Engine code picks lines by position.
+/// such as <c>aidyn:strings/5</c>, the menus' text. The engine reads its own tables by their IDs (<see cref="Common"/>, <see cref="Combat"/>)
+/// and picks lines by position, so a mod changes what they say by patching them, and a table of its own is read only where a record names it.
 /// </summary>
 /// <remarks>
 /// Lines hold <c>\n</c> as a newline and <c>\xHH</c> as that character, as the game turns them when it
 /// loads the table. <c>%s</c> and <c>%d</c> are for the engine to fill in.
 /// </remarks>
-/// <param name="Key">What the table is for, such as <c>Common</c>.</param>
+/// <param name="Key">What the table is for, such as <c>Common</c>: a label, which nothing finds it by.</param>
 /// <param name="Lines">The table's lines, by position.</param>
-public sealed record StringsRecord(RecordId Id, string Key, IReadOnlyList<string> Lines);
+public sealed record StringsRecord(RecordId Id, string Key, IReadOnlyList<string> Lines)
+{
+    /// <summary>The menus' and the rest of the UI's text.</summary>
+    public static readonly RecordId Common = RecordId.Decimal(RecordTypes.Strings, 5);
+
+    /// <summary>The battle's text.</summary>
+    public static readonly RecordId Combat = RecordId.Decimal(RecordTypes.Strings, 8);
+}

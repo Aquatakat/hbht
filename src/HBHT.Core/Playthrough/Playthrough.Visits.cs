@@ -80,7 +80,7 @@ public sealed partial class Playthrough
             if (_shopped.TryGetValue(id, out var at) && party.Gold <= at)
                 continue;
             if (Model.Plugins.Get<ChunkRecord>(ChunkRecord.ChunkOf(id)).Object(id) is not NpcObject npc || !Near(id, npc, here, Options.ShopReach)
-                || Items.Shop.For(Model.Plugins.All<ShopRecord>(RecordTypes.Shop), npc.Entity) is not { } shop
+                || Model.Plugins.ShopOf(npc.Entity) is not { } shop
                 || !shop.Stock.Any(s => catalog[s.Item] is var item && item.Price * 3 / 2 <= gold && Outfitting.Gain(party, item) > Outfitting.Least))
                 continue;
             state ??= PlanState.From(Model, Game);

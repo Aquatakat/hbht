@@ -323,7 +323,7 @@ public sealed record LootDrop([property: RefersTo(RecordTypes.Item)] RecordId It
 /// A shop (<c>aidyn:shop/&lt;n&gt;</c>, by its position in the original's <c>ShopDB</c>): what a
 /// shopkeeper sells (<c>InitShop</c>). A shop has every item in stock without end.
 /// </summary>
-/// <param name="Shopkeeper">The entity who runs it. A script's shop command opens the shop of whoever is speaking; the first shop of theirs counts.</param>
+/// <param name="Shopkeeper">The entity who runs it. A script's shop command opens the shop of whoever is speaking, so a keeper runs one shop: validation refuses a second (<see cref="ShopIndex"/>).</param>
 /// <param name="Stock">
 /// What it sells, in order, each at its price times a multiplier. When an item is listed twice, the
 /// original multiplies the one entry's price again.

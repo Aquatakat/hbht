@@ -118,7 +118,7 @@ public sealed class ImportTests(Na10Import fixture)
         var flags = set.All<FlagRecord>(RecordTypes.Flag).ToList();
         // Of the funnel's 5627 less the 71 journal triggers, which the network keeps as its entries' flags, those with something to say
         // (FlagImporter.Says); the network's handles still run to 5555.
-        Assert.Equal((2750, 555), (flags.Count, flags.Count(f => f.Formula is not null)));
+        Assert.Equal((2724, 555), (flags.Count, flags.Count(f => f.Formula is not null)));
         Assert.Contains(flags, f => f.Label == "Brenna is in the party");
         var network = Core.Flags.FlagNetwork.Load(set);
         Assert.False(network.Get(5423));

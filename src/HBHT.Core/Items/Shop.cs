@@ -58,9 +58,6 @@ public sealed class Shop
     /// <summary>The barter factor (<c>gBarterFloat</c>): above 0 the shopkeeper has the better of it.</summary>
     public float Barter { get; }
 
-    /// <summary>The first shop the shopkeeper runs (<c>InitShop</c>), or null.</summary>
-    public static ShopRecord? For(IEnumerable<ShopRecord> shops, RecordId shopkeeper) => shops.FirstOrDefault(s => s.Shopkeeper == shopkeeper);
-
     /// <summary>
     /// Opens a shop (<c>InitShop</c>): stocks it, and sets the barter factor, which may cost a member
     /// Stamina.

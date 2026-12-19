@@ -48,6 +48,9 @@ public sealed class ModKeysTests(Na10Import fixture) : IDisposable
             // A chunk holds a cell no other chunk does.
             if (type.Name == RecordTypes.Chunk)
                 (copy["row"], copy["column"]) = (90, 90);
+            // A shop's keeper runs no other.
+            if (type.Name == RecordTypes.Shop)
+                copy["shopkeeper"] = Key(RecordTypes.Entity).ToString();
             records.Add(copy);
         }
         return PluginSet.Load([fixture.Data.Dir, _temp.Add(Mod, ["aidyn"], ("every.json", records.ToJsonString()))]);

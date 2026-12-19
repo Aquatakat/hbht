@@ -151,7 +151,6 @@ public sealed class QuestModel
 
         Track();
 
-        var shops = Plugins.All<ShopRecord>(RecordTypes.Shop).GroupBy(s => s.Shopkeeper).ToDictionary(g => g.Key, g => g.First());
         var opening = new List<PlayerAction>();
         foreach (var way in explorers.Value!.Event(GameEvents.GameStarted, null))
             opening.Add(Add(ActionKind.Event, null, null, way.Choices, [], way.Requires, way.Effects)!);
@@ -165,13 +164,13 @@ public sealed class QuestModel
             switch (o)
             {
                 case NpcObject npc when (npc.Flags & PartyFlags.Silent) == 0:
-                    AddScript(ActionKind.Talk, id, npc.Script, Presence(id, o.Visible, o.Enabled), npc.Used?.Flag, npc, shops);
+                    AddScript(ActionKind.Talk, id, npc.Script, Presence(id, o.Visible, o.Enabled), npc.Used?.Flag, npc);
                     break;
                 case ScriptObject play when camping is not null && o.Enabled is { Inverted: false } && campScenes.Contains(id):
                     AddCamp(id, play, chunk, camping);
                     break;
                 case ScriptObject play:
-                    AddScript(ActionKind.Play, id, play.Plays, Presence(id, o.Visible, o.Enabled), null, null, shops);
+                    AddScript(ActionKind.Play, id, play.Plays, Presence(id, o.Visible, o.Enabled), null, null);
                     break;
                 case ContainerObject container:
                     AddContainer(id, container);
@@ -439,8 +438,7 @@ public sealed class QuestModel
         return literals;
     }
 
-    private void AddScript(ActionKind kind, RecordId id, RecordId scriptId, List<Literal>? presence, RecordId? talked, NpcObject? npc,
-        Dictionary<RecordId, ShopRecord> shops)
+    private void AddScript(ActionKind kind, RecordId id, RecordId scriptId, List<Literal>? presence, RecordId? talked, NpcObject? npc)
     {
         if (presence is null || !Ways.TryGetValue(scriptId, out var result))
             return;
@@ -479,7 +477,7 @@ public sealed class QuestModel
                 continue;
             // A shop or training with someone who wanders is theirs (set_shopkeep); else the op's keeper's, their first shop.
             var keeper = npc?.Entity ?? way.Keeper;
-            if (keeper is not { } k || !shops.TryGetValue(k, out var shop))
+            if (keeper is not { } k || Plugins.ShopOf(k) is not { } shop)
                 continue;
             foreach (var stock in shop.Stock.Where(s => _keyItems.ContainsKey(s.Item)).DistinctBy(s => s.Item))
             {

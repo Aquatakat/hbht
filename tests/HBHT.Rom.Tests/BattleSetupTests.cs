@@ -84,7 +84,7 @@ public sealed class BattleSetupTests(Na10Import fixture)
     public void TheGoblinAmbushSparesThePartyAsItDid()
     {
         var game = Core.GameState.NewGame(Set);
-        var strings = Set.All<StringsRecord>(RecordTypes.Strings).Single(s => s.Key == "Combat");
+        var strings = Set.Get<StringsRecord>(StringsRecord.Combat);
         // The spared line, the combat strings' 0x74, is what a trigger on the ambush's battle.lost holds, under Alaron's portrait.
         var line = Assert.Single(Set.All<TriggerRecord>(RecordTypes.Trigger)
             .Where(t => t.On == BattleEvents.Lost && t.Subject == RecordId.Decimal(RecordTypes.Flag, 978))

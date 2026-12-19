@@ -153,11 +153,16 @@ public sealed class PakSaves
         {
             if (!IsBase(flag))
                 problems.Add($"{flag} is a mod's, which the original doesn't save.");
+            else if (EngineNumbers.Of(flag) is not null)
+                continue;
             else if (Number(flag) is var n and < PakSave.FlagBits)
                 flags.Add(n);
             else
                 problems.Add($"{flag} isn't a plain flag, which is all the original saves.");
         }
+        // 1.0's numbers as they are now, whatever bits of them an older save still has: the port doesn't keep them in flags (ADR 0046).
+        var falls = Math.Max(Array.IndexOf(Falls, save.Weather?.Precipitation), 0);
+        flags.UnionWith(OriginalNumbers.Flags(save.Time, falls, IsBase(chunk.Terrain) ? Number(chunk.Terrain) : 0));
 
         var alaron = members[0];
         var name = alaron.Name ?? _plugins.TryGet<EntityRecord>(alaron.Entity)?.Name ?? "Alaron";
@@ -219,7 +224,7 @@ public sealed class PakSaves
             Reserved = reserved,
             KeyGear = keyGear,
             Weather = save.Weather is { } w
-                ? new PakWeather((int)(w.Intensity * 1000), (int)(w.Fog * 1000), (int)(w.Storm * 1000), Array.IndexOf(Falls, w.Precipitation) is var p and >= 0 ? p : 0)
+                ? new PakWeather((int)(w.Intensity * 1000), (int)(w.Fog * 1000), (int)(w.Storm * 1000), falls)
                 : new PakWeather(0, 0, 0, 0),
             Chart = PakChart.Of([.. save.Memories.Select(m => Memory(m, problems)).OfType<CheckpointMemory>()]),
         };

@@ -1,39 +1,18 @@
-using HBHT.Plugins;
-using HBHT.Plugins.Records;
 using HBHT.Rom.Db;
 
 namespace HBHT.Rom.Quests;
-
-/// <summary>A run of plain flags that engine code writes, rather than any data.</summary>
-/// <param name="Bits">How many flags hold the value, least significant bit first.</param>
-/// <param name="Reads">The condition op that reads the number itself, which formulas over the run become (ADR 0046), or null for none.</param>
-public sealed record EngineFlagRange(ushort First, int Bits, string Description, ScriptOp.Check? Reads = null)
-{
-    public ushort Last => (ushort)(First + Bits - 1);
-}
 
 /// <summary>A flag engine code names directly.</summary>
 public sealed record EngineFlag(ushort Flag, string Description);
 
 /// <summary>
 /// The flags engine code names directly, from the decomp and checked against 1.0's code. These are
-/// facts the importer carries itself (ADR 0008 layer 1). Tables the code segment holds are read
+/// facts the importer carries itself (ADR 0008 layer 1). The runs of flags it keeps its numbers in are
+/// <see cref="Plugins.EngineNumbers"/>. Tables the code segment holds are read
 /// from the ROM instead: see <see cref="EngineTables"/>.
 /// </summary>
 public static class EngineFlags
 {
-    // The runs of flags the engine writes its state into (SetFlagArray_on_Time, set_weather_flags
-    // and set_terrain_flags). The importer makes a formula over one a comparison with the number (ADR 0046).
-    public static EngineFlagRange MoonPhase { get; } = new(2299, 2, "Moon phase", new ScriptOp.CheckWorld(WorldValue.MoonPhase));
-    public static EngineFlagRange TimeOfDay { get; } = new(2301, 3, "Time of day", new ScriptOp.CheckWorld(WorldValue.PartOfDay));
-    public static EngineFlagRange DayOfSeason { get; } = new(2304, 6, "Day of the season", new ScriptOp.CheckWorld(WorldValue.DayOfSeason));
-    public static EngineFlagRange Season { get; } = new(2310, 3, "Season", new ScriptOp.CheckWorld(WorldValue.Season));
-    public static EngineFlagRange DayOfWeek { get; } = new(2313, 3, "Day of the week", new ScriptOp.CheckWorld(WorldValue.DayOfWeek));
-    public static EngineFlagRange Week { get; } = new(2316, 3, "Week of the season", new ScriptOp.CheckWorld(WorldValue.Week));
-    public static EngineFlagRange Rain { get; } = new(2319, 2, "Rain", new ScriptOp.CheckWorld(WorldValue.Precipitation));
-    // Four flags for 28 terrain types, so types from 16 on wrap round. No formula reads them.
-    public static EngineFlagRange Terrain { get; } = new(2321, 4, "Terrain type");
-
     /// <summary>Set when a flag with a journal entry turns on (<c>set_journalentry_flag</c>).</summary>
     public const ushort NewJournalEntry = 3617;
 
@@ -45,29 +24,6 @@ public static class EngineFlags
 
     /// <summary>Camping can be ambushed while set (<c>get_ranger_camping_bool</c>).</summary>
     public const ushort CampAmbushes = 5004;
-
-    /// <summary>
-    /// Runs of flags for the party's best stats and skills, which derived flags read, but which 1.0 never writes:
-    /// <c>Flags.SyncPartyStat</c> (<c>0x8001f9b0</c>) and <c>Flags.SyncPartySkill</c> (<c>0x8001fac8</c>) work out the highest modified
-    /// value among the living members, but look the run up in their tables (<c>0x800daf04</c> and <c>0x800daf2c</c>: the first flag, the last, the number as last written, and the stat or skill) with a count of 0 (<c>0x8001fb0c</c>), so the lookup always
-    /// fails. None is set in any checkpoint. The port reads the numbers, the user's choice.
-    /// </summary>
-    public static IReadOnlyList<EngineFlagRange> Best { get; } =
-    [
-        new(2325, 5, "Party's best Intelligence", new ScriptOp.CheckBestStat(RecordId.Decimal(RecordTypes.Stat, 0))),
-        new(2330, 5, "Party's best Willpower", new ScriptOp.CheckBestStat(RecordId.Decimal(RecordTypes.Stat, 1))),
-        new(2335, 5, "Party's best Endurance", new ScriptOp.CheckBestStat(RecordId.Decimal(RecordTypes.Stat, 3))),
-        new(2340, 5, "Party's best Dexterity", new ScriptOp.CheckBestStat(RecordId.Decimal(RecordTypes.Stat, 2))),
-        new(2345, 5, "Party's best Strength", new ScriptOp.CheckBestStat(RecordId.Decimal(RecordTypes.Stat, 4))),
-        new(2350, 5, "Party's best Mechanic", new ScriptOp.CheckBestSkill(RecordId.Decimal(RecordTypes.Skill, 4))),
-        new(2355, 5, "Party's best Thief", new ScriptOp.CheckBestSkill(RecordId.Decimal(RecordTypes.Skill, 8))),
-        new(2360, 5, "Party's best Loremaster", new ScriptOp.CheckBestSkill(RecordId.Decimal(RecordTypes.Skill, 3))),
-        new(2365, 5, "Party's best Wizard", new ScriptOp.CheckBestSkill(RecordId.Decimal(RecordTypes.Skill, 11))),
-    ];
-
-    /// <summary>Every number 1.0 keeps in a run of flags (<c>gameStateFunnel.cpp</c>).</summary>
-    public static IReadOnlyList<EngineFlagRange> Numbers { get; } =
-        [MoonPhase, TimeOfDay, DayOfSeason, Season, DayOfWeek, Week, Rain, Terrain, .. Best];
 
     /// <summary>
     /// Winning a battle with one of these entities in its first four enemy slots sets the flag
