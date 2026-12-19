@@ -66,6 +66,8 @@ public sealed class ModSession
     private bool _questsAreOld = true;
     private CancellationTokenSource? _catchingUp;
     private SessionCheck? _check;
+    // What the mod makes of the records asked about since each last changed.
+    private readonly Dictionary<RecordId, RecordChange?> _changes = [];
 
     private ModSession(string pluginsFolder, ModProject? mod, PluginSet plugins)
     {
@@ -140,6 +142,19 @@ public sealed class ModSession
 
     /// <summary>The problems in <see cref="Plugins"/>, as far as they've been checked.</summary>
     public SessionCheck Check => _check ??= new SessionCheck(_checks.Report(), _checks.Left);
+
+    /// <summary>Everything the mod says, saved or not, against what's beneath it, record by record (<see cref="ModChanges"/>). Empty with no mod open.</summary>
+    public IReadOnlyList<RecordChange> Changes => Mod is null ? [] : [.. Plugins.Touched.OrderBy(id => id, PluginCatalog.InOrder).Select(ChangeTo).OfType<RecordChange>()];
+
+    /// <summary>What the mod makes of a record, or null for one it says nothing of. Its values are the plugins' own: read them, don't change them.</summary>
+    public RecordChange? ChangeTo(RecordId id)
+    {
+        if (Mod is not { } mod || !Plugins.Sources(id).Any(s => s.Plugin.Manifest.Id == mod.Id) || Plugins.GetJson(id) is not { } now)
+            return null;
+        if (!_changes.TryGetValue(id, out var change))
+            _changes[id] = change = ModChanges.Between(id, mod.Beneath.GetJson(id), now);
+        return change;
+    }
 
     /// <summary>Whether the mod has edits that aren't saved, as a new one has.</summary>
     public bool HasUnsaved => Mod?.Unsaved.Count > 0;
@@ -216,6 +231,7 @@ public sealed class ModSession
             _checks = new PluginSet.SetChecks(plugins);
             _checks.Check([.. plugins.Ids.Where(id => plugins.Sources(id).Count > 0)]);
             (_check, _questsAreOld) = (null, true);
+            _changes.Clear();
             return Tell(new SessionChange(why, what, [], Assets: true, Everything: true));
         }
         var assets = change.Named.Any(n => RecordTypes.ClassOf(n.Type) is null && n.Type != RecordTypes.MapObject);
@@ -229,6 +245,8 @@ public sealed class ModSession
         // The mod's own records first. Where an edit affects very many others, as one to the battle rules might, they're left for later.
         _checks.Check([.. affected.OrderBy(id => change.Records.Contains(id) ? 0 : 1).Take(change.Records.Count + MostAtOnce)]);
         (Plugins, Catalog, _check) = (plugins, catalog, null);
+        foreach (var id in change.Records)
+            _changes.Remove(id);
         _questsAreOld |= !nothing;
         var records = change.Records.OrderBy(id => id, PluginCatalog.InOrder).ToList();
         return Tell(new SessionChange(why, what, records, assets));
@@ -366,6 +384,12 @@ public sealed class ModSession
         if (!mod.Remove(id))
             throw new ModEditException($"The mod doesn't touch {id}.");
     });
+
+    /// <summary>
+    /// Makes a field of a record, or an element of a keyed list, what it is without the mod, as one step (<see cref="ModChanges.SetBack"/>). The whole
+    /// record goes back by <see cref="Remove"/>.
+    /// </summary>
+    public SessionChange SetBack(RecordId id, string path) => Edit($"Set back {path} of {NameOf(id)}", mod => ModChanges.SetBack(mod, id, path));
 
     /// <summary>A record as a step's words name it: "Flames (aidyn:spell/0x0303)", or its ID alone.</summary>
     private string NameOf(RecordId id, JsonObject? json = null)

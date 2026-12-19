@@ -93,6 +93,8 @@ public sealed partial class PluginSet
     // By record, then setter path (FieldConflict.Path), the plugins that set it, in load order.
     private readonly Dictionary<RecordId, Dictionary<string, List<string>>> _setters;
     private readonly Dictionary<RecordId, string> _definedBy;
+    // By record, then setter path, the plugin that added a keyed list's element, for those the record's definer didn't have.
+    private readonly Dictionary<RecordId, Dictionary<string, string>> _addedBy;
     // By record a plugin patched, its lists as last written whole, which later plugins' list operations anchor to (ListOps).
     private readonly Dictionary<RecordId, ListOps.Layouts> _layouts;
     private readonly Dictionary<string, int> _loadIndex;
@@ -113,7 +115,7 @@ public sealed partial class PluginSet
         Plugins = plugins;
         (_loadProblems, _lost) = (problems, lost);
         _loadIndex = IndexOf(plugins);
-        (_lazy, _setters, _definedBy, _layouts, _sources, _earlier) = ([], [], [], [], [], []);
+        (_lazy, _setters, _definedBy, _addedBy, _layouts, _sources, _earlier) = ([], [], [], [], [], [], []);
     }
 
     /// <summary>A set with one more plugin, before that's merged. What the dictionaries hold is the other set's until it's written to (<c>Own</c>).</summary>
@@ -124,7 +126,8 @@ public sealed partial class PluginSet
         _loadIndex = IndexOf(Plugins);
         _below = below;
         _lazy = below._lazy;
-        (_setters, _definedBy, _layouts, _sources, _earlier) = (new(below._setters), new(below._definedBy), new(below._layouts), new(below._sources), new(below._earlier ?? []));
+        (_setters, _definedBy, _addedBy, _layouts, _sources, _earlier) =
+            (new(below._setters), new(below._definedBy), new(below._addedBy), new(below._layouts), new(below._sources), new(below._earlier ?? []));
     }
 
     private static Dictionary<string, int> IndexOf(IReadOnlyList<Plugin> plugins) =>
@@ -366,7 +369,7 @@ public sealed partial class PluginSet
     }
 
     /// <summary>Whether a setter path is <paramref name="enclosing"/> or in it; every path is in the whole record, <c>""</c>.</summary>
-    private static bool IsIn(string path, string enclosing) => enclosing.Length == 0
+    internal static bool IsIn(string path, string enclosing) => enclosing.Length == 0
         || path.StartsWith(enclosing, StringComparison.Ordinal) && (path.Length == enclosing.Length || path[enclosing.Length] is '.' or '[');
 
     /// <summary>
@@ -583,7 +586,8 @@ public sealed partial class PluginSet
     /// The plugins that set a field of the record, in load order, the definer among them. The last one's value holds.
     /// <paramref name="path"/> is a field, at any depth, or through a keyed list an element or a field in one, as
     /// <see cref="FieldConflict.Path"/> spells them; what set an enclosing path counts too, so <c>objects[12].position</c>
-    /// lists whoever set the position, added or removed object 12, or replaced the list.
+    /// lists whoever set the position, added or removed object 12, or replaced the list. An element a plugin added to another's record is that
+    /// plugin's: whoever set the list before it didn't set anything of the element.
     /// </summary>
     public IReadOnlyList<string> Setters(RecordId id, string path)
     {
@@ -604,10 +608,13 @@ public sealed partial class PluginSet
             }
         }
         var plugins = new HashSet<string>(StringComparer.Ordinal);
+        var added = _addedBy.GetValueOrDefault(id);
         foreach (var ancestor in Ancestors(path))
         {
             foreach (var plugin in (paths.GetValueOrDefault(ancestor) ?? []).Concat(paths.GetValueOrDefault(ancestor + ListOps.SetterSuffix) ?? []))
                 plugins.Add(plugin);
+            if (added?.GetValueOrDefault(ancestor) is { } by)
+                plugins.RemoveWhere(p => LoadIndex(p) < LoadIndex(by));
         }
         return InLoadOrder(plugins);
     }
@@ -976,16 +983,17 @@ public static class MergePatch
     /// which names the path too. The rest has merged by then, so <paramref name="target"/>, <paramref name="layouts"/> and what was touched are
     /// no use: hand it copies.
     /// </summary>
+    /// <param name="added">Told the path of each keyed list's element the patch adds, which <paramref name="touched"/> is too.</param>
     public static bool TryApply(JsonObject target, JsonObject patch, Type? type, Action<string> touched, string? plugin, ListOps.Layouts? layouts,
-        out IReadOnlyList<(string Path, string Message)> problems)
+        out IReadOnlyList<(string Path, string Message)> problems, Action<string>? added = null)
     {
-        var merger = new Merger(touched, plugin, layouts ?? new ListOps.Layouts());
+        var merger = new Merger(touched, added, plugin, layouts ?? new ListOps.Layouts());
         merger.Apply(target, patch, type, "", null);
         problems = merger.Problems;
         return merger.Problems.Count == 0;
     }
 
-    private sealed class Merger(Action<string> touched, string? plugin, ListOps.Layouts layouts)
+    private sealed class Merger(Action<string> touched, Action<string>? added, string? plugin, ListOps.Layouts layouts)
     {
         /// <summary>What can't be merged, by setter path.</summary>
         public List<(string Path, string Message)> Problems { get; } = [];
@@ -1051,9 +1059,9 @@ public static class MergePatch
             }
         }
 
-        private void ApplyElement(JsonArray existing, JsonNode? element, RecordSchema.KeyedList keyed, string path)
+        private void ApplyElement(JsonArray existing, JsonNode? patch, RecordSchema.KeyedList keyed, string path)
         {
-            if (element is not JsonObject o || keyed.KeyOf(o) is not { } key)
+            if (patch is not JsonObject o || keyed.KeyOf(o) is not { } key)
                 throw new InvalidDataException($"{path} is a list keyed by {keyed.Describe}: each element of a patch is an object with {(keyed.Keys.Count == 1 ? "it" : "them")}.");
             var elementPath = $"{path}[{key}]";
             var at = -1;
@@ -1072,9 +1080,10 @@ public static class MergePatch
             }
             else if (at < 0)
             {
-                var added = (JsonObject)o.DeepClone();
-                added.Remove(RemoveField);
-                existing.Add(added);
+                var element = (JsonObject)o.DeepClone();
+                element.Remove(RemoveField);
+                existing.Add(element);
+                added?.Invoke(elementPath);
             }
             else if (Rekinds(keyed.ElementType, (JsonObject)existing[at]!, o))
             {

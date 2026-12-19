@@ -90,9 +90,37 @@ public sealed class PluginSetTests : IDisposable
         Assert.Equal(["aidyn", "mymod"], set.Setters(id, "objects[0].reach"));
         Assert.Equal(["aidyn"], set.Setters(id, "objects[0].kind"));
         Assert.Equal(["aidyn", "mymod"], set.Setters(id, "objects[1]"));
-        Assert.Equal(["aidyn", "mymod"], set.Setters(id, "objects[mymod:rest].position"));
+        // What a mod added is its own, though the list is the base's.
+        Assert.Equal(["mymod"], set.Setters(id, "objects[mymod:rest]"));
+        Assert.Equal(["mymod"], set.Setters(id, "objects[mymod:rest].position"));
         Assert.Equal(["aidyn"], set.Setters(id, "objects"));
         Assert.Empty(set.Conflicts);
+    }
+
+    [Fact]
+    public void AnElementAModAddsIsItsOwnAndThenOfThoseWhoPatchIt()
+    {
+        var set = PluginSet.Load([
+            _temp.Add("aidyn", null, ("chunks.json", MapWithThreeObjects)),
+            _temp.Add("one", ["aidyn"], ("map.json", """
+                { "patch": "aidyn:chunk/0/I08", "objects": [{ "type": "savePoint", "index": "one:rest", "position": [9, 0, 9], "radius": 2 }, { "index": 2, "radius": 4 }] }
+                """)),
+            _temp.Add("two", ["one"], ("map.json", """
+                { "patch": "aidyn:chunk/0/I08", "objects": [{ "index": "one:rest", "radius": 3 }, { "type": "savePoint", "index": "two:rest", "position": [0, 0, 0], "radius": 1 }] }
+                """)),
+        ]);
+        var id = RecordId.Parse("aidyn:chunk/0/I08");
+        Assert.Equal(["one"], set.Setters(id, "objects[one:rest].position"));
+        Assert.Equal(["one", "two"], set.Setters(id, "objects[one:rest].radius"));
+        Assert.Equal(["two"], set.Setters(id, "objects[two:rest].radius"));
+        Assert.Equal(["aidyn", "one"], set.Setters(id, "objects[2].radius"));
+
+        // One more plugin over a loaded set says the same, and leaves the set beneath as it was.
+        var below = PluginSet.LoadWithProblems(set.Plugins.Take(2).Select(p => p.Directory));
+        var over = below.With(set.Plugins[2]);
+        Assert.Equal(["two"], over.Setters(id, "objects[two:rest]"));
+        Assert.Equal(["one", "two"], over.Setters(id, "objects[one:rest].radius"));
+        Assert.Equal(["one"], below.Setters(id, "objects[one:rest].radius"));
     }
 
     [Fact]

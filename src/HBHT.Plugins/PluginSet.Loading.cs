@@ -495,8 +495,8 @@ public sealed partial class PluginSet
         // original rather than copied, so it costs little.
         var merged = (JsonObject)target.DeepClone();
         var layouts = _layouts.TryGetValue(id, out var written) ? written.Clone() : new ListOps.Layouts();
-        var touched = new List<string>();
-        if (!MergePatch.TryApply(merged, patch, type, touched.Add, pluginId, layouts, out var problems))
+        var (touched, added) = (new List<string>(), new List<string>());
+        if (!MergePatch.TryApply(merged, patch, type, touched.Add, pluginId, layouts, out var problems, added.Add))
         {
             foreach (var (path, message) in problems)
                 Refuse(message, path, follows: _lost.HasElementAt(id, path));
@@ -507,6 +507,8 @@ public sealed partial class PluginSet
         _layouts[id] = layouts;
         if (_earlier is { } earlier)
             Own(earlier, _below?._earlier, id, versions => [.. versions]).Add(target);
+        foreach (var path in added)
+            Own(_addedBy, _below?._addedBy, id, theirs => new(theirs))[path] = pluginId;
         NoteSource(file, index, id, isPatch: true, touched, patch);
 
         // The elements the patch would have added to the record's keyed lists.

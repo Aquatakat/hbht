@@ -124,6 +124,8 @@ public sealed class ModProjectFuzzTests(Na10Import fixture) : IDisposable
                 mod.Set(id, want);
                 wanted[id] = want;
                 Same(want, mod.GetJson(id)!, id, seed);
+                if (random.Next(4) == 0)
+                    BackOneByOne(mod, id, random, seed);
                 if (random.Next(8) == 0)
                 {
                     Assert.True(mod.Undo() == (mod.Redoable is not null));
@@ -172,6 +174,38 @@ public sealed class ModProjectFuzzTests(Na10Import fixture) : IDisposable
             Same((JsonObject)beneath.GetJson(id)!, bare.GetJson(id)!, id, seed);
             Assert.DoesNotContain(bare.Sources(id), s => s.Plugin.Manifest.Id == "mod");
         }
+    }
+
+    /// <summary>
+    /// Every change the mod makes to a record set back on its own, in any order: each leaves just the others, and the last leaves the mod saying nothing
+    /// of it. Then it's all undone.
+    /// </summary>
+    private static void BackOneByOne(ModProject mod, RecordId id, Random random, int seed)
+    {
+        if (ModChanges.Of(mod, id) is not { Kind: ChangeKind.Changed } change)
+            return;
+        var files = mod.Snapshot().Files!;
+        var steps = 0;
+        while (change.Fields.Count > 0)
+        {
+            var back = change.Fields[random.Next(change.Fields.Count)];
+            ModChanges.SetBack(mod, id, back.Path);
+            steps++;
+            var left = ModChanges.Of(mod, id)?.Fields ?? [];
+            Assert.True(change.Fields.Where(f => f != back).Select(Line).Order(StringComparer.Ordinal).SequenceEqual(left.Select(Line).Order(StringComparer.Ordinal)),
+                $"Seed {seed}, {id}: with {Line(back)} set back,\n{string.Join('\n', change.Fields.Select(Line))}\nbecame\n{string.Join('\n', left.Select(Line))}");
+            if (left.Count == 0)
+                break;
+            change = change with { Fields = left };
+        }
+        Assert.True(mod.FilesOf(id).Count == 0 || steps == 0, $"Seed {seed}: {id} has nothing left to set back, but {string.Join(", ", mod.FilesOf(id))} still has it.");
+        Same(mod.GetJsonBeneath(id)!, mod.GetJson(id)!, id, seed);
+        for (; steps > 0; steps--)
+            Assert.True(mod.Undo());
+        var again = mod.Snapshot().Files!;
+        Assert.True(files.Count == again.Count && files.All(f => again[f.Key].AsSpan().SequenceEqual(f.Value)));
+
+        static string Line(FieldChange f) => $"{f.Path} {f.Kind} {f.Beneath?.ToJsonString()} => {f.Now?.ToJsonString()}";
     }
 
     /// <summary>Some of a record's fields as they were.</summary>
