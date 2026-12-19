@@ -20,6 +20,8 @@ public sealed class EditorGame
     private readonly PluginSet _plugins;
     /// <summary>The party as it was loaded, which resetting it goes back to.</summary>
     private SaveParty _loadedParty;
+    /// <summary>The game as it started, written out, to tell whether anything has happened in it since.</summary>
+    private string _started = "";
 
     /// <summary>A new game. Throws if the plugins are older than the records a game needs.</summary>
     public EditorGame(PluginSet plugins)
@@ -28,14 +30,47 @@ public sealed class EditorGame
         Game = GameState.NewGame(plugins);
         _loadedParty = Game.SaveParty();
         Sky = SkyOver(Game);
+        _started = SaveFile.Serialize(Game.Save());
     }
+
+    /// <summary>
+    /// A game going on over other plugins, those it's played over after an edit: its flags, its party and where it stands, saved and loaded.
+    /// What it couldn't keep is in <see cref="Lost"/>. Throws as a new game does.
+    /// </summary>
+    private EditorGame(PluginSet plugins, EditorGame was)
+    {
+        _plugins = plugins;
+        // They're the plugins that are open, whatever it was saved with.
+        var save = was.Game.Save() with { Plugins = [] };
+        var lost = new List<string>();
+        if (save.Place is { } place && (plugins.TryGet<MapSetRecord>(place.MapSet) is null || ChunkRecord.CellOf(place.Chunk) is not { } cell
+            || plugins.ChunkAt(place.MapSet, cell.Row, cell.Column) is null))
+        {
+            lost.Add($"There's no {place.Chunk} in {place.MapSet} any more, where it stood, so it's back where a new game starts.");
+            save = save with { Place = null };
+        }
+        Game = GameState.Load(plugins, save);
+        lost.AddRange(Game.Problems);
+        Lost = lost;
+        Sky = SkyOver(Game);
+        (Name, IsNewGame, Check, Console, _loadedParty) = (was.Name, was.IsNewGame, was.Check, was.Console, was._loadedParty);
+    }
+
+    /// <summary>What the game had that an edit to the plugins left it without, such as a flag whose record is gone.</summary>
+    public IReadOnlyList<string> Lost { get; } = [];
 
     /// <summary>
     /// A new game over the plugins, or where a mod's mistake keeps one from starting, over those without problems, else the base game alone. The
     /// note says when mods are left out and why, and when there's no game at all, which leaves it null.
     /// </summary>
-    public static (EditorGame? Game, string? Note) Over(PluginSet plugins, ValidationReport report)
+    /// <param name="was">
+    /// The game before an edit to the plugins, which goes on over them. A new game nothing has happened in starts again, so that what a new
+    /// game is made of can be edited.
+    /// </param>
+    public static (EditorGame? Game, string? Note) Over(PluginSet plugins, ValidationReport report, EditorGame? was = null)
     {
+        if (was is { IsNewGame: true } && SaveFile.Serialize(was.Game.Save()) == was._started)
+            was = null;
         var mods = plugins.Plugins.Select(p => p.Manifest.Id).Where(id => id != RecordId.BaseNamespace).ToList();
         var broken = report.All.Select(p => p.Plugin).Distinct().Intersect(mods).ToList();
         Exception? first = null;
@@ -46,9 +81,15 @@ public sealed class EditorGame
                 continue;
             try
             {
-                var game = new EditorGame(first is null ? plugins : plugins.Without(without));
+                var over = first is null ? plugins : plugins.Without(without);
+                var game = was is null ? new EditorGame(over) : new EditorGame(over, was);
                 var left = mods.Except(game.Plugins.Plugins.Select(p => p.Manifest.Id));
-                return (game, first is null ? null : $"A new game can't start with these mods ({first.Message}), so the editor's game plays without {string.Join(", ", left)}.");
+                List<string> notes = [];
+                if (first is not null)
+                    notes.Add($"A new game can't start with these mods ({first.Message}), so the editor's game plays without {string.Join(", ", left)}.");
+                if (game.Lost.Count > 0)
+                    notes.Add($"The editor's game couldn't keep everything: {string.Join(" ", game.Lost.Take(3))}{(game.Lost.Count > 3 ? $" And {game.Lost.Count - 3} more." : "")}");
+                return (game, notes.Count == 0 ? null : string.Join('\n', notes));
             }
             catch (Exception e)
             {
@@ -163,6 +204,7 @@ public sealed class EditorGame
         Sky = SkyOver(game);
         _loadedParty = game.SaveParty();
         (Name, IsNewGame, Console) = (name, isNew, null);
+        _started = SaveFile.Serialize(game.Save());
     }
 
     /// <summary>The sky of the chunk the game stands in, chosen at once, as a save's or a new game's start chooses it.</summary>

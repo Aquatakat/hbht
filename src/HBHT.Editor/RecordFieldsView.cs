@@ -7,7 +7,7 @@ namespace HBHT.Editor;
 
 /// <summary>
 /// A record's merged JSON as a tree, with the plugins that set each top-level field. Branches are
-/// filled in when first expanded, and long lists come in pages. A field naming a record is a link:
+/// filled in when first expanded, a moment after the click, as a Tree makes no items during one, and long lists come in pages. A field naming a record is a link:
 /// double-click it to open that record.
 /// </summary>
 public partial class RecordFieldsView : Tree
@@ -35,8 +35,9 @@ public partial class RecordFieldsView : Tree
         ItemCollapsed += OnItemCollapsed;
         ItemActivated += () =>
         {
+            // Once the click is over, as what it opens may be shown in this tree.
             if (GetSelected()?.GetMetadata(1).AsString() is { Length: > 0 } text && RecordId.TryParse(text, out var id))
-                Opened?.Invoke(id);
+                Callable.From(() => Opened?.Invoke(id)).CallDeferred();
         };
     }
 
@@ -45,7 +46,55 @@ public partial class RecordFieldsView : Tree
 
     /// <param name="setBy">The plugins that set a top-level field, in load order.</param>
     /// <param name="exists">Whether a record or asset is there to open, for how its links are drawn.</param>
-    public void Show(JsonObject? record, Func<string, IReadOnlyList<string>> setBy, Func<RecordId, bool> exists)
+    /// <param name="followsEdit">Whether it's what's shown already, after an edit: what's open stays open, and the list where it was scrolled to.</param>
+    public void Show(JsonObject? record, Func<string, IReadOnlyList<string>> setBy, Func<RecordId, bool> exists, bool followsEdit = false)
+    {
+        var open = followsEdit && GetRoot() is { } was ? Expanded(was) : [];
+        var selected = followsEdit && GetSelected() is { } picked ? PathOf(picked) : null;
+        var scroll = followsEdit ? ScrollBar()?.Value ?? 0 : 0;
+        Fill(record, setBy, exists);
+        if (!followsEdit)
+            return;
+        // Outer ones come first.
+        foreach (var path in open)
+        {
+            if (At(path) is { } item)
+            {
+                Fill(item);
+                item.Collapsed = false;
+            }
+        }
+        if (selected is not null && At(selected) is { } again)
+            again.Select(0);
+        // Once the items have been laid out, which is when the bar knows how far it goes.
+        Callable.From(() => ScrollBar()?.SetDeferred(Godot.Range.PropertyName.Value, scroll)).CallDeferred();
+    }
+
+    private VScrollBar? ScrollBar() => GetChildren(includeInternal: true).OfType<VScrollBar>().FirstOrDefault();
+
+    /// <summary>The items that are open, by the fields that lead to them.</summary>
+    private static List<string[]> Expanded(TreeItem of)
+    {
+        var open = new List<string[]>();
+        foreach (var item in of.GetChildren().Where(i => !i.Collapsed && i.GetFirstChild() is not null))
+        {
+            open.Add(PathOf(item));
+            open.AddRange(Expanded(item));
+        }
+        return open;
+    }
+
+    private static string[] PathOf(TreeItem item)
+    {
+        var path = new List<string>();
+        for (var at = item; at.GetParent() is { } parent; at = parent)
+            path.Insert(0, at.GetText(0));
+        return [.. path];
+    }
+
+    private TreeItem? At(string[] path) => path.Aggregate(GetRoot(), (at, name) => at?.GetChildren().FirstOrDefault(c => c.GetText(0) == name)!);
+
+    private void Fill(JsonObject? record, Func<string, IReadOnlyList<string>> setBy, Func<RecordId, bool> exists)
     {
         Clear();
         _pending.Clear();
@@ -127,7 +176,14 @@ public partial class RecordFieldsView : Tree
 
     private void OnItemCollapsed(TreeItem item)
     {
-        if (item.Collapsed || !_pending.Remove(item, out var fill))
+        if (!item.Collapsed && _pending.ContainsKey(item))
+            Callable.From(() => Fill(item)).CallDeferred();
+    }
+
+    private void Fill(TreeItem item)
+    {
+        // Another record may be shown by now, which clears what was to be filled in with its items.
+        if (!_pending.Remove(item, out var fill))
             return;
         item.GetFirstChild()?.Free();
         fill(item);

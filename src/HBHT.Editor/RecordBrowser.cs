@@ -10,9 +10,9 @@ using Godot;
 namespace HBHT.Editor;
 
 /// <summary>
-/// The editor's view of the installed plugins (ADR 0010): every record and asset by type, with a
-/// preview, the merged fields and what names it. Record IDs are links, with back and forward
-/// (the buttons, Alt+Left and Alt+Right, or the mouse's side buttons).
+/// The editor's view of what's open (ADR 0010), a mod over the plugins it needs or everything installed: every record and asset by type, with a
+/// preview, the merged fields, its JSON to change and what names it. Record IDs are links, with back and forward
+/// (the buttons, Alt+Left and Alt+Right, or the mouse's side buttons). Opening, saving and undoing are in RecordBrowser.Mod.cs.
 /// </summary>
 /// <remarks>
 /// It reads plugins only. Its one use of the ROM is running the importer, through the import page
@@ -20,13 +20,13 @@ namespace HBHT.Editor;
 /// </remarks>
 public partial class RecordBrowser : Control
 {
-    private const string Preview = "Preview", Fields = "Fields", UsedBy = "Used by", Atlas = "Atlas", Problems = "Problems";
-    private const int ProblemsTab = 4;
+    private const string Preview = "Preview", Fields = "Fields", Json = "JSON", UsedBy = "Used by", Atlas = "Atlas", Problems = "Problems";
+    // The tabs' places, as BuildUi adds them.
+    private const int PreviewTab = 0, FieldsTab = 1, JsonTab = 2, UsedByTab = 3, AtlasTab = 4, ProblemsTab = 5;
 
     private readonly Button _back = new() { Text = "◀", TooltipText = "Back (Alt+Left)", Disabled = true };
     private readonly Button _forward = new() { Text = "▶", TooltipText = "Forward (Alt+Right)", Disabled = true };
-    private readonly Button _folder = new() { Text = "Plugins folder…" };
-    private readonly Button _import = new() { Text = "Import ROM…" };
+    private readonly ModBar _bar = new();
     private readonly OptionButton _types = new() { TooltipText = "Type" };
     private readonly LineEdit _search = new()
     {
@@ -35,11 +35,13 @@ public partial class RecordBrowser : Control
         TooltipText = "Filters the list. Enter opens a record ID, or the only match.",
     };
     private readonly Label _status = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly Label _message = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = false };
     private readonly Tree _list = new();
     private readonly Label _header = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly TabContainer _tabs = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
     private readonly Control _preview = new MarginContainer { Name = Preview };
     private readonly RecordFieldsView _fields = new() { Name = Fields };
+    private readonly JsonPanel _json = new() { Name = Json };
     private readonly Tree _usedBy = new() { Name = UsedBy };
     private readonly AtlasView _atlas = new() { Name = Atlas };
     private readonly ProblemsView _problems = new() { Name = Problems };
@@ -49,12 +51,10 @@ public partial class RecordBrowser : Control
     private readonly List<RecordId> _history = [];
     private readonly List<string> _typeNames = [];
 
+    private EditorState? _state;
+    // The catalog and atlas shown, which an edit's are compared with, and whose script text the list is searched by.
     private PluginCatalog? _catalog;
-    private Models? _models;
     private QuestIndex? _quests;
-    private EditorGame? _game;
-    private CharacterRules? _rules;
-    private ItemCatalog? _items;
     private string _pluginsDirectory = DataPaths.Plugins;
     private int _position = -1;
     private RecordId? _current;
@@ -71,7 +71,7 @@ public partial class RecordBrowser : Control
     /// </summary>
     public override void _Process(double delta)
     {
-        if (_game?.Sky is not { } sky)
+        if (_state?.Game?.Sky is not { } sky)
             return;
         sky.Apply();
         N64Material.SetSkyLight(sky);
@@ -79,6 +79,8 @@ public partial class RecordBrowser : Control
 
     public override void _Notification(int what)
     {
+        if (what == NotificationApplicationFocusIn)
+            OnFocusIn();
         if (what != NotificationPredelete)
             return;
         // The preview not showing is out of the tree, and the models' templates never were in
@@ -88,7 +90,7 @@ public partial class RecordBrowser : Control
             if (view.GetParent() is null)
                 view.Free();
         }
-        _models?.Dispose();
+        _state?.Dispose();
     }
 
     /// <summary>The 3D preview, for scripted screenshots.</summary>
@@ -97,108 +99,17 @@ public partial class RecordBrowser : Control
     /// <summary>The map set preview, for scripted screenshots.</summary>
     public MapSetView Map => _map;
 
-    /// <summary>Shows the Preview, Fields, Used by, Atlas or Problems tab.</summary>
-    public void SelectTab(string tab) =>
-        _tabs.CurrentTab = tab.ToLowerInvariant() switch { "fields" => 1, "used-by" => 2, "atlas" => 3, "problems" => ProblemsTab, _ => 0 };
-
-    /// <summary>
-    /// Loads the plugins in a folder, <c>aidyn.base</c> first, in the order the runtime does. Where the runtime refuses a mod with mistakes in it,
-    /// this shows everything that could be loaded, and lists what's wrong on the Problems tab.
-    /// </summary>
-    public async Task LoadAsync(string pluginsDirectory)
+    /// <summary>Shows the Preview, Fields, JSON, Used by, Atlas or Problems tab.</summary>
+    public void SelectTab(string tab) => _tabs.CurrentTab = tab.ToLowerInvariant() switch
     {
-        _pluginsDirectory = pluginsDirectory;
-        _catalog = null;
-        _map.Clear();
-        _models?.Dispose();
-        _models = null;
-        _quests = null;
-        ShowProblems(null);
-        _current = null;
-        _history.Clear();
-        _position = -1;
-        UpdateHistoryButtons();
-        Populate();
-        ShowNothing("");
-        if (!File.Exists(Path.Combine(pluginsDirectory, BasePlugin.Folder, PluginManifest.FileName)))
-        {
-            _status.Text = $"No {BasePlugin.Folder} in {pluginsDirectory}. Import a ROM to make one.";
-            return;
-        }
-        // Out of date: the game refuses it, so the editor shows the same words and waits for an import.
-        if (BasePlugin.Diagnose(pluginsDirectory) is { } problem)
-        {
-            _status.Text = $"{problem}\nOr press Import ROM… here.";
-            return;
-        }
-
-        _status.Text = $"Loading {pluginsDirectory}…";
-        var generation = ++_generation;
-        var (catalog, quests, game, gameNote, rules, items, report) = await Task.Run(() =>
-        {
-            var plugins = PluginSet.LoadInstalledWithProblems(pluginsDirectory);
-            var report = plugins.Validate();
-            var (game, gameNote) = EditorGame.Over(plugins, report);
-            // The characters and items the pages try things with are the game's own.
-            var played = game?.Plugins ?? plugins;
-            QuestIndex? quests = null;
-            try
-            {
-                quests = QuestIndex.Build(plugins);
-            }
-            catch (Exception e) when (!report.IsClean)
-            {
-                // The atlas is a view over the records: a mod's mistake it can't take costs the atlas, not the editor.
-                GD.PrintErr($"No atlas: {e}");
-            }
-            return (PluginCatalog.Build(plugins), quests, game, gameNote, EditorCharacters.Rules(played), EditorCharacters.Items(played), report);
-        });
-        if (generation != _generation)
-            return;
-        _catalog = catalog;
-        _models = new Models(catalog.Plugins);
-        _model.Plugins = catalog.Plugins;
-        _quests = quests;
-        _game = game;
-        _rules = rules;
-        _items = items;
-
-        _typeNames.Clear();
-        _typeNames.AddRange(catalog.Types);
-        _types.Clear();
-        _types.AddItem("All types", 0);
-        for (var i = 0; i < _typeNames.Count; i++)
-            _types.AddItem($"{_typeNames[i]} ({catalog.Entries.Count(e => e.Id.Type == _typeNames[i]):N0})", i + 1);
-        Populate();
-        ShowProblems(report);
-        List<string> lines = [];
-        if (!report.IsClean)
-        {
-            lines.Add($"{report.Count:N0} {(report.Count == 1 ? "problem" : "problems")} in the plugins, on the Problems tab. The game refuses to load them; the editor shows what it could load.");
-            // A tab picked on the command line stays.
-            if (_tabs.CurrentTab == 0)
-                _tabs.CurrentTab = ProblemsTab;
-        }
-        if (gameNote is not null)
-            lines.Add(gameNote);
-        ShowNothing(string.Join('\n', [.. lines, Welcome(catalog)]));
-    }
-
-    /// <summary>Lists what's wrong with the plugins on the Problems tab, which shows only when something is.</summary>
-    private void ShowProblems(ValidationReport? report)
-    {
-        _problems.Show(report);
-        if (report is null or { IsClean: true } && _tabs.CurrentTab == ProblemsTab)
-            _tabs.CurrentTab = 0;
-        _tabs.SetTabHidden(ProblemsTab, report is null or { IsClean: true });
-        _tabs.SetTabTitle(ProblemsTab, $"{Problems} ({report?.Count ?? 0:N0})");
-    }
+        "fields" => FieldsTab, "json" => JsonTab, "used-by" => UsedByTab, "atlas" => AtlasTab, "problems" => ProblemsTab, _ => PreviewTab,
+    };
 
     /// <summary>Loads a checkpoint's game, for scripts (<c>--checkpoint</c>).</summary>
-    public void LoadCheckpoint(string path) => _game?.LoadCheckpoint(path);
+    public void LoadCheckpoint(string path) => _state?.Game?.LoadCheckpoint(path);
 
     /// <summary>Loads a save's game, for scripts (<c>--save</c>).</summary>
-    public void LoadSave(string path) => _game?.LoadSave(path);
+    public void LoadSave(string path) => _state?.Game?.LoadSave(path);
 
     /// <summary>Plays the script on the preview, if it's showing one, for a number of moves (<c>--play</c>).</summary>
     public void PlayScript(int moves)
@@ -274,8 +185,7 @@ public partial class RecordBrowser : Control
         bar.AddChild(_back);
         bar.AddChild(_forward);
         bar.AddChild(new VSeparator());
-        bar.AddChild(_folder);
-        bar.AddChild(_import);
+        bar.AddChild(_bar);
         bar.AddChild(new VSeparator());
         bar.AddChild(_types);
         bar.AddChild(_search);
@@ -306,11 +216,13 @@ public partial class RecordBrowser : Control
         split.AddChild(_list);
 
         var right = new VBoxContainer();
+        root.AddChild(_message);
         right.AddChild(_header);
         right.AddChild(_tabs);
         split.AddChild(right);
         _tabs.AddChild(_preview);
         _tabs.AddChild(_fields);
+        _tabs.AddChild(_json);
         _tabs.AddChild(_usedBy);
         _tabs.AddChild(_atlas);
         _tabs.AddChild(_problems);
@@ -329,69 +241,36 @@ public partial class RecordBrowser : Control
         _usedBy.SetColumnCustomMinimumWidth(0, 190);
         _usedBy.ItemActivated += () =>
         {
+            // Once the click is over, as what it opens fills this list again, and a Tree makes no items during one.
             if (_usedBy.GetSelected()?.GetMetadata(0).AsString() is { } text && RecordId.TryParse(text, out var id))
-                FollowLink(id);
+                Callable.From(() => FollowLink(id)).CallDeferred();
         };
         _problems.Opened += FollowLink;
         _fields.Opened += FollowLink;
         _map.Opened += FollowLink;
+        _json.UndoPressed += undo => Choose(undo ? ModBar.Command.Undo : ModBar.Command.Redo);
+        _bar.Chosen += Choose;
+        _bar.CheckPressed += () =>
+        {
+            if (!_tabs.IsTabHidden(ProblemsTab))
+                _tabs.CurrentTab = ProblemsTab;
+        };
 
-        _back.Pressed += () => Step(-1);
-        _forward.Pressed += () => Step(1);
+        _back.Pressed += () => MoveBy(-1);
+        _forward.Pressed += () => MoveBy(1);
         _types.ItemSelected += _ => Populate();
         _search.TextChanged += _ => Populate();
         _search.TextSubmitted += Submit;
-
-        var folderDialog = new FileDialog
-        {
-            FileMode = FileDialog.FileModeEnum.OpenDir,
-            Access = FileDialog.AccessEnum.Filesystem,
-            UseNativeDialog = true,
-            Title = "The plugins folder, which holds aidyn.base",
-        };
-        folderDialog.DirSelected += dir =>
-        {
-            // Picking aidyn.base itself means the folder it's in.
-            if (string.Equals(Path.GetFileName(dir.TrimEnd('/', '\\')), BasePlugin.Folder, StringComparison.OrdinalIgnoreCase))
-                dir = Path.GetDirectoryName(dir.TrimEnd('/', '\\'))!;
-            _ = Report(LoadAsync(dir));
-        };
-        AddChild(folderDialog);
-        _folder.Pressed += () =>
-        {
-            folderDialog.CurrentDir = _pluginsDirectory;
-            folderDialog.PopupCentered(new Vector2I(800, 500));
-        };
-
-        _import.Pressed += ShowImport;
     }
 
-    /// <summary>The import page in a window, into the plugins folder shown, which is loaded again once it's imported.</summary>
-    private void ShowImport()
+    private Task Report(Task task) => BackgroundTask.Report(task, e => Say(e.Message));
+
+    /// <summary>Says something along the bottom of the window, until something else is said.</summary>
+    private void Say(string text)
     {
-        var page = new ImportPage(_pluginsDirectory, play: null);
-        var margin = new MarginContainer();
-        foreach (var side in new[] { "left", "top", "right", "bottom" })
-            margin.AddThemeConstantOverride("margin_" + side, 16);
-        margin.AddChild(page);
-        var window = new Window { Title = "Import a ROM", Exclusive = true, Transient = true, WrapControls = true };
-        window.AddChild(margin);
-        // Not while the importer runs.
-        window.CloseRequested += () =>
-        {
-            if (!page.Busy)
-                window.QueueFree();
-        };
-        page.Imported += () =>
-        {
-            window.QueueFree();
-            _ = Report(LoadAsync(_pluginsDirectory));
-        };
-        AddChild(window);
-        window.PopupCentered();
+        _message.Text = text;
+        _message.Visible = text.Length > 0;
     }
-
-    private Task Report(Task task) => BackgroundTask.Report(task, e => _status.Text = e.Message);
 
     public override void _Input(InputEvent e)
     {
@@ -407,7 +286,7 @@ public partial class RecordBrowser : Control
         };
         if (step == 0)
             return;
-        Step(step);
+        MoveBy(step);
         GetViewport().SetInputAsHandled();
     }
 
@@ -420,7 +299,7 @@ public partial class RecordBrowser : Control
         _rows.Clear();
         if (_catalog is null)
             return;
-        var type = _types.GetSelectedId() is > 0 and var t ? _typeNames[t - 1] : null;
+        var type = PickedType;
         var search = _search.Text.Trim();
         // Scripts whose text holds the search, with the first line that does.
         var said = new Dictionary<RecordId, string>();
@@ -439,19 +318,26 @@ public partial class RecordBrowser : Control
             if ((type is not null && entry.Id.Type != type) || (line is null && !Matches(entry, search)))
                 continue;
             var row = _list.CreateItem(root);
-            var id = entry.Id.ToString();
-            row.SetText(0, id);
-            row.SetTooltipText(0, id);
-            row.SetText(1, entry.Borg?.ToString(CultureInfo.InvariantCulture) ?? "");
-            row.SetTextAlignment(1, HorizontalAlignment.Right);
-            row.SetText(2, line ?? entry.Summary);
-            row.SetTooltipText(2, line ?? entry.Summary);
-            row.SetMetadata(0, id);
+            Write(row, entry, line);
             _rows[entry.Id] = row;
         }
         if (_current is { } current && _rows.TryGetValue(current, out var selected))
             SelectRow(selected);
-        _status.Text = $"{_rows.Count:N0} of {_catalog.Entries.Count:N0} records and assets";
+        ShowCount();
+    }
+
+    private void ShowCount() => _status.Text = $"{_rows.Count:N0} of {_catalog?.Entries.Count ?? 0:N0} records and assets";
+
+    private static void Write(TreeItem row, CatalogEntry entry, string? line = null)
+    {
+        var id = entry.Id.ToString();
+        row.SetText(0, id);
+        row.SetTooltipText(0, id);
+        row.SetText(1, entry.Borg?.ToString(CultureInfo.InvariantCulture) ?? "");
+        row.SetTextAlignment(1, HorizontalAlignment.Right);
+        row.SetText(2, line ?? entry.Summary);
+        row.SetTooltipText(2, line ?? entry.Summary);
+        row.SetMetadata(0, id);
     }
 
     private static bool Matches(CatalogEntry entry, string search) =>
@@ -482,7 +368,7 @@ public partial class RecordBrowser : Control
     /// <summary>Opens a record from a link, on its preview.</summary>
     private void FollowLink(RecordId id)
     {
-        _tabs.CurrentTab = 0;
+        _tabs.CurrentTab = PreviewTab;
         Navigate(id);
     }
 
@@ -493,7 +379,7 @@ public partial class RecordBrowser : Control
     {
         // Picking a record is to see it.
         if (_tabs.CurrentTab == ProblemsTab)
-            _tabs.CurrentTab = 0;
+            _tabs.CurrentTab = PreviewTab;
         if (_current == id)
             return;
         _history.RemoveRange(_position + 1, _history.Count - _position - 1);
@@ -502,7 +388,7 @@ public partial class RecordBrowser : Control
         Go(id);
     }
 
-    private void Step(int by)
+    private void MoveBy(int by)
     {
         var to = _position + by;
         if (to < 0 || to >= _history.Count)
@@ -533,8 +419,12 @@ public partial class RecordBrowser : Control
     {
         _header.Text = text;
         _fields.Show(null, _ => [], _ => false);
+        _json.Show(_state?.Session, null);
         _usedBy.Clear();
-        _tabs.SetTabTitle(2, UsedBy);
+        _tabs.SetTabTitle(UsedByTab, UsedBy);
+        _atlas.Clear();
+        _tabs.SetTabTitle(AtlasTab, Atlas);
+        ShowBar();
         SetPreview(new Label { Text = "", AutowrapMode = TextServer.AutowrapMode.WordSmart });
     }
 
@@ -549,9 +439,10 @@ public partial class RecordBrowser : Control
         return $"Loaded {plugins}.{conflicted} Pick a record, or type an ID such as aidyn:mapset/0 and press Enter.";
     }
 
-    private async Task ShowAsync(RecordId id)
+    /// <param name="followsEdit">Whether it's the record shown already, after an edit: everything stays where it was, and shows what's new.</param>
+    private async Task ShowAsync(RecordId id, bool followsEdit = false)
     {
-        if (_catalog is not { } catalog)
+        if (_catalog is not { } catalog || _state is not { } state)
             return;
         _current = id;
         var plugins = catalog.Plugins;
@@ -563,14 +454,20 @@ public partial class RecordBrowser : Control
 
         _header.Text = voxel ? ObjectHeader(catalog, id, json) : Header(catalog, id, entry, json, references.Count);
         _fields.Show(json, field => voxel ? plugins.Setters(ChunkRecord.ChunkOf(id), $"objects[{ChunkRecord.KeyOf(id)}].{field}") : plugins.Setters(id, field),
-            other => catalog.Find(other) is not null || other.Type == RecordTypes.MapObject);
-        ShowUsedBy(catalog, references);
-        if (_quests is { } quests)
-        {
-            _atlas.Show(catalog, quests, id, Explore);
-            _tabs.SetTabTitle(3, _atlas.Count == 0 ? Atlas : $"{Atlas} ({_atlas.Count:N0})");
-        }
-        SetPreview(new Label { Text = "Loading…" });
+            other => catalog.Find(other) is not null || other.Type == RecordTypes.MapObject, followsEdit);
+        _json.Show(state.Session, id);
+        ShowBar();
+        ShowUsedBy(catalog, references, followsEdit);
+        // After an edit it comes once the atlas has caught up.
+        if (!followsEdit)
+            ShowAtlas();
+        // An asset is as it was.
+        if (followsEdit && json is null && entry is { HasRecord: false } && ReferenceEquals(_previewed, state.Models))
+            return;
+        _previewed = state.Models;
+        var view = followsEdit ? PreviewView() : null;
+        if (!followsEdit)
+            SetPreview(new Label { Text = "Loading…" });
 
         object preview;
         try
@@ -584,23 +481,68 @@ public partial class RecordBrowser : Control
             preview = Message($"There's no preview: {e.Message}");
         }
         if (_current != id || _catalog != catalog)
+        {
+            // Something else was opened meanwhile, so nothing will have this in the tree to free it.
+            (preview as Control)?.Free();
             return;
+        }
         switch (preview)
         {
             case Control control:
                 SetPreview(control);
+                LookFrom(control, view);
                 break;
-            case MapSetView.Focus focus when _models is { } models:
+            case MapSetView.Focus focus:
                 SetPreview(_map);
-                await _map.ShowAsync(catalog, models, _game, focus);
+                await _map.ShowAsync(catalog, state.Models, state.Game, focus, followsEdit);
                 break;
             case (byte[] glb, string animation, string note):
-                SetPreview(_model);
+                if (_model.GetParent() != _preview)
+                    SetPreview(_model);
+                _model.Plugins = plugins;
                 var actor = id.Type == RecordTypes.Actor ? plugins.TryGet<ActorRecord>(id) : null;
                 _model.Show(glb, animation.Length > 0 ? animation : null, note.Length > 0 ? note : null, actor,
-                    actor?.Scene ?? (id.Type == RecordTypes.Scene ? id : (RecordId?)null));
+                    actor?.Scene ?? (id.Type == RecordTypes.Scene ? id : (RecordId?)null), followsEdit);
                 break;
         }
+    }
+
+    // The models the preview was last made with, which an edit to an asset or an actor replaces.
+    private Models? _previewed;
+
+    /// <summary>Where the page in the preview is looked at, to look at the one that takes its place after an edit.</summary>
+    private object? PreviewView() => _preview.GetChildren().FirstOrDefault() switch
+    {
+        ScriptPanel script => script.View,
+        ScrollContainer page => page.ScrollVertical,
+        _ => null,
+    };
+
+    private async void LookFrom(Control page, object? view)
+    {
+        if (page is ScriptPanel script && view is ValueTuple<float, Vector2> graph)
+        {
+            script.View = graph;
+        }
+        else if (page is ScrollContainer scrolled && view is int scroll)
+        {
+            // A page is as long as what's in it only once that's laid out.
+            await CommandLine.Frames(this, 2);
+            if (IsInstanceValid(scrolled))
+                scrolled.ScrollVertical = scroll;
+        }
+    }
+
+    /// <summary>Shows the open record in the atlas, as it last was made.</summary>
+    private void ShowAtlas(bool followsEdit = false)
+    {
+        if (_current is not { } id || _catalog is not { } catalog || _quests is not { } quests)
+        {
+            _atlas.Clear();
+            return;
+        }
+        _atlas.Show(catalog, quests, id, Explore, followsEdit);
+        _tabs.SetTabTitle(AtlasTab, _atlas.Count == 0 ? Atlas : $"{Atlas} ({_atlas.Count:N0})");
     }
 
     private static string Header(PluginCatalog catalog, RecordId id, CatalogEntry? entry, JsonObject? json, int usedBy)
@@ -629,8 +571,10 @@ public partial class RecordBrowser : Control
         return $"{id}\n{catalog.Describe(id)}\nObject {ChunkRecord.KeyOf(id)} of {map}, defined by {catalog.Plugins.DefinedBy(map)}";
     }
 
-    private void ShowUsedBy(PluginCatalog catalog, IReadOnlyList<RecordReference> references)
+    private void ShowUsedBy(PluginCatalog catalog, IReadOnlyList<RecordReference> references, bool followsEdit)
     {
+        var scroll = followsEdit ? _usedBy.GetChildren(includeInternal: true).OfType<VScrollBar>().FirstOrDefault() : null;
+        var at = scroll?.Value ?? 0;
         _usedBy.Clear();
         var root = _usedBy.CreateItem();
         var byRecord = references.GroupBy(r => r.From).ToList();
@@ -644,7 +588,9 @@ public partial class RecordBrowser : Control
             row.SetTooltipText(1, string.Join("\n", paths.Take(40)) + (paths.Count > 40 ? "\n…" : ""));
             row.SetText(2, catalog.Find(group.Key)?.Summary ?? "");
         }
-        _tabs.SetTabTitle(2, byRecord.Count == 0 ? UsedBy : $"{UsedBy} ({byRecord.Count:N0})");
+        _tabs.SetTabTitle(UsedByTab, byRecord.Count == 0 ? UsedBy : $"{UsedBy} ({byRecord.Count:N0})");
+        if (scroll is not null)
+            Callable.From(() => scroll.SetDeferred(Godot.Range.PropertyName.Value, at)).CallDeferred();
     }
 
     /// <summary>
@@ -654,28 +600,29 @@ public partial class RecordBrowser : Control
     private async Task<object> BuildPreviewAsync(PluginCatalog catalog, RecordId id, CatalogEntry? entry, JsonObject? json)
     {
         var plugins = catalog.Plugins;
-        if (id.Type is RecordTypes.Flag or RecordTypes.Journal && _game is { } played && plugins.Contains(id) && !played.Plugins.Contains(id))
+        var (game, characters, itemRules) = (_state?.Game, _state?.Rules, _state?.Items);
+        if (id.Type is RecordTypes.Flag or RecordTypes.Journal && game is { } played && plugins.Contains(id) && !played.Plugins.Contains(id))
             return Message($"The editor's game plays without {plugins.DefinedBy(id)}, so it doesn't have this.");
         if (id.Type is RecordTypes.Flag or RecordTypes.Journal)
-            return _game is null ? Message("These plugins are too old for a game: import the ROM again.") : new FlagPanel(catalog, _game, id, FollowLink);
+            return game is null ? Message("These plugins are too old for a game: import the ROM again.") : new FlagPanel(catalog, game, id, FollowLink);
         if (id.Type == RecordTypes.Script && plugins.TryGet<ScriptRecord>(id) is { } script)
-            return new ScriptPanel(catalog, _game, _rules, _items, script, FollowLink);
+            return new ScriptPanel(catalog, game, characters, itemRules, script, FollowLink);
         if (id.Type == RecordTypes.Entity && plugins.TryGet<EntityRecord>(id) is { Sheet: null } speaker)
             return new SpeakerPanel(catalog, speaker, FollowLink);
-        if (id.Type == RecordTypes.Entity && plugins.TryGet<EntityRecord>(id) is { } entity && _rules is { } rules)
-            return new CharacterPanel(catalog, _game, entity, rules, _items, FollowLink);
-        if (_items is { } items)
+        if (id.Type == RecordTypes.Entity && plugins.TryGet<EntityRecord>(id) is { } entity && characters is { } rules)
+            return new CharacterPanel(catalog, game, entity, rules, itemRules, FollowLink);
+        if (itemRules is { } items)
         {
             if (id.Type is RecordTypes.Item && items.TryGet(id) is { } item)
-                return new ItemPanel(catalog, _game, _rules, items, item, FollowLink);
+                return new ItemPanel(catalog, game, characters, items, item, FollowLink);
             if (id.Type == RecordTypes.Shop && plugins.TryGet<ShopRecord>(id) is { } shop)
-                return new ShopPanel(catalog, _game, _rules, items, shop, FollowLink);
+                return new ShopPanel(catalog, game, characters, items, shop, FollowLink);
             if (id.Type == RecordTypes.Loot && plugins.TryGet<LootRecord>(id) is { } loot)
-                return new LootPanel(catalog, _game, items, loot, FollowLink);
+                return new LootPanel(catalog, game, items, loot, FollowLink);
             if (id.Type == RecordTypes.Recipe && plugins.TryGet<RecipeRecord>(id) is { } recipe)
-                return new RecipePanel(catalog, _game, _rules, items, recipe, FollowLink);
-            if (id.Type == RecordTypes.Inventory && _rules is { } partyRules && plugins.Contains(RecordId.Decimal(RecordTypes.Font, 0)))
-                return new PartyTabPanel(catalog, _game, partyRules, items);
+                return new RecipePanel(catalog, game, characters, items, recipe, FollowLink);
+            if (id.Type == RecordTypes.Inventory && characters is { } partyRules && plugins.Contains(RecordId.Decimal(RecordTypes.Font, 0)))
+                return new PartyTabPanel(catalog, game, partyRules, items);
         }
         if (id.Type == RecordTypes.Actor && json is not null)
         {

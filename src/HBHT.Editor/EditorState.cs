@@ -1,0 +1,97 @@
+using HBHT.Core.Characters;
+using HBHT.Core.Items;
+using HBHT.Plugins;
+using HBHT.Plugins.Editing;
+
+namespace HBHT.Editor;
+
+/// <summary>
+/// What every page of the editor shows and changes: the session (<see cref="ModSession"/>) with what the previews play over its plugins, the editor's
+/// game, its characters' and items' rules, and the parsed models. It follows each change of the session, then tells the pages (<see cref="Changed"/>), so
+/// they find it all up to date together. Opening another mod is a new one.
+/// </summary>
+public sealed class EditorState : IDisposable
+{
+    private EditorState(ModSession session, EditorGame? game, string? gameNote)
+    {
+        Session = session;
+        (Game, GameNote) = (game, gameNote);
+        Models = new Models(session.Plugins);
+        ReadRules();
+        session.Changed += Follow;
+    }
+
+    /// <summary>Opens a session off the main thread, with a new game over it, and shows it at once: the atlas and the whole check come as <see cref="CatchUp"/> does them.</summary>
+    public static async Task<EditorState> OpenAsync(Func<ModSession> open)
+    {
+        var (session, game, note) = await Task.Run(() =>
+        {
+            var session = open();
+            var (game, note) = EditorGame.Over(session.Plugins, session.Check.Report);
+            return (session, game, note);
+        });
+        var state = new EditorState(session, game, note);
+        state.CatchUp();
+        return state;
+    }
+
+    public ModSession Session { get; }
+
+    public PluginSet Plugins => Session.Plugins;
+
+    public PluginCatalog Catalog => Session.Catalog;
+
+    /// <summary>The editor's game, which goes on over each edit, or null where none can be played.</summary>
+    public EditorGame? Game { get; private set; }
+
+    /// <summary>What the game had to leave out, as it started or at the last edit, in words; null for nothing.</summary>
+    public string? GameNote { get; private set; }
+
+    /// <summary>The characters' rules and the items of the game's own plugins, or null where there are none.</summary>
+    public CharacterRules? Rules { get; private set; }
+    public ItemCatalog? Items { get; private set; }
+
+    /// <summary>The parsed models, the same ones after an edit unless it can have changed one.</summary>
+    public Models Models { get; private set; }
+
+    /// <summary>What's being worked out behind the last change, which scripts wait for.</summary>
+    public Task Behind { get; private set; } = Task.CompletedTask;
+
+    /// <summary>The session changed, and everything here with it.</summary>
+    public event Action<SessionChange>? Changed;
+
+    public void Dispose()
+    {
+        Session.Changed -= Follow;
+        Models.Dispose();
+    }
+
+    private void Follow(SessionChange change)
+    {
+        if (change.Event is not (SessionEvent.CaughtUp or SessionEvent.Saved))
+        {
+            (Game, GameNote) = EditorGame.Over(Plugins, Session.Check.Report, Game);
+            ReadRules();
+            if (change.Everything || change.Assets || change.Records.Any(r => r.Type == RecordTypes.Actor))
+            {
+                Models.Dispose();
+                Models = new Models(Plugins);
+            }
+            else
+            {
+                Models.Follow(Plugins);
+            }
+        }
+        Changed?.Invoke(change);
+        if (change.Event is not (SessionEvent.CaughtUp or SessionEvent.Saved))
+            CatchUp();
+    }
+
+    private void ReadRules()
+    {
+        var played = Game?.Plugins ?? Plugins;
+        (Rules, Items) = (EditorCharacters.Rules(played), EditorCharacters.Items(played));
+    }
+
+    private void CatchUp() => Behind = BackgroundTask.Report(Session.CatchUpAsync());
+}

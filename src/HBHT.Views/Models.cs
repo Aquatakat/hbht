@@ -23,9 +23,17 @@ namespace HBHT.Views;
 /// </remarks>
 public sealed class Models(PluginSet plugins) : IDisposable
 {
+    private PluginSet _plugins = plugins;
+
     private readonly Dictionary<RecordId, Template> _templates = [];
     private readonly Dictionary<RecordId, Lazy<GlbScene?>> _files = [];
     private readonly int _mainThread = System.Environment.CurrentManagedThreadId;
+
+    /// <summary>
+    /// Goes on over the plugins as the editor's edit left them, with the scenes parsed so far, where it changed no asset. Copies made already are as
+    /// they were. Only while nothing is building on another thread.
+    /// </summary>
+    public void Follow(PluginSet edited) => _plugins = edited;
 
     /// <summary>The particles actors' emitters start in, if any are drawn.</summary>
     public ParticlesView? Particles { get; set; }
@@ -54,7 +62,7 @@ public sealed class Models(PluginSet plugins) : IDisposable
     {
         if (scene.Type == RecordTypes.Actor)
         {
-            if (plugins.TryGet<ActorRecord>(scene) is not { } actor)
+            if (_plugins.TryGet<ActorRecord>(scene) is not { } actor)
                 return;
             Warm(actor.Scene);
             if (actor.Head is { } head)
@@ -195,7 +203,7 @@ public sealed class Models(PluginSet plugins) : IDisposable
             if (!_files.TryGetValue(scene, out file))
             {
                 _files[scene] = file = new Lazy<GlbScene?>(
-                    () => plugins.FindAsset(scene, "glb") is { } path ? GlbScene.Parse(File.ReadAllBytes(path)) : null,
+                    () => _plugins.FindAsset(scene, "glb") is { } path ? GlbScene.Parse(File.ReadAllBytes(path)) : null,
                     LazyThreadSafetyMode.ExecutionAndPublication);
             }
         }

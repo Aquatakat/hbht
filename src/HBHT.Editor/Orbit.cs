@@ -21,6 +21,13 @@ public sealed class Orbit
     public float Pitch { get; set; } = -0.35f;
     public float Distance { get; set; } = 5;
 
+    /// <summary>Where it looks from, to put back after what's in view is built again.</summary>
+    public (Vector3 Target, float Yaw, float Pitch, float Distance) From
+    {
+        get => (Target, Yaw, Pitch, Distance);
+        set => (Target, Yaw, Pitch, Distance) = value;
+    }
+
     /// <summary>Puts the camera where the orbit says, with its near and far planes to suit.</summary>
     public void Apply(Camera3D camera)
     {

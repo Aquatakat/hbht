@@ -241,10 +241,19 @@ public partial class MapSetView : VBoxContainer
     /// Shows chunks of a map set, loading those not loaded yet, nearest the focus first, a few a
     /// frame. Chunks already loaded from the same set stay. Completes once they're all loaded.
     /// </summary>
-    public async Task ShowAsync(PluginCatalog catalog, Models models, EditorGame? game, Focus focus)
+    /// <param name="followsEdit">Whether it's what's shown already, after an edit: the view stays where it is, and what's the same as it was isn't loaded again.</param>
+    public async Task ShowAsync(PluginCatalog catalog, Models models, EditorGame? game, Focus focus, bool followsEdit = false)
     {
-        if (_catalog != catalog || _models != models || _set?.Id != focus.Set.Id)
+        followsEdit &= _set?.Id == focus.Set.Id;
+        if (_models == models && _set == focus.Set && _catalog is not null)
+        {
+            if (_catalog != catalog)
+                focus = Follow(catalog, models, game, focus);
+        }
+        else
+        {
             Clear();
+        }
         var generation = ++_generation;
         (_catalog, _models, _game, _set) = (catalog, models, game, focus.Set);
         _gate.Disabled = game is null;
@@ -273,7 +282,10 @@ public partial class MapSetView : VBoxContainer
             AddGridCell(chunk, origin);
         }
         // A picked object is framed once it's selected, if it's out of view.
-        if (focus.Object is null && focus.Chunk is not null)
+        if (followsEdit)
+        {
+        }
+        else if (focus.Object is null && focus.Chunk is not null)
             FrameCells([focus.Chunk]);
         else if (focus.Object is not null ? missing.Count > 0 && centre is not null : missing.Count == focus.Chunks.Count)
             FrameCells(focus.Object is not null ? [centre!] : focus.Chunks);
@@ -282,11 +294,7 @@ public partial class MapSetView : VBoxContainer
         var clock = Stopwatch.StartNew();
         for (var i = 0; i < missing.Count; i++)
         {
-            var chunk = missing[i];
-            var origin = focus.Set.Origin(chunk.Row, chunk.Column).ToGodot();
-            BuildScenery(plugins, models, focus.Set, chunk);
-            foreach (var o in chunk.Objects)
-                _objects.Add(new Marked(chunk.ObjectId(o.Index), o, chunk, o.Position.ToGodot() + origin));
+            Build(plugins, models, focus.Set, missing[i]);
             if (clock.ElapsedMilliseconds > 30 && i < missing.Count - 1)
             {
                 SetStatus(summary: $"Loading {focus.Set.Label}: {i + 1:N0} of {missing.Count:N0} chunks…");
@@ -304,7 +312,52 @@ public partial class MapSetView : VBoxContainer
         _all.Visible = _chunks.Count < _setChunks;
         SetStatus(summary: Summary());
         // An object opened from elsewhere is framed; one picked here only if it's out of view.
-        Select(focus.Object is { } id ? _objects.FirstOrDefault(m => m.Id == id) : null, missing.Count > 0 ? Framing.Always : Framing.OutOfView);
+        Select(focus.Object is { } id ? _objects.FirstOrDefault(m => m.Id == id) : null, followsEdit ? Framing.None : missing.Count > 0 ? Framing.Always : Framing.OutOfView);
+    }
+
+    /// <summary>
+    /// Takes what an edit changed out of what's loaded, and returns what to load in its place, with the rest of what was loaded. A chunk that's still
+    /// where it was, with the same collision, is built again at once, so that nothing flickers as an object of it is moved.
+    /// </summary>
+    private Focus Follow(PluginCatalog catalog, Models models, EditorGame? game, Focus focus)
+    {
+        (_catalog, _game) = (catalog, game);
+        var loaded = new List<ChunkRecord>();
+        foreach (var was in _chunkOfId.Values.ToList())
+        {
+            var now = ChunkIndex.For(catalog.Plugins).CellOf(was.Id) is null ? null : catalog.Plugins.TryGet<ChunkRecord>(was.Id);
+            if (now is not null)
+                loaded.Add(now);
+            if (now == was)
+                continue;
+            var key = (was.Row, was.Column);
+            _chunkOfId.Remove(was.Id);
+            _objects.RemoveAll(o => o.Chunk == was);
+            var there = _chunks.Remove(key, out var scenery);
+            scenery?.Root.QueueFree();
+            _looks.Remove(key);
+            if (there && now is not null && now.MapSet == was.MapSet && (now.Row, now.Column, now.Collision) == (was.Row, was.Column, was.Collision))
+            {
+                _chunkOfId[now.Id] = now;
+                _collisionLayer.Follow(now);
+                Build(catalog.Plugins, models, _set!, now);
+            }
+            else
+            {
+                _collisionLayer.Remove(was);
+                _gridNode.GetNodeOrNull(CellName(key))?.Free();
+            }
+        }
+        return focus with { Chunks = [.. focus.Chunks.UnionBy(loaded.Where(c => c.MapSet == focus.Set.Id), c => c.Id)] };
+    }
+
+    /// <summary>Builds a chunk's scenery and lists its objects.</summary>
+    private void Build(PluginSet plugins, Models models, MapSetRecord set, ChunkRecord chunk)
+    {
+        BuildScenery(plugins, models, set, chunk);
+        var origin = set.Origin(chunk.Row, chunk.Column).ToGodot();
+        foreach (var o in chunk.Objects)
+            _objects.Add(new Marked(chunk.ObjectId(o.Index), o, chunk, o.Position.ToGodot() + origin));
     }
 
     /// <summary>
@@ -505,6 +558,8 @@ public partial class MapSetView : VBoxContainer
 
     // ---- The grid and framing -------------------------------------------------------------------
 
+    private static string CellName((int Row, int Column) cell) => $"{cell.Row}_{cell.Column}";
+
     private void AddGridCell(ChunkRecord chunk, Vector3 origin)
     {
         var size = _set!.CellSize;
@@ -515,8 +570,11 @@ public partial class MapSetView : VBoxContainer
         foreach (var (x, z) in new[] { (0f, 0f), (size, 0f), (size, size), (0f, size), (0f, 0f) })
             mesh.SurfaceAddVertex(new Vector3(origin.X + x, y, origin.Z + z));
         mesh.SurfaceEnd();
-        _gridNode.AddChild(new MeshInstance3D { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        _gridNode.AddChild(new Label3D
+        // Named for its cell, so it can be taken out with it.
+        var cell = new Node3D { Name = CellName((chunk.Row, chunk.Column)) };
+        _gridNode.AddChild(cell);
+        cell.AddChild(new MeshInstance3D { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        cell.AddChild(new Label3D
         {
             Text = chunk.Name,
             Position = new Vector3(origin.X + size / 2, y, origin.Z + size / 2),

@@ -222,9 +222,14 @@ public partial class CharacterPanel : PagePanel
             worn.AddChild(off);
         }
         if (worn.GetChildCount() == 4)
+        {
+            worn.Free();
             Line("Nothing.", Dim);
+        }
         else
+        {
             Body.AddChild(worn);
+        }
         if (equipment.Enchantments.Any())
             Line("On while worn: " + string.Join(", ", equipment.Enchantments.Select(e => $"{NameOf(e.Spell)} at level {e.Level}")) + ".");
 

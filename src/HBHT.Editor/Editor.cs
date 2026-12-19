@@ -34,7 +34,23 @@ public partial class Editor : Control
         // The editor keeps linear light, so its own overlays draw as they are: no on-screen framebuffer (N64Material.OnScreenFramebuffer).
         _records.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_records);
+        // Closing the window asks first about what isn't saved.
+        if (Play is null)
+            GetTree().AutoAcceptQuit = false;
         _ = BackgroundTask.Report(StartAsync(CommandLine.Parse(CommandLine.Args())));
+    }
+
+    public override void _Notification(int what)
+    {
+        // Afterwards, as the notice goes on to every window there is, the question's among them if it's asked at once.
+        if (what == NotificationWMCloseRequest && Play is null)
+            Callable.From(() => { _ = BackgroundTask.Report(QuitAsync()); }).CallDeferred();
+    }
+
+    private async Task QuitAsync()
+    {
+        if (!_records.Visible || await _records.MayLeaveAsync())
+            GetTree().Quit();
     }
 
     private async Task StartAsync(Dictionary<string, string> args)
@@ -50,7 +66,7 @@ public partial class Editor : Control
         var plugins = args.GetValueOrDefault("data") ?? DataPaths.Plugins;
         if (BasePlugin.Diagnose(plugins) is not null && !await ImportFirstAsync(plugins, args, png))
             return;
-        await _records.LoadAsync(plugins);
+        await _records.LoadAsync(plugins, args.GetValueOrDefault("mod"));
         // A bad checkpoint or save shouldn't stop the record opening, or a script waits for the watchdog.
         if (args.TryGetValue("checkpoint", out var checkpoint))
         {
@@ -101,7 +117,10 @@ public partial class Editor : Control
         if (args.GetValueOrDefault("look") == "1")
             _records.Map.LookThrough();
         if (png is not null)
+        {
+            await _records.SettledAsync();
             await Screenshot(png);
+        }
     }
 
     /// <summary>

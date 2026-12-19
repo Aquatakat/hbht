@@ -36,6 +36,7 @@ public partial class AtlasView : VBoxContainer
     };
     private readonly Dictionary<RecordId, GraphNode> _nodes = [];
 
+    private bool _centred;
     private PluginCatalog? _catalog;
     private QuestIndex? _index;
     private Action<RecordId>? _open;
@@ -58,7 +59,7 @@ public partial class AtlasView : VBoxContainer
         _uses.ItemActivated += () =>
         {
             if (_uses.GetSelected()?.GetMetadata(1).AsString() is { } text && RecordId.TryParse(text, out var id))
-                _open?.Invoke(id);
+                Callable.From(() => _open?.Invoke(id)).CallDeferred();
         };
         AddChild(_uses);
 
@@ -67,9 +68,9 @@ public partial class AtlasView : VBoxContainer
         _direction.AddItem("Downstream: what it leads to", 1);
         _direction.AddItem("Both", 2);
         _direction.Selected = 2;
-        _direction.ItemSelected += _ => DrawGraph();
-        _depth.ValueChanged += _ => DrawGraph();
-        _hideEngine.Toggled += _ => DrawGraph();
+        _direction.ItemSelected += _ => Redraw();
+        _depth.ValueChanged += _ => Redraw();
+        _hideEngine.Toggled += _ => Redraw();
         bar.AddChild(_direction);
         bar.AddChild(new Label { Text = "Steps" });
         bar.AddChild(_depth);
@@ -77,12 +78,30 @@ public partial class AtlasView : VBoxContainer
         bar.AddChild(_info);
         AddChild(bar);
         AddChild(_graph);
+        // A graph drawn with another tab in front has no size to centre in until it's seen.
+        VisibilityChanged += () =>
+        {
+            if (!_centred && IsVisibleInTree())
+                Callable.From(Center).CallDeferred();
+        };
         GraphMenu.MoveToBottom(_graph);
     }
 
-    /// <summary>Shows a record's uses and graph. A map is shown through its objects.</summary>
-    public void Show(PluginCatalog catalog, QuestIndex index, RecordId id, Action<RecordId> open)
+    /// <summary>Shows nothing, as where there's no atlas.</summary>
+    public void Clear()
     {
+        (_catalog, _index, _keys, Count) = (null, null, [], 0);
+        _uses.Clear();
+        ClearGraph();
+        _info.Text = "";
+    }
+
+    /// <summary>Shows a record's uses and graph. A map is shown through its objects.</summary>
+    /// <param name="followsEdit">Whether it's what's shown already, after an edit, so the graph is looked at where it was.</param>
+    public void Show(PluginCatalog catalog, QuestIndex index, RecordId id, Action<RecordId> open, bool followsEdit = false)
+    {
+        followsEdit &= _index is not null;
+        var (zoom, scroll) = (_graph.Zoom, _graph.ScrollOffset);
         (_catalog, _index, _open) = (catalog, index, open);
         _engine = [.. catalog.Plugins.All<StateFlagsRecord>(RecordTypes.StateFlags).SelectMany(s => index.UsesBy(s.Id)).Select(u => u.Flag)];
         _keys = id.Type == RecordTypes.Chunk && catalog.Plugins.TryGet<ChunkRecord>(id) is { } map
@@ -90,6 +109,10 @@ public partial class AtlasView : VBoxContainer
             : [id];
         ListUses();
         DrawGraph();
+        if (followsEdit && _centred)
+            Callable.From(() => { (_graph.Zoom, _graph.ScrollOffset) = (zoom, scroll); }).CallDeferred();
+        else
+            Callable.From(Center).CallDeferred();
     }
 
     /// <summary>How many uses <see cref="Show"/> listed, for the tab's title.</summary>
@@ -187,10 +210,14 @@ public partial class AtlasView : VBoxContainer
 
     // ---- The graph ------------------------------------------------------------------------------
 
-    private void DrawGraph()
+    private void Redraw()
     {
-        if (_index is null || _catalog is null)
-            return;
+        DrawGraph();
+        Callable.From(Center).CallDeferred();
+    }
+
+    private void ClearGraph()
+    {
         _graph.ClearConnections();
         foreach (var node in _nodes.Values)
         {
@@ -198,6 +225,13 @@ public partial class AtlasView : VBoxContainer
             node.QueueFree();
         }
         _nodes.Clear();
+    }
+
+    private void DrawGraph()
+    {
+        if (_index is null || _catalog is null)
+            return;
+        ClearGraph();
 
         // Each record's column is its signed distance: upstream to the left, downstream to the right.
         var column = _keys.ToDictionary(k => k, _ => 0);
@@ -246,7 +280,6 @@ public partial class AtlasView : VBoxContainer
                 _graph.ConnectNode(_nodes[edge.From].Name, 0, _nodes[edge.To].Name, 0);
         }
         _info.Text = $"{_nodes.Count} records{(column.Count >= NodeLimit ? $" (the limit, {NodeLimit})" : "")}";
-        Callable.From(Center).CallDeferred();
     }
 
     private GraphNode GraphNodeFor(RecordId key)
@@ -307,7 +340,8 @@ public partial class AtlasView : VBoxContainer
     /// <summary>Scrolls to the record shown.</summary>
     private void Center()
     {
-        if (_keys.Count > 0 && _nodes.TryGetValue(_keys[0], out var node) && _graph.Size.X > 0)
+        _centred = IsVisibleInTree();
+        if (_centred && _keys.Count > 0 && _nodes.TryGetValue(_keys[0], out var node) && _graph.Size.X > 0)
             _graph.ScrollOffset = (node.PositionOffset + node.Size / 2) * _graph.Zoom - _graph.Size / 2;
     }
 }

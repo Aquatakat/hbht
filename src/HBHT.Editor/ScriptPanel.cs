@@ -67,6 +67,14 @@ public partial class ScriptPanel : VBoxContainer
     private ScriptRunner? _runner;
     private bool[]? _before;
     private bool _arranged;
+    private (float Zoom, Vector2 Scroll)? _view;
+
+    /// <summary>Where the graph is looked at, or null until its cards are laid out. Set before that, as for a script shown again after an edit, it's where they're shown.</summary>
+    public (float Zoom, Vector2 Scroll)? View
+    {
+        get => _arranged ? (_graph.Zoom, _graph.ScrollOffset) : _view;
+        set => _view = value;
+    }
 
     public ScriptPanel(PluginCatalog catalog, EditorGame? game, CharacterRules? rules, ItemCatalog? items, ScriptRecord script, Action<RecordId> open)
     {
@@ -301,6 +309,9 @@ public partial class ScriptPanel : VBoxContainer
     /// </summary>
     private async void Arrange()
     {
+        // A card out of sight isn't laid out, so it has no size to place it by until its tab is first in front.
+        while (!_graph.IsVisibleInTree())
+            await ToSignal(_graph, CanvasItem.SignalName.VisibilityChanged);
         var height = -1f;
         for (var frame = 0; frame < 10; frame++)
         {
@@ -308,6 +319,13 @@ public partial class ScriptPanel : VBoxContainer
             foreach (var card in _cards)
                 _nodes[card[0]].Size = Vector2.Zero;
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (!IsInstanceValid(this) || !IsInsideTree())
+                return;
+            if (!_graph.IsVisibleInTree())
+            {
+                Arrange();
+                return;
+            }
             var total = _cards.Sum(c => _nodes[c[0]].Size.Y);
             if (total == height && _graph.Size.X > 0)
                 break;
@@ -338,9 +356,20 @@ public partial class ScriptPanel : VBoxContainer
         }
         // The graph only scrolls as far as its cards were a frame ago.
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!IsInstanceValid(this) || !IsInsideTree())
+            return;
         _graph.Modulate = Colors.White;
         _arranged = true;
-        Focus(_runner?.Page?.Line.Node ?? 0);
+        if (_view is var (zoom, scroll) && _runner is null)
+        {
+            Focus(0);
+            _graph.Zoom = zoom;
+            _graph.ScrollOffset = scroll;
+        }
+        else
+        {
+            Focus(_runner?.Page?.Line.Node ?? 0);
+        }
 
         void Reach(GraphNode card)
         {

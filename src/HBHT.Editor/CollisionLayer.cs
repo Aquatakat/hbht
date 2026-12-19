@@ -50,7 +50,7 @@ public sealed class CollisionLayer
     /// <summary>A chunk's triangles, in the map set's coordinates.</summary>
     private sealed class Chunk(ChunkRecord entry, CollisionTriangle[] triangles, Vector3[] corners, Aabb bounds, MeshInstance3D? mesh)
     {
-        public ChunkRecord Entry { get; } = entry;
+        public ChunkRecord Entry { get; set; } = entry;
         public CollisionTriangle[] Triangles { get; } = triangles;
         public Vector3[] Corners { get; } = corners;
         public Aabb Bounds { get; } = bounds;
@@ -69,6 +69,20 @@ public sealed class CollisionLayer
         foreach (var chunk in _chunks.Values)
             chunk.Mesh?.QueueFree();
         _chunks.Clear();
+    }
+
+    /// <summary>Takes a chunk's collision out.</summary>
+    public void Remove(ChunkRecord chunk)
+    {
+        if (_chunks.Remove((chunk.Row, chunk.Column), out var loaded))
+            loaded.Mesh?.QueueFree();
+    }
+
+    /// <summary>The collision in a chunk's cell, its own as it was, is the chunk's as an edit left it.</summary>
+    public void Follow(ChunkRecord chunk)
+    {
+        if (_chunks.TryGetValue((chunk.Row, chunk.Column), out var loaded))
+            loaded.Entry = chunk;
     }
 
     public bool Contains(ChunkRecord chunk) => _chunks.ContainsKey((chunk.Row, chunk.Column));

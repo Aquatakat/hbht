@@ -35,6 +35,31 @@ public static class MapObjects
     public static Kind KindOf(MapObject o) =>
         Kinds.FirstOrDefault(k => k.Type == o.GetType()).Kind ?? new Kind(o.GetType().Name, Colors.Gray);
 
+    /// <summary>The one object of a chunk that differs between two sets of plugins, or null where that's none or several, or more of the chunk does.</summary>
+    public static RecordId? OnlyChanged(PluginSet before, PluginSet after, RecordId chunk)
+    {
+        var (was, now) = (Texts(before), Texts(after));
+        var changed = was.Keys.Union(now.Keys).Where(k => was.GetValueOrDefault(k) != now.GetValueOrDefault(k)).Take(2).ToList();
+        return changed is [{ Length: > 0 } key] ? ChunkRecord.ObjectId(chunk, key) : null;
+
+        // Each object's text by its key, and the rest of the chunk's under none.
+        Dictionary<string, string> Texts(PluginSet plugins)
+        {
+            var texts = new Dictionary<string, string>();
+            foreach (var (field, value) in plugins.GetJson(chunk) ?? [])
+            {
+                if (field != "objects" || value is not JsonArray objects)
+                {
+                    texts[""] = $"{texts.GetValueOrDefault("")}{field}:{value?.ToJsonString()},";
+                    continue;
+                }
+                foreach (var o in objects.OfType<JsonObject>())
+                    texts[(o["index"] as JsonValue)?.ToString() ?? ""] = o.ToJsonString();
+            }
+            return texts;
+        }
+    }
+
     /// <summary>An object's fields as its chunk record holds them.</summary>
     public static JsonObject? Json(PluginSet plugins, RecordId voxel)
     {

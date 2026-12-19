@@ -1,11 +1,12 @@
 using HBHT.Plugins;
+using HBHT.Plugins.Editing;
 using Godot;
 
 namespace HBHT.Editor;
 
 /// <summary>
-/// Everything wrong with the installed mods (<see cref="ValidationReport"/>): each problem's plugin, file and line, record and message, what
-/// loading left out first. Activating one opens its record, if it has one.
+/// Everything wrong with the mods, as far as they've been checked (<see cref="SessionCheck"/>): each problem's plugin, file and line, record and
+/// message, what loading left out first. Activating one opens its record, if it has one.
 /// </summary>
 public partial class ProblemsView : VBoxContainer
 {
@@ -17,6 +18,7 @@ public partial class ProblemsView : VBoxContainer
         ColumnTitlesVisible = true,
         SizeFlagsVertical = SizeFlags.ExpandFill,
     };
+    private readonly Label _check = new();
     private readonly Label _following = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
 
     public ProblemsView()
@@ -34,8 +36,9 @@ public partial class ProblemsView : VBoxContainer
         _problems.ItemActivated += () =>
         {
             if (_problems.GetSelected()?.GetMetadata(0).AsString() is { } text && RecordId.TryParse(text, out var id))
-                Opened?.Invoke(id);
+                Callable.From(() => Opened?.Invoke(id)).CallDeferred();
         };
+        AddChild(_check);
         AddChild(_problems);
         AddChild(_following);
     }
@@ -43,8 +46,10 @@ public partial class ProblemsView : VBoxContainer
     /// <summary>A problem's record was double-clicked.</summary>
     public event Action<RecordId>? Opened;
 
-    public void Show(ValidationReport? report)
+    public void Show(SessionCheck? check)
     {
+        var report = check?.Report;
+        _check.Text = check is null ? "" : check.IsWhole ? $"{check}." : $"{check}. {check.Left:N0} records are still to be checked.";
         _problems.Clear();
         _following.Text = report?.DescribeFollowing() ?? "";
         _following.Visible = _following.Text.Length > 0;

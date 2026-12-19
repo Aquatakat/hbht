@@ -164,7 +164,21 @@ public partial class ModelView : VBoxContainer
     /// <param name="note">What the preview shows, when that isn't just the asset itself.</param>
     /// <param name="actor">The actor whose scene this is, to show its states and drive it.</param>
     /// <param name="asset">The scene the binary is, whose emitters are marked.</param>
-    public void Show(byte[] glb, string? animation, string? note, ActorRecord? actor = null, HBHT.Plugins.RecordId? asset = null)
+    /// <param name="followsEdit">Whether it's what's shown already, after an edit, so the view stays where it is.</param>
+    public void Show(byte[] glb, string? animation, string? note, ActorRecord? actor = null, HBHT.Plugins.RecordId? asset = null, bool followsEdit = false)
+    {
+        followsEdit &= _content is not null;
+        var from = _orbit.From;
+        from.Target -= _motion;
+        ShowAfresh(glb, animation, note, actor, asset);
+        if (followsEdit)
+        {
+            _orbit.From = from;
+            _orbit.Apply(_camera);
+        }
+    }
+
+    private void ShowAfresh(byte[] glb, string? animation, string? note, ActorRecord? actor, HBHT.Plugins.RecordId? asset)
     {
         Clear();
         _note.Text = note ?? "";
