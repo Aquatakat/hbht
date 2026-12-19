@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using HBHT.Core;
+using HBHT.Core.Characters;
 using HBHT.Core.Items;
 using HBHT.Core.Rng;
 using HBHT.Core.Ui;
@@ -165,7 +166,13 @@ public sealed class BarterMenuRomTests(Na10Import fixture)
 
         Assert.Equal(CraftingMenu.TextRow, slim.LineHeight());
         Assert.Equal(8, PartyMenu.Layout(PartyList.Inventory).Visible);
-        Assert.Equal(9, PartyMenu.Layout(PartyList.Stats).Visible);
+        Assert.Equal(6, PartyMenu.Layout(PartyList.Stats).Visible);
         Assert.Equal(6, BarterMenu.PileLayout.Visible);
+
+        // Every stat, skill and weapon skill of the base game's stays clear of its number, so the original's columns hold.
+        var rules = CharacterRules.From(Set);
+        var wide = slim.Width("15");
+        Assert.All(rules.Stats, s => Assert.Equal((s.Name, 0), PartyMenu.Layout(PartyList.Stats).Row(slim, s.Name, 0, 79, wide)));
+        Assert.All(rules.Skills, s => Assert.Equal((s.Name, 0), TrainingMenu.Layout.Row(slim, s.Name, 12, 79, wide)));
     }
 }

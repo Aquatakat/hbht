@@ -6,7 +6,7 @@ namespace HBHT.Core.Ui;
 /// </summary>
 /// <remarks>
 /// How many rows show is the layout's (<see cref="ListLayout.Visible"/>): the original's lists are bounded at 104 pixels,
-/// eight rows of 13 or nine of 11, and the menus size theirs where they build them, so a list scrolls with no view.
+/// eight rows of 13, or six of the stats' 11 over the experience lines, and the menus size theirs where they build them, so a list scrolls with no view.
 /// A list made without a count shows every row. The cursor pulses between the rows' colour
 /// and <see cref="PartyMenu.HighlightColor"/>, as the conversation box's choices do.
 /// </remarks>

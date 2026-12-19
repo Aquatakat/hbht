@@ -181,6 +181,7 @@ When a handler goes wrong, the problem names your plugin, the file, the line and
 - **The game's text is changed by patching it.** The engine reads its own string tables by ID (the menus' is `aidyn:strings/5`, the battle's `/8`), so a table of yours with the same `key` isn't read.
 - **The time, the season, the weather and the terrain aren't kept in flags.** 1.0 wrote them into flags 2299–2324, which the port hasn't got: naming one is refused. A script or trigger tests them with `check.world` and `check.terrain`. For a gate, which takes a flag, use the base game's night (`aidyn:flag/5283`) or day (`aidyn:flag/5284`), or add a flag of your own whose formula is a check: `"formula": { "kind": "Check", "operation": "Equal", "operand": 2, "check": { "op": "check.world", "value": "Precipitation" } }` is set while it snows ([the numbers](systems/flags.md#the-engines-numbers)).
 - **The original's Controller Pak can't hold a mod's records.** A save converted to it with `hbht save to-pak` leaves out your flags and items and says so ([saves](systems/saves.md#the-originals-save)). The port's own saves keep them.
+- **Keep names short.** The menus keep the original's layouts, so a name too long for its line is cut short with "...": a stat's or skill's past about 20 letters, an item's or spell's past about 17. C-down shows an item's or spell's whole name if it fits the parchment, but not a stat's or skill's, only its description.
 
 ## Not ready yet
 

@@ -490,9 +490,11 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         _trainingLayer.Visible = Window is TrainingMenu;
         _trainingLayer.Modulate = new Color(1, 1, 1, WindowAlpha);
         _trainingLayer.QueueRedraw();
-        _trainerClip.Position = _origin + new Vector2I(trainer.Left, trainer.Top);
-        _trainerClip.Size = new Vector2(trainer.Right - trainer.Left, trainer.Bottom - trainer.Top);
-        _trainerLayer.Position = new Vector2(-trainer.Left, -trainer.Top);
+        // Cut across alone, as the original cuts the list's arrows, which are above its rows (PartyMenu.ListBaseStep, 0x80030888).
+        var trainerTop = trainer.Top - ListLayout.ArrowRise;
+        _trainerClip.Position = _origin + new Vector2I(trainer.Left, trainerTop);
+        _trainerClip.Size = new Vector2(trainer.Right - trainer.Left, trainer.Bottom - trainerTop);
+        _trainerLayer.Position = new Vector2(-trainer.Left, -trainerTop);
         _trainerLayer.Size = new Vector2(FrameWidth, FrameHeight);
         _trainerLayer.QueueRedraw();
         _canvas = this;
@@ -630,9 +632,10 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         _ui.Parchment(_canvas, ClassicParchment.X, ClassicParchment.Y);
         // The original measures the title as it builds the popup, in the main font, and draws it in the slim one.
         var titleWidth = _ui.Main.Width(crafting.Title);
-        _ui.Text(_canvas, font, crafting.Title, CraftingMenu.TitleCentre - titleWidth / 2, CraftingMenu.TitleTop, PartyMenu.TextColor);
         var bounds = crafting.Layout.Bounds;
         var x = bounds.Left;
+        var titleX = Math.Max(x, CraftingMenu.TitleCentre - titleWidth / 2);
+        _ui.Text(_canvas, font, font.Layout.Fit(crafting.Title, ClassicDetails.Right - titleX), titleX, CraftingMenu.TitleTop, PartyMenu.TextColor);
         _ui.List(crafting.Rows, crafting.Layout, PartyMenu.TextColor, Menu.HighlightNow, (row, y, color) =>
         {
             if (row.Member is { } slot && Menu.Party.Slots.ElementAtOrDefault(slot) is { } member)
@@ -645,7 +648,7 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
             }
             else
             {
-                _ui.Text(_canvas, font, row.Text, x, y, bounds, color);
+                _ui.Text(_canvas, font, font.Layout.Fit(row.Text, ClassicDetails.Right - x), x, y, bounds, color);
             }
         });
     }
@@ -787,13 +790,13 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         _ui.Text(_canvas, font, value.ToString(System.Globalization.CultureInfo.InvariantCulture), at.X, at.Y, color ?? PartyMenu.TextColor);
 
     /// <summary>
-    /// Where a list's columns go, from its left edge, and how far its names reach: the original's (<c>SMIItem</c>,
+    /// Where a list's columns go, from its left edge: the original's (<c>SMIItem</c>,
     /// <c>SMStatItem</c>, <c>WidgetSkillInfo</c>, <c>WidgetSpellEntry</c>).
     /// </summary>
     private static class Columns
     {
-        public const int Quantity = 26, Name = 42, NameNoQuantity = 30, Value = 79, Change = 100, SkillChange = 95, Rank = 36,
-            SpellName = 50, NameRight = 140;
+        public const int Quantity = 26, Name = 42, NameNoQuantity = 30, SkillName = 12, Value = 79, Change = 100, SkillChange = 95, Rank = 36,
+            SpellName = 50;
     }
 
     /// <summary>A list's title image: the inventory's is barter's own in a shop.</summary>
@@ -820,10 +823,8 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         var title = TitleOf(shown);
         _ui.Image(_canvas, title, b.Left + 70 - _ui.Size(title).X / 2, b.Top - 20);
         var x = b.Left;
-        var y = b.Top;
         var highlight = cursor ?? Menu.HighlightNow;
         var color = PartyMenu.TextColor;
-        var names = new ScreenRect(b.Left, b.Top, x + Columns.NameRight, b.Bottom);
         switch (shown)
         {
             case PartyList.Inventory:
@@ -831,21 +832,18 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
                 break;
             case PartyList.Stats:
                 _ui.List(Menu.Stats, layout, color, highlight, (row, top, c) =>
-                {
-                    _ui.Text(_canvas, font, row.Name, x, top, names, c);
-                    _ui.Text(_canvas, font, Num(row.Value), x + Columns.Value, top, b, color);
-                    if (row.Change != 0)
-                        _ui.Text(_canvas, font, Change(row.Change), x + Columns.Change, top, b, row.Change < 0 ? MenuDetailsBuilder.Loss : MenuDetailsBuilder.Gain);
-                });
+                    ValueRow(layout, font, row.Name, 0, row.Value, row.Change, Columns.Change, top, c));
+                _ui.Arrows(_canvas, Menu.Stats, layout);
                 if (Menu.Experience is { } exp)
                 {
-                    // Below the rows, 4 apart, the values lined up after the first label.
-                    var lineY = y + Menu.Stats.Rows.Count * layout.RowHeight + 4;
+                    // Below the rows, the values lined up after the first label.
+                    var lineY = PartyMenu.ExperienceTop;
+                    var lines = b with { Bottom = PartyMenu.ClassicList.Bottom };
                     var valueX = x + font.Width(exp.RemainingLabel) + 4;
                     foreach (var (label, value) in new[] { (exp.RemainingLabel, exp.Remaining), (exp.TotalLabel, exp.Total), (exp.NextLevelLabel, exp.NextLevel) })
                     {
-                        _ui.Text(_canvas, font, label, x, lineY, b, color);
-                        _ui.Text(_canvas, font, value, valueX, lineY, b, color);
+                        _ui.Text(_canvas, font, label, x, lineY, lines, color);
+                        _ui.Text(_canvas, font, value, valueX, lineY, lines, color);
                         lineY += font.LineHeight;
                     }
                 }
@@ -867,18 +865,29 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
     {
         var b = layout.Bounds;
         var x = b.Left;
-        var names = new ScreenRect(b.Left, b.Top, x + Columns.NameRight, b.Bottom);
-        var color = PartyMenu.TextColor;
-        _ui.List(list, layout, color, highlight, (row, top, c) =>
+        _ui.List(list, layout, PartyMenu.TextColor, highlight, (row, top, c) =>
         {
             if (row.Icon is { } icon)
                 _ui.Image(_canvas, icon, x, top);
-            _ui.Text(_canvas, font, row.Name, x + 12, top, names with { Left = x + 12 }, c);
-            _ui.Text(_canvas, font, Num(row.Value), x + Columns.Value, top, b, color);
-            if (row.Change != 0)
-                _ui.Text(_canvas, font, Change(row.Change), x + Columns.SkillChange, top, b, row.Change < 0 ? MenuDetailsBuilder.Loss : MenuDetailsBuilder.Gain);
+            ValueRow(layout, font, row.Name, Columns.SkillName, row.Value, row.Change, Columns.SkillChange, top, c);
         });
         _ui.Arrows(_canvas, list, layout);
+    }
+
+    /// <summary>
+    /// A stat's or skill's name, its value and, when it isn't 0, the difference gear and spells make. A name too long for its column
+    /// moves the numbers right of theirs, and is cut short where there's no more room (<see cref="ListLayout.Row"/>).
+    /// </summary>
+    private void ValueRow(ListLayout layout, UiFont font, string name, int nameAt, int value, int change, int changeAt, int top, Rgba color)
+    {
+        var b = layout.Bounds;
+        var difference = change != 0 ? Change(change) : "";
+        var width = change != 0 ? changeAt - Columns.Value + font.Width(difference) : font.Width(Num(value));
+        var (text, shift) = layout.Row(font.Layout, name, nameAt, Columns.Value, width);
+        _ui.Text(_canvas, font, text, b.Left + nameAt, top, b, color);
+        _ui.Text(_canvas, font, Num(value), b.Left + Columns.Value + shift, top, b, PartyMenu.TextColor);
+        if (change != 0)
+            _ui.Text(_canvas, font, difference, b.Left + changeAt + shift, top, b, change < 0 ? MenuDetailsBuilder.Loss : MenuDetailsBuilder.Gain);
     }
 
     /// <summary>
@@ -889,7 +898,6 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
     {
         var b = layout.Bounds;
         var x = b.Left;
-        var names = new ScreenRect(b.Left, b.Top, x + Columns.NameRight, b.Bottom);
         var color = PartyMenu.TextColor;
         _ui.List(list, layout, color, highlight, (row, top, c) =>
         {
@@ -899,7 +907,7 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
                     _ui.Image(_canvas, i, x + dx, top);
             }
             _ui.Text(_canvas, font, Num(row.Rank), x + Columns.Rank, top, b, color);
-            _ui.Text(_canvas, font, row.Name, x + Columns.SpellName, top, names with { Left = x + Columns.SpellName }, c);
+            _ui.Text(_canvas, font, font.Layout.Fit(row.Name, b.Right - x - Columns.SpellName), x + Columns.SpellName, top, b, c);
         });
         _ui.Arrows(_canvas, list, layout);
     }
@@ -919,7 +927,8 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
             _ui.Image(_canvas, row.Item.Icon, x + 13, top, new Vector2I(12, 12));
             if (row.Quantity != 0)
                 _ui.Text(_canvas, font, Num(row.Quantity), x + Columns.Quantity, top, b, PartyMenu.TextColor);
-            _ui.Text(_canvas, font, row.Item.Name, x + (row.Quantity != 0 ? Columns.Name : Columns.NameNoQuantity), top, b, c);
+            var nameAt = x + (row.Quantity != 0 ? Columns.Name : Columns.NameNoQuantity);
+            _ui.Text(_canvas, font, font.Layout.Fit(row.Item.Name, b.Right - nameAt), nameAt, top, b, c);
         });
         _ui.Arrows(_canvas, list, layout);
     }
@@ -938,7 +947,8 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
             _ui.Image(_canvas, icon, area.Left, y);
             y += size.Y + 2;
             if (details.Title is { } title)
-                _ui.Text(_canvas, font, title, area.Left + size.X + 2, y - font.LineHeight, PartyMenu.TextColor);
+                _ui.Text(_canvas, font, font.Layout.Fit(title, area.Right - area.Left - size.X - 2), area.Left + size.X + 2, y - font.LineHeight,
+                    PartyMenu.TextColor);
             y += 4;
         }
         foreach (var line in details.Lines)
@@ -953,6 +963,7 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         {
             var height = font.LineHeight;
             var x = area.Left + (line.Indent ? DetailsIndent : 0);
+            var rightWidth = line.Right.OfType<DetailText>().Sum(t => font.Width(t.Text));
             foreach (var piece in line.Left)
             {
                 switch (piece)
@@ -961,8 +972,10 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
                         height = _ui.Text(_canvas, font, text.Text, x, top, new ScreenRect(area.Left, 0, area.Right, (int)Size.Y), text.Color);
                         break;
                     case DetailText text:
-                        _ui.Text(_canvas, font, text.Text, x, top, text.Color);
-                        x += font.Width(text.Text);
+                        // A mod's long stat or skill stops short of its number.
+                        var label = line.Right is [DetailText, ..] ? font.Layout.Fit(text.Text, area.Right - x - rightWidth - ListLayout.NameGap) : text.Text;
+                        _ui.Text(_canvas, font, label, x, top, text.Color);
+                        x += font.Width(label);
                         break;
                     case DetailImage image:
                         var size = image.Size is { } s ? new Vector2I(s, s) : _ui.Size(image.Image);

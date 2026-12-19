@@ -32,8 +32,21 @@ public sealed partial class PartyMenu : IPartyWindow
     /// <summary>The lists' bounds in the 320 × 240 frame (<c>DollMenuLists</c>): at (160, 101) and bounded to x 300 and y 205.</summary>
     public static readonly ScreenRect ClassicList = new(160, 101, 300, 205);
 
-    /// <summary>A list's place and its rows' pitch: 11 for the stats, 13 for the rest, so the stats show 9 rows and the others 8.</summary>
-    public static ListLayout Layout(PartyList list) => new(ClassicList, list == PartyList.Stats ? 11 : 13);
+    /// <summary>
+    /// How many stats show at once: the original's six, with the experience lines in the rest of the list's bounds
+    /// (<see cref="ExperienceTop"/>). A mod's stats scroll in the same six rows.
+    /// </summary>
+    public const int StatsShown = 6;
+
+    private const int StatsPitch = 11, RowsPitch = 13;
+
+    /// <summary>A list's place and its rows' pitch: 11 for the stats, 13 for the rest, so the stats show 6 rows and the others 8.</summary>
+    public static ListLayout Layout(PartyList list) => list == PartyList.Stats
+        ? new(ClassicList with { Bottom = ClassicList.Top + StatsShown * StatsPitch }, StatsPitch)
+        : new(ClassicList, RowsPitch);
+
+    /// <summary>Where the first experience line goes, 4 under the stats' rows.</summary>
+    public static int ExperienceTop => Layout(PartyList.Stats).Bounds.Bottom + 4;
 
     /// <summary>The colour of a row, and of the header's numbers (<c>COLOR_RED1</c>).</summary>
     public static readonly Rgba TextColor = MenuDetailsBuilder.TextColor;

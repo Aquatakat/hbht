@@ -58,6 +58,23 @@ public sealed class TextLayout(FontRecord font)
     public int Height(string text, int x, int right, float scaleX = 1, float scaleY = 1) =>
         text.Length == 0 || right <= x ? 0 : Walk(text, x, 0, right, scaleX, scaleY, null) + LineHeight(scaleY);
 
+    /// <summary>What a name cut short ends with (<see cref="Fit"/>).</summary>
+    private const string Cut = "...";
+
+    /// <summary>
+    /// A name as it fits on one line in <paramref name="width"/>: whole, or cut short to end in "...". The original's lists print a
+    /// name too long for its column over the next row; only a mod's names and two of the base game's are.
+    /// </summary>
+    public string Fit(string text, int width)
+    {
+        if (Width(text) <= width)
+            return text;
+        var end = text.Length;
+        while (end > 0 && Width(text[..end].TrimEnd() + Cut) > width)
+            end--;
+        return text[..end].TrimEnd() + Cut;
+    }
+
     /// <summary>
     /// Prints text from <paramref name="x"/>, <paramref name="y"/>, wrapping at the right edge of
     /// <paramref name="bounds"/> and drawing only what's inside them (<c>Font::PrintMain</c>).
