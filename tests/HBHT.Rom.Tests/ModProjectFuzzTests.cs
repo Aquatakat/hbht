@@ -25,6 +25,8 @@ public sealed class ModProjectFuzzTests(Na10Import fixture) : IDisposable
     [Fact]
     public void WhatsAskedForIsWhatLoads()
     {
+        // Imported out here, as without a ROM this skips the test, and the rounds would catch the skip as a failure.
+        _ = fixture.Data;
         var failures = new System.Collections.Concurrent.ConcurrentBag<string>();
         Parallel.For(0, Rounds, seed =>
         {
