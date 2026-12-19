@@ -62,10 +62,23 @@ public sealed class PluginCatalog
 
     public IEnumerable<string> Types => Entries.Select(e => e.Id.Type).Distinct();
 
-    public CatalogEntry? Find(RecordId id) => _entries.GetValueOrDefault(id);
+    public CatalogEntry? Find(RecordId id)
+    {
+        SetReads.Now?.Entries.Add(id);
+        return Peek(id);
+    }
+
+    /// <summary><see cref="Find"/> without noting that it was looked at.</summary>
+    internal CatalogEntry? Peek(RecordId id) => _entries.GetValueOrDefault(id);
 
     /// <summary>The records that name <paramref name="id"/>, whether or not it exists, in the entries' order.</summary>
-    public IReadOnlyList<RecordReference> ReferencesTo(RecordId id) => [.. (_references.GetValueOrDefault(id) ?? []).OrderBy(r => r.From, InOrder)];
+    public IReadOnlyList<RecordReference> ReferencesTo(RecordId id)
+    {
+        SetReads.Now?.Referred.Add(id);
+        return [.. PeekReferences(id).OrderBy(r => r.From, InOrder)];
+    }
+
+    internal IReadOnlyList<RecordReference> PeekReferences(RecordId id) => _references.GetValueOrDefault(id) ?? [];
 
     /// <summary>Reads every record and lists every asset. The base plugin takes a second or two.</summary>
     public static PluginCatalog Build(PluginSet plugins)

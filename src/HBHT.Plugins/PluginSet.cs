@@ -737,6 +737,19 @@ public sealed partial class PluginSet
         return Json(id);
     }
 
+    /// <summary>The record's JSON without noting that it was looked at, or null for one that can't be read either.</summary>
+    internal JsonObject? Peek(RecordId id)
+    {
+        try
+        {
+            return Json(id);
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// The record's JSON: read already, or one of the base plugin's lazily indexed records, read now, once, under a lock, from
     /// whichever thread asks first (docs/systems/plugins.md#lazy-loading). A file that holds another record than its path names is an

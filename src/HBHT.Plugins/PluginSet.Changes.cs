@@ -28,6 +28,12 @@ internal sealed class SetReads
     /// <summary>The Lua files asked for, as an op names them.</summary>
     public HashSet<string> Lua { get; } = [];
 
+    /// <summary>The records and assets whose line in the catalog was looked at, for a view (<see cref="CatalogReads"/>).</summary>
+    public HashSet<RecordId> Entries { get; } = [];
+
+    /// <summary>The records asked after what names them, for a view.</summary>
+    public HashSet<RecordId> Referred { get; } = [];
+
     /// <summary>Whether it went through every record or asset.</summary>
     public bool Everything { get; private set; }
 

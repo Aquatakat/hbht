@@ -1,0 +1,46 @@
+using HBHT.Plugins;
+
+namespace HBHT.Editor;
+
+/// <summary>
+/// The records gone to, one after another, whichever tabs they were in, for Back and Forward. A record is gone back to in the tab that has it, or where it
+/// would open.
+/// </summary>
+public sealed class RecordHistory
+{
+    // More than anyone goes back, so that a day's browsing doesn't add up.
+    private const int Most = 1000;
+
+    private readonly List<RecordId> _visits = [];
+    private int _at = -1;
+
+    public bool CanGoBack => _at > 0;
+
+    public bool CanGoForward => _at < _visits.Count - 1;
+
+    /// <summary>Notes a record gone to, after the one that's current, and forgets those that were ahead. Going to the one that's current is nothing.</summary>
+    public void Visit(RecordId record)
+    {
+        if (_at >= 0 && _visits[_at] == record)
+            return;
+        _visits.RemoveRange(_at + 1, _visits.Count - _at - 1);
+        _visits.Add(record);
+        if (_visits.Count > Most)
+            _visits.RemoveRange(0, _visits.Count - Most);
+        _at = _visits.Count - 1;
+    }
+
+    /// <summary>The record one back (-1) or forward (1), which is then the current one, or null where there's none.</summary>
+    public RecordId? Go(int by)
+    {
+        if (_at + by < 0 || _at + by >= _visits.Count)
+            return null;
+        return _visits[_at += by];
+    }
+
+    public void Clear()
+    {
+        _visits.Clear();
+        _at = -1;
+    }
+}

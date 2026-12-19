@@ -14,6 +14,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HBHT.Core.Tests/HBHT.Core.Tests.csproj" />
+    <Project Path="tests/HBHT.Editor.Tests/HBHT.Editor.Tests.csproj" />
     <Project Path="tests/HBHT.Plugins.Tests/HBHT.Plugins.Tests.csproj" />
     <Project Path="tests/HBHT.Rom.Tests/HBHT.Rom.Tests.csproj" />
     <Project Path="tests/HBHT.TestSupport/HBHT.TestSupport.csproj" />
