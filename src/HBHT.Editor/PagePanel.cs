@@ -17,7 +17,6 @@ public partial class PagePanel : ScrollContainer
     {
         Catalog = catalog;
         Open = open;
-        HorizontalScrollMode = ScrollMode.Disabled;
         Body.AddThemeConstantOverride("separation", 6);
         AddChild(Body);
     }

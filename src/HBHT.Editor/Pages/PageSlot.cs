@@ -1,0 +1,31 @@
+using HBHT.Plugins;
+
+namespace HBHT.Editor;
+
+/// <summary>A kind of page, which a tab makes one of at most.</summary>
+public sealed record PageKind(Func<RecordPage> Make);
+
+/// <summary>A page every record's tab has, by the name on it, and which kind of page that is for a record.</summary>
+/// <param name="Option">What <c>--tab</c> calls it.</param>
+/// <param name="KindFor">
+/// The kind of page for a record, over the plugins as they are now. For a page of its own for some records, such as a form or an editor, pick it here.
+/// </param>
+/// <param name="Count">How many things are on it, for its name, or null for a page that doesn't say. It's worked out for every tab in sight, whatever page that's on.</param>
+public sealed record PageSlot(string Title, string Option, Func<EditorState, RecordId, PageKind> KindFor, Func<EditorState, RecordId, int>? Count = null)
+{
+    /// <summary>Where in <see cref="All"/> each page is.</summary>
+    public const int Preview = 0, Fields = 1, Json = 2, UsedBy = 3, Atlas = 4;
+
+    private static readonly PageKind FieldsPage = new(() => new FieldsPage()), JsonPage = new(() => new JsonPage()), UsedByPage = new(() => new UsedByPage()),
+        AtlasPage = new(() => new AtlasPage());
+
+    /// <summary>Every page, in their order along the tab.</summary>
+    public static IReadOnlyList<PageSlot> All { get; } =
+    [
+        new("Preview", "preview", PreviewKinds.For),
+        new("Fields", "fields", (_, _) => FieldsPage),
+        new("JSON", "json", (_, _) => JsonPage),
+        new("Used by", "used-by", (_, _) => UsedByPage, (state, id) => state.Catalog.ReferencesTo(id).Select(r => r.From).Distinct().Count()),
+        new("Atlas", "atlas", (_, _) => AtlasPage, (state, id) => state.Session.Quests is { } quests ? AtlasView.CountOf(quests, AtlasView.KeysOf(state.Plugins, id)) : 0),
+    ];
+}

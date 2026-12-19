@@ -5,7 +5,7 @@ using Godot;
 namespace HBHT.Editor;
 
 /// <summary>
-/// The editor (roadmap 0.6, ADR 0010): the installed plugins in <see cref="RecordBrowser"/>.
+/// The editor (roadmap 0.6, ADR 0010): the installed plugins in <see cref="MainView"/>.
 /// </summary>
 /// <remarks>
 /// Its command-line options, after <c>--</c>, are listed in docs/systems/editor.md#the-command-line; <see cref="StartAsync"/>
@@ -14,7 +14,7 @@ namespace HBHT.Editor;
 /// </remarks>
 public partial class Editor : Control
 {
-    private readonly RecordBrowser _records = new() { Name = "Plugins" };
+    private readonly MainView _main = new() { Name = "Main" };
     private string? _uiShot;
 
     /// <summary>
@@ -32,11 +32,17 @@ public partial class Editor : Control
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         GD.Print(JitReport.Line());
         // The editor keeps linear light, so its own overlays draw as they are: no on-screen framebuffer (N64Material.OnScreenFramebuffer).
-        _records.SetAnchorsPreset(LayoutPreset.FullRect);
-        AddChild(_records);
-        // Closing the window asks first about what isn't saved.
+        _main.SetAnchorsPreset(LayoutPreset.FullRect);
+        AddChild(_main);
         if (Play is null)
+        {
+            // Closing the window asks first about what isn't saved.
             GetTree().AutoAcceptQuit = false;
+            // Tabs tear off into windows of their own, so menus and questions are windows too. The game draws its own inside its one, as does the import page in it.
+            GetTree().Root.GuiEmbedSubwindows = false;
+            // For what's in this, and for the windows over it.
+            Theme = GetTree().Root.Theme = EditorTheme.Make();
+        }
         _ = BackgroundTask.Report(StartAsync(CommandLine.Parse(CommandLine.Args())));
     }
 
@@ -49,8 +55,13 @@ public partial class Editor : Control
 
     private async Task QuitAsync()
     {
-        if (!_records.Visible || await _records.MayLeaveAsync())
-            GetTree().Quit();
+        if (_main.Visible)
+        {
+            if (!await _main.MayLeaveAsync(GetWindow()))
+                return;
+            _main.Leave();
+        }
+        GetTree().Quit();
     }
 
     private async Task StartAsync(Dictionary<string, string> args)
@@ -61,18 +72,20 @@ public partial class Editor : Control
         if (png is not null)
             CommandLine.Watchdog(GetTree(), args.GetValueOrDefault("import") == "1" ? 900 : 60);
 
+        // A run that a script asks something of shows just that.
+        _main.RemembersLayout = png is null && !args.ContainsKey("record");
         if (args.TryGetValue("tab", out var tab))
-            _records.SelectTab(tab);
+            _main.SelectTab(tab);
         var plugins = args.GetValueOrDefault("data") ?? DataPaths.Plugins;
         if (BasePlugin.Diagnose(plugins) is not null && !await ImportFirstAsync(plugins, args, png))
             return;
-        await _records.LoadAsync(plugins, args.GetValueOrDefault("mod"));
+        await _main.LoadAsync(plugins, args.GetValueOrDefault("mod"));
         // A bad checkpoint or save shouldn't stop the record opening, or a script waits for the watchdog.
         if (args.TryGetValue("checkpoint", out var checkpoint))
         {
             try
             {
-                _records.LoadCheckpoint(checkpoint);
+                _main.LoadCheckpoint(checkpoint);
             }
             catch (Exception e)
             {
@@ -83,7 +96,7 @@ public partial class Editor : Control
         {
             try
             {
-                _records.LoadSave(save);
+                _main.LoadSave(save);
             }
             catch (Exception e)
             {
@@ -91,34 +104,37 @@ public partial class Editor : Control
             }
         }
         if (args.TryGetValue("record", out var record))
-            await _records.OpenAsync(RecordId.Parse(record));
+            await _main.OpenAsync(RecordId.Parse(record));
         if (args.TryGetValue("play", out var moves))
-            _records.PlayScript(int.Parse(moves, CultureInfo.InvariantCulture));
+            _main.PlayScript(int.Parse(moves, CultureInfo.InvariantCulture));
         if (args.GetValueOrDefault("roll") == "1")
-            _records.Roll();
-        _records.SetUiScreen(args.TryGetValue("zoom", out var zoom) ? int.Parse(zoom, CultureInfo.InvariantCulture) : null,
+            _main.Roll();
+        _main.SetUiScreen(args.TryGetValue("zoom", out var zoom) ? int.Parse(zoom, CultureInfo.InvariantCulture) : null,
             args.TryGetValue("ui-filter", out var filter) ? Enum.Parse<HBHT.Core.Ui.UiFilter>(filter, ignoreCase: true) : null,
             args.TryGetValue("aspect", out var aspect) ? aspect == "16:9" : null,
             args.TryGetValue("ui-lines", out var lines) ? int.Parse(lines, CultureInfo.InvariantCulture) : null);
-        _records.ShowPartyTab(args.TryGetValue("member", out var member) ? int.Parse(member, CultureInfo.InvariantCulture) : null,
+        _main.ShowPartyTab(args.TryGetValue("member", out var member) ? int.Parse(member, CultureInfo.InvariantCulture) : null,
             args.TryGetValue("list", out var list) ? Enum.Parse<HBHT.Core.Ui.PartyList>(list, ignoreCase: true) : null,
             args.TryGetValue("row", out var row) ? int.Parse(row, CultureInfo.InvariantCulture) : null,
             args.TryGetValue("details", out var details) ? details == "1" : null);
         if (args.TryGetValue("press", out var presses))
-            _records.PressPartyTab(presses.Split(','));
-        if (args.TryGetValue("drive", out var request))
-            _records.Model.Drive(int.Parse(request, CultureInfo.InvariantCulture));
-        _records.Model.SetWireframe(args.GetValueOrDefault("wireframe") == "1");
-        _records.Model.SetSceneCamera(args.GetValueOrDefault("scene-camera") == "1");
+            _main.PressWindow(presses.Split(','));
+        if (_main.Page<ModelPage>()?.View is { } model)
+        {
+            if (args.TryGetValue("drive", out var request))
+                model.Drive(int.Parse(request, CultureInfo.InvariantCulture));
+            model.SetWireframe(args.GetValueOrDefault("wireframe") == "1");
+            model.SetSceneCamera(args.GetValueOrDefault("scene-camera") == "1");
+        }
         if (args.TryGetValue("collision", out var collision))
-            _records.Map.SetCollision(collision);
+            _main.Page<MapPage>()?.View.SetCollision(collision);
         if (args.TryGetValue("wait", out var wait))
             await ToSignal(GetTree().CreateTimer(double.Parse(wait, CultureInfo.InvariantCulture)), SceneTreeTimer.SignalName.Timeout);
         if (args.GetValueOrDefault("look") == "1")
-            _records.Map.LookThrough();
+            _main.Page<MapPage>()?.View.LookThrough();
         if (png is not null)
         {
-            await _records.SettledAsync();
+            await _main.SettledAsync();
             await Screenshot(png);
         }
     }
@@ -135,7 +151,7 @@ public partial class Editor : Control
         var center = new CenterContainer();
         center.SetAnchorsPreset(LayoutPreset.FullRect);
         center.AddChild(page);
-        _records.Visible = false;
+        _main.Visible = false;
         AddChild(center);
         var imported = new TaskCompletionSource();
         page.Imported += () => imported.TrySetResult();
@@ -156,7 +172,7 @@ public partial class Editor : Control
         }
         await imported.Task;
         center.QueueFree();
-        _records.Visible = true;
+        _main.Visible = true;
         return true;
     }
 

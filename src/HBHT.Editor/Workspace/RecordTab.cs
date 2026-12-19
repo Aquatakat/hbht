@@ -1,0 +1,330 @@
+using HBHT.Plugins;
+using HBHT.Plugins.Records;
+using Godot;
+
+namespace HBHT.Editor;
+
+/// <summary>
+/// What a tab shows: a record's line, and its pages (<see cref="PageSlot"/>), each made when it's first looked at and left where it was while another is. In sight it keeps
+/// up with the editor's state; out of sight it only notes what no longer holds, and does nothing else until it's seen.
+/// </summary>
+public partial class RecordTab : VBoxContainer
+{
+    private static readonly Color Dim = new(1, 1, 1, 0.6f);
+
+    /// <summary>A page that's been made, and the last it was asked to show.</summary>
+    private sealed class Made(RecordPage page)
+    {
+        public RecordPage Page => page;
+        public Showing? Showing { get; set; }
+        public bool IsStale { get; set; }
+        public Label? Failure { get; set; }
+        // What its viewports did before they were stopped, as it's out of sight.
+        public List<(SubViewport Viewport, SubViewport.UpdateMode Mode, Viewport.Msaa Msaa)>? Stopped { get; set; }
+    }
+
+    private readonly Workspace _workspace;
+    private readonly Label _line = new() { ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+    private readonly Label _by = new() { MouseFilter = MouseFilterEnum.Pass, Modulate = Dim };
+    private readonly TabBar _strip = new() { ClipTabs = true };
+    private readonly Control _place = new() { SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true };
+    private readonly Dictionary<PageKind, Made> _made = [];
+    private Made? _front;
+    private bool _wasInSight;
+    private bool _filling;
+
+    public RecordTab(Workspace workspace, LayoutTab layout, int page)
+    {
+        (_workspace, Layout) = (workspace, layout);
+        (SizeFlagsHorizontal, SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ExpandFill);
+        AddThemeConstantOverride("separation", 4);
+        var line = new HBoxContainer();
+        line.AddThemeConstantOverride("separation", 12);
+        line.AddChild(_line);
+        line.AddChild(_by);
+        AddChild(line);
+        foreach (var slot in PageSlot.All)
+            _strip.AddTab(slot.Title);
+        _strip.CurrentTab = page;
+        _strip.TabChanged += _ =>
+        {
+            if (_filling)
+                return;
+            CatchUp();
+            _workspace.PageChosen(_strip.CurrentTab);
+        };
+        AddChild(_strip);
+        AddChild(_place);
+        VisibilityChanged += CatchUp;
+    }
+
+    // ---- What pages use --------------------------------------------------------------------------------------------------
+
+    public EditorState State => _workspace.State!;
+
+    /// <summary>The record it shows.</summary>
+    public RecordId Record => Layout.Record;
+
+    /// <summary>What's typed as JSON and not applied, the window's, as it outlives the tab.</summary>
+    public TypedJson Typed => _workspace.Typed;
+
+    /// <summary>
+    /// Opens a record, as a link does: in the tab that has it, else in the window's reusable one on its preview, or with Ctrl held, beside this one.
+    /// </summary>
+    /// <param name="page">The page to open it on (<see cref="PageSlot"/>).</param>
+    public void Open(RecordId record, int page = PageSlot.Preview) =>
+        _workspace.Open(record, Input.IsKeyPressed(Key.Ctrl) ? OpenIn.Beside : OpenIn.Reusable, this, page);
+
+    /// <summary>Shows another record in this tab, as an object picked on its map, or with null goes back to what it was opened for.</summary>
+    public void Pick(RecordId? record) => _workspace.Pick(this, record ?? Layout.Home);
+
+    // ---- The tab ---------------------------------------------------------------------------------------------------------
+
+    public LayoutTab Layout { get; }
+
+    /// <summary>The page in front, or null before it's first seen.</summary>
+    public RecordPage? Page => _front?.Page;
+
+    /// <summary>Which page is in front, by its place in <see cref="PageSlot.All"/>.</summary>
+    public int PageAt
+    {
+        get => _strip.CurrentTab;
+        set
+        {
+            _filling = true;
+            _strip.CurrentTab = value;
+            _filling = false;
+            CatchUp();
+        }
+    }
+
+    /// <summary>Completes once the page in front has shown what it was last asked to.</summary>
+    public Task Shown { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Whether it's there to be seen: in front, in a window that isn't minimised.</summary>
+    public bool IsInSight => IsInsideTree() && IsVisibleInTree() && GetWindow().Mode != Window.ModeEnum.Minimized;
+
+    /// <summary>Notes what a change to the session left as it was, and shows again what it didn't, if it's in sight.</summary>
+    public void Follow()
+    {
+        // What's of these records already has nothing to ask, as when it's only that the checks or the atlas have caught up.
+        foreach (var made in _made.Values.Where(m => m.Showing is { } shown && shown.Record == Record && (shown.Catalog != State.Catalog || m.Page.IsOfTheAtlas)))
+            made.IsStale |= !made.Page.Stays;
+        _isLineStale = true;
+        CatchUp();
+    }
+
+    /// <summary>Notes what something that happened in the editor's game, on <paramref name="page"/> if any, is to be shown on.</summary>
+    public void Follow(GameEvent happened, Node? page)
+    {
+        foreach (var made in _made.Values)
+            made.IsStale |= made.Page.Follows(happened) && !(page is not null && made.Page.IsAncestorOf(page));
+        CatchUp();
+    }
+
+    private bool _isLineStale = true;
+
+    /// <summary>Undo, or redo, was pressed on a page with nothing of its own to undo: it's the mod's that's meant.</summary>
+    public void PressUndo(bool undo) => _workspace.PressUndo(undo);
+
+    /// <summary>The record's line is to be written again, as what's typed of it has changed.</summary>
+    public void LineChanged()
+    {
+        _isLineStale = true;
+        CatchUp();
+    }
+
+    /// <summary>Brings what's in sight up to date, or stops what no longer is. Called whenever either may have changed.</summary>
+    public void CatchUp()
+    {
+        if (_workspace.State is null || IsQueuedForDeletion())
+            return;
+        var inSight = IsInSight;
+        if (!inSight)
+        {
+            if (_wasInSight && _front is { } left)
+                Stop(left);
+            _wasInSight = false;
+            return;
+        }
+        if (_isLineStale || _lineOf != Record)
+            ShowLine();
+        var kind = PageSlot.All[_strip.CurrentTab].KindFor(State, Record);
+        if (!_made.TryGetValue(kind, out var made))
+        {
+            made = _made[kind] = new Made(kind.Make());
+            made.Page.Tab = this;
+            made.Page.Visible = false;
+            _place.AddChild(made.Page);
+            made.Page.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        }
+        if (_front != made)
+        {
+            if (_front is { } before)
+            {
+                before.Page.Visible = false;
+                Stop(before);
+            }
+            _front = made;
+        }
+        // A page of this record's another kind had is done with, but for those that take long to make.
+        foreach (var (other, gone) in _made.Where(m => m.Value != made && m.Value.Showing?.Record != Record && !m.Value.Page.IsKeptBehind).ToList())
+        {
+            if (PageSlot.All.Any(s => s.KindFor(State, Record) == other))
+                continue;
+            _made.Remove(other);
+            Free(gone);
+        }
+        Start(made);
+        made.Page.Visible = made.Failure is null;
+        _wasInSight = true;
+        if (made.Showing?.Record == Record && !made.IsStale)
+            return;
+        var showing = new Showing(State.Catalog, Record, again: made.Showing?.Record == Record && made.Failure is null);
+        if (made.Showing is { } earlier)
+            earlier.IsOver = true;
+        (made.Showing, made.IsStale) = (showing, false);
+        Shown = ShowAsync(made, showing);
+    }
+
+    private async Task ShowAsync(Made made, Showing showing)
+    {
+        try
+        {
+            made.Page.LooksAgain(showing.Catalog);
+            if (made.Failure is { } failed)
+            {
+                failed.QueueFree();
+                made.Failure = null;
+                made.Page.Visible = _front == made;
+            }
+            await made.Page.ShowAsync(showing);
+        }
+        catch (Exception e)
+        {
+            if (showing.IsOver)
+                return;
+            // A mod's mistake may be in anything a page draws on. The other pages and the problems still show what's there.
+            GD.PrintErr(e.ToString());
+            made.Failure = new Label { Text = $"This can't be shown: {e.Message}", AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsVertical = SizeFlags.ExpandFill };
+            made.Page.Visible = false;
+            // Whatever it was showing before isn't this record's.
+            made.Failure.Visible = _front == made;
+            _place.AddChild(made.Failure);
+            made.Failure.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        }
+    }
+
+    private static void Free(Made made)
+    {
+        if (made.Showing is { } showing)
+            showing.IsOver = true;
+        made.Failure?.QueueFree();
+        made.Page.QueueFree();
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what != NotificationPredelete)
+            return;
+        foreach (var made in _made.Values)
+        {
+            if (made.Showing is { } showing)
+                showing.IsOver = true;
+        }
+    }
+
+    // ---- Out of sight ----------------------------------------------------------------------------------------------------
+
+    /// <summary>Stops a page's nodes being processed and its viewports drawing, whatever they are, and gives up most of the video memory those take.</summary>
+    private static void Stop(Made made)
+    {
+        if (made.Failure is { } failure)
+            failure.Visible = false;
+        if (made.Stopped is not null)
+            return;
+        made.Page.ProcessMode = ProcessModeEnum.Disabled;
+        made.Stopped = [.. Nodes.FindAll<SubViewport>(made.Page).Select(v => (v, v.RenderTargetUpdateMode, v.Msaa3D))];
+        foreach (var (viewport, _, _) in made.Stopped)
+            (viewport.RenderTargetUpdateMode, viewport.Msaa3D) = (SubViewport.UpdateMode.Disabled, Viewport.Msaa.Disabled);
+    }
+
+    private static void Start(Made made)
+    {
+        if (made.Failure is { } failure)
+            failure.Visible = true;
+        if (made.Stopped is not { } stopped)
+            return;
+        made.Page.ProcessMode = ProcessModeEnum.Inherit;
+        foreach (var (viewport, mode, msaa) in stopped.Where(s => IsInstanceValid(s.Viewport)))
+            (viewport.RenderTargetUpdateMode, viewport.Msaa3D) = (mode, msaa);
+        made.Stopped = null;
+    }
+
+    // ---- The record's line -----------------------------------------------------------------------------------------------
+
+    private RecordId? _lineOf;
+
+    private void ShowLine()
+    {
+        (_isLineStale, _lineOf) = (false, Record);
+        var lines = Describe(State.Catalog, Record);
+        _line.Text = lines.Line;
+        _line.TooltipText = string.Join('\n', lines.All);
+        _by.Text = lines.By;
+        _by.TooltipText = _line.TooltipText;
+        _filling = true;
+        for (var i = 0; i < PageSlot.All.Count; i++)
+        {
+            var slot = PageSlot.All[i];
+            var title = slot.Count?.Invoke(State, Record) is > 0 and var count ? $"{slot.Title} ({count:N0})" : slot.Title;
+            _strip.SetTabTitle(i, i == PageSlot.Json && Typed.Of(Record) is not null ? $"{title} (not applied)" : title);
+        }
+        _filling = false;
+    }
+
+    /// <summary>A record in one line, who makes it what it is, and everything about it for the tooltip.</summary>
+    private static (string Line, string By, IReadOnlyList<string> All) Describe(PluginCatalog catalog, RecordId id)
+    {
+        var (plugins, all) = (catalog.Plugins, new List<string>());
+        if (id.Type == RecordTypes.MapObject)
+        {
+            var chunk = ChunkRecord.ChunkOf(id);
+            if (MapObjects.Json(plugins, id) is null)
+                return ($"{id}  ·  No plugin has this map object.", "", [id.ToString()]);
+            var what = catalog.Describe(id);
+            all.AddRange([id.ToString(), what, $"Object {ChunkRecord.KeyOf(id)} of {chunk}"]);
+            return ($"{id}  ·  {what}", By(plugins.Setters(chunk, MapObjects.PathOf(id))), all);
+        }
+        var entry = catalog.Find(id);
+        all.Add(id + (entry?.Borg is { } borg ? $" · Borg {borg}" : ""));
+        if (entry?.Summary is { Length: > 0 } summary)
+            all.Add(summary);
+        foreach (var asset in entry?.Assets ?? [])
+            all.Add($"{asset.Extension} asset from {asset.Plugin}, {(File.Exists(asset.Path) ? new FileInfo(asset.Path).Length : 0):N0} bytes");
+        var by = plugins.DefinedBy(id) is { } definer ? By([definer, .. plugins.Patchers(id)]) : string.Join(", ", (entry?.Assets ?? []).Select(a => $"{a.Extension} from {a.Plugin}"));
+        if (by.Length > 0 && entry?.HasRecord == true)
+            all.Add(by);
+        var line = entry is not null ? $"{all[0]}{(entry.Summary.Length > 0 ? $"  ·  {entry.Summary.Replace('\n', ' ')}" : "")}"
+            : $"{id}  ·  {(catalog.ReferencesTo(id).Count > 0 ? "No plugin has this record yet, but records name it." : "No plugin has this record.")}";
+        return (line, by, all);
+
+        static string By(IReadOnlyList<string> plugins) => plugins.Count switch
+        {
+            0 => "",
+            1 => $"by {plugins[0]}",
+            _ => $"by {plugins[0]}, patched by {string.Join(", ", plugins.Skip(1))}",
+        };
+    }
+
+    /// <summary>A record as a tab names it, short: "Flames · spell", "flag 12", "Overworld I08".</summary>
+    public static string TitleOf(PluginCatalog catalog, RecordId id)
+    {
+        if (id.Type == RecordTypes.Chunk && ChunkPlace.Of(catalog.Plugins, id) is { } place)
+            return place.ToString();
+        if (id.Type == RecordTypes.MapObject)
+            return MapObjects.Json(catalog.Plugins, id) is null ? $"object {ChunkRecord.KeyOf(id)}" : catalog.Describe(ChunkRecord.Find(catalog.Plugins, id));
+        var name = catalog.Plugins.PeekString(id, "name") ?? catalog.Plugins.PeekString(id, "label");
+        return string.IsNullOrWhiteSpace(name) ? $"{id.Type} {id.ShortName}" : $"{PluginCatalog.Truncate(name, 28)} · {id.Type}";
+    }
+}

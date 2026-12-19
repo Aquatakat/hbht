@@ -26,16 +26,15 @@ public partial class JsonPanel : VBoxContainer
     private readonly Button _apply = new() { Text = "Apply", TooltipText = "Make the record what's written here, as one step to undo (Ctrl+Enter)" };
     private readonly Button _putBack = new() { Text = "Put back", TooltipText = "Forget what's typed here, for the record as it is" };
     private readonly Label _note = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-    private readonly Dictionary<RecordId, string> _typed = [];
-
-    private ModSession? _session;
+    private readonly TypedJson _typed;
+    private readonly ModSession _session;
     private RecordId? _record;
     // The record as it was last shown, which the text is unless something's been typed.
     private string _shown = "";
-    private bool _stale;
 
-    public JsonPanel()
+    public JsonPanel(ModSession session, TypedJson typed)
     {
+        (_session, _typed) = (session, typed);
         AddThemeConstantOverride("separation", 6);
         var font = new SystemFont { FontNames = ["Cascadia Mono", "Consolas", "DejaVu Sans Mono", "monospace"] };
         _text.AddThemeFontOverride("font", font);
@@ -55,50 +54,49 @@ public partial class JsonPanel : VBoxContainer
             ShowButtons();
         };
         _text.GuiInput += OnTextInput;
-        // Text takes a while to lay out, as a chunk's does, so it waits until it's looked at.
-        VisibilityChanged += () =>
-        {
-            if (IsVisibleInTree() && _stale)
-                Read();
-        };
+    }
+
+    public override void _EnterTree() => _typed.Changed += OnTyped;
+
+    public override void _ExitTree() => _typed.Changed -= OnTyped;
+
+    /// <summary>What's typed of the record changed in another tab that has it, or was forgotten.</summary>
+    private void OnTyped(RecordId record, object? by)
+    {
+        if (record == _record && by != this)
+            Read();
     }
 
     /// <summary>Undo or redo was pressed in the text with none of its own left, so it's the mod's that's meant.</summary>
     public event Action<bool>? UndoPressed;
 
-    /// <summary>The records with something typed that isn't applied.</summary>
-    public IReadOnlyCollection<RecordId> Unapplied => _typed.Keys;
-
-    /// <summary>Forgets what's typed, as another mod is opened.</summary>
-    public void Forget() => _typed.Clear();
-
     /// <summary>Shows a record, or the one shown as an edit left it.</summary>
-    public void Show(ModSession? session, RecordId? record)
+    public void Show(RecordId record)
     {
-        if (_record != record || _session != session)
+        if (_record != record)
             Say("");
-        (_session, _record) = (session, record);
-        _stale = true;
-        if (IsVisibleInTree())
-            Read();
+        _record = record;
+        Read();
     }
 
     /// <summary>Makes the record what's typed. A refusal is shown, and the text stays as it is.</summary>
     public void Apply()
     {
-        if (_session is not { Mod: not null } session || _record is not { } record || !_typed.TryGetValue(record, out var text))
+        if (_session.Mod is null || _record is not { } record || _typed.Of(record) is not { } text)
             return;
         // Taken off first, as the session tells of the change before this is done, and then what's shown is the record.
-        _typed.Remove(record);
+        _typed.Set(record, null, this);
         try
         {
-            var change = session.SetJson(record, text);
+            var change = _session.SetJson(record, text);
             Read();
+            // The typing is a step of the mod's now, which Undo takes back.
+            _text.ClearUndoHistory();
             Say(change.Records.Count == 0 ? "That's what it was already." : "Applied.");
         }
         catch (Exception e)
         {
-            _typed[record] = text;
+            _typed.Set(record, text, this);
             Read();
             Say(e.Message, Refused);
             if (e is not ModEditException)
@@ -117,29 +115,24 @@ public partial class JsonPanel : VBoxContainer
     private void PutBack()
     {
         if (_record is { } record)
-            _typed.Remove(record);
+            _typed.Set(record, null, this);
         Read();
         Say("");
     }
 
     private void Remember()
     {
-        if (_record is not { } record)
-            return;
-        if (_text.Text == _shown)
-            _typed.Remove(record);
-        else
-            _typed[record] = _text.Text;
+        if (_record is { } record)
+            _typed.Set(record, _text.Text == _shown ? null : _text.Text, this);
     }
 
     /// <summary>Puts the record's text in the box, or what's typed of it.</summary>
     private void Read()
     {
-        _stale = false;
-        var now = _record is { } id && _session is { } session ? session.GetText(id) : null;
+        var now = _record is { } id ? _session.GetText(id) : null;
         // A record no plugin has starts from its ID, if the mod can have it.
-        now ??= _record is { } own && own.Namespace == _session?.Mod?.Id && RecordTypes.ClassOf(own.Type) is not null ? $"{{\n  \"id\": \"{own}\"\n}}" : "";
-        var typed = _record is { } record ? _typed.GetValueOrDefault(record) : null;
+        now ??= _record is { } own && own.Namespace == _session.Mod?.Id && RecordTypes.ClassOf(own.Type) is not null ? $"{{\n  \"id\": \"{own}\"\n}}" : "";
+        var typed = _record is { } record ? _typed.Of(record) : null;
         var moved = typed is not null && _shown != now && _text.Text == typed;
         if (_shown != now)
             Say("");
@@ -158,17 +151,17 @@ public partial class JsonPanel : VBoxContainer
             Say("The record has changed since you started typing. Applying makes it what's written here.");
         else if (typed is not null && _note.Text.Length == 0)
             Say("This isn't applied yet.");
-        _text.Editable = _session?.Mod is not null && now.Length > 0;
+        _text.Editable = _session.Mod is not null && now.Length > 0;
         if (_record is null)
             Say("");
         else if (now.Length == 0)
             Say($"{_record} has no record to change.");
-        else if (_session?.Mod is null)
+        else if (_session.Mod is null)
             Say("Open a mod, or make one, to change this.");
         ShowButtons();
     }
 
-    private void ShowButtons() => _apply.Disabled = _putBack.Disabled = _record is not { } record || !_typed.ContainsKey(record);
+    private void ShowButtons() => _apply.Disabled = _putBack.Disabled = _record is not { } record || _typed.Of(record) is null;
 
     private void Say(string text, Color? colour = null)
     {

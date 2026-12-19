@@ -124,6 +124,8 @@ public partial class MapSetView : VBoxContainer
     private MapSetRecord? _set;
     private Marked? _selected;
     private int _generation;
+    // Whether the last showing finished, so that what's loaded is all there is to see.
+    private bool _isWhole;
     private readonly FrameGate _textureFrame = new(Cadence.TextureFrameTicks);
     private double _ticks;
     private Vector2? _pointer;
@@ -166,7 +168,13 @@ public partial class MapSetView : VBoxContainer
         _panel.AddChild(_fields);
         _split.AddChild(_panel);
         AddChild(_split);
-        AddChild(_legend);
+        // Two rows of it at most, as in a narrow tab it has many.
+        _legend.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var legend = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        legend.AddChild(_legend);
+        _legend.Resized += () => legend.CustomMinimumSize = new Vector2(0, Math.Min(_legend.Size.Y, 64));
+        _legend.MinimumSizeChanged += () => legend.CustomMinimumSize = new Vector2(0, Math.Min(_legend.GetCombinedMinimumSize().Y, 64));
+        AddChild(legend);
         AddChild(_status);
 
         _viewport.AddChild(new WorldEnvironment
@@ -205,8 +213,11 @@ public partial class MapSetView : VBoxContainer
         _orbit.Near = 0.05f;
     }
 
-    /// <summary>A link was followed, or an object picked: its map object's ID.</summary>
+    /// <summary>A link was followed.</summary>
     public event Action<RecordId>? Opened;
+
+    /// <summary>An object was picked, or with null let go of, for the view's tab to show that.</summary>
+    public event Action<RecordId?>? Picked;
 
     /// <summary>Colours the collision, for scripts (<c>--collision surface|role</c>).</summary>
     public void SetCollision(string mode)
@@ -219,6 +230,7 @@ public partial class MapSetView : VBoxContainer
     public void Clear()
     {
         _generation++;
+        _isWhole = false;
         foreach (var chunk in _chunks.Values)
             chunk.Root.QueueFree();
         _chunks.Clear();
@@ -245,6 +257,15 @@ public partial class MapSetView : VBoxContainer
     public async Task ShowAsync(PluginCatalog catalog, Models models, EditorGame? game, Focus focus, bool followsEdit = false)
     {
         followsEdit &= _set?.Id == focus.Set.Id;
+        if (followsEdit && _isWhole && _models == models && _set == focus.Set && _game == game && _catalog is { } was && IsAsLoaded(was, catalog, focus))
+        {
+            // An edit to something else: what's loaded is still so, but for what the game's flags let be seen.
+            _catalog = catalog;
+            if (_gate.ButtonPressed)
+                ApplyFilters();
+            return;
+        }
+        _isWhole = false;
         if (_models == models && _set == focus.Set && _catalog is not null)
         {
             if (_catalog != catalog)
@@ -311,9 +332,16 @@ public partial class MapSetView : VBoxContainer
         ApplyFilters();
         _all.Visible = _chunks.Count < _setChunks;
         SetStatus(summary: Summary());
+        _isWhole = true;
         // An object opened from elsewhere is framed; one picked here only if it's out of view.
         Select(focus.Object is { } id ? _objects.FirstOrDefault(m => m.Id == id) : null, followsEdit ? Framing.None : missing.Count > 0 ? Framing.Always : Framing.OutOfView);
     }
+
+    /// <summary>Whether an edit left every chunk that's loaded as it was, with no other to load, and everything the picked object's panel says.</summary>
+    private bool IsAsLoaded(PluginCatalog was, PluginCatalog now, Focus focus) =>
+        _setChunks == ChunkIndex.For(now.Plugins).In(focus.Set.Id).Count
+        && focus.Chunks.All(c => _chunkOfId.GetValueOrDefault(c.Id) == c) && _chunkOfId.All(c => now.Plugins.TryGet<ChunkRecord>(c.Key) == c.Value)
+        && (_selected is not { } selected || was.Describe(selected.Object) == now.Describe(selected.Object));
 
     /// <summary>
     /// Takes what an edit changed out of what's loaded, and returns what to load in its place, with the rest of what was loaded. A chunk that's still
@@ -407,6 +435,13 @@ public partial class MapSetView : VBoxContainer
             $"{_collisionLayer.Triangles:N0} triangles, {shown:N0} objects";
     }
 
+    public override void _Notification(int what)
+    {
+        // What's still loading finds it's too late.
+        if (what == NotificationPredelete)
+            _generation++;
+    }
+
     public override void _Process(double delta)
     {
         if (!IsVisibleInTree() || _chunks.Count == 0)
@@ -443,7 +478,8 @@ public partial class MapSetView : VBoxContainer
     /// </summary>
     private void Fly(double delta)
     {
-        if (!_container.HasFocus())
+        // Each window has a focus of its own, and Ctrl with one of these is a command.
+        if (!_container.HasFocus() || !GetWindow().HasFocus() || Input.IsKeyPressed(Key.Ctrl))
             return;
         float Held(Key key) => Input.IsKeyPressed(key) ? 1 : 0;
         var move = FreeFly.Direction(_camera.GlobalBasis, Held(Key.D) - Held(Key.A), Held(Key.E) - Held(Key.Q), Held(Key.S) - Held(Key.W));
@@ -656,9 +692,14 @@ public partial class MapSetView : VBoxContainer
                 break;
             case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } release when release.Position.DistanceTo(_pressedAt) < 4:
                 if (MarkerAt(release.Position) is { } picked)
-                    Opened?.Invoke(picked.Id);
-                else
+                {
+                    Picked?.Invoke(picked.Id);
+                }
+                else if (_selected is not null)
+                {
                     Select(null);
+                    Picked?.Invoke(null);
+                }
                 return;
             case InputEventMouseMotion motion:
                 _pointer = motion.Position;

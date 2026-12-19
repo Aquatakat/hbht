@@ -41,7 +41,7 @@ public sealed class EditorState : IDisposable
 
     public PluginCatalog Catalog => Session.Catalog;
 
-    /// <summary>The editor's game, which goes on over each edit, or null where none can be played.</summary>
+    /// <summary>The editor's game, the same one over each edit (<see cref="EditorGame.GoOnAs"/>), or null where none can be played.</summary>
     public EditorGame? Game { get; private set; }
 
     /// <summary>What the game had to leave out, as it started or at the last edit, in words; null for nothing.</summary>
@@ -70,7 +70,11 @@ public sealed class EditorState : IDisposable
     {
         if (change.Event is not (SessionEvent.CaughtUp or SessionEvent.Saved))
         {
-            (Game, GameNote) = EditorGame.Over(Plugins, Session.Check.Report, Game);
+            (var game, GameNote) = EditorGame.Over(Plugins, Session.Check.Report, Game);
+            if (Game is not null && game is not null)
+                Game.GoOnAs(game);
+            else
+                Game = game;
             ReadRules();
             if (change.Everything || change.Assets || change.Records.Any(r => r.Type == RecordTypes.Actor))
             {

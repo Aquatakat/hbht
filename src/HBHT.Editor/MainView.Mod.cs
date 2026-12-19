@@ -1,0 +1,492 @@
+using System.Text.Json;
+using HBHT.Plugins;
+using HBHT.Plugins.Editing;
+using HBHT.Plugins.Records;
+using Godot;
+
+namespace HBHT.Editor;
+
+// What's open: opening, saving and closing a mod, undoing, and showing what each change to the session changed.
+public partial class MainView
+{
+    private FileDialog? _folderDialog;
+    private bool _asking;
+
+    // ---- Opening ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Opens a plugins folder to browse everything installed, or with <paramref name="mod"/>, that mod of its. Where the runtime refuses a mod with
+    /// mistakes in it, this shows everything that could be loaded, and lists what's wrong in the Problems panel.
+    /// </summary>
+    public async Task LoadAsync(string pluginsDirectory, string? mod = null)
+    {
+        _pluginsDirectory = pluginsDirectory;
+        Forget("");
+        if (!File.Exists(Path.Combine(pluginsDirectory, BasePlugin.Folder, PluginManifest.FileName)))
+        {
+            Forget($"No {BasePlugin.Folder} in {pluginsDirectory}. Import a ROM to make one.");
+            return;
+        }
+        // Out of date: the game refuses it, so the editor shows the same words and waits for an import.
+        if (BasePlugin.Diagnose(pluginsDirectory) is { } problem)
+        {
+            Forget($"{problem}\nOr press File, Import ROM… here.");
+            return;
+        }
+        if (mod is not null)
+        {
+            try
+            {
+                await OpenAsync(() => ModSession.Open(pluginsDirectory, mod));
+                return;
+            }
+            catch (ModEditException e)
+            {
+                GD.PrintErr(e.Message);
+                await Report(OpenAsync(() => ModSession.Browse(pluginsDirectory)));
+                Say(e.Message);
+                return;
+            }
+        }
+        await Report(OpenAsync(() => ModSession.Browse(pluginsDirectory)));
+    }
+
+    /// <summary>
+    /// Opens a session in place of the one that's open. The tabs stay, where their records are there, or are those the mod was left with. What can't be opened throws,
+    /// with the old one still open.
+    /// </summary>
+    private async Task OpenAsync(Func<ModSession> open)
+    {
+        Say($"Loading {_pluginsDirectory}…");
+        var generation = ++_generation;
+        EditorState state;
+        try
+        {
+            state = await EditorState.OpenAsync(open);
+        }
+        catch
+        {
+            Say("");
+            throw;
+        }
+        if (generation != _generation)
+        {
+            state.Dispose();
+            return;
+        }
+        KeepLayout();
+        Let(go: false);
+        _state = state;
+        state.Changed += OnChanged;
+        Say(state.GameNote ?? "");
+        _list.Show(state.Catalog, state.Session.Quests);
+        _dock.Show(state.Session);
+        // What's wrong is shown as the plugins load, but for a panel picked on the command line.
+        if (!state.Session.Check.Report.IsClean && _dock.Open is null)
+            _dock.Open = ModBar.Command.Problems;
+        else if (state.Session.Mod is null && _dock.Open == ModBar.Command.Changes)
+            _dock.Open = null;
+        Workspace.Show(state, Welcome(state));
+        if (RemembersLayout && KeptLayout() is { } kept)
+            Workspace.Restore(kept);
+        ShowBar();
+    }
+
+    /// <summary>Shows nothing but what there is to say, and lets go of what's open.</summary>
+    private void Forget(string text)
+    {
+        KeepLayout();
+        Let(go: true);
+        Say("");
+        _list.Show(null, null);
+        _dock.Show(null);
+        _dock.Open = null;
+        Workspace.Show(null, text);
+        ShowBar();
+    }
+
+    /// <summary>Lets go of the state, and with <paramref name="go"/>, of the tabs.</summary>
+    private void Let(bool go)
+    {
+        // Whatever is still being opened comes too late.
+        _generation++;
+        Workspace.Typed.Clear();
+        if (go)
+            Workspace.Layout.Clear();
+        var state = _state;
+        _state = null;
+        // The pages go first, as they draw with its models.
+        Workspace.Show(null, "");
+        state?.Dispose();
+    }
+
+    private static string Welcome(EditorState state)
+    {
+        var plugins = string.Join(", ", state.Plugins.Plugins.Select(p =>
+            p.Manifest.Import is { } import ? $"{p.Manifest.Id} ({p.Manifest.Name}, imported from {import.Describe()} by importer {import.Importer}, " +
+                $"{((import.Options ?? ImportOptions.Default).FixMushroom ? "the mushroom fixed" : "the mushroom not fixed")}, " +
+                $"{((import.Options ?? ImportOptions.Default).WeldSeams ? "the seams welded" : "the seams not welded")})" : p.Manifest.Id));
+        var conflicts = state.Plugins.Conflicts.Count();
+        var lines = new List<string> { $"Loaded {plugins}." };
+        if (conflicts > 0)
+            lines.Add($"{conflicts:N0} {(conflicts == 1 ? "field is" : "fields are")} patched by more than one plugin (hbht conflicts lists them).");
+        if (state.Session.Check.Report is { IsClean: false } report)
+            lines.Add($"{report.Count:N0} {(report.Count == 1 ? "problem" : "problems")} in the plugins, listed below. The game refuses to load them; the editor shows what it could load.");
+        lines.Add("Choose a record in the list, or type an ID such as aidyn:mapset/0 over it and press Enter.");
+        return string.Join('\n', lines);
+    }
+
+    // ---- Where everything was --------------------------------------------------------------------------------------------
+
+    /// <summary>Whether tabs come back as a mod is opened, and are noted as it's left. Off for a run that a script starts, so that it always shows the same.</summary>
+    public bool RemembersLayout { get; set; }
+
+    private static readonly JsonSerializerOptions LayoutFormat = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
+
+    /// <summary>The file with a mod's layout: in the data folder, beside the plugins folder, as it's no part of the mod.</summary>
+    private string LayoutFile(string mod) => Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(_pluginsDirectory)))!, "editor", $"{mod}.json");
+
+    /// <summary>Notes which tabs are open in the mod that's open, for when it's opened again.</summary>
+    private void KeepLayout()
+    {
+        if (!RemembersLayout || _state?.Session is not { Mod: { } mod } || !Directory.Exists(mod.Directory))
+            return;
+        var file = LayoutFile(mod.Id);
+        try
+        {
+            if (Workspace.Save() is { } layout)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, JsonSerializer.Serialize(layout, LayoutFormat));
+            }
+            else
+            {
+                File.Delete(file);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Nothing's lost but which tabs were open.
+            GD.PrintErr($"Couldn't note the open tabs: {e.Message}");
+        }
+    }
+
+    /// <summary>The program is quitting, with nothing left to ask.</summary>
+    public void Leave() => KeepLayout();
+
+    private SavedWorkspace? KeptLayout()
+    {
+        if (_state?.Session.Mod is not { } mod || LayoutFile(mod.Id) is var file && !File.Exists(file))
+            return null;
+        try
+        {
+            return JsonSerializer.Deserialize<SavedWorkspace>(File.ReadAllText(file), LayoutFormat);
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        {
+            GD.PrintErr($"Couldn't read which tabs were open: {e.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>Completes once what's worked out behind the last change is done and shown, for scripts.</summary>
+    public async Task SettledAsync()
+    {
+        while (_state is { } state && !state.Behind.IsCompleted)
+            await state.Behind;
+        await Workspace.SettledAsync();
+    }
+
+    // ---- What changed ----------------------------------------------------------------------------------------------------
+
+    private void OnChanged(SessionChange change)
+    {
+        if (_state is not { } state)
+            return;
+        ShowBar();
+        if (change.Event == SessionEvent.Saved)
+            return;
+        var before = _list.Catalog;
+        if (change.Event == SessionEvent.CaughtUp)
+            _list.Follow(state.Session.Quests);
+        else
+            _list.Follow(state.Catalog, change);
+        _dock.Show(state.Session);
+        Workspace.Follow(change);
+        if (change.Event == SessionEvent.CaughtUp)
+            return;
+        // Undoing an edit goes to what it changed, unless some of that is in sight.
+        if (change.Event is SessionEvent.Undone or SessionEvent.Redone && change.Records.Count > 0 && !change.Everything && !change.Records.Any(Workspace.IsInSight))
+        {
+            var changed = change.Records.FirstOrDefault(r => Workspace.Layout.Find(r) is not null, change.Records[0]);
+            _ = Report(Workspace.Open(changed.Type == RecordTypes.Chunk && before is not null && MapObjects.OnlyChanged(before.Plugins, state.Plugins, changed) is { } one ? one : changed,
+                OpenIn.Reusable, Workspace.Layout.ActiveWindow.IsMain ? null : Workspace.Active));
+        }
+        var said = change.Event switch
+        {
+            SessionEvent.Undone => $"Undid: {change.What}.",
+            SessionEvent.Redone => $"Redid: {change.What}.",
+            SessionEvent.Refreshed => "Read what changed in the mod's folder.",
+            _ => "",
+        };
+        Say($"{said} {state.GameNote}".Trim());
+    }
+
+    private void ShowBar()
+    {
+        var session = _state?.Session;
+        var mod = session?.Mod;
+        var remove = mod is not null && Workspace.Record is { } id && id.Type != RecordTypes.MapObject && mod.FilesOf(id).Count > 0
+            ? id.Namespace == mod.Id ? $"Remove {id}" : $"Take out the changes to {id}" : null;
+        _bar.Show(session, remove, Workspace.Layout.ActiveTab is not null);
+        _bar.ShowView(Workspace.CanGoBack, Workspace.CanGoForward, _dock.Open);
+        if (IsInsideTree())
+            GetWindow().Title = mod is null ? "HBHT Editor" : $"{mod.Manifest.Name}{(session!.HasUnsaved ? " *" : "")} - HBHT Editor";
+    }
+
+    // ---- The menus -------------------------------------------------------------------------------------------------------
+
+    private void Choose(ModBar.Command command)
+    {
+        // One question at a time, as the keys still come through while one's being asked.
+        if (!_asking)
+            _ = Report(DoAsync(command));
+    }
+
+    private async Task DoAsync(ModBar.Command command)
+    {
+        var session = _state?.Session;
+        switch (command)
+        {
+            case ModBar.Command.New when await MayLeaveAsync():
+                ModDialogs.NewMod(InUse, _pluginsDirectory, manifest => OpenAsync(() => ModSession.New(_pluginsDirectory, manifest)));
+                break;
+            case ModBar.Command.Open when await MayLeaveAsync():
+                ModDialogs.OpenMod(InUse, _pluginsDirectory, id => OpenAsync(() => ModSession.Open(_pluginsDirectory, id)));
+                break;
+            case ModBar.Command.Close when await MayLeaveAsync():
+                await OpenAsync(() => ModSession.Browse(_pluginsDirectory));
+                break;
+            case ModBar.Command.Folder when await MayLeaveAsync():
+                PickFolder();
+                break;
+            case ModBar.Command.Import when await MayLeaveAsync():
+                ShowImport();
+                break;
+            case ModBar.Command.Save:
+                await SaveAsync();
+                break;
+            case ModBar.Command.Undo:
+                session?.Undo();
+                break;
+            case ModBar.Command.Redo:
+                session?.Redo();
+                break;
+            case ModBar.Command.NewRecord when session?.Mod is { } mod:
+                var from = Workspace.Layout.ActiveWindow.IsMain ? null : Workspace.Active;
+                ModDialogs.NewRecord(InUse, mod.Id, Workspace.Record, (id, copied) =>
+                {
+                    session.Create(id, copied);
+                    _ = Report(Workspace.Open(id, OpenIn.Kept, from, PageSlot.Json));
+                });
+                break;
+            case ModBar.Command.Remove when Workspace.Record is { } current:
+                session?.Remove(current);
+                break;
+            case ModBar.Command.Find:
+                _list.Find();
+                break;
+            case ModBar.Command.Back or ModBar.Command.Forward:
+                Workspace.Go(command == ModBar.Command.Back ? -1 : 1);
+                break;
+            case ModBar.Command.CloseTab:
+                Workspace.CloseActive();
+                break;
+            case ModBar.Command.NextTab or ModBar.Command.PreviousTab:
+                Workspace.Next(command == ModBar.Command.NextTab ? 1 : -1);
+                break;
+            case ModBar.Command.SplitRight or ModBar.Command.SplitDown:
+                Workspace.SplitActive(command == ModBar.Command.SplitRight ? Side.Right : Side.Bottom);
+                break;
+            case ModBar.Command.NextGroup:
+                Workspace.NextGroup(1);
+                break;
+            case ModBar.Command.TearOff:
+                Workspace.TearOffActive();
+                break;
+            case ModBar.Command.Changes or ModBar.Command.Problems:
+                OpenPanel(_dock.Open == command ? null : command);
+                break;
+            case >= ModBar.Command.Page:
+                Workspace.ShowPage(command - ModBar.Command.Page);
+                break;
+        }
+    }
+
+    private Window InUse => Workspace.WindowInUse;
+
+    /// <summary>Sets a field of a record back to what it is without the mod, or with no path, takes everything the mod says of the record out.</summary>
+    private Task SetBackAsync(RecordId id, string? path)
+    {
+        if (_state?.Session is { } session)
+            Say($"{(path is null ? session.Remove(id) : session.SetBack(id, path)).What}.");
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Saves the mod. Returns whether it was, or had nothing to save.</summary>
+    private async Task<bool> SaveAsync()
+    {
+        if (_state?.Session is not { HasUnsaved: true } session)
+            return true;
+        for (; ; )
+        {
+            try
+            {
+                var files = session.Save();
+                Say($"Saved {string.Join(", ", files)}."
+                    + (Workspace.Typed.Records.Count > 0 ? $"\nWhat's typed on the JSON tab of {string.Join(", ", Workspace.Typed.Records)} isn't applied, so it isn't saved." : ""));
+                return true;
+            }
+            catch (ModEditException e) when (e.ChangedOnDisk.Count > 0)
+            {
+                if (!await CheckFilesAsync())
+                    return false;
+            }
+            catch (ModEditException e)
+            {
+                await AskAsync(null, "Not saved", e.Message, "OK");
+                return false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether what's open may be left, for another mod or to quit: at once with nothing to lose, else as the author answers, in a question over
+    /// <paramref name="over"/>, or the window in use. Saving is one of the answers.
+    /// </summary>
+    public async Task<bool> MayLeaveAsync(Window? over = null)
+    {
+        if (_asking)
+            return false;
+        if (_state?.Session is not { Mod: { } mod } session)
+            return true;
+        var typed = Workspace.Typed.Records.Count == 0 ? "" : $"What's typed on the JSON tab of {string.Join(", ", Workspace.Typed.Records)} isn't applied, and would be lost.";
+        if (!session.HasUnsaved)
+            return typed.Length == 0 || await AskAsync(over, "Typing not applied", typed, "Go back", "Lose it") == "Lose it";
+        return await AskAsync(over, "Unsaved changes", $"{mod.Manifest.Name} has changes that aren't saved.{(typed.Length == 0 ? "" : $" {typed}")}", "Save", "Don't save") switch
+        {
+            "Save" => await SaveAsync(),
+            "Don't save" => true,
+            _ => false,
+        };
+    }
+
+    private async Task<string?> AskAsync(Window? over, string title, string question, params string[] answers)
+    {
+        _asking = true;
+        try
+        {
+            return await ModDialogs.Ask(over ?? InUse, title, question, answers);
+        }
+        finally
+        {
+            _asking = false;
+        }
+    }
+
+    // ---- The disk --------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Reads what something else changed in the mod's folder, as the window comes back to the front. Where a file has edits here too, the author
+    /// chooses. Returns whether nothing is left undecided.
+    /// </summary>
+    private async Task<bool> CheckFilesAsync()
+    {
+        if (_state?.Session is not { Mod: not null } session)
+            return true;
+        IReadOnlyList<string> both;
+        try
+        {
+            both = session.Refresh();
+        }
+        catch (ModEditException e)
+        {
+            Say(e.Message);
+            return false;
+        }
+        if (both.Count == 0)
+            return true;
+        var answer = await AskAsync(null, "Changed outside the editor",
+            $"{string.Join(", ", both)} {(both.Count == 1 ? "has" : "have")} been changed by something else, and {(both.Count == 1 ? "has" : "have")} changes here that aren't saved. "
+            + "Keeping yours writes over the other ones when you save. Taking the other ones loses yours, and what came before can't be undone.",
+            "Keep my changes", "Take the other ones");
+        if (answer is null || _state?.Session != session)
+            return false;
+        try
+        {
+            session.Settle(both, keepEdits: answer == "Keep my changes");
+            return true;
+        }
+        catch (ModEditException e)
+        {
+            Say(e.Message);
+            return false;
+        }
+    }
+
+    /// <summary>The window came back to the front: something may have changed the mod's files meanwhile.</summary>
+    private void OnFocusIn()
+    {
+        if (!_asking)
+            _ = Report(CheckFilesAsync());
+    }
+
+    private void PickFolder()
+    {
+        if (_folderDialog is null)
+        {
+            _folderDialog = new FileDialog
+            {
+                FileMode = FileDialog.FileModeEnum.OpenDir,
+                Access = FileDialog.AccessEnum.Filesystem,
+                UseNativeDialog = true,
+                Title = "The plugins folder, which holds aidyn.base",
+            };
+            _folderDialog.DirSelected += dir =>
+            {
+                // Picking aidyn.base itself means the folder it's in.
+                if (string.Equals(Path.GetFileName(dir.TrimEnd('/', '\\')), BasePlugin.Folder, StringComparison.OrdinalIgnoreCase))
+                    dir = Path.GetDirectoryName(dir.TrimEnd('/', '\\'))!;
+                _ = Report(LoadAsync(dir));
+            };
+            AddChild(_folderDialog);
+        }
+        _folderDialog.CurrentDir = _pluginsDirectory;
+        _folderDialog.PopupCentered(new Vector2I(800, 500));
+    }
+
+    /// <summary>The import page in a window, into the plugins folder shown, which is loaded again once it's imported.</summary>
+    private void ShowImport()
+    {
+        var page = new ImportPage(_pluginsDirectory, play: null);
+        var margin = new MarginContainer();
+        foreach (var side in new[] { "left", "top", "right", "bottom" })
+            margin.AddThemeConstantOverride("margin_" + side, 16);
+        margin.AddChild(page);
+        var window = new Window { Title = "Import a ROM", Exclusive = true, Transient = true, WrapControls = true, Visible = false };
+        window.AddChild(margin);
+        // Not while the importer runs.
+        window.CloseRequested += () =>
+        {
+            if (!page.Busy)
+                window.QueueFree();
+        };
+        page.Imported += () =>
+        {
+            window.QueueFree();
+            _ = Report(LoadAsync(_pluginsDirectory));
+        };
+        AddChild(window);
+        ModDialogs.PopUp(window, GetWindow());
+    }
+}

@@ -21,7 +21,7 @@ public partial class AtlasView : VBoxContainer
         HideRoot = true,
         SelectMode = Tree.SelectModeEnum.Row,
         ColumnTitlesVisible = true,
-        CustomMinimumSize = new Vector2(0, 200),
+        CustomMinimumSize = new Vector2(0, 160),
     };
     private readonly OptionButton _direction = new() { TooltipText = "Which way to follow the edges" };
     private readonly SpinBox _depth = new() { MinValue = 1, MaxValue = 8, Value = 2, TooltipText = "How many steps to follow" };
@@ -53,9 +53,9 @@ public partial class AtlasView : VBoxContainer
             _uses.SetColumnClipContent(c, true);
             _uses.SetColumnExpand(c, c == 3);
         }
-        _uses.SetColumnCustomMinimumWidth(0, 290);
-        _uses.SetColumnCustomMinimumWidth(1, 190);
-        _uses.SetColumnCustomMinimumWidth(2, 150);
+        _uses.SetColumnCustomMinimumWidth(0, 190);
+        _uses.SetColumnCustomMinimumWidth(1, 160);
+        _uses.SetColumnCustomMinimumWidth(2, 80);
         _uses.ItemActivated += () =>
         {
             if (_uses.GetSelected()?.GetMetadata(1).AsString() is { } text && RecordId.TryParse(text, out var id))
@@ -63,7 +63,7 @@ public partial class AtlasView : VBoxContainer
         };
         AddChild(_uses);
 
-        var bar = new HBoxContainer();
+        var bar = new HFlowContainer();
         _direction.AddItem("Upstream: what leads to it", 0);
         _direction.AddItem("Downstream: what it leads to", 1);
         _direction.AddItem("Both", 2);
@@ -90,73 +90,84 @@ public partial class AtlasView : VBoxContainer
     /// <summary>Shows nothing, as where there's no atlas.</summary>
     public void Clear()
     {
-        (_catalog, _index, _keys, Count) = (null, null, [], 0);
+        (_catalog, _index, _keys, _listed, _drawn) = (null, null, [], [], null);
         _uses.Clear();
         ClearGraph();
         _info.Text = "";
     }
 
+    /// <summary>What the atlas has a record by: itself, or a chunk by its objects.</summary>
+    public static IReadOnlyList<RecordId> KeysOf(PluginSet plugins, RecordId id) =>
+        id.Type == RecordTypes.Chunk && plugins.TryGet<ChunkRecord>(id) is { } map ? [.. map.Objects.Select(map.ObjectId)] : [id];
+
+    /// <summary>How many uses <see cref="Show"/> lists for these, for its page's name.</summary>
+    public static int CountOf(QuestIndex index, IReadOnlyList<RecordId> keys) =>
+        keys.Sum(k => index.UsesOf(k).Count + index.UsesBy(k).Count + index.StartersOf(k).Count + index.StartedBy(k).Count);
+
     /// <summary>Shows a record's uses and graph. A map is shown through its objects.</summary>
-    /// <param name="followsEdit">Whether it's what's shown already, after an edit, so the graph is looked at where it was.</param>
+    /// <param name="followsEdit">Whether it's what's shown already, after an edit, so the graph is looked at where it was, and left alone if it's the same.</param>
     public void Show(PluginCatalog catalog, QuestIndex index, RecordId id, Action<RecordId> open, bool followsEdit = false)
     {
         followsEdit &= _index is not null;
-        var (zoom, scroll) = (_graph.Zoom, _graph.ScrollOffset);
         (_catalog, _index, _open) = (catalog, index, open);
         _engine = [.. catalog.Plugins.All<StateFlagsRecord>(RecordTypes.StateFlags).SelectMany(s => index.UsesBy(s.Id)).Select(u => u.Flag)];
-        _keys = id.Type == RecordTypes.Chunk && catalog.Plugins.TryGet<ChunkRecord>(id) is { } map
-            ? [.. map.Objects.Select(map.ObjectId)]
-            : [id];
-        ListUses();
-        DrawGraph();
-        if (followsEdit && _centred)
-            Callable.From(() => { (_graph.Zoom, _graph.ScrollOffset) = (zoom, scroll); }).CallDeferred();
-        else
-            Callable.From(Center).CallDeferred();
+        _keys = KeysOf(catalog.Plugins, id);
+        var uses = Uses();
+        if (!followsEdit || !uses.SequenceEqual(_listed))
+            List(uses, followsEdit);
+        DrawGraph(followsEdit);
     }
 
-    /// <summary>How many uses <see cref="Show"/> listed, for the tab's title.</summary>
-    public int Count { get; private set; }
+    /// <summary>A line of the list: what's done, the other record, where, and what that is. <paramref name="Other"/> is null for a line that only says there's nothing.</summary>
+    private sealed record Use(string Does, RecordId? Other, string Where, string Summary);
 
-    private void ListUses()
+    private IReadOnlyList<Use> _listed = [];
+
+    private List<Use> Uses()
     {
-        _uses.Clear();
-        var root = _uses.CreateItem();
-        Count = 0;
+        var uses = new List<Use>();
+        void Add(string does, RecordId other, int? at, RecordId? of = null) => uses.Add(new Use(does, other,
+            at is { } node ? $"node {node}" : of is { } key ? key.ShortName : other.Type == RecordTypes.Trigger ? _catalog!.Plugins.TryGet<TriggerRecord>(other)?.On ?? "" : "",
+            other.Type == RecordTypes.MapObject ? Summary(other) : _catalog!.Find(other)?.Summary ?? ""));
         foreach (var key in _keys)
         {
+            RecordId? of = _keys.Count == 1 ? null : key;
             // A flag's own uses, then what the record does with other flags.
             foreach (var use in _index!.UsesOf(key))
-                Row(root, Does(use, flagFirst: true), use.By, use);
+                Add(Does(use, flagFirst: true), use.By, use.At);
             foreach (var use in _index.UsesBy(key))
-                Row(root, Does(use, flagFirst: false), use.Flag, use, key == _keys[0] && _keys.Count == 1 ? null : key);
+                Add(Does(use, flagFirst: false), use.Flag, use.At, of);
             // What starts a script, and what a map object or a script starts.
             foreach (var starter in _index.StartersOf(key))
-                Row(root, starter.At is null ? "started by" : "lines taken by", starter.By, starter.At);
+                Add(starter.At is null ? "started by" : "lines taken by", starter.By, starter.At);
             foreach (var starter in _index.StartedBy(key))
-                Row(root, starter.At is null ? "starts" : "takes lines from", starter.Script, starter.At, key == _keys[0] && _keys.Count == 1 ? null : key);
+                Add(starter.At is null ? "starts" : "takes lines from", starter.Script, starter.At, of);
         }
-        if (Count == 0)
-            _uses.CreateItem(root).SetText(3, "Nothing here reads or sets a flag.");
+        if (uses.Count == 0)
+            uses.Add(new Use("", null, "", "Nothing here reads or sets a flag."));
+        return uses;
     }
 
-    private void Row(TreeItem root, string does, RecordId other, FlagUse use, RecordId? of = null) =>
-        Row(root, does, other, use.At, of);
-
-    private void Row(TreeItem root, string does, RecordId other, int? at, RecordId? of = null)
+    private void List(List<Use> uses, bool followsEdit)
     {
-        var row = _uses.CreateItem(root);
-        row.SetText(0, does);
-        row.SetTooltipText(0, does);
-        row.SetText(1, other.ToString());
-        row.SetMetadata(1, other.ToString());
-        row.SetTooltipText(1, other.ToString());
-        row.SetText(2, at is { } node ? $"node {node}" : of is { } key ? key.ShortName
-            : other.Type == RecordTypes.Trigger ? _catalog!.Plugins.TryGet<TriggerRecord>(other)?.On ?? "" : "");
-        var summary = other.Type == RecordTypes.MapObject ? Summary(other) : _catalog!.Find(other)?.Summary ?? "";
-        row.SetText(3, summary);
-        row.SetTooltipText(3, summary);
-        Count++;
+        var scroll = followsEdit ? _uses.GetChildren(includeInternal: true).OfType<VScrollBar>().FirstOrDefault() : null;
+        var at = scroll?.Value ?? 0;
+        _listed = uses;
+        _uses.Clear();
+        var root = _uses.CreateItem();
+        foreach (var use in uses)
+        {
+            var row = _uses.CreateItem(root);
+            string[] cells = [use.Does, use.Other?.ToString() ?? "", use.Where, use.Summary];
+            for (var c = 0; c < cells.Length; c++)
+            {
+                row.SetText(c, cells[c]);
+                row.SetTooltipText(c, cells[c]);
+            }
+            row.SetMetadata(1, cells[1]);
+        }
+        if (scroll is not null)
+            Callable.From(() => scroll.SetDeferred(Godot.Range.PropertyName.Value, at)).CallDeferred();
     }
 
     /// <summary>What a use does, said from the flag's side or from the user's.</summary>
@@ -210,11 +221,12 @@ public partial class AtlasView : VBoxContainer
 
     // ---- The graph ------------------------------------------------------------------------------
 
-    private void Redraw()
-    {
-        DrawGraph();
-        Callable.From(Center).CallDeferred();
-    }
+    private void Redraw() => DrawGraph(followsEdit: false);
+
+    /// <summary>A card of the graph, in a column by how many steps it is from the record shown, upstream ones to the left.</summary>
+    private sealed record Card(RecordId Key, int Column, string Title, string Summary, Color Colour);
+
+    private (List<Card> Cards, HashSet<QuestEdge> Edges)? _drawn;
 
     private void ClearGraph()
     {
@@ -227,11 +239,10 @@ public partial class AtlasView : VBoxContainer
         _nodes.Clear();
     }
 
-    private void DrawGraph()
+    private void DrawGraph(bool followsEdit)
     {
         if (_index is null || _catalog is null)
             return;
-        ClearGraph();
 
         // Each record's column is its signed distance: upstream to the left, downstream to the right.
         var column = _keys.ToDictionary(k => k, _ => 0);
@@ -264,14 +275,20 @@ public partial class AtlasView : VBoxContainer
             }
         }
 
+        var cards = column.OrderBy(c => c.Value).Select(c => new Card(c.Key, c.Value, Title(c.Key), Summary(c.Key), ColourOf(c.Key))).ToList();
+        if (followsEdit && _drawn is var (were, joined) && cards.SequenceEqual(were) && edges.SetEquals(joined))
+            return;
+        var (zoom, scroll) = (_graph.Zoom, _graph.ScrollOffset);
+        ClearGraph();
+        _drawn = (cards, edges);
         var tops = new Dictionary<int, float>();
-        foreach (var (key, x) in column.OrderBy(c => c.Value))
+        foreach (var card in cards)
         {
-            var node = GraphNodeFor(key);
-            var top = tops.GetValueOrDefault(x);
-            node.PositionOffset = new Vector2(x * (NodeWidth + ColumnGap), top);
-            tops[x] = top + 110 + RowGap;
-            _nodes[key] = node;
+            var node = GraphNodeFor(card);
+            var top = tops.GetValueOrDefault(card.Column);
+            node.PositionOffset = new Vector2(card.Column * (NodeWidth + ColumnGap), top);
+            tops[card.Column] = top + 110 + RowGap;
+            _nodes[card.Key] = node;
             _graph.AddChild(node);
         }
         foreach (var edge in edges)
@@ -280,33 +297,39 @@ public partial class AtlasView : VBoxContainer
                 _graph.ConnectNode(_nodes[edge.From].Name, 0, _nodes[edge.To].Name, 0);
         }
         _info.Text = $"{_nodes.Count} records{(column.Count >= NodeLimit ? $" (the limit, {NodeLimit})" : "")}";
+        if (followsEdit && _centred)
+            Callable.From(() => { (_graph.Zoom, _graph.ScrollOffset) = (zoom, scroll); }).CallDeferred();
+        else
+            Callable.From(Center).CallDeferred();
     }
 
-    private GraphNode GraphNodeFor(RecordId key)
+    private Color ColourOf(RecordId key) => key.Type switch
     {
+        RecordTypes.Flag => _catalog!.Plugins.TryGet<FlagRecord>(key)?.Formula is null ? new Color(0.88f, 0.69f, 0.29f) : new Color(0.77f, 0.54f, 0.94f),
+        RecordTypes.Script => new Color(0.44f, 0.66f, 1f),
+        RecordTypes.MapObject => new Color(0.49f, 0.81f, 0.54f),
+        RecordTypes.Journal => new Color(0.9f, 0.9f, 0.9f),
+        RecordTypes.Trigger => new Color(0.95f, 0.5f, 0.45f),
+        _ => new Color(0.6f, 0.62f, 0.67f),
+    };
+
+    private GraphNode GraphNodeFor(Card card)
+    {
+        var (key, colour) = (card.Key, card.Colour);
         var focused = _keys.Contains(key);
-        var color = key.Type switch
-        {
-            RecordTypes.Flag => _catalog!.Plugins.TryGet<FlagRecord>(key)?.Formula is null ? new Color(0.88f, 0.69f, 0.29f) : new Color(0.77f, 0.54f, 0.94f),
-            RecordTypes.Script => new Color(0.44f, 0.66f, 1f),
-            RecordTypes.MapObject => new Color(0.49f, 0.81f, 0.54f),
-            RecordTypes.Journal => new Color(0.9f, 0.9f, 0.9f),
-            RecordTypes.Trigger => new Color(0.95f, 0.5f, 0.45f),
-            _ => new Color(0.6f, 0.62f, 0.67f),
-        };
         var node = new GraphNode
         {
             Name = "r" + _nodes.Count.ToString(CultureInfo.InvariantCulture),
-            Title = Title(key),
+            Title = card.Title,
             Selected = focused,
             TooltipText = key.ToString(),
         };
-        var style = new StyleBoxFlat { BgColor = focused ? color : color.Darkened(0.55f), ContentMarginLeft = 8, ContentMarginTop = 4, ContentMarginBottom = 4 };
+        var style = new StyleBoxFlat { BgColor = focused ? colour : colour.Darkened(0.55f), ContentMarginLeft = 8, ContentMarginTop = 4, ContentMarginBottom = 4 };
         node.AddThemeStyleboxOverride("titlebar", style);
         node.AddThemeStyleboxOverride("titlebar_selected", style);
         var open = new Button
         {
-            Text = PluginCatalog.Truncate(Summary(key), 90),
+            Text = PluginCatalog.Truncate(card.Summary, 90),
             TooltipText = $"Open {key}",
             Flat = true,
             Alignment = HorizontalAlignment.Left,
@@ -315,7 +338,7 @@ public partial class AtlasView : VBoxContainer
         };
         open.Pressed += () => _open?.Invoke(key);
         node.AddChild(open);
-        node.SetSlot(0, true, 0, color, true, 0, color);
+        node.SetSlot(0, true, 0, colour, true, 0, colour);
         return node;
     }
 

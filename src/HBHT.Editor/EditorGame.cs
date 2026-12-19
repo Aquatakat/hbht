@@ -10,6 +10,15 @@ using Godot;
 
 namespace HBHT.Editor;
 
+/// <summary>What became of the editor's game, for the pages that show it.</summary>
+public enum GameEvent
+{
+    /// <summary>Something in it changed, as a flag set by hand or by a script.</summary>
+    Played,
+    /// <summary>It's another game: a checkpoint's, a save's or a new one.</summary>
+    Replaced,
+}
+
 /// <summary>
 /// The game the editor shows (the core's <see cref="GameState"/>): a new game's, a checkpoint's or a
 /// save's. Flag pages show and set its flags, scripts play against it and change it, and the pages
@@ -17,7 +26,7 @@ namespace HBHT.Editor;
 /// </summary>
 public sealed class EditorGame
 {
-    private readonly PluginSet _plugins;
+    private PluginSet _plugins;
     /// <summary>The party as it was loaded, which resetting it goes back to.</summary>
     private SaveParty _loadedParty;
     /// <summary>The game as it started, written out, to tell whether anything has happened in it since.</summary>
@@ -57,7 +66,20 @@ public sealed class EditorGame
     }
 
     /// <summary>What the game had that an edit to the plugins left it without, such as a flag whose record is gone.</summary>
-    public IReadOnlyList<string> Lost { get; } = [];
+    public IReadOnlyList<string> Lost { get; private set; } = [];
+
+    /// <summary>Something in it changed, or it's another game, with the page that did it, or null. An edit to the plugins isn't told here, as the session's change is.</summary>
+    public event Action<GameEvent, Godot.Node?>? Changed;
+
+    /// <summary>
+    /// Goes on as another, over the plugins as an edit left them, so that the pages that hold this one have it without being made again. What they took
+    /// from its <see cref="Game"/> is the old one's.
+    /// </summary>
+    public void GoOnAs(EditorGame next)
+    {
+        (_plugins, Game, Sky, Lost, _started) = (next._plugins, next.Game, next.Sky, next.Lost, next._started);
+        (Name, IsNewGame, Check, Console, _loadedParty) = (next.Name, next.IsNewGame, next.Check, next.Console, next._loadedParty);
+    }
 
     /// <summary>
     /// A new game over the plugins, or where a mod's mistake keeps one from starting, over those without problems, else the base game alone. The
@@ -139,6 +161,7 @@ public sealed class EditorGame
     {
         Start(GameState.NewGame(_plugins), "a new game", isNew: true);
         Check = null;
+        Changed?.Invoke(GameEvent.Replaced, null);
     }
 
     /// <summary>
@@ -168,6 +191,7 @@ public sealed class EditorGame
         Check = wrong.Count == 0
             ? $"The network reproduces all {derived.Count:N0} of the checkpoint's derived flags. {console.Count(v => v):N0} flags are set."
             : $"{wrong.Count:N0} of {derived.Count:N0} derived flags differ from the console's: {string.Join(", ", wrong.Take(20))}{(wrong.Count > 20 ? "…" : "")}";
+        Changed?.Invoke(GameEvent.Replaced, null);
     }
 
     /// <summary>A save in the port's format.</summary>
@@ -176,6 +200,7 @@ public sealed class EditorGame
         var game = GameState.Load(_plugins, SaveFile.Read(path, _plugins));
         Start(game, game.Label ?? Path.GetFileNameWithoutExtension(path), isNew: false);
         Check = game.Problems.Count == 0 ? null : $"Loading it couldn't use: {string.Join(" ", game.Problems)}";
+        Changed?.Invoke(GameEvent.Replaced, null);
     }
 
     /// <summary>Saves the game as it stands, flags, party and all, where the save it came from stood.</summary>
@@ -191,11 +216,12 @@ public sealed class EditorGame
     /// <summary>A copy of the party to try things on, which doesn't write the flags.</summary>
     public Party CopyParty() => Game.CopyParty();
 
-    /// <summary>After a flag is set or cleared by hand.</summary>
-    public void Edited()
+    /// <summary>After a flag is set or cleared, by hand or by a script, on <paramref name="page"/>.</summary>
+    public void Edited(Node page)
     {
         if (!Name.EndsWith(", edited", StringComparison.Ordinal))
             Name += ", edited";
+        Changed?.Invoke(GameEvent.Played, page);
     }
 
     private void Start(GameState game, string name, bool isNew)

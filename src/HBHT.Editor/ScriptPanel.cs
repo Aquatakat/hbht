@@ -54,8 +54,6 @@ public partial class ScriptPanel : VBoxContainer
     private readonly VBoxContainer _answers = new();
     private readonly ItemList _log = new() { SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 160) };
     private readonly EditorWorld? _world;
-    private readonly CharacterRules? _rules;
-    private readonly ItemCatalog? _items;
     private readonly Label _party = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly Dictionary<RecordId, CheckBox> _members = [];
     private readonly Dictionary<RecordId, CheckBox> _held = [];
@@ -76,9 +74,9 @@ public partial class ScriptPanel : VBoxContainer
         set => _view = value;
     }
 
-    public ScriptPanel(PluginCatalog catalog, EditorGame? game, CharacterRules? rules, ItemCatalog? items, ScriptRecord script, Action<RecordId> open)
+    public ScriptPanel(PluginCatalog catalog, EditorGame? game, ScriptRecord script, Action<RecordId> open)
     {
-        (_catalog, _game, _rules, _items, _script, _open) = (catalog, game, rules, items, script, open);
+        (_catalog, _game, _script, _open) = (catalog, game, script, open);
         _world = game is null ? null : new EditorWorld(game, Log, NameOf);
         AddThemeConstantOverride("separation", 6);
         // Plugins from before the importer wrote fonts have none to draw with.
@@ -86,13 +84,28 @@ public partial class ScriptPanel : VBoxContainer
             _screen.Canvas.AddChild(_conversation = new ConversationBoxView(catalog.Plugins, game is null ? null : () => game.Game.Leader) { Visible = false });
 
         AddChild(Header());
-        var split = new HSplitContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        var split = new SplitContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         split.AddChild(_graph);
         GraphMenu.MoveToBottom(_graph);
-        split.AddChild(Player());
+        // The player scrolls, and goes under the graph, where there isn't room for both.
+        var player = Player();
+        player.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(380, 120) };
+        scroll.AddChild(player);
+        split.AddChild(scroll);
+        Resized += () =>
+        {
+            if (split.Vertical == Size.X < 900)
+                return;
+            split.Vertical = !split.Vertical;
+            split.SplitOffsets = [0];
+        };
         AddChild(split);
         BuildGraph();
     }
+
+    /// <summary>Whether it's been played, so that it has a place in the game and a log, which go if it's made again.</summary>
+    public bool HasPlayed => _runner is not null;
 
     /// <summary>Makes a number of moves as a player might: moves on, takes the first choice, or finishes a wait (<c>--play</c>).</summary>
     public void Play(int moves)
@@ -457,7 +470,7 @@ public partial class ScriptPanel : VBoxContainer
 
     // ---- Playing it -----------------------------------------------------------------------------
 
-    private Control Player()
+    private VBoxContainer Player()
     {
         var box = new VBoxContainer { CustomMinimumSize = new Vector2(380, 0) };
         box.AddThemeConstantOverride("separation", 6);
@@ -658,7 +671,9 @@ public partial class ScriptPanel : VBoxContainer
         if (_game is null || _runner is null)
             return;
         var network = _game.Network;
-        _before ??= new bool[network.Count];
+        // The game may have been another's since, with more flags or fewer.
+        if (_before?.Length != network.Count)
+            _before = new bool[network.Count];
         for (var h = 0; h < network.Count; h++)
             _before[h] = network.Peek(h);
         move();
@@ -668,7 +683,7 @@ public partial class ScriptPanel : VBoxContainer
         foreach (var h in changed)
             Log($"Flag {network.Id(h).ShortName} {(network.Peek(h) ? "set" : "cleared")}: {NameOf(network.Id(h))}");
         if (changed.Count > 0)
-            _game.Edited();
+            _game.Edited(this);
         ShowPage();
     }
 

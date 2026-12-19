@@ -144,7 +144,10 @@ public sealed class ModSession
     public SessionCheck Check => _check ??= new SessionCheck(_checks.Report(), _checks.Left);
 
     /// <summary>Everything the mod says, saved or not, against what's beneath it, record by record (<see cref="ModChanges"/>). Empty with no mod open.</summary>
-    public IReadOnlyList<RecordChange> Changes => Mod is null ? [] : [.. Plugins.Touched.OrderBy(id => id, PluginCatalog.InOrder).Select(ChangeTo).OfType<RecordChange>()];
+    public IReadOnlyList<RecordChange> Changes => [.. Touched.OrderBy(id => id, PluginCatalog.InOrder).Select(ChangeTo).OfType<RecordChange>()];
+
+    /// <summary>The records the mod says anything of, its own and others', in no order.</summary>
+    public IReadOnlyCollection<RecordId> Touched => Mod is null ? [] : [.. Plugins.Touched];
 
     /// <summary>What the mod makes of a record, or null for one it says nothing of. Its values are the plugins' own: read them, don't change them.</summary>
     public RecordChange? ChangeTo(RecordId id)

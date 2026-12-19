@@ -1,0 +1,191 @@
+using HBHT.Plugins;
+using HBHT.Plugins.Editing;
+using HBHT.Plugins.Records;
+using Godot;
+
+namespace HBHT.Editor;
+
+/// <summary>
+/// The main window (docs/systems/editor.md#the-window): the menus, the list of records, the workspace they open in, and the panels about the whole mod. What's
+/// open is a mod over the plugins it needs, or everything installed (ADR 0010). Opening, saving and undoing are in MainView.Mod.cs.
+/// </summary>
+/// <remarks>
+/// It reads plugins only. Its one use of the ROM is running the importer, through the import page
+/// (<see cref="ImportPage"/>), which is also the game's first run (ADR 0001, ADR 0012).
+/// </remarks>
+public partial class MainView : Control
+{
+    private readonly ModBar _bar = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly RecordList _list = new();
+    private readonly Dock _dock = new();
+    private readonly Label _message = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Pass, Modulate = new Color(1, 1, 1, 0.8f) };
+
+    private EditorState? _state;
+    private string _pluginsDirectory = DataPaths.Plugins;
+    private int _generation;
+
+    public override void _Ready()
+    {
+        var margin = new MarginContainer();
+        margin.SetAnchorsPreset(LayoutPreset.FullRect);
+        foreach (var side in new[] { "left", "top", "right", "bottom" })
+            margin.AddThemeConstantOverride("margin_" + side, 4);
+        AddChild(margin);
+        var root = new VBoxContainer();
+        root.AddThemeConstantOverride("separation", 4);
+        margin.AddChild(root);
+        root.AddChild(_bar);
+
+        // The list keeps its width as the window's changes, and the panels their height.
+        var split = new HSplitContainer { SizeFlagsVertical = SizeFlags.ExpandFill, SplitOffsets = [420] };
+        split.AddChild(_list);
+        var right = new VSplitContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SplitOffsets = [-240] };
+        right.AddChild(Workspace);
+        right.AddChild(_dock);
+        split.AddChild(right);
+        root.AddChild(split);
+        _message.Name = "Said";
+        root.AddChild(_message);
+
+        _bar.Chosen += Choose;
+        _list.Opened += (id, how) => _ = Report(Workspace.Open(id, how));
+        Workspace.RecordChanged += OnRecordChanged;
+        Workspace.UndoPressed += undo => Choose(undo ? ModBar.Command.Undo : ModBar.Command.Redo);
+        Workspace.KeyPressed += key => _bar.Press(key);
+        _dock.Closed += () => OpenPanel(null);
+        _dock.Problems.Opened += id => _ = Report(Workspace.Open(id));
+        _dock.Changes.Opened += id => _ = Report(Workspace.Open(id));
+        _dock.Changes.SetBackPressed += (id, path) => _ = Report(SetBackAsync(id, path));
+    }
+
+    /// <summary>The records that are open.</summary>
+    public Workspace Workspace { get; } = new();
+
+    /// <summary>
+    /// The game's sky lights the previews' lit display lists, as the runtime's sky lights trek's,
+    /// worked out again each frame for its time of day, which a script played here can move on. The scenery stays untinted and
+    /// unfogged.
+    /// </summary>
+    public override void _Process(double delta)
+    {
+        if (_state?.Game?.Sky is not { } sky)
+            return;
+        sky.Apply();
+        N64Material.SetSkyLight(sky);
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationApplicationFocusIn)
+            OnFocusIn();
+        if (what == NotificationPredelete)
+            _state?.Dispose();
+    }
+
+    private Task Report(Task task) => BackgroundTask.Report(task, e => Say(e.Message));
+
+    /// <summary>Says something along the bottom of the window, until something else is said.</summary>
+    private void Say(string text)
+    {
+        _message.Text = text.Replace("\n", "  ·  ", StringComparison.Ordinal);
+        _message.TooltipText = text;
+    }
+
+    private void OnRecordChanged()
+    {
+        _list.Select(Workspace.Record);
+        ShowBar();
+    }
+
+    private void OpenPanel(ModBar.Command? panel)
+    {
+        _dock.Open = panel;
+        ShowBar();
+    }
+
+    public override void _Input(InputEvent e)
+    {
+        if (IsVisibleInTree() && Workspace.TakeInput(e, GetWindow()))
+            GetViewport().SetInputAsHandled();
+    }
+
+    /// <summary>The keys the menus don't hear themselves, and those that pick a tab's page.</summary>
+    public override void _ShortcutInput(InputEvent e)
+    {
+        if (e is InputEventKey { Pressed: true } key && IsVisibleInTree() && _bar.Press(key))
+            GetViewport().SetInputAsHandled();
+    }
+
+    // ---- For scripts -----------------------------------------------------------------------------------------------------
+
+    /// <summary>Opens a record in the tab browsing goes on in. The task completes when it's shown.</summary>
+    public Task OpenAsync(RecordId id) => Workspace.Open(id);
+
+    /// <summary>The page in front of the active tab, where it's one of this kind.</summary>
+    public T? Page<T>() where T : RecordPage => Workspace.Active?.Page as T;
+
+    /// <summary>Shows the Preview, Fields, JSON, Used by or Atlas page, or the panel of changes or problems (<c>--tab</c>).</summary>
+    public void SelectTab(string tab)
+    {
+        tab = tab.ToLowerInvariant();
+        if (tab is "problems" or "changes")
+            OpenPanel(tab == "problems" ? ModBar.Command.Problems : ModBar.Command.Changes);
+        else
+            Workspace.ShowPage(Math.Max(0, PageSlot.All.ToList().FindIndex(s => s.Option == tab)));
+    }
+
+    /// <summary>Loads a checkpoint's game, for scripts (<c>--checkpoint</c>).</summary>
+    public void LoadCheckpoint(string path) => _state?.Game?.LoadCheckpoint(path);
+
+    /// <summary>Loads a save's game, for scripts (<c>--save</c>).</summary>
+    public void LoadSave(string path) => _state?.Game?.LoadSave(path);
+
+    /// <summary>Plays the script on the preview, if it's showing one, for a number of moves (<c>--play</c>).</summary>
+    public void PlayScript(int moves) => Page<GraphPage>()?.Script?.Play(moves);
+
+    /// <summary>
+    /// Sets how the preview's UI screen is shown, if it has one: a script's conversation box or the
+    /// Party tab (<c>--zoom</c>, <c>--ui-filter</c>, <c>--aspect</c>, <c>--ui-lines</c>).
+    /// </summary>
+    public void SetUiScreen(int? zoom, HBHT.Core.Ui.UiFilter? filter, bool? wide, int? lines)
+    {
+        Page<GraphPage>()?.Script?.SetScreen(zoom, filter, wide, lines);
+        foreach (var window in MenuWindows)
+            window.SetScreen(zoom, filter, wide, lines);
+    }
+
+    /// <summary>The window of the pause menu on the preview: the Party tab itself, a trainer's, or the barter window a loot table's roll, a shop or a container opened.</summary>
+    private IEnumerable<MenuWindowPanel> MenuWindows => new MenuWindowPanel?[]
+    {
+        Page<PanelPage>()?.Content switch
+        {
+            MenuWindowPanel window => window,
+            CharacterPanel character => character.Window,
+            LootPanel loot => loot.Window,
+            ShopPanel shop => shop.Window,
+            _ => null,
+        },
+        Page<MapPage>()?.View.LootWindow,
+    }.OfType<MenuWindowPanel>();
+
+    /// <summary>
+    /// Rolls the loot table, or opens the container picked on the map, in the loot window, if the preview
+    /// shows one (<c>--roll</c>).
+    /// </summary>
+    public void Roll()
+    {
+        (Page<PanelPage>()?.Content as LootPanel)?.Roll();
+        Page<MapPage>()?.View.Roll();
+    }
+
+    /// <summary>Shows a member, list, row and the details on the Party tab, if it's showing (<c>--member</c>, <c>--list</c>, <c>--row</c>, <c>--details</c>).</summary>
+    public void ShowPartyTab(int? member, HBHT.Core.Ui.PartyList? list, int? row, bool? details) =>
+        (Page<PanelPage>()?.Content as PartyTabPanel)?.Show(member, list, row, details);
+
+    /// <summary>Presses buttons on the window the preview shows, if any (<c>--press</c>).</summary>
+    public void PressWindow(IEnumerable<string> buttons)
+    {
+        foreach (var window in MenuWindows)
+            window.Press(buttons);
+    }
+}

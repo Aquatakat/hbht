@@ -37,7 +37,7 @@ public partial class FlagPanel : VBoxContainer
         (_catalog, _state, _id, _open) = (catalog, state, id, open);
         AddThemeConstantOverride("separation", 8);
 
-        var bar = new HBoxContainer();
+        var bar = new HFlowContainer();
         var load = new Button { Text = "Load checkpoint…", TooltipText = "Load a checkpoint's game, and check the network against its flags." };
         var loadSave = new Button { Text = "Load save…", TooltipText = "Load a save's game." };
         var saveAs = new Button { Text = "Save game…", TooltipText = "Save the game as the editor has it, flags, party and all, for the runtime to start from." };
@@ -158,7 +158,7 @@ public partial class FlagPanel : VBoxContainer
             toggle.Toggled += on =>
             {
                 network.Set(handle, on);
-                _state.Edited();
+                _state.Edited(this);
                 Refresh();
             };
             _body.AddChild(toggle);

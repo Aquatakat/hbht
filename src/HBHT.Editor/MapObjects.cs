@@ -60,6 +60,13 @@ public static class MapObjects
         }
     }
 
+    /// <summary>An object's place in its chunk record, as a setter path: <c>objects[12]</c>.</summary>
+    public static string PathOf(RecordId voxel) => $"objects[{ChunkRecord.KeyOf(voxel)}]";
+
+    /// <summary>The map object a setter path of a chunk is of or in, or null for any other.</summary>
+    public static RecordId? At(RecordId chunk, string path) => chunk.Type == RecordTypes.Chunk && path.StartsWith("objects[", StringComparison.Ordinal) && path.IndexOf(']') is > 0 and var end
+        ? ChunkRecord.ObjectId(chunk, path["objects[".Length..end]) : null;
+
     /// <summary>An object's fields as its chunk record holds them.</summary>
     public static JsonObject? Json(PluginSet plugins, RecordId voxel)
     {

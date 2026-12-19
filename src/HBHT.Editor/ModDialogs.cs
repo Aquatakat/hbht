@@ -12,7 +12,7 @@ namespace HBHT.Editor;
 internal static partial class ModDialogs
 {
     /// <summary>Asks for a new mod's name, ID and what it needs, and hands them to <paramref name="make"/>, whose refusal is shown.</summary>
-    public static void NewMod(Node over, string pluginsFolder, Func<PluginManifest, Task> make)
+    public static void NewMod(Window over, string pluginsFolder, Func<PluginManifest, Task> make)
     {
         var name = new LineEdit { CustomMinimumSize = new Vector2(380, 0), PlaceholderText = "The Hermit's Isle" };
         var id = new LineEdit { PlaceholderText = "the_hermits_isle", TooltipText = "It names the mod's folder and each of its records. It can't change later, as saves and other mods go by it." };
@@ -42,7 +42,7 @@ internal static partial class ModDialogs
     }
 
     /// <summary>Asks which of the mods installed to open.</summary>
-    public static void OpenMod(Node over, string pluginsFolder, Func<string, Task> open)
+    public static void OpenMod(Window over, string pluginsFolder, Func<string, Task> open)
     {
         var mods = ModSession.ModsIn(pluginsFolder);
         var list = new ItemList { CustomMinimumSize = new Vector2(420, 220) };
@@ -58,7 +58,7 @@ internal static partial class ModDialogs
     }
 
     /// <summary>Asks for a new record's type and name, and whether it starts as a copy of the one that's open.</summary>
-    public static void NewRecord(Node over, string mod, RecordId? open, Action<RecordId, RecordId?> make)
+    public static void NewRecord(Window over, string mod, RecordId? open, Action<RecordId, RecordId?> make)
     {
         var types = RecordTypes.Registry.Where(t => t is { Class: not null, Singleton: false }).Select(t => t.Name).Order(StringComparer.Ordinal).ToList();
         var type = new OptionButton();
@@ -98,7 +98,7 @@ internal static partial class ModDialogs
     }
 
     /// <summary>Asks a question with up to three answers. What it returns is the answer picked, or null where the window was just closed.</summary>
-    public static Task<string?> Ask(Node over, string title, string question, params string[] answers)
+    public static Task<string?> Ask(Window over, string title, string question, params string[] answers)
     {
         var picked = new TaskCompletionSource<string?>();
         var dialog = new AcceptDialog
@@ -115,15 +115,26 @@ internal static partial class ModDialogs
         dialog.Confirmed += () => Answer(answers[0]);
         dialog.CustomAction += action => Answer(action.ToString());
         dialog.Canceled += () => Answer(null);
-        // Over whatever window is open already, as the program's own may be closed with one up.
-        while (over.GetChildren().OfType<Window>().LastOrDefault(w => w.Visible && !w.IsQueuedForDeletion()) is { } open)
+        // Over whatever question is up already, as the program's own window may be closed with one up.
+        while (over.GetChildren().OfType<AcceptDialog>().LastOrDefault(w => w.Visible && !w.IsQueuedForDeletion()) is { } open)
             over = open;
         over.AddChild(dialog);
-        dialog.PopupCentered();
+        PopUp(dialog, over);
         return picked.Task;
     }
 
-    private static FormDialog Form(Node over, string title, string ok, params (string Label, Control Control)[] rows)
+    /// <summary>Shows a window over the middle of the one it's in, which Godot's own centring puts in the middle of the screen.</summary>
+    public static void PopUp(Window dialog, Window over, Vector2I size = default)
+    {
+        dialog.PopupCentered(size);
+        if (dialog.IsEmbedded())
+            return;
+        var screen = DisplayServer.ScreenGetUsableRect(over.CurrentScreen);
+        var at = over.Position + (over.Size - dialog.Size) / 2;
+        dialog.Position = at.Clamp(screen.Position, (screen.End - dialog.Size).Max(screen.Position));
+    }
+
+    private static FormDialog Form(Window over, string title, string ok, params (string Label, Control Control)[] rows)
     {
         var dialog = new FormDialog(rows) { Title = title, OkButtonText = ok };
         over.AddChild(dialog);
@@ -162,7 +173,7 @@ internal static partial class ModDialogs
 
         public void Ask(Control first)
         {
-            PopupCentered();
+            PopUp(this, (Window)GetParent());
             first.GrabFocus();
         }
 

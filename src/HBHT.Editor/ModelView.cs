@@ -56,8 +56,8 @@ public partial class ModelView : VBoxContainer
         // Wireframes are drawn only for meshes made after this.
         RenderingServer.SetDebugGenerateWireframes(true);
 
-        var bar = new HBoxContainer();
-        bar.AddChild(_note);
+        AddChild(_note);
+        var bar = new HFlowContainer();
         bar.AddChild(_animations);
         bar.AddChild(_play);
         bar.AddChild(_time);
@@ -157,7 +157,13 @@ public partial class ModelView : VBoxContainer
         _animations.Visible = _play.Visible = _time.Visible = _tick.Visible = false;
         _emitters.Visible = _sceneCamera.Visible = false;
         _actorPanel.Visible = false;
-        _note.Text = "";
+        Note("");
+    }
+
+    private void Note(string text)
+    {
+        _note.Text = text;
+        _note.Visible = text.Length > 0;
     }
 
     /// <summary>Shows a glTF binary, playing <paramref name="animation"/> if it has one by that name.</summary>
@@ -181,7 +187,7 @@ public partial class ModelView : VBoxContainer
     private void ShowAfresh(byte[] glb, string? animation, string? note, ActorRecord? actor, HBHT.Plugins.RecordId? asset)
     {
         Clear();
-        _note.Text = note ?? "";
+        Note(note ?? "");
 
         GlbScene file;
         try
@@ -190,13 +196,13 @@ public partial class ModelView : VBoxContainer
         }
         catch (Exception e) when (e is InvalidDataException or System.Text.Json.JsonException)
         {
-            _note.Text = $"Not a glTF binary ({e.Message}).";
+            Note($"Not a glTF binary ({e.Message}).");
             return;
         }
         if (GlbFile.Load(file, out var error) is not { } scene)
         {
             file.Dispose();
-            _note.Text = $"Godot couldn't load the glTF ({error}).";
+            Note($"Godot couldn't load the glTF ({error}).");
             return;
         }
         _content = scene;

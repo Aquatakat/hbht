@@ -20,6 +20,7 @@ public partial class ProblemsView : VBoxContainer
     };
     private readonly Label _check = new();
     private readonly Label _following = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+    private SessionCheck? _shown, _now;
 
     public ProblemsView()
     {
@@ -41,13 +42,24 @@ public partial class ProblemsView : VBoxContainer
         AddChild(_check);
         AddChild(_problems);
         AddChild(_following);
+        VisibilityChanged += CatchUp;
     }
 
     /// <summary>A problem's record was double-clicked.</summary>
     public event Action<RecordId>? Opened;
 
+    /// <summary>Shows what's known of the problems, once it's in sight.</summary>
     public void Show(SessionCheck? check)
     {
+        _now = check;
+        CatchUp();
+    }
+
+    private void CatchUp()
+    {
+        if (_now == _shown || !IsVisibleInTree())
+            return;
+        var check = _shown = _now;
         var report = check?.Report;
         _check.Text = check is null ? "" : check.IsWhole ? $"{check}." : $"{check}. {check.Left:N0} records are still to be checked.";
         _problems.Clear();

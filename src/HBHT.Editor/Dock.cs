@@ -1,0 +1,74 @@
+using HBHT.Plugins;
+using HBHT.Plugins.Editing;
+using Godot;
+
+namespace HBHT.Editor;
+
+/// <summary>The panels about the whole mod, along the bottom of the main window: what it changes, and what's wrong. It can be closed and brought back.</summary>
+public partial class Dock : VBoxContainer
+{
+    private readonly TabBar _bar = new() { ClipTabs = false, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly Control[] _panels;
+
+    public Dock()
+    {
+        _panels = [Changes, Problems];
+        CustomMinimumSize = new Vector2(0, 90);
+        AddThemeConstantOverride("separation", 4);
+        var bar = new HBoxContainer();
+        _bar.AddTab("Changes");
+        _bar.AddTab("Problems");
+        _bar.TabChanged += _ => ShowPanel();
+        bar.AddChild(_bar);
+        var close = new Button { Text = "×", Flat = true, TooltipText = "Close the panel", FocusMode = FocusModeEnum.None };
+        close.Pressed += () => Closed?.Invoke();
+        bar.AddChild(close);
+        AddChild(bar);
+        foreach (var panel in _panels)
+        {
+            panel.SizeFlagsVertical = SizeFlags.ExpandFill;
+            AddChild(panel);
+        }
+        Visible = false;
+        ShowPanel();
+    }
+
+    public ChangesView Changes { get; } = new();
+
+    public ProblemsView Problems { get; } = new();
+
+    /// <summary>Its close button was pressed.</summary>
+    public event Action? Closed;
+
+    /// <summary>The panel that's open, as the menu's line for it, or null where none is.</summary>
+    public ModBar.Command? Open
+    {
+        get => !Visible ? null : _bar.CurrentTab == 0 ? ModBar.Command.Changes : ModBar.Command.Problems;
+        set
+        {
+            if (value is { } panel)
+                _bar.CurrentTab = panel == ModBar.Command.Changes ? 0 : 1;
+            Visible = value is not null;
+        }
+    }
+
+    /// <summary>Brings both up to a session, or to what it has now.</summary>
+    public void Show(ModSession? session)
+    {
+        Changes.Show(session);
+        Problems.Show(session?.Check);
+        _bar.SetTabDisabled(0, session?.Mod is null);
+        if (session?.Mod is null && _bar.CurrentTab == 0)
+            _bar.CurrentTab = 1;
+        var changed = session?.Touched.Count ?? 0;
+        _bar.SetTabTitle(0, changed == 0 ? "Changes" : $"Changes ({changed:N0})");
+        var problems = session?.Check.Report.Count ?? 0;
+        _bar.SetTabTitle(1, problems == 0 ? "Problems" : $"Problems ({problems:N0})");
+    }
+
+    private void ShowPanel()
+    {
+        for (var i = 0; i < _panels.Length; i++)
+            _panels[i].Visible = i == _bar.CurrentTab;
+    }
+}

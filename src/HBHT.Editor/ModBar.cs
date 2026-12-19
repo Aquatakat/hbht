@@ -5,8 +5,8 @@ using Godot;
 namespace HBHT.Editor;
 
 /// <summary>
-/// The menus for the mod that's open, with its name, whether it's saved and what's known of its problems. The File menu opens and saves; Edit undoes and
-/// redoes, saying what, and makes and takes out records.
+/// The menus, with the mod that's open, whether it's saved, how much it changes and what's known of its problems. The File menu opens and saves; Edit undoes and
+/// redoes, saying what, and makes and takes out records; View is about the tabs and the panels.
 /// </summary>
 public partial class ModBar : HBoxContainer
 {
@@ -14,53 +14,115 @@ public partial class ModBar : HBoxContainer
     public enum Command
     {
         New, Open, Save, Close, Folder, Import, Undo, Redo, NewRecord, Remove,
+        Find, Back, Forward, CloseTab, NextTab, PreviousTab, SplitRight, SplitDown, NextGroup, TearOff, Changes, Problems,
+        /// <summary>The first of a tab's pages (<see cref="PageSlot.All"/>), the others after it.</summary>
+        Page,
     }
 
-    private readonly MenuButton _file = new() { Text = "File", Flat = false };
-    private readonly MenuButton _edit = new() { Text = "Edit", Flat = false };
+    private const KeyModifierMask Ctrl = KeyModifierMask.MaskCtrl, Shift = KeyModifierMask.MaskShift, Alt = KeyModifierMask.MaskAlt;
+
+    /// <summary>More keys for what the menus have one of, as other programs have them.</summary>
+    private static readonly (Key Keys, Command Command)[] Others =
+    [
+        ((Key)(Ctrl | Shift | (KeyModifierMask)Key.Z), Command.Redo), ((Key)(Ctrl | (KeyModifierMask)Key.F4), Command.CloseTab),
+        ((Key)(Ctrl | (KeyModifierMask)Key.Pagedown), Command.NextTab), ((Key)(Ctrl | (KeyModifierMask)Key.Pageup), Command.PreviousTab),
+    ];
+
+    private readonly MenuButton _file = new() { Text = "File", Flat = true }, _edit = new() { Text = "Edit", Flat = true }, _view = new() { Text = "View", Flat = true };
     private readonly Label _mod = new() { MouseFilter = MouseFilterEnum.Pass };
-    private readonly LinkButton _check = new() { SizeFlagsVertical = SizeFlags.ShrinkCenter, Underline = LinkButton.UnderlineMode.OnHover, TooltipText = "Show the problems" };
+    private readonly Button _back = Arrow("◀", "Back (Alt+Left)"), _forward = Arrow("▶", "Forward (Alt+Right)");
+    private readonly LinkButton _changes = Link("What the mod changes"), _check = Link("What's wrong with the mods");
 
     public ModBar()
     {
+        AddThemeConstantOverride("separation", 4);
         var file = _file.GetPopup();
-        Add(file, "New mod…", Command.New, KeyModifierMask.MaskCtrl | (KeyModifierMask)Key.N);
-        Add(file, "Open mod…", Command.Open, KeyModifierMask.MaskCtrl | (KeyModifierMask)Key.O);
-        Add(file, "Save", Command.Save, KeyModifierMask.MaskCtrl | (KeyModifierMask)Key.S);
+        Add(file, "New mod…", Command.New, Ctrl | (KeyModifierMask)Key.N);
+        Add(file, "Open mod…", Command.Open, Ctrl | (KeyModifierMask)Key.O);
+        Add(file, "Save", Command.Save, Ctrl | (KeyModifierMask)Key.S);
         Add(file, "Close mod", Command.Close);
         file.AddSeparator();
         Add(file, "Plugins folder…", Command.Folder);
         Add(file, "Import ROM…", Command.Import);
         var edit = _edit.GetPopup();
-        Add(edit, "Undo", Command.Undo, KeyModifierMask.MaskCtrl | (KeyModifierMask)Key.Z);
-        Add(edit, "Redo", Command.Redo, KeyModifierMask.MaskCtrl | (KeyModifierMask)Key.Y);
+        Add(edit, "Undo", Command.Undo, Ctrl | (KeyModifierMask)Key.Z);
+        Add(edit, "Redo", Command.Redo, Ctrl | (KeyModifierMask)Key.Y);
         edit.AddSeparator();
-        Add(edit, "New record…", Command.NewRecord);
+        Add(edit, "New record…", Command.NewRecord, Ctrl | Shift | (KeyModifierMask)Key.N);
         Add(edit, "Remove", Command.Remove);
-        _check.Pressed += () => CheckPressed?.Invoke();
-        AddChild(_file);
-        AddChild(_edit);
-        AddChild(_mod);
-        AddChild(_check);
-        Show(null, null);
+        edit.AddSeparator();
+        Add(edit, "Find in the list", Command.Find, Ctrl | (KeyModifierMask)Key.F);
+        var view = _view.GetPopup();
+        Add(view, "Back", Command.Back, Alt | (KeyModifierMask)Key.Left);
+        Add(view, "Forward", Command.Forward, Alt | (KeyModifierMask)Key.Right);
+        view.AddSeparator();
+        for (var i = 0; i < PageSlot.All.Count; i++)
+            Add(view, PageSlot.All[i].Title, Command.Page + i, Ctrl | (KeyModifierMask)(Key.Key1 + i));
+        view.AddSeparator();
+        Add(view, "Close tab", Command.CloseTab, Ctrl | (KeyModifierMask)Key.W);
+        Add(view, "Next tab", Command.NextTab, Ctrl | (KeyModifierMask)Key.Tab);
+        Add(view, "Previous tab", Command.PreviousTab, Ctrl | Shift | (KeyModifierMask)Key.Tab);
+        Add(view, "Split right", Command.SplitRight, Ctrl | (KeyModifierMask)Key.Backslash);
+        Add(view, "Split down", Command.SplitDown, Ctrl | Shift | (KeyModifierMask)Key.Backslash);
+        Add(view, "Next group", Command.NextGroup, (KeyModifierMask)Key.F6);
+        Add(view, "Move tab to a window of its own", Command.TearOff, Ctrl | Shift | (KeyModifierMask)Key.W);
+        view.AddSeparator();
+        Add(view, "Changes", Command.Changes, (KeyModifierMask)Key.F7, checks: true);
+        Add(view, "Problems", Command.Problems, (KeyModifierMask)Key.F8, checks: true);
+        _changes.Pressed += () => Chosen?.Invoke(Command.Changes);
+        _check.Pressed += () => Chosen?.Invoke(Command.Problems);
+        _back.Pressed += () => Chosen?.Invoke(Command.Back);
+        _forward.Pressed += () => Chosen?.Invoke(Command.Forward);
+        foreach (var control in new Control[] { _file, _edit, _view, new VSeparator(), _back, _forward, new VSeparator(), _mod, _changes, _check })
+            AddChild(control);
+        _mod.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _mod.ClipText = true;
+        _mod.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        Show(null, null, false);
     }
 
     /// <summary>A menu's line was picked, or its keys pressed.</summary>
     public event Action<Command>? Chosen;
 
-    /// <summary>The words about problems were clicked.</summary>
-    public event Action? CheckPressed;
+    private static Button Arrow(string text, string tooltip) => new() { Text = text, TooltipText = tooltip, Flat = true, Disabled = true, FocusMode = FocusModeEnum.None };
 
-    private void Add(PopupMenu menu, string text, Command command, KeyModifierMask keys = 0)
+    private static LinkButton Link(string tooltip) =>
+        new() { SizeFlagsVertical = SizeFlags.ShrinkCenter, Underline = LinkButton.UnderlineMode.OnHover, TooltipText = tooltip, FocusMode = FocusModeEnum.None };
+
+    private void Add(PopupMenu menu, string text, Command command, KeyModifierMask keys = 0, bool checks = false)
     {
-        menu.AddItem(text, (int)command, (Key)keys);
+        if (checks)
+            menu.AddCheckItem(text, (int)command, (Key)keys);
+        else
+            menu.AddItem(text, (int)command, (Key)keys);
         if (menu.ItemCount == 1)
             menu.IdPressed += id => Chosen?.Invoke((Command)id);
     }
 
+    /// <summary>
+    /// Does what a key is for, if it's one of the menus', and returns whether it was. In the main window the menus hear their own keys first, so this is for
+    /// the rest, and for those pressed in other windows.
+    /// </summary>
+    public bool Press(InputEventKey key)
+    {
+        if (key.Echo && key.GetKeycodeWithModifiers() is var held && held != (Key)(Ctrl | (KeyModifierMask)Key.Z) && held != (Key)(Ctrl | (KeyModifierMask)Key.Y))
+            return false;
+        if (new[] { _file, _edit, _view }.Any(m => m.GetPopup().ActivateItemByEvent(key)))
+            return true;
+        foreach (var (keys, command) in Others)
+        {
+            if (key.GetKeycodeWithModifiers() != keys)
+                continue;
+            Chosen?.Invoke(command);
+            return true;
+        }
+        return false;
+    }
+
     /// <param name="session">What's open, or null while nothing is.</param>
     /// <param name="remove">What taking the open record out of the mod is called, or null where the mod has nothing of it.</param>
-    public void Show(ModSession? session, string? remove)
+    /// <param name="hasTab">Whether there's a tab to do things to.</param>
+    public void Show(ModSession? session, string? remove, bool hasTab)
     {
         var mod = session?.Mod;
         var unsaved = session?.HasUnsaved == true;
@@ -72,17 +134,35 @@ public partial class ModBar : HBoxContainer
         Set(_edit, Command.Redo, mod?.Redoable is { } redo ? $"Redo: {redo}" : "Redo", mod?.Redoable is not null);
         Set(_edit, Command.NewRecord, "New record…", mod is not null);
         Set(_edit, Command.Remove, remove ?? "Remove", remove is not null);
-        _mod.Text = mod is null ? "" : $"{PluginCatalog.Truncate(mod.Manifest.Name, 40)}{(unsaved ? " (unsaved changes)" : "")}";
+        foreach (var command in new[] { Command.CloseTab, Command.NextTab, Command.PreviousTab, Command.SplitRight, Command.SplitDown, Command.NextGroup, Command.TearOff }
+                     .Concat(Enumerable.Range(0, PageSlot.All.Count).Select(i => Command.Page + i)))
+            Set(_view, command, null, hasTab);
+        Set(_view, Command.Changes, null, mod is not null);
+        _mod.Text = mod is null ? session is null ? "" : "No mod open" : $"{PluginCatalog.Truncate(mod.Manifest.Name, 60)}{(unsaved ? " (unsaved changes)" : "")}";
         _mod.TooltipText = mod is null ? "" : $"{mod.Id}, in {mod.Directory}{(unsaved ? $"\nNot saved: {string.Join(", ", mod.Unsaved)}" : "")}";
+        var changed = session?.Touched.Count ?? 0;
+        _changes.Visible = mod is not null;
+        _changes.Text = $"{changed:N0} {(changed == 1 ? "record" : "records")} changed";
         _check.Text = session?.Check.ToString() ?? "";
         _check.Modulate = session?.Check.Report.IsClean == false ? new Color(1, 0.65f, 0.4f) : new Color(1, 1, 1, 0.7f);
     }
 
-    private static void Set(MenuButton menu, Command command, string text, bool enabled)
+    /// <summary>Says which places there are to go, and which panel is open.</summary>
+    public void ShowView(bool back, bool forward, Command? panel)
+    {
+        Set(_view, Command.Back, null, back);
+        Set(_view, Command.Forward, null, forward);
+        (_back.Disabled, _forward.Disabled) = (!back, !forward);
+        foreach (var command in new[] { Command.Changes, Command.Problems })
+            _view.GetPopup().SetItemChecked(_view.GetPopup().GetItemIndex((int)command), panel == command);
+    }
+
+    private static void Set(MenuButton menu, Command command, string? text, bool enabled)
     {
         var popup = menu.GetPopup();
         var index = popup.GetItemIndex((int)command);
-        popup.SetItemText(index, text);
+        if (text is not null)
+            popup.SetItemText(index, text);
         popup.SetItemDisabled(index, !enabled);
     }
 }
