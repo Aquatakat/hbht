@@ -147,9 +147,6 @@ public sealed class PauseMenu
     /// <summary>How opaque the Party tab's window's own parts and lists are, 0 to 1, as the post-battle windows swap.</summary>
     public float WindowAlpha => _windowAlpha / 255f;
 
-    /// <summary>Whether the window is the Party tab itself, whose list plays the cursor's sound itself too.</summary>
-    public bool OwnTab => ReferenceEquals(Window, Window.Menu);
-
     /// <summary>Whether the menu takes input: once the scroll has unrolled, and until it rolls up.</summary>
     public bool Taking => Scroll.Phase == PauseScrollPhase.Open;
 
@@ -719,10 +716,10 @@ public sealed class PauseMenu
     /// <summary>
     /// The sounds the menu makes for a press it took, whatever the page did with it (<c>BigAssMenu</c>'s callbacks): the
     /// cursor for up and down, A, B and Start, the member for C-left and C-right, and the page's cursor for the Party tab's
-    /// lists, in training and after a battle too (<c>PartyMenu.ChangeList</c>, <c>0x80031620</c>), and the World tab. C-down is
+    /// lists, in training and after a battle too (<c>PartyMenu.ChangeList</c>, <c>0x80031620</c>), and the System tab's pages. C-down is
     /// silent: the details play their own as they open (<see cref="ParchmentSounds"/>). Tabs, opening and closing play
-    /// their own. Under a popup they play too, where 1.0's are silent, the user's choice: in 1.0 the popup, the widget manager's newest, takes the press alone (<c>WidgetManager.Input</c>, <c>0x800AD2D4</c>), and
-    /// <c>BigAssMenu</c> (<c>0x8002E538</c>) never hears it.
+    /// their own. Under a popup they play too, where 1.0's are silent, the user's choice: in 1.0 the popup,
+    /// the widget manager's newest, takes the press alone (<c>WidgetManager.Input</c>, <c>0x800AD2D4</c>), and <c>BigAssMenu</c> (<c>0x8002E538</c>) never hears it.
     /// </summary>
     private void PressSound(MenuAction action, bool keyboard)
     {
@@ -748,20 +745,12 @@ public sealed class PauseMenu
         }
     }
 
-    /// <summary>
-    /// Up or down: the menu's cursor sound, and the World tab's own besides. The Party tab's lists play the cursor's
-    /// themselves too, so with no popup up it plays twice at once, louder, as in the original. The journal takes the
-    /// presses itself, and scrolls silently.
-    /// </summary>
+    /// <summary>Up or down: the menu's cursor sound, once. The journal takes the presses itself, and scrolls silently.</summary>
     private void CursorSound()
     {
         if (Tab == PauseTab.World && World.Journal is not null)
             return;
         Sound(m => m.Cursor, OneShot.ShortTicks);
-        if (Tab == PauseTab.Party && OwnTab && !Window.HasPopup)
-            Sound(m => m.Cursor, OneShot.ShortTicks);
-        if (Tab == PauseTab.World)
-            Sound(m => m.PageCursor, OneShot.ShortTicks);
     }
 
     /// <summary>

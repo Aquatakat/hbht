@@ -96,7 +96,7 @@ public sealed record FootstepSurface(SoundKey? Sneak, SoundKey? Walk, SoundKey? 
 
 /// <summary>The menus' sounds.</summary>
 /// <param name="Cursor">Up or down in the pause menu and the title's.</param>
-/// <param name="PageCursor">A page's own cursor: the Party tab's lists changing, the World tab's cursor, an option changing.</param>
+/// <param name="PageCursor">A page's own cursor: the Party tab's lists changing, an option or the save shown changing, left and right in the name entry.</param>
 /// <param name="Accept">A is pressed, whatever it does.</param>
 /// <param name="Back">B or Start is pressed.</param>
 /// <param name="TabBack">

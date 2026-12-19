@@ -343,10 +343,10 @@ public sealed partial class GameSessionTests
             Tick(session);
         Assert.Equal(32, ticks);
         Assert.Equal([sounds.TabForward], host.Sounds);
-        // Once there, down moves the Party tab's cursor, with the cursor's sound twice.
+        // Once there, down moves the Party tab's cursor, with the cursor's sound once.
         host.Cues.Clear();
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Down));
-        Assert.Equal([sounds.Cursor, sounds.Cursor], host.Sounds);
+        Assert.Equal([sounds.Cursor], host.Sounds);
         // R again to the World tab, and once more does nothing: there's no tab past it, and no wrap.
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.TabNext));
         while (menu.Sliding)
@@ -354,6 +354,11 @@ public sealed partial class GameSessionTests
         Assert.Equal(PauseTab.World, menu.Tab);
         session.Press(MenuAction.TabNext);
         Assert.Equal((PauseTab.World, false), (menu.Tab, menu.Sliding));
+        // Its cursor has the menu's sound alone.
+        host.Cues.Clear();
+        session.Press(MenuAction.Down);
+        session.Press(MenuAction.Up);
+        Assert.Equal([sounds.Cursor, sounds.Cursor], host.Sounds);
 
         // B rolls the scroll up, with the closing slide's sound, back from World, then B's own; the session says when it has closed.
         host.Cues.Clear();
@@ -383,7 +388,7 @@ public sealed partial class GameSessionTests
         Assert.NotNull(menu.Window.Details());
 
         // C-down is silent, and the details play their own as they open; under them, the menu's play as ever, where 1.0's
-        // are silent, the user's choice. The list under them doesn't play its cursor too.
+        // are silent, the user's choice.
         host.Cues.Clear();
         session.Press(MenuAction.Details);
         Assert.Equal([sounds.TabBack], host.Sounds);
@@ -411,9 +416,9 @@ public sealed partial class GameSessionTests
         Assert.Null(menu.Window.Overlay.Message);
         Assert.Equal([sounds.Accept], host.Sounds);
         host.Cues.Clear();
-        // With nothing up, the list plays its cursor besides the menu's.
+        // With nothing up, the list's cursor sounds the same, once.
         session.Press(MenuAction.Down);
-        Assert.Equal([sounds.Cursor, sounds.Cursor], host.Sounds);
+        Assert.Equal([sounds.Cursor], host.Sounds);
     }
 
     [Fact]
