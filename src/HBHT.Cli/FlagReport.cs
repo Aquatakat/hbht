@@ -5,7 +5,7 @@ using HBHT.Plugins.Records;
 
 /// <summary>
 /// A flag's entry in the quest index, as text: what sets, clears and reads it, with each script's
-/// nearest line and where it's started from.
+/// nearest line and where it's started from, and each trigger's event.
 /// </summary>
 internal sealed class FlagReport
 {
@@ -31,14 +31,17 @@ internal sealed class FlagReport
     /// <summary>A base record's number, or a mod's whole ID, whose key is a name.</summary>
     private static string Number(RecordId id) => id.Namespace == RecordId.BaseNamespace ? id.Key : id.ToString();
 
-    public string Describe(int number)
+    public string Describe(RecordId id)
     {
         var s = new StringBuilder();
-        var id = RecordId.Decimal(RecordTypes.Flag, number);
+        var number = Number(id);
         if (_plugins.TryGet<FlagRecord>(id) is not { } flag)
-            return $"Flag {number}: no flag. No plugin has it: the base game has a record only for a flag something names, and nothing in 1.0's data or code names this one.";
+        {
+            return $"Flag {number}: no flag. No plugin has it" + (id.Namespace == RecordId.BaseNamespace
+                ? ": the base game has a record only for a flag something names, and nothing in 1.0's data or code names this one." : ".");
+        }
         if (flag.Formula is { } formula)
-            s.AppendLine(CultureInfo.InvariantCulture, $"Flag {number}: derived, {formula.Describe()}{(formula.Inputs.Count > 0 ? "; inputs " : "")}{string.Join(", ", formula.Inputs.Select(i => Number(i)))}");
+            s.AppendLine(CultureInfo.InvariantCulture, $"Flag {number}: derived, {formula.Describe()}{(formula.Inputs.Count > 0 ? "; inputs " : "")}{string.Join(", ", formula.Inputs.Select(Number))}");
         else
             s.AppendLine(CultureInfo.InvariantCulture, $"Flag {number}: plain, starts {(flag.Initial ? "set" : "clear")}");
         if (flag.Label is { } label)
@@ -83,10 +86,10 @@ internal sealed class FlagReport
             case RecordTypes.MapObject:
                 return Object(by);
             case RecordTypes.Flag:
-                return $"derived flag {by.Key}";
+                return $"derived flag {Number(by)}";
             default:
                 var summary = _catalog.Find(by)?.Summary;
-                return string.IsNullOrEmpty(summary) ? by.ToString() : $"{by} ({summary})";
+                return (string.IsNullOrEmpty(summary) ? by.ToString() : $"{by} ({summary})") + (by.Type == RecordTypes.Cinematic ? StartedFrom(by) : "");
         }
     }
 
@@ -95,7 +98,7 @@ internal sealed class FlagReport
         var starters = _index.StartersOf(script);
         if (starters.Count == 0)
             return ", started by code or nothing";
-        return ", started from " + string.Join("; ", starters.Take(3).Select(s => s.By.Type == RecordTypes.MapObject ? Object(s.By) : s.By.ToString()))
+        return ", started from " + string.Join("; ", starters.Take(3).Select(s => s.By.Type == RecordTypes.Script ? s.By.ToString() : Where(s.By)))
             + (starters.Count > 3 ? $" and {starters.Count - 3} more" : "");
     }
 

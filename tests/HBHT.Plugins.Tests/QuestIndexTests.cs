@@ -1,3 +1,8 @@
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using HBHT.Plugins.Records;
+
 namespace HBHT.Plugins.Tests;
 
 public sealed class QuestIndexTests : IDisposable
@@ -509,6 +514,153 @@ public sealed class QuestIndexTests : IDisposable
         Assert.Contains(new QuestEdge(Godric, Flag(90), FlagRole.Member, FlagAccess.Set), index.Upstream(Flag(90)));
         Assert.Contains(new QuestEdge(Godric, Flag(616), FlagRole.Member, FlagAccess.Set), index.Downstream(Godric));
         Assert.DoesNotContain(index.UsesOf(Flag(686)), u => u.By == Brenna);
+    }
+
+    // ---- Triggers -------------------------------------------------------------------------------
+
+    /// <summary>An index over one plugin's triggers, with key item 0x0D03 (held 70, region 71), member 0x0248 (joined 90, left 91), and script object 0 of chunk A01, which plays script 0x0100.</summary>
+    private PluginSet Triggers(string triggers) => _temp.Aidyn(("triggers.json", $$"""
+        [
+          { "id": "aidyn:flag/978", "label": "Met a goblin ambusher" },
+          { "id": "aidyn:item/0x0D03", "name": "Horn of Kynon", "kind": "Key", "keyItem": { "held": "aidyn:flag/70", "region": "aidyn:flag/71" } },
+          { "id": "aidyn:entity/0x0248", "name": "Godric", "member": { "joined": "aidyn:flag/90", "left": "aidyn:flag/91", "died": "aidyn:flag/92" } },
+          { "id": "aidyn:script/0x0100", "number": 1, "mode": "Cutscene", "nodes": [] },
+          { "id": "aidyn:cinematic/2", "name": "Rooughah Naming", "shots": [], "done": "aidyn:flag/590" },
+          {
+            "id": "aidyn:chunk/0/A01", "mapSet": "aidyn:mapset/0", "row": 1, "column": 1, "terrain": "aidyn:terrain/1",
+            "objects": [{ "type": "script", "index": 0, "position": [0, 0, 0], "radius": 1, "plays": "aidyn:script/0x0100", "label": "Campfire" }],
+          },
+          {{triggers}}
+        ]
+        """));
+
+    private static readonly RecordId Trigger = Id("aidyn:trigger/0");
+
+    [Fact]
+    public void ATriggersOpsAreUsesAsAScriptNodesAre()
+    {
+        var index = QuestIndex.Build(Triggers("""
+            { "id": "aidyn:trigger/0", "on": "battle.ended", "subject": "aidyn:flag/978",
+              "if": [{ "op": "check.flag", "flag": "aidyn:flag/10", "between": { "min": 0, "max": 0 } }, { "op": "check.flag", "flag": "aidyn:flag/1" }],
+              "do": [
+                { "op": "flag.set", "flag": "aidyn:flag/10" },
+                { "op": "flag.clear", "flag": "aidyn:flag/11" },
+                { "op": "party.addItem", "item": "aidyn:item/0x0D03" },
+                { "op": "party.takeItem", "item": "aidyn:item/0x0D03" },
+                { "op": "party.addMember", "entity": "aidyn:entity/0x0248" },
+                { "op": "party.removeMember", "entity": "aidyn:entity/0x0248" },
+                { "op": "lua", "file": "aidyn:x.lua", "handler": "go", "reads": ["aidyn:flag/12"], "writes": ["aidyn:flag/13", "aidyn:item/0x0D03"] }
+              ] }
+            """));
+
+        FlagUse Use(int flag, FlagAccess access, FlagRole role) => new(Flag(flag), Trigger, access, role);
+        Assert.Equal(new HashSet<FlagUse>
+        {
+            Use(978, FlagAccess.Read, FlagRole.TriggerSubject),
+            Use(10, FlagAccess.Read, FlagRole.TriggerOp),
+            Use(10, FlagAccess.Set, FlagRole.TriggerOp),
+            Use(11, FlagAccess.Clear, FlagRole.TriggerOp),
+            Use(70, FlagAccess.Set, FlagRole.ItemGiven),
+            Use(71, FlagAccess.Set, FlagRole.ItemGiven),
+            Use(70, FlagAccess.Clear, FlagRole.ItemTaken),
+            Use(90, FlagAccess.Set, FlagRole.MemberAdded),
+            Use(91, FlagAccess.Clear, FlagRole.MemberAdded),
+            Use(90, FlagAccess.Clear, FlagRole.MemberRemoved),
+            Use(91, FlagAccess.Set, FlagRole.MemberRemoved),
+            Use(12, FlagAccess.Read, FlagRole.Lua),
+            Use(13, FlagAccess.Set, FlagRole.Lua),
+            Use(70, FlagAccess.Set, FlagRole.Lua),
+            Use(71, FlagAccess.Set, FlagRole.Lua),
+        }, index.UsesBy(Trigger).ToHashSet());
+        Assert.Contains(new QuestEdge(Flag(978), Trigger, FlagRole.TriggerSubject, FlagAccess.Read), index.Downstream(Flag(978)));
+        Assert.Contains(new QuestEdge(Trigger, Flag(10), FlagRole.TriggerOp, FlagAccess.Set), index.Upstream(Flag(10)));
+    }
+
+    [Fact]
+    public void ATriggerStartsTheScriptItsObjectPlaysAndPlaysItsCinematic()
+    {
+        var index = QuestIndex.Build(Triggers("""
+            { "id": "aidyn:trigger/0", "on": "camp.started", "do": [{ "op": "script.start", "scriptObject": "aidyn:mapobject/0/A01/0" }] },
+            { "id": "aidyn:trigger/1", "on": "script.ended", "do": [{ "op": "cinematic.play", "cinematic": "aidyn:cinematic/2" }] },
+            { "id": "aidyn:trigger/2", "on": "camp.started", "do": [{ "op": "script.start", "scriptObject": "aidyn:mapobject/0/A01/9" }] }
+            """));
+
+        Assert.Equal([new ScriptStarter(ScriptA, Id("aidyn:mapobject/0/A01/0")), new ScriptStarter(ScriptA, Trigger)], index.StartersOf(ScriptA));
+        Assert.Equal([new ScriptStarter(Id("aidyn:cinematic/2"), Id("aidyn:trigger/1"))], index.StartedBy(Id("aidyn:trigger/1")));
+        Assert.Equal([new FlagUse(Flag(590), Id("aidyn:cinematic/2"), FlagAccess.Set, FlagRole.CinematicDone)], index.UsesOf(Flag(590)));
+        Assert.Empty(index.StartedBy(Id("aidyn:trigger/2")));
+    }
+
+    [Fact]
+    public void SparingALossSetsTheFlagTheBattleIsFoughtUnder()
+    {
+        var index = QuestIndex.Build(Triggers("""
+            { "id": "aidyn:trigger/0", "on": "battle.lost", "subject": "aidyn:flag/978", "do": [{ "op": "battle.spare" }] },
+            { "id": "aidyn:trigger/1", "on": "battle.lost", "if": [{ "op": "check.encounter", "flag": "aidyn:flag/20" }], "do": [{ "op": "battle.spare" }] },
+            { "id": "aidyn:trigger/2", "on": "battle.lost", "if": [{ "op": "check.encounter", "flag": "aidyn:flag/20", "between": { "min": 0, "max": 0 } }], "do": [{ "op": "battle.spare" }] },
+            { "id": "aidyn:trigger/3", "on": "battle.lost", "do": [{ "op": "battle.spare" }] }
+            """));
+
+        Assert.Equal([(978, Trigger)], Spared(978));
+        Assert.Equal([(20, Id("aidyn:trigger/1"))], Spared(20));
+        Assert.Contains(new FlagUse(Flag(20), Id("aidyn:trigger/2"), FlagAccess.Read, FlagRole.TriggerOp), index.UsesOf(Flag(20)));
+        Assert.Empty(index.UsesBy(Id("aidyn:trigger/3")));
+
+        IEnumerable<(int, RecordId)> Spared(int flag) =>
+            index.UsesOf(Flag(flag)).Where(u => u is { Role: FlagRole.BattleSpared, Access: FlagAccess.Set }).Select(u => (flag, u.By));
+    }
+
+    [Fact]
+    public void ADisabledTriggerUsesAndStartsNothing()
+    {
+        var index = QuestIndex.Build(Triggers("""
+            { "id": "aidyn:trigger/0", "on": "battle.ended", "subject": "aidyn:flag/978", "disabled": true,
+              "do": [{ "op": "flag.set", "flag": "aidyn:flag/10" }, { "op": "cinematic.play", "cinematic": "aidyn:cinematic/2" }] }
+            """));
+
+        Assert.Empty(index.UsesBy(Trigger));
+        Assert.Empty(index.StartedBy(Trigger));
+    }
+
+    /// <summary>Every op with a parameter that may name a flag, so that a new one can't be left out of the index.</summary>
+    public static TheoryData<string, string, bool> OpsNamingFlags()
+    {
+        var data = new TheoryData<string, string, bool>();
+        foreach (var derived in typeof(ScriptOp).GetCustomAttributes<JsonDerivedTypeAttribute>())
+        {
+            foreach (var property in derived.DerivedType.GetProperties())
+            {
+                if (property.GetCustomAttribute<RefersToAttribute>()?.Types.Contains(RecordTypes.Flag) == true)
+                    data.Add((string)derived.TypeDiscriminator!, JsonNamingPolicy.CamelCase.ConvertName(property.Name), property.PropertyType != typeof(RecordId) && property.PropertyType != typeof(RecordId?));
+            }
+        }
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(OpsNamingFlags))]
+    public void EveryOpThatNamesAFlagIsAUseOfIt(string op, string parameter, bool list)
+    {
+        var json = $$"""{ "op": "{{op}}", "{{parameter}}": {{(list ? "[\"aidyn:flag/10\"]" : "\"aidyn:flag/10\"")}} }""";
+        var does = op.StartsWith("check.", StringComparison.Ordinal) ? $"\"if\": [{json}], \"do\": []" : $"\"do\": [{json}]";
+        var index = QuestIndex.Build(Triggers($$"""{ "id": "aidyn:trigger/0", "on": "battle.started", {{does}} }"""));
+
+        Assert.Contains(index.UsesOf(Flag(10)), u => u.By == Trigger);
+    }
+
+    /// <summary>The catalog's line about a trigger says its event, what that's about and what it does, as the atlas and <c>hbht flag</c> show it.</summary>
+    [Fact]
+    public void ATriggersSummarySaysItsEventAndWhatItsAbout()
+    {
+        var catalog = PluginCatalog.Build(Triggers("""
+            { "id": "aidyn:trigger/0", "on": "battle.ended", "subject": "aidyn:flag/978", "do": [{ "op": "flag.set", "flag": "aidyn:flag/10" }, { "op": "party.addGold", "amount": 5 }] },
+            { "id": "aidyn:trigger/1", "on": "cheat.entered", "disabled": true, "if": [{ "op": "check.name", "text": "!bingo" }], "do": [] },
+            { "id": "aidyn:trigger/2", "on": "combatant.joining", "subject": "aidyn:entity/0x0248", "do": [{ "op": "credits.roll" }] }
+            """));
+
+        Assert.Equal("on battle.ended about flag 978 (Met a goblin ambusher): flag.set, party.addGold", catalog.Find(Trigger)!.Summary);
+        Assert.Equal("on cheat.entered about \"!bingo\", disabled: does nothing", catalog.Find(Id("aidyn:trigger/1"))!.Summary);
+        Assert.Equal("on combatant.joining about entity 0x0248 (Godric): credits.roll", catalog.Find(Id("aidyn:trigger/2"))!.Summary);
     }
 
     [Fact]

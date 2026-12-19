@@ -45,6 +45,16 @@ public sealed class SampleModTests(Na10Import fixture)
         Assert.Equal(Bow, Assert.IsType<ContainerObject>(k08.Object(ChestId)).Item);
     }
 
+    /// <summary>The quest atlas sees the mod's trigger: what it checks and what its Lua declares.</summary>
+    [Fact]
+    public void TheAtlasSeesTheBountysFlags()
+    {
+        var index = QuestIndex.Build(Load());
+        var bounty = RecordId.Parse("sample:trigger/bounty");
+        Assert.Contains(new FlagUse(Returned, bounty, FlagAccess.Read, FlagRole.TriggerOp), index.UsesOf(Returned));
+        Assert.Contains(new FlagUse(RecordId.Parse("sample:flag/hunted"), bounty, FlagAccess.Set, FlagRole.Lua), index.UsesBy(bounty));
+    }
+
     [Fact]
     public void MarensQuestPlaysFromHerFirstWordsToHerLessons()
     {

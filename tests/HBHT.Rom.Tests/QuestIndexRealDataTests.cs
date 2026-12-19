@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using HBHT.Rom.Borg;
@@ -57,6 +58,58 @@ public sealed class QuestIndexRealDataTests(Na10Import fixture)
         var unstarted = Data.Set.All<ScriptRecord>(RecordTypes.Script).Where(s => Data.Index.StartersOf(s.Id).Count == 0).ToList();
         Assert.Equal(81, unstarted.Count);
         Assert.Contains(RecordId.Hex(RecordTypes.Script, EngineFlags.HelpScript), unstarted.Select(s => s.Id));
+    }
+
+    /// <summary>
+    /// Every flag a base trigger names, anywhere in its JSON, is a use of the trigger's, so a future op can't be left out unseen; and every
+    /// script object one starts is a starter of its script.
+    /// </summary>
+    [Fact]
+    public void EveryFlagATriggerNamesIsAUseOfIts()
+    {
+        var triggers = Data.Set.All<TriggerRecord>(RecordTypes.Trigger).ToList();
+        var missing = new List<string>();
+        var named = 0;
+        foreach (var trigger in triggers)
+        {
+            var uses = Data.Index.UsesBy(trigger.Id).Select(u => u.Flag).ToHashSet();
+            foreach (var flag in Flags(Data.Set.GetJson(trigger.Id)))
+            {
+                named++;
+                if (!uses.Contains(flag))
+                    missing.Add($"{trigger.Id}: {flag}");
+            }
+        }
+        Assert.Empty(missing);
+        Assert.InRange(named, 40, int.MaxValue);
+
+        var starts = triggers.SelectMany(t => t.Do.OfType<ScriptOp.StartScript>().Select(s => (t.Id, s.ScriptObject))).ToList();
+        Assert.Equal(19, starts.Count);
+        Assert.All(starts, s => Assert.Contains(new ScriptStarter(((ScriptObject)Data.Objects[s.ScriptObject]).Plays, s.Id), Data.Index.StartedBy(s.Id)));
+
+        static IEnumerable<RecordId> Flags(JsonNode? node) => node switch
+        {
+            JsonObject o => o.SelectMany(p => Flags(p.Value)),
+            JsonArray a => a.SelectMany(Flags),
+            JsonValue v when v.TryGetValue(out string? text) && RecordId.TryParse(text, out var id) && id.Type == RecordTypes.Flag => [id],
+            _ => [],
+        };
+    }
+
+    /// <summary>What the base's triggers do with a few flags: the first spell's help (3611), the Goblin Ambush's (978) and the cinematics' done flags.</summary>
+    [Fact]
+    public void TheBasesTriggersSetTheirFlags()
+    {
+        var spell = RecordId.Decimal(RecordTypes.Trigger, 9);
+        Assert.Equal([new FlagUse(Flag(3611), spell, FlagAccess.Read, FlagRole.TriggerOp), new FlagUse(Flag(3611), spell, FlagAccess.Set, FlagRole.TriggerOp)],
+            Data.Index.UsesOf(Flag(3611)));
+        var ambush = Data.Index.UsesOf(Flag(978));
+        Assert.Equal(5, ambush.Count(u => u.Role == FlagRole.TriggerSubject));
+        Assert.Equal(2, ambush.Count(u => u is { Role: FlagRole.TriggerOp, Access: FlagAccess.Read }));
+        Assert.Single(ambush, u => u is { Role: FlagRole.BattleSpared, Access: FlagAccess.Set });
+        var rooughah = RecordId.Decimal(RecordTypes.Cinematic, 2);
+        Assert.Contains(new FlagUse(Flag(590), rooughah, FlagAccess.Set, FlagRole.CinematicDone), Data.Index.UsesOf(Flag(590)));
+        Assert.Equal([new ScriptStarter(rooughah, RecordId.Decimal(RecordTypes.Trigger, 2))], Data.Index.StartersOf(rooughah));
     }
 
     /// <summary>

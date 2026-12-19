@@ -26,6 +26,12 @@ public readonly record struct RecordId
     /// <summary>One or more <c>/</c>-separated segments.</summary>
     public string Key { get; }
 
+    /// <summary>
+    /// How a title or a line that gives the type names the record: the base game's by its key alone, <c>47</c>, a mod's with its
+    /// namespace, <c>mymod:met_the_hermit</c>.
+    /// </summary>
+    public string ShortName => Namespace == BaseNamespace ? Key : $"{Namespace}:{Key}";
+
     public override string ToString() => $"{Namespace}:{Type}/{Key}";
 
     /// <summary>

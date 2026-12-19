@@ -39,6 +39,8 @@ A trigger on an event inside a battle ([below](#inside-a-battle)) runs only the 
 
 An op that takes over from trek ends the firing: the triggers after it on that event don't go off. The events fired in a window or in trek's notice (`spell.trained`, `item.gained`, `journal.added`, `GameEvents.InPlace`) have nothing to take over from: there such an op is passed over with a warning, the firing going on, and `Triggers.Problems` reports a trigger that has one. One that can't be carried out (a cinematic no plugin has) is reported and the event's place goes on as it would without it. An op no build knows loads as a plain op that does nothing, and `Triggers.Problems` reports it, as it does a trigger on an event the core never fires.
 
+The quest atlas indexes what a trigger does with flags and what it starts ([editor](editor.md)): its `if` and `do`, the encounter flag it's about, and, for a `battle.spare`, the encounter flag the spared loss sets, where its `subject` or a `check.encounter` says which. A disabled trigger does nothing, so it isn't there.
+
 ## The events
 
 The set is `GameEvents.All` (and `BattleEvents.All` for [those inside a battle](#inside-a-battle)); a new event goes there and in this table, which adds where the original does the same.

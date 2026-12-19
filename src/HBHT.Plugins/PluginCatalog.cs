@@ -192,6 +192,9 @@ public sealed class PluginCatalog
                 if (json["journal"] is { } journal)
                     parts.Add($"journal entry {Key(journal)}");
                 break;
+            case RecordTypes.Trigger when plugins.TryGet<TriggerRecord>(id) is { } trigger:
+                parts.Add(Describe(plugins, trigger, chunks));
+                break;
             case RecordTypes.Journal when json is not null:
                 parts.Add(Truncate((string?)json["text"] ?? "", 80));
                 break;
@@ -208,7 +211,7 @@ public sealed class PluginCatalog
             case RecordTypes.Item when json is not null:
                 parts.Add($"{(string?)json["name"]}, {(string?)json["kind"]}");
                 break;
-            case RecordTypes.Spell or RecordTypes.School or RecordTypes.Element or RecordTypes.Aspect when json is not null:
+            case RecordTypes.Spell or RecordTypes.School or RecordTypes.Element or RecordTypes.Aspect or RecordTypes.Cinematic when json is not null:
                 parts.Add((string?)json["name"] ?? "");
                 break;
             case RecordTypes.Loot or RecordTypes.Request when json is not null:
@@ -234,10 +237,31 @@ public sealed class PluginCatalog
         return string.Join(", ", parts);
     }
 
+    /// <summary>
+    /// When a trigger goes off and what it does: its event, what that must be about (the subject, or the cheat code it checks for), and its
+    /// ops, such as "on battle.ended about flag 978 (Met a goblin ambusher): flag.set, party.heal".
+    /// </summary>
+    private static string Describe(PluginSet plugins, TriggerRecord trigger, ChunkIndex chunks)
+    {
+        var about = trigger.Subject is { } subject ? $" about {Named(subject)}"
+            : (trigger.If ?? []).OfType<ScriptOp.CheckName>().FirstOrDefault(n => n.Between is null) is { } typed ? $" about \"{typed.Text}\""
+            : "";
+        var does = trigger.Do.Count == 0 ? "does nothing" : string.Join(", ", trigger.Do.Select(o => o.Name ?? "an op this build doesn't know").Distinct());
+        return $"on {trigger.On}{about}{(trigger.Disabled ? ", disabled" : "")}: {does}";
+
+        string Named(RecordId id)
+        {
+            if (chunks.CellOf(id) is { } cell && plugins.TryGet<MapSetRecord>(cell.MapSet) is { } set)
+                return $"{set.Label} {ChunkRecord.NameOf(cell.Row, cell.Column)}";
+            var name = plugins.PeekString(id, "name") ?? plugins.PeekString(id, "label");
+            return $"{id.Type} {id.ShortName}" + (string.IsNullOrEmpty(name) ? "" : $" ({Truncate(name, 60)})");
+        }
+    }
+
     /// <summary>The text cut to <paramref name="length"/> characters, with an ellipsis where it was.</summary>
     public static string Truncate(string text, int length) => text.Length <= length ? text : text[..(length - 1)] + "…";
 
-    private static string Key(JsonNode? id) => (string?)id is { } s && RecordId.TryParse(s, out var r) ? r.Key : "?";
+    private static string Key(JsonNode? id) => (string?)id is { } s && RecordId.TryParse(s, out var r) ? r.ShortName : "?";
 
     private static string Count(JsonNode? list, string one) => Plural((list as JsonArray)?.Count ?? 0, one);
 

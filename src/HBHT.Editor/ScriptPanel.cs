@@ -135,9 +135,9 @@ public partial class ScriptPanel : VBoxContainer
         var summary = _catalog.Find(id)?.Summary;
         return id.Type switch
         {
-            RecordTypes.Flag => summary is { Length: > 0 } s ? $"flag {id.Key} ({PluginCatalog.Truncate(s, 40)})" : $"flag {id.Key}",
-            RecordTypes.Script => $"script {id.Key}",
-            _ => summary is { Length: > 0 } name ? name : id.Key,
+            RecordTypes.Flag => summary is { Length: > 0 } s ? $"flag {id.ShortName} ({PluginCatalog.Truncate(s, 40)})" : $"flag {id.ShortName}",
+            RecordTypes.Script => $"script {id.ShortName}",
+            _ => summary is { Length: > 0 } name ? name : id.ShortName,
         };
     }
 
@@ -637,7 +637,7 @@ public partial class ScriptPanel : VBoxContainer
         ShowParty();
         var changed = Enumerable.Range(2, network.Count - 2).Where(h => !network.IsDerived(h) && network.Peek(h) != _before[h]).ToList();
         foreach (var h in changed)
-            Log($"Flag {network.Id(h).Key} {(network.Peek(h) ? "set" : "cleared")}: {NameOf(network.Id(h))}");
+            Log($"Flag {network.Id(h).ShortName} {(network.Peek(h) ? "set" : "cleared")}: {NameOf(network.Id(h))}");
         if (changed.Count > 0)
             _game.Edited();
         ShowPage();

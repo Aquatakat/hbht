@@ -170,6 +170,7 @@ When a handler goes wrong, the problem names your plugin, the file, the line and
 
 - **Loading checks everything.** The game reads every record of every mod strictly as it starts, and refuses to start with a mod that has a problem: an unknown field, a misspelt value, a reference to a record no plugin has, or a rule two fields break together. Each problem names your plugin, the record and the path to the field. The editor shows the same list and loads the records anyway, so you can fix them.
 - **Conflicts.** `hbht conflicts` lists every field more than one plugin patched, and who wins.
+- **What touches a flag.** `hbht flag sample:flag/asked` lists what sets, clears and reads a flag, yours or the base game's (`hbht flag 978`): scripts with the nearest line, triggers with their event, map objects, the journal. The editor's Atlas tab shows the same with the graph around it.
 - **Playing a quest headless.** The playthrough bot plays the game from a new game to a goal with the installed plugins, yours included, walking, talking and fighting as a player would, and reports anywhere it couldn't: `hbht playthrough plan --goal flag:sample:flag/returned` shows its plan, and `hbht playthrough run --goal flag:sample:flag/returned --saves <folder>` plays it, saving along the way ([playthrough](systems/playthrough.md)).
 
 ## Traps

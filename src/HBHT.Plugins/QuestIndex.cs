@@ -15,6 +15,18 @@ public enum FlagRole
 {
     /// <summary>A script node's SetFlag, ClearFlag or CheckFlag op.</summary>
     ScriptOp,
+    /// <summary>
+    /// A trigger's own op on a flag: <c>flag.set</c> or <c>flag.clear</c> in its <c>do</c>, <c>check.flag</c> or <c>check.encounter</c> in its
+    /// <c>if</c>. <see cref="FlagUse.By"/> is the trigger.
+    /// </summary>
+    TriggerOp,
+    /// <summary>The encounter flag whose battle a trigger goes off about (<see cref="TriggerRecord.Subject"/>), which it reads.</summary>
+    TriggerSubject,
+    /// <summary>
+    /// The encounter flag of a battle whose loss a trigger spares (<c>battle.spare</c>), which sets it as winning would. It's the one the
+    /// trigger is about or checks for.
+    /// </summary>
+    BattleSpared,
     /// <summary>A script's done flag, set when it ends.</summary>
     ScriptDone,
     /// <summary>
@@ -23,13 +35,13 @@ public enum FlagRole
     /// </summary>
     ScriptBattle,
     /// <summary>
-    /// Something that gives a key item, and so sets its held flag and its region flag: a script's
-    /// AddItem op (<see cref="FlagUse.At"/> is the node), a container's item or loot, a fought monster
+    /// Something that gives a key item, and so sets its held flag and its region flag: a script's or a trigger's
+    /// AddItem op (<see cref="FlagUse.At"/> is a script's node), a container's item or loot, a fought monster
     /// party's loot, or a shop's stock. <see cref="FlagUse.By"/> is the giver.
     /// </summary>
     ItemGiven,
     /// <summary>
-    /// A script's TakeItem op on a key item, which clears its held flag once the party has none. The
+    /// A script's or a trigger's TakeItem op on a key item, which clears its held flag once the party has none. The
     /// region flag stays set.
     /// </summary>
     ItemTaken,
@@ -39,13 +51,13 @@ public enum FlagRole
     /// </summary>
     KeyItem,
     /// <summary>
-    /// A script's AddMember op on a recruitable member, which sets their joined flag and clears their
-    /// left flag. <see cref="FlagUse.At"/> is the node.
+    /// A script's or a trigger's AddMember op on a recruitable member, which sets their joined flag and clears their
+    /// left flag. <see cref="FlagUse.At"/> is a script's node.
     /// </summary>
     MemberAdded,
     /// <summary>
-    /// A script's RemoveMember op on a recruitable member, which clears their joined flag and sets their
-    /// left flag. <see cref="FlagUse.At"/> is the node.
+    /// A script's or a trigger's RemoveMember op on a recruitable member, which clears their joined flag and sets their
+    /// left flag. <see cref="FlagUse.At"/> is a script's node.
     /// </summary>
     MemberRemoved,
     /// <summary>
@@ -90,6 +102,8 @@ public enum FlagRole
     TripwireSets,
     /// <summary>A boss's flag, which winning a battle with the entity (<see cref="FlagUse.By"/>) among the enemy list's first four sets.</summary>
     BossFlag,
+    /// <summary>A cinematic's done flag, set when it ends or is skipped. <see cref="FlagUse.By"/> is the cinematic.</summary>
+    CinematicDone,
     /// <summary>
     /// A world map region's flag, which entering a chunk of the map set (<see cref="FlagUse.By"/>) in the region sets
     /// (<see cref="ChunkRecord.Region"/>), where the sky is drawn and the set has no minimap.
@@ -100,12 +114,13 @@ public enum FlagRole
     /// <summary>
     /// A <c>lua</c> op's declaration of a flag its handler reads or writes (docs/systems/lua.md#declaring-what-a-handler-touches): a script
     /// node's (<see cref="FlagUse.At"/> is the node) or a trigger's (<see cref="FlagUse.By"/> is the trigger). A write may set or clear it,
-    /// and is <see cref="FlagAccess.Set"/>.
+    /// and is <see cref="FlagAccess.Set"/>. A key item it writes, which it may give or take, is a write of the item's flags.
     /// </summary>
     Lua,
     /// <summary>
-    /// Not a use of a flag, but an edge of the graph: from a map object to the script it starts, or
-    /// from a script to the one its RandomLine op takes a line from (<see cref="ScriptStarter"/>).
+    /// Not a use of a flag, but an edge of the graph: from a map object to the script it starts, from a
+    /// trigger to the script or cinematic it starts, or from a script to the one its RandomLine op takes a
+    /// line from (<see cref="ScriptStarter"/>).
     /// Its access is <see cref="FlagAccess.Set"/>.
     /// </summary>
     StartsScript,
@@ -121,8 +136,9 @@ public enum FlagRole
 public sealed record FlagUse(RecordId Flag, RecordId By, FlagAccess Access, FlagRole Role, int? At = null, bool Inverted = false);
 
 /// <summary>
-/// What starts a script: a script object or an npc (<c>aidyn:mapobject/…</c>), or another
-/// script, whose RandomLine op at node <see cref="At"/> takes a line from it.
+/// What starts a script: a script object or an npc (<c>aidyn:mapobject/…</c>), a trigger whose <c>script.start</c> names a
+/// script object that plays it, or another script, whose RandomLine op at node <see cref="At"/> takes a line from it. Or what
+/// plays a cinematic, which <see cref="Script"/> then is: a trigger's <c>cinematic.play</c>.
 /// </summary>
 public sealed record ScriptStarter(RecordId Script, RecordId By, int? At = null);
 
@@ -138,7 +154,8 @@ public sealed record QuestEdge(RecordId From, RecordId To, FlagRole Role, FlagAc
 /// <see cref="PluginSet"/>, like <see cref="PluginCatalog"/>.
 /// </summary>
 /// <remarks>
-/// A new kind of record that uses flags is one more loop in <see cref="Build"/>.
+/// A new kind of record that uses flags is one more loop in <see cref="Build"/>, and a new op that does one more case in its
+/// <c>AddOp</c>, which script nodes and triggers share. A trigger that's disabled never goes off, so it uses nothing.
 /// </remarks>
 public sealed class QuestIndex
 {
@@ -165,7 +182,7 @@ public sealed class QuestIndex
         _outOf = edges.OrderBy(e => e, Comparer<QuestEdge>.Create((a, b) => CompareEdges(a, b, a.To, b.To))).ToLookup(e => e.From);
     }
 
-    /// <summary>Reads every script, flag, journal entry, map and the state flags. The base plugin takes a second or two.</summary>
+    /// <summary>Reads every script, trigger, flag, journal entry, map and the state flags. The base plugin takes a second or two.</summary>
     public static QuestIndex Build(PluginSet plugins)
     {
         var uses = new List<FlagUse>();
@@ -207,45 +224,7 @@ public sealed class QuestIndex
                 if (node.Text.Length > 0)
                     text.Add((script.Id, node.Index, node.Text));
                 foreach (var op in node.Ops)
-                {
-                    switch (op)
-                    {
-                        case ScriptOp.CheckFlag check:
-                            uses.Add(new FlagUse(check.Flag, script.Id, FlagAccess.Read, FlagRole.ScriptOp, node.Index));
-                            break;
-                        case ScriptOp.FlagSet set:
-                            uses.Add(new FlagUse(set.Flag, script.Id, FlagAccess.Set, FlagRole.ScriptOp, node.Index));
-                            break;
-                        case ScriptOp.FlagClear clear:
-                            uses.Add(new FlagUse(clear.Flag, script.Id, FlagAccess.Clear, FlagRole.ScriptOp, node.Index));
-                            break;
-                        case ScriptOp.ScriptRandomLine lines:
-                            starters.Add(new ScriptStarter(lines.Script, script.Id, node.Index));
-                            break;
-                        case ScriptOp.BattleStart:
-                            battles.Add(script.Id);
-                            break;
-                        case ScriptOp.PartyAddItem given when keyItems.TryGetValue(given.Item, out var key):
-                            GiveKeyItems([key], script.Id, node.Index);
-                            break;
-                        case ScriptOp.PartyTakeItem taken when keyItems.TryGetValue(taken.Item, out var lost):
-                            Use(lost.Held, script.Id, FlagAccess.Clear, FlagRole.ItemTaken, at: node.Index);
-                            break;
-                        case ScriptOp.Lua lua:
-                            Declared(lua, script.Id, node.Index);
-                            break;
-                        case ScriptOp.PartyAddMember or ScriptOp.PartyRemoveMember:
-                            var joins = op is ScriptOp.PartyAddMember;
-                            var member = op is ScriptOp.PartyAddMember add ? add.Entity : ((ScriptOp.PartyRemoveMember)op).Entity;
-                            if (members.TryGetValue(member, out var flags))
-                            {
-                                var role = joins ? FlagRole.MemberAdded : FlagRole.MemberRemoved;
-                                Use(flags.Joined, script.Id, joins ? FlagAccess.Set : FlagAccess.Clear, role, at: node.Index);
-                                Use(flags.Left, script.Id, joins ? FlagAccess.Clear : FlagAccess.Set, role, at: node.Index);
-                            }
-                            break;
-                    }
-                }
+                    AddOp(op, script.Id, FlagRole.ScriptOp, node.Index);
             }
             if (script.Done is { } done)
                 uses.Add(new FlagUse(done, script.Id, FlagAccess.Set, FlagRole.ScriptDone));
@@ -253,19 +232,83 @@ public sealed class QuestIndex
                 uses.Add(new FlagUse(battle, script.Id, FlagAccess.Read, FlagRole.ScriptBattle));
         }
 
-        foreach (var trigger in plugins.All<TriggerRecord>(RecordTypes.Trigger))
+        foreach (var trigger in plugins.All<TriggerRecord>(RecordTypes.Trigger).Where(t => !t.Disabled))
         {
-            foreach (var lua in (trigger.If ?? []).Concat(trigger.Do).OfType<ScriptOp.Lua>())
-                Declared(lua, trigger.Id, null);
+            var about = trigger.Subject is { Type: RecordTypes.Flag } encounter ? encounter : (RecordId?)null;
+            Use(about, trigger.Id, FlagAccess.Read, FlagRole.TriggerSubject);
+            foreach (var op in (trigger.If ?? []).Concat(trigger.Do))
+                AddOp(op, trigger.Id, FlagRole.TriggerOp);
+            // A spared loss sets the flag the battle is fought under, where the trigger says which that is.
+            if (trigger.Do.OfType<ScriptOp.BattleSpare>().Any())
+            {
+                var under = (trigger.If ?? []).OfType<ScriptOp.CheckEncounter>().Where(c => c.Between?.Holds(1) ?? true).Select(c => c.Flag);
+                foreach (var flag in about is { } only ? [only] : under)
+                    Use(flag, trigger.Id, FlagAccess.Set, FlagRole.BattleSpared);
+            }
         }
 
-        // What a lua op says its handler reads and writes: the handler's own code isn't read.
-        void Declared(ScriptOp.Lua lua, RecordId by, int? at)
+        foreach (var cinematic in plugins.All<CinematicRecord>(RecordTypes.Cinematic))
+            Use(cinematic.Done, cinematic.Id, FlagAccess.Set, FlagRole.CinematicDone);
+
+        // What an op does with flags and what it starts, wherever it runs: a script's node, which at is, or a trigger.
+        void AddOp(ScriptOp op, RecordId by, FlagRole own, int? at = null)
         {
-            foreach (var read in (lua.Reads ?? []).Where(r => r.Type == RecordTypes.Flag))
-                Use(read, by, FlagAccess.Read, FlagRole.Lua, at: at);
-            foreach (var written in (lua.Writes ?? []).Where(w => w.Type == RecordTypes.Flag))
-                Use(written, by, FlagAccess.Set, FlagRole.Lua, at: at);
+            switch (op)
+            {
+                case ScriptOp.CheckFlag check:
+                    Use(check.Flag, by, FlagAccess.Read, own, at: at);
+                    break;
+                case ScriptOp.CheckEncounter check:
+                    Use(check.Flag, by, FlagAccess.Read, own, at: at);
+                    break;
+                case ScriptOp.FlagSet set:
+                    Use(set.Flag, by, FlagAccess.Set, own, at: at);
+                    break;
+                case ScriptOp.FlagClear clear:
+                    Use(clear.Flag, by, FlagAccess.Clear, own, at: at);
+                    break;
+                case ScriptOp.ScriptRandomLine lines:
+                    starters.Add(new ScriptStarter(lines.Script, by, at));
+                    break;
+                case ScriptOp.StartScript start when ChunkRecord.Find(plugins, start.ScriptObject) is ScriptObject started:
+                    starters.Add(new ScriptStarter(started.Plays, by, at));
+                    break;
+                case ScriptOp.CinematicPlay play:
+                    starters.Add(new ScriptStarter(play.Cinematic, by, at));
+                    break;
+                case ScriptOp.BattleStart:
+                    battles.Add(by);
+                    break;
+                case ScriptOp.PartyAddItem given when keyItems.TryGetValue(given.Item, out var key):
+                    GiveKeyItems([key], by, at);
+                    break;
+                case ScriptOp.PartyTakeItem taken when keyItems.TryGetValue(taken.Item, out var lost):
+                    Use(lost.Held, by, FlagAccess.Clear, FlagRole.ItemTaken, at: at);
+                    break;
+                case ScriptOp.PartyAddMember joins when members.TryGetValue(joins.Entity, out var flags):
+                    Use(flags.Joined, by, FlagAccess.Set, FlagRole.MemberAdded, at: at);
+                    Use(flags.Left, by, FlagAccess.Clear, FlagRole.MemberAdded, at: at);
+                    break;
+                case ScriptOp.PartyRemoveMember leaves when members.TryGetValue(leaves.Entity, out var flags):
+                    Use(flags.Joined, by, FlagAccess.Clear, FlagRole.MemberRemoved, at: at);
+                    Use(flags.Left, by, FlagAccess.Set, FlagRole.MemberRemoved, at: at);
+                    break;
+                // What it says its handler reads and writes: the handler's own code isn't read.
+                case ScriptOp.Lua lua:
+                    foreach (var read in (lua.Reads ?? []).Where(r => r.Type == RecordTypes.Flag))
+                        Use(read, by, FlagAccess.Read, FlagRole.Lua, at: at);
+                    foreach (var written in lua.Writes ?? [])
+                    {
+                        if (written.Type == RecordTypes.Flag)
+                            Use(written, by, FlagAccess.Set, FlagRole.Lua, at: at);
+                        else if (keyItems.TryGetValue(written, out var item))
+                        {
+                            Use(item.Held, by, FlagAccess.Set, FlagRole.Lua, at: at);
+                            Use(item.Region, by, FlagAccess.Set, FlagRole.Lua, at: at);
+                        }
+                    }
+                    break;
+            }
         }
 
         foreach (var flag in plugins.All<FlagRecord>(RecordTypes.Flag))
@@ -391,7 +434,7 @@ public sealed class QuestIndex
     public IReadOnlyList<FlagUse> UsesOf(RecordId flag) => [.. _byFlag[flag]];
 
     /// <summary>
-    /// Every flag a script, flag, journal entry, map object or the state flags record uses, by role,
+    /// Every flag a script, trigger, flag, journal entry, map object or the state flags record uses, by role,
     /// then by script node, then by flag.
     /// </summary>
     public IReadOnlyList<FlagUse> UsesBy(RecordId record) => [.. _byUser[record]];
@@ -413,7 +456,10 @@ public sealed class QuestIndex
     /// <summary>What starts a script, by the record that does, then by script node.</summary>
     public IReadOnlyList<ScriptStarter> StartersOf(RecordId script) => [.. _startersOf[script]];
 
-    /// <summary>The scripts a map object starts, or that a script's RandomLine ops take lines from, by script, then by node.</summary>
+    /// <summary>
+    /// The scripts a map object or a trigger starts, the cinematics a trigger plays, or the scripts that a script's RandomLine ops take
+    /// lines from, by script, then by node.
+    /// </summary>
     public IReadOnlyList<ScriptStarter> StartedBy(RecordId record) => [.. _startedBy[record]];
 
     /// <summary>The nodes whose text holds <paramref name="text"/>, ignoring case, in script order and then node order.</summary>

@@ -25,7 +25,8 @@ internal static class Cli
                                            Borg11 samples as WAV, and Borg12 sequences rendered to WAV
                                            (all, or the given archive indices), each played n times
                                            (default 1); default dir: out/<version>/audio
-      hbht flag <flag>...                    what sets, clears and reads each flag, in the installed plugins
+      hbht flag <flag>...                    what sets, clears and reads each flag, in the installed plugins: a base
+                                           flag by its number, a mod's by its ID (sample:flag/asked)
       hbht conflicts                         the fields more than one installed plugin patches, and which wins (ADR 0005)
     {ReachReport.Usage}
     {CompareReport.Usage}

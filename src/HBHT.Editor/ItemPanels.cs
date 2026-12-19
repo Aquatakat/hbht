@@ -166,11 +166,11 @@ public partial class ItemPanel : PagePanel
         {
             Heading("Key item");
             Line("While the party has it, it sets:");
-            Body.AddChild(LinkButton(key.Held, $"flag {key.Held.Key}, cleared when the last is taken"));
+            Body.AddChild(LinkButton(key.Held, $"flag {key.Held.ShortName}, cleared when the last is taken"));
             if (key.Region is { } region)
             {
                 Line("When first gained, it reveals a region of the world map:");
-                Body.AddChild(LinkButton(region, $"flag {region.Key}"));
+                Body.AddChild(LinkButton(region, $"flag {region.ShortName}"));
             }
         }
 

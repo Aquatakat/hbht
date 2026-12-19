@@ -63,7 +63,10 @@ The Shadow's battle is never won: without the Horn of Kynon it ends in the Shado
 - a container's trap going off, at a container the relaxation never gets to;
 - no way through its script reaches the setter;
 - its setters are map objects gated off on flag 0;
-- only a battle that's never won sets it (the Shadow's, 950).
+- only a battle that's never won sets it (the Shadow's, 950);
+- only what the model doesn't play sets it: a trigger on an event it doesn't fire (the first spell's and potion's help, 3611 and 3612, and the cheats').
+
+The pass reads the atlas (`QuestIndex`) only for those reasons. What the bot plans with is `QuestModel`'s own reading of the scripts and triggers, so a use the atlas gains changes no plan.
 
 **Planning.** `QuestPlanner.Plan(state, goal)` works in three stages:
 

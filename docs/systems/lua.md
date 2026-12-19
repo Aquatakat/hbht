@@ -151,7 +151,7 @@ It's on the op rather than the trigger or a file per plugin. That way each place
 
 - **As it runs**, touching a record not declared is a Lua error that blames the plugin, and the handler changes nothing (`LuaHost.Id`). The check is by the op's lists, and each function names the kind it wants.
 - **Before play**, `PluginSet.Validate` holds the lists to `[RefersTo(Flag, Item, Entity)]`, so a declared ID must be a flag, item or entity some plugin has. It finds the file and compiles it, and refuses a handler that isn't a name and a `between` outside a condition (`RecordRules.LuaRules`). Each problem blames the plugin that wrote the op. It doesn't read the code to find IDs the lists leave out; the run does.
-- **The atlas** (`QuestIndex`) adds a use for each declared flag, `FlagRole.Lua`; items and entities it passes over. A read is `Read`, a write `Set`, and `At` is the script node. Triggers otherwise aren't in the atlas yet ([what's left](#whats-left)).
+- **The atlas** (`QuestIndex`) adds a use for each declared flag, `FlagRole.Lua`, and for the held and region flags of a key item in `writes`, which the handler may give or take; other items and entities it passes over. A read is `Read`, a write `Set`, and `At` is the script node.
 
 ## The sandbox
 
@@ -245,5 +245,4 @@ The port's, not the original's (it has no Lua), and the user's to revisit:
 - **Ops that take over** (`cinematic.play`, `script.start`, `credits.roll`, `game.over`, `trek.returnTo`) aren't in the API. Carried out in a trigger's `do` loop, they'd take over as a written one does; they wait for a handler that needs one.
 - **A plugin's Lua in more than one file**: there's no `require`. A loader over the plugin's own `lua/` folder, with each module run fresh per call as the file is, is the natural shape.
 - **`print` goes nowhere in the game**: `LuaHost.Output` is for a console the runtime and the editor don't have yet. The editor's script panel could show it.
-- **The atlas** sees a `lua` op's declarations but not a trigger's own ops, which it doesn't index at all yet.
 - **Lua-CSharp's next version** (0.5.9) should bring `LuaTable.Freeze`, which can replace the proxies (and `rawset`'s wrapper), and `NumberFormat`. Read its release notes for changes of meaning before taking it, and run `LuaSandboxTests`, which are the spike's probes.

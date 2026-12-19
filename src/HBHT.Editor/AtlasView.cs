@@ -7,7 +7,7 @@ namespace HBHT.Editor;
 
 /// <summary>
 /// The quest atlas for one record (<see cref="QuestIndex"/>): what sets and reads a flag, or which
-/// flags a script, map object or journal entry reads and sets, and the graph around it. Edges point
+/// flags a script, trigger, map object or journal entry reads and sets, and the graph around it. Edges point
 /// the way things happen: from what sets a flag, to the flag, to what reads it.
 /// </summary>
 public partial class AtlasView : VBoxContainer
@@ -52,9 +52,9 @@ public partial class AtlasView : VBoxContainer
             _uses.SetColumnClipContent(c, true);
             _uses.SetColumnExpand(c, c == 3);
         }
-        _uses.SetColumnCustomMinimumWidth(0, 190);
+        _uses.SetColumnCustomMinimumWidth(0, 290);
         _uses.SetColumnCustomMinimumWidth(1, 190);
-        _uses.SetColumnCustomMinimumWidth(2, 90);
+        _uses.SetColumnCustomMinimumWidth(2, 150);
         _uses.ItemActivated += () =>
         {
             if (_uses.GetSelected()?.GetMetadata(1).AsString() is { } text && RecordId.TryParse(text, out var id))
@@ -124,10 +124,12 @@ public partial class AtlasView : VBoxContainer
     {
         var row = _uses.CreateItem(root);
         row.SetText(0, does);
+        row.SetTooltipText(0, does);
         row.SetText(1, other.ToString());
         row.SetMetadata(1, other.ToString());
         row.SetTooltipText(1, other.ToString());
-        row.SetText(2, at is { } node ? $"node {node}" : of is { } key ? key.Key : "");
+        row.SetText(2, at is { } node ? $"node {node}" : of is { } key ? key.ShortName
+            : other.Type == RecordTypes.Trigger ? _catalog!.Plugins.TryGet<TriggerRecord>(other)?.On ?? "" : "");
         var summary = other.Type == RecordTypes.MapObject ? Summary(other) : _catalog!.Find(other)?.Summary ?? "";
         row.SetText(3, summary);
         row.SetTooltipText(3, summary);
@@ -146,7 +148,11 @@ public partial class AtlasView : VBoxContainer
         var how = use.Role switch
         {
             FlagRole.ScriptOp => use.Access == FlagAccess.Read ? "a check" : "an op",
+            FlagRole.TriggerOp => use.Access == FlagAccess.Read ? "a trigger's condition" : "a trigger",
+            FlagRole.TriggerSubject => "a trigger about its battle",
+            FlagRole.BattleSpared => "a trigger sparing the loss",
             FlagRole.ScriptDone => "the end",
+            FlagRole.CinematicDone => "the cinematic's end",
             FlagRole.ScriptBattle => "keying its battle's rules",
             FlagRole.ItemGiven => "giving a key item",
             FlagRole.ItemTaken => "taking a key item",
@@ -252,6 +258,7 @@ public partial class AtlasView : VBoxContainer
             RecordTypes.Script => new Color(0.44f, 0.66f, 1f),
             RecordTypes.MapObject => new Color(0.49f, 0.81f, 0.54f),
             RecordTypes.Journal => new Color(0.9f, 0.9f, 0.9f),
+            RecordTypes.Trigger => new Color(0.95f, 0.5f, 0.45f),
             _ => new Color(0.6f, 0.62f, 0.67f),
         };
         var node = new GraphNode
@@ -281,10 +288,11 @@ public partial class AtlasView : VBoxContainer
 
     private string Title(RecordId key) => key.Type switch
     {
-        RecordTypes.Flag => $"Flag {key.Key}",
-        RecordTypes.Script => $"Script {key.Key}",
-        RecordTypes.MapObject => $"Object {key.Key}",
-        RecordTypes.Journal => $"Journal {key.Key}",
+        RecordTypes.Flag => $"Flag {key.ShortName}",
+        RecordTypes.Script => $"Script {key.ShortName}",
+        RecordTypes.Trigger => $"Trigger {key.ShortName}",
+        RecordTypes.MapObject => $"Object {key.ShortName}",
+        RecordTypes.Journal => $"Journal {key.ShortName}",
         _ => key.ToString(),
     };
 

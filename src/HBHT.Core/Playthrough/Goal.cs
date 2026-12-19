@@ -36,10 +36,11 @@ public abstract record Goal
         : RecordId.TryParse(entity, out var id) ? id
         : throw new ArgumentException($"{entity} isn't an entity's hex number or record ID.");
 
-    private static RecordId ParseFlag(string flag) =>
+    /// <summary>A flag as a command line names it: the base game's by its number, <c>47</c>, or any by its record ID, <c>mymod:flag/asked</c>.</summary>
+    public static RecordId ParseFlag(string flag) =>
         int.TryParse(flag, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? RecordId.Decimal(RecordTypes.Flag, n)
-        : RecordId.TryParse(flag, out var id) ? id
-        : throw new ArgumentException($"{flag} isn't a flag's number or record ID.");
+        : RecordId.TryParse(flag, out var id) && id.Type == RecordTypes.Flag ? id
+        : throw new ArgumentException($"{flag} isn't a flag's number or record ID, such as 47 or mymod:flag/asked.");
 }
 
 /// <summary>A flag set.</summary>

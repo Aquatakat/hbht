@@ -99,7 +99,7 @@ internal static class PlaythroughReport
             foreach (var u in all ? listed : listed.Take(20))
             {
                 var label = plugins.TryGet<FlagRecord>(u.Flag)?.Label;
-                Console.WriteLine($"    {u.Flag.Key,5}{(label is null ? "" : $" ({label})")}: {u.Detail}");
+                Console.WriteLine($"    {u.Flag.ShortName,5}{(label is null ? "" : $" ({label})")}: {u.Detail}");
             }
             if (!all && listed.Count > 20)
                 Console.WriteLine($"    … {listed.Count - 20} more (--all)");

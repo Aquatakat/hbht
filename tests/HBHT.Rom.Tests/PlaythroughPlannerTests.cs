@@ -191,6 +191,8 @@ public sealed class PlaythroughPlannerTests(Na10Import fixture)
         // Members' died flags only the engine sets, as they die; the planner never plans a death.
         var died = pass.Unreachable.Single(u => u.Flag == Flag(613));
         Assert.Equal(NeverSet.OnlyTheEngine, died.Why);
+        // Flags only a trigger sets, on an event the model doesn't fire: the cheats', the first spell's help.
+        Assert.All(new[] { 3611, 3673, 3693 }, f => Assert.Equal(NeverSet.NotModelled, pass.Unreachable.Single(u => u.Flag == Flag(f)).Why));
         // Every plain flag is counted once, settable or not.
         Assert.Equal(pass.PlainFlags, pass.PlainSettable + pass.Unreachable.Count);
         Assert.InRange(pass.PlainSettable, 1500, pass.PlainFlags);

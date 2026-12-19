@@ -172,7 +172,7 @@ public partial class FlagPanel : VBoxContainer
 
         if (flag.Formula is not { } formula)
         {
-            Line($"Plain: scripts, map objects or the engine set it. A new game starts with it {(flag.Initial ? "set" : "clear")}. The Atlas tab lists what sets and reads it.", Dim);
+            Line($"Plain: scripts, triggers, map objects or the engine set it. A new game starts with it {(flag.Initial ? "set" : "clear")}. The Atlas tab lists what sets and reads it.", Dim);
         }
         else if (formula.Kind == FlagFormulaKind.Check)
         {

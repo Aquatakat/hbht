@@ -174,7 +174,7 @@ public partial class CharacterPanel : PagePanel
             if (traits.Count > 0)
                 Line(char.ToUpperInvariant(traits[0][0]) + string.Join("; ", traits)[1..] + ".");
             if (combat.Defeated is { } boss)
-                Body.AddChild(LinkButton(boss, $"A won battle with it sets flag {boss.Key}"));
+                Body.AddChild(LinkButton(boss, $"A won battle with it sets flag {boss.ShortName}"));
         }
         if (_party is null)
         {

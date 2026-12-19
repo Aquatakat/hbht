@@ -1,5 +1,6 @@
 using System.Globalization;
 using HBHT.Core;
+using HBHT.Core.Playthrough;
 using HBHT.Plugins;
 using HBHT.Plugins.Saves;
 using HBHT.Rom;
@@ -91,14 +92,19 @@ static int Import(string path, string? outDir, ImportOptions options)
 
 static int Flags(string[] flags)
 {
+    List<RecordId> ids;
+    try
+    {
+        ids = [.. flags.Select(Goal.ParseFlag)];
+    }
+    catch (ArgumentException e)
+    {
+        return Fail(e.Message);
+    }
     var plugins = InstalledPlugins();
     var report = new FlagReport(plugins, QuestIndex.Build(plugins));
-    foreach (var arg in flags)
-    {
-        if (!int.TryParse(arg, CultureInfo.InvariantCulture, out var flag) || flag < 0)
-            return Fail($"\"{arg}\" isn't a flag number.");
-        Console.WriteLine(report.Describe(flag));
-    }
+    foreach (var id in ids)
+        Console.WriteLine(report.Describe(id));
     return 0;
 }
 

@@ -19,7 +19,7 @@ public enum NeverSet
     OnlyATrapGoingOff,
     /// <summary>Only map objects set it whose gate is on flag 0 or 1 and never holds, so they're never there.</summary>
     ObjectNeverThere,
-    /// <summary>Something sets it that the model doesn't play (a shop with no keeper's script, an item from what isn't modelled).</summary>
+    /// <summary>Something sets it that the model doesn't play (a trigger on an event it doesn't fire, a shop with no keeper's script, an item from what isn't modelled).</summary>
     NotModelled,
 }
 
@@ -138,16 +138,15 @@ public sealed class StaticPass
         var sets = uses.Where(u => u.Access == FlagAccess.Set).ToList();
         if (sets.Count == 0)
             return new UnreachableFlag(flag, NeverSet.NothingSetsIt, read, read ? "read, never set" : "never used");
-        var scriptRoles = new[] { FlagRole.ScriptOp, FlagRole.ScriptDone, FlagRole.MemberAdded, FlagRole.MemberRemoved };
-        var byScript = sets.Where(u => scriptRoles.Contains(u.Role) || u.Role == FlagRole.ItemGiven && u.By.Type == "script").ToList();
+        var byScript = sets.Where(u => u.By.Type == RecordTypes.Script).ToList();
         if (byScript.Count == sets.Count)
         {
             var started = byScript.Where(u => Model.Ways.ContainsKey(u.By)).ToList();
             return started.Count > 0
                 ? new UnreachableFlag(flag, NeverSet.NoWayThroughItsScript, read,
-                    $"set by {string.Join(", ", started.Select(u => u.At is { } at ? $"{u.By.Key} node {at}" : $"{u.By.Key} ({u.Role})").Distinct().Take(4))}")
+                    $"set by {string.Join(", ", started.Select(u => u.At is { } at ? $"{u.By.ShortName} node {at}" : $"{u.By.ShortName} ({u.Role})").Distinct().Take(4))}")
                 : new UnreachableFlag(flag, NeverSet.ScriptNeverStarted, read,
-                    $"set only by {string.Join(", ", byScript.Select(u => u.By.Key).Distinct().Take(4))}, which nothing starts");
+                    $"set only by {string.Join(", ", byScript.Select(u => u.By.ShortName).Distinct().Take(4))}, which nothing starts");
         }
         if (sets.All(u => u.Role == FlagRole.KeyItem))
             return new UnreachableFlag(flag, NeverSet.NothingSetsIt, read, $"only holding {sets[0].By}, which nothing gives");
